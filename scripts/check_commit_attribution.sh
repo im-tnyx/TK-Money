@@ -220,7 +220,8 @@ if ! commit_list="$(git rev-list --reverse "${base_sha}..${head_sha}")"; then
 fi
 
 found_violation=0
-credit_field_regex='^[[:space:]]*(([-+*]|[[:digit:]]{1,9}[.)])[[:blank:]]+)?(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)[[:space:]]*:[[:space:]]*(.*)$'
+markdown_list_marker_regex='([-+*]|[[:digit:]]{1,9}[.)])'
+credit_field_regex="^[[:space:]]*(${markdown_list_marker_regex}[[:blank:]]+)?(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)[[:space:]]*:[[:space:]]*(.*)$"
 named_credit_regex='^[[:space:]]*[^<>]+[[:space:]]*<[^<>[:space:]]+@[^<>[:space:]]+>[[:space:].!?;,]*$'
 parenthetical_mailbox_note_regex='^(.*[^[:space:]])[[:blank:]]+\([^()<>]*[[:alpha:]][^()<>]*<[^<>[:space:]]+@[^<>[:space:]]+>[^()]*\)(.*)$'
 mailbox_instruction_regex='(^|[[:blank:][:punct:]])(contact|email|e-mail|message|ask|reach[[:blank:]]+out[[:blank:]]+to|write[[:blank:]]+to)[[:blank:]]+'
@@ -289,7 +290,8 @@ if [ -n "$commit_list" ]; then
             break
           fi
           continuation="$(to_lower "$continuation_text")"
-          if [[ "$continuation" =~ $credit_field_regex ||
+          if [[ "$continuation" =~ ^$markdown_list_marker_regex([[:blank:]]|$) ||
+                "$continuation" =~ $credit_field_regex ||
                 "$continuation" =~ $bare_ai_credit_regex ||
                 "$continuation" =~ $ai_development_credit_regex ||
                 "$continuation" =~ $free_form_credit_regex ||

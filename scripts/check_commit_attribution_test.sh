@@ -603,6 +603,15 @@ run_case fail "structured AI credit in an indented Markdown parenthesized-number
 run_case pass "a human structured credit in a Markdown list remains allowed" \
   "$(printf 'feat: x\n\n- Co-Authored-By: Claude Dupont <claude.dupont@example.com>')"
 
+run_case fail "equal-indent unordered list item does not obscure a preceding AI credit" \
+  "$(printf 'feat: x\n\n  - Co-Authored-By: Cursor\n  - Record the verification output\n\nAdditional context.')"
+
+run_case fail "equal-indent ordered list item does not obscure a preceding AI credit" \
+  "$(printf 'feat: x\n\n  1) Authored-by: Grok\n  2) Record the verification output\n\nAdditional context.')"
+
+run_case pass "wrapped human name within a list item remains one credit before a sibling item" \
+  "$(printf 'feat: x\n\n  - Co-Authored-By: Gemini\n    Patel\n  - Record the verification output\n\nAdditional context.')"
+
 run_identity_case pass "human commit with an empty committer email" \
   "feat: clean" "Jane Developer" "jane@example.com" "Alice Maintainer" ""
 
