@@ -122,23 +122,51 @@ is_known_ai_bot_mailbox() {
   [[ "$mailbox" =~ (^|[.+_-])(noreply|no-reply|bot|automation|automated|assistant|agent|model)([.+_-]|$) ]]
 }
 
-# The first closing parenthesis at depth zero must end the entire link.
-is_complete_markdown_link_destination() {
-  local destination="$1" depth=0 index
-  for ((index = 0; index < ${#destination}; index++)); do
-    case "${destination:index:1}" in
-      '\') index=$((index + 1)) ;;
-      '(') depth=$((depth + 1)) ;;
-      ')')
-        depth=$((depth - 1))
-        if ((depth == 0)); then
-          ((index == ${#destination} - 1)) && return 0
-          return 1
-        fi
-        ;;
-    esac
-  done
-  return 1
+# Parse the text between the link's outer parentheses. Only a bare
+# destination needs balanced parentheses. Angle delimiters and titles have
+# their own closing delimiters.
+is_valid_markdown_link_body() {
+  local body="$1" tail title quote title_regex depth=0 index
+  local angle_destination_regex='^<([^<>\\]|\\.)*>(.*)$'
+  body="${body#"${body%%[![:space:]]*}"}"
+  if [[ "$body" == '<'* ]]; then
+    [[ "$body" =~ $angle_destination_regex ]] || return 1
+    tail="${BASH_REMATCH[2]}"
+  else
+    for ((index = 0; index < ${#body}; index++)); do
+      case "${body:index:1}" in
+        '\')
+          if [[ "${body:index+1:1}" == [[:punct:]] ]]; then
+            index=$((index + 1))
+          fi
+          ;;
+        '(') depth=$((depth + 1)) ;;
+        ')')
+          ((depth > 0)) || return 1
+          depth=$((depth - 1))
+          ;;
+        [[:space:]]) break ;;
+        [[:cntrl:]]) return 1 ;;
+      esac
+    done
+    ((depth == 0)) || return 1
+    tail="${body:index}"
+  fi
+
+  [[ -z "$tail" ]] && return 0
+  [[ "$tail" == [[:space:]]* ]] || return 1
+  title="${tail#"${tail%%[![:space:]]*}"}"
+  title="${title%"${title##*[![:space:]]}"}"
+  [[ -z "$title" ]] && return 0
+  case "${title:0:1}" in
+    '"'|"'")
+      quote="${title:0:1}"
+      title_regex="^${quote}([^${quote}\\\\]|\\\\.)*${quote}$"
+      ;;
+    '(') title_regex='^\(([^()\\]|\\.)*\)$' ;;
+    *) return 1 ;;
+  esac
+  [[ "$title" =~ $title_regex ]]
 }
 
 # Ignore harmless edge punctuation, balanced whole-identity Markdown
@@ -148,7 +176,7 @@ is_complete_markdown_link_destination() {
 # Preserve human names such as [Claude Dupont](url) and internal underscores.
 normalize_credit_name() {
   local name="$1" inner markdown_regex
-  markdown_regex='^\[([^][]+)\](\(.+\))$'
+  markdown_regex='^\[([^][]+)\]\((.*)\)$'
   name="$(printf '%s' "$name" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:].!?;,]*$//')"
   while :; do
     if [[ "$name" =~ ^\*\*(.+)\*\*$ ]] ||
@@ -156,9 +184,9 @@ normalize_credit_name() {
        [[ "$name" =~ ^\*(.+)\*$ ]] ||
        [[ "$name" =~ ^_(.+)_$ ]]; then
       inner="${BASH_REMATCH[1]}"
-    elif [[ "$name" =~ $markdown_regex ]] &&
-         is_complete_markdown_link_destination "${BASH_REMATCH[2]}"; then
+    elif [[ "$name" =~ $markdown_regex ]]; then
       inner="${BASH_REMATCH[1]}"
+      is_valid_markdown_link_body "${BASH_REMATCH[2]}" || break
     else
       break
     fi
@@ -219,12 +247,29 @@ without_parenthetical_mailbox_notes() {
 is_prohibited_credit_value() {
   local value name email=""
   value="$(without_parenthetical_mailbox_notes "$1")"
+  if [[ "$value" =~ $named_credit_regex ]]; then
+    name="${BASH_REMATCH[1]}"
+    # Only a complete link can contain angles within the credited name.
+    if [[ "$name" != *"<"*">"* || "$(normalize_credit_name "$name")" != *"<"*">"* ]]; then
+      is_prohibited_identity "$name" "${BASH_REMATCH[2]}"
+      return
+    fi
+  fi
+  if [[ "${2:-}" == complete ]]; then
+    is_explicit_ai_name "$value"
+    return
+  fi
+
   name="$value"
   if [[ "$value" == *"<"*">"* ]]; then
-    # Keep the mailbox adjacent to the credited name when a note has an address.
-    email="${value#*<}"
-    email="${email%%>*}"
-    name="${value%%<*}"
+    # A whole linked name may contain an angle-delimited destination.
+    name="$(normalize_credit_name "$value")"
+    if [[ "$name" == *"<"*">"* ]]; then
+      # Preserve the first mailbox in a structured field with trailing text.
+      email="${value#*<}"
+      email="${email%%>*}"
+      name="${value%%<*}"
+    fi
   fi
   is_prohibited_identity "$name" "$email"
 }
@@ -237,8 +282,9 @@ fi
 found_violation=0
 markdown_list_marker_regex='([-+*]|[[:digit:]]{1,9}[.)])'
 credit_field_regex="^[[:space:]]*(${markdown_list_marker_regex}[[:blank:]]+)?(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)[[:space:]]*:[[:space:]]*(.*)$"
-# Capture the credited name and mailbox separately from trailing notes.
-named_credit_regex='^[[:space:]]*([^<>]+)<([^<>[:space:]]+@[^<>[:space:]]+)>[[:space:].!?;,]*([[:blank:]]+\([^()]*\)[[:space:].!?;,]*)*$'
+# Capture the credited mailbox after the name, which may be a Markdown link.
+credit_mailbox_regex='<([^<>[:space:]]+@[^<>[:space:]]+)>'
+named_credit_regex="^[[:space:]]*([^<>]+|[^<>]*\]\(.*\)[^<>]*)${credit_mailbox_regex}[[:space:].!?;,]*([[:blank:]]+\([^()]*\)[[:space:].!?;,]*)*\$"
 parenthetical_mailbox_note_regex='^(.*[^[:space:]])[[:blank:]]+\([^()<>]*[[:alpha:]][^()<>]*<[^<>[:space:]]+@[^<>[:space:]]+>[^()]*\)(.*)$'
 mailbox_instruction_regex='(^|[[:blank:][:punct:]])(contact|email|e-mail|message|ask|reach[[:blank:]]+out[[:blank:]]+to|write[[:blank:]]+to)[[:blank:]]+'
 declaration_key_regex='^(ai-assisted|ai-generated|model-assisted)$'
@@ -346,12 +392,7 @@ if [ -n "$commit_list" ]; then
         "")
           # Require a complete name or name/mailbox pair for free-form credits.
           # Prose such as "Generated with Claude Code is the removed footer" stays valid.
-          credit_text="$(without_parenthetical_mailbox_notes "$full_value")"
-          if [[ "$credit_text" =~ $named_credit_regex ]]; then
-            is_prohibited_identity "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" || continue
-          else
-            is_explicit_ai_name "$credit_text" || continue
-          fi
+          is_prohibited_credit_value "$full_value" complete || continue
           ;;
         *)
           is_prohibited_credit_value "$full_value" || continue
