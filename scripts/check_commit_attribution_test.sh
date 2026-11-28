@@ -471,6 +471,27 @@ run_case pass "folded human Gemini Patel co-author in the message body" \
 run_case pass "folded human Gemini Patel co-author in the terminal trailer block" \
   "$(printf 'feat: x\n\nCo-Authored-By: Gemini\n Patel <gemini.patel@example.com>')"
 
+run_case pass "human Gemini Patel co-author without email on one line in the message body" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini Patel\n\nAdditional context.')"
+
+run_case pass "folded human Gemini Patel co-author without email in the message body" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini\n Patel\n\nAdditional context.')"
+
+run_case pass "folded human surname with punctuation and no email in a terminal trailer" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini\n Patel.')"
+
+run_case pass "folded human co-author without email followed by an indented note" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini\n Patel\n Note: review evidence is available\n\nAdditional context.')"
+
+run_case fail "folded email-free AI role followed by an indented explanatory sentence" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Artificial\n Intelligence Assistant\n Details are recorded in the review.\n\nAdditional context.')"
+
+run_case fail "folded email-free AI role followed by an indented labeled note" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Artificial\n Intelligence Assistant\n Note: review evidence is available\n\nAdditional context.')"
+
+run_case fail "folded email-free AI role followed by indented additional details" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Artificial\n Intelligence Assistant\n Additional details about the review.\n\nFurther explanation.')"
+
 run_case pass "indented explanation after the completed folded human name and mailbox" \
   "$(printf 'feat: x\n\nCo-Authored-By: Gemini\n Patel <gemini.patel@example.com>\n Details are recorded in the review.\n\nAdditional context.')"
 
