@@ -4,9 +4,11 @@
 | --- | --- |
 | Status | In progress / Blocked / Ready for review / Complete |
 | Objective | One verifiable outcome |
-| Implementation owner | Current human or agent owner |
+| Implementation owner | One human or agent who owns this slice |
+| Coordinating owner | Owner of shared decisions and integration, when work is split |
 | Approval evidence | Owner instruction or link for the exact scope |
 | Branch / base SHA | Observed values |
+| Last implementation commit | Verified SHA and implementation agent, when available |
 | PR | URL when available |
 
 ## Required context
@@ -15,8 +17,9 @@
 
 ## Scope and decisions
 
-- In scope
-- Out of scope
+- In scope and allowed write paths
+- Out of scope and shared paths owned elsewhere
+- Dependencies and related slice briefs, when applicable
 - Decisions and acceptance criteria
 
 ## Validation and review
@@ -29,5 +32,6 @@
 
 ## Handoff
 
-- Previous owner and last implementation commit when ownership changes
-- Next owner and one concrete next action
+- Previous owner and incoming implementation owner when ownership changes
+- Last implementation commit and agent, open findings, and pending checks
+- One concrete next action
