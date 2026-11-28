@@ -1,0 +1,14 @@
+# TK Money AI context
+
+This directory carries the current objective and the evidence needed to resume it. Start with [AGENTS.md](../AGENTS.md) and then [current.md](current.md).
+
+| Path | Purpose |
+| --- | --- |
+| [`current.md`](current.md) | One active task pointer or an idle state |
+| [`core/finance.md`](core/finance.md) | Finance and ledger requirements for relevant tasks |
+| [`tasks/TEMPLATE.md`](tasks/TEMPLATE.md) | Format for one approved task and its handoff |
+| `archive/<year>/` | Completed task records, created when the first record is archived |
+
+When a task is active, read its brief and the files under Required context. Record scope changes, checks, unresolved findings, and ownership changes there. Keep each brief short enough to resume without a transcript.
+
+For merged work, verify the merge and relevant checks before archiving the task and clearing its pointer. For an approved task completed without a merge, record the verified completion before archiving. Use [the GitHub sync guide](../.github/POST-MERGE-SYNC.md) when merge synchronization applies.

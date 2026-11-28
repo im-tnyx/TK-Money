@@ -1,0 +1,33 @@
+name: Bug report
+description: Report a reproducible problem in TK Money.
+title: "[Bug] "
+body:
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the workflow and use synthetic accounts, amounts, and transactions in examples.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+      description: Include expected and actual totals when the issue involves a calculation.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: App version and environment
+      description: Include the app version or commit, OS, device, and Expo Go version when relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Supporting evidence
+      description: Attach redacted logs or screenshots if they help reproduce the issue.
+  - type: markdown
+    attributes:
+      value: Keep real financial records, personal information, and credentials out of this report.

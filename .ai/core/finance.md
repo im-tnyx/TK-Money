@@ -1,0 +1,19 @@
+# Finance rules
+
+These requirements apply when implementing the planned ledger, budgets, reports, and loan calculations.
+
+## Money and currency
+
+- Represent monetary amounts as integer minor units paired with a currency. Validate the supported range at storage and calculation boundaries. JavaScript `number` arithmetic must stay in the safe integer range when used for minor units.
+- Define currency precision in the finance contract. Keep calculations exact until their documented rounding boundary. Reject unsupported mixed-currency operations and keep cross-currency totals separate until conversion rules are approved.
+
+## Ledger
+
+- Keep posted entries immutable. Correct mistakes through explicit reversals or adjustments that retain the original record.
+- Derive account balances from posted entries. Persist both sides of a same-currency transfer atomically, with equal and opposite amounts. Exclude transfers from income and expense totals.
+
+## Loans and EMI
+
+- Define the rate representation, payment interval, rounding point and mode, and final payment rule before implementing a schedule. Identical inputs must produce identical schedules.
+- Keep principal, interest, and remaining balance traceable for each installment. Treat prepayment estimates as simulations. Require explicit user confirmation for any automation that writes financial records.
+- Test the rules with known inputs, including currency precision, transfer atomicity, final-installment rounding, and prepayments. Add focused regression coverage when financial behavior changes.
