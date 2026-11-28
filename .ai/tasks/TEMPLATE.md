@@ -27,7 +27,8 @@
 - Tested commit SHA and environment
 - Checks run and outcomes
 - Checks skipped or unavailable and why
-- Reviewer, reviewed SHA, and review record when available
+- Independent review status when applicable: `Performed`, `Skipped`, `Unavailable`, or `Deferred`. Record why when review was skipped, unavailable, or deferred.
+- Review type, reviewer, reviewed SHA, and evidence when a review was performed
 - Open findings, owner decision, and merge authorization when applicable
 
 ## Handoff

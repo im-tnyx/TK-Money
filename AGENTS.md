@@ -15,12 +15,13 @@ TK Money is an offline-first personal finance app planned for Android and iOS. R
 
 - Use [README.md](README.md) for product scope and milestones, and [.ai/README.md](.ai/README.md) for agent context.
 - Use checked-in source and configuration to establish actual behavior. Use approved product decisions and ADRs to establish intended behavior. Task briefs and linked issues or PRs record work in progress and evidence.
+- Keep proposed ADRs and unresolved choices in their recorded state until the owner's decision and its evidence are documented.
 - Verify conflicts against current source, Git state, and the relevant decisions. Identify stale instructions and report any source you cannot verify. Keep planned capabilities distinct from implemented and tested behavior.
 
 ## Start or resume a task
 
 1. Verify the repository, branch, HEAD, and working tree. Preserve unrelated work. For GitHub-only work, verify the remote refs and PR head and record that local working-tree checks were unavailable.
-2. Read [.ai/current.md](.ai/current.md) and the active brief, or the brief for your assigned parallel slice. Check its required context, acceptance criteria, ownership, and next action. Reconcile linked GitHub issues, PRs, and checks with the latest code before acting.
+2. Read the applicable `AGENTS.md` files from the repository root down to each target directory. Recheck the applicable instructions when the scope reaches another directory. Read [.ai/current.md](.ai/current.md), the assigned brief, and only the references relevant to that task. Check its acceptance criteria, ownership, and next action, and reconcile linked GitHub issues, PRs, and checks with the latest code.
 3. Confirm the requested scope. For implementation that spans sessions, involves multiple agents, or needs a durable design decision, use [.ai/tasks/TEMPLATE.md](.ai/tasks/TEMPLATE.md) for a focused brief. Record the approved scope, affected paths, dependencies, acceptance criteria, and validation.
 4. Inspect the affected code and configuration, make the smallest reviewable change, validate it, and record the result. Routine steps inside the approved scope can proceed. Bring changes to finance contracts, persistent data migrations, identity, cloud, or other scope expansions back to the owner for a decision.
 
@@ -38,6 +39,7 @@ A tracker item, design proposal, review comment, or passing check can establish 
 
 - Keep React Native screens and navigation focused on presentation, actions, and composition. Put balances, ledger, transfer, budget, reporting, and EMI calculations in testable TypeScript finance code. Keep device storage behind the data boundary.
 - Inspect nearby code and reuse supported patterns before introducing a dependency or abstraction. Define new module boundaries when a concrete slice needs them. Record durable decisions when currency, persistence, routing, or data-flow contracts change.
+- Use the repository's declared toolchain and scripts. Verify versions and that any relevant skill, tool, or service connection is available in the current environment before relying on it. Record unavailable tooling alongside the affected check.
 - Verify dependencies against the project's Expo SDK and Expo Go support before adding them. Verify mobile changes on the applicable platforms and record any remaining Android or iOS device checks.
 - Preserve rendered layout, typography, and colors outside the approved visual scope. Change interaction and routing only within the approved behavior scope. If a component is touched, compare the same screen state, viewport, and theme before and after when practical.
 
