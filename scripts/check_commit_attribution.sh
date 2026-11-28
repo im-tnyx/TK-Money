@@ -222,7 +222,8 @@ fi
 found_violation=0
 markdown_list_marker_regex='([-+*]|[[:digit:]]{1,9}[.)])'
 credit_field_regex="^[[:space:]]*(${markdown_list_marker_regex}[[:blank:]]+)?(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)[[:space:]]*:[[:space:]]*(.*)$"
-named_credit_regex='^[[:space:]]*[^<>]+[[:space:]]*<[^<>[:space:]]+@[^<>[:space:]]+>[[:space:].!?;,]*$'
+# Capture the credited name and mailbox separately from trailing notes.
+named_credit_regex='^[[:space:]]*([^<>]+)<([^<>[:space:]]+@[^<>[:space:]]+)>[[:space:].!?;,]*([[:blank:]]+\([^()]*\)[[:space:].!?;,]*)*$'
 parenthetical_mailbox_note_regex='^(.*[^[:space:]])[[:blank:]]+\([^()<>]*[[:alpha:]][^()<>]*<[^<>[:space:]]+@[^<>[:space:]]+>[^()]*\)(.*)$'
 mailbox_instruction_regex='(^|[[:blank:][:punct:]])(contact|email|e-mail|message|ask|reach[[:blank:]]+out[[:blank:]]+to|write[[:blank:]]+to)[[:blank:]]+'
 declaration_key_regex='^(ai-assisted|ai-generated|model-assisted)$'
@@ -332,7 +333,7 @@ if [ -n "$commit_list" ]; then
           # Prose such as "Generated with Claude Code is the removed footer" stays valid.
           credit_text="$(without_parenthetical_mailbox_notes "$full_value")"
           if [[ "$credit_text" =~ $named_credit_regex ]]; then
-            is_prohibited_credit_value "$credit_text" || continue
+            is_prohibited_identity "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" || continue
           else
             is_explicit_ai_name "$credit_text" || continue
           fi

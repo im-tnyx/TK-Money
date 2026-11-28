@@ -558,6 +558,24 @@ run_case fail "indented standalone credit following a human co-author line" \
 run_case fail "free-form generated credit with an explicit AI role and email" \
   "$(printf 'feat: x\n\nGenerated with AI Assistant <contributor@example.com>')"
 
+run_case fail "free-form AI identity remains prohibited before a parenthetical note" \
+  "$(printf 'feat: x\n\nGenerated with AI Assistant <assistant@example.invalid> (reviewed)')"
+
+run_case fail "free-form automation mailbox remains prohibited before parenthetical notes" \
+  "$(printf 'feat: x\n\nAssisted by Sample Contributor <cursoragent@cursor.com> (reviewed) (verified).')"
+
+run_case fail "folded free-form credit retains a mailbox followed by a parenthetical note" \
+  "$(printf 'feat: x\n\nGenerated with Sample Contributor\n <cursoragent@cursor.com> (reviewed)')"
+
+run_case pass "free-form human credit allows a trailing parenthetical note" \
+  "$(printf 'feat: x\n\nGenerated with Claude Dupont <claude.dupont@example.invalid> (reviewed)')"
+
+run_case pass "free-form human credit does not inherit a bot mailbox from a note" \
+  "$(printf 'feat: x\n\nGenerated with Claude Dupont <claude.dupont@example.invalid> (reviewed with <cursoragent@cursor.com>)')"
+
+run_case pass "free-form prose can describe a removed credit with a parenthetical note" \
+  "$(printf 'docs: x\n\nGenerated with AI Assistant <assistant@example.invalid> (reviewed) was the footer we removed.')"
+
 run_case fail "free-form assisted credit with an explicit AI role and email" \
   "$(printf 'feat: x\n\nAssisted by LLM Tool <contributor@example.com>.')"
 
