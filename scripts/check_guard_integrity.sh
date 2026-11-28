@@ -1,22 +1,19 @@
 #!/usr/bin/env bash
 # Guard source/workflow integrity — trusted-base execution only.
-# Usage: check_guard_integrity.sh <base-sha> <head-sha> <pr> <approved-pr:head-sha>
-# Exit 0 clean or exact owner approval, 1 blocked protected change,
-# exit 2 technical/invalid input; never permit exceptions to technical errors.
+# Usage: check_guard_integrity.sh <base-sha> <head-sha>
+# Exit 0 clean, 1 protected change, 2 technical or invalid input.
+# GitHub records owner exceptions on individual PR merges.
 set -euo pipefail
 
-if [ "$#" -ne 4 ]; then
-  echo "check_guard_integrity: usage: $0 <base> <head> <pr> <approval>" >&2
+if [ "$#" -ne 2 ]; then
+  echo "check_guard_integrity: usage: $0 <base-sha> <head-sha>" >&2
   exit 2
 fi
 base_sha="$1"
 head_sha="$2"
-pr_number="$3"
-approved_pr_head="$4"
 if [[ ! "$base_sha" =~ ^[0-9a-f]{40}$ ]] ||
-   [[ ! "$head_sha" =~ ^[0-9a-f]{40}$ ]] ||
-   [[ ! "$pr_number" =~ ^[1-9][0-9]*$ ]]; then
-  echo "check_guard_integrity: invalid SHA or PR number." >&2
+   [[ ! "$head_sha" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "check_guard_integrity: invalid SHA." >&2
   exit 2
 fi
 for sha in "$base_sha" "$head_sha"; do
@@ -54,14 +51,5 @@ if [ "$protected_count" -eq 0 ]; then
   exit 0
 fi
 
-# The owner/admin controls this variable through the restricted trusted
-# GitHub Actions environment. Neither PR code nor PR body can set it.
-# Binding both PR number and the entire head SHA prevents stale approvals.
-if [ "$approved_pr_head" = "$pr_number:$head_sha" ]; then
-  echo "check_guard_integrity: $protected_count protected change(s) approved for exact PR #$pr_number at $head_sha."
-  exit 0
-fi
-
-echo "check_guard_integrity: $protected_count protected change(s) BLOCKED on PR #$pr_number at $head_sha." >&2
-echo "Owner/admin: review independently, then set trusted environment variable ATTRIBUTION_GUARD_CHANGE_APPROVED_PR_HEAD to '<PR>:<40-hex-HEAD>'; clear immediately afterward." >&2
+echo "check_guard_integrity: $protected_count protected change(s) at $head_sha require owner review and an integrity-only ruleset bypass on the PR merge." >&2
 exit 1

@@ -329,7 +329,7 @@ if [ -n "$commit_list" ]; then
       # Credits containing a structured person <email> must follow the same
       # precise classification as Git trailers. A first name "Claude" or
       # employer domain "@openai.com" by itself must not reject a human.
-      human_credit_regex='^[[:space:]]*([^<>]+)[[:space:]]*<([^<>[:space:]]+@[^<>[:space:]]+)>[[:space:]]*$'
+      human_credit_regex='^[[:space:]]*([^<>]+)[[:space:]]*<([^<>[:space:]]+@[^<>[:space:]]+)>[[:space:].!?;,]*$'
       if [[ "$credit_text" =~ $human_credit_regex ]]; then
         credit_name="$(printf '%s' "${BASH_REMATCH[1]}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
         credit_email="${BASH_REMATCH[2]}"

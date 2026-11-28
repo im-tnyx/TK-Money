@@ -22,77 +22,51 @@ base_sha="$(git -C "$repo" rev-parse HEAD)"
 passed=0
 failed=0
 
+check_case() {
+  local expected_rc="$1" label="$2" head_sha="$3" rc=0 output
+  output="$(cd "$repo" && bash "$checker" "$base_sha" "$head_sha" 2>&1)" || rc=$?
+  if [ "$rc" -eq "$expected_rc" ]; then
+    echo "PASS  $label"
+    passed=$((passed+1))
+  else
+    echo "FAIL  $label (expected $expected_rc got $rc): $output"
+    failed=$((failed+1))
+  fi
+}
+
 run_case() {
-  local expect="$1" label="$2" path="$3" mode="$4" expected_rc approval rc=0 output
+  local expected_rc="$1" label="$2" path="$3" head_sha
   git -C "$repo" reset -q --hard "$base_sha"
   git -C "$repo" clean -q -fd
   mkdir -p "$repo/$(dirname "$path")"
   printf 'changed\n' >> "$repo/$path"
   git -C "$repo" add -A
   git -C "$repo" commit -q -m 'test: edit'
-  local head_sha
   head_sha="$(git -C "$repo" rev-parse HEAD)"
-  case "$mode" in
-    none) approval="" ;;
-    exact) approval="42:$head_sha" ;;
-    wrong-pr) approval="43:$head_sha" ;;
-    stale) approval="42:0000000000000000000000000000000000000000" ;;
-    *) echo "bad test mode" >&2; exit 2 ;;
-  esac
-  case "$expect" in
-    pass) expected_rc=0 ;;
-    reject) expected_rc=1 ;;
-    error) expected_rc=2 ;;
-  esac
-  output="$(cd "$repo" && bash "$checker" "$base_sha" "$head_sha" 42 "$approval" 2>&1)" || rc=$?
-  if [ "$rc" -eq "$expected_rc" ]; then
-    echo "PASS  [$expect] $label"
-    passed=$((passed+1))
-  else
-    echo "FAIL  [$expect] $label (expected $expected_rc got $rc): $output"
-    failed=$((failed+1))
-  fi
+  check_case "$expected_rc" "$label" "$head_sha"
 }
 
-run_case pass "normal application code" "src/workout.ts" none
-run_case pass "normal product docs" "docs/PRODUCT.md" none
-run_case pass "unrelated script" "scripts/other.sh" none
-run_case reject "modified scanner" "scripts/check_commit_attribution.sh" none
-run_case reject "modified trusted workflow" ".github/workflows/commit-attribution-guard.yml" none
-run_case reject "new workflow" ".github/workflows/untrusted.yml" none
-run_case reject "policy modification" "AGENTS.md" none
-run_case reject "activation guide modification" "docs/commit-attribution-guard.md" none
-run_case reject "scanner test weakening" "scripts/check_commit_attribution_test.sh" none
-run_case reject "integrity checker weakening" "scripts/check_guard_integrity.sh" none
-run_case reject "wrong PR-number approval" "scripts/check_commit_attribution.sh" wrong-pr
-run_case reject "stale head approval" "scripts/check_commit_attribution.sh" stale
-run_case pass "exact owner PR+SHA approval" "scripts/check_commit_attribution.sh" exact
+run_case 0 "normal application code" "src/workout.ts"
+run_case 0 "normal product docs" "docs/PRODUCT.md"
+run_case 0 "unrelated script" "scripts/other.sh"
+run_case 1 "modified scanner" "scripts/check_commit_attribution.sh"
+run_case 1 "modified trusted workflow" ".github/workflows/commit-attribution-guard.yml"
+run_case 1 "new workflow" ".github/workflows/untrusted.yml"
+run_case 1 "policy modification" "AGENTS.md"
+run_case 1 "activation guide modification" "docs/commit-attribution-guard.md"
+run_case 1 "scanner test weakening" "scripts/check_commit_attribution_test.sh"
+run_case 1 "integrity checker weakening" "scripts/check_guard_integrity.sh"
 
-# Renames must not bypass guarded-path matching.
+# A rename still changes a protected path.
 git -C "$repo" reset -q --hard "$base_sha"
 git -C "$repo" clean -q -fd
 git -C "$repo" mv scripts/check_commit_attribution.sh scripts/old_checker.sh
 git -C "$repo" commit -q -m 'test: rename checker'
 head_sha="$(git -C "$repo" rev-parse HEAD)"
-rc=0
-output="$(cd "$repo" && bash "$checker" "$base_sha" "$head_sha" 42 "" 2>&1)" || rc=$?
-if [ "$rc" -eq 1 ]; then
-  echo "PASS  [reject] rename protected checker"
-  passed=$((passed+1))
-else
-  echo "FAIL  [reject] rename protected checker (rc=$rc): $output"
-  failed=$((failed+1))
-fi
-
-rc=0
-output="$(cd "$repo" && bash "$checker" "$base_sha" not-a-sha 42 "42:$head_sha" 2>&1)" || rc=$?
-if [ "$rc" -eq 2 ]; then
-  echo "PASS  [error] invalid SHA cannot be owner-exempted"
-  passed=$((passed+1))
-else
-  echo "FAIL  [error] invalid SHA accepted (rc=$rc): $output"
-  failed=$((failed+1))
-fi
+check_case 1 "rename protected checker" "$head_sha"
+ATTRIBUTION_GUARD_CHANGE_APPROVED_PR_HEAD="42:$head_sha" \
+  check_case 1 "the legacy approval cannot turn a guarded SHA green" "$head_sha"
+check_case 2 "invalid SHA fails closed" not-a-sha
 
 echo
 echo "check_guard_integrity_test: $passed passed, $failed failed"
