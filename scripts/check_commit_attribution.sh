@@ -122,6 +122,25 @@ is_known_ai_bot_mailbox() {
   [[ "$mailbox" =~ (^|[.+_-])(noreply|no-reply|bot|automation|automated|assistant|agent|model)([.+_-]|$) ]]
 }
 
+# The first closing parenthesis at depth zero must end the entire link.
+is_complete_markdown_link_destination() {
+  local destination="$1" depth=0 index
+  for ((index = 0; index < ${#destination}; index++)); do
+    case "${destination:index:1}" in
+      '\') index=$((index + 1)) ;;
+      '(') depth=$((depth + 1)) ;;
+      ')')
+        depth=$((depth - 1))
+        if ((depth == 0)); then
+          ((index == ${#destination} - 1)) && return 0
+          return 1
+        fi
+        ;;
+    esac
+  done
+  return 1
+}
+
 # Ignore harmless edge punctuation, balanced whole-identity Markdown
 # emphasis, and Markdown links whose label is the entire identity. Peel these
 # wrappers iteratively so **[Claude Code](url)** and [**Claude Code**](url)
@@ -129,7 +148,7 @@ is_known_ai_bot_mailbox() {
 # Preserve human names such as [Claude Dupont](url) and internal underscores.
 normalize_credit_name() {
   local name="$1" inner markdown_regex
-  markdown_regex='^\[([^][]+)\]\(.+\)$'
+  markdown_regex='^\[([^][]+)\](\(.+\))$'
   name="$(printf '%s' "$name" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:].!?;,]*$//')"
   while :; do
     if [[ "$name" =~ ^\*\*(.+)\*\*$ ]] ||
@@ -137,7 +156,8 @@ normalize_credit_name() {
        [[ "$name" =~ ^\*(.+)\*$ ]] ||
        [[ "$name" =~ ^_(.+)_$ ]]; then
       inner="${BASH_REMATCH[1]}"
-    elif [[ "$name" =~ $markdown_regex ]]; then
+    elif [[ "$name" =~ $markdown_regex ]] &&
+         is_complete_markdown_link_destination "${BASH_REMATCH[2]}"; then
       inner="${BASH_REMATCH[1]}"
     else
       break
@@ -169,7 +189,7 @@ is_prohibited_identity() {
 
 # Match exact AI identities and role labels in a display name.
 is_explicit_ai_name() {
-  local value_lc markdown_regex
+  local value_lc
   value_lc="$(to_lower "$(normalize_credit_name "$1")")"
   # A completed version or role ends a folded credit. Bare provider names
   # can also be the first part of a wrapped human name.
@@ -183,11 +203,6 @@ is_explicit_ai_name() {
   fi
   if is_ai_name "$value_lc"; then return 0; fi
   if [[ "$value_lc" =~ ^(ai|llm|artificial[[:space:]]+intelligence)([[:space:]]+$automation_role_regex)?$ ]]; then return 0; fi
-  markdown_regex='^\[([^][]+)\]\([^)]+\)$'
-  if [[ "$value_lc" =~ $markdown_regex ]]; then
-    local model_name="${BASH_REMATCH[1]}"
-    if is_ai_name "$(normalize_credit_name "$model_name")"; then return 0; fi
-  fi
   return 1
 }
 

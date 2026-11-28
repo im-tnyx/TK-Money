@@ -805,6 +805,18 @@ run_case fail "nested link emphasis in middle structured credit" \
   "$(printf 'feat: x\n\nCo-Authored-By: **[__Claude Code__](https://claude.ai/code)** <assistant@example.com>\n\nMore prose.')"
 run_case fail "linked AI co-author with URL parentheses" \
   "$(printf 'feat: x\n\nCo-Authored-By: [Claude Code](https://example.com/model(v2)) <assistant@example.com>')"
+run_case pass "free-form prose after an AI link can end with a parenthetical" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code](https://example.com) is the footer we removed (see docs).')"
+run_case pass "free-form prose can refer to multiple Markdown links" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code](https://example.com) is described in [the guide](https://example.com/guide).')"
+run_case pass "free-form AI link with an unclosed nested parenthesis is not a complete identity" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code](https://example.com/model(v2)')"
+run_case fail "free-form AI link accepts nested and sibling URL parentheses" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code](https://example.com/model(v2(beta))(linux)).')"
+run_case fail "free-form AI link accepts an escaped URL parenthesis" \
+  "$(printf 'feat: x\n\nGenerated with %s' '[Claude Code](https://example.com/model\(v2)')"
+run_case pass "free-form human link accepts a balanced URL without classifying its path" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Dupont](https://example.com/Claude-Code(v2)).')"
 run_case pass "linked human Claude Dupont co-author generic email" \
   "$(printf 'feat: x\n\nCo-Authored-By: [Claude Dupont](https://claude.ai/code) <claude@example.com>')"
 run_case pass "linked human Gemini Patel middle credit" \
