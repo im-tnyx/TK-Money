@@ -174,6 +174,21 @@ run_invalid_ref_case "invalid head ref fails closed" "$base_sha" "00000000000000
 run_case fail "Claude Opus version with a personal-domain email" \
   "$(printf 'feat: x\n\nCo-Authored-By: Claude Opus 5.5 <bot@example.com>')"
 
+run_case fail "Claude model version with a supported qualifier" \
+  "$(printf 'feat: x\n\nGenerated with Claude 3.7 Sonnet extended thinking')"
+
+run_case fail "Claude Code with a numeric tool version" \
+  "$(printf 'feat: x\n\nGenerated with Claude Code v2.1.0')"
+
+run_case pass "prose about a removed Claude Code footer" \
+  "$(printf 'docs: x\n\nGenerated with Claude Code is the footer we removed.')"
+
+run_case pass "prose about a removed Cursor Agent footer" \
+  "$(printf 'docs: x\n\nGenerated with Cursor Agent is the footer we removed.')"
+
+run_case pass "prose about a removed versioned Claude footer" \
+  "$(printf 'docs: x\n\nGenerated with Claude 3.7 Sonnet was an old footer.')"
+
 run_case fail "Copilot SWE agent noreply identity" \
   "$(printf 'feat: x\n\nCo-Authored-By: copilot-swe-agent <123+copilot-swe-agent@users.noreply.github.com>')"
 
@@ -501,6 +516,12 @@ run_case fail "folded provider role followed by an indented explanation without 
 run_case pass "human terminal co-author uses its own mailbox when the note mentions a bot mailbox" \
   "$(printf 'feat: x\n\nCo-Authored-By: Gemini Patel <gemini.patel@example.com>\n Quoted automation mailbox: <cursoragent@cursor.com>')"
 
+run_case pass "email-free terminal human co-author does not inherit the note mailbox" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini Patel\n Quoted automation mailbox: <cursoragent@cursor.com>')"
+
+run_case pass "folded email-free terminal human name keeps a later note separate" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini\n Patel\n See the review for the quoted address <cursoragent@cursor.com>.')"
+
 run_case fail "bot terminal co-author retains its own mailbox when the note mentions a human mailbox" \
   "$(printf 'feat: x\n\nCo-Authored-By: Sample Contributor <cursoragent@cursor.com>\n Contact for questions: <alice@example.com>')"
 
@@ -521,6 +542,12 @@ run_case fail "free-form assisted credit with an explicit AI role and email" \
 
 run_case fail "complete body credit followed by an indented explanation" \
   "$(printf 'feat: x\n\nCo-Authored-By: GPT-5.6\n Details are recorded in the review.\n\nAdditional context.')"
+
+run_case fail "complete versioned model followed by different indented prose" \
+  "$(printf 'feat: x\n\nCo-Authored-By: GPT-5.6\n Source material for the release\n\nAdditional context.')"
+
+run_case fail "folded versioned Gemini model followed by an indented remark" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini\n 2.5 Pro\n Additional review record below\n\nAdditional context.')"
 
 run_case fail "explicit AI role with email in an authorship trailer" \
   "$(printf 'feat: x\n\nAuthored-by: AI Assistant <contributor@example.com>')"

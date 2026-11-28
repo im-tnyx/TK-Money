@@ -84,9 +84,16 @@ is_ai_name() {
       fi
     done
   fi
-  # Detect versioned model names without blocking humans named Claude Dupont.
-  if [[ "$name_lc" =~ ^claude[[:space:]]+(code|opus|sonnet|haiku)([[:space:]].*)?$ ]] ||
-     [[ "$name_lc" =~ ^claude[[:space:]]+[[:digit:]]+(\.[[:digit:]]+)?[[:space:]]+(opus|sonnet|haiku)([[:space:]].*)?$ ]]; then
+  is_versioned_ai_name "$name_lc"
+}
+
+is_versioned_ai_name() {
+  local name_lc="$1" claude_version claude_qualifier
+  claude_version='v?[[:digit:]]+(\.[[:digit:]]+)*'
+  claude_qualifier='(thinking|extended[[:blank:]]+thinking|preview|latest)'
+  # A family can precede or follow the version. Only known suffixes are credits.
+  if [[ "$name_lc" =~ ^claude[[:blank:]]+(code|opus|sonnet|haiku)[[:blank:]]+$claude_version([[:blank:]]+$claude_qualifier)?$ ]] ||
+     [[ "$name_lc" =~ ^claude[[:blank:]]+$claude_version[[:blank:]]+(opus|sonnet|haiku)([[:blank:]]+$claude_qualifier)?$ ]]; then
     return 0
   fi
   # GPT-4o / GPT-5.6 / GPT-6 are model identities even when their trailer
@@ -161,11 +168,15 @@ is_prohibited_identity() {
 is_explicit_ai_name() {
   local value_lc markdown_regex
   value_lc="$(to_lower "$(normalize_credit_name "$1")")"
-  # A completed explicit role can end a folded credit. A bare provider name
+  # A completed version or role ends a folded credit. Bare provider names
   # can also be the first part of a wrapped human name.
-  if [[ "${2:-}" == role &&
-        ! "$value_lc" =~ [[:blank:]]+(assistant|agent|bot|model|system|tool|tooling|automation)$ ]]; then
-    return 1
+  if [[ "${2:-}" == complete ]]; then
+    if is_versioned_ai_name "$value_lc"; then
+      return 0
+    fi
+    if [[ ! "$value_lc" =~ [[:blank:]]+(assistant|agent|bot|model|system|tool|tooling|automation)$ ]]; then
+      return 1
+    fi
   fi
   if is_ai_name "$value_lc"; then return 0; fi
   if [[ "$value_lc" =~ ^(ai|llm|artificial[[:space:]]+intelligence)([[:space:]]+(assistant|agent|bot|model|system|tool|tooling))?$ ]]; then return 0; fi
@@ -196,7 +207,7 @@ fi
 found_violation=0
 credit_field_regex='^[[:space:]]*(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)[[:space:]]*:[[:space:]]*(.*)$'
 named_credit_regex='^[[:space:]]*[^<>]+[[:space:]]*<[^<>[:space:]]+@[^<>[:space:]]+>[[:space:].!?;,]*$'
-credit_note_heading_regex='^((note|notes|details|context|explanation|rationale)[[:blank:]]*:|(additional|further|more)[[:blank:]]+(note|notes|details|context|explanation)([[:blank:][:punct:]]|$))'
+credit_note_heading_regex='^([[:alpha:]][[:alpha:][:blank:]_-]*:|(additional|further|more)[[:blank:]]+(note|notes|details|context|explanation)([[:blank:][:punct:]]|$)|(see|please[[:blank:]]+(see|refer))[[:blank:]]+)'
 credit_note_sentence_regex='[[:blank:]]+(is|are|was|were|has|have|had|will|would|can|could|should|must|did|does)[[:blank:]]+.+[.!?][[:blank:]]*$'
 bare_ai_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]*$'
 ai_development_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]+development[[:space:].!]*$'
@@ -232,51 +243,15 @@ if [ -n "$commit_list" ]; then
       echo "PROHIBITED AI COMMITTER: commit ${sha}"
     fi
 
-    # Trailer parsing must fail CLOSED: a genuine `git interpret-trailers`
-    # failure is a technical error (exit 2), never silently treated as "no
-    # trailers found". An empty (but successful) parse is the normal case
-    # for a commit with no trailers at all and is not an error.
-    set +e
-    trailers="$(printf '%s\n' "$message" | git interpret-trailers --parse)"
-    trailer_rc=$?
-    set -e
-
-    if [ "$trailer_rc" -ne 0 ]; then
-      echo "check_commit_attribution: error: git interpret-trailers failed for commit ${sha} (exit ${trailer_rc})." >&2
+    # Preserve terminal trailer line breaks before applying the same note
+    # boundaries used for credit lines elsewhere in the message.
+    if ! trailers="$(printf '%s\n' "$message" | git interpret-trailers --only-trailers --only-input)"; then
+      echo "check_commit_attribution: error: git interpret-trailers failed for commit ${sha}." >&2
       exit 2
     fi
 
-    # Parsed co-author/signature identities are checked precisely. Free-form
-    # self-credit footers are checked separately below.
-
-    while IFS= read -r trailer_line; do
-      [ -z "$trailer_line" ] && continue
-
-      key="${trailer_line%%:*}"
-      value="${trailer_line#*:}"
-      value="$(printf '%s' "$value" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
-      key_lc="$(to_lower "$key")"
-
-      case "$key_lc" in
-        ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)
-          found_violation=1
-          echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (${key_lc} trailer)"
-          continue
-          ;;
-        co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with)
-          ;;
-        *) continue ;;
-      esac
-
-      if is_prohibited_credit_value "$value"; then
-        found_violation=1
-        echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (${key_lc} trailer)"
-      fi
-    done <<<"$trailers"
-
-    # Git interpret-trailers only parses a terminal trailer block. Check
-    # credit fields and free-form credits throughout the message as well.
-    mapfile -t message_lines <<<"$message"
+    # Check the raw message as well as Git's normalized trailer fields.
+    mapfile -t message_lines <<<"$message"$'\n\n'"$trailers"
     for ((line_index = 0; line_index < ${#message_lines[@]}; line_index++)); do
       lc_line="$(to_lower "${message_lines[line_index]}")"
       if [[ "$lc_line" =~ $credit_field_regex ]]; then
@@ -289,8 +264,7 @@ if [ -n "$commit_list" ]; then
             continue ;;
         esac
 
-        # Read name continuations up to a complete mailbox or explicit role,
-        # a note, or a separate credit.
+        # Stop folding at a completed mailbox, version, role, or note.
         while [[ ! "$full_value" =~ $named_credit_regex ]] &&
               ((line_index + 1 < ${#message_lines[@]})); do
           next_line="${message_lines[line_index + 1]}"
@@ -298,7 +272,7 @@ if [ -n "$commit_list" ]; then
             break
           fi
           continuation_text="${BASH_REMATCH[1]}"
-          if is_explicit_ai_name "$full_value" role; then
+          if is_explicit_ai_name "$full_value" complete; then
             break
           fi
           continuation="$(to_lower "$continuation_text")"
