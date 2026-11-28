@@ -86,16 +86,16 @@ jobs:
 
       # Commit-scoped results must be independent of a PR-specific owner decision.
       # GitHub handles any integrity bypass on the specific PR merge.
+      # An obsolete event must not write a result to a SHA shared by another PR.
       - name: Publish independent App results on the PR head
-        if: ${{ always() && steps.app_token.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.fetch_head.outcome == 'success' && steps.freshness.outcome == 'success' }}
         env:
           APP_SLUG: ${{ steps.app_token.outputs.app-slug }}
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
           REPO: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_SHA: ${{ steps.fetch_head.outputs.head_sha }}
           RUN_ID: ${{ github.run_id }}
           DETAILS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          FRESHNESS: ${{ steps.freshness.outcome }}
           INTEGRITY: ${{ steps.integrity.outcome }}
           ATTRIBUTION: ${{ steps.attribution.outcome }}
         run: |
@@ -107,7 +107,7 @@ jobs:
 
           publish_check() {
             local name="$1" outcome="$2" conclusion=failure check_run_id
-            if [[ "$FRESHNESS" == success && "$outcome" == success ]]; then
+            if [[ "$outcome" == success ]]; then
               conclusion=success
             fi
 
@@ -119,7 +119,7 @@ jobs:
               -f external_id="$RUN_ID" \
               -f details_url="$DETAILS_URL" \
               -f "output[title]=$name: $conclusion" \
-              -f "output[summary]=Base freshness: ${FRESHNESS:-not run}. Check: ${outcome:-not run}. See the runner log." \
+              -f "output[summary]=Check: ${outcome:-not run}. See the runner log." \
               --jq 'select(.app.id == 5032971) | .id')"; then
               echo "Could not publish $name." >&2
               return 1

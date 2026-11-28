@@ -108,7 +108,8 @@ is_ai_name() {
 is_known_ai_bot_mailbox() {
   local address_lc="$1" mailbox
   mailbox="${address_lc%@*}"
-  [[ "$mailbox" =~ (^|[.+_-])(noreply|no-reply|bot|automation|automated|assistant|agent|model)([.+_-]|$) ]]
+  [[ "$address_lc" == cursoragent@cursor.com ||
+     "$mailbox" =~ (^|[.+_-])(noreply|no-reply|bot|automation|automated|assistant|agent|model)([.+_-]|$) ]]
 }
 
 # Ignore harmless edge punctuation, balanced whole-identity Markdown

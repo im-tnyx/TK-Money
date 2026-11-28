@@ -1,13 +1,14 @@
 name: Post-merge attribution audit
 
-# Detection after a protected-main update, not a required pre-merge guard.
-# The new merge/squash commit message may not exist at PR review time.
-# Alert on prohibited attribution after main changes, without secrets or
-# executing untrusted PR code. This cannot undo or prevent a completed merge.
+# Audit the new commit range on push. Scheduled and manual runs rescan
+# from the bootstrap base so skipped push runs leave no gaps in the range.
 on:
   push:
     branches:
       - main
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,8 +16,9 @@ permissions:
 jobs:
   audit:
     name: Main commit attribution audit
+    if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Check out current main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -25,22 +27,30 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Check all new main commit messages
+      - name: Audit main commit identities and messages
         env:
-          BEFORE_SHA: ${{ github.event.before }}
-          AFTER_SHA: ${{ github.sha }}
+          AUDIT_EVENT: ${{ github.event_name }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          # main immediately before the attribution guard bootstrap PR.
+          AUDIT_BASE_SHA: efced0c33215f11a6f67915740dd7f12f3fcde41
         run: |
           set -euo pipefail
-          if ! git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
-            echo "post-merge-attribution-audit: error: missing or invalid previous main SHA" >&2
+          base_sha="$AUDIT_BASE_SHA"
+          if [[ "$AUDIT_EVENT" == push ]]; then
+            base_sha="$PUSH_BEFORE_SHA"
+          fi
+          if ! git cat-file -e "${base_sha}^{commit}" 2>/dev/null; then
+            echo "post-merge-attribution-audit: error: missing or invalid audit base" >&2
             exit 2
           fi
-          if ! git cat-file -e "${AFTER_SHA}^{commit}" 2>/dev/null; then
+          if ! git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null; then
             echo "post-merge-attribution-audit: error: missing or invalid new main SHA" >&2
             exit 2
           fi
-          if ! git merge-base --is-ancestor "$BEFORE_SHA" "$AFTER_SHA"; then
-            echo "post-merge-attribution-audit: error: previous SHA is not an ancestor of new main" >&2
+          if ! git merge-base --is-ancestor "$base_sha" "$HEAD_SHA"; then
+            echo "post-merge-attribution-audit: error: audit base is not an ancestor of main" >&2
             exit 2
           fi
-          bash scripts/check_commit_attribution.sh "$BEFORE_SHA" "$AFTER_SHA"
+          echo "Auditing main for $AUDIT_EVENT from $base_sha to $HEAD_SHA."
+          bash scripts/check_commit_attribution.sh "$base_sha" "$HEAD_SHA"

@@ -214,6 +214,18 @@ run_case pass "human Assisted-by with Claude first name" \
 run_case fail "Cursor co-author with known provider domain" \
   "$(printf 'feat: x\n\nCo-Authored-By: Cursor <cursoragent@cursor.com>')"
 
+run_case fail "exact Cursor mailbox with a neutral co-author name" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Sample Contributor <cursoragent@cursor.com>')"
+
+run_identity_case fail "exact Cursor mailbox is case-insensitive in Git metadata" \
+  "feat: clean" "Sample Contributor" "CursorAgent@Cursor.com" "Jane Developer" "jane@example.com"
+
+run_case pass "unrelated mailbox with the same local part" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Sample Contributor <cursoragent@example.com>')"
+
+run_case pass "unrelated Cursor mailbox with a longer local part" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Sample Contributor <cursoragentx@cursor.com>')"
+
 run_case fail "Cursor co-author alias on GitHub noreply" \
   "$(printf 'feat: x\n\nCo-Authored-By: Cursor <cursor-agent@users.noreply.github.com>')"
 

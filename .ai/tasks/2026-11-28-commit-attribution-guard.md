@@ -25,7 +25,9 @@ The [repository policy](../../AGENTS.md#git-and-publication) keeps agent records
 ## Validation and review
 
 - [Review of `08bea91`](https://github.com/im-tnyx/TK-Money/pull/2#issuecomment-7240164992) found that a successful integrity check could be shared by another PR on the same head and that punctuation after a structured credit escaped the scanner. The follow-up separates the App checks, moves exceptions to GitHub's PR merge control and extends structured credit parsing.
-- Local Linux Bash and Git passed 142 attribution and freshness fixtures and 13 integrity fixtures. The two new punctuation cases failed with the previous scanner and passed after the fix. Mocked check publication verified separate conclusions, a shared guarded head staying red, and failure on a stale base. The PR records the published head and GitHub workflow evidence.
+- On `2b65dfe`, local Linux Bash and Git passed 142 attribution and freshness fixtures and 13 integrity fixtures. The two new punctuation cases failed with the previous scanner and passed after the fix. Mocked check publication verified separate conclusions, a shared guarded head staying red, and failure on a stale base. The PR records the published head and GitHub workflow evidence.
+- [Review of `2b65dfe`](https://github.com/im-tnyx/TK-Money/pull/2#issuecomment-7240419679) confirmed the earlier fixes in code and flagged stale result publication, missed push audits and a Cursor mailbox matching gap. The follow-up gates App publication on a verified head and fresh base, adds scheduled and manual catch-up audits on `main`, and recognizes the exact Cursor mailbox independently of display name.
+- The latest revision passed 146 attribution and freshness fixtures and 13 integrity fixtures locally. The prior scanner missed both new Cursor mailbox cases. Disposable Git tests verified stale head rejection and scheduled or manual recovery of an earlier missed push range. The PR records the exact published head and GitHub fixture results.
 - Follow-up review and live activation are pending. Merge requires separate owner authorization.
 
 ## Handoff
