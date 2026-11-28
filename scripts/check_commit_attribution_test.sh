@@ -465,6 +465,30 @@ run_case pass "human name split across a folded co-author line in the message bo
 run_case fail "indented standalone credit following a human co-author line" \
   "$(printf 'feat: x\n\nCo-Authored-By: Alice <alice@example.com>\n Generated with Codex\n\nAdditional context.')"
 
+run_case fail "free-form generated credit with an explicit AI role and email" \
+  "$(printf 'feat: x\n\nGenerated with AI Assistant <contributor@example.com>')"
+
+run_case fail "free-form assisted credit with an explicit AI role and email" \
+  "$(printf 'feat: x\n\nAssisted by LLM Tool <contributor@example.com>.')"
+
+run_case fail "complete body credit followed by an indented explanation" \
+  "$(printf 'feat: x\n\nCo-Authored-By: GPT-5.6\n Details are recorded in the review.\n\nAdditional context.')"
+
+run_case fail "explicit AI role with email in an authorship trailer" \
+  "$(printf 'feat: x\n\nAuthored-by: AI Assistant <contributor@example.com>')"
+
+run_case fail "explicit AI role in an authorship line inside the message body" \
+  "$(printf 'feat: x\n\nAuthored-by: AI Assistant\n\nAdditional context.')"
+
+run_case fail "explicit AI role in a contribution trailer" \
+  "$(printf 'feat: x\n\nContributed-by: Artificial Intelligence Assistant')"
+
+run_case fail "explicit AI role with email in a contribution line inside the message body" \
+  "$(printf 'feat: x\n\nContributed-by: AI Assistant <contributor@example.com>\n\nAdditional context.')"
+
+run_case fail "explicit AI role with email in a sign-off trailer" \
+  "$(printf 'feat: x\n\nSigned-off-by: AI Assistant <contributor@example.com>')"
+
 run_identity_case pass "human commit with an empty committer email" \
   "feat: clean" "Jane Developer" "jane@example.com" "Alice Maintainer" ""
 run_case fail "Anthropic Bot co-author generic email" \

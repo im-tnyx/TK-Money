@@ -172,12 +172,14 @@ is_explicit_ai_credit_value() {
   return 1
 }
 
-is_explicit_ai_trailer_name() {
-  local key="$1" name="$2"
-  case "$key" in
-    co-authored-by|assisted-by|generated-by|generated-with) is_explicit_ai_credit_value "$name" ;;
-    *) return 1 ;;
-  esac
+is_prohibited_credit_value() {
+  local value="$1" name="$1" email=""
+  if [[ "$value" == *"<"*">"* ]]; then
+    email="${value##*<}"
+    email="${email%%>*}"
+    name="${value%%<*}"
+  fi
+  is_prohibited_identity "$name" "$email" || is_explicit_ai_credit_value "$name"
 }
 
 if ! commit_list="$(git rev-list --reverse "${base_sha}..${head_sha}")"; then
@@ -257,30 +259,9 @@ if [ -n "$commit_list" ]; then
         *) continue ;;
       esac
 
-      name="$value"
-      email=""
-      if [[ "$value" == *"<"*">"* ]]; then
-        email="${value##*<}"
-        email="${email%%>*}"
-        name="${value%%<*}"
-        name="$(printf '%s' "$name" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
-      fi
-
-      violation=0
-      reason=""
-      if is_prohibited_identity "$name" "$email"; then
-        violation=1
-        reason="prohibited AI identity or known AI automation mailbox"
-      fi
-
-      if [ "$violation" -eq 0 ] && is_explicit_ai_trailer_name "$key_lc" "$name"; then
-        violation=1
-        reason="AI self-credit trailer"
-      fi
-
-      if [ "$violation" -eq 1 ]; then
+      if is_prohibited_credit_value "$value"; then
         found_violation=1
-        echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (${key_lc}: ${reason})"
+        echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (${key_lc} trailer)"
       fi
     done <<<"$trailers"
 
@@ -292,6 +273,7 @@ if [ -n "$commit_list" ]; then
       if [[ "$lc_line" =~ $credit_field_regex ]]; then
         full_key="${BASH_REMATCH[1]}"
         full_value="${BASH_REMATCH[2]}"
+        original_value="$full_value"
         case "$full_key" in
           ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)
             found_violation=1
@@ -316,17 +298,9 @@ if [ -n "$commit_list" ]; then
           line_index=$((line_index + 1))
         done
 
-        full_name="$full_value"
-        full_email=""
-        if [[ "$full_value" == *"<"*">"* ]]; then
-          full_email="${full_value##*<}"
-          full_email="${full_email%%>*}"
-          full_name="${full_value%%<*}"
-          full_name="$(printf '%s' "$full_name" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
-        fi
-
-        if is_prohibited_identity "$full_name" "$full_email" ||
-           is_explicit_ai_trailer_name "$full_key" "$full_name"; then
+        # An indented explanation can follow a complete credit on the first line.
+        if is_prohibited_credit_value "$original_value" ||
+           { [[ "$full_value" != "$original_value" ]] && is_prohibited_credit_value "$full_value"; }; then
           found_violation=1
           echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (credit in commit message)"
         fi
@@ -356,9 +330,7 @@ if [ -n "$commit_list" ]; then
       # employer domain "@openai.com" by itself must not reject a human.
       human_credit_regex='^[[:space:]]*([^<>]+)[[:space:]]*<([^<>[:space:]]+@[^<>[:space:]]+)>[[:space:].!?;,]*$'
       if [[ "$credit_text" =~ $human_credit_regex ]]; then
-        credit_name="$(printf '%s' "${BASH_REMATCH[1]}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
-        credit_email="${BASH_REMATCH[2]}"
-        if is_prohibited_identity "$credit_name" "$credit_email"; then
+        if is_prohibited_credit_value "$credit_text"; then
           credit_is_ai=1
         fi
       elif is_explicit_ai_credit_value "$credit_text"; then
