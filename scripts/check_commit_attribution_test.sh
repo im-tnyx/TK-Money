@@ -528,6 +528,18 @@ run_case pass "email-free terminal human name does not inherit an unlabeled cont
 run_case pass "indented contact sentence after an email-free human credit in the message body" \
   "$(printf 'feat: x\n\nCo-Authored-By: Gemini Patel\n Please contact <cursoragent@cursor.com> for build help.\n\nAdditional context.')"
 
+run_case pass "parenthetical contact note has no mailbox to assign to an email-free human credit" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini Patel (for build help, contact <cursoragent@cursor.com>)')"
+
+run_case pass "parenthetical contact note preceding the actual human mailbox in a body credit" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini Patel (for help, contact <cursoragent@cursor.com>) <gemini.patel@example.com>\n\nAdditional context.')"
+
+run_case fail "parenthetical contact note leaves the credited automation mailbox intact" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Sample Contributor <cursoragent@cursor.com> (for help, contact <alice@example.com>)')"
+
+run_case fail "email-free AI role in a free-form credit before a parenthetical contact note" \
+  "$(printf 'feat: x\n\nGenerated with AI Assistant (for help, contact <alice@example.com>)')"
+
 run_case fail "a mailbox on its own continuation remains part of the credited identity" \
   "$(printf 'feat: x\n\nCo-Authored-By: Sample Contributor\n <cursoragent@cursor.com>')"
 
@@ -585,6 +597,15 @@ run_identity_case fail "explicit AI role in Git committer metadata with an ordin
 run_identity_case fail "versioned GPT model with an assistant role in Git author metadata" \
   "feat: clean" "GPT-6 Assistant" "contributor@example.com" "Alice Maintainer" "alice@example.com"
 
+run_identity_case fail "versioned GPT model with extra spaces before its assistant role" \
+  "feat: clean" "GPT-6   Assistant" "contributor@example.com" "Alice Maintainer" "alice@example.com"
+
+run_identity_case fail "versioned GPT model with mixed whitespace before its committer role" \
+  "feat: clean" "Jane Developer" "jane@example.com" $'GPT-6\t \tAssistant' "contributor@example.com"
+
+run_case fail "literal provider alias with extra spaces before its agent role" \
+  "$(printf 'feat: x\n\nAuthored-by: OpenAI   Agent <contributor@example.com>')"
+
 run_case fail "versioned Claude model with an agent role in a credit trailer" \
   "$(printf 'feat: x\n\nAuthored-by: Claude Opus 4.5 Agent <contributor@example.com>')"
 
@@ -602,6 +623,15 @@ run_case pass "explicit negative model-assisted declaration" \
 
 run_case pass "explicit negative declaration on a folded line" \
   "$(printf 'feat: x\n\nAI-assisted:\n false')"
+
+run_case pass "completed negative declaration followed by an unlabeled indented note" \
+  "$(printf 'feat: x\n\nAI-assisted: false\n Review notes follow\n\nAdditional context.')"
+
+run_case pass "folded negative declaration followed by a terminal note" \
+  "$(printf 'feat: x\n\nAI-generated:\n no\n Evidence in the audit log')"
+
+run_case fail "indented prohibited credit after a completed negative declaration remains independent" \
+  "$(printf 'feat: x\n\nModel-assisted: 0\n Co-Authored-By: AI Assistant')"
 
 run_case fail "positive AI-generated declaration still fails" \
   "$(printf 'feat: x\n\nAI-generated: true')"

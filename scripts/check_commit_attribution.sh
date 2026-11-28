@@ -75,7 +75,7 @@ is_ai_name() {
   # Any exact known AI model/provider display identity with an explicit
   # automation role is a bot credit even on a generic mail domain. Match the
   # WHOLE base against known aliases or versioned models.
-  if [[ "$name_lc" =~ ^(.+)[[:space:]]+(bot|assistant|agent|model|automation)$ ]]; then
+  if [[ "$name_lc" =~ ^(.*[^[:space:]])[[:space:]]+(bot|assistant|agent|model|automation)$ ]]; then
     role_base="${BASH_REMATCH[1]}"
     if is_versioned_ai_name "$role_base"; then
       return 0
@@ -190,8 +190,20 @@ is_explicit_ai_name() {
   return 1
 }
 
+without_parenthetical_mailbox_notes() {
+  local value="$1"
+  # Keep a parenthesized bare address eligible. A parenthetical with prose
+  # and a mailbox is a note, and a credited address can follow that note.
+  while [[ "$value" =~ $parenthetical_mailbox_note_regex ]]; do
+    value="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+  done
+  printf '%s' "$value"
+}
+
 is_prohibited_credit_value() {
-  local value="$1" name="$1" email=""
+  local value name email=""
+  value="$(without_parenthetical_mailbox_notes "$1")"
+  name="$value"
   if [[ "$value" == *"<"*">"* ]]; then
     # Keep the mailbox adjacent to the credited name when a note has an address.
     email="${value#*<}"
@@ -209,7 +221,9 @@ fi
 found_violation=0
 credit_field_regex='^[[:space:]]*(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)[[:space:]]*:[[:space:]]*(.*)$'
 named_credit_regex='^[[:space:]]*[^<>]+[[:space:]]*<[^<>[:space:]]+@[^<>[:space:]]+>[[:space:].!?;,]*$'
+parenthetical_mailbox_note_regex='^(.*[^[:space:]])[[:blank:]]+\([^()<>]*[[:alpha:]][^()<>]*<[^<>[:space:]]+@[^<>[:space:]]+>[^()]*\)(.*)$'
 mailbox_instruction_regex='(^|[[:blank:][:punct:]])(contact|email|e-mail|message|ask|reach[[:blank:]]+out[[:blank:]]+to|write[[:blank:]]+to)[[:blank:]]+'
+declaration_key_regex='^(ai-assisted|ai-generated|model-assisted)$'
 negative_declaration_regex='^[[:space:]]*(false|no|0)[[:space:]]*$'
 credit_note_heading_regex='^([[:alpha:]][[:alpha:][:blank:]_-]*:|(additional|further|more)[[:blank:]]+(note|notes|details|context|explanation)([[:blank:][:punct:]]|$)|(see|please[[:blank:]]+(see|refer))[[:blank:]]+)'
 credit_note_sentence_regex='[[:blank:]]+(is|are|was|were|has|have|had|will|would|can|could|should|must|did|does)[[:blank:]]+.+[.!?][[:blank:]]*$'
@@ -261,8 +275,9 @@ if [ -n "$commit_list" ]; then
       if [[ "$lc_line" =~ $credit_field_regex ]]; then
         full_key="${BASH_REMATCH[1]}"
         full_value="${BASH_REMATCH[2]}"
-        # Stop folding at a completed mailbox, version, role, or note.
+        # A completed negative declaration has no continuation value.
         while [[ ! "$full_value" =~ $named_credit_regex ]] &&
+              [[ ! "$full_key" =~ $declaration_key_regex || ! "$full_value" =~ $negative_declaration_regex ]] &&
               ((line_index + 1 < ${#message_lines[@]})); do
           next_line="${message_lines[line_index + 1]}"
           if [[ ! "$next_line" =~ ^[[:blank:]]+([^[:space:]].*)$ ]]; then
@@ -292,8 +307,7 @@ if [ -n "$commit_list" ]; then
           line_index=$((line_index + 1))
         done
 
-        if [[ "$full_value" =~ $negative_declaration_regex &&
-              ( "$full_key" == ai-assisted || "$full_key" == ai-generated || "$full_key" == model-assisted ) ]]; then
+        if [[ "$full_key" =~ $declaration_key_regex && "$full_value" =~ $negative_declaration_regex ]]; then
           continue
         fi
         case "$full_key" in
@@ -324,7 +338,7 @@ if [ -n "$commit_list" ]; then
       if [[ ! "$lc_line" =~ $free_form_credit_regex ]]; then
         continue
       fi
-      credit_text="${lc_line:${#BASH_REMATCH[0]}}"
+      credit_text="$(without_parenthetical_mailbox_notes "${lc_line:${#BASH_REMATCH[0]}}")"
       credit_is_ai=0
 
       # Credits containing a structured person <email> must follow the same
