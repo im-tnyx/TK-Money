@@ -231,7 +231,7 @@ credit_note_heading_regex='^([[:alpha:]][[:alpha:][:blank:]_-]*:|(additional|fur
 credit_note_sentence_regex='[[:blank:]]+(is|are|was|were|has|have|had|will|would|can|could|should|must|did|does)[[:blank:]]+.+[.!?][[:blank:]]*$'
 bare_ai_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]*$'
 ai_development_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]+development[[:space:].!]*$'
-free_form_credit_regex='^[^[:alnum:]]*(generated[[:space:]]+(with|by)|assisted[[:space:]]+by|ai[[:space:]-]*assisted([[:space:]]+with)?)[[:space:]:-]+'
+free_form_credit_regex='^[^[:alnum:]]*(generated[[:space:]]+(with|by)|assisted[[:space:]]+by|ai[[:space:]-]*assisted([[:space:]]+with)?)([[:space:]:-]+|$)'
 
 if [ -n "$commit_list" ]; then
   while IFS= read -r sha; do
@@ -274,92 +274,75 @@ if [ -n "$commit_list" ]; then
     mapfile -t message_lines <<<"$message"$'\n\n'"$trailers"
     for ((line_index = 0; line_index < ${#message_lines[@]}; line_index++)); do
       lc_line="$(to_lower "${message_lines[line_index]}")"
+      full_key=""
       if [[ "$lc_line" =~ $credit_field_regex ]]; then
         full_key="${BASH_REMATCH[3]}"
         full_value="${BASH_REMATCH[4]}"
-        # A completed negative declaration has no continuation value.
-        while [[ ! "$full_value" =~ $named_credit_regex ]] &&
-              [[ ! "$full_key" =~ $declaration_key_regex || ! "$full_value" =~ $negative_declaration_regex ]] &&
-              ((line_index + 1 < ${#message_lines[@]})); do
-          next_line="${message_lines[line_index + 1]}"
-          if [[ ! "$next_line" =~ ^[[:blank:]]+([^[:space:]].*)$ ]]; then
-            break
-          fi
-          continuation_text="${BASH_REMATCH[1]}"
-          if is_explicit_ai_name "$full_value" complete; then
-            break
-          fi
-          continuation="$(to_lower "$continuation_text")"
-          if [[ "$continuation" =~ ^$markdown_list_marker_regex([[:blank:]]|$) ||
-                "$continuation" =~ $credit_field_regex ||
-                "$continuation" =~ $bare_ai_credit_regex ||
-                "$continuation" =~ $ai_development_credit_regex ||
-                "$continuation" =~ $free_form_credit_regex ||
-                "$continuation" =~ $credit_note_heading_regex ||
-                "$continuation_text" =~ $credit_note_sentence_regex ]]; then
-            break
-          fi
-          # A continuation with a mailbox must complete a name/address pair.
-          # Contact instructions belong to the note, even when the address is last.
-          if [[ "$continuation" == *"<"*">"* &&
-                ( ! "$full_value $continuation" =~ $named_credit_regex ||
-                  "${continuation%%<*}" =~ $mailbox_instruction_regex ) ]]; then
-            break
-          fi
-          full_value+=" $continuation"
-          line_index=$((line_index + 1))
-        done
-
-        if [[ "$full_key" =~ $declaration_key_regex && "$full_value" =~ $negative_declaration_regex ]]; then
-          continue
-        fi
-        case "$full_key" in
-          ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)
-            found_violation=1
-            echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (credit in commit message)"
-            continue ;;
-        esac
-        if is_prohibited_credit_value "$full_value"; then
-          found_violation=1
-          echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (credit in commit message)"
-        fi
-        continue
-      fi
-
-      # A bare AI-assisted credit is explicit even without a delimiter.
-      # Also retain the short, previously rejected "AI-assisted development"
-      # footer, but do not reject feature descriptions that continue as prose.
-      if [[ "$lc_line" =~ $bare_ai_credit_regex || "$lc_line" =~ $ai_development_credit_regex ]]; then
+      elif [[ "$lc_line" =~ $bare_ai_credit_regex || "$lc_line" =~ $ai_development_credit_regex ]]; then
         found_violation=1
         echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (credit in commit message)"
         continue
-      fi
-
-      # The textual credit prefix alone is not enough: the remainder must
-      # identify an AI agent/model or known bot mailbox. "AI-assisted
-      # transaction import still requires ..." is normal feature prose.
-      if [[ ! "$lc_line" =~ $free_form_credit_regex ]]; then
+      elif [[ "$lc_line" =~ $free_form_credit_regex ]]; then
+        full_value="${lc_line:${#BASH_REMATCH[0]}}"
+      else
         continue
       fi
-      credit_text="$(without_parenthetical_mailbox_notes "${lc_line:${#BASH_REMATCH[0]}}")"
-      credit_is_ai=0
 
-      # Credits containing a structured person <email> must follow the same
-      # precise classification as Git trailers. A first name "Claude" or
-      # employer domain "@openai.com" by itself must not reject a human.
-      if [[ "$credit_text" =~ $named_credit_regex ]]; then
-        if is_prohibited_credit_value "$credit_text"; then
-          credit_is_ai=1
+      # A completed negative declaration has no continuation value.
+      while [[ ! "$full_value" =~ $named_credit_regex ]] &&
+            [[ ! "$full_key" =~ $declaration_key_regex || ! "$full_value" =~ $negative_declaration_regex ]] &&
+            ((line_index + 1 < ${#message_lines[@]})); do
+        next_line="${message_lines[line_index + 1]}"
+        if [[ ! "$next_line" =~ ^[[:blank:]]+([^[:space:]].*)$ ]]; then
+          break
         fi
-      elif is_explicit_ai_name "$credit_text"; then
-        # Plain provider/model credits or Markdown-linked bot banners.
-        credit_is_ai=1
-      fi
+        continuation_text="${BASH_REMATCH[1]}"
+        if is_explicit_ai_name "$full_value" complete; then
+          break
+        fi
+        continuation="$(to_lower "$continuation_text")"
+        if [[ "$continuation" =~ ^$markdown_list_marker_regex([[:blank:]]|$) ||
+              "$continuation" =~ $credit_field_regex ||
+              "$continuation" =~ $bare_ai_credit_regex ||
+              "$continuation" =~ $ai_development_credit_regex ||
+              "$continuation" =~ $free_form_credit_regex ||
+              "$continuation" =~ $credit_note_heading_regex ||
+              "$continuation_text" =~ $credit_note_sentence_regex ]]; then
+          break
+        fi
+        # A continuation with a mailbox must complete a name/address pair.
+        # Contact instructions belong to the note, even when the address is last.
+        if [[ "$continuation" == *"<"*">"* &&
+              ( ! "$full_value $continuation" =~ $named_credit_regex ||
+                "${continuation%%<*}" =~ $mailbox_instruction_regex ) ]]; then
+          break
+        fi
+        full_value+=" $continuation"
+        line_index=$((line_index + 1))
+      done
 
-      if [ "$credit_is_ai" -eq 1 ]; then
-        found_violation=1
-        echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (credit in commit message)"
+      if [[ "$full_key" =~ $declaration_key_regex && "$full_value" =~ $negative_declaration_regex ]]; then
+        continue
       fi
+      case "$full_key" in
+        ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)
+          ;;
+        "")
+          # Require a complete name or name/mailbox pair for free-form credits.
+          # Prose such as "Generated with Claude Code is the removed footer" stays valid.
+          credit_text="$(without_parenthetical_mailbox_notes "$full_value")"
+          if [[ "$credit_text" =~ $named_credit_regex ]]; then
+            is_prohibited_credit_value "$credit_text" || continue
+          else
+            is_explicit_ai_name "$credit_text" || continue
+          fi
+          ;;
+        *)
+          is_prohibited_credit_value "$full_value" || continue
+          ;;
+      esac
+      found_violation=1
+      echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (credit in commit message)"
     done
   done <<<"$commit_list"
 fi
