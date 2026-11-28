@@ -161,6 +161,12 @@ is_prohibited_identity() {
 is_explicit_ai_name() {
   local value_lc markdown_regex
   value_lc="$(to_lower "$(normalize_credit_name "$1")")"
+  # A completed explicit role can end a folded credit. A bare provider name
+  # can also be the first part of a wrapped human name.
+  if [[ "${2:-}" == role &&
+        ! "$value_lc" =~ [[:blank:]]+(assistant|agent|bot|model|system|tool|tooling|automation)$ ]]; then
+    return 1
+  fi
   if is_ai_name "$value_lc"; then return 0; fi
   if [[ "$value_lc" =~ ^(ai|llm|artificial[[:space:]]+intelligence)([[:space:]]+(assistant|agent|bot|model|system|tool|tooling))?$ ]]; then return 0; fi
   markdown_regex='^\[([^][]+)\]\([^)]+\)$'
@@ -174,7 +180,8 @@ is_explicit_ai_name() {
 is_prohibited_credit_value() {
   local value="$1" name="$1" email=""
   if [[ "$value" == *"<"*">"* ]]; then
-    email="${value##*<}"
+    # Keep the mailbox adjacent to the credited name when a note has an address.
+    email="${value#*<}"
     email="${email%%>*}"
     name="${value%%<*}"
   fi
@@ -282,7 +289,8 @@ if [ -n "$commit_list" ]; then
             continue ;;
         esac
 
-        # Read name continuations up to a complete mailbox, a note, or a new credit.
+        # Read name continuations up to a complete mailbox or explicit role,
+        # a note, or a separate credit.
         while [[ ! "$full_value" =~ $named_credit_regex ]] &&
               ((line_index + 1 < ${#message_lines[@]})); do
           next_line="${message_lines[line_index + 1]}"
@@ -290,6 +298,9 @@ if [ -n "$commit_list" ]; then
             break
           fi
           continuation_text="${BASH_REMATCH[1]}"
+          if is_explicit_ai_name "$full_value" role; then
+            break
+          fi
           continuation="$(to_lower "$continuation_text")"
           if [[ "$continuation" =~ $credit_field_regex ||
                 "$continuation" =~ $bare_ai_credit_regex ||

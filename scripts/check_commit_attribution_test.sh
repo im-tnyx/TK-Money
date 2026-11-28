@@ -492,6 +492,18 @@ run_case fail "folded email-free AI role followed by an indented labeled note" \
 run_case fail "folded email-free AI role followed by indented additional details" \
   "$(printf 'feat: x\n\nCo-Authored-By: Artificial\n Intelligence Assistant\n Additional details about the review.\n\nFurther explanation.')"
 
+run_case fail "folded email-free AI role followed by an ordinary indented review reference" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Artificial\n Intelligence Assistant\n See the review for details.\n\nAdditional context.')"
+
+run_case fail "folded provider role followed by an indented explanation without punctuation" \
+  "$(printf 'feat: x\n\nCo-Authored-By: OpenAI\n Agent\n Please refer to the review\n\nAdditional context.')"
+
+run_case pass "human terminal co-author uses its own mailbox when the note mentions a bot mailbox" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini Patel <gemini.patel@example.com>\n Quoted automation mailbox: <cursoragent@cursor.com>')"
+
+run_case fail "bot terminal co-author retains its own mailbox when the note mentions a human mailbox" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Sample Contributor <cursoragent@cursor.com>\n Contact for questions: <alice@example.com>')"
+
 run_case pass "indented explanation after the completed folded human name and mailbox" \
   "$(printf 'feat: x\n\nCo-Authored-By: Gemini\n Patel <gemini.patel@example.com>\n Details are recorded in the review.\n\nAdditional context.')"
 
