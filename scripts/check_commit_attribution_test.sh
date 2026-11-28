@@ -927,6 +927,46 @@ run_case pass "a contact instruction with an ordinary mailbox is not a credited 
   "$(printf 'docs: x\n\nGenerated with Claude Code and Codex, then ask Jane Developer <jane@example.invalid>.')"
 run_case pass "capitalized contact instruction stays separate from credited names" \
   "$(printf 'docs: x\n\nGenerated with Claude Code and Codex; Contact Jane Developer <jane@example.invalid>.')"
+run_case fail "generated using recognizes a direct AI credit" \
+  "$(printf 'feat: x\n\nGenerated using Claude Code')"
+run_case fail "generated using works as a structured credit field" \
+  "$(printf 'feat: x\n\nGenerated-Using: Claude Code')"
+run_case pass "generated using prose can describe ordinary tools" \
+  "$(printf 'docs: x\n\nGenerated using the example build script.')"
+run_case fail "free-form credit unwraps a whole inline code identity" \
+  "$(printf 'feat: x\n\nGenerated with %s' '`Claude Code`')"
+run_case fail "structured credit unwraps a double-backtick identity" \
+  "$(printf 'feat: x\n\nCo-Authored-By: %s' '`` Claude Code `` <bot@example.invalid>')"
+run_case pass "prose about an inline code identity remains allowed" \
+  "$(printf 'docs: x\n\nGenerated with %s' '`Claude Code` is the label we removed.')"
+run_case pass "mismatched inline code delimiters do not turn text into a credited identity" \
+  "$(printf 'docs: x\n\nGenerated with %s' '`Claude Code``')"
+run_case fail "checked task-list item contains a structured AI credit" \
+  "$(printf 'feat: x\n\n- [x] Co-Authored-By: Claude Code <bot@example.invalid>')"
+run_case fail "unchecked task-list item contains a free-form AI credit" \
+  "$(printf 'feat: x\n\n  - [ ] Generated with Claude Code')"
+run_case fail "numbered task-list item contains an uppercase checked AI credit" \
+  "$(printf 'feat: x\n\n1. [X] Generated using Claude Code')"
+run_case pass "task-list siblings remain distinct from a human credit" \
+  "$(printf 'feat: x\n\n  - [x] Co-Authored-By: Claude Dupont <human@example.invalid>\n  - [ ] Document the Codex setting')"
+run_case fail "completed linked AI credit survives an indented verification line" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code](https://example.com/path)\n Verified locally')"
+run_case fail "completed structured linked AI credit with a note survives indented details" \
+  "$(printf 'feat: x\n\nGenerated-with: [Claude Code](<https://example.com/path)>) (reviewed (locally))\n Verified locally')"
+run_case pass "a sentence continuing after a link remains explanatory prose" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code](https://example.com/path)\n is the label we removed (see docs).')"
+run_case fail "unlinked model with a mailbox survives nested notes" \
+  "$(printf 'feat: x\n\nGenerated with Claude Code <assistant@example.invalid> (reviewed (locally))')"
+run_case fail "unlinked automation mailbox survives nested notes" \
+  "$(printf 'feat: x\n\nGenerated with Sample Contributor <cursoragent@cursor.com> (reviewed (locally))')"
+run_case fail "unlinked folded mailbox with nested notes is attached to its credit" \
+  "$(printf 'feat: x\n\nGenerated with Sample Contributor\n <cursoragent@cursor.com> (reviewed (locally))')"
+run_case pass "unlinked human mailbox keeps nested note addresses separate" \
+  "$(printf 'feat: x\n\nGenerated with Claude Dupont <human@example.invalid> (reviewed (notes mention <cursoragent@cursor.com>))')"
+run_case fail "a credit list can end in a human mailbox with a nested note" \
+  "$(printf 'feat: x\n\nGenerated with Codex and jane developer <human@example.invalid> (reviewed (locally))')"
+run_case pass "nested notes followed by prose cannot make an unlinked free-form credit" \
+  "$(printf 'docs: x\n\nGenerated with Claude Code <assistant@example.invalid> (reviewed (locally)) is the label we removed.')"
 run_identity_case fail "Git author metadata recognizes Codex CLI" \
   "feat: clean" "Codex CLI" "bot@example.invalid" "Jane Developer" "jane@example.invalid"
 run_case fail "human name after a semicolon retains the preceding model credit" \
