@@ -50,7 +50,7 @@ ai_names=(
   "devin ai"
   "ai agent"
 )
-automation_role_regex='(assistant|agent|bot|model|system|tool|tooling|automation)'
+automation_qualifier_regex='(assistant|agent|bot|model|system|tool|tooling|automation|cli)'
 
 to_lower() {
   printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
@@ -67,22 +67,21 @@ is_ai_domain() {
 }
 
 is_ai_name() {
-  local name_lc="$1" n role_base
+  local name_lc="$1" n identity_base
   for n in "${ai_names[@]}"; do
     if [ "$name_lc" = "$n" ]; then
       return 0
     fi
   done
-  # Any exact known AI model/provider display identity with an explicit
-  # automation role is a bot credit even on a generic mail domain. Match the
-  # WHOLE base against known aliases or versioned models.
-  if [[ "$name_lc" =~ ^(.*[^[:space:]])[[:space:]]+$automation_role_regex$ ]]; then
-    role_base="${BASH_REMATCH[1]}"
-    if is_versioned_ai_name "$role_base"; then
+  # A known AI identity with an automation role or tool qualifier is an AI
+  # credit on any mail domain. Match the whole base to an alias or model.
+  if [[ "$name_lc" =~ ^(.*[^[:space:]])[[:space:]]+$automation_qualifier_regex$ ]]; then
+    identity_base="${BASH_REMATCH[1]}"
+    if is_versioned_ai_name "$identity_base"; then
       return 0
     fi
     for n in "${ai_names[@]}"; do
-      if [ "$role_base" = "$n" ]; then
+      if [ "$identity_base" = "$n" ]; then
         return 0
       fi
     done
@@ -240,12 +239,12 @@ is_explicit_ai_name() {
     if is_versioned_ai_name "$value_lc"; then
       return 0
     fi
-    if [[ ! "$value_lc" =~ [[:blank:]]+$automation_role_regex$ ]]; then
+    if [[ ! "$value_lc" =~ [[:blank:]]+$automation_qualifier_regex$ ]]; then
       return 1
     fi
   fi
   if is_ai_name "$value_lc"; then return 0; fi
-  if [[ "$value_lc" =~ ^(ai|llm|artificial[[:space:]]+intelligence)([[:space:]]+$automation_role_regex)?$ ]]; then return 0; fi
+  if [[ "$value_lc" =~ ^(ai|llm|artificial[[:space:]]+intelligence)([[:space:]]+$automation_qualifier_regex)?$ ]]; then return 0; fi
   return 1
 }
 
@@ -284,7 +283,8 @@ split_credit_notes() {
 }
 
 split_credit_identity() {
-  local value link_remainder
+  local value link_remainder note_remainder
+  local plain_name_with_notes_regex='^([^()<>]+)[[:blank:]]+(\(.*)$'
   local -n credit_name="$3" credit_email="$4"
   credit_email=""
   if split_markdown_link "$1" credit_name link_remainder; then
@@ -308,6 +308,12 @@ split_credit_identity() {
     credit_email="${BASH_REMATCH[2]}"
     return 0
   fi
+  if [[ "$value" =~ $plain_name_with_notes_regex ]] &&
+     split_credit_notes "${BASH_REMATCH[2]}" note_remainder &&
+     [[ -z "$note_remainder" ]]; then
+    credit_name="${BASH_REMATCH[1]}"
+    return 0
+  fi
 
   credit_name="$value"
   if [[ "$2" != complete && "$value" == *"<"*">"* ]]; then
@@ -324,29 +330,30 @@ is_prohibited_credit_value() {
   is_prohibited_identity "$name" "$email"
 }
 
-# A list entry is a known AI identity (0), a capitalized display name (1),
-# or an incomplete entry (2). Reuse the single-credit parser for links and
+# A list entry is a known AI identity (0), a human identity (1), or an
+# incomplete entry (2). Reuse the single-credit parser for links and
 # mailboxes so punctuation inside them cannot end a list entry.
 classify_credit_list_entry() {
   local name email
   local display_name_regex="^[[:upper:]][[:alpha:]'’.-]*([[:blank:]]+[[:upper:]][[:alpha:]'’.-]*)*\$"
   split_credit_identity "$1" complete name email || return 2
   if is_prohibited_identity "$name" "$email"; then return 0; fi
+  [[ -n "$email" ]] && return 1
   name="$(normalize_credit_name "$name")"
   [[ "$name" =~ $display_name_regex ]] && return 1
   return 2
 }
 
-is_prohibited_credit_list() {
+# Return 0 for an AI credit, 1 for a complete human list, and 2 for prose
+# or an incomplete list. Folding uses the same completeness check.
+classify_credit_list() {
   local remaining="$1" index separator_length status
   local has_separator=0 has_ai=0
-  local conjunction='[aA][nN][dD]'
-  local separator_regex="^([,;][[:blank:]]*(${conjunction}[[:blank:]]+)?|[[:blank:]]+(${conjunction}|&|[+])[[:blank:]]+)"
-  [[ "$remaining" =~ [,\;]|[[:blank:]](${conjunction}|\&|[+])[[:blank:]] ]] || return 1
+  [[ "$remaining" =~ [,\;]|[[:blank:]](${credit_list_conjunction}|\&|[+])[[:blank:]] ]] || return 2
 
   for ((index = 1; index < ${#remaining}; index++)); do
     [[ "${remaining:index:1}" == [[:blank:],\;] ]] || continue
-    [[ "${remaining:index}" =~ $separator_regex ]] || continue
+    [[ "${remaining:index}" =~ $credit_list_separator_regex ]] || continue
     separator_length="${#BASH_REMATCH[0]}"
 
     status=0
@@ -363,10 +370,11 @@ is_prohibited_credit_list() {
 
   # Require a complete list. A recognized name followed by explanatory prose
   # does not turn the prose into attribution.
-  ((has_separator)) || return 1
+  ((has_separator)) || return 2
   status=0
   classify_credit_list_entry "$remaining" || status=$?
-  ((status == 0 || (status == 1 && has_ai)))
+  if ((status == 1 && has_ai)); then return 0; fi
+  return "$status"
 }
 
 if ! commit_list="$(git rev-list --reverse "${base_sha}..${head_sha}")"; then
@@ -376,6 +384,8 @@ fi
 
 found_violation=0
 markdown_list_marker_regex='([-+*]|[[:digit:]]{1,9}[.)])'
+credit_list_conjunction='[aA][nN][dD]'
+credit_list_separator_regex="^([,;][[:blank:]]*(${credit_list_conjunction}[[:blank:]]+)?|[[:blank:]]+(${credit_list_conjunction}|&|[+])[[:blank:]]+)"
 credit_field_regex="^[[:space:]]*(${markdown_list_marker_regex}[[:blank:]]+)?(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)[[:space:]]*:[[:space:]]*(.*)$"
 # Capture the credited mailbox after the name, which may be a Markdown link.
 credit_mailbox_regex='<([^<>[:space:]]+@[^<>[:space:]]+)>'
@@ -447,8 +457,7 @@ if [ -n "$commit_list" ]; then
       fi
 
       # A completed negative declaration has no continuation value.
-      while [[ ! "$full_value" =~ $named_credit_regex ]] &&
-            [[ ! "$full_key" =~ $declaration_key_regex || ! "${full_value,,}" =~ $negative_declaration_regex ]] &&
+      while [[ ! "$full_key" =~ $declaration_key_regex || ! "${full_value,,}" =~ $negative_declaration_regex ]] &&
             ((line_index + 1 < ${#message_lines[@]})); do
         next_line="${message_lines[line_index + 1]}"
         if [[ ! "$next_line" =~ ^[[:blank:]]+([^[:space:]].*)$ ]]; then
@@ -468,9 +477,19 @@ if [ -n "$commit_list" ]; then
               "$continuation_text" =~ $credit_note_sentence_regex ]]; then
           break
         fi
+        list_status=2
+        if [[ "$continuation_text" =~ $credit_list_separator_regex ||
+              " $continuation_text" =~ $credit_list_separator_regex ]]; then
+          list_status=0
+          classify_credit_list "$full_value $continuation_text" || list_status=$?
+        fi
+        if ((list_status == 2)) &&
+           { [[ "$full_value" =~ $named_credit_regex ]] || classify_credit_list "$full_value"; }; then
+          break
+        fi
         # A continuation with a mailbox must complete a name/address pair.
         # Contact instructions belong to the note, even when the address is last.
-        if [[ "$continuation" == *"<"*">"* &&
+        if ((list_status == 2)) && [[ "$continuation" == *"<"*">"* &&
               ( ! "$full_value $continuation" =~ $named_credit_regex ||
                 "${continuation%%<*}" =~ $mailbox_instruction_regex ) ]]; then
           break
@@ -489,11 +508,11 @@ if [ -n "$commit_list" ]; then
           # Require complete identities for free-form credits.
           # Prose such as "Generated with Claude Code is the removed footer" stays valid.
           is_prohibited_credit_value "$full_value" complete ||
-            is_prohibited_credit_list "$full_value" || continue
+            classify_credit_list "$full_value" || continue
           ;;
         *)
           is_prohibited_credit_value "$full_value" ||
-            is_prohibited_credit_list "$full_value" || continue
+            classify_credit_list "$full_value" || continue
           ;;
       esac
       found_violation=1
