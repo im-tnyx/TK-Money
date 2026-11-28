@@ -12,6 +12,9 @@
 
 ## Review and merge
 
-<!-- Record reviewed SHA, reviewer, review link, and open or resolved findings. Record formal GitHub approval and owner merge authorization independently when available. -->
+<!-- Record review type, reviewer, reviewed SHA, review link, and open or resolved findings when applicable. Record formal GitHub approval separately. -->
 
-See the [review guide](REVIEW_GUIDE.md) for review evidence and the [post-merge sync guide](POST-MERGE-SYNC.md) after GitHub confirms the merge.
+- [ ] Separate, explicit repository-owner authorization to merge this PR is recorded.
+<!-- Before merging, link the owner's authorization for this PR and record any conditions. -->
+
+See the [review guide](https://github.com/im-tnyx/TK-Money/blob/main/.github/REVIEW_GUIDE.md) for review evidence and the [post-merge sync guide](https://github.com/im-tnyx/TK-Money/blob/main/.github/POST-MERGE-SYNC.md) after GitHub confirms the merge.
