@@ -1,0 +1,62 @@
+# TK Money agent instructions
+
+Repository: `im-tnyx/TK-Money`
+
+These instructions apply to coding agents working in this repository.
+
+## Communication
+
+- Use the user's preferred language for updates. Keep code, paths, API names, and commands in English.
+- State the outcome, evidence, and next action directly. Call out decisions that affect financial correctness, offline behavior, privacy, or platform support.
+
+## Product context and source of truth
+
+TK Money is an offline-first personal finance app planned for Android and iOS. React Native, TypeScript, and Expo are the planned stack. The first implementation milestone is a TypeScript scaffold that opens in Expo Go on both platforms.
+
+- Use [README.md](README.md) for product scope and milestones, and [.ai/README.md](.ai/README.md) for agent context.
+- Use checked-in source and configuration to establish actual behavior. Use approved product decisions and ADRs to establish intended behavior. Task briefs and linked issues or PRs record work in progress and evidence.
+- Keep proposed ADRs and unresolved choices in their recorded state until the owner's decision and its evidence are documented.
+- Verify conflicts against current source, Git state, and the relevant decisions. Identify stale instructions and report any source you cannot verify. Keep planned capabilities distinct from implemented and tested behavior.
+
+## Start or resume a task
+
+1. Verify the repository, branch, HEAD, and working tree. Preserve unrelated work. For GitHub-only work, verify the remote refs and PR head and record that local working-tree checks were unavailable.
+2. Read the applicable `AGENTS.md` files from the repository root down to each target directory. Recheck the applicable instructions when the scope reaches another directory. Read [.ai/current.md](.ai/current.md), the assigned brief, and only the references relevant to that task. Check its acceptance criteria, ownership, and next action, and reconcile linked GitHub issues, PRs, and checks with the latest code.
+3. Confirm the requested scope. For implementation that spans sessions, involves multiple agents, or needs a durable design decision, use [.ai/tasks/TEMPLATE.md](.ai/tasks/TEMPLATE.md) for a focused brief. Record the approved scope, affected paths, dependencies, acceptance criteria, and validation.
+4. Inspect the affected code and configuration, make the smallest reviewable change, validate it, and record the result. Routine steps inside the approved scope can proceed. Bring changes to finance contracts, persistent data migrations, identity, cloud, or other scope expansions back to the owner for a decision.
+
+A tracker item, design proposal, review comment, or passing check can establish context. The owner's instruction establishes the scope for implementation.
+
+## Multi-agent coordination and handoff
+
+- Use one coordinating owner for shared scope and integration, and one implementation owner per slice. The implementation owner writes the slice's files. Other agents can investigate or review the same slice and record evidence. They take over implementation only after the assignment is recorded.
+- Parallel implementation needs separate task briefs, non-overlapping write paths, and separate branches. Use isolated worktrees when editing locally. Record the base SHA, allowed paths, and expected output for each slice. Give the coordinating owner responsibility for shared files such as lockfiles, CI, and the current-task pointer. If slices overlap or depend on unreleased work, sequence their changes or give the shared change to one writer.
+- Share findings and decisions in the task brief. A reviewer, when available, records the exact reviewed SHA, actionable findings, and review outcome. Record self-review and automated feedback by type. GitHub records formal approval, and the owner separately authorizes merging.
+- For ownership transfer, record the previous and new owners, last implementation commit and its agent, open findings, and the next action. The incoming agent verifies live branch, PR, checks, and changed paths before writing. If ownership or unpublished work is unclear, inspect read-only until the coordinator resolves it.
+- The coordinator verifies the integrated diff and reruns checks affected by integration. Earlier branch results remain evidence for the revisions they tested.
+
+## Architecture and mobile
+
+- Keep React Native screens and navigation focused on presentation, actions, and composition. Put balances, ledger, transfer, budget, reporting, and EMI calculations in testable TypeScript finance code. Keep device storage behind the data boundary.
+- Inspect nearby code and reuse supported patterns before introducing a dependency or abstraction. Define new module boundaries when a concrete slice needs them. Record durable decisions when currency, persistence, routing, or data-flow contracts change.
+- Use the repository's declared toolchain and scripts. Verify versions and that any relevant skill, tool, or service connection is available in the current environment before relying on it. Record unavailable tooling alongside the affected check.
+- Verify dependencies against the project's Expo SDK and Expo Go support before adding them. Verify mobile changes on the applicable platforms and record any remaining Android or iOS device checks.
+- Preserve rendered layout, typography, and colors outside the approved visual scope. Change interaction and routing only within the approved behavior scope. If a component is touched, compare the same screen state, viewport, and theme before and after when practical.
+
+## Finance, data, and privacy
+
+- Follow the [finance rules](.ai/core/finance.md) for money precision, posted entries, balances, transfers, and EMI schedules. Exercise financial changes with deterministic fixtures, including affected rounding, retry, or recovery cases.
+- Keep financial records on-device for approved offline flows. Authentication, cloud storage, backup, sync, and third-party data transfer require their own approved scope and a documented data and recovery policy.
+- Use synthetic data in tests, fixtures, screenshots, logs, and task evidence. Keep real financial records, personal information, credentials, signing material, and local build artifacts out of Git and GitHub records. Use the [security policy](SECURITY.md) for vulnerability reporting.
+
+## Validation and review
+
+- For documentation, verify changed paths and relative links, parse Issue Forms when touched, and run `git diff --check`. For app changes, use the scaffold's documented scripts and focused tests for the changed behavior.
+- For persistence, identity, credentials, imports or exports, and external data flows, verify the affected privacy, access, and recovery behavior. Record whether each relevant GitHub check is required and whether it passed, reported a concrete finding, or failed before completing analysis. Check requiredness against the active ruleset.
+- Record what ran, the exact tested SHA and environment, and why any check was skipped or unavailable. Identify pending device validation and any findings. When the PR head moves, validate the changed areas again.
+- Follow the [PR template](.github/PULL_REQUEST_TEMPLATE.md) and [review guide](.github/REVIEW_GUIDE.md) for evidence. After GitHub confirms a merge, follow the [post-merge sync guide](.github/POST-MERGE-SYNC.md) before archiving the completed brief or advancing its pointer.
+
+## Git and publication
+
+- Preserve unrelated user changes and legitimate Git author and committer identities. Record agent identity in the task brief. Omit automated AI self-credit and AI co-author trailers from commits and PRs.
+- Publish only the requested branch and files. Obtain separate, action-specific owner approval before merging, rewriting published history, deleting branches, or changing GitHub protection settings.
