@@ -10,4 +10,4 @@ Start on the [GitHub Security tab](https://github.com/im-tnyx/TK-Money/security)
 
 In the private report, include the affected commit or app version, platform, observed impact, and the minimum reproduction details. Use synthetic accounts and transactions, and redact logs and screenshots before attaching them. Keep credentials, real financial records, personal information, and sensitive reproduction details out of public issues, pull requests, and discussions.
 
-Use the [bug report form](.github/ISSUE_TEMPLATE/bug_report.yml) for ordinary app bugs. Follow its synthetic-data guidance for public examples.
+Use the [bug report form](https://github.com/im-tnyx/TK-Money/issues/new?template=bug_report.yml) for ordinary app bugs. Follow its synthetic-data guidance for public examples.
