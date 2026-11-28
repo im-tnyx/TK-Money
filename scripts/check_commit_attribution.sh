@@ -284,7 +284,6 @@ split_credit_notes() {
 
 split_credit_identity() {
   local value link_remainder note_remainder
-  local plain_name_with_notes_regex='^([^()<>]+)[[:blank:]]+(\(.*)$'
   local -n credit_name="$3" credit_email="$4"
   credit_email=""
   if split_markdown_link "$1" credit_name link_remainder; then
@@ -334,13 +333,30 @@ is_prohibited_credit_value() {
 # incomplete entry (2). Reuse the single-credit parser for links and
 # mailboxes so punctuation inside them cannot end a list entry.
 classify_credit_list_entry() {
-  local name email
+  local name email name_lc
+  local name_word="[[:alpha:]][[:alnum:]'’._-]*"
   local display_name_regex="^[[:upper:]][[:alpha:]'’.-]*([[:blank:]]+[[:upper:]][[:alpha:]'’.-]*)*\$"
+  local addressed_name_regex="^${name_word}([[:blank:]]+${name_word})*\$"
+  local prose_connector_regex='(^|[[:blank:]])(then|by|to|for|from|the|this|these|those)([[:blank:]]|$)'
   split_credit_identity "$1" complete name email || return 2
   if is_prohibited_identity "$name" "$email"; then return 0; fi
-  [[ -n "$email" ]] && return 1
   name="$(normalize_credit_name "$name")"
-  [[ "$name" =~ $display_name_regex ]] && return 1
+  if [[ -z "$email" ]]; then
+    [[ "$name" =~ $display_name_regex ]] && return 1
+    return 2
+  fi
+
+  # An address permits names in any case. The text before it must still
+  # have the form of a name and exclude instructions or sentence fragments.
+  name_lc="$(to_lower "$name")"
+  [[ "$name" =~ $addressed_name_regex &&
+     ! "$name_lc" =~ $mailbox_instruction_regex &&
+     ! "$name_lc" =~ $credit_note_heading_regex ]] || return 2
+  if [[ "$name" =~ $display_name_regex ||
+        ( ! "$name_lc" =~ $prose_connector_regex &&
+          ! "$name_lc." =~ $credit_note_sentence_regex ) ]]; then
+    return 1
+  fi
   return 2
 }
 
@@ -377,6 +393,18 @@ classify_credit_list() {
   return "$status"
 }
 
+is_complete_credit_before_continuation() {
+  local value="$1"
+  if [[ "$value" =~ $named_credit_regex ]] || is_explicit_ai_name "$value" complete; then
+    return 0
+  fi
+  if [[ "$value" =~ $plain_name_with_notes_regex ]] &&
+     is_prohibited_credit_value "$value" complete; then
+    return 0
+  fi
+  classify_credit_list "$value"
+}
+
 if ! commit_list="$(git rev-list --reverse "${base_sha}..${head_sha}")"; then
   echo "check_commit_attribution: cannot enumerate commits in the requested range." >&2
   exit 2
@@ -386,10 +414,12 @@ found_violation=0
 markdown_list_marker_regex='([-+*]|[[:digit:]]{1,9}[.)])'
 credit_list_conjunction='[aA][nN][dD]'
 credit_list_separator_regex="^([,;][[:blank:]]*(${credit_list_conjunction}[[:blank:]]+)?|[[:blank:]]+(${credit_list_conjunction}|&|[+])[[:blank:]]+)"
+credit_list_trailing_separator_regex="([,;]|[[:blank:]](${credit_list_conjunction}|&|[+]))[[:blank:]]*\$"
 credit_field_regex="^[[:space:]]*(${markdown_list_marker_regex}[[:blank:]]+)?(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)[[:space:]]*:[[:space:]]*(.*)$"
 # Capture the credited mailbox after the name, which may be a Markdown link.
 credit_mailbox_regex='<([^<>[:space:]]+@[^<>[:space:]]+)>'
 named_credit_regex="^[[:space:]]*([^<>]+|[^<>]*\]\(.*\)[^<>]*)${credit_mailbox_regex}[[:space:].!?;,]*([[:blank:]]+\([^()]*\)[[:space:].!?;,]*)*\$"
+plain_name_with_notes_regex='^([^()<>]+)[[:blank:]]+(\(.*)$'
 parenthetical_mailbox_note_regex='^(.*[^[:space:]]|)[[:blank:]]+\([^()<>]*[[:alpha:]][^()<>]*<[^<>[:space:]]+@[^<>[:space:]]+>[^()]*\)(.*)$'
 mailbox_instruction_regex='(^|[[:blank:][:punct:]])(contact|email|e-mail|message|ask|reach[[:blank:]]+out[[:blank:]]+to|write[[:blank:]]+to)[[:blank:]]+'
 declaration_key_regex='^(ai-assisted|ai-generated|model-assisted)$'
@@ -464,9 +494,6 @@ if [ -n "$commit_list" ]; then
           break
         fi
         continuation_text="${BASH_REMATCH[1]}"
-        if is_explicit_ai_name "$full_value" complete; then
-          break
-        fi
         continuation="$(to_lower "$continuation_text")"
         if [[ "$continuation" =~ ^$markdown_list_marker_regex([[:blank:]]|$) ||
               "$continuation" =~ $credit_field_regex ||
@@ -478,13 +505,18 @@ if [ -n "$commit_list" ]; then
           break
         fi
         list_status=2
-        if [[ "$continuation_text" =~ $credit_list_separator_regex ||
+        if [[ "$full_value" =~ $credit_list_trailing_separator_regex ||
+              "$continuation_text" =~ $credit_list_separator_regex ||
               " $continuation_text" =~ $credit_list_separator_regex ]]; then
+          candidate_credit_list="$full_value $continuation_text"
+          if [[ "$candidate_credit_list" =~ $credit_list_trailing_separator_regex ]]; then
+            # Validate the completed entries while preserving the next separator.
+            candidate_credit_list="${candidate_credit_list:0:${#candidate_credit_list}-${#BASH_REMATCH[0]}}"
+          fi
           list_status=0
-          classify_credit_list "$full_value $continuation_text" || list_status=$?
+          classify_credit_list "$candidate_credit_list" || list_status=$?
         fi
-        if ((list_status == 2)) &&
-           { [[ "$full_value" =~ $named_credit_regex ]] || classify_credit_list "$full_value"; }; then
+        if ((list_status == 2)) && is_complete_credit_before_continuation "$full_value"; then
           break
         fi
         # A continuation with a mailbox must complete a name/address pair.

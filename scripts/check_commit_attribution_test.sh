@@ -893,6 +893,10 @@ run_case fail "unlinked email-free AI credit survives a trailing parenthetical" 
   "$(printf 'feat: x\n\nGenerated with Claude Code (Anthropic)')"
 run_case fail "structured email-free AI credit survives multiple balanced notes" \
   "$(printf 'feat: x\n\nGenerated-with: Claude Code (reviewed (locally)) (confirmed).')"
+run_case fail "completed free-form note credit survives an indented verification line" \
+  "$(printf 'feat: x\n\nGenerated with Claude Code (Anthropic)\n Verified locally')"
+run_case fail "completed structured note credit survives an indented verification line" \
+  "$(printf 'feat: x\n\nGenerated-with: Claude Code (reviewed (locally))\n Verified locally')"
 run_case pass "unlinked prose after a note stays separate from an AI identity" \
   "$(printf 'docs: x\n\nGenerated with Claude Code (Anthropic) is the footer we removed (see docs).')"
 run_case pass "unlinked human credit with a parenthetical remains allowed" \
@@ -903,6 +907,26 @@ run_case fail "structured credit recognizes a tool-qualified Codex CLI identity"
   "$(printf 'feat: x\n\nCo-Authored-By: Codex CLI <bot@example.invalid>')"
 run_case pass "tool qualifier does not turn a longer human name into a model identity" \
   "$(printf 'feat: x\n\nGenerated with Codex Dupont CLI')"
+run_case fail "comma after a human mailbox continues a folded free-form list" \
+  "$(printf 'feat: x\n\nGenerated with Jane Developer <jane@example.invalid>,\n Codex')"
+run_case fail "comma-separated structured list can span more than two lines" \
+  "$(printf 'feat: x\n\nGenerated-with: jane developer <jane@example.invalid>,\n sam developer <sam@example.invalid>,\n Codex')"
+run_case fail "repeated trailing conjunctions can join a folded credit list" \
+  "$(printf 'feat: x\n\nGenerated with Jane Developer <jane@example.invalid> and\n Sam Developer <sam@example.invalid> and\n Codex')"
+run_case fail "explicit folded list keeps a completed versioned entry separate" \
+  "$(printf 'feat: x\n\nGenerated with GPT-6,\n Codex')"
+run_case pass "a Markdown sibling stays separate after a comma" \
+  "$(printf 'feat: x\n\n  - Generated with Jane Developer <jane@example.invalid>,\n  - Codex migration details')"
+run_case pass "comma followed by an indented contact instruction is not a credit list" \
+  "$(printf 'feat: x\n\nGenerated with Jane Developer <jane@example.invalid>,\n Contact Codex for review details <reviewer@example.invalid>')"
+run_case pass "an addressed sentence after AI labels remains explanatory prose" \
+  "$(printf 'docs: x\n\nGenerated with Claude Code and Codex were the old footer labels; contact Jane Developer <jane@example.invalid>.')"
+run_case pass "addressed wording with a sentence verb remains explanatory prose" \
+  "$(printf 'docs: x\n\nGenerated with Claude Code and Codex are documented by Jane Developer <jane@example.invalid>.')"
+run_case pass "a contact instruction with an ordinary mailbox is not a credited identity" \
+  "$(printf 'docs: x\n\nGenerated with Claude Code and Codex, then ask Jane Developer <jane@example.invalid>.')"
+run_case pass "capitalized contact instruction stays separate from credited names" \
+  "$(printf 'docs: x\n\nGenerated with Claude Code and Codex; Contact Jane Developer <jane@example.invalid>.')"
 run_identity_case fail "Git author metadata recognizes Codex CLI" \
   "feat: clean" "Codex CLI" "bot@example.invalid" "Jane Developer" "jane@example.invalid"
 run_case fail "human name after a semicolon retains the preceding model credit" \
