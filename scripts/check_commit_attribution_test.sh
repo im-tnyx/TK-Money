@@ -851,6 +851,18 @@ run_case pass "free-form prose between parentheticals stays separate from a link
   "$(printf 'docs: x\n\nGenerated with [Claude Code](<https://example.com/model)>) (reviewed) was the footer we removed (see docs).')"
 run_case fail "structured linked credit retains its mailbox after a parenthetical contact note" \
   "$(printf 'feat: x\n\nCo-Authored-By: [Claude Dupont](<https://example.com/path>) (for help, contact <human@example.invalid>) <cursoragent@cursor.com> (reviewed (locally))')"
+run_case fail "structured linked credit finds its automation mailbox after an ordinary note" \
+  "$(printf 'feat: x\n\nCo-Authored-By: [Claude Dupont](https://example.com/path) (reviewed) <cursoragent@cursor.com>')"
+run_case fail "free-form linked credit finds its automation mailbox after an ordinary note" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Dupont](https://example.com/path) (reviewed) <cursoragent@cursor.com>')"
+run_case pass "structured linked human credit keeps its human mailbox after an ordinary note" \
+  "$(printf 'feat: x\n\nCo-Authored-By: [Claude Dupont](<cursoragent@cursor.com>) (reviewed) <human@example.invalid>')"
+run_case fail "structured linked credit finds its automation mailbox after nested notes" \
+  "$(printf 'feat: x\n\nSigned-off-by: [Claude Dupont](<https://example.com/path>) (reviewed (locally)) (confirmed) <cursoragent@cursor.com>')"
+run_case pass "free-form linked human credit ignores an address inside a nested note" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Dupont](<https://example.com/path>) (reviewed (copy <cursoragent@cursor.com>)) <human@example.invalid>')"
+run_case pass "free-form linked prose cannot assign an address after a non-note phrase" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code](https://example.com/path) (reviewed) was removed by <cursoragent@cursor.com> (see docs).')"
 run_case fail "bare AI credit remains separate from an indented angle-delimited note" \
   "$(printf 'feat: x\n\nGenerated with Copilot\n <details>')"
 run_case pass "linked human Claude Dupont co-author generic email" \

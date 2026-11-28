@@ -259,8 +259,9 @@ without_parenthetical_mailbox_notes() {
   printf '%s' "$value"
 }
 
-is_credit_note_suffix() {
+split_credit_notes() {
   local suffix="$1" depth=0 index
+  local -n after_notes="$2"
   for ((index = 0; index < ${#suffix}; index++)); do
     case "${suffix:index:1}" in
       '(') depth=$((depth + 1)) ;;
@@ -268,24 +269,33 @@ is_credit_note_suffix() {
         ((depth > 0)) || return 1
         depth=$((depth - 1))
         ;;
+      '\')
+        ((depth > 0)) || break
+        if [[ "${suffix:index+1:1}" == [[:punct:]] ]]; then
+          index=$((index + 1))
+        fi
+        ;;
       [[:space:].!?\;,]) ;;
-      *) ((depth > 0)) || return 1 ;;
+      *) ((depth > 0)) || break ;;
     esac
   done
-  ((depth == 0))
+  ((depth == 0)) || return 1
+  after_notes="${suffix:index}"
 }
 
 is_prohibited_credit_value() {
   local value name email="" link_remainder
   if split_markdown_link "$1" name link_remainder; then
-    # Only the mailbox beside the linked name can belong to the credit.
-    link_remainder="$(without_parenthetical_mailbox_notes "$link_remainder")"
-    if [[ "$link_remainder" =~ ^[[:blank:]]*$credit_mailbox_regex(.*)$ ]]; then
+    # Notes may appear before the credited mailbox and may contain addresses.
+    split_credit_notes "$link_remainder" link_remainder || return 1
+    if [[ "$link_remainder" =~ ^$credit_mailbox_regex(.*)$ ]]; then
       email="${BASH_REMATCH[1]}"
-      link_remainder="${BASH_REMATCH[2]}"
-    fi
-    if [[ "${2:-}" == complete || -z "$email" ]]; then
-      is_credit_note_suffix "$link_remainder" || return 1
+      if [[ "${2:-}" == complete ]]; then
+        split_credit_notes "${BASH_REMATCH[2]}" link_remainder || return 1
+        [[ -z "$link_remainder" ]] || return 1
+      fi
+    elif [[ -n "$link_remainder" ]]; then
+      return 1
     fi
     is_prohibited_identity "$name" "$email"
     return
