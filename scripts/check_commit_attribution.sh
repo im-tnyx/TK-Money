@@ -283,42 +283,90 @@ split_credit_notes() {
   after_notes="${suffix:index}"
 }
 
-is_prohibited_credit_value() {
-  local value name email="" link_remainder
-  if split_markdown_link "$1" name link_remainder; then
+split_credit_identity() {
+  local value link_remainder
+  local -n credit_name="$3" credit_email="$4"
+  credit_email=""
+  if split_markdown_link "$1" credit_name link_remainder; then
     # Notes may appear before the credited mailbox and may contain addresses.
     split_credit_notes "$link_remainder" link_remainder || return 1
     if [[ "$link_remainder" =~ ^$credit_mailbox_regex(.*)$ ]]; then
-      email="${BASH_REMATCH[1]}"
-      if [[ "${2:-}" == complete ]]; then
+      credit_email="${BASH_REMATCH[1]}"
+      if [[ "$2" == complete ]]; then
         split_credit_notes "${BASH_REMATCH[2]}" link_remainder || return 1
         [[ -z "$link_remainder" ]] || return 1
       fi
     elif [[ -n "$link_remainder" ]]; then
       return 1
     fi
-    is_prohibited_identity "$name" "$email"
-    return
+    return 0
   fi
 
   value="$(without_parenthetical_mailbox_notes "$1")"
   if [[ "$value" =~ $named_credit_regex && "${BASH_REMATCH[1]}" != *"<"*">"* ]]; then
-    is_prohibited_identity "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
-    return
-  fi
-  if [[ "${2:-}" == complete ]]; then
-    is_explicit_ai_name "$value"
-    return
+    credit_name="${BASH_REMATCH[1]}"
+    credit_email="${BASH_REMATCH[2]}"
+    return 0
   fi
 
-  name="$value"
-  if [[ "$value" == *"<"*">"* ]]; then
+  credit_name="$value"
+  if [[ "$2" != complete && "$value" == *"<"*">"* ]]; then
     # Preserve the first mailbox in an unlinked field with trailing text.
-    email="${value#*<}"
-    email="${email%%>*}"
-    name="${value%%<*}"
+    credit_email="${value#*<}"
+    credit_email="${credit_email%%>*}"
+    credit_name="${value%%<*}"
   fi
+}
+
+is_prohibited_credit_value() {
+  local name email
+  split_credit_identity "$1" "${2:-}" name email || return 1
   is_prohibited_identity "$name" "$email"
+}
+
+# A list entry is a known AI identity (0), a capitalized display name (1),
+# or an incomplete entry (2). Reuse the single-credit parser for links and
+# mailboxes so punctuation inside them cannot end a list entry.
+classify_credit_list_entry() {
+  local name email
+  local display_name_regex="^[[:upper:]][[:alpha:]'’.-]*([[:blank:]]+[[:upper:]][[:alpha:]'’.-]*)*\$"
+  split_credit_identity "$1" complete name email || return 2
+  if is_prohibited_identity "$name" "$email"; then return 0; fi
+  name="$(normalize_credit_name "$name")"
+  [[ "$name" =~ $display_name_regex ]] && return 1
+  return 2
+}
+
+is_prohibited_credit_list() {
+  local remaining="$1" index separator_length status
+  local has_separator=0 has_ai=0
+  local conjunction='[aA][nN][dD]'
+  local separator_regex="^([,;][[:blank:]]*(${conjunction}[[:blank:]]+)?|[[:blank:]]+(${conjunction}|&|[+])[[:blank:]]+)"
+  [[ "$remaining" =~ [,\;]|[[:blank:]](${conjunction}|\&|[+])[[:blank:]] ]] || return 1
+
+  for ((index = 1; index < ${#remaining}; index++)); do
+    [[ "${remaining:index:1}" == [[:blank:],\;] ]] || continue
+    [[ "${remaining:index}" =~ $separator_regex ]] || continue
+    separator_length="${#BASH_REMATCH[0]}"
+
+    status=0
+    classify_credit_list_entry "${remaining:0:index}" || status=$?
+    case "$status" in
+      0) has_ai=1 ;;
+      1) ;;
+      *) continue ;;
+    esac
+    has_separator=1
+    remaining="${remaining:index+separator_length}"
+    index=0
+  done
+
+  # Require a complete list. A recognized name followed by explanatory prose
+  # does not turn the prose into attribution.
+  ((has_separator)) || return 1
+  status=0
+  classify_credit_list_entry "$remaining" || status=$?
+  ((status == 0 || (status == 1 && has_ai)))
 }
 
 if ! commit_list="$(git rev-list --reverse "${base_sha}..${head_sha}")"; then
@@ -382,24 +430,25 @@ if [ -n "$commit_list" ]; then
     # Check the raw message as well as Git's normalized trailer fields.
     mapfile -t message_lines <<<"$message"$'\n\n'"$trailers"
     for ((line_index = 0; line_index < ${#message_lines[@]}; line_index++)); do
-      lc_line="$(to_lower "${message_lines[line_index]}")"
+      line="${message_lines[line_index]}"
+      lc_line="$(to_lower "$line")"
       full_key=""
       if [[ "$lc_line" =~ $credit_field_regex ]]; then
         full_key="${BASH_REMATCH[3]}"
-        full_value="${BASH_REMATCH[4]}"
+        full_value="${line:${#lc_line}-${#BASH_REMATCH[4]}}"
       elif [[ "$lc_line" =~ $bare_ai_credit_regex || "$lc_line" =~ $ai_development_credit_regex ]]; then
         found_violation=1
         echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (credit in commit message)"
         continue
       elif [[ "$lc_line" =~ $free_form_credit_regex ]]; then
-        full_value="${lc_line:${#BASH_REMATCH[0]}}"
+        full_value="${line:${#BASH_REMATCH[0]}}"
       else
         continue
       fi
 
       # A completed negative declaration has no continuation value.
       while [[ ! "$full_value" =~ $named_credit_regex ]] &&
-            [[ ! "$full_key" =~ $declaration_key_regex || ! "$full_value" =~ $negative_declaration_regex ]] &&
+            [[ ! "$full_key" =~ $declaration_key_regex || ! "${full_value,,}" =~ $negative_declaration_regex ]] &&
             ((line_index + 1 < ${#message_lines[@]})); do
         next_line="${message_lines[line_index + 1]}"
         if [[ ! "$next_line" =~ ^[[:blank:]]+([^[:space:]].*)$ ]]; then
@@ -426,23 +475,25 @@ if [ -n "$commit_list" ]; then
                 "${continuation%%<*}" =~ $mailbox_instruction_regex ) ]]; then
           break
         fi
-        full_value+=" $continuation"
+        full_value+=" $continuation_text"
         line_index=$((line_index + 1))
       done
 
-      if [[ "$full_key" =~ $declaration_key_regex && "$full_value" =~ $negative_declaration_regex ]]; then
+      if [[ "$full_key" =~ $declaration_key_regex && "${full_value,,}" =~ $negative_declaration_regex ]]; then
         continue
       fi
       case "$full_key" in
         ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)
           ;;
         "")
-          # Require a complete name or name/mailbox pair for free-form credits.
+          # Require complete identities for free-form credits.
           # Prose such as "Generated with Claude Code is the removed footer" stays valid.
-          is_prohibited_credit_value "$full_value" complete || continue
+          is_prohibited_credit_value "$full_value" complete ||
+            is_prohibited_credit_list "$full_value" || continue
           ;;
         *)
-          is_prohibited_credit_value "$full_value" || continue
+          is_prohibited_credit_value "$full_value" ||
+            is_prohibited_credit_list "$full_value" || continue
           ;;
       esac
       found_violation=1
