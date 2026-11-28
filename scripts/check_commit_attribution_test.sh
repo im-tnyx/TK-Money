@@ -835,6 +835,22 @@ run_case pass "quoted title and angle-delimited destination do not consume trail
   "$(printf 'docs: x\n\nGenerated with [Claude Code](<https://example.com/model)> "See section 2)") is the footer we removed (see docs).')"
 run_case fail "angle-delimited human link keeps its separate automation mailbox" \
   "$(printf 'feat: x\n\nAssisted by [Claude Dupont](<https://example.com/model)>) <cursoragent@cursor.com>')"
+run_case pass "structured human credit uses its own mailbox before a nested note" \
+  "$(printf 'feat: x\n\nCo-Authored-By: [Claude Dupont](<cursoragent@cursor.com>) <human@example.invalid> (reviewed (locally))')"
+run_case fail "structured credit finds its automation mailbox before a nested note" \
+  "$(printf 'feat: x\n\nSigned-off-by: **[Claude Dupont](<https://example.com/model)> "See section 2)")** <cursoragent@cursor.com> (reviewed (locally))')"
+run_case pass "email-free structured human credit ignores addresses in its destination and note" \
+  "$(printf 'feat: x\n\nAssisted-by: [Claude Dupont](<cursoragent@cursor.com>) (reviewed (contact <cursoragent@cursor.com>))')"
+run_case fail "email-free structured model credit survives a nested note" \
+  "$(printf 'feat: x\n\nGenerated-with: [Claude Code](<https://example.com/model)>) (reviewed (locally))')"
+run_case pass "structured linked human credit keeps its mailbox before a separate contact note" \
+  "$(printf 'feat: x\n\nCo-Authored-By: [Claude Dupont](<https://example.com/path>) <human@example.invalid> (verified (ask <cursoragent@cursor.com>))')"
+run_case fail "free-form linked credit finds its automation mailbox before nested notes" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Dupont](<https://example.com/model)>) <cursoragent@cursor.com> (reviewed (locally)) (confirmed).')"
+run_case pass "free-form prose between parentheticals stays separate from a linked identity" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code](<https://example.com/model)>) (reviewed) was the footer we removed (see docs).')"
+run_case fail "structured linked credit retains its mailbox after a parenthetical contact note" \
+  "$(printf 'feat: x\n\nCo-Authored-By: [Claude Dupont](<https://example.com/path>) (for help, contact <human@example.invalid>) <cursoragent@cursor.com> (reviewed (locally))')"
 run_case fail "bare AI credit remains separate from an indented angle-delimited note" \
   "$(printf 'feat: x\n\nGenerated with Copilot\n <details>')"
 run_case pass "linked human Claude Dupont co-author generic email" \
