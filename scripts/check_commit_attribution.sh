@@ -172,6 +172,15 @@ is_explicit_ai_credit_value() {
   return 1
 }
 
+is_email_free_ai_trailer() {
+  local key="$1" value="$2" email="$3"
+  [ -z "$email" ] || return 1
+  case "$key" in
+    co-authored-by|assisted-by|generated-by|generated-with) is_explicit_ai_credit_value "$value" ;;
+    *) return 1 ;;
+  esac
+}
+
 if ! commit_list="$(git rev-list --reverse "${base_sha}..${head_sha}")"; then
   echo "check_commit_attribution: cannot enumerate commits in the requested range." >&2
   exit 2
@@ -260,10 +269,10 @@ if [ -n "$commit_list" ]; then
         reason="prohibited AI identity or known AI automation mailbox"
       fi
 
-      # Only use broad tool-name matching for unstructured, email-free values.
+      # Only match explicit AI role labels in email-free values.
       # A real person such as Claude Dupont <claude.dupont@example.com>
       # must not be rejected merely for having a provider-like first name.
-      if [ "$violation" -eq 0 ] && [ -z "$email" ] && [[ "$key_lc" == assisted-by || "$key_lc" == generated-by || "$key_lc" == generated-with ]] && is_explicit_ai_credit_value "$value"; then
+      if [ "$violation" -eq 0 ] && is_email_free_ai_trailer "$key_lc" "$value" "$email"; then
         violation=1
         reason="AI self-credit trailer"
       fi
@@ -302,9 +311,7 @@ if [ -n "$commit_list" ]; then
         fi
 
         if is_prohibited_identity "$full_name" "$full_email" ||
-           { [ -z "$full_email" ] &&
-             [[ "$full_key" == assisted-by || "$full_key" == generated-by || "$full_key" == generated-with ]] &&
-             is_explicit_ai_credit_value "$full_value"; }; then
+           is_email_free_ai_trailer "$full_key" "$full_value" "$full_email"; then
           found_violation=1
           echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (credit in commit message)"
         fi

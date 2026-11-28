@@ -35,12 +35,12 @@ check_case() {
 }
 
 run_case() {
-  local expected_rc="$1" label="$2" path="$3" head_sha
+  local expected_rc="$1" label="$2" path="$3" content="${4:-changed}" head_sha
   git -C "$repo" reset -q --hard "$base_sha"
   git -C "$repo" clean -q -fd
   mkdir -p "$repo/$(dirname "$path")"
-  printf 'changed\n' >> "$repo/$path"
-  git -C "$repo" add -A
+  printf '%s\n' "$content" >> "$repo/$path"
+  git -C "$repo" add -- "$path"
   git -C "$repo" commit -q -m 'test: edit'
   head_sha="$(git -C "$repo" rev-parse HEAD)"
   check_case "$expected_rc" "$label" "$head_sha"
@@ -50,6 +50,8 @@ run_case 0 "normal application code" "src/workout.ts"
 run_case 0 "normal product docs" "docs/PRODUCT.md"
 run_case 0 "unrelated script" "scripts/other.sh"
 run_case 1 "modified scanner" "scripts/check_commit_attribution.sh"
+run_case 1 "root attributes affecting guard checkout" ".gitattributes" "scripts/*.sh text eol=crlf"
+run_case 1 "script attributes affecting guard checkout" "scripts/.gitattributes" "*.sh text eol=crlf"
 run_case 1 "modified trusted workflow" ".github/workflows/commit-attribution-guard.yml"
 run_case 1 "new workflow" ".github/workflows/untrusted.yml"
 run_case 1 "policy modification" "AGENTS.md"

@@ -437,6 +437,18 @@ run_case fail "AI credit without email freeform" \
 # Codex review #5911970399 — provider+role residuals and terminal punctuation.
 run_case fail "OpenAI Assistant co-author generic email" \
   "$(printf 'feat: x\n\nCo-Authored-By: OpenAI Assistant <ai@example.test>')"
+
+run_case fail "email-free AI Assistant in a terminal co-author trailer" \
+  "$(printf 'feat: x\n\nCo-Authored-By: AI Assistant')"
+
+run_case fail "email-free AI Assistant in a co-author line inside the message body" \
+  "$(printf 'feat: x\n\nCo-Authored-By: AI Assistant\n\nAdditional context.')"
+
+run_case fail "email-free AI role in a folded co-author trailer" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Artificial\n Intelligence Assistant')"
+
+run_case pass "email-free human name ending in Assistant in a co-author trailer" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Alice Assistant')"
 run_case fail "Anthropic Bot co-author generic email" \
   "$(printf 'feat: x\n\nCo-Authored-By: Anthropic Bot <bot@example.test>')"
 run_case fail "OpenAI Agent signed-off-by generic email" \

@@ -38,8 +38,12 @@ fi
 
 protected_count=0
 while IFS= read -r -d '' path; do
+  # Attributes can change checked-out scripts even when their blobs stay the same.
   case "$path" in
-    AGENTS.md|.github/workflows/*|.github/PULL_REQUEST_TEMPLATE.md|docs/commit-attribution-guard.md|scripts/check_commit_attribution.sh|scripts/check_commit_attribution_test.sh|scripts/check_attribution_base_freshness.sh|scripts/check_guard_integrity.sh|scripts/check_guard_integrity_test.sh)
+    AGENTS.md|.gitattributes|scripts/.gitattributes|\
+    .github/workflows/*|.github/PULL_REQUEST_TEMPLATE.md|docs/commit-attribution-guard.md|\
+    scripts/check_commit_attribution.sh|scripts/check_commit_attribution_test.sh|\
+    scripts/check_attribution_base_freshness.sh|scripts/check_guard_integrity.sh|scripts/check_guard_integrity_test.sh)
       protected_count=$((protected_count + 1))
       printf 'PROTECTED GUARD CHANGE: %q\n' "$path"
       ;;
