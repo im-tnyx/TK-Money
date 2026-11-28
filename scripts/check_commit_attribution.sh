@@ -50,6 +50,7 @@ ai_names=(
   "devin ai"
   "ai agent"
 )
+automation_role_regex='(assistant|agent|bot|model|system|tool|tooling|automation)'
 
 to_lower() {
   printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
@@ -75,7 +76,7 @@ is_ai_name() {
   # Any exact known AI model/provider display identity with an explicit
   # automation role is a bot credit even on a generic mail domain. Match the
   # WHOLE base against known aliases or versioned models.
-  if [[ "$name_lc" =~ ^(.*[^[:space:]])[[:space:]]+(bot|assistant|agent|model|automation)$ ]]; then
+  if [[ "$name_lc" =~ ^(.*[^[:space:]])[[:space:]]+$automation_role_regex$ ]]; then
     role_base="${BASH_REMATCH[1]}"
     if is_versioned_ai_name "$role_base"; then
       return 0
@@ -176,12 +177,12 @@ is_explicit_ai_name() {
     if is_versioned_ai_name "$value_lc"; then
       return 0
     fi
-    if [[ ! "$value_lc" =~ [[:blank:]]+(assistant|agent|bot|model|system|tool|tooling|automation)$ ]]; then
+    if [[ ! "$value_lc" =~ [[:blank:]]+$automation_role_regex$ ]]; then
       return 1
     fi
   fi
   if is_ai_name "$value_lc"; then return 0; fi
-  if [[ "$value_lc" =~ ^(ai|llm|artificial[[:space:]]+intelligence)([[:space:]]+(assistant|agent|bot|model|system|tool|tooling))?$ ]]; then return 0; fi
+  if [[ "$value_lc" =~ ^(ai|llm|artificial[[:space:]]+intelligence)([[:space:]]+$automation_role_regex)?$ ]]; then return 0; fi
   markdown_regex='^\[([^][]+)\]\([^)]+\)$'
   if [[ "$value_lc" =~ $markdown_regex ]]; then
     local model_name="${BASH_REMATCH[1]}"
@@ -219,7 +220,7 @@ if ! commit_list="$(git rev-list --reverse "${base_sha}..${head_sha}")"; then
 fi
 
 found_violation=0
-credit_field_regex='^[[:space:]]*(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)[[:space:]]*:[[:space:]]*(.*)$'
+credit_field_regex='^[[:space:]]*(([-+*]|[[:digit:]]{1,9}[.)])[[:blank:]]+)?(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)[[:space:]]*:[[:space:]]*(.*)$'
 named_credit_regex='^[[:space:]]*[^<>]+[[:space:]]*<[^<>[:space:]]+@[^<>[:space:]]+>[[:space:].!?;,]*$'
 parenthetical_mailbox_note_regex='^(.*[^[:space:]])[[:blank:]]+\([^()<>]*[[:alpha:]][^()<>]*<[^<>[:space:]]+@[^<>[:space:]]+>[^()]*\)(.*)$'
 mailbox_instruction_regex='(^|[[:blank:][:punct:]])(contact|email|e-mail|message|ask|reach[[:blank:]]+out[[:blank:]]+to|write[[:blank:]]+to)[[:blank:]]+'
@@ -273,8 +274,8 @@ if [ -n "$commit_list" ]; then
     for ((line_index = 0; line_index < ${#message_lines[@]}; line_index++)); do
       lc_line="$(to_lower "${message_lines[line_index]}")"
       if [[ "$lc_line" =~ $credit_field_regex ]]; then
-        full_key="${BASH_REMATCH[1]}"
-        full_value="${BASH_REMATCH[2]}"
+        full_key="${BASH_REMATCH[3]}"
+        full_value="${BASH_REMATCH[4]}"
         # A completed negative declaration has no continuation value.
         while [[ ! "$full_value" =~ $named_credit_regex ]] &&
               [[ ! "$full_key" =~ $declaration_key_regex || ! "$full_value" =~ $negative_declaration_regex ]] &&

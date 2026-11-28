@@ -585,6 +585,24 @@ run_case fail "explicit AI role with email in a contribution line inside the mes
 run_case fail "explicit AI role with email in a sign-off trailer" \
   "$(printf 'feat: x\n\nSigned-off-by: AI Assistant <contributor@example.com>')"
 
+run_case fail "structured AI credit in a Markdown hyphen list" \
+  "$(printf 'feat: x\n\n- Co-Authored-By: Claude Code <contributor@example.com>\n\nAdditional context.')"
+
+run_case fail "structured AI credit in a Markdown plus list" \
+  "$(printf 'feat: x\n\n+ Assisted-by: AI Assistant <contributor@example.com>')"
+
+run_case fail "structured AI credit in a Markdown asterisk list" \
+  "$(printf 'feat: x\n\n* Generated-by: GPT-6 <contributor@example.com>')"
+
+run_case fail "structured AI credit in a Markdown numbered list" \
+  "$(printf 'feat: x\n\n12. Authored-by: Gemini 2.5 Pro\n\nAdditional context.')"
+
+run_case fail "structured AI credit in an indented Markdown parenthesized-number list" \
+  "$(printf 'feat: x\n\n  2) Signed-off-by: AI Assistant <contributor@example.com>\n\nAdditional context.')"
+
+run_case pass "a human structured credit in a Markdown list remains allowed" \
+  "$(printf 'feat: x\n\n- Co-Authored-By: Claude Dupont <claude.dupont@example.com>')"
+
 run_identity_case pass "human commit with an empty committer email" \
   "feat: clean" "Jane Developer" "jane@example.com" "Alice Maintainer" ""
 
@@ -611,6 +629,18 @@ run_case fail "versioned Claude model with an agent role in a credit trailer" \
 
 run_identity_case pass "human name with a GPT-like first name and an assistant role" \
   "feat: clean" "GPT Johnson Assistant" "contributor@example.com" "Alice Maintainer" "alice@example.com"
+
+run_identity_case fail "known provider with a system role in author metadata" \
+  "feat: clean" "OpenAI System" "contributor@example.com" "Alice Maintainer" "alice@example.com"
+
+run_identity_case fail "versioned model with a tool role in committer metadata" \
+  "feat: clean" "Jane Developer" "jane@example.com" "GPT-6 Tool" "contributor@example.com"
+
+run_case fail "known provider with a tooling role in a message credit" \
+  "$(printf 'feat: x\n\nAssisted-by: Claude Code Tooling <contributor@example.com>\n\nAdditional context.')"
+
+run_case fail "generic AI label with an automation role in a message credit" \
+  "$(printf 'feat: x\n\nCo-Authored-By: AI Automation')"
 
 run_case pass "explicit negative AI-assisted terminal declaration" \
   "$(printf 'feat: x\n\nAI-assisted: false')"

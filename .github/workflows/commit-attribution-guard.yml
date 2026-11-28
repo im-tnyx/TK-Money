@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: commit-attribution-guard-${{ github.event.pull_request.number }}
@@ -91,8 +92,11 @@ jobs:
         if: ${{ !cancelled() && steps.fetch_head.outcome == 'success' && steps.freshness.outcome == 'success' }}
         env:
           APP_SLUG: ${{ steps.app_token.outputs.app-slug }}
-          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
+          CHECKS_TOKEN: ${{ steps.app_token.outputs.token }}
           REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ steps.fetch_head.outputs.head_sha }}
           RUN_ID: ${{ github.run_id }}
           DETAILS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -100,10 +104,27 @@ jobs:
           ATTRIBUTION: ${{ steps.attribution.outcome }}
         run: |
           set -euo pipefail
-          if [[ "$APP_SLUG" != tio-attribution-guard || ! "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "Unexpected attribution App or PR head." >&2
+          if [[ "$APP_SLUG" != tio-attribution-guard || ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ||
+                ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ || ! "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Unexpected attribution App or PR metadata." >&2
             exit 2
           fi
+
+          verify_live_pr() {
+            local live_pr
+            bash scripts/check_attribution_base_freshness.sh "$BASE_SHA" "$HEAD_SHA" || return 1
+            if ! live_pr="$(gh api "repos/$REPO/pulls/$PR_NUMBER")"; then
+              echo "Could not verify the live PR state." >&2
+              return 1
+            fi
+            if ! jq -e --arg repo "$REPO" --arg head "$HEAD_SHA" --arg base "$BASE_SHA" \
+              '.state == "open" and .base.ref == "main" and
+               (.base.repo.full_name | ascii_downcase) == ($repo | ascii_downcase) and
+               .head.sha == $head and .base.sha == $base' <<<"$live_pr" >/dev/null; then
+              echo "PR state, target, or refs changed. Stopping check publication." >&2
+              return 1
+            fi
+          }
 
           publish_check() {
             local name="$1" outcome="$2" conclusion=failure check_run_id
@@ -111,7 +132,7 @@ jobs:
               conclusion=success
             fi
 
-            if ! check_run_id="$(gh api -X POST "repos/$REPO/check-runs" \
+            if ! check_run_id="$(GH_TOKEN="$CHECKS_TOKEN" gh api -X POST "repos/$REPO/check-runs" \
               -f name="$name" \
               -f head_sha="$HEAD_SHA" \
               -f status=completed \
@@ -132,6 +153,8 @@ jobs:
           }
 
           publish_failed=0
+          verify_live_pr || exit 1
           publish_check 'Commit attribution guard' "$ATTRIBUTION" || publish_failed=1
+          verify_live_pr || exit 1
           publish_check 'Attribution guard integrity' "$INTEGRITY" || publish_failed=1
           exit "$publish_failed"
