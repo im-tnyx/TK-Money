@@ -449,6 +449,24 @@ run_case fail "email-free AI role in a folded co-author trailer" \
 
 run_case pass "email-free human name ending in Assistant in a co-author trailer" \
   "$(printf 'feat: x\n\nCo-Authored-By: Alice Assistant')"
+
+run_case fail "AI Assistant with email in a terminal co-author trailer" \
+  "$(printf 'feat: x\n\nCo-Authored-By: AI Assistant <contributor@example.com>')"
+
+run_case fail "AI Assistant with email in a co-author line inside the message body" \
+  "$(printf 'feat: x\n\nCo-Authored-By: AI Assistant <contributor@example.com>\n\nAdditional context.')"
+
+run_case fail "explicit AI role split across a folded co-author line in the message body" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Artificial\n Intelligence Assistant <contributor@example.com>\n\nAdditional context.')"
+
+run_case pass "human name split across a folded co-author line in the message body" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Alice\n Assistant <alice@example.com>\n\nAdditional context.')"
+
+run_case fail "indented standalone credit following a human co-author line" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Alice <alice@example.com>\n Generated with Codex\n\nAdditional context.')"
+
+run_identity_case pass "human commit with an empty committer email" \
+  "feat: clean" "Jane Developer" "jane@example.com" "Alice Maintainer" ""
 run_case fail "Anthropic Bot co-author generic email" \
   "$(printf 'feat: x\n\nCo-Authored-By: Anthropic Bot <bot@example.test>')"
 run_case fail "OpenAI Agent signed-off-by generic email" \

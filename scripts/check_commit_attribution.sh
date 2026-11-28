@@ -158,7 +158,7 @@ is_prohibited_identity() {
   return 1
 }
 
-# Explicit model identities, NOT real first-name matches, for email-free credit.
+# Match exact AI identities and role labels in a credit name.
 is_explicit_ai_credit_value() {
   local value_lc markdown_regex
   value_lc="$(to_lower "$(normalize_credit_name "$1")")"
@@ -172,11 +172,10 @@ is_explicit_ai_credit_value() {
   return 1
 }
 
-is_email_free_ai_trailer() {
-  local key="$1" value="$2" email="$3"
-  [ -z "$email" ] || return 1
+is_explicit_ai_trailer_name() {
+  local key="$1" name="$2"
   case "$key" in
-    co-authored-by|assisted-by|generated-by|generated-with) is_explicit_ai_credit_value "$value" ;;
+    co-authored-by|assisted-by|generated-by|generated-with) is_explicit_ai_credit_value "$name" ;;
     *) return 1 ;;
   esac
 }
@@ -187,6 +186,10 @@ if ! commit_list="$(git rev-list --reverse "${base_sha}..${head_sha}")"; then
 fi
 
 found_violation=0
+credit_field_regex='^[[:space:]]*(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)[[:space:]]*:[[:space:]]*(.*)$'
+bare_ai_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]*$'
+ai_development_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]+development[[:space:].!]*$'
+free_form_credit_regex='^[^[:alnum:]]*(generated[[:space:]]+(with|by)|assisted[[:space:]]+by|ai[[:space:]-]*assisted([[:space:]]+with)?)[[:space:]:-]+'
 
 if [ -n "$commit_list" ]; then
   while IFS= read -r sha; do
@@ -199,12 +202,13 @@ if [ -n "$commit_list" ]; then
 
     # Inspect the actual author AND committer. GitHub preserves identities
     # separately from commit bodies; message-only scanning is bypassable.
-    if ! identity_lines="$(git show -s --format='%an%n%ae%n%cn%n%ce' "$sha")"; then
+    # A final marker preserves an empty committer email through command substitution.
+    if ! identity_lines="$(git show -s --format='%an%n%ae%n%cn%n%ce%nEND' "$sha")"; then
       echo "check_commit_attribution: error: cannot inspect commit identities for ${sha}." >&2
       exit 2
     fi
     mapfile -t identity_parts <<<"$identity_lines"
-    if [ "${#identity_parts[@]}" -ne 4 ]; then
+    if [[ "${#identity_parts[@]}" -ne 5 || "${identity_parts[4]}" != END ]]; then
       echo "check_commit_attribution: error: unexpected commit identity format for ${sha}." >&2
       exit 2
     fi
@@ -269,10 +273,7 @@ if [ -n "$commit_list" ]; then
         reason="prohibited AI identity or known AI automation mailbox"
       fi
 
-      # Only match explicit AI role labels in email-free values.
-      # A real person such as Claude Dupont <claude.dupont@example.com>
-      # must not be rejected merely for having a provider-like first name.
-      if [ "$violation" -eq 0 ] && is_email_free_ai_trailer "$key_lc" "$value" "$email"; then
+      if [ "$violation" -eq 0 ] && is_explicit_ai_trailer_name "$key_lc" "$name"; then
         violation=1
         reason="AI self-credit trailer"
       fi
@@ -283,15 +284,12 @@ if [ -n "$commit_list" ]; then
       fi
     done <<<"$trailers"
 
-    # Free-form generated/assisted credits may not be Git trailers.
-    # Match explicit attribution rather than ordinary AI-related prose.
-    while IFS= read -r raw_line; do
-      lc_line="$(to_lower "$raw_line")"
-
-      # Git interpret-trailers only parses a terminal trailer block. Scan
-      # credit-shaped lines throughout the message, including the middle of
-      # explanatory prose, without treating ordinary prose as attribution.
-      if [[ "$lc_line" =~ ^[[:space:]]*(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)[[:space:]]*:[[:space:]]*(.*)$ ]]; then
+    # Git interpret-trailers only parses a terminal trailer block. Check
+    # credit fields and free-form credits throughout the message as well.
+    mapfile -t message_lines <<<"$message"
+    for ((line_index = 0; line_index < ${#message_lines[@]}; line_index++)); do
+      lc_line="$(to_lower "${message_lines[line_index]}")"
+      if [[ "$lc_line" =~ $credit_field_regex ]]; then
         full_key="${BASH_REMATCH[1]}"
         full_value="${BASH_REMATCH[2]}"
         case "$full_key" in
@@ -300,6 +298,23 @@ if [ -n "$commit_list" ]; then
             echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (credit in commit message)"
             continue ;;
         esac
+
+        # A continuation is indented, nonblank, and part of this field.
+        while ((line_index + 1 < ${#message_lines[@]})); do
+          next_line="${message_lines[line_index + 1]}"
+          if [[ ! "$next_line" =~ ^[[:blank:]]+([^[:space:]].*)$ ]]; then
+            break
+          fi
+          continuation="$(to_lower "${BASH_REMATCH[1]}")"
+          if [[ "$continuation" =~ $credit_field_regex ||
+                "$continuation" =~ $bare_ai_credit_regex ||
+                "$continuation" =~ $ai_development_credit_regex ||
+                "$continuation" =~ $free_form_credit_regex ]]; then
+            break
+          fi
+          full_value+=" $continuation"
+          line_index=$((line_index + 1))
+        done
 
         full_name="$full_value"
         full_email=""
@@ -311,7 +326,7 @@ if [ -n "$commit_list" ]; then
         fi
 
         if is_prohibited_identity "$full_name" "$full_email" ||
-           is_email_free_ai_trailer "$full_key" "$full_value" "$full_email"; then
+           is_explicit_ai_trailer_name "$full_key" "$full_name"; then
           found_violation=1
           echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (credit in commit message)"
         fi
@@ -321,8 +336,7 @@ if [ -n "$commit_list" ]; then
       # A bare AI-assisted credit is explicit even without a delimiter.
       # Also retain the short, previously rejected "AI-assisted development"
       # footer, but do not reject feature descriptions that continue as prose.
-      if [[ "$lc_line" =~ ^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]*$ ]] ||
-         [[ "$lc_line" =~ ^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]+development[[:space:].!]*$ ]]; then
+      if [[ "$lc_line" =~ $bare_ai_credit_regex || "$lc_line" =~ $ai_development_credit_regex ]]; then
         found_violation=1
         echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (credit in commit message)"
         continue
@@ -331,7 +345,7 @@ if [ -n "$commit_list" ]; then
       # The textual credit prefix alone is not enough: the remainder must
       # identify an AI agent/model or known bot mailbox. "AI-assisted
       # transaction import still requires ..." is normal feature prose.
-      if [[ ! "$lc_line" =~ ^[^[:alnum:]]*(generated[[:space:]]+(with|by)|assisted[[:space:]]+by|ai[[:space:]-]*assisted([[:space:]]+with)?)[[:space:]:-]+ ]]; then
+      if [[ ! "$lc_line" =~ $free_form_credit_regex ]]; then
         continue
       fi
       credit_text="${lc_line:${#BASH_REMATCH[0]}}"
@@ -356,7 +370,7 @@ if [ -n "$commit_list" ]; then
         found_violation=1
         echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (credit in commit message)"
       fi
-    done <<<"$message"
+    done
   done <<<"$commit_list"
 fi
 
