@@ -74,10 +74,12 @@ is_ai_name() {
   done
   # Any exact known AI model/provider display identity with an explicit
   # automation role is a bot credit even on a generic mail domain. Match the
-  # WHOLE base against the curated list, not broad vendor-name substrings:
-  # Anthropic Bot / OpenAI Assistant fail; Claude Dupont still passes.
+  # WHOLE base against known aliases or versioned models.
   if [[ "$name_lc" =~ ^(.+)[[:space:]]+(bot|assistant|agent|model|automation)$ ]]; then
     role_base="${BASH_REMATCH[1]}"
+    if is_versioned_ai_name "$role_base"; then
+      return 0
+    fi
     for n in "${ai_names[@]}"; do
       if [ "$role_base" = "$n" ]; then
         return 0
@@ -207,6 +209,8 @@ fi
 found_violation=0
 credit_field_regex='^[[:space:]]*(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)[[:space:]]*:[[:space:]]*(.*)$'
 named_credit_regex='^[[:space:]]*[^<>]+[[:space:]]*<[^<>[:space:]]+@[^<>[:space:]]+>[[:space:].!?;,]*$'
+mailbox_instruction_regex='(^|[[:blank:][:punct:]])(contact|email|e-mail|message|ask|reach[[:blank:]]+out[[:blank:]]+to|write[[:blank:]]+to)[[:blank:]]+'
+negative_declaration_regex='^[[:space:]]*(false|no|0)[[:space:]]*$'
 credit_note_heading_regex='^([[:alpha:]][[:alpha:][:blank:]_-]*:|(additional|further|more)[[:blank:]]+(note|notes|details|context|explanation)([[:blank:][:punct:]]|$)|(see|please[[:blank:]]+(see|refer))[[:blank:]]+)'
 credit_note_sentence_regex='[[:blank:]]+(is|are|was|were|has|have|had|will|would|can|could|should|must|did|does)[[:blank:]]+.+[.!?][[:blank:]]*$'
 bare_ai_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]*$'
@@ -257,13 +261,6 @@ if [ -n "$commit_list" ]; then
       if [[ "$lc_line" =~ $credit_field_regex ]]; then
         full_key="${BASH_REMATCH[1]}"
         full_value="${BASH_REMATCH[2]}"
-        case "$full_key" in
-          ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)
-            found_violation=1
-            echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (credit in commit message)"
-            continue ;;
-        esac
-
         # Stop folding at a completed mailbox, version, role, or note.
         while [[ ! "$full_value" =~ $named_credit_regex ]] &&
               ((line_index + 1 < ${#message_lines[@]})); do
@@ -284,10 +281,27 @@ if [ -n "$commit_list" ]; then
                 "$continuation_text" =~ $credit_note_sentence_regex ]]; then
             break
           fi
+          # A continuation with a mailbox must complete a name/address pair.
+          # Contact instructions belong to the note, even when the address is last.
+          if [[ "$continuation" == *"<"*">"* &&
+                ( ! "$full_value $continuation" =~ $named_credit_regex ||
+                  "${continuation%%<*}" =~ $mailbox_instruction_regex ) ]]; then
+            break
+          fi
           full_value+=" $continuation"
           line_index=$((line_index + 1))
         done
 
+        if [[ "$full_value" =~ $negative_declaration_regex &&
+              ( "$full_key" == ai-assisted || "$full_key" == ai-generated || "$full_key" == model-assisted ) ]]; then
+          continue
+        fi
+        case "$full_key" in
+          ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)
+            found_violation=1
+            echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (credit in commit message)"
+            continue ;;
+        esac
         if is_prohibited_credit_value "$full_value"; then
           found_violation=1
           echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (credit in commit message)"

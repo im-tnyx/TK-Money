@@ -522,6 +522,15 @@ run_case pass "email-free terminal human co-author does not inherit the note mai
 run_case pass "folded email-free terminal human name keeps a later note separate" \
   "$(printf 'feat: x\n\nCo-Authored-By: Gemini\n Patel\n See the review for the quoted address <cursoragent@cursor.com>.')"
 
+run_case pass "email-free terminal human name does not inherit an unlabeled contact address" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini Patel\n For build questions, contact <cursoragent@cursor.com>')"
+
+run_case pass "indented contact sentence after an email-free human credit in the message body" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini Patel\n Please contact <cursoragent@cursor.com> for build help.\n\nAdditional context.')"
+
+run_case fail "a mailbox on its own continuation remains part of the credited identity" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Sample Contributor\n <cursoragent@cursor.com>')"
+
 run_case fail "bot terminal co-author retains its own mailbox when the note mentions a human mailbox" \
   "$(printf 'feat: x\n\nCo-Authored-By: Sample Contributor <cursoragent@cursor.com>\n Contact for questions: <alice@example.com>')"
 
@@ -572,6 +581,36 @@ run_identity_case fail "explicit AI role in Git author metadata with an ordinary
 
 run_identity_case fail "explicit AI role in Git committer metadata with an ordinary email" \
   "feat: clean" "Jane Developer" "jane@example.com" "AI Assistant" "contributor@example.com"
+
+run_identity_case fail "versioned GPT model with an assistant role in Git author metadata" \
+  "feat: clean" "GPT-6 Assistant" "contributor@example.com" "Alice Maintainer" "alice@example.com"
+
+run_case fail "versioned Claude model with an agent role in a credit trailer" \
+  "$(printf 'feat: x\n\nAuthored-by: Claude Opus 4.5 Agent <contributor@example.com>')"
+
+run_identity_case pass "human name with a GPT-like first name and an assistant role" \
+  "feat: clean" "GPT Johnson Assistant" "contributor@example.com" "Alice Maintainer" "alice@example.com"
+
+run_case pass "explicit negative AI-assisted terminal declaration" \
+  "$(printf 'feat: x\n\nAI-assisted: false')"
+
+run_case pass "explicit negative AI-generated declaration in the message body" \
+  "$(printf 'feat: x\n\nAI-generated: NO\n\nAdditional context.')"
+
+run_case pass "explicit negative model-assisted declaration" \
+  "$(printf 'feat: x\n\nModel-assisted: 0')"
+
+run_case pass "explicit negative declaration on a folded line" \
+  "$(printf 'feat: x\n\nAI-assisted:\n false')"
+
+run_case fail "positive AI-generated declaration still fails" \
+  "$(printf 'feat: x\n\nAI-generated: true')"
+
+run_case fail "AI-generated declaration with an unknown value still fails" \
+  "$(printf 'feat: x\n\nAI-generated: maybe')"
+
+run_case fail "negative AI-assisted declaration cannot exempt a separate positive credit" \
+  "$(printf 'feat: x\n\nAI-assisted: false\nCo-Authored-By: AI Assistant')"
 
 run_identity_case pass "Git metadata permits human names resembling model names and roles" \
   "feat: clean" "Gemini Patel" "gemini.patel@example.com" "Alice Assistant" "alice@example.com"
