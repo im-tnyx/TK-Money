@@ -140,9 +140,8 @@ normalize_credit_name() {
 # and actual Git author/committer metadata. A vendor employment domain alone
 # is not an AI identity; a known bot mailbox at that domain is.
 is_prohibited_identity() {
-  local person_name="$1" email_lc domain
-  person_name="$(normalize_credit_name "$person_name")"
-  if [ -n "$person_name" ] && is_ai_name "$(to_lower "$person_name")"; then
+  local email_lc domain
+  if is_explicit_ai_name "$1"; then
     return 0
   fi
 
@@ -158,8 +157,8 @@ is_prohibited_identity() {
   return 1
 }
 
-# Match exact AI identities and role labels in a credit name.
-is_explicit_ai_credit_value() {
+# Match exact AI identities and role labels in a display name.
+is_explicit_ai_name() {
   local value_lc markdown_regex
   value_lc="$(to_lower "$(normalize_credit_name "$1")")"
   if is_ai_name "$value_lc"; then return 0; fi
@@ -179,7 +178,7 @@ is_prohibited_credit_value() {
     email="${email%%>*}"
     name="${value%%<*}"
   fi
-  is_prohibited_identity "$name" "$email" || is_explicit_ai_credit_value "$name"
+  is_prohibited_identity "$name" "$email"
 }
 
 if ! commit_list="$(git rev-list --reverse "${base_sha}..${head_sha}")"; then
@@ -189,6 +188,7 @@ fi
 
 found_violation=0
 credit_field_regex='^[[:space:]]*(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)[[:space:]]*:[[:space:]]*(.*)$'
+named_credit_regex='^[[:space:]]*[^<>]+[[:space:]]*<[^<>[:space:]]+@[^<>[:space:]]+>[[:space:].!?;,]*$'
 bare_ai_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]*$'
 ai_development_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]+development[[:space:].!]*$'
 free_form_credit_regex='^[^[:alnum:]]*(generated[[:space:]]+(with|by)|assisted[[:space:]]+by|ai[[:space:]-]*assisted([[:space:]]+with)?)[[:space:]:-]+'
@@ -273,7 +273,7 @@ if [ -n "$commit_list" ]; then
       if [[ "$lc_line" =~ $credit_field_regex ]]; then
         full_key="${BASH_REMATCH[1]}"
         full_value="${BASH_REMATCH[2]}"
-        original_value="$full_value"
+        first_line_value="$full_value"
         case "$full_key" in
           ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)
             found_violation=1
@@ -281,8 +281,9 @@ if [ -n "$commit_list" ]; then
             continue ;;
         esac
 
-        # A continuation is indented, nonblank, and part of this field.
-        while ((line_index + 1 < ${#message_lines[@]})); do
+        # Read indented continuations until the name and mailbox are complete.
+        while [[ ! "$full_value" =~ $named_credit_regex ]] &&
+              ((line_index + 1 < ${#message_lines[@]})); do
           next_line="${message_lines[line_index + 1]}"
           if [[ ! "$next_line" =~ ^[[:blank:]]+([^[:space:]].*)$ ]]; then
             break
@@ -298,9 +299,11 @@ if [ -n "$commit_list" ]; then
           line_index=$((line_index + 1))
         done
 
-        # An indented explanation can follow a complete credit on the first line.
-        if is_prohibited_credit_value "$original_value" ||
-           { [[ "$full_value" != "$original_value" ]] && is_prohibited_credit_value "$full_value"; }; then
+        # A complete name and mailbox resolve a partial first-line name.
+        # Keep the first-line fallback for email-free credits followed by notes.
+        if is_prohibited_credit_value "$full_value" ||
+           { [[ "$full_value" != "$first_line_value" && ! "$full_value" =~ $named_credit_regex ]] &&
+             is_prohibited_credit_value "$first_line_value"; }; then
           found_violation=1
           echo "PROHIBITED AI ATTRIBUTION: commit ${sha} (credit in commit message)"
         fi
@@ -328,12 +331,11 @@ if [ -n "$commit_list" ]; then
       # Credits containing a structured person <email> must follow the same
       # precise classification as Git trailers. A first name "Claude" or
       # employer domain "@openai.com" by itself must not reject a human.
-      human_credit_regex='^[[:space:]]*([^<>]+)[[:space:]]*<([^<>[:space:]]+@[^<>[:space:]]+)>[[:space:].!?;,]*$'
-      if [[ "$credit_text" =~ $human_credit_regex ]]; then
+      if [[ "$credit_text" =~ $named_credit_regex ]]; then
         if is_prohibited_credit_value "$credit_text"; then
           credit_is_ai=1
         fi
-      elif is_explicit_ai_credit_value "$credit_text"; then
+      elif is_explicit_ai_name "$credit_text"; then
         # Plain provider/model credits or Markdown-linked bot banners.
         credit_is_ai=1
       fi

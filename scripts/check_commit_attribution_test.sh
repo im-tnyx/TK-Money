@@ -462,6 +462,21 @@ run_case fail "explicit AI role split across a folded co-author line in the mess
 run_case pass "human name split across a folded co-author line in the message body" \
   "$(printf 'feat: x\n\nCo-Authored-By: Alice\n Assistant <alice@example.com>\n\nAdditional context.')"
 
+run_case pass "human Gemini Patel co-author on one line in the message body" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini Patel <gemini.patel@example.com>\n\nAdditional context.')"
+
+run_case pass "folded human Gemini Patel co-author in the message body" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini\n Patel <gemini.patel@example.com>\n\nAdditional context.')"
+
+run_case pass "folded human Gemini Patel co-author in the terminal trailer block" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini\n Patel <gemini.patel@example.com>')"
+
+run_case pass "indented explanation after the completed folded human name and mailbox" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini\n Patel <gemini.patel@example.com>\n Details are recorded in the review.\n\nAdditional context.')"
+
+run_case fail "folded Gemini model co-author with an email in the message body" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini\n 2.5 Pro <contributor@example.com>\n\nAdditional context.')"
+
 run_case fail "indented standalone credit following a human co-author line" \
   "$(printf 'feat: x\n\nCo-Authored-By: Alice <alice@example.com>\n Generated with Codex\n\nAdditional context.')"
 
@@ -491,6 +506,15 @@ run_case fail "explicit AI role with email in a sign-off trailer" \
 
 run_identity_case pass "human commit with an empty committer email" \
   "feat: clean" "Jane Developer" "jane@example.com" "Alice Maintainer" ""
+
+run_identity_case fail "explicit AI role in Git author metadata with an ordinary email" \
+  "feat: clean" "AI Assistant" "contributor@example.com" "Alice Maintainer" "alice@example.com"
+
+run_identity_case fail "explicit AI role in Git committer metadata with an ordinary email" \
+  "feat: clean" "Jane Developer" "jane@example.com" "AI Assistant" "contributor@example.com"
+
+run_identity_case pass "Git metadata permits human names resembling model names and roles" \
+  "feat: clean" "Gemini Patel" "gemini.patel@example.com" "Alice Assistant" "alice@example.com"
 run_case fail "Anthropic Bot co-author generic email" \
   "$(printf 'feat: x\n\nCo-Authored-By: Anthropic Bot <bot@example.test>')"
 run_case fail "OpenAI Agent signed-off-by generic email" \
