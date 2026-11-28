@@ -1,0 +1,142 @@
+name: Commit attribution guard
+
+# Run the workflow and scanner from the trusted base. Treat the PR head as Git objects.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: commit-attribution-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: Attribution guard runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: attribution-guard-trusted
+
+    steps:
+      - name: Mint Tio Attribution Guard installation token
+        id: app_token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          client-id: ${{ vars.ATTRIBUTION_GUARD_APP_CLIENT_ID }}
+          private-key: ${{ secrets.ATTRIBUTION_GUARD_APP_PRIVATE_KEY }}
+          repositories: TK-Money
+          permission-checks: write
+
+      - name: Open check on the exact PR head
+        id: app_check
+        env:
+          APP_SLUG: ${{ steps.app_token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_ID: ${{ github.run_id }}
+          DETAILS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [[ "$APP_SLUG" != tio-attribution-guard || ! "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Unexpected attribution App or PR head." >&2
+            exit 2
+          fi
+          check_run_id="$(gh api -X POST "repos/$REPO/check-runs" \
+            -f name='Commit attribution guard' \
+            -f head_sha="$HEAD_SHA" \
+            -f status=in_progress \
+            -f external_id="$RUN_ID" \
+            -f details_url="$DETAILS_URL" \
+            --jq 'select(.app.id == 5032971) | .id')"
+          if [[ ! "$check_run_id" =~ ^[0-9]+$ ]]; then
+            echo "GitHub did not return a check ID from the expected App." >&2
+            exit 2
+          fi
+          echo "Opened App check $check_run_id on $HEAD_SHA."
+          echo "check_run_id=$check_run_id" >> "$GITHUB_OUTPUT"
+
+      - name: Check out trusted base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+
+      - name: Run trusted-base regression tests
+        run: |
+          set -euo pipefail
+          bash scripts/check_commit_attribution_test.sh
+          bash scripts/check_guard_integrity_test.sh
+
+      - name: Fetch PR head as data
+        id: fetch_head
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Invalid PR number." >&2
+            exit 2
+          fi
+          head_ref="refs/remotes/pull/$PR_NUMBER/head"
+          git fetch --no-tags origin "refs/pull/$PR_NUMBER/head:$head_ref"
+          fetched_head_sha="$(git rev-parse --verify "$head_ref^{commit}")"
+          if [[ "$fetched_head_sha" != "$EXPECTED_HEAD_SHA" ]]; then
+            echo "PR head advanced during the run." >&2
+            exit 2
+          fi
+          echo "head_sha=$fetched_head_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Require current main and an up-to-date PR head
+        id: freshness
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ steps.fetch_head.outputs.head_sha }}
+        run: bash scripts/check_attribution_base_freshness.sh "$BASE_SHA" "$HEAD_SHA"
+
+      - name: Reject unauthorized guard changes
+        id: integrity
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ steps.fetch_head.outputs.head_sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          APPROVED_PR_HEAD: ${{ vars.ATTRIBUTION_GUARD_CHANGE_APPROVED_PR_HEAD }}
+        run: bash scripts/check_guard_integrity.sh "$BASE_SHA" "$HEAD_SHA" "$PR_NUMBER" "$APPROVED_PR_HEAD"
+
+      - name: Check PR commits
+        id: attribution
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ steps.fetch_head.outputs.head_sha }}
+        run: bash scripts/check_commit_attribution.sh "$BASE_SHA" "$HEAD_SHA"
+
+      - name: Finalize the App check
+        if: ${{ always() && steps.app_check.outputs.check_run_id != '' }}
+        env:
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+          REPO: ${{ github.repository }}
+          CHECK_RUN_ID: ${{ steps.app_check.outputs.check_run_id }}
+          FRESHNESS: ${{ steps.freshness.outcome }}
+          INTEGRITY: ${{ steps.integrity.outcome }}
+          ATTRIBUTION: ${{ steps.attribution.outcome }}
+        run: |
+          set -euo pipefail
+          if [[ "$FRESHNESS" == success && "$INTEGRITY" == success && "$ATTRIBUTION" == success ]]; then
+            conclusion=success
+            title='Commit attribution passed'
+            summary='The trusted scanner accepted the PR commits and the guard integrity check passed.'
+          else
+            conclusion=failure
+            title='Commit attribution guard failed'
+            summary="Base freshness: ${FRESHNESS:-not run}. Integrity: ${INTEGRITY:-not run}. Attribution: ${ATTRIBUTION:-not run}. See the runner log."
+          fi
+          gh api -X PATCH "repos/$REPO/check-runs/$CHECK_RUN_ID" \
+            -f status=completed \
+            -f conclusion="$conclusion" \
+            -f "output[title]=$title" \
+            -f "output[summary]=$summary" \
+            --silent
