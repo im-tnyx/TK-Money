@@ -177,6 +177,18 @@ run_case fail "Claude Opus version with a personal-domain email" \
 run_case fail "Copilot SWE agent noreply identity" \
   "$(printf 'feat: x\n\nCo-Authored-By: copilot-swe-agent <123+copilot-swe-agent@users.noreply.github.com>')"
 
+run_case fail "Copilot App bot alias and GitHub noreply address" \
+  "$(printf 'feat: x\n\nCo-Authored-By: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>')"
+
+run_identity_case fail "Copilot App bot alias with a generic Git author email" \
+  "feat: clean" "copilot-swe-agent[bot]" "contributor@example.com" "Jane Developer" "jane@example.com"
+
+run_identity_case fail "Copilot App GitHub noreply address with a neutral Git author name" \
+  "feat: clean" "Sample Contributor" "198982749+Copilot@users.noreply.github.com" "Jane Developer" "jane@example.com"
+
+run_case pass "unrelated GitHub noreply address remains allowed" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Sample Contributor <123+sample-contributor@users.noreply.github.com>')"
+
 run_case fail "Google Gemini identity" \
   "$(printf 'feat: x\n\nCo-Authored-By: Google Gemini <bot@example.com>')"
 

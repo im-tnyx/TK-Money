@@ -40,6 +40,7 @@ ai_names=(
   "copilot"
   "github copilot"
   "copilot-swe-agent"
+  "copilot-swe-agent[bot]"
   "gemini"
   "google gemini"
   "grok"
@@ -108,8 +109,7 @@ is_ai_name() {
 is_known_ai_bot_mailbox() {
   local address_lc="$1" mailbox
   mailbox="${address_lc%@*}"
-  [[ "$address_lc" == cursoragent@cursor.com ||
-     "$mailbox" =~ (^|[.+_-])(noreply|no-reply|bot|automation|automated|assistant|agent|model)([.+_-]|$) ]]
+  [[ "$mailbox" =~ (^|[.+_-])(noreply|no-reply|bot|automation|automated|assistant|agent|model)([.+_-]|$) ]]
 }
 
 # Ignore harmless edge punctuation, balanced whole-identity Markdown
@@ -140,17 +140,20 @@ normalize_credit_name() {
 # and actual Git author/committer metadata. A vendor employment domain alone
 # is not an AI identity; a known bot mailbox at that domain is.
 is_prohibited_identity() {
-  local person_name="$1" email="$2" domain=""
+  local person_name="$1" email_lc domain
   person_name="$(normalize_credit_name "$person_name")"
   if [ -n "$person_name" ] && is_ai_name "$(to_lower "$person_name")"; then
     return 0
   fi
-  if [[ "$email" == *"@"* ]]; then
-    domain="${email##*@}"
-    if is_ai_domain "$(to_lower "$domain")" &&
-       is_known_ai_bot_mailbox "$(to_lower "$email")"; then
-      return 0
-    fi
+
+  email_lc="$(to_lower "$2")"
+  # GitHub noreply addresses include human accounts. Match the exact bot address.
+  case "$email_lc" in
+    cursoragent@cursor.com|198982749+copilot@users.noreply.github.com) return 0 ;;
+  esac
+  if [[ "$email_lc" == *"@"* ]]; then
+    domain="${email_lc##*@}"
+    is_ai_domain "$domain" && is_known_ai_bot_mailbox "$email_lc" && return 0
   fi
   return 1
 }
