@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { authorizePreview } from '../../.github/scripts/authorize-codespaces-preview.mjs';
+import { authorizePreview } from '../../.github/scripts/codespaces/authorize-codespaces-preview.mjs';
 
 const dependabot = { login: 'dependabot[bot]', id: 49699333 };
 const owner = { login: 'im-tnyx', id: 271889561 };
@@ -122,7 +122,7 @@ test('CLI distinguishes approval, successful no-op and API failure in job output
   try {
     const eventFile = join(dir, 'event.json');
     const output = join(dir, 'output');
-    const script = fileURLToPath(new URL('../../.github/scripts/authorize-codespaces-preview.mjs', import.meta.url));
+    const script = fileURLToPath(new URL('../../.github/scripts/codespaces/authorize-codespaces-preview.mjs', import.meta.url));
     writeFileSync(join(dir, 'gh'), `#!${process.execPath}
 const path = process.argv.at(-1).replace('repos/im-tnyx/TK-Money/', '');
 const responses = JSON.parse(process.env.TEST_RESPONSES);

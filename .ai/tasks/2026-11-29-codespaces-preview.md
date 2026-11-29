@@ -32,4 +32,10 @@
 
 ## Handoff
 
+### Owner-requested folder organization
+
+- Owner requested subfolders for the runner scripts and a separate Codespaces group in `.github`. Move manual tools to `scripts/codespaces/`, live worker helpers to `.github/scripts/codespaces/`, and EAS helpers to `.github/scripts/eas/`. Keep workflow YAML entrypoints directly under `.github/workflows/` for GitHub discovery. Existing attribution tooling and pinned EAS CLI files stay in their existing groups.
+- Update all imports, repository-root calculations, runtime-input paths, workflow SSH-streaming replacements, tasks and devcontainer/npm commands. This is a path-only refactor; preserve identity, eligibility, credential separation and process ownership checks.
+- Validation: all 81 preview tests and Actionlint pass after moving the scripts. Check streamed-program preparation and new paths before publishing to the same Draft PR #4 through im-tnyx.
+
 Local validation is complete. The initial GitHub upload was declined; the owner subsequently specified that all work must use the im-tnyx account. Implementation was published through that exact connection as Draft PR #4 against feat/expo-foundation. Foundation PR #3 remains untouched. After separate review/merges, configure the dedicated Codespace and Environments, provide approved native identifiers, and perform live device/build acceptance.

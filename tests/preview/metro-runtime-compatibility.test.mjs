@@ -7,7 +7,7 @@ import { test } from 'node:test';
 
 import {
   compatibleRuntime, previewAction, requireSyncSnapshot, runtimeFingerprint,
-} from '../../scripts/start-codespace-expo.mjs';
+} from '../../scripts/codespaces/start-codespace-expo.mjs';
 
 test('compatible consecutive UI revisions preserve the managed process and tunnel decision', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'tio-metro-runtime-'));

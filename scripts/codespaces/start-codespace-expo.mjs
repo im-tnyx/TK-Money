@@ -10,12 +10,12 @@ import { TextDecoder } from 'node:util';
 import {
   currentBootId, groupListener, inspectManagedMetro, isMobileCommand, listeners, metroGroup,
   ownedMetro, processIdentity, processStat, readManagedRecordSnapshot, retryOwnership,
-} from '../.github/scripts/preflight-pr-codespaces-preview.mjs';
+} from '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
 
 export { isMobileCommand };
 
 const streamed = process.argv[1] === '-';
-const ROOT = streamed ? '/workspaces/TK-Money' : resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = streamed ? '/workspaces/TK-Money' : resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const CONFIGURED_EXPO_OWNER = JSON.parse(readFileSync(join(ROOT, 'preview/project.json'), 'utf8')).owner;
 const STATE = join(homedir(), '.cache', 'tk-money-expo-preview');
 const PID_FILE = join(STATE, 'metro.json');
@@ -81,7 +81,7 @@ export function recordMatches(record, proc, projectRoot = ROOT) {
   return ownedMetro(record, proc, projectRoot);
 }
 
-const RUNTIME_INPUT = /^(?:(?:package(?:-lock)?|npm-shrinkwrap|app|tsconfig(?:\.[^/]+)?|jsconfig)\.json|\.(?:npmrc|nvmrc|node-version|babelrc(?:\.[^/]+)?)|(?:app|metro|babel)\.config\.[^/]+|(?:\.devcontainer|patches|plugins)\/.+|scripts\/start-codespace-expo\.mjs|preview\/project\.json)$/u;
+const RUNTIME_INPUT = /^(?:(?:package(?:-lock)?|npm-shrinkwrap|app|tsconfig(?:\.[^/]+)?|jsconfig)\.json|\.(?:npmrc|nvmrc|node-version|babelrc(?:\.[^/]+)?)|(?:app|metro|babel)\.config\.[^/]+|(?:\.devcontainer|patches|plugins)\/.+|scripts\/codespaces\/start-codespace-expo\.mjs|preview\/project\.json)$/u;
 
 function gitOutput(root, ...args) {
   const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
@@ -609,7 +609,7 @@ async function main() {
     return;
   }
   if (flags.length > 1 || flags.some((x) => !['--start', '--stop', '--status', '--restart', '--check-account', '--preflight'].includes(x))) {
-    throw new Error('Usage: node scripts/start-codespace-expo.mjs [--start|--status|--restart|--stop|--check-account|--preflight]');
+    throw new Error('Usage: node scripts/codespaces/start-codespace-expo.mjs [--start|--status|--restart|--stop|--check-account|--preflight]');
   }
   await withLock(async () => {
     const current = await checkedManagedRecord();

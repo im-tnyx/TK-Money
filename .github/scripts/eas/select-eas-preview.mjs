@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, appendFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validatePR } from '../../scripts/pull-latest-pr.mjs';
-import { requireImmutablePRChangedPaths } from './verify-pr-preview-pr-snapshot.mjs';
+import { validatePR } from '../../../scripts/codespaces/pull-latest-pr.mjs';
+import { requireImmutablePRChangedPaths } from '../codespaces/verify-pr-preview-pr-snapshot.mjs';
 
 export function selectEasPreview(number, api, expectedHead, expectedBase) {
   if (!/^[1-9][0-9]*$/.test(number)) throw Error('Invalid PR number.');

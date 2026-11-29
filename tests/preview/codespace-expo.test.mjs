@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import {
   isMobileCommand, metroChildEnvironment, metroReady, parseStartTicks, recordMatches, previewAction,
   tunnelReady, validExpoGoTunnel, validWhoami,
-} from '../../scripts/start-codespace-expo.mjs';
+} from '../../scripts/codespaces/start-codespace-expo.mjs';
 
 async function withServer(handler, check) {
   const server = createServer(handler);
@@ -69,7 +69,7 @@ test('managed process stays unchanged on healthy refresh and recovery requires o
   assert.equal(previewAction(record, true, false), 'recover');
   assert.equal(previewAction(record, false, true), 'recover');
   assert.equal(previewAction(null, false, false), 'start');
-  const starter = readFileSync(new URL('../../scripts/start-codespace-expo.mjs', import.meta.url), 'utf8');
+  const starter = readFileSync(new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url), 'utf8');
   assert.match(starter, /verifyListener\(record\)/);
   assert.match(starter, /await stopManaged\(current\);/);
   assert.match(starter, /if \(action === 'reuse'\)/);

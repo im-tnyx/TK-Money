@@ -2,6 +2,22 @@
 
 This setup builds on TK-Money foundation PR #3. The app is **Tanik**, linked to the existing owner-provided Expo project `@tnyx-23/tanik`, ID `2c9820da-ab05-4bd8-9cf5-f6c646667cc5`. The public identifiers are recorded in `preview/project.json`; no new Expo project is created. The GitHub repository remains `im-tnyx/TK-Money`.
 
+## Folder layout
+
+```text
+scripts/
+  codespaces/            # Manual PR pull and managed Expo runner
+  attribution-guard/     # Existing guard tooling
+.github/
+  scripts/
+    codespaces/          # Trusted PR selection, ownership, source sync and probes
+    eas/                 # EAS selection, channel and bundle checks
+  preview-eas-cli/        # Locked EAS CLI dependencies
+  workflows/              # GitHub requires workflow entrypoints here
+```
+
+Tasks, npm scripts, devcontainer startup and workflow references use the grouped paths.
+
 ## Manual Codespace and Run Tasks
 
 1. Create a Codespace on the branch containing this setup and the app. Before merge, use this setup's branch; `main` currently has no app. Node 24, Python 3, Git, GitHub CLI and `flock` are needed. The devcontainer installs the committed npm lock and provides SSHD.

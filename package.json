@@ -13,8 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test:theme": "tsx --test tests/theme/*.test.ts",
     "mobile": "expo start --tunnel --go",
-    "preview:pull": "node scripts/pull-latest-pr.mjs",
-    "preview:start": "node scripts/start-codespace-expo.mjs --start",
+    "preview:pull": "node scripts/codespaces/pull-latest-pr.mjs",
+    "preview:start": "node scripts/codespaces/start-codespace-expo.mjs --start",
     "preview:test": "node --test tests/preview/*.test.mjs"
   },
   "dependencies": {

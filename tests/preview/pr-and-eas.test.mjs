@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { pullLatestPR, validatePR } from '../../scripts/pull-latest-pr.mjs';
-import { requireProject, selectEasPreview } from '../../.github/scripts/select-eas-preview.mjs';
-import { requireDedicatedPreviewCodespace } from '../../.github/scripts/verify-pr-preview-codespace.mjs';
-import { verifySourceMap } from '../../.github/scripts/verify-codespace-served-source.mjs';
-import { verifyOtaBundle, verifyPreviewChannels } from '../../.github/scripts/verify-eas-preview.mjs';
+import { pullLatestPR, validatePR } from '../../scripts/codespaces/pull-latest-pr.mjs';
+import { requireProject, selectEasPreview } from '../../.github/scripts/eas/select-eas-preview.mjs';
+import { requireDedicatedPreviewCodespace } from '../../.github/scripts/codespaces/verify-pr-preview-codespace.mjs';
+import { verifySourceMap } from '../../.github/scripts/codespaces/verify-codespace-served-source.mjs';
+import { verifyOtaBundle, verifyPreviewChannels } from '../../.github/scripts/eas/verify-eas-preview.mjs';
 
 const head = 'a'.repeat(40), base = 'b'.repeat(40);
 const repo = { full_name: 'im-tnyx/TK-Money' };

@@ -14,7 +14,7 @@ jq -e --argjson number "$TARGET_PR" '
   .base.repo.id == 1475367706 and
   .base.repo.full_name == "im-tnyx/TK-Money"
 ' "$RUNNER_TEMP/preview-pr-after-paths.json" >/dev/null
-node .github/scripts/verify-pr-preview-pr-snapshot.mjs \
+node .github/scripts/codespaces/verify-pr-preview-pr-snapshot.mjs \
   "$RUNNER_TEMP/preview-pr.json" \
   "$RUNNER_TEMP/immutable-pr-compare.json" \
   "$RUNNER_TEMP/preview-pr-after-paths.json" \

@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { candidatePorts, startupFailureCategory } from '../../scripts/start-codespace-expo.mjs';
-import { preflightDecision } from '../../.github/scripts/preflight-pr-codespaces-preview.mjs';
-import { metroMapUrl } from '../../.github/scripts/verify-codespace-served-source.mjs';
+import { candidatePorts, startupFailureCategory } from '../../scripts/codespaces/start-codespace-expo.mjs';
+import { preflightDecision } from '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
+import { metroMapUrl } from '../../.github/scripts/codespaces/verify-codespace-served-source.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (path) => readFileSync(join(root, path), 'utf8');
@@ -30,7 +30,7 @@ test('every managed Metro port disables Codespaces auto-forwarding and stays pri
 
 test('manual dispatch forces sync and owned restart; automatic pushes preserve healthy Metro', () => {
   const workflow = read('.github/workflows/expo-pr-preview.yml');
-  const starter = read('scripts/start-codespace-expo.mjs');
+  const starter = read('scripts/codespaces/start-codespace-expo.mjs');
   assert.match(workflow, /if \[\[ "\$EVENT_NAME" == "workflow_dispatch" \]\]; then\s+echo 'no_op=false'/);
   assert.match(workflow, /mode="--manual"/);
   assert.match(starter, /current && \(manual \|\| !compatibleRuntime/);
@@ -43,7 +43,7 @@ test('manual dispatch forces sync and owned restart; automatic pushes preserve h
 test('selected port is used for the local source-map probe', () => {
   const manifest = { launchAsset: { url: 'https://example.on.expo.app/index.bundle?platform=ios&dev=true' } };
   assert.equal(metroMapUrl(manifest, 'ios', 8083), 'http://127.0.0.1:8083/index.map?platform=ios&dev=true');
-  const probe = read('.github/scripts/verify-codespace-served-source.mjs');
+  const probe = read('.github/scripts/codespaces/verify-codespace-served-source.mjs');
   assert.match(probe, /const listener = await requirePreviewListener\(\)/);
   assert.match(probe, /await requirePreviewListener\(listener\)/);
 });
@@ -52,5 +52,5 @@ test('startup diagnostics emit fixed categories without leaking raw log content'
   assert.equal(startupFailureCategory('EADDRINUSE exp://private'), 'PORT_CONFLICT');
   assert.equal(startupFailureCategory('ETIMEDOUT token=secret'), 'NETWORK');
   assert.equal(startupFailureCategory('secret=private exp://signed'), 'UNKNOWN');
-  assert.match(read('scripts/start-codespace-expo.mjs'), /stat\.size > 2097152/);
+  assert.match(read('scripts/codespaces/start-codespace-expo.mjs'), /stat\.size > 2097152/);
 });

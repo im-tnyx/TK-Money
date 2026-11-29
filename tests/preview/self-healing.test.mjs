@@ -9,11 +9,11 @@ import { fileURLToPath } from 'node:url';
 
 import {
   classifyRecord, listenerState, processStat, readManagedRecord, retryOwnership,
-} from '../../.github/scripts/preflight-pr-codespaces-preview.mjs';
+} from '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
 import {
   checkedManagedRecord, checkStartupIdentity, previewAction, requireStartupIdentity,
   retryStartup, signalMetroGroup, stopOwnedMetro, withStartupLock,
-} from '../../scripts/start-codespace-expo.mjs';
+} from '../../scripts/codespaces/start-codespace-expo.mjs';
 
 const record = { pid: 81, startTicks: '1234', port: 8083 };
 const leader = {
@@ -84,7 +84,7 @@ test('startup rejects PID reuse after a successful poll and checks all identity 
       /PID_REUSED|START_IDENTITY_UNKNOWN/);
   }
   assert.throws(() => requireStartupIdentity(record.pid, record.startTicks, () => null), /START_IDENTITY_UNKNOWN/);
-  const starter = readFileSync(new URL('../../scripts/start-codespace-expo.mjs', import.meta.url), 'utf8');
+  const starter = readFileSync(new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url), 'utf8');
   assert.match(starter, /requireStartupIdentity\(child\.pid, started\.startTicks\);\n\s+writeFileSync\(pending,/);
 });
 
