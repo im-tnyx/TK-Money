@@ -37,6 +37,18 @@ export function verifySourceMap(map, tracked, affected) {
   return matched;
 }
 
+export function verifyPreviewSourceMap(map, tracked, affected) {
+  const affectedCount = verifySourceMap(map, tracked, affected);
+  const count = verifySourceMap(map, tracked, new Set(tracked.keys()));
+  if (!count) throw Error('Metro contains no verifiable app modules.');
+  // Docs/assets-only and deletion-only PRs have no surviving changed JS module.
+  // Verify the current bundle instead; deleted modules still fail as untracked.
+  if ([...affected].some((path) => tracked.has(path)) && !affectedCount) {
+    throw Error('Metro contains no affected app modules.');
+  }
+  return { count, affectedCount };
+}
+
 export function metroMapUrl(manifest, platform, port = 8081) {
   const raw = manifest?.launchAsset?.url;
   if (typeof raw !== 'string' || raw.length > 4096) throw Error('Missing Expo Go launch bundle.');
@@ -95,9 +107,9 @@ async function main() {
       const { port } = listener;
       const manifest = await readBounded(`http://127.0.0.1:${port}/`, 65536, { 'expo-platform': p }, port);
       await requirePreviewListener(listener);
-      const count = verifySourceMap(await readBounded(metroMapUrl(manifest, p, port), LIMIT, {}, port), tracked, affected);
+      const evidence = verifyPreviewSourceMap(await readBounded(metroMapUrl(manifest, p, port), LIMIT, {}, port), tracked, affected);
       await requirePreviewListener(listener);
-      outcomes.push({ platform: p, status: count ? 'PASS' : 'UNVERIFIED', count });
+      outcomes.push({ platform: p, status: 'PASS', ...evidence });
     } catch {
       outcomes.push({ platform: p, status: 'FAILED', count: 0 });
     }
@@ -106,7 +118,7 @@ async function main() {
     throw Error('Codespace source changed during verification.');
   }
   for (const result of outcomes) {
-    console.log(`Metro ${result.platform}: ${result.status} (${result.count} affected app modules verified).`);
+    console.log(`Metro ${result.platform}: ${result.status} (${result.count} app modules verified; ${result.affectedCount ?? 0} affected).`);
   }
   if (outcomes.some(({ status }) => status !== 'PASS')) process.exitCode = 1;
 }

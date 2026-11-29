@@ -455,7 +455,7 @@ async function selectPort(manual, preferredPort) {
   throw Error('No free managed preview port in the approved range.');
 }
 
-async function startAttempt(fingerprint, manual, preferredPort) {
+export async function startAttempt(fingerprint, manual, preferredPort) {
   const port = await selectPort(manual, preferredPort);
   const logFd = openSync(LOG_FILE, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW, 0o600);
   let child;
@@ -515,7 +515,6 @@ async function startAttempt(fingerprint, manual, preferredPort) {
   }
   const category = startupFailure();
   console.log(`${reason} (${category}): Checking ownership before startup cleanup.`);
-  if (!streamed) throw Error(reason + ': Inspect the private Codespace log before further lifecycle actions.');
   await stopManaged(record, manual);
   return { reason, category };
 }
@@ -612,7 +611,7 @@ async function main() {
     throw new Error('Usage: node scripts/codespaces/start-codespace-expo.mjs [--start|--status|--restart|--stop|--check-account|--preflight]');
   }
   await withLock(async () => {
-    const current = await checkedManagedRecord();
+    const current = await checkedManagedRecord(flags.includes('--restart') || flags.includes('--stop'));
     const listening = current && await verifyListener(current);
     if (flags.includes('--preflight')) {
       if (!current) await portIsFree();

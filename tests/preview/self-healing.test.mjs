@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -21,6 +21,54 @@ const leader = {
   command: 'npm run mobile',
 };
 const group = new Map([[81, '1234'], [82, '1235']]);
+
+test('local startup clears its record when the verified child exits before tunnel readiness', { skip: process.platform !== 'linux' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tk-local-startup-'));
+  const state = join(dir, '.cache', 'tk-money-expo-preview');
+  mkdirSync(state, { recursive: true, mode: 0o700 });
+  // Fake npm has the real managed command shape and exits after identity capture.
+  writeFileSync(join(dir, 'npm'), `#!${process.execPath}\nsetTimeout(() => process.exit(1), 1000);\n`, { mode: 0o700 });
+  const starter = new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url).href;
+  try {
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', `
+      import os from 'node:os';
+      import { syncBuiltinESMExports } from 'node:module';
+      os.homedir = () => ${JSON.stringify(dir)};
+      syncBuiltinESMExports();
+      const { startAttempt, withStartupLock } = await import(${JSON.stringify(starter)});
+      const result = await withStartupLock(${JSON.stringify(state)}, () => startAttempt('synthetic', false, 8084));
+      if (result?.reason !== 'START_EXITED') throw Error('Expected the fixture child to exit during startup.');
+    `], {
+      env: { ...process.env, PATH: dir + ':' + process.env.PATH }, encoding: 'utf8', timeout: 15000,
+    });
+    assert.equal(result.status, 0, result.stderr + result.stdout);
+    assert.equal(existsSync(join(state, 'metro.json')), false, 'failed local startup must remove its verified record');
+    assert.match(result.stdout, /START_EXITED/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('local Stop recovers a stale record without requiring trusted workflow configuration', { skip: process.platform !== 'linux' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tk-local-stop-'));
+  const state = join(dir, '.cache', 'tk-money-expo-preview');
+  mkdirSync(state, { recursive: true, mode: 0o700 });
+  const path = join(state, 'metro.json');
+  writeFileSync(path, JSON.stringify({ pid: 2147483647, startTicks: '1', port: 8084 }), { mode: 0o600 });
+  const starter = fileURLToPath(new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url));
+  try {
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', `
+      import os from 'node:os';
+      import { syncBuiltinESMExports } from 'node:module';
+      os.homedir = () => ${JSON.stringify(dir)};
+      syncBuiltinESMExports();
+      process.argv = [process.execPath, ${JSON.stringify(starter)}, '--stop'];
+      await import(${JSON.stringify(new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url).href)});
+    `], { encoding: 'utf8', timeout: 15000 });
+    assert.equal(result.status, 0, result.stderr + result.stdout);
+    assert.equal(existsSync(path), false);
+    assert.match(result.stdout, /STALE_RECORD_CLEARED/);
+    assert.match(result.stdout, /Project-owned Expo server stopped/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
 
 test('only a dead record with a clear process group and port is stale', () => {
   const classify = (proc, members, listener) =>

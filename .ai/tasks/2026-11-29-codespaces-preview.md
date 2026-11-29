@@ -7,7 +7,7 @@
 | Implementation owner | Codex |
 | Approval evidence | Owner requested reference audits, selected PR #3 reuse and Live + build + OTA, then instructed “Start kare” |
 | Branch / base SHA | `feat/codespaces-expo-preview` / `8af594934c0763e379583828a8dc086f35730c3a` (`main`) |
-| PR | [Draft PR #4](https://github.com/im-tnyx/TK-Money/pull/4), retarget to `main` |
+| PR | [PR #4](https://github.com/im-tnyx/TK-Money/pull/4), targeting `main` |
 
 ## Required context
 
@@ -51,3 +51,12 @@ Local validation is complete. The initial GitHub upload was declined; the owner 
 - Review type: Codex self-review, not independent approval. Formal author self-approval is unavailable through the same im-tnyx connection. No prior review threads existed at the start. Physical Android/iOS launch, Fast Refresh, live Codespace/Expo authentication, EAS signing and OTA delivery remain unverified.
 - Owner supplied Codespace `studious-system-q7wgpqqg9rwp3rqp` and reported Expo Go login. Its repository, immutable ID, preview-only display name and CLI account still need verification before automation. PR #4 contains tooling changes and is intentionally ineligible for the privileged source-only auto-sync workflow.
 - Next action: inspect exact-head GitHub checks/reviews, resolve merge gates with action-specific owner authorization, then verify the supplied Codespace and activate the approved Expo Go flow. No merge or live activation is claimed.
+
+## PR #4 audit fixes — 2026-11-29
+
+- Owner instruction: “You are working in tk-money go to merge ready” authorizes fixing the two audited P2 findings, publishing to the existing PR branch and preparing review evidence. Codex remains implementation owner. Starting PR head: `1262d9c92a638ba19f30f045acd198620fee79ee`; base: `8af594934c0763e379583828a8dc086f35730c3a`. The original `/workspace/TK-Money` checkout stays untouched; work uses an isolated temporary checkout.
+- Allowed changes: served-source probe, managed Metro lifecycle, focused preview regression tests, preview guide, this brief and current-task pointer. App screens, dependencies, Expo identity, protected workflows and guard settings remain unchanged.
+- For docs/assets/tests-only or deletion-only PRs, require at least one served app module and verify all returned app source against the selected Git revision. Do not invent affected-module evidence. Surviving changed source still requires an affected module in the bundle. Stale content, deleted modules present in a map, empty app maps and moved checkouts fail closed. Asset delivery and device rendering remain separate acceptance checks.
+- Local startup failures now use the same verified cleanup as streamed startup. Local Restart/Stop can clear dead records only after the existing process, group, port and unchanged-record checks pass. PID reuse, foreign listeners and concurrent record replacement remain terminal failures.
+- Regression coverage includes source evidence for non-module/deletion changes, stale and missing module rejection, a real synthetic managed child exiting before tunnel readiness, and local Stop clearing a dead record without workflow configuration. On Linux, Node 24.22.3/npm 11.19.1: all 84 preview tests, four theme tests, TypeScript, trusted streamed-program syntax, seven changed-document relative links and whitespace checks pass. Actionlint was unavailable in this checkout; workflow YAML is unchanged by these fixes. Final-head mobile bundles and App-check results are recorded in PR #4 after publication. Physical devices, external authentication and EAS publication were not exercised.
+- Review type for these fixes is Codex self-review plus deterministic tests; no independent or formal GitHub approval is claimed. Required App checks, review threads and owner merge/bypass authorization must be verified on the final head. Live Codespace/device/signing/OTA acceptance and dependency risk disposition remain pending. No merge or activation is authorized by this readiness request.

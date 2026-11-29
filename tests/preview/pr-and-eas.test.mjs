@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { pullLatestPR, validatePR } from '../../scripts/codespaces/pull-latest-pr.mjs';
 import { requireProject, selectEasPreview } from '../../.github/scripts/eas/select-eas-preview.mjs';
 import { requireDedicatedPreviewCodespace } from '../../.github/scripts/codespaces/verify-pr-preview-codespace.mjs';
-import { verifySourceMap } from '../../.github/scripts/codespaces/verify-codespace-served-source.mjs';
+import { verifyPreviewSourceMap, verifySourceMap } from '../../.github/scripts/codespaces/verify-codespace-served-source.mjs';
 import { verifyOtaBundle, verifyPreviewChannels } from '../../.github/scripts/eas/verify-eas-preview.mjs';
 
 const head = 'a'.repeat(40), base = 'b'.repeat(40);
@@ -82,6 +82,21 @@ test('served source verification rejects stale content and requires affected-mod
   assert.equal(verifySourceMap({ sources: ['src/ui.ts'], sourcesContent: ['current'] }, tracked, new Set(['src/ui.ts'])), 1);
   assert.equal(verifySourceMap({ sources: ['src/ui.ts'], sourcesContent: ['current'] }, tracked, new Set(['src/lazy.ts'])), 0);
   assert.throws(() => verifySourceMap({ sources: ['src/ui.ts'], sourcesContent: ['stale'] }, tracked, new Set()));
+});
+
+test('docs, assets and deletion-only previews verify current app source without inventing affected evidence', () => {
+  const tracked = new Map([['src/ui.ts', 'current']]);
+  const map = { sources: ['src/ui.ts'], sourcesContent: ['current'] };
+  for (const affected of [[], ['assets/icon.png'], ['docs/preview.md'], ['tests/ui.test.ts'], ['src/deleted.ts']]) {
+    assert.deepEqual(verifyPreviewSourceMap(map, tracked, new Set(affected)), { count: 1, affectedCount: 0 });
+  }
+  assert.deepEqual(verifyPreviewSourceMap(map, tracked, new Set(['src/ui.ts'])), { count: 1, affectedCount: 1 });
+  assert.throws(() => verifyPreviewSourceMap({ sources: [], sourcesContent: [] }, tracked, new Set()), /no verifiable/);
+  assert.throws(() => verifyPreviewSourceMap({ sources: ['src/ui.ts'], sourcesContent: ['stale'] }, tracked, new Set()), /does not match/);
+  assert.throws(() => verifyPreviewSourceMap({ sources: ['src/deleted.ts'], sourcesContent: ['old'] }, tracked,
+    new Set(['src/deleted.ts'])), /outside selected/);
+  const withChanged = new Map([...tracked, ['src/changed.ts', 'new']]);
+  assert.throws(() => verifyPreviewSourceMap(map, withChanged, new Set(['src/changed.ts'])), /no affected/);
 });
 
 test('OTA routing refuses production-channel sharing, paused channels and split routes', () => {

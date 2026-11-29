@@ -28,6 +28,8 @@ Tasks, npm scripts, devcontainer startup and workflow references use the grouped
 
 Keep the Codespace running while using Expo Go. Compute/storage billing applies; stop it when finished. Logs at `~/.cache/tk-money-expo-preview/metro.log` may contain signed tunnel links: inspect privately. Metro ports 8081–8085 are private and not automatically forwarded. Use synthetic data only.
 
+Failed startup cleans up only the verified managed process and record. If Metro exits later and leaves a stale record, use **Restart Expo Runner** or **Stop Expo Runner**: these clear it only after rechecking that its process group and port are free. Reused PIDs, foreign listeners and changed records still stop recovery.
+
 ## Actions: automatic PR live preview
 
 After foundation and this setup are separately reviewed and owner-authorized for merge into `main`:
@@ -39,6 +41,8 @@ After foundation and this setup are separately reviewed and owner-authorized for
 5. Run **TK MONEY EXPO PR PREVIEW** from `main`, enter that PR number, operation `codespaces_live`, platform `android`, `ios` or `all`. Subsequent eligible owner pushes signal the main-owned worker automatically.
 
 The push signal has no checkout or secrets. A read-only eligibility job verifies the workflow identity, repository/owner IDs, exact PR head/base, immutable changed paths and unique active label. Only approved requests enter the trusted environment/concurrency queue. The worker rechecks before waking and remote mutation, sends a verified Git bundle without forwarding credentials, and runs trusted-main lifecycle programs. Served Android/iOS source maps are checked against Git. Source-map verification does not establish physical phone display or HMR success.
+
+For docs/assets-only and deletion-only changes, the probe requires current app modules matching the selected Git revision, without requiring a changed module in the bundle. It still rejects stale content, deleted modules remaining in the map, and maps containing no app modules. Surviving changed source modules require affected-module evidence. This verifies served JavaScript, not asset delivery or physical-device rendering.
 
 ## Actions: internal EAS build and OTA
 

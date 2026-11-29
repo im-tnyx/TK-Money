@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Ready for review |
 | Active Task | [Codespaces and EAS preview](tasks/2026-11-29-codespaces-preview.md) |
-| Next action | Reconcile PR #4 with main, validate and review; live activation remains gated on merge readiness |
+| Next action | Validate and publish PR #4 audit fixes, resolve verified findings, and check final-head merge gates; merge/bypass and live activation remain pending owner authorization |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). Physical-device acceptance remains unverified.
 
