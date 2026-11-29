@@ -17,7 +17,7 @@
 
 ## Validation and review
 
-- Linux Node 24.22.3. Theme mode tests, TypeScript, and the offline Expo SDK dependency check passed. Android and iOS bundle and device checks are to be rerun on this revision. The online Expo dependency endpoint returned HTTP 403 from the environment proxy.
+- Tested source commit `21bcf9c8d910386da6b0b7eb328ca7d2cc40ae1a` on Linux with Node 24.22.3. Clean `npm ci`, TypeScript, four theme mode tests, Actionlint, offline Expo SDK dependency check, Android and iOS bundle exports, and both Expo Go platform manifests passed. [GitHub mobile checks](https://github.com/im-tnyx/TK-Money/actions/runs/46235230006) passed on that commit. The online Expo dependency endpoint returned HTTP 403 from the environment proxy.
 - Pending review of the final PR head and Android/iOS Expo Go launches on devices. The owner has not authorized a merge.
 
 ## Handoff
