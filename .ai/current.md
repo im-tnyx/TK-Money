@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Code ready for review; Codespace rebuild and native acceptance pending |
+| Status | Codespace recovered; native IDs approved; signing and native acceptance pending |
 | Active Task | [Preview validation and Codespace recovery](tasks/2026-11-29-preview-validation-and-recovery.md) |
-| Next action | Review PR #4's platform, timeout, build-summary and image fixes; rebuild the owner's recovery Codespace, then inspect EAS history; native acceptance and merge/bypass remain pending |
+| Next action | Review PR #4 with approved com.tanik.tio native IDs; privately configure/verify signing, then perform Android-first native acceptance; merge/bypass remain pending |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). Physical-device acceptance remains unverified.
 

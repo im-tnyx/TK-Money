@@ -6,8 +6,9 @@ Project: `@tnyx-23/tanik`, ID `2c9820da-ab05-4bd0-9cf5-f6c646667cc5`.
 
 | Check | Status |
 | --- | --- |
-| Existing Android/iOS EAS build history | Undetermined: the owner's history command failed in a recovery container without Node |
-| Native Android package / iOS bundle identifier | Intentionally unset in `preview/project.json`; recover existing approved values before choosing new identifiers |
+| Codespace recovery | Owner reports Node 24.22.3/npm 11.19.1 restored after rebuild, Expo signed in as `tnyx-23`, managed tunnel ready on port 8081 |
+| Existing Android/iOS EAS build history | Owner's authenticated, unfiltered `eas build:list --limit 10 --json --non-interactive` returned `[]` on 2026-11-29; no existing build records returned for the linked project |
+| Native Android package / iOS bundle identifier | Owner selected `com.tanik.tio` for both; recorded in `preview/project.json` |
 | EAS signing | Unverified; do not publish credentials or tokens |
 | Expo Go iPhone launch | Owner reported working; separate from installed native app acceptance |
 | Android APK completion, installation, Codespace-off launch and OTA | Pending |
@@ -24,11 +25,19 @@ An empty result means no builds were returned for this project; a failed command
 
 ## Android-first acceptance
 
-1. Recover any existing approved Android application ID from EAS/configuration. Have the owner approve its reviewed `preview/project.json` configuration and privately configure existing EAS signing. The workflow uses `--freeze-credentials` and does not create signing unattended.
+For interactive Android signing setup in the owner's authenticated Codespace, use the pinned CLI after pulling the approved identifier configuration:
+
+```sh
+.github/preview-eas-cli/node_modules/.bin/eas credentials:configure-build --platform android --profile preview
+```
+
+Verify the displayed application ID is `com.tanik.tio` and complete the private credential prompts. This configures signing; it does not submit an APK build. Keep keystore files, passwords and tokens out of Git and task records.
+
+1. Use the owner-approved `com.tanik.tio` application ID from `preview/project.json`. Verify or configure Android signing privately in EAS before the unattended build. The workflow uses `--freeze-credentials` and does not create signing unattended. Identifier approval does not prove remote signing or App Store identifier registration.
 2. After the setup is reviewed and merged, run **TANIK EAS PREVIEW → build_preview → android** from `main` against an eligible ready source-only PR. Record PR, source commit and build ID from the Action summary. `--no-wait` means successful submission only.
 3. Require EAS status `FINISHED`, then privately download/install the APK. Stop the Codespace. Open the **Tanik app icon** and verify the expected screen. Expo Go launch is separate evidence.
 4. Make a visible source-only UI change on the eligible PR, then manually run `publish_update → android`. Record the new commit and EAS update ID/runtime. Reopen the **same installed APK** with the Codespace still stopped, allow the update to download, and relaunch if required. Verify that exact UI change; do not reinstall an APK to demonstrate OTA.
-5. Repeat on a registered physical iPhone after its existing approved bundle ID, Apple signing and device registration are verified. Use `ios` for each operation and record results separately.
+5. Repeat on a registered physical iPhone after the approved `com.tanik.tio` bundle ID, Apple signing and device registration are verified. Use `ios` for each operation and record results separately.
 
 | Platform | PR / build commit | Build ID / final status | Codespace-off launch | OTA commit / update ID / runtime | Same installed app verified |
 | --- | --- | --- | --- | --- | --- |

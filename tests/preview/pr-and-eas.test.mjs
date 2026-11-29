@@ -81,9 +81,9 @@ test('EAS locks project identity and fails builds without platform identifiers',
   assert.throws(() => requireProject(p, 'publish_expo_go', 'web'), /Invalid operation/);
   assert.throws(() => requireProject({ ...p, projectId: '2c9820da-ab05-4bd8-9cf5-f6c646667cc5' }, 'publish_update', 'all'), /identity/);
   assert.throws(() => requireProject({ ...p, projectId: head }, 'publish_update', 'all'), /identity/);
-  assert.throws(() => requireProject(p, 'build_preview', 'android'), /Android package/);
-  assert.throws(() => requireProject(p, 'build_preview', 'ios'), /iOS bundle/);
-  requireProject({ ...p, androidPackage: 'com.example.test', iosBundleIdentifier: 'com.example.test' }, 'build_preview', 'all');
+  assert.throws(() => requireProject({ ...p, androidPackage: null }, 'build_preview', 'android'), /Android package/);
+  assert.throws(() => requireProject({ ...p, iosBundleIdentifier: null }, 'build_preview', 'ios'), /iOS bundle/);
+  for (const platform of ['all', 'android', 'ios']) requireProject(p, 'build_preview', platform);
 });
 
 test('EAS selection accepts exact source changes and rejects tooling, rename escapes and moved PRs', () => {
