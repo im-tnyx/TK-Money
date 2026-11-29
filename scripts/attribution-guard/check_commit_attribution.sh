@@ -547,7 +547,7 @@ collect_markdown_references() {
   local -a reference_lines list_indents=()
   local definition_regex='^[ ]{0,3}\[([^][]+)\]:[[:blank:]]*(.*)$'
   local fence_regex='^[ ]{0,3}(`{3,}|~{3,})(.*)$'
-  local list_item_regex="^( {0,3})($markdown_list_marker_regex)([[:blank:]]+|$)"
+  local list_item_regex="^( {0,3})$markdown_list_marker_regex([[:blank:]]+|$)"
   local paragraph_boundary_regex='^[ ]{0,3}(#{1,6}([[:blank:]]|$)|(-+|=+|\*{3,}|_{3,})[[:blank:]]*$)'
 
   [[ "$message" == *']:'* ]] || return 0
@@ -591,7 +591,7 @@ collect_markdown_references() {
 
     while [[ ! "$content" =~ $paragraph_boundary_regex && "$content" =~ $list_item_regex ]]; do
       marker="${BASH_REMATCH[2]}"
-      gap="${content:${#BASH_REMATCH[0]}-${#BASH_REMATCH[3]}}"
+      gap="${content:${#BASH_REMATCH[1]}+${#marker}}"
       # Only an ordered list starting with 1 can interrupt a paragraph.
       if ((paragraph_open)) && [[ "$marker" == [0-9]* && "$marker" != '1.' && "$marker" != '1)' ]]; then
         break
