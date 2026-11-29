@@ -967,6 +967,48 @@ run_case fail "a credit list can end in a human mailbox with a nested note" \
   "$(printf 'feat: x\n\nGenerated with Codex and jane developer <human@example.invalid> (reviewed (locally))')"
 run_case pass "nested notes followed by prose cannot make an unlinked free-form credit" \
   "$(printf 'docs: x\n\nGenerated with Claude Code <assistant@example.invalid> (reviewed (locally)) is the label we removed.')"
+run_case fail "structured AI credit inside a Markdown blockquote" \
+  "$(printf 'feat: x\n\n> Co-Authored-By: Claude Code <bot@example.invalid>')"
+run_case fail "structured AI credit inside a nested quoted task item" \
+  "$(printf 'feat: x\n\n> > - [X] Co-Authored-By: Claude Code <bot@example.invalid>')"
+run_case fail "quoted structured AI credit can fold within the same quote depth" \
+  "$(printf 'feat: x\n\n> Co-Authored-By: Claude\n>   Code <bot@example.invalid>')"
+run_case pass "human credit and surrounding quoted prose remain allowed" \
+  "$(printf 'docs: x\n\n> Co-Authored-By: Claude Dupont <human@example.invalid>\n> For context, the documentation refers to Codex.')"
+run_case pass "a nested quote cannot supply a continuation for a human credit" \
+  "$(printf 'docs: x\n\n> Generated with Claude\n>>   Code')"
+run_case fail "free-form credit recognizes the GPT-4.1 Mini model" \
+  "$(printf 'feat: x\n\nGenerated with GPT-4.1 Mini')"
+run_case fail "structured credit recognizes a spaced GPT Nano model qualifier" \
+  "$(printf 'feat: x\n\nAssisted-by: gPt-4.1 NANO <assistant@example.invalid>')"
+run_case pass "a GPT qualifier must end the credited model name" \
+  "$(printf 'feat: x\n\nGenerated with GPT-4.1 Mini Reporter')"
+run_case pass "a period after false keeps an AI declaration negative" \
+  "$(printf 'feat: x\n\nAI-assisted: false.')"
+run_case pass "punctuated uppercase NO and quoted 0 declarations are allowed" \
+  "$(printf 'feat: x\n\nAI-generated: NO!\n> Model-assisted: 0.')"
+run_case fail "a punctuated negative declaration cannot hide an independent positive declaration" \
+  "$(printf 'feat: x\n\nAI-assisted: false.\n AI-generated: true')"
+run_case fail "punctuation does not exempt a positive declaration" \
+  "$(printf 'feat: x\n\nAI-assisted: true.')"
+run_case fail "structured AI credit recognizes an unbracketed mailbox" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Codex bot@example.invalid')"
+run_case fail "structured bare automation mailbox is checked independently of the name" \
+  "$(printf 'feat: x\n\nSigned-off-by: Sample Contributor cursoragent@cursor.com.')"
+run_case fail "structured linked credit can contain a bare mailbox" \
+  "$(printf 'feat: x\n\nGenerated-with: [Codex](https://example.com/path) bot@example.invalid')"
+run_case fail "completed structured bare-mailbox credit survives an indented note" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Codex bot@example.invalid\n Verified locally')"
+run_case fail "balanced notes after a structured bare mailbox preserve the credited identity" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Codex bot@example.invalid (reviewed (locally))')"
+run_case fail "structured credit list accepts a bare mailbox on the model identity" \
+  "$(printf 'feat: x\n\nGenerated-with: Jane Developer <human@example.invalid> and Codex bot@example.invalid')"
+run_case fail "structured credit list accepts a bare mailbox on the human identity" \
+  "$(printf 'feat: x\n\nGenerated-with: jane developer human@example.invalid and Codex')"
+run_case pass "structured human credit may use a bare mailbox" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Claude Dupont human@example.invalid')"
+run_case pass "a bare contact mailbox in free-form explanatory prose remains allowed" \
+  "$(printf 'docs: x\n\nGenerated with Codex is the old label, maintained by reviewer@example.invalid.')"
 run_identity_case fail "Git author metadata recognizes Codex CLI" \
   "feat: clean" "Codex CLI" "bot@example.invalid" "Jane Developer" "jane@example.invalid"
 run_case fail "human name after a semicolon retains the preceding model credit" \

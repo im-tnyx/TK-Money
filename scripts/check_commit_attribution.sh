@@ -101,7 +101,7 @@ is_versioned_ai_name() {
   # GPT-4o / GPT-5.6 / GPT-6 are model identities even when their trailer
   # emails are on generic or GitHub noreply domains. Match the WHOLE name;
   # an ordinary human called GPT Johnson is not an AI identity.
-  if [[ "$name_lc" =~ ^gpt-[[:digit:]]+[[:alnum:]._-]*$ ]]; then
+  if [[ "$name_lc" =~ ^gpt-[[:digit:]]+[[:alnum:]._-]*([[:blank:]]+(mini|nano|pro|turbo))?$ ]]; then
     return 0
   fi
   # Versioned Gemini models are AI identities, unlike an ordinary human
@@ -294,10 +294,12 @@ split_credit_identity() {
     split_credit_notes "$link_remainder" link_remainder || return 1
     if [[ "$link_remainder" =~ ^$credit_mailbox_regex(.*)$ ]]; then
       credit_email="${BASH_REMATCH[1]}"
-      if [[ "$2" == complete ]]; then
+      if [[ -n "$2" ]]; then
         split_credit_notes "${BASH_REMATCH[2]}" link_remainder || return 1
         [[ -z "$link_remainder" ]] || return 1
       fi
+    elif [[ "$2" != complete && "$link_remainder" =~ ^$bare_credit_mailbox_regex ]]; then
+      credit_email="${BASH_REMATCH[1]}"
     elif [[ -n "$link_remainder" ]]; then
       return 1
     fi
@@ -308,7 +310,7 @@ split_credit_identity() {
   if [[ "$value" =~ $unlinked_credit_mailbox_regex ]]; then
     credit_name="${BASH_REMATCH[1]}"
     credit_email="${BASH_REMATCH[2]}"
-    if [[ "$2" == complete ]]; then
+    if [[ -n "$2" ]]; then
       split_credit_notes "${BASH_REMATCH[3]}" note_remainder || return 1
       [[ -z "$note_remainder" ]] || return 1
     fi
@@ -317,12 +319,14 @@ split_credit_identity() {
   if [[ "$value" =~ $plain_name_with_notes_regex ]] &&
      split_credit_notes "${BASH_REMATCH[2]}" note_remainder &&
      [[ -z "$note_remainder" ]]; then
-    credit_name="${BASH_REMATCH[1]}"
-    return 0
+    value="${BASH_REMATCH[1]}"
   fi
 
   credit_name="$value"
-  if [[ "$2" != complete && "$value" == *"<"*">"* ]]; then
+  if [[ "$2" != complete && "$value" =~ ^([^<>]*[^<>[:space:]])[[:blank:]]+$bare_credit_mailbox_regex ]]; then
+    credit_name="${BASH_REMATCH[1]}"
+    credit_email="${BASH_REMATCH[2]}"
+  elif [[ -z "$2" && "$value" == *"<"*">"* ]]; then
     # Preserve the first mailbox in an unlinked field with trailing text.
     credit_email="${value#*<}"
     credit_email="${credit_email%%>*}"
@@ -345,7 +349,7 @@ classify_credit_list_entry() {
   local display_name_regex="^[[:upper:]][[:alpha:]'’.-]*([[:blank:]]+[[:upper:]][[:alpha:]'’.-]*)*\$"
   local addressed_name_regex="^${name_word}([[:blank:]]+${name_word})*\$"
   local prose_connector_regex='(^|[[:blank:]])(then|by|to|for|from|the|this|these|those)([[:blank:]]|$)'
-  split_credit_identity "$1" complete name email || return 2
+  split_credit_identity "$1" "$2" name email || return 2
   if is_prohibited_identity "$name" "$email"; then return 0; fi
   name="$(normalize_credit_name "$name")"
   if [[ -z "$email" ]]; then
@@ -370,7 +374,7 @@ classify_credit_list_entry() {
 # Return 0 for an AI credit, 1 for a complete human list, and 2 for prose
 # or an incomplete list. Folding uses the same completeness check.
 classify_credit_list() {
-  local remaining="$1" index separator_length status
+  local remaining="$1" mode="$2" index separator_length status
   local has_separator=0 has_ai=0
   [[ "$remaining" =~ [,\;]|[[:blank:]](${credit_list_conjunction}|\&|[+])[[:blank:]] ]] || return 2
 
@@ -380,7 +384,7 @@ classify_credit_list() {
     separator_length="${#BASH_REMATCH[0]}"
 
     status=0
-    classify_credit_list_entry "${remaining:0:index}" || status=$?
+    classify_credit_list_entry "${remaining:0:index}" "$mode" || status=$?
     case "$status" in
       0) has_ai=1 ;;
       1) ;;
@@ -395,24 +399,36 @@ classify_credit_list() {
   # does not turn the prose into attribution.
   ((has_separator)) || return 2
   status=0
-  classify_credit_list_entry "$remaining" || status=$?
+  classify_credit_list_entry "$remaining" "$mode" || status=$?
   if ((status == 1 && has_ai)); then return 0; fi
   return "$status"
 }
 
 is_complete_credit_before_continuation() {
-  local value="$1" continuation="$2" name email
+  local value="$1" continuation="$2" mode="$3" name email
   if is_explicit_ai_name "$value" complete; then
     return 0
   fi
-  if split_credit_identity "$value" complete name email; then
+  if split_credit_identity "$value" "$mode" name email; then
     if [[ -n "$email" ]]; then return 0; fi
     if [[ "$name" != "$value" && ! "$continuation" =~ $credit_prose_continuation_regex ]] &&
        is_explicit_ai_name "$name"; then
       return 0
     fi
   fi
-  classify_credit_list "$value"
+  classify_credit_list "$value" "$mode"
+}
+
+split_blockquote_line() {
+  local raw_line="$1" quote_prefix
+  local -n content_out="$2" markers_out="$3"
+  markers_out=""
+  if [[ "$raw_line" =~ $blockquote_prefix_regex ]]; then
+    quote_prefix="${BASH_REMATCH[0]}"
+    markers_out="${quote_prefix//[^>]/}"
+    raw_line="${raw_line:${#quote_prefix}}"
+  fi
+  content_out="$raw_line"
 }
 
 if ! commit_list="$(git rev-list --reverse "${base_sha}..${head_sha}")"; then
@@ -421,6 +437,7 @@ if ! commit_list="$(git rev-list --reverse "${base_sha}..${head_sha}")"; then
 fi
 
 found_violation=0
+blockquote_prefix_regex='^([[:blank:]]*>[[:blank:]]?)+'
 markdown_list_marker_regex='([-+*]|[[:digit:]]{1,9}[.)])'
 task_list_prefix_regex="^[[:space:]]*$markdown_list_marker_regex[[:blank:]]+\[[ x]\][[:blank:]]+"
 credit_list_conjunction='[aA][nN][dD]'
@@ -428,12 +445,13 @@ credit_list_separator_regex="^([,;][[:blank:]]*(${credit_list_conjunction}[[:bla
 credit_list_trailing_separator_regex="([,;]|[[:blank:]](${credit_list_conjunction}|&|[+]))[[:blank:]]*\$"
 credit_field_regex="^[[:space:]]*(${markdown_list_marker_regex}[[:blank:]]+)?(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|generated-using|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)[[:space:]]*:[[:space:]]*(.*)$"
 credit_mailbox_regex='<([^<>[:space:]]+@[^<>[:space:]]+)>'
+bare_credit_mailbox_regex='([[:alnum:]._%+-]+@[[:alnum:]]([[:alnum:].-]*[[:alnum:]])?)[[:space:].!?;,]*$'
 unlinked_credit_mailbox_regex="^([^<>]+)${credit_mailbox_regex}(.*)\$"
 plain_name_with_notes_regex='^([^()<>]+)[[:blank:]]+(\(.*)$'
 parenthetical_mailbox_note_regex='^(.*[^[:space:]]|)[[:blank:]]+\([^()<>]*[[:alpha:]][^()<>]*<[^<>[:space:]]+@[^<>[:space:]]+>[^()]*\)(.*)$'
 mailbox_instruction_regex='(^|[[:blank:][:punct:]])(contact|email|e-mail|message|ask|reach[[:blank:]]+out[[:blank:]]+to|write[[:blank:]]+to)[[:blank:]]+'
 declaration_key_regex='^(ai-assisted|ai-generated|model-assisted)$'
-negative_declaration_regex='^[[:space:]]*(false|no|0)[[:space:]]*$'
+negative_declaration_regex='^[[:space:]]*(false|no|0)[[:space:].!?;,]*$'
 credit_note_heading_regex='^([[:alpha:]][[:alpha:][:blank:]_-]*:|(additional|further|more)[[:blank:]]+(note|notes|details|context|explanation)([[:blank:][:punct:]]|$)|(see|please[[:blank:]]+(see|refer))[[:blank:]]+)'
 credit_sentence_verb_regex='(is|are|was|were|has|have|had|will|would|can|could|should|must|did|does)'
 credit_note_sentence_regex="[[:blank:]]+${credit_sentence_verb_regex}[[:blank:]]+.+[.!?][[:blank:]]*\$"
@@ -482,7 +500,7 @@ if [ -n "$commit_list" ]; then
     # Check the raw message as well as Git's normalized trailer fields.
     mapfile -t message_lines <<<"$message"$'\n\n'"$trailers"
     for ((line_index = 0; line_index < ${#message_lines[@]}; line_index++)); do
-      line="${message_lines[line_index]}"
+      split_blockquote_line "${message_lines[line_index]}" line quote_markers
       lc_line="$(to_lower "$line")"
       if [[ "$lc_line" =~ $task_list_prefix_regex ]]; then
         line="${line:${#BASH_REMATCH[0]}}"
@@ -501,11 +519,14 @@ if [ -n "$commit_list" ]; then
       else
         continue
       fi
+      credit_mode=complete
+      if [[ -n "$full_key" ]]; then credit_mode=structured_complete; fi
 
       # A completed negative declaration has no continuation value.
       while [[ ! "$full_key" =~ $declaration_key_regex || ! "${full_value,,}" =~ $negative_declaration_regex ]] &&
             ((line_index + 1 < ${#message_lines[@]})); do
-        next_line="${message_lines[line_index + 1]}"
+        split_blockquote_line "${message_lines[line_index + 1]}" next_line next_quote_markers
+        [[ "$quote_markers" == "$next_quote_markers" ]] || break
         if [[ ! "$next_line" =~ ^[[:blank:]]+([^[:space:]].*)$ ]]; then
           break
         fi
@@ -530,9 +551,9 @@ if [ -n "$commit_list" ]; then
             candidate_credit_list="${candidate_credit_list:0:${#candidate_credit_list}-${#BASH_REMATCH[0]}}"
           fi
           list_status=0
-          classify_credit_list "$candidate_credit_list" || list_status=$?
+          classify_credit_list "$candidate_credit_list" "$credit_mode" || list_status=$?
         fi
-        if ((list_status == 2)) && is_complete_credit_before_continuation "$full_value" "$continuation"; then
+        if ((list_status == 2)) && is_complete_credit_before_continuation "$full_value" "$continuation" "$credit_mode"; then
           break
         fi
         # A continuation with a mailbox must complete a name/address pair.
@@ -558,11 +579,11 @@ if [ -n "$commit_list" ]; then
           # Require complete identities for free-form credits.
           # Prose such as "Generated with Claude Code is the removed footer" stays valid.
           is_prohibited_credit_value "$full_value" complete ||
-            classify_credit_list "$full_value" || continue
+            classify_credit_list "$full_value" "$credit_mode" || continue
           ;;
         *)
           is_prohibited_credit_value "$full_value" ||
-            classify_credit_list "$full_value" || continue
+            classify_credit_list "$full_value" "$credit_mode" || continue
           ;;
       esac
       found_violation=1
