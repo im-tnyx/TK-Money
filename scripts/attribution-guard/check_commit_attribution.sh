@@ -539,12 +539,43 @@ measure_reference_indent() {
   done
 }
 
+consume_reference_container() {
+  local required="$1" indent body prefix_width
+  local -n remaining="$2" column_ref="$3"
+  local quote_regex='^( {0,3})>([[:blank:]]?)'
+
+  measure_reference_indent "$remaining" "$column_ref" indent body
+  if ((required > 0)); then
+    # A blank line can stay in a list without the item's indentation.
+    if [[ -z "$body" ]]; then
+      remaining=""
+      return 0
+    fi
+    ((indent >= required)) || return 1
+    printf -v remaining '%*s%s' "$((indent - required))" '' "$body"
+    column_ref=$((column_ref + required))
+    return 0
+  fi
+
+  printf -v body '%*s%s' "$indent" '' "$body"
+  [[ "$body" =~ $quote_regex ]] || return 1
+  prefix_width=$((${#BASH_REMATCH[1]} + 1))
+  column_ref=$((column_ref + prefix_width))
+  remaining="${body:${#BASH_REMATCH[0]}}"
+  if [[ -n "${BASH_REMATCH[2]}" ]]; then
+    if [[ "${BASH_REMATCH[2]}" == $'\t' ]]; then
+      # The quote marker consumes one column of the tab's padding.
+      printf -v remaining '%*s%s' "$((3 - column_ref % 4))" '' "$remaining"
+    fi
+    column_ref=$((column_ref + 1))
+  fi
+}
+
 collect_markdown_references() {
-  local message="$1" index block_line block_quotes previous_quotes=""
-  local indent content list_column=0 depth=0 marker gap gap_width item_content inline_quotes
-  local fence="" fence_depth=0 markers target reference next_line next_quotes next_indent target_index
-  local paragraph_open=0
-  local -a reference_lines list_indents=()
+  local message="$1" index content column matched depth=0 indent body marker gap
+  local fence="" markers target reference next_line next_column next_depth target_index
+  local paragraph_open=0 previous_item
+  local -a reference_lines containers=()
   local definition_regex='^[ ]{0,3}\[([^][]+)\]:[[:blank:]]*(.*)$'
   local fence_regex='^[ ]{0,3}(`{3,}|~{3,})(.*)$'
   local list_item_regex="^( {0,3})$markdown_list_marker_regex([[:blank:]]+|$)"
@@ -553,34 +584,20 @@ collect_markdown_references() {
   [[ "$message" == *']:'* ]] || return 0
   mapfile -t reference_lines <<<"$message"
   for ((index = 0; index < ${#reference_lines[@]}; index++)); do
-    split_blockquote_line "${reference_lines[index]}" block_line block_quotes
-    if [[ "$block_quotes" != "$previous_quotes" ]]; then
-      # An unquoted fence can contain literal quote markers inside its container.
-      if [[ -n "$fence" && -z "$previous_quotes" ]]; then
-        measure_reference_indent "${reference_lines[index]}" 0 indent content
-        ((indent >= list_column)) && continue
-      fi
-      depth=0
-      fence=""
-      paragraph_open=0
-      previous_quotes="$block_quotes"
-    fi
-    measure_reference_indent "$block_line" 0 indent content
-    if [[ -z "$content" ]]; then
-      paragraph_open=0
-      continue
-    fi
-
-    # List content columns are cumulative. A dedent can exit multiple items.
-    while ((depth > 0 && indent < list_indents[depth - 1])); do
-      depth=$((depth - 1))
+    content="${reference_lines[index]}"
+    column=0
+    matched=0
+    # Each list contributes its content indent. A zero entry requires one
+    # blockquote marker at that point in the container path.
+    while ((matched < depth)) && consume_reference_container "${containers[matched]}" content column; do
+      matched=$((matched + 1))
     done
-    list_column=0
-    if ((depth > 0)); then list_column=${list_indents[depth - 1]}; fi
-    printf -v content '%*s%s' "$((indent - list_column))" '' "$content"
+    measure_reference_indent "$content" "$column" indent body
+    printf -v content '%*s%s' "$indent" '' "$body"
 
     if [[ -n "$fence" ]]; then
-      if ((depth == fence_depth)); then
+      if ((matched == depth)); then
+        # Anything past the fence's own container prefixes is literal code.
         if [[ "$content" =~ $fence_regex ]]; then
           markers="${BASH_REMATCH[1]}"
           if [[ "${markers:0:1}" == "${fence:0:1}" && "${BASH_REMATCH[2]}" != *[![:blank:]]* ]] &&
@@ -594,25 +611,38 @@ collect_markdown_references() {
       paragraph_open=0
     fi
 
-    while [[ ! "$content" =~ $paragraph_boundary_regex && "$content" =~ $list_item_regex ]]; do
-      marker="${BASH_REMATCH[2]}"
-      gap="${content:${#BASH_REMATCH[1]}+${#marker}}"
-      # Only an ordered list starting with 1 can interrupt a paragraph.
-      if ((paragraph_open)) && [[ "$marker" == [0-9]* && "$marker" != '1.' && "$marker" != '1)' ]]; then
+    previous_item=0
+    if ((matched < depth)); then
+      previous_item=${containers[matched]}
+      if ((previous_item == 0)); then paragraph_open=0; fi
+      depth=$matched
+    fi
+    while :; do
+      if consume_reference_container 0 content column; then
+        containers[depth]=0
+      elif [[ ! "$content" =~ $paragraph_boundary_regex && "$content" =~ $list_item_regex ]]; then
+        marker="${BASH_REMATCH[2]}"
+        gap=$((${#BASH_REMATCH[1]} + ${#marker}))
+        # Only an ordered list starting with 1 can interrupt a paragraph.
+        if ((paragraph_open && !previous_item)) &&
+           [[ "$marker" == [0-9]* && "$marker" != '1.' && "$marker" != '1)' ]]; then
+          break
+        fi
+        measure_reference_indent "${content:gap}" "$((column + gap))" indent body
+        if ((indent == 0 || indent > 4)); then
+          printf -v body '%*s%s' "$((indent > 4 ? indent - 1 : 0))" '' "$body"
+          indent=1
+        fi
+        containers[depth]=$((gap + indent))
+        column=$((column + gap + indent))
+        content="$body"
+      else
         break
       fi
-      list_column=$((list_column + ${#BASH_REMATCH[1]} + ${#marker}))
-      measure_reference_indent "$gap" "$list_column" gap_width item_content
-      if ((gap_width == 0 || gap_width > 4)); then
-        printf -v item_content '%*s%s' "$((gap_width > 4 ? gap_width - 1 : 0))" '' "$item_content"
-        gap_width=1
-      fi
-      list_column=$((list_column + gap_width))
-      list_indents[depth]="$list_column"
       depth=$((depth + 1))
       paragraph_open=0
-      content="$item_content"
-      split_blockquote_line "$content" content inline_quotes
+      measure_reference_indent "$content" "$column" indent body
+      printf -v content '%*s%s' "$indent" '' "$body"
     done
 
     if [[ "$content" != *[![:blank:]]* || "$content" =~ $paragraph_boundary_regex ]]; then
@@ -624,7 +654,6 @@ collect_markdown_references() {
       markers="${BASH_REMATCH[1]}"
       if [[ "$markers" == '~'* || "${BASH_REMATCH[2]}" != *'`'* ]]; then
         fence="$markers"
-        fence_depth="$depth"
         paragraph_open=0
         continue
       fi
@@ -635,9 +664,19 @@ collect_markdown_references() {
       target="${BASH_REMATCH[2]}"
       target_index="$index"
       if [[ "$target" != *[![:blank:]]* ]] && ((index + 1 < ${#reference_lines[@]})); then
-        split_blockquote_line "${reference_lines[index + 1]}" next_line next_quotes
-        measure_reference_indent "$next_line" 0 next_indent next_line
-        if [[ "$next_quotes" == "$block_quotes" ]] && ((next_indent >= list_column)); then
+        next_line="${reference_lines[index + 1]}"
+        next_column=0
+        next_depth=0
+        while ((next_depth < depth)) &&
+              consume_reference_container "${containers[next_depth]}" next_line next_column; do
+          next_depth=$((next_depth + 1))
+        done
+        measure_reference_indent "$next_line" "$next_column" indent body
+        printf -v next_line '%*s%s' "$indent" '' "$body"
+        # Ordinary text can continue a paragraph without the full container
+        # prefix. A new block cannot provide the previous block's destination.
+        if ! consume_reference_container 0 next_line next_column &&
+           [[ ! "$next_line" =~ $fence_regex && ! "$next_line" =~ $list_item_regex ]]; then
           target="$next_line"
           target_index=$((index + 1))
         fi

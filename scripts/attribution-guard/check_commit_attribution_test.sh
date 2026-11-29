@@ -1200,6 +1200,14 @@ run_case fail "reference in an ordered list continuation resolves a structured c
   "$(printf 'feat: x\n\nReviewed-by: [Claude Code][model]\n\n12. Model notes\n\n    [model]: https://example.com/model')"
 run_case fail "a quoted definition at the start of a list item still resolves" \
   "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n- > [model]: https://example.com/model')"
+run_case fail "a reference destination can continue in a quote inside a list item" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n- > [model]:\n  > https://example.invalid/model')"
+run_case fail "an ordinary destination can be a lazy continuation of a quoted list reference" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n- > [model]:\n  https://example.invalid/model')"
+run_case pass "a new nested quote cannot provide the preceding reference's destination" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n- > [model]:\n  > >https://example.invalid/model')"
+run_case pass "a new fence cannot provide the preceding reference's destination" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n- > [model]:\n  > ~~~\n  > Example\n  > ~~~')"
 run_case fail "reference destination can continue inside a nested quoted list" \
   "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n> 12. Model notes\n>     - Reference\n>\n>       [model]:\n>         https://example.com/model')"
 run_case fail "a tab can indent a reference inside an ordered list" \
@@ -1214,6 +1222,12 @@ run_case pass "a quote marker inside a root fence does not define a reference" \
   "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n~~~markdown\n> [model]: https://example.com/model\n~~~')"
 run_case pass "a quote marker inside a list fence does not define a reference" \
   "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n12. ~~~markdown\n    > [model]: https://example.com/model\n    ~~~')"
+run_case pass "an additional quote marker inside a quoted fence is literal" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n> ~~~markdown\n> > [model]: https://example.invalid/model\n> ~~~')"
+run_case pass "an additional quote marker inside a quoted list fence is literal" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n- > ~~~markdown\n  > > [model]: https://example.invalid/model\n  > ~~~')"
+run_case fail "leaving a quoted list fence permits a subsequent definition in the list" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n- > ~~~markdown\n  > Example\n\n  [model]: https://example.invalid/model')"
 run_case fail "a root reference after a list fence can resolve a credit" \
   "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n12. ~~~markdown\n    Example\n\n[model]: https://example.com/model')"
 run_case pass "a definition cannot interrupt a list item's paragraph" \
