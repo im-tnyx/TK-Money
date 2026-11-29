@@ -10,12 +10,12 @@ TK Money keeps agent ownership and handoff history in task briefs under `.ai/tas
 
 ## Verify locally
 
-Run from the repository root with Bash and Git.
+Run from the repository root with Bash and Git. The guard scripts and fixtures live in `scripts/attribution-guard/`. Scripts for other tooling can use sibling directories under `scripts/`.
 
 ```bash
-bash scripts/check_commit_attribution_test.sh
-bash scripts/check_guard_integrity_test.sh
-bash scripts/check_commit_attribution.sh origin/main HEAD
+bash scripts/attribution-guard/check_commit_attribution_test.sh
+bash scripts/attribution-guard/check_guard_integrity_test.sh
+bash scripts/attribution-guard/check_commit_attribution.sh origin/main HEAD
 ```
 
 The scanner exits with `0` for a clean range, `1` for prohibited attribution or `2` for an invalid invocation or an inspection failure.
@@ -46,4 +46,4 @@ If the PR is still open on `main` at the same base and head, rerun the trusted w
 
 ## Changes to protected files
 
-The guard protects all GitHub workflows, its own scripts and tests, the PR template, this guide, `AGENTS.md` and the checkout attributes in `.gitattributes` and `scripts/.gitattributes`. Git can apply those attributes to trusted scripts at checkout even when their recorded contents are unchanged. Its integrity result remains a failure for guarded changes through retries and across PRs sharing the head SHA. For a legitimate change, independently review the exact PR head and record the owner's merge authorization on that PR. Verify a successful App-owned attribution check and confirm in the runner log that the integrity finding is a protected path change. The owner then explicitly uses GitHub's PR-only bypass for the **integrity ruleset** in that PR's merge UI. Re-review any new head before merging. Record the merge and ruleset bypass evidence in the task brief.
+The guard protects all GitHub workflows, the entire `scripts/attribution-guard/` directory, the PR template, this guide, `AGENTS.md` and the checkout attributes in `.gitattributes` and `scripts/.gitattributes`. Git can apply those attributes to trusted scripts at checkout even when their recorded contents are unchanged. Its integrity result remains a failure for guarded changes through retries and across PRs sharing the head SHA. For a legitimate change, independently review the exact PR head and record the owner's merge authorization on that PR. Verify a successful App-owned attribution check and confirm in the runner log that the integrity finding is a protected path change. The owner then explicitly uses GitHub's PR-only bypass for the **integrity ruleset** in that PR's merge UI. Re-review any new head before merging. Record the merge and ruleset bypass evidence in the task brief.

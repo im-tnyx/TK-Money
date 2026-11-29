@@ -1095,6 +1095,18 @@ run_case fail "direct credit accepts spacing in an established o-series model na
   "$(printf 'feat: x\n\nGenerated with OpenAI O1 Preview')"
 run_case pass "an o-series model token in a human display name remains allowed" \
   "$(printf 'feat: x\n\nCo-Authored-By: O3 Patel <human@example.invalid>')"
+run_case pass "o-series human co-author remains allowed when the name and mailbox fold" \
+  "$(printf 'feat: x\n\nCo-Authored-By: O3\n Patel <human@example.invalid>')"
+run_case pass "folded free-form human credit can start with a short o-series token" \
+  "$(printf 'feat: x\n\nGenerated with O3\n Patel <human@example.invalid>')"
+run_case pass "folded human name can end in a structured bare mailbox" \
+  "$(printf 'feat: x\n\nCo-Authored-By: o1\n patel human@example.invalid')"
+run_case fail "standalone o-series credit survives an independent indented detail" \
+  "$(printf 'feat: x\n\nGenerated with o3\n Verified locally')"
+run_case fail "an indented contact instruction does not become a short model name continuation" \
+  "$(printf 'feat: x\n\nCo-Authored-By: O3\n Contact Patel <human@example.invalid>')"
+run_case fail "folded o-series fragment with an automation mailbox remains prohibited" \
+  "$(printf 'feat: x\n\nCo-Authored-By: O3\n Patel <cursoragent@cursor.com>')"
 run_case pass "prose about an o-series label is not treated as a model identity" \
   "$(printf 'docs: x\n\nGenerated with OpenAI o3 is the label we removed.')"
 run_case fail "Co-developed-by trailer recognizes the explicit model identity" \

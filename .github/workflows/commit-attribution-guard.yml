@@ -40,8 +40,8 @@ jobs:
       - name: Run trusted-base regression tests
         run: |
           set -euo pipefail
-          bash scripts/check_commit_attribution_test.sh
-          bash scripts/check_guard_integrity_test.sh
+          bash scripts/attribution-guard/check_commit_attribution_test.sh
+          bash scripts/attribution-guard/check_guard_integrity_test.sh
 
       - name: Fetch PR head as data
         id: fetch_head
@@ -68,14 +68,14 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ steps.fetch_head.outputs.head_sha }}
-        run: bash scripts/check_attribution_base_freshness.sh "$BASE_SHA" "$HEAD_SHA"
+        run: bash scripts/attribution-guard/check_attribution_base_freshness.sh "$BASE_SHA" "$HEAD_SHA"
 
       - name: Check PR commits
         id: attribution
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ steps.fetch_head.outputs.head_sha }}
-        run: bash scripts/check_commit_attribution.sh "$BASE_SHA" "$HEAD_SHA"
+        run: bash scripts/attribution-guard/check_commit_attribution.sh "$BASE_SHA" "$HEAD_SHA"
 
       - name: Check for changes to guarded paths
         id: integrity
@@ -83,7 +83,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ steps.fetch_head.outputs.head_sha }}
-        run: bash scripts/check_guard_integrity.sh "$BASE_SHA" "$HEAD_SHA"
+        run: bash scripts/attribution-guard/check_guard_integrity.sh "$BASE_SHA" "$HEAD_SHA"
 
       # Commit-scoped results must be independent of a PR-specific owner decision.
       # GitHub handles any integrity bypass on the specific PR merge.
@@ -112,7 +112,7 @@ jobs:
 
           verify_live_pr() {
             local live_pr
-            bash scripts/check_attribution_base_freshness.sh "$BASE_SHA" "$HEAD_SHA" || return 1
+            bash scripts/attribution-guard/check_attribution_base_freshness.sh "$BASE_SHA" "$HEAD_SHA" || return 1
             if ! live_pr="$(gh api "repos/$REPO/pulls/$PR_NUMBER")"; then
               echo "Could not verify the live PR state." >&2
               return 1

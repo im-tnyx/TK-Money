@@ -53,4 +53,4 @@ jobs:
             exit 2
           fi
           echo "Auditing main for $AUDIT_EVENT from $base_sha to $HEAD_SHA."
-          bash scripts/check_commit_attribution.sh "$base_sha" "$HEAD_SHA"
+          bash scripts/attribution-guard/check_commit_attribution.sh "$base_sha" "$HEAD_SHA"

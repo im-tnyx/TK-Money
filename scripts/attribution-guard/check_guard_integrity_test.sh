@@ -11,10 +11,10 @@ git init -q -b main "$repo"
 git -C "$repo" config user.name "Test Runner"
 git -C "$repo" config user.email "runner@example.invalid"
 git -C "$repo" config commit.gpgsign false
-mkdir -p "$repo/scripts" "$repo/.github/workflows"
+mkdir -p "$repo/scripts/attribution-guard" "$repo/.github/workflows"
 printf 'base\n' > "$repo/README.md"
 printf 'base\n' > "$repo/AGENTS.md"
-printf 'base\n' > "$repo/scripts/check_commit_attribution.sh"
+printf 'base\n' > "$repo/scripts/attribution-guard/check_commit_attribution.sh"
 printf 'base\n' > "$repo/.github/workflows/commit-attribution-guard.yml"
 git -C "$repo" add .
 git -C "$repo" commit -q -m "chore: base fixture"
@@ -49,20 +49,23 @@ run_case() {
 run_case 0 "normal application code" "src/workout.ts"
 run_case 0 "normal product docs" "docs/PRODUCT.md"
 run_case 0 "unrelated script" "scripts/other.sh"
-run_case 1 "modified scanner" "scripts/check_commit_attribution.sh"
-run_case 1 "root attributes affecting guard checkout" ".gitattributes" "scripts/*.sh text eol=crlf"
+run_case 0 "unrelated script in a sibling directory" "scripts/maintenance/check.sh"
+run_case 1 "modified scanner" "scripts/attribution-guard/check_commit_attribution.sh"
+run_case 1 "root attributes affecting guard checkout" ".gitattributes" "scripts/attribution-guard/*.sh text eol=crlf"
 run_case 1 "script attributes affecting guard checkout" "scripts/.gitattributes" "*.sh text eol=crlf"
+run_case 1 "guard directory checkout attributes" "scripts/attribution-guard/.gitattributes" "*.sh text eol=crlf"
+run_case 1 "new file in the attribution guard directory" "scripts/attribution-guard/helpers/check.sh"
 run_case 1 "modified trusted workflow" ".github/workflows/commit-attribution-guard.yml"
 run_case 1 "new workflow" ".github/workflows/untrusted.yml"
 run_case 1 "policy modification" "AGENTS.md"
 run_case 1 "activation guide modification" "docs/commit-attribution-guard.md"
-run_case 1 "scanner test weakening" "scripts/check_commit_attribution_test.sh"
-run_case 1 "integrity checker weakening" "scripts/check_guard_integrity.sh"
+run_case 1 "scanner test weakening" "scripts/attribution-guard/check_commit_attribution_test.sh"
+run_case 1 "integrity checker weakening" "scripts/attribution-guard/check_guard_integrity.sh"
 
 # A rename still changes a protected path.
 git -C "$repo" reset -q --hard "$base_sha"
 git -C "$repo" clean -q -fd
-git -C "$repo" mv scripts/check_commit_attribution.sh scripts/old_checker.sh
+git -C "$repo" mv scripts/attribution-guard/check_commit_attribution.sh scripts/old_checker.sh
 git -C "$repo" commit -q -m 'test: rename checker'
 head_sha="$(git -C "$repo" rev-parse HEAD)"
 check_case 1 "rename protected checker" "$head_sha"

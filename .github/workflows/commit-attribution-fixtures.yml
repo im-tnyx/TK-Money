@@ -25,5 +25,5 @@ jobs:
       - name: Run deterministic attribution fixtures
         run: |
           set -euo pipefail
-          bash scripts/check_commit_attribution_test.sh
-          bash scripts/check_guard_integrity_test.sh
+          bash scripts/attribution-guard/check_commit_attribution_test.sh
+          bash scripts/attribution-guard/check_guard_integrity_test.sh

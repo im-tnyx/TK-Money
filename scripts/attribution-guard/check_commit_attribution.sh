@@ -524,6 +524,7 @@ credit_note_heading_regex='^([[:alpha:]][[:alpha:][:blank:]_-]*:|(additional|fur
 credit_sentence_verb_regex='(is|are|was|were|has|have|had|will|would|can|could|should|must|did|does)'
 credit_note_sentence_regex="[[:blank:]]+${credit_sentence_verb_regex}[[:blank:]]+.+[.!?][[:blank:]]*\$"
 credit_prose_continuation_regex="^${credit_sentence_verb_regex}[[:blank:]]+"
+ambiguous_short_model_regex='^[[:blank:]]*[oO][13][[:blank:]]*$'
 bare_ai_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]*$'
 ai_development_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]+development[[:space:].!]*$'
 free_form_credit_regex='^[^[:alnum:]]*(generated[[:space:]]+(with|by|using)|assisted[[:space:]]+by|ai[[:space:]-]*assisted([[:space:]]+(with|by))?)([[:space:]:-]+|$)'
@@ -631,7 +632,14 @@ if [ -n "$commit_list" ]; then
           classify_credit_list "$candidate_credit_list" "$credit_mode" || list_status=$?
         fi
         if ((list_status == 2)) && is_complete_credit_before_continuation "$full_value" "$continuation" "$credit_mode"; then
-          break
+          # Short o-series names can also begin a folded human name. Give a
+          # plausible continuation with a human mailbox a chance to complete it.
+          if ((! continuation_has_mailbox)) || [[ ! "$full_value" =~ $ambiguous_short_model_regex ]]; then
+            break
+          fi
+          folded_status=0
+          classify_credit_list_entry "$full_value $continuation_text" "$credit_mode" || folded_status=$?
+          ((folded_status == 1)) || break
         fi
         # A continuation with a mailbox must complete a name/address pair.
         # Contact instructions belong to the note, even when the address is last.
