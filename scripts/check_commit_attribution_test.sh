@@ -1009,6 +1009,36 @@ run_case pass "structured human credit may use a bare mailbox" \
   "$(printf 'feat: x\n\nCo-Authored-By: Claude Dupont human@example.invalid')"
 run_case pass "a bare contact mailbox in free-form explanatory prose remains allowed" \
   "$(printf 'docs: x\n\nGenerated with Codex is the old label, maintained by reviewer@example.invalid.')"
+run_case fail "linked model with a bare mailbox survives a balanced note" \
+  "$(printf 'feat: x\n\nCo-Authored-By: [Codex](https://example.com) bot@example.invalid (reviewed)')"
+run_case fail "automation mailbox on a linked name survives nested notes" \
+  "$(printf 'feat: x\n\nSigned-off-by: [Sample Contributor](https://example.com) cursoragent@cursor.com (reviewed (locally))')"
+run_case pass "linked human bare mailbox ignores addresses in trailing nested notes" \
+  "$(printf 'feat: x\n\nSigned-off-by: [Claude Dupont](https://example.com) human@example.invalid (reviewed (copy cursoragent@cursor.com))')"
+run_case fail "structured list can end in a linked human bare mailbox with a note" \
+  "$(printf 'feat: x\n\nGenerated-with: Codex and [jane developer](https://example.com) human@example.invalid (reviewed (locally))')"
+run_case fail "unlinked model name can have a note before its bracketed mailbox" \
+  "$(printf 'feat: x\n\nGenerated with Codex (reviewed) <bot@example.invalid>')"
+run_case fail "unlinked model name can have a nested note before its bare mailbox" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Codex (reviewed (locally)) bot@example.invalid')"
+run_case pass "unlinked human credit ignores a contact address inside a leading note" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Claude Dupont (contact <cursoragent@cursor.com>) human@example.invalid')"
+run_case pass "unlinked human credit ignores nested bracketed contacts before the credited mailbox" \
+  "$(printf 'feat: x\n\nGenerated with Claude Dupont (reviewed (see <cursoragent@cursor.com>)) <human@example.invalid>')"
+run_case fail "complete code-span model survives a free-form indented note" \
+  "$(printf 'feat: x\n\nGenerated with %s\n Verified locally' '`Claude Code`')"
+run_case fail "complete code-span model survives a structured indented note" \
+  "$(printf 'feat: x\n\nGenerated-with: %s\n Verified locally' '`Claude Code`')"
+run_case fail "complete emphasized model survives an indented note" \
+  "$(printf 'feat: x\n\nGenerated with **Claude Code**\n Verified locally')"
+run_case pass "a sentence continuing after an emphasized model stays documentation" \
+  "$(printf 'docs: x\n\nGenerated with **Claude Code**\n is the label we removed (see docs).')"
+run_case pass "an indented bare automation contact address is separate from a human co-author" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Jane Developer\n Contact cursoragent@cursor.com')"
+run_case pass "indented human co-author bare mailbox is retained" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Jane Developer\n human@example.invalid')"
+run_case fail "indented automation bare mailbox is retained" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Sample Contributor\n cursoragent@cursor.com')"
 run_identity_case fail "Git author metadata recognizes Codex CLI" \
   "feat: clean" "Codex CLI" "bot@example.invalid" "Jane Developer" "jane@example.invalid"
 run_case fail "human name after a semicolon retains the preceding model credit" \
