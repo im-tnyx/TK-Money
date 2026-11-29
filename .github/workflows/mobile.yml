@@ -42,5 +42,8 @@ jobs:
       - name: Test theme behavior
         run: npm run test:theme
 
+      - name: Test preview lifecycle and selection
+        run: npm run preview:test
+
       - name: Bundle Android and iOS
         run: npx --no-install expo export --platform all

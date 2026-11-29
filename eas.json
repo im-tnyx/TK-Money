@@ -1,0 +1,11 @@
+{
+  "cli": { "version": "27.4.1" },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "channel": "tk-preview",
+      "android": { "buildType": "apk" }
+    }
+  }
+}

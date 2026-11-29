@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { pullLatestPR, validatePR } from '../../scripts/pull-latest-pr.mjs';
+import { requireProject, selectEasPreview } from '../../.github/scripts/select-eas-preview.mjs';
+import { requireDedicatedPreviewCodespace } from '../../.github/scripts/verify-pr-preview-codespace.mjs';
+import { verifySourceMap } from '../../.github/scripts/verify-codespace-served-source.mjs';
+import { verifyOtaBundle, verifyPreviewChannels } from '../../.github/scripts/verify-eas-preview.mjs';
+
+const head = 'a'.repeat(40), base = 'b'.repeat(40);
+const repo = { full_name: 'im-tnyx/TK-Money' };
+const fixture = () => ({ number: 12, state: 'open', user: { login: 'im-tnyx' }, changed_files: 1,
+  labels: [{ name: 'tk-preview' }], head: { sha: head, ref: 'feat/ui', repo }, base: { sha: base, ref: 'main', repo } });
+
+test('manual PR selection rejects closed, foreign, non-owner and malformed requests', () => {
+  assert.equal(validatePR(fixture(), '12'), head);
+  for (const edit of [p => p.state = 'closed', p => p.user.login = 'someone',
+    p => p.head.repo = { full_name: 'someone/fork' }, p => p.head.sha = 'bad', p => p.base.ref = 'other']) {
+    const pr = fixture(); edit(pr); assert.throws(() => validatePR(pr, '12'));
+  }
+  for (const n of ['0', '-1', '12;echo hi', '1e2', '9007199254740993']) assert.throws(() => validatePR(fixture(), n));
+});
+
+test('manual pull refuses dirty work before fetch or runner execution', () => {
+  const calls = [];
+  assert.throws(() => pullLatestPR('12', (bin, args) => { calls.push([bin, args]); return ' M src/unsaved.ts'; }), /Local changes/);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], 'git');
+});
+
+test('manual pull refuses another editing branch and stale fetched PR heads', () => {
+  for (const mismatch of ['branch', 'sha']) {
+    const calls = [];
+    assert.throws(() => pullLatestPR('12', (bin, args) => {
+      calls.push([bin, ...args]);
+      if (bin === 'gh') return JSON.stringify(fixture());
+      const key = args.join(' ');
+      if (key.startsWith('status')) return '';
+      if (key === 'remote get-url origin') return 'https://github.com/im-tnyx/TK-Money.git';
+      if (key === 'branch --show-current') return mismatch === 'branch' ? 'feat/other' : 'feat/ui';
+      if (key === 'rev-parse HEAD') return base;
+      if (key === 'rev-parse FETCH_HEAD^{commit}') return base;
+      return '';
+    }), mismatch === 'branch' ? /Current branch differs/ : /PR moved/);
+    assert.ok(!calls.some(c => c[0] === 'node'));
+  }
+});
+
+test('EAS locks project identity and fails builds without platform identifiers', () => {
+  const p = JSON.parse(readFileSync(new URL('../../preview/project.json', import.meta.url), 'utf8'));
+  requireProject(p, 'publish_update', 'all');
+  assert.throws(() => requireProject({ ...p, projectId: head }, 'publish_update', 'all'), /identity/);
+  assert.throws(() => requireProject(p, 'build_preview', 'android'), /Android package/);
+  assert.throws(() => requireProject(p, 'build_preview', 'ios'), /iOS bundle/);
+  requireProject({ ...p, androidPackage: 'com.example.test', iosBundleIdentifier: 'com.example.test' }, 'build_preview', 'all');
+});
+
+test('EAS selection accepts exact source changes and rejects tooling, rename escapes and moved PRs', () => {
+  for (const scenario of ['ok', 'tooling', 'rename', 'moved']) {
+    let reads = 0;
+    const api = path => {
+      if (path.startsWith('pulls/')) { const pr = fixture(); if (++reads > 1 && scenario === 'moved') pr.head.sha = 'c'.repeat(40); return pr; }
+      return { base_commit: { sha: base }, total_commits: 1, commits: [{ sha: head }],
+        files: [{ filename: scenario === 'tooling' ? 'app.config.js' : 'src/ui.ts', status: scenario === 'rename' ? 'renamed' : 'modified',
+          ...(scenario === 'rename' ? { previous_filename: 'package.json' } : {}) }] };
+    };
+    if (scenario === 'ok') assert.deepEqual(selectEasPreview('12', api, head, base), { head, base });
+    else assert.throws(() => selectEasPreview('12', api, head, base));
+  }
+});
+
+test('automated preview requires dedicated name, immutable ID, display label, repository and owner', () => {
+  const good = { name: 'dedicated-preview-abc', id: 123, display_name: 'TK Money PR Preview Only', repository: repo, owner: { login: 'im-tnyx' } };
+  assert.equal(requireDedicatedPreviewCodespace(good, good.name, '123'), good.name);
+  for (const edit of [p => p.id++, p => p.display_name = 'Editing', p => p.owner.login = 'other', p => p.repository = { full_name: 'im-tnyx/Tio-Money' }]) {
+    const p = structuredClone(good); edit(p); assert.throws(() => requireDedicatedPreviewCodespace(p, good.name, '123'));
+  }
+});
+
+test('served source verification rejects stale content and requires affected-module evidence', () => {
+  const tracked = new Map([['src/ui.ts', 'current']]);
+  assert.equal(verifySourceMap({ sources: ['src/ui.ts'], sourcesContent: ['current'] }, tracked, new Set(['src/ui.ts'])), 1);
+  assert.equal(verifySourceMap({ sources: ['src/ui.ts'], sourcesContent: ['current'] }, tracked, new Set(['src/lazy.ts'])), 0);
+  assert.throws(() => verifySourceMap({ sources: ['src/ui.ts'], sourcesContent: ['stale'] }, tracked, new Set()));
+});
+
+test('OTA routing refuses production-channel sharing, paused channels and split routes', () => {
+  const good = { name: 'tk-preview', isPaused: false, updateBranches: [{ name: 'tk-preview', id: 'test-preview-id' }],
+    branchMapping: JSON.stringify({ version: 0, data: [{ branchId: 'test-preview-id', branchMappingLogic: 'true' }] }) };
+  verifyPreviewChannels([good]);
+  assert.throws(() => verifyPreviewChannels([{ ...good, isPaused: true }]));
+  assert.throws(() => verifyPreviewChannels([good, { ...good, name: 'production' }]));
+  assert.throws(() => verifyPreviewChannels([{ ...good, branchMapping: JSON.stringify({ version: 0, data: [] }) }]));
+  assert.throws(() => verifyPreviewChannels([]));
+});
+
+test('OTA metadata rejects a platform bundle outside the prepared export', async () => {
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'tk-ota-'));
+  try {
+    writeFileSync(join(dir, 'bundle.js'), 'synthetic');
+    const metadata = { fileMetadata: { android: { bundle: 'bundle.js', assets: [] } } };
+    writeFileSync(join(dir, 'metadata.json'), JSON.stringify(metadata));
+    verifyOtaBundle(dir, 'android');
+    metadata.fileMetadata.android.bundle = '../outside.js';
+    writeFileSync(join(dir, 'metadata.json'), JSON.stringify(metadata));
+    assert.throws(() => verifyOtaBundle(dir, 'android'), /Unsafe/);
+    assert.throws(() => verifyOtaBundle(dir, 'all'));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

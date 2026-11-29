@@ -1,0 +1,46 @@
+# Tanik preview from Codespaces
+
+This setup builds on TK-Money foundation PR #3. The app is **Tanik**, linked to the existing owner-provided Expo project `@tnyx-23/tanik`, ID `2c9820da-ab05-4bd8-9cf5-f6c646667cc5`. The public identifiers are recorded in `preview/project.json`; no new Expo project is created. The GitHub repository remains `im-tnyx/TK-Money`.
+
+## Manual Codespace and Run Tasks
+
+1. Create a Codespace on the branch containing this setup and the app. Before merge, use this setup's branch; `main` currently has no app. Node 24, Python 3, Git, GitHub CLI and `flock` are needed. The devcontainer installs the committed npm lock and provides SSHD.
+2. In its private terminal run `npx expo login --no-browser`, then `npx expo whoami`; require `tnyx-23`. The initial automatic startup can fail before login; rerun Start afterward.
+3. Open **Terminal → Run Task → Start Expo Runner**. It starts one managed `expo start --tunnel --go` server. **Expo Runner Status**, **Restart Expo Runner** and **Stop Expo Runner** control only the verified project-owned process. A foreign listener or uncertain PID stops recovery rather than killing another process.
+4. On Android and iPhone install SDK-58-compatible Expo Go and sign in as `tnyx-23`. Open Tanik in Development Servers, or use the current deep link/QR privately from the Expo session. A grey Projects card is not proof that a live server exists. Opening the phone app does not wake a stopped Codespace.
+5. Use **Pull Latest PR**, enter the open owner-authored TK-Money PR number. An editing checkout must already be on that PR's branch; a clean detached preview checkout can select another PR. The task refuses dirty work, another editing branch, a divergent branch, wrong origin, stale fetch or a target lacking preview tooling. It fetches the exact PR SHA and synchronizes under the Metro lifecycle lock. Matching UI changes reuse Metro; changed runtime inputs install locked dependencies and restart the verified owned process.
+
+Keep the Codespace running while using Expo Go. Compute/storage billing applies; stop it when finished. Logs at `~/.cache/tk-money-expo-preview/metro.log` may contain signed tunnel links: inspect privately. Metro ports 8081–8085 are private and not automatically forwarded. Use synthetic data only.
+
+## Actions: automatic PR live preview
+
+After foundation and this setup are separately reviewed and owner-authorized for merge into `main`:
+
+1. Create one separate **preview-only**, non-editing TK-Money Codespace; display name must be exactly **TK Money PR Preview Only**. Authenticate Expo there as above. Do not reuse either reference repository's Codespace or credentials.
+2. Create GitHub Environment **tk-money-codespaces-trusted**, restrict deployment branches to exact `main`, and securely add **CODESPACES_TOKEN** with the permissions needed to read/start/connect to the owner's Codespace. Confirm actual token permissions through the secure GitHub UI; never commit its value.
+3. Add environment variables **TK_MONEY_PREVIEW_CODESPACE** (actual Codespace name) and **TK_MONEY_PREVIEW_CODESPACE_ID** (immutable numeric ID from GitHub's API). Exact name, ID, display name, repo and owner are checked before wake/SSH.
+4. Create label **tk-preview**; put it on exactly one open owner-authored same-repo PR targeting `main`. Draft PRs are allowed. Only source changes under `src/`, `assets/`, `tests/`, `docs/`, `.ai/` and approved root Markdown are eligible. Tooling/native/config/dependency changes must be reviewed on main separately. This setup PR itself is intentionally ineligible for privileged auto-sync.
+5. Run **TK MONEY EXPO PR PREVIEW** from `main`, enter that PR number, operation `codespaces_live`, platform `android`, `ios` or `all`. Subsequent eligible owner pushes signal the main-owned worker automatically.
+
+The push signal has no checkout or secrets. A read-only eligibility job verifies the workflow identity, repository/owner IDs, exact PR head/base, immutable changed paths and unique active label. Only approved requests enter the trusted environment/concurrency queue. The worker rechecks before waking and remote mutation, sends a verified Git bundle without forwarding credentials, and runs trusted-main lifecycle programs. Served Android/iOS source maps are checked against Git. Source-map verification does not establish physical phone display or HMR success.
+
+## Actions: internal EAS build and OTA
+
+**Tanik EAS preview** is a separate manual Action with `pr_number`, `operation` (`build_preview` or `publish_update`) and `platform` (`android`, `ios`, `all`). It runs from `main`, accepts owner-authored source-only PRs labeled `tk-preview`, and revalidates the exact head/base before publishing. It never auto-submits to stores.
+
+- Create Environment **tk-money-eas-preview-trusted**, restricted to exact `main`; add its own **EXPO_TOKEN** securely. It is not available to Codespaces jobs or dependency installation/export steps.
+- Before building, fill the **existing approved** `androidPackage` and `iosBundleIdentifier` in `preview/project.json` through a reviewed configuration change. They are intentionally unset, not guessed. Configure existing signing privately in EAS. iPhone internal builds need Apple signing and registered devices; `--freeze-credentials` prevents unattended credential creation. Choose `android` if only Android is configured.
+- The sole EAS profile `preview` creates internal builds, Android APK, channel `tk-preview`. Configure that preview channel to route to branch `tk-preview`; never route production channels there. The publisher checks channel routing before OTA publication. OTA requires an installed compatible preview build; runtime compatibility uses native fingerprints. Native/dependency changes require a new reviewed build.
+- OTA is for an installed EAS preview app. **Expo Go live Fast Refresh is served by Metro**. Neither native builds nor OTA publication keep a Codespace alive.
+
+## Validation and rollback
+
+Run `npm ci`, `npm run typecheck`, `npm run test:theme`, `npm run preview:test`, `npx expo install --check`, and `npx expo export --platform all`. Tests include wrong-account rejection, stale/foreign PRs, moved SHA, immutable scope, foreign ports, PID reuse, lifecycle locking and platform source maps. CI also validates the selected EAS source without publishing credentials.
+
+Real Codespace image startup, Expo login, Android/iPhone launch, Fast Refresh, stop/resume, EAS signing, build completion/install and OTA receipt need live acceptance. Source checks do not imply these passed. Public Expo identity is owner-supplied, not independently authenticated with Expo here.
+
+To stop live preview, remove `tk-preview`, use Stop Expo Runner, and stop the dedicated Codespace. Revert setup through an ordinary reviewed PR if needed. Already published EAS artifacts remain remote records; inspect affected preview channel/builds before another publication. No force reset, branch deletion, protection bypass or merge is part of this setup.
+
+## Reference provenance
+
+The live worker, Metro ownership/recovery and served-source checks are adapted from `im-tnyx/Tio-Money` at `6077e0d8d210060c020319066f021aab23eb3ff1`. Tasks were compared with Tio-Workspace at `d7b9eea904938b7260284a95c6c4bde17cd5c1e1`. Their repositories, Expo project UUIDs, tokens and Codespaces remain unchanged.

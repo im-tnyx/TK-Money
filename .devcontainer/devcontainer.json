@@ -1,0 +1,37 @@
+{
+  "name": "Tanik Expo preview (Node 24)",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-24-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/sshd:1.1.0": {}
+  },
+  "postCreateCommand": "npm ci --no-audit --no-fund",
+  "postStartCommand": "node scripts/start-codespace-expo.mjs --start",
+  "remoteUser": "node",
+  "portsAttributes": {
+    "8081": {
+      "label": "Expo Go tunnel",
+      "onAutoForward": "ignore",
+      "visibility": "private"
+    },
+    "8082": {
+      "label": "Expo Go tunnel",
+      "onAutoForward": "ignore",
+      "visibility": "private"
+    },
+    "8083": {
+      "label": "Expo Go tunnel",
+      "onAutoForward": "ignore",
+      "visibility": "private"
+    },
+    "8084": {
+      "label": "Expo Go tunnel",
+      "onAutoForward": "ignore",
+      "visibility": "private"
+    },
+    "8085": {
+      "label": "Expo Go tunnel",
+      "onAutoForward": "ignore",
+      "visibility": "private"
+    }
+  }
+}

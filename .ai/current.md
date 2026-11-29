@@ -3,8 +3,10 @@
 | Field | Value |
 | --- | --- |
 | Status | Ready for review |
-| Active Task | [Expo foundation](tasks/2026-11-29-expo-foundation.md) |
-| Next action | Verify reconciled PR #3 checks, complete independent review, and verify Tanik on Android and iOS Expo Go devices |
+| Active Task | [Codespaces and EAS preview](tasks/2026-11-29-codespaces-preview.md) |
+| Next action | Publish and review the separate preview setup through im-tnyx; leave foundation PR #3 and main unchanged |
+
+Foundation remains in review: [Expo foundation](tasks/2026-11-29-expo-foundation.md). Its merge and device acceptance are pending.
 
 Related pending work: [Commit attribution guard activation](tasks/2026-11-28-commit-attribution-guard.md). The guard implementation merged through PR #2; live activation acceptance remains incomplete. Keep this task open until its App-check and bypass evidence is verified.
 

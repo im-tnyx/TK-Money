@@ -1,0 +1,13 @@
+{
+  "version": "2.0.0",
+  "inputs": [{ "id": "prNumber", "type": "promptString", "description": "Open TK-Money PR number" }],
+  "tasks": [
+    { "label": "Pull Latest PR", "type": "process", "command": "node", "args": ["scripts/pull-latest-pr.mjs", "${input:prNumber}"], "problemMatcher": [] },
+    { "label": "Start Expo Runner", "type": "process", "command": "node", "args": ["scripts/start-codespace-expo.mjs", "--start"], "problemMatcher": [] },
+    { "label": "Restart Expo Runner", "type": "process", "command": "node", "args": ["scripts/start-codespace-expo.mjs", "--restart"], "problemMatcher": [] },
+    { "label": "Expo Runner Status", "type": "process", "command": "node", "args": ["scripts/start-codespace-expo.mjs", "--status"], "problemMatcher": [] },
+    { "label": "Stop Expo Runner", "type": "process", "command": "node", "args": ["scripts/start-codespace-expo.mjs", "--stop"], "problemMatcher": [] }
+  ],
+  "options": { "cwd": "${workspaceFolder}" },
+  "presentation": { "reveal": "always", "panel": "dedicated", "focus": true }
+}

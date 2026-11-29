@@ -1,0 +1,379 @@
+name: TK MONEY EXPO PR PREVIEW
+
+# Manual operations are owner-dispatched from trusted main. The unprivileged
+# push signal can invoke only the Codespaces job.
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Owner PR number for live Expo Go preview
+        required: true
+        type: string
+      operation:
+        description: Live Expo Go preview
+        required: true
+        default: codespaces_live
+        type: choice
+        options:
+          - codespaces_live
+      platform:
+        description: Android, iOS or both (build requires signing and app identifiers)
+        required: true
+        default: all
+        type: choice
+        options:
+          - android
+          - ios
+          - all
+
+  workflow_run:
+    workflows:
+      - TK Money preview push signal
+    types:
+      - completed
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+concurrency:
+  group: ${{ (github.event_name == 'workflow_run' || inputs.operation == 'codespaces_live') && format('tk-money-preview-eligibility-{0}', github.run_id) || 'tk-money-eas-pr-preview' }}
+  cancel-in-progress: false
+
+jobs:
+  codespaces_eligibility:
+    if: >-
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      (github.event_name == 'workflow_run' ||
+       (github.event_name == 'workflow_dispatch' && inputs.operation == 'codespaces_live'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      issues: read
+    outputs:
+      approved: ${{ steps.pr.outputs.approved }}
+      pr_number: ${{ steps.pr.outputs.pr_number }}
+      head_sha: ${{ steps.pr.outputs.head_sha }}
+      base_sha: ${{ steps.pr.outputs.base_sha }}
+      merge_base: ${{ steps.pr.outputs.merge_base }}
+    steps:
+      - name: Checkout trusted main-branch validation and sync scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Evaluate live preview eligibility
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: node .github/scripts/authorize-codespaces-preview.mjs
+
+  codespaces_live:
+    needs: codespaces_eligibility
+    if: >-
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      needs.codespaces_eligibility.result == 'success' &&
+      needs.codespaces_eligibility.outputs.approved == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: tk-money-codespaces-trusted
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    concurrency:
+      group: tk-money-codespaces-pr-preview
+      cancel-in-progress: false
+    steps:
+      - name: Checkout trusted main-branch validation and sync scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Revalidate live eligibility against approved immutable PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          APPROVED_PR: ${{ needs.codespaces_eligibility.outputs.pr_number }}
+          APPROVED_HEAD: ${{ needs.codespaces_eligibility.outputs.head_sha }}
+          APPROVED_BASE: ${{ needs.codespaces_eligibility.outputs.base_sha }}
+          APPROVED_MERGE_BASE: ${{ needs.codespaces_eligibility.outputs.merge_base }}
+        run: node .github/scripts/authorize-codespaces-preview.mjs --revalidate
+
+      - name: Prepare exact immutable PR source bundle
+        if: steps.pr.outputs.approved == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ steps.pr.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          # Repository contents are read with the scoped Actions token, never
+          # with the Codespaces credential and never in a remote Codespace.
+          if [[ ! "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid immutable preview SHA."
+            exit 1
+          fi
+          gh auth setup-git
+          if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
+            git fetch --no-tags --unshallow origin
+          fi
+          git fetch --no-tags origin "$TARGET_SHA"
+          test "$(git rev-parse FETCH_HEAD^{commit})" = "$TARGET_SHA"
+          git update-ref refs/tk-preview/selected "$TARGET_SHA"
+          bundle="$RUNNER_TEMP/tk-money-preview.bundle"
+          git bundle create "$bundle" refs/tk-preview/selected
+          git bundle verify "$bundle"
+          bundle_bytes="$(stat -c '%s' -- "$bundle")"
+          if (( bundle_bytes < 1 || bundle_bytes > 134217728 )); then
+            rm -f -- "$bundle"
+            echo "::error::Immutable preview bundle exceeds the 128 MiB transfer limit."
+            exit 1
+          fi
+      - name: Prepare trusted Metro programs for SSH streaming
+        if: steps.pr.outputs.approved == 'true'
+        run: |
+          set -euo pipefail
+          ownership="$(base64 -w0 .github/scripts/preflight-pr-codespaces-preview.mjs)"
+          sed "s|../.github/scripts/preflight-pr-codespaces-preview.mjs|data:text/javascript;base64,$ownership|" \
+            scripts/start-codespace-expo.mjs > "$RUNNER_TEMP/trusted-metro-starter.mjs"
+          sed "s|\./preflight-pr-codespaces-preview.mjs|data:text/javascript;base64,$ownership|" \
+            .github/scripts/verify-codespace-served-source.mjs > "$RUNNER_TEMP/trusted-metro-source-probe.mjs"
+          {
+            printf "%s\n" 'run_trusted_metro_sync() {' \
+              "  node --input-type=module - --sync-selected \"\$1\" \"\$2\" \"\$3\" <<'TRUSTED_METRO_STARTER'"
+            cat "$RUNNER_TEMP/trusted-metro-starter.mjs"
+            printf "%s\n" 'TRUSTED_METRO_STARTER' '}'
+            cat .github/scripts/sync-pr-codespaces-preview.sh
+          } > "$RUNNER_TEMP/trusted-metro-sync.sh"
+
+      - name: Check live PR immediately before enabling the Codespaces credential
+        if: steps.pr.outputs.approved == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_PR: ${{ steps.pr.outputs.pr_number }}
+          PR_SHA: ${{ steps.pr.outputs.head_sha }}
+          PR_BASE_SHA: ${{ steps.pr.outputs.base_sha }}
+        run: bash .github/scripts/recheck-codespaces-preview.sh
+
+      - name: Discover and start only the verified preview-only Codespace
+        id: codespace
+        if: steps.pr.outputs.approved == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
+          PREFERRED_CODESPACE: ${{ vars.TK_MONEY_PREVIEW_CODESPACE }}
+          PREFERRED_CODESPACE_ID: ${{ vars.TK_MONEY_PREVIEW_CODESPACE_ID }}
+          PR_READ_TOKEN: ${{ github.token }}
+          PR_SHA: ${{ steps.pr.outputs.head_sha }}
+          PR_BASE_SHA: ${{ steps.pr.outputs.base_sha }}
+          TARGET_PR: ${{ steps.pr.outputs.pr_number }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Missing CODESPACES_TOKEN in the main-restricted environment."
+            exit 1
+          fi
+          if [[ -z "$PREFERRED_CODESPACE" ]]; then
+            echo "::error::Configure TK_MONEY_PREVIEW_CODESPACE to the name of a separate preview-only Codespace."
+            exit 1
+          fi
+          if [[ ! "$PREFERRED_CODESPACE" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ || ${#PREFERRED_CODESPACE} -gt 128 ]]; then
+            echo "::error::Invalid preview Codespace name; refusing to query or start it."
+            exit 1
+          fi
+          # Owner identified this as their editing Codespace. Never wake/sync it.
+          if [[ "$PREFERRED_CODESPACE" == "automatic-orbit-jjxwq55wqr5gcj7gj" ]]; then
+            echo "::error::Editing Codespace is explicitly disallowed for automated preview."
+            exit 1
+          fi
+          if [[ ! "$PREFERRED_CODESPACE_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Configure TK_MONEY_PREVIEW_CODESPACE_ID to the dedicated Codespace's immutable GitHub numeric ID."
+            exit 1
+          fi
+          selected_json="$RUNNER_TEMP/dedicated-preview-codespace.json"
+          gh api "/user/codespaces/${PREFERRED_CODESPACE}" > "$selected_json"
+          # Read-only identity gate: exact name + immutable ID + preview-only
+          # display name + owner/repository. No wake or remote mutation before it.
+          node .github/scripts/verify-pr-preview-codespace.mjs \
+            "$selected_json" "$PREFERRED_CODESPACE" "$PREFERRED_CODESPACE_ID"
+          codespace="$PREFERRED_CODESPACE"
+          state="$(jq -r '.state // empty' "$selected_json")"
+          if [[ "$state" != "Available" ]]; then
+            env -u PR_READ_TOKEN GH_TOKEN="$PR_READ_TOKEN" bash .github/scripts/recheck-codespaces-preview.sh
+            # GitHub Codespaces can transition to running after the initial GET
+            # but before POST /start. Only the exact known already-running 409
+            # is idempotent; every other API failure still aborts this job.
+            start_failure=""
+            if start_failure="$(gh api --method POST "/user/codespaces/${codespace}/start" 2>&1 >/dev/null)"; then
+              :
+            elif [[ "$start_failure" == "gh: The codespace is already running (HTTP 409)" ]]; then
+              echo "Codespace start raced with another transition; rechecking verified availability."
+            else
+              echo "::error::Dedicated Codespace start API failed; refusing to bypass an unexpected failure."
+              exit 1
+            fi
+          fi
+          deadline=$((SECONDS + 600))
+          while (( SECONDS < deadline )); do
+            remaining=$((deadline - SECONDS))
+            if ! timeout --kill-after=1s "${remaining}s" gh api "/user/codespaces/${codespace}" > "$selected_json"; then
+              if (( SECONDS >= deadline )); then break; fi
+              echo "::error::Dedicated preview Codespace availability check failed."
+              exit 1
+            fi
+            # Re-check identity after waking and immediately before SSH.
+            node .github/scripts/verify-pr-preview-codespace.mjs \
+              "$selected_json" "$PREFERRED_CODESPACE" "$PREFERRED_CODESPACE_ID" >/dev/null
+            state="$(jq -r '.state // empty' "$selected_json")"
+            if [[ "$state" == "Available" ]] && (( SECONDS < deadline )); then
+              printf 'name=%s\n' "$codespace" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [[ "$state" == "Deleted" ]]; then
+              echo "::error::Codespace was deleted."
+              exit 1
+            fi
+            remaining=$((deadline - SECONDS))
+            if (( remaining > 0 )); then sleep "$((remaining < 5 ? remaining : 5))"; fi
+          done
+          echo "::error title=START_TIMEOUT::Dedicated preview Codespace not available after 10 minutes of verified polling."
+          exit 1
+      - name: Reuse an already healthy exact-SHA preview
+        id: existing
+        if: steps.pr.outputs.approved == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
+          CODESPACE_NAME: ${{ steps.codespace.outputs.name }}
+          TARGET_SHA: ${{ steps.pr.outputs.head_sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_READ_TOKEN: ${{ github.token }}
+          PR_SHA: ${{ steps.pr.outputs.head_sha }}
+          PR_BASE_SHA: ${{ steps.pr.outputs.base_sha }}
+          TARGET_PR: ${{ steps.pr.outputs.pr_number }}
+        run: |
+          set -euo pipefail
+          # Main-owned read-only gate also supports older approved PRs whose
+          # starter predates --preflight. It never executes PR code here.
+          env -u PR_READ_TOKEN GH_TOKEN="$PR_READ_TOKEN" bash .github/scripts/recheck-codespaces-preview.sh
+          mode=""
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then mode="--manual"; fi
+          gh codespace ssh --codespace "$CODESPACE_NAME" -- \
+            node --input-type=module - "$mode" \
+            < .github/scripts/preflight-pr-codespaces-preview.mjs
+          result="$(gh codespace ssh --codespace "$CODESPACE_NAME" -- \
+            bash -s -- "$TARGET_SHA" < .github/scripts/check-pr-codespaces-preview.sh)"
+          case "$result" in
+            *EXACT_SHA)
+              if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+                echo 'no_op=false' >> "$GITHUB_OUTPUT"
+              elif gh codespace ssh --codespace "$CODESPACE_NAME" -- \
+                node --input-type=module - --status < "$RUNNER_TEMP/trusted-metro-starter.mjs"; then
+                echo 'no_op=true' >> "$GITHUB_OUTPUT"
+              else
+                echo 'no_op=false' >> "$GITHUB_OUTPUT"
+              fi
+              ;;
+            *REFRESH_REQUIRED) echo 'no_op=false' >> "$GITHUB_OUTPUT" ;;
+            *) echo '::error::Unexpected Codespace probe result.'; exit 1 ;;
+          esac
+
+      - name: Sync exact PR source and bring up Expo Go tunnel
+        if: steps.pr.outputs.approved == 'true' && steps.existing.outputs.no_op != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
+          CODESPACE_NAME: ${{ steps.codespace.outputs.name }}
+          TARGET_SHA: ${{ steps.pr.outputs.head_sha }}
+          TARGET_PR: ${{ steps.pr.outputs.pr_number }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_READ_TOKEN: ${{ github.token }}
+          PR_SHA: ${{ steps.pr.outputs.head_sha }}
+          PR_BASE_SHA: ${{ steps.pr.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          # The Codespaces credential only establishes SSH, never fetches Git
+          # objects and is never forwarded into the remote environment.
+          if [[ ! "$TARGET_SHA" =~ ^[0-9a-f]{40}$ || ! "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Invalid immutable SHA or run identifier."
+            exit 1
+          fi
+          bundle="$RUNNER_TEMP/tk-money-preview.bundle"
+          test -s "$bundle"
+          remote_dir="/tmp/tk-money-preview-${TARGET_SHA}-${GITHUB_RUN_ID}"
+          remote_bundle="${remote_dir}/source.bundle"
+          bundle_sha256="$(sha256sum -- "$bundle" | cut -d ' ' -f 1)"
+          env -u PR_READ_TOKEN GH_TOKEN="$PR_READ_TOKEN" bash .github/scripts/recheck-codespaces-preview.sh
+          # Use a fresh private directory so SCP cannot follow an attacker-owned
+          # pre-existing destination, and keep credentials on the trusted runner.
+          printf -v remote_prepare_command \
+            'set -eu; umask 077; mkdir -m 700 -- %q' "$remote_dir"
+          gh codespace ssh --codespace "$CODESPACE_NAME" -- "$remote_prepare_command"
+          # The cleanup only targets the directory created above. It is also
+          # attempted when a copy or subsequent validation fails.
+          cleanup_remote_bundle() {
+            local cleanup
+            printf -v cleanup \
+              'set -eu; if [ -d %q ] && [ ! -L %q ] && [ "$(stat -c %%u -- %q)" = "$(id -u)" ]; then rm -f -- %q; rmdir -- %q; fi' \
+              "$remote_dir" "$remote_dir" "$remote_dir" "$remote_bundle" "$remote_dir"
+            gh codespace ssh --codespace "$CODESPACE_NAME" -- "$cleanup" >/dev/null 2>&1 || true
+          }
+          trap cleanup_remote_bundle EXIT
+          # Official Codespaces file-copy transport, rather than piping bundle
+          # bytes through a remote-shell command's stdin.
+          # GitHub CLI's default SCP literal path quoting can become part of
+          # the destination filename with SFTP (observed run #92). --expand
+          # avoids literal quote wrapping. This is safe ONLY for the fixed
+          # path built from the validated hex TARGET_SHA and numeric RUN_ID.
+          gh codespace cp --expand -c "$CODESPACE_NAME" "$bundle" "remote:$remote_bundle"
+          rm -f -- "$bundle"
+          # SCP can preserve the source mode; enforce the exact remote mode
+          # only after verifying a regular, non-symlink user-owned file.
+          printf -v remote_finalize_command \
+            'set -eu; test -f %q; test ! -L %q; test "$(stat -c %%u -- %q)" = "$(id -u)"; chmod 600 -- %q' \
+            "$remote_bundle" "$remote_bundle" "$remote_bundle" "$remote_bundle"
+          gh codespace ssh --codespace "$CODESPACE_NAME" -- "$remote_finalize_command"
+          # Recheck immediately before the worktree mutation. The remote sync
+          # script stays on trusted main and independently checks the worktree.
+          mode=""
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then mode="--manual"; fi
+          gh codespace ssh --codespace "$CODESPACE_NAME" -- \
+            node --input-type=module - "$mode" \
+            < .github/scripts/preflight-pr-codespaces-preview.mjs
+          env -u PR_READ_TOKEN GH_TOKEN="$PR_READ_TOKEN" bash .github/scripts/recheck-codespaces-preview.sh
+          # Trusted main script verifies private-dir ownership, file size,
+          # permissions, SHA-256, Git bundle and exact selected PR commit.
+          gh codespace ssh --codespace "$CODESPACE_NAME" -- \
+            bash -s -- "$TARGET_SHA" "$TARGET_PR" "$remote_bundle" "$bundle_sha256" "$mode" \
+            < "$RUNNER_TEMP/trusted-metro-sync.sh"
+
+      - name: Verify served Metro source and healthy tunnel
+        if: steps.pr.outputs.approved == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
+          CODESPACE_NAME: ${{ steps.codespace.outputs.name }}
+          TARGET_SHA: ${{ steps.pr.outputs.head_sha }}
+          TARGET_PLATFORM: ${{ inputs.platform }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_READ_TOKEN: ${{ github.token }}
+          PR_SHA: ${{ steps.pr.outputs.head_sha }}
+          PR_BASE_SHA: ${{ steps.pr.outputs.base_sha }}
+          TARGET_PR: ${{ steps.pr.outputs.pr_number }}
+          MERGE_BASE: ${{ steps.pr.outputs.merge_base }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_run" ]]; then TARGET_PLATFORM=all; fi
+          case "$TARGET_PLATFORM" in android|ios|all) ;; *) exit 1 ;; esac
+          env -u PR_READ_TOKEN GH_TOKEN="$PR_READ_TOKEN" bash .github/scripts/recheck-codespaces-preview.sh
+          gh codespace ssh --codespace "$CODESPACE_NAME" -- \
+            node --input-type=module - --status < "$RUNNER_TEMP/trusted-metro-starter.mjs"
+          # The probe is from trusted main and is streamed over SSH. No PR
+          # script is executed on this privileged Actions runner.
+          gh codespace ssh --codespace "$CODESPACE_NAME" -- \
+            node --input-type=module - -- "$TARGET_SHA" "$TARGET_PLATFORM" "$MERGE_BASE" \
+            < "$RUNNER_TEMP/trusted-metro-source-probe.mjs"
