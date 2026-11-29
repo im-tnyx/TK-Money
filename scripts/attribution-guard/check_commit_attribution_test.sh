@@ -1279,6 +1279,25 @@ output="$(cd "$repo" && bash "$freshness_checker" "$advanced_main" "not-a-commit
 report "error" 2 "$rc" "invalid PR head fails closed even with correct base" "$output"
 
 
+# Review 6101644663: explicit credit wording and provider identity.
+run_case fail "AI generated using Codex credit" \
+  "$(printf 'feat: x\n\nAI generated using Codex')"
+
+run_case fail "compound Gemini Flash Preview model credit" \
+  "$(printf 'feat: x\n\nGenerated with Gemini 2.5 Flash Preview')"
+
+run_case fail "compound Gemini Pro Preview model credit" \
+  "$(printf 'feat: x\n\nGenerated with Gemini 2.5 Pro Preview')"
+
+run_case pass "Gemini model prefix in human name" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Gemini 2.5 Flash Preview Patel <patel@example.com>')"
+
+run_case fail "Devin provider bot mailbox" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Build Helper <bot@devin.ai>')"
+
+run_case pass "Devin provider human mailbox" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Build Helper <build@devin.ai>')"
+
 echo
 echo "check_commit_attribution_test: ${pass_count} passed, ${fail_count} failed"
 

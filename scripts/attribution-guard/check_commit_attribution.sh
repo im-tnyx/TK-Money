@@ -23,6 +23,7 @@ ai_domains=(
   "x.ai"
   "deepseek.com"
   "cursor.com"
+  "devin.ai"
 )
 
 # Known AI display identities (checked as an exact, case-insensitive match on
@@ -110,7 +111,7 @@ is_versioned_ai_name() {
   fi
   # Versioned Gemini models are AI identities, unlike an ordinary human
   # whose first name happens to be Gemini. Only known model suffixes match.
-  if [[ "$name_lc" =~ ^(google[[:space:]]+)?gemini[[:space:]]+[[:digit:]]+(\.[[:digit:]]+)?([[:space:]]+(pro|flash|flash-lite|ultra|nano|thinking|exp|preview))?$ ]]; then
+  if [[ "$name_lc" =~ ^(google[[:space:]]+)?gemini[[:space:]]+[[:digit:]]+(\.[[:digit:]]+)?([[:space:]]+(pro|flash|flash-lite|ultra|nano|thinking|exp|preview)([[:space:]]+(preview|latest))?)?$ ]]; then
     return 0
   fi
   return 1
@@ -643,7 +644,7 @@ credit_prose_continuation_regex="^${credit_sentence_verb_regex}[[:blank:]]+"
 ambiguous_short_model_regex='^[[:blank:]]*[oO][13][[:blank:]]*$'
 bare_ai_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]*$'
 ai_development_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]+development[[:space:].!]*$'
-free_form_credit_regex='^[^[:alnum:]]*(generated[[:space:]]+(with|by|using)|assisted[[:space:]]+by|ai[[:space:]-]*assisted([[:space:]]+(with|by))?|ai[[:space:]-]*generated[[:space:]]+(with|by)|model[[:space:]-]*assisted[[:space:]]+by)([[:space:]:-]+|$)'
+free_form_credit_regex='^[^[:alnum:]]*(generated[[:space:]]+(with|by|using)|assisted[[:space:]]+by|ai[[:space:]-]*assisted([[:space:]]+(with|by))?|ai[[:space:]-]*generated[[:space:]]+(with|by|using)|model[[:space:]-]*assisted[[:space:]]+by)([[:space:]:-]+|$)'
 generation_credit_prefix_regex='^(generated[[:blank:]]|ai[[:blank:]-]*(assisted|generated)([[:blank:]]|$)|model[[:blank:]-]*assisted[[:blank:]])'
 generation_credit_field_regex='^generated-(by|with|using)$'
 claude_family_continuation_regex='^(code|sonnet|opus|haiku)[[:blank:]]'
