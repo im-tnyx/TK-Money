@@ -574,12 +574,13 @@ consume_reference_container() {
 collect_markdown_references() {
   local message="$1" index content column matched depth=0 indent body marker gap
   local fence="" markers target reference next_line next_column next_depth target_index
-  local paragraph_open=0 previous_item
+  local paragraph_open=0 previous_item previous_depth
   local -a reference_lines containers=()
   local definition_regex='^[ ]{0,3}\[([^][]+)\]:[[:blank:]]*(.*)$'
   local fence_regex='^[ ]{0,3}(`{3,}|~{3,})(.*)$'
   local list_item_regex="^( {0,3})$markdown_list_marker_regex([[:blank:]]+|$)"
-  local paragraph_boundary_regex='^[ ]{0,3}(#{1,6}([[:blank:]]|$)|(-+|=+|\*{3,}|_{3,})[[:blank:]]*$)'
+  local block_boundary_regex='^[ ]{0,3}(#{1,6}([[:blank:]]|$)|((-[[:blank:]]*){3,}|(\*[[:blank:]]*){3,}|(_[[:blank:]]*){3,})$)'
+  local setext_underline_regex='^[ ]{0,3}(-+|=+)[[:blank:]]*$'
 
   [[ "$message" == *']:'* ]] || return 0
   mapfile -t reference_lines <<<"$message"
@@ -612,15 +613,15 @@ collect_markdown_references() {
     fi
 
     previous_item=0
+    previous_depth=$depth
     if ((matched < depth)); then
       previous_item=${containers[matched]}
-      if ((previous_item == 0)); then paragraph_open=0; fi
       depth=$matched
     fi
     while :; do
       if consume_reference_container 0 content column; then
         containers[depth]=0
-      elif [[ ! "$content" =~ $paragraph_boundary_regex && "$content" =~ $list_item_regex ]]; then
+      elif [[ ! "$content" =~ $block_boundary_regex && "$content" =~ $list_item_regex ]]; then
         marker="${BASH_REMATCH[2]}"
         gap=$((${#BASH_REMATCH[1]} + ${#marker}))
         # Only an ordered list starting with 1 can interrupt a paragraph.
@@ -645,11 +646,11 @@ collect_markdown_references() {
       printf -v content '%*s%s' "$indent" '' "$body"
     done
 
-    if [[ "$content" != *[![:blank:]]* || "$content" =~ $paragraph_boundary_regex ]]; then
+    if [[ "$content" != *[![:blank:]]* || "$content" =~ $block_boundary_regex ]] ||
+       { ((paragraph_open && matched == previous_depth)) && [[ "$content" =~ $setext_underline_regex ]]; }; then
       paragraph_open=0
       continue
     fi
-    [[ "$content" == '    '* ]] && continue
     if [[ "$content" =~ $fence_regex ]]; then
       markers="${BASH_REMATCH[1]}"
       if [[ "$markers" == '~'* || "${BASH_REMATCH[2]}" != *'`'* ]]; then
@@ -658,6 +659,12 @@ collect_markdown_references() {
         continue
       fi
     fi
+    # A paragraph can continue without its container prefixes until a new
+    # block starts. Keep that context for the next line as well.
+    if ((paragraph_open && depth == matched && matched < previous_depth)); then
+      depth=$previous_depth
+    fi
+    [[ "$content" == '    '* ]] && continue
 
     if ((! paragraph_open)) && [[ "$content" =~ $definition_regex ]]; then
       reference="$(normalize_reference_label "${BASH_REMATCH[1]}")"
@@ -676,7 +683,8 @@ collect_markdown_references() {
         # Ordinary text can continue a paragraph without the full container
         # prefix. A new block cannot provide the previous block's destination.
         if ! consume_reference_container 0 next_line next_column &&
-           [[ ! "$next_line" =~ $fence_regex && ! "$next_line" =~ $list_item_regex ]]; then
+           [[ ! "$next_line" =~ $block_boundary_regex && ! "$next_line" =~ $fence_regex &&
+              ! "$next_line" =~ $list_item_regex ]]; then
           target="$next_line"
           target_index=$((index + 1))
         fi

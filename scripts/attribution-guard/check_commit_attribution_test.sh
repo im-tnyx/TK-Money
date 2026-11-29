@@ -1232,6 +1232,30 @@ run_case fail "a root reference after a list fence can resolve a credit" \
   "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n12. ~~~markdown\n    Example\n\n[model]: https://example.com/model')"
 run_case pass "a definition cannot interrupt a list item's paragraph" \
   "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n12. Model notes\n    [model]: https://example.com/model')"
+run_case pass "a lazy continuation in a quoted list paragraph cannot define a reference" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n- > Documentation example\n  [model]: https://example.invalid/model')"
+run_case pass "resuming a quote after lazy text keeps the same paragraph" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n> Documentation example\ncontinued text\n> [model]: https://example.invalid/model')"
+run_case fail "a blank quote line allows a reference after lazy paragraph text" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n> Documentation example\ncontinued text\n>\n> [model]: https://example.invalid/model')"
+run_case pass "a root thematic break cannot supply a quoted reference destination" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n> [model]:\n---')"
+run_case pass "a setext dash underline cannot supply a root reference destination" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n[model]:\n---')"
+run_case pass "an asterisk thematic break cannot supply a root reference destination" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n[model]:\n***')"
+run_case pass "an underscore thematic break cannot supply a root reference destination" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n[model]:\n___')"
+run_case pass "an ATX heading cannot supply a root reference destination" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n[model]:\n##')"
+run_case fail "a spaced thematic break permits a reference after a list paragraph" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n- > Documentation example\n  * * *\n  [model]: https://example.invalid/model')"
+run_case fail "a non-interrupting equals sequence remains a valid reference destination" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n> [model]:\n===')"
+run_case pass "equals without the quote prefix cannot end a lazy paragraph" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n> Documentation example\n===\n[model]: https://example.invalid/model')"
+run_case fail "a setext underline in the same quote permits a subsequent reference" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n> Documentation example\n> ===\n> [model]: https://example.invalid/model')"
 run_case fail "AI-assisted using recognizes an exact model credit" \
   "$(printf 'feat: x\n\nAI-assisted using Codex')"
 run_case pass "AI-assisted using prose may describe a removed credit" \
