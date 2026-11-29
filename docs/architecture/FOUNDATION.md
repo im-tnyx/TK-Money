@@ -6,6 +6,50 @@ TK Money uses Expo Router with routes under `src/app/`. The package entry is `ex
 
 The current foundation persists only the non-sensitive appearance preference in AsyncStorage. It stores no financial records. The theme supports System, Light, and Dark modes, resolves semantic colors centrally, and uses the matching status-bar foreground. The native splash has matching light and dark backgrounds. Expo Go also receives the in-app Tanik splash before the blank home route. See [theme guidance](../../src/shared/theme/README.md).
 
+## Approved folder plan
+
+`Now` means the module exists on the Expo foundation branch. Later entries are destinations for their named milestone, not empty directories to create in advance.
+
+```text
+TK-Money/
+├── src/
+│   ├── app/                         Now: Expo Router layouts and launch/home routes
+│   ├── features/
+│   │   ├── splash/                  Now: Tanik launch screen
+│   │   ├── home/                    Now: blank home screen
+│   │   ├── accounts/                02: account UI and actions
+│   │   ├── transactions/            02: transaction UI and actions
+│   │   ├── budgets/                 03: budget UI and actions
+│   │   ├── reports/                 03: report UI and actions
+│   │   ├── loans/                   04: loan UI and actions
+│   │   └── settings/                When a saved setting needs UI
+│   ├── domain/
+│   │   ├── money/                   02: minor units, currency precision, rounding
+│   │   ├── ledger/                  02: entries, balances, transfer invariants
+│   │   ├── budgets/                 03: budget calculations
+│   │   ├── reports/                 03: cash-flow calculations
+│   │   └── loans/                   04: EMI schedules and simulations
+│   ├── data/
+│   │   ├── preferences/             Now: local appearance preference
+│   │   └── sqlite/                  02: migrations and repositories
+│   ├── platform/                    Now: system status bar; later device adapters
+│   └── shared/
+│       ├── README.md                Now: shared ownership rules
+│       ├── theme/                   Now: palette, primitives, tokens, mode, provider
+│       └── ui/                      Now: reusable presentation components
+├── tests/                           Now: theme; later domain, data, feature tests
+├── docs/architecture/               Now: approved boundaries and data contracts
+├── .ai/                             Now: task context and finance rules
+├── .github/workflows/               Now: mobile checks
+├── AGENTS.md
+├── SECURITY.md
+├── app.json
+├── package.json
+└── tsconfig.json
+```
+
+The shared theme follows the Tio-Money separation of physical values, semantic tokens, mode resolution, and provider state. Add `shared/i18n/`, reusable assets, and component tokens when their first feature needs them. Expo Router owns navigation in `src/app/`; finance currency rules belong in `src/domain/money/`. Add new device adapters in `src/platform/` when the corresponding capability is implemented.
+
 The current foundation has no finance persistence implementation. Build the next slices when their contracts are approved and tested:
 
 | Milestone | Modules and boundary |
