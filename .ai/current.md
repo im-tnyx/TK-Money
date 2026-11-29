@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Ready for review |
 | Active Task | [Expo foundation](tasks/2026-11-29-expo-foundation.md) |
-| Next action | Verify reconciled PR #3 checks, complete independent review, and verify Tanik on Android and iOS Expo Go devices |
+| Next action | Verify PR #3 review fixes and current-head checks, complete follow-up review, and verify Tanik on Android and iOS Expo Go devices |
 
 Related pending work: [Commit attribution guard activation](tasks/2026-11-28-commit-attribution-guard.md). The guard implementation merged through PR #2; live activation acceptance remains incomplete. Keep this task open until its App-check and bypass evidence is verified.
 
