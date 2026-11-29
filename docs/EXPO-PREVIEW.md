@@ -44,9 +44,17 @@ npm run preview:publish:expo-go -- --check
 npm run preview:publish:expo-go
 ```
 
-The check is local and publishes nothing. The publish command validates the existing project and invokes the pinned EAS CLI with branch `expo-go-preview`, platform `ios`, and Expo environment `preview`. Only that subprocess sets `TANIK_EXPO_GO_PREVIEW=1`, selecting the `sdkVersion` runtime policy (`exposdk:58.0.0` for the current SDK). Normal EAS build/OTA configuration keeps the fingerprint policy and `tk-preview` routing. No channel is changed and no native build is requested.
+The check is local and publishes nothing. The publish command validates the existing project and invokes the pinned EAS CLI with branch `expo-go-preview`, platform `all` (Android and iOS), and Expo environment `preview`. Use `npm run preview:publish:expo-go -- --platform android` or `--platform ios` for one platform. Only that subprocess sets `TANIK_EXPO_GO_PREVIEW=1`, selecting the `sdkVersion` runtime policy (`exposdk:58.0.0` for the current SDK). Normal EAS build/OTA configuration keeps the fingerprint policy and `tk-preview` routing. No channel is changed and no native build is requested.
 
-After successful publication, verify the returned project, branch, iOS platform and SDK runtime. Refresh the Expo Go Home screen and tap Tanik. Published-update launch needs an Expo Go build supporting the project's SDK; the card becoming bright alone does not prove runtime compatibility or successful launch. Re-publish this branch to update the card's app. Ordinary Metro edits, Git pushes and the existing manual fingerprint OTA workflow do not publish this branch automatically. Published preview launch is independent of the Codespace's Metro lifecycle.
+After successful publication, verify the returned project, branch, selected platforms and SDK runtime. Refresh the Expo Go Home screen and tap Tanik. Published-update launch needs an Expo Go build supporting the project's SDK; the card becoming bright alone does not prove runtime compatibility or successful launch. Re-publish this branch to update the card's app. Ordinary Metro edits and Git pushes do not publish this branch automatically. Published preview launch is independent of the Codespace's Metro lifecycle.
+
+### Publish from GitHub Actions
+
+Once this setup is reviewed and merged to `main`, open **Actions → Tanik EAS preview → Run workflow**. Select branch `main`, enter an eligible owner-authored source-only PR number carrying `tk-preview`, choose **`publish_expo_go`**, and select **`all`** for Android plus iPhone (or one platform). The existing `EXPO_TOKEN` in the main-restricted `tk-money-eas-preview-trusted` Environment is used; no Codespace login or terminal command is needed for subsequent runs.
+
+The Action checks the immutable PR revision, installs/tests/exports without Expo credentials, and transfers the prepared artifact from the same run. It revalidates the PR and artifact before exposing the token only to the final noninteractive publisher. SDK runtime is selected for both export and publication. This operation targets only `expo-go-preview`; `publish_update` continues to use fingerprint runtime, `tk-preview` and its channel-routing checks, while `build_preview` retains native identifier/signing requirements. This tooling-changing setup PR is ineligible as the publication source until reviewed on main.
+
+As in the reference Tio-Money flow, automatic push signals serve Codespaces live preview; EAS publication is explicitly dispatched. Re-run this Action when the published Projects preview should change. Existing installed preview updates remain available between runs.
 
 ## Actions: automatic PR live preview
 

@@ -8,13 +8,13 @@ on:
         required: true
         type: string
       operation:
-        description: Internal preview build or OTA for an installed compatible preview build
+        description: Expo Go Projects update, installed-build OTA, or internal build
         required: true
-        default: build_preview
+        default: publish_expo_go
         type: choice
-        options: [build_preview, publish_update]
+        options: [publish_expo_go, publish_update, build_preview]
       platform:
-        description: iOS builds require existing signing and registered test devices
+        description: Android, iPhone or both (only native iOS builds require signing)
         required: true
         default: all
         type: choice
@@ -90,11 +90,15 @@ jobs:
           npm run typecheck
           npm run test:theme
           npm run preview:test
-          if [[ "$OPERATION" == publish_update ]]; then
+          if [[ "$OPERATION" != build_preview ]]; then
+            if [[ "$OPERATION" == publish_expo_go ]]; then
+              node scripts/expo-go/publish-preview.mjs --check --platform "$PLATFORM"
+              export TANIK_EXPO_GO_PREVIEW=1
+            fi
             ./node_modules/.bin/expo export --platform "$PLATFORM" --output-dir "$RUNNER_TEMP/ota"
           fi
       - name: Upload prepared OTA from this run
-        if: inputs.operation == 'publish_update'
+        if: inputs.operation != 'build_preview'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: tanik-ota-${{ needs.select.outputs.head }}
@@ -136,7 +140,7 @@ jobs:
           cd "$RUNNER_TEMP/source"
           npm ci --ignore-scripts --no-audit --no-fund
       - name: Download only this run's prepared OTA
-        if: inputs.operation == 'publish_update'
+        if: inputs.operation != 'build_preview'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: tanik-ota-${{ needs.select.outputs.head }}
@@ -148,21 +152,26 @@ jobs:
           EXPECTED_BASE: ${{ needs.select.outputs.base }}
         run: |
           node .github/scripts/eas/select-eas-preview.mjs
-          if [[ "$OPERATION" == publish_update ]]; then
+          if [[ "$OPERATION" != build_preview ]]; then
             node .github/scripts/eas/verify-eas-preview.mjs bundle "$RUNNER_TEMP/ota" "$PLATFORM"
           fi
       - name: Publish preview OTA or queue an internal build
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          TANIK_EXPO_GO_PREVIEW: ${{ inputs.operation == 'publish_expo_go' && '1' || '0' }}
         run: |
           set -euo pipefail
           [[ -n "$EXPO_TOKEN" ]]
           eas="$GITHUB_WORKSPACE/.github/preview-eas-cli/node_modules/.bin/eas"
           cd "$RUNNER_TEMP/source"
-          if [[ "$OPERATION" == publish_update ]]; then
+          if [[ "$OPERATION" != build_preview ]]; then
             test -s "$RUNNER_TEMP/ota/metadata.json"
-            node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview.mjs" channels "$eas"
-            "$eas" update --branch tk-preview --environment preview --platform "$PLATFORM" \
+            update_branch=expo-go-preview
+            if [[ "$OPERATION" == publish_update ]]; then
+              update_branch=tk-preview
+              node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview.mjs" channels "$eas"
+            fi
+            "$eas" update --branch "$update_branch" --environment preview --platform "$PLATFORM" \
               --skip-bundler --input-dir "$RUNNER_TEMP/ota" --non-interactive \
               --message "Tanik PR #$PR_NUMBER (${{ needs.select.outputs.head }})"
           else

@@ -49,6 +49,9 @@ test('manual pull refuses another editing branch and stale fetched PR heads', ()
 test('EAS locks project identity and fails builds without platform identifiers', () => {
   const p = JSON.parse(readFileSync(new URL('../../preview/project.json', import.meta.url), 'utf8'));
   requireProject(p, 'publish_update', 'all');
+  for (const platform of ['all', 'android', 'ios']) requireProject(p, 'publish_expo_go', platform);
+  assert.throws(() => requireProject(p, 'unknown_operation', 'all'), /Invalid operation/);
+  assert.throws(() => requireProject(p, 'publish_expo_go', 'web'), /Invalid operation/);
   assert.throws(() => requireProject({ ...p, projectId: '2c9820da-ab05-4bd8-9cf5-f6c646667cc5' }, 'publish_update', 'all'), /identity/);
   assert.throws(() => requireProject({ ...p, projectId: head }, 'publish_update', 'all'), /identity/);
   assert.throws(() => requireProject(p, 'build_preview', 'android'), /Android package/);
