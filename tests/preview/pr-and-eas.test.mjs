@@ -6,11 +6,12 @@ import { requireProject, selectEasPreview } from '../../.github/scripts/eas/sele
 import { requireDedicatedPreviewCodespace } from '../../.github/scripts/codespaces/verify-pr-preview-codespace.mjs';
 import { verifyPreviewSourceMap, verifySourceMap } from '../../.github/scripts/codespaces/verify-codespace-served-source.mjs';
 import { verifyOtaBundle, verifyPreviewChannels } from '../../.github/scripts/eas/verify-eas-preview.mjs';
+import { requireImmutablePRChangedPaths } from '../../.github/scripts/codespaces/verify-pr-preview-pr-snapshot.mjs';
 
 const head = 'a'.repeat(40), base = 'b'.repeat(40);
 const repo = { full_name: 'im-tnyx/TK-Money' };
-const fixture = () => ({ number: 12, state: 'open', user: { login: 'im-tnyx' }, changed_files: 1,
-  labels: [{ name: 'tk-preview' }], head: { sha: head, ref: 'feat/ui', repo }, base: { sha: base, ref: 'main', repo } });
+const fixture = () => ({ number: 12, state: 'open', draft: false, user: { login: 'im-tnyx' }, changed_files: 1,
+  labels: [], head: { sha: head, ref: 'feat/ui', repo }, base: { sha: base, ref: 'main', repo } });
 
 test('manual PR selection rejects closed, foreign, non-owner and malformed requests', () => {
   assert.equal(validatePR(fixture(), '12'), head);
@@ -71,6 +72,39 @@ test('EAS selection accepts exact source changes and rejects tooling, rename esc
     if (scenario === 'ok') assert.deepEqual(selectEasPreview('12', api, head, base), { head, base });
     else assert.throws(() => selectEasPreview('12', api, head, base));
   }
+});
+
+test('EAS selection is label-free and enforces Draft state before and after source verification', () => {
+  for (const [operation, draft, allowed] of [
+    ['publish_update', false, true], ['publish_update', true, false],
+    ['build_preview', false, true], ['build_preview', true, false],
+    ['publish_draft_update', true, true], ['publish_draft_update', false, false],
+  ]) {
+    const api = path => path.startsWith('pulls/') ? { ...fixture(), draft, labels: [] } : {
+      base_commit: { sha: base }, total_commits: 1, commits: [{ sha: head }],
+      files: [{ filename: 'src/ui.ts', status: 'modified' }],
+    };
+    const select = () => selectEasPreview('12', api, head, base, operation);
+    if (allowed) assert.deepEqual(select(), { head, base });
+    else assert.throws(select, /Draft PRs/);
+  }
+  let reads = 0;
+  const changedDraft = path => path.startsWith('pulls/') ? { ...fixture(), draft: ++reads === 1 } : {
+    base_commit: { sha: base }, total_commits: 1, commits: [{ sha: head }],
+    files: [{ filename: 'src/ui.ts', status: 'modified' }],
+  };
+  assert.throws(() => selectEasPreview('12', changedDraft, head, base, 'publish_draft_update'), /Draft PRs/);
+});
+
+test('live immutable selection still requires its label when EAS selection omits it', () => {
+  const pr = fixture();
+  const compare = { base_commit: { sha: base }, total_commits: 1, commits: [{ sha: head }],
+    files: [{ filename: 'src/ui.ts', status: 'modified' }] };
+  assert.throws(() => requireImmutablePRChangedPaths(pr, compare, pr, head, base), /not eligible/);
+  assert.deepEqual(requireImmutablePRChangedPaths(pr, compare, pr, head, base,
+    { requirePreviewLabel: false }), ['src/ui.ts']);
+  assert.throws(() => requireImmutablePRChangedPaths(pr, compare,
+    { ...pr, head: { ...pr.head, sha: base } }, head, base, { requirePreviewLabel: false }), /not eligible/);
 });
 
 test('automated preview requires dedicated name, immutable ID, display label, repository and owner', () => {

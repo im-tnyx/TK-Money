@@ -50,11 +50,20 @@ After successful publication, verify the returned project, branch, selected plat
 
 ### Publish from GitHub Actions
 
-Once this setup is reviewed and merged to `main`, open **Actions → Tanik EAS preview → Run workflow**. Select branch `main`, enter an eligible owner-authored source-only PR number carrying `tk-preview`, choose **`publish_expo_go`**, and select **`all`** for Android plus iPhone (or one platform). The existing `EXPO_TOKEN` in the main-restricted `tk-money-eas-preview-trusted` Environment is used; no Codespace login or terminal command is needed for subsequent runs.
+Once this setup is reviewed and merged to `main`, open **Actions → TANIK EAS PREVIEW → Run workflow**. Select `main`, enter an open owner-authored source-only PR number, choose an operation and platform (`all`, `android`, `ios`). There is one manual entrypoint with exactly four operations:
 
-The Action checks the immutable PR revision, installs/tests/exports without Expo credentials, and transfers the prepared artifact from the same run. It revalidates the PR and artifact before exposing the token only to the final noninteractive publisher. SDK runtime is selected for both export and publication. This operation targets only `expo-go-preview`; `publish_update` continues to use fingerprint runtime, `tk-preview` and its channel-routing checks, while `build_preview` retains native identifier/signing requirements. This tooling-changing setup PR is ineligible as the publication source until reviewed on main.
+| Operation | PR state | Label | Result |
+| --- | --- | --- | --- |
+| `codespaces_live` | Draft or ready | `tk-preview` on exactly one open PR | Live Codespace/Expo Go preview; eligible commit pushes sync and refresh it |
+| `publish_update` | Ready | None required | Fingerprint OTA on `tk-preview` for a matching installed EAS preview app |
+| `publish_draft_update` | Draft | None required | Fingerprint OTA on isolated `pr-draft-<PR>` for an authorized matching development build |
+| `build_preview` | Ready | None required | Internal Android/iOS build; approved native identifiers and signing are required |
 
-As in the reference Tio-Money flow, automatic push signals serve Codespaces live preview; EAS publication is explicitly dispatched. Re-run this Action when the published Projects preview should change. Existing installed preview updates remain available between runs.
+Only live mode uses the GitHub label. EAS branch/channel names containing `tk-preview` are routing names, not label requirements. Publish/build modes use the existing `EXPO_TOKEN` in `tk-money-eas-preview-trusted`; live mode uses its separate Codespaces Environment. The EAS worker is reusable internally and has no second Run workflow button.
+
+The three EAS modes run only on owner dispatch from main. They check the immutable PR revision, install/test/export without Expo credentials, transfer only this run's prepared artifact, and revalidate source/artifact before exposing the token to the final publisher. Draft state is rechecked; Draft artifacts must match the selected platforms and be free of unsafe paths. Draft branches must be unmapped from every channel before and after publication. Native runtime fingerprints are independently resolved before publication and compared with the published result; failures after a possible publication require inspection of that branch before retrying.
+
+These four modes match Tio-Money's controls. Both OTA modes target compatible native EAS builds, not the Expo Go Projects-card SDK-runtime preview. The separate `npm run preview:publish:expo-go` command remains available for that already-established card. Automatic push signals run only the labeled Codespaces live flow; neither OTA nor native builds publish on every push. This setup PR changes tooling and is ineligible as a publication source until reviewed on main.
 
 ## Actions: automatic PR live preview
 
@@ -64,7 +73,7 @@ After foundation and this setup are separately reviewed and owner-authorized for
 2. Create GitHub Environment **tk-money-codespaces-trusted**, restrict deployment branches to exact `main`, and securely add **CODESPACES_TOKEN** with the permissions needed to read/start/connect to the owner's Codespace. Confirm actual token permissions through the secure GitHub UI; never commit its value.
 3. Add environment variables **TK_MONEY_PREVIEW_CODESPACE** (actual Codespace name) and **TK_MONEY_PREVIEW_CODESPACE_ID** (immutable numeric ID from GitHub's API). Exact name, ID, display name, repo and owner are checked before wake/SSH.
 4. Create label **tk-preview**; put it on exactly one open owner-authored same-repo PR targeting `main`. Draft PRs are allowed. Only source changes under `src/`, `assets/`, `tests/`, `docs/`, `.ai/` and approved root Markdown are eligible. Tooling/native/config/dependency changes must be reviewed on main separately. This setup PR itself is intentionally ineligible for privileged auto-sync.
-5. Run **TK MONEY EXPO PR PREVIEW** from `main`, enter that PR number, operation `codespaces_live`, platform `android`, `ios` or `all`. Subsequent eligible owner pushes signal the main-owned worker automatically.
+5. Run **TANIK EAS PREVIEW** from `main`, enter that PR number, operation `codespaces_live`, platform `android`, `ios` or `all`. Subsequent eligible owner pushes signal the main-owned worker automatically.
 
 The push signal has no checkout or secrets. A read-only eligibility job verifies the workflow identity, repository/owner IDs, exact PR head/base, immutable changed paths and unique active label. Only approved requests enter the trusted environment/concurrency queue. The worker rechecks before waking and remote mutation, sends a verified Git bundle without forwarding credentials, and runs trusted-main lifecycle programs. Served Android/iOS source maps are checked against Git. Source-map verification does not establish physical phone display or HMR success.
 
@@ -72,7 +81,7 @@ For docs/assets-only and deletion-only changes, the probe requires current app m
 
 ## Actions: internal EAS build and OTA
 
-**Tanik EAS preview** is a separate manual Action with `pr_number`, `operation` (`build_preview` or `publish_update`) and `platform` (`android`, `ios`, `all`). It runs from `main`, accepts owner-authored source-only PRs labeled `tk-preview`, and revalidates the exact head/base before publishing. It never auto-submits to stores.
+**TANIK EAS PREVIEW** accepts `pr_number`, one of the four operations above, and `platform` (`android`, `ios`, `all`). Its internal EAS worker accepts owner-authored source-only PRs without a label and revalidates the exact head/base and required Draft state before publishing. It never auto-submits to stores.
 
 - Create Environment **tk-money-eas-preview-trusted**, restricted to exact `main`; add its own **EXPO_TOKEN** securely. It is not available to Codespaces jobs or dependency installation/export steps.
 - Before building, fill the **existing approved** `androidPackage` and `iosBundleIdentifier` in `preview/project.json` through a reviewed configuration change. They are intentionally unset, not guessed. Configure existing signing privately in EAS. iPhone internal builds need Apple signing and registered devices; `--freeze-credentials` prevents unattended credential creation. Choose `android` if only Android is configured.

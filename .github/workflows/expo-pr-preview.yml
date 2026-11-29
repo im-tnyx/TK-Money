@@ -1,4 +1,4 @@
-name: TK MONEY EXPO PR PREVIEW
+name: TANIK EAS PREVIEW
 
 # Manual operations are owner-dispatched from trusted main. The unprivileged
 # push signal can invoke only the Codespaces job.
@@ -6,16 +6,19 @@ on:
   workflow_dispatch:
     inputs:
       pr_number:
-        description: Owner PR number for live Expo Go preview
+        description: Open owner PR number (Draft status must match the selected operation)
         required: true
         type: string
       operation:
-        description: Live Expo Go preview
+        description: Live preview, published update, Draft update or internal build
         required: true
         default: codespaces_live
         type: choice
         options:
           - codespaces_live
+          - publish_update
+          - publish_draft_update
+          - build_preview
       platform:
         description: Android, iOS or both (build requires signing and app identifiers)
         required: true
@@ -42,6 +45,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  eas_preview:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' && github.run_attempt == '1' &&
+      contains(fromJSON('["publish_update","publish_draft_update","build_preview"]'), inputs.operation)
+    uses: ./.github/workflows/eas-preview.yml
+    permissions:
+      contents: read
+      pull-requests: read
+    with:
+      pr_number: ${{ inputs.pr_number }}
+      operation: ${{ inputs.operation }}
+      platform: ${{ inputs.platform }}
+
   codespaces_eligibility:
     if: >-
       github.ref == 'refs/heads/main' && github.run_attempt == '1' &&

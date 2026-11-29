@@ -1,24 +1,20 @@
-name: Tanik EAS preview
+name: Tanik EAS publication worker
 
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
       pr_number:
-        description: Open owner PR labeled tk-preview (source-only)
+        description: Open owner PR number (source-only, no label required)
         required: true
         type: string
       operation:
-        description: Expo Go Projects update, installed-build OTA, or internal build
+        description: Publish update, Draft update or internal build
         required: true
-        default: publish_expo_go
-        type: choice
-        options: [publish_expo_go, publish_update, build_preview]
+        type: string
       platform:
         description: Android, iPhone or both (only native iOS builds require signing)
         required: true
-        default: all
-        type: choice
-        options: [all, android, ios]
+        type: string
 
 permissions:
   contents: read
@@ -30,6 +26,7 @@ env:
   PLATFORM: ${{ inputs.platform }}
   EXPO_NO_TELEMETRY: '1'
   EXPO_NO_DOTENV: '1'
+  TANIK_EXPO_GO_PREVIEW: '0'
 
 jobs:
   select:
@@ -59,6 +56,8 @@ jobs:
     needs: select
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      draft_runtimes: ${{ steps.source.outputs.fingerprints }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -83,19 +82,29 @@ jobs:
           test "$(git rev-parse FETCH_HEAD^{commit})" = "$EXPECTED_HEAD"
           git -c core.hooksPath=/dev/null worktree add --detach "$RUNNER_TEMP/source" "$EXPECTED_HEAD"
       - name: Check and export selected source without secrets
+        id: source
+        env:
+          EXPECTED_HEAD: ${{ needs.select.outputs.head }}
+          EXPECTED_BASE: ${{ needs.select.outputs.base }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/source"
+          if [[ "$OPERATION" == publish_draft_update ]]; then
+            node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview-scope.mjs" "$EXPECTED_BASE" "$EXPECTED_HEAD" "$OPERATION"
+          fi
           npm ci --ignore-scripts --no-audit --no-fund
           npm run typecheck
           npm run test:theme
           npm run preview:test
           if [[ "$OPERATION" != build_preview ]]; then
-            if [[ "$OPERATION" == publish_expo_go ]]; then
-              node scripts/expo-go/publish-preview.mjs --check --platform "$PLATFORM"
-              export TANIK_EXPO_GO_PREVIEW=1
+            if [[ "$OPERATION" == publish_draft_update ]]; then
+              fingerprints="$(node "$GITHUB_WORKSPACE/.github/scripts/eas/draft-eas-update.mjs" resolve-runtime "$PLATFORM")"
+              printf 'fingerprints=%s\n' "$fingerprints" >> "$GITHUB_OUTPUT"
             fi
             ./node_modules/.bin/expo export --platform "$PLATFORM" --output-dir "$RUNNER_TEMP/ota"
+            if [[ "$OPERATION" == publish_draft_update ]]; then
+              node "$GITHUB_WORKSPACE/.github/scripts/eas/draft-eas-update.mjs" bundle "$RUNNER_TEMP/ota" "$PLATFORM"
+            fi
           fi
       - name: Upload prepared OTA from this run
         if: inputs.operation != 'build_preview'
@@ -155,25 +164,52 @@ jobs:
           if [[ "$OPERATION" != build_preview ]]; then
             node .github/scripts/eas/verify-eas-preview.mjs bundle "$RUNNER_TEMP/ota" "$PLATFORM"
           fi
+          if [[ "$OPERATION" == publish_draft_update ]]; then
+            node .github/scripts/eas/draft-eas-update.mjs bundle "$RUNNER_TEMP/ota" "$PLATFORM"
+            cd "$RUNNER_TEMP/source"
+            node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview-scope.mjs" "$EXPECTED_BASE" "$EXPECTED_HEAD" "$OPERATION"
+          fi
       - name: Publish preview OTA or queue an internal build
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          TANIK_EXPO_GO_PREVIEW: ${{ inputs.operation == 'publish_expo_go' && '1' || '0' }}
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_HEAD: ${{ needs.select.outputs.head }}
+          EXPECTED_BASE: ${{ needs.select.outputs.base }}
+          DRAFT_RUNTIME_FINGERPRINTS: ${{ needs.prepare.outputs.draft_runtimes }}
         run: |
           set -euo pipefail
           [[ -n "$EXPO_TOKEN" ]]
           eas="$GITHUB_WORKSPACE/.github/preview-eas-cli/node_modules/.bin/eas"
+          selector="$GITHUB_WORKSPACE/.github/scripts/eas/select-eas-preview.mjs"
+          helper="$GITHUB_WORKSPACE/.github/scripts/eas/draft-eas-update.mjs"
           cd "$RUNNER_TEMP/source"
+          if [[ "$OPERATION" == publish_draft_update ]]; then
+            branch="$(env -u EXPO_TOKEN -u GH_TOKEN node "$helper" branch "$PR_NUMBER")"
+            env -u GH_TOKEN node "$helper" isolation "$eas" "$branch" before
+            env -u EXPO_TOKEN node "$selector"
+            output="$RUNNER_TEMP/tanik-draft-update.json"
+            publish_status=0
+            env -u GH_TOKEN "$eas" update --branch "$branch" --environment preview --platform "$PLATFORM" \
+              --skip-bundler --input-dir "$RUNNER_TEMP/ota" --non-interactive --json \
+              --message "Tanik Draft PR #$PR_NUMBER ($EXPECTED_HEAD)" > "$output" \
+              2> "$RUNNER_TEMP/tanik-draft-update-errors.log" || publish_status=$?
+            post_status=0
+            env -u GH_TOKEN node "$helper" isolation "$eas" "$branch" after || post_status=1
+            if (( publish_status != 0 )); then
+              echo '::error::Draft publication did not return success; inspect the isolated EAS branch before retrying.'
+              exit 1
+            fi
+            env -u EXPO_TOKEN -u GH_TOKEN node "$helper" summary "$output" "$PR_NUMBER" "$EXPECTED_HEAD" "$PLATFORM" \
+              >> "$GITHUB_STEP_SUMMARY" || post_status=1
+            env -u EXPO_TOKEN node "$selector" || post_status=1
+            exit "$post_status"
+          fi
           if [[ "$OPERATION" != build_preview ]]; then
             test -s "$RUNNER_TEMP/ota/metadata.json"
-            update_branch=expo-go-preview
-            if [[ "$OPERATION" == publish_update ]]; then
-              update_branch=tk-preview
-              node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview.mjs" channels "$eas"
-            fi
-            "$eas" update --branch "$update_branch" --environment preview --platform "$PLATFORM" \
+            env -u GH_TOKEN node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview.mjs" channels "$eas"
+            env -u GH_TOKEN "$eas" update --branch tk-preview --environment preview --platform "$PLATFORM" \
               --skip-bundler --input-dir "$RUNNER_TEMP/ota" --non-interactive \
               --message "Tanik PR #$PR_NUMBER (${{ needs.select.outputs.head }})"
           else
-            "$eas" build --profile preview --platform "$PLATFORM" --non-interactive --freeze-credentials --no-wait
+            env -u GH_TOKEN "$eas" build --profile preview --platform "$PLATFORM" --non-interactive --freeze-credentials --no-wait
           fi
