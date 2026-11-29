@@ -1210,6 +1210,10 @@ run_case pass "dedented text ends a list before root-level indented code" \
   "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n12. Model example\n\nEnd of list.\n\n    [model]: https://example.com/model')"
 run_case pass "a fenced example inside a list does not define a reference" \
   "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n12. ~~~markdown\n    [model]: https://example.com/model\n    ~~~')"
+run_case pass "a quote marker inside a root fence does not define a reference" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n~~~markdown\n> [model]: https://example.com/model\n~~~')"
+run_case pass "a quote marker inside a list fence does not define a reference" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n12. ~~~markdown\n    > [model]: https://example.com/model\n    ~~~')"
 run_case fail "a root reference after a list fence can resolve a credit" \
   "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n12. ~~~markdown\n    Example\n\n[model]: https://example.com/model')"
 run_case pass "a definition cannot interrupt a list item's paragraph" \

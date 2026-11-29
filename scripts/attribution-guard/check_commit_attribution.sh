@@ -555,6 +555,11 @@ collect_markdown_references() {
   for ((index = 0; index < ${#reference_lines[@]}; index++)); do
     split_blockquote_line "${reference_lines[index]}" block_line block_quotes
     if [[ "$block_quotes" != "$previous_quotes" ]]; then
+      # An unquoted fence can contain literal quote markers inside its container.
+      if [[ -n "$fence" && -z "$previous_quotes" ]]; then
+        measure_reference_indent "${reference_lines[index]}" 0 indent content
+        ((indent >= list_column)) && continue
+      fi
       depth=0
       fence=""
       paragraph_open=0
