@@ -1,13 +1,26 @@
+import { useEffect } from 'react';
 import { Stack } from 'expo-router';
+import * as NativeSplashScreen from 'expo-splash-screen';
 
 import { SystemStatusBar } from '../platform/system-status-bar';
-import { colors } from '../shared/theme/colors';
+import { ThemeProvider, useAppTheme } from '../shared/theme/theme-provider';
 
-export default function RootLayout() {
+void NativeSplashScreen.preventAutoHideAsync();
+
+function AppStack() {
+  const { colors, isReady } = useAppTheme();
+
+  useEffect(() => {
+    if (isReady) void NativeSplashScreen.hideAsync();
+  }, [isReady]);
   return (
     <>
       <SystemStatusBar />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }} />
+      <Stack screenOptions={{ headerShown: false, animation: 'none', contentStyle: { backgroundColor: colors.canvas } }} />
     </>
   );
+}
+
+export default function RootLayout() {
+  return <ThemeProvider><AppStack /></ThemeProvider>;
 }

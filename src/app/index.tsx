@@ -1,22 +1,23 @@
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
 
-import { AppTitle } from '../shared/ui/app-title';
-import { colors } from '../shared/theme/colors';
+import { SplashScreen } from '../features/splash/splash-screen';
+import { useAppTheme } from '../shared/theme/theme-provider';
 
-export default function HomeRoute() {
-  return (
-    <View style={styles.container}>
-      <AppTitle>TK Money</AppTitle>
-    </View>
-  );
+export default function LaunchRoute() {
+  const router = useRouter();
+  const { isReady } = useAppTheme();
+  const [splashElapsed, setSplashElapsed] = useState(false);
+
+  useEffect(() => {
+    if (!isReady) return;
+    const timer = setTimeout(() => setSplashElapsed(true), 1200);
+    return () => clearTimeout(timer);
+  }, [isReady]);
+
+  useEffect(() => {
+    if (isReady && splashElapsed) router.replace('/home');
+  }, [isReady, splashElapsed, router]);
+
+  return <SplashScreen />;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    backgroundColor: colors.canvas,
-  },
-});

@@ -39,5 +39,8 @@ jobs:
       - name: Check TypeScript
         run: npm run typecheck
 
+      - name: Test theme behavior
+        run: npm run test:theme
+
       - name: Bundle Android and iOS
         run: npx --no-install expo export --platform all

@@ -1,21 +1,14 @@
 import type { PropsWithChildren } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 
-import { colors } from '../theme/colors';
+import { useAppTheme } from '../theme/theme-provider';
+import { typography } from '../theme/typography';
 
 export function AppTitle({ children }: PropsWithChildren) {
+  const { colors } = useAppTheme();
   return (
-    <Text accessibilityRole="header" style={styles.title}>
+    <Text accessibilityRole="header" style={[typography.brandTitle, { color: colors.textPrimary }]}>
       {children}
     </Text>
   );
 }
-
-const styles = StyleSheet.create({
-  title: {
-    color: colors.heading,
-    fontSize: 32,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-});

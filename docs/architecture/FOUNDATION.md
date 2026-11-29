@@ -1,10 +1,12 @@
 # Expo foundation boundaries
 
-TK Money uses Expo Router with routes under `src/app/`. The package entry is `expo-router/entry`, and there is no root-level `app/` directory. Routes compose screens and navigation. The first route displays the TK Money title.
+TK Money uses Expo Router with routes under `src/app/`. The package entry is `expo-router/entry`, and there is no root-level `app/` directory. Routes compose screens and navigation. The initial route displays the Tanik splash while the saved theme mode loads, then replaces itself with the blank home route. The visible app name is Tanik. The repository remains TK Money and the Expo slug remains `tk-money`.
 
 `src/platform/` owns adapters to device APIs. `system-status-bar.tsx` is the first adapter and is used by the root layout. Future file sharing, export, notifications, and other native capabilities belong here when implemented and verified on Android, iOS, and the supported Expo Go version. Local financial persistence belongs behind `src/data/sqlite/`, rather than in a second platform storage wrapper.
 
-The current foundation has no finance or persistence implementation. Build the next slices when their contracts are approved and tested:
+The current foundation persists only the non-sensitive appearance preference in AsyncStorage. It stores no financial records. The theme supports System, Light, and Dark modes, resolves semantic colors centrally, and uses the matching status-bar foreground. The native splash has matching light and dark backgrounds. Expo Go also receives the in-app Tanik splash before the blank home route. See [theme guidance](../../src/shared/theme/README.md).
+
+The current foundation has no finance persistence implementation. Build the next slices when their contracts are approved and tested:
 
 | Milestone | Modules and boundary |
 | --- | --- |
