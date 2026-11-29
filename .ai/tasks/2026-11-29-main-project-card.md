@@ -35,3 +35,7 @@
 ## Handoff
 
 Codex retains ownership. Publish tested changes to existing PR #4. After separate owner-authorized merge, verify the main workflow summary and card update IDs against the merged main SHA, then reopen Tanik from Projects on Android/iPhone.
+
+### PR #4 pre-merge security follow-up
+
+Codex owns the owner-requested P1/P2 changes. All three EAS operations must reject protected tree differences against the selected current base and require regular files. Repository tests run on a dedicated runner. OTA preparation checks out the selected head again after tests pass, and publication consumes that preparation job's immutable artifact ID. Regression fixtures cover stale app configuration and the workflow's runner and artifact boundaries.

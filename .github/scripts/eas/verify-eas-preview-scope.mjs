@@ -33,18 +33,16 @@ export function validateDiff({ status, error, signal, stdout }) {
   }
 }
 
-export function checkScope(base, head, operation) {
+export function checkScope(base, head) {
   if (!sha.test(base) || !sha.test(head)) throw Error('Invalid EAS scope commit.');
   validateDiff(spawnSync('git', ['diff', '--no-ext-diff', '--no-textconv',
     '--name-status', '-z', '-M', '-C', '-l0', '--find-copies-harder', `${base}...${head}`, '--'],
   { maxBuffer: 8 * 1024 * 1024, timeout: 30000 }));
-  if (operation !== 'publish_draft_update') return;
-  // Drafts run before code review. Compare both source trees directly so an
-  // outdated draft cannot silently reintroduce old configuration from main.
+  // Compare the actual trees to catch protected inputs changed only on main.
   const diff = spawnSync('git', ['diff', '--no-ext-diff', '--no-textconv',
     '--name-status', '-z', base, head, '--'], { maxBuffer: 8 * 1024 * 1024, timeout: 30000 });
   if (diff.status !== 0 || diff.error || diff.signal || !Buffer.isBuffer(diff.stdout)) {
-    throw Error('Unable to verify the Draft OTA base-to-head source tree.');
+    throw Error('Unable to verify the EAS preview base-to-head source tree.');
   }
   if (diff.stdout.length) validateDiff(diff);
   // A source or asset symlink could otherwise make bundling read outside the checkout.
@@ -52,7 +50,7 @@ export function checkScope(base, head, operation) {
     { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 30000 });
   if (tree.status !== 0 || tree.error || tree.signal || !tree.stdout.endsWith('\0') ||
       tree.stdout.split('\0').slice(0, -1).some((entry) => !/^100(?:644|755) blob /.test(entry))) {
-    throw Error('Draft OTA requires a complete regular-file tree without symlinks or Git submodules.');
+    throw Error('EAS preview requires a complete regular-file tree without symlinks or Git submodules.');
   }
 }
 

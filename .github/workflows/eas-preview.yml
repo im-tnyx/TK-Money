@@ -52,11 +52,49 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node .github/scripts/eas/select-eas-preview.mjs
 
-  prepare:
+  test:
     needs: select
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Recheck exact PR and prepare source without publishing credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_HEAD: ${{ needs.select.outputs.head }}
+          EXPECTED_BASE: ${{ needs.select.outputs.base }}
+        run: |
+          set -euo pipefail
+          node .github/scripts/eas/select-eas-preview.mjs
+          [[ "$EXPECTED_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          gh auth setup-git
+          git fetch --no-tags origin "$EXPECTED_HEAD" "$EXPECTED_BASE"
+          test "$(git rev-parse FETCH_HEAD^{commit})" = "$EXPECTED_HEAD"
+          git -c core.hooksPath=/dev/null worktree add --detach "$RUNNER_TEMP/source" "$EXPECTED_HEAD"
+          cd "$RUNNER_TEMP/source"
+          node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview-scope.mjs" "$EXPECTED_BASE" "$EXPECTED_HEAD"
+      - name: Test selected source
+        working-directory: ${{ runner.temp }}/source
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run typecheck
+          npm run test:theme
+          npm run preview:test
+
+  prepare:
+    needs: [select, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     outputs:
+      ota_artifact_id: ${{ steps.upload.outputs.artifact-id }}
       draft_runtimes: ${{ steps.source.outputs.fingerprints }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -78,35 +116,28 @@ jobs:
           node .github/scripts/eas/select-eas-preview.mjs
           [[ "$EXPECTED_HEAD" =~ ^[0-9a-f]{40}$ ]]
           gh auth setup-git
-          git fetch --no-tags origin "$EXPECTED_HEAD"
+          git fetch --no-tags origin "$EXPECTED_HEAD" "$EXPECTED_BASE"
           test "$(git rev-parse FETCH_HEAD^{commit})" = "$EXPECTED_HEAD"
           git -c core.hooksPath=/dev/null worktree add --detach "$RUNNER_TEMP/source" "$EXPECTED_HEAD"
-      - name: Check and export selected source without secrets
+          cd "$RUNNER_TEMP/source"
+          node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview-scope.mjs" "$EXPECTED_BASE" "$EXPECTED_HEAD"
+      - name: Export selected source without secrets
+        if: inputs.operation != 'build_preview'
         id: source
-        env:
-          EXPECTED_HEAD: ${{ needs.select.outputs.head }}
-          EXPECTED_BASE: ${{ needs.select.outputs.base }}
+        working-directory: ${{ runner.temp }}/source
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/source"
-          if [[ "$OPERATION" == publish_draft_update ]]; then
-            node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview-scope.mjs" "$EXPECTED_BASE" "$EXPECTED_HEAD" "$OPERATION"
-          fi
           npm ci --ignore-scripts --no-audit --no-fund
-          npm run typecheck
-          npm run test:theme
-          npm run preview:test
-          if [[ "$OPERATION" != build_preview ]]; then
-            if [[ "$OPERATION" == publish_draft_update ]]; then
-              fingerprints="$(node "$GITHUB_WORKSPACE/.github/scripts/eas/draft-eas-update.mjs" resolve-runtime "$PLATFORM")"
-              printf 'fingerprints=%s\n' "$fingerprints" >> "$GITHUB_OUTPUT"
-            fi
-            ./node_modules/.bin/expo export --platform "$PLATFORM" --output-dir "$RUNNER_TEMP/ota"
-            if [[ "$OPERATION" == publish_draft_update ]]; then
-              node "$GITHUB_WORKSPACE/.github/scripts/eas/draft-eas-update.mjs" bundle "$RUNNER_TEMP/ota" "$PLATFORM"
-            fi
+          if [[ "$OPERATION" == publish_draft_update ]]; then
+            fingerprints="$(node "$GITHUB_WORKSPACE/.github/scripts/eas/draft-eas-update.mjs" resolve-runtime "$PLATFORM")"
+            printf 'fingerprints=%s\n' "$fingerprints" >> "$GITHUB_OUTPUT"
+          fi
+          ./node_modules/.bin/expo export --platform "$PLATFORM" --output-dir "$RUNNER_TEMP/ota"
+          if [[ "$OPERATION" == publish_draft_update ]]; then
+            node "$GITHUB_WORKSPACE/.github/scripts/eas/draft-eas-update.mjs" bundle "$RUNNER_TEMP/ota" "$PLATFORM"
           fi
       - name: Upload prepared OTA from this run
+        id: upload
         if: inputs.operation != 'build_preview'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -114,6 +145,11 @@ jobs:
           path: ${{ runner.temp }}/ota
           if-no-files-found: error
           retention-days: 1
+      - name: Require immutable OTA artifact ID
+        if: inputs.operation != 'build_preview'
+        env:
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+        run: '[[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]'
 
   publish:
     needs: [select, prepare]
@@ -143,16 +179,18 @@ jobs:
           node .github/scripts/eas/select-eas-preview.mjs
           npm ci --prefix .github/preview-eas-cli --ignore-scripts --no-audit --no-fund
           gh auth setup-git
-          git fetch --no-tags origin "$EXPECTED_HEAD"
+          git fetch --no-tags origin "$EXPECTED_HEAD" "$EXPECTED_BASE"
           test "$(git rev-parse FETCH_HEAD^{commit})" = "$EXPECTED_HEAD"
           git -c core.hooksPath=/dev/null worktree add --detach "$RUNNER_TEMP/source" "$EXPECTED_HEAD"
           cd "$RUNNER_TEMP/source"
+          node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview-scope.mjs" "$EXPECTED_BASE" "$EXPECTED_HEAD"
           npm ci --ignore-scripts --no-audit --no-fund
       - name: Download only this run's prepared OTA
         if: inputs.operation != 'build_preview'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: tanik-ota-${{ needs.select.outputs.head }}
+          artifact-ids: ${{ needs.prepare.outputs.ota_artifact_id }}
+          merge-multiple: true
           path: ${{ runner.temp }}/ota
       - name: Revalidate immediately before publication
         env:
@@ -166,9 +204,9 @@ jobs:
           fi
           if [[ "$OPERATION" == publish_draft_update ]]; then
             node .github/scripts/eas/draft-eas-update.mjs bundle "$RUNNER_TEMP/ota" "$PLATFORM"
-            cd "$RUNNER_TEMP/source"
-            node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview-scope.mjs" "$EXPECTED_BASE" "$EXPECTED_HEAD" "$OPERATION"
           fi
+          cd "$RUNNER_TEMP/source"
+          node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview-scope.mjs" "$EXPECTED_BASE" "$EXPECTED_HEAD"
       - name: Publish preview OTA or queue an internal build
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

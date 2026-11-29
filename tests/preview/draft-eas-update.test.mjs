@@ -1,7 +1,8 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { readFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -133,7 +134,7 @@ test('summary records only verified platform, SHA, runtime and update/group meta
   assert.throws(() => draftSummary([update, ios], '23', head, 'all', { android: base, ios: base }), /DRAFT_RUNTIME_MISMATCH.*ios/);
 });
 
-test('Draft scope rejects symlinks and a head carrying config older than the verified base', () => {
+test('EAS preview scope rejects symlinks and a head carrying config older than the verified base', () => {
   const dir = mkdtempSync(join(tmpdir(), 'tk-ota-scope-'));
   const scope = fileURLToPath(new URL('../../.github/scripts/eas/verify-eas-preview-scope.mjs', import.meta.url));
   const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -159,7 +160,36 @@ test('Draft scope rejects symlinks and a head carrying config older than the ver
     git('checkout', '-q', 'main');
     writeFileSync(join(dir, 'app.json'), '{"runtime":2}');
     const updated = commit('base configuration change');
-    assert.equal(check(updated, source, 'publish_update').status, 0);
-    assert.match(check(updated, source, 'publish_draft_update').stderr, /permits app source/);
+    for (const mode of ['publish_update', 'build_preview', 'publish_draft_update']) {
+      const stale = check(updated, source, mode);
+      assert.equal(stale.status, 1);
+      assert.match(stale.stderr, /permits app source/);
+    }
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('EAS exports from a fresh selected checkout after tests and publishes its exact artifact', () => {
+  const { load } = createRequire(import.meta.url)('js-yaml');
+  const { jobs } = load(readFileSync(new URL('../../.github/workflows/eas-preview.yml', import.meta.url), 'utf8'));
+  const commands = job => job.steps.map(step => step.run || '').join('\n');
+  assert.deepEqual(jobs.prepare.needs, ['select', 'test']);
+  assert.equal(jobs.test['runs-on'], 'ubuntu-latest');
+  assert.equal(jobs.prepare['runs-on'], 'ubuntu-latest');
+  assert.match(commands(jobs.test), /npm run preview:test/);
+  assert.doesNotMatch(commands(jobs.test), /expo export/);
+  assert.doesNotMatch(commands(jobs.prepare), /npm run (?:preview:test|test:theme|typecheck)/);
+  for (const job of [jobs.test, jobs.prepare, jobs.publish]) {
+    const guarded = job.steps.find(step => step.run?.includes('worktree add'));
+    assert.equal(guarded.env.EXPECTED_HEAD, '${{ needs.select.outputs.head }}');
+    assert.match(guarded.run, /worktree add --detach "\$RUNNER_TEMP\/source" "\$EXPECTED_HEAD"/);
+    assert.ok(guarded.run.includes('verify-eas-preview-scope.mjs" "$EXPECTED_BASE" "$EXPECTED_HEAD"'));
+    assert.doesNotMatch(guarded.run, /if .*OPERATION/);
+  }
+  const exporter = jobs.prepare.steps.find(step => step.run?.includes('expo export'));
+  assert.equal(exporter['working-directory'], '${{ runner.temp }}/source');
+  const upload = jobs.prepare.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'));
+  assert.equal(jobs.prepare.outputs.ota_artifact_id, '${{ steps.' + upload.id + '.outputs.artifact-id }}');
+  const download = jobs.publish.steps.find(step => step.uses?.startsWith('actions/download-artifact@'));
+  assert.equal(download.with['merge-multiple'], true);
+  assert.equal(download.with['artifact-ids'], '${{ needs.prepare.outputs.ota_artifact_id }}');
 });
