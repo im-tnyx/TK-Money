@@ -574,7 +574,7 @@ consume_reference_container() {
 collect_markdown_references() {
   local message="$1" index content column matched depth=0 indent body marker gap
   local fence="" markers target reference next_line next_column next_depth target_index
-  local paragraph_open=0 previous_item previous_depth
+  local paragraph_open=0 previous_depth
   local -a reference_lines containers=()
   local definition_regex='^[ ]{0,3}\[([^][]+)\]:[[:blank:]]*(.*)$'
   local fence_regex='^[ ]{0,3}(`{3,}|~{3,})(.*)$'
@@ -612,24 +612,21 @@ collect_markdown_references() {
       paragraph_open=0
     fi
 
-    previous_item=0
     previous_depth=$depth
-    if ((matched < depth)); then
-      previous_item=${containers[matched]}
-      depth=$matched
-    fi
+    depth=$matched
     while :; do
       if consume_reference_container 0 content column; then
         containers[depth]=0
       elif [[ ! "$content" =~ $block_boundary_regex && "$content" =~ $list_item_regex ]]; then
         marker="${BASH_REMATCH[2]}"
         gap=$((${#BASH_REMATCH[1]} + ${#marker}))
-        # Only an ordered list starting with 1 can interrupt a paragraph.
-        if ((paragraph_open && !previous_item)) &&
-           [[ "$marker" == [0-9]* && "$marker" != '1.' && "$marker" != '1)' ]]; then
+        measure_reference_indent "${content:gap}" "$((column + gap))" indent body
+        # A new list can interrupt a paragraph in the same container only
+        # with a nonempty item. An ordered list must also start at 1.
+        if ((paragraph_open && matched == previous_depth)) &&
+           [[ -z "$body" || ( "$marker" == [0-9]* && "$marker" != '1.' && "$marker" != '1)' ) ]]; then
           break
         fi
-        measure_reference_indent "${content:gap}" "$((column + gap))" indent body
         if ((indent == 0 || indent > 4)); then
           printf -v body '%*s%s' "$((indent > 4 ? indent - 1 : 0))" '' "$body"
           indent=1

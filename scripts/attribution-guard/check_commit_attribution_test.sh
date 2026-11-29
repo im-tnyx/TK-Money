@@ -1256,6 +1256,24 @@ run_case pass "equals without the quote prefix cannot end a lazy paragraph" \
   "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n> Documentation example\n===\n[model]: https://example.invalid/model')"
 run_case fail "a setext underline in the same quote permits a subsequent reference" \
   "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n> Documentation example\n> ===\n> [model]: https://example.invalid/model')"
+run_case pass "an empty bullet item cannot interrupt a paragraph" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\nDocumentation example\n*\n  [model]: https://example.invalid/model')"
+run_case fail "a blank line permits an empty bullet item before its reference" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\nDocumentation example\n\n*\n  [model]: https://example.invalid/model')"
+run_case pass "an empty ordered item cannot interrupt a paragraph" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\nDocumentation example\n1.\n   [model]: https://example.invalid/model')"
+run_case fail "a blank line permits an empty ordered item before its reference" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\nDocumentation example\n\n1.\n   [model]: https://example.invalid/model')"
+run_case pass "a whitespace-only item cannot interrupt a quoted paragraph" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n> Documentation example\n> +\t \n>   [model]: https://example.invalid/model')"
+run_case fail "an empty item can start a list outside a preceding quote" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n> Documentation example\n*\n  [model]: https://example.invalid/model')"
+run_case fail "an empty ordered item starting at two can follow a quote" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n> Documentation example\n2.\n   [model]: https://example.invalid/model')"
+run_case fail "an empty ordered sibling can follow a list item's paragraph" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n1. Documentation example\n2.\n   [model]: https://example.invalid/model')"
+run_case fail "a single dash can close a paragraph as a setext underline" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\nDocumentation example\n-\n[model]: https://example.invalid/model')"
 run_case fail "AI-assisted using recognizes an exact model credit" \
   "$(printf 'feat: x\n\nAI-assisted using Codex')"
 run_case pass "AI-assisted using prose may describe a removed credit" \
