@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Code ready for review; owner-side publication and reopen test pending |
+| Status | Owner confirmed Projects-card reopening works after repair |
 | Objective | Make the bright Tanik Projects card reopen a compatible published app after Expo Go History is cleared |
 | Implementation owner | Codex |
 | Approval evidence | Owner clarified iPhone Expo Go History works, but clearing History leaves a bright Projects card whose tap does nothing; owner supplied authenticated branch inventory |
@@ -34,4 +34,4 @@
 
 ## Handoff
 
-Codex retains ownership. Publish tested changes to PR #4; owner pulls them and runs `npm run preview:publish:expo-go -- --platform all`, then refreshes Expo Go, clears History and verifies reopening Tanik through Projects with Codespace stopped. Record the first-branch update/group IDs and physical result.
+Owner confirmed "ab kaam kar raha h" after repair instructions: Projects-card reopening is working on iPhone. Exact newly published SDK update/group IDs and a separately stated Codespace-off repeat were not supplied. Continue with [automatic main alignment](2026-11-29-main-project-card.md); native installed-app acceptance remains unverified.
