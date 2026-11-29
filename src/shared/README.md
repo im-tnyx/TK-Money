@@ -1,0 +1,10 @@
+# Shared UI foundation
+
+`shared/` contains app-wide presentation code used by more than one feature. The current Tanik foundation has two live modules:
+
+- `theme/` owns appearance modes, semantic color tokens, and typography. Physical values are defined once and resolved for Light or Dark. The provider follows the system setting by default.
+- `ui/` owns reusable presentation components. Components read semantic roles from the theme; routes and features compose them.
+
+Follow the Tio-Money pattern as the app grows: add reusable component tokens with the component that needs them. Add `i18n/`, shared assets, and generic UI error presentation when a concrete screen uses them. Keep Expo Router routes in `src/app/`, device adapters in `src/platform/`, stored preferences in `src/data/preferences/`, and money or ledger rules in `src/domain/`. A separate navigation layer or currency rules in `shared/` would split those contracts across folders.
+
+See [theme guidance](theme/README.md) for the current public contract.

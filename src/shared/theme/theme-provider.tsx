@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useState, type PropsWith
 import { useColorScheme } from 'react-native';
 
 import { themePreference } from '../../data/preferences/theme-preference';
-import { resolveThemeMode, themeColors, type ThemeMode } from './theme-mode';
+import { resolveThemeMode, type ThemeMode } from './theme-mode';
+import { themeColors } from './tokens';
 
 type ThemeContextValue = {
   mode: ThemeMode;

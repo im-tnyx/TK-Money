@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { parseThemeMode, resolveThemeMode, themeColors } from '../../src/shared/theme/theme-mode';
+import { parseThemeMode, resolveThemeMode } from '../../src/shared/theme/theme-mode';
+import { themeColors } from '../../src/shared/theme/tokens';
 
 test('system theme follows the operating system', () => {
   assert.equal(resolveThemeMode('system', 'light'), 'light');
