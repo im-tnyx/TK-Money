@@ -125,17 +125,15 @@ is_known_ai_bot_mailbox() {
   [[ "$mailbox" =~ (^|[.+_-])(noreply|no-reply|bot|automation|automated|assistant|agent|model)([.+_-]|$) ]]
 }
 
-split_inline_link_destination() {
-  local body="$1" destination_tail quote title_regex depth=0 index
+split_markdown_destination() {
+  local body="$1" depth=0 index
   local -n after_destination="$2"
   local angle_destination_regex='^<([^<>\\]|\\.)*>(.*)$'
-
-  body="${body#"${body%%[![:space:]]*}"}"
 
   # Only bare destinations balance parentheses within the destination.
   if [[ "$body" == '<'* ]]; then
     [[ "$body" =~ $angle_destination_regex ]] || return 1
-    destination_tail="${BASH_REMATCH[2]}"
+    after_destination="${BASH_REMATCH[2]}"
   else
     for ((index = 0; index < ${#body}; index++)); do
       case "${body:index:1}" in
@@ -154,29 +152,52 @@ split_inline_link_destination() {
       esac
     done
     ((depth == 0)) || return 1
-    destination_tail="${body:index}"
+    after_destination="${body:index}"
   fi
+}
 
+split_markdown_link_title() {
+  local title="$1" quote title_regex
+  local -n after_title="$2"
+  case "${title:0:1}" in
+    '"'|"'")
+      quote="${title:0:1}"
+      title_regex="^${quote}([^${quote}\\\\]|\\\\.)*${quote}"
+      ;;
+    '(') title_regex='^\(([^()\\]|\\.)*\)' ;;
+    *) return 1 ;;
+  esac
+  [[ "$title" =~ $title_regex ]] || return 1
+  after_title="${title:${#BASH_REMATCH[0]}}"
+}
+
+split_inline_link_destination() {
+  local body="$1" destination_tail
+  local -n after_inline_destination="$2"
+  body="${body#"${body%%[![:space:]]*}"}"
+  split_markdown_destination "$body" destination_tail || return 1
   if [[ "$destination_tail" == [[:space:]]* ]]; then
     destination_tail="${destination_tail#"${destination_tail%%[![:space:]]*}"}"
-    case "${destination_tail:0:1}" in
-      '"'|"'")
-        quote="${destination_tail:0:1}"
-        title_regex="^${quote}([^${quote}\\\\]|\\\\.)*${quote}"
-        ;;
-      '(') title_regex='^\(([^()\\]|\\.)*\)' ;;
-      ')'|'') title_regex='' ;;
-      *) return 1 ;;
-    esac
-    if [[ -n "$title_regex" ]]; then
-      [[ "$destination_tail" =~ $title_regex ]] || return 1
-      destination_tail="${destination_tail:${#BASH_REMATCH[0]}}"
+    if [[ "$destination_tail" != ')'* ]]; then
+      split_markdown_link_title "$destination_tail" destination_tail || return 1
       destination_tail="${destination_tail#"${destination_tail%%[![:space:]]*}"}"
     fi
   fi
 
   [[ "$destination_tail" == ')'* ]] || return 1
-  after_destination="${destination_tail:1}"
+  after_inline_destination="${destination_tail:1}"
+}
+
+is_complete_reference_destination() {
+  local target="$1" remainder
+  target="${target#"${target%%[![:space:]]*}"}"
+  [[ -n "$target" ]] && split_markdown_destination "$target" remainder &&
+    [[ "$remainder" != "$target" ]] || return 1
+  [[ -z "$remainder" ]] && return 0
+  [[ "$remainder" == [[:space:]]* ]] || return 1
+  remainder="${remainder#"${remainder%%[![:space:]]*}"}"
+  [[ -z "$remainder" ]] ||
+    { split_markdown_link_title "$remainder" remainder && [[ "$remainder" != *[![:space:]]* ]]; }
 }
 
 normalize_reference_label() {
@@ -501,6 +522,78 @@ split_markdown_credit_line() {
   quote_out="$combined_markers"
 }
 
+collect_markdown_references() {
+  local message="$1" index raw block_line block_quotes reference_content quotes previous_quotes=""
+  local fence="" fence_quotes="" markers target reference next_target next_quotes target_index
+  local paragraph_open=0
+  local -a reference_lines
+  local definition_regex='^[ ]{0,3}\[([^][]+)\]:[[:blank:]]*(.*)$'
+  local fence_regex='^[ ]{0,3}(`{3,}|~{3,})(.*)$'
+  local indented_code_regex=$'^( {4}| {0,3}\t)'
+  local paragraph_boundary_regex='^[ ]{0,3}(#{1,6}([[:blank:]]|$)|(-+|=+|\*{3,}|_{3,})[[:blank:]]*$)'
+
+  [[ "$message" == *']:'* ]] || return 0
+  mapfile -t reference_lines <<<"$message"
+  for ((index = 0; index < ${#reference_lines[@]}; index++)); do
+    raw="${reference_lines[index]}"
+    split_blockquote_line "$raw" block_line block_quotes
+    if [[ -n "$fence" ]]; then
+      if [[ -z "$fence_quotes" || "$fence_quotes" == "$block_quotes" ]]; then
+        if [[ "$fence_quotes" == "$block_quotes" && "$block_line" =~ $fence_regex ]]; then
+          markers="${BASH_REMATCH[1]}"
+          if [[ "${markers:0:1}" == "${fence:0:1}" && "${BASH_REMATCH[2]}" != *[![:blank:]]* ]] &&
+             ((${#markers} >= ${#fence})); then
+            fence=""
+          fi
+        fi
+        continue
+      fi
+      # Leaving a blockquote ends any code fence inside it.
+      fence=""
+      paragraph_open=0
+    fi
+
+    split_markdown_credit_line "$raw" reference_content quotes
+    if [[ "$quotes" != "$previous_quotes" || "$block_line" =~ $markdown_list_prefix_regex ]]; then
+      paragraph_open=0
+    fi
+    previous_quotes="$quotes"
+    if [[ "$reference_content" != *[![:blank:]]* || "$reference_content" =~ $paragraph_boundary_regex ]]; then
+      paragraph_open=0
+      continue
+    fi
+    [[ "$block_line" =~ $indented_code_regex ]] && continue
+    if [[ "$reference_content" =~ $fence_regex ]]; then
+      markers="${BASH_REMATCH[1]}"
+      if [[ "$markers" == '~'* || "${BASH_REMATCH[2]}" != *'`'* ]]; then
+        fence="$markers"
+        fence_quotes="$quotes"
+        paragraph_open=0
+        continue
+      fi
+    fi
+
+    if ((! paragraph_open)) && [[ "$reference_content" =~ $definition_regex ]]; then
+      reference="$(normalize_reference_label "${BASH_REMATCH[1]}")"
+      target="${BASH_REMATCH[2]}"
+      target_index="$index"
+      if [[ "$target" != *[![:blank:]]* ]] && ((index + 1 < ${#reference_lines[@]})); then
+        split_blockquote_line "${reference_lines[index + 1]}" next_target next_quotes
+        if [[ "$next_quotes" == "$quotes" ]]; then
+          target="$next_target"
+          target_index=$((index + 1))
+        fi
+      fi
+      if [[ -n "$reference" ]] && is_complete_reference_destination "$target"; then
+        markdown_reference_ids["$reference"]=1
+        index="$target_index"
+        continue
+      fi
+    fi
+    paragraph_open=1
+  done
+}
+
 normalize_wrapped_credit_field() {
   local -n field_line="$1" lower_field_line="$2"
   local key value lower_value colon
@@ -554,7 +647,6 @@ free_form_credit_regex='^[^[:alnum:]]*(generated[[:space:]]+(with|by|using)|assi
 generation_credit_prefix_regex='^(generated[[:blank:]]|ai[[:blank:]-]*(assisted|generated)([[:blank:]]|$)|model[[:blank:]-]*assisted[[:blank:]])'
 generation_credit_field_regex='^generated-(by|with|using)$'
 claude_family_continuation_regex='^(code|sonnet|opus|haiku)[[:blank:]]'
-reference_definition_regex='^[[:blank:]]{0,3}\[([^][]+)\]:[[:blank:]]*(<[^<>]+>|[^[:space:]<>]+)'
 declare -A markdown_reference_ids=()
 
 if [ -n "$commit_list" ]; then
@@ -595,14 +687,7 @@ if [ -n "$commit_list" ]; then
       exit 2
     fi
 
-    while IFS= read -r reference_line; do
-      [[ "$reference_line" == *']:'* ]] || continue
-      split_markdown_credit_line "$reference_line" reference_content reference_quotes
-      if [[ "$reference_content" =~ $reference_definition_regex ]]; then
-        reference_id="$(normalize_reference_label "${BASH_REMATCH[1]}")"
-        if [[ -n "$reference_id" ]]; then markdown_reference_ids["$reference_id"]=1; fi
-      fi
-    done <<<"$message"
+    collect_markdown_references "$message"
 
     # Check the raw message as well as Git's normalized trailer fields.
     mapfile -t message_lines <<<"$message"$'\n\n'"$trailers"

@@ -1160,7 +1160,7 @@ run_case fail "resolved collapsed reference identifies a free-form model credit"
 run_case fail "resolved shortcut reference identifies a free-form model credit" \
   "$(printf 'feat: x\n\nGenerated with [Claude Code]\n\n[Claude Code]: https://example.com/model')"
 run_case fail "reference keys normalize spaces and preserve whole-link emphasis" \
-  "$(printf 'feat: x\n\nGenerated with **[Claude Code][Model   Notes]**\n\n[model notes]: <https://example.com/model> "Review")')"
+  "$(printf 'feat: x\n\nGenerated with **[Claude Code][Model   Notes]**\n\n[model notes]: <https://example.com/model> "Review"')"
 run_case fail "structured reference link preserves the actual automation mailbox and nested notes" \
   "$(printf 'feat: x\n\nReviewed-by: [Sample Contributor][human] cursoragent@cursor.com (reviewed (locally))\n\n[human]: https://example.com/about')"
 run_case pass "reference destination never determines whether a human label is an AI identity" \
@@ -1174,6 +1174,28 @@ run_multi_commit_case pass "reference definitions are local to the commit messag
   "$(printf 'docs: y\n\nGenerated with [Claude Code][model]')"
 run_case pass "a reference definition requires a destination" \
   "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n[model]:')"
+run_case fail "reference destination can start on the line after the definition label" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n[model]:\n  <https://example.com/model> "Review title"')"
+run_case fail "reference destination can continue inside the same quote" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n> [model]:\n>   https://example.com/model(v2)')"
+run_case fail "valid definitions after a fenced example can resolve a credit" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n%s\n[example]: https://example.com/example\n%s\n[model]: https://example.com/model' '```' '```')"
+run_case pass "reference-shaped lines inside backtick fences do not resolve" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n%s\n[model]: https://example.com/model\n%s' '```markdown' '```')"
+run_case pass "a list marker inside a root fence cannot close the fence" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n%s\n%s\n[model]: https://example.com/model\n%s' '~~~' '- ~~~' '~~~')"
+run_case pass "reference-shaped lines inside a quoted tilde fence do not resolve" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n> ~~~markdown\n> [model]: https://example.com/model\n> ~~~')"
+run_case pass "indented code does not define a reference" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n    [model]: https://example.com/model')"
+run_case pass "unquoted trailing prose invalidates a reference definition" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n[model]: https://example.com/model unquoted explanation')"
+run_case pass "a stray closing parenthesis after the title invalidates the definition" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n[model]: <https://example.com/model> "Review")')"
+run_case pass "unquoted prose invalidates a continued reference destination" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n[model]:\n  <https://example.com/model> unquoted explanation')"
+run_case pass "a reference definition cannot interrupt a paragraph" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n[model]: https://example.com/model')"
 run_case fail "Model-assisted by recognizes an exact model credit" \
   "$(printf 'feat: x\n\nModel-assisted by Codex')"
 run_case fail "Model assisted by preserves a quoted model credit" \
