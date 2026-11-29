@@ -391,7 +391,7 @@ test('manual live rerun replaces healthy Metro and recovers an exited session on
     write(starter, source.replace('[8081, 8082, 8083, 8084, 8085]', '[8084]'));
     write(join(root, '.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs'),
       readFileSync(new URL('../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs', import.meta.url)));
-    write(join(root, 'preview/project.json'), JSON.stringify({ owner: 'tnyx-23' }));
+    write(join(root, 'config/expo-project.json'), JSON.stringify({ owner: 'tnyx-23' }));
     write(join(root, 'package.json'), JSON.stringify({ type: 'module', scripts: { mobile: 'expo start --tunnel --go' } }));
     write(join(root, '.gitignore'), 'node_modules/\n');
     write(join(root, 'node_modules/.bin/expo'), `#!${process.execPath}\nconsole.log('tnyx-23');\n`, 0o700);

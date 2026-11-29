@@ -31,8 +31,8 @@ export function requireProject(project, operation, platform) {
   if (project.owner !== 'tnyx-23' || project.slug !== 'tanik' || project.projectId !== '2c9820da-ab05-4bd0-9cf5-f6c646667cc5') throw Error('Unexpected Tanik Expo identity.');
   if (!['build_preview', 'publish_update', 'publish_draft_update', 'publish_expo_go'].includes(operation) || !['all', 'android', 'ios'].includes(platform)) throw Error('Invalid operation or platform.');
   if (operation === 'build_preview') {
-    if (['all', 'android'].includes(platform) && !/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/.test(project.androidPackage || '')) throw Error('Configure the existing approved Android package in preview/project.json before building.');
-    if (['all', 'ios'].includes(platform) && !/^[A-Za-z][A-Za-z0-9-]*(?:\.[A-Za-z][A-Za-z0-9-]*)+$/.test(project.iosBundleIdentifier || '')) throw Error('Configure the existing approved iOS bundle identifier in preview/project.json before building.');
+    if (['all', 'android'].includes(platform) && !/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/.test(project.androidPackage || '')) throw Error('Configure the existing approved Android package in config/expo-project.json before building.');
+    if (['all', 'ios'].includes(platform) && !/^[A-Za-z][A-Za-z0-9-]*(?:\.[A-Za-z][A-Za-z0-9-]*)+$/.test(project.iosBundleIdentifier || '')) throw Error('Configure the existing approved iOS bundle identifier in config/expo-project.json before building.');
   }
 }
 
@@ -40,7 +40,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const e = process.env;
     if (e.GITHUB_REPOSITORY !== 'im-tnyx/TK-Money' || e.GITHUB_REF !== 'refs/heads/main' || e.GITHUB_EVENT_NAME !== 'workflow_dispatch' || e.GITHUB_ACTOR !== 'im-tnyx' || e.GITHUB_TRIGGERING_ACTOR !== 'im-tnyx' || e.GITHUB_RUN_ATTEMPT !== '1') throw Error('Owner dispatch from main required.');
-    requireProject(JSON.parse(readFileSync('preview/project.json', 'utf8')), e.OPERATION, e.PLATFORM);
+    requireProject(JSON.parse(readFileSync('config/expo-project.json', 'utf8')), e.OPERATION, e.PLATFORM);
     const api = (path) => JSON.parse(execFileSync('gh', ['api', `repos/im-tnyx/TK-Money/${path}`], { encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'] }));
     const selected = selectEasPreview(e.PR_NUMBER, api, e.EXPECTED_HEAD, e.EXPECTED_BASE, e.OPERATION);
     if (e.GITHUB_OUTPUT) appendFileSync(e.GITHUB_OUTPUT, `head=${selected.head}\nbase=${selected.base}\n`);

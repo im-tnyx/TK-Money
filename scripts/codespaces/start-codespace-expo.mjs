@@ -16,7 +16,7 @@ export { isMobileCommand };
 
 const streamed = process.argv[1] === '-';
 const ROOT = streamed ? '/workspaces/TK-Money' : resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const CONFIGURED_EXPO_OWNER = JSON.parse(readFileSync(join(ROOT, 'preview/project.json'), 'utf8')).owner;
+const CONFIGURED_EXPO_OWNER = JSON.parse(readFileSync(join(ROOT, 'config/expo-project.json'), 'utf8')).owner;
 const STATE = join(homedir(), '.cache', 'tk-money-expo-preview');
 const PID_FILE = join(STATE, 'metro.json');
 const DEPENDENCY_MARKER = join(STATE, 'preview-dependency-manifests.sha256');
@@ -82,7 +82,7 @@ export function recordMatches(record, proc, projectRoot = ROOT) {
   return ownedMetro(record, proc, projectRoot);
 }
 
-const RUNTIME_INPUT = /^(?:(?:package(?:-lock)?|npm-shrinkwrap|app|tsconfig(?:\.[^/]+)?|jsconfig)\.json|\.(?:npmrc|nvmrc|node-version|babelrc(?:\.[^/]+)?)|(?:app|metro|babel)\.config\.[^/]+|(?:\.devcontainer|patches|plugins)\/.+|scripts\/codespaces\/start-codespace-expo\.mjs|preview\/project\.json)$/u;
+const RUNTIME_INPUT = /^(?:(?:package(?:-lock)?|npm-shrinkwrap|app|tsconfig(?:\.[^/]+)?|jsconfig)\.json|\.(?:npmrc|nvmrc|node-version|babelrc(?:\.[^/]+)?)|(?:app|metro|babel)\.config\.[^/]+|(?:\.devcontainer|patches|plugins)\/.+|scripts\/codespaces\/start-codespace-expo\.mjs|config\/expo-project\.json)$/u;
 
 function gitOutput(root, ...args) {
   const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
@@ -308,7 +308,7 @@ function requireExpoAccount() {
     env: { ...process.env, EXPO_NO_TELEMETRY: '1' },
   });
   if (!validWhoami(result)) {
-    throw new Error('Expo CLI must be signed in as the owner configured in preview/project.json. Run npx expo login --no-browser in this Codespace, then retry. Never share credentials.');
+    throw new Error('Expo CLI must be signed in as the owner configured in config/expo-project.json. Run npx expo login --no-browser in this Codespace, then retry. Never share credentials.');
   }
 }
 

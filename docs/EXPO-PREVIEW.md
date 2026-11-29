@@ -1,10 +1,12 @@
 # Tanik preview from Codespaces
 
-This setup builds on TK-Money foundation PR #3. The app is **Tanik**, linked to the existing owner-provided Expo project `@tnyx-23/tanik`, ID `2c9820da-ab05-4bd0-9cf5-f6c646667cc5`. The owner corrected the previously recorded UUID on 2026-11-29. The public identifiers are recorded in `preview/project.json`; no new Expo project is created. The GitHub repository remains `im-tnyx/TK-Money`.
+This setup builds on TK-Money foundation PR #3. The app is **Tanik**, linked to the existing owner-provided Expo project `@tnyx-23/tanik`, ID `2c9820da-ab05-4bd0-9cf5-f6c646667cc5`. The owner corrected the previously recorded UUID on 2026-11-29. The public identifiers are recorded in `config/expo-project.json`; no new Expo project is created. The GitHub repository remains `im-tnyx/TK-Money`.
 
 ## Folder layout
 
 ```text
+config/
+  expo-project.json      # Shared Expo project identity and native app identifiers
 scripts/
   codespaces/            # Manual PR pull and managed Expo runner
   attribution-guard/     # Existing guard tooling
@@ -16,7 +18,7 @@ scripts/
   workflows/              # GitHub requires workflow entrypoints here
 ```
 
-Tasks, npm scripts, devcontainer startup and workflow references use the grouped paths.
+If an existing Codespace predates the project config move, fast-forward its clean checkout on the PR branch with `git pull --ff-only` before using the preview sync task. This updates the sync helper and project config together.
 
 ## Manual Codespace and Run Tasks
 
@@ -114,7 +116,7 @@ For docs/assets-only and deletion-only changes, the probe requires current app m
 **TANIK EAS PREVIEW** accepts `pr_number`, one of the four operations above, and `platform` (`android`, `ios`, `all`). Its internal EAS worker accepts owner-authored source-only PRs without a label and revalidates the exact head/base and required Draft state before publishing. It never auto-submits to stores.
 
 - Create Environment **tk-money-eas-preview-trusted**, restricted to exact `main`; add its own **EXPO_TOKEN** securely. It is not available to Codespaces jobs or dependency installation/export steps.
-- The owner approved **`com.tanik.tio`** for both `androidPackage` and `iosBundleIdentifier` in `preview/project.json` on 2026-11-29, after the authenticated build-history query returned `[]`. Verify/configure signing privately in EAS before an unattended build. iPhone internal builds need Apple signing and registered devices; `--freeze-credentials` prevents unattended credential creation. Choose `android` if only Android is configured. Checked-in IDs do not prove EAS signing, Apple registration or a completed native build.
+- The owner approved **`com.tanik.tio`** for both `androidPackage` and `iosBundleIdentifier` in `config/expo-project.json` on 2026-11-29, after the authenticated build-history query returned `[]`. Verify/configure signing privately in EAS before an unattended build. iPhone internal builds need Apple signing and registered devices; `--freeze-credentials` prevents unattended credential creation. Choose `android` if only Android is configured. Checked-in IDs do not prove EAS signing, Apple registration or a completed native build.
 - The sole EAS profile `preview` creates internal builds, Android APK, channel `tk-preview`. Configure that preview channel to route to branch `tk-preview`; never route production channels there. The publisher checks channel routing before OTA publication. OTA requires an installed compatible preview build; runtime compatibility uses native fingerprints. Native/dependency changes require a new reviewed build.
 - OTA is for an installed EAS preview app. **Expo Go live Fast Refresh is served by Metro**. Neither native builds nor OTA publication keep a Codespace alive.
 

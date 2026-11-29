@@ -104,7 +104,7 @@ async function main() {
   if (git('rev-parse', 'HEAD').trim() !== sha || git('status', '--porcelain=v1', '--untracked-files=normal').trim()) {
     throw Error('Codespace source moved or became dirty.');
   }
-  const expo = JSON.parse(readFileSync(ROOT + '/preview/project.json', 'utf8'));
+  const expo = JSON.parse(readFileSync(ROOT + '/config/expo-project.json', 'utf8'));
   if (expo.owner !== 'tnyx-23' || expo.slug !== 'tanik' ||
       expo.projectId !== PROJECT_ID) {
     throw Error('Expo project identity changed.');

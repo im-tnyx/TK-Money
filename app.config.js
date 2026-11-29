@@ -1,4 +1,4 @@
-const project = require('./preview/project.json');
+const project = require('./config/expo-project.json');
 
 module.exports = ({ config }) => {
   // Preserve the foundation until the existing project's public identity is supplied.

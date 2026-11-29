@@ -59,7 +59,7 @@ test('manual pull gives metadata, network fetch and managed sync separate bounde
     if (key === 'rev-parse HEAD') return base;
     if (key === 'rev-parse FETCH_HEAD^{commit}') return head;
     if (key === `show ${head}:package.json`) return JSON.stringify({ scripts: { mobile: 'expo start --tunnel --go' } });
-    if (key === `show ${head}:preview/project.json`) return JSON.stringify({ projectId: '2c9820da-ab05-4bd0-9cf5-f6c646667cc5' });
+    if (key === `show ${head}:config/expo-project.json`) return JSON.stringify({ projectId: '2c9820da-ab05-4bd0-9cf5-f6c646667cc5' });
     return '';
   });
   const sync = calls.find(c => c.args.includes('--sync-selected'));
@@ -74,7 +74,7 @@ test('manual pull gives metadata, network fetch and managed sync separate bounde
 });
 
 test('EAS locks project identity and fails builds without platform identifiers', () => {
-  const p = JSON.parse(readFileSync(new URL('../../preview/project.json', import.meta.url), 'utf8'));
+  const p = JSON.parse(readFileSync(new URL('../../config/expo-project.json', import.meta.url), 'utf8'));
   requireProject(p, 'publish_update', 'all');
   for (const platform of ['all', 'android', 'ios']) requireProject(p, 'publish_expo_go', platform);
   assert.throws(() => requireProject(p, 'unknown_operation', 'all'), /Invalid operation/);

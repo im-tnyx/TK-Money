@@ -55,7 +55,7 @@ export function publishPreview({ platform = 'all', check = false, inputDir, expe
   if (!['all', 'android', 'ios'].includes(platform)) {
     throw Error('Platform must be all, android or ios.');
   }
-  const project = JSON.parse(readFileSync(join(root, 'preview/project.json'), 'utf8'));
+  const project = JSON.parse(readFileSync(join(root, 'config/expo-project.json'), 'utf8'));
   requireProject(project, 'publish_expo_go', platform);
   const head = check ? undefined : verifySource(expectedHead);
   const env = { ...process.env, TANIK_EXPO_GO_PREVIEW: '1', EXPO_NO_TELEMETRY: '1', CI: 'false' };

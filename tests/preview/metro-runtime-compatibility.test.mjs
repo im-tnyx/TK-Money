@@ -47,6 +47,14 @@ test('compatible consecutive UI revisions preserve the managed process and tunne
   write('package-lock.json', '{"lockfileVersion":3}');
   assert.equal(compatibleRuntime(process, runtimeFingerprint(commit('Dependency update'), root)), false);
   write('package-lock.json', '{}');
+  mkdirSync(join(root, 'config'));
+  write('config/expo-project.json', '{}');
+  const configured = runtimeFingerprint(commit('Add Expo project config'), root);
+  assert.equal(compatibleRuntime(process, configured), false);
+  write('config/expo-project.json', '{"slug":"updated"}');
+  const updated = commit('Change Expo project identity');
+  assert.notEqual(runtimeFingerprint(updated, root), configured);
+  rmSync(join(root, 'config/expo-project.json'));
   write('metro.config.mjs', 'export default { resetCache: true };');
   assert.equal(compatibleRuntime(process, runtimeFingerprint(commit('Metro config update'), root)), false);
   assert.equal(compatibleRuntime({ pid: 321 }, process.runtimeFingerprint), false);
