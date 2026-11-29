@@ -11,7 +11,7 @@ Project: `@tnyx-23/tanik`, ID `2c9820da-ab05-4bd0-9cf5-f6c646667cc5`.
 | Native Android package / iOS bundle identifier | Owner selected `com.tanik.tio` for both; recorded in `preview/project.json` |
 | EAS signing | Owner configured Android cloud keystore; submission used remote credentials with `--freeze-credentials`. iOS signing remains unverified |
 | Expo Go iPhone launch | Owner reported working; separate from installed native app acceptance |
-| Android APK installation and Codespace-off launch | Owner explicitly confirmed installation and launch from Tanik icon with Codespace stopped; physical test owner-reported |
+| Android APK installation and Codespace-off launch | Unverified: earlier inference was withdrawn after owner clarified the launch/reopen result concerned iPhone Expo Go |
 | Android same-installed-app OTA | Visible home-title update prepared; publication and receipt pending |
 | Registered iPhone IPA installation, Codespace-off launch and OTA | Pending |
 
@@ -42,14 +42,14 @@ Verify the displayed application ID is `com.tanik.tio` and complete the private 
 
 | Platform | PR / build commit | Build ID / final status | Codespace-off launch | OTA commit / update ID / runtime | Same installed app verified |
 | --- | --- | --- | --- | --- | --- |
-| Android | PR #4 / `b474766617837f5ffec5629b6f7bdb9e8fdbb987` | `fa968109-10e1-4aa8-977e-6546cdc1222c`; final server status query pending | Owner confirmed passed | Pending | Pending OTA |
+| Android | PR #4 / `b474766617837f5ffec5629b6f7bdb9e8fdbb987` | `fa968109-10e1-4aa8-977e-6546cdc1222c`; last supplied status `IN_PROGRESS` | Unverified after iPhone clarification | No native OTA published; preflight stopped | Pending |
 | iPhone | Pending | Pending | Pending | Pending | Pending |
 
 Record only public technical identifiers and synthetic UI evidence. A green Action, a finished server build or the Expo Go Projects card alone does not complete this acceptance.
 
 ## First Android OTA target
 
-The authenticated build metadata supplied by the owner verified Android, `com.tanik.tio` and exact commit `b474766617837f5ffec5629b6f7bdb9e8fdbb987`. Its last supplied status was `IN_PROGRESS`; subsequently the owner confirmed APK installation and launch with Codespace stopped. Final server status has not been independently re-queried here. [Build dashboard](https://expo.dev/accounts/tnyx-23/projects/tanik/builds/fa968109-10e1-4aa8-977e-6546cdc1222c).
+The authenticated build metadata supplied by the owner verified Android, `com.tanik.tio` and exact commit `b474766617837f5ffec5629b6f7bdb9e8fdbb987`. A subsequent pre-publication query still returned `IN_PROGRESS`, with matching runtime `c525c0bac1ec85843f010cc719d56dceb1fb7da9`; the guard stopped before native OTA publication. The owner then clarified the reported working/reopening app was iPhone Expo Go. Earlier Android installed-APK acceptance is withdrawn. Final server completion and native installation/launch remain unverified. [Build dashboard](https://expo.dev/accounts/tnyx-23/projects/tanik/builds/fa968109-10e1-4aa8-977e-6546cdc1222c).
 
 For a visible source-only OTA check, the home screen changes from a blank themed canvas to a persistent centered **Tanik** title using the existing themed `AppTitle` component. Splash timing, colors, typography, native inputs and dependencies remain unchanged. The app now has a visible home identity; receipt of this title on the same installed APK is the pending OTA evidence. Runtime comparison and publication source commit are recorded in PR #4.
 

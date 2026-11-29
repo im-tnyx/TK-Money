@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Android signing/build/installed launch owner-confirmed; OTA and iPhone acceptance pending |
+| Status | Superseded by iPhone Expo Go card diagnosis; native installed-app acceptance unverified |
 | Objective | Correct platform evidence and manual sync limits, distinguish queued native builds, and repair the invalid container image reference |
 | Implementation owner | Codex |
 | Approval evidence | Owner said "go" to the three proposed improvements, then supplied recovery-mode output while requesting existing build-history inspection |
@@ -33,7 +33,7 @@
 
 ## Handoff
 
-Codex retains implementation ownership. Publish the tested home-title OTA source and owner-side acceptance evidence to the existing PR, then have the authenticated owner publish the first Android OTA after channel/runtime checks and verify it on the same installed APK. Merge/bypass and live Action execution remain pending; owner CLI acceptance does not establish Action-path acceptance.
+Codex retains implementation ownership. Continue with [iPhone Projects-card reopening](2026-11-29-iphone-project-card-reopen.md). Native installed-app/OTA acceptance must be re-established after the clarification below; merge/bypass and live Action execution remain pending.
 
 ## Owner-approved native identifiers and recovery evidence
 
@@ -43,10 +43,14 @@ Codex retains implementation ownership. Publish the tested home-title OTA source
 - Adapt existing missing-identifier regression fixtures to unset each identifier explicitly, retaining the fail-closed build gate. Verify native identifiers through the actual Expo config resolver in both native fingerprint mode and Expo Go SDK mode. Validation and exact published SHA/tree are recorded in PR #4.
 - Validation of this identifier change: all 97 preview tests, TypeScript, both actual Expo config resolutions, 8 relative documentation links and whitespace checks pass under Linux Node 24.22.3/npm 11.19.1. Self-review only; no independent approval or native device acceptance is claimed.
 
-## Android installed-app launch and visible OTA source
+## Android launch inference (withdrawn) and visible OTA source
 
 - Base head `b474766617837f5ffec5629b6f7bdb9e8fdbb987`; implementation owner Codex. The owner's original "go" included a visible source-only UI change for same-installed-app OTA proof. This extends allowed writes to `src/features/home/home-screen.tsx` and the acceptance/task records, without changing native configuration, dependencies, finance or routing.
 - Owner supplied successful cloud-keystore creation and first Android submission. Build `fa968109-10e1-4aa8-977e-6546cdc1222c` metadata verified Android, `com.tanik.tio` and exact source `b474766617837f5ffec5629b6f7bdb9e8fdbb987`. Last supplied server status was `IN_PROGRESS`; after installation the owner explicitly answered "yes" to launch from the Tanik icon with Codespace stopped. Record physical launch as owner-reported, without inventing a later server query.
 - Change only the blank home canvas into a centered `Tanik` title using the existing `AppTitle` and theme colors. This is the visible OTA target; splash already showed the same title transiently, so acceptance requires the persistent home title. No new UI test is needed for this simple reversible presentation change; validate TypeScript, existing theme behavior, Android/iOS bundles and unchanged Android runtime fingerprint against the built source.
 - Native OTA publication remains an explicit authenticated owner CLI step until the reviewed setup is merged. Verify preview-channel isolation first and preserve native runtime; do not use the separate Expo Go SDK-runtime publication command. Actual update/group ID, source commit, runtime and owner confirmation remain pending.
 - OTA-source validation: TypeScript, all 4 existing theme tests, Android/iOS native-mode exports, export containment, relative documentation links and whitespace checks pass. Android runtime from both built source and this UI change is `c525c0bac1ec85843f010cc719d56dceb1fb7da9`. This proves local source compatibility; compare it with EAS build `runtime.version` before publication. Before/after source comparison confirms only home content/alignment changes, reusing existing themed typography/colors. Physical before/after screen comparison remains owner-side.
+
+## Acceptance correction after iPhone clarification
+
+The owner clarified the working History launch and failing bright Projects card were on **iPhone Expo Go**. The earlier Android installed-APK launch inference is withdrawn; it is not acceptance evidence. Native pre-publication query still showed Android build `IN_PROGRESS` with the expected runtime and stopped before any OTA write. Android final completion/installation/launch, native OTA receipt and iPhone native acceptance remain pending. Authenticated branch inventory confirmed the iPhone card selects empty `tk-preview` before the compatible iOS `expo-go-preview` branch; that repair is now the active task.
