@@ -2,12 +2,12 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Ready for review |
+| Status | Reconciled; merge and activation gated |
 | Objective | Manual PR pull/runner tasks, Android/iOS Expo Go live preview, trusted PR auto-sync, internal EAS builds and OTA |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested reference audits, selected PR #3 reuse and Live + build + OTA, then instructed “Start kare” |
-| Branch / base SHA | `feat/codespaces-expo-preview` / `370365b838484749588bac98c3e58861ce44fe02` (foundation PR #3) |
-| PR | [Draft PR #4](https://github.com/im-tnyx/TK-Money/pull/4), stacked on foundation PR #3 |
+| Branch / base SHA | `feat/codespaces-expo-preview` / `8af594934c0763e379583828a8dc086f35730c3a` (`main`) |
+| PR | [Draft PR #4](https://github.com/im-tnyx/TK-Money/pull/4), retarget to `main` |
 
 ## Required context
 
@@ -39,3 +39,15 @@
 - Validation: all 81 preview tests and Actionlint pass after moving the scripts. Check streamed-program preparation and new paths before publishing to the same Draft PR #4 through im-tnyx.
 
 Local validation is complete. The initial GitHub upload was declined; the owner subsequently specified that all work must use the im-tnyx account. Implementation was published through that exact connection as Draft PR #4 against feat/expo-foundation. Foundation PR #3 remains untouched. After separate review/merges, configure the dedicated Codespace and Environments, provide approved native identifiers, and perform live device/build acceptance.
+
+
+## Main reconciliation — 2026-11-29
+
+- Owner requested resolving PR #4 against latest main, retargeting it, rerunning tests/checks/review, then activating Codespaces/Expo after merge approval. Codex remains implementation owner. Initial head: `22e62a223d009d6df63a82a9155258789de0685f`; main: `8af594934c0763e379583828a8dc086f35730c3a`. Preserve both histories with a merge commit, without force-pushing.
+- Six conflicts resolved: retain main's foundation evidence, iPhone sign-in guidance, base-edit CI trigger and explicit Android/iOS exports; retain preview scripts, expo-updates and its existing lockfile. Refresh current-task and preview documentation. App screens, theme and finance behavior match main.
+- Linux Node 24.22.3/npm 11.19.1: locked installs, 81 preview tests, 4 theme tests, TypeScript, offline Expo dependency compatibility, explicit Android/iOS exports, OTA bundle containment, 501 attribution fixtures, 18 integrity fixtures, Actionlint 1.7.7 (ShellCheck disabled), and whitespace checks passed. EAS CLI reports 27.4.1. Final commit SHA and remote CI outcomes are recorded in PR #4 because this brief is part of that commit.
+- Security self-review covered immutable selection, main-owned privileged workflows, credential separation, ownership/locking, source probes and EAS publication gates. App audit reports 25 moderate package entries propagated from one minimatch advisory GHSA-g3hv-75wg-m249, no high/critical findings. The existing foundation disposition remains relevant: fingerprint uses default optimization level 1; vulnerable preprocessing requires >=2. EAS tooling audit reports two low package entries from jsdiff GHSA-73rr-hh4g-fpgx; inspected EAS fingerprint use calls diffLines, not affected parsePatch/applyPatch. Neither graph is claimed vulnerability-free; retain pinned graphs and monitor compatible upstream fixes. Owner risk disposition remains pending.
+- Active rulesets 28285552 and 28328823 require App 5032971's attribution and integrity checks. Main protection has no bypass; integrity has an admin PR-only bypass. Workflow additions intentionally trigger integrity; no guard weakening, protection changes or bypass performed. Mobile and fixture workflows are validation evidence but are not listed as required status checks in these rulesets.
+- Review type: Codex self-review, not independent approval. Formal author self-approval is unavailable through the same im-tnyx connection. No prior review threads existed at the start. Physical Android/iOS launch, Fast Refresh, live Codespace/Expo authentication, EAS signing and OTA delivery remain unverified.
+- Owner supplied Codespace `studious-system-q7wgpqqg9rwp3rqp` and reported Expo Go login. Its repository, immutable ID, preview-only display name and CLI account still need verification before automation. PR #4 contains tooling changes and is intentionally ineligible for the privileged source-only auto-sync workflow.
+- Next action: inspect exact-head GitHub checks/reviews, resolve merge gates with action-specific owner authorization, then verify the supplied Codespace and activate the approved Expo Go flow. No merge or live activation is claimed.

@@ -20,7 +20,7 @@ Tasks, npm scripts, devcontainer startup and workflow references use the grouped
 
 ## Manual Codespace and Run Tasks
 
-1. Create a Codespace on the branch containing this setup and the app. Before merge, use this setup's branch; `main` currently has no app. Node 24, Python 3, Git, GitHub CLI and `flock` are needed. The devcontainer installs the committed npm lock and provides SSHD.
+1. Create a Codespace on the branch containing this setup and the app. Before this setup merges, use `feat/codespaces-expo-preview`; `main` already contains the app foundation. Node 24, Python 3, Git, GitHub CLI and `flock` are needed. The devcontainer installs the committed npm lock and provides SSHD.
 2. In its private terminal run `npx expo login --no-browser`, then `npx expo whoami`; require `tnyx-23`. The initial automatic startup can fail before login; rerun Start afterward.
 3. Open **Terminal → Run Task → Start Expo Runner**. It starts one managed `expo start --tunnel --go` server. **Expo Runner Status**, **Restart Expo Runner** and **Stop Expo Runner** control only the verified project-owned process. A foreign listener or uncertain PID stops recovery rather than killing another process.
 4. On Android and iPhone install SDK-58-compatible Expo Go and sign in as `tnyx-23`. Open Tanik in Development Servers, or use the current deep link/QR privately from the Expo session. A grey Projects card is not proof that a live server exists. Opening the phone app does not wake a stopped Codespace.
@@ -51,7 +51,7 @@ The push signal has no checkout or secrets. A read-only eligibility job verifies
 
 ## Validation and rollback
 
-Run `npm ci`, `npm run typecheck`, `npm run test:theme`, `npm run preview:test`, `npx expo install --check`, and `npx expo export --platform all`. Tests include wrong-account rejection, stale/foreign PRs, moved SHA, immutable scope, foreign ports, PID reuse, lifecycle locking and platform source maps. CI also validates the selected EAS source without publishing credentials.
+Run `npm ci`, `npm run typecheck`, `npm run test:theme`, `npm run preview:test`, `npx expo install --check`, and `npx expo export --platform android --platform ios`. Tests include wrong-account rejection, stale/foreign PRs, moved SHA, immutable scope, foreign ports, PID reuse, lifecycle locking and platform source maps. CI also validates the selected EAS source without publishing credentials.
 
 Real Codespace image startup, Expo login, Android/iPhone launch, Fast Refresh, stop/resume, EAS signing, build completion/install and OTA receipt need live acceptance. Source checks do not imply these passed. Public Expo identity is owner-supplied, not independently authenticated with Expo here.
 

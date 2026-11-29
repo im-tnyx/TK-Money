@@ -2,6 +2,7 @@ name: Expo mobile checks
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     branches: [main]
   push:
     branches: [main]
@@ -12,6 +13,10 @@ permissions:
 jobs:
   validate:
     name: TypeScript and mobile bundles
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action != 'edited' ||
+      github.event.changes.base != null
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -46,4 +51,4 @@ jobs:
         run: npm run preview:test
 
       - name: Bundle Android and iOS
-        run: npx --no-install expo export --platform all
+        run: npx --no-install expo export --platform android --platform ios
