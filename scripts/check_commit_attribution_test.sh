@@ -1039,6 +1039,40 @@ run_case pass "indented human co-author bare mailbox is retained" \
   "$(printf 'feat: x\n\nCo-Authored-By: Jane Developer\n human@example.invalid')"
 run_case fail "indented automation bare mailbox is retained" \
   "$(printf 'feat: x\n\nCo-Authored-By: Sample Contributor\n cursoragent@cursor.com')"
+run_case fail "double-quoted structured AI display name is recognized" \
+  "$(printf 'feat: x\n\nCo-Authored-By: "Claude Code" <bot@example.invalid>')"
+run_case fail "whole quoted free-form model name is recognized" \
+  "$(printf 'feat: x\n\nGenerated with "Claude Code"')"
+run_case pass "quotes within a human display name remain part of the name" \
+  "$(printf 'feat: x\n\nCo-Authored-By: Jane "Claude Code" Developer <human@example.invalid>')"
+run_case pass "quoted model followed by a sentence stays documentation" \
+  "$(printf 'docs: x\n\nGenerated with "Claude Code"\n is the footer we removed.')"
+run_case fail "complete Claude Code alias survives unrelated indented details" \
+  "$(printf 'feat: x\n\nGenerated with Claude Code\n Verified locally')"
+run_case fail "complete Codex alias survives unrelated indented details" \
+  "$(printf 'feat: x\n\nGenerated-with: Codex\n Verified locally')"
+run_case pass "human name can still wrap across two lines" \
+  "$(printf 'feat: x\n\nGenerated with Gemini\n Patel')"
+run_case fail "emphasized structured field with its colon inside the emphasis is recognized" \
+  "$(printf 'feat: x\n\n**Co-Authored-By:** Claude Code <bot@example.invalid>')"
+run_case fail "emphasized structured field in a Markdown list can place its colon outside the emphasis" \
+  "$(printf 'feat: x\n\n- __Co-Authored-By__: Claude Code <bot@example.invalid>')"
+run_case pass "emphasized structured human credit remains allowed" \
+  "$(printf 'feat: x\n\n- **Co-Authored-By:** Claude Dupont <human@example.invalid>')"
+run_case pass "mismatched field emphasis does not turn documentation into a structured credit" \
+  "$(printf 'docs: x\n\n**Co-Authored-By:_ Claude Code <bot@example.invalid>')"
+run_case fail "AI-assisted by recognizes a model credit" \
+  "$(printf 'feat: x\n\nAI-assisted by Claude Code')"
+run_case fail "AI assisted by recognizes an exact Codex credit" \
+  "$(printf 'feat: x\n\nAI assisted by Codex')"
+run_case pass "AI-assisted by prose can describe a removed footer" \
+  "$(printf 'docs: x\n\nAI-assisted by Claude Code is the footer we removed.')"
+run_identity_case pass "human Git author and committer may use the Gemini mononym" \
+  "feat: clean" "Gemini" "human@example.invalid" "Gemini" "another@example.invalid"
+run_identity_case fail "Gemini with a known automation mailbox is still prohibited in Git metadata" \
+  "feat: clean" "Gemini" "cursoragent@cursor.com" "Jane Developer" "human@example.invalid"
+run_case fail "explicit Gemini model credit in a message remains prohibited" \
+  "$(printf 'feat: x\n\nGenerated with Gemini')"
 run_identity_case fail "Git author metadata recognizes Codex CLI" \
   "feat: clean" "Codex CLI" "bot@example.invalid" "Jane Developer" "jane@example.invalid"
 run_case fail "human name after a semicolon retains the preceding model credit" \

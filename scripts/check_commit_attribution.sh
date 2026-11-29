@@ -195,12 +195,15 @@ split_markdown_link() {
 normalize_credit_name() {
   local name="$1" inner link_remainder
   local code_span_regex='^(`+)([^`]+)(`+)$'
+  local double_quoted_name_regex='^"(.+)"$'
+  local single_quoted_name_regex="^'(.+)'\$"
   name="$(printf '%s' "$name" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:].!?;,]*$//')"
   while :; do
     if [[ "$name" =~ ^\*\*(.+)\*\*$ ]] ||
        [[ "$name" =~ ^__(.+)__$ ]] ||
        [[ "$name" =~ ^\*(.+)\*$ ]] ||
-       [[ "$name" =~ ^_(.+)_$ ]]; then
+       [[ "$name" =~ ^_(.+)_$ ]] ||
+       [[ "$name" =~ $double_quoted_name_regex || "$name" =~ $single_quoted_name_regex ]]; then
       inner="${BASH_REMATCH[1]}"
     elif [[ "$name" =~ $code_span_regex && "${BASH_REMATCH[1]}" == "${BASH_REMATCH[3]}" ]]; then
       inner="${BASH_REMATCH[2]}"
@@ -216,7 +219,7 @@ normalize_credit_name() {
 # is not an AI identity; a known bot mailbox at that domain is.
 is_prohibited_identity() {
   local email_lc domain
-  if is_explicit_ai_name "$1"; then
+  if is_explicit_ai_name "$1" "${3:-}"; then
     return 0
   fi
 
@@ -236,9 +239,15 @@ is_prohibited_identity() {
 is_explicit_ai_name() {
   local value_lc
   value_lc="$(to_lower "$(normalize_credit_name "$1")")"
-  # A completed version or role ends a folded credit. Bare provider names
-  # can also be the first part of a wrapped human name.
+  # A human can have this mononym. Still check the mailbox in metadata.
+  if [[ "${2:-}" == metadata && "$value_lc" == gemini ]]; then return 1; fi
+
+  # An unambiguous alias, version, or role ends a folded credit. Bare
+  # provider names can also be the first part of a wrapped human name.
   if [[ "${2:-}" == complete ]]; then
+    case "$value_lc" in
+      "claude code"|codex|"openai codex"|chatgpt|"github copilot") return 0 ;;
+    esac
     if is_versioned_ai_name "$value_lc"; then
       return 0
     fi
@@ -424,7 +433,8 @@ classify_credit_list() {
 
 is_complete_credit_before_continuation() {
   local value="$1" continuation="$2" mode="$3" name email normalized_name
-  if is_explicit_ai_name "$value" complete; then
+  if [[ ! "$continuation" =~ $credit_prose_continuation_regex ]] &&
+     is_explicit_ai_name "$value" complete; then
     return 0
   fi
   if split_credit_identity "$value" "$mode" name email; then
@@ -451,6 +461,21 @@ split_blockquote_line() {
   content_out="$raw_line"
 }
 
+normalize_emphasized_credit_field() {
+  local -n field_line="$1" lower_field_line="$2"
+  local key value lower_value colon
+  if [[ "$lower_field_line" =~ $emphasized_credit_field_regex &&
+        "${BASH_REMATCH[3]}" == "${BASH_REMATCH[6]}" ]]; then
+    colon="${BASH_REMATCH[5]}${BASH_REMATCH[7]}"
+    [[ "$colon" == *:* && "$colon" != *:*:* ]] || return 0
+    key="${BASH_REMATCH[4]}"
+    lower_value="${BASH_REMATCH[8]}"
+    value="${field_line:${#lower_field_line}-${#lower_value}}"
+    field_line="$key: $value"
+    lower_field_line="$key: $lower_value"
+  fi
+}
+
 if ! commit_list="$(git rev-list --reverse "${base_sha}..${head_sha}")"; then
   echo "check_commit_attribution: cannot enumerate commits in the requested range." >&2
   exit 2
@@ -463,7 +488,10 @@ task_list_prefix_regex="^[[:space:]]*$markdown_list_marker_regex[[:blank:]]+\[[ 
 credit_list_conjunction='[aA][nN][dD]'
 credit_list_separator_regex="^([,;][[:blank:]]*(${credit_list_conjunction}[[:blank:]]+)?|[[:blank:]]+(${credit_list_conjunction}|&|[+])[[:blank:]]+)"
 credit_list_trailing_separator_regex="([,;]|[[:blank:]](${credit_list_conjunction}|&|[+]))[[:blank:]]*\$"
-credit_field_regex="^[[:space:]]*(${markdown_list_marker_regex}[[:blank:]]+)?(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|generated-using|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)[[:space:]]*:[[:space:]]*(.*)$"
+credit_key_regex='(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|generated-using|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)'
+markdown_emphasis_regex='(\*\*|__|\*|_)'
+credit_field_regex="^[[:space:]]*(${markdown_list_marker_regex}[[:blank:]]+)?${credit_key_regex}[[:space:]]*:[[:space:]]*(.*)$"
+emphasized_credit_field_regex="^[[:space:]]*(${markdown_list_marker_regex}[[:blank:]]+)?${markdown_emphasis_regex}${credit_key_regex}([[:blank:]]*:?[[:blank:]]*)${markdown_emphasis_regex}([[:blank:]]*:?[[:blank:]]*)(.*)$"
 credit_mailbox_regex='<([^<>[:space:]]+@[^<>[:space:]]+)>'
 bare_credit_address_regex='([[:alnum:]._%+-]+@[[:alnum:]]([[:alnum:].-]*[[:alnum:]])?)'
 unlinked_credit_mailbox_regex="^([^<>]+)(${credit_mailbox_regex}.*)\$"
@@ -480,7 +508,7 @@ credit_note_sentence_regex="[[:blank:]]+${credit_sentence_verb_regex}[[:blank:]]
 credit_prose_continuation_regex="^${credit_sentence_verb_regex}[[:blank:]]+"
 bare_ai_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]*$'
 ai_development_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]+development[[:space:].!]*$'
-free_form_credit_regex='^[^[:alnum:]]*(generated[[:space:]]+(with|by|using)|assisted[[:space:]]+by|ai[[:space:]-]*assisted([[:space:]]+with)?)([[:space:]:-]+|$)'
+free_form_credit_regex='^[^[:alnum:]]*(generated[[:space:]]+(with|by|using)|assisted[[:space:]]+by|ai[[:space:]-]*assisted([[:space:]]+(with|by))?)([[:space:]:-]+|$)'
 
 if [ -n "$commit_list" ]; then
   while IFS= read -r sha; do
@@ -503,11 +531,11 @@ if [ -n "$commit_list" ]; then
       echo "check_commit_attribution: error: unexpected commit identity format for ${sha}." >&2
       exit 2
     fi
-    if is_prohibited_identity "${identity_parts[0]}" "${identity_parts[1]}"; then
+    if is_prohibited_identity "${identity_parts[0]}" "${identity_parts[1]}" metadata; then
       found_violation=1
       echo "PROHIBITED AI AUTHOR: commit ${sha}"
     fi
-    if is_prohibited_identity "${identity_parts[2]}" "${identity_parts[3]}"; then
+    if is_prohibited_identity "${identity_parts[2]}" "${identity_parts[3]}" metadata; then
       found_violation=1
       echo "PROHIBITED AI COMMITTER: commit ${sha}"
     fi
@@ -528,6 +556,7 @@ if [ -n "$commit_list" ]; then
         line="${line:${#BASH_REMATCH[0]}}"
         lc_line="${lc_line:${#BASH_REMATCH[0]}}"
       fi
+      normalize_emphasized_credit_field line lc_line
       full_key=""
       if [[ "$lc_line" =~ $credit_field_regex ]]; then
         full_key="${BASH_REMATCH[3]}"
@@ -554,6 +583,7 @@ if [ -n "$commit_list" ]; then
         fi
         continuation_text="${BASH_REMATCH[1]}"
         continuation="$(to_lower "$continuation_text")"
+        normalize_emphasized_credit_field continuation_text continuation
         if [[ "$continuation" =~ ^$markdown_list_marker_regex([[:blank:]]|$) ||
               "$continuation" =~ $credit_field_regex ||
               "$continuation" =~ $bare_ai_credit_regex ||
