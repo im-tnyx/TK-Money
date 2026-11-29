@@ -1,6 +1,6 @@
 # Tanik preview from Codespaces
 
-This setup builds on TK-Money foundation PR #3. The app is **Tanik**, linked to the existing owner-provided Expo project `@tnyx-23/tanik`, ID `2c9820da-ab05-4bd8-9cf5-f6c646667cc5`. The public identifiers are recorded in `preview/project.json`; no new Expo project is created. The GitHub repository remains `im-tnyx/TK-Money`.
+This setup builds on TK-Money foundation PR #3. The app is **Tanik**, linked to the existing owner-provided Expo project `@tnyx-23/tanik`, ID `2c9820da-ab05-4bd0-9cf5-f6c646667cc5`. The owner corrected the previously recorded UUID on 2026-11-29. The public identifiers are recorded in `preview/project.json`; no new Expo project is created. The GitHub repository remains `im-tnyx/TK-Money`.
 
 ## Folder layout
 
@@ -27,6 +27,8 @@ Tasks, npm scripts, devcontainer startup and workflow references use the grouped
 5. Use **Pull Latest PR**, enter the open owner-authored TK-Money PR number. An editing checkout must already be on that PR's branch; a clean detached preview checkout can select another PR. The task refuses dirty work, another editing branch, a divergent branch, wrong origin, stale fetch or a target lacking preview tooling. It fetches the exact PR SHA and synchronizes under the Metro lifecycle lock. Matching UI changes reuse Metro; changed runtime inputs install locked dependencies and restart the verified owned process.
 
 Keep the Codespace running while using Expo Go. Compute/storage billing applies; stop it when finished. Logs at `~/.cache/tk-money-expo-preview/metro.log` may contain signed tunnel links: inspect privately. Metro ports 8081–8085 are private and not automatically forwarded. Use synthetic data only.
+
+Project linking and a healthy Metro probe do not prove that the iPhone can open the app or that the grey Expo Go Projects card has a compatible launch target. For an authenticated project lookup, use the pinned CLI after installing its lockfile: `npm ci --prefix .github/preview-eas-cli`, then `.github/preview-eas-cli/node_modules/.bin/eas project:info`. Verify the existing account/project and ID above; do not initialize another project. Use the live Development Server/current QR for Metro. The EAS pipeline below publishes fingerprint-runtime updates for matching installed EAS builds; these are not an Expo Go Projects-card activation mechanism. See [Expo Update compatibility](https://docs.expo.dev/build/updates/#previewing-updates-in-development-builds).
 
 Failed startup cleans up only the verified managed process and record. If Metro exits later and leaves a stale record, use **Restart Expo Runner** or **Stop Expo Runner**: these clear it only after rechecking that its process group and port are free. Reused PIDs, foreign listeners and changed records still stop recovery.
 

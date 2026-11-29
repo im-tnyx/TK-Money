@@ -31,7 +31,7 @@ export function pullLatestPR(number, run = execFileSync) {
   const targetPackage = JSON.parse(git('show', target + ':package.json'));
   const targetProject = JSON.parse(git('show', target + ':preview/project.json'));
   git('cat-file', '-e', target + ':scripts/codespaces/start-codespace-expo.mjs');
-  if (targetPackage.scripts?.mobile !== 'expo start --tunnel --go' || targetProject.projectId !== '2c9820da-ab05-4bd8-9cf5-f6c646667cc5') throw Error('Selected PR lacks compatible Tanik preview tooling.');
+  if (targetPackage.scripts?.mobile !== 'expo start --tunnel --go' || targetProject.projectId !== '2c9820da-ab05-4bd0-9cf5-f6c646667cc5') throw Error('Selected PR lacks compatible Tanik preview tooling.');
   if (branch) git('merge-base', '--is-ancestor', before, target);
   if (git('rev-parse', 'HEAD') !== before || git('status', '--porcelain=v1', '--untracked-files=normal')) throw Error('Checkout changed during fetch.');
   command('node', ['scripts/codespaces/start-codespace-expo.mjs', '--preflight']);

@@ -115,7 +115,7 @@ test('Expo config binds only the owner-provided Tanik project', async () => {
   assert.equal(expo.name, 'Tanik');
   assert.equal(expo.slug, 'tanik');
   assert.equal(expo.owner, 'tnyx-23');
-  assert.equal(expo.extra.eas.projectId, '2c9820da-ab05-4bd8-9cf5-f6c646667cc5');
-  assert.equal(expo.updates.url, 'https://u.expo.dev/2c9820da-ab05-4bd8-9cf5-f6c646667cc5');
+  assert.equal(expo.extra.eas.projectId, '2c9820da-ab05-4bd0-9cf5-f6c646667cc5');
+  assert.equal(expo.updates.url, 'https://u.expo.dev/2c9820da-ab05-4bd0-9cf5-f6c646667cc5');
   assert.deepEqual(expo.runtimeVersion, { policy: 'fingerprint' });
 });

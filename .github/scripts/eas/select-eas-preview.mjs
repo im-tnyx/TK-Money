@@ -20,7 +20,7 @@ export function selectEasPreview(number, api, expectedHead, expectedBase) {
 }
 
 export function requireProject(project, operation, platform) {
-  if (project.owner !== 'tnyx-23' || project.slug !== 'tanik' || project.projectId !== '2c9820da-ab05-4bd8-9cf5-f6c646667cc5') throw Error('Unexpected Tanik Expo identity.');
+  if (project.owner !== 'tnyx-23' || project.slug !== 'tanik' || project.projectId !== '2c9820da-ab05-4bd0-9cf5-f6c646667cc5') throw Error('Unexpected Tanik Expo identity.');
   if (!['build_preview', 'publish_update'].includes(operation) || !['all', 'android', 'ios'].includes(platform)) throw Error('Invalid operation or platform.');
   if (operation === 'build_preview') {
     if (['all', 'android'].includes(platform) && !/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/.test(project.androidPackage || '')) throw Error('Configure the existing approved Android package in preview/project.json before building.');

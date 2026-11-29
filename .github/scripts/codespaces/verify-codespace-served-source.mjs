@@ -8,7 +8,7 @@ import { requirePreviewListener } from './preflight-pr-codespaces-preview.mjs';
 const ROOT = '/workspaces/TK-Money';
 const LIMIT = 96 * 1024 * 1024;
 const MODULE = /^src\/(?:[^/\x00-\x1f]+\/)*[^/\x00-\x1f]+\.(?:[cm]?js|jsx|ts|tsx|json)$/u;
-const PROJECT_ID = '2c9820da-ab05-4bd8-9cf5-f6c646667cc5';
+const PROJECT_ID = '2c9820da-ab05-4bd0-9cf5-f6c646667cc5';
 const [sha, platform, mergeBase] = process.argv.slice(3);
 
 export function verifySourceMap(map, tracked, affected) {
