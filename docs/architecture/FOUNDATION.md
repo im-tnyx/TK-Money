@@ -1,0 +1,17 @@
+# Expo foundation boundaries
+
+TK Money uses Expo Router with routes under `src/app/`. The package entry is `expo-router/entry`, and there is no root-level `app/` directory. Routes compose screens and navigation. The first route displays the TK Money title.
+
+`src/platform/` owns adapters to device APIs. `system-status-bar.tsx` is the first adapter and is used by the root layout. Future file sharing, export, notifications, and other native capabilities belong here when implemented and verified on Android, iOS, and the supported Expo Go version. Local financial persistence belongs behind `src/data/sqlite/`, rather than in a second platform storage wrapper.
+
+The current foundation has no finance or persistence implementation. Build the next slices when their contracts are approved and tested:
+
+| Milestone | Modules and boundary |
+| --- | --- |
+| 02 · Core ledger | `src/domain/money/` for integer minor units, currency precision, and rounding; `src/domain/ledger/` for posted entries, derived balances, and transfer invariants; `src/data/sqlite/` for migrations and atomic writes; `src/features/accounts/` and `src/features/transactions/` for screens and actions. |
+| 03 · Spending insights | `src/domain/budgets/` and `src/domain/reports/` for budget totals and cash-flow math; corresponding feature modules for UI and actions. |
+| 04 · Loan planning | `src/domain/loans/` for EMI schedules and prepayment simulations; `src/features/loans/` for UI and actions. |
+
+Domain finance code is pure TypeScript and runs in Node tests without React Native. Features orchestrate actions using domain contracts and storage interfaces. SQLite implements transaction-safe persistence. A same-currency transfer must write both entries atomically and retain posted entry history. Financial records stay on-device for approved offline flows.
+
+Add preferences, FX data, device capabilities, and security-sensitive flows only with the relevant approved data, privacy, and recovery decisions. Keep product and design documents alongside the decisions they describe. See [repository instructions](../../AGENTS.md) and [finance rules](../../.ai/core/finance.md).

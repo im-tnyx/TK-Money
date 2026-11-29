@@ -3,7 +3,13 @@
     "name": "TK Money",
     "slug": "tk-money",
     "version": "0.1.0",
-    "platforms": ["ios", "android"],
-    "userInterfaceStyle": "light"
+    "platforms": [
+      "ios",
+      "android"
+    ],
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-router"
+    ]
   }
 }

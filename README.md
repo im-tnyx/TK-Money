@@ -17,7 +17,7 @@
 </p>
 
 > [!NOTE]
-> **Project status · Expo foundation.** The repository contains a minimal Expo app with a TK Money title screen. Android and iOS device verification is pending. The features and architecture below describe the intended app.
+> **Project status · Expo foundation.** The repository contains a minimal Expo Router app with a TK Money title screen. Android and iOS device verification is pending. The features and architecture below describe the intended app.
 
 ## Project vision
 
@@ -65,7 +65,7 @@ npm ci
 npm start
 ```
 
-Put your development machine and phone on the same local network. On Android, scan the terminal QR code from Expo Go. On iOS, scan it with Camera and open the link in Expo Go. Confirm that the app renders the **TK Money** heading and can reload after editing `App.tsx`. For a running Android emulator or iOS Simulator, use `npm run android` or `npm run ios`. iOS Simulator requires macOS and Xcode.
+Put your development machine and phone on the same local network. On Android, scan the terminal QR code from Expo Go. On iOS, scan it with Camera and open the link in Expo Go. Confirm that the app renders the **TK Money** heading and can reload after editing `src/app/index.tsx`. For a running Android emulator or iOS Simulator, use `npm run android` or `npm run ios`. iOS Simulator requires macOS and Xcode.
 
 ### Validation
 
@@ -77,4 +77,4 @@ npx expo export --platform all
 
 [Expo mobile checks](.github/workflows/mobile.yml) run these checks on pull requests to `main` and pushes to `main`. The export builds JavaScript bundles for Android and iOS. Use Expo Go on each platform to verify runtime behavior.
 
-The foundation has no sign-in and stores no financial records. See the [security policy](SECURITY.md) for private vulnerability reporting.
+The foundation has no sign-in and stores no financial records. Routes live in `src/app/`, shared presentation in `src/shared/`, and device integrations in `src/platform/`. See the [foundation boundaries](docs/architecture/FOUNDATION.md) and [security policy](SECURITY.md).
