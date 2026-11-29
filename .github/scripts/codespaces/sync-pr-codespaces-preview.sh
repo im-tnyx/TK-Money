@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Trusted script sent over SSH from the default-branch Actions checkout.
+# This file is never loaded from a feature PR by the Actions runner.
+set -euo pipefail
+
+readonly project_root="/workspaces/TK-Money"
+readonly expected_remote="https://github.com/im-tnyx/TK-Money"
+readonly target_sha="${1:-}"
+readonly pr_number="${2:-}"
+readonly bundle_path="${3:-}"
+readonly expected_bundle_sha256="${4:-}"
+readonly mode="${5:-}"
+
+if [[ ! "$target_sha" =~ ^[0-9a-f]{40}$ || ! "$pr_number" =~ ^[1-9][0-9]*$ ||
+      ! "$expected_bundle_sha256" =~ ^[0-9a-f]{64}$ ||
+      ( -n "$mode" && "$mode" != '--manual' ) ]]; then
+  echo "Refusing preview: exact SHA, numeric PR and trusted SHA-256 are required." >&2
+  exit 1
+fi
+
+if [[ ! -d "$project_root/.git" && ! -f "$project_root/.git" ]]; then
+  echo "Refusing preview: expected TK-Money Codespace checkout is missing." >&2
+  exit 1
+fi
+
+cd "$project_root"
+actual_remote="$(git remote get-url origin)"
+actual_remote="${actual_remote%.git}"
+if [[ "$actual_remote" != "$expected_remote" &&
+      "$actual_remote" != "git@github.com:im-tnyx/TK-Money" &&
+      "$actual_remote" != "ssh://git@github.com/im-tnyx/TK-Money" ]]; then
+  echo "Refusing preview: origin is not the approved TK-Money repository." >&2
+  exit 1
+fi
+
+if ! worktree="$(git status --porcelain=v1 --untracked-files=normal)"; then
+  echo 'Refusing preview: unable to verify worktree status.' >&2
+  exit 1
+fi
+if [[ -n "$worktree" ]]; then
+  echo "Refusing preview: Codespace has unsaved work. Commit/push or save it safely first." >&2
+  exit 1
+fi
+
+# Trusted source runs inside the Codespace, but this validator needs no GitHub token.
+# Keep each failure gate explicit and do not log the bundle contents or digest.
+validate_preview_bundle() {
+  local path="$1" target="$2" expected="$3"
+  local dir="${path%/*}" current_uid dir_mode dir_owner file_mode file_owner size actual_hash
+  current_uid="$(id -u)"
+
+  if [[ ! "$path" =~ ^/tmp/tk-money-preview-${target}-[1-9][0-9]*/source\.bundle$ ||
+        ! -d "$dir" || -L "$dir" || ! -f "$path" || -L "$path" ]]; then
+    echo "Refusing preview: unexpected or non-regular bundle path." >&2
+    return 1
+  fi
+  dir_mode="$(stat -c '%a' -- "$dir")"
+  dir_owner="$(stat -c '%u' -- "$dir")"
+  if [[ "$dir_mode" != "700" || "$dir_owner" != "$current_uid" ]]; then
+    echo "Refusing preview: private bundle directory mode or owner invalid." >&2
+    return 1
+  fi
+  size="$(stat -c '%s' -- "$path")"
+  file_mode="$(stat -c '%a' -- "$path")"
+  file_owner="$(stat -c '%u' -- "$path")"
+  if (( size < 1 || size > 134217728 )); then
+    echo "Refusing preview: bundle size outside 1..134217728 bytes." >&2
+    return 1
+  fi
+  if [[ "$file_mode" != "600" ]]; then
+    echo "Refusing preview: bundle must have mode 600." >&2
+    return 1
+  fi
+  if [[ "$file_owner" != "$current_uid" ]]; then
+    echo "Refusing preview: bundle owner does not match import user." >&2
+    return 1
+  fi
+  actual_hash="$(sha256sum -- "$path")"
+  actual_hash="${actual_hash%% *}"
+  if [[ "$actual_hash" != "$expected" ]]; then
+    echo "Refusing preview: bundle SHA-256 mismatch." >&2
+    return 1
+  fi
+}
+
+# Validate the private path and permissions before registering any cleanup.
+validate_preview_bundle "$bundle_path" "$target_sha" "$expected_bundle_sha256"
+readonly bundle_dir="${bundle_path%/*}"
+trap 'rm -f -- "$bundle_path"; rmdir -- "$bundle_dir" 2>/dev/null || true' EXIT
+before_sha="$(git rev-parse HEAD)"
+echo "Importing selected PR #${pr_number} immutable commit ${target_sha} from trusted runner."
+git bundle verify "$bundle_path" >/dev/null
+git fetch --no-tags "$bundle_path" "refs/tk-preview/selected"
+fetched_sha="$(git rev-parse FETCH_HEAD^{commit})"
+if [[ "$fetched_sha" != "$target_sha" ]]; then
+  echo "Refusing preview: fetched commit did not match GitHub's accepted SHA." >&2
+  exit 1
+fi
+
+# Only the trusted streamed starter may mutate the checkout or managed Metro.
+# It rechecks FETCH_HEAD, HEAD, worktree and listener under its startup lock.
+run_trusted_metro_sync "$before_sha" "$target_sha" "$mode"

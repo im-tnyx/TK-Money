@@ -1,10 +1,10 @@
 # Expo foundation boundaries
 
-TK Money uses Expo Router with routes under `src/app/`. The package entry is `expo-router/entry`, and there is no root-level `app/` directory. Routes compose screens and navigation. The initial route displays the Tanik splash while the saved theme mode loads, then replaces itself with the blank home route. The visible app name is Tanik. The repository remains TK Money and the Expo slug remains `tk-money`.
+TK Money uses Expo Router with routes under `src/app/`. The package entry is `expo-router/entry`, and there is no root-level `app/` directory. Routes compose screens and navigation. The initial route displays the Tanik splash while the saved theme mode loads, then replaces itself with the home route. The home screen displays a centered Tanik title. The repository is TK-Money. The effective Expo slug is `tanik`, supplied by [the Expo project configuration](../../config/expo-project.json) through `app.config.js`.
 
 `src/platform/` owns adapters to device APIs. `system-status-bar.tsx` is the first adapter and is used by the root layout. Future file sharing, export, notifications, and other native capabilities belong here when implemented and verified on Android, iOS, and the supported Expo Go version. Local financial persistence belongs behind `src/data/sqlite/`, rather than in a second platform storage wrapper.
 
-The current foundation persists only the non-sensitive appearance preference in AsyncStorage. It stores no financial records. The theme supports System, Light, and Dark modes, resolves semantic colors centrally, and uses the matching status-bar foreground. The native splash has matching light and dark backgrounds. Expo Go also receives the in-app Tanik splash before the blank home route. See [theme guidance](../../src/shared/theme/README.md).
+The current foundation persists only the non-sensitive appearance preference in AsyncStorage. It stores no financial records. The theme supports System, Light, and Dark modes, resolves semantic colors centrally, and uses the matching status-bar foreground. The native splash has matching light and dark backgrounds. Expo Go also receives the in-app Tanik splash before the home route. See [theme guidance](../../src/shared/theme/README.md).
 
 ## Approved folder plan
 
@@ -16,7 +16,7 @@ TK-Money/
 │   ├── app/                         Now: Expo Router layouts and launch/home routes
 │   ├── features/
 │   │   ├── splash/                  Now: Tanik launch screen
-│   │   ├── home/                    Now: blank home screen
+│   │   ├── home/                    Now: home screen with centered Tanik title
 │   │   ├── accounts/                02: account UI and actions
 │   │   ├── transactions/            02: transaction UI and actions
 │   │   ├── budgets/                 03: budget UI and actions
@@ -43,6 +43,7 @@ TK-Money/
 ├── .github/workflows/               Now: mobile checks
 ├── AGENTS.md
 ├── SECURITY.md
+├── config/expo-project.json         Public Expo project identity and native app identifiers
 ├── app.json
 ├── package.json
 └── tsconfig.json

@@ -31,3 +31,7 @@
 ## Handoff
 
 Merged delivery owner: Codex. Validation execution owner: not assigned beyond the repository owner's reported smoke check. Next action: collect a platform-specific result matrix, then agree any additional automated validation scope before implementation. Archive this follow-up only after the checks are verified or explicitly dispositioned by the owner.
+
+## PR #4 device handoff
+
+The owner confirmed the earlier iPhone card repair. After [main publication](../archive/2026/2026-11-29-main-project-card.md), reopen Tanik from Expo Go Projects on Android and iPhone and record the platform, Expo Go version, merged SHA `bf83ecf` and persistent home title. Both post-merge phone results are pending. Track installed APK/IPA and native OTA evidence separately in [native preview acceptance](../../docs/NATIVE-PREVIEW-ACCEPTANCE.md).
