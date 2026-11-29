@@ -2,6 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+export const PULL_TIMEOUTS = Object.freeze({
+  metadata: 30_000, fetch: 120_000, preflight: 60_000, sync: 15 * 60_000,
+});
+
 export function validatePR(pr, number) {
   if (!/^[1-9][0-9]*$/.test(String(number)) || !Number.isSafeInteger(Number(number)) ||
       pr?.number !== Number(number) || pr.state !== 'open' || pr.user?.login !== 'im-tnyx' ||
@@ -15,8 +19,10 @@ export function validatePR(pr, number) {
 export function pullLatestPR(number, run = execFileSync) {
   if (!/^[1-9][0-9]*$/.test(String(number)) || !Number.isSafeInteger(Number(number))) throw Error('Enter a positive PR number.');
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-  const command = (bin, args) => run(bin, args, { cwd: root, encoding: 'utf8', timeout: 120_000 }).trim();
-  const git = (...args) => command('git', args);
+  const command = (bin, args, timeout = PULL_TIMEOUTS.metadata, stdio = 'pipe') =>
+    String(run(bin, args, { cwd: root, encoding: 'utf8', timeout, stdio }) ?? '').trim();
+  const git = (...args) => command('git', args,
+    args[0] === 'fetch' ? PULL_TIMEOUTS.fetch : PULL_TIMEOUTS.metadata);
   if (git('status', '--porcelain=v1', '--untracked-files=normal')) throw Error('Local changes exist. Save them before syncing.');
   if (!['https://github.com/im-tnyx/TK-Money', 'git@github.com:im-tnyx/TK-Money', 'ssh://git@github.com/im-tnyx/TK-Money'].includes(git('remote', 'get-url', 'origin').replace(/\.git$/, ''))) throw Error('Unexpected origin repository.');
   const readPR = () => JSON.parse(command('gh', ['api', 'repos/im-tnyx/TK-Money/pulls/' + number]));
@@ -34,9 +40,10 @@ export function pullLatestPR(number, run = execFileSync) {
   if (targetPackage.scripts?.mobile !== 'expo start --tunnel --go' || targetProject.projectId !== '2c9820da-ab05-4bd0-9cf5-f6c646667cc5') throw Error('Selected PR lacks compatible Tanik preview tooling.');
   if (branch) git('merge-base', '--is-ancestor', before, target);
   if (git('rev-parse', 'HEAD') !== before || git('status', '--porcelain=v1', '--untracked-files=normal')) throw Error('Checkout changed during fetch.');
-  command('node', ['scripts/codespaces/start-codespace-expo.mjs', '--preflight']);
+  command('node', ['scripts/codespaces/start-codespace-expo.mjs', '--preflight'], PULL_TIMEOUTS.preflight);
   // The managed helper serializes source, dependency and Metro operations under the same lock.
-  command('node', ['scripts/codespaces/start-codespace-expo.mjs', '--sync-selected', before, target]);
+  command('node', ['scripts/codespaces/start-codespace-expo.mjs', '--sync-selected', before, target],
+    PULL_TIMEOUTS.sync, 'inherit');
   console.log(`PR #${number} synchronized at ${target}.`);
 }
 

@@ -211,5 +211,13 @@ jobs:
               --skip-bundler --input-dir "$RUNNER_TEMP/ota" --non-interactive \
               --message "Tanik PR #$PR_NUMBER (${{ needs.select.outputs.head }})"
           else
-            env -u GH_TOKEN "$eas" build --profile preview --platform "$PLATFORM" --non-interactive --freeze-credentials --no-wait
+            result="$RUNNER_TEMP/tanik-build-result.json"
+            if ! env -u GH_TOKEN "$eas" build --profile preview --platform "$PLATFORM" \
+              --non-interactive --freeze-credentials --no-wait --json > "$result"; then
+              echo '::error::Build submission failed or was partial. Inspect existing Tanik EAS builds before retrying.'
+              echo '[Inspect Tanik builds](https://expo.dev/accounts/tnyx-23/projects/tanik/builds) before retrying a failed/partial request.' >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+            env -u EXPO_TOKEN -u GH_TOKEN node "$GITHUB_WORKSPACE/.github/scripts/eas/build-preview-summary.mjs" \
+              "$result" "$EXPECTED_HEAD" "$PLATFORM" >> "$GITHUB_STEP_SUMMARY"
           fi

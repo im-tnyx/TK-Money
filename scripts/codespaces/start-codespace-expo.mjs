@@ -26,6 +26,7 @@ const START_TIMEOUT_MS = 180_000;
 const MANUAL_START_TIMEOUT_MS = 90_000;
 const TERM_TIMEOUT_MS = 10_000;
 const KILL_TIMEOUT_MS = 5_000;
+export const INSTALL_TIMEOUT_MS = 10 * 60_000;
 
 export function parseStartTicks(stat) {
   const marker = stat.lastIndexOf(')');
@@ -578,7 +579,10 @@ export async function syncSelected(before, target, manual = false) {
     }
   }
   if (!dependenciesReady) {
-    const install = spawnSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: ROOT, stdio: 'inherit' });
+    const install = spawnSync('npm', ['ci', '--no-audit', '--no-fund'], {
+      cwd: ROOT, stdio: 'inherit', timeout: INSTALL_TIMEOUT_MS,
+    });
+    if (install.error?.code === 'ETIMEDOUT') throw Error('DEPENDENCY_TIMEOUT: Locked dependency installation exceeded 10 minutes; retry after checking the install.');
     if (install.status !== 0 || install.error) throw Error('Unable to install locked preview dependencies.');
     writeFileSync(DEPENDENCY_MARKER, dependencyStamp(target) + '\n', { mode: 0o600 });
   }

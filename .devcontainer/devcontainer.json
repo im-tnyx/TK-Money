@@ -1,6 +1,6 @@
 {
   "name": "Tanik Expo preview (Node 24)",
-  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-24-bookworm",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:24-bookworm",
   "features": {
     "ghcr.io/devcontainers/features/sshd:1.1.0": {}
   },

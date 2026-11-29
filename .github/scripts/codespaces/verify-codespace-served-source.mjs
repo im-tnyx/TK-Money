@@ -37,13 +37,27 @@ export function verifySourceMap(map, tracked, affected) {
   return matched;
 }
 
-export function verifyPreviewSourceMap(map, tracked, affected) {
-  const affectedCount = verifySourceMap(map, tracked, affected);
+export function affectedForPlatform(tracked, affected, platform) {
+  if (!['android', 'ios'].includes(platform)) throw Error('Expected one native source-map platform.');
+  return new Set([...affected].filter(path => {
+    const match = /^(.*?)(?:\.(android|ios|native|web|windows|macos))?(\.(?:[cm]?js|jsx|ts|tsx|json))$/.exec(path);
+    if (!match || !tracked.has(path)) return false;
+    const [, stem, variant, extension] = match;
+    if (variant && ![platform, 'native'].includes(variant)) return false;
+    if (variant === platform) return true;
+    if (tracked.has(`${stem}.${platform}${extension}`)) return false;
+    return variant === 'native' || !tracked.has(`${stem}.native${extension}`);
+  }));
+}
+
+export function verifyPreviewSourceMap(map, tracked, affected, platform = 'all') {
+  const applicable = platform === 'all' ? affected : affectedForPlatform(tracked, affected, platform);
+  const affectedCount = verifySourceMap(map, tracked, applicable);
   const count = verifySourceMap(map, tracked, new Set(tracked.keys()));
   if (!count) throw Error('Metro contains no verifiable app modules.');
   // Docs/assets-only and deletion-only PRs have no surviving changed JS module.
   // Verify the current bundle instead; deleted modules still fail as untracked.
-  if ([...affected].some((path) => tracked.has(path)) && !affectedCount) {
+  if ([...applicable].some((path) => tracked.has(path)) && !affectedCount) {
     throw Error('Metro contains no affected app modules.');
   }
   return { count, affectedCount };
@@ -107,7 +121,7 @@ async function main() {
       const { port } = listener;
       const manifest = await readBounded(`http://127.0.0.1:${port}/`, 65536, { 'expo-platform': p }, port);
       await requirePreviewListener(listener);
-      const evidence = verifyPreviewSourceMap(await readBounded(metroMapUrl(manifest, p, port), LIMIT, {}, port), tracked, affected);
+      const evidence = verifyPreviewSourceMap(await readBounded(metroMapUrl(manifest, p, port), LIMIT, {}, port), tracked, affected, p);
       await requirePreviewListener(listener);
       outcomes.push({ platform: p, status: 'PASS', ...evidence });
     } catch {

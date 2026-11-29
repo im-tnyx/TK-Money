@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { pullLatestPR, validatePR } from '../../scripts/codespaces/pull-latest-pr.mjs';
+import { PULL_TIMEOUTS, pullLatestPR, validatePR } from '../../scripts/codespaces/pull-latest-pr.mjs';
+import { INSTALL_TIMEOUT_MS } from '../../scripts/codespaces/start-codespace-expo.mjs';
 import { requireProject, selectEasPreview } from '../../.github/scripts/eas/select-eas-preview.mjs';
 import { requireDedicatedPreviewCodespace } from '../../.github/scripts/codespaces/verify-pr-preview-codespace.mjs';
-import { verifyPreviewSourceMap, verifySourceMap } from '../../.github/scripts/codespaces/verify-codespace-served-source.mjs';
+import { affectedForPlatform, verifyPreviewSourceMap, verifySourceMap } from '../../.github/scripts/codespaces/verify-codespace-served-source.mjs';
 import { verifyOtaBundle, verifyPreviewChannels } from '../../.github/scripts/eas/verify-eas-preview.mjs';
 import { requireImmutablePRChangedPaths } from '../../.github/scripts/codespaces/verify-pr-preview-pr-snapshot.mjs';
 
@@ -45,6 +46,31 @@ test('manual pull refuses another editing branch and stale fetched PR heads', ()
     }), mismatch === 'branch' ? /Current branch differs/ : /PR moved/);
     assert.ok(!calls.some(c => c[0] === 'node'));
   }
+});
+
+test('manual pull gives metadata, network fetch and managed sync separate bounded budgets', () => {
+  const calls = [];
+  pullLatestPR('12', (bin, args, options) => {
+    calls.push({ bin, args, options });
+    if (bin === 'gh') return JSON.stringify(fixture());
+    const key = args.join(' ');
+    if (key === 'remote get-url origin') return 'https://github.com/im-tnyx/TK-Money.git';
+    if (key === 'branch --show-current') return 'feat/ui';
+    if (key === 'rev-parse HEAD') return base;
+    if (key === 'rev-parse FETCH_HEAD^{commit}') return head;
+    if (key === `show ${head}:package.json`) return JSON.stringify({ scripts: { mobile: 'expo start --tunnel --go' } });
+    if (key === `show ${head}:preview/project.json`) return JSON.stringify({ projectId: '2c9820da-ab05-4bd0-9cf5-f6c646667cc5' });
+    return '';
+  });
+  const sync = calls.find(c => c.args.includes('--sync-selected'));
+  assert.equal(sync.options.timeout, PULL_TIMEOUTS.sync);
+  assert.equal(sync.options.stdio, 'inherit', 'stream install progress without a captured-output buffer');
+  assert.ok(sync.options.timeout >= INSTALL_TIMEOUT_MS + 180_000 + 60_000,
+    'allow the bounded install, Metro startup and cleanup/locking budgets');
+  assert.equal(calls.find(c => c.args[0] === 'fetch').options.timeout, PULL_TIMEOUTS.fetch);
+  assert.equal(calls.find(c => c.args.includes('--preflight')).options.timeout, PULL_TIMEOUTS.preflight);
+  assert.ok(calls.filter(c => c.bin === 'gh' || c.args[0] === 'show')
+    .every(c => c.options.timeout === PULL_TIMEOUTS.metadata));
 });
 
 test('EAS locks project identity and fails builds without platform identifiers', () => {
@@ -135,6 +161,35 @@ test('docs, assets and deletion-only previews verify current app source without 
     new Set(['src/deleted.ts'])), /outside selected/);
   const withChanged = new Map([...tracked, ['src/changed.ts', 'new']]);
   assert.throws(() => verifyPreviewSourceMap(map, withChanged, new Set(['src/changed.ts'])), /no affected/);
+});
+
+test('Android-only and iOS-only changes require affected evidence only on their own platform', () => {
+  for (const platform of ['android', 'ios']) {
+    const other = platform === 'android' ? 'ios' : 'android';
+    const path = `src/Foo.${platform}.tsx`;
+    const tracked = new Map([['src/root.ts', 'root'], [path, 'current']]);
+    const sharedMap = { sources: ['src/root.ts'], sourcesContent: ['root'] };
+    const affected = new Set([path]);
+    assert.deepEqual(verifyPreviewSourceMap(sharedMap, tracked, affected, other), { count: 1, affectedCount: 0 });
+    assert.throws(() => verifyPreviewSourceMap(sharedMap, tracked, affected, platform), /no affected/);
+    assert.deepEqual(verifyPreviewSourceMap({ sources: ['src/root.ts', path], sourcesContent: ['root', 'current'] },
+      tracked, affected, platform), { count: 2, affectedCount: 1 });
+    assert.throws(() => verifyPreviewSourceMap({ sources: [path], sourcesContent: ['stale'] },
+      tracked, affected, platform), /does not match/);
+    assert.throws(() => verifyPreviewSourceMap({ sources: ['src/root.ts'], sourcesContent: ['stale'] },
+      tracked, affected, other), /does not match/);
+  }
+});
+
+test('native and shared fallback evidence respects platform-specific overrides', () => {
+  const paths = ['src/Foo.tsx', 'src/Foo.native.tsx', 'src/Foo.android.tsx', 'src/Other.ts', 'src/Web.web.tsx'];
+  const tracked = new Map(paths.map(path => [path, 'current']));
+  const affected = new Set(paths);
+  assert.deepEqual([...affectedForPlatform(tracked, affected, 'android')], ['src/Foo.android.tsx', 'src/Other.ts']);
+  assert.deepEqual([...affectedForPlatform(tracked, affected, 'ios')], ['src/Foo.native.tsx', 'src/Other.ts']);
+  tracked.delete('src/Foo.native.tsx');
+  assert.deepEqual([...affectedForPlatform(tracked, affected, 'ios')], ['src/Foo.tsx', 'src/Other.ts']);
+  assert.throws(() => affectedForPlatform(tracked, affected, 'web'), /native source-map platform/);
 });
 
 test('OTA routing refuses production-channel sharing, paused channels and split routes', () => {

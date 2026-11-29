@@ -28,6 +28,14 @@ Tasks, npm scripts, devcontainer startup and workflow references use the grouped
 
 Keep the Codespace running while using Expo Go. Compute/storage billing applies; stop it when finished. Logs at `~/.cache/tk-money-expo-preview/metro.log` may contain signed tunnel links: inspect privately. Metro ports 8081–8085 are private and not automatically forwarded. Use synthetic data only.
 
+Pull Latest PR allows 30 seconds for each metadata call, 2 minutes for fetch, 1 minute for lifecycle preflight and 15 minutes for dependency synchronization plus Metro startup. Install progress streams to the terminal; the managed install itself has a 10-minute limit. A failed install does not record dependency readiness or start a new server.
+
+### Recovery-mode Codespace
+
+If Codespaces reports a container error and `node: command not found`, the recovery shell cannot run Expo or EAS. Closing/reopening its terminal does not rebuild the container. The earlier `javascript-node:1-24-bookworm` image tag returned HTTP 404; the corrected `javascript-node:24-bookworm` tag and the declared SSHD feature returned HTTP 200 from their public registries on 2026-11-29. This confirms a configuration fault, not a successful container rebuild.
+
+In the existing checkout, confirm `git status --short`, the selected preview branch and any unsaved work before `git pull --ff-only`. Then open the Command Palette and choose **Codespaces: Rebuild Container**. After a successful rebuild, check `node --version`, `npm run preview:start` and the current Expo Go link. If recovery mode persists, inspect **Codespaces: View Creation Log** for the failed step; do not change home-directory permissions or install an ad-hoc Node into the recovery shell. This environment failure does not establish whether past EAS builds exist.
+
 Project linking and a healthy Metro probe do not prove that the iPhone can open the app or that the grey Expo Go Projects card has a compatible launch target. For an authenticated project lookup, use the pinned CLI after installing its lockfile: `npm ci --prefix .github/preview-eas-cli`, then `.github/preview-eas-cli/node_modules/.bin/eas project:info`. Verify the existing account/project and ID above; do not initialize another project. Use the live Development Server/current QR for Metro. The EAS pipeline below publishes fingerprint-runtime updates for matching installed EAS builds; these are not an Expo Go Projects-card activation mechanism. See [Expo Update compatibility](https://docs.expo.dev/build/updates/#previewing-updates-in-development-builds).
 
 Failed startup cleans up only the verified managed process and record. If Metro exits later and leaves a stale record, use **Restart Expo Runner** or **Stop Expo Runner**: these clear it only after rechecking that its process group and port are free. Reused PIDs, foreign listeners and changed records still stop recovery.
@@ -93,6 +101,8 @@ For docs/assets-only and deletion-only changes, the probe requires current app m
 - Before building, fill the **existing approved** `androidPackage` and `iosBundleIdentifier` in `preview/project.json` through a reviewed configuration change. They are intentionally unset, not guessed. Configure existing signing privately in EAS. iPhone internal builds need Apple signing and registered devices; `--freeze-credentials` prevents unattended credential creation. Choose `android` if only Android is configured.
 - The sole EAS profile `preview` creates internal builds, Android APK, channel `tk-preview`. Configure that preview channel to route to branch `tk-preview`; never route production channels there. The publisher checks channel routing before OTA publication. OTA requires an installed compatible preview build; runtime compatibility uses native fingerprints. Native/dependency changes require a new reviewed build.
 - OTA is for an installed EAS preview app. **Expo Go live Fast Refresh is served by Metro**. Neither native builds nor OTA publication keep a Codespace alive.
+
+Native build submission retains `--no-wait`. Its Action summary records the requested platform, exact commit, validated Tanik build IDs, submission status and canonical EAS dashboard links. Green means submission was accepted; check EAS completion separately. On a failed or partial submission, inspect existing builds before retrying to avoid duplicate requests. Signed artifact/download URLs and raw logs are not copied into the summary. See the [native device acceptance record](NATIVE-PREVIEW-ACCEPTANCE.md) for the Android-first installation and same-app OTA proof still required.
 
 ## Validation and rollback
 
