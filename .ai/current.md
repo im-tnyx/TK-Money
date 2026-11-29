@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Ready for review |
 | Active Task | [Unified preview controls](tasks/2026-11-29-expo-go-project-card.md) |
-| Next action | Review PR #4's uppercase four-operation Action, live-only label and Draft OTA safeguards; after authorized merge, run from main for an eligible PR; merge/bypass remain pending owner authorization |
+| Next action | Review PR #4's no-label job skip and manual live-restart evidence; after authorized merge, run from main for an eligible PR; merge/bypass remain pending owner authorization |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). Physical-device acceptance remains unverified.
 

@@ -371,6 +371,7 @@ async function verifiedRemaining(record, original, readGroup, verify) {
 
 export async function stopOwnedMetro(record, {
   verify, readGroup, readListener, send, ensureFree, forceAfterTimeout = false,
+  readLeader = processStat,
   pause = wait, now = Date.now, log = console.log,
 }) {
   const initial = await verify(record);
@@ -379,7 +380,16 @@ export async function stopOwnedMetro(record, {
     send(record.pid, initial.group, 'SIGTERM');
     const waitForGroup = async (timeout) => {
       const deadline = now() + timeout;
-      while (readGroup(record.pid).size && now() < deadline) await pause(250);
+      while (now() < deadline) {
+        const members = readGroup(record.pid);
+        const leader = readLeader(record.pid);
+        // A terminated child can briefly remain a zombie until its parent
+        // reaps it. Yield within the same shutdown budget before reinspection;
+        // never treat a reused PID or a foreign process as that original child.
+        const reaping = leader?.startTicks === record.startTicks && leader.state === 'Z';
+        if (!members.size && !reaping) break;
+        await pause(250);
+      }
     };
     await waitForGroup(TERM_TIMEOUT_MS);
     const remaining = await verifiedRemaining(record, initial.group, readGroup, verify);
@@ -400,7 +410,7 @@ export async function stopOwnedMetro(record, {
   await ensureFree(record.port ?? PORT);
 }
 
-async function stopManaged(record, manual = false) {
+export async function stopManaged(record, manual = false) {
   if (!record) return;
   const snapshot = readManagedRecordSnapshot(PID_FILE);
   if (!snapshot || JSON.stringify(snapshot.record) !== JSON.stringify(record)) {
@@ -536,7 +546,7 @@ async function startManaged(fingerprint, manual = false, preferredPort = PORT) {
   await retryStartup(() => startAttempt(fingerprint, manual, preferredPort), manual);
 }
 
-async function syncSelected(before, target, manual = false) {
+export async function syncSelected(before, target, manual = false) {
   if (!/^[0-9a-f]{40}$/.test(target) || gitOutput(ROOT, 'rev-parse', 'FETCH_HEAD^{commit}').trim() !== target) {
     throw Error('Prepared bundle commit no longer matches the selected revision.');
   }

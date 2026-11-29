@@ -8,13 +8,11 @@ const repository = 'im-tnyx/TK-Money';
 const repositoryId = 1475367706;
 const owner = 'im-tnyx';
 const ownerId = 271889561;
-const signalPath = '.github/workflows/tk-money-preview-push-signal.yml';
 const sha = /^[0-9a-f]{40}$/;
 const positive = /^[1-9][0-9]*$/;
 const allowed = /^(?:(?:src|assets|tests|docs|\.ai)\/.+|README\.md|DESIGN\.md|CHANGELOG\.md)$/;
 const sameRepo = (repo) => repo?.id === repositoryId && repo.full_name === repository;
 const isOwner = (user) => user?.id === ownerId && user.login === owner;
-const isDependabot = (user) => user?.id === 49699333 && user.login === 'dependabot[bot]';
 const isSha = (value) => typeof value === 'string' && sha.test(value);
 const hasPreviewLabel = (pr) => pr.labels.some((label) => label.name === 'tk-preview');
 
@@ -41,7 +39,6 @@ export function authorizePreview(event, context, api, expected) {
 
   let number;
   let pushed;
-  let dependabotPush = false;
   if (context.event === 'workflow_dispatch') {
     requireCondition(isOwner(event.sender) && context.actor === owner &&
       context.triggeringActor === owner && event.inputs?.operation === 'codespaces_live' &&
@@ -49,54 +46,28 @@ export function authorizePreview(event, context, api, expected) {
     'Manual preview request denied.');
     number = Number(event.inputs.pr_number);
   } else {
-    pushed = event.workflow_run;
-    requireCondition(context.event === 'workflow_run' && event.action === 'completed' &&
-      Number.isSafeInteger(pushed?.id) && pushed.id > 0, 'Preview event denied.');
-    dependabotPush = !expected && isDependabot(pushed.actor);
-    const matchesActor = dependabotPush ? isDependabot : isOwner;
-    requireCondition(pushed.run_attempt === 1 && sameRepo(pushed.head_repository) &&
-      matchesActor(pushed.actor) && typeof pushed.head_branch === 'string' &&
-      pushed.head_branch && pushed.head_branch !== 'main' && isSha(pushed.head_sha),
-    'Push signal metadata denied.');
-    // The privileged runner reuses the immutable event already verified by the
-    // eligibility job. Its own token needs only live PR, label and compare reads.
-    if (!expected) {
-      const signal = api('actions/workflows/tk-money-preview-push-signal.yml');
-      requireCondition(Number.isSafeInteger(signal?.id) && signal.id > 0 && signal.path === signalPath, 'Signal workflow identity denied.');
-      const signalId = signal.id;
-      const run = api(`actions/runs/${pushed.id}`);
-      requireCondition(run?.id === pushed.id && run.workflow_id === signalId && run.path === signalPath &&
-        run.event === 'push' && run.status === 'completed' && run.conclusion === 'success' &&
-        run.run_attempt === 1 && sameRepo(run.repository) && sameRepo(run.head_repository) &&
-        matchesActor(run.actor) && matchesActor(run.triggering_actor) &&
-        run.head_branch === pushed.head_branch && run.head_sha === pushed.head_sha,
-      'Push signal identity, origin or attempt denied.');
-    }
-    const associated = api(`commits/${pushed.head_sha}/pulls?per_page=100`, true);
-    requireCondition(Array.isArray(associated) && associated.every((pr) =>
-      Number.isSafeInteger(pr?.number) && pr.number > 0 && ['open', 'closed'].includes(pr.state)),
-    'Malformed PR associations.');
-    const matches = associated.filter((pr) => pr.state === 'open');
-    if (!expected && !dependabotPush && matches.length === 0) {
-      const branch = pushed.head_branch.split('/').map(encodeURIComponent).join('/');
-      const ref = api(`git/ref/heads/${branch}`);
-      requireCondition(ref?.ref === `refs/heads/${pushed.head_branch}` &&
-        ref.object?.type === 'commit' && ref.object.sha === pushed.head_sha, 'Stale or invalid push ref.');
-      return { approved: false };
-    }
-    requireCondition(matches.length === 1, 'Expected exactly one open PR for the push SHA.');
-    number = matches[0].number;
+    requireCondition(context.event === 'pull_request_target' &&
+      ['synchronize', 'labeled'].includes(event.action) &&
+      (event.action !== 'labeled' || event.label?.name === 'tk-preview') &&
+      isOwner(event.sender) && context.actor === owner && context.triggeringActor === owner,
+    'Automatic preview event denied.');
+    number = event.pull_request?.number;
+    requirePR(event.pull_request, number);
+    requireCondition(isOwner(event.pull_request.user), 'Automatic preview author denied.');
+    // This is also checked before GitHub allocates a runner. Retain the
+    // read-only check for direct use and a label removal racing with delivery.
+    if (!hasPreviewLabel(event.pull_request) && !expected) return { approved: false };
+    pushed = event.pull_request.head;
   }
   requireCondition(Number.isSafeInteger(number) && number > 0, 'Invalid PR number.');
   const captured = api(`pulls/${number}`);
   requirePR(captured, number);
   const { head, base } = captured;
-  requireCondition(!pushed || (pushed.head_sha === head.sha && pushed.head_branch === head.ref), 'Stale push.');
+  requireCondition(!pushed || (pushed.sha === head.sha && pushed.ref === head.ref), 'Stale PR event.');
   requireCondition(!expected || (expected.number === number && expected.head === head.sha &&
     expected.base === base.sha), 'Approved PR moved.');
-  if (dependabotPush) requireCondition(isDependabot(captured.user), 'Dependabot PR identity denied.');
   if (pushed && !expected && !hasPreviewLabel(captured)) return { approved: false };
-  requireCondition(!dependabotPush && isOwner(captured.user) && hasPreviewLabel(captured),
+  requireCondition(isOwner(captured.user) && hasPreviewLabel(captured),
     'PR identity or label denied.');
   const compare = api(`compare/${base.sha}...${head.sha}?per_page=100`);
   requireCondition(isSha(compare?.merge_base_commit?.sha) &&

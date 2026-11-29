@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   classifyRecord, listenerState, processStat, readManagedRecord, retryOwnership,
@@ -179,6 +179,21 @@ test('KILL requires a TERM timeout and a fresh verified identity', async () => {
     { port: 8083 },
   ]);
   assert.equal(verifications(), 2);
+});
+
+test('shutdown lets the verified exited leader be reaped before reusing its port', async () => {
+  let time = 0, reads = 0;
+  const events = [];
+  await stopOwnedMetro(record, {
+    verify: async () => ({ state: 'OWNED_METRO', group }),
+    readGroup: () => new Map(), readListener: () => 'EMPTY',
+    readLeader: () => ++reads <= 2 ? { startTicks: record.startTicks, state: 'Z' } : null,
+    send: (_pid, _members, signal) => events.push(signal),
+    ensureFree: async port => events.push(port),
+    pause: async ms => { time += ms; }, now: () => time, log: () => {},
+  });
+  assert.equal(time, 500);
+  assert.deepEqual(events, ['SIGTERM', 8083]);
 });
 
 test('after leader exit only original verified survivors can be escalated', async () => {
@@ -359,3 +374,75 @@ test('pidfd rejects mismatched process start time before signaling the real fixt
     await stopped;
   }
 });
+
+test('manual live rerun replaces healthy Metro and recovers an exited session on its managed port',
+  { skip: process.platform !== 'linux' }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tk-manual-live-'));
+    const root = join(dir, 'project'), home = join(dir, 'home'), bin = join(dir, 'bin');
+    const write = (path, data, mode) => {
+      mkdirSync(join(path, '..'), { recursive: true });
+      writeFileSync(path, data, mode ? { mode } : undefined);
+    };
+    const starter = join(root, 'scripts/codespaces/start-codespace-expo.mjs');
+    // The Cloud machine reserves 8081-8083/8085 for system services. Limit
+    // this isolated fixture's candidate ports to 8084; lifecycle code is real.
+    const source = readFileSync(new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url), 'utf8');
+    assert.ok(source.includes('[8081, 8082, 8083, 8084, 8085]'));
+    write(starter, source.replace('[8081, 8082, 8083, 8084, 8085]', '[8084]'));
+    write(join(root, '.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs'),
+      readFileSync(new URL('../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs', import.meta.url)));
+    write(join(root, 'preview/project.json'), JSON.stringify({ owner: 'tnyx-23' }));
+    write(join(root, 'package.json'), JSON.stringify({ type: 'module', scripts: { mobile: 'expo start --tunnel --go' } }));
+    write(join(root, '.gitignore'), 'node_modules/\n');
+    write(join(root, 'node_modules/.bin/expo'), `#!${process.execPath}\nconsole.log('tnyx-23');\n`, 0o700);
+    write(join(root, 'node_modules/.package-lock.json'), '{}');
+    write(join(bin, 'npm'), `#!${process.execPath}
+if (process.argv[2] === 'ci') process.exit(0);
+require('node:http').createServer((req, res) => {
+  if (req.url === '/status') res.end('packager-status:running');
+  else { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ url: 'exps://synthetic.exp.direct' })); }
+}).listen(Number(process.argv.at(-1)), '127.0.0.1');
+`, 0o700);
+    const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+    git('init', '-q'); git('add', '.');
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'synthetic preview');
+    const head = git('rev-parse', 'HEAD');
+    git('fetch', '-q', '.', head);
+    const recordPath = join(home, '.cache/tk-money-expo-preview/metro.json');
+    try {
+      // Keep the parent alive to reap its real synthetic Metro children.
+      const result = spawnSync(process.execPath, ['--input-type=module', '-e', `
+        import os from 'node:os';
+        import assert from 'node:assert/strict';
+        import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+        import { syncBuiltinESMExports } from 'node:module';
+        os.homedir = () => ${JSON.stringify(home)};
+        syncBuiltinESMExports();
+        const { syncSelected, stopManaged, withStartupLock } = await import(${JSON.stringify(pathToFileURL(starter).href)});
+        const path = ${JSON.stringify(recordPath)};
+        const head = ${JSON.stringify(head)};
+        const read = () => JSON.parse(readFileSync(path, 'utf8'));
+        await withStartupLock(${JSON.stringify(join(home, '.cache/tk-money-expo-preview'))}, async () => {
+          try {
+            await syncSelected(head, head, true);
+            const first = read();
+            await syncSelected(head, head, true);
+            const second = read();
+            assert.notEqual(first.pid, second.pid, 'same-SHA manual run must replace healthy Metro');
+            assert.equal(second.port, 8084);
+            await stopManaged(second, true);
+            writeFileSync(path, JSON.stringify(second), { mode: 0o600 });
+            await syncSelected(head, head, true);
+            assert.notEqual(read().pid, second.pid);
+            assert.equal(read().port, 8084);
+          } finally {
+            if (existsSync(path)) await stopManaged(read(), true);
+          }
+        });
+      `], { cwd: root, env: { ...process.env, PATH: bin + ':' + process.env.PATH }, encoding: 'utf8', timeout: 25000 });
+      assert.equal(result.status, 0, result.stderr + result.stdout);
+      assert.match(result.stdout, /MANUAL_REFRESH/);
+      assert.match(result.stdout, /STALE_RECORD_CLEARED/);
+      assert.equal(existsSync(recordPath), false);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });

@@ -1,7 +1,7 @@
 name: TANIK EAS PREVIEW
 
-# Manual operations are owner-dispatched from trusted main. The unprivileged
-# push signal can invoke only the Codespaces job.
+# Manual operations are owner-dispatched from trusted main. Automatic labeled
+# PR events use trusted main and never check out PR code on this runner.
 on:
   workflow_dispatch:
     inputs:
@@ -29,11 +29,9 @@ on:
           - ios
           - all
 
-  workflow_run:
-    workflows:
-      - TK Money preview push signal
-    types:
-      - completed
+  pull_request_target:
+    branches: [main]
+    types: [labeled, synchronize]
 
 permissions:
   contents: read
@@ -41,7 +39,7 @@ permissions:
   issues: read
 
 concurrency:
-  group: ${{ (github.event_name == 'workflow_run' || inputs.operation == 'codespaces_live') && format('tk-money-preview-eligibility-{0}', github.run_id) || 'tk-money-eas-pr-preview' }}
+  group: ${{ (github.event_name == 'pull_request_target' || inputs.operation == 'codespaces_live') && format('tk-money-preview-eligibility-{0}', github.run_id) || 'tk-money-eas-pr-preview' }}
   cancel-in-progress: false
 
 jobs:
@@ -62,12 +60,17 @@ jobs:
   codespaces_eligibility:
     if: >-
       github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
-      (github.event_name == 'workflow_run' ||
+      ((github.event_name == 'pull_request_target' &&
+        (github.event.action == 'synchronize' || github.event.label.name == 'tk-preview') &&
+        contains(github.event.pull_request.labels.*.name, 'tk-preview') &&
+        github.event.sender.login == 'im-tnyx' && github.event.sender.id == 271889561 &&
+        github.event.pull_request.user.login == 'im-tnyx' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.head.ref != 'main') ||
        (github.event_name == 'workflow_dispatch' && inputs.operation == 'codespaces_live'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      actions: read
       contents: read
       pull-requests: read
       issues: read
@@ -384,7 +387,7 @@ jobs:
           MERGE_BASE: ${{ steps.pr.outputs.merge_base }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" == "workflow_run" ]]; then TARGET_PLATFORM=all; fi
+          if [[ "$EVENT_NAME" != "workflow_dispatch" ]]; then TARGET_PLATFORM=all; fi
           case "$TARGET_PLATFORM" in android|ios|all) ;; *) exit 1 ;; esac
           env -u PR_READ_TOKEN GH_TOKEN="$PR_READ_TOKEN" bash .github/scripts/codespaces/recheck-codespaces-preview.sh
           gh codespace ssh --codespace "$CODESPACE_NAME" -- \
