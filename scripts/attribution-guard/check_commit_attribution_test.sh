@@ -1196,6 +1196,28 @@ run_case pass "unquoted prose invalidates a continued reference destination" \
   "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n[model]:\n  <https://example.com/model> unquoted explanation')"
 run_case pass "a reference definition cannot interrupt a paragraph" \
   "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n[model]: https://example.com/model')"
+run_case fail "reference in an ordered list continuation resolves a structured credit" \
+  "$(printf 'feat: x\n\nReviewed-by: [Claude Code][model]\n\n12. Model notes\n\n    [model]: https://example.com/model')"
+run_case fail "a quoted definition at the start of a list item still resolves" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n- > [model]: https://example.com/model')"
+run_case fail "reference destination can continue inside a nested quoted list" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n> 12. Model notes\n>     - Reference\n>\n>       [model]:\n>         https://example.com/model')"
+run_case fail "a tab can indent a reference inside an ordered list" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n12. Model notes\n\n\t[model]: https://example.com/model')"
+run_case pass "code indentation is measured from the list content" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n12. Model example\n\n        [model]: https://example.com/model')"
+run_case pass "dedented text ends a list before root-level indented code" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n12. Model example\n\nEnd of list.\n\n    [model]: https://example.com/model')"
+run_case pass "a fenced example inside a list does not define a reference" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n12. ~~~markdown\n    [model]: https://example.com/model\n    ~~~')"
+run_case fail "a root reference after a list fence can resolve a credit" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code][model]\n\n12. ~~~markdown\n    Example\n\n[model]: https://example.com/model')"
+run_case pass "a definition cannot interrupt a list item's paragraph" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n12. Model notes\n    [model]: https://example.com/model')"
+run_case fail "AI-assisted using recognizes an exact model credit" \
+  "$(printf 'feat: x\n\nAI-assisted using Codex')"
+run_case pass "AI-assisted using prose may describe a removed credit" \
+  "$(printf 'docs: x\n\nAI-assisted using Codex is the footer we removed.')"
 run_case fail "Model-assisted by recognizes an exact model credit" \
   "$(printf 'feat: x\n\nModel-assisted by Codex')"
 run_case fail "Model assisted by preserves a quoted model credit" \

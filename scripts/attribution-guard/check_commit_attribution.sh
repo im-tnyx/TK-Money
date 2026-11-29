@@ -523,24 +523,60 @@ split_markdown_credit_line() {
   quote_out="$combined_markers"
 }
 
+measure_reference_indent() {
+  local line="$1" start_column="$2" prefix
+  local -n width_out="$3" content_out="$4"
+  prefix="${line%%[![:blank:]]*}"
+  content_out="${line#"$prefix"}"
+  width_out=0
+  local index
+  for ((index = 0; index < ${#prefix}; index++)); do
+    if [[ "${prefix:index:1}" == $'\t' ]]; then
+      width_out=$((width_out + 4 - (start_column + width_out) % 4))
+    else
+      width_out=$((width_out + 1))
+    fi
+  done
+}
+
 collect_markdown_references() {
-  local message="$1" index raw block_line block_quotes reference_content quotes previous_quotes=""
-  local fence="" fence_quotes="" markers target reference next_target next_quotes target_index
+  local message="$1" index block_line block_quotes previous_quotes=""
+  local indent content list_column=0 depth=0 marker gap gap_width item_content inline_quotes
+  local fence="" fence_depth=0 markers target reference next_line next_quotes next_indent target_index
   local paragraph_open=0
-  local -a reference_lines
+  local -a reference_lines list_indents=()
   local definition_regex='^[ ]{0,3}\[([^][]+)\]:[[:blank:]]*(.*)$'
   local fence_regex='^[ ]{0,3}(`{3,}|~{3,})(.*)$'
-  local indented_code_regex=$'^( {4}| {0,3}\t)'
+  local list_item_regex="^( {0,3})($markdown_list_marker_regex)([[:blank:]]+|$)"
   local paragraph_boundary_regex='^[ ]{0,3}(#{1,6}([[:blank:]]|$)|(-+|=+|\*{3,}|_{3,})[[:blank:]]*$)'
 
   [[ "$message" == *']:'* ]] || return 0
   mapfile -t reference_lines <<<"$message"
   for ((index = 0; index < ${#reference_lines[@]}; index++)); do
-    raw="${reference_lines[index]}"
-    split_blockquote_line "$raw" block_line block_quotes
+    split_blockquote_line "${reference_lines[index]}" block_line block_quotes
+    if [[ "$block_quotes" != "$previous_quotes" ]]; then
+      depth=0
+      fence=""
+      paragraph_open=0
+      previous_quotes="$block_quotes"
+    fi
+    measure_reference_indent "$block_line" 0 indent content
+    if [[ -z "$content" ]]; then
+      paragraph_open=0
+      continue
+    fi
+
+    # List content columns are cumulative. A dedent can exit multiple items.
+    while ((depth > 0 && indent < list_indents[depth - 1])); do
+      depth=$((depth - 1))
+    done
+    list_column=0
+    if ((depth > 0)); then list_column=${list_indents[depth - 1]}; fi
+    printf -v content '%*s%s' "$((indent - list_column))" '' "$content"
+
     if [[ -n "$fence" ]]; then
-      if [[ -z "$fence_quotes" || "$fence_quotes" == "$block_quotes" ]]; then
-        if [[ "$fence_quotes" == "$block_quotes" && "$block_line" =~ $fence_regex ]]; then
+      if ((depth == fence_depth)); then
+        if [[ "$content" =~ $fence_regex ]]; then
           markers="${BASH_REMATCH[1]}"
           if [[ "${markers:0:1}" == "${fence:0:1}" && "${BASH_REMATCH[2]}" != *[![:blank:]]* ]] &&
              ((${#markers} >= ${#fence})); then
@@ -549,39 +585,55 @@ collect_markdown_references() {
         fi
         continue
       fi
-      # Leaving a blockquote ends any code fence inside it.
       fence=""
       paragraph_open=0
     fi
 
-    split_markdown_credit_line "$raw" reference_content quotes
-    if [[ "$quotes" != "$previous_quotes" || "$block_line" =~ $markdown_list_prefix_regex ]]; then
+    while [[ ! "$content" =~ $paragraph_boundary_regex && "$content" =~ $list_item_regex ]]; do
+      marker="${BASH_REMATCH[2]}"
+      gap="${content:${#BASH_REMATCH[0]}-${#BASH_REMATCH[3]}}"
+      # Only an ordered list starting with 1 can interrupt a paragraph.
+      if ((paragraph_open)) && [[ "$marker" == [0-9]* && "$marker" != '1.' && "$marker" != '1)' ]]; then
+        break
+      fi
+      list_column=$((list_column + ${#BASH_REMATCH[1]} + ${#marker}))
+      measure_reference_indent "$gap" "$list_column" gap_width item_content
+      if ((gap_width == 0 || gap_width > 4)); then
+        printf -v item_content '%*s%s' "$((gap_width > 4 ? gap_width - 1 : 0))" '' "$item_content"
+        gap_width=1
+      fi
+      list_column=$((list_column + gap_width))
+      list_indents[depth]="$list_column"
+      depth=$((depth + 1))
       paragraph_open=0
-    fi
-    previous_quotes="$quotes"
-    if [[ "$reference_content" != *[![:blank:]]* || "$reference_content" =~ $paragraph_boundary_regex ]]; then
+      content="$item_content"
+      split_blockquote_line "$content" content inline_quotes
+    done
+
+    if [[ "$content" != *[![:blank:]]* || "$content" =~ $paragraph_boundary_regex ]]; then
       paragraph_open=0
       continue
     fi
-    [[ "$block_line" =~ $indented_code_regex ]] && continue
-    if [[ "$reference_content" =~ $fence_regex ]]; then
+    [[ "$content" == '    '* ]] && continue
+    if [[ "$content" =~ $fence_regex ]]; then
       markers="${BASH_REMATCH[1]}"
       if [[ "$markers" == '~'* || "${BASH_REMATCH[2]}" != *'`'* ]]; then
         fence="$markers"
-        fence_quotes="$quotes"
+        fence_depth="$depth"
         paragraph_open=0
         continue
       fi
     fi
 
-    if ((! paragraph_open)) && [[ "$reference_content" =~ $definition_regex ]]; then
+    if ((! paragraph_open)) && [[ "$content" =~ $definition_regex ]]; then
       reference="$(normalize_reference_label "${BASH_REMATCH[1]}")"
       target="${BASH_REMATCH[2]}"
       target_index="$index"
       if [[ "$target" != *[![:blank:]]* ]] && ((index + 1 < ${#reference_lines[@]})); then
-        split_blockquote_line "${reference_lines[index + 1]}" next_target next_quotes
-        if [[ "$next_quotes" == "$quotes" ]]; then
-          target="$next_target"
+        split_blockquote_line "${reference_lines[index + 1]}" next_line next_quotes
+        measure_reference_indent "$next_line" 0 next_indent next_line
+        if [[ "$next_quotes" == "$block_quotes" ]] && ((next_indent >= list_column)); then
+          target="$next_line"
           target_index=$((index + 1))
         fi
       fi
@@ -644,7 +696,7 @@ credit_prose_continuation_regex="^${credit_sentence_verb_regex}[[:blank:]]+"
 ambiguous_short_model_regex='^[[:blank:]]*[oO][13][[:blank:]]*$'
 bare_ai_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]*$'
 ai_development_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]+development[[:space:].!]*$'
-free_form_credit_regex='^[^[:alnum:]]*(generated[[:space:]]+(with|by|using)|assisted[[:space:]]+by|ai[[:space:]-]*assisted([[:space:]]+(with|by))?|ai[[:space:]-]*generated[[:space:]]+(with|by|using)|model[[:space:]-]*assisted[[:space:]]+by)([[:space:]:-]+|$)'
+free_form_credit_regex='^[^[:alnum:]]*(generated[[:space:]]+(with|by|using)|assisted[[:space:]]+by|ai[[:space:]-]*assisted([[:space:]]+(with|by|using))?|ai[[:space:]-]*generated[[:space:]]+(with|by|using)|model[[:space:]-]*assisted[[:space:]]+by)([[:space:]:-]+|$)'
 generation_credit_prefix_regex='^(generated[[:blank:]]|ai[[:blank:]-]*(assisted|generated)([[:blank:]]|$)|model[[:blank:]-]*assisted[[:blank:]])'
 generation_credit_field_regex='^generated-(by|with|using)$'
 claude_family_continuation_regex='^(code|sonnet|opus|haiku)[[:blank:]]'
