@@ -1153,6 +1153,35 @@ run_case fail "code-formatted list review key with an external colon is recogniz
   "$(printf 'feat: x\n\n%s' '- ``Reviewed-by``: Codex <bot@example.invalid>')"
 run_case pass "human credit and a balanced code-formatted key are permitted" \
   "$(printf 'feat: x\n\n%s' '`Reviewed-by:` Jane Developer <human@example.invalid>')"
+run_case fail "resolved reference link identifies the structured model credit" \
+  "$(printf 'feat: x\n\nCo-Authored-By: [Claude Code][model] <bot@example.invalid>\n\n[model]: https://example.com/model')"
+run_case fail "resolved collapsed reference identifies a free-form model credit" \
+  "$(printf 'feat: x\n\nGenerated with [Codex][]\n\n[CODEX]: https://example.com/model')"
+run_case fail "resolved shortcut reference identifies a free-form model credit" \
+  "$(printf 'feat: x\n\nGenerated with [Claude Code]\n\n[Claude Code]: https://example.com/model')"
+run_case fail "reference keys normalize spaces and preserve whole-link emphasis" \
+  "$(printf 'feat: x\n\nGenerated with **[Claude Code][Model   Notes]**\n\n[model notes]: <https://example.com/model> "Review")')"
+run_case fail "structured reference link preserves the actual automation mailbox and nested notes" \
+  "$(printf 'feat: x\n\nReviewed-by: [Sample Contributor][human] cursoragent@cursor.com (reviewed (locally))\n\n[human]: https://example.com/about')"
+run_case pass "reference destination never determines whether a human label is an AI identity" \
+  "$(printf 'feat: x\n\nCo-Authored-By: [Claude Dupont][model] <human@example.invalid>\n\n[model]: https://example.com/claude-code')"
+run_case pass "a resolved reference in explanatory prose remains allowed" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model] is the footer we removed.\n\n[model]: https://example.com/model')"
+run_case pass "an undefined reference is not a complete model link" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][undefined]')"
+run_multi_commit_case pass "reference definitions are local to the commit message" \
+  "$(printf 'docs: x\n\n[model]: https://example.com/model')" \
+  "$(printf 'docs: y\n\nGenerated with [Claude Code][model]')"
+run_case pass "a reference definition requires a destination" \
+  "$(printf 'docs: x\n\nGenerated with [Claude Code][model]\n\n[model]:')"
+run_case fail "Model-assisted by recognizes an exact model credit" \
+  "$(printf 'feat: x\n\nModel-assisted by Codex')"
+run_case fail "Model assisted by preserves a quoted model credit" \
+  "$(printf 'feat: x\n\nModel assisted by "Claude Code"')"
+run_case pass "Model-assisted by prose can name a removed footer" \
+  "$(printf 'docs: x\n\nModel-assisted by Codex is the footer we removed.')"
+run_case pass "Model-assisted by wording does not turn a human name into a model" \
+  "$(printf 'docs: x\n\nModel-assisted by Claude Dupont')"
 run_identity_case fail "Git author metadata recognizes Codex CLI" \
   "feat: clean" "Codex CLI" "bot@example.invalid" "Jane Developer" "jane@example.invalid"
 run_case fail "human name after a semicolon retains the preceding model credit" \

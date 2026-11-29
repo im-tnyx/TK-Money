@@ -125,24 +125,17 @@ is_known_ai_bot_mailbox() {
   [[ "$mailbox" =~ (^|[.+_-])(noreply|no-reply|bot|automation|automated|assistant|agent|model)([.+_-]|$) ]]
 }
 
-# Read one linked name and return the text after its closing delimiters.
-split_markdown_link() {
-  local text="$1" body tail quote title_regex depth=0 index
-  local opening_emphasis closing_emphasis="" label
-  local -n label_out="$2" remainder_out="$3"
-  local link_start_regex='^[[:space:]]*([*_]*)\[([^][]+)\]\('
+split_inline_link_destination() {
+  local body="$1" destination_tail quote title_regex depth=0 index
+  local -n after_destination="$2"
   local angle_destination_regex='^<([^<>\\]|\\.)*>(.*)$'
 
-  [[ "$text" =~ $link_start_regex ]] || return 1
-  opening_emphasis="${BASH_REMATCH[1]}"
-  label="${BASH_REMATCH[2]}"
-  body="${text:${#BASH_REMATCH[0]}}"
   body="${body#"${body%%[![:space:]]*}"}"
 
   # Only bare destinations balance parentheses within the destination.
   if [[ "$body" == '<'* ]]; then
     [[ "$body" =~ $angle_destination_regex ]] || return 1
-    tail="${BASH_REMATCH[2]}"
+    destination_tail="${BASH_REMATCH[2]}"
   else
     for ((index = 0; index < ${#body}; index++)); do
       case "${body:index:1}" in
@@ -161,14 +154,14 @@ split_markdown_link() {
       esac
     done
     ((depth == 0)) || return 1
-    tail="${body:index}"
+    destination_tail="${body:index}"
   fi
 
-  if [[ "$tail" == [[:space:]]* ]]; then
-    tail="${tail#"${tail%%[![:space:]]*}"}"
-    case "${tail:0:1}" in
+  if [[ "$destination_tail" == [[:space:]]* ]]; then
+    destination_tail="${destination_tail#"${destination_tail%%[![:space:]]*}"}"
+    case "${destination_tail:0:1}" in
       '"'|"'")
-        quote="${tail:0:1}"
+        quote="${destination_tail:0:1}"
         title_regex="^${quote}([^${quote}\\\\]|\\\\.)*${quote}"
         ;;
       '(') title_regex='^\(([^()\\]|\\.)*\)' ;;
@@ -176,19 +169,47 @@ split_markdown_link() {
       *) return 1 ;;
     esac
     if [[ -n "$title_regex" ]]; then
-      [[ "$tail" =~ $title_regex ]] || return 1
-      tail="${tail:${#BASH_REMATCH[0]}}"
-      tail="${tail#"${tail%%[![:space:]]*}"}"
+      [[ "$destination_tail" =~ $title_regex ]] || return 1
+      destination_tail="${destination_tail:${#BASH_REMATCH[0]}}"
+      destination_tail="${destination_tail#"${destination_tail%%[![:space:]]*}"}"
     fi
+  fi
+
+  [[ "$destination_tail" == ')'* ]] || return 1
+  after_destination="${destination_tail:1}"
+}
+
+normalize_reference_label() {
+  to_lower "$1" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/[[:space:]]+/ /g'
+}
+
+# Read one linked name and return the text after its closing delimiters.
+split_markdown_link() {
+  local text="$1" tail opening_emphasis closing_emphasis="" label reference index
+  local -n label_out="$2" remainder_out="$3"
+  local link_start_regex='^[[:space:]]*([*_]*)\[([^][]+)\]\('
+  local reference_link_regex='^[[:space:]]*([*_]*)\[([^][]+)\](\[([^][]*)\])?'
+
+  if [[ "$text" =~ $link_start_regex ]]; then
+    opening_emphasis="${BASH_REMATCH[1]}"
+    label="${BASH_REMATCH[2]}"
+    split_inline_link_destination "${text:${#BASH_REMATCH[0]}}" tail || return 1
+  elif [[ "$text" =~ $reference_link_regex ]]; then
+    opening_emphasis="${BASH_REMATCH[1]}"
+    label="${BASH_REMATCH[2]}"
+    tail="${text:${#BASH_REMATCH[0]}}"
+    reference="$(normalize_reference_label "${BASH_REMATCH[4]:-$label}")"
+    [[ -n "$reference" && "${markdown_reference_ids[$reference]:-}" == 1 ]] || return 1
+  else
+    return 1
   fi
 
   for ((index = ${#opening_emphasis} - 1; index >= 0; index--)); do
     closing_emphasis+="${opening_emphasis:index:1}"
   done
-  local closing=")$closing_emphasis"
-  [[ "$tail" == "$closing"* ]] || return 1
+  [[ "$tail" == "$closing_emphasis"* ]] || return 1
   label_out="$label"
-  remainder_out="${tail#"$closing"}"
+  remainder_out="${tail#"$closing_emphasis"}"
 }
 
 # Ignore harmless edge punctuation and Markdown emphasis, code spans, and
@@ -529,10 +550,12 @@ credit_prose_continuation_regex="^${credit_sentence_verb_regex}[[:blank:]]+"
 ambiguous_short_model_regex='^[[:blank:]]*[oO][13][[:blank:]]*$'
 bare_ai_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]*$'
 ai_development_credit_regex='^[^[:alnum:]]*ai[[:space:]-]*assisted[[:space:]:-]+development[[:space:].!]*$'
-free_form_credit_regex='^[^[:alnum:]]*(generated[[:space:]]+(with|by|using)|assisted[[:space:]]+by|ai[[:space:]-]*assisted([[:space:]]+(with|by))?|ai[[:space:]-]*generated[[:space:]]+(with|by))([[:space:]:-]+|$)'
-generation_credit_prefix_regex='^(generated[[:blank:]]|ai[[:blank:]-]*(assisted|generated)([[:blank:]]|$))'
+free_form_credit_regex='^[^[:alnum:]]*(generated[[:space:]]+(with|by|using)|assisted[[:space:]]+by|ai[[:space:]-]*assisted([[:space:]]+(with|by))?|ai[[:space:]-]*generated[[:space:]]+(with|by)|model[[:space:]-]*assisted[[:space:]]+by)([[:space:]:-]+|$)'
+generation_credit_prefix_regex='^(generated[[:blank:]]|ai[[:blank:]-]*(assisted|generated)([[:blank:]]|$)|model[[:blank:]-]*assisted[[:blank:]])'
 generation_credit_field_regex='^generated-(by|with|using)$'
 claude_family_continuation_regex='^(code|sonnet|opus|haiku)[[:blank:]]'
+reference_definition_regex='^[[:blank:]]{0,3}\[([^][]+)\]:[[:blank:]]*(<[^<>]+>|[^[:space:]<>]+)'
+declare -A markdown_reference_ids=()
 
 if [ -n "$commit_list" ]; then
   while IFS= read -r sha; do
@@ -542,6 +565,7 @@ if [ -n "$commit_list" ]; then
       echo "check_commit_attribution: cannot read message for ${sha}." >&2
       exit 2
     fi
+    markdown_reference_ids=()
 
     # Inspect the actual author AND committer. GitHub preserves identities
     # separately from commit bodies; message-only scanning is bypassable.
@@ -570,6 +594,15 @@ if [ -n "$commit_list" ]; then
       echo "check_commit_attribution: error: git interpret-trailers failed for commit ${sha}." >&2
       exit 2
     fi
+
+    while IFS= read -r reference_line; do
+      [[ "$reference_line" == *']:'* ]] || continue
+      split_markdown_credit_line "$reference_line" reference_content reference_quotes
+      if [[ "$reference_content" =~ $reference_definition_regex ]]; then
+        reference_id="$(normalize_reference_label "${BASH_REMATCH[1]}")"
+        if [[ -n "$reference_id" ]]; then markdown_reference_ids["$reference_id"]=1; fi
+      fi
+    done <<<"$message"
 
     # Check the raw message as well as Git's normalized trailer fields.
     mapfile -t message_lines <<<"$message"$'\n\n'"$trailers"
