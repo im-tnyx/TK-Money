@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Codespace recovered; native IDs approved; signing and native device acceptance pending |
+| Status | Android signing/build/installed launch owner-confirmed; OTA and iPhone acceptance pending |
 | Objective | Correct platform evidence and manual sync limits, distinguish queued native builds, and repair the invalid container image reference |
 | Implementation owner | Codex |
 | Approval evidence | Owner said "go" to the three proposed improvements, then supplied recovery-mode output while requesting existing build-history inspection |
@@ -21,19 +21,19 @@
 - Native build worker: preserve four operations, manual-only dispatch, identifier/signing gates and `--no-wait`. Validate returned build identity/platform/commit and emit a safe submission summary. Failed/partial submissions require inspection before retrying.
 - Devcontainer: public registry checks found HTTP 404 for `1-24-bookworm` and HTTP 200 for `24-bookworm`; declared SSHD `1.1.0` also returned 200. Correct the image tag. The owner subsequently supplied a missing-container resume failure log, then successful Node/npm, Expo authentication and tunnel output after full-rebuild guidance; details below. Recovery `/home/codespace` permission messages are not a confirmed separate root cause.
 - Original allowed paths: existing source probe, pull/starter helpers, EAS worker and new summary helper, focused tests, devcontainer image, guide and task/acceptance records. The owner-approved native identifier extension below adds `preview/project.json`. No app UI, finance, dependency locks, credential values, merge or protection changes.
-- Native acceptance is tracked in [the device record](../../docs/NATIVE-PREVIEW-ACCEPTANCE.md). The initial history command failed without Node; after recovery the authenticated query returned `[]`. The owner subsequently approved both exact native identifiers. Signing, build completion and installed-app OTA acceptance remain pending.
+- Native acceptance is tracked in [the device record](../../docs/NATIVE-PREVIEW-ACCEPTANCE.md). After recovery the initial authenticated history query returned `[]`; the owner approved both exact native identifiers, configured Android signing and submitted the first build. Android installation and Codespace-off launch are now owner-confirmed. OTA and iPhone acceptance remain pending.
 
 ## Validation and review
 
 - Public manifest checks ran against MCR/GHCR on 2026-11-29. They prove reference availability only; no Codespace was rebuilt here.
 - Linux Node 24.22.3/npm 11.19.1: all 97 preview tests pass, including platform regressions in both directions, sync budgets, safe build summaries and the real process lifecycle test. TypeScript, Actionlint 1.7.7 (ShellCheck/Pyflakes disabled), 8 relative documentation links, devcontainer JSON and whitespace checks pass. Exact published tree/SHA are recorded in PR #4. The restricted sandbox reports only file-level Node test wrappers, so the actual 97-test result was obtained with subprocess support outside that sandbox.
 - Self-review only; independent review unavailable in this turn. Formal approval and required exact-head check results remain separate.
-- Direct authenticated EAS access is unavailable in this Cloud environment; recovery and empty-history evidence came from the owner's Codespace output. Signing, build completion and device installation/OTA remain unverified. No native build was submitted.
+- Direct authenticated EAS access is unavailable in this Cloud environment. Recovery, empty history, Android signing, submission and build metadata came from the owner's Codespace output. Owner subsequently confirmed installed APK launch with Codespace stopped. Final server status was not independently retrieved here; same-app OTA and iPhone acceptance remain unverified. Codex did not submit a build or create signing material.
 - Merge/bypass are not authorized.
 
 ## Handoff
 
-Codex retains implementation ownership. Publish the approved identifier configuration to the existing PR, then verify/configure signing privately and complete Android-first native acceptance after authorized setup merge. No merge/bypass authorization is inferred from identifier approval.
+Codex retains implementation ownership. Publish the tested home-title OTA source and owner-side acceptance evidence to the existing PR, then have the authenticated owner publish the first Android OTA after channel/runtime checks and verify it on the same installed APK. Merge/bypass and live Action execution remain pending; owner CLI acceptance does not establish Action-path acceptance.
 
 ## Owner-approved native identifiers and recovery evidence
 
@@ -42,3 +42,11 @@ Codex retains implementation ownership. Publish the approved identifier configur
 - The owner then ran the pinned, authenticated, unfiltered build-history query successfully and supplied `[]`. No EAS native build records were returned for this project. Signing credentials and Apple identifier/device registration remain unverified; no build is submitted by this configuration change.
 - Adapt existing missing-identifier regression fixtures to unset each identifier explicitly, retaining the fail-closed build gate. Verify native identifiers through the actual Expo config resolver in both native fingerprint mode and Expo Go SDK mode. Validation and exact published SHA/tree are recorded in PR #4.
 - Validation of this identifier change: all 97 preview tests, TypeScript, both actual Expo config resolutions, 8 relative documentation links and whitespace checks pass under Linux Node 24.22.3/npm 11.19.1. Self-review only; no independent approval or native device acceptance is claimed.
+
+## Android installed-app launch and visible OTA source
+
+- Base head `b474766617837f5ffec5629b6f7bdb9e8fdbb987`; implementation owner Codex. The owner's original "go" included a visible source-only UI change for same-installed-app OTA proof. This extends allowed writes to `src/features/home/home-screen.tsx` and the acceptance/task records, without changing native configuration, dependencies, finance or routing.
+- Owner supplied successful cloud-keystore creation and first Android submission. Build `fa968109-10e1-4aa8-977e-6546cdc1222c` metadata verified Android, `com.tanik.tio` and exact source `b474766617837f5ffec5629b6f7bdb9e8fdbb987`. Last supplied server status was `IN_PROGRESS`; after installation the owner explicitly answered "yes" to launch from the Tanik icon with Codespace stopped. Record physical launch as owner-reported, without inventing a later server query.
+- Change only the blank home canvas into a centered `Tanik` title using the existing `AppTitle` and theme colors. This is the visible OTA target; splash already showed the same title transiently, so acceptance requires the persistent home title. No new UI test is needed for this simple reversible presentation change; validate TypeScript, existing theme behavior, Android/iOS bundles and unchanged Android runtime fingerprint against the built source.
+- Native OTA publication remains an explicit authenticated owner CLI step until the reviewed setup is merged. Verify preview-channel isolation first and preserve native runtime; do not use the separate Expo Go SDK-runtime publication command. Actual update/group ID, source commit, runtime and owner confirmation remain pending.
+- OTA-source validation: TypeScript, all 4 existing theme tests, Android/iOS native-mode exports, export containment, relative documentation links and whitespace checks pass. Android runtime from both built source and this UI change is `c525c0bac1ec85843f010cc719d56dceb1fb7da9`. This proves local source compatibility; compare it with EAS build `runtime.version` before publication. Before/after source comparison confirms only home content/alignment changes, reusing existing themed typography/colors. Physical before/after screen comparison remains owner-side.

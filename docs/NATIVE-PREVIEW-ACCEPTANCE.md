@@ -9,9 +9,10 @@ Project: `@tnyx-23/tanik`, ID `2c9820da-ab05-4bd0-9cf5-f6c646667cc5`.
 | Codespace recovery | Owner reports Node 24.22.3/npm 11.19.1 restored after rebuild, Expo signed in as `tnyx-23`, managed tunnel ready on port 8081 |
 | Existing Android/iOS EAS build history | Owner's authenticated, unfiltered `eas build:list --limit 10 --json --non-interactive` returned `[]` on 2026-11-29; no existing build records returned for the linked project |
 | Native Android package / iOS bundle identifier | Owner selected `com.tanik.tio` for both; recorded in `preview/project.json` |
-| EAS signing | Unverified; do not publish credentials or tokens |
+| EAS signing | Owner configured Android cloud keystore; submission used remote credentials with `--freeze-credentials`. iOS signing remains unverified |
 | Expo Go iPhone launch | Owner reported working; separate from installed native app acceptance |
-| Android APK completion, installation, Codespace-off launch and OTA | Pending |
+| Android APK installation and Codespace-off launch | Owner explicitly confirmed installation and launch from Tanik icon with Codespace stopped; physical test owner-reported |
+| Android same-installed-app OTA | Visible home-title update prepared; publication and receipt pending |
 | Registered iPhone IPA installation, Codespace-off launch and OTA | Pending |
 
 Existing build history can be inspected privately at [Tanik EAS builds](https://expo.dev/accounts/tnyx-23/projects/tanik/builds). Alternatively, after the Codespace is healthy and the pinned CLI is installed/authenticated, run this read-only summary:
@@ -41,7 +42,17 @@ Verify the displayed application ID is `com.tanik.tio` and complete the private 
 
 | Platform | PR / build commit | Build ID / final status | Codespace-off launch | OTA commit / update ID / runtime | Same installed app verified |
 | --- | --- | --- | --- | --- | --- |
-| Android | Pending | Pending | Pending | Pending | Pending |
+| Android | PR #4 / `b474766617837f5ffec5629b6f7bdb9e8fdbb987` | `fa968109-10e1-4aa8-977e-6546cdc1222c`; final server status query pending | Owner confirmed passed | Pending | Pending OTA |
 | iPhone | Pending | Pending | Pending | Pending | Pending |
 
 Record only public technical identifiers and synthetic UI evidence. A green Action, a finished server build or the Expo Go Projects card alone does not complete this acceptance.
+
+## First Android OTA target
+
+The authenticated build metadata supplied by the owner verified Android, `com.tanik.tio` and exact commit `b474766617837f5ffec5629b6f7bdb9e8fdbb987`. Its last supplied status was `IN_PROGRESS`; subsequently the owner confirmed APK installation and launch with Codespace stopped. Final server status has not been independently re-queried here. [Build dashboard](https://expo.dev/accounts/tnyx-23/projects/tanik/builds/fa968109-10e1-4aa8-977e-6546cdc1222c).
+
+For a visible source-only OTA check, the home screen changes from a blank themed canvas to a persistent centered **Tanik** title using the existing themed `AppTitle` component. Splash timing, colors, typography, native inputs and dependencies remain unchanged. The app now has a visible home identity; receipt of this title on the same installed APK is the pending OTA evidence. Runtime comparison and publication source commit are recorded in PR #4.
+
+The owner performed the first native build through the pinned CLI before setup merge; the Action path has not been exercised. For the first manual OTA, pull the recorded source commit into the authenticated Codespace, verify `tk-preview` channel isolation with the existing helper, then explicitly publish Android native-runtime OTA to `tk-preview`. Keep `TANIK_EXPO_GO_PREVIEW` unset for this native test. Record the returned update/group ID, commit and runtime. After publication, stop the Codespace, open the existing APK with network access, let it download the update, then fully close/reopen as needed. Verify the **persistent home title**, rather than the existing transient splash title. Do not reinstall the APK to claim OTA delivery.
+
+The local Android runtime resolves to `c525c0bac1ec85843f010cc719d56dceb1fb7da9` at both built commit `b474766617837f5ffec5629b6f7bdb9e8fdbb987` and the prepared title change. Check the EAS build is `FINISHED` and its `runtime.version` matches this value before publishing. A mismatch requires inspection, not a runtime override or another publication attempt.
