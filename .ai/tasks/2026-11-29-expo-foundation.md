@@ -6,7 +6,7 @@
 | Objective | Open Tanik splash and blank home through Expo Router with System, Light, and Dark themes |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested the PR #3 architecture setup in this conversation on 2026-11-29 |
-| Branch / base SHA | `feat/expo-foundation` / `efced0c33215f11a6f67915740dd7f12f3fcde41` |
+| Branch / base SHA | `feat/expo-foundation` / `adb09cb92dd94c634f5d70526bb3ac530456c72d` |
 | PR | [TK-Money #3](https://github.com/im-tnyx/TK-Money/pull/3) |
 
 ## Scope and decisions
@@ -27,3 +27,13 @@
 ## Handoff
 
 Review the PR head, GitHub checks, and device behavior before the merge decision.
+
+## Main reconciliation — 2026-11-29
+
+- Approval: the owner requested "Go for safly reconcile" after confirming that current `main` should merge into the PR #3 branch. This authorizes reconciliation and publishing the updated PR branch; it does not authorize merging PR #3 into `main` or changing protection settings.
+- Implementation owner: Codex for this reconciliation; existing foundation ownership remains Codex. Original PR head: `941e2640aa4207a784e33aac6a210abd4a23c7de`. Incoming `main`: `adb09cb92dd94c634f5d70526bb3ac530456c72d`. Use a merge commit without rewriting published history.
+- Allowed writes: resolve `.ai/current.md`, update the two task briefs with reconciliation evidence, and incorporate `main` unchanged. The app source, theme, dependency lockfile and workflow implementations remain unchanged from their respective parents.
+- Resolve the single conflict by keeping Expo foundation as the primary task and linking pending guard activation. Do not archive the guard task or mark its acceptance complete.
+- Acceptance: both original heads are ancestors of the reconciled commit; no unresolved conflicts; app files match the original PR head; incoming guard code matches `main`; local applicable checks pass. Verify CI on the published head: attribution should pass, while integrity should report the protected `.github/workflows/mobile.yml` addition.
+- Independent reconciliation review is deferred; this change receives Codex self-review. Android/iOS Expo Go device launches and owner authorization to merge PR #3 remain pending.
+- Local validation of the reconciled tree passed on Linux with Node 24.22.3, npm 11.19.1, Bash 5.2.37 and Git 2.56.1: clean locked install using a writable `/tmp` npm cache, TypeScript, all four theme tests, offline Expo dependency check, Android/iOS exports, 501 attribution/freshness fixtures, 18 integrity fixtures, Bash syntax, six YAML files and 23 relative context links. Offline dependency validation is limited to bundled SDK metadata; online dependency validation and physical device launches are not established by these results. The initial install cache and theme-runner IPC restrictions were resolved without changing tracked files.

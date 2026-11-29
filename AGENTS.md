@@ -59,4 +59,5 @@ A tracker item, design proposal, review comment, or passing check can establish 
 ## Git and publication
 
 - Preserve unrelated user changes and legitimate Git author and committer identities. Record agent identity in the task brief. Omit automated AI self-credit and AI co-author trailers from commits and PRs.
+- Review the full final squash or merge message for attribution. Follow the [commit attribution guard guide](docs/commit-attribution-guard.md) for scanner coverage and activation evidence.
 - Publish only the requested branch and files. Obtain separate, action-specific owner approval before merging, rewriting published history, deleting branches, or changing GitHub protection settings.
