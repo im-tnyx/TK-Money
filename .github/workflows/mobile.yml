@@ -47,5 +47,95 @@ jobs:
       - name: Test theme behavior
         run: npm run test:theme
 
+      - name: Test preview lifecycle and selection
+        run: npm run preview:test
+
       - name: Bundle Android and iOS
         run: npx --no-install expo export --platform android --platform ios
+
+      - name: Prepare main Projects-card SDK preview without publishing credentials
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'im-tnyx/TK-Money'
+        env:
+          TANIK_EXPO_GO_PREVIEW: '1'
+          EXPO_NO_DOTENV: '1'
+          EXPO_GO_INPUT_DIR: ${{ runner.temp }}/main-card
+        run: |
+          npx --no-install expo export --platform android --platform ios --output-dir "$EXPO_GO_INPUT_DIR"
+          node --input-type=module <<'JS'
+          import { publishPreview } from './scripts/expo-go/publish-preview.mjs';
+          import { recordPreparedCard } from './scripts/expo-go/main-source.mjs';
+          const { sdkVersion } = publishPreview({ check: true, platform: 'all' });
+          recordPreparedCard(process.env.EXPO_GO_INPUT_DIR, process.env.GITHUB_SHA, sdkVersion);
+          JS
+
+      - name: Upload this main commit's prepared SDK preview
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'im-tnyx/TK-Money'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tanik-main-card-${{ github.sha }}
+          path: ${{ runner.temp }}/main-card
+          if-no-files-found: error
+          retention-days: 1
+
+  publish_main_card:
+    name: Publish main Expo Go Projects card
+    needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'im-tnyx/TK-Money'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: tk-money-eas-preview-trusted
+    concurrency:
+      group: tk-money-expo-go-main
+      cancel-in-progress: false
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Skip obsolete main pushes before installation
+        id: current
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs';
+          import { verifyMainSource } from './scripts/expo-go/main-source.mjs';
+          try {
+            verifyMainSource(process.env.GITHUB_SHA);
+            appendFileSync(process.env.GITHUB_OUTPUT, 'publish=true\n');
+          } catch (error) {
+            if (error.code !== 'STALE_MAIN') throw error;
+            appendFileSync(process.env.GITHUB_OUTPUT, 'publish=false\n');
+            appendFileSync(process.env.GITHUB_STEP_SUMMARY, 'Skipped an obsolete main push; a newer main revision owns the card.\n');
+          }
+          JS
+      - name: Install locked app and EAS tooling without Expo token
+        if: steps.current.outputs.publish == 'true'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --prefix .github/preview-eas-cli --ignore-scripts --no-audit --no-fund
+      - name: Download only this run's prepared main SDK preview
+        if: steps.current.outputs.publish == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: tanik-main-card-${{ github.sha }}
+          path: ${{ runner.temp }}/main-card
+      - name: Publish and verify the latest main Projects card
+        if: steps.current.outputs.publish == 'true'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_GO_INPUT_DIR: ${{ runner.temp }}/main-card
+        run: |
+          test -n "$EXPO_TOKEN"
+          node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs';
+          import { formatMainCardSummary, publishPreview } from './scripts/expo-go/publish-preview.mjs';
+          const result = publishPreview({ platform: 'all', expectedHead: process.env.GITHUB_SHA,
+            inputDir: process.env.EXPO_GO_INPUT_DIR });
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, formatMainCardSummary(result));
+          JS
