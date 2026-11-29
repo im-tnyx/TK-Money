@@ -17,7 +17,7 @@
 </p>
 
 > [!NOTE]
-> **Project status · Planning.** The Expo app scaffold is the first milestone. The features and architecture below describe the intended app.
+> **Project status · Expo foundation.** The repository contains a minimal Expo app with a TK Money title screen. Android and iOS device verification is pending. The features and architecture below describe the intended app.
 
 ## Project vision
 
@@ -51,11 +51,30 @@ Financial records will live on the device so everyday workflows work without an 
 
 | Milestone | Scope | Status |
 | :--- | :--- | :--- |
-| **01 · Expo foundation** | Scaffold the TypeScript app and verify that it opens in Expo Go on both platforms. | Next |
+| **01 · Expo foundation** | Scaffold the TypeScript app and verify that it opens in Expo Go on both platforms. | Scaffold added. Device checks pending. |
 | **02 · Core ledger** | Add local storage, accounts, transaction entry, transfers, and history. | Planned |
 | **03 · Spending insights** | Add categories, monthly budgets, spending breakdowns, and cash-flow reports. | Planned |
 | **04 · Loan planning** | Add EMI schedules, principal and interest tracking, and prepayment estimates. | Planned |
 
 ## Expo Go development
 
-Android and iOS are the initial targets. The Expo foundation milestone will define the supported Node and Expo SDK versions, add the install and startup commands, and document the checks for opening the app on a device. The project is currently at the README stage.
+Use Node.js 24 (24.3.0 or newer in the 24.x line), npm, and an Expo Go release compatible with Expo SDK 58. Use [Expo Go's download page](https://expo.dev/go) to check availability for your platform.
+
+```bash
+npm ci
+npm start
+```
+
+Put your development machine and phone on the same local network. On Android, scan the terminal QR code from Expo Go. On iOS, scan it with Camera and open the link in Expo Go. Confirm that the app renders the **TK Money** heading and can reload after editing `App.tsx`. For a running Android emulator or iOS Simulator, use `npm run android` or `npm run ios`. iOS Simulator requires macOS and Xcode.
+
+### Validation
+
+```bash
+npm run typecheck
+CI=true npx expo install --check
+npx expo export --platform all
+```
+
+[Expo mobile checks](.github/workflows/mobile.yml) run these checks on pull requests to `main` and pushes to `main`. The export builds JavaScript bundles for Android and iOS. Use Expo Go on each platform to verify runtime behavior.
+
+The foundation has no sign-in and stores no financial records. See the [security policy](SECURITY.md) for private vulnerability reporting.

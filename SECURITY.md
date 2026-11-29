@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-TK Money is in the planning stage. There are no released app versions. Maintainers triage reports about the current repository on a best-effort basis.
+TK Money has an Expo development scaffold. There are no released app versions. Maintainers triage reports about the current repository on a best-effort basis.
 
 ## Report a vulnerability
 
