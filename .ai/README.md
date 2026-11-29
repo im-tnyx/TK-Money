@@ -7,7 +7,7 @@ This directory carries the current objective and the evidence needed to resume i
 | [`current.md`](current.md) | One primary task pointer or an idle state |
 | [`core/finance.md`](core/finance.md) | Finance and ledger requirements for relevant tasks |
 | [`tasks/TEMPLATE.md`](tasks/TEMPLATE.md) | Format for one approved task and its handoff |
-| `archive/<year>/` | Completed task records, created when the first record is archived |
+| [`archive/2026/`](archive/2026/README.md) | Completed delivery records, grouped by year, with links to any separately tracked follow-up |
 
 When a task is active, read its brief and the files under Required context. Record scope changes, checks, unresolved findings, and ownership changes there. Keep each brief short enough to resume without a transcript.
 

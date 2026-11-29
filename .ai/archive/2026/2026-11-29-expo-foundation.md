@@ -1,21 +1,36 @@
-# Expo foundation
+# Expo foundation — merged delivery
 
 | Field | Value |
 | --- | --- |
-| Status | Ready for review |
+| Status | Complete — delivery merged; detailed device checks tracked separately |
 | Objective | Open Tanik splash and blank home through Expo Router with System, Light, and Dark themes |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested the PR #3 architecture setup in this conversation on 2026-11-29 |
 | Branch / base SHA | `feat/expo-foundation` / `adb09cb92dd94c634f5d70526bb3ac530456c72d` |
 | PR | [TK-Money #3](https://github.com/im-tnyx/TK-Money/pull/3) |
+| Merge SHA | `8af594934c0763e379583828a8dc086f35730c3a` |
+| Closed / archived | 2026-11-29 (Asia/Kolkata); documentation closeout prepared after merge verification |
+
+## Final outcome and closure
+
+- The owner separately approved retaining the SDK-compatible dependency assessment and squash-merging PR #3 with the integrity-only PR bypass, replying "yes go" after confirming the resulting main commit count. GitHub confirms PR #3 merged by `im-tnyx` as `8af594934c0763e379583828a8dc086f35730c3a`. The [PR merge record](https://github.com/im-tnyx/TK-Money/pull/3) carries the authorization, merge message, assessment and outcome. Source branch retained; no protection setting was changed.
+- Post-merge checks on that SHA passed: [mobile CI](https://github.com/im-tnyx/TK-Money/actions/runs/46256443658), [501 attribution/freshness and 18 integrity fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/46256443657), and [main attribution audit](https://github.com/im-tnyx/TK-Money/actions/runs/46256443711). The squash tree matches approved source head `a3da8fa51d75e0cd8a65495329c7a0541ff5160e`; local main matched origin/main with a clean worktree after synchronization.
+- Independent owner-account review on `357f338` confirmed the three P2 fixes and no new actionable defect within its reviewed scope. The later `a3da8fa` changed context documentation only. See [follow-up review](https://github.com/im-tnyx/TK-Money/pull/3#pullrequestreview-6102511816). This archive closeout is Codex self-review, not another independent approval.
+- The owner reported that the app opens on mobile and clarified that the white Tanik screen appeared during app loading. Device/OS/Expo Go versions, a complete Android/iOS behavior matrix, preference restoration and read-failure results were not supplied. Archive the accepted merged delivery; do not claim those tests passed. Outstanding evidence is retained in [Expo validation follow-up](../../tasks/2026-11-29-expo-validation-follow-up.md).
+- Full [guard activation](../../tasks/2026-11-28-commit-attribution-guard.md) remains active. This archive does not complete its separate acceptance criteria.
+- Closeout authorization: the owner requested archive compliance after observing four merged commits and no archived task. This documentation correction is based on main `8af594934c0763e379583828a8dc086f35730c3a`, changes only `.ai/`, and was self-reviewed by Codex. Relative context links, historical-record preservation and `git diff --check` were verified. App/device tests were not rerun for the documentation move; their prior SHA-specific evidence and remaining follow-up are retained above. Merge of the closeout PR requires its own owner authorization.
+
+## Historical implementation and review record
+
+The sections below retain the status and evidence recorded during implementation. The final outcome above supersedes earlier statements that merge authorization or dependency disposition was pending. Earlier validation results still refer to their named revisions.
 
 ## Scope and decisions
 
 - Route ownership is `src/app/` with Expo Router and the `expo-router/entry` package entry. Keep the root free of an `app/` directory.
 - The owner supplied the GitHub mobile dark palette as the visual reference. The Tanik dark canvas and text use charcoal and cool-white values, with a matching native splash background. The launch route shows the Tanik splash, waits for theme preference load, then replaces itself with a blank home route. `src/shared/theme/` owns semantic modes and colors. `src/data/preferences/` persists the appearance setting locally. `src/platform/` owns the system status bar. The Expo display name is Tanik, while the package and slug remain tk-money.
-- Finance, SQLite, settings, and additional device integrations follow the implementation milestones in [foundation boundaries](../../docs/architecture/FOUNDATION.md). Their contracts and tests are added with the respective behavior.
+- Finance, SQLite, settings, and additional device integrations follow the implementation milestones in [foundation boundaries](../../../docs/architecture/FOUNDATION.md). Their contracts and tests are added with the respective behavior.
 - The owner requested a Tio-Money-like shared foundation. The current shared theme separates physical values, semantic tokens, mode resolution, and provider state. `src/shared/README.md` records the extension rules. Additional shared modules are added when corresponding app behavior exists.
-- The owner confirmed the final staged folder tree. [Foundation boundaries](../../docs/architecture/FOUNDATION.md) records existing modules and the destinations for milestones 02–04.
+- The owner confirmed the final staged folder tree. [Foundation boundaries](../../../docs/architecture/FOUNDATION.md) records existing modules and the destinations for milestones 02–04.
 
 ## Validation and review
 
