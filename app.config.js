@@ -7,7 +7,7 @@ module.exports = ({ config }) => {
     ...config,
     owner: project.owner,
     slug: project.slug,
-    runtimeVersion: { policy: 'fingerprint' },
+    runtimeVersion: { policy: process.env.TANIK_EXPO_GO_PREVIEW === '1' ? 'sdkVersion' : 'fingerprint' },
     updates: { url: `https://u.expo.dev/${project.projectId}` },
     extra: { ...config.extra, eas: { projectId: project.projectId } },
     android: { ...config.android, ...(project.androidPackage ? { package: project.androidPackage } : {}) },

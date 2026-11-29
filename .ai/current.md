@@ -3,8 +3,8 @@
 | Field | Value |
 | --- | --- |
 | Status | Ready for review |
-| Active Task | [Codespaces and EAS preview](tasks/2026-11-29-codespaces-preview.md) |
-| Next action | Verify PR #4 checks for the owner-corrected Tanik project ID; confirm the existing Expo project with authenticated CLI and test iPhone launch; merge/bypass remain pending owner authorization |
+| Active Task | [Expo Go Projects card](tasks/2026-11-29-expo-go-project-card.md) |
+| Next action | Run `npm run preview:publish:expo-go` in the owner's authenticated Codespace, verify the returned iOS SDK runtime and refreshed Tanik card launch; merge/bypass remain pending owner authorization |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). Physical-device acceptance remains unverified.
 

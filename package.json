@@ -15,6 +15,7 @@
     "mobile": "expo start --tunnel --go",
     "preview:pull": "node scripts/codespaces/pull-latest-pr.mjs",
     "preview:start": "node scripts/codespaces/start-codespace-expo.mjs --start",
+    "preview:publish:expo-go": "node scripts/expo-go/publish-preview.mjs",
     "preview:test": "node --test tests/preview/*.test.mjs"
   },
   "dependencies": {

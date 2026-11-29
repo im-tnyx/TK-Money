@@ -32,6 +32,22 @@ Project linking and a healthy Metro probe do not prove that the iPhone can open 
 
 Failed startup cleans up only the verified managed process and record. If Metro exits later and leaves a stale record, use **Restart Expo Runner** or **Stop Expo Runner**: these clear it only after rechecking that its process group and port are free. Reused PIDs, foreign listeners and changed records still stop recovery.
 
+## Expo Go iPhone Projects card
+
+Expo Go's iPhone [project row](https://github.com/expo/expo/blob/main/apps/expo-go/ios/Client/SwiftUI/Rows/ProjectRow.swift) dims the project name when its returned branches have no iOS updates. The [Home tap handler](https://github.com/expo/expo/blob/main/apps/expo-go/ios/Client/SwiftUI/Views/ProjectsSection.swift) returns without launching in that state. A Metro session is independent of this published-update inventory.
+
+For the owner's requested Tanik card, publish an iOS update from the authenticated Codespace:
+
+```sh
+npm ci --prefix .github/preview-eas-cli
+npm run preview:publish:expo-go -- --check
+npm run preview:publish:expo-go
+```
+
+The check is local and publishes nothing. The publish command validates the existing project and invokes the pinned EAS CLI with branch `expo-go-preview`, platform `ios`, and Expo environment `preview`. Only that subprocess sets `TANIK_EXPO_GO_PREVIEW=1`, selecting the `sdkVersion` runtime policy (`exposdk:58.0.0` for the current SDK). Normal EAS build/OTA configuration keeps the fingerprint policy and `tk-preview` routing. No channel is changed and no native build is requested.
+
+After successful publication, verify the returned project, branch, iOS platform and SDK runtime. Refresh the Expo Go Home screen and tap Tanik. Published-update launch needs an Expo Go build supporting the project's SDK; the card becoming bright alone does not prove runtime compatibility or successful launch. Re-publish this branch to update the card's app. Ordinary Metro edits, Git pushes and the existing manual fingerprint OTA workflow do not publish this branch automatically. Published preview launch is independent of the Codespace's Metro lifecycle.
+
 ## Actions: automatic PR live preview
 
 After foundation and this setup are separately reviewed and owner-authorized for merge into `main`:
