@@ -2,13 +2,13 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Ready for review |
+| Status | In progress — implementation merged; activation acceptance pending |
 | Objective | Enforce the TK Money commit attribution policy on pull requests to `main` with the existing Tio Attribution Guard App |
 | Implementation owner | Codex, guard implementation |
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner requested the TK Money guard and confirmed reuse of the existing GitHub App on 2026-11-28 |
 | Branch / base SHA | `ci/commit-attribution-guard` / `efced0c33215f11a6f67915740dd7f12f3fcde41` |
-| Last implementation commit | Tracked by the head of the implementation PR |
+| Last implementation commit | PR #2 merged as `adb09cb92dd94c634f5d70526bb3ac530456c72d`; reviewed PR head `23b57fd119f5096f7643bc1defc2a8d118ddb1e5` |
 | PR | [TK-Money #2](https://github.com/im-tnyx/TK-Money/pull/2) |
 
 ## Required context
@@ -75,4 +75,12 @@ The [repository policy](../../AGENTS.md#git-and-publication) keeps agent records
 
 ## Handoff
 
-Record the tested head and check evidence. Follow the activation guide after the reviewed workflow reaches `main`.
+PR #2 is merged. Complete live activation acceptance before archiving this task; historical pre-merge statements above describe earlier revisions.
+
+### Reconciliation evidence — 2026-11-29
+
+- Codex verified two active rulesets: [Main protect `28285552`](https://github.com/im-tnyx/TK-Money/rules/28285552) requires `Commit attribution guard` from App `5032971`, strict freshness and no bypass; [integrity `28328823`](https://github.com/im-tnyx/TK-Money/rules/28328823) requires `Attribution guard integrity` from the same App with an admin-role PR-only bypass. Verify the admin-role membership before claiming owner-only authority.
+- Main [fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/46241237823) and [post-merge audit](https://github.com/im-tnyx/TK-Money/actions/runs/46241237744) succeeded on `adb09cb92dd94c634f5d70526bb3ac530456c72d`. Local audit on that SHA passed 501 attribution/freshness and 18 integrity fixtures with Linux, Bash 5.2.37 and Git 2.56.1.
+- [PR #3 guard run](https://github.com/im-tnyx/TK-Money/actions/runs/46242472636) minted its App token but checked out the old event base `efced0c33215f11a6f67915740dd7f12f3fcde41`. Regression scripts were absent there, causing exit 127. Freshness, scanning and App-result publication were skipped; this run is not evidence of successful stale-base rejection or App checks.
+- The owner authorized reconciliation of PR #3 with current `main`. Track that work in the [Expo brief](2026-11-29-expo-foundation.md). After publication, verify both App results on the exact new head. Protected mobile workflow changes must keep integrity red.
+- Remaining acceptance includes clean and prohibited-credit App results, same-head PR isolation and bypass evidence, and trusted environment restrictions. Read-only inspection has not completed these scenarios, and reconciliation does not authorize creating disposable PRs, changing settings or merging PR #3.

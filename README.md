@@ -17,7 +17,7 @@
 </p>
 
 > [!NOTE]
-> **Project status · Planning.** The Expo app scaffold is the first milestone. The features and architecture below describe the intended app.
+> **Project status · Expo foundation.** The Expo Router app displays a Tanik splash screen, then a blank home screen. Android and iOS device verification is pending. The features and architecture below describe the intended app.
 
 ## Project vision
 
@@ -51,11 +51,33 @@ Financial records will live on the device so everyday workflows work without an 
 
 | Milestone | Scope | Status |
 | :--- | :--- | :--- |
-| **01 · Expo foundation** | Scaffold the TypeScript app and verify that it opens in Expo Go on both platforms. | Next |
+| **01 · Expo foundation** | Scaffold the TypeScript app and verify that it opens in Expo Go on both platforms. | Scaffold added. Device checks pending. |
 | **02 · Core ledger** | Add local storage, accounts, transaction entry, transfers, and history. | Planned |
 | **03 · Spending insights** | Add categories, monthly budgets, spending breakdowns, and cash-flow reports. | Planned |
 | **04 · Loan planning** | Add EMI schedules, principal and interest tracking, and prepayment estimates. | Planned |
 
 ## Expo Go development
 
-Android and iOS are the initial targets. The Expo foundation milestone will define the supported Node and Expo SDK versions, add the install and startup commands, and document the checks for opening the app on a device. The project is currently at the README stage.
+Use Node.js 24 (24.3.0 or newer in the 24.x line), npm, and an Expo Go release compatible with Expo SDK 58. Use [Expo Go's download page](https://expo.dev/go) to check availability for your platform.
+
+```bash
+npm ci
+npm start
+```
+
+Before opening the project on a physical iPhone, run `npx expo login` on your development machine and sign in to the same Expo account in Expo Go on the phone. Use `npx expo whoami` to check the CLI account. This is an Expo Go development requirement, not a TK Money app sign-in. See [Expo Go sign-in troubleshooting](https://docs.expo.dev/troubleshooting/expo-go-sign-in-required/). Android devices and the iOS Simulator do not require this physical-iPhone sign-in step.
+
+Put your development machine and phone on the same local network. On Android, scan the terminal QR code from Expo Go. On iOS, scan it with Camera and open the link in Expo Go. If the devices use different networks, run `npm start -- --tunnel` instead; both devices need internet access and the development server must keep running. Confirm that **Tanik** appears on the splash screen, followed by a blank home screen. Verify that changing the device appearance updates the System theme. Reload after editing `src/app/index.tsx`. For a running Android emulator or iOS Simulator, use `npm run android` or `npm run ios`. iOS Simulator requires macOS and Xcode.
+
+### Validation
+
+```bash
+npm run typecheck
+npm run test:theme
+CI=true npx expo install --check
+npx expo export --platform android --platform ios
+```
+
+[Expo mobile checks](.github/workflows/mobile.yml) run these checks when pull requests to `main` are opened, updated, reopened or retargeted, and on pushes to `main`. Title or description edits alone skip the mobile job. The export explicitly requires both Android and iOS; removing either from the Expo config fails validation. Use Expo Go on each platform to verify runtime behavior.
+
+The foundation has no sign-in and stores no financial records. Routes live in `src/app/`, theme roles and reusable presentation in `src/shared/`, appearance preference in `src/data/preferences/`, and device integrations in `src/platform/`. See the [foundation boundaries](docs/architecture/FOUNDATION.md) and [security policy](SECURITY.md).
