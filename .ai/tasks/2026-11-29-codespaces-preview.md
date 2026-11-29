@@ -7,7 +7,7 @@
 | Implementation owner | Codex |
 | Approval evidence | Owner requested reference audits, selected PR #3 reuse and Live + build + OTA, then instructed “Start kare” |
 | Branch / base SHA | `feat/codespaces-expo-preview` / `370365b838484749588bac98c3e58861ce44fe02` (foundation PR #3) |
-| PR | Publication resumed using the owner-selected im-tnyx GitHub connection |
+| PR | [Draft PR #4](https://github.com/im-tnyx/TK-Money/pull/4), stacked on foundation PR #3 |
 
 ## Required context
 
@@ -25,11 +25,11 @@
 
 ## Validation and review
 
-- Local Node 24.22.3: 81 preview tests, TypeScript, four theme tests, offline Expo SDK compatibility, Expo public identity, Android/iOS exports and prepared OTA containment verification passed. Actionlint 1.7.7 passed for all four affected workflows; JSON/YAML parsing, changed documentation links and whitespace checks passed. The reviewed EAS CLI graph installs with npm ci and reports version 27.4.1; build help confirms the freeze-credentials option. The exact published implementation SHA will be recorded in the PR validation evidence. No live EAS credentials were used.
+- Local Node 24.22.3: 81 preview tests, TypeScript, four theme tests, offline Expo SDK compatibility, Expo public identity, Android/iOS exports and prepared OTA containment verification passed. Actionlint 1.7.7 passed for all four affected workflows; JSON/YAML parsing, changed documentation links and whitespace checks passed. The reviewed EAS CLI graph installs with npm ci and reports version 27.4.1; build help confirms the freeze-credentials option. Published implementation SHA: `f4e45a9480f36f77f8c11d14233b5ad693454042`; GitHub author and committer both verify as `im-tnyx`. Its source tree matches the locally validated files. No live EAS credentials were used.
 - Export initially failed because Expo telemetry tried writing the restricted home directory; it passed with `EXPO_NO_TELEMETRY=1` and a temporary Expo state directory. Preview tests need loopback/process permissions and pass with task network permissions.
 - Independent review: Unavailable in this single-agent task. Codex self-review and Actionlint are used; formal approval remains pending.
 - Live Codespace image/SSH/authentication, Android/iPhone Expo Go/Fast Refresh, signing/build installation/OTA receipt are not verified. Requiredness of checks must be read from active GitHub rulesets before merge. Protected workflow additions/changes are expected to fail the integrity check; do not weaken the guard or grant bypass.
 
 ## Handoff
 
-Local validation is complete. The initial GitHub upload was declined; the owner subsequently specified that all work must use the im-tnyx account. Publication resumes through that exact connection only, as a draft stacked PR against feat/expo-foundation. Foundation PR #3 remains untouched. After separate review/merges, configure the dedicated Codespace and Environments, provide approved native identifiers, and perform live device/build acceptance.
+Local validation is complete. The initial GitHub upload was declined; the owner subsequently specified that all work must use the im-tnyx account. Implementation was published through that exact connection as Draft PR #4 against feat/expo-foundation. Foundation PR #3 remains untouched. After separate review/merges, configure the dedicated Codespace and Environments, provide approved native identifiers, and perform live device/build acceptance.

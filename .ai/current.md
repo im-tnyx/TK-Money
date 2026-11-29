@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Ready for review |
 | Active Task | [Codespaces and EAS preview](tasks/2026-11-29-codespaces-preview.md) |
-| Next action | Publish and review the separate preview setup through im-tnyx; leave foundation PR #3 and main unchanged |
+| Next action | Review Draft PR #4; foundation PR #3, main, live Codespaces and EAS activation remain pending |
 
 Foundation remains in review: [Expo foundation](tasks/2026-11-29-expo-foundation.md). Its merge and device acceptance are pending.
 
