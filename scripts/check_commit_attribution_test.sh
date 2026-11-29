@@ -1073,6 +1073,40 @@ run_identity_case fail "Gemini with a known automation mailbox is still prohibit
   "feat: clean" "Gemini" "cursoragent@cursor.com" "Jane Developer" "human@example.invalid"
 run_case fail "explicit Gemini model credit in a message remains prohibited" \
   "$(printf 'feat: x\n\nGenerated with Gemini')"
+run_case fail "structured credit in a blockquote inside a Markdown list" \
+  "$(printf 'feat: x\n\n- > Co-Authored-By: Claude Code <bot@example.invalid>')"
+run_case fail "structured credit in a blockquote inside a checked task item" \
+  "$(printf 'feat: x\n\n- [X] > **Co-Authored-By:** Claude Code <bot@example.invalid>')"
+run_case fail "credit under alternating list, quote and task prefixes" \
+  "$(printf 'feat: x\n\n2. > - [ ] > Generated with Claude Code')"
+run_case fail "nested quote credit can fold an identity within the same quote depth" \
+  "$(printf 'feat: x\n\n- > Co-Authored-By: Claude\n  >   Code <bot@example.invalid>')"
+run_case pass "nested Markdown preserves a human credit and a separate explanatory item" \
+  "$(printf 'docs: x\n\n- [x] > Co-Authored-By: Claude Dupont <human@example.invalid>\n- > Generated with Claude Code is the footer we removed.')"
+run_case pass "a different nested quote depth cannot complete an attribution" \
+  "$(printf 'docs: x\n\n- > Generated with Claude\n  >>   Code')"
+run_case fail "direct credit recognizes the o3 reasoning model" \
+  "$(printf 'feat: x\n\nGenerated with o3')"
+run_case fail "direct credit recognizes the o4-mini reasoning model" \
+  "$(printf 'feat: x\n\nGenerated with o4-mini')"
+run_case fail "structured credit recognizes the OpenAI prefix on an o-series model" \
+  "$(printf 'feat: x\n\nCo-Authored-By: OpenAI o3 <bot@example.invalid>')"
+run_case fail "direct credit accepts spacing in an established o-series model name" \
+  "$(printf 'feat: x\n\nGenerated with OpenAI O1 Preview')"
+run_case pass "an o-series model token in a human display name remains allowed" \
+  "$(printf 'feat: x\n\nCo-Authored-By: O3 Patel <human@example.invalid>')"
+run_case pass "prose about an o-series label is not treated as a model identity" \
+  "$(printf 'docs: x\n\nGenerated with OpenAI o3 is the label we removed.')"
+run_case fail "Co-developed-by trailer recognizes the explicit model identity" \
+  "$(printf 'feat: x\n\nCo-developed-by: Claude Code <bot@example.invalid>')"
+run_case fail "Reviewed-by trailer recognizes the exact Codex identity" \
+  "$(printf 'feat: x\n\nReviewed-by: Codex <bot@example.invalid>')"
+run_case fail "Tested-by trailer recognizes a known model without a mailbox" \
+  "$(printf 'feat: x\n\nTested-by: GPT-4.1 Mini')"
+run_case pass "review and testing trailers recognize human display names" \
+  "$(printf 'feat: x\n\nReviewed-by: Claude Dupont <human@example.invalid>\nTested-by: Jane Developer <other@example.invalid>')"
+run_case pass "ordinary Reviewed-by documentation remains permitted" \
+  "$(printf 'docs: x\n\nThe Reviewed-by field in the example mentions Codex.')"
 run_identity_case fail "Git author metadata recognizes Codex CLI" \
   "feat: clean" "Codex CLI" "bot@example.invalid" "Jane Developer" "jane@example.invalid"
 run_case fail "human name after a semicolon retains the preceding model credit" \

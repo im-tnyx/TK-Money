@@ -90,7 +90,7 @@ is_ai_name() {
 }
 
 is_versioned_ai_name() {
-  local name_lc="$1" claude_version claude_qualifier
+  local name_lc="$1" claude_version claude_qualifier openai_reasoning_model
   claude_version='v?[[:digit:]]+(\.[[:digit:]]+)*'
   claude_qualifier='(thinking|extended[[:blank:]]+thinking|preview|latest)'
   # A family can precede or follow the version. Only known suffixes are credits.
@@ -102,6 +102,10 @@ is_versioned_ai_name() {
   # emails are on generic or GitHub noreply domains. Match the WHOLE name;
   # an ordinary human called GPT Johnson is not an AI identity.
   if [[ "$name_lc" =~ ^gpt-[[:digit:]]+[[:alnum:]._-]*([[:blank:]]+(mini|nano|pro|turbo))?$ ]]; then
+    return 0
+  fi
+  openai_reasoning_model='(o1([[:blank:]-]+(mini|preview|pro))?|o3([[:blank:]-]+(mini|pro|deep[[:blank:]-]+research))?|o4[[:blank:]-]+mini([[:blank:]-]+deep[[:blank:]-]+research)?)'
+  if [[ "$name_lc" =~ ^(openai[[:blank:]]+)?$openai_reasoning_model$ ]]; then
     return 0
   fi
   # Versioned Gemini models are AI identities, unlike an ordinary human
@@ -461,6 +465,19 @@ split_blockquote_line() {
   content_out="$raw_line"
 }
 
+split_markdown_credit_line() {
+  local content combined_markers nested_markers
+  local -n line_out="$2" quote_out="$3"
+  split_blockquote_line "$1" content combined_markers
+  # Each consumed list item can introduce another level of quoting.
+  while [[ "$content" =~ $task_list_prefix_regex || "$content" =~ $markdown_list_prefix_regex ]]; do
+    split_blockquote_line "${content:${#BASH_REMATCH[0]}}" content nested_markers
+    combined_markers+="$nested_markers"
+  done
+  line_out="$content"
+  quote_out="$combined_markers"
+}
+
 normalize_emphasized_credit_field() {
   local -n field_line="$1" lower_field_line="$2"
   local key value lower_value colon
@@ -484,11 +501,12 @@ fi
 found_violation=0
 blockquote_prefix_regex='^([[:blank:]]*>[[:blank:]]?)+'
 markdown_list_marker_regex='([-+*]|[[:digit:]]{1,9}[.)])'
-task_list_prefix_regex="^[[:space:]]*$markdown_list_marker_regex[[:blank:]]+\[[ x]\][[:blank:]]+"
+markdown_list_prefix_regex="^[[:blank:]]*$markdown_list_marker_regex[[:blank:]]+"
+task_list_prefix_regex="${markdown_list_prefix_regex}\[[ xX]\][[:blank:]]+"
 credit_list_conjunction='[aA][nN][dD]'
 credit_list_separator_regex="^([,;][[:blank:]]*(${credit_list_conjunction}[[:blank:]]+)?|[[:blank:]]+(${credit_list_conjunction}|&|[+])[[:blank:]]+)"
 credit_list_trailing_separator_regex="([,;]|[[:blank:]](${credit_list_conjunction}|&|[+]))[[:blank:]]*\$"
-credit_key_regex='(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|generated-using|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)'
+credit_key_regex='(co-authored-by|signed-off-by|authored-by|contributed-by|assisted-by|generated-by|generated-with|generated-using|co-developed-by|reviewed-by|acked-by|tested-by|reported-by|suggested-by|helped-by|mentored-by|ai-assisted|ai-generated|ai-co-authored-by|ai-contributed-by|model-assisted)'
 markdown_emphasis_regex='(\*\*|__|\*|_)'
 credit_field_regex="^[[:space:]]*(${markdown_list_marker_regex}[[:blank:]]+)?${credit_key_regex}[[:space:]]*:[[:space:]]*(.*)$"
 emphasized_credit_field_regex="^[[:space:]]*(${markdown_list_marker_regex}[[:blank:]]+)?${markdown_emphasis_regex}${credit_key_regex}([[:blank:]]*:?[[:blank:]]*)${markdown_emphasis_regex}([[:blank:]]*:?[[:blank:]]*)(.*)$"
@@ -550,12 +568,8 @@ if [ -n "$commit_list" ]; then
     # Check the raw message as well as Git's normalized trailer fields.
     mapfile -t message_lines <<<"$message"$'\n\n'"$trailers"
     for ((line_index = 0; line_index < ${#message_lines[@]}; line_index++)); do
-      split_blockquote_line "${message_lines[line_index]}" line quote_markers
+      split_markdown_credit_line "${message_lines[line_index]}" line quote_markers
       lc_line="$(to_lower "$line")"
-      if [[ "$lc_line" =~ $task_list_prefix_regex ]]; then
-        line="${line:${#BASH_REMATCH[0]}}"
-        lc_line="${lc_line:${#BASH_REMATCH[0]}}"
-      fi
       normalize_emphasized_credit_field line lc_line
       full_key=""
       if [[ "$lc_line" =~ $credit_field_regex ]]; then
