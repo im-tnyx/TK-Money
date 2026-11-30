@@ -2,65 +2,86 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type P
 import { useColorScheme } from 'react-native';
 
 import { themePreference } from '../../data/preferences/theme-preference';
+import { useSurfaceBlur } from '../../platform/use-surface-blur';
+import { resolveSurfaceStyle, type SurfaceStyle } from './surface-style';
 import { resolveThemeMode, type ThemeMode } from './theme-mode';
 import { themeColors } from './tokens';
 
 type ThemeContextValue = {
   mode: ThemeMode;
+  surfaceStyle: SurfaceStyle;
+  resolvedSurfaceStyle: SurfaceStyle;
   isDark: boolean;
   isReady: boolean;
-  isSavingMode: boolean;
+  isSaving: boolean;
   colors: (typeof themeColors)[keyof typeof themeColors];
   setMode: (mode: ThemeMode) => Promise<void>;
+  setSurfaceStyle: (style: SurfaceStyle) => Promise<void>;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: PropsWithChildren) {
   const systemScheme = useColorScheme();
+  const canUseGlass = useSurfaceBlur();
   const [mode, updateMode] = useState<ThemeMode>('system');
+  const [surfaceStyle, updateSurfaceStyle] = useState<SurfaceStyle>('solid');
   const [isReady, setReady] = useState(false);
-  const [isSavingMode, setSavingMode] = useState(false);
-  const modeWritePending = useRef(false);
+  const [isSaving, setSaving] = useState(false);
+  const writePending = useRef(false);
 
   useEffect(() => {
     let mounted = true;
-    themePreference.read()
-      .then((savedMode) => {
-        if (mounted) updateMode(savedMode);
-      })
-      .catch(() => {
-        // The default follows the system when the preference is unavailable.
-      })
-      .finally(() => {
-        if (mounted) setReady(true);
+    void Promise.allSettled([themePreference.read(), themePreference.readSurfaceStyle()])
+      .then(([savedMode, savedSurfaceStyle]) => {
+        if (!mounted) return;
+        if (savedMode.status === 'fulfilled') updateMode(savedMode.value);
+        if (savedSurfaceStyle.status === 'fulfilled') updateSurfaceStyle(savedSurfaceStyle.value);
+        setReady(true);
       });
     return () => { mounted = false; };
   }, []);
 
   const value = useMemo<ThemeContextValue>(() => {
     const resolvedMode = resolveThemeMode(mode, systemScheme);
+
+    async function save(write: () => Promise<void>) {
+      if (!isReady || writePending.current) return;
+
+      writePending.current = true;
+      setSaving(true);
+      try {
+        await write();
+      } finally {
+        writePending.current = false;
+        setSaving(false);
+      }
+    }
+
     return {
       mode,
+      surfaceStyle,
+      resolvedSurfaceStyle: resolveSurfaceStyle(surfaceStyle, canUseGlass),
       isDark: resolvedMode === 'dark',
       isReady,
-      isSavingMode,
+      isSaving,
       colors: themeColors[resolvedMode],
       setMode: async (nextMode) => {
-        if (!isReady || modeWritePending.current || nextMode === mode) return;
-
-        modeWritePending.current = true;
-        setSavingMode(true);
-        try {
+        if (nextMode === mode) return;
+        await save(async () => {
           await themePreference.write(nextMode);
           updateMode(nextMode);
-        } finally {
-          modeWritePending.current = false;
-          setSavingMode(false);
-        }
+        });
+      },
+      setSurfaceStyle: async (nextStyle) => {
+        if (nextStyle === surfaceStyle) return;
+        await save(async () => {
+          await themePreference.writeSurfaceStyle(nextStyle);
+          updateSurfaceStyle(nextStyle);
+        });
       },
     };
-  }, [mode, systemScheme, isReady, isSavingMode]);
+  }, [mode, surfaceStyle, systemScheme, canUseGlass, isReady, isSaving]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

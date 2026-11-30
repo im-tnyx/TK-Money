@@ -4,7 +4,7 @@ TK Money uses Expo Router with routes under `src/app/` and the `expo-router/entr
 
 `src/platform/` owns adapters to device APIs. `system-status-bar.tsx` is the first adapter and is used by the root layout. Future file sharing, export, notifications, and other native capabilities belong here when implemented and verified on Android, iOS, and the supported Expo Go version. Local financial persistence belongs behind `src/data/sqlite/`, rather than in a second platform storage wrapper.
 
-The current foundation persists only the non-sensitive appearance preference in AsyncStorage. It stores no financial records. **More → Appearance** exposes System, Light, and Dark. The theme resolves semantic colors centrally and uses the matching status-bar foreground. The native splash has matching light and dark backgrounds. Expo Go renders the in-app Tanik splash before Transactions. See [theme guidance](../../src/shared/theme/README.md).
+The current foundation persists only non-sensitive appearance preferences in AsyncStorage. It stores no financial records. **More → Appearance** exposes System, Light, and Dark themes alongside Solid, Tinted, and Glass surfaces. The theme resolves semantic colors centrally and uses the matching status-bar foreground. The native splash has matching light and dark backgrounds. Expo Go renders the in-app Tanik splash before Transactions. See [theme guidance](../../src/shared/theme/README.md).
 
 ## Approved folder plan
 

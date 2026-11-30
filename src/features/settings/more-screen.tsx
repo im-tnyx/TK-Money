@@ -3,10 +3,11 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { themeModeLabels } from './theme-mode-labels';
+import { SurfaceBackground } from '../../shared/ui/surface-background';
+import { surfaceStyleLabels, themeModeLabels } from './appearance-labels';
 
 export function MoreScreen() {
-  const { colors, isReady, mode } = useAppTheme();
+  const { colors, isReady, mode, surfaceStyle } = useAppTheme();
 
   return (
     <SafeAreaView edges={['left', 'right']} style={styles.screen}>
@@ -14,12 +15,15 @@ export function MoreScreen() {
         <Pressable
           style={({ pressed }) => [
             styles.row,
-            { backgroundColor: colors.surface, opacity: pressed ? 0.75 : 1 },
+            pressed && styles.pressed,
           ]}
         >
+          <SurfaceBackground />
           <Text style={[styles.label, { color: colors.textPrimary }]}>Appearance</Text>
           {isReady && (
-            <Text style={[styles.value, { color: colors.textSecondary }]}>{themeModeLabels[mode]}</Text>
+            <Text style={[styles.value, { color: colors.textSecondary }]}>
+              {themeModeLabels[mode]} · {surfaceStyleLabels[surfaceStyle]}
+            </Text>
           )}
         </Pressable>
       </Link>
@@ -37,8 +41,8 @@ const styles = StyleSheet.create({
     minHeight: 56,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    borderRadius: 12,
   },
+  pressed: { opacity: 0.75 },
   label: { flexShrink: 1, fontSize: 16, fontWeight: '600' },
   value: { flexShrink: 1, fontSize: 14 },
 });

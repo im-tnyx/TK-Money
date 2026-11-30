@@ -3,6 +3,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '../theme/theme-provider';
 import { topBar } from '../theme/tokens';
+import { SurfaceBackground } from './surface-background';
 
 type TopBarProps = {
   title: string;
@@ -13,7 +14,8 @@ export function TopBar({ title, onBack }: TopBarProps) {
   const { colors } = useAppTheme();
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={{ backgroundColor: colors.surface }}>
+    <SafeAreaView edges={['top', 'left', 'right']}>
+      <SurfaceBackground variant="bar" borderEdge="bottom" />
       <View style={styles.bar}>
         <View style={styles.side}>
           {onBack && (

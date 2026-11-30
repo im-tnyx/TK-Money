@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../theme/theme-provider';
 import { bottomNavigation } from '../theme/tokens';
+import { SurfaceBackground } from './surface-background';
 
 type BottomNavigationProps = Pick<JSTabsProps, 'children'> & {
   screenOptions: TabsScreenOptions;
@@ -47,9 +48,9 @@ export function BottomNavigation({ children, screenOptions }: BottomNavigationPr
           tabBarPosition: 'bottom',
           tabBarStyle: {
             height: bottomNavigation.height + insets.bottom,
-            backgroundColor: colors.surface,
             borderTopWidth: 0,
           },
+          tabBarBackground: () => <SurfaceBackground variant="bar" borderEdge="top" />,
           tabBarActiveBackgroundColor: 'transparent',
           tabBarActiveTintColor: colors.textPrimary,
           tabBarInactiveTintColor: colors.textSecondary,
