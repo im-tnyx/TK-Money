@@ -21,6 +21,7 @@
 - The shared top bar centers the title on each tab and on Appearance. Both bars use the chosen theme surface and a content-facing separator. Their 50 dp content heights come from the theme plus their respective safe-area insets. The Appearance Back button uses the nested native stack's back action.
 - The Transactions tab displays `Trans.` in its top and bottom bars. The bottom navigation bundles the four owner-selected [Material Symbols](../../src/shared/assets/material-symbols/README.md). Icons and labels use weight 200 when idle and 300 when selected, with the selection applied to their tint and weight.
 - More opens Appearance in a nested stack and summarizes the saved theme and surface style. Appearance keeps the existing theme key and adds a separate Solid, Tinted, or Glass key. Writes are serialized and apply after storage succeeds. A failed write keeps the previous selection and shows a retry message.
+- Appearance adds independent accent swatches for Green (default), Blue, Violet, Teal, and Red. The accent applies to the selected tab and radio indicators. Tinted surfaces use the accent's Light or Dark shade. The settings summary includes the saved accent.
 - The shared surface background provides Solid, Tinted, and Glass to both bars and the settings cards. Its card surface can be reused when bottom sheets are implemented. Expo SDK 58's `expo-blur` provides the Glass effect. Glass renders as Solid when the device cannot blur or iOS Reduce Transparency is enabled.
 - Changes cover app routes, settings UI, shared theme and UI, local appearance preferences, the accessibility adapters, the blur dependency, and navigation documentation. Finance, native configuration, and publication behavior are outside this slice.
 
@@ -39,3 +40,4 @@
 - Verify one centered title on each tab and Appearance, matching top and bottom surfaces in Light and Dark, 50 dp top-bar content plus the top inset, and Back on Appearance.
 - Verify the four symbols and `Trans.` label in both themes, and that selection changes only the icon and label.
 - Verify the separators and all three styles in both themes. Reopen the app to verify independent preferences. Verify Glass on iOS and Android API 31+ and the Solid fallback with Reduce Transparency or a lower Android API.
+- Verify all five accent swatches and their selected indicators. Reopen the app to confirm the saved accent, then change Theme and Surface style independently.

@@ -1,10 +1,10 @@
 # TK Money theme
 
-`src/shared/theme/` owns the appearance contract. **Theme** offers System, Light, and Dark. System follows the operating-system appearance and falls back to Light if no scheme is available. **Surface style** independently offers Solid, Tinted, and Glass. Both selections use separate AsyncStorage keys through `src/data/preferences/theme-preference.ts`. Missing or unreadable values use System and Solid. Financial records are outside this preference store.
+`src/shared/theme/` owns the appearance contract. **Theme** offers System, Light, and Dark. System follows the operating-system appearance and falls back to Light if no scheme is available. **Surface style** offers Solid, Tinted, and Glass. **Accent color** offers Green, Blue, Violet, Teal, and Red. Each preference uses a separate AsyncStorage key through `src/data/preferences/theme-preference.ts`. Missing or unreadable values use System, Solid, and Green.
 
 ## Use in UI
 
-Wrap routes once with `ThemeProvider` in `src/app/_layout.tsx`. Feature components read `useAppTheme()` for resolved colors, the saved appearance selections, `isReady`, and `isSaving`. `setMode` and `setSurfaceStyle` apply their selections after storage succeeds and propagate write errors to the caller. Appearance disables selection during load or save.
+Wrap routes once with `ThemeProvider` in `src/app/_layout.tsx`. Feature components read `useAppTheme()` for resolved colors, the saved appearance selections, `isReady`, and `isSaving`. `setMode`, `setSurfaceStyle`, and `setAccentColor` apply their selections after storage succeeds and propagate write errors to the caller. Appearance disables selection during load or save. Use `colors.accent` for interaction highlights and `colors.surfaceTinted` for the accent's soft surface shade.
 
 Use semantic roles such as `colors.canvas` and `colors.textPrimary`. Following the Tio-Money theme structure, `palette.ts` contains physical colors, `primitives.ts` contains physical dimensions, and `tokens.ts` maps those values to current semantic color and typography roles. `theme-mode.ts` handles mode resolution, while `theme-provider.tsx` supplies the resolved roles to UI. The dark palette uses a charcoal canvas and cool-white text, following the supplied GitHub screenshot as a color reference. Screens and reusable components should consume resolved roles instead of repeating color values or branching on theme mode. `src/platform/system-status-bar.tsx` resolves foreground style from the active theme.
 

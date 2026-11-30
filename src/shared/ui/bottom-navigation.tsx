@@ -52,7 +52,7 @@ export function BottomNavigation({ children, screenOptions }: BottomNavigationPr
           },
           tabBarBackground: () => <SurfaceBackground variant="bar" borderEdge="top" />,
           tabBarActiveBackgroundColor: 'transparent',
-          tabBarActiveTintColor: colors.textPrimary,
+          tabBarActiveTintColor: colors.accent,
           tabBarInactiveTintColor: colors.textSecondary,
           tabBarLabelPosition: 'below-icon',
           tabBarLabel: ({ focused, color, children: label }) => (

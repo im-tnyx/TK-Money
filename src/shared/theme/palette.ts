@@ -18,3 +18,26 @@ export const palette = {
   steelCardTint: 'rgba(22, 41, 56, 0.94)',
   steelOutline: '#53687A',
 } as const;
+
+export const accentPalette = {
+  green: {
+    light: { accent: '#1B553C', surfaceTinted: palette.sage },
+    dark: { accent: '#9CDBBC', surfaceTinted: palette.forest },
+  },
+  blue: {
+    light: { accent: '#174F89', surfaceTinted: '#DCEAF8' },
+    dark: { accent: '#AACFFF', surfaceTinted: '#1A3049' },
+  },
+  violet: {
+    light: { accent: '#613A82', surfaceTinted: '#ECE2F6' },
+    dark: { accent: '#D9BBFF', surfaceTinted: '#302340' },
+  },
+  teal: {
+    light: { accent: '#105457', surfaceTinted: '#D6EEED' },
+    dark: { accent: '#85DCD7', surfaceTinted: '#173537' },
+  },
+  red: {
+    light: { accent: '#8C2949', surfaceTinted: '#F6E2E8' },
+    dark: { accent: '#FFB4C9', surfaceTinted: '#402630' },
+  },
+} as const;

@@ -1,12 +1,13 @@
-import { palette } from './palette';
+import type { AccentColor } from './accent-color';
+import { accentPalette, palette } from './palette';
 import { size } from './primitives';
+import type { ResolvedTheme } from './theme-mode';
 
 /** Semantic colors are selected by the resolved appearance mode. */
 export const themeColors = {
   light: {
     canvas: palette.paper,
     surface: palette.mist,
-    surfaceTinted: palette.sage,
     surfaceGlass: palette.paleBlueTint,
     surfaceGlassCard: palette.paleBlueCardTint,
     surfaceGlassBackdrop: palette.paleBlue,
@@ -17,7 +18,6 @@ export const themeColors = {
   dark: {
     canvas: palette.midnight,
     surface: palette.slate,
-    surfaceTinted: palette.forest,
     surfaceGlass: palette.steelTint,
     surfaceGlassCard: palette.steelCardTint,
     surfaceGlassBackdrop: palette.steel,
@@ -26,6 +26,10 @@ export const themeColors = {
     textSecondary: palette.silver,
   },
 } as const;
+
+export function resolveThemeColors(theme: ResolvedTheme, accentColor: AccentColor) {
+  return { ...themeColors[theme], ...accentPalette[accentColor][theme] };
+}
 
 export const bottomNavigation = {
   height: size.dp50,

@@ -2,11 +2,15 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { accentOptions } from '../../shared/theme/accent-color';
 import { surfaceStyles } from '../../shared/theme/surface-style';
 import { themeModes } from '../../shared/theme/theme-mode';
 import { useAppTheme } from '../../shared/theme/theme-provider';
+import { resolveThemeColors } from '../../shared/theme/tokens';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
-import { surfaceStyleLabels, themeModeLabels } from './appearance-labels';
+import { accentColorLabels, surfaceStyleLabels, themeModeLabels } from './appearance-labels';
+
+type PreferenceGroupName = 'theme' | 'surface' | 'accent';
 
 type PreferenceGroupProps<Value extends string> = {
   title: string;
@@ -43,33 +47,40 @@ function PreferenceGroup<Value extends string>({
           >
             <SurfaceBackground />
             <Text style={[styles.label, { color: colors.textPrimary }]}>{labels[option]}</Text>
-            <View style={[styles.radio, { borderColor: selected ? colors.textPrimary : colors.textSecondary }]}>
-              {selected && <View style={[styles.dot, { backgroundColor: colors.textPrimary }]} />}
+            <View style={[styles.radio, { borderColor: selected ? colors.accent : colors.textSecondary }]}>
+              {selected && <View style={[styles.dot, { backgroundColor: colors.accent }]} />}
             </View>
           </Pressable>
         );
       })}
-      {saveFailed && (
-        <Text
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          style={[styles.feedback, { color: colors.textPrimary }]}
-        >
-          Couldn’t save your selection. Select an option to try again.
-        </Text>
-      )}
+      {saveFailed && <SaveError />}
     </View>
+  );
+}
+
+function SaveError() {
+  const { colors } = useAppTheme();
+  return (
+    <Text
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+      style={[styles.feedback, { color: colors.textPrimary }]}
+    >
+      Couldn’t save your selection. Select an option to try again.
+    </Text>
   );
 }
 
 export function AppearanceScreen() {
   const {
-    colors, isReady, isSaving, mode, setMode, surfaceStyle, resolvedSurfaceStyle, setSurfaceStyle,
+    colors, isDark, isReady, isSaving, mode, setMode, surfaceStyle, resolvedSurfaceStyle, setSurfaceStyle,
+    accentColor, setAccentColor,
   } = useAppTheme();
-  const [saveError, setSaveError] = useState<'theme' | 'surface' | null>(null);
+  const [saveError, setSaveError] = useState<PreferenceGroupName | null>(null);
   const disabled = !isReady || isSaving;
+  const resolvedTheme = isDark ? 'dark' : 'light';
 
-  async function choose(group: 'theme' | 'surface', write: () => Promise<void>) {
+  async function choose(group: PreferenceGroupName, write: () => Promise<void>) {
     if (disabled) return;
     setSaveError(null);
     try {
@@ -105,6 +116,40 @@ export function AppearanceScreen() {
             Showing Solid while blur is unavailable.
           </Text>
         )}
+        <View style={styles.group}>
+          <Text accessibilityRole="header" style={[styles.heading, { color: colors.textPrimary }]}>
+            Accent color
+          </Text>
+          <View style={styles.swatchList}>
+            {accentOptions.map((option) => {
+              const selected = isReady && accentColor === option;
+              const swatch = resolveThemeColors(resolvedTheme, option).accent;
+              const label = accentColorLabels[option];
+
+              return (
+                <Pressable
+                  key={option}
+                  accessibilityRole="radio"
+                  accessibilityLabel={label}
+                  accessibilityState={{ checked: selected, disabled }}
+                  disabled={disabled}
+                  onPress={() => {
+                    if (!selected) void choose('accent', () => setAccentColor(option));
+                  }}
+                  style={({ pressed }) => [styles.swatchButton, pressed && styles.pressed]}
+                >
+                  <View style={[styles.swatchRing, { borderColor: selected ? swatch : 'transparent' }]}>
+                    <View style={[styles.swatch, { backgroundColor: swatch }]}>
+                      {selected && <Text style={[styles.check, { color: colors.canvas }]}>✓</Text>}
+                    </View>
+                  </View>
+                  <Text style={[styles.swatchLabel, { color: colors.textPrimary }]}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {saveError === 'accent' && <SaveError />}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -136,4 +181,10 @@ const styles = StyleSheet.create({
   },
   dot: { width: 8, height: 8, borderRadius: 4 },
   feedback: { fontSize: 14, marginTop: 4 },
+  swatchList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  swatchButton: { flexGrow: 1, minWidth: 48, minHeight: 62, alignItems: 'center', gap: 4 },
+  swatchRing: { padding: 3, borderWidth: 2, borderRadius: 24 },
+  swatch: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  check: { fontSize: 16, fontWeight: '700' },
+  swatchLabel: { fontSize: 12, textAlign: 'center' },
 });

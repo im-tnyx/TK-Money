@@ -4,10 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
-import { surfaceStyleLabels, themeModeLabels } from './appearance-labels';
+import { accentColorLabels, surfaceStyleLabels, themeModeLabels } from './appearance-labels';
 
 export function MoreScreen() {
-  const { colors, isReady, mode, surfaceStyle } = useAppTheme();
+  const { accentColor, colors, isReady, mode, surfaceStyle } = useAppTheme();
 
   return (
     <SafeAreaView edges={['left', 'right']} style={styles.screen}>
@@ -22,7 +22,7 @@ export function MoreScreen() {
           <Text style={[styles.label, { color: colors.textPrimary }]}>Appearance</Text>
           {isReady && (
             <Text style={[styles.value, { color: colors.textSecondary }]}>
-              {themeModeLabels[mode]} · {surfaceStyleLabels[surfaceStyle]}
+              {themeModeLabels[mode]} · {surfaceStyleLabels[surfaceStyle]} · {accentColorLabels[accentColor]}
             </Text>
           )}
         </Pressable>
