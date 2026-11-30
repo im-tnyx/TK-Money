@@ -16,7 +16,7 @@ export default function LaunchRoute() {
   }, [isReady]);
 
   useEffect(() => {
-    if (isReady && splashElapsed) router.replace('/home');
+    if (isReady && splashElapsed) router.replace('/(tabs)/transactions');
   }, [isReady, splashElapsed, router]);
 
   return <SplashScreen />;

@@ -3,8 +3,22 @@ import { size } from './primitives';
 
 /** Semantic colors are selected by the resolved appearance mode. */
 export const themeColors = {
-  light: { canvas: palette.paper, textPrimary: palette.ink },
-  dark: { canvas: palette.midnight, textPrimary: palette.moonlight },
+  light: {
+    canvas: palette.paper,
+    surface: palette.mist,
+    textPrimary: palette.ink,
+    textSecondary: palette.pine,
+  },
+  dark: {
+    canvas: palette.midnight,
+    surface: palette.slate,
+    textPrimary: palette.moonlight,
+    textSecondary: palette.silver,
+  },
+} as const;
+
+export const bottomNavigation = {
+  height: size.dp50,
 } as const;
 
 export const typographyTokens = {

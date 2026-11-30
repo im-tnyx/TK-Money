@@ -2,11 +2,13 @@
 
 | Field | Value |
 | --- | --- |
-| Status | iPhone repair owner-confirmed; main-only automatic alignment tested |
-| Active Task | [Automatic main Projects card](tasks/2026-11-29-main-project-card.md) |
-| Next action | Validate/publish main-only SDK automation; after authorized setup merge verify main SHA/update IDs and phone refresh; native acceptance and merge/bypass remain pending |
+| Status | Implemented locally; Expo Go device acceptance pending |
+| Active Task | [Bottom navigation and Appearance](tasks/2026-11-29-bottom-navigation-appearance.md) |
+| Next action | Verify launch, navigation, and appearance on Android and iOS Expo Go |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). The owner clarified the earlier launch result concerned iPhone Expo Go; native APK/IPA installed-app acceptance remains unverified.
+
+[Automatic main Projects card](tasks/2026-11-29-main-project-card.md) merged in PR #4 at `bf83ecf`. Main publication and phone refresh acceptance remain tracked in that brief.
 
 Related pending work: [Commit attribution guard activation](tasks/2026-11-28-commit-attribution-guard.md). The guard implementation merged through PR #2; live activation acceptance remains incomplete. Keep this task open until its App-check and bypass evidence is verified.
 

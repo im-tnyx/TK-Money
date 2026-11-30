@@ -3,12 +3,14 @@ import { Stack } from 'expo-router';
 import * as NativeSplashScreen from 'expo-splash-screen';
 
 import { SystemStatusBar } from '../platform/system-status-bar';
+import { useReduceMotion } from '../platform/use-reduce-motion';
 import { ThemeProvider, useAppTheme } from '../shared/theme/theme-provider';
 
 void NativeSplashScreen.preventAutoHideAsync();
 
 function AppStack() {
   const { colors, isReady } = useAppTheme();
+  const reduceMotion = useReduceMotion();
 
   useEffect(() => {
     if (isReady) void NativeSplashScreen.hideAsync();
@@ -16,7 +18,12 @@ function AppStack() {
   return (
     <>
       <SystemStatusBar />
-      <Stack screenOptions={{ headerShown: false, animation: 'none', contentStyle: { backgroundColor: colors.canvas } }} />
+      <Stack screenOptions={{ headerShown: false, animation: 'none', contentStyle: { backgroundColor: colors.canvas } }}>
+        <Stack.Screen
+          name="(tabs)"
+          options={{ animation: reduceMotion ? 'none' : 'fade', animationTypeForReplace: 'push' }}
+        />
+      </Stack>
     </>
   );
 }

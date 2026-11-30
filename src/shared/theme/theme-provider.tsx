@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { themePreference } from '../../data/preferences/theme-preference';
@@ -9,6 +9,7 @@ type ThemeContextValue = {
   mode: ThemeMode;
   isDark: boolean;
   isReady: boolean;
+  isSavingMode: boolean;
   colors: (typeof themeColors)[keyof typeof themeColors];
   setMode: (mode: ThemeMode) => Promise<void>;
 };
@@ -19,6 +20,8 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   const systemScheme = useColorScheme();
   const [mode, updateMode] = useState<ThemeMode>('system');
   const [isReady, setReady] = useState(false);
+  const [isSavingMode, setSavingMode] = useState(false);
+  const modeWritePending = useRef(false);
 
   useEffect(() => {
     let mounted = true;
@@ -41,13 +44,23 @@ export function ThemeProvider({ children }: PropsWithChildren) {
       mode,
       isDark: resolvedMode === 'dark',
       isReady,
+      isSavingMode,
       colors: themeColors[resolvedMode],
       setMode: async (nextMode) => {
-        await themePreference.write(nextMode);
-        updateMode(nextMode);
+        if (!isReady || modeWritePending.current || nextMode === mode) return;
+
+        modeWritePending.current = true;
+        setSavingMode(true);
+        try {
+          await themePreference.write(nextMode);
+          updateMode(nextMode);
+        } finally {
+          modeWritePending.current = false;
+          setSavingMode(false);
+        }
       },
     };
-  }, [mode, systemScheme, isReady]);
+  }, [mode, systemScheme, isReady, isSavingMode]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

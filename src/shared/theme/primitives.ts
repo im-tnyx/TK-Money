@@ -1,4 +1,5 @@
 /** Physical values used by the current shared UI. Add values with a real component. */
 export const size = {
   dp32: 32,
+  dp50: 50,
 } as const;
