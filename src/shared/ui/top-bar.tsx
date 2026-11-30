@@ -1,0 +1,61 @@
+import { I18nManager, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { useAppTheme } from '../theme/theme-provider';
+import { topBar } from '../theme/tokens';
+
+type TopBarProps = {
+  title: string;
+  onBack?: () => void;
+};
+
+export function TopBar({ title, onBack }: TopBarProps) {
+  const { colors } = useAppTheme();
+
+  return (
+    <SafeAreaView edges={['top', 'left', 'right']} style={{ backgroundColor: colors.surface }}>
+      <View style={styles.bar}>
+        <View style={styles.side}>
+          {onBack && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              onPress={onBack}
+              style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+            >
+              <View style={[styles.chevron, { borderColor: colors.textPrimary }]} />
+            </Pressable>
+          )}
+        </View>
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          style={[styles.title, { color: colors.textPrimary }]}
+        >
+          {title}
+        </Text>
+        <View style={styles.side} />
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: { height: topBar.height, flexDirection: 'row', alignItems: 'center' },
+  side: { width: 48, alignSelf: 'stretch' },
+  title: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: Platform.OS === 'ios' ? 17 : 20,
+    fontWeight: Platform.OS === 'ios' ? '600' : '500',
+  },
+  backButton: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.65 },
+  chevron: {
+    width: 12,
+    height: 12,
+    borderLeftWidth: 2,
+    borderBottomWidth: 2,
+    transform: [{ rotate: I18nManager.isRTL ? '225deg' : '45deg' }],
+  },
+});

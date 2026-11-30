@@ -1,20 +1,15 @@
 import { Tabs } from 'expo-router/js-tabs';
 
-import { useAppTheme } from '../../shared/theme/theme-provider';
 import { BottomNavigation } from '../../shared/ui/bottom-navigation';
+import { TopBar } from '../../shared/ui/top-bar';
 
 export const unstable_settings = { anchor: 'transactions' };
 
 export default function TabsLayout() {
-  const { colors } = useAppTheme();
-
   return (
     <BottomNavigation
       screenOptions={{
-        headerTitleAlign: 'center',
-        headerStyle: { backgroundColor: colors.canvas },
-        headerTintColor: colors.textPrimary,
-        headerShadowVisible: false,
+        header: ({ options, route }) => <TopBar title={options.title ?? route.name} />,
       }}
     >
       <Tabs.Screen name="transactions" options={{ title: 'Trans.', tabBarAccessibilityLabel: 'Transactions' }} />

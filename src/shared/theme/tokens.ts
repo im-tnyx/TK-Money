@@ -22,6 +22,10 @@ export const bottomNavigation = {
   iconSize: size.dp24,
 } as const;
 
+export const topBar = {
+  height: size.dp50,
+} as const;
+
 export const typographyTokens = {
   brandTitle: {
     fontSize: size.dp32,

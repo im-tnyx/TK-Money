@@ -18,7 +18,7 @@
 
 - Expo Router keeps the in-app splash interval at 1.2 seconds after the theme loads. The splash replaces itself with Transactions and fades in the tab group. Tab changes fade the content without moving the bar. Both fades respect Reduce Motion.
 - The tab group orders Transactions, Stats, Account, and More. Home remains a standalone route for future reuse. Transactions, Stats, and Account show only the top bar and tabs. The shared bottom bar uses the 50 dp theme token plus the device inset.
-- Themed top bars center the title on each tab and on Appearance. More and Appearance use the nested stack header, with the native Back control on Appearance.
+- The shared top bar centers the title on each tab and on Appearance. It matches the bottom bar's surface color and takes its 50 dp content height from the theme plus the top safe-area inset. The Appearance Back button uses the nested native stack's back action.
 - The Transactions tab displays `Trans.` in its top and bottom bars. The bottom navigation bundles the four owner-selected [Material Symbols](../../src/shared/assets/material-symbols/README.md). Icons and labels use weight 200 when idle and 300 when selected, with the selection applied to their tint and weight.
 - More opens Appearance in a nested stack and shows the chosen preference. Appearance uses the existing local AsyncStorage key and serializes writes. The mode changes after a successful write. A failed write keeps the previous mode and shows a retry message.
 - Changes cover app routes, settings UI, shared theme and UI, the Reduce Motion adapter, and current navigation documentation. Finance, dependencies, native configuration, and publication behavior are outside this slice.
@@ -35,5 +35,5 @@
 
 - Verify per platform that the splash fades into Transactions and stays out of Back history, the tab bar stays visible at 50 dp plus the safe area, and Reduce Motion skips both fades.
 - Verify More → Appearance and Back, each option, relaunch persistence, the System appearance toggle, and write-failure recovery.
-- Verify one centered top-bar title on each app tab and Appearance in Light and Dark, with Back available on Appearance.
+- Verify one centered title on each tab and Appearance, matching top and bottom surfaces in Light and Dark, 50 dp top-bar content plus the top inset, and Back on Appearance.
 - Verify the four symbols and `Trans.` label in both themes, and that selection changes only the icon and label.
