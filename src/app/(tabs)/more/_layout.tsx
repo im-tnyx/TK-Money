@@ -11,6 +11,7 @@ export default function MoreLayout() {
     <Stack
       screenOptions={{
         contentStyle: { backgroundColor: colors.canvas },
+        headerTitleAlign: 'center',
         headerStyle: { backgroundColor: colors.canvas },
         headerTintColor: colors.textPrimary,
         headerShadowVisible: false,

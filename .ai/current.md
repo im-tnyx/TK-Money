@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Implemented locally; Expo Go device acceptance pending |
+| Status | Draft PR #6 open; Expo Go device acceptance pending |
 | Active Task | [Bottom navigation and Appearance](tasks/2026-11-29-bottom-navigation-appearance.md) |
 | Next action | Verify launch, navigation, and appearance on Android and iOS Expo Go |
 

@@ -2,11 +2,12 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Implemented locally, device acceptance pending |
+| Status | Draft PR open, device acceptance pending |
 | Objective | Launch into Transactions with a themed four-tab bar and editable appearance |
 | Implementation owner | Codex |
-| Approval evidence | Owner requested implementation on 2026-11-29 and publication on a new branch with a draft PR on 2026-11-30 |
+| Approval evidence | Owner requested implementation on 2026-11-29, then a draft PR and centered top-bar titles on 2026-11-30 |
 | Branch / base SHA | `feat/bottom-navigation-appearance` / `bf83ecf55fde0a587d4a1e7a6895db08d4203d2b` |
+| PR | [TK-Money #6](https://github.com/im-tnyx/TK-Money/pull/6) |
 
 ## Required context
 
@@ -16,13 +17,14 @@
 ## Scope and decisions
 
 - Expo Router keeps the in-app splash interval at 1.2 seconds after the theme loads. The splash replaces itself with Transactions and fades in the tab group. Tab changes fade the content without moving the bar. Both fades respect Reduce Motion.
-- The tab group orders Transactions, Stats, Account, and More. Home remains a standalone route for future reuse. Transactions, Stats, and Account are heading-only screens. The shared bottom bar uses the 50 dp theme token plus the device inset.
+- The tab group orders Transactions, Stats, Account, and More. Home remains a standalone route for future reuse. Transactions, Stats, and Account show only the top bar and tabs. The shared bottom bar uses the 50 dp theme token plus the device inset.
+- Themed top bars center the title on each tab and on Appearance. More and Appearance use the nested stack header, with the native Back control on Appearance.
 - More opens Appearance in a nested stack and shows the chosen preference. Appearance uses the existing local AsyncStorage key and serializes writes. The mode changes after a successful write. A failed write keeps the previous mode and shows a retry message.
 - Changes cover app routes, settings UI, shared theme and UI, the Reduce Motion adapter, and current navigation documentation. Finance, dependencies, native configuration, and publication behavior are outside this slice.
 
 ## Validation and review
 
-- Tested the local app source on Linux x86_64 with Node 24.22.3 and npm 11.19.1. App source SHA-256 over the sorted paths and content digests under `src/`: `fd63e1a67aa5624430e33e38f4ec72d6482ac6bee6e6cc8473a316a5f9410f9c`.
+- Tested the initial draft head `8ee8f917204f47b32cdc544912a1cfa42f8fc273` on Linux x86_64 with Node 24.22.3 and npm 11.19.1. Follow-up validation is recorded on the PR.
 - TypeScript, all four theme tests, route tree and path resolution, Android and iOS Expo bundle exports, relative paths, and whitespace checks passed. Route validation checked the launch target, both layout anchors, More → Appearance, and the retained Home route.
 - The `tsx` CLI could not open a local pipe. The theme tests passed with `node --import tsx --test --test-isolation=none tests/theme/*.test.ts`. Expo dependency validation passed against bundled SDK metadata in offline mode. The online check was blocked by the environment's network restriction.
 - The preview-tooling suite had the same 97 passing cases and 11 failures on both the working tree and the archived base. Affected fixtures require local listeners, child processes, or Git operations restricted in this environment.
@@ -32,3 +34,4 @@
 
 - Verify per platform that the splash fades into Transactions and stays out of Back history, the tab bar stays visible at 50 dp plus the safe area, and Reduce Motion skips both fades.
 - Verify More → Appearance and Back, each option, relaunch persistence, the System appearance toggle, and write-failure recovery.
+- Verify one centered top-bar title on each app tab and Appearance in Light and Dark, with Back available on Appearance.

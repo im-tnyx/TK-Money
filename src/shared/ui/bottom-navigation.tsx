@@ -1,11 +1,15 @@
-import { Tabs, type JSTabsProps } from 'expo-router/js-tabs';
+import { Tabs, type JSTabsProps, type TabsScreenOptions } from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../theme/theme-provider';
 import { bottomNavigation } from '../theme/tokens';
 
-export function BottomNavigation({ children }: Pick<JSTabsProps, 'children'>) {
+type BottomNavigationProps = Pick<JSTabsProps, 'children'> & {
+  screenOptions: TabsScreenOptions;
+};
+
+export function BottomNavigation({ children, screenOptions }: BottomNavigationProps) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
@@ -13,8 +17,8 @@ export function BottomNavigation({ children }: Pick<JSTabsProps, 'children'>) {
   return (
     <Tabs
       screenOptions={{
+        ...screenOptions,
         animation: reduceMotion ? 'none' : 'fade',
-        headerShown: false,
         sceneStyle: { backgroundColor: colors.canvas },
         tabBarPosition: 'bottom',
         tabBarStyle: {
