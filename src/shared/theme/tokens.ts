@@ -19,6 +19,7 @@ export const themeColors = {
 
 export const bottomNavigation = {
   height: size.dp50,
+  iconSize: size.dp24,
 } as const;
 
 export const typographyTokens = {

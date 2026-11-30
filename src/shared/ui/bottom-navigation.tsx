@@ -1,4 +1,5 @@
 import { Tabs, type JSTabsProps, type TabsScreenOptions } from 'expo-router/js-tabs';
+import { Image, StyleSheet, Text, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useReduceMotion } from '../../platform/use-reduce-motion';
@@ -9,6 +10,27 @@ type BottomNavigationProps = Pick<JSTabsProps, 'children'> & {
   screenOptions: TabsScreenOptions;
 };
 
+type TabIcons = { idle: ImageSourcePropType; selected: ImageSourcePropType };
+
+const tabIcons: Partial<Record<string, TabIcons>> = {
+  transactions: {
+    idle: require('../assets/material-symbols/book_2-200.png'),
+    selected: require('../assets/material-symbols/book_2-300.png'),
+  },
+  stats: {
+    idle: require('../assets/material-symbols/finance-200.png'),
+    selected: require('../assets/material-symbols/finance-300.png'),
+  },
+  account: {
+    idle: require('../assets/material-symbols/account_balance_wallet-200.png'),
+    selected: require('../assets/material-symbols/account_balance_wallet-300.png'),
+  },
+  more: {
+    idle: require('../assets/material-symbols/more_horiz-200.png'),
+    selected: require('../assets/material-symbols/more_horiz-300.png'),
+  },
+};
+
 export function BottomNavigation({ children, screenOptions }: BottomNavigationProps) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -16,27 +38,48 @@ export function BottomNavigation({ children, screenOptions }: BottomNavigationPr
 
   return (
     <Tabs
-      screenOptions={{
-        ...screenOptions,
-        animation: reduceMotion ? 'none' : 'fade',
-        sceneStyle: { backgroundColor: colors.canvas },
-        tabBarPosition: 'bottom',
-        tabBarStyle: {
-          height: bottomNavigation.height + insets.bottom,
-          backgroundColor: colors.surface,
-          borderTopWidth: 0,
-        },
-        tabBarActiveBackgroundColor: colors.textPrimary,
-        tabBarActiveTintColor: colors.canvas,
-        tabBarInactiveTintColor: colors.textPrimary,
-        tabBarLabelPosition: 'beside-icon',
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600', marginStart: 0, marginEnd: 0 },
-        // Suppress the navigator's fallback icon for the text-only tabs.
-        tabBarIcon: () => null,
-        tabBarIconStyle: { display: 'none' },
+      screenOptions={({ route }) => {
+        const icons = tabIcons[route.name];
+        return {
+          ...screenOptions,
+          animation: reduceMotion ? 'none' : 'fade',
+          sceneStyle: { backgroundColor: colors.canvas },
+          tabBarPosition: 'bottom',
+          tabBarStyle: {
+            height: bottomNavigation.height + insets.bottom,
+            backgroundColor: colors.surface,
+            borderTopWidth: 0,
+          },
+          tabBarActiveBackgroundColor: 'transparent',
+          tabBarActiveTintColor: colors.textPrimary,
+          tabBarInactiveTintColor: colors.textSecondary,
+          tabBarLabelPosition: 'below-icon',
+          tabBarLabel: ({ focused, color, children: label }) => (
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.1}
+              style={[styles.label, { color, fontWeight: focused ? '300' : '200' }]}
+            >
+              {label}
+            </Text>
+          ),
+          tabBarIcon: ({ focused, color }) => icons ? (
+            <Image
+              accessible={false}
+              source={focused ? icons.selected : icons.idle}
+              style={[styles.icon, { tintColor: color }]}
+            />
+          ) : null,
+          tabBarIconStyle: styles.icon,
+        };
       }}
     >
       {children}
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  icon: { width: bottomNavigation.iconSize, height: bottomNavigation.iconSize },
+  label: { fontSize: 11, lineHeight: 14, includeFontPadding: false },
+});
