@@ -27,6 +27,14 @@ TK Money is an offline-first personal finance app planned for Android and iOS. R
 
 A tracker item, design proposal, review comment, or passing check can establish context. The owner's instruction establishes the scope for implementation.
 
+## Mandatory GitHub Project tracking
+
+- Follow the [GitHub Project tracking guide](.github/PROJECTS.md) for [TK Money · Development #3](https://github.com/users/im-tnyx/projects/3). This is the GitHub delivery board, not the Expo Go Projects card.
+- At startup, verify the linked Issue/PR, actual Project status, owner, branch and HEAD. Find or add the existing canonical item; do not create duplicate tasks. Backlog and Ready are planning states, not implementation authorization.
+- Reconcile the item's Status and applicable Priority, Module, Work Type, Sprint and milestone at assignment, start, blocker, review, handoff and verified completion. Do not infer priority, sprint, release or approval; preserve owner-confirmed metadata. Use Blocked with a reason and next safe action when a prerequisite is unresolved.
+- Record the Project item URL, previous/observed status, intended transition, UTC timestamp, evidence and sync outcome in the task brief. If Project access or write permission is unavailable, record PENDING_SYNC with the intended fields and reason; report it at handoff. Never claim an unverified update.
+- Project status and automation do not authorize implementation, merge, issue closure, release or bypass. Only mark the canonical task Done after its applicable acceptance and authorization gates are satisfied; a linked PR merge alone is insufficient. Reconcile after workflow events and before handoff.
+
 ## Multi-agent coordination and handoff
 
 - Use one coordinating owner for shared scope and integration, and one implementation owner per slice. The implementation owner writes the slice's files. Other agents can investigate or review the same slice and record evidence. They take over implementation only after the assignment is recorded.
