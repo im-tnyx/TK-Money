@@ -2,6 +2,10 @@
 
 <!-- Link the approved task or owner instruction. State the objective, changed areas, and any exclusions. -->
 
+## GitHub Project tracking
+
+<!-- Link the canonical tracking Issue or standalone PR item in Project #3. Record observed Status, intended transition, evidence and sync outcome (VERIFIED or PENDING_SYNC). Use non-closing references while acceptance remains pending. Do not treat Project status as approval. -->
+
 ## Impact
 
 <!-- Describe any effect on ledger or EMI behavior, on-device data, privacy, or Expo Go compatibility. Record relevant risks and rollback steps. -->
