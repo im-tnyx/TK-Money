@@ -9,7 +9,8 @@
 | Branch / base SHA | `docs/github-project-tracking-20261202` / `bf83ecf55fde0a587d4a1e7a6895db08d4203d2b` |
 | Tracking Issue | [#16](https://github.com/im-tnyx/TK-Money/issues/16) |
 | Project | [TK Money · Development #3](https://github.com/users/im-tnyx/projects/3) |
-| Project sync | PENDING_SYNC until canonical Issue membership/status re-read |
+| Project sync | VERIFIED: [canonical card](https://github.com/users/im-tnyx/projects/3/views/1?filterQuery=Govern+GitHub+Project+tracking&pane=issue&itemId=325142734&issue=im-tnyx%7CTK-Money%7C16); Backlog → In Progress; Priority P1 (proposed), Module Foundation, Work Type Documentation; no invented sprint/date/estimate |
+| PR | [Draft PR #17](https://github.com/im-tnyx/TK-Money/pull/17) |
 | Merge authorization | Not granted |
 
 ## Required context
@@ -26,10 +27,10 @@
 
 ## Validation and review
 
-- Live Project workflow configuration and new Blocked column inspected after changes. New Issue membership/status and event execution are separate verification steps; do not claim automation delivery without observation.
-- Verify remote base/head, exact changed paths, documentation links, final commit attribution and whitespace. Local worktree/repository checks are unavailable in the GitHub-only workflow; record equivalent content checks, CI and limitations in the PR.
+- Live Project workflow configuration and new Blocked column inspected after changes. Issue #16 timeline showed github-project-automation adding the item and setting Backlog, confirming actual auto-add/default-status delivery. The agent moved the Project status to In Progress and verified the three metadata values in the card and Project column. The issue remains open; the PR is draft.
+- Initial seven-file candidate e771261ab1b7b9ef4b79317c803f8908b57db33f: remote compare showed seven Markdown paths only, 111 additions, zero deletions; 12 unique relative file targets, trailing whitespace/final newline and each file readback verified. Recheck changed paths and evidence on the final head in PR #17. Local worktree/repository checks are unavailable in the GitHub-only workflow; record equivalent content checks, CI and limitations in the PR.
 - Self-review only; independent assessment and owner merge permission remain pending. No physical device or app tests applicable to this docs-only change.
 
 ## Handoff
 
-- Open a reviewable PR referencing #16 without automatically closing it; record exact head and sync outcome in PR. After separately authorized merge, verify exact merge SHA, Project reconciliation and acceptance before marking #16 Done.
+- Draft PR #17 references #16 without a closing keyword. Record exact head and sync outcome in PR; verify CI and request review when ready. After separately authorized merge, verify exact merge SHA, Project reconciliation and acceptance before marking #16 Done.
