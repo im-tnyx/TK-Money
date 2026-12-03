@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Implemented locally; device acceptance pending |
+| Status | Published to draft PR #6; CI and device acceptance pending |
 | Objective | Edit appearance directly from More using one card and individual bottom sheets |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested replacing More → Appearance navigation with options on More and per-option popup/bottom sheet on 2026-12-02 |
@@ -31,7 +31,7 @@
 
 ## Handoff
 
-Codex owns this follow-up. Verify both platforms' sheet layout, dismissal, live theme/surface changes, persistence and save-error retry before acceptance. Merge authorization is not granted.
+Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout, dismissal, live theme/surface changes, persistence and save-error retry before acceptance. Merge authorization is not granted.
 
 
 ## Appearance surface follow-up (2026-12-03)
@@ -44,4 +44,4 @@ Codex owns this follow-up. Verify both platforms' sheet layout, dismissal, live 
 ## Top bar follow-up (2026-12-03)
 
 - Owner requested a small circular backdrop behind the top-bar Back icon, based on the supplied reference. Added a 40 dp themed circle and subtle border while retaining the 48 dp press target and centered title.
-- TypeScript and whitespace checks passed for this follow-up. Final integrated checks and remote CI are pending.
+- Commit `9b9ee5b0331f6cb5ba5e84ff59669901a2a6cfad` passed TypeScript, all 8 theme tests, Android and iOS Expo exports, and whitespace checks on Linux Node 24.22.3. Pushed to the existing PR #6 branch; GitHub confirmed its head. Remote CI and phone checks remain pending.

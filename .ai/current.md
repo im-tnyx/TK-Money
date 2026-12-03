@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6 appearance follow-up ready to push; device acceptance pending |
+| Status | PR #6 appearance follow-up pushed; CI and device acceptance pending |
 | Active Task | [Appearance options on More](tasks/2026-12-02-more-appearance-sheets.md) |
-| Next action | Push follow-up to existing PR #6 branch; then verify Android and iOS Expo Go |
+| Next action | Verify PR #6 checks, then More appearance on Android and iOS Expo Go |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). The owner clarified the earlier launch result concerned iPhone Expo Go; native APK/IPA installed-app acceptance remains unverified.
 
