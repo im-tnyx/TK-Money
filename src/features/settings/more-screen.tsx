@@ -59,11 +59,11 @@ export function MoreScreen() {
           <Text accessibilityRole="header" style={[styles.heading, { color: colors.textSecondary }]}>
             Appearance
           </Text>
-          <View style={styles.card}>
-            <SurfaceBackground />
+          <View style={[styles.card, glass && styles.liquidCard]}>
+            <SurfaceBackground radius={24} />
             {options.map(({ group, title, value }, index) => (
               <View key={group}>
-                {index > 0 && <View style={[styles.separator, { backgroundColor: colors.surfaceBorder }]} />}
+                {index > 0 && <View style={[styles.separator, { backgroundColor: glass ? colors.surfaceGlassRim : colors.surfaceBorder }]} />}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`${title}, ${isReady ? value : 'Loading'}`}
@@ -88,8 +88,8 @@ export function MoreScreen() {
           <Text accessibilityRole="header" style={[styles.heading, { color: colors.textSecondary }]}>
             Interaction
           </Text>
-          <View style={styles.card}>
-            <SurfaceBackground />
+          <View style={[styles.card, glass && styles.liquidCard]}>
+            <SurfaceBackground radius={24} />
             <Pressable
               accessibilityRole="switch"
               accessibilityLabel={`Haptic feedback, ${hapticValue}`}
@@ -102,7 +102,6 @@ export function MoreScreen() {
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}
             >
               <Text style={[styles.label, { color: colors.textPrimary }]}>Haptic feedback</Text>
-              <Text style={[styles.value, { color: colors.textSecondary }]}>{hapticValue}</Text>
               <View style={[styles.toggleTrack, { backgroundColor: hapticsOn ? colors.accent : colors.surfaceBorder }]}>
                 <View style={[styles.toggleThumb, hapticsOn && styles.toggleThumbOn]} />
               </View>
@@ -128,6 +127,7 @@ const styles = StyleSheet.create({
   topBar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
   content: { padding: 20, paddingTop: 16, gap: 10 },
   card: { borderRadius: 12, overflow: 'hidden' },
+  liquidCard: { borderRadius: 24 },
   heading: { fontSize: 14, fontWeight: '700', paddingHorizontal: 4 },
   row: {
     flexDirection: 'row', alignItems: 'center', columnGap: 12,

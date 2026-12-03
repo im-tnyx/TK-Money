@@ -18,7 +18,7 @@ function playTap() {
   if (Platform.OS === 'web') return;
   try {
     const feedback = Platform.OS === 'android'
-      ? Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Virtual_Key)
+      ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
       : Haptics.selectionAsync();
     void feedback.catch(() => {});
   } catch {

@@ -10,7 +10,7 @@ export const themeModeLabels: Record<ThemeMode, string> = {
 
 export const surfaceStyleLabels: Record<SurfaceStyle, string> = {
   solid: 'Solid',
-  glass: 'Glass',
+  glass: 'Liquid',
 };
 export const accentColorLabels: Record<AccentColor, string> = {
   green: 'Green',

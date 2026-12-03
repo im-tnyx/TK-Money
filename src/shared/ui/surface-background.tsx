@@ -1,71 +1,60 @@
-import { useRef, type ComponentRef } from 'react';
-import { BlurTargetView, BlurView } from 'expo-blur';
+import { BlurView } from 'expo-blur';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { useAppTheme } from '../theme/theme-provider';
 import { useBackdropTarget } from './backdrop-target';
 
 type SurfaceBackgroundProps = {
-  variant?: 'bar' | 'card';
+  variant?: 'bar' | 'card' | 'sheet';
   borderEdge?: 'top' | 'bottom';
+  radius?: number;
 };
 
-export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackgroundProps) {
+export function SurfaceBackground({ variant = 'card', borderEdge, radius = 12 }: SurfaceBackgroundProps) {
   const { colors, isDark, resolvedSurfaceStyle, glassEffect } = useAppTheme();
   const glass = resolvedSurfaceStyle === 'glass';
-  const blurTarget = useRef<ComponentRef<typeof View>>(null);
   const { target } = useBackdropTarget();
   const contentTarget = variant === 'bar' && borderEdge ? target : null;
-  const translucent = glass && glassEffect === 'translucent';
-  const nativeBlur = glass && glassEffect === 'native';
-  const localTarget = nativeBlur && Platform.OS === 'android' && !contentTarget;
-  const backgroundColor = glass
-    ? variant === 'card' ? colors.surfaceGlassCard : colors.surfaceGlass
-    : colors.surface;
+  // Android needs real scene content to blur. Local cards and modal sheets
+  // use a translucent material instead of blurring an opaque synthetic canvas.
+  const nativeBlur = glass && glassEffect === 'native'
+    && (Platform.OS === 'ios' || contentTarget !== null);
+  const rounded = variant !== 'bar';
+  const corner = { borderRadius: glass ? radius : 12 };
+  let backgroundColor: string = colors.surface;
+  if (glass) {
+    backgroundColor = nativeBlur ? colors.surfaceGlass : colors.surfaceGlassFallback;
+    if (nativeBlur && variant === 'card') backgroundColor = colors.surfaceGlassCard;
+    if (variant === 'sheet' && !nativeBlur) backgroundColor = colors.surfaceLiquidSheet;
+  }
 
   return (
-    <View
-      pointerEvents="none"
-      style={[StyleSheet.absoluteFill, styles.clip, variant === 'card' && styles.card]}
-    >
-      {localTarget && (
-        <BlurTargetView
-          ref={blurTarget}
-          style={StyleSheet.absoluteFill}
-        >
-          {/* Android samples the target's children, not its outer background.
-              Cover the window's clear color before drawing the ambient tint. */}
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              { backgroundColor: colors.canvas, backgroundImage: colors.surfaceGlassAmbient },
-            ]}
-          />
-        </BlurTargetView>
-      )}
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip, rounded && corner]}>
       {nativeBlur && (
         <BlurView
-          blurTarget={Platform.OS === 'android' ? contentTarget ?? blurTarget : undefined}
+          blurTarget={Platform.OS === 'android' ? contentTarget ?? undefined : undefined}
           blurMethod="dimezisBlurViewSdk31Plus"
-          intensity={36}
+          intensity={28}
+          blurReductionFactor={2}
           tint={isDark ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'}
           style={StyleSheet.absoluteFill}
         />
       )}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: translucent ? colors.surfaceGlassFallback : backgroundColor }]} />
-      {(translucent || localTarget) && <View style={[StyleSheet.absoluteFill, { backgroundImage: colors.surfaceGlassSheen }]} />}
-      {glass && <View pointerEvents="none" style={[styles.reflection, { backgroundColor: colors.surfaceGlassRim }]} />}
-      {glass && variant === 'card' && (
-        <View style={[StyleSheet.absoluteFill, styles.card, { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.surfaceGlassRim }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor }]} />
+      {glass && rounded && (
+        <>
+          <View style={[StyleSheet.absoluteFill, { backgroundImage: colors.surfaceGlassSheen }]} />
+          <View style={[
+            StyleSheet.absoluteFill, corner, styles.rim,
+            { borderColor: colors.surfaceGlassRim, borderTopColor: colors.surfaceLiquidHighlight },
+          ]} />
+        </>
       )}
       {borderEdge && (
-        <View
-          style={[
-            styles.border,
-            borderEdge === 'top' ? styles.top : styles.bottom,
-            { backgroundColor: glass ? colors.surfaceGlassRim : colors.surfaceBorder },
-          ]}
-        />
+        <View style={[
+          styles.border, borderEdge === 'top' ? styles.top : styles.bottom,
+          { backgroundColor: glass ? colors.surfaceGlassRim : colors.surfaceBorder },
+        ]} />
       )}
     </View>
   );
@@ -73,8 +62,7 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
 
 const styles = StyleSheet.create({
   clip: { overflow: 'hidden' },
-  card: { borderRadius: 12 },
-  reflection: { position: 'absolute', left: 0, right: 0, top: 0, height: 1 },
+  rim: { borderWidth: StyleSheet.hairlineWidth },
   border: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
   top: { top: 0 },
   bottom: { bottom: 0 },

@@ -45,15 +45,15 @@ export function AppearanceSheet({ group, onClose }: {
           onAccessibilityEscape={dismiss}
           style={[
             styles.sheet,
+            glass && styles.liquidSheet,
             { backgroundColor: glass ? 'transparent' : colors.canvas,
-              borderTopWidth: glass ? StyleSheet.hairlineWidth : 0,
-              borderColor: colors.surfaceGlassRim,
               marginTop: insets.top + 16,
               paddingLeft: Math.max(20, insets.left), paddingRight: Math.max(20, insets.right),
-              paddingBottom: Math.max(20, insets.bottom) },
+              marginBottom: glass ? Math.max(12, insets.bottom) : 0,
+              paddingBottom: glass ? 20 : Math.max(20, insets.bottom) },
           ]}
         >
-          {glass && <SurfaceBackground variant="bar" />}
+          {glass && <SurfaceBackground variant="sheet" radius={28} />}
           <View style={styles.header}>
             <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>
               {title}
@@ -79,7 +79,8 @@ export function AppearanceSheet({ group, onClose }: {
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.4)' },
-  glassOverlay: { backgroundColor: 'rgba(0, 0, 0, 0.16)' },
+  glassOverlay: { backgroundColor: 'rgba(0, 0, 0, 0.22)' },
+  liquidSheet: { marginHorizontal: 12, borderRadius: 28, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
   sheet: { maxHeight: '85%', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   header: { minHeight: 56, flexDirection: 'row', alignItems: 'center', columnGap: 16 },
   title: { flex: 1, fontSize: 18, fontWeight: '600' },

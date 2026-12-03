@@ -1,6 +1,6 @@
 # TK Money theme
 
-`src/shared/theme/` owns the appearance contract. **Theme** offers System, Light, and Dark. System follows the operating-system appearance and falls back to Light if no scheme is available. **Surface style** offers Solid and Glass. **Accent color** offers Green, Blue, Violet, Teal, and Red. Each preference uses a separate AsyncStorage key through `src/data/preferences/theme-preference.ts`. Missing or unreadable values use System, Solid, and Green.
+`src/shared/theme/` owns the appearance contract. **Theme** offers System, Light, and Dark. System follows the operating-system appearance and falls back to Light if no scheme is available. **Surface style** offers Solid and Liquid in the current preview (Liquid retains the saved `glass` preference). **Accent color** offers Green, Blue, Violet, Teal, and Red. Each preference uses a separate AsyncStorage key through `src/data/preferences/theme-preference.ts`. Missing or unreadable values use System, Solid, and Green.
 
 ## Use in UI
 
@@ -10,6 +10,7 @@ Use semantic roles such as `colors.canvas` and `colors.textPrimary`. Following t
 
 The startup route displays Tanik while saved preferences load, then replaces itself with Transactions after its brief launch interval. Expo Go renders this in-app splash. Native builds also use the light and dark splash backgrounds in `app.json`. The top and bottom bars get their 50 dp content heights from `topBar.height` and `bottomNavigation.height`. Each bar adds its device safe-area inset and draws a themed separator on its content-facing edge.
 
-Use [`SurfaceBackground`](../ui/surface-background.tsx) for bar and card backgrounds and for appearance bottom sheets. Solid uses an opaque theme surface. Glass uses `expo-blur` over content that can scroll beneath the transparent top and bottom bars. The same renderer covers bars, cards, and appearance sheets. On Android, the focused More scroll view is the blur target for the bars; when a screen has no content target, a local ambient layer supplies the blur backdrop. Legacy Tinted preferences load as Solid. iOS respects Reduce Transparency. Android API 31+ uses native blur. Earlier Android versions render Glass with a translucent theme tint, gradient and rim on bars, cards and sheets. On iOS, Reduce Transparency displays Solid. Theme behavior has plain Node tests in `tests/theme/`.
+Use [`SurfaceBackground`](../ui/surface-background.tsx) for bars, cards and appearance sheets. Liquid uses softer neutral reflections, rounded More cards and a floating sheet. On Android API 31+, bars with a registered scrolling backdrop use native blur. Android surfaces without a scene target and older Android devices use a translucent material, with a stronger sheet tint for readability. iOS uses native blur and respects Reduce Transparency by displaying Solid. Theme behavior has plain Node tests in `tests/theme/`.
+
 
 Add typography roles, spacing, and component tokens when they have a concrete use. Update this guide when the public theme contract changes. The broader shared-folder boundary is documented in [shared guidance](../README.md).
