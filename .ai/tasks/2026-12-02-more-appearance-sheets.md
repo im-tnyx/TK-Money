@@ -98,3 +98,8 @@ Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout,
 - Owner screenshots show pale grey Glass surfaces with poor dark-theme text contrast while Solid is readable. Inspection of expo-blur shows Android samples the target's internal child container and clears with the activity window background. Our empty ambient targets and transparent scroll target allowed that window color into the blur.
 - Local ambient targets now contain a theme-colored child with the gradient. The More scroll target contains a full-size theme canvas beneath scrolling content. Both update with theme changes. This covers local card/sheet backdrops and the real scroll backdrop used by the bars.
 - On the working tree based on `8fe4c90`, TypeScript, all 10 theme/preference tests, Android/iOS Expo exports and whitespace checks passed on Linux Node 24.22.3. Self-review completed. No Android device or emulator is available here, so confirmation against the owner's screenshot on the phone remains pending.
+
+## Neutral Glass reflections (2026-12-03)
+
+- Owner's Android screenshot shows a red glow at the right edge of Glass cards. The ambient and sheen gradients contained fixed warm pink/red stops. Replaced these in both themes with neutral white reflections and reduced their opacity, covering local Android blur backdrops and the translucent fallback.
+- Based on `38daaea`, TypeScript, 10 theme/preference tests, Android/iOS Expo exports and whitespace checks passed on Linux Node 24.22.3. Native phone appearance confirmation remains pending.
