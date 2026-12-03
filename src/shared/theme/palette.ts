@@ -5,8 +5,8 @@ export const palette = {
   pine: '#456155',
   sage: '#D6EBDF',
   paleBlue: '#D8EAF4',
-  paleBlueTint: 'rgba(224, 241, 250, 0.20)',
-  paleBlueCardTint: 'rgba(224, 241, 250, 0.34)',
+  paleBlueTint: 'rgba(224, 241, 250, 0.12)',
+  paleBlueCardTint: 'rgba(224, 241, 250, 0.22)',
   sageOutline: '#96AC9F',
   midnight: '#0D1117',
   moonlight: '#F0F6FC',
@@ -14,8 +14,8 @@ export const palette = {
   silver: '#ABB9C8',
   forest: '#183126',
   steel: '#284658',
-  steelTint: 'rgba(22, 41, 56, 0.16)',
-  steelCardTint: 'rgba(22, 41, 56, 0.30)',
+  steelTint: 'rgba(22, 41, 56, 0.08)',
+  steelCardTint: 'rgba(22, 41, 56, 0.18)',
   steelOutline: '#53687A',
 } as const;
 

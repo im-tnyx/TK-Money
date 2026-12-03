@@ -28,7 +28,7 @@ export function AppearanceSheet({ group, onClose }: {
       statusBarTranslucent
       navigationBarTranslucent
     >
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, resolvedSurfaceStyle === 'glass' && styles.glassOverlay]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Close appearance options"
@@ -74,6 +74,7 @@ export function AppearanceSheet({ group, onClose }: {
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.4)' },
+  glassOverlay: { backgroundColor: 'rgba(0, 0, 0, 0.26)' },
   sheet: { maxHeight: '85%', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   header: { minHeight: 56, flexDirection: 'row', alignItems: 'center', columnGap: 16 },
   title: { flex: 1, fontSize: 18, fontWeight: '600' },

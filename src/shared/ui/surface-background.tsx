@@ -35,7 +35,7 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
         <BlurView
           blurTarget={Platform.OS === 'android' ? contentTarget ?? blurTarget : undefined}
           blurMethod="dimezisBlurViewSdk31Plus"
-          intensity={76}
+          intensity={54}
           tint={isDark ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'}
           style={StyleSheet.absoluteFill}
         />

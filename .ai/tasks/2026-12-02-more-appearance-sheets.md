@@ -65,3 +65,8 @@ Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout,
 - TypeScript and source whitespace checks passed before commit. Native scroll/blur behavior and CI remain pending. More currently has only three setting rows, so it may not overflow on a tall phone; the overlay is ready for screens with scrolling content.
 
 - CI previously stopped at Expo’s online dependency check. Updated the locked `expo` and `expo-router` patch versions to the catalog’s expected values. TypeScript, eight theme tests, offline Expo dependency metadata, and both platform exports pass locally; the online check was blocked by the Cloud proxy. GitHub CI is the remaining online verification.
+
+## Glass transparency follow-up (2026-12-03)
+
+- The owner confirmed that scrolling content is now visible behind Glass and requested more transparency. Lowered shared blur intensity from 76 to 54, reduced Light/Dark bar and card washes, and softened the ambient gradients used when Android has no scroll target. The Glass sheet backdrop dims less; Solid is unchanged.
+- TypeScript, all eight theme tests, Android and iOS Expo exports, and whitespace checks passed. Native device review remains needed for contrast and the final Glass appearance in both themes.
