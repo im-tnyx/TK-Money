@@ -2,7 +2,6 @@ import { useRef, type ComponentRef } from 'react';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import { StyleSheet, View } from 'react-native';
 
-import { supportsAndroidSurfaceBlur } from '../../platform/use-surface-blur';
 import { useAppTheme } from '../theme/theme-provider';
 
 type SurfaceBackgroundProps = {
@@ -23,10 +22,10 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, styles.clip, variant === 'card' && styles.card]}
     >
-      {glass && supportsAndroidSurfaceBlur && (
+      {glass && (
         <BlurTargetView
           ref={blurTarget}
-          style={[StyleSheet.absoluteFill, styles.liquidBackdrop, { backgroundColor: colors.surfaceGlassBackdrop }]}
+          style={[StyleSheet.absoluteFill, { backgroundImage: colors.surfaceGlassAmbient }]}
         />
       )}
       {glass && (
@@ -34,11 +33,12 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
           blurTarget={blurTarget}
           blurMethod="dimezisBlurViewSdk31Plus"
           intensity={76}
-          tint={isDark ? 'dark' : 'light'}
+          tint={isDark ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'}
           style={StyleSheet.absoluteFill}
         />
       )}
       <View style={[StyleSheet.absoluteFill, { backgroundColor }]} />
+      {glass && <View style={[StyleSheet.absoluteFill, { backgroundImage: colors.surfaceGlassSheen }]} />}
       {glass && <View pointerEvents="none" style={[styles.reflection, { backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.36)' }]} />}
       {borderEdge && (
         <View
@@ -56,7 +56,6 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
 const styles = StyleSheet.create({
   clip: { overflow: 'hidden' },
   card: { borderRadius: 12 },
-  liquidBackdrop: { backgroundImage: 'linear-gradient(110deg, rgba(255,255,255,0.82), rgba(113,175,210,0.9), rgba(214,150,167,0.74))' },
   reflection: { position: 'absolute', left: 0, right: 0, top: 0, height: 1 },
   border: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
   top: { top: 0 },

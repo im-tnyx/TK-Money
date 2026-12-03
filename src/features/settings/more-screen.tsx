@@ -20,11 +20,11 @@ export function MoreScreen() {
   return (
     <SafeAreaView edges={['left', 'right']} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
+        <Text accessibilityRole="header" style={[styles.heading, { color: colors.textSecondary }]}>
+          Appearance
+        </Text>
         <View style={styles.card}>
           <SurfaceBackground />
-          <Text accessibilityRole="header" style={[styles.heading, { color: colors.textSecondary }]}>
-            Appearance
-          </Text>
           {options.map(({ group, title, value }, index) => (
             <View key={group}>
               {index > 0 && <View style={[styles.separator, { backgroundColor: colors.surfaceBorder }]} />}
@@ -54,9 +54,9 @@ export function MoreScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: 20, paddingTop: 16 },
+  content: { padding: 20, paddingTop: 16, gap: 10 },
   card: { borderRadius: 12, overflow: 'hidden' },
-  heading: { fontSize: 14, fontWeight: '700', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
+  heading: { fontSize: 14, fontWeight: '700', paddingHorizontal: 4 },
   row: {
     flexDirection: 'row', alignItems: 'center', columnGap: 12,
     minHeight: 56, paddingHorizontal: 16, paddingVertical: 14,

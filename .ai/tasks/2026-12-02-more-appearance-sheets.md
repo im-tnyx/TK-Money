@@ -36,7 +36,7 @@ Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout,
 
 ## Appearance surface follow-up (2026-12-03)
 
-- Owner requested two surface choices, Solid and Glass / Liquid, and a stronger visible glass treatment. Tinted was removed from selectable styles and accent palettes; old persisted `tinted` values now parse as Solid.
+- Owner requested two surface choices, Solid and Glass, and a stronger visible glass treatment. Tinted was removed from selectable styles and accent palettes; old persisted `tinted` values now parse as Solid.
 - Glass cards/bars now use lower opacity, blur intensity 76, and a fine reflected highlight. Android 31+ keeps its `BlurTargetView` fallback and iOS respects Reduce Transparency.
 - Verified with Node 24.22.3: TypeScript, 8 theme tests, offline Expo SDK metadata check, Android and iOS bundle exports, and `git diff --check` passed. The contrast test now evaluates opaque surfaces; Glass is a blurred backdrop that varies with content, so fixed-color contrast is not a meaningful fixture.
 - No native devices were available; verify Glass rendering and text/icon readability in Light and Dark on Android and iOS.
@@ -45,3 +45,9 @@ Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout,
 
 - Owner requested a small circular backdrop behind the top-bar Back icon, based on the supplied reference. Added a 40 dp themed circle and subtle border while retaining the 48 dp press target and centered title.
 - Commit `9b9ee5b0331f6cb5ba5e84ff59669901a2a6cfad` passed TypeScript, all 8 theme tests, Android and iOS Expo exports, and whitespace checks on Linux Node 24.22.3. Pushed to the existing PR #6 branch; GitHub confirmed its head. Remote CI and phone checks remain pending.
+
+## Glass surface and More heading follow-up (2026-12-03)
+
+- Owner requested the Appearance heading above the card, a single style name, and a clearer glass effect on the top bar, bottom navigation, card, and bottom sheet. The surface label is now `Glass`.
+- The shared surface renderer now places a translucent ambient gradient behind its blur on both platforms, uses the thin native material tint, and applies a lighter wash plus a sheen. This avoids the former opaque Android blur target and makes the same material visible on all four surfaces. Solid remains opaque, and the existing blur-unavailable fallback is retained.
+- Final committed validation and device appearance checks are pending. Verify both themes, Glass selection, and native blur on Android/iOS Expo Go.
