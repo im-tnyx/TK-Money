@@ -6,7 +6,7 @@
 | Objective | Edit appearance directly from More using one card and individual bottom sheets |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested replacing More → Appearance navigation with options on More and per-option popup/bottom sheet on 2026-12-02 |
-| Branch / base SHA | `feat/bottom-navigation-appearance` / `616c9b608f328d589cdaf44f4c932d8bbdd03ca8` (PR #6 head) |
+| Branch / base SHA | `feat/bottom-navigation-appearance` / `0728e0cd` (PR #6 head before the More follow-up, rewritten identity) |
 | PR | Follow-up on existing [PR #6](https://github.com/im-tnyx/TK-Money/pull/6); owner requested branch push on 2026-12-03 |
 
 ## Required context
@@ -51,3 +51,9 @@ Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout,
 - Owner requested the Appearance heading above the card, a single style name, and a clearer glass effect on the top bar, bottom navigation, card, and bottom sheet. The surface label is now `Glass`.
 - The shared surface renderer now places a translucent ambient gradient behind its blur on both platforms, uses the thin native material tint, and applies a lighter wash plus a sheen. This avoids the former opaque Android blur target and makes the same material visible on all four surfaces. Solid remains opaque, and the existing blur-unavailable fallback is retained.
 - Final committed validation and device appearance checks are pending. Verify both themes, Glass selection, and native blur on Android/iOS Expo Go.
+
+## Branch identity correction (2026-12-03)
+
+- At the owner’s request, the nine PR #6 feature commits were recreated with author and committer `Santosh Jangid <271889561+im-tnyx@users.noreply.github.com>`. The old head `ebdd71ad2e6944bf4884d70164d36d83d9a57ec6` became `5074fcd6de1de6b342e64df30f72a7f8059fad1d` before this documentation update.
+- Per-commit trees, messages, and author/committer timestamps were preserved. The final app tree at `5074fcd` is byte-identical to the pre-rewrite head. GitHub associated all nine new authors and committers with `im-tnyx`. The previous SHAs in historical validation notes identify the original, content-equivalent revisions.
+- The owner specifically requested this published-branch identity correction. Remote PR checks must rerun on the new head; native device acceptance is still pending.

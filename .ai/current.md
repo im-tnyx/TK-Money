@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6 appearance follow-up pushed; CI and device acceptance pending |
+| Status | PR #6 commit identities corrected to im-tnyx; CI and device acceptance pending |
 | Active Task | [Appearance options on More](tasks/2026-12-02-more-appearance-sheets.md) |
 | Next action | Verify PR #6 checks, then More appearance on Android and iOS Expo Go |
 
