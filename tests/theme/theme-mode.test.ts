@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { accentOptions, parseAccentColor } from '../../src/shared/theme/accent-color';
-import { parseSurfaceStyle, resolveSurfaceStyle, surfaceStyles } from '../../src/shared/theme/surface-style';
+import { resolveGlassEffect, parseSurfaceStyle, resolveSurfaceStyle, surfaceStyles } from '../../src/shared/theme/surface-style';
 import { parseThemeMode, resolveThemeMode } from '../../src/shared/theme/theme-mode';
 import { resolveThemeColors, themeColors } from '../../src/shared/theme/tokens';
 
@@ -38,10 +38,19 @@ test('surface preferences offer Solid and Glass and migrate legacy Tinted to Sol
   assert.equal(parseSurfaceStyle('unknown'), 'solid');
 });
 
-test('Glass uses a Solid surface when blur is unavailable', () => {
-  assert.equal(resolveSurfaceStyle('glass', false), 'solid');
-  assert.equal(resolveSurfaceStyle('glass', true), 'glass');
-  assert.equal(resolveSurfaceStyle('solid', true), 'solid');
+test('Glass uses translucent surfaces below Android API 31 and respects iOS Reduce Transparency', () => {
+  const olderAndroid = resolveGlassEffect('android', 30, false);
+  const newerAndroid = resolveGlassEffect('android', 31, false);
+  const reducedIOS = resolveGlassEffect('ios', '18', false);
+  assert.equal(olderAndroid, 'translucent');
+  assert.equal(newerAndroid, 'native');
+  assert.equal(reducedIOS, 'disabled');
+  assert.equal(resolveGlassEffect('ios', '18', true), 'native');
+  assert.equal(resolveSurfaceStyle('glass', reducedIOS), 'solid');
+  for (const effect of [olderAndroid, newerAndroid]) {
+    assert.equal(resolveSurfaceStyle('glass', effect), 'glass');
+    assert.equal(resolveSurfaceStyle('solid', effect), 'solid');
+  }
 });
 
 test('accent preferences restore all five options and default to Green', () => {

@@ -15,7 +15,7 @@ import type { PreferenceGroupName } from './appearance-options';
 import { AppearanceSheet } from './appearance-sheet';
 
 export function MoreScreen() {
-  const { accentColor, colors, isReady, isSaving, mode, resolvedSurfaceStyle, surfaceStyle } = useAppTheme();
+  const { accentColor, colors, isReady, isSaving, mode, resolvedSurfaceStyle, surfaceStyle, glassEffect } = useAppTheme();
   const insets = useSafeAreaInsets();
   const glass = resolvedSurfaceStyle === 'glass';
   const [activeGroup, setActiveGroup] = useState<PreferenceGroupName | null>(null);
@@ -24,12 +24,14 @@ export function MoreScreen() {
   const hapticsOn = hapticsReady && hapticsEnabled;
   const hapticValue = hapticsReady ? (hapticsEnabled ? 'On' : 'Off') : 'Loading…';
   const backdropRef = useRef<ComponentRef<typeof View>>(null);
+  const nativeTarget = Platform.OS === 'android' && glassEffect === 'native';
+  const ScrollBackdrop = nativeTarget ? BlurTargetView : View;
   const { setTarget } = useBackdropTarget();
   useFocusEffect(useCallback(() => {
-    if (Platform.OS !== 'android') return;
+    if (!nativeTarget) return;
     setTarget(backdropRef);
     return () => setTarget(null);
-  }, [setTarget]));
+  }, [nativeTarget, setTarget]));
   const options: { group: PreferenceGroupName; title: string; value: string }[] = [
     { group: 'theme', title: 'Theme', value: themeModeLabels[mode] },
     { group: 'surface', title: 'Surface style', value: surfaceStyleLabels[surfaceStyle] },
@@ -38,7 +40,7 @@ export function MoreScreen() {
 
   return (
     <SafeAreaView edges={['left', 'right']} style={styles.screen}>
-      <BlurTargetView ref={backdropRef} style={styles.screen}>
+      <ScrollBackdrop ref={backdropRef} style={styles.screen}>
         <ScrollView
           contentContainerStyle={[
             styles.content,
@@ -106,7 +108,7 @@ export function MoreScreen() {
             </Text>
           )}
         </ScrollView>
-      </BlurTargetView>
+      </ScrollBackdrop>
       <View style={styles.topBar}>
         <TopBar title="More" />
       </View>

@@ -4,7 +4,7 @@ import { useColorScheme } from 'react-native';
 import { themePreference } from '../../data/preferences/theme-preference';
 import { useSurfaceBlur } from '../../platform/use-surface-blur';
 import { defaultAccentColor, type AccentColor } from './accent-color';
-import { resolveSurfaceStyle, type SurfaceStyle } from './surface-style';
+import { resolveSurfaceStyle, type GlassEffect, type SurfaceStyle } from './surface-style';
 import { resolveThemeMode, type ThemeMode } from './theme-mode';
 import { resolveThemeColors } from './tokens';
 
@@ -13,6 +13,7 @@ type ThemeContextValue = {
   accentColor: AccentColor;
   surfaceStyle: SurfaceStyle;
   resolvedSurfaceStyle: SurfaceStyle;
+  glassEffect: GlassEffect;
   isDark: boolean;
   isReady: boolean;
   isSaving: boolean;
@@ -26,7 +27,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: PropsWithChildren) {
   const systemScheme = useColorScheme();
-  const canUseGlass = useSurfaceBlur();
+  const glassEffect = useSurfaceBlur();
   const [mode, updateMode] = useState<ThemeMode>('system');
   const [surfaceStyle, updateSurfaceStyle] = useState<SurfaceStyle>('solid');
   const [accentColor, updateAccentColor] = useState<AccentColor>(defaultAccentColor);
@@ -71,7 +72,8 @@ export function ThemeProvider({ children }: PropsWithChildren) {
       mode,
       accentColor,
       surfaceStyle,
-      resolvedSurfaceStyle: resolveSurfaceStyle(surfaceStyle, canUseGlass),
+      glassEffect,
+      resolvedSurfaceStyle: resolveSurfaceStyle(surfaceStyle, glassEffect),
       isDark: resolvedMode === 'dark',
       isReady,
       isSaving,
@@ -98,7 +100,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
         });
       },
     };
-  }, [mode, surfaceStyle, accentColor, systemScheme, canUseGlass, isReady, isSaving]);
+  }, [mode, surfaceStyle, accentColor, systemScheme, glassEffect, isReady, isSaving]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

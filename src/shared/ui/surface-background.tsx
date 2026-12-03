@@ -11,11 +11,14 @@ type SurfaceBackgroundProps = {
 };
 
 export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackgroundProps) {
-  const { colors, isDark, resolvedSurfaceStyle } = useAppTheme();
+  const { colors, isDark, resolvedSurfaceStyle, glassEffect } = useAppTheme();
   const glass = resolvedSurfaceStyle === 'glass';
   const blurTarget = useRef<ComponentRef<typeof View>>(null);
   const { target } = useBackdropTarget();
   const contentTarget = variant === 'bar' && borderEdge ? target : null;
+  const translucent = glass && glassEffect === 'translucent';
+  const nativeBlur = glass && glassEffect === 'native';
+  const localTarget = nativeBlur && Platform.OS === 'android' && !contentTarget;
   const backgroundColor = glass
     ? variant === 'card' ? colors.surfaceGlassCard : colors.surfaceGlass
     : colors.surface;
@@ -25,13 +28,13 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, styles.clip, variant === 'card' && styles.card]}
     >
-      {glass && Platform.OS === 'android' && !contentTarget && (
+      {localTarget && (
         <BlurTargetView
           ref={blurTarget}
           style={[StyleSheet.absoluteFill, { backgroundImage: colors.surfaceGlassAmbient }]}
         />
       )}
-      {glass && (
+      {nativeBlur && (
         <BlurView
           blurTarget={Platform.OS === 'android' ? contentTarget ?? blurTarget : undefined}
           blurMethod="dimezisBlurViewSdk31Plus"
@@ -40,8 +43,8 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
           style={StyleSheet.absoluteFill}
         />
       )}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor }]} />
-      {glass && Platform.OS === 'android' && !contentTarget && <View style={[StyleSheet.absoluteFill, { backgroundImage: colors.surfaceGlassSheen }]} />}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: translucent ? colors.surfaceGlassFallback : backgroundColor }]} />
+      {(translucent || localTarget) && <View style={[StyleSheet.absoluteFill, { backgroundImage: colors.surfaceGlassSheen }]} />}
       {glass && <View pointerEvents="none" style={[styles.reflection, { backgroundColor: colors.surfaceGlassRim }]} />}
       {glass && variant === 'card' && (
         <View style={[StyleSheet.absoluteFill, styles.card, { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.surfaceGlassRim }]} />

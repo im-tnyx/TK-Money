@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 
-export const supportsAndroidSurfaceBlur = Platform.OS === 'android' && Platform.Version >= 31;
+import { resolveGlassEffect } from '../shared/theme/surface-style';
 
 export function useSurfaceBlur() {
   const [iosAllowsBlur, setIOSAllowsBlur] = useState(false);
@@ -27,5 +27,5 @@ export function useSurfaceBlur() {
     };
   }, []);
 
-  return supportsAndroidSurfaceBlur || iosAllowsBlur;
+  return resolveGlassEffect(Platform.OS, Platform.Version, iosAllowsBlur);
 }

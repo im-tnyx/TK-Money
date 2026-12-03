@@ -87,3 +87,8 @@ Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout,
 - The owner explicitly selected PR #6 for a More screen Haptic feedback On/Off option and requested feedback on every tap. This adds a separate Interaction card, an independently saved preference (default On), and Expo SDK 58-compatible `expo-haptics ~58.0.8`.
 - Tab presses, More appearance rows, sheet Done/backdrop, option selections and the shared Back button trigger a light device tap when enabled. The toggle itself confirms either change with one tap. Unsupported or unavailable device haptics never block an action. A failed preference write leaves the old setting active and shows retry text.
 - Scope extends this brief to `src/platform/haptic-feedback.tsx`, `src/data/preferences/haptic-feedback-preference.ts`, affected UI, root provider, the package manifest/lockfile and focused tests. Device evidence for Android and iPhone, persisted Off/On after reopen, and disabled-system-vibration behavior remain pending.
+
+## Android Glass fallback (2026-12-03)
+
+- At the owner's request, Glass on Android API 30 and below uses a translucent Light/Dark tint, gradient and rim on bars, cards and sheets. It uses ordinary views on those devices. API 31+ uses native blur and iOS follows Reduce Transparency.
+- TypeScript, 10 theme and preference tests, Android and iOS Expo exports and whitespace checks passed locally on Node 24.22.3. The regression test covers both sides of the API 31 boundary. Visual acceptance on a physical older Android phone is pending.
