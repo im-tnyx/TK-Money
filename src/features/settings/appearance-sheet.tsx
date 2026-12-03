@@ -10,7 +10,7 @@ export function AppearanceSheet({ group, onClose }: {
   group: PreferenceGroupName | null;
   onClose: () => void;
 }) {
-  const { colors, isSaving } = useAppTheme();
+  const { colors, isSaving, resolvedSurfaceStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
   const title = group === 'theme' ? 'Theme' : group === 'surface' ? 'Surface style' : 'Accent color';
@@ -42,7 +42,8 @@ export function AppearanceSheet({ group, onClose }: {
           onAccessibilityEscape={dismiss}
           style={[
             styles.sheet,
-            { backgroundColor: colors.canvas, marginTop: insets.top + 16,
+            { backgroundColor: resolvedSurfaceStyle === 'glass' ? 'transparent' : colors.canvas,
+              marginTop: insets.top + 16,
               paddingLeft: Math.max(20, insets.left), paddingRight: Math.max(20, insets.right),
               paddingBottom: Math.max(20, insets.bottom) },
           ]}

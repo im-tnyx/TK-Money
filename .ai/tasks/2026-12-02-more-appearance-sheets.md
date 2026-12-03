@@ -57,3 +57,11 @@ Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout,
 - At the owner’s request, the nine PR #6 feature commits were recreated with author and committer `Santosh Jangid <271889561+im-tnyx@users.noreply.github.com>`. The old head `ebdd71ad2e6944bf4884d70164d36d83d9a57ec6` became `5074fcd6de1de6b342e64df30f72a7f8059fad1d` before this documentation update.
 - Per-commit trees, messages, and author/committer timestamps were preserved. The final app tree at `5074fcd` is byte-identical to the pre-rewrite head. GitHub associated all nine new authors and committers with `im-tnyx`. The previous SHAs in historical validation notes identify the original, content-equivalent revisions.
 - The owner specifically requested this published-branch identity correction. Remote PR checks must rerun on the new head; native device acceptance is still pending.
+
+## Real scrolling backdrop follow-up (2026-12-03)
+
+- Owner clarified that the reference shows scrolling content through the top bar; a static color gradient is insufficient. Glass now places the top header and bottom bar over scene content, and More's scroll view has safe-area and bar padding so content can travel beneath them. Solid keeps its ordinary layout.
+- On iOS the More TopBar renders after the scroll view so the shared BlurView can sample the moving content beneath it. On Android the focused More scroll view registers as the BlurTargetView for the bars; screens without a content target use the local ambient backdrop. The bottom sheet no longer puts an opaque canvas behind its Glass surface.
+- TypeScript and source whitespace checks passed before commit. Native scroll/blur behavior and CI remain pending. More currently has only three setting rows, so it may not overflow on a tall phone; the overlay is ready for screens with scrolling content.
+
+- CI previously stopped at Expo’s online dependency check. Updated the locked `expo` and `expo-router` patch versions to the catalog’s expected values. TypeScript, eight theme tests, offline Expo dependency metadata, and both platform exports pass locally; the online check was blocked by the Cloud proxy. GitHub CI is the remaining online verification.

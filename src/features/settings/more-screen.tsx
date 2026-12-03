@@ -1,16 +1,30 @@
-import { useState } from 'react';
-import { I18nManager, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { BlurTargetView } from 'expo-blur';
+import { useFocusEffect } from 'expo-router';
+import { I18nManager, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { bottomNavigation, topBar } from '../../shared/theme/tokens';
 import { useAppTheme } from '../../shared/theme/theme-provider';
+import { useBackdropTarget } from '../../shared/ui/backdrop-target';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
+import { TopBar } from '../../shared/ui/top-bar';
 import { accentColorLabels, surfaceStyleLabels, themeModeLabels } from './appearance-labels';
 import type { PreferenceGroupName } from './appearance-options';
 import { AppearanceSheet } from './appearance-sheet';
 
 export function MoreScreen() {
-  const { accentColor, colors, isReady, isSaving, mode, surfaceStyle } = useAppTheme();
+  const { accentColor, colors, isReady, isSaving, mode, resolvedSurfaceStyle, surfaceStyle } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const glass = resolvedSurfaceStyle === 'glass';
   const [activeGroup, setActiveGroup] = useState<PreferenceGroupName | null>(null);
+  const backdropRef = useRef<ComponentRef<typeof View>>(null);
+  const { setTarget } = useBackdropTarget();
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== 'android') return;
+    setTarget(backdropRef);
+    return () => setTarget(null);
+  }, [setTarget]));
   const options: { group: PreferenceGroupName; title: string; value: string }[] = [
     { group: 'theme', title: 'Theme', value: themeModeLabels[mode] },
     { group: 'surface', title: 'Surface style', value: surfaceStyleLabels[surfaceStyle] },
@@ -19,34 +33,47 @@ export function MoreScreen() {
 
   return (
     <SafeAreaView edges={['left', 'right']} style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={[styles.heading, { color: colors.textSecondary }]}>
-          Appearance
-        </Text>
-        <View style={styles.card}>
-          <SurfaceBackground />
-          {options.map(({ group, title, value }, index) => (
-            <View key={group}>
-              {index > 0 && <View style={[styles.separator, { backgroundColor: colors.surfaceBorder }]} />}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${title}, ${isReady ? value : 'Loading'}`}
-                accessibilityHint={`Opens ${title.toLowerCase()} options`}
-                accessibilityState={{ disabled: !isReady || isSaving, expanded: activeGroup === group }}
-                disabled={!isReady || isSaving}
-                onPress={() => setActiveGroup(group)}
-                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-              >
-                <Text style={[styles.label, { color: colors.textPrimary }]}>{title}</Text>
-                <Text style={[styles.value, { color: colors.textSecondary }]}>
-                  {isReady ? value : 'Loading…'}
-                </Text>
-                <View style={[styles.chevron, { borderColor: colors.textSecondary }]} />
-              </Pressable>
-            </View>
-          ))}
-        </View>
-      </ScrollView>
+      <BlurTargetView ref={backdropRef} style={styles.screen}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            {
+              paddingTop: topBar.height + insets.top + 16,
+              paddingBottom: glass ? bottomNavigation.height + insets.bottom + 20 : 20,
+            },
+          ]}
+        >
+          <Text accessibilityRole="header" style={[styles.heading, { color: colors.textSecondary }]}>
+            Appearance
+          </Text>
+          <View style={styles.card}>
+            <SurfaceBackground />
+            {options.map(({ group, title, value }, index) => (
+              <View key={group}>
+                {index > 0 && <View style={[styles.separator, { backgroundColor: colors.surfaceBorder }]} />}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${title}, ${isReady ? value : 'Loading'}`}
+                  accessibilityHint={`Opens ${title.toLowerCase()} options`}
+                  accessibilityState={{ disabled: !isReady || isSaving, expanded: activeGroup === group }}
+                  disabled={!isReady || isSaving}
+                  onPress={() => setActiveGroup(group)}
+                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                >
+                  <Text style={[styles.label, { color: colors.textPrimary }]}>{title}</Text>
+                  <Text style={[styles.value, { color: colors.textSecondary }]}>
+                    {isReady ? value : 'Loading…'}
+                  </Text>
+                  <View style={[styles.chevron, { borderColor: colors.textSecondary }]} />
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+      </BlurTargetView>
+      <View style={styles.topBar}>
+        <TopBar title="More" />
+      </View>
       <AppearanceSheet group={activeGroup} onClose={() => setActiveGroup(null)} />
     </SafeAreaView>
   );
@@ -54,6 +81,7 @@ export function MoreScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  topBar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
   content: { padding: 20, paddingTop: 16, gap: 10 },
   card: { borderRadius: 12, overflow: 'hidden' },
   heading: { fontSize: 14, fontWeight: '700', paddingHorizontal: 4 },

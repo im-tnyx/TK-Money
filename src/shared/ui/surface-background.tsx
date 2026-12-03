@@ -1,8 +1,9 @@
 import { useRef, type ComponentRef } from 'react';
 import { BlurTargetView, BlurView } from 'expo-blur';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { useAppTheme } from '../theme/theme-provider';
+import { useBackdropTarget } from './backdrop-target';
 
 type SurfaceBackgroundProps = {
   variant?: 'bar' | 'card';
@@ -13,6 +14,8 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
   const { colors, isDark, resolvedSurfaceStyle } = useAppTheme();
   const glass = resolvedSurfaceStyle === 'glass';
   const blurTarget = useRef<ComponentRef<typeof View>>(null);
+  const { target } = useBackdropTarget();
+  const contentTarget = variant === 'bar' && borderEdge ? target : null;
   const backgroundColor = glass
     ? variant === 'card' ? colors.surfaceGlassCard : colors.surfaceGlass
     : colors.surface;
@@ -22,7 +25,7 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, styles.clip, variant === 'card' && styles.card]}
     >
-      {glass && (
+      {glass && Platform.OS === 'android' && !contentTarget && (
         <BlurTargetView
           ref={blurTarget}
           style={[StyleSheet.absoluteFill, { backgroundImage: colors.surfaceGlassAmbient }]}
@@ -30,7 +33,7 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
       )}
       {glass && (
         <BlurView
-          blurTarget={blurTarget}
+          blurTarget={Platform.OS === 'android' ? contentTarget ?? blurTarget : undefined}
           blurMethod="dimezisBlurViewSdk31Plus"
           intensity={76}
           tint={isDark ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'}
@@ -38,7 +41,7 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
         />
       )}
       <View style={[StyleSheet.absoluteFill, { backgroundColor }]} />
-      {glass && <View style={[StyleSheet.absoluteFill, { backgroundImage: colors.surfaceGlassSheen }]} />}
+      {glass && Platform.OS === 'android' && !contentTarget && <View style={[StyleSheet.absoluteFill, { backgroundImage: colors.surfaceGlassSheen }]} />}
       {glass && <View pointerEvents="none" style={[styles.reflection, { backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.36)' }]} />}
       {borderEdge && (
         <View

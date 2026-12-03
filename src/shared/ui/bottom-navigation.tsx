@@ -33,7 +33,7 @@ const tabIcons: Partial<Record<string, TabIcons>> = {
 };
 
 export function BottomNavigation({ children, screenOptions }: BottomNavigationProps) {
-  const { colors } = useAppTheme();
+  const { colors, resolvedSurfaceStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
 
@@ -49,6 +49,7 @@ export function BottomNavigation({ children, screenOptions }: BottomNavigationPr
           tabBarStyle: {
             height: bottomNavigation.height + insets.bottom,
             borderTopWidth: 0,
+            ...(resolvedSurfaceStyle === 'glass' && { position: 'absolute' as const, backgroundColor: 'transparent' }),
           },
           tabBarBackground: () => <SurfaceBackground variant="bar" borderEdge="top" />,
           tabBarActiveBackgroundColor: 'transparent',
