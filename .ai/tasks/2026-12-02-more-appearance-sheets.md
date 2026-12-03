@@ -76,3 +76,8 @@ Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout,
 - The owner requested another increase in Glass transparency and reported that Red looked pink and Solid sheet option cards blended into the sheet. Shared Glass blur is now 36, its bar/card washes and Android ambient layers are lighter, and a thin bright rim defines glass edges. The Glass modal backdrop dims less.
 - Red now uses distinct red hues in both themes. The Solid sheet keeps its canvas background without a same-color surface overlay, so its solid option cards remain visible. Option rows clip to rounded corners in both styles.
 - TypeScript, nine theme tests (including a vivid Red regression check), Android and iOS Expo exports, and whitespace checks pass. Native device appearance and readability still need review.
+
+## Selected accent preview on More (2026-12-03)
+
+- Added a small dot between the Accent color value and chevron on More. The dot and the selected swatch both use the active `colors.accent`, so each reflects the same theme-resolved shade after an accent or Light/Dark change. Unselected swatches continue to preview their theme-resolved colors.
+- TypeScript, nine theme tests including contrast checks for both themes, Android and iOS Expo exports, and whitespace checks passed. Native visual confirmation remains pending.

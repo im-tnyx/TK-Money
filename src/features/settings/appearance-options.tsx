@@ -112,7 +112,7 @@ export function AppearanceOptions({ group }: { group: PreferenceGroupName }) {
         <View style={styles.swatchList}>
           {accentOptions.map((option) => {
             const selected = isReady && accentColor === option;
-            const swatch = resolveThemeColors(resolvedTheme, option).accent;
+            const swatch = selected ? colors.accent : resolveThemeColors(resolvedTheme, option).accent;
             const label = accentColorLabels[option];
 
             return (

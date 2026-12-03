@@ -64,6 +64,9 @@ export function MoreScreen() {
                   <Text style={[styles.value, { color: colors.textSecondary }]}>
                     {isReady ? value : 'Loading…'}
                   </Text>
+                  {group === 'accent' && isReady && (
+                    <View accessible={false} style={[styles.accentDot, { backgroundColor: colors.accent }]} />
+                  )}
                   <View style={[styles.chevron, { borderColor: colors.textSecondary }]} />
                 </Pressable>
               </View>
@@ -93,6 +96,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.75 },
   label: { flex: 1, fontSize: 16, fontWeight: '600' },
   value: { flexShrink: 1, fontSize: 14 },
+  accentDot: { width: 12, height: 12, borderRadius: 6 },
   chevron: {
     width: 7, height: 7, borderTopWidth: 1.5, borderRightWidth: 1.5,
     transform: [{ rotate: I18nManager.isRTL ? '225deg' : '45deg' }],
