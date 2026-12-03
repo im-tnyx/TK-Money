@@ -25,7 +25,14 @@ export function TopBar({ title, onBack }: TopBarProps) {
               onPress={onBack}
               style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
             >
-              <View style={[styles.chevron, { borderColor: colors.textPrimary }]} />
+              <View
+                style={[
+                  styles.iconCircle,
+                  { backgroundColor: colors.backButtonSurface, borderColor: colors.backButtonBorder },
+                ]}
+              >
+                <View style={[styles.chevron, { borderColor: colors.textPrimary }]} />
+              </View>
             </Pressable>
           )}
         </View>
@@ -52,6 +59,14 @@ const styles = StyleSheet.create({
     fontWeight: Platform.OS === 'ios' ? '600' : '500',
   },
   backButton: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  iconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   pressed: { opacity: 0.65 },
   chevron: {
     width: 12,

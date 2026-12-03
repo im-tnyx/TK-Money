@@ -1,0 +1,47 @@
+# Appearance options on More
+
+| Field | Value |
+| --- | --- |
+| Status | Implemented locally; device acceptance pending |
+| Objective | Edit appearance directly from More using one card and individual bottom sheets |
+| Implementation owner | Codex |
+| Approval evidence | Owner requested replacing More → Appearance navigation with options on More and per-option popup/bottom sheet on 2026-12-02 |
+| Branch / base SHA | `feat/bottom-navigation-appearance` / `616c9b608f328d589cdaf44f4c932d8bbdd03ca8` (PR #6 head) |
+| PR | Follow-up on existing [PR #6](https://github.com/im-tnyx/TK-Money/pull/6); owner requested branch push on 2026-12-03 |
+
+## Required context
+
+- [Repository rules](../../AGENTS.md), [navigation brief](2026-11-29-bottom-navigation-appearance.md), [theme guidance](../../src/shared/theme/README.md).
+- Remote main remains the foundation; More exists on PR #6's feature branch. The initial workspace tree was clean at `bf83ecf`.
+
+## Scope and decisions
+
+- More has one Appearance card with Theme, Surface style, and Accent color rows, each showing the current saved value.
+- Each row opens its own modal bottom sheet using the existing selectors, semantic colors, surface renderer, storage and retry behavior.
+- Remove the standalone Appearance route/screen. Dismiss with Done, backdrop, Android Back or accessibility escape; disable dismissal during saving. Respect Reduce Motion and safe areas; scroll long sheet content.
+- Allowed paths: settings feature, More routes, relevant README/architecture/theme guidance and this task/current pointer. Preserve other screens, financial contracts, preference keys and dependencies.
+- Acceptance: no push to another settings screen, all existing choices available, saved values reflected on More, independent preference persistence and error recovery retained.
+
+## Validation and review
+
+- Linux Node 24.22.3/npm 11.19.1, uncommitted working tree based on `616c9b608f328d589cdaf44f4c932d8bbdd03ca8`: TypeScript, all 8 theme tests, Android/iOS Expo exports, documentation links and whitespace checks passed. Offline Expo SDK dependency check passed against bundled metadata (online catalog not checked).
+- The `tsx` CLI test command hit the environment IPC restriction; the same tests passed using `node --import tsx --test --test-isolation=none tests/theme/*.test.ts`.
+- Temporary mocked component interactions passed: 3 Theme/3 Surface/5 Accent choices at the initial implementation stage, row-specific sheets, selection and saved summary, failed write/retry, Android Back dismissal, saving lock and Reduce Motion. These checks do not verify native rendering. Export output is `/tmp/tk-money-more-export`.
+- Self-review completed; independent review unavailable. Android/iOS device checks remain pending (no connected device).
+
+## Handoff
+
+Codex owns this follow-up. Verify both platforms' sheet layout, dismissal, live theme/surface changes, persistence and save-error retry before acceptance. Merge authorization is not granted.
+
+
+## Appearance surface follow-up (2026-12-03)
+
+- Owner requested two surface choices, Solid and Glass / Liquid, and a stronger visible glass treatment. Tinted was removed from selectable styles and accent palettes; old persisted `tinted` values now parse as Solid.
+- Glass cards/bars now use lower opacity, blur intensity 76, and a fine reflected highlight. Android 31+ keeps its `BlurTargetView` fallback and iOS respects Reduce Transparency.
+- Verified with Node 24.22.3: TypeScript, 8 theme tests, offline Expo SDK metadata check, Android and iOS bundle exports, and `git diff --check` passed. The contrast test now evaluates opaque surfaces; Glass is a blurred backdrop that varies with content, so fixed-color contrast is not a meaningful fixture.
+- No native devices were available; verify Glass rendering and text/icon readability in Light and Dark on Android and iOS.
+
+## Top bar follow-up (2026-12-03)
+
+- Owner requested a small circular backdrop behind the top-bar Back icon, based on the supplied reference. Added a 40 dp themed circle and subtle border while retaining the 48 dp press target and centered title.
+- TypeScript and whitespace checks passed for this follow-up. Final integrated checks and remote CI are pending.

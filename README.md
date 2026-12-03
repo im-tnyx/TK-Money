@@ -17,7 +17,7 @@
 </p>
 
 > [!NOTE]
-> **Project status · Navigation and appearance.** The Tanik splash fades into Transactions. The bottom bar also opens Stats, Account, and More. Use **More → Appearance** to choose System, Light, or Dark. The linked Expo project is `@tnyx-23/tanik`. Android and iOS device verification is pending. The features and architecture below describe the intended app.
+> **Project status · Navigation and appearance.** The Tanik splash fades into Transactions. The bottom bar also opens Stats, Account, and More. Use the **Appearance** card on More to open Theme, Glass / Liquid or Solid surface, or Accent color options in a bottom sheet. The linked Expo project is `@tnyx-23/tanik`. Android and iOS device verification is pending. The features and architecture below describe the intended app.
 
 ## Project vision
 
@@ -67,7 +67,7 @@ npm start
 
 Before opening the project on a physical iPhone, run `npx expo login` on your development machine and sign in to the same Expo account in Expo Go on the phone. Use `npx expo whoami` to check the CLI account. This is an Expo Go development requirement, not a TK Money app sign-in. See [Expo Go sign-in troubleshooting](https://docs.expo.dev/troubleshooting/expo-go-sign-in-required/). Android devices and the iOS Simulator do not require this physical-iPhone sign-in step.
 
-Put your development machine and phone on the same local network. On Android, scan the terminal QR code from Expo Go. On iOS, scan it with Camera and open the link in Expo Go. If the devices use different networks, run `npm start -- --tunnel` and keep the development server running. Both devices need internet access. Confirm that the Tanik splash opens Transactions and that the bottom bar switches between all four tabs. In **More → Appearance**, try each mode, reopen the app to verify the saved choice, and change the device appearance while System is selected. Reload after editing `src/app/index.tsx`. For a running Android emulator or iOS Simulator, use `npm run android` or `npm run ios`. iOS Simulator requires macOS and Xcode.
+Put your development machine and phone on the same local network. On Android, scan the terminal QR code from Expo Go. On iOS, scan it with Camera and open the link in Expo Go. If the devices use different networks, run `npm start -- --tunnel` and keep the development server running. Both devices need internet access. Confirm that the Tanik splash opens Transactions and that the bottom bar switches between all four tabs. On **More**, open each Appearance row, try its bottom-sheet options, Done, Android Back, and backdrop dismissal. Reopen the app to verify the saved choice, and change the device appearance while System is selected. Reload after editing `src/app/index.tsx`. For a running Android emulator or iOS Simulator, use `npm run android` or `npm run ios`. iOS Simulator requires macOS and Xcode.
 
 For the four preview options, see the [Expo preview guide](docs/EXPO-PREVIEW.md). For device checks on installed Android and iOS builds, see [native preview acceptance](docs/NATIVE-PREVIEW-ACCEPTANCE.md).
 

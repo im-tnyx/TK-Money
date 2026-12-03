@@ -12,11 +12,11 @@ type SurfaceBackgroundProps = {
 
 export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackgroundProps) {
   const { colors, isDark, resolvedSurfaceStyle } = useAppTheme();
-  const blurTarget = useRef<ComponentRef<typeof View>>(null);
   const glass = resolvedSurfaceStyle === 'glass';
+  const blurTarget = useRef<ComponentRef<typeof View>>(null);
   const backgroundColor = glass
     ? variant === 'card' ? colors.surfaceGlassCard : colors.surfaceGlass
-    : resolvedSurfaceStyle === 'tinted' ? colors.surfaceTinted : colors.surface;
+    : colors.surface;
 
   return (
     <View
@@ -26,25 +26,20 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
       {glass && supportsAndroidSurfaceBlur && (
         <BlurTargetView
           ref={blurTarget}
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              backgroundColor: colors.surfaceGlassBackdrop,
-              backgroundImage: `linear-gradient(110deg, ${colors.canvas}, ${colors.surfaceGlassBackdrop})`,
-            },
-          ]}
+          style={[StyleSheet.absoluteFill, styles.liquidBackdrop, { backgroundColor: colors.surfaceGlassBackdrop }]}
         />
       )}
       {glass && (
         <BlurView
           blurTarget={blurTarget}
           blurMethod="dimezisBlurViewSdk31Plus"
-          intensity={36}
+          intensity={76}
           tint={isDark ? 'dark' : 'light'}
           style={StyleSheet.absoluteFill}
         />
       )}
       <View style={[StyleSheet.absoluteFill, { backgroundColor }]} />
+      {glass && <View pointerEvents="none" style={[styles.reflection, { backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.36)' }]} />}
       {borderEdge && (
         <View
           style={[
@@ -61,6 +56,8 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
 const styles = StyleSheet.create({
   clip: { overflow: 'hidden' },
   card: { borderRadius: 12 },
+  liquidBackdrop: { backgroundImage: 'linear-gradient(110deg, rgba(255,255,255,0.82), rgba(113,175,210,0.9), rgba(214,150,167,0.74))' },
+  reflection: { position: 'absolute', left: 0, right: 0, top: 0, height: 1 },
   border: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
   top: { top: 0 },
   bottom: { bottom: 0 },

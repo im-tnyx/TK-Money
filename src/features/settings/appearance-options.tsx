@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { accentOptions } from '../../shared/theme/accent-color';
 import { surfaceStyles } from '../../shared/theme/surface-style';
@@ -10,10 +9,9 @@ import { resolveThemeColors } from '../../shared/theme/tokens';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { accentColorLabels, surfaceStyleLabels, themeModeLabels } from './appearance-labels';
 
-type PreferenceGroupName = 'theme' | 'surface' | 'accent';
+export type PreferenceGroupName = 'theme' | 'surface' | 'accent';
 
 type PreferenceGroupProps<Value extends string> = {
-  title: string;
   options: readonly Value[];
   labels: Record<Value, string>;
   value: Value | undefined;
@@ -23,15 +21,12 @@ type PreferenceGroupProps<Value extends string> = {
 };
 
 function PreferenceGroup<Value extends string>({
-  title, options, labels, value, disabled, saveFailed, onChange,
+  options, labels, value, disabled, saveFailed, onChange,
 }: PreferenceGroupProps<Value>) {
   const { colors } = useAppTheme();
 
   return (
     <View style={styles.group}>
-      <Text accessibilityRole="header" style={[styles.heading, { color: colors.textPrimary }]}>
-        {title}
-      </Text>
       {options.map((option) => {
         const selected = value === option;
         return (
@@ -71,7 +66,7 @@ function SaveError() {
   );
 }
 
-export function AppearanceScreen() {
+export function AppearanceOptions({ group }: { group: PreferenceGroupName }) {
   const {
     colors, isDark, isReady, isSaving, mode, setMode, surfaceStyle, resolvedSurfaceStyle, setSurfaceStyle,
     accentColor, setAccentColor,
@@ -91,75 +86,66 @@ export function AppearanceScreen() {
   }
 
   return (
-    <SafeAreaView edges={['left', 'right']} style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <PreferenceGroup
-          title="Theme"
-          options={themeModes}
-          labels={themeModeLabels}
-          value={isReady ? mode : undefined}
-          disabled={disabled}
-          saveFailed={saveError === 'theme'}
-          onChange={(next) => void choose('theme', () => setMode(next))}
-        />
-        <PreferenceGroup
-          title="Surface style"
-          options={surfaceStyles}
-          labels={surfaceStyleLabels}
-          value={isReady ? surfaceStyle : undefined}
-          disabled={disabled}
-          saveFailed={saveError === 'surface'}
-          onChange={(next) => void choose('surface', () => setSurfaceStyle(next))}
-        />
-        {surfaceStyle === 'glass' && resolvedSurfaceStyle === 'solid' && (
-          <Text accessibilityLiveRegion="polite" style={[styles.feedback, { color: colors.textSecondary }]}>
-            Showing Solid while blur is unavailable.
-          </Text>
-        )}
-        <View style={styles.group}>
-          <Text accessibilityRole="header" style={[styles.heading, { color: colors.textPrimary }]}>
-            Accent color
-          </Text>
-          <View style={styles.swatchList}>
-            {accentOptions.map((option) => {
-              const selected = isReady && accentColor === option;
-              const swatch = resolveThemeColors(resolvedTheme, option).accent;
-              const label = accentColorLabels[option];
+    <View style={styles.content}>
+      {group === 'theme' && <PreferenceGroup
+        options={themeModes}
+        labels={themeModeLabels}
+        value={isReady ? mode : undefined}
+        disabled={disabled}
+        saveFailed={saveError === 'theme'}
+        onChange={(next) => void choose('theme', () => setMode(next))}
+      />}
+      {group === 'surface' && <PreferenceGroup
+        options={surfaceStyles}
+        labels={surfaceStyleLabels}
+        value={isReady ? surfaceStyle : undefined}
+        disabled={disabled}
+        saveFailed={saveError === 'surface'}
+        onChange={(next) => void choose('surface', () => setSurfaceStyle(next))}
+      />}
+      {group === 'surface' && surfaceStyle === 'glass' && resolvedSurfaceStyle === 'solid' && (
+        <Text accessibilityLiveRegion="polite" style={[styles.feedback, { color: colors.textSecondary }]}>
+          Showing Solid while blur is unavailable.
+        </Text>
+      )}
+      {group === 'accent' && <View style={styles.group}>
+        <View style={styles.swatchList}>
+          {accentOptions.map((option) => {
+            const selected = isReady && accentColor === option;
+            const swatch = resolveThemeColors(resolvedTheme, option).accent;
+            const label = accentColorLabels[option];
 
-              return (
-                <Pressable
-                  key={option}
-                  accessibilityRole="radio"
-                  accessibilityLabel={label}
-                  accessibilityState={{ checked: selected, disabled }}
-                  disabled={disabled}
-                  onPress={() => {
-                    if (!selected) void choose('accent', () => setAccentColor(option));
-                  }}
-                  style={({ pressed }) => [styles.swatchButton, pressed && styles.pressed]}
-                >
-                  <View style={[styles.swatchRing, { borderColor: selected ? swatch : 'transparent' }]}>
-                    <View style={[styles.swatch, { backgroundColor: swatch }]}>
-                      {selected && <Text style={[styles.check, { color: colors.canvas }]}>✓</Text>}
-                    </View>
+            return (
+              <Pressable
+                key={option}
+                accessibilityRole="radio"
+                accessibilityLabel={label}
+                accessibilityState={{ checked: selected, disabled }}
+                disabled={disabled}
+                onPress={() => {
+                  if (!selected) void choose('accent', () => setAccentColor(option));
+                }}
+                style={({ pressed }) => [styles.swatchButton, pressed && styles.pressed]}
+              >
+                <View style={[styles.swatchRing, { borderColor: selected ? swatch : 'transparent' }]}>
+                  <View style={[styles.swatch, { backgroundColor: swatch }]}>
+                    {selected && <Text style={[styles.check, { color: colors.canvas }]}>✓</Text>}
                   </View>
-                  <Text style={[styles.swatchLabel, { color: colors.textPrimary }]}>{label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {saveError === 'accent' && <SaveError />}
+                </View>
+                <Text style={[styles.swatchLabel, { color: colors.textPrimary }]}>{label}</Text>
+              </Pressable>
+            );
+          })}
         </View>
-      </ScrollView>
-    </SafeAreaView>
+        {saveError === 'accent' && <SaveError />}
+      </View>}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  content: { padding: 20, paddingTop: 16, gap: 20 },
+  content: { gap: 16 },
   group: { gap: 8 },
-  heading: { fontSize: 14, fontWeight: '700' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

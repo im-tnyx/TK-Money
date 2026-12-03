@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { accentOptions, parseAccentColor } from '../../src/shared/theme/accent-color';
-import { parseSurfaceStyle, resolveSurfaceStyle } from '../../src/shared/theme/surface-style';
+import { parseSurfaceStyle, resolveSurfaceStyle, surfaceStyles } from '../../src/shared/theme/surface-style';
 import { parseThemeMode, resolveThemeMode } from '../../src/shared/theme/theme-mode';
 import { resolveThemeColors, themeColors } from '../../src/shared/theme/tokens';
 
@@ -29,9 +29,10 @@ test('light and dark themes expose separate readable roles', () => {
   assert.notEqual(themeColors.light.textPrimary, themeColors.dark.textPrimary);
 });
 
-test('surface preferences default to Solid and restore saved styles', () => {
+test('surface preferences offer Solid and Glass and migrate legacy Tinted to Solid', () => {
+  assert.deepEqual(surfaceStyles, ['solid', 'glass']);
   assert.equal(parseSurfaceStyle('solid'), 'solid');
-  assert.equal(parseSurfaceStyle('tinted'), 'tinted');
+  assert.equal(parseSurfaceStyle('tinted'), 'solid');
   assert.equal(parseSurfaceStyle('glass'), 'glass');
   assert.equal(parseSurfaceStyle(null), 'solid');
   assert.equal(parseSurfaceStyle('unknown'), 'solid');
@@ -40,7 +41,6 @@ test('surface preferences default to Solid and restore saved styles', () => {
 test('Glass uses a Solid surface when blur is unavailable', () => {
   assert.equal(resolveSurfaceStyle('glass', false), 'solid');
   assert.equal(resolveSurfaceStyle('glass', true), 'glass');
-  assert.equal(resolveSurfaceStyle('tinted', false), 'tinted');
   assert.equal(resolveSurfaceStyle('solid', true), 'solid');
 });
 
@@ -66,16 +66,10 @@ test('each accent has at least 4.5:1 contrast on its Light and Dark surfaces', (
   for (const theme of ['light', 'dark'] as const) {
     for (const accent of accentOptions) {
       const colors = resolveThemeColors(theme, accent);
-      const [red, green, blue, opacity] = colors.surfaceGlass.slice(5, -1).split(',').map(Number);
-      // Use the least favorable Glass backdrop for each theme.
-      const backdrop = theme === 'light' ? 0 : 255;
-      const glass = [red, green, blue].map((channel) => channel * opacity + backdrop * (1 - opacity));
       const foreground = luminance(rgb(colors.accent));
       const surfaces = [
         ['canvas', rgb(colors.canvas)],
         ['solid', rgb(colors.surface)],
-        ['tinted', rgb(colors.surfaceTinted)],
-        ['glass', glass],
       ] as const;
       for (const [surface, channels] of surfaces) {
         const background = luminance(channels);

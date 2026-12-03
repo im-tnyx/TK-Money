@@ -1,10 +1,10 @@
 # Expo foundation boundaries
 
-TK Money uses Expo Router with routes under `src/app/` and the `expo-router/entry` package entry. Routes compose screens and navigation. On launch the Tanik splash waits for the saved theme mode and its 1.2 second interval, then replaces itself with Transactions. The tab group owns Transactions, Stats, Account, and More. More has a nested stack for Appearance. The standalone `/home` route is available for future reuse. The effective Expo slug is `tanik`, supplied by [the Expo project configuration](../../config/expo-project.json) through `app.config.js`.
+TK Money uses Expo Router with routes under `src/app/` and the `expo-router/entry` package entry. Routes compose screens and navigation. On launch the Tanik splash waits for the saved theme mode and its 1.2 second interval, then replaces itself with Transactions. The tab group owns Transactions, Stats, Account, and More. More contains an Appearance card; Theme, Surface style, and Accent color each open their own modal bottom sheet without another screen. The standalone `/home` route is available for future reuse. The effective Expo slug is `tanik`, supplied by [the Expo project configuration](../../config/expo-project.json) through `app.config.js`.
 
 `src/platform/` owns adapters to device APIs. `system-status-bar.tsx` is the first adapter and is used by the root layout. Future file sharing, export, notifications, and other native capabilities belong here when implemented and verified on Android, iOS, and the supported Expo Go version. Local financial persistence belongs behind `src/data/sqlite/`, rather than in a second platform storage wrapper.
 
-The current foundation persists only non-sensitive appearance preferences in AsyncStorage. It stores no financial records. **More → Appearance** exposes System, Light, and Dark themes alongside Solid, Tinted, and Glass surfaces. The theme resolves semantic colors centrally and uses the matching status-bar foreground. The native splash has matching light and dark backgrounds. Expo Go renders the in-app Tanik splash before Transactions. See [theme guidance](../../src/shared/theme/README.md).
+The current foundation persists only non-sensitive appearance preferences in AsyncStorage. It stores no financial records. **More → Appearance** exposes System, Light, and Dark themes alongside Solid and Glass / Liquid surfaces. The theme resolves semantic colors centrally and uses the matching status-bar foreground. The native splash has matching light and dark backgrounds. Expo Go renders the in-app Tanik splash before Transactions. See [theme guidance](../../src/shared/theme/README.md).
 
 ## Approved folder plan
 
@@ -22,7 +22,7 @@ TK-Money/
 │   │   ├── budgets/                 03: budget UI and actions
 │   │   ├── reports/                 03: report UI and actions
 │   │   ├── loans/                   04: loan UI and actions
-│   │   └── settings/                Now: More and Appearance screens
+│   │   └── settings/                Now: More and appearance sheets
 │   ├── domain/
 │   │   ├── money/                   02: minor units, currency precision, rounding
 │   │   ├── ledger/                  02: entries, balances, transfer invariants

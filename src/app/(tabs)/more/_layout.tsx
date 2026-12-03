@@ -18,7 +18,6 @@ export default function MoreLayout() {
       }}
     >
       <Stack.Screen name="index" options={{ title: 'More' }} />
-      <Stack.Screen name="appearance" options={{ title: 'Appearance' }} />
     </Stack>
   );
 }
