@@ -4,6 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { I18nManager, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { bottomNavigation, topBar } from '../../shared/theme/tokens';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { useBackdropTarget } from '../../shared/ui/backdrop-target';
@@ -18,6 +19,10 @@ export function MoreScreen() {
   const insets = useSafeAreaInsets();
   const glass = resolvedSurfaceStyle === 'glass';
   const [activeGroup, setActiveGroup] = useState<PreferenceGroupName | null>(null);
+  const [hapticSaveError, setHapticSaveError] = useState(false);
+  const { enabled: hapticsEnabled, isReady: hapticsReady, isSaving: hapticsSaving, setEnabled: setHapticsEnabled, tap } = useHapticFeedback();
+  const hapticsOn = hapticsReady && hapticsEnabled;
+  const hapticValue = hapticsReady ? (hapticsEnabled ? 'On' : 'Off') : 'Loading…';
   const backdropRef = useRef<ComponentRef<typeof View>>(null);
   const { setTarget } = useBackdropTarget();
   useFocusEffect(useCallback(() => {
@@ -57,7 +62,7 @@ export function MoreScreen() {
                   accessibilityHint={`Opens ${title.toLowerCase()} options`}
                   accessibilityState={{ disabled: !isReady || isSaving, expanded: activeGroup === group }}
                   disabled={!isReady || isSaving}
-                  onPress={() => setActiveGroup(group)}
+                  onPress={() => { tap(); setActiveGroup(group); }}
                   style={({ pressed }) => [styles.row, pressed && styles.pressed]}
                 >
                   <Text style={[styles.label, { color: colors.textPrimary }]}>{title}</Text>
@@ -72,6 +77,34 @@ export function MoreScreen() {
               </View>
             ))}
           </View>
+          <Text accessibilityRole="header" style={[styles.heading, { color: colors.textSecondary }]}>
+            Interaction
+          </Text>
+          <View style={styles.card}>
+            <SurfaceBackground />
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityLabel={`Haptic feedback, ${hapticValue}`}
+              accessibilityState={{ checked: hapticsOn, disabled: !hapticsReady || hapticsSaving }}
+              disabled={!hapticsReady || hapticsSaving}
+              onPress={() => {
+                setHapticSaveError(false);
+                void setHapticsEnabled(!hapticsEnabled).catch(() => setHapticSaveError(true));
+              }}
+              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+            >
+              <Text style={[styles.label, { color: colors.textPrimary }]}>Haptic feedback</Text>
+              <Text style={[styles.value, { color: colors.textSecondary }]}>{hapticValue}</Text>
+              <View style={[styles.toggleTrack, { backgroundColor: hapticsOn ? colors.accent : colors.surfaceBorder }]}>
+                <View style={[styles.toggleThumb, hapticsOn && styles.toggleThumbOn]} />
+              </View>
+            </Pressable>
+          </View>
+          {hapticSaveError && (
+            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.feedback, { color: colors.textPrimary }]}>
+              Couldn’t save haptic feedback. Tap to try again.
+            </Text>
+          )}
         </ScrollView>
       </BlurTargetView>
       <View style={styles.topBar}>
@@ -97,6 +130,10 @@ const styles = StyleSheet.create({
   label: { flex: 1, fontSize: 16, fontWeight: '600' },
   value: { flexShrink: 1, fontSize: 14 },
   accentDot: { width: 12, height: 12, borderRadius: 6 },
+  toggleTrack: { width: 42, height: 26, borderRadius: 13, padding: 3 },
+  toggleThumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF' },
+  toggleThumbOn: { transform: [{ translateX: 16 }] },
+  feedback: { fontSize: 14 },
   chevron: {
     width: 7, height: 7, borderTopWidth: 1.5, borderRightWidth: 1.5,
     transform: [{ rotate: I18nManager.isRTL ? '225deg' : '45deg' }],

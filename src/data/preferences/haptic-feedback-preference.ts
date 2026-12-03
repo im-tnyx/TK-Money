@@ -1,0 +1,16 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const HAPTIC_FEEDBACK_KEY = 'haptic-feedback-v1';
+
+export function parseHapticFeedback(value: string | null): boolean {
+  return value !== 'off';
+}
+
+export const hapticFeedbackPreference = {
+  async read(): Promise<boolean> {
+    return parseHapticFeedback(await AsyncStorage.getItem(HAPTIC_FEEDBACK_KEY));
+  },
+  async write(enabled: boolean): Promise<void> {
+    await AsyncStorage.setItem(HAPTIC_FEEDBACK_KEY, enabled ? 'on' : 'off');
+  },
+};

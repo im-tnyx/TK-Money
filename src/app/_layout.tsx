@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import * as NativeSplashScreen from 'expo-splash-screen';
 
+import { HapticFeedbackProvider } from '../platform/haptic-feedback';
 import { SystemStatusBar } from '../platform/system-status-bar';
 import { useReduceMotion } from '../platform/use-reduce-motion';
 import { ThemeProvider, useAppTheme } from '../shared/theme/theme-provider';
@@ -29,5 +30,5 @@ function AppStack() {
 }
 
 export default function RootLayout() {
-  return <ThemeProvider><AppStack /></ThemeProvider>;
+  return <ThemeProvider><HapticFeedbackProvider><AppStack /></HapticFeedbackProvider></ThemeProvider>;
 }

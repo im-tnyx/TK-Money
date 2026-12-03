@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { accentOptions } from '../../shared/theme/accent-color';
 import { surfaceStyles } from '../../shared/theme/surface-style';
 import { themeModes } from '../../shared/theme/theme-mode';
@@ -24,6 +25,7 @@ function PreferenceGroup<Value extends string>({
   options, labels, value, disabled, saveFailed, onChange,
 }: PreferenceGroupProps<Value>) {
   const { colors } = useAppTheme();
+  const { tap } = useHapticFeedback();
 
   return (
     <View style={styles.group}>
@@ -36,6 +38,7 @@ function PreferenceGroup<Value extends string>({
             accessibilityState={{ checked: selected, disabled }}
             disabled={disabled}
             onPress={() => {
+              tap();
               if (!selected) onChange(option);
             }}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
@@ -72,6 +75,7 @@ export function AppearanceOptions({ group }: { group: PreferenceGroupName }) {
     accentColor, setAccentColor,
   } = useAppTheme();
   const [saveError, setSaveError] = useState<PreferenceGroupName | null>(null);
+  const { tap } = useHapticFeedback();
   const disabled = !isReady || isSaving;
   const resolvedTheme = isDark ? 'dark' : 'light';
 
@@ -123,6 +127,7 @@ export function AppearanceOptions({ group }: { group: PreferenceGroupName }) {
                 accessibilityState={{ checked: selected, disabled }}
                 disabled={disabled}
                 onPress={() => {
+                  tap();
                   if (!selected) void choose('accent', () => setAccentColor(option));
                 }}
                 style={({ pressed }) => [styles.swatchButton, pressed && styles.pressed]}

@@ -1,6 +1,7 @@
 import { I18nManager, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useAppTheme } from '../theme/theme-provider';
 import { topBar } from '../theme/tokens';
 import { SurfaceBackground } from './surface-background';
@@ -12,6 +13,7 @@ type TopBarProps = {
 
 export function TopBar({ title, onBack }: TopBarProps) {
   const { colors } = useAppTheme();
+  const { tap } = useHapticFeedback();
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']}>
@@ -22,7 +24,7 @@ export function TopBar({ title, onBack }: TopBarProps) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Go back"
-              onPress={onBack}
+              onPress={() => { tap(); onBack(); }}
               style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
             >
               <View

@@ -1,6 +1,7 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
@@ -13,6 +14,7 @@ export function AppearanceSheet({ group, onClose }: {
   const { colors, isSaving, resolvedSurfaceStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
+  const { tap } = useHapticFeedback();
   const glass = resolvedSurfaceStyle === 'glass';
   const title = group === 'theme' ? 'Theme' : group === 'surface' ? 'Surface style' : 'Accent color';
 
@@ -35,7 +37,7 @@ export function AppearanceSheet({ group, onClose }: {
           accessibilityLabel="Close appearance options"
           accessibilityState={{ disabled: isSaving }}
           disabled={isSaving}
-          onPress={dismiss}
+          onPress={() => { tap(); dismiss(); }}
           style={StyleSheet.absoluteFill}
         />
         <View
@@ -60,7 +62,7 @@ export function AppearanceSheet({ group, onClose }: {
               accessibilityRole="button"
               accessibilityState={{ disabled: isSaving }}
               disabled={isSaving}
-              onPress={dismiss}
+              onPress={() => { tap(); dismiss(); }}
               style={({ pressed }) => [styles.done, pressed && styles.pressed]}
             >
               <Text style={[styles.doneLabel, { color: colors.accent }]}>Done</Text>

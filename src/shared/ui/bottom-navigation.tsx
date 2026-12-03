@@ -2,6 +2,7 @@ import { Tabs, type JSTabsProps, type TabsScreenOptions } from 'expo-router/js-t
 import { Image, StyleSheet, Text, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../theme/theme-provider';
 import { bottomNavigation } from '../theme/tokens';
@@ -36,9 +37,11 @@ export function BottomNavigation({ children, screenOptions }: BottomNavigationPr
   const { colors, resolvedSurfaceStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
+  const { tap } = useHapticFeedback();
 
   return (
     <Tabs
+      screenListeners={{ tabPress: tap }}
       screenOptions={({ route }) => {
         const icons = tabIcons[route.name];
         return {

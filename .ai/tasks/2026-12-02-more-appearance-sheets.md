@@ -81,3 +81,9 @@ Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout,
 
 - Added a small dot between the Accent color value and chevron on More. The dot and the selected swatch both use the active `colors.accent`, so each reflects the same theme-resolved shade after an accent or Light/Dark change. Unselected swatches continue to preview their theme-resolved colors.
 - TypeScript, nine theme tests including contrast checks for both themes, Android and iOS Expo exports, and whitespace checks passed. Native visual confirmation remains pending.
+
+## Haptic feedback on More (2026-12-03)
+
+- The owner explicitly selected PR #6 for a More screen Haptic feedback On/Off option and requested feedback on every tap. This adds a separate Interaction card, an independently saved preference (default On), and Expo SDK 58-compatible `expo-haptics ~58.0.8`.
+- Tab presses, More appearance rows, sheet Done/backdrop, option selections and the shared Back button trigger a light device tap when enabled. The toggle itself confirms either change with one tap. Unsupported or unavailable device haptics never block an action. A failed preference write leaves the old setting active and shows retry text.
+- Scope extends this brief to `src/platform/haptic-feedback.tsx`, `src/data/preferences/haptic-feedback-preference.ts`, affected UI, root provider, the package manifest/lockfile and focused tests. Device evidence for Android and iPhone, persisted Off/On after reopen, and disabled-system-vibration behavior remain pending.
