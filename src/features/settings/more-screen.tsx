@@ -41,6 +41,12 @@ export function MoreScreen() {
   return (
     <SafeAreaView edges={['left', 'right']} style={styles.screen}>
       <ScrollBackdrop ref={backdropRef} style={styles.screen}>
+        {nativeTarget && (
+          <View
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, { backgroundColor: colors.canvas }]}
+          />
+        )}
         <ScrollView
           contentContainerStyle={[
             styles.content,

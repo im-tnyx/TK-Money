@@ -31,8 +31,17 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
       {localTarget && (
         <BlurTargetView
           ref={blurTarget}
-          style={[StyleSheet.absoluteFill, { backgroundImage: colors.surfaceGlassAmbient }]}
-        />
+          style={StyleSheet.absoluteFill}
+        >
+          {/* Android samples the target's children, not its outer background.
+              Cover the window's clear color before drawing the ambient tint. */}
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              { backgroundColor: colors.canvas, backgroundImage: colors.surfaceGlassAmbient },
+            ]}
+          />
+        </BlurTargetView>
       )}
       {nativeBlur && (
         <BlurView

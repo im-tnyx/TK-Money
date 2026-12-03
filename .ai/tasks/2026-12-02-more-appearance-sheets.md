@@ -92,3 +92,9 @@ Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout,
 
 - At the owner's request, Glass on Android API 30 and below uses a translucent Light/Dark tint, gradient and rim on bars, cards and sheets. It uses ordinary views on those devices. API 31+ uses native blur and iOS follows Reduce Transparency.
 - TypeScript, 10 theme and preference tests, Android and iOS Expo exports and whitespace checks passed locally on Node 24.22.3. The regression test covers both sides of the API 31 boundary. Visual acceptance on a physical older Android phone is pending.
+
+## Android native Glass background correction (2026-12-03)
+
+- Owner screenshots show pale grey Glass surfaces with poor dark-theme text contrast while Solid is readable. Inspection of expo-blur shows Android samples the target's internal child container and clears with the activity window background. Our empty ambient targets and transparent scroll target allowed that window color into the blur.
+- Local ambient targets now contain a theme-colored child with the gradient. The More scroll target contains a full-size theme canvas beneath scrolling content. Both update with theme changes. This covers local card/sheet backdrops and the real scroll backdrop used by the bars.
+- On the working tree based on `8fe4c90`, TypeScript, all 10 theme/preference tests, Android/iOS Expo exports and whitespace checks passed on Linux Node 24.22.3. Self-review completed. No Android device or emulator is available here, so confirmation against the owner's screenshot on the phone remains pending.
