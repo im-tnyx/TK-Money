@@ -13,6 +13,7 @@ export function AppearanceSheet({ group, onClose }: {
   const { colors, isSaving, resolvedSurfaceStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
+  const glass = resolvedSurfaceStyle === 'glass';
   const title = group === 'theme' ? 'Theme' : group === 'surface' ? 'Surface style' : 'Accent color';
 
   function dismiss() {
@@ -28,7 +29,7 @@ export function AppearanceSheet({ group, onClose }: {
       statusBarTranslucent
       navigationBarTranslucent
     >
-      <View style={[styles.overlay, resolvedSurfaceStyle === 'glass' && styles.glassOverlay]}>
+      <View style={[styles.overlay, glass && styles.glassOverlay]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Close appearance options"
@@ -42,13 +43,15 @@ export function AppearanceSheet({ group, onClose }: {
           onAccessibilityEscape={dismiss}
           style={[
             styles.sheet,
-            { backgroundColor: resolvedSurfaceStyle === 'glass' ? 'transparent' : colors.canvas,
+            { backgroundColor: glass ? 'transparent' : colors.canvas,
+              borderTopWidth: glass ? StyleSheet.hairlineWidth : 0,
+              borderColor: colors.surfaceGlassRim,
               marginTop: insets.top + 16,
               paddingLeft: Math.max(20, insets.left), paddingRight: Math.max(20, insets.right),
               paddingBottom: Math.max(20, insets.bottom) },
           ]}
         >
-          <SurfaceBackground variant="bar" />
+          {glass && <SurfaceBackground variant="bar" />}
           <View style={styles.header}>
             <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>
               {title}
@@ -74,7 +77,7 @@ export function AppearanceSheet({ group, onClose }: {
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.4)' },
-  glassOverlay: { backgroundColor: 'rgba(0, 0, 0, 0.26)' },
+  glassOverlay: { backgroundColor: 'rgba(0, 0, 0, 0.16)' },
   sheet: { maxHeight: '85%', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   header: { minHeight: 56, flexDirection: 'row', alignItems: 'center', columnGap: 16 },
   title: { flex: 1, fontSize: 18, fontWeight: '600' },

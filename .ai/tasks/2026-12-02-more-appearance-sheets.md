@@ -70,3 +70,9 @@ Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout,
 
 - The owner confirmed that scrolling content is now visible behind Glass and requested more transparency. Lowered shared blur intensity from 76 to 54, reduced Light/Dark bar and card washes, and softened the ambient gradients used when Android has no scroll target. The Glass sheet backdrop dims less; Solid is unchanged.
 - TypeScript, all eight theme tests, Android and iOS Expo exports, and whitespace checks passed. Native device review remains needed for contrast and the final Glass appearance in both themes.
+
+## Liquid feel, Red accent and sheet distinction (2026-12-03)
+
+- The owner requested another increase in Glass transparency and reported that Red looked pink and Solid sheet option cards blended into the sheet. Shared Glass blur is now 36, its bar/card washes and Android ambient layers are lighter, and a thin bright rim defines glass edges. The Glass modal backdrop dims less.
+- Red now uses distinct red hues in both themes. The Solid sheet keeps its canvas background without a same-color surface overlay, so its solid option cards remain visible. Option rows clip to rounded corners in both styles.
+- TypeScript, nine theme tests (including a vivid Red regression check), Android and iOS Expo exports, and whitespace checks pass. Native device appearance and readability still need review.

@@ -54,6 +54,13 @@ function rgb(hex: string) {
   return [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
 }
 
+test('Red accent stays visibly red in Light and Dark themes', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    const [red, green, blue] = rgb(resolveThemeColors(theme, 'red').accent);
+    assert.ok(red - Math.max(green, blue) >= 100, `${theme} Red accent looks muted or pink`);
+  }
+});
+
 function luminance(channels: number[]) {
   const [red, green, blue] = channels.map((channel) => {
     const value = channel / 255;

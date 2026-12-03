@@ -35,20 +35,23 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
         <BlurView
           blurTarget={Platform.OS === 'android' ? contentTarget ?? blurTarget : undefined}
           blurMethod="dimezisBlurViewSdk31Plus"
-          intensity={54}
+          intensity={36}
           tint={isDark ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'}
           style={StyleSheet.absoluteFill}
         />
       )}
       <View style={[StyleSheet.absoluteFill, { backgroundColor }]} />
       {glass && Platform.OS === 'android' && !contentTarget && <View style={[StyleSheet.absoluteFill, { backgroundImage: colors.surfaceGlassSheen }]} />}
-      {glass && <View pointerEvents="none" style={[styles.reflection, { backgroundColor: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.36)' }]} />}
+      {glass && <View pointerEvents="none" style={[styles.reflection, { backgroundColor: colors.surfaceGlassRim }]} />}
+      {glass && variant === 'card' && (
+        <View style={[StyleSheet.absoluteFill, styles.card, { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.surfaceGlassRim }]} />
+      )}
       {borderEdge && (
         <View
           style={[
             styles.border,
             borderEdge === 'top' ? styles.top : styles.bottom,
-            { backgroundColor: colors.surfaceBorder },
+            { backgroundColor: glass ? colors.surfaceGlassRim : colors.surfaceBorder },
           ]}
         />
       )}

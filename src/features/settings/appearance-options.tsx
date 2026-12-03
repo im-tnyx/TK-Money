@@ -150,6 +150,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    borderRadius: 12,
+    overflow: 'hidden',
     columnGap: 12,
     minHeight: 56,
     paddingHorizontal: 16,
