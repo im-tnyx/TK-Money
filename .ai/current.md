@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6 Ready for review; System/Inter/Manrope font selection validated locally; new PR checks and device acceptance pending |
+| Status | PR #6 Ready for review; System/Inter/Manrope font selection published at `8ae2e14`; new PR checks and device acceptance pending |
 | Active Task | [Appearance options on More](tasks/2026-12-02-more-appearance-sheets.md) |
-| Next action | Publish font selection on PR #6, recheck required App checks and mobile CI, then complete Android/iPhone device acceptance; await separate merge authorization |
+| Next action | Recheck required App checks and mobile CI on the final head, then complete Android/iPhone device acceptance; await separate merge authorization |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). The owner clarified the earlier launch result concerned iPhone Expo Go; native APK/IPA installed-app acceptance remains unverified.
 
