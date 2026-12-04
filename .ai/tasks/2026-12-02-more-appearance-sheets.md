@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft PR #6; mobile CI passes, required attribution checks missing; device acceptance incomplete |
+| Status | PR #6 Ready for review; reviewer remediation validated locally; final-head checks and device acceptance pending |
 | Objective | Edit appearance directly from More using one card and individual bottom sheets |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested replacing More → Appearance navigation with options on More and per-option popup/bottom sheet on 2026-12-02 |
@@ -141,3 +141,11 @@ Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout,
 - Exact PR #6 head `602e4b6782d52a77611aa6490b00492a27c791e2`: GitHub Expo mobile checks and attribution fixture tests succeeded. Both required App checks, `Commit attribution guard` and `Attribution guard integrity`, are absent. The attribution guard and preview `pull_request_target` workflows ended in `startup_failure` with no jobs; this is a merge-gate blocker, not a passing check. PR remains draft and blocked. No unresolved review threads were returned. Android haptic feel/stretch and full device acceptance remain unconfirmed.
 - Documentation links and whitespace were checked. The PR description was refreshed to match current behavior. Merge authorization is not granted.
 - A follow-up removed the remaining literal sheet-backdrop and toggle-thumb colors from settings components. Their values now come from shared theme roles. Local TypeScript and all 10 theme/preference tests passed on Node 24.22.3; the repository's `tsx` CLI hit this environment's IPC permission restriction, so tests ran through `node --import tsx --test --test-isolation=none`. Android/iOS bundles and required App checks must be verified on the final pushed head.
+
+## Independent review remediation (2026-12-04)
+
+- At reviewed PR head `cd1c3ae614b3ca5b37fac4813dd6b0594d1d7e46`, the PR is Ready for review and both required checks, `Commit attribution guard` and `Attribution guard integrity`, passed from App ID `5032971`. Earlier `pull_request_target` startup failures remain historical evidence; the repo policy was restored outside this change. The current branch and base matched the reviewed head with a clean working tree before remediation.
+- Haptic hydration now blocks taps until storage resolves. Missing values retain default On; invalid values and failed reads resolve to conservative Off. A failed read leaves the switch disabled and exposes a retry control. Writes remain serialized, preserve the prior setting on failure and expose a working retry control. Native haptic failures remain non-blocking.
+- The More toggle now resolves thumb colors by Light/Dark mode and On/Off state from semantic theme roles. Deterministic contrast tests cover all five accents and both states at 3:1 or better. Extracted the existing Android elastic gesture rules into a focused testable helper without changing its thresholds or animation.
+- Linux Node 24.22.3/npm 11.19.1 on the working tree based on `cd1c3ae`: `npm ci`, TypeScript, 20 theme/preference/gesture/contrast tests, 108 preview tests, Android/iOS Expo exports, documentation links and whitespace checks passed. The exact `npm run test:theme` and `npm run preview:test` scripts passed outside the workspace sandbox; the sandbox prevented tsx IPC and preview child-process/listener fixtures. Online `npx expo install --check` was blocked by the Cloud HTTP proxy; `EXPO_OFFLINE=1` passed against Expo's bundled metadata with its offline reliability warning.
+- No phone or emulator is connected here. Confirm haptic read retry, persisted Off/On, tap feel, switch contrast, More elastic pull, Liquid surfaces and SVG icons on Android and iPhone Expo Go. Recheck both App checks and mobile CI on the final pushed SHA. No merge authorization is granted.

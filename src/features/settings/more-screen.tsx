@@ -11,6 +11,7 @@ import { useAppTheme } from '../../shared/theme/theme-provider';
 import { useBackdropTarget } from '../../shared/ui/backdrop-target';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { TopBar } from '../../shared/ui/top-bar';
+import { createAndroidElasticPull } from './android-elastic-pull';
 import { accentColorLabels, surfaceStyleLabels, themeModeLabels } from './appearance-labels';
 import type { PreferenceGroupName } from './appearance-options';
 import { AppearanceSheet } from './appearance-sheet';
@@ -23,27 +24,35 @@ export function MoreScreen() {
   const pullOffset = useRef(new Animated.Value(0)).current;
   const scrollOffset = useRef(0);
   const pullResponder = useMemo(() => {
-    function release() {
-      Animated.spring(pullOffset, {
+    const pull = createAndroidElasticPull({
+      platform: Platform.OS,
+      reduceMotion,
+      getScrollOffset: () => scrollOffset.current,
+      setOffset: (offset) => pullOffset.setValue(offset),
+      stopAnimation: () => pullOffset.stopAnimation(),
+      resetAnimation: () => Animated.spring(pullOffset, {
         toValue: 0, stiffness: 220, damping: 24, mass: 0.7, useNativeDriver: true,
-      }).start();
-    }
+      }).start(),
+    });
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, gesture) =>
-        Platform.OS === 'android' && !reduceMotion && scrollOffset.current <= 0
-        && gesture.dy > 8 && gesture.dy > Math.abs(gesture.dx) * 1.5,
-      onPanResponderGrant: () => pullOffset.stopAnimation(),
-      onPanResponderMove: (_, gesture) => pullOffset.setValue(Math.min(56, Math.max(0, gesture.dy * 0.24))),
-      onPanResponderRelease: release,
-      onPanResponderTerminate: release,
+        pull.shouldCapture(gesture.dx, gesture.dy),
+      onPanResponderGrant: pull.grant,
+      onPanResponderMove: (_, gesture) => pull.move(gesture.dy),
+      onPanResponderRelease: pull.release,
+      onPanResponderTerminate: pull.release,
     });
   }, [pullOffset, reduceMotion]);
 
   const [activeGroup, setActiveGroup] = useState<PreferenceGroupName | null>(null);
   const [hapticSaveError, setHapticSaveError] = useState(false);
-  const { enabled: hapticsEnabled, isReady: hapticsReady, isSaving: hapticsSaving, setEnabled: setHapticsEnabled, tap } = useHapticFeedback();
+  const { enabled: hapticsEnabled, isReady: hapticsReady, isSaving: hapticsSaving, hasReadError: hapticReadError, retryRead: retryHapticRead, setEnabled: setHapticsEnabled, tap } = useHapticFeedback();
   const hapticsOn = hapticsReady && hapticsEnabled;
-  const hapticValue = hapticsReady ? (hapticsEnabled ? 'On' : 'Off') : 'Loading…';
+  const hapticValue = hapticReadError ? 'Unavailable' : hapticsReady ? (hapticsEnabled ? 'On' : 'Off') : 'Loading…';
+  function toggleHaptics() {
+    setHapticSaveError(false);
+    void setHapticsEnabled(!hapticsEnabled).catch(() => setHapticSaveError(true));
+  }
   const backdropRef = useRef<ComponentRef<typeof View>>(null);
   const nativeTarget = Platform.OS === 'android' && glassEffect === 'native';
   const ScrollBackdrop = nativeTarget ? BlurTargetView : View;
@@ -124,22 +133,28 @@ export function MoreScreen() {
                 accessibilityLabel={`Haptic feedback, ${hapticValue}`}
                 accessibilityState={{ checked: hapticsOn, disabled: !hapticsReady || hapticsSaving }}
                 disabled={!hapticsReady || hapticsSaving}
-                onPress={() => {
-                  setHapticSaveError(false);
-                  void setHapticsEnabled(!hapticsEnabled).catch(() => setHapticSaveError(true));
-                }}
+                onPress={toggleHaptics}
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}
               >
                 <Text style={[styles.label, { color: colors.textPrimary }]}>Haptic feedback</Text>
                 <View style={[styles.toggleTrack, { backgroundColor: hapticsOn ? colors.accent : colors.surfaceBorder }]}>
-                  <View style={[styles.toggleThumb, { backgroundColor: colors.controlThumb }, hapticsOn && styles.toggleThumbOn]} />
+                  <View style={[styles.toggleThumb, { backgroundColor: hapticsOn ? colors.toggleThumbOn : colors.toggleThumbOff }, hapticsOn && styles.toggleThumbOn]} />
                 </View>
               </Pressable>
             </View>
+            {hapticReadError && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Couldn’t load haptic feedback. Tap to retry." accessibilityLiveRegion="polite" onPress={() => { void retryHapticRead(); }}>
+                <Text style={[styles.feedback, { color: colors.textPrimary }]}>
+                  Couldn’t load haptic feedback. Tap to retry.
+                </Text>
+              </Pressable>
+            )}
             {hapticSaveError && (
-              <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.feedback, { color: colors.textPrimary }]}>
-                Couldn’t save haptic feedback. Tap to try again.
-              </Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Couldn’t save haptic feedback. Tap to retry." accessibilityLiveRegion="polite" onPress={toggleHaptics}>
+                <Text style={[styles.feedback, { color: colors.textPrimary }]}>
+                  Couldn’t save haptic feedback. Tap to retry.
+                </Text>
+              </Pressable>
             )}
           </Animated.View>
         </ScrollView>
