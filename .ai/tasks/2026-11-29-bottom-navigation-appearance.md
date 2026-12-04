@@ -41,3 +41,8 @@
 - Verify the four symbols and `Trans.` label in both themes, and that selection changes only the icon and label.
 - Verify the separators and all three styles in both themes. Reopen the app to verify independent preferences. Verify Glass on iOS and Android API 31+ and the Solid fallback with Reduce Transparency or a lower Android API.
 - Verify all five accent swatches and their selected indicators. Reopen the app to confirm the saved accent, then change Theme and Surface style independently.
+
+## Vector tab icons (2026-12-04)
+
+- Owner clarified that the four bottom tab symbols should be SVG, with idle/selected weights passed as values 200/300 instead of maintaining separate image assets. Replaced eight PNG files with one reusable `MaterialTabIcon` component. Each tab names one symbol and passes the selected weight and current theme color. The vector stroke or dot radius changes with weight; these presets approximate the intended Material Symbols weights and are not font-axis values.
+- `react-native-svg 15.16.0` matches Expo SDK 58's bundled native module version. Local TypeScript and offline Android/iOS Expo exports passed on Node 24.22.3. Verify icon shapes, thickness, tint, and tab selection on Android and iPhone Expo Go. Required GitHub checks must be read on the final pushed head; merge authorization is not granted.

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6 draft; mobile checks pass at `602e4b6`, required attribution App checks missing after workflow startup failures; device acceptance incomplete |
+| Status | PR #6 draft; SVG tab icon revision in progress; required attribution App checks previously missing after workflow startup failures |
 | Active Task | [Appearance options on More](tasks/2026-12-02-more-appearance-sheets.md) |
-| Next action | Resolve required attribution-check startup failures, then confirm remaining Android haptics/stretch and both platforms' appearance acceptance |
+| Next action | Verify SVG icons at weights 200/300 on Android and iPhone, check the latest PR head and required attribution App checks, then finish device acceptance |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). The owner clarified the earlier launch result concerned iPhone Expo Go; native APK/IPA installed-app acceptance remains unverified.
 

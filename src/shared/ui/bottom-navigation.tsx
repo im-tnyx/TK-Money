@@ -1,36 +1,23 @@
 import { Tabs, type JSTabsProps, type TabsScreenOptions } from 'expo-router/js-tabs';
-import { Image, Pressable, StyleSheet, Text, type ImageSourcePropType } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../theme/theme-provider';
 import { bottomNavigation } from '../theme/tokens';
+import { MaterialTabIcon, type MaterialTabIconName } from './material-tab-icon';
 import { SurfaceBackground } from './surface-background';
 
 type BottomNavigationProps = Pick<JSTabsProps, 'children'> & {
   screenOptions: TabsScreenOptions;
 };
 
-type TabIcons = { idle: ImageSourcePropType; selected: ImageSourcePropType };
-
-const tabIcons: Partial<Record<string, TabIcons>> = {
-  transactions: {
-    idle: require('../assets/material-symbols/book_2-200.png'),
-    selected: require('../assets/material-symbols/book_2-300.png'),
-  },
-  stats: {
-    idle: require('../assets/material-symbols/finance-200.png'),
-    selected: require('../assets/material-symbols/finance-300.png'),
-  },
-  account: {
-    idle: require('../assets/material-symbols/account_balance_wallet-200.png'),
-    selected: require('../assets/material-symbols/account_balance_wallet-300.png'),
-  },
-  more: {
-    idle: require('../assets/material-symbols/more_horiz-200.png'),
-    selected: require('../assets/material-symbols/more_horiz-300.png'),
-  },
+const tabIcons: Partial<Record<string, MaterialTabIconName>> = {
+  transactions: 'book_2',
+  stats: 'finance',
+  account: 'account_balance_wallet',
+  more: 'more_horiz',
 };
 
 export function BottomNavigation({ children, screenOptions }: BottomNavigationProps) {
@@ -43,7 +30,7 @@ export function BottomNavigation({ children, screenOptions }: BottomNavigationPr
     <Tabs
       screenListeners={{ tabPress: tap }}
       screenOptions={({ route }) => {
-        const icons = tabIcons[route.name];
+        const icon = tabIcons[route.name];
         return {
           ...screenOptions,
           animation: reduceMotion ? 'none' : 'fade',
@@ -75,12 +62,8 @@ export function BottomNavigation({ children, screenOptions }: BottomNavigationPr
               {label}
             </Text>
           ),
-          tabBarIcon: ({ focused, color }) => icons ? (
-            <Image
-              accessible={false}
-              source={focused ? icons.selected : icons.idle}
-              style={[styles.icon, { tintColor: color }]}
-            />
+          tabBarIcon: ({ focused, color }) => icon ? (
+            <MaterialTabIcon name={icon} weight={focused ? 300 : 200} color={color} />
           ) : null,
           tabBarIconStyle: styles.icon,
         };
