@@ -1,9 +1,10 @@
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { BlurTargetView } from 'expo-blur';
 import { useFocusEffect } from 'expo-router';
-import { I18nManager, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, I18nManager, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { bottomNavigation, surfaceShape, topBar } from '../../shared/theme/tokens';
 import { useAppTheme } from '../../shared/theme/theme-provider';
@@ -18,6 +19,26 @@ export function MoreScreen() {
   const { accentColor, colors, isReady, isSaving, mode, resolvedSurfaceStyle, surfaceStyle, glassEffect } = useAppTheme();
   const insets = useSafeAreaInsets();
   const glass = resolvedSurfaceStyle === 'glass';
+  const reduceMotion = useReduceMotion();
+  const pullOffset = useRef(new Animated.Value(0)).current;
+  const scrollOffset = useRef(0);
+  const pullResponder = useMemo(() => {
+    function release() {
+      Animated.spring(pullOffset, {
+        toValue: 0, stiffness: 220, damping: 24, mass: 0.7, useNativeDriver: true,
+      }).start();
+    }
+    return PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, gesture) =>
+        Platform.OS === 'android' && !reduceMotion && scrollOffset.current <= 0
+        && gesture.dy > 8 && gesture.dy > Math.abs(gesture.dx) * 1.5,
+      onPanResponderGrant: () => pullOffset.stopAnimation(),
+      onPanResponderMove: (_, gesture) => pullOffset.setValue(Math.min(56, Math.max(0, gesture.dy * 0.24))),
+      onPanResponderRelease: release,
+      onPanResponderTerminate: release,
+    });
+  }, [pullOffset, reduceMotion]);
+
   const [activeGroup, setActiveGroup] = useState<PreferenceGroupName | null>(null);
   const [hapticSaveError, setHapticSaveError] = useState(false);
   const { enabled: hapticsEnabled, isReady: hapticsReady, isSaving: hapticsSaving, setEnabled: setHapticsEnabled, tap } = useHapticFeedback();
@@ -48,71 +69,79 @@ export function MoreScreen() {
           />
         )}
         <ScrollView
-          overScrollMode="always"
-          contentContainerStyle={[
-            styles.content,
-            {
-              paddingTop: topBar.height + insets.top + 16,
-              paddingBottom: glass ? bottomNavigation.height + insets.bottom + 20 : 20,
-            },
-          ]}
+          overScrollMode="never"
+          onScroll={(event) => { scrollOffset.current = event.nativeEvent.contentOffset.y; }}
+          scrollEventThrottle={16}
+          contentContainerStyle={styles.scrollContent}
         >
-          <Text accessibilityRole="header" style={[styles.heading, { color: colors.textSecondary }]}>
-            Appearance
-          </Text>
-          <View style={styles.card}>
-            <SurfaceBackground />
-            {options.map(({ group, title, value }, index) => (
-              <View key={group}>
-                {index > 0 && <View style={[styles.separator, { backgroundColor: glass ? colors.surfaceLiquidBorder : colors.surfaceBorder }]} />}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${title}, ${isReady ? value : 'Loading'}`}
-                  accessibilityHint={`Opens ${title.toLowerCase()} options`}
-                  accessibilityState={{ disabled: !isReady || isSaving, expanded: activeGroup === group }}
-                  disabled={!isReady || isSaving}
-                  onPress={() => { tap(); setActiveGroup(group); }}
-                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-                >
-                  <Text style={[styles.label, { color: colors.textPrimary }]}>{title}</Text>
-                  <Text style={[styles.value, { color: colors.textSecondary }]}>
-                    {isReady ? value : 'Loading…'}
-                  </Text>
-                  {group === 'accent' && isReady && (
-                    <View accessible={false} style={[styles.accentDot, { backgroundColor: colors.accent }]} />
-                  )}
-                  <View style={[styles.chevron, { borderColor: colors.textSecondary }]} />
-                </Pressable>
-              </View>
-            ))}
-          </View>
-          <Text accessibilityRole="header" style={[styles.heading, { color: colors.textSecondary }]}>
-            Interaction
-          </Text>
-          <View style={styles.card}>
-            <SurfaceBackground />
-            <Pressable
-              accessibilityRole="switch"
-              accessibilityLabel={`Haptic feedback, ${hapticValue}`}
-              accessibilityState={{ checked: hapticsOn, disabled: !hapticsReady || hapticsSaving }}
-              disabled={!hapticsReady || hapticsSaving}
-              onPress={() => {
-                setHapticSaveError(false);
-                void setHapticsEnabled(!hapticsEnabled).catch(() => setHapticSaveError(true));
-              }}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-            >
-              <Text style={[styles.label, { color: colors.textPrimary }]}>Haptic feedback</Text>
-              <View style={[styles.toggleTrack, { backgroundColor: hapticsOn ? colors.accent : colors.surfaceBorder }]}>
-                <View style={[styles.toggleThumb, hapticsOn && styles.toggleThumbOn]} />
-              </View>
-            </Pressable>
-          </View>
-          {hapticSaveError && (
-            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.feedback, { color: colors.textPrimary }]}>
-              Couldn’t save haptic feedback. Tap to try again.
+          <Animated.View
+            {...pullResponder.panHandlers}
+            style={[
+              styles.content,
+              { transform: [{ translateY: reduceMotion ? 0 : pullOffset }] },
+              {
+                paddingTop: topBar.height + insets.top + 16,
+                paddingBottom: glass ? bottomNavigation.height + insets.bottom + 20 : 20,
+              },
+            ]}
+          >
+            <Text accessibilityRole="header" style={[styles.heading, { color: colors.textSecondary }]}>
+              Appearance
             </Text>
-          )}
+            <View style={styles.card}>
+              <SurfaceBackground />
+              {options.map(({ group, title, value }, index) => (
+                <View key={group}>
+                  {index > 0 && <View style={[styles.separator, { backgroundColor: glass ? colors.surfaceLiquidBorder : colors.surfaceBorder }]} />}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${title}, ${isReady ? value : 'Loading'}`}
+                    accessibilityHint={`Opens ${title.toLowerCase()} options`}
+                    accessibilityState={{ disabled: !isReady || isSaving, expanded: activeGroup === group }}
+                    disabled={!isReady || isSaving}
+                    onPress={() => { tap(); setActiveGroup(group); }}
+                    style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                  >
+                    <Text style={[styles.label, { color: colors.textPrimary }]}>{title}</Text>
+                    <Text style={[styles.value, { color: colors.textSecondary }]}>
+                      {isReady ? value : 'Loading…'}
+                    </Text>
+                    {group === 'accent' && isReady && (
+                      <View accessible={false} style={[styles.accentDot, { backgroundColor: colors.accent }]} />
+                    )}
+                    <View style={[styles.chevron, { borderColor: colors.textSecondary }]} />
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+            <Text accessibilityRole="header" style={[styles.heading, { color: colors.textSecondary }]}>
+              Interaction
+            </Text>
+            <View style={styles.card}>
+              <SurfaceBackground />
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityLabel={`Haptic feedback, ${hapticValue}`}
+                accessibilityState={{ checked: hapticsOn, disabled: !hapticsReady || hapticsSaving }}
+                disabled={!hapticsReady || hapticsSaving}
+                onPress={() => {
+                  setHapticSaveError(false);
+                  void setHapticsEnabled(!hapticsEnabled).catch(() => setHapticSaveError(true));
+                }}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              >
+                <Text style={[styles.label, { color: colors.textPrimary }]}>Haptic feedback</Text>
+                <View style={[styles.toggleTrack, { backgroundColor: hapticsOn ? colors.accent : colors.surfaceBorder }]}>
+                  <View style={[styles.toggleThumb, hapticsOn && styles.toggleThumbOn]} />
+                </View>
+              </Pressable>
+            </View>
+            {hapticSaveError && (
+              <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.feedback, { color: colors.textPrimary }]}>
+                Couldn’t save haptic feedback. Tap to try again.
+              </Text>
+            )}
+          </Animated.View>
         </ScrollView>
       </ScrollBackdrop>
       <View style={styles.topBar}>
@@ -126,6 +155,7 @@ export function MoreScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   topBar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
+  scrollContent: { flexGrow: 1 },
   content: { flexGrow: 1, padding: 20, paddingTop: 16, gap: 10 },
   card: { borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
   heading: { fontSize: 14, fontWeight: '700', paddingHorizontal: 4 },

@@ -1,5 +1,5 @@
 import { Tabs, type JSTabsProps, type TabsScreenOptions } from 'expo-router/js-tabs';
-import { Image, StyleSheet, Text, type ImageSourcePropType } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useHapticFeedback } from '../../platform/haptic-feedback';
@@ -56,6 +56,9 @@ export function BottomNavigation({ children, screenOptions }: BottomNavigationPr
           },
           tabBarBackground: () => <SurfaceBackground variant="bar" borderEdge="top" />,
           tabBarActiveBackgroundColor: 'transparent',
+          tabBarButton: ({ android_ripple: _ripple, href: _href, ref: _ref, ...props }) => (
+            <Pressable {...props} android_ripple={{ color: 'transparent' }} />
+          ),
           tabBarActiveTintColor: colors.accent,
           tabBarInactiveTintColor: colors.textSecondary,
           tabBarLabelPosition: 'below-icon',

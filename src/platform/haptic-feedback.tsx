@@ -19,7 +19,7 @@ function playTap() {
   try {
     if (Platform.OS === 'android') {
       // Use the motor's default amplitude rather than Expo's very low Light amplitude.
-      Vibration.vibrate(20);
+      Vibration.vibrate(50);
       return;
     }
     void Haptics.selectionAsync().catch(() => {});
