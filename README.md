@@ -17,7 +17,7 @@
 </p>
 
 > [!NOTE]
-> **Project status · Navigation and appearance.** The Tanik splash fades into Transactions. The bottom bar also opens Stats, Account, and More. On More, the **Appearance** heading sits above one card. Its Theme, Surface style (Solid or Glass), and Accent color rows each open a bottom sheet. The linked Expo project is `@tnyx-23/tanik`. Android and iOS device verification is pending. The features and architecture below describe the intended app.
+> **Project status · Navigation and appearance.** The Tanik splash fades into Transactions. The bottom bar also opens Stats, Account, and More. On More, the **Appearance** heading sits above one card. Its Theme, Surface style (Solid or Liquid), and Accent color rows each open a bottom sheet. The linked Expo project is `@tnyx-23/tanik`. Android and iOS device acceptance is still in progress. The features and architecture below describe the intended app.
 
 ## Project vision
 

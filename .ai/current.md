@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6 commit identities corrected to im-tnyx; CI and device acceptance pending |
+| Status | PR #6 draft; mobile checks pass at `602e4b6`, required attribution App checks missing after workflow startup failures; device acceptance incomplete |
 | Active Task | [Appearance options on More](tasks/2026-12-02-more-appearance-sheets.md) |
-| Next action | Verify PR #6 checks, then More appearance on Android and iOS Expo Go |
+| Next action | Resolve required attribution-check startup failures, then confirm remaining Android haptics/stretch and both platforms' appearance acceptance |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). The owner clarified the earlier launch result concerned iPhone Expo Go; native APK/IPA installed-app acceptance remains unverified.
 

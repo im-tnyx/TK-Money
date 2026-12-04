@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Published to draft PR #6; CI and device acceptance pending |
+| Status | Draft PR #6; mobile CI passes, required attribution checks missing; device acceptance incomplete |
 | Objective | Edit appearance directly from More using one card and individual bottom sheets |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested replacing More → Appearance navigation with options on More and per-option popup/bottom sheet on 2026-12-02 |
@@ -134,3 +134,9 @@ Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout,
 
 - Vivo screenshot and owner confirmation show a white strip under the translucent bottom bar on Transactions, Stats and Account, while More looks correct. Those routes currently render no content. The Liquid tab bar now uses the theme canvas as its base on those three routes and remains transparent on More for scrolling blur.
 - TypeScript, Android/iOS Expo exports and whitespace checks passed on Linux Node 24.22.3. Physical Vivo confirmation remains pending.
+
+## Theme documentation and merge-gate audit (2026-12-04)
+
+- Owner confirmed the Android light-theme strip below the bottom bar is fixed. Updated the root and theme READMEs to describe the current Solid/Liquid UI, shared surface corners, platform blur fallback and tab backdrop. Surface colors and radii are resolved from semantic theme roles and `surfaceShape.cornerRadius`; separate radio, swatch, toggle and Back-button radii serve their own controls.
+- Exact PR #6 head `602e4b6782d52a77611aa6490b00492a27c791e2`: GitHub Expo mobile checks and attribution fixture tests succeeded. Both required App checks, `Commit attribution guard` and `Attribution guard integrity`, are absent. The attribution guard and preview `pull_request_target` workflows ended in `startup_failure` with no jobs; this is a merge-gate blocker, not a passing check. PR remains draft and blocked. No unresolved review threads were returned. Android haptic feel/stretch and full device acceptance remain unconfirmed.
+- Documentation-only changes were checked for relative links and whitespace. The PR description was refreshed to match current behavior. Merge authorization is not granted.
