@@ -129,3 +129,8 @@ Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout,
 - The root now supplies React Navigation with theme canvas/card colors and sets Android's root background to the theme canvas, covering the otherwise default navigation background around the placeholder tabs. Bottom tab buttons use a transparent Android ripple while retaining tab press navigation and selected icon/label colors.
 - More uses a bounded 56 dp elastic downward pull that activates only at scroll offset zero for vertical gestures on Android. Release and cancellation spring back. Reduce Motion and iOS bypass the custom pull. The Android vibration pulse was raised from 20 to 50 ms after the owner confirmed 20 ms was still imperceptible.
 - TypeScript, 10 theme/preference tests, Android/iOS Expo exports and whitespace checks passed on Linux Node 24.22.3. A temporary mocked interaction check exercised top-only capture, normal scroll, cap, spring release/cancel, iOS and Reduce Motion. Physical Vivo vibration, stretch and system navigation bar appearance remain to be confirmed in Expo Go.
+
+## Blank-tab Liquid background (2026-12-04)
+
+- Vivo screenshot and owner confirmation show a white strip under the translucent bottom bar on Transactions, Stats and Account, while More looks correct. Those routes currently render no content. The Liquid tab bar now uses the theme canvas as its base on those three routes and remains transparent on More for scrolling blur.
+- TypeScript, Android/iOS Expo exports and whitespace checks passed on Linux Node 24.22.3. Physical Vivo confirmation remains pending.
