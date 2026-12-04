@@ -48,6 +48,7 @@ export function MoreScreen() {
           />
         )}
         <ScrollView
+          overScrollMode="always"
           contentContainerStyle={[
             styles.content,
             {
@@ -125,7 +126,7 @@ export function MoreScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   topBar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
-  content: { padding: 20, paddingTop: 16, gap: 10 },
+  content: { flexGrow: 1, padding: 20, paddingTop: 16, gap: 10 },
   card: { borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
   heading: { fontSize: 14, fontWeight: '700', paddingHorizontal: 4 },
   row: {

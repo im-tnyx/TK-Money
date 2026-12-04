@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 import * as Haptics from 'expo-haptics';
-import { Platform } from 'react-native';
+import { Platform, Vibration } from 'react-native';
 
 import { hapticFeedbackPreference } from '../data/preferences/haptic-feedback-preference';
 
@@ -17,10 +17,12 @@ const HapticFeedbackContext = createContext<HapticFeedbackContextValue | null>(n
 function playTap() {
   if (Platform.OS === 'web') return;
   try {
-    const feedback = Platform.OS === 'android'
-      ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-      : Haptics.selectionAsync();
-    void feedback.catch(() => {});
+    if (Platform.OS === 'android') {
+      // Use the motor's default amplitude rather than Expo's very low Light amplitude.
+      Vibration.vibrate(20);
+      return;
+    }
+    void Haptics.selectionAsync().catch(() => {});
   } catch {
     // A missing or unavailable device haptics engine must not block a tap.
   }
