@@ -6,7 +6,7 @@ import { accentOptions } from '../../shared/theme/accent-color';
 import { surfaceStyles } from '../../shared/theme/surface-style';
 import { themeModes } from '../../shared/theme/theme-mode';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { resolveThemeColors } from '../../shared/theme/tokens';
+import { resolveThemeColors, surfaceShape } from '../../shared/theme/tokens';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { accentColorLabels, surfaceStyleLabels, themeModeLabels } from './appearance-labels';
 
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 12,
+    borderRadius: surfaceShape.cornerRadius,
     overflow: 'hidden',
     columnGap: 12,
     minHeight: 56,

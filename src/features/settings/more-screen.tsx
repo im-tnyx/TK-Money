@@ -5,7 +5,7 @@ import { I18nManager, Platform, Pressable, ScrollView, StyleSheet, Text, View } 
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useHapticFeedback } from '../../platform/haptic-feedback';
-import { bottomNavigation, topBar } from '../../shared/theme/tokens';
+import { bottomNavigation, surfaceShape, topBar } from '../../shared/theme/tokens';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { useBackdropTarget } from '../../shared/ui/backdrop-target';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
@@ -59,11 +59,11 @@ export function MoreScreen() {
           <Text accessibilityRole="header" style={[styles.heading, { color: colors.textSecondary }]}>
             Appearance
           </Text>
-          <View style={[styles.card, glass && styles.liquidCard]}>
-            <SurfaceBackground radius={24} />
+          <View style={styles.card}>
+            <SurfaceBackground />
             {options.map(({ group, title, value }, index) => (
               <View key={group}>
-                {index > 0 && <View style={[styles.separator, { backgroundColor: glass ? colors.surfaceGlassRim : colors.surfaceBorder }]} />}
+                {index > 0 && <View style={[styles.separator, { backgroundColor: glass ? colors.surfaceLiquidBorder : colors.surfaceBorder }]} />}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`${title}, ${isReady ? value : 'Loading'}`}
@@ -88,8 +88,8 @@ export function MoreScreen() {
           <Text accessibilityRole="header" style={[styles.heading, { color: colors.textSecondary }]}>
             Interaction
           </Text>
-          <View style={[styles.card, glass && styles.liquidCard]}>
-            <SurfaceBackground radius={24} />
+          <View style={styles.card}>
+            <SurfaceBackground />
             <Pressable
               accessibilityRole="switch"
               accessibilityLabel={`Haptic feedback, ${hapticValue}`}
@@ -126,8 +126,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   topBar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
   content: { padding: 20, paddingTop: 16, gap: 10 },
-  card: { borderRadius: 12, overflow: 'hidden' },
-  liquidCard: { borderRadius: 24 },
+  card: { borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
   heading: { fontSize: 14, fontWeight: '700', paddingHorizontal: 4 },
   row: {
     flexDirection: 'row', alignItems: 'center', columnGap: 12,

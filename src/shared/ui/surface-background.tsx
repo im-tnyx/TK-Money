@@ -1,16 +1,16 @@
 import { BlurView } from 'expo-blur';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { surfaceShape } from '../theme/tokens';
 import { useAppTheme } from '../theme/theme-provider';
 import { useBackdropTarget } from './backdrop-target';
 
 type SurfaceBackgroundProps = {
   variant?: 'bar' | 'card' | 'sheet';
   borderEdge?: 'top' | 'bottom';
-  radius?: number;
 };
 
-export function SurfaceBackground({ variant = 'card', borderEdge, radius = 12 }: SurfaceBackgroundProps) {
+export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackgroundProps) {
   const { colors, isDark, resolvedSurfaceStyle, glassEffect } = useAppTheme();
   const glass = resolvedSurfaceStyle === 'glass';
   const { target } = useBackdropTarget();
@@ -19,8 +19,7 @@ export function SurfaceBackground({ variant = 'card', borderEdge, radius = 12 }:
   // use a translucent material instead of blurring an opaque synthetic canvas.
   const nativeBlur = glass && glassEffect === 'native'
     && (Platform.OS === 'ios' || contentTarget !== null);
-  const rounded = variant !== 'bar';
-  const corner = { borderRadius: glass ? radius : 12 };
+  const card = variant === 'card';
   let backgroundColor: string = colors.surface;
   if (glass) {
     backgroundColor = nativeBlur ? colors.surfaceGlass : colors.surfaceGlassFallback;
@@ -29,7 +28,7 @@ export function SurfaceBackground({ variant = 'card', borderEdge, radius = 12 }:
   }
 
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip, rounded && corner]}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip, card && styles.card]}>
       {nativeBlur && (
         <BlurView
           blurTarget={Platform.OS === 'android' ? contentTarget ?? undefined : undefined}
@@ -41,19 +40,10 @@ export function SurfaceBackground({ variant = 'card', borderEdge, radius = 12 }:
         />
       )}
       <View style={[StyleSheet.absoluteFill, { backgroundColor }]} />
-      {glass && rounded && (
-        <>
-          <View style={[StyleSheet.absoluteFill, { backgroundImage: colors.surfaceGlassSheen }]} />
-          <View style={[
-            StyleSheet.absoluteFill, corner, styles.rim,
-            { borderColor: colors.surfaceGlassRim, borderTopColor: colors.surfaceLiquidHighlight },
-          ]} />
-        </>
-      )}
       {borderEdge && (
         <View style={[
           styles.border, borderEdge === 'top' ? styles.top : styles.bottom,
-          { backgroundColor: glass ? colors.surfaceGlassRim : colors.surfaceBorder },
+          { backgroundColor: glass ? colors.surfaceLiquidBorder : colors.surfaceBorder },
         ]} />
       )}
     </View>
@@ -62,7 +52,7 @@ export function SurfaceBackground({ variant = 'card', borderEdge, radius = 12 }:
 
 const styles = StyleSheet.create({
   clip: { overflow: 'hidden' },
-  rim: { borderWidth: StyleSheet.hairlineWidth },
+  card: { borderRadius: surfaceShape.cornerRadius },
   border: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
   top: { top: 0 },
   bottom: { bottom: 0 },
