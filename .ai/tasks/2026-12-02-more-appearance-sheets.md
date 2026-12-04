@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6 Ready for review; reviewer remediation validated locally; final-head checks and device acceptance pending |
+| Status | PR #6 Ready for review; reviewer remediation and required checks passed at `bac2dce`; device acceptance pending |
 | Objective | Edit appearance directly from More using one card and individual bottom sheets |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested replacing More → Appearance navigation with options on More and per-option popup/bottom sheet on 2026-12-02 |
@@ -149,3 +149,4 @@ Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout,
 - The More toggle now resolves thumb colors by Light/Dark mode and On/Off state from semantic theme roles. Deterministic contrast tests cover all five accents and both states at 3:1 or better. Extracted the existing Android elastic gesture rules into a focused testable helper without changing its thresholds or animation.
 - Linux Node 24.22.3/npm 11.19.1 on the working tree based on `cd1c3ae`: `npm ci`, TypeScript, 20 theme/preference/gesture/contrast tests, 108 preview tests, Android/iOS Expo exports, documentation links and whitespace checks passed. The exact `npm run test:theme` and `npm run preview:test` scripts passed outside the workspace sandbox; the sandbox prevented tsx IPC and preview child-process/listener fixtures. Online `npx expo install --check` was blocked by the Cloud HTTP proxy; `EXPO_OFFLINE=1` passed against Expo's bundled metadata with its offline reliability warning.
 - No phone or emulator is connected here. Confirm haptic read retry, persisted Off/On, tap feel, switch contrast, More elastic pull, Liquid surfaces and SVG icons on Android and iPhone Expo Go. Recheck both App checks and mobile CI on the final pushed SHA. No merge authorization is granted.
+- Published app revision `bac2dce561617709c1bd05313b7ce5db15d79e06` passed the exact `npm run typecheck`, `npm run test:theme` (20/20), `npm run preview:test` (108/108), Android/iOS Expo exports and whitespace checks on a clean tree. GitHub's mobile bundle and attribution fixture checks passed on that SHA. Both required App checks passed on the same SHA from App ID `5032971`; the trusted guard runner succeeded. PR #6 remains Ready for review with no unresolved inline review threads. Native acceptance and separate owner merge authorization remain outstanding.
