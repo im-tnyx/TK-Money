@@ -12,7 +12,7 @@ type TopBarProps = {
 };
 
 export function TopBar({ title, onBack }: TopBarProps) {
-  const { colors } = useAppTheme();
+  const { colors, fontStyle } = useAppTheme();
   const { tap } = useHapticFeedback();
 
   return (
@@ -41,7 +41,7 @@ export function TopBar({ title, onBack }: TopBarProps) {
         <Text
           accessibilityRole="header"
           numberOfLines={1}
-          style={[styles.title, { color: colors.textPrimary }]}
+          style={[styles.title, fontStyle(Platform.OS === 'ios' ? '600' : '500'), { color: colors.textPrimary }]}
         >
           {title}
         </Text>

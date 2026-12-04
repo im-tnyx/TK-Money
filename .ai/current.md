@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6 Ready for review; haptic and contrast remediation `bac2dce` passed mobile CI and both required App checks; device acceptance pending |
+| Status | PR #6 Ready for review; System/Inter/Manrope font selection validated locally; new PR checks and device acceptance pending |
 | Active Task | [Appearance options on More](tasks/2026-12-02-more-appearance-sheets.md) |
-| Next action | Complete Android/iPhone device acceptance, review the final PR head and checks, then await separate merge authorization |
+| Next action | Publish font selection on PR #6, recheck required App checks and mobile CI, then complete Android/iPhone device acceptance; await separate merge authorization |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). The owner clarified the earlier launch result concerned iPhone Expo Go; native APK/IPA installed-app acceptance remains unverified.
 

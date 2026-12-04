@@ -21,7 +21,7 @@ const tabIcons: Partial<Record<string, MaterialTabIconName>> = {
 };
 
 export function BottomNavigation({ children, screenOptions }: BottomNavigationProps) {
-  const { colors, resolvedSurfaceStyle } = useAppTheme();
+  const { colors, resolvedSurfaceStyle, fontStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
   const { tap } = useHapticFeedback();
@@ -57,7 +57,7 @@ export function BottomNavigation({ children, screenOptions }: BottomNavigationPr
             <Text
               numberOfLines={1}
               maxFontSizeMultiplier={1.1}
-              style={[styles.label, { color, fontWeight: focused ? '300' : '200' }]}
+              style={[styles.label, fontStyle(focused ? '300' : '200'), { color }]}
             >
               {label}
             </Text>

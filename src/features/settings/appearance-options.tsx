@@ -3,14 +3,15 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { accentOptions } from '../../shared/theme/accent-color';
+import { appFonts } from '../../shared/theme/app-font';
 import { surfaceStyles } from '../../shared/theme/surface-style';
 import { themeModes } from '../../shared/theme/theme-mode';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveThemeColors, surfaceShape } from '../../shared/theme/tokens';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
-import { accentColorLabels, surfaceStyleLabels, themeModeLabels } from './appearance-labels';
+import { accentColorLabels, appFontLabels, surfaceStyleLabels, themeModeLabels } from './appearance-labels';
 
-export type PreferenceGroupName = 'theme' | 'surface' | 'accent';
+export type PreferenceGroupName = 'theme' | 'surface' | 'accent' | 'font';
 
 type PreferenceGroupProps<Value extends string> = {
   options: readonly Value[];
@@ -24,7 +25,7 @@ type PreferenceGroupProps<Value extends string> = {
 function PreferenceGroup<Value extends string>({
   options, labels, value, disabled, saveFailed, onChange,
 }: PreferenceGroupProps<Value>) {
-  const { colors } = useAppTheme();
+  const { colors, fontStyle } = useAppTheme();
   const { tap } = useHapticFeedback();
 
   return (
@@ -44,7 +45,7 @@ function PreferenceGroup<Value extends string>({
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
             <SurfaceBackground />
-            <Text style={[styles.label, { color: colors.textPrimary }]}>{labels[option]}</Text>
+            <Text style={[styles.label, fontStyle('600'), { color: colors.textPrimary }]}>{labels[option]}</Text>
             <View style={[styles.radio, { borderColor: selected ? colors.accent : colors.textSecondary }]}>
               {selected && <View style={[styles.dot, { backgroundColor: colors.accent }]} />}
             </View>
@@ -57,12 +58,12 @@ function PreferenceGroup<Value extends string>({
 }
 
 function SaveError() {
-  const { colors } = useAppTheme();
+  const { colors, fontStyle } = useAppTheme();
   return (
     <Text
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
-      style={[styles.feedback, { color: colors.textPrimary }]}
+      style={[styles.feedback, fontStyle('400'), { color: colors.textPrimary }]}
     >
       Couldn’t save your selection. Select an option to try again.
     </Text>
@@ -72,7 +73,7 @@ function SaveError() {
 export function AppearanceOptions({ group }: { group: PreferenceGroupName }) {
   const {
     colors, isDark, isReady, isSaving, mode, setMode, surfaceStyle, resolvedSurfaceStyle, setSurfaceStyle,
-    accentColor, setAccentColor,
+    accentColor, setAccentColor, font, setFont, fontStyle,
   } = useAppTheme();
   const [saveError, setSaveError] = useState<PreferenceGroupName | null>(null);
   const { tap } = useHapticFeedback();
@@ -107,8 +108,16 @@ export function AppearanceOptions({ group }: { group: PreferenceGroupName }) {
         saveFailed={saveError === 'surface'}
         onChange={(next) => void choose('surface', () => setSurfaceStyle(next))}
       />}
+      {group === 'font' && <PreferenceGroup
+        options={appFonts}
+        labels={appFontLabels}
+        value={isReady ? font : undefined}
+        disabled={disabled}
+        saveFailed={saveError === 'font'}
+        onChange={(next) => void choose('font', () => setFont(next))}
+      />}
       {group === 'surface' && surfaceStyle === 'glass' && resolvedSurfaceStyle === 'solid' && (
-        <Text accessibilityLiveRegion="polite" style={[styles.feedback, { color: colors.textSecondary }]}>
+        <Text accessibilityLiveRegion="polite" style={[styles.feedback, fontStyle('400'), { color: colors.textSecondary }]}>
           Showing Solid while blur is unavailable.
         </Text>
       )}
@@ -134,10 +143,10 @@ export function AppearanceOptions({ group }: { group: PreferenceGroupName }) {
               >
                 <View style={[styles.swatchRing, { borderColor: selected ? swatch : 'transparent' }]}>
                   <View style={[styles.swatch, { backgroundColor: swatch }]}>
-                    {selected && <Text style={[styles.check, { color: colors.canvas }]}>✓</Text>}
+                    {selected && <Text style={[styles.check, fontStyle('700'), { color: colors.canvas }]}>✓</Text>}
                   </View>
                 </View>
-                <Text style={[styles.swatchLabel, { color: colors.textPrimary }]}>{label}</Text>
+                <Text style={[styles.swatchLabel, fontStyle('400'), { color: colors.textPrimary }]}>{label}</Text>
               </Pressable>
             );
           })}

@@ -12,12 +12,12 @@ import { useBackdropTarget } from '../../shared/ui/backdrop-target';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { TopBar } from '../../shared/ui/top-bar';
 import { createAndroidElasticPull } from './android-elastic-pull';
-import { accentColorLabels, surfaceStyleLabels, themeModeLabels } from './appearance-labels';
+import { accentColorLabels, appFontLabels, surfaceStyleLabels, themeModeLabels } from './appearance-labels';
 import type { PreferenceGroupName } from './appearance-options';
 import { AppearanceSheet } from './appearance-sheet';
 
 export function MoreScreen() {
-  const { accentColor, colors, isReady, isSaving, mode, resolvedSurfaceStyle, surfaceStyle, glassEffect } = useAppTheme();
+  const { accentColor, colors, isReady, isSaving, mode, resolvedSurfaceStyle, surfaceStyle, glassEffect, font, fontStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
   const glass = resolvedSurfaceStyle === 'glass';
   const reduceMotion = useReduceMotion();
@@ -66,6 +66,7 @@ export function MoreScreen() {
     { group: 'theme', title: 'Theme', value: themeModeLabels[mode] },
     { group: 'surface', title: 'Surface style', value: surfaceStyleLabels[surfaceStyle] },
     { group: 'accent', title: 'Accent color', value: accentColorLabels[accentColor] },
+    { group: 'font', title: 'Font', value: appFontLabels[font] },
   ];
 
   return (
@@ -94,7 +95,7 @@ export function MoreScreen() {
               },
             ]}
           >
-            <Text accessibilityRole="header" style={[styles.heading, { color: colors.textSecondary }]}>
+            <Text accessibilityRole="header" style={[styles.heading, fontStyle('700'), { color: colors.textSecondary }]}>
               Appearance
             </Text>
             <View style={styles.card}>
@@ -111,8 +112,8 @@ export function MoreScreen() {
                     onPress={() => { tap(); setActiveGroup(group); }}
                     style={({ pressed }) => [styles.row, pressed && styles.pressed]}
                   >
-                    <Text style={[styles.label, { color: colors.textPrimary }]}>{title}</Text>
-                    <Text style={[styles.value, { color: colors.textSecondary }]}>
+                    <Text style={[styles.label, fontStyle('600'), { color: colors.textPrimary }]}>{title}</Text>
+                    <Text style={[styles.value, fontStyle('400'), { color: colors.textSecondary }]}>
                       {isReady ? value : 'Loading…'}
                     </Text>
                     {group === 'accent' && isReady && (
@@ -123,7 +124,7 @@ export function MoreScreen() {
                 </View>
               ))}
             </View>
-            <Text accessibilityRole="header" style={[styles.heading, { color: colors.textSecondary }]}>
+            <Text accessibilityRole="header" style={[styles.heading, fontStyle('700'), { color: colors.textSecondary }]}>
               Interaction
             </Text>
             <View style={styles.card}>
@@ -136,7 +137,7 @@ export function MoreScreen() {
                 onPress={toggleHaptics}
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}
               >
-                <Text style={[styles.label, { color: colors.textPrimary }]}>Haptic feedback</Text>
+                <Text style={[styles.label, fontStyle('600'), { color: colors.textPrimary }]}>Haptic feedback</Text>
                 <View style={[styles.toggleTrack, { backgroundColor: hapticsOn ? colors.accent : colors.surfaceBorder }]}>
                   <View style={[styles.toggleThumb, { backgroundColor: hapticsOn ? colors.toggleThumbOn : colors.toggleThumbOff }, hapticsOn && styles.toggleThumbOn]} />
                 </View>
@@ -144,14 +145,14 @@ export function MoreScreen() {
             </View>
             {hapticReadError && (
               <Pressable accessibilityRole="button" accessibilityLabel="Couldn’t load haptic feedback. Tap to retry." accessibilityLiveRegion="polite" onPress={() => { void retryHapticRead(); }}>
-                <Text style={[styles.feedback, { color: colors.textPrimary }]}>
+                <Text style={[styles.feedback, fontStyle('400'), { color: colors.textPrimary }]}>
                   Couldn’t load haptic feedback. Tap to retry.
                 </Text>
               </Pressable>
             )}
             {hapticSaveError && (
               <Pressable accessibilityRole="button" accessibilityLabel="Couldn’t save haptic feedback. Tap to retry." accessibilityLiveRegion="polite" onPress={toggleHaptics}>
-                <Text style={[styles.feedback, { color: colors.textPrimary }]}>
+                <Text style={[styles.feedback, fontStyle('400'), { color: colors.textPrimary }]}>
                   Couldn’t save haptic feedback. Tap to retry.
                 </Text>
               </Pressable>

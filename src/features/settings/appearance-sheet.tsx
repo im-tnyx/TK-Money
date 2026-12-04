@@ -12,12 +12,12 @@ export function AppearanceSheet({ group, onClose }: {
   group: PreferenceGroupName | null;
   onClose: () => void;
 }) {
-  const { colors, isSaving, resolvedSurfaceStyle } = useAppTheme();
+  const { colors, isSaving, resolvedSurfaceStyle, fontStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
   const { tap } = useHapticFeedback();
   const glass = resolvedSurfaceStyle === 'glass';
-  const title = group === 'theme' ? 'Theme' : group === 'surface' ? 'Surface style' : 'Accent color';
+  const title = group === 'theme' ? 'Theme' : group === 'surface' ? 'Surface style' : group === 'font' ? 'Font' : 'Accent color';
 
   function dismiss() {
     if (!isSaving) onClose();
@@ -54,7 +54,7 @@ export function AppearanceSheet({ group, onClose }: {
         >
           {glass && <SurfaceBackground variant="sheet" />}
           <View style={styles.header}>
-            <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>
+            <Text accessibilityRole="header" style={[styles.title, fontStyle('600'), { color: colors.textPrimary }]}>
               {title}
             </Text>
             <Pressable
@@ -64,7 +64,7 @@ export function AppearanceSheet({ group, onClose }: {
               onPress={() => { tap(); dismiss(); }}
               style={({ pressed }) => [styles.done, pressed && styles.pressed]}
             >
-              <Text style={[styles.doneLabel, { color: colors.accent }]}>Done</Text>
+              <Text style={[styles.doneLabel, fontStyle('600'), { color: colors.accent }]}>Done</Text>
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.content} bounces={false}>

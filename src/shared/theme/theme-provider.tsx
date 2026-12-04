@@ -4,6 +4,7 @@ import { useColorScheme } from 'react-native';
 import { themePreference } from '../../data/preferences/theme-preference';
 import { useSurfaceBlur } from '../../platform/use-surface-blur';
 import { defaultAccentColor, type AccentColor } from './accent-color';
+import { resolveFontStyle, type AppFont, type AppFontWeight } from './app-font';
 import { resolveSurfaceStyle, type GlassEffect, type SurfaceStyle } from './surface-style';
 import { resolveThemeMode, type ThemeMode } from './theme-mode';
 import { resolveThemeColors } from './tokens';
@@ -11,6 +12,8 @@ import { resolveThemeColors } from './tokens';
 type ThemeContextValue = {
   mode: ThemeMode;
   accentColor: AccentColor;
+  font: AppFont;
+  fontStyle: (weight: AppFontWeight) => ReturnType<typeof resolveFontStyle>;
   surfaceStyle: SurfaceStyle;
   resolvedSurfaceStyle: SurfaceStyle;
   glassEffect: GlassEffect;
@@ -21,16 +24,18 @@ type ThemeContextValue = {
   setMode: (mode: ThemeMode) => Promise<void>;
   setSurfaceStyle: (style: SurfaceStyle) => Promise<void>;
   setAccentColor: (color: AccentColor) => Promise<void>;
+  setFont: (font: AppFont) => Promise<void>;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-export function ThemeProvider({ children }: PropsWithChildren) {
+export function ThemeProvider({ children, fontsLoaded = false }: PropsWithChildren<{ fontsLoaded?: boolean }>) {
   const systemScheme = useColorScheme();
   const glassEffect = useSurfaceBlur();
   const [mode, updateMode] = useState<ThemeMode>('system');
   const [surfaceStyle, updateSurfaceStyle] = useState<SurfaceStyle>('solid');
   const [accentColor, updateAccentColor] = useState<AccentColor>(defaultAccentColor);
+  const [font, updateFont] = useState<AppFont>('system');
   const [isReady, setReady] = useState(false);
   const [isSaving, setSaving] = useState(false);
   const writePending = useRef(false);
@@ -41,12 +46,14 @@ export function ThemeProvider({ children }: PropsWithChildren) {
       themePreference.read(),
       themePreference.readSurfaceStyle(),
       themePreference.readAccentColor(),
+      themePreference.readFont(),
     ])
-      .then(([savedMode, savedSurfaceStyle, savedAccentColor]) => {
+      .then(([savedMode, savedSurfaceStyle, savedAccentColor, savedFont]) => {
         if (!mounted) return;
         if (savedMode.status === 'fulfilled') updateMode(savedMode.value);
         if (savedSurfaceStyle.status === 'fulfilled') updateSurfaceStyle(savedSurfaceStyle.value);
         if (savedAccentColor.status === 'fulfilled') updateAccentColor(savedAccentColor.value);
+        if (savedFont.status === 'fulfilled') updateFont(savedFont.value);
         setReady(true);
       });
     return () => { mounted = false; };
@@ -71,6 +78,8 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     return {
       mode,
       accentColor,
+      font,
+      fontStyle: (weight) => resolveFontStyle(font, weight, fontsLoaded),
       surfaceStyle,
       glassEffect,
       resolvedSurfaceStyle: resolveSurfaceStyle(surfaceStyle, glassEffect),
@@ -99,8 +108,15 @@ export function ThemeProvider({ children }: PropsWithChildren) {
           updateAccentColor(nextColor);
         });
       },
+      setFont: async (nextFont) => {
+        if (nextFont === font) return;
+        await save(async () => {
+          await themePreference.writeFont(nextFont);
+          updateFont(nextFont);
+        });
+      },
     };
-  }, [mode, surfaceStyle, accentColor, systemScheme, glassEffect, isReady, isSaving]);
+  }, [mode, surfaceStyle, accentColor, font, fontsLoaded, systemScheme, glassEffect, isReady, isSaving]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

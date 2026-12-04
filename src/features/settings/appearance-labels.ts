@@ -1,4 +1,5 @@
 import type { AccentColor } from '../../shared/theme/accent-color';
+import type { AppFont } from '../../shared/theme/app-font';
 import type { SurfaceStyle } from '../../shared/theme/surface-style';
 import type { ThemeMode } from '../../shared/theme/theme-mode';
 
@@ -18,4 +19,9 @@ export const accentColorLabels: Record<AccentColor, string> = {
   violet: 'Violet',
   teal: 'Teal',
   red: 'Red',
+};
+export const appFontLabels: Record<AppFont, string> = {
+  system: 'System',
+  inter: 'Inter',
+  manrope: 'Manrope',
 };
