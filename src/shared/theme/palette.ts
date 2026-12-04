@@ -1,4 +1,5 @@
 export const palette = {
+  white: '#FFFFFF',
   ink: '#14362A',
   paper: '#F5FAF7',
   mist: '#E7F0EA',

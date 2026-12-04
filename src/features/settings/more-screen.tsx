@@ -132,7 +132,7 @@ export function MoreScreen() {
               >
                 <Text style={[styles.label, { color: colors.textPrimary }]}>Haptic feedback</Text>
                 <View style={[styles.toggleTrack, { backgroundColor: hapticsOn ? colors.accent : colors.surfaceBorder }]}>
-                  <View style={[styles.toggleThumb, hapticsOn && styles.toggleThumbOn]} />
+                  <View style={[styles.toggleThumb, { backgroundColor: colors.controlThumb }, hapticsOn && styles.toggleThumbOn]} />
                 </View>
               </Pressable>
             </View>
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
   value: { flexShrink: 1, fontSize: 14 },
   accentDot: { width: 12, height: 12, borderRadius: 6 },
   toggleTrack: { width: 42, height: 26, borderRadius: 13, padding: 3 },
-  toggleThumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF' },
+  toggleThumb: { width: 20, height: 20, borderRadius: 10 },
   toggleThumbOn: { transform: [{ translateX: 16 }] },
   feedback: { fontSize: 14 },
   chevron: {

@@ -29,7 +29,7 @@ test('light and dark themes expose separate readable roles', () => {
   assert.notEqual(themeColors.light.textPrimary, themeColors.dark.textPrimary);
 });
 
-test('surface preferences offer Solid and Glass and migrate legacy Tinted to Solid', () => {
+test('surface preferences offer Solid and Liquid (stored as glass) and migrate legacy Tinted to Solid', () => {
   assert.deepEqual(surfaceStyles, ['solid', 'glass']);
   assert.equal(parseSurfaceStyle('solid'), 'solid');
   assert.equal(parseSurfaceStyle('tinted'), 'solid');
@@ -38,7 +38,7 @@ test('surface preferences offer Solid and Glass and migrate legacy Tinted to Sol
   assert.equal(parseSurfaceStyle('unknown'), 'solid');
 });
 
-test('Glass uses translucent surfaces below Android API 31 and respects iOS Reduce Transparency', () => {
+test('Liquid uses translucent surfaces below Android API 31 and respects iOS Reduce Transparency', () => {
   const olderAndroid = resolveGlassEffect('android', 30, false);
   const newerAndroid = resolveGlassEffect('android', 31, false);
   const reducedIOS = resolveGlassEffect('ios', '18', false);
