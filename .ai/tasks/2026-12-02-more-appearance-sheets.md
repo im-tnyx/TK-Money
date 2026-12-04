@@ -132,8 +132,8 @@ Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout,
 
 ## Blank-tab Liquid background (2026-12-04)
 
-- Vivo screenshot and owner confirmation show a white strip under the translucent bottom bar on Transactions, Stats and Account, while More looks correct. Those routes currently render no content. The Liquid tab bar now uses the theme canvas as its base on those three routes and remains transparent on More for scrolling blur.
-- TypeScript, Android/iOS Expo exports and whitespace checks passed on Linux Node 24.22.3. Physical Vivo confirmation remains pending.
+- The owner's last screenshot was from an Android emulator, and the same light-theme white strip under the translucent bottom bar appeared on a Vivo V25. It affected Transactions, Stats and Account while More looked correct. Those routes currently render no content. The Liquid tab bar now uses the theme canvas as its base on those three routes and remains transparent on More for scrolling blur.
+- TypeScript, Android/iOS Expo exports and whitespace checks passed on Linux Node 24.22.3. The owner subsequently confirmed the strip is fixed on both the Vivo and Android emulator. Other Android models were not tested for this issue.
 
 ## Theme documentation and merge-gate audit (2026-12-04)
 
