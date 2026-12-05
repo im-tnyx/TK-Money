@@ -37,7 +37,7 @@ export function TopBar({ title, onBack }: TopBarProps) {
                 <SurfaceBackground />
                 <Svg accessible={false} width={topBar.backIconSize} height={topBar.backIconSize} viewBox="0 0 20 20">
                   <Path
-                    d={I18nManager.isRTL ? 'M5.5 1 L14.5 10 L5.5 19' : 'M14.5 1 L5.5 10 L14.5 19'}
+                    d={I18nManager.isRTL ? 'M6.5 1 L15.5 10 L6.5 19' : 'M13.5 1 L4.5 10 L13.5 19'}
                     fill="none"
                     stroke={colors.textPrimary}
                     strokeWidth={2}
