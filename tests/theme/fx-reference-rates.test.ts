@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getReferenceRate, parseReferenceRate } from '../../src/data/market/fx-reference-rates';
-import { formatCurrencyReferencePreview, formatCurrencyPreview } from '../../src/shared/currency/currency-formatter';
+import { formatCurrencyReferencePreview, formatCurrencyReferenceRow, formatCurrencyPreview } from '../../src/shared/currency/currency-formatter';
 import { DEFAULT_CURRENCY_DISPLAY } from '../../src/shared/currency/currency-preference';
 
 const sample = { base: 'USD', quote: 'INR', rate: 92.98049, date: '2025-01-03' } as const;
@@ -46,4 +46,14 @@ test('reference display retains up to six fraction digits without changing ordin
   assert.equal(formatCurrencyReferencePreview('INR', { ...d, position: 'none' }, 92), '92.00');
   assert.throws(() => formatCurrencyReferencePreview('INR', d, 0));
   assert.throws(() => formatCurrencyReferencePreview('INR', d, NaN));
+});
+
+test('saved Sub list uses ISO codes, one unit and the current Main reference value', () => {
+  const d = DEFAULT_CURRENCY_DISPLAY;
+  assert.equal(formatCurrencyReferenceRow('USD', 'INR', d, 92.98049), 'USD 1.00 = INR 92.98049');
+  assert.equal(formatCurrencyReferenceRow('EUR', 'INR', d, 100.6792293), 'EUR 1.00 = INR 100.679229');
+  assert.equal(formatCurrencyReferenceRow('INR', 'GBP', d, 0.0087), 'INR 1.00 = GBP 0.0087');
+  assert.equal(formatCurrencyReferenceRow('USD', 'EUR', d, null, true), 'USD 1.00 → EUR …');
+  assert.equal(formatCurrencyReferenceRow('USD', 'EUR', d, null), 'USD 1.00 → EUR —');
+  assert.equal(formatCurrencyReferenceRow('USD', 'INR', { ...d, position: 'end', decimalDigits: 0 }, 92.98049), 'USD 1.00 = INR 92.98049');
 });

@@ -3,12 +3,12 @@
 | Field | Value |
 | --- | --- |
 | Status | In progress — owner-requested Currency UI refinements; exact-head revalidation pending |
-| Objective | Offline display preferences and three currency settings routes; optional network reference quote in saved Sub detail only, without ledger conversion |
+| Objective | Offline display preferences and three currency settings routes; optional network reference quotes in the saved Sub list and detail, without ledger conversion |
 | Implementation owner | ChatGPT (GitHub connector session; Codex Cloud execution not available in this session) |
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner instruction, 2026-12-05: implement Currency Settings from current main, create task and scoped branch, stop at Draft PR; no merge. Follow-up screenshot and owner reply Yes on 2026-12-05 interpreted as approval for actual public reference-rate preview in Sub Currency Detail only. |
 | Branch / base SHA | `feat/currency-settings` / `d913fd0a07476af38700cc7f7dafe1dee9e8002e` |
-| Last implementation commit | `426c0e3ead767cdfdc86f849d5f3ac04b910aeb6` (reference-rate preview); Sub Currency identity summary follow-up is in the subsequent commit |
+| Last implementation commit | `a7fe7db6fbb8febaac61eb2159b2f5abe830c158` (corrected Sub summary catalog); Sub list reference-value follow-up is in the subsequent commit |
 | PR | [Draft PR #22](https://github.com/im-tnyx/TK-Money/pull/22) |
 | Tracking Issue / Project item | [#21](https://github.com/im-tnyx/TK-Money/issues/21); Project item URL not observable |
 | Project status / metadata | In Progress per recorded owner-authorized reconciliation on PR #22; current live board read unavailable, no other metadata inferred |
@@ -26,7 +26,7 @@
 - Allowed changes: this brief and primary pointer, currency preference modules in `src/shared/currency/` and `src/data/preferences/`, public quote adapter in `src/data/market/`, `src/features/currency/`, More integration and nested routes, root provider composition, optional TopBar/SettingsScaffold action, focused tests under existing test directories, and relevant architecture/shared documentation. No protected guard paths, workflows, unrelated settings, dependencies or branches.
 - Exactly one Main (default INR); four selectable codes INR/USD/EUR/GBP, each 2 minor digits; ordered, distinct optional Subs (maximum 3, initially empty). Central catalog and limit. Explicit confirmation before promoting a saved Sub; cancel is no-op, committed state retained on write failure; preserve unrelated Subs. Main change resets grouping to Auto, preserves position/precision. Old Main is not automatically added as Sub.
 - Local version 1 record, validated at read/write boundary; safe default on malformed data, distinguish read failure, no destructive recovery on read; serial commits from current state. Currency provider independent of Theme. Display precision only, never stored money precision. No finance-domain changes.
-- Main/Sub/detail routes inside More Stack. Two grouped inset More rows, synthetic amount previews, reusable dropdown (Front/End/None), decimal options 0/1/2/3 with currency default, visible grouping Lakhs/Millions/None; internal Auto remains a compatible default/reset sentinel only. Selector excludes duplicates, disables Add at limit, confirms removal; invalid or unsaved route safe. Only the later owner-approved detail reference preview is in scope; no financial conversion or rate card.
+- Main/Sub/detail routes inside More Stack. Two grouped inset More rows, synthetic amount previews, reusable dropdown (Front/End/None), decimal options 0/1/2/3 with currency default, visible grouping Lakhs/Millions/None; internal Auto remains a compatible default/reset sentinel only. Selector excludes duplicates, disables Add at limit, confirms removal; invalid or unsaved route safe. Only the later owner-approved Sub list and detail reference previews are in scope; no financial conversion or rate card.
 - Use SettingsScaffold, SurfaceBackground, TopBar, semantic colors, font roles, Haptics and existing selection-sheet pattern. 16 dp screen/card inset and 24 dp shape; existing safe areas, scroll, platform Back, Reduce Motion, Solid/Liquid and accent behavior. No full-bleed exception.
 - Excluded: ledger, transaction/account conversions, real-time trading rates, background polling, persistent FX cache, other external network/data flows, SQLite, Supabase, auth, sync, backup/export, release, new dependencies. The sole network exception is the approved public reference quote below.
 
@@ -56,6 +56,13 @@
 
 - Owner follow-up: More's Sub Currency row shows ordered compact currency identities (US$, Euro €, Pound £, Rupee ₹) instead of a numeric count. Preserve None for an empty list, loading/error labels, stored ISO codes, amount symbols, Main Currency row and detail/reference-rate behavior. Cover add, removal, promotion and three-currency summaries in deterministic tests; narrow-screen wrapping remains a device check.
 
+## Owner follow-up — Sub Currency list reference values
+
+- Owner clarified the requested screen and provided a two-line saved-list screenshot, asking to display currency values. Extend the already approved Frankfurter reference lookup from saved Sub detail to the saved Sub list only; no additional external service or financial conversion.
+- Each ordered saved row displays SUB 1.00 = MAIN reference equivalent (explicit ISO codes, 2–6 reference fraction digits, existing Main grouping). The second line displays the ISO identity, currency name, symbol (US$ for USD) and publication date; a small shared Frankfurter source label is visible only when at least one rate is available. The screenshot is a layout reference, not a source of live rates. Loading/unavailable rows use an arrow and ellipsis/dash rather than an equality with a fabricated value. Preserve row tap, chevron, inset card, Main card, Add action, empty-list hiding and More summary.
+- Reuse a single focus-scoped reference hook for list and detail, one GET per distinct saved pair after hydration, at most three list requests per focus or set/Main change. Requests resolve independently, abort on blur/pair-set change, suppress cancelled or stale responses. Same-pair display preference changes do not initiate extra requests. No polling, persistent cache, new dependency or network request for an empty list. Existing provider privacy and timeout contract unchanged.
+- Deterministic format and source-boundary tests updated; verify actual provider and device layout separately. No new ledger, storage or preference changes.
+
 ## Validation and review
 
 - Required: deterministic catalog, formatting, collision/cancel, validation, independent Sub preferences, storage failure and concurrency, detail routes and navigation tests. Integrate with existing test scripts. Existing typecheck, theme, preview/governance, Expo dependency check and Android/iOS bundle CI; exact-head attribution and integrity checks from App 5032971.
@@ -76,3 +83,5 @@
 - Prior head `f4b0b39ffc9e4f6e79b864e4f56d6e763773fdd4`: TypeScript/mobile bundles, attribution fixtures and both required App 5032971 checks observed successful; Codespaces and EAS preview skipped. These results do not validate the new reference-rate slice.
 
 - Source read-back of summary commit `e7f3c32488e733aab7c65513c3344077da2fcd00` found malformed USD catalog text from a replacement-string expansion; the next corrective commit restores the complete four-entry catalog, preserves the original monetary symbols and tests the summary labels. Intermediate revision is not accepted; rerun checks on the corrected HEAD.
+
+- Prior head `a7fe7db6fbb8febaac61eb2159b2f5abe830c158`: exact-head TypeScript/mobile bundles, attribution fixture/runner and both required App 5032971 checks verified successful. Codespaces/EAS preview skipped. The new Sub list slice requires fresh checks. Project board live read still unavailable; no Project field mutation requested.

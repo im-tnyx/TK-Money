@@ -3,7 +3,7 @@ import { SettingsScaffold } from '../settings/settings-scaffold';
 import { CurrencyCard, CurrencyHeading, CurrencyMessage, CurrencyRow, CurrencyStatus } from './currency-ui';
 import type { useSubCurrency } from './use-sub-currency';
 
-export function SubCurrencyScreen({ title, goBack, onAdd, canAdd, isReady, disabled, status, currentMain, subCurrencies, overlay }: ReturnType<typeof useSubCurrency>['screenProps'] & { overlay: ReactNode }) {
+export function SubCurrencyScreen({ title, goBack, onAdd, canAdd, isReady, disabled, status, currentMain, subCurrencies, hasReferenceRates, overlay }: ReturnType<typeof useSubCurrency>['screenProps'] & { overlay: ReactNode }) {
   return <SettingsScaffold title={title} onBack={goBack} overlay={overlay}
     rightAction={{ label: '+', icon: 'add', accessibilityLabel: 'Add Sub Currency', disabled: !canAdd, onPress: onAdd }}>
     {isReady && <>
@@ -11,8 +11,9 @@ export function SubCurrencyScreen({ title, goBack, onAdd, canAdd, isReady, disab
       <CurrencyCard><CurrencyRow symbol={currentMain.symbol} label={currentMain.code} subtitle={currentMain.name} /></CurrencyCard>
       {subCurrencies.length > 0 && <>
         <CurrencyHeading>Sub Currencies</CurrencyHeading>
-        <CurrencyCard>{subCurrencies.map(({ code, name, symbol, onPress }, index) => <CurrencyRow key={code} label={code} subtitle={name} symbol={symbol}
-          onPress={onPress} disabled={disabled} separator={index > 0} />)}</CurrencyCard>
+        <CurrencyCard>{subCurrencies.map(({ code, referenceLabel, referenceSubtitle, onPress }, index) => <CurrencyRow key={code} label={referenceLabel} subtitle={referenceSubtitle}
+          financialLabel onPress={onPress} disabled={disabled} separator={index > 0} />)}</CurrencyCard>
+        {hasReferenceRates && <CurrencyMessage message="Reference rates · Frankfurter" />}
       </>}
       {!canAdd && !disabled && <CurrencyMessage message="All available Sub Currencies have been added." />}
     </>}

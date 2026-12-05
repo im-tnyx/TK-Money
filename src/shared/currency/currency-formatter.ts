@@ -14,6 +14,13 @@ export function formatCurrencyReferencePreview(code: CurrencyCode, display: Curr
   return formatDisplayAmount(code, display, rate, 2, 6);
 }
 
+/** ISO-labelled one-unit reference row. No symbol ambiguity or ledger conversion. */
+export function formatCurrencyReferenceRow(base: CurrencyCode, quote: CurrencyCode, mainDisplay: CurrencyDisplayPreferences, rate: number | null, loading = false): string {
+  const left = base + ' 1.00';
+  if (rate === null) return left + ' → ' + quote + (loading ? ' …' : ' —');
+  return left + ' = ' + quote + ' ' + formatCurrencyReferencePreview(quote, { ...mainDisplay, position: 'none' }, rate);
+}
+
 function formatDisplayAmount(code: CurrencyCode, display: CurrencyDisplayPreferences, amount: number, minDigits: number, maxDigits: number): string {
   if (!Number.isFinite(amount)) throw new Error('Invalid preview amount');
   const { symbol } = currencyInfo(code);

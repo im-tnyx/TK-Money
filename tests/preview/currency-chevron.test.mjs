@@ -50,14 +50,22 @@ test('Currency preview and display settings have no redundant visible caption or
   }
 });
 
-test('reference rate is confined to hydrated detail controller and the two-column preview', () => {
+test('reference lookup is shared by hydrated Sub list and detail only', () => {
   const detail = read('use-currency-detail.ts');
+  const sub = read('use-sub-currency.ts');
   const lifecycle = read('use-reference-rate.ts');
+  const screen = read('sub-currency-screen.tsx');
   assert.match(detail, /const base = view\.screenProps\.isReady \? view\.screenProps\.detailCode : null/);
   assert.match(detail, /useReferenceRate\(base, mainCode\)/);
-  assert.match(lifecycle, /if \(!base \|\| base === quote\)/);
+  assert.match(sub, /useReferenceRates\(view\.screenProps\.isReady \? subCodes : \[\], mainCode\)/);
+  assert.match(lifecycle, /filter\(\(base\) => isCurrencyCode\(base\) && base !== quote\)/);
+  assert.match(lifecycle, /if \(!selected\.length\) \{ setState\(null\); return; \}/);
   assert.match(lifecycle, /return \(\) => \{ controller\.abort\(\); \}/);
-  assert.match(lifecycle, /state\.base === base && state\.quote === quote/);
+  assert.match(lifecycle, /!controller\.signal\.aborted && current\?\.key === key/);
+  assert.match(lifecycle, /state\?\.key === key \? state\.results : \{\}/);
+  assert.match(lifecycle, /\(rate\) => publish\(\{ base, quote, status: 'ready', rate \}\)/);
+  assert.match(lifecycle, /\(\) => publish\(\{ base, quote, status: 'unavailable', rate: null \}\)/);
+  assert.match(screen, /label=\{referenceLabel\} subtitle=\{referenceSubtitle\}/);
+  assert.match(screen, /financialLabel onPress=\{onPress\}/);
   assert.doesNotMatch(read('use-main-currency.ts'), /getReferenceRate|useReferenceRate/);
-  assert.doesNotMatch(read('use-sub-currency.ts'), /getReferenceRate|useReferenceRate/);
 });

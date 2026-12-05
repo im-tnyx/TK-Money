@@ -11,16 +11,16 @@ export function CurrencyHeading({ children }: PropsWithChildren) {
   const { colors, fontStyle } = useAppTheme();
   return <Text accessibilityRole="header" style={[styles.heading, fontStyle('700'), { color: colors.textSecondary }]}>{children}</Text>;
 }
-export function CurrencyRow({ label, value, symbol, subtitle, onPress, disabled = false, expanded, dropdown = false, separator = false }: {
+export function CurrencyRow({ label, value, symbol, subtitle, onPress, disabled = false, expanded, dropdown = false, separator = false, financialLabel = false }: {
   label: string; value?: string; symbol?: string; subtitle?: string; onPress?: () => void;
-  disabled?: boolean; expanded?: boolean; dropdown?: boolean; separator?: boolean;
+  disabled?: boolean; expanded?: boolean; dropdown?: boolean; separator?: boolean; financialLabel?: boolean;
 }) {
-  const { colors, fontStyle, resolvedSurfaceStyle } = useAppTheme();
+  const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const content = (
     <>
       {symbol !== undefined && <Text style={[styles.symbol, fontStyle('600'), { color: colors.textPrimary }]}>{symbol}</Text>}
       <View style={styles.labelGroup}>
-        <Text style={[styles.label, fontStyle('600'), { color: colors.textPrimary }]}>{label}</Text>
+        <Text style={[styles.label, financialLabel ? typographyTokens.financialAmount : undefined, financialLabel ? financialFontStyle('600') : fontStyle('600'), { color: colors.textPrimary }]}>{label}</Text>
         {subtitle && <Text style={[styles.value, fontStyle('400'), { color: colors.textSecondary }]}>{subtitle}</Text>}
       </View>
       {value !== undefined && <Text style={[styles.value, fontStyle('400'), { color: colors.textSecondary }]}>{value}</Text>}

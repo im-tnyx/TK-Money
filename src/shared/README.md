@@ -3,7 +3,7 @@
 `shared/` contains app-wide presentation code used by more than one feature. The current Tanik foundation has the following shared modules:
 
 - `theme/` owns appearance modes, semantic color tokens, typography, and shared layout roles. Physical values are defined once and resolved for Light or Dark. The provider follows the system setting by default and delegates [font lifecycle](theme/README.md#seamless-typography-switching) to the session font manager.
-- `currency/` owns display-only currency preferences, catalog, pure validation, persistence orchestration and synthetic preview formatting. It formats synthetic examples and optional reference quotes for display only. It does not perform ledger or financial conversion arithmetic; external quote requests belong in `src/data/market/` and are orchestrated by the focused detail controller.
+- `currency/` owns display-only currency preferences, catalog, pure validation, persistence orchestration and synthetic preview formatting. It formats synthetic examples and optional reference quotes for display only. It does not perform ledger or financial conversion arithmetic; external quote requests belong in `src/data/market/` and are orchestrated by the shared focused Sub list/detail controller hook.
 - `ui/` owns reusable presentation components. Components read semantic roles from the theme; routes and features compose them.
 - `assets/` holds bundled font faces, pinned SVG icon provenance and accompanying licenses. See [Nunito provenance](assets/fonts/nunito/README.md) and [Material Symbols provenance](assets/material-symbols/README.md).
 

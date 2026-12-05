@@ -12,7 +12,7 @@ The current foundation persists only non-sensitive appearance, haptic feedback a
 
 [Currency preferences](CURRENCY-PREFERENCES.md) are app-wide, offline display choices. The root composes a single CurrencyProvider independently of ThemeProvider. Validation, transitions, preview formatting and single-flight persistence orchestration live in `src/shared/currency/`; AsyncStorage access lives in `src/data/preferences/currency-preference.ts`. Currency screens compose SettingsScaffold, SurfaceBackground and TopBar. The Main, Sub list and valid saved Sub detail screens use optional right actions (Change, Add and Delete respectively). Selectors follow the existing appearance sheet pattern.
 
-Currency display choices do not authorize ledger posting currencies or change monetary storage precision. The owner-approved exception is a read-only public reference quote in saved Sub detail, fetched through `src/data/market/fx-reference-rates.ts` by its focused controller. No financial conversion, polling or persistent quote cache. Preferences remain offline; future finance contracts remain in `src/domain/money/`.
+Currency display choices do not authorize ledger posting currencies or change monetary storage precision. The owner-approved exception is a read-only public reference quote in the saved Sub list and detail, fetched through `src/data/market/fx-reference-rates.ts` by a shared focused controller hook. No financial conversion, polling or persistent quote cache. Preferences remain offline; future finance contracts remain in `src/domain/money/`.
 
 ## Dumb screen contract
 
