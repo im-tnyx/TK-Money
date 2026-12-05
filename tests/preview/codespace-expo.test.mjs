@@ -75,7 +75,17 @@ test('managed process stays unchanged on healthy refresh and recovery requires o
   assert.equal(previewAction(record, false, true), 'recover');
   assert.equal(previewAction(null, false, false), 'start');
   const starter = readFileSync(new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url), 'utf8');
-  assert.match(starter, /verifyListener\(record\)/);
+  // Both checks must use the selected retry policy; ordinary callers keep
+  // strict ownership verification, and only fresh startup opts in.
+  const tunnel = starter.slice(starter.indexOf('async function ownedTunnel('),
+    starter.indexOf('async function portIsFree('));
+  assert.match(tunnel, /async function ownedTunnel\(record, retry = retryOwnership\)/);
+  assert.match(tunnel, /if \(!\(await verifyListener\(record, retry\)\) \|\| !\(await metroReady\(port\)\)\) return null;/);
+  assert.match(tunnel, /const url = await tunnelUrl\(port\);\s+return await verifyListener\(record, retry\) \? url : null;/);
+  assert.match(starter, /async function verifyListener\(record, retry = retryOwnership\)/);
+  assert.match(starter, /await retry\(\(\) => inspectManagedMetro\(record, ROOT\)\)/);
+  assert.match(starter, /const previousTunnel = managed \? await ownedTunnel\(managed\) : null;/);
+  assert.equal((starter.match(/ownedTunnel\(record, retryStartupOwnership\)/g) ?? []).length, 1);
   assert.match(starter, /await stopManaged\(current\);/);
   assert.match(starter, /if \(action === 'reuse'\)/);
   assert.match(starter, /if \(action === 'recover'\)/);
