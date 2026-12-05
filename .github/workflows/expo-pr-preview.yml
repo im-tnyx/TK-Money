@@ -62,7 +62,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-        outputs:
+    outputs:
       approved: ${{ steps.pr.outputs.approved }}
       pr_number: ${{ steps.pr.outputs.pr_number }}
       head_sha: ${{ steps.pr.outputs.head_sha }}
@@ -96,7 +96,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-        concurrency:
+    concurrency:
       group: tk-money-codespaces-pr-preview
       cancel-in-progress: false
     steps:
