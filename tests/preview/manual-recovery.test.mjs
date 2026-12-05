@@ -99,3 +99,31 @@ test('isolated Metro launch uses one host option, offline env and no inherited c
   assert.equal(candidateStartupCategory('EADDRINUSE exp://private'), 'PORT_CONFLICT');
   assert.equal(candidateStartupCategory('unknown token=private'), 'UNKNOWN');
 });
+
+
+test('candidate HOME cleanup stays inside its owned runner temp directory', { skip: process.platform !== 'linux' }, async () => {
+  const { createCandidateHome, cleanupCandidateHome } =
+    await import('../../.github/scripts/codespaces/run-candidate-metro-ci.mjs');
+  const { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, existsSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const parent = mkdtempSync(join(tmpdir(), 'tk-cleanup-fixture-'));
+  try {
+    const outside = join(parent, 'outside');
+    mkdirSync(outside);
+    writeFileSync(join(outside, 'keep'), 'fixture');
+    const home = createCandidateHome(parent);
+    mkdirSync(join(home.path, 'cache'));
+    writeFileSync(join(home.path, 'cache', 'fixture'), 'fixture');
+    symlinkSync(outside, join(home.path, 'external-link'), 'dir');
+    cleanupCandidateHome(home);
+    assert.equal(existsSync(home.path), false);
+    assert.equal(existsSync(join(outside, 'keep')), true);
+    assert.throws(() => cleanupCandidateHome({ parent: home.parent, path: outside }), /CANDIDATE_CLEANUP_DENIED/);
+    const unsafe = join(home.parent, 'tk-ci-home-ABC123');
+    symlinkSync(outside, unsafe, 'dir');
+    assert.throws(() => cleanupCandidateHome({ parent: home.parent, path: unsafe }), /CANDIDATE_CLEANUP_DENIED/);
+    assert.equal(existsSync(join(outside, 'keep')), true);
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+});

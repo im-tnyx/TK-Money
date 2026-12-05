@@ -2,10 +2,10 @@
 // and map-verification code on the exact selected source. Never wakes, SSHs
 // to, or publishes through the owner's dedicated Codespace or Expo account.
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { lstatSync, mkdtempSync, realpathSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { switchPreviewCheckout, requireSyncSnapshot, gitOutput, startupFailureCategory } from '../../../scripts/codespaces/start-codespace-expo.mjs';
@@ -37,6 +37,45 @@ export function candidateStartupCategory(log) {
   return startupFailureCategory(log);
 }
 
+// Use the hosted runner's managed temporary root rather than shared /tmp.
+export function createCandidateHome(runnerTemp) {
+  if (typeof runnerTemp !== 'string' || !isAbsolute(runnerTemp)) throw Error('CANDIDATE_TEMP_DENIED');
+  const parent = realpathSync(runnerTemp);
+  const stat = lstatSync(parent);
+  if (parent === '/' || !stat.isDirectory() || stat.uid !== process.getuid()) {
+    throw Error('CANDIDATE_TEMP_DENIED');
+  }
+  return { parent, path: mkdtempSync(join(parent, 'tk-ci-home-')) };
+}
+
+export function cleanupCandidateHome(home) {
+  const { parent, path } = home;
+  if (parent === '/' || dirname(path) !== parent || realpathSync(parent) !== parent ||
+      !/^tk-ci-home-[a-zA-Z0-9]{6}$/.test(basename(path))) throw Error('CANDIDATE_CLEANUP_DENIED');
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (!stat) return;
+  if (!stat.isDirectory() || stat.isSymbolicLink() || stat.uid !== process.getuid() ||
+      realpathSync(path) !== path) throw Error('CANDIDATE_CLEANUP_DENIED');
+  // Native rm is scoped to the verified directory; no shell expansion, sudo,
+  // permission widening or traversal of nested symlinks/mounts.
+  execFileSync('/usr/bin/rm', ['-rf', '--one-file-system', '--', path], {
+    timeout: 30000, stdio: ['ignore', 'ignore', 'ignore'],
+  });
+  if (lstatSync(path, { throwIfNoEntry: false })) throw Error('CANDIDATE_CLEANUP_INCOMPLETE');
+}
+
+async function stopCandidateMetro(child) {
+  if (!child?.pid) return;
+  const exited = () => child.exitCode !== null || child.signalCode !== null;
+  for (const signal of ['SIGTERM', 'SIGKILL']) {
+    if (exited()) return;
+    child.kill(signal);
+    const deadline = Date.now() + 5000;
+    while (!exited() && Date.now() < deadline) await delay(100);
+  }
+  if (!exited()) throw Error('CANDIDATE_METRO_STOP_TIMEOUT');
+}
+
 async function assertPortFree() {
   const server = createServer();
   await new Promise((resolve, reject) => {
@@ -48,7 +87,7 @@ async function assertPortFree() {
 
 async function main() {
   let stage = 'CONTEXT';
-  let child, launchError, privateHome, startupLog = '';
+  let child, launchError, privateHome, startupLog = '', verifiedHead;
   try {
     const head = env.APPROVED_HEAD, base = env.APPROVED_BASE, mergeBase = env.APPROVED_MERGE_BASE;
     const platform = env.PREVIEW_PLATFORM;
@@ -78,8 +117,8 @@ async function main() {
 
     // Child processes get an allowlisted environment and a fresh HOME, not
     // Actions credentials, Expo login or the caller's credential helpers.
-    privateHome = mkdtempSync(join(tmpdir(), 'tk-ci-home-'));
-    const { args, env: childEnv } = candidateMetroLaunch(env, privateHome);
+    privateHome = createCandidateHome(env.RUNNER_TEMP);
+    const { args, env: childEnv } = candidateMetroLaunch(env, privateHome.path);
     stage = 'DEPENDENCIES';
     execFileSync('npm', ['ci', '--no-audit', '--no-fund'], {
       cwd: root, env: childEnv, timeout: 10 * 60000, stdio: 'inherit',
@@ -135,7 +174,7 @@ async function main() {
     }
     stage = 'FINAL_SNAPSHOT';
     snapshot(head);
-    console.log('CANDIDATE_CI_METRO_PASS: isolated runner, exact selected source ' + head + '.');
+    verifiedHead = head;
   } catch (error) {
     const code = typeof error?.code === 'string' && /^(?:MAP_[A-Z_]+|HTTP_[A-Z_]+|BUNDLE_URL_[A-Z_]+)$/.test(error.code)
       ? '; reason=' + error.code : '';
@@ -147,13 +186,19 @@ async function main() {
     console.error('CANDIDATE_CI_FAILED: stage=' + stage + code + startup);
     process.exitCode = 1;
   } finally {
-    if (child?.pid && child.exitCode === null && child.signalCode === null) {
-      child.kill('SIGTERM');
-      const deadline = Date.now() + 5000;
-      while (child.exitCode === null && child.signalCode === null && Date.now() < deadline) await delay(100);
-      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    try {
+      await stopCandidateMetro(child);
+      if (privateHome) cleanupCandidateHome(privateHome);
+      console.log('Candidate isolated Metro and private HOME cleanup PASS.');
+    } catch (error) {
+      const reason = ['CANDIDATE_METRO_STOP_TIMEOUT', 'CANDIDATE_CLEANUP_DENIED',
+        'CANDIDATE_CLEANUP_INCOMPLETE'].includes(error?.message) ? error.message : 'CANDIDATE_CLEANUP_FAILED';
+      console.error('CANDIDATE_CI_FAILED: stage=CLEANUP; reason=' + reason);
+      process.exitCode = 1;
     }
-    if (privateHome) rmSync(privateHome, { recursive: true, force: true });
+  }
+  if (verifiedHead && !process.exitCode) {
+    console.log('CANDIDATE_CI_METRO_PASS: isolated runner, exact selected source ' + verifiedHead + '.');
   }
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
