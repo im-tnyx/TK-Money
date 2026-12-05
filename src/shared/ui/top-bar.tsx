@@ -85,7 +85,7 @@ export function TopBar({ title, onBack, rightAction }: TopBarProps) {
                       d={rightAction.icon === 'delete'
                         ? 'M3 5 H17 M8 5 V2 H12 V5 M5 5 L6 18 H14 L15 5 M8.5 8 V15 M11.5 8 V15'
                         : 'M10 2 L10 18 M2 10 L18 10'}
-                      fill="none" stroke={colors.textPrimary} strokeWidth={2} strokeLinecap="square" />
+                      fill="none" stroke={rightAction.icon === 'delete' ? colors.destructive : colors.textPrimary} strokeWidth={2} strokeLinecap="square" />
                   </Svg>
                 </View>
               ) : (

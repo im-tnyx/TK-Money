@@ -29,3 +29,12 @@ test('Saved Sub Currency detail uses the shared circular delete icon instead of 
   assert.match(controller, /function remove\(\) \{\s*if \(!detailCode \|\| disabled \|\| pending\.current\) return;\s*setError\(null\);\s*setActiveSheet\(\{ kind: 'confirm-remove', code: detailCode, expected: preferences \}\);/);
   assert.match(controller, /type: 'remove', code: selected, confirmed: true/);
 });
+
+test('Only the delete icon uses the semantic destructive foreground in the shared TopBar', () => {
+  const bar = readFileSync(path.join(process.cwd(), 'src/shared/ui/top-bar.tsx'), 'utf8');
+  assert.match(bar, /stroke=\{rightAction\.icon === 'delete' \? colors\.destructive : colors\.textPrimary\}/);
+  assert.equal((bar.match(/colors\.destructive/g) ?? []).length, 1);
+  assert.match(bar, /stroke=\{colors\.textPrimary\}/);
+  assert.match(bar, /styles\.iconCircle, \{ borderColor: colors\.backButtonBorder \}/);
+  assert.match(bar, /styles\.actionLabel, \{ color: colors\.accent \}/);
+});

@@ -19,6 +19,8 @@ This guide is the source of truth for the shared UI layout contract. Use the sem
 
 The current More and Currency components use `settingsRow` in `tokens.ts` for the existing 56 dp minimum row height, 14/10 dp regular/compact padding, 12 dp selection padding and column gap, and 3/2 dp regular/compact label gaps. `topBar.textActionSideWidth` names the existing 88 dp symmetric text-action slot. No geometry change is intended. Settings gesture distances remain in the settings elastic-pull interaction module rather than theme tokens.
 
+Use `colors.destructive` for the Sub Currency Detail Delete glyph (existing red palette shades resolved by theme), independent of `colors.accent`. Its normal themed circular surface and border remain unchanged; the role conveys a destructive action without changing its confirmation workflow.
+
 ## Use in UI
 
 Wrap routes once with `ThemeProvider` in `src/app/_layout.tsx`. Feature components read `useAppTheme()` for resolved colors, saved appearance selections, `fontStyle(weight)`, `isReady`, and `isSaving`. `setMode`, `setSurfaceStyle` and `setAccentColor` apply their selections after storage succeeds and propagate write errors to the caller. `setFont` delegates to the font manager, which retains the applied family until load and save succeed and exposes failures for retry. More opens App settings in its nested Stack. App settings keeps two Appearance cards and one Interaction card; each appearance row opens its existing bottom sheet. Preference controls are disabled during initial hydration and an active storage write; background font loading alone does not lock the sheet. Sheets keep failed saves visible for retry and respect Reduce Motion. Use `colors.accent` for interaction highlights.

@@ -23,6 +23,7 @@ export const themeColors = {
     backButtonBorder: 'rgba(20, 54, 42, 0.12)',
     textPrimary: palette.ink,
     textSecondary: palette.pine,
+    destructive: palette.redStrong,
   },
   dark: {
     canvas: palette.midnight,
@@ -40,6 +41,7 @@ export const themeColors = {
     backButtonBorder: 'rgba(240, 246, 252, 0.14)',
     textPrimary: palette.moonlight,
     textSecondary: palette.silver,
+    destructive: palette.redBright,
   },
 } as const;
 

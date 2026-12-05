@@ -82,6 +82,8 @@
 - Consolidate existing 8/16 dp gesture thresholds, TopBar 88 dp action width and repeated More/Currency row metrics into named settings/theme configuration without changing rendered values. Keep screens presentation-only; no new dependency, network behavior, storage schema, finance-domain or workflow changes.
 - Deterministic tests cover every supported Main, exhaustion, duplicate/Main rejection, removal/re-add, rapid/stale duplicate replay, option validation, symbols and named geometry. Source tests enforce shared eligibility and configuration usage.
 
+- Owner approved the red Delete icon in Sub Currency Detail. Reuse the existing red palette values through a dedicated destructive foreground role in both themes, independent of the selected accent. Only the SVG stroke changes; keep the circle, border, background, dimensions, other actions and existing confirmation. Contrast and source regressions added; actual Solid/Liquid rendering remains a device check.
+
 ## Validation and review
 
 - Required: deterministic catalog, formatting, collision/cancel, validation, independent Sub preferences, storage failure and concurrency, detail routes and navigation tests. Integrate with existing test scripts. Existing typecheck, theme, preview/governance, Expo dependency check and Android/iOS bundle CI; exact-head attribution and integrity checks from App 5032971.
