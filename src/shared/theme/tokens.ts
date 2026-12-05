@@ -23,6 +23,7 @@ export const themeColors = {
     backButtonBorder: 'rgba(20, 54, 42, 0.12)',
     textPrimary: palette.ink,
     textSecondary: palette.pine,
+    destructive: palette.redStrong,
   },
   dark: {
     canvas: palette.midnight,
@@ -40,6 +41,7 @@ export const themeColors = {
     backButtonBorder: 'rgba(240, 246, 252, 0.14)',
     textPrimary: palette.moonlight,
     textSecondary: palette.silver,
+    destructive: palette.redBright,
   },
 } as const;
 
@@ -71,10 +73,22 @@ export function resolveSheetHorizontalPadding(insets: { left: number; right: num
   };
 }
 
+/** Settings row metrics shared by the More hub and Currency cards/selection sheets. */
+export const settingsRow = {
+  minHeight: 56,
+  paddingVertical: 14,
+  compactPaddingVertical: 10,
+  selectionPaddingVertical: 12,
+  columnGap: 12,
+  labelGap: 3,
+  compactLabelGap: 2,
+} as const;
+
 export const topBar = {
   height: size.dp50,
   backButtonSize: 36,
   backIconSize: size.dp20,
+  textActionSideWidth: 88,
   sidePadding: layout.screenHorizontalPadding,
 } as const;
 

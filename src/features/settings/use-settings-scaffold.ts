@@ -5,9 +5,9 @@ import { Animated, PanResponder, Platform, View, type NativeScrollEvent, type Na
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { useBackdropTarget } from '../../shared/ui/backdrop-target';
-import { createAndroidElasticPull } from './android-elastic-pull';
+import { createAndroidElasticPull, SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE } from './android-elastic-pull';
 
-export function useSettingsScaffold() {
+export function useSettingsScaffold(elasticPullCaptureDistance: number = SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE.standard) {
   const { resolvedSurfaceStyle, glassEffect } = useAppTheme();
   const glass = resolvedSurfaceStyle === 'glass';
   const reduceMotion = useReduceMotion();
@@ -17,6 +17,7 @@ export function useSettingsScaffold() {
     const pull = createAndroidElasticPull({
       platform: Platform.OS,
       reduceMotion,
+      captureDistance: elasticPullCaptureDistance,
       getScrollOffset: () => scrollOffset.current,
       setOffset: (offset) => pullOffset.setValue(offset),
       stopAnimation: () => pullOffset.stopAnimation(),
@@ -31,7 +32,7 @@ export function useSettingsScaffold() {
       onPanResponderRelease: pull.release,
       onPanResponderTerminate: pull.release,
     });
-  }, [pullOffset, reduceMotion]);
+  }, [pullOffset, reduceMotion, elasticPullCaptureDistance]);
 
   const backdropRef = useRef<ComponentRef<typeof View>>(null);
   const nativeTarget = Platform.OS === 'android' && glassEffect === 'native';

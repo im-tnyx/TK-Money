@@ -32,3 +32,16 @@ test('toggle thumb and track meet 3:1 in every theme, accent and state', () => {
     }
   }
 });
+
+test('destructive foreground is independent of the selected accent and meets 3:1 on base icon surfaces', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    const expected = resolveThemeColors(theme, 'red').accent;
+    for (const accent of accentOptions) {
+      const colors = resolveThemeColors(theme, accent);
+      assert.equal(colors.destructive, expected);
+      for (const background of [colors.canvas, colors.surface]) {
+        assert.ok(contrast(colors.destructive, background) >= 3, theme + ' ' + accent);
+      }
+    }
+  }
+});
