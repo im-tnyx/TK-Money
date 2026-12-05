@@ -9,11 +9,12 @@ export const fontFamilySources = {
     Inter_600SemiBold: require('@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf'),
     Inter_700Bold: require('@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf'),
   },
-  comfortaa: {
-    Comfortaa_300Light: require('../assets/fonts/comfortaa/Comfortaa_300Light.ttf'),
-    Comfortaa_400Regular: require('../assets/fonts/comfortaa/Comfortaa_400Regular.ttf'),
-    Comfortaa_500Medium: require('../assets/fonts/comfortaa/Comfortaa_500Medium.ttf'),
-    Comfortaa_600SemiBold: require('../assets/fonts/comfortaa/Comfortaa_600SemiBold.ttf'),
-    Comfortaa_700Bold: require('../assets/fonts/comfortaa/Comfortaa_700Bold.ttf'),
+  nunito: {
+    Nunito_200ExtraLight: require('../assets/fonts/nunito/Nunito_200ExtraLight.ttf'),
+    Nunito_300Light: require('../assets/fonts/nunito/Nunito_300Light.ttf'),
+    Nunito_400Regular: require('../assets/fonts/nunito/Nunito_400Regular.ttf'),
+    Nunito_500Medium: require('../assets/fonts/nunito/Nunito_500Medium.ttf'),
+    Nunito_600SemiBold: require('../assets/fonts/nunito/Nunito_600SemiBold.ttf'),
+    Nunito_700Bold: require('../assets/fonts/nunito/Nunito_700Bold.ttf'),
   },
 };

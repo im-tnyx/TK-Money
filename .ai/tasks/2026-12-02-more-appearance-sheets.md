@@ -171,4 +171,4 @@ Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout,
 
 ## Font catalog supersession (2026-12-05)
 
-The earlier Inter/Manrope implementation and measurements above are historical. Owner now selected System, Inter and Comfortaa; current font rules and numeric fallback are defined in [theme guidance](../../src/shared/theme/README.md). See [App settings task](2026-12-05-app-settings-navigation.md) for the replacement evidence and device acceptance.
+The earlier Inter/Manrope implementation and measurements above are historical. The current catalog is System, Inter and Nunito (superseding the interim Comfortaa choice); current font and numeric-role rules are defined in [theme guidance](../../src/shared/theme/README.md). See [App settings task](2026-12-05-app-settings-navigation.md) for the replacement evidence and device acceptance.

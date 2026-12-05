@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6: System/Inter/Comfortaa font catalog, dumb-screen/controller separation, shared 16 dp layout and Back optical trial; final-head CI, independent review and device acceptance pending |
+| Status | PR #6: System/Inter/Nunito font catalog, dumb-screen/controller separation, shared 16 dp layout and Back optical trial; final-head CI, independent review and device acceptance pending |
 | Active Task | [App settings navigation](tasks/2026-12-05-app-settings-navigation.md) |
-| Next action | Verify final-head TypeScript, font/theme and boundary tests, mobile exports and attribution checks; compare System/Inter/Comfortaa labels, INR and numeric roles, settings, launch and navigation on Android/iPhone; obtain independent re-review and separate merge authorization |
+| Next action | Verify final-head TypeScript, font/theme and boundary tests, mobile exports and attribution checks; compare System/Inter/Nunito labels, INR and numeric roles, settings, launch and navigation on Android/iPhone; obtain independent re-review and separate merge authorization |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). The owner clarified the earlier launch result concerned iPhone Expo Go; native APK/IPA installed-app acceptance remains unverified.
 

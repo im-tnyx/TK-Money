@@ -19,7 +19,7 @@ test('semantic roles preserve the approved sizes, platform title sizes and navig
 
 test('font selection changes family without changing semantic role dimensions', () => {
   for (const role of [typographyTokens.brandTitle, typographyTokens.financialAmount, typographyTokens.sectionHeading, typographyTokens.body, typographyTokens.secondary, typographyTokens.button, typographyTokens.navigationLabel]) {
-    for (const font of ['system', 'inter', 'comfortaa'] as const) {
+    for (const font of ['system', 'inter', 'nunito'] as const) {
       const style = { ...role, ...resolveFontStyle(font, role.fontWeight, true) };
       assert.equal(style.fontSize, role.fontSize);
       if ('lineHeight' in role) assert.equal(style.lineHeight, role.lineHeight);
