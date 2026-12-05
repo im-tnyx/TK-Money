@@ -29,8 +29,8 @@ export function buildActivePreviewProgram(read) {
     ['./authorize-codespaces-preview.mjs', selector],
     ['./verify-codespace-served-source.mjs', probe],
   ]) worker = replaceImport(worker, specifier, url);
-  return 'import { control } from ' + JSON.stringify(asData(worker)) +
-    ';\nawait control(process.argv.slice(2)).catch(() => { console.error("ACTIVE_CONTROL_FAILED: inspect the private preview state."); process.exitCode = 1; });\n';
+  return 'import { control, activeDiagnostic } from ' + JSON.stringify(asData(worker)) +
+    ';\nawait control(process.argv.slice(2)).catch(error => { console.error("ACTIVE_CONTROL_FAILED: " + activeDiagnostic(error)); process.exitCode = 1; });\n';
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

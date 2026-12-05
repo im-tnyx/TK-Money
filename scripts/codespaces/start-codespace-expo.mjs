@@ -47,10 +47,19 @@ export function validExpoGoTunnel(raw) {
   }
 }
 
+const PREVIEW_CREDENTIAL_KEYS = ['GITHUB_TOKEN', 'GH_TOKEN', 'GH_ENTERPRISE_TOKEN',
+  'GITHUB_ENTERPRISE_TOKEN', 'PR_READ_TOKEN', 'CODESPACES_TOKEN', 'EXPO_TOKEN'];
+
+function previewProcessEnvironment(parentEnv = process.env) {
+  const env = { ...parentEnv };
+  for (const key of PREVIEW_CREDENTIAL_KEYS) delete env[key];
+  return env;
+}
+
 export function metroChildEnvironment(parentEnv = process.env) {
   // Expo SDK 58 accepts CI only as true/false/1/0; an empty string crashes Metro startup.
   // This local Expo Go preview is interactive, not an unattended CI build.
-  return { ...parentEnv, EXPO_NO_TELEMETRY: '1', CI: 'false' };
+  return { ...previewProcessEnvironment(parentEnv), EXPO_NO_TELEMETRY: '1', CI: 'false' };
 }
 
 export function validWhoami(result, expectedOwner = CONFIGURED_EXPO_OWNER) {
@@ -362,7 +371,7 @@ function requireExpoAccount() {
   const result = spawnSync(bin, ['whoami'], {
     cwd: ROOT, timeout: 20_000, encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, EXPO_NO_TELEMETRY: '1' },
+    env: { ...previewProcessEnvironment(), EXPO_NO_TELEMETRY: '1' },
   });
   if (!validWhoami(result)) {
     throw new Error('Expo CLI must be signed in as the owner configured in config/expo-project.json. Run npx expo login --no-browser in this Codespace, then retry. Never share credentials.');
@@ -636,7 +645,7 @@ export async function syncSelected(before, target, manual = false, activeOnly = 
   }
   if (!dependenciesReady) {
     const install = spawnSync('npm', ['ci', '--no-audit', '--no-fund'], {
-      cwd: ROOT, stdio: 'inherit', timeout: INSTALL_TIMEOUT_MS,
+      cwd: ROOT, stdio: 'inherit', timeout: INSTALL_TIMEOUT_MS, env: previewProcessEnvironment(),
     });
     if (install.error?.code === 'ETIMEDOUT') throw Error('DEPENDENCY_TIMEOUT: Locked dependency installation exceeded 10 minutes; retry after checking the install.');
     if (install.status !== 0 || install.error) throw Error('Unable to install locked preview dependencies.');
@@ -667,6 +676,7 @@ export async function syncSelected(before, target, manual = false, activeOnly = 
 }
 
 async function main() {
+  if (streamed) for (const key of PREVIEW_CREDENTIAL_KEYS) delete process.env[key];
   if (process.platform !== 'linux' || !existsSync('/proc')) {
     throw new Error('This managed starter supports Linux Codespaces only.');
   }

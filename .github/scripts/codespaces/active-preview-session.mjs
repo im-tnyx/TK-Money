@@ -32,7 +32,36 @@ const EDITING = 'automatic-orbit-jjxwq55wqr5gcj7gj';
 const ALLOWED = /^(?:(?:src|assets|tests|docs|\.ai)\/.+|README\.md|DESIGN\.md|CHANGELOG\.md)$/u;
 export const POLL_MS = 90_000;
 const MAX_READ_FAILURES = 4;
-class PublicReadError extends Error {}
+class MetadataReadError extends Error {
+  constructor(code, retryMs = 0) {
+    super(code);
+    this.retryMs = retryMs;
+  }
+}
+const CREDENTIAL_KEYS = ['GITHUB_TOKEN', 'GH_TOKEN', 'GH_ENTERPRISE_TOKEN',
+  'GITHUB_ENTERPRISE_TOKEN', 'PR_READ_TOKEN', 'CODESPACES_TOKEN', 'EXPO_TOKEN'];
+const MAX_RATE_WAIT_MS = 60 * 60_000;
+
+export function activeDiagnostic(error) {
+  const message = error?.message;
+  return typeof message === 'string' && /^ACTIVE_[A-Z_]{1,70}$/.test(message)
+    ? message : 'ACTIVE_INTERNAL_FAILED';
+}
+
+// Accept only the provider's existing Codespaces user-token format.
+// A format check does not prove its effective permissions.
+function requireLocalMetadataToken(token) {
+  if (typeof token !== 'string' || !/^ghu_[A-Za-z0-9]{20,252}$/.test(token)) {
+    deny('ACTIVE_LOCAL_AUTH_REQUIRED');
+  }
+  return token;
+}
+
+export function takeLocalMetadataToken(env = process.env) {
+  const token = env.GITHUB_TOKEN;
+  for (const key of CREDENTIAL_KEYS) delete env[key];
+  return token;
+}
 class SourceMoved extends Error {}
 const deny = code => { throw Error(code); };
 const positive = value => typeof value === 'string' && POSITIVE.test(value) && Number.isSafeInteger(Number(value));
@@ -64,39 +93,62 @@ export function publicApiUrl(path) {
   return 'https://api.github.com/repos/' + REPO + '/' + path;
 }
 
-// No Authorization header, gh client, cookies, or Codespaces credentials.
-// Bounded public reads deliberately fail closed on unrecognized responses.
-async function publicGet(path) {
-  let response;
-  try {
-    response = await fetch(publicApiUrl(path), {
-      redirect: 'error', signal: AbortSignal.timeout(20_000),
-      headers: { accept: 'application/vnd.github+json', 'user-agent': 'TK-Money-active-preview',
-        'x-github-api-version': '2022-11-28' },
-    });
-  } catch { throw new PublicReadError('ACTIVE_PUBLIC_READ_FAILED'); }
-  if (response.status === 404 || response.status === 410) return null;
-  if (response.status === 403 || response.status === 429 || response.status >= 500) {
-    throw new PublicReadError('ACTIVE_PUBLIC_READ_RETRY');
-  }
-  if (response.status !== 200 || !response.body) deny('ACTIVE_PUBLIC_RESPONSE_DENIED');
-  const chunks = [];
-  let size = 0;
-  try {
-    for await (const chunk of response.body) {
-      size += chunk.length;
-      if (size > 16 * 1024 * 1024) deny('ACTIVE_PUBLIC_BODY_LIMIT');
-      chunks.push(chunk);
+// Existing session-scoped Codespaces credential, held in trusted memory.
+// No token on disk, in argv, or in worker/Metro child environments.
+// It may have repository write scope: this client permits only fixed GET
+// routes, not a permission reduction or isolation from arbitrary same-UID code.
+export function createMetadataReader(token, request = fetch, clock = Date.now) {
+  requireLocalMetadataToken(token);
+  return async function metadataGet(path) {
+    const url = publicApiUrl(path);
+    let response;
+    try {
+      response = await request(url, {
+        method: 'GET', redirect: 'error', cache: 'no-store',
+        signal: AbortSignal.timeout(20_000),
+        headers: { accept: 'application/vnd.github+json', authorization: 'Bearer ' + token,
+          'user-agent': 'TK-Money-active-preview', 'x-github-api-version': '2022-11-28' },
+      });
+    } catch { throw new MetadataReadError('ACTIVE_METADATA_NETWORK_FAILED'); }
+    if (response.status === 404 || response.status === 410) return null;
+    if (response.status === 401) deny('ACTIVE_LOCAL_AUTH_EXPIRED');
+    if (response.status === 403 || response.status === 429) {
+      const remaining = response.headers.get('x-ratelimit-remaining');
+      const reset = response.headers.get('x-ratelimit-reset');
+      const retry = response.headers.get('retry-after');
+      if (remaining === '0' || response.status === 429 || retry !== null) {
+        const resetMs = remaining === '0' && /^\d+$/.test(reset ?? '')
+          ? Number(reset) * 1000 - clock() + 1000 : 0;
+        const retryMs = /^\d+$/.test(retry ?? '') ? Number(retry) * 1000 : 0;
+        const delay = Math.max(60_000, resetMs, retryMs);
+        if (!Number.isFinite(delay) || delay > MAX_RATE_WAIT_MS ||
+            (remaining === '0' && !/^\d+$/.test(reset ?? ''))) {
+          deny('ACTIVE_METADATA_RATE_LIMIT_REACTIVATE');
+        }
+        throw new MetadataReadError('ACTIVE_METADATA_RATE_LIMITED', delay);
+      }
+      deny('ACTIVE_LOCAL_AUTH_DENIED');
     }
-  } catch (error) {
-    if (error.message === 'ACTIVE_PUBLIC_BODY_LIMIT') throw error;
-    throw new PublicReadError('ACTIVE_PUBLIC_READ_FAILED');
-  }
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
-  catch { deny('ACTIVE_PUBLIC_JSON_DENIED'); }
+    if (response.status >= 500) throw new MetadataReadError('ACTIVE_METADATA_SERVER_FAILED');
+    if (response.status !== 200 || !response.body || response.redirected) deny('ACTIVE_METADATA_RESPONSE_DENIED');
+    const chunks = [];
+    let size = 0;
+    try {
+      for await (const chunk of response.body) {
+        size += chunk.length;
+        if (size > 16 * 1024 * 1024) deny('ACTIVE_METADATA_BODY_LIMIT');
+        chunks.push(chunk);
+      }
+    } catch (error) {
+      if (error.message === 'ACTIVE_METADATA_BODY_LIMIT') throw error;
+      throw new MetadataReadError('ACTIVE_METADATA_NETWORK_FAILED');
+    }
+    try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+    catch { deny('ACTIVE_METADATA_JSON_DENIED'); }
+  };
 }
 
-async function selectSnapshot(captured, session, read = publicGet) {
+async function selectSnapshot(captured, session, read) {
   const number = session.pr;
   const comparisonPath = 'compare/' + captured.base.sha + '...' + captured.head.sha + '?per_page=100';
   const compare = await read(comparisonPath);
@@ -307,8 +359,9 @@ export async function runSessionCycle(generation, identity, io, ops) {
   return result.kind;
 }
 
-const operations = {
-  requireLocal, read: publicGet, select: selectSnapshot, prepare: prepareSource,
+const operations = read => ({
+  requireLocal, read, select: (captured, session) => selectSnapshot(captured, session, read),
+  prepare: prepareSource,
   sync: (before, target) => syncSelected(before, target, false, true),
   verify: async (selected, platform) => {
     // Metro's file watcher may need a short bounded interval after checkout.
@@ -320,7 +373,7 @@ const operations = {
     exactCheckout(selected.head);
     return metro;
   },
-};
+});
 
 export function requireWorkerReady(ack, generation, boot, pid, proc) {
   if (!ack || ack.generation !== generation || ack.pid !== pid || ack.boot !== boot ||
@@ -336,57 +389,66 @@ export async function runWorker(args) {
   if (args.length !== 1 || !UUID.test(generation ?? '') ||
       typeof process.send !== 'function' || !process.connected) deny('ACTIVE_WORKER_INPUT_DENIED');
   const identity = { pid: process.pid, ticks: processStat(process.pid)?.startTicks, boot: bootIdentity() };
-  // A saved program cannot arm itself after boot. Only its live trusted
-  // launcher can receive the readiness proof and publish the generation.
+  // One-time parent/child IPC; the detached program and environment
+  // contain no credential and cannot authenticate independently.
+  const [message] = await once(process, 'message', { signal: AbortSignal.timeout(15_000) });
+  if (message?.generation !== generation) deny('ACTIVE_WORKER_INPUT_DENIED');
+  const read = createMetadataReader(message.metadataToken);
+  const ops = operations(read);
   const released = once(process, 'disconnect', { signal: AbortSignal.timeout(20_000) });
   process.send({ generation, ...identity });
   await released;
   const io = { read: readSession, write: value => writeSession(RECORD, value), revoke };
-  let failures = 0;
+  let failures = 0, retryMs = 0;
   for (;;) {
-    // Poll only while this explicitly activated process lives. No remote
-    // dispatcher, timer workflow, start API, SSH or boot-time rearming.
-    await wait(POLL_MS * Math.min(2 ** failures, 8));
+    // Respect server reset/retry-after; do not retry before the deadline.
+    await wait(Math.max(POLL_MS * Math.min(2 ** failures, 8), retryMs));
     const result = await withStartupLock(STATE, async () => {
       try {
-        return await runSessionCycle(generation, identity, io, operations);
+        return await runSessionCycle(generation, identity, io, ops);
       } catch (error) {
         const current = readSession();
         if (!current || current.generation !== generation) return 'inactive';
-        if (error instanceof PublicReadError && failures + 1 < MAX_READ_FAILURES) return 'read-retry';
+        if (error instanceof MetadataReadError && failures + 1 < MAX_READ_FAILURES) {
+          retryMs = error.retryMs;
+          console.error(activeDiagnostic(error));
+          return 'read-retry';
+        }
         revoke();
-        console.error('ACTIVE_REFRESH_REVOKED: local source, ownership, policy or read verification failed; manually activate again.');
+        console.error('ACTIVE_REFRESH_REVOKED: ' + activeDiagnostic(error) + '; manually activate again.');
         return 'revoked';
       }
     }, 240);
     if (result === 'inactive' || result === 'revoked') return;
     if (result === 'read-retry') {
       failures++;
-      console.error('ACTIVE_PUBLIC_READ_RETRY: retaining existing verified preview; bounded backoff.');
+      console.error('ACTIVE_METADATA_READ_RETRY: retaining existing verified preview; bounded backoff.');
       continue;
     }
     failures = 0;
+    retryMs = 0;
     if (result === 'refreshed') console.log('ACTIVE_REFRESH_PASS: exact selected PR source and platform maps verified.');
   }
 }
 
-async function activate(name, id, number, head, base, mergeBase, platform) {
+async function activate(name, id, number, head, base, mergeBase, platform, token) {
   if (!positive(number) || !validSha(head) || !validSha(base) || !validSha(mergeBase) ||
       !validPlatform(platform)) deny('ACTIVE_INPUT_DENIED');
   assertContext(name, id);
+  const read = createMetadataReader(token);
   await withStartupLock(STATE, async () => {
     revoke();
     exactCheckout(head);
     requireGitLfs(ROOT);
     const metro = await requirePreviewListener();
-    const pr = await publicGet('pulls/' + number);
+    const pr = await read('pulls/' + number);
     if (!eligibleActivePR(pr, number) || !sameTuple(pr, { head, base })) deny('ACTIVE_PR_MOVED');
     const generation = randomUUID();
     const boot = bootIdentity();
     // The packed module URL contains only reviewed source. The spawned
     // program never imports code through the selected worktree.
-    writePrivate(PROGRAM, 'import { runWorker } from ' + JSON.stringify(import.meta.url) +
-      ';\nawait runWorker(process.argv.slice(2)).catch(() => { console.error("ACTIVE_WORKER_FAILED"); process.exitCode = 1; });\n');
+    writePrivate(PROGRAM, 'import { runWorker, activeDiagnostic } from ' + JSON.stringify(import.meta.url) +
+      ';\nawait runWorker(process.argv.slice(2)).catch(error => { console.error("ACTIVE_WORKER_FAILED: " + activeDiagnostic(error)); process.exitCode = 1; });\n');
     const fd = openSync(LOG, constants.O_WRONLY | constants.O_CREAT | constants.O_NOFOLLOW |
       constants.O_NONBLOCK, 0o600);
     let child;
@@ -396,12 +458,16 @@ async function activate(name, id, number, head, base, mergeBase, platform) {
       child = spawn(process.execPath, [PROGRAM, generation], {
         cwd: ROOT, detached: true, env: workerEnvironment(), stdio: ['ignore', fd, fd, 'ipc'],
       });
-      const [ack] = await once(child, 'message', { signal: AbortSignal.timeout(15_000) });
+      const [[ack]] = await Promise.all([
+        once(child, 'message', { signal: AbortSignal.timeout(15_000) }),
+        new Promise((resolve, reject) => child.send({ generation, metadataToken: token },
+          error => error ? reject(Error('ACTIVE_WORKER_IPC_FAILED')) : resolve())),
+      ]).catch(() => deny('ACTIVE_WORKER_READY_FAILED'));
       const workerTicks = requireWorkerReady(ack, generation, boot, child.pid, processStat(child.pid));
       const session = { generation, boot, name, id, pr: Number(number), branch: pr.head.ref,
         head, base, mergeBase, platform, metro, workerPid: child.pid, workerTicks };
       writeSession(RECORD, session);
-      console.log('ACTIVE_SESSION_ARMED: running-only public PR observer; no wake capability.');
+      console.log('ACTIVE_SESSION_ARMED: running-only authenticated PR metadata observer; no wake capability.');
     } finally {
       // If launch fails, no generation was published; the orphan observer
       // sees inactive state and exits. Do not signal an unverified PID.
@@ -415,10 +481,11 @@ async function activate(name, id, number, head, base, mergeBase, platform) {
 export async function control(args) {
   if (process.argv[1] !== '-' || !import.meta.url.startsWith('data:')) deny('ACTIVE_TRUSTED_STREAM_REQUIRED');
   const [mode, name, id, ...rest] = args;
+  const token = takeLocalMetadataToken();
   assertContext(name, id);
   if (mode === 'disarm' && rest.length === 0) {
     await withStartupLock(STATE, async () => { revoke(); }, 240);
     console.log('ACTIVE_SESSION_DISARMED');
-  } else if (mode === 'activate' && rest.length === 5) await activate(name, id, ...rest);
+  } else if (mode === 'activate' && rest.length === 5) await activate(name, id, ...rest, token);
   else deny('ACTIVE_CONTROL_DENIED');
 }

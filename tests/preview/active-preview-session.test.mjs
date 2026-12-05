@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, rmSync, symlinkSync, chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import {
   eligibleActivePR, publicApiUrl, workerEnvironment, publicGitEnvironment, requireSourceDiff,
   validSession, readSession, writeSession, refreshActiveRevision, runSessionCycle, requireWorkerReady, POLL_MS,
+  createMetadataReader, takeLocalMetadataToken, activeDiagnostic,
 } from '../../.github/scripts/codespaces/active-preview-session.mjs';
 import { buildActivePreviewProgram } from '../../.github/scripts/codespaces/build-active-preview-program.mjs';
 
@@ -140,7 +142,7 @@ test('trusted packed worker is built from infrastructure files and never starts 
   const root = new URL('../../', import.meta.url);
   const read = path => readFileSync(new URL(path, root), 'utf8');
   const program = buildActivePreviewProgram(read);
-  assert.match(program, /^import \{ control \} from "data:text\/javascript;base64,/);
+  assert.match(program, /^import \{ control, activeDiagnostic \} from "data:text\/javascript;base64,/);
   assert.equal(spawnSync(process.execPath, ['--input-type=module', '--check'], { input: program }).status, 0);
   const worker = read('.github/scripts/codespaces/active-preview-session.mjs');
   assert.doesNotMatch(worker, /gh codespace|\/user\/codespaces\/|StartCodespace|--start|EXPO_TOKEN:/);
@@ -197,3 +199,88 @@ test('packed controller executes its full import graph and disarms under real Li
     assert.doesNotMatch(bad.stdout, /ACTIVE_SESSION_DISARMED/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('metadata authentication uses only fixed GET routes and never falls back to a PAT or other secret', async () => {
+  const token = 'ghu_' + 'a'.repeat(36);
+  const env = { GITHUB_TOKEN: token, GH_TOKEN: 'other-fixture', EXPO_TOKEN: 'other-fixture',
+    CODESPACES_TOKEN: 'other-fixture', PR_READ_TOKEN: 'other-fixture', HOME: '/fixture' };
+  assert.equal(takeLocalMetadataToken(env), token);
+  assert.deepEqual(env, { HOME: '/fixture' });
+  let calls = 0;
+  const read = createMetadataReader(token, async (url, options) => {
+    calls++;
+    assert.equal(url, publicApiUrl('pulls/22'));
+    assert.equal(options.method, 'GET');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.headers.authorization, 'Bearer ' + token);
+    return new Response(JSON.stringify(pr()), { status: 200 });
+  });
+  assert.deepEqual(await read('pulls/22'), pr());
+  await assert.rejects(read('/user/codespaces/fixture/start'), /ACTIVE_PUBLIC_PATH_DENIED/);
+  assert.equal(calls, 1);
+  for (const invalid of [undefined, '', 'ghp_' + 'a'.repeat(36), 'github_pat_fixture']) {
+    assert.throws(() => createMetadataReader(invalid), /ACTIVE_LOCAL_AUTH_REQUIRED/);
+  }
+  assert.equal(activeDiagnostic(Error('untrusted raw detail ' + token)), 'ACTIVE_INTERNAL_FAILED');
+});
+
+test('authenticated metadata respects exhausted quota and distinguishes denied and expired credentials', async () => {
+  const token = 'ghu_' + 'b'.repeat(36);
+  const now = 1_800_000_000_000;
+  const reader = (status, headers = {}) => createMetadataReader(token,
+    async () => new Response('{}', { status, headers }), () => now);
+  await assert.rejects(reader(403, { 'x-ratelimit-remaining': '0',
+    'x-ratelimit-reset': String(now / 1000 + 240) })('pulls/22'),
+    error => error.message === 'ACTIVE_METADATA_RATE_LIMITED' && error.retryMs === 241000);
+  await assert.rejects(reader(429, { 'retry-after': '120' })('pulls/22'),
+    error => error.message === 'ACTIVE_METADATA_RATE_LIMITED' && error.retryMs === 120000);
+  await assert.rejects(reader(403, { 'x-ratelimit-remaining': '0' })('pulls/22'),
+    /ACTIVE_METADATA_RATE_LIMIT_REACTIVATE/);
+  await assert.rejects(reader(401)('pulls/22'), /ACTIVE_LOCAL_AUTH_EXPIRED/);
+  await assert.rejects(reader(403)('pulls/22'), /ACTIVE_LOCAL_AUTH_DENIED/);
+  assert.equal(await reader(404)('pulls/22'), null);
+  const broken = createMetadataReader(token, async () => { throw Error(token); });
+  await assert.rejects(broken('pulls/22'), error =>
+    error.message === 'ACTIVE_METADATA_NETWORK_FAILED' && !String(error).includes(token));
+});
+
+test('packed detached worker accepts a synthetic credential only by IPC and exits when no generation exists',
+  { skip: process.platform !== 'linux', timeout: 20000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tk-active-ipc-'));
+    const project = join(dir, 'project'), home = join(dir, 'home');
+    let child;
+    try {
+      mkdirSync(join(project, 'config'), { recursive: true });
+      mkdirSync(home, { mode: 0o700 });
+      writeFileSync(join(project, 'config/expo-project.json'), '{"owner":"tnyx-23"}');
+      const root = new URL('../../', import.meta.url);
+      const program = buildActivePreviewProgram(path =>
+        readFileSync(new URL(path, root), 'utf8').replaceAll('/workspaces/TK-Money', project)
+          .replace('export const POLL_MS = 90_000;', 'export const POLL_MS = 20;'));
+      const moduleUrl = JSON.parse(program.split('\n')[0].split(' from ')[1].slice(0, -1));
+      const source = 'import { runWorker } from ' + JSON.stringify(moduleUrl) +
+        ';\nif (process.env.GITHUB_TOKEN || process.env.GH_TOKEN) process.exit(9);\nawait runWorker(process.argv.slice(2));\n';
+      const file = join(dir, 'worker.mjs');
+      writeFileSync(file, source, { mode: 0o600 });
+      child = spawn(process.execPath, [file, generation], { cwd: project, detached: true,
+        env: workerEnvironment({ HOME: home, PATH: process.env.PATH, GITHUB_TOKEN: 'synthetic' }),
+        stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+      const exited = once(child, 'exit', { signal: AbortSignal.timeout(15000) });
+      // Attach rejection handler even if an earlier assertion fails.
+      exited.catch(() => {});
+      const [ack] = await Promise.all([
+        once(child, 'message', { signal: AbortSignal.timeout(10000) }),
+        new Promise((resolve, reject) => child.send({ generation, metadataToken: 'ghu_' + 'c'.repeat(36) },
+          error => error ? reject(error) : resolve())),
+      ]).then(([message]) => message);
+      assert.equal(ack.generation, generation);
+      assert.equal(ack.pid, child.pid);
+      assert.equal(Object.hasOwn(ack, 'metadataToken'), false);
+      child.disconnect();
+      assert.deepEqual(await exited, [0, null]);
+    } finally {
+      if (child?.connected) child.disconnect();
+      if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });

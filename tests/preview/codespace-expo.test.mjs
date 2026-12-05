@@ -17,11 +17,16 @@ async function withServer(handler, check) {
 }
 
 test('interactive Metro child process always receives a valid CI boolean string', () => {
-  const parent = { CI: '', NODE_ENV: 'development' };
+  const parent = { CI: '', NODE_ENV: 'development', GITHUB_TOKEN: 'fixture', GH_TOKEN: 'fixture',
+    EXPO_TOKEN: 'fixture', CODESPACES_TOKEN: 'fixture', PR_READ_TOKEN: 'fixture' };
   const child = metroChildEnvironment(parent);
   assert.equal(child.CI, 'false');
   assert.equal(child.EXPO_NO_TELEMETRY, '1');
   assert.equal(child.NODE_ENV, 'development');
+  for (const key of ['GITHUB_TOKEN', 'GH_TOKEN', 'EXPO_TOKEN', 'CODESPACES_TOKEN', 'PR_READ_TOKEN']) {
+    assert.equal(child[key], undefined);
+    assert.equal(parent[key], 'fixture');
+  }
   assert.equal(parent.CI, '', 'parent process environment must not be mutated');
   assert.equal(metroChildEnvironment({ CI: 'true' }).CI, 'false',
     'Codespaces preview must remain interactive even if inherited CI is true');

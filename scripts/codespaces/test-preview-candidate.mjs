@@ -22,7 +22,7 @@ async function main() {
       !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name ?? '') || name.length > 128 ||
       !positive.test(id ?? '') || !Number.isSafeInteger(Number(id)) ||
       !['all', 'android', 'ios'].includes(platform) ||
-      (activation !== undefined && activation !== '--activate') || process.argv.length > 9) deny('CANDIDATE_INPUT_INVALID');
+      (activation !== undefined && !['--activate', '--activate-only'].includes(activation)) || process.argv.length > 9) deny('CANDIDATE_INPUT_INVALID');
   if (process.env.CODESPACES !== 'true' || process.env.CODESPACE_NAME !== name ||
       realpathSync(process.cwd()) !== ROOT) deny('CANDIDATE_CODESPACE_CONTEXT_DENIED');
   if (name === 'automatic-orbit-jjxwq55wqr5gcj7gj') deny('CANDIDATE_EDITING_CODESPACE_DENIED');
@@ -73,14 +73,19 @@ async function main() {
     };
     const starter = stream('scripts/codespaces/start-codespace-expo.mjs', '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs');
     const probe = stream('.github/scripts/codespaces/verify-codespace-served-source.mjs', './preflight-pr-codespaces-preview.mjs');
-    // Never forward Actions credentials or explicit GitHub/Expo tokens into
-    // the candidate starter/Metro. Use the owner's existing local Expo login.
+    // Only the trusted activation controller receives the provider's
+    // existing local token. The starter and source probes never receive it.
     const childEnv = { ...process.env };
-    for (const key of ['GH_TOKEN', 'GITHUB_TOKEN', 'PR_READ_TOKEN', 'CODESPACES_TOKEN', 'EXPO_TOKEN']) delete childEnv[key];
-    const run = (code, args, timeout) => {
+    for (const key of ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN',
+      'PR_READ_TOKEN', 'CODESPACES_TOKEN', 'EXPO_TOKEN']) delete childEnv[key];
+    const metadataToken = process.env.GITHUB_TOKEN;
+    if (activation && (typeof metadataToken !== 'string' || !/^ghu_[A-Za-z0-9]{20,252}$/.test(metadataToken))) {
+      deny('CANDIDATE_LOCAL_METADATA_AUTH_REQUIRED');
+    }
+    const run = (code, args, timeout, localMetadataAuth = false) => {
       try {
         execFileSync(process.execPath, ['--input-type=module', '-', ...args], {
-          cwd: ROOT, env: childEnv, input: code, timeout,
+          cwd: ROOT, env: localMetadataAuth ? { ...childEnv, GITHUB_TOKEN: metadataToken } : childEnv, input: code, timeout,
           stdio: ['pipe', 'inherit', 'inherit'],
         });
       } catch { deny('CANDIDATE_PREVIEW_STEP_FAILED'); }
@@ -88,24 +93,34 @@ async function main() {
     write('build-active-preview-program.mjs', file('.github/scripts/codespaces/build-active-preview-program.mjs'));
     const { buildActivePreviewProgram } = await import(pathToFileURL(join(temp, 'build-active-preview-program.mjs')).href);
     const activeProgram = buildActivePreviewProgram(file);
-    run(activeProgram, ['disarm', name, id], 5 * 60000);
     const before = git(['rev-parse', 'HEAD']);
-    git(['fetch', '--no-tags', 'origin', 'refs/pull/' + pr + '/head']);
-    if (git(['rev-parse', 'FETCH_HEAD^{commit}']) !== selected.head ||
-        git(['rev-parse', 'HEAD']) !== before || !clean(git)) deny('CANDIDATE_CHECKOUT_CHANGED');
+    if (activation === '--activate-only' &&
+        (before !== selected.head || git(['branch', '--show-current']) || !clean(git))) {
+      deny('CANDIDATE_ACTIVATE_ONLY_REQUIRES_EXACT_DETACHED_SOURCE');
+    }
+    run(activeProgram, ['disarm', name, id], 5 * 60000);
+    if (activation !== '--activate-only') {
+      git(['fetch', '--no-tags', 'origin', 'refs/pull/' + pr + '/head']);
+      if (git(['rev-parse', 'FETCH_HEAD^{commit}']) !== selected.head ||
+          git(['rev-parse', 'HEAD']) !== before || !clean(git)) deny('CANDIDATE_CHECKOUT_CHANGED');
+    }
     selectOwnerPreview(Number(pr), sourceApi, selected);
     requireDedicatedPreviewCodespace(api('/user/codespaces/' + name), name, id);
 
     console.log('Owner-local candidate ' + candidate + '; PR #' + pr + ' source ' + selected.head);
-    run(ownership, ['--manual'], 60000);
-    run(starter, ['--sync-selected', before, selected.head, '--manual'], 15 * 60000);
+    if (activation !== '--activate-only') {
+      run(ownership, ['--manual'], 60000);
+      run(starter, ['--sync-selected', before, selected.head, '--manual'], 15 * 60000);
+    } else {
+      console.log('CANDIDATE_ACTIVATE_ONLY: preserving the current managed Metro.');
+    }
     selectOwnerPreview(Number(pr), sourceApi, selected);
     run(starter, ['--status'], 60000);
     run(probe, ['--', selected.head, platform, selected.mergeBase], 5 * 60000);
     selectOwnerPreview(Number(pr), sourceApi, selected);
     if (git(['rev-parse', 'HEAD']) !== selected.head || !clean(git)) deny('CANDIDATE_FINAL_STATE_DENIED');
-    if (activation === '--activate') {
-      run(activeProgram, ['activate', name, id, pr, selected.head, selected.base, selected.mergeBase, platform], 5 * 60000);
+    if (activation) {
+      run(activeProgram, ['activate', name, id, pr, selected.head, selected.base, selected.mergeBase, platform], 5 * 60000, true);
       console.log('CANDIDATE_ACTIVE_SESSION_ARMED: observe real new pushes while the Codespace runs.');
     }
     console.log('CANDIDATE_LOCAL_LIVE_PASS: exact selected source and requested platform maps verified.');
