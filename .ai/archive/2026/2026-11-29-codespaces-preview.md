@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Reconciled; merge and activation gated |
+| Status | Merged in PR #4. Device acceptance is tracked separately. |
 | Objective | Manual PR pull/runner tasks, Android/iOS Expo Go live preview, trusted PR auto-sync, internal EAS builds and OTA |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested reference audits, selected PR #3 reuse and Live + build + OTA, then instructed “Start kare” |
@@ -11,8 +11,8 @@
 
 ## Required context
 
-- [Repository instructions](../../AGENTS.md), [foundation task](2026-11-29-expo-foundation.md), [preview guide](../../docs/EXPO-PREVIEW.md).
-- [Commit attribution guard](2026-11-28-commit-attribution-guard.md) remains pending activation acceptance.
+- [Repository instructions](../../../AGENTS.md), [foundation task](2026-11-29-expo-foundation.md), [preview guide](../../../docs/EXPO-PREVIEW.md).
+- [Commit attribution guard](../../tasks/2026-11-28-commit-attribution-guard.md) remains pending activation acceptance.
 
 ## Scope and decisions
 
@@ -30,7 +30,7 @@
 - Independent review: Unavailable in this single-agent task. Codex self-review and Actionlint are used; formal approval remains pending.
 - Live Codespace image/SSH/authentication, Android/iPhone Expo Go/Fast Refresh, signing/build installation/OTA receipt are not verified. Requiredness of checks must be read from active GitHub rulesets before merge. Protected workflow additions/changes are expected to fail the integrity check; do not weaken the guard or grant bypass.
 
-## Handoff
+## Implementation handoff before merge
 
 ### Owner-requested folder organization
 
@@ -67,3 +67,5 @@ Local validation is complete. The initial GitHub upload was declined; the owner 
 - Codex remains implementation owner. Base reviewed PR head: `2cd4faee822d677ea63ff13bcb0e0517369f111f`. Scope is the corrected public config, the manual/served-source/EAS identity gates, existing identity tests, preview guide and task records, published to PR #4's existing branch. The unrelated main checkout is preserved.
 - Keep owner, slug, native identifiers, fingerprint policy, dependencies, workflow YAML, app UI and financial behavior unchanged. An existing-project identity correction does not establish iPhone launch, publish an update/build, enable a Projects card, or authorize merge/bypass.
 - Linux Node 24.22.3/npm 11.19.1: all 84 preview tests, TypeScript, resolved Expo public config, relative documentation links and whitespace checks pass. Public config resolves owner `tnyx-23`, slug `tanik`, corrected project ID and matching updates URL; the EAS regression rejects the former UUID. Self-review covers every runtime identity gate. The tested source tree and exact published revision are recorded with PR #4. Workflow YAML, lockfiles and UI source are unchanged, so prior device-independent UI checks remain evidence only for their earlier revisions; new-head mobile CI must be checked separately. Authenticated `eas project:info`, physical iPhone launch and Projects-card behavior remain pending owner-side evidence.
+
+The [merged delivery record](2026-11-29-main-project-card.md) contains the final main SHA and CI evidence.

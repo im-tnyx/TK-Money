@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Ready for owner-side publication and device acceptance |
+| Status | Merged in PR #4. Device acceptance is tracked separately. |
 | Objective | Publish an Expo Go-compatible iOS preview so Tanik's Projects card has a launch target |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested "Mujhe ye project bhi eneble karna h" with an iPhone screenshot of the grey Tanik Projects card |
@@ -11,7 +11,7 @@
 
 ## Required context
 
-- [Repository instructions](../../AGENTS.md), [preview setup](2026-11-29-codespaces-preview.md), [preview guide](../../docs/EXPO-PREVIEW.md).
+- [Repository instructions](../../../AGENTS.md), [preview setup](2026-11-29-codespaces-preview.md), [preview guide](../../../docs/EXPO-PREVIEW.md).
 - Owner's authenticated `eas project:info` output confirms `@tnyx-23/tanik`, project `2c9820da-ab05-4bd0-9cf5-f6c646667cc5`. Metro reports a healthy tunnel; iPhone Projects card remains grey.
 
 ## Scope and decisions
@@ -26,7 +26,7 @@
 - Linux Node 24.22.3/npm 11.19.1: all 86 preview tests, TypeScript, the real CLI config dry check, Expo Go-mode iOS export, relative documentation links and whitespace checks pass. Runtime resolution is `exposdk:58.0.0`; normal config remains fingerprint-based. Published tree/SHA and final-head CI are recorded in PR #4. Review type is Codex self-review; independent review is unavailable in this single-agent task.
 - Expo credentials are available in the owner's Codespace, not this Cloud runtime. The final publish command must run there; no token value is requested or read. Card brightness, SDK compatibility and successful physical launch require owner-side evidence.
 
-## Handoff
+## Implementation handoff before merge
 
 - Previous setup owner and current implementation owner are Codex. Existing setup and merge gates remain in the linked brief.
 - Next: run the command in the owner's Codespace, obtain its publication result and verify iPhone card launch. Actual update publication has not run in this environment.
@@ -59,3 +59,5 @@
 - Allowed paths: unified live workflow, obsolete signal workflow deletion, live authorizer, existing lifecycle exports, eligibility/lifecycle tests, guide and task records. Exact tested tree/SHA and check results are recorded in PR #4. Live Codespace execution, discovery on the physical iPhone and merge/protection bypass remain unverified/unauthorized.
 - The real restart fixture exposed a shutdown race: the managed group/port can be clear while the exact exited child is briefly a zombie pending reaping. Shutdown now yields within its existing TERM/KILL budget while that original start-time identity remains a zombie. It never signals/adopts a reused PID. Unit coverage checks the bounded reaping wait; the real isolated process test verifies healthy replacement, old-port release and stale-session recovery, with no remaining fixture process/record.
 - Linux Node 24.22.3/npm 11.19.1: 92 tests pass after replacing obsolete signal-provenance tests with trusted PR-event checks and adding real manual-restart/reaping coverage. TypeScript, Actionlint 1.7.7 (ShellCheck/Pyflakes disabled), six relative documentation links and whitespace checks pass. Published source tree and exact-head CI are recorded in PR #4; live GitHub/Codespace execution is still pending.
+
+The [merged delivery record](2026-11-29-main-project-card.md) contains the final main SHA and CI evidence.

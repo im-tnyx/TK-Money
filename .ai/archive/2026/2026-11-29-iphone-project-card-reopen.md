@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Owner confirmed Projects-card reopening works after repair |
+| Status | Merged in PR #4. Device acceptance is tracked separately. |
 | Objective | Make the bright Tanik Projects card reopen a compatible published app after Expo Go History is cleared |
 | Implementation owner | Codex |
 | Approval evidence | Owner clarified iPhone Expo Go History works, but clearing History leaves a bright Projects card whose tap does nothing; owner supplied authenticated branch inventory |
@@ -11,7 +11,7 @@
 
 ## Required context
 
-- [Repository instructions](../../AGENTS.md), [preview guide](../../docs/EXPO-PREVIEW.md), [previous native/recovery brief](2026-11-29-preview-validation-and-recovery.md).
+- [Repository instructions](../../../AGENTS.md), [preview guide](../../../docs/EXPO-PREVIEW.md), [previous native/recovery brief](2026-11-29-preview-validation-and-recovery.md).
 - Current upstream iPhone [ProjectsSection.swift](https://github.com/expo/expo/blob/main/apps/expo-go/ios/Client/SwiftUI/Views/ProjectsSection.swift) lights the card based on any returned branch with updates but opens only the first branch's first iOS update. [Queries.swift](https://github.com/expo/expo/blob/main/apps/expo-go/ios/Client/SwiftUI/GraphQL/Queries.swift) requests the first two branches with platform-filtered updates.
 - Owner's branch inventory: first `tk-preview`, no iOS updates; second `expo-go-preview`, iOS update `01a227f1-35a3-76d8-92f6-4eaa57820ed3`, runtime `exposdk:58.0.0`. This matches the reported bright-card/no-op symptom.
 
@@ -32,6 +32,8 @@
 - Linux Node 24.22.3/npm 11.19.1: all 101 preview tests pass, including four new branch-order/publication regressions. TypeScript, Android/iOS SDK-runtime exports and asset containment, 12 relative documentation links and whitespace checks pass. No native configuration/workflow/dependency change was needed.
 - No merge/bypass authorization.
 
-## Handoff
+## Implementation handoff before merge
 
 Owner confirmed "ab kaam kar raha h" after repair instructions: Projects-card reopening is working on iPhone. Exact newly published SDK update/group IDs and a separately stated Codespace-off repeat were not supplied. Continue with [automatic main alignment](2026-11-29-main-project-card.md); native installed-app acceptance remains unverified.
+
+The [merged delivery record](2026-11-29-main-project-card.md) contains the final main SHA and CI evidence.

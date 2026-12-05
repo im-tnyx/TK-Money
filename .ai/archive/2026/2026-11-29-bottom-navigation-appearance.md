@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Historical navigation record; App settings supersedes the original design. Current visual acceptance, CI and remaining merge gates are tracked in the App settings brief. |
+| Status | Complete; archived after PR #6 squash merge `d27836d2b26fbaa3dd930221b1f8596273f568b5`. Historical initial navigation record; deferred release checks are in the App settings record. |
 | Objective | Launch into Transactions with a themed four-tab bar and editable appearance |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested implementation on 2026-11-29, then a draft PR and centered top-bar titles on 2026-11-30 |
@@ -11,17 +11,17 @@
 
 ## Required context
 
-- [Repository instructions](../../AGENTS.md), [foundation boundaries](../../docs/architecture/FOUNDATION.md), and [theme guidance](../../src/shared/theme/README.md).
+- [Repository instructions](../../../AGENTS.md), [foundation boundaries](../../../docs/architecture/FOUNDATION.md), and [theme guidance](../../../src/shared/theme/README.md).
 - [PR #4](https://github.com/im-tnyx/TK-Money/pull/4) is merged at the base SHA. Main Projects card publication and device acceptance are tracked in the [preview brief](2026-11-29-main-project-card.md).
 
 ## Current behavior and historical scope
 
-The bullets below record the initial implementation. PR #6 is now Ready for review, with More → App settings in the existing nested Stack. App settings has two Appearance cards (Theme/Surface style, Accent color/Font) and one Interaction card (Haptic feedback). Solid and Liquid are the current selectable surface names; the saved Liquid value remains `glass`. Tinted is obsolete. The [App settings brief](2026-12-05-app-settings-navigation.md) owns current navigation validation and device acceptance. The [shared layout contract](../../src/shared/theme/README.md#horizontal-layout-contract) now defines 16 dp screen/sheet/card gutters and the TopBar inset. All implementation, handoff, device observations and validation below (including later dated follow-ups) are historical evidence at their stated revisions, not the final merge gate. For the current owner-reported visual acceptance and outstanding scenarios see the [active checklist](2026-12-05-app-settings-navigation.md#completion-checklist).
+The bullets below record the initial implementation. PR #6 merged with More → App settings in the existing nested Stack. App settings has two Appearance cards (Theme/Surface style, Accent color/Font) and one Interaction card (Haptic feedback). Solid and Liquid are the current selectable surface names; the saved Liquid value remains `glass`. Tinted is obsolete. The [App settings brief](2026-12-05-app-settings-navigation.md) owns current navigation validation and device acceptance. The [shared layout contract](../../../src/shared/theme/README.md#horizontal-layout-contract) now defines 16 dp screen/sheet/card gutters and the TopBar inset. All implementation, handoff, device observations and validation below (including later dated follow-ups) are historical evidence at their stated revisions, not the final merge gate. For the current owner-reported visual acceptance and outstanding scenarios see the [archived checklist](2026-12-05-app-settings-navigation.md#completion-checklist).
 
 - Expo Router keeps the in-app splash interval at 1.2 seconds after the theme loads. The splash replaces itself with Transactions and fades in the tab group. Tab changes fade the content without moving the bar. Both fades respect Reduce Motion.
 - The tab group orders Transactions, Stats, Account, and More. Home remains a standalone route for future reuse. Transactions, Stats, and Account show only the top bar and tabs. The shared bottom bar uses the 50 dp theme token plus the device inset.
 - The shared top bar centers the title on each tab and on Appearance. Both bars use the chosen theme surface and a content-facing separator. Their 50 dp content heights come from the theme plus their respective safe-area insets. The Appearance Back button uses the nested native stack's back action.
-- The Transactions tab displays `Trans.` in its top and bottom bars. The bottom navigation bundles the four owner-selected [Material Symbols](../../src/shared/assets/material-symbols/README.md). Icons and labels use weight 200 when idle and 300 when selected, with the selection applied to their tint and weight.
+- The Transactions tab displays `Trans.` in its top and bottom bars. The bottom navigation bundles the four owner-selected [Material Symbols](../../../src/shared/assets/material-symbols/README.md). Icons and labels use weight 200 when idle and 300 when selected, with the selection applied to their tint and weight.
 - More opens Appearance in a nested stack and summarizes the saved theme and surface style. Appearance keeps the existing theme key and adds a separate Solid, Tinted, or Glass key. Writes are serialized and apply after storage succeeds. A failed write keeps the previous selection and shows a retry message.
 - Appearance adds independent accent swatches for Green (default), Blue, Violet, Teal, and Red. The accent applies to the selected tab and radio indicators. Tinted surfaces use the accent's Light or Dark shade. The settings summary includes the saved accent.
 - The shared surface background provides Solid, Tinted, and Glass to both bars and the settings cards. Its card surface can be reused when bottom sheets are implemented. Expo SDK 58's `expo-blur` provides the Glass effect. Glass renders as Solid when the device cannot blur or iOS Reduce Transparency is enabled.

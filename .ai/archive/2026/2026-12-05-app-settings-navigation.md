@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Feature complete; final merge gate. Owner-reported Android/iPhone visual acceptance recorded; remaining checks and exact-head evidence are tracked in the live PR. |
+| Status | Complete; archived after owner-authorized PR #6 squash merge `d27836d2b26fbaa3dd930221b1f8596273f568b5`. Runtime and release checks are explicitly deferred, not passed. |
 | Objective | Move the existing More preferences to one dedicated App settings screen without changing their behavior |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested the App settings hub on 2026-12-05 and explicitly chose the existing PR #6 branch after confirming that PR #6 remains open. This supersedes the earlier separate-PR and post-merge sequencing for this focused navigation change. |
@@ -11,9 +11,9 @@
 
 ## Required context
 
-- Current horizontal spacing contract: [shared theme guidance](../../src/shared/theme/README.md#horizontal-layout-contract). Earlier visual values in the follow-up history below are revision-specific.
+- Current horizontal spacing contract: [shared theme guidance](../../../src/shared/theme/README.md#horizontal-layout-contract). Earlier visual values in the follow-up history below are revision-specific.
 
-- [Repository instructions](../../AGENTS.md), [navigation brief](2026-11-29-bottom-navigation-appearance.md), [More appearance brief](2026-12-02-more-appearance-sheets.md), [foundation architecture](../../docs/architecture/FOUNDATION.md), and [theme guidance](../../src/shared/theme/README.md).
+- [Repository instructions](../../../AGENTS.md), [navigation brief](2026-11-29-bottom-navigation-appearance.md), [More appearance brief](2026-12-02-more-appearance-sheets.md), [foundation architecture](../../../docs/architecture/FOUNDATION.md), and [theme guidance](../../../src/shared/theme/README.md).
 - Preflight: PR #6 was open and unmerged at `615ee4e` with remote main at `bf83ecf`. Local working tree was clean on the existing PR branch. The owner's latest branch choice authorizes this focused addition to PR #6; no merge authorization was given.
 
 ## Scope and decisions
@@ -203,3 +203,12 @@ Owner-reported visual acceptance of the audited implementation is recorded above
 - [ ] Merge and post-merge main sync per existing guide.
 
 Full local checkout, repository-wide local validation and native devices/simulators are unavailable here. The historical isolated harness is not a substitute for CI. The live PR description owns final-head results; the checked-in checklist is a gate template, not a recursive CI diary. No changes to workflows/protection, no thread resolution and no merge in this audit.
+
+## Post-merge closure (2026-12-05)
+
+- Owner-authorized PR #6 [squash merge](https://github.com/im-tnyx/TK-Money/pull/6) landed approved source head `f8eaf1d6dff9299adc9cc93a27ca6f109ea63fbd` on `main` as `d27836d2b26fbaa3dd930221b1f8596273f568b5`. The merged tree exactly matches the approved source tree. No protected path changed; no Ruleset bypass or source-branch deletion was used.
+- The owner accepted the independent automated final-head review, Android/iPhone visual report, and documented P3 residual risks. The RTL source-level correction was verified and its sole review thread resolved. This is not a formal human approval or a claim of scenario-level native testing.
+- Exact-head pre-merge CI passed locked install, Expo compatibility, TypeScript, 58/58 theme and 110/110 preview tests, Android/iOS exports, attribution fixtures, trusted runner and both required App ID 5032971 checks. The final metadata-triggered [guard run](https://github.com/im-tnyx/TK-Money/actions/runs/47492494359) passed before merge.
+- Post-merge [Expo mobile checks](https://github.com/im-tnyx/TK-Money/actions/runs/47492615359) passed installation, compatibility, TypeScript, regression tests, Android/iOS exports and the automatic main Projects card publication job for the squash SHA. [Attribution fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/47492615364) and [main attribution audit](https://github.com/im-tnyx/TK-Money/actions/runs/47492615351) passed. Phone refresh and native installed-app acceptance are not inferred from publication.
+- The owner explicitly deferred scenario-level Android/iPhone checks for this PR until before production release: navigation and gestures, preference save/relaunch, font cold/cached/uncached switching and failure recovery, surfaces/haptics, native APK/IPA installation, explicit RTL, accessibility scaling, Reduce Motion, safe areas, scrolling and backdrop lifecycle. Keep the four documented P3 risks: appearance hydration recovery, non-settling native storage, permanently pending native font loading, and native text layout at large accessibility sizes. See the [device validation follow-up](../../tasks/2026-11-29-expo-validation-follow-up.md); none of these scenarios is marked passed here.
+- PR #6 implementation is complete. This archived brief is historical; the separate [guard activation task](../../tasks/2026-11-28-commit-attribution-guard.md) remains active. No next feature begins from this closure.
