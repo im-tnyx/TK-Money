@@ -107,6 +107,20 @@ export function gitOutput(root, operation, ...args) {
   return result.stdout;
 }
 
+// Check the real Git LFS executable through Git before touching the running
+// preview. A provider-installed LFS post-checkout hook may exist even when
+// the selected source contains no LFS objects. Do not skip or alter hooks.
+export function requireGitLfs(root = ROOT, run = spawnSync) {
+  const result = run('git', ['lfs', 'version'], {
+    cwd: root, encoding: 'utf8', timeout: 10_000, maxBuffer: 64 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (result.status !== 0 || result.error ||
+      typeof result.stdout !== 'string' || !/^git-lfs\/\d/.test(result.stdout.trim())) {
+    throw Error('GIT_LFS_REQUIRED: Install Git LFS in the dedicated Codespace or rebuild its reviewed devcontainer before preview synchronization.');
+  }
+}
+
 export function switchPreviewCheckout(root, target, detached) {
   if (!/^[0-9a-f]{40}$/.test(target)) throw Error('Invalid preview checkout revision.');
   try {
@@ -593,6 +607,7 @@ export async function syncSelected(before, target, manual = false) {
   if (!/^[0-9a-f]{40}$/.test(target) || gitOutput(ROOT, 'FETCH_HEAD', 'rev-parse', 'FETCH_HEAD^{commit}').trim() !== target) {
     throw Error('Prepared bundle commit no longer matches the selected revision.');
   }
+  requireGitLfs(ROOT);
   requireSyncSnapshot(before, gitOutput(ROOT, 'HEAD', 'rev-parse', 'HEAD').trim(),
     gitOutput(ROOT, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
   const current = await checkedManagedRecord(manual);

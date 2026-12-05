@@ -28,6 +28,19 @@ test('every managed Metro port disables Codespaces auto-forwarding and stays pri
   }
 });
 
+test('devcontainer provisions Git LFS at build time without changing the preview user or ports', () => {
+  const config = JSON.parse(read('.devcontainer/devcontainer.json'));
+  assert.equal(config.image, undefined);
+  assert.equal(config.build.dockerfile, 'Dockerfile');
+  assert.equal(config.remoteUser, 'node');
+  assert.equal(config.postCreateCommand, 'npm ci --no-audit --no-fund');
+  assert.equal(config.postStartCommand, 'node scripts/codespaces/start-codespace-expo.mjs --start');
+  const dockerfile = read('.devcontainer/Dockerfile');
+  assert.match(dockerfile, /^FROM mcr\.microsoft\.com\/devcontainers\/javascript-node:24-bookworm$/m);
+  assert.match(dockerfile, /apt-get install -y --no-install-recommends git-lfs/);
+  assert.match(dockerfile, /git lfs version/);
+});
+
 test('manual dispatch forces sync and owned restart; no automatic PR wake', () => {
   const workflow = read('.github/workflows/expo-pr-preview.yml');
   const starter = read('scripts/codespaces/start-codespace-expo.mjs');

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
-  compatibleRuntime, gitOutput, previewAction, requireSyncSnapshot, runtimeFingerprint, switchPreviewCheckout,
+  compatibleRuntime, gitOutput, previewAction, requireGitLfs, requireSyncSnapshot, runtimeFingerprint, switchPreviewCheckout,
 } from '../../scripts/codespaces/start-codespace-expo.mjs';
 
 test('compatible consecutive UI revisions preserve the managed process and tunnel decision', (t) => {
@@ -120,4 +120,27 @@ test('Git diagnostics fail closed and do not expose arbitrary command output', (
   t.after(() => rmSync(root, { recursive: true, force: true }));
   assert.throws(() => gitOutput(root, 'HEAD', 'rev-parse', 'HEAD'), /GIT_HEAD_FAILED: EXIT_/);
   assert.throws(() => gitOutput(root, 'synthetic-private-output', 'status'), /GIT_OPERATION_UNKNOWN/);
+});
+
+test('Git LFS prerequisite denies missing, failed, timed-out and unexpected executables without leaking output', () => {
+  const root = '/synthetic/preview';
+  const success = (command, args, options) => {
+    assert.equal(command, 'git');
+    assert.deepEqual(args, ['lfs', 'version']);
+    assert.equal(options.cwd, root);
+    assert.equal(options.timeout, 10000);
+    assert.equal(options.maxBuffer, 65536);
+    assert.deepEqual(options.stdio, ['ignore', 'pipe', 'pipe']);
+    return { status: 0, stdout: 'git-lfs/3.3.0 (fixture)\n' };
+  };
+  assert.doesNotThrow(() => requireGitLfs(root, success));
+  for (const result of [
+    { status: 1, stderr: 'synthetic-private-output' },
+    { status: null, error: { code: 'ENOENT' } },
+    { status: null, error: { code: 'ETIMEDOUT' } },
+    { status: 0, stdout: 'synthetic-private-output' },
+  ]) {
+    assert.throws(() => requireGitLfs(root, () => result), error =>
+      /^GIT_LFS_REQUIRED:/.test(error.message) && !error.message.includes('synthetic-private-output'));
+  }
 });

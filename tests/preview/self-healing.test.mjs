@@ -375,7 +375,7 @@ test('pidfd rejects mismatched process start time before signaling the real fixt
   }
 });
 
-test('manual live rerun replaces healthy Metro and recovers an exited session on its managed port',
+test('missing Git LFS preserves healthy Metro; restored runtime allows manual refresh and stale recovery',
   { skip: process.platform !== 'linux' }, () => {
     const dir = mkdtempSync(join(tmpdir(), 'tk-manual-live-'));
     const root = join(dir, 'project'), home = join(dir, 'home'), bin = join(dir, 'bin');
@@ -403,6 +403,20 @@ require('node:http').createServer((req, res) => {
   else { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ url: 'exps://synthetic.exp.direct' })); }
 }).listen(Number(process.argv.at(-1)), '127.0.0.1');
 `, 0o700);
+    const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+    // Exercise the actual sync guard independently of the host's LFS package.
+    // Every non-LFS Git command is forwarded unchanged to the real executable.
+    write(join(bin, 'git'), `#!${process.execPath}
+const { spawnSync } = require('node:child_process');
+const args = process.argv.slice(2);
+if (args[0] === 'lfs' && args[1] === 'version') {
+  if (process.env.TK_TEST_LFS_MISSING === '1') process.exit(1);
+  console.log('git-lfs/3.3.0 (fixture)');
+  process.exit(0);
+}
+const result = spawnSync(${JSON.stringify(realGit)}, args, { stdio: 'inherit' });
+process.exit(result.status ?? 1);
+`, 0o700);
     const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
     git('init', '-q'); git('add', '.');
     git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'synthetic preview');
@@ -426,6 +440,16 @@ require('node:http').createServer((req, res) => {
           try {
             await syncSelected(head, head, true);
             const first = read();
+            process.env.TK_TEST_LFS_MISSING = '1';
+            try {
+              await assert.rejects(syncSelected(head, head, true), /GIT_LFS_REQUIRED/);
+              assert.deepEqual(read(), first, 'missing LFS must leave the managed record unchanged');
+              process.kill(first.pid, 0);
+              const status = await fetch('http://127.0.0.1:' + first.port + '/status');
+              assert.equal(await status.text(), 'packager-status:running');
+            } finally {
+              delete process.env.TK_TEST_LFS_MISSING;
+            }
             await syncSelected(head, head, true);
             const second = read();
             assert.notEqual(first.pid, second.pid, 'same-SHA manual run must replace healthy Metro');

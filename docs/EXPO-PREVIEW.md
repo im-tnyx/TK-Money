@@ -22,7 +22,7 @@ If an existing Codespace predates the project config move, fast-forward its clea
 
 ## Manual Codespace and Run Tasks
 
-1. Create a Codespace on the branch containing this setup and the app. Before this setup merges, use `feat/codespaces-expo-preview`; `main` already contains the app foundation. Node 24, Python 3, Git, GitHub CLI and `flock` are needed. The devcontainer installs the committed npm lock and provides SSHD.
+1. Create a Codespace on the branch containing this setup and the app. Before this setup merges, use `feat/codespaces-expo-preview`; `main` already contains the app foundation. Node 24, Python 3, Git, Git LFS, GitHub CLI and `flock` are needed. The devcontainer builds on the existing Node 24 Bookworm image, installs Git LFS from Debian at image-build time, installs the committed npm lock and provides SSHD.
 2. In its private terminal run `npx expo login --no-browser`, then `npx expo whoami`; require `tnyx-23`. The initial automatic startup can fail before login; rerun Start afterward.
 3. Open **Terminal → Run Task → Start Expo Runner**. It starts one managed `expo start --tunnel --go` server. **Expo Runner Status**, **Restart Expo Runner** and **Stop Expo Runner** control only the verified project-owned process. A foreign listener or uncertain PID stops recovery rather than killing another process.
 4. On Android and iPhone install SDK-58-compatible Expo Go and sign in as `tnyx-23`. Open Tanik in Development Servers, or use the current deep link/QR privately from the Expo session. A grey Projects card is not proof that a live server exists. Opening the phone app does not wake a stopped Codespace.
@@ -36,7 +36,7 @@ Pull Latest PR allows 30 seconds for each metadata call, 2 minutes for fetch, 1 
 
 If Codespaces reports a container error and `node: command not found`, the recovery shell cannot run Expo or EAS. Closing/reopening its terminal does not rebuild the container. The earlier `javascript-node:1-24-bookworm` image tag returned HTTP 404; the corrected `javascript-node:24-bookworm` tag and the declared SSHD feature returned HTTP 200 from their public registries on 2026-11-29. This confirms a configuration fault, not a successful container rebuild.
 
-In the existing checkout, confirm `git status --short`, the selected preview branch and any unsaved work before `git pull --ff-only`. Then open the Command Palette and choose **Codespaces: Rebuild Container**. After a successful rebuild, check `node --version`, `npm run preview:start` and the current Expo Go link. If recovery mode persists, inspect **Codespaces: View Creation Log** for the failed step; do not change home-directory permissions or install an ad-hoc Node into the recovery shell. This environment failure does not establish whether past EAS builds exist.
+In the existing checkout, confirm `git status --short`, the selected preview branch and any unsaved work before `git pull --ff-only`. Then open the Command Palette and choose **Codespaces: Rebuild Container**. After a successful rebuild, check `node --version`, `git lfs version`, `npm run preview:start` and the current Expo Go link. If recovery mode persists, inspect **Codespaces: View Creation Log** for the failed step; do not change home-directory permissions or install an ad-hoc Node into the recovery shell. This environment failure does not establish whether past EAS builds exist.
 
 Project linking and a healthy Metro probe do not prove that the iPhone can open the app or that the grey Expo Go Projects card has a compatible launch target. For an authenticated project lookup, use the pinned CLI after installing its lockfile: `npm ci --prefix .github/preview-eas-cli`, then `.github/preview-eas-cli/node_modules/.bin/eas project:info`. Verify the existing account/project and ID above; do not initialize another project. Use the live Development Server/current QR for Metro. The EAS pipeline below publishes fingerprint-runtime updates for matching installed EAS builds; these are not an Expo Go Projects-card activation mechanism. See [Expo Update compatibility](https://docs.expo.dev/build/updates/#previewing-updates-in-development-builds).
 
@@ -133,6 +133,12 @@ To stop live preview, use Stop Expo Runner and stop the dedicated Codespace. Rev
 ## Reference provenance
 
 The live worker, Metro ownership/recovery and served-source checks are adapted from `im-tnyx/Tio-Money` at `6077e0d8d210060c020319066f021aab23eb3ff1`. Tasks were compared with Tio-Workspace at `d7b9eea904938b7260284a95c6c4bde17cd5c1e1`. Their repositories, Expo project UUIDs, tokens and Codespaces remain unchanged.
+
+## Git LFS checkout recovery
+
+Codespaces can retain a provider-installed Git LFS `post-checkout` hook even when the repository has no tracked LFS files. If `git-lfs` is missing, Git may reach the selected commit with a clean worktree but return failure (`GIT_DETACH_FAILED: EXIT_1; TARGET_CLEAN`). The trusted starter now checks `git lfs version` before stopping managed Metro or mutating the checkout. `GIT_LFS_REQUIRED` is a fail-closed prerequisite error, not permission to bypass a hook.
+
+For an existing verified dedicated preview Codespace with a missing executable, the owner can run `sudo apt-get update && sudo apt-get install -y git-lfs`, then `git lfs version` and `git switch --detach HEAD` after verifying the clean detached checkout. Inspect the exit status. Do not remove or disable hooks, ignore Git failures, or modify a dirty or editing Codespace. The reviewed devcontainer includes Git LFS on subsequent fresh builds; an already-created container is not rebuilt automatically by a source PR switch or a stop/start. Rebuild only from the reviewed infrastructure configuration, with owner approval and a clean workspace. The live worker never installs system packages or uses sudo.
 
 ## Pre-merge preview reliability acceptance
 
