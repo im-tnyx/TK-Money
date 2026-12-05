@@ -8,7 +8,7 @@
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner instruction, 2026-12-05: implement Currency Settings from current main, create task and scoped branch, stop at Draft PR; no merge |
 | Branch / base SHA | `feat/currency-settings` / `d913fd0a07476af38700cc7f7dafe1dee9e8002e` |
-| Last implementation commit | `2507bd7ef352cc730acb0b5d1205cebfde78da8e` (Change pill); detail Delete action follow-up is in the subsequent commit |
+| Last implementation commit | `078eabccafdc3e0c78a07de138b7a4c99a8d27af` (detail Delete action); state-aware chevron follow-up is in the subsequent commit |
 | PR | [Draft PR #22](https://github.com/im-tnyx/TK-Money/pull/22) |
 | Tracking Issue / Project item | [#21](https://github.com/im-tnyx/TK-Money/issues/21); Project item URL not observable |
 | Project status / metadata | In Progress per recorded owner-authorized reconciliation on PR #22; current live board read unavailable, no other metadata inferred |
@@ -41,6 +41,8 @@
 - Both Main and Sub detail use a synthetic preview amount of 1 (default two decimals; symbol position and decimal preference still apply).
 - Remove Auto from the visible Number Format selector and row; resolve the existing internal default to Lakhs (INR) or Millions (other codes). Preserve stored overrides and the v1 record, no migration or clearing. Test the visible choices and grouping with larger explicit fixtures.
 - Same branch and Draft PR #22; no unrelated preview reliability changes or merge.
+
+- Owner follow-up: Currency Position, Decimal Point and Number Format chevrons point toward the navigation direction while closed (right in LTR, left in RTL), and down only while their own Bottom Sheet is active. Use existing activeSheet state and accessibility expanded state; close, successful selection, dismissal and focus loss reset the indicator. Preserve ordinary navigation chevrons, existing sheet behavior and Reduce Motion by adding no animation.
 
 ## Validation and review
 

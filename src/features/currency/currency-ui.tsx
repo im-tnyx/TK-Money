@@ -25,7 +25,7 @@ export function CurrencyRow({ label, value, symbol, subtitle, onPress, disabled 
       </View>
       {value !== undefined && <Text style={[styles.value, fontStyle('400'), { color: colors.textSecondary }]}>{value}</Text>}
       {onPress && <View accessible={false} style={[styles.chevron, { borderColor: colors.textSecondary,
-        transform: [{ rotate: dropdown ? '135deg' : I18nManager.isRTL ? '225deg' : '45deg' }] }]} />}
+        transform: [{ rotate: dropdown && expanded ? '135deg' : I18nManager.isRTL ? '225deg' : '45deg' }] }]} />}
     </>
   );
   return (

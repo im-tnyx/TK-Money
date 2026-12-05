@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+
+const read = (file) => readFileSync(path.join(process.cwd(), 'src/features/currency', file), 'utf8');
+
+test('Currency dropdown chevrons point down only for the expanded row', () => {
+  const row = read('currency-ui.tsx');
+  const settings = read('currency-display-settings.tsx');
+  const controller = read('use-currency-settings.ts');
+  assert.match(row, /rotate: dropdown && expanded \? '135deg' : I18nManager\.isRTL \? '225deg' : '45deg'/);
+  assert.match(row, /accessibilityState=\{\{ disabled, expanded \}\}/);
+  assert.match(settings, /expanded=\{active === key\} dropdown/);
+  assert.match(controller, /active: activeSheet\?\.kind \?\? null/);
+  for (const key of ['position', 'decimals', 'grouping']) {
+    assert.ok(controller.includes("key: '" + key + "'"));
+    assert.ok(controller.includes("open('" + key + "')"));
+  }
+});
+
+test('Both currency detail screens use the shared active dropdown state and reset on close', () => {
+  for (const file of ['main-currency-screen.tsx', 'currency-detail-screen.tsx']) {
+    assert.match(read(file), /<CurrencyDisplaySettings rows=\{rows\} active=\{active\} disabled=\{disabled\}/);
+  }
+  const controller = read('use-currency-settings.ts');
+  const sheet = read('currency-option-sheet.tsx');
+  assert.match(controller, /function dismiss\(\) \{\s*if \(!pending\.current && !isSaving\) \{ setActiveSheet\(null\); setError\(null\); \}/);
+  assert.match(controller, /if \(saved\) \{\s*setActiveSheet\(null\)/);
+  assert.match(controller, /return \(\) => \{ focused\.current = false; setActiveSheet\(null\); setError\(null\); \}/);
+  assert.match(sheet, /onRequestClose=\{onDismiss\}/);
+  assert.match(sheet, /onPress=\{onPressDismiss\}/);
+});
