@@ -12,7 +12,7 @@
 ## Required context
 
 - [Repository instructions](../../../AGENTS.md), [foundation task](2026-11-29-expo-foundation.md), [preview guide](../../../docs/EXPO-PREVIEW.md).
-- [Commit attribution guard](../../tasks/2026-11-28-commit-attribution-guard.md) remains pending activation acceptance.
+- [Commit attribution guard](2026-11-28-commit-attribution-guard.md) remains pending activation acceptance.
 
 ## Scope and decisions
 
