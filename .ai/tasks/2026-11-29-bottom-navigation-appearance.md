@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft PR open, device acceptance pending |
+| Status | PR #6 Ready for review; original navigation design superseded by the App settings hub; device acceptance pending |
 | Objective | Launch into Transactions with a themed four-tab bar and editable appearance |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested implementation on 2026-11-29, then a draft PR and centered top-bar titles on 2026-11-30 |
@@ -14,7 +14,9 @@
 - [Repository instructions](../../AGENTS.md), [foundation boundaries](../../docs/architecture/FOUNDATION.md), and [theme guidance](../../src/shared/theme/README.md).
 - [PR #4](https://github.com/im-tnyx/TK-Money/pull/4) is merged at the base SHA. Main Projects card publication and device acceptance are tracked in the [preview brief](2026-11-29-main-project-card.md).
 
-## Scope and decisions
+## Current behavior and historical scope
+
+The bullets below record the initial implementation. PR #6 is now Ready for review, with More → App settings in the existing nested Stack. App settings has two Appearance cards (Theme/Surface style, Accent color/Font) and one Interaction card (Haptic feedback). Solid and Liquid are the current selectable surface names; the saved Liquid value remains `glass`. Tinted is obsolete. The [App settings brief](2026-12-05-app-settings-navigation.md) owns current navigation validation and device acceptance. Earlier draft, More → Appearance, Solid/Tinted/Glass, and test counts below are historical evidence at their stated revisions.
 
 - Expo Router keeps the in-app splash interval at 1.2 seconds after the theme loads. The splash replaces itself with Transactions and fades in the tab group. Tab changes fade the content without moving the bar. Both fades respect Reduce Motion.
 - The tab group orders Transactions, Stats, Account, and More. Home remains a standalone route for future reuse. Transactions, Stats, and Account show only the top bar and tabs. The shared bottom bar uses the 50 dp theme token plus the device inset.
@@ -25,7 +27,7 @@
 - The shared surface background provides Solid, Tinted, and Glass to both bars and the settings cards. Its card surface can be reused when bottom sheets are implemented. Expo SDK 58's `expo-blur` provides the Glass effect. Glass renders as Solid when the device cannot blur or iOS Reduce Transparency is enabled.
 - Changes cover app routes, settings UI, shared theme and UI, local appearance preferences, the accessibility adapters, the blur dependency, and navigation documentation. Finance, native configuration, and publication behavior are outside this slice.
 
-## Validation and review
+## Initial validation and review (historical)
 
 - Tested the initial draft head `8ee8f917204f47b32cdc544912a1cfa42f8fc273` on Linux x86_64 with Node 24.22.3 and npm 11.19.1. Follow-up validation is recorded on the PR.
 - TypeScript, all four theme tests, route tree and path resolution, Android and iOS Expo bundle exports, relative paths, and whitespace checks passed. Route validation checked the launch target, both layout anchors, More → Appearance, and the retained Home route.
@@ -33,7 +35,7 @@
 - The preview-tooling suite had the same 97 passing cases and 11 failures on both the working tree and the archived base. Affected fixtures require local listeners, child processes, or Git operations restricted in this environment.
 - Codex self-review performed. Independent review unavailable. Android and iOS Expo Go checks are pending because the environment has no connected device or simulator.
 
-## Handoff
+## Initial handoff (historical; superseded)
 
 - Verify per platform that the splash fades into Transactions and stays out of Back history, the tab bar stays visible at 50 dp plus the safe area, and Reduce Motion skips both fades.
 - Verify More → Appearance and Back, each option, relaunch persistence, the System appearance toggle, and write-failure recovery.

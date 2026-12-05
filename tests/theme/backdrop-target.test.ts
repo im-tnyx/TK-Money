@@ -9,4 +9,10 @@ test('blur target cleanup affects only the screen that registered it', () => {
   assert.equal(clearOwnedTarget(more, more), null);
   assert.equal(clearOwnedTarget(settings, more), settings);
   assert.equal(clearOwnedTarget(settings, settings), null);
+
+  // More can take ownership again after returning from App settings.
+  const afterSettingsBlur = clearOwnedTarget(settings, settings);
+  const onMoreReturn = more;
+  assert.equal(afterSettingsBlur, null);
+  assert.equal(clearOwnedTarget(onMoreReturn, settings), more);
 });

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Implemented on PR #6 branch; local validation and code-revision GitHub checks passed, native acceptance pending |
+| Status | Final independent reviewer findings resolved on working tree; local validation passed, final-head GitHub checks and native acceptance pending |
 | Objective | Move the existing More preferences to one dedicated App settings screen without changing their behavior |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested the App settings hub on 2026-12-05 and explicitly chose the existing PR #6 branch after confirming that PR #6 remains open. This supersedes the earlier separate-PR and post-merge sequencing for this focused navigation change. |
@@ -27,6 +27,14 @@
 - Code revision `071d901e3d487a5b57b0220244522aeb9396a06a` passed GitHub `TypeScript and mobile bundles`, `Commit attribution fixture tests`, and trusted `Attribution guard runner`. Both required checks, `Commit attribution guard` and `Attribution guard integrity`, passed on that revision from App ID `5032971`. A canceled earlier runner was superseded by a successful run after the PR description update; it is historical evidence, not a current blocker. Reverify on any subsequent documentation revision.
 - Android/iPhone Expo Go acceptance remains separate: More → App settings → Back and system gesture/hardware Back; tab switching and return; sheet open/dismiss; every preference and relaunch persistence; Light/Dark and Solid/Liquid; safe-area scrolling, elastic gesture, blur target ownership, font retry and haptic recovery. No connected device or simulator was available at preflight.
 - Self-review is not independent approval. Do not merge without separate owner authorization.
+
+## Final independent reviewer remediation (2026-12-05)
+
+- Reviewed clean PR head `7ef26dd86c92835767af2cba6b2cb9fad50790d2` against main `bf83ecf55fde0a587d4a1e7a6895db08d4203d2b`. The PR is open, Ready for review and mergeable; mobile bundle, attribution fixture and both App ID `5032971` checks passed on that reviewed head. The owner requested three P2 navigation fixes without changing the approved UI.
+- The nested More Stack now uses the existing Reduce Motion adapter to select no route animation when enabled and the platform default otherwise. An App settings navigation gate admits one tap/push until More regains focus; it resets if navigation throws. The sheet-before-route and pending-write Back decisions are shared by the top bar and route-removal handler.
+- Focused state tests cover rapid taps, haptic count, return focus, failed navigation retry, Back with an open sheet and pending save, and the Reduce Motion animation choice. Existing route-discovery and backdrop-ownership tests cover the nested tab route and stale target cleanup; native gesture, Modal and transition behavior still need Android/iPhone acceptance.
+- The original [navigation brief](2026-11-29-bottom-navigation-appearance.md) and [More appearance brief](2026-12-02-more-appearance-sheets.md) now label initial Draft, More → Appearance, inline More rows and Tinted/Glass decisions as history. This brief describes current App settings behavior. No tasks are archived before merge.
+- Linux Node 24.22.3: `npm_config_cache=/tmp/tk-money-npm-cache npm ci` installed 558 packages; `npm run typecheck`, `npm run test:theme` (38/38), `npm run preview:test` (109/109), and `EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1 npx expo export --platform android --platform ios` passed on the remediation working tree based on `7ef26dd`. A restricted-network `npm ci` attempt failed registry access, and a network-enabled attempt found the default npm cache read-only; the temporary cache resolved both environment limits. `npx expo install --check` reached the Cloud HTTP proxy but received `Forbidden`; `EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1 npx expo install --check` passed against bundled SDK metadata with its reliability warning. Seven changed Markdown files had 32 valid relative links, and the staged diff passed `git diff --check`. Export is not native-device acceptance.
 
 ## Handoff
 

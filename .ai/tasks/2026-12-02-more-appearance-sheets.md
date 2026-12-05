@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6 Ready for review; reviewer remediation and required checks passed at `bac2dce`; device acceptance pending |
-| Objective | Edit appearance directly from More using one card and individual bottom sheets |
+| Status | Historical More-inline implementation superseded by App settings navigation on PR #6; device acceptance pending |
+| Objective | Record the More appearance and haptic implementation history; current controls live on App settings |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested replacing More → Appearance navigation with options on More and per-option popup/bottom sheet on 2026-12-02 |
 | Branch / base SHA | `feat/bottom-navigation-appearance` / `0728e0cd` (PR #6 head before the More follow-up, rewritten identity) |
@@ -14,7 +14,9 @@
 - [Repository rules](../../AGENTS.md), [navigation brief](2026-11-29-bottom-navigation-appearance.md), [theme guidance](../../src/shared/theme/README.md).
 - Remote main remains the foundation; More exists on PR #6's feature branch. The initial workspace tree was clean at `bf83ecf`.
 
-## Scope and decisions
+## Current behavior and historical scope
+
+The original inline More design below is historical. More is now a one-card App settings hub; the dedicated App settings screen owns the same appearance bottom sheets and haptic control. Theme/Surface style and Accent color/Font occupy separate Appearance cards. Solid and Liquid are the two current surface choices (`glass` remains the stored Liquid value). The [App settings brief](2026-12-05-app-settings-navigation.md) records current navigation work. Older validation counts, draft status and device observations below apply only to their stated revisions.
 
 - More has one Appearance card with Theme, Surface style, and Accent color rows, each showing the current saved value.
 - Each row opens its own modal bottom sheet using the existing selectors, semantic colors, surface renderer, storage and retry behavior.
@@ -22,14 +24,14 @@
 - Allowed paths: settings feature, More routes, relevant README/architecture/theme guidance and this task/current pointer. Preserve other screens, financial contracts, preference keys and dependencies.
 - Acceptance: no push to another settings screen, all existing choices available, saved values reflected on More, independent preference persistence and error recovery retained.
 
-## Validation and review
+## Initial validation and review (historical)
 
 - Linux Node 24.22.3/npm 11.19.1, uncommitted working tree based on `616c9b608f328d589cdaf44f4c932d8bbdd03ca8`: TypeScript, all 8 theme tests, Android/iOS Expo exports, documentation links and whitespace checks passed. Offline Expo SDK dependency check passed against bundled metadata (online catalog not checked).
 - The `tsx` CLI test command hit the environment IPC restriction; the same tests passed using `node --import tsx --test --test-isolation=none tests/theme/*.test.ts`.
 - Temporary mocked component interactions passed: 3 Theme/3 Surface/5 Accent choices at the initial implementation stage, row-specific sheets, selection and saved summary, failed write/retry, Android Back dismissal, saving lock and Reduce Motion. These checks do not verify native rendering. Export output is `/tmp/tk-money-more-export`.
 - Self-review completed; independent review unavailable. Android/iOS device checks remain pending (no connected device).
 
-## Handoff
+## Initial handoff (historical; superseded)
 
 Codex owns this follow-up. Verify PR #6 checks and both platforms' sheet layout, dismissal, live theme/surface changes, persistence and save-error retry before acceptance. Merge authorization is not granted.
 

@@ -11,6 +11,7 @@ import type { PreferenceGroupName } from './appearance-options';
 import { AppearanceSheet } from './appearance-sheet';
 import { FontStatusNotice } from './font-status-notice';
 import { SettingsScaffold } from './settings-scaffold';
+import { settingsBackAction } from './settings-navigation';
 
 export function AppSettingsScreen() {
   const router = useRouter();
@@ -32,16 +33,14 @@ export function AppSettingsScreen() {
   }
 
   usePreventRemove(activeGroup !== null, () => {
-    if (!isSaving) setActiveGroup(null);
+    if (settingsBackAction(activeGroup, isSaving) === 'dismiss') setActiveGroup(null);
   });
   useFocusEffect(useCallback(() => () => setActiveGroup(null), []));
 
   function goBack() {
-    if (activeGroup !== null) {
-      if (!isSaving) setActiveGroup(null);
-      return;
-    }
-    router.back();
+    const action = settingsBackAction(activeGroup, isSaving);
+    if (action === 'dismiss') setActiveGroup(null);
+    if (action === 'navigate') router.back();
   }
 
   const options: { group: PreferenceGroupName; title: string; value: string }[] = [
