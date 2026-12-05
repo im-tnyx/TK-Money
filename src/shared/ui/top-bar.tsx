@@ -7,12 +7,20 @@ import { useAppTheme } from '../theme/theme-provider';
 import { topBar, typographyTokens } from '../theme/tokens';
 import { SurfaceBackground } from './surface-background';
 
+export type TopBarAction = {
+  label: string;
+  accessibilityLabel?: string;
+  disabled?: boolean;
+  onPress: () => void;
+};
+
 type TopBarProps = {
   title: string;
   onBack?: () => void;
+  rightAction?: TopBarAction;
 };
 
-export function TopBar({ title, onBack }: TopBarProps) {
+export function TopBar({ title, onBack, rightAction }: TopBarProps) {
   const { colors, fontStyle } = useAppTheme();
   const { tap } = useHapticFeedback();
 
@@ -20,13 +28,13 @@ export function TopBar({ title, onBack }: TopBarProps) {
     <SafeAreaView edges={['top', 'left', 'right']}>
       <SurfaceBackground variant="bar" borderEdge="bottom" />
       <View style={styles.bar}>
-        <View style={styles.side}>
+        <View style={[styles.side, rightAction && styles.sideWithAction]}>
           {onBack && (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Go back"
               onPress={() => { tap(); onBack(); }}
-              style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.backButton, rightAction && styles.backButtonWithAction, pressed && styles.pressed]}
             >
               <View
                 style={[
@@ -56,7 +64,21 @@ export function TopBar({ title, onBack }: TopBarProps) {
         >
           {title}
         </Text>
-        <View style={styles.side} />
+        <View style={[styles.side, rightAction && styles.sideWithAction]}>
+          {rightAction && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={rightAction.accessibilityLabel ?? rightAction.label}
+              accessibilityState={{ disabled: rightAction.disabled ?? false }}
+              disabled={rightAction.disabled}
+              onPress={() => { tap(); rightAction.onPress(); }}
+              style={({ pressed }) => [styles.rightButton, (pressed || rightAction.disabled) && styles.pressed]}
+            >
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
+                style={[typographyTokens.button, fontStyle('600'), { color: colors.accent }]}>{rightAction.label}</Text>
+            </Pressable>
+          )}
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -71,6 +93,9 @@ const styles = StyleSheet.create({
     ...typographyTokens.screenTitle(Platform.OS === 'ios' ? 'ios' : 'android'),
   },
   backButton: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  sideWithAction: { width: 88 },
+  backButtonWithAction: { width: topBar.backButtonSize + topBar.sidePadding * 2, flex: 0, height: '100%' },
+  rightButton: { flex: 1, justifyContent: 'center', alignItems: 'flex-end', paddingEnd: topBar.sidePadding },
   iconCircle: {
     width: topBar.backButtonSize,
     height: topBar.backButtonSize,

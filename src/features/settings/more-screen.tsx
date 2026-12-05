@@ -4,10 +4,11 @@ import { useAppTheme } from '../../shared/theme/theme-provider';
 import { layout, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { SettingsIcon } from '../../shared/ui/settings-icon';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
+import { CurrencyCard, CurrencyHeading, CurrencyRow } from '../currency/currency-ui';
 import { SettingsScaffold } from './settings-scaffold';
 import type { useMoreScreen } from './use-more-screen';
 
-export function MoreScreen({ onOpenSettings }: ReturnType<typeof useMoreScreen>) {
+export function MoreScreen({ onOpenSettings, onOpenMainCurrency, onOpenSubCurrency, mainCurrencyValue, subCurrencyValue }: ReturnType<typeof useMoreScreen>) {
   const { colors, fontStyle } = useAppTheme();
 
   return (
@@ -26,6 +27,11 @@ export function MoreScreen({ onOpenSettings }: ReturnType<typeof useMoreScreen>)
           <View style={[styles.chevron, { borderColor: colors.textSecondary }]} />
         </Pressable>
       </View>
+      <CurrencyHeading>Currency</CurrencyHeading>
+      <CurrencyCard>
+        <CurrencyRow label="Main Currency" value={mainCurrencyValue} onPress={onOpenMainCurrency} />
+        <CurrencyRow label="Sub Currency" value={subCurrencyValue} onPress={onOpenSubCurrency} separator />
+      </CurrencyCard>
     </SettingsScaffold>
   );
 }

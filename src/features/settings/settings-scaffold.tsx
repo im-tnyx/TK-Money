@@ -5,13 +5,14 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { bottomNavigation, layout, topBar } from '../../shared/theme/tokens';
-import { TopBar } from '../../shared/ui/top-bar';
+import { TopBar, type TopBarAction } from '../../shared/ui/top-bar';
 import { useSettingsScaffold } from './use-settings-scaffold';
 
-export function SettingsScaffold({ title, onBack, overlay, children }: PropsWithChildren<{
+export function SettingsScaffold({ title, onBack, overlay, rightAction, children }: PropsWithChildren<{
   title: string;
   onBack?: () => void;
   overlay?: ReactNode;
+  rightAction?: TopBarAction;
 }>) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -45,7 +46,7 @@ export function SettingsScaffold({ title, onBack, overlay, children }: PropsWith
           </Animated.View>
         </ScrollView>
       </ScrollBackdrop>
-      <View style={styles.topBar}><TopBar title={title} onBack={onBack} /></View>
+      <View style={styles.topBar}><TopBar title={title} onBack={onBack} rightAction={rightAction} /></View>
       {overlay}
     </SafeAreaView>
   );
