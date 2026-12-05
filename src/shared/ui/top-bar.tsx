@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     ...typographyTokens.screenTitle(Platform.OS === 'ios' ? 'ios' : 'android'),
   },
   backButton: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  sideWithAction: { width: 88 },
+  sideWithAction: { width: topBar.textActionSideWidth },
   backButtonWithAction: { width: topBar.backButtonSize + topBar.sidePadding * 2, flex: 0, height: '100%' },
   rightButton: { flex: 1, justifyContent: 'center', alignItems: 'flex-end', paddingEnd: topBar.sidePadding },
   textPill: {

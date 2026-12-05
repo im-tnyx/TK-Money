@@ -1,7 +1,8 @@
 /** Display catalog only. Financial posting currencies require a separate domain contract. */
+const USD_REFERENCE_SYMBOL = 'US$';
 export const CURRENCY_CATALOG = [
   { code: 'INR', name: 'Indian Rupee', symbol: '₹', summaryLabel: 'Rupee ₹', minorDigits: 2 },
-  { code: 'USD', name: 'US Dollar', symbol: '$', summaryLabel: 'US$', minorDigits: 2 },
+  { code: 'USD', name: 'US Dollar', symbol: '$', referenceSymbol: USD_REFERENCE_SYMBOL, summaryLabel: USD_REFERENCE_SYMBOL, minorDigits: 2 },
   { code: 'EUR', name: 'Euro', symbol: '€', summaryLabel: 'Euro €', minorDigits: 2 },
   { code: 'GBP', name: 'British Pound', symbol: '£', summaryLabel: 'Pound £', minorDigits: 2 },
 ] as const;
@@ -14,6 +15,12 @@ export function currencyInfo(code: CurrencyCode) {
   const info = CURRENCY_CATALOG.find((item) => item.code === code);
   if (!info) throw new Error('Unsupported display currency');
   return info;
+}
+
+/** Identity label for reference lists; amount formatting keeps the catalog's original symbol. */
+export function currencyReferenceSymbol(code: CurrencyCode): string {
+  const info = currencyInfo(code);
+  return 'referenceSymbol' in info ? info.referenceSymbol : info.symbol;
 }
 
 /** Compact currency identities in saved order, independent of amount formatting. */

@@ -99,14 +99,27 @@ test('Currency sheets use immediate onPress activation and retain a visibility-c
 
 test('Only currency screens opt into the larger Android elastic drag capture distance', () => {
   for (const file of ['main-currency-screen.tsx', 'sub-currency-screen.tsx', 'currency-detail-screen.tsx']) {
-    assert.match(read(file), /<SettingsScaffold[^>]*elasticPullCaptureDistance=\{16\}/);
+    assert.match(read(file), /<SettingsScaffold[^>]*elasticPullCaptureDistance=\{SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE\.currency\}/);
   }
   const settings = (file) => readFileSync(path.join(process.cwd(), 'src/features/settings', file), 'utf8');
   assert.match(settings('settings-scaffold.tsx'), /useSettingsScaffold\(elasticPullCaptureDistance\)/);
-  assert.match(settings('use-settings-scaffold.ts'), /useSettingsScaffold\(elasticPullCaptureDistance = 8\)/);
+  assert.match(settings('use-settings-scaffold.ts'), /useSettingsScaffold\(elasticPullCaptureDistance: number = SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE\.standard\)/);
   assert.match(settings('use-settings-scaffold.ts'), /captureDistance: elasticPullCaptureDistance/);
-  assert.match(settings('android-elastic-pull.ts'), /captureDistance = 8/);
+  assert.match(settings('android-elastic-pull.ts'), /captureDistance = SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE\.standard/);
   assert.match(settings('android-elastic-pull.ts'), /platform === 'android' && !reduceMotion && getScrollOffset\(\) <= 0\s*&& dy > captureDistance && dy > Math\.abs\(dx\) \* 1\.5/);
   assert.doesNotMatch(settings('more-screen.tsx'), /elasticPullCaptureDistance/);
   assert.doesNotMatch(settings('app-settings-screen.tsx'), /elasticPullCaptureDistance/);
+});
+
+test('Currency Add uses the shared eligibility rule for both availability and picker options', () => {
+  const controller = read('use-currency-settings.ts');
+  const screen = read('sub-currency-screen.tsx');
+  const list = read('use-sub-currency.ts');
+  assert.match(controller, /const availableSubCurrencies = getAvailableSubCurrencies\(preferences\)/);
+  assert.match(controller, /const canAdd = !disabled && availableSubCurrencies\.length > 0/);
+  assert.match(controller, /options = availableSubCurrencies\.map\(/);
+  assert.doesNotMatch(controller, /preferences\.subCodes\.length\s*<\s*\d/);
+  assert.doesNotMatch(screen, /MAX_SUB_CURRENCIES|getAvailableSubCurrencies|subCurrencies\.length\s*>=?\s*[1-9]/);
+  assert.match(screen, /disabled: !canAdd/);
+  assert.match(list, /currencyReferenceSymbol\(item\.code\)/);
 });

@@ -2,13 +2,13 @@
 
 | Field | Value |
 | --- | --- |
-| Status | In progress — owner-requested Currency UI refinements; exact-head revalidation pending |
+| Status | In progress — owner-approved architecture hardening; exact-head revalidation pending |
 | Objective | Offline display preferences and three currency settings routes; optional network reference quotes in the saved Sub list and detail, without ledger conversion |
 | Implementation owner | ChatGPT (GitHub connector session; Codex Cloud execution not available in this session) |
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner instruction, 2026-12-05: implement Currency Settings from current main, create task and scoped branch, stop at Draft PR; no merge. Follow-up screenshot and owner reply Yes on 2026-12-05 interpreted as approval for actual public reference-rate preview in Sub Currency Detail only. |
 | Branch / base SHA | `feat/currency-settings` / `d913fd0a07476af38700cc7f7dafe1dee9e8002e` |
-| Last implementation commit | `08e6699a38f80935e8c516c7b762ac53d0516c07` (Number Format examples); tap and sheet responsiveness follow-up is in the subsequent commit |
+| Last implementation commit | `deebc4cb317a611cfee63d1197520041ba9b018e` (sheet responsiveness); architecture hardening is in the subsequent commit |
 | PR | [Draft PR #22](https://github.com/im-tnyx/TK-Money/pull/22) |
 | Tracking Issue / Project item | [#21](https://github.com/im-tnyx/TK-Money/issues/21); Project item URL not observable |
 | Project status / metadata | In Progress per recorded owner-authorized reconciliation on PR #22; current live board read unavailable, no other metadata inferred |
@@ -23,7 +23,7 @@
 
 ## Scope and decisions
 
-- Allowed changes: this brief and primary pointer, currency preference modules in `src/shared/currency/` and `src/data/preferences/`, public quote adapter in `src/data/market/`, `src/features/currency/`, More integration and nested routes, root provider composition, optional TopBar/SettingsScaffold action, focused tests under existing test directories, and relevant architecture/shared documentation. No protected guard paths, workflows, unrelated settings, dependencies or branches.
+- Allowed changes: this brief and primary pointer, currency preference modules in `src/shared/currency/` and `src/data/preferences/`, public quote adapter in `src/data/market/`, `src/features/currency/`, More integration and nested routes, root provider composition, optional TopBar/SettingsScaffold action, existing shared Currency/More layout and interaction constants, focused tests under existing test directories, and relevant architecture/shared documentation. No protected guard paths, workflows, unrelated settings, dependencies or branches.
 - Exactly one Main (default INR); four selectable codes INR/USD/EUR/GBP, each 2 minor digits; ordered, distinct optional Subs (maximum 3, initially empty). Central catalog and limit. Explicit confirmation before promoting a saved Sub; cancel is no-op, committed state retained on write failure; preserve unrelated Subs. Main change resets grouping to Auto, preserves position/precision. Old Main is not automatically added as Sub.
 - Local version 1 record, validated at read/write boundary; safe default on malformed data, distinguish read failure, no destructive recovery on read; serial commits from current state. Currency provider independent of Theme. Display precision only, never stored money precision. No finance-domain changes.
 - Main/Sub/detail routes inside More Stack. Two grouped inset More rows, synthetic amount previews, reusable dropdown (Front/End/None), decimal options 0/1/2/3 with currency default, visible grouping Lakhs/Millions/None; internal Auto remains a compatible default/reset sentinel only. Selector excludes duplicates, disables Add at limit, confirms removal; invalid or unsaved route safe. Only the later owner-approved Sub list and detail reference previews are in scope; no financial conversion or rate card.
@@ -74,6 +74,14 @@
 - Keep the Currency Modal component rendered and drive visible from the active sheet. Retain the last presentation descriptor during close to avoid removing the content before the native transition; disable hidden/saving controls. Guard opening while a sheet is already active, publish the open state before optional haptic feedback, preserve native close/back and Reduce Motion, retain current fade transition and add Done pressed feedback. No changes to app-wide haptic strength, colors, layouts, currency data, network, storage or dependencies.
 - Validate the larger Android drag threshold with deterministic tests while preserving existing tests of the 8 dp default. Source regressions cover immediate press activation, visibility, hidden controls, navigation guard, dismissal and scope. On actual Android/iOS, verify one-tap open on all three display rows, Change/Add/Delete, repeat open/dismiss, scroll-versus-tap, haptics on/off, Solid/Liquid and Reduce Motion. The selected 16 dp threshold is a scoped engineering mitigation and must be checked on device; no claim that intermittent touches are resolved until reproduced and verified.
 
+## Owner follow-up — Architecture hardening
+
+- Owner confirmed the existing catalog (INR, USD, EUR, GBP), exactly one Main and at most three distinct optional Subs. No expansion to five Subs.
+- One pure getAvailableSubCurrencies rule drives Add availability, picker options and mutation eligibility. Exclude Main and saved Subs; return no options at the configured cap. Existing record validation, single-flight writes and expected-snapshot guards remain. Removing a Sub restores eligibility.
+- Derive display option value types and runtime validation from shared position, decimal and grouping definitions; retain internal currency/auto sentinels. Resolve reference symbols through the catalog without changing amount symbols.
+- Consolidate existing 8/16 dp gesture thresholds, TopBar 88 dp action width and repeated More/Currency row metrics into named settings/theme configuration without changing rendered values. Keep screens presentation-only; no new dependency, network behavior, storage schema, finance-domain or workflow changes.
+- Deterministic tests cover every supported Main, exhaustion, duplicate/Main rejection, removal/re-add, rapid/stale duplicate replay, option validation, symbols and named geometry. Source tests enforce shared eligibility and configuration usage.
+
 ## Validation and review
 
 - Required: deterministic catalog, formatting, collision/cancel, validation, independent Sub preferences, storage failure and concurrency, detail routes and navigation tests. Integrate with existing test scripts. Existing typecheck, theme, preview/governance, Expo dependency check and Android/iOS bundle CI; exact-head attribution and integrity checks from App 5032971.
@@ -102,3 +110,5 @@
 - Prior head `1d5b447226b6d0a41dc1982cc5a0d2039f2af109`: exact-head TypeScript/mobile bundles, attribution runner/fixtures and both required App 5032971 checks completed successfully. Codespaces/EAS preview skipped. New formatting-label tests and device layout verification remain pending on the new head. GitHub-only connector; no local working tree or Codex shell. Live Project board reconciliation unavailable; no Project field mutation.
 
 - Prior head `08e6699a38f80935e8c516c7b762ac53d0516c07`: TypeScript/mobile bundles, attribution runner/fixtures and both required App 5032971 checks observed successful. Codespaces preview skipped. New exact-head checks and actual device touch reproduction/acceptance remain pending. GitHub-only connector; no local working tree/Codex shell or live Project board access; no Project field mutation.
+
+- Architecture audit of prior HEAD `deebc4cb317a611cfee63d1197520041ba9b018e`: read-only source review found no direct screen storage, fetch, finance calculation or navigation workflow. [Mobile job](https://github.com/im-tnyx/TK-Money/actions/runs/47554410293/job/145781232118) confirms Expo dependency, TypeScript, theme, preview (including dumb-screen boundary), Android and iOS checks passed. Both App 5032971 checks and attribution runner/fixtures passed. Preview jobs skipped. Active rulesets 28285552 and 28328823 remain unchanged. Fresh HEAD needs fresh checks; actual device/API/restart and independent review remain pending. GitHub-only connector; no local working tree or shell. Project #3 current live read remains PENDING_SYNC; prior In Progress verification retained, no Project field mutation or merge.

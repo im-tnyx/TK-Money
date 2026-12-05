@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect, usePreventRemove, useRouter } from 'expo-router';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
-import { CURRENCY_CATALOG, currencyInfo, MAX_SUB_CURRENCIES, type CurrencyCode } from '../../shared/currency/currency-catalog';
+import { CURRENCY_CATALOG, currencyInfo, type CurrencyCode } from '../../shared/currency/currency-catalog';
 import { formatCurrencyPreview } from '../../shared/currency/currency-formatter';
-import { NUMBER_FORMAT_OPTIONS, resolveNumberGrouping, savedSubCode, subCurrencyDisplay, type CurrencyAction, type CurrencyDisplayPreferences, type CurrencyPreferences } from '../../shared/currency/currency-preference';
+import { CURRENCY_POSITION_OPTIONS as positions, DECIMAL_POINT_OPTIONS as decimals, NUMBER_FORMAT_OPTIONS as groupings, getAvailableSubCurrencies, resolveNumberGrouping, savedSubCode, subCurrencyDisplay, type CurrencyAction, type CurrencyDisplayPreferences, type CurrencyPreferences } from '../../shared/currency/currency-preference';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { createSettingsNavigationGate } from '../settings/settings-navigation';
 import type { CurrencyDisplayRow } from './currency-display-settings';
@@ -12,9 +12,6 @@ import type { CurrencySheetOption, CurrencySheetProps } from './currency-option-
 type Mode = 'main' | 'sub' | 'detail';
 type Picker = 'change' | 'add' | 'position' | 'decimals' | 'grouping';
 type Sheet = { kind: Picker } | { kind: 'confirm-main' | 'confirm-remove'; code: CurrencyCode; expected: CurrencyPreferences };
-const positions = [{ value: 'front', label: 'Front' }, { value: 'end', label: 'End' }, { value: 'none', label: 'None' }] as const;
-const decimals = [{ value: 0, label: 'None' }, { value: 1, label: '0.0' }, { value: 2, label: '0.00' }, { value: 3, label: '0.000' }] as const;
-const groupings = NUMBER_FORMAT_OPTIONS;
 
 export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
   const router = useRouter();
@@ -38,7 +35,8 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
   const code = mode === 'main' ? preferences.mainCode : mode === 'detail' ? detailCode : null;
   const display = code ? (mode === 'main' ? preferences.mainDisplay : subCurrencyDisplay(preferences, code)) : null;
   const disabled = !isReady || hasReadError || isSaving;
-  const canAdd = !disabled && preferences.subCodes.length < MAX_SUB_CURRENCIES;
+  const availableSubCurrencies = getAvailableSubCurrencies(preferences);
+  const canAdd = !disabled && availableSubCurrencies.length > 0;
   const goBackRoute = useCallback(() => {
     if (router.canGoBack()) router.back();
     else router.replace(mode === 'detail' ? '/(tabs)/more/currency-sub' : '/(tabs)/more');
@@ -125,7 +123,7 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
       options = CURRENCY_CATALOG.map((item) => ({ key: item.code, label: item.code + ' · ' + item.name, selected: item.code === preferences.mainCode, onPress: () => chooseMain(item.code) }));
     } else if (kind === 'add') {
       title = 'Add Sub Currency';
-      options = CURRENCY_CATALOG.filter((item) => item.code !== preferences.mainCode && !preferences.subCodes.includes(item.code)).map((item) => ({
+      options = availableSubCurrencies.map((item) => ({
         key: item.code, label: item.code + ' · ' + item.name, selected: false, onPress: () => { tap(); void save({ type: 'add', code: item.code }); },
       }));
     } else if (kind === 'position' && display) {

@@ -1,7 +1,7 @@
 import type { PropsWithChildren } from 'react';
 import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { layout, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { layout, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 
 export function CurrencyCard({ children }: PropsWithChildren) {
@@ -90,10 +90,10 @@ export function CurrencyStatus({ isReady, isSaving, hasReadError, hasSaveError, 
 const styles = StyleSheet.create({
   card: { borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
   heading: { ...typographyTokens.sectionHeading, paddingHorizontal: 4 },
-  row: { minHeight: 56, paddingVertical: 14, paddingHorizontal: layout.cardHorizontalPadding, flexDirection: 'row', alignItems: 'center', columnGap: 12 },
-  compactRow: { paddingVertical: 10 },
-  labelGroup: { flex: 1, gap: 3 },
-  compactLabelGroup: { gap: 2 },
+  row: { minHeight: settingsRow.minHeight, paddingVertical: settingsRow.paddingVertical, paddingHorizontal: layout.cardHorizontalPadding, flexDirection: 'row', alignItems: 'center', columnGap: settingsRow.columnGap },
+  compactRow: { paddingVertical: settingsRow.compactPaddingVertical },
+  labelGroup: { flex: 1, gap: settingsRow.labelGap },
+  compactLabelGroup: { gap: settingsRow.compactLabelGap },
   label: { ...typographyTokens.bodyEmphasis },
   value: { flexShrink: 1, ...typographyTokens.secondary },
   symbol: { ...typographyTokens.financialAmount, minWidth: 22, textAlign: 'center' },

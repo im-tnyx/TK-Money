@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
+import { SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE } from '../settings/android-elastic-pull';
 import { SettingsScaffold } from '../settings/settings-scaffold';
 import { CurrencyCard, CurrencyHeading, CurrencyMessage, CurrencyRow, CurrencyStatus } from './currency-ui';
 import type { useSubCurrency } from './use-sub-currency';
 
 export function SubCurrencyScreen({ title, goBack, onAdd, canAdd, isReady, disabled, status, currentMain, subCurrencies, hasReferenceRates, overlay }: ReturnType<typeof useSubCurrency>['screenProps'] & { overlay: ReactNode }) {
-  return <SettingsScaffold title={title} onBack={goBack} overlay={overlay} elasticPullCaptureDistance={16}
+  return <SettingsScaffold title={title} onBack={goBack} overlay={overlay} elasticPullCaptureDistance={SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE.currency}
     rightAction={{ label: '+', icon: 'add', accessibilityLabel: 'Add Sub Currency', disabled: !canAdd, onPress: onAdd }}>
     {isReady && <>
       <CurrencyHeading>Main Currency</CurrencyHeading>

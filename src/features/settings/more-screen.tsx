@@ -1,7 +1,7 @@
 import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { layout, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { layout, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { SettingsIcon } from '../../shared/ui/settings-icon';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { CurrencyCard, CurrencyHeading, CurrencyRow } from '../currency/currency-ui';
@@ -39,7 +39,7 @@ export function MoreScreen({ onOpenSettings, onOpenMainCurrency, onOpenSubCurren
 
 const styles = StyleSheet.create({
   card: { borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', columnGap: 12, minHeight: 56, paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', columnGap: settingsRow.columnGap, minHeight: settingsRow.minHeight, paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: settingsRow.paddingVertical },
   pressed: { opacity: 0.75 },
   label: { flex: 1, ...typographyTokens.bodyEmphasis },
   chevron: {

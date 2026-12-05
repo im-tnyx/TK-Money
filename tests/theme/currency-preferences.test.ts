@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CURRENCY_CATALOG, formatSubCurrencySummary, isCurrencyCode, MAX_SUB_CURRENCIES } from '../../src/shared/currency/currency-catalog';
-import { applyCurrencyAction, defaultCurrencyPreferences, DEFAULT_CURRENCY_DISPLAY, isCurrencyPreferences, NUMBER_FORMAT_OPTIONS, parseCurrencyPreferences, resolveNumberGrouping, savedSubCode, subCurrencyDisplay } from '../../src/shared/currency/currency-preference';
+import { CURRENCY_CATALOG, currencyInfo, currencyReferenceSymbol, formatSubCurrencySummary, isCurrencyCode, MAX_SUB_CURRENCIES } from '../../src/shared/currency/currency-catalog';
+import { applyCurrencyAction, CURRENCY_POSITION_OPTIONS, DECIMAL_POINT_OPTIONS, defaultCurrencyPreferences, DEFAULT_CURRENCY_DISPLAY, getAvailableSubCurrencies, isDisplayPreferences, isCurrencyPreferences, NUMBER_FORMAT_OPTIONS, parseCurrencyPreferences, resolveNumberGrouping, savedSubCode, subCurrencyDisplay } from '../../src/shared/currency/currency-preference';
 import { formatCurrencyPreview } from '../../src/shared/currency/currency-formatter';
 import { createCurrencyController } from '../../src/shared/currency/currency-controller';
 
@@ -176,4 +176,78 @@ test('Number Format examples use a common whole-number reference for all support
     assert.deepEqual(labels, ['Lakhs (10,00,000)', 'Millions (1,000,000)', 'None (1000000)']);
     assert.deepEqual(NUMBER_FORMAT_OPTIONS.map(({ label }) => label), ['Lakhs', 'Millions', 'None']);
   }
+});
+
+test('Sub Currency eligibility excludes Main and saved codes for every supported Main, and restores removed slots', () => {
+  for (const { code: main } of CURRENCY_CATALOG) {
+    let current = applyCurrencyAction(defaultCurrencyPreferences(), { type: 'main', code: main });
+    const available = () => getAvailableSubCurrencies(current).map(({ code }) => code);
+    const expected = CURRENCY_CATALOG.filter(({ code }) => code !== main).map(({ code }) => code);
+    assert.deepEqual(available(), expected);
+    assert.throws(() => applyCurrencyAction(current, { type: 'add', code: main }));
+    for (const code of expected) {
+      current = applyCurrencyAction(current, { type: 'add', code });
+      assert.ok(!available().includes(code));
+      assert.throws(() => applyCurrencyAction(current, { type: 'add', code }));
+      assert.equal(new Set(current.subCodes).size, current.subCodes.length);
+      assert.equal(isCurrencyPreferences(current), true);
+    }
+    assert.equal(current.subCodes.length, MAX_SUB_CURRENCIES);
+    assert.deepEqual(available(), []);
+    for (const { code } of CURRENCY_CATALOG) assert.throws(() => applyCurrencyAction(current, { type: 'add', code }));
+    const removed = expected[0]!;
+    current = applyCurrencyAction(current, { type: 'remove', code: removed, confirmed: true });
+    assert.deepEqual(available(), [removed]);
+    current = applyCurrencyAction(current, { type: 'add', code: removed });
+    assert.deepEqual(current.subCodes, [...expected.slice(1), removed]);
+    assert.deepEqual(available(), []);
+  }
+});
+
+test('rapid duplicate add and stale replay never write a second copy', async () => {
+  let writes = 0;
+  let release!: () => void;
+  let raw: string | null = null;
+  const controller = createCurrencyController({
+    read: async () => raw,
+    write: async (next) => {
+      writes += 1;
+      await new Promise<void>((resolve) => { release = resolve; });
+      raw = JSON.stringify(next);
+    },
+  });
+  await controller.hydrate();
+  const before = controller.getSnapshot().preferences;
+  const action = { type: 'add', code: 'USD' } as const;
+  const first = controller.commit(action, before);
+  assert.equal(await controller.commit(action, before), false);
+  release();
+  assert.equal(await first, true);
+  assert.equal(await controller.commit(action, before), false);
+  const after = controller.getSnapshot().preferences;
+  await assert.rejects(controller.commit(action, after));
+  assert.equal(writes, 1);
+  assert.deepEqual(after.subCodes, ['USD']);
+  assert.equal(controller.getSnapshot().preferences, after);
+  assert.equal(isCurrencyPreferences(JSON.parse(raw!)), true);
+});
+
+test('display choices are the validation source and catalog reference symbols do not change amount symbols', () => {
+  for (const { value } of CURRENCY_POSITION_OPTIONS) {
+    assert.equal(isDisplayPreferences({ ...DEFAULT_CURRENCY_DISPLAY, position: value }), true);
+  }
+  for (const { value } of DECIMAL_POINT_OPTIONS) {
+    assert.equal(isDisplayPreferences({ ...DEFAULT_CURRENCY_DISPLAY, decimalDigits: value }), true);
+  }
+  for (const { value } of NUMBER_FORMAT_OPTIONS) {
+    assert.equal(isDisplayPreferences({ ...DEFAULT_CURRENCY_DISPLAY, grouping: value }), true);
+  }
+  assert.equal(isDisplayPreferences({ ...DEFAULT_CURRENCY_DISPLAY, position: 'middle' }), false);
+  assert.equal(isDisplayPreferences({ ...DEFAULT_CURRENCY_DISPLAY, decimalDigits: 4 }), false);
+  assert.equal(isDisplayPreferences({ ...DEFAULT_CURRENCY_DISPLAY, grouping: 'custom' }), false);
+  assert.equal(currencyReferenceSymbol('USD'), 'US$');
+  assert.equal(currencyInfo('USD').symbol, '$');
+  assert.equal(currencyReferenceSymbol('EUR'), '€');
+  assert.equal(currencyReferenceSymbol('GBP'), '£');
+  assert.equal(currencyReferenceSymbol('INR'), '₹');
 });

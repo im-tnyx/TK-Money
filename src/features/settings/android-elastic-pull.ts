@@ -1,3 +1,6 @@
+/** Interaction distances in dp; unrelated settings retain their established default. */
+export const SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE = { standard: 8, currency: 16 } as const;
+
 type ElasticPullDependencies = {
   platform: string;
   reduceMotion: boolean;
@@ -9,7 +12,7 @@ type ElasticPullDependencies = {
 };
 
 export function createAndroidElasticPull({
-  platform, reduceMotion, captureDistance = 8, getScrollOffset, setOffset, stopAnimation, resetAnimation,
+  platform, reduceMotion, captureDistance = SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE.standard, getScrollOffset, setOffset, stopAnimation, resetAnimation,
 }: ElasticPullDependencies) {
   return {
     shouldCapture(dx: number, dy: number) {

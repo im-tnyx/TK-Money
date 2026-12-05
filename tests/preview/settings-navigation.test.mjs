@@ -70,10 +70,10 @@ test('Only Sub Currency list cards use compact rows without reducing the shared 
   const more = readFileSync(path.join(root, 'src/features/settings/more-screen.tsx'), 'utf8');
   const display = readFileSync(path.join(root, 'src/features/currency/currency-display-settings.tsx'), 'utf8');
   assert.match(ui, /compact = false/);
-  assert.match(ui, /row: \{ minHeight: 56, paddingVertical: 14, paddingHorizontal: layout\.cardHorizontalPadding/);
-  assert.match(ui, /compactRow: \{ paddingVertical: 10 \}/);
-  assert.match(ui, /labelGroup: \{ flex: 1, gap: 3 \}/);
-  assert.match(ui, /compactLabelGroup: \{ gap: 2 \}/);
+  assert.match(ui, /row: \{ minHeight: settingsRow\.minHeight, paddingVertical: settingsRow\.paddingVertical, paddingHorizontal: layout\.cardHorizontalPadding/);
+  assert.match(ui, /compactRow: \{ paddingVertical: settingsRow\.compactPaddingVertical \}/);
+  assert.match(ui, /labelGroup: \{ flex: 1, gap: settingsRow\.labelGap \}/);
+  assert.match(ui, /compactLabelGroup: \{ gap: settingsRow\.compactLabelGap \}/);
   assert.match(ui, /card: \{ borderRadius: surfaceShape\.cornerRadius/);
   assert.match(ui, /<View style=\{\[styles\.labelGroup, compact && styles\.compactLabelGroup\]\}>/);
   assert.equal((ui.match(/styles\.row, compact && styles\.compactRow/g) ?? []).length, 2);
@@ -81,4 +81,17 @@ test('Only Sub Currency list cards use compact rows without reducing the shared 
   assert.match(sub, /financialLabel compact onPress=\{onPress\}/);
   assert.doesNotMatch(more, /<CurrencyRow[^>]*\bcompact\b/);
   assert.doesNotMatch(display, /<CurrencyRow[^>]*\bcompact\b/);
+});
+
+test('More and Currency rows consume named settings layout tokens; TopBar consumes the action-width token', () => {
+  const root = process.cwd();
+  const get = (file) => readFileSync(path.join(root, file), 'utf8');
+  const more = get('src/features/settings/more-screen.tsx');
+  const sheet = get('src/features/currency/currency-option-sheet.tsx');
+  const bar = get('src/shared/ui/top-bar.tsx');
+  assert.match(more, /minHeight: settingsRow\.minHeight/);
+  assert.match(more, /paddingVertical: settingsRow\.paddingVertical/);
+  assert.match(sheet, /minHeight: settingsRow\.minHeight/);
+  assert.match(sheet, /paddingVertical: settingsRow\.selectionPaddingVertical/);
+  assert.match(bar, /sideWithAction: \{ width: topBar\.textActionSideWidth \}/);
 });

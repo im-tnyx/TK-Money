@@ -5,9 +5,9 @@ import { Animated, PanResponder, Platform, View, type NativeScrollEvent, type Na
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { useBackdropTarget } from '../../shared/ui/backdrop-target';
-import { createAndroidElasticPull } from './android-elastic-pull';
+import { createAndroidElasticPull, SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE } from './android-elastic-pull';
 
-export function useSettingsScaffold(elasticPullCaptureDistance = 8) {
+export function useSettingsScaffold(elasticPullCaptureDistance: number = SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE.standard) {
   const { resolvedSurfaceStyle, glassEffect } = useAppTheme();
   const glass = resolvedSurfaceStyle === 'glass';
   const reduceMotion = useReduceMotion();

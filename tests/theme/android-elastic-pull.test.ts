@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createAndroidElasticPull } from '../../src/features/settings/android-elastic-pull';
+import { createAndroidElasticPull, SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE } from '../../src/features/settings/android-elastic-pull';
 
 test('Android elastic pull starts only for a downward gesture at the scroll top', () => {
   let scrollOffset = 0;
@@ -49,7 +49,7 @@ test('Reduce Motion and iOS bypass Android elastic capture; negative movement st
 test('tap-heavy currency screens can require a larger Android drag before stealing a press', () => {
   let scrollOffset = 0;
   const pull = createAndroidElasticPull({
-    platform: 'android', reduceMotion: false, captureDistance: 16,
+    platform: 'android', reduceMotion: false, captureDistance: SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE.currency,
     getScrollOffset: () => scrollOffset, setOffset: () => {},
     stopAnimation: () => {}, resetAnimation: () => {},
   });
@@ -58,4 +58,8 @@ test('tap-heavy currency screens can require a larger Android drag before steali
   assert.equal(pull.shouldCapture(15, 20), false);
   scrollOffset = 1;
   assert.equal(pull.shouldCapture(0, 30), false);
+});
+
+test('named elastic capture distances preserve the established standard and Currency thresholds', () => {
+  assert.deepEqual(SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE, { standard: 8, currency: 16 });
 });

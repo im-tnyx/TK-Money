@@ -2,7 +2,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { layout, resolveSheetHorizontalPadding, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { layout, resolveSheetHorizontalPadding, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 
 export type CurrencySheetOption = { key: string; label: string; selected?: boolean; onPress: () => void };
@@ -66,11 +66,11 @@ export function CurrencyOptionSheet({ sheet }: { sheet: CurrencySheetProps | nul
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
   sheet: { maxHeight: '85%', borderTopLeftRadius: surfaceShape.cornerRadius, borderTopRightRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
-  header: { minHeight: 56, flexDirection: 'row', alignItems: 'center', columnGap: 16 },
+  header: { minHeight: settingsRow.minHeight, flexDirection: 'row', alignItems: 'center', columnGap: 16 },
   title: { flex: 1, ...typographyTokens.sheetTitle },
   done: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'flex-end' },
   content: { gap: 8, paddingBottom: 8 },
-  row: { minHeight: 56, borderRadius: surfaceShape.cornerRadius, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: layout.cardHorizontalPadding },
+  row: { minHeight: settingsRow.minHeight, borderRadius: surfaceShape.cornerRadius, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap, paddingVertical: settingsRow.selectionPaddingVertical, paddingHorizontal: layout.cardHorizontalPadding },
   label: { flex: 1, ...typographyTokens.bodyEmphasis },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 8, height: 8, borderRadius: 4 },

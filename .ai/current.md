@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Currency settings implementation in progress on scoped branch; no merge authorization. |
 | Active Task | [Main and Sub Currency settings](tasks/2026-12-05-currency-settings.md) |
-| Next action | Validate owner-approved Sub Currency list and detail reference-rate previews and prior UI refinements on Draft PR #22; keep preferences offline, reconcile Project #3 when available and record exact-head review evidence. |
+| Next action | Validate owner-approved architecture hardening, the existing three-Sub limit and duplicate prevention on Draft PR #22 alongside prior UI/reference-rate refinements; keep preferences offline, reconcile Project #3 when available and record exact-head review evidence. |
 
 ## Preserved follow-ups and delivery evidence
 
