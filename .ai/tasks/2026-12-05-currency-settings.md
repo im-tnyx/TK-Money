@@ -74,3 +74,5 @@
 - Prior head `2507bd7ef352cc730acb0b5d1205cebfde78da8e`: mobile validation, attribution fixtures and both required App 5032971 checks observed successful before Delete action styling. Live preview skipped. Revalidate new HEAD; device acceptance remains pending.
 
 - Prior head `f4b0b39ffc9e4f6e79b864e4f56d6e763773fdd4`: TypeScript/mobile bundles, attribution fixtures and both required App 5032971 checks observed successful; Codespaces and EAS preview skipped. These results do not validate the new reference-rate slice.
+
+- Source read-back of summary commit `e7f3c32488e733aab7c65513c3344077da2fcd00` found malformed USD catalog text from a replacement-string expansion; the next corrective commit restores the complete four-entry catalog, preserves the original monetary symbols and tests the summary labels. Intermediate revision is not accepted; rerun checks on the corrected HEAD.
