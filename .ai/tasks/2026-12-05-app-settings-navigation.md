@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Shared 16 dp horizontal layout contract and Back optical trial; earlier validation is historical; final-head CI, independent review and native acceptance pending |
+| Status | Feature complete; stabilization only. See the latest completion checklist below; prior validation is revision-specific. |
 | Objective | Move the existing More preferences to one dedicated App settings screen without changing their behavior |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested the App settings hub on 2026-12-05 and explicitly chose the existing PR #6 branch after confirming that PR #6 remains open. This supersedes the earlier separate-PR and post-merge sequencing for this focused navigation change. |
@@ -125,3 +125,59 @@ Publish only to the existing PR #6 branch, inspect required checks, then stop fo
 - Official Expo Google Fonts Nunito 0.4.2 source pinned at `fae69c40abecfa1e7ee17b828d915b0820f931cd`. Binary inspection of all six static faces confirms INR, ASCII digits, Latin letters, decimal/grouping separators, percent, hyphen and U+2212. All digits have equal default advances of 600 font units across all faces, with no separate `tnum` feature. Retain the financial role helper and tabular intent, but remove the Comfortaa-specific System override; loaded Nunito renders numeric roles. Native numeric alignment remains to be checked. Six semantic 200–700 faces are registered; the upstream 200 ExtraLight face has OS/2 weight metadata 250, while other faces have the expected metadata. Fonts are unmodified.
 - Nunito 300 Light unkerned advances at 11 dp: Trans. 29.86, Stats 25.05, Account 39.98, More 24.91 and Transaction 56.55 dp. These are font-table estimates, not device layout measurements. Compare native clipping and accessibility scaling before acceptance. No typography token, StyleSheet, color, padding, icon or controller changes.
 - Replaced Comfortaa assets and embedded OFL notice with the six byte-identical pinned Nunito assets and its original notice. Both prior saved values `manrope` and `comfortaa` resolve to Nunito without a startup storage write or key migration. System remains the default. Package manifests, existing Inter dependency, protected paths and preview/security policy are unchanged. Updated mapping, license, hydration, numeric style and asset identity tests and current documentation. Earlier Comfortaa verification is historical. Local compilation, complete test suite and mobile exports are unavailable in the connector-only session; final-head CI and native acceptance remain pending. No merge authorization.
+
+## Stabilization and merge readiness
+
+- Owner authorized only the RTL haptic switch bug fix, LTR/RTL regression tests, source-level preference recovery assessment and documentation synchronization on the existing PR #6 branch. Implementation slice assigned to ChatGPT; broader ownership remains with Codex. Verified open PR at `a5f46f70dbfd3e4926d9d0a57efeda93a3e7fe8c` against main `bf83ecf55fde0a587d4a1e7a6895db08d4203d2b`; local/unpublished work unavailable in this connector-only environment. No feature expansion, major refactor, merge or thread-resolution authorization before verification. Preserve System/Inter/Nunito, typography, 16 dp shared layout, Back geometry, dumb-screen/controller boundaries, preference keys and storage, dependencies, protected files and security settings.
+- Confirmed the [P2 RTL toggle review finding](https://github.com/im-tnyx/TK-Money/pull/6#discussion_r4809482874): the original positive 16 dp translation moves the RTL thumb outside its track. Mirror only the physical X offset while keeping the track 42 x 26 dp, inset 3 dp, thumb 20 x 20 dp and travel 16 dp. Off remains at the logical start; On moves to the logical end. Two focused tests cover the signed displacement and both endpoints. Native Yoga behavior must still be accepted on both platforms. The source-level check does not prove physical rendering.
+- Pre-remediation baseline `a5f46f70dbfd3e4926d9d0a57efeda93a3e7fe8c`: [mobile CI](https://github.com/im-tnyx/TK-Money/actions/runs/47488344083/job/145575111269) passed locked install, online Expo dependency check, TypeScript, theme 47/47, preview 110/110 and Android/iOS exports. Attribution fixtures, trusted runner and both App checks passed. These results are historical after the remediation commit. EAS/Codespaces preview jobs were skipped, not device acceptance. Current branch rules/protection API was inaccessible to the integration (unsupported endpoint / 403); documented required App checks are not a live ruleset audit.
+
+### Preference recovery risk assessment (source only)
+
+Inspected the theme provider, preference data adapters, font loader, appearance selection, settings controller, haptic controller and existing tests at the pre-remediation HEAD. No persistent finance records exist in this slice. Do not change storage or recovery architecture in PR #6.
+
+| Scenario | Existing behavior / residual risk | Disposition |
+| --- | --- | --- |
+| Missing/invalid preferences and legacy font values | Theme uses parser defaults; old rounded-font values resolve to Nunito without a startup write. Haptic missing defaults On; invalid defaults Off. | Existing contract and tests retained. |
+| Rejected appearance writes | One write lock; state changes after persistence succeeds; finally releases lock; sheet exposes retry. Failed writes preserve the displayed choice. | Existing contract retained; verify every preference and relaunch. |
+| Rejected haptic reads/writes | Read failure disables haptics and exposes retry; rejected writes preserve prior state and release the lock. Native tap adapter suppresses hardware errors. | Existing tests cover rejection/retry and concurrent writes. Verify on-device persistence. |
+| Appearance hydration failure/timeout | Rejected reads fall back to defaults without a read retry; one stalled read can cause the whole startup batch to fall back after five seconds. A restart can recover; late batch results do not overwrite current state. | P3 residual: temporary default appearance can hide an existing stored choice. No storage migration or new recovery UI in this PR. |
+| Storage call never settles | Appearance save has no deadline; a pending write can keep its sheet disabled and prevent dismissal. Haptic hydration/save also has no deadline, so its control can remain unavailable. | P3 residual risk, not reproduced on device. Record for a separately scoped recovery follow-up if needed; do not add unsafe timeouts that permit overlapping native writes. |
+| Rapid taps / font load failures | Write-pending guards reject overlapping work by returning early (no queued last-intent guarantee); loading/font failures keep System fallback and selected preference, with bounded font startup and retry. | Retain existing first-write behavior; verify rapid taps, retry and relaunch. |
+
+### Completion checklist
+
+Source changes and evidence preparation may be checked here; final-head CI, independent review, thread resolution, native acceptance and authorization must refer to the live PR and exact revision. The PR description records the exact current HEAD and current CI evidence, without creating a new commit solely to record its own SHA.
+
+#### Phase 1 · Focused remediation
+
+- [x] RTL toggle correction.
+- [x] LTR and RTL regression tests added (execution pending new-head CI).
+- [x] Preference recovery risk assessment; residual risks recorded, no refactor.
+- [ ] Documentation synchronization including exact-head PR description and current validation status.
+
+#### Phase 2 · Technical validation (final HEAD)
+
+- [ ] TypeScript check.
+- [ ] Theme and preview tests.
+- [ ] Expo SDK compatibility check.
+- [ ] Android and iOS bundle export.
+- [ ] Required attribution checks.
+
+#### Phase 3 · Device acceptance (Android and iPhone)
+
+- [ ] More → App settings → Back navigation; rapid taps and system Back.
+- [ ] System, Inter and Nunito rendering; small labels, INR and equal-width numeric intent. Finance amount views do not exist yet; do not add a screen for this check.
+- [ ] Light/Dark and Solid/Liquid surfaces.
+- [ ] Haptic feedback, selection, retry and preference persistence across relaunch.
+- [ ] Accessibility scaling, RTL switch On/Off and Reduce Motion (existing 1.1 tab label cap unchanged).
+- [ ] Safe areas, scrolling, elastic gesture and backdrop ownership.
+
+#### Phase 4 · Merge readiness
+
+- [ ] Independent review of latest HEAD (implementation self-check is not independent).
+- [ ] Resolve verified review threads after acceptance/review; retain the existing P2 thread until confirmed.
+- [ ] Separate explicit owner merge authorization.
+- [ ] Merge and post-merge main sync per existing guide.
+
+Local working tree, npm install, full local TypeScript/test runs, native devices and simulators are not available through the current GitHub connector. Final-head CI must be checked remotely. No changes to workflows or protection and no merge in this stabilization slice.

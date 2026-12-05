@@ -5,6 +5,7 @@ import { useAppTheme } from '../../shared/theme/theme-provider';
 import { layout, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { FontStatusNotice } from './font-status-notice';
+import { resolveHapticToggleThumbOffset } from './haptic-toggle-layout';
 import { SettingsScaffold } from './settings-scaffold';
 import type { useAppSettings } from './use-app-settings';
 
@@ -71,7 +72,7 @@ export function AppSettingsScreen({
         >
           <Text style={[styles.label, fontStyle('600'), { color: colors.textPrimary }]}>Haptic feedback</Text>
           <View style={[styles.toggleTrack, { backgroundColor: hapticsOn ? colors.accent : colors.surfaceBorder }]}>
-            <View style={[styles.toggleThumb, { backgroundColor: hapticsOn ? colors.toggleThumbOn : colors.toggleThumbOff }, hapticsOn && styles.toggleThumbOn]} />
+            <View style={[styles.toggleThumb, { backgroundColor: hapticsOn ? colors.toggleThumbOn : colors.toggleThumbOff, transform: [{ translateX: resolveHapticToggleThumbOffset(hapticsOn, I18nManager.isRTL) }] }]} />
           </View>
         </Pressable>
       </View>
@@ -104,7 +105,6 @@ const styles = StyleSheet.create({
   accentDot: { width: 12, height: 12, borderRadius: 6 },
   toggleTrack: { width: 42, height: 26, borderRadius: 13, padding: 3 },
   toggleThumb: { width: 20, height: 20, borderRadius: 10 },
-  toggleThumbOn: { transform: [{ translateX: 16 }] },
   feedback: { ...typographyTokens.secondary },
   chevron: {
     width: 7, height: 7, borderTopWidth: 1.5, borderRightWidth: 1.5,
