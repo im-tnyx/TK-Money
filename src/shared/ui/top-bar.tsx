@@ -31,12 +31,13 @@ export function TopBar({ title, onBack }: TopBarProps) {
               <View
                 style={[
                   styles.iconCircle,
-                  { backgroundColor: colors.backButtonSurface, borderColor: colors.backButtonBorder },
+                  { borderColor: colors.backButtonBorder },
                 ]}
               >
-                <Svg accessible={false} width={topBar.backIconSize} height={topBar.backIconSize} viewBox="0 0 14 14">
+                <SurfaceBackground />
+                <Svg accessible={false} width={topBar.backIconSize} height={topBar.backIconSize} viewBox="0 0 16 16">
                   <Path
-                    d={I18nManager.isRTL ? 'M4 1 L10 7 L4 13' : 'M10 1 L4 7 L10 13'}
+                    d={I18nManager.isRTL ? 'M5 2 L11 8 L5 14' : 'M11 2 L5 8 L11 14'}
                     fill="none"
                     stroke={colors.textPrimary}
                     strokeWidth={2}
@@ -75,6 +76,7 @@ const styles = StyleSheet.create({
     height: topBar.backButtonSize,
     borderRadius: topBar.backButtonSize / 2,
     borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },

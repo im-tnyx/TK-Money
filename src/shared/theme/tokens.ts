@@ -20,7 +20,6 @@ export const themeColors = {
     toggleThumbOn: palette.white,
     toggleThumbOff: palette.ink,
     surfaceBorder: palette.sageOutline,
-    backButtonSurface: 'rgba(20, 54, 42, 0.07)',
     backButtonBorder: 'rgba(20, 54, 42, 0.12)',
     textPrimary: palette.ink,
     textSecondary: palette.pine,
@@ -38,7 +37,6 @@ export const themeColors = {
     toggleThumbOn: palette.midnight,
     toggleThumbOff: palette.white,
     surfaceBorder: palette.steelOutline,
-    backButtonSurface: 'rgba(240, 246, 252, 0.10)',
     backButtonBorder: 'rgba(240, 246, 252, 0.14)',
     textPrimary: palette.moonlight,
     textSecondary: palette.silver,
@@ -61,7 +59,7 @@ export const bottomNavigation = {
 export const topBar = {
   height: size.dp50,
   backButtonSize: 36,
-  backIconSize: size.dp14,
+  backIconSize: size.dp16,
   sidePadding: 16,
 } as const;
 
