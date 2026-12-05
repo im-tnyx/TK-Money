@@ -27,6 +27,14 @@ TK Money is an offline-first personal finance app planned for Android and iOS. R
 
 A tracker item, design proposal, review comment, or passing check can establish context. The owner's instruction establishes the scope for implementation.
 
+## Mandatory GitHub Project tracking
+
+- Follow the [GitHub Project tracking guide](.github/PROJECTS.md) for [TK Money · Development #3](https://github.com/users/im-tnyx/projects/3). This is the GitHub delivery board, not the Expo Go Projects card.
+- At startup, inspect the linked Issue/PR, canonical Project item, actual status, owner, branch and HEAD. A read-only assignment permits inspection and recommendations only. Backlog and Ready are planning states, not implementation authorization.
+- Project writes require an authorized write scope and an available capability. Search for the canonical Issue or standalone PR by exact URL before adding an absent item; never create a duplicate. At assignment, start, blocker, review, handoff and verified completion, reconcile only fields within that scope. Preserve existing Priority, Module, Work Type, Sprint, milestone and assignee unless evidence or owner authorization supports a change. Do not infer priority, release or approval.
+- Re-read the item before a write so concurrent owner or agent changes are not overwritten, then read back to verify the result. Record the item URL, previous/observed status, intended transition, UTC timestamp, evidence and sync outcome in the task brief. If an intended update is unauthorized, unavailable or cannot be verified, record `PENDING_SYNC` with the fields and reason; report it at handoff. Use Blocked with a reason and next safe action when a prerequisite is unresolved.
+- Project status and automation do not authorize implementation, merge, issue closure, release or bypass. Only mark the canonical task Done after its applicable acceptance and authorization gates are satisfied; a linked PR merge alone is insufficient. Reconcile after workflow events and before handoff.
+
 ## Multi-agent coordination and handoff
 
 - Use one coordinating owner for shared scope and integration, and one implementation owner per slice. The implementation owner writes the slice's files. Other agents can investigate or review the same slice and record evidence. They take over implementation only after the assignment is recorded.

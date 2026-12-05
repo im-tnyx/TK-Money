@@ -10,6 +10,9 @@
 | Branch / base SHA | Observed values |
 | Last implementation commit | Verified SHA and implementation agent, when available |
 | PR | URL when available |
+| Tracking Issue / Project item | Canonical Issue or standalone PR URL; Project #3 item URL when available |
+| Project status / metadata | Observed Status, applicable Priority, Module, Work Type, Sprint, milestone |
+| Project sync | VERIFIED / PENDING_SYNC; UTC timestamp, evidence, intended transition or failure reason |
 
 ## Required context
 
@@ -35,4 +38,5 @@
 
 - Previous owner and incoming implementation owner when ownership changes
 - Last implementation commit and agent, open findings, and pending checks
+- Project reconciliation result, unresolved blockers, and any pending synchronization
 - One concrete next action
