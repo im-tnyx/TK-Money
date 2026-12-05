@@ -3,7 +3,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useAppTheme } from '../theme/theme-provider';
-import { topBar } from '../theme/tokens';
+import { topBar, typographyTokens } from '../theme/tokens';
 import { SurfaceBackground } from './surface-background';
 
 type TopBarProps = {
@@ -57,8 +57,7 @@ const styles = StyleSheet.create({
   title: {
     flex: 1,
     textAlign: 'center',
-    fontSize: Platform.OS === 'ios' ? 17 : 20,
-    fontWeight: Platform.OS === 'ios' ? '600' : '500',
+    ...typographyTokens.screenTitle(Platform.OS === 'ios' ? 'ios' : 'android'),
   },
   backButton: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   iconCircle: {

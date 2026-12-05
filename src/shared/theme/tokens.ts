@@ -1,3 +1,5 @@
+import type { TextStyle } from 'react-native';
+
 import type { AccentColor } from './accent-color';
 import { accentPalette, palette } from './palette';
 import { size } from './primitives';
@@ -66,4 +68,17 @@ export const typographyTokens = {
     fontWeight: '700',
     textAlign: 'center',
   },
+  // The first two roles are ready for future finance views; they do not format money.
+  displayBalance: { fontSize: size.dp32, fontWeight: '700', fontVariant: ['tabular-nums'] as TextStyle['fontVariant'] },
+  financialAmount: { fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] as TextStyle['fontVariant'] },
+  screenTitle: (platform: 'ios' | 'android') => ({ fontSize: platform === 'ios' ? 17 : 20, fontWeight: platform === 'ios' ? '600' as const : '500' as const }),
+  sheetTitle: { fontSize: 18, fontWeight: '600' },
+  sectionHeading: { fontSize: 14, fontWeight: '700' },
+  body: { fontSize: 16, fontWeight: '400' },
+  bodyEmphasis: { fontSize: 16, fontWeight: '600' },
+  secondary: { fontSize: 14, fontWeight: '400' },
+  caption: { fontSize: 12, fontWeight: '400' },
+  button: { fontSize: 16, fontWeight: '600' },
+  navigationLabel: { fontSize: 11, lineHeight: 14, fontWeight: '200' },
+  navigationLabelActive: { fontSize: 11, lineHeight: 14, fontWeight: '300' },
 } as const;

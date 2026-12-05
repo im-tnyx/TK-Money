@@ -3,17 +3,16 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvide
 import { Platform } from 'react-native';
 import * as SystemUI from 'expo-system-ui';
 import * as NativeSplashScreen from 'expo-splash-screen';
-import { useFonts } from 'expo-font';
 
 import { HapticFeedbackProvider } from '../platform/haptic-feedback';
 import { SystemStatusBar } from '../platform/system-status-bar';
 import { useReduceMotion } from '../platform/use-reduce-motion';
 import { ThemeProvider, useAppTheme } from '../shared/theme/theme-provider';
-import { fontSources } from '../shared/theme/font-sources';
+import { shouldDismissNativeSplash } from '../shared/theme/font-load-state';
 
 void NativeSplashScreen.preventAutoHideAsync();
 
-function AppStack({ fontsReady }: { fontsReady: boolean }) {
+function AppStack() {
   const { colors, isReady, isDark } = useAppTheme();
   const reduceMotion = useReduceMotion();
   const baseTheme = isDark ? DarkTheme : DefaultTheme;
@@ -36,8 +35,8 @@ function AppStack({ fontsReady }: { fontsReady: boolean }) {
   }, [colors.canvas]);
 
   useEffect(() => {
-    if (isReady && fontsReady) void NativeSplashScreen.hideAsync();
-  }, [isReady, fontsReady]);
+    if (shouldDismissNativeSplash(isReady)) void NativeSplashScreen.hideAsync();
+  }, [isReady]);
   return (
     <NavigationThemeProvider value={navigationTheme}>
       <SystemStatusBar />
@@ -52,6 +51,5 @@ function AppStack({ fontsReady }: { fontsReady: boolean }) {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts(fontSources);
-  return <ThemeProvider fontsLoaded={fontsLoaded}><HapticFeedbackProvider><AppStack fontsReady={fontsLoaded || !!fontError} /></HapticFeedbackProvider></ThemeProvider>;
+  return <ThemeProvider><HapticFeedbackProvider><AppStack /></HapticFeedbackProvider></ThemeProvider>;
 }

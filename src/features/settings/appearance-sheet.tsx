@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
-import { surfaceShape } from '../../shared/theme/tokens';
+import { surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { AppearanceOptions, type PreferenceGroupName } from './appearance-options';
@@ -80,9 +80,9 @@ const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
   sheet: { maxHeight: '85%', borderTopLeftRadius: surfaceShape.cornerRadius, borderTopRightRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
   header: { minHeight: 56, flexDirection: 'row', alignItems: 'center', columnGap: 16 },
-  title: { flex: 1, fontSize: 18, fontWeight: '600' },
+  title: { flex: 1, ...typographyTokens.sheetTitle },
   done: { minHeight: 48, minWidth: 48, justifyContent: 'center' },
-  doneLabel: { fontSize: 16, fontWeight: '600', textAlign: 'right' },
+  doneLabel: { ...typographyTokens.button, textAlign: 'right' },
   pressed: { opacity: 0.65 },
   content: { paddingBottom: 8 },
 });

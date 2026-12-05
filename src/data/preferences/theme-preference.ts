@@ -1,14 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { parseAccentColor, type AccentColor } from '../../shared/theme/accent-color';
-import { parseAppFont, type AppFont } from '../../shared/theme/app-font';
+import type { AppFont } from '../../shared/theme/app-font';
+import { readFontPreference, writeFontPreference } from './font-preference';
 import { parseSurfaceStyle, type SurfaceStyle } from '../../shared/theme/surface-style';
 import { parseThemeMode, type ThemeMode } from '../../shared/theme/theme-mode';
 
 const THEME_MODE_KEY = 'theme-mode-v1';
 const SURFACE_STYLE_KEY = 'surface-style-v1';
 const ACCENT_COLOR_KEY = 'accent-color-v1';
-const APP_FONT_KEY = 'app-font-v1';
 
 export const themePreference = {
   async read(): Promise<ThemeMode> {
@@ -30,9 +30,9 @@ export const themePreference = {
     await AsyncStorage.setItem(ACCENT_COLOR_KEY, color);
   },
   async readFont(): Promise<AppFont> {
-    return parseAppFont(await AsyncStorage.getItem(APP_FONT_KEY));
+    return readFontPreference(AsyncStorage);
   },
   async writeFont(font: AppFont): Promise<void> {
-    await AsyncStorage.setItem(APP_FONT_KEY, font);
+    await writeFontPreference(AsyncStorage, font);
   },
 };

@@ -1,10 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
+import * as Font from 'expo-font';
 import { useColorScheme } from 'react-native';
 
 import { themePreference } from '../../data/preferences/theme-preference';
 import { useSurfaceBlur } from '../../platform/use-surface-blur';
 import { defaultAccentColor, type AccentColor } from './accent-color';
 import { resolveFontStyle, type AppFont, type AppFontWeight } from './app-font';
+import { createFontLoadManager, initialFontLoadState, withStartupTimeout, type FontLoadState } from './font-load-state';
+import { fontFamilySources } from './font-sources';
+import { fontLicenseNotices } from './font-license-notices';
 import { resolveSurfaceStyle, type GlassEffect, type SurfaceStyle } from './surface-style';
 import { resolveThemeMode, type ThemeMode } from './theme-mode';
 import { resolveThemeColors } from './tokens';
@@ -13,7 +17,12 @@ type ThemeContextValue = {
   mode: ThemeMode;
   accentColor: AccentColor;
   font: AppFont;
+  resolvedFont: AppFont;
+  fontLoadStatus: FontLoadState['status'];
   fontStyle: (weight: AppFontWeight) => ReturnType<typeof resolveFontStyle>;
+  fontStyleForOption: (font: AppFont, weight: AppFontWeight) => ReturnType<typeof resolveFontStyle>;
+  retryFontLoad: () => void;
+  fontLicenseNotice: (font: AppFont) => string | null;
   surfaceStyle: SurfaceStyle;
   resolvedSurfaceStyle: SurfaceStyle;
   glassEffect: GlassEffect;
@@ -29,38 +38,55 @@ type ThemeContextValue = {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-export function ThemeProvider({ children, fontsLoaded = false }: PropsWithChildren<{ fontsLoaded?: boolean }>) {
+export function ThemeProvider({ children }: PropsWithChildren) {
   const systemScheme = useColorScheme();
   const glassEffect = useSurfaceBlur();
   const [mode, updateMode] = useState<ThemeMode>('system');
   const [surfaceStyle, updateSurfaceStyle] = useState<SurfaceStyle>('solid');
   const [accentColor, updateAccentColor] = useState<AccentColor>(defaultAccentColor);
   const [font, updateFont] = useState<AppFont>('system');
+  const [fontLoadState, setFontLoadState] = useState<FontLoadState>(initialFontLoadState);
+  const fontLoader = useRef<ReturnType<typeof createFontLoadManager> | null>(null);
+  if (!fontLoader.current) {
+    fontLoader.current = createFontLoadManager(
+      async (family) => { await Font.loadAsync(fontFamilySources[family]); },
+      setFontLoadState,
+    );
+  }
   const [isReady, setReady] = useState(false);
   const [isSaving, setSaving] = useState(false);
   const writePending = useRef(false);
 
   useEffect(() => {
     let mounted = true;
-    void Promise.allSettled([
+    void withStartupTimeout(Promise.allSettled([
       themePreference.read(),
       themePreference.readSurfaceStyle(),
       themePreference.readAccentColor(),
       themePreference.readFont(),
-    ])
-      .then(([savedMode, savedSurfaceStyle, savedAccentColor, savedFont]) => {
-        if (!mounted) return;
+    ])).then((saved) => {
+      if (!mounted) return;
+      if (saved) {
+        const [savedMode, savedSurfaceStyle, savedAccentColor, savedFont] = saved;
         if (savedMode.status === 'fulfilled') updateMode(savedMode.value);
         if (savedSurfaceStyle.status === 'fulfilled') updateSurfaceStyle(savedSurfaceStyle.value);
         if (savedAccentColor.status === 'fulfilled') updateAccentColor(savedAccentColor.value);
         if (savedFont.status === 'fulfilled') updateFont(savedFont.value);
-        setReady(true);
-      });
+      }
+      setReady(true);
+    });
     return () => { mounted = false; };
   }, []);
 
+  useEffect(() => {
+    if (isReady) fontLoader.current?.select(font);
+  }, [font, isReady]);
+
   const value = useMemo<ThemeContextValue>(() => {
     const resolvedMode = resolveThemeMode(mode, systemScheme);
+    const fontSelectionPending = fontLoadState.requested !== font;
+    const resolvedFont = fontSelectionPending ? 'system' : fontLoadState.resolved;
+    const fontLoadStatus = fontSelectionPending ? 'loading' : fontLoadState.status;
 
     async function save(write: () => Promise<void>) {
       if (!isReady || writePending.current) return;
@@ -79,7 +105,12 @@ export function ThemeProvider({ children, fontsLoaded = false }: PropsWithChildr
       mode,
       accentColor,
       font,
-      fontStyle: (weight) => resolveFontStyle(font, weight, fontsLoaded),
+      resolvedFont,
+      fontLoadStatus,
+      fontStyle: (weight) => resolveFontStyle(resolvedFont, weight, true),
+      fontStyleForOption: (option, weight) => resolveFontStyle(option, weight, fontLoader.current?.isLoaded(option) ?? false),
+      retryFontLoad: () => fontLoader.current?.retry(),
+      fontLicenseNotice: (family) => family === 'system' ? null : fontLicenseNotices[family],
       surfaceStyle,
       glassEffect,
       resolvedSurfaceStyle: resolveSurfaceStyle(surfaceStyle, glassEffect),
@@ -116,7 +147,7 @@ export function ThemeProvider({ children, fontsLoaded = false }: PropsWithChildr
         });
       },
     };
-  }, [mode, surfaceStyle, accentColor, font, fontsLoaded, systemScheme, glassEffect, isReady, isSaving]);
+  }, [mode, surfaceStyle, accentColor, font, fontLoadState, systemScheme, glassEffect, isReady, isSaving]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

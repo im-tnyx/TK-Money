@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../theme/theme-provider';
-import { bottomNavigation } from '../theme/tokens';
+import { bottomNavigation, typographyTokens } from '../theme/tokens';
 import { MaterialTabIcon, type MaterialTabIconName } from './material-tab-icon';
 import { SurfaceBackground } from './surface-background';
 
@@ -57,7 +57,7 @@ export function BottomNavigation({ children, screenOptions }: BottomNavigationPr
             <Text
               numberOfLines={1}
               maxFontSizeMultiplier={1.1}
-              style={[styles.label, fontStyle(focused ? '300' : '200'), { color }]}
+              style={[styles.label, focused ? typographyTokens.navigationLabelActive : typographyTokens.navigationLabel, fontStyle(focused ? '300' : '200'), { color }]}
             >
               {label}
             </Text>
@@ -76,5 +76,5 @@ export function BottomNavigation({ children, screenOptions }: BottomNavigationPr
 
 const styles = StyleSheet.create({
   icon: { width: bottomNavigation.iconSize, height: bottomNavigation.iconSize },
-  label: { fontSize: 11, lineHeight: 14, includeFontPadding: false },
+  label: { includeFontPadding: false },
 });

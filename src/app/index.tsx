@@ -3,10 +3,11 @@ import { useRouter } from 'expo-router';
 
 import { SplashScreen } from '../features/splash/splash-screen';
 import { useAppTheme } from '../shared/theme/theme-provider';
+import { shouldEnterApp } from '../shared/theme/font-load-state';
 
 export default function LaunchRoute() {
   const router = useRouter();
-  const { isReady } = useAppTheme();
+  const { isReady, fontLoadStatus } = useAppTheme();
   const [splashElapsed, setSplashElapsed] = useState(false);
 
   useEffect(() => {
@@ -16,8 +17,8 @@ export default function LaunchRoute() {
   }, [isReady]);
 
   useEffect(() => {
-    if (isReady && splashElapsed) router.replace('/(tabs)/transactions');
-  }, [isReady, splashElapsed, router]);
+    if (shouldEnterApp(isReady, splashElapsed, fontLoadStatus)) router.replace('/(tabs)/transactions');
+  }, [isReady, splashElapsed, fontLoadStatus, router]);
 
   return <SplashScreen />;
 }

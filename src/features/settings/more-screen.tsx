@@ -6,7 +6,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
-import { bottomNavigation, surfaceShape, topBar } from '../../shared/theme/tokens';
+import { bottomNavigation, surfaceShape, topBar, typographyTokens } from '../../shared/theme/tokens';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { useBackdropTarget } from '../../shared/ui/backdrop-target';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
@@ -15,6 +15,7 @@ import { createAndroidElasticPull } from './android-elastic-pull';
 import { accentColorLabels, appFontLabels, surfaceStyleLabels, themeModeLabels } from './appearance-labels';
 import type { PreferenceGroupName } from './appearance-options';
 import { AppearanceSheet } from './appearance-sheet';
+import { FontStatusNotice } from './font-status-notice';
 
 export function MoreScreen() {
   const { accentColor, colors, isReady, isSaving, mode, resolvedSurfaceStyle, surfaceStyle, glassEffect, font, fontStyle } = useAppTheme();
@@ -98,32 +99,35 @@ export function MoreScreen() {
             <Text accessibilityRole="header" style={[styles.heading, fontStyle('700'), { color: colors.textSecondary }]}>
               Appearance
             </Text>
-            <View style={styles.card}>
-              <SurfaceBackground />
-              {options.map(({ group, title, value }, index) => (
-                <View key={group}>
-                  {index > 0 && <View style={[styles.separator, { backgroundColor: glass ? colors.surfaceLiquidBorder : colors.surfaceBorder }]} />}
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${title}, ${isReady ? value : 'Loading'}`}
-                    accessibilityHint={`Opens ${title.toLowerCase()} options`}
-                    accessibilityState={{ disabled: !isReady || isSaving, expanded: activeGroup === group }}
-                    disabled={!isReady || isSaving}
-                    onPress={() => { tap(); setActiveGroup(group); }}
-                    style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-                  >
-                    <Text style={[styles.label, fontStyle('600'), { color: colors.textPrimary }]}>{title}</Text>
-                    <Text style={[styles.value, fontStyle('400'), { color: colors.textSecondary }]}>
-                      {isReady ? value : 'Loading…'}
-                    </Text>
-                    {group === 'accent' && isReady && (
-                      <View accessible={false} style={[styles.accentDot, { backgroundColor: colors.accent }]} />
-                    )}
-                    <View style={[styles.chevron, { borderColor: colors.textSecondary }]} />
-                  </Pressable>
-                </View>
-              ))}
-            </View>
+            {[options.slice(0, 2), options.slice(2)].map((cardOptions, cardIndex) => (
+              <View key={cardIndex} style={styles.card}>
+                <SurfaceBackground />
+                {cardOptions.map(({ group, title, value }, index) => (
+                  <View key={group}>
+                    {index > 0 && <View style={[styles.separator, { backgroundColor: glass ? colors.surfaceLiquidBorder : colors.surfaceBorder }]} />}
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${title}, ${isReady ? value : 'Loading'}`}
+                      accessibilityHint={`Opens ${title.toLowerCase()} options`}
+                      accessibilityState={{ disabled: !isReady || isSaving, expanded: activeGroup === group }}
+                      disabled={!isReady || isSaving}
+                      onPress={() => { tap(); setActiveGroup(group); }}
+                      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                    >
+                      <Text style={[styles.label, fontStyle('600'), { color: colors.textPrimary }]}>{title}</Text>
+                      <Text style={[styles.value, fontStyle('400'), { color: colors.textSecondary }]}>
+                        {isReady ? value : 'Loading…'}
+                      </Text>
+                      {group === 'accent' && isReady && (
+                        <View accessible={false} style={[styles.accentDot, { backgroundColor: colors.accent }]} />
+                      )}
+                      <View style={[styles.chevron, { borderColor: colors.textSecondary }]} />
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            ))}
+            <FontStatusNotice />
             <Text accessibilityRole="header" style={[styles.heading, fontStyle('700'), { color: colors.textSecondary }]}>
               Interaction
             </Text>
@@ -174,20 +178,20 @@ const styles = StyleSheet.create({
   scrollContent: { flexGrow: 1 },
   content: { flexGrow: 1, padding: 20, paddingTop: 16, gap: 10 },
   card: { borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
-  heading: { fontSize: 14, fontWeight: '700', paddingHorizontal: 4 },
+  heading: { ...typographyTokens.sectionHeading, paddingHorizontal: 4 },
   row: {
     flexDirection: 'row', alignItems: 'center', columnGap: 12,
     minHeight: 56, paddingHorizontal: 16, paddingVertical: 14,
   },
   separator: { height: StyleSheet.hairlineWidth, marginHorizontal: 16 },
   pressed: { opacity: 0.75 },
-  label: { flex: 1, fontSize: 16, fontWeight: '600' },
-  value: { flexShrink: 1, fontSize: 14 },
+  label: { flex: 1, ...typographyTokens.bodyEmphasis },
+  value: { flexShrink: 1, ...typographyTokens.secondary },
   accentDot: { width: 12, height: 12, borderRadius: 6 },
   toggleTrack: { width: 42, height: 26, borderRadius: 13, padding: 3 },
   toggleThumb: { width: 20, height: 20, borderRadius: 10 },
   toggleThumbOn: { transform: [{ translateX: 16 }] },
-  feedback: { fontSize: 14 },
+  feedback: { ...typographyTokens.secondary },
   chevron: {
     width: 7, height: 7, borderTopWidth: 1.5, borderRightWidth: 1.5,
     transform: [{ rotate: I18nManager.isRTL ? '225deg' : '45deg' }],

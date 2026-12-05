@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { accentOptions } from '../../shared/theme/accent-color';
@@ -7,9 +7,10 @@ import { appFonts } from '../../shared/theme/app-font';
 import { surfaceStyles } from '../../shared/theme/surface-style';
 import { themeModes } from '../../shared/theme/theme-mode';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { resolveThemeColors, surfaceShape } from '../../shared/theme/tokens';
+import { resolveThemeColors, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { accentColorLabels, appFontLabels, surfaceStyleLabels, themeModeLabels } from './appearance-labels';
+import { FontStatusNotice } from './font-status-notice';
 
 export type PreferenceGroupName = 'theme' | 'surface' | 'accent' | 'font';
 
@@ -20,10 +21,11 @@ type PreferenceGroupProps<Value extends string> = {
   disabled: boolean;
   saveFailed: boolean;
   onChange: (value: Value) => void;
+  optionStyle?: (value: Value) => TextStyle;
 };
 
 function PreferenceGroup<Value extends string>({
-  options, labels, value, disabled, saveFailed, onChange,
+  options, labels, value, disabled, saveFailed, onChange, optionStyle,
 }: PreferenceGroupProps<Value>) {
   const { colors, fontStyle } = useAppTheme();
   const { tap } = useHapticFeedback();
@@ -45,7 +47,7 @@ function PreferenceGroup<Value extends string>({
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
             <SurfaceBackground />
-            <Text style={[styles.label, fontStyle('600'), { color: colors.textPrimary }]}>{labels[option]}</Text>
+            <Text style={[styles.label, optionStyle?.(option) ?? fontStyle('600'), { color: colors.textPrimary }]}>{labels[option]}</Text>
             <View style={[styles.radio, { borderColor: selected ? colors.accent : colors.textSecondary }]}>
               {selected && <View style={[styles.dot, { backgroundColor: colors.accent }]} />}
             </View>
@@ -73,7 +75,7 @@ function SaveError() {
 export function AppearanceOptions({ group }: { group: PreferenceGroupName }) {
   const {
     colors, isDark, isReady, isSaving, mode, setMode, surfaceStyle, resolvedSurfaceStyle, setSurfaceStyle,
-    accentColor, setAccentColor, font, setFont, fontStyle,
+    accentColor, setAccentColor, font, setFont, fontStyle, fontStyleForOption,
   } = useAppTheme();
   const [saveError, setSaveError] = useState<PreferenceGroupName | null>(null);
   const { tap } = useHapticFeedback();
@@ -115,7 +117,9 @@ export function AppearanceOptions({ group }: { group: PreferenceGroupName }) {
         disabled={disabled}
         saveFailed={saveError === 'font'}
         onChange={(next) => void choose('font', () => setFont(next))}
+        optionStyle={(option) => fontStyleForOption(option, '600')}
       />}
+      {group === 'font' && <FontStatusNotice />}
       {group === 'surface' && surfaceStyle === 'glass' && resolvedSurfaceStyle === 'solid' && (
         <Text accessibilityLiveRegion="polite" style={[styles.feedback, fontStyle('400'), { color: colors.textSecondary }]}>
           Showing Solid while blur is unavailable.
@@ -172,7 +176,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   pressed: { opacity: 0.75 },
-  label: { flexShrink: 1, fontSize: 16, fontWeight: '600' },
+  label: { flexShrink: 1, ...typographyTokens.bodyEmphasis },
   radio: {
     width: 20,
     height: 20,
@@ -182,11 +186,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  feedback: { fontSize: 14, marginTop: 4 },
+  feedback: { ...typographyTokens.secondary, marginTop: 4 },
   swatchList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   swatchButton: { flexGrow: 1, minWidth: 48, minHeight: 62, alignItems: 'center', gap: 4 },
   swatchRing: { padding: 3, borderWidth: 2, borderRadius: 24 },
   swatch: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   check: { fontSize: 16, fontWeight: '700' },
-  swatchLabel: { fontSize: 12, textAlign: 'center' },
+  swatchLabel: { ...typographyTokens.caption, textAlign: 'center' },
 });
