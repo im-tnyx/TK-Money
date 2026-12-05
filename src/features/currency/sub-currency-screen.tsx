@@ -8,11 +8,11 @@ export function SubCurrencyScreen({ title, goBack, onAdd, canAdd, isReady, disab
     rightAction={{ label: '+', icon: 'add', accessibilityLabel: 'Add Sub Currency', disabled: !canAdd, onPress: onAdd }}>
     {isReady && <>
       <CurrencyHeading>Main Currency</CurrencyHeading>
-      <CurrencyCard><CurrencyRow symbol={currentMain.symbol} label={currentMain.code} subtitle={currentMain.name} /></CurrencyCard>
+      <CurrencyCard><CurrencyRow compact symbol={currentMain.symbol} label={currentMain.code} subtitle={currentMain.name} /></CurrencyCard>
       {subCurrencies.length > 0 && <>
         <CurrencyHeading>Sub Currencies</CurrencyHeading>
         <CurrencyCard>{subCurrencies.map(({ code, referenceLabel, referenceSubtitle, onPress }, index) => <CurrencyRow key={code} label={referenceLabel} subtitle={referenceSubtitle}
-          financialLabel onPress={onPress} disabled={disabled} separator={index > 0} />)}</CurrencyCard>
+          financialLabel compact onPress={onPress} disabled={disabled} separator={index > 0} />)}</CurrencyCard>
         {hasReferenceRates && <CurrencyMessage message="Reference rates · Frankfurter" />}
       </>}
       {!canAdd && !disabled && <CurrencyMessage message="All available Sub Currencies have been added." />}

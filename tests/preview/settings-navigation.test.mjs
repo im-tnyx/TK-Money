@@ -42,7 +42,7 @@ test('More shows Currency and Settings headings in order, with App settings belo
 
 test('Sub Currency renders its list heading and card only when saved Sub Currencies exist', () => {
   const source = readFileSync(path.join(process.cwd(), 'src/features/currency/sub-currency-screen.tsx'), 'utf8');
-  assert.match(source, /\{subCurrencies\.length > 0 && <>\s*<CurrencyHeading>Sub Currencies<\/CurrencyHeading>\s*<CurrencyCard>\{subCurrencies\.map\([\s\S]*?<\/CurrencyCard>\s*<\/>\}/);
+  assert.match(source, /\{subCurrencies\.length > 0 && <>\s*<CurrencyHeading>Sub Currencies<\/CurrencyHeading>\s*<CurrencyCard>\{subCurrencies\.map\([\s\S]*?<\/CurrencyCard>\s*\{hasReferenceRates && <CurrencyMessage message="Reference rates · Frankfurter" \/>\}\s*<\/>\}/);
   assert.doesNotMatch(source, /label="None"|Use Add to select an optional Sub Currency/);
   assert.match(source, /<CurrencyHeading>Main Currency<\/CurrencyHeading>/);
   assert.match(source, /accessibilityLabel: 'Add Sub Currency'/);
@@ -61,4 +61,24 @@ test('Sub Currency Add uses the shared circular Back button geometry and SVG ico
   assert.match(bar, /\{isIconAction \? \(\s*<View style=\{\[styles\.iconCircle, \{ borderColor: colors\.backButtonBorder \}\]\}>\s*<SurfaceBackground \/>\s*<Svg accessible=\{false\} width=\{topBar\.backIconSize\} height=\{topBar\.backIconSize\}/);
   assert.match(bar, /width: topBar\.backButtonSize,\s*height: topBar\.backButtonSize,\s*borderRadius: topBar\.backButtonSize \/ 2/);
   assert.match(bar, /accessibilityState=\{\{ disabled: rightAction\.disabled \?\? false \}\}\s*disabled=\{rightAction\.disabled\}/);
+});
+
+test('Only Sub Currency list cards use compact rows without reducing the shared touch target or gutters', () => {
+  const root = process.cwd();
+  const ui = readFileSync(path.join(root, 'src/features/currency/currency-ui.tsx'), 'utf8');
+  const sub = readFileSync(path.join(root, 'src/features/currency/sub-currency-screen.tsx'), 'utf8');
+  const more = readFileSync(path.join(root, 'src/features/settings/more-screen.tsx'), 'utf8');
+  const display = readFileSync(path.join(root, 'src/features/currency/currency-display-settings.tsx'), 'utf8');
+  assert.match(ui, /compact = false/);
+  assert.match(ui, /row: \{ minHeight: 56, paddingVertical: 14, paddingHorizontal: layout\.cardHorizontalPadding/);
+  assert.match(ui, /compactRow: \{ paddingVertical: 10 \}/);
+  assert.match(ui, /labelGroup: \{ flex: 1, gap: 3 \}/);
+  assert.match(ui, /compactLabelGroup: \{ gap: 2 \}/);
+  assert.match(ui, /card: \{ borderRadius: surfaceShape\.cornerRadius/);
+  assert.match(ui, /<View style=\{\[styles\.labelGroup, compact && styles\.compactLabelGroup\]\}>/);
+  assert.equal((ui.match(/styles\.row, compact && styles\.compactRow/g) ?? []).length, 2);
+  assert.match(sub, /<CurrencyRow compact symbol=\{currentMain\.symbol\}/);
+  assert.match(sub, /financialLabel compact onPress=\{onPress\}/);
+  assert.doesNotMatch(more, /<CurrencyRow[^>]*\bcompact\b/);
+  assert.doesNotMatch(display, /<CurrencyRow[^>]*\bcompact\b/);
 });

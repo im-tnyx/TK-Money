@@ -8,7 +8,7 @@
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner instruction, 2026-12-05: implement Currency Settings from current main, create task and scoped branch, stop at Draft PR; no merge. Follow-up screenshot and owner reply Yes on 2026-12-05 interpreted as approval for actual public reference-rate preview in Sub Currency Detail only. |
 | Branch / base SHA | `feat/currency-settings` / `d913fd0a07476af38700cc7f7dafe1dee9e8002e` |
-| Last implementation commit | `a7fe7db6fbb8febaac61eb2159b2f5abe830c158` (corrected Sub summary catalog); Sub list reference-value follow-up is in the subsequent commit |
+| Last implementation commit | `c8d9278c61083d1a8bf8f50da6af134b7036108e` (Sub list reference values); compact row follow-up is in the subsequent commit |
 | PR | [Draft PR #22](https://github.com/im-tnyx/TK-Money/pull/22) |
 | Tracking Issue / Project item | [#21](https://github.com/im-tnyx/TK-Money/issues/21); Project item URL not observable |
 | Project status / metadata | In Progress per recorded owner-authorized reconciliation on PR #22; current live board read unavailable, no other metadata inferred |
@@ -63,6 +63,8 @@
 - Reuse a single focus-scoped reference hook for list and detail, one GET per distinct saved pair after hydration, at most three list requests per focus or set/Main change. Requests resolve independently, abort on blur/pair-set change, suppress cancelled or stale responses. Same-pair display preference changes do not initiate extra requests. No polling, persistent cache, new dependency or network request for an empty list. Existing provider privacy and timeout contract unchanged.
 - Deterministic format and source-boundary tests updated; verify actual provider and device layout separately. No new ledger, storage or preference changes.
 
+- Owner approved compact spacing on the Sub Currency screen only: both the Main card and saved Sub rows use 10 dp vertical padding (previously 14) and 2 dp label gap (previously 3). Keep 56 dp minimum row height, 16 dp horizontal gutter, 24 dp card radius, existing typography, accessibility and wrapping. The shared CurrencyRow defaults remain unchanged for More and display settings. No rate or persistence behavior changes.
+
 ## Validation and review
 
 - Required: deterministic catalog, formatting, collision/cancel, validation, independent Sub preferences, storage failure and concurrency, detail routes and navigation tests. Integrate with existing test scripts. Existing typecheck, theme, preview/governance, Expo dependency check and Android/iOS bundle CI; exact-head attribution and integrity checks from App 5032971.
@@ -85,3 +87,5 @@
 - Source read-back of summary commit `e7f3c32488e733aab7c65513c3344077da2fcd00` found malformed USD catalog text from a replacement-string expansion; the next corrective commit restores the complete four-entry catalog, preserves the original monetary symbols and tests the summary labels. Intermediate revision is not accepted; rerun checks on the corrected HEAD.
 
 - Prior head `a7fe7db6fbb8febaac61eb2159b2f5abe830c158`: exact-head TypeScript/mobile bundles, attribution fixture/runner and both required App 5032971 checks verified successful. Codespaces/EAS preview skipped. The new Sub list slice requires fresh checks. Project board live read still unavailable; no Project field mutation requested.
+
+- Prior head `c8d9278c61083d1a8bf8f50da6af134b7036108e`: [mobile job 145775088883](https://github.com/im-tnyx/TK-Money/actions/runs/47552477364/job/145775088883) failed at the empty-list source regression assertion because the new conditional Frankfurter source notice followed the card inside the guarded section. The assertion is updated to require that exact conditional notice inside the nonempty fragment, without dropping empty-state coverage. Compact-row and existing reference-row assertions also updated. New head CI and actual small-screen/font-scale/device checks remain pending. Local working tree/Codex shell and live Project board read unavailable via this connector; no Project field mutation.

@@ -11,15 +11,15 @@ export function CurrencyHeading({ children }: PropsWithChildren) {
   const { colors, fontStyle } = useAppTheme();
   return <Text accessibilityRole="header" style={[styles.heading, fontStyle('700'), { color: colors.textSecondary }]}>{children}</Text>;
 }
-export function CurrencyRow({ label, value, symbol, subtitle, onPress, disabled = false, expanded, dropdown = false, separator = false, financialLabel = false }: {
+export function CurrencyRow({ label, value, symbol, subtitle, onPress, disabled = false, expanded, dropdown = false, separator = false, financialLabel = false, compact = false }: {
   label: string; value?: string; symbol?: string; subtitle?: string; onPress?: () => void;
-  disabled?: boolean; expanded?: boolean; dropdown?: boolean; separator?: boolean; financialLabel?: boolean;
+  disabled?: boolean; expanded?: boolean; dropdown?: boolean; separator?: boolean; financialLabel?: boolean; compact?: boolean;
 }) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const content = (
     <>
       {symbol !== undefined && <Text style={[styles.symbol, fontStyle('600'), { color: colors.textPrimary }]}>{symbol}</Text>}
-      <View style={styles.labelGroup}>
+      <View style={[styles.labelGroup, compact && styles.compactLabelGroup]}>
         <Text style={[styles.label, financialLabel ? typographyTokens.financialAmount : undefined, financialLabel ? financialFontStyle('600') : fontStyle('600'), { color: colors.textPrimary }]}>{label}</Text>
         {subtitle && <Text style={[styles.value, fontStyle('400'), { color: colors.textSecondary }]}>{subtitle}</Text>}
       </View>
@@ -34,8 +34,8 @@ export function CurrencyRow({ label, value, symbol, subtitle, onPress, disabled 
       {onPress ? <Pressable accessibilityRole="button" accessibilityLabel={[label, subtitle, value].filter(Boolean).join(', ')}
         accessibilityValue={value === undefined ? undefined : { text: value }}
         accessibilityState={{ disabled, expanded }} disabled={disabled} onPress={onPress}
-        style={({ pressed }) => [styles.row, (pressed || disabled) && styles.dim]}>{content}</Pressable>
-        : <View style={styles.row}>{content}</View>}
+        style={({ pressed }) => [styles.row, compact && styles.compactRow, (pressed || disabled) && styles.dim]}>{content}</Pressable>
+        : <View style={[styles.row, compact && styles.compactRow]}>{content}</View>}
     </>
   );
 }
@@ -91,7 +91,9 @@ const styles = StyleSheet.create({
   card: { borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
   heading: { ...typographyTokens.sectionHeading, paddingHorizontal: 4 },
   row: { minHeight: 56, paddingVertical: 14, paddingHorizontal: layout.cardHorizontalPadding, flexDirection: 'row', alignItems: 'center', columnGap: 12 },
+  compactRow: { paddingVertical: 10 },
   labelGroup: { flex: 1, gap: 3 },
+  compactLabelGroup: { gap: 2 },
   label: { ...typographyTokens.bodyEmphasis },
   value: { flexShrink: 1, ...typographyTokens.secondary },
   symbol: { ...typographyTokens.financialAmount, minWidth: 22, textAlign: 'center' },

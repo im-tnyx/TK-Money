@@ -66,6 +66,6 @@ test('reference lookup is shared by hydrated Sub list and detail only', () => {
   assert.match(lifecycle, /\(rate\) => publish\(\{ base, quote, status: 'ready', rate \}\)/);
   assert.match(lifecycle, /\(\) => publish\(\{ base, quote, status: 'unavailable', rate: null \}\)/);
   assert.match(screen, /label=\{referenceLabel\} subtitle=\{referenceSubtitle\}/);
-  assert.match(screen, /financialLabel onPress=\{onPress\}/);
+  assert.match(screen, /financialLabel compact onPress=\{onPress\}/);
   assert.doesNotMatch(read('use-main-currency.ts'), /getReferenceRate|useReferenceRate/);
 });
