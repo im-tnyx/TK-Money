@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6 typography reviewer remediation and Appearance card grouping in progress on the existing branch; device acceptance pending |
-| Active Task | [Appearance options on More](tasks/2026-12-02-more-appearance-sheets.md) |
-| Next action | Validate and publish typography recovery and two Appearance cards, then recheck required App checks and mobile CI; await device acceptance and separate merge authorization |
+| Status | PR #6 App settings navigation refactor implemented and locally validated on the owner-selected existing branch; GitHub checks and device acceptance pending |
+| Active Task | [App settings navigation](tasks/2026-12-05-app-settings-navigation.md) |
+| Next action | Verify required App checks and mobile CI on the final head, then await device acceptance, independent review and separate merge authorization |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). The owner clarified the earlier launch result concerned iPhone Expo Go; native APK/IPA installed-app acceptance remains unverified.
 

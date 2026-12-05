@@ -15,6 +15,7 @@ export default function MoreLayout() {
       }}
     >
       <Stack.Screen name="index" options={{ title: 'More' }} />
+      <Stack.Screen name="settings" options={{ title: 'App settings', gestureEnabled: true }} />
     </Stack>
   );
 }
