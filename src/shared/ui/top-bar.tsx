@@ -1,5 +1,6 @@
 import { I18nManager, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useAppTheme } from '../theme/theme-provider';
@@ -33,7 +34,16 @@ export function TopBar({ title, onBack }: TopBarProps) {
                   { backgroundColor: colors.backButtonSurface, borderColor: colors.backButtonBorder },
                 ]}
               >
-                <View style={[styles.chevron, { borderColor: colors.textPrimary }]} />
+                <Svg accessible={false} width={topBar.backIconSize} height={topBar.backIconSize} viewBox="0 0 12 12">
+                  <Path
+                    d={I18nManager.isRTL ? 'M3.5 1 L8.5 6 L3.5 11' : 'M8.5 1 L3.5 6 L8.5 11'}
+                    fill="none"
+                    stroke={colors.textPrimary}
+                    strokeWidth={2}
+                    strokeLinecap="square"
+                    strokeLinejoin="miter"
+                  />
+                </Svg>
               </View>
             </Pressable>
           )}
@@ -69,12 +79,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pressed: { opacity: 0.65 },
-  chevron: {
-    width: topBar.backIconSize,
-    height: topBar.backIconSize,
-    borderLeftWidth: 2,
-    borderBottomWidth: 2,
-    left: I18nManager.isRTL ? -4 : 4,
-    transform: [{ rotate: I18nManager.isRTL ? '225deg' : '45deg' }],
-  },
 });

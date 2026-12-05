@@ -54,3 +54,8 @@ Publish only to the existing PR #6 branch, inspect required checks, then stop fo
 
 - After reviewing the 36 dp circle, the owner kept its round size, requested more side padding, and selected a 12 dp Back icon token. The shared TopBar keeps the 36 dp circle and 50 dp bar, changes each side gap from 6 to 16 dp using a symmetrical 68 dp slot, and uses `topBar.backIconSize` from `size.dp12` for the chevron. The opposing empty slot has the same width so the title stays centered. The 2 dp stroke and theme colors remain. Android and iPhone visual acceptance is pending.
 - Linux Node 24.22.3 working tree based on `e790da3ee879fe4515a7916097987a3624b71ef6`: `npm run typecheck`, `npm run test:theme` (38/38), offline Android/iOS Expo exports and `git diff --check` passed. No connected phone or simulator was used to claim alignment acceptance.
+
+## Back chevron centering follow-up (2026-12-05)
+
+- Owner confirmed the circular shape but reported that the arrow still looks off-center within it on Android and iPhone. Replaced the rotated, manually shifted border view with a 12 dp SVG chevron whose path coordinates are centered in the viewBox, mirrored for RTL. The 36 dp circle, 16 dp side gap, 50 dp bar, 2 dp arrow stroke, color and Back interaction remain. `react-native-svg` was already installed; no dependency was added.
+- Linux Node 24.22.3 working tree based on `867f07d5edd90acd8be574b27cfbd174c54d8c48`: `npm run typecheck`, `npm run test:theme` (38/38), offline Android/iOS Expo exports and `git diff --check` passed. Native visual centering still needs owner confirmation on the updated build.
