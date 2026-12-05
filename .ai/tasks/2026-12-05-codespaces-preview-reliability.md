@@ -8,8 +8,8 @@
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner requested a separate branch, removal of label requirement, iterative refinement and no merge before full testing |
 | Branch / base SHA | `fix/codespaces-preview-reliability` / `d913fd0a07476af38700cc7f7dafe1dee9e8002e` |
-| Last implementation commit | Label-free candidate, Git operation diagnostics and indexed-map support; verify live branch head and exact-head CI before review |
-| PR / tracking | Draft PR planned; related open PR #22 and device follow-up #7 are separate and must remain intact |
+| Last implementation commit | Label-free candidate, Git diagnostics, indexed maps and isolated branch-dispatch CI; verify live branch head and exact-head CI before review |
+| PR / tracking | Draft PR #23; related open PR #22 and device follow-up #7 are separate and must remain intact |
 | Project status / metadata | Project #3 not readable through current connection; no metadata inferred |
 | Project sync | PENDING_SYNC: intended In Progress; canonical draft PR/item and status need reconciliation; preserve other fields |
 
@@ -44,3 +44,14 @@ Keep this task active (not archived) through every refinement; record exact comm
 
 - Owner requires testing the same infrastructure branch before any merge, using PR #22 as the initial live source target. `scripts/codespaces/test-preview-candidate.mjs` provides owner-local validation of the exact reviewed candidate in the dedicated Codespace with actual owner/repository/Codespace identity and immutable PR source checks. No feature-branch access to trusted Actions secrets or Environment is authorized. See [pre-merge preview acceptance](../../docs/EXPO-PREVIEW.md#pre-merge-preview-reliability-acceptance).
 - The local helper and GitHub PR CI are distinct evidence. Both remain pending until executed. If local GH identity access is unavailable, record a blocker; do not bypass the gate or broaden token scopes automatically. Do not merge even if synthetic tests pass while live acceptance remains incomplete.
+
+## Owner-reported acceptance on previous exact candidate (2026-12-05)
+
+- Candidate `1ea26c56a8c6ea4b8f32ffccb4eff1a0a56bccb0`, source PR #22 `9a79707ec31f304fa51c5eba0223fbc7d04a8c0a`: [first live acceptance](https://github.com/im-tnyx/TK-Money/pull/23#issuecomment-7440874575) and [unlabeled same-SHA restart](https://github.com/im-tnyx/TK-Money/pull/23#issuecomment-7441048210). Android/iOS each verified 77 current modules and 25 affected with INDEXED maps; verified owned SIGTERM, tunnel restart and stale recovery. Main-only run [47539325213](https://github.com/im-tnyx/TK-Money/actions/runs/47539325213) still failed the old verifier; the candidate probe passed on that running Metro.
+- Previous candidate [mobile CI](https://github.com/im-tnyx/TK-Money/actions/runs/47538727718) and [attribution fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/47538727719) passed. Protected workflow change intentionally fails integrity, as recorded in [guard run](https://github.com/im-tnyx/TK-Money/actions/runs/47538727916). Revalidate all changed areas on the new candidate.
+- Owner explicitly declined additional branches/PRs. Do not generate dummy source changes. Use actual future eligible source revision/PR when available; live new-commit/cross-PR evidence remains pending.
+
+## Isolated branch CI validation
+
+- Owner requests CI testing before merge without another branch. Added a manual `candidate_validation` job on the existing repair branch only, using operation `codespaces_live`, the existing target PR #22 (or another independently eligible PR), and requested platform. Uses only scoped Actions read access, no protected Environment, no Codespaces or Expo tokens. Validates exact source tuple, runs regression suite, checks out source with no persisted credentials, revalidates, exercises real base-to-head Git switching and starts offline localhost Metro on a fresh GitHub-hosted runner. The same candidate map verifier checks exact source content. This job is not a tunnel, device test, production dispatch or cross-PR live acceptance.
+- Manual run is pending. Current GitHub connector cannot dispatch new workflow runs. Owner must select existing branch and run `codespaces_live`; inspect job logs and exact tested SHAs. Physical device acceptance, independent review, original checkout failure diagnosis and Project sync remain pending; no merge or bypass.

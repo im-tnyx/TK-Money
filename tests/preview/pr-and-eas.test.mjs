@@ -257,3 +257,18 @@ test('indexed map structure rejects ambiguous, external, malformed and overdeep 
   assert.equal(sourceMapShape({ error: 'synthetic' }), 'UNKNOWN');
   assert.equal(sourceMapShape({ ...good, sections: [] }), 'AMBIGUOUS');
 });
+
+
+test('source verifier accepts only the explicitly supplied isolated checkout root', () => {
+  const tracked = new Map([['src/ui.ts', 'current']]);
+  const root = '/home/runner/work/TK-Money/TK-Money/source';
+  const flat = path => ({ version: 3, sources: [path], sourcesContent: ['current'] });
+  for (const path of [root + '/src/ui.ts', 'file://' + root + '/src/ui.ts']) {
+    assert.deepEqual(verifyPreviewSourceMap(flat(path), tracked, new Set(['src/ui.ts']), 'android', root),
+      { count: 1, affectedCount: 1 });
+  }
+  assert.throws(() => verifyPreviewSourceMap(flat('/workspaces/TK-Money/src/ui.ts'), tracked, new Set(), 'ios', root),
+    { code: 'MAP_NO_APP_MODULES' });
+  assert.throws(() => verifyPreviewSourceMap(flat(root + '/src/../ui.ts'), tracked, new Set(), 'ios', root),
+    { code: 'MAP_PATH_INVALID' });
+});

@@ -72,14 +72,20 @@ function* sourceEntries(map, budget, depth = 0) {
   for (let i = 0; i < map.sources.length; i++) yield [map.sources[i], map.sourcesContent[i]];
 }
 
-function verifyEntries(map, tracked, affected) {
+function verifyEntries(map, tracked, affected, projectRoot = ROOT) {
+  if (typeof projectRoot !== 'string' || !projectRoot.startsWith('/') || projectRoot.endsWith('/') ||
+      projectRoot.split('/').some((part) => part === '.' || part === '..') || /[\x00-\x1f]/u.test(projectRoot)) {
+    deny('MAP_PATH_INVALID', 'Invalid source verification project root.');
+  }
   let affectedCount = 0;
   const seen = new Set();
   for (const [source, content] of sourceEntries(map, { sections: 0, sources: 0 })) {
     if (typeof source !== 'string') deny('MAP_PATH_INVALID', 'Malformed Metro source path.');
     // Compare only modules from the known project checkout, not dependencies.
-    const path = source.replace(/^file:\/\/\/workspaces\/TK-Money\//, '')
-      .replace(/^\/workspaces\/TK-Money\//, '');
+    const absolutePrefix = projectRoot + '/';
+    const filePrefix = 'file://' + absolutePrefix;
+    const path = source.startsWith(filePrefix) ? source.slice(filePrefix.length)
+      : source.startsWith(absolutePrefix) ? source.slice(absolutePrefix.length) : source;
     if (!MODULE.test(path)) continue;
     if (path.split('/').some((part) => part === '.' || part === '..')) {
       deny('MAP_PATH_INVALID', 'Noncanonical Metro source path.');
@@ -112,9 +118,9 @@ export function affectedForPlatform(tracked, affected, platform) {
   }));
 }
 
-export function verifyPreviewSourceMap(map, tracked, affected, platform = 'all') {
+export function verifyPreviewSourceMap(map, tracked, affected, platform = 'all', projectRoot = ROOT) {
   const applicable = platform === 'all' ? affected : affectedForPlatform(tracked, affected, platform);
-  const { count, affectedCount } = verifyEntries(map, tracked, applicable);
+  const { count, affectedCount } = verifyEntries(map, tracked, applicable, projectRoot);
   if (!count) deny('MAP_NO_APP_MODULES', 'Metro contains no verifiable app modules.');
   // Docs/assets-only and deletion-only PRs have no surviving changed JS module.
   // Verify the current bundle instead; deleted modules still fail as untracked.
@@ -166,6 +172,25 @@ export async function readBounded(url, limit = LIMIT, headers = {}, port = 8081)
   catch { deny('HTTP_JSON_INVALID', 'Metro response is not valid JSON.'); }
 }
 
+export function readGitSourceEvidence(root, sha, mergeBase) {
+  if (!/^[0-9a-f]{40}$/.test(sha) || !/^[0-9a-f]{40}$/.test(mergeBase)) {
+    throw Error('Invalid immutable source selection.');
+  }
+  const git = (...args) => execFileSync('git', args, {
+    cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+    timeout: 30000, maxBuffer: 16 * 1024 * 1024,
+  });
+  if (git('rev-parse', 'HEAD').trim() !== sha || git('status', '--porcelain=v1', '--untracked-files=normal').trim()) {
+    throw Error('Selected source moved or became dirty.');
+  }
+  const files = git('ls-files', '-z', 'src').split('\0').filter(Boolean);
+  const tracked = new Map(files.filter((f) => MODULE.test(f))
+    .map((f) => [f, git('show', `HEAD:${f}`)]));
+  const affected = new Set(git('diff', '--no-ext-diff', '--no-renames', '--name-only', '-z',
+    mergeBase, sha, '--', 'src').split('\0').filter(Boolean));
+  return { tracked, affected };
+}
+
 async function main() {
   if (!/^[0-9a-f]{40}$/.test(sha) || !/^[0-9a-f]{40}$/.test(mergeBase) || !['android', 'ios', 'all'].includes(platform)) {
     throw Error('Invalid immutable source selection.');
@@ -179,11 +204,7 @@ async function main() {
       expo.projectId !== PROJECT_ID) {
     throw Error('Expo project identity changed.');
   }
-  const files = git('ls-files', '-z', 'src').split('\0').filter(Boolean);
-  const tracked = new Map(files.filter((f) => MODULE.test(f))
-    .map((f) => [f, git('show', `HEAD:${f}`)]));
-  const affected = new Set(git('diff', '--no-ext-diff', '--no-renames', '--name-only', '-z',
-    mergeBase, sha, '--', 'src').split('\0').filter(Boolean));
+  const { tracked, affected } = readGitSourceEvidence(ROOT, sha, mergeBase);
   const outcomes = [];
   for (const p of platform === 'all' ? ['android', 'ios'] : [platform]) {
     let stage = 'LISTENER', shape = 'UNKNOWN';
