@@ -1,0 +1,70 @@
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReduceMotion } from '../../platform/use-reduce-motion';
+import { useAppTheme } from '../../shared/theme/theme-provider';
+import { layout, resolveSheetHorizontalPadding, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { SurfaceBackground } from '../../shared/ui/surface-background';
+
+export type CurrencySheetOption = { key: string; label: string; selected?: boolean; onPress: () => void };
+export type CurrencySheetProps = {
+  title: string; description?: string; options: CurrencySheetOption[];
+  confirmation?: boolean; isSaving: boolean; error: string | null;
+  onDismiss: () => void; onPressDismiss: () => void;
+};
+/** Mirrors the existing AppearanceSheet modal, surface, safe-area and radio pattern. */
+export function CurrencyOptionSheet({ sheet }: { sheet: CurrencySheetProps | null }) {
+  const { colors, resolvedSurfaceStyle, fontStyle } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
+  const glass = resolvedSurfaceStyle === 'glass';
+  if (!sheet) return null;
+  const { title, description, options, confirmation, isSaving, error, onDismiss, onPressDismiss } = sheet;
+  return <Modal visible transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onDismiss}
+    statusBarTranslucent navigationBarTranslucent>
+    <View style={[styles.overlay, { backgroundColor: glass ? colors.sheetBackdropLiquid : colors.sheetBackdropSolid }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close currency options" accessibilityState={{ disabled: isSaving }}
+        disabled={isSaving} onPress={onPressDismiss} style={StyleSheet.absoluteFill} />
+      <View accessibilityViewIsModal onAccessibilityEscape={onDismiss} style={[styles.sheet, {
+        backgroundColor: glass ? 'transparent' : colors.canvas,
+        marginTop: insets.top + 16, ...resolveSheetHorizontalPadding(insets), paddingBottom: Math.max(20, insets.bottom),
+      }]}>
+        {glass && <SurfaceBackground variant="sheet" />}
+        <View style={styles.header}>
+          <Text accessibilityRole="header" style={[styles.title, fontStyle('600'), { color: colors.textPrimary }]}>{title}</Text>
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: isSaving }} disabled={isSaving}
+            onPress={onPressDismiss} style={styles.done}>
+            <Text style={[typographyTokens.button, fontStyle('600'), { color: colors.accent }]}>{confirmation ? 'Cancel' : 'Done'}</Text>
+          </Pressable>
+        </View>
+        <ScrollView contentContainerStyle={styles.content} bounces={false}>
+          {description && <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{description}</Text>}
+          {options.map(({ key, label, selected, onPress }) =>
+            <Pressable key={key} accessibilityRole={confirmation ? 'button' : 'radio'}
+              accessibilityState={confirmation ? { disabled: isSaving, busy: isSaving } : { checked: selected === true, disabled: isSaving, busy: isSaving }}
+              disabled={isSaving} onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+              <SurfaceBackground />
+              <Text style={[styles.label, fontStyle('600'), { color: confirmation ? colors.accent : colors.textPrimary }]}>{label}</Text>
+              {!confirmation && <View style={[styles.radio, { borderColor: selected ? colors.accent : colors.textSecondary }]}>
+                {selected && <View style={[styles.dot, { backgroundColor: colors.accent }]} />}
+              </View>}
+            </Pressable>)}
+          {isSaving && <Text accessibilityLiveRegion="polite" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>Saving…</Text>}
+          {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textPrimary }]}>{error}</Text>}
+        </ScrollView>
+      </View>
+    </View>
+  </Modal>;
+}
+const styles = StyleSheet.create({
+  overlay: { flex: 1, justifyContent: 'flex-end' },
+  sheet: { maxHeight: '85%', borderTopLeftRadius: surfaceShape.cornerRadius, borderTopRightRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
+  header: { minHeight: 56, flexDirection: 'row', alignItems: 'center', columnGap: 16 },
+  title: { flex: 1, ...typographyTokens.sheetTitle },
+  done: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'flex-end' },
+  content: { gap: 8, paddingBottom: 8 },
+  row: { minHeight: 56, borderRadius: surfaceShape.cornerRadius, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: layout.cardHorizontalPadding },
+  label: { flex: 1, ...typographyTokens.bodyEmphasis },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  pressed: { opacity: 0.65 },
+});

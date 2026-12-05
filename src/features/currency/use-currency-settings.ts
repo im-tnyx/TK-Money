@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect, usePreventRemove, useRouter } from 'expo-router';
+import { useHapticFeedback } from '../../platform/haptic-feedback';
+import { CURRENCY_CATALOG, currencyInfo, MAX_SUB_CURRENCIES, type CurrencyCode } from '../../shared/currency/currency-catalog';
+import { formatCurrencyPreview } from '../../shared/currency/currency-formatter';
+import { savedSubCode, subCurrencyDisplay, type CurrencyAction, type CurrencyDisplayPreferences, type CurrencyPreferences } from '../../shared/currency/currency-preference';
+import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
+import { createSettingsNavigationGate } from '../settings/settings-navigation';
+import type { CurrencyDisplayRow } from './currency-display-settings';
+import type { CurrencySheetOption, CurrencySheetProps } from './currency-option-sheet';
+
+type Mode = 'main' | 'sub' | 'detail';
+type Picker = 'change' | 'add' | 'position' | 'decimals' | 'grouping';
+type Sheet = { kind: Picker } | { kind: 'confirm-main' | 'confirm-remove'; code: CurrencyCode; expected: CurrencyPreferences };
+const positions = [{ value: 'front', label: 'Front' }, { value: 'end', label: 'End' }, { value: 'none', label: 'None' }] as const;
+const decimals = [{ value: 0, label: 'None' }, { value: 1, label: '0.0' }, { value: 2, label: '0.00' }, { value: 3, label: '0.000' }] as const;
+const groupings = [{ value: 'auto', label: 'Auto' }, { value: 'indian', label: 'Lakhs' }, { value: 'international', label: 'Millions' }, { value: 'none', label: 'None' }] as const;
+
+export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
+  const router = useRouter();
+  const { tap } = useHapticFeedback();
+  const state = useCurrencyPreferences();
+  const { preferences, isReady, isSaving, hasReadError } = state;
+  const [activeSheet, setActiveSheet] = useState<Sheet | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [returnAfterRemove, setReturnAfterRemove] = useState(false);
+  const pending = useRef(false);
+  const focused = useRef(false);
+  const gate = useRef(createSettingsNavigationGate());
+  const detailCode = savedSubCode(routeCode, preferences);
+  const code = mode === 'main' ? preferences.mainCode : mode === 'detail' ? detailCode : null;
+  const display = code ? (mode === 'main' ? preferences.mainDisplay : subCurrencyDisplay(preferences, code)) : null;
+  const disabled = !isReady || hasReadError || isSaving;
+  const canAdd = !disabled && preferences.subCodes.length < MAX_SUB_CURRENCIES;
+  const goBackRoute = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace(mode === 'detail' ? '/(tabs)/more/currency-sub' : '/(tabs)/more');
+  }, [router, mode]);
+
+  useFocusEffect(useCallback(() => {
+    focused.current = true;
+    gate.current.reset();
+    return () => { focused.current = false; setActiveSheet(null); setError(null); };
+  }, []));
+  usePreventRemove(activeSheet !== null || isSaving, () => {
+    if (!isSaving && !pending.current) setActiveSheet(null);
+  });
+  useEffect(() => {
+    if (returnAfterRemove && !isSaving && activeSheet === null) {
+      setReturnAfterRemove(false);
+      if (focused.current) goBackRoute();
+    }
+  }, [returnAfterRemove, isSaving, activeSheet, goBackRoute]);
+
+  function dismiss() {
+    if (!pending.current && !isSaving) { setActiveSheet(null); setError(null); }
+  }
+  function open(kind: Picker, haptic = true) {
+    if (disabled || pending.current || (kind === 'add' && !canAdd)) return;
+    if (haptic) tap();
+    setError(null);
+    setActiveSheet({ kind });
+  }
+  function goBack() {
+    if (activeSheet) dismiss();
+    else if (!isSaving && !pending.current) goBackRoute();
+  }
+  async function save(action: CurrencyAction, expected = preferences) {
+    if (disabled || pending.current) return;
+    pending.current = true;
+    setError(null);
+    try {
+      const saved = await state.commit(action, expected);
+      if (!focused.current) return;
+      if (saved) {
+        setActiveSheet(null);
+        if (action.type === 'remove') setReturnAfterRemove(true);
+      } else setError('Couldn’t save this selection. Your previous settings are unchanged. Try again.');
+    } catch {
+      if (focused.current) setError('This selection is no longer available. Close and reopen the options.');
+    } finally { pending.current = false; }
+  }
+  function chooseMain(next: CurrencyCode) {
+    if (disabled || pending.current) return;
+    tap();
+    if (next === preferences.mainCode) { dismiss(); return; }
+    if (preferences.subCodes.includes(next)) {
+      setActiveSheet({ kind: 'confirm-main', code: next, expected: preferences });
+    } else void save({ type: 'main', code: next });
+  }
+  function chooseDisplay(patch: Partial<CurrencyDisplayPreferences>, unchanged: boolean) {
+    if (!code || disabled || pending.current) return;
+    tap();
+    if (unchanged) { dismiss(); return; }
+    void save({ type: 'display', target: mode === 'main' ? 'main' : code, patch });
+  }
+  function remove() {
+    if (!detailCode || disabled || pending.current) return;
+    tap();
+    setError(null);
+    setActiveSheet({ kind: 'confirm-remove', code: detailCode, expected: preferences });
+  }
+  const decimal = display && code ? (display.decimalDigits === 'currency' ? currencyInfo(code).minorDigits : display.decimalDigits) : 2;
+  const rows: CurrencyDisplayRow[] = display ? [
+    { key: 'position', label: 'Currency Position', value: positions.find((option) => option.value === display.position)!.label, onPress: () => open('position') },
+    { key: 'decimals', label: 'Decimal Point', value: decimals.find((option) => option.value === decimal)!.label, onPress: () => open('decimals') },
+    { key: 'grouping', label: 'Number Format', value: groupings.find((option) => option.value === display.grouping)!.label, onPress: () => open('grouping') },
+  ] : [];
+  let sheet: CurrencySheetProps | null = null;
+  if (activeSheet) {
+    let title = '';
+    let description: string | undefined;
+    let confirmation = false;
+    let options: CurrencySheetOption[] = [];
+    const kind = activeSheet.kind;
+    if (kind === 'change') {
+      title = 'Main Currency';
+      options = CURRENCY_CATALOG.map((item) => ({ key: item.code, label: item.code + ' · ' + item.name, selected: item.code === preferences.mainCode, onPress: () => chooseMain(item.code) }));
+    } else if (kind === 'add') {
+      title = 'Add Sub Currency';
+      options = CURRENCY_CATALOG.filter((item) => item.code !== preferences.mainCode && !preferences.subCodes.includes(item.code)).map((item) => ({
+        key: item.code, label: item.code + ' · ' + item.name, selected: false, onPress: () => { tap(); void save({ type: 'add', code: item.code }); },
+      }));
+    } else if (kind === 'position' && display) {
+      title = 'Currency Position';
+      options = positions.map(({ value, label }) => ({ key: value, label, selected: display.position === value, onPress: () => chooseDisplay({ position: value }, display.position === value) }));
+    } else if (kind === 'decimals' && display) {
+      title = 'Decimal Point';
+      options = decimals.map(({ value, label }) => ({ key: String(value), label, selected: decimal === value, onPress: () => chooseDisplay({ decimalDigits: value }, display.decimalDigits === value || decimal === value) }));
+    } else if (kind === 'grouping' && display) {
+      title = 'Number Format';
+      options = groupings.map(({ value, label }) => ({ key: value, label, selected: display.grouping === value, onPress: () => chooseDisplay({ grouping: value }, display.grouping === value) }));
+    } else if (activeSheet.kind === 'confirm-main' || activeSheet.kind === 'confirm-remove') {
+      confirmation = true;
+      const { code: selected, expected } = activeSheet;
+      const promotion = activeSheet.kind === 'confirm-main';
+      title = promotion ? 'Change Main Currency?' : 'Remove Currency?';
+      description = promotion ? selected + ' will become your Main Currency and be removed from Sub Currencies. Other Sub Currency settings will be kept.'
+        : 'Remove ' + selected + ' and its display settings? Other currencies will not be affected.';
+      options = [{ key: 'confirm', label: promotion ? 'Change Main Currency' : 'Remove Currency', onPress: () => {
+        tap(); void save(promotion ? { type: 'main', code: selected, confirmedCollision: true } : { type: 'remove', code: selected, confirmed: true }, expected);
+      } }];
+    }
+    sheet = { title, description, options, confirmation, error, isSaving: isSaving || pending.current,
+      onDismiss: dismiss, onPressDismiss: () => { if (!pending.current && !isSaving) { tap(); dismiss(); } } };
+  }
+  const currentMain = currencyInfo(preferences.mainCode);
+  const subCurrencies = preferences.subCodes.map((item) => {
+    const info = currencyInfo(item);
+    return { ...info, onPress: () => gate.current.open(() => router.push({ pathname: '/(tabs)/more/currency-detail', params: { code: item } }), tap) };
+  });
+  return {
+    sheet,
+    screenProps: {
+      status: { isReady, isSaving, hasReadError, hasSaveError: state.hasSaveError, recovered: state.recovered, retryRead: () => { tap(); void state.retryRead(); } },
+      isReady, disabled, goBack, canAdd, currentMain, subCurrencies, rows, active: activeSheet?.kind ?? null,
+      label: code ? code + ' · ' + currencyInfo(code).name : '',
+      preview: code && display ? formatCurrencyPreview(code, display) : '',
+      title: mode === 'detail' ? (detailCode ? detailCode + ' Details' : 'Sub Currency Details') : mode === 'main' ? 'Main Currency' : 'Sub Currency',
+      detailCode, onChange: () => open('change', false), onAdd: () => open('add', false), onRemove: remove,
+    },
+  };
+}
