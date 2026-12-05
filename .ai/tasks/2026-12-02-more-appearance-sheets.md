@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Historical More-inline implementation superseded by App settings navigation on PR #6; device acceptance pending |
+| Status | Historical More-inline implementation superseded by App settings on PR #6; current visual acceptance and merge gates are in the App settings brief. |
 | Objective | Record the More appearance and haptic implementation history; current controls live on App settings |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested replacing More → Appearance navigation with options on More and per-option popup/bottom sheet on 2026-12-02 |
@@ -16,7 +16,7 @@
 
 ## Current behavior and historical scope
 
-The original inline More design below is historical. More is now a one-card App settings hub; the dedicated App settings screen owns the same appearance bottom sheets and haptic control. Theme/Surface style and Accent color/Font occupy separate Appearance cards. Solid and Liquid are the two current surface choices (`glass` remains the stored Liquid value). The [App settings brief](2026-12-05-app-settings-navigation.md) records current navigation work. The current [shared layout contract](../../src/shared/theme/README.md#horizontal-layout-contract) uses 16 dp screen and sheet gutters inside safe areas and 16 dp card insets. Older spacing, validation counts, draft status and device observations below apply only to their stated revisions.
+The original inline More design below is historical. More is now a one-card App settings hub; the dedicated App settings screen owns the same appearance bottom sheets and haptic control. Theme/Surface style and Accent color/Font occupy separate Appearance cards. Solid and Liquid are the two current surface choices (`glass` remains the stored Liquid value). The [App settings brief](2026-12-05-app-settings-navigation.md) records current navigation work. The current [shared layout contract](../../src/shared/theme/README.md#horizontal-layout-contract) uses 16 dp screen and sheet gutters inside safe areas and 16 dp card insets. All dated implementation, validation, handoff and device observations below apply only to their stated revisions. The current font catalog and lifecycle are System/Inter/Nunito with [Seamless Typography Switching](../../src/shared/theme/README.md#seamless-typography-switching). For owner-reported visual acceptance and outstanding checks, use the [active checklist](2026-12-05-app-settings-navigation.md#completion-checklist).
 
 - More has one Appearance card with Theme, Surface style, and Accent color rows, each showing the current saved value.
 - Each row opens its own modal bottom sheet using the existing selectors, semantic colors, surface renderer, storage and retry behavior.

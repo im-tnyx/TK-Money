@@ -17,7 +17,7 @@
 </p>
 
 > [!NOTE]
-> **Project status · Navigation and appearance.** The Tanik splash fades into Transactions. The bottom bar also opens Stats, Account, and More. More has an **App settings** card that opens the existing Theme, Surface style (Solid or Liquid), Accent color, Font and Haptic controls on a dedicated screen. The linked Expo project is `@tnyx-23/tanik`. Android and iOS device acceptance is still in progress. The features and architecture below describe the intended app.
+> **Project status · Navigation and appearance.** The Tanik splash fades into Transactions. The bottom bar also opens Stats, Account, and More. More has an **App settings** card that opens the existing Theme, Surface style (Solid or Liquid), Accent color, Font and Haptic controls on a dedicated screen. The linked Expo project is `@tnyx-23/tanik`. The owner reports that the current navigation and appearance implementation looks correct on Android and iPhone. Detailed runtime scenarios and installed-native-app acceptance remain separate and unverified. The features and architecture below describe the intended app.
 
 ## Project vision
 
@@ -54,7 +54,7 @@ Financial records will live on the device so everyday workflows work without an 
 
 | Milestone | Scope | Status |
 | :--- | :--- | :--- |
-| **01 · Expo foundation** | Scaffold the TypeScript app and verify that it opens in Expo Go on both platforms. | Scaffold added. Device checks pending. |
+| **01 · Expo foundation** | Scaffold the TypeScript app and verify that it opens in Expo Go on both platforms. | Scaffold added. Owner-reported visual acceptance on both phones; detailed runtime and native-build checks pending. |
 | **02 · Core ledger** | Add local storage, accounts, transaction entry, transfers, and history. | Planned |
 | **03 · Spending insights** | Add categories, monthly budgets, spending breakdowns, and cash-flow reports. | Planned |
 | **04 · Loan planning** | Add EMI schedules, principal and interest tracking, and prepayment estimates. | Planned |
@@ -77,12 +77,15 @@ For the four preview options, see the [Expo preview guide](docs/EXPO-PREVIEW.md)
 ### Validation
 
 ```bash
+npm ci
+CI=true npx --no-install expo install --check
 npm run typecheck
 npm run test:theme
-CI=true npx expo install --check
-npx expo export --platform android --platform ios
+npm run preview:test
+npx --no-install expo export --platform android --platform ios
+git diff --check
 ```
 
-[Expo mobile checks](.github/workflows/mobile.yml) run these checks when pull requests to `main` are opened, updated, reopened or retargeted, and on pushes to `main`. Title or description edits alone skip the mobile job. The export explicitly requires both Android and iOS; removing either from the Expo config fails validation. Use Expo Go on each platform to verify runtime behavior.
+[Expo mobile checks](.github/workflows/mobile.yml) run the dependency, compatibility, TypeScript, theme, preview and bundle checks when pull requests to `main` are opened, updated, reopened or retargeted, and on pushes to `main`. Title or description edits alone skip the mobile job. The export explicitly requires both Android and iOS; removing either from the Expo config fails validation. Validate changed documentation links and whitespace locally, retaining exact upstream license bytes when applicable. Use Expo Go on each platform to verify runtime behavior; a successful export is not native installation or device acceptance.
 
 The foundation has no sign-in and stores no financial records. Routes live in `src/app/`, theme roles and reusable presentation in `src/shared/`, appearance preference in `src/data/preferences/`, and device integrations in `src/platform/`. See the [foundation boundaries](docs/architecture/FOUNDATION.md) and [security policy](SECURITY.md).

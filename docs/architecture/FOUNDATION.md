@@ -4,9 +4,9 @@ TK Money uses Expo Router with routes under `src/app/` and the `expo-router/entr
 
 The More Stack uses the existing Reduce Motion adapter to suppress its route transition when requested; otherwise it retains the platform's default animation and back gesture. The App settings card accepts one navigation request until More regains focus, preventing duplicate settings routes from rapid taps. An open appearance sheet dismisses before route removal, and an in-progress preference write blocks that dismissal until it settles.
 
-`src/platform/` owns adapters to device APIs. `system-status-bar.tsx` is the first adapter and is used by the root layout. Future file sharing, export, notifications, and other native capabilities belong here when implemented and verified on Android, iOS, and the supported Expo Go version. Local financial persistence belongs behind `src/data/sqlite/`, rather than in a second platform storage wrapper.
+`src/platform/` owns adapters to device APIs. The current adapters cover system status bar, Reduce Motion, blur capability/Reduce Transparency, and haptic feedback; the root layout composes the applicable providers. Future file sharing, export, notifications, and other native capabilities belong here when implemented and verified on Android, iOS, and the supported Expo Go version. Local financial persistence belongs behind `src/data/sqlite/`, rather than in a second platform storage wrapper.
 
-The current foundation persists only non-sensitive appearance preferences in AsyncStorage. It stores no financial records. **More → App settings → Appearance** exposes System, Light, and Dark themes alongside Solid and Liquid surfaces, accent colors, and System/Inter/Nunito fonts. Interaction retains the saved Haptic feedback control. In Liquid mode, each focused More or App settings route owns its scrolling backdrop target; a route clears only its own target on blur. Both routes keep top and bottom scroll padding so content stays reachable. Standard screen and bottom-sheet content use the shared 16 dp horizontal gutter inside device safe areas, and card rows use a separate 16 dp internal inset. The TopBar action inset aliases the screen token. Future content screens must follow the [horizontal layout contract](../../src/shared/theme/README.md#horizontal-layout-contract); full-width surfaces and center-only startup views remain edge-to-edge. The theme resolves semantic colors centrally and uses the matching status-bar foreground. The native splash has matching light and dark backgrounds. Expo Go renders the in-app Tanik splash before Transactions. See [theme guidance](../../src/shared/theme/README.md).
+The current foundation persists only non-sensitive appearance and haptic feedback preferences in AsyncStorage. It stores no financial records. **More → App settings → Appearance** exposes System, Light, and Dark themes alongside Solid and Liquid surfaces, accent colors, and System/Inter/Nunito fonts. Interaction retains the saved Haptic feedback control. In Liquid mode, each focused More or App settings route owns its scrolling backdrop target; a route clears only its own target on blur. Both routes keep top and bottom scroll padding so content stays reachable. Standard screen and bottom-sheet content use the shared 16 dp horizontal gutter inside device safe areas, and card rows use a separate 16 dp internal inset. The TopBar action inset aliases the screen token. Future content screens must follow the [horizontal layout contract](../../src/shared/theme/README.md#horizontal-layout-contract); full-width surfaces and center-only startup views remain edge-to-edge. The theme resolves semantic colors centrally and uses the matching status-bar foreground. The native splash has matching light and dark backgrounds. Expo Go renders the in-app Tanik splash before Transactions. See [theme guidance](../../src/shared/theme/README.md).
 
 ## Dumb screen contract
 
@@ -23,7 +23,7 @@ Add pure behavior tests for new rules and keep the focused screen-boundary regre
 
 ## Approved folder plan
 
-`Now` means the module exists on the Expo foundation branch. Later entries are destinations for their named milestone, not empty directories to create in advance.
+`Now` means the module exists in the current implementation; later finance modules are not implemented. Later entries are destinations for their named milestone, not empty directories to create in advance.
 
 ```text
 TK-Money/
@@ -37,7 +37,7 @@ TK-Money/
 │   │   ├── budgets/                 03: budget UI and actions
 │   │   ├── reports/                 03: report UI and actions
 │   │   ├── loans/                   04: loan UI and actions
-│   │   └── settings/                Now: More and appearance sheets
+│   │   └── settings/                Now: More, App settings, controllers and appearance sheets
 │   ├── domain/
 │   │   ├── money/                   02: minor units, currency precision, rounding
 │   │   ├── ledger/                  02: entries, balances, transfer invariants
@@ -45,14 +45,15 @@ TK-Money/
 │   │   ├── reports/                 03: cash-flow calculations
 │   │   └── loans/                   04: EMI schedules and simulations
 │   ├── data/
-│   │   ├── preferences/             Now: local appearance preference
+│   │   ├── preferences/             Now: local appearance and haptic preferences
 │   │   └── sqlite/                  02: migrations and repositories
-│   ├── platform/                    Now: system status bar; later device adapters
+│   ├── platform/                    Now: status bar, accessibility, blur and haptics
 │   └── shared/
 │       ├── README.md                Now: shared ownership rules
-│       ├── theme/                   Now: palette, primitives, tokens, mode, provider
-│       └── ui/                      Now: reusable presentation and bottom bar
-├── tests/                           Now: theme; later domain, data, feature tests
+│       ├── assets/                  Now: pinned font and icon provenance/licenses
+│       ├── theme/                   Now: tokens, mode, font lifecycle, provider
+│       └── ui/                      Now: reusable presentation, top and bottom bars
+├── tests/                           Now: theme and preview; later domain/data/feature tests
 ├── docs/architecture/               Now: approved boundaries and data contracts
 ├── .ai/                             Now: task context and finance rules
 ├── .github/workflows/               Now: mobile checks

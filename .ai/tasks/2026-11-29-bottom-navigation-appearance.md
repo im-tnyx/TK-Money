@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6 Ready for review; original navigation design superseded by the App settings hub; device acceptance pending |
+| Status | Historical navigation record; App settings supersedes the original design. Current visual acceptance, CI and remaining merge gates are tracked in the App settings brief. |
 | Objective | Launch into Transactions with a themed four-tab bar and editable appearance |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested implementation on 2026-11-29, then a draft PR and centered top-bar titles on 2026-11-30 |
@@ -16,7 +16,7 @@
 
 ## Current behavior and historical scope
 
-The bullets below record the initial implementation. PR #6 is now Ready for review, with More → App settings in the existing nested Stack. App settings has two Appearance cards (Theme/Surface style, Accent color/Font) and one Interaction card (Haptic feedback). Solid and Liquid are the current selectable surface names; the saved Liquid value remains `glass`. Tinted is obsolete. The [App settings brief](2026-12-05-app-settings-navigation.md) owns current navigation validation and device acceptance. The [shared layout contract](../../src/shared/theme/README.md#horizontal-layout-contract) now defines 16 dp screen/sheet/card gutters and the TopBar inset. Earlier draft, More → Appearance, Solid/Tinted/Glass, layout values and test counts below are historical evidence at their stated revisions.
+The bullets below record the initial implementation. PR #6 is now Ready for review, with More → App settings in the existing nested Stack. App settings has two Appearance cards (Theme/Surface style, Accent color/Font) and one Interaction card (Haptic feedback). Solid and Liquid are the current selectable surface names; the saved Liquid value remains `glass`. Tinted is obsolete. The [App settings brief](2026-12-05-app-settings-navigation.md) owns current navigation validation and device acceptance. The [shared layout contract](../../src/shared/theme/README.md#horizontal-layout-contract) now defines 16 dp screen/sheet/card gutters and the TopBar inset. All implementation, handoff, device observations and validation below (including later dated follow-ups) are historical evidence at their stated revisions, not the final merge gate. For the current owner-reported visual acceptance and outstanding scenarios see the [active checklist](2026-12-05-app-settings-navigation.md#completion-checklist).
 
 - Expo Router keeps the in-app splash interval at 1.2 seconds after the theme loads. The splash replaces itself with Transactions and fades in the tab group. Tab changes fade the content without moving the bar. Both fades respect Reduce Motion.
 - The tab group orders Transactions, Stats, Account, and More. Home remains a standalone route for future reuse. Transactions, Stats, and Account show only the top bar and tabs. The shared bottom bar uses the 50 dp theme token plus the device inset.

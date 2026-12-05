@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6 feature complete; stabilization only. RTL toggle remediation, preference recovery assessment and Seamless Typography Switching recorded; final-head CI, independent review and native acceptance pending |
+| Status | PR #6 feature complete; final merge gate. Owner-reported Android/iPhone visual acceptance recorded; source audit complete. See live PR for exact-head CI, independent review, unresolved thread and remaining runtime acceptance |
 | Active Task | [App settings navigation](tasks/2026-12-05-app-settings-navigation.md) |
-| Next action | Follow the [20-item completion checklist](tasks/2026-12-05-app-settings-navigation.md#stabilization-and-merge-readiness); verify exact-head CI, independent review, Android/iPhone acceptance (including cold/cached/uncached font switching, scroll stability, RTL and accessibility) and separate owner merge authorization. No new feature or architecture work. |
+| Next action | Follow the [20-item completion checklist](tasks/2026-12-05-app-settings-navigation.md#stabilization-and-merge-readiness); verify exact-head CI, independent review and RTL thread resolution; confirm outstanding scenario-level device checks and obtain separate owner merge authorization. No new feature or architecture work. Do not archive before an actual merge. |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). The owner clarified the earlier launch result concerned iPhone Expo Go; native APK/IPA installed-app acceptance remains unverified.
 
