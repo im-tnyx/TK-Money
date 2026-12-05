@@ -9,6 +9,7 @@ import { SurfaceBackground } from './surface-background';
 
 export type TopBarAction = {
   label: string;
+  icon?: 'add';
   accessibilityLabel?: string;
   disabled?: boolean;
   onPress: () => void;
@@ -23,18 +24,20 @@ type TopBarProps = {
 export function TopBar({ title, onBack, rightAction }: TopBarProps) {
   const { colors, fontStyle } = useAppTheme();
   const { tap } = useHapticFeedback();
+  const isIconAction = rightAction?.icon === 'add';
+  const hasTextAction = rightAction !== undefined && !isIconAction;
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']}>
       <SurfaceBackground variant="bar" borderEdge="bottom" />
       <View style={styles.bar}>
-        <View style={[styles.side, rightAction && styles.sideWithAction]}>
+        <View style={[styles.side, hasTextAction && styles.sideWithAction]}>
           {onBack && (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Go back"
               onPress={() => { tap(); onBack(); }}
-              style={({ pressed }) => [styles.backButton, rightAction && styles.backButtonWithAction, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.backButton, hasTextAction && styles.backButtonWithAction, pressed && styles.pressed]}
             >
               <View
                 style={[
@@ -64,7 +67,7 @@ export function TopBar({ title, onBack, rightAction }: TopBarProps) {
         >
           {title}
         </Text>
-        <View style={[styles.side, rightAction && styles.sideWithAction]}>
+        <View style={[styles.side, hasTextAction && styles.sideWithAction]}>
           {rightAction && (
             <Pressable
               accessibilityRole="button"
@@ -72,10 +75,20 @@ export function TopBar({ title, onBack, rightAction }: TopBarProps) {
               accessibilityState={{ disabled: rightAction.disabled ?? false }}
               disabled={rightAction.disabled}
               onPress={() => { tap(); rightAction.onPress(); }}
-              style={({ pressed }) => [styles.rightButton, (pressed || rightAction.disabled) && styles.pressed]}
+              style={({ pressed }) => [isIconAction ? styles.backButton : styles.rightButton, (pressed || rightAction.disabled) && styles.pressed]}
             >
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
-                style={[typographyTokens.button, fontStyle('600'), { color: colors.accent }]}>{rightAction.label}</Text>
+              {isIconAction ? (
+                <View style={[styles.iconCircle, { borderColor: colors.backButtonBorder }]}>
+                  <SurfaceBackground />
+                  <Svg accessible={false} width={topBar.backIconSize} height={topBar.backIconSize} viewBox="0 0 20 20">
+                    <Path d="M10 2 L10 18 M2 10 L18 10" fill="none"
+                      stroke={colors.textPrimary} strokeWidth={2} strokeLinecap="square" />
+                  </Svg>
+                </View>
+              ) : (
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
+                  style={[typographyTokens.button, fontStyle('600'), { color: colors.accent }]}>{rightAction.label}</Text>
+              )}
             </Pressable>
           )}
         </View>

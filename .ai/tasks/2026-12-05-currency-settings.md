@@ -8,7 +8,7 @@
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner instruction, 2026-12-05: implement Currency Settings from current main, create task and scoped branch, stop at Draft PR; no merge |
 | Branch / base SHA | `feat/currency-settings` / `d913fd0a07476af38700cc7f7dafe1dee9e8002e` |
-| Last implementation commit | `2a97e8b3e01ed54f6ad740a4f53050278324bb5c` (Settings heading); empty Sub Currency section follow-up is in the subsequent commit |
+| Last implementation commit | `827a9de965dc709763677ed5fad3144750c54ec5` (empty Sub Currency section); circular Add action follow-up is in the subsequent commit |
 | PR | [Draft PR #22](https://github.com/im-tnyx/TK-Money/pull/22) |
 | Tracking Issue / Project item | [#21](https://github.com/im-tnyx/TK-Money/issues/21); Project item URL not observable |
 | Project status / metadata | In Progress per recorded owner-authorized reconciliation on PR #22; current live board read unavailable, no other metadata inferred |
@@ -35,6 +35,7 @@
 - Move the full grouped Currency card above App settings on More; preserve Main/Sub row order and existing navigation.
 - Owner follow-up: add an accessible Settings section heading above the App settings card, using the same heading component, typography and inset as Currency. No other visual or behavioral change.
 - Owner follow-up: hide the entire Sub Currencies heading and list card when the saved Sub list is empty, including after removal of the last Sub. Retain the Main Currency card, accessible Add action, More navigation row and genuine loading/save/read status feedback. The section appears after the first successful add.
+- Owner follow-up: render the Sub Currency Add action as a centered SVG plus inside the existing Back button circle (36 dp circle, 20 dp icon, 2-unit stroke, same border, semantic foreground, surface, symmetric side slot and full-height press target). Preserve disabled state, haptics, accessibility and text-only Change behavior. No other TopBar consumer redesign.
 - Both Main and Sub detail use a synthetic preview amount of 1 (default two decimals; symbol position and decimal preference still apply).
 - Remove Auto from the visible Number Format selector and row; resolve the existing internal default to Lakhs (INR) or Millions (other codes). Preserve stored overrides and the v1 record, no migration or clearing. Test the visible choices and grouping with larger explicit fixtures.
 - Same branch and Draft PR #22; no unrelated preview reliability changes or merge.
@@ -51,3 +52,5 @@
 - Candidate source and tests committed; perform exact-head CI, self/independent review as available and permitted live Expo preview. Record outcomes on the Draft PR and issue. Stop at Draft PR review; no merge.
 
 - Prior head `9a79707ec31f304fa51c5eba0223fbc7d04a8c0a`: mobile, attribution fixtures, and both required App 5032971 checks observed successful; Codespaces live preview failed. These results apply only to that head. New refinement requires fresh CI and device acceptance.
+
+- Prior head `827a9de965dc709763677ed5fad3144750c54ec5`: mobile bundle checks, attribution fixtures and both required App 5032971 checks observed successful before Add styling. Live preview was skipped; physical device acceptance remains pending. Revalidate new HEAD.
