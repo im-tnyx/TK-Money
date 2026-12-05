@@ -436,7 +436,8 @@ test('hard interruption under real flock leaves a durable recovery checkpoint; o
       { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
     const exited = once(child, 'exit', { signal: AbortSignal.timeout(10000) });
     exited.catch(() => {});
-    assert.deepEqual(await once(child, 'message', { signal: AbortSignal.timeout(8000) }), ['mutated']);
+    const [message] = await once(child, 'message', { signal: AbortSignal.timeout(8000) });
+    assert.equal(message, 'mutated');
     assert.equal(child.kill('SIGKILL'), true);
     assert.deepEqual(await exited, [null, 'SIGKILL']);
     assert.equal(readPendingRefresh(path).target, target);
