@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Implementation tested; exact-head publication/CI pending |
+| Status | Merged in PR #4. Device acceptance is tracked separately. |
 | Objective | Automatically publish verified Android/iPhone SDK previews after successful main validation, keeping the Projects card on current main source |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested automatic EAS Projects-card refresh after a work branch merges into main, while branch testing continues independently |
@@ -11,7 +11,7 @@
 
 ## Required context
 
-- [Repository instructions](../../AGENTS.md), [iPhone card repair](2026-11-29-iphone-project-card-reopen.md), [preview guide](../../docs/EXPO-PREVIEW.md).
+- [Repository instructions](../../../AGENTS.md), [iPhone card repair](2026-11-29-iphone-project-card-reopen.md), [preview guide](../../../docs/EXPO-PREVIEW.md).
 - Owner confirmed the repaired iPhone Projects card is now working. Native APK/IPA acceptance remains separate; the earlier Android launch inference was withdrawn.
 
 ## Scope and decisions
@@ -32,10 +32,14 @@
 - Self-review only; independent review unavailable. Actual trusted-environment automatic publication requires authorized setup merge and a main push; no live publication/merge is performed in this change.
 - Linux Node 24.22.3/npm 11.19.1: all 107 preview tests pass, including source admission, stale races, clean main update metadata, duplicate skipping, artifact binding and workflow secret boundaries. TypeScript, Actionlint 1.7.7 on all three preview workflows (ShellCheck/Pyflakes disabled), 11 relative documentation links and whitespace checks pass. Actual SDK export/artifact checks and final published SHA/tree are recorded in PR #4.
 
-## Handoff
+## Implementation handoff before merge
 
 Codex retains ownership. Publish tested changes to existing PR #4. After separate owner-authorized merge, verify the main workflow summary and card update IDs against the merged main SHA, then reopen Tanik from Projects on Android/iPhone.
 
 ### PR #4 pre-merge security follow-up
 
 Codex owns the owner-requested P1/P2 changes. All three EAS operations must reject protected tree differences against the selected current base and require regular files. Repository tests run on a dedicated runner. OTA preparation checks out the selected head again after tests pass, and publication consumes that preparation job's immutable artifact ID. Regression fixtures cover stale app configuration and the workflow's runner and artifact boundaries.
+
+## Verified delivery
+
+Owner-approved PR #4 head `974b759` was squash-merged into main as `bf83ecf55fde0a587d4a1e7a6895db08d4203d2b`. The [merged change](https://github.com/im-tnyx/TK-Money/pull/4/files) includes the preview workflows, tooling, project configuration, tests and guides. [Main validation and publication](https://github.com/im-tnyx/TK-Money/actions/runs/46303239359), [fixture tests](https://github.com/im-tnyx/TK-Money/actions/runs/46303239344) and [attribution audit](https://github.com/im-tnyx/TK-Money/actions/runs/46303239356) passed. The SDK 58 publisher verified Android update `01a228de-9d0d-7363-9ea2-f015b04b6a45` and iOS update `01a228de-9d0d-7dd8-8429-3ad8b3dd8338`. Record post-merge phone results in the [device follow-up](../../tasks/2026-11-29-expo-validation-follow-up.md).

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Superseded by iPhone Expo Go card diagnosis; native installed-app acceptance unverified |
+| Status | Merged in PR #4. Device acceptance is tracked separately. |
 | Objective | Correct platform evidence and manual sync limits, distinguish queued native builds, and repair the invalid container image reference |
 | Implementation owner | Codex |
 | Approval evidence | Owner said "go" to the three proposed improvements, then supplied recovery-mode output while requesting existing build-history inspection |
@@ -11,7 +11,7 @@
 
 ## Required context
 
-- [Repository instructions](../../AGENTS.md), [previous controls brief](2026-11-29-expo-go-project-card.md), [preview guide](../../docs/EXPO-PREVIEW.md).
+- [Repository instructions](../../../AGENTS.md), [previous controls brief](2026-11-29-expo-go-project-card.md), [preview guide](../../../docs/EXPO-PREVIEW.md).
 - [Platform finding](https://github.com/im-tnyx/TK-Money/pull/4#discussion_r4731407144): a changed Android module must not require iOS source-map evidence, and vice versa.
 
 ## Scope and decisions
@@ -21,7 +21,7 @@
 - Native build worker: preserve four operations, manual-only dispatch, identifier/signing gates and `--no-wait`. Validate returned build identity/platform/commit and emit a safe submission summary. Failed/partial submissions require inspection before retrying.
 - Devcontainer: public registry checks found HTTP 404 for `1-24-bookworm` and HTTP 200 for `24-bookworm`; declared SSHD `1.1.0` also returned 200. Correct the image tag. The owner subsequently supplied a missing-container resume failure log, then successful Node/npm, Expo authentication and tunnel output after full-rebuild guidance; details below. Recovery `/home/codespace` permission messages are not a confirmed separate root cause.
 - Original allowed paths: existing source probe, pull/starter helpers, EAS worker and new summary helper, focused tests, devcontainer image, guide and task/acceptance records. The owner-approved native identifier extension below adds `preview/project.json`. No app UI, finance, dependency locks, credential values, merge or protection changes.
-- Native acceptance is tracked in [the device record](../../docs/NATIVE-PREVIEW-ACCEPTANCE.md). After recovery the initial authenticated history query returned `[]`; the owner approved both exact native identifiers, configured Android signing and submitted the first build. Android installation and Codespace-off launch are now owner-confirmed. OTA and iPhone acceptance remain pending.
+- Native acceptance is tracked in [the device record](../../../docs/NATIVE-PREVIEW-ACCEPTANCE.md). After recovery the initial authenticated history query returned `[]`; the owner approved both exact native identifiers, configured Android signing and submitted the first build. Android installation and Codespace-off launch are now owner-confirmed. OTA and iPhone acceptance remain pending.
 
 ## Validation and review
 
@@ -31,7 +31,7 @@
 - Direct authenticated EAS access is unavailable in this Cloud environment. Recovery, empty history, Android signing, submission and build metadata came from the owner's Codespace output. Owner subsequently confirmed installed APK launch with Codespace stopped. Final server status was not independently retrieved here; same-app OTA and iPhone acceptance remain unverified. Codex did not submit a build or create signing material.
 - Merge/bypass are not authorized.
 
-## Handoff
+## Implementation handoff before merge
 
 Codex retains implementation ownership. Continue with [iPhone Projects-card reopening](2026-11-29-iphone-project-card-reopen.md). Native installed-app/OTA acceptance must be re-established after the clarification below; merge/bypass and live Action execution remain pending.
 
@@ -54,3 +54,5 @@ Codex retains implementation ownership. Continue with [iPhone Projects-card reop
 ## Acceptance correction after iPhone clarification
 
 The owner clarified the working History launch and failing bright Projects card were on **iPhone Expo Go**. The earlier Android installed-APK launch inference is withdrawn; it is not acceptance evidence. Native pre-publication query still showed Android build `IN_PROGRESS` with the expected runtime and stopped before any OTA write. Android final completion/installation/launch, native OTA receipt and iPhone native acceptance remain pending. Authenticated branch inventory confirmed the iPhone card selects empty `tk-preview` before the compatible iOS `expo-go-preview` branch; that repair is now the active task.
+
+The [merged delivery record](2026-11-29-main-project-card.md) contains the final main SHA and CI evidence.
