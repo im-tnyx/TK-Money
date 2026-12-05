@@ -31,3 +31,20 @@ test('Both currency detail screens use the shared active dropdown state and rese
   assert.match(sheet, /onRequestClose=\{onDismiss\}/);
   assert.match(sheet, /onPress=\{onPressDismiss\}/);
 });
+
+test('Currency preview and display settings have no redundant visible caption or heading', () => {
+  const ui = read('currency-ui.tsx');
+  const preview = ui.slice(ui.indexOf('export function CurrencyPreview('), ui.indexOf('export function CurrencyMessage('));
+  const settings = read('currency-display-settings.tsx');
+  assert.doesNotMatch(preview, /Display preview only/);
+  assert.match(preview, /accessibilityLabel=\{'Example amount: ' \+ preview\}/);
+  assert.match(preview, />\{label\}<\/Text>/);
+  assert.match(preview, />\{preview\}<\/Text>/);
+  assert.doesNotMatch(settings, /CurrencyHeading|Display Settings/);
+  assert.match(settings, /<CurrencyCard>/);
+  assert.match(settings, /expanded=\{active === key\} dropdown/);
+  for (const file of ['main-currency-screen.tsx', 'currency-detail-screen.tsx']) {
+    assert.match(read(file), /<CurrencyPreview label=\{label\} preview=\{preview\}/);
+    assert.match(read(file), /<CurrencyDisplaySettings rows=\{rows\}/);
+  }
+});

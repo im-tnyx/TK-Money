@@ -8,7 +8,7 @@
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner instruction, 2026-12-05: implement Currency Settings from current main, create task and scoped branch, stop at Draft PR; no merge |
 | Branch / base SHA | `feat/currency-settings` / `d913fd0a07476af38700cc7f7dafe1dee9e8002e` |
-| Last implementation commit | `078eabccafdc3e0c78a07de138b7a4c99a8d27af` (detail Delete action); state-aware chevron follow-up is in the subsequent commit |
+| Last implementation commit | `4665712a9f54031ccb216e7db7ed049020fa8f8a` (state-aware chevrons); redundant visible labels removal is in the subsequent commit |
 | PR | [Draft PR #22](https://github.com/im-tnyx/TK-Money/pull/22) |
 | Tracking Issue / Project item | [#21](https://github.com/im-tnyx/TK-Money/issues/21); Project item URL not observable |
 | Project status / metadata | In Progress per recorded owner-authorized reconciliation on PR #22; current live board read unavailable, no other metadata inferred |
@@ -43,6 +43,8 @@
 - Same branch and Draft PR #22; no unrelated preview reliability changes or merge.
 
 - Owner follow-up: Currency Position, Decimal Point and Number Format chevrons point toward the navigation direction while closed (right in LTR, left in RTL), and down only while their own Bottom Sheet is active. Use existing activeSheet state and accessibility expanded state; close, successful selection, dismissal and focus loss reset the indicator. Preserve ordinary navigation chevrons, existing sheet behavior and Reduce Motion by adding no animation.
+
+- Owner follow-up: remove the visible Display preview only caption and Display Settings heading on both Main Currency and Sub Currency Detail. Retain the currency identity, synthetic amount, accessible Example amount label, grouped settings rows and their behavior. Do not remove More or Sub Currency list section headings.
 
 ## Validation and review
 

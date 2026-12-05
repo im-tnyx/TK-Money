@@ -44,7 +44,6 @@ export function CurrencyPreview({ label, preview }: { label: string; preview: st
   return <View style={styles.preview}>
     <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary, textAlign: 'center' }]}>{label}</Text>
     <Text accessibilityLabel={'Example amount: ' + preview} style={[typographyTokens.displayBalance, financialFontStyle('700'), { color: colors.textPrimary, textAlign: 'center' }]}>{preview}</Text>
-    <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>Display preview only</Text>
   </View>;
 }
 export function CurrencyMessage({ message, action, onPress }: { message: string; action?: string; onPress?: () => void }) {
