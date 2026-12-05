@@ -5,7 +5,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { lstatSync, mkdtempSync, realpathSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { switchPreviewCheckout, requireSyncSnapshot, gitOutput, startupFailureCategory } from '../../../scripts/codespaces/start-codespace-expo.mjs';
@@ -45,23 +45,12 @@ export function createCandidateHome(runnerTemp) {
   if (parent === '/' || !stat.isDirectory() || stat.uid !== process.getuid()) {
     throw Error('CANDIDATE_TEMP_DENIED');
   }
-  return { parent, path: mkdtempSync(join(parent, 'tk-ci-home-')) };
-}
-
-export function cleanupCandidateHome(home) {
-  const { parent, path } = home;
-  if (parent === '/' || dirname(path) !== parent || realpathSync(parent) !== parent ||
-      !/^tk-ci-home-[a-zA-Z0-9]{6}$/.test(basename(path))) throw Error('CANDIDATE_CLEANUP_DENIED');
-  const stat = lstatSync(path, { throwIfNoEntry: false });
-  if (!stat) return;
-  if (!stat.isDirectory() || stat.isSymbolicLink() || stat.uid !== process.getuid() ||
-      realpathSync(path) !== path) throw Error('CANDIDATE_CLEANUP_DENIED');
-  // Native rm is scoped to the verified directory; no shell expansion, sudo,
-  // permission widening or traversal of nested symlinks/mounts.
-  execFileSync('/usr/bin/rm', ['-rf', '--one-file-system', '--', path], {
-    timeout: 30000, stdio: ['ignore', 'ignore', 'ignore'],
-  });
-  if (lstatSync(path, { throwIfNoEntry: false })) throw Error('CANDIDATE_CLEANUP_INCOMPLETE');
+  const path = mkdtempSync(join(parent, 'tk-ci-home-'));
+  const created = lstatSync(path);
+  if (!created.isDirectory() || created.uid !== process.getuid() || (created.mode & 0o077) !== 0) {
+    throw Error('CANDIDATE_TEMP_DENIED');
+  }
+  return path;
 }
 
 async function stopCandidateMetro(child) {
@@ -118,7 +107,7 @@ async function main() {
     // Child processes get an allowlisted environment and a fresh HOME, not
     // Actions credentials, Expo login or the caller's credential helpers.
     privateHome = createCandidateHome(env.RUNNER_TEMP);
-    const { args, env: childEnv } = candidateMetroLaunch(env, privateHome.path);
+    const { args, env: childEnv } = candidateMetroLaunch(env, privateHome);
     stage = 'DEPENDENCIES';
     execFileSync('npm', ['ci', '--no-audit', '--no-fund'], {
       cwd: root, env: childEnv, timeout: 10 * 60000, stdio: 'inherit',
@@ -187,13 +176,22 @@ async function main() {
     process.exitCode = 1;
   } finally {
     try {
-      await stopCandidateMetro(child);
-      if (privateHome) cleanupCandidateHome(privateHome);
-      console.log('Candidate isolated Metro and private HOME cleanup PASS.');
+      if (child?.pid) {
+        await stopCandidateMetro(child);
+        // Verify the listener is gone, without adopting or killing any
+        // unrelated process that might occupy the port.
+        await assertPortFree();
+        console.log('Candidate isolated Metro shutdown PASS; localhost port released.');
+      }
+      // This job only runs on a disposable GitHub-hosted VM. Its private HOME
+      // contains no supplied credentials, is not cached or uploaded, and is
+      // intentionally scoped to the runner lifetime. Runner teardown owns file
+      // reclamation; never recursively delete dependency/Expo caches here.
+      if (privateHome) console.log('Private HOME scoped to disposable hosted runner lifetime.');
     } catch (error) {
-      const reason = ['CANDIDATE_METRO_STOP_TIMEOUT', 'CANDIDATE_CLEANUP_DENIED',
-        'CANDIDATE_CLEANUP_INCOMPLETE'].includes(error?.message) ? error.message : 'CANDIDATE_CLEANUP_FAILED';
-      console.error('CANDIDATE_CI_FAILED: stage=CLEANUP; reason=' + reason);
+      const reason = error?.message === 'CANDIDATE_METRO_STOP_TIMEOUT' ? error.message
+        : error?.code === 'EADDRINUSE' ? 'CANDIDATE_PORT_STILL_OCCUPIED' : 'CANDIDATE_METRO_SHUTDOWN_FAILED';
+      console.error('CANDIDATE_CI_FAILED: stage=SHUTDOWN; reason=' + reason);
       process.exitCode = 1;
     }
   }

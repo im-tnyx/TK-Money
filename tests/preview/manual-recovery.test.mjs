@@ -101,28 +101,28 @@ test('isolated Metro launch uses one host option, offline env and no inherited c
 });
 
 
-test('candidate HOME cleanup stays inside its owned runner temp directory', { skip: process.platform !== 'linux' }, async () => {
-  const { createCandidateHome, cleanupCandidateHome } =
-    await import('../../.github/scripts/codespaces/run-candidate-metro-ci.mjs');
-  const { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, existsSync, rmSync } = await import('node:fs');
+test('candidate HOME is private, unique and contained in the runner-owned temporary root', { skip: process.platform !== 'linux' }, async () => {
+  const { createCandidateHome } = await import('../../.github/scripts/codespaces/run-candidate-metro-ci.mjs');
+  const { mkdtempSync, lstatSync, realpathSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
-  const parent = mkdtempSync(join(tmpdir(), 'tk-cleanup-fixture-'));
+  const { dirname } = await import('node:path');
+  const parent = mkdtempSync(join(tmpdir(), 'tk-home-fixture-'));
   try {
-    const outside = join(parent, 'outside');
-    mkdirSync(outside);
-    writeFileSync(join(outside, 'keep'), 'fixture');
-    const home = createCandidateHome(parent);
-    mkdirSync(join(home.path, 'cache'));
-    writeFileSync(join(home.path, 'cache', 'fixture'), 'fixture');
-    symlinkSync(outside, join(home.path, 'external-link'), 'dir');
-    cleanupCandidateHome(home);
-    assert.equal(existsSync(home.path), false);
-    assert.equal(existsSync(join(outside, 'keep')), true);
-    assert.throws(() => cleanupCandidateHome({ parent: home.parent, path: outside }), /CANDIDATE_CLEANUP_DENIED/);
-    const unsafe = join(home.parent, 'tk-ci-home-ABC123');
-    symlinkSync(outside, unsafe, 'dir');
-    assert.throws(() => cleanupCandidateHome({ parent: home.parent, path: unsafe }), /CANDIDATE_CLEANUP_DENIED/);
-    assert.equal(existsSync(join(outside, 'keep')), true);
+    const first = createCandidateHome(parent);
+    const second = createCandidateHome(parent);
+    assert.notEqual(first, second);
+    for (const home of [first, second]) {
+      assert.equal(dirname(home), realpathSync(parent));
+      assert.equal(lstatSync(home).uid, process.getuid());
+      assert.equal(lstatSync(home).mode & 0o077, 0);
+    }
+    assert.throws(() => createCandidateHome('/'), /CANDIDATE_TEMP_DENIED/);
+    assert.throws(() => createCandidateHome('relative'), /CANDIDATE_TEMP_DENIED/);
+    // Actual runner must remain disposable, never a self-hosted machine.
+    const script = read('.github/scripts/codespaces/run-candidate-metro-ci.mjs');
+    assert.match(script, /env\.RUNNER_ENVIRONMENT !== 'github-hosted'/);
+    assert.match(script, /await stopCandidateMetro\(child\);\s*[\s\S]*?await assertPortFree\(\);/);
+    assert.doesNotMatch(script, /rmSync|cleanupCandidateHome|\/usr\/bin\/rm/);
   } finally {
     rmSync(parent, { recursive: true, force: true });
   }
