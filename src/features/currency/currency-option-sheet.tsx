@@ -7,23 +7,31 @@ import { SurfaceBackground } from '../../shared/ui/surface-background';
 
 export type CurrencySheetOption = { key: string; label: string; selected?: boolean; onPress: () => void };
 export type CurrencySheetProps = {
+  visible: boolean;
   title: string; description?: string; options: CurrencySheetOption[];
   confirmation?: boolean; isSaving: boolean; error: string | null;
   onDismiss: () => void; onPressDismiss: () => void;
 };
-/** Mirrors the existing AppearanceSheet modal, surface, safe-area and radio pattern. */
+const EMPTY_SHEET: CurrencySheetProps = {
+  visible: false, title: '', options: [], isSaving: false, error: null,
+  onDismiss: () => {}, onPressDismiss: () => {},
+};
+/** Keep the native Modal host mounted; visibility and actions follow the controller. */
 export function CurrencyOptionSheet({ sheet }: { sheet: CurrencySheetProps | null }) {
   const { colors, resolvedSurfaceStyle, fontStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
   const glass = resolvedSurfaceStyle === 'glass';
-  if (!sheet) return null;
-  const { title, description, options, confirmation, isSaving, error, onDismiss, onPressDismiss } = sheet;
-  return <Modal visible transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onDismiss}
+  const visible = sheet?.visible === true;
+  const { title, description, options, confirmation, isSaving, error } = sheet ?? EMPTY_SHEET;
+  const interactionDisabled = !visible || isSaving;
+  const onDismiss = visible ? sheet?.onDismiss : undefined;
+  const onPressDismiss = visible ? sheet?.onPressDismiss : undefined;
+  return <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onDismiss}
     statusBarTranslucent navigationBarTranslucent>
-    <View style={[styles.overlay, { backgroundColor: glass ? colors.sheetBackdropLiquid : colors.sheetBackdropSolid }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close currency options" accessibilityState={{ disabled: isSaving }}
-        disabled={isSaving} onPress={onPressDismiss} style={StyleSheet.absoluteFill} />
+    {sheet && <View style={[styles.overlay, { backgroundColor: glass ? colors.sheetBackdropLiquid : colors.sheetBackdropSolid }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close currency options" accessibilityState={{ disabled: interactionDisabled }}
+        disabled={interactionDisabled} onPress={onPressDismiss} style={StyleSheet.absoluteFill} />
       <View accessibilityViewIsModal onAccessibilityEscape={onDismiss} style={[styles.sheet, {
         backgroundColor: glass ? 'transparent' : colors.canvas,
         marginTop: insets.top + 16, ...resolveSheetHorizontalPadding(insets), paddingBottom: Math.max(20, insets.bottom),
@@ -31,8 +39,8 @@ export function CurrencyOptionSheet({ sheet }: { sheet: CurrencySheetProps | nul
         {glass && <SurfaceBackground variant="sheet" />}
         <View style={styles.header}>
           <Text accessibilityRole="header" style={[styles.title, fontStyle('600'), { color: colors.textPrimary }]}>{title}</Text>
-          <Pressable accessibilityRole="button" accessibilityState={{ disabled: isSaving }} disabled={isSaving}
-            onPress={onPressDismiss} style={styles.done}>
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: interactionDisabled }} disabled={interactionDisabled}
+            onPress={onPressDismiss} style={({ pressed }) => [styles.done, pressed && styles.pressed]}>
             <Text style={[typographyTokens.button, fontStyle('600'), { color: colors.accent }]}>{confirmation ? 'Cancel' : 'Done'}</Text>
           </Pressable>
         </View>
@@ -40,8 +48,8 @@ export function CurrencyOptionSheet({ sheet }: { sheet: CurrencySheetProps | nul
           {description && <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{description}</Text>}
           {options.map(({ key, label, selected, onPress }) =>
             <Pressable key={key} accessibilityRole={confirmation ? 'button' : 'radio'}
-              accessibilityState={confirmation ? { disabled: isSaving, busy: isSaving } : { checked: selected === true, disabled: isSaving, busy: isSaving }}
-              disabled={isSaving} onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+              accessibilityState={confirmation ? { disabled: interactionDisabled, busy: isSaving } : { checked: selected === true, disabled: interactionDisabled, busy: isSaving }}
+              disabled={interactionDisabled} onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
               <SurfaceBackground />
               <Text style={[styles.label, fontStyle('600'), { color: confirmation ? colors.accent : colors.textPrimary }]}>{label}</Text>
               {!confirmation && <View style={[styles.radio, { borderColor: selected ? colors.accent : colors.textSecondary }]}>
@@ -52,7 +60,7 @@ export function CurrencyOptionSheet({ sheet }: { sheet: CurrencySheetProps | nul
           {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textPrimary }]}>{error}</Text>}
         </ScrollView>
       </View>
-    </View>
+    </View>}
   </Modal>;
 }
 const styles = StyleSheet.create({

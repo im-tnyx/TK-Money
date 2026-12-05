@@ -8,15 +8,17 @@ import { bottomNavigation, layout, topBar } from '../../shared/theme/tokens';
 import { TopBar, type TopBarAction } from '../../shared/ui/top-bar';
 import { useSettingsScaffold } from './use-settings-scaffold';
 
-export function SettingsScaffold({ title, onBack, overlay, rightAction, children }: PropsWithChildren<{
+export function SettingsScaffold({ title, onBack, overlay, rightAction, elasticPullCaptureDistance, children }: PropsWithChildren<{
   title: string;
   onBack?: () => void;
   overlay?: ReactNode;
   rightAction?: TopBarAction;
+  /** Optional Android-only drag threshold for tap-heavy screens. */
+  elasticPullCaptureDistance?: number;
 }>) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const { glass, reduceMotion, pullOffset, pullResponder, backdropRef, nativeTarget, onScroll } = useSettingsScaffold();
+  const { glass, reduceMotion, pullOffset, pullResponder, backdropRef, nativeTarget, onScroll } = useSettingsScaffold(elasticPullCaptureDistance);
   const ScrollBackdrop = nativeTarget ? BlurTargetView : View;
 
   return (

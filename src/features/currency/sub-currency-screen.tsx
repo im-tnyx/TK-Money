@@ -4,7 +4,7 @@ import { CurrencyCard, CurrencyHeading, CurrencyMessage, CurrencyRow, CurrencySt
 import type { useSubCurrency } from './use-sub-currency';
 
 export function SubCurrencyScreen({ title, goBack, onAdd, canAdd, isReady, disabled, status, currentMain, subCurrencies, hasReferenceRates, overlay }: ReturnType<typeof useSubCurrency>['screenProps'] & { overlay: ReactNode }) {
-  return <SettingsScaffold title={title} onBack={goBack} overlay={overlay}
+  return <SettingsScaffold title={title} onBack={goBack} overlay={overlay} elasticPullCaptureDistance={16}
     rightAction={{ label: '+', icon: 'add', accessibilityLabel: 'Add Sub Currency', disabled: !canAdd, onPress: onAdd }}>
     {isReady && <>
       <CurrencyHeading>Main Currency</CurrencyHeading>

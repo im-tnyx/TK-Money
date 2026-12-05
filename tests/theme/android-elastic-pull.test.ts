@@ -45,3 +45,17 @@ test('Reduce Motion and iOS bypass Android elastic capture; negative movement st
     assert.equal(offset, 0);
   }
 });
+
+test('tap-heavy currency screens can require a larger Android drag before stealing a press', () => {
+  let scrollOffset = 0;
+  const pull = createAndroidElasticPull({
+    platform: 'android', reduceMotion: false, captureDistance: 16,
+    getScrollOffset: () => scrollOffset, setOffset: () => {},
+    stopAnimation: () => {}, resetAnimation: () => {},
+  });
+  for (const dy of [0, 8, 9, 12, 16]) assert.equal(pull.shouldCapture(0, dy), false);
+  assert.equal(pull.shouldCapture(0, 17), true);
+  assert.equal(pull.shouldCapture(15, 20), false);
+  scrollOffset = 1;
+  assert.equal(pull.shouldCapture(0, 30), false);
+});

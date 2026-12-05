@@ -5,7 +5,7 @@ import { CurrencyPreview, CurrencyStatus } from './currency-ui';
 import type { useMainCurrency } from './use-main-currency';
 
 export function MainCurrencyScreen({ title, goBack, onChange, disabled, isReady, status, label, preview, rows, active, overlay }: ReturnType<typeof useMainCurrency>['screenProps'] & { overlay: ReactNode }) {
-  return <SettingsScaffold title={title} onBack={goBack} overlay={overlay}
+  return <SettingsScaffold title={title} onBack={goBack} overlay={overlay} elasticPullCaptureDistance={16}
     rightAction={{ label: 'Change', accessibilityLabel: 'Change Main Currency', disabled, onPress: onChange }}>
     {isReady && <>
       <CurrencyPreview label={label} preview={preview} />

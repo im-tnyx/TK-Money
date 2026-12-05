@@ -5,7 +5,7 @@ import { CurrencyMessage, CurrencyReferencePreview, CurrencyStatus } from './cur
 import type { useCurrencyDetail } from './use-currency-detail';
 
 export function CurrencyDetailScreen({ title, goBack, isReady, disabled, status, detailCode, label, preview, mainCode, mainPreview, referenceStatus, rows, active, onRemove, overlay }: ReturnType<typeof useCurrencyDetail>['screenProps'] & { overlay: ReactNode }) {
-  return <SettingsScaffold title={title} onBack={goBack} overlay={overlay}
+  return <SettingsScaffold title={title} onBack={goBack} overlay={overlay} elasticPullCaptureDistance={16}
     rightAction={isReady && detailCode ? {
       label: 'Remove Currency', icon: 'delete', accessibilityLabel: 'Remove ' + detailCode + ' currency',
       disabled, onPress: onRemove,

@@ -77,3 +77,36 @@ test('Number Format sheet shows examples but the settings row retains its short 
   assert.match(controller, /label: label \+ ' \(' \+ formatCurrencyPreview\(code, \{ position: 'none', decimalDigits: 0, grouping: value \}, 1_000_000\) \+ '\)'/);
   assert.match(controller, /selected: grouping === value,\s*onPress: \(\) => chooseDisplay\(\{ grouping: value \}, display\.grouping === value\)/);
 });
+
+test('Currency sheets use immediate onPress activation and retain a visibility-controlled Modal during dismissal', () => {
+  const controller = read('use-currency-settings.ts');
+  const sheet = read('currency-option-sheet.tsx');
+  const row = read('currency-ui.tsx');
+  assert.match(row, /accessibilityState=\{\{ disabled, expanded \}\} disabled=\{disabled\} onPress=\{onPress\}/);
+  assert.match(controller, /function open\(kind: Picker, haptic = true\) \{\s*if \(activeSheet !== null \|\| disabled \|\| pending\.current \|\| \(kind === 'add' && !canAdd\)\) return;\s*setError\(null\);\s*setActiveSheet\(\{ kind \}\);\s*if \(haptic\) tap\(\);\s*\}/);
+  assert.match(controller, /const presentedSheet = activeSheet \?\? sheetState\.last/);
+  assert.match(controller, /last: next \?\? current\.last/);
+  assert.match(controller, /sheet = \{ visible: activeSheet !== null,/);
+  assert.match(controller, /usePreventRemove\(activeSheet !== null \|\| isSaving,/);
+  assert.match(sheet, /const visible = sheet\?\.visible === true/);
+  assert.match(sheet, /const interactionDisabled = !visible \|\| isSaving/);
+  assert.match(sheet, /const onDismiss = visible \? sheet\?\.onDismiss : undefined/);
+  assert.match(sheet, /const onPressDismiss = visible \? sheet\?\.onPressDismiss : undefined/);
+  assert.doesNotMatch(sheet, /if \(!sheet\) return null/);
+  assert.match(sheet, /<Modal visible=\{visible\} transparent animationType=\{reduceMotion \? 'none' : 'fade'\} onRequestClose=\{onDismiss\}/);
+  assert.equal((sheet.match(/disabled=\{interactionDisabled\}/g) ?? []).length, 3);
+});
+
+test('Only currency screens opt into the larger Android elastic drag capture distance', () => {
+  for (const file of ['main-currency-screen.tsx', 'sub-currency-screen.tsx', 'currency-detail-screen.tsx']) {
+    assert.match(read(file), /<SettingsScaffold[^>]*elasticPullCaptureDistance=\{16\}/);
+  }
+  const settings = (file) => readFileSync(path.join(process.cwd(), 'src/features/settings', file), 'utf8');
+  assert.match(settings('settings-scaffold.tsx'), /useSettingsScaffold\(elasticPullCaptureDistance\)/);
+  assert.match(settings('use-settings-scaffold.ts'), /useSettingsScaffold\(elasticPullCaptureDistance = 8\)/);
+  assert.match(settings('use-settings-scaffold.ts'), /captureDistance: elasticPullCaptureDistance/);
+  assert.match(settings('android-elastic-pull.ts'), /captureDistance = 8/);
+  assert.match(settings('android-elastic-pull.ts'), /platform === 'android' && !reduceMotion && getScrollOffset\(\) <= 0\s*&& dy > captureDistance && dy > Math\.abs\(dx\) \* 1\.5/);
+  assert.doesNotMatch(settings('more-screen.tsx'), /elasticPullCaptureDistance/);
+  assert.doesNotMatch(settings('app-settings-screen.tsx'), /elasticPullCaptureDistance/);
+});
