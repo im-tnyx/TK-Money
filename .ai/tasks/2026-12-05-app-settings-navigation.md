@@ -39,3 +39,8 @@
 ## Handoff
 
 Publish only to the existing PR #6 branch, inspect required checks, then stop for independent review and owner device acceptance.
+
+## TopBar Back icon alignment follow-up (2026-12-05)
+
+- Owner reported that the top-bar icon looked off-center and asked for its current size. The shared Back control uses a 48 dp side slot in a 50 dp content bar, a 40 dp circular background, and a 12×12 dp chevron with 2 dp strokes. Flex centers the circle; the rotated L-shaped chevron paints its visible stroke about 4 dp to the left of its layout box center (opposite in RTL). Added a direction-aware 4 dp optical offset to the chevron only. Circle, hit area, glyph size, bar height and approved colors remain unchanged.
+- Linux Node 24.22.3 on the working tree based on `3459d49481167184588de300af2990c646b4306b`: `npm run typecheck`, `npm run test:theme` (38/38), and `git diff --check` passed. Android/iPhone visual alignment still needs device confirmation; no native screenshot comparison was available here.

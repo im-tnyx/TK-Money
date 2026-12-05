@@ -74,6 +74,7 @@ const styles = StyleSheet.create({
     height: 12,
     borderLeftWidth: 2,
     borderBottomWidth: 2,
+    left: I18nManager.isRTL ? -4 : 4,
     transform: [{ rotate: I18nManager.isRTL ? '225deg' : '45deg' }],
   },
 });

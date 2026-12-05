@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6 final navigation reviewer findings resolved locally on the owner-selected existing branch; final-head checks and device acceptance pending |
+| Status | PR #6 final navigation remediation passed required checks at `3459d49`; Back icon optical alignment follow-up locally validated, device acceptance pending |
 | Active Task | [App settings navigation](tasks/2026-12-05-app-settings-navigation.md) |
-| Next action | Publish the validated remediation on the existing branch, verify final-head GitHub checks, then await device acceptance, independent re-review and separate merge authorization |
+| Next action | Publish the Back icon follow-up on the existing branch, verify final-head checks, then await device acceptance, independent re-review and separate merge authorization |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). The owner clarified the earlier launch result concerned iPhone Expo Go; native APK/IPA installed-app acceptance remains unverified.
 
