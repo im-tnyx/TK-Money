@@ -82,3 +82,20 @@ test('candidate live remains separately opted in and uses the same serialized ma
   }
   assert.match(JSON.stringify(live.steps), /prepare-candidate-validation\.mjs --revalidate/);
 });
+
+
+test('isolated Metro launch uses one host option, offline env and no inherited credentials', async () => {
+  const { candidateMetroLaunch, candidateStartupCategory } =
+    await import('../../.github/scripts/codespaces/run-candidate-metro-ci.mjs');
+  const { args, env } = candidateMetroLaunch({
+    PATH: '/usr/bin', RUNNER_TEMP: '/tmp/runner', HOME: '/owner',
+    GH_TOKEN: 'fixture', CANDIDATE_CODESPACES_TOKEN: 'fixture', EXPO_TOKEN: 'fixture',
+  }, '/tmp/private-home');
+  assert.deepEqual(args, ['start', '--go', '--localhost', '--port', '8081', '--max-workers', '2']);
+  assert.equal(env.EXPO_OFFLINE, '1');
+  assert.equal(env.HOME, '/tmp/private-home');
+  for (const key of ['GH_TOKEN', 'CANDIDATE_CODESPACES_TOKEN', 'EXPO_TOKEN']) assert.equal(env[key], undefined);
+  assert.equal(candidateStartupCategory('CommandError: Specify at most one of: --offline, --host, --tunnel, --lan, --localhost'), 'CLI_ARGUMENTS');
+  assert.equal(candidateStartupCategory('EADDRINUSE exp://private'), 'PORT_CONFLICT');
+  assert.equal(candidateStartupCategory('unknown token=private'), 'UNKNOWN');
+});
