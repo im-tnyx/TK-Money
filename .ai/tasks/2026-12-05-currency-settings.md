@@ -8,7 +8,7 @@
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner instruction, 2026-12-05: implement Currency Settings from current main, create task and scoped branch, stop at Draft PR; no merge |
 | Branch / base SHA | `feat/currency-settings` / `d913fd0a07476af38700cc7f7dafe1dee9e8002e` |
-| Last implementation commit | `330ad0f3be9741aa88f84a1d56f964e901706817` (More integration); subsequent validation/documentation commit is in branch history |
+| Last implementation commit | `f641173715443db193e49396d2427e476f56c98b` (Currency UI refinement); Settings heading follow-up is in the subsequent commit |
 | PR | [Draft PR #22](https://github.com/im-tnyx/TK-Money/pull/22) |
 | Tracking Issue / Project item | [#21](https://github.com/im-tnyx/TK-Money/issues/21); Project item URL not observable |
 | Project status / metadata | In Progress per recorded owner-authorized reconciliation on PR #22; current live board read unavailable, no other metadata inferred |
@@ -33,6 +33,7 @@
 ## Owner refinement — 2026-12-05
 
 - Move the full grouped Currency card above App settings on More; preserve Main/Sub row order and existing navigation.
+- Owner follow-up: add an accessible Settings section heading above the App settings card, using the same heading component, typography and inset as Currency. No other visual or behavioral change.
 - Both Main and Sub detail use a synthetic preview amount of 1 (default two decimals; symbol position and decimal preference still apply).
 - Remove Auto from the visible Number Format selector and row; resolve the existing internal default to Lakhs (INR) or Millions (other codes). Preserve stored overrides and the v1 record, no migration or clearing. Test the visible choices and grouping with larger explicit fixtures.
 - Same branch and Draft PR #22; no unrelated preview reliability changes or merge.

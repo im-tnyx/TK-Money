@@ -18,6 +18,7 @@ export function MoreScreen({ onOpenSettings, onOpenMainCurrency, onOpenSubCurren
         <CurrencyRow label="Main Currency" value={mainCurrencyValue} onPress={onOpenMainCurrency} />
         <CurrencyRow label="Sub Currency" value={subCurrencyValue} onPress={onOpenSubCurrency} separator />
       </CurrencyCard>
+      <CurrencyHeading>Settings</CurrencyHeading>
       <View style={styles.card}>
         <SurfaceBackground />
         <Pressable

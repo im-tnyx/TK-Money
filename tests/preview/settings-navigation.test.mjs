@@ -30,10 +30,12 @@ test('Expo Router keeps App and Currency settings inside the More tab Stack', ()
   assert.deepEqual(more.children.map((route) => route.route).sort(), ['currency-detail', 'currency-main', 'currency-sub', 'index', 'settings']);
 });
 
-test('More shows the grouped Currency section before App settings', () => {
+test('More shows Currency and Settings headings in order, with App settings below Settings', () => {
   const source = readFileSync(path.join(process.cwd(), 'src/features/settings/more-screen.tsx'), 'utf8');
+  const currencyHeading = source.indexOf('<CurrencyHeading>Currency</CurrencyHeading>');
   const main = source.indexOf('label="Main Currency"');
   const sub = source.indexOf('label="Sub Currency"');
   const settings = source.indexOf('accessibilityLabel="App settings"');
-  assert.ok(main >= 0 && main < sub && sub < settings);
+  const settingsHeading = source.indexOf('<CurrencyHeading>Settings</CurrencyHeading>');
+  assert.ok(currencyHeading >= 0 && currencyHeading < main && main < sub && sub < settingsHeading && settingsHeading < settings);
 });
