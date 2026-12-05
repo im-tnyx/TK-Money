@@ -39,3 +39,11 @@ test('More shows Currency and Settings headings in order, with App settings belo
   const settingsHeading = source.indexOf('<CurrencyHeading>Settings</CurrencyHeading>');
   assert.ok(currencyHeading >= 0 && currencyHeading < main && main < sub && sub < settingsHeading && settingsHeading < settings);
 });
+
+test('Sub Currency renders its list heading and card only when saved Sub Currencies exist', () => {
+  const source = readFileSync(path.join(process.cwd(), 'src/features/currency/sub-currency-screen.tsx'), 'utf8');
+  assert.match(source, /\{subCurrencies\.length > 0 && <>\s*<CurrencyHeading>Sub Currencies<\/CurrencyHeading>\s*<CurrencyCard>\{subCurrencies\.map\([\s\S]*?<\/CurrencyCard>\s*<\/>\}/);
+  assert.doesNotMatch(source, /label="None"|Use Add to select an optional Sub Currency/);
+  assert.match(source, /<CurrencyHeading>Main Currency<\/CurrencyHeading>/);
+  assert.match(source, /accessibilityLabel: 'Add Sub Currency'/);
+});

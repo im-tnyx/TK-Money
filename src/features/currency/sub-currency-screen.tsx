@@ -9,10 +9,11 @@ export function SubCurrencyScreen({ title, goBack, onAdd, canAdd, isReady, disab
     {isReady && <>
       <CurrencyHeading>Main Currency</CurrencyHeading>
       <CurrencyCard><CurrencyRow symbol={currentMain.symbol} label={currentMain.code} subtitle={currentMain.name} /></CurrencyCard>
-      <CurrencyHeading>Sub Currencies</CurrencyHeading>
-      {subCurrencies.length === 0 ? <CurrencyCard><CurrencyRow label="None" subtitle="Use Add to select an optional Sub Currency." /></CurrencyCard> :
+      {subCurrencies.length > 0 && <>
+        <CurrencyHeading>Sub Currencies</CurrencyHeading>
         <CurrencyCard>{subCurrencies.map(({ code, name, symbol, onPress }, index) => <CurrencyRow key={code} label={code} subtitle={name} symbol={symbol}
-          onPress={onPress} disabled={disabled} separator={index > 0} />)}</CurrencyCard>}
+          onPress={onPress} disabled={disabled} separator={index > 0} />)}</CurrencyCard>
+      </>}
       {!canAdd && !disabled && <CurrencyMessage message="All available Sub Currencies have been added." />}
     </>}
     <CurrencyStatus {...status} />
