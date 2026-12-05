@@ -11,30 +11,92 @@ const MODULE = /^src\/(?:[^/\x00-\x1f]+\/)*[^/\x00-\x1f]+\.(?:[cm]?js|jsx|ts|tsx
 const PROJECT_ID = '2c9820da-ab05-4bd0-9cf5-f6c646667cc5';
 const [sha, platform, mergeBase] = process.argv.slice(3);
 
-export function verifySourceMap(map, tracked, affected) {
-  if (!map || !Array.isArray(map.sources) || !Array.isArray(map.sourcesContent) ||
-      map.sources.length !== map.sourcesContent.length) throw Error('Invalid Metro source map.');
-  let matched = 0;
+const MAP_LIMITS = Object.freeze({ depth: 8, sections: 32768, sources: 250000 });
+
+class SourceProbeError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+const deny = (code, message) => { throw new SourceProbeError(code, message); };
+const own = (value, key) => Object.hasOwn(value, key);
+const record = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+// Only fixed structural metadata is safe to log, not paths, mappings,
+// source contents, manifest URLs or arbitrary exception strings.
+export function sourceMapShape(map) {
+  if (!record(map)) return 'UNKNOWN';
+  const indexed = own(map, 'sections');
+  const flat = own(map, 'sources') || own(map, 'sourcesContent');
+  if (indexed && flat) return 'AMBIGUOUS';
+  return indexed ? 'INDEXED' : flat ? 'FLAT' : 'UNKNOWN';
+}
+
+function* sourceEntries(map, budget, depth = 0) {
+  if (depth > MAP_LIMITS.depth || !record(map) || map.version !== 3) {
+    deny('MAP_INVALID', 'Invalid Metro source map.');
+  }
+  const shape = sourceMapShape(map);
+  if (shape === 'INDEXED') {
+    if (own(map, 'sourceRoot') || own(map, 'mappings') ||
+        !Array.isArray(map.sections) || !map.sections.length) {
+      deny('MAP_INVALID', 'Invalid indexed Metro source map.');
+    }
+    budget.sections += map.sections.length;
+    if (budget.sections > MAP_LIMITS.sections) deny('MAP_LIMIT', 'Metro source map section limit exceeded.');
+    let previous;
+    for (const section of map.sections) {
+      const offset = section?.offset;
+      if (!record(section) || own(section, 'url') || !record(section.map) ||
+          !record(offset) || !Number.isSafeInteger(offset.line) || offset.line < 0 ||
+          !Number.isSafeInteger(offset.column) || offset.column < 0 ||
+          (previous && (offset.line < previous.line ||
+            (offset.line === previous.line && offset.column <= previous.column)))) {
+        deny('MAP_INVALID', 'Invalid indexed Metro source map section.');
+      }
+      previous = offset;
+      yield* sourceEntries(section.map, budget, depth + 1);
+    }
+    return;
+  }
+  // A nonempty sourceRoot changes the interpretation of relative paths.
+  // Do not silently ignore it or follow external section URLs.
+  if (shape !== 'FLAT' || (own(map, 'sourceRoot') && map.sourceRoot !== '' && map.sourceRoot !== null) ||
+      !Array.isArray(map.sources) || !Array.isArray(map.sourcesContent) ||
+      map.sources.length !== map.sourcesContent.length) {
+    deny('MAP_INVALID', 'Invalid Metro source map.');
+  }
+  budget.sources += map.sources.length;
+  if (budget.sources > MAP_LIMITS.sources) deny('MAP_LIMIT', 'Metro source map source limit exceeded.');
+  for (let i = 0; i < map.sources.length; i++) yield [map.sources[i], map.sourcesContent[i]];
+}
+
+function verifyEntries(map, tracked, affected) {
+  let affectedCount = 0;
   const seen = new Set();
-  for (let i = 0; i < map.sources.length; i++) {
-    const source = map.sources[i];
-    if (typeof source !== 'string') throw Error('Malformed Metro source path.');
-    // Limit this comparison to the known checkout, not dependency packages
-    // that also happen to have a node_modules/.../src directory.
+  for (const [source, content] of sourceEntries(map, { sections: 0, sources: 0 })) {
+    if (typeof source !== 'string') deny('MAP_PATH_INVALID', 'Malformed Metro source path.');
+    // Compare only modules from the known project checkout, not dependencies.
     const path = source.replace(/^file:\/\/\/workspaces\/TK-Money\//, '')
       .replace(/^\/workspaces\/TK-Money\//, '');
     if (!MODULE.test(path)) continue;
     if (path.split('/').some((part) => part === '.' || part === '..')) {
-      throw Error('Noncanonical Metro source path.');
+      deny('MAP_PATH_INVALID', 'Noncanonical Metro source path.');
     }
-    if (!tracked.has(path)) throw Error('Metro contains source outside selected Git revision.');
-    if (seen.has(path) || map.sourcesContent[i] !== tracked.get(path)) {
-      throw Error('Metro source does not match the selected Git revision.');
+    if (!tracked.has(path)) deny('MAP_SOURCE_UNTRACKED', 'Metro contains source outside selected Git revision.');
+    if (seen.has(path)) deny('MAP_SOURCE_DUPLICATE', 'Metro source does not match the selected Git revision: duplicate module.');
+    if (typeof content !== 'string' || content !== tracked.get(path)) {
+      deny('MAP_SOURCE_MISMATCH', 'Metro source does not match the selected Git revision.');
     }
     seen.add(path);
-    if (affected.has(path)) matched++;
+    if (affected.has(path)) affectedCount++;
   }
-  return matched;
+  return { count: seen.size, affectedCount };
+}
+
+export function verifySourceMap(map, tracked, affected) {
+  return verifyEntries(map, tracked, affected).affectedCount;
 }
 
 export function affectedForPlatform(tracked, affected, platform) {
@@ -52,26 +114,27 @@ export function affectedForPlatform(tracked, affected, platform) {
 
 export function verifyPreviewSourceMap(map, tracked, affected, platform = 'all') {
   const applicable = platform === 'all' ? affected : affectedForPlatform(tracked, affected, platform);
-  const affectedCount = verifySourceMap(map, tracked, applicable);
-  const count = verifySourceMap(map, tracked, new Set(tracked.keys()));
-  if (!count) throw Error('Metro contains no verifiable app modules.');
+  const { count, affectedCount } = verifyEntries(map, tracked, applicable);
+  if (!count) deny('MAP_NO_APP_MODULES', 'Metro contains no verifiable app modules.');
   // Docs/assets-only and deletion-only PRs have no surviving changed JS module.
   // Verify the current bundle instead; deleted modules still fail as untracked.
   if ([...applicable].some((path) => tracked.has(path)) && !affectedCount) {
-    throw Error('Metro contains no affected app modules.');
+    deny('MAP_NO_AFFECTED_MODULES', 'Metro contains no affected app modules.');
   }
   return { count, affectedCount };
 }
 
 export function metroMapUrl(manifest, platform, port = 8081) {
   const raw = manifest?.launchAsset?.url;
-  if (typeof raw !== 'string' || raw.length > 4096) throw Error('Missing Expo Go launch bundle.');
-  const url = new URL(raw, 'http://127.0.0.1:8081/');
+  if (typeof raw !== 'string' || raw.length > 4096) deny('BUNDLE_URL_MISSING', 'Missing Expo Go launch bundle.');
+  let url;
+  try { url = new URL(raw, 'http://127.0.0.1:8081/'); }
+  catch { deny('BUNDLE_URL_INVALID', 'Unexpected Expo Go launch bundle.'); }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
       !/^\/(?:node_modules\/expo-router\/entry|\.expo\/\.virtual-metro-entry|index)\.bundle$/.test(url.pathname) ||
       url.searchParams.getAll('platform').join(',') !== platform ||
       url.searchParams.getAll('dev').join(',') !== 'true') {
-    throw Error('Unexpected Expo Go launch bundle.');
+    deny('BUNDLE_URL_INVALID', 'Unexpected Expo Go launch bundle.');
   }
   // Query the exact bundle parameters supplied by this local Metro manifest,
   // never follow the tunnel hostname or make an outbound HTTP request.
@@ -84,16 +147,23 @@ export function metroMapUrl(manifest, platform, port = 8081) {
 
 export async function readBounded(url, limit = LIMIT, headers = {}, port = 8081) {
   if (new URL(url).origin !== `http://127.0.0.1:${port}`) throw Error('Unexpected Metro probe endpoint.');
-  const response = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(120_000) });
-  if (response.status !== 200 || response.redirected || !response.body) throw Error('Metro source-map request failed.');
+  let response;
+  try { response = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(120_000) }); }
+  catch (error) {
+    deny(error?.name === 'TimeoutError' ? 'HTTP_TIMEOUT' : 'HTTP_FETCH_FAILED', 'Metro probe request failed.');
+  }
+  if (response.status !== 200 || response.redirected || !response.body) {
+    deny('HTTP_RESPONSE_FAILED', 'Metro source-map request failed.');
+  }
   let size = 0;
   const chunks = [];
   for await (const chunk of response.body) {
     size += chunk.length;
-    if (size > limit) throw Error('Metro response exceeds the safe limit.');
+    if (size > limit) deny('HTTP_BODY_LIMIT', 'Metro response exceeds the safe limit.');
     chunks.push(chunk);
   }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch { deny('HTTP_JSON_INVALID', 'Metro response is not valid JSON.'); }
 }
 
 async function main() {
@@ -116,23 +186,38 @@ async function main() {
     mergeBase, sha, '--', 'src').split('\0').filter(Boolean));
   const outcomes = [];
   for (const p of platform === 'all' ? ['android', 'ios'] : [platform]) {
+    let stage = 'LISTENER', shape = 'UNKNOWN';
     try {
       const listener = await requirePreviewListener();
       const { port } = listener;
+      stage = 'MANIFEST';
       const manifest = await readBounded(`http://127.0.0.1:${port}/`, 65536, { 'expo-platform': p }, port);
+      stage = 'LISTENER_AFTER_MANIFEST';
       await requirePreviewListener(listener);
-      const evidence = verifyPreviewSourceMap(await readBounded(metroMapUrl(manifest, p, port), LIMIT, {}, port), tracked, affected, p);
+      stage = 'BUNDLE_URL';
+      const url = metroMapUrl(manifest, p, port);
+      stage = 'SOURCE_MAP';
+      const map = await readBounded(url, LIMIT, {}, port);
+      shape = sourceMapShape(map);
+      stage = 'SOURCE_CONTENT';
+      const evidence = verifyPreviewSourceMap(map, tracked, affected, p);
+      stage = 'LISTENER_AFTER_MAP';
       await requirePreviewListener(listener);
-      outcomes.push({ platform: p, status: 'PASS', ...evidence });
-    } catch {
-      outcomes.push({ platform: p, status: 'FAILED', count: 0 });
+      outcomes.push({ platform: p, status: 'PASS', shape, ...evidence });
+    } catch (error) {
+      const reason = error instanceof SourceProbeError ? error.code : 'STAGE_FAILED';
+      outcomes.push({ platform: p, status: 'FAILED', stage, reason, shape });
     }
   }
   if (git('rev-parse', 'HEAD').trim() !== sha || git('status', '--porcelain=v1', '--untracked-files=normal').trim()) {
     throw Error('Codespace source changed during verification.');
   }
   for (const result of outcomes) {
-    console.log(`Metro ${result.platform}: ${result.status} (${result.count} app modules verified; ${result.affectedCount ?? 0} affected).`);
+    if (result.status === 'PASS') {
+      console.log(`Metro ${result.platform}: PASS (${result.count} app modules verified; ${result.affectedCount} affected; map=${result.shape}).`);
+    } else {
+      console.log(`Metro ${result.platform}: FAILED (stage=${result.stage}; reason=${result.reason}; map=${result.shape}; source counts unavailable).`);
+    }
   }
   if (outcomes.some(({ status }) => status !== 'PASS')) process.exitCode = 1;
 }

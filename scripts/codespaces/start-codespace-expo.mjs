@@ -84,15 +84,57 @@ export function recordMatches(record, proc, projectRoot = ROOT) {
 
 const RUNTIME_INPUT = /^(?:(?:package(?:-lock)?|npm-shrinkwrap|app|tsconfig(?:\.[^/]+)?|jsconfig)\.json|\.(?:npmrc|nvmrc|node-version|babelrc(?:\.[^/]+)?)|(?:app|metro|babel)\.config\.[^/]+|(?:\.devcontainer|patches|plugins)\/.+|scripts\/codespaces\/start-codespace-expo\.mjs|config\/expo-project\.json)$/u;
 
-function gitOutput(root, ...args) {
-  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
-  if (result.status !== 0 || result.error) throw Error('Unable to verify preview Git state.');
+const GIT_OPERATIONS = new Set(['HEAD', 'FETCH_HEAD', 'WORKTREE', 'BRANCH', 'RUNTIME_TREE', 'DEPENDENCY_TREE', 'FAST_FORWARD', 'DETACH']);
+
+class PreviewGitError extends Error {}
+
+// Report fixed operation names and numeric exit status only, never raw Git
+// stderr, hook output, arguments or credentials.
+export function gitOutput(root, operation, ...args) {
+  if (!GIT_OPERATIONS.has(operation)) throw Error('GIT_OPERATION_UNKNOWN');
+  const result = spawnSync('git', args, {
+    cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
+    timeout: ['FAST_FORWARD', 'DETACH'].includes(operation) ? 120_000 : 30_000,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (result.status !== 0 || result.error) {
+    const category = result.error?.code === 'ETIMEDOUT' ? 'TIMEOUT'
+      : result.error?.code === 'ENOBUFS' ? 'OUTPUT_LIMIT'
+      : result.error ? 'SPAWN_FAILED'
+      : Number.isInteger(result.status) ? 'EXIT_' + result.status : 'SIGNAL';
+    throw new PreviewGitError('GIT_' + operation + '_FAILED: ' + category);
+  }
   return result.stdout;
+}
+
+export function switchPreviewCheckout(root, target, detached) {
+  if (!/^[0-9a-f]{40}$/.test(target)) throw Error('Invalid preview checkout revision.');
+  try {
+    if (detached) gitOutput(root, 'DETACH', '-c', 'advice.detachedHead=false', 'switch', '--detach', target);
+    else gitOutput(root, 'FAST_FORWARD', 'merge', '--ff-only', target);
+  } catch (error) {
+    if (!(error instanceof PreviewGitError)) throw error;
+    // Git can move HEAD before a post-checkout hook fails. Diagnose the
+    // resulting state, but never silently turn a failed checkout into success.
+    let state = 'CHECKOUT_STATE_UNKNOWN';
+    try {
+      const actual = gitOutput(root, 'HEAD', 'rev-parse', 'HEAD').trim();
+      const clean = gitOutput(root, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal') === '';
+      state = actual === target ? (clean ? 'TARGET_CLEAN' : 'TARGET_DIRTY')
+        : (clean ? 'OTHER_HEAD_CLEAN' : 'OTHER_HEAD_DIRTY');
+    } catch { /* Preserve the original failure without leaking Git output. */ }
+    throw new PreviewGitError(error.message + '; ' + state);
+  }
+  requireSyncSnapshot(target, gitOutput(root, 'HEAD', 'rev-parse', 'HEAD').trim(),
+    gitOutput(root, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
+  if (detached && gitOutput(root, 'BRANCH', 'branch', '--show-current').trim()) {
+    throw Error('GIT_DETACH_FAILED: HEAD_NOT_DETACHED');
+  }
 }
 
 export function runtimeFingerprint(revision, root = ROOT) {
   if (!/^[0-9a-f]{40}$/.test(revision)) throw Error('Invalid preview runtime revision.');
-  const tree = gitOutput(root, 'ls-tree', '-r', '-z', '--full-tree', revision);
+  const tree = gitOutput(root, 'RUNTIME_TREE', 'ls-tree', '-r', '-z', '--full-tree', revision);
   const runtimeEntries = tree.split('\0').filter((entry) =>
     RUNTIME_INPUT.test(entry.slice(entry.indexOf('\t') + 1)));
   const hash = createHash('sha256').update(process.version).update('\0').update(JSON.stringify(runtimeEntries));
@@ -109,7 +151,7 @@ export function runtimeFingerprint(revision, root = ROOT) {
 }
 
 function dependencyStamp(revision) {
-  const manifests = gitOutput(ROOT, 'ls-tree', '-r', '-z', '--full-tree', revision, '--',
+  const manifests = gitOutput(ROOT, 'DEPENDENCY_TREE', 'ls-tree', '-r', '-z', '--full-tree', revision, '--',
     'package.json', 'package-lock.json', 'npm-shrinkwrap.json', '.npmrc', 'patches');
   return createHash('sha256').update(process.version).update('\0').update(manifests).digest('hex');
 }
@@ -548,11 +590,11 @@ async function startManaged(fingerprint, manual = false, preferredPort = PORT) {
 }
 
 export async function syncSelected(before, target, manual = false) {
-  if (!/^[0-9a-f]{40}$/.test(target) || gitOutput(ROOT, 'rev-parse', 'FETCH_HEAD^{commit}').trim() !== target) {
+  if (!/^[0-9a-f]{40}$/.test(target) || gitOutput(ROOT, 'FETCH_HEAD', 'rev-parse', 'FETCH_HEAD^{commit}').trim() !== target) {
     throw Error('Prepared bundle commit no longer matches the selected revision.');
   }
-  requireSyncSnapshot(before, gitOutput(ROOT, 'rev-parse', 'HEAD').trim(),
-    gitOutput(ROOT, 'status', '--porcelain=v1', '--untracked-files=normal'));
+  requireSyncSnapshot(before, gitOutput(ROOT, 'HEAD', 'rev-parse', 'HEAD').trim(),
+    gitOutput(ROOT, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
   const current = await checkedManagedRecord(manual);
   if (!current && !manual) await portIsFree();
   const fingerprint = runtimeFingerprint(target);
@@ -569,14 +611,11 @@ export async function syncSelected(before, target, manual = false) {
     managed = null;
   }
   const previousTunnel = managed ? await ownedTunnel(managed) : null;
-  requireSyncSnapshot(before, gitOutput(ROOT, 'rev-parse', 'HEAD').trim(),
-    gitOutput(ROOT, 'status', '--porcelain=v1', '--untracked-files=normal'));
-  if (before !== target) {
-    if (!streamed && gitOutput(ROOT, 'branch', '--show-current').trim()) {
-      gitOutput(ROOT, 'merge', '--ff-only', target);
-    } else {
-      gitOutput(ROOT, '-c', 'advice.detachedHead=false', 'switch', '--detach', target);
-    }
+  requireSyncSnapshot(before, gitOutput(ROOT, 'HEAD', 'rev-parse', 'HEAD').trim(),
+    gitOutput(ROOT, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
+  const branch = gitOutput(ROOT, 'BRANCH', 'branch', '--show-current').trim();
+  if (before !== target || (streamed && branch)) {
+    switchPreviewCheckout(ROOT, target, streamed || !branch);
   }
   if (!dependenciesReady) {
     const install = spawnSync('npm', ['ci', '--no-audit', '--no-fund'], {
@@ -586,8 +625,8 @@ export async function syncSelected(before, target, manual = false) {
     if (install.status !== 0 || install.error) throw Error('Unable to install locked preview dependencies.');
     writeFileSync(DEPENDENCY_MARKER, dependencyStamp(target) + '\n', { mode: 0o600 });
   }
-  requireSyncSnapshot(target, gitOutput(ROOT, 'rev-parse', 'HEAD').trim(),
-    gitOutput(ROOT, 'status', '--porcelain=v1', '--untracked-files=normal'));
+  requireSyncSnapshot(target, gitOutput(ROOT, 'HEAD', 'rev-parse', 'HEAD').trim(),
+    gitOutput(ROOT, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
   if (runtimeFingerprint(target) !== fingerprint || !dependenciesMatch(target)) {
     throw Error('Preview runtime inputs changed during synchronization.');
   }
@@ -606,8 +645,8 @@ export async function syncSelected(before, target, manual = false) {
     await stopManaged(managed, manual);
   }
   await startManaged(fingerprint, manual, recoveryPort);
-  requireSyncSnapshot(target, gitOutput(ROOT, 'rev-parse', 'HEAD').trim(),
-    gitOutput(ROOT, 'status', '--porcelain=v1', '--untracked-files=normal'));
+  requireSyncSnapshot(target, gitOutput(ROOT, 'HEAD', 'rev-parse', 'HEAD').trim(),
+    gitOutput(ROOT, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
 }
 
 async function main() {
@@ -637,7 +676,7 @@ async function main() {
       console.log('Expo account verified for the configured TK Money owner.');
       return;
     }
-    const revision = gitOutput(ROOT, 'rev-parse', 'HEAD').trim();
+    const revision = gitOutput(ROOT, 'HEAD', 'rev-parse', 'HEAD').trim();
     const fingerprint = runtimeFingerprint(revision);
     const compatible = compatibleRuntime(current, fingerprint, !streamed || dependenciesMatch(revision));
     if (flags.includes('--status')) {

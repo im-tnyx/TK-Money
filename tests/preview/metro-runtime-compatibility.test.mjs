@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
-  compatibleRuntime, previewAction, requireSyncSnapshot, runtimeFingerprint,
+  compatibleRuntime, gitOutput, previewAction, requireSyncSnapshot, runtimeFingerprint, switchPreviewCheckout,
 } from '../../scripts/codespaces/start-codespace-expo.mjs';
 
 test('compatible consecutive UI revisions preserve the managed process and tunnel decision', (t) => {
@@ -58,4 +58,34 @@ test('compatible consecutive UI revisions preserve the managed process and tunne
   write('metro.config.mjs', 'export default { resetCache: true };');
   assert.equal(compatibleRuntime(process, runtimeFingerprint(commit('Metro config update'), root)), false);
   assert.equal(compatibleRuntime({ pid: 321 }, process.runtimeFingerprint), false);
+});
+
+test('Git checkout diagnoses partial success after a failing hook and refuses to proceed', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'tk-preview-git-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  const commit = (message) => {
+    git('add', 'sample.txt');
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', message);
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q');
+  git('config', 'core.hooksPath', join(root, '.git', 'hooks'));
+  writeFileSync(join(root, 'sample.txt'), 'one');
+  const first = commit('first');
+  writeFileSync(join(root, 'sample.txt'), 'two');
+  const second = commit('second');
+  switchPreviewCheckout(root, first, true);
+  assert.equal(git('rev-parse', 'HEAD'), first);
+  writeFileSync(join(root, '.git', 'hooks', 'post-checkout'), '#!/bin/sh\necho synthetic-private-output >&2\nexit 7\n', { mode: 0o700 });
+  assert.throws(() => switchPreviewCheckout(root, second, true), {
+    message: 'GIT_DETACH_FAILED: EXIT_7; TARGET_CLEAN',
+  });
+});
+
+test('Git diagnostics fail closed and do not expose arbitrary command output', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'tk-preview-git-invalid-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  assert.throws(() => gitOutput(root, 'HEAD', 'rev-parse', 'HEAD'), /GIT_HEAD_FAILED: EXIT_/);
+  assert.throws(() => gitOutput(root, 'synthetic-private-output', 'status'), /GIT_OPERATION_UNKNOWN/);
 });
