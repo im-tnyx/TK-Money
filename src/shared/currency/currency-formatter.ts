@@ -4,12 +4,22 @@ import { resolveNumberGrouping, type CurrencyDisplayPreferences } from './curren
 export const CURRENCY_PREVIEW_AMOUNT = 1;
 /** Synthetic UI samples only. Never use for ledger storage, valuation or accounting arithmetic. */
 export function formatCurrencyPreview(code: CurrencyCode, display: CurrencyDisplayPreferences, amount = CURRENCY_PREVIEW_AMOUNT): string {
+  const digits = display.decimalDigits === 'currency' ? currencyInfo(code).minorDigits : display.decimalDigits;
+  return formatDisplayAmount(code, display, amount, digits, digits);
+}
+
+/** Reference quote precision is independent of monetary display decimals. Display only. */
+export function formatCurrencyReferencePreview(code: CurrencyCode, display: CurrencyDisplayPreferences, rate: number): string {
+  if (!Number.isFinite(rate) || rate <= 0) throw new Error('Invalid reference quote');
+  return formatDisplayAmount(code, display, rate, 2, 6);
+}
+
+function formatDisplayAmount(code: CurrencyCode, display: CurrencyDisplayPreferences, amount: number, minDigits: number, maxDigits: number): string {
   if (!Number.isFinite(amount)) throw new Error('Invalid preview amount');
-  const { symbol, minorDigits } = currencyInfo(code);
-  const digits = display.decimalDigits === 'currency' ? minorDigits : display.decimalDigits;
+  const { symbol } = currencyInfo(code);
   const grouping = resolveNumberGrouping(code, display.grouping);
   const magnitude = new Intl.NumberFormat(grouping === 'indian' ? 'en-IN' : 'en-US', {
-    minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: grouping !== 'none',
+    minimumFractionDigits: minDigits, maximumFractionDigits: maxDigits, useGrouping: grouping !== 'none',
   }).format(Math.abs(amount));
   const sign = amount < 0 ? '-' : '';
   if (display.position === 'front') return sign + symbol + magnitude;

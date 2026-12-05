@@ -43,8 +43,21 @@ test('Currency preview and display settings have no redundant visible caption or
   assert.doesNotMatch(settings, /CurrencyHeading|Display Settings/);
   assert.match(settings, /<CurrencyCard>/);
   assert.match(settings, /expanded=\{active === key\} dropdown/);
+  assert.match(read('main-currency-screen.tsx'), /<CurrencyPreview label=\{label\} preview=\{preview\}/);
+  assert.match(read('currency-detail-screen.tsx'), /<CurrencyReferencePreview label=\{label\} preview=\{preview\}/);
   for (const file of ['main-currency-screen.tsx', 'currency-detail-screen.tsx']) {
-    assert.match(read(file), /<CurrencyPreview label=\{label\} preview=\{preview\}/);
     assert.match(read(file), /<CurrencyDisplaySettings rows=\{rows\}/);
   }
+});
+
+test('reference rate is confined to hydrated detail controller and the two-column preview', () => {
+  const detail = read('use-currency-detail.ts');
+  const lifecycle = read('use-reference-rate.ts');
+  assert.match(detail, /const base = view\.screenProps\.isReady \? view\.screenProps\.detailCode : null/);
+  assert.match(detail, /useReferenceRate\(base, mainCode\)/);
+  assert.match(lifecycle, /if \(!base \|\| base === quote\)/);
+  assert.match(lifecycle, /return \(\) => \{ controller\.abort\(\); \}/);
+  assert.match(lifecycle, /state\.base === base && state\.quote === quote/);
+  assert.doesNotMatch(read('use-main-currency.ts'), /getReferenceRate|useReferenceRate/);
+  assert.doesNotMatch(read('use-sub-currency.ts'), /getReferenceRate|useReferenceRate/);
 });

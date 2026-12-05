@@ -46,6 +46,27 @@ export function CurrencyPreview({ label, preview }: { label: string; preview: st
     <Text accessibilityLabel={'Example amount: ' + preview} style={[typographyTokens.displayBalance, financialFontStyle('700'), { color: colors.textPrimary, textAlign: 'center' }]}>{preview}</Text>
   </View>;
 }
+export function CurrencyReferencePreview({ label, preview, mainCode, mainPreview, referenceStatus }: {
+  label: string; preview: string; mainCode: string; mainPreview: string | null; referenceStatus: string;
+}) {
+  const { colors, fontStyle, financialFontStyle } = useAppTheme();
+  const captionStyle = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary, textAlign: 'center' as const }];
+  const amountStyle = [typographyTokens.displayBalance, financialFontStyle('700'), { color: colors.textPrimary, textAlign: 'center' as const }];
+  return <View style={styles.referencePreview}>
+    <View style={styles.referenceRow}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[...captionStyle, styles.referenceSide]}>{label}</Text>
+      <View style={styles.referenceMiddle} />
+      <Text style={[...captionStyle, styles.referenceSide]}>{mainCode}</Text>
+    </View>
+    <View style={styles.referenceRow}>
+      <Text accessibilityLabel={'Example amount: ' + preview} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={[...amountStyle, styles.referenceSide]}>{preview}</Text>
+      <Text accessible={false} style={[...amountStyle, styles.referenceMiddle]}>{mainPreview === null ? '' : '='}</Text>
+      <Text accessibilityLabel={mainPreview === null ? 'Reference rate unavailable' : 'Reference equivalent: ' + mainPreview}
+        numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={[...amountStyle, styles.referenceSide]}>{mainPreview ?? '—'}</Text>
+    </View>
+    <Text accessibilityLiveRegion="polite" style={captionStyle}>{referenceStatus}</Text>
+  </View>;
+}
 export function CurrencyMessage({ message, action, onPress }: { message: string; action?: string; onPress?: () => void }) {
   const { colors, fontStyle } = useAppTheme();
   return <View style={styles.message}>
@@ -77,6 +98,10 @@ const styles = StyleSheet.create({
   separator: { height: StyleSheet.hairlineWidth, marginHorizontal: layout.cardHorizontalPadding },
   chevron: { width: 7, height: 7, borderTopWidth: 1.5, borderRightWidth: 1.5 },
   preview: { alignItems: 'center', paddingVertical: 24, gap: 8 },
+  referencePreview: { paddingVertical: 24, gap: 8 },
+  referenceRow: { flexDirection: 'row', alignItems: 'center', columnGap: 8 },
+  referenceSide: { flex: 1, minWidth: 0 },
+  referenceMiddle: { width: 24, textAlign: 'center' },
   message: { paddingHorizontal: 4, gap: 4 },
   action: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 4 },
   dim: { opacity: 0.65 },
