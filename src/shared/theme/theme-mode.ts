@@ -1,4 +1,5 @@
-export type ThemeMode = 'system' | 'light' | 'dark';
+export const themeModes = ['system', 'light', 'dark'] as const;
+export type ThemeMode = (typeof themeModes)[number];
 export type ResolvedTheme = 'light' | 'dark';
 
 export function parseThemeMode(value: string | null): ThemeMode {

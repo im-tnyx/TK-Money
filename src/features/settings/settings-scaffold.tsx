@@ -1,0 +1,59 @@
+import type { PropsWithChildren, ReactNode } from 'react';
+import { BlurTargetView } from 'expo-blur';
+import { Animated, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useAppTheme } from '../../shared/theme/theme-provider';
+import { bottomNavigation, layout, topBar } from '../../shared/theme/tokens';
+import { TopBar } from '../../shared/ui/top-bar';
+import { useSettingsScaffold } from './use-settings-scaffold';
+
+export function SettingsScaffold({ title, onBack, overlay, children }: PropsWithChildren<{
+  title: string;
+  onBack?: () => void;
+  overlay?: ReactNode;
+}>) {
+  const { colors } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const { glass, reduceMotion, pullOffset, pullResponder, backdropRef, nativeTarget, onScroll } = useSettingsScaffold();
+  const ScrollBackdrop = nativeTarget ? BlurTargetView : View;
+
+  return (
+    <SafeAreaView edges={['left', 'right']} style={styles.screen}>
+      <ScrollBackdrop ref={backdropRef} style={styles.screen}>
+        {nativeTarget && (
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.canvas }]} />
+        )}
+        <ScrollView
+          overScrollMode="never"
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          contentContainerStyle={styles.scrollContent}
+        >
+          <Animated.View
+            {...pullResponder.panHandlers}
+            style={[
+              styles.content,
+              { transform: [{ translateY: reduceMotion ? 0 : pullOffset }] },
+              {
+                paddingTop: topBar.height + insets.top + 16,
+                paddingBottom: glass ? bottomNavigation.height + insets.bottom + 20 : 20,
+              },
+            ]}
+          >
+            {children}
+          </Animated.View>
+        </ScrollView>
+      </ScrollBackdrop>
+      <View style={styles.topBar}><TopBar title={title} onBack={onBack} /></View>
+      {overlay}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  topBar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
+  scrollContent: { flexGrow: 1 },
+  content: { flexGrow: 1, paddingVertical: 20, paddingHorizontal: layout.screenHorizontalPadding, paddingTop: 16, gap: 10 },
+});

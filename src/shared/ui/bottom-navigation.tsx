@@ -1,0 +1,80 @@
+import { Tabs, type JSTabsProps, type TabsScreenOptions } from 'expo-router/js-tabs';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useHapticFeedback } from '../../platform/haptic-feedback';
+import { useReduceMotion } from '../../platform/use-reduce-motion';
+import { useAppTheme } from '../theme/theme-provider';
+import { bottomNavigation, typographyTokens } from '../theme/tokens';
+import { MaterialTabIcon, type MaterialTabIconName } from './material-tab-icon';
+import { SurfaceBackground } from './surface-background';
+
+type BottomNavigationProps = Pick<JSTabsProps, 'children'> & {
+  screenOptions: TabsScreenOptions;
+};
+
+const tabIcons: Partial<Record<string, MaterialTabIconName>> = {
+  transactions: 'book_2',
+  stats: 'finance',
+  account: 'account_balance_wallet',
+  more: 'more_horiz',
+};
+
+export function BottomNavigation({ children, screenOptions }: BottomNavigationProps) {
+  const { colors, resolvedSurfaceStyle, fontStyle } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
+  const { tap } = useHapticFeedback();
+
+  return (
+    <Tabs
+      screenListeners={{ tabPress: tap }}
+      screenOptions={({ route }) => {
+        const icon = tabIcons[route.name];
+        return {
+          ...screenOptions,
+          animation: reduceMotion ? 'none' : 'fade',
+          sceneStyle: { backgroundColor: colors.canvas },
+          tabBarPosition: 'bottom',
+          tabBarStyle: {
+            height: bottomNavigation.height + insets.bottom,
+            borderTopWidth: 0,
+            ...(resolvedSurfaceStyle === 'glass' && {
+              position: 'absolute' as const,
+              // Placeholder tabs have no scene content beneath the translucent bar.
+              backgroundColor: route.name === 'more' ? 'transparent' : colors.canvas,
+            }),
+          },
+          tabBarBackground: () => <SurfaceBackground variant="bar" borderEdge="top" />,
+          tabBarActiveBackgroundColor: 'transparent',
+          tabBarButton: ({ android_ripple: _ripple, href: _href, ref: _ref, ...props }) => (
+            <Pressable {...props} android_ripple={{ color: 'transparent' }} />
+          ),
+          tabBarActiveTintColor: colors.accent,
+          tabBarInactiveTintColor: colors.textSecondary,
+          tabBarLabelPosition: 'below-icon',
+          tabBarLabel: ({ focused, color, children: label }) => (
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.1}
+              style={[styles.label, focused ? typographyTokens.navigationLabelActive : typographyTokens.navigationLabel, fontStyle(focused ? '300' : '200'), { color }]}
+            >
+              {label}
+            </Text>
+          ),
+          tabBarIcon: ({ focused, color }) => icon ? (
+            <MaterialTabIcon name={icon} weight={focused ? 300 : 200} color={color} />
+          ) : null,
+          tabBarIconStyle: styles.icon,
+        };
+      }}
+    >
+      {children}
+    </Tabs>
+  );
+}
+
+const styles = StyleSheet.create({
+  icon: { width: bottomNavigation.iconSize, height: bottomNavigation.iconSize },
+  label: { includeFontPadding: false },
+});
