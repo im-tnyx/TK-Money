@@ -76,20 +76,21 @@ This is the owner's explicit exception to manual-only publication: main merges u
 
 ### Publish from GitHub Actions
 
-Once this setup is reviewed and merged to `main`, open **Actions → TANIK EAS PREVIEW → Run workflow**. Select `main`, enter an open owner-authored source-only PR number, choose an operation and platform (`all`, `android`, `ios`). There is one manual entrypoint with exactly four operations:
+Once this setup is reviewed and merged to `main`, open **Actions → TANIK EAS PREVIEW → Run workflow**. Select `main`, enter an open owner-authored source-only PR number, choose an operation and platform (`all`, `android`, `ios`). There is one manual entrypoint with five operations. A positive PR number is required for live and EAS; the stop operation ignores PR number and platform:
 
 | Operation | PR state | Label | Result |
 | --- | --- | --- | --- |
 | `codespaces_live` | Draft or ready | None required | Live Codespace/Expo Go preview for the explicitly selected PR; dispatch again after a commit or PR change |
+| `codespaces_stop` | Not required | Existing dedicated Codespace only | Stop the Codespace and its running processes; verify Shutdown without waking it |
 | `publish_update` | Ready | None required | Fingerprint OTA on `tk-preview` for a matching installed EAS preview app |
 | `publish_draft_update` | Draft | None required | Fingerprint OTA on isolated `pr-draft-<PR>` for an authorized matching development build |
 | `build_preview` | Ready | None required | Internal Android/iOS build; approved native identifiers and signing are required |
 
-None of the four manual modes requires a GitHub label. EAS branch/channel names containing `tk-preview` are routing names, not label requirements. Publish/build modes use the existing `EXPO_TOKEN` in `tk-money-eas-preview-trusted`; live mode uses its separate Codespaces Environment. The EAS worker is reusable internally and has no second Run workflow button.
+None of the five manual modes requires a GitHub label. EAS branch/channel names containing `tk-preview` are routing names, not label requirements. Publish/build modes use the existing `EXPO_TOKEN` in `tk-money-eas-preview-trusted`; live mode uses its separate Codespaces Environment. The EAS worker is reusable internally and has no second Run workflow button.
 
 The three EAS modes run only on owner dispatch from main. They check the immutable PR revision, install/test/export without Expo credentials, transfer only this run's prepared artifact, and revalidate source/artifact before exposing the token to the final publisher. Draft state is rechecked; Draft artifacts must match the selected platforms and be free of unsafe paths. Draft branches must be unmapped from every channel before and after publication. Native runtime fingerprints are independently resolved before publication and compared with the published result; failures after a possible publication require inspection of that branch before retrying.
 
-These four modes match Tio-Money's controls. Both OTA modes target compatible native EAS builds, not the Expo Go Projects-card SDK-runtime preview. The separate SDK card now updates automatically after successful main validation; `npm run preview:publish:expo-go` remains an explicit retry/repair from current main. All four operations are manually dispatched; opening, labeling or pushing a PR never selects or wakes the dedicated preview Codespace. This setup PR changes tooling and is ineligible as a privileged PR publication source until reviewed on main.
+The original four modes match Tio-Money's controls; the fifth stops the dedicated preview Codespace. Both OTA modes target compatible native EAS builds, not the Expo Go Projects-card SDK-runtime preview. The separate SDK card now updates automatically after successful main validation; `npm run preview:publish:expo-go` remains an explicit retry/repair from current main. All five operations are manually dispatched; opening, labeling or pushing a PR never selects or wakes the dedicated preview Codespace. This setup PR changes tooling and is ineligible as a privileged PR publication source until reviewed on main.
 
 ## Actions: owner-dispatched PR live preview
 
@@ -113,7 +114,7 @@ For docs/assets-only and deletion-only changes, the probe requires current app m
 
 ## Actions: internal EAS build and OTA
 
-**TANIK EAS PREVIEW** accepts `pr_number`, one of the four operations above, and `platform` (`android`, `ios`, `all`). Its internal EAS worker accepts owner-authored source-only PRs without a label and revalidates the exact head/base and required Draft state before publishing. It never auto-submits to stores.
+**TANIK EAS PREVIEW** accepts `pr_number`, one of the five operations above, and `platform` (`android`, `ios`, `all`). Its internal EAS worker accepts owner-authored source-only PRs without a label and revalidates the exact head/base and required Draft state before publishing. It never auto-submits to stores.
 
 - Create Environment **tk-money-eas-preview-trusted**, restricted to exact `main`; add its own **EXPO_TOKEN** securely. It is not available to Codespaces jobs or dependency installation/export steps.
 - The owner approved **`com.tanik.tio`** for both `androidPackage` and `iosBundleIdentifier` in `config/expo-project.json` on 2026-11-29, after the authenticated build-history query returned `[]`. Verify/configure signing privately in EAS before an unattended build. iPhone internal builds need Apple signing and registered devices; `--freeze-credentials` prevents unattended credential creation. Choose `android` if only Android is configured. Checked-in IDs do not prove EAS signing, Apple registration or a completed native build.
@@ -128,7 +129,7 @@ Run `npm ci`, `npm run typecheck`, `npm run test:theme`, `npm run preview:test`,
 
 Real Codespace image startup, Expo login, Android/iPhone launch, Fast Refresh, stop/resume, EAS signing, build completion/install and OTA receipt need live acceptance. Source checks do not imply these passed. Public Expo identity is owner-supplied, not independently authenticated with Expo here.
 
-To stop live preview, use Stop Expo Runner and stop the dedicated Codespace. Revert setup through an ordinary reviewed PR if needed. Already published EAS artifacts remain remote records; inspect affected preview channel/builds before another publication. No force reset, branch deletion, protection bypass or merge is part of this setup.
+To stop live preview, run **TANIK EAS PREVIEW** from `main` with `codespaces_stop`. PR number and platform are ignored for this operation. It uses the existing trusted Codespaces credential, verifies the dedicated identity before requesting stop, serializes with live start, and confirms `Shutdown` by the API without SSH or waking a stopped instance. An already stopped Codespace is a successful no-op. Unknown or transitional states other than ShuttingDown fail closed. The existing local Stop Expo Runner remains available for manual maintenance. Automatic active-session refresh is not implemented in this slice; do not claim its stop/revocation acceptance yet. Revert setup through an ordinary reviewed PR if needed. Already published EAS artifacts remain remote records; inspect affected preview channel/builds before another publication. No force reset, branch deletion, protection bypass or merge is part of this setup.
 
 ## Reference provenance
 

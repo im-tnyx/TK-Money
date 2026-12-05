@@ -80,7 +80,7 @@ test('candidate validation is isolated and production live remains strictly main
   const { candidate_validation: candidate, codespaces_live: live, codespaces_eligibility: production, eas_preview: eas } = workflow.jobs;
   assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
   assert.deepEqual(workflow.on.workflow_dispatch.inputs.operation.options,
-    ['codespaces_live', 'publish_update', 'publish_draft_update', 'build_preview']);
+    ['codespaces_live', 'codespaces_stop', 'publish_update', 'publish_draft_update', 'build_preview']);
   assert.equal(candidate.environment, undefined);
   assert.equal(candidate.outputs, undefined);
   assert.deepEqual(candidate.permissions, { contents: 'read', 'pull-requests': 'read' });
@@ -88,7 +88,7 @@ test('candidate validation is isolated and production live remains strictly main
   assert.doesNotMatch(JSON.stringify(candidate), /secrets\.|secrets\[|codespace ssh|codespace cp|\/user\/codespaces/);
   assert.ok(candidate.steps.some(step => step.run === 'npm ci --no-audit --no-fund'));
   assert.ok(candidate.steps.some(step => step.run === 'npm run preview:test'));
-  for (const job of [production, eas, live]) {
+  for (const job of [production, eas, live, workflow.jobs.codespaces_stop]) {
     assert.match(job.if, /github\.ref == 'refs\/heads\/main'/);
     assert.match(job.if, /github\.actor == 'im-tnyx'/);
     assert.match(job.if, /github\.triggering_actor == 'im-tnyx'/);
@@ -156,4 +156,54 @@ test('candidate HOME is private, unique and contained in the runner-owned tempor
   } finally {
     rmSync(parent, { recursive: true, force: true });
   }
+});
+
+test('manual stop shares live serialization and can never run on a candidate or wake through SSH', async () => {
+  const { createRequire } = await import('node:module');
+  const workflow = createRequire(import.meta.url)('js-yaml').load(read('.github/workflows/expo-pr-preview.yml'));
+  const stop = workflow.jobs.codespaces_stop;
+  assert.equal(workflow.on.workflow_dispatch.inputs.pr_number.required, false);
+  assert.match(stop.if, /inputs.operation == 'codespaces_stop'/);
+  assert.match(stop.if, /github.repository == 'im-tnyx\/TK-Money'/);
+  assert.equal(stop.environment, workflow.jobs.codespaces_live.environment);
+  assert.deepEqual(stop.concurrency, workflow.jobs.codespaces_live.concurrency);
+  assert.deepEqual(stop.permissions, { contents: 'read' });
+  assert.equal(stop.steps[1].env.GH_TOKEN, '${{ secrets.CODESPACES_TOKEN }}');
+  assert.doesNotMatch(JSON.stringify(stop), /codespace ssh|codespace cp|\/start|EXPO_TOKEN/);
+  assert.doesNotMatch(workflow.jobs.eas_preview.if, /codespaces_stop/);
+});
+
+test('stop accepts only an exact dedicated identity and confirms terminal shutdown idempotently', async () => {
+  const { stopDedicatedPreview, requireStopDispatch } = await import('../../.github/scripts/codespaces/stop-dedicated-preview.mjs');
+  const env = { GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_REF: 'refs/heads/main',
+    GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx',
+    GITHUB_RUN_ATTEMPT: '1', PREVIEW_OPERATION: 'codespaces_stop' };
+  assert.doesNotThrow(() => requireStopDispatch(env));
+  for (const key of Object.keys(env)) assert.throws(() => requireStopDispatch({ ...env, [key]: 'invalid' }), /STOP_DISPATCH_DENIED/);
+  const name = 'fixture-preview', id = '1234', path = '/user/codespaces/' + name;
+  const metadata = { name, id: 1234, display_name: 'TK Money PR Preview Only',
+    repository: { full_name: 'im-tnyx/TK-Money' }, owner: { login: 'im-tnyx' } };
+  const calls = [];
+  const states = ['Available', 'ShuttingDown', 'Shutdown'];
+  const api = (method, endpoint) => {
+    calls.push([method, endpoint]);
+    if (method === 'POST') return null;
+    return { ...metadata, state: states.shift() };
+  };
+  assert.equal(await stopDedicatedPreview(name, id, api, async () => {}), 'STOPPED');
+  assert.deepEqual(calls, [['GET', path], ['POST', path + '/stop'], ['GET', path], ['GET', path]]);
+  assert.equal(await stopDedicatedPreview(name, id, (method) => {
+    assert.equal(method, 'GET'); return { ...metadata, state: 'Shutdown' };
+  }), 'ALREADY_STOPPED');
+  for (const invalid of [{ ...metadata, id: 99 }, { ...metadata, display_name: 'editing' }, { ...metadata, owner: { login: 'other' } }]) {
+    await assert.rejects(stopDedicatedPreview(name, id, (method) => {
+      assert.equal(method, 'GET'); return { ...invalid, state: 'Available' };
+    }), /STOP_IDENTITY_DENIED/);
+  }
+  await assert.rejects(stopDedicatedPreview('automatic-orbit-jjxwq55wqr5gcj7gj', id, () => {
+    throw Error('API must not be called');
+  }), /STOP_IDENTITY_DENIED/);
+  await assert.rejects(stopDedicatedPreview(name, id, () => ({ ...metadata, state: 'Starting' })), /STOP_STATE_UNSUPPORTED/);
+  await assert.rejects(stopDedicatedPreview(name, id, (method) => method === 'GET' ? { ...metadata, state: 'Available' } : null,
+    async () => {}, 2), /STOP_TIMEOUT/);
 });

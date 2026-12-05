@@ -1,6 +1,6 @@
 name: TANIK EAS PREVIEW
 
-# All four production operations are explicitly owner-dispatched from trusted main.
+# All five production operations are explicitly owner-dispatched from trusted main.
 # Repair-branch CI is isolated and cannot select a protected Environment.
 # All live Codespaces operations use the existing trusted main-only worker.
 # No PR event can automatically select or wake the dedicated preview Codespace.
@@ -8,16 +8,17 @@ on:
   workflow_dispatch:
     inputs:
       pr_number:
-        description: Open owner PR number (Draft status must match the selected operation)
-        required: true
+        description: Open owner PR number (required for live and EAS; ignored for stop)
+        required: false
         type: string
       operation:
-        description: Live preview, published update, Draft update or internal build
+        description: Live preview, stop dedicated preview, published update, Draft update or internal build
         required: true
         default: codespaces_live
         type: choice
         options:
           - codespaces_live
+          - codespaces_stop
           - publish_update
           - publish_draft_update
           - build_preview
@@ -36,7 +37,7 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: ${{ inputs.operation == 'codespaces_live' && format('tk-money-preview-eligibility-{0}', github.run_id) || 'tk-money-eas-pr-preview' }}
+  group: ${{ contains(fromJSON('["codespaces_live","codespaces_stop"]'), inputs.operation) && format('tk-money-preview-eligibility-{0}', github.run_id) || 'tk-money-eas-pr-preview' }}
   cancel-in-progress: false
 
 jobs:
@@ -444,3 +445,31 @@ jobs:
           gh codespace ssh --codespace "$CODESPACE_NAME" -- \
             node --input-type=module - -- "$TARGET_SHA" "$TARGET_PLATFORM" "$MERGE_BASE" \
             < "$RUNNER_TEMP/trusted-metro-source-probe.mjs"
+
+  codespaces_stop:
+    if: >-
+      github.repository == 'im-tnyx/TK-Money' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' && inputs.operation == 'codespaces_stop' &&
+      github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: tk-money-codespaces-trusted
+    permissions:
+      contents: read
+    concurrency:
+      group: tk-money-codespaces-pr-preview
+      cancel-in-progress: false
+    steps:
+      - name: Checkout trusted main-only stop worker
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Stop and verify only the dedicated preview Codespace (no SSH or wake)
+        env:
+          GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
+          PREFERRED_CODESPACE: ${{ vars.TK_MONEY_PREVIEW_CODESPACE }}
+          PREFERRED_CODESPACE_ID: ${{ vars.TK_MONEY_PREVIEW_CODESPACE_ID }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          PREVIEW_OPERATION: ${{ inputs.operation }}
+        run: node .github/scripts/codespaces/stop-dedicated-preview.mjs
