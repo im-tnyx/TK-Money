@@ -8,7 +8,7 @@
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner instruction, 2026-12-05: implement Currency Settings from current main, create task and scoped branch, stop at Draft PR; no merge. Follow-up screenshot and owner reply Yes on 2026-12-05 interpreted as approval for actual public reference-rate preview in Sub Currency Detail only. |
 | Branch / base SHA | `feat/currency-settings` / `d913fd0a07476af38700cc7f7dafe1dee9e8002e` |
-| Last implementation commit | `deebc4cb317a611cfee63d1197520041ba9b018e` (sheet responsiveness); architecture hardening is in the subsequent commit |
+| Last implementation commit | `4087c02d0feea9a4c699c77f6daf484a02ee5a5e` (architecture hardening and semantic Delete color); subsequent FX policy update is documentation only |
 | PR | [Draft PR #22](https://github.com/im-tnyx/TK-Money/pull/22) |
 | Tracking Issue / Project item | [#21](https://github.com/im-tnyx/TK-Money/issues/21); Project item URL not observable |
 | Project status / metadata | In Progress per recorded owner-authorized reconciliation on PR #22; current live board read unavailable, no other metadata inferred |
@@ -84,6 +84,12 @@
 
 - Owner approved the red Delete icon in Sub Currency Detail. Reuse the existing red palette values through a dedicated destructive foreground role in both themes, independent of the selected accent. Only the SVG stroke changes; keep the circle, border, background, dimensions, other actions and existing confirmation. Contrast and source regressions added; actual Solid/Liquid rendering remains a device check.
 
+## Owner follow-up — Future transaction FX policy
+
+- Owner confirmed automatic rate refresh only when a saved Sub Currency is used, without a separate manual refresh action. For current Currency Settings, preserve the existing focus-scoped reference lookup, empty-list no-request rule and offline display preferences.
+- Document the [future transaction FX policy](../../docs/architecture/CURRENCY-PREFERENCES.md#future-transaction-fx-policy-owner-approved-direction-not-implemented), linked from the finance rules. Future Main-only Income/Expense makes no FX call; a selected saved Sub triggers the applicable validated rate; amount changes reuse that quote; posted conversions retain their rate and amounts. No background polling, duplicate concurrent requests or silent invalid/stale conversion.
+- Documentation-only approval. Do not implement Transactions, cross-currency transfers, new FX service/cache, historical endpoint, ledger, financial storage schema, fallback policy or conversion arithmetic now. The separate finance contract must resolve those details before implementation; current same-currency transfer invariants remain unchanged.
+
 ## Validation and review
 
 - Required: deterministic catalog, formatting, collision/cancel, validation, independent Sub preferences, storage failure and concurrency, detail routes and navigation tests. Integrate with existing test scripts. Existing typecheck, theme, preview/governance, Expo dependency check and Android/iOS bundle CI; exact-head attribution and integrity checks from App 5032971.
@@ -114,3 +120,5 @@
 - Prior head `08e6699a38f80935e8c516c7b762ac53d0516c07`: TypeScript/mobile bundles, attribution runner/fixtures and both required App 5032971 checks observed successful. Codespaces preview skipped. New exact-head checks and actual device touch reproduction/acceptance remain pending. GitHub-only connector; no local working tree/Codex shell or live Project board access; no Project field mutation.
 
 - Architecture audit of prior HEAD `deebc4cb317a611cfee63d1197520041ba9b018e`: read-only source review found no direct screen storage, fetch, finance calculation or navigation workflow. [Mobile job](https://github.com/im-tnyx/TK-Money/actions/runs/47554410293/job/145781232118) confirms Expo dependency, TypeScript, theme, preview (including dumb-screen boundary), Android and iOS checks passed. Both App 5032971 checks and attribution runner/fixtures passed. Preview jobs skipped. Active rulesets 28285552 and 28328823 remain unchanged. Fresh HEAD needs fresh checks; actual device/API/restart and independent review remain pending. GitHub-only connector; no local working tree or shell. Project #3 current live read remains PENDING_SYNC; prior In Progress verification retained, no Project field mutation or merge.
+
+- Prior implementation HEAD `4087c02d0feea9a4c699c77f6daf484a02ee5a5e`: [mobile checks](https://github.com/im-tnyx/TK-Money/actions/runs/47555717739/job/145785358702), attribution fixtures, and both required App 5032971 checks (Commit attribution guard and Attribution guard integrity) observed successful. A later attribution runner succeeded after an earlier cancelled runner; a separate mobile job was skipped, not a substitute for the successful job. Codespaces/EAS and main Projects card publication skipped. Active default-branch rulesets 28285552/28328823 verified. This documentation-only follow-up does not modify executable files. New exact-head checks still require revalidation. Device/API and independent review remain pending. GitHub-only connector: local working tree and git diff --check unavailable; live Project #3 read PENDING_SYNC, prior verified In Progress preserved, no board mutation or merge authorization.

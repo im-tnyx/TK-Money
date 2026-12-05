@@ -42,6 +42,26 @@ The optional saved Sub list and detail previews request the latest published pai
 
 List rows use explicit ISO codes and a fixed one-unit reference with two decimals, the same reference precision and Main grouping as detail. In detail, the left column uses the existing Sub display settings for one unit. The right column uses Main symbol position and grouping, preserving 2–6 fractional digits of the reference quote independently of display decimal precision. This is a read-only comparison, never a stored transaction, balance, valuation or conversion. The currency record and its offline behavior are unchanged.
 
+## Future transaction FX policy (owner-approved direction; not implemented)
+
+The owner requires automatic, on-demand exchange-rate updates when a saved Sub Currency is actually used. The user must not have to perform a separate refresh or update action before recording Income or Expense. This is a future transaction design constraint, not authorization to implement financial conversion in the current Currency Settings slice.
+
+| Event | Planned transaction behavior |
+| --- | --- |
+| No saved Sub Currency | No transaction FX request |
+| Income or Expense using Main Currency | No transaction FX request |
+| Select an already saved Sub Currency for Income or Expense | Automatically obtain and validate the applicable Sub-to-Main reference rate before calculating the equivalent |
+| Change selected Sub, target currency or transaction date | Invalidate the old quote and obtain the applicable quote for the new context |
+| Change amount only | Recalculate using the validated quote for the same context; no additional request solely for the amount change |
+| Save a converted transaction | Require a valid applicable rate and freeze the applied rate and converted amount with the original amount |
+| Reopen a posted transaction or historical report | Use its stored conversion snapshot; do not reprice posted financial records automatically |
+
+The existing Settings list/detail focus-scoped reference lookup remains unchanged: adding a Sub or reopening the relevant Settings screen can request its reference quote; an empty saved list requests nothing. There is no app-wide polling, scheduled background refresh, startup FX preload, separate manual refresh control or persistent FX cache in this slice. A future transaction controller/service must coalesce concurrent equivalent requests, cancel or ignore stale results and keep financial calculation separate from the display preview. Do not fetch unrelated saved pairs merely because a transaction uses one Sub.
+
+Reuse the existing public rate adapter behind one shared FX service when the transaction slice needs it; do not create competing providers or put network access, conversion, rounding or save policy in a screen. The finance domain must operate on exact money representations and documented rounding, not the display formatter or floating-point preview output. Rate freshness and date applicability must be validated for transaction use. Daily published reference rates are not guaranteed executable bank or card rates.
+
+A future conversion snapshot must retain the original amount/currency, converted amount/currency, applied rate and its pair/direction, publication date, retrieval timestamp and source. Record the provenance of any separately approved manual rate. Save the snapshot and financial record consistently, and preserve it when rates, display preferences or Main Currency later change. Do not silently save with an invented, invalid or stale rate when retrieval fails. Offline behavior, exact rate representation, date/time and holiday handling, historical-rate retrieval, freshness criteria, rounding, manual fallback and posting/storage rules require a dedicated approved finance contract before implementation. Same-currency transfers remain atomic and excluded from Income/Expense totals under the existing finance rules. Cross-currency transfers remain unsupported until their separate conversion and accounting contract is approved.
+
 ## Security and validation
 
 The scoped quote lookup is the only external network feature introduced here. No financial conversions, persistent rate cache, ledger, account valuation, SQLite, Supabase, auth, cloud sync, backup/export or new dependencies. Only non-sensitive display preferences are stored locally, never credentials or real financial records. The future money domain retains responsibility for exact minor-unit arithmetic.
