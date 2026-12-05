@@ -35,3 +35,7 @@ Merged delivery owner: Codex. Validation execution owner: not assigned beyond th
 ## PR #4 device handoff
 
 The owner confirmed the earlier iPhone card repair. After [main publication](../archive/2026/2026-11-29-main-project-card.md), reopen Tanik from Expo Go Projects on Android and iPhone and record the platform, Expo Go version, merged SHA `bf83ecf` and persistent home title. Both post-merge phone results are pending. Track installed APK/IPA and native OTA evidence separately in [native preview acceptance](../../docs/NATIVE-PREVIEW-ACCEPTANCE.md).
+
+## PR #6 release validation handoff
+
+PR #6 added App settings after the original Expo foundation record. The owner accepted the merged foundation implementation for this PR while explicitly deferring scenario-level runtime checks until before production release. Track Android and iPhone navigation/back gestures, saved preference restoration across relaunch, System/Inter/Nunito cold and cached switching, font load/save failure recovery, Light/Dark and Solid/Liquid, haptics, RTL runtime, accessibility scaling, Reduce Motion, safe areas, scrolling and backdrop lifecycle. Native APK/IPA installation and Projects-card phone refresh remain unverified. Record the exact tested build SHA, device, OS and results before closing any item. Preserve the [archived App settings risk assessment](../archive/2026/2026-12-05-app-settings-navigation.md#post-merge-closure-2026-12-05); the accepted P3 limits are not passed tests or authorization for a recovery refactor.

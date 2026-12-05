@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import test from 'node:test';
+
+const require = createRequire(import.meta.url);
+const { getRoutes } = require('../../node_modules/expo-router/build/getRoutes');
+
+function routeKeys(directory, root = directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const current = path.join(directory, entry.name);
+    if (entry.isDirectory()) return routeKeys(current, root);
+    return /\.[jt]sx?$/.test(entry.name) ? [`./${path.relative(root, current)}`] : [];
+  });
+}
+
+test('Expo Router keeps App settings inside the More tab Stack', () => {
+  const keys = routeKeys(path.join(process.cwd(), 'src/app'));
+  const context = () => ({ default: () => null });
+  context.keys = () => keys;
+  context.resolve = (key) => key;
+  context.id = 'settings-route-test';
+  const root = getRoutes(context, { skipGenerated: true });
+  const tabs = root.children.find((route) => route.route === '(tabs)');
+  assert.equal(tabs.type, 'layout');
+  assert.deepEqual(tabs.children.map((route) => route.route).sort(), ['account', 'more', 'stats', 'transactions']);
+  const more = tabs.children.find((route) => route.route === 'more');
+  assert.equal(more.type, 'layout');
+  assert.deepEqual(more.children.map((route) => route.route).sort(), ['index', 'settings']);
+});

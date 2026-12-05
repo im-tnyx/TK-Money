@@ -17,7 +17,7 @@
 </p>
 
 > [!NOTE]
-> **Project status · Expo foundation.** The Expo Router app displays a Tanik splash screen, then a home screen with a centered **Tanik** title. The linked Expo project is `@tnyx-23/tanik`. Android and iOS device verification is pending. The features and architecture below describe the intended app.
+> **Project status · Navigation and appearance.** The Tanik splash fades into Transactions. The bottom bar also opens Stats, Account, and More. More has an **App settings** card that opens the existing Theme, Surface style (Solid or Liquid), Accent color, Font and Haptic controls on a dedicated screen. The linked Expo project is `@tnyx-23/tanik`. The owner reports that the current navigation and appearance implementation looks correct on Android and iPhone. Detailed runtime scenarios and installed-native-app acceptance remain separate and unverified. The features and architecture below describe the intended app.
 
 ## Project vision
 
@@ -45,13 +45,16 @@ Financial records will live on the device so everyday workflows work without an 
 
 - **Ledger-first balances.** Derive balances from recorded entries. Save both sides of a transfer together and keep transfers out of income and expense totals.
 - **Consistent calculations.** Define currency precision and rounding rules in the finance layer. Test loan schedules and payoff estimates with known inputs.
+- **Dumb screens.** Feature views render state and callbacks; controller hooks own orchestration and pure domain modules own business rules. Follow the [architecture contract](docs/architecture/FOUNDATION.md#dumb-screen-contract).
+- **Seamless typography switching.** System, Inter and Nunito retain the applied family while a new choice loads; the new family is applied only after persistence succeeds. Remaining faces preload after startup and reuse a session cache. See the [font lifecycle contract](src/shared/theme/README.md#seamless-typography-switching).
+- **Shared layout.** Standard screen and bottom-sheet content use a 16 dp horizontal gutter inside device safe areas; card content uses a separate 16 dp inset. See the [theme layout contract](src/shared/theme/README.md#horizontal-layout-contract).
 - **Expo Go compatibility.** Choose dependencies supported by the project’s Expo SDK and verify core flows on Android and iOS.
 
 ## Development roadmap
 
 | Milestone | Scope | Status |
 | :--- | :--- | :--- |
-| **01 · Expo foundation** | Scaffold the TypeScript app and verify that it opens in Expo Go on both platforms. | Scaffold added. Device checks pending. |
+| **01 · Expo foundation** | Scaffold the TypeScript app and verify that it opens in Expo Go on both platforms. | Scaffold added. Owner-reported visual acceptance on both phones; detailed runtime and native-build checks pending. |
 | **02 · Core ledger** | Add local storage, accounts, transaction entry, transfers, and history. | Planned |
 | **03 · Spending insights** | Add categories, monthly budgets, spending breakdowns, and cash-flow reports. | Planned |
 | **04 · Loan planning** | Add EMI schedules, principal and interest tracking, and prepayment estimates. | Planned |
@@ -67,19 +70,22 @@ npm start
 
 Before opening the project on a physical iPhone, run `npx expo login` on your development machine and sign in to the same Expo account in Expo Go on the phone. Use `npx expo whoami` to check the CLI account. This is an Expo Go development requirement, not a TK Money app sign-in. See [Expo Go sign-in troubleshooting](https://docs.expo.dev/troubleshooting/expo-go-sign-in-required/). Android devices and the iOS Simulator do not require this physical-iPhone sign-in step.
 
-Put your development machine and phone on the same local network. On Android, scan the terminal QR code from Expo Go. On iOS, scan it with Camera and open the link in Expo Go. If the devices use different networks, run `npm start -- --tunnel` instead; both devices need internet access and the development server must keep running. Confirm that **Tanik** appears on the splash screen, then stays visible as the centered title on the home screen. Verify that changing the device appearance updates the System theme. Reload after editing `src/app/index.tsx`. For a running Android emulator or iOS Simulator, use `npm run android` or `npm run ios`. iOS Simulator requires macOS and Xcode.
+Put your development machine and phone on the same local network. On Android, scan the terminal QR code from Expo Go. On iOS, scan it with Camera and open the link in Expo Go. If the devices use different networks, run `npm start -- --tunnel` and keep the development server running. Both devices need internet access. Confirm that the Tanik splash opens Transactions and that the bottom bar switches between all four tabs. On **More**, open App settings with rapid taps and confirm only one screen opens. Try each Appearance bottom sheet, Done, Android Back, the top-bar Back button and backdrop dismissal; Back should dismiss an open sheet before leaving App settings and wait for an in-progress preference save. Switch tabs and return to More; reopen the app to verify saved choices, and change device appearance while System is selected. Compare transitions with Reduce Motion on and off, Android elastic scrolling, and larger accessibility text. Reload after editing `src/app/index.tsx`. For a running Android emulator or iOS Simulator, use `npm run android` or `npm run ios`. iOS Simulator requires macOS and Xcode.
 
 For the four preview options, see the [Expo preview guide](docs/EXPO-PREVIEW.md). For device checks on installed Android and iOS builds, see [native preview acceptance](docs/NATIVE-PREVIEW-ACCEPTANCE.md).
 
 ### Validation
 
 ```bash
+npm ci
+CI=true npx --no-install expo install --check
 npm run typecheck
 npm run test:theme
-CI=true npx expo install --check
-npx expo export --platform android --platform ios
+npm run preview:test
+npx --no-install expo export --platform android --platform ios
+git diff --check
 ```
 
-[Expo mobile checks](.github/workflows/mobile.yml) run these checks when pull requests to `main` are opened, updated, reopened or retargeted, and on pushes to `main`. Title or description edits alone skip the mobile job. The export explicitly requires both Android and iOS; removing either from the Expo config fails validation. Use Expo Go on each platform to verify runtime behavior.
+[Expo mobile checks](.github/workflows/mobile.yml) run the dependency, compatibility, TypeScript, theme, preview and bundle checks when pull requests to `main` are opened, updated, reopened or retargeted, and on pushes to `main`. Title or description edits alone skip the mobile job. The export explicitly requires both Android and iOS; removing either from the Expo config fails validation. Validate changed documentation links and whitespace locally, retaining exact upstream license bytes when applicable. Use Expo Go on each platform to verify runtime behavior; a successful export is not native installation or device acceptance.
 
 The foundation has no sign-in and stores no financial records. Routes live in `src/app/`, theme roles and reusable presentation in `src/shared/`, appearance preference in `src/data/preferences/`, and device integrations in `src/platform/`. See the [foundation boundaries](docs/architecture/FOUNDATION.md) and [security policy](SECURITY.md).
