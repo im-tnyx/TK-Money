@@ -133,3 +133,17 @@ To stop live preview, use Stop Expo Runner and stop the dedicated Codespace. Rev
 ## Reference provenance
 
 The live worker, Metro ownership/recovery and served-source checks are adapted from `im-tnyx/Tio-Money` at `6077e0d8d210060c020319066f021aab23eb3ff1`. Tasks were compared with Tio-Workspace at `d7b9eea904938b7260284a95c6c4bde17cd5c1e1`. Their repositories, Expo project UUIDs, tokens and Codespaces remain unchanged.
+
+## Pre-merge preview reliability acceptance
+
+Production `TANIK EAS PREVIEW` remains restricted to owner dispatch from `main`; do not change the trusted Environment or provide its secrets to an infrastructure branch. For the `fix/codespaces-preview-reliability` candidate only, the owner can explicitly test the reviewed exact branch commit in the already-approved dedicated preview Codespace. Stop concurrent preview workflows first. Do not use an editing Codespace, a dirty checkout, or a Codespace with unrelated secrets. The existing authenticated `gh` owner session must be able to read its Codespace identity and PR metadata. Expo must already be authenticated locally; explicit GitHub/Expo tokens are not passed into the candidate starter.
+
+From `/workspaces/TK-Money`, fetch the candidate, check its SHA against the reviewed exact PR head, and run the owner-local helper from that immutable commit. Replace the placeholders with the verified candidate SHA, source PR number/head, and dedicated Codespace name/ID.
+
+```bash
+git fetch --no-tags origin refs/heads/fix/codespaces-preview-reliability
+git rev-parse 'FETCH_HEAD^{commit}'
+git show REVIEWED_CANDIDATE_SHA:scripts/codespaces/test-preview-candidate.mjs | node --input-type=module - REVIEWED_CANDIDATE_SHA 22 APPROVED_SOURCE_SHA PREVIEW_CODESPACE_NAME PREVIEW_CODESPACE_ID all
+```
+
+The helper checks actual authenticated owner and dedicated Codespace metadata, validates the exact source-only PR tuple with the candidate source policy, fetches and revalidates the immutable source, then streams the candidate preflight, starter and source-map probe. It does not check out the infrastructure branch, push, publish EAS updates, build binaries, or use the production Codespaces credential. This is owner-local acceptance, not evidence that a privileged Actions run executed candidate code. A failed identity/API gate is a blocker, not a reason to broaden permissions. `CANDIDATE_LOCAL_LIVE_PASS` requires both requested platform probes and final clean exact source; log candidate and source SHAs and phone evidence separately. Repeat with a new source revision and a different eligible source PR before merge. Review actual map diagnostics rather than assuming the prior failure's cause.

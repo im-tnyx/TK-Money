@@ -45,7 +45,13 @@ export function authorizePreview(event, context, api, expected) {
     typeof event.inputs.pr_number === 'string' && positive.test(event.inputs.pr_number) &&
     ['all', 'ios', 'android'].includes(event.inputs.platform),
   'PREVIEW_DISPATCH_DENIED: Manual preview request denied.');
-  const number = Number(event.inputs.pr_number);
+  return selectOwnerPreview(Number(event.inputs.pr_number), api, expected);
+}
+
+// Shared immutable source policy. Production must first establish trusted
+// dispatch; the owner-run candidate tester separately verifies its actual
+// authenticated owner and dedicated Codespace identity.
+export function selectOwnerPreview(number, api, expected) {
   requireCondition(Number.isSafeInteger(number) && number > 0, 'Invalid PR number.');
   const captured = api(`pulls/${number}`);
   requirePR(captured, number);

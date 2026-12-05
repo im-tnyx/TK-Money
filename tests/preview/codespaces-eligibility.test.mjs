@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { authorizePreview } from '../../.github/scripts/codespaces/authorize-codespaces-preview.mjs';
+import { authorizePreview, selectOwnerPreview } from '../../.github/scripts/codespaces/authorize-codespaces-preview.mjs';
 
 const owner = { login: 'im-tnyx', id: 271889561 };
 const repo = { full_name: 'im-tnyx/TK-Money', id: 1475367706, owner };
@@ -166,4 +166,12 @@ test('revalidation rejects drift from the approved tuple', () => {
   for (const field of ['number', 'head', 'base', 'mergeBase']) {
     assert.throws(() => evaluate(fixture(true), { ...approved, [field]: 'stale' }));
   }
+});
+
+test('owner-run source policy shares immutable PR checks without depending on labels', () => {
+  assert.equal(selectOwnerPreview(97, fixture().api, approved).approved, true);
+  const unsafe = fixture();
+  unsafe.compare.files[0].filename = '.github/workflows/mobile.yml';
+  assert.throws(() => selectOwnerPreview(97, unsafe.api, approved), /Disallowed preview path/);
+  assert.throws(() => selectOwnerPreview(97, fixture().api, { ...approved, head: base }), /Approved PR moved/);
 });

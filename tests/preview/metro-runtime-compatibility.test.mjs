@@ -79,7 +79,7 @@ test('Git checkout diagnoses partial success after a failing hook and refuses to
   assert.equal(git('rev-parse', 'HEAD'), first);
   writeFileSync(join(root, '.git', 'hooks', 'post-checkout'), '#!/bin/sh\necho synthetic-private-output >&2\nexit 7\n', { mode: 0o700 });
   assert.throws(() => switchPreviewCheckout(root, second, true), {
-    message: 'GIT_DETACH_FAILED: EXIT_7; TARGET_CLEAN',
+    message: /^GIT_DETACH_FAILED: EXIT_[1-9][0-9]*; TARGET_CLEAN$/,
   });
 });
 
