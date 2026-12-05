@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
@@ -28,4 +28,12 @@ test('Expo Router keeps App and Currency settings inside the More tab Stack', ()
   const more = tabs.children.find((route) => route.route === 'more');
   assert.equal(more.type, 'layout');
   assert.deepEqual(more.children.map((route) => route.route).sort(), ['currency-detail', 'currency-main', 'currency-sub', 'index', 'settings']);
+});
+
+test('More shows the grouped Currency section before App settings', () => {
+  const source = readFileSync(path.join(process.cwd(), 'src/features/settings/more-screen.tsx'), 'utf8');
+  const main = source.indexOf('label="Main Currency"');
+  const sub = source.indexOf('label="Sub Currency"');
+  const settings = source.indexOf('accessibilityLabel="App settings"');
+  assert.ok(main >= 0 && main < sub && sub < settings);
 });

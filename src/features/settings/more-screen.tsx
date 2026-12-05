@@ -13,6 +13,11 @@ export function MoreScreen({ onOpenSettings, onOpenMainCurrency, onOpenSubCurren
 
   return (
     <SettingsScaffold title="More">
+      <CurrencyHeading>Currency</CurrencyHeading>
+      <CurrencyCard>
+        <CurrencyRow label="Main Currency" value={mainCurrencyValue} onPress={onOpenMainCurrency} />
+        <CurrencyRow label="Sub Currency" value={subCurrencyValue} onPress={onOpenSubCurrency} separator />
+      </CurrencyCard>
       <View style={styles.card}>
         <SurfaceBackground />
         <Pressable
@@ -27,11 +32,6 @@ export function MoreScreen({ onOpenSettings, onOpenMainCurrency, onOpenSubCurren
           <View style={[styles.chevron, { borderColor: colors.textSecondary }]} />
         </Pressable>
       </View>
-      <CurrencyHeading>Currency</CurrencyHeading>
-      <CurrencyCard>
-        <CurrencyRow label="Main Currency" value={mainCurrencyValue} onPress={onOpenMainCurrency} />
-        <CurrencyRow label="Sub Currency" value={subCurrencyValue} onPress={onOpenSubCurrency} separator />
-      </CurrencyCard>
     </SettingsScaffold>
   );
 }

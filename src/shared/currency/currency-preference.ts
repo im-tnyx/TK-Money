@@ -3,6 +3,15 @@ import { isCurrencyCode, MAX_SUB_CURRENCIES, type CurrencyCode } from './currenc
 export type CurrencyPosition = 'front' | 'end' | 'none';
 export type DecimalDigits = 'currency' | 0 | 1 | 2 | 3;
 export type NumberGrouping = 'auto' | 'indian' | 'international' | 'none';
+export const NUMBER_FORMAT_OPTIONS = [
+  { value: 'indian', label: 'Lakhs' },
+  { value: 'international', label: 'Millions' },
+  { value: 'none', label: 'None' },
+] as const;
+/** Auto is an internal default/reset sentinel, not a selectable format. */
+export function resolveNumberGrouping(code: CurrencyCode, grouping: NumberGrouping): Exclude<NumberGrouping, 'auto'> {
+  return grouping === 'auto' ? (code === 'INR' ? 'indian' : 'international') : grouping;
+}
 export type CurrencyDisplayPreferences = Readonly<{
   position: CurrencyPosition;
   decimalDigits: DecimalDigits;

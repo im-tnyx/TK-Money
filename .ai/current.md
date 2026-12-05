@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Currency settings implementation in progress on scoped branch; no merge authorization. |
 | Active Task | [Main and Sub Currency settings](tasks/2026-12-05-currency-settings.md) |
-| Next action | Implement and validate offline currency display preferences, publish a Draft PR, reconcile Project #3 and record exact-head review evidence. |
+| Next action | Validate owner-requested refinements on Draft PR #22 (Currency above App settings, 1.00 preview, no visible Auto), reconcile Project #3 when available and record exact-head review evidence. |
 
 ## Preserved follow-ups and delivery evidence
 

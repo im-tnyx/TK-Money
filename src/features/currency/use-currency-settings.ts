@@ -3,7 +3,7 @@ import { useFocusEffect, usePreventRemove, useRouter } from 'expo-router';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { CURRENCY_CATALOG, currencyInfo, MAX_SUB_CURRENCIES, type CurrencyCode } from '../../shared/currency/currency-catalog';
 import { formatCurrencyPreview } from '../../shared/currency/currency-formatter';
-import { savedSubCode, subCurrencyDisplay, type CurrencyAction, type CurrencyDisplayPreferences, type CurrencyPreferences } from '../../shared/currency/currency-preference';
+import { NUMBER_FORMAT_OPTIONS, resolveNumberGrouping, savedSubCode, subCurrencyDisplay, type CurrencyAction, type CurrencyDisplayPreferences, type CurrencyPreferences } from '../../shared/currency/currency-preference';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { createSettingsNavigationGate } from '../settings/settings-navigation';
 import type { CurrencyDisplayRow } from './currency-display-settings';
@@ -14,7 +14,7 @@ type Picker = 'change' | 'add' | 'position' | 'decimals' | 'grouping';
 type Sheet = { kind: Picker } | { kind: 'confirm-main' | 'confirm-remove'; code: CurrencyCode; expected: CurrencyPreferences };
 const positions = [{ value: 'front', label: 'Front' }, { value: 'end', label: 'End' }, { value: 'none', label: 'None' }] as const;
 const decimals = [{ value: 0, label: 'None' }, { value: 1, label: '0.0' }, { value: 2, label: '0.00' }, { value: 3, label: '0.000' }] as const;
-const groupings = [{ value: 'auto', label: 'Auto' }, { value: 'indian', label: 'Lakhs' }, { value: 'international', label: 'Millions' }, { value: 'none', label: 'None' }] as const;
+const groupings = NUMBER_FORMAT_OPTIONS;
 
 export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
   const router = useRouter();
@@ -101,10 +101,11 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
     setActiveSheet({ kind: 'confirm-remove', code: detailCode, expected: preferences });
   }
   const decimal = display && code ? (display.decimalDigits === 'currency' ? currencyInfo(code).minorDigits : display.decimalDigits) : 2;
+  const grouping = code && display ? resolveNumberGrouping(code, display.grouping) : null;
   const rows: CurrencyDisplayRow[] = display ? [
     { key: 'position', label: 'Currency Position', value: positions.find((option) => option.value === display.position)!.label, onPress: () => open('position') },
     { key: 'decimals', label: 'Decimal Point', value: decimals.find((option) => option.value === decimal)!.label, onPress: () => open('decimals') },
-    { key: 'grouping', label: 'Number Format', value: groupings.find((option) => option.value === display.grouping)!.label, onPress: () => open('grouping') },
+    { key: 'grouping', label: 'Number Format', value: groupings.find((option) => option.value === grouping)!.label, onPress: () => open('grouping') },
   ] : [];
   let sheet: CurrencySheetProps | null = null;
   if (activeSheet) {
@@ -129,7 +130,7 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
       options = decimals.map(({ value, label }) => ({ key: String(value), label, selected: decimal === value, onPress: () => chooseDisplay({ decimalDigits: value }, display.decimalDigits === value || decimal === value) }));
     } else if (kind === 'grouping' && display) {
       title = 'Number Format';
-      options = groupings.map(({ value, label }) => ({ key: value, label, selected: display.grouping === value, onPress: () => chooseDisplay({ grouping: value }, display.grouping === value) }));
+      options = groupings.map(({ value, label }) => ({ key: value, label, selected: grouping === value, onPress: () => chooseDisplay({ grouping: value }, display.grouping === value) }));
     } else if (activeSheet.kind === 'confirm-main' || activeSheet.kind === 'confirm-remove') {
       confirmation = true;
       const { code: selected, expected } = activeSheet;

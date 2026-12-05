@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CURRENCY_CATALOG, isCurrencyCode, MAX_SUB_CURRENCIES } from '../../src/shared/currency/currency-catalog';
-import { applyCurrencyAction, defaultCurrencyPreferences, DEFAULT_CURRENCY_DISPLAY, isCurrencyPreferences, parseCurrencyPreferences, savedSubCode, subCurrencyDisplay } from '../../src/shared/currency/currency-preference';
+import { applyCurrencyAction, defaultCurrencyPreferences, DEFAULT_CURRENCY_DISPLAY, isCurrencyPreferences, NUMBER_FORMAT_OPTIONS, parseCurrencyPreferences, resolveNumberGrouping, savedSubCode, subCurrencyDisplay } from '../../src/shared/currency/currency-preference';
 import { formatCurrencyPreview } from '../../src/shared/currency/currency-formatter';
 import { createCurrencyController } from '../../src/shared/currency/currency-controller';
 
@@ -43,13 +43,22 @@ test('confirmed Main collision removes only promoted sub, preserves settings, ca
 
 test('display formatter supports all positions, grouping and precision without changing identity', () => {
   const d = DEFAULT_CURRENCY_DISPLAY;
-  assert.equal(formatCurrencyPreview('INR', d), '₹12,34,567.89');
-  assert.equal(formatCurrencyPreview('USD', d), '$1,234,567.89');
+  assert.equal(formatCurrencyPreview('INR', d), '₹1.00');
+  assert.equal(formatCurrencyPreview('USD', d), '$1.00');
+  assert.equal(formatCurrencyPreview('EUR', d), '€1.00');
+  assert.equal(formatCurrencyPreview('GBP', d), '£1.00');
+  assert.equal(formatCurrencyPreview('INR', { ...d, position: 'end' }), '1.00 ₹');
+  assert.equal(formatCurrencyPreview('INR', { ...d, position: 'none' }), '1.00');
+  assert.equal(formatCurrencyPreview('INR', { ...d, decimalDigits: 0 }), '₹1');
+  assert.equal(formatCurrencyPreview('INR', { ...d, decimalDigits: 1 }), '₹1.0');
+  assert.equal(formatCurrencyPreview('INR', { ...d, decimalDigits: 3 }), '₹1.000');
+  assert.equal(formatCurrencyPreview('INR', d, 1234567.89), '₹12,34,567.89');
+  assert.equal(formatCurrencyPreview('USD', d, 1234567.89), '$1,234,567.89');
   assert.equal(formatCurrencyPreview('EUR', { ...d, position: 'end' }, 1234.5), '1,234.50 €');
   assert.equal(formatCurrencyPreview('GBP', { ...d, position: 'none' }, 1234.5), '1,234.50');
-  assert.equal(formatCurrencyPreview('USD', { ...d, grouping: 'indian' }), '$12,34,567.89');
-  assert.equal(formatCurrencyPreview('INR', { ...d, grouping: 'international' }), '₹1,234,567.89');
-  assert.equal(formatCurrencyPreview('INR', { ...d, grouping: 'none' }), '₹1234567.89');
+  assert.equal(formatCurrencyPreview('USD', { ...d, grouping: 'indian' }, 1234567.89), '$12,34,567.89');
+  assert.equal(formatCurrencyPreview('INR', { ...d, grouping: 'international' }, 1234567.89), '₹1,234,567.89');
+  assert.equal(formatCurrencyPreview('INR', { ...d, grouping: 'none' }, 1234567.89), '₹1234567.89');
   assert.equal(formatCurrencyPreview('INR', { ...d, decimalDigits: 0 }, 1234.5), '₹1,235');
   assert.equal(formatCurrencyPreview('INR', { ...d, decimalDigits: 1 }, 1234.5), '₹1,234.5');
   assert.equal(formatCurrencyPreview('INR', { ...d, decimalDigits: 2 }, -1234.5), '-₹1,234.50');
@@ -119,4 +128,27 @@ test('write failure retains committed state; concurrent or stale writes cannot o
   const restarted = createCurrencyController({ read: async () => raw, write: async () => {} });
   await restarted.hydrate();
   assert.deepEqual(restarted.getSnapshot().preferences, controller.getSnapshot().preferences);
+});
+
+test('Number Format exposes three explicit choices and resolves the internal default', () => {
+  assert.deepEqual(NUMBER_FORMAT_OPTIONS, [
+    { value: 'indian', label: 'Lakhs' },
+    { value: 'international', label: 'Millions' },
+    { value: 'none', label: 'None' },
+  ]);
+  for (const { code } of CURRENCY_CATALOG) {
+    assert.equal(resolveNumberGrouping(code, 'auto'), code === 'INR' ? 'indian' : 'international');
+    for (const { value } of NUMBER_FORMAT_OPTIONS) assert.equal(resolveNumberGrouping(code, value), value);
+  }
+  const previous = applyCurrencyAction(defaultCurrencyPreferences(), { type: 'add', code: 'USD' });
+  const restored = parseCurrencyPreferences(JSON.stringify(previous));
+  assert.equal(restored.recovered, false);
+  assert.equal(resolveNumberGrouping(restored.preferences.mainCode, restored.preferences.mainDisplay.grouping), 'indian');
+  assert.equal(resolveNumberGrouping('USD', subCurrencyDisplay(restored.preferences, 'USD').grouping), 'international');
+  const explicit = applyCurrencyAction(restored.preferences, { type: 'display', target: 'main', patch: { grouping: 'international' } });
+  assert.equal(resolveNumberGrouping(explicit.mainCode, explicit.mainDisplay.grouping), 'international');
+  const changed = applyCurrencyAction(explicit, { type: 'main', code: 'EUR' });
+  assert.equal(resolveNumberGrouping(changed.mainCode, changed.mainDisplay.grouping), 'international');
+  const back = applyCurrencyAction(changed, { type: 'main', code: 'INR' });
+  assert.equal(resolveNumberGrouping(back.mainCode, back.mainDisplay.grouping), 'indian');
 });

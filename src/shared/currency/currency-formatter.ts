@@ -1,13 +1,13 @@
 import { currencyInfo, type CurrencyCode } from './currency-catalog';
-import type { CurrencyDisplayPreferences } from './currency-preference';
+import { resolveNumberGrouping, type CurrencyDisplayPreferences } from './currency-preference';
 
-export const CURRENCY_PREVIEW_AMOUNT = 1234567.89;
+export const CURRENCY_PREVIEW_AMOUNT = 1;
 /** Synthetic UI samples only. Never use for ledger storage, valuation or accounting arithmetic. */
 export function formatCurrencyPreview(code: CurrencyCode, display: CurrencyDisplayPreferences, amount = CURRENCY_PREVIEW_AMOUNT): string {
   if (!Number.isFinite(amount)) throw new Error('Invalid preview amount');
   const { symbol, minorDigits } = currencyInfo(code);
   const digits = display.decimalDigits === 'currency' ? minorDigits : display.decimalDigits;
-  const grouping = display.grouping === 'auto' ? (code === 'INR' ? 'indian' : 'international') : display.grouping;
+  const grouping = resolveNumberGrouping(code, display.grouping);
   const magnitude = new Intl.NumberFormat(grouping === 'indian' ? 'en-IN' : 'en-US', {
     minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: grouping !== 'none',
   }).format(Math.abs(amount));

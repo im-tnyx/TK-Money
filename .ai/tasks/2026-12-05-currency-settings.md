@@ -2,17 +2,17 @@
 
 | Field | Value |
 | --- | --- |
-| Status | In progress — implementation candidate prepared; Draft PR and exact-head validation pending |
+| Status | In progress — owner-requested Currency UI refinements; exact-head revalidation pending |
 | Objective | Offline display preferences and three currency settings routes, without ledger or FX behavior |
 | Implementation owner | ChatGPT (GitHub connector session; Codex Cloud execution not available in this session) |
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner instruction, 2026-12-05: implement Currency Settings from current main, create task and scoped branch, stop at Draft PR; no merge |
 | Branch / base SHA | `feat/currency-settings` / `d913fd0a07476af38700cc7f7dafe1dee9e8002e` |
 | Last implementation commit | `330ad0f3be9741aa88f84a1d56f964e901706817` (More integration); subsequent validation/documentation commit is in branch history |
-| PR | Pending reviewable candidate |
+| PR | [Draft PR #22](https://github.com/im-tnyx/TK-Money/pull/22) |
 | Tracking Issue / Project item | [#21](https://github.com/im-tnyx/TK-Money/issues/21); Project item URL not observable |
-| Project status / metadata | Unknown; no priority, milestone, Sprint or assignee inferred |
-| Project sync | PENDING_SYNC — 2026-12-05 14:01 UTC, intended In Progress; Project #3 API unavailable via current connection, exact canonical item and fields not verified. Preserve board metadata. |
+| Project status / metadata | In Progress per recorded owner-authorized reconciliation on PR #22; current live board read unavailable, no other metadata inferred |
+| Project sync | Prior VERIFIED In Progress per PR #22 description, card 330095037, 2026-12-05; current recheck PENDING_SYNC (connector cannot read Project #3). No new board mutation requested or made. |
 
 ## Required context
 
@@ -26,9 +26,16 @@
 - Allowed changes: this brief and primary pointer, currency preference modules in `src/shared/currency/` and `src/data/preferences/`, `src/features/currency/`, More integration and nested routes, root provider composition, optional TopBar/SettingsScaffold action, focused tests under existing test directories, and relevant architecture/shared documentation. No protected guard paths, workflows, unrelated settings, dependencies or branches.
 - Exactly one Main (default INR); four selectable codes INR/USD/EUR/GBP, each 2 minor digits; ordered, distinct optional Subs (maximum 3, initially empty). Central catalog and limit. Explicit confirmation before promoting a saved Sub; cancel is no-op, committed state retained on write failure; preserve unrelated Subs. Main change resets grouping to Auto, preserves position/precision. Old Main is not automatically added as Sub.
 - Local version 1 record, validated at read/write boundary; safe default on malformed data, distinguish read failure, no destructive recovery on read; serial commits from current state. Currency provider independent of Theme. Display precision only, never stored money precision. No finance-domain changes.
-- Main/Sub/detail routes inside More Stack. Two grouped inset More rows, synthetic amount previews, reusable dropdown (Front/End/None), decimal options 0/1/2/3 with currency default, grouping Auto/Lakhs/Millions/None. Selector excludes duplicates, disables Add at limit, confirms removal; invalid or unsaved route safe. No conversion/rate UI.
+- Main/Sub/detail routes inside More Stack. Two grouped inset More rows, synthetic amount previews, reusable dropdown (Front/End/None), decimal options 0/1/2/3 with currency default, visible grouping Lakhs/Millions/None; internal Auto remains a compatible default/reset sentinel only. Selector excludes duplicates, disables Add at limit, confirms removal; invalid or unsaved route safe. No conversion/rate UI.
 - Use SettingsScaffold, SurfaceBackground, TopBar, semantic colors, font roles, Haptics and existing selection-sheet pattern. 16 dp screen/card inset and 24 dp shape; existing safe areas, scroll, platform Back, Reduce Motion, Solid/Liquid and accent behavior. No full-bleed exception.
 - Excluded: ledger, FX, conversions, external network, SQLite, Supabase, auth, sync, backup/export, release, new dependencies.
+
+## Owner refinement — 2026-12-05
+
+- Move the full grouped Currency card above App settings on More; preserve Main/Sub row order and existing navigation.
+- Both Main and Sub detail use a synthetic preview amount of 1 (default two decimals; symbol position and decimal preference still apply).
+- Remove Auto from the visible Number Format selector and row; resolve the existing internal default to Lakhs (INR) or Millions (other codes). Preserve stored overrides and the v1 record, no migration or clearing. Test the visible choices and grouping with larger explicit fixtures.
+- Same branch and Draft PR #22; no unrelated preview reliability changes or merge.
 
 ## Validation and review
 
@@ -40,3 +47,5 @@
 
 - Project reconciliation PENDING_SYNC: do not add a duplicate or change unverified fields. Read back canonical issue #21 board item when authorized capability exists; reconcile actual status.
 - Candidate source and tests committed; perform exact-head CI, self/independent review as available and permitted live Expo preview. Record outcomes on the Draft PR and issue. Stop at Draft PR review; no merge.
+
+- Prior head `9a79707ec31f304fa51c5eba0223fbc7d04a8c0a`: mobile, attribution fixtures, and both required App 5032971 checks observed successful; Codespaces live preview failed. These results apply only to that head. New refinement requires fresh CI and device acceptance.
