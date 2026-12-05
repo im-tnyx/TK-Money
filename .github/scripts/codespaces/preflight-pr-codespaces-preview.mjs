@@ -12,11 +12,15 @@ export function isMobileCommand(command) {
   return /(?:^|[\s/])npm(?:-cli)?(?:\.js)?\s+run\s+mobile(?:\s|$)/.test(command);
 }
 
-export function ownedMetro(record, proc, projectRoot = root) {
+function ownedProcessIdentity(record, proc, projectRoot) {
   return Number.isSafeInteger(record?.pid) && record.pid > 1
     && typeof record.startTicks === 'string' && /^[0-9]+$/.test(record.startTicks)
     && record.startTicks === proc?.startTicks
-    && proc.cwd === projectRoot && isMobileCommand(proc.command);
+    && proc.cwd === projectRoot;
+}
+
+export function ownedMetro(record, proc, projectRoot = root) {
+  return ownedProcessIdentity(record, proc, projectRoot) && isMobileCommand(proc.command);
 }
 
 export function preflightDecision(recordPresent, record, proc, portFree, listener = 'EMPTY', manual = false) {
@@ -160,12 +164,19 @@ export function classifyRecord(record, leader, group, listener, projectRoot = ro
     return 'STALE_RECORD';
   }
   if (!live(leader)) throw Error('PID_PRESENT: Managed Metro PID has not exited from the process table.');
-  if (!ownedMetro(record, leader, projectRoot) || leader.group !== record.pid ||
+  if (!ownedProcessIdentity(record, leader, projectRoot) || leader.group !== record.pid ||
       leader.session !== record.pid || leader.uid !== uid) {
-    throw Error('OWNERSHIP_UNKNOWN: Managed Metro command, user, directory or session could not be verified.');
+    throw Error('OWNERSHIP_UNKNOWN: Managed Metro user, directory, group or session could not be verified.');
   }
   if (listener === 'FOREIGN') {
     throw Error('FOREIGN_LISTENER: Metro port ownership could not be verified. Inspect the port in the dedicated Codespace.');
+  }
+  if (!isMobileCommand(leader.command)) {
+    // Keep this a hard denial for preflight, stop, reuse and active refresh.
+    // Only the starter that just spawned this exact child may resample it.
+    throw Object.assign(Error('OWNERSHIP_UNKNOWN: Managed Metro command could not be verified.'), {
+      code: 'OWNERSHIP_COMMAND_UNKNOWN',
+    });
   }
   return 'OWNED_METRO';
 }

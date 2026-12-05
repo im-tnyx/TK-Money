@@ -12,7 +12,7 @@ import {
 } from '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
 import {
   checkedManagedRecord, checkStartupIdentity, previewAction, requireStartupIdentity,
-  retryStartup, signalMetroGroup, stopOwnedMetro, withStartupLock,
+  retryStartup, retryStartupOwnership, signalMetroGroup, stopOwnedMetro, withStartupLock,
 } from '../../scripts/codespaces/start-codespace-expo.mjs';
 
 const record = { pid: 81, startTicks: '1234', port: 8083 };
@@ -134,6 +134,65 @@ test('startup rejects PID reuse after a successful poll and checks all identity 
   assert.throws(() => requireStartupIdentity(record.pid, record.startTicks, () => null), /START_IDENTITY_UNKNOWN/);
   const starter = readFileSync(new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url), 'utf8');
   assert.match(starter, /requireStartupIdentity\(child\.pid, started\.startTicks\);\n\s+writeFileSync\(pending,/);
+});
+
+test('only newly spawned Metro readiness resamples command-only ownership denials', async () => {
+  const delays = [];
+  const pause = async ms => { delays.push(ms); };
+  const inspect = (proc, listener = 'OWNED') =>
+    classifyRecord(record, proc, group, listener, leader.cwd, leader.uid);
+  const pending = { ...leader, command: 'npm' };
+  assert.throws(() => inspect(pending), { code: 'OWNERSHIP_COMMAND_UNKNOWN' });
+  let reads = 0;
+  await assert.rejects(retryOwnership(() => { reads += 1; return inspect(pending); }, { pause }),
+    { code: 'OWNERSHIP_COMMAND_UNKNOWN' });
+  assert.equal(reads, 1, 'normal ownership checks must not retry command denials');
+  assert.deepEqual(delays, []);
+
+  reads = 0;
+  assert.equal(await retryStartupOwnership(() => {
+    reads += 1;
+    return inspect(reads <= 2 ? pending : leader);
+  }, { pause }), 'OWNED_METRO');
+  assert.equal(reads, 3);
+  assert.deepEqual(delays, [100, 200]);
+
+  reads = 0;
+  delays.length = 0;
+  await assert.rejects(retryStartupOwnership(() => { reads += 1; return inspect(pending); },
+    { pause }), /START_COMMAND_UNVERIFIED/);
+  assert.equal(reads, 5);
+  assert.deepEqual(delays, [100, 200, 400, 500]);
+});
+
+test('startup-only command resampling never retries a hard identity mismatch or foreign listener', async () => {
+  for (const [proc, listener, denial] of [
+    [{ ...leader, command: 'npm', startTicks: '9999' }, 'EMPTY', /PID_REUSED/],
+    [{ ...leader, command: 'npm', uid: 1001 }, 'EMPTY', /OWNERSHIP_UNKNOWN/],
+    [{ ...leader, command: 'npm', cwd: '/other' }, 'EMPTY', /OWNERSHIP_UNKNOWN/],
+    [{ ...leader, command: 'npm', group: 99 }, 'EMPTY', /OWNERSHIP_UNKNOWN/],
+    [{ ...leader, command: 'npm', session: 99 }, 'EMPTY', /OWNERSHIP_UNKNOWN/],
+    [{ ...leader, command: 'npm', state: 'Z' }, 'EMPTY', /PID_PRESENT/],
+    [{ ...leader, command: 'npm' }, 'FOREIGN', /FOREIGN_LISTENER/],
+  ]) {
+    let reads = 0;
+    await assert.rejects(retryStartupOwnership(() => {
+      reads += 1;
+      return classifyRecord(record, proc, group, listener, leader.cwd, leader.uid);
+    }, { pause: () => assert.fail('hard denial must not retry') }), denial);
+    assert.equal(reads, 1);
+  }
+  let reads = 0;
+  await assert.rejects(retryStartupOwnership(() => {
+    reads += 1;
+    return classifyRecord(record, { ...leader, command: 'npm' }, group,
+      reads === 1 ? 'OWNED' : 'FOREIGN', leader.cwd, leader.uid);
+  }, { pause: async () => {} }), /FOREIGN_LISTENER/);
+  assert.equal(reads, 2, 'a new hard denial must stop an in-flight startup resample');
+  const starter = readFileSync(new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url), 'utf8');
+  assert.equal((starter.match(/ownedTunnel\(record, retryStartupOwnership\)/g) ?? []).length, 1);
+  assert.match(starter.slice(starter.indexOf('export async function startAttempt'), starter.indexOf('export async function retryStartup(start')),
+    /ownedTunnel\(record, retryStartupOwnership\)/);
 });
 
 function shutdownFixture({ afterTerm = group, afterKill = new Map(), listener = 'OWNED',
@@ -375,7 +434,7 @@ test('pidfd rejects mismatched process start time before signaling the real fixt
   }
 });
 
-test('manual live rerun replaces healthy Metro and recovers an exited session on its managed port',
+test('missing Git LFS preserves healthy Metro; restored runtime allows manual refresh and stale recovery',
   { skip: process.platform !== 'linux' }, () => {
     const dir = mkdtempSync(join(tmpdir(), 'tk-manual-live-'));
     const root = join(dir, 'project'), home = join(dir, 'home'), bin = join(dir, 'bin');
@@ -403,6 +462,20 @@ require('node:http').createServer((req, res) => {
   else { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ url: 'exps://synthetic.exp.direct' })); }
 }).listen(Number(process.argv.at(-1)), '127.0.0.1');
 `, 0o700);
+    const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+    // Exercise the actual sync guard independently of the host's LFS package.
+    // Every non-LFS Git command is forwarded unchanged to the real executable.
+    write(join(bin, 'git'), `#!${process.execPath}
+const { spawnSync } = require('node:child_process');
+const args = process.argv.slice(2);
+if (args[0] === 'lfs' && args[1] === 'version') {
+  if (process.env.TK_TEST_LFS_MISSING === '1') process.exit(1);
+  console.log('git-lfs/3.3.0 (fixture)');
+  process.exit(0);
+}
+const result = spawnSync(${JSON.stringify(realGit)}, args, { stdio: 'inherit' });
+process.exit(result.status ?? 1);
+`, 0o700);
     const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
     git('init', '-q'); git('add', '.');
     git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'synthetic preview');
@@ -426,6 +499,16 @@ require('node:http').createServer((req, res) => {
           try {
             await syncSelected(head, head, true);
             const first = read();
+            process.env.TK_TEST_LFS_MISSING = '1';
+            try {
+              await assert.rejects(syncSelected(head, head, true), /GIT_LFS_REQUIRED/);
+              assert.deepEqual(read(), first, 'missing LFS must leave the managed record unchanged');
+              process.kill(first.pid, 0);
+              const status = await fetch('http://127.0.0.1:' + first.port + '/status');
+              assert.equal(await status.text(), 'packager-status:running');
+            } finally {
+              delete process.env.TK_TEST_LFS_MISSING;
+            }
             await syncSelected(head, head, true);
             const second = read();
             assert.notEqual(first.pid, second.pid, 'same-SHA manual run must replace healthy Metro');

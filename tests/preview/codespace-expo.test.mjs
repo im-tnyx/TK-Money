@@ -17,11 +17,16 @@ async function withServer(handler, check) {
 }
 
 test('interactive Metro child process always receives a valid CI boolean string', () => {
-  const parent = { CI: '', NODE_ENV: 'development' };
+  const parent = { CI: '', NODE_ENV: 'development', GITHUB_TOKEN: 'fixture', GH_TOKEN: 'fixture',
+    EXPO_TOKEN: 'fixture', CODESPACES_TOKEN: 'fixture', PR_READ_TOKEN: 'fixture' };
   const child = metroChildEnvironment(parent);
   assert.equal(child.CI, 'false');
   assert.equal(child.EXPO_NO_TELEMETRY, '1');
   assert.equal(child.NODE_ENV, 'development');
+  for (const key of ['GITHUB_TOKEN', 'GH_TOKEN', 'EXPO_TOKEN', 'CODESPACES_TOKEN', 'PR_READ_TOKEN']) {
+    assert.equal(child[key], undefined);
+    assert.equal(parent[key], 'fixture');
+  }
   assert.equal(parent.CI, '', 'parent process environment must not be mutated');
   assert.equal(metroChildEnvironment({ CI: 'true' }).CI, 'false',
     'Codespaces preview must remain interactive even if inherited CI is true');
@@ -70,7 +75,17 @@ test('managed process stays unchanged on healthy refresh and recovery requires o
   assert.equal(previewAction(record, false, true), 'recover');
   assert.equal(previewAction(null, false, false), 'start');
   const starter = readFileSync(new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url), 'utf8');
-  assert.match(starter, /verifyListener\(record\)/);
+  // Both checks must use the selected retry policy; ordinary callers keep
+  // strict ownership verification, and only fresh startup opts in.
+  const tunnel = starter.slice(starter.indexOf('async function ownedTunnel('),
+    starter.indexOf('async function portIsFree('));
+  assert.match(tunnel, /async function ownedTunnel\(record, retry = retryOwnership\)/);
+  assert.match(tunnel, /if \(!\(await verifyListener\(record, retry\)\) \|\| !\(await metroReady\(port\)\)\) return null;/);
+  assert.match(tunnel, /const url = await tunnelUrl\(port\);\s+return await verifyListener\(record, retry\) \? url : null;/);
+  assert.match(starter, /async function verifyListener\(record, retry = retryOwnership\)/);
+  assert.match(starter, /await retry\(\(\) => inspectManagedMetro\(record, ROOT\)\)/);
+  assert.match(starter, /const previousTunnel = managed \? await ownedTunnel\(managed\) : null;/);
+  assert.equal((starter.match(/ownedTunnel\(record, retryStartupOwnership\)/g) ?? []).length, 1);
   assert.match(starter, /await stopManaged\(current\);/);
   assert.match(starter, /if \(action === 'reuse'\)/);
   assert.match(starter, /if \(action === 'recover'\)/);

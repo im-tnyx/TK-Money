@@ -39,3 +39,7 @@ The owner confirmed the earlier iPhone card repair. After [main publication](../
 ## PR #6 release validation handoff
 
 PR #6 added App settings after the original Expo foundation record. The owner accepted the merged foundation implementation for this PR while explicitly deferring scenario-level runtime checks until before production release. Track Android and iPhone navigation/back gestures, saved preference restoration across relaunch, System/Inter/Nunito cold and cached switching, font load/save failure recovery, Light/Dark and Solid/Liquid, haptics, RTL runtime, accessibility scaling, Reduce Motion, safe areas, scrolling and backdrop lifecycle. Native APK/IPA installation and Projects-card phone refresh remain unverified. Record the exact tested build SHA, device, OS and results before closing any item. Preserve the [archived App settings risk assessment](../archive/2026/2026-12-05-app-settings-navigation.md#post-merge-closure-2026-12-05); the accepted P3 limits are not passed tests or authorization for a recovery refactor.
+
+## Preview reliability dependency (2026-12-05)
+
+The separate [Codespaces preview reliability task](2026-12-05-codespaces-preview-reliability.md) tracks the live Git selection, Metro source-map verification and label-free authorization fixes. Re-establish verified live preview before relying on it for device smoke or Fast Refresh evidence. Existing physical device, preferences, native build and OTA acceptance remains pending and is not closed by infrastructure fixes.
