@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6 centered 14 dp Back icon and Accent dot order passed required checks at `05be74a`; 16 dp icon and shared circle surface follow-up in progress; device acceptance pending |
+| Status | PR #6 16 dp Back canvas and shared circle surface passed required checks at `394a9fa`; arrow path-size correction in progress, device acceptance pending |
 | Active Task | [App settings navigation](tasks/2026-12-05-app-settings-navigation.md) |
-| Next action | Validate and publish the 16 dp Back icon and shared circle surface on the existing branch, verify final-head checks, then await device acceptance, independent re-review and separate merge authorization |
+| Next action | Validate and publish the larger Back arrow path on the existing branch, verify final-head checks, then await device acceptance, independent re-review and separate merge authorization |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). The owner clarified the earlier launch result concerned iPhone Expo Go; native APK/IPA installed-app acceptance remains unverified.
 
