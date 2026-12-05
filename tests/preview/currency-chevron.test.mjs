@@ -69,3 +69,11 @@ test('reference lookup is shared by hydrated Sub list and detail only', () => {
   assert.match(screen, /financialLabel compact onPress=\{onPress\}/);
   assert.doesNotMatch(read('use-main-currency.ts'), /getReferenceRate|useReferenceRate/);
 });
+
+test('Number Format sheet shows examples but the settings row retains its short label', () => {
+  const controller = read('use-currency-settings.ts');
+  assert.match(controller, /label: 'Number Format', value: groupings\.find\(\(option\) => option\.value === grouping\)!\.label/);
+  assert.match(controller, /kind === 'grouping' && code && display/);
+  assert.match(controller, /label: label \+ ' \(' \+ formatCurrencyPreview\(code, \{ position: 'none', decimalDigits: 0, grouping: value \}, 1_000_000\) \+ '\)'/);
+  assert.match(controller, /selected: grouping === value,\s*onPress: \(\) => chooseDisplay\(\{ grouping: value \}, display\.grouping === value\)/);
+});

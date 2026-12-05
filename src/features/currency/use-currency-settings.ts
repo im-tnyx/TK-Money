@@ -127,9 +127,14 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
     } else if (kind === 'decimals' && display) {
       title = 'Decimal Point';
       options = decimals.map(({ value, label }) => ({ key: String(value), label, selected: decimal === value, onPress: () => chooseDisplay({ decimalDigits: value }, display.decimalDigits === value || decimal === value) }));
-    } else if (kind === 'grouping' && display) {
+    } else if (kind === 'grouping' && code && display) {
       title = 'Number Format';
-      options = groupings.map(({ value, label }) => ({ key: value, label, selected: grouping === value, onPress: () => chooseDisplay({ grouping: value }, display.grouping === value) }));
+      options = groupings.map(({ value, label }) => ({
+        key: value,
+        label: label + ' (' + formatCurrencyPreview(code, { position: 'none', decimalDigits: 0, grouping: value }, 1_000_000) + ')',
+        selected: grouping === value,
+        onPress: () => chooseDisplay({ grouping: value }, display.grouping === value),
+      }));
     } else if (activeSheet.kind === 'confirm-main' || activeSheet.kind === 'confirm-remove') {
       confirmation = true;
       const { code: selected, expected } = activeSheet;

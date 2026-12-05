@@ -168,3 +168,12 @@ test('Sub Currency summary shows names and symbols in saved order instead of cou
   current = applyCurrencyAction(current, { type: 'remove', code: 'EUR', confirmed: true });
   assert.equal(formatSubCurrencySummary(current.subCodes), 'None');
 });
+
+test('Number Format examples use a common whole-number reference for all supported currencies', () => {
+  for (const { code } of CURRENCY_CATALOG) {
+    const labels = NUMBER_FORMAT_OPTIONS.map(({ value, label }) =>
+      label + ' (' + formatCurrencyPreview(code, { position: 'none', decimalDigits: 0, grouping: value }, 1_000_000) + ')');
+    assert.deepEqual(labels, ['Lakhs (10,00,000)', 'Millions (1,000,000)', 'None (1000000)']);
+    assert.deepEqual(NUMBER_FORMAT_OPTIONS.map(({ label }) => label), ['Lakhs', 'Millions', 'None']);
+  }
+});
