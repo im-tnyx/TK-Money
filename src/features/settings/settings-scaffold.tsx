@@ -1,59 +1,22 @@
-import { useCallback, useMemo, useRef, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
+import type { PropsWithChildren, ReactNode } from 'react';
 import { BlurTargetView } from 'expo-blur';
-import { useFocusEffect } from 'expo-router';
-import { Animated, PanResponder, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { bottomNavigation, layout, topBar } from '../../shared/theme/tokens';
-import { useBackdropTarget } from '../../shared/ui/backdrop-target';
 import { TopBar } from '../../shared/ui/top-bar';
-import { createAndroidElasticPull } from './android-elastic-pull';
+import { useSettingsScaffold } from './use-settings-scaffold';
 
 export function SettingsScaffold({ title, onBack, overlay, children }: PropsWithChildren<{
   title: string;
   onBack?: () => void;
   overlay?: ReactNode;
 }>) {
-  const { colors, resolvedSurfaceStyle, glassEffect } = useAppTheme();
+  const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const glass = resolvedSurfaceStyle === 'glass';
-  const reduceMotion = useReduceMotion();
-  const pullOffset = useRef(new Animated.Value(0)).current;
-  const scrollOffset = useRef(0);
-  const pullResponder = useMemo(() => {
-    const pull = createAndroidElasticPull({
-      platform: Platform.OS,
-      reduceMotion,
-      getScrollOffset: () => scrollOffset.current,
-      setOffset: (offset) => pullOffset.setValue(offset),
-      stopAnimation: () => pullOffset.stopAnimation(),
-      resetAnimation: () => Animated.spring(pullOffset, {
-        toValue: 0, stiffness: 220, damping: 24, mass: 0.7, useNativeDriver: true,
-      }).start(),
-    });
-    return PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, gesture) => pull.shouldCapture(gesture.dx, gesture.dy),
-      onPanResponderGrant: pull.grant,
-      onPanResponderMove: (_, gesture) => pull.move(gesture.dy),
-      onPanResponderRelease: pull.release,
-      onPanResponderTerminate: pull.release,
-    });
-  }, [pullOffset, reduceMotion]);
-
-  const backdropRef = useRef<ComponentRef<typeof View>>(null);
-  const nativeTarget = Platform.OS === 'android' && glassEffect === 'native';
+  const { glass, reduceMotion, pullOffset, pullResponder, backdropRef, nativeTarget, onScroll } = useSettingsScaffold();
   const ScrollBackdrop = nativeTarget ? BlurTargetView : View;
-  const { setTarget, clearTarget } = useBackdropTarget();
-  useFocusEffect(useCallback(() => {
-    if (nativeTarget) setTarget(backdropRef);
-    return () => {
-      if (nativeTarget) clearTarget(backdropRef);
-      pullOffset.stopAnimation();
-      pullOffset.setValue(0);
-    };
-  }, [nativeTarget, setTarget, clearTarget, pullOffset]));
 
   return (
     <SafeAreaView edges={['left', 'right']} style={styles.screen}>
@@ -63,7 +26,7 @@ export function SettingsScaffold({ title, onBack, overlay, children }: PropsWith
         )}
         <ScrollView
           overScrollMode="never"
-          onScroll={(event) => { scrollOffset.current = event.nativeEvent.contentOffset.y; }}
+          onScroll={onScroll}
           scrollEventThrottle={16}
           contentContainerStyle={styles.scrollContent}
         >

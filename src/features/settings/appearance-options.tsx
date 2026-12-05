@@ -1,59 +1,36 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useHapticFeedback } from '../../platform/haptic-feedback';
-import { accentOptions } from '../../shared/theme/accent-color';
-import { appFonts } from '../../shared/theme/app-font';
-import { surfaceStyles } from '../../shared/theme/surface-style';
-import { themeModes } from '../../shared/theme/theme-mode';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { layout, resolveThemeColors, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { layout, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
-import { accentColorLabels, appFontLabels, surfaceStyleLabels, themeModeLabels } from './appearance-labels';
 import { FontStatusNotice } from './font-status-notice';
+import type { AppearanceOptionRow, useAppearanceOptions } from './use-appearance-options';
 
-export type PreferenceGroupName = 'theme' | 'surface' | 'accent' | 'font';
-
-type PreferenceGroupProps<Value extends string> = {
-  options: readonly Value[];
-  labels: Record<Value, string>;
-  value: Value | undefined;
+function PreferenceGroup({ options, disabled, saveFailed }: {
+  options: readonly AppearanceOptionRow[];
   disabled: boolean;
   saveFailed: boolean;
-  onChange: (value: Value) => void;
-  optionStyle?: (value: Value) => TextStyle;
-};
-
-function PreferenceGroup<Value extends string>({
-  options, labels, value, disabled, saveFailed, onChange, optionStyle,
-}: PreferenceGroupProps<Value>) {
+}) {
   const { colors, fontStyle } = useAppTheme();
-  const { tap } = useHapticFeedback();
 
   return (
     <View style={styles.group}>
-      {options.map((option) => {
-        const selected = value === option;
-        return (
-          <Pressable
-            key={option}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: selected, disabled }}
-            disabled={disabled}
-            onPress={() => {
-              tap();
-              if (!selected) onChange(option);
-            }}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-          >
-            <SurfaceBackground />
-            <Text style={[styles.label, optionStyle?.(option) ?? fontStyle('600'), { color: colors.textPrimary }]}>{labels[option]}</Text>
-            <View style={[styles.radio, { borderColor: selected ? colors.accent : colors.textSecondary }]}>
-              {selected && <View style={[styles.dot, { backgroundColor: colors.accent }]} />}
-            </View>
-          </Pressable>
-        );
-      })}
+      {options.map(({ key, label, selected, optionStyle, onPress }) => (
+        <Pressable
+          key={key}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: selected, disabled }}
+          disabled={disabled}
+          onPress={onPress}
+          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+        >
+          <SurfaceBackground />
+          <Text style={[styles.label, optionStyle ?? fontStyle('600'), { color: colors.textPrimary }]}>{label}</Text>
+          <View style={[styles.radio, { borderColor: selected ? colors.accent : colors.textSecondary }]}>
+            {selected && <View style={[styles.dot, { backgroundColor: colors.accent }]} />}
+          </View>
+        </Pressable>
+      ))}
       {saveFailed && <SaveError />}
     </View>
   );
@@ -72,90 +49,40 @@ function SaveError() {
   );
 }
 
-export function AppearanceOptions({ group }: { group: PreferenceGroupName }) {
-  const {
-    colors, isDark, isReady, isSaving, mode, setMode, surfaceStyle, resolvedSurfaceStyle, setSurfaceStyle,
-    accentColor, setAccentColor, font, setFont, fontStyle, fontStyleForOption,
-  } = useAppTheme();
-  const [saveError, setSaveError] = useState<PreferenceGroupName | null>(null);
-  const { tap } = useHapticFeedback();
-  const disabled = !isReady || isSaving;
-  const resolvedTheme = isDark ? 'dark' : 'light';
-
-  async function choose(group: PreferenceGroupName, write: () => Promise<void>) {
-    if (disabled) return;
-    setSaveError(null);
-    try {
-      await write();
-    } catch {
-      setSaveError(group);
-    }
-  }
+export function AppearanceOptions({ group, disabled, rows, swatches, saveFailed, showSolidFallback }: ReturnType<typeof useAppearanceOptions>) {
+  const { colors, fontStyle } = useAppTheme();
 
   return (
     <View style={styles.content}>
-      {group === 'theme' && <PreferenceGroup
-        options={themeModes}
-        labels={themeModeLabels}
-        value={isReady ? mode : undefined}
-        disabled={disabled}
-        saveFailed={saveError === 'theme'}
-        onChange={(next) => void choose('theme', () => setMode(next))}
-      />}
-      {group === 'surface' && <PreferenceGroup
-        options={surfaceStyles}
-        labels={surfaceStyleLabels}
-        value={isReady ? surfaceStyle : undefined}
-        disabled={disabled}
-        saveFailed={saveError === 'surface'}
-        onChange={(next) => void choose('surface', () => setSurfaceStyle(next))}
-      />}
-      {group === 'font' && <PreferenceGroup
-        options={appFonts}
-        labels={appFontLabels}
-        value={isReady ? font : undefined}
-        disabled={disabled}
-        saveFailed={saveError === 'font'}
-        onChange={(next) => void choose('font', () => setFont(next))}
-        optionStyle={(option) => fontStyleForOption(option, '600')}
-      />}
+      {group !== 'accent' && <PreferenceGroup options={rows} disabled={disabled} saveFailed={saveFailed} />}
       {group === 'font' && <FontStatusNotice />}
-      {group === 'surface' && surfaceStyle === 'glass' && resolvedSurfaceStyle === 'solid' && (
+      {showSolidFallback && (
         <Text accessibilityLiveRegion="polite" style={[styles.feedback, fontStyle('400'), { color: colors.textSecondary }]}>
           Showing Solid while blur is unavailable.
         </Text>
       )}
       {group === 'accent' && <View style={styles.group}>
         <View style={styles.swatchList}>
-          {accentOptions.map((option) => {
-            const selected = isReady && accentColor === option;
-            const swatch = selected ? colors.accent : resolveThemeColors(resolvedTheme, option).accent;
-            const label = accentColorLabels[option];
-
-            return (
-              <Pressable
-                key={option}
-                accessibilityRole="radio"
-                accessibilityLabel={label}
-                accessibilityState={{ checked: selected, disabled }}
-                disabled={disabled}
-                onPress={() => {
-                  tap();
-                  if (!selected) void choose('accent', () => setAccentColor(option));
-                }}
-                style={({ pressed }) => [styles.swatchButton, pressed && styles.pressed]}
-              >
-                <View style={[styles.swatchRing, { borderColor: selected ? swatch : 'transparent' }]}>
-                  <View style={[styles.swatch, { backgroundColor: swatch }]}>
-                    {selected && <Text style={[styles.check, fontStyle('700'), { color: colors.canvas }]}>✓</Text>}
-                  </View>
+          {swatches.map(({ key, label, selected, color: swatch, onPress }) => (
+            <Pressable
+              key={key}
+              accessibilityRole="radio"
+              accessibilityLabel={label}
+              accessibilityState={{ checked: selected, disabled }}
+              disabled={disabled}
+              onPress={onPress}
+              style={({ pressed }) => [styles.swatchButton, pressed && styles.pressed]}
+            >
+              <View style={[styles.swatchRing, { borderColor: selected ? swatch : 'transparent' }]}>
+                <View style={[styles.swatch, { backgroundColor: swatch }]}>
+                  {selected && <Text style={[styles.check, fontStyle('700'), { color: colors.canvas }]}>✓</Text>}
                 </View>
-                <Text style={[styles.swatchLabel, fontStyle('400'), { color: colors.textPrimary }]}>{label}</Text>
-              </Pressable>
-            );
-          })}
+              </View>
+              <Text style={[styles.swatchLabel, fontStyle('400'), { color: colors.textPrimary }]}>{label}</Text>
+            </Pressable>
+          ))}
         </View>
-        {saveError === 'accent' && <SaveError />}
+        {saveFailed && <SaveError />}
       </View>}
     </View>
   );

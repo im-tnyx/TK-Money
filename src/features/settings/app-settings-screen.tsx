@@ -1,65 +1,33 @@
-import { useCallback, useState } from 'react';
-import { useFocusEffect, usePreventRemove, useRouter } from 'expo-router';
+import type { ReactNode } from 'react';
 import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { layout, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
-import { accentColorLabels, appFontLabels, surfaceStyleLabels, themeModeLabels } from './appearance-labels';
-import type { PreferenceGroupName } from './appearance-options';
-import { AppearanceSheet } from './appearance-sheet';
 import { FontStatusNotice } from './font-status-notice';
 import { SettingsScaffold } from './settings-scaffold';
-import { settingsBackAction } from './settings-navigation';
+import type { useAppSettings } from './use-app-settings';
 
-export function AppSettingsScreen() {
-  const router = useRouter();
-  const { accentColor, colors, isReady, isSaving, mode, resolvedSurfaceStyle, surfaceStyle, font, fontStyle } = useAppTheme();
+type AppSettingsScreenProps = ReturnType<typeof useAppSettings>['screenProps'] & { overlay: ReactNode };
+
+export function AppSettingsScreen({
+  isReady, isSaving, activeGroup, appearanceCards,
+  hapticsOn, hapticsReady, hapticsSaving, hapticValue, hapticReadError, hapticSaveError,
+  goBack, openGroup, toggleHaptics, retryHapticRead, overlay,
+}: AppSettingsScreenProps) {
+  const { colors, fontStyle, resolvedSurfaceStyle } = useAppTheme();
   const glass = resolvedSurfaceStyle === 'glass';
-  const [activeGroup, setActiveGroup] = useState<PreferenceGroupName | null>(null);
-  const [hapticSaveError, setHapticSaveError] = useState(false);
-  const {
-    enabled: hapticsEnabled, isReady: hapticsReady, isSaving: hapticsSaving,
-    hasReadError: hapticReadError, retryRead: retryHapticRead,
-    setEnabled: setHapticsEnabled, tap,
-  } = useHapticFeedback();
-  const hapticsOn = hapticsReady && hapticsEnabled;
-  const hapticValue = hapticReadError ? 'Unavailable' : hapticsReady ? (hapticsEnabled ? 'On' : 'Off') : 'Loading…';
-
-  function toggleHaptics() {
-    setHapticSaveError(false);
-    void setHapticsEnabled(!hapticsEnabled).catch(() => setHapticSaveError(true));
-  }
-
-  usePreventRemove(activeGroup !== null, () => {
-    if (settingsBackAction(activeGroup, isSaving) === 'dismiss') setActiveGroup(null);
-  });
-  useFocusEffect(useCallback(() => () => setActiveGroup(null), []));
-
-  function goBack() {
-    const action = settingsBackAction(activeGroup, isSaving);
-    if (action === 'dismiss') setActiveGroup(null);
-    if (action === 'navigate') router.back();
-  }
-
-  const options: { group: PreferenceGroupName; title: string; value: string }[] = [
-    { group: 'theme', title: 'Theme', value: themeModeLabels[mode] },
-    { group: 'surface', title: 'Surface style', value: surfaceStyleLabels[surfaceStyle] },
-    { group: 'accent', title: 'Accent color', value: accentColorLabels[accentColor] },
-    { group: 'font', title: 'Font', value: appFontLabels[font] },
-  ];
 
   return (
     <SettingsScaffold
       title="App settings"
       onBack={goBack}
-      overlay={<AppearanceSheet group={activeGroup} onClose={() => setActiveGroup(null)} />}
+      overlay={overlay}
     >
       <Text accessibilityRole="header" style={[styles.heading, fontStyle('700'), { color: colors.textSecondary }]}>
         Appearance
       </Text>
-      {[options.slice(0, 2), options.slice(2)].map((cardOptions, cardIndex) => (
+      {appearanceCards.map((cardOptions, cardIndex) => (
         <View key={cardIndex} style={styles.card}>
           <SurfaceBackground />
           {cardOptions.map(({ group, title, value }, index) => (
@@ -71,7 +39,7 @@ export function AppSettingsScreen() {
                 accessibilityHint={`Opens ${title.toLowerCase()} options`}
                 accessibilityState={{ disabled: !isReady || isSaving, expanded: activeGroup === group }}
                 disabled={!isReady || isSaving}
-                onPress={() => { tap(); setActiveGroup(group); }}
+                onPress={() => openGroup(group)}
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}
               >
                 <Text style={[styles.label, fontStyle('600'), { color: colors.textPrimary }]}>{title}</Text>
@@ -108,7 +76,7 @@ export function AppSettingsScreen() {
         </Pressable>
       </View>
       {hapticReadError && (
-        <Pressable accessibilityRole="button" accessibilityLabel="Couldn’t load haptic feedback. Tap to retry." accessibilityLiveRegion="polite" onPress={() => { void retryHapticRead(); }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Couldn’t load haptic feedback. Tap to retry." accessibilityLiveRegion="polite" onPress={retryHapticRead}>
           <Text style={[styles.feedback, fontStyle('400'), { color: colors.textPrimary }]}>
             Couldn’t load haptic feedback. Tap to retry.
           </Text>

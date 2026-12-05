@@ -8,6 +8,19 @@ The More Stack uses the existing Reduce Motion adapter to suppress its route tra
 
 The current foundation persists only non-sensitive appearance preferences in AsyncStorage. It stores no financial records. **More → App settings → Appearance** exposes System, Light, and Dark themes alongside Solid and Liquid surfaces, accent colors, and System/Inter/Manrope fonts. Interaction retains the saved Haptic feedback control. In Liquid mode, each focused More or App settings route owns its scrolling backdrop target; a route clears only its own target on blur. Both routes keep top and bottom scroll padding so content stays reachable. Standard screen and bottom-sheet content use the shared 16 dp horizontal gutter inside device safe areas, and card rows use a separate 16 dp internal inset. The TopBar action inset aliases the screen token. Future content screens must follow the [horizontal layout contract](../../src/shared/theme/README.md#horizontal-layout-contract); full-width surfaces and center-only startup views remain edge-to-edge. The theme resolves semantic colors centrally and uses the matching status-bar foreground. The native splash has matching light and dark backgrounds. Expo Go renders the in-app Tanik splash before Transactions. See [theme guidance](../../src/shared/theme/README.md).
 
+## Dumb screen contract
+
+Feature screens are presentation-only. Expo Router route modules compose screens with their feature controller hooks; reusable stateful UI may use a dedicated presentation hook. Apply the following boundary to new and modified features.
+
+- Screen/view components render props, semantic theme tokens, styles, accessibility state and callbacks. Render-only conditionals, lists, theme reads and local geometry are allowed. Do not implement business decisions, asynchronous writes, navigation policy, timers, effects, storage access or error recovery in screens.
+- Feature controller hooks (`use-*.ts`) own state, lifecycle, navigation actions, view-model derivation, orchestration and error handling. Keep native interaction details in the relevant platform or UI lifecycle adapter. Route composition does not implement workflows.
+- Pure rules live in testable TypeScript modules. Finance rules belong in `src/domain/`; persistence belongs behind `src/data/`; shared providers own app-wide preference state. Controllers call these existing interfaces rather than duplicating them.
+- Do not create speculative layers or empty folders for simple render-only screens. Use a controller when there is real orchestration. Keep screen styling aligned with the [theme layout contract](../../src/shared/theme/README.md#horizontal-layout-contract).
+
+The current settings feature is the reference: `MoreRoute` composes `MoreScreen` with `useMoreScreen`; `AppSettingsRoute` composes `AppSettingsScreen` and `AppearanceSheet` with `useAppSettings`. `AppearanceOptionsContainer` supplies the option view model from `useAppearanceOptions`. `settings-navigation.ts` and `appearance-selection.ts` own pure interaction rules; `use-settings-scaffold.ts` owns elastic scrolling and backdrop lifecycle; `use-font-status-notice.ts` owns retry presentation state. Startup orchestration lives in `features/splash/use-launch.ts`. Theme, platform and data contracts are unchanged.
+
+Add pure behavior tests for new rules and keep the focused screen-boundary regression test in `tests/preview/dumb-screen-boundary.test.mjs` aligned when adding feature screens. This check guards common source-level violations; it does not replace design review or runtime tests. See [feature guidance](../../src/features/README.md).
+
 ## Approved folder plan
 
 `Now` means the module exists on the Expo foundation branch. Later entries are destinations for their named milestone, not empty directories to create in advance.

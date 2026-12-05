@@ -1,34 +1,26 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { resolveSheetHorizontalPadding, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
-import { AppearanceOptions, type PreferenceGroupName } from './appearance-options';
+import { AppearanceOptionsContainer } from './appearance-options-container';
+import type { useAppSettings } from './use-app-settings';
 
-export function AppearanceSheet({ group, onClose }: {
-  group: PreferenceGroupName | null;
-  onClose: () => void;
-}) {
-  const { colors, isSaving, resolvedSurfaceStyle, fontStyle } = useAppTheme();
+export function AppearanceSheet({ group, isSaving, onDismiss, onPressDismiss }: ReturnType<typeof useAppSettings>['sheetProps']) {
+  const { colors, resolvedSurfaceStyle, fontStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
-  const { tap } = useHapticFeedback();
   const glass = resolvedSurfaceStyle === 'glass';
   const title = group === 'theme' ? 'Theme' : group === 'surface' ? 'Surface style' : group === 'font' ? 'Font' : 'Accent color';
-
-  function dismiss() {
-    if (!isSaving) onClose();
-  }
 
   return (
     <Modal
       visible={group !== null}
       transparent
       animationType={reduceMotion ? 'none' : 'fade'}
-      onRequestClose={dismiss}
+      onRequestClose={onDismiss}
       statusBarTranslucent
       navigationBarTranslucent
     >
@@ -38,12 +30,12 @@ export function AppearanceSheet({ group, onClose }: {
           accessibilityLabel="Close appearance options"
           accessibilityState={{ disabled: isSaving }}
           disabled={isSaving}
-          onPress={() => { tap(); dismiss(); }}
+          onPress={onPressDismiss}
           style={StyleSheet.absoluteFill}
         />
         <View
           accessibilityViewIsModal
-          onAccessibilityEscape={dismiss}
+          onAccessibilityEscape={onDismiss}
           style={[
             styles.sheet,
             { backgroundColor: glass ? 'transparent' : colors.canvas,
@@ -61,14 +53,14 @@ export function AppearanceSheet({ group, onClose }: {
               accessibilityRole="button"
               accessibilityState={{ disabled: isSaving }}
               disabled={isSaving}
-              onPress={() => { tap(); dismiss(); }}
+              onPress={onPressDismiss}
               style={({ pressed }) => [styles.done, pressed && styles.pressed]}
             >
               <Text style={[styles.doneLabel, fontStyle('600'), { color: colors.accent }]}>Done</Text>
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.content} bounces={false}>
-            {group && <AppearanceOptions key={group} group={group} />}
+            {group && <AppearanceOptionsContainer key={group} group={group} />}
           </ScrollView>
         </View>
       </View>

@@ -1,22 +1,14 @@
-import { useCallback, useRef } from 'react';
-import { useFocusEffect, useRouter } from 'expo-router';
 import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { layout, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { SettingsIcon } from '../../shared/ui/settings-icon';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { SettingsScaffold } from './settings-scaffold';
-import { createSettingsNavigationGate } from './settings-navigation';
+import type { useMoreScreen } from './use-more-screen';
 
-export function MoreScreen() {
-  const router = useRouter();
+export function MoreScreen({ onOpenSettings }: ReturnType<typeof useMoreScreen>) {
   const { colors, fontStyle } = useAppTheme();
-  const { tap } = useHapticFeedback();
-  const navigationGate = useRef(createSettingsNavigationGate());
-
-  useFocusEffect(useCallback(() => { navigationGate.current.reset(); }, []));
 
   return (
     <SettingsScaffold title="More">
@@ -26,7 +18,7 @@ export function MoreScreen() {
           accessibilityRole="button"
           accessibilityLabel="App settings"
           accessibilityHint="Opens application settings"
-          onPress={() => { navigationGate.current.open(() => router.push('/(tabs)/more/settings'), tap); }}
+          onPress={onOpenSettings}
           style={({ pressed }) => [styles.row, pressed && styles.pressed]}
         >
           <SettingsIcon color={colors.textPrimary} />

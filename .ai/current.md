@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6: 20 dp Back icon, 1 dp optical offset trial, shared 16 dp horizontal layout contract; AGENTS.md restored to main; final-head CI, independent review and device acceptance pending |
+| Status | PR #6: dumb-screen/controller separation, shared 16 dp layout, 20 dp Back icon and optical offset trial; final-head CI, independent review and device acceptance pending |
 | Active Task | [App settings navigation](tasks/2026-12-05-app-settings-navigation.md) |
-| Next action | Verify final-head checks and compare More, App settings and all appearance sheets on Android/iPhone, including safe areas and Back alignment; obtain independent re-review and separate merge authorization |
+| Next action | Verify final-head TypeScript, theme and boundary tests, mobile exports and attribution checks; compare unchanged settings, sheet, launch and navigation behavior on Android/iPhone; obtain independent re-review and separate merge authorization |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). The owner clarified the earlier launch result concerned iPhone Expo Go; native APK/IPA installed-app acceptance remains unverified.
 

@@ -1,4 +1,4 @@
-import type { PreferenceGroupName } from './appearance-options';
+import type { PreferenceGroupName } from './settings-types';
 
 export function createSettingsNavigationGate() {
   let pending = false;
