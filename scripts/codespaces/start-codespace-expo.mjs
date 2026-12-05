@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
-import { constants, closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, closeSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +21,7 @@ const CONFIGURED_EXPO_OWNER = JSON.parse(readFileSync(join(ROOT, 'config/expo-pr
 const STATE = join(homedir(), '.cache', 'tk-money-expo-preview');
 const PID_FILE = join(STATE, 'metro.json');
 const DEPENDENCY_MARKER = join(STATE, 'preview-dependency-manifests.sha256');
+export const ACTIVE_REFRESH_PENDING_FILE = 'active-refresh-pending.json';
 const LOG_FILE = join(STATE, 'metro.log');
 const PORT = 8081;
 const START_TIMEOUT_MS = 180_000;
@@ -180,14 +181,70 @@ function dependencyStamp(revision) {
   return createHash('sha256').update(process.version).update('\0').update(manifests).digest('hex');
 }
 
-function dependenciesMatch(revision) {
-  try {
-    return existsSync(join(ROOT, 'node_modules/.package-lock.json')) &&
-      readFileSync(DEPENDENCY_MARKER, 'utf8').trim() === dependencyStamp(revision);
-  } catch (error) {
-    if (error.code === 'ENOENT') return false;
-    throw error;
+// The running-only observer publishes a durable checkpoint before its Git
+// mutation. A lifecycle entrypoint must not boot Metro on an interrupted tree.
+export function requireNoInterruptedRefresh(state = STATE) {
+  if (lstatSync(join(state, ACTIVE_REFRESH_PENDING_FILE), { throwIfNoEntry: false })) {
+    throw Error('ACTIVE_INTERRUPTED_REFRESH');
   }
+}
+
+export function syncStateDirectory(state) {
+  const fd = openSync(state, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
+  try { fsyncSync(fd); } finally { closeSync(fd); }
+}
+
+const INCOMPLETE_DEPENDENCIES = 'INCOMPLETE';
+
+function readDependencyStamp(marker) {
+  const initial = lstatSync(marker, { throwIfNoEntry: false });
+  if (!initial) return null;
+  const safe = stat => stat.isFile() && stat.uid === process.getuid() &&
+    !(stat.mode & 0o077) && stat.nlink === 1 && stat.size <= 128;
+  if (!safe(initial)) throw Error('DEPENDENCY_STAMP_UNSAFE');
+  const fd = openSync(marker, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const stat = fstatSync(fd);
+    if (!safe(stat) || stat.dev !== initial.dev || stat.ino !== initial.ino) throw Error('DEPENDENCY_STAMP_UNSAFE');
+    const value = readFileSync(fd, 'utf8').trim();
+    if (value !== INCOMPLETE_DEPENDENCIES && !/^[0-9a-f]{64}$/.test(value)) throw Error('DEPENDENCY_STAMP_INVALID');
+    return value;
+  } finally { closeSync(fd); }
+}
+
+function writeDependencyStamp(marker, value) {
+  readDependencyStamp(marker);
+  const pending = marker + '.' + randomUUID() + '.tmp';
+  try {
+    writeFileSync(pending, value + '\n', { flag: 'wx', mode: 0o600, flush: true });
+    renameSync(pending, marker);
+    syncStateDirectory(dirname(marker));
+  } finally { rmSync(pending, { force: true }); }
+}
+
+export function requireCompleteDependencies(marker = DEPENDENCY_MARKER) {
+  if (readDependencyStamp(marker) === INCOMPLETE_DEPENDENCIES) {
+    throw Error('DEPENDENCY_INSTALL_INCOMPLETE: Run the authorized preview sync to reinstall locked dependencies.');
+  }
+}
+
+// Invalidate the success stamp durably BEFORE npm can change node_modules.
+// Retain an explicit incomplete state on failure or hard service interruption,
+// even after an interrupted-source checkpoint has been cleared.
+export function installLockedDependencies(marker, stamp, root = ROOT, run = spawnSync) {
+  if (!/^[0-9a-f]{64}$/.test(stamp)) throw Error('DEPENDENCY_STAMP_INVALID');
+  writeDependencyStamp(marker, INCOMPLETE_DEPENDENCIES);
+  const install = run('npm', ['ci', '--no-audit', '--no-fund'], {
+    cwd: root, stdio: 'inherit', timeout: INSTALL_TIMEOUT_MS, env: previewProcessEnvironment(),
+  });
+  if (install.error?.code === 'ETIMEDOUT') throw Error('DEPENDENCY_TIMEOUT: Locked dependency installation exceeded 10 minutes; retry after checking the install.');
+  if (install.status !== 0 || install.error) throw Error('Unable to install locked preview dependencies.');
+  writeDependencyStamp(marker, stamp);
+}
+
+function dependenciesMatch(revision) {
+  return existsSync(join(ROOT, 'node_modules/.package-lock.json')) &&
+    readDependencyStamp(DEPENDENCY_MARKER) === dependencyStamp(revision);
 }
 
 export function requireSyncSnapshot(expected, actual, status) {
@@ -630,6 +687,11 @@ async function startManaged(fingerprint, manual = false, preferredPort = PORT) {
 }
 
 export async function syncSelected(before, target, manual = false, activeOnly = false) {
+  if (activeOnly) {
+    if (!lstatSync(join(STATE, ACTIVE_REFRESH_PENDING_FILE), { throwIfNoEntry: false })) {
+      throw Error('ACTIVE_REFRESH_CHECKPOINT_REQUIRED');
+    }
+  } else requireNoInterruptedRefresh();
   if (!/^[0-9a-f]{40}$/.test(target) || gitOutput(ROOT, 'FETCH_HEAD', 'rev-parse', 'FETCH_HEAD^{commit}').trim() !== target) {
     throw Error('Prepared bundle commit no longer matches the selected revision.');
   }
@@ -660,12 +722,7 @@ export async function syncSelected(before, target, manual = false, activeOnly = 
     switchPreviewCheckout(ROOT, target, streamed || !branch);
   }
   if (!dependenciesReady) {
-    const install = spawnSync('npm', ['ci', '--no-audit', '--no-fund'], {
-      cwd: ROOT, stdio: 'inherit', timeout: INSTALL_TIMEOUT_MS, env: previewProcessEnvironment(),
-    });
-    if (install.error?.code === 'ETIMEDOUT') throw Error('DEPENDENCY_TIMEOUT: Locked dependency installation exceeded 10 minutes; retry after checking the install.');
-    if (install.status !== 0 || install.error) throw Error('Unable to install locked preview dependencies.');
-    writeFileSync(DEPENDENCY_MARKER, dependencyStamp(target) + '\n', { mode: 0o600 });
+    installLockedDependencies(DEPENDENCY_MARKER, dependencyStamp(target));
   }
   requireSyncSnapshot(target, gitOutput(ROOT, 'HEAD', 'rev-parse', 'HEAD').trim(),
     gitOutput(ROOT, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
@@ -707,6 +764,10 @@ async function main() {
     throw new Error('Usage: node scripts/codespaces/start-codespace-expo.mjs [--start|--status|--restart|--stop|--check-account|--preflight]');
   }
   await withLock(async () => {
+    if (!flags.some(flag => ['--stop', '--check-account', '--preflight'].includes(flag))) {
+      requireNoInterruptedRefresh();
+      requireCompleteDependencies();
+    }
     const current = await checkedManagedRecord(flags.includes('--restart') || flags.includes('--stop'));
     const listening = current && await verifyListener(current);
     if (flags.includes('--preflight')) {

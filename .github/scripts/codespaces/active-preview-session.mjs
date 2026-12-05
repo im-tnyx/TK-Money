@@ -6,11 +6,12 @@ import { once } from 'node:events';
 import { constants, closeSync, fstatSync, ftruncateSync, lstatSync, mkdtempSync,
   openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { TextDecoder } from 'node:util';
 import { currentBootId, processStat, requirePreviewListener } from './preflight-pr-codespaces-preview.mjs';
-import { requireGitLfs, syncSelected, withStartupLock } from '../../../scripts/codespaces/start-codespace-expo.mjs';
+import { ACTIVE_REFRESH_PENDING_FILE, requireGitLfs, requireNoInterruptedRefresh,
+  syncSelected, syncStateDirectory, withStartupLock } from '../../../scripts/codespaces/start-codespace-expo.mjs';
 import { selectOwnerPreview } from './authorize-codespaces-preview.mjs';
 import { verifyServedSource } from './verify-codespace-served-source.mjs';
 import { checkLiveSourceTree } from './verify-preview-source-tree.mjs';
@@ -20,6 +21,7 @@ const REPO = 'im-tnyx/TK-Money';
 const PUBLIC_REMOTE = 'https://github.com/' + REPO;
 const STATE = join(homedir(), '.cache', 'tk-money-expo-preview');
 const RECORD = join(STATE, 'active-preview.json');
+const PENDING = join(STATE, ACTIVE_REFRESH_PENDING_FILE);
 const PROGRAM = join(STATE, 'active-preview-worker.mjs');
 const LOG = join(STATE, 'active-refresh.log');
 const SHA = /^[0-9a-f]{40}$/;
@@ -231,12 +233,12 @@ function bootIdentity() {
   return host + ':' + init;
 }
 
-function exactCheckout(head) {
-  const origin = git(ROOT, ['remote', 'get-url', 'origin']).trim().replace(/\.git$/, '');
+function exactCheckout(head, root = ROOT) {
+  const origin = git(root, ['remote', 'get-url', 'origin']).trim().replace(/\.git$/, '');
   if (![PUBLIC_REMOTE, 'git@github.com:' + REPO, 'ssh://git@github.com/' + REPO].includes(origin) ||
-      git(ROOT, ['rev-parse', 'HEAD']).trim() !== head ||
-      git(ROOT, ['branch', '--show-current']).trim() ||
-      git(ROOT, ['status', '--porcelain=v1', '--untracked-files=normal']) !== '') {
+      git(root, ['rev-parse', 'HEAD']).trim() !== head ||
+      git(root, ['branch', '--show-current']).trim() ||
+      git(root, ['--no-optional-locks', 'status', '--porcelain=v1', '--untracked-files=normal']) !== '') {
     deny('ACTIVE_WORKTREE_DENIED');
   }
 }
@@ -261,7 +263,7 @@ function privateFile(stat, limit = Infinity) {
 }
 
 // All persistent state operations occur under the existing private flock.
-export function readSession(path = RECORD) {
+function readPrivateRecord(path, validate) {
   const initial = lstatSync(path, { throwIfNoEntry: false });
   if (!initial) return null;
   privateFile(initial, 8192);
@@ -271,9 +273,13 @@ export function readSession(path = RECORD) {
     privateFile(stat, 8192);
     if (stat.dev !== initial.dev || stat.ino !== initial.ino) deny('ACTIVE_STATE_CHANGED');
     const value = JSON.parse(readFileSync(fd, 'utf8'));
-    if (!validSession(value)) deny('ACTIVE_STATE_INVALID');
+    if (!validate(value)) deny('ACTIVE_STATE_INVALID');
     return value;
   } finally { closeSync(fd); }
+}
+
+export function readSession(path = RECORD) {
+  return readPrivateRecord(path, validSession);
 }
 
 function writePrivate(path, data) {
@@ -281,14 +287,71 @@ function writePrivate(path, data) {
   if (initial) privateFile(initial);
   const temp = path + '.' + randomUUID();
   try {
-    writeFileSync(temp, data, { mode: 0o600, flag: 'wx' });
+    writeFileSync(temp, data, { mode: 0o600, flag: 'wx', flush: true });
     renameSync(temp, path);
+    syncStateDirectory(dirname(path));
   } finally { rmSync(temp, { force: true }); }
 }
 
 export function writeSession(path, value) {
   if (!validSession(value)) deny('ACTIVE_STATE_INVALID');
   writePrivate(path, JSON.stringify(value) + '\n');
+}
+
+// A service stop cannot join the in-container flock without a transport that
+// may wake the Codespace. Instead, persist a private transaction checkpoint
+// before importing or switching source. Keep it on interruption or uncertain
+// mutation; only a later verified clean recovery may discard it.
+function validPendingRefresh(value) {
+  return Boolean(value && validName(value.name) && positive(value.id) &&
+    UUID.test(value.generation ?? '') && typeof value.boot === 'string' &&
+    /^[0-9a-f-]{36}:[0-9]+$/.test(value.boot) &&
+    validSha(value.before) && validSha(value.target));
+}
+
+export function readPendingRefresh(path = PENDING) {
+  return readPrivateRecord(path, validPendingRefresh);
+}
+
+export function beginPendingRefresh(path, session, selected) {
+  if (readPendingRefresh(path)) deny('ACTIVE_INTERRUPTED_REFRESH');
+  const pending = { name: session.name, id: session.id, generation: session.generation,
+    boot: session.boot, before: session.head, target: selected.head };
+  if (!validPendingRefresh(pending)) deny('ACTIVE_STATE_INVALID');
+  writePrivate(path, JSON.stringify(pending) + '\n');
+  return pending;
+}
+
+export function finishPendingRefresh(path, expected) {
+  const current = readPendingRefresh(path);
+  if (!current || JSON.stringify(current) !== JSON.stringify(expected)) deny('ACTIVE_STATE_CHANGED');
+  rmSync(path);
+  syncStateDirectory(dirname(path));
+}
+
+// Invoked only by trusted manual disarm under the lifecycle lock, after the
+// old generation is revoked. Never reset, force checkout, delete Git locks,
+// signal a process, or guess which dirty files belonged to a stopped worker.
+export function recoverInterruptedRefresh(path, name, id, root = ROOT, boot = bootIdentity()) {
+  const pending = readPendingRefresh(path);
+  if (!pending) return false;
+  if (pending.name !== name || pending.id !== id) deny('ACTIVE_RECOVERY_IDENTITY_DENIED');
+  if (pending.boot === boot) deny('ACTIVE_RECOVERY_REQUIRES_NEW_BOOT');
+  try {
+    for (const entry of ['index.lock', 'HEAD.lock', 'FETCH_HEAD.lock', 'packed-refs.lock',
+      'shallow.lock', 'config.lock', 'MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD',
+      'rebase-merge', 'rebase-apply', 'sequencer', 'BISECT_START']) {
+      const gitPath = git(root, ['rev-parse', '--path-format=absolute', '--git-path', entry]).trim();
+      if (!isAbsolute(gitPath) || lstatSync(gitPath, { throwIfNoEntry: false })) {
+        deny('ACTIVE_RECOVERY_OWNER_REQUIRED');
+      }
+    }
+    const head = git(root, ['rev-parse', 'HEAD']).trim();
+    if (![pending.before, pending.target].includes(head)) deny('ACTIVE_RECOVERY_OWNER_REQUIRED');
+    exactCheckout(head, root);
+  } catch { deny('ACTIVE_RECOVERY_OWNER_REQUIRED'); }
+  finishPendingRefresh(path, pending);
+  return true;
 }
 
 function revoke() {
@@ -327,27 +390,64 @@ export async function refreshActiveRevision(session, ops) {
   }
   const current = await ops.read('pulls/' + session.pr);
   if (!eligibleActivePR(current, session.pr, session.branch)) return { kind: 'revoke' };
-  if (!sameTuple(current, selected)) return { kind: 'retry' };
+  if (!sameTuple(current, selected) || current.changed_files !== captured.changed_files) return { kind: 'retry' };
   await ops.requireLocal(session);
   if (selected.head === session.head) {
+    const latest = await ops.read('pulls/' + session.pr);
+    if (!eligibleActivePR(latest, session.pr, session.branch)) return { kind: 'revoke' };
+    if (!sameTuple(latest, selected) || latest.changed_files !== captured.changed_files) return { kind: 'retry' };
     return { kind: 'updated', session: { ...session, base: selected.base, mergeBase: selected.mergeBase } };
   }
   await ops.sync(session.head, selected.head);
   const metro = await ops.verify(selected, session.platform);
-  return { kind: 'refreshed', session: { ...session, head: selected.head, base: selected.base,
-    mergeBase: selected.mergeBase, metro } };
+  // Local verification is necessary, but does not establish that the PR
+  // remained open/current through a long checkout, install and map probe.
+  const latest = await ops.read('pulls/' + session.pr);
+  if (!eligibleActivePR(latest, session.pr, session.branch)) return { kind: 'revoke' };
+  const verified = { ...session, head: selected.head, base: selected.base,
+    mergeBase: selected.mergeBase, metro };
+  if (!sameTuple(latest, selected)) {
+    // Preserve the exact verified LOCAL checkout as the next cycle's starting
+    // point. Never acknowledge this superseded tuple as a successful refresh.
+    return { kind: 'superseded', session: verified };
+  }
+  if (latest.changed_files !== captured.changed_files) return { kind: 'revoke' };
+  return { kind: 'refreshed', session: verified };
 }
 
 export async function runSessionCycle(generation, identity, io, ops) {
   const session = io.read();
   if (!session || session.generation !== generation || session.workerPid !== identity.pid ||
       session.workerTicks !== identity.ticks || session.boot !== identity.boot) return 'inactive';
-  const result = await refreshActiveRevision(session, ops);
+  let pending, prepared = false, mutationEntered = false;
+  let result;
+  try {
+    result = await refreshActiveRevision(session, {
+      ...ops,
+      prepare: async (active, selected) => {
+        pending = io.begin(active, selected);
+        await ops.prepare(active, selected);
+        prepared = true;
+      },
+      sync: async (...args) => {
+        mutationEntered = true;
+        await ops.sync(...args);
+      },
+    });
+  } catch (error) {
+    // Preserve the bounded metadata retry before checkout mutation if the
+    // import completed. An uncertain import/sync keeps the recovery marker.
+    if (pending && prepared && !mutationEntered) io.finish(pending);
+    throw error;
+  }
   if (result.kind === 'revoke') {
     io.revoke();
+    if (pending) io.finish(pending);
     return 'revoked';
   }
   if (result.session) io.write(result.session);
+  // Persist the local session (or revoke it) before clearing the checkpoint.
+  if (pending) io.finish(pending);
   return result.kind;
 }
 
@@ -390,7 +490,9 @@ export async function runWorker(args) {
   const released = once(process, 'disconnect', { signal: AbortSignal.timeout(20_000) });
   process.send({ generation, ...identity });
   await released;
-  const io = { read: readSession, write: value => writeSession(RECORD, value), revoke };
+  const io = { read: readSession, write: value => writeSession(RECORD, value), revoke,
+    begin: (active, selected) => beginPendingRefresh(PENDING, active, selected),
+    finish: pending => finishPendingRefresh(PENDING, pending) };
   let failures = 0, retryMs = 0;
   for (;;) {
     // Respect server reset/retry-after; do not retry before the deadline.
@@ -401,7 +503,7 @@ export async function runWorker(args) {
       } catch (error) {
         const current = readSession();
         if (!current || current.generation !== generation) return 'inactive';
-        if (error instanceof MetadataReadError && failures + 1 < MAX_READ_FAILURES) {
+        if (!readPendingRefresh() && error instanceof MetadataReadError && failures + 1 < MAX_READ_FAILURES) {
           retryMs = error.retryMs;
           console.error(activeDiagnostic(error));
           return 'read-retry';
@@ -420,6 +522,7 @@ export async function runWorker(args) {
     failures = 0;
     retryMs = 0;
     if (result === 'refreshed') console.log('ACTIVE_REFRESH_PASS: exact selected PR source and platform maps verified.');
+    if (result === 'superseded') console.log('ACTIVE_REFRESH_SUPERSEDED: locally verified source was superseded; next poll reselects the latest PR.');
   }
 }
 
@@ -429,6 +532,7 @@ async function activate(name, id, number, head, base, mergeBase, platform, token
   assertContext(name, id);
   const read = createMetadataReader(token);
   await withStartupLock(STATE, async () => {
+    requireNoInterruptedRefresh();
     revoke();
     exactCheckout(head);
     requireGitLfs(ROOT);
@@ -477,7 +581,12 @@ export async function control(args) {
   const token = takeLocalMetadataToken();
   assertContext(name, id);
   if (mode === 'disarm' && rest.length === 0) {
-    await withStartupLock(STATE, async () => { revoke(); }, 240);
+    await withStartupLock(STATE, async () => {
+      revoke();
+      if (recoverInterruptedRefresh(PENDING, name, id)) {
+        console.log('ACTIVE_INTERRUPTED_REFRESH_RECOVERED: verified clean detached checkout after boot change.');
+      }
+    }, 240);
     console.log('ACTIVE_SESSION_DISARMED');
   } else if (mode === 'activate' && rest.length === 5) await activate(name, id, ...rest, token);
   else deny('ACTIVE_CONTROL_DENIED');
