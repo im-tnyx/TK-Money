@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
-import { surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { resolveSheetHorizontalPadding, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { AppearanceOptions, type PreferenceGroupName } from './appearance-options';
@@ -48,7 +48,7 @@ export function AppearanceSheet({ group, onClose }: {
             styles.sheet,
             { backgroundColor: glass ? 'transparent' : colors.canvas,
               marginTop: insets.top + 16,
-              paddingLeft: Math.max(20, insets.left), paddingRight: Math.max(20, insets.right),
+              ...resolveSheetHorizontalPadding(insets),
               paddingBottom: Math.max(20, insets.bottom) },
           ]}
         >

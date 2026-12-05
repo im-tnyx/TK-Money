@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6 visible 16 dp Back arrow correction passed required checks at `0b6baf7`; owner-requested 20 dp icon and 16 dp settings side padding in progress; device acceptance pending |
+| Status | PR #6: 20 dp Back icon, 1 dp optical offset trial, and shared 16 dp horizontal layout contract; final-head CI, independent review and device acceptance pending |
 | Active Task | [App settings navigation](tasks/2026-12-05-app-settings-navigation.md) |
-| Next action | Validate and publish the 20 dp Back icon and settings padding on the existing branch, verify final-head checks, then await device acceptance, independent re-review and separate merge authorization |
+| Next action | Verify final-head checks and compare More, App settings and all appearance sheets on Android/iPhone, including safe areas and Back alignment; obtain independent re-review and separate merge authorization |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). The owner clarified the earlier launch result concerned iPhone Expo Go; native APK/IPA installed-app acceptance remains unverified.
 

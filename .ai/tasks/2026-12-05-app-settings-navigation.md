@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Final independent reviewer findings resolved on working tree; local validation passed, final-head GitHub checks and native acceptance pending |
+| Status | Shared 16 dp horizontal layout contract and Back optical trial; earlier validation is historical; final-head CI, independent review and native acceptance pending |
 | Objective | Move the existing More preferences to one dedicated App settings screen without changing their behavior |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested the App settings hub on 2026-12-05 and explicitly chose the existing PR #6 branch after confirming that PR #6 remains open. This supersedes the earlier separate-PR and post-merge sequencing for this focused navigation change. |
@@ -10,6 +10,8 @@
 | PR | Existing [PR #6](https://github.com/im-tnyx/TK-Money/pull/6) |
 
 ## Required context
+
+- Current horizontal spacing contract: [shared theme guidance](../../src/shared/theme/README.md#horizontal-layout-contract) and [repository instructions](../../AGENTS.md#shared-layout-contract). Earlier visual values in the follow-up history below are revision-specific.
 
 - [Repository instructions](../../AGENTS.md), [navigation brief](2026-11-29-bottom-navigation-appearance.md), [More appearance brief](2026-12-02-more-appearance-sheets.md), [foundation architecture](../../docs/architecture/FOUNDATION.md), and [theme guidance](../../src/shared/theme/README.md).
 - Preflight: PR #6 was open and unmerged at `615ee4e` with remote main at `bf83ecf`. Local working tree was clean on the existing PR branch. The owner's latest branch choice authorizes this focused addition to PR #6; no merge authorization was given.
@@ -87,3 +89,11 @@ Publish only to the existing PR #6 branch, inspect required checks, then stop fo
 - Owner directly assigned ChatGPT the narrow 1 dp optical alignment trial on existing PR #6, following Codex's published implementation at `11dbf8242e3ce7fb25b247b37a3241867218bec4`. This assignment covers only `src/shared/ui/top-bar.tsx` and this handoff record; broader task ownership remains with Codex. Remote PR head verified open and unmerged; local working tree and unpublished local changes were unavailable in the GitHub-only environment.
 - Shifted only the SVG path 1 dp left in LTR and 1 dp right in RTL. The 36 dp circle, 20 dp viewBox and icon container, 2 dp stroke, existing hairline border, colors, spacing, touch target and navigation behavior are unchanged. This is an optical trial, not a confirmed visual defect fix.
 - Source-level verification confirms a single changed code line, unchanged path dimensions, mirrored RTL coordinates and preserved border. Local typecheck, theme tests, mobile exports and native device preview were not run in this GitHub-only session. Final-head CI, Android/iPhone visual acceptance and independent review remain pending. Next action: owner checks the updated device preview; no merge authorization.
+
+## Shared horizontal layout contract (2026-12-05)
+
+- Owner directly assigned ChatGPT to standardize horizontal spacing and align agent instructions and relevant documentation on existing PR #6. This focused slice follows the published optical trial `4b1ba013a2cfdfd533feb9039d799f40a0f5db27`; broader App settings implementation remains with Codex. The remote PR was verified open and unmerged; local working-tree and unpublished changes were not available to the GitHub-only session.
+- Approved implementation: centralized `layout.screenHorizontalPadding`, `layout.sheetHorizontalPadding` and `layout.cardHorizontalPadding` at 16 dp, backed by one primitive. TopBar side padding aliases the screen role. More/App settings retain 16 dp screen gutters and 16 dp card insets via shared tokens. Bottom-sheet horizontal content padding changes from a 20 dp minimum to 16 dp inside each device safe-area edge, matching the screen contract. Sheet bottom padding, vertical layout, Back geometry/offset, theme, border and preference behavior remain unchanged.
+- Empty Transactions, Stats and Account routes and centered splash/home views do not need artificial layout wrappers; future content screens must follow the new contract. Explicit full-bleed content is a documented exception. No global navigator padding, double gutters, dependency, finance, storage, CI or protection changes.
+- Updated AGENTS, root/shared/theme guidance, foundation architecture, relevant current/historical task summaries and the task template. Earlier 20 dp sheet/screen values remain only as historical evidence. Added focused Node/TypeScript regression tests for shared roles and zero/asymmetric safe-area insets. The source-only preview allowlists exclude AGENTS.md, and PR #6 already includes dependency-manifest changes; do not bypass or widen those guards. Any resulting automated preview restriction requires the existing approved workflow or separate owner-directed sequencing.
+- Validation: inspected exact source changes and token references; checked whitespace and referenced repo paths before publication. Full local typecheck, theme suite, mobile exports and Android/iPhone visual comparison were unavailable in this GitHub-only session; final-head CI and independent review remain pending. Next action: inspect exact-head checks, compare screen and sheet alignment and Back icon on both phones, then await separate merge authorization.

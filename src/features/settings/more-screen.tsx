@@ -4,7 +4,7 @@ import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { layout, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { SettingsIcon } from '../../shared/ui/settings-icon';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { SettingsScaffold } from './settings-scaffold';
@@ -40,7 +40,7 @@ export function MoreScreen() {
 
 const styles = StyleSheet.create({
   card: { borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', columnGap: 12, minHeight: 56, paddingHorizontal: 16, paddingVertical: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', columnGap: 12, minHeight: 56, paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: 14 },
   pressed: { opacity: 0.75 },
   label: { flex: 1, ...typographyTokens.bodyEmphasis },
   chevron: {

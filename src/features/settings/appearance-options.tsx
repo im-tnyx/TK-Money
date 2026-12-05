@@ -7,7 +7,7 @@ import { appFonts } from '../../shared/theme/app-font';
 import { surfaceStyles } from '../../shared/theme/surface-style';
 import { themeModes } from '../../shared/theme/theme-mode';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { resolveThemeColors, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { layout, resolveThemeColors, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { accentColorLabels, appFontLabels, surfaceStyleLabels, themeModeLabels } from './appearance-labels';
 import { FontStatusNotice } from './font-status-notice';
@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     columnGap: 12,
     minHeight: 56,
-    paddingHorizontal: 16,
+    paddingHorizontal: layout.cardHorizontalPadding,
     paddingVertical: 12,
   },
   pressed: { opacity: 0.75 },

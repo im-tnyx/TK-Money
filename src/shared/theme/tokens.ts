@@ -56,11 +56,26 @@ export const bottomNavigation = {
   iconSize: size.dp24,
 } as const;
 
+/** Shared horizontal content gutters; keep edge-to-edge surfaces and safe areas separate. */
+export const layout = {
+  screenHorizontalPadding: size.dp16,
+  sheetHorizontalPadding: size.dp16,
+  cardHorizontalPadding: size.dp16,
+} as const;
+
+/** Sheets keep the same gutter inside each device safe-area edge as screens. */
+export function resolveSheetHorizontalPadding(insets: { left: number; right: number }) {
+  return {
+    paddingLeft: insets.left + layout.sheetHorizontalPadding,
+    paddingRight: insets.right + layout.sheetHorizontalPadding,
+  };
+}
+
 export const topBar = {
   height: size.dp50,
   backButtonSize: 36,
   backIconSize: size.dp20,
-  sidePadding: size.dp16,
+  sidePadding: layout.screenHorizontalPadding,
 } as const;
 
 export const typographyTokens = {

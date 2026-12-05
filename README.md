@@ -45,6 +45,7 @@ Financial records will live on the device so everyday workflows work without an 
 
 - **Ledger-first balances.** Derive balances from recorded entries. Save both sides of a transfer together and keep transfers out of income and expense totals.
 - **Consistent calculations.** Define currency precision and rounding rules in the finance layer. Test loan schedules and payoff estimates with known inputs.
+- **Shared layout.** Standard screen and bottom-sheet content use a 16 dp horizontal gutter inside device safe areas; card content uses a separate 16 dp inset. See the [theme layout contract](src/shared/theme/README.md#horizontal-layout-contract).
 - **Expo Go compatibility.** Choose dependencies supported by the project’s Expo SDK and verify core flows on Android and iOS.
 
 ## Development roadmap

@@ -20,7 +20,7 @@
 - In scope and allowed write paths
 - Out of scope and shared paths owned elsewhere
 - Dependencies and related slice briefs, when applicable
-- Decisions and acceptance criteria
+- Decisions and acceptance criteria (for UI, include shared layout-token use, safe-area handling and any approved full-bleed exceptions)
 
 ## Validation and review
 

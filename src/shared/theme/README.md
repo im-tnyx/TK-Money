@@ -2,6 +2,21 @@
 
 `src/shared/theme/` owns the appearance contract. **Theme** offers System, Light, and Dark. System follows the operating-system appearance and falls back to Light if no scheme is available. **Surface style** offers Solid and Liquid in the current preview (Liquid retains the saved `glass` preference). **Accent color** offers Green, Blue, Violet, Teal, and Red. **Font** offers System, Inter, and Manrope. Each preference uses a separate AsyncStorage key through `src/data/preferences/theme-preference.ts`. Missing or unreadable values use System theme, Solid, Green, and System font.
 
+## Horizontal layout contract
+
+[`tokens.ts`](tokens.ts) owns the shared `layout` roles, all backed by `size.dp16` in `primitives.ts`:
+
+| Role | Value | Use |
+| --- | --- | --- |
+| `layout.screenHorizontalPadding` | 16 dp | Standard screen content, once inside the horizontal device safe area |
+| `layout.sheetHorizontalPadding` | 16 dp | Bottom-sheet content, inside each device safe-area edge |
+| `layout.cardHorizontalPadding` | 16 dp | Internal card/selection-row padding and matching separators |
+| `topBar.sidePadding` | 16 dp | Aliases the screen role; aligns the Back circle with screen content |
+
+More and App settings use the shared SettingsScaffold, which applies the screen role after the SafeAreaView handles the left/right insets. Appearance sheets use `resolveSheetHorizontalPadding(insets)` to add the sheet gutter to each horizontal safe-area inset (16 dp on a device with zero horizontal insets). Card padding is an internal inset, not another screen gutter. Retain the local 4 dp section-heading inset, existing vertical spacing and shape/border tokens. Do not apply screen padding to the root navigator, full-width surfaces or bars. Center-only splash/home and empty tabs have no edge-aligned content; future Transactions, Stats, Account and other content screens must use the shared screen role. Explicit full-bleed exceptions require documented owner approval.
+
+Use the semantic roles directly in new and modified screens, sheets and cards rather than copying 16 dp literals. Keep the regression tests in `tests/theme/layout-tokens.test.ts` aligned with the approved contract. See [repository instructions](../../../AGENTS.md#shared-layout-contract).
+
 ## Use in UI
 
 Wrap routes once with `ThemeProvider` in `src/app/_layout.tsx`. Feature components read `useAppTheme()` for resolved colors, saved appearance selections, `fontStyle(weight)`, `isReady`, and `isSaving`. `setMode`, `setSurfaceStyle`, `setAccentColor`, and `setFont` apply their selections after storage succeeds and propagate write errors to the caller. More opens App settings in its nested Stack. App settings keeps two Appearance cards and one Interaction card; each appearance row opens its existing bottom sheet and disables selection during load or save. Sheets keep failed saves visible for retry and respect Reduce Motion. Use `colors.accent` for interaction highlights.
@@ -14,7 +29,7 @@ System remains the default and loads no custom font assets. After preference hyd
 
 The locked packages are `@expo-google-fonts/inter@0.4.2` and `@expo-google-fonts/manrope@0.4.3`, each with its own OFL 1.1 notice. Exact copies are retained in `font-license-notices.ts` and referenced from the app bundle. The Manrope package is the Google Fonts version. Expo SDK 58's font loader can register variable faces, but its Android API below 29 behavior and iOS weight metadata still require native Expo Go comparison for this app; static faces remain in use. To add another font in a later approved scope, update the local asset map, weight mapping and labels while preserving its license notice.
 
-Use semantic roles such as `colors.canvas` and `colors.textPrimary`. Following the Tio-Money theme structure, `palette.ts` contains physical colors, `primitives.ts` contains physical dimensions, and `tokens.ts` maps those values to current semantic color and typography roles. `theme-mode.ts` handles mode resolution, while `theme-provider.tsx` supplies the resolved roles to UI. The dark palette uses a charcoal canvas and cool-white text, following the supplied GitHub screenshot as a color reference. Screens and reusable components should consume resolved roles instead of repeating color values or branching on theme mode. `src/platform/system-status-bar.tsx` resolves foreground style from the active theme.
+Use semantic roles such as `colors.canvas` and `colors.textPrimary`. Following the Tio-Money theme structure, `palette.ts` contains physical colors, `primitives.ts` contains physical dimensions, and `tokens.ts` maps those values to current semantic color, typography, and layout roles. `theme-mode.ts` handles mode resolution, while `theme-provider.tsx` supplies the resolved roles to UI. The dark palette uses a charcoal canvas and cool-white text, following the supplied GitHub screenshot as a color reference. Screens and reusable components should consume resolved roles instead of repeating color values or branching on theme mode. `src/platform/system-status-bar.tsx` resolves foreground style from the active theme.
 
 The startup route displays Tanik while saved preferences load, then replaces itself with Transactions after its brief launch interval and a settled font result. Expo Go renders this in-app splash. Native builds also use the light and dark splash backgrounds in `app.json`. The top and bottom bars get their 50 dp content heights from `topBar.height` and `bottomNavigation.height`. Each bar adds its device safe-area inset and draws a themed separator on its content-facing edge.
 

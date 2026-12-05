@@ -4,7 +4,7 @@ import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { layout, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { accentColorLabels, appFontLabels, surfaceStyleLabels, themeModeLabels } from './appearance-labels';
 import type { PreferenceGroupName } from './appearance-options';
@@ -128,8 +128,8 @@ export function AppSettingsScreen() {
 const styles = StyleSheet.create({
   card: { borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
   heading: { ...typographyTokens.sectionHeading, paddingHorizontal: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', columnGap: 12, minHeight: 56, paddingHorizontal: 16, paddingVertical: 14 },
-  separator: { height: StyleSheet.hairlineWidth, marginHorizontal: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', columnGap: 12, minHeight: 56, paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: 14 },
+  separator: { height: StyleSheet.hairlineWidth, marginHorizontal: layout.cardHorizontalPadding },
   pressed: { opacity: 0.75 },
   label: { flex: 1, ...typographyTokens.bodyEmphasis },
   value: { flexShrink: 1, ...typographyTokens.secondary },
