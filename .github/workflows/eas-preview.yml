@@ -95,7 +95,7 @@ jobs:
     timeout-minutes: 25
     outputs:
       ota_artifact_id: ${{ steps.upload.outputs.artifact-id }}
-      draft_runtimes: ${{ steps.source.outputs.fingerprints }}
+      ota_runtimes: ${{ steps.source.outputs.fingerprints }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -128,10 +128,8 @@ jobs:
         run: |
           set -euo pipefail
           npm ci --ignore-scripts --no-audit --no-fund
-          if [[ "$OPERATION" == publish_draft_update ]]; then
-            fingerprints="$(node "$GITHUB_WORKSPACE/.github/scripts/eas/draft-eas-update.mjs" resolve-runtime "$PLATFORM")"
-            printf 'fingerprints=%s\n' "$fingerprints" >> "$GITHUB_OUTPUT"
-          fi
+          fingerprints="$(node "$GITHUB_WORKSPACE/.github/scripts/eas/draft-eas-update.mjs" resolve-runtime "$PLATFORM")"
+          printf 'fingerprints=%s\n' "$fingerprints" >> "$GITHUB_OUTPUT"
           ./node_modules/.bin/expo export --platform "$PLATFORM" --output-dir "$RUNNER_TEMP/ota"
           if [[ "$OPERATION" == publish_draft_update ]]; then
             node "$GITHUB_WORKSPACE/.github/scripts/eas/draft-eas-update.mjs" bundle "$RUNNER_TEMP/ota" "$PLATFORM"
@@ -169,22 +167,29 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
+      - name: Install and signature-verify the locked EAS CLI without credentials
+        id: verified_cli
+        run: bash .github/scripts/eas/install-verified-eas-cli.sh
       - name: Verify selected source and install locked tooling without Expo token
         env:
+          NPM_CONFIG_CACHE: ${{ steps.verified_cli.outputs.app_cache }}
           GH_TOKEN: ${{ github.token }}
           EXPECTED_HEAD: ${{ needs.select.outputs.head }}
           EXPECTED_BASE: ${{ needs.select.outputs.base }}
         run: |
           set -euo pipefail
           node .github/scripts/eas/select-eas-preview.mjs
-          npm ci --prefix .github/preview-eas-cli --ignore-scripts --no-audit --no-fund
           gh auth setup-git
           git fetch --no-tags origin "$EXPECTED_HEAD" "$EXPECTED_BASE"
           test "$(git rev-parse FETCH_HEAD^{commit})" = "$EXPECTED_HEAD"
           git -c core.hooksPath=/dev/null worktree add --detach "$RUNNER_TEMP/source" "$EXPECTED_HEAD"
           cd "$RUNNER_TEMP/source"
           node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview-scope.mjs" "$EXPECTED_BASE" "$EXPECTED_HEAD"
-          npm ci --ignore-scripts --no-audit --no-fund
+          [[ "$NPM_CONFIG_CACHE" == "${RUNNER_TEMP:?}"/tk-eas-app-cache.???????? ]]
+          [[ -d "$NPM_CONFIG_CACHE" && ! -L "$NPM_CONFIG_CACHE" && -O "$NPM_CONFIG_CACHE" ]]
+          test "$(stat -c '%a' -- "$NPM_CONFIG_CACHE")" = 700
+          test "$(npm config get cache)" = "$NPM_CONFIG_CACHE"
+          npm ci --ignore-scripts --no-audit --no-fund --cache "$NPM_CONFIG_CACHE" --registry=https://registry.npmjs.org
       - name: Download only this run's prepared OTA
         if: inputs.operation != 'build_preview'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -194,13 +199,24 @@ jobs:
           path: ${{ runner.temp }}/ota
       - name: Revalidate immediately before publication
         env:
+          NPM_CONFIG_CACHE: ${{ steps.verified_cli.outputs.app_cache }}
+          EAS_CLI_ROOT: ${{ steps.verified_cli.outputs.cli_root }}
+          DRAFT_RUNTIME_FINGERPRINTS: ${{ needs.prepare.outputs.ota_runtimes }}
           GH_TOKEN: ${{ github.token }}
           EXPECTED_HEAD: ${{ needs.select.outputs.head }}
           EXPECTED_BASE: ${{ needs.select.outputs.base }}
         run: |
+          set -euo pipefail
           node .github/scripts/eas/select-eas-preview.mjs
+          [[ "$NPM_CONFIG_CACHE" == "${RUNNER_TEMP:?}"/tk-eas-app-cache.???????? && "$EAS_CLI_ROOT" == "${RUNNER_TEMP:?}"/tk-eas-cli.???????? ]]
+          for dir in "$NPM_CONFIG_CACHE" "$EAS_CLI_ROOT"; do
+            [[ -d "$dir" && ! -L "$dir" && -O "$dir" ]]
+            test "$(stat -c '%a' -- "$dir")" = 700
+          done
+          test -x "$EAS_CLI_ROOT/node_modules/.bin/eas"
           if [[ "$OPERATION" != build_preview ]]; then
             node .github/scripts/eas/verify-eas-preview.mjs bundle "$RUNNER_TEMP/ota" "$PLATFORM"
+            node .github/scripts/eas/draft-eas-update.mjs verify-runtime "$PLATFORM"
           fi
           if [[ "$OPERATION" == publish_draft_update ]]; then
             node .github/scripts/eas/draft-eas-update.mjs bundle "$RUNNER_TEMP/ota" "$PLATFORM"
@@ -209,18 +225,24 @@ jobs:
           node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview-scope.mjs" "$EXPECTED_BASE" "$EXPECTED_HEAD"
       - name: Publish preview OTA or queue an internal build
         env:
+          EAS_CLI_ROOT: ${{ steps.verified_cli.outputs.cli_root }}
+          NPM_CONFIG_CACHE: ${{ steps.verified_cli.outputs.app_cache }}
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           GH_TOKEN: ${{ github.token }}
           EXPECTED_HEAD: ${{ needs.select.outputs.head }}
           EXPECTED_BASE: ${{ needs.select.outputs.base }}
-          DRAFT_RUNTIME_FINGERPRINTS: ${{ needs.prepare.outputs.draft_runtimes }}
+          DRAFT_RUNTIME_FINGERPRINTS: ${{ needs.prepare.outputs.ota_runtimes }}
         run: |
           set -euo pipefail
           [[ -n "$EXPO_TOKEN" ]]
-          eas="$GITHUB_WORKSPACE/.github/preview-eas-cli/node_modules/.bin/eas"
+          eas="$EAS_CLI_ROOT/node_modules/.bin/eas"
           selector="$GITHUB_WORKSPACE/.github/scripts/eas/select-eas-preview.mjs"
           helper="$GITHUB_WORKSPACE/.github/scripts/eas/draft-eas-update.mjs"
           cd "$RUNNER_TEMP/source"
+          [[ "$NPM_CONFIG_CACHE" == "${RUNNER_TEMP:?}"/tk-eas-app-cache.???????? && "$EAS_CLI_ROOT" == "${RUNNER_TEMP:?}"/tk-eas-cli.???????? ]]
+          test "$(npm config get cache)" = "$NPM_CONFIG_CACHE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain=v1 --untracked-files=normal)"
           if [[ "$OPERATION" == publish_draft_update ]]; then
             branch="$(env -u EXPO_TOKEN -u GH_TOKEN node "$helper" branch "$PR_NUMBER")"
             env -u GH_TOKEN node "$helper" isolation "$eas" "$branch" before
@@ -245,10 +267,28 @@ jobs:
           if [[ "$OPERATION" != build_preview ]]; then
             test -s "$RUNNER_TEMP/ota/metadata.json"
             env -u GH_TOKEN node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview.mjs" channels "$eas"
+            env -u EXPO_TOKEN node "$selector"
+            output="$RUNNER_TEMP/tanik-ready-update.json"
+            publish_status=0
             env -u GH_TOKEN "$eas" update --branch tk-preview --environment preview --platform "$PLATFORM" \
-              --skip-bundler --input-dir "$RUNNER_TEMP/ota" --non-interactive \
-              --message "Tanik PR #$PR_NUMBER (${{ needs.select.outputs.head }})"
+              --skip-bundler --input-dir "$RUNNER_TEMP/ota" --non-interactive --json \
+              --message "Tanik PR #$PR_NUMBER ($EXPECTED_HEAD)" > "$output" \
+              2> "$RUNNER_TEMP/tanik-ready-update-errors.log" || publish_status=$?
+            post_status=0
+            env -u GH_TOKEN node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview.mjs" channels "$eas" || post_status=1
+            if (( publish_status != 0 )); then
+              echo '::error::Ready OTA may have been partially published. Inspect tk-preview before retrying.'
+              exit 1
+            fi
+            env -u EXPO_TOKEN -u GH_TOKEN node "$helper" ready-summary "$output" "$PR_NUMBER" "$EXPECTED_HEAD" "$PLATFORM" \
+              >> "$GITHUB_STEP_SUMMARY" || post_status=1
+            env -u EXPO_TOKEN node "$selector" || post_status=1
+            if (( post_status != 0 )); then
+              echo '::error::Ready OTA post-publication verification failed; inspect tk-preview before retrying.'
+            fi
+            exit "$post_status"
           else
+            env -u EXPO_TOKEN node "$selector"
             result="$RUNNER_TEMP/tanik-build-result.json"
             if ! env -u GH_TOKEN "$eas" build --profile preview --platform "$PLATFORM" \
               --non-interactive --freeze-credentials --no-wait --json > "$result"; then

@@ -193,3 +193,62 @@ test('EAS exports from a fresh selected checkout after tests and publishes its e
   assert.equal(download.with['merge-multiple'], true);
   assert.equal(download.with['artifact-ids'], '${{ needs.prepare.outputs.ota_artifact_id }}');
 });
+
+test('ready OTA independently verifies exact branch, commit, platforms and runtime fingerprints', async () => {
+  const { readySummary } = await import('../../.github/scripts/eas/draft-eas-update.mjs');
+  const update = { id: updateId, group: groupId, gitCommitHash: head, branch: 'tk-preview',
+    platform: 'android', runtimeVersion: base, manifestPermalink: 'https://ignored.example/signed' };
+  const summary = readySummary([update], '23', head, 'android', { android: base });
+  assert.match(summary, /Ready PR OTA published/);
+  assert.match(summary, /tk-preview/);
+  assert.doesNotMatch(summary, /ignored\.example/);
+  assert.throws(() => readySummary([{ ...update, branch: 'production' }], '23', head, 'android', { android: base }), /could not be safely verified/);
+  assert.throws(() => readySummary([{ ...update, gitCommitHash: base }], '23', head, 'android', { android: base }), /could not be safely verified/);
+  assert.throws(() => readySummary([update], '23', head, 'android', { android: head }), /READY_RUNTIME_MISMATCH/);
+  assert.throws(() => readySummary([update], '23', head, 'all', { android: base, ios: head }), /could not be safely verified/);
+});
+
+test('EAS CLI lock requires exact version and registry sha512 integrity for every package', async () => {
+  const { requireLockedEasCli } = await import('../../.github/scripts/eas/verify-eas-cli-lock.mjs');
+  const manifest = JSON.parse(readFileSync(new URL('../../.github/preview-eas-cli/package.json', import.meta.url)));
+  const lock = JSON.parse(readFileSync(new URL('../../.github/preview-eas-cli/package-lock.json', import.meta.url)));
+  assert.doesNotThrow(() => requireLockedEasCli(manifest, lock));
+  const tampered = () => structuredClone(lock);
+  for (const entry of [
+    { resolved: 'https://untrusted.example/eas.tgz' },
+    { resolved: 'https://registry.npmjs.org@untrusted.example/eas.tgz' },
+    { integrity: 'sha1-invalid' }, { link: true },
+  ]) {
+    const copy = tampered();
+    Object.assign(copy.packages['node_modules/eas-cli'], entry);
+    assert.throws(() => requireLockedEasCli(manifest, copy), /EAS_CLI_LOCK_REGISTRY_OR_INTEGRITY_DENIED/);
+  }
+  const copy = tampered();
+  copy.packages['node_modules/eas-cli'].version = '0.0.0';
+  assert.throws(() => requireLockedEasCli(manifest, copy), /EAS_CLI_LOCK_VERSION_DENIED/);
+});
+
+test('publisher uses isolated signature-verified CLI and both OTA modes revalidate runtimes', () => {
+  const { load } = createRequire(import.meta.url)('js-yaml');
+  const { jobs } = load(readFileSync(new URL('../../.github/workflows/eas-preview.yml', import.meta.url), 'utf8'));
+  const install = jobs.publish.steps.find(step => step.id === 'verified_cli');
+  const publication = jobs.publish.steps.find(step => step.env?.EXPO_TOKEN);
+  assert.ok(install && publication && jobs.publish.steps.indexOf(install) < jobs.publish.steps.indexOf(publication));
+  assert.equal(install.env, undefined);
+  assert.equal(install.run, 'bash .github/scripts/eas/install-verified-eas-cli.sh');
+  assert.equal(publication.env.EAS_CLI_ROOT, '${{ steps.verified_cli.outputs.cli_root }}');
+  assert.equal(publication.env.NPM_CONFIG_CACHE, '${{ steps.verified_cli.outputs.app_cache }}');
+  assert.match(publication.run, /ready-summary/);
+  assert.match(publication.run, /--freeze-credentials --no-wait --json/);
+  assert.match(publication.run, /post-publication verification failed/);
+  const exporter = jobs.prepare.steps.find(step => step.id === 'source');
+  assert.match(exporter.run, /resolve-runtime/);
+  assert.doesNotMatch(exporter.run, /if.*publish_draft_update.*\n\s*fingerprints/);
+  const script = readFileSync(new URL('../../.github/scripts/eas/install-verified-eas-cli.sh', import.meta.url), 'utf8');
+  assert.match(script, /npm audit signatures --cache "\$cli_cache" --registry=https:\/\/registry\.npmjs\.org/);
+  assert.match(script, /npm ci --prefix "\$cli_root" --ignore-scripts/);
+  assert.match(script, /tk-eas-app-cache/);
+  assert.match(script, /tk-eas-cli-cache/);
+  const candidate = load(readFileSync(new URL('../../.github/workflows/expo-pr-preview.yml', import.meta.url), 'utf8')).jobs.candidate_validation;
+  assert.ok(candidate.steps.some(step => step.run === install.run));
+});

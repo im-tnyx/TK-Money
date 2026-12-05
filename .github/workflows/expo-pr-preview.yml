@@ -87,6 +87,10 @@ jobs:
         working-directory: tooling
         run: npm run preview:test
 
+      - name: Verify locked EAS CLI registry signatures without credentials
+        working-directory: tooling
+        run: bash .github/scripts/eas/install-verified-eas-cli.sh
+
       - name: Checkout immutable selected PR source without retained credentials
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
