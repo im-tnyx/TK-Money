@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6 App settings navigation refactor implemented and locally validated on the owner-selected existing branch; GitHub checks and device acceptance pending |
+| Status | PR #6 App settings navigation refactor implemented and locally validated on the owner-selected existing branch; code revision `071d901` passed required GitHub checks, device acceptance pending |
 | Active Task | [App settings navigation](tasks/2026-12-05-app-settings-navigation.md) |
-| Next action | Verify required App checks and mobile CI on the final head, then await device acceptance, independent review and separate merge authorization |
+| Next action | Verify required App checks and mobile CI after the documentation update, then await device acceptance, independent review and separate merge authorization |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). The owner clarified the earlier launch result concerned iPhone Expo Go; native APK/IPA installed-app acceptance remains unverified.
 

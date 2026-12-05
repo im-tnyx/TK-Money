@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Implemented on PR #6 branch; local validation passed, GitHub checks and native acceptance pending |
+| Status | Implemented on PR #6 branch; local validation and code-revision GitHub checks passed, native acceptance pending |
 | Objective | Move the existing More preferences to one dedicated App settings screen without changing their behavior |
 | Implementation owner | Codex |
 | Approval evidence | Owner requested the App settings hub on 2026-12-05 and explicitly chose the existing PR #6 branch after confirming that PR #6 remains open. This supersedes the earlier separate-PR and post-merge sequencing for this focused navigation change. |
@@ -24,6 +24,7 @@
 ## Validation and review
 
 - Linux Node 24.22.3 on the working tree based on `615ee4e`: clean `npm ci`, offline Expo SDK compatibility metadata, TypeScript, 34/34 theme tests, 109/109 preview tests, Android/iOS Expo exports, changed Markdown links and whitespace checks passed. Online `expo install --check` could not reach the Expo catalog through this Cloud HTTP proxy (`Forbidden`); the offline metadata check passed with Expo's reliability warning. The route test uses Expo Router's route discovery to assert that `settings` is nested under More with the same four tabs. A focused target-ownership test verifies that an old More cleanup cannot clear App settings' blur target. No new package was installed.
+- Code revision `071d901e3d487a5b57b0220244522aeb9396a06a` passed GitHub `TypeScript and mobile bundles`, `Commit attribution fixture tests`, and trusted `Attribution guard runner`. Both required checks, `Commit attribution guard` and `Attribution guard integrity`, passed on that revision from App ID `5032971`. A canceled earlier runner was superseded by a successful run after the PR description update; it is historical evidence, not a current blocker. Reverify on any subsequent documentation revision.
 - Android/iPhone Expo Go acceptance remains separate: More → App settings → Back and system gesture/hardware Back; tab switching and return; sheet open/dismiss; every preference and relaunch persistence; Light/Dark and Solid/Liquid; safe-area scrolling, elastic gesture, blur target ownership, font retry and haptic recovery. No connected device or simulator was available at preflight.
 - Self-review is not independent approval. Do not merge without separate owner authorization.
 
