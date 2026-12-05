@@ -43,12 +43,6 @@ A tracker item, design proposal, review comment, or passing check can establish 
 - Verify dependencies against the project's Expo SDK and Expo Go support before adding them. Verify mobile changes on the applicable platforms and record any remaining Android or iOS device checks.
 - Preserve rendered layout, typography, and colors outside the approved visual scope. Change interaction and routing only within the approved behavior scope. If a component is touched, compare the same screen state, viewport, and theme before and after when practical.
 
-## Shared layout contract
-
-- Use the shared `layout` tokens in [theme tokens](src/shared/theme/tokens.ts): screen and bottom-sheet content use a 16 dp horizontal gutter on each side; card rows use a separate 16 dp internal inset. The TopBar action inset follows the screen gutter. Never hardcode or redefine these shared roles in a feature.
-- Apply the screen gutter exactly once, inside the left/right device safe area. Use `resolveSheetHorizontalPadding(insets)` for bottom sheets so each side retains its full gutter beyond the device inset. Keep backgrounds, bars and bottom-sheet surfaces edge-to-edge; do not pad the root navigator or double-pad nested screen content. Keep local heading offsets, control geometry and vertical spacing separate. Center-only startup/placeholder views and explicitly approved full-bleed content are exceptions, not alternate screen defaults.
-- For new and updated UI, verify token reuse, screen/sheet alignment and safe-area behavior; use [theme guidance](src/shared/theme/README.md) as the current layout contract. Add focused regression coverage when changing shared roles. Record owner-approved exceptions and any changes to the contract in the relevant task and update the affected documentation. Do not silently change borders, shape, color or other unrelated geometry.
-
 ## Finance, data, and privacy
 
 - Follow the [finance rules](.ai/core/finance.md) for money precision, posted entries, balances, transfers, and EMI schedules. Exercise financial changes with deterministic fixtures, including affected rounding, retry, or recovery cases.

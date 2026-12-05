@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6: 20 dp Back icon, 1 dp optical offset trial, and shared 16 dp horizontal layout contract; final-head CI, independent review and device acceptance pending |
+| Status | PR #6: 20 dp Back icon, 1 dp optical offset trial, shared 16 dp horizontal layout contract; AGENTS.md restored to main; final-head CI, independent review and device acceptance pending |
 | Active Task | [App settings navigation](tasks/2026-12-05-app-settings-navigation.md) |
 | Next action | Verify final-head checks and compare More, App settings and all appearance sheets on Android/iPhone, including safe areas and Back alignment; obtain independent re-review and separate merge authorization |
 

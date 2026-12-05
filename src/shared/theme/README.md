@@ -15,7 +15,7 @@
 
 More and App settings use the shared SettingsScaffold, which applies the screen role after the SafeAreaView handles the left/right insets. Appearance sheets use `resolveSheetHorizontalPadding(insets)` to add the sheet gutter to each horizontal safe-area inset (16 dp on a device with zero horizontal insets). Card padding is an internal inset, not another screen gutter. Retain the local 4 dp section-heading inset, existing vertical spacing and shape/border tokens. Do not apply screen padding to the root navigator, full-width surfaces or bars. Center-only splash/home and empty tabs have no edge-aligned content; future Transactions, Stats, Account and other content screens must use the shared screen role. Explicit full-bleed exceptions require documented owner approval.
 
-Use the semantic roles directly in new and modified screens, sheets and cards rather than copying 16 dp literals. Keep the regression tests in `tests/theme/layout-tokens.test.ts` aligned with the approved contract. See [repository instructions](../../../AGENTS.md#shared-layout-contract).
+This guide is the source of truth for the shared UI layout contract. Use the semantic roles directly in new and modified screens, sheets and cards rather than copying 16 dp literals. Keep the regression tests in `tests/theme/layout-tokens.test.ts` aligned with the approved contract. Verify safe-area handling and screen/sheet alignment when changing shared layout roles; record approved exceptions and update relevant task records. Repository-wide agent and security instructions remain in [AGENTS.md](../../../AGENTS.md).
 
 ## Use in UI
 
