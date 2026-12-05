@@ -36,3 +36,20 @@ test('More Stack disables transition animation for Reduce Motion', () => {
   assert.equal(settingsStackAnimation(true), 'none');
   assert.equal(settingsStackAnimation(false), 'default');
 });
+
+test('the shared gate rejects different currency routes until focus returns', () => {
+  const gate = createSettingsNavigationGate();
+  const opened: string[] = [];
+  let taps = 0;
+  const open = (route: string) => gate.open(() => opened.push(route), () => { taps++; });
+  assert.equal(open('currency-main'), true);
+  assert.equal(open('currency-sub'), false);
+  assert.equal(open('settings'), false);
+  gate.reset();
+  assert.equal(open('currency-sub'), true);
+  gate.reset();
+  assert.equal(open('USD-detail'), true);
+  assert.equal(open('EUR-detail'), false);
+  assert.deepEqual(opened, ['currency-main', 'currency-sub', 'USD-detail']);
+  assert.equal(taps, 3);
+});

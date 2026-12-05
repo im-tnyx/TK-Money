@@ -1,0 +1,41 @@
+# Currency display preferences
+
+Owner-approved display-only scope tracked in [issue #21](https://github.com/im-tnyx/TK-Money/issues/21) and the [task brief](../../.ai/tasks/2026-12-05-currency-settings.md). This is not a finance-domain or FX contract. See [finance rules](../../.ai/core/finance.md).
+
+## Local persistence
+
+One AsyncStorage key: `currency-preferences-v1`. Record version: `1`.
+
+```json
+{
+  "version": 1,
+  "mainCode": "INR",
+  "subCodes": [],
+  "mainDisplay": {
+    "position": "front",
+    "decimalDigits": "currency",
+    "grouping": "auto"
+  },
+  "subDisplay": {}
+}
+```
+
+The central display catalog contains INR, USD, EUR and GBP, each with two minor digits. One Main is required; optional Subs are ordered, unique, exclude Main and are limited to three. Each saved Sub has independent display preferences; missing overrides use the same defaults. Unknown versions, malformed JSON, invalid fields, duplicate/unsupported codes and orphan overrides recover to defaults without a write on read. A rejected read blocks mutations until a successful retry, avoiding overwrite of unread saved preferences. No legacy alias or migrations.
+
+The root CurrencyProvider uses the pure controller and data adapter. A single-flight mutation based on the current committed snapshot validates and writes the whole record. Concurrent or stale submissions are rejected, not queued silently. The new snapshot is exposed only after a successful write. Failure retains the previous committed in-memory state and exposes a retryable error. There are no multi-key updates, optimistic writes or filesystem-level transaction guarantees; device persistence and restart checks remain pending.
+
+Main/Sub collision and removal require explicit confirmation. Promotion removes only that Sub and its override, resets Main grouping to Auto, preserves Main position/precision and unrelated Sub overrides. The former Main is not automatically added as a Sub. Cancel writes nothing.
+
+## Display and navigation
+
+More retains App settings and adds a grouped inset Currency card with Main code and Sub count/None. Main Currency, Sub Currency and Sub Currency Detail use the existing More Stack. Detail requires a single supported code present in the saved Sub list; invalid or removed detail routes render a safe recovery message and Back. The themed option sheet mirrors the existing appearance modal/radio pattern, safe areas, semantic theme roles, haptics and Reduce Motion.
+
+Currency Position: Front, End, None (symbol hidden, ISO code unchanged). Decimal Point: 0, 1, 2, 3; default currency precision resolves to two digits for the current catalog. Number Format: Auto, Lakhs (Indian), Millions (international), None. Auto resolves to Indian grouping for INR and international grouping for other codes. One shared formatter uses a synthetic 1234567.89 sample only; it must not format booked money or change storage precision.
+
+The UI reuses SettingsScaffold, SurfaceBackground, TopBar and existing financial font roles, with 16 dp screen/card insets and 24 dp corner radius. Optional TopBar actions are limited to Change and Add. Existing consumers without right actions keep their original layout. Visual, RTL, accessibility, gesture and phone acceptance remain pending.
+
+## Security and validation
+
+No network requests, FX API, rate cache, conversion value, ledger, account valuation, SQLite, Supabase, auth, cloud sync, backup/export or new dependencies. Only non-sensitive display preferences are stored locally, never credentials or real financial records. The future money domain retains responsibility for exact minor-unit arithmetic.
+
+New pure tests run with the existing `npm run test:theme`; route and source-boundary tests with `npm run preview:test`. No workflow changes. Android/iOS bundle, dependency check, exact-head attribution and integrity evidence must be verified on the Draft PR. The shared Expo Go Projects card remains main-only; use the existing owner-authorized live preview workflow for feature branches.

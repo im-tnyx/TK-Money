@@ -141,13 +141,13 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
         tap(); void save(promotion ? { type: 'main', code: selected, confirmedCollision: true } : { type: 'remove', code: selected, confirmed: true }, expected);
       } }];
     }
-    sheet = { title, description, options, confirmation, error, isSaving: isSaving || pending.current,
+    sheet = { title, description, options, confirmation, error, isSaving,
       onDismiss: dismiss, onPressDismiss: () => { if (!pending.current && !isSaving) { tap(); dismiss(); } } };
   }
   const currentMain = currencyInfo(preferences.mainCode);
   const subCurrencies = preferences.subCodes.map((item) => {
     const info = currencyInfo(item);
-    return { ...info, onPress: () => gate.current.open(() => router.push({ pathname: '/(tabs)/more/currency-detail', params: { code: item } }), tap) };
+    return { ...info, onPress: () => { if (!disabled && !pending.current) gate.current.open(() => router.push({ pathname: '/(tabs)/more/currency-detail', params: { code: item } }), tap); } };
   });
   return {
     sheet,

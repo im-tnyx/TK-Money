@@ -15,7 +15,7 @@ function routeKeys(directory, root = directory) {
   });
 }
 
-test('Expo Router keeps App settings inside the More tab Stack', () => {
+test('Expo Router keeps App and Currency settings inside the More tab Stack', () => {
   const keys = routeKeys(path.join(process.cwd(), 'src/app'));
   const context = () => ({ default: () => null });
   context.keys = () => keys;
@@ -27,5 +27,5 @@ test('Expo Router keeps App settings inside the More tab Stack', () => {
   assert.deepEqual(tabs.children.map((route) => route.route).sort(), ['account', 'more', 'stats', 'transactions']);
   const more = tabs.children.find((route) => route.route === 'more');
   assert.equal(more.type, 'layout');
-  assert.deepEqual(more.children.map((route) => route.route).sort(), ['index', 'settings']);
+  assert.deepEqual(more.children.map((route) => route.route).sort(), ['currency-detail', 'currency-main', 'currency-sub', 'index', 'settings']);
 });

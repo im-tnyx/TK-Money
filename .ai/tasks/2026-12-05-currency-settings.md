@@ -2,13 +2,13 @@
 
 | Field | Value |
 | --- | --- |
-| Status | In progress — owner-approved implementation started |
+| Status | In progress — implementation candidate prepared; Draft PR and exact-head validation pending |
 | Objective | Offline display preferences and three currency settings routes, without ledger or FX behavior |
 | Implementation owner | ChatGPT (GitHub connector session; Codex Cloud execution not available in this session) |
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner instruction, 2026-12-05: implement Currency Settings from current main, create task and scoped branch, stop at Draft PR; no merge |
 | Branch / base SHA | `feat/currency-settings` / `d913fd0a07476af38700cc7f7dafe1dee9e8002e` |
-| Last implementation commit | See branch history; no implementation commit at task start |
+| Last implementation commit | `330ad0f3be9741aa88f84a1d56f964e901706817` (More integration); subsequent validation/documentation commit is in branch history |
 | PR | Pending reviewable candidate |
 | Tracking Issue / Project item | [#21](https://github.com/im-tnyx/TK-Money/issues/21); Project item URL not observable |
 | Project status / metadata | Unknown; no priority, milestone, Sprint or assignee inferred |
@@ -33,10 +33,10 @@
 ## Validation and review
 
 - Required: deterministic catalog, formatting, collision/cancel, validation, independent Sub preferences, storage failure and concurrency, detail routes and navigation tests. Integrate with existing test scripts. Existing typecheck, theme, preview/governance, Expo dependency check and Android/iOS bundle CI; exact-head attribution and integrity checks from App 5032971.
-- No new feature tests executed at task start. Base push checks: [attribution](https://github.com/im-tnyx/TK-Money/actions/runs/47526644136), [fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/47526644070), [mobile](https://github.com/im-tnyx/TK-Money/actions/runs/47526644091) passed. They are base evidence, not feature evidence.
+- New deterministic preference, formatter and controller tests under `tests/theme/`, existing navigation and source-boundary tests extended. GitHub Actions will run these on the Draft PR. No feature checks are claimed passed until exact-head evidence is verified. Base push checks: [attribution](https://github.com/im-tnyx/TK-Money/actions/runs/47526644136), [fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/47526644070), [mobile](https://github.com/im-tnyx/TK-Money/actions/runs/47526644091) passed. They are base evidence, not feature evidence.
 - Independent review: Deferred until implementation candidate. Physical Android/iPhone, accessibility, navigation gestures and preference restart/failure acceptance remain pending. No merge authorization.
 
 ## Handoff
 
 - Project reconciliation PENDING_SYNC: do not add a duplicate or change unverified fields. Read back canonical issue #21 board item when authorized capability exists; reconcile actual status.
-- Next action: implement pure preferences and storage controller with tests; integrate UI and verify exact PR head via trusted CI. Stop at Draft PR review.
+- Candidate source and tests committed; perform exact-head CI, self/independent review as available and permitted live Expo preview. Record outcomes on the Draft PR and issue. Stop at Draft PR review; no merge.
