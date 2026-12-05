@@ -13,6 +13,7 @@ import { currentBootId, processStat, requirePreviewListener } from './preflight-
 import { requireGitLfs, syncSelected, withStartupLock } from '../../../scripts/codespaces/start-codespace-expo.mjs';
 import { selectOwnerPreview } from './authorize-codespaces-preview.mjs';
 import { verifyServedSource } from './verify-codespace-served-source.mjs';
+import { checkLiveSourceTree } from './verify-preview-source-tree.mjs';
 
 const ROOT = '/workspaces/TK-Money';
 const REPO = 'im-tnyx/TK-Money';
@@ -29,7 +30,6 @@ const OWNER = 'im-tnyx';
 const OWNER_ID = 271889561;
 const REPO_ID = 1475367706;
 const EDITING = 'automatic-orbit-jjxwq55wqr5gcj7gj';
-const ALLOWED = /^(?:(?:src|assets|tests|docs|\.ai)\/.+|README\.md|DESIGN\.md|CHANGELOG\.md)$/u;
 export const POLL_MS = 90_000;
 const MAX_READ_FAILURES = 4;
 class MetadataReadError extends Error {
@@ -183,17 +183,6 @@ function git(cwd, args, { env = process.env, timeout = 30_000 } = {}) {
   } catch { deny('ACTIVE_GIT_OPERATION_FAILED'); }
 }
 
-export function requireSourceDiff(diff, tree) {
-  const safePath = path => ALLOWED.test(path) && !/[\r\n]/.test(path) &&
-    path.split('/').every(part => part && part !== '.' && part !== '..');
-  if (typeof diff !== 'string' || (diff && !diff.endsWith('\0')) ||
-      diff.split('\0').filter(Boolean).some(path => !safePath(path)) ||
-      typeof tree !== 'string' || !tree.endsWith('\0') ||
-      tree.split('\0').slice(0, -1).some(entry => !/^100(?:644|755) blob [0-9a-f]{40}\t[^\0]+$/u.test(entry))) {
-    deny('ACTIVE_SOURCE_SCOPE_DENIED');
-  }
-}
-
 // Public network fetch is isolated from the Codespace's local Git config,
 // credential helpers, URL rewrites and the owner's existing GitHub login.
 // Only a verified local Git object import reaches the managed worktree.
@@ -208,22 +197,25 @@ function prepareSource(session, selected) {
     run('-c', 'credential.helper=', '-c', 'http.followRedirects=false',
       '-c', 'fetch.fsckObjects=true', 'fetch', '--no-tags', '--no-recurse-submodules',
       '--no-auto-maintenance', PUBLIC_REMOTE,
-      'refs/pull/' + session.pr + '/head:refs/tk-preview/selected');
-    if (run('rev-parse', 'refs/tk-preview/selected^{commit}').trim() !== selected.head) throw new SourceMoved();
+      'refs/pull/' + session.pr + '/head:refs/tk-preview/selected',
+      selected.base + ':refs/tk-preview/base');
+    if (run('rev-parse', 'refs/tk-preview/selected^{commit}').trim() !== selected.head ||
+        run('rev-parse', 'refs/tk-preview/base^{commit}').trim() !== selected.base) throw new SourceMoved();
     const inventory = run('count-objects', '-v');
     const size = /^size: ([0-9]+)$/m.exec(inventory);
     const packed = /^size-pack: ([0-9]+)$/m.exec(inventory);
     if (!size || !packed || Number(size[1]) + Number(packed[1]) > 131072) deny('ACTIVE_FETCH_SIZE_DENIED');
     // Only the local private repository is an allowed transport for import.
     if (git(ROOT, ['ls-remote', '--get-url', temp], { env }).trim() !== temp) deny('ACTIVE_IMPORT_REMOTE_DENIED');
-    git(ROOT, ['-c', 'protocol.allow=never', '-c', 'protocol.file.allow=always',
-      '-c', 'fetch.fsckObjects=true', 'fetch', '--no-tags', '--no-recurse-submodules',
-      '--no-auto-maintenance', temp, 'refs/tk-preview/selected'], { env, timeout: 120_000 });
-    if (git(ROOT, ['rev-parse', 'FETCH_HEAD^{commit}']).trim() !== selected.head) deny('ACTIVE_FETCH_SHA_DENIED');
-    git(ROOT, ['merge-base', '--is-ancestor', selected.mergeBase, selected.head]);
-    requireSourceDiff(git(ROOT, ['diff', '--no-ext-diff', '--no-textconv', '--no-renames',
-      '--name-only', '-z', session.head, selected.head, '--']),
-    git(ROOT, ['ls-tree', '-r', '-z', selected.head]));
+    const importRef = (ref, expected) => {
+      git(ROOT, ['-c', 'protocol.allow=never', '-c', 'protocol.file.allow=always',
+        '-c', 'fetch.fsckObjects=true', 'fetch', '--no-tags', '--no-recurse-submodules',
+        '--no-auto-maintenance', temp, ref], { env, timeout: 120_000 });
+      if (git(ROOT, ['rev-parse', 'FETCH_HEAD^{commit}']).trim() !== expected) deny('ACTIVE_FETCH_SHA_DENIED');
+    };
+    importRef('refs/tk-preview/base', selected.base);
+    importRef('refs/tk-preview/selected', selected.head);
+    checkLiveSourceTree(ROOT, selected.base, selected.head, selected.mergeBase, session.head);
   } finally { rmSync(temp, { recursive: true, force: true }); }
 }
 
@@ -326,11 +318,8 @@ export async function refreshActiveRevision(session, ops) {
     throw error;
   }
   if (!selected) return { kind: 'revoke' };
-  if (selected.head === session.head) {
-    // The base changed without a source revision. Revalidate policy but do
-    // not mutate the checkout or restart a healthy tunnel.
-    return { kind: 'updated', session: { ...session, base: selected.base, mergeBase: selected.mergeBase } };
-  }
+  // Even when only main moved, import and validate its exact base tree
+  // before accepting a new tuple. Do not acknowledge protected drift.
   try { await ops.prepare(session, selected); }
   catch (error) {
     if (error instanceof SourceMoved) return { kind: 'retry' };
@@ -340,6 +329,9 @@ export async function refreshActiveRevision(session, ops) {
   if (!eligibleActivePR(current, session.pr, session.branch)) return { kind: 'revoke' };
   if (!sameTuple(current, selected)) return { kind: 'retry' };
   await ops.requireLocal(session);
+  if (selected.head === session.head) {
+    return { kind: 'updated', session: { ...session, base: selected.base, mergeBase: selected.mergeBase } };
+  }
   await ops.sync(session.head, selected.head);
   const metro = await ops.verify(selected, session.platform);
   return { kind: 'refreshed', session: { ...session, head: selected.head, base: selected.base,
@@ -443,6 +435,7 @@ async function activate(name, id, number, head, base, mergeBase, platform, token
     const metro = await requirePreviewListener();
     const pr = await read('pulls/' + number);
     if (!eligibleActivePR(pr, number) || !sameTuple(pr, { head, base })) deny('ACTIVE_PR_MOVED');
+    checkLiveSourceTree(ROOT, base, head, mergeBase);
     const generation = randomUUID();
     const boot = bootIdentity();
     // The packed module URL contains only reviewed source. The spawned

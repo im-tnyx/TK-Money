@@ -13,6 +13,8 @@ import {
   readGitSourceEvidence, readBounded, metroMapUrl, sourceMapShape, verifyPreviewSourceMap,
 } from './verify-codespace-served-source.mjs';
 
+import { checkLiveSourceTree } from './verify-preview-source-tree.mjs';
+
 const PORT = 8081;
 const SHA = /^[0-9a-f]{40}$/;
 const REF = 'refs/heads/fix/codespaces-preview-reliability';
@@ -89,15 +91,14 @@ async function main() {
     if (root === tools || realpathSync(process.cwd()) !== realpathSync(env.GITHUB_WORKSPACE)) {
       throw Error('CANDIDATE_CONTEXT_DENIED');
     }
-    const git = (...args) => execFileSync('git', args, {
-      cwd: root, encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'],
-    }).trim();
     const snapshot = expected => requireSyncSnapshot(expected,
       gitOutput(root, 'HEAD', 'rev-parse', 'HEAD').trim(),
       gitOutput(root, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
-    stage = 'GIT_SWITCH';
+    stage = 'SOURCE_TREE';
     snapshot(head);
-    if (git('merge-base', base, head) !== mergeBase) throw Error('CANDIDATE_MERGE_BASE_DENIED');
+    checkLiveSourceTree(root, base, head, mergeBase);
+    console.log('LIVE_SOURCE_TREE_PASS: immutable source-only regular-file trees verified.');
+    stage = 'GIT_SWITCH';
     switchPreviewCheckout(root, base, true);
     snapshot(base);
     switchPreviewCheckout(root, head, true);

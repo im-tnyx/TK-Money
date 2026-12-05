@@ -131,9 +131,10 @@ jobs:
           fingerprints="$(node "$GITHUB_WORKSPACE/.github/scripts/eas/draft-eas-update.mjs" resolve-runtime "$PLATFORM")"
           printf 'fingerprints=%s\n' "$fingerprints" >> "$GITHUB_OUTPUT"
           ./node_modules/.bin/expo export --platform "$PLATFORM" --output-dir "$RUNNER_TEMP/ota"
-          if [[ "$OPERATION" == publish_draft_update ]]; then
-            node "$GITHUB_WORKSPACE/.github/scripts/eas/draft-eas-update.mjs" bundle "$RUNNER_TEMP/ota" "$PLATFORM"
-          fi
+          # Both OTA operations use the bounded and strict native schema
+          # checks before artifact upload; no optional publisher metadata.
+          node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview.mjs" bundle "$RUNNER_TEMP/ota" "$PLATFORM"
+          node "$GITHUB_WORKSPACE/.github/scripts/eas/draft-eas-update.mjs" bundle "$RUNNER_TEMP/ota" "$PLATFORM"
       - name: Upload prepared OTA from this run
         id: upload
         if: inputs.operation != 'build_preview'
@@ -216,10 +217,8 @@ jobs:
           test -x "$EAS_CLI_ROOT/node_modules/.bin/eas"
           if [[ "$OPERATION" != build_preview ]]; then
             node .github/scripts/eas/verify-eas-preview.mjs bundle "$RUNNER_TEMP/ota" "$PLATFORM"
-            node .github/scripts/eas/draft-eas-update.mjs verify-runtime "$PLATFORM"
-          fi
-          if [[ "$OPERATION" == publish_draft_update ]]; then
             node .github/scripts/eas/draft-eas-update.mjs bundle "$RUNNER_TEMP/ota" "$PLATFORM"
+            node .github/scripts/eas/draft-eas-update.mjs verify-runtime "$PLATFORM"
           fi
           cd "$RUNNER_TEMP/source"
           node "$GITHUB_WORKSPACE/.github/scripts/eas/verify-eas-preview-scope.mjs" "$EXPECTED_BASE" "$EXPECTED_HEAD"

@@ -7,11 +7,12 @@ import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import {
-  eligibleActivePR, publicApiUrl, workerEnvironment, publicGitEnvironment, requireSourceDiff,
+  eligibleActivePR, publicApiUrl, workerEnvironment, publicGitEnvironment,
   validSession, readSession, writeSession, refreshActiveRevision, runSessionCycle, requireWorkerReady, POLL_MS,
   createMetadataReader, takeLocalMetadataToken, activeDiagnostic,
 } from '../../.github/scripts/codespaces/active-preview-session.mjs';
 import { buildActivePreviewProgram } from '../../.github/scripts/codespaces/build-active-preview-program.mjs';
+import { requireSourceDiff } from '../../.github/scripts/codespaces/verify-preview-source-tree.mjs';
 
 const head = 'a'.repeat(40), base = 'b'.repeat(40), next = 'c'.repeat(40);
 const generation = '11111111-1111-1111-1111-111111111111';
@@ -284,3 +285,33 @@ test('packed detached worker accepts a synthetic credential only by IPC and exit
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+test('base-only movement must validate the actual new base before updating the active session', async () => {
+  const movedBase = 'd'.repeat(40);
+  const snapshot = pr(head, { base: { ...pr().base, sha: movedBase } });
+  const moved = { ...selected, head, base: movedBase };
+  const denied = fixture({
+    read: async () => snapshot,
+    select: async () => moved,
+    prepare: async () => { throw Error('ACTIVE_SOURCE_SCOPE_DENIED'); },
+    sync: () => assert.fail('unsafe base must not sync or restart Metro'),
+  });
+  await assert.rejects(refreshActiveRevision(session, denied.ops), /ACTIVE_SOURCE_SCOPE_DENIED/);
+  const valid = fixture({
+    read: async () => snapshot,
+    select: async () => moved,
+    sync: () => assert.fail('unchanged head must not restart Metro'),
+  });
+  const result = await refreshActiveRevision(session, valid.ops);
+  assert.equal(result.kind, 'updated');
+  assert.equal(result.session.base, movedBase);
+  assert.equal(result.session.head, head);
+  assert.deepEqual(valid.events, ['local', 'prepare', 'local']);
+  let reads = 0;
+  const raced = fixture({
+    read: async () => ++reads === 1 ? snapshot : pr(head),
+    select: async () => moved,
+    sync: () => assert.fail('moved base must not sync'),
+  });
+  assert.deepEqual(await refreshActiveRevision(session, raced.ops), { kind: 'retry' });
+});

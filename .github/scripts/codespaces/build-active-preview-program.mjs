@@ -28,6 +28,7 @@ export function buildActivePreviewProgram(read) {
     ['../../../scripts/codespaces/start-codespace-expo.mjs', starter],
     ['./authorize-codespaces-preview.mjs', selector],
     ['./verify-codespace-served-source.mjs', probe],
+    ['./verify-preview-source-tree.mjs', asData(read(dir + 'verify-preview-source-tree.mjs'))],
   ]) worker = replaceImport(worker, specifier, url);
   return 'import { control, activeDiagnostic } from ' + JSON.stringify(asData(worker)) +
     ';\nawait control(process.argv.slice(2)).catch(error => { console.error("ACTIVE_CONTROL_FAILED: " + activeDiagnostic(error)); process.exitCode = 1; });\n';

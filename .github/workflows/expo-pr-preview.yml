@@ -203,23 +203,30 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TARGET_SHA: ${{ steps.pr.outputs.head_sha }}
+          TARGET_BASE: ${{ steps.pr.outputs.base_sha }}
+          TARGET_MERGE_BASE: ${{ steps.pr.outputs.merge_base }}
         run: |
           set -euo pipefail
           # Repository contents are read with the scoped Actions token, never
           # with the Codespaces credential and never in a remote Codespace.
-          if [[ ! "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::Invalid immutable preview SHA."
+          if [[ ! "$TARGET_SHA" =~ ^[0-9a-f]{40}$ || ! "$TARGET_BASE" =~ ^[0-9a-f]{40}$ || ! "$TARGET_MERGE_BASE" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid immutable preview tuple."
             exit 1
           fi
           gh auth setup-git
           if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
             git fetch --no-tags --unshallow origin
           fi
-          git fetch --no-tags origin "$TARGET_SHA"
+          git fetch --no-tags --no-recurse-submodules origin "$TARGET_BASE"
+          test "$(git rev-parse FETCH_HEAD^{commit})" = "$TARGET_BASE"
+          git fetch --no-tags --no-recurse-submodules origin "$TARGET_SHA"
           test "$(git rev-parse FETCH_HEAD^{commit})" = "$TARGET_SHA"
+          env -u GH_TOKEN node .github/scripts/codespaces/verify-preview-source-tree.mjs \
+            "$TARGET_BASE" "$TARGET_SHA" "$TARGET_MERGE_BASE"
+          git update-ref refs/tk-preview/base "$TARGET_BASE"
           git update-ref refs/tk-preview/selected "$TARGET_SHA"
           bundle="$RUNNER_TEMP/tk-money-preview.bundle"
-          git bundle create "$bundle" refs/tk-preview/selected
+          git bundle create "$bundle" refs/tk-preview/selected refs/tk-preview/base
           git bundle verify "$bundle"
           bundle_bytes="$(stat -c '%s' -- "$bundle")"
           if (( bundle_bytes < 1 || bundle_bytes > 134217728 )); then
@@ -241,6 +248,10 @@ jobs:
               "  node --input-type=module - --sync-selected \"\$1\" \"\$2\" \"\$3\" <<'TRUSTED_METRO_STARTER'"
             cat "$RUNNER_TEMP/trusted-metro-starter.mjs"
             printf "%s\n" 'TRUSTED_METRO_STARTER' '}'
+            printf "%s\n" 'run_trusted_source_scope() {' \
+              "  node --input-type=module - \"\$1\" \"\$2\" \"\$3\" <<'TRUSTED_SOURCE_SCOPE'"
+            cat .github/scripts/codespaces/verify-preview-source-tree.mjs
+            printf "%s\n" 'TRUSTED_SOURCE_SCOPE' '}'
             cat .github/scripts/codespaces/sync-pr-codespaces-preview.sh
           } > "$RUNNER_TEMP/trusted-metro-sync.sh"
           node .github/scripts/codespaces/build-active-preview-program.mjs > "$RUNNER_TEMP/trusted-active-preview.mjs"
@@ -372,6 +383,7 @@ jobs:
           GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
           CODESPACE_NAME: ${{ steps.codespace.outputs.name }}
           TARGET_SHA: ${{ steps.pr.outputs.head_sha }}
+          MERGE_BASE: ${{ steps.pr.outputs.merge_base }}
           TARGET_PR: ${{ steps.pr.outputs.pr_number }}
           PR_READ_TOKEN: ${{ github.token }}
           PR_SHA: ${{ steps.pr.outputs.head_sha }}
@@ -429,7 +441,7 @@ jobs:
           # Trusted main script verifies private-dir ownership, file size,
           # permissions, SHA-256, Git bundle and exact selected PR commit.
           gh codespace ssh --codespace "$CODESPACE_NAME" -- \
-            bash -s -- "$TARGET_SHA" "$TARGET_PR" "$remote_bundle" "$bundle_sha256" "$mode" \
+            bash -s -- "$TARGET_SHA" "$TARGET_PR" "$remote_bundle" "$bundle_sha256" "$mode" "$PR_BASE_SHA" "$MERGE_BASE" \
             < "$RUNNER_TEMP/trusted-metro-sync.sh"
 
       - name: Verify served Metro source and activate running-only PR observer

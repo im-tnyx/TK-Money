@@ -55,11 +55,12 @@ async function main() {
   const temp = mkdtempSync(join(tmpdir(), 'tk-preview-candidate-'));
   const write = (name, content) => writeFileSync(join(temp, name), content, { mode: 0o600, flag: 'wx' });
   try {
-    for (const basename of ['verify-pr-preview-codespace.mjs', 'verify-pr-preview-pr-snapshot.mjs', 'authorize-codespaces-preview.mjs']) {
+    for (const basename of ['verify-pr-preview-codespace.mjs', 'verify-pr-preview-pr-snapshot.mjs', 'authorize-codespaces-preview.mjs', 'verify-preview-source-tree.mjs']) {
       write(basename, file('.github/scripts/codespaces/' + basename));
     }
     const { requireDedicatedPreviewCodespace } = await import(pathToFileURL(join(temp, 'verify-pr-preview-codespace.mjs')).href);
     const { selectOwnerPreview } = await import(pathToFileURL(join(temp, 'authorize-codespaces-preview.mjs')).href);
+    const { checkLiveSourceTree } = await import(pathToFileURL(join(temp, 'verify-preview-source-tree.mjs')).href);
     requireDedicatedPreviewCodespace(metadata, name, id);
     const sourceApi = (path) => api('repos/' + REPO + '/' + path);
     const selected = selectOwnerPreview(Number(pr), sourceApi);
@@ -99,11 +100,19 @@ async function main() {
       deny('CANDIDATE_ACTIVATE_ONLY_REQUIRES_EXACT_DETACHED_SOURCE');
     }
     run(activeProgram, ['disarm', name, id], 5 * 60000);
+    // Fetch the approved immutable base too, even for activation-only
+    // recovery. Never mutate Metro before checking both source trees.
+    git(['fetch', '--no-tags', '--no-recurse-submodules', 'origin', selected.base]);
+    if (git(['rev-parse', 'FETCH_HEAD^{commit}']) !== selected.base) deny('CANDIDATE_BASE_MOVED');
     if (activation !== '--activate-only') {
-      git(['fetch', '--no-tags', 'origin', 'refs/pull/' + pr + '/head']);
+      git(['fetch', '--no-tags', '--no-recurse-submodules', 'origin', 'refs/pull/' + pr + '/head']);
       if (git(['rev-parse', 'FETCH_HEAD^{commit}']) !== selected.head ||
           git(['rev-parse', 'HEAD']) !== before || !clean(git)) deny('CANDIDATE_CHECKOUT_CHANGED');
     }
+    if (git(['rev-parse', 'HEAD']) !== before || !clean(git)) deny('CANDIDATE_CHECKOUT_CHANGED');
+    try { checkLiveSourceTree(ROOT, selected.base, selected.head, selected.mergeBase); }
+    catch { deny('CANDIDATE_SOURCE_TREE_DENIED'); }
+    console.log('LIVE_SOURCE_TREE_PASS: immutable source-only regular-file trees verified.');
     selectOwnerPreview(Number(pr), sourceApi, selected);
     requireDedicatedPreviewCodespace(api('/user/codespaces/' + name), name, id);
 

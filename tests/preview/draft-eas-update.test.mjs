@@ -252,3 +252,48 @@ test('publisher uses isolated signature-verified CLI and both OTA modes revalida
   const candidate = load(readFileSync(new URL('../../.github/workflows/expo-pr-preview.yml', import.meta.url), 'utf8')).jobs.candidate_validation;
   assert.ok(candidate.steps.some(step => step.run === install.run));
 });
+
+test('both native OTA modes apply identical bounded and strict metadata gates before upload and credential use', () => {
+  const { load } = createRequire(import.meta.url)('js-yaml');
+  const { jobs } = load(readFileSync(new URL('../../.github/workflows/eas-preview.yml', import.meta.url), 'utf8'));
+  const exporter = jobs.prepare.steps.find(step => step.id === 'source');
+  const validator = jobs.publish.steps.find(step => step.name === 'Revalidate immediately before publication');
+  const publish = jobs.publish.steps.find(step => step.env?.EXPO_TOKEN);
+  assert.equal(exporter.if, "inputs.operation != 'build_preview'");
+  assert.ok(jobs.publish.steps.indexOf(validator) < jobs.publish.steps.indexOf(publish));
+  for (const step of [exporter, validator]) {
+    assert.equal(step.env?.EXPO_TOKEN, undefined);
+    assert.match(step.run, /verify-eas-preview\.mjs"? bundle "\$RUNNER_TEMP\/ota" "\$PLATFORM"/);
+    assert.match(step.run, /draft-eas-update\.mjs"? bundle "\$RUNNER_TEMP\/ota" "\$PLATFORM"/);
+    assert.doesNotMatch(step.run, /publish_draft_update/);
+  }
+  const root = mkdtempSync(join(tmpdir(), 'tk-native-artifact-'));
+  try {
+    const bundle = '_expo/static/js/android/main.hbc';
+    mkdirSync(join(root, '_expo/static/js/android'), { recursive: true });
+    mkdirSync(join(root, 'assets'));
+    writeFileSync(join(root, bundle), 'fixture');
+    writeFileSync(join(root, 'assets/abc'), 'fixture');
+    const metadata = { bundler: 'metro', fileMetadata: {
+      android: { bundle, assets: [{ path: 'assets/abc', ext: 'png' }] },
+    } };
+    const save = () => writeFileSync(join(root, 'metadata.json'), JSON.stringify(metadata));
+    save();
+    assert.doesNotThrow(() => requireDraftBundle(root, 'android'));
+    metadata.fileMetadata.web = {};
+    save();
+    assert.throws(() => requireDraftBundle(root, 'android'), /native platforms/);
+    delete metadata.fileMetadata.web;
+    metadata.fileMetadata.android.assets[0].ext = '../json';
+    save();
+    assert.throws(() => requireDraftBundle(root, 'android'), /unsafe path or extension/);
+    metadata.fileMetadata.android.assets[0].ext = 'png';
+    save();
+    for (const optional of ['assetmap.json', 'eas-update-metadata.json']) {
+      writeFileSync(join(root, optional), '{}');
+      assert.throws(() => requireDraftBundle(root, 'android'), /Unexpected optional metadata/);
+      rmSync(join(root, optional));
+    }
+    assert.doesNotThrow(() => requireDraftBundle(root, 'android'));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
