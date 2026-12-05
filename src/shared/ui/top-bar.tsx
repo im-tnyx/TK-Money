@@ -86,8 +86,11 @@ export function TopBar({ title, onBack, rightAction }: TopBarProps) {
                   </Svg>
                 </View>
               ) : (
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
-                  style={[typographyTokens.button, fontStyle('600'), { color: colors.accent }]}>{rightAction.label}</Text>
+                <View style={[styles.textPill, { borderColor: colors.backButtonBorder }]}>
+                  <SurfaceBackground />
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
+                    style={[typographyTokens.button, fontStyle('600'), styles.actionLabel, { color: colors.accent }]}>{rightAction.label}</Text>
+                </View>
               )}
             </Pressable>
           )}
@@ -109,6 +112,17 @@ const styles = StyleSheet.create({
   sideWithAction: { width: 88 },
   backButtonWithAction: { width: topBar.backButtonSize + topBar.sidePadding * 2, flex: 0, height: '100%' },
   rightButton: { flex: 1, justifyContent: 'center', alignItems: 'flex-end', paddingEnd: topBar.sidePadding },
+  textPill: {
+    width: '100%',
+    height: topBar.backButtonSize,
+    borderRadius: topBar.backButtonSize / 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  actionLabel: { maxWidth: '100%', textAlign: 'center' },
   iconCircle: {
     width: topBar.backButtonSize,
     height: topBar.backButtonSize,

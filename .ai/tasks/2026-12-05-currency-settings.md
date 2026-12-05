@@ -8,7 +8,7 @@
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner instruction, 2026-12-05: implement Currency Settings from current main, create task and scoped branch, stop at Draft PR; no merge |
 | Branch / base SHA | `feat/currency-settings` / `d913fd0a07476af38700cc7f7dafe1dee9e8002e` |
-| Last implementation commit | `827a9de965dc709763677ed5fad3144750c54ec5` (empty Sub Currency section); circular Add action follow-up is in the subsequent commit |
+| Last implementation commit | `911967d9f46f16a32e5d0d2ad19e269d8714be46` (circular Add action); Change pill follow-up is in the subsequent commit |
 | PR | [Draft PR #22](https://github.com/im-tnyx/TK-Money/pull/22) |
 | Tracking Issue / Project item | [#21](https://github.com/im-tnyx/TK-Money/issues/21); Project item URL not observable |
 | Project status / metadata | In Progress per recorded owner-authorized reconciliation on PR #22; current live board read unavailable, no other metadata inferred |
@@ -35,7 +35,8 @@
 - Move the full grouped Currency card above App settings on More; preserve Main/Sub row order and existing navigation.
 - Owner follow-up: add an accessible Settings section heading above the App settings card, using the same heading component, typography and inset as Currency. No other visual or behavioral change.
 - Owner follow-up: hide the entire Sub Currencies heading and list card when the saved Sub list is empty, including after removal of the last Sub. Retain the Main Currency card, accessible Add action, More navigation row and genuine loading/save/read status feedback. The section appears after the first successful add.
-- Owner follow-up: render the Sub Currency Add action as a centered SVG plus inside the existing Back button circle (36 dp circle, 20 dp icon, 2-unit stroke, same border, semantic foreground, surface, symmetric side slot and full-height press target). Preserve disabled state, haptics, accessibility and text-only Change behavior. No other TopBar consumer redesign.
+- Owner follow-up: render the Sub Currency Add action as a centered SVG plus inside the existing Back button circle (36 dp circle, 20 dp icon, 2-unit stroke, same border, semantic foreground, surface, symmetric side slot and full-height press target). Preserve disabled state, haptics and accessibility. No other TopBar consumer redesign.
+- Owner follow-up: Change uses a pill-shaped text action with the same 36 dp height, 18 dp radius, border, surface and 16 dp outer inset as Back/Add. Preserve accent text, existing touch target, centered title and disabled/haptic behavior. Narrow-device and font-scale verification remains pending.
 - Both Main and Sub detail use a synthetic preview amount of 1 (default two decimals; symbol position and decimal preference still apply).
 - Remove Auto from the visible Number Format selector and row; resolve the existing internal default to Lakhs (INR) or Millions (other codes). Preserve stored overrides and the v1 record, no migration or clearing. Test the visible choices and grouping with larger explicit fixtures.
 - Same branch and Draft PR #22; no unrelated preview reliability changes or merge.
