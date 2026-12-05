@@ -49,3 +49,8 @@ Publish only to the existing PR #6 branch, inspect required checks, then stop fo
 
 - The owner compared the App settings screenshot with the small circular Back icon in the Import transactions reference and reported that both Android and iPhone still look too large. The preceding 40 dp circle / 12 dp chevron adjustment at `0bb4872` was insufficient. The one shared TopBar now uses a 36 dp circle and 8×8 dp chevron with a direction-aware 3 dp optical offset on both platforms. The 48×50 dp press area, 50 dp bar, stroke width, semantic colors and other layout remain unchanged. Native visual acceptance is still pending.
 - Linux Node 24.22.3 working tree based on `0bb487262dd68ab26da43f6fee2d50c11b56e2cf`: `npm run typecheck`, `npm run test:theme` (38/38), offline Android/iOS Expo exports and `git diff --check` passed. The reference comparison uses owner-provided screenshots; the changed build has not yet been viewed on either phone.
+
+## Back button spacing and icon token (2026-12-05)
+
+- After reviewing the 36 dp circle, the owner kept its round size, requested more side padding, and selected a 12 dp Back icon token. The shared TopBar keeps the 36 dp circle and 50 dp bar, changes each side gap from 6 to 16 dp using a symmetrical 68 dp slot, and uses `topBar.backIconSize` from `size.dp12` for the chevron. The opposing empty slot has the same width so the title stays centered. The 2 dp stroke and theme colors remain. Android and iPhone visual acceptance is pending.
+- Linux Node 24.22.3 working tree based on `e790da3ee879fe4515a7916097987a3624b71ef6`: `npm run typecheck`, `npm run test:theme` (38/38), offline Android/iOS Expo exports and `git diff --check` passed. No connected phone or simulator was used to claim alignment acceptance.

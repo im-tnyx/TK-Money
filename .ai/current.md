@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #6 navigation remediation passed required checks at `0bb4872`; owner-requested smaller Back icon change pending publication and device acceptance |
+| Status | PR #6 navigation remediation passed required checks at `e790da3`; Back button side-padding and 12 dp icon follow-up in progress; device acceptance pending |
 | Active Task | [App settings navigation](tasks/2026-12-05-app-settings-navigation.md) |
-| Next action | Validate and publish the smaller Back icon on the existing branch, verify final-head checks, then await device acceptance, independent re-review and separate merge authorization |
+| Next action | Validate and publish the Back button spacing follow-up on the existing branch, verify final-head checks, then await device acceptance, independent re-review and separate merge authorization |
 
 Foundation is present on main: [Expo foundation](tasks/2026-11-29-expo-foundation.md). The owner clarified the earlier launch result concerned iPhone Expo Go; native APK/IPA installed-app acceptance remains unverified.
 

@@ -53,7 +53,7 @@ export function TopBar({ title, onBack }: TopBarProps) {
 
 const styles = StyleSheet.create({
   bar: { height: topBar.height, flexDirection: 'row', alignItems: 'center' },
-  side: { width: 48, alignSelf: 'stretch' },
+  side: { width: topBar.backButtonSize + topBar.sidePadding * 2, alignSelf: 'stretch' },
   title: {
     flex: 1,
     textAlign: 'center',
@@ -61,20 +61,20 @@ const styles = StyleSheet.create({
   },
   backButton: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   iconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: topBar.backButtonSize,
+    height: topBar.backButtonSize,
+    borderRadius: topBar.backButtonSize / 2,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pressed: { opacity: 0.65 },
   chevron: {
-    width: 8,
-    height: 8,
+    width: topBar.backIconSize,
+    height: topBar.backIconSize,
     borderLeftWidth: 2,
     borderBottomWidth: 2,
-    left: I18nManager.isRTL ? -3 : 3,
+    left: I18nManager.isRTL ? -4 : 4,
     transform: [{ rotate: I18nManager.isRTL ? '225deg' : '45deg' }],
   },
 });
