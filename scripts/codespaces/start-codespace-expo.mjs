@@ -232,8 +232,24 @@ export async function checkedManagedRecord(recoverStale = false, recordPath = PI
   return null;
 }
 
-async function verifyListener(record) {
-  const { state, listener } = await retryOwnership(() => inspectManagedMetro(record, ROOT));
+// A newly spawned npm process can rewrite its command title while starting.
+// Resample only a command-only denial after the full structural identity and
+// listener checks passed. Never retry a foreign listener or hard identity
+// mismatch, and never accept an unmatched command or adopt an unknown child.
+export async function retryStartupOwnership(check, options) {
+  return retryOwnership(async () => {
+    try { return await check(); }
+    catch (error) {
+      if (error?.code !== 'OWNERSHIP_COMMAND_UNKNOWN') throw error;
+      throw Object.assign(Error('START_COMMAND_UNVERIFIED: Newly spawned Metro command could not be verified.'), {
+        code: 'OWNERSHIP_RACE',
+      });
+    }
+  }, options);
+}
+
+async function verifyListener(record, retry = retryOwnership) {
+  const { state, listener } = await retry(() => inspectManagedMetro(record, ROOT));
   return state === 'OWNED_METRO' && listener === 'OWNED';
 }
 
@@ -280,11 +296,11 @@ export async function tunnelReady(port = PORT) {
   return (await tunnelUrl(port)) !== null;
 }
 
-async function ownedTunnel(record) {
+async function ownedTunnel(record, retry = retryOwnership) {
   const port = record.port ?? PORT;
-  if (!(await verifyListener(record)) || !(await metroReady(port))) return null;
+  if (!(await verifyListener(record, retry)) || !(await metroReady(port))) return null;
   const url = await tunnelUrl(port);
-  return await verifyListener(record) ? url : null;
+  return await verifyListener(record, retry) ? url : null;
 }
 
 async function portIsFree(port = PORT) {
@@ -584,7 +600,7 @@ export async function startAttempt(fingerprint, manual, preferredPort) {
       reason = 'START_EXITED';
       break;
     }
-    if (await ownedTunnel(record)) {
+    if (await ownedTunnel(record, retryStartupOwnership)) {
       console.log(`TK Money Expo Go tunnel ready; managed Metro serves port ${port}.`);
       return null;
     }

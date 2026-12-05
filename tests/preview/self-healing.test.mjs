@@ -12,7 +12,7 @@ import {
 } from '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
 import {
   checkedManagedRecord, checkStartupIdentity, previewAction, requireStartupIdentity,
-  retryStartup, signalMetroGroup, stopOwnedMetro, withStartupLock,
+  retryStartup, retryStartupOwnership, signalMetroGroup, stopOwnedMetro, withStartupLock,
 } from '../../scripts/codespaces/start-codespace-expo.mjs';
 
 const record = { pid: 81, startTicks: '1234', port: 8083 };
@@ -134,6 +134,65 @@ test('startup rejects PID reuse after a successful poll and checks all identity 
   assert.throws(() => requireStartupIdentity(record.pid, record.startTicks, () => null), /START_IDENTITY_UNKNOWN/);
   const starter = readFileSync(new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url), 'utf8');
   assert.match(starter, /requireStartupIdentity\(child\.pid, started\.startTicks\);\n\s+writeFileSync\(pending,/);
+});
+
+test('only newly spawned Metro readiness resamples command-only ownership denials', async () => {
+  const delays = [];
+  const pause = async ms => { delays.push(ms); };
+  const inspect = (proc, listener = 'OWNED') =>
+    classifyRecord(record, proc, group, listener, leader.cwd, leader.uid);
+  const pending = { ...leader, command: 'npm' };
+  assert.throws(() => inspect(pending), { code: 'OWNERSHIP_COMMAND_UNKNOWN' });
+  let reads = 0;
+  await assert.rejects(retryOwnership(() => { reads += 1; return inspect(pending); }, { pause }),
+    { code: 'OWNERSHIP_COMMAND_UNKNOWN' });
+  assert.equal(reads, 1, 'normal ownership checks must not retry command denials');
+  assert.deepEqual(delays, []);
+
+  reads = 0;
+  assert.equal(await retryStartupOwnership(() => {
+    reads += 1;
+    return inspect(reads <= 2 ? pending : leader);
+  }, { pause }), 'OWNED_METRO');
+  assert.equal(reads, 3);
+  assert.deepEqual(delays, [100, 200]);
+
+  reads = 0;
+  delays.length = 0;
+  await assert.rejects(retryStartupOwnership(() => { reads += 1; return inspect(pending); },
+    { pause }), /START_COMMAND_UNVERIFIED/);
+  assert.equal(reads, 5);
+  assert.deepEqual(delays, [100, 200, 400, 500]);
+});
+
+test('startup-only command resampling never retries a hard identity mismatch or foreign listener', async () => {
+  for (const [proc, listener, denial] of [
+    [{ ...leader, command: 'npm', startTicks: '9999' }, 'EMPTY', /PID_REUSED/],
+    [{ ...leader, command: 'npm', uid: 1001 }, 'EMPTY', /OWNERSHIP_UNKNOWN/],
+    [{ ...leader, command: 'npm', cwd: '/other' }, 'EMPTY', /OWNERSHIP_UNKNOWN/],
+    [{ ...leader, command: 'npm', group: 99 }, 'EMPTY', /OWNERSHIP_UNKNOWN/],
+    [{ ...leader, command: 'npm', session: 99 }, 'EMPTY', /OWNERSHIP_UNKNOWN/],
+    [{ ...leader, command: 'npm', state: 'Z' }, 'EMPTY', /PID_PRESENT/],
+    [{ ...leader, command: 'npm' }, 'FOREIGN', /FOREIGN_LISTENER/],
+  ]) {
+    let reads = 0;
+    await assert.rejects(retryStartupOwnership(() => {
+      reads += 1;
+      return classifyRecord(record, proc, group, listener, leader.cwd, leader.uid);
+    }, { pause: () => assert.fail('hard denial must not retry') }), denial);
+    assert.equal(reads, 1);
+  }
+  let reads = 0;
+  await assert.rejects(retryStartupOwnership(() => {
+    reads += 1;
+    return classifyRecord(record, { ...leader, command: 'npm' }, group,
+      reads === 1 ? 'OWNED' : 'FOREIGN', leader.cwd, leader.uid);
+  }, { pause: async () => {} }), /FOREIGN_LISTENER/);
+  assert.equal(reads, 2, 'a new hard denial must stop an in-flight startup resample');
+  const starter = readFileSync(new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url), 'utf8');
+  assert.equal((starter.match(/ownedTunnel\(record, retryStartupOwnership\)/g) ?? []).length, 1);
+  assert.match(starter.slice(starter.indexOf('export async function startAttempt'), starter.indexOf('export async function retryStartup(start')),
+    /ownedTunnel\(record, retryStartupOwnership\)/);
 });
 
 function shutdownFixture({ afterTerm = group, afterKill = new Map(), listener = 'OWNED',
