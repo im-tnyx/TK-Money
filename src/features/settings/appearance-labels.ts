@@ -23,5 +23,5 @@ export const accentColorLabels: Record<AccentColor, string> = {
 export const appFontLabels: Record<AppFont, string> = {
   system: 'System',
   inter: 'Inter',
-  manrope: 'Manrope',
+  comfortaa: 'Comfortaa',
 };

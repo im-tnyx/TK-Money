@@ -5,7 +5,7 @@ import { useColorScheme } from 'react-native';
 import { themePreference } from '../../data/preferences/theme-preference';
 import { useSurfaceBlur } from '../../platform/use-surface-blur';
 import { defaultAccentColor, type AccentColor } from './accent-color';
-import { resolveFontStyle, type AppFont, type AppFontWeight } from './app-font';
+import { resolveFinancialFontStyle, resolveFontStyle, type AppFont, type AppFontWeight } from './app-font';
 import { createFontLoadManager, initialFontLoadState, withStartupTimeout, type FontLoadState } from './font-load-state';
 import { fontFamilySources } from './font-sources';
 import { fontLicenseNotices } from './font-license-notices';
@@ -20,6 +20,7 @@ type ThemeContextValue = {
   resolvedFont: AppFont;
   fontLoadStatus: FontLoadState['status'];
   fontStyle: (weight: AppFontWeight) => ReturnType<typeof resolveFontStyle>;
+  financialFontStyle: (weight: AppFontWeight) => ReturnType<typeof resolveFinancialFontStyle>;
   fontStyleForOption: (font: AppFont, weight: AppFontWeight) => ReturnType<typeof resolveFontStyle>;
   retryFontLoad: () => void;
   fontLicenseNotice: (font: AppFont) => string | null;
@@ -108,6 +109,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
       resolvedFont,
       fontLoadStatus,
       fontStyle: (weight) => resolveFontStyle(resolvedFont, weight, true),
+      financialFontStyle: (weight) => resolveFinancialFontStyle(resolvedFont, weight, true),
       fontStyleForOption: (option, weight) => resolveFontStyle(option, weight, fontLoader.current?.isLoaded(option) ?? false),
       retryFontLoad: () => fontLoader.current?.retry(),
       fontLicenseNotice: (family) => family === 'system' ? null : fontLicenseNotices[family],

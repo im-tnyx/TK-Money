@@ -16,9 +16,12 @@ test('font preference hydrates and persists; missing and invalid values select S
   assert.equal(await readFontPreference(storage), 'system');
   value = 'invalid';
   assert.equal(await readFontPreference(storage), 'system');
-  await writeFontPreference(storage, 'manrope');
-  assert.equal(await readFontPreference(storage), 'manrope');
-  assert.deepEqual(keys, Array(4).fill(APP_FONT_KEY));
+  value = 'manrope';
+  assert.equal(await readFontPreference(storage), 'comfortaa');
+  assert.equal(value, 'manrope'); // Read compatibility does not write during startup.
+  await writeFontPreference(storage, 'comfortaa');
+  assert.equal(await readFontPreference(storage), 'comfortaa');
+  assert.deepEqual(keys, Array(5).fill(APP_FONT_KEY));
 });
 
 test('storage failures never publish an unpersisted font', async () => {
@@ -29,11 +32,11 @@ test('storage failures never publish an unpersisted font', async () => {
     getItem: async () => saved,
     setItem: async () => { throw Error('write failed'); },
   };
-  await assert.rejects(writeFontPreference(failedWrite, 'manrope'), /write failed/);
+  await assert.rejects(writeFontPreference(failedWrite, 'comfortaa'), /write failed/);
   assert.equal(await readFontPreference(failedWrite), 'inter');
   const retry = { ...failedWrite, setItem: async (_key: string, value: string) => { saved = value; } };
-  await writeFontPreference(retry, 'manrope');
-  assert.equal(await readFontPreference(retry), 'manrope');
+  await writeFontPreference(retry, 'comfortaa');
+  assert.equal(await readFontPreference(retry), 'comfortaa');
 });
 
 test('System loads no custom assets and a successful selection loads only its family', async () => {
@@ -51,7 +54,7 @@ test('System loads no custom assets and a successful selection loads only its fa
   manager.select('inter');
   assert.deepEqual(calls, ['inter']);
   assert.ok(manager.isLoaded('inter'));
-  assert.equal(manager.isLoaded('manrope'), false);
+  assert.equal(manager.isLoaded('comfortaa'), false);
 });
 
 test('load failure falls back, retry recovers, and timeout cannot hold the launch forever', async () => {
@@ -75,11 +78,11 @@ test('load failure falls back, retry recovers, and timeout cannot hold the launc
     timeout = callback;
     return () => { timeout = undefined; };
   });
-  never.select('manrope');
+  never.select('comfortaa');
   assert.equal(shouldEnterApp(true, true, never.getState().status), false);
   timeout?.();
   await flush();
-  assert.deepEqual(never.getState(), { requested: 'manrope', resolved: 'system', status: 'error' });
+  assert.deepEqual(never.getState(), { requested: 'comfortaa', resolved: 'system', status: 'error' });
   assert.equal(shouldEnterApp(true, true, never.getState().status), true);
 });
 
@@ -88,14 +91,14 @@ test('rapid selections ignore stale loads and retain one visible choice', async 
   const manager = createFontLoadManager((font) => new Promise<void>((resolve) => { pending.set(font, resolve); }), () => {});
   manager.select('inter');
   await flush();
-  manager.select('manrope');
+  manager.select('comfortaa');
   await flush();
   pending.get('inter')?.();
   await flush();
-  assert.deepEqual(manager.getState(), { requested: 'manrope', resolved: 'system', status: 'loading' });
-  pending.get('manrope')?.();
+  assert.deepEqual(manager.getState(), { requested: 'comfortaa', resolved: 'system', status: 'loading' });
+  pending.get('comfortaa')?.();
   await flush();
-  assert.deepEqual(manager.getState(), { requested: 'manrope', resolved: 'manrope', status: 'ready' });
+  assert.deepEqual(manager.getState(), { requested: 'comfortaa', resolved: 'comfortaa', status: 'ready' });
   assert.ok(manager.isLoaded('inter'));
 });
 
@@ -122,5 +125,5 @@ test('slow theme hydration falls back after a bounded timeout without late overw
   resolveRead('inter');
   await flush();
   assert.equal(await hydration, null);
-  assert.equal(await withStartupTimeout(Promise.resolve('manrope')), 'manrope');
+  assert.equal(await withStartupTimeout(Promise.resolve('comfortaa')), 'comfortaa');
 });
