@@ -6,8 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const SHA = /^[0-9a-f]{40}$/;
 
-export function requireImmutablePRChangedPaths(captured, compare, current, headSha, baseSha,
-  { requirePreviewLabel = true } = {}) {
+export function requireImmutablePRChangedPaths(captured, compare, current, headSha, baseSha) {
   if (!SHA.test(headSha) || !SHA.test(baseSha)) {
     throw new Error('Invalid captured PR commit SHAs.');
   }
@@ -21,8 +20,7 @@ export function requireImmutablePRChangedPaths(captured, compare, current, headS
       captured.user?.login !== 'im-tnyx' || current.user?.login !== 'im-tnyx' ||
       captured.base?.ref !== 'main' || current.base?.ref !== 'main' ||
       captured.head?.repo?.full_name !== 'im-tnyx/TK-Money' ||
-      current.head?.repo?.full_name !== 'im-tnyx/TK-Money' ||
-      (requirePreviewLabel && !current.labels?.some((label) => label.name === 'tk-preview'))) {
+      current.head?.repo?.full_name !== 'im-tnyx/TK-Money') {
     throw new Error('PR changed after immutable head selection or is not eligible.');
   }
 

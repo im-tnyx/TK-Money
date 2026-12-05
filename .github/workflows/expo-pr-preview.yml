@@ -1,7 +1,7 @@
 name: TANIK EAS PREVIEW
 
-# Manual operations are owner-dispatched from trusted main. Automatic labeled
-# PR events use trusted main and never check out PR code on this runner.
+# All four operations are explicitly owner-dispatched from trusted main.
+# No PR event can automatically select or wake the dedicated preview Codespace.
 on:
   workflow_dispatch:
     inputs:
@@ -29,17 +29,12 @@ on:
           - ios
           - all
 
-  pull_request_target:
-    branches: [main]
-    types: [labeled, synchronize]
-
 permissions:
   contents: read
   pull-requests: read
-  issues: read
 
 concurrency:
-  group: ${{ (github.event_name == 'pull_request_target' || inputs.operation == 'codespaces_live') && format('tk-money-preview-eligibility-{0}', github.run_id) || 'tk-money-eas-pr-preview' }}
+  group: ${{ inputs.operation == 'codespaces_live' && format('tk-money-preview-eligibility-{0}', github.run_id) || 'tk-money-eas-pr-preview' }}
   cancel-in-progress: false
 
 jobs:
@@ -60,21 +55,14 @@ jobs:
   codespaces_eligibility:
     if: >-
       github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
-      ((github.event_name == 'pull_request_target' &&
-        (github.event.action == 'synchronize' || github.event.label.name == 'tk-preview') &&
-        contains(github.event.pull_request.labels.*.name, 'tk-preview') &&
-        github.event.sender.login == 'im-tnyx' && github.event.sender.id == 271889561 &&
-        github.event.pull_request.user.login == 'im-tnyx' &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        github.event.pull_request.head.ref != 'main') ||
-       (github.event_name == 'workflow_dispatch' && inputs.operation == 'codespaces_live'))
+      github.event_name == 'workflow_dispatch' && inputs.operation == 'codespaces_live' &&
+      github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
-      issues: read
-    outputs:
+        outputs:
       approved: ${{ steps.pr.outputs.approved }}
       pr_number: ${{ steps.pr.outputs.pr_number }}
       head_sha: ${{ steps.pr.outputs.head_sha }}
@@ -98,6 +86,8 @@ jobs:
     needs: codespaces_eligibility
     if: >-
       github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      github.event_name == 'workflow_dispatch' && inputs.operation == 'codespaces_live' &&
+      github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' &&
       needs.codespaces_eligibility.result == 'success' &&
       needs.codespaces_eligibility.outputs.approved == 'true'
     runs-on: ubuntu-latest
@@ -106,8 +96,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-      issues: read
-    concurrency:
+        concurrency:
       group: tk-money-codespaces-pr-preview
       cancel-in-progress: false
     steps:
@@ -265,14 +254,12 @@ jobs:
           done
           echo "::error title=START_TIMEOUT::Dedicated preview Codespace not available after 10 minutes of verified polling."
           exit 1
-      - name: Reuse an already healthy exact-SHA preview
-        id: existing
+      - name: Preflight selected checkout and managed Metro
         if: steps.pr.outputs.approved == 'true'
         env:
           GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
           CODESPACE_NAME: ${{ steps.codespace.outputs.name }}
           TARGET_SHA: ${{ steps.pr.outputs.head_sha }}
-          EVENT_NAME: ${{ github.event_name }}
           PR_READ_TOKEN: ${{ github.token }}
           PR_SHA: ${{ steps.pr.outputs.head_sha }}
           PR_BASE_SHA: ${{ steps.pr.outputs.base_sha }}
@@ -282,36 +269,24 @@ jobs:
           # Main-owned read-only gate also supports older approved PRs whose
           # starter predates --preflight. It never executes PR code here.
           env -u PR_READ_TOKEN GH_TOKEN="$PR_READ_TOKEN" bash .github/scripts/codespaces/recheck-codespaces-preview.sh
-          mode=""
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then mode="--manual"; fi
+          mode="--manual"
           gh codespace ssh --codespace "$CODESPACE_NAME" -- \
             node --input-type=module - "$mode" \
             < .github/scripts/codespaces/preflight-pr-codespaces-preview.mjs
           result="$(gh codespace ssh --codespace "$CODESPACE_NAME" -- \
             bash -s -- "$TARGET_SHA" < .github/scripts/codespaces/check-pr-codespaces-preview.sh)"
           case "$result" in
-            *EXACT_SHA)
-              if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-                echo 'no_op=false' >> "$GITHUB_OUTPUT"
-              elif gh codespace ssh --codespace "$CODESPACE_NAME" -- \
-                node --input-type=module - --status < "$RUNNER_TEMP/trusted-metro-starter.mjs"; then
-                echo 'no_op=true' >> "$GITHUB_OUTPUT"
-              else
-                echo 'no_op=false' >> "$GITHUB_OUTPUT"
-              fi
-              ;;
-            *REFRESH_REQUIRED) echo 'no_op=false' >> "$GITHUB_OUTPUT" ;;
+            *EXACT_SHA|*REFRESH_REQUIRED) ;;
             *) echo '::error::Unexpected Codespace probe result.'; exit 1 ;;
           esac
 
       - name: Sync exact PR source and bring up Expo Go tunnel
-        if: steps.pr.outputs.approved == 'true' && steps.existing.outputs.no_op != 'true'
+        if: steps.pr.outputs.approved == 'true'
         env:
           GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
           CODESPACE_NAME: ${{ steps.codespace.outputs.name }}
           TARGET_SHA: ${{ steps.pr.outputs.head_sha }}
           TARGET_PR: ${{ steps.pr.outputs.pr_number }}
-          EVENT_NAME: ${{ github.event_name }}
           PR_READ_TOKEN: ${{ github.token }}
           PR_SHA: ${{ steps.pr.outputs.head_sha }}
           PR_BASE_SHA: ${{ steps.pr.outputs.base_sha }}
@@ -360,8 +335,7 @@ jobs:
           gh codespace ssh --codespace "$CODESPACE_NAME" -- "$remote_finalize_command"
           # Recheck immediately before the worktree mutation. The remote sync
           # script stays on trusted main and independently checks the worktree.
-          mode=""
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then mode="--manual"; fi
+          mode="--manual"
           gh codespace ssh --codespace "$CODESPACE_NAME" -- \
             node --input-type=module - "$mode" \
             < .github/scripts/codespaces/preflight-pr-codespaces-preview.mjs
@@ -379,7 +353,6 @@ jobs:
           CODESPACE_NAME: ${{ steps.codespace.outputs.name }}
           TARGET_SHA: ${{ steps.pr.outputs.head_sha }}
           TARGET_PLATFORM: ${{ inputs.platform }}
-          EVENT_NAME: ${{ github.event_name }}
           PR_READ_TOKEN: ${{ github.token }}
           PR_SHA: ${{ steps.pr.outputs.head_sha }}
           PR_BASE_SHA: ${{ steps.pr.outputs.base_sha }}
@@ -387,7 +360,6 @@ jobs:
           MERGE_BASE: ${{ steps.pr.outputs.merge_base }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" != "workflow_dispatch" ]]; then TARGET_PLATFORM=all; fi
           case "$TARGET_PLATFORM" in android|ios|all) ;; *) exit 1 ;; esac
           env -u PR_READ_TOKEN GH_TOKEN="$PR_READ_TOKEN" bash .github/scripts/codespaces/recheck-codespaces-preview.sh
           gh codespace ssh --codespace "$CODESPACE_NAME" -- \

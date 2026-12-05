@@ -122,15 +122,13 @@ test('EAS selection is label-free and enforces Draft state before and after sour
   assert.throws(() => selectEasPreview('12', changedDraft, head, base, 'publish_draft_update'), /Draft PRs/);
 });
 
-test('live immutable selection still requires its label when EAS selection omits it', () => {
+test('both live and EAS immutable selection accept label-free owner snapshots', () => {
   const pr = fixture();
   const compare = { base_commit: { sha: base }, total_commits: 1, commits: [{ sha: head }],
     files: [{ filename: 'src/ui.ts', status: 'modified' }] };
-  assert.throws(() => requireImmutablePRChangedPaths(pr, compare, pr, head, base), /not eligible/);
-  assert.deepEqual(requireImmutablePRChangedPaths(pr, compare, pr, head, base,
-    { requirePreviewLabel: false }), ['src/ui.ts']);
+  assert.deepEqual(requireImmutablePRChangedPaths(pr, compare, pr, head, base), ['src/ui.ts']);
   assert.throws(() => requireImmutablePRChangedPaths(pr, compare,
-    { ...pr, head: { ...pr.head, sha: base } }, head, base, { requirePreviewLabel: false }), /not eligible/);
+    { ...pr, head: { ...pr.head, sha: base } }, head, base), /not eligible/);
 });
 
 test('automated preview requires dedicated name, immutable ID, display label, repository and owner', () => {

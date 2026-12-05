@@ -28,10 +28,13 @@ test('every managed Metro port disables Codespaces auto-forwarding and stays pri
   }
 });
 
-test('manual dispatch forces sync and owned restart; automatic pushes preserve healthy Metro', () => {
+test('manual dispatch forces sync and owned restart; no automatic PR wake', () => {
   const workflow = read('.github/workflows/expo-pr-preview.yml');
   const starter = read('scripts/codespaces/start-codespace-expo.mjs');
-  assert.match(workflow, /if \[\[ "\$EVENT_NAME" == "workflow_dispatch" \]\]; then\s+echo 'no_op=false'/);
+  assert.doesNotMatch(workflow, /pull_request_target|labels\.\*|no_op/);
+  assert.match(workflow, /github\.event_name == 'workflow_dispatch'/);
+  assert.match(workflow, /concurrency:\s+group: tk-money-codespaces-pr-preview\s+cancel-in-progress: false/);
+  assert.doesNotMatch(read('.github/scripts/codespaces/recheck-codespaces-preview.sh'), /issues\?state=open|labels=tk-preview/);
   assert.match(workflow, /mode="--manual"/);
   assert.match(starter, /current && \(manual \|\| !compatibleRuntime/);
   assert.match(starter, /await startManaged\(fingerprint, manual, recoveryPort\)/);

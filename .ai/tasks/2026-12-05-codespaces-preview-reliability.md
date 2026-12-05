@@ -1,0 +1,41 @@
+# Codespaces preview reliability and label-free manual selection
+
+| Field | Value |
+| --- | --- |
+| Status | In progress; candidate not accepted |
+| Objective | Reliably select and verify one owner-approved source PR in the dedicated Codespace, without a GitHub label |
+| Implementation owner | ChatGPT, GitHub-connected Cloud session (handoff only after recorded) |
+| Coordinating owner | Repository owner |
+| Approval evidence | Owner requested a separate branch, removal of label requirement, iterative refinement and no merge before full testing |
+| Branch / base SHA | `fix/codespaces-preview-reliability` / `d913fd0a07476af38700cc7f7dafe1dee9e8002e` |
+| Last implementation commit | Initial candidate; verify the live branch head and exact-head CI before review |
+| PR / tracking | Draft PR planned; related open PR #22 and device follow-up #7 are separate and must remain intact |
+| Project status / metadata | Project #3 not readable through current connection; no metadata inferred |
+| Project sync | PENDING_SYNC: intended In Progress; canonical draft PR/item and status need reconciliation; preserve other fields |
+
+## Required context
+
+- [Repository instructions](../../AGENTS.md), [current task pointer](../current.md), [preview guide](../../docs/EXPO-PREVIEW.md), [device follow-up](2026-11-29-expo-validation-follow-up.md), [prior preview archive](../archive/2026/2026-11-29-preview-validation-and-recovery.md), [Project guide](../../.github/PROJECTS.md).
+- Verified remote main and open Draft PR [#22](https://github.com/im-tnyx/TK-Money/pull/22), exact source SHA `9a79707ec31f304fa51c5eba0223fbc7d04a8c0a`. Keep its branch, labels, source and pending validation intact. No local working-tree or authenticated Codespace shell access in this connector session. Do not overwrite shared current-task pointer while Currency Settings has an active slice.
+
+## Evidence and scope
+
+- [Run 47530648284](https://github.com/im-tnyx/TK-Money/actions/runs/47530648284): authorization failed; label missing at repository level before owner created it.
+- [Run 47531799475](https://github.com/im-tnyx/TK-Money/actions/runs/47531799475): stale record recovery and bundle import succeeded; generic Git failure. Owner reflog confirms checkout reached selected SHA at 14:41:52 UTC. Exact failed command and post-checkout hook hypothesis unconfirmed.
+- [Run 47532514540](https://github.com/im-tnyx/TK-Money/actions/runs/47532514540): install, Git sync and Metro tunnel succeeded; both source probes failed with generic zero counts. Owner diagnostic returned undefined top-level sources/sourcesContent; indexed map or another response shape is suspected, not proven. Later port closed; owner confirmed boot ID changed, consistent with Codespace restart rather than a proven Metro crash.
+- Phase 1: replace mandatory GitHub label and automatic PR trigger with explicit owner-only manual dispatch for all four modes. Preserve exact trusted main, first attempt, repository/owner identity, source-only immutable comparison, rechecks, shared live concurrency, environment and dedicated preview-only Codespace identity. Do not remove the Codespace display-name gate, EAS routing branch/channel `tk-preview`, or Git bundle ref.
+- Phase 2: fixed sanitized diagnostics for Git operation and Metro source probe; confirm actual map shape, then support required flat/indexed format with strict bounded validation, exact per-module Git content and platform-specific affected evidence. Diagnose checkout without disabling hooks or ignoring Git failures. Preserve stale recovery, lock and listener/process ownership.
+- Allowed writes: preview workflow, existing preview scripts, focused tests under tests/preview, preview documentation and this brief. No app UI/finance, credentials, protection changes, dependency or native config changes, Tio-Money writes, EAS publication, shared Projects-card changes, branch deletion, merge or bypass.
+- Design choice: automatic PR sync/wake is deliberately disabled rather than allowing unlabeled PRs to auto-select a shared preview. Re-dispatch with the new PR number or revision. A future automatic selected-PR mechanism requires an explicit owner decision and independent security review.
+
+## Acceptance and validation
+
+- Owner manual selection of unlabeled Draft and Ready source-only PRs; deny automatic events, wrong owner/ref/attempt/repo, fork/closed/stale or moved PR, unsafe paths, malformed/truncated compare and wrong Codespace ID/name/display/owner/repo. Both selected platforms and existing EAS state rules preserved.
+- Test fresh boot/no process, stale record, same SHA manual refresh, same PR new commit, second PR selection, concurrent manual dispatch, dirty tree/foreign listener, failed checkout including partial checkout; exact SHA, no lost work, no unsafe process termination.
+- Verify Android and iOS live maps with actual safe structural metadata, exact current app and affected source counts; negative fixtures for stale/deleted/duplicate/untracked/malformed maps, platform overrides and bounded responses. Phone smoke/Fast Refresh and stop/resume evidence separately record device/version/SHA.
+- Run focused and full `preview:test`, syntax/YAML/shell checks, typecheck, test:theme, Expo SDK dependency check, Android/iOS exports, diff/link checks, and genuine required attribution checks on exact candidate head. Independent review required. No tests claimed at initial candidate.
+- Trusted production dispatch is main-only, and tooling PRs are intentionally ineligible as privileged source. Before merge, use isolated credential-free fixtures/integration harness and owner-authorized dedicated test session for actual candidate probe/checkout behavior. Do not point a privileged workflow at feature code or weaken main restrictions to claim a pre-merge pass. Full live evidence is a blocker until verified; post-merge operational smoke remains separate.
+
+## Handoff
+
+Keep this task active (not archived) through every refinement; record exact commit, check results, review findings and any owner-approved scope changes. Draft PR only. Separate explicit owner merge approval after complete applicable acceptance; no merge or issue closure now.
