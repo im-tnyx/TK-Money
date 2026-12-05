@@ -78,11 +78,11 @@ export function checkLiveSourceTree(root, base, head, mergeBase, previousHead) {
   requireTree(gitRead(root, ['ls-tree', '-r', '-z', '--full-tree', head]));
 }
 
-const streamed = process.argv[1] === '-';
-if (!import.meta.url.startsWith('data:') &&
-    (streamed || (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)))) {
+// File CLI and the trusted SSH stdin wrapper invoke this explicitly.
+// Importing from another stdin entrypoint must never inspect its arguments,
+// print validation results, or change its exit code.
+export function runLiveSourceTreeCli(args) {
   try {
-    const args = process.argv.slice(2);
     if (args.length !== 3) deny('ACTIVE_SOURCE_TUPLE_DENIED');
     checkLiveSourceTree(process.cwd(), ...args);
     console.log('LIVE_SOURCE_TREE_PASS: immutable source-only regular-file trees verified.');
@@ -91,4 +91,9 @@ if (!import.meta.url.startsWith('data:') &&
     console.error(code);
     process.exitCode = 1;
   }
+}
+
+if (import.meta.url.startsWith('file:') && process.argv[1] && process.argv[1] !== '-' &&
+    resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  runLiveSourceTreeCli(process.argv.slice(2));
 }

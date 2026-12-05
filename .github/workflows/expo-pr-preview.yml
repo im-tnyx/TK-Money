@@ -251,7 +251,7 @@ jobs:
             printf "%s\n" 'run_trusted_source_scope() {' \
               "  node --input-type=module - \"\$1\" \"\$2\" \"\$3\" <<'TRUSTED_SOURCE_SCOPE'"
             cat .github/scripts/codespaces/verify-preview-source-tree.mjs
-            printf "%s\n" 'TRUSTED_SOURCE_SCOPE' '}'
+            printf "%s\n" 'runLiveSourceTreeCli(process.argv.slice(2));' 'TRUSTED_SOURCE_SCOPE' '}'
             cat .github/scripts/codespaces/sync-pr-codespaces-preview.sh
           } > "$RUNNER_TEMP/trusted-metro-sync.sh"
           node .github/scripts/codespaces/build-active-preview-program.mjs > "$RUNNER_TEMP/trusted-active-preview.mjs"

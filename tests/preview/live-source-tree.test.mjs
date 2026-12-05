@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
@@ -101,3 +102,70 @@ test('shared Live source validation precedes privileged steps, source execution,
   assert.match(worker, /checkLiveSourceTree\(ROOT, selected.base, selected.head, selected.mergeBase, session.head\)/);
   assert.match(worker, /checkLiveSourceTree\(ROOT, base, head, mergeBase\)/);
 });
+
+test('stdin candidate imports source policy without running its file CLI or changing the parent exit status', () => {
+  const policy = new URL('../../.github/scripts/codespaces/verify-preview-source-tree.mjs', import.meta.url);
+  const code = 'const policy = await import(' + JSON.stringify(policy.href) + ');\n' +
+    'if (typeof policy.checkLiveSourceTree !== "function" || process.exitCode) process.exit(9);\n' +
+    'console.log("IMPORT_ONLY_PASS");\n';
+  const child = spawnSync(process.execPath, ['--input-type=module', '-',
+    'a'.repeat(40), '22', 'b'.repeat(40), 'fixture-space', '123', 'all', '--activate-only'],
+    { input: code, encoding: 'utf8', timeout: 30000 });
+  assert.equal(child.error, undefined);
+  assert.equal(child.status, 0);
+  assert.equal(child.stderr, '');
+  assert.equal(child.stdout.trim(), 'IMPORT_ONLY_PASS');
+});
+
+test('actual file CLI and trusted workflow-generated SSH stdin scope both validate and fail closed',
+  { skip: process.platform !== 'linux', timeout: 60000 }, () => {
+    withRepo(({ root, git, base, commit }) => {
+      git('switch', '-c', 'source');
+      writeFileSync(join(root, 'src/view.ts'), 'export const view = 2;\n');
+      const head = commit('source only');
+      const repoRoot = new URL('../../', import.meta.url);
+      const policy = fileURLToPath(new URL('.github/scripts/codespaces/verify-preview-source-tree.mjs', repoRoot));
+      const { load } = createRequire(import.meta.url)('js-yaml');
+      const workflow = load(readFileSync(new URL('.github/workflows/expo-pr-preview.yml', repoRoot), 'utf8'));
+      const pack = workflow.jobs.codespaces_live.steps.find(step =>
+        step.name === 'Prepare trusted Metro programs for SSH streaming');
+      assert.ok(pack);
+      const scratch = mkdtempSync(join(tmpdir(), 'tk-source-stream-'));
+      try {
+        execFileSync('bash', ['-c', pack.run], {
+          cwd: fileURLToPath(repoRoot), env: { ...process.env, RUNNER_TEMP: scratch },
+          timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        const generated = readFileSync(join(scratch, 'trusted-metro-sync.sh'), 'utf8');
+        const start = generated.indexOf('run_trusted_source_scope() {');
+        const end = generated.indexOf('\nTRUSTED_SOURCE_SCOPE\n}', start);
+        assert.ok(start >= 0 && end > start);
+        const wrapper = generated.slice(start, end + '\nTRUSTED_SOURCE_SCOPE\n}'.length) +
+          '\nrun_trusted_source_scope "$@"\n';
+        const direct = args => spawnSync(process.execPath, [policy, ...args], {
+          cwd: root, encoding: 'utf8', timeout: 30000,
+        });
+        const streamed = args => spawnSync('bash', ['-c', wrapper, 'fixture', ...args], {
+          cwd: root, encoding: 'utf8', timeout: 30000,
+        });
+        for (const run of [direct, streamed]) {
+          const success = run([base, head, base]);
+          assert.equal(success.error, undefined);
+          assert.equal(success.status, 0, success.stderr);
+          assert.equal(success.stderr, '');
+          assert.match(success.stdout, /^LIVE_SOURCE_TREE_PASS:/);
+          assert.equal(success.stdout.match(/LIVE_SOURCE_TREE_PASS/g).length, 1);
+          const denied = run([base, head, head]);
+          assert.equal(denied.error, undefined);
+          assert.equal(denied.status, 1);
+          assert.match(denied.stderr, /^ACTIVE_SOURCE_MERGE_BASE_DENIED/);
+          assert.doesNotMatch(denied.stdout, /LIVE_SOURCE_TREE_PASS/);
+          const missing = run([base, head]);
+          assert.equal(missing.status, 1);
+          assert.match(missing.stderr, /^ACTIVE_SOURCE_TUPLE_DENIED/);
+        }
+        assert.equal(git('rev-parse', 'HEAD'), head);
+        assert.equal(git('status', '--porcelain=v1'), '');
+      } finally { rmSync(scratch, { recursive: true, force: true }); }
+    });
+  });
