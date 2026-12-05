@@ -67,13 +67,6 @@ export function CurrencyStatus({ isReady, isSaving, hasReadError, hasSaveError, 
     {hasSaveError && <CurrencyMessage message="Couldn’t save currency settings. Your previous settings are unchanged. Try again." />}
   </>;
 }
-export function CurrencyRemoveButton({ onPress, disabled }: { onPress: () => void; disabled: boolean }) {
-  const { colors, fontStyle } = useAppTheme();
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-    style={({ pressed }) => [styles.action, (pressed || disabled) && styles.dim]}>
-    <Text style={[typographyTokens.button, fontStyle('600'), { color: colors.textPrimary, textAlign: 'center' }]}>Remove Currency</Text>
-  </Pressable>;
-}
 const styles = StyleSheet.create({
   card: { borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
   heading: { ...typographyTokens.sectionHeading, paddingHorizontal: 4 },

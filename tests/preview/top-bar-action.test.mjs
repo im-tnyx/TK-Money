@@ -13,3 +13,19 @@ test('Main Currency Change uses a themed pill with the Back button height and bo
   assert.match(bar, /rightButton: \{ flex: 1, justifyContent: 'center', alignItems: 'flex-end', paddingEnd: topBar\.sidePadding \}/);
   assert.match(bar, /styles\.actionLabel, \{ color: colors\.accent \}/);
 });
+
+test('Saved Sub Currency detail uses the shared circular delete icon instead of a body button', () => {
+  const root = process.cwd();
+  const bar = readFileSync(path.join(root, 'src/shared/ui/top-bar.tsx'), 'utf8');
+  const detail = readFileSync(path.join(root, 'src/features/currency/currency-detail-screen.tsx'), 'utf8');
+  const controller = readFileSync(path.join(root, 'src/features/currency/use-currency-settings.ts'), 'utf8');
+  assert.match(bar, /icon\?: 'add' \| 'delete'/);
+  assert.match(bar, /const isIconAction = rightAction\?\.icon === 'add' \|\| rightAction\?\.icon === 'delete'/);
+  assert.match(bar, /d=\{rightAction\.icon === 'delete'/);
+  assert.match(bar, /isIconAction \? styles\.backButton : styles\.rightButton/);
+  assert.match(bar, /<Svg accessible=\{false\} width=\{topBar\.backIconSize\} height=\{topBar\.backIconSize\} viewBox="0 0 20 20">\s*<Path\s+d=\{rightAction\.icon === 'delete'/);
+  assert.match(detail, /rightAction=\{isReady && detailCode \? \{\s*label: 'Remove Currency', icon: 'delete', accessibilityLabel: 'Remove ' \+ detailCode \+ ' currency',\s*disabled, onPress: onRemove,\s*\} : undefined\}/);
+  assert.doesNotMatch(detail, /CurrencyRemoveButton/);
+  assert.match(controller, /function remove\(\) \{\s*if \(!detailCode \|\| disabled \|\| pending\.current\) return;\s*setError\(null\);\s*setActiveSheet\(\{ kind: 'confirm-remove', code: detailCode, expected: preferences \}\);/);
+  assert.match(controller, /type: 'remove', code: selected, confirmed: true/);
+});

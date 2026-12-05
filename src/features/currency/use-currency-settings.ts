@@ -96,7 +96,6 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
   }
   function remove() {
     if (!detailCode || disabled || pending.current) return;
-    tap();
     setError(null);
     setActiveSheet({ kind: 'confirm-remove', code: detailCode, expected: preferences });
   }

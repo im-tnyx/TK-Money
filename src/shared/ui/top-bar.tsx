@@ -9,7 +9,7 @@ import { SurfaceBackground } from './surface-background';
 
 export type TopBarAction = {
   label: string;
-  icon?: 'add';
+  icon?: 'add' | 'delete';
   accessibilityLabel?: string;
   disabled?: boolean;
   onPress: () => void;
@@ -24,7 +24,7 @@ type TopBarProps = {
 export function TopBar({ title, onBack, rightAction }: TopBarProps) {
   const { colors, fontStyle } = useAppTheme();
   const { tap } = useHapticFeedback();
-  const isIconAction = rightAction?.icon === 'add';
+  const isIconAction = rightAction?.icon === 'add' || rightAction?.icon === 'delete';
   const hasTextAction = rightAction !== undefined && !isIconAction;
 
   return (
@@ -81,8 +81,11 @@ export function TopBar({ title, onBack, rightAction }: TopBarProps) {
                 <View style={[styles.iconCircle, { borderColor: colors.backButtonBorder }]}>
                   <SurfaceBackground />
                   <Svg accessible={false} width={topBar.backIconSize} height={topBar.backIconSize} viewBox="0 0 20 20">
-                    <Path d="M10 2 L10 18 M2 10 L18 10" fill="none"
-                      stroke={colors.textPrimary} strokeWidth={2} strokeLinecap="square" />
+                    <Path
+                      d={rightAction.icon === 'delete'
+                        ? 'M3 5 H17 M8 5 V2 H12 V5 M5 5 L6 18 H14 L15 5 M8.5 8 V15 M11.5 8 V15'
+                        : 'M10 2 L10 18 M2 10 L18 10'}
+                      fill="none" stroke={colors.textPrimary} strokeWidth={2} strokeLinecap="square" />
                   </Svg>
                 </View>
               ) : (
