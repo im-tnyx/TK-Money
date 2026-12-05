@@ -8,7 +8,7 @@
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner instruction, 2026-12-05: implement Currency Settings from current main, create task and scoped branch, stop at Draft PR; no merge. Follow-up screenshot and owner reply Yes on 2026-12-05 interpreted as approval for actual public reference-rate preview in Sub Currency Detail only. |
 | Branch / base SHA | `feat/currency-settings` / `d913fd0a07476af38700cc7f7dafe1dee9e8002e` |
-| Last implementation commit | `f4b0b39ffc9e4f6e79b864e4f56d6e763773fdd4` (redundant labels removed); reference-rate preview follow-up is in the subsequent commit |
+| Last implementation commit | `426c0e3ead767cdfdc86f849d5f3ac04b910aeb6` (reference-rate preview); Sub Currency identity summary follow-up is in the subsequent commit |
 | PR | [Draft PR #22](https://github.com/im-tnyx/TK-Money/pull/22) |
 | Tracking Issue / Project item | [#21](https://github.com/im-tnyx/TK-Money/issues/21); Project item URL not observable |
 | Project status / metadata | In Progress per recorded owner-authorized reconciliation on PR #22; current live board read unavailable, no other metadata inferred |
@@ -53,6 +53,8 @@
 - One request on valid hydrated detail focus/pair change, 8-second abort timeout, abort on focus loss or pair change, reject wrong pair, invalid rate and invalid/future publication date. Ignore stale responses; no periodic polling, persistent quote cache or new dependency. If unavailable, show an em dash and brief status; reopen to retry. No fake exchange rate.
 - Present left Sub identity and one-unit example using its display preferences; right Main code and reference equivalent with Main symbol position/grouping, 2 to 6 decimal digits independent of monetary display precision; centered equals only for a valid quote. Show Frankfurter and publication date; these are daily reference rates, not executable/live market rates. Preserve existing inset card, TopBar, chevrons and no redundant headings. Main Currency screen remains unchanged.
 - Tests: mocked GET/HTTP failure, invalid pair/rate/date, cancellation, formatting and source-boundary checks. No automated test should require the network. Verify actual provider/Android/iOS behavior separately. Source checks alone do not prove device request handling, font scaling or abort behavior.
+
+- Owner follow-up: More's Sub Currency row shows ordered compact currency identities (US$, Euro €, Pound £, Rupee ₹) instead of a numeric count. Preserve None for an empty list, loading/error labels, stored ISO codes, amount symbols, Main Currency row and detail/reference-rate behavior. Cover add, removal, promotion and three-currency summaries in deterministic tests; narrow-screen wrapping remains a device check.
 
 ## Validation and review
 

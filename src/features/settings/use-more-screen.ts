@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 
 import { useHapticFeedback } from '../../platform/haptic-feedback';
+import { formatSubCurrencySummary } from '../../shared/currency/currency-catalog';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { createSettingsNavigationGate } from './settings-navigation';
 
@@ -18,6 +19,6 @@ export function useMoreScreen() {
     onOpenMainCurrency: () => { navigationGate.current.open(() => router.push('/(tabs)/more/currency-main'), tap); },
     onOpenSubCurrency: () => { navigationGate.current.open(() => router.push('/(tabs)/more/currency-sub'), tap); },
     mainCurrencyValue: hasReadError ? 'Unavailable' : isReady ? preferences.mainCode : 'Loading…',
-    subCurrencyValue: hasReadError ? 'Unavailable' : isReady ? (preferences.subCodes.length ? String(preferences.subCodes.length) : 'None') : 'Loading…',
+    subCurrencyValue: hasReadError ? 'Unavailable' : isReady ? formatSubCurrencySummary(preferences.subCodes) : 'Loading…',
   };
 }

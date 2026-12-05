@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CURRENCY_CATALOG, isCurrencyCode, MAX_SUB_CURRENCIES } from '../../src/shared/currency/currency-catalog';
+import { CURRENCY_CATALOG, formatSubCurrencySummary, isCurrencyCode, MAX_SUB_CURRENCIES } from '../../src/shared/currency/currency-catalog';
 import { applyCurrencyAction, defaultCurrencyPreferences, DEFAULT_CURRENCY_DISPLAY, isCurrencyPreferences, NUMBER_FORMAT_OPTIONS, parseCurrencyPreferences, resolveNumberGrouping, savedSubCode, subCurrencyDisplay } from '../../src/shared/currency/currency-preference';
 import { formatCurrencyPreview } from '../../src/shared/currency/currency-formatter';
 import { createCurrencyController } from '../../src/shared/currency/currency-controller';
@@ -151,4 +151,20 @@ test('Number Format exposes three explicit choices and resolves the internal def
   assert.equal(resolveNumberGrouping(changed.mainCode, changed.mainDisplay.grouping), 'international');
   const back = applyCurrencyAction(changed, { type: 'main', code: 'INR' });
   assert.equal(resolveNumberGrouping(back.mainCode, back.mainDisplay.grouping), 'indian');
+});
+
+test('Sub Currency summary shows names and symbols in saved order instead of count', () => {
+  assert.equal(formatSubCurrencySummary([]), 'None');
+  assert.equal(formatSubCurrencySummary(['USD']), 'US$');
+  assert.equal(formatSubCurrencySummary(['EUR', 'USD']), 'Euro €, US$');
+  assert.equal(formatSubCurrencySummary(['USD', 'EUR', 'GBP']), 'US$, Euro €, Pound £');
+  assert.equal(formatSubCurrencySummary(['INR']), 'Rupee ₹');
+  let current = defaultCurrencyPreferences();
+  current = applyCurrencyAction(current, { type: 'add', code: 'USD' });
+  current = applyCurrencyAction(current, { type: 'add', code: 'EUR' });
+  assert.equal(formatSubCurrencySummary(current.subCodes), 'US$, Euro €');
+  current = applyCurrencyAction(current, { type: 'main', code: 'USD', confirmedCollision: true });
+  assert.equal(formatSubCurrencySummary(current.subCodes), 'Euro €');
+  current = applyCurrencyAction(current, { type: 'remove', code: 'EUR', confirmed: true });
+  assert.equal(formatSubCurrencySummary(current.subCodes), 'None');
 });
