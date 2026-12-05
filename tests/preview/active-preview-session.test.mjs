@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, rmSync, symlinkSync, chmodSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync, symlinkSync, chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import {
   eligibleActivePR, publicApiUrl, workerEnvironment, publicGitEnvironment, requireSourceDiff,
-  validSession, readSession, writeSession, refreshActiveRevision, runSessionCycle, POLL_MS,
+  validSession, readSession, writeSession, refreshActiveRevision, runSessionCycle, requireWorkerReady, POLL_MS,
 } from '../../.github/scripts/codespaces/active-preview-session.mjs';
 import { buildActivePreviewProgram } from '../../.github/scripts/codespaces/build-active-preview-program.mjs';
 
@@ -156,4 +156,44 @@ test('trusted packed worker is built from infrastructure files and never starts 
   const stop = workflow.jobs.codespaces_stop;
   assert.doesNotMatch(JSON.stringify(stop), /codespace ssh|codespace cp|\/start/);
   assert.doesNotMatch(read('.devcontainer/devcontainer.json'), /active-preview|--activate/);
+});
+
+test('worker readiness must attest the exact generation, boot, PID and process start time', () => {
+  const ack = { generation, boot, pid: session.workerPid, ticks: session.workerTicks };
+  const proc = { startTicks: session.workerTicks, group: session.workerPid, session: session.workerPid, state: 'S' };
+  assert.equal(requireWorkerReady(ack, generation, boot, session.workerPid, proc), session.workerTicks);
+  for (const invalid of [null, { ...ack, generation: 'other' }, { ...ack, boot: 'other' },
+    { ...ack, pid: 1 }, { ...ack, ticks: '99' }]) {
+    assert.throws(() => requireWorkerReady(invalid, generation, boot, session.workerPid, proc), /ACTIVE_WORKER_START_FAILED/);
+  }
+  for (const invalid of [null, { ...proc, startTicks: '99' }, { ...proc, group: 1 }, { ...proc, state: 'Z' }]) {
+    assert.throws(() => requireWorkerReady(ack, generation, boot, session.workerPid, invalid), /ACTIVE_WORKER_START_FAILED/);
+  }
+});
+
+test('packed controller executes its full import graph and disarms under real Linux flock', { skip: process.platform !== 'linux' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tk-packed-controller-'));
+  const project = join(dir, 'project'), home = join(dir, 'home');
+  try {
+    mkdirSync(join(project, 'config'), { recursive: true });
+    mkdirSync(home, { mode: 0o700 });
+    writeFileSync(join(project, 'config/expo-project.json'), '{"owner":"tnyx-23"}');
+    const root = new URL('../../', import.meta.url);
+    // The production program uses a fixed Codespace path. Only this fixture
+    // replaces it in the packed graph with an isolated synthetic workspace.
+    const program = buildActivePreviewProgram(path =>
+      readFileSync(new URL(path, root), 'utf8').replaceAll('/workspaces/TK-Money', project));
+    const result = spawnSync(process.execPath, ['--input-type=module', '-', 'disarm', 'fixture-preview', '42'], {
+      input: program, cwd: project, env: { HOME: home, PATH: process.env.PATH, CODESPACES: 'true',
+        CODESPACE_NAME: 'fixture-preview' }, encoding: 'utf8', timeout: 15000, maxBuffer: 4 * 1024 * 1024,
+    });
+    assert.equal(result.status, 0, 'trusted packed controller failed to load/disarm');
+    assert.match(result.stdout, /ACTIVE_SESSION_DISARMED/);
+    const bad = spawnSync(process.execPath, ['--input-type=module', '-', 'disarm', 'different-preview', '42'], {
+      input: program, cwd: project, env: { HOME: home, PATH: process.env.PATH, CODESPACES: 'true',
+        CODESPACE_NAME: 'fixture-preview' }, encoding: 'utf8', timeout: 15000, maxBuffer: 4 * 1024 * 1024,
+    });
+    assert.equal(bad.status, 1);
+    assert.doesNotMatch(bad.stdout, /ACTIVE_SESSION_DISARMED/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

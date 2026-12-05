@@ -8,6 +8,7 @@ import { constants, closeSync, fstatSync, ftruncateSync, lstatSync, mkdtempSync,
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
+import { TextDecoder } from 'node:util';
 import { currentBootId, processStat, requirePreviewListener } from './preflight-pr-codespaces-preview.mjs';
 import { requireGitLfs, syncSelected, withStartupLock } from '../../../scripts/codespaces/start-codespace-expo.mjs';
 import { selectOwnerPreview } from './authorize-codespaces-preview.mjs';
@@ -124,8 +125,9 @@ export function publicGitEnvironment(env = process.env) {
 
 function git(cwd, args, { env = process.env, timeout = 30_000 } = {}) {
   try {
-    return execFileSync('git', args, { cwd, env, encoding: 'utf8', timeout,
+    const output = execFileSync('git', args, { cwd, env, timeout,
       maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(output);
   } catch { deny('ACTIVE_GIT_OPERATION_FAILED'); }
 }
 
@@ -146,7 +148,9 @@ export function requireSourceDiff(diff, tree) {
 function prepareSource(session, selected) {
   const temp = mkdtempSync(join(tmpdir(), 'tk-active-public-git-'));
   const env = publicGitEnvironment();
-  const run = (...args) => git(temp, args, { env, timeout: 120_000 });
+  // A private HOME also excludes a potential owner .netrc or XDG config.
+  const publicEnv = { ...env, HOME: temp, XDG_CONFIG_HOME: temp };
+  const run = (...args) => git(temp, args, { env: publicEnv, timeout: 120_000 });
   try {
     run('init', '--bare', '--template=', '.');
     run('-c', 'credential.helper=', '-c', 'http.followRedirects=false',
@@ -154,8 +158,14 @@ function prepareSource(session, selected) {
       '--no-auto-maintenance', PUBLIC_REMOTE,
       'refs/pull/' + session.pr + '/head:refs/tk-preview/selected');
     if (run('rev-parse', 'refs/tk-preview/selected^{commit}').trim() !== selected.head) throw new SourceMoved();
-    // Verify the actual old/new trees, not just GitHub's PR-relative diff.
-    git(ROOT, ['-c', 'fetch.fsckObjects=true', 'fetch', '--no-tags', '--no-recurse-submodules',
+    const inventory = run('count-objects', '-v');
+    const size = /^size: ([0-9]+)$/m.exec(inventory);
+    const packed = /^size-pack: ([0-9]+)$/m.exec(inventory);
+    if (!size || !packed || Number(size[1]) + Number(packed[1]) > 131072) deny('ACTIVE_FETCH_SIZE_DENIED');
+    // Only the local private repository is an allowed transport for import.
+    if (git(ROOT, ['ls-remote', '--get-url', temp], { env }).trim() !== temp) deny('ACTIVE_IMPORT_REMOTE_DENIED');
+    git(ROOT, ['-c', 'protocol.allow=never', '-c', 'protocol.file.allow=always',
+      '-c', 'fetch.fsckObjects=true', 'fetch', '--no-tags', '--no-recurse-submodules',
       '--no-auto-maintenance', temp, 'refs/tk-preview/selected'], { env, timeout: 120_000 });
     if (git(ROOT, ['rev-parse', 'FETCH_HEAD^{commit}']).trim() !== selected.head) deny('ACTIVE_FETCH_SHA_DENIED');
     git(ROOT, ['merge-base', '--is-ancestor', selected.mergeBase, selected.head]);
@@ -312,10 +322,25 @@ const operations = {
   },
 };
 
+export function requireWorkerReady(ack, generation, boot, pid, proc) {
+  if (!ack || ack.generation !== generation || ack.pid !== pid || ack.boot !== boot ||
+      !validTicks(ack.ticks) || !proc || proc.startTicks !== ack.ticks ||
+      proc.group !== pid || proc.session !== pid || ['Z', 'X'].includes(proc.state)) {
+    deny('ACTIVE_WORKER_START_FAILED');
+  }
+  return ack.ticks;
+}
+
 export async function runWorker(args) {
   const [generation] = args;
-  if (args.length !== 1 || !UUID.test(generation ?? '')) deny('ACTIVE_WORKER_INPUT_DENIED');
+  if (args.length !== 1 || !UUID.test(generation ?? '') ||
+      typeof process.send !== 'function' || !process.connected) deny('ACTIVE_WORKER_INPUT_DENIED');
   const identity = { pid: process.pid, ticks: processStat(process.pid)?.startTicks, boot: bootIdentity() };
+  // A saved program cannot arm itself after boot. Only its live trusted
+  // launcher can receive the readiness proof and publish the generation.
+  const released = once(process, 'disconnect', { signal: AbortSignal.timeout(20_000) });
+  process.send({ generation, ...identity });
+  await released;
   const io = { read: readSession, write: value => writeSession(RECORD, value), revoke };
   let failures = 0;
   for (;;) {
@@ -369,18 +394,21 @@ async function activate(name, id, number, head, base, mergeBase, platform) {
       privateFile(fstatSync(fd));
       ftruncateSync(fd, 0);
       child = spawn(process.execPath, [PROGRAM, generation], {
-        cwd: ROOT, detached: true, env: workerEnvironment(), stdio: ['ignore', fd, fd],
+        cwd: ROOT, detached: true, env: workerEnvironment(), stdio: ['ignore', fd, fd, 'ipc'],
       });
-      await once(child, 'spawn');
-      const proc = processStat(child.pid);
-      if (!proc || !validTicks(proc.startTicks) || proc.group !== child.pid || proc.session !== child.pid ||
-          ['Z', 'X'].includes(proc.state)) deny('ACTIVE_WORKER_START_FAILED');
+      const [ack] = await once(child, 'message', { signal: AbortSignal.timeout(15_000) });
+      const workerTicks = requireWorkerReady(ack, generation, boot, child.pid, processStat(child.pid));
       const session = { generation, boot, name, id, pr: Number(number), branch: pr.head.ref,
-        head, base, mergeBase, platform, metro, workerPid: child.pid, workerTicks: proc.startTicks };
+        head, base, mergeBase, platform, metro, workerPid: child.pid, workerTicks };
       writeSession(RECORD, session);
-      child.unref();
       console.log('ACTIVE_SESSION_ARMED: running-only public PR observer; no wake capability.');
-    } finally { closeSync(fd); }
+    } finally {
+      // If launch fails, no generation was published; the orphan observer
+      // sees inactive state and exits. Do not signal an unverified PID.
+      if (child?.connected) child.disconnect();
+      child?.unref();
+      closeSync(fd);
+    }
   }, 240);
 }
 
