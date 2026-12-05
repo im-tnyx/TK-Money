@@ -57,3 +57,28 @@ test('startup diagnostics emit fixed categories without leaking raw log content'
   assert.equal(startupFailureCategory('secret=private exp://signed'), 'UNKNOWN');
   assert.match(read('scripts/codespaces/start-codespace-expo.mjs'), /stat\.size > 2097152/);
 });
+
+
+test('candidate live remains separately opted in and uses the same serialized manual refresh', async () => {
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const workflow = require('js-yaml').load(read('.github/workflows/expo-pr-preview.yml'));
+  const { candidate_validation: candidate, codespaces_live: live, codespaces_eligibility: production, eas_preview: eas } = workflow.jobs;
+  assert.equal(candidate.environment, undefined);
+  assert.deepEqual(candidate.permissions, { contents: 'read', 'pull-requests': 'read' });
+  assert.match(candidate.if, /refs\/heads\/fix\/codespaces-preview-reliability/);
+  assert.doesNotMatch(JSON.stringify(candidate), /secrets\.|secrets\[|codespace ssh/);
+  assert.ok(candidate.steps.some(step => step.run === 'npm ci --no-audit --no-fund'));
+  assert.ok(candidate.steps.some(step => step.run === 'npm run preview:test'));
+  assert.match(production.if, /refs\/heads\/main/);
+  assert.match(eas.if, /refs\/heads\/main/);
+  assert.deepEqual(live.needs, ['codespaces_eligibility', 'candidate_validation']);
+  assert.match(live.if, /vars\.TK_MONEY_CANDIDATE_LIVE_SHA == github\.sha/);
+  assert.match(live.if, /needs\.candidate_validation\.result == 'success'/);
+  assert.match(live.environment, /'tk-money-codespaces-trusted' \|\| 'tk-money-codespaces-candidate'/);
+  assert.deepEqual(live.concurrency, { group: 'tk-money-codespaces-pr-preview', 'cancel-in-progress': false });
+  for (const step of live.steps.filter(step => step.env?.GH_TOKEN?.includes('secrets'))) {
+    assert.match(step.env.GH_TOKEN, /secrets\[github\.ref == 'refs\/heads\/main' && 'CODESPACES_TOKEN' \|\| 'CANDIDATE_CODESPACES_TOKEN'\]/);
+  }
+  assert.match(JSON.stringify(live.steps), /prepare-candidate-validation\.mjs --revalidate/);
+});

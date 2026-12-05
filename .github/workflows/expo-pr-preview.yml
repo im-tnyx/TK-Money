@@ -1,7 +1,8 @@
 name: TANIK EAS PREVIEW
 
 # All four production operations are explicitly owner-dispatched from trusted main.
-# The repair branch also has an isolated, unprivileged CI validation path.
+# Repair-branch CI is unprivileged by default. Exact-SHA owner opt-in can
+# authorize live testing via a separate, branch-restricted candidate Environment.
 # No PR event can automatically select or wake the dedicated preview Codespace.
 on:
   workflow_dispatch:
@@ -55,6 +56,12 @@ jobs:
       CI: 'true'
       EXPO_NO_TELEMETRY: '1'
       EXPO_NO_DOTENV: '1'
+    outputs:
+      approved: ${{ steps.selected.outputs.approved }}
+      pr_number: ${{ steps.selected.outputs.pr_number }}
+      head_sha: ${{ steps.selected.outputs.head_sha }}
+      base_sha: ${{ steps.selected.outputs.base_sha }}
+      merge_base: ${{ steps.selected.outputs.merge_base }}
     steps:
       - name: Checkout exact infrastructure candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,6 +83,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
         run: node .github/scripts/codespaces/prepare-candidate-validation.mjs
+
+      - name: Install candidate test dependencies without credentials
+        working-directory: tooling
+        run: npm ci --no-audit --no-fund
 
       - name: Run candidate preview regression suite
         working-directory: tooling
@@ -153,16 +164,23 @@ jobs:
         run: node .github/scripts/codespaces/authorize-codespaces-preview.mjs
 
   codespaces_live:
-    needs: codespaces_eligibility
+    needs: [codespaces_eligibility, candidate_validation]
+    # A skipped sibling must not suppress the eligible path. Candidate live
+    # access is a separate, explicit owner opt-in for this exact reviewed SHA.
     if: >-
-      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      always() && !cancelled() && github.run_attempt == '1' &&
       github.event_name == 'workflow_dispatch' && inputs.operation == 'codespaces_live' &&
       github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' &&
-      needs.codespaces_eligibility.result == 'success' &&
-      needs.codespaces_eligibility.outputs.approved == 'true'
+      ((github.ref == 'refs/heads/main' &&
+        needs.codespaces_eligibility.result == 'success' &&
+        needs.codespaces_eligibility.outputs.approved == 'true') ||
+       (github.ref == 'refs/heads/fix/codespaces-preview-reliability' &&
+        vars.TK_MONEY_CANDIDATE_LIVE_SHA == github.sha &&
+        needs.candidate_validation.result == 'success' &&
+        needs.candidate_validation.outputs.approved == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    environment: tk-money-codespaces-trusted
+    environment: ${{ github.ref == 'refs/heads/main' && 'tk-money-codespaces-trusted' || 'tk-money-codespaces-candidate' }}
     permissions:
       contents: read
       pull-requests: read
@@ -170,7 +188,7 @@ jobs:
       group: tk-money-codespaces-pr-preview
       cancel-in-progress: false
     steps:
-      - name: Checkout trusted main-branch validation and sync scripts
+      - name: Checkout exact authorized workflow revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
@@ -181,11 +199,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
-          APPROVED_PR: ${{ needs.codespaces_eligibility.outputs.pr_number }}
-          APPROVED_HEAD: ${{ needs.codespaces_eligibility.outputs.head_sha }}
-          APPROVED_BASE: ${{ needs.codespaces_eligibility.outputs.base_sha }}
-          APPROVED_MERGE_BASE: ${{ needs.codespaces_eligibility.outputs.merge_base }}
-        run: node .github/scripts/codespaces/authorize-codespaces-preview.mjs --revalidate
+          APPROVED_PR: ${{ needs.codespaces_eligibility.outputs.pr_number || needs.candidate_validation.outputs.pr_number }}
+          APPROVED_HEAD: ${{ needs.codespaces_eligibility.outputs.head_sha || needs.candidate_validation.outputs.head_sha }}
+          APPROVED_BASE: ${{ needs.codespaces_eligibility.outputs.base_sha || needs.candidate_validation.outputs.base_sha }}
+          APPROVED_MERGE_BASE: ${{ needs.codespaces_eligibility.outputs.merge_base || needs.candidate_validation.outputs.merge_base }}
+        run: |
+          set -euo pipefail
+          case "$GITHUB_REF" in
+            refs/heads/main)
+              node .github/scripts/codespaces/authorize-codespaces-preview.mjs --revalidate
+              ;;
+            refs/heads/fix/codespaces-preview-reliability)
+              node .github/scripts/codespaces/prepare-candidate-validation.mjs --revalidate
+              ;;
+            *) exit 1 ;;
+          esac
 
       - name: Prepare exact immutable PR source bundle
         if: steps.pr.outputs.approved == 'true'
@@ -246,7 +274,7 @@ jobs:
         id: codespace
         if: steps.pr.outputs.approved == 'true'
         env:
-          GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
+          GH_TOKEN: ${{ secrets[github.ref == 'refs/heads/main' && 'CODESPACES_TOKEN' || 'CANDIDATE_CODESPACES_TOKEN'] }}
           PREFERRED_CODESPACE: ${{ vars.TK_MONEY_PREVIEW_CODESPACE }}
           PREFERRED_CODESPACE_ID: ${{ vars.TK_MONEY_PREVIEW_CODESPACE_ID }}
           PR_READ_TOKEN: ${{ github.token }}
@@ -256,7 +284,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$GH_TOKEN" ]]; then
-            echo "::error::Missing CODESPACES_TOKEN in the main-restricted environment."
+            echo "::error::Missing the dedicated credential in the authorized live-preview Environment."
             exit 1
           fi
           if [[ -z "$PREFERRED_CODESPACE" ]]; then
@@ -327,7 +355,7 @@ jobs:
       - name: Preflight selected checkout and managed Metro
         if: steps.pr.outputs.approved == 'true'
         env:
-          GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
+          GH_TOKEN: ${{ secrets[github.ref == 'refs/heads/main' && 'CODESPACES_TOKEN' || 'CANDIDATE_CODESPACES_TOKEN'] }}
           CODESPACE_NAME: ${{ steps.codespace.outputs.name }}
           TARGET_SHA: ${{ steps.pr.outputs.head_sha }}
           PR_READ_TOKEN: ${{ github.token }}
@@ -353,7 +381,7 @@ jobs:
       - name: Sync exact PR source and bring up Expo Go tunnel
         if: steps.pr.outputs.approved == 'true'
         env:
-          GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
+          GH_TOKEN: ${{ secrets[github.ref == 'refs/heads/main' && 'CODESPACES_TOKEN' || 'CANDIDATE_CODESPACES_TOKEN'] }}
           CODESPACE_NAME: ${{ steps.codespace.outputs.name }}
           TARGET_SHA: ${{ steps.pr.outputs.head_sha }}
           TARGET_PR: ${{ steps.pr.outputs.pr_number }}
@@ -419,7 +447,7 @@ jobs:
       - name: Verify served Metro source and healthy tunnel
         if: steps.pr.outputs.approved == 'true'
         env:
-          GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
+          GH_TOKEN: ${{ secrets[github.ref == 'refs/heads/main' && 'CODESPACES_TOKEN' || 'CANDIDATE_CODESPACES_TOKEN'] }}
           CODESPACE_NAME: ${{ steps.codespace.outputs.name }}
           TARGET_SHA: ${{ steps.pr.outputs.head_sha }}
           TARGET_PLATFORM: ${{ inputs.platform }}
