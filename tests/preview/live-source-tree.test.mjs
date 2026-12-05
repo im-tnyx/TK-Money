@@ -93,17 +93,12 @@ test('shared Live source validation precedes privileged steps, source execution,
   const sync = read('.github/scripts/codespaces/sync-pr-codespaces-preview.sh');
   assert.ok(sync.indexOf('run_trusted_source_scope "$base_sha"') >= 0);
   assert.ok(sync.indexOf('run_trusted_source_scope "$base_sha"') < sync.indexOf('run_trusted_metro_sync "$before_sha"'));
-  const local = read('scripts/codespaces/test-preview-candidate.mjs');
-  assert.ok(local.indexOf('checkLiveSourceTree(ROOT, selected.base') < local.indexOf("run(starter, ['--sync-selected'"));
-  const candidate = read('.github/scripts/codespaces/run-candidate-metro-ci.mjs');
-  assert.ok(candidate.indexOf('checkLiveSourceTree(root, base') < candidate.indexOf('switchPreviewCheckout(root, base'));
-  assert.ok(candidate.indexOf('checkLiveSourceTree(root, base') < candidate.indexOf("execFileSync('npm'"));
   const worker = read('.github/scripts/codespaces/active-preview-session.mjs');
   assert.match(worker, /checkLiveSourceTree\(ROOT, selected.base, selected.head, selected.mergeBase, session.head\)/);
   assert.match(worker, /checkLiveSourceTree\(ROOT, base, head, mergeBase\)/);
 });
 
-test('stdin candidate imports source policy without running its file CLI or changing the parent exit status', () => {
+test('stdin parent imports source policy without running its file CLI or changing the parent exit status', () => {
   const policy = new URL('../../.github/scripts/codespaces/verify-preview-source-tree.mjs', import.meta.url);
   const code = 'const policy = await import(' + JSON.stringify(policy.href) + ');\n' +
     'if (typeof policy.checkLiveSourceTree !== "function" || process.exitCode) process.exit(9);\n' +

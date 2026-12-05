@@ -175,16 +175,3 @@ test('owner-run source policy shares immutable PR checks without depending on la
   assert.throws(() => selectOwnerPreview(97, unsafe.api, approved), /Disallowed preview path/);
   assert.throws(() => selectOwnerPreview(97, fixture().api, { ...approved, head: base }), /Approved PR moved/);
 });
-
-
-test('candidate CI allows only owner first-attempt dispatch on the exact repair branch', async () => {
-  const { authorizeCandidateValidation } = await import('../../.github/scripts/codespaces/prepare-candidate-validation.mjs');
-  const f = fixture();
-  const context = { ...f.context, ref: 'refs/heads/fix/codespaces-preview-reliability', sha: head };
-  assert.equal(authorizeCandidateValidation(f.event, context, f.api, approved).approved, true);
-  for (const change of [
-    { ref: 'refs/heads/main' }, { ref: 'refs/heads/feat/currency-settings' },
-    { attempt: '2' }, { actor: 'another-user' }, { triggeringActor: 'another-user' },
-    { event: 'pull_request_target' }, { sha: 'bad' },
-  ]) assert.throws(() => authorizeCandidateValidation(f.event, { ...context, ...change }, f.api), /CANDIDATE_DISPATCH_DENIED/);
-});

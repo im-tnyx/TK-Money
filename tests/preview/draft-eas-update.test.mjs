@@ -249,8 +249,6 @@ test('publisher uses isolated signature-verified CLI and both OTA modes revalida
   assert.match(script, /npm ci --prefix "\$cli_root" --ignore-scripts/);
   assert.match(script, /tk-eas-app-cache/);
   assert.match(script, /tk-eas-cli-cache/);
-  const candidate = load(readFileSync(new URL('../../.github/workflows/expo-pr-preview.yml', import.meta.url), 'utf8')).jobs.candidate_validation;
-  assert.ok(candidate.steps.some(step => step.run === install.run));
 });
 
 test('both native OTA modes apply identical bounded and strict metadata gates before upload and credential use', () => {

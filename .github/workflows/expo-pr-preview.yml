@@ -1,7 +1,6 @@
 name: TANIK EAS PREVIEW
 
 # All five production operations are explicitly owner-dispatched from trusted main.
-# Repair-branch CI is isolated and cannot select a protected Environment.
 # All live Codespaces operations use the existing trusted main-only worker.
 # No PR event can automatically select or wake the dedicated preview Codespace.
 # A manually activated, running-only local observer refreshes only that PR.
@@ -38,87 +37,10 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: ${{ github.ref == 'refs/heads/main' && contains(fromJSON('["codespaces_live","codespaces_stop"]'), inputs.operation) && 'tk-money-preview-session-control' || github.ref == 'refs/heads/main' && 'tk-money-eas-pr-preview' || format('tk-money-preview-candidate-{0}', github.run_id) }}
+  group: ${{ github.ref == 'refs/heads/main' && contains(fromJSON('["codespaces_live","codespaces_stop"]'), inputs.operation) && 'tk-money-preview-session-control' || github.ref == 'refs/heads/main' && 'tk-money-eas-pr-preview' || format('tk-money-preview-denied-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
-  candidate_validation:
-    name: Candidate Git and real Metro source verification (isolated runner)
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      github.ref == 'refs/heads/fix/codespaces-preview-reliability' &&
-      github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' &&
-      github.run_attempt == '1' && inputs.operation == 'codespaces_live'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions:
-      contents: read
-      pull-requests: read
-    env:
-      CI: 'true'
-      EXPO_NO_TELEMETRY: '1'
-      EXPO_NO_DOTENV: '1'
-    steps:
-      - name: Checkout exact infrastructure candidate
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          path: tooling
-          persist-credentials: false
-
-      - name: Set up candidate Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version-file: tooling/.nvmrc
-          package-manager-cache: false
-
-      - name: Select exact source-only PR without a label
-        id: selected
-        working-directory: tooling
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
-        run: node .github/scripts/codespaces/prepare-candidate-validation.mjs
-
-      - name: Install candidate test dependencies without credentials
-        working-directory: tooling
-        run: npm ci --no-audit --no-fund
-
-      - name: Run candidate preview regression suite
-        working-directory: tooling
-        run: npm run preview:test
-
-      - name: Verify locked EAS CLI registry signatures without credentials
-        working-directory: tooling
-        run: bash .github/scripts/eas/install-verified-eas-cli.sh
-
-      - name: Checkout immutable selected PR source without retained credentials
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ steps.selected.outputs.head_sha }}
-          path: source
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Revalidate immutable PR after source checkout
-        working-directory: tooling
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
-          APPROVED_PR: ${{ steps.selected.outputs.pr_number }}
-          APPROVED_HEAD: ${{ steps.selected.outputs.head_sha }}
-          APPROVED_BASE: ${{ steps.selected.outputs.base_sha }}
-          APPROVED_MERGE_BASE: ${{ steps.selected.outputs.merge_base }}
-        run: node .github/scripts/codespaces/prepare-candidate-validation.mjs --revalidate
-
-      - name: Validate Git switching and actual offline Metro source maps
-        env:
-          APPROVED_HEAD: ${{ steps.selected.outputs.head_sha }}
-          APPROVED_BASE: ${{ steps.selected.outputs.base_sha }}
-          APPROVED_MERGE_BASE: ${{ steps.selected.outputs.merge_base }}
-          PREVIEW_PLATFORM: ${{ inputs.platform }}
-        run: node tooling/.github/scripts/codespaces/run-candidate-metro-ci.mjs
-
   eas_preview:
     if: >-
       github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&

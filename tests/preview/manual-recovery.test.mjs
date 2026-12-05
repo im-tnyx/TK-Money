@@ -72,22 +72,17 @@ test('startup diagnostics emit fixed categories without leaking raw log content'
 });
 
 
-test('candidate validation is isolated and production live remains strictly main-only', async () => {
+test('only production jobs exist and all preview operations remain strictly main-only', async () => {
   const { createRequire } = await import('node:module');
   const require = createRequire(import.meta.url);
   const raw = read('.github/workflows/expo-pr-preview.yml');
   const workflow = require('js-yaml').load(raw);
-  const { candidate_validation: candidate, codespaces_live: live, codespaces_eligibility: production, eas_preview: eas } = workflow.jobs;
+  assert.deepEqual(Object.keys(workflow.jobs).sort(),
+    ['codespaces_eligibility', 'codespaces_live', 'codespaces_stop', 'eas_preview']);
+  const { codespaces_live: live, codespaces_eligibility: production, eas_preview: eas } = workflow.jobs;
   assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
   assert.deepEqual(workflow.on.workflow_dispatch.inputs.operation.options,
     ['codespaces_live', 'codespaces_stop', 'publish_update', 'publish_draft_update', 'build_preview']);
-  assert.equal(candidate.environment, undefined);
-  assert.equal(candidate.outputs, undefined);
-  assert.deepEqual(candidate.permissions, { contents: 'read', 'pull-requests': 'read' });
-  assert.match(candidate.if, /refs\/heads\/fix\/codespaces-preview-reliability/);
-  assert.doesNotMatch(JSON.stringify(candidate), /secrets\.|secrets\[|codespace ssh|codespace cp|\/user\/codespaces/);
-  assert.ok(candidate.steps.some(step => step.run === 'npm ci --no-audit --no-fund'));
-  assert.ok(candidate.steps.some(step => step.run === 'npm run preview:test'));
   for (const job of [production, eas, live, workflow.jobs.codespaces_stop]) {
     assert.match(job.if, /github\.ref == 'refs\/heads\/main'/);
     assert.match(job.if, /github\.actor == 'im-tnyx'/);
@@ -96,12 +91,15 @@ test('candidate validation is isolated and production live remains strictly main
     assert.match(job.if, /github\.event_name == 'workflow_dispatch'/);
   }
   assert.match(workflow.concurrency.group, /tk-money-preview-session-control/);
+  assert.match(workflow.concurrency.group, /github\.ref == 'refs\/heads\/main' && 'tk-money-eas-pr-preview'/);
+  assert.match(workflow.concurrency.group, /format\('tk-money-preview-denied-\{0\}', github\.run_id\)/);
+  assert.equal(workflow.concurrency['cancel-in-progress'], false);
   assert.equal(live.needs, 'codespaces_eligibility');
   assert.equal(live.if, "github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.event_name == 'workflow_dispatch' && inputs.operation == 'codespaces_live' && github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' && needs.codespaces_eligibility.result == 'success' && needs.codespaces_eligibility.outputs.approved == 'true'");
   assert.equal(live.environment, 'tk-money-codespaces-trusted');
   assert.deepEqual(live.permissions, { contents: 'read', 'pull-requests': 'read' });
   assert.deepEqual(live.concurrency, { group: 'tk-money-codespaces-pr-preview', 'cancel-in-progress': false });
-  assert.doesNotMatch(raw, /TK_MONEY_CANDIDATE_LIVE_SHA|CANDIDATE_CODESPACES_TOKEN|tk-money-codespaces-candidate|needs\.candidate_validation/);
+  assert.doesNotMatch(raw, /TK_MONEY_CANDIDATE_LIVE_SHA|CANDIDATE_CODESPACES_TOKEN|tk-money-codespaces-candidate|candidate_validation|prepare-candidate-validation|run-candidate-metro-ci|fix\/codespaces-preview-reliability|tk-money-preview-candidate-/);
   const credentialSteps = live.steps.filter(step => step.env?.GH_TOKEN?.includes('secrets'));
   assert.equal(credentialSteps.length, 4);
   for (const step of credentialSteps) {
@@ -114,50 +112,6 @@ test('candidate validation is isolated and production live remains strictly main
   assert.ok(raw.includes('gh api --method POST "/user/codespaces/${codespace}/start"'));
 });
 
-
-test('isolated Metro launch uses one host option, offline env and no inherited credentials', async () => {
-  const { candidateMetroLaunch, candidateStartupCategory } =
-    await import('../../.github/scripts/codespaces/run-candidate-metro-ci.mjs');
-  const { args, env } = candidateMetroLaunch({
-    PATH: '/usr/bin', RUNNER_TEMP: '/tmp/runner', HOME: '/owner',
-    GH_TOKEN: 'fixture', CODESPACES_TOKEN: 'fixture', EXPO_TOKEN: 'fixture',
-  }, '/tmp/private-home');
-  assert.deepEqual(args, ['start', '--go', '--localhost', '--port', '8081', '--max-workers', '2']);
-  assert.equal(env.EXPO_OFFLINE, '1');
-  assert.equal(env.HOME, '/tmp/private-home');
-  for (const key of ['GH_TOKEN', 'CODESPACES_TOKEN', 'EXPO_TOKEN']) assert.equal(env[key], undefined);
-  assert.equal(candidateStartupCategory('CommandError: Specify at most one of: --offline, --host, --tunnel, --lan, --localhost'), 'CLI_ARGUMENTS');
-  assert.equal(candidateStartupCategory('EADDRINUSE exp://private'), 'PORT_CONFLICT');
-  assert.equal(candidateStartupCategory('unknown token=private'), 'UNKNOWN');
-});
-
-
-test('candidate HOME is private, unique and contained in the runner-owned temporary root', { skip: process.platform !== 'linux' }, async () => {
-  const { createCandidateHome } = await import('../../.github/scripts/codespaces/run-candidate-metro-ci.mjs');
-  const { mkdtempSync, lstatSync, realpathSync, rmSync } = await import('node:fs');
-  const { tmpdir } = await import('node:os');
-  const { dirname } = await import('node:path');
-  const parent = mkdtempSync(join(tmpdir(), 'tk-home-fixture-'));
-  try {
-    const first = createCandidateHome(parent);
-    const second = createCandidateHome(parent);
-    assert.notEqual(first, second);
-    for (const home of [first, second]) {
-      assert.equal(dirname(home), realpathSync(parent));
-      assert.equal(lstatSync(home).uid, process.getuid());
-      assert.equal(lstatSync(home).mode & 0o077, 0);
-    }
-    assert.throws(() => createCandidateHome('/'), /CANDIDATE_TEMP_DENIED/);
-    assert.throws(() => createCandidateHome('relative'), /CANDIDATE_TEMP_DENIED/);
-    // Actual runner must remain disposable, never a self-hosted machine.
-    const script = read('.github/scripts/codespaces/run-candidate-metro-ci.mjs');
-    assert.match(script, /env\.RUNNER_ENVIRONMENT !== 'github-hosted'/);
-    assert.match(script, /await stopCandidateMetro\(child\);\s*[\s\S]*?await assertPortFree\(\);/);
-    assert.doesNotMatch(script, /rmSync|cleanupCandidateHome|\/usr\/bin\/rm/);
-  } finally {
-    rmSync(parent, { recursive: true, force: true });
-  }
-});
 
 test('manual stop shares live serialization and can never run on a candidate or wake through SSH', async () => {
   const { createRequire } = await import('node:module');
