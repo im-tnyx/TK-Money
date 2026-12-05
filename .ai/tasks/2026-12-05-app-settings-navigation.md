@@ -76,3 +76,8 @@ Publish only to the existing PR #6 branch, inspect required checks, then stop fo
 
 - Owner reported that the arrow still looked unchanged after the 16 dp update. Source inspection found the cause: the SVG canvas had grown from 14 to 16 dp, but the path stayed 6 dp wide and 12 dp high. The centered path now spans 7 dp horizontally and 14 dp vertically, so the visible glyph grows while retaining its 2 dp stroke, 16 dp token, 36 dp circle and 16 dp side gap. This is a code-level correction; phone visual acceptance remains pending.
 - Linux Node 24.22.3 working tree based on `394a9fa154e6b0945215fb51993f849932610554`: `npm run typecheck`, `npm run test:theme` (38/38), offline Android/iOS Expo exports and `git diff --check` passed.
+
+## Back icon 20 dp and settings side padding (2026-12-05)
+
+- Owner requested a 20 dp Back arrow without changing the 36 dp circle, and less side padding on screen. Interpreted the latter as reducing the shared More/App settings scroll content from 20 to 16 dp horizontally, aligning cards with the TopBar circle's 16 dp edge gap. Top and bottom padding remain 16 and 20 dp respectively; bottom-sheet padding remains unchanged. The 20×20 dp SVG viewBox uses a visibly larger centered path (9 dp horizontal, 18 dp vertical) rather than enlarging empty canvas. Stroke remains 2 dp. Device acceptance remains pending.
+- Linux Node 24.22.3 working tree based on `0b6baf739d2bc1a7d2e50c033e540719437973d7`: `npm run typecheck`, `npm run test:theme` (38/38), offline Android/iOS Expo exports and `git diff --check` passed.

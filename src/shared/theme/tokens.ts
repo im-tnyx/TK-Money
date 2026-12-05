@@ -59,8 +59,8 @@ export const bottomNavigation = {
 export const topBar = {
   height: size.dp50,
   backButtonSize: 36,
-  backIconSize: size.dp16,
-  sidePadding: 16,
+  backIconSize: size.dp20,
+  sidePadding: size.dp16,
 } as const;
 
 export const typographyTokens = {

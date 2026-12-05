@@ -5,6 +5,7 @@ import { Animated, PanResponder, Platform, ScrollView, StyleSheet, View } from '
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useReduceMotion } from '../../platform/use-reduce-motion';
+import { size } from '../../shared/theme/primitives';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { bottomNavigation, topBar } from '../../shared/theme/tokens';
 import { useBackdropTarget } from '../../shared/ui/backdrop-target';
@@ -92,5 +93,5 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   topBar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
   scrollContent: { flexGrow: 1 },
-  content: { flexGrow: 1, padding: 20, paddingTop: 16, gap: 10 },
+  content: { flexGrow: 1, paddingVertical: 20, paddingHorizontal: size.dp16, paddingTop: 16, gap: 10 },
 });
