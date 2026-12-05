@@ -15,11 +15,11 @@ function PreferenceGroup({ options, disabled, saveFailed }: {
 
   return (
     <View style={styles.group}>
-      {options.map(({ key, label, selected, optionStyle, onPress }) => (
+      {options.map(({ key, label, selected, busy, optionStyle, onPress }) => (
         <Pressable
           key={key}
           accessibilityRole="radio"
-          accessibilityState={{ checked: selected, disabled }}
+          accessibilityState={{ checked: selected, disabled, busy }}
           disabled={disabled}
           onPress={onPress}
           style={({ pressed }) => [styles.row, pressed && styles.pressed]}

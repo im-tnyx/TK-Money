@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { TextStyle } from 'react-native';
 
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { accentOptions } from '../../shared/theme/accent-color';
-import { appFonts } from '../../shared/theme/app-font';
+import { appFonts, resolveFontStyle } from '../../shared/theme/app-font';
 import { surfaceStyles } from '../../shared/theme/surface-style';
 import { themeModes } from '../../shared/theme/theme-mode';
 import { useAppTheme } from '../../shared/theme/theme-provider';
@@ -16,6 +16,7 @@ export type AppearanceOptionRow = {
   key: string;
   label: string;
   selected: boolean;
+  busy?: boolean;
   optionStyle?: TextStyle;
   onPress: () => void;
 };
@@ -23,9 +24,14 @@ export type AppearanceOptionRow = {
 export function useAppearanceOptions(group: PreferenceGroupName) {
   const {
     colors, isDark, isReady, isSaving, mode, setMode, surfaceStyle, resolvedSurfaceStyle, setSurfaceStyle,
-    accentColor, setAccentColor, font, setFont, fontStyleForOption,
+    accentColor, setAccentColor, requestedFont, resolvedFont, fontLoadStatus, loadedFonts, setFont, preloadFonts,
   } = useAppTheme();
   const [saveError, setSaveError] = useState<PreferenceGroupName | null>(null);
+  // Freeze font previews for this mounted sheet; preloading must not reflow its labels.
+  const [previewFonts] = useState(() => loadedFonts);
+  useEffect(() => {
+    if (group === 'font' && isReady) preloadFonts();
+  }, [group, isReady, preloadFonts]);
   const { tap } = useHapticFeedback();
   const disabled = !isReady || isSaving;
   const resolvedTheme = isDark ? 'dark' : 'light';
@@ -40,12 +46,12 @@ export function useAppearanceOptions(group: PreferenceGroupName) {
 
   function rows<Value extends string>(
     values: readonly Value[], labels: Record<Value, string>, value: Value,
-    write: (next: Value) => Promise<void>, optionStyle?: (next: Value) => TextStyle,
+    write: (next: Value) => Promise<void>,
   ): AppearanceOptionRow[] {
     return values.map((option) => {
       const selected = isReady && value === option;
       return {
-        key: option, label: labels[option], selected, optionStyle: optionStyle?.(option),
+        key: option, label: labels[option], selected,
         onPress: () => select(selected, () => write(option)),
       };
     });
@@ -53,7 +59,13 @@ export function useAppearanceOptions(group: PreferenceGroupName) {
 
   const optionRows = group === 'theme' ? rows(themeModes, themeModeLabels, mode, setMode)
     : group === 'surface' ? rows(surfaceStyles, surfaceStyleLabels, surfaceStyle, setSurfaceStyle)
-    : group === 'font' ? rows(appFonts, appFontLabels, font, setFont, (option) => fontStyleForOption(option, '600'))
+    : group === 'font' ? appFonts.map((option): AppearanceOptionRow => ({
+      key: option, label: appFontLabels[option], selected: isReady && resolvedFont === option,
+      busy: requestedFont === option && fontLoadStatus === 'loading',
+      optionStyle: resolveFontStyle(option, '600', previewFonts.includes(option)),
+      // The applied radio may also cancel another pending request; the manager deduplicates same requests and retries failures.
+      onPress: () => { if (!disabled) { tap(); void setFont(option); } },
+    }))
     : [];
 
   const swatches = group === 'accent' ? accentOptions.map((option) => {

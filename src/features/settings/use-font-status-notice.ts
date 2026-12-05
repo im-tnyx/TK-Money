@@ -2,15 +2,16 @@ import { useAppTheme } from '../../shared/theme/theme-provider';
 import { appFontLabels } from './appearance-labels';
 
 export function useFontStatusNotice() {
-  const { font, fontLoadStatus, retryFontLoad } = useAppTheme();
-  if (font === 'system' || fontLoadStatus === 'ready') return null;
-  const label = appFontLabels[font];
-  const loading = fontLoadStatus === 'loading';
+  const { requestedFont, resolvedFont, fontLoadStatus, fontLoadFailure, isSaving, retryFontLoad } = useAppTheme();
+  // Routine background loads must not insert a row or change either layout.
+  if (!fontLoadFailure) return null;
+  const label = appFontLabels[requestedFont];
+  const current = appFontLabels[resolvedFont];
   return {
-    loading,
-    message: loading
-      ? `Loading ${label}. Showing System for now.`
-      : `${label} couldn’t load. Showing System. Tap to retry.`,
+    busy: fontLoadStatus === 'loading' || isSaving,
+    message: fontLoadFailure === 'load'
+      ? `${label} couldn’t load. Using ${current}. Tap to retry.`
+      : `Couldn’t save ${label}. Using ${current}. Tap to retry.`,
     onRetry: retryFontLoad,
   };
 }

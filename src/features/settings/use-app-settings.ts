@@ -9,7 +9,7 @@ import type { PreferenceGroupName, SettingsAppearanceRow } from './settings-type
 
 export function useAppSettings() {
   const router = useRouter();
-  const { accentColor, isReady, isSaving, mode, surfaceStyle, font } = useAppTheme();
+  const { accentColor, isReady, isSaving, mode, surfaceStyle, resolvedFont } = useAppTheme();
   const [activeGroup, setActiveGroup] = useState<PreferenceGroupName | null>(null);
   const [hapticSaveError, setHapticSaveError] = useState(false);
   const {
@@ -54,7 +54,7 @@ export function useAppSettings() {
     { group: 'theme', title: 'Theme', value: themeModeLabels[mode] },
     { group: 'surface', title: 'Surface style', value: surfaceStyleLabels[surfaceStyle] },
     { group: 'accent', title: 'Accent color', value: accentColorLabels[accentColor] },
-    { group: 'font', title: 'Font', value: appFontLabels[font] },
+    { group: 'font', title: 'Font', value: appFontLabels[resolvedFont] },
   ];
 
   return {

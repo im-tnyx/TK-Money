@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 import * as Font from 'expo-font';
 import { useColorScheme } from 'react-native';
 
@@ -16,12 +16,15 @@ import { resolveThemeColors } from './tokens';
 type ThemeContextValue = {
   mode: ThemeMode;
   accentColor: AccentColor;
-  font: AppFont;
+  requestedFont: AppFont;
+  persistedFont: AppFont;
   resolvedFont: AppFont;
-  fontLoadStatus: FontLoadState['status'];
+  fontLoadStatus: FontLoadState['fontLoadStatus'];
+  loadedFonts: FontLoadState['loadedFonts'];
+  fontLoadFailure: FontLoadState['failure'];
+  preloadFonts: () => void;
   fontStyle: (weight: AppFontWeight) => ReturnType<typeof resolveFontStyle>;
   financialFontStyle: (weight: AppFontWeight) => ReturnType<typeof resolveFinancialFontStyle>;
-  fontStyleForOption: (font: AppFont, weight: AppFontWeight) => ReturnType<typeof resolveFontStyle>;
   retryFontLoad: () => void;
   fontLicenseNotice: (font: AppFont) => string | null;
   surfaceStyle: SurfaceStyle;
@@ -45,18 +48,35 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   const [mode, updateMode] = useState<ThemeMode>('system');
   const [surfaceStyle, updateSurfaceStyle] = useState<SurfaceStyle>('solid');
   const [accentColor, updateAccentColor] = useState<AccentColor>(defaultAccentColor);
-  const [font, updateFont] = useState<AppFont>('system');
+  const [isReady, setReady] = useState(false);
+  const [isSaving, setSaving] = useState(false);
+  const writePending = useRef(false);
+  const persistPreference = useCallback(async (write: () => Promise<void>) => {
+    if (writePending.current) return false;
+    writePending.current = true;
+    setSaving(true);
+    try {
+      await write();
+      return true;
+    } finally {
+      writePending.current = false;
+      setSaving(false);
+    }
+  }, []);
+
   const [fontLoadState, setFontLoadState] = useState<FontLoadState>(initialFontLoadState);
   const fontLoader = useRef<ReturnType<typeof createFontLoadManager> | null>(null);
   if (!fontLoader.current) {
     fontLoader.current = createFontLoadManager(
       async (family) => { await Font.loadAsync(fontFamilySources[family]); },
+      async (font) => {
+        const saved = await persistPreference(() => themePreference.writeFont(font));
+        if (!saved) throw Error('Another preference write is pending');
+      },
       setFontLoadState,
     );
   }
-  const [isReady, setReady] = useState(false);
-  const [isSaving, setSaving] = useState(false);
-  const writePending = useRef(false);
+  const preloadFonts = useCallback(() => { fontLoader.current?.preload(); }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -67,51 +87,44 @@ export function ThemeProvider({ children }: PropsWithChildren) {
       themePreference.readFont(),
     ])).then((saved) => {
       if (!mounted) return;
+      let savedFontChoice: AppFont = 'system';
       if (saved) {
         const [savedMode, savedSurfaceStyle, savedAccentColor, savedFont] = saved;
         if (savedMode.status === 'fulfilled') updateMode(savedMode.value);
         if (savedSurfaceStyle.status === 'fulfilled') updateSurfaceStyle(savedSurfaceStyle.value);
         if (savedAccentColor.status === 'fulfilled') updateAccentColor(savedAccentColor.value);
-        if (savedFont.status === 'fulfilled') updateFont(savedFont.value);
+        if (savedFont.status === 'fulfilled') savedFontChoice = savedFont.value;
       }
+      void fontLoader.current?.hydrate(savedFontChoice);
       setReady(true);
     });
     return () => { mounted = false; };
   }, []);
 
-  useEffect(() => {
-    if (isReady) fontLoader.current?.select(font);
-  }, [font, isReady]);
-
   const value = useMemo<ThemeContextValue>(() => {
     const resolvedMode = resolveThemeMode(mode, systemScheme);
-    const fontSelectionPending = fontLoadState.requested !== font;
-    const resolvedFont = fontSelectionPending ? 'system' : fontLoadState.resolved;
-    const fontLoadStatus = fontSelectionPending ? 'loading' : fontLoadState.status;
+    const { requestedFont, persistedFont, resolvedFont, fontLoadStatus, loadedFonts, failure } = fontLoadState;
 
     async function save(write: () => Promise<void>) {
-      if (!isReady || writePending.current) return;
-
-      writePending.current = true;
-      setSaving(true);
-      try {
-        await write();
-      } finally {
-        writePending.current = false;
-        setSaving(false);
-      }
+      if (!isReady) return;
+      await persistPreference(write);
     }
 
     return {
       mode,
       accentColor,
-      font,
+      requestedFont,
+      persistedFont,
       resolvedFont,
       fontLoadStatus,
+      loadedFonts,
+      fontLoadFailure: failure,
+      preloadFonts,
       fontStyle: (weight) => resolveFontStyle(resolvedFont, weight, true),
       financialFontStyle: (weight) => resolveFinancialFontStyle(resolvedFont, weight, true),
-      fontStyleForOption: (option, weight) => resolveFontStyle(option, weight, fontLoader.current?.isLoaded(option) ?? false),
-      retryFontLoad: () => fontLoader.current?.retry(),
+      retryFontLoad: () => {
+        if (isReady && !writePending.current) void fontLoader.current?.retry();
+      },
       fontLicenseNotice: (family) => family === 'system' ? null : fontLicenseNotices[family],
       surfaceStyle,
       glassEffect,
@@ -142,14 +155,11 @@ export function ThemeProvider({ children }: PropsWithChildren) {
         });
       },
       setFont: async (nextFont) => {
-        if (nextFont === font) return;
-        await save(async () => {
-          await themePreference.writeFont(nextFont);
-          updateFont(nextFont);
-        });
+        if (!isReady || writePending.current) return;
+        await fontLoader.current?.select(nextFont);
       },
     };
-  }, [mode, surfaceStyle, accentColor, font, fontLoadState, systemScheme, glassEffect, isReady, isSaving]);
+  }, [mode, surfaceStyle, accentColor, fontLoadState, systemScheme, glassEffect, isReady, isSaving, persistPreference, preloadFonts]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

@@ -8,13 +8,10 @@ export function FontStatusNotice() {
   const { colors, fontStyle } = useAppTheme();
   const notice = useFontStatusNotice();
   if (!notice) return null;
-  const { loading, message, onRetry } = notice;
+  const { busy, message, onRetry } = notice;
 
-  if (loading) {
-    return <Text accessibilityLiveRegion="polite" style={[styles.notice, fontStyle('400'), { color: colors.textSecondary }]}>{message}</Text>;
-  }
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={message} onPress={onRetry}>
+    <Pressable accessibilityRole="button" accessibilityLabel={message} accessibilityState={{ busy, disabled: busy }} disabled={busy} onPress={onRetry}>
       <Text accessibilityLiveRegion="polite" style={[styles.notice, fontStyle('400'), { color: colors.textPrimary }]}>{message}</Text>
     </Pressable>
   );
