@@ -12,7 +12,7 @@ const REPO = 'im-tnyx/TK-Money';
 const CANDIDATE_REF = 'refs/heads/fix/codespaces-preview-reliability';
 const SHA = /^[0-9a-f]{40}$/;
 const positive = /^[1-9][0-9]*$/;
-const [candidate, pr, expectedHead, name, id, platform = 'all'] = process.argv.slice(2);
+const [candidate, pr, expectedHead, name, id, platform = 'all', activation] = process.argv.slice(2);
 const deny = (code) => { throw Error(code); };
 const clean = (git) => git(['status', '--porcelain=v1', '--untracked-files=normal']) === '';
 
@@ -21,7 +21,8 @@ async function main() {
       !positive.test(pr ?? '') || !Number.isSafeInteger(Number(pr)) ||
       !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name ?? '') || name.length > 128 ||
       !positive.test(id ?? '') || !Number.isSafeInteger(Number(id)) ||
-      !['all', 'android', 'ios'].includes(platform)) deny('CANDIDATE_INPUT_INVALID');
+      !['all', 'android', 'ios'].includes(platform) ||
+      (activation !== undefined && activation !== '--activate') || process.argv.length > 9) deny('CANDIDATE_INPUT_INVALID');
   if (process.env.CODESPACES !== 'true' || process.env.CODESPACE_NAME !== name ||
       realpathSync(process.cwd()) !== ROOT) deny('CANDIDATE_CODESPACE_CONTEXT_DENIED');
   if (name === 'automatic-orbit-jjxwq55wqr5gcj7gj') deny('CANDIDATE_EDITING_CODESPACE_DENIED');
@@ -63,7 +64,6 @@ async function main() {
     const sourceApi = (path) => api('repos/' + REPO + '/' + path);
     const selected = selectOwnerPreview(Number(pr), sourceApi);
     if (selected.head !== expectedHead) deny('CANDIDATE_TARGET_MOVED');
-    const before = git(['rev-parse', 'HEAD']);
     const ownership = file('.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs');
     const data = 'data:text/javascript;base64,' + Buffer.from(ownership).toString('base64');
     const stream = (path, from) => {
@@ -73,12 +73,6 @@ async function main() {
     };
     const starter = stream('scripts/codespaces/start-codespace-expo.mjs', '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs');
     const probe = stream('.github/scripts/codespaces/verify-codespace-served-source.mjs', './preflight-pr-codespaces-preview.mjs');
-    git(['fetch', '--no-tags', 'origin', 'refs/pull/' + pr + '/head']);
-    if (git(['rev-parse', 'FETCH_HEAD^{commit}']) !== selected.head ||
-        git(['rev-parse', 'HEAD']) !== before || !clean(git)) deny('CANDIDATE_CHECKOUT_CHANGED');
-    selectOwnerPreview(Number(pr), sourceApi, selected);
-    requireDedicatedPreviewCodespace(api('/user/codespaces/' + name), name, id);
-
     // Never forward Actions credentials or explicit GitHub/Expo tokens into
     // the candidate starter/Metro. Use the owner's existing local Expo login.
     const childEnv = { ...process.env };
@@ -91,6 +85,17 @@ async function main() {
         });
       } catch { deny('CANDIDATE_PREVIEW_STEP_FAILED'); }
     };
+    write('build-active-preview-program.mjs', file('.github/scripts/codespaces/build-active-preview-program.mjs'));
+    const { buildActivePreviewProgram } = await import(pathToFileURL(join(temp, 'build-active-preview-program.mjs')).href);
+    const activeProgram = buildActivePreviewProgram(file);
+    run(activeProgram, ['disarm', name, id], 5 * 60000);
+    const before = git(['rev-parse', 'HEAD']);
+    git(['fetch', '--no-tags', 'origin', 'refs/pull/' + pr + '/head']);
+    if (git(['rev-parse', 'FETCH_HEAD^{commit}']) !== selected.head ||
+        git(['rev-parse', 'HEAD']) !== before || !clean(git)) deny('CANDIDATE_CHECKOUT_CHANGED');
+    selectOwnerPreview(Number(pr), sourceApi, selected);
+    requireDedicatedPreviewCodespace(api('/user/codespaces/' + name), name, id);
+
     console.log('Owner-local candidate ' + candidate + '; PR #' + pr + ' source ' + selected.head);
     run(ownership, ['--manual'], 60000);
     run(starter, ['--sync-selected', before, selected.head, '--manual'], 15 * 60000);
@@ -99,6 +104,10 @@ async function main() {
     run(probe, ['--', selected.head, platform, selected.mergeBase], 5 * 60000);
     selectOwnerPreview(Number(pr), sourceApi, selected);
     if (git(['rev-parse', 'HEAD']) !== selected.head || !clean(git)) deny('CANDIDATE_FINAL_STATE_DENIED');
+    if (activation === '--activate') {
+      run(activeProgram, ['activate', name, id, pr, selected.head, selected.base, selected.mergeBase, platform], 5 * 60000);
+      console.log('CANDIDATE_ACTIVE_SESSION_ARMED: observe real new pushes while the Codespace runs.');
+    }
     console.log('CANDIDATE_LOCAL_LIVE_PASS: exact selected source and requested platform maps verified.');
   } finally {
     rmSync(temp, { recursive: true, force: true });

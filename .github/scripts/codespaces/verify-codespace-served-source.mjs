@@ -9,7 +9,6 @@ const ROOT = '/workspaces/TK-Money';
 const LIMIT = 96 * 1024 * 1024;
 const MODULE = /^src\/(?:[^/\x00-\x1f]+\/)*[^/\x00-\x1f]+\.(?:[cm]?js|jsx|ts|tsx|json)$/u;
 const PROJECT_ID = '2c9820da-ab05-4bd0-9cf5-f6c646667cc5';
-const [sha, platform, mergeBase] = process.argv.slice(3);
 
 const MAP_LIMITS = Object.freeze({ depth: 8, sections: 32768, sources: 250000 });
 
@@ -191,7 +190,7 @@ export function readGitSourceEvidence(root, sha, mergeBase) {
   return { tracked, affected };
 }
 
-async function main() {
+export async function verifyServedSource(sha, platform, mergeBase) {
   if (!/^[0-9a-f]{40}$/.test(sha) || !/^[0-9a-f]{40}$/.test(mergeBase) || !['android', 'ios', 'all'].includes(platform)) {
     throw Error('Invalid immutable source selection.');
   }
@@ -240,9 +239,10 @@ async function main() {
       console.log(`Metro ${result.platform}: FAILED (stage=${result.stage}; reason=${result.reason}; map=${result.shape}; source counts unavailable).`);
     }
   }
-  if (outcomes.some(({ status }) => status !== 'PASS')) process.exitCode = 1;
+  if (outcomes.some(({ status }) => status !== 'PASS')) throw Error('ACTIVE_SOURCE_PROBE_FAILED');
+  return outcomes;
 }
 
-if (process.argv[1] === '-') {
-  main().catch(() => { console.error('Metro source verification failed closed.'); process.exitCode = 1; });
+if (process.argv[1] === '-' && !import.meta.url.startsWith('data:')) {
+  verifyServedSource(...process.argv.slice(3)).catch(() => { console.error('Metro source verification failed closed.'); process.exitCode = 1; });
 }

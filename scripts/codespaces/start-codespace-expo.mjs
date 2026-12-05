@@ -14,7 +14,8 @@ import {
 
 export { isMobileCommand };
 
-const streamed = process.argv[1] === '-';
+const packed = import.meta.url.startsWith('data:');
+const streamed = process.argv[1] === '-' || packed;
 const ROOT = streamed ? '/workspaces/TK-Money' : resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const CONFIGURED_EXPO_OWNER = JSON.parse(readFileSync(join(ROOT, 'config/expo-project.json'), 'utf8')).owner;
 const STATE = join(homedir(), '.cache', 'tk-money-expo-preview');
@@ -603,7 +604,7 @@ async function startManaged(fingerprint, manual = false, preferredPort = PORT) {
   await retryStartup(() => startAttempt(fingerprint, manual, preferredPort), manual);
 }
 
-export async function syncSelected(before, target, manual = false) {
+export async function syncSelected(before, target, manual = false, activeOnly = false) {
   if (!/^[0-9a-f]{40}$/.test(target) || gitOutput(ROOT, 'FETCH_HEAD', 'rev-parse', 'FETCH_HEAD^{commit}').trim() !== target) {
     throw Error('Prepared bundle commit no longer matches the selected revision.');
   }
@@ -611,6 +612,7 @@ export async function syncSelected(before, target, manual = false) {
   requireSyncSnapshot(before, gitOutput(ROOT, 'HEAD', 'rev-parse', 'HEAD').trim(),
     gitOutput(ROOT, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
   const current = await checkedManagedRecord(manual);
+  if (activeOnly && !current) throw Error('ACTIVE_METRO_REQUIRED: Manually activate a live preview first.');
   if (!current && !manual) await portIsFree();
   const fingerprint = runtimeFingerprint(target);
   const dependenciesReady = dependenciesMatch(target);
@@ -727,7 +729,7 @@ async function main() {
   });
 }
 
-if (streamed || (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))) {
+if (!packed && (streamed || (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)))) {
   main().catch((error) => {
     console.error('TK Money preview: ' + error.message);
     process.exitCode = 1;

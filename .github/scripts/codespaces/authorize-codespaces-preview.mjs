@@ -76,7 +76,7 @@ export function selectOwnerPreview(number, api, expected) {
   return { approved: true, number, head: head.sha, base: base.sha, mergeBase: compare.merge_base_commit.sha, captured, compare };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.url.startsWith('file:') && process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const env = process.env;
     const expected = process.argv[2] === '--revalidate' ? {

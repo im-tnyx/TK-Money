@@ -95,6 +95,7 @@ test('candidate validation is isolated and production live remains strictly main
     assert.match(job.if, /github\.run_attempt == '1'/);
     assert.match(job.if, /github\.event_name == 'workflow_dispatch'/);
   }
+  assert.match(workflow.concurrency.group, /tk-money-preview-session-control/);
   assert.equal(live.needs, 'codespaces_eligibility');
   assert.equal(live.if, "github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.event_name == 'workflow_dispatch' && inputs.operation == 'codespaces_live' && github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' && needs.codespaces_eligibility.result == 'success' && needs.codespaces_eligibility.outputs.approved == 'true'");
   assert.equal(live.environment, 'tk-money-codespaces-trusted');

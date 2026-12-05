@@ -55,7 +55,7 @@ export function requireImmutablePRChangedPaths(captured, compare, current, headS
   return paths;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.url.startsWith('file:') && process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const [capturedPath, comparePath, currentPath, headSha, baseSha] = process.argv.slice(2);
     if (!capturedPath || !comparePath || !currentPath) {
