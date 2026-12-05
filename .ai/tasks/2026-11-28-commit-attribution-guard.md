@@ -11,6 +11,75 @@
 | Last implementation commit | PR #2 merged as `adb09cb92dd94c634f5d70526bb3ac530456c72d`; reviewed PR head `23b57fd119f5096f7643bc1defc2a8d118ddb1e5` |
 | PR | [TK-Money #2](https://github.com/im-tnyx/TK-Money/pull/2) |
 
+## Current execution state — 2026-12-05 11:15 UTC
+
+Implementation is merged. Live `main` is `346aecf4b43a9733c82196abff0d7011400d2d55`; the working tree was clean before this documentation change. No activation PR was open. Codex owns this documentation slice under the owner's authorization in the activation plan; the repository owner coordinates and retains merge, settings and test-history authority. The existing historical implementation and review record below remains intact.
+
+## Remaining acceptance criteria
+
+The matrix below is the activation checklist. Reuse live App evidence for A01, A04 and A13. A02–A03, A05–A09, A11–A12 still need evidence or owner confirmation. A10 has a live configuration finding: the trusted environment lacks the required `main` deployment restriction. Same-head bypass isolation requiring an actual merge of a legitimate protected change is a separate acceptance requirement; do not merge a synthetic change for that purpose. Keep this task active until applicable acceptance is complete.
+
+## Approved execution strategy
+
+Use at most two planned PRs. Reuse one dedicated draft PR A for the plan, baseline, authorized negative and protected-path tests, evidence, clean restoration and eventual archival. PR B may be created only when same-head testing is ready and separately authorized; point its distinct branch to the exact guarded-change SHA, keep it unmerged, and obtain separate authorization before closing it. Before any published test-branch rewrite, preserve SHAs and evidence, verify the exact remote head, obtain branch-specific owner authorization and use a guarded force-with-lease only on that branch. No synthetic prohibited credit may reach `main`. Main attribution protection stays active. Final archival requires a clean commit range, exact-head CI, independent review and separate owner merge authorization for a normal squash merge.
+
+## PR and branch registry
+
+| Role | Branch / PR | State | Head / base |
+| --- | --- | --- | --- |
+| PR A | `docs/guard-activation-plan` / [draft #19](https://github.com/im-tnyx/TK-Money/pull/19) | Documentation candidate, no test commits | `346aecf4b43a9733c82196abff0d7011400d2d55` base; current head must be verified from live PR before every action |
+| PR B | None | Not authorized to create | Future distinct branch must share PR A's exact guarded-change SHA |
+| Implementation | `ci/commit-attribution-guard` / [#2](https://github.com/im-tnyx/TK-Money/pull/2) | Merged; branch no longer remote | `23b57fd119f5096f7643bc1defc2a8d118ddb1e5` → `adb09cb92dd94c634f5d70526bb3ac530456c72d` |
+
+## Security test matrix
+
+All observations below were checked at 2026-12-05 11:15 UTC unless their linked historical run states an earlier test time. `—` means untested or unavailable, not a pass. For the live PR rows, the exact check name is given; both checks are from App `5032971`. The linked run URLs identify check IDs. New tests must record exact head and base, PR and workflow URLs, check IDs, expected and observed results, source limitations, timestamp and next action before changing a status.
+
+| ID | Scenario; expected result | Status | Tested head / base; PR; checks and evidence | Remaining action |
+| --- | --- | --- | --- | --- |
+| A01 | Clean range; attribution PASS, integrity PASS | PASS | `c7ccea52ccc46a4d313baeaf548969e67248808c` / `bf83ecf55fde0a587d4a1e7a6895db08d4203d2b`, [#5](https://github.com/im-tnyx/TK-Money/pull/5): [attribution success, check 141474124543](https://github.com/im-tnyx/TK-Money/runs/141474124543); [integrity success, check 141474130160](https://github.com/im-tnyx/TK-Money/runs/141474130160). Live App evidence. [#18](https://github.com/im-tnyx/TK-Money/pull/18) also has both App successes on `9f75c31d77c04138d0f4f9f7fc2314328491f807` (checks 145638435440, 145638440456). | Record PR A clean baseline on its exact head. |
+| A02 | Synthetic prohibited AI credit; attribution FAIL, integrity PASS | NOT_STARTED | — / —; no PR or check. Fixture coverage in [#2](https://github.com/im-tnyx/TK-Money/pull/2) is local regression evidence only. | Owner authorization for disposable negative-test commits; preserve evidence before clean restoration. |
+| A03 | Attribution failure with authorized integrity-bypass actor; merge blocked | PENDING_OWNER | — / —; no live test or bypass evidence. | Owner-controlled UI verification after A02; never bypass main attribution ruleset. |
+| A04 | Clean protected-path change; attribution PASS, integrity FAIL | EXPECTED_FAIL_VERIFIED | `a3da8fa51d75e0cd8a65495329c7a0541ff5160e` / `adb09cb92dd94c634f5d70526bb3ac530456c72d`, [#3](https://github.com/im-tnyx/TK-Money/pull/3): [attribution success, check 141319430123](https://github.com/im-tnyx/TK-Money/runs/141319430123); [integrity failure, check 141319435010](https://github.com/im-tnyx/TK-Money/runs/141319435010). Live App evidence; protected `.github/workflows/mobile.yml`. [#4](https://github.com/im-tnyx/TK-Money/pull/4) and [#17](https://github.com/im-tnyx/TK-Money/pull/17) repeat the result on different heads. | Record a controlled PR A test only if needed for same-head testing. |
+| A05 | Two PRs share guarded HEAD; both integrity FAIL | NOT_STARTED | — / —; no PR B. [#2](https://github.com/im-tnyx/TK-Money/pull/2) mocked publication is regression evidence, not live enforcement. | Separately authorize PR B, then record both PR URLs, exact SHA and check IDs. |
+| A06 | Guarded-head rerun; no inappropriate integrity success | NOT_STARTED | — / —; no live same-head rerun. | Run during A05 and inspect all App checks on the shared SHA. |
+| A07 | Obsolete workflow; no invalid trusted result | NOT_STARTED | [#3's early runner failure](https://github.com/im-tnyx/TK-Money/actions/runs/46242472636) checked an old base and skipped publication; it does not prove stale-result rejection. | Test an authorized stale scenario; retain logs and check IDs. |
+| A08 | Cancelled publication; required checks independently enforced | NOT_STARTED | Cancelled runner attempts on [#5](https://github.com/im-tnyx/TK-Money/pull/5) and [#18](https://github.com/im-tnyx/TK-Money/pull/18) are historical context; both later had successful App checks. No isolated partial-publication proof. | Capture a controlled interruption or owner-provided live enforcement evidence. |
+| A09 | Same-name check from other source; App-pinned requirements remain unsatisfied | NOT_STARTED | — / —; [main rulesets](https://github.com/im-tnyx/TK-Money/rules) pin both names to App `5032971`, but spoof-resistance is untested. | Test or obtain safe owner-provided enforcement evidence. |
+| A10 | Trusted environment limited to `main` deployments | FAIL | — / —; [environment](https://github.com/im-tnyx/TK-Money/settings/environments) API returned `protection_rules: []` and `deployment_branch_policy: null` on 2026-12-05. This is a live configuration observation, not a secret inspection. | Owner must configure a selected-branch `main` policy, then reverify read-only. |
+| A11 | Correct App installation, repository scope and permissions | BLOCKED | — / —; live checks prove App ID `5032971` can publish on this repository, but installation selection and Checks/Metadata permissions were not accessible through the integration (`404`). | Owner-provided settings evidence or a scoped read-only API view. |
+| A12 | Intended owner bypass; PR-only integrity exception | PENDING_OWNER | — / —; [ruleset 28285552](https://github.com/im-tnyx/TK-Money/rules/28285552) has no bypass; [28328823](https://github.com/im-tnyx/TK-Money/rules/28328823) has `RepositoryRole` actor ID `5`, mode `pull_request`. [#3](https://github.com/im-tnyx/TK-Money/pull/3) merged with integrity red, but integration could not read per-rule bypass audit. Role membership remains unverified. | Owner confirms actor membership and supplies safe bypass evidence; actual future merge needs separate authorization. |
+| A13 | Post-merge attribution audit succeeds on verified main | PASS | `346aecf4b43a9733c82196abff0d7011400d2d55` / bootstrap `efced0c33215f11a6f67915740dd7f12f3fcde41`; [main audit run 47508657739](https://github.com/im-tnyx/TK-Money/actions/runs/47508657739) succeeded after [#18](https://github.com/im-tnyx/TK-Money/pull/18). Historical [#3](https://github.com/im-tnyx/TK-Money/pull/3) and [#4](https://github.com/im-tnyx/TK-Money/pull/4) also recorded successful audits. Workflow evidence, not a PR App check. | Repeat audit verification after any final merge. |
+
+## Evidence registry
+
+- **Live verified:** rulesets `28285552` and `28328823` are active on default `main`, each requires a strict App-pinned check. PR check IDs and current-main audit are in A01, A04 and A13. The trusted-environment finding is in A10.
+- **Local regression fixtures:** [#2](https://github.com/im-tnyx/TK-Money/pull/2) recorded 460 attribution/freshness and 18 integrity fixtures at its final reviewed revision, plus mocked publication scenarios. These do not establish live rejection or isolation.
+- **Historical:** [#3](https://github.com/im-tnyx/TK-Money/pull/3), [#4](https://github.com/im-tnyx/TK-Money/pull/4), [#5](https://github.com/im-tnyx/TK-Money/pull/5), [#17](https://github.com/im-tnyx/TK-Money/pull/17), [#18](https://github.com/im-tnyx/TK-Money/pull/18) and the pre-existing record below show prior PR outcomes. Their tested heads cannot substitute for PR A's future head.
+- **Owner-provided confirmation:** #3's authorized protected-path merge is recorded below. Current environment policy, installation scope and repository-role membership have no new owner confirmation.
+- **Unverified or pending:** A02–A03, A05–A09, A11–A12 and the separate legitimate-change same-head merge/bypass isolation requirement.
+- **Attribution correction:** Initial PR A documentation commits `b7f37347c700701b146f0132a3a679342bad17ca` and `be0d5a3abeab525e706bf3cebd2deed855ec9075` used an email GitHub attributed to `i-the`. The owner requested `im-tnyx` attribution. Their SHAs and the initial exact-head CI results remain historical evidence; the corrected candidate supersedes those commits and needs fresh exact-head checks.
+
+## Owner authorization ledger
+
+- 2026-12-05: Owner authorized read-only activation audit, this brief's plan/checkpoint update, and one dedicated draft PR A for documentation.
+- 2026-12-05: Owner requested correction of the two PR A documentation commits from `i-the` to `im-tnyx`; this authorizes a guarded rewrite of `docs/guard-activation-plan` only. Prior remote head `be0d5a3abeab525e706bf3cebd2deed855ec9075` was verified before rewrite. Use the exact identity already present on `main`: `Santosh Jangid <271889561+im-tnyx@users.noreply.github.com>`.
+- Not authorized in this phase: PR B, prohibited-credit commits, published history rewrite, settings changes, PR closure, merge or branch deletion. Earlier PR-specific permissions do not extend to PR A or B.
+
+## Outstanding blockers
+
+- A10: trusted environment has no deployment branch restriction. Owner settings action is needed; do not change settings in this phase.
+- A11–A12: installation permissions and intended admin-role membership are not visible through the current integration. Safe owner-provided UI evidence is acceptable.
+- A02–A03, A05–A09: no authorization for live negative or same-head test mutations yet. Preserve all protections.
+
+## Resume checkpoint
+
+Last completed phase: read-only audit of main, PRs #2/#3/#4/#5/#17/#18, active rulesets and environment; opened [draft PR #19](https://github.com/im-tnyx/TK-Money/pull/19). The owner then requested an attribution correction for PR A. Current phase: correct PR A documentation commit identity and verify its new exact-head checks. Active branch: `docs/guard-activation-plan`. Last verified main and branch base: `346aecf4b43a9733c82196abff0d7011400d2d55`; verified pre-rewrite remote head: `be0d5a3abeab525e706bf3cebd2deed855ec9075`. The live PR ref is authoritative for the new commit's SHA. Completed IDs: A01, A04, A13. Pending IDs: A02–A03, A05–A09, A11–A12; A10 is a live failure. Latest evidence: [#18 App results](https://github.com/im-tnyx/TK-Money/pull/18), [current-main audit](https://github.com/im-tnyx/TK-Money/actions/runs/47508657739), and the environment API observation in A10. Owner authorization and blockers are recorded above. Reconcile this checkpoint with live GitHub before continuing after any handoff.
+
+## Next authorized action
+
+Verify [draft PR A](https://github.com/im-tnyx/TK-Money/pull/19) on its exact head, then pause at the authorization boundary. The proposed next phase is an owner-authorized disposable prohibited-credit test on PR A, with a separate branch-specific authorization before any later rewrite. The owner must also restrict the trusted environment to `main` and confirm installation permissions and bypass-role membership.
+
 ## Required context
 
 The [repository policy](../../AGENTS.md#git-and-publication) keeps agent records in task notes and prohibits automated AI self-credit in Git and PRs. The source pattern is the [Tio-Workspace attribution guard](https://github.com/im-tnyx/Tio-Workspace/blob/f2e8b72d27faa10a4d6ca8af2e8c61d24ffcc950/docs/26-COMMIT-ATTRIBUTION-GUARD.md).
