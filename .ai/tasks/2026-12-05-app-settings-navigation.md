@@ -59,3 +59,9 @@ Publish only to the existing PR #6 branch, inspect required checks, then stop fo
 
 - Owner confirmed the circular shape but reported that the arrow still looks off-center within it on Android and iPhone. Replaced the rotated, manually shifted border view with a 12 dp SVG chevron whose path coordinates are centered in the viewBox, mirrored for RTL. The 36 dp circle, 16 dp side gap, 50 dp bar, 2 dp arrow stroke, color and Back interaction remain. `react-native-svg` was already installed; no dependency was added.
 - Linux Node 24.22.3 working tree based on `867f07d5edd90acd8be574b27cfbd174c54d8c48`: `npm run typecheck`, `npm run test:theme` (38/38), offline Android/iOS Expo exports and `git diff --check` passed. Native visual centering still needs owner confirmation on the updated build.
+
+## Back icon size and Accent dot order (2026-12-05)
+
+- Owner requested the centered arrow increase from 12 to 14 dp. `topBar.backIconSize` now uses `size.dp14`; the SVG path is centered in a matching 14×14 viewBox with the same 2 dp stroke. The 36 dp circle and 16 dp side gap remain.
+- Owner also requested the active accent dot before the selected color name. App settings now renders the same semantic-color dot before the value text. Row height, spacing, accessibility label and preference behavior are unchanged. Native visual acceptance remains pending.
+- Linux Node 24.22.3 working tree based on `b62e53e44475ddcbec08f6323bc5011559b54d7a`: `npm run typecheck`, `npm run test:theme` (38/38), offline Android/iOS Expo exports and `git diff --check` passed.

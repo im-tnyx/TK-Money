@@ -75,12 +75,12 @@ export function AppSettingsScreen() {
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}
               >
                 <Text style={[styles.label, fontStyle('600'), { color: colors.textPrimary }]}>{title}</Text>
-                <Text style={[styles.value, fontStyle('400'), { color: colors.textSecondary }]}>
-                  {isReady ? value : 'Loading…'}
-                </Text>
                 {group === 'accent' && isReady && (
                   <View accessible={false} style={[styles.accentDot, { backgroundColor: colors.accent }]} />
                 )}
+                <Text style={[styles.value, fontStyle('400'), { color: colors.textSecondary }]}>
+                  {isReady ? value : 'Loading…'}
+                </Text>
                 <View style={[styles.chevron, { borderColor: colors.textSecondary }]} />
               </Pressable>
             </View>

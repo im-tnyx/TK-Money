@@ -34,9 +34,9 @@ export function TopBar({ title, onBack }: TopBarProps) {
                   { backgroundColor: colors.backButtonSurface, borderColor: colors.backButtonBorder },
                 ]}
               >
-                <Svg accessible={false} width={topBar.backIconSize} height={topBar.backIconSize} viewBox="0 0 12 12">
+                <Svg accessible={false} width={topBar.backIconSize} height={topBar.backIconSize} viewBox="0 0 14 14">
                   <Path
-                    d={I18nManager.isRTL ? 'M3.5 1 L8.5 6 L3.5 11' : 'M8.5 1 L3.5 6 L8.5 11'}
+                    d={I18nManager.isRTL ? 'M4 1 L10 7 L4 13' : 'M10 1 L4 7 L10 13'}
                     fill="none"
                     stroke={colors.textPrimary}
                     strokeWidth={2}
