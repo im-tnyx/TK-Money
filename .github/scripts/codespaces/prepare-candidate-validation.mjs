@@ -1,9 +1,9 @@
 // Repair-branch eligibility is independent of production authorization.
-// No credential is used here except read-only PR API access. An explicitly
-// opted-in candidate live job uses the same policy in a separate Environment.
+// Only the isolated candidate job uses this policy with read-only PR API access.
+// Production live dispatch independently requires trusted main.
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { selectOwnerPreview } from './authorize-codespaces-preview.mjs';
 
@@ -46,10 +46,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       attempt: env.GITHUB_RUN_ATTEMPT, actor: env.GITHUB_ACTOR, triggeringActor: env.TRIGGERING_ACTOR,
     }, api, expected);
     console.log('Candidate ' + gitHead + '; selected PR #' + selected.number + ' source ' + selected.head);
-    if (expected) {
-      writeFileSync(join(env.RUNNER_TEMP, 'preview-pr.json'), JSON.stringify(selected.captured), { mode: 0o600 });
-      writeFileSync(join(env.RUNNER_TEMP, 'immutable-pr-compare.json'), JSON.stringify(selected.compare), { mode: 0o600 });
-    }
     appendFileSync(env.GITHUB_OUTPUT, [
       'approved=true', 'pr_number=' + selected.number, 'head_sha=' + selected.head,
       'base_sha=' + selected.base, 'merge_base=' + selected.mergeBase, '',

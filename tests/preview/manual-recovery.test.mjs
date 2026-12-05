@@ -59,28 +59,45 @@ test('startup diagnostics emit fixed categories without leaking raw log content'
 });
 
 
-test('candidate live remains separately opted in and uses the same serialized manual refresh', async () => {
+test('candidate validation is isolated and production live remains strictly main-only', async () => {
   const { createRequire } = await import('node:module');
   const require = createRequire(import.meta.url);
-  const workflow = require('js-yaml').load(read('.github/workflows/expo-pr-preview.yml'));
+  const raw = read('.github/workflows/expo-pr-preview.yml');
+  const workflow = require('js-yaml').load(raw);
   const { candidate_validation: candidate, codespaces_live: live, codespaces_eligibility: production, eas_preview: eas } = workflow.jobs;
+  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
+  assert.deepEqual(workflow.on.workflow_dispatch.inputs.operation.options,
+    ['codespaces_live', 'publish_update', 'publish_draft_update', 'build_preview']);
   assert.equal(candidate.environment, undefined);
+  assert.equal(candidate.outputs, undefined);
   assert.deepEqual(candidate.permissions, { contents: 'read', 'pull-requests': 'read' });
   assert.match(candidate.if, /refs\/heads\/fix\/codespaces-preview-reliability/);
-  assert.doesNotMatch(JSON.stringify(candidate), /secrets\.|secrets\[|codespace ssh/);
+  assert.doesNotMatch(JSON.stringify(candidate), /secrets\.|secrets\[|codespace ssh|codespace cp|\/user\/codespaces/);
   assert.ok(candidate.steps.some(step => step.run === 'npm ci --no-audit --no-fund'));
   assert.ok(candidate.steps.some(step => step.run === 'npm run preview:test'));
-  assert.match(production.if, /refs\/heads\/main/);
-  assert.match(eas.if, /refs\/heads\/main/);
-  assert.deepEqual(live.needs, ['codespaces_eligibility', 'candidate_validation']);
-  assert.match(live.if, /vars\.TK_MONEY_CANDIDATE_LIVE_SHA == github\.sha/);
-  assert.match(live.if, /needs\.candidate_validation\.result == 'success'/);
-  assert.match(live.environment, /'tk-money-codespaces-trusted' \|\| 'tk-money-codespaces-candidate'/);
-  assert.deepEqual(live.concurrency, { group: 'tk-money-codespaces-pr-preview', 'cancel-in-progress': false });
-  for (const step of live.steps.filter(step => step.env?.GH_TOKEN?.includes('secrets'))) {
-    assert.match(step.env.GH_TOKEN, /secrets\[github\.ref == 'refs\/heads\/main' && 'CODESPACES_TOKEN' \|\| 'CANDIDATE_CODESPACES_TOKEN'\]/);
+  for (const job of [production, eas, live]) {
+    assert.match(job.if, /github\.ref == 'refs\/heads\/main'/);
+    assert.match(job.if, /github\.actor == 'im-tnyx'/);
+    assert.match(job.if, /github\.triggering_actor == 'im-tnyx'/);
+    assert.match(job.if, /github\.run_attempt == '1'/);
+    assert.match(job.if, /github\.event_name == 'workflow_dispatch'/);
   }
-  assert.match(JSON.stringify(live.steps), /prepare-candidate-validation\.mjs --revalidate/);
+  assert.equal(live.needs, 'codespaces_eligibility');
+  assert.equal(live.if, "github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.event_name == 'workflow_dispatch' && inputs.operation == 'codespaces_live' && github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' && needs.codespaces_eligibility.result == 'success' && needs.codespaces_eligibility.outputs.approved == 'true'");
+  assert.equal(live.environment, 'tk-money-codespaces-trusted');
+  assert.deepEqual(live.permissions, { contents: 'read', 'pull-requests': 'read' });
+  assert.deepEqual(live.concurrency, { group: 'tk-money-codespaces-pr-preview', 'cancel-in-progress': false });
+  assert.doesNotMatch(raw, /TK_MONEY_CANDIDATE_LIVE_SHA|CANDIDATE_CODESPACES_TOKEN|tk-money-codespaces-candidate|needs\.candidate_validation/);
+  const credentialSteps = live.steps.filter(step => step.env?.GH_TOKEN?.includes('secrets'));
+  assert.equal(credentialSteps.length, 4);
+  for (const step of credentialSteps) {
+    assert.equal(step.env.GH_TOKEN, '${{ secrets.CODESPACES_TOKEN }}');
+  }
+  const revalidate = live.steps.find(step => step.id === 'pr');
+  assert.equal(revalidate.run, 'node .github/scripts/codespaces/authorize-codespaces-preview.mjs --revalidate');
+  assert.doesNotMatch(JSON.stringify(live.steps), /prepare-candidate-validation/);
+  assert.match(revalidate.env.APPROVED_HEAD, /needs\.codespaces_eligibility\.outputs\.head_sha/);
+  assert.ok(raw.includes('gh api --method POST "/user/codespaces/${codespace}/start"'));
 });
 
 
@@ -89,12 +106,12 @@ test('isolated Metro launch uses one host option, offline env and no inherited c
     await import('../../.github/scripts/codespaces/run-candidate-metro-ci.mjs');
   const { args, env } = candidateMetroLaunch({
     PATH: '/usr/bin', RUNNER_TEMP: '/tmp/runner', HOME: '/owner',
-    GH_TOKEN: 'fixture', CANDIDATE_CODESPACES_TOKEN: 'fixture', EXPO_TOKEN: 'fixture',
+    GH_TOKEN: 'fixture', CODESPACES_TOKEN: 'fixture', EXPO_TOKEN: 'fixture',
   }, '/tmp/private-home');
   assert.deepEqual(args, ['start', '--go', '--localhost', '--port', '8081', '--max-workers', '2']);
   assert.equal(env.EXPO_OFFLINE, '1');
   assert.equal(env.HOME, '/tmp/private-home');
-  for (const key of ['GH_TOKEN', 'CANDIDATE_CODESPACES_TOKEN', 'EXPO_TOKEN']) assert.equal(env[key], undefined);
+  for (const key of ['GH_TOKEN', 'CODESPACES_TOKEN', 'EXPO_TOKEN']) assert.equal(env[key], undefined);
   assert.equal(candidateStartupCategory('CommandError: Specify at most one of: --offline, --host, --tunnel, --lan, --localhost'), 'CLI_ARGUMENTS');
   assert.equal(candidateStartupCategory('EADDRINUSE exp://private'), 'PORT_CONFLICT');
   assert.equal(candidateStartupCategory('unknown token=private'), 'UNKNOWN');

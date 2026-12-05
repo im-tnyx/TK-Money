@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -58,6 +58,38 @@ test('compatible consecutive UI revisions preserve the managed process and tunne
   write('metro.config.mjs', 'export default { resetCache: true };');
   assert.equal(compatibleRuntime(process, runtimeFingerprint(commit('Metro config update'), root)), false);
   assert.equal(compatibleRuntime({ pid: 321 }, process.runtimeFingerprint), false);
+});
+
+
+test('detached preview switches between consecutive revisions and a divergent source branch', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'tk-preview-switch-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  const write = (value) => writeFileSync(join(root, 'sample.txt'), value);
+  const commit = (message) => {
+    git('add', 'sample.txt');
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', message);
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q');
+  git('config', 'core.hooksPath', join(root, '.git', 'hooks'));
+  write('base');
+  const base = commit('Base');
+  write('first revision');
+  const first = commit('First revision');
+  write('second revision');
+  const second = commit('Second revision');
+  git('switch', '--detach', base);
+  write('other source branch');
+  const other = commit('Divergent revision');
+  for (const [target, expected] of [[first, 'first revision'], [second, 'second revision'], [other, 'other source branch'], [first, 'first revision']]) {
+    switchPreviewCheckout(root, target, true);
+    assert.equal(git('rev-parse', 'HEAD'), target);
+    assert.equal(git('branch', '--show-current'), '');
+    assert.equal(git('status', '--porcelain=v1', '--untracked-files=normal'), '');
+    assert.equal(git('show', 'HEAD:sample.txt'), expected);
+    assert.equal(readFileSync(join(root, 'sample.txt'), 'utf8'), expected);
+  }
 });
 
 test('Git checkout diagnoses partial success after a failing hook and refuses to proceed', (t) => {
