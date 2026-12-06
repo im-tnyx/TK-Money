@@ -9,7 +9,7 @@ import { SurfaceBackground } from './surface-background';
 
 export type TopBarAction = {
   label: string;
-  icon?: 'add' | 'delete';
+  icon?: 'add' | 'delete' | 'save';
   accessibilityLabel?: string;
   disabled?: boolean;
   onPress: () => void;
@@ -18,13 +18,15 @@ export type TopBarAction = {
 type TopBarProps = {
   title: string;
   onBack?: () => void;
+  backIcon?: 'back' | 'close';
+  backAccessibilityLabel?: string;
   rightAction?: TopBarAction;
 };
 
-export function TopBar({ title, onBack, rightAction }: TopBarProps) {
+export function TopBar({ title, onBack, backIcon = 'back', backAccessibilityLabel = 'Go back', rightAction }: TopBarProps) {
   const { colors, fontStyle } = useAppTheme();
   const { tap } = useHapticFeedback();
-  const isIconAction = rightAction?.icon === 'add' || rightAction?.icon === 'delete';
+  const isIconAction = rightAction?.icon === 'add' || rightAction?.icon === 'delete' || rightAction?.icon === 'save';
   const hasTextAction = rightAction !== undefined && !isIconAction;
 
   return (
@@ -35,7 +37,7 @@ export function TopBar({ title, onBack, rightAction }: TopBarProps) {
           {onBack && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Go back"
+              accessibilityLabel={backAccessibilityLabel}
               onPress={() => { tap(); onBack(); }}
               style={({ pressed }) => [styles.backButton, hasTextAction && styles.backButtonWithAction, pressed && styles.pressed]}
             >
@@ -48,7 +50,7 @@ export function TopBar({ title, onBack, rightAction }: TopBarProps) {
                 <SurfaceBackground />
                 <Svg accessible={false} width={topBar.backIconSize} height={topBar.backIconSize} viewBox="0 0 20 20">
                   <Path
-                    d={I18nManager.isRTL ? 'M6.5 1 L15.5 10 L6.5 19' : 'M13.5 1 L4.5 10 L13.5 19'}
+                    d={backIcon === 'close' ? 'M4 4 L16 16 M16 4 L4 16' : I18nManager.isRTL ? 'M6.5 1 L15.5 10 L6.5 19' : 'M13.5 1 L4.5 10 L13.5 19'}
                     fill="none"
                     stroke={colors.textPrimary}
                     strokeWidth={2}
@@ -84,7 +86,7 @@ export function TopBar({ title, onBack, rightAction }: TopBarProps) {
                     <Path
                       d={rightAction.icon === 'delete'
                         ? 'M3 5 H17 M8 5 V2 H12 V5 M5 5 L6 18 H14 L15 5 M8.5 8 V15 M11.5 8 V15'
-                        : 'M10 2 L10 18 M2 10 L18 10'}
+                        : rightAction.icon === 'save' ? 'M3 10 L8 15 L17 5' : 'M10 2 L10 18 M2 10 L18 10'}
                       fill="none" stroke={rightAction.icon === 'delete' ? colors.destructive : colors.textPrimary} strokeWidth={2} strokeLinecap="square" />
                   </Svg>
                 </View>

@@ -2,9 +2,14 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Currency settings in final review on the scoped branch; owner reports mobile testing complete; merge authorization not granted. |
-| Active Task | [Main and Sub Currency settings](tasks/2026-12-05-currency-settings.md) |
-| Next action | Finish the merge-gate check for Ready-for-review PR #22. Implementation HEAD `54cd2f4726b6ebeb02210fcd069b988059c580c8` passed the architecture self-review and exact-head CI; owner reports mobile testing complete. Verify fresh checks after the documentation-only reconciliation, retain the recorded review/device limitations and Project #3 PENDING_SYNC, and obtain separate owner authorization before any merge. |
+| Status | Account setup UI foundation in progress; Draft PR and validation pending |
+| Active Task | [Account setup foundation](tasks/2026-12-06-account-setup-foundation.md) |
+| Next action | Review the first Cash/Bank preview candidate on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI and device checks; no financial persistence or merge authorization. |
+
+## Currency delivery reconciliation
+
+- PR #22 merged into `main` as `f2c4247441f05cd25581ffbcb60a9053c6930391`; verified post-merge attribution, fixture and mobile runs 47675025243, 47675025115 and 47675025158 succeeded. Preserve the [Currency Settings brief](tasks/2026-12-05-currency-settings.md) and outstanding Project #3 PENDING_SYNC and task-level acceptance evidence; local post-merge sync unavailable. Do not claim Done or issue closure.
+- PR #26 remains a separate Codespaces scope and is not reassigned or modified by this task.
 
 ## Preserved follow-ups and delivery evidence
 

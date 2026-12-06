@@ -14,6 +14,10 @@ The current foundation persists only non-sensitive appearance, haptic feedback a
 
 Currency display choices do not authorize ledger posting currencies or change monetary storage precision. The owner-approved exception is a read-only public reference quote in the saved Sub list and detail, fetched through `src/data/market/fx-reference-rates.ts` by a shared focused controller hook. No financial conversion, polling or persistent quote cache. Preferences remain offline; future finance contracts remain in `src/domain/money/`.
 
+## Account setup preview boundary
+
+The Account tab renders the shared TopBar with an Add action. A controller gates duplicate pushes to the root `/add-account` route outside the tab group. The editor owns a mount-scoped session, initially opens the Account Group picker, and supports independent raw Cash and Bank drafts. Credit Card, Wallet, Loan and Investment are listed but disabled. The shared currency provider supplies configured display units; a changed or removed selection clears the draft amount without conversion. Save is disabled, closing discards the session, and no financial record or database is created. The route uses the existing root transition policy and the editor uses shared layout, appearance and accessibility roles. See [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28); broader finance work remains [Issue #10](https://github.com/im-tnyx/TK-Money/issues/10).
+
 ## Dumb screen contract
 
 Feature screens are presentation-only. Expo Router route modules compose screens with their feature controller hooks; reusable stateful UI may use a dedicated presentation hook. Apply the following boundary to new and modified features.
