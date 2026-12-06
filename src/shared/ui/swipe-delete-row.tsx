@@ -1,6 +1,6 @@
 import type { PropsWithChildren } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { MaterialSymbol } from './material-symbol';
 import { useAppTheme } from '../theme/theme-provider';
 import { swipeAction, topBar, typographyTokens } from '../theme/tokens';
 import type { SwipeRelease } from './swipe-reveal';
@@ -33,10 +33,7 @@ export function SwipeDeleteRow({ children, open, disabled, onRevealStart, onActi
           style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
           <Animated.View style={[styles.actionContent, { width: actionPillWidth, opacity: actionOpacity, transform: [{ scale: actionScale }] }]}>
             <View style={[styles.pill, { backgroundColor: colors.destructive }]}>
-              <Svg accessible={false} width={topBar.backIconSize} height={topBar.backIconSize} viewBox="0 0 20 20">
-                <Path d="M3 5 H17 M8 5 V2 H12 V5 M5 5 L6 18 H14 L15 5 M8.5 8 V15 M11.5 8 V15"
-                  fill="none" stroke={colors.onDestructive} strokeWidth={2} strokeLinecap="square" />
-              </Svg>
+              <MaterialSymbol name="delete" size={topBar.backIconSize} color={colors.onDestructive} />
             </View>
             <Text accessible={false} maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}
               style={[typographyTokens.caption, fontStyle('400'), styles.actionLabel, { color: colors.textSecondary }]}>Delete</Text>

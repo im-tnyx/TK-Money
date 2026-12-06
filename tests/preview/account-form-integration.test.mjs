@@ -92,7 +92,7 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
   for (const name of ['calendar_month', 'payments', 'text_fields_alt']) {
     assert.ok(icons.includes(name + ": {\n    weight: 400, viewBox: '0 -960 960 960',"));
   }
-  for (const name of ['qr_code_2', 'public', 'credit_card', 'add_link']) {
+  for (const name of ['qr_code_2', 'public', 'credit_card', 'add_link', 'grid_view', 'delete', 'settings', 'checkbook']) {
     assert.ok(icons.includes(name + ": {\n    weight: 200, viewBox: '0 -960 960 960',"));
   }
   assert.match(icons, /<Svg accessible=\{false\} width=\{size\} height=\{size\} viewBox=\{symbol\.viewBox\}>/);
@@ -129,4 +129,26 @@ test('Bank debit card, internet banking and empty link use official SVG symbols 
   assert.doesNotMatch(bank, /M3 5 H21 V19 H3 Z|M3 10 L12 3 L21 10 Z|M10 7 H7 A5 5/);
   assert.match(bank, /<ModeIcon name=\{kind\} color=\{colors\.textPrimary\}/);
   assert.match(bank, /<Button iconOnly icon=\{\(\{ color, size \}\) => <ModeIcon name=\{icon\}/);
+});
+
+test('Account Groups, Settings, Cheque and all destructive icons use pinned light Google SVGs', () => {
+  const icons = read('src/shared/ui/material-symbol.tsx');
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const more = read('src/features/settings/more-screen.tsx');
+  const settings = read('src/shared/ui/settings-icon.tsx');
+  const bar = read('src/shared/ui/top-bar.tsx');
+  const swipe = read('src/shared/ui/swipe-delete-row.tsx');
+  assert.match(icons, /grid_view: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M160-520v-280/);
+  assert.match(icons, /delete: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M304\.62-160/);
+  assert.match(icons, /settings: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'm405\.38-120/);
+  assert.match(icons, /checkbook: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M260-380/);
+  assert.match(more, /<MaterialSymbol name="grid_view" size=\{24\} color=\{colors\.textPrimary\}/);
+  assert.match(more, /<SettingsIcon color=\{colors\.textPrimary\}/);
+  assert.match(settings, /<MaterialSymbol name="settings" size=\{24\} color=\{color\}/);
+  assert.match(bank, /if \(name === 'cheque'\) return <MaterialSymbol name="checkbook" size=\{accountFormTokens\.leading\.iconSize\} color=\{color\}/);
+  assert.match(bank, /if \(name === 'remove'\) return <MaterialSymbol name="delete" size=\{size\} color=\{color\}/);
+  assert.match(bar, /if \(icon === 'delete'\) return \(\{ color, size \}\) => <MaterialSymbol name="delete" size=\{size\} color=\{color\}/);
+  assert.match(swipe, /<MaterialSymbol name="delete" size=\{topBar\.backIconSize\} color=\{colors\.onDestructive\}/);
+  assert.doesNotMatch(more + settings + swipe, /react-native-svg|<Rect\b|<Path\b/);
+  assert.doesNotMatch(bank + bar, /M3 6 H21 V18 H3 Z|M4 6 H20 M9 6|M3 5 H17 M8 5/);
 });

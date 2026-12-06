@@ -26,7 +26,7 @@ test('Saved Sub Currency detail uses the shared toolbar delete icon and existing
   const controller = read('src/features/currency/use-currency-settings.ts');
   assert.match(bar, /icon\?: 'add' \| 'delete' \| 'save'/);
   assert.match(bar, /const isIconAction = rightAction\?\.icon === 'add' \|\| rightAction\?\.icon === 'delete' \|\| rightAction\?\.icon === 'save'/);
-  assert.match(bar, /icon === 'delete' \? 'M3 5 H17 M8 5 V2 H12 V5 M5 5 L6 18 H14 L15 5 M8\.5 8 V15 M11\.5 8 V15'/);
+  assert.match(bar, /if \(icon === 'delete'\) return \(\{ color, size \}\) => <MaterialSymbol name="delete" size=\{size\} color=\{color\} \/>/);
   assert.match(bar, /<Button presentation="toolbar" variant="outline" iconOnly\s*tone=\{rightAction\.icon === 'delete' \? 'destructive' : 'neutral'\}/);
   assert.match(bar, /icon=\{toolbarIcon\(rightAction\.icon\)\}/);
   assert.match(detail, /rightAction=\{isReady && detailCode \? \{\s*label: 'Remove Currency', icon: 'delete', accessibilityLabel: 'Remove ' \+ detailCode \+ ' currency',\s*disabled, onPress: onRemove,\s*\} : undefined\}/);

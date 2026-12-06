@@ -1,4 +1,4 @@
-import Svg, { Rect } from 'react-native-svg';
+import { MaterialSymbol } from '../../shared/ui/material-symbol';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { MaterialTabIcon } from '../../shared/ui/material-tab-icon';
@@ -18,12 +18,7 @@ export function MoreScreen({ onOpenAccountGroups, onOpenManageAccounts, onOpenSe
       <Card>
         <SelectionRow label="Account Groups" accessibilityLabel="Account Groups"
           accessibilityHint="Opens account group display settings" feedback="subtle" onPress={onOpenAccountGroups}
-          leading={<Svg accessible={false} width={24} height={24} viewBox="0 0 24 24">
-            <Rect x={3} y={3} width={7} height={7} rx={1.5} fill="none" stroke={colors.textPrimary} strokeWidth={1.6} />
-            <Rect x={14} y={3} width={7} height={7} rx={1.5} fill="none" stroke={colors.textPrimary} strokeWidth={1.6} />
-            <Rect x={3} y={14} width={7} height={7} rx={1.5} fill="none" stroke={colors.textPrimary} strokeWidth={1.6} />
-            <Rect x={14} y={14} width={7} height={7} rx={1.5} fill="none" stroke={colors.textPrimary} strokeWidth={1.6} />
-          </Svg>} />
+          leading={<MaterialSymbol name="grid_view" size={24} color={colors.textPrimary} />} />
         <SelectionRow label="Manage Accounts" accessibilityLabel="Manage Accounts" separator
           accessibilityHint="Opens the account management preview" feedback="subtle" onPress={onOpenManageAccounts}
           leading={<MaterialTabIcon name="account_balance_wallet" weight={300} color={colors.textPrimary} />} />
