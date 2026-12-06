@@ -69,7 +69,7 @@ test('keyboard-aware sheet owns docked underlay and a non-scrolling footer withi
   assert.match(shell, /useBottomSheetKeyboard\(visible && keyboardAvoiding\)/);
   assert.match(shell, /Platform\.OS === 'ios' && keyboardOpen && <View pointerEvents="none"/);
   assert.match(shell, /height: keyboardOverlap, backgroundColor: colors\.canvas/);
-  assert.match(shell, /<\/ScrollView>\s*\{footer && <View style=\{styles\.footer\}>/);
+  assert.match(shell, /<\/ScrollView>\s*\{footer && <View style=\{\[styles\.footer, footerSpacing === 'roomy' && styles\.roomyFooter\]\}>/);
   assert.match(shell, /paddingBottom: footer \|\| keyboardOpen \? 0/);
   assert.match(keyboard, /keyboardWillChangeFrame/);
   assert.match(keyboard, /subscription\.remove\(\)/);
@@ -86,6 +86,7 @@ test('short sheets have no duplicated scroll bottom padding and long sheets may 
 });
 
 test('keyboard-open action gutter is one shared 16dp inset, not a second footer or safe-area padding', () => {
+  const account = read('src/features/accounts/account-group-picker.tsx');
   const tokens = read('src/shared/theme/tokens/components/sheet.ts');
   const policy = read('src/shared/ui/bottom-sheet-policy.ts');
   const shell = read('src/shared/ui/bottom-sheet.tsx');
@@ -94,4 +95,6 @@ test('keyboard-open action gutter is one shared 16dp inset, not a second footer 
   assert.match(shell, /\.\.\.resolveBottomSheetInsets\(insets, keyboardOpen\)/);
   assert.match(shell, /paddingBottom: footer \|\| keyboardOpen \? 0 : sheetTokens\.contentBottomPadding/);
   assert.match(shell, /footer: \{ flexShrink: 0, paddingTop: sheetTokens\.footerGap \}/);
+  assert.match(shell, /roomyFooter: \{ paddingTop: sheetTokens\.roomyFooterGap \}/);
+  assert.match(account, /footerSpacing=\{modeEditor \? "roomy" : "standard"\}/);
 });

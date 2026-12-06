@@ -14,6 +14,7 @@ test('pill radius and Button geometry are governed by physical, semantic and com
   assert.equal(buttonTokens.verticalPadding, physicalSize.dp8);
   assert.equal(buttonTokens.mutedOpacity, 0.65);
   assert.equal(buttonTokens.compactVerticalPadding, physicalSize.dp2);
+  assert.equal(buttonTokens.compactContentGap, 0);
   assert.deepEqual(buttonTokens.sizes, {
     xs: { visualHeight: 28, touchHeight: 44, horizontalPadding: 8, iconSize: 16 },
     sm: { visualHeight: 36, touchHeight: 44, horizontalPadding: 12, iconSize: 16 },
@@ -55,8 +56,9 @@ test('all semantic filled buttons have readable text contrast in every current a
       for (const tone of tones) {
         const expected = tone === 'accent' ? colors.accent : tone === 'neutral' ? colors.textPrimary : colors.destructive;
         const filled = resolveButtonAppearance(colors, theme === 'dark', 'filled', tone);
-        assert.equal(filled.backgroundColor, expected);
-        assert.equal(filled.foreground, theme === 'dark' ? palette.midnight : palette.white);
+        const darkRedFill = theme === 'dark' && expected === palette.redBright;
+        assert.equal(filled.backgroundColor, darkRedFill ? palette.redStrong : expected);
+        assert.equal(filled.foreground, theme === 'dark' && !darkRedFill ? palette.midnight : palette.white);
         assert.equal(filled.outlined, false);
         const values = [luminance(filled.foreground), luminance(filled.backgroundColor)];
         assert.ok((Math.max(...values) + 0.05) / (Math.min(...values) + 0.05) >= 4.5, theme + ' ' + accent + ' ' + tone);

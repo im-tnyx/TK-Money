@@ -15,5 +15,6 @@ export const sheetTokens = {
   contentGaps: { none: 0, standard: spacing.sm, roomy: spacing.md },
   contentBottomPadding: 0,
   footerGap: spacing.sm,
+  roomyFooterGap: spacing.md,
   pressedOpacity: opacity.opacity65,
 } as const;

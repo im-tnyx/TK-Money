@@ -72,6 +72,7 @@ export function Button(props: ButtonProps) {
       {content}
     </View> : <View style={[styles.visual, styles.pill, {
       minHeight: metrics.visualHeight,
+      gap: size === 'xs' ? buttonTokens.compactContentGap : buttonTokens.contentGap,
       paddingHorizontal: circle || variant === 'ghost' ? 0 : metrics.horizontalPadding,
       paddingVertical: circle ? 0 : size === 'xs' ? buttonTokens.compactVerticalPadding : buttonTokens.verticalPadding,
       borderWidth: appearance.outlined ? StyleSheet.hairlineWidth : 0,
@@ -85,7 +86,7 @@ export function Button(props: ButtonProps) {
 
 const styles = StyleSheet.create({
   standardSlot: { maxWidth: '100%', alignItems: 'stretch', justifyContent: 'center' },
-  visual: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: buttonTokens.contentGap },
+  visual: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   pill: { borderRadius: buttonTokens.radius },
   label: { flexShrink: 1, textAlign: 'center' },
   toolbarSlot: { flex: 1, alignItems: 'center', justifyContent: 'center' },

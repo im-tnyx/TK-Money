@@ -19,7 +19,7 @@ export function AccountSetupSheet({ sheetVisible, choices, modeEditor, dayPicker
     dismissLabel={modeEditor || currencyChange ? 'Cancel' : 'Done'}
     dismissAccessibilityLabel={modeEditor ? 'Cancel payment mode' : currencyChange ? 'Cancel currency change' : dayPicker ? 'Dismiss day picker' : calendarPicker ? 'Dismiss date picker' : 'Dismiss account group picker'}
     onDismiss={onDismissSheet} reduceMotion={reduceMotion} keyboardAvoiding
-    headerGap="compact" actionPresentation="center"
+    headerGap="compact" actionPresentation="center" footerSpacing={modeEditor ? "roomy" : "standard"}
     footer={modeEditor ? <BankModeFooter canApply={modeEditor.canApply} onApply={modeEditor.onApply} />
       : currencyChange ? <Button label="Change Currency" variant="filled" size="lg" width="full" disabled={currencyChange.disabled} onPress={currencyChange.onConfirm} /> : undefined}>
     {modeEditor ? <BankModeEditor {...modeEditor} /> : dayPicker ? <CardDayChoices {...dayPicker} /> : calendarPicker ? <CalendarDateChoices {...calendarPicker} /> : currencyChange ?

@@ -7,7 +7,7 @@ import { currencyInfo } from '../../shared/currency/currency-catalog';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { BANK_MODE_TYPES, bankModeAvailability, type BankModeAction, type BankModeEditorDraft } from './bank-payment-mode-draft';
 import { CARD_DAY_LABELS, CARD_MONTH_DAYS, formatCardMonthDay, type CardDayField, type CardDayPicker } from './credit-card-draft';
-import { CALENDAR_MONTHS, daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, localCalendarToday, moveCalendarMonth, type CalendarAccountGroup, type CalendarDatePicker, type CalendarPart, type CalendarStep } from './calendar-date-draft';
+import { CALENDAR_MONTHS, daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, formatCalendarDateDisplay, localCalendarToday, moveCalendarMonth, type CalendarAccountGroup, type CalendarDatePicker, type CalendarPart, type CalendarStep } from './calendar-date-draft';
 import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction, type CurrencyChange } from './account-setup-session';
 
 export function useAddAccount() {
@@ -268,6 +268,7 @@ export function useAddAccount() {
       fees: loanDraft.fees,
       interestRate: loanDraft.interestRate,
       firstEmiDate: formatCalendarDate(loanDraft.firstEmiDate),
+      firstEmiDateDisplay: formatCalendarDateDisplay(loanDraft.firstEmiDate),
       dateExpanded: activeCalendarDatePicker?.group === 'loan',
       dateDisabled: !available || sheetVisible,
       moreDetailsOpen: loanDraft.moreDetailsOpen,

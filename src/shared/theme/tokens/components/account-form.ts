@@ -5,6 +5,7 @@ export const accountFormTokens = {
   rowMinHeight: size.dp46, touchSize: size.dp44, amountInputMinWidth: size.dp88,
   fieldGap: 0, sectionGap: spacing.md, rowGap: spacing.sm, verticalPadding: spacing.lg,
   leading: { iconSize: size.dp20, slotWidth: size.dp24, columnGap: spacing.lg, labelInset: size.dp24 + spacing.lg, fieldGap: size.dp2 },
+  paymentMode: { editorGap: spacing.lg, choiceGap: size.dp4, choiceIconSize: size.dp16, choiceContentGap: size.dp2, choicePadding: size.dp2, choiceLabelMinimumFontScale: 0.85 },
   date: { gridGap: size.dp4, dayRadius: radius.md, dayBorderWidth: size.dp1, dayPadding: size.dp4, dayBasis: '13%' as const, iconSize: size.dp20, swipeCaptureDistance: size.dp12, navigationGap: size.dp4, navigationLabelMinimumFontScale: 0.75, monthFlex: 1.35, yearFlex: 1 },
 } as const;
 

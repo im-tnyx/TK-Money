@@ -8,14 +8,15 @@ export type ButtonWidth = 'auto' | 'full' | number;
 
 type ButtonColors = Pick<ReturnType<typeof resolveThemeColors>, 'accent' | 'textPrimary' | 'destructive'>;
 
-/** All current semantic fills are dark in Light mode and light in Dark mode.
- * Keep the foreground contrast independent of the selected accent.
+/** Red filled actions retain white text on the existing contrast-safe strong red.
+ * Bright red remains the Dark-mode accent for unfilled controls.
  */
 export function resolveButtonAppearance(colors: ButtonColors, isDark: boolean, variant: ButtonVariant, tone: ButtonTone) {
   const foreground = tone === 'neutral' ? colors.textPrimary : tone === 'destructive' ? colors.destructive : colors.accent;
+  const darkRedFill = isDark && foreground === palette.redBright;
   return {
-    foreground: variant === 'filled' ? isDark ? palette.midnight : palette.white : foreground,
-    backgroundColor: variant === 'filled' ? foreground : 'transparent',
+    foreground: variant === 'filled' ? isDark && !darkRedFill ? palette.midnight : palette.white : foreground,
+    backgroundColor: variant === 'filled' ? darkRedFill ? palette.redStrong : foreground : 'transparent',
     borderColor: variant === 'outline' ? foreground : 'transparent',
     outlined: variant === 'outline',
   };

@@ -8,15 +8,15 @@ import { useCalendarMonthSwipe } from './use-calendar-month-swipe';
 import { AccountDisclosureChevron } from './account-disclosure-chevron';
 import type { useAddAccount } from './use-add-account';
 
-type CalendarDateFieldProps = { label: string; value: string; expanded: boolean; disabled: boolean; onOpen: () => void };
+type CalendarDateFieldProps = { label: string; value: string; expanded: boolean; disabled: boolean; onOpen: () => void; display?: { day: string; suffix: string }; showChevron?: boolean };
 
-export function CalendarDateField({ label, value, expanded, disabled, onOpen }: CalendarDateFieldProps) {
+export function CalendarDateField({ label, value, expanded, disabled, onOpen, display, showChevron = true }: CalendarDateFieldProps) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: value }}
     accessibilityState={{ expanded, disabled }} disabled={disabled} onPress={onOpen}
     style={({ pressed }) => (pressed || disabled) && styles.muted}>
     <AccountFieldRow label={label} leading={{ icon: 'calendar_month' }}>
-      <AccountDateValue value={value} />
-      <AccountDisclosureChevron expanded={expanded} />
+      <AccountDateValue value={display?.day ?? value} suffix={display?.suffix} />
+      {showChevron && <AccountDisclosureChevron expanded={expanded} />}
     </AccountFieldRow>
   </Pressable>;
 }

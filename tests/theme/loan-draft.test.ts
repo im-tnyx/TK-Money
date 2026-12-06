@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultCurrencyPreferences, type CurrencyPreferences } from '../../src/shared/currency/currency-preference';
 import { createAccountSetupSession, reconcileAccountSetup, updateAccountSetup } from '../../src/features/accounts/account-setup-session';
-import { daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, localCalendarToday, moveCalendarMonth, parseCalendarDate } from '../../src/features/accounts/calendar-date-draft';
+import { daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, formatCalendarDateDisplay, localCalendarToday, moveCalendarMonth, parseCalendarDate } from '../../src/features/accounts/calendar-date-draft';
 
 const prefs: CurrencyPreferences = { ...defaultCurrencyPreferences(), mainCode: 'USD', subCodes: ['INR', 'EUR'] };
 const today = '2028-01-31';
@@ -65,6 +65,9 @@ test('Civil date helpers validate Gregorian leap years, local date, year boundar
   assert.equal(encodeCalendarDate(2028, 2, 30), null);
   assert.equal(encodeCalendarDate(2028, 2, 1.5), null);
   assert.equal(formatCalendarDate('2028-02-29'), '29 February 2028');
+  assert.deepEqual(formatCalendarDateDisplay('2028-02-29'), { day: '29', suffix: 'February 2028' });
+  assert.deepEqual(formatCalendarDateDisplay('2026-12-07'), { day: '07', suffix: 'December 2026' });
+  assert.deepEqual(formatCalendarDateDisplay('2026-02-29'), { day: '', suffix: '' });
   assert.equal(localCalendarToday(new Date(2028, 0, 31, 23, 59)), today);
   assert.equal(localCalendarToday(new Date(NaN)), null);
   assert.deepEqual(moveCalendarMonth({ year: 2028, month: 12 }, 'month', 1), { year: 2029, month: 1 });

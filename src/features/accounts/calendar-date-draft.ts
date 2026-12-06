@@ -36,9 +36,14 @@ export function localCalendarToday(now: Date): string | null {
   return encodeCalendarDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
-export function formatCalendarDate(value: string): string {
+export function formatCalendarDateDisplay(value: string): { day: string; suffix: string } {
   const date = parseCalendarDate(value);
-  return date ? String(date.day).padStart(2, '0') + ' ' + CALENDAR_MONTHS[date.month - 1] + ' ' + String(date.year).padStart(4, '0') : '';
+  return date ? { day: String(date.day).padStart(2, '0'), suffix: CALENDAR_MONTHS[date.month - 1] + ' ' + String(date.year).padStart(4, '0') } : { day: '', suffix: '' };
+}
+
+export function formatCalendarDate(value: string): string {
+  const { day, suffix } = formatCalendarDateDisplay(value);
+  return day ? day + ' ' + suffix : '';
 }
 
 export function moveCalendarMonth(current: CalendarMonth, part: CalendarPart, step: CalendarStep): CalendarMonth | null {

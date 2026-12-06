@@ -71,8 +71,9 @@ test('all six account forms share one leading column, caption inset and display 
   }
   for (const source of [credit, calendar]) {
     assert.match(source, /<AccountFieldRow label=\{label\} leading=\{\{ icon: 'calendar_month' \}\}>/);
-    assert.match(source, /<AccountDateValue value=\{value\}/);
   }
+  assert.match(credit, /<AccountDateValue value=\{value\}/);
+  assert.match(calendar, /<AccountDateValue value=\{display\?\.day \?\? value\} suffix=\{display\?\.suffix\}/);
   assert.match(loan, /<AccountFieldRow label="Interest Rate \(%\) \(Optional\)" leading=\{\{ icon: 'rate' \}\}>/);
   assert.match(investment, /<AccountFieldRow label="Tenure \(Optional\)" leading=\{\{ icon: 'tenure' \}\}>/);
   assert.match(loan, /textRole="display-amount" grow/);
@@ -171,7 +172,7 @@ test('remaining icons share official glyphs and controlled selection; Bank types
   assert.match(bank, /satisfies Record<BankModeKind, LightMaterialSymbolName>/);
   assert.match(bank, /<MaterialSymbol name=\{symbol\} size=\{size\} color=\{color\}/);
   assert.match(bank, /size = accountFormTokens\.leading\.iconSize/);
-  assert.match(bank, /<ModeIcon name=\{kind\} color=\{selected \? colors\.accent : colors\.textPrimary\}/);
+  assert.match(bank, /<ModeIcon name=\{kind\} size=\{accountFormTokens\.paymentMode\.choiceIconSize\} color=\{selected \? colors\.accent : colors\.textPrimary\}/);
   assert.match(bank, /placeholder="Nickname only \(no credentials\)"/);
   assert.match(bank, /accessibilityHint="Do not enter card numbers, UPI IDs, PINs or credentials\."/);
   assert.doesNotMatch(bank, /Use a nickname only\.|>Payment Mode Type</);
@@ -246,10 +247,11 @@ test('compact bank Add and payment choices preserve access and single-row naviga
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const nav = read('src/shared/ui/bottom-navigation.tsx');
   assert.match(bank, /accessibilityLabel="Add Payment Mode" variant="outline" size="xs" disabled=\{!canAdd\} onPress=\{onAdd\}/);
-  assert.match(bank, /<ScrollView horizontal keyboardShouldPersistTaps="handled"[\s\S]*?contentContainerStyle=\{styles\.choices\}/);
-  assert.match(bank, /choices: \{ flexDirection: 'row', alignItems: 'center'/);
+  assert.match(bank, /<View style=\{styles\.choices\}>/);
+  assert.doesNotMatch(bank, /ScrollView/);
+  assert.match(bank, /choices: \{ flexDirection: 'row', alignItems: 'stretch'/);
   assert.doesNotMatch(bank, /flexWrap:/);
-  assert.match(bank, /choiceTouch: \{ minHeight: accountFormTokens\.touchSize/);
+  assert.match(bank, /choiceTouch: \{ minHeight: accountFormTokens\.touchSize, minWidth: accountFormTokens\.touchSize, flex: 1/);
   assert.match(nav, /tabBarItemStyle: styles\.item/);
   assert.match(nav, /numberOfLines=\{1\}\s*adjustsFontSizeToFit minimumFontScale=\{bottomNavigation\.labelMinimumFontScale\}/);
   assert.match(nav, /label: \{ includeFontPadding: false, width: '100%', textAlign: 'center', flexShrink: 1 \}/);
@@ -271,4 +273,15 @@ test('compact day grid, side-by-side month and year, and controlled swipe reuse 
   assert.match(controller, /onStep: \(step: CalendarStep\) => moveDatePicker\('month', step\)/);
   assert.match(controller, /calendarMoveOrigin\.current = \{ \.\.\.origin, \.\.\.target \};\s*tap\(\); dispatch\(\{ type: 'calendar.move', key: origin.key/);
   assert.match(controller, /origin\.key !== presentedCalendarDatePicker\.key \|\| origin\.year !== presentedCalendarDatePicker\.year \|\| origin\.month !== presentedCalendarDatePicker\.month/);
+});
+
+test('four compact payment tiles fit one row with full accessible labels and roomier editor spacing', () => {
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const tokens = read('src/shared/theme/tokens/components/account-form.ts');
+  assert.match(bank, /compactModeLabels = \{ debitCard: 'Debit Card', upi: 'UPI', cheque: 'Cheque', internetBanking: 'Net Banking' \}/);
+  assert.match(bank, /accessibilityLabel=\{label \+ ', maximum ' \+ limit\}/);
+  assert.match(bank, /numberOfLines=\{1\} adjustsFontSizeToFit minimumFontScale=\{accountFormTokens\.paymentMode\.choiceLabelMinimumFontScale\}/);
+  assert.match(bank, /editor: \{ gap: accountFormTokens\.paymentMode\.editorGap/);
+  assert.match(tokens, /paymentMode: \{ editorGap: spacing\.lg, choiceGap: size\.dp4, choiceIconSize: size\.dp16/);
+  assert.doesNotMatch(bank, /ScrollView|flexWrap:/);
 });

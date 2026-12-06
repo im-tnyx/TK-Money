@@ -9,14 +9,15 @@ import type { useAddAccount } from './use-add-account';
 
 type LoanForm = NonNullable<ReturnType<typeof useAddAccount>['loanForm']>;
 
-export function LoanFields({ name, principal, emiAmount, fees, interestRate, firstEmiDate, dateExpanded, dateDisabled, moreDetailsOpen, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onPrincipal, onEmiAmount, onFees, onInterestRate, onOpenDate, onToggleDetails }: LoanForm) {
+export function LoanFields({ name, principal, emiAmount, fees, interestRate, firstEmiDate, firstEmiDateDisplay, dateExpanded, dateDisabled, moreDetailsOpen, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onPrincipal, onEmiAmount, onFees, onInterestRate, onOpenDate, onToggleDetails }: LoanForm) {
   const { colors, fontStyle } = useAppTheme();
   const currency = { currencySymbol, currencyCode, moneyInputKey, disabled };
   return <>
     <AccountNameField label="Loan Name" value={name} disabled={disabled} onChange={onName} />
     <AccountMoneyField label="Loan Amount" value={principal} onChange={onPrincipal} {...currency} currencyChoices={currencyChoices} />
     <AccountMoneyField label="EMI Amount (Optional)" value={emiAmount} onChange={onEmiAmount} {...currency} />
-    <CalendarDateField label="First EMI Date" value={firstEmiDate} expanded={dateExpanded} disabled={dateDisabled} onOpen={onOpenDate} />
+    <CalendarDateField label="First EMI Date" value={firstEmiDate} expanded={dateExpanded} disabled={dateDisabled} onOpen={onOpenDate}
+      display={firstEmiDateDisplay} showChevron={false} />
     <Pressable accessibilityRole="button" accessibilityLabel="More Details" accessibilityState={{ expanded: moreDetailsOpen, disabled }}
       disabled={disabled} onPress={onToggleDetails} style={({ pressed }) => (pressed || disabled) && styles.muted}>
       <AccountFieldRow leading={{ icon: 'details' }}>

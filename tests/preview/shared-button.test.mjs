@@ -47,7 +47,7 @@ test('all Button variants and widths consume the same tokenized pill radius with
   assert.match(button, /const metrics = buttonTokens\.sizes\[size\]/);
   assert.match(button, /pill: \{ borderRadius: buttonTokens\.radius \}/);
   assert.equal((button.match(/borderRadius:/g) ?? []).length, 1);
-  assert.match(button, /gap: buttonTokens\.contentGap/);
+  assert.match(button, /gap: size === 'xs' \? buttonTokens\.compactContentGap : buttonTokens\.contentGap/);
   assert.match(button, /paddingVertical: circle \? 0 : size === 'xs' \? buttonTokens\.compactVerticalPadding : buttonTokens\.verticalPadding/);
   assert.match(button, /opacity: buttonTokens\.mutedOpacity/);
   assert.match(appearance, /Math\.max\(width, buttonTokens\.sizes\[size\]\.touchHeight\)/);
