@@ -2,10 +2,13 @@ import { size } from '../primitive/values';
 import { radius, spacing } from '../foundation/geometry';
 import { fontSize, fontWeight } from '../typography/scales';
 
+/** One minimum height for every InputField variant; text can grow for accessibility. */
+const inputMinHeight = size.dp46;
+
 /** Native input geometry and explicitly selected content insets. */
 export const inputTokens = {
-  plain: { minHeight: size.dp46 },
-  outline: { minHeight: size.dp48, borderWidth: size.dp0_5, borderRadius: radius.xl },
+  plain: { minHeight: inputMinHeight },
+  outline: { minHeight: inputMinHeight, borderWidth: size.dp0_5, borderRadius: radius.xl },
   padding: {
     // Zero overrides native default TextInput padding, independently of variant.
     none: { paddingHorizontal: 0, paddingVertical: 0 },

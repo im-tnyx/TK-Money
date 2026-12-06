@@ -24,8 +24,10 @@ test('shared InputField is one controlled native input with governed styles and 
   assert.match(input, /outline: inputTokens\.outline/);
   const tokens = read('src/shared/theme/tokens/components/input.ts');
   const primitives = read('src/shared/theme/tokens/primitive/values.ts');
-  assert.match(tokens, /plain: \{ minHeight: size\.dp46 \}/);
-  assert.match(tokens, /outline: \{ minHeight: size\.dp48, borderWidth: size\.dp0_5, borderRadius: radius\.xl \}/);
+  assert.match(tokens, /const inputMinHeight = size\.dp46;/);
+  assert.match(tokens, /plain: \{ minHeight: inputMinHeight \}/);
+  assert.match(tokens, /outline: \{ minHeight: inputMinHeight, borderWidth: size\.dp0_5, borderRadius: radius\.xl \}/);
+  assert.doesNotMatch(tokens, /size\.dp48|height:|maxHeight:/);
   assert.match(primitives, /dp0_5: 0\.5,/);
   assert.doesNotMatch(tokens, /softOutline|soft-outline/);
   assert.match(input, /padding\?: keyof typeof inputTokens\.padding/);
