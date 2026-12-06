@@ -1,4 +1,5 @@
 import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Rect } from 'react-native-svg';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { layout, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
@@ -9,14 +10,31 @@ import { CurrencyCard, CurrencyHeading, CurrencyRow } from '../currency/currency
 import { SettingsScaffold } from './settings-scaffold';
 import type { useMoreScreen } from './use-more-screen';
 
-export function MoreScreen({ onOpenManageAccounts, onOpenSettings, onOpenMainCurrency, onOpenSubCurrency, mainCurrencyValue, subCurrencyValue }: ReturnType<typeof useMoreScreen>) {
-  const { colors, fontStyle } = useAppTheme();
+export function MoreScreen({ onOpenAccountGroups, onOpenManageAccounts, onOpenSettings, onOpenMainCurrency, onOpenSubCurrency, mainCurrencyValue, subCurrencyValue }: ReturnType<typeof useMoreScreen>) {
+  const { colors, fontStyle, resolvedSurfaceStyle } = useAppTheme();
 
   return (
     <SettingsScaffold title="More">
       <CurrencyHeading>Accounts</CurrencyHeading>
       <View style={styles.card}>
         <SurfaceBackground />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Account Groups"
+          accessibilityHint="Opens account group display settings"
+          onPress={onOpenAccountGroups}
+          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+        >
+          <Svg accessible={false} width={24} height={24} viewBox="0 0 24 24">
+            <Rect x={3} y={3} width={7} height={7} rx={1.5} fill="none" stroke={colors.textPrimary} strokeWidth={1.6} />
+            <Rect x={14} y={3} width={7} height={7} rx={1.5} fill="none" stroke={colors.textPrimary} strokeWidth={1.6} />
+            <Rect x={3} y={14} width={7} height={7} rx={1.5} fill="none" stroke={colors.textPrimary} strokeWidth={1.6} />
+            <Rect x={14} y={14} width={7} height={7} rx={1.5} fill="none" stroke={colors.textPrimary} strokeWidth={1.6} />
+          </Svg>
+          <Text style={[styles.label, fontStyle('600'), { color: colors.textPrimary }]}>Account Groups</Text>
+          <View accessible={false} style={[styles.chevron, { borderColor: colors.textSecondary }]} />
+        </Pressable>
+        <View accessible={false} style={[styles.separator, { backgroundColor: resolvedSurfaceStyle === 'glass' ? colors.surfaceLiquidBorder : colors.surfaceBorder }]} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Manage Accounts"
@@ -56,6 +74,7 @@ export function MoreScreen({ onOpenManageAccounts, onOpenSettings, onOpenMainCur
 const styles = StyleSheet.create({
   card: { borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', columnGap: settingsRow.columnGap, minHeight: settingsRow.minHeight, paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: settingsRow.paddingVertical },
+  separator: { height: StyleSheet.hairlineWidth, marginHorizontal: layout.cardHorizontalPadding },
   pressed: { opacity: 0.75 },
   label: { flex: 1, ...typographyTokens.bodyEmphasis },
   chevron: {

@@ -74,3 +74,18 @@ test('Manage Accounts shares the More navigation gate with existing settings and
   assert.deepEqual(opened, ['manage-accounts', 'currency-main', 'manage-accounts']);
   assert.equal(taps, 3);
 });
+
+test('Account Groups and Manage Accounts share the More single-flight gate', () => {
+  const gate = createSettingsNavigationGate();
+  const opened: string[] = [];
+  let taps = 0;
+  const open = (route: string) => gate.open(() => opened.push(route), () => { taps++; });
+  assert.equal(open('account-groups'), true);
+  assert.equal(open('account-groups'), false);
+  assert.equal(open('manage-accounts'), false);
+  assert.equal(open('currency-main'), false);
+  gate.reset();
+  assert.equal(open('manage-accounts'), true);
+  assert.deepEqual(opened, ['account-groups', 'manage-accounts']);
+  assert.equal(taps, 2);
+});

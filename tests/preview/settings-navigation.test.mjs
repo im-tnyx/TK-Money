@@ -15,7 +15,7 @@ function routeKeys(directory, root = directory) {
   });
 }
 
-test('Expo Router keeps Manage Accounts, App and Currency settings inside the More tab Stack', () => {
+test('Expo Router keeps Account Groups, Manage Accounts, App and Currency settings inside the More tab Stack', () => {
   const keys = routeKeys(path.join(process.cwd(), 'src/app'));
   const context = () => ({ default: () => null });
   context.keys = () => keys;
@@ -27,19 +27,20 @@ test('Expo Router keeps Manage Accounts, App and Currency settings inside the Mo
   assert.deepEqual(tabs.children.map((route) => route.route).sort(), ['account', 'more', 'stats', 'transactions']);
   const more = tabs.children.find((route) => route.route === 'more');
   assert.equal(more.type, 'layout');
-  assert.deepEqual(more.children.map((route) => route.route).sort(), ['currency-detail', 'currency-main', 'currency-sub', 'index', 'manage-accounts', 'settings']);
+  assert.deepEqual(more.children.map((route) => route.route).sort(), ['account-groups', 'currency-detail', 'currency-main', 'currency-sub', 'index', 'manage-accounts', 'settings']);
 });
 
 test('More shows Accounts, Currency and Settings headings in order, with existing rows preserved', () => {
   const source = readFileSync(path.join(process.cwd(), 'src/features/settings/more-screen.tsx'), 'utf8');
   const accountsHeading = source.indexOf('<CurrencyHeading>Accounts</CurrencyHeading>');
+  const accountGroups = source.indexOf('accessibilityLabel="Account Groups"');
   const manageAccounts = source.indexOf('accessibilityLabel="Manage Accounts"');
   const currencyHeading = source.indexOf('<CurrencyHeading>Currency</CurrencyHeading>');
   const main = source.indexOf('label="Main Currency"');
   const sub = source.indexOf('label="Sub Currency"');
   const settings = source.indexOf('accessibilityLabel="App settings"');
   const settingsHeading = source.indexOf('<CurrencyHeading>Settings</CurrencyHeading>');
-  assert.ok(accountsHeading >= 0 && accountsHeading < manageAccounts && manageAccounts < currencyHeading && currencyHeading < main && main < sub && sub < settingsHeading && settingsHeading < settings);
+  assert.ok(accountsHeading >= 0 && accountsHeading < accountGroups && accountGroups < manageAccounts && manageAccounts < currencyHeading && currencyHeading < main && main < sub && sub < settingsHeading && settingsHeading < settings);
 });
 
 test('Sub Currency renders its list heading and card only when saved Sub Currencies exist', () => {
@@ -119,4 +120,31 @@ test('Manage Accounts opens through the shared More gate and stays a navigation-
   assert.match(back, /backGate\.current\.open/);
   assert.match(back, /if \(router\.canGoBack\(\)\) router\.back\(\);\s*else router\.replace\('\/\(tabs\)\/more'\);/);
   assert.doesNotMatch([view, back].join('\n'), /AsyncStorage|expo-sqlite|fetch\(|currencyPreferenceStore/);
+});
+
+test('Account Groups is a nested More catalogue with a display-only preference boundary', () => {
+  const read = (file) => readFileSync(path.join(process.cwd(), file), 'utf8');
+  const more = read('src/features/settings/more-screen.tsx');
+  const moreController = read('src/features/settings/use-more-screen.ts');
+  const layout = read('src/app/(tabs)/more/_layout.tsx');
+  const route = read('src/app/(tabs)/more/account-groups.tsx');
+  const view = read('src/features/accounts/account-groups-screen.tsx');
+  const controller = read('src/features/accounts/use-account-groups.ts');
+  const store = read('src/data/preferences/account-group-display.ts');
+
+  assert.match(more, /accessibilityLabel="Account Groups"[\s\S]*?onPress=\{onOpenAccountGroups\}/);
+  assert.match(moreController, /onOpenAccountGroups: \(\) => \{ navigationGate\.current\.open\(\(\) => router\.push\('\/\(tabs\)\/more\/account-groups'\), tap\)/);
+  assert.match(layout, /<Stack.Screen name="account-groups" options=\{\{ title: 'Account Groups', gestureEnabled: true, animation: settingsStackAnimation\(reduceMotion\) \}\}/);
+  assert.match(route, /<AccountGroupsScreen \{\.\.\.useAccountGroups\(\)\} \/>/);
+  assert.match(view, /<SettingsScaffold title="Account Groups" onBack=\{onBack\}>/);
+  assert.match(view, /accessibilityLabel="Show Descriptions"/);
+  assert.match(view, /value=\{showDescriptions\} disabled=\{disabled\} onValueChange=\{onToggleDescriptions\}/);
+  assert.match(view, /<CurrencyRow key=\{id\} label=\{label\} subtitle=\{detail\} separator=\{index > 0\}/);
+  assert.match(controller, /rows: ACCOUNT_GROUPS\.map/);
+  assert.match(controller, /detail: state\.showDescriptions \? detail : undefined/);
+  assert.match(controller, /controller\.commit\(value, state\)/);
+  assert.match(controller, /else router\.replace\('\/\(tabs\)\/more'\)/);
+  assert.match(store, /ACCOUNT_GROUP_DESCRIPTIONS_KEY = 'account-group-descriptions-v1'/);
+  assert.match(store, /AsyncStorage\.setItem\(ACCOUNT_GROUP_DESCRIPTIONS_KEY, showDescriptions \? 'on' : 'off'\)/);
+  assert.doesNotMatch([view, controller].join('\n'), /AsyncStorage|expo-sqlite|fetch\(|onAdd|onDelete|onEdit/);
 });
