@@ -39,3 +39,9 @@
 ## Handoff
 
 Record exact candidate and review evidence on PR and Issue #7. Preserve all branches and shared pointer. After both code slices are accepted, reconcile the runbook and require explicit disposition of residual isolation/startup risk before any Live execution. No tracker closure or production operation.
+
+## Candidate implementation
+
+- Shared canonical predicate now consumed by API selector and immutable tree verifier; packed graph imports the exact same tree module. Full selected/base source subtree also rejects reserved nested components. Ten new deterministic tests (six source and four checkpoint tests), including real temporary Git trees and real durable marker fixtures using injected isolated Git transport. No actual malicious configuration execution or oversized network fetch.
+- Private typed pre-import size rejection is not retryable. Revalidate original local state before clearing marker; unknown local mutation and lookalike errors retain marker. Preserve existing 128 MiB inventory threshold and original worker revocation policy.
+- Expected 754 tests/fixtures on this branch (58 theme, 177 preview, 501 attribution, 18 integrity); verify actual CI. The source policy is deliberately conservative and may deny future legitimate tooling paths; they require reviewed main tooling changes. No actual same-UID isolation or startup provenance claim. Runbook reconciliation deferred until integration to avoid overlapping PR #26's write scope.
