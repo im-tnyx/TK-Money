@@ -26,6 +26,11 @@ export type AccountSetupSession = Readonly<{
   drafts: AccountDrafts;
   /** Transient monetary origin for each retained group draft. */
   moneyRevisions: Readonly<Record<AccountGroup, number>>;
+  /** Rotates when a form is re-entered or its input lifetime is invalidated. */
+  formRevision: number;
+  currencyChange: CurrencyChange | null;
+  nextCurrencyKey: number;
+  currencyNotices: Readonly<Partial<Record<AccountGroup, { from: CurrencyCode; to: CurrencyCode }>>>;
   bankModes: BankModeState;
   cardDayPicker: CardDayPicker | null;
   nextCardDayKey: number;
@@ -33,7 +38,8 @@ export type AccountSetupSession = Readonly<{
   nextCalendarDateKey: number;
 }>;
 
-type MoneyOrigin = { currency: CurrencyCode; moneyRevision: number };
+type MoneyOrigin = { currency: CurrencyCode; moneyRevision: number; formRevision: number };
+export type CurrencyChange = Readonly<MoneyOrigin & { key: number; group: AccountGroup; value: CurrencyCode }>;
 
 export type AccountSetupAction =
   | { type: 'picker.open' }
@@ -41,7 +47,9 @@ export type AccountSetupAction =
   | { type: 'group.select'; group: string; today?: string }
   | { type: 'name'; group: AccountGroup; value: string }
   | ({ type: 'amount'; group: BalanceAccountGroup; value: string } & MoneyOrigin)
-  | { type: 'currency'; group: AccountGroup; value: CurrencyCode }
+  | ({ type: 'currency'; group: AccountGroup; value: CurrencyCode } & MoneyOrigin)
+  | { type: 'currency.confirm'; key: number }
+  | { type: 'currency.cancel'; key: number }
   | { type: 'mode'; action: BankModeAction }
   | ({ type: 'card.money'; field: 'availableLimit' | 'creditLimit'; value: string } & MoneyOrigin)
   | { type: 'card.day.open'; field: CardDayField }
@@ -58,7 +66,7 @@ export type AccountSetupAction =
   | { type: 'calendar.close'; key: number };
 
 export function createAccountSetupSession(): AccountSetupSession {
-  return { pickerOpen: true, group: null, drafts: {},
+  return { pickerOpen: true, group: null, drafts: {}, formRevision: 0, currencyChange: null, nextCurrencyKey: 1, currencyNotices: {},
     moneyRevisions: { cash: 0, bank: 0, 'credit-card': 0, wallet: 0, loan: 0, investment: 0 }, bankModes: createBankModeState(), cardDayPicker: null, nextCardDayKey: 1, calendarDatePicker: null, nextCalendarDateKey: 1 };
 }
 
@@ -68,6 +76,14 @@ export function accountCurrencies(preferences: CurrencyPreferences): readonly Cu
 
 function supportedGroup(group: string): group is AccountGroup {
   return ACCOUNT_GROUPS.some((choice) => choice.id === group && choice.enabled);
+}
+
+function hasDraftMoney(draft: AccountDrafts[AccountGroup]): boolean {
+  if (!draft) return false;
+  if ('openingAmount' in draft) return draft.openingAmount !== '';
+  if ('creditLimit' in draft) return draft.availableLimit !== '' || draft.creditLimit !== '';
+  if ('principal' in draft) return draft.principal !== '' || draft.emiAmount !== '' || draft.fees !== '';
+  return draft.amount !== '';
 }
 
 /** Every real unit replacement clears raw money and advances the same draft's origin.
@@ -92,6 +108,7 @@ function replaceDraftCurrency(session: AccountSetupSession, group: AccountGroup,
   }
   return drafts === session.drafts ? session : {
     ...session, drafts,
+    currencyNotices: { ...session.currencyNotices, [group]: hasDraftMoney(previous) ? { from: previous.currency, to: currency } : undefined },
     moneyRevisions: { ...session.moneyRevisions, [group]: session.moneyRevisions[group] + 1 },
   };
 }
@@ -106,15 +123,32 @@ export function reconcileAccountSetup(session: AccountSetupSession, preferences:
       current = replaceDraftCurrency(current, group, preferences.mainCode);
     }
   }
+  const pending = current.currencyChange;
+  if (pending && (!allowed.includes(pending.value) || !matchesMoneyOrigin(current, pending.group, pending))) {
+    return { ...current, currencyChange: null, formRevision: current.formRevision + 1 };
+  }
   return current;
 }
 
 function matchesMoneyOrigin(session: AccountSetupSession, group: AccountGroup, origin: MoneyOrigin): boolean {
-  return session.drafts[group]?.currency === origin.currency && session.moneyRevisions[group] === origin.moneyRevision;
+  return session.drafts[group]?.currency === origin.currency && session.moneyRevisions[group] === origin.moneyRevision && session.formRevision === origin.formRevision;
 }
 
 export function updateAccountSetup(session: AccountSetupSession, action: AccountSetupAction, preferences: CurrencyPreferences | null): AccountSetupSession {
   const current = preferences ? reconcileAccountSetup(session, preferences) : session;
+  const pending = current.currencyChange;
+  if (pending) {
+    if (action.type === 'currency.cancel' && action.key === pending.key) {
+      return { ...current, currencyChange: null, formRevision: current.formRevision + 1 };
+    }
+    if (action.type === 'currency.confirm' && action.key === pending.key && preferences &&
+      current.group === pending.group && matchesMoneyOrigin(current, pending.group, pending) &&
+      accountCurrencies(preferences).includes(pending.value)) {
+      return replaceDraftCurrency({ ...current, currencyChange: null }, pending.group, pending.value);
+    }
+    return current;
+  }
+  if (action.type === 'currency.cancel' || action.type === 'currency.confirm') return current;
   if (action.type === 'picker.open') return current.pickerOpen || current.bankModes.editor || current.cardDayPicker || current.calendarDatePicker ? current : { ...current, pickerOpen: true };
   if (action.type === 'picker.close') return current.pickerOpen ? { ...current, pickerOpen: false } : current;
   if (action.type === 'mode') {
@@ -163,20 +197,21 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
   if (action.type === 'group.select') {
     if (!current.pickerOpen || !supportedGroup(action.group)) return current;
     const group = action.group;
+    const formRevision = current.formRevision + (group === current.group ? 0 : 1);
     if (group === 'credit-card') {
       const card = current.drafts[group] ?? createCreditCardDraft(preferences.mainCode);
-      return { ...current, pickerOpen: false, group, drafts: { ...current.drafts, [group]: card } };
+      return { ...current, pickerOpen: false, group, formRevision, drafts: { ...current.drafts, [group]: card } };
     }
     if (group === 'loan') {
       const loan = current.drafts.loan ?? (action.today ? createLoanDraft(preferences.mainCode, action.today) : null);
-      return loan ? { ...current, pickerOpen: false, group, drafts: { ...current.drafts, loan } } : current;
+      return loan ? { ...current, pickerOpen: false, group, formRevision, drafts: { ...current.drafts, loan } } : current;
     }
     if (group === 'investment') {
       const investment = current.drafts.investment ?? (action.today ? createInvestmentDraft(preferences.mainCode, action.today) : null);
-      return investment ? { ...current, pickerOpen: false, group, drafts: { ...current.drafts, investment } } : current;
+      return investment ? { ...current, pickerOpen: false, group, formRevision, drafts: { ...current.drafts, investment } } : current;
     }
     const draft = current.drafts[group] ?? { name: '', openingAmount: '', currency: preferences.mainCode };
-    return { ...current, pickerOpen: false, group, drafts: { ...current.drafts, [group]: draft } };
+    return { ...current, pickerOpen: false, group, formRevision, drafts: { ...current.drafts, [group]: draft } };
   }
   if (current.pickerOpen) return current;
   if (action.type === 'calendar.open') {
@@ -205,7 +240,9 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
       next = { ...loan, [action.field]: action.value };
     }
     if (action.type === 'loan.rate' && loan.moreDetailsOpen && loan.interestRate !== action.value) next = { ...loan, interestRate: action.value };
-    if (action.type === 'loan.details.toggle') next = { ...loan, moreDetailsOpen: !loan.moreDetailsOpen };
+    if (action.type === 'loan.details.toggle') {
+      return { ...current, formRevision: current.formRevision + 1, drafts: { ...current.drafts, loan: { ...loan, moreDetailsOpen: !loan.moreDetailsOpen } } };
+    }
     return next === loan ? current : { ...current, drafts: { ...current.drafts, loan: next } };
   }
   if (action.type === 'investment.amount' || action.type === 'investment.tenure') {
@@ -218,8 +255,13 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
   }
   if (current.group !== action.group) return current;
   if (action.type === 'currency') {
-    return accountCurrencies(preferences).includes(action.value)
-      ? replaceDraftCurrency(current, action.group, action.value) : current;
+    const draft = current.drafts[action.group];
+    if (!draft || action.value === draft.currency || !matchesMoneyOrigin(current, action.group, action) ||
+      !accountCurrencies(preferences).includes(action.value)) return current;
+    if (!hasDraftMoney(draft)) return replaceDraftCurrency(current, action.group, action.value);
+    return { ...current, nextCurrencyKey: current.nextCurrencyKey + 1,
+      currencyChange: { key: current.nextCurrencyKey, group: action.group, value: action.value,
+        currency: action.currency, moneyRevision: action.moneyRevision, formRevision: action.formRevision } };
   }
   if (action.group === 'investment') {
     const investment = current.drafts.investment;

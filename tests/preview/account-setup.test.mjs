@@ -198,7 +198,7 @@ test('monetary origin key reaches all form compositions and dispatch reads live 
   assert.match(session, /if \(!previous \|\| previous\.currency === currency\) return session;/);
   assert.match(session, /moneyRevisions: \{ \.\.\.session\.moneyRevisions, \[group\]: session\.moneyRevisions\[group\] \+ 1 \}/);
   assert.match(session, /current = replaceDraftCurrency\(current, group, preferences\.mainCode\)/);
-  assert.match(session, /\? replaceDraftCurrency\(current, action\.group, action\.value\) : current/);
+  assert.match(session, /if \(!hasDraftMoney\(draft\)\) return replaceDraftCurrency\(current, action\.group, action\.value\)/);
 });
 
 test('Account disclosure chevrons track only their own active picker or expanded details', () => {

@@ -1,3 +1,4 @@
+import { switchCurrency } from './account-currency-fixture';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultCurrencyPreferences, type CurrencyPreferences } from '../../src/shared/currency/currency-preference';
@@ -12,15 +13,15 @@ test('Investment has independent raw draft, optional three-digit tenure and no c
   assert.equal(updateAccountSetup(initial, { type: 'group.select', group: 'investment' }, prefs), initial);
   assert.equal(updateAccountSetup(initial, { type: 'group.select', group: 'investment', today: '2027-02-29' }, prefs), initial);
   let state = updateAccountSetup(initial, { type: 'group.select', group: 'loan', today }, prefs);
-  state = updateAccountSetup(state, { type: 'loan.money', field: 'principal', currency: 'USD', moneyRevision: 0, value: '1000' }, prefs);
+  state = updateAccountSetup(state, { type: 'loan.money', field: 'principal', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: '1000' }, prefs);
   const loan = state.drafts.loan;
   state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
   state = updateAccountSetup(state, { type: 'group.select', group: 'investment', today }, prefs);
   assert.deepEqual(state.drafts.investment, { name: '', currency: 'USD', amount: '', startDate: today, tenure: '' });
-  assert.equal(updateAccountSetup(state, { type: 'loan.money', field: 'principal', currency: 'USD', moneyRevision: 0, value: 'stale' }, prefs), state);
+  assert.equal(updateAccountSetup(state, { type: 'loan.money', field: 'principal', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: 'stale' }, prefs), state);
   assert.equal(updateAccountSetup(state, { type: 'mode', action: { type: 'open' } }, prefs), state);
   state = updateAccountSetup(state, { type: 'name', group: 'investment', value: 'Example investment' }, prefs);
-  state = updateAccountSetup(state, { type: 'investment.amount', currency: 'USD', moneyRevision: 0, value: '1234.50' }, prefs);
+  state = updateAccountSetup(state, { type: 'investment.amount', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: '1234.50' }, prefs);
   assert.equal(INVESTMENT_TENURE_MAX_LENGTH, 3);
   for (const value of ['', '0', '001', '999']) assert.equal(isInvestmentTenure(value), true);
   for (const value of ['1000', '-1', '1.5', ' 1', '1\n', '1e2', '१२']) {
@@ -29,11 +30,11 @@ test('Investment has independent raw draft, optional three-digit tenure and no c
   }
   state = updateAccountSetup(state, { type: 'investment.tenure', value: '36' }, prefs);
   assert.equal(updateAccountSetup(state, { type: 'investment.tenure', value: '36' }, prefs), state);
-  assert.equal(updateAccountSetup(state, { type: 'currency', group: 'investment', value: 'GBP' }, prefs), state);
-  assert.equal(updateAccountSetup(state, { type: 'currency', group: 'investment', value: 'USD' }, prefs), state);
-  state = updateAccountSetup(state, { type: 'currency', group: 'investment', value: 'EUR' }, prefs);
+  assert.equal(switchCurrency(state, 'investment', 'GBP', prefs), state);
+  assert.equal(switchCurrency(state, 'investment', 'USD', prefs), state);
+  state = switchCurrency(state, 'investment', 'EUR', prefs);
   assert.deepEqual(state.drafts.investment, { name: 'Example investment', currency: 'EUR', amount: '', startDate: today, tenure: '36' });
-  state = updateAccountSetup(state, { type: 'investment.amount', currency: 'EUR', moneyRevision: 1, value: '789' }, prefs);
+  state = updateAccountSetup(state, { type: 'investment.amount', currency: 'EUR', moneyRevision: 1, formRevision: state.formRevision, value: '789' }, prefs);
   const investment = state.drafts.investment;
   state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
   state = updateAccountSetup(state, { type: 'group.select', group: 'wallet' }, prefs);

@@ -1,3 +1,4 @@
+import { switchCurrency } from './account-currency-fixture';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultCurrencyPreferences, type CurrencyPreferences } from '../../src/shared/currency/currency-preference';
@@ -24,10 +25,10 @@ test('Cash and Bank drafts are independent, modal dismissal preserves them, new 
   let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group: 'cash' }, prefs);
   assert.deepEqual(state.drafts.cash, { name: '', openingAmount: '', currency: 'INR' });
   state = updateAccountSetup(state, { type: 'name', group: 'cash', value: 'Cash draft' }, prefs);
-  state = updateAccountSetup(state, { type: 'amount', group: 'cash', currency: 'INR', moneyRevision: 0, value: '123.45' }, prefs);
+  state = updateAccountSetup(state, { type: 'amount', group: 'cash', currency: 'INR', moneyRevision: 0, formRevision: state.formRevision, value: '123.45' }, prefs);
   const cash = state.drafts.cash;
   state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
-  assert.equal(updateAccountSetup(state, { type: 'amount', group: 'cash', currency: 'INR', moneyRevision: 0, value: 'stale' }, prefs), state);
+  assert.equal(updateAccountSetup(state, { type: 'amount', group: 'cash', currency: 'INR', moneyRevision: 0, formRevision: state.formRevision, value: 'stale' }, prefs), state);
   state = updateAccountSetup(state, { type: 'group.select', group: 'bank' }, prefs);
   assert.deepEqual(state.drafts.bank, { name: '', openingAmount: '', currency: 'INR' });
   state = updateAccountSetup(state, { type: 'name', group: 'bank', value: 'Bank draft' }, prefs);
@@ -47,22 +48,22 @@ test('currency selection and removal clear raw amounts but preserve names and un
   const mainOnly = defaultCurrencyPreferences();
   let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group: 'cash' }, prefs);
   state = updateAccountSetup(state, { type: 'name', group: 'cash', value: 'Cash' }, prefs);
-  state = updateAccountSetup(state, { type: 'amount', group: 'cash', currency: 'INR', moneyRevision: 0, value: '9.99' }, prefs);
-  assert.equal(updateAccountSetup(state, { type: 'currency', group: 'cash', value: 'INR' }, prefs), state);
-  state = updateAccountSetup(state, { type: 'currency', group: 'cash', value: 'USD' }, prefs);
+  state = updateAccountSetup(state, { type: 'amount', group: 'cash', currency: 'INR', moneyRevision: 0, formRevision: state.formRevision, value: '9.99' }, prefs);
+  assert.equal(switchCurrency(state, 'cash', 'INR', prefs), state);
+  state = switchCurrency(state, 'cash', 'USD', prefs);
   assert.deepEqual(state.drafts.cash, { name: 'Cash', openingAmount: '', currency: 'USD' });
-  state = updateAccountSetup(state, { type: 'amount', group: 'cash', currency: 'USD', moneyRevision: 1, value: '20' }, prefs);
+  state = updateAccountSetup(state, { type: 'amount', group: 'cash', currency: 'USD', moneyRevision: 1, formRevision: state.formRevision, value: '20' }, prefs);
   state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
   state = updateAccountSetup(state, { type: 'group.select', group: 'bank' }, prefs);
-  state = updateAccountSetup(state, { type: 'amount', group: 'bank', currency: 'INR', moneyRevision: 0, value: '42' }, prefs);
+  state = updateAccountSetup(state, { type: 'amount', group: 'bank', currency: 'INR', moneyRevision: 0, formRevision: state.formRevision, value: '42' }, prefs);
   const bank = state.drafts.bank;
   const reconciled = reconcileAccountSetup(state, mainOnly);
   assert.deepEqual(reconciled.drafts.cash, { name: 'Cash', openingAmount: '', currency: 'INR' });
   assert.equal(reconciled.drafts.bank, bank);
   assert.equal(state.drafts.cash?.openingAmount, '20');
   assert.equal(reconcileAccountSetup(reconciled, prefs), reconciled);
-  assert.equal(updateAccountSetup(reconciled, { type: 'currency', group: 'bank', value: 'USD' }, mainOnly), reconciled);
-  assert.equal(updateAccountSetup(reconciled, { type: 'amount', group: 'bank', currency: 'INR', moneyRevision: 0, value: 'stale' }, null), reconciled);
+  assert.equal(switchCurrency(reconciled, 'bank', 'USD', mainOnly), reconciled);
+  assert.equal(updateAccountSetup(reconciled, { type: 'amount', group: 'bank', currency: 'INR', moneyRevision: 0, formRevision: reconciled.formRevision, value: 'stale' }, null), reconciled);
 });
 
 test('Bank mode state is isolated from Cash and modal actions, survives currency and group changes, and resets on editor exit', () => {
@@ -75,7 +76,7 @@ test('Bank mode state is isolated from Cash and modal actions, survives currency
   state = updateAccountSetup(state, { type: 'mode', action: { type: 'apply', key } }, prefs);
   assert.deepEqual(state.bankModes.items, [{ id: 1, name: 'Daily card', kind: 'debitCard' }]);
   const modes = state.bankModes;
-  state = updateAccountSetup(state, { type: 'currency', group: 'bank', value: 'USD' }, prefs);
+  state = switchCurrency(state, 'bank', 'USD', prefs);
   state = reconcileAccountSetup(state, defaultCurrencyPreferences());
   assert.equal(state.bankModes, modes);
   state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
@@ -99,11 +100,11 @@ test('Wallet is an independent opening-balance draft using the configured Main c
   let state = createAccountSetupSession();
   state = updateAccountSetup(state, { type: 'group.select', group: 'cash' }, settings);
   state = updateAccountSetup(state, { type: 'name', group: 'cash', value: 'Cash draft' }, settings);
-  state = updateAccountSetup(state, { type: 'amount', group: 'cash', currency: 'USD', moneyRevision: 1, value: '12.50' }, settings);
+  state = updateAccountSetup(state, { type: 'amount', group: 'cash', currency: 'USD', moneyRevision: 1, formRevision: state.formRevision, value: '12.50' }, settings);
   const cash = state.drafts.cash;
   state = updateAccountSetup(state, { type: 'picker.open' }, settings);
   state = updateAccountSetup(state, { type: 'group.select', group: 'bank' }, settings);
-  state = updateAccountSetup(state, { type: 'amount', group: 'bank', currency: 'USD', moneyRevision: 0, value: '24.75' }, settings);
+  state = updateAccountSetup(state, { type: 'amount', group: 'bank', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: '24.75' }, settings);
   state = updateAccountSetup(state, { type: 'mode', action: { type: 'open' } }, settings);
   const key = state.bankModes.editor!.key;
   state = updateAccountSetup(state, { type: 'mode', action: { type: 'name', key, value: 'Daily card' } }, settings);
@@ -117,12 +118,12 @@ test('Wallet is an independent opening-balance draft using the configured Main c
   assert.equal(updateAccountSetup(state, { type: 'mode', action: { type: 'remove', id: 1 } }, settings), state);
   assert.equal(updateAccountSetup(state, { type: 'name', group: 'bank', value: 'stale' }, settings), state);
   state = updateAccountSetup(state, { type: 'name', group: 'wallet', value: 'Travel wallet' }, settings);
-  state = updateAccountSetup(state, { type: 'amount', group: 'wallet', currency: 'USD', moneyRevision: 0, value: '39.90' }, settings);
-  assert.equal(updateAccountSetup(state, { type: 'currency', group: 'wallet', value: 'GBP' }, settings), state);
-  assert.equal(updateAccountSetup(state, { type: 'currency', group: 'wallet', value: 'USD' }, settings), state);
-  state = updateAccountSetup(state, { type: 'currency', group: 'wallet', value: 'EUR' }, settings);
+  state = updateAccountSetup(state, { type: 'amount', group: 'wallet', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: '39.90' }, settings);
+  assert.equal(switchCurrency(state, 'wallet', 'GBP', settings), state);
+  assert.equal(switchCurrency(state, 'wallet', 'USD', settings), state);
+  state = switchCurrency(state, 'wallet', 'EUR', settings);
   assert.deepEqual(state.drafts.wallet, { name: 'Travel wallet', openingAmount: '', currency: 'EUR' });
-  state = updateAccountSetup(state, { type: 'amount', group: 'wallet', currency: 'EUR', moneyRevision: 1, value: '10.20' }, settings);
+  state = updateAccountSetup(state, { type: 'amount', group: 'wallet', currency: 'EUR', moneyRevision: 1, formRevision: state.formRevision, value: '10.20' }, settings);
   const wallet = state.drafts.wallet;
   state = updateAccountSetup(state, { type: 'picker.open' }, settings);
   state = updateAccountSetup(state, { type: 'group.select', group: 'cash' }, settings);

@@ -8,7 +8,7 @@ import { useCurrencyPreferences } from '../../shared/currency/currency-provider'
 import { BANK_MODE_TYPES, bankModeAvailability, type BankModeAction, type BankModeEditorDraft } from './bank-payment-mode-draft';
 import { CARD_DAY_LABELS, CARD_MONTH_DAYS, formatCardMonthDay, type CardDayField, type CardDayPicker } from './credit-card-draft';
 import { CALENDAR_MONTHS, daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, localCalendarToday, moveCalendarMonth, type CalendarAccountGroup, type CalendarDatePicker, type CalendarPart, type CalendarStep } from './calendar-date-draft';
-import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction } from './account-setup-session';
+import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction, type CurrencyChange } from './account-setup-session';
 
 export function useAddAccount() {
   const router = useRouter();
@@ -21,12 +21,14 @@ export function useAddAccount() {
   const [lastModeEditor, setLastModeEditor] = useState<BankModeEditorDraft | null>(null);
   const [lastCardDayPicker, setLastCardDayPicker] = useState<CardDayPicker | null>(null);
   const [lastCalendarDatePicker, setLastCalendarDatePicker] = useState<CalendarDatePicker | null>(null);
+  const [lastCurrencyChange, setLastCurrencyChange] = useState<CurrencyChange | null>(null);
 
   // Persist the reconciled transient draft immediately, so re-adding a removed unit cannot restore stale amounts.
   const current = available ? reconcileAccountSetup(session, preferences) : session;
   if (current !== session) setSession(current);
 
   function dispatch(action: AccountSetupAction) {
+    if (closing.current) return;
     // Old native callbacks must not reconcile with their render's obsolete preferences.
     const latest = getSnapshot();
     const activePreferences = latest.isReady && !latest.hasReadError ? latest.preferences : null;
@@ -36,14 +38,17 @@ export function useAddAccount() {
   const activeModeEditor = current.bankModes.editor;
   const activeCardDayPicker = current.cardDayPicker;
   const activeCalendarDatePicker = current.calendarDatePicker;
+  const activeCurrencyChange = current.currencyChange;
   // Keep the last sheet body visually stable during native dismissal, with all interactions disabled.
-  const presentedModeEditor = current.pickerOpen || activeCardDayPicker || activeCalendarDatePicker ? null : activeModeEditor ?? lastModeEditor;
-  const presentedCardDayPicker = current.pickerOpen || activeModeEditor || activeCalendarDatePicker ? null : activeCardDayPicker ?? lastCardDayPicker;
-  const presentedCalendarDatePicker = current.pickerOpen || activeModeEditor || activeCardDayPicker ? null : activeCalendarDatePicker ?? lastCalendarDatePicker;
+  const presentedModeEditor = current.pickerOpen || activeCardDayPicker || activeCalendarDatePicker || activeCurrencyChange ? null : activeModeEditor ?? lastModeEditor;
+  const presentedCardDayPicker = current.pickerOpen || activeModeEditor || activeCalendarDatePicker || activeCurrencyChange ? null : activeCardDayPicker ?? lastCardDayPicker;
+  const presentedCalendarDatePicker = current.pickerOpen || activeModeEditor || activeCardDayPicker || activeCurrencyChange ? null : activeCalendarDatePicker ?? lastCalendarDatePicker;
+  const presentedCurrencyChange = current.pickerOpen || activeModeEditor || activeCardDayPicker || activeCalendarDatePicker ? null : activeCurrencyChange ?? lastCurrencyChange;
+  if (presentedCurrencyChange !== lastCurrencyChange) setLastCurrencyChange(presentedCurrencyChange);
   if (presentedCalendarDatePicker !== lastCalendarDatePicker) setLastCalendarDatePicker(presentedCalendarDatePicker);
   if (presentedModeEditor !== lastModeEditor) setLastModeEditor(presentedModeEditor);
   if (presentedCardDayPicker !== lastCardDayPicker) setLastCardDayPicker(presentedCardDayPicker);
-  const sheetVisible = current.pickerOpen || activeModeEditor !== null || activeCardDayPicker !== null || activeCalendarDatePicker !== null;
+  const sheetVisible = current.pickerOpen || activeModeEditor !== null || activeCardDayPicker !== null || activeCalendarDatePicker !== null || activeCurrencyChange !== null;
 
   function modeAction(action: BankModeAction) { dispatch({ type: 'mode', action }); }
   function dismissPicker() { dispatch({ type: 'picker.close' }); }
@@ -52,6 +57,7 @@ export function useAddAccount() {
     if (activeModeEditor) modeAction({ type: 'cancel', key: activeModeEditor.key });
     else if (activeCardDayPicker) dispatch({ type: 'card.day.close', key: activeCardDayPicker.key });
     else if (activeCalendarDatePicker) dispatch({ type: 'calendar.close', key: activeCalendarDatePicker.key });
+    else if (activeCurrencyChange) dispatch({ type: 'currency.cancel', key: activeCurrencyChange.key });
     else dismissPicker();
   }
   usePreventRemove(sheetVisible, dismissSheet);
@@ -111,12 +117,14 @@ export function useAddAccount() {
     name: draft.name,
     currencySymbol: currencyInfo(draft.currency).symbol,
     currencyCode: draft.currency,
-    moneyInputKey: group + ':' + draft.currency + ':' + current.moneyRevisions[group],
-    disabled: !available,
+    moneyInputKey: group + ':' + draft.currency + ':' + current.moneyRevisions[group] + ':' + current.formRevision,
+    disabled: !available || sheetVisible,
     currencyChoices: codes.length > 1 ? codes.map((code) => ({
       code, symbol: currencyInfo(code).symbol, selected: code === draft.currency,
       onSelect: () => {
-        if (code !== draft.currency) { tap(); dispatch({ type: 'currency', group, value: code }); }
+        if (code !== draft.currency) { Keyboard.dismiss(); tap(); }
+        dispatch({ type: 'currency', group, value: code, currency: draft.currency,
+          moneyRevision: current.moneyRevisions[group], formRevision: current.formRevision });
       },
     })) : [],
     onName: (value: string) => dispatch({ type: 'name', group, value }),
@@ -174,7 +182,19 @@ export function useAddAccount() {
     Keyboard.dismiss(); tap(); dispatch({ type: 'calendar.open', group: target });
   }
 
+  const reset = group === null ? undefined : current.currencyNotices[group];
+  const currencyChange = presentedCurrencyChange ? {
+    description: 'Changing from ' + presentedCurrencyChange.currency + ' to ' + presentedCurrencyChange.value + ' will clear the entered amounts. No currency conversion will be performed.',
+    disabled: !available || activeCurrencyChange === null,
+    onConfirm: () => {
+      if (!available || !activeCurrencyChange) return;
+      tap(); dispatch({ type: 'currency.confirm', key: presentedCurrencyChange.key });
+    },
+  } : null;
+
   return {
+    currencyChange,
+    currencyNotice: reset ? 'Amounts cleared when currency changed from ' + reset.from + ' to ' + reset.to + '.' : null,
     groupLabel: ACCOUNT_GROUPS.find((choice) => choice.id === group)?.label ?? 'Choose Account Group',
     pickerOpen: current.pickerOpen,
     sheetVisible,
@@ -218,7 +238,7 @@ export function useAddAccount() {
     form: group !== null && group !== 'credit-card' && group !== 'loan' && group !== 'investment' && balanceDraft && commonForm ? {
       ...commonForm,
       openingAmount: balanceDraft.openingAmount,
-      onAmount: (value: string) => dispatch({ type: 'amount', group, currency: balanceDraft.currency, moneyRevision: current.moneyRevisions[group], value }),
+      onAmount: (value: string) => dispatch({ type: 'amount', group, currency: balanceDraft.currency, moneyRevision: current.moneyRevisions[group], value, formRevision: current.formRevision }),
     } : null,
     loanForm: loanDraft && commonForm ? {
       ...commonForm,
@@ -230,9 +250,9 @@ export function useAddAccount() {
       dateExpanded: activeCalendarDatePicker?.group === 'loan',
       dateDisabled: !available || sheetVisible,
       moreDetailsOpen: loanDraft.moreDetailsOpen,
-      onPrincipal: (value: string) => dispatch({ type: 'loan.money', field: 'principal', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value }),
-      onEmiAmount: (value: string) => dispatch({ type: 'loan.money', field: 'emiAmount', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value }),
-      onFees: (value: string) => dispatch({ type: 'loan.money', field: 'fees', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value }),
+      onPrincipal: (value: string) => dispatch({ type: 'loan.money', field: 'principal', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value, formRevision: current.formRevision }),
+      onEmiAmount: (value: string) => dispatch({ type: 'loan.money', field: 'emiAmount', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value, formRevision: current.formRevision }),
+      onFees: (value: string) => dispatch({ type: 'loan.money', field: 'fees', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value, formRevision: current.formRevision }),
       onInterestRate: (value: string) => dispatch({ type: 'loan.rate', value }),
       onOpenDate: () => openCalendarDate('loan'),
       onToggleDetails: () => {
@@ -247,7 +267,7 @@ export function useAddAccount() {
       dateExpanded: activeCalendarDatePicker?.group === 'investment',
       dateDisabled: !available || sheetVisible,
       tenure: investmentDraft.tenure,
-      onAmount: (value: string) => dispatch({ type: 'investment.amount', currency: investmentDraft.currency, moneyRevision: current.moneyRevisions.investment, value }),
+      onAmount: (value: string) => dispatch({ type: 'investment.amount', currency: investmentDraft.currency, moneyRevision: current.moneyRevisions.investment, value, formRevision: current.formRevision }),
       onTenure: (value: string) => dispatch({ type: 'investment.tenure', value }),
       onOpenDate: () => openCalendarDate('investment'),
     } : null,
@@ -255,8 +275,8 @@ export function useAddAccount() {
       ...commonForm,
       availableLimit: cardDraft.availableLimit,
       creditLimit: cardDraft.creditLimit,
-      onAvailableLimit: (value: string) => dispatch({ type: 'card.money', field: 'availableLimit', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value }),
-      onCreditLimit: (value: string) => dispatch({ type: 'card.money', field: 'creditLimit', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value }),
+      onAvailableLimit: (value: string) => dispatch({ type: 'card.money', field: 'availableLimit', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value, formRevision: current.formRevision }),
+      onCreditLimit: (value: string) => dispatch({ type: 'card.money', field: 'creditLimit', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value, formRevision: current.formRevision }),
       days: (['billingDay', 'dueDay'] as const).map((field) => ({
         field, label: CARD_DAY_LABELS[field], value: formatCardMonthDay(cardDraft[field]),
         expanded: activeCardDayPicker?.field === field,

@@ -23,7 +23,7 @@ function AccountFields({ name, openingAmount, currencySymbol, currencyCode, mone
   </>;
 }
 
-export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEditor, dayPicker, calendarPicker, bankModes, choices, reduceMotion, status, onRetry, onOpenPicker, onDismissSheet, onClose, saveAction, form, creditCardForm, loanForm, investmentForm }: AddAccountProps) {
+export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEditor, dayPicker, calendarPicker, currencyChange, currencyNotice, bankModes, choices, reduceMotion, status, onRetry, onOpenPicker, onDismissSheet, onClose, saveAction, form, creditCardForm, loanForm, investmentForm }: AddAccountProps) {
   const { colors, fontStyle } = useAppTheme();
   return <View style={[styles.screen, { backgroundColor: colors.canvas }]}>
     <TopBar title="Add Account" onBack={onClose} backIcon="close" backAccessibilityLabel="Close Add Account" rightAction={saveAction} />
@@ -42,6 +42,7 @@ export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEdi
           {onRetry && <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}>
             <Text style={[typographyTokens.button, fontStyle('600'), { color: colors.accent }]}>Retry</Text>
           </Pressable>}
+          {currencyNotice && <Text accessibilityLiveRegion="polite" style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>{currencyNotice}</Text>}
           {form && <AccountFields {...form} />}
           {creditCardForm && <CreditCardFields {...creditCardForm} />}
           {loanForm && <LoanFields {...loanForm} />}
@@ -50,7 +51,7 @@ export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEdi
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
-    <AccountSetupSheet sheetVisible={sheetVisible} choices={choices} modeEditor={modeEditor} dayPicker={dayPicker} calendarPicker={calendarPicker} reduceMotion={reduceMotion} status={status} onRetry={onRetry} onDismissSheet={onDismissSheet} />
+    <AccountSetupSheet sheetVisible={sheetVisible} choices={choices} modeEditor={modeEditor} dayPicker={dayPicker} calendarPicker={calendarPicker} currencyChange={currencyChange} reduceMotion={reduceMotion} status={status} onRetry={onRetry} onDismissSheet={onDismissSheet} />
   </View>;
 }
 

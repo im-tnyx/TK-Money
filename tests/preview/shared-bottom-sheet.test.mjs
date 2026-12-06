@@ -73,6 +73,6 @@ test('keyboard-aware sheet owns docked underlay and a non-scrolling footer withi
   assert.match(shell, /paddingBottom: footer \|\| keyboardOpen \? 0/);
   assert.match(keyboard, /keyboardWillChangeFrame/);
   assert.match(keyboard, /subscription\.remove\(\)/);
-  assert.match(account, /footer=\{modeEditor && <BankModeFooter/);
+  assert.match(account, /footer=\{modeEditor \? <BankModeFooter/);
   assert.match(custom, /footer=\{sheet && <Button label=/);
 });
