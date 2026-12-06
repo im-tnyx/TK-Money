@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHapticFeedbackController } from '../../src/platform/haptic-feedback-controller';
-import { createSwipeTouchBoundary, createSwipeRevealCoordinator, shouldCaptureSwipe, shouldRevealSwipe, swipeDirection, swipeRevealOffset, SWIPE_ACTION_REVEAL_STOPS, SWIPE_REVEAL } from '../../src/shared/ui/swipe-reveal';
+import { createSwipeTouchBoundary, createSwipeRevealCoordinator, isSwipeActionArmed, resolveSwipeRelease, shouldCaptureSwipe, swipeActionGeometry, swipeDirection, swipeRevealOffset, swipeRoundWidth, SWIPE_ACTION_REVEAL_STOPS, SWIPE_REVEAL } from '../../src/shared/ui/swipe-reveal';
 
 test('horizontal swipe reveals trailing action and never captures ordinary taps or vertical scroll', () => {
   assert.equal(shouldCaptureSwipe(-5, 0, false, false), false);
@@ -15,12 +15,39 @@ test('horizontal swipe reveals trailing action and never captures ordinary taps 
   assert.equal(swipeDirection(false), -1);
 });
 
-test('swipe displacement clamps to action width and full swipe only reveals', () => {
-  assert.equal(swipeRevealOffset(0, -1000, false), SWIPE_REVEAL.actionWidth);
-  assert.equal(swipeRevealOffset(72, 1000, false), 0);
-  assert.equal(swipeRevealOffset(0, 40, true), 40);
-  assert.equal(shouldRevealSwipe(35), false);
-  assert.equal(shouldRevealSwipe(36), true);
+test('full-width displacement, measured half-width threshold and short-swipe round settlement', () => {
+  for (const width of [72, 120, 280, 360, 500]) {
+    const half = width / 2;
+    assert.equal(swipeRevealOffset(0, -1000, false, width), width);
+    assert.equal(swipeRevealOffset(0, 1000, true, width), width);
+    assert.equal(swipeRevealOffset(swipeRoundWidth(width), 1000, false, width), 0);
+    assert.equal(resolveSwipeRelease(0, width), 'closed');
+    assert.equal(resolveSwipeRelease(12, width), 'revealed');
+    assert.equal(resolveSwipeRelease(half, width), 'revealed');
+    assert.equal(isSwipeActionArmed(half, width), false);
+    assert.equal(resolveSwipeRelease(half + 0.01, width), 'action');
+    assert.equal(isSwipeActionArmed(half + 0.01, width), true);
+    assert.equal(resolveSwipeRelease(width, width), 'action');
+    assert.ok(swipeRoundWidth(width) <= half);
+  }
+  assert.equal(swipeRevealOffset(0, 40, true, 320), 40);
+  assert.equal(swipeRevealOffset(72, -160, false, 320), 232);
+  assert.equal(resolveSwipeRelease(100, 0), 'closed');
+  assert.equal(resolveSwipeRelease(NaN, 320), 'closed');
+  assert.equal(swipeRevealOffset(0, NaN, false, 320), 0);
+  assert.equal(isSwipeActionArmed(100, Infinity), false);
+});
+
+test('stretch interpolates to full card width and reverses to a true circle at the resting reveal', () => {
+  for (const width of [72, 120, 280, 360, 500]) {
+    const geometry = swipeActionGeometry(width, 36);
+    const round = Math.min(72, width / 2);
+    assert.equal(geometry.roundWidth, round);
+    assert.deepEqual(geometry.inputRange, [0, round, width]);
+    assert.deepEqual(geometry.anchorRange, [round, round, width]);
+    assert.deepEqual(geometry.pillRange, [36, 36, width]);
+    assert.ok(geometry.inputRange[1] > 0 && geometry.inputRange[2] > geometry.inputRange[1]);
+  }
 });
 
 test('coordinator admits one gesture, keeps one open row and rejects stale releases after cancellation', () => {
@@ -28,15 +55,15 @@ test('coordinator admits one gesture, keeps one open row and rejects stale relea
   const group = createSwipeRevealCoordinator<string>(key => changes.push(key));
   assert.equal(group.start('USD'), true);
   assert.equal(group.start('EUR'), false);
-  assert.equal(group.finish('USD', true), true);
+  assert.equal(group.finish('USD', 'revealed'), true);
   assert.equal(group.isOpen('USD'), true);
   assert.equal(group.start('EUR'), true);
   assert.equal(group.isOpen('USD'), false);
-  assert.equal(group.finish('EUR', true), true);
+  assert.equal(group.finish('EUR', 'revealed'), true);
   assert.equal(group.isOpen('EUR'), true);
   assert.equal(group.start('EUR'), true);
   group.close();
-  assert.equal(group.finish('EUR', true), false);
+  assert.equal(group.finish('EUR', 'revealed'), false);
   assert.equal(group.isDragging(), false);
   assert.equal(group.isOpen('EUR'), false);
   assert.deepEqual(changes, ['USD', null, 'EUR', null]);
@@ -61,32 +88,32 @@ test('only an accepted newly opened reveal triggers the existing setting-control
   await haptics.hydrate();
   const group = createSwipeRevealCoordinator<string>(() => {}, haptics.tap);
   assert.equal(group.start('USD'), true);
-  group.finish('USD', true);
+  group.finish('USD', 'revealed');
   assert.equal(pulses, 0);
   group.close();
   await haptics.setEnabled(true);
   pulses = 0;
   group.start('USD');
-  group.finish('USD', false);
+  group.finish('USD', 'closed');
   assert.equal(pulses, 0);
   group.start('USD');
-  group.finish('USD', true);
+  group.finish('USD', 'revealed');
   assert.equal(pulses, 1);
   group.start('USD');
-  group.finish('USD', true);
+  group.finish('USD', 'revealed');
   assert.equal(pulses, 1);
   group.start('EUR');
   assert.equal(group.isOpen('USD'), false);
-  group.finish('EUR', true);
+  group.finish('EUR', 'revealed');
   assert.equal(pulses, 2);
   group.start('GBP');
   group.close();
-  assert.equal(group.finish('GBP', true), false);
+  assert.equal(group.finish('GBP', 'revealed'), false);
   assert.equal(pulses, 2);
   await haptics.setEnabled(false);
   pulses = 0;
   group.start('GBP');
-  group.finish('GBP', true);
+  group.finish('GBP', 'revealed');
   group.close();
   assert.equal(pulses, 0);
 });
@@ -102,4 +129,43 @@ test('Delete grows from a hidden action to a subdued small partial reveal and th
     assert.ok(stops[i].scale > stops[i - 1].scale && stops[i].scale <= 1);
     assert.ok(stops[i].opacity > stops[i - 1].opacity && stops[i].opacity <= 1);
   }
+});
+
+test('threshold feedback is emitted once per gesture; retreat, cancellation and stale release cannot request action', async () => {
+  let pulses = 0;
+  const haptics = createHapticFeedbackController({
+    read: async () => true,
+    write: async () => {},
+    playTap: () => { pulses++; },
+  });
+  await haptics.hydrate();
+  const group = createSwipeRevealCoordinator<string>(() => {}, haptics.tap);
+  group.start('USD');
+  assert.equal(group.arm('EUR'), false);
+  assert.equal(group.arm('USD'), true);
+  assert.equal(group.arm('USD'), false);
+  assert.equal(pulses, 1);
+  assert.equal(group.finish('USD', resolveSwipeRelease(160, 320)), true);
+  assert.equal(group.isOpen('USD'), true);
+  assert.equal(pulses, 1);
+  group.start('USD');
+  assert.equal(group.arm('USD'), true);
+  assert.equal(group.finish('USD', 'action'), true);
+  assert.equal(group.isOpen('USD'), false);
+  assert.equal(group.finish('USD', 'action'), false);
+  assert.equal(pulses, 2);
+  group.start('EUR');
+  group.arm('EUR');
+  group.close();
+  assert.equal(group.finish('EUR', 'action'), false);
+  assert.equal(pulses, 3);
+  group.start('GBP');
+  assert.equal(group.finish('GBP', 'action'), true);
+  assert.equal(pulses, 4); // release may cross the threshold without a final move event
+  await haptics.setEnabled(false);
+  pulses = 0;
+  group.start('USD');
+  group.arm('USD');
+  group.finish('USD', 'action');
+  assert.equal(pulses, 0);
 });

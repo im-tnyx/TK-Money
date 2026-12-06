@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useState, useRef } from 'react';
 import { useFocusEffect } from 'expo-router';
 import type { GestureResponderEvent } from 'react-native';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
-import { createSwipeRevealCoordinator, createSwipeTouchBoundary } from '../../shared/ui/swipe-reveal';
+import { createSwipeRevealCoordinator, createSwipeTouchBoundary, type SwipeRelease } from '../../shared/ui/swipe-reveal';
 import type { CurrencyCode } from '../../shared/currency/currency-catalog';
 import { currencyReferenceSymbol } from '../../shared/currency/currency-catalog';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
@@ -37,7 +37,14 @@ export function useSubCurrency() {
       swipeDisabled,
       onRowTouchStart: (event: GestureResponderEvent) => touchBoundary.markInside(event.nativeEvent),
       onRevealStart: () => !swipeDisabled && swipe.start(item.code),
-      onRevealEnd: (reveal: boolean) => swipe.finish(item.code, !swipeDisabled && reveal),
+      onActionThreshold: () => { if (!swipeDisabled) swipe.arm(item.code); },
+      onRevealEnd: (result: SwipeRelease) => {
+        const release = swipeDisabled ? 'closed' : result;
+        const accepted = swipe.finish(item.code, release);
+        // The gesture only requests the existing confirmation. Its threshold already supplied haptic feedback.
+        if (accepted && release === 'action') view.requestRemove(item.code, false);
+        return accepted;
+      },
       deleteLabel: 'Remove ' + item.code + ' currency',
       onDelete: () => {
         if (swipeDisabled || swipe.isDragging()) return;

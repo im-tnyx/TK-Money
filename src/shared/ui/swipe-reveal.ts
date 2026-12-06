@@ -1,9 +1,9 @@
-/** Reveal a single trailing action, never execute it from a gesture. Distances are dp. */
+/** Reveal a single trailing action. A long swipe requests confirmation, never persistence. Distances are dp. */
 export const SWIPE_REVEAL = {
   actionWidth: 72,
   activationDistance: 12,
   horizontalDominance: 1.5,
-  settleDistance: 36,
+  actionThresholdFraction: 0.5,
   durationMs: 160,
 } as const;
 
@@ -24,18 +24,49 @@ export function shouldCaptureSwipe(dx: number, dy: number, open: boolean, rtl: b
     (open || dx * swipeDirection(rtl) > 0);
 }
 
-export function swipeRevealOffset(start: number, dx: number, rtl: boolean): number {
-  return Math.min(SWIPE_REVEAL.actionWidth, Math.max(0, start + dx * swipeDirection(rtl)));
+export type SwipeRelease = 'closed' | 'revealed' | 'action';
+
+export function swipeRoundWidth(rowWidth: number): number {
+  return Number.isFinite(rowWidth) && rowWidth > 0
+    ? Math.min(SWIPE_REVEAL.actionWidth, rowWidth * SWIPE_REVEAL.actionThresholdFraction)
+    : 0;
 }
 
-export function shouldRevealSwipe(offset: number): boolean {
-  return offset >= SWIPE_REVEAL.settleDistance;
+export function swipeRevealOffset(start: number, dx: number, rtl: boolean, rowWidth: number): number {
+  if (!Number.isFinite(rowWidth) || rowWidth <= 0 || !Number.isFinite(start) || !Number.isFinite(dx)) return 0;
+  return Math.min(rowWidth, Math.max(0, start + dx * swipeDirection(rtl)));
+}
+
+export function isSwipeActionArmed(offset: number, rowWidth: number): boolean {
+  return Number.isFinite(rowWidth) && rowWidth > 0 && Number.isFinite(offset) &&
+    offset > rowWidth * SWIPE_REVEAL.actionThresholdFraction;
+}
+
+/** Short, accepted swipes settle at the round action; strictly over half requests the action. */
+export function resolveSwipeRelease(offset: number, rowWidth: number): SwipeRelease {
+  if (!Number.isFinite(offset) || offset <= 0 || !Number.isFinite(rowWidth) || rowWidth <= 0) return 'closed';
+  return isSwipeActionArmed(offset, rowWidth) ? 'action' : 'revealed';
+}
+
+/** Width interpolators share the measured travel; a circle stretches into a trailing pill. */
+export function swipeActionGeometry(rowWidth: number, circleSize: number) {
+  // Safe interpolation ranges before the first layout measurement. No gesture is admitted yet.
+  const width = Number.isFinite(rowWidth) && rowWidth >= circleSize * 2
+    ? rowWidth : SWIPE_REVEAL.actionWidth * 2;
+  const roundWidth = swipeRoundWidth(width);
+  return {
+    roundWidth,
+    inputRange: [0, roundWidth, width],
+    anchorRange: [roundWidth, roundWidth, width],
+    pillRange: [circleSize, circleSize, width],
+  };
 }
 
 /** One gesture owner and at most one revealed row per list. No financial actions. */
-export function createSwipeRevealCoordinator<Key extends string>(publish: (key: Key | null) => void, onOpened: () => void = () => {}) {
+export function createSwipeRevealCoordinator<Key extends string>(publish: (key: Key | null) => void, onFeedback: () => void = () => {}) {
   let owner: Key | null = null;
   let opened: Key | null = null;
+  let thresholdPulsed = false;
   function update(key: Key | null) {
     if (opened !== key) { opened = key; publish(key); }
   }
@@ -43,18 +74,26 @@ export function createSwipeRevealCoordinator<Key extends string>(publish: (key: 
     start(key: Key): boolean {
       if (owner !== null) return false;
       owner = key;
+      thresholdPulsed = false;
       if (opened !== key) update(null);
       return true;
     },
-    finish(key: Key, reveal: boolean): boolean {
-      if (owner !== key) return false;
-      owner = null;
-      const newlyOpened = reveal && opened !== key;
-      update(reveal ? key : null);
-      if (newlyOpened) onOpened();
+    arm(key: Key): boolean {
+      if (owner !== key || thresholdPulsed) return false;
+      thresholdPulsed = true;
+      onFeedback();
       return true;
     },
-    close() { owner = null; update(null); },
+    finish(key: Key, result: SwipeRelease): boolean {
+      if (owner !== key) return false;
+      const pulse = !thresholdPulsed && (result === 'action' || (result === 'revealed' && opened !== key));
+      owner = null;
+      thresholdPulsed = false;
+      update(result === 'revealed' ? key : null);
+      if (pulse) onFeedback();
+      return true;
+    },
+    close() { owner = null; thresholdPulsed = false; update(null); },
     isDragging: () => owner !== null,
     isOpen: (key: Key) => opened === key,
   };
