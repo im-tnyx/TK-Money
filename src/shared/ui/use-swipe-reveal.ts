@@ -1,7 +1,11 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { Animated, I18nManager, PanResponder } from 'react-native';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
-import { shouldCaptureSwipe, shouldRevealSwipe, swipeDirection, swipeRevealOffset, SWIPE_REVEAL } from './swipe-reveal';
+import { shouldCaptureSwipe, shouldRevealSwipe, swipeDirection, swipeRevealOffset, SWIPE_ACTION_REVEAL_STOPS, SWIPE_REVEAL } from './swipe-reveal';
+
+const actionRevealInputRange = SWIPE_ACTION_REVEAL_STOPS.map(stop => stop.progress * SWIPE_REVEAL.actionWidth);
+const actionRevealScaleRange = SWIPE_ACTION_REVEAL_STOPS.map(stop => stop.scale);
+const actionRevealOpacityRange = SWIPE_ACTION_REVEAL_STOPS.map(stop => stop.opacity);
 
 type SwipeRevealProps = {
   open: boolean;
@@ -94,10 +98,10 @@ export function useSwipeReveal({ open, disabled, onRevealStart, onRevealEnd }: S
   // The actual clipping width equals the exposed strip, not a transformed full-width mask.
   const revealWidth = offset;
   const actionScale = useMemo(() => offset.interpolate({
-    inputRange: [0, SWIPE_REVEAL.actionWidth], outputRange: [0.55, 1], extrapolate: 'clamp',
+    inputRange: actionRevealInputRange, outputRange: actionRevealScaleRange, extrapolate: 'clamp',
   }), [offset]);
   const actionOpacity = useMemo(() => offset.interpolate({
-    inputRange: [0, SWIPE_REVEAL.actionWidth], outputRange: [0, 1], extrapolate: 'clamp',
+    inputRange: actionRevealInputRange, outputRange: actionRevealOpacityRange, extrapolate: 'clamp',
   }), [offset]);
   return { panHandlers: responder.panHandlers, translation, revealWidth, actionScale, actionOpacity };
 }

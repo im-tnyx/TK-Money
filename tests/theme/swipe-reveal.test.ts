@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHapticFeedbackController } from '../../src/platform/haptic-feedback-controller';
-import { createSwipeTouchBoundary, createSwipeRevealCoordinator, shouldCaptureSwipe, shouldRevealSwipe, swipeDirection, swipeRevealOffset, SWIPE_REVEAL } from '../../src/shared/ui/swipe-reveal';
+import { createSwipeTouchBoundary, createSwipeRevealCoordinator, shouldCaptureSwipe, shouldRevealSwipe, swipeDirection, swipeRevealOffset, SWIPE_ACTION_REVEAL_STOPS, SWIPE_REVEAL } from '../../src/shared/ui/swipe-reveal';
 
 test('horizontal swipe reveals trailing action and never captures ordinary taps or vertical scroll', () => {
   assert.equal(shouldCaptureSwipe(-5, 0, false, false), false);
@@ -89,4 +89,17 @@ test('only an accepted newly opened reveal triggers the existing setting-control
   group.finish('GBP', true);
   group.close();
   assert.equal(pulses, 0);
+});
+
+test('Delete grows from a hidden action to a subdued small partial reveal and then full size', () => {
+  const stops = SWIPE_ACTION_REVEAL_STOPS;
+  assert.deepEqual(stops[0], { progress: 0, scale: 0, opacity: 0 });
+  assert.deepEqual(stops[2], { progress: 2 / 3, scale: 1 / 3, opacity: 0.4 });
+  assert.deepEqual(stops[stops.length - 1], { progress: 1, scale: 1, opacity: 1 });
+  assert.deepEqual(stops.map(stop => stop.progress * SWIPE_REVEAL.actionWidth), [0, 24, 48, 72]);
+  for (let i = 1; i < stops.length; i++) {
+    assert.ok(stops[i].progress > stops[i - 1].progress);
+    assert.ok(stops[i].scale > stops[i - 1].scale && stops[i].scale <= 1);
+    assert.ok(stops[i].opacity > stops[i - 1].opacity && stops[i].opacity <= 1);
+  }
 });

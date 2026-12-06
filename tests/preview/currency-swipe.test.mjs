@@ -74,3 +74,16 @@ test('Delete is fixed to the trailing edge beneath the card and genuinely clippe
   assert.doesNotMatch(hook + row, /revealMaskTranslation|actionAnchorTranslation|actionTranslation|translateY/);
   assert.match(row, /opacity: actionOpacity, transform: \[\{ scale: actionScale \}\]/);
 });
+
+test('progressive Delete appearance is driven by the shared reveal stops and the same reversible swipe value', () => {
+  const hook = read('src/shared/ui/use-swipe-reveal.ts');
+  const row = read('src/shared/ui/swipe-delete-row.tsx');
+  assert.match(hook, /SWIPE_ACTION_REVEAL_STOPS\.map\(stop => stop\.progress \* SWIPE_REVEAL\.actionWidth\)/);
+  assert.match(hook, /SWIPE_ACTION_REVEAL_STOPS\.map\(stop => stop\.scale\)/);
+  assert.match(hook, /SWIPE_ACTION_REVEAL_STOPS\.map\(stop => stop\.opacity\)/);
+  assert.match(hook, /offset\.interpolate\(\{\s*inputRange: actionRevealInputRange, outputRange: actionRevealScaleRange, extrapolate: 'clamp'/);
+  assert.match(hook, /offset\.interpolate\(\{\s*inputRange: actionRevealInputRange, outputRange: actionRevealOpacityRange, extrapolate: 'clamp'/);
+  assert.doesNotMatch(hook, /outputRange: \[0\.55, 1\]/);
+  assert.match(row, /opacity: actionOpacity, transform: \[\{ scale: actionScale \}\]/);
+  assert.match(row, /width: revealWidth/);
+});

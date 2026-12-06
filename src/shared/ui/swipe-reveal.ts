@@ -7,6 +7,15 @@ export const SWIPE_REVEAL = {
   durationMs: 160,
 } as const;
 
+// Keep the action small and subdued during partial swipes; grow to full size
+// only as the card reaches its fully revealed position. Both values are reversible.
+export const SWIPE_ACTION_REVEAL_STOPS = [
+  { progress: 0, scale: 0, opacity: 0 },
+  { progress: 1 / 3, scale: 0.08, opacity: 0.12 },
+  { progress: 2 / 3, scale: 1 / 3, opacity: 0.4 },
+  { progress: 1, scale: 1, opacity: 1 },
+] as const;
+
 export function swipeDirection(rtl: boolean) { return rtl ? 1 : -1; }
 
 export function shouldCaptureSwipe(dx: number, dy: number, open: boolean, rtl: boolean): boolean {
