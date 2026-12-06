@@ -25,11 +25,24 @@ export function resolveButtonAppearance(colors: ButtonColors, isDark: boolean, v
 export function resolveButtonWidth(width: ButtonWidth, size: ButtonSize): number | '100%' | undefined {
   if (width === 'full') return '100%';
   if (typeof width === 'number' && Number.isFinite(width) && width > 0) {
-    return Math.max(width, buttonTokens.sizes[size].minHeight);
+    return Math.max(width, buttonTokens.sizes[size].touchHeight);
   }
   return undefined;
 }
 
 export function isButtonBlocked(disabled: boolean, loading: boolean): boolean {
   return disabled || loading;
+}
+
+type ToolbarButtonColors = ButtonColors & Pick<ReturnType<typeof resolveThemeColors>, 'backButtonBorder' | 'textSecondary'>;
+
+/** Preserve the toolbar surface and border independently of its foreground tone. */
+export function resolveToolbarButtonAppearance(colors: ToolbarButtonColors, tone: ButtonTone, visibleDisabled: boolean) {
+  const foreground = visibleDisabled ? colors.textSecondary
+    : tone === 'neutral' ? colors.textPrimary : tone === 'destructive' ? colors.destructive : colors.accent;
+  return { foreground, backgroundColor: 'transparent', borderColor: colors.backButtonBorder, outlined: true };
+}
+
+export function shouldMuteButton(pressed: boolean, blocked: boolean, visibleDisabled: boolean): boolean {
+  return pressed || (blocked && !visibleDisabled);
 }

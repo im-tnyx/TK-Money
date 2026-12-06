@@ -3,7 +3,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { useAppTheme } from '../theme/theme-provider';
 import { buttonTokens, typographyTokens } from '../theme/tokens';
-import { isButtonBlocked, resolveButtonAppearance, resolveButtonWidth, type ButtonSize, type ButtonTone, type ButtonVariant, type ButtonWidth } from './button-appearance';
+import { isButtonBlocked, resolveButtonAppearance, resolveButtonWidth, resolveToolbarButtonAppearance, shouldMuteButton, type ButtonSize, type ButtonTone, type ButtonVariant, type ButtonWidth } from './button-appearance';
+import { SurfaceBackground } from './surface-background';
 
 export type ButtonIcon = (props: { color: string; size: number }) => ReactNode;
 
@@ -11,28 +12,45 @@ type ButtonContent =
   | { label: string; iconOnly?: false; icon?: ButtonIcon; iconPosition?: 'start' | 'end'; accessibilityLabel?: string; width?: ButtonWidth; loadingLabel?: string }
   | { iconOnly: true; icon: ButtonIcon; accessibilityLabel: string; label?: never; iconPosition?: never; width?: never; loadingLabel?: never };
 
-export type ButtonProps = ButtonContent & {
-  variant?: ButtonVariant;
+type ButtonPresentation =
+  | { presentation?: 'standard'; variant?: ButtonVariant; size?: ButtonSize; keepDisabledVisible?: never }
+  | { presentation: 'toolbar'; variant?: 'outline'; size?: never; width?: never; keepDisabledVisible?: boolean };
+
+export type ButtonProps = ButtonContent & ButtonPresentation & {
   tone?: ButtonTone;
-  size?: ButtonSize;
   disabled?: boolean;
   loading?: boolean;
   accessibilityHint?: string;
   onPress: () => void;
 };
 
-/** Shared action primitive. Controllers own business actions, write guards and haptic policy. */
+/** One action primitive: visual geometry is independent of the pressable slot.
+ * Callers own business actions and haptic policy.
+ */
 export function Button(props: ButtonProps) {
   const { colors, isDark, fontStyle } = useAppTheme();
   const { variant = 'filled', tone = 'accent', size = 'md', disabled = false, loading = false, onPress, accessibilityHint } = props;
+  const toolbar = props.presentation === 'toolbar';
   const metrics = buttonTokens.sizes[size];
-  const appearance = resolveButtonAppearance(colors, isDark, variant, tone);
   const blocked = isButtonBlocked(disabled, loading);
+  const visibleDisabled = toolbar && props.keepDisabledVisible === true && disabled && !loading;
+  const appearance = toolbar
+    ? resolveToolbarButtonAppearance(colors, tone, visibleDisabled)
+    : resolveButtonAppearance(colors, isDark, variant, tone);
   const circle = props.iconOnly === true;
-  const width = circle ? metrics.minHeight : resolveButtonWidth(props.width ?? 'auto', size);
+  const width = circle ? metrics.touchHeight : resolveButtonWidth(props.width ?? 'auto', size);
   const icon = props.icon ? <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-    {loading && circle ? <ActivityIndicator color={appearance.foreground} size="small" /> : props.icon({ color: appearance.foreground, size: metrics.iconSize })}
+    {loading && circle ? <ActivityIndicator color={appearance.foreground} size="small" /> : props.icon({ color: appearance.foreground, size: toolbar ? buttonTokens.toolbar.iconSize : metrics.iconSize })}
   </View> : null;
+  const content = <>
+    {props.iconPosition !== 'end' && icon}
+    {!props.iconOnly && <Text numberOfLines={toolbar ? 1 : undefined} adjustsFontSizeToFit={toolbar ? true : undefined}
+      minimumFontScale={toolbar ? buttonTokens.toolbar.minimumFontScale : undefined}
+      style={[toolbar ? styles.toolbarLabel : styles.label, typographyTokens.button, fontStyle('600'), { color: appearance.foreground }]}>
+      {loading ? props.loadingLabel ?? props.label : props.label}
+    </Text>}
+    {props.iconPosition === 'end' && icon}
+  </>;
 
   return <Pressable
     accessibilityRole="button"
@@ -41,27 +59,43 @@ export function Button(props: ButtonProps) {
     accessibilityState={{ disabled: blocked, busy: loading }}
     disabled={blocked}
     onPress={() => { if (!blocked) onPress(); }}
-    style={({ pressed }) => [styles.button, {
-      minHeight: metrics.minHeight, minWidth: metrics.minHeight,
-      width,
-      alignSelf: width === '100%' ? 'stretch' : 'center',
+    style={({ pressed }) => [
+      toolbar ? styles.toolbarSlot : [styles.standardSlot, {
+        minHeight: metrics.touchHeight, minWidth: metrics.touchHeight,
+        width, alignSelf: width === '100%' ? 'stretch' : 'center',
+      }],
+      toolbar && !circle && styles.toolbarTextSlot,
+      shouldMuteButton(pressed, blocked, visibleDisabled) && styles.muted,
+    ]}>
+    {toolbar ? <View style={[styles.toolbarVisual, styles.pill, circle ? styles.toolbarCircle : styles.toolbarTextVisual, { borderColor: appearance.borderColor }]}>
+      <SurfaceBackground />
+      {content}
+    </View> : <View style={[styles.visual, styles.pill, {
+      minHeight: metrics.visualHeight,
       paddingHorizontal: circle || variant === 'ghost' ? 0 : metrics.horizontalPadding,
       paddingVertical: circle ? 0 : buttonTokens.verticalPadding,
-      borderRadius: buttonTokens.radius,
       borderWidth: appearance.outlined ? StyleSheet.hairlineWidth : 0,
       borderColor: appearance.borderColor,
       backgroundColor: appearance.backgroundColor,
-    }, (pressed || blocked) && styles.muted]}>
-    {props.iconPosition !== 'end' && icon}
-    {!props.iconOnly && <Text style={[styles.label, typographyTokens.button, fontStyle('600'), { color: appearance.foreground }]}>
-      {loading ? props.loadingLabel ?? props.label : props.label}
-    </Text>}
-    {props.iconPosition === 'end' && icon}
+    }, circle && { width: metrics.visualHeight, height: metrics.visualHeight, alignSelf: 'center' }]}>
+      {content}
+    </View>}
   </Pressable>;
 }
 
 const styles = StyleSheet.create({
-  button: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: buttonTokens.contentGap },
+  standardSlot: { maxWidth: '100%', alignItems: 'stretch', justifyContent: 'center' },
+  visual: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: buttonTokens.contentGap },
+  pill: { borderRadius: buttonTokens.radius },
   label: { flexShrink: 1, textAlign: 'center' },
+  toolbarSlot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  toolbarTextSlot: { alignItems: 'flex-end', paddingEnd: buttonTokens.toolbar.endPadding },
+  toolbarVisual: {
+    height: buttonTokens.toolbar.visualSize, borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+  },
+  toolbarCircle: { width: buttonTokens.toolbar.visualSize },
+  toolbarTextVisual: { width: '100%', paddingHorizontal: buttonTokens.toolbar.textHorizontalPadding },
+  toolbarLabel: { maxWidth: '100%', textAlign: 'center' },
   muted: { opacity: buttonTokens.mutedOpacity },
 });

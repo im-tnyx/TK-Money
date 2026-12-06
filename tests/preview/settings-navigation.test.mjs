@@ -51,19 +51,23 @@ test('Sub Currency renders its list heading and card only when saved Sub Currenc
   assert.match(source, /accessibilityLabel: 'Add Sub Currency'/);
 });
 
-test('Sub Currency Add uses the shared circular Back button geometry and SVG icon size', () => {
+test('Sub Currency Add uses the shared toolbar Button, circular geometry and disabled guard', () => {
   const root = process.cwd();
   const bar = readFileSync(path.join(root, 'src/shared/ui/top-bar.tsx'), 'utf8');
+  const button = readFileSync(path.join(root, 'src/shared/ui/button.tsx'), 'utf8');
   const sub = readFileSync(path.join(root, 'src/features/currency/sub-currency-screen.tsx'), 'utf8');
   const main = readFileSync(path.join(root, 'src/features/currency/main-currency-screen.tsx'), 'utf8');
   assert.match(sub, /label: '\+', icon: 'add', accessibilityLabel: 'Add Sub Currency', disabled: !canAdd/);
   assert.match(main, /label: 'Change', accessibilityLabel: 'Change Main Currency'/);
   assert.match(bar, /const hasTextAction = rightAction !== undefined && !isIconAction/);
   assert.equal((bar.match(/hasTextAction && styles\.sideWithAction/g) ?? []).length, 2);
-  assert.match(bar, /isIconAction \? styles\.backButton : styles\.rightButton/);
-  assert.match(bar, /\{isIconAction \? \(\s*<View style=\{\[styles\.iconCircle, \{ borderColor: colors\.backButtonBorder \}\]\}>\s*<SurfaceBackground \/>\s*<Svg accessible=\{false\} width=\{topBar\.backIconSize\} height=\{topBar\.backIconSize\}/);
-  assert.match(bar, /width: topBar\.backButtonSize,\s*height: topBar\.backButtonSize,\s*borderRadius: topBar\.backButtonSize \/ 2/);
-  assert.match(bar, /accessibilityState=\{\{ disabled: rightAction\.disabled \?\? false \}\}\s*accessibilityHint=\{disabledSave \? 'Saving is not available yet' : undefined\}\s*disabled=\{rightAction\.disabled\}/);
+  assert.match(bar, /<Button presentation="toolbar" variant="outline" iconOnly/);
+  assert.match(bar, /icon === 'save' \? 'M3 10 L8 15 L17 5' : 'M10 2 L10 18 M2 10 L18 10'/);
+  assert.match(bar, /disabled=\{rightAction\.disabled\}\s*keepDisabledVisible=\{disabledSave\}/);
+  assert.match(button, /toolbarCircle: \{ width: buttonTokens\.toolbar\.visualSize \}/);
+  assert.match(button, /size: toolbar \? buttonTokens\.toolbar\.iconSize : metrics\.iconSize/);
+  assert.match(button, /accessibilityState=\{\{ disabled: blocked, busy: loading \}\}/);
+  assert.match(button, /disabled=\{blocked\}/);
 });
 
 test('Only Sub Currency list cards use compact rows without reducing the shared touch target or gutters', () => {

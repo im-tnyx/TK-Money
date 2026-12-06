@@ -2,6 +2,7 @@
 export const size = {
   dp2: 2,
   dp3: 3,
+  dp6: 6,
   dp8: 8,
   dp10: 10,
   dp12: 12,
@@ -11,7 +12,9 @@ export const size = {
   dp24: 24,
   dp32: 32,
   dp36: 36,
+  dp40: 40,
   dp44: 44,
+  dp46: 46,
   dp48: 48,
   dp50: 50,
   dp56: 56,

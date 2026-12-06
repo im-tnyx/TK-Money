@@ -3,7 +3,7 @@ import test from 'node:test';
 import { palette } from '../../src/shared/theme/palette';
 import { size as physicalSize } from '../../src/shared/theme/primitives';
 import { buttonTokens, radius, resolveThemeColors, surfaceShape } from '../../src/shared/theme/tokens';
-import { isButtonBlocked, resolveButtonAppearance, resolveButtonWidth, type ButtonTone } from '../../src/shared/ui/button-appearance';
+import { isButtonBlocked, resolveButtonAppearance, resolveButtonWidth, resolveToolbarButtonAppearance, shouldMuteButton, type ButtonTone } from '../../src/shared/ui/button-appearance';
 
 test('pill radius and Button geometry are governed by physical, semantic and component tokens', () => {
   assert.equal(physicalSize.dp999, 999);
@@ -14,22 +14,25 @@ test('pill radius and Button geometry are governed by physical, semantic and com
   assert.equal(buttonTokens.verticalPadding, physicalSize.dp8);
   assert.equal(buttonTokens.mutedOpacity, 0.65);
   assert.deepEqual(buttonTokens.sizes, {
-    sm: { minHeight: 44, horizontalPadding: 12, iconSize: 16 },
-    md: { minHeight: 48, horizontalPadding: 12, iconSize: 20 },
-    lg: { minHeight: 56, horizontalPadding: 16, iconSize: 24 },
+    sm: { visualHeight: 36, touchHeight: 44, horizontalPadding: 12, iconSize: 16 },
+    md: { visualHeight: 40, touchHeight: 44, horizontalPadding: 12, iconSize: 20 },
+    lg: { visualHeight: 46, touchHeight: 46, horizontalPadding: 16, iconSize: 24 },
   });
 });
 
 test('button metrics preserve minimum tap targets and width is independent of variant', () => {
   for (const size of ['sm', 'md', 'lg'] as const) {
-    assert.ok(buttonTokens.sizes[size].minHeight >= 44);
+    assert.ok(buttonTokens.sizes[size].touchHeight >= 44);
+    assert.ok(buttonTokens.sizes[size].visualHeight <= 46);
+    assert.ok(buttonTokens.sizes[size].touchHeight >= buttonTokens.sizes[size].visualHeight);
     assert.equal(resolveButtonWidth('auto', size), undefined);
     assert.equal(resolveButtonWidth('full', size), '100%');
     assert.equal(resolveButtonWidth(160, size), 160);
-    assert.equal(resolveButtonWidth(1, size), buttonTokens.sizes[size].minHeight);
+    assert.equal(resolveButtonWidth(1, size), buttonTokens.sizes[size].touchHeight);
     for (const invalid of [0, -1, NaN, Infinity]) assert.equal(resolveButtonWidth(invalid, size), undefined);
   }
-  assert.equal(buttonTokens.sizes.md.minHeight, 48);
+  assert.equal(buttonTokens.sizes.md.visualHeight, 40);
+  assert.equal(buttonTokens.sizes.md.touchHeight, 44);
   assert.equal(buttonTokens.sizes.md.horizontalPadding, 12);
 });
 
@@ -71,4 +74,25 @@ test('both disabled and loading block action admission', () => {
   assert.equal(isButtonBlocked(true, false), true);
   assert.equal(isButtonBlocked(false, true), true);
   assert.equal(isButtonBlocked(true, true), true);
+});
+
+test('toolbar geometry preserves the original compact visuals and appearance roles', () => {
+  assert.deepEqual(buttonTokens.toolbar, { visualSize: 36, iconSize: 20, textHorizontalPadding: 6, endPadding: 16, minimumFontScale: 0.75 });
+  for (const theme of ['light', 'dark'] as const) {
+    for (const accent of ['green', 'blue', 'violet', 'teal', 'red'] as const) {
+      const colors = resolveThemeColors(theme, accent);
+      for (const tone of ['accent', 'neutral', 'destructive'] as const) {
+        const expected = tone === 'neutral' ? colors.textPrimary : tone === 'destructive' ? colors.destructive : colors.accent;
+        assert.deepEqual(resolveToolbarButtonAppearance(colors, tone, false), {
+          foreground: expected, backgroundColor: 'transparent', borderColor: colors.backButtonBorder, outlined: true,
+        });
+      }
+      assert.equal(resolveToolbarButtonAppearance(colors, 'neutral', true).foreground, colors.textSecondary);
+    }
+  }
+  assert.equal(shouldMuteButton(false, true, true), false);
+  assert.equal(shouldMuteButton(false, true, false), true);
+  assert.equal(shouldMuteButton(false, false, false), false);
+  assert.equal(shouldMuteButton(true, false, false), true);
+  assert.equal(isButtonBlocked(true, false), true);
 });

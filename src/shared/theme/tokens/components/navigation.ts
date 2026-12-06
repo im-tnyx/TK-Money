@@ -1,5 +1,6 @@
 import { size } from '../primitive/values';
 import { layout } from '../foundation/geometry';
+import { buttonTokens } from './button';
 
 export const bottomNavigation = {
   height: size.dp50,
@@ -8,8 +9,8 @@ export const bottomNavigation = {
 
 export const topBar = {
   height: size.dp50,
-  backButtonSize: size.dp36,
-  backIconSize: size.dp20,
+  backButtonSize: buttonTokens.toolbar.visualSize,
+  backIconSize: buttonTokens.toolbar.iconSize,
   textActionSideWidth: size.dp88,
   sidePadding: layout.screenHorizontalPadding,
 } as const;

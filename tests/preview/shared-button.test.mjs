@@ -42,12 +42,28 @@ test('all Button variants and widths consume the same tokenized pill radius with
   assert.match(geometry, /export const radius = \{[\s\S]*?full: size\.dp999/);
   assert.match(tokens, /export const buttonTokens = \{\s*radius: radius\.full/);
   assert.match(button, /const metrics = buttonTokens\.sizes\[size\]/);
-  assert.match(button, /borderRadius: buttonTokens\.radius,/);
+  assert.match(button, /pill: \{ borderRadius: buttonTokens\.radius \}/);
   assert.equal((button.match(/borderRadius:/g) ?? []).length, 1);
   assert.match(button, /gap: buttonTokens\.contentGap/);
   assert.match(button, /paddingVertical: circle \? 0 : buttonTokens\.verticalPadding/);
   assert.match(button, /opacity: buttonTokens\.mutedOpacity/);
-  assert.match(appearance, /Math\.max\(width, buttonTokens\.sizes\[size\]\.minHeight\)/);
+  assert.match(appearance, /Math\.max\(width, buttonTokens\.sizes\[size\]\.touchHeight\)/);
   assert.doesNotMatch(button, /props\.shape|shape\?:|surfaceShape|borderRadius:\s*\d/);
   assert.doesNotMatch(appearance, /export const buttonMetrics/);
+});
+
+test('compact standalone visual height is independent of its minimum pressable touch area', () => {
+  const button = read('src/shared/ui/button.tsx');
+  const tokens = read('src/shared/theme/tokens/components/button.ts');
+  const nav = read('src/shared/theme/tokens/components/navigation.ts');
+  assert.match(tokens, /sm: \{ visualHeight: size\.dp36, touchHeight: size\.dp44/);
+  assert.match(tokens, /md: \{ visualHeight: size\.dp40, touchHeight: size\.dp44/);
+  assert.match(tokens, /lg: \{ visualHeight: size\.dp46, touchHeight: size\.dp46/);
+  assert.match(button, /minHeight: metrics\.touchHeight, minWidth: metrics\.touchHeight/);
+  assert.match(button, /minHeight: metrics\.visualHeight/);
+  assert.match(button, /circle && \{ width: metrics\.visualHeight, height: metrics\.visualHeight, alignSelf: 'center' \}/);
+  assert.match(button, /const width = circle \? metrics\.touchHeight/);
+  assert.doesNotMatch(button, /hitSlop|maxHeight:/);
+  assert.match(nav, /backButtonSize: buttonTokens\.toolbar\.visualSize/);
+  assert.match(nav, /backIconSize: buttonTokens\.toolbar\.iconSize/);
 });

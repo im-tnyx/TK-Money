@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft PR #29 open; tokenized pill CI passed at d338cb8; governed theme hierarchy validation pending |
+| Status | Draft PR #29 open; governed theme hierarchy CI passed at 32b9ca5; compact Button and TopBar adoption validation pending |
 | Active Task | [Account setup foundation](tasks/2026-12-06-account-setup-foundation.md) |
-| Next action | Validate the governed theme hierarchy and unchanged public token API, shared Button pill geometry, variants, widths and Custom Group sheet reuse, visible disabled Save and restored Credit Card; regression-check all other Account Setup and Account Groups previews on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI, integrated review and device visual checks; no financial account management, financial persistence or merge authorization. |
+| Next action | Validate compact Button nominal heights (36/40/46 dp), independent touch targets, shared TopBar adoption, theme token API and Custom Group sheet reuse, visible disabled Save and restored Credit Card; regression-check all other Account Setup and Account Groups previews on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI, integrated review and device visual checks; no financial account management, financial persistence or merge authorization. |
 
 ## Currency delivery reconciliation
 
