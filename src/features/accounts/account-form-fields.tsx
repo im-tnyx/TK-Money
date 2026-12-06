@@ -14,7 +14,7 @@ const fieldIconPaths = {
   autoPay: 'M20 7 A9 9 0 0 0 4 8 M20 3 V7 H16 M4 17 A9 9 0 0 0 20 16 M4 21 V17 H8',
   details: 'M4 6 H20 M4 12 H20 M4 18 H15',
 } as const;
-type AccountFieldIconName = keyof typeof fieldIconPaths | Exclude<MaterialSymbolName, 'save'>;
+type AccountFieldIconName = keyof typeof fieldIconPaths | Extract<MaterialSymbolName, 'calendar_month' | 'payments' | 'text_fields_alt'>;
 type FieldLeading = { icon: AccountFieldIconName } | { symbol: string };
 
 function AccountFieldIcon({ icon, color }: { icon: AccountFieldIconName; color: string }) {

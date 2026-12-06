@@ -2,13 +2,13 @@ import type { ColorValue } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 // Google Material Symbols Outlined, FILL=0, GRAD=0, optical size 24.
-// Save is the light (wght 200) static outline from the pinned Iconify Google-derived collection.
-// The other glyphs are the regular (wght 400) original 24px SVG paths from Google's pinned repository.
+// All glyphs are original 24px SVG paths from Google's pinned repository.
+// Save uses wght 200; the remaining outlines use wght 400.
 // Source revisions and verification limitations: ../assets/material-symbols/README.md.
 const symbols = {
   save: {
-    weight: 200, viewBox: '0 0 24 24',
-    d: 'M20 7.423v10.962q0 .69-.462 1.153T18.384 20H5.616q-.691 0-1.153-.462T4 18.384V5.616q0-.691.463-1.153T5.616 4h10.961zm-1 .427L16.15 5H5.616q-.27 0-.443.173T5 5.616v12.769q0 .269.173.442t.443.173h12.769q.269 0 .442-.173t.173-.443zm-5.587 8.102q.587-.586.587-1.414t-.587-1.413T12 12.539t-1.413.586T10 14.538t.587 1.414t1.413.586t1.414-.586M6.768 9.769h7.423v-3H6.77zM5 7.85V19V5z',
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M800-663.08v438.46q0 27.62-18.5 46.12Q763-160 735.38-160H224.62q-27.62 0-46.12-18.5Q160-197 160-224.62v-510.76q0-27.62 18.5-46.12Q197-800 224.62-800h438.46L800-663.08ZM760-646 646-760H224.62q-10.77 0-17.7 6.92-6.92 6.93-6.92 17.7v510.76q0 10.77 6.92 17.7 6.93 6.92 17.7 6.92h510.76q10.77 0 17.7-6.92 6.92-6.93 6.92-17.7V-646ZM480-298.46q33.08 0 56.54-23.46T560-378.46q0-33.08-23.46-56.54T480-458.46q-33.08 0-56.54 23.46T400-378.46q0 33.08 23.46 56.54T480-298.46ZM270.77-569.23h296.92v-120H270.77v120ZM200-646v446-560 114Z',
   },
   calendar_month: {
     weight: 400, viewBox: '0 -960 960 960',
@@ -21,6 +21,10 @@ const symbols = {
   text_fields_alt: {
     weight: 400, viewBox: '0 -960 960 960',
     d: 'M80-120v-80h800v80H80Zm680-160v-560h60v560h-60Zm-600 0 210-560h100l210 560h-96l-50-144H308l-52 144h-96Zm176-224h168l-82-232h-4l-82 232Z',
+  },
+  qr_code_2: {
+    weight: 400, viewBox: '0 -960 960 960',
+    d: 'M520-120v-80h80v80h-80Zm-80-80v-200h80v200h-80Zm320-120v-160h80v160h-80Zm-80-160v-80h80v80h-80Zm-480 80v-80h80v80h-80Zm-80-80v-80h80v80h-80Zm360-280v-80h80v80h-80ZM180-660h120v-120H180v120Zm-60 60v-240h240v240H120Zm60 420h120v-120H180v120Zm-60 60v-240h240v240H120Zm540-540h120v-120H660v120Zm-60 60v-240h240v240H600Zm80 480v-120h-80v-80h160v120h80v80H680ZM520-400v-80h160v80H520Zm-160 0v-80h-80v-80h240v80h-80v80h-80Zm40-200v-160h80v80h80v80H400Zm-190-90v-60h60v60h-60Zm0 480v-60h60v60h-60Zm480-480v-60h60v60h-60Z',
   },
 } as const;
 

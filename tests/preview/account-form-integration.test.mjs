@@ -88,8 +88,8 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
   const calendar = read('src/features/accounts/calendar-date-choices.tsx');
   const toolbar = read('src/shared/ui/top-bar.tsx');
   const button = read('src/shared/theme/tokens/components/button.ts');
-  assert.match(icons, /save: \{\s*weight: 200, viewBox: '0 0 24 24',/);
-  for (const name of ['calendar_month', 'payments', 'text_fields_alt']) {
+  assert.match(icons, /save: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M800-663\.08v438\.46/);
+  for (const name of ['calendar_month', 'payments', 'text_fields_alt', 'qr_code_2']) {
     assert.ok(icons.includes(name + ": {\n    weight: 400, viewBox: '0 -960 960 960',"));
   }
   assert.match(icons, /<Svg accessible=\{false\} width=\{size\} height=\{size\} viewBox=\{symbol\.viewBox\}>/);
@@ -102,4 +102,13 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
   assert.match(credit, /leading=\{\{ icon: 'calendar_month' \}\}/);
   assert.match(calendar, /leading=\{\{ icon: 'calendar_month' \}\}/);
   assert.match(fields, /leading=\{\{ icon: 'text_fields_alt' \}\}/);
+});
+
+test('Bank UPI mode uses the official QR symbol rather than the custom phone outline', () => {
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const icons = read('src/shared/ui/material-symbol.tsx');
+  assert.match(icons, /qr_code_2: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M520-120v-80h80/);
+  assert.match(bank, /if \(name === 'upi'\) return <MaterialSymbol name="qr_code_2" size=\{accountFormTokens\.leading\.iconSize\} color=\{color\} \/>/);
+  assert.match(bank, /<ModeIcon name=\{kind\} color=\{colors\.textPrimary\}/);
+  assert.doesNotMatch(bank, /M7 3 H17 V21 H7/);
 });
