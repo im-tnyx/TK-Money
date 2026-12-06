@@ -2,9 +2,28 @@
 
 `src/shared/theme/` owns the appearance contract. **Theme** offers System, Light, and Dark. System follows the operating-system appearance and falls back to Light if no scheme is available. **Surface style** offers Solid and Liquid in the current preview (Liquid retains the saved `glass` preference). **Accent color** offers Green, Blue, Violet, Teal, and Red. **Font** offers System (default), Inter, and Nunito. Each preference uses a separate AsyncStorage key through `src/data/preferences/theme-preference.ts`. Missing or unreadable values use System theme, Solid, Green, and System font. The legacy saved `manrope` and `comfortaa` values resolve to Nunito without rewriting storage during hydration; explicit new selections persist normally.
 
+## Token ownership and public entry points
+
+Adapt the proven Tio-World ownership model to TK Money's React Native design system. Feature code prefers an existing shared UI component, then an existing semantic/component role, then an exact governed primitive. The hierarchy is:
+
+```text
+tokens/primitive/values.ts
+  -> tokens/foundation/{palette,geometry}.ts
+  -> tokens/semantic/colors.ts and tokens/typography/{scales,roles}.ts
+  -> tokens/components/{button,surface,navigation,settings}.ts
+  -> shared UI
+  -> feature screens
+```
+
+- Physical sizes and opacity live in primitive values. Palette and translucent color strings have one physical owner. Radius and spacing roles alias exact sizes; keep spacing and radius semantics separate.
+- Semantic colors preserve Light/Dark and the existing accent resolver. Typography scales own font sizes, weights and line heights; roles compose them. ThemeProvider continues to own runtime appearance, preference and font resolution.
+- Component tokens describe reusable geometry only: Button, Surface, Navigation, Settings Row and Swipe Action. Do not create per-screen token bags or speculative scales, effects or domain families. Interaction thresholds, gestures and product logic remain with their behavior owner.
+- Public `tokens.ts`, `primitives.ts` and `palette.ts` are stable re-export entry points. Normal UI imports stay unchanged; internal token modules depend directly on lower-level owners, never on the runtime provider or public barrel. Import the public roles rather than internal file paths in features.
+- Add a token only for an evidenced reusable contract, reuse the exact lower-level value, preserve rendered values unless explicitly approved, and update focused tests and this guide in the same change. Existing feature-local geometry is not automatically migrated by this structural change.
+
 ## Horizontal layout contract
 
-[`tokens.ts`](tokens.ts) owns the shared `layout` roles, all backed by `size.dp16` in `primitives.ts`:
+[`tokens.ts`](tokens.ts) exports the shared `layout` roles from `tokens/foundation/geometry.ts`, all backed by `spacing.lg` and `size.dp16`:
 
 | Role | Value | Use |
 | --- | --- | --- |
@@ -59,7 +78,7 @@ Inter remains the locked `@expo-google-fonts/inter@0.4.2` package. Nunito uses s
 
 Source inspection of all six Nunito faces confirms INR, Latin letters, ASCII digits, decimal/grouping separators, negative signs and percentages, with equal default digit advances. The 300 face's unkerned advances at 11 dp are approximately Trans. 29.86, Stats 25.05, Account 39.98 and More 24.91 dp (the former Comfortaa 300 Account advance was 47.49 dp). These are font-table estimates, not measured device text; verify small transaction labels, native numeric alignment, large accessibility text, clipping and both platforms' rendering before acceptance. To change the font catalog, preserve license notices, exact asset provenance, weight mapping and numeric-role compatibility.
 
-Use semantic roles such as `colors.canvas` and `colors.textPrimary`. Following the Tio-Money theme structure, `palette.ts` contains physical colors, `primitives.ts` contains physical dimensions, and `tokens.ts` maps those values to current semantic color, typography, and layout roles. `theme-mode.ts` handles mode resolution, while `theme-provider.tsx` supplies the resolved roles to UI. The dark palette uses a charcoal canvas and cool-white text, following the supplied GitHub screenshot as a color reference. Screens and reusable components should consume resolved roles instead of repeating color values or branching on theme mode. `src/platform/system-status-bar.tsx` resolves foreground style from the active theme.
+Use semantic roles such as `colors.canvas` and `colors.textPrimary`. Following the Tio-World token ownership hierarchy, the stable `palette.ts`, `primitives.ts` and `tokens.ts` entry points re-export their canonical declarations from the categorized token modules. Existing consumers and resolved values are unchanged. `theme-mode.ts` handles mode resolution, while `theme-provider.tsx` supplies the resolved roles to UI. The dark palette uses a charcoal canvas and cool-white text, following the supplied GitHub screenshot as a color reference. Screens and reusable components should consume resolved roles instead of repeating color values or branching on theme mode. `src/platform/system-status-bar.tsx` resolves foreground style from the active theme.
 
 The startup route displays Tanik while saved preferences load, then replaces itself with Transactions after its brief launch interval and a settled font result. Expo Go renders this in-app splash. Native builds also use the light and dark splash backgrounds in `app.json`. The top and bottom bars get their 50 dp content heights from `topBar.height` and `bottomNavigation.height`. Each bar adds its device safe-area inset and draws a themed separator on its content-facing edge.
 

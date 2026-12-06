@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { size, opacity } from '../../src/shared/theme/primitives';
+import { palette, accentPalette } from '../../src/shared/theme/palette';
+import { themeColors, resolveThemeColors, spacing, radius, layout, resolveSheetHorizontalPadding, buttonTokens, surfaceShape, topBar, bottomNavigation, settingsRow, swipeAction, typographyTokens } from '../../src/shared/theme/tokens';
+import * as physical from '../../src/shared/theme/tokens/primitive/values';
+import * as foundationPalette from '../../src/shared/theme/tokens/foundation/palette';
+import * as geometry from '../../src/shared/theme/tokens/foundation/geometry';
+import * as semantic from '../../src/shared/theme/tokens/semantic/colors';
+import * as button from '../../src/shared/theme/tokens/components/button';
+import * as surface from '../../src/shared/theme/tokens/components/surface';
+import * as navigation from '../../src/shared/theme/tokens/components/navigation';
+import * as settings from '../../src/shared/theme/tokens/components/settings';
+import * as typography from '../../src/shared/theme/tokens/typography/roles';
+
+test('public theme entry points expose the same canonical declarations', () => {
+  assert.equal(size, physical.size);
+  assert.equal(opacity, physical.opacity);
+  assert.equal(palette, foundationPalette.palette);
+  assert.equal(accentPalette, foundationPalette.accentPalette);
+  assert.equal(themeColors, semantic.themeColors);
+  assert.equal(resolveThemeColors, semantic.resolveThemeColors);
+  assert.equal(spacing, geometry.spacing);
+  assert.equal(radius, geometry.radius);
+  assert.equal(layout, geometry.layout);
+  assert.equal(resolveSheetHorizontalPadding, geometry.resolveSheetHorizontalPadding);
+  assert.equal(buttonTokens, button.buttonTokens);
+  assert.equal(surfaceShape, surface.surfaceShape);
+  assert.equal(topBar, navigation.topBar);
+  assert.equal(bottomNavigation, navigation.bottomNavigation);
+  assert.equal(settingsRow, settings.settingsRow);
+  assert.equal(swipeAction, settings.swipeAction);
+  assert.equal(typographyTokens, typography.typographyTokens);
+});
+
+test('light and dark semantic color values are unchanged by token extraction', () => {
+  assert.deepEqual(themeColors.light, {
+    canvas: '#F5FAF7', surface: '#E7F0EA', surfaceGlass: 'rgba(224, 241, 250, 0.06)',
+    surfaceGlassFallback: 'rgba(240, 247, 250, 0.54)', surfaceLiquidSheet: 'rgba(240, 247, 250, 0.88)',
+    surfaceGlassCard: 'rgba(224, 241, 250, 0.14)', surfaceLiquidBorder: 'rgba(70, 85, 95, 0.16)',
+    sheetBackdropSolid: 'rgba(0, 0, 0, 0.4)', sheetBackdropLiquid: 'rgba(0, 0, 0, 0.22)',
+    toggleThumbOn: '#FFFFFF', toggleThumbOff: '#14362A', surfaceBorder: '#96AC9F',
+    backButtonBorder: 'rgba(20, 54, 42, 0.12)', textPrimary: '#14362A', textSecondary: '#456155',
+    destructive: '#C62828', onDestructive: '#FFFFFF',
+  });
+  assert.deepEqual(themeColors.dark, {
+    canvas: '#0D1117', surface: '#1A222C', surfaceGlass: 'rgba(22, 41, 56, 0.04)',
+    surfaceGlassFallback: 'rgba(35, 44, 54, 0.40)', surfaceLiquidSheet: 'rgba(20, 28, 38, 0.86)',
+    surfaceGlassCard: 'rgba(22, 41, 56, 0.12)', surfaceLiquidBorder: 'rgba(160, 175, 190, 0.18)',
+    sheetBackdropSolid: 'rgba(0, 0, 0, 0.4)', sheetBackdropLiquid: 'rgba(0, 0, 0, 0.22)',
+    toggleThumbOn: '#0D1117', toggleThumbOff: '#FFFFFF', surfaceBorder: '#53687A',
+    backButtonBorder: 'rgba(240, 246, 252, 0.14)', textPrimary: '#F0F6FC', textSecondary: '#ABB9C8',
+    destructive: '#FF5C5C', onDestructive: '#FFFFFF',
+  });
+  const accents = {
+    green: ['#1B553C', '#9CDBBC'], blue: ['#174F89', '#AACFFF'],
+    violet: ['#613A82', '#D9BBFF'], teal: ['#105457', '#85DCD7'],
+    red: ['#C62828', '#FF5C5C'],
+  } as const;
+  for (const name of ['green', 'blue', 'violet', 'teal', 'red'] as const) {
+    assert.deepEqual(resolveThemeColors('light', name), { ...themeColors.light, accent: accents[name][0] });
+    assert.deepEqual(resolveThemeColors('dark', name), { ...themeColors.dark, accent: accents[name][1] });
+  }
+});
+
+test('existing component and typography metrics retain their exact values', () => {
+  assert.deepEqual(radius, { xl: 24, full: 999 });
+  assert.deepEqual(spacing, { sm: 8, md: 12, lg: 16 });
+  assert.deepEqual(layout, { screenHorizontalPadding: 16, sheetHorizontalPadding: 16, cardHorizontalPadding: 16 });
+  assert.deepEqual(surfaceShape, { cornerRadius: 24 });
+  assert.deepEqual(bottomNavigation, { height: 50, iconSize: 24 });
+  assert.deepEqual(topBar, { height: 50, backButtonSize: 36, backIconSize: 20, textActionSideWidth: 88, sidePadding: 16 });
+  assert.deepEqual(swipeAction, { circleSize: 36, labelGap: 2, labelLineHeight: 14, cardGap: 8 });
+  assert.deepEqual(typographyTokens.brandTitle, { fontSize: 32, fontWeight: '700', textAlign: 'center' });
+  assert.deepEqual(typographyTokens.displayBalance, { fontSize: 32, fontWeight: '700', fontVariant: ['tabular-nums'] });
+  assert.deepEqual(typographyTokens.financialAmount, { fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] });
+  assert.deepEqual(typographyTokens.sheetTitle, { fontSize: 18, fontWeight: '600' });
+  assert.deepEqual(typographyTokens.sectionHeading, { fontSize: 14, fontWeight: '700' });
+  assert.deepEqual(typographyTokens.body, { fontSize: 16, fontWeight: '400' });
+  assert.deepEqual(typographyTokens.bodyEmphasis, { fontSize: 16, fontWeight: '600' });
+  assert.deepEqual(typographyTokens.secondary, { fontSize: 14, fontWeight: '400' });
+  assert.deepEqual(typographyTokens.caption, { fontSize: 12, fontWeight: '400' });
+  assert.deepEqual(typographyTokens.button, { fontSize: 16, fontWeight: '600' });
+  assert.deepEqual(typographyTokens.screenTitle('ios'), { fontSize: 17, fontWeight: '600' });
+  assert.deepEqual(typographyTokens.screenTitle('android'), { fontSize: 20, fontWeight: '500' });
+  assert.deepEqual(typographyTokens.navigationLabel, { fontSize: 11, lineHeight: 14, fontWeight: '200' });
+  assert.deepEqual(typographyTokens.navigationLabelActive, { fontSize: 11, lineHeight: 14, fontWeight: '300' });
+});

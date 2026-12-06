@@ -34,11 +34,12 @@ test('Custom Group sheet uses reusable ghost and full-width outline actions with
 
 test('all Button variants and widths consume the same tokenized pill radius with no caller override', () => {
   const button = read('src/shared/ui/button.tsx');
-  const tokens = read('src/shared/theme/tokens.ts');
-  const primitives = read('src/shared/theme/primitives.ts');
+  const geometry = read('src/shared/theme/tokens/foundation/geometry.ts');
+  const tokens = read('src/shared/theme/tokens/components/button.ts');
+  const primitives = read('src/shared/theme/tokens/primitive/values.ts');
   const appearance = read('src/shared/ui/button-appearance.ts');
   assert.match(primitives, /dp999: 999/);
-  assert.match(tokens, /export const radius = \{[\s\S]*?full: size\.dp999/);
+  assert.match(geometry, /export const radius = \{[\s\S]*?full: size\.dp999/);
   assert.match(tokens, /export const buttonTokens = \{\s*radius: radius\.full/);
   assert.match(button, /const metrics = buttonTokens\.sizes\[size\]/);
   assert.match(button, /borderRadius: buttonTokens\.radius,/);
