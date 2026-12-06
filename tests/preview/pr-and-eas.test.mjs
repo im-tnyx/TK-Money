@@ -5,7 +5,7 @@ import { PULL_TIMEOUTS, pullLatestPR, validatePR } from '../../scripts/codespace
 import { INSTALL_TIMEOUT_MS } from '../../scripts/codespaces/start-codespace-expo.mjs';
 import { requireProject, selectEasPreview } from '../../.github/scripts/eas/select-eas-preview.mjs';
 import { requireDedicatedPreviewCodespace } from '../../.github/scripts/codespaces/verify-pr-preview-codespace.mjs';
-import { affectedForPlatform, verifyPreviewSourceMap, verifySourceMap } from '../../.github/scripts/codespaces/verify-codespace-served-source.mjs';
+import { affectedForPlatform, sourceMapShape, verifyPreviewSourceMap, verifySourceMap } from '../../.github/scripts/codespaces/verify-codespace-served-source.mjs';
 import { verifyOtaBundle, verifyPreviewChannels } from '../../.github/scripts/eas/verify-eas-preview.mjs';
 import { requireImmutablePRChangedPaths } from '../../.github/scripts/codespaces/verify-pr-preview-pr-snapshot.mjs';
 
@@ -122,15 +122,13 @@ test('EAS selection is label-free and enforces Draft state before and after sour
   assert.throws(() => selectEasPreview('12', changedDraft, head, base, 'publish_draft_update'), /Draft PRs/);
 });
 
-test('live immutable selection still requires its label when EAS selection omits it', () => {
+test('both live and EAS immutable selection accept label-free owner snapshots', () => {
   const pr = fixture();
   const compare = { base_commit: { sha: base }, total_commits: 1, commits: [{ sha: head }],
     files: [{ filename: 'src/ui.ts', status: 'modified' }] };
-  assert.throws(() => requireImmutablePRChangedPaths(pr, compare, pr, head, base), /not eligible/);
-  assert.deepEqual(requireImmutablePRChangedPaths(pr, compare, pr, head, base,
-    { requirePreviewLabel: false }), ['src/ui.ts']);
+  assert.deepEqual(requireImmutablePRChangedPaths(pr, compare, pr, head, base), ['src/ui.ts']);
   assert.throws(() => requireImmutablePRChangedPaths(pr, compare,
-    { ...pr, head: { ...pr.head, sha: base } }, head, base, { requirePreviewLabel: false }), /not eligible/);
+    { ...pr, head: { ...pr.head, sha: base } }, head, base), /not eligible/);
 });
 
 test('automated preview requires dedicated name, immutable ID, display label, repository and owner', () => {
@@ -143,21 +141,21 @@ test('automated preview requires dedicated name, immutable ID, display label, re
 
 test('served source verification rejects stale content and requires affected-module evidence', () => {
   const tracked = new Map([['src/ui.ts', 'current']]);
-  assert.equal(verifySourceMap({ sources: ['src/ui.ts'], sourcesContent: ['current'] }, tracked, new Set(['src/ui.ts'])), 1);
-  assert.equal(verifySourceMap({ sources: ['src/ui.ts'], sourcesContent: ['current'] }, tracked, new Set(['src/lazy.ts'])), 0);
-  assert.throws(() => verifySourceMap({ sources: ['src/ui.ts'], sourcesContent: ['stale'] }, tracked, new Set()));
+  assert.equal(verifySourceMap({ version: 3, sources: ['src/ui.ts'], sourcesContent: ['current'] }, tracked, new Set(['src/ui.ts'])), 1);
+  assert.equal(verifySourceMap({ version: 3, sources: ['src/ui.ts'], sourcesContent: ['current'] }, tracked, new Set(['src/lazy.ts'])), 0);
+  assert.throws(() => verifySourceMap({ version: 3, sources: ['src/ui.ts'], sourcesContent: ['stale'] }, tracked, new Set()));
 });
 
 test('docs, assets and deletion-only previews verify current app source without inventing affected evidence', () => {
   const tracked = new Map([['src/ui.ts', 'current']]);
-  const map = { sources: ['src/ui.ts'], sourcesContent: ['current'] };
+  const map = { version: 3, sources: ['src/ui.ts'], sourcesContent: ['current'] };
   for (const affected of [[], ['assets/icon.png'], ['docs/preview.md'], ['tests/ui.test.ts'], ['src/deleted.ts']]) {
     assert.deepEqual(verifyPreviewSourceMap(map, tracked, new Set(affected)), { count: 1, affectedCount: 0 });
   }
   assert.deepEqual(verifyPreviewSourceMap(map, tracked, new Set(['src/ui.ts'])), { count: 1, affectedCount: 1 });
-  assert.throws(() => verifyPreviewSourceMap({ sources: [], sourcesContent: [] }, tracked, new Set()), /no verifiable/);
-  assert.throws(() => verifyPreviewSourceMap({ sources: ['src/ui.ts'], sourcesContent: ['stale'] }, tracked, new Set()), /does not match/);
-  assert.throws(() => verifyPreviewSourceMap({ sources: ['src/deleted.ts'], sourcesContent: ['old'] }, tracked,
+  assert.throws(() => verifyPreviewSourceMap({ version: 3, sources: [], sourcesContent: [] }, tracked, new Set()), /no verifiable/);
+  assert.throws(() => verifyPreviewSourceMap({ version: 3, sources: ['src/ui.ts'], sourcesContent: ['stale'] }, tracked, new Set()), /does not match/);
+  assert.throws(() => verifyPreviewSourceMap({ version: 3, sources: ['src/deleted.ts'], sourcesContent: ['old'] }, tracked,
     new Set(['src/deleted.ts'])), /outside selected/);
   const withChanged = new Map([...tracked, ['src/changed.ts', 'new']]);
   assert.throws(() => verifyPreviewSourceMap(map, withChanged, new Set(['src/changed.ts'])), /no affected/);
@@ -168,15 +166,15 @@ test('Android-only and iOS-only changes require affected evidence only on their 
     const other = platform === 'android' ? 'ios' : 'android';
     const path = `src/Foo.${platform}.tsx`;
     const tracked = new Map([['src/root.ts', 'root'], [path, 'current']]);
-    const sharedMap = { sources: ['src/root.ts'], sourcesContent: ['root'] };
+    const sharedMap = { version: 3, sources: ['src/root.ts'], sourcesContent: ['root'] };
     const affected = new Set([path]);
     assert.deepEqual(verifyPreviewSourceMap(sharedMap, tracked, affected, other), { count: 1, affectedCount: 0 });
     assert.throws(() => verifyPreviewSourceMap(sharedMap, tracked, affected, platform), /no affected/);
-    assert.deepEqual(verifyPreviewSourceMap({ sources: ['src/root.ts', path], sourcesContent: ['root', 'current'] },
+    assert.deepEqual(verifyPreviewSourceMap({ version: 3, sources: ['src/root.ts', path], sourcesContent: ['root', 'current'] },
       tracked, affected, platform), { count: 2, affectedCount: 1 });
-    assert.throws(() => verifyPreviewSourceMap({ sources: [path], sourcesContent: ['stale'] },
+    assert.throws(() => verifyPreviewSourceMap({ version: 3, sources: [path], sourcesContent: ['stale'] },
       tracked, affected, platform), /does not match/);
-    assert.throws(() => verifyPreviewSourceMap({ sources: ['src/root.ts'], sourcesContent: ['stale'] },
+    assert.throws(() => verifyPreviewSourceMap({ version: 3, sources: ['src/root.ts'], sourcesContent: ['stale'] },
       tracked, affected, other), /does not match/);
   }
 });
@@ -217,4 +215,60 @@ test('OTA metadata rejects a platform bundle outside the prepared export', async
     assert.throws(() => verifyOtaBundle(dir, 'android'), /Unsafe/);
     assert.throws(() => verifyOtaBundle(dir, 'all'));
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('indexed Metro maps verify every section, with globally unique current app modules', () => {
+  const tracked = new Map([['src/ui.ts', 'current'], ['src/other.ts', 'other']]);
+  const affected = new Set(['src/ui.ts']);
+  const flat = (path, content) => ({ version: 3, sources: [path], sourcesContent: [content] });
+  const indexed = (...maps) => ({ version: 3, sections: maps.map((map, line) => ({ offset: { line, column: 0 }, map })) });
+  const good = indexed(flat('/workspaces/TK-Money/src/ui.ts', 'current'),
+    indexed(flat('file:///workspaces/TK-Money/src/other.ts', 'other')));
+  assert.equal(sourceMapShape(good), 'INDEXED');
+  assert.deepEqual(verifyPreviewSourceMap(good, tracked, affected, 'android'), { count: 2, affectedCount: 1 });
+  assert.throws(() => verifyPreviewSourceMap(indexed(flat('src/ui.ts', 'stale')), tracked, affected), { code: 'MAP_SOURCE_MISMATCH' });
+  assert.throws(() => verifyPreviewSourceMap(indexed(flat('src/ui.ts', 'current'), flat('src/ui.ts', 'current')), tracked, affected), { code: 'MAP_SOURCE_DUPLICATE' });
+  assert.throws(() => verifyPreviewSourceMap(indexed(flat('src/deleted.ts', 'old')), tracked, affected), { code: 'MAP_SOURCE_UNTRACKED' });
+  assert.throws(() => verifyPreviewSourceMap(indexed(flat('src/other.ts', 'other')), tracked, affected), { code: 'MAP_NO_AFFECTED_MODULES' });
+  assert.throws(() => verifyPreviewSourceMap(indexed(flat('node_modules/pkg/src/main.ts', 'dependency')), tracked, affected), { code: 'MAP_NO_APP_MODULES' });
+});
+
+test('indexed map structure rejects ambiguous, external, malformed and overdeep sections', () => {
+  const tracked = new Map([['src/ui.ts', 'current']]);
+  const good = { version: 3, sources: ['src/ui.ts'], sourcesContent: ['current'] };
+  const section = (map, line = 0) => ({ offset: { line, column: 0 }, map });
+  const indexed = (...sections) => ({ version: 3, sections });
+  let nested = good;
+  for (let i = 0; i < 10; i++) nested = indexed(section(nested));
+  for (const bad of [
+    { ...good, sections: [section(good)] },
+    { version: 3, sections: [] },
+    indexed({ offset: { line: 0, column: 0 }, url: 'https://example.invalid/private' }),
+    indexed(section(good), section(good)),
+    indexed(section(good, -1)),
+    indexed(section({ ...good, version: 2 })),
+    { ...good, sourceRoot: 'https://example.invalid/' },
+    { ...good, sourcesContent: [] },
+    { error: 'synthetic-private-response' },
+    nested,
+  ]) {
+    assert.throws(() => verifyPreviewSourceMap(bad, tracked, new Set()), { code: 'MAP_INVALID' });
+  }
+  assert.equal(sourceMapShape({ error: 'synthetic' }), 'UNKNOWN');
+  assert.equal(sourceMapShape({ ...good, sections: [] }), 'AMBIGUOUS');
+});
+
+
+test('source verifier accepts only the explicitly supplied isolated checkout root', () => {
+  const tracked = new Map([['src/ui.ts', 'current']]);
+  const root = '/home/runner/work/TK-Money/TK-Money/source';
+  const flat = path => ({ version: 3, sources: [path], sourcesContent: ['current'] });
+  for (const path of [root + '/src/ui.ts', 'file://' + root + '/src/ui.ts']) {
+    assert.deepEqual(verifyPreviewSourceMap(flat(path), tracked, new Set(['src/ui.ts']), 'android', root),
+      { count: 1, affectedCount: 1 });
+  }
+  assert.throws(() => verifyPreviewSourceMap(flat('/workspaces/TK-Money/src/ui.ts'), tracked, new Set(), 'ios', root),
+    { code: 'MAP_NO_APP_MODULES' });
+  assert.throws(() => verifyPreviewSourceMap(flat(root + '/src/../ui.ts'), tracked, new Set(), 'ios', root),
+    { code: 'MAP_PATH_INVALID' });
 });

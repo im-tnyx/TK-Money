@@ -21,8 +21,7 @@ export function selectEasPreview(number, api, expectedHead, expectedBase, operat
   const current = api(`pulls/${number}`);
   validatePR(current, number);
   requireDraftState(current);
-  const paths = requireImmutablePRChangedPaths(pr, compare, current, head, pr.base.sha,
-    { requirePreviewLabel: false });
+  const paths = requireImmutablePRChangedPaths(pr, compare, current, head, pr.base.sha);
   if (!paths.length || !paths.every((p) => /^(?:(?:src|assets|tests|docs|\.ai)\/.+|README\.md|DESIGN\.md|CHANGELOG\.md)$/.test(p))) throw Error('EAS preview requires a source-only PR. Review tooling/native/config changes on main first.');
   return { head, base: pr.base.sha };
 }

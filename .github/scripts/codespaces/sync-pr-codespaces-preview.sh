@@ -10,9 +10,12 @@ readonly pr_number="${2:-}"
 readonly bundle_path="${3:-}"
 readonly expected_bundle_sha256="${4:-}"
 readonly mode="${5:-}"
+readonly base_sha="${6:-}"
+readonly merge_base="${7:-}"
 
 if [[ ! "$target_sha" =~ ^[0-9a-f]{40}$ || ! "$pr_number" =~ ^[1-9][0-9]*$ ||
       ! "$expected_bundle_sha256" =~ ^[0-9a-f]{64}$ ||
+      ! "$base_sha" =~ ^[0-9a-f]{40}$ || ! "$merge_base" =~ ^[0-9a-f]{40}$ ||
       ( -n "$mode" && "$mode" != '--manual' ) ]]; then
   echo "Refusing preview: exact SHA, numeric PR and trusted SHA-256 are required." >&2
   exit 1
@@ -90,12 +93,18 @@ trap 'rm -f -- "$bundle_path"; rmdir -- "$bundle_dir" 2>/dev/null || true' EXIT
 before_sha="$(git rev-parse HEAD)"
 echo "Importing selected PR #${pr_number} immutable commit ${target_sha} from trusted runner."
 git bundle verify "$bundle_path" >/dev/null
-git fetch --no-tags "$bundle_path" "refs/tk-preview/selected"
+git fetch --no-tags --no-recurse-submodules "$bundle_path" "refs/tk-preview/base"
+test "$(git rev-parse FETCH_HEAD^{commit})" = "$base_sha"
+git fetch --no-tags --no-recurse-submodules "$bundle_path" "refs/tk-preview/selected"
 fetched_sha="$(git rev-parse FETCH_HEAD^{commit})"
 if [[ "$fetched_sha" != "$target_sha" ]]; then
   echo "Refusing preview: fetched commit did not match GitHub's accepted SHA." >&2
   exit 1
 fi
+
+# Validate the imported approved base and head again, before the starter
+# can stop the healthy managed Metro or switch the checkout.
+run_trusted_source_scope "$base_sha" "$target_sha" "$merge_base"
 
 # Only the trusted streamed starter may mutate the checkout or managed Metro.
 # It rechecks FETCH_HEAD, HEAD, worktree and listener under its startup lock.
