@@ -5,7 +5,8 @@ export const CALENDAR_MONTHS = [
 ] as const;
 export type CalendarMonth = Readonly<{ year: number; month: number }>;
 export type CalendarDateParts = CalendarMonth & Readonly<{ day: number }>;
-export type CalendarDatePicker = CalendarMonth & Readonly<{ key: number }>;
+export type CalendarAccountGroup = 'loan' | 'investment';
+export type CalendarDatePicker = CalendarMonth & Readonly<{ key: number; group: CalendarAccountGroup }>;
 export type CalendarPart = 'month' | 'year';
 export type CalendarStep = -1 | 1;
 

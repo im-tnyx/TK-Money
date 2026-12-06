@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft PR #29 open; Loan preview test false positive repaired; exact-head CI pending |
+| Status | Draft PR #29 open; Loan repair CI passed at b324664; all six account preview forms implemented; Investment CI pending |
 | Active Task | [Account setup foundation](tasks/2026-12-06-account-setup-foundation.md) |
-| Next action | Validate the repaired Borrowed-only Loan regression test and prior account setup previews on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI and device checks before next account group; no financial persistence or merge authorization. |
+| Next action | Validate Investment and all six account setup previews on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI, integrated review and device checks before Manage Accounts scope; no financial persistence or merge authorization. |
 
 ## Currency delivery reconciliation
 

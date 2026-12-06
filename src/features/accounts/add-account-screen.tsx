@@ -9,6 +9,7 @@ import { BankPaymentModes } from './bank-payment-modes';
 import { AccountMoneyField, AccountNameField } from './account-form-fields';
 import { CreditCardFields } from './credit-card-fields';
 import { LoanFields } from './loan-fields';
+import { InvestmentFields } from './investment-fields';
 import type { useAddAccount } from './use-add-account';
 
 type AddAccountProps = ReturnType<typeof useAddAccount>;
@@ -22,7 +23,7 @@ function AccountFields({ name, openingAmount, currencySymbol, currencyCode, curr
   </>;
 }
 
-export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEditor, dayPicker, calendarPicker, bankModes, choices, reduceMotion, status, onRetry, onOpenPicker, onDismissSheet, onClose, saveAction, form, creditCardForm, loanForm }: AddAccountProps) {
+export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEditor, dayPicker, calendarPicker, bankModes, choices, reduceMotion, status, onRetry, onOpenPicker, onDismissSheet, onClose, saveAction, form, creditCardForm, loanForm, investmentForm }: AddAccountProps) {
   const { colors, fontStyle } = useAppTheme();
   return <View style={[styles.screen, { backgroundColor: colors.canvas }]}>
     <TopBar title="Add Account" onBack={onClose} backIcon="close" backAccessibilityLabel="Close Add Account" rightAction={saveAction} />
@@ -46,6 +47,7 @@ export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEdi
           {form && <AccountFields {...form} />}
           {creditCardForm && <CreditCardFields {...creditCardForm} />}
           {loanForm && <LoanFields {...loanForm} />}
+          {investmentForm && <InvestmentFields {...investmentForm} />}
           {bankModes && <BankPaymentModes {...bankModes} />}
         </ScrollView>
       </KeyboardAvoidingView>

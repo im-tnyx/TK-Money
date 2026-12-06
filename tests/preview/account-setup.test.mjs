@@ -53,7 +53,7 @@ test('Wallet uses the existing name/amount editor without Bank-specific fields, 
   const view = read('src/features/accounts/add-account-screen.tsx');
   const controller = read('src/features/accounts/use-add-account.ts');
   assert.match(session, /id: 'wallet', label: 'Wallet', detail: 'Digital wallets', enabled: true/);
-  assert.match(controller, /form: group !== null && group !== 'credit-card' && group !== 'loan' && balanceDraft && commonForm \?/);
+  assert.match(controller, /form: group !== null && group !== 'credit-card' && group !== 'loan' && group !== 'investment' && balanceDraft && commonForm \?/);
   assert.match(controller, /bankModes: group === 'bank' && draft \?/);
   assert.match(view, /\{form && <AccountFields \{\.\.\.form\} \/>\}/);
   assert.match(view, /<AccountNameField label="Account Name"/);
@@ -103,14 +103,37 @@ test('Loan is Borrowed only, uses shared money fields and the existing modal for
   assert.match(fields, /<AccountNameField label="Loan Name"/);
   assert.match(fields, /<AccountMoneyField label="Loan Amount"[^\n]*currencyChoices=\{currencyChoices\}/);
   assert.match(fields, /EMI Amount \(Optional\)/);
-  assert.match(fields, /accessibilityLabel="First EMI Date"/);
+  assert.match(fields, /<CalendarDateField label="First EMI Date"/);
   assert.match(fields, /expanded: moreDetailsOpen/);
   assert.match(fields, /\{moreDetailsOpen && <>/);
   assert.match(fields, /Processing Fees \(Optional\)/);
   assert.match(fields, /Interest Rate \(%\)/);
   assert.match(controller, /localCalendarToday\(new Date\(\)\)/);
-  assert.match(controller, /type: 'loan.date.close', key: activeLoanDatePicker\.key/);
+  assert.match(controller, /type: 'calendar.close', key: activeCalendarDatePicker\.key/);
   assert.match(sheet, /calendarPicker \? <CalendarDateChoices \{\.\.\.calendarPicker\} \/>/);
   assert.equal((sheet.match(/<Modal\b/g) ?? []).length, 1);
   assert.doesNotMatch(fields, /<Modal\b|AsyncStorage|expo-sqlite|fetch\(|Auto Pay|Payment From/);
+});
+
+test('Investment uses shared name, money and calendar controls, optional constrained tenure, and no financial writes', () => {
+  const session = read('src/features/accounts/account-setup-session.ts');
+  const view = read('src/features/accounts/add-account-screen.tsx');
+  const fields = read('src/features/accounts/investment-fields.tsx');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  const sheet = read('src/features/accounts/account-group-picker.tsx');
+  const calendar = read('src/features/accounts/calendar-date-choices.tsx');
+  assert.match(session, /id: 'investment', label: 'Investment', detail: 'Investment accounts', enabled: true/);
+  assert.match(view, /\{investmentForm && <InvestmentFields \{\.\.\.investmentForm\} \/>\}/);
+  assert.match(fields, /<AccountNameField label="Account Name"/);
+  assert.match(fields, /<AccountMoneyField label="Amount"/);
+  assert.match(fields, /<CalendarDateField label="Start Date"/);
+  assert.match(fields, /accessibilityLabel="Tenure \(Months\), optional"/);
+  assert.match(fields, /keyboardType="number-pad" maxLength=\{INVESTMENT_TENURE_MAX_LENGTH\}/);
+  assert.match(controller, /openCalendarDate\('investment'\)/);
+  assert.match(controller, /openCalendarDate\('loan'\)/);
+  assert.match(controller, /type: 'calendar.select', key: presentedCalendarDatePicker\.key, value: date/);
+  assert.match(calendar, /accessibilityLabel=\{label\} accessibilityValue=\{\{ text: value \}\}/);
+  assert.match(sheet, /calendarPicker \? <CalendarDateChoices \{\.\.\.calendarPicker\} \/>/);
+  assert.equal((sheet.match(/<Modal\b/g) ?? []).length, 1);
+  assert.doesNotMatch(fields, /<Modal\b|AsyncStorage|expo-sqlite|fetch\(|Investment Type|Provider|Funding|Maturity|Auto Pay|Payment From/);
 });

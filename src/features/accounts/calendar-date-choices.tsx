@@ -4,6 +4,24 @@ import { useAppTheme } from '../../shared/theme/theme-provider';
 import { typographyTokens } from '../../shared/theme/tokens';
 import type { useAddAccount } from './use-add-account';
 
+type CalendarDateFieldProps = { label: string; value: string; disabled: boolean; onOpen: () => void };
+
+export function CalendarDateField({ label, value, disabled, onOpen }: CalendarDateFieldProps) {
+  const { colors, fontStyle } = useAppTheme();
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: value }}
+    accessibilityState={{ disabled }} disabled={disabled} onPress={onOpen}
+    style={({ pressed }) => [styles.fieldRow, (pressed || disabled) && styles.muted]}>
+    <Svg accessible={false} width={20} height={20} viewBox="0 0 24 24">
+      <Path d="M3 5 H21 V21 H3 Z M7 3 V7 M17 3 V7 M3 10 H21" fill="none" stroke={colors.textSecondary} strokeWidth={1.7} strokeLinejoin="round" />
+    </Svg>
+    <Text style={[styles.fieldLabel, typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{label}</Text>
+    <Text style={[styles.fieldValue, typographyTokens.secondary, fontStyle('600'), { color: colors.textPrimary }]}>{value}</Text>
+    <Svg accessible={false} width={16} height={16} viewBox="0 0 20 20">
+      <Path d="M4 7 L10 13 L16 7" fill="none" stroke={colors.textSecondary} strokeWidth={2} />
+    </Svg>
+  </Pressable>;
+}
+
 type CalendarPicker = NonNullable<ReturnType<typeof useAddAccount>['calendarPicker']>;
 export function CalendarDateChoices({ navigation, choices }: CalendarPicker) {
   const { colors, fontStyle } = useAppTheme();
@@ -38,6 +56,9 @@ export function CalendarDateChoices({ navigation, choices }: CalendarPicker) {
 }
 
 const styles = StyleSheet.create({
+  fieldRow: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  fieldLabel: { flex: 1, flexShrink: 1 },
+  fieldValue: { flexShrink: 1, textAlign: 'right' },
   content: { gap: 8, paddingBottom: 8 },
   navigation: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   navigationLabel: { flex: 1, textAlign: 'center' },
