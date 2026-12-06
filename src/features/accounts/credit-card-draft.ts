@@ -12,17 +12,17 @@ export const CARD_MONTH_DAYS: readonly number[] = Array.from({ length: 31 }, (_,
 export type CreditCardDraft = Readonly<{
   name: string;
   currency: CurrencyCode;
-  outstanding: string;
+  availableLimit: string;
   creditLimit: string;
   billingDay: number;
   dueDay: number;
 }>;
 
 export function createCreditCardDraft(currency: CurrencyCode): CreditCardDraft {
-  return { name: '', currency, outstanding: '', creditLimit: '', billingDay: 1, dueDay: 15 };
+  return { name: '', currency, availableLimit: '', creditLimit: '', billingDay: 1, dueDay: 15 };
 }
 export function changeCreditCardCurrency(draft: CreditCardDraft, currency: CurrencyCode): CreditCardDraft {
-  return draft.currency === currency ? draft : { ...draft, currency, outstanding: '', creditLimit: '' };
+  return draft.currency === currency ? draft : { ...draft, currency, availableLimit: '', creditLimit: '' };
 }
 export function isCardDayField(value: unknown): value is CardDayField {
   return value === 'billingDay' || value === 'dueDay';

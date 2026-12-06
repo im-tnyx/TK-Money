@@ -39,7 +39,7 @@ export type AccountSetupAction =
   | { type: 'amount'; group: BalanceAccountGroup; currency: CurrencyCode; value: string }
   | { type: 'currency'; group: AccountGroup; value: CurrencyCode }
   | { type: 'mode'; action: BankModeAction }
-  | { type: 'card.money'; field: 'outstanding' | 'creditLimit'; currency: CurrencyCode; value: string }
+  | { type: 'card.money'; field: 'availableLimit' | 'creditLimit'; currency: CurrencyCode; value: string }
   | { type: 'card.day.open'; field: CardDayField }
   | { type: 'card.day.select'; key: number; value: number }
   | { type: 'card.day.close'; key: number }
@@ -178,7 +178,7 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
   }
   if (action.type === 'card.money') {
     const card = current.drafts['credit-card'];
-    if (current.group !== 'credit-card' || !card || card.currency !== action.currency || (action.field !== 'outstanding' && action.field !== 'creditLimit') || card[action.field] === action.value) return current;
+    if (current.group !== 'credit-card' || !card || card.currency !== action.currency || (action.field !== 'availableLimit' && action.field !== 'creditLimit') || card[action.field] === action.value) return current;
     return { ...current, drafts: { ...current.drafts, 'credit-card': { ...card, [action.field]: action.value } } };
   }
   if (action.type === 'loan.money' || action.type === 'loan.rate' || action.type === 'loan.details.toggle') {

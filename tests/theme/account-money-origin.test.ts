@@ -11,7 +11,7 @@ const edits: readonly { group: AccountGroup; actions: readonly MoneyEdit[] }[] =
   { group: 'bank', actions: [{ type: 'amount', group: 'bank', currency: 'INR', value: '102' }] },
   { group: 'wallet', actions: [{ type: 'amount', group: 'wallet', currency: 'INR', value: '103' }] },
   { group: 'credit-card', actions: [
-    { type: 'card.money', field: 'outstanding', currency: 'INR', value: '104' },
+    { type: 'card.money', field: 'availableLimit', currency: 'INR', value: '104' },
     { type: 'card.money', field: 'creditLimit', currency: 'INR', value: '105' },
   ] },
   { group: 'loan', actions: [

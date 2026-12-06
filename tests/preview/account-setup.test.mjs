@@ -62,7 +62,7 @@ test('Wallet uses the existing name/amount editor without Bank-specific fields, 
   assert.doesNotMatch(controller, /AsyncStorage|expo-sqlite|fetch\(|\bcommit\(/);
 });
 
-test('Credit Card fields use shared money controls, one day-picker modal and permanently disabled payment features', () => {
+test('Credit Card restores the reference card hierarchy, shared money controls, one day-picker modal and disabled payment placeholders', () => {
   const view = read('src/features/accounts/add-account-screen.tsx');
   const fields = read('src/features/accounts/credit-card-fields.tsx');
   const controls = read('src/features/accounts/account-form-fields.tsx');
@@ -71,9 +71,25 @@ test('Credit Card fields use shared money controls, one day-picker modal and per
   const sheet = read('src/features/accounts/account-group-picker.tsx');
   assert.match(session, /id: 'credit-card', label: 'Credit Card', detail: 'Credit card accounts', enabled: true/);
   assert.match(view, /\{creditCardForm && <CreditCardFields \{\.\.\.creditCardForm\} \/>\}/);
-  assert.match(fields, /<AccountNameField label="Card Name"/);
-  assert.match(fields, /<AccountMoneyField label="Opening Outstanding"[^\n]*\{\.\.\.currency\} \/>/);
-  assert.match(fields, /<AccountMoneyField label="Total Credit Limit"[^\n]*currencyChoices=\{currencyChoices\}/);
+  assert.match(fields, /<AccountNameField label="Name" referenceLayout/);
+  assert.match(fields, /<AccountMoneyField label="Current Available Limit" referenceLayout value=\{availableLimit\} onChange=\{onAvailableLimit\} \{\.\.\.currency\} \/>/);
+  assert.match(fields, /<AccountMoneyField label="Total Credit Limit" referenceLayout[^\n]*currencyChoices=\{currencyChoices\}/);
+  assert.match(fields, /<View style=\{styles\.referenceCard\}>\s*<SurfaceBackground \/>/);
+  assert.match(fields, /accessibilityValue=\{\{ text: value \+ ' of every month' \}\}/);
+  assert.match(fields, />of every month<\/Text>/);
+  assert.match(fields, /financialFontStyle\('600'\)/);
+  assert.match(controls, /referenceLayout = false/);
+  assert.match(controls, /referenceLayout && \[styles\.referenceAmount, financialFontStyle\('400'\)\]/);
+  assert.match(controls, /referenceLayout && choices/);
+  const name = fields.indexOf('label="Name"');
+  const available = fields.indexOf('label="Current Available Limit"');
+  const total = fields.indexOf('label="Total Credit Limit"');
+  const dates = fields.indexOf('{days.map');
+  const payment = fields.indexOf('accessibilityLabel="Payment From"');
+  assert.ok(name >= 0 && name < available && available < total && total < dates && dates < payment);
+  assert.doesNotMatch(fields, /Opening Outstanding|label="Card Name"/);
+  assert.match(controller, /availableLimit: cardDraft\.availableLimit/);
+  assert.match(controller, /field: 'availableLimit', currency: cardDraft\.currency/);
   assert.match(controls, /accessibilityLabel=\{label \+ ', ' \+ currencyCode\}/);
   assert.match(fields, /accessibilityLabel="Payment From"[^\n]*accessibilityState=\{\{ disabled: true \}\}/);
   assert.match(fields, /accessibilityState=\{\{ disabled: true, checked: false \}\} disabled value=\{false\}/);
@@ -143,7 +159,7 @@ test('All raw monetary callbacks carry the originating currency, and the amount 
   const fields = read('src/features/accounts/account-form-fields.tsx');
   assert.match(fields, /<TextInput key=\{currencyCode\} accessibilityLabel=\{label \+ ', ' \+ currencyCode\}/);
   assert.match(controller, /type: 'amount', group, currency: balanceDraft\.currency, value/);
-  for (const field of ['outstanding', 'creditLimit']) {
+  for (const field of ['availableLimit', 'creditLimit']) {
     assert.ok(controller.includes("type: 'card.money', field: '" + field + "', currency: cardDraft.currency, value"));
   }
   for (const field of ['principal', 'emiAmount', 'fees']) {

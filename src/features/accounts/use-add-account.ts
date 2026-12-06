@@ -245,9 +245,9 @@ export function useAddAccount() {
     } : null,
     creditCardForm: cardDraft && commonForm ? {
       ...commonForm,
-      outstanding: cardDraft.outstanding,
+      availableLimit: cardDraft.availableLimit,
       creditLimit: cardDraft.creditLimit,
-      onOutstanding: (value: string) => dispatch({ type: 'card.money', field: 'outstanding', currency: cardDraft.currency, value }),
+      onAvailableLimit: (value: string) => dispatch({ type: 'card.money', field: 'availableLimit', currency: cardDraft.currency, value }),
       onCreditLimit: (value: string) => dispatch({ type: 'card.money', field: 'creditLimit', currency: cardDraft.currency, value }),
       days: (['billingDay', 'dueDay'] as const).map((field) => ({
         field, label: CARD_DAY_LABELS[field], value: formatCardMonthDay(cardDraft[field]),

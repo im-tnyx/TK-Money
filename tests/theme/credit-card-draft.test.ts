@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultCurrencyPreferences, type CurrencyPreferences } from '../../src/shared/currency/currency-preference';
-import { createAccountSetupSession, reconcileAccountSetup, updateAccountSetup } from '../../src/features/accounts/account-setup-session';
+import { createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction } from '../../src/features/accounts/account-setup-session';
 import { CARD_MONTH_DAYS, formatCardMonthDay, isCardMonthDay } from '../../src/features/accounts/credit-card-draft';
 
 const prefs: CurrencyPreferences = { ...defaultCurrencyPreferences(), mainCode: 'USD', subCodes: ['INR', 'EUR'] };
@@ -9,13 +9,17 @@ const prefs: CurrencyPreferences = { ...defaultCurrencyPreferences(), mainCode: 
 test('Credit Card has independent name, two monetary inputs and day-only defaults', () => {
   let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group: 'credit-card' }, prefs);
   assert.deepEqual(state.drafts['credit-card'], {
-    name: '', currency: 'USD', outstanding: '', creditLimit: '', billingDay: 1, dueDay: 15,
+    name: '', currency: 'USD', availableLimit: '', creditLimit: '', billingDay: 1, dueDay: 15,
   });
   assert.equal(updateAccountSetup(state, { type: 'mode', action: { type: 'open' } }, prefs), state);
   assert.equal(updateAccountSetup(state, { type: 'amount', group: 'wallet', currency: 'USD', value: 'stale' }, prefs), state);
   state = updateAccountSetup(state, { type: 'name', group: 'credit-card', value: 'Everyday card' }, prefs);
-  state = updateAccountSetup(state, { type: 'card.money', field: 'outstanding', currency: 'USD', value: '50.20' }, prefs);
+  state = updateAccountSetup(state, { type: 'card.money', field: 'availableLimit', currency: 'USD', value: '50.20' }, prefs);
   state = updateAccountSetup(state, { type: 'card.money', field: 'creditLimit', currency: 'USD', value: '1200' }, prefs);
+  assert.equal(state.drafts['credit-card']?.availableLimit, '50.20');
+  assert.equal(state.drafts['credit-card']?.creditLimit, '1200');
+  const superseded = { type: 'card.money', field: 'outstanding', currency: 'USD', value: '999' } as unknown as AccountSetupAction;
+  assert.equal(updateAccountSetup(state, superseded, prefs), state);
   state = updateAccountSetup(state, { type: 'card.day.open', field: 'billingDay' }, prefs);
   state = updateAccountSetup(state, { type: 'card.day.select', key: state.cardDayPicker!.key, value: 31 }, prefs);
   const card = state.drafts['credit-card'];
@@ -33,15 +37,15 @@ test('Credit Card has independent name, two monetary inputs and day-only default
   assert.equal(state.drafts['credit-card'], card);
   state = updateAccountSetup(state, { type: 'currency', group: 'credit-card', value: 'EUR' }, prefs);
   assert.deepEqual(state.drafts['credit-card'], {
-    name: 'Everyday card', currency: 'EUR', outstanding: '', creditLimit: '', billingDay: 31, dueDay: 15,
+    name: 'Everyday card', currency: 'EUR', availableLimit: '', creditLimit: '', billingDay: 31, dueDay: 15,
   });
-  state = updateAccountSetup(state, { type: 'card.money', field: 'outstanding', currency: 'EUR', value: '17.10' }, prefs);
+  state = updateAccountSetup(state, { type: 'card.money', field: 'availableLimit', currency: 'EUR', value: '17.10' }, prefs);
   state = updateAccountSetup(state, { type: 'card.money', field: 'creditLimit', currency: 'EUR', value: '500' }, prefs);
   state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
   state = updateAccountSetup(state, { type: 'group.select', group: 'wallet' }, prefs);
   state = reconcileAccountSetup(state, { ...prefs, subCodes: ['INR'] });
   assert.deepEqual(state.drafts['credit-card'], {
-    name: 'Everyday card', currency: 'USD', outstanding: '', creditLimit: '', billingDay: 31, dueDay: 15,
+    name: 'Everyday card', currency: 'USD', availableLimit: '', creditLimit: '', billingDay: 31, dueDay: 15,
   });
   assert.equal(state.drafts.bank, bank);
   assert.equal(state.bankModes, modes);
