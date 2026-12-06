@@ -68,6 +68,11 @@ class SourceMoved extends Error {}
 class PublicFetchError extends Error {
   constructor() { super('ACTIVE_PUBLIC_FETCH_FAILED'); }
 }
+// Only prepareSource may create this denial before any managed Git import.
+// It permits verified checkpoint cleanup, not an automatic network retry.
+class PreImportSizeError extends Error {
+  constructor() { super('ACTIVE_FETCH_SIZE_DENIED'); }
+}
 const deny = code => { throw Error(code); };
 const positive = value => typeof value === 'string' && POSITIVE.test(value) && Number.isSafeInteger(Number(value));
 const validName = value => typeof value === 'string' && value.length <= 128 &&
@@ -215,9 +220,13 @@ export function prepareSource(session, selected, runGit = git) {
     if (run('rev-parse', 'refs/tk-preview/selected^{commit}').trim() !== selected.head ||
         run('rev-parse', 'refs/tk-preview/base^{commit}').trim() !== selected.base) throw new SourceMoved();
     const inventory = run('count-objects', '-v');
-    const size = /^size: ([0-9]+)$/m.exec(inventory);
-    const packed = /^size-pack: ([0-9]+)$/m.exec(inventory);
-    if (!size || !packed || Number(size[1]) + Number(packed[1]) > 131072) deny('ACTIVE_FETCH_SIZE_DENIED');
+    const counts = ['size', 'size-pack'].map(key => {
+      const rows = inventory.split('\n').filter(line => line.startsWith(key + ':'));
+      const match = rows.length === 1 && /^size(?:-pack)?: ([0-9]+)$/u.exec(rows[0]);
+      return match ? Number(match[1]) : NaN;
+    });
+    if (counts.some(value => !Number.isSafeInteger(value) || value < 0 || value > 131072) ||
+        counts[0] + counts[1] > 131072) throw new PreImportSizeError();
     // Only the local private repository is an allowed transport for import.
     if (runGit(ROOT, ['ls-remote', '--get-url', temp], { env }).trim() !== temp) deny('ACTIVE_IMPORT_REMOTE_DENIED');
     const importRef = (ref, expected) => {
@@ -465,11 +474,12 @@ export async function runSessionCycle(generation, identity, io, ops) {
       },
     });
   } catch (error) {
-    // A caught isolated fetch failure has not entered local Git import.
-    // A completed import also permits pre-sync cleanup, but only after
-    // re-verifying the original local checkout and managed Metro under flock.
+    // A typed isolated fetch failure or pre-import inventory denial has not
+    // entered local Git import. A completed import also permits pre-sync
+    // cleanup, but only after re-verifying the original local state under flock.
     // Unknown prepare/import or any entered sync failure retains the marker.
-    if (pending && !mutationEntered && (prepared || error instanceof PublicFetchError)) {
+    if (pending && !mutationEntered && (prepared || error instanceof PublicFetchError ||
+        error instanceof PreImportSizeError)) {
       await ops.requireLocal(session);
       io.finish(pending);
     }
