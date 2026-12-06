@@ -8,8 +8,8 @@
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner instructed reuse of Issue #7, approved root-cause audit and focused correction, then requested a durable .ai task before continuing |
 | Branch / base SHA | `fix/production-preview-runtime` / `bf6bdbfb53e29df9561b32593c30483e78e1c75e` |
-| Last implementation commit | Initial brief `783fe61410523508a44d057128c7c5f4ae1dae65`; this checkpoint accompanies the first focused implementation (read exact branch/PR HEAD before validating) |
-| PR | Focused draft to be opened for this implementation, linked non-closing to Issue #7; reconcile actual PR number and HEAD on handoff |
+| Last implementation commit | `b304bba0199b1c55e54b986bbeb835b4f491e8f3` (focused wiring and diagnostics); read current PR HEAD including this documentation handoff before testing |
+| PR | [Draft PR #24](https://github.com/im-tnyx/TK-Money/pull/24), target `main`; non-closing reference to Issue #7 |
 | Tracking Issue / Project item | [Issue #7](https://github.com/im-tnyx/TK-Money/issues/7) (canonical, open); no duplicate issue/card |
 | Project status / metadata | Actual Project #3 fields unavailable; Issue #7 records P0, Foundation, Task, v0.1.0 |
 | Project sync | PENDING_SYNC, 2026-12-06 UTC; intended Blocked until production blockers resolved; prior actual status cannot be verified; retain all other fields |
@@ -63,7 +63,7 @@ Both Live runs passed immutable source policy and dedicated API identity/start; 
 
 Initial checkpoint written by the implementation owner on 2026-12-06. Remote main and Currency branch verified immediately before work; no local worktree, authenticated Codespace shell, Expo dashboard or Project #3 mutation capability through this connector. Owner retains device/service access and protected merge decisions. Re-read actual branch/PR/Issue #7, verify exact current SHA and check evidence before resuming. Append concise checkpoint after each meaningful commit, test/review or blocker; record commit/CI links, open findings, decisions, intended/observed Project fields and one next action. Preserve this brief until terminal acceptance or explicitly authorized disposition; archive via repository rules afterward.
 
-Next action: verify the exact candidate tree, open a Draft PR linked non-closing to Issue #7, run ordinary PR CI and independently review the candidate. Confirm the SSH predicate using a trustworthy read-only diagnostic when the owner can exercise the same non-interactive context. Do not dispatch failed production operations again until a reviewed correction is on trusted main or an independently authorized diagnostic is needed.
+Next action: inspect fresh exact-head CI and independently review Draft PR #24; reconcile its current HEAD before relying on results. Confirm the SSH predicate using a trustworthy read-only diagnostic when the owner can exercise the same non-interactive context. Do not dispatch failed production operations again until a reviewed correction is on trusted main or an independently authorized diagnostic is needed.
 
 ## Implementation checkpoint 2 (2026-12-06)
 
@@ -71,3 +71,8 @@ Next action: verify the exact candidate tree, open a Draft PR linked non-closing
 - Split the SSH context predicate into fixed platform, requested name, ID, Codespaces environment, missing/mismatched provider name and workspace denial codes. A realpath error is normalized to a fixed workspace denial. No identity check removed, fabricated context, or broader credential fallback. Exact production SSH failure still unknown; diagnostics are not a claim of live recovery.
 - Extended the packed Linux controller fixture with missing/wrong environment, name and ID, excluded editing Codespace and aliased workspace denials before any state directory exists, then valid disarm. Added workflow structure and Bash entry-guard fixtures for missing, empty and synthetic nonempty token. Tests added, not yet run in repository CI. No local worktree or runner available in this GitHub-only session.
 - Updated existing runbook. All changes are within this brief's allowlist. No app/dependency/guard/ruleset/current-pointer change, production dispatch or merge authorization. Issue #7 stays open; Project sync remains PENDING_SYNC. Independent review deferred until exact candidate is available.
+
+
+## Draft handoff (2026-12-06)
+
+[PR #24](https://github.com/im-tnyx/TK-Money/pull/24) opened Draft at implementation commit `b304bba0199b1c55e54b986bbeb835b4f491e8f3` against `bf6bdbfb53e29df9561b32593c30483e78e1c75e`. Remote regular-file tree comparison verified exactly seven allowed changed paths and 173 unchanged other blobs versus the documentation checkpoint. The source commit has two changed workflow files subject to the existing protected integrity gate. The named secret mapping and context diagnostics are implementation only; actual CI results, formal review, exact SSH predicate, production token resolution, service acceptance and owner merge authorization remain pending. This documentation-only follow-up records the PR and must be included in the final exact-head review. Issue #7 remains open; no additional issue or card. Project #3 actual status unavailable, PENDING_SYNC; intended Blocked. Main and PR #22 unchanged at verified refs. Local worktree and authenticated service shell unavailable.
