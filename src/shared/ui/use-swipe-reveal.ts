@@ -90,12 +90,15 @@ export function useSwipeReveal({ open, disabled, onRevealStart, onRevealEnd }: S
 
   const direction = swipeDirection(rtl);
   const translation = useMemo(() => Animated.multiply(offset, direction), [offset, direction]);
-  const actionTranslation = useMemo(() => Animated.subtract(translation, direction * SWIPE_REVEAL.actionWidth), [translation, direction]);
+  // Move only the clipping window with the card edge. Counter-translate its contents
+  // so the Delete icon and label stay anchored to the trailing edge of the row.
+  const revealMaskTranslation = useMemo(() => Animated.subtract(translation, direction * SWIPE_REVEAL.actionWidth), [translation, direction]);
+  const actionAnchorTranslation = useMemo(() => Animated.multiply(revealMaskTranslation, -1), [revealMaskTranslation]);
   const actionScale = useMemo(() => offset.interpolate({
     inputRange: [0, SWIPE_REVEAL.actionWidth], outputRange: [0.55, 1], extrapolate: 'clamp',
   }), [offset]);
   const actionOpacity = useMemo(() => offset.interpolate({
     inputRange: [0, SWIPE_REVEAL.actionWidth], outputRange: [0, 1], extrapolate: 'clamp',
   }), [offset]);
-  return { panHandlers: responder.panHandlers, translation, actionTranslation, actionScale, actionOpacity };
+  return { panHandlers: responder.panHandlers, translation, revealMaskTranslation, actionAnchorTranslation, actionScale, actionOpacity };
 }
