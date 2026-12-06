@@ -251,7 +251,7 @@ test('compact bank Add and payment choices preserve access and single-row naviga
   assert.doesNotMatch(bank, /ScrollView/);
   assert.match(bank, /choices: \{ flexDirection: 'row', alignItems: 'stretch'/);
   assert.doesNotMatch(bank, /flexWrap:/);
-  assert.match(bank, /choiceTouch: \{ minHeight: accountFormTokens\.touchSize, minWidth: accountFormTokens\.touchSize, flex: 1/);
+  assert.match(bank, /choiceTouch: \{ minHeight: accountFormTokens\.touchSize, minWidth: accountFormTokens\.touchSize, flexBasis: 0, flexShrink: 1/);
   assert.match(nav, /tabBarItemStyle: styles\.item/);
   assert.match(nav, /numberOfLines=\{1\}\s*adjustsFontSizeToFit minimumFontScale=\{bottomNavigation\.labelMinimumFontScale\}/);
   assert.match(nav, /label: \{ includeFontPadding: false, width: '100%', textAlign: 'center', flexShrink: 1 \}/);
@@ -275,7 +275,7 @@ test('compact day grid, side-by-side month and year, and controlled swipe reuse 
   assert.match(controller, /origin\.key !== presentedCalendarDatePicker\.key \|\| origin\.year !== presentedCalendarDatePicker\.year \|\| origin\.month !== presentedCalendarDatePicker\.month/);
 });
 
-test('four compact payment tiles fit one row with full accessible labels and roomier editor spacing', () => {
+test('four compact payment pills use inline icons and fitted labels with roomier editor spacing', () => {
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
   assert.match(bank, /compactModeLabels = \{ debitCard: 'Debit Card', upi: 'UPI', cheque: 'Cheque', internetBanking: 'Net Banking' \}/);
@@ -283,5 +283,15 @@ test('four compact payment tiles fit one row with full accessible labels and roo
   assert.match(bank, /numberOfLines=\{1\} adjustsFontSizeToFit minimumFontScale=\{accountFormTokens\.paymentMode\.choiceLabelMinimumFontScale\}/);
   assert.match(bank, /editor: \{ gap: accountFormTokens\.paymentMode\.editorGap/);
   assert.match(tokens, /paymentMode: \{ editorGap: spacing\.lg, choiceGap: size\.dp4, choiceIconSize: size\.dp16/);
+  assert.doesNotMatch(bank, /ScrollView|flexWrap:/);
+});
+
+test('payment choices keep the icon beside its caption in a single non-scrolling row', () => {
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const tokens = read('src/shared/theme/tokens/components/account-form.ts');
+  assert.match(bank, /choicePill: \{ flexDirection: 'row', alignItems: 'center'/);
+  assert.match(bank, /choiceLabel: \{ flex: 1, minWidth: 0, textAlign: 'center'/);
+  assert.match(bank, /flexGrow: accountFormTokens\.paymentMode\.choiceFlex\[kind\]/);
+  assert.match(tokens, /choiceFlex: \{ debitCard: 1\.25, upi: 0\.75, cheque: 1, internetBanking: 1\.4 \}/);
   assert.doesNotMatch(bank, /ScrollView|flexWrap:/);
 });

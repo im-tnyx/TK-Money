@@ -67,7 +67,7 @@ export function BankModeEditor({ name, disabled, choices, onName }: ModeEditorPr
       {choices.map(({ kind, label, limit, selected, disabled: choiceDisabled, onSelect }) =>
         <Pressable key={kind} accessibilityRole="radio" accessibilityLabel={label + ', maximum ' + limit}
           accessibilityState={{ checked: selected, disabled: choiceDisabled }} disabled={choiceDisabled}
-          onPress={onSelect} style={({ pressed }) => [styles.choiceTouch, (pressed || choiceDisabled) && styles.muted]}>
+          onPress={onSelect} style={({ pressed }) => [styles.choiceTouch, { flexGrow: accountFormTokens.paymentMode.choiceFlex[kind] }, (pressed || choiceDisabled) && styles.muted]}>
           <View style={[styles.choicePill, { borderColor: selected ? colors.accent : colors.surfaceBorder }]}>
             <ModeIcon name={kind} size={accountFormTokens.paymentMode.choiceIconSize} color={selected ? colors.accent : colors.textPrimary} />
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={accountFormTokens.paymentMode.choiceLabelMinimumFontScale}
@@ -92,8 +92,8 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, gap: settingsRow.compactLabelGap },
   editor: { gap: accountFormTokens.paymentMode.editorGap },
   choices: { flexDirection: 'row', alignItems: 'stretch', gap: accountFormTokens.paymentMode.choiceGap },
-  choiceTouch: { minHeight: accountFormTokens.touchSize, minWidth: accountFormTokens.touchSize, flex: 1, justifyContent: 'center' },
-  choicePill: { alignItems: 'center', gap: accountFormTokens.paymentMode.choiceContentGap, minHeight: accountFormTokens.touchSize, borderRadius: buttonTokens.radius, borderWidth: 1, padding: accountFormTokens.paymentMode.choicePadding, justifyContent: 'center' },
-  choiceLabel: { width: '100%', textAlign: 'center', includeFontPadding: false },
+  choiceTouch: { minHeight: accountFormTokens.touchSize, minWidth: accountFormTokens.touchSize, flexBasis: 0, flexShrink: 1, justifyContent: 'center' },
+  choicePill: { flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.choiceContentGap, minHeight: accountFormTokens.touchSize, borderRadius: buttonTokens.radius, borderWidth: 1, padding: accountFormTokens.paymentMode.choicePadding, justifyContent: 'center' },
+  choiceLabel: { flex: 1, minWidth: 0, textAlign: 'center', includeFontPadding: false },
   muted: { opacity: selectionRowTokens.dimOpacity },
 });
