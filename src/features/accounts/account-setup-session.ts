@@ -1,5 +1,6 @@
 import type { CurrencyCode } from '../../shared/currency/currency-catalog';
 import type { CurrencyPreferences } from '../../shared/currency/currency-preference';
+import { createBankModeState, updateBankModes, type BankModeAction, type BankModeState } from './bank-payment-mode-draft';
 
 export const ACCOUNT_GROUPS = [
   { id: 'cash', label: 'Cash', detail: 'Cash on hand', enabled: true },
@@ -16,6 +17,7 @@ export type AccountSetupSession = Readonly<{
   pickerOpen: boolean;
   group: AccountGroup | null;
   drafts: Readonly<Partial<Record<AccountGroup, AccountDraft>>>;
+  bankModes: BankModeState;
 }>;
 
 export type AccountSetupAction =
@@ -23,10 +25,11 @@ export type AccountSetupAction =
   | { type: 'picker.close' }
   | { type: 'group.select'; group: string }
   | { type: 'name' | 'amount'; group: AccountGroup; value: string }
-  | { type: 'currency'; group: AccountGroup; value: CurrencyCode };
+  | { type: 'currency'; group: AccountGroup; value: CurrencyCode }
+  | { type: 'mode'; action: BankModeAction };
 
 export function createAccountSetupSession(): AccountSetupSession {
-  return { pickerOpen: true, group: null, drafts: {} };
+  return { pickerOpen: true, group: null, drafts: {}, bankModes: createBankModeState() };
 }
 
 export function accountCurrencies(preferences: CurrencyPreferences): readonly CurrencyCode[] {
@@ -52,9 +55,14 @@ export function reconcileAccountSetup(session: AccountSetupSession, preferences:
 
 export function updateAccountSetup(session: AccountSetupSession, action: AccountSetupAction, preferences: CurrencyPreferences | null): AccountSetupSession {
   const current = preferences ? reconcileAccountSetup(session, preferences) : session;
-  if (action.type === 'picker.open') return current.pickerOpen ? current : { ...current, pickerOpen: true };
+  if (action.type === 'picker.open') return current.pickerOpen || current.bankModes.editor ? current : { ...current, pickerOpen: true };
   if (action.type === 'picker.close') return current.pickerOpen ? { ...current, pickerOpen: false } : current;
-  if (!preferences) return current;
+  if (action.type === 'mode') {
+    if (current.group !== 'bank' || current.pickerOpen || (!preferences && action.action.type !== 'cancel')) return current;
+    const bankModes = updateBankModes(current.bankModes, action.action);
+    return bankModes === current.bankModes ? current : { ...current, bankModes };
+  }
+  if (!preferences || current.bankModes.editor) return current;
   if (action.type === 'group.select') {
     if (!current.pickerOpen || !supportedGroup(action.group)) return current;
     const group = action.group;

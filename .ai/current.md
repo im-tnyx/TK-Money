@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Account setup UI foundation in progress; Draft PR and validation pending |
+| Status | Draft PR #29 open; foundation CI passed at 54cf559; Bank mode slice validation pending |
 | Active Task | [Account setup foundation](tasks/2026-12-06-account-setup-foundation.md) |
-| Next action | Review the first Cash/Bank preview candidate on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI and device checks; no financial persistence or merge authorization. |
+| Next action | Review the Bank Linked Payment Modes preview on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI and device checks before next account group; no financial persistence or merge authorization. |
 
 ## Currency delivery reconciliation
 

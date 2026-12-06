@@ -4,7 +4,8 @@ import Svg, { Path } from 'react-native-svg';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { layout, typographyTokens } from '../../shared/theme/tokens';
 import { TopBar } from '../../shared/ui/top-bar';
-import { AccountGroupPicker } from './account-group-picker';
+import { AccountSetupSheet } from './account-group-picker';
+import { BankPaymentModes } from './bank-payment-modes';
 import type { useAddAccount } from './use-add-account';
 
 type AddAccountProps = ReturnType<typeof useAddAccount>;
@@ -36,7 +37,7 @@ function AccountFields({ name, openingAmount, currencySymbol, currencyCode, curr
   </>;
 }
 
-export function AddAccountScreen({ groupLabel, pickerOpen, choices, reduceMotion, status, onRetry, onOpenPicker, onDismissPicker, onClose, saveAction, form }: AddAccountProps) {
+export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEditor, bankModes, choices, reduceMotion, status, onRetry, onOpenPicker, onDismissSheet, onClose, saveAction, form }: AddAccountProps) {
   const { colors, fontStyle } = useAppTheme();
   return <View style={[styles.screen, { backgroundColor: colors.canvas }]}>
     <TopBar title="Add Account" onBack={onClose} backIcon="close" backAccessibilityLabel="Close Add Account" rightAction={saveAction} />
@@ -58,10 +59,11 @@ export function AddAccountScreen({ groupLabel, pickerOpen, choices, reduceMotion
             <Text style={[typographyTokens.button, fontStyle('600'), { color: colors.accent }]}>Retry</Text>
           </Pressable>}
           {form && <AccountFields {...form} />}
+          {bankModes && <BankPaymentModes {...bankModes} />}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
-    <AccountGroupPicker pickerOpen={pickerOpen} choices={choices} reduceMotion={reduceMotion} status={status} onRetry={onRetry} onDismissPicker={onDismissPicker} />
+    <AccountSetupSheet sheetVisible={sheetVisible} choices={choices} modeEditor={modeEditor} reduceMotion={reduceMotion} status={status} onRetry={onRetry} onDismissSheet={onDismissSheet} />
   </View>;
 }
 

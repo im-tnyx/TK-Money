@@ -17,7 +17,7 @@ const statefulCalls = new Set([
   'usePreventRemove', 'useRouter', 'useNavigation', 'useRef', 'setTimeout', 'setInterval', 'fetch',
 ]);
 const presentationalFiles = new Set([
-  'appearance-options.tsx', 'appearance-sheet.tsx', 'account-group-picker.tsx',
+  'appearance-options.tsx', 'appearance-sheet.tsx', 'account-group-picker.tsx', 'bank-payment-modes.tsx',
   'currency-ui.tsx', 'currency-display-settings.tsx', 'currency-option-sheet.tsx',
 ]);
 

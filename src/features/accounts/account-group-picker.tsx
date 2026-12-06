@@ -1,34 +1,37 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { layout, resolveSheetHorizontalPadding, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import type { useAddAccount } from './use-add-account';
+import { BankModeEditor } from './bank-payment-modes';
 
-type PickerProps = Pick<ReturnType<typeof useAddAccount>, 'pickerOpen' | 'choices' | 'reduceMotion' | 'status' | 'onRetry' | 'onDismissPicker'>;
+type PickerProps = Pick<ReturnType<typeof useAddAccount>, 'sheetVisible' | 'choices' | 'modeEditor' | 'reduceMotion' | 'status' | 'onRetry' | 'onDismissSheet'>;
 
-export function AccountGroupPicker({ pickerOpen, choices, reduceMotion, status, onRetry, onDismissPicker }: PickerProps) {
+export function AccountSetupSheet({ sheetVisible, choices, modeEditor, reduceMotion, status, onRetry, onDismissSheet }: PickerProps) {
   const { colors, resolvedSurfaceStyle, fontStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
   const glass = resolvedSurfaceStyle === 'glass';
-  return <Modal visible={pickerOpen} transparent animationType={reduceMotion ? 'none' : 'fade'}
-    onRequestClose={onDismissPicker} statusBarTranslucent navigationBarTranslucent>
-    <View style={[styles.overlay, { backgroundColor: glass ? colors.sheetBackdropLiquid : colors.sheetBackdropSolid }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close account group picker" onPress={onDismissPicker} style={StyleSheet.absoluteFill} />
-      <View accessibilityViewIsModal onAccessibilityEscape={onDismissPicker} style={[styles.sheet, {
+  const title = modeEditor?.title ?? 'Choose Account Group';
+  return <Modal visible={sheetVisible} transparent animationType={reduceMotion ? 'none' : 'fade'}
+    onRequestClose={onDismissSheet} statusBarTranslucent navigationBarTranslucent>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.overlay, { backgroundColor: glass ? colors.sheetBackdropLiquid : colors.sheetBackdropSolid }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={'Close ' + title} disabled={!sheetVisible} onPress={onDismissSheet} style={StyleSheet.absoluteFill} />
+      <View accessibilityViewIsModal onAccessibilityEscape={onDismissSheet} style={[styles.sheet, {
         backgroundColor: glass ? 'transparent' : colors.canvas, marginTop: insets.top + 16,
         ...resolveSheetHorizontalPadding(insets), paddingBottom: Math.max(20, insets.bottom),
       }]}>
         {glass && <SurfaceBackground variant="sheet" />}
         <View style={styles.header}>
-          <Text accessibilityRole="header" style={[styles.title, fontStyle('600'), { color: colors.textPrimary }]}>Choose Account Group</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Dismiss account group picker" onPress={onDismissPicker} style={styles.done}>
-            <Text style={[typographyTokens.button, fontStyle('600'), { color: colors.accent }]}>Done</Text>
+          <Text accessibilityRole="header" style={[styles.title, fontStyle('600'), { color: colors.textPrimary }]}>{title}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={modeEditor ? 'Cancel payment mode' : 'Dismiss account group picker'} disabled={!sheetVisible} onPress={onDismissSheet} style={styles.done}>
+            <Text style={[typographyTokens.button, fontStyle('600'), { color: colors.accent }]}>{modeEditor ? 'Cancel' : 'Done'}</Text>
           </Pressable>
         </View>
         <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+          {modeEditor ? <BankModeEditor {...modeEditor} /> : <>
           {status && <Text accessibilityLiveRegion="polite" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>{status}</Text>}
-          {onRetry && <Pressable accessibilityRole="button" onPress={onRetry} style={styles.done}>
+          {onRetry && <Pressable accessibilityRole="button" disabled={!sheetVisible} onPress={onRetry} style={styles.done}>
             <Text style={[typographyTokens.button, fontStyle('600'), { color: colors.accent }]}>Retry</Text>
           </Pressable>}
           {choices.map(({ id, label, detail, selected, disabled, unavailable, onSelect }) =>
@@ -44,9 +47,10 @@ export function AccountGroupPicker({ pickerOpen, choices, reduceMotion, status, 
                 {selected && <View style={[styles.dot, { backgroundColor: colors.accent }]} />}
               </View>
             </Pressable>)}
+          </>}
         </ScrollView>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   </Modal>;
 }
 

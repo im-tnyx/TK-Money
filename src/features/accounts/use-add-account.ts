@@ -5,6 +5,7 @@ import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { currencyInfo } from '../../shared/currency/currency-catalog';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
+import { BANK_MODE_TYPES, bankModeAvailability, type BankModeAction, type BankModeEditorDraft } from './bank-payment-mode-draft';
 import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction } from './account-setup-session';
 
 export function useAddAccount() {
@@ -15,6 +16,7 @@ export function useAddAccount() {
   const available = isReady && !hasReadError;
   const [session, setSession] = useState(createAccountSetupSession);
   const closing = useRef(false);
+  const [lastModeEditor, setLastModeEditor] = useState<BankModeEditorDraft | null>(null);
 
   // Persist the reconciled transient draft immediately, so re-adding a removed unit cannot restore stale amounts.
   const current = available ? reconcileAccountSetup(session, preferences) : session;
@@ -24,11 +26,23 @@ export function useAddAccount() {
     setSession((previous) => updateAccountSetup(previous, action, available ? preferences : null));
   }
 
+  const activeModeEditor = current.bankModes.editor;
+  // Keep the last sheet body visually stable during native dismissal, with all interactions disabled.
+  const presentedModeEditor = current.pickerOpen ? null : activeModeEditor ?? lastModeEditor;
+  if (presentedModeEditor !== lastModeEditor) setLastModeEditor(presentedModeEditor);
+  const sheetVisible = current.pickerOpen || activeModeEditor !== null;
+
+  function modeAction(action: BankModeAction) { dispatch({ type: 'mode', action }); }
   function dismissPicker() { dispatch({ type: 'picker.close' }); }
-  usePreventRemove(current.pickerOpen, dismissPicker);
+  function dismissSheet() {
+    Keyboard.dismiss();
+    if (activeModeEditor) modeAction({ type: 'cancel', key: activeModeEditor.key });
+    else dismissPicker();
+  }
+  usePreventRemove(sheetVisible, dismissSheet);
 
   function close() {
-    if (current.pickerOpen) { dismissPicker(); return; }
+    if (sheetVisible) { dismissSheet(); return; }
     if (closing.current) return;
     closing.current = true;
     Keyboard.dismiss();
@@ -45,15 +59,58 @@ export function useAddAccount() {
   const draft = group === null ? undefined : current.drafts[group];
   const codes = available ? accountCurrencies(preferences) : [];
   const status = hasReadError ? 'Currency settings unavailable.' : !isReady ? 'Loading currency settings…' : null;
+  const availability = bankModeAvailability(current.bankModes);
+  const modeControlsDisabled = !available || sheetVisible;
+  function openMode(id?: number) {
+    if (modeControlsDisabled || group !== 'bank' || (id === undefined && !availability.canAdd)) return;
+    Keyboard.dismiss(); tap(); modeAction({ type: 'open', id });
+  }
+  const editorEnabled = available && activeModeEditor !== null;
+  const modeEditor = presentedModeEditor ? {
+    title: presentedModeEditor.id === null ? 'Add Payment Mode' : 'Edit Payment Mode',
+    name: presentedModeEditor.name,
+    disabled: !editorEnabled,
+    canApply: editorEnabled && availability.canApply,
+    choices: BANK_MODE_TYPES.map(({ kind, label, limit }) => ({
+      kind, label, limit,
+      selected: kind === presentedModeEditor.kind,
+      disabled: !editorEnabled || !availability.availableTypes.includes(kind),
+      onSelect: () => {
+        if (editorEnabled && kind !== presentedModeEditor.kind && availability.availableTypes.includes(kind)) {
+          tap(); modeAction({ type: 'kind', key: presentedModeEditor.key, value: kind });
+        }
+      },
+    })),
+    onName: (value: string) => modeAction({ type: 'name', key: presentedModeEditor.key, value }),
+    onApply: () => {
+      if (!editorEnabled || !availability.canApply) return;
+      Keyboard.dismiss(); tap(); modeAction({ type: 'apply', key: presentedModeEditor.key });
+    },
+  } : null;
 
   return {
     groupLabel: ACCOUNT_GROUPS.find((choice) => choice.id === group)?.label ?? 'Choose Account Group',
     pickerOpen: current.pickerOpen,
+    sheetVisible,
+    modeEditor,
+    bankModes: group === 'bank' && draft ? {
+      canAdd: availability.canAdd && !modeControlsDisabled,
+      limitReached: !availability.canAdd,
+      disabled: modeControlsDisabled,
+      onAdd: () => openMode(),
+      rows: current.bankModes.items.map(({ id, name, kind }) => ({
+        id, name, kind, label: BANK_MODE_TYPES.find((choice) => choice.kind === kind)!.label,
+        onEdit: () => openMode(id),
+        onRemove: () => {
+          if (!modeControlsDisabled) { tap(); modeAction({ type: 'remove', id }); }
+        },
+      })),
+    } : null,
     reduceMotion,
     status,
     onRetry: hasReadError ? () => { void retryRead(); } : undefined,
-    onOpenPicker: () => { Keyboard.dismiss(); tap(); dispatch({ type: 'picker.open' }); },
-    onDismissPicker: dismissPicker,
+    onOpenPicker: () => { if (!sheetVisible) { Keyboard.dismiss(); tap(); dispatch({ type: 'picker.open' }); } },
+    onDismissSheet: dismissSheet,
     onClose: close,
     saveAction: { label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: true, onPress: () => {} },
     choices: ACCOUNT_GROUPS.map((choice) => ({
@@ -61,10 +118,10 @@ export function useAddAccount() {
       label: choice.label,
       detail: choice.detail,
       selected: choice.id === group,
-      disabled: !choice.enabled || !available,
+      disabled: !current.pickerOpen || !choice.enabled || !available,
       unavailable: !choice.enabled,
       onSelect: () => {
-        if (!choice.enabled || !available) return;
+        if (!current.pickerOpen || !choice.enabled || !available) return;
         tap();
         dispatch({ type: 'group.select', group: choice.id });
       },

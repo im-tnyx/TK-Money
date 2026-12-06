@@ -64,3 +64,32 @@ test('currency selection and removal clear raw amounts but preserve names and un
   assert.equal(updateAccountSetup(reconciled, { type: 'currency', group: 'bank', value: 'USD' }, mainOnly), reconciled);
   assert.equal(updateAccountSetup(reconciled, { type: 'amount', group: 'bank', value: 'stale' }, null), reconciled);
 });
+
+test('Bank mode state is isolated from Cash and modal actions, survives currency and group changes, and resets on editor exit', () => {
+  let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group: 'bank' }, prefs);
+  state = updateAccountSetup(state, { type: 'mode', action: { type: 'open' } }, prefs);
+  const key = state.bankModes.editor!.key;
+  assert.equal(updateAccountSetup(state, { type: 'picker.open' }, prefs), state);
+  assert.equal(updateAccountSetup(state, { type: 'name', group: 'bank', value: 'stale' }, prefs), state);
+  state = updateAccountSetup(state, { type: 'mode', action: { type: 'name', key, value: '  Daily card  ' } }, prefs);
+  state = updateAccountSetup(state, { type: 'mode', action: { type: 'apply', key } }, prefs);
+  assert.deepEqual(state.bankModes.items, [{ id: 1, name: 'Daily card', kind: 'debitCard' }]);
+  const modes = state.bankModes;
+  state = updateAccountSetup(state, { type: 'currency', group: 'bank', value: 'USD' }, prefs);
+  state = reconcileAccountSetup(state, defaultCurrencyPreferences());
+  assert.equal(state.bankModes, modes);
+  state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
+  assert.equal(updateAccountSetup(state, { type: 'mode', action: { type: 'open' } }, prefs), state);
+  state = updateAccountSetup(state, { type: 'group.select', group: 'cash' }, prefs);
+  assert.equal(updateAccountSetup(state, { type: 'mode', action: { type: 'remove', id: 1 } }, prefs), state);
+  state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
+  state = updateAccountSetup(state, { type: 'group.select', group: 'bank' }, prefs);
+  assert.equal(state.bankModes, modes);
+  state = updateAccountSetup(state, { type: 'mode', action: { type: 'open', id: 1 } }, prefs);
+  const secondKey = state.bankModes.editor!.key;
+  assert.equal(updateAccountSetup(state, { type: 'mode', action: { type: 'cancel', key } }, prefs), state);
+  state = updateAccountSetup(state, { type: 'mode', action: { type: 'cancel', key: secondKey } }, null);
+  assert.deepEqual(state.bankModes.items, modes.items);
+  assert.equal(state.bankModes.editor, null);
+  assert.deepEqual(createAccountSetupSession().bankModes.items, []);
+});

@@ -22,10 +22,28 @@ test('Account editor renders safe-area gutters, controlled picker, keyboard view
   assert.match(view, /<KeyboardAvoidingView/);
   assert.match(view, /rightAction=\{saveAction\}/);
   assert.match(controller, /icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: true/);
-  assert.match(controller, /usePreventRemove\(current\.pickerOpen, dismissPicker\)/);
+  assert.match(controller, /usePreventRemove\(sheetVisible, dismissSheet\)/);
   assert.match(picker, /resolveSheetHorizontalPadding\(insets\)/);
-  assert.match(picker, /visible=\{pickerOpen\}/);
-  assert.match(picker, /onRequestClose=\{onDismissPicker\}/);
+  assert.match(picker, /visible=\{sheetVisible\}/);
+  assert.match(picker, /onRequestClose=\{onDismissSheet\}/);
   assert.match(picker, /accessibilityState=\{\{ checked: selected, disabled \}\} disabled=\{disabled\}/);
   assert.doesNotMatch(controller, /AsyncStorage|expo-sqlite|fetch\(|\bcommit\(/);
+});
+
+test('Bank-only payment modes render in the existing editor and one controlled modal, with no persistence', () => {
+  const view = read('src/features/accounts/add-account-screen.tsx');
+  const picker = read('src/features/accounts/account-group-picker.tsx');
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  assert.match(view, /\{bankModes && <BankPaymentModes \{\.\.\.bankModes\} \/>\}/);
+  assert.match(controller, /bankModes: group === 'bank' && draft \?/);
+  assert.match(controller, /const sheetVisible = current\.pickerOpen \|\| activeModeEditor !== null/);
+  assert.match(controller, /modeAction\(\{ type: 'cancel', key: activeModeEditor\.key \}\)/);
+  assert.equal((picker.match(/<Modal\b/g) ?? []).length, 1);
+  assert.match(picker, /modeEditor \? <BankModeEditor \{\.\.\.modeEditor\} \/>/);
+  assert.match(picker, /onRequestClose=\{onDismissSheet\}/);
+  assert.match(bank, /accessibilityLabel="Apply Payment Mode" accessibilityState=\{\{ disabled: !canApply \}\}/);
+  assert.match(bank, /maxLength=\{BANK_MODE_NAME_MAX_LENGTH\}/);
+  assert.match(bank, /Do not enter card numbers, UPI IDs, PINs or credentials/);
+  assert.doesNotMatch(bank, /<Modal\b|AsyncStorage|expo-sqlite|fetch\(/);
 });
