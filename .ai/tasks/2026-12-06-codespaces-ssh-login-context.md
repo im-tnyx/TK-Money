@@ -44,3 +44,8 @@
 ## Handoff
 
 Publish task checkpoint before source. Keep Issue #7 open/Blocked; no duplicate Project card. Preserve PR #22 Draft and PR #25 source. Next: implement narrowly scoped candidate, verify exact-head CI and present blocking startup provenance and protected delivery findings for review.
+
+## Candidate implementation checkpoint
+
+- Implemented bounded runner and two live controller call-site replacements, reusing the unchanged diagnostic bounded transport/parser and existing active controller. A per-call completion nonce is appended to the original trusted stdin bytes to reject ordinary premature successful exits; it is not a security attestation. Additional direct Linux fixture and mocked transport/authorization/failure tests; no provider runtime claimed. Expected fresh CI and exact candidate SHA recorded on PR.
+- Startup provenance is a blocking review finding, not resolved by this code or test fixtures. No merge or production dispatch; source candidate for independent review. Local repository and direct Project access unavailable.

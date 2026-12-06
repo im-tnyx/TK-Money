@@ -159,8 +159,10 @@ test('trusted packed worker is built from infrastructure files and never starts 
   const workflow = createRequire(import.meta.url)('js-yaml').load(read('.github/workflows/expo-pr-preview.yml'));
   assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
   const live = workflow.jobs.codespaces_live.steps.map(step => step.run ?? '').join('\n');
-  assert.ok(live.indexOf(' - disarm ') < live.indexOf('codespace cp') && live.includes(' - disarm '));
-  assert.ok(live.indexOf('trusted-metro-source-probe.mjs"\n') < live.lastIndexOf(' - activate '));
+  const disarm = 'run-active-preview-login.mjs disarm';
+  const activate = 'run-active-preview-login.mjs activate';
+  assert.ok(live.includes(disarm) && live.indexOf(disarm) < live.indexOf('codespace cp'));
+  assert.ok(live.includes(activate) && live.indexOf('trusted-metro-source-probe.mjs"\n') < live.lastIndexOf(activate));
   assert.match(live, /build-active-preview-program\.mjs/);
   const stop = workflow.jobs.codespaces_stop;
   assert.doesNotMatch(JSON.stringify(stop), /codespace ssh|codespace cp|\/start/);
