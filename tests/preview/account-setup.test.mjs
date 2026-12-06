@@ -47,3 +47,17 @@ test('Bank-only payment modes render in the existing editor and one controlled m
   assert.match(bank, /Do not enter card numbers, UPI IDs, PINs or credentials/);
   assert.doesNotMatch(bank, /<Modal\b|AsyncStorage|expo-sqlite|fetch\(/);
 });
+
+test('Wallet uses the existing name/amount editor without Bank-specific fields, storage or provider selection', () => {
+  const session = read('src/features/accounts/account-setup-session.ts');
+  const view = read('src/features/accounts/add-account-screen.tsx');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  assert.match(session, /id: 'wallet', label: 'Wallet', detail: 'Digital wallets', enabled: true/);
+  assert.match(controller, /form: group !== null && draft \?/);
+  assert.match(controller, /bankModes: group === 'bank' && draft \?/);
+  assert.match(view, /\{form && <AccountFields \{\.\.\.form\} \/>\}/);
+  assert.match(view, /accessibilityLabel="Account Name"/);
+  assert.match(view, /accessibilityLabel=\{'Opening Amount, ' \+ currencyCode\}/);
+  assert.doesNotMatch(view, /Wallet Type|Wallet Provider|Link Bank/);
+  assert.doesNotMatch(controller, /AsyncStorage|expo-sqlite|fetch\(|\bcommit\(/);
+});

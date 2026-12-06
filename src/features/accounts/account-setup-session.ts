@@ -6,12 +6,12 @@ export const ACCOUNT_GROUPS = [
   { id: 'cash', label: 'Cash', detail: 'Cash on hand', enabled: true },
   { id: 'bank', label: 'Bank Account', detail: 'Bank balances', enabled: true },
   { id: 'credit-card', label: 'Credit Card', detail: 'Credit card accounts', enabled: false },
-  { id: 'wallet', label: 'Wallet', detail: 'Digital wallets', enabled: false },
+  { id: 'wallet', label: 'Wallet', detail: 'Digital wallets', enabled: true },
   { id: 'loan', label: 'Loan', detail: 'Borrowed or given loans', enabled: false },
   { id: 'investment', label: 'Investment', detail: 'Investment accounts', enabled: false },
 ] as const;
 
-export type AccountGroup = 'cash' | 'bank';
+export type AccountGroup = Extract<(typeof ACCOUNT_GROUPS)[number], { enabled: true }>['id'];
 export type AccountDraft = Readonly<{ name: string; openingAmount: string; currency: CurrencyCode }>;
 export type AccountSetupSession = Readonly<{
   pickerOpen: boolean;
@@ -44,7 +44,9 @@ function supportedGroup(group: string): group is AccountGroup {
 export function reconcileAccountSetup(session: AccountSetupSession, preferences: CurrencyPreferences): AccountSetupSession {
   const allowed = accountCurrencies(preferences);
   let drafts = session.drafts;
-  for (const group of ['cash', 'bank'] as const) {
+  for (const choice of ACCOUNT_GROUPS) {
+    if (!choice.enabled) continue;
+    const group = choice.id;
     const draft = drafts[group];
     if (draft && !allowed.includes(draft.currency)) {
       drafts = { ...drafts, [group]: { ...draft, currency: preferences.mainCode, openingAmount: '' } };

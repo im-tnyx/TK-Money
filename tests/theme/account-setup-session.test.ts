@@ -5,13 +5,13 @@ import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcile
 
 const prefs: CurrencyPreferences = { ...defaultCurrencyPreferences(), subCodes: ['USD', 'EUR', 'GBP'] };
 
-test('initial picker opens, only Cash and Bank are enabled, unavailable or stale selections do not alter session', () => {
+test('initial picker opens, Cash, Bank and Wallet are enabled, unavailable or stale selections do not alter session', () => {
   const initial = createAccountSetupSession();
   assert.equal(initial.pickerOpen, true);
   assert.equal(initial.group, null);
-  assert.deepEqual(ACCOUNT_GROUPS.filter((group) => group.enabled).map((group) => group.id), ['cash', 'bank']);
+  assert.deepEqual(ACCOUNT_GROUPS.filter((group) => group.enabled).map((group) => group.id), ['cash', 'bank', 'wallet']);
   assert.equal(ACCOUNT_GROUPS.length, 6);
-  for (const group of ['credit-card', 'wallet', 'loan', 'investment', 'unknown']) {
+  for (const group of ['credit-card', 'loan', 'investment', 'unknown']) {
     assert.equal(updateAccountSetup(initial, { type: 'group.select', group }, prefs), initial);
   }
   assert.equal(updateAccountSetup(initial, { type: 'group.select', group: 'cash' }, null), initial);
@@ -92,4 +92,50 @@ test('Bank mode state is isolated from Cash and modal actions, survives currency
   assert.deepEqual(state.bankModes.items, modes.items);
   assert.equal(state.bankModes.editor, null);
   assert.deepEqual(createAccountSetupSession().bankModes.items, []);
+});
+
+test('Wallet is an independent opening-balance draft using the configured Main currency', () => {
+  const settings: CurrencyPreferences = { ...defaultCurrencyPreferences(), mainCode: 'USD', subCodes: ['INR', 'EUR'] };
+  let state = createAccountSetupSession();
+  state = updateAccountSetup(state, { type: 'group.select', group: 'cash' }, settings);
+  state = updateAccountSetup(state, { type: 'name', group: 'cash', value: 'Cash draft' }, settings);
+  state = updateAccountSetup(state, { type: 'amount', group: 'cash', value: '12.50' }, settings);
+  const cash = state.drafts.cash;
+  state = updateAccountSetup(state, { type: 'picker.open' }, settings);
+  state = updateAccountSetup(state, { type: 'group.select', group: 'bank' }, settings);
+  state = updateAccountSetup(state, { type: 'amount', group: 'bank', value: '24.75' }, settings);
+  state = updateAccountSetup(state, { type: 'mode', action: { type: 'open' } }, settings);
+  const key = state.bankModes.editor!.key;
+  state = updateAccountSetup(state, { type: 'mode', action: { type: 'name', key, value: 'Daily card' } }, settings);
+  state = updateAccountSetup(state, { type: 'mode', action: { type: 'apply', key } }, settings);
+  const bank = state.drafts.bank;
+  const modes = state.bankModes;
+  state = updateAccountSetup(state, { type: 'picker.open' }, settings);
+  state = updateAccountSetup(state, { type: 'group.select', group: 'wallet' }, settings);
+  assert.deepEqual(state.drafts.wallet, { name: '', openingAmount: '', currency: 'USD' });
+  assert.equal(updateAccountSetup(state, { type: 'mode', action: { type: 'open' } }, settings), state);
+  assert.equal(updateAccountSetup(state, { type: 'mode', action: { type: 'remove', id: 1 } }, settings), state);
+  assert.equal(updateAccountSetup(state, { type: 'name', group: 'bank', value: 'stale' }, settings), state);
+  state = updateAccountSetup(state, { type: 'name', group: 'wallet', value: 'Travel wallet' }, settings);
+  state = updateAccountSetup(state, { type: 'amount', group: 'wallet', value: '39.90' }, settings);
+  assert.equal(updateAccountSetup(state, { type: 'currency', group: 'wallet', value: 'GBP' }, settings), state);
+  assert.equal(updateAccountSetup(state, { type: 'currency', group: 'wallet', value: 'USD' }, settings), state);
+  state = updateAccountSetup(state, { type: 'currency', group: 'wallet', value: 'EUR' }, settings);
+  assert.deepEqual(state.drafts.wallet, { name: 'Travel wallet', openingAmount: '', currency: 'EUR' });
+  state = updateAccountSetup(state, { type: 'amount', group: 'wallet', value: '10.20' }, settings);
+  const wallet = state.drafts.wallet;
+  state = updateAccountSetup(state, { type: 'picker.open' }, settings);
+  state = updateAccountSetup(state, { type: 'group.select', group: 'cash' }, settings);
+  assert.equal(state.drafts.wallet, wallet);
+  const withoutEUR = { ...settings, subCodes: ['INR'] as const };
+  state = reconcileAccountSetup(state, withoutEUR);
+  assert.deepEqual(state.drafts.wallet, { name: 'Travel wallet', openingAmount: '', currency: 'USD' });
+  assert.equal(state.drafts.cash, cash);
+  assert.equal(state.drafts.bank, bank);
+  assert.equal(state.bankModes, modes);
+  assert.equal(reconcileAccountSetup(state, settings), state);
+  state = updateAccountSetup(state, { type: 'picker.open' }, settings);
+  state = updateAccountSetup(state, { type: 'group.select', group: 'wallet' }, settings);
+  assert.deepEqual(state.drafts.wallet, { name: 'Travel wallet', openingAmount: '', currency: 'USD' });
+  assert.equal(createAccountSetupSession().drafts.wallet, undefined);
 });
