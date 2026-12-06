@@ -235,10 +235,21 @@ test('reusable publisher explicitly resolves only the named protected Environmen
   assert.deepEqual(Object.keys(caller.on), ['workflow_dispatch']);
   assert.deepEqual(caller.jobs.eas_preview.secrets, { EXPO_TOKEN: '${{ secrets.EXPO_TOKEN }}' });
   assert.equal(caller.jobs.eas_preview.environment, undefined);
-  assert.match(caller.jobs.eas_preview.if, /github.ref == 'refs\/heads\/main'/);
-  assert.match(caller.jobs.eas_preview.if, /github.actor == 'im-tnyx'/);
-  assert.match(caller.jobs.eas_preview.if, /github.triggering_actor == 'im-tnyx'/);
-  assert.match(caller.jobs.eas_preview.if, /github.run_attempt == '1'/);
+  assert.equal(caller.jobs.eas_preview.env, undefined);
+  // The caller-wide structure must contain no other reference to this secret.
+  // Check all current/future non-publisher jobs, not only their step env keys.
+  const { jobs: callerJobs, ...callerConfig } = caller;
+  assert.doesNotMatch(JSON.stringify(callerConfig), /EXPO_TOKEN/);
+  for (const [id, job] of Object.entries(callerJobs)) {
+    if (id === 'eas_preview') {
+      const { secrets, ...config } = job;
+      assert.deepEqual(secrets, { EXPO_TOKEN: '${{ secrets.EXPO_TOKEN }}' });
+      assert.doesNotMatch(JSON.stringify(config), /EXPO_TOKEN/);
+    } else {
+      assert.doesNotMatch(JSON.stringify(job), /EXPO_TOKEN/);
+      assert.equal(job.secrets, undefined);
+    }
+  }
   assert.deepEqual(Object.keys(worker.on), ['workflow_call']);
   assert.deepEqual(Object.keys(worker.on.workflow_call.secrets), ['EXPO_TOKEN']);
   assert.equal(worker.on.workflow_call.secrets.EXPO_TOKEN.required, true);
@@ -250,8 +261,89 @@ test('reusable publisher explicitly resolves only the named protected Environmen
     assert.equal(job.env?.EXPO_TOKEN, undefined);
     if (id !== 'publish') assert.equal(job.environment, undefined);
     for (const step of job.steps) {
-      if (step !== publication) assert.equal(step.env?.EXPO_TOKEN, undefined);
+      if (step !== publication) assert.doesNotMatch(JSON.stringify(step), /EXPO_TOKEN/);
     }
+  }
+});
+
+test('manual preview gates require complete conjunctions and reject unauthorized dispatch contexts', () => {
+  const { load } = createRequire(import.meta.url)('js-yaml');
+  const caller = load(readFileSync(new URL('../../.github/workflows/expo-pr-preview.yml', import.meta.url), 'utf8'));
+  const worker = load(readFileSync(new URL('../../.github/workflows/eas-preview.yml', import.meta.url), 'utf8'));
+  const owner = "github.actor == 'im-tnyx'";
+  const trigger = "github.triggering_actor == 'im-tnyx'";
+  const main = "github.ref == 'refs/heads/main'";
+  const first = "github.run_attempt == '1'";
+  const dispatch = "github.event_name == 'workflow_dispatch'";
+  const repo = "github.repository == 'im-tnyx/TK-Money'";
+  const live = "inputs.operation == 'codespaces_live'";
+  const stop = "inputs.operation == 'codespaces_stop'";
+  const eligible = "needs.codespaces_eligibility.result == 'success'";
+  const approved = "needs.codespaces_eligibility.outputs.approved == 'true'";
+  const eas = `contains(fromJSON('["publish_update","publish_draft_update","build_preview"]'), inputs.operation)`;
+  const expected = {
+    eas_preview: [dispatch, main, owner, trigger, first, eas],
+    codespaces_eligibility: [main, first, dispatch, live, owner, trigger],
+    codespaces_live: [main, first, dispatch, live, owner, trigger, eligible, approved],
+    codespaces_stop: [repo, main, dispatch, stop, owner, trigger, first],
+  };
+  assert.deepEqual(Object.keys(caller.jobs).sort(), Object.keys(expected).sort());
+  // Pin the complete conjunction, including operators. A presence-only regex
+  // would allow an accidental OR, a negation, or an extra permissive condition.
+  const clauses = expression => expression.trim().split(/\s*&&\s*/);
+  for (const [id, terms] of Object.entries(expected)) {
+    assert.deepEqual(clauses(caller.jobs[id].if), terms, id);
+  }
+  assert.deepEqual(clauses(worker.jobs.select.if), [repo, main, owner, trigger, first]);
+  // Interpret only the pinned predicates against synthetic contexts; this is
+  // a contract fixture, not an implementation of GitHub's expression engine.
+  const fixture = { actor: 'im-tnyx', triggeringActor: 'im-tnyx',
+    ref: 'refs/heads/main', attempt: '1', event: 'workflow_dispatch',
+    repository: 'im-tnyx/TK-Money', operation: 'publish_update',
+    eligibility: 'success', approved: 'true' };
+  const predicates = new Map([
+    [owner, c => c.actor === 'im-tnyx'],
+    [trigger, c => c.triggeringActor === 'im-tnyx'],
+    [main, c => c.ref === 'refs/heads/main'],
+    [first, c => c.attempt === '1'],
+    [dispatch, c => c.event === 'workflow_dispatch'],
+    [repo, c => c.repository === 'im-tnyx/TK-Money'],
+    [live, c => c.operation === 'codespaces_live'],
+    [stop, c => c.operation === 'codespaces_stop'],
+    [eligible, c => c.eligibility === 'success'],
+    [approved, c => c.approved === 'true'],
+    [eas, c => ['publish_update', 'publish_draft_update', 'build_preview'].includes(c.operation)],
+  ]);
+  const allows = (expression, context) => clauses(expression).every(term => {
+    assert.ok(predicates.has(term), 'Unexpected authorization predicate');
+    return predicates.get(term)(context);
+  });
+  const denyContexts = [
+    { actor: 'unauthorized-fixture' }, { triggeringActor: 'unauthorized-fixture' },
+    { ref: 'refs/heads/feature' }, { attempt: '2' },
+  ];
+  for (const [id, operations] of Object.entries({
+    eas_preview: ['publish_update', 'publish_draft_update', 'build_preview'],
+    codespaces_eligibility: ['codespaces_live'],
+    codespaces_live: ['codespaces_live'],
+    codespaces_stop: ['codespaces_stop'],
+  })) {
+    for (const operation of operations) {
+      const context = { ...fixture, operation };
+      const expression = caller.jobs[id].if;
+      assert.equal(allows(expression, context), true, id);
+      for (const override of [...denyContexts, { event: 'pull_request' }, { operation: 'invalid' }]) {
+        assert.equal(allows(expression, { ...context, ...override }), false, id);
+      }
+    }
+  }
+  const liveContext = { ...fixture, operation: 'codespaces_live' };
+  assert.equal(allows(caller.jobs.codespaces_live.if, { ...liveContext, eligibility: 'failure' }), false);
+  assert.equal(allows(caller.jobs.codespaces_live.if, { ...liveContext, approved: 'false' }), false);
+  assert.equal(allows(caller.jobs.codespaces_stop.if, { ...fixture, operation: 'codespaces_stop', repository: 'foreign/fixture' }), false);
+  assert.equal(allows(worker.jobs.select.if, fixture), true);
+  for (const override of [...denyContexts, { repository: 'foreign/fixture' }]) {
+    assert.equal(allows(worker.jobs.select.if, { ...fixture, ...override }), false);
   }
 });
 

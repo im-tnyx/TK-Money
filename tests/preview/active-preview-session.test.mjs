@@ -228,6 +228,19 @@ test('packed controller executes its full import graph and disarms under real Li
     const aliasedProgram = buildActivePreviewProgram(path =>
       readFileSync(new URL(path, root), 'utf8').replaceAll('/workspaces/TK-Money', alias));
     assertDenied(execute('fixture-preview', '42', context, aliasedProgram), 'ACTIVE_WORKSPACE_DENIED');
+    // Only the controller's root is absent. Its packed dependencies still load
+    // from the valid fixture so the realpath exception reaches assertContext.
+    const missing = join(dir, 'missing-workspace');
+    assert.equal(existsSync(missing), false);
+    const missingProgram = buildActivePreviewProgram(path =>
+      readFileSync(new URL(path, root), 'utf8').replaceAll('/workspaces/TK-Money',
+        path === '.github/scripts/codespaces/active-preview-session.mjs' ? missing : project));
+    assertDenied(execute('fixture-preview', '42', context, missingProgram), 'ACTIVE_WORKSPACE_DENIED');
+    assert.equal(existsSync(missing), false);
+    // Override the platform only in the isolated test child, before control().
+    // The genuine packed controller performs the unchanged platform predicate.
+    const unsupportedProgram = "Object.defineProperty(process, 'platform', { value: 'win32' });\n" + program;
+    assertDenied(execute('fixture-preview', '42', context, unsupportedProgram), 'ACTIVE_PLATFORM_DENIED');
     const result = execute('fixture-preview', '42', context);
     assert.equal(result.status, 0, 'trusted packed controller failed to load/disarm');
     assert.match(result.stdout, /ACTIVE_SESSION_DISARMED/);

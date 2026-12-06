@@ -2,17 +2,17 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Blocked for merge/production acceptance — exact prior-head CI passed; protected integrity denial, independent review and service evidence pending |
+| Status | Blocked for merge/production acceptance — owner-supplied separate technical review reconciled; P3 test hardening implemented, fresh CI/re-review and service evidence pending |
 | Objective | Restore verified dedicated Codespace live preview and Ready/Draft native OTA publication while retaining the existing trust boundaries |
 | Implementation owner | ChatGPT, GitHub-connected Cloud session; one writer for this infrastructure slice |
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner instructed reuse of Issue #7, approved root-cause audit and focused correction, then requested a durable .ai task before continuing |
 | Branch / base SHA | `fix/production-preview-runtime` / `bf6bdbfb53e29df9561b32593c30483e78e1c75e` |
-| Last implementation commit | `b304bba0199b1c55e54b986bbeb835b4f491e8f3` (focused wiring and diagnostics); read current PR HEAD including this documentation handoff before testing |
+| Last implementation commit | Wiring/diagnostics `b304bba0199b1c55e54b986bbeb835b4f491e8f3`; this checkpoint adds P3 regression hardening, read exact current PR HEAD before relying on CI |
 | PR | [Draft PR #24](https://github.com/im-tnyx/TK-Money/pull/24), target `main`; non-closing reference to Issue #7 |
 | Tracking Issue / Project item | [Issue #7](https://github.com/im-tnyx/TK-Money/issues/7) (canonical, open); no duplicate issue/card |
-| Project status / metadata | Actual Project #3 fields unavailable; Issue #7 records P0, Foundation, Task, v0.1.0 |
-| Project sync | PENDING_SYNC, 2026-12-06 UTC; intended Blocked until production blockers resolved; prior actual status cannot be verified; retain all other fields |
+| Project status / metadata | Issue #7 records board Status Blocked, canonical item present once; P0, Foundation, Task, v0.1.0. Direct board access unavailable in this connector |
+| Project sync | VERIFIED as recorded by owner-side board reconciliation in Issue #7 (2026-12-06); retain Blocked. No direct Project field read/write in this session; recheck if state changes |
 
 ## Required context
 
@@ -63,7 +63,7 @@ Both Live runs passed immutable source policy and dedicated API identity/start; 
 
 Initial checkpoint written by the implementation owner on 2026-12-06. Remote main and Currency branch verified immediately before work; no local worktree, authenticated Codespace shell, Expo dashboard or Project #3 mutation capability through this connector. Owner retains device/service access and protected merge decisions. Re-read actual branch/PR/Issue #7, verify exact current SHA and check evidence before resuming. Append concise checkpoint after each meaningful commit, test/review or blocker; record commit/CI links, open findings, decisions, intended/observed Project fields and one next action. Preserve this brief until terminal acceptance or explicitly authorized disposition; archive via repository rules afterward.
 
-Next action: verify fresh checks for the documentation checkpoint, obtain independent review of the exact current PR #24 head, and disposition the protected-workflow integrity gate with the owner. Where available, use a separately authorized read-only SSH diagnostic in the same non-interactive context to establish the actual denial. Do not dispatch failed production operations again until a reviewed correction is on trusted main or an independently authorized diagnostic is needed.
+Next action: verify fresh exact-head CI for both P3 test corrections, obtain separate technical re-review of the new exact HEAD and disposition the protected-workflow integrity gate with the owner. Where available, use a separately authorized read-only SSH diagnostic in the same non-interactive context to establish the actual denial. Do not dispatch failed production operations again until a reviewed correction is on trusted main or an independently authorized diagnostic is needed.
 
 ## Implementation checkpoint 2 (2026-12-06)
 
@@ -86,3 +86,17 @@ Tested PR head: `967cc92f9b42e83ed80b87a4c47439e1c7fb7437`; base: `bf6bdbfb53e29
 - [Required guard 47620219117](https://github.com/im-tnyx/TK-Money/actions/runs/47620219117): App 5032971 published exact-head Commit attribution guard success (145989684652) and Attribution guard integrity failure (145989689952). Runner confirmed current main ancestry and precisely two protected-path changes: `.github/workflows/eas-preview.yml` and `.github/workflows/expo-pr-preview.yml`. This is an enforced integrity blocker, not a regression-test failure. Rulesets 28285552 (active, no bypass actors; attribution required) and 28328823 (active, existing repository-role 5 pull-request-only bypass; integrity required) were read back unchanged. No exception or merge authorized or performed.
 - Self-review (implementation owner, not independent): reviewed all seven changed paths at the tested head against exact base. Named mapping and required declaration match [current GitHub reusable-workflow documentation](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow); the mapping requirement does not establish a nonempty token, so the final guard remains necessary. No broad inheritance, new credentials, route/protection or owner-dispatch changes. Context checks remain equivalent fail-closed predicates with fixed codes; the fixture covers invalid/absent context, name, ID, excluded editing Codespace and alias root before state mutation. Existing controller diagnostics do not recover the actual failing SSH condition. No new actionable defect identified in this focused self-review; no independent approval claimed. GitHub review and thread lists were empty at the tested head. Independent review: Pending / unavailable through the implementing session alone. Full local syntax/diff-check and authenticated service context were unavailable; CI evidence above is not service acceptance.
 - This documentation-only checkpoint records historical exact-head evidence and changes no implementation. It moves the PR HEAD; re-read the actual new SHA and fresh checks before any merge decision. Avoid repeatedly moving the head just to log CI: record subsequent exact-head CI/review evidence in the PR conversation linked to this checkpoint; update the brief again on a substantive change or final handoff. Issue #7 remains the canonical open blocker; Project #3 PENDING_SYNC, intended Blocked. Preserve PR #22, current pointer and main.
+
+## Review reconciliation and P3 correction checkpoint 4 (2026-12-06)
+
+The owner supplied a separate read-only security/architecture assessment of exact head `517b979402cb8bffe2750fef24a918aa50cd7105` and base `bf6bdbfb53e29df9561b32593c30483e78e1c75e` (seven files; P0:0, P1:3, P2:0, P3:2). Its account was the PR author's account; count it as owner-supplied separate technical review, not a formal independent GitHub approval. Current GitHub reviews/threads were empty. Prior exact-head CI evidence is [PR comment 7453363021](https://github.com/im-tnyx/TK-Money/pull/24#issuecomment-7453363021), 729/729 tests/fixtures, attribution success, integrity failure for precisely the two workflow files.
+
+| Finding | Disposition |
+| --- | --- |
+| P1-01 protected integrity | Open, required merge blocker. No integrity exception or merge authorization for this PR. |
+| P1-02 actual EAS Environment secret resolution | Open, production gate; proposed wiring considered technically appropriate, no new proven defect. Do not claim OTA success. |
+| P1-03 exact SSH predicate | Open, production gate; diagnostics are not repair. No spoofed identity or relaxed predicates. |
+| P3-01 workspace exception and unsupported platform coverage | Added packed-controller fixtures for a nonexistent controller root with valid dependency roots, and synthetic unsupported platform in isolated child. Verify fixed error, no session-state directory, no creation of missing root; valid Linux disarm still tested. Fresh CI pending. |
+| P3-02 secret isolation and authorization conjunction | Strengthened parsed caller and worker structure assertions for absence of EXPO_TOKEN references beyond named mapping and final publisher. Added exact conjunction contracts for all four caller jobs and worker select; synthetic positive/negative scenarios for actor, triggering actor, branch, rerun, event, operation, eligibility and repository where applicable. This is not the real GitHub expression engine. Fresh CI pending. |
+
+This correction changes only two existing test files and this brief. Production workflows/controller/runbook, credentials, protections, app code and dependencies unchanged. No new Issue, branch, PR or workflow dispatch. GitHub Issue #7 now records live board reconciliation VERIFIED, Blocked, unique canonical card; this connector did not independently inspect the board and did not mutate any Project field. Issue #21 and PR #22 remain separate. Earlier PENDING_SYNC observations are retained historically. Keep both P3 findings pending until fresh CI and separate re-review on new head; retain all three P1 blockers. No formal approval claimed.
