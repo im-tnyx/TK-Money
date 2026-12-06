@@ -1,0 +1,46 @@
+# Codespaces SSH login context recovery
+
+| Field | Value |
+| --- | --- |
+| Status | In progress; production Live Preview blocked pending reviewed correction |
+| Objective | Restore provider-established identity and local observer authentication for trusted SSH controller calls without weakening existing gates |
+| Implementation owner | ChatGPT, GitHub-connected session, sole writer for this slice |
+| Coordinating owner | Repository owner |
+| Approval evidence | Owner request 2026-12-06: go ready to review follow agent.md, after the approved narrow login-context plan |
+| Branch / base SHA | `fix/codespaces-ssh-login-context` / `acdfa77d974f0cf9126f1eb931db1072cb840eaf` |
+| Last implementation commit | Task checkpoint first; exact implementation HEAD recorded on PR |
+| PR | Separate PR, ready for review only after source and applicable CI evidence |
+| Tracking Issue / Project item | [Issue #7](https://github.com/im-tnyx/TK-Money/issues/7), existing canonical item |
+| Project status / metadata | Last owner-side verified Blocked, P0 Foundation Task v0.1.0; Issue #21 In Progress |
+| Project sync | PENDING_SYNC for direct live board read, 2026-12-06; keep Blocked and preserve all other fields, no duplicate or Project write |
+
+## Required context
+
+- [AGENTS.md](../../AGENTS.md), [Project guide](../../.github/PROJECTS.md), [review guide](../../.github/REVIEW_GUIDE.md), [attribution guard](../../docs/commit-attribution-guard.md), [preview runbook](../../docs/EXPO-PREVIEW.md).
+- [Prior diagnostic task](2026-12-06-codespaces-ssh-context.md) and [Issue #7](https://github.com/im-tnyx/TK-Money/issues/7) actual diagnostic and owner terminal evidence. Main pointer remains historical; do not overwrite shared pointer.
+- Trusted main `acdfa77d974f0cf9126f1eb931db1072cb840eaf`, owner-squashed PR #25: 744/744 main tests/fixtures, both platform exports and main Projects-card publication PASS. Preserve Currency Draft PR #22 at `c6e23bcdeed677726f89651e37f433050d63cbe4` (788/788 exact-head tests, both genuine App guards PASS).
+
+## Verified production and owner-side evidence
+
+- [Actual Actions diagnostic](https://github.com/im-tnyx/TK-Money/actions/runs/47633266620/job/146030470932) on exact trusted main: Linux and CODESPACES true, name and provider-local token absent, canonical workspace true. API identity and availability gates passed before/after the probe. Earlier run 47633166895 failed closed with SSH_DIAGNOSTIC_NOT_AVAILABLE.
+- Owner's Windows direct remote Node stdin command reproduced name mismatch and missing token. External interactive SSH confirmed SSH_CONNECTION, name and token present. The owner then used bash --login -s with a fixed boolean-only shell program and observed Linux, exact name, token presence and ghu_ format all true. This demonstrates a viable login context, not token authorization or trusted startup provenance.
+- Prior stat-only report found non-root-owned group/other-writable provider metadata. Owner reference flags show system and user startup files exist and provider-related references, but no complete initialization chain or reviewed file contents. Ordinary login startup runs profile code; the existing same-UID remote execution trust limitation is not an isolation boundary. Do not blindly trust metadata, inject expected name or copy credentials.
+
+## Scope and decisions
+
+- Allowed writes: this brief; .github/scripts/codespaces/run-active-preview-login.mjs; .github/workflows/expo-pr-preview.yml; tests/preview/active-preview-session.test.mjs; tests/preview/ssh-login-context.test.mjs; docs/EXPO-PREVIEW.md. All other paths read-only, including diagnostic runner/probe, existing active controller, Metro scripts, EAS workflow, devcontainer, dependencies, product and Currency files.
+- Candidate design: only two trusted active-controller SSH call sites use a fixed login-shell command. Preserve Node stdin program bytes, operation argument tuple, independent API dedicated-name/ID/owner/repository/label/Available verification, existing controller checks, worker token IPC and stripped child env. Validate the exact owner/repository/main/dispatch/first attempt and argument shape on the runner. Reuse bounded diagnostic transport and report parser. Use a read-only login context probe before each control call and require actual Linux/context/name match, provider-local token presence/format and workspace match. No manual identity/token fallback or credential forwarding. Redirect login stdin away from program stream; only fixed safe arguments. Do not emit raw profile/SSH output. Keep other Live steps, Stop, EAS, lifecycle and wake/queue policy unchanged.
+- **Blocking review prerequisite:** owner-side login-shell success does not establish trusted startup provenance. Before merge/production use, review the actual transitive system/user login initialization and provider data provenance, including the writable metadata concern; explicitly disposition residual same-UID trust and profile side effects. The candidate is for review, not approval to execute arbitrary unreviewed startup code on production. A failed probe or transport must stop before further source sync; no retry/fallback to a broader token. Do not claim atomic remote state or protection from malicious same-UID code. Existing login may execute code before the streamed probe; redaction cannot make that a trusted provenance check.
+- No new PAT, secret, Environment, permission change, direct profile sourcing, credential-file contents, environment dumps, rebuild, editing Codespace changes, shared pointer changes, branch rewrite, PR #22 merge or production dispatch. Owner authorization covers implementation/review only. Protected workflow change is expected to fail integrity; no exception authorized.
+
+## Validation and review
+
+- [ ] Exact-head tree and allowed path comparison; unchanged controller and other workflow steps.
+- [ ] Regression tests: exact command and safe arguments, login stdin delivery, positive/negative report and credential isolation, bounded/noisy transport, identity and availability denial, fixed success/error reporting, workflow placement and unchanged Stop/EAS.
+- [ ] Executable GitHub mobile and fixture CI plus exact-head genuine App 5032971 checks. Expected integrity denial solely for protected workflow. GitHub-only; local working tree, git diff --check and direct authenticated provider shell unavailable.
+- [ ] Independent security review and actual startup provenance disposition; no fabricated approval. Owner separately authorizes merge and any integrity-only PR exception, then verifies post-merge CI before separate production dispatch.
+- [ ] Actual Live, automatic refresh, Stop/no wake, Ready OTA and Android/iOS acceptance remain pending in Issue #7. Diagnostic or CI success is not production recovery.
+
+## Handoff
+
+Publish task checkpoint before source. Keep Issue #7 open/Blocked; no duplicate Project card. Preserve PR #22 Draft and PR #25 source. Next: implement narrowly scoped candidate, verify exact-head CI and present blocking startup provenance and protected delivery findings for review.
