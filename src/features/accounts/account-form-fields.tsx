@@ -35,7 +35,7 @@ export function AccountNameField({ label, value, disabled, onChange, referenceLa
 
 export function AccountMoneyField({ label, value, disabled, onChange, currencySymbol, currencyCode, moneyInputKey, currencyChoices = [], referenceLayout = false }: MoneyFieldProps) {
   const { colors, fontStyle } = useAppTheme();
-  const choices = currencyChoices.length > 0 && <CurrencySelector choices={currencyChoices} disabled={disabled} />;
+  const choices = currencyChoices.length > 0 ? <CurrencySelector choices={currencyChoices} disabled={disabled} /> : null;
   const symbol = <Text accessible={false} style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary },
     referenceLayout && [styles.referenceSymbol, fontStyle('600')]]}>{currencySymbol}</Text>;
   return <View style={[styles.field, referenceLayout && styles.referenceField]}>
@@ -43,11 +43,13 @@ export function AccountMoneyField({ label, value, disabled, onChange, currencySy
       referenceLayout && styles.referenceLabel]}>{label}</Text>
     <View style={referenceLayout ? styles.referenceRow : styles.amountRow}>
       {referenceLayout ? <View accessible={false} style={styles.referenceIcon}>{symbol}</View> : symbol}
-      <InputField key={moneyInputKey} accessibilityLabel={label + ', ' + currencyCode} disabled={disabled}
-        value={value} onChangeText={onChange} placeholder="0" keyboardType="decimal-pad"
-        textRole={referenceLayout ? 'display-amount' : 'amount'} grow />
+      <View style={[styles.amountInput, currencyChoices.length > 0 && styles.amountInputWithChoices]}>
+        <InputField key={moneyInputKey} accessibilityLabel={label + ', ' + currencyCode} disabled={disabled}
+          value={value} onChangeText={onChange} placeholder="0" keyboardType="decimal-pad"
+          textRole={referenceLayout ? 'display-amount' : 'amount'} grow />
+      </View>
+      {choices}
     </View>
-    {choices && <View style={referenceLayout ? styles.referenceCurrency : undefined}>{choices}</View>}
   </View>;
 }
 
@@ -59,5 +61,6 @@ const styles = StyleSheet.create({
   referenceIcon: { width: accountReferenceField.iconSize, alignItems: 'center', justifyContent: 'center' },
   referenceLabel: { marginStart: accountReferenceField.labelInset },
   referenceSymbol: { fontSize: accountReferenceField.amountSize, fontWeight: '600', textAlign: 'center' },
-  referenceCurrency: { marginStart: accountReferenceField.labelInset },
+  amountInput: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
+  amountInputWithChoices: { minWidth: accountFormTokens.amountInputMinWidth },
 });

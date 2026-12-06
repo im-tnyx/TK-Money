@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { size, opacity } from '../../src/shared/theme/primitives';
 import { palette, accentPalette } from '../../src/shared/theme/palette';
-import { themeColors, resolveThemeColors, spacing, radius, layout, resolveSheetHorizontalPadding, buttonTokens, inputTokens, sheetTokens, surfaceShape, cardTokens, topBar, bottomNavigation, settingsRow, selectionRowTokens, swipeAction, typographyTokens } from '../../src/shared/theme/tokens';
+import { themeColors, resolveThemeColors, spacing, radius, layout, resolveSheetHorizontalPadding, buttonTokens, inputTokens, sheetTokens, accountFormTokens, currencySelectorTokens, surfaceShape, cardTokens, topBar, bottomNavigation, settingsRow, selectionRowTokens, swipeAction, typographyTokens } from '../../src/shared/theme/tokens';
 import * as physical from '../../src/shared/theme/tokens/primitive/values';
 import * as foundationPalette from '../../src/shared/theme/tokens/foundation/palette';
 import * as geometry from '../../src/shared/theme/tokens/foundation/geometry';
@@ -11,6 +11,7 @@ import * as semantic from '../../src/shared/theme/tokens/semantic/colors';
 import * as button from '../../src/shared/theme/tokens/components/button';
 import * as input from '../../src/shared/theme/tokens/components/input';
 import * as sheet from '../../src/shared/theme/tokens/components/sheet';
+import * as accountForm from '../../src/shared/theme/tokens/components/account-form';
 import * as surface from '../../src/shared/theme/tokens/components/surface';
 import * as navigation from '../../src/shared/theme/tokens/components/navigation';
 import * as settings from '../../src/shared/theme/tokens/components/settings';
@@ -30,6 +31,8 @@ test('public theme entry points expose the same canonical declarations', () => {
   assert.equal(buttonTokens, button.buttonTokens);
   assert.equal(inputTokens, input.inputTokens);
   assert.equal(sheetTokens, sheet.sheetTokens);
+  assert.equal(accountFormTokens, accountForm.accountFormTokens);
+  assert.equal(currencySelectorTokens, accountForm.currencySelectorTokens);
   assert.equal(surfaceShape, surface.surfaceShape);
   assert.equal(cardTokens, surface.cardTokens);
   assert.equal(topBar, navigation.topBar);
@@ -92,4 +95,12 @@ test('existing component and typography metrics retain their exact values', () =
   assert.deepEqual(typographyTokens.screenTitle('android'), { fontSize: 20, fontWeight: '500' });
   assert.deepEqual(typographyTokens.navigationLabel, { fontSize: 11, lineHeight: 14, fontWeight: '200' });
   assert.deepEqual(typographyTokens.navigationLabelActive, { fontSize: 11, lineHeight: 14, fontWeight: '300' });
+});
+
+test('inline account currency choices preserve the amount editing width and circular touch geometry', () => {
+  assert.equal(accountFormTokens.amountInputMinWidth, size.dp88);
+  assert.equal(currencySelectorTokens.touchSize, size.dp44);
+  assert.equal(currencySelectorTokens.iconSize, size.dp36);
+  assert.equal(currencySelectorTokens.radius, radius.full);
+  assert.equal(currencySelectorTokens.gap, spacing.sm);
 });

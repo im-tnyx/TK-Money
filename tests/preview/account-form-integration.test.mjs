@@ -3,17 +3,24 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 const read = (path) => readFileSync(path, 'utf8');
 
-test('account currency selector has circular token-owned icons, visible ISO identity and separate wrapping layout', () => {
+test('account currency selector has circular token-owned icons, visible ISO identity and trailing scrollable layout', () => {
   const selector = read('src/shared/ui/currency-selector.tsx');
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
   const fields = read('src/features/accounts/account-form-fields.tsx');
   assert.match(tokens, /radius: radius\.full/);
   assert.match(selector, /width: currencySelectorTokens\.iconSize, height: currencySelectorTokens\.iconSize/);
   assert.match(selector, /borderRadius: currencySelectorTokens\.radius/);
-  assert.match(selector, /flexWrap: 'wrap'/);
+  assert.match(selector, /<ScrollView horizontal keyboardShouldPersistTaps="handled" nestedScrollEnabled/);
+  assert.match(selector, /viewport: \{ flexGrow: 0, flexShrink: 1, minWidth: currencySelectorTokens\.touchSize \}/);
+  assert.match(selector, /choices\.length \* currencySelectorTokens\.touchSize/);
+  assert.match(selector, /justifyContent: 'flex-end'/);
+  assert.doesNotMatch(selector, /flexWrap:/);
+  assert.match(fields, /<View style=\{referenceLayout \? styles\.referenceRow : styles\.amountRow\}>[\s\S]*?<InputField key=\{moneyInputKey\}[\s\S]*?grow \/>\s*<\/View>\s*\{choices\}\s*<\/View>/);
+  assert.match(fields, /amountInputWithChoices: \{ minWidth: accountFormTokens\.amountInputMinWidth \}/);
+  assert.match(tokens, /amountInputMinWidth: size\.dp88/);
   assert.match(selector, />\{code\}<\/Text>/);
   assert.match(selector, /accessibilityState=\{\{ checked: selected, disabled \}\}/);
-  assert.doesNotMatch(fields, /maxWidth: '56%'|currencyChoice:|<ScrollView/);
+  assert.doesNotMatch(fields, /maxWidth: '56%'|currencyChoice:|referenceCurrency|<ScrollView/);
 });
 
 test('flat Credit Card, filled sheet actions and Bank action primitives', () => {

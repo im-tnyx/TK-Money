@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft PR #29 open; A1 and owner-requested account UI/keyboard corrections committed; previous integrated HEAD dcfdd5d passed CI; owner-reported keyboard action gap correction candidate requires fresh CI and native acceptance |
+| Status | Draft PR #29 open; A1 and owner-requested account UI/keyboard corrections committed; keyboard-gap commit 30e6b71 mobile and fixture CI passed; owner-requested trailing currency selector correction candidate requires fresh exact-head checks and native acceptance |
 | Active Task | [Account setup foundation](tasks/2026-12-06-account-setup-foundation.md) |
-| Next action | Verify exact-head CI and required attribution App checks for PR #29; device-check round currency icons with ISO codes, nonempty reset confirmation/cancel, stale currency and form generation guards, flat Credit Card, filled sheet footer actions with 16dp horizontal gutters and a single 16dp keyboard-open bottom gutter, iPhone rounded keyboard corner underlay, Android resize, safe-area spacing, shared Button/DisclosureIndicator/DateChoiceGrid and large-text/RTL layout. Preserve 46dp InputField minimum, 24dp outline radius, 0.5dp stroke, zero default padding and disabled financial Save. Issue #28 remains open, Project #3 PENDING_SYNC; no finance persistence or merge authorization. |
+| Next action | Verify exact-head CI and required attribution App checks for PR #29; device-check round currency icons with ISO codes on the amount row's trailing side (horizontal scroll on narrow layouts), nonempty reset confirmation/cancel, stale currency and form generation guards, flat Credit Card, filled sheet footer actions with 16dp horizontal gutters and a single 16dp keyboard-open bottom gutter, iPhone rounded keyboard corner underlay, Android resize, safe-area spacing, shared Button/DisclosureIndicator/DateChoiceGrid and large-text/RTL layout. Preserve 46dp InputField minimum, 24dp outline radius, 0.5dp stroke, zero default padding and disabled financial Save. Issue #28 remains open, Project #3 PENDING_SYNC; no finance persistence or merge authorization. |
 
 ## Currency delivery reconciliation
 
