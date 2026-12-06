@@ -46,3 +46,8 @@
 ## Handoff
 
 Write this task checkpoint first. Implement and open one scoped Draft PR on the existing approved new branch. Record exact implementation SHA and CI/review evidence without needless head movement. Next action after draft: exact-head CI and security/architecture review; no merge or production dispatch. Keep Issue #7 open/Blocked and PR #22 unchanged.
+
+## Implementation checkpoint (2026-12-06)
+
+- Task-only commit `cf7e845674525aa98b6d8de1595102d4a0f3ffdd` verified before source implementation. Separate workflow, trusted runner, streamed probe and eight focused deterministic tests added. The runner validates the existing dedicated API identity before and after SSH; no explicit wake, source selection, Metro or observer mutation. Probe uses only environment booleans, canonical root comparison and fixed lstat observations; does not open metadata or system/profile contents. Existing live/EAS/stop workflows and active controller unchanged. Strict output schema and fixed errors suppress raw transport output in Actions logs.
+- New protected workflow is expected to fail the integrity gate until separately authorized owner disposition. No integrity exception, merge, production dispatch or identity fallback authorized. Fresh GitHub CI and independent review pending. Exact implementation SHA will be recorded in the Draft PR after verified publication. No local Git working tree or authenticated remote shell available. Project read remains PENDING_SYNC; preserve canonical Issue #7 Blocked.
