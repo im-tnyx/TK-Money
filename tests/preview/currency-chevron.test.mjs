@@ -28,8 +28,8 @@ test('Both currency detail screens use the shared active dropdown state and rese
   assert.match(controller, /function dismiss\(\) \{\s*if \(!pending\.current && !isSaving\) \{ setActiveSheet\(null\); setError\(null\); \}/);
   assert.match(controller, /if \(saved\) \{\s*setActiveSheet\(null\)/);
   assert.match(controller, /return \(\) => \{ focused\.current = false; setActiveSheet\(null\); setError\(null\); \}/);
-  assert.match(sheet, /onRequestClose=\{onDismiss\}/);
-  assert.match(sheet, /onPress=\{onPressDismiss\}/);
+  assert.match(sheet, /onDismiss=\{onDismiss\} onPressDismiss=\{onPressDismiss\}/);
+  assert.match(sheet, /dismissDisabled=\{interactionDisabled\}/);
 });
 
 test('Currency preview and display settings have no redundant visible caption or heading', () => {
@@ -93,8 +93,12 @@ test('Currency sheets use immediate onPress activation and retain a visibility-c
   assert.match(sheet, /const onDismiss = visible \? sheet\?\.onDismiss : undefined/);
   assert.match(sheet, /const onPressDismiss = visible \? sheet\?\.onPressDismiss : undefined/);
   assert.doesNotMatch(sheet, /if \(!sheet\) return null/);
-  assert.match(sheet, /<Modal visible=\{visible\} transparent animationType=\{reduceMotion \? 'none' : 'fade'\} onRequestClose=\{onDismiss\}/);
-  assert.equal((sheet.match(/disabled=\{interactionDisabled\}/g) ?? []).length, 3);
+  assert.match(sheet, /<BottomSheet visible=\{visible\} contentMounted=\{sheet !== null\} title=\{title\}/);
+  assert.match(sheet, /dismissDisabled=\{interactionDisabled\} onDismiss=\{onDismiss\} onPressDismiss=\{onPressDismiss\}/);
+  const shell = readFileSync(path.join(process.cwd(), 'src/shared/ui/bottom-sheet.tsx'), 'utf8');
+  assert.match(shell, /<Modal visible=\{visible\} transparent animationType=\{reduceMotion \? 'none' : 'fade'\}\s*onRequestClose=\{requestDismiss\}/);
+  assert.equal((sheet.match(/disabled=\{interactionDisabled\}/g) ?? []).length, 1);
+  assert.match(shell, /const blocked = isSheetDismissBlocked\(visible, dismissDisabled\)/);
 });
 
 test('Only currency screens opt into the larger Android elastic drag capture distance', () => {

@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+
+const read = (file) => readFileSync(path.join(process.cwd(), file), 'utf8');
+
+test('BottomSheet owns native Modal, theme material, safe area and keyboard/scroll composition', () => {
+  const shell = read('src/shared/ui/bottom-sheet.tsx');
+  const policy = read('src/shared/ui/bottom-sheet-policy.ts');
+  assert.equal((shell.match(/<Modal\b/g) ?? []).length, 1);
+  assert.match(shell, /<Modal visible=\{visible\} transparent animationType=\{reduceMotion \? 'none' : 'fade'\}\s*onRequestClose=\{requestDismiss\} statusBarTranslucent navigationBarTranslucent/);
+  assert.match(shell, /contentMounted = true/);
+  assert.match(shell, /\{contentMounted && \(keyboardAvoiding/);
+  assert.match(shell, /<KeyboardAvoidingView behavior=\{Platform\.OS === 'ios' \? 'padding' : undefined\}/);
+  assert.match(shell, /<ScrollView bounces=\{false\} keyboardShouldPersistTaps=\{keyboardAvoiding \? 'handled' : undefined\}/);
+  assert.match(shell, /backgroundColor: glass \? colors\.sheetBackdropLiquid : colors\.sheetBackdropSolid/);
+  assert.match(shell, /backgroundColor: glass \? 'transparent' : colors\.canvas, \.\.\.resolveBottomSheetInsets\(insets\)/);
+  assert.match(shell, /\{glass && <SurfaceBackground variant="sheet" \/>\}/);
+  assert.match(shell, /maxHeight: sheetTokens\.maxHeight, borderTopLeftRadius: sheetTokens\.radius, borderTopRightRadius: sheetTokens\.radius/);
+  assert.match(policy, /resolveSheetHorizontalPadding\(insets\)/);
+  assert.match(shell, /<Text accessibilityRole="header"/);
+  assert.doesNotMatch(shell, /useState\(|useEffect\(|useRouter|useHapticFeedback|AsyncStorage|PanResponder|BlurView/);
+});
+
+test('all dismissal routes are controlled, disabled while hidden or saving, and preserve callback ownership', () => {
+  const shell = read('src/shared/ui/bottom-sheet.tsx');
+  assert.match(shell, /const blocked = isSheetDismissBlocked\(visible, dismissDisabled\)/);
+  assert.match(shell, /const requestDismiss = \(\) => dispatchSheetDismissal\(visible, dismissDisabled, onDismiss\)/);
+  assert.match(shell, /const pressDismiss = \(\) => dispatchSheetDismissal\(visible, dismissDisabled, onPressDismiss \?\? onDismiss\)/);
+  assert.match(shell, /accessibilityViewIsModal onAccessibilityEscape=\{requestDismiss\}/);
+  assert.match(shell, /accessibilityLabel=\{backdropLabel\}\s*accessibilityState=\{\{ disabled: blocked \}\} disabled=\{blocked\} onPress=\{pressDismiss\}/);
+  assert.equal((shell.match(/disabled=\{blocked\} onPress=\{pressDismiss\}/g) ?? []).length, 3);
+  assert.match(shell, /actionPresentation === 'ghost'/);
+});
+
+test('each existing feature retains one controlled shared sheet and its content-specific options', () => {
+  const account = read('src/features/accounts/account-group-picker.tsx');
+  const custom = read('src/features/accounts/custom-group-sheet.tsx');
+  const currency = read('src/features/currency/currency-option-sheet.tsx');
+  const appearance = read('src/features/settings/appearance-sheet.tsx');
+  for (const view of [account, custom, currency, appearance]) {
+    assert.match(view, /import \{ BottomSheet \} from '\.\.\/\.\.\/shared\/ui\/bottom-sheet'/);
+    assert.equal((view.match(/<BottomSheet\b/g) ?? []).length, 1);
+    assert.doesNotMatch(view, /<Modal\b|<ScrollView\b|<KeyboardAvoidingView\b|useSafeAreaInsets|resolveSheetHorizontalPadding/);
+  }
+  assert.match(account, /<BottomSheet visible=\{sheetVisible\}/);
+  assert.match(account, /onDismiss=\{onDismissSheet\} reduceMotion=\{reduceMotion\} keyboardAvoiding/);
+  assert.match(account, /headerGap="compact" actionPresentation="center"/);
+  assert.match(account, /modeEditor \? <BankModeEditor \{\.\.\.modeEditor\} \/> : dayPicker \? <CardDayChoices \{\.\.\.dayPicker\} \/> : calendarPicker \? <CalendarDateChoices \{\.\.\.calendarPicker\} \/>/);
+  assert.match(custom, /visible=\{sheet !== null\} contentMounted=\{sheet !== null\}/);
+  assert.match(custom, /dismissDisabled=\{disabled\} onDismiss=\{sheet\?\.onDismiss\}/);
+  assert.match(custom, /keyboardAvoiding headerGap="compact" contentGap="roomy" actionPresentation="ghost"/);
+  assert.match(custom, /<InputField key=\{sheet\.key\}/);
+  assert.match(currency, /visible=\{visible\} contentMounted=\{sheet !== null\}/);
+  assert.match(currency, /dismissDisabled=\{interactionDisabled\} onDismiss=\{onDismiss\} onPressDismiss=\{onPressDismiss\}/);
+  assert.match(currency, /accessibilityRole=\{confirmation \? 'button' : 'radio'\}/);
+  assert.match(appearance, /visible=\{group !== null\}/);
+  assert.match(appearance, /dismissDisabled=\{isSaving\} onDismiss=\{onDismiss\} onPressDismiss=\{onPressDismiss\}/);
+  assert.match(appearance, /contentGap="none" actionPresentation="right-text"/);
+  assert.match(appearance, /\{group && <AppearanceOptionsContainer key=\{group\} group=\{group\} \/>\}/);
+});

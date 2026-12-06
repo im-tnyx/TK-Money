@@ -23,9 +23,12 @@ test('Account editor renders safe-area gutters, controlled picker, keyboard view
   assert.match(view, /rightAction=\{saveAction\}/);
   assert.match(controller, /icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: true/);
   assert.match(controller, /usePreventRemove\(sheetVisible, dismissSheet\)/);
-  assert.match(picker, /resolveSheetHorizontalPadding\(insets\)/);
+  const shell = read('src/shared/ui/bottom-sheet.tsx');
+  const policy = read('src/shared/ui/bottom-sheet-policy.ts');
+  assert.match(shell, /resolveBottomSheetInsets\(insets\)/);
+  assert.match(policy, /resolveSheetHorizontalPadding\(insets\)/);
   assert.match(picker, /visible=\{sheetVisible\}/);
-  assert.match(picker, /onRequestClose=\{onDismissSheet\}/);
+  assert.match(picker, /onDismiss=\{onDismissSheet\}/);
   assert.match(picker, /accessibilityState=\{\{ checked: selected, disabled \}\} disabled=\{disabled\}/);
   assert.doesNotMatch(controller, /AsyncStorage|expo-sqlite|fetch\(|\bcommit\(/);
 });
@@ -39,9 +42,9 @@ test('Bank-only payment modes render in the existing editor and one controlled m
   assert.match(controller, /bankModes: group === 'bank' && draft \?/);
   assert.match(controller, /const sheetVisible = current\.pickerOpen \|\| activeModeEditor !== null \|\| activeCardDayPicker !== null/);
   assert.match(controller, /modeAction\(\{ type: 'cancel', key: activeModeEditor\.key \}\)/);
-  assert.equal((picker.match(/<Modal\b/g) ?? []).length, 1);
+  assert.equal((picker.match(/<BottomSheet\b/g) ?? []).length, 1);
   assert.match(picker, /modeEditor \? <BankModeEditor \{\.\.\.modeEditor\} \/>/);
-  assert.match(picker, /onRequestClose=\{onDismissSheet\}/);
+  assert.match(picker, /onDismiss=\{onDismissSheet\}/);
   assert.match(bank, /accessibilityLabel="Apply Payment Mode" accessibilityState=\{\{ disabled: !canApply \}\}/);
   assert.match(bank, /maxLength=\{BANK_MODE_NAME_MAX_LENGTH\}/);
   assert.match(bank, /Do not enter card numbers, UPI IDs, PINs or credentials/);
@@ -96,7 +99,7 @@ test('Credit Card restores the reference card hierarchy, shared money controls, 
   assert.match(controller, /CARD_MONTH_DAYS\.map/);
   assert.match(controller, /type: 'card.day.close', key: activeCardDayPicker\.key/);
   assert.match(sheet, /dayPicker \? <CardDayChoices \{\.\.\.dayPicker\} \/>/);
-  assert.equal((sheet.match(/<Modal\b/g) ?? []).length, 1);
+  assert.equal((sheet.match(/<BottomSheet\b/g) ?? []).length, 1);
   assert.doesNotMatch(fields, /<Modal\b|AsyncStorage|expo-sqlite|fetch\(/);
 });
 
@@ -127,7 +130,7 @@ test('Loan is Borrowed only, uses shared money fields and the existing modal for
   assert.match(controller, /localCalendarToday\(new Date\(\)\)/);
   assert.match(controller, /type: 'calendar.close', key: activeCalendarDatePicker\.key/);
   assert.match(sheet, /calendarPicker \? <CalendarDateChoices \{\.\.\.calendarPicker\} \/>/);
-  assert.equal((sheet.match(/<Modal\b/g) ?? []).length, 1);
+  assert.equal((sheet.match(/<BottomSheet\b/g) ?? []).length, 1);
   assert.doesNotMatch(fields, /<Modal\b|AsyncStorage|expo-sqlite|fetch\(|Auto Pay|Payment From/);
 });
 
@@ -150,7 +153,7 @@ test('Investment uses shared name, money and calendar controls, optional constra
   assert.match(controller, /type: 'calendar.select', key: presentedCalendarDatePicker\.key, value: date/);
   assert.match(calendar, /accessibilityLabel=\{label\} accessibilityValue=\{\{ text: value \}\}/);
   assert.match(sheet, /calendarPicker \? <CalendarDateChoices \{\.\.\.calendarPicker\} \/>/);
-  assert.equal((sheet.match(/<Modal\b/g) ?? []).length, 1);
+  assert.equal((sheet.match(/<BottomSheet\b/g) ?? []).length, 1);
   assert.doesNotMatch(fields, /<Modal\b|AsyncStorage|expo-sqlite|fetch\(|Investment Type|Provider|Funding|Maturity|Auto Pay|Payment From/);
 });
 

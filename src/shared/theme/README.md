@@ -10,7 +10,7 @@ Adapt the proven Tio-World ownership model to TK Money's React Native design sys
 tokens/primitive/values.ts
   -> tokens/foundation/{palette,geometry}.ts
   -> tokens/semantic/colors.ts and tokens/typography/{scales,roles}.ts
-  -> tokens/components/{button,input,surface,navigation,settings}.ts
+  -> tokens/components/{button,input,surface,navigation,settings,sheet}.ts
   -> shared UI
   -> feature screens
 ```
@@ -32,7 +32,7 @@ tokens/primitive/values.ts
 | `layout.cardHorizontalPadding` | 16 dp | Internal card/selection-row padding and matching separators |
 | `topBar.sidePadding` | 16 dp | Aliases the screen role; aligns the Back circle with screen content |
 
-More and App settings use the shared SettingsScaffold, which applies the screen role after the SafeAreaView handles the left/right insets. Appearance sheets use `resolveSheetHorizontalPadding(insets)` to add the sheet gutter to each horizontal safe-area inset (16 dp on a device with zero horizontal insets). Card padding is an internal inset, not another screen gutter. Retain the local 4 dp section-heading inset, existing vertical spacing and shape/border tokens. Do not apply screen padding to the root navigator, full-width surfaces or bars. Center-only splash/home and empty tabs have no edge-aligned content; future Transactions, Stats, Account and other content screens must use the shared screen role. Explicit full-bleed exceptions require documented owner approval.
+More and App settings use the shared SettingsScaffold, which applies the screen role after the SafeAreaView handles the left/right insets. Shared BottomSheet uses `resolveBottomSheetInsets` and `resolveSheetHorizontalPadding(insets)` to add the sheet gutter to each horizontal safe-area inset (16 dp on a device with zero horizontal insets). Card padding is an internal inset, not another screen gutter. Retain the local 4 dp section-heading inset, existing vertical spacing and shape/border tokens. Do not apply screen padding to the root navigator, full-width surfaces or bars. Center-only splash/home and empty tabs have no edge-aligned content; future Transactions, Stats, Account and other content screens must use the shared screen role. Explicit full-bleed exceptions require documented owner approval.
 
 This guide is the source of truth for the shared UI layout contract. Use the semantic roles directly in new and modified screens, sheets and cards rather than copying 16 dp literals. Keep the regression tests in `tests/theme/layout-tokens.test.ts` aligned with the approved contract. Verify safe-area handling and screen/sheet alignment when changing shared layout roles; record approved exceptions and update relevant task records. Repository-wide agent and security instructions remain in [AGENTS.md](../../../AGENTS.md).
 
@@ -60,7 +60,7 @@ Use `src/shared/ui/card.tsx` for non-interactive material containers. `cardToken
 
 Card composes one existing SurfaceBackground, preserving the globally resolved Solid/Glass preference and native/fallback material behavior. The default `border="none"` preserves current visuals; optional `border="outline"` is a non-interactive native hairline overlay using the matching theme border color, without adding a content inset. Radius, padding and gap are governed, not arbitrary per-screen overrides. The Card is not a Pressable; child controls own actions/accessibility. No new shadows, blur behavior, per-card appearance preference or state.
 
-More Accounts/Currency/Settings, App Settings, Currency Display Settings, Sub Currency list and Account Groups (including swipe rows), and Credit Card form use Card. Existing CurrencyCard export is a compatibility alias only. SwipeDeleteRow still moves the complete card; keep the Card inside the animated child. Toolbar, sheet and pressable option surfaces remain specialized, with no broad replacement.
+More Accounts/Currency/Settings, App Settings, Currency Display Settings, Sub Currency list and Account Groups (including swipe rows), and Credit Card form use Card. Existing CurrencyCard export is a compatibility alias only. SwipeDeleteRow still moves the complete card; keep the Card inside the animated child. Toolbar and pressable option surfaces remain specialized, with no broad replacement; bottom-attached modal surfaces use shared BottomSheet.
 
 ## Shared selection rows
 
@@ -68,7 +68,15 @@ Use `src/shared/ui/selection-row.tsx` within Card rows. It owns the existing 56 
 
 Rows can be read-only, pressable or a controlled switch action. For an independently interactive native Switch, use a passive row with trailing content and no row onPress. Preserve the existing accessibility label/hint, disabled, expanded, checked and accessible Delete semantics. Compact financial rows retain their selected financial font and whole-card SwipeDeleteRow composition. More/App Settings use subtle pressed feedback; existing currency/group rows retain dimmed disabled/pressed feedback. CurrencyRow is a compatibility alias only.
 
-Current direct adopters: More, App Settings, Account Groups, Sub Currency and Currency Display Settings. Form disclosures and option sheet choices retain their specialized layout until the relevant follow-up. Shared Bottom Sheet is the next slice.
+Current direct adopters: More, App Settings, Account Groups, Sub Currency and Currency Display Settings. Form disclosures and option sheet choices retain their specialized layout until the relevant follow-up. Shared BottomSheet owns the modal shell; option choices remain specialized.
+
+## Shared bottom sheets
+
+Use `src/shared/ui/bottom-sheet.tsx` for bottom-attached native modal sheets. `sheetTokens` in `tokens/components/sheet.ts` owns the 24 dp top-corner radius (same semantic radius as Card and outlined InputField), 85% maximum height, 16 dp top clearance, 20 dp minimum bottom inset, 56 dp minimum header height, existing 48 dp header action touch slots, and compact/standard header and content gap roles. `resolveBottomSheetInsets` adds exactly one 16 dp horizontal gutter inside safe-area insets. No per-feature geometry overrides, extra blur or gesture dependency.
+
+The shell is controlled: keep the Modal host mounted and pass `visible` and, where needed, `contentMounted` independently to preserve the existing body lifecycle. It owns the themed backdrop, Solid canvas or existing Glass SurfaceBackground, status/navigation bar translucency, header, scroll body, Reduce Motion fade/none and accessibility modal/escape. Form editors opt into iOS keyboard avoidance and handled keyboard taps; option sheets retain their existing scroll behavior. Hardware Back and accessibility escape use `onDismiss`; header/backdrop presses use `onPressDismiss` or fall back to `onDismiss`. All shared dismiss paths reject hidden or dismiss-disabled sheets; controller write/admission guards remain authoritative. No automatic haptics, navigation or persistence.
+
+AccountSetupSheet (group, payment mode, day and calendar), CustomGroupSheet, CurrencyOptionSheet, and AppearanceSheet reuse this shell. Existing option cards, radio semantics, error/confirmation content, editor keys, appearance/font session snapshot and controller callbacks stay with their owners. Header action presentations preserve existing center/end/right-text alignment or shared ghost Cancel. No drag-to-dismiss, new animation or arbitrary snap points were added. Test actual keyboard, Back, accessibility and retained dismissal on both platforms before native acceptance.
 
 ## Use in UI
 

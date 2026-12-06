@@ -179,7 +179,7 @@ test('Only custom group labels get add, rename, shared swipe deletion and a conf
   assert.match(sheet, /maxLength=\{MAX_CUSTOM_GROUP_NAME_LENGTH\}/);
   assert.match(sheet, /accessibilityLabel=\{deleting \? 'Confirm delete custom group' : 'Save custom group'\}/);
   assert.match(sheet, /Custom groups are display labels only/);
-  assert.equal((sheet.match(/<Modal\b/g) ?? []).length, 1);
+  assert.equal((sheet.match(/<BottomSheet\b/g) ?? []).length, 1);
   assert.match(store, /CUSTOM_ACCOUNT_GROUPS_KEY = 'account-group-custom-labels-v1'/);
   assert.doesNotMatch(setup, /customAccountGroupStore|custom-group|customController|CUSTOM_ACCOUNT_GROUPS_KEY/);
   assert.doesNotMatch([view, controller, sheet].join('\n'), /AsyncStorage|expo-sqlite|fetch\(/);

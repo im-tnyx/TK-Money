@@ -1,66 +1,42 @@
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text } from 'react-native';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { MAX_CUSTOM_GROUP_NAME_LENGTH } from '../../shared/account-groups/custom-account-groups';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { resolveSheetHorizontalPadding, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { typographyTokens } from '../../shared/theme/tokens';
 import { Button } from '../../shared/ui/button';
 import { InputField } from '../../shared/ui/input-field';
-import { SurfaceBackground } from '../../shared/ui/surface-background';
+import { BottomSheet } from '../../shared/ui/bottom-sheet';
 import type { useAccountGroups } from './use-account-groups';
 
 type Sheet = ReturnType<typeof useAccountGroups>['sheet'];
 
 export function CustomGroupSheet({ sheet }: { sheet: Sheet }) {
-  const { colors, fontStyle, resolvedSurfaceStyle } = useAppTheme();
+  const { colors, fontStyle } = useAppTheme();
   const reduceMotion = useReduceMotion();
-  const insets = useSafeAreaInsets();
-  const glass = resolvedSurfaceStyle === 'glass';
   const disabled = !sheet || sheet.isSaving;
   const deleting = sheet?.kind === 'delete';
 
-  return <Modal visible={sheet !== null} transparent animationType={reduceMotion ? 'none' : 'fade'}
-    onRequestClose={sheet?.onDismiss} statusBarTranslucent navigationBarTranslucent>
-    {sheet && <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.overlay, { backgroundColor: glass ? colors.sheetBackdropLiquid : colors.sheetBackdropSolid }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Dismiss account group editor"
-        accessibilityState={{ disabled }} disabled={disabled} onPress={sheet.onDismiss} style={StyleSheet.absoluteFill} />
-      <View accessibilityViewIsModal onAccessibilityEscape={sheet.onDismiss} style={[styles.sheet, {
-        backgroundColor: glass ? 'transparent' : colors.canvas, marginTop: insets.top + 16,
-        ...resolveSheetHorizontalPadding(insets), paddingBottom: Math.max(20, insets.bottom),
-      }]}>
-        {glass && <SurfaceBackground variant="sheet" />}
-        <View style={styles.header}>
-          <Text accessibilityRole="header" style={[styles.title, fontStyle('600'), { color: colors.textPrimary }]}>{sheet.title}</Text>
-          <Button label="Cancel" variant="ghost" size="md" width="auto" disabled={disabled} onPress={sheet.onDismiss} />
-        </View>
-        <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-          {deleting ? <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>
-            Delete the custom label "{sheet.name}"? This does not delete any financial accounts.
-          </Text> : <>
-            <InputField key={sheet.key} accessibilityLabel="Group Name" disabled={disabled} variant="soft-outline"
-              value={sheet.name} onChangeText={sheet.onName} autoCapitalize="words" autoCorrect={false} multiline={false}
-              maxLength={MAX_CUSTOM_GROUP_NAME_LENGTH} placeholder="Group Name" />
-            <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>
-              Custom groups are display labels only, not financial account types.
-            </Text>
-          </>}
+  return <BottomSheet visible={sheet !== null} contentMounted={sheet !== null}
+    title={sheet?.title ?? ''} backdropLabel="Dismiss account group editor"
+    dismissLabel="Cancel" dismissDisabled={disabled} onDismiss={sheet?.onDismiss}
+    reduceMotion={reduceMotion} keyboardAvoiding headerGap="compact" contentGap="roomy" actionPresentation="ghost">
+    {sheet && <>
+      {deleting ? <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>
+        Delete the custom label "{sheet.name}"? This does not delete any financial accounts.
+      </Text> : <>
+        <InputField key={sheet.key} accessibilityLabel="Group Name" disabled={disabled} variant="soft-outline"
+          value={sheet.name} onChangeText={sheet.onName} autoCapitalize="words" autoCorrect={false} multiline={false}
+          maxLength={MAX_CUSTOM_GROUP_NAME_LENGTH} placeholder="Group Name" />
+        <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>
+          Custom groups are display labels only, not financial account types.
+        </Text>
+      </>}
           {sheet.error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
             style={[typographyTokens.secondary, fontStyle('400'), { color: colors.destructive }]}>{sheet.error}</Text>}
           <Button label={deleting ? 'Delete' : 'Save'}
             accessibilityLabel={deleting ? 'Confirm delete custom group' : 'Save custom group'}
             variant="outline" tone={deleting ? 'destructive' : 'accent'} size="md" width="full"
             disabled={disabled} loading={sheet.isSaving} loadingLabel="Saving…" onPress={sheet.onSave} />
-        </ScrollView>
-      </View>
-    </KeyboardAvoidingView>}
-  </Modal>;
+    </>}
+  </BottomSheet>;
 }
-
-const styles = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { maxHeight: '85%', borderTopLeftRadius: surfaceShape.cornerRadius, borderTopRightRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
-  header: { minHeight: settingsRow.minHeight, flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
-  title: { flex: 1, ...typographyTokens.sheetTitle },
-  content: { gap: 12, paddingBottom: 8 },
-});

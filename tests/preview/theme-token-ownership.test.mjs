@@ -11,6 +11,7 @@ test('theme entry points re-export canonical token declarations without redefini
   assert.match(facade, /export \{ radius, spacing, layout, resolveSheetHorizontalPadding \} from '\.\/tokens\/foundation\/geometry'/);
   assert.match(facade, /export \{ buttonTokens \} from '\.\/tokens\/components\/button'/);
   assert.match(facade, /export \{ inputTokens \} from '\.\/tokens\/components\/input'/);
+  assert.match(facade, /export \{ sheetTokens \} from '\.\/tokens\/components\/sheet'/);
   assert.match(facade, /export \{ surfaceShape, cardTokens \} from '\.\/tokens\/components\/surface'/);
   assert.match(facade, /export \{ settingsRow, selectionRowTokens, swipeAction \} from '\.\/tokens\/components\/settings'/);
   assert.match(facade, /export \{ typographyTokens \} from '\.\/tokens\/typography\/roles'/);
@@ -23,7 +24,7 @@ test('token families depend on lower-level owners rather than the public barrels
   for (const file of ['tokens/primitive/values.ts', 'tokens/foundation/palette.ts',
     'tokens/foundation/geometry.ts', 'tokens/semantic/colors.ts', 'tokens/typography/scales.ts',
     'tokens/typography/roles.ts', 'tokens/components/button.ts', 'tokens/components/input.ts', 'tokens/components/surface.ts',
-    'tokens/components/navigation.ts', 'tokens/components/settings.ts']) {
+    'tokens/components/navigation.ts', 'tokens/components/settings.ts', 'tokens/components/sheet.ts']) {
     const source = read(file);
     assert.doesNotMatch(source, /from ['"](?:[^'"]*theme-provider|\.\.\/\.\.\/(?:tokens|primitives|palette)|\.\.\/(?:tokens|primitives|palette))['"]/m,
       file + ' must not depend on runtime or root barrel');
