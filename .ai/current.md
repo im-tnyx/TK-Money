@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Currency settings implementation in progress on scoped branch; no merge authorization. |
+| Status | Currency settings in final review on the scoped branch; owner reports mobile testing complete; merge authorization not granted. |
 | Active Task | [Main and Sub Currency settings](tasks/2026-12-05-currency-settings.md) |
-| Next action | Validate owner-approved architecture hardening, the existing three-Sub limit and duplicate prevention on Draft PR #22 alongside prior UI/reference-rate refinements; keep preferences offline, reconcile Project #3 when available and record exact-head review evidence. |
+| Next action | Finish the merge-gate check for Ready-for-review PR #22. Implementation HEAD `54cd2f4726b6ebeb02210fcd069b988059c580c8` passed the architecture self-review and exact-head CI; owner reports mobile testing complete. Verify fresh checks after the documentation-only reconciliation, retain the recorded review/device limitations and Project #3 PENDING_SYNC, and obtain separate owner authorization before any merge. |
 
 ## Preserved follow-ups and delivery evidence
 
