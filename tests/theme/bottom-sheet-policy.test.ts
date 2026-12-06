@@ -16,7 +16,7 @@ test('sheet tokens preserve established geometry and share the 24dp card/input r
   assert.deepEqual(sheetTokens.headerGaps, { compact: 12, standard: 16 });
   assert.deepEqual(sheetTokens.contentGaps, { none: 0, standard: 8, roomy: 12 });
   assert.equal(sheetTokens.actionMinSize, 48);
-  assert.equal(sheetTokens.contentBottomPadding, 8);
+  assert.equal(sheetTokens.contentBottomPadding, 0);
   assert.equal(sheetTokens.pressedOpacity, 0.65);
 });
 

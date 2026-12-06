@@ -76,3 +76,11 @@ test('keyboard-aware sheet owns docked underlay and a non-scrolling footer withi
   assert.match(account, /footer=\{modeEditor \? <BankModeFooter/);
   assert.match(custom, /footer=\{sheet && <Button label=/);
 });
+
+test('short sheets have no duplicated scroll bottom padding and long sheets may shrink above the keyboard', () => {
+  const shell = read('src/shared/ui/bottom-sheet.tsx');
+  const tokens = read('src/shared/theme/tokens/components/sheet.ts');
+  assert.match(tokens, /contentBottomPadding: 0/);
+  assert.match(shell, /sheet: \{[^}]*flexShrink: 1/);
+  assert.match(shell, /footer: \{ flexShrink: 0/);
+});

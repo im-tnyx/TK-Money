@@ -89,7 +89,7 @@ export function BottomSheet({
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { maxHeight: sheetTokens.maxHeight, borderTopLeftRadius: sheetTokens.radius, borderTopRightRadius: sheetTokens.radius, overflow: 'hidden' },
+  sheet: { maxHeight: sheetTokens.maxHeight, borderTopLeftRadius: sheetTokens.radius, borderTopRightRadius: sheetTokens.radius, overflow: 'hidden', flexShrink: 1 },
   header: { minHeight: sheetTokens.headerMinHeight, flexDirection: 'row', alignItems: 'center' },
   title: { flex: 1, ...typographyTokens.sheetTitle },
   action: { minHeight: sheetTokens.actionMinSize, minWidth: sheetTokens.actionMinSize, justifyContent: 'center' },

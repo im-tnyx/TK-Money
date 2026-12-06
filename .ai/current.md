@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft PR #29 open; uniform 46dp InputField CI passed at e04f5b7; A1 monetary origin revision candidate validation pending |
+| Status | Draft PR #29 open; A1 and owner-requested account UI/keyboard corrections committed; integrated exact-head validation and native acceptance pending |
 | Active Task | [Account setup foundation](tasks/2026-12-06-account-setup-foundation.md) |
-| Next action | Validate A1 per-draft monetary revisions, live preference dispatch and currency/group/revision-keyed input remounts; then separately scope A2/A3 shared Currency selection and reset communication, and remaining audit findings. Preserve uniform 46dp InputField height for both variants (24dp outline radius, 0.5dp stroke, zero default padding, explicit inset opt-in); shared controlled BottomSheet safe-area/keyboard/dismissal behavior and shared SelectionRow navigation/dropdown/switch behavior, Card layout/material reuse and swipe composition, controlled shared InputField, its geometry/text roles and account form adoption, compact Button nominal heights (36/40/46 dp), independent touch targets, shared TopBar adoption, theme token API and Custom Group sheet reuse, visible disabled Save and restored Credit Card; regression-check all other Account Setup and Account Groups previews on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI, integrated review and device visual checks; no financial account management, financial persistence or merge authorization. |
+| Next action | Verify exact-head CI and required attribution App checks for PR #29; device-check round currency icons with ISO codes, nonempty reset confirmation/cancel, stale currency and form generation guards, flat Credit Card, filled sheet footer actions within 16dp gutters, iPhone rounded keyboard corner underlay, Android resize, safe-area spacing, shared Button/DisclosureIndicator/DateChoiceGrid and large-text/RTL layout. Preserve 46dp InputField minimum, 24dp outline radius, 0.5dp stroke, zero default padding and disabled financial Save. Issue #28 remains open, Project #3 PENDING_SYNC; no finance persistence or merge authorization. |
 
 ## Currency delivery reconciliation
 

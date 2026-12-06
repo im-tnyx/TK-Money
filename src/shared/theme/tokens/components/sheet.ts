@@ -12,7 +12,7 @@ export const sheetTokens = {
   headerGaps: { compact: settingsRow.columnGap, standard: spacing.lg },
   actionMinSize: size.dp48,
   contentGaps: { none: 0, standard: spacing.sm, roomy: spacing.md },
-  contentBottomPadding: spacing.sm,
+  contentBottomPadding: 0,
   footerGap: spacing.sm,
   pressedOpacity: opacity.opacity65,
 } as const;

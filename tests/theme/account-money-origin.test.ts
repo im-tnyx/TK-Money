@@ -64,14 +64,16 @@ function fill(state: AccountSetupSession, group: AccountGroup, actions: readonly
 
 for (const { group, actions } of edits) {
   test(group + ': INR to USD to INR rejects old same-code and wrong-unit money events', () => {
-    let state = fill(initial(group), group, actions);
+    const start = initial(group);
+    const oldInr = actions.map(action => fresh(start, group, action));
+    let state = fill(start, group, actions);
     assert.equal(state.moneyRevisions[group], 0);
     assert.equal(switchCurrency(state, group, 'INR', prefs), state);
     assert.equal(switchCurrency(state, group, 'GBP', prefs), state);
     const usd = switchCurrency(state, group, 'USD', prefs);
     assert.equal(usd.moneyRevisions[group], 1);
     assert.equal(usd.drafts[group]?.name, 'Retained draft');
-    for (const action of actions) {
+    for (const action of oldInr) {
       assert.equal(amount(usd, action), '');
       assert.equal(updateAccountSetup(usd, action, prefs), usd);
       assert.equal(updateAccountSetup(usd, { ...action, moneyRevision: 1 }, prefs), usd, 'right revision but wrong currency');
@@ -80,7 +82,7 @@ for (const { group, actions } of edits) {
     const oldUsd = actions.map(action => fresh(state, group, action));
     const returned = switchCurrency(state, group, 'INR', prefs);
     assert.equal(returned.moneyRevisions[group], 2);
-    for (const action of [...actions, ...oldUsd]) {
+    for (const action of [...oldInr, ...oldUsd]) {
       assert.equal(amount(returned, action), '');
       assert.equal(updateAccountSetup(returned, action, prefs), returned, 'old origin must not restore text after round trip');
     }
