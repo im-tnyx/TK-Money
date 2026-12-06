@@ -31,3 +31,22 @@ test('Custom Group sheet uses reusable ghost and full-width outline actions with
   assert.equal((sheet.match(/<Pressable\b/g) ?? []).length, 1, 'Backdrop dismissal is not a visual button');
   assert.doesNotMatch(sheet, /styles\.cancel|styles\.action|styles\.muted/);
 });
+
+test('all Button variants and widths consume the same tokenized pill radius with no caller override', () => {
+  const button = read('src/shared/ui/button.tsx');
+  const tokens = read('src/shared/theme/tokens.ts');
+  const primitives = read('src/shared/theme/primitives.ts');
+  const appearance = read('src/shared/ui/button-appearance.ts');
+  assert.match(primitives, /dp999: 999/);
+  assert.match(tokens, /export const radius = \{[\s\S]*?full: size\.dp999/);
+  assert.match(tokens, /export const buttonTokens = \{\s*radius: radius\.full/);
+  assert.match(button, /const metrics = buttonTokens\.sizes\[size\]/);
+  assert.match(button, /borderRadius: buttonTokens\.radius,/);
+  assert.equal((button.match(/borderRadius:/g) ?? []).length, 1);
+  assert.match(button, /gap: buttonTokens\.contentGap/);
+  assert.match(button, /paddingVertical: circle \? 0 : buttonTokens\.verticalPadding/);
+  assert.match(button, /opacity: buttonTokens\.mutedOpacity/);
+  assert.match(appearance, /Math\.max\(width, buttonTokens\.sizes\[size\]\.minHeight\)/);
+  assert.doesNotMatch(button, /props\.shape|shape\?:|surfaceShape|borderRadius:\s*\d/);
+  assert.doesNotMatch(appearance, /export const buttonMetrics/);
+});

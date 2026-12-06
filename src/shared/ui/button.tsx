@@ -2,14 +2,14 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAppTheme } from '../theme/theme-provider';
-import { surfaceShape, typographyTokens } from '../theme/tokens';
-import { buttonMetrics, isButtonBlocked, resolveButtonAppearance, resolveButtonWidth, type ButtonSize, type ButtonTone, type ButtonVariant, type ButtonWidth } from './button-appearance';
+import { buttonTokens, typographyTokens } from '../theme/tokens';
+import { isButtonBlocked, resolveButtonAppearance, resolveButtonWidth, type ButtonSize, type ButtonTone, type ButtonVariant, type ButtonWidth } from './button-appearance';
 
 export type ButtonIcon = (props: { color: string; size: number }) => ReactNode;
 
 type ButtonContent =
-  | { label: string; iconOnly?: false; icon?: ButtonIcon; iconPosition?: 'start' | 'end'; accessibilityLabel?: string; width?: ButtonWidth; loadingLabel?: string; shape?: 'rounded' | 'pill' }
-  | { iconOnly: true; icon: ButtonIcon; accessibilityLabel: string; label?: never; iconPosition?: never; width?: never; loadingLabel?: never; shape?: never };
+  | { label: string; iconOnly?: false; icon?: ButtonIcon; iconPosition?: 'start' | 'end'; accessibilityLabel?: string; width?: ButtonWidth; loadingLabel?: string }
+  | { iconOnly: true; icon: ButtonIcon; accessibilityLabel: string; label?: never; iconPosition?: never; width?: never; loadingLabel?: never };
 
 export type ButtonProps = ButtonContent & {
   variant?: ButtonVariant;
@@ -25,7 +25,7 @@ export type ButtonProps = ButtonContent & {
 export function Button(props: ButtonProps) {
   const { colors, isDark, fontStyle } = useAppTheme();
   const { variant = 'filled', tone = 'accent', size = 'md', disabled = false, loading = false, onPress, accessibilityHint } = props;
-  const metrics = buttonMetrics[size];
+  const metrics = buttonTokens.sizes[size];
   const appearance = resolveButtonAppearance(colors, isDark, variant, tone);
   const blocked = isButtonBlocked(disabled, loading);
   const circle = props.iconOnly === true;
@@ -46,8 +46,8 @@ export function Button(props: ButtonProps) {
       width,
       alignSelf: width === '100%' ? 'stretch' : 'center',
       paddingHorizontal: circle || variant === 'ghost' ? 0 : metrics.horizontalPadding,
-      paddingVertical: circle ? 0 : 8,
-      borderRadius: circle || props.shape === 'pill' ? metrics.minHeight / 2 : surfaceShape.cornerRadius,
+      paddingVertical: circle ? 0 : buttonTokens.verticalPadding,
+      borderRadius: buttonTokens.radius,
       borderWidth: appearance.outlined ? StyleSheet.hairlineWidth : 0,
       borderColor: appearance.borderColor,
       backgroundColor: appearance.backgroundColor,
@@ -61,7 +61,7 @@ export function Button(props: ButtonProps) {
 }
 
 const styles = StyleSheet.create({
-  button: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  button: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: buttonTokens.contentGap },
   label: { flexShrink: 1, textAlign: 'center' },
-  muted: { opacity: 0.65 },
+  muted: { opacity: buttonTokens.mutedOpacity },
 });

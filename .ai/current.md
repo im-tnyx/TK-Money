@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft PR #29 open; disclosure preview assertion repaired; reusable Button foundation validation pending |
+| Status | Draft PR #29 open; reusable Button CI passed at e735b63; tokenized pill geometry validation pending |
 | Active Task | [Account setup foundation](tasks/2026-12-06-account-setup-foundation.md) |
-| Next action | Validate shared Button variants, width, first Custom Group sheet reuse, repaired disclosure test, visible disabled Save and restored Credit Card; regression-check all other Account Setup and Account Groups previews on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI, integrated review and device visual checks; no financial account management, financial persistence or merge authorization. |
+| Next action | Validate tokenized shared Button pill geometry, variants, widths and Custom Group sheet reuse, visible disabled Save and restored Credit Card; regression-check all other Account Setup and Account Groups previews on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI, integrated review and device visual checks; no financial account management, financial persistence or merge authorization. |
 
 ## Currency delivery reconciliation
 

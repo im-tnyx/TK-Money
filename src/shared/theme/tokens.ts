@@ -51,8 +51,27 @@ export function resolveThemeColors(theme: ResolvedTheme, accentColor: AccentColo
   return { ...themeColors[theme], ...accentPalette[accentColor][theme] };
 }
 
+/** Semantic radius roles alias governed physical values, not feature-local geometry. */
+export const radius = {
+  xl: size.dp24,
+  full: size.dp999,
+} as const;
+
 export const surfaceShape = {
-  cornerRadius: size.dp24,
+  cornerRadius: radius.xl,
+} as const;
+
+/** One governed pill chassis for every standalone action variant. */
+export const buttonTokens = {
+  radius: radius.full,
+  contentGap: size.dp8,
+  verticalPadding: size.dp8,
+  mutedOpacity: 0.65,
+  sizes: {
+    sm: { minHeight: size.dp44, horizontalPadding: size.dp12, iconSize: size.dp16 },
+    md: { minHeight: size.dp48, horizontalPadding: size.dp12, iconSize: size.dp20 },
+    lg: { minHeight: size.dp56, horizontalPadding: size.dp16, iconSize: size.dp24 },
+  },
 } as const;
 
 export const bottomNavigation = {

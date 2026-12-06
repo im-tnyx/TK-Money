@@ -1,20 +1,36 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { palette } from '../../src/shared/theme/palette';
-import { resolveThemeColors } from '../../src/shared/theme/tokens';
-import { buttonMetrics, isButtonBlocked, resolveButtonAppearance, resolveButtonWidth, type ButtonTone } from '../../src/shared/ui/button-appearance';
+import { size as physicalSize } from '../../src/shared/theme/primitives';
+import { buttonTokens, radius, resolveThemeColors, surfaceShape } from '../../src/shared/theme/tokens';
+import { isButtonBlocked, resolveButtonAppearance, resolveButtonWidth, type ButtonTone } from '../../src/shared/ui/button-appearance';
+
+test('pill radius and Button geometry are governed by physical, semantic and component tokens', () => {
+  assert.equal(physicalSize.dp999, 999);
+  assert.equal(radius.full, physicalSize.dp999);
+  assert.equal(buttonTokens.radius, radius.full);
+  assert.equal(surfaceShape.cornerRadius, 24);
+  assert.equal(buttonTokens.contentGap, physicalSize.dp8);
+  assert.equal(buttonTokens.verticalPadding, physicalSize.dp8);
+  assert.equal(buttonTokens.mutedOpacity, 0.65);
+  assert.deepEqual(buttonTokens.sizes, {
+    sm: { minHeight: 44, horizontalPadding: 12, iconSize: 16 },
+    md: { minHeight: 48, horizontalPadding: 12, iconSize: 20 },
+    lg: { minHeight: 56, horizontalPadding: 16, iconSize: 24 },
+  });
+});
 
 test('button metrics preserve minimum tap targets and width is independent of variant', () => {
   for (const size of ['sm', 'md', 'lg'] as const) {
-    assert.ok(buttonMetrics[size].minHeight >= 44);
+    assert.ok(buttonTokens.sizes[size].minHeight >= 44);
     assert.equal(resolveButtonWidth('auto', size), undefined);
     assert.equal(resolveButtonWidth('full', size), '100%');
     assert.equal(resolveButtonWidth(160, size), 160);
-    assert.equal(resolveButtonWidth(1, size), buttonMetrics[size].minHeight);
+    assert.equal(resolveButtonWidth(1, size), buttonTokens.sizes[size].minHeight);
     for (const invalid of [0, -1, NaN, Infinity]) assert.equal(resolveButtonWidth(invalid, size), undefined);
   }
-  assert.equal(buttonMetrics.md.minHeight, 48);
-  assert.equal(buttonMetrics.md.horizontalPadding, 12);
+  assert.equal(buttonTokens.sizes.md.minHeight, 48);
+  assert.equal(buttonTokens.sizes.md.horizontalPadding, 12);
 });
 
 function luminance(hex: string): number {

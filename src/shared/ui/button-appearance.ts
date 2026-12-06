@@ -1,16 +1,10 @@
 import { palette } from '../theme/palette';
-import type { resolveThemeColors } from '../theme/tokens';
+import { buttonTokens, type resolveThemeColors } from '../theme/tokens';
 
 export type ButtonVariant = 'filled' | 'outline' | 'ghost';
 export type ButtonTone = 'accent' | 'neutral' | 'destructive';
-export type ButtonSize = 'sm' | 'md' | 'lg';
+export type ButtonSize = keyof typeof buttonTokens.sizes;
 export type ButtonWidth = 'auto' | 'full' | number;
-
-export const buttonMetrics = {
-  sm: { minHeight: 44, horizontalPadding: 12, iconSize: 16 },
-  md: { minHeight: 48, horizontalPadding: 12, iconSize: 20 },
-  lg: { minHeight: 56, horizontalPadding: 16, iconSize: 24 },
-} as const;
 
 type ButtonColors = Pick<ReturnType<typeof resolveThemeColors>, 'accent' | 'textPrimary' | 'destructive'>;
 
@@ -31,7 +25,7 @@ export function resolveButtonAppearance(colors: ButtonColors, isDark: boolean, v
 export function resolveButtonWidth(width: ButtonWidth, size: ButtonSize): number | '100%' | undefined {
   if (width === 'full') return '100%';
   if (typeof width === 'number' && Number.isFinite(width) && width > 0) {
-    return Math.max(width, buttonMetrics[size].minHeight);
+    return Math.max(width, buttonTokens.sizes[size].minHeight);
   }
   return undefined;
 }
