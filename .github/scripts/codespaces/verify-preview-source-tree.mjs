@@ -9,8 +9,33 @@ const SHA = /^[0-9a-f]{40}$/u;
 const ALLOWED = /^(?:(?:src|assets|tests|docs|\.ai)\/.+|README\.md|DESIGN\.md|CHANGELOG\.md)$/u;
 const deny = code => { throw Error(code); };
 const canonical = path => typeof path === 'string' && path.length > 0 &&
-  !/[\x00-\x1f\x7f]/u.test(path) &&
+  !/[\\\x00-\x1f\x7f]/u.test(path) &&
   path.split('/').every(part => part && part !== '.' && part !== '..');
+
+// Source prefixes do not imply inert files. Reserve nested tool inputs at
+// every depth, even when a file is data (e.g. package.json Babel fields).
+// Root main tooling remains trusted and outside the source-only change scope.
+// This conservative name policy is not a sandbox or a proof of inert content.
+const RESERVED_COMPONENTS = new Set([
+  'node_modules', 'bower_components',
+  'package.json', 'package-lock.json', 'npm-shrinkwrap.json',
+  'yarn.lock', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'bun.lock', 'bun.lockb',
+  'app.json', 'expo.json', 'deno.json', 'deno.jsonc', 'deno.lock',
+]);
+
+function reservedComponent(part) {
+  const name = part.toLowerCase();
+  return name.startsWith('.') || RESERVED_COMPONENTS.has(name) ||
+    /^(?:babelrc|tsconfig|jsconfig)(?:\.|$)/u.test(name) ||
+    /\.config(?:\.|$)/u.test(name) ||
+    /(?:^|\.)(?:loader|register|preload)(?:\.|$)/u.test(name) ||
+    /\.node$/u.test(name);
+}
+
+export function isAllowedPreviewPath(path) {
+  return canonical(path) && ALLOWED.test(path) &&
+    !path.split('/').slice(1).some(reservedComponent);
+}
 
 function records(value, empty = false) {
   if (empty && value === '') return [];
@@ -24,7 +49,8 @@ function requireTree(tree) {
   const paths = new Set();
   for (const entry of records(tree)) {
     const match = /^100(?:644|755) blob [0-9a-f]{40}\t(.+)$/u.exec(entry);
-    if (!match || !canonical(match[1]) || paths.has(match[1])) deny('ACTIVE_SOURCE_SCOPE_DENIED');
+    if (!match || !canonical(match[1]) || paths.has(match[1]) ||
+        (ALLOWED.test(match[1]) && !isAllowedPreviewPath(match[1]))) deny('ACTIVE_SOURCE_SCOPE_DENIED');
     paths.add(match[1]);
   }
 }
@@ -32,7 +58,7 @@ function requireTree(tree) {
 function requireDiff(diff, nonempty = false) {
   const paths = records(diff, true);
   if ((nonempty && !paths.length) || new Set(paths).size !== paths.length ||
-      paths.some(path => !canonical(path) || !ALLOWED.test(path))) deny('ACTIVE_SOURCE_SCOPE_DENIED');
+      paths.some(path => !isAllowedPreviewPath(path))) deny('ACTIVE_SOURCE_SCOPE_DENIED');
 }
 
 export function requireSourceDiff(diff, tree) {
