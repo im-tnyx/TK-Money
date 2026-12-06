@@ -79,7 +79,7 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
       if (!focused.current) return;
       if (saved) {
         setActiveSheet(null);
-        if (action.type === 'remove') setReturnAfterRemove(true);
+        if (action.type === 'remove' && mode === 'detail') setReturnAfterRemove(true);
       } else setError('Couldn’t save this selection. Your previous settings are unchanged. Try again.');
     } catch {
       if (focused.current) setError('This selection is no longer available. Close and reopen the options.');
@@ -99,11 +99,16 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
     if (unchanged) { dismiss(); return; }
     void save({ type: 'display', target: mode === 'main' ? 'main' : code, patch });
   }
-  function remove() {
-    if (!detailCode || disabled || pending.current) return;
+  // List and detail share the same confirmation and expected-snapshot guard.
+  function requestRemove(selected: unknown, haptic = false) {
+    if ((mode !== 'sub' && mode !== 'detail') || !focused.current || activeSheet !== null || disabled || pending.current) return;
+    const target = savedSubCode(selected, preferences);
+    if (!target || (mode === 'detail' && target !== detailCode)) return;
     setError(null);
-    setActiveSheet({ kind: 'confirm-remove', code: detailCode, expected: preferences });
+    setActiveSheet({ kind: 'confirm-remove', code: target, expected: preferences });
+    if (haptic) tap();
   }
+  function remove() { requestRemove(detailCode); }
   const decimal = display && code ? (display.decimalDigits === 'currency' ? currencyInfo(code).minorDigits : display.decimalDigits) : 2;
   const grouping = code && display ? resolveNumberGrouping(code, display.grouping) : null;
   const rows: CurrencyDisplayRow[] = display ? [
@@ -161,6 +166,7 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
   });
   return {
     sheet,
+    requestRemove,
     screenProps: {
       status: { isReady, isSaving, hasReadError, hasSaveError: state.hasSaveError, recovered: state.recovered, retryRead: () => { tap(); void state.retryRead(); } },
       isReady, disabled, goBack, canAdd, currentMain, subCurrencies, rows, active: activeSheet?.kind ?? null,

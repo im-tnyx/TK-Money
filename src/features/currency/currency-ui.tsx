@@ -11,9 +11,10 @@ export function CurrencyHeading({ children }: PropsWithChildren) {
   const { colors, fontStyle } = useAppTheme();
   return <Text accessibilityRole="header" style={[styles.heading, fontStyle('700'), { color: colors.textSecondary }]}>{children}</Text>;
 }
-export function CurrencyRow({ label, value, symbol, subtitle, onPress, disabled = false, expanded, dropdown = false, separator = false, financialLabel = false, compact = false }: {
+export function CurrencyRow({ label, value, symbol, subtitle, onPress, disabled = false, expanded, dropdown = false, separator = false, financialLabel = false, compact = false, onDelete, deleteLabel }: {
   label: string; value?: string; symbol?: string; subtitle?: string; onPress?: () => void;
   disabled?: boolean; expanded?: boolean; dropdown?: boolean; separator?: boolean; financialLabel?: boolean; compact?: boolean;
+  onDelete?: () => void; deleteLabel?: string;
 }) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const content = (
@@ -33,6 +34,8 @@ export function CurrencyRow({ label, value, symbol, subtitle, onPress, disabled 
       {separator && <View style={[styles.separator, { backgroundColor: resolvedSurfaceStyle === 'glass' ? colors.surfaceLiquidBorder : colors.surfaceBorder }]} />}
       {onPress ? <Pressable accessibilityRole="button" accessibilityLabel={[label, subtitle, value].filter(Boolean).join(', ')}
         accessibilityValue={value === undefined ? undefined : { text: value }}
+        accessibilityActions={onDelete && !disabled ? [{ name: 'delete', label: deleteLabel }] : undefined}
+        onAccessibilityAction={onDelete && !disabled ? (event) => { if (event.nativeEvent.actionName === 'delete') onDelete(); } : undefined}
         accessibilityState={{ disabled, expanded }} disabled={disabled} onPress={onPress}
         style={({ pressed }) => [styles.row, compact && styles.compactRow, (pressed || disabled) && styles.dim]}>{content}</Pressable>
         : <View style={[styles.row, compact && styles.compactRow]}>{content}</View>}

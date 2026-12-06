@@ -2,6 +2,7 @@ import { currencyInfo, type CurrencyCode } from './currency-catalog';
 import { resolveNumberGrouping, type CurrencyDisplayPreferences } from './currency-preference';
 
 export const CURRENCY_PREVIEW_AMOUNT = 1;
+export const REFERENCE_RATE_DISPLAY_DIGITS = { min: 2, max: 8 } as const;
 /** Synthetic UI samples only. Never use for ledger storage, valuation or accounting arithmetic. */
 export function formatCurrencyPreview(code: CurrencyCode, display: CurrencyDisplayPreferences, amount = CURRENCY_PREVIEW_AMOUNT): string {
   const digits = display.decimalDigits === 'currency' ? currencyInfo(code).minorDigits : display.decimalDigits;
@@ -11,7 +12,7 @@ export function formatCurrencyPreview(code: CurrencyCode, display: CurrencyDispl
 /** Reference quote precision is independent of monetary display decimals. Display only. */
 export function formatCurrencyReferencePreview(code: CurrencyCode, display: CurrencyDisplayPreferences, rate: number): string {
   if (!Number.isFinite(rate) || rate <= 0) throw new Error('Invalid reference quote');
-  return formatDisplayAmount(code, display, rate, 2, 6);
+  return formatDisplayAmount(code, display, rate, REFERENCE_RATE_DISPLAY_DIGITS.min, REFERENCE_RATE_DISPLAY_DIGITS.max);
 }
 
 /** ISO-labelled one-unit reference row. No symbol ambiguity or ledger conversion. */

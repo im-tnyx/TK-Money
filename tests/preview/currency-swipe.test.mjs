@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+const read = (path) => readFileSync(path, 'utf8');
+test('only saved Sub rows render the controlled swipe action; no direct deletion from gesture', () => {
+  const screen = read('src/features/currency/sub-currency-screen.tsx');
+  const main = read('src/features/currency/main-currency-screen.tsx');
+  const detail = read('src/features/currency/currency-detail-screen.tsx');
+  const hook = read('src/shared/ui/use-swipe-reveal.ts');
+  const row = read('src/shared/ui/swipe-delete-row.tsx');
+  const currencyRow = read('src/features/currency/currency-ui.tsx');
+  assert.match(screen, /subCurrencies\.map\([\s\S]*?<SwipeDeleteRow key=\{code\}/);
+  assert.doesNotMatch(main + detail, /SwipeDeleteRow/);
+  assert.match(hook, /state\.onRevealEnd\(reveal\)/);
+  assert.doesNotMatch(hook, /onDelete|commit\(|removeCurrency/);
+  assert.match(row, /onPress=\{onDelete\}/);
+  assert.match(row, /pointerEvents=\{actionAvailable \? 'auto' : 'none'\}/);
+  assert.match(row, /colors\.destructive/);
+  assert.match(currencyRow, /accessibilityActions=\{onDelete && !disabled/);
+});
+test('list and detail share validated removal and only detail navigates back after successful save', () => {
+  const controller = read('src/features/currency/use-currency-settings.ts');
+  const list = read('src/features/currency/use-sub-currency.ts');
+  assert.match(list, /view\.requestRemove\(item\.code, true\)/);
+  assert.match(controller, /requestRemove\(detailCode\)/);
+  assert.match(controller, /savedSubCode\(selected, preferences\)/);
+  assert.match(controller, /kind: 'confirm-remove', code: target, expected: preferences/);
+  assert.match(controller, /type: 'remove', code: selected, confirmed: true/);
+  assert.match(controller, /action\.type === 'remove' && mode === 'detail'/);
+});

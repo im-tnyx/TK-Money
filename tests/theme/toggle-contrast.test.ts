@@ -45,3 +45,12 @@ test('destructive foreground is independent of the selected accent and meets 3:1
     }
   }
 });
+
+test('destructive action icon meets 3:1 on its filled surface', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    for (const accent of accentOptions) {
+      const colors = resolveThemeColors(theme, accent);
+      assert.ok(contrast(colors.onDestructive, colors.destructive) >= 3, theme + ' ' + accent);
+    }
+  }
+});

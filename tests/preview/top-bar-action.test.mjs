@@ -26,7 +26,10 @@ test('Saved Sub Currency detail uses the shared circular delete icon instead of 
   assert.match(bar, /<Svg accessible=\{false\} width=\{topBar\.backIconSize\} height=\{topBar\.backIconSize\} viewBox="0 0 20 20">\s*<Path\s+d=\{rightAction\.icon === 'delete'/);
   assert.match(detail, /rightAction=\{isReady && detailCode \? \{\s*label: 'Remove Currency', icon: 'delete', accessibilityLabel: 'Remove ' \+ detailCode \+ ' currency',\s*disabled, onPress: onRemove,\s*\} : undefined\}/);
   assert.doesNotMatch(detail, /CurrencyRemoveButton/);
-  assert.match(controller, /function remove\(\) \{\s*if \(!detailCode \|\| disabled \|\| pending\.current\) return;\s*setError\(null\);\s*setActiveSheet\(\{ kind: 'confirm-remove', code: detailCode, expected: preferences \}\);/);
+  assert.match(controller, /function remove\(\) \{ requestRemove\(detailCode\); \}/);
+  assert.match(controller, /const target = savedSubCode\(selected, preferences\)/);
+  assert.match(controller, /setActiveSheet\(\{ kind: 'confirm-remove', code: target, expected: preferences \}\)/);
+  assert.match(controller, /if \(action\.type === 'remove' && mode === 'detail'\) setReturnAfterRemove\(true\)/);
   assert.match(controller, /type: 'remove', code: selected, confirmed: true/);
 });
 

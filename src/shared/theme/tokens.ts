@@ -24,6 +24,7 @@ export const themeColors = {
     textPrimary: palette.ink,
     textSecondary: palette.pine,
     destructive: palette.redStrong,
+    onDestructive: palette.white,
   },
   dark: {
     canvas: palette.midnight,
@@ -42,6 +43,7 @@ export const themeColors = {
     textPrimary: palette.moonlight,
     textSecondary: palette.silver,
     destructive: palette.redBright,
+    onDestructive: palette.white,
   },
 } as const;
 
@@ -83,6 +85,9 @@ export const settingsRow = {
   labelGap: 3,
   compactLabelGap: 2,
 } as const;
+
+/** Compact destructive reveal action; the full row slot is the touch target. */
+export const swipeAction = { circleSize: 40 } as const;
 
 export const topBar = {
   height: size.dp50,

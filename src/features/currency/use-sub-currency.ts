@@ -1,3 +1,7 @@
+import { useCallback, useLayoutEffect, useState, useRef } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { createSwipeRevealCoordinator } from '../../shared/ui/swipe-reveal';
+import type { CurrencyCode } from '../../shared/currency/currency-catalog';
 import { currencyReferenceSymbol } from '../../shared/currency/currency-catalog';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { formatCurrencyReferenceRow } from '../../shared/currency/currency-formatter';
@@ -6,6 +10,16 @@ import { useReferenceRates } from './use-reference-rate';
 
 export function useSubCurrency() {
   const view = useCurrencySettings('sub');
+  const [openCode, setOpenCode] = useState<CurrencyCode | null>(null);
+  const swipe = useRef(createSwipeRevealCoordinator<CurrencyCode>(setOpenCode)).current;
+  const swipeDisabled = view.screenProps.disabled || view.sheet?.visible === true;
+  useFocusEffect(useCallback(() => {
+    swipe.close();
+    return () => swipe.close();
+  }, [swipe]));
+  useLayoutEffect(() => {
+    swipe.close();
+  }, [swipe, swipeDisabled]);
   const { preferences } = useCurrencyPreferences();
   const { mainCode, mainDisplay, subCodes } = preferences;
   const quotes = useReferenceRates(view.screenProps.isReady ? subCodes : [], mainCode);
@@ -15,6 +29,21 @@ export function useSubCurrency() {
     const caption = item.code + ' · ' + item.name + ' (' + currencyReferenceSymbol(item.code) + ')';
     return {
       ...item,
+      swipeOpen: openCode === item.code,
+      swipeDisabled,
+      onRevealStart: () => !swipeDisabled && swipe.start(item.code),
+      onRevealEnd: (reveal: boolean) => swipe.finish(item.code, !swipeDisabled && reveal),
+      deleteLabel: 'Remove ' + item.code + ' currency',
+      onDelete: () => {
+        if (swipeDisabled || swipe.isDragging()) return;
+        swipe.close();
+        view.requestRemove(item.code, true);
+      },
+      onPress: () => {
+        if (swipeDisabled || swipe.isDragging()) return;
+        if (openCode !== null) { swipe.close(); return; }
+        item.onPress();
+      },
       referenceLabel: formatCurrencyReferenceRow(item.code, mainCode, mainDisplay, rate?.rate ?? null, result?.status !== 'unavailable'),
       referenceSubtitle: caption + (rate ? ' · ' + rate.date : result?.status === 'unavailable' ? ' · Rate unavailable' : ' · Loading rate…'),
     };
@@ -23,6 +52,8 @@ export function useSubCurrency() {
     ...view,
     screenProps: {
       ...view.screenProps,
+      onAdd: () => { swipe.close(); view.screenProps.onAdd(); },
+      goBack: () => { swipe.close(); view.screenProps.goBack(); },
       subCurrencies,
       hasReferenceRates: subCurrencies.some(({ code }) => quotes[code]?.status === 'ready'),
     },

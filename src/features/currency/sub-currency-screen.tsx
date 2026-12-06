@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { SwipeDeleteRow } from '../../shared/ui/swipe-delete-row';
 import { SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE } from '../settings/android-elastic-pull';
 import { SettingsScaffold } from '../settings/settings-scaffold';
 import { CurrencyCard, CurrencyHeading, CurrencyMessage, CurrencyRow, CurrencyStatus } from './currency-ui';
@@ -12,8 +13,12 @@ export function SubCurrencyScreen({ title, goBack, onAdd, canAdd, isReady, disab
       <CurrencyCard><CurrencyRow compact symbol={currentMain.symbol} label={currentMain.code} subtitle={currentMain.name} /></CurrencyCard>
       {subCurrencies.length > 0 && <>
         <CurrencyHeading>Sub Currencies</CurrencyHeading>
-        <CurrencyCard>{subCurrencies.map(({ code, referenceLabel, referenceSubtitle, onPress }, index) => <CurrencyRow key={code} label={referenceLabel} subtitle={referenceSubtitle}
-          financialLabel compact onPress={onPress} disabled={disabled} separator={index > 0} />)}</CurrencyCard>
+        <CurrencyCard>{subCurrencies.map(({ code, referenceLabel, referenceSubtitle, onPress, swipeOpen, swipeDisabled, onRevealStart, onRevealEnd, deleteLabel, onDelete }, index) =>
+          <SwipeDeleteRow key={code} open={swipeOpen} disabled={swipeDisabled} onRevealStart={onRevealStart} onRevealEnd={onRevealEnd}
+            deleteLabel={deleteLabel} onDelete={onDelete}>
+            <CurrencyRow label={referenceLabel} subtitle={referenceSubtitle}
+              financialLabel compact onPress={onPress} disabled={swipeDisabled} separator={index > 0} onDelete={onDelete} deleteLabel={deleteLabel} />
+          </SwipeDeleteRow>)}</CurrencyCard>
         {hasReferenceRates && <CurrencyMessage message="Reference rates · Frankfurter" />}
       </>}
       {!canAdd && !disabled && <CurrencyMessage message="All available Sub Currencies have been added." />}

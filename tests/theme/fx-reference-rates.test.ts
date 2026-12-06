@@ -38,7 +38,7 @@ test('reference lookup sends only pair codes; rejects HTTP failure, malformed re
   }));
 });
 
-test('reference display retains up to six fraction digits without changing ordinary preview precision', () => {
+test('reference display retains up to eight fraction digits without changing ordinary preview precision', () => {
   const d = DEFAULT_CURRENCY_DISPLAY;
   assert.equal(formatCurrencyPreview('USD', d), '$1.00');
   assert.equal(formatCurrencyReferencePreview('INR', d, sample.rate), '₹92.98049');
@@ -51,9 +51,22 @@ test('reference display retains up to six fraction digits without changing ordin
 test('saved Sub list uses ISO codes, one unit and the current Main reference value', () => {
   const d = DEFAULT_CURRENCY_DISPLAY;
   assert.equal(formatCurrencyReferenceRow('USD', 'INR', d, 92.98049), 'USD 1.00 = INR 92.98049');
-  assert.equal(formatCurrencyReferenceRow('EUR', 'INR', d, 100.6792293), 'EUR 1.00 = INR 100.679229');
+  assert.equal(formatCurrencyReferenceRow('EUR', 'INR', d, 100.6792293), 'EUR 1.00 = INR 100.6792293');
   assert.equal(formatCurrencyReferenceRow('INR', 'GBP', d, 0.0087), 'INR 1.00 = GBP 0.0087');
   assert.equal(formatCurrencyReferenceRow('USD', 'EUR', d, null, true), 'USD 1.00 → EUR …');
   assert.equal(formatCurrencyReferenceRow('USD', 'EUR', d, null), 'USD 1.00 → EUR —');
   assert.equal(formatCurrencyReferenceRow('USD', 'INR', { ...d, position: 'end', decimalDigits: 0 }, 92.98049), 'USD 1.00 = INR 92.98049');
+});
+
+test('reference precision preserves available digits, rounds only display above eight, and retains ordinary amount settings', () => {
+  const d = DEFAULT_CURRENCY_DISPLAY;
+  assert.equal(formatCurrencyReferencePreview('USD', d, 0.01075495), '$0.01075495');
+  assert.equal(formatCurrencyReferencePreview('INR', d, 100.67922935), '₹100.67922935');
+  assert.equal(formatCurrencyReferencePreview('INR', d, 100.679229356), '₹100.67922936');
+  assert.equal(formatCurrencyReferencePreview('INR', d, 92.5), '₹92.50');
+  assert.equal(formatCurrencyReferenceRow('INR', 'USD', d, 0.01075495), 'INR 1.00 = USD 0.01075495');
+  for (const decimalDigits of [0, 1, 2, 3] as const) {
+    assert.equal(formatCurrencyReferencePreview('INR', { ...d, decimalDigits }, 92.12345678), '₹92.12345678');
+  }
+  assert.equal(formatCurrencyPreview('USD', { ...d, decimalDigits: 3 }), '$1.000');
 });
