@@ -2,14 +2,14 @@
 
 | Field | Value |
 | --- | --- |
-| Status | In progress; first UI slice, validation pending |
+| Status | Draft PR #29 open; first UI slice implemented; validation pending |
 | Objective | Account header Add, separate group-first editor, transient Cash and Bank forms |
 | Implementation owner | ChatGPT (GitHub connector session) |
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner chat, 2026-12-06 IST: "New branch task banakar kaam start kare follow agent.md ke sath go"; subsequent "next". Scope recorded in Issue #28. No merge approval. |
 | Branch / base SHA | `feat/account-setup-foundation` / `f2c4247441f05cd25581ffbcb60a9053c6930391` |
-| Last implementation commit | See branch history; exact candidate to be recorded at review |
-| PR | Draft PR planned |
+| Last implementation commit | `d1fe3fcad76d91a63a490e9c759fa96209e9fd47` (GitHub connector session) |
+| PR | [Draft PR #29](https://github.com/im-tnyx/TK-Money/pull/29) |
 | Tracking Issue / Project item | [#28](https://github.com/im-tnyx/TK-Money/issues/28), related to broader [#10](https://github.com/im-tnyx/TK-Money/issues/10); Project item URL unavailable |
 | Project status / metadata | Unknown live status; intended In Progress; preserve all metadata |
 | Project sync | PENDING_SYNC, 2026-12-06 UTC: Project #3 read/write capability not available via connector; cannot verify canonical item or transition; no duplicate creation or board completion claim. |
@@ -32,6 +32,7 @@
 ## Validation and review
 
 - GitHub-only implementation. Local git diff check, dependency install, TypeScript, mobile bundles and physical devices not executed here; use existing PR CI for automated checks and explicit device evidence for runtime acceptance. Focused pure draft tests and route/source-boundary tests included.
+- Initial PR #29 head was verified as `d1fe3fcad76d91a63a490e9c759fa96209e9fd47`, base `f2c4247441f05cd25581ffbcb60a9053c6930391`. At that revision the [Expo mobile checks](https://github.com/im-tnyx/TK-Money/actions/runs/47677719082), [attribution fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/47677719090) and [attribution guard workflow](https://github.com/im-tnyx/TK-Money/actions/runs/47677719326) were in progress; no pass claimed. This evidence is historical after the documentation-only handoff commit; recheck the current PR head. Active rulesets 28285552 and 28328823 require strict up-to-date Commit attribution guard and Attribution guard integrity checks from App 5032971, plus PR and applicable CODEOWNERS/thread-resolution requirements. Draft PR remains blocked for merge.
 - Independent review: Deferred; no independent reviewer or device evidence yet. No formal approval or owner merge authorization.
 - Project #3: PENDING_SYNC. Do not claim Done or close Issue #28/#10.
 
