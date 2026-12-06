@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft PR #29 open; Credit Card exact-head CI passed at cb70db3; Borrowed-only Loan candidate validation pending |
+| Status | Draft PR #29 open; Loan preview test false positive repaired; exact-head CI pending |
 | Active Task | [Account setup foundation](tasks/2026-12-06-account-setup-foundation.md) |
-| Next action | Review the Borrowed-only Loan and prior account setup previews on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI and device checks before next account group; no financial persistence or merge authorization. |
+| Next action | Validate the repaired Borrowed-only Loan regression test and prior account setup previews on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI and device checks before next account group; no financial persistence or merge authorization. |
 
 ## Currency delivery reconciliation
 

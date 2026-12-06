@@ -92,7 +92,13 @@ test('Loan is Borrowed only, uses shared money fields and the existing modal for
   const controller = read('src/features/accounts/use-add-account.ts');
   const sheet = read('src/features/accounts/account-group-picker.tsx');
   assert.match(session, /id: 'loan', label: 'Loan', detail: 'Borrowed loans', enabled: true/);
-  assert.doesNotMatch([session, draft, fields, controller].join('\n'), /\bgiven\b|loanDirection|direction:|Amount Lent/i);
+  // Match a loan direction token, not React Native's unrelated flexDirection property.
+  const forbiddenLoanDirection = /\bgiven\b|\bloanDirection\b|\bdirection\s*:|['"]direction['"]\s*:|Amount Lent/i;
+  assert.doesNotMatch("flexDirection: 'row'", forbiddenLoanDirection);
+  for (const example of ["direction: 'borrowed'", "'direction': 'borrowed'", "loanDirection", "Given", "Amount Lent"]) {
+    assert.match(example, forbiddenLoanDirection);
+  }
+  assert.doesNotMatch([session, draft, fields, controller].join('\n'), forbiddenLoanDirection);
   assert.match(view, /\{loanForm && <LoanFields \{\.\.\.loanForm\} \/>\}/);
   assert.match(fields, /<AccountNameField label="Loan Name"/);
   assert.match(fields, /<AccountMoneyField label="Loan Amount"[^\n]*currencyChoices=\{currencyChoices\}/);
