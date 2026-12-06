@@ -15,7 +15,7 @@ test('account currency selector has circular token-owned icons, visible ISO iden
   assert.match(selector, /choices\.length \* currencySelectorTokens\.touchSize/);
   assert.match(selector, /justifyContent: 'flex-end'/);
   assert.doesNotMatch(selector, /flexWrap:/);
-  assert.match(fields, /<View style=\{referenceLayout \? styles\.referenceRow : styles\.amountRow\}>[\s\S]*?<InputField key=\{moneyInputKey\}[\s\S]*?grow \/>\s*<\/View>\s*\{choices\}\s*<\/View>/);
+  assert.match(fields, /<AccountFieldRow label=\{label\} leading=\{\{ symbol: currencySymbol \}\}>[\s\S]*?<InputField key=\{moneyInputKey\}[\s\S]*?grow \/>\s*<\/View>\s*\{choices\}\s*<\/AccountFieldRow>/);
   assert.match(fields, /amountInputWithChoices: \{ minWidth: accountFormTokens\.amountInputMinWidth \}/);
   assert.match(tokens, /amountInputMinWidth: size\.dp88/);
   assert.match(selector, />\{code\}<\/Text>/);
@@ -45,4 +45,38 @@ test('date grid, disclosure and form geometry use shared owners', () => {
   assert.match(row, /<DisclosureIndicator expanded=\{dropdown && expanded === true\}/);
   assert.match(grid, /minHeight: accountFormTokens\.touchSize/);
   assert.match(input, /numeric \? financialFontStyle\('400'\) : fontStyle\('400'\)/);
+});
+
+test('all six account forms share one leading column, caption inset and display text size', () => {
+  const root = 'src/features/accounts/';
+  const fields = read(root + 'account-form-fields.tsx');
+  const credit = read(root + 'credit-card-fields.tsx');
+  const loan = read(root + 'loan-fields.tsx');
+  const investment = read(root + 'investment-fields.tsx');
+  const calendar = read(root + 'calendar-date-choices.tsx');
+  const balance = read(root + 'add-account-screen.tsx');
+  const tokens = read('src/shared/theme/tokens/components/account-form.ts');
+  assert.match(tokens, /leading: \{ iconSize: size\.dp24, strokeWidth: size\.dp2, columnGap: spacing\.lg, labelInset: size\.dp24 \+ spacing\.lg/);
+  assert.match(fields, /width=\{accountFormTokens\.leading\.iconSize\} height=\{accountFormTokens\.leading\.iconSize\}/);
+  assert.match(fields, /strokeWidth=\{accountFormTokens\.leading\.strokeWidth\}/);
+  assert.match(fields, /label: \{ marginStart: accountFormTokens\.leading\.labelInset \}/);
+  assert.match(fields, /row: \{ minHeight: accountFormTokens\.rowMinHeight[^}]*gap: accountFormTokens\.leading\.columnGap/);
+  assert.match(fields, /<AccountFieldRow leading=\{\{ icon: 'name' \}\}>/);
+  assert.match(fields, /textRole="display-name" grow/);
+  assert.match(fields, /textRole="display-amount" grow/);
+  for (const source of [balance, credit, loan, investment]) {
+    assert.match(source, /<AccountNameField/);
+    assert.match(source, /<AccountMoneyField/);
+    assert.doesNotMatch(source, /referenceLayout|accountReferenceField/);
+  }
+  for (const source of [credit, calendar]) {
+    assert.match(source, /<AccountFieldRow label=\{label\} leading=\{\{ icon: 'calendar' \}\}>/);
+    assert.match(source, /<AccountDateValue value=\{value\}/);
+  }
+  assert.match(loan, /<AccountFieldRow label="Interest Rate \(%\) \(Optional\)" leading=\{\{ icon: 'rate' \}\}>/);
+  assert.match(investment, /<AccountFieldRow label="Tenure \(Optional\)" leading=\{\{ icon: 'tenure' \}\}>/);
+  assert.match(loan, /textRole="display-amount" grow/);
+  assert.match(investment, /textRole="display-amount" grow/);
+  assert.match(fields, /typographyTokens\.financialAmount, inputTokens\.displayAmount, financialFontStyle\('600'\)/);
+  assert.doesNotMatch(fields + credit + loan + investment, /fontSize:\s*\d+|width=\{\d+\}|height=\{\d+\}|referenceLayout/);
 });

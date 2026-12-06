@@ -38,7 +38,7 @@ test('existing row containers reuse Card; Credit Card form is flat', () => {
   assert.match(settings, /<Card key=\{cardIndex\}>/);
   assert.match(settings, /<Card>\s*<SelectionRow label="Haptic feedback" accessibilityRole="switch"/);
   assert.doesNotMatch(credit, /<Card\b|<SurfaceBackground\b|styles\.referenceCard/);
-  assert.match(credit, /<AccountNameField label="Name" referenceLayout/);
+  assert.match(credit, /<AccountNameField label="Name" value=/);
   for (const source of [groups, sub]) {
     assert.match(source, /<SwipeDeleteRow[\s\S]*?<Card><SelectionRow[\s\S]*?<\/Card>\s*<\/SwipeDeleteRow>/);
   }

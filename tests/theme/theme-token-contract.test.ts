@@ -104,3 +104,14 @@ test('inline account currency choices preserve the amount editing width and circ
   assert.equal(currencySelectorTokens.radius, radius.full);
   assert.equal(currencySelectorTokens.gap, spacing.sm);
 });
+
+test('account field icon, inset, height and display roles use the canonical scale', () => {
+  assert.equal(accountFormTokens.leading.iconSize, size.dp24);
+  assert.equal(accountFormTokens.leading.strokeWidth, size.dp2);
+  assert.equal(accountFormTokens.leading.columnGap, spacing.lg);
+  assert.equal(accountFormTokens.leading.labelInset, accountFormTokens.leading.iconSize + accountFormTokens.leading.columnGap);
+  assert.equal(accountFormTokens.rowMinHeight, inputTokens.plain.minHeight);
+  assert.equal(accountFormTokens.rowMinHeight, inputTokens.outline.minHeight);
+  assert.equal(inputTokens.displayName.fontSize, 24);
+  assert.equal(inputTokens.displayAmount.fontSize, inputTokens.displayName.fontSize);
+});

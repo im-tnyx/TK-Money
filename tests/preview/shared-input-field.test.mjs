@@ -39,15 +39,15 @@ test('shared InputField is one controlled native input with governed styles and 
   assert.doesNotMatch(input, /useState\(|useEffect\(|useRef\(|useRouter|useHapticFeedback|AsyncStorage|fetch\(|parseFloat\(|parseInt\(|maxHeight:/);
 });
 
-test('account name and money wrappers keep raw values, native currency remount and reference styling', () => {
+test('account name and money wrappers keep raw values, native currency remount and uniform display styling', () => {
   const fields = account('account-form-fields.tsx');
   assert.match(fields, /<InputField accessibilityLabel=\{label\} disabled=\{disabled\}\s*value=\{value\} onChangeText=\{onChange\} placeholder=\{label\}/);
-  assert.match(fields, /textRole=\{referenceLayout \? 'display-name' : 'body'\} grow=\{referenceLayout\}/);
+  assert.match(fields, /textRole="display-name" grow/);
   assert.match(fields, /<InputField key=\{moneyInputKey\} accessibilityLabel=\{label \+ ', ' \+ currencyCode\} disabled=\{disabled\}\s*value=\{value\} onChangeText=\{onChange\} placeholder="0" keyboardType="decimal-pad"/);
-  assert.match(fields, /textRole=\{referenceLayout \? 'display-amount' : 'amount'\} grow/);
+  assert.match(fields, /textRole="display-amount" grow/);
   assert.match(read('src/shared/ui/currency-selector.tsx'), /accessibilityRole="radio"/);
   assert.match(fields, /<CurrencySelector choices=\{currencyChoices\} disabled=\{disabled\}/);
-  assert.match(fields, /amountSize: inputTokens\.displayAmount\.fontSize/);
+  assert.match(fields, /inputTokens\.displayName, fontStyle\('600'\)/);
 });
 
 test('loan rate, investment tenure, Bank nickname and Custom Group name retain their native options', () => {
@@ -55,7 +55,7 @@ test('loan rate, investment tenure, Bank nickname and Custom Group name retain t
   const investment = account('investment-fields.tsx');
   const bank = account('bank-payment-modes.tsx');
   const custom = account('custom-group-sheet.tsx');
-  assert.match(loan, /<InputField accessibilityLabel="Interest Rate \(%\), optional" disabled=\{disabled\}\s*value=\{interestRate\} onChangeText=\{onInterestRate\} keyboardType="decimal-pad" placeholder="0"\s*textRole="amount" grow/);
+  assert.match(loan, /<InputField accessibilityLabel="Interest Rate \(%\), optional" disabled=\{disabled\}\s*value=\{interestRate\} onChangeText=\{onInterestRate\} keyboardType="decimal-pad" placeholder="0"\s*textRole="display-amount" grow/);
   assert.match(investment, /<InputField accessibilityLabel="Tenure \(Months\), optional" disabled=\{disabled\}\s*value=\{tenure\} onChangeText=\{onTenure\} keyboardType="number-pad" maxLength=\{INVESTMENT_TENURE_MAX_LENGTH\}/);
   assert.match(bank, /<InputField accessibilityLabel="Payment Mode Name" disabled=\{disabled\} variant="outline" padding="inset"\s*value=\{name\} onChangeText=\{onName\} maxLength=\{BANK_MODE_NAME_MAX_LENGTH\}/);
   assert.match(custom, /<InputField key=\{sheet\.key\} accessibilityLabel="Group Name" disabled=\{disabled\} variant="outline" padding="inset"\s*value=\{sheet\.name\} onChangeText=\{sheet\.onName\} autoCapitalize="words" autoCorrect=\{false\} multiline=\{false\}\s*maxLength=\{MAX_CUSTOM_GROUP_NAME_LENGTH\}/);

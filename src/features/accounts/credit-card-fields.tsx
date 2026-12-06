@@ -1,55 +1,42 @@
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { accountFormTokens, selectionRowTokens, typographyTokens } from '../../shared/theme/tokens';
+import { selectionRowTokens, typographyTokens } from '../../shared/theme/tokens';
 import { DateChoiceGrid } from './date-choice-grid';
 import { AccountDisclosureChevron } from './account-disclosure-chevron';
-import { accountReferenceField, AccountMoneyField, AccountNameField } from './account-form-fields';
+import { AccountDateValue, AccountFieldRow, AccountMoneyField, AccountNameField } from './account-form-fields';
 import type { useAddAccount } from './use-add-account';
 
 type CreditCardForm = NonNullable<ReturnType<typeof useAddAccount>['creditCardForm']>;
 type DayPicker = NonNullable<ReturnType<typeof useAddAccount>['dayPicker']>;
 
 export function CreditCardFields({ name, availableLimit, creditLimit, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onAvailableLimit, onCreditLimit, days }: CreditCardForm) {
-  const { colors, fontStyle, financialFontStyle } = useAppTheme();
+  const { colors, fontStyle } = useAppTheme();
   const currency = { currencySymbol, currencyCode, moneyInputKey, disabled };
   return <>
-      <AccountNameField label="Name" referenceLayout value={name} disabled={disabled} onChange={onName} />
-      <AccountMoneyField label="Current Available Limit" referenceLayout value={availableLimit} onChange={onAvailableLimit} {...currency} />
-      <AccountMoneyField label="Total Credit Limit" referenceLayout value={creditLimit} onChange={onCreditLimit} {...currency} currencyChoices={currencyChoices} />
+      <AccountNameField label="Name" value={name} disabled={disabled} onChange={onName} />
+      <AccountMoneyField label="Current Available Limit" value={availableLimit} onChange={onAvailableLimit} {...currency} />
+      <AccountMoneyField label="Total Credit Limit" value={creditLimit} onChange={onCreditLimit} {...currency} currencyChoices={currencyChoices} />
       {days.map(({ field, label, value, expanded, disabled: dayDisabled, onOpen }) =>
         <Pressable key={field} accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: value + ' of every month' }}
           accessibilityState={{ expanded, disabled: dayDisabled }} disabled={dayDisabled} onPress={onOpen}
-          style={({ pressed }) => [styles.referenceDate, (pressed || dayDisabled) && styles.muted]}>
-          <Text style={[styles.referenceLabel, typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>{label}</Text>
-          <View style={styles.referenceDateRow}>
-            <Svg accessible={false} width={accountReferenceField.iconSize} height={accountReferenceField.iconSize} viewBox="0 0 24 24">
-              <Path d="M3 5 H21 V21 H3 Z M7 3 V7 M17 3 V7 M3 10 H21 M7 13 H9 M11 13 H13 M15 13 H17 M7 17 H9 M11 17 H13 M15 17 H17"
-                fill="none" stroke={colors.textPrimary} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
-            </Svg>
-            <View style={styles.referenceDateValue}>
-              <Text style={[typographyTokens.financialAmount, styles.referenceDay, financialFontStyle('600'), { color: colors.textPrimary }]}>{value}</Text>
-              <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>of every month</Text>
-            </View>
+          style={({ pressed }) => (pressed || dayDisabled) && styles.muted}>
+          <AccountFieldRow label={label} leading={{ icon: 'calendar' }}>
+            <AccountDateValue value={value} suffix="of every month" />
             <AccountDisclosureChevron expanded={expanded} />
-          </View>
+          </AccountFieldRow>
         </Pressable>)}
     {/* Payment placeholders remain disabled until the financial contract is implemented. */}
-    <View accessible accessibilityLabel="Payment From" accessibilityValue={{ text: 'Payment' }} accessibilityState={{ disabled: true }} style={styles.from}>
-      <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>From</Text>
-      <View style={styles.paymentValue}>
-        <Svg accessible={false} width={20} height={20} viewBox="0 0 24 24">
-          <Path d="M3 5 H21 V19 H3 Z M3 10 H21 M6 15 H11" fill="none" stroke={colors.textSecondary} strokeWidth={1.7} strokeLinejoin="round" />
-        </Svg>
+    <View accessible accessibilityLabel="Payment From" accessibilityValue={{ text: 'Payment' }} accessibilityState={{ disabled: true }}>
+      <AccountFieldRow label="From" leading={{ icon: 'payment' }} muted>
         <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }]}>Payment</Text>
-      </View>
+      </AccountFieldRow>
     </View>
-    <View style={styles.row}>
+    <AccountFieldRow leading={{ icon: 'autoPay' }} muted>
       <Text style={[styles.rowLabel, typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }]}>Auto Pay</Text>
       <Switch accessibilityRole="switch" accessibilityLabel="Auto Pay" accessibilityHint="Not available yet"
         accessibilityState={{ disabled: true, checked: false }} disabled value={false}
         trackColor={{ false: colors.surfaceBorder }} ios_backgroundColor={colors.surfaceBorder} />
-    </View>
+    </AccountFieldRow>
   </>;
 }
 
@@ -58,14 +45,6 @@ export function CardDayChoices({ choices }: DayPicker) {
 }
 
 const styles = StyleSheet.create({
-  referenceDate: { gap: accountFormTokens.reference.fieldGap },
-  referenceLabel: { marginStart: accountReferenceField.labelInset },
-  referenceDateRow: { minHeight: accountFormTokens.rowMinHeight, flexDirection: 'row', alignItems: 'center', gap: accountReferenceField.columnGap },
-  referenceDateValue: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: accountFormTokens.rowGap },
-  referenceDay: { fontSize: accountReferenceField.daySize, fontWeight: '600' },
-  from: { gap: accountFormTokens.fieldGap },
-  paymentValue: { minHeight: accountFormTokens.rowMinHeight, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.rowGap },
-  row: { minHeight: accountFormTokens.rowMinHeight, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.rowGap },
   rowLabel: { flex: 1, flexShrink: 1 },
   muted: { opacity: selectionRowTokens.dimOpacity },
 });
