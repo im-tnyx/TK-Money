@@ -3,6 +3,7 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireImmutablePRChangedPaths } from './verify-pr-preview-pr-snapshot.mjs';
+import { isAllowedPreviewPath } from './verify-preview-source-tree.mjs';
 
 const repository = 'im-tnyx/TK-Money';
 const repositoryId = 1475367706;
@@ -10,7 +11,6 @@ const owner = 'im-tnyx';
 const ownerId = 271889561;
 const sha = /^[0-9a-f]{40}$/;
 const positive = /^[1-9][0-9]*$/;
-const allowed = /^(?:(?:src|assets|tests|docs|\.ai)\/.+|README\.md|DESIGN\.md|CHANGELOG\.md)$/;
 const sameRepo = (repo) => repo?.id === repositoryId && repo.full_name === repository;
 const isOwner = (user) => user?.id === ownerId && user.login === owner;
 const isSha = (value) => typeof value === 'string' && sha.test(value);
@@ -71,7 +71,7 @@ export function selectOwnerPreview(number, api, expected) {
   } catch {
     throw new PreviewAuthorizationError('PREVIEW_SNAPSHOT_DENIED: Immutable PR comparison or snapshot verification failed.');
   }
-  requireCondition(paths.every((path) => allowed.test(path)), 'Disallowed preview path.');
+  requireCondition(paths.every(isAllowedPreviewPath), 'Disallowed preview path.');
 
   return { approved: true, number, head: head.sha, base: base.sha, mergeBase: compare.merge_base_commit.sha, captured, compare };
 }
