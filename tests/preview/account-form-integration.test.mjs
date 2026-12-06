@@ -61,7 +61,7 @@ test('all six account forms share one leading column, caption inset and display 
   assert.match(fields, /strokeWidth=\{accountFormTokens\.leading\.strokeWidth\}/);
   assert.match(fields, /label: \{ marginStart: accountFormTokens\.leading\.labelInset \}/);
   assert.match(fields, /row: \{ minHeight: accountFormTokens\.rowMinHeight[^}]*gap: accountFormTokens\.leading\.columnGap/);
-  assert.match(fields, /<AccountFieldRow leading=\{\{ icon: 'name' \}\}>/);
+  assert.match(fields, /<AccountFieldRow leading=\{\{ icon: 'text_fields_alt' \}\}>/);
   assert.match(fields, /textRole="display-name" grow/);
   assert.match(fields, /textRole="display-amount" grow/);
   for (const source of [balance, credit, loan, investment]) {
@@ -70,7 +70,7 @@ test('all six account forms share one leading column, caption inset and display 
     assert.doesNotMatch(source, /referenceLayout|accountReferenceField/);
   }
   for (const source of [credit, calendar]) {
-    assert.match(source, /<AccountFieldRow label=\{label\} leading=\{\{ icon: 'calendar' \}\}>/);
+    assert.match(source, /<AccountFieldRow label=\{label\} leading=\{\{ icon: 'calendar_month' \}\}>/);
     assert.match(source, /<AccountDateValue value=\{value\}/);
   }
   assert.match(loan, /<AccountFieldRow label="Interest Rate \(%\) \(Optional\)" leading=\{\{ icon: 'rate' \}\}>/);
@@ -79,4 +79,27 @@ test('all six account forms share one leading column, caption inset and display 
   assert.match(investment, /textRole="display-amount" grow/);
   assert.match(fields, /typographyTokens\.financialAmount, inputTokens\.displayAmount, financialFontStyle\('600'\)/);
   assert.doesNotMatch(fields + credit + loan + investment, /fontSize:\s*\d+|width=\{\d+\}|height=\{\d+\}|referenceLayout/);
+});
+
+test('specified Material Symbols use local SVG outlines and token sizes', () => {
+  const icons = read('src/shared/ui/material-symbol.tsx');
+  const fields = read('src/features/accounts/account-form-fields.tsx');
+  const credit = read('src/features/accounts/credit-card-fields.tsx');
+  const calendar = read('src/features/accounts/calendar-date-choices.tsx');
+  const toolbar = read('src/shared/ui/top-bar.tsx');
+  const button = read('src/shared/theme/tokens/components/button.ts');
+  assert.match(icons, /save: \{\s*weight: 200, viewBox: '0 0 24 24',/);
+  for (const name of ['calendar_month', 'payments', 'text_fields_alt']) {
+    assert.ok(icons.includes(name + ": {\n    weight: 400, viewBox: '0 -960 960 960',"));
+  }
+  assert.match(icons, /<Svg accessible=\{false\} width=\{size\} height=\{size\} viewBox=\{symbol\.viewBox\}>/);
+  assert.match(icons, /<Path d=\{symbol\.d\} fill=\{color\} \/>/);
+  assert.doesNotMatch(icons, /<Text\b|<Image\b|strokeWidth=|https?:\/\/|fetch\(/);
+  assert.match(toolbar, /<MaterialSymbol name="save" size=\{size\} color=\{color\}/);
+  assert.match(button, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp20/);
+  assert.match(fields, /<MaterialSymbol name=\{icon\} size=\{accountFormTokens\.leading\.iconSize\} color=\{color\}/);
+  assert.match(credit, /leading=\{\{ icon: 'payments' \}\}/);
+  assert.match(credit, /leading=\{\{ icon: 'calendar_month' \}\}/);
+  assert.match(calendar, /leading=\{\{ icon: 'calendar_month' \}\}/);
+  assert.match(fields, /leading=\{\{ icon: 'text_fields_alt' \}\}/);
 });

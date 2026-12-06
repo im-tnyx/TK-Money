@@ -56,7 +56,7 @@ test('TopBar delegates rendering and touch guards to Button but retains semantic
   assert.doesNotMatch(button, /useHapticFeedback/);
 });
 
-test('Add Account keeps the disabled circular Save check visible without enabling saving or feedback', () => {
+test('Add Account keeps the disabled circular Save symbol visible without enabling saving or feedback', () => {
   const bar = read('src/shared/ui/top-bar.tsx');
   const button = read('src/shared/ui/button.tsx');
   const screen = read('src/features/accounts/add-account-screen.tsx');
@@ -65,7 +65,8 @@ test('Add Account keeps the disabled circular Save check visible without enablin
   assert.match(screen, /<TopBar title="Add Account"[^\n]*rightAction=\{saveAction\}/);
   assert.match(bar, /const disabledSave = rightAction\?\.icon === 'save' && rightAction\.disabled === true/);
   assert.match(bar, /disabled=\{rightAction\.disabled\}\s*keepDisabledVisible=\{disabledSave\}\s*accessibilityHint=\{disabledSave \? 'Saving is not available yet' : undefined\}/);
-  assert.match(bar, /icon === 'save' \? 'M3 10 L8 15 L17 5'/);
+  assert.match(bar, /if \(icon === 'save'\) return \(\{ color, size \}\) => <MaterialSymbol name="save" size=\{size\} color=\{color\} \/>/);
+  assert.doesNotMatch(bar, /M3 10 L8 15 L17 5/);
   assert.match(button, /const visibleDisabled = toolbar && props\.keepDisabledVisible === true && disabled && !loading/);
   assert.match(button, /resolveToolbarButtonAppearance\(colors, tone, visibleDisabled\)/);
   assert.match(button, /shouldMuteButton\(pressed, blocked, visibleDisabled\) && styles\.muted/);

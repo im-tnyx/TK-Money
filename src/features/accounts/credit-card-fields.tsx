@@ -20,14 +20,14 @@ export function CreditCardFields({ name, availableLimit, creditLimit, currencySy
         <Pressable key={field} accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: value + ' of every month' }}
           accessibilityState={{ expanded, disabled: dayDisabled }} disabled={dayDisabled} onPress={onOpen}
           style={({ pressed }) => (pressed || dayDisabled) && styles.muted}>
-          <AccountFieldRow label={label} leading={{ icon: 'calendar' }}>
+          <AccountFieldRow label={label} leading={{ icon: 'calendar_month' }}>
             <AccountDateValue value={value} suffix="of every month" />
             <AccountDisclosureChevron expanded={expanded} />
           </AccountFieldRow>
         </Pressable>)}
     {/* Payment placeholders remain disabled until the financial contract is implemented. */}
     <View accessible accessibilityLabel="Payment From" accessibilityValue={{ text: 'Payment' }} accessibilityState={{ disabled: true }}>
-      <AccountFieldRow label="From" leading={{ icon: 'payment' }} muted>
+      <AccountFieldRow label="From" leading={{ icon: 'payments' }} muted>
         <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }]}>Payment</Text>
       </AccountFieldRow>
     </View>

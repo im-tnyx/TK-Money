@@ -13,7 +13,7 @@ export function CalendarDateField({ label, value, expanded, disabled, onOpen }: 
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: value }}
     accessibilityState={{ expanded, disabled }} disabled={disabled} onPress={onOpen}
     style={({ pressed }) => (pressed || disabled) && styles.muted}>
-    <AccountFieldRow label={label} leading={{ icon: 'calendar' }}>
+    <AccountFieldRow label={label} leading={{ icon: 'calendar_month' }}>
       <AccountDateValue value={value} />
       <AccountDisclosureChevron expanded={expanded} />
     </AccountFieldRow>

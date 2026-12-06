@@ -6,17 +6,25 @@ import { useAppTheme } from '../../shared/theme/theme-provider';
 import { accountFormTokens, inputTokens, typographyTokens } from '../../shared/theme/tokens';
 import { CurrencySelector, type CurrencyChoice } from '../../shared/ui/currency-selector';
 import { InputField } from '../../shared/ui/input-field';
+import { MaterialSymbol, type MaterialSymbolName } from '../../shared/ui/material-symbol';
 
 const fieldIconPaths = {
-  name: 'M5 16 L12 3 L19 16 M8 11 H16 M3 21 H21',
-  calendar: 'M3 5 H21 V21 H3 Z M7 3 V7 M17 3 V7 M3 10 H21 M7 13 H9 M11 13 H13 M15 13 H17 M7 17 H9 M11 17 H13 M15 17 H17',
   rate: 'M3 19 L9 12 L13 16 L21 6 M15 6 H21 V12',
   tenure: 'M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 M12 6 V12 L16 14',
-  payment: 'M3 5 H21 V19 H3 Z M3 10 H21 M6 15 H11',
   autoPay: 'M20 7 A9 9 0 0 0 4 8 M20 3 V7 H16 M4 17 A9 9 0 0 0 20 16 M4 21 V17 H8',
   details: 'M4 6 H20 M4 12 H20 M4 18 H15',
 } as const;
-type FieldLeading = { icon: keyof typeof fieldIconPaths } | { symbol: string };
+type AccountFieldIconName = keyof typeof fieldIconPaths | Exclude<MaterialSymbolName, 'save'>;
+type FieldLeading = { icon: AccountFieldIconName } | { symbol: string };
+
+function AccountFieldIcon({ icon, color }: { icon: AccountFieldIconName; color: string }) {
+  if (icon === 'calendar_month' || icon === 'payments' || icon === 'text_fields_alt') {
+    return <MaterialSymbol name={icon} size={accountFormTokens.leading.iconSize} color={color} />;
+  }
+  return <Svg accessible={false} width={accountFormTokens.leading.iconSize} height={accountFormTokens.leading.iconSize} viewBox="0 0 24 24">
+    <Path d={fieldIconPaths[icon]} fill="none" stroke={color} strokeWidth={accountFormTokens.leading.strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>;
+}
 
 type TextFieldProps = { label: string; value: string; disabled: boolean; onChange: (value: string) => void };
 type MoneyFieldProps = TextFieldProps & {
@@ -37,9 +45,7 @@ export function AccountFieldRow({ leading, label, muted = false, children }: {
     <View style={styles.row}>
       <View accessible={false} style={styles.leading}>
         {'icon' in leading
-          ? <Svg accessible={false} width={accountFormTokens.leading.iconSize} height={accountFormTokens.leading.iconSize} viewBox="0 0 24 24">
-              <Path d={fieldIconPaths[leading.icon]} fill="none" stroke={color} strokeWidth={accountFormTokens.leading.strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
-            </Svg>
+          ? <AccountFieldIcon icon={leading.icon} color={color} />
           : <Text accessible={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}
               style={[inputTokens.displayName, fontStyle('600'), styles.symbol, { color }]}>{leading.symbol}</Text>}
       </View>
@@ -58,7 +64,7 @@ export function AccountDateValue({ value, suffix }: { value: string; suffix?: st
 }
 
 export function AccountNameField({ label, value, disabled, onChange }: TextFieldProps) {
-  return <AccountFieldRow leading={{ icon: 'name' }}>
+  return <AccountFieldRow leading={{ icon: 'text_fields_alt' }}>
     <InputField accessibilityLabel={label} disabled={disabled}
       value={value} onChangeText={onChange} placeholder={label}
       textRole="display-name" grow />

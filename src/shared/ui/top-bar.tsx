@@ -6,6 +6,7 @@ import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useAppTheme } from '../theme/theme-provider';
 import { topBar, typographyTokens } from '../theme/tokens';
 import { Button, type ButtonIcon } from './button';
+import { MaterialSymbol } from './material-symbol';
 import { SurfaceBackground } from './surface-background';
 
 export type TopBarAction = {
@@ -27,12 +28,13 @@ type TopBarProps = {
 type TopBarIcon = 'back' | 'close' | NonNullable<TopBarAction['icon']>;
 
 function toolbarIcon(icon: TopBarIcon): ButtonIcon {
+  if (icon === 'save') return ({ color, size }) => <MaterialSymbol name="save" size={size} color={color} />;
   return ({ color, size }) => <Svg accessible={false} width={size} height={size} viewBox="0 0 20 20">
     <Path
       d={icon === 'close' ? 'M4 4 L16 16 M16 4 L4 16'
         : icon === 'back' ? I18nManager.isRTL ? 'M6.5 1 L15.5 10 L6.5 19' : 'M13.5 1 L4.5 10 L13.5 19'
         : icon === 'delete' ? 'M3 5 H17 M8 5 V2 H12 V5 M5 5 L6 18 H14 L15 5 M8.5 8 V15 M11.5 8 V15'
-        : icon === 'save' ? 'M3 10 L8 15 L17 5' : 'M10 2 L10 18 M2 10 L18 10'}
+        : 'M10 2 L10 18 M2 10 L18 10'}
       fill="none" stroke={color} strokeWidth={2} strokeLinecap="square"
       strokeLinejoin={icon === 'back' || icon === 'close' ? 'miter' : undefined} />
   </Svg>;
