@@ -140,3 +140,48 @@ test('Wallet is an independent opening-balance draft using the configured Main c
   assert.deepEqual(state.drafts.wallet, { name: 'Travel wallet', openingAmount: '', currency: 'USD' });
   assert.equal(createAccountSetupSession().drafts.wallet, undefined);
 });
+
+test('payment mode overflow menu is keyed, exclusive, and edits/removes only its selected draft row', () => {
+  let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group: 'bank' }, prefs);
+  for (const name of ['Daily card', 'Backup card']) {
+    state = updateAccountSetup(state, { type: 'mode', action: { type: 'open' } }, prefs);
+    const key = state.bankModes.editor!.key;
+    state = updateAccountSetup(state, { type: 'mode', action: { type: 'name', key, value: name } }, prefs);
+    state = updateAccountSetup(state, { type: 'mode', action: { type: 'apply', key } }, prefs);
+  }
+  const first = { type: 'mode.menu.open', id: 1, formRevision: state.formRevision, key: state.nextModeMenuKey } as const;
+  assert.equal(updateAccountSetup(state, { ...first, id: 999 }, prefs), state);
+  assert.equal(updateAccountSetup(state, { ...first, formRevision: -1 }, prefs), state);
+  assert.equal(updateAccountSetup(state, first, null), state);
+  state = updateAccountSetup(state, first, prefs);
+  const firstKey = state.modeMenu!.key;
+  assert.deepEqual(state.modeMenu, { key: firstKey, id: 1 });
+  assert.equal(updateAccountSetup(state, { type: 'picker.open' }, prefs), state);
+  assert.equal(updateAccountSetup(state, { type: 'mode', action: { type: 'remove', id: 2 } }, prefs), state);
+  assert.equal(updateAccountSetup(state, { type: 'mode.menu.action', key: firstKey + 1, intent: 'remove' }, prefs), state);
+  assert.equal(updateAccountSetup(state, { type: 'mode.menu.action', key: firstKey, intent: 'remove' }, null), state);
+  state = updateAccountSetup(state, { type: 'mode.menu.close', key: firstKey }, null);
+  assert.equal(state.modeMenu, null);
+  assert.equal(state.bankModes.items.length, 2);
+  assert.equal(updateAccountSetup(state, first, prefs), state);
+  const second = { type: 'mode.menu.open', id: 2, formRevision: state.formRevision, key: state.nextModeMenuKey } as const;
+  state = updateAccountSetup(state, second, prefs);
+  const secondKey = state.modeMenu!.key;
+  assert.notEqual(firstKey, secondKey);
+  assert.equal(updateAccountSetup(state, { type: 'mode.menu.action', key: firstKey, intent: 'remove' }, prefs), state);
+  state = updateAccountSetup(state, { type: 'mode.menu.action', key: secondKey, intent: 'edit' }, prefs);
+  assert.equal(state.modeMenu, null);
+  assert.equal(state.bankModes.editor?.id, 2);
+  assert.equal(state.bankModes.editor?.name, 'Backup card');
+  assert.equal(updateAccountSetup(state, { type: 'mode.menu.open', id: 1, formRevision: state.formRevision, key: state.nextModeMenuKey }, prefs), state);
+  state = updateAccountSetup(state, { type: 'mode', action: { type: 'cancel', key: state.bankModes.editor!.key } }, prefs);
+  state = updateAccountSetup(state, { type: 'mode.menu.open', id: 1, formRevision: state.formRevision, key: state.nextModeMenuKey }, prefs);
+  state = updateAccountSetup(state, { type: 'mode.menu.action', key: state.modeMenu!.key, intent: 'remove' }, prefs);
+  assert.equal(state.modeMenu, null);
+  assert.deepEqual(state.bankModes.items.map(item => item.id), [2]);
+  assert.equal(updateAccountSetup(state, { type: 'mode.menu.open', id: 1, formRevision: state.formRevision, key: state.nextModeMenuKey }, prefs), state);
+  state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
+  assert.equal(updateAccountSetup(state, { type: 'mode.menu.open', id: 2, formRevision: state.formRevision, key: state.nextModeMenuKey }, prefs), state);
+  state = updateAccountSetup(state, { type: 'group.select', group: 'cash' }, prefs);
+  assert.equal(updateAccountSetup(state, { type: 'mode.menu.open', id: 2, formRevision: state.formRevision, key: state.nextModeMenuKey }, prefs), state);
+});

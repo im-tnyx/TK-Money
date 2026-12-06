@@ -33,7 +33,9 @@ export function AccountFieldRow({ leading, label, muted = false, children }: {
   const { colors, fontStyle } = useAppTheme();
   const color = muted ? colors.textSecondary : colors.textPrimary;
   return <View style={styles.field}>
-    {label && <Text style={[styles.label, typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>{label}</Text>}
+    <View style={styles.captionSlot}>
+      {label && <Text style={[styles.label, typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>{label}</Text>}
+    </View>
     <View style={styles.row}>
       <View accessible={false} style={styles.leading}>
         {'icon' in leading
@@ -50,8 +52,8 @@ export function AccountFieldRow({ leading, label, muted = false, children }: {
 export function AccountDateValue({ value, suffix }: { value: string; suffix?: string }) {
   const { colors, fontStyle, financialFontStyle } = useAppTheme();
   return <View style={styles.dateValue}>
-    <Text style={[typographyTokens.financialAmount, inputTokens.displayAmount, financialFontStyle('600'), { color: colors.textPrimary }]}>{value}</Text>
-    {suffix && <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{suffix}</Text>}
+    <Text style={[styles.valueText, typographyTokens.financialAmount, inputTokens.displayAmount, financialFontStyle('600'), { color: colors.textPrimary }]}>{value}</Text>
+    {suffix && <Text style={[styles.valueText, typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{suffix}</Text>}
   </View>;
 }
 
@@ -77,10 +79,12 @@ export function AccountMoneyField({ label, value, disabled, onChange, currencySy
 
 const styles = StyleSheet.create({
   field: { gap: accountFormTokens.leading.fieldGap },
-  label: { marginStart: accountFormTokens.leading.labelInset },
-  row: { minHeight: accountFormTokens.rowMinHeight, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.leading.columnGap },
+  captionSlot: { minHeight: accountFormTokens.captionMinHeight, justifyContent: 'flex-end' },
+  label: { marginStart: accountFormTokens.leading.labelInset, includeFontPadding: false },
+  row: { minHeight: accountFormTokens.fieldValueMinHeight, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.leading.columnGap },
   leading: { width: accountFormTokens.leading.slotWidth, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
-  symbol: { width: '100%', textAlign: 'center' },
+  symbol: { width: '100%', textAlign: 'center', includeFontPadding: false },
+  valueText: { includeFontPadding: false },
   amountInput: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
   amountInputWithChoices: { minWidth: accountFormTokens.amountInputMinWidth },
   dateValue: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: accountFormTokens.rowGap },

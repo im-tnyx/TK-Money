@@ -51,6 +51,22 @@ export function useAddAccount() {
   if (presentedModeEditor !== lastModeEditor) setLastModeEditor(presentedModeEditor);
   if (presentedCardDayPicker !== lastCardDayPicker) setLastCardDayPicker(presentedCardDayPicker);
   const sheetVisible = current.pickerOpen || activeModeEditor !== null || activeCardDayPicker !== null || activeCalendarDatePicker !== null || activeCurrencyChange !== null;
+  const activeMenu = current.modeMenu;
+  const menuItem = activeMenu ? current.bankModes.items.find(({ id }) => id === activeMenu.id) : undefined;
+  const menuOrigin = useRef<typeof activeMenu>(null);
+  useLayoutEffect(() => { menuOrigin.current = activeMenu; }, [activeMenu]);
+  const interactionBlocked = sheetVisible || activeMenu !== null;
+  function dismissModeMenu() {
+    if (!activeMenu || menuOrigin.current?.key !== activeMenu.key) return;
+    menuOrigin.current = null;
+    dispatch({ type: 'mode.menu.close', key: activeMenu.key });
+  }
+  function chooseModeMenu(intent: 'edit' | 'remove') {
+    const latest = getSnapshot();
+    if (closing.current || !activeMenu || menuOrigin.current?.key !== activeMenu.key || !menuItem || !latest.isReady || latest.hasReadError) return;
+    menuOrigin.current = null;
+    tap(); dispatch({ type: 'mode.menu.action', key: activeMenu.key, intent });
+  }
 
   function modeAction(action: BankModeAction) { dispatch({ type: 'mode', action }); }
   function dismissPicker() { dispatch({ type: 'picker.close' }); }
@@ -65,9 +81,10 @@ export function useAddAccount() {
     else if (activeCurrencyChange) dispatch({ type: 'currency.cancel', key: activeCurrencyChange.key });
     else dismissPicker();
   }
-  usePreventRemove(sheetVisible, dismissSheet);
+  usePreventRemove(interactionBlocked, () => { if (activeMenu) dismissModeMenu(); else dismissSheet(); });
 
   function close() {
+    if (activeMenu) { dismissModeMenu(); return; }
     if (sheetVisible) { dismissSheet(); return; }
     if (closing.current) return;
     closing.current = true;
@@ -90,10 +107,15 @@ export function useAddAccount() {
   const codes = available ? accountCurrencies(preferences) : [];
   const status = hasReadError ? 'Currency settings unavailable.' : !isReady ? 'Loading currency settings…' : null;
   const availability = bankModeAvailability(current.bankModes);
-  const modeControlsDisabled = !available || sheetVisible;
-  function openMode(id?: number) {
-    if (modeControlsDisabled || group !== 'bank' || (id === undefined && !availability.canAdd)) return;
-    Keyboard.dismiss(); tap(); modeAction({ type: 'open', id });
+  const modeControlsDisabled = !available || interactionBlocked;
+  function openMode() {
+    if (modeControlsDisabled || group !== 'bank' || !availability.canAdd) return;
+    Keyboard.dismiss(); tap(); modeAction({ type: 'open' });
+  }
+  function openModeMenu(id: number) {
+    const latest = getSnapshot();
+    if (closing.current || modeControlsDisabled || !latest.isReady || latest.hasReadError || group !== 'bank' || !current.bankModes.items.some(item => item.id === id)) return;
+    Keyboard.dismiss(); tap(); dispatch({ type: 'mode.menu.open', id, formRevision: current.formRevision, key: current.nextModeMenuKey });
   }
   const editorEnabled = available && activeModeEditor !== null;
   const modeEditor = presentedModeEditor ? {
@@ -123,7 +145,7 @@ export function useAddAccount() {
     currencySymbol: currencyInfo(draft.currency).symbol,
     currencyCode: draft.currency,
     moneyInputKey: group + ':' + draft.currency + ':' + current.moneyRevisions[group] + ':' + current.formRevision,
-    disabled: !available || sheetVisible,
+    disabled: !available || interactionBlocked,
     currencyChoices: codes.length > 1 ? codes.map((code) => ({
       code, symbol: currencyInfo(code).symbol, selected: code === draft.currency,
       onSelect: () => {
@@ -220,6 +242,10 @@ export function useAddAccount() {
     pickerOpen: current.pickerOpen,
     sheetVisible,
     modeEditor,
+    paymentMenu: activeMenu && menuItem ? {
+      name: menuItem.name, disabled: !available,
+      onDismiss: dismissModeMenu, onEdit: () => chooseModeMenu('edit'), onRemove: () => chooseModeMenu('remove'),
+    } : null,
     dayPicker,
     calendarPicker,
     bankModes: group === 'bank' && draft ? {
@@ -229,16 +255,14 @@ export function useAddAccount() {
       onAdd: () => openMode(),
       rows: current.bankModes.items.map(({ id, name, kind }) => ({
         id, name, kind, label: BANK_MODE_TYPES.find((choice) => choice.kind === kind)!.label,
-        onEdit: () => openMode(id),
-        onRemove: () => {
-          if (!modeControlsDisabled) { tap(); modeAction({ type: 'remove', id }); }
-        },
+        menuExpanded: activeMenu?.id === id,
+        onOpenMenu: () => openModeMenu(id),
       })),
     } : null,
     reduceMotion,
     status,
     onRetry: hasReadError ? () => { void retryRead(); } : undefined,
-    onOpenPicker: () => { if (!sheetVisible) { Keyboard.dismiss(); tap(); dispatch({ type: 'picker.open' }); } },
+    onOpenPicker: () => { if (!interactionBlocked) { Keyboard.dismiss(); tap(); dispatch({ type: 'picker.open' }); } },
     onDismissSheet: dismissSheet,
     onClose: close,
     saveAction: { label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: true, onPress: () => {} },

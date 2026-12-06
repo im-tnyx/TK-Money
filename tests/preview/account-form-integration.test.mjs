@@ -28,7 +28,7 @@ test('flat Credit Card, filled sheet actions and Bank action primitives', () => 
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const custom = read('src/features/accounts/custom-group-sheet.tsx');
   assert.doesNotMatch(credit, /<Card\b/);
-  assert.match(bank, /<Button iconOnly/);
+  assert.match(bank, /<MaterialTabIcon name="more_horiz" weight=\{200\} size=\{accountFormTokens\.paymentMode\.menuIconSize\}/);
   assert.match(bank, /<Button label="Add" icon=\{\(\{ color, size \}\) => <MaterialSymbol name="add" size=\{size\} color=\{color\}/);
   assert.match(bank, /label="Apply"[^\n]*variant="filled"/);
   assert.match(custom, /variant="filled" tone=\{deleting/);
@@ -59,8 +59,8 @@ test('all six account forms share one leading column, caption inset and display 
   assert.match(tokens, /leading: \{ iconSize: size\.dp20, slotWidth: size\.dp24, columnGap: spacing\.lg, labelInset: size\.dp24 \+ spacing\.lg/);
   assert.match(fields, /<MaterialSymbol name=\{fieldSymbols\[icon\]\} size=\{accountFormTokens\.leading\.iconSize\} color=\{color\}/);
   assert.doesNotMatch(fields, /react-native-svg|<Path\b|strokeWidth=/);
-  assert.match(fields, /label: \{ marginStart: accountFormTokens\.leading\.labelInset \}/);
-  assert.match(fields, /row: \{ minHeight: accountFormTokens\.rowMinHeight[^}]*gap: accountFormTokens\.leading\.columnGap/);
+  assert.match(fields, /label: \{ marginStart: accountFormTokens\.leading\.labelInset, includeFontPadding: false \}/);
+  assert.match(fields, /row: \{ minHeight: accountFormTokens\.fieldValueMinHeight[^}]*gap: accountFormTokens\.leading\.columnGap/);
   assert.match(fields, /<AccountFieldRow leading=\{\{ icon: 'text_fields_alt' \}\}>/);
   assert.match(fields, /textRole="display-name" grow/);
   assert.match(fields, /textRole="display-amount" grow/);
@@ -132,7 +132,7 @@ test('Bank debit card, internet banking and empty link use official SVG symbols 
   assert.match(bank, /<ModeIcon name="link" size=\{48\} color=\{colors\.textSecondary\}/);
   assert.doesNotMatch(bank, /M3 5 H21 V19 H3 Z|M3 10 L12 3 L21 10 Z|M10 7 H7 A5 5/);
   assert.match(bank, /<ModeIcon name=\{kind\} color=\{colors\.textPrimary\}/);
-  assert.match(bank, /<Button iconOnly icon=\{\(\{ color, size \}\) => <ModeIcon name=\{icon\}/);
+  assert.match(bank, /<ModeIcon name=\{action\.icon\} color=\{action\.icon === 'remove' \? colors\.destructive : colors\.textPrimary\}/);
 });
 
 test('Account Groups, Settings, Cheque and all destructive icons use pinned light Google SVGs', () => {
@@ -197,7 +197,7 @@ test('currency symbol typography is larger while raw amounts, ISO text and leadi
   assert.match(roles, /accountCurrencySymbol: \{ fontSize: fontSize\.sp24/);
   assert.match(roles, /currencySymbol: \{ fontSize: fontSize\.sp24/);
   assert.match(fields, /typographyTokens\.accountCurrencySymbol, fontStyle\('600'\)/);
-  assert.match(fields, /symbol: \{ width: '100%', textAlign: 'center' \}/);
+  assert.match(fields, /symbol: \{ width: '100%', textAlign: 'center', includeFontPadding: false \}/);
   assert.match(fields, /leading: \{ width: accountFormTokens\.leading\.slotWidth/);
   assert.match(roles, /currencyChoiceSymbol: \{ fontSize: fontSize\.sp20/);
   assert.match(choices, /typographyTokens\.currencyChoiceSymbol, fontStyle/);
@@ -235,7 +235,7 @@ test('Credit Card dates omit trailing chevrons, Payment placeholder shares the d
   assert.doesNotMatch(credit, /AccountDisclosureChevron/);
   assert.match(credit, /accessibilityState=\{\{ expanded, disabled: dayDisabled \}\} disabled=\{dayDisabled\} onPress=\{onOpen\}/);
   assert.match(credit, /<AccountFieldRow label="From" leading=\{\{ icon: 'payments' \}\} muted>\s*<Text style=\{\[styles\.rowLabel, inputTokens\.displayName, fontStyle\('600'\), \{ color: colors\.textSecondary \}\]\}>Payment<\/Text>/);
-  assert.match(fields, /row: \{ minHeight: accountFormTokens\.rowMinHeight, flexDirection: 'row', alignItems: 'center'/);
+  assert.match(fields, /row: \{ minHeight: accountFormTokens\.fieldValueMinHeight, flexDirection: 'row', alignItems: 'center'/);
   assert.match(loan, /label="Interest Rate \(%\) \(Optional\)" leading=\{\{ icon: 'rate' \}\}/);
   assert.doesNotMatch(loan, />%<\/Text>/);
   assert.match(button, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp24/);
@@ -246,7 +246,7 @@ test('Credit Card dates omit trailing chevrons, Payment placeholder shares the d
 test('compact bank Add and payment choices preserve access and single-row navigation', () => {
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const nav = read('src/shared/ui/bottom-navigation.tsx');
-  assert.match(bank, /accessibilityLabel="Add Payment Mode" variant="outline" size="xs" disabled=\{!canAdd\} onPress=\{onAdd\}/);
+  assert.match(bank, /accessibilityLabel="Add Payment Mode" variant="outline" size="xs" width=\{accountFormTokens\.paymentMode\.addButtonWidth\} disabled=\{!canAdd\} onPress=\{onAdd\}/);
   assert.match(bank, /<View style=\{styles\.choices\}>/);
   assert.doesNotMatch(bank, /ScrollView/);
   assert.match(bank, /choices: \{ flexDirection: 'row', alignItems: 'stretch'/);
@@ -313,6 +313,42 @@ test('added payment modes show only their icon and nickname on one line, preserv
   assert.doesNotMatch(list, />\{label\}<\/Text>/);
   assert.match(bank, /rowIdentity: \{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center'/);
   assert.match(bank, /rowText: \{ flex: 1, minWidth: 0 \}/);
-  assert.match(list, /<RowAction icon="edit" label=\{'Edit ' \+ name\} disabled=\{disabled\} onPress=\{onEdit\}/);
-  assert.match(list, /<RowAction icon="remove" label=\{'Remove ' \+ name\} disabled=\{disabled\} onPress=\{onRemove\}/);
+  assert.match(list, /accessibilityState=\{\{ expanded: menuExpanded, disabled \}\} disabled=\{disabled\} onPress=\{onOpenMenu\}/);
+  assert.match(list, /<MaterialTabIcon name="more_horiz" weight=\{200\} size=\{accountFormTokens\.paymentMode\.menuIconSize\}/);
+  assert.doesNotMatch(list, /onPress=\{onEdit\}|onPress=\{onRemove\}|<RowAction/);
+});
+
+test('every account field reserves the same caption slot and currency-safe value area', () => {
+  const fields = read('src/features/accounts/account-form-fields.tsx');
+  const tokens = read('src/shared/theme/tokens/components/account-form.ts');
+  const input = read('src/shared/ui/input-field.tsx');
+  const screen = read('src/features/accounts/add-account-screen.tsx');
+  assert.match(fields, /<View style=\{styles\.captionSlot\}>\s*\{label && <Text/);
+  assert.match(fields, /captionSlot: \{ minHeight: accountFormTokens\.captionMinHeight, justifyContent: 'flex-end' \}/);
+  assert.match(fields, /row: \{ minHeight: accountFormTokens\.fieldValueMinHeight, flexDirection: 'row', alignItems: 'center'/);
+  assert.match(tokens, /fieldValueMinHeight: size\.dp56, captionMinHeight: size\.dp16/);
+  assert.match(input, /display: \{ includeFontPadding: false, textAlignVertical: 'center' \}/);
+  assert.match(screen, /gap: accountFormTokens\.sectionGap/);
+  for (const path of ['add-account-screen.tsx', 'credit-card-fields.tsx', 'loan-fields.tsx', 'investment-fields.tsx']) {
+    const source = read('src/features/accounts/' + path);
+    assert.match(source, /<AccountNameField label="Name"/);
+    assert.doesNotMatch(source, /<AccountNameField label="(?:Account|Loan|Card) Name"/);
+  }
+});
+test('payment overflow has compact shape, accessible overlay, and guarded controller actions', () => {
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const screen = read('src/features/accounts/add-account-screen.tsx');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  const tabIcon = read('src/shared/ui/material-tab-icon.tsx');
+  assert.match(bank, /menuTouch: \{ width: accountFormTokens\.touchSize, minHeight: accountFormTokens\.touchSize/);
+  assert.match(bank, /menuShape: \{ width: accountFormTokens\.paymentMode\.menuVisualSize, height: accountFormTokens\.paymentMode\.menuVisualSize/);
+  assert.match(bank, /label: 'Edit', icon: 'edit', onPress: onEdit/);
+  assert.match(bank, /label: 'Delete', icon: 'remove', onPress: onRemove/);
+  assert.match(bank, /accessibilityViewIsModal onAccessibilityEscape=\{onDismiss\}/);
+  assert.match(screen, /accessibilityElementsHidden=\{paymentMenu !== null\}/);
+  assert.match(screen, /\{paymentMenu && <BankPaymentModeMenu \{\.\.\.paymentMenu\} \/>\}/);
+  assert.match(controller, /usePreventRemove\(interactionBlocked, \(\) => \{ if \(activeMenu\) dismissModeMenu\(\); else dismissSheet\(\); \}\)/);
+  assert.match(controller, /menuOrigin\.current\?\.key !== activeMenu\.key/);
+  assert.match(tabIcon, /size = bottomNavigation\.iconSize/);
+  assert.doesNotMatch(bank, /<Modal\b|<RowAction\b/);
 });

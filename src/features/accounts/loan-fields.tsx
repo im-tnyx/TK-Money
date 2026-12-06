@@ -13,7 +13,7 @@ export function LoanFields({ name, principal, emiAmount, fees, interestRate, fir
   const { colors, fontStyle } = useAppTheme();
   const currency = { currencySymbol, currencyCode, moneyInputKey, disabled };
   return <>
-    <AccountNameField label="Loan Name" value={name} disabled={disabled} onChange={onName} />
+    <AccountNameField label="Name" value={name} disabled={disabled} onChange={onName} />
     <AccountMoneyField label="Loan Amount" value={principal} onChange={onPrincipal} {...currency} currencyChoices={currencyChoices} />
     <AccountMoneyField label="EMI Amount (Optional)" value={emiAmount} onChange={onEmiAmount} {...currency} />
     <CalendarDateField label="First EMI Date" value={firstEmiDate} expanded={dateExpanded} disabled={dateDisabled} onOpen={onOpenDate}

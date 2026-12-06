@@ -12,7 +12,7 @@ type InvestmentForm = NonNullable<ReturnType<typeof useAddAccount>['investmentFo
 export function InvestmentFields({ name, amount, startDate, dateExpanded, dateDisabled, tenure, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onAmount, onTenure, onOpenDate }: InvestmentForm) {
   const { colors, fontStyle } = useAppTheme();
   return <>
-    <AccountNameField label="Account Name" value={name} disabled={disabled} onChange={onName} />
+    <AccountNameField label="Name" value={name} disabled={disabled} onChange={onName} />
     <AccountMoneyField label="Amount" value={amount} disabled={disabled} onChange={onAmount}
       currencySymbol={currencySymbol} currencyCode={currencyCode} moneyInputKey={moneyInputKey} currencyChoices={currencyChoices} />
     <CalendarDateField label="Start Date" value={startDate} expanded={dateExpanded} disabled={dateDisabled} onOpen={onOpenDate} />

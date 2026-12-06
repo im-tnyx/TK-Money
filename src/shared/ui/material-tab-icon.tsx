@@ -27,16 +27,17 @@ const iconPaths: Record<MaterialTabIconName, Record<MaterialTabIconWeight, strin
   },
 };
 
-export function MaterialTabIcon({ name, weight, color }: {
+export function MaterialTabIcon({ name, weight, color, size = bottomNavigation.iconSize }: {
   name: MaterialTabIconName;
   weight: MaterialTabIconWeight;
   color: ColorValue;
+  size?: number;
 }) {
   return (
     <Svg
       accessible={false}
-      width={bottomNavigation.iconSize}
-      height={bottomNavigation.iconSize}
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
     >
       <Path d={iconPaths[name][weight]} fill={color} />

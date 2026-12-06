@@ -43,6 +43,6 @@ export function CardDayChoices({ choices }: DayPicker) {
 }
 
 const styles = StyleSheet.create({
-  rowLabel: { flex: 1, flexShrink: 1 },
+  rowLabel: { flex: 1, flexShrink: 1, includeFontPadding: false },
   muted: { opacity: selectionRowTokens.dimOpacity },
 });

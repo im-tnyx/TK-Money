@@ -18,8 +18,8 @@ test('shared InputField is one controlled native input with governed styles and 
   assert.match(input, /keyboardType=\{keyboardType\} maxLength=\{maxLength\}/);
   assert.match(input, /autoCapitalize=\{autoCapitalize\} autoCorrect=\{autoCorrect\} multiline=\{multiline\}/);
   assert.match(input, /numeric \? typographyTokens\.financialAmount : typographyTokens\.body/);
-  assert.match(input, /textRole === 'display-name' && \[inputTokens\.displayName, fontStyle\('600'\)\]/);
-  assert.match(input, /textRole === 'display-amount' && \[inputTokens\.displayAmount, financialFontStyle\('400'\)\]/);
+  assert.match(input, /textRole === 'display-name' && \[styles\.display, inputTokens\.displayName, fontStyle\('600'\)\]/);
+  assert.match(input, /textRole === 'display-amount' && \[styles\.display, inputTokens\.displayAmount, financialFontStyle\('400'\)\]/);
   assert.match(input, /plain: inputTokens\.plain/);
   assert.match(input, /outline: inputTokens\.outline/);
   const tokens = read('src/shared/theme/tokens/components/input.ts');

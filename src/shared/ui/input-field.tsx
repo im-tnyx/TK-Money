@@ -40,8 +40,8 @@ export function InputField({
       numeric ? typographyTokens.financialAmount : typographyTokens.body,
       numeric ? financialFontStyle('400') : fontStyle('400'), { color: colors.textPrimary },
       variant !== 'plain' && { borderColor: colors.surfaceBorder },
-      textRole === 'display-name' && [inputTokens.displayName, fontStyle('600')],
-      textRole === 'display-amount' && [inputTokens.displayAmount, financialFontStyle('400')],
+      textRole === 'display-name' && [styles.display, inputTokens.displayName, fontStyle('600')],
+      textRole === 'display-amount' && [styles.display, inputTokens.displayAmount, financialFontStyle('400')],
     ]}
   />;
 }
@@ -50,4 +50,5 @@ const styles = StyleSheet.create({
   plain: inputTokens.plain,
   outline: inputTokens.outline,
   grow: { flex: 1, minWidth: 0 },
+  display: { includeFontPadding: false, textAlignVertical: 'center' },
 });

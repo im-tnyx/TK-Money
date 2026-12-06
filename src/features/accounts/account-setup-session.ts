@@ -32,6 +32,8 @@ export type AccountSetupSession = Readonly<{
   nextCurrencyKey: number;
   currencyNotices: Readonly<Partial<Record<AccountGroup, { from: CurrencyCode; to: CurrencyCode }>>>;
   bankModes: BankModeState;
+  modeMenu: Readonly<{ key: number; id: number }> | null;
+  nextModeMenuKey: number;
   cardDayPicker: CardDayPicker | null;
   nextCardDayKey: number;
   calendarDatePicker: CalendarDatePicker | null;
@@ -51,6 +53,9 @@ export type AccountSetupAction =
   | { type: 'currency.confirm'; key: number }
   | { type: 'currency.cancel'; key: number }
   | { type: 'mode'; action: BankModeAction }
+  | { type: 'mode.menu.open'; id: number; formRevision: number; key: number }
+  | { type: 'mode.menu.close'; key: number }
+  | { type: 'mode.menu.action'; key: number; intent: 'edit' | 'remove' }
   | ({ type: 'card.money'; field: 'availableLimit' | 'creditLimit'; value: string } & MoneyOrigin)
   | { type: 'card.day.open'; field: CardDayField }
   | { type: 'card.day.select'; key: number; value: number }
@@ -67,7 +72,7 @@ export type AccountSetupAction =
 
 export function createAccountSetupSession(): AccountSetupSession {
   return { pickerOpen: true, group: null, drafts: {}, formRevision: 0, currencyChange: null, nextCurrencyKey: 1, currencyNotices: {},
-    moneyRevisions: { cash: 0, bank: 0, 'credit-card': 0, wallet: 0, loan: 0, investment: 0 }, bankModes: createBankModeState(), cardDayPicker: null, nextCardDayKey: 1, calendarDatePicker: null, nextCalendarDateKey: 1 };
+    moneyRevisions: { cash: 0, bank: 0, 'credit-card': 0, wallet: 0, loan: 0, investment: 0 }, bankModes: createBankModeState(), modeMenu: null, nextModeMenuKey: 1, cardDayPicker: null, nextCardDayKey: 1, calendarDatePicker: null, nextCalendarDateKey: 1 };
 }
 
 export function accountCurrencies(preferences: CurrencyPreferences): readonly CurrencyCode[] {
@@ -136,6 +141,22 @@ function matchesMoneyOrigin(session: AccountSetupSession, group: AccountGroup, o
 
 export function updateAccountSetup(session: AccountSetupSession, action: AccountSetupAction, preferences: CurrencyPreferences | null): AccountSetupSession {
   const current = preferences ? reconcileAccountSetup(session, preferences) : session;
+  const menu = current.modeMenu;
+  if (menu) {
+    if (action.type === 'mode.menu.close' && action.key === menu.key) return { ...current, modeMenu: null };
+    if (action.type === 'mode.menu.action' && action.key === menu.key && preferences && current.group === 'bank' &&
+      current.bankModes.items.some(({ id }) => id === menu.id) && (action.intent === 'edit' || action.intent === 'remove')) {
+      const bankModes = updateBankModes(current.bankModes, action.intent === 'edit' ? { type: 'open', id: menu.id } : { type: 'remove', id: menu.id });
+      return { ...current, modeMenu: null, bankModes };
+    }
+    return current;
+  }
+  if (action.type === 'mode.menu.close' || action.type === 'mode.menu.action') return current;
+  if (action.type === 'mode.menu.open') {
+    if (!preferences || current.group !== 'bank' || current.formRevision !== action.formRevision || current.nextModeMenuKey !== action.key || current.pickerOpen || current.bankModes.editor ||
+      current.cardDayPicker || current.calendarDatePicker || current.currencyChange || !current.bankModes.items.some(({ id }) => id === action.id)) return current;
+    return { ...current, modeMenu: { key: current.nextModeMenuKey, id: action.id }, nextModeMenuKey: current.nextModeMenuKey + 1 };
+  }
   const pending = current.currencyChange;
   if (pending) {
     if (action.type === 'currency.cancel' && action.key === pending.key) {

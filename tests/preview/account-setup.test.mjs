@@ -22,7 +22,7 @@ test('Account editor renders safe-area gutters, controlled picker, keyboard view
   assert.match(view, /<KeyboardAvoidingView/);
   assert.match(view, /rightAction=\{saveAction\}/);
   assert.match(controller, /icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: true/);
-  assert.match(controller, /usePreventRemove\(sheetVisible, dismissSheet\)/);
+  assert.match(controller, /usePreventRemove\(interactionBlocked, \(\) => \{ if \(activeMenu\) dismissModeMenu\(\); else dismissSheet\(\); \}\)/);
   const shell = read('src/shared/ui/bottom-sheet.tsx');
   const policy = read('src/shared/ui/bottom-sheet-policy.ts');
   assert.match(shell, /resolveBottomSheetInsets\(insets, keyboardOpen\)/);
@@ -59,7 +59,7 @@ test('Wallet uses the existing name/amount editor without Bank-specific fields, 
   assert.match(controller, /form: group !== null && group !== 'credit-card' && group !== 'loan' && group !== 'investment' && balanceDraft && commonForm \?/);
   assert.match(controller, /bankModes: group === 'bank' && draft \?/);
   assert.match(view, /\{form && <AccountFields \{\.\.\.form\} \/>\}/);
-  assert.match(view, /<AccountNameField label="Account Name"/);
+  assert.match(view, /<AccountNameField label="Name"/);
   assert.match(view, /<AccountMoneyField label="Opening Amount"/);
   assert.doesNotMatch(view, /Wallet Type|Wallet Provider|Link Bank/);
   assert.doesNotMatch(controller, /AsyncStorage|expo-sqlite|fetch\(|\bcommit\(/);
@@ -119,7 +119,7 @@ test('Loan is Borrowed only, uses shared money fields and the existing modal for
   }
   assert.doesNotMatch([session, draft, fields, controller].join('\n'), forbiddenLoanDirection);
   assert.match(view, /\{loanForm && <LoanFields \{\.\.\.loanForm\} \/>\}/);
-  assert.match(fields, /<AccountNameField label="Loan Name"/);
+  assert.match(fields, /<AccountNameField label="Name"/);
   assert.match(fields, /<AccountMoneyField label="Loan Amount"[^\n]*currencyChoices=\{currencyChoices\}/);
   assert.match(fields, /EMI Amount \(Optional\)/);
   assert.match(fields, /<CalendarDateField label="First EMI Date"/);
@@ -143,7 +143,7 @@ test('Investment uses shared name, money and calendar controls, optional constra
   const calendar = read('src/features/accounts/calendar-date-choices.tsx');
   assert.match(session, /id: 'investment', label: 'Investment', detail: 'Investment accounts', enabled: true/);
   assert.match(view, /\{investmentForm && <InvestmentFields \{\.\.\.investmentForm\} \/>\}/);
-  assert.match(fields, /<AccountNameField label="Account Name"/);
+  assert.match(fields, /<AccountNameField label="Name"/);
   assert.match(fields, /<AccountMoneyField label="Amount"/);
   assert.match(fields, /<CalendarDateField label="Start Date"/);
   assert.match(fields, /accessibilityLabel="Tenure \(Months\), optional"/);

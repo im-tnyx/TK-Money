@@ -1,9 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { accountFormTokens, buttonTokens, selectionRowTokens, settingsRow, typographyTokens } from '../../shared/theme/tokens';
+import { accountFormTokens, buttonTokens, selectionRowTokens, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { InputField } from '../../shared/ui/input-field';
 import { Button } from '../../shared/ui/button';
 import { MaterialSymbol, type LightMaterialSymbolName } from '../../shared/ui/material-symbol';
+import { MaterialTabIcon } from '../../shared/ui/material-tab-icon';
 import { BANK_MODE_NAME_MAX_LENGTH, type BankModeKind } from './bank-payment-mode-draft';
 import type { useAddAccount } from './use-add-account';
 
@@ -24,9 +26,28 @@ function ModeIcon({ name, size = accountFormTokens.leading.iconSize, color }: { 
   return <MaterialSymbol name={symbol} size={size} color={color} />;
 }
 
-function RowAction({ icon, label, disabled, onPress }: { icon: 'edit' | 'remove'; label: string; disabled: boolean; onPress: () => void }) {
-  return <Button iconOnly icon={({ color, size }) => <ModeIcon name={icon} color={color} size={size} />}
-    accessibilityLabel={label} variant="outline" tone={icon === 'remove' ? 'destructive' : 'neutral'} size="sm" disabled={disabled} onPress={onPress} />;
+type ModeMenuProps = NonNullable<ViewModel['paymentMenu']>;
+
+/** Screen-local popup layer, not a second native modal. Edit can open the existing editor atomically. */
+export function BankPaymentModeMenu({ name, disabled, onDismiss, onEdit, onRemove }: ModeMenuProps) {
+  const { colors, fontStyle } = useAppTheme();
+  return <View style={[StyleSheet.absoluteFill, styles.menuOverlay]} accessibilityViewIsModal onAccessibilityEscape={onDismiss}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Dismiss payment mode actions" onPress={onDismiss}
+      style={[StyleSheet.absoluteFill, { backgroundColor: colors.sheetBackdropSolid }]} />
+    <SafeAreaView pointerEvents="box-none" style={styles.menuSafeArea}>
+      <View style={[styles.menuCard, { backgroundColor: colors.canvas, borderColor: colors.surfaceBorder }]}>
+        <Text accessibilityRole="header" numberOfLines={1} ellipsizeMode="tail"
+          style={[styles.menuTitle, typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }]}>{name}</Text>
+        {([{ label: 'Edit', icon: 'edit', onPress: onEdit }, { label: 'Delete', icon: 'remove', onPress: onRemove }] as const).map(action =>
+          <Pressable key={action.icon} accessibilityRole="button" accessibilityLabel={action.label + ' ' + name}
+            accessibilityState={{ disabled }} disabled={disabled} onPress={action.onPress}
+            style={({ pressed }) => [styles.menuAction, (pressed || disabled) && styles.muted]}>
+            <ModeIcon name={action.icon} color={action.icon === 'remove' ? colors.destructive : colors.textPrimary} />
+            <Text style={[typographyTokens.body, fontStyle('400'), { color: action.icon === 'remove' ? colors.destructive : colors.textPrimary }]}>{action.label}</Text>
+          </Pressable>)}
+      </View>
+    </SafeAreaView>
+  </View>;
 }
 
 export function BankPaymentModes({ canAdd, limitReached, disabled, onAdd, rows }: ModeListProps) {
@@ -34,22 +55,27 @@ export function BankPaymentModes({ canAdd, limitReached, disabled, onAdd, rows }
   return <View style={styles.section}>
     <View style={styles.header}>
       <Text accessibilityRole="header" style={[styles.headerLabel, typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }]}>Linked Payment Modes</Text>
-      <Button label="Add" icon={({ color, size }) => <MaterialSymbol name="add" size={size} color={color} />} accessibilityLabel="Add Payment Mode" variant="outline" size="xs" disabled={!canAdd} onPress={onAdd} />
+      <Button label="Add" icon={({ color, size }) => <MaterialSymbol name="add" size={size} color={color} />} accessibilityLabel="Add Payment Mode" variant="outline" size="xs" width={accountFormTokens.paymentMode.addButtonWidth} disabled={!canAdd} onPress={onAdd} />
     </View>
     {limitReached && <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>Payment mode limit reached.</Text>}
     {rows.length === 0 ? <View style={styles.empty}>
       <ModeIcon name="link" size={48} color={colors.textSecondary} />
       <Text style={[typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textSecondary, textAlign: 'center' }]}>No linked payment modes</Text>
       <Text style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary, textAlign: 'center' }]}>Add a named payment mode for this bank account.</Text>
-    </View> : rows.map(({ id, name, kind, label, onEdit, onRemove }) =>
+    </View> : rows.map(({ id, name, kind, label, menuExpanded, onOpenMenu }) =>
       <View key={id} style={styles.row}>
         <View accessible accessibilityLabel={name + ', ' + label} style={styles.rowIdentity}>
           <ModeIcon name={kind} color={colors.textPrimary} />
           <Text numberOfLines={1} ellipsizeMode="tail"
             style={[styles.rowText, typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{name}</Text>
         </View>
-        <RowAction icon="edit" label={'Edit ' + name} disabled={disabled} onPress={onEdit} />
-        <RowAction icon="remove" label={'Remove ' + name} disabled={disabled} onPress={onRemove} />
+        <Pressable accessibilityRole="button" accessibilityLabel={'Actions for ' + name}
+          accessibilityState={{ expanded: menuExpanded, disabled }} disabled={disabled} onPress={onOpenMenu}
+          style={({ pressed }) => [styles.menuTouch, (pressed || disabled) && styles.muted]}>
+          <View style={[styles.menuShape, { borderColor: colors.surfaceBorder }]}>
+            <MaterialTabIcon name="more_horiz" weight={200} size={accountFormTokens.paymentMode.menuIconSize} color={colors.textPrimary} />
+          </View>
+        </Pressable>
       </View>)}
   </View>;
 }
@@ -87,6 +113,13 @@ const styles = StyleSheet.create({
   row: { minHeight: settingsRow.minHeight, flexDirection: 'row', alignItems: 'center' },
   rowIdentity: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
   rowText: { flex: 1, minWidth: 0 },
+  menuTouch: { width: accountFormTokens.touchSize, minHeight: accountFormTokens.touchSize, alignItems: 'center', justifyContent: 'center' },
+  menuShape: { width: accountFormTokens.paymentMode.menuVisualSize, height: accountFormTokens.paymentMode.menuVisualSize, borderRadius: buttonTokens.radius, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  menuOverlay: { justifyContent: 'center' },
+  menuSafeArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: accountFormTokens.verticalPadding },
+  menuCard: { width: '100%', maxWidth: accountFormTokens.paymentMode.menuCardMaxWidth, borderRadius: surfaceShape.cornerRadius, borderWidth: StyleSheet.hairlineWidth, padding: accountFormTokens.paymentMode.menuPadding },
+  menuTitle: { marginBottom: accountFormTokens.rowGap },
+  menuAction: { minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.rowGap },
   editor: { gap: accountFormTokens.paymentMode.editorGap },
   choices: { flexDirection: 'row', alignItems: 'stretch', gap: accountFormTokens.paymentMode.choiceGap },
   choiceTouch: { minHeight: accountFormTokens.touchSize, minWidth: accountFormTokens.touchSize, flexBasis: 0, flexShrink: 1, justifyContent: 'center' },

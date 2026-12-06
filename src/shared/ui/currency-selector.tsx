@@ -22,7 +22,7 @@ export function CurrencySelector({ choices, disabled }: { choices: readonly Curr
           <Text accessible={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}
             style={[typographyTokens.currencyChoiceSymbol, fontStyle(selected ? '600' : '400'), { color: selected ? colors.accent : colors.textPrimary }]}>{symbol}</Text>
         </View>
-        <Text style={[typographyTokens.caption, fontStyle(selected ? '600' : '400'), { color: selected ? colors.accent : colors.textSecondary }]}>{code}</Text>
+        <Text numberOfLines={1} style={[styles.code, typographyTokens.caption, fontStyle(selected ? '600' : '400'), { color: selected ? colors.accent : colors.textSecondary }]}>{code}</Text>
       </Pressable>)}
   </ScrollView>;
 }
@@ -34,5 +34,6 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', gap: currencySelectorTokens.labelGap },
   icon: { width: currencySelectorTokens.iconSize, height: currencySelectorTokens.iconSize,
     borderRadius: currencySelectorTokens.radius, alignItems: 'center', justifyContent: 'center' },
+  code: { includeFontPadding: false },
   muted: { opacity: selectionRowTokens.dimOpacity },
 });
