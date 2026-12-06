@@ -84,3 +84,14 @@ test('short sheets have no duplicated scroll bottom padding and long sheets may 
   assert.match(shell, /sheet: \{[^}]*flexShrink: 1/);
   assert.match(shell, /footer: \{ flexShrink: 0/);
 });
+
+test('keyboard-open action gutter is one shared 16dp inset, not a second footer or safe-area padding', () => {
+  const tokens = read('src/shared/theme/tokens/components/sheet.ts');
+  const policy = read('src/shared/ui/bottom-sheet-policy.ts');
+  const shell = read('src/shared/ui/bottom-sheet.tsx');
+  assert.match(tokens, /keyboardBottomGap: spacing\.lg/);
+  assert.match(policy, /paddingBottom: keyboardOpen \? sheetTokens\.keyboardBottomGap : Math\.max\(sheetTokens\.minimumBottomInset, insets\.bottom\)/);
+  assert.match(shell, /\.\.\.resolveBottomSheetInsets\(insets, keyboardOpen\)/);
+  assert.match(shell, /paddingBottom: footer \|\| keyboardOpen \? 0 : sheetTokens\.contentBottomPadding/);
+  assert.match(shell, /footer: \{ flexShrink: 0, paddingTop: sheetTokens\.footerGap \}/);
+});

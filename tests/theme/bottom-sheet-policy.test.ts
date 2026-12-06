@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { cardTokens, inputTokens, settingsRow, sheetTokens } from '../../src/shared/theme/tokens';
+import { cardTokens, inputTokens, layout, settingsRow, sheetTokens, spacing } from '../../src/shared/theme/tokens';
 import { dockedKeyboardOverlap, dispatchSheetDismissal, isSheetDismissBlocked, resolveBottomSheetInsets } from '../../src/shared/ui/bottom-sheet-policy';
 
 test('sheet tokens preserve established geometry and share the 24dp card/input radius', () => {
@@ -11,6 +11,9 @@ test('sheet tokens preserve established geometry and share the 24dp card/input r
   assert.equal(sheetTokens.maxHeight, '85%');
   assert.equal(sheetTokens.topClearance, 16);
   assert.equal(sheetTokens.minimumBottomInset, 8);
+  assert.equal(sheetTokens.keyboardBottomGap, 16);
+  assert.equal(sheetTokens.keyboardBottomGap, spacing.lg);
+  assert.equal(sheetTokens.keyboardBottomGap, layout.sheetHorizontalPadding);
   assert.equal(sheetTokens.footerGap, 8);
   assert.equal(sheetTokens.headerMinHeight, settingsRow.minHeight);
   assert.deepEqual(sheetTokens.headerGaps, { compact: 12, standard: 16 });
@@ -44,9 +47,17 @@ test('hidden or saving sheets never dispatch a dismiss callback', () => {
   assert.equal(calls, 1);
 });
 
-test('docked keyboard replaces bottom safe area, without changing 16dp side gutters', () => {
-  assert.deepEqual(resolveBottomSheetInsets({ top: 47, bottom: 34, left: 0, right: 0 }, true),
-    { marginTop: 63, paddingLeft: 16, paddingRight: 16, paddingBottom: 0 });
+test('docked keyboard keeps a single 16dp bottom action gutter without adding the covered safe area', () => {
+  const ios = { top: 47, bottom: 34, left: 0, right: 0 };
+  const android = { top: 0, bottom: 0, left: 0, right: 0 };
+  assert.deepEqual(resolveBottomSheetInsets(ios, true),
+    { marginTop: 63, paddingLeft: 16, paddingRight: 16, paddingBottom: 16 });
+  assert.deepEqual(resolveBottomSheetInsets(android, true),
+    { marginTop: 16, paddingLeft: 16, paddingRight: 16, paddingBottom: 16 });
+  assert.deepEqual(resolveBottomSheetInsets({ ...ios, left: 44, right: 8 }, true),
+    { marginTop: 63, paddingLeft: 60, paddingRight: 24, paddingBottom: 16 });
+  assert.equal(resolveBottomSheetInsets(ios, false).paddingBottom, 34);
+  assert.equal(resolveBottomSheetInsets(android, false).paddingBottom, 8);
   const screen = { width: 390, height: 844 };
   assert.equal(dockedKeyboardOverlap(screen, { screenX: 0, screenY: 544, width: 390, height: 300 }), 300);
   assert.equal(dockedKeyboardOverlap(screen, { screenX: 20, screenY: 300, width: 350, height: 300 }), 0);

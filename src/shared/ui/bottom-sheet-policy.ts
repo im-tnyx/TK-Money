@@ -4,7 +4,8 @@ export function resolveBottomSheetInsets(insets: { top: number; bottom: number; 
   return {
     marginTop: insets.top + sheetTokens.topClearance,
     ...resolveSheetHorizontalPadding(insets),
-    paddingBottom: keyboardOpen ? 0 : Math.max(sheetTokens.minimumBottomInset, insets.bottom),
+    // The docked keyboard consumes the device bottom safe area, not the action gutter.
+    paddingBottom: keyboardOpen ? sheetTokens.keyboardBottomGap : Math.max(sheetTokens.minimumBottomInset, insets.bottom),
   };
 }
 

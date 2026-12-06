@@ -8,6 +8,7 @@ export const sheetTokens = {
   maxHeight: '85%',
   topClearance: spacing.lg,
   minimumBottomInset: spacing.sm,
+  keyboardBottomGap: spacing.lg,
   headerMinHeight: settingsRow.minHeight,
   headerGaps: { compact: settingsRow.columnGap, standard: spacing.lg },
   actionMinSize: size.dp48,
