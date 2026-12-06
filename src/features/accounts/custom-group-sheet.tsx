@@ -19,7 +19,11 @@ export function CustomGroupSheet({ sheet }: { sheet: Sheet }) {
   return <BottomSheet visible={sheet !== null} contentMounted={sheet !== null}
     title={sheet?.title ?? ''} backdropLabel="Dismiss account group editor"
     dismissLabel="Cancel" dismissDisabled={disabled} onDismiss={sheet?.onDismiss}
-    reduceMotion={reduceMotion} keyboardAvoiding headerGap="compact" contentGap="roomy" actionPresentation="ghost">
+    reduceMotion={reduceMotion} keyboardAvoiding headerGap="compact" contentGap="roomy" actionPresentation="ghost"
+    footer={sheet && <Button label={deleting ? 'Delete' : 'Save'}
+            accessibilityLabel={deleting ? 'Confirm delete custom group' : 'Save custom group'}
+            variant="filled" tone={deleting ? 'destructive' : 'accent'} size="md" width="full"
+            disabled={disabled} loading={sheet.isSaving} loadingLabel="Saving…" onPress={sheet.onSave} />}>
     {sheet && <>
       {deleting ? <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>
         Delete the custom label "{sheet.name}"? This does not delete any financial accounts.
@@ -33,10 +37,7 @@ export function CustomGroupSheet({ sheet }: { sheet: Sheet }) {
       </>}
           {sheet.error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
             style={[typographyTokens.secondary, fontStyle('400'), { color: colors.destructive }]}>{sheet.error}</Text>}
-          <Button label={deleting ? 'Delete' : 'Save'}
-            accessibilityLabel={deleting ? 'Confirm delete custom group' : 'Save custom group'}
-            variant="filled" tone={deleting ? 'destructive' : 'accent'} size="md" width="full"
-            disabled={disabled} loading={sheet.isSaving} loadingLabel="Saving…" onPress={sheet.onSave} />
+
     </>}
   </BottomSheet>;
 }

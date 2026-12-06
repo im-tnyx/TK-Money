@@ -1,4 +1,4 @@
-import type { PropsWithChildren } from 'react';
+import type { PropsWithChildren, ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -6,6 +6,7 @@ import { useAppTheme } from '../theme/theme-provider';
 import { sheetTokens, typographyTokens } from '../theme/tokens';
 import { dispatchSheetDismissal, isSheetDismissBlocked, resolveBottomSheetInsets } from './bottom-sheet-policy';
 import { Button } from './button';
+import { useBottomSheetKeyboard } from './use-bottom-sheet-keyboard';
 import { SurfaceBackground } from './surface-background';
 
 export type BottomSheetProps = PropsWithChildren<{
@@ -21,6 +22,8 @@ export type BottomSheetProps = PropsWithChildren<{
   onPressDismiss?: () => void;
   reduceMotion: boolean;
   keyboardAvoiding?: boolean;
+  /** Primary actions stay outside the scroll body, within the existing sheet gutter. */
+  footer?: ReactNode;
   headerGap?: keyof typeof sheetTokens.headerGaps;
   contentGap?: keyof typeof sheetTokens.contentGaps;
   actionPresentation?: 'center' | 'end' | 'right-text' | 'ghost';
@@ -31,11 +34,13 @@ export function BottomSheet({
   visible, contentMounted = true, title, backdropLabel, dismissLabel = 'Done',
   dismissAccessibilityLabel, dismissDisabled = false, onDismiss, onPressDismiss,
   reduceMotion, keyboardAvoiding = false, headerGap = 'standard', contentGap = 'standard',
-  actionPresentation = 'end', children,
+  actionPresentation = 'end', footer, children,
 }: BottomSheetProps) {
   const { colors, resolvedSurfaceStyle, fontStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
   const glass = resolvedSurfaceStyle === 'glass';
+  const keyboardOverlap = useBottomSheetKeyboard(visible && keyboardAvoiding);
+  const keyboardOpen = keyboardOverlap > 0;
   const blocked = isSheetDismissBlocked(visible, dismissDisabled);
   const requestDismiss = () => dispatchSheetDismissal(visible, dismissDisabled, onDismiss);
   const pressDismiss = () => dispatchSheetDismissal(visible, dismissDisabled, onPressDismiss ?? onDismiss);
@@ -44,7 +49,7 @@ export function BottomSheet({
     <Pressable accessibilityRole="button" accessibilityLabel={backdropLabel}
       accessibilityState={{ disabled: blocked }} disabled={blocked} onPress={pressDismiss} style={StyleSheet.absoluteFill} />
     <View accessibilityViewIsModal onAccessibilityEscape={requestDismiss} style={[styles.sheet, {
-      backgroundColor: glass ? 'transparent' : colors.canvas, ...resolveBottomSheetInsets(insets),
+      backgroundColor: glass ? 'transparent' : colors.canvas, ...resolveBottomSheetInsets(insets, keyboardOpen),
     }]}>
       {glass && <SurfaceBackground variant="sheet" />}
       <View style={[styles.header, { gap: sheetTokens.headerGaps[headerGap] }]}>
@@ -60,17 +65,25 @@ export function BottomSheet({
           </Pressable>}
       </View>
       <ScrollView bounces={false} keyboardShouldPersistTaps={keyboardAvoiding ? 'handled' : undefined}
-        contentContainerStyle={[styles.content, { gap: sheetTokens.contentGaps[contentGap] }]}>
+        style={styles.scroll} contentContainerStyle={{ gap: sheetTokens.contentGaps[contentGap],
+          paddingBottom: footer || keyboardOpen ? 0 : sheetTokens.contentBottomPadding }}>
         {children}
       </ScrollView>
+      {footer && <View style={styles.footer}>{footer}</View>}
     </View>
   </>;
 
   return <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'fade'}
     onRequestClose={requestDismiss} statusBarTranslucent navigationBarTranslucent>
-    {contentMounted && (keyboardAvoiding
-      ? <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={overlayStyle}>{panel}</KeyboardAvoidingView>
-      : <View style={overlayStyle}>{panel}</View>)}
+    <View style={overlayStyle}>
+      {Platform.OS === 'ios' && keyboardOpen && <View pointerEvents="none" accessible={false}
+        style={[styles.keyboardUnderlay, { height: keyboardOverlap, backgroundColor: colors.canvas }]}>
+        {glass && <SurfaceBackground variant="sheet" />}
+      </View>}
+      {contentMounted && (keyboardAvoiding
+        ? <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboardHost}>{panel}</KeyboardAvoidingView>
+        : panel)}
+    </View>
   </Modal>;
 }
 
@@ -84,5 +97,8 @@ const styles = StyleSheet.create({
   actionEnd: { alignItems: 'flex-end' },
   rightText: { textAlign: 'right' },
   pressed: { opacity: sheetTokens.pressedOpacity },
-  content: { paddingBottom: sheetTokens.contentBottomPadding },
+  scroll: { flexShrink: 1 },
+  footer: { flexShrink: 0, paddingTop: sheetTokens.footerGap },
+  keyboardHost: { flex: 1, justifyContent: 'flex-end' },
+  keyboardUnderlay: { position: 'absolute', left: 0, right: 0, bottom: 0 },
 });

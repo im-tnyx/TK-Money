@@ -59,7 +59,7 @@ export function BankPaymentModes({ canAdd, limitReached, disabled, onAdd, rows }
   </View>;
 }
 
-export function BankModeEditor({ name, disabled, canApply, choices, onName, onApply }: ModeEditorProps) {
+export function BankModeEditor({ name, disabled, choices, onName }: ModeEditorProps) {
   const { colors, fontStyle } = useAppTheme();
   return <View style={styles.editor}>
     <InputField accessibilityLabel="Payment Mode Name" disabled={disabled} variant="outline" padding="inset"
@@ -77,8 +77,11 @@ export function BankModeEditor({ name, disabled, canApply, choices, onName, onAp
           </View>
         </Pressable>)}
     </View>
-    <Button label="Apply" accessibilityLabel="Apply Payment Mode" variant="filled" size="lg" width="full" disabled={!canApply} onPress={onApply} />
   </View>;
+}
+
+export function BankModeFooter({ canApply, onApply }: Pick<ModeEditorProps, 'canApply' | 'onApply'>) {
+  return <Button label="Apply" accessibilityLabel="Apply Payment Mode" variant="filled" size="lg" width="full" disabled={!canApply} onPress={onApply} />;
 }
 
 const styles = StyleSheet.create({
@@ -89,7 +92,7 @@ const styles = StyleSheet.create({
   row: { minHeight: settingsRow.minHeight, flexDirection: 'row', alignItems: 'center' },
   rowIdentity: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
   rowText: { flex: 1, gap: settingsRow.compactLabelGap },
-  editor: { gap: 12, paddingBottom: 8 },
+  editor: { gap: accountFormTokens.sectionGap },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choiceTouch: { minHeight: accountFormTokens.touchSize, justifyContent: 'center' },
   choicePill: { minHeight: buttonTokens.sizes.sm.visualHeight, borderRadius: buttonTokens.radius, borderWidth: 1, paddingHorizontal: 10, justifyContent: 'center' },

@@ -4,7 +4,7 @@ import { layout, settingsRow, sheetTokens, surfaceShape, typographyTokens } from
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import type { useAddAccount } from './use-add-account';
-import { BankModeEditor } from './bank-payment-modes';
+import { BankModeEditor, BankModeFooter } from './bank-payment-modes';
 import { CardDayChoices } from './credit-card-fields';
 import { CalendarDateChoices } from './calendar-date-choices';
 
@@ -17,7 +17,8 @@ export function AccountSetupSheet({ sheetVisible, choices, modeEditor, dayPicker
     dismissLabel={modeEditor ? 'Cancel' : 'Done'}
     dismissAccessibilityLabel={modeEditor ? 'Cancel payment mode' : dayPicker ? 'Dismiss day picker' : calendarPicker ? 'Dismiss date picker' : 'Dismiss account group picker'}
     onDismiss={onDismissSheet} reduceMotion={reduceMotion} keyboardAvoiding
-    headerGap="compact" actionPresentation="center">
+    headerGap="compact" actionPresentation="center"
+    footer={modeEditor && <BankModeFooter canApply={modeEditor.canApply} onApply={modeEditor.onApply} />}>
     {modeEditor ? <BankModeEditor {...modeEditor} /> : dayPicker ? <CardDayChoices {...dayPicker} /> : calendarPicker ? <CalendarDateChoices {...calendarPicker} /> : <>
     {status && <Text accessibilityLiveRegion="polite" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>{status}</Text>}
     {onRetry && <Pressable accessibilityRole="button" disabled={!sheetVisible} onPress={onRetry} style={styles.done}>

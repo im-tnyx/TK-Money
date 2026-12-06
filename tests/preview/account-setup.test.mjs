@@ -25,7 +25,7 @@ test('Account editor renders safe-area gutters, controlled picker, keyboard view
   assert.match(controller, /usePreventRemove\(sheetVisible, dismissSheet\)/);
   const shell = read('src/shared/ui/bottom-sheet.tsx');
   const policy = read('src/shared/ui/bottom-sheet-policy.ts');
-  assert.match(shell, /resolveBottomSheetInsets\(insets\)/);
+  assert.match(shell, /resolveBottomSheetInsets\(insets, keyboardOpen\)/);
   assert.match(policy, /resolveSheetHorizontalPadding\(insets\)/);
   assert.match(picker, /visible=\{sheetVisible\}/);
   assert.match(picker, /onDismiss=\{onDismissSheet\}/);

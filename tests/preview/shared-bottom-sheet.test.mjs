@@ -15,7 +15,7 @@ test('BottomSheet owns native Modal, theme material, safe area and keyboard/scro
   assert.match(shell, /<KeyboardAvoidingView behavior=\{Platform\.OS === 'ios' \? 'padding' : undefined\}/);
   assert.match(shell, /<ScrollView bounces=\{false\} keyboardShouldPersistTaps=\{keyboardAvoiding \? 'handled' : undefined\}/);
   assert.match(shell, /backgroundColor: glass \? colors\.sheetBackdropLiquid : colors\.sheetBackdropSolid/);
-  assert.match(shell, /backgroundColor: glass \? 'transparent' : colors\.canvas, \.\.\.resolveBottomSheetInsets\(insets\)/);
+  assert.match(shell, /backgroundColor: glass \? 'transparent' : colors\.canvas, \.\.\.resolveBottomSheetInsets\(insets, keyboardOpen\)/);
   assert.match(shell, /\{glass && <SurfaceBackground variant="sheet" \/>\}/);
   assert.match(shell, /maxHeight: sheetTokens\.maxHeight, borderTopLeftRadius: sheetTokens\.radius, borderTopRightRadius: sheetTokens\.radius/);
   assert.match(policy, /resolveSheetHorizontalPadding\(insets\)/);
@@ -59,4 +59,20 @@ test('each existing feature retains one controlled shared sheet and its content-
   assert.match(appearance, /dismissDisabled=\{isSaving\} onDismiss=\{onDismiss\} onPressDismiss=\{onPressDismiss\}/);
   assert.match(appearance, /contentGap="none" actionPresentation="right-text"/);
   assert.match(appearance, /\{group && <AppearanceOptionsContainer key=\{group\} group=\{group\} \/>\}/);
+});
+
+test('keyboard-aware sheet owns docked underlay and a non-scrolling footer within the shared gutter', () => {
+  const shell = read('src/shared/ui/bottom-sheet.tsx');
+  const keyboard = read('src/shared/ui/use-bottom-sheet-keyboard.ts');
+  const account = read('src/features/accounts/account-group-picker.tsx');
+  const custom = read('src/features/accounts/custom-group-sheet.tsx');
+  assert.match(shell, /useBottomSheetKeyboard\(visible && keyboardAvoiding\)/);
+  assert.match(shell, /Platform\.OS === 'ios' && keyboardOpen && <View pointerEvents="none"/);
+  assert.match(shell, /height: keyboardOverlap, backgroundColor: colors\.canvas/);
+  assert.match(shell, /<\/ScrollView>\s*\{footer && <View style=\{styles\.footer\}>/);
+  assert.match(shell, /paddingBottom: footer \|\| keyboardOpen \? 0/);
+  assert.match(keyboard, /keyboardWillChangeFrame/);
+  assert.match(keyboard, /subscription\.remove\(\)/);
+  assert.match(account, /footer=\{modeEditor && <BankModeFooter/);
+  assert.match(custom, /footer=\{sheet && <Button label=/);
 });
