@@ -17,7 +17,7 @@ tokens/primitive/values.ts
 
 - Physical sizes and opacity live in primitive values. Palette and translucent color strings have one physical owner. Radius and spacing roles alias exact sizes; keep spacing and radius semantics separate.
 - Semantic colors preserve Light/Dark and the existing accent resolver. Typography scales own font sizes, weights and line heights; roles compose them. ThemeProvider continues to own runtime appearance, preference and font resolution.
-- Component tokens describe reusable geometry only: Button, Input Field, Surface, Navigation, Settings Row and Swipe Action. Do not create per-screen token bags or speculative scales, effects or domain families. Interaction thresholds, gestures and product logic remain with their behavior owner.
+- Component tokens describe reusable geometry only: Button, Input Field, Card/Surface, Navigation, Settings Row and Swipe Action. Do not create per-screen token bags or speculative scales, effects or domain families. Interaction thresholds, gestures and product logic remain with their behavior owner.
 - Public `tokens.ts`, `primitives.ts` and `palette.ts` are stable re-export entry points. Normal UI imports stay unchanged; internal token modules depend directly on lower-level owners, never on the runtime provider or public barrel. Import the public roles rather than internal file paths in features.
 - Add a token only for an evidenced reusable contract, reuse the exact lower-level value, preserve rendered values unless explicitly approved, and update focused tests and this guide in the same change. Existing feature-local geometry is not automatically migrated by this structural change.
 
@@ -53,6 +53,14 @@ Use `src/shared/ui/input-field.tsx` for controlled native text entry. Input geom
 Text roles are `body`, `amount`, `display-name` and `display-amount`. Display roles preserve the existing 24 sp Credit Card reference typography; only the display amount role selects the existing financial font resolver. All roles use theme foreground/placeholder colors and the selected font. The component accepts a controlled value/change callback, accessibility label/hint, disabled state, placeholder, keyboard type, maxLength, capitalization/correction/multiline options and optional grow layout. Do not pass feature-local geometry or perform money parsing, validation, persistence or navigation in the primitive.
 
 Account name and money wrappers preserve their currency choices/symbol, labels, reference alignment and keyed remount on currency change. Loan rate, Investment tenure, Bank mode nickname and Custom Group name reuse the same native input, with feature-specific caps and editor keys retained. Selection rows, disclosure controls and suffixes remain with their existing presentation owners. No financial draft or controller behavior changes; the known same-currency reentry residual is not resolved by component extraction.
+
+## Shared cards
+
+Use `src/shared/ui/card.tsx` for non-interactive material containers. `cardTokens` in the existing `tokens/components/surface.ts` owner aliases the 24 dp surface radius. Default `layout="rows"` has no outer padding or gap: child rows own their existing 16 dp horizontal gutters and separators. `layout="content"` uses 16 dp padding and 24 dp gap, preserving the Credit Card reference form. Do not combine the padded preset with rows that already own their gutters.
+
+Card composes one existing SurfaceBackground, preserving the globally resolved Solid/Glass preference and native/fallback material behavior. The default `border="none"` preserves current visuals; optional `border="outline"` is a non-interactive native hairline overlay using the matching theme border color, without adding a content inset. Radius, padding and gap are governed, not arbitrary per-screen overrides. The Card is not a Pressable; child controls own actions/accessibility. No new shadows, blur behavior, per-card appearance preference or state.
+
+More Accounts/Currency/Settings, App Settings, Currency Display Settings, Sub Currency list and Account Groups (including swipe rows), and Credit Card form use Card. Existing CurrencyCard export is a compatibility alias only. SwipeDeleteRow still moves the complete card; keep the Card inside the animated child. Toolbar, sheet and pressable option surfaces remain specialized, with no broad replacement.
 
 ## Use in UI
 

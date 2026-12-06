@@ -81,7 +81,9 @@ test('Only Sub Currency list cards use compact rows without reducing the shared 
   assert.match(ui, /compactRow: \{ paddingVertical: settingsRow\.compactPaddingVertical \}/);
   assert.match(ui, /labelGroup: \{ flex: 1, gap: settingsRow\.labelGap \}/);
   assert.match(ui, /compactLabelGroup: \{ gap: settingsRow\.compactLabelGap \}/);
-  assert.match(ui, /card: \{ borderRadius: surfaceShape\.cornerRadius/);
+  const sharedCard = readFileSync(path.join(process.cwd(), 'src/shared/ui/card.tsx'), 'utf8');
+  assert.match(sharedCard, /card: \{ borderRadius: cardTokens\.radius, overflow: 'hidden' \}/);
+  assert.match(ui, /export \{ Card as CurrencyCard \} from '\.\.\/\.\.\/shared\/ui\/card'/);
   assert.match(ui, /<View style=\{\[styles\.labelGroup, compact && styles\.compactLabelGroup\]\}>/);
   assert.equal((ui.match(/styles\.row, compact && styles\.compactRow/g) ?? []).length, 2);
   assert.match(sub, /<CurrencyRow compact symbol=\{currentMain\.symbol\}/);

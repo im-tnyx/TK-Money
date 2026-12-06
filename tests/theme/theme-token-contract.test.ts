@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { size, opacity } from '../../src/shared/theme/primitives';
 import { palette, accentPalette } from '../../src/shared/theme/palette';
-import { themeColors, resolveThemeColors, spacing, radius, layout, resolveSheetHorizontalPadding, buttonTokens, inputTokens, surfaceShape, topBar, bottomNavigation, settingsRow, swipeAction, typographyTokens } from '../../src/shared/theme/tokens';
+import { themeColors, resolveThemeColors, spacing, radius, layout, resolveSheetHorizontalPadding, buttonTokens, inputTokens, surfaceShape, cardTokens, topBar, bottomNavigation, settingsRow, swipeAction, typographyTokens } from '../../src/shared/theme/tokens';
 import * as physical from '../../src/shared/theme/tokens/primitive/values';
 import * as foundationPalette from '../../src/shared/theme/tokens/foundation/palette';
 import * as geometry from '../../src/shared/theme/tokens/foundation/geometry';
@@ -29,6 +29,7 @@ test('public theme entry points expose the same canonical declarations', () => {
   assert.equal(buttonTokens, button.buttonTokens);
   assert.equal(inputTokens, input.inputTokens);
   assert.equal(surfaceShape, surface.surfaceShape);
+  assert.equal(cardTokens, surface.cardTokens);
   assert.equal(topBar, navigation.topBar);
   assert.equal(bottomNavigation, navigation.bottomNavigation);
   assert.equal(settingsRow, settings.settingsRow);

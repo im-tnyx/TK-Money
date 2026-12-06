@@ -1,7 +1,7 @@
 /** Stable public token entry point. Declarations live in their owning token family. */
 export { themeColors, resolveThemeColors } from './tokens/semantic/colors';
 export { radius, spacing, layout, resolveSheetHorizontalPadding } from './tokens/foundation/geometry';
-export { surfaceShape } from './tokens/components/surface';
+export { surfaceShape, cardTokens } from './tokens/components/surface';
 export { buttonTokens } from './tokens/components/button';
 export { inputTokens } from './tokens/components/input';
 export { bottomNavigation, topBar } from './tokens/components/navigation';

@@ -1,12 +1,9 @@
 import type { PropsWithChildren } from 'react';
 import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { layout, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
-import { SurfaceBackground } from '../../shared/ui/surface-background';
-
-export function CurrencyCard({ children }: PropsWithChildren) {
-  return <View style={styles.card}><SurfaceBackground />{children}</View>;
-}
+import { layout, settingsRow, typographyTokens } from '../../shared/theme/tokens';
+// Compatibility export only; new consumers import Card from shared UI.
+export { Card as CurrencyCard } from '../../shared/ui/card';
 export function CurrencyHeading({ children }: PropsWithChildren) {
   const { colors, fontStyle } = useAppTheme();
   return <Text accessibilityRole="header" style={[styles.heading, fontStyle('700'), { color: colors.textSecondary }]}>{children}</Text>;
@@ -91,7 +88,6 @@ export function CurrencyStatus({ isReady, isSaving, hasReadError, hasSaveError, 
   </>;
 }
 const styles = StyleSheet.create({
-  card: { borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
   heading: { ...typographyTokens.sectionHeading, paddingHorizontal: 4 },
   row: { minHeight: settingsRow.minHeight, paddingVertical: settingsRow.paddingVertical, paddingHorizontal: layout.cardHorizontalPadding, flexDirection: 'row', alignItems: 'center', columnGap: settingsRow.columnGap },
   compactRow: { paddingVertical: settingsRow.compactPaddingVertical },

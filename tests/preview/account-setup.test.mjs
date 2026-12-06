@@ -74,7 +74,7 @@ test('Credit Card restores the reference card hierarchy, shared money controls, 
   assert.match(fields, /<AccountNameField label="Name" referenceLayout/);
   assert.match(fields, /<AccountMoneyField label="Current Available Limit" referenceLayout value=\{availableLimit\} onChange=\{onAvailableLimit\} \{\.\.\.currency\} \/>/);
   assert.match(fields, /<AccountMoneyField label="Total Credit Limit" referenceLayout[^\n]*currencyChoices=\{currencyChoices\}/);
-  assert.match(fields, /<View style=\{styles\.referenceCard\}>\s*<SurfaceBackground \/>/);
+  assert.match(fields, /<Card layout="content">\s*<AccountNameField/);
   assert.match(fields, /accessibilityValue=\{\{ text: value \+ ' of every month' \}\}/);
   assert.match(fields, />of every month<\/Text>/);
   assert.match(fields, /financialFontStyle\('600'\)/);

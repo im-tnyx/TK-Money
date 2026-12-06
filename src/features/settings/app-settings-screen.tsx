@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { layout, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
-import { SurfaceBackground } from '../../shared/ui/surface-background';
+import { layout, typographyTokens } from '../../shared/theme/tokens';
+import { Card } from '../../shared/ui/card';
 import { FontStatusNotice } from './font-status-notice';
 import { resolveHapticToggleThumbOffset } from './haptic-toggle-layout';
 import { SettingsScaffold } from './settings-scaffold';
@@ -29,8 +29,7 @@ export function AppSettingsScreen({
         Appearance
       </Text>
       {appearanceCards.map((cardOptions, cardIndex) => (
-        <View key={cardIndex} style={styles.card}>
-          <SurfaceBackground />
+        <Card key={cardIndex}>
           {cardOptions.map(({ group, title, value }, index) => (
             <View key={group}>
               {index > 0 && <View style={[styles.separator, { backgroundColor: glass ? colors.surfaceLiquidBorder : colors.surfaceBorder }]} />}
@@ -54,14 +53,13 @@ export function AppSettingsScreen({
               </Pressable>
             </View>
           ))}
-        </View>
+        </Card>
       ))}
       <FontStatusNotice />
       <Text accessibilityRole="header" style={[styles.heading, fontStyle('700'), { color: colors.textSecondary }]}>
         Interaction
       </Text>
-      <View style={styles.card}>
-        <SurfaceBackground />
+      <Card>
         <Pressable
           accessibilityRole="switch"
           accessibilityLabel={`Haptic feedback, ${hapticValue}`}
@@ -75,7 +73,7 @@ export function AppSettingsScreen({
             <View style={[styles.toggleThumb, { backgroundColor: hapticsOn ? colors.toggleThumbOn : colors.toggleThumbOff, transform: [{ translateX: resolveHapticToggleThumbOffset(hapticsOn, I18nManager.isRTL) }] }]} />
           </View>
         </Pressable>
-      </View>
+      </Card>
       {hapticReadError && (
         <Pressable accessibilityRole="button" accessibilityLabel="Couldn’t load haptic feedback. Tap to retry." accessibilityLiveRegion="polite" onPress={retryHapticRead}>
           <Text style={[styles.feedback, fontStyle('400'), { color: colors.textPrimary }]}>
@@ -95,7 +93,6 @@ export function AppSettingsScreen({
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
   heading: { ...typographyTokens.sectionHeading, paddingHorizontal: 4 },
   row: { flexDirection: 'row', alignItems: 'center', columnGap: 12, minHeight: 56, paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: 14 },
   separator: { height: StyleSheet.hairlineWidth, marginHorizontal: layout.cardHorizontalPadding },

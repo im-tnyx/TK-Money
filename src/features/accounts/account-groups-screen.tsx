@@ -2,7 +2,8 @@ import { StyleSheet, Switch, Text, View } from 'react-native';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { layout, settingsRow, swipeAction, typographyTokens } from '../../shared/theme/tokens';
-import { CurrencyCard, CurrencyHeading, CurrencyMessage, CurrencyRow } from '../currency/currency-ui';
+import { Card } from '../../shared/ui/card';
+import { CurrencyHeading, CurrencyMessage, CurrencyRow } from '../currency/currency-ui';
 import { SwipeDeleteRow } from '../../shared/ui/swipe-delete-row';
 import { SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE } from '../settings/android-elastic-pull';
 import { SettingsScaffold } from '../settings/settings-scaffold';
@@ -17,7 +18,7 @@ export function AccountGroupsScreen({ rows, customRows, canAdd, sheet, showDescr
       rightAction={{ label: '+', icon: 'add', accessibilityLabel: 'Add Account Group', disabled: !canAdd, onPress: onAdd }}
       overlay={<CustomGroupSheet sheet={sheet} />} elasticPullCaptureDistance={SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE.currency}
       onContentTouchStart={onOutsideTouch} onScrollBeginDrag={onScrollBeginDrag}>
-      <CurrencyCard>
+      <Card>
         <View style={styles.row}>
           <Text style={[styles.label, typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }]}>Show Descriptions</Text>
           <Switch accessibilityRole="switch" accessibilityLabel="Show Descriptions"
@@ -27,12 +28,12 @@ export function AccountGroupsScreen({ rows, customRows, canAdd, sheet, showDescr
             ios_backgroundColor={colors.surfaceBorder}
             thumbColor={showDescriptions ? colors.toggleThumbOn : colors.toggleThumbOff} />
         </View>
-      </CurrencyCard>
+      </Card>
       <CurrencyHeading>Account Groups</CurrencyHeading>
-      <CurrencyCard>
+      <Card>
         {rows.map(({ id, label, detail }, index) =>
           <CurrencyRow key={id} label={label} subtitle={detail} separator={index > 0} />)}
-      </CurrencyCard>
+      </Card>
       {customRows.length > 0 && <>
         <CurrencyHeading>Custom Groups</CurrencyHeading>
         <View style={{ gap: swipeAction.cardGap }}>
@@ -40,8 +41,8 @@ export function AccountGroupsScreen({ rows, customRows, canAdd, sheet, showDescr
             <SwipeDeleteRow key={id} open={swipeOpen} disabled={swipeDisabled} onRevealStart={onRevealStart}
               onActionThreshold={onActionThreshold} onRevealEnd={onRevealEnd} onRowTouchStart={onRowTouchStart}
               deleteLabel={deleteLabel} onDelete={onDelete}>
-              <CurrencyCard><CurrencyRow label={name} onPress={onPress} disabled={swipeDisabled}
-                onDelete={onDelete} deleteLabel={deleteLabel} /></CurrencyCard>
+              <Card><CurrencyRow label={name} onPress={onPress} disabled={swipeDisabled}
+                onDelete={onDelete} deleteLabel={deleteLabel} /></Card>
             </SwipeDeleteRow>)}
         </View>
       </>}

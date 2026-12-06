@@ -41,7 +41,7 @@ test('Currency preview and display settings have no redundant visible caption or
   assert.match(preview, />\{label\}<\/Text>/);
   assert.match(preview, />\{preview\}<\/Text>/);
   assert.doesNotMatch(settings, /CurrencyHeading|Display Settings/);
-  assert.match(settings, /<CurrencyCard>/);
+  assert.match(settings, /<Card>/);
   assert.match(settings, /expanded=\{active === key\} dropdown/);
   assert.match(read('main-currency-screen.tsx'), /<CurrencyPreview label=\{label\} preview=\{preview\}/);
   assert.match(read('currency-detail-screen.tsx'), /<CurrencyReferencePreview label=\{label\} preview=\{preview\}/);

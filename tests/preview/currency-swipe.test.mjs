@@ -33,7 +33,7 @@ test('individual cards move with their surface and expose a labelled progressive
   const screen = read('src/features/currency/sub-currency-screen.tsx');
   const row = read('src/shared/ui/swipe-delete-row.tsx');
   const hook = read('src/shared/ui/use-swipe-reveal.ts');
-  assert.match(screen, /<SwipeDeleteRow[\s\S]*?<CurrencyCard><CurrencyRow[\s\S]*?<\/CurrencyCard>\s*<\/SwipeDeleteRow>/);
+  assert.match(screen, /<SwipeDeleteRow[\s\S]*?<Card><CurrencyRow[\s\S]*?<\/Card>\s*<\/SwipeDeleteRow>/);
   assert.match(row, /<Animated\.View \{\.\.\.panHandlers\}[\s\S]*?\{children\}/);
   assert.match(row, />Delete<\/Text>/);
   assert.match(row, /opacity: actionOpacity, transform: \[\{ scale: actionScale \}\]/);

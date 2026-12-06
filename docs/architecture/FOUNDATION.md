@@ -28,6 +28,8 @@ The shared theme token hierarchy is organized under `src/shared/theme/tokens/`: 
 
 Editable text fields use the controlled `InputField` in `src/shared/ui/input-field.tsx` with canonical `inputTokens`, preserving plain, outline and soft-outline native geometries, selected-font and reference financial-font roles, disabled accessibility and native input options. The account wrappers, Loan rate, Investment tenure, Bank nickname and Custom Group name adopt it without changing draft/controller contracts, currency/editor remount keys or value validation. Input roles are separate from Button size tokens; selection rows and suffixes are composed by their feature owners. See [shared input fields](../../src/shared/theme/README.md#shared-input-fields).
 
+Non-interactive material containers use `Card` in `src/shared/ui/card.tsx`, governed by `cardTokens` in the existing surface token owner. The default rows preset is unpadded, while the content preset retains 16 dp padding and 24 dp gap for the Credit Card form. Both reuse the existing 24 dp radius and globally resolved SurfaceBackground material; optional outline is an overlay and does not change layout. More, App Settings, Currency settings and Account Groups compose their existing rows inside Card; swipe wrappers continue to move the whole card. CurrencyCard is only a compatibility re-export. Child actions and controllers remain separate. See [shared cards](../../src/shared/theme/README.md#shared-cards).
+
 ## Dumb screen contract
 
 Feature screens are presentation-only. Expo Router route modules compose screens with their feature controller hooks; reusable stateful UI may use a dedicated presentation hook. Apply the following boundary to new and modified features.

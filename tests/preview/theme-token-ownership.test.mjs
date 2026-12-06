@@ -11,6 +11,7 @@ test('theme entry points re-export canonical token declarations without redefini
   assert.match(facade, /export \{ radius, spacing, layout, resolveSheetHorizontalPadding \} from '\.\/tokens\/foundation\/geometry'/);
   assert.match(facade, /export \{ buttonTokens \} from '\.\/tokens\/components\/button'/);
   assert.match(facade, /export \{ inputTokens \} from '\.\/tokens\/components\/input'/);
+  assert.match(facade, /export \{ surfaceShape, cardTokens \} from '\.\/tokens\/components\/surface'/);
   assert.match(facade, /export \{ typographyTokens \} from '\.\/tokens\/typography\/roles'/);
   assert.doesNotMatch(facade, /export const |export function /);
   assert.match(read('primitives.ts'), /export \{ size, opacity \} from '\.\/tokens\/primitive\/values'/);

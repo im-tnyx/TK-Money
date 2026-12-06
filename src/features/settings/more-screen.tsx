@@ -2,11 +2,11 @@ import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { layout, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { layout, settingsRow, typographyTokens } from '../../shared/theme/tokens';
 import { MaterialTabIcon } from '../../shared/ui/material-tab-icon';
 import { SettingsIcon } from '../../shared/ui/settings-icon';
-import { SurfaceBackground } from '../../shared/ui/surface-background';
-import { CurrencyCard, CurrencyHeading, CurrencyRow } from '../currency/currency-ui';
+import { Card } from '../../shared/ui/card';
+import { CurrencyHeading, CurrencyRow } from '../currency/currency-ui';
 import { SettingsScaffold } from './settings-scaffold';
 import type { useMoreScreen } from './use-more-screen';
 
@@ -16,8 +16,7 @@ export function MoreScreen({ onOpenAccountGroups, onOpenManageAccounts, onOpenSe
   return (
     <SettingsScaffold title="More">
       <CurrencyHeading>Accounts</CurrencyHeading>
-      <View style={styles.card}>
-        <SurfaceBackground />
+      <Card>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Account Groups"
@@ -46,15 +45,14 @@ export function MoreScreen({ onOpenAccountGroups, onOpenManageAccounts, onOpenSe
           <Text style={[styles.label, fontStyle('600'), { color: colors.textPrimary }]}>Manage Accounts</Text>
           <View accessible={false} style={[styles.chevron, { borderColor: colors.textSecondary }]} />
         </Pressable>
-      </View>
+      </Card>
       <CurrencyHeading>Currency</CurrencyHeading>
-      <CurrencyCard>
+      <Card>
         <CurrencyRow label="Main Currency" value={mainCurrencyValue} onPress={onOpenMainCurrency} />
         <CurrencyRow label="Sub Currency" value={subCurrencyValue} onPress={onOpenSubCurrency} separator />
-      </CurrencyCard>
+      </Card>
       <CurrencyHeading>Settings</CurrencyHeading>
-      <View style={styles.card}>
-        <SurfaceBackground />
+      <Card>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="App settings"
@@ -66,13 +64,12 @@ export function MoreScreen({ onOpenAccountGroups, onOpenManageAccounts, onOpenSe
           <Text style={[styles.label, fontStyle('600'), { color: colors.textPrimary }]}>App settings</Text>
           <View style={[styles.chevron, { borderColor: colors.textSecondary }]} />
         </Pressable>
-      </View>
+      </Card>
     </SettingsScaffold>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', columnGap: settingsRow.columnGap, minHeight: settingsRow.minHeight, paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: settingsRow.paddingVertical },
   separator: { height: StyleSheet.hairlineWidth, marginHorizontal: layout.cardHorizontalPadding },
   pressed: { opacity: 0.75 },
