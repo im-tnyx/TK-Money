@@ -46,8 +46,9 @@ export function parseDiagnosticReport(stdout) {
   if (typeof stdout !== 'string' || Buffer.byteLength(stdout) > MAX_OUTPUT) deny('SSH_DIAGNOSTIC_REPORT_DENIED');
   const lines = stdout.split(/\r?\n/).filter(line => line.startsWith(REPORT_PREFIX));
   if (lines.length !== 1) deny('SSH_DIAGNOSTIC_REPORT_DENIED');
+  const payload = lines[0].slice(REPORT_PREFIX.length);
   let value;
-  try { value = JSON.parse(lines[0].slice(REPORT_PREFIX.length)); }
+  try { value = JSON.parse(payload); }
   catch { deny('SSH_DIAGNOSTIC_REPORT_DENIED'); }
   if (!value || Array.isArray(value) || typeof value !== 'object' ||
       Object.keys(value).length !== REPORT_KEYS.length ||
@@ -56,7 +57,18 @@ export function parseDiagnosticReport(stdout) {
       (value.localAuthFormatMatches && !value.localAuthPresent)) {
     deny('SSH_DIAGNOSTIC_REPORT_DENIED');
   }
-  return Object.fromEntries(REPORT_KEYS.map(key => [key, value[key]]));
+  // The fixed probe serializes these keys exactly once, in REPORT_KEYS order.
+  // Comparing the original bytes rejects duplicate keys (even identical values),
+  // alternate key spellings, reordered keys and noncanonical JSON whitespace.
+  const canonical = Object.fromEntries(REPORT_KEYS.map(key => [key, value[key]]));
+  if (payload !== JSON.stringify(canonical)) deny('SSH_DIAGNOSTIC_REPORT_DENIED');
+  for (const prefix of ['metadata', 'systemEnv', 'systemProfile', 'codespacesProfile']) {
+    if (!canonical[prefix + 'Present'] &&
+        ['Regular', 'RootOwned', 'WritableByOthers'].some(suffix => canonical[prefix + suffix])) {
+      deny('SSH_DIAGNOSTIC_REPORT_DENIED');
+    }
+  }
+  return canonical;
 }
 
 // The workflow runs on Linux. A detached child creates a separate process

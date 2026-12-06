@@ -8,7 +8,18 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.ref == 'refs/heads/main' && 'tk-money-preview-session-control' || format('tk-money-preview-denied-{0}', github.run_id) }}
+  # Apply the job authorization before entering the shared session queue.
+  group: >-
+    ${{
+      github.repository == 'im-tnyx/TK-Money' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == 'im-tnyx' &&
+      github.triggering_actor == 'im-tnyx' &&
+      github.run_attempt == '1' &&
+      'tk-money-preview-session-control' ||
+      format('tk-money-preview-denied-{0}-{1}', github.run_id, github.run_attempt)
+    }}
   cancel-in-progress: false
 
 jobs:

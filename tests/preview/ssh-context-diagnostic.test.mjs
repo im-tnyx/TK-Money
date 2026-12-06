@@ -91,6 +91,41 @@ test('report parser drops transport noise and refuses missing, duplicate, invali
   ]) assert.throws(() => parseDiagnosticReport(input), /SSH_DIAGNOSTIC_REPORT_DENIED/);
 });
 
+test('report parser requires the exact canonical boolean encoding, rejecting duplicate keys and alternate encodings', () => {
+  const raw = JSON.stringify(report);
+  const present = JSON.stringify({ ...report, namePresent: true });
+  const allTrue = Object.fromEntries(REPORT_KEYS.map(k => [k, true]));
+  assert.deepEqual(parseDiagnosticReport(REPORT_PREFIX + JSON.stringify(allTrue)), allTrue);
+  assert.deepEqual(parseDiagnosticReport('banner\r\n' + line + '\r\n'), report);
+  for (const payload of [
+    raw.replace('"namePresent":false', '"namePresent":true,"namePresent":false'),
+    raw.replace('"namePresent":false', '"namePresent":false,"namePresent":false'),
+    present.replace('"namePresent":true', '"namePresent":false,"namePresent":true'),
+    raw.replace('"namePresent"', '"name\\u0050resent"'),
+    JSON.stringify(Object.fromEntries([...REPORT_KEYS].reverse().map(k => [k, false]))),
+    raw.replace(':"', ': "').replace('"linux":false', '"linux": false'),
+    ' ' + raw, raw + ' ',
+  ]) {
+    assert.throws(() => parseDiagnosticReport(REPORT_PREFIX + payload),
+      { message: 'SSH_DIAGNOSTIC_REPORT_DENIED' });
+  }
+});
+
+test('report parser rejects impossible absent-path flags but preserves present nonregular path evidence', () => {
+  for (const prefix of ['metadata', 'systemEnv', 'systemProfile', 'codespacesProfile']) {
+    for (const suffix of ['Regular', 'RootOwned', 'WritableByOthers']) {
+      const impossible = { ...report, [prefix + suffix]: true };
+      assert.throws(() => parseDiagnosticReport(REPORT_PREFIX + JSON.stringify(impossible)),
+        { message: 'SSH_DIAGNOSTIC_REPORT_DENIED' });
+    }
+    const nonregular = {
+      ...report, [prefix + 'Present']: true,
+      [prefix + 'RootOwned']: true, [prefix + 'WritableByOthers']: true,
+    };
+    assert.deepEqual(parseDiagnosticReport(REPORT_PREFIX + JSON.stringify(nonregular)), nonregular);
+  }
+});
+
 test('dispatch is owner-only, exact main, first attempt and dedicated target before any transport', async () => {
   assert.deepEqual(requireDiagnosticDispatch(env), { name, id: '123' });
   for (const patch of [
@@ -228,7 +263,7 @@ test('workflow is isolated, manual-only, owner/main/first attempt, protected env
   assert.deepEqual(workflow.permissions, { contents: 'read' });
   assert.deepEqual(Object.keys(workflow.jobs), ['diagnose']);
   assert.equal(workflow.concurrency['cancel-in-progress'], false);
-  assert.match(workflow.concurrency.group, /refs\/heads\/main.*tk-money-preview-session-control/);
+  assert.match(workflow.concurrency.group, /refs\/heads\/main[\s\S]*tk-money-preview-session-control/);
   assert.match(preview.concurrency.group, /tk-money-preview-session-control/);
   const job = workflow.jobs.diagnose;
   assert.deepEqual(job.if.split('&&').map(s => s.trim()), [
@@ -252,4 +287,50 @@ test('workflow is isolated, manual-only, owner/main/first attempt, protected env
   });
   assert.equal(job.env, undefined);
   assert.equal(job.secrets, undefined);
+});
+
+test('workflow queue uses all job authorization predicates and isolates denied runs and attempts', () => {
+  const load = createRequire(import.meta.url)('js-yaml').load;
+  const workflow = load(readFileSync(new URL('../../.github/workflows/codespaces-ssh-diagnostic.yml', import.meta.url), 'utf8'));
+  const group = workflow.concurrency.group.replace(/\s+/g, ' ').trim();
+  const shared = 'tk-money-preview-session-control';
+  const denied = 'tk-money-preview-denied-';
+  // Parse only the fixed expression shape; reject drift instead of evaluating
+  // arbitrary JavaScript. GitHub string comparisons are case-insensitive.
+  const match = group.match(/^\$\{\{ (.+) && 'tk-money-preview-session-control' \|\| format\('tk-money-preview-denied-\{0\}-\{1\}', github.run_id, github.run_attempt\) \}\}$/);
+  assert.ok(match, 'exact shared/denied queue expression required');
+  const predicates = match[1].split('&&').map(s => s.trim());
+  assert.deepEqual(predicates, workflow.jobs.diagnose.if.split('&&').map(s => s.trim()));
+  assert.deepEqual(predicates, [
+    "github.repository == 'im-tnyx/TK-Money'", "github.ref == 'refs/heads/main'",
+    "github.event_name == 'workflow_dispatch'", "github.actor == 'im-tnyx'",
+    "github.triggering_actor == 'im-tnyx'", "github.run_attempt == '1'",
+  ]);
+  assert.equal(workflow.concurrency['cancel-in-progress'], false);
+  assert.equal(workflow.concurrency.queue, undefined);
+  const context = {
+    repository: 'im-tnyx/TK-Money', ref: 'refs/heads/main', event_name: 'workflow_dispatch',
+    actor: 'im-tnyx', triggering_actor: 'im-tnyx', run_attempt: '1', run_id: '456',
+  };
+  const selectGroup = github => {
+    const allowed = predicates.every(predicate => {
+      const comparison = predicate.match(/^github\.(\w+) == '([^']+)'$/);
+      assert.ok(comparison);
+      return String(github[comparison[1]] ?? '').toLowerCase() === comparison[2].toLowerCase();
+    });
+    return allowed ? shared : denied + github.run_id + '-' + github.run_attempt;
+  };
+  assert.equal(selectGroup(context), shared);
+  for (const patch of [
+    { repository: 'foreign/repo' }, { ref: 'refs/heads/other' }, { ref: 'refs/tags/main' },
+    { event_name: 'push' }, { actor: 'foreign' }, { triggering_actor: 'foreign' },
+    { actor: undefined }, { triggering_actor: undefined }, { run_attempt: '2' },
+  ]) {
+    const rejected = { ...context, ...patch };
+    assert.equal(selectGroup(rejected), denied + rejected.run_id + '-' + rejected.run_attempt);
+  }
+  assert.notEqual(selectGroup({ ...context, actor: 'foreign' }),
+    selectGroup({ ...context, actor: 'foreign', run_id: '457' }));
+  assert.notEqual(selectGroup({ ...context, run_attempt: '2' }),
+    selectGroup({ ...context, run_attempt: '3' }));
 });
