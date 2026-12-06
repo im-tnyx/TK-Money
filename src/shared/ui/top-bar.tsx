@@ -7,26 +7,37 @@ import { useAppTheme } from '../theme/theme-provider';
 import { topBar, typographyTokens } from '../theme/tokens';
 import { SurfaceBackground } from './surface-background';
 
+export type TopBarAction = {
+  label: string;
+  icon?: 'add' | 'delete';
+  accessibilityLabel?: string;
+  disabled?: boolean;
+  onPress: () => void;
+};
+
 type TopBarProps = {
   title: string;
   onBack?: () => void;
+  rightAction?: TopBarAction;
 };
 
-export function TopBar({ title, onBack }: TopBarProps) {
+export function TopBar({ title, onBack, rightAction }: TopBarProps) {
   const { colors, fontStyle } = useAppTheme();
   const { tap } = useHapticFeedback();
+  const isIconAction = rightAction?.icon === 'add' || rightAction?.icon === 'delete';
+  const hasTextAction = rightAction !== undefined && !isIconAction;
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']}>
       <SurfaceBackground variant="bar" borderEdge="bottom" />
       <View style={styles.bar}>
-        <View style={styles.side}>
+        <View style={[styles.side, hasTextAction && styles.sideWithAction]}>
           {onBack && (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Go back"
               onPress={() => { tap(); onBack(); }}
-              style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.backButton, hasTextAction && styles.backButtonWithAction, pressed && styles.pressed]}
             >
               <View
                 style={[
@@ -56,7 +67,37 @@ export function TopBar({ title, onBack }: TopBarProps) {
         >
           {title}
         </Text>
-        <View style={styles.side} />
+        <View style={[styles.side, hasTextAction && styles.sideWithAction]}>
+          {rightAction && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={rightAction.accessibilityLabel ?? rightAction.label}
+              accessibilityState={{ disabled: rightAction.disabled ?? false }}
+              disabled={rightAction.disabled}
+              onPress={() => { tap(); rightAction.onPress(); }}
+              style={({ pressed }) => [isIconAction ? styles.backButton : styles.rightButton, (pressed || rightAction.disabled) && styles.pressed]}
+            >
+              {isIconAction ? (
+                <View style={[styles.iconCircle, { borderColor: colors.backButtonBorder }]}>
+                  <SurfaceBackground />
+                  <Svg accessible={false} width={topBar.backIconSize} height={topBar.backIconSize} viewBox="0 0 20 20">
+                    <Path
+                      d={rightAction.icon === 'delete'
+                        ? 'M3 5 H17 M8 5 V2 H12 V5 M5 5 L6 18 H14 L15 5 M8.5 8 V15 M11.5 8 V15'
+                        : 'M10 2 L10 18 M2 10 L18 10'}
+                      fill="none" stroke={rightAction.icon === 'delete' ? colors.destructive : colors.textPrimary} strokeWidth={2} strokeLinecap="square" />
+                  </Svg>
+                </View>
+              ) : (
+                <View style={[styles.textPill, { borderColor: colors.backButtonBorder }]}>
+                  <SurfaceBackground />
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
+                    style={[typographyTokens.button, fontStyle('600'), styles.actionLabel, { color: colors.accent }]}>{rightAction.label}</Text>
+                </View>
+              )}
+            </Pressable>
+          )}
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -71,6 +112,20 @@ const styles = StyleSheet.create({
     ...typographyTokens.screenTitle(Platform.OS === 'ios' ? 'ios' : 'android'),
   },
   backButton: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  sideWithAction: { width: topBar.textActionSideWidth },
+  backButtonWithAction: { width: topBar.backButtonSize + topBar.sidePadding * 2, flex: 0, height: '100%' },
+  rightButton: { flex: 1, justifyContent: 'center', alignItems: 'flex-end', paddingEnd: topBar.sidePadding },
+  textPill: {
+    width: '100%',
+    height: topBar.backButtonSize,
+    borderRadius: topBar.backButtonSize / 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  actionLabel: { maxWidth: '100%', textAlign: 'center' },
   iconCircle: {
     width: topBar.backButtonSize,
     height: topBar.backButtonSize,

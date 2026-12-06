@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { layout, resolveSheetHorizontalPadding, topBar } from '../../src/shared/theme/tokens';
+import { layout, resolveSheetHorizontalPadding, settingsRow, topBar } from '../../src/shared/theme/tokens';
 
 test('standard screen, sheet, card and TopBar horizontal gutters stay aligned at 16 dp', () => {
   assert.equal(layout.screenHorizontalPadding, 16);
@@ -22,4 +22,12 @@ test('sheet content preserves the full gutter inside asymmetric safe-area insets
     paddingLeft: 60,
     paddingRight: 24,
   });
+});
+
+test('settings row metrics and TopBar text-action width preserve approved geometry', () => {
+  assert.deepEqual(settingsRow, {
+    minHeight: 56, paddingVertical: 14, compactPaddingVertical: 10,
+    selectionPaddingVertical: 12, columnGap: 12, labelGap: 3, compactLabelGap: 2,
+  });
+  assert.equal(topBar.textActionSideWidth, 88);
 });
