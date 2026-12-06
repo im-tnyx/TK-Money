@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft PR #29 open; reusable InputField CI passed at b394d8e; shared Card validation pending |
+| Status | Draft PR #29 open; shared Card CI passed at 96dff62; unified input radius and SelectionRow validation pending |
 | Active Task | [Account setup foundation](tasks/2026-12-06-account-setup-foundation.md) |
-| Next action | Validate shared Card layout/material reuse and swipe composition, controlled shared InputField, its geometry/text roles and account form adoption, compact Button nominal heights (36/40/46 dp), independent touch targets, shared TopBar adoption, theme token API and Custom Group sheet reuse, visible disabled Save and restored Credit Card; regression-check all other Account Setup and Account Groups previews on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI, integrated review and device visual checks; no financial account management, financial persistence or merge authorization. |
+| Next action | Validate unified 24dp outlined input radius and shared SelectionRow navigation/dropdown/switch behavior, Card layout/material reuse and swipe composition, controlled shared InputField, its geometry/text roles and account form adoption, compact Button nominal heights (36/40/46 dp), independent touch targets, shared TopBar adoption, theme token API and Custom Group sheet reuse, visible disabled Save and restored Credit Card; regression-check all other Account Setup and Account Groups previews on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI, integrated review and device visual checks; no financial account management, financial persistence or merge authorization. |
 
 ## Currency delivery reconciliation
 

@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { size } from '../../src/shared/theme/primitives';
-import { inputTokens, radius, spacing } from '../../src/shared/theme/tokens';
+import { cardTokens, inputTokens, radius, spacing } from '../../src/shared/theme/tokens';
 import { fontSize, fontWeight } from '../../src/shared/theme/tokens/typography/scales';
 
-test('shared input geometry preserves the original plain and two outlined field styles', () => {
+test('shared input geometry preserves padding and uses the same radius as Card for both outlines', () => {
   assert.deepEqual(inputTokens.plain, { minHeight: 46, paddingHorizontal: 0, paddingVertical: 8 });
-  assert.deepEqual(inputTokens.outline, { minHeight: 48, paddingHorizontal: 12, borderWidth: 1, borderRadius: 12 });
+  assert.deepEqual(inputTokens.outline, { minHeight: 48, paddingHorizontal: 12, borderWidth: 1, borderRadius: 24 });
   assert.deepEqual(inputTokens.softOutline, { minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 24 });
   assert.equal(inputTokens.plain.minHeight, size.dp46);
   assert.equal(inputTokens.outline.minHeight, size.dp48);
   assert.equal(inputTokens.outline.borderWidth, size.dp1);
-  assert.equal(inputTokens.outline.borderRadius, radius.md);
+  assert.equal(inputTokens.outline.borderRadius, radius.xl);
+  assert.equal(inputTokens.outline.borderRadius, cardTokens.radius);
+  assert.equal(inputTokens.softOutline.borderRadius, cardTokens.radius);
   assert.equal(inputTokens.softOutline.borderRadius, radius.xl);
   assert.equal(inputTokens.plain.paddingVertical, spacing.sm);
   assert.equal(inputTokens.outline.paddingHorizontal, spacing.md);

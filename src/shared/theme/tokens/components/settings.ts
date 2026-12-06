@@ -1,4 +1,4 @@
-import { size } from '../primitive/values';
+import { opacity, size } from '../primitive/values';
 import { spacing } from '../foundation/geometry';
 import { lineHeight } from '../typography/scales';
 
@@ -11,6 +11,15 @@ export const settingsRow = {
   columnGap: spacing.md,
   labelGap: size.dp3,
   compactLabelGap: size.dp2,
+} as const;
+
+/** Additional shared row adornment and feedback metrics; row layout remains settingsRow. */
+export const selectionRowTokens = {
+  chevronSize: size.dp7,
+  chevronStroke: size.dp1_5,
+  symbolWidth: size.dp22,
+  dimOpacity: opacity.opacity65,
+  pressedOpacity: opacity.opacity75,
 } as const;
 
 /** Compact destructive reveal action; the full row slot is the touch target. */

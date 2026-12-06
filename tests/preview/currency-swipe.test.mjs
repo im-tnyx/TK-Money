@@ -8,7 +8,7 @@ test('only saved Sub rows render the controlled swipe action; no direct deletion
   const detail = read('src/features/currency/currency-detail-screen.tsx');
   const hook = read('src/shared/ui/use-swipe-reveal.ts');
   const row = read('src/shared/ui/swipe-delete-row.tsx');
-  const currencyRow = read('src/features/currency/currency-ui.tsx');
+  const currencyRow = read('src/shared/ui/selection-row.tsx');
   assert.match(screen, /subCurrencies\.map\([\s\S]*?<SwipeDeleteRow key=\{code\}/);
   assert.doesNotMatch(main + detail, /SwipeDeleteRow/);
   assert.match(hook, /state\.onRevealEnd\(result\)/);
@@ -33,7 +33,7 @@ test('individual cards move with their surface and expose a labelled progressive
   const screen = read('src/features/currency/sub-currency-screen.tsx');
   const row = read('src/shared/ui/swipe-delete-row.tsx');
   const hook = read('src/shared/ui/use-swipe-reveal.ts');
-  assert.match(screen, /<SwipeDeleteRow[\s\S]*?<Card><CurrencyRow[\s\S]*?<\/Card>\s*<\/SwipeDeleteRow>/);
+  assert.match(screen, /<SwipeDeleteRow[\s\S]*?<Card><SelectionRow[\s\S]*?<\/Card>\s*<\/SwipeDeleteRow>/);
   assert.match(row, /<Animated\.View \{\.\.\.panHandlers\}[\s\S]*?\{children\}/);
   assert.match(row, />Delete<\/Text>/);
   assert.match(row, /opacity: actionOpacity, transform: \[\{ scale: actionScale \}\]/);
@@ -115,10 +115,10 @@ test('long swipe stretches across measured card width and settles to the round s
 });
 
 test('saved Sub reference amounts use regular financial typography without changing other row weights', () => {
-  const row = read('src/features/currency/currency-ui.tsx');
+  const row = read('src/shared/ui/selection-row.tsx');
   const screen = read('src/features/currency/sub-currency-screen.tsx');
   assert.match(row, /financialLabel \? typographyTokens\.body : undefined, financialLabel \? financialFontStyle\('400'\) : fontStyle\('600'\)/);
   assert.match(row, /subtitle && <Text style=\{\[styles\.value, fontStyle\('400'\)/);
   assert.match(screen, /financialLabel compact onPress=\{onPress\}/);
-  assert.match(row, /financialFontStyle\('700'\)/);
+  assert.match(read('src/features/currency/currency-ui.tsx'), /financialFontStyle\('700'\)/);
 });

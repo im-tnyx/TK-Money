@@ -5,5 +5,5 @@ export { surfaceShape, cardTokens } from './tokens/components/surface';
 export { buttonTokens } from './tokens/components/button';
 export { inputTokens } from './tokens/components/input';
 export { bottomNavigation, topBar } from './tokens/components/navigation';
-export { settingsRow, swipeAction } from './tokens/components/settings';
+export { settingsRow, selectionRowTokens, swipeAction } from './tokens/components/settings';
 export { typographyTokens } from './tokens/typography/roles';

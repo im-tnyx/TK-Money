@@ -6,11 +6,11 @@ import test from 'node:test';
 const read = (file) => readFileSync(path.join(process.cwd(), 'src/features/currency', file), 'utf8');
 
 test('Currency dropdown chevrons point down only for the expanded row', () => {
-  const row = read('currency-ui.tsx');
+  const row = readFileSync(path.join(process.cwd(), 'src/shared/ui/selection-row.tsx'), 'utf8');
   const settings = read('currency-display-settings.tsx');
   const controller = read('use-currency-settings.ts');
   assert.match(row, /rotate: dropdown && expanded \? '135deg' : I18nManager\.isRTL \? '225deg' : '45deg'/);
-  assert.match(row, /accessibilityState=\{\{ disabled, expanded \}\}/);
+  assert.match(row, /accessibilityState=\{\{ disabled, expanded, checked \}\}/);
   assert.match(settings, /expanded=\{active === key\} dropdown/);
   assert.match(controller, /active: activeSheet\?\.kind \?\? null/);
   for (const key of ['position', 'decimals', 'grouping']) {
@@ -81,8 +81,8 @@ test('Number Format sheet shows examples but the settings row retains its short 
 test('Currency sheets use immediate onPress activation and retain a visibility-controlled Modal during dismissal', () => {
   const controller = read('use-currency-settings.ts');
   const sheet = read('currency-option-sheet.tsx');
-  const row = read('currency-ui.tsx');
-  assert.match(row, /accessibilityState=\{\{ disabled, expanded \}\} disabled=\{disabled\} onPress=\{onPress\}/);
+  const row = readFileSync(path.join(process.cwd(), 'src/shared/ui/selection-row.tsx'), 'utf8');
+  assert.match(row, /accessibilityState=\{\{ disabled, expanded, checked \}\} disabled=\{disabled\} onPress=\{onPress\}/);
   assert.match(controller, /function open\(kind: Picker, haptic = true\) \{\s*if \(activeSheet !== null \|\| disabled \|\| pending\.current \|\| \(kind === 'add' && !canAdd\)\) return;\s*setError\(null\);\s*setActiveSheet\(\{ kind \}\);\s*if \(haptic\) tap\(\);\s*\}/);
   assert.match(controller, /const presentedSheet = activeSheet \?\? sheetState\.last/);
   assert.match(controller, /last: next \?\? current\.last/);

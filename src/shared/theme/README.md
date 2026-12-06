@@ -48,7 +48,7 @@ Custom Group sheet Cancel (ghost) and Save/Delete (outline, full width) inherit 
 
 ## Shared input fields
 
-Use `src/shared/ui/input-field.tsx` for controlled native text entry. Input geometry is governed by `inputTokens` in `tokens/components/input.ts`, with exact physical sizes, spacing and radius roles. Existing styles remain distinct: `plain` (46 dp minimum, 0/8 dp padding), `outline` (48 dp minimum, 12 dp radius and horizontal padding, 1 dp border, native default vertical padding), and `soft-outline` (48 dp minimum, 24 dp radius, 12/8 dp padding, native hairline border). The input scale is not the compact Button scale. Text entry can grow for accessibility; no fixed maximum height.
+Use `src/shared/ui/input-field.tsx` for controlled native text entry. Input geometry is governed by `inputTokens` in `tokens/components/input.ts`, with exact physical sizes, spacing and radius roles. Existing styles remain distinct: `plain` (46 dp minimum, 0/8 dp padding), `outline` (48 dp minimum, 24 dp radius and 12 dp horizontal padding, 1 dp border, native default vertical padding), and `soft-outline` (48 dp minimum, 24 dp radius, 12/8 dp padding, native hairline border). Both outlined styles share `radius.xl` (24 dp), the same radius as Card. The input scale is not the compact Button scale. Text entry can grow for accessibility; no fixed maximum height.
 
 Text roles are `body`, `amount`, `display-name` and `display-amount`. Display roles preserve the existing 24 sp Credit Card reference typography; only the display amount role selects the existing financial font resolver. All roles use theme foreground/placeholder colors and the selected font. The component accepts a controlled value/change callback, accessibility label/hint, disabled state, placeholder, keyboard type, maxLength, capitalization/correction/multiline options and optional grow layout. Do not pass feature-local geometry or perform money parsing, validation, persistence or navigation in the primitive.
 
@@ -61,6 +61,14 @@ Use `src/shared/ui/card.tsx` for non-interactive material containers. `cardToken
 Card composes one existing SurfaceBackground, preserving the globally resolved Solid/Glass preference and native/fallback material behavior. The default `border="none"` preserves current visuals; optional `border="outline"` is a non-interactive native hairline overlay using the matching theme border color, without adding a content inset. Radius, padding and gap are governed, not arbitrary per-screen overrides. The Card is not a Pressable; child controls own actions/accessibility. No new shadows, blur behavior, per-card appearance preference or state.
 
 More Accounts/Currency/Settings, App Settings, Currency Display Settings, Sub Currency list and Account Groups (including swipe rows), and Credit Card form use Card. Existing CurrencyCard export is a compatibility alias only. SwipeDeleteRow still moves the complete card; keep the Card inside the animated child. Toolbar, sheet and pressable option surfaces remain specialized, with no broad replacement.
+
+## Shared selection rows
+
+Use `src/shared/ui/selection-row.tsx` within Card rows. It owns the existing 56 dp minimum, 16 dp horizontal gutters, standard/compact padding and label gaps from `settingsRow`, and chevron, symbol and feedback geometry from `selectionRowTokens`. Provide a label, optional subtitle, leading icon/symbol, value, value-leading indicator or trailing accessory. A separator uses the resolved Solid/Glass border. The navigation chevron points toward the end (mirrored in RTL); only an expanded dropdown points down. Controllers supply expansion and callbacks. Do not create row-local state or haptics.
+
+Rows can be read-only, pressable or a controlled switch action. For an independently interactive native Switch, use a passive row with trailing content and no row onPress. Preserve the existing accessibility label/hint, disabled, expanded, checked and accessible Delete semantics. Compact financial rows retain their selected financial font and whole-card SwipeDeleteRow composition. More/App Settings use subtle pressed feedback; existing currency/group rows retain dimmed disabled/pressed feedback. CurrencyRow is a compatibility alias only.
+
+Current direct adopters: More, App Settings, Account Groups, Sub Currency and Currency Display Settings. Form disclosures and option sheet choices retain their specialized layout until the relevant follow-up. Shared Bottom Sheet is the next slice.
 
 ## Use in UI
 

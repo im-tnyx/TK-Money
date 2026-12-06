@@ -36,11 +36,11 @@ test('existing row containers and reference form reuse Card without moving child
   }
   assert.equal((more.match(/<Card>/g) ?? []).length, 3);
   assert.match(settings, /<Card key=\{cardIndex\}>/);
-  assert.match(settings, /<Card>\s*<Pressable\s*accessibilityRole="switch"/);
+  assert.match(settings, /<Card>\s*<SelectionRow label="Haptic feedback" accessibilityRole="switch"/);
   assert.match(credit, /<Card layout="content">\s*<AccountNameField/);
   assert.match(credit, /<\/Card>\s*\{\/\* The earlier disabled payment placeholders/);
   for (const source of [groups, sub]) {
-    assert.match(source, /<SwipeDeleteRow[\s\S]*?<Card><CurrencyRow[\s\S]*?<\/Card>\s*<\/SwipeDeleteRow>/);
+    assert.match(source, /<SwipeDeleteRow[\s\S]*?<Card><SelectionRow[\s\S]*?<\/Card>\s*<\/SwipeDeleteRow>/);
   }
   assert.match(display, /<Card>/);
   assert.match(currency, /export \{ Card as CurrencyCard \} from '\.\.\/\.\.\/shared\/ui\/card'/);

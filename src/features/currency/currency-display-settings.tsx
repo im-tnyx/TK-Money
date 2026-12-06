@@ -1,5 +1,5 @@
 import { Card } from '../../shared/ui/card';
-import { CurrencyRow } from './currency-ui';
+import { SelectionRow } from '../../shared/ui/selection-row';
 export type CurrencyDisplayRow = {
   key: 'position' | 'decimals' | 'grouping';
   label: string;
@@ -11,7 +11,7 @@ export function CurrencyDisplaySettings({ rows, active, disabled }: {
 }) {
   return <Card>
     {rows.map(({ key, label, value, onPress }, index) =>
-      <CurrencyRow key={key} label={label} value={value} onPress={onPress}
+      <SelectionRow key={key} label={label} value={value} onPress={onPress}
         disabled={disabled} expanded={active === key} dropdown separator={index > 0} />)}
   </Card>;
 }

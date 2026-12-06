@@ -72,7 +72,8 @@ test('Sub Currency Add uses the shared toolbar Button, circular geometry and dis
 
 test('Only Sub Currency list cards use compact rows without reducing the shared touch target or gutters', () => {
   const root = process.cwd();
-  const ui = readFileSync(path.join(root, 'src/features/currency/currency-ui.tsx'), 'utf8');
+  const ui = readFileSync(path.join(root, 'src/shared/ui/selection-row.tsx'), 'utf8');
+  const currencyUi = readFileSync(path.join(root, 'src/features/currency/currency-ui.tsx'), 'utf8');
   const sub = readFileSync(path.join(root, 'src/features/currency/sub-currency-screen.tsx'), 'utf8');
   const more = readFileSync(path.join(root, 'src/features/settings/more-screen.tsx'), 'utf8');
   const display = readFileSync(path.join(root, 'src/features/currency/currency-display-settings.tsx'), 'utf8');
@@ -83,13 +84,13 @@ test('Only Sub Currency list cards use compact rows without reducing the shared 
   assert.match(ui, /compactLabelGroup: \{ gap: settingsRow\.compactLabelGap \}/);
   const sharedCard = readFileSync(path.join(process.cwd(), 'src/shared/ui/card.tsx'), 'utf8');
   assert.match(sharedCard, /card: \{ borderRadius: cardTokens\.radius, overflow: 'hidden' \}/);
-  assert.match(ui, /export \{ Card as CurrencyCard \} from '\.\.\/\.\.\/shared\/ui\/card'/);
+  assert.match(currencyUi, /export \{ Card as CurrencyCard \} from '\.\.\/\.\.\/shared\/ui\/card'/);
   assert.match(ui, /<View style=\{\[styles\.labelGroup, compact && styles\.compactLabelGroup\]\}>/);
   assert.equal((ui.match(/styles\.row, compact && styles\.compactRow/g) ?? []).length, 2);
-  assert.match(sub, /<CurrencyRow compact symbol=\{currentMain\.symbol\}/);
+  assert.match(sub, /<SelectionRow compact symbol=\{currentMain\.symbol\}/);
   assert.match(sub, /financialLabel compact onPress=\{onPress\}/);
-  assert.doesNotMatch(more, /<CurrencyRow[^>]*\bcompact\b/);
-  assert.doesNotMatch(display, /<CurrencyRow[^>]*\bcompact\b/);
+  assert.doesNotMatch(more, /<SelectionRow[^>]*\bcompact\b/);
+  assert.doesNotMatch(display, /<SelectionRow[^>]*\bcompact\b/);
 });
 
 test('More and Currency rows consume named settings layout tokens; TopBar consumes the action-width token', () => {
@@ -98,8 +99,10 @@ test('More and Currency rows consume named settings layout tokens; TopBar consum
   const more = get('src/features/settings/more-screen.tsx');
   const sheet = get('src/features/currency/currency-option-sheet.tsx');
   const bar = get('src/shared/ui/top-bar.tsx');
-  assert.match(more, /minHeight: settingsRow\.minHeight/);
-  assert.match(more, /paddingVertical: settingsRow\.paddingVertical/);
+  const row = get('src/shared/ui/selection-row.tsx');
+  assert.match(more, /<SelectionRow label="Account Groups"/);
+  assert.match(row, /minHeight: settingsRow\.minHeight/);
+  assert.match(row, /paddingVertical: settingsRow\.paddingVertical/);
   assert.match(sheet, /minHeight: settingsRow\.minHeight/);
   assert.match(sheet, /paddingVertical: settingsRow\.selectionPaddingVertical/);
   assert.match(bar, /sideWithAction: \{ width: topBar\.textActionSideWidth \}/);
@@ -145,7 +148,7 @@ test('Account Groups is a nested More catalogue with a display-only preference b
   assert.match(view, /<SettingsScaffold title="Account Groups" onBack=\{onBack\}/);
   assert.match(view, /accessibilityLabel="Show Descriptions"/);
   assert.match(view, /value=\{showDescriptions\} disabled=\{disabled\} onValueChange=\{onToggleDescriptions\}/);
-  assert.match(view, /<CurrencyRow key=\{id\} label=\{label\} subtitle=\{detail\} separator=\{index > 0\}/);
+  assert.match(view, /<SelectionRow key=\{id\} label=\{label\} subtitle=\{detail\} separator=\{index > 0\}/);
   assert.match(controller, /rows: ACCOUNT_GROUPS\.map/);
   assert.match(controller, /detail: state\.showDescriptions \? detail : undefined/);
   assert.match(controller, /controller\.commit\(value, state\)/);
@@ -163,7 +166,7 @@ test('Only custom group labels get add, rename, shared swipe deletion and a conf
   const store = read('src/data/preferences/account-group-display.ts');
   const setup = read('src/features/accounts/use-add-account.ts');
   assert.match(view, /icon: 'add', accessibilityLabel: 'Add Account Group', disabled: !canAdd/);
-  assert.match(view, /\{rows\.map\(\(\{ id, label, detail \}, index\) =>\s*<CurrencyRow key=\{id\} label=\{label\} subtitle=\{detail\} separator=\{index > 0\} \/>\)\}/);
+  assert.match(view, /\{rows\.map\(\(\{ id, label, detail \}, index\) =>\s*<SelectionRow key=\{id\} label=\{label\} subtitle=\{detail\} separator=\{index > 0\} \/>\)\}/);
   assert.match(view, /customRows\.map\([\s\S]*?<SwipeDeleteRow key=\{id\}/);
   assert.match(view, /onDelete=\{onDelete\} deleteLabel=\{deleteLabel\}/);
   assert.match(view, /onContentTouchStart=\{onOutsideTouch\} onScrollBeginDrag=\{onScrollBeginDrag\}/);
