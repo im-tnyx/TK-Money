@@ -8,6 +8,7 @@ import { AccountSetupSheet } from './account-group-picker';
 import { BankPaymentModes } from './bank-payment-modes';
 import { AccountMoneyField, AccountNameField } from './account-form-fields';
 import { CreditCardFields } from './credit-card-fields';
+import { LoanFields } from './loan-fields';
 import type { useAddAccount } from './use-add-account';
 
 type AddAccountProps = ReturnType<typeof useAddAccount>;
@@ -21,7 +22,7 @@ function AccountFields({ name, openingAmount, currencySymbol, currencyCode, curr
   </>;
 }
 
-export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEditor, dayPicker, bankModes, choices, reduceMotion, status, onRetry, onOpenPicker, onDismissSheet, onClose, saveAction, form, creditCardForm }: AddAccountProps) {
+export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEditor, dayPicker, calendarPicker, bankModes, choices, reduceMotion, status, onRetry, onOpenPicker, onDismissSheet, onClose, saveAction, form, creditCardForm, loanForm }: AddAccountProps) {
   const { colors, fontStyle } = useAppTheme();
   return <View style={[styles.screen, { backgroundColor: colors.canvas }]}>
     <TopBar title="Add Account" onBack={onClose} backIcon="close" backAccessibilityLabel="Close Add Account" rightAction={saveAction} />
@@ -44,11 +45,12 @@ export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEdi
           </Pressable>}
           {form && <AccountFields {...form} />}
           {creditCardForm && <CreditCardFields {...creditCardForm} />}
+          {loanForm && <LoanFields {...loanForm} />}
           {bankModes && <BankPaymentModes {...bankModes} />}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
-    <AccountSetupSheet sheetVisible={sheetVisible} choices={choices} modeEditor={modeEditor} dayPicker={dayPicker} reduceMotion={reduceMotion} status={status} onRetry={onRetry} onDismissSheet={onDismissSheet} />
+    <AccountSetupSheet sheetVisible={sheetVisible} choices={choices} modeEditor={modeEditor} dayPicker={dayPicker} calendarPicker={calendarPicker} reduceMotion={reduceMotion} status={status} onRetry={onRetry} onDismissSheet={onDismissSheet} />
   </View>;
 }
 

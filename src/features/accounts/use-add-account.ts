@@ -7,6 +7,7 @@ import { currencyInfo } from '../../shared/currency/currency-catalog';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { BANK_MODE_TYPES, bankModeAvailability, type BankModeAction, type BankModeEditorDraft } from './bank-payment-mode-draft';
 import { CARD_DAY_LABELS, CARD_MONTH_DAYS, formatCardMonthDay, type CardDayField, type CardDayPicker } from './credit-card-draft';
+import { CALENDAR_MONTHS, daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, localCalendarToday, moveCalendarMonth, type CalendarDatePicker, type CalendarPart, type CalendarStep } from './calendar-date-draft';
 import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction } from './account-setup-session';
 
 export function useAddAccount() {
@@ -19,6 +20,7 @@ export function useAddAccount() {
   const closing = useRef(false);
   const [lastModeEditor, setLastModeEditor] = useState<BankModeEditorDraft | null>(null);
   const [lastCardDayPicker, setLastCardDayPicker] = useState<CardDayPicker | null>(null);
+  const [lastLoanDatePicker, setLastLoanDatePicker] = useState<CalendarDatePicker | null>(null);
 
   // Persist the reconciled transient draft immediately, so re-adding a removed unit cannot restore stale amounts.
   const current = available ? reconcileAccountSetup(session, preferences) : session;
@@ -30,12 +32,15 @@ export function useAddAccount() {
 
   const activeModeEditor = current.bankModes.editor;
   const activeCardDayPicker = current.cardDayPicker;
+  const activeLoanDatePicker = current.loanDatePicker;
   // Keep the last sheet body visually stable during native dismissal, with all interactions disabled.
-  const presentedModeEditor = current.pickerOpen || activeCardDayPicker ? null : activeModeEditor ?? lastModeEditor;
-  const presentedCardDayPicker = current.pickerOpen || activeModeEditor ? null : activeCardDayPicker ?? lastCardDayPicker;
+  const presentedModeEditor = current.pickerOpen || activeCardDayPicker || activeLoanDatePicker ? null : activeModeEditor ?? lastModeEditor;
+  const presentedCardDayPicker = current.pickerOpen || activeModeEditor || activeLoanDatePicker ? null : activeCardDayPicker ?? lastCardDayPicker;
+  const presentedLoanDatePicker = current.pickerOpen || activeModeEditor || activeCardDayPicker ? null : activeLoanDatePicker ?? lastLoanDatePicker;
+  if (presentedLoanDatePicker !== lastLoanDatePicker) setLastLoanDatePicker(presentedLoanDatePicker);
   if (presentedModeEditor !== lastModeEditor) setLastModeEditor(presentedModeEditor);
   if (presentedCardDayPicker !== lastCardDayPicker) setLastCardDayPicker(presentedCardDayPicker);
-  const sheetVisible = current.pickerOpen || activeModeEditor !== null || activeCardDayPicker !== null;
+  const sheetVisible = current.pickerOpen || activeModeEditor !== null || activeCardDayPicker !== null || activeLoanDatePicker !== null;
 
   function modeAction(action: BankModeAction) { dispatch({ type: 'mode', action }); }
   function dismissPicker() { dispatch({ type: 'picker.close' }); }
@@ -43,6 +48,7 @@ export function useAddAccount() {
     Keyboard.dismiss();
     if (activeModeEditor) modeAction({ type: 'cancel', key: activeModeEditor.key });
     else if (activeCardDayPicker) dispatch({ type: 'card.day.close', key: activeCardDayPicker.key });
+    else if (activeLoanDatePicker) dispatch({ type: 'loan.date.close', key: activeLoanDatePicker.key });
     else dismissPicker();
   }
   usePreventRemove(sheetVisible, dismissSheet);
@@ -63,8 +69,9 @@ export function useAddAccount() {
 
   const group = current.group;
   const draft = group === null ? undefined : current.drafts[group];
-  const balanceDraft = group !== null && group !== 'credit-card' ? current.drafts[group] : undefined;
+  const balanceDraft = group !== null && group !== 'credit-card' && group !== 'loan' ? current.drafts[group] : undefined;
   const cardDraft = group === 'credit-card' ? current.drafts[group] : undefined;
+  const loanDraft = group === 'loan' ? current.drafts.loan : undefined;
   const codes = available ? accountCurrencies(preferences) : [];
   const status = hasReadError ? 'Currency settings unavailable.' : !isReady ? 'Loading currency settings…' : null;
   const availability = bankModeAvailability(current.bankModes);
@@ -126,12 +133,42 @@ export function useAddAccount() {
     Keyboard.dismiss(); tap(); dispatch({ type: 'card.day.open', field });
   }
 
+  const loanDateEnabled = available && activeLoanDatePicker !== null;
+  function moveLoanDate(part: CalendarPart, step: CalendarStep) {
+    if (!loanDateEnabled || !presentedLoanDatePicker || !moveCalendarMonth(presentedLoanDatePicker, part, step)) return;
+    tap(); dispatch({ type: 'loan.date.move', key: presentedLoanDatePicker.key, part, step });
+  }
+  const calendarPicker = presentedLoanDatePicker && loanDraft ? {
+    title: 'First EMI Date',
+    navigation: (['month', 'year'] as const).map((part) => ({
+      part,
+      label: part === 'month' ? CALENDAR_MONTHS[presentedLoanDatePicker.month - 1]! : String(presentedLoanDatePicker.year).padStart(4, '0'),
+      previousDisabled: !loanDateEnabled || !moveCalendarMonth(presentedLoanDatePicker, part, -1),
+      nextDisabled: !loanDateEnabled || !moveCalendarMonth(presentedLoanDatePicker, part, 1),
+      onPrevious: () => moveLoanDate(part, -1),
+      onNext: () => moveLoanDate(part, 1),
+    })),
+    choices: Array.from({ length: daysInCalendarMonth(presentedLoanDatePicker.year, presentedLoanDatePicker.month) }, (_, index) => {
+      const day = index + 1;
+      const date = encodeCalendarDate(presentedLoanDatePicker.year, presentedLoanDatePicker.month, day)!;
+      return {
+        day, label: String(day).padStart(2, '0'), accessibilityLabel: formatCalendarDate(date),
+        selected: loanDraft.firstEmiDate === date, disabled: !loanDateEnabled,
+        onSelect: () => {
+          if (!loanDateEnabled) return;
+          tap(); dispatch({ type: 'loan.date.select', key: presentedLoanDatePicker.key, day });
+        },
+      };
+    }),
+  } : null;
+
   return {
     groupLabel: ACCOUNT_GROUPS.find((choice) => choice.id === group)?.label ?? 'Choose Account Group',
     pickerOpen: current.pickerOpen,
     sheetVisible,
     modeEditor,
     dayPicker,
+    calendarPicker,
     bankModes: group === 'bank' && draft ? {
       canAdd: availability.canAdd && !modeControlsDisabled,
       limitReached: !availability.canAdd,
@@ -162,13 +199,35 @@ export function useAddAccount() {
       onSelect: () => {
         if (!current.pickerOpen || !choice.enabled || !available) return;
         tap();
-        dispatch({ type: 'group.select', group: choice.id });
+        const today = choice.id === 'loan' ? localCalendarToday(new Date()) : null;
+        dispatch({ type: 'group.select', group: choice.id, ...(today ? { today } : {}) });
       },
     })),
-    form: group !== null && group !== 'credit-card' && balanceDraft && commonForm ? {
+    form: group !== null && group !== 'credit-card' && group !== 'loan' && balanceDraft && commonForm ? {
       ...commonForm,
       openingAmount: balanceDraft.openingAmount,
       onAmount: (value: string) => dispatch({ type: 'amount', group, value }),
+    } : null,
+    loanForm: loanDraft && commonForm ? {
+      ...commonForm,
+      principal: loanDraft.principal,
+      emiAmount: loanDraft.emiAmount,
+      fees: loanDraft.fees,
+      interestRate: loanDraft.interestRate,
+      firstEmiDate: formatCalendarDate(loanDraft.firstEmiDate),
+      moreDetailsOpen: loanDraft.moreDetailsOpen,
+      onPrincipal: (value: string) => dispatch({ type: 'loan.money', field: 'principal', value }),
+      onEmiAmount: (value: string) => dispatch({ type: 'loan.money', field: 'emiAmount', value }),
+      onFees: (value: string) => dispatch({ type: 'loan.money', field: 'fees', value }),
+      onInterestRate: (value: string) => dispatch({ type: 'loan.rate', value }),
+      onOpenDate: () => {
+        if (!available || sheetVisible) return;
+        Keyboard.dismiss(); tap(); dispatch({ type: 'loan.date.open' });
+      },
+      onToggleDetails: () => {
+        if (!available || sheetVisible) return;
+        Keyboard.dismiss(); tap(); dispatch({ type: 'loan.details.toggle' });
+      },
     } : null,
     creditCardForm: cardDraft && commonForm ? {
       ...commonForm,

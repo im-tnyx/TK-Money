@@ -53,7 +53,7 @@ test('Wallet uses the existing name/amount editor without Bank-specific fields, 
   const view = read('src/features/accounts/add-account-screen.tsx');
   const controller = read('src/features/accounts/use-add-account.ts');
   assert.match(session, /id: 'wallet', label: 'Wallet', detail: 'Digital wallets', enabled: true/);
-  assert.match(controller, /form: group !== null && group !== 'credit-card' && balanceDraft && commonForm \?/);
+  assert.match(controller, /form: group !== null && group !== 'credit-card' && group !== 'loan' && balanceDraft && commonForm \?/);
   assert.match(controller, /bankModes: group === 'bank' && draft \?/);
   assert.match(view, /\{form && <AccountFields \{\.\.\.form\} \/>\}/);
   assert.match(view, /<AccountNameField label="Account Name"/);
@@ -82,4 +82,29 @@ test('Credit Card fields use shared money controls, one day-picker modal and per
   assert.match(sheet, /dayPicker \? <CardDayChoices \{\.\.\.dayPicker\} \/>/);
   assert.equal((sheet.match(/<Modal\b/g) ?? []).length, 1);
   assert.doesNotMatch(fields, /<Modal\b|AsyncStorage|expo-sqlite|fetch\(/);
+});
+
+test('Loan is Borrowed only, uses shared money fields and the existing modal for full civil dates', () => {
+  const session = read('src/features/accounts/account-setup-session.ts');
+  const draft = read('src/features/accounts/loan-draft.ts');
+  const view = read('src/features/accounts/add-account-screen.tsx');
+  const fields = read('src/features/accounts/loan-fields.tsx');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  const sheet = read('src/features/accounts/account-group-picker.tsx');
+  assert.match(session, /id: 'loan', label: 'Loan', detail: 'Borrowed loans', enabled: true/);
+  assert.doesNotMatch([session, draft, fields, controller].join('\n'), /\bgiven\b|loanDirection|direction:|Amount Lent/i);
+  assert.match(view, /\{loanForm && <LoanFields \{\.\.\.loanForm\} \/>\}/);
+  assert.match(fields, /<AccountNameField label="Loan Name"/);
+  assert.match(fields, /<AccountMoneyField label="Loan Amount"[^\n]*currencyChoices=\{currencyChoices\}/);
+  assert.match(fields, /EMI Amount \(Optional\)/);
+  assert.match(fields, /accessibilityLabel="First EMI Date"/);
+  assert.match(fields, /expanded: moreDetailsOpen/);
+  assert.match(fields, /\{moreDetailsOpen && <>/);
+  assert.match(fields, /Processing Fees \(Optional\)/);
+  assert.match(fields, /Interest Rate \(%\)/);
+  assert.match(controller, /localCalendarToday\(new Date\(\)\)/);
+  assert.match(controller, /type: 'loan.date.close', key: activeLoanDatePicker\.key/);
+  assert.match(sheet, /calendarPicker \? <CalendarDateChoices \{\.\.\.calendarPicker\} \/>/);
+  assert.equal((sheet.match(/<Modal\b/g) ?? []).length, 1);
+  assert.doesNotMatch(fields, /<Modal\b|AsyncStorage|expo-sqlite|fetch\(|Auto Pay|Payment From/);
 });

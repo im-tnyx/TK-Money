@@ -6,14 +6,15 @@ import { SurfaceBackground } from '../../shared/ui/surface-background';
 import type { useAddAccount } from './use-add-account';
 import { BankModeEditor } from './bank-payment-modes';
 import { CardDayChoices } from './credit-card-fields';
+import { CalendarDateChoices } from './calendar-date-choices';
 
-type PickerProps = Pick<ReturnType<typeof useAddAccount>, 'sheetVisible' | 'choices' | 'modeEditor' | 'dayPicker' | 'reduceMotion' | 'status' | 'onRetry' | 'onDismissSheet'>;
+type PickerProps = Pick<ReturnType<typeof useAddAccount>, 'sheetVisible' | 'choices' | 'modeEditor' | 'dayPicker' | 'calendarPicker' | 'reduceMotion' | 'status' | 'onRetry' | 'onDismissSheet'>;
 
-export function AccountSetupSheet({ sheetVisible, choices, modeEditor, dayPicker, reduceMotion, status, onRetry, onDismissSheet }: PickerProps) {
+export function AccountSetupSheet({ sheetVisible, choices, modeEditor, dayPicker, calendarPicker, reduceMotion, status, onRetry, onDismissSheet }: PickerProps) {
   const { colors, resolvedSurfaceStyle, fontStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
   const glass = resolvedSurfaceStyle === 'glass';
-  const title = modeEditor?.title ?? dayPicker?.title ?? 'Choose Account Group';
+  const title = modeEditor?.title ?? dayPicker?.title ?? calendarPicker?.title ?? 'Choose Account Group';
   return <Modal visible={sheetVisible} transparent animationType={reduceMotion ? 'none' : 'fade'}
     onRequestClose={onDismissSheet} statusBarTranslucent navigationBarTranslucent>
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.overlay, { backgroundColor: glass ? colors.sheetBackdropLiquid : colors.sheetBackdropSolid }]}>
@@ -25,12 +26,12 @@ export function AccountSetupSheet({ sheetVisible, choices, modeEditor, dayPicker
         {glass && <SurfaceBackground variant="sheet" />}
         <View style={styles.header}>
           <Text accessibilityRole="header" style={[styles.title, fontStyle('600'), { color: colors.textPrimary }]}>{title}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={modeEditor ? 'Cancel payment mode' : dayPicker ? 'Dismiss day picker' : 'Dismiss account group picker'} disabled={!sheetVisible} onPress={onDismissSheet} style={styles.done}>
+          <Pressable accessibilityRole="button" accessibilityLabel={modeEditor ? 'Cancel payment mode' : dayPicker ? 'Dismiss day picker' : calendarPicker ? 'Dismiss date picker' : 'Dismiss account group picker'} disabled={!sheetVisible} onPress={onDismissSheet} style={styles.done}>
             <Text style={[typographyTokens.button, fontStyle('600'), { color: colors.accent }]}>{modeEditor ? 'Cancel' : 'Done'}</Text>
           </Pressable>
         </View>
         <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-          {modeEditor ? <BankModeEditor {...modeEditor} /> : dayPicker ? <CardDayChoices {...dayPicker} /> : <>
+          {modeEditor ? <BankModeEditor {...modeEditor} /> : dayPicker ? <CardDayChoices {...dayPicker} /> : calendarPicker ? <CalendarDateChoices {...calendarPicker} /> : <>
           {status && <Text accessibilityLiveRegion="polite" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>{status}</Text>}
           {onRetry && <Pressable accessibilityRole="button" disabled={!sheetVisible} onPress={onRetry} style={styles.done}>
             <Text style={[typographyTokens.button, fontStyle('600'), { color: colors.accent }]}>Retry</Text>
