@@ -1,0 +1,620 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, mkdtempSync, rmSync, symlinkSync, chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { createRequire } from 'node:module';
+import { test } from 'node:test';
+import {
+  eligibleActivePR, publicApiUrl, workerEnvironment, publicGitEnvironment,
+  validSession, readSession, writeSession, refreshActiveRevision, runSessionCycle, requireWorkerReady, POLL_MS,
+  createMetadataReader, takeLocalMetadataToken, activeDiagnostic,
+  readPendingRefresh, recoverInterruptedRefresh, beginPendingRefresh, finishPendingRefresh,
+  prepareSource, refreshRetryDelay, requireIdleGit,
+} from '../../.github/scripts/codespaces/active-preview-session.mjs';
+import { buildActivePreviewProgram } from '../../.github/scripts/codespaces/build-active-preview-program.mjs';
+import { requireSourceDiff } from '../../.github/scripts/codespaces/verify-preview-source-tree.mjs';
+import { ACTIVE_REFRESH_PENDING_FILE, installLockedDependencies,
+  requireCompleteDependencies, requireNoInterruptedRefresh, withStartupLock } from '../../scripts/codespaces/start-codespace-expo.mjs';
+
+const head = 'a'.repeat(40), base = 'b'.repeat(40), next = 'c'.repeat(40);
+const generation = '11111111-1111-1111-1111-111111111111';
+const boot = '22222222-2222-2222-2222-222222222222:10';
+const repo = { id: 1475367706, full_name: 'im-tnyx/TK-Money' };
+const metro = { pid: 1234, startTicks: '42', bootId: boot.split(':')[0], port: 8081 };
+const session = { generation, boot, name: 'fixture-preview', id: '42', pr: 22,
+  branch: 'feat/source', platform: 'all', head, base, mergeBase: base,
+  workerPid: 1235, workerTicks: '43', metro };
+const pr = (sha = next, extra = {}) => ({ number: 22, state: 'open', changed_files: 1,
+  user: { id: 271889561, login: 'im-tnyx' },
+  head: { repo, ref: session.branch, sha }, base: { repo, ref: 'main', sha: base }, ...extra });
+const selected = { number: 22, head: next, base, mergeBase: base };
+
+function fixture(overrides = {}) {
+  const events = [];
+  return { events, ops: {
+    requireLocal: async () => { events.push('local'); },
+    read: async path => { assert.equal(path, 'pulls/22'); events.push('read'); return pr(); },
+    select: async () => { events.push('select'); return selected; },
+    prepare: async () => { events.push('prepare'); },
+    sync: async (before, target) => { assert.equal(before, head); assert.equal(target, next); events.push('sync'); },
+    verify: async () => { events.push('verify'); return metro; },
+    ...overrides,
+  } };
+}
+
+test('active observer reads only the activated open same-repo owner PR and revokes closed or altered identity', async () => {
+  assert.equal(eligibleActivePR(pr(), 22, session.branch), true);
+  for (const invalid of [pr(next, { state: 'closed' }), pr(next, { number: 23 }),
+    pr(next, { user: { id: 10, login: 'im-tnyx' } }),
+    pr(next, { head: { ...pr().head, ref: 'other' } }),
+    pr(next, { head: { ...pr().head, repo: { ...repo, id: 1 } } }), null]) {
+    const { ops } = fixture({ read: async () => invalid, sync: () => assert.fail('unauthorized sync') });
+    assert.deepEqual(await refreshActiveRevision(session, ops), { kind: 'revoke' });
+  }
+});
+
+test('active refresh coalesces unchanged heads and verifies the latest immutable source before and after sync', async () => {
+  const idle = fixture({ read: async () => pr(head), sync: () => assert.fail('unchanged sync') });
+  assert.deepEqual(await refreshActiveRevision(session, idle.ops), { kind: 'unchanged' });
+  const active = fixture();
+  const result = await refreshActiveRevision(session, active.ops);
+  assert.equal(result.kind, 'refreshed');
+  assert.equal(result.session.head, next);
+  assert.equal(result.session.generation, generation);
+  assert.equal(result.session.metro, metro);
+  assert.deepEqual(active.events, ['local', 'read', 'select', 'prepare', 'read', 'local', 'sync', 'verify', 'read']);
+  let reads = 0;
+  const raced = fixture({ read: async () => pr(++reads === 1 ? next : 'd'.repeat(40)),
+    sync: () => assert.fail('stale checkout') });
+  assert.deepEqual(await refreshActiveRevision(session, raced.ops), { kind: 'retry' });
+  const closed = fixture({ read: async () => pr(next, { state: 'closed' }),
+    sync: () => assert.fail('closed checkout') });
+  assert.deepEqual(await refreshActiveRevision(session, closed.ops), { kind: 'revoke' });
+});
+
+test('stale worker, previous boot, replaced PID or disarmed generation cannot invoke refresh or write state', async () => {
+  const identity = { pid: session.workerPid, ticks: session.workerTicks, boot };
+  const denied = { requireLocal: () => assert.fail('stale worker must not run') };
+  for (const record of [null, { ...session, generation: '33333333-3333-3333-3333-333333333333' },
+    { ...session, workerPid: 999 }, { ...session, workerTicks: '44' }, { ...session, boot: boot + '0' }]) {
+    const io = { read: () => record, write: () => assert.fail('stale write'), revoke: () => assert.fail('stale revoke') };
+    assert.equal(await runSessionCycle(generation, identity, io, denied), 'inactive');
+  }
+  const active = fixture();
+  let saved;
+  const pending = { fixture: true };
+  const io = { read: () => session, write: value => { saved = value; }, revoke: () => assert.fail('unexpected revoke'),
+    begin: () => pending, finish: value => assert.equal(value, pending) };
+  assert.equal(await runSessionCycle(generation, identity, io, active.ops), 'refreshed');
+  assert.equal(saved.head, next);
+  const closed = fixture({ read: async () => null });
+  let revoked = false;
+  assert.equal(await runSessionCycle(generation, identity, { ...io, revoke: () => { revoked = true; } }, closed.ops), 'revoked');
+  assert.equal(revoked, true);
+});
+
+test('automatic Git source policy rejects protected drift and unsafe Git tree modes', () => {
+  const tree = '100644 blob ' + head + '\tsrc/index.ts\0';
+  assert.doesNotThrow(() => requireSourceDiff('src/index.ts\0docs/example.md\0', tree));
+  assert.doesNotThrow(() => requireSourceDiff('', tree));
+  for (const path of ['.github/workflows/preview.yml', 'package.json', 'src/../package.json', 'src/a\nb', 'app.json']) {
+    assert.throws(() => requireSourceDiff(path + '\0', tree), /ACTIVE_SOURCE_SCOPE_DENIED/);
+  }
+  assert.throws(() => requireSourceDiff('src/a', tree), /ACTIVE_SOURCE_SCOPE_DENIED/);
+  assert.throws(() => requireSourceDiff('src/a\0', tree.replace('100644', '120000')), /ACTIVE_SOURCE_SCOPE_DENIED/);
+  assert.throws(() => requireSourceDiff('src/a\0', tree.replace('100644 blob', '160000 commit')), /ACTIVE_SOURCE_SCOPE_DENIED/);
+});
+
+test('observer has fixed public endpoint and strips credentials and Git config injection', () => {
+  assert.equal(publicApiUrl('pulls/22'), 'https://api.github.com/repos/im-tnyx/TK-Money/pulls/22');
+  assert.match(publicApiUrl('compare/' + base + '...' + head + '?per_page=100'), /api\.github\.com\/repos\/im-tnyx\/TK-Money\/compare/);
+  for (const path of ['https://evil.example', '/user/codespaces/foo/start', 'pulls/../user', 'pulls/22?x=1']) {
+    assert.throws(() => publicApiUrl(path), /ACTIVE_PUBLIC_PATH_DENIED/);
+  }
+  const env = { HOME: '/fixture', PATH: '/usr/bin', CODESPACES: 'true', CODESPACE_NAME: 'fixture-preview',
+    GH_TOKEN: 'fixture', GITHUB_TOKEN: 'fixture', CODESPACES_TOKEN: 'fixture', EXPO_TOKEN: 'fixture',
+    GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'url.evil.insteadOf', NODE_OPTIONS: '--require evil', SSH_AUTH_SOCK: '/fixture' };
+  for (const result of [workerEnvironment(env), publicGitEnvironment(env)]) {
+    for (const key of ['GH_TOKEN', 'GITHUB_TOKEN', 'CODESPACES_TOKEN', 'EXPO_TOKEN', 'GIT_CONFIG_COUNT',
+      'GIT_CONFIG_KEY_0', 'NODE_OPTIONS', 'SSH_AUTH_SOCK']) assert.equal(result[key], undefined);
+  }
+  assert.equal(publicGitEnvironment(env).GIT_CONFIG_GLOBAL, '/dev/null');
+  assert.equal(publicGitEnvironment(env).GIT_TERMINAL_PROMPT, '0');
+  assert.ok(POLL_MS >= 90_000);
+});
+
+test('private active state is generation-bound and rejects unsafe state files', { skip: process.platform !== 'linux' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tk-active-state-'));
+  const path = join(dir, 'active.json');
+  try {
+    assert.equal(readSession(path), null);
+    assert.equal(validSession(session), true);
+    assert.equal(validSession({ ...session, name: 'automatic-orbit-jjxwq55wqr5gcj7gj' }), false);
+    writeSession(path, session);
+    assert.deepEqual(readSession(path), session);
+    writeSession(path, { ...session, head: next });
+    assert.equal(readSession(path).head, next);
+    chmodSync(path, 0o644);
+    assert.throws(() => readSession(path), /ACTIVE_STATE_UNSAFE/);
+    chmodSync(path, 0o600);
+    symlinkSync(path, join(dir, 'link'));
+    assert.throws(() => readSession(join(dir, 'link')), /ACTIVE_STATE_UNSAFE/);
+    assert.throws(() => writeSession(join(dir, 'link'), session), /ACTIVE_STATE_UNSAFE/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('trusted packed worker is built from infrastructure files and never starts from PR events or boot', () => {
+  const root = new URL('../../', import.meta.url);
+  const read = path => readFileSync(new URL(path, root), 'utf8');
+  const program = buildActivePreviewProgram(read);
+  assert.match(program, /^import \{ control, activeDiagnostic \} from "data:text\/javascript;base64,/);
+  assert.equal(spawnSync(process.execPath, ['--input-type=module', '--check'], { input: program }).status, 0);
+  const worker = read('.github/scripts/codespaces/active-preview-session.mjs');
+  assert.doesNotMatch(worker, /gh codespace|\/user\/codespaces\/|StartCodespace|--start|EXPO_TOKEN:/);
+  assert.match(worker, /withStartupLock\(STATE/);
+  assert.match(worker, /syncSelected\(before, target, false, true\)/);
+  assert.match(worker, /verifyServedSource\(selected.head, platform, selected.mergeBase\)/);
+  const workflow = createRequire(import.meta.url)('js-yaml').load(read('.github/workflows/expo-pr-preview.yml'));
+  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
+  const live = workflow.jobs.codespaces_live.steps.map(step => step.run ?? '').join('\n');
+  assert.ok(live.indexOf(' - disarm ') < live.indexOf('codespace cp') && live.includes(' - disarm '));
+  assert.ok(live.indexOf('trusted-metro-source-probe.mjs"\n') < live.lastIndexOf(' - activate '));
+  assert.match(live, /build-active-preview-program\.mjs/);
+  const stop = workflow.jobs.codespaces_stop;
+  assert.doesNotMatch(JSON.stringify(stop), /codespace ssh|codespace cp|\/start/);
+  assert.doesNotMatch(read('.devcontainer/devcontainer.json'), /active-preview|--activate/);
+});
+
+test('worker readiness must attest the exact generation, boot, PID and process start time', () => {
+  const ack = { generation, boot, pid: session.workerPid, ticks: session.workerTicks };
+  const proc = { startTicks: session.workerTicks, group: session.workerPid, session: session.workerPid, state: 'S' };
+  assert.equal(requireWorkerReady(ack, generation, boot, session.workerPid, proc), session.workerTicks);
+  for (const invalid of [null, { ...ack, generation: 'other' }, { ...ack, boot: 'other' },
+    { ...ack, pid: 1 }, { ...ack, ticks: '99' }]) {
+    assert.throws(() => requireWorkerReady(invalid, generation, boot, session.workerPid, proc), /ACTIVE_WORKER_START_FAILED/);
+  }
+  for (const invalid of [null, { ...proc, startTicks: '99' }, { ...proc, group: 1 }, { ...proc, state: 'Z' }]) {
+    assert.throws(() => requireWorkerReady(ack, generation, boot, session.workerPid, invalid), /ACTIVE_WORKER_START_FAILED/);
+  }
+});
+
+test('packed controller executes its full import graph and disarms under real Linux flock', { skip: process.platform !== 'linux' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tk-packed-controller-'));
+  const project = join(dir, 'project'), home = join(dir, 'home');
+  try {
+    mkdirSync(join(project, 'config'), { recursive: true });
+    mkdirSync(home, { mode: 0o700 });
+    writeFileSync(join(project, 'config/expo-project.json'), '{"owner":"tnyx-23"}');
+    const root = new URL('../../', import.meta.url);
+    // The production program uses a fixed Codespace path. Only this fixture
+    // replaces it in the packed graph with an isolated synthetic workspace.
+    const program = buildActivePreviewProgram(path =>
+      readFileSync(new URL(path, root), 'utf8').replaceAll('/workspaces/TK-Money', project));
+    const result = spawnSync(process.execPath, ['--input-type=module', '-', 'disarm', 'fixture-preview', '42'], {
+      input: program, cwd: project, env: { HOME: home, PATH: process.env.PATH, CODESPACES: 'true',
+        CODESPACE_NAME: 'fixture-preview' }, encoding: 'utf8', timeout: 15000, maxBuffer: 4 * 1024 * 1024,
+    });
+    assert.equal(result.status, 0, 'trusted packed controller failed to load/disarm');
+    assert.match(result.stdout, /ACTIVE_SESSION_DISARMED/);
+    const bad = spawnSync(process.execPath, ['--input-type=module', '-', 'disarm', 'different-preview', '42'], {
+      input: program, cwd: project, env: { HOME: home, PATH: process.env.PATH, CODESPACES: 'true',
+        CODESPACE_NAME: 'fixture-preview' }, encoding: 'utf8', timeout: 15000, maxBuffer: 4 * 1024 * 1024,
+    });
+    assert.equal(bad.status, 1);
+    assert.doesNotMatch(bad.stdout, /ACTIVE_SESSION_DISARMED/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('metadata authentication uses only fixed GET routes and never falls back to a PAT or other secret', async () => {
+  const token = 'ghu_' + 'a'.repeat(36);
+  const env = { GITHUB_TOKEN: token, GH_TOKEN: 'other-fixture', EXPO_TOKEN: 'other-fixture',
+    CODESPACES_TOKEN: 'other-fixture', PR_READ_TOKEN: 'other-fixture', HOME: '/fixture' };
+  assert.equal(takeLocalMetadataToken(env), token);
+  assert.deepEqual(env, { HOME: '/fixture' });
+  let calls = 0;
+  const read = createMetadataReader(token, async (url, options) => {
+    calls++;
+    assert.equal(url, publicApiUrl('pulls/22'));
+    assert.equal(options.method, 'GET');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.headers.authorization, 'Bearer ' + token);
+    return new Response(JSON.stringify(pr()), { status: 200 });
+  });
+  assert.deepEqual(await read('pulls/22'), pr());
+  await assert.rejects(read('/user/codespaces/fixture/start'), /ACTIVE_PUBLIC_PATH_DENIED/);
+  assert.equal(calls, 1);
+  for (const invalid of [undefined, '', 'ghp_' + 'a'.repeat(36), 'github_pat_fixture']) {
+    assert.throws(() => createMetadataReader(invalid), /ACTIVE_LOCAL_AUTH_REQUIRED/);
+  }
+  assert.equal(activeDiagnostic(Error('untrusted raw detail ' + token)), 'ACTIVE_INTERNAL_FAILED');
+});
+
+test('authenticated metadata respects exhausted quota and distinguishes denied and expired credentials', async () => {
+  const token = 'ghu_' + 'b'.repeat(36);
+  const now = 1_800_000_000_000;
+  const reader = (status, headers = {}) => createMetadataReader(token,
+    async () => new Response('{}', { status, headers }), () => now);
+  await assert.rejects(reader(403, { 'x-ratelimit-remaining': '0',
+    'x-ratelimit-reset': String(now / 1000 + 240) })('pulls/22'),
+    error => error.message === 'ACTIVE_METADATA_RATE_LIMITED' && error.retryMs === 241000);
+  await assert.rejects(reader(429, { 'retry-after': '120' })('pulls/22'),
+    error => error.message === 'ACTIVE_METADATA_RATE_LIMITED' && error.retryMs === 120000);
+  await assert.rejects(reader(403, { 'x-ratelimit-remaining': '0' })('pulls/22'),
+    /ACTIVE_METADATA_RATE_LIMIT_REACTIVATE/);
+  await assert.rejects(reader(401)('pulls/22'), /ACTIVE_LOCAL_AUTH_EXPIRED/);
+  await assert.rejects(reader(403)('pulls/22'), /ACTIVE_LOCAL_AUTH_DENIED/);
+  assert.equal(await reader(404)('pulls/22'), null);
+  const broken = createMetadataReader(token, async () => { throw Error(token); });
+  await assert.rejects(broken('pulls/22'), error =>
+    error.message === 'ACTIVE_METADATA_NETWORK_FAILED' && !String(error).includes(token));
+});
+
+test('packed detached worker accepts a synthetic credential only by IPC and exits when no generation exists',
+  { skip: process.platform !== 'linux', timeout: 20000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tk-active-ipc-'));
+    const project = join(dir, 'project'), home = join(dir, 'home');
+    let child;
+    try {
+      mkdirSync(join(project, 'config'), { recursive: true });
+      mkdirSync(home, { mode: 0o700 });
+      writeFileSync(join(project, 'config/expo-project.json'), '{"owner":"tnyx-23"}');
+      const root = new URL('../../', import.meta.url);
+      const program = buildActivePreviewProgram(path =>
+        readFileSync(new URL(path, root), 'utf8').replaceAll('/workspaces/TK-Money', project)
+          .replace('export const POLL_MS = 90_000;', 'export const POLL_MS = 20;'));
+      const moduleUrl = JSON.parse(program.split('\n')[0].split(' from ')[1].slice(0, -1));
+      const source = 'import { runWorker } from ' + JSON.stringify(moduleUrl) +
+        ';\nif (process.env.GITHUB_TOKEN || process.env.GH_TOKEN) process.exit(9);\nawait runWorker(process.argv.slice(2));\n';
+      const file = join(dir, 'worker.mjs');
+      writeFileSync(file, source, { mode: 0o600 });
+      child = spawn(process.execPath, [file, generation], { cwd: project, detached: true,
+        env: workerEnvironment({ HOME: home, PATH: process.env.PATH, GITHUB_TOKEN: 'synthetic' }),
+        stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+      const exited = once(child, 'exit', { signal: AbortSignal.timeout(15000) });
+      // Attach rejection handler even if an earlier assertion fails.
+      exited.catch(() => {});
+      const [ack] = await Promise.all([
+        once(child, 'message', { signal: AbortSignal.timeout(10000) }),
+        new Promise((resolve, reject) => child.send({ generation, metadataToken: 'ghu_' + 'c'.repeat(36) },
+          error => error ? reject(error) : resolve())),
+      ]).then(([message]) => message);
+      assert.equal(ack.generation, generation);
+      assert.equal(ack.pid, child.pid);
+      assert.equal(Object.hasOwn(ack, 'metadataToken'), false);
+      child.disconnect();
+      assert.deepEqual(await exited, [0, null]);
+    } finally {
+      if (child?.connected) child.disconnect();
+      if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+test('base-only movement must validate the actual new base before updating the active session', async () => {
+  const movedBase = 'd'.repeat(40);
+  const snapshot = pr(head, { base: { ...pr().base, sha: movedBase } });
+  const moved = { ...selected, head, base: movedBase };
+  const denied = fixture({
+    read: async () => snapshot,
+    select: async () => moved,
+    prepare: async () => { throw Error('ACTIVE_SOURCE_SCOPE_DENIED'); },
+    sync: () => assert.fail('unsafe base must not sync or restart Metro'),
+  });
+  await assert.rejects(refreshActiveRevision(session, denied.ops), /ACTIVE_SOURCE_SCOPE_DENIED/);
+  const valid = fixture({
+    read: async () => snapshot,
+    select: async () => moved,
+    sync: () => assert.fail('unchanged head must not restart Metro'),
+  });
+  const result = await refreshActiveRevision(session, valid.ops);
+  assert.equal(result.kind, 'updated');
+  assert.equal(result.session.base, movedBase);
+  assert.equal(result.session.head, head);
+  assert.deepEqual(valid.events, ['local', 'prepare', 'local']);
+  let reads = 0;
+  const raced = fixture({
+    read: async () => ++reads === 1 ? snapshot : pr(head),
+    select: async () => moved,
+    sync: () => assert.fail('moved base must not sync'),
+  });
+  assert.deepEqual(await refreshActiveRevision(session, raced.ops), { kind: 'retry' });
+});
+
+test('post-sync PR close revokes; moved head/base never emits successful stale refresh and next cycle starts from verified local SHA', async () => {
+  const identity = { pid: session.workerPid, ticks: session.workerTicks, boot };
+  const laterHead = 'd'.repeat(40), laterBase = 'e'.repeat(40);
+  for (const latest of [pr(next, { state: 'closed' }), null,
+    pr(next, { head: { ...pr().head, ref: 'other' } })]) {
+    let count = 0, revoked = false, finished = false;
+    const ops = fixture({ read: async () => ++count < 3 ? pr() : latest }).ops;
+    const io = { read: () => session, begin: () => 'checkpoint',
+      finish: () => { finished = true; }, write: () => assert.fail('closed PR must not save success'),
+      revoke: () => { revoked = true; } };
+    assert.equal(await runSessionCycle(generation, identity, io, ops), 'revoked');
+    assert.equal(revoked && finished, true);
+  }
+  for (const latest of [pr(laterHead), pr(next, { base: { ...pr().base, sha: laterBase } })]) {
+    let count = 0, saved, finished = false;
+    const ops = fixture({ read: async () => ++count < 3 ? pr() : latest }).ops;
+    const io = { read: () => session, begin: () => 'checkpoint',
+      finish: () => { assert.equal(saved.head, next); finished = true; },
+      write: value => { saved = value; }, revoke: () => assert.fail('eligible superseded PR must not revoke') };
+    assert.equal(await runSessionCycle(generation, identity, io, ops), 'superseded');
+    assert.equal(finished, true);
+    assert.equal(saved.head, next);
+    assert.equal(saved.base, base);
+    const subsequent = fixture({
+      requireLocal: async value => assert.equal(value.head, next),
+      read: async () => latest,
+      select: async () => ({ ...selected, head: latest.head.sha, base: latest.base.sha }),
+      sync: async (before, target) => { assert.equal(before, next); assert.equal(target, latest.head.sha); },
+    });
+    const result = await refreshActiveRevision(saved, subsequent.ops);
+    assert.equal(result.kind, latest.head.sha === next ? 'updated' : 'refreshed');
+    assert.equal(result.session.head, latest.head.sha);
+    assert.equal(result.session.base, latest.base.sha);
+  }
+  let reads = 0;
+  const changedCount = fixture({ read: async () => ++reads < 3 ? pr() : pr(next, { changed_files: 2 }) });
+  assert.deepEqual(await refreshActiveRevision(session, changedCount.ops), { kind: 'revoke' });
+});
+
+test('final base-only recheck rejects movement and late closure without writing stale tuple', async () => {
+  const changed = pr(head, { base: { ...pr().base, sha: next } });
+  for (const [latest, kind] of [[pr(head), 'retry'], [pr(head, { state: 'closed' }), 'revoke']]) {
+    let count = 0;
+    const { ops } = fixture({
+      read: async () => ++count < 3 ? changed : latest,
+      select: async () => ({ ...selected, head, base: next }),
+      sync: () => assert.fail('base-only movement must not switch source'),
+    });
+    assert.deepEqual(await refreshActiveRevision(session, ops), { kind });
+  }
+});
+
+test('checkpoint is written before prepare; late metadata or sync failure retains it without stale success', async () => {
+  const identity = { pid: session.workerPid, ticks: session.workerTicks, boot };
+  for (const stage of ['prepare', 'pre-read', 'sync', 'post-read']) {
+    let pending = false, count = 0, mutated = false;
+    const { ops } = fixture({
+      prepare: async () => {
+        assert.equal(pending, true);
+        if (stage === 'prepare') throw Error('fixture failure');
+      },
+      read: async () => {
+        count++;
+        if ((stage === 'pre-read' && count === 2) || (stage === 'post-read' && count === 3)) throw Error('fixture failure');
+        return pr();
+      },
+      sync: async () => {
+        assert.equal(pending, true);
+        mutated = true;
+        if (stage === 'sync') throw Error('fixture failure');
+      },
+    });
+    const io = { read: () => session, begin: () => { pending = true; return 'checkpoint'; },
+      finish: () => { assert.equal(mutated, false); pending = false; },
+      write: () => assert.fail('failed cycle must not publish success'), revoke: () => assert.fail('caller owns error disposition') };
+    await assert.rejects(runSessionCycle(generation, identity, io, ops), /fixture failure/);
+    assert.equal(pending, stage !== 'pre-read');
+  }
+});
+
+// The actual prepareSource boundary is exercised with an injected Git
+// runner, not by guessing an error message from an arbitrary failing stage.
+function failIsolatedFetch(active, target) {
+  let isolated;
+  try {
+    prepareSource(active, target, (cwd, args, options) => {
+      if (args[0] === 'init') {
+        isolated = cwd;
+        assert.equal(options.env.HOME, cwd);
+        return '';
+      }
+      assert.equal(cwd, isolated);
+      assert.ok(args.includes('fetch'));
+      assert.ok(args.includes('https://github.com/im-tnyx/TK-Money'));
+      throw Error('ACTIVE_GIT_OPERATION_FAILED');
+    });
+  } finally {
+    assert.ok(isolated);
+    assert.equal(existsSync(isolated), false);
+  }
+}
+
+test('isolated fetch failure revalidates unchanged local state, clears the real checkpoint and retries the same generation', { skip: process.platform !== 'linux' }, async () => {
+  const state = mkdtempSync(join(tmpdir(), 'tk-active-fetch-retry-'));
+  const path = join(state, ACTIVE_REFRESH_PENDING_FILE);
+  const identity = { pid: session.workerPid, ticks: session.workerTicks, boot };
+  let saved = session, checks = 0, fetchError;
+  const io = { read: () => saved, begin: (active, target) => beginPendingRefresh(path, active, target),
+    finish: pending => { assert.equal(checks, 2); finishPendingRefresh(path, pending); },
+    write: () => assert.fail('failed fetch cannot publish a session'),
+    revoke: () => assert.fail('safe fetch retry must not revoke') };
+  try {
+    const { ops } = fixture({
+      requireLocal: async value => { assert.deepEqual(value, session); checks++; },
+      prepare: (active, target) => {
+        assert.equal(readPendingRefresh(path).before, session.head);
+        failIsolatedFetch(active, target);
+      },
+      sync: () => assert.fail('public fetch failure must not import or sync source'),
+    });
+    await assert.rejects(runSessionCycle(generation, identity, io, ops), error => {
+      fetchError = error;
+      return error.message === 'ACTIVE_PUBLIC_FETCH_FAILED';
+    });
+    assert.equal(readPendingRefresh(path), null);
+    assert.equal(saved, session);
+    for (let failures = 0; failures < 3; failures++) assert.equal(refreshRetryDelay(fetchError, null, failures), 0);
+    assert.equal(refreshRetryDelay(fetchError, null, 3), null);
+    assert.equal(refreshRetryDelay(fetchError, { pending: true }, 0), null);
+    assert.equal(refreshRetryDelay(Error('ACTIVE_PUBLIC_FETCH_FAILED'), null, 0), null);
+    const metadata = createMetadataReader('ghu_' + 'a'.repeat(36),
+      async () => new Response('{}', { status: 429, headers: { 'retry-after': '120' } }));
+    await assert.rejects(metadata('pulls/22'), error => {
+      assert.equal(refreshRetryDelay(error, null, 0), 120000);
+      assert.equal(refreshRetryDelay(error, null, 3), null);
+      assert.equal(refreshRetryDelay(error, { pending: true }, 0), null);
+      return true;
+    });
+    const nextCycle = fixture();
+    assert.equal(await runSessionCycle(generation, identity, {
+      ...io, finish: pending => finishPendingRefresh(path, pending), write: value => { saved = value; },
+    }, nextCycle.ops), 'refreshed');
+    assert.equal(saved.head, next);
+    assert.equal(saved.generation, generation);
+    assert.equal(readPendingRefresh(path), null);
+  } finally { rmSync(state, { recursive: true, force: true }); }
+});
+
+test('public fetch failure retains the checkpoint when original local verification fails', async () => {
+  const identity = { pid: session.workerPid, ticks: session.workerTicks, boot };
+  for (const reason of ['ACTIVE_WORKTREE_DENIED', 'ACTIVE_GIT_NOT_IDLE', 'ACTIVE_BOOT_CHANGED',
+    'DEPENDENCY_INSTALL_INCOMPLETE', 'Metro listener ownership is uncertain.']) {
+    let pending = false, checks = 0;
+    const { ops } = fixture({
+      requireLocal: async () => { if (++checks === 2) throw Error(reason); },
+      prepare: failIsolatedFetch,
+      sync: () => assert.fail('must not sync after fetch failure'),
+    });
+    const io = { read: () => session, begin: () => { pending = true; return 'checkpoint'; },
+      finish: () => assert.fail('unverified state must retain checkpoint'),
+      write: () => assert.fail('must not publish success'), revoke: () => assert.fail('caller owns revocation') };
+    await assert.rejects(runSessionCycle(generation, identity, io, ops), error => {
+      assert.equal(error.message, reason);
+      assert.equal(refreshRetryDelay(error, pending, 0), null);
+      return true;
+    });
+    assert.equal(pending, true);
+    assert.equal(checks, 2);
+  }
+});
+
+test('local Git import failure is not a public fetch retry and retains the checkpoint', async () => {
+  const identity = { pid: session.workerPid, ticks: session.workerTicks, boot };
+  let pending = false, localImport = false, isolated;
+  const { ops } = fixture({
+    prepare: (active, target) => prepareSource(active, target, (cwd, args) => {
+      if (args[0] === 'init') { isolated = cwd; return ''; }
+      if (cwd === isolated) {
+        if (args.includes('fetch')) return '';
+        if (args[0] === 'rev-parse') return (args[1].includes('selected') ? target.head : target.base) + '\n';
+        if (args[0] === 'count-objects') return 'size: 1\nsize-pack: 1\n';
+      }
+      if (args[0] === 'ls-remote') return isolated + '\n';
+      assert.ok(args.includes('fetch') && args.includes('protocol.file.allow=always'));
+      localImport = true;
+      throw Error('ACTIVE_GIT_OPERATION_FAILED');
+    }),
+    sync: () => assert.fail('uncertain local import must not sync'),
+  });
+  const io = { read: () => session, begin: () => { pending = true; return 'checkpoint'; },
+    finish: () => assert.fail('uncertain import must retain checkpoint'),
+    write: () => assert.fail('must not publish success'), revoke: () => assert.fail('caller owns revocation') };
+  await assert.rejects(runSessionCycle(generation, identity, io, ops), error => {
+    assert.equal(error.message, 'ACTIVE_GIT_OPERATION_FAILED');
+    assert.equal(refreshRetryDelay(error, null, 0), null);
+    return true;
+  });
+  assert.equal(localImport, true);
+  assert.equal(pending, true);
+  assert.equal(existsSync(isolated), false);
+});
+
+test('hard interruption under real flock leaves a durable recovery checkpoint; only exact clean new-boot state may recover', { skip: process.platform !== 'linux', timeout: 20000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tk-active-interrupted-'));
+  const root = join(dir, 'repo'), state = join(dir, 'state');
+  mkdirSync(root); mkdirSync(state, { mode: 0o700 });
+  const path = join(state, ACTIVE_REFRESH_PENDING_FILE);
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  let child;
+  try {
+    git('init', '-q');
+    git('remote', 'add', 'origin', 'https://github.com/im-tnyx/TK-Money');
+    writeFileSync(join(root, 'source.txt'), 'before\n');
+    git('add', '.'); git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'before');
+    const before = git('rev-parse', 'HEAD');
+    writeFileSync(join(root, 'source.txt'), 'after\n');
+    git('add', '.'); git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'after');
+    const target = git('rev-parse', 'HEAD');
+    git('switch', '--detach', before);
+    const actual = { ...session, head: before };
+    const workerUrl = new URL('../../.github/scripts/codespaces/active-preview-session.mjs', import.meta.url).href;
+    const starterUrl = new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url).href;
+    // Synthetic hard service interruption: kill a real process while it holds
+    // the lifecycle lock, after a real checkout but before session/marker commit.
+    const script = [
+      'import { beginPendingRefresh } from ' + JSON.stringify(workerUrl) + ';',
+      'import { withStartupLock } from ' + JSON.stringify(starterUrl) + ';',
+      'import { execFileSync } from "node:child_process";',
+      'await withStartupLock(' + JSON.stringify(state) + ', async () => {',
+      'beginPendingRefresh(' + JSON.stringify(path) + ',' + JSON.stringify(actual) + ',' + JSON.stringify({ head: target }) + ');',
+      'execFileSync("git", ["switch", "--detach", ' + JSON.stringify(target) + '], { cwd: ' + JSON.stringify(root) + ', stdio: "ignore" });',
+      'process.send("mutated"); await new Promise(() => setInterval(() => {}, 1000)); });',
+    ].join('\n');
+    child = spawn(process.execPath, ['--input-type=module', '-e', script],
+      { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+    const exited = once(child, 'exit', { signal: AbortSignal.timeout(10000) });
+    exited.catch(() => {});
+    const [message] = await once(child, 'message', { signal: AbortSignal.timeout(8000) });
+    assert.equal(message, 'mutated');
+    assert.equal(child.kill('SIGKILL'), true);
+    assert.deepEqual(await exited, [null, 'SIGKILL']);
+    assert.equal(readPendingRefresh(path).target, target);
+    assert.equal(git('rev-parse', 'HEAD'), target);
+    assert.throws(() => requireNoInterruptedRefresh(state), /ACTIVE_INTERRUPTED_REFRESH/);
+    const newBoot = '33333333-3333-3333-3333-333333333333:11';
+    // The legacy PID marker may need its existing five-second stale grace.
+    await withStartupLock(state, () => {
+      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, boot), /ACTIVE_RECOVERY_REQUIRES_NEW_BOOT/);
+      assert.throws(() => recoverInterruptedRefresh(path, 'other-preview', session.id, root, newBoot), /ACTIVE_RECOVERY_IDENTITY_DENIED/);
+      writeFileSync(join(root, 'source.txt'), 'unsaved owner work\n');
+      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), /ACTIVE_RECOVERY_OWNER_REQUIRED/);
+      assert.equal(readFileSync(join(root, 'source.txt'), 'utf8'), 'unsaved owner work\n');
+      assert.equal(existsSync(path), true);
+      git('restore', '--', 'source.txt'); // explicit repair of synthetic fixture only
+      const lock = git('rev-parse', '--path-format=absolute', '--git-path', 'index.lock');
+      writeFileSync(lock, 'fixture lock');
+      assert.throws(() => requireIdleGit(root), /ACTIVE_GIT_NOT_IDLE/);
+      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), /ACTIVE_RECOVERY_OWNER_REQUIRED/);
+      assert.equal(readFileSync(lock, 'utf8'), 'fixture lock');
+      rmSync(lock); // fixture owner, never production recovery
+      assert.doesNotThrow(() => requireIdleGit(root));
+      assert.equal(recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), true);
+      assert.doesNotThrow(() => requireNoInterruptedRefresh(state));
+      assert.equal(git('rev-parse', 'HEAD'), target);
+      assert.equal(git('status', '--porcelain=v1'), '');
+    }, 12);
+  } finally {
+    if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('dependency success stamp is invalidated before installation and incomplete state blocks local startup after failure', { skip: process.platform !== 'linux' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tk-dependency-stamp-'));
+  const marker = join(dir, 'stamp'), stamp = 'a'.repeat(64);
+  try {
+    for (const result of [{ status: 1 }, { status: null, signal: 'SIGKILL' }, { error: { code: 'ETIMEDOUT' } }]) {
+      writeFileSync(marker, stamp + '\n', { mode: 0o600 });
+      assert.throws(() => installLockedDependencies(marker, stamp, dir, (cmd, args) => {
+        assert.equal(cmd, 'npm'); assert.equal(args[0], 'ci');
+        assert.equal(readFileSync(marker, 'utf8'), 'INCOMPLETE\n');
+        assert.throws(() => requireCompleteDependencies(marker), /DEPENDENCY_INSTALL_INCOMPLETE/);
+        return result;
+      }), /Unable to install|DEPENDENCY_TIMEOUT/);
+      assert.equal(readFileSync(marker, 'utf8'), 'INCOMPLETE\n');
+      assert.throws(() => requireCompleteDependencies(marker), /DEPENDENCY_INSTALL_INCOMPLETE/);
+    }
+    installLockedDependencies(marker, stamp, dir, () => ({ status: 0 }));
+    assert.equal(readFileSync(marker, 'utf8'), stamp + '\n');
+    assert.doesNotThrow(() => requireCompleteDependencies(marker));
+    const unsafe = join(dir, 'unsafe');
+    symlinkSync(marker, unsafe);
+    assert.throws(() => installLockedDependencies(unsafe, stamp, dir, () => assert.fail('unsafe marker must not install')), /DEPENDENCY_STAMP_UNSAFE/);
+    assert.equal(readFileSync(marker, 'utf8'), stamp + '\n');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

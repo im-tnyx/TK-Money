@@ -28,10 +28,26 @@ test('every managed Metro port disables Codespaces auto-forwarding and stays pri
   }
 });
 
-test('manual dispatch forces sync and owned restart; automatic pushes preserve healthy Metro', () => {
+test('devcontainer provisions Git LFS at build time without changing the preview user or ports', () => {
+  const config = JSON.parse(read('.devcontainer/devcontainer.json'));
+  assert.equal(config.image, undefined);
+  assert.equal(config.build.dockerfile, 'Dockerfile');
+  assert.equal(config.remoteUser, 'node');
+  assert.equal(config.postCreateCommand, 'npm ci --no-audit --no-fund');
+  assert.equal(config.postStartCommand, 'node scripts/codespaces/start-codespace-expo.mjs --start');
+  const dockerfile = read('.devcontainer/Dockerfile');
+  assert.match(dockerfile, /^FROM mcr\.microsoft\.com\/devcontainers\/javascript-node:24-bookworm$/m);
+  assert.match(dockerfile, /apt-get install -y --no-install-recommends git-lfs/);
+  assert.match(dockerfile, /git lfs version/);
+});
+
+test('manual dispatch forces sync and owned restart; no automatic PR wake', () => {
   const workflow = read('.github/workflows/expo-pr-preview.yml');
   const starter = read('scripts/codespaces/start-codespace-expo.mjs');
-  assert.match(workflow, /if \[\[ "\$EVENT_NAME" == "workflow_dispatch" \]\]; then\s+echo 'no_op=false'/);
+  assert.doesNotMatch(workflow, /pull_request_target|labels\.\*|no_op/);
+  assert.match(workflow, /github\.event_name == 'workflow_dispatch'/);
+  assert.match(workflow, /concurrency:\s+group: tk-money-codespaces-pr-preview\s+cancel-in-progress: false/);
+  assert.doesNotMatch(read('.github/scripts/codespaces/recheck-codespaces-preview.sh'), /issues\?state=open|labels=tk-preview/);
   assert.match(workflow, /mode="--manual"/);
   assert.match(starter, /current && \(manual \|\| !compatibleRuntime/);
   assert.match(starter, /await startManaged\(fingerprint, manual, recoveryPort\)/);
@@ -53,4 +69,96 @@ test('startup diagnostics emit fixed categories without leaking raw log content'
   assert.equal(startupFailureCategory('ETIMEDOUT token=secret'), 'NETWORK');
   assert.equal(startupFailureCategory('secret=private exp://signed'), 'UNKNOWN');
   assert.match(read('scripts/codespaces/start-codespace-expo.mjs'), /stat\.size > 2097152/);
+});
+
+
+test('only production jobs exist and all preview operations remain strictly main-only', async () => {
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const raw = read('.github/workflows/expo-pr-preview.yml');
+  const workflow = require('js-yaml').load(raw);
+  assert.deepEqual(Object.keys(workflow.jobs).sort(),
+    ['codespaces_eligibility', 'codespaces_live', 'codespaces_stop', 'eas_preview']);
+  const { codespaces_live: live, codespaces_eligibility: production, eas_preview: eas } = workflow.jobs;
+  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
+  assert.deepEqual(workflow.on.workflow_dispatch.inputs.operation.options,
+    ['codespaces_live', 'codespaces_stop', 'publish_update', 'publish_draft_update', 'build_preview']);
+  for (const job of [production, eas, live, workflow.jobs.codespaces_stop]) {
+    assert.match(job.if, /github\.ref == 'refs\/heads\/main'/);
+    assert.match(job.if, /github\.actor == 'im-tnyx'/);
+    assert.match(job.if, /github\.triggering_actor == 'im-tnyx'/);
+    assert.match(job.if, /github\.run_attempt == '1'/);
+    assert.match(job.if, /github\.event_name == 'workflow_dispatch'/);
+  }
+  assert.match(workflow.concurrency.group, /tk-money-preview-session-control/);
+  assert.match(workflow.concurrency.group, /github\.ref == 'refs\/heads\/main' && 'tk-money-eas-pr-preview'/);
+  assert.match(workflow.concurrency.group, /format\('tk-money-preview-denied-\{0\}', github\.run_id\)/);
+  assert.equal(workflow.concurrency['cancel-in-progress'], false);
+  assert.equal(live.needs, 'codespaces_eligibility');
+  assert.equal(live.if, "github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.event_name == 'workflow_dispatch' && inputs.operation == 'codespaces_live' && github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' && needs.codespaces_eligibility.result == 'success' && needs.codespaces_eligibility.outputs.approved == 'true'");
+  assert.equal(live.environment, 'tk-money-codespaces-trusted');
+  assert.deepEqual(live.permissions, { contents: 'read', 'pull-requests': 'read' });
+  assert.deepEqual(live.concurrency, { group: 'tk-money-codespaces-pr-preview', 'cancel-in-progress': false });
+  assert.doesNotMatch(raw, /TK_MONEY_CANDIDATE_LIVE_SHA|CANDIDATE_CODESPACES_TOKEN|tk-money-codespaces-candidate|candidate_validation|prepare-candidate-validation|run-candidate-metro-ci|fix\/codespaces-preview-reliability|tk-money-preview-candidate-/);
+  const credentialSteps = live.steps.filter(step => step.env?.GH_TOKEN?.includes('secrets'));
+  assert.equal(credentialSteps.length, 4);
+  for (const step of credentialSteps) {
+    assert.equal(step.env.GH_TOKEN, '${{ secrets.CODESPACES_TOKEN }}');
+  }
+  const revalidate = live.steps.find(step => step.id === 'pr');
+  assert.equal(revalidate.run, 'node .github/scripts/codespaces/authorize-codespaces-preview.mjs --revalidate');
+  assert.doesNotMatch(JSON.stringify(live.steps), /prepare-candidate-validation/);
+  assert.match(revalidate.env.APPROVED_HEAD, /needs\.codespaces_eligibility\.outputs\.head_sha/);
+  assert.ok(raw.includes('gh api --method POST "/user/codespaces/${codespace}/start"'));
+});
+
+
+test('manual stop shares live serialization and can never run on a candidate or wake through SSH', async () => {
+  const { createRequire } = await import('node:module');
+  const workflow = createRequire(import.meta.url)('js-yaml').load(read('.github/workflows/expo-pr-preview.yml'));
+  const stop = workflow.jobs.codespaces_stop;
+  assert.equal(workflow.on.workflow_dispatch.inputs.pr_number.required, false);
+  assert.match(stop.if, /inputs.operation == 'codespaces_stop'/);
+  assert.match(stop.if, /github.repository == 'im-tnyx\/TK-Money'/);
+  assert.equal(stop.environment, workflow.jobs.codespaces_live.environment);
+  assert.deepEqual(stop.concurrency, workflow.jobs.codespaces_live.concurrency);
+  assert.deepEqual(stop.permissions, { contents: 'read' });
+  assert.equal(stop.steps[1].env.GH_TOKEN, '${{ secrets.CODESPACES_TOKEN }}');
+  assert.doesNotMatch(JSON.stringify(stop), /codespace ssh|codespace cp|\/start|EXPO_TOKEN/);
+  assert.doesNotMatch(workflow.jobs.eas_preview.if, /codespaces_stop/);
+});
+
+test('stop accepts only an exact dedicated identity and confirms terminal shutdown idempotently', async () => {
+  const { stopDedicatedPreview, requireStopDispatch } = await import('../../.github/scripts/codespaces/stop-dedicated-preview.mjs');
+  const env = { GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_REF: 'refs/heads/main',
+    GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx',
+    GITHUB_RUN_ATTEMPT: '1', PREVIEW_OPERATION: 'codespaces_stop' };
+  assert.doesNotThrow(() => requireStopDispatch(env));
+  for (const key of Object.keys(env)) assert.throws(() => requireStopDispatch({ ...env, [key]: 'invalid' }), /STOP_DISPATCH_DENIED/);
+  const name = 'fixture-preview', id = '1234', path = '/user/codespaces/' + name;
+  const metadata = { name, id: 1234, display_name: 'TK Money PR Preview Only',
+    repository: { full_name: 'im-tnyx/TK-Money' }, owner: { login: 'im-tnyx' } };
+  const calls = [];
+  const states = ['Available', 'ShuttingDown', 'Shutdown'];
+  const api = (method, endpoint) => {
+    calls.push([method, endpoint]);
+    if (method === 'POST') return null;
+    return { ...metadata, state: states.shift() };
+  };
+  assert.equal(await stopDedicatedPreview(name, id, api, async () => {}), 'STOPPED');
+  assert.deepEqual(calls, [['GET', path], ['POST', path + '/stop'], ['GET', path], ['GET', path]]);
+  assert.equal(await stopDedicatedPreview(name, id, (method) => {
+    assert.equal(method, 'GET'); return { ...metadata, state: 'Shutdown' };
+  }), 'ALREADY_STOPPED');
+  for (const invalid of [{ ...metadata, id: 99 }, { ...metadata, display_name: 'editing' }, { ...metadata, owner: { login: 'other' } }]) {
+    await assert.rejects(stopDedicatedPreview(name, id, (method) => {
+      assert.equal(method, 'GET'); return { ...invalid, state: 'Available' };
+    }), /STOP_IDENTITY_DENIED/);
+  }
+  await assert.rejects(stopDedicatedPreview('automatic-orbit-jjxwq55wqr5gcj7gj', id, () => {
+    throw Error('API must not be called');
+  }), /STOP_IDENTITY_DENIED/);
+  await assert.rejects(stopDedicatedPreview(name, id, () => ({ ...metadata, state: 'Starting' })), /STOP_STATE_UNSUPPORTED/);
+  await assert.rejects(stopDedicatedPreview(name, id, (method) => method === 'GET' ? { ...metadata, state: 'Available' } : null,
+    async () => {}, 2), /STOP_TIMEOUT/);
 });

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
-import { constants, closeSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, closeSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,12 +14,14 @@ import {
 
 export { isMobileCommand };
 
-const streamed = process.argv[1] === '-';
+const packed = import.meta.url.startsWith('data:');
+const streamed = process.argv[1] === '-' || packed;
 const ROOT = streamed ? '/workspaces/TK-Money' : resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const CONFIGURED_EXPO_OWNER = JSON.parse(readFileSync(join(ROOT, 'config/expo-project.json'), 'utf8')).owner;
 const STATE = join(homedir(), '.cache', 'tk-money-expo-preview');
 const PID_FILE = join(STATE, 'metro.json');
 const DEPENDENCY_MARKER = join(STATE, 'preview-dependency-manifests.sha256');
+export const ACTIVE_REFRESH_PENDING_FILE = 'active-refresh-pending.json';
 const LOG_FILE = join(STATE, 'metro.log');
 const PORT = 8081;
 const START_TIMEOUT_MS = 180_000;
@@ -46,10 +48,19 @@ export function validExpoGoTunnel(raw) {
   }
 }
 
+const PREVIEW_CREDENTIAL_KEYS = ['GITHUB_TOKEN', 'GH_TOKEN', 'GH_ENTERPRISE_TOKEN',
+  'GITHUB_ENTERPRISE_TOKEN', 'PR_READ_TOKEN', 'CODESPACES_TOKEN', 'EXPO_TOKEN'];
+
+function previewProcessEnvironment(parentEnv = process.env) {
+  const env = { ...parentEnv };
+  for (const key of PREVIEW_CREDENTIAL_KEYS) delete env[key];
+  return env;
+}
+
 export function metroChildEnvironment(parentEnv = process.env) {
   // Expo SDK 58 accepts CI only as true/false/1/0; an empty string crashes Metro startup.
   // This local Expo Go preview is interactive, not an unattended CI build.
-  return { ...parentEnv, EXPO_NO_TELEMETRY: '1', CI: 'false' };
+  return { ...previewProcessEnvironment(parentEnv), EXPO_NO_TELEMETRY: '1', CI: 'false' };
 }
 
 export function validWhoami(result, expectedOwner = CONFIGURED_EXPO_OWNER) {
@@ -84,15 +95,71 @@ export function recordMatches(record, proc, projectRoot = ROOT) {
 
 const RUNTIME_INPUT = /^(?:(?:package(?:-lock)?|npm-shrinkwrap|app|tsconfig(?:\.[^/]+)?|jsconfig)\.json|\.(?:npmrc|nvmrc|node-version|babelrc(?:\.[^/]+)?)|(?:app|metro|babel)\.config\.[^/]+|(?:\.devcontainer|patches|plugins)\/.+|scripts\/codespaces\/start-codespace-expo\.mjs|config\/expo-project\.json)$/u;
 
-function gitOutput(root, ...args) {
-  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
-  if (result.status !== 0 || result.error) throw Error('Unable to verify preview Git state.');
+const GIT_OPERATIONS = new Set(['HEAD', 'FETCH_HEAD', 'WORKTREE', 'BRANCH', 'RUNTIME_TREE', 'DEPENDENCY_TREE', 'FAST_FORWARD', 'DETACH']);
+
+class PreviewGitError extends Error {}
+
+// Report fixed operation names and numeric exit status only, never raw Git
+// stderr, hook output, arguments or credentials.
+export function gitOutput(root, operation, ...args) {
+  if (!GIT_OPERATIONS.has(operation)) throw Error('GIT_OPERATION_UNKNOWN');
+  const result = spawnSync('git', args, {
+    cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
+    timeout: ['FAST_FORWARD', 'DETACH'].includes(operation) ? 120_000 : 30_000,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (result.status !== 0 || result.error) {
+    const category = result.error?.code === 'ETIMEDOUT' ? 'TIMEOUT'
+      : result.error?.code === 'ENOBUFS' ? 'OUTPUT_LIMIT'
+      : result.error ? 'SPAWN_FAILED'
+      : Number.isInteger(result.status) ? 'EXIT_' + result.status : 'SIGNAL';
+    throw new PreviewGitError('GIT_' + operation + '_FAILED: ' + category);
+  }
   return result.stdout;
+}
+
+// Check the real Git LFS executable through Git before touching the running
+// preview. A provider-installed LFS post-checkout hook may exist even when
+// the selected source contains no LFS objects. Do not skip or alter hooks.
+export function requireGitLfs(root = ROOT, run = spawnSync) {
+  const result = run('git', ['lfs', 'version'], {
+    cwd: root, encoding: 'utf8', timeout: 10_000, maxBuffer: 64 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (result.status !== 0 || result.error ||
+      typeof result.stdout !== 'string' || !/^git-lfs\/\d/.test(result.stdout.trim())) {
+    throw Error('GIT_LFS_REQUIRED: Install Git LFS in the dedicated Codespace or rebuild its reviewed devcontainer before preview synchronization.');
+  }
+}
+
+export function switchPreviewCheckout(root, target, detached) {
+  if (!/^[0-9a-f]{40}$/.test(target)) throw Error('Invalid preview checkout revision.');
+  try {
+    if (detached) gitOutput(root, 'DETACH', '-c', 'advice.detachedHead=false', 'switch', '--detach', target);
+    else gitOutput(root, 'FAST_FORWARD', 'merge', '--ff-only', target);
+  } catch (error) {
+    if (!(error instanceof PreviewGitError)) throw error;
+    // Git can move HEAD before a post-checkout hook fails. Diagnose the
+    // resulting state, but never silently turn a failed checkout into success.
+    let state = 'CHECKOUT_STATE_UNKNOWN';
+    try {
+      const actual = gitOutput(root, 'HEAD', 'rev-parse', 'HEAD').trim();
+      const clean = gitOutput(root, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal') === '';
+      state = actual === target ? (clean ? 'TARGET_CLEAN' : 'TARGET_DIRTY')
+        : (clean ? 'OTHER_HEAD_CLEAN' : 'OTHER_HEAD_DIRTY');
+    } catch { /* Preserve the original failure without leaking Git output. */ }
+    throw new PreviewGitError(error.message + '; ' + state);
+  }
+  requireSyncSnapshot(target, gitOutput(root, 'HEAD', 'rev-parse', 'HEAD').trim(),
+    gitOutput(root, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
+  if (detached && gitOutput(root, 'BRANCH', 'branch', '--show-current').trim()) {
+    throw Error('GIT_DETACH_FAILED: HEAD_NOT_DETACHED');
+  }
 }
 
 export function runtimeFingerprint(revision, root = ROOT) {
   if (!/^[0-9a-f]{40}$/.test(revision)) throw Error('Invalid preview runtime revision.');
-  const tree = gitOutput(root, 'ls-tree', '-r', '-z', '--full-tree', revision);
+  const tree = gitOutput(root, 'RUNTIME_TREE', 'ls-tree', '-r', '-z', '--full-tree', revision);
   const runtimeEntries = tree.split('\0').filter((entry) =>
     RUNTIME_INPUT.test(entry.slice(entry.indexOf('\t') + 1)));
   const hash = createHash('sha256').update(process.version).update('\0').update(JSON.stringify(runtimeEntries));
@@ -109,19 +176,75 @@ export function runtimeFingerprint(revision, root = ROOT) {
 }
 
 function dependencyStamp(revision) {
-  const manifests = gitOutput(ROOT, 'ls-tree', '-r', '-z', '--full-tree', revision, '--',
+  const manifests = gitOutput(ROOT, 'DEPENDENCY_TREE', 'ls-tree', '-r', '-z', '--full-tree', revision, '--',
     'package.json', 'package-lock.json', 'npm-shrinkwrap.json', '.npmrc', 'patches');
   return createHash('sha256').update(process.version).update('\0').update(manifests).digest('hex');
 }
 
-function dependenciesMatch(revision) {
-  try {
-    return existsSync(join(ROOT, 'node_modules/.package-lock.json')) &&
-      readFileSync(DEPENDENCY_MARKER, 'utf8').trim() === dependencyStamp(revision);
-  } catch (error) {
-    if (error.code === 'ENOENT') return false;
-    throw error;
+// The running-only observer publishes a durable checkpoint before its Git
+// mutation. A lifecycle entrypoint must not boot Metro on an interrupted tree.
+export function requireNoInterruptedRefresh(state = STATE) {
+  if (lstatSync(join(state, ACTIVE_REFRESH_PENDING_FILE), { throwIfNoEntry: false })) {
+    throw Error('ACTIVE_INTERRUPTED_REFRESH');
   }
+}
+
+export function syncStateDirectory(state) {
+  const fd = openSync(state, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
+  try { fsyncSync(fd); } finally { closeSync(fd); }
+}
+
+const INCOMPLETE_DEPENDENCIES = 'INCOMPLETE';
+
+function readDependencyStamp(marker) {
+  const initial = lstatSync(marker, { throwIfNoEntry: false });
+  if (!initial) return null;
+  const safe = stat => stat.isFile() && stat.uid === process.getuid() &&
+    !(stat.mode & 0o077) && stat.nlink === 1 && stat.size <= 128;
+  if (!safe(initial)) throw Error('DEPENDENCY_STAMP_UNSAFE');
+  const fd = openSync(marker, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const stat = fstatSync(fd);
+    if (!safe(stat) || stat.dev !== initial.dev || stat.ino !== initial.ino) throw Error('DEPENDENCY_STAMP_UNSAFE');
+    const value = readFileSync(fd, 'utf8').trim();
+    if (value !== INCOMPLETE_DEPENDENCIES && !/^[0-9a-f]{64}$/.test(value)) throw Error('DEPENDENCY_STAMP_INVALID');
+    return value;
+  } finally { closeSync(fd); }
+}
+
+function writeDependencyStamp(marker, value) {
+  readDependencyStamp(marker);
+  const pending = marker + '.' + randomUUID() + '.tmp';
+  try {
+    writeFileSync(pending, value + '\n', { flag: 'wx', mode: 0o600, flush: true });
+    renameSync(pending, marker);
+    syncStateDirectory(dirname(marker));
+  } finally { rmSync(pending, { force: true }); }
+}
+
+export function requireCompleteDependencies(marker = DEPENDENCY_MARKER) {
+  if (readDependencyStamp(marker) === INCOMPLETE_DEPENDENCIES) {
+    throw Error('DEPENDENCY_INSTALL_INCOMPLETE: Run the authorized preview sync to reinstall locked dependencies.');
+  }
+}
+
+// Invalidate the success stamp durably BEFORE npm can change node_modules.
+// Retain an explicit incomplete state on failure or hard service interruption,
+// even after an interrupted-source checkpoint has been cleared.
+export function installLockedDependencies(marker, stamp, root = ROOT, run = spawnSync) {
+  if (!/^[0-9a-f]{64}$/.test(stamp)) throw Error('DEPENDENCY_STAMP_INVALID');
+  writeDependencyStamp(marker, INCOMPLETE_DEPENDENCIES);
+  const install = run('npm', ['ci', '--no-audit', '--no-fund'], {
+    cwd: root, stdio: 'inherit', timeout: INSTALL_TIMEOUT_MS, env: previewProcessEnvironment(),
+  });
+  if (install.error?.code === 'ETIMEDOUT') throw Error('DEPENDENCY_TIMEOUT: Locked dependency installation exceeded 10 minutes; retry after checking the install.');
+  if (install.status !== 0 || install.error) throw Error('Unable to install locked preview dependencies.');
+  writeDependencyStamp(marker, stamp);
+}
+
+function dependenciesMatch(revision) {
+  return existsSync(join(ROOT, 'node_modules/.package-lock.json')) &&
+    readDependencyStamp(DEPENDENCY_MARKER) === dependencyStamp(revision);
 }
 
 export function requireSyncSnapshot(expected, actual, status) {
@@ -166,8 +289,24 @@ export async function checkedManagedRecord(recoverStale = false, recordPath = PI
   return null;
 }
 
-async function verifyListener(record) {
-  const { state, listener } = await retryOwnership(() => inspectManagedMetro(record, ROOT));
+// A newly spawned npm process can rewrite its command title while starting.
+// Resample only a command-only denial after the full structural identity and
+// listener checks passed. Never retry a foreign listener or hard identity
+// mismatch, and never accept an unmatched command or adopt an unknown child.
+export async function retryStartupOwnership(check, options) {
+  return retryOwnership(async () => {
+    try { return await check(); }
+    catch (error) {
+      if (error?.code !== 'OWNERSHIP_COMMAND_UNKNOWN') throw error;
+      throw Object.assign(Error('START_COMMAND_UNVERIFIED: Newly spawned Metro command could not be verified.'), {
+        code: 'OWNERSHIP_RACE',
+      });
+    }
+  }, options);
+}
+
+async function verifyListener(record, retry = retryOwnership) {
+  const { state, listener } = await retry(() => inspectManagedMetro(record, ROOT));
   return state === 'OWNED_METRO' && listener === 'OWNED';
 }
 
@@ -214,11 +353,11 @@ export async function tunnelReady(port = PORT) {
   return (await tunnelUrl(port)) !== null;
 }
 
-async function ownedTunnel(record) {
+async function ownedTunnel(record, retry = retryOwnership) {
   const port = record.port ?? PORT;
-  if (!(await verifyListener(record)) || !(await metroReady(port))) return null;
+  if (!(await verifyListener(record, retry)) || !(await metroReady(port))) return null;
   const url = await tunnelUrl(port);
-  return await verifyListener(record) ? url : null;
+  return await verifyListener(record, retry) ? url : null;
 }
 
 async function portIsFree(port = PORT) {
@@ -305,7 +444,7 @@ function requireExpoAccount() {
   const result = spawnSync(bin, ['whoami'], {
     cwd: ROOT, timeout: 20_000, encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, EXPO_NO_TELEMETRY: '1' },
+    env: { ...previewProcessEnvironment(), EXPO_NO_TELEMETRY: '1' },
   });
   if (!validWhoami(result)) {
     throw new Error('Expo CLI must be signed in as the owner configured in config/expo-project.json. Run npx expo login --no-browser in this Codespace, then retry. Never share credentials.');
@@ -518,7 +657,7 @@ export async function startAttempt(fingerprint, manual, preferredPort) {
       reason = 'START_EXITED';
       break;
     }
-    if (await ownedTunnel(record)) {
+    if (await ownedTunnel(record, retryStartupOwnership)) {
       console.log(`TK Money Expo Go tunnel ready; managed Metro serves port ${port}.`);
       return null;
     }
@@ -547,13 +686,20 @@ async function startManaged(fingerprint, manual = false, preferredPort = PORT) {
   await retryStartup(() => startAttempt(fingerprint, manual, preferredPort), manual);
 }
 
-export async function syncSelected(before, target, manual = false) {
-  if (!/^[0-9a-f]{40}$/.test(target) || gitOutput(ROOT, 'rev-parse', 'FETCH_HEAD^{commit}').trim() !== target) {
+export async function syncSelected(before, target, manual = false, activeOnly = false) {
+  if (activeOnly) {
+    if (!lstatSync(join(STATE, ACTIVE_REFRESH_PENDING_FILE), { throwIfNoEntry: false })) {
+      throw Error('ACTIVE_REFRESH_CHECKPOINT_REQUIRED');
+    }
+  } else requireNoInterruptedRefresh();
+  if (!/^[0-9a-f]{40}$/.test(target) || gitOutput(ROOT, 'FETCH_HEAD', 'rev-parse', 'FETCH_HEAD^{commit}').trim() !== target) {
     throw Error('Prepared bundle commit no longer matches the selected revision.');
   }
-  requireSyncSnapshot(before, gitOutput(ROOT, 'rev-parse', 'HEAD').trim(),
-    gitOutput(ROOT, 'status', '--porcelain=v1', '--untracked-files=normal'));
+  requireGitLfs(ROOT);
+  requireSyncSnapshot(before, gitOutput(ROOT, 'HEAD', 'rev-parse', 'HEAD').trim(),
+    gitOutput(ROOT, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
   const current = await checkedManagedRecord(manual);
+  if (activeOnly && !current) throw Error('ACTIVE_METRO_REQUIRED: Manually activate a live preview first.');
   if (!current && !manual) await portIsFree();
   const fingerprint = runtimeFingerprint(target);
   const dependenciesReady = dependenciesMatch(target);
@@ -569,25 +715,17 @@ export async function syncSelected(before, target, manual = false) {
     managed = null;
   }
   const previousTunnel = managed ? await ownedTunnel(managed) : null;
-  requireSyncSnapshot(before, gitOutput(ROOT, 'rev-parse', 'HEAD').trim(),
-    gitOutput(ROOT, 'status', '--porcelain=v1', '--untracked-files=normal'));
-  if (before !== target) {
-    if (!streamed && gitOutput(ROOT, 'branch', '--show-current').trim()) {
-      gitOutput(ROOT, 'merge', '--ff-only', target);
-    } else {
-      gitOutput(ROOT, '-c', 'advice.detachedHead=false', 'switch', '--detach', target);
-    }
+  requireSyncSnapshot(before, gitOutput(ROOT, 'HEAD', 'rev-parse', 'HEAD').trim(),
+    gitOutput(ROOT, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
+  const branch = gitOutput(ROOT, 'BRANCH', 'branch', '--show-current').trim();
+  if (before !== target || (streamed && branch)) {
+    switchPreviewCheckout(ROOT, target, streamed || !branch);
   }
   if (!dependenciesReady) {
-    const install = spawnSync('npm', ['ci', '--no-audit', '--no-fund'], {
-      cwd: ROOT, stdio: 'inherit', timeout: INSTALL_TIMEOUT_MS,
-    });
-    if (install.error?.code === 'ETIMEDOUT') throw Error('DEPENDENCY_TIMEOUT: Locked dependency installation exceeded 10 minutes; retry after checking the install.');
-    if (install.status !== 0 || install.error) throw Error('Unable to install locked preview dependencies.');
-    writeFileSync(DEPENDENCY_MARKER, dependencyStamp(target) + '\n', { mode: 0o600 });
+    installLockedDependencies(DEPENDENCY_MARKER, dependencyStamp(target));
   }
-  requireSyncSnapshot(target, gitOutput(ROOT, 'rev-parse', 'HEAD').trim(),
-    gitOutput(ROOT, 'status', '--porcelain=v1', '--untracked-files=normal'));
+  requireSyncSnapshot(target, gitOutput(ROOT, 'HEAD', 'rev-parse', 'HEAD').trim(),
+    gitOutput(ROOT, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
   if (runtimeFingerprint(target) !== fingerprint || !dependenciesMatch(target)) {
     throw Error('Preview runtime inputs changed during synchronization.');
   }
@@ -606,11 +744,12 @@ export async function syncSelected(before, target, manual = false) {
     await stopManaged(managed, manual);
   }
   await startManaged(fingerprint, manual, recoveryPort);
-  requireSyncSnapshot(target, gitOutput(ROOT, 'rev-parse', 'HEAD').trim(),
-    gitOutput(ROOT, 'status', '--porcelain=v1', '--untracked-files=normal'));
+  requireSyncSnapshot(target, gitOutput(ROOT, 'HEAD', 'rev-parse', 'HEAD').trim(),
+    gitOutput(ROOT, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
 }
 
 async function main() {
+  if (streamed) for (const key of PREVIEW_CREDENTIAL_KEYS) delete process.env[key];
   if (process.platform !== 'linux' || !existsSync('/proc')) {
     throw new Error('This managed starter supports Linux Codespaces only.');
   }
@@ -625,6 +764,10 @@ async function main() {
     throw new Error('Usage: node scripts/codespaces/start-codespace-expo.mjs [--start|--status|--restart|--stop|--check-account|--preflight]');
   }
   await withLock(async () => {
+    if (!flags.some(flag => ['--stop', '--check-account', '--preflight'].includes(flag))) {
+      requireNoInterruptedRefresh();
+      requireCompleteDependencies();
+    }
     const current = await checkedManagedRecord(flags.includes('--restart') || flags.includes('--stop'));
     const listening = current && await verifyListener(current);
     if (flags.includes('--preflight')) {
@@ -637,7 +780,7 @@ async function main() {
       console.log('Expo account verified for the configured TK Money owner.');
       return;
     }
-    const revision = gitOutput(ROOT, 'rev-parse', 'HEAD').trim();
+    const revision = gitOutput(ROOT, 'HEAD', 'rev-parse', 'HEAD').trim();
     const fingerprint = runtimeFingerprint(revision);
     const compatible = compatibleRuntime(current, fingerprint, !streamed || dependenciesMatch(revision));
     if (flags.includes('--status')) {
@@ -673,7 +816,7 @@ async function main() {
   });
 }
 
-if (streamed || (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))) {
+if (!packed && (streamed || (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)))) {
   main().catch((error) => {
     console.error('TK Money preview: ' + error.message);
     process.exitCode = 1;

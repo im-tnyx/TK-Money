@@ -149,24 +149,33 @@ export function requireIsolation(eas, branch, phase, list = readPages) {
 }
 
 export function draftSummary(updates, number, head, platform, expectedRuntimes) {
-  const branch = draftBranch(number);
+  return otaSummary(updates, number, head, platform, expectedRuntimes, true);
+}
+
+export function readySummary(updates, number, head, platform, expectedRuntimes) {
+  return otaSummary(updates, number, head, platform, expectedRuntimes, false);
+}
+
+function otaSummary(updates, number, head, platform, expectedRuntimes, draft) {
+  const isolatedBranch = draftBranch(number); // validate the PR number for both modes
+  const branch = draft ? isolatedBranch : 'tk-preview';
   const required = nativePlatforms(platform);
   const expected = requireRuntimeFingerprints(expectedRuntimes, platform);
   if (!sha.test(head) || !Array.isArray(updates) ||
       updates.map((update) => update?.platform).sort().join(',') !== required.join(',') ||
       updates.some((update) => update.branch !== branch || update.gitCommitHash !== head ||
         !uuid.test(update.id) || !uuid.test(update.group) || !sha.test(update.runtimeVersion))) {
-    throw Error('Expo reported publication but its result could not be safely verified. Check the isolated branch before retrying.');
+    throw Error('Expo reported publication but its result could not be safely verified. Check the selected branch before retrying.');
   }
   for (const update of updates) {
     if (update.runtimeVersion !== expected[update.platform]) {
-      throw Error(`DRAFT_RUNTIME_MISMATCH: Published ${update.platform} update ${update.id} on ${branch} has fingerprint ${update.runtimeVersion}; expected ${expected[update.platform]}. Review the Expo preview environment and update group ${update.group} before retrying.`);
+      throw Error(`${draft ? 'DRAFT' : 'READY'}_RUNTIME_MISMATCH: Published ${update.platform} update ${update.id} on ${branch} has fingerprint ${update.runtimeVersion}; expected ${expected[update.platform]}. Review the Expo preview environment and update group ${update.group} before retrying.`);
     }
   }
   const rows = updates.map((update) =>
     `| ${update.platform} | \`${update.runtimeVersion}\` | \`${update.id}\` | [${update.group}](${dashboard}/${update.group}) |`);
   return [
-    '### Draft PR OTA published',
+    draft ? '### Draft PR OTA published' : '### Ready PR OTA published',
     '',
     `PR #${number} · commit \`${head}\` · EAS branch \`${branch}\``,
     '',
@@ -174,7 +183,8 @@ export function draftSummary(updates, number, head, platform, expectedRuntimes) 
     '|---|---|---|---|',
     ...rows,
     '',
-    'Opening this update requires an authorized matching development build. Device loading has not been verified.',
+    draft ? 'Opening this update requires an authorized matching development build. Device loading has not been verified.'
+      : 'Opening this update requires a compatible installed preview build on tk-preview. Device loading has not been verified.',
   ].join('\n');
 }
 
@@ -187,8 +197,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     else if (command === 'isolation') requireIsolation(...args);
     else if (command === 'resolve-runtime') console.log(JSON.stringify(resolveRuntimeFingerprints(args[0])));
     else if (command === 'verify-runtime') requireRuntimeFingerprints(JSON.parse(process.env.DRAFT_RUNTIME_FINGERPRINTS), args[0]);
-    else if (command === 'summary') console.log(draftSummary(JSON.parse(readFileSync(args.shift(), 'utf8')), ...args,
-      JSON.parse(process.env.DRAFT_RUNTIME_FINGERPRINTS)));
+    else if (command === 'summary' || command === 'ready-summary') {
+      const summarize = command === 'summary' ? draftSummary : readySummary;
+      console.log(summarize(JSON.parse(readFileSync(args.shift(), 'utf8')), ...args,
+        JSON.parse(process.env.DRAFT_RUNTIME_FINGERPRINTS)));
+    }
     else throw Error('Invalid trusted Draft OTA command.');
   } catch (error) {
     // Files and API payloads may contain signed URLs or untrusted text.
