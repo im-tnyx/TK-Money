@@ -89,8 +89,11 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
   const toolbar = read('src/shared/ui/top-bar.tsx');
   const button = read('src/shared/theme/tokens/components/button.ts');
   assert.match(icons, /save: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M800-663\.08v438\.46/);
-  for (const name of ['calendar_month', 'payments', 'text_fields_alt', 'qr_code_2', 'public', 'credit_card', 'add_link']) {
+  for (const name of ['calendar_month', 'payments', 'text_fields_alt']) {
     assert.ok(icons.includes(name + ": {\n    weight: 400, viewBox: '0 -960 960 960',"));
+  }
+  for (const name of ['qr_code_2', 'public', 'credit_card', 'add_link']) {
+    assert.ok(icons.includes(name + ": {\n    weight: 200, viewBox: '0 -960 960 960',"));
   }
   assert.match(icons, /<Svg accessible=\{false\} width=\{size\} height=\{size\} viewBox=\{symbol\.viewBox\}>/);
   assert.match(icons, /<Path d=\{symbol\.d\} fill=\{color\} \/>/);
@@ -107,7 +110,7 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
 test('Bank UPI mode uses the official QR symbol rather than the custom phone outline', () => {
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const icons = read('src/shared/ui/material-symbol.tsx');
-  assert.match(icons, /qr_code_2: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M520-120v-80h80/);
+  assert.match(icons, /qr_code_2: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M520-158\.46v-72\.31/);
   assert.match(bank, /if \(name === 'upi'\) return <MaterialSymbol name="qr_code_2" size=\{accountFormTokens\.leading\.iconSize\} color=\{color\} \/>/);
   assert.match(bank, /<ModeIcon name=\{kind\} color=\{colors\.textPrimary\}/);
   assert.doesNotMatch(bank, /M7 3 H17 V21 H7/);
@@ -116,9 +119,9 @@ test('Bank UPI mode uses the official QR symbol rather than the custom phone out
 test('Bank debit card, internet banking and empty link use official SVG symbols without changing the action controls', () => {
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const icons = read('src/shared/ui/material-symbol.tsx');
-  assert.match(icons, /public: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M480-80q-83/);
-  assert.match(icons, /credit_card: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M880-720v480/);
-  assert.match(icons, /add_link: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M680-160v-120/);
+  assert.match(icons, /public: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M480\.13-120q-74\.67/);
+  assert.match(icons, /credit_card: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M840-695\.38v430\.76/);
+  assert.match(icons, /add_link: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M683\.08-200v-116\.92/);
   assert.match(bank, /if \(name === 'internetBanking'\) return <MaterialSymbol name="public" size=\{accountFormTokens\.leading\.iconSize\} color=\{color\} \/>/);
   assert.match(bank, /if \(name === 'debitCard'\) return <MaterialSymbol name="credit_card" size=\{accountFormTokens\.leading\.iconSize\} color=\{color\} \/>/);
   assert.match(bank, /if \(name === 'link'\) return <MaterialSymbol name="add_link" size=\{size\} color=\{color\} \/>/);
