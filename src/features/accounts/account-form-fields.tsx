@@ -13,6 +13,7 @@ type CurrencyChoice = { code: CurrencyCode; symbol: string; selected: boolean; o
 type MoneyFieldProps = TextFieldProps & {
   currencySymbol: string;
   currencyCode: CurrencyCode;
+  moneyInputKey: string;
   currencyChoices?: readonly CurrencyChoice[];
 };
 
@@ -32,7 +33,7 @@ export function AccountNameField({ label, value, disabled, onChange, referenceLa
   </View>;
 }
 
-export function AccountMoneyField({ label, value, disabled, onChange, currencySymbol, currencyCode, currencyChoices = [], referenceLayout = false }: MoneyFieldProps) {
+export function AccountMoneyField({ label, value, disabled, onChange, currencySymbol, currencyCode, moneyInputKey, currencyChoices = [], referenceLayout = false }: MoneyFieldProps) {
   const { colors, fontStyle } = useAppTheme();
   const choices = currencyChoices.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
     style={referenceLayout ? styles.referenceCurrencyScroll : styles.currencyScroll} contentContainerStyle={styles.currencyChoices}>
@@ -49,7 +50,7 @@ export function AccountMoneyField({ label, value, disabled, onChange, currencySy
       referenceLayout && styles.referenceLabel]}>{label}</Text>
     <View style={referenceLayout ? styles.referenceRow : styles.amountRow}>
       {referenceLayout ? <View accessible={false} style={styles.referenceIcon}>{symbol}</View> : symbol}
-      <InputField key={currencyCode} accessibilityLabel={label + ', ' + currencyCode} disabled={disabled}
+      <InputField key={moneyInputKey} accessibilityLabel={label + ', ' + currencyCode} disabled={disabled}
         value={value} onChangeText={onChange} placeholder="0" keyboardType="decimal-pad"
         textRole={referenceLayout ? 'display-amount' : 'amount'} grow />
       {!referenceLayout && choices}

@@ -157,18 +157,48 @@ test('Investment uses shared name, money and calendar controls, optional constra
   assert.doesNotMatch(fields, /<Modal\b|AsyncStorage|expo-sqlite|fetch\(|Investment Type|Provider|Funding|Maturity|Auto Pay|Payment From/);
 });
 
-test('All raw monetary callbacks carry the originating currency, and the amount input remounts on unit changes', () => {
+test('All raw monetary callbacks capture currency and revision, and native money input remounts on group/origin changes', () => {
   const controller = read('src/features/accounts/use-add-account.ts');
   const fields = read('src/features/accounts/account-form-fields.tsx');
-  assert.match(fields, /<InputField key=\{currencyCode\} accessibilityLabel=\{label \+ ', ' \+ currencyCode\}/);
-  assert.match(controller, /type: 'amount', group, currency: balanceDraft\.currency, value/);
+  assert.match(fields, /<InputField key=\{moneyInputKey\} accessibilityLabel=\{label \+ ', ' \+ currencyCode\}/);
+  assert.match(fields, /moneyInputKey: string/);
+  assert.match(controller, /moneyInputKey: group \+ ':' \+ draft\.currency \+ ':' \+ current\.moneyRevisions\[group\]/);
+  assert.match(controller, /type: 'amount', group, currency: balanceDraft\.currency, moneyRevision: current\.moneyRevisions\[group\], value/);
   for (const field of ['availableLimit', 'creditLimit']) {
-    assert.ok(controller.includes("type: 'card.money', field: '" + field + "', currency: cardDraft.currency, value"));
+    assert.ok(controller.includes("type: 'card.money', field: '" + field + "', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value"));
   }
   for (const field of ['principal', 'emiAmount', 'fees']) {
-    assert.ok(controller.includes("type: 'loan.money', field: '" + field + "', currency: loanDraft.currency, value"));
+    assert.ok(controller.includes("type: 'loan.money', field: '" + field + "', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value"));
   }
-  assert.match(controller, /type: 'investment.amount', currency: investmentDraft\.currency, value/);
+  assert.match(controller, /type: 'investment.amount', currency: investmentDraft\.currency, moneyRevision: current\.moneyRevisions\.investment, value/);
+});
+
+test('monetary origin key reaches all form compositions and dispatch reads live currency preferences', () => {
+  const root = 'src/features/accounts/';
+  const controller = read(root + 'use-add-account.ts');
+  const provider = read('src/shared/currency/currency-provider.tsx');
+  const session = read(root + 'account-setup-session.ts');
+  for (const file of ['add-account-screen.tsx', 'investment-fields.tsx']) {
+    const view = read(root + file);
+    assert.match(view, /currencySymbol, currencyCode, moneyInputKey, currencyChoices/);
+    assert.match(view, /currencyCode=\{currencyCode\} moneyInputKey=\{moneyInputKey\}/);
+  }
+  for (const file of ['credit-card-fields.tsx', 'loan-fields.tsx']) {
+    const view = read(root + file);
+    assert.match(view, /const currency = \{ currencySymbol, currencyCode, moneyInputKey, disabled \}/);
+    const fields = view.split('<AccountMoneyField').slice(1);
+    assert.ok(fields.length >= 2);
+    for (const field of fields) assert.match(field.split('/>')[0], /\{\.\.\.currency\}/);
+  }
+  assert.match(provider, /getSnapshot: controller\.getSnapshot/);
+  assert.match(controller, /const latest = getSnapshot\(\);\s*const activePreferences = latest\.isReady && !latest\.hasReadError \? latest\.preferences : null;/);
+  assert.match(controller, /updateAccountSetup\(previous, action, activePreferences\)/);
+  assert.doesNotMatch(controller, /updateAccountSetup\(previous, action, available \? preferences : null\)/);
+  assert.match(session, /session\.drafts\[group\]\?\.currency === origin\.currency && session\.moneyRevisions\[group\] === origin\.moneyRevision/);
+  assert.match(session, /if \(!previous \|\| previous\.currency === currency\) return session;/);
+  assert.match(session, /moneyRevisions: \{ \.\.\.session\.moneyRevisions, \[group\]: session\.moneyRevisions\[group\] \+ 1 \}/);
+  assert.match(session, /current = replaceDraftCurrency\(current, group, preferences\.mainCode\)/);
+  assert.match(session, /\? replaceDraftCurrency\(current, action\.group, action\.value\) : current/);
 });
 
 test('Account disclosure chevrons track only their own active picker or expanded details', () => {

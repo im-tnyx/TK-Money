@@ -9,9 +9,9 @@ import type { useAddAccount } from './use-add-account';
 
 type LoanForm = NonNullable<ReturnType<typeof useAddAccount>['loanForm']>;
 
-export function LoanFields({ name, principal, emiAmount, fees, interestRate, firstEmiDate, dateExpanded, dateDisabled, moreDetailsOpen, currencySymbol, currencyCode, currencyChoices, disabled, onName, onPrincipal, onEmiAmount, onFees, onInterestRate, onOpenDate, onToggleDetails }: LoanForm) {
+export function LoanFields({ name, principal, emiAmount, fees, interestRate, firstEmiDate, dateExpanded, dateDisabled, moreDetailsOpen, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onPrincipal, onEmiAmount, onFees, onInterestRate, onOpenDate, onToggleDetails }: LoanForm) {
   const { colors, fontStyle } = useAppTheme();
-  const currency = { currencySymbol, currencyCode, disabled };
+  const currency = { currencySymbol, currencyCode, moneyInputKey, disabled };
   return <>
     <AccountNameField label="Loan Name" value={name} disabled={disabled} onChange={onName} />
     <AccountMoneyField label="Loan Amount" value={principal} onChange={onPrincipal} {...currency} currencyChoices={currencyChoices} />

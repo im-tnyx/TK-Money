@@ -12,13 +12,13 @@ test('Credit Card has independent name, two monetary inputs and day-only default
     name: '', currency: 'USD', availableLimit: '', creditLimit: '', billingDay: 1, dueDay: 15,
   });
   assert.equal(updateAccountSetup(state, { type: 'mode', action: { type: 'open' } }, prefs), state);
-  assert.equal(updateAccountSetup(state, { type: 'amount', group: 'wallet', currency: 'USD', value: 'stale' }, prefs), state);
+  assert.equal(updateAccountSetup(state, { type: 'amount', group: 'wallet', currency: 'USD', moneyRevision: 0, value: 'stale' }, prefs), state);
   state = updateAccountSetup(state, { type: 'name', group: 'credit-card', value: 'Everyday card' }, prefs);
-  state = updateAccountSetup(state, { type: 'card.money', field: 'availableLimit', currency: 'USD', value: '50.20' }, prefs);
-  state = updateAccountSetup(state, { type: 'card.money', field: 'creditLimit', currency: 'USD', value: '1200' }, prefs);
+  state = updateAccountSetup(state, { type: 'card.money', field: 'availableLimit', currency: 'USD', moneyRevision: 0, value: '50.20' }, prefs);
+  state = updateAccountSetup(state, { type: 'card.money', field: 'creditLimit', currency: 'USD', moneyRevision: 0, value: '1200' }, prefs);
   assert.equal(state.drafts['credit-card']?.availableLimit, '50.20');
   assert.equal(state.drafts['credit-card']?.creditLimit, '1200');
-  const superseded = { type: 'card.money', field: 'outstanding', currency: 'USD', value: '999' } as unknown as AccountSetupAction;
+  const superseded = { type: 'card.money', field: 'outstanding', currency: 'USD', moneyRevision: 0, value: '999' } as unknown as AccountSetupAction;
   assert.equal(updateAccountSetup(state, superseded, prefs), state);
   state = updateAccountSetup(state, { type: 'card.day.open', field: 'billingDay' }, prefs);
   state = updateAccountSetup(state, { type: 'card.day.select', key: state.cardDayPicker!.key, value: 31 }, prefs);
@@ -27,10 +27,10 @@ test('Credit Card has independent name, two monetary inputs and day-only default
   assert.equal(updateAccountSetup(state, { type: 'currency', group: 'credit-card', value: 'USD' }, prefs), state);
   state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
   state = updateAccountSetup(state, { type: 'group.select', group: 'bank' }, prefs);
-  state = updateAccountSetup(state, { type: 'amount', group: 'bank', currency: 'USD', value: '27.50' }, prefs);
+  state = updateAccountSetup(state, { type: 'amount', group: 'bank', currency: 'USD', moneyRevision: 0, value: '27.50' }, prefs);
   const bank = state.drafts.bank;
   const modes = state.bankModes;
-  assert.equal(updateAccountSetup(state, { type: 'card.money', field: 'creditLimit', currency: 'USD', value: 'stale' }, prefs), state);
+  assert.equal(updateAccountSetup(state, { type: 'card.money', field: 'creditLimit', currency: 'USD', moneyRevision: 0, value: 'stale' }, prefs), state);
   assert.equal(updateAccountSetup(state, { type: 'card.day.open', field: 'dueDay' }, prefs), state);
   state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
   state = updateAccountSetup(state, { type: 'group.select', group: 'credit-card' }, prefs);
@@ -39,8 +39,8 @@ test('Credit Card has independent name, two monetary inputs and day-only default
   assert.deepEqual(state.drafts['credit-card'], {
     name: 'Everyday card', currency: 'EUR', availableLimit: '', creditLimit: '', billingDay: 31, dueDay: 15,
   });
-  state = updateAccountSetup(state, { type: 'card.money', field: 'availableLimit', currency: 'EUR', value: '17.10' }, prefs);
-  state = updateAccountSetup(state, { type: 'card.money', field: 'creditLimit', currency: 'EUR', value: '500' }, prefs);
+  state = updateAccountSetup(state, { type: 'card.money', field: 'availableLimit', currency: 'EUR', moneyRevision: 1, value: '17.10' }, prefs);
+  state = updateAccountSetup(state, { type: 'card.money', field: 'creditLimit', currency: 'EUR', moneyRevision: 1, value: '500' }, prefs);
   state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
   state = updateAccountSetup(state, { type: 'group.select', group: 'wallet' }, prefs);
   state = reconcileAccountSetup(state, { ...prefs, subCodes: ['INR'] });
@@ -68,7 +68,7 @@ test('Day picker accepts only integer days 01–31, guards stale keys and cancel
   assert.equal(updateAccountSetup(state, { type: 'picker.open' }, prefs), state);
   assert.equal(updateAccountSetup(state, { type: 'group.select', group: 'bank' }, prefs), state);
   assert.equal(updateAccountSetup(state, { type: 'card.day.open', field: 'dueDay' }, prefs), state);
-  assert.equal(updateAccountSetup(state, { type: 'card.money', field: 'creditLimit', currency: 'USD', value: 'stale' }, prefs), state);
+  assert.equal(updateAccountSetup(state, { type: 'card.money', field: 'creditLimit', currency: 'USD', moneyRevision: 0, value: 'stale' }, prefs), state);
   assert.equal(updateAccountSetup(state, { type: 'card.day.select', key: first, value: 28 }, null), state);
   state = updateAccountSetup(state, { type: 'card.day.close', key: first }, null);
   assert.equal(state.cardDayPicker, null);

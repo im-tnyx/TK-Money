@@ -10,9 +10,9 @@ import type { useAddAccount } from './use-add-account';
 type CreditCardForm = NonNullable<ReturnType<typeof useAddAccount>['creditCardForm']>;
 type DayPicker = NonNullable<ReturnType<typeof useAddAccount>['dayPicker']>;
 
-export function CreditCardFields({ name, availableLimit, creditLimit, currencySymbol, currencyCode, currencyChoices, disabled, onName, onAvailableLimit, onCreditLimit, days }: CreditCardForm) {
+export function CreditCardFields({ name, availableLimit, creditLimit, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onAvailableLimit, onCreditLimit, days }: CreditCardForm) {
   const { colors, fontStyle, financialFontStyle } = useAppTheme();
-  const currency = { currencySymbol, currencyCode, disabled };
+  const currency = { currencySymbol, currencyCode, moneyInputKey, disabled };
   return <>
     <Card layout="content">
       <AccountNameField label="Name" referenceLayout value={name} disabled={disabled} onChange={onName} />

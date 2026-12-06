@@ -15,11 +15,11 @@ import type { useAddAccount } from './use-add-account';
 type AddAccountProps = ReturnType<typeof useAddAccount>;
 type AccountForm = NonNullable<AddAccountProps['form']>;
 
-function AccountFields({ name, openingAmount, currencySymbol, currencyCode, currencyChoices, disabled, onName, onAmount }: AccountForm) {
+function AccountFields({ name, openingAmount, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onAmount }: AccountForm) {
   return <>
     <AccountNameField label="Account Name" value={name} disabled={disabled} onChange={onName} />
     <AccountMoneyField label="Opening Amount" value={openingAmount} disabled={disabled} onChange={onAmount}
-      currencySymbol={currencySymbol} currencyCode={currencyCode} currencyChoices={currencyChoices} />
+      currencySymbol={currencySymbol} currencyCode={currencyCode} moneyInputKey={moneyInputKey} currencyChoices={currencyChoices} />
   </>;
 }
 

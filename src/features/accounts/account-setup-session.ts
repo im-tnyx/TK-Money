@@ -24,6 +24,8 @@ export type AccountSetupSession = Readonly<{
   pickerOpen: boolean;
   group: AccountGroup | null;
   drafts: AccountDrafts;
+  /** Transient monetary origin for each retained group draft. */
+  moneyRevisions: Readonly<Record<AccountGroup, number>>;
   bankModes: BankModeState;
   cardDayPicker: CardDayPicker | null;
   nextCardDayKey: number;
@@ -31,22 +33,24 @@ export type AccountSetupSession = Readonly<{
   nextCalendarDateKey: number;
 }>;
 
+type MoneyOrigin = { currency: CurrencyCode; moneyRevision: number };
+
 export type AccountSetupAction =
   | { type: 'picker.open' }
   | { type: 'picker.close' }
   | { type: 'group.select'; group: string; today?: string }
   | { type: 'name'; group: AccountGroup; value: string }
-  | { type: 'amount'; group: BalanceAccountGroup; currency: CurrencyCode; value: string }
+  | ({ type: 'amount'; group: BalanceAccountGroup; value: string } & MoneyOrigin)
   | { type: 'currency'; group: AccountGroup; value: CurrencyCode }
   | { type: 'mode'; action: BankModeAction }
-  | { type: 'card.money'; field: 'availableLimit' | 'creditLimit'; currency: CurrencyCode; value: string }
+  | ({ type: 'card.money'; field: 'availableLimit' | 'creditLimit'; value: string } & MoneyOrigin)
   | { type: 'card.day.open'; field: CardDayField }
   | { type: 'card.day.select'; key: number; value: number }
   | { type: 'card.day.close'; key: number }
-  | { type: 'loan.money'; field: LoanMoneyField; currency: CurrencyCode; value: string }
+  | ({ type: 'loan.money'; field: LoanMoneyField; value: string } & MoneyOrigin)
   | { type: 'loan.rate'; value: string }
   | { type: 'loan.details.toggle' }
-  | { type: 'investment.amount'; currency: CurrencyCode; value: string }
+  | ({ type: 'investment.amount'; value: string } & MoneyOrigin)
   | { type: 'investment.tenure'; value: string }
   | { type: 'calendar.open'; group: CalendarAccountGroup }
   | { type: 'calendar.move'; key: number; part: CalendarPart; step: CalendarStep }
@@ -54,7 +58,8 @@ export type AccountSetupAction =
   | { type: 'calendar.close'; key: number };
 
 export function createAccountSetupSession(): AccountSetupSession {
-  return { pickerOpen: true, group: null, drafts: {}, bankModes: createBankModeState(), cardDayPicker: null, nextCardDayKey: 1, calendarDatePicker: null, nextCalendarDateKey: 1 };
+  return { pickerOpen: true, group: null, drafts: {},
+    moneyRevisions: { cash: 0, bank: 0, 'credit-card': 0, wallet: 0, loan: 0, investment: 0 }, bankModes: createBankModeState(), cardDayPicker: null, nextCardDayKey: 1, calendarDatePicker: null, nextCalendarDateKey: 1 };
 }
 
 export function accountCurrencies(preferences: CurrencyPreferences): readonly CurrencyCode[] {
@@ -65,36 +70,47 @@ function supportedGroup(group: string): group is AccountGroup {
   return ACCOUNT_GROUPS.some((choice) => choice.id === group && choice.enabled);
 }
 
+/** Every real unit replacement clears raw money and advances the same draft's origin.
+ * Used for both user selection and reconciliation, including inactive retained drafts.
+ */
+function replaceDraftCurrency(session: AccountSetupSession, group: AccountGroup, currency: CurrencyCode): AccountSetupSession {
+  const previous = session.drafts[group];
+  if (!previous || previous.currency === currency) return session;
+  let drafts = session.drafts;
+  if (group === 'credit-card') {
+    const card = drafts[group];
+    if (card) drafts = { ...drafts, [group]: changeCreditCardCurrency(card, currency) };
+  } else if (group === 'loan') {
+    const loan = drafts.loan;
+    if (loan) drafts = { ...drafts, loan: changeLoanCurrency(loan, currency) };
+  } else if (group === 'investment') {
+    const investment = drafts.investment;
+    if (investment) drafts = { ...drafts, investment: changeInvestmentCurrency(investment, currency) };
+  } else {
+    const draft = drafts[group];
+    if (draft) drafts = { ...drafts, [group]: { ...draft, currency, openingAmount: '' } };
+  }
+  return drafts === session.drafts ? session : {
+    ...session, drafts,
+    moneyRevisions: { ...session.moneyRevisions, [group]: session.moneyRevisions[group] + 1 },
+  };
+}
+
 /** Draft units are display preferences only; these are not financial records. */
 export function reconcileAccountSetup(session: AccountSetupSession, preferences: CurrencyPreferences): AccountSetupSession {
   const allowed = accountCurrencies(preferences);
-  let drafts = session.drafts;
-  for (const choice of ACCOUNT_GROUPS) {
-    if (!choice.enabled) continue;
-    const group = choice.id;
-    if (group === 'credit-card') {
-      const card = drafts[group];
-      if (card && !allowed.includes(card.currency)) {
-        drafts = { ...drafts, [group]: changeCreditCardCurrency(card, preferences.mainCode) };
-      }
-      continue;
-    }
-    if (group === 'loan') {
-      const loan = drafts.loan;
-      if (loan && !allowed.includes(loan.currency)) drafts = { ...drafts, loan: changeLoanCurrency(loan, preferences.mainCode) };
-      continue;
-    }
-    if (group === 'investment') {
-      const investment = drafts.investment;
-      if (investment && !allowed.includes(investment.currency)) drafts = { ...drafts, investment: changeInvestmentCurrency(investment, preferences.mainCode) };
-      continue;
-    }
-    const draft = drafts[group];
+  let current = session;
+  for (const { id: group } of ACCOUNT_GROUPS) {
+    const draft = current.drafts[group];
     if (draft && !allowed.includes(draft.currency)) {
-      drafts = { ...drafts, [group]: { ...draft, currency: preferences.mainCode, openingAmount: '' } };
+      current = replaceDraftCurrency(current, group, preferences.mainCode);
     }
   }
-  return drafts === session.drafts ? session : { ...session, drafts };
+  return current;
+}
+
+function matchesMoneyOrigin(session: AccountSetupSession, group: AccountGroup, origin: MoneyOrigin): boolean {
+  return session.drafts[group]?.currency === origin.currency && session.moneyRevisions[group] === origin.moneyRevision;
 }
 
 export function updateAccountSetup(session: AccountSetupSession, action: AccountSetupAction, preferences: CurrencyPreferences | null): AccountSetupSession {
@@ -178,14 +194,14 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
   }
   if (action.type === 'card.money') {
     const card = current.drafts['credit-card'];
-    if (current.group !== 'credit-card' || !card || card.currency !== action.currency || (action.field !== 'availableLimit' && action.field !== 'creditLimit') || card[action.field] === action.value) return current;
+    if (current.group !== 'credit-card' || !card || !matchesMoneyOrigin(current, 'credit-card', action) || (action.field !== 'availableLimit' && action.field !== 'creditLimit') || card[action.field] === action.value) return current;
     return { ...current, drafts: { ...current.drafts, 'credit-card': { ...card, [action.field]: action.value } } };
   }
   if (action.type === 'loan.money' || action.type === 'loan.rate' || action.type === 'loan.details.toggle') {
     const loan = current.drafts.loan;
     if (current.group !== 'loan' || !loan) return current;
     let next = loan;
-    if (action.type === 'loan.money' && loan.currency === action.currency && isLoanMoneyField(action.field) && loan[action.field] !== action.value && (action.field !== 'fees' || loan.moreDetailsOpen)) {
+    if (action.type === 'loan.money' && matchesMoneyOrigin(current, 'loan', action) && isLoanMoneyField(action.field) && loan[action.field] !== action.value && (action.field !== 'fees' || loan.moreDetailsOpen)) {
       next = { ...loan, [action.field]: action.value };
     }
     if (action.type === 'loan.rate' && loan.moreDetailsOpen && loan.interestRate !== action.value) next = { ...loan, interestRate: action.value };
@@ -196,17 +212,20 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
     const investment = current.drafts.investment;
     if (current.group !== 'investment' || !investment) return current;
     let next = investment;
-    if (action.type === 'investment.amount' && investment.currency === action.currency && investment.amount !== action.value) next = { ...investment, amount: action.value };
+    if (action.type === 'investment.amount' && matchesMoneyOrigin(current, 'investment', action) && investment.amount !== action.value) next = { ...investment, amount: action.value };
     if (action.type === 'investment.tenure' && isInvestmentTenure(action.value) && investment.tenure !== action.value) next = { ...investment, tenure: action.value };
     return next === investment ? current : { ...current, drafts: { ...current.drafts, investment: next } };
   }
   if (current.group !== action.group) return current;
+  if (action.type === 'currency') {
+    return accountCurrencies(preferences).includes(action.value)
+      ? replaceDraftCurrency(current, action.group, action.value) : current;
+  }
   if (action.group === 'investment') {
     const investment = current.drafts.investment;
     if (!investment) return current;
     let next = investment;
     if (action.type === 'name' && investment.name !== action.value) next = { ...investment, name: action.value };
-    if (action.type === 'currency' && accountCurrencies(preferences).includes(action.value)) next = changeInvestmentCurrency(investment, action.value);
     return next === investment ? current : { ...current, drafts: { ...current.drafts, investment: next } };
   }
   if (action.group === 'loan') {
@@ -214,7 +233,6 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
     if (!loan) return current;
     let next = loan;
     if (action.type === 'name' && loan.name !== action.value) next = { ...loan, name: action.value };
-    if (action.type === 'currency' && accountCurrencies(preferences).includes(action.value)) next = changeLoanCurrency(loan, action.value);
     return next === loan ? current : { ...current, drafts: { ...current.drafts, loan: next } };
   }
   if (action.group === 'credit-card') {
@@ -222,7 +240,6 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
     if (!card) return current;
     let next = card;
     if (action.type === 'name' && card.name !== action.value) next = { ...card, name: action.value };
-    if (action.type === 'currency' && accountCurrencies(preferences).includes(action.value)) next = changeCreditCardCurrency(card, action.value);
     return next === card ? current : { ...current, drafts: { ...current.drafts, [action.group]: next } };
   }
   const draft = current.drafts[action.group];
@@ -233,12 +250,7 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
       if (draft.name !== action.value) next = { ...draft, name: action.value };
       break;
     case 'amount':
-      if (draft.currency === action.currency && draft.openingAmount !== action.value) next = { ...draft, openingAmount: action.value };
-      break;
-    case 'currency':
-      if (action.value !== draft.currency && accountCurrencies(preferences).includes(action.value)) {
-        next = { ...draft, currency: action.value, openingAmount: '' };
-      }
+      if (matchesMoneyOrigin(current, action.group, action) && draft.openingAmount !== action.value) next = { ...draft, openingAmount: action.value };
       break;
   }
   return next === draft ? current : { ...current, drafts: { ...current.drafts, [action.group]: next } };

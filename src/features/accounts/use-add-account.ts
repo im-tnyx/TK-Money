@@ -14,7 +14,7 @@ export function useAddAccount() {
   const router = useRouter();
   const { tap } = useHapticFeedback();
   const reduceMotion = useReduceMotion();
-  const { preferences, isReady, hasReadError, retryRead } = useCurrencyPreferences();
+  const { preferences, isReady, hasReadError, retryRead, getSnapshot } = useCurrencyPreferences();
   const available = isReady && !hasReadError;
   const [session, setSession] = useState(createAccountSetupSession);
   const closing = useRef(false);
@@ -27,7 +27,10 @@ export function useAddAccount() {
   if (current !== session) setSession(current);
 
   function dispatch(action: AccountSetupAction) {
-    setSession((previous) => updateAccountSetup(previous, action, available ? preferences : null));
+    // Old native callbacks must not reconcile with their render's obsolete preferences.
+    const latest = getSnapshot();
+    const activePreferences = latest.isReady && !latest.hasReadError ? latest.preferences : null;
+    setSession((previous) => updateAccountSetup(previous, action, activePreferences));
   }
 
   const activeModeEditor = current.bankModes.editor;
@@ -108,6 +111,7 @@ export function useAddAccount() {
     name: draft.name,
     currencySymbol: currencyInfo(draft.currency).symbol,
     currencyCode: draft.currency,
+    moneyInputKey: group + ':' + draft.currency + ':' + current.moneyRevisions[group],
     disabled: !available,
     currencyChoices: codes.length > 1 ? codes.map((code) => ({
       code, symbol: currencyInfo(code).symbol, selected: code === draft.currency,
@@ -214,7 +218,7 @@ export function useAddAccount() {
     form: group !== null && group !== 'credit-card' && group !== 'loan' && group !== 'investment' && balanceDraft && commonForm ? {
       ...commonForm,
       openingAmount: balanceDraft.openingAmount,
-      onAmount: (value: string) => dispatch({ type: 'amount', group, currency: balanceDraft.currency, value }),
+      onAmount: (value: string) => dispatch({ type: 'amount', group, currency: balanceDraft.currency, moneyRevision: current.moneyRevisions[group], value }),
     } : null,
     loanForm: loanDraft && commonForm ? {
       ...commonForm,
@@ -226,9 +230,9 @@ export function useAddAccount() {
       dateExpanded: activeCalendarDatePicker?.group === 'loan',
       dateDisabled: !available || sheetVisible,
       moreDetailsOpen: loanDraft.moreDetailsOpen,
-      onPrincipal: (value: string) => dispatch({ type: 'loan.money', field: 'principal', currency: loanDraft.currency, value }),
-      onEmiAmount: (value: string) => dispatch({ type: 'loan.money', field: 'emiAmount', currency: loanDraft.currency, value }),
-      onFees: (value: string) => dispatch({ type: 'loan.money', field: 'fees', currency: loanDraft.currency, value }),
+      onPrincipal: (value: string) => dispatch({ type: 'loan.money', field: 'principal', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value }),
+      onEmiAmount: (value: string) => dispatch({ type: 'loan.money', field: 'emiAmount', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value }),
+      onFees: (value: string) => dispatch({ type: 'loan.money', field: 'fees', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value }),
       onInterestRate: (value: string) => dispatch({ type: 'loan.rate', value }),
       onOpenDate: () => openCalendarDate('loan'),
       onToggleDetails: () => {
@@ -243,7 +247,7 @@ export function useAddAccount() {
       dateExpanded: activeCalendarDatePicker?.group === 'investment',
       dateDisabled: !available || sheetVisible,
       tenure: investmentDraft.tenure,
-      onAmount: (value: string) => dispatch({ type: 'investment.amount', currency: investmentDraft.currency, value }),
+      onAmount: (value: string) => dispatch({ type: 'investment.amount', currency: investmentDraft.currency, moneyRevision: current.moneyRevisions.investment, value }),
       onTenure: (value: string) => dispatch({ type: 'investment.tenure', value }),
       onOpenDate: () => openCalendarDate('investment'),
     } : null,
@@ -251,8 +255,8 @@ export function useAddAccount() {
       ...commonForm,
       availableLimit: cardDraft.availableLimit,
       creditLimit: cardDraft.creditLimit,
-      onAvailableLimit: (value: string) => dispatch({ type: 'card.money', field: 'availableLimit', currency: cardDraft.currency, value }),
-      onCreditLimit: (value: string) => dispatch({ type: 'card.money', field: 'creditLimit', currency: cardDraft.currency, value }),
+      onAvailableLimit: (value: string) => dispatch({ type: 'card.money', field: 'availableLimit', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value }),
+      onCreditLimit: (value: string) => dispatch({ type: 'card.money', field: 'creditLimit', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value }),
       days: (['billingDay', 'dueDay'] as const).map((field) => ({
         field, label: CARD_DAY_LABELS[field], value: formatCardMonthDay(cardDraft[field]),
         expanded: activeCardDayPicker?.field === field,
