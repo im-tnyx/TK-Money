@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   field: { gap: accountFormTokens.leading.fieldGap },
   label: { marginStart: accountFormTokens.leading.labelInset },
   row: { minHeight: accountFormTokens.rowMinHeight, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.leading.columnGap },
-  leading: { width: accountFormTokens.leading.iconSize, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
+  leading: { width: accountFormTokens.leading.slotWidth, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   symbol: { width: '100%', textAlign: 'center' },
   amountInput: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
   amountInputWithChoices: { minWidth: accountFormTokens.amountInputMinWidth },

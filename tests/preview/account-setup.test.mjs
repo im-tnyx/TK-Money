@@ -204,7 +204,7 @@ test('monetary origin key reaches all form compositions and dispatch reads live 
 test('Account disclosure chevrons track only their own active picker or expanded details', () => {
   const root = 'src/features/accounts/';
   const chevron = read('src/shared/ui/disclosure-indicator.tsx');
-  assert.match(read(root + 'account-disclosure-chevron.tsx'), /DisclosureIndicator as AccountDisclosureChevron/);
+  assert.match(read(root + 'account-disclosure-chevron.tsx'), /<DisclosureIndicator expanded=\{expanded\} presentation="form" \/>/);
   const view = read(root + 'add-account-screen.tsx');
   const card = read(root + 'credit-card-fields.tsx');
   const calendar = read(root + 'calendar-date-choices.tsx');
@@ -212,7 +212,8 @@ test('Account disclosure chevrons track only their own active picker or expanded
   const investment = read(root + 'investment-fields.tsx');
   const controller = read(root + 'use-add-account.ts');
 
-  assert.match(chevron, /<MaterialSymbol name=\{expanded \? 'keyboard_arrow_down' : I18nManager\.isRTL \? 'chevron_left' : 'chevron_right'\} size=\{size\}/);
+  assert.match(chevron, /const name = expanded \? 'keyboard_arrow_down' : I18nManager\.isRTL \? 'chevron_left' : 'chevron_right'/);
+  assert.match(chevron, /presentation === 'form'[\s\S]*?weight=\{300\} size=\{accountFormTokens\.leading\.iconSize\}/);
   assert.match(read('src/shared/ui/material-symbol.tsx'), /<Svg accessible=\{false\} width=\{size\} height=\{size\}/);
   assert.match(view, /accessibilityState=\{\{ expanded: pickerOpen \}\}/);
   assert.match(view, /<AccountDisclosureChevron expanded=\{pickerOpen\} \/>/);

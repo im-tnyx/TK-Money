@@ -1,2 +1,6 @@
-/** Account form compatibility name; the shared indicator owns all directions. */
-export { DisclosureIndicator as AccountDisclosureChevron } from '../../shared/ui/disclosure-indicator';
+import { DisclosureIndicator } from '../../shared/ui/disclosure-indicator';
+
+/** Form-only size and weight; expansion and RTL direction remain shared. */
+export function AccountDisclosureChevron({ expanded }: { expanded: boolean }) {
+  return <DisclosureIndicator expanded={expanded} presentation="form" />;
+}

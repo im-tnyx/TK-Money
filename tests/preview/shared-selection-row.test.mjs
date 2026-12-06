@@ -16,7 +16,8 @@ test('SelectionRow owns shared geometry, optional slots, disclosure and accessib
   assert.match(row, /feedback === 'subtle' \? pressed && styles\.pressed : \(pressed \|\| disabled\) && styles\.dim/);
   assert.match(row, /resolvedSurfaceStyle === 'glass' \? colors\.surfaceLiquidBorder : colors\.surfaceBorder/);
   assert.match(read('src/shared/ui/disclosure-indicator.tsx'), /disclosureTokens\.compactSize/);
-  assert.match(read('src/shared/ui/disclosure-indicator.tsx'), /<MaterialSymbol name=\{expanded \? 'keyboard_arrow_down' : I18nManager\.isRTL \? 'chevron_left' : 'chevron_right'\} size=\{size\}/);
+  assert.match(read('src/shared/ui/disclosure-indicator.tsx'), /const name = expanded \? 'keyboard_arrow_down' : I18nManager\.isRTL \? 'chevron_left' : 'chevron_right'/);
+  assert.match(read('src/shared/ui/disclosure-indicator.tsx'), /<MaterialSymbol name=\{name\} size=\{size\}/);
   assert.doesNotMatch(row, /useRouter|useHapticFeedback|AsyncStorage|useState\(|useEffect\(/);
 });
 

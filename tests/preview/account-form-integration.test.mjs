@@ -56,7 +56,7 @@ test('all six account forms share one leading column, caption inset and display 
   const calendar = read(root + 'calendar-date-choices.tsx');
   const balance = read(root + 'add-account-screen.tsx');
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
-  assert.match(tokens, /leading: \{ iconSize: size\.dp24, strokeWidth: size\.dp2, columnGap: spacing\.lg, labelInset: size\.dp24 \+ spacing\.lg/);
+  assert.match(tokens, /leading: \{ iconSize: size\.dp20, slotWidth: size\.dp24, columnGap: spacing\.lg, labelInset: size\.dp24 \+ spacing\.lg/);
   assert.match(fields, /<MaterialSymbol name=\{fieldSymbols\[icon\]\} size=\{accountFormTokens\.leading\.iconSize\} color=\{color\}/);
   assert.doesNotMatch(fields, /react-native-svg|<Path\b|strokeWidth=/);
   assert.match(fields, /label: \{ marginStart: accountFormTokens\.leading\.labelInset \}/);
@@ -89,7 +89,10 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
   const toolbar = read('src/shared/ui/top-bar.tsx');
   const button = read('src/shared/theme/tokens/components/button.ts');
   assert.match(icons, /save: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M800-663\.08v438\.46/);
-  for (const name of ['calendar_month', 'payments', 'text_fields_alt', 'percent', 'schedule', 'autorenew', 'notes', 'check', 'radio_button_checked', 'radio_button_unchecked']) {
+  for (const name of ['calendar_month', 'payments', 'text_fields_alt', 'percent', 'schedule', 'autorenew', 'notes']) {
+    assert.ok(icons.includes(name + ": {\n    weight: 300, viewBox: '0 -960 960 960',"));
+  }
+  for (const name of ['check', 'radio_button_checked', 'radio_button_unchecked']) {
     assert.ok(icons.includes(name + ": {\n    weight: 400, viewBox: '0 -960 960 960',"));
   }
   for (const name of ['qr_code_2', 'public', 'credit_card', 'add_link', 'grid_view', 'delete', 'settings', 'checkbook', 'chevron_left', 'chevron_right', 'keyboard_arrow_down', 'close', 'add', 'edit']) {
@@ -194,8 +197,27 @@ test('currency symbol typography is larger while raw amounts, ISO text and leadi
   assert.match(roles, /currencySymbol: \{ fontSize: fontSize\.sp24/);
   assert.match(fields, /typographyTokens\.accountCurrencySymbol, fontStyle\('600'\)/);
   assert.match(fields, /symbol: \{ width: '100%', textAlign: 'center' \}/);
-  assert.match(fields, /leading: \{ width: accountFormTokens\.leading\.iconSize/);
+  assert.match(fields, /leading: \{ width: accountFormTokens\.leading\.slotWidth/);
   assert.match(choices, /typographyTokens\.currencySymbol, fontStyle/);
   assert.match(choices, />\{code\}<\/Text>/);
   assert.match(row, /symbol: \{ \.\.\.typographyTokens\.currencySymbol/);
+});
+
+test('form leading and calendar arrows use 20dp medium outlines without shrinking the currency column or touch targets', () => {
+  const tokens = read('src/shared/theme/tokens/components/account-form.ts');
+  const fields = read('src/features/accounts/account-form-fields.tsx');
+  const icons = read('src/shared/ui/material-symbol.tsx');
+  const calendar = read('src/features/accounts/calendar-date-choices.tsx');
+  const disclosure = read('src/shared/ui/disclosure-indicator.tsx');
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  assert.match(tokens, /iconSize: size\.dp20, slotWidth: size\.dp24/);
+  assert.match(tokens, /rowMinHeight: size\.dp46, touchSize: size\.dp44/);
+  assert.match(fields, /leading: \{ width: accountFormTokens\.leading\.slotWidth/);
+  assert.match(icons, /const mediumChevronSymbols = \{[\s\S]*?chevron_left: \{ weight: 300[\s\S]*?chevron_right: \{ weight: 300[\s\S]*?keyboard_arrow_down: \{ weight: 300/);
+  assert.match(icons, /props\.weight === 300 \? mediumChevronSymbols\[props\.name\] : symbols\[name\]/);
+  assert.equal((calendar.match(/weight=\{300\} size=\{accountFormTokens\.date\.iconSize\}/g) ?? []).length, 2);
+  assert.match(disclosure, /presentation === 'form'[\s\S]*?weight=\{300\} size=\{accountFormTokens\.leading\.iconSize\}/);
+  assert.match(disclosure, /return <MaterialSymbol name=\{name\} size=\{size\}/);
+  assert.match(bank, /size = accountFormTokens\.leading\.iconSize/);
+  assert.match(bank, /satisfies Record<BankModeKind, LightMaterialSymbolName>/);
 });

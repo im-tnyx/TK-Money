@@ -29,13 +29,13 @@ export function CalendarDateChoices({ navigation, choices }: CalendarPicker) {
         <Pressable accessibilityRole="button" accessibilityLabel={'Previous ' + part}
           accessibilityState={{ disabled: previousDisabled }} disabled={previousDisabled} onPress={onPrevious}
           style={({ pressed }) => [styles.arrow, (pressed || previousDisabled) && styles.muted]}>
-          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_right' : 'chevron_left'} size={accountFormTokens.date.iconSize} color={colors.textPrimary} />
+          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_right' : 'chevron_left'} weight={300} size={accountFormTokens.date.iconSize} color={colors.textPrimary} />
         </Pressable>
         <Text accessibilityLiveRegion="polite" style={[styles.navigationLabel, typographyTokens.body, fontStyle('600'), { color: colors.textPrimary }]}>{label}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={'Next ' + part}
           accessibilityState={{ disabled: nextDisabled }} disabled={nextDisabled} onPress={onNext}
           style={({ pressed }) => [styles.arrow, (pressed || nextDisabled) && styles.muted]}>
-          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_left' : 'chevron_right'} size={accountFormTokens.date.iconSize} color={colors.textPrimary} />
+          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_left' : 'chevron_right'} weight={300} size={accountFormTokens.date.iconSize} color={colors.textPrimary} />
         </Pressable>
       </View>)}
     <DateChoiceGrid choices={choices} />
