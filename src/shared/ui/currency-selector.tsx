@@ -20,7 +20,7 @@ export function CurrencySelector({ choices, disabled }: { choices: readonly Curr
         <View style={[styles.icon, { borderColor: selected ? colors.accent : colors.surfaceBorder,
           borderWidth: selected ? currencySelectorTokens.selectedBorderWidth : currencySelectorTokens.borderWidth }]}>
           <Text accessible={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}
-            style={[typographyTokens.currencySymbol, fontStyle(selected ? '600' : '400'), { color: selected ? colors.accent : colors.textPrimary }]}>{symbol}</Text>
+            style={[typographyTokens.currencyChoiceSymbol, fontStyle(selected ? '600' : '400'), { color: selected ? colors.accent : colors.textPrimary }]}>{symbol}</Text>
         </View>
         <Text style={[typographyTokens.caption, fontStyle(selected ? '600' : '400'), { color: selected ? colors.accent : colors.textSecondary }]}>{code}</Text>
       </Pressable>)}

@@ -30,7 +30,6 @@ export function LoanFields({ name, principal, emiAmount, fees, interestRate, fir
         <InputField accessibilityLabel="Interest Rate (%), optional" disabled={disabled}
           value={interestRate} onChangeText={onInterestRate} keyboardType="decimal-pad" placeholder="0"
           textRole="display-amount" grow />
-        <Text accessible={false} style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }]}>%</Text>
       </AccountFieldRow>
     </>}
   </>;

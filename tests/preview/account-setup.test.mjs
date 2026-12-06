@@ -220,7 +220,7 @@ test('Account disclosure chevrons track only their own active picker or expanded
   assert.match(controller, /pickerOpen: current\.pickerOpen/);
   assert.match(controller, /expanded: activeCardDayPicker\?\.field === field/);
   assert.match(card, /accessibilityState=\{\{ expanded, disabled: dayDisabled \}\}/);
-  assert.match(card, /<AccountDisclosureChevron expanded=\{expanded\} \/>/);
+  assert.doesNotMatch(card, /AccountDisclosureChevron/);
   assert.match(controller, /dateExpanded: activeCalendarDatePicker\?\.group === 'loan'/);
   assert.match(controller, /dateExpanded: activeCalendarDatePicker\?\.group === 'investment'/);
   assert.match(calendar, /accessibilityState=\{\{ expanded, disabled \}\}/);

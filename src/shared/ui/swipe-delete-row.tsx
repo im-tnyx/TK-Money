@@ -2,7 +2,7 @@ import type { PropsWithChildren } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { MaterialSymbol } from './material-symbol';
 import { useAppTheme } from '../theme/theme-provider';
-import { swipeAction, topBar, typographyTokens } from '../theme/tokens';
+import { swipeAction, typographyTokens } from '../theme/tokens';
 import type { SwipeRelease } from './swipe-reveal';
 import { useSwipeReveal } from './use-swipe-reveal';
 
@@ -33,7 +33,7 @@ export function SwipeDeleteRow({ children, open, disabled, onRevealStart, onActi
           style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
           <Animated.View style={[styles.actionContent, { width: actionPillWidth, opacity: actionOpacity, transform: [{ scale: actionScale }] }]}>
             <View style={[styles.pill, { backgroundColor: colors.destructive }]}>
-              <MaterialSymbol name="delete" size={topBar.backIconSize} color={colors.onDestructive} />
+              <MaterialSymbol name="delete" size={swipeAction.iconSize} color={colors.onDestructive} />
             </View>
             <Text accessible={false} maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}
               style={[typographyTokens.caption, fontStyle('400'), styles.actionLabel, { color: colors.textSecondary }]}>Delete</Text>

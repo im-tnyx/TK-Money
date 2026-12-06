@@ -102,7 +102,7 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
   assert.match(icons, /<Path d=\{symbol\.d\} fill=\{color\} \/>/);
   assert.doesNotMatch(icons, /<Text\b|<Image\b|strokeWidth=|https?:\/\/|fetch\(/);
   assert.match(toolbar, /<MaterialSymbol name="save" size=\{size\} color=\{color\}/);
-  assert.match(button, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp20/);
+  assert.match(button, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp24/);
   assert.match(fields, /<MaterialSymbol name=\{fieldSymbols\[icon\]\} size=\{accountFormTokens\.leading\.iconSize\} color=\{color\}/);
   assert.match(credit, /leading=\{\{ icon: 'payments' \}\}/);
   assert.match(credit, /leading=\{\{ icon: 'calendar_month' \}\}/);
@@ -151,7 +151,7 @@ test('Account Groups, Settings, Cheque and all destructive icons use pinned ligh
   assert.match(bank, /cheque: 'checkbook'/);
   assert.match(bank, /remove: 'delete'/);
   assert.match(bar, /if \(icon === 'delete'\) return \(\{ color, size \}\) => <MaterialSymbol name="delete" size=\{size\} color=\{color\}/);
-  assert.match(swipe, /<MaterialSymbol name="delete" size=\{topBar\.backIconSize\} color=\{colors\.onDestructive\}/);
+  assert.match(swipe, /<MaterialSymbol name="delete" size=\{swipeAction\.iconSize\} color=\{colors\.onDestructive\}/);
   assert.doesNotMatch(more + settings + swipe, /react-native-svg|<Rect\b|<Path\b/);
   assert.doesNotMatch(bank + bar, /M3 6 H21 V18 H3 Z|M4 6 H20 M9 6|M3 5 H17 M8 5/);
 });
@@ -193,12 +193,13 @@ test('currency symbol typography is larger while raw amounts, ISO text and leadi
   const choices = read('src/shared/ui/currency-selector.tsx');
   const row = read('src/shared/ui/selection-row.tsx');
   const roles = read('src/shared/theme/tokens/typography/roles.ts');
-  assert.match(roles, /accountCurrencySymbol: \{ fontSize: fontSize\.sp32/);
+  assert.match(roles, /accountCurrencySymbol: \{ fontSize: fontSize\.sp24/);
   assert.match(roles, /currencySymbol: \{ fontSize: fontSize\.sp24/);
   assert.match(fields, /typographyTokens\.accountCurrencySymbol, fontStyle\('600'\)/);
   assert.match(fields, /symbol: \{ width: '100%', textAlign: 'center' \}/);
   assert.match(fields, /leading: \{ width: accountFormTokens\.leading\.slotWidth/);
-  assert.match(choices, /typographyTokens\.currencySymbol, fontStyle/);
+  assert.match(roles, /currencyChoiceSymbol: \{ fontSize: fontSize\.sp20/);
+  assert.match(choices, /typographyTokens\.currencyChoiceSymbol, fontStyle/);
   assert.match(choices, />\{code\}<\/Text>/);
   assert.match(row, /symbol: \{ \.\.\.typographyTokens\.currencySymbol/);
 });
@@ -220,4 +221,23 @@ test('form leading and calendar arrows use 20dp medium outlines without shrinkin
   assert.match(disclosure, /return <MaterialSymbol name=\{name\} size=\{size\}/);
   assert.match(bank, /size = accountFormTokens\.leading\.iconSize/);
   assert.match(bank, /satisfies Record<BankModeKind, LightMaterialSymbolName>/);
+});
+
+test('Credit Card dates omit trailing chevrons, Payment placeholder shares the display value alignment and Loan rate keeps only its leading unit', () => {
+  const credit = read('src/features/accounts/credit-card-fields.tsx');
+  const loan = read('src/features/accounts/loan-fields.tsx');
+  const fields = read('src/features/accounts/account-form-fields.tsx');
+  const button = read('src/shared/theme/tokens/components/button.ts');
+  const settings = read('src/shared/theme/tokens/components/settings.ts');
+  const swipe = read('src/shared/ui/swipe-delete-row.tsx');
+  assert.match(credit, /<AccountDateValue value=\{value\} suffix="of every month" \/>\s*<\/AccountFieldRow>/);
+  assert.doesNotMatch(credit, /AccountDisclosureChevron/);
+  assert.match(credit, /accessibilityState=\{\{ expanded, disabled: dayDisabled \}\} disabled=\{dayDisabled\} onPress=\{onOpen\}/);
+  assert.match(credit, /<AccountFieldRow label="From" leading=\{\{ icon: 'payments' \}\} muted>\s*<Text style=\{\[styles\.rowLabel, inputTokens\.displayName, fontStyle\('600'\), \{ color: colors\.textSecondary \}\]\}>Payment<\/Text>/);
+  assert.match(fields, /row: \{ minHeight: accountFormTokens\.rowMinHeight, flexDirection: 'row', alignItems: 'center'/);
+  assert.match(loan, /label="Interest Rate \(%\) \(Optional\)" leading=\{\{ icon: 'rate' \}\}/);
+  assert.doesNotMatch(loan, />%<\/Text>/);
+  assert.match(button, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp24/);
+  assert.match(settings, /swipeAction = \{ circleSize: size\.dp36, iconSize: size\.dp20/);
+  assert.match(swipe, /<MaterialSymbol name="delete" size=\{swipeAction\.iconSize\}/);
 });

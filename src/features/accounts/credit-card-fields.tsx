@@ -1,8 +1,7 @@
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { selectionRowTokens, typographyTokens } from '../../shared/theme/tokens';
+import { inputTokens, selectionRowTokens, typographyTokens } from '../../shared/theme/tokens';
 import { DateChoiceGrid } from './date-choice-grid';
-import { AccountDisclosureChevron } from './account-disclosure-chevron';
 import { AccountDateValue, AccountFieldRow, AccountMoneyField, AccountNameField } from './account-form-fields';
 import type { useAddAccount } from './use-add-account';
 
@@ -22,13 +21,12 @@ export function CreditCardFields({ name, availableLimit, creditLimit, currencySy
           style={({ pressed }) => (pressed || dayDisabled) && styles.muted}>
           <AccountFieldRow label={label} leading={{ icon: 'calendar_month' }}>
             <AccountDateValue value={value} suffix="of every month" />
-            <AccountDisclosureChevron expanded={expanded} />
           </AccountFieldRow>
         </Pressable>)}
     {/* Payment placeholders remain disabled until the financial contract is implemented. */}
     <View accessible accessibilityLabel="Payment From" accessibilityValue={{ text: 'Payment' }} accessibilityState={{ disabled: true }}>
       <AccountFieldRow label="From" leading={{ icon: 'payments' }} muted>
-        <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }]}>Payment</Text>
+        <Text style={[styles.rowLabel, inputTokens.displayName, fontStyle('600'), { color: colors.textSecondary }]}>Payment</Text>
       </AccountFieldRow>
     </View>
     <AccountFieldRow leading={{ icon: 'autoPay' }} muted>
