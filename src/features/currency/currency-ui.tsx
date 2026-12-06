@@ -21,7 +21,7 @@ export function CurrencyRow({ label, value, symbol, subtitle, onPress, disabled 
     <>
       {symbol !== undefined && <Text style={[styles.symbol, fontStyle('600'), { color: colors.textPrimary }]}>{symbol}</Text>}
       <View style={[styles.labelGroup, compact && styles.compactLabelGroup]}>
-        <Text style={[styles.label, financialLabel ? typographyTokens.financialAmount : undefined, financialLabel ? financialFontStyle('600') : fontStyle('600'), { color: colors.textPrimary }]}>{label}</Text>
+        <Text style={[styles.label, financialLabel ? typographyTokens.body : undefined, financialLabel ? financialFontStyle('400') : fontStyle('600'), { color: colors.textPrimary }]}>{label}</Text>
         {subtitle && <Text style={[styles.value, fontStyle('400'), { color: colors.textSecondary }]}>{subtitle}</Text>}
       </View>
       {value !== undefined && <Text style={[styles.value, fontStyle('400'), { color: colors.textSecondary }]}>{value}</Text>}

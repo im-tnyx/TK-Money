@@ -15,23 +15,23 @@ test('horizontal swipe reveals trailing action and never captures ordinary taps 
   assert.equal(swipeDirection(false), -1);
 });
 
-test('full-width displacement, measured half-width threshold and short-swipe round settlement', () => {
+test('full-width displacement, measured 60% threshold and short-swipe round settlement', () => {
   for (const width of [72, 120, 280, 360, 500]) {
-    const half = width / 2;
+    const threshold = width * 0.6;
     assert.equal(swipeRevealOffset(0, -1000, false, width), width);
     assert.equal(swipeRevealOffset(0, 1000, true, width), width);
     assert.equal(swipeRevealOffset(swipeRoundWidth(width), 1000, false, width), 0);
     assert.equal(resolveSwipeRelease(0, width), 'closed');
     assert.equal(resolveSwipeRelease(12, width), 'revealed');
-    assert.equal(resolveSwipeRelease(half, width), 'revealed');
-    assert.equal(isSwipeActionArmed(half, width), false);
-    assert.equal(resolveSwipeRelease(half + 0.01, width), 'action');
-    assert.equal(isSwipeActionArmed(half + 0.01, width), true);
+    assert.equal(resolveSwipeRelease(threshold, width), 'revealed');
+    assert.equal(isSwipeActionArmed(threshold, width), false);
+    assert.equal(resolveSwipeRelease(threshold + 0.01, width), 'action');
+    assert.equal(isSwipeActionArmed(threshold + 0.01, width), true);
     assert.equal(resolveSwipeRelease(width, width), 'action');
-    assert.ok(swipeRoundWidth(width) <= half);
+    assert.ok(swipeRoundWidth(width) <= threshold);
   }
   assert.equal(swipeRevealOffset(0, 40, true, 320), 40);
-  assert.equal(swipeRevealOffset(72, -160, false, 320), 232);
+  assert.equal(swipeRevealOffset(48, -160, false, 320), 208);
   assert.equal(resolveSwipeRelease(100, 0), 'closed');
   assert.equal(resolveSwipeRelease(NaN, 320), 'closed');
   assert.equal(swipeRevealOffset(0, NaN, false, 320), 0);
@@ -41,7 +41,7 @@ test('full-width displacement, measured half-width threshold and short-swipe rou
 test('stretch interpolates to full card width and reverses to a true circle at the resting reveal', () => {
   for (const width of [72, 120, 280, 360, 500]) {
     const geometry = swipeActionGeometry(width, 36);
-    const round = Math.min(72, width / 2);
+    const round = Math.min(48, width * 0.6);
     assert.equal(geometry.roundWidth, round);
     assert.deepEqual(geometry.inputRange, [0, round, width]);
     assert.deepEqual(geometry.anchorRange, [round, round, width]);
@@ -123,7 +123,7 @@ test('Delete grows from a hidden action to a subdued small partial reveal and th
   assert.deepEqual(stops[0], { progress: 0, scale: 0, opacity: 0 });
   assert.deepEqual(stops[2], { progress: 2 / 3, scale: 1 / 3, opacity: 0.4 });
   assert.deepEqual(stops[stops.length - 1], { progress: 1, scale: 1, opacity: 1 });
-  assert.deepEqual(stops.map(stop => stop.progress * SWIPE_REVEAL.actionWidth), [0, 24, 48, 72]);
+  assert.deepEqual(stops.map(stop => stop.progress * SWIPE_REVEAL.actionWidth), [0, 16, 32, 48]);
   for (let i = 1; i < stops.length; i++) {
     assert.ok(stops[i].progress > stops[i - 1].progress);
     assert.ok(stops[i].scale > stops[i - 1].scale && stops[i].scale <= 1);
@@ -145,7 +145,7 @@ test('threshold feedback is emitted once per gesture; retreat, cancellation and 
   assert.equal(group.arm('USD'), true);
   assert.equal(group.arm('USD'), false);
   assert.equal(pulses, 1);
-  assert.equal(group.finish('USD', resolveSwipeRelease(160, 320)), true);
+  assert.equal(group.finish('USD', resolveSwipeRelease(192, 320)), true);
   assert.equal(group.isOpen('USD'), true);
   assert.equal(pulses, 1);
   group.start('USD');
@@ -168,4 +168,14 @@ test('threshold feedback is emitted once per gesture; retreat, cancellation and 
   group.arm('USD');
   group.finish('USD', 'action');
   assert.equal(pulses, 0);
+});
+
+test('compact resting reveal leaves 12 dp clearance and a 48 dp action target on normal layouts', () => {
+  const geometry = swipeActionGeometry(320, 36);
+  assert.equal(geometry.roundWidth, 48);
+  assert.equal(geometry.anchorRange[1] - geometry.pillRange[1], 12);
+  assert.equal(geometry.pillRange[2], 320);
+  assert.equal(resolveSwipeRelease(160, 320), 'revealed');
+  assert.equal(resolveSwipeRelease(192, 320), 'revealed');
+  assert.equal(resolveSwipeRelease(193, 320), 'action');
 });

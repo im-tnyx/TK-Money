@@ -1,9 +1,10 @@
 /** Reveal a single trailing action. A long swipe requests confirmation, never persistence. Distances are dp. */
 export const SWIPE_REVEAL = {
-  actionWidth: 72,
+  // 36 dp circle + 12 dp clearance at rest; the entire 48 dp slot is tappable.
+  actionWidth: 48,
   activationDistance: 12,
   horizontalDominance: 1.5,
-  actionThresholdFraction: 0.5,
+  actionThresholdFraction: 0.6,
   durationMs: 160,
 } as const;
 
@@ -42,7 +43,7 @@ export function isSwipeActionArmed(offset: number, rowWidth: number): boolean {
     offset > rowWidth * SWIPE_REVEAL.actionThresholdFraction;
 }
 
-/** Short, accepted swipes settle at the round action; strictly over half requests the action. */
+/** Short, accepted swipes settle at the round action; strictly over the configured threshold requests confirmation. */
 export function resolveSwipeRelease(offset: number, rowWidth: number): SwipeRelease {
   if (!Number.isFinite(offset) || offset <= 0 || !Number.isFinite(rowWidth) || rowWidth <= 0) return 'closed';
   return isSwipeActionArmed(offset, rowWidth) ? 'action' : 'revealed';

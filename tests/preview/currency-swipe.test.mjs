@@ -102,7 +102,7 @@ test('long swipe stretches across measured card width and settles to the round s
   assert.match(hook, /event\.nativeEvent\.layout\.width/);
   assert.match(hook, /swipeRevealOffset\(start\.current, dx, state\.rtl, measuredWidth\.current\)/);
   assert.match(hook, /const toValue = reveal \? swipeRoundWidth\(measuredWidth\.current\) : 0/);
-  assert.match(policy, /actionThresholdFraction: 0\.5/);
+  assert.match(policy, /actionThresholdFraction: 0\.6/);
   assert.match(policy, /offset > rowWidth \* SWIPE_REVEAL\.actionThresholdFraction/);
   assert.match(hook, /if \(isSwipeActionArmed\(currentOffset\.current, measuredWidth\.current\)\) state\.onActionThreshold\(\)/);
   assert.match(hook, /resolveSwipeRelease\(distance, measuredWidth\.current\)/);
@@ -112,4 +112,13 @@ test('long swipe stretches across measured card width and settles to the round s
   assert.match(list, /const accepted = swipe\.finish\(item\.code, release\)/);
   assert.match(list, /if \(accepted && release === 'action'\) view\.requestRemove\(item\.code, false\)/);
   assert.doesNotMatch(hook + row + list, /confirmed: true|removeCurrency\(|expo-haptics|Vibration\.vibrate/);
+});
+
+test('saved Sub reference amounts use regular financial typography without changing other row weights', () => {
+  const row = read('src/features/currency/currency-ui.tsx');
+  const screen = read('src/features/currency/sub-currency-screen.tsx');
+  assert.match(row, /financialLabel \? typographyTokens\.body : undefined, financialLabel \? financialFontStyle\('400'\) : fontStyle\('600'\)/);
+  assert.match(row, /subtitle && <Text style=\{\[styles\.value, fontStyle\('400'\)/);
+  assert.match(screen, /financialLabel compact onPress=\{onPress\}/);
+  assert.match(row, /financialFontStyle\('700'\)/);
 });
