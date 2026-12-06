@@ -2,7 +2,6 @@ import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { typographyTokens } from '../../shared/theme/tokens';
-import { Card } from '../../shared/ui/card';
 import { AccountDisclosureChevron } from './account-disclosure-chevron';
 import { accountReferenceField, AccountMoneyField, AccountNameField } from './account-form-fields';
 import type { useAddAccount } from './use-add-account';
@@ -14,7 +13,6 @@ export function CreditCardFields({ name, availableLimit, creditLimit, currencySy
   const { colors, fontStyle, financialFontStyle } = useAppTheme();
   const currency = { currencySymbol, currencyCode, moneyInputKey, disabled };
   return <>
-    <Card layout="content">
       <AccountNameField label="Name" referenceLayout value={name} disabled={disabled} onChange={onName} />
       <AccountMoneyField label="Current Available Limit" referenceLayout value={availableLimit} onChange={onAvailableLimit} {...currency} />
       <AccountMoneyField label="Total Credit Limit" referenceLayout value={creditLimit} onChange={onCreditLimit} {...currency} currencyChoices={currencyChoices} />
@@ -35,8 +33,7 @@ export function CreditCardFields({ name, availableLimit, creditLimit, currencySy
             <AccountDisclosureChevron expanded={expanded} />
           </View>
         </Pressable>)}
-    </Card>
-    {/* The earlier disabled payment placeholders are outside the screenshot's visible reference card. */}
+    {/* Payment placeholders remain disabled until the financial contract is implemented. */}
     <View accessible accessibilityLabel="Payment From" accessibilityValue={{ text: 'Payment' }} accessibilityState={{ disabled: true }} style={styles.from}>
       <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>From</Text>
       <View style={styles.paymentValue}>

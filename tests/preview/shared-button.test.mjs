@@ -22,14 +22,14 @@ test('shared Button owns semantic styling, width, accessible icon content and bl
   assert.doesNotMatch(button, /useHapticFeedback|useRouter|AsyncStorage|fetch\(/);
 });
 
-test('Custom Group sheet uses reusable ghost and full-width outline actions without duplicating controller behavior', () => {
+test('Custom Group sheet uses reusable ghost and full-width filled actions without duplicating controller behavior', () => {
   const sheet = read('src/features/accounts/custom-group-sheet.tsx');
   assert.match(sheet, /import \{ Button \} from '\.\.\/\.\.\/shared\/ui\/button'/);
   const shell = read('src/shared/ui/bottom-sheet.tsx');
   assert.match(sheet, /dismissLabel="Cancel" dismissDisabled=\{disabled\} onDismiss=\{sheet\?\.onDismiss\}/);
   assert.match(sheet, /actionPresentation="ghost"/);
   assert.match(shell, /<Button label=\{dismissLabel\} accessibilityLabel=\{dismissAccessibilityLabel\} variant="ghost" size="md" width="auto" disabled=\{blocked\} onPress=\{pressDismiss\}/);
-  assert.match(sheet, /variant="outline" tone=\{deleting \? 'destructive' : 'accent'\} size="md" width="full"/);
+  assert.match(sheet, /variant="filled" tone=\{deleting \? 'destructive' : 'accent'\} size="md" width="full"/);
   assert.match(sheet, /disabled=\{disabled\} loading=\{sheet\.isSaving\} loadingLabel="Saving…" onPress=\{sheet\.onSave\}/);
   assert.equal((sheet.match(/<Pressable\b/g) ?? []).length, 0, 'Shared shell owns backdrop and header dismissal');
   assert.doesNotMatch(sheet, /styles\.cancel|styles\.action|styles\.muted/);

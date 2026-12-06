@@ -35,7 +35,7 @@ export function CustomGroupSheet({ sheet }: { sheet: Sheet }) {
             style={[typographyTokens.secondary, fontStyle('400'), { color: colors.destructive }]}>{sheet.error}</Text>}
           <Button label={deleting ? 'Delete' : 'Save'}
             accessibilityLabel={deleting ? 'Confirm delete custom group' : 'Save custom group'}
-            variant="outline" tone={deleting ? 'destructive' : 'accent'} size="md" width="full"
+            variant="filled" tone={deleting ? 'destructive' : 'accent'} size="md" width="full"
             disabled={disabled} loading={sheet.isSaving} loadingLabel="Saving…" onPress={sheet.onSave} />
     </>}
   </BottomSheet>;

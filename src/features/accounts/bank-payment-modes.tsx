@@ -1,9 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { settingsRow, surfaceShape, topBar, typographyTokens } from '../../shared/theme/tokens';
+import { accountFormTokens, buttonTokens, selectionRowTokens, settingsRow, typographyTokens } from '../../shared/theme/tokens';
 import { InputField } from '../../shared/ui/input-field';
-import { SurfaceBackground } from '../../shared/ui/surface-background';
+import { Button } from '../../shared/ui/button';
 import { BANK_MODE_NAME_MAX_LENGTH, type BankModeKind } from './bank-payment-mode-draft';
 import type { useAddAccount } from './use-add-account';
 
@@ -28,14 +28,8 @@ function ModeIcon({ name, size = 20, color }: { name: keyof typeof iconPaths; si
 }
 
 function RowAction({ icon, label, disabled, onPress }: { icon: 'edit' | 'remove'; label: string; disabled: boolean; onPress: () => void }) {
-  const { colors } = useAppTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}
-    disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.actionTouch, (pressed || disabled) && styles.muted]}>
-    <View style={[styles.actionCircle, { borderColor: colors.backButtonBorder }]}>
-      <SurfaceBackground />
-      <ModeIcon name={icon} color={icon === 'remove' ? colors.destructive : colors.textPrimary} size={18} />
-    </View>
-  </Pressable>;
+  return <Button iconOnly icon={({ color, size }) => <ModeIcon name={icon} color={color} size={size} />}
+    accessibilityLabel={label} variant="outline" tone={icon === 'remove' ? 'destructive' : 'neutral'} size="sm" disabled={disabled} onPress={onPress} />;
 }
 
 export function BankPaymentModes({ canAdd, limitReached, disabled, onAdd, rows }: ModeListProps) {
@@ -43,13 +37,7 @@ export function BankPaymentModes({ canAdd, limitReached, disabled, onAdd, rows }
   return <View style={styles.section}>
     <View style={styles.header}>
       <Text accessibilityRole="header" style={[styles.headerLabel, typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }]}>Linked Payment Modes</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Add Payment Mode" accessibilityState={{ disabled: !canAdd }}
-        disabled={!canAdd} onPress={onAdd} style={({ pressed }) => [styles.addTouch, (pressed || !canAdd) && styles.muted]}>
-        <View style={[styles.addPill, { borderColor: colors.backButtonBorder }]}>
-          <SurfaceBackground />
-          <Text style={[typographyTokens.secondary, fontStyle('600'), { color: colors.accent }]}>+ Add</Text>
-        </View>
-      </Pressable>
+      <Button label="+ Add" accessibilityLabel="Add Payment Mode" variant="outline" size="sm" disabled={!canAdd} onPress={onAdd} />
     </View>
     {limitReached && <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>Payment mode limit reached.</Text>}
     {rows.length === 0 ? <View style={styles.empty}>
@@ -89,11 +77,7 @@ export function BankModeEditor({ name, disabled, canApply, choices, onName, onAp
           </View>
         </Pressable>)}
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel="Apply Payment Mode" accessibilityState={{ disabled: !canApply }}
-      disabled={!canApply} onPress={onApply} style={({ pressed }) => [styles.apply, { borderColor: colors.backButtonBorder }, (pressed || !canApply) && styles.muted]}>
-      <SurfaceBackground />
-      <Text style={[typographyTokens.button, fontStyle('600'), { color: colors.accent }]}>Apply</Text>
-    </Pressable>
+    <Button label="Apply" accessibilityLabel="Apply Payment Mode" variant="filled" size="lg" width="full" disabled={!canApply} onPress={onApply} />
   </View>;
 }
 
@@ -101,18 +85,13 @@ const styles = StyleSheet.create({
   section: { gap: 8, paddingTop: 8 },
   header: { flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
   headerLabel: { flex: 1 },
-  addTouch: { minHeight: 44, justifyContent: 'center' },
-  addPill: { minHeight: 32, paddingHorizontal: 12, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', justifyContent: 'center' },
   empty: { paddingVertical: 24, alignItems: 'center', gap: 8 },
   row: { minHeight: settingsRow.minHeight, flexDirection: 'row', alignItems: 'center' },
   rowIdentity: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
   rowText: { flex: 1, gap: settingsRow.compactLabelGap },
-  actionTouch: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  actionCircle: { width: topBar.backButtonSize, height: topBar.backButtonSize, borderRadius: topBar.backButtonSize / 2, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   editor: { gap: 12, paddingBottom: 8 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  choiceTouch: { minHeight: 44, justifyContent: 'center' },
-  choicePill: { minHeight: 32, borderRadius: 16, borderWidth: 1, paddingHorizontal: 10, justifyContent: 'center' },
-  apply: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: surfaceShape.cornerRadius, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  muted: { opacity: 0.55 },
+  choiceTouch: { minHeight: accountFormTokens.touchSize, justifyContent: 'center' },
+  choicePill: { minHeight: buttonTokens.sizes.sm.visualHeight, borderRadius: buttonTokens.radius, borderWidth: 1, paddingHorizontal: 10, justifyContent: 'center' },
+  muted: { opacity: selectionRowTokens.dimOpacity },
 });

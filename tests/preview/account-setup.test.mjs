@@ -45,7 +45,7 @@ test('Bank-only payment modes render in the existing editor and one controlled m
   assert.equal((picker.match(/<BottomSheet\b/g) ?? []).length, 1);
   assert.match(picker, /modeEditor \? <BankModeEditor \{\.\.\.modeEditor\} \/>/);
   assert.match(picker, /onDismiss=\{onDismissSheet\}/);
-  assert.match(bank, /accessibilityLabel="Apply Payment Mode" accessibilityState=\{\{ disabled: !canApply \}\}/);
+  assert.match(bank, /<Button label="Apply" accessibilityLabel="Apply Payment Mode" variant="filled" size="lg" width="full" disabled=\{!canApply\}/);
   assert.match(bank, /maxLength=\{BANK_MODE_NAME_MAX_LENGTH\}/);
   assert.match(bank, /Do not enter card numbers, UPI IDs, PINs or credentials/);
   assert.doesNotMatch(bank, /<Modal\b|AsyncStorage|expo-sqlite|fetch\(/);
@@ -65,7 +65,7 @@ test('Wallet uses the existing name/amount editor without Bank-specific fields, 
   assert.doesNotMatch(controller, /AsyncStorage|expo-sqlite|fetch\(|\bcommit\(/);
 });
 
-test('Credit Card restores the reference card hierarchy, shared money controls, one day-picker modal and disabled payment placeholders', () => {
+test('Credit Card retains reference field typography without a Card wrapper, shared money controls, one day-picker modal and disabled payment placeholders', () => {
   const view = read('src/features/accounts/add-account-screen.tsx');
   const fields = read('src/features/accounts/credit-card-fields.tsx');
   const controls = read('src/features/accounts/account-form-fields.tsx');
@@ -77,13 +77,13 @@ test('Credit Card restores the reference card hierarchy, shared money controls, 
   assert.match(fields, /<AccountNameField label="Name" referenceLayout/);
   assert.match(fields, /<AccountMoneyField label="Current Available Limit" referenceLayout value=\{availableLimit\} onChange=\{onAvailableLimit\} \{\.\.\.currency\} \/>/);
   assert.match(fields, /<AccountMoneyField label="Total Credit Limit" referenceLayout[^\n]*currencyChoices=\{currencyChoices\}/);
-  assert.match(fields, /<Card layout="content">\s*<AccountNameField/);
+  assert.doesNotMatch(fields, /<Card\b|<SurfaceBackground\b/);
   assert.match(fields, /accessibilityValue=\{\{ text: value \+ ' of every month' \}\}/);
   assert.match(fields, />of every month<\/Text>/);
   assert.match(fields, /financialFontStyle\('600'\)/);
   assert.match(controls, /referenceLayout = false/);
   assert.match(controls, /textRole=\{referenceLayout \? 'display-amount' : 'amount'\}/);
-  assert.match(controls, /referenceLayout && choices/);
+  assert.match(controls, /<CurrencySelector choices=\{currencyChoices\} disabled=\{disabled\}/);
   const name = fields.indexOf('label="Name"');
   const available = fields.indexOf('label="Current Available Limit"');
   const total = fields.indexOf('label="Total Credit Limit"');

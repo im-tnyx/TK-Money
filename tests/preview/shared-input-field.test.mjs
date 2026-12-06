@@ -45,8 +45,8 @@ test('account name and money wrappers keep raw values, native currency remount a
   assert.match(fields, /textRole=\{referenceLayout \? 'display-name' : 'body'\} grow=\{referenceLayout\}/);
   assert.match(fields, /<InputField key=\{moneyInputKey\} accessibilityLabel=\{label \+ ', ' \+ currencyCode\} disabled=\{disabled\}\s*value=\{value\} onChangeText=\{onChange\} placeholder="0" keyboardType="decimal-pad"/);
   assert.match(fields, /textRole=\{referenceLayout \? 'display-amount' : 'amount'\} grow/);
-  assert.match(fields, /accessibilityRole="radio"/);
-  assert.match(fields, /referenceLayout && choices/);
+  assert.match(read('src/shared/ui/currency-selector.tsx'), /accessibilityRole="radio"/);
+  assert.match(fields, /<CurrencySelector choices=\{currencyChoices\} disabled=\{disabled\}/);
   assert.match(fields, /amountSize: inputTokens\.displayAmount\.fontSize/);
 });
 

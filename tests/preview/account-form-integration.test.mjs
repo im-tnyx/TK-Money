@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+const read = (path) => readFileSync(path, 'utf8');
+
+test('account currency selector has circular token-owned icons, visible ISO identity and separate wrapping layout', () => {
+  const selector = read('src/shared/ui/currency-selector.tsx');
+  const tokens = read('src/shared/theme/tokens/components/account-form.ts');
+  const fields = read('src/features/accounts/account-form-fields.tsx');
+  assert.match(tokens, /radius: radius\.full/);
+  assert.match(selector, /width: currencySelectorTokens\.iconSize, height: currencySelectorTokens\.iconSize/);
+  assert.match(selector, /borderRadius: currencySelectorTokens\.radius/);
+  assert.match(selector, /flexWrap: 'wrap'/);
+  assert.match(selector, />\{code\}<\/Text>/);
+  assert.match(selector, /accessibilityState=\{\{ checked: selected, disabled \}\}/);
+  assert.doesNotMatch(fields, /maxWidth: '56%'|currencyChoice:|<ScrollView/);
+});
+
+test('flat Credit Card, filled sheet actions and Bank action primitives', () => {
+  const credit = read('src/features/accounts/credit-card-fields.tsx');
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const custom = read('src/features/accounts/custom-group-sheet.tsx');
+  assert.doesNotMatch(credit, /<Card\b/);
+  assert.match(bank, /<Button iconOnly/);
+  assert.match(bank, /<Button label="\+ Add"/);
+  assert.match(bank, /label="Apply"[^\n]*variant="filled"/);
+  assert.match(custom, /variant="filled" tone=\{deleting/);
+});
