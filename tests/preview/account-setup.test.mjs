@@ -137,3 +137,17 @@ test('Investment uses shared name, money and calendar controls, optional constra
   assert.equal((sheet.match(/<Modal\b/g) ?? []).length, 1);
   assert.doesNotMatch(fields, /<Modal\b|AsyncStorage|expo-sqlite|fetch\(|Investment Type|Provider|Funding|Maturity|Auto Pay|Payment From/);
 });
+
+test('All raw monetary callbacks carry the originating currency, and the amount input remounts on unit changes', () => {
+  const controller = read('src/features/accounts/use-add-account.ts');
+  const fields = read('src/features/accounts/account-form-fields.tsx');
+  assert.match(fields, /<TextInput key=\{currencyCode\} accessibilityLabel=\{label \+ ', ' \+ currencyCode\}/);
+  assert.match(controller, /type: 'amount', group, currency: balanceDraft\.currency, value/);
+  for (const field of ['outstanding', 'creditLimit']) {
+    assert.ok(controller.includes("type: 'card.money', field: '" + field + "', currency: cardDraft.currency, value"));
+  }
+  for (const field of ['principal', 'emiAmount', 'fees']) {
+    assert.ok(controller.includes("type: 'loan.money', field: '" + field + "', currency: loanDraft.currency, value"));
+  }
+  assert.match(controller, /type: 'investment.amount', currency: investmentDraft\.currency, value/);
+});

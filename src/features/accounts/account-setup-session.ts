@@ -36,17 +36,17 @@ export type AccountSetupAction =
   | { type: 'picker.close' }
   | { type: 'group.select'; group: string; today?: string }
   | { type: 'name'; group: AccountGroup; value: string }
-  | { type: 'amount'; group: BalanceAccountGroup; value: string }
+  | { type: 'amount'; group: BalanceAccountGroup; currency: CurrencyCode; value: string }
   | { type: 'currency'; group: AccountGroup; value: CurrencyCode }
   | { type: 'mode'; action: BankModeAction }
-  | { type: 'card.money'; field: 'outstanding' | 'creditLimit'; value: string }
+  | { type: 'card.money'; field: 'outstanding' | 'creditLimit'; currency: CurrencyCode; value: string }
   | { type: 'card.day.open'; field: CardDayField }
   | { type: 'card.day.select'; key: number; value: number }
   | { type: 'card.day.close'; key: number }
-  | { type: 'loan.money'; field: LoanMoneyField; value: string }
+  | { type: 'loan.money'; field: LoanMoneyField; currency: CurrencyCode; value: string }
   | { type: 'loan.rate'; value: string }
   | { type: 'loan.details.toggle' }
-  | { type: 'investment.amount'; value: string }
+  | { type: 'investment.amount'; currency: CurrencyCode; value: string }
   | { type: 'investment.tenure'; value: string }
   | { type: 'calendar.open'; group: CalendarAccountGroup }
   | { type: 'calendar.move'; key: number; part: CalendarPart; step: CalendarStep }
@@ -178,14 +178,14 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
   }
   if (action.type === 'card.money') {
     const card = current.drafts['credit-card'];
-    if (current.group !== 'credit-card' || !card || (action.field !== 'outstanding' && action.field !== 'creditLimit') || card[action.field] === action.value) return current;
+    if (current.group !== 'credit-card' || !card || card.currency !== action.currency || (action.field !== 'outstanding' && action.field !== 'creditLimit') || card[action.field] === action.value) return current;
     return { ...current, drafts: { ...current.drafts, 'credit-card': { ...card, [action.field]: action.value } } };
   }
   if (action.type === 'loan.money' || action.type === 'loan.rate' || action.type === 'loan.details.toggle') {
     const loan = current.drafts.loan;
     if (current.group !== 'loan' || !loan) return current;
     let next = loan;
-    if (action.type === 'loan.money' && isLoanMoneyField(action.field) && loan[action.field] !== action.value && (action.field !== 'fees' || loan.moreDetailsOpen)) {
+    if (action.type === 'loan.money' && loan.currency === action.currency && isLoanMoneyField(action.field) && loan[action.field] !== action.value && (action.field !== 'fees' || loan.moreDetailsOpen)) {
       next = { ...loan, [action.field]: action.value };
     }
     if (action.type === 'loan.rate' && loan.moreDetailsOpen && loan.interestRate !== action.value) next = { ...loan, interestRate: action.value };
@@ -196,7 +196,7 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
     const investment = current.drafts.investment;
     if (current.group !== 'investment' || !investment) return current;
     let next = investment;
-    if (action.type === 'investment.amount' && investment.amount !== action.value) next = { ...investment, amount: action.value };
+    if (action.type === 'investment.amount' && investment.currency === action.currency && investment.amount !== action.value) next = { ...investment, amount: action.value };
     if (action.type === 'investment.tenure' && isInvestmentTenure(action.value) && investment.tenure !== action.value) next = { ...investment, tenure: action.value };
     return next === investment ? current : { ...current, drafts: { ...current.drafts, investment: next } };
   }
@@ -233,7 +233,7 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
       if (draft.name !== action.value) next = { ...draft, name: action.value };
       break;
     case 'amount':
-      if (draft.openingAmount !== action.value) next = { ...draft, openingAmount: action.value };
+      if (draft.currency === action.currency && draft.openingAmount !== action.value) next = { ...draft, openingAmount: action.value };
       break;
     case 'currency':
       if (action.value !== draft.currency && accountCurrencies(preferences).includes(action.value)) {

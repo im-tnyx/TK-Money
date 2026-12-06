@@ -214,7 +214,7 @@ export function useAddAccount() {
     form: group !== null && group !== 'credit-card' && group !== 'loan' && group !== 'investment' && balanceDraft && commonForm ? {
       ...commonForm,
       openingAmount: balanceDraft.openingAmount,
-      onAmount: (value: string) => dispatch({ type: 'amount', group, value }),
+      onAmount: (value: string) => dispatch({ type: 'amount', group, currency: balanceDraft.currency, value }),
     } : null,
     loanForm: loanDraft && commonForm ? {
       ...commonForm,
@@ -224,9 +224,9 @@ export function useAddAccount() {
       interestRate: loanDraft.interestRate,
       firstEmiDate: formatCalendarDate(loanDraft.firstEmiDate),
       moreDetailsOpen: loanDraft.moreDetailsOpen,
-      onPrincipal: (value: string) => dispatch({ type: 'loan.money', field: 'principal', value }),
-      onEmiAmount: (value: string) => dispatch({ type: 'loan.money', field: 'emiAmount', value }),
-      onFees: (value: string) => dispatch({ type: 'loan.money', field: 'fees', value }),
+      onPrincipal: (value: string) => dispatch({ type: 'loan.money', field: 'principal', currency: loanDraft.currency, value }),
+      onEmiAmount: (value: string) => dispatch({ type: 'loan.money', field: 'emiAmount', currency: loanDraft.currency, value }),
+      onFees: (value: string) => dispatch({ type: 'loan.money', field: 'fees', currency: loanDraft.currency, value }),
       onInterestRate: (value: string) => dispatch({ type: 'loan.rate', value }),
       onOpenDate: () => openCalendarDate('loan'),
       onToggleDetails: () => {
@@ -239,7 +239,7 @@ export function useAddAccount() {
       amount: investmentDraft.amount,
       startDate: formatCalendarDate(investmentDraft.startDate),
       tenure: investmentDraft.tenure,
-      onAmount: (value: string) => dispatch({ type: 'investment.amount', value }),
+      onAmount: (value: string) => dispatch({ type: 'investment.amount', currency: investmentDraft.currency, value }),
       onTenure: (value: string) => dispatch({ type: 'investment.tenure', value }),
       onOpenDate: () => openCalendarDate('investment'),
     } : null,
@@ -247,8 +247,8 @@ export function useAddAccount() {
       ...commonForm,
       outstanding: cardDraft.outstanding,
       creditLimit: cardDraft.creditLimit,
-      onOutstanding: (value: string) => dispatch({ type: 'card.money', field: 'outstanding', value }),
-      onCreditLimit: (value: string) => dispatch({ type: 'card.money', field: 'creditLimit', value }),
+      onOutstanding: (value: string) => dispatch({ type: 'card.money', field: 'outstanding', currency: cardDraft.currency, value }),
+      onCreditLimit: (value: string) => dispatch({ type: 'card.money', field: 'creditLimit', currency: cardDraft.currency, value }),
       days: (['billingDay', 'dueDay'] as const).map((field) => ({
         field, label: CARD_DAY_LABELS[field], value: formatCardMonthDay(cardDraft[field]),
         disabled: !available || sheetVisible,

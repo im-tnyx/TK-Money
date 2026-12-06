@@ -24,7 +24,7 @@ export function AccountMoneyField({ label, value, disabled, onChange, currencySy
     <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>{label}</Text>
     <View style={styles.amountRow}>
       <Text accessible={false} style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{currencySymbol}</Text>
-      <TextInput accessibilityLabel={label + ', ' + currencyCode} accessibilityState={{ disabled }} editable={!disabled}
+      <TextInput key={currencyCode} accessibilityLabel={label + ', ' + currencyCode} accessibilityState={{ disabled }} editable={!disabled}
         value={value} onChangeText={onChange} placeholder="0" placeholderTextColor={colors.textSecondary}
         keyboardType="decimal-pad" style={[styles.input, styles.amount, typographyTokens.financialAmount, fontStyle('400'), { color: colors.textPrimary }]} />
       {currencyChoices.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"

@@ -2,16 +2,16 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft PR #29 open; repaired Loan exact-head CI passed at b324664; Investment candidate validation pending |
+| Status | Draft PR #29 open; all six forms passed CI at 21ad51a; integrated-review correction candidate validation pending |
 | Objective | Account header Add, group-first Cash/Bank/Wallet/Credit Card/Borrowed Loan/Investment forms, transient Bank Linked Payment Modes |
 | Implementation owner | ChatGPT (GitHub connector session) |
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner chat, 2026-12-06 IST: "New branch task banakar kaam start kare follow agent.md ke sath go"; subsequent "next". Scope recorded in Issue #28. No merge approval. |
 | Branch / base SHA | `feat/account-setup-foundation` / `f2c4247441f05cd25581ffbcb60a9053c6930391` |
-| Previous implementation commit | `d1fe3fcad76d91a63a490e9c759fa96209e9fd47` (GitHub connector session); Bank slice `4e68f3aa7eb2f29d75afd3189a8906ba84a73df3`; Wallet slice `12726e17747c3e814d7a7df9776646260b2455bc`; Credit Card `8a6f6f86f53b734f9e63a3c8ba67b81640b26faa` (validated at synchronized `cb70db32479e88bddd5975b9ed76d5e5c08c4708`); Loan implementation `002d6a2f76a724bedc38164fcb7c00192a08dc31`; test repair `b3246646dec4c3dc170c2ecf037678aad4d92079`; Investment candidate: see current branch history |
+| Previous implementation commit | `d1fe3fcad76d91a63a490e9c759fa96209e9fd47` (GitHub connector session); Bank slice `4e68f3aa7eb2f29d75afd3189a8906ba84a73df3`; Wallet slice `12726e17747c3e814d7a7df9776646260b2455bc`; Credit Card `8a6f6f86f53b734f9e63a3c8ba67b81640b26faa` (validated at synchronized `cb70db32479e88bddd5975b9ed76d5e5c08c4708`); Loan implementation `002d6a2f76a724bedc38164fcb7c00192a08dc31`; test repair `b3246646dec4c3dc170c2ecf037678aad4d92079`; Investment implementation `21ad51a1dcd55f8f339bee1966f3559610200aa6`; integrated-review correction: see branch history |
 | PR | [Draft PR #29](https://github.com/im-tnyx/TK-Money/pull/29) |
 | Tracking Issue / Project item | [#28](https://github.com/im-tnyx/TK-Money/issues/28), related to broader [#10](https://github.com/im-tnyx/TK-Money/issues/10); Project item URL unavailable |
-| Project status / metadata | Unknown live status; intended In Progress (Loan CI repair passed); preserve all metadata |
+| Project status / metadata | Unknown live status; intended In Progress (integrated review correction and native acceptance pending); preserve all metadata |
 | Project sync | PENDING_SYNC, 2026-12-06 UTC: Project #3 read/write capability not available via connector; cannot verify canonical item or transition; no duplicate creation or board completion claim. |
 
 ## Required context
@@ -71,6 +71,16 @@ Owner follow-up `next` resumes the approved scope in [Issue #28 comment](https:/
 - Generalize the existing Loan calendar state/controller to one group-owned calendar picker, with a session-wide key and civil-date value checked against displayed month/year. Guards reject stale cross-group/previous-month callbacks and modal overlap. Preserve Loan date row geometry through a shared CalendarDateField. Use existing shared modal, date helpers, theme and Haptic preference. No additional dependencies or changes to finance/data/workflow contracts.
 - Focused tests cover all six enabled groups, independent Investment drafts, invalid/empty tenure, inactive currency removal, shared calendar cross-group/stale month behavior, disabled Save and Dumb Screen boundaries. Native Android/iOS acceptance remains pending. Scope is transient preview only, not merge or financial authorization.
 
+## Integrated review and correction
+
+Owner follow-up `go next` resumes the integrated review; see [Issue #28 checkpoint](https://github.com/im-tnyx/TK-Money/issues/28#issuecomment-7461811231). At reviewed SHA `21ad51a1dcd55f8f339bee1966f3559610200aa6`, the feature branch and Draft PR #29 match; main remains `f2c4247441f05cd25581ffbcb60a9053c6930391`. 31 changed files; 2,037 additions and 12 deletions. Only root AGENTS.md applies. All three workflows passed: [mobile](https://github.com/im-tnyx/TK-Money/actions/runs/47680289047), [fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/47680289202), [trusted guard](https://github.com/im-tnyx/TK-Money/actions/runs/47680286661) including App publication. No GitHub review/inline findings; self-review, not independent approval.
+
+- P2 source-level finding: monetary edits carried raw value and group/field, without the currency captured by the input callback. A delayed edit from a previous currency could restore text after a switch or removal. No device reproduction or posted-record impact claimed; Save is disabled. Corrected by requiring currency on each monetary edit action and checking it against the reconciled draft. The amount TextInput is keyed by currency to replace native input on unit change. Added six group-specific tests covering all nine monetary fields (three ordinary, two Card, three Loan, one Investment) and stale/valid edit transitions, plus source wiring regression. This guards different-currency callbacks; same-currency reentry timing still requires native QA. No finance/persistence changes.
+- Verified all six group draft schemas, Bank mode caps, no Given state, calendar/day guards, shared modal host, safe-area/theme use, disabled payment features/Save, and no new dependencies or direct network/storage in the account feature. Local working tree and direct App check payload unavailable; no comprehensive security scan, device behavior, independent review or formal approval claimed. Existing active protection rulesets remain binding.
+- Nonblocking maintainability: Account tab currently reuses settings navigation gate by cross-feature import; consider moving a generic gate to shared navigation only when another concrete consumer requires it. Currency symbol remains visible as editing-unit identity even if formatted output settings hide symbols; no display or posting policy change.
+- Read-only Manage Accounts reference at Tio-Money `6e4f226117e08a72a2e3049ca622b49c0df6257f`: placeholder only, back fallback More. Proposal for separate owner-approved UI slice: More > Accounts > Manage Accounts, nested More Stack to retain tab bar, existing TopBar/SettingsScaffold styling, explicit unavailable/empty preview, no fabricated accounts, active edit/delete/reorder, persistence or Default Cash. Not implemented or approved by this review. Actual management requires account/ledger contract and data lifecycle decisions.
+- New correction exact-head CI pending. Project #3 intended In Progress, PENDING_SYNC; no merge authorization or issue closure.
+
 ## Validation and review
 
 - GitHub-only implementation. Local git diff check, dependency install, TypeScript, mobile bundles and physical devices not executed here; use existing PR CI for automated checks and explicit device evidence for runtime acceptance. Focused pure draft tests and route/source-boundary tests included.
@@ -88,4 +98,4 @@ Owner follow-up `next` resumes the approved scope in [Issue #28 comment](https:/
 
 ## Handoff
 
-Review the new exact Draft PR head, read required checks and record results before enabling another group. Run Cash/Bank/Wallet picker and Bank mode editor Back, currency, limits, keyboard, haptic and appearance acceptance on Android and iOS. Include Credit Card day selection, two-amount currency reset and disabled payment features. Include Loan calendar selection, optional details, currency reset and no direction selector. Include Investment amount, tenure, calendar isolation and all six group choices. Next safe target: exact-head CI and integrated Account setup review before any Manage Accounts scope or merge. Keep finance implementation and merge gated separately.
+Review the new exact Draft PR head, read required checks and record results before enabling another group. Run Cash/Bank/Wallet picker and Bank mode editor Back, currency, limits, keyboard, haptic and appearance acceptance on Android and iOS. Include Credit Card day selection, two-amount currency reset and disabled payment features. Include Loan calendar selection, optional details, currency reset and no direction selector. Include Investment amount, tenure, calendar isolation and all six group choices. Next safe target: exact-head correction CI, Android/iOS acceptance and separately approved Manage Accounts UI scope; independent review and owner merge authorization remain separate. Keep finance implementation and merge gated separately.
