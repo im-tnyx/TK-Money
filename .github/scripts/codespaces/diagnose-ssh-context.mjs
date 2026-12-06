@@ -1,5 +1,5 @@
 // Trusted main runner. Only fixed, redacted evidence may leave the SSH child.
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,26 +59,80 @@ export function parseDiagnosticReport(stdout) {
   return Object.fromEntries(REPORT_KEYS.map(key => [key, value[key]]));
 }
 
-export function runDiagnostic(env = process.env, {
-  execute = spawnSync,
+// The workflow runs on Linux. A detached child creates a separate process
+// group, so aborting SSH also terminates its ordinary local descendants.
+// This does not claim to stop remote processes or descendants that escape the
+// group. Destroy the pipes on abort so an inherited pipe cannot extend the deadline.
+export function runBoundedCommand(command, args, { env, input, timeout, maxBuffer }) {
+  return new Promise(resolveResult => {
+    const failed = { status: null, stdout: '' };
+    if (process.platform !== 'linux') { resolveResult(failed); return; }
+    let child;
+    try {
+      child = spawn(command, args, { env, detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    } catch { resolveResult(failed); return; }
+    let settled = false, bytes = 0;
+    const chunks = [];
+    const abort = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadline);
+      if (child.pid) {
+        try { process.kill(-child.pid, 'SIGKILL'); }
+        catch {
+          // The group may already have exited. Still attempt direct cleanup.
+          if (child.exitCode === null && child.signalCode === null) {
+            try { child.kill('SIGKILL'); } catch { /* fixed failure below */ }
+          }
+        }
+      }
+      child.stdin.destroy();
+      child.stdout.destroy();
+      child.stderr.destroy();
+      child.unref();
+      resolveResult(failed);
+    };
+    const deadline = setTimeout(abort, timeout);
+    const account = (chunk, capture) => {
+      if (settled) return;
+      bytes += chunk.length;
+      if (bytes > maxBuffer) { abort(); return; }
+      if (capture) chunks.push(chunk);
+    };
+    child.stdout.on('data', chunk => account(chunk, true));
+    child.stderr.on('data', chunk => account(chunk, false));
+    child.on('error', abort);
+    for (const stream of [child.stdin, child.stdout, child.stderr]) stream.on('error', abort);
+    child.on('close', status => {
+      if (settled) return;
+      if (status !== 0) { abort(); return; }
+      settled = true;
+      clearTimeout(deadline);
+      resolveResult({ status, stdout: Buffer.concat(chunks).toString('utf8') });
+    });
+    child.stdin.end(input);
+  });
+}
+
+export async function runDiagnostic(env = process.env, {
+  execute = runBoundedCommand,
   readProbe = () => readFileSync(new URL('./ssh-context-probe.mjs', import.meta.url), 'utf8'),
 } = {}) {
   const { name, id } = requireDiagnosticDispatch(env);
   const childEnv = diagnosticChildEnvironment(env);
-  function gh(args, timeout, code, input) {
+  async function gh(args, timeout, code, input) {
     let result;
     try {
-      result = execute('gh', args, {
-        env: childEnv, input, encoding: 'utf8', timeout, killSignal: 'SIGKILL',
-        maxBuffer: MAX_OUTPUT, stdio: ['pipe', 'pipe', 'pipe'],
+      result = await execute('gh', args, {
+        env: childEnv, input, timeout, maxBuffer: MAX_OUTPUT,
       });
     } catch { deny(code); }
     if (!result || result.error || result.status !== 0 || typeof result.stdout !== 'string' ||
         Buffer.byteLength(result.stdout) > MAX_OUTPUT) deny(code);
     return result.stdout;
   }
-  function requireAvailable() {
-    const raw = gh(['api', '/user/codespaces/' + name], 15_000, 'SSH_DIAGNOSTIC_API_FAILED');
+  async function requireAvailable() {
+    const raw = await gh(['api', '/user/codespaces/' + name], 15_000, 'SSH_DIAGNOSTIC_API_FAILED');
     let metadata;
     try {
       metadata = JSON.parse(raw);
@@ -86,7 +140,7 @@ export function runDiagnostic(env = process.env, {
     } catch { deny('SSH_DIAGNOSTIC_IDENTITY_DENIED'); }
     if (metadata.state !== 'Available') deny('SSH_DIAGNOSTIC_NOT_AVAILABLE');
   }
-  requireAvailable();
+  await requireAvailable();
   let program;
   try { program = readProbe(); }
   catch { deny('SSH_DIAGNOSTIC_PROBE_UNAVAILABLE'); }
@@ -94,16 +148,16 @@ export function runDiagnostic(env = process.env, {
     deny('SSH_DIAGNOSTIC_PROBE_UNAVAILABLE');
   }
   // Expected name is comparison input, not a remote environment value.
-  const stdout = gh(['codespace', 'ssh', '--codespace', name, '--',
+  const stdout = await gh(['codespace', 'ssh', '--codespace', name, '--',
     'node', '--input-type=module', '-', name], 90_000, 'SSH_DIAGNOSTIC_TRANSPORT_FAILED', program);
   const report = parseDiagnosticReport(stdout);
-  requireAvailable();
+  await requireAvailable();
   return report;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const report = runDiagnostic();
+    const report = await runDiagnostic();
     console.log('SSH_CONTEXT_DIAGNOSTIC_COMPLETE');
     console.log(REPORT_PREFIX + JSON.stringify(report));
   } catch (error) {

@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { createRequire } from 'node:module';
 import { collectContext, REPORT_KEYS, REPORT_PREFIX } from '../../.github/scripts/codespaces/ssh-context-probe.mjs';
-import { diagnosticChildEnvironment, parseDiagnosticReport, requireDiagnosticDispatch, runDiagnostic } from '../../.github/scripts/codespaces/diagnose-ssh-context.mjs';
+import { diagnosticChildEnvironment, parseDiagnosticReport, requireDiagnosticDispatch, runBoundedCommand, runDiagnostic } from '../../.github/scripts/codespaces/diagnose-ssh-context.mjs';
 
 const name = 'fixture-preview-only';
 const env = {
@@ -88,7 +91,7 @@ test('report parser drops transport noise and refuses missing, duplicate, invali
   ]) assert.throws(() => parseDiagnosticReport(input), /SSH_DIAGNOSTIC_REPORT_DENIED/);
 });
 
-test('dispatch is owner-only, exact main, first attempt and dedicated target before any transport', () => {
+test('dispatch is owner-only, exact main, first attempt and dedicated target before any transport', async () => {
   assert.deepEqual(requireDiagnosticDispatch(env), { name, id: '123' });
   for (const patch of [
     { GITHUB_REPOSITORY: 'foreign/repo' }, { GITHUB_REF: 'refs/heads/other' },
@@ -99,19 +102,19 @@ test('dispatch is owner-only, exact main, first attempt and dedicated target bef
     { PREFERRED_CODESPACE_ID: '9007199254740992' },
   ]) {
     const f = fixture([]);
-    assert.throws(() => runDiagnostic({ ...env, ...patch }, f.options), /SSH_DIAGNOSTIC_/);
+    await assert.rejects(() => runDiagnostic({ ...env, ...patch }, f.options), /SSH_DIAGNOSTIC_/);
     assert.equal(f.calls.length, 0);
   }
 });
 
-test('only named Codespaces credential enters CLI environment, never remote arguments', () => {
+test('only named Codespaces credential enters CLI environment, never remote arguments', async () => {
   const expected = {
     HOME: '/home/fixture', PATH: '/usr/bin', GH_TOKEN: env.GH_TOKEN,
     GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', GH_PAGER: 'cat',
   };
   assert.deepEqual(diagnosticChildEnvironment(env), expected);
   const f = fixture([answer(JSON.stringify(metadata)), answer('banner\n' + line), answer(JSON.stringify(metadata))]);
-  assert.deepEqual(runDiagnostic(env, f.options), report);
+  assert.deepEqual(await runDiagnostic(env, f.options), report);
   assert.deepEqual(f.calls.map(call => call[1]), [
     ['api', '/user/codespaces/' + name],
     ['codespace', 'ssh', '--codespace', name, '--', 'node', '--input-type=module', '-', name],
@@ -121,8 +124,7 @@ test('only named Codespaces credential enters CLI environment, never remote argu
     assert.equal(command, 'gh');
     assert.deepEqual(options.env, expected);
     assert.equal(options.maxBuffer, 65536);
-    assert.equal(options.killSignal, 'SIGKILL');
-    assert.deepEqual(options.stdio, ['pipe', 'pipe', 'pipe']);
+    assert.deepEqual(Object.keys(options).sort(), ['env', 'input', 'maxBuffer', 'timeout']);
     assert.doesNotMatch(JSON.stringify(args), /credential|GITHUB_TOKEN|EXPO_TOKEN|GH_TOKEN/);
   }
   assert.deepEqual(f.calls.map(call => call[2].timeout), [15000, 90000, 15000]);
@@ -131,28 +133,89 @@ test('only named Codespaces credential enters CLI environment, never remote argu
   assert.equal(f.calls[2][2].input, undefined);
 });
 
-test('preflight refuses non-Available and every mismatched identity without SSH or wake', () => {
+test('preflight refuses non-Available and every mismatched identity without SSH or wake', async () => {
   for (const patch of [
     { state: 'Shutdown' }, { state: 'Starting' }, { state: undefined },
     { id: 124 }, { name: 'wrong' }, { display_name: 'Editing' },
     { owner: { login: 'wrong' } }, { repository: { full_name: 'foreign/repo' } },
   ]) {
     const f = fixture([answer(JSON.stringify({ ...metadata, ...patch }))]);
-    assert.throws(() => runDiagnostic(env, f.options), /SSH_DIAGNOSTIC_(IDENTITY_DENIED|NOT_AVAILABLE)/);
+    await assert.rejects(() => runDiagnostic(env, f.options), /SSH_DIAGNOSTIC_(IDENTITY_DENIED|NOT_AVAILABLE)/);
     assert.equal(f.calls.length, 1);
   }
 });
 
-test('transport failures, arbitrary stderr, malformed reports and postflight identity fail closed', () => {
+test('transport failures, arbitrary stderr, malformed reports and postflight identity fail closed', async () => {
   for (const response of [{ status: 1, stderr: 'synthetic secret' }, { error: Error('synthetic secret') }, answer('unknown output')]) {
     const f = fixture([answer(JSON.stringify(metadata)), response]);
-    assert.throws(() => runDiagnostic(env, f.options), error =>
+    await assert.rejects(() => runDiagnostic(env, f.options), error =>
       /^SSH_DIAGNOSTIC_(TRANSPORT_FAILED|REPORT_DENIED)$/.test(error.message));
     assert.equal(f.calls.length, 2);
   }
   const f = fixture([answer(JSON.stringify(metadata)), answer(line), answer(JSON.stringify({ ...metadata, id: 124 }))]);
-  assert.throws(() => runDiagnostic(env, f.options), /SSH_DIAGNOSTIC_IDENTITY_DENIED/);
+  await assert.rejects(() => runDiagnostic(env, f.options), /SSH_DIAGNOSTIC_IDENTITY_DENIED/);
   assert.equal(f.calls.length, 3);
+});
+
+
+test('real bounded transport accepts stdin and suppresses stderr on successful exit', { skip: process.platform !== 'linux' }, async () => {
+  const result = await runBoundedCommand(process.execPath, ['-e',
+    'process.stderr.write("synthetic stderr"); process.stdin.pipe(process.stdout);'],
+    { env: {}, input: 'synthetic input', timeout: 5000, maxBuffer: 1024 });
+  assert.deepEqual(result, { status: 0, stdout: 'synthetic input' });
+});
+
+function livePid(pid) {
+  try {
+    const stat = readFileSync('/proc/' + pid + '/stat', 'utf8');
+    // A killed orphan may briefly remain a zombie until its parent reaps it.
+    return !['Z', 'X'].includes(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[0]);
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ESRCH') return false;
+    throw error;
+  }
+}
+
+test('real timeout kills the local command process group including its ordinary SSH-like child', { skip: process.platform !== 'linux', timeout: 20000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tk-ssh-diagnostic-'));
+  const marker = join(dir, 'pids.json');
+  let pids = [];
+  try {
+    const script = [
+      'const { spawn } = require("node:child_process");',
+      'const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });',
+      'require("node:fs").writeFileSync(process.argv[1], JSON.stringify([process.pid, child.pid]));',
+      'setInterval(() => {}, 1000);',
+    ].join(' ');
+    const result = await runBoundedCommand(process.execPath, ['-e', script, marker],
+      { env: {}, timeout: 4000, maxBuffer: 1024 });
+    pids = JSON.parse(readFileSync(marker, 'utf8'));
+    assert.equal(pids.length, 2);
+    assert.ok(pids.every(pid => Number.isSafeInteger(pid) && pid > 1));
+    assert.deepEqual(result, { status: null, stdout: '' });
+    for (let i = 0; i < 50 && pids.some(livePid); i++) await delay(50);
+    assert.ok(pids.every(pid => !livePid(pid)), 'local process group must terminate');
+  } finally {
+    // Best-effort fixture cleanup if the regression under test fails.
+    for (const pid of pids) {
+      if (Number.isSafeInteger(pid) && pid > 1 && livePid(pid)) {
+        try { process.kill(pid, 'SIGKILL'); } catch { /* exited */ }
+      }
+    }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('real transport rejects combined stdout/stderr overflow without returning captured content', { skip: process.platform !== 'linux', timeout: 20000 }, async () => {
+  for (const script of [
+    'process.stdout.write("x".repeat(2048)); setInterval(() => {}, 1000);',
+    'process.stderr.write("x".repeat(2048)); setInterval(() => {}, 1000);',
+    'process.stdout.write("x".repeat(700)); process.stderr.write("y".repeat(700)); setInterval(() => {}, 1000);',
+  ]) {
+    const result = await runBoundedCommand(process.execPath, ['-e', script],
+      { env: {}, timeout: 4000, maxBuffer: 1024 });
+    assert.deepEqual(result, { status: null, stdout: '' });
+  }
 });
 
 test('workflow is isolated, manual-only, owner/main/first attempt, protected environment and shared live/stop serialization', () => {
