@@ -78,7 +78,7 @@ test('existing component and typography metrics retain their exact values', () =
   assert.deepEqual(spacing, { sm: 8, md: 12, lg: 16 });
   assert.deepEqual(layout, { screenHorizontalPadding: 16, sheetHorizontalPadding: 16, cardHorizontalPadding: 16 });
   assert.deepEqual(surfaceShape, { cornerRadius: 24 });
-  assert.deepEqual(bottomNavigation, { height: 50, iconSize: 24 });
+  assert.deepEqual(bottomNavigation, { height: 50, iconSize: 24, labelMinimumFontScale: 0.75 });
   assert.deepEqual(topBar, { height: 50, backButtonSize: 36, backIconSize: 24, textActionSideWidth: 88, sidePadding: 16 });
   assert.deepEqual(swipeAction, { circleSize: 36, iconSize: 20, labelGap: 2, labelLineHeight: 14, cardGap: 8 });
   assert.deepEqual(typographyTokens.brandTitle, { fontSize: 32, fontWeight: '700', textAlign: 'center' });
@@ -107,6 +107,9 @@ test('inline account currency choices preserve the amount editing width and circ
 
 test('account field icon, inset, height and display roles use the canonical scale', () => {
   assert.equal(accountFormTokens.leading.iconSize, size.dp20);
+  assert.equal(accountFormTokens.date.gridGap, size.dp4);
+  assert.equal(accountFormTokens.date.dayBasis, '13%');
+  assert.equal(accountFormTokens.touchSize, size.dp44);
   assert.equal(accountFormTokens.leading.slotWidth, size.dp24);
   assert.equal(accountFormTokens.leading.columnGap, spacing.lg);
   assert.equal(accountFormTokens.leading.labelInset, accountFormTokens.leading.slotWidth + accountFormTokens.leading.columnGap);

@@ -241,3 +241,34 @@ test('Credit Card dates omit trailing chevrons, Payment placeholder shares the d
   assert.match(settings, /swipeAction = \{ circleSize: size\.dp36, iconSize: size\.dp20/);
   assert.match(swipe, /<MaterialSymbol name="delete" size=\{swipeAction\.iconSize\}/);
 });
+
+test('compact bank Add and payment choices preserve access and single-row navigation', () => {
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const nav = read('src/shared/ui/bottom-navigation.tsx');
+  assert.match(bank, /accessibilityLabel="Add Payment Mode" variant="outline" size="xs" disabled=\{!canAdd\} onPress=\{onAdd\}/);
+  assert.match(bank, /<ScrollView horizontal keyboardShouldPersistTaps="handled"[\s\S]*?contentContainerStyle=\{styles\.choices\}/);
+  assert.match(bank, /choices: \{ flexDirection: 'row', alignItems: 'center'/);
+  assert.doesNotMatch(bank, /flexWrap:/);
+  assert.match(bank, /choiceTouch: \{ minHeight: accountFormTokens\.touchSize/);
+  assert.match(nav, /tabBarItemStyle: styles\.item/);
+  assert.match(nav, /numberOfLines=\{1\}\s*adjustsFontSizeToFit minimumFontScale=\{bottomNavigation\.labelMinimumFontScale\}/);
+  assert.match(nav, /label: \{ includeFontPadding: false, width: '100%', textAlign: 'center', flexShrink: 1 \}/);
+});
+
+test('compact day grid, side-by-side month and year, and controlled swipe reuse guarded month movement', () => {
+  const grid = read('src/features/accounts/date-choice-grid.tsx');
+  const calendar = read('src/features/accounts/calendar-date-choices.tsx');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  const swipe = read('src/features/accounts/use-calendar-month-swipe.ts');
+  assert.match(grid, /minHeight: accountFormTokens\.touchSize, minWidth: accountFormTokens\.touchSize/);
+  assert.match(grid, /flexBasis: accountFormTokens\.date\.dayBasis/);
+  assert.match(calendar, /<View style=\{styles\.navigationRow\}>[\s\S]*?\{navigation\.map/);
+  assert.match(calendar, /navigationRow: \{ flexDirection: 'row'/);
+  assert.match(calendar, /<View \{\.\.\.panHandlers\}>\s*<DateChoiceGrid choices=\{choices\}/);
+  assert.match(swipe, /current\.origin !== start\.origin/);
+  assert.match(swipe, /if \(step !== null\) current\.onStep\(step\)/);
+  assert.doesNotMatch(swipe, /useHapticFeedback|expo-haptics|dispatch\(/);
+  assert.match(controller, /onStep: \(step: CalendarStep\) => moveDatePicker\('month', step\)/);
+  assert.match(controller, /calendarMoveOrigin\.current = \{ \.\.\.origin, \.\.\.target \};\s*tap\(\); dispatch\(\{ type: 'calendar.move', key: origin.key/);
+  assert.match(controller, /origin\.key !== presentedCalendarDatePicker\.key \|\| origin\.year !== presentedCalendarDatePicker\.year \|\| origin\.month !== presentedCalendarDatePicker\.month/);
+});

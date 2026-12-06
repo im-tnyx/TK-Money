@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { accountFormTokens, buttonTokens, selectionRowTokens, settingsRow, typographyTokens } from '../../shared/theme/tokens';
 import { InputField } from '../../shared/ui/input-field';
@@ -32,7 +32,7 @@ export function BankPaymentModes({ canAdd, limitReached, disabled, onAdd, rows }
   return <View style={styles.section}>
     <View style={styles.header}>
       <Text accessibilityRole="header" style={[styles.headerLabel, typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }]}>Linked Payment Modes</Text>
-      <Button label="Add" icon={({ color, size }) => <MaterialSymbol name="add" size={size} color={color} />} accessibilityLabel="Add Payment Mode" variant="outline" size="sm" disabled={!canAdd} onPress={onAdd} />
+      <Button label="Add" icon={({ color, size }) => <MaterialSymbol name="add" size={size} color={color} />} accessibilityLabel="Add Payment Mode" variant="outline" size="xs" disabled={!canAdd} onPress={onAdd} />
     </View>
     {limitReached && <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>Payment mode limit reached.</Text>}
     {rows.length === 0 ? <View style={styles.empty}>
@@ -61,17 +61,18 @@ export function BankModeEditor({ name, disabled, choices, onName }: ModeEditorPr
       value={name} onChangeText={onName} maxLength={BANK_MODE_NAME_MAX_LENGTH}
       placeholder="Nickname only (no credentials)"
       accessibilityHint="Do not enter card numbers, UPI IDs, PINs or credentials." />
-    <View style={styles.choices}>
+    <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.choices}>
       {choices.map(({ kind, label, limit, selected, disabled: choiceDisabled, onSelect }) =>
         <Pressable key={kind} accessibilityRole="radio" accessibilityLabel={label + ', maximum ' + limit}
           accessibilityState={{ checked: selected, disabled: choiceDisabled }} disabled={choiceDisabled}
           onPress={onSelect} style={({ pressed }) => [styles.choiceTouch, (pressed || choiceDisabled) && styles.muted]}>
           <View style={[styles.choicePill, { borderColor: selected ? colors.accent : colors.surfaceBorder }]}>
             <ModeIcon name={kind} color={selected ? colors.accent : colors.textPrimary} />
-            <Text style={[typographyTokens.secondary, fontStyle('400'), { color: selected ? colors.accent : colors.textPrimary }]}>{label}</Text>
+            <Text numberOfLines={1} style={[typographyTokens.secondary, fontStyle('400'), { color: selected ? colors.accent : colors.textPrimary }]}>{label}</Text>
           </View>
         </Pressable>)}
-    </View>
+    </ScrollView>
   </View>;
 }
 
@@ -88,7 +89,7 @@ const styles = StyleSheet.create({
   rowIdentity: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
   rowText: { flex: 1, gap: settingsRow.compactLabelGap },
   editor: { gap: accountFormTokens.sectionGap },
-  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  choices: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   choiceTouch: { minHeight: accountFormTokens.touchSize, justifyContent: 'center' },
   choicePill: { flexDirection: 'row', alignItems: 'center', gap: buttonTokens.contentGap, minHeight: buttonTokens.sizes.sm.visualHeight, borderRadius: buttonTokens.radius, borderWidth: 1, paddingHorizontal: 10, justifyContent: 'center' },
   muted: { opacity: selectionRowTokens.dimOpacity },

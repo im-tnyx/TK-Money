@@ -53,9 +53,11 @@ export function BottomNavigation({ children, screenOptions }: BottomNavigationPr
           tabBarActiveTintColor: colors.accent,
           tabBarInactiveTintColor: colors.textSecondary,
           tabBarLabelPosition: 'below-icon',
+          tabBarItemStyle: styles.item,
           tabBarLabel: ({ focused, color, children: label }) => (
             <Text
               numberOfLines={1}
+              adjustsFontSizeToFit minimumFontScale={bottomNavigation.labelMinimumFontScale}
               maxFontSizeMultiplier={1.1}
               style={[styles.label, focused ? typographyTokens.navigationLabelActive : typographyTokens.navigationLabel, fontStyle(focused ? '300' : '200'), { color }]}
             >
@@ -76,5 +78,6 @@ export function BottomNavigation({ children, screenOptions }: BottomNavigationPr
 
 const styles = StyleSheet.create({
   icon: { width: bottomNavigation.iconSize, height: bottomNavigation.iconSize },
-  label: { includeFontPadding: false },
+  item: { flex: 1, minWidth: 0 },
+  label: { includeFontPadding: false, width: '100%', textAlign: 'center', flexShrink: 1 },
 });

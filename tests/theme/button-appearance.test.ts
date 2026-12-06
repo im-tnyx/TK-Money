@@ -13,7 +13,9 @@ test('pill radius and Button geometry are governed by physical, semantic and com
   assert.equal(buttonTokens.contentGap, physicalSize.dp8);
   assert.equal(buttonTokens.verticalPadding, physicalSize.dp8);
   assert.equal(buttonTokens.mutedOpacity, 0.65);
+  assert.equal(buttonTokens.compactVerticalPadding, physicalSize.dp2);
   assert.deepEqual(buttonTokens.sizes, {
+    xs: { visualHeight: 28, touchHeight: 44, horizontalPadding: 8, iconSize: 16 },
     sm: { visualHeight: 36, touchHeight: 44, horizontalPadding: 12, iconSize: 16 },
     md: { visualHeight: 40, touchHeight: 44, horizontalPadding: 12, iconSize: 20 },
     lg: { visualHeight: 46, touchHeight: 46, horizontalPadding: 16, iconSize: 24 },
@@ -21,7 +23,7 @@ test('pill radius and Button geometry are governed by physical, semantic and com
 });
 
 test('button metrics preserve minimum tap targets and width is independent of variant', () => {
-  for (const size of ['sm', 'md', 'lg'] as const) {
+  for (const size of ['xs', 'sm', 'md', 'lg'] as const) {
     assert.ok(buttonTokens.sizes[size].touchHeight >= 44);
     assert.ok(buttonTokens.sizes[size].visualHeight <= 46);
     assert.ok(buttonTokens.sizes[size].touchHeight >= buttonTokens.sizes[size].visualHeight);

@@ -5,6 +5,7 @@ import { buttonTokens } from './button';
 export const bottomNavigation = {
   height: size.dp50,
   iconSize: size.dp24,
+  labelMinimumFontScale: 0.75,
 } as const;
 
 export const topBar = {

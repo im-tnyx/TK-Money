@@ -14,7 +14,9 @@ export const buttonTokens = {
     endPadding: layout.screenHorizontalPadding,
     minimumFontScale: 0.75,
   },
+  compactVerticalPadding: size.dp2,
   sizes: {
+    xs: { visualHeight: size.dp28, touchHeight: size.dp44, horizontalPadding: spacing.sm, iconSize: size.dp16 },
     sm: { visualHeight: size.dp36, touchHeight: size.dp44, horizontalPadding: spacing.md, iconSize: size.dp16 },
     md: { visualHeight: size.dp40, touchHeight: size.dp44, horizontalPadding: spacing.md, iconSize: size.dp20 },
     lg: { visualHeight: size.dp46, touchHeight: size.dp46, horizontalPadding: spacing.lg, iconSize: size.dp24 },

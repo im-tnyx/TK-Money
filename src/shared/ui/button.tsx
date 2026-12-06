@@ -46,7 +46,7 @@ export function Button(props: ButtonProps) {
     {props.iconPosition !== 'end' && icon}
     {!props.iconOnly && <Text numberOfLines={toolbar ? 1 : undefined} adjustsFontSizeToFit={toolbar ? true : undefined}
       minimumFontScale={toolbar ? buttonTokens.toolbar.minimumFontScale : undefined}
-      style={[toolbar ? styles.toolbarLabel : styles.label, typographyTokens.button, fontStyle('600'), { color: appearance.foreground }]}>
+      style={[toolbar ? styles.toolbarLabel : styles.label, typographyTokens.button, size === 'xs' && typographyTokens.secondary, fontStyle('600'), { color: appearance.foreground }]}>
       {loading ? props.loadingLabel ?? props.label : props.label}
     </Text>}
     {props.iconPosition === 'end' && icon}
@@ -73,7 +73,7 @@ export function Button(props: ButtonProps) {
     </View> : <View style={[styles.visual, styles.pill, {
       minHeight: metrics.visualHeight,
       paddingHorizontal: circle || variant === 'ghost' ? 0 : metrics.horizontalPadding,
-      paddingVertical: circle ? 0 : buttonTokens.verticalPadding,
+      paddingVertical: circle ? 0 : size === 'xs' ? buttonTokens.compactVerticalPadding : buttonTokens.verticalPadding,
       borderWidth: appearance.outlined ? StyleSheet.hairlineWidth : 0,
       borderColor: appearance.borderColor,
       backgroundColor: appearance.backgroundColor,

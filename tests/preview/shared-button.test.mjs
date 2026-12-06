@@ -17,7 +17,7 @@ test('shared Button owns semantic styling, width, accessible icon content and bl
   assert.match(button, /onPress=\{\(\) => \{ if \(!blocked\) onPress\(\); \}\}/);
   assert.match(button, /resolveButtonAppearance\(colors, isDark, variant, tone\)/);
   assert.match(button, /resolveButtonWidth\(props\.width \?\? 'auto', size\)/);
-  assert.match(button, /typographyTokens\.button, fontStyle\('600'\)/);
+  assert.match(button, /typographyTokens\.button, size === 'xs' && typographyTokens\.secondary, fontStyle\('600'\)/);
   assert.equal((button.match(/<Pressable\b/g) ?? []).length, 1);
   assert.doesNotMatch(button, /useHapticFeedback|useRouter|AsyncStorage|fetch\(/);
 });
@@ -48,7 +48,7 @@ test('all Button variants and widths consume the same tokenized pill radius with
   assert.match(button, /pill: \{ borderRadius: buttonTokens\.radius \}/);
   assert.equal((button.match(/borderRadius:/g) ?? []).length, 1);
   assert.match(button, /gap: buttonTokens\.contentGap/);
-  assert.match(button, /paddingVertical: circle \? 0 : buttonTokens\.verticalPadding/);
+  assert.match(button, /paddingVertical: circle \? 0 : size === 'xs' \? buttonTokens\.compactVerticalPadding : buttonTokens\.verticalPadding/);
   assert.match(button, /opacity: buttonTokens\.mutedOpacity/);
   assert.match(appearance, /Math\.max\(width, buttonTokens\.sizes\[size\]\.touchHeight\)/);
   assert.doesNotMatch(button, /props\.shape|shape\?:|surfaceShape|borderRadius:\s*\d/);
@@ -59,6 +59,7 @@ test('compact standalone visual height is independent of its minimum pressable t
   const button = read('src/shared/ui/button.tsx');
   const tokens = read('src/shared/theme/tokens/components/button.ts');
   const nav = read('src/shared/theme/tokens/components/navigation.ts');
+  assert.match(tokens, /xs: \{ visualHeight: size\.dp28, touchHeight: size\.dp44/);
   assert.match(tokens, /sm: \{ visualHeight: size\.dp36, touchHeight: size\.dp44/);
   assert.match(tokens, /md: \{ visualHeight: size\.dp40, touchHeight: size\.dp44/);
   assert.match(tokens, /lg: \{ visualHeight: size\.dp46, touchHeight: size\.dp46/);

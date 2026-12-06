@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { usePreventRemove, useRouter } from 'expo-router';
 import { Keyboard } from 'react-native';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
@@ -38,6 +38,8 @@ export function useAddAccount() {
   const activeModeEditor = current.bankModes.editor;
   const activeCardDayPicker = current.cardDayPicker;
   const activeCalendarDatePicker = current.calendarDatePicker;
+  const calendarMoveOrigin = useRef<CalendarDatePicker | null>(null);
+  useLayoutEffect(() => { calendarMoveOrigin.current = activeCalendarDatePicker; }, [activeCalendarDatePicker]);
   const activeCurrencyChange = current.currencyChange;
   // Keep the last sheet body visually stable during native dismissal, with all interactions disabled.
   const presentedModeEditor = current.pickerOpen || activeCardDayPicker || activeCalendarDatePicker || activeCurrencyChange ? null : activeModeEditor ?? lastModeEditor;
@@ -56,7 +58,10 @@ export function useAddAccount() {
     Keyboard.dismiss();
     if (activeModeEditor) modeAction({ type: 'cancel', key: activeModeEditor.key });
     else if (activeCardDayPicker) dispatch({ type: 'card.day.close', key: activeCardDayPicker.key });
-    else if (activeCalendarDatePicker) dispatch({ type: 'calendar.close', key: activeCalendarDatePicker.key });
+    else if (activeCalendarDatePicker) {
+      calendarMoveOrigin.current = null;
+      dispatch({ type: 'calendar.close', key: activeCalendarDatePicker.key });
+    }
     else if (activeCurrencyChange) dispatch({ type: 'currency.cancel', key: activeCurrencyChange.key });
     else dismissPicker();
   }
@@ -148,13 +153,25 @@ export function useAddAccount() {
 
   const calendarDateEnabled = available && activeCalendarDatePicker !== null;
   function moveDatePicker(part: CalendarPart, step: CalendarStep) {
-    if (!calendarDateEnabled || !presentedCalendarDatePicker || !moveCalendarMonth(presentedCalendarDatePicker, part, step)) return;
-    tap(); dispatch({ type: 'calendar.move', key: presentedCalendarDatePicker.key, part, step });
+    const origin = calendarMoveOrigin.current;
+    const latest = getSnapshot();
+    if (closing.current || !calendarDateEnabled || !latest.isReady || latest.hasReadError || !origin || !presentedCalendarDatePicker ||
+      origin.key !== presentedCalendarDatePicker.key || origin.year !== presentedCalendarDatePicker.year || origin.month !== presentedCalendarDatePicker.month) return;
+    const target = moveCalendarMonth(origin, part, step);
+    if (!target) return;
+    // Admit one movement from the displayed month, before React commits the next frame.
+    calendarMoveOrigin.current = { ...origin, ...target };
+    tap(); dispatch({ type: 'calendar.move', key: origin.key, part, step });
   }
   const selectedCalendarDate = presentedCalendarDatePicker?.group === 'loan' ? loanDraft?.firstEmiDate
     : presentedCalendarDatePicker?.group === 'investment' ? investmentDraft?.startDate : undefined;
   const calendarPicker = presentedCalendarDatePicker && selectedCalendarDate ? {
     title: presentedCalendarDatePicker.group === 'loan' ? 'First EMI Date' : 'Start Date',
+    swipe: {
+      enabled: calendarDateEnabled,
+      origin: presentedCalendarDatePicker.key + ':' + presentedCalendarDatePicker.year + ':' + presentedCalendarDatePicker.month,
+      onStep: (step: CalendarStep) => moveDatePicker('month', step),
+    },
     navigation: (['month', 'year'] as const).map((part) => ({
       part,
       label: part === 'month' ? CALENDAR_MONTHS[presentedCalendarDatePicker.month - 1]! : String(presentedCalendarDatePicker.year).padStart(4, '0'),
@@ -170,7 +187,11 @@ export function useAddAccount() {
         day, label: String(day).padStart(2, '0'), accessibilityLabel: formatCalendarDate(date),
         selected: selectedCalendarDate === date, disabled: !calendarDateEnabled,
         onSelect: () => {
-          if (!calendarDateEnabled) return;
+          const origin = calendarMoveOrigin.current;
+          const latest = getSnapshot();
+          if (closing.current || !calendarDateEnabled || !latest.isReady || latest.hasReadError || !origin ||
+            origin.key !== presentedCalendarDatePicker.key || origin.year !== presentedCalendarDatePicker.year || origin.month !== presentedCalendarDatePicker.month) return;
+          calendarMoveOrigin.current = null;
           tap(); dispatch({ type: 'calendar.select', key: presentedCalendarDatePicker.key, value: date });
         },
       };
