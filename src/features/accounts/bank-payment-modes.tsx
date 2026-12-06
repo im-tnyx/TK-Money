@@ -15,7 +15,7 @@ type ModeEditorProps = NonNullable<ViewModel['modeEditor']>;
 const paymentModeSymbols = {
   upi: 'qr_code_2', internetBanking: 'public', debitCard: 'credit_card', cheque: 'checkbook',
 } as const satisfies Record<BankModeKind, LightMaterialSymbolName>;
-// Compact visual labels; the full catalog name remains in accessibility and saved rows.
+// Compact editor labels; the full catalog name remains in accessibility and draft metadata.
 const compactModeLabels = { debitCard: 'Debit Card', upi: 'UPI', cheque: 'Cheque', internetBanking: 'Net Banking' } as const satisfies Record<BankModeKind, string>;
 const actionSymbols = { link: 'add_link', edit: 'edit', remove: 'delete' } as const satisfies Record<'link' | 'edit' | 'remove', LightMaterialSymbolName>;
 
@@ -45,10 +45,8 @@ export function BankPaymentModes({ canAdd, limitReached, disabled, onAdd, rows }
       <View key={id} style={styles.row}>
         <View accessible accessibilityLabel={name + ', ' + label} style={styles.rowIdentity}>
           <ModeIcon name={kind} color={colors.textPrimary} />
-          <View style={styles.rowText}>
-            <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{name}</Text>
-            <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>{label}</Text>
-          </View>
+          <Text numberOfLines={1} ellipsizeMode="tail"
+            style={[styles.rowText, typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{name}</Text>
         </View>
         <RowAction icon="edit" label={'Edit ' + name} disabled={disabled} onPress={onEdit} />
         <RowAction icon="remove" label={'Remove ' + name} disabled={disabled} onPress={onRemove} />
@@ -87,8 +85,8 @@ const styles = StyleSheet.create({
   headerLabel: { flex: 1 },
   empty: { paddingVertical: 24, alignItems: 'center', gap: 8 },
   row: { minHeight: settingsRow.minHeight, flexDirection: 'row', alignItems: 'center' },
-  rowIdentity: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
-  rowText: { flex: 1, gap: settingsRow.compactLabelGap },
+  rowIdentity: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
+  rowText: { flex: 1, minWidth: 0 },
   editor: { gap: accountFormTokens.paymentMode.editorGap },
   choices: { flexDirection: 'row', alignItems: 'stretch', gap: accountFormTokens.paymentMode.choiceGap },
   choiceTouch: { minHeight: accountFormTokens.touchSize, minWidth: accountFormTokens.touchSize, flexBasis: 0, flexShrink: 1, justifyContent: 'center' },

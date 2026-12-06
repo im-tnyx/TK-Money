@@ -302,3 +302,17 @@ test('payment choices keep icons only on added rows and compact text-only pills 
   assert.match(tokens, /choiceFlex: \{ debitCard: 1\.25, upi: 0\.75, cheque: 1, internetBanking: 1\.4 \}/);
   assert.doesNotMatch(bank, /ScrollView|flexWrap:/);
 });
+
+test('added payment modes show only their icon and nickname on one line, preserving type accessibility', () => {
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const list = bank.slice(bank.indexOf('export function BankPaymentModes'), bank.indexOf('export function BankModeEditor'));
+  assert.ok(list.length > 0);
+  assert.match(list, /accessibilityLabel=\{name \+ ', ' \+ label\}/);
+  assert.match(list, /<ModeIcon name=\{kind\} color=\{colors\.textPrimary\} \/>/);
+  assert.match(list, /<Text numberOfLines=\{1\} ellipsizeMode="tail"\s*style=\{\[styles\.rowText, typographyTokens\.body, fontStyle\('400'\), \{ color: colors\.textPrimary \}\]\}>\{name\}<\/Text>/);
+  assert.doesNotMatch(list, />\{label\}<\/Text>/);
+  assert.match(bank, /rowIdentity: \{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center'/);
+  assert.match(bank, /rowText: \{ flex: 1, minWidth: 0 \}/);
+  assert.match(list, /<RowAction icon="edit" label=\{'Edit ' \+ name\} disabled=\{disabled\} onPress=\{onEdit\}/);
+  assert.match(list, /<RowAction icon="remove" label=\{'Remove ' \+ name\} disabled=\{disabled\} onPress=\{onRemove\}/);
+});
