@@ -203,7 +203,8 @@ test('monetary origin key reaches all form compositions and dispatch reads live 
 
 test('Account disclosure chevrons track only their own active picker or expanded details', () => {
   const root = 'src/features/accounts/';
-  const chevron = read(root + 'account-disclosure-chevron.tsx');
+  const chevron = read('src/shared/ui/disclosure-indicator.tsx');
+  assert.match(read(root + 'account-disclosure-chevron.tsx'), /DisclosureIndicator as AccountDisclosureChevron/);
   const view = read(root + 'add-account-screen.tsx');
   const card = read(root + 'credit-card-fields.tsx');
   const calendar = read(root + 'calendar-date-choices.tsx');
@@ -212,7 +213,7 @@ test('Account disclosure chevrons track only their own active picker or expanded
   const controller = read(root + 'use-add-account.ts');
 
   assert.match(chevron, /d=\{expanded \? 'M4 7 L10 13 L16 7' : I18nManager\.isRTL \? 'M13 4 L7 10 L13 16' : 'M7 4 L13 10 L7 16'\}/);
-  assert.match(chevron, /accessible=\{false\} width=\{16\} height=\{16\}/);
+  assert.match(chevron, /accessible=\{false\} width=\{size\} height=\{size\}/);
   assert.match(view, /accessibilityState=\{\{ expanded: pickerOpen \}\}/);
   assert.match(view, /<AccountDisclosureChevron expanded=\{pickerOpen\} \/>/);
   assert.match(controller, /pickerOpen: current\.pickerOpen/);

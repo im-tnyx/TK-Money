@@ -9,3 +9,4 @@ export { bottomNavigation, topBar } from './tokens/components/navigation';
 export { settingsRow, selectionRowTokens, swipeAction } from './tokens/components/settings';
 export { typographyTokens } from './tokens/typography/roles';
 export { accountFormTokens, currencySelectorTokens } from './tokens/components/account-form';
+export { disclosureTokens } from './tokens/components/settings';

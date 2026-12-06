@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { typographyTokens } from '../../shared/theme/tokens';
+import { accountFormTokens, selectionRowTokens, typographyTokens } from '../../shared/theme/tokens';
+import { DateChoiceGrid } from './date-choice-grid';
 import { AccountDisclosureChevron } from './account-disclosure-chevron';
 import { accountReferenceField, AccountMoneyField, AccountNameField } from './account-form-fields';
 import type { useAddAccount } from './use-add-account';
@@ -53,28 +54,18 @@ export function CreditCardFields({ name, availableLimit, creditLimit, currencySy
 }
 
 export function CardDayChoices({ choices }: DayPicker) {
-  const { colors, fontStyle } = useAppTheme();
-  return <View style={styles.days}>
-    {choices.map(({ day, label, selected, disabled, onSelect }) =>
-      <Pressable key={day} accessibilityRole="radio" accessibilityLabel={'Day ' + label}
-        accessibilityState={{ checked: selected, disabled }} disabled={disabled} onPress={onSelect}
-        style={({ pressed }) => [styles.day, { borderColor: selected ? colors.accent : colors.surfaceBorder }, (pressed || disabled) && styles.muted]}>
-        <Text style={[typographyTokens.financialAmount, fontStyle('600'), { color: selected ? colors.accent : colors.textPrimary }]}>{label}</Text>
-      </Pressable>)}
-  </View>;
+  return <DateChoiceGrid choices={choices} />;
 }
 
 const styles = StyleSheet.create({
-  referenceDate: { gap: 2 },
+  referenceDate: { gap: accountFormTokens.reference.fieldGap },
   referenceLabel: { marginStart: accountReferenceField.labelInset },
-  referenceDateRow: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: accountReferenceField.columnGap },
-  referenceDateValue: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 },
+  referenceDateRow: { minHeight: accountFormTokens.rowMinHeight, flexDirection: 'row', alignItems: 'center', gap: accountReferenceField.columnGap },
+  referenceDateValue: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: accountFormTokens.rowGap },
   referenceDay: { fontSize: accountReferenceField.daySize, fontWeight: '600' },
-  from: { gap: 0 },
-  paymentValue: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  row: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  from: { gap: accountFormTokens.fieldGap },
+  paymentValue: { minHeight: accountFormTokens.rowMinHeight, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.rowGap },
+  row: { minHeight: accountFormTokens.rowMinHeight, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.rowGap },
   rowLabel: { flex: 1, flexShrink: 1 },
-  days: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 8 },
-  day: { minHeight: 44, minWidth: 44, flexBasis: '17%', flexGrow: 1, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  muted: { opacity: 0.6 },
+  muted: { opacity: selectionRowTokens.dimOpacity },
 });

@@ -38,7 +38,7 @@ export function InputField({
     style={[
       styles[variant], inputTokens.padding[padding], grow && styles.grow,
       numeric ? typographyTokens.financialAmount : typographyTokens.body,
-      fontStyle('400'), { color: colors.textPrimary },
+      numeric ? financialFontStyle('400') : fontStyle('400'), { color: colors.textPrimary },
       variant !== 'plain' && { borderColor: colors.surfaceBorder },
       textRole === 'display-name' && [inputTokens.displayName, fontStyle('600')],
       textRole === 'display-amount' && [inputTokens.displayAmount, financialFontStyle('400')],

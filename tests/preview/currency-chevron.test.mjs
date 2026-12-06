@@ -9,7 +9,7 @@ test('Currency dropdown chevrons point down only for the expanded row', () => {
   const row = readFileSync(path.join(process.cwd(), 'src/shared/ui/selection-row.tsx'), 'utf8');
   const settings = read('currency-display-settings.tsx');
   const controller = read('use-currency-settings.ts');
-  assert.match(row, /rotate: dropdown && expanded \? '135deg' : I18nManager\.isRTL \? '225deg' : '45deg'/);
+  assert.match(row, /<DisclosureIndicator expanded=\{dropdown && expanded === true\} compact/);
   assert.match(row, /accessibilityState=\{\{ disabled, expanded, checked \}\}/);
   assert.match(settings, /expanded=\{active === key\} dropdown/);
   assert.match(controller, /active: activeSheet\?\.kind \?\? null/);

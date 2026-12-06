@@ -26,3 +26,16 @@ test('flat Credit Card, filled sheet actions and Bank action primitives', () => 
   assert.match(bank, /label="Apply"[^\n]*variant="filled"/);
   assert.match(custom, /variant="filled" tone=\{deleting/);
 });
+
+test('date grid, disclosure and form geometry use shared owners', () => {
+  const credit = read('src/features/accounts/credit-card-fields.tsx');
+  const calendar = read('src/features/accounts/calendar-date-choices.tsx');
+  const row = read('src/shared/ui/selection-row.tsx');
+  const grid = read('src/features/accounts/date-choice-grid.tsx');
+  const input = read('src/shared/ui/input-field.tsx');
+  assert.match(credit, /<DateChoiceGrid choices=\{choices\}/);
+  assert.match(calendar, /<DateChoiceGrid choices=\{choices\}/);
+  assert.match(row, /<DisclosureIndicator expanded=\{dropdown && expanded === true\}/);
+  assert.match(grid, /minHeight: accountFormTokens\.touchSize/);
+  assert.match(input, /numeric \? financialFontStyle\('400'\) : fontStyle\('400'\)/);
+});

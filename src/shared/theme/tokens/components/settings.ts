@@ -22,5 +22,7 @@ export const selectionRowTokens = {
   pressedOpacity: opacity.opacity75,
 } as const;
 
+export const disclosureTokens = { size: size.dp16, compactSize: size.dp12, stroke: size.dp2 } as const;
+
 /** Compact destructive reveal action; the full row slot is the touch target. */
 export const swipeAction = { circleSize: size.dp36, labelGap: size.dp2, labelLineHeight: lineHeight.sp14, cardGap: spacing.sm } as const;

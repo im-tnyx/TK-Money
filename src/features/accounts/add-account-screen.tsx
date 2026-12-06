@@ -2,7 +2,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AccountDisclosureChevron } from './account-disclosure-chevron';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { layout, typographyTokens } from '../../shared/theme/tokens';
+import { accountFormTokens, layout, typographyTokens } from '../../shared/theme/tokens';
 import { TopBar } from '../../shared/ui/top-bar';
 import { AccountSetupSheet } from './account-group-picker';
 import { BankPaymentModes } from './bank-payment-modes';
@@ -57,9 +57,9 @@ export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEdi
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { flexGrow: 1, paddingHorizontal: layout.screenHorizontalPadding, paddingVertical: 16, gap: 12 },
-  group: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  groupValue: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
+  content: { flexGrow: 1, paddingHorizontal: layout.screenHorizontalPadding, paddingVertical: accountFormTokens.verticalPadding, gap: accountFormTokens.sectionGap },
+  group: { minHeight: accountFormTokens.rowMinHeight, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: accountFormTokens.sectionGap },
+  groupValue: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: accountFormTokens.rowGap },
   groupLabel: { flexShrink: 1, textAlign: 'right' },
-  retry: { minHeight: 44, justifyContent: 'center' },
+  retry: { minHeight: accountFormTokens.touchSize, justifyContent: 'center' },
 });

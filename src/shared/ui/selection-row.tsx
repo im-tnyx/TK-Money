@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { DisclosureIndicator } from './disclosure-indicator';
 import { useAppTheme } from '../theme/theme-provider';
 import { layout, selectionRowTokens, settingsRow, typographyTokens } from '../theme/tokens';
 
@@ -49,8 +50,7 @@ export function SelectionRow({
     {valueLeading}
     {value !== undefined && <Text style={[styles.value, fontStyle('400'), { color: colors.textSecondary }]}>{value}</Text>}
     {trailing}
-    {onPress && showChevron && <View accessible={false} style={[styles.chevron, { borderColor: colors.textSecondary,
-      transform: [{ rotate: dropdown && expanded ? '135deg' : I18nManager.isRTL ? '225deg' : '45deg' }] }]} />}
+    {onPress && showChevron && <DisclosureIndicator expanded={dropdown && expanded === true} compact />}
   </>;
 
   return <>
@@ -77,7 +77,6 @@ const styles = StyleSheet.create({
   value: { flexShrink: 1, ...typographyTokens.secondary },
   symbol: { ...typographyTokens.financialAmount, minWidth: selectionRowTokens.symbolWidth, textAlign: 'center' },
   separator: { height: StyleSheet.hairlineWidth, marginHorizontal: layout.cardHorizontalPadding },
-  chevron: { width: selectionRowTokens.chevronSize, height: selectionRowTokens.chevronSize, borderTopWidth: selectionRowTokens.chevronStroke, borderRightWidth: selectionRowTokens.chevronStroke },
   dim: { opacity: selectionRowTokens.dimOpacity },
   pressed: { opacity: selectionRowTokens.pressedOpacity },
 });

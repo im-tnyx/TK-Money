@@ -9,14 +9,14 @@ test('SelectionRow owns shared geometry, optional slots, disclosure and accessib
   assert.equal((row.match(/<Pressable\b/g) ?? []).length, 1);
   assert.match(row, /\{leading\}[\s\S]*?\{valueLeading\}[\s\S]*?\{trailing\}/);
   assert.match(row, /onPress && showChevron/);
-  assert.match(row, /rotate: dropdown && expanded \? '135deg' : I18nManager\.isRTL \? '225deg' : '45deg'/);
+  assert.match(row, /<DisclosureIndicator expanded=\{dropdown && expanded === true\} compact/);
   assert.match(row, /accessibilityState=\{\{ disabled, expanded, checked \}\} disabled=\{disabled\} onPress=\{onPress\}/);
   assert.match(row, /accessibilityActions=\{onDelete && !disabled/);
   assert.match(row, /event\.nativeEvent\.actionName === 'delete'\) onDelete\(\)/);
   assert.match(row, /feedback === 'subtle' \? pressed && styles\.pressed : \(pressed \|\| disabled\) && styles\.dim/);
   assert.match(row, /resolvedSurfaceStyle === 'glass' \? colors\.surfaceLiquidBorder : colors\.surfaceBorder/);
-  assert.match(row, /width: selectionRowTokens\.chevronSize, height: selectionRowTokens\.chevronSize/);
-  assert.match(row, /borderTopWidth: selectionRowTokens\.chevronStroke/);
+  assert.match(read('src/shared/ui/disclosure-indicator.tsx'), /disclosureTokens\.compactSize/);
+  assert.match(read('src/shared/ui/disclosure-indicator.tsx'), /strokeWidth=\{disclosureTokens\.stroke\}/);
   assert.doesNotMatch(row, /useRouter|useHapticFeedback|AsyncStorage|useState\(|useEffect\(/);
 });
 

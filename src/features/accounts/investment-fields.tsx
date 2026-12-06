@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { typographyTokens } from '../../shared/theme/tokens';
+import { accountFormTokens, typographyTokens } from '../../shared/theme/tokens';
 import { InputField } from '../../shared/ui/input-field';
 import { AccountMoneyField, AccountNameField } from './account-form-fields';
 import { CalendarDateField } from './calendar-date-choices';
@@ -29,6 +29,6 @@ export function InvestmentFields({ name, amount, startDate, dateExpanded, dateDi
 }
 
 const styles = StyleSheet.create({
-  field: { gap: 0 },
-  row: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  field: { gap: accountFormTokens.fieldGap },
+  row: { minHeight: accountFormTokens.rowMinHeight, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.rowGap },
 });

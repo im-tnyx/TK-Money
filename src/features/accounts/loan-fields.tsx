@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AccountDisclosureChevron } from './account-disclosure-chevron';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { typographyTokens } from '../../shared/theme/tokens';
+import { accountFormTokens, selectionRowTokens, typographyTokens } from '../../shared/theme/tokens';
 import { InputField } from '../../shared/ui/input-field';
 import { AccountMoneyField, AccountNameField } from './account-form-fields';
 import { CalendarDateField } from './calendar-date-choices';
@@ -38,8 +38,8 @@ export function LoanFields({ name, principal, emiAmount, fees, interestRate, fir
 }
 
 const styles = StyleSheet.create({
-  row: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  row: { minHeight: accountFormTokens.rowMinHeight, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.rowGap },
   label: { flex: 1, flexShrink: 1 },
-  field: { gap: 0 },
-  muted: { opacity: 0.6 },
+  field: { gap: accountFormTokens.fieldGap },
+  muted: { opacity: selectionRowTokens.dimOpacity },
 });
