@@ -192,18 +192,45 @@ test('packed controller executes its full import graph and disarms under real Li
     // replaces it in the packed graph with an isolated synthetic workspace.
     const program = buildActivePreviewProgram(path =>
       readFileSync(new URL(path, root), 'utf8').replaceAll('/workspaces/TK-Money', project));
-    const result = spawnSync(process.execPath, ['--input-type=module', '-', 'disarm', 'fixture-preview', '42'], {
-      input: program, cwd: project, env: { HOME: home, PATH: process.env.PATH, CODESPACES: 'true',
-        CODESPACE_NAME: 'fixture-preview' }, encoding: 'utf8', timeout: 15000, maxBuffer: 4 * 1024 * 1024,
-    });
+    const context = { HOME: home, PATH: process.env.PATH, CODESPACES: 'true',
+      CODESPACE_NAME: 'fixture-preview' };
+    const execute = (name, id, env, input = program) =>
+      spawnSync(process.execPath, ['--input-type=module', '-', 'disarm', name, id], {
+        input, cwd: project, env, encoding: 'utf8', timeout: 15000, maxBuffer: 4 * 1024 * 1024,
+      });
+    const assertDenied = (result, code) => {
+      assert.equal(result.status, 1, code);
+      assert.equal(result.stdout, '');
+      assert.equal(result.stderr.trim(), 'ACTIVE_CONTROL_FAILED: ' + code);
+      assert.equal(existsSync(join(home, '.cache', 'tk-money-expo-preview')), false);
+    };
+    const without = key => {
+      const env = { ...context };
+      delete env[key];
+      return env;
+    };
+    for (const [name, id, env, code] of [
+      ['fixture-preview', '42', without('CODESPACES'), 'ACTIVE_CODESPACES_ENV_DENIED'],
+      ['fixture-preview', '42', { ...context, CODESPACES: 'false' }, 'ACTIVE_CODESPACES_ENV_DENIED'],
+      ['fixture-preview', '42', without('CODESPACE_NAME'), 'ACTIVE_CODESPACE_NAME_MISSING'],
+      ['fixture-preview', '42', { ...context, CODESPACE_NAME: 'untrusted-fixture-value' }, 'ACTIVE_CODESPACE_NAME_MISMATCH'],
+      ['different-preview', '42', context, 'ACTIVE_CODESPACE_NAME_MISMATCH'],
+      ['invalid/name', '42', context, 'ACTIVE_CODESPACE_NAME_DENIED'],
+      ['automatic-orbit-jjxwq55wqr5gcj7gj', '42',
+        { ...context, CODESPACE_NAME: 'automatic-orbit-jjxwq55wqr5gcj7gj' }, 'ACTIVE_CODESPACE_NAME_DENIED'],
+      ['fixture-preview', '0', context, 'ACTIVE_CODESPACE_ID_DENIED'],
+      ['fixture-preview', '9007199254740992', context, 'ACTIVE_CODESPACE_ID_DENIED'],
+    ]) {
+      assertDenied(execute(name, id, env), code);
+    }
+    const alias = join(dir, 'alias');
+    symlinkSync(project, alias, 'dir');
+    const aliasedProgram = buildActivePreviewProgram(path =>
+      readFileSync(new URL(path, root), 'utf8').replaceAll('/workspaces/TK-Money', alias));
+    assertDenied(execute('fixture-preview', '42', context, aliasedProgram), 'ACTIVE_WORKSPACE_DENIED');
+    const result = execute('fixture-preview', '42', context);
     assert.equal(result.status, 0, 'trusted packed controller failed to load/disarm');
     assert.match(result.stdout, /ACTIVE_SESSION_DISARMED/);
-    const bad = spawnSync(process.execPath, ['--input-type=module', '-', 'disarm', 'different-preview', '42'], {
-      input: program, cwd: project, env: { HOME: home, PATH: process.env.PATH, CODESPACES: 'true',
-        CODESPACE_NAME: 'fixture-preview' }, encoding: 'utf8', timeout: 15000, maxBuffer: 4 * 1024 * 1024,
-    });
-    assert.equal(bad.status, 1);
-    assert.doesNotMatch(bad.stdout, /ACTIVE_SESSION_DISARMED/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

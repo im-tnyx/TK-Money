@@ -233,9 +233,18 @@ export function prepareSource(session, selected, runGit = git) {
 }
 
 function assertContext(name, id) {
-  if (process.platform !== 'linux' || process.env.CODESPACES !== 'true' ||
-      process.env.CODESPACE_NAME !== name || !validName(name) || !positive(id) ||
-      realpathSync(ROOT) !== ROOT) deny('ACTIVE_CODESPACE_CONTEXT_DENIED');
+  // Preserve all fail-closed predicates on disarm, activation and refresh.
+  // Emit fixed codes only; never print arguments, paths or environment values.
+  if (process.platform !== 'linux') deny('ACTIVE_PLATFORM_DENIED');
+  if (!validName(name)) deny('ACTIVE_CODESPACE_NAME_DENIED');
+  if (!positive(id)) deny('ACTIVE_CODESPACE_ID_DENIED');
+  if (process.env.CODESPACES !== 'true') deny('ACTIVE_CODESPACES_ENV_DENIED');
+  if (!process.env.CODESPACE_NAME) deny('ACTIVE_CODESPACE_NAME_MISSING');
+  if (process.env.CODESPACE_NAME !== name) deny('ACTIVE_CODESPACE_NAME_MISMATCH');
+  let realRoot;
+  try { realRoot = realpathSync(ROOT); }
+  catch { deny('ACTIVE_WORKSPACE_DENIED'); }
+  if (realRoot !== ROOT) deny('ACTIVE_WORKSPACE_DENIED');
 }
 
 function bootIdentity() {

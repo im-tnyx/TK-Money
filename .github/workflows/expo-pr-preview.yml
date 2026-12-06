@@ -47,6 +47,10 @@ jobs:
       github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' && github.run_attempt == '1' &&
       contains(fromJSON('["publish_update","publish_draft_update","build_preview"]'), inputs.operation)
     uses: ./.github/workflows/eas-preview.yml
+    # Pass only the named secret; the called publisher binds the protected
+    # main-only Environment. Never inherit all caller secrets.
+    secrets:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     permissions:
       contents: read
       pull-requests: read
