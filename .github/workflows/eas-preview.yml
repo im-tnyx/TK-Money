@@ -2,6 +2,10 @@ name: Tanik EAS publication worker
 
 on:
   workflow_call:
+    secrets:
+      EXPO_TOKEN:
+        description: Named secret resolved by the protected publication Environment
+        required: true
     inputs:
       pr_number:
         description: Open owner PR number (source-only, no label required)
@@ -233,7 +237,10 @@ jobs:
           DRAFT_RUNTIME_FINGERPRINTS: ${{ needs.prepare.outputs.ota_runtimes }}
         run: |
           set -euo pipefail
-          [[ -n "$EXPO_TOKEN" ]]
+          if [[ -z "${EXPO_TOKEN:-}" ]]; then
+            echo "::error title=EAS_EXPO_TOKEN_MISSING::EXPO_TOKEN is unavailable to the protected publisher. Check the named reusable-workflow secret and existing Environment; no EAS command was invoked."
+            exit 1
+          fi
           eas="$EAS_CLI_ROOT/node_modules/.bin/eas"
           selector="$GITHUB_WORKSPACE/.github/scripts/eas/select-eas-preview.mjs"
           helper="$GITHUB_WORKSPACE/.github/scripts/eas/draft-eas-update.mjs"
