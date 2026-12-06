@@ -73,12 +73,17 @@ export function buildLoginCommand(args) {
   // Preserve the trusted stdin stream on fd 3 and give login startup /dev/null.
   // This prevents ordinary startup reads from consuming program bytes. It is
   // not protection from malicious same-UID startup code, which could read fd 3.
-  // Clear optional nested-shell startup hooks; ordinary login profiles still run.
-  // Abort before Node if even one variable cannot be removed (e.g. readonly).
-  // This is not a substitute for trusted login startup provenance.
-  const body = 'builtin unset GH_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN PR_READ_TOKEN CODESPACES_TOKEN EXPO_TOKEN NODE_OPTIONS NODE_PATH LD_PRELOAD LD_LIBRARY_PATH || exit 1; ' +
+  // Clear inherited hooks, non-local credentials and loader/Node injection
+  // variables before launching even /usr/bin/env and the nested login Bash.
+  // The outer SSH shell has already started, and login profiles may execute
+  // or reintroduce variables. Clear the same fixed set again before Node.
+  // Fail closed at either boundary, including readonly variables. This is
+  // defense in depth, not a substitute for trusted startup provenance.
+  // Keep the provider-local GITHUB_TOKEN for the existing controller.
+  const restricted = 'BASH_ENV ENV GH_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN PR_READ_TOKEN CODESPACES_TOKEN EXPO_TOKEN NODE_OPTIONS NODE_PATH LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT';
+  const body = 'builtin unset ' + restricted + ' || exit 1; ' +
     'exec node --input-type=module - "$@" <&3 3<&-';
-  return "exec /usr/bin/env -u BASH_ENV -u ENV /bin/bash --login -c '" +
+  return "command unset " + restricted + " || exit 1; exec /usr/bin/env -u BASH_ENV -u ENV /bin/bash --login -c '" +
     body + "' tk-money-login " + args.join(' ') + ' 3<&0 </dev/null';
 }
 

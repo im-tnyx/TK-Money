@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { REPORT_KEYS, REPORT_PREFIX } from '../../.github/scripts/codespaces/ssh-context-probe.mjs';
@@ -66,9 +68,10 @@ test('exact runner dispatch and full tuple are validated before transport', asyn
 
 test('remote command contains only fixed login program and validated words, never injected identity', () => {
   const command = buildLoginCommand(args);
-  assert.ok(command.startsWith("exec /usr/bin/env -u BASH_ENV -u ENV /bin/bash --login -c '"));
-  assert.ok(command.includes('builtin unset GH_TOKEN'));
-  assert.ok(command.includes('LD_LIBRARY_PATH || exit 1; exec node --input-type=module - "$@" <&3 3<&-'));
+  assert.ok(command.startsWith('command unset BASH_ENV ENV GH_TOKEN '));
+  assert.ok(command.includes("LD_LIBRARY_PATH LD_AUDIT || exit 1; exec /usr/bin/env -u BASH_ENV -u ENV /bin/bash --login -c '"));
+  assert.ok(command.includes('builtin unset BASH_ENV ENV GH_TOKEN'));
+  assert.ok(command.includes('LD_LIBRARY_PATH LD_AUDIT || exit 1; exec node --input-type=module - "$@" <&3 3<&-'));
   assert.ok(command.endsWith('tk-money-login ' + args.join(' ') + ' 3<&0 </dev/null'));
   assert.doesNotMatch(command, /CODESPACE_NAME=|GITHUB_TOKEN=|synthetic-management|synthetic-pr-read/);
   for (const invalid of [[], [';command'], ['disarm', name, '01'],
@@ -174,6 +177,44 @@ test('real Linux login command delivers Node stdin and arguments without other c
   assert.ok(result.stdout.split(/\r?\n/u).includes(ACK(c)));
 });
 
+test('real Linux clears inherited loader variables before launching the nested login shell', { skip: process.platform !== 'linux' }, () => {
+  // Set synthetic missing library paths only after the outer Bash has started.
+  // The loader must never try to load these paths in env, Bash or Node.
+  const dir = mkdtempSync(join(tmpdir(), 'tk-money-loader-fixture-'));
+  try {
+    const missing = join(dir, 'missing.so');
+    const source = 'console.log(JSON.stringify({ retained: process.env.GITHUB_TOKEN === "fixture-local", removed: ["LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "BASH_ENV", "ENV", "NODE_OPTIONS"].every(key => !process.env[key]) }));';
+    const result = spawnSync('/bin/bash', ['--noprofile', '--norc', '-c',
+      'export LD_PRELOAD="$1" LD_AUDIT="$1" LD_LIBRARY_PATH="$2"; ' +
+        buildLoginCommand(['disarm', name, id]), 'fixture', missing, dir], {
+      input: appendCompletion(source, c), encoding: 'utf8', timeout: 15000,
+      maxBuffer: 65536, env: { HOME: process.env.HOME, PATH: process.env.PATH,
+        LANG: 'C', GITHUB_TOKEN: 'fixture-local' },
+    });
+    assert.equal(result.error, undefined);
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr.includes(missing), false);
+    assert.ok(result.stdout.split(/\r?\n/u).includes(JSON.stringify({ retained: true, removed: true })));
+    assert.ok(result.stdout.split(/\r?\n/u).includes(ACK(c)));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('real outer Bash fails closed before login when inherited variables are readonly', { skip: process.platform !== 'linux' }, () => {
+  const command = buildLoginCommand(['disarm', name, id]);
+  const input = appendCompletion('console.log("UNEXPECTED_NODE_EXECUTION");', c);
+  for (const key of ['BASH_ENV', 'ENV', 'NODE_OPTIONS', 'GH_TOKEN', 'LD_PRELOAD', 'LD_AUDIT']) {
+    const result = spawnSync('/bin/bash', ['--noprofile', '--norc', '-c',
+      'export ' + key + '=synthetic-fixture; readonly ' + key + '; ' + command], {
+      input, encoding: 'utf8', timeout: 15000, maxBuffer: 65536,
+      env: { HOME: process.env.HOME, PATH: process.env.PATH, LANG: 'C' },
+    });
+    assert.equal(result.error, undefined);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /readonly variable/);
+    assert.doesNotMatch(result.stdout, /UNEXPECTED_NODE_EXECUTION|ACTIVE_LOGIN_COMPLETION/);
+  }
+});
+
 test('real Bash fails closed before Node when sanitization cannot unset a readonly variable', { skip: process.platform !== 'linux' }, () => {
   // Extract the actual generated body. A deterministic synthetic readonly
   // startup variable models the failure without executing user profiles.
@@ -181,7 +222,7 @@ test('real Bash fails closed before Node when sanitization cannot unset a readon
   const body = /--login -c '([^']+)' tk-money-login /.exec(command)?.[1];
   assert.ok(body);
   const input = appendCompletion('console.log("UNEXPECTED_NODE_EXECUTION");', c);
-  for (const key of ['NODE_OPTIONS', 'GH_TOKEN', 'LD_LIBRARY_PATH']) {
+  for (const key of ['BASH_ENV', 'ENV', 'NODE_OPTIONS', 'GH_TOKEN', 'LD_LIBRARY_PATH', 'LD_AUDIT']) {
     const result = spawnSync('/bin/bash', ['--noprofile', '--norc', '-c',
       'exec 3<&0; readonly ' + key + '; ' + body, 'tk-money-login', 'disarm', name, id], {
       input, encoding: 'utf8', timeout: 15000, maxBuffer: 65536,
