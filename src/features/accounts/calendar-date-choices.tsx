@@ -2,23 +2,22 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { typographyTokens } from '../../shared/theme/tokens';
+import { AccountDisclosureChevron } from './account-disclosure-chevron';
 import type { useAddAccount } from './use-add-account';
 
-type CalendarDateFieldProps = { label: string; value: string; disabled: boolean; onOpen: () => void };
+type CalendarDateFieldProps = { label: string; value: string; expanded: boolean; disabled: boolean; onOpen: () => void };
 
-export function CalendarDateField({ label, value, disabled, onOpen }: CalendarDateFieldProps) {
+export function CalendarDateField({ label, value, expanded, disabled, onOpen }: CalendarDateFieldProps) {
   const { colors, fontStyle } = useAppTheme();
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: value }}
-    accessibilityState={{ disabled }} disabled={disabled} onPress={onOpen}
+    accessibilityState={{ expanded, disabled }} disabled={disabled} onPress={onOpen}
     style={({ pressed }) => [styles.fieldRow, (pressed || disabled) && styles.muted]}>
     <Svg accessible={false} width={20} height={20} viewBox="0 0 24 24">
       <Path d="M3 5 H21 V21 H3 Z M7 3 V7 M17 3 V7 M3 10 H21" fill="none" stroke={colors.textSecondary} strokeWidth={1.7} strokeLinejoin="round" />
     </Svg>
     <Text style={[styles.fieldLabel, typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{label}</Text>
     <Text style={[styles.fieldValue, typographyTokens.secondary, fontStyle('600'), { color: colors.textPrimary }]}>{value}</Text>
-    <Svg accessible={false} width={16} height={16} viewBox="0 0 20 20">
-      <Path d="M4 7 L10 13 L16 7" fill="none" stroke={colors.textSecondary} strokeWidth={2} />
-    </Svg>
+    <AccountDisclosureChevron expanded={expanded} />
   </Pressable>;
 }
 

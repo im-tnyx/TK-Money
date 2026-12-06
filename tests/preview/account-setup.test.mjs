@@ -167,3 +167,32 @@ test('All raw monetary callbacks carry the originating currency, and the amount 
   }
   assert.match(controller, /type: 'investment.amount', currency: investmentDraft\.currency, value/);
 });
+
+test('Account disclosure chevrons track only their own active picker or expanded details', () => {
+  const root = 'src/features/accounts/';
+  const chevron = read(root + 'account-disclosure-chevron.tsx');
+  const view = read(root + 'add-account-screen.tsx');
+  const card = read(root + 'credit-card-fields.tsx');
+  const calendar = read(root + 'calendar-date-choices.tsx');
+  const loan = read(root + 'loan-fields.tsx');
+  const investment = read(root + 'investment-fields.tsx');
+  const controller = read(root + 'use-add-account.ts');
+
+  assert.match(chevron, /d=\{expanded \? 'M4 7 L10 13 L16 7' : I18nManager\.isRTL \? 'M13 4 L7 10 L13 16' : 'M7 4 L13 10 L7 16'\}/);
+  assert.match(chevron, /accessible=\{false\} width=\{16\} height=\{16\}/);
+  assert.match(view, /accessibilityState=\{\{ expanded: pickerOpen \}\}/);
+  assert.match(view, /<AccountDisclosureChevron expanded=\{pickerOpen\} \/>/);
+  assert.match(controller, /pickerOpen: current\.pickerOpen/);
+  assert.match(controller, /expanded: activeCardDayPicker\?\.field === field/);
+  assert.match(card, /accessibilityState=\{\{ expanded, disabled: dayDisabled \}\}/);
+  assert.match(card, /<AccountDisclosureChevron expanded=\{expanded\} \/>/);
+  assert.match(controller, /dateExpanded: activeCalendarDatePicker\?\.group === 'loan'/);
+  assert.match(controller, /dateExpanded: activeCalendarDatePicker\?\.group === 'investment'/);
+  assert.match(calendar, /accessibilityState=\{\{ expanded, disabled \}\}/);
+  assert.match(calendar, /<AccountDisclosureChevron expanded=\{expanded\} \/>/);
+  assert.match(loan, /<CalendarDateField label="First EMI Date" value=\{firstEmiDate\} expanded=\{dateExpanded\} disabled=\{dateDisabled\}/);
+  assert.match(investment, /<CalendarDateField label="Start Date" value=\{startDate\} expanded=\{dateExpanded\} disabled=\{dateDisabled\}/);
+  assert.match(loan, /<AccountDisclosureChevron expanded=\{moreDetailsOpen\} \/>/);
+  assert.doesNotMatch([view, calendar, loan].join('\n'), /M4 7 L10 13 L16 7|M4 13 L10 7 L16 13/);
+  assert.doesNotMatch(controller, /(?:dateExpanded|expanded): (?:sheetVisible|presentedCalendarDatePicker|presentedCardDayPicker)/);
+});

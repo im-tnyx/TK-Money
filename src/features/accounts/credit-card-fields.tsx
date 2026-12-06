@@ -3,6 +3,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { layout, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
+import { AccountDisclosureChevron } from './account-disclosure-chevron';
 import { accountReferenceField, AccountMoneyField, AccountNameField } from './account-form-fields';
 import type { useAddAccount } from './use-add-account';
 
@@ -18,9 +19,9 @@ export function CreditCardFields({ name, availableLimit, creditLimit, currencySy
       <AccountNameField label="Name" referenceLayout value={name} disabled={disabled} onChange={onName} />
       <AccountMoneyField label="Current Available Limit" referenceLayout value={availableLimit} onChange={onAvailableLimit} {...currency} />
       <AccountMoneyField label="Total Credit Limit" referenceLayout value={creditLimit} onChange={onCreditLimit} {...currency} currencyChoices={currencyChoices} />
-      {days.map(({ field, label, value, disabled: dayDisabled, onOpen }) =>
+      {days.map(({ field, label, value, expanded, disabled: dayDisabled, onOpen }) =>
         <Pressable key={field} accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: value + ' of every month' }}
-          accessibilityState={{ disabled: dayDisabled }} disabled={dayDisabled} onPress={onOpen}
+          accessibilityState={{ expanded, disabled: dayDisabled }} disabled={dayDisabled} onPress={onOpen}
           style={({ pressed }) => [styles.referenceDate, (pressed || dayDisabled) && styles.muted]}>
           <Text style={[styles.referenceLabel, typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>{label}</Text>
           <View style={styles.referenceDateRow}>
@@ -32,6 +33,7 @@ export function CreditCardFields({ name, availableLimit, creditLimit, currencySy
               <Text style={[typographyTokens.financialAmount, styles.referenceDay, financialFontStyle('600'), { color: colors.textPrimary }]}>{value}</Text>
               <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>of every month</Text>
             </View>
+            <AccountDisclosureChevron expanded={expanded} />
           </View>
         </Pressable>)}
     </View>

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft PR #29 open; custom display-label CI passed at a1631aa; Credit Card reference restoration validation pending |
+| Status | Draft PR #29 open; Credit Card reference CI passed at 97089bc; disclosure and visible Save correction validation pending |
 | Active Task | [Account setup foundation](tasks/2026-12-06-account-setup-foundation.md) |
-| Next action | Validate the restored Credit Card form against the supplied screenshot and regression-check all other Account Setup and Account Groups previews on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI, integrated review and device visual checks; no financial account management, financial persistence or merge authorization. |
+| Next action | Validate the right/down disclosure indicators, visible disabled Save and restored Credit Card form against the supplied screenshot; regression-check all other Account Setup and Account Groups previews on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI, integrated review and device visual checks; no financial account management, financial persistence or merge authorization. |
 
 ## Currency delivery reconciliation
 

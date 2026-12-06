@@ -28,6 +28,8 @@ export function TopBar({ title, onBack, backIcon = 'back', backAccessibilityLabe
   const { tap } = useHapticFeedback();
   const isIconAction = rightAction?.icon === 'add' || rightAction?.icon === 'delete' || rightAction?.icon === 'save';
   const hasTextAction = rightAction !== undefined && !isIconAction;
+  // Keep the preview Save affordance readable even when financial saving is unavailable.
+  const disabledSave = rightAction?.icon === 'save' && rightAction.disabled === true;
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']}>
@@ -75,9 +77,10 @@ export function TopBar({ title, onBack, backIcon = 'back', backAccessibilityLabe
               accessibilityRole="button"
               accessibilityLabel={rightAction.accessibilityLabel ?? rightAction.label}
               accessibilityState={{ disabled: rightAction.disabled ?? false }}
+              accessibilityHint={disabledSave ? 'Saving is not available yet' : undefined}
               disabled={rightAction.disabled}
-              onPress={() => { tap(); rightAction.onPress(); }}
-              style={({ pressed }) => [isIconAction ? styles.backButton : styles.rightButton, (pressed || rightAction.disabled) && styles.pressed]}
+              onPress={() => { if (rightAction.disabled) return; tap(); rightAction.onPress(); }}
+              style={({ pressed }) => [isIconAction ? styles.backButton : styles.rightButton, (pressed || (rightAction.disabled && !disabledSave)) && styles.pressed]}
             >
               {isIconAction ? (
                 <View style={[styles.iconCircle, { borderColor: colors.backButtonBorder }]}>
@@ -87,7 +90,7 @@ export function TopBar({ title, onBack, backIcon = 'back', backAccessibilityLabe
                       d={rightAction.icon === 'delete'
                         ? 'M3 5 H17 M8 5 V2 H12 V5 M5 5 L6 18 H14 L15 5 M8.5 8 V15 M11.5 8 V15'
                         : rightAction.icon === 'save' ? 'M3 10 L8 15 L17 5' : 'M10 2 L10 18 M2 10 L18 10'}
-                      fill="none" stroke={rightAction.icon === 'delete' ? colors.destructive : colors.textPrimary} strokeWidth={2} strokeLinecap="square" />
+                      fill="none" stroke={rightAction.icon === 'delete' ? colors.destructive : disabledSave ? colors.textSecondary : colors.textPrimary} strokeWidth={2} strokeLinecap="square" />
                   </Svg>
                 </View>
               ) : (

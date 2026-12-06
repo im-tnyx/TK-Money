@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { AccountDisclosureChevron } from './account-disclosure-chevron';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { typographyTokens } from '../../shared/theme/tokens';
 import { AccountMoneyField, AccountNameField } from './account-form-fields';
@@ -8,20 +8,18 @@ import type { useAddAccount } from './use-add-account';
 
 type LoanForm = NonNullable<ReturnType<typeof useAddAccount>['loanForm']>;
 
-export function LoanFields({ name, principal, emiAmount, fees, interestRate, firstEmiDate, moreDetailsOpen, currencySymbol, currencyCode, currencyChoices, disabled, onName, onPrincipal, onEmiAmount, onFees, onInterestRate, onOpenDate, onToggleDetails }: LoanForm) {
+export function LoanFields({ name, principal, emiAmount, fees, interestRate, firstEmiDate, dateExpanded, dateDisabled, moreDetailsOpen, currencySymbol, currencyCode, currencyChoices, disabled, onName, onPrincipal, onEmiAmount, onFees, onInterestRate, onOpenDate, onToggleDetails }: LoanForm) {
   const { colors, fontStyle } = useAppTheme();
   const currency = { currencySymbol, currencyCode, disabled };
   return <>
     <AccountNameField label="Loan Name" value={name} disabled={disabled} onChange={onName} />
     <AccountMoneyField label="Loan Amount" value={principal} onChange={onPrincipal} {...currency} currencyChoices={currencyChoices} />
     <AccountMoneyField label="EMI Amount (Optional)" value={emiAmount} onChange={onEmiAmount} {...currency} />
-    <CalendarDateField label="First EMI Date" value={firstEmiDate} disabled={disabled} onOpen={onOpenDate} />
+    <CalendarDateField label="First EMI Date" value={firstEmiDate} expanded={dateExpanded} disabled={dateDisabled} onOpen={onOpenDate} />
     <Pressable accessibilityRole="button" accessibilityLabel="More Details" accessibilityState={{ expanded: moreDetailsOpen, disabled }}
       disabled={disabled} onPress={onToggleDetails} style={({ pressed }) => [styles.row, (pressed || disabled) && styles.muted]}>
       <Text style={[styles.label, typographyTokens.body, fontStyle('600'), { color: colors.textPrimary }]}>More Details</Text>
-      <Svg accessible={false} width={16} height={16} viewBox="0 0 20 20">
-        <Path d={moreDetailsOpen ? 'M4 13 L10 7 L16 13' : 'M4 7 L10 13 L16 7'} fill="none" stroke={colors.textSecondary} strokeWidth={2} />
-      </Svg>
+      <AccountDisclosureChevron expanded={moreDetailsOpen} />
     </Pressable>
     {moreDetailsOpen && <>
       <AccountMoneyField label="Processing Fees (Optional)" value={fees} onChange={onFees} {...currency} />

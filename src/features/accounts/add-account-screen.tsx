@@ -1,6 +1,6 @@
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import { AccountDisclosureChevron } from './account-disclosure-chevron';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { layout, typographyTokens } from '../../shared/theme/tokens';
 import { TopBar } from '../../shared/ui/top-bar';
@@ -35,9 +35,7 @@ export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEdi
             <Text style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>Group</Text>
             <View style={styles.groupValue}>
               <Text style={[styles.groupLabel, typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{groupLabel}</Text>
-              <Svg accessible={false} width={16} height={16} viewBox="0 0 20 20">
-                <Path d="M4 7 L10 13 L16 7" fill="none" stroke={colors.textSecondary} strokeWidth={2} />
-              </Svg>
+              <AccountDisclosureChevron expanded={pickerOpen} />
             </View>
           </Pressable>
           {status && <Text accessibilityLiveRegion="polite" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>{status}</Text>}

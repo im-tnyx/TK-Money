@@ -8,13 +8,13 @@ import type { useAddAccount } from './use-add-account';
 
 type InvestmentForm = NonNullable<ReturnType<typeof useAddAccount>['investmentForm']>;
 
-export function InvestmentFields({ name, amount, startDate, tenure, currencySymbol, currencyCode, currencyChoices, disabled, onName, onAmount, onTenure, onOpenDate }: InvestmentForm) {
+export function InvestmentFields({ name, amount, startDate, dateExpanded, dateDisabled, tenure, currencySymbol, currencyCode, currencyChoices, disabled, onName, onAmount, onTenure, onOpenDate }: InvestmentForm) {
   const { colors, fontStyle } = useAppTheme();
   return <>
     <AccountNameField label="Account Name" value={name} disabled={disabled} onChange={onName} />
     <AccountMoneyField label="Amount" value={amount} disabled={disabled} onChange={onAmount}
       currencySymbol={currencySymbol} currencyCode={currencyCode} currencyChoices={currencyChoices} />
-    <CalendarDateField label="Start Date" value={startDate} disabled={disabled} onOpen={onOpenDate} />
+    <CalendarDateField label="Start Date" value={startDate} expanded={dateExpanded} disabled={dateDisabled} onOpen={onOpenDate} />
     <View style={styles.field}>
       <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>Tenure (Optional)</Text>
       <View style={styles.row}>

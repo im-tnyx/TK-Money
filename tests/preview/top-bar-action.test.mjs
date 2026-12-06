@@ -35,9 +35,28 @@ test('Saved Sub Currency detail uses the shared circular delete icon instead of 
 
 test('Only the delete icon uses the semantic destructive foreground in the shared TopBar', () => {
   const bar = readFileSync(path.join(process.cwd(), 'src/shared/ui/top-bar.tsx'), 'utf8');
-  assert.match(bar, /stroke=\{rightAction\.icon === 'delete' \? colors\.destructive : colors\.textPrimary\}/);
+  assert.match(bar, /stroke=\{rightAction\.icon === 'delete' \? colors\.destructive : disabledSave \? colors\.textSecondary : colors\.textPrimary\}/);
   assert.equal((bar.match(/colors\.destructive/g) ?? []).length, 1);
   assert.match(bar, /stroke=\{colors\.textPrimary\}/);
   assert.match(bar, /styles\.iconCircle, \{ borderColor: colors\.backButtonBorder \}/);
   assert.match(bar, /styles\.actionLabel, \{ color: colors\.accent \}/);
+});
+
+test('Add Account keeps the disabled circular Save check visible without enabling saving or feedback', () => {
+  const read = (file) => readFileSync(path.join(process.cwd(), file), 'utf8');
+  const bar = read('src/shared/ui/top-bar.tsx');
+  const screen = read('src/features/accounts/add-account-screen.tsx');
+  const controller = read('src/features/accounts/use-add-account.ts');
+
+  assert.match(controller, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: true, onPress: \(\) => \{\} \}/);
+  assert.match(screen, /<TopBar title="Add Account"[^\n]*rightAction=\{saveAction\}/);
+  assert.match(bar, /const disabledSave = rightAction\?\.icon === 'save' && rightAction\.disabled === true/);
+  assert.match(bar, /\{rightAction && \(\s*<Pressable/);
+  assert.match(bar, /accessibilityState=\{\{ disabled: rightAction\.disabled \?\? false \}\}/);
+  assert.match(bar, /accessibilityHint=\{disabledSave \? 'Saving is not available yet' : undefined\}/);
+  assert.match(bar, /disabled=\{rightAction\.disabled\}/);
+  assert.match(bar, /onPress=\{\(\) => \{ if \(rightAction\.disabled\) return; tap\(\); rightAction\.onPress\(\); \}\}/);
+  assert.match(bar, /\(pressed \|\| \(rightAction\.disabled && !disabledSave\)\) && styles\.pressed/);
+  assert.match(bar, /rightAction\.icon === 'save' \? 'M3 10 L8 15 L17 5'/);
+  assert.match(bar, /stroke=\{rightAction\.icon === 'delete' \? colors\.destructive : disabledSave \? colors\.textSecondary : colors\.textPrimary\}/);
 });
