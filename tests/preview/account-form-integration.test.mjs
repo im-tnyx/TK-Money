@@ -89,7 +89,7 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
   const toolbar = read('src/shared/ui/top-bar.tsx');
   const button = read('src/shared/theme/tokens/components/button.ts');
   assert.match(icons, /save: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M800-663\.08v438\.46/);
-  for (const name of ['calendar_month', 'payments', 'text_fields_alt', 'qr_code_2']) {
+  for (const name of ['calendar_month', 'payments', 'text_fields_alt', 'qr_code_2', 'public', 'credit_card', 'add_link']) {
     assert.ok(icons.includes(name + ": {\n    weight: 400, viewBox: '0 -960 960 960',"));
   }
   assert.match(icons, /<Svg accessible=\{false\} width=\{size\} height=\{size\} viewBox=\{symbol\.viewBox\}>/);
@@ -111,4 +111,19 @@ test('Bank UPI mode uses the official QR symbol rather than the custom phone out
   assert.match(bank, /if \(name === 'upi'\) return <MaterialSymbol name="qr_code_2" size=\{accountFormTokens\.leading\.iconSize\} color=\{color\} \/>/);
   assert.match(bank, /<ModeIcon name=\{kind\} color=\{colors\.textPrimary\}/);
   assert.doesNotMatch(bank, /M7 3 H17 V21 H7/);
+});
+
+test('Bank debit card, internet banking and empty link use official SVG symbols without changing the action controls', () => {
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const icons = read('src/shared/ui/material-symbol.tsx');
+  assert.match(icons, /public: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M480-80q-83/);
+  assert.match(icons, /credit_card: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M880-720v480/);
+  assert.match(icons, /add_link: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M680-160v-120/);
+  assert.match(bank, /if \(name === 'internetBanking'\) return <MaterialSymbol name="public" size=\{accountFormTokens\.leading\.iconSize\} color=\{color\} \/>/);
+  assert.match(bank, /if \(name === 'debitCard'\) return <MaterialSymbol name="credit_card" size=\{accountFormTokens\.leading\.iconSize\} color=\{color\} \/>/);
+  assert.match(bank, /if \(name === 'link'\) return <MaterialSymbol name="add_link" size=\{size\} color=\{color\} \/>/);
+  assert.match(bank, /<ModeIcon name="link" size=\{48\} color=\{colors\.textSecondary\}/);
+  assert.doesNotMatch(bank, /M3 5 H21 V19 H3 Z|M3 10 L12 3 L21 10 Z|M10 7 H7 A5 5/);
+  assert.match(bank, /<ModeIcon name=\{kind\} color=\{colors\.textPrimary\}/);
+  assert.match(bank, /<Button iconOnly icon=\{\(\{ color, size \}\) => <ModeIcon name=\{icon\}/);
 });

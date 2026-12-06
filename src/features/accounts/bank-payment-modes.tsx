@@ -12,17 +12,17 @@ type ViewModel = ReturnType<typeof useAddAccount>;
 type ModeListProps = NonNullable<ViewModel['bankModes']>;
 type ModeEditorProps = NonNullable<ViewModel['modeEditor']>;
 
-const iconPaths: Record<Exclude<BankModeKind, 'upi'> | 'link' | 'edit' | 'remove', string> = {
-  debitCard: 'M3 5 H21 V19 H3 Z M3 10 H21 M6 15 H11',
+const iconPaths: Record<Exclude<BankModeKind, 'upi' | 'debitCard' | 'internetBanking'> | 'edit' | 'remove', string> = {
   cheque: 'M3 6 H21 V18 H3 Z M6 10 H18 M6 14 H12 M15 14 H18',
-  internetBanking: 'M3 10 L12 3 L21 10 Z M5 11 V19 M10 11 V19 M14 11 V19 M19 11 V19 M3 21 H21',
-  link: 'M10 7 H7 A5 5 0 0 0 7 17 H10 M14 7 H17 A5 5 0 0 1 17 17 H14 M8 12 H16',
   edit: 'M4 16 L3 21 L8 20 L21 7 L17 3 Z M14 6 L18 10',
   remove: 'M4 6 H20 M9 6 V3 H15 V6 M6 6 L7 21 H17 L18 6 M10 10 V17 M14 10 V17',
 };
 
-function ModeIcon({ name, size = 20, color }: { name: keyof typeof iconPaths | 'upi'; size?: number; color: string }) {
+function ModeIcon({ name, size = 20, color }: { name: BankModeKind | 'link' | 'edit' | 'remove'; size?: number; color: string }) {
   if (name === 'upi') return <MaterialSymbol name="qr_code_2" size={accountFormTokens.leading.iconSize} color={color} />;
+  if (name === 'internetBanking') return <MaterialSymbol name="public" size={accountFormTokens.leading.iconSize} color={color} />;
+  if (name === 'debitCard') return <MaterialSymbol name="credit_card" size={accountFormTokens.leading.iconSize} color={color} />;
+  if (name === 'link') return <MaterialSymbol name="add_link" size={size} color={color} />;
   return <Svg accessible={false} width={size} height={size} viewBox="0 0 24 24">
     <Path d={iconPaths[name]} fill="none" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
   </Svg>;
