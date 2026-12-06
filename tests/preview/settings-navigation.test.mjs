@@ -63,7 +63,7 @@ test('Sub Currency Add uses the shared circular Back button geometry and SVG ico
   assert.match(bar, /isIconAction \? styles\.backButton : styles\.rightButton/);
   assert.match(bar, /\{isIconAction \? \(\s*<View style=\{\[styles\.iconCircle, \{ borderColor: colors\.backButtonBorder \}\]\}>\s*<SurfaceBackground \/>\s*<Svg accessible=\{false\} width=\{topBar\.backIconSize\} height=\{topBar\.backIconSize\}/);
   assert.match(bar, /width: topBar\.backButtonSize,\s*height: topBar\.backButtonSize,\s*borderRadius: topBar\.backButtonSize \/ 2/);
-  assert.match(bar, /accessibilityState=\{\{ disabled: rightAction\.disabled \?\? false \}\}\s*disabled=\{rightAction\.disabled\}/);
+  assert.match(bar, /accessibilityState=\{\{ disabled: rightAction\.disabled \?\? false \}\}\s*accessibilityHint=\{disabledSave \? 'Saving is not available yet' : undefined\}\s*disabled=\{rightAction\.disabled\}/);
 });
 
 test('Only Sub Currency list cards use compact rows without reducing the shared touch target or gutters', () => {

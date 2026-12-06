@@ -4,6 +4,7 @@ import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { MAX_CUSTOM_GROUP_NAME_LENGTH } from '../../shared/account-groups/custom-account-groups';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSheetHorizontalPadding, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { Button } from '../../shared/ui/button';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import type { useAccountGroups } from './use-account-groups';
 
@@ -30,10 +31,7 @@ export function CustomGroupSheet({ sheet }: { sheet: Sheet }) {
         {glass && <SurfaceBackground variant="sheet" />}
         <View style={styles.header}>
           <Text accessibilityRole="header" style={[styles.title, fontStyle('600'), { color: colors.textPrimary }]}>{sheet.title}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Cancel" accessibilityState={{ disabled }}
-            disabled={disabled} onPress={sheet.onDismiss} style={styles.cancel}>
-            <Text style={[typographyTokens.button, fontStyle('600'), { color: colors.accent }]}>Cancel</Text>
-          </Pressable>
+          <Button label="Cancel" variant="ghost" size="md" width="auto" disabled={disabled} onPress={sheet.onDismiss} />
         </View>
         <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           {deleting ? <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>
@@ -49,13 +47,10 @@ export function CustomGroupSheet({ sheet }: { sheet: Sheet }) {
           </>}
           {sheet.error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
             style={[typographyTokens.secondary, fontStyle('400'), { color: colors.destructive }]}>{sheet.error}</Text>}
-          <Pressable accessibilityRole="button" accessibilityLabel={deleting ? 'Confirm delete custom group' : 'Save custom group'}
-            accessibilityState={{ disabled, busy: sheet.isSaving }} disabled={disabled} onPress={sheet.onSave}
-            style={({ pressed }) => [styles.action, { borderColor: deleting ? colors.destructive : colors.accent }, (pressed || disabled) && styles.muted]}>
-            <Text style={[typographyTokens.button, fontStyle('600'), { color: deleting ? colors.destructive : colors.accent }]}>
-              {sheet.isSaving ? 'Saving…' : deleting ? 'Delete' : 'Save'}
-            </Text>
-          </Pressable>
+          <Button label={deleting ? 'Delete' : 'Save'}
+            accessibilityLabel={deleting ? 'Confirm delete custom group' : 'Save custom group'}
+            variant="outline" tone={deleting ? 'destructive' : 'accent'} size="md" width="full"
+            disabled={disabled} loading={sheet.isSaving} loadingLabel="Saving…" onPress={sheet.onSave} />
         </ScrollView>
       </View>
     </KeyboardAvoidingView>}
@@ -67,9 +62,6 @@ const styles = StyleSheet.create({
   sheet: { maxHeight: '85%', borderTopLeftRadius: surfaceShape.cornerRadius, borderTopRightRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
   header: { minHeight: settingsRow.minHeight, flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
   title: { flex: 1, ...typographyTokens.sheetTitle },
-  cancel: { minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center' },
   content: { gap: 12, paddingBottom: 8 },
   input: { minHeight: 48, borderWidth: StyleSheet.hairlineWidth, borderRadius: surfaceShape.cornerRadius, paddingHorizontal: 12, paddingVertical: 8 },
-  action: { minHeight: 48, borderWidth: StyleSheet.hairlineWidth, borderRadius: surfaceShape.cornerRadius, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  muted: { opacity: 0.65 },
 });

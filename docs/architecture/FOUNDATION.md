@@ -22,6 +22,8 @@ Account Groups at `/(tabs)/more/account-groups` displays the same six built-in t
 
 The Manage Accounts preview is a separate nested More route at `/(tabs)/more/manage-accounts`, not an Add Account editor or financial account list. It reuses SettingsScaffold, the existing navigation gate, shared TopBar and Reduce Motion transition policy; Back returns through the stack with a More hub fallback. The screen states that account management is unavailable and setup is a preview, without claiming a saved-account count or presenting fake records. Actual management, default accounts, edit/delete/reorder, persistence and ledger behavior require a separate approved contract.
 
+Standalone actions use the reusable `Button` in `src/shared/ui/button.tsx` with filled/outline/ghost variants, semantic tones, width, size, icon content and disabled/loading accessibility. Pure appearance and width rules live in `button-appearance.ts`; theme and selected font remain centrally owned. Custom Group sheet is the first consumer (ghost Cancel, full-width outline Save/Delete); controllers retain business logic and Haptic policy. Existing TopBar compact circular and text-pills, radio/selection rows, swipe and backdrop controls are not globally refactored. See [shared action buttons](../../src/shared/theme/README.md#shared-action-buttons).
+
 ## Dumb screen contract
 
 Feature screens are presentation-only. Expo Router route modules compose screens with their feature controller hooks; reusable stateful UI may use a dedicated presentation hook. Apply the following boundary to new and modified features.
