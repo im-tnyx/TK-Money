@@ -49,3 +49,8 @@ Publish task checkpoint before source. Keep Issue #7 open/Blocked; no duplicate 
 
 - Implemented bounded runner and two live controller call-site replacements, reusing the unchanged diagnostic bounded transport/parser and existing active controller. A per-call completion nonce is appended to the original trusted stdin bytes to reject ordinary premature successful exits; it is not a security attestation. Additional direct Linux fixture and mocked transport/authorization/failure tests; no provider runtime claimed. Expected fresh CI and exact candidate SHA recorded on PR.
 - Startup provenance is a blocking review finding, not resolved by this code or test fixtures. No merge or production dispatch; source candidate for independent review. Local repository and direct Project access unavailable.
+
+## P2-01 review remediation (2026-12-06)
+
+- Owner authorized the next remediation following the exact-head review of `e957c4000d2eb89e6d659c1fa93c2119fc7ea8f3`. Within existing allowed paths, replace semicolon-only unset with builtin unset and explicit failure exit; deterministic real Bash fixture marks restricted synthetic variables readonly, runs the actual generated command body and proves no Node execution or completion on failure. Prior positive login fixture remains.
+- P1-01 startup provenance and P1-02 protected workflow gate remain open. Inherited nested executable config (P1-03) and oversized refresh checkpoint (P2-02) are separate approved hardening slice from trusted main, with disjoint source paths and its own brief/PR; do not claim they are fixed by this commit. No merge or production dispatch. Prior 753 tests remain historical; expected 754 at new head, pending fresh CI. Project direct verification PENDING_SYNC.

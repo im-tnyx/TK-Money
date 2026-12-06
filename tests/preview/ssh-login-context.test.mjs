@@ -67,7 +67,8 @@ test('exact runner dispatch and full tuple are validated before transport', asyn
 test('remote command contains only fixed login program and validated words, never injected identity', () => {
   const command = buildLoginCommand(args);
   assert.ok(command.startsWith("exec /usr/bin/env -u BASH_ENV -u ENV /bin/bash --login -c '"));
-  assert.ok(command.includes('exec node --input-type=module - "$@" <&3 3<&-'));
+  assert.ok(command.includes('builtin unset GH_TOKEN'));
+  assert.ok(command.includes('LD_LIBRARY_PATH || exit 1; exec node --input-type=module - "$@" <&3 3<&-'));
   assert.ok(command.endsWith('tk-money-login ' + args.join(' ') + ' 3<&0 </dev/null'));
   assert.doesNotMatch(command, /CODESPACE_NAME=|GITHUB_TOKEN=|synthetic-management|synthetic-pr-read/);
   for (const invalid of [[], [';command'], ['disarm', name, '01'],
@@ -171,6 +172,26 @@ test('real Linux login command delivers Node stdin and arguments without other c
     managementAbsent: true, prAbsent: true, optionsAbsent: true });
   assert.ok(result.stdout.split(/\r?\n/u).includes(line));
   assert.ok(result.stdout.split(/\r?\n/u).includes(ACK(c)));
+});
+
+test('real Bash fails closed before Node when sanitization cannot unset a readonly variable', { skip: process.platform !== 'linux' }, () => {
+  // Extract the actual generated body. A deterministic synthetic readonly
+  // startup variable models the failure without executing user profiles.
+  const command = buildLoginCommand(['disarm', name, id]);
+  const body = /--login -c '([^']+)' tk-money-login /.exec(command)?.[1];
+  assert.ok(body);
+  const input = appendCompletion('console.log("UNEXPECTED_NODE_EXECUTION");', c);
+  for (const key of ['NODE_OPTIONS', 'GH_TOKEN', 'LD_LIBRARY_PATH']) {
+    const result = spawnSync('/bin/bash', ['--noprofile', '--norc', '-c',
+      'exec 3<&0; readonly ' + key + '; ' + body, 'tk-money-login', 'disarm', name, id], {
+      input, encoding: 'utf8', timeout: 15000, maxBuffer: 65536,
+      env: { PATH: process.env.PATH, LANG: 'C', [key]: 'synthetic-fixture' },
+    });
+    assert.equal(result.error, undefined);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /readonly variable/);
+    assert.doesNotMatch(result.stdout, /UNEXPECTED_NODE_EXECUTION|ACTIVE_LOGIN_COMPLETION/);
+  }
 });
 
 test('only live disarm and activation call the login runner after eligibility and served-source gates', () => {

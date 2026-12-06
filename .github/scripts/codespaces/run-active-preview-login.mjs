@@ -74,8 +74,9 @@ export function buildLoginCommand(args) {
   // This prevents ordinary startup reads from consuming program bytes. It is
   // not protection from malicious same-UID startup code, which could read fd 3.
   // Clear optional nested-shell startup hooks; ordinary login profiles still run.
-  // Strip loader/Node injection and other credential variables before Node.
-  const body = 'unset GH_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN PR_READ_TOKEN CODESPACES_TOKEN EXPO_TOKEN NODE_OPTIONS NODE_PATH LD_PRELOAD LD_LIBRARY_PATH; ' +
+  // Abort before Node if even one variable cannot be removed (e.g. readonly).
+  // This is not a substitute for trusted login startup provenance.
+  const body = 'builtin unset GH_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN PR_READ_TOKEN CODESPACES_TOKEN EXPO_TOKEN NODE_OPTIONS NODE_PATH LD_PRELOAD LD_LIBRARY_PATH || exit 1; ' +
     'exec node --input-type=module - "$@" <&3 3<&-';
   return "exec /usr/bin/env -u BASH_ENV -u ENV /bin/bash --login -c '" +
     body + "' tk-money-login " + args.join(' ') + ' 3<&0 </dev/null';
