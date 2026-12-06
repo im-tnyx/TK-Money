@@ -19,6 +19,9 @@ export default function MoreLayout() {
     >
       <Stack.Screen name="index" options={{ title: 'More' }} />
       <Stack.Screen name="settings" options={{ title: 'App settings', gestureEnabled: true, animation: settingsStackAnimation(reduceMotion) }} />
+      <Stack.Screen name="currency-main" options={{ title: 'Main Currency', gestureEnabled: true, animation: settingsStackAnimation(reduceMotion) }} />
+      <Stack.Screen name="currency-sub" options={{ title: 'Sub Currency', gestureEnabled: true, animation: settingsStackAnimation(reduceMotion) }} />
+      <Stack.Screen name="currency-detail" options={{ title: 'Sub Currency Details', gestureEnabled: true, animation: settingsStackAnimation(reduceMotion) }} />
     </Stack>
   );
 }

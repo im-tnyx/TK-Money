@@ -18,6 +18,8 @@ export const palette = {
   steelTint: 'rgba(22, 41, 56, 0.04)',
   steelCardTint: 'rgba(22, 41, 56, 0.12)',
   steelOutline: '#53687A',
+  redStrong: '#C62828',
+  redBright: '#FF5C5C',
 } as const;
 
 export const accentPalette = {
@@ -38,7 +40,7 @@ export const accentPalette = {
     dark: { accent: '#85DCD7' },
   },
   red: {
-    light: { accent: '#C62828' },
-    dark: { accent: '#FF5C5C' },
+    light: { accent: palette.redStrong },
+    dark: { accent: palette.redBright },
   },
 } as const;

@@ -1,21 +1,26 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import { BlurTargetView } from 'expo-blur';
-import { Animated, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { bottomNavigation, layout, topBar } from '../../shared/theme/tokens';
-import { TopBar } from '../../shared/ui/top-bar';
+import { TopBar, type TopBarAction } from '../../shared/ui/top-bar';
 import { useSettingsScaffold } from './use-settings-scaffold';
 
-export function SettingsScaffold({ title, onBack, overlay, children }: PropsWithChildren<{
+export function SettingsScaffold({ title, onBack, overlay, rightAction, elasticPullCaptureDistance, onContentTouchStart, onScrollBeginDrag, children }: PropsWithChildren<{
   title: string;
   onBack?: () => void;
   overlay?: ReactNode;
+  rightAction?: TopBarAction;
+  /** Optional Android-only drag threshold for tap-heavy screens. */
+  elasticPullCaptureDistance?: number;
+  onContentTouchStart?: (event: GestureResponderEvent) => void;
+  onScrollBeginDrag?: () => void;
 }>) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const { glass, reduceMotion, pullOffset, pullResponder, backdropRef, nativeTarget, onScroll } = useSettingsScaffold();
+  const { glass, reduceMotion, pullOffset, pullResponder, backdropRef, nativeTarget, onScroll } = useSettingsScaffold(elasticPullCaptureDistance);
   const ScrollBackdrop = nativeTarget ? BlurTargetView : View;
 
   return (
@@ -27,11 +32,13 @@ export function SettingsScaffold({ title, onBack, overlay, children }: PropsWith
         <ScrollView
           overScrollMode="never"
           onScroll={onScroll}
+          onScrollBeginDrag={onScrollBeginDrag}
           scrollEventThrottle={16}
           contentContainerStyle={styles.scrollContent}
         >
           <Animated.View
             {...pullResponder.panHandlers}
+            onTouchStart={onContentTouchStart}
             style={[
               styles.content,
               { transform: [{ translateY: reduceMotion ? 0 : pullOffset }] },
@@ -45,7 +52,7 @@ export function SettingsScaffold({ title, onBack, overlay, children }: PropsWith
           </Animated.View>
         </ScrollView>
       </ScrollBackdrop>
-      <View style={styles.topBar}><TopBar title={title} onBack={onBack} /></View>
+      <View style={styles.topBar}><TopBar title={title} onBack={onBack} rightAction={rightAction} /></View>
       {overlay}
     </SafeAreaView>
   );
