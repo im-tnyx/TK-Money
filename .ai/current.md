@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft PR #29 open; six-group CI passed at 21ad51a; integrated-review correction CI pending |
+| Status | Draft PR #29 open; monetary-origin correction CI passed at 97b72bf; Manage Accounts preview validation pending |
 | Active Task | [Account setup foundation](tasks/2026-12-06-account-setup-foundation.md) |
-| Next action | Validate the monetary-origin correction and all six account setup previews on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI and device checks; Manage Accounts remains a separately proposed scope; no financial persistence or merge authorization. |
+| Next action | Validate Manage Accounts navigation and all six account setup previews on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI, final review and device checks; no actual account management, financial persistence or merge authorization. |
 
 ## Currency delivery reconciliation
 

@@ -53,3 +53,24 @@ test('the shared gate rejects different currency routes until focus returns', ()
   assert.deepEqual(opened, ['currency-main', 'currency-sub', 'USD-detail']);
   assert.equal(taps, 3);
 });
+
+test('Manage Accounts shares the More navigation gate with existing settings and resets after focus', () => {
+  const gate = createSettingsNavigationGate();
+  const opened: string[] = [];
+  let taps = 0;
+  const open = (route: string) => gate.open(() => opened.push(route), () => { taps++; });
+
+  assert.equal(open('manage-accounts'), true);
+  assert.equal(open('manage-accounts'), false);
+  assert.equal(open('currency-main'), false);
+  assert.equal(open('settings'), false);
+  assert.deepEqual(opened, ['manage-accounts']);
+  assert.equal(taps, 1);
+
+  gate.reset();
+  assert.equal(open('currency-main'), true);
+  gate.reset();
+  assert.equal(open('manage-accounts'), true);
+  assert.deepEqual(opened, ['manage-accounts', 'currency-main', 'manage-accounts']);
+  assert.equal(taps, 3);
+});

@@ -15,7 +15,7 @@ function routeKeys(directory, root = directory) {
   });
 }
 
-test('Expo Router keeps App and Currency settings inside the More tab Stack', () => {
+test('Expo Router keeps Manage Accounts, App and Currency settings inside the More tab Stack', () => {
   const keys = routeKeys(path.join(process.cwd(), 'src/app'));
   const context = () => ({ default: () => null });
   context.keys = () => keys;
@@ -27,17 +27,19 @@ test('Expo Router keeps App and Currency settings inside the More tab Stack', ()
   assert.deepEqual(tabs.children.map((route) => route.route).sort(), ['account', 'more', 'stats', 'transactions']);
   const more = tabs.children.find((route) => route.route === 'more');
   assert.equal(more.type, 'layout');
-  assert.deepEqual(more.children.map((route) => route.route).sort(), ['currency-detail', 'currency-main', 'currency-sub', 'index', 'settings']);
+  assert.deepEqual(more.children.map((route) => route.route).sort(), ['currency-detail', 'currency-main', 'currency-sub', 'index', 'manage-accounts', 'settings']);
 });
 
-test('More shows Currency and Settings headings in order, with App settings below Settings', () => {
+test('More shows Accounts, Currency and Settings headings in order, with existing rows preserved', () => {
   const source = readFileSync(path.join(process.cwd(), 'src/features/settings/more-screen.tsx'), 'utf8');
+  const accountsHeading = source.indexOf('<CurrencyHeading>Accounts</CurrencyHeading>');
+  const manageAccounts = source.indexOf('accessibilityLabel="Manage Accounts"');
   const currencyHeading = source.indexOf('<CurrencyHeading>Currency</CurrencyHeading>');
   const main = source.indexOf('label="Main Currency"');
   const sub = source.indexOf('label="Sub Currency"');
   const settings = source.indexOf('accessibilityLabel="App settings"');
   const settingsHeading = source.indexOf('<CurrencyHeading>Settings</CurrencyHeading>');
-  assert.ok(currencyHeading >= 0 && currencyHeading < main && main < sub && sub < settingsHeading && settingsHeading < settings);
+  assert.ok(accountsHeading >= 0 && accountsHeading < manageAccounts && manageAccounts < currencyHeading && currencyHeading < main && main < sub && sub < settingsHeading && settingsHeading < settings);
 });
 
 test('Sub Currency renders its list heading and card only when saved Sub Currencies exist', () => {
@@ -94,4 +96,27 @@ test('More and Currency rows consume named settings layout tokens; TopBar consum
   assert.match(sheet, /minHeight: settingsRow\.minHeight/);
   assert.match(sheet, /paddingVertical: settingsRow\.selectionPaddingVertical/);
   assert.match(bar, /sideWithAction: \{ width: topBar\.textActionSideWidth \}/);
+});
+
+test('Manage Accounts opens through the shared More gate and stays a navigation-only preview', () => {
+  const read = (file) => readFileSync(path.join(process.cwd(), file), 'utf8');
+  const more = read('src/features/settings/more-screen.tsx');
+  const controller = read('src/features/settings/use-more-screen.ts');
+  const layout = read('src/app/(tabs)/more/_layout.tsx');
+  const route = read('src/app/(tabs)/more/manage-accounts.tsx');
+  const view = read('src/features/accounts/manage-accounts-screen.tsx');
+  const back = read('src/features/accounts/use-manage-accounts.ts');
+
+  assert.match(more, /accessibilityLabel="Manage Accounts"[\s\S]*?onPress=\{onOpenManageAccounts\}/);
+  assert.match(more, /<MaterialTabIcon name="account_balance_wallet"/);
+  assert.match(controller, /onOpenManageAccounts: \(\) => \{ navigationGate\.current\.open\(\(\) => router\.push\('\/\(tabs\)\/more\/manage-accounts'\), tap\)/);
+  assert.match(layout, /<Stack.Screen name="manage-accounts" options=\{\{ title: 'Manage Accounts', gestureEnabled: true, animation: settingsStackAnimation\(reduceMotion\) \}\}/);
+  assert.match(route, /<ManageAccountsScreen \{\.\.\.useManageAccounts\(\)\} \/>/);
+  assert.match(view, /<SettingsScaffold title="Manage Accounts" onBack=\{onBack\}>/);
+  assert.match(view, /Account management is not available yet/);
+  assert.match(view, /Account setup is currently a preview/);
+  assert.doesNotMatch(view, /rightAction=|<Pressable|<TextInput|<FlatList|onDelete|onSave|onEdit|Default Cash/);
+  assert.match(back, /backGate\.current\.open/);
+  assert.match(back, /if \(router\.canGoBack\(\)\) router\.back\(\);\s*else router\.replace\('\/\(tabs\)\/more'\);/);
+  assert.doesNotMatch([view, back].join('\n'), /AsyncStorage|expo-sqlite|fetch\(|currencyPreferenceStore/);
 });
