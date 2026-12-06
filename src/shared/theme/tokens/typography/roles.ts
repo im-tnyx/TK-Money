@@ -9,6 +9,9 @@ export const typographyTokens = {
   },
   // The first two roles are ready for future finance views; they do not format money.
   displayBalance: { fontSize: fontSize.sp32, fontWeight: fontWeight.w700, fontVariant: ['tabular-nums'] as TextStyle['fontVariant'] },
+  // Currency glyphs remain text and can auto-fit multi-character units in their fixed slots.
+  currencySymbol: { fontSize: fontSize.sp24, fontWeight: fontWeight.w600 },
+  accountCurrencySymbol: { fontSize: fontSize.sp32, fontWeight: fontWeight.w600 },
   financialAmount: { fontSize: fontSize.sp16, fontWeight: fontWeight.w600, fontVariant: ['tabular-nums'] as TextStyle['fontVariant'] },
   screenTitle: (platform: 'ios' | 'android') => ({ fontSize: platform === 'ios' ? fontSize.sp17 : fontSize.sp20, fontWeight: platform === 'ios' ? fontWeight.w600 : fontWeight.w500 }),
   sheetTitle: { fontSize: fontSize.sp18, fontWeight: fontWeight.w600 },

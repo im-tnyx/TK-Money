@@ -212,8 +212,8 @@ test('Account disclosure chevrons track only their own active picker or expanded
   const investment = read(root + 'investment-fields.tsx');
   const controller = read(root + 'use-add-account.ts');
 
-  assert.match(chevron, /d=\{expanded \? 'M4 7 L10 13 L16 7' : I18nManager\.isRTL \? 'M13 4 L7 10 L13 16' : 'M7 4 L13 10 L7 16'\}/);
-  assert.match(chevron, /accessible=\{false\} width=\{size\} height=\{size\}/);
+  assert.match(chevron, /<MaterialSymbol name=\{expanded \? 'keyboard_arrow_down' : I18nManager\.isRTL \? 'chevron_left' : 'chevron_right'\} size=\{size\}/);
+  assert.match(read('src/shared/ui/material-symbol.tsx'), /<Svg accessible=\{false\} width=\{size\} height=\{size\}/);
   assert.match(view, /accessibilityState=\{\{ expanded: pickerOpen \}\}/);
   assert.match(view, /<AccountDisclosureChevron expanded=\{pickerOpen\} \/>/);
   assert.match(controller, /pickerOpen: current\.pickerOpen/);

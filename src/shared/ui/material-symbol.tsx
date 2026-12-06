@@ -3,7 +3,7 @@ import Svg, { Path } from 'react-native-svg';
 
 // Google Material Symbols Outlined, FILL=0, GRAD=0, optical size 24.
 // All glyphs are original 24px SVG paths from Google's pinned repository.
-// Light actions, Bank Payment Mode and navigation glyphs use wght 200; Account form glyphs use wght 400.
+// Light actions, Bank Payment Mode and navigation glyphs use wght 200; Account form and selection glyphs use wght 400.
 // Source revisions and verification limitations: ../assets/material-symbols/README.md.
 const symbols = {
   save: {
@@ -54,9 +54,64 @@ const symbols = {
     weight: 200, viewBox: '0 -960 960 960',
     d: 'M260-380h331.54l40-40H260v40Zm0-160h200v-40H260v40ZM160-680v400h331.54l-40 40H120v-480h720v131.54h-40V-680H160Zm702.15 198.15q4.23 4.23 4.23 9.47 0 5.23-4.23 9.46l-31.38 31.38-31.54-31.54 31.39-31.38q4.23-4.23 9.46-4.23t9.46 4.23l12.61 12.61ZM532.31-163.08v-31.54l244.46-244.46 31.54 31.54-244.46 244.46h-31.54ZM160-680v400-400Z',
   },
+  chevron_left: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M560-267.69 347.69-480 560-692.31 588.31-664l-184 184 184 184L560-267.69Z',
+  },
+  chevron_right: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'm531.69-480-184-184L376-692.31 588.31-480 376-267.69 347.69-296l184-184Z',
+  },
+  keyboard_arrow_down: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M480-371.69 267.69-584 296-612.31l184 184 184-184L692.31-584 480-371.69Z',
+  },
+  close: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M256-227.69 227.69-256l224-224-224-224L256-732.31l224 224 224-224L732.31-704l-224 224 224 224L704-227.69l-224-224-224 224Z',
+  },
+  add: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M460-460H240v-40h220v-220h40v220h220v40H500v220h-40v-220Z',
+  },
+  percent: {
+    weight: 400, viewBox: '0 -960 960 960',
+    d: 'M300-520q-58 0-99-41t-41-99q0-58 41-99t99-41q58 0 99 41t41 99q0 58-41 99t-99 41Zm0-80q25 0 42.5-17.5T360-660q0-25-17.5-42.5T300-720q-25 0-42.5 17.5T240-660q0 25 17.5 42.5T300-600Zm360 440q-58 0-99-41t-41-99q0-58 41-99t99-41q58 0 99 41t41 99q0 58-41 99t-99 41Zm0-80q25 0 42.5-17.5T720-300q0-25-17.5-42.5T660-360q-25 0-42.5 17.5T600-300q0 25 17.5 42.5T660-240Zm-444 80-56-56 584-584 56 56-584 584Z',
+  },
+  schedule: {
+    weight: 400, viewBox: '0 -960 960 960',
+    d: 'm612-292 56-56-148-148v-184h-80v216l172 172ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-400Zm0 320q133 0 226.5-93.5T800-480q0-133-93.5-226.5T480-800q-133 0-226.5 93.5T160-480q0 133 93.5 226.5T480-160Z',
+  },
+  autorenew: {
+    weight: 400, viewBox: '0 -960 960 960',
+    d: 'M204-318q-22-38-33-78t-11-82q0-134 93-228t227-94h7l-64-64 56-56 160 160-160 160-56-56 64-64h-7q-100 0-170 70.5T240-478q0 26 6 51t18 49l-60 60ZM481-40 321-200l160-160 56 56-64 64h7q100 0 170-70.5T720-482q0-26-6-51t-18-49l60-60q22 38 33 78t11 82q0 134-93 228t-227 94h-7l64 64-56 56Z',
+  },
+  notes: {
+    weight: 400, viewBox: '0 -960 960 960',
+    d: 'M120-240v-80h480v80H120Zm0-200v-80h720v80H120Zm0-200v-80h720v80H120Z',
+  },
+  edit: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M200-200h43.92l427.93-427.92-43.93-43.93L200-243.92V-200Zm-40 40v-100.77l527.23-527.77q6.15-5.48 13.57-8.47 7.43-2.99 15.49-2.99t15.62 2.54q7.55 2.54 13.94 9.15l42.69 42.93q6.61 6.38 9.04 14 2.42 7.63 2.42 15.25 0 8.13-2.74 15.56-2.74 7.42-8.72 13.57L260.77-160H160Zm600.77-556.31-44.46-44.46 44.46 44.46ZM649.5-649.5l-21.58-22.35 43.93 43.93-22.35-21.58Z',
+  },
+  check: {
+    weight: 400, viewBox: '0 -960 960 960',
+    d: 'M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z',
+  },
+  radio_button_checked: {
+    weight: 400, viewBox: '0 -960 960 960',
+    d: 'M480-280q83 0 141.5-58.5T680-480q0-83-58.5-141.5T480-680q-83 0-141.5 58.5T280-480q0 83 58.5 141.5T480-280Zm0 200q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z',
+  },
+  radio_button_unchecked: {
+    weight: 400, viewBox: '0 -960 960 960',
+    d: 'M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z',
+  },
 } as const;
 
 export type MaterialSymbolName = keyof typeof symbols;
+export type LightMaterialSymbolName = {
+  [Name in MaterialSymbolName]: (typeof symbols)[Name]['weight'] extends 200 ? Name : never;
+}[MaterialSymbolName];
 
 /** Draw a local static outline; callers own size and semantic color, not the glyph weight. */
 export function MaterialSymbol({ name, size, color }: {

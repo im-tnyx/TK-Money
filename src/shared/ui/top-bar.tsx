@@ -1,6 +1,5 @@
 import { I18nManager, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useAppTheme } from '../theme/theme-provider';
@@ -30,14 +29,9 @@ type TopBarIcon = 'back' | 'close' | NonNullable<TopBarAction['icon']>;
 function toolbarIcon(icon: TopBarIcon): ButtonIcon {
   if (icon === 'save') return ({ color, size }) => <MaterialSymbol name="save" size={size} color={color} />;
   if (icon === 'delete') return ({ color, size }) => <MaterialSymbol name="delete" size={size} color={color} />;
-  return ({ color, size }) => <Svg accessible={false} width={size} height={size} viewBox="0 0 20 20">
-    <Path
-      d={icon === 'close' ? 'M4 4 L16 16 M16 4 L4 16'
-        : icon === 'back' ? I18nManager.isRTL ? 'M6.5 1 L15.5 10 L6.5 19' : 'M13.5 1 L4.5 10 L13.5 19'
-        : 'M10 2 L10 18 M2 10 L18 10'}
-      fill="none" stroke={color} strokeWidth={2} strokeLinecap="square"
-      strokeLinejoin={icon === 'back' || icon === 'close' ? 'miter' : undefined} />
-  </Svg>;
+  if (icon === 'back') return ({ color, size }) => <MaterialSymbol name={I18nManager.isRTL ? 'chevron_right' : 'chevron_left'} size={size} color={color} />;
+  if (icon === 'close') return ({ color, size }) => <MaterialSymbol name="close" size={size} color={color} />;
+  return ({ color, size }) => <MaterialSymbol name="add" size={size} color={color} />;
 }
 
 export function TopBar({ title, onBack, backIcon = 'back', backAccessibilityLabel = 'Go back', rightAction }: TopBarProps) {

@@ -1,10 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { accountFormTokens, buttonTokens, selectionRowTokens, settingsRow, typographyTokens } from '../../shared/theme/tokens';
 import { InputField } from '../../shared/ui/input-field';
 import { Button } from '../../shared/ui/button';
-import { MaterialSymbol } from '../../shared/ui/material-symbol';
+import { MaterialSymbol, type LightMaterialSymbolName } from '../../shared/ui/material-symbol';
 import { BANK_MODE_NAME_MAX_LENGTH, type BankModeKind } from './bank-payment-mode-draft';
 import type { useAddAccount } from './use-add-account';
 
@@ -12,20 +11,15 @@ type ViewModel = ReturnType<typeof useAddAccount>;
 type ModeListProps = NonNullable<ViewModel['bankModes']>;
 type ModeEditorProps = NonNullable<ViewModel['modeEditor']>;
 
-const iconPaths: Record<'edit', string> = {
-  edit: 'M4 16 L3 21 L8 20 L21 7 L17 3 Z M14 6 L18 10',
-};
+// Exhaustive kind mapping: a new payment mode must choose a weight-200 glyph.
+const paymentModeSymbols = {
+  upi: 'qr_code_2', internetBanking: 'public', debitCard: 'credit_card', cheque: 'checkbook',
+} as const satisfies Record<BankModeKind, LightMaterialSymbolName>;
+const actionSymbols = { link: 'add_link', edit: 'edit', remove: 'delete' } as const satisfies Record<'link' | 'edit' | 'remove', LightMaterialSymbolName>;
 
-function ModeIcon({ name, size = 20, color }: { name: BankModeKind | 'link' | 'edit' | 'remove'; size?: number; color: string }) {
-  if (name === 'upi') return <MaterialSymbol name="qr_code_2" size={accountFormTokens.leading.iconSize} color={color} />;
-  if (name === 'internetBanking') return <MaterialSymbol name="public" size={accountFormTokens.leading.iconSize} color={color} />;
-  if (name === 'debitCard') return <MaterialSymbol name="credit_card" size={accountFormTokens.leading.iconSize} color={color} />;
-  if (name === 'link') return <MaterialSymbol name="add_link" size={size} color={color} />;
-  if (name === 'cheque') return <MaterialSymbol name="checkbook" size={accountFormTokens.leading.iconSize} color={color} />;
-  if (name === 'remove') return <MaterialSymbol name="delete" size={size} color={color} />;
-  return <Svg accessible={false} width={size} height={size} viewBox="0 0 24 24">
-    <Path d={iconPaths[name]} fill="none" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
-  </Svg>;
+function ModeIcon({ name, size = accountFormTokens.leading.iconSize, color }: { name: BankModeKind | 'link' | 'edit' | 'remove'; size?: number; color: string }) {
+  const symbol = name === 'link' || name === 'edit' || name === 'remove' ? actionSymbols[name] : paymentModeSymbols[name];
+  return <MaterialSymbol name={symbol} size={size} color={color} />;
 }
 
 function RowAction({ icon, label, disabled, onPress }: { icon: 'edit' | 'remove'; label: string; disabled: boolean; onPress: () => void }) {
@@ -38,7 +32,7 @@ export function BankPaymentModes({ canAdd, limitReached, disabled, onAdd, rows }
   return <View style={styles.section}>
     <View style={styles.header}>
       <Text accessibilityRole="header" style={[styles.headerLabel, typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }]}>Linked Payment Modes</Text>
-      <Button label="+ Add" accessibilityLabel="Add Payment Mode" variant="outline" size="sm" disabled={!canAdd} onPress={onAdd} />
+      <Button label="Add" icon={({ color, size }) => <MaterialSymbol name="add" size={size} color={color} />} accessibilityLabel="Add Payment Mode" variant="outline" size="sm" disabled={!canAdd} onPress={onAdd} />
     </View>
     {limitReached && <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>Payment mode limit reached.</Text>}
     {rows.length === 0 ? <View style={styles.empty}>
@@ -65,15 +59,15 @@ export function BankModeEditor({ name, disabled, choices, onName }: ModeEditorPr
   return <View style={styles.editor}>
     <InputField accessibilityLabel="Payment Mode Name" disabled={disabled} variant="outline" padding="inset"
       value={name} onChangeText={onName} maxLength={BANK_MODE_NAME_MAX_LENGTH}
-      placeholder="Payment Mode Name" />
-    <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>Use a nickname only. Do not enter card numbers, UPI IDs, PINs or credentials.</Text>
-    <Text accessibilityRole="header" style={[typographyTokens.secondary, fontStyle('600'), { color: colors.textPrimary }]}>Payment Mode Type</Text>
+      placeholder="Nickname only (no credentials)"
+      accessibilityHint="Do not enter card numbers, UPI IDs, PINs or credentials." />
     <View style={styles.choices}>
       {choices.map(({ kind, label, limit, selected, disabled: choiceDisabled, onSelect }) =>
         <Pressable key={kind} accessibilityRole="radio" accessibilityLabel={label + ', maximum ' + limit}
           accessibilityState={{ checked: selected, disabled: choiceDisabled }} disabled={choiceDisabled}
           onPress={onSelect} style={({ pressed }) => [styles.choiceTouch, (pressed || choiceDisabled) && styles.muted]}>
           <View style={[styles.choicePill, { borderColor: selected ? colors.accent : colors.surfaceBorder }]}>
+            <ModeIcon name={kind} color={selected ? colors.accent : colors.textPrimary} />
             <Text style={[typographyTokens.secondary, fontStyle('400'), { color: selected ? colors.accent : colors.textPrimary }]}>{label}</Text>
           </View>
         </Pressable>)}
@@ -96,6 +90,6 @@ const styles = StyleSheet.create({
   editor: { gap: accountFormTokens.sectionGap },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choiceTouch: { minHeight: accountFormTokens.touchSize, justifyContent: 'center' },
-  choicePill: { minHeight: buttonTokens.sizes.sm.visualHeight, borderRadius: buttonTokens.radius, borderWidth: 1, paddingHorizontal: 10, justifyContent: 'center' },
+  choicePill: { flexDirection: 'row', alignItems: 'center', gap: buttonTokens.contentGap, minHeight: buttonTokens.sizes.sm.visualHeight, borderRadius: buttonTokens.radius, borderWidth: 1, paddingHorizontal: 10, justifyContent: 'center' },
   muted: { opacity: selectionRowTokens.dimOpacity },
 });

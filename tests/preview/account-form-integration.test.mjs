@@ -29,7 +29,7 @@ test('flat Credit Card, filled sheet actions and Bank action primitives', () => 
   const custom = read('src/features/accounts/custom-group-sheet.tsx');
   assert.doesNotMatch(credit, /<Card\b/);
   assert.match(bank, /<Button iconOnly/);
-  assert.match(bank, /<Button label="\+ Add"/);
+  assert.match(bank, /<Button label="Add" icon=\{\(\{ color, size \}\) => <MaterialSymbol name="add" size=\{size\} color=\{color\}/);
   assert.match(bank, /label="Apply"[^\n]*variant="filled"/);
   assert.match(custom, /variant="filled" tone=\{deleting/);
 });
@@ -57,8 +57,8 @@ test('all six account forms share one leading column, caption inset and display 
   const balance = read(root + 'add-account-screen.tsx');
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
   assert.match(tokens, /leading: \{ iconSize: size\.dp24, strokeWidth: size\.dp2, columnGap: spacing\.lg, labelInset: size\.dp24 \+ spacing\.lg/);
-  assert.match(fields, /width=\{accountFormTokens\.leading\.iconSize\} height=\{accountFormTokens\.leading\.iconSize\}/);
-  assert.match(fields, /strokeWidth=\{accountFormTokens\.leading\.strokeWidth\}/);
+  assert.match(fields, /<MaterialSymbol name=\{fieldSymbols\[icon\]\} size=\{accountFormTokens\.leading\.iconSize\} color=\{color\}/);
+  assert.doesNotMatch(fields, /react-native-svg|<Path\b|strokeWidth=/);
   assert.match(fields, /label: \{ marginStart: accountFormTokens\.leading\.labelInset \}/);
   assert.match(fields, /row: \{ minHeight: accountFormTokens\.rowMinHeight[^}]*gap: accountFormTokens\.leading\.columnGap/);
   assert.match(fields, /<AccountFieldRow leading=\{\{ icon: 'text_fields_alt' \}\}>/);
@@ -89,10 +89,10 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
   const toolbar = read('src/shared/ui/top-bar.tsx');
   const button = read('src/shared/theme/tokens/components/button.ts');
   assert.match(icons, /save: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M800-663\.08v438\.46/);
-  for (const name of ['calendar_month', 'payments', 'text_fields_alt']) {
+  for (const name of ['calendar_month', 'payments', 'text_fields_alt', 'percent', 'schedule', 'autorenew', 'notes', 'check', 'radio_button_checked', 'radio_button_unchecked']) {
     assert.ok(icons.includes(name + ": {\n    weight: 400, viewBox: '0 -960 960 960',"));
   }
-  for (const name of ['qr_code_2', 'public', 'credit_card', 'add_link', 'grid_view', 'delete', 'settings', 'checkbook']) {
+  for (const name of ['qr_code_2', 'public', 'credit_card', 'add_link', 'grid_view', 'delete', 'settings', 'checkbook', 'chevron_left', 'chevron_right', 'keyboard_arrow_down', 'close', 'add', 'edit']) {
     assert.ok(icons.includes(name + ": {\n    weight: 200, viewBox: '0 -960 960 960',"));
   }
   assert.match(icons, /<Svg accessible=\{false\} width=\{size\} height=\{size\} viewBox=\{symbol\.viewBox\}>/);
@@ -100,7 +100,7 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
   assert.doesNotMatch(icons, /<Text\b|<Image\b|strokeWidth=|https?:\/\/|fetch\(/);
   assert.match(toolbar, /<MaterialSymbol name="save" size=\{size\} color=\{color\}/);
   assert.match(button, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp20/);
-  assert.match(fields, /<MaterialSymbol name=\{icon\} size=\{accountFormTokens\.leading\.iconSize\} color=\{color\}/);
+  assert.match(fields, /<MaterialSymbol name=\{fieldSymbols\[icon\]\} size=\{accountFormTokens\.leading\.iconSize\} color=\{color\}/);
   assert.match(credit, /leading=\{\{ icon: 'payments' \}\}/);
   assert.match(credit, /leading=\{\{ icon: 'calendar_month' \}\}/);
   assert.match(calendar, /leading=\{\{ icon: 'calendar_month' \}\}/);
@@ -111,7 +111,7 @@ test('Bank UPI mode uses the official QR symbol rather than the custom phone out
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const icons = read('src/shared/ui/material-symbol.tsx');
   assert.match(icons, /qr_code_2: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M520-158\.46v-72\.31/);
-  assert.match(bank, /if \(name === 'upi'\) return <MaterialSymbol name="qr_code_2" size=\{accountFormTokens\.leading\.iconSize\} color=\{color\} \/>/);
+  assert.match(bank, /upi: 'qr_code_2'/);
   assert.match(bank, /<ModeIcon name=\{kind\} color=\{colors\.textPrimary\}/);
   assert.doesNotMatch(bank, /M7 3 H17 V21 H7/);
 });
@@ -122,9 +122,9 @@ test('Bank debit card, internet banking and empty link use official SVG symbols 
   assert.match(icons, /public: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M480\.13-120q-74\.67/);
   assert.match(icons, /credit_card: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M840-695\.38v430\.76/);
   assert.match(icons, /add_link: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M683\.08-200v-116\.92/);
-  assert.match(bank, /if \(name === 'internetBanking'\) return <MaterialSymbol name="public" size=\{accountFormTokens\.leading\.iconSize\} color=\{color\} \/>/);
-  assert.match(bank, /if \(name === 'debitCard'\) return <MaterialSymbol name="credit_card" size=\{accountFormTokens\.leading\.iconSize\} color=\{color\} \/>/);
-  assert.match(bank, /if \(name === 'link'\) return <MaterialSymbol name="add_link" size=\{size\} color=\{color\} \/>/);
+  assert.match(bank, /internetBanking: 'public'/);
+  assert.match(bank, /debitCard: 'credit_card'/);
+  assert.match(bank, /link: 'add_link'/);
   assert.match(bank, /<ModeIcon name="link" size=\{48\} color=\{colors\.textSecondary\}/);
   assert.doesNotMatch(bank, /M3 5 H21 V19 H3 Z|M3 10 L12 3 L21 10 Z|M10 7 H7 A5 5/);
   assert.match(bank, /<ModeIcon name=\{kind\} color=\{colors\.textPrimary\}/);
@@ -145,10 +145,57 @@ test('Account Groups, Settings, Cheque and all destructive icons use pinned ligh
   assert.match(more, /<MaterialSymbol name="grid_view" size=\{24\} color=\{colors\.textPrimary\}/);
   assert.match(more, /<SettingsIcon color=\{colors\.textPrimary\}/);
   assert.match(settings, /<MaterialSymbol name="settings" size=\{24\} color=\{color\}/);
-  assert.match(bank, /if \(name === 'cheque'\) return <MaterialSymbol name="checkbook" size=\{accountFormTokens\.leading\.iconSize\} color=\{color\}/);
-  assert.match(bank, /if \(name === 'remove'\) return <MaterialSymbol name="delete" size=\{size\} color=\{color\}/);
+  assert.match(bank, /cheque: 'checkbook'/);
+  assert.match(bank, /remove: 'delete'/);
   assert.match(bar, /if \(icon === 'delete'\) return \(\{ color, size \}\) => <MaterialSymbol name="delete" size=\{size\} color=\{color\}/);
   assert.match(swipe, /<MaterialSymbol name="delete" size=\{topBar\.backIconSize\} color=\{colors\.onDestructive\}/);
   assert.doesNotMatch(more + settings + swipe, /react-native-svg|<Rect\b|<Path\b/);
   assert.doesNotMatch(bank + bar, /M3 6 H21 V18 H3 Z|M4 6 H20 M9 6|M3 5 H17 M8 5/);
+});
+
+test('remaining icons share official glyphs and controlled selection; Bank types are light-only', () => {
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const fields = read('src/features/accounts/account-form-fields.tsx');
+  const calendar = read('src/features/accounts/calendar-date-choices.tsx');
+  const selection = read('src/shared/ui/selection-control.tsx');
+  const icons = read('src/shared/ui/material-symbol.tsx');
+  const appearance = read('src/features/settings/appearance-options.tsx');
+  const picker = read('src/features/accounts/account-group-picker.tsx');
+  const currency = read('src/features/currency/currency-option-sheet.tsx');
+  const toolbar = read('src/shared/ui/top-bar.tsx');
+  const disclosure = read('src/shared/ui/disclosure-indicator.tsx');
+  assert.match(icons, /export type LightMaterialSymbolName = \{[\s\S]*?\['weight'\] extends 200/);
+  assert.match(bank, /satisfies Record<BankModeKind, LightMaterialSymbolName>/);
+  assert.match(bank, /<MaterialSymbol name=\{symbol\} size=\{size\} color=\{color\}/);
+  assert.match(bank, /size = accountFormTokens\.leading\.iconSize/);
+  assert.match(bank, /<ModeIcon name=\{kind\} color=\{selected \? colors\.accent : colors\.textPrimary\}/);
+  assert.match(bank, /placeholder="Nickname only \(no credentials\)"/);
+  assert.match(bank, /accessibilityHint="Do not enter card numbers, UPI IDs, PINs or credentials\."/);
+  assert.doesNotMatch(bank, /Use a nickname only\.|>Payment Mode Type</);
+  assert.match(fields, /rate: 'percent', tenure: 'schedule', autoPay: 'autorenew', details: 'notes'/);
+  assert.match(calendar, /name=\{I18nManager\.isRTL \? 'chevron_right' : 'chevron_left'\}/);
+  assert.match(calendar, /name=\{I18nManager\.isRTL \? 'chevron_left' : 'chevron_right'\}/);
+  assert.match(selection, /name=\{selected \? 'radio_button_checked' : 'radio_button_unchecked'\}/);
+  for (const source of [appearance, picker, currency]) {
+    assert.match(source, /<SelectionControl selected=/);
+    assert.doesNotMatch(source, /styles\.radio|styles\.dot/);
+  }
+  assert.match(appearance, /<MaterialSymbol name="check" size=\{16\}/);
+  assert.doesNotMatch(appearance, />✓</);
+  assert.doesNotMatch(bank + fields + calendar + selection + toolbar + disclosure, /react-native-svg|<Svg\b|<Path\b/);
+});
+
+test('currency symbol typography is larger while raw amounts, ISO text and leading width remain unchanged', () => {
+  const fields = read('src/features/accounts/account-form-fields.tsx');
+  const choices = read('src/shared/ui/currency-selector.tsx');
+  const row = read('src/shared/ui/selection-row.tsx');
+  const roles = read('src/shared/theme/tokens/typography/roles.ts');
+  assert.match(roles, /accountCurrencySymbol: \{ fontSize: fontSize\.sp32/);
+  assert.match(roles, /currencySymbol: \{ fontSize: fontSize\.sp24/);
+  assert.match(fields, /typographyTokens\.accountCurrencySymbol, fontStyle\('600'\)/);
+  assert.match(fields, /symbol: \{ width: '100%', textAlign: 'center' \}/);
+  assert.match(fields, /leading: \{ width: accountFormTokens\.leading\.iconSize/);
+  assert.match(choices, /typographyTokens\.currencySymbol, fontStyle/);
+  assert.match(choices, />\{code\}<\/Text>/);
+  assert.match(row, /symbol: \{ \.\.\.typographyTokens\.currencySymbol/);
 });

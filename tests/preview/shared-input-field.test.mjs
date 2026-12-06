@@ -47,7 +47,7 @@ test('account name and money wrappers keep raw values, native currency remount a
   assert.match(fields, /textRole="display-amount" grow/);
   assert.match(read('src/shared/ui/currency-selector.tsx'), /accessibilityRole="radio"/);
   assert.match(fields, /<CurrencySelector choices=\{currencyChoices\} disabled=\{disabled\}/);
-  assert.match(fields, /inputTokens\.displayName, fontStyle\('600'\)/);
+  assert.match(fields, /typographyTokens\.accountCurrencySymbol, fontStyle\('600'\)/);
 });
 
 test('loan rate, investment tenure, Bank nickname and Custom Group name retain their native options', () => {

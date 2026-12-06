@@ -4,6 +4,7 @@ import { layout, settingsRow, sheetTokens, surfaceShape, typographyTokens } from
 import { Button } from '../../shared/ui/button';
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
+import { SelectionControl } from '../../shared/ui/selection-control';
 import type { useAddAccount } from './use-add-account';
 import { BankModeEditor, BankModeFooter } from './bank-payment-modes';
 import { CardDayChoices } from './credit-card-fields';
@@ -36,9 +37,7 @@ export function AccountSetupSheet({ sheetVisible, choices, modeEditor, dayPicker
           <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{label}</Text>
           <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>{unavailable ? 'Not available yet' : detail}</Text>
         </View>
-        <View style={[styles.radio, { borderColor: selected ? colors.accent : colors.textSecondary }]}>
-          {selected && <View style={[styles.dot, { backgroundColor: colors.accent }]} />}
-        </View>
+        <SelectionControl selected={selected} size={22} />
       </Pressable>)}
     </>}
   </BottomSheet>;
@@ -50,7 +49,5 @@ const styles = StyleSheet.create({
     paddingVertical: settingsRow.selectionPaddingVertical, flexDirection: 'row', alignItems: 'center',
     gap: settingsRow.columnGap, borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
   labelGroup: { flex: 1, gap: settingsRow.compactLabelGap },
-  radio: { width: 22, height: 22, borderWidth: 1.5, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 12, height: 12, borderRadius: 6 },
   muted: { opacity: 0.6 },
 });

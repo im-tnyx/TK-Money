@@ -1,5 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
+import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { accountFormTokens, selectionRowTokens, typographyTokens } from '../../shared/theme/tokens';
 import { AccountDateValue, AccountFieldRow } from './account-form-fields';
@@ -29,17 +29,13 @@ export function CalendarDateChoices({ navigation, choices }: CalendarPicker) {
         <Pressable accessibilityRole="button" accessibilityLabel={'Previous ' + part}
           accessibilityState={{ disabled: previousDisabled }} disabled={previousDisabled} onPress={onPrevious}
           style={({ pressed }) => [styles.arrow, (pressed || previousDisabled) && styles.muted]}>
-          <Svg accessible={false} width={accountFormTokens.date.iconSize} height={accountFormTokens.date.iconSize} viewBox="0 0 20 20">
-            <Path d="M12 4 L6 10 L12 16" fill="none" stroke={colors.textPrimary} strokeWidth={2} />
-          </Svg>
+          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_right' : 'chevron_left'} size={accountFormTokens.date.iconSize} color={colors.textPrimary} />
         </Pressable>
         <Text accessibilityLiveRegion="polite" style={[styles.navigationLabel, typographyTokens.body, fontStyle('600'), { color: colors.textPrimary }]}>{label}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={'Next ' + part}
           accessibilityState={{ disabled: nextDisabled }} disabled={nextDisabled} onPress={onNext}
           style={({ pressed }) => [styles.arrow, (pressed || nextDisabled) && styles.muted]}>
-          <Svg accessible={false} width={accountFormTokens.date.iconSize} height={accountFormTokens.date.iconSize} viewBox="0 0 20 20">
-            <Path d="M8 4 L14 10 L8 16" fill="none" stroke={colors.textPrimary} strokeWidth={2} />
-          </Svg>
+          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_left' : 'chevron_right'} size={accountFormTokens.date.iconSize} color={colors.textPrimary} />
         </Pressable>
       </View>)}
     <DateChoiceGrid choices={choices} />

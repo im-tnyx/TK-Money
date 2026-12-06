@@ -8,6 +8,8 @@ test('semantic roles preserve the approved sizes, platform title sizes and navig
   assert.equal(typographyTokens.brandTitle.fontSize, 32);
   assert.equal(typographyTokens.displayBalance.fontSize, 32);
   assert.equal(typographyTokens.financialAmount.fontSize, 16);
+  assert.equal(typographyTokens.currencySymbol.fontSize, 24);
+  assert.equal(typographyTokens.accountCurrencySymbol.fontSize, 32);
   assert.deepEqual(typographyTokens.screenTitle('ios'), { fontSize: 17, fontWeight: '600' });
   assert.deepEqual(typographyTokens.screenTitle('android'), { fontSize: 20, fontWeight: '500' });
   assert.deepEqual(typographyTokens.sectionHeading, { fontSize: 14, fontWeight: '700' });

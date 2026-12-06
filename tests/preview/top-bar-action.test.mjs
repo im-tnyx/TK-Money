@@ -44,9 +44,9 @@ test('TopBar delegates rendering and touch guards to Button but retains semantic
   assert.equal((bar.match(/<Button\b/g) ?? []).length, 3);
   assert.doesNotMatch(bar, /<Pressable\b|borderRadius:|styles\.iconCircle|styles\.textPill/);
   assert.match(bar, /<Button presentation="toolbar" variant="outline" tone="neutral" iconOnly\s*icon=\{toolbarIcon\(backIcon\)\}/);
-  assert.match(bar, /icon === 'back' \? I18nManager\.isRTL \? 'M6\.5 1 L15\.5 10 L6\.5 19' : 'M13\.5 1 L4\.5 10 L13\.5 19'/);
-  assert.match(bar, /icon === 'close' \? 'M4 4 L16 16 M16 4 L4 16'/);
-  assert.match(bar, /width=\{size\} height=\{size\} viewBox="0 0 20 20"/);
+  assert.match(bar, /if \(icon === 'back'\) return \(\{ color, size \}\) => <MaterialSymbol name=\{I18nManager\.isRTL \? 'chevron_right' : 'chevron_left'\} size=\{size\} color=\{color\}/);
+  assert.match(bar, /if \(icon === 'close'\) return \(\{ color, size \}\) => <MaterialSymbol name="close" size=\{size\} color=\{color\}/);
+  assert.doesNotMatch(bar, /react-native-svg|<Svg\b|<Path\b/);
   assert.match(bar, /onPress=\{\(\) => \{ tap\(\); onBack\(\); \}\}/);
   assert.equal((bar.match(/if \(rightAction\.disabled\) return; tap\(\); rightAction\.onPress\(\);/g) ?? []).length, 2);
   assert.match(button, /toolbarSlot: \{ flex: 1, alignItems: 'center', justifyContent: 'center' \}/);

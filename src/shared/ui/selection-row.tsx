@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
   compactLabelGroup: { gap: settingsRow.compactLabelGap },
   label: { ...typographyTokens.bodyEmphasis },
   value: { flexShrink: 1, ...typographyTokens.secondary },
-  symbol: { ...typographyTokens.financialAmount, minWidth: selectionRowTokens.symbolWidth, textAlign: 'center' },
+  symbol: { ...typographyTokens.currencySymbol, minWidth: selectionRowTokens.symbolWidth, textAlign: 'center' },
   separator: { height: StyleSheet.hairlineWidth, marginHorizontal: layout.cardHorizontalPadding },
   dim: { opacity: selectionRowTokens.dimOpacity },
   pressed: { opacity: selectionRowTokens.pressedOpacity },
