@@ -11,7 +11,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { TextDecoder } from 'node:util';
 import { currentBootId, processStat, requirePreviewListener } from './preflight-pr-codespaces-preview.mjs';
 import { ACTIVE_REFRESH_PENDING_FILE, requireGitLfs, requireNoInterruptedRefresh,
-  syncSelected, syncStateDirectory, withStartupLock } from '../../../scripts/codespaces/start-codespace-expo.mjs';
+  requireCompleteDependencies, syncSelected, syncStateDirectory, withStartupLock } from '../../../scripts/codespaces/start-codespace-expo.mjs';
 import { selectOwnerPreview } from './authorize-codespaces-preview.mjs';
 import { verifyServedSource } from './verify-codespace-served-source.mjs';
 import { checkLiveSourceTree } from './verify-preview-source-tree.mjs';
@@ -65,6 +65,9 @@ export function takeLocalMetadataToken(env = process.env) {
   return token;
 }
 class SourceMoved extends Error {}
+class PublicFetchError extends Error {
+  constructor() { super('ACTIVE_PUBLIC_FETCH_FAILED'); }
+}
 const deny = code => { throw Error(code); };
 const positive = value => typeof value === 'string' && POSITIVE.test(value) && Number.isSafeInteger(Number(value));
 const validName = value => typeof value === 'string' && value.length <= 128 &&
@@ -188,19 +191,27 @@ function git(cwd, args, { env = process.env, timeout = 30_000 } = {}) {
 // Public network fetch is isolated from the Codespace's local Git config,
 // credential helpers, URL rewrites and the owner's existing GitHub login.
 // Only a verified local Git object import reaches the managed worktree.
-function prepareSource(session, selected) {
+export function prepareSource(session, selected, runGit = git) {
   const temp = mkdtempSync(join(tmpdir(), 'tk-active-public-git-'));
   const env = publicGitEnvironment();
   // A private HOME also excludes a potential owner .netrc or XDG config.
   const publicEnv = { ...env, HOME: temp, XDG_CONFIG_HOME: temp };
-  const run = (...args) => git(temp, args, { env: publicEnv, timeout: 120_000 });
+  const run = (...args) => runGit(temp, args, { env: publicEnv, timeout: 120_000 });
   try {
     run('init', '--bare', '--template=', '.');
-    run('-c', 'credential.helper=', '-c', 'http.followRedirects=false',
-      '-c', 'fetch.fsckObjects=true', 'fetch', '--no-tags', '--no-recurse-submodules',
-      '--no-auto-maintenance', PUBLIC_REMOTE,
-      'refs/pull/' + session.pr + '/head:refs/tk-preview/selected',
-      selected.base + ':refs/tk-preview/base');
+    // Only this isolated network command may produce a retryable fetch error.
+    // Local import, integrity checks and temporary-repository cleanup failures
+    // must never be classified as safe public fetch failures.
+    try {
+      run('-c', 'credential.helper=', '-c', 'http.followRedirects=false',
+        '-c', 'fetch.fsckObjects=true', 'fetch', '--no-tags', '--no-recurse-submodules',
+        '--no-auto-maintenance', PUBLIC_REMOTE,
+        'refs/pull/' + session.pr + '/head:refs/tk-preview/selected',
+        selected.base + ':refs/tk-preview/base');
+    } catch (error) {
+      if (error?.message !== 'ACTIVE_GIT_OPERATION_FAILED') throw error;
+      throw new PublicFetchError();
+    }
     if (run('rev-parse', 'refs/tk-preview/selected^{commit}').trim() !== selected.head ||
         run('rev-parse', 'refs/tk-preview/base^{commit}').trim() !== selected.base) throw new SourceMoved();
     const inventory = run('count-objects', '-v');
@@ -208,12 +219,12 @@ function prepareSource(session, selected) {
     const packed = /^size-pack: ([0-9]+)$/m.exec(inventory);
     if (!size || !packed || Number(size[1]) + Number(packed[1]) > 131072) deny('ACTIVE_FETCH_SIZE_DENIED');
     // Only the local private repository is an allowed transport for import.
-    if (git(ROOT, ['ls-remote', '--get-url', temp], { env }).trim() !== temp) deny('ACTIVE_IMPORT_REMOTE_DENIED');
+    if (runGit(ROOT, ['ls-remote', '--get-url', temp], { env }).trim() !== temp) deny('ACTIVE_IMPORT_REMOTE_DENIED');
     const importRef = (ref, expected) => {
-      git(ROOT, ['-c', 'protocol.allow=never', '-c', 'protocol.file.allow=always',
+      runGit(ROOT, ['-c', 'protocol.allow=never', '-c', 'protocol.file.allow=always',
         '-c', 'fetch.fsckObjects=true', 'fetch', '--no-tags', '--no-recurse-submodules',
         '--no-auto-maintenance', temp, ref], { env, timeout: 120_000 });
-      if (git(ROOT, ['rev-parse', 'FETCH_HEAD^{commit}']).trim() !== expected) deny('ACTIVE_FETCH_SHA_DENIED');
+      if (runGit(ROOT, ['rev-parse', 'FETCH_HEAD^{commit}']).trim() !== expected) deny('ACTIVE_FETCH_SHA_DENIED');
     };
     importRef('refs/tk-preview/base', selected.base);
     importRef('refs/tk-preview/selected', selected.head);
@@ -329,6 +340,19 @@ export function finishPendingRefresh(path, expected) {
   syncStateDirectory(dirname(path));
 }
 
+// Use the same known Git-operation/lock gate for clean retry and new-boot
+// recovery. Never remove a lock or an unfinished operation automatically.
+export function requireIdleGit(root = ROOT) {
+  for (const entry of ['index.lock', 'HEAD.lock', 'FETCH_HEAD.lock', 'packed-refs.lock',
+    'shallow.lock', 'config.lock', 'MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD',
+    'rebase-merge', 'rebase-apply', 'sequencer', 'BISECT_START']) {
+    const gitPath = git(root, ['rev-parse', '--path-format=absolute', '--git-path', entry]).trim();
+    if (!isAbsolute(gitPath) || lstatSync(gitPath, { throwIfNoEntry: false })) {
+      deny('ACTIVE_GIT_NOT_IDLE');
+    }
+  }
+}
+
 // Invoked only by trusted manual disarm under the lifecycle lock, after the
 // old generation is revoked. Never reset, force checkout, delete Git locks,
 // signal a process, or guess which dirty files belonged to a stopped worker.
@@ -338,14 +362,7 @@ export function recoverInterruptedRefresh(path, name, id, root = ROOT, boot = bo
   if (pending.name !== name || pending.id !== id) deny('ACTIVE_RECOVERY_IDENTITY_DENIED');
   if (pending.boot === boot) deny('ACTIVE_RECOVERY_REQUIRES_NEW_BOOT');
   try {
-    for (const entry of ['index.lock', 'HEAD.lock', 'FETCH_HEAD.lock', 'packed-refs.lock',
-      'shallow.lock', 'config.lock', 'MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD',
-      'rebase-merge', 'rebase-apply', 'sequencer', 'BISECT_START']) {
-      const gitPath = git(root, ['rev-parse', '--path-format=absolute', '--git-path', entry]).trim();
-      if (!isAbsolute(gitPath) || lstatSync(gitPath, { throwIfNoEntry: false })) {
-        deny('ACTIVE_RECOVERY_OWNER_REQUIRED');
-      }
-    }
+    requireIdleGit(root);
     const head = git(root, ['rev-parse', 'HEAD']).trim();
     if (![pending.before, pending.target].includes(head)) deny('ACTIVE_RECOVERY_OWNER_REQUIRED');
     exactCheckout(head, root);
@@ -362,9 +379,13 @@ function revoke() {
 async function requireLocal(session) {
   assertContext(session.name, session.id);
   if (bootIdentity() !== session.boot) deny('ACTIVE_BOOT_CHANGED');
+  requireIdleGit(ROOT);
   exactCheckout(session.head);
   requireGitLfs(ROOT);
+  requireCompleteDependencies();
   await requirePreviewListener(session.metro);
+  requireIdleGit(ROOT);
+  exactCheckout(session.head);
 }
 
 // One cycle runs under the same lifecycle lock as the managed Metro starter.
@@ -435,11 +456,17 @@ export async function runSessionCycle(generation, identity, io, ops) {
       },
     });
   } catch (error) {
-    // Preserve the bounded metadata retry before checkout mutation if the
-    // import completed. An uncertain import/sync keeps the recovery marker.
-    if (pending && prepared && !mutationEntered) io.finish(pending);
+    // A caught isolated fetch failure has not entered local Git import.
+    // A completed import also permits pre-sync cleanup, but only after
+    // re-verifying the original local checkout and managed Metro under flock.
+    // Unknown prepare/import or any entered sync failure retains the marker.
+    if (pending && !mutationEntered && (prepared || error instanceof PublicFetchError)) {
+      await ops.requireLocal(session);
+      io.finish(pending);
+    }
     throw error;
   }
+  if (pending && !mutationEntered) await ops.requireLocal(session);
   if (result.kind === 'revoke') {
     io.revoke();
     if (pending) io.finish(pending);
@@ -476,6 +503,15 @@ export function requireWorkerReady(ack, generation, boot, pid, proc) {
   return ack.ticks;
 }
 
+// Share the existing bounded read-failure budget. A message string alone
+// never makes an error retryable, and a retained checkpoint always blocks it.
+export function refreshRetryDelay(error, pending, failures) {
+  if (pending || failures + 1 >= MAX_READ_FAILURES) return null;
+  if (error instanceof PublicFetchError) return 0;
+  if (error instanceof MetadataReadError) return error.retryMs;
+  return null;
+}
+
 export async function runWorker(args) {
   const [generation] = args;
   if (args.length !== 1 || !UUID.test(generation ?? '') ||
@@ -503,10 +539,11 @@ export async function runWorker(args) {
       } catch (error) {
         const current = readSession();
         if (!current || current.generation !== generation) return 'inactive';
-        if (!readPendingRefresh() && error instanceof MetadataReadError && failures + 1 < MAX_READ_FAILURES) {
-          retryMs = error.retryMs;
+        const delay = refreshRetryDelay(error, readPendingRefresh(), failures);
+        if (delay !== null) {
+          retryMs = delay;
           console.error(activeDiagnostic(error));
-          return 'read-retry';
+          return error instanceof PublicFetchError ? 'fetch-retry' : 'read-retry';
         }
         revoke();
         console.error('ACTIVE_REFRESH_REVOKED: ' + activeDiagnostic(error) + '; manually activate again.');
@@ -514,9 +551,11 @@ export async function runWorker(args) {
       }
     }, 240);
     if (result === 'inactive' || result === 'revoked') return;
-    if (result === 'read-retry') {
+    if (result === 'read-retry' || result === 'fetch-retry') {
       failures++;
-      console.error('ACTIVE_METADATA_READ_RETRY: retaining existing verified preview; bounded backoff.');
+      console.error(result === 'fetch-retry'
+        ? 'ACTIVE_PUBLIC_FETCH_RETRY: retaining existing verified preview; bounded backoff.'
+        : 'ACTIVE_METADATA_READ_RETRY: retaining existing verified preview; bounded backoff.');
       continue;
     }
     failures = 0;

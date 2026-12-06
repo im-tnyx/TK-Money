@@ -10,7 +10,8 @@ import {
   eligibleActivePR, publicApiUrl, workerEnvironment, publicGitEnvironment,
   validSession, readSession, writeSession, refreshActiveRevision, runSessionCycle, requireWorkerReady, POLL_MS,
   createMetadataReader, takeLocalMetadataToken, activeDiagnostic,
-  readPendingRefresh, recoverInterruptedRefresh,
+  readPendingRefresh, recoverInterruptedRefresh, beginPendingRefresh, finishPendingRefresh,
+  prepareSource, refreshRetryDelay, requireIdleGit,
 } from '../../.github/scripts/codespaces/active-preview-session.mjs';
 import { buildActivePreviewProgram } from '../../.github/scripts/codespaces/build-active-preview-program.mjs';
 import { requireSourceDiff } from '../../.github/scripts/codespaces/verify-preview-source-tree.mjs';
@@ -401,6 +402,128 @@ test('checkpoint is written before prepare; late metadata or sync failure retain
   }
 });
 
+// The actual prepareSource boundary is exercised with an injected Git
+// runner, not by guessing an error message from an arbitrary failing stage.
+function failIsolatedFetch(active, target) {
+  let isolated;
+  try {
+    prepareSource(active, target, (cwd, args, options) => {
+      if (args[0] === 'init') {
+        isolated = cwd;
+        assert.equal(options.env.HOME, cwd);
+        return '';
+      }
+      assert.equal(cwd, isolated);
+      assert.ok(args.includes('fetch'));
+      assert.ok(args.includes('https://github.com/im-tnyx/TK-Money'));
+      throw Error('ACTIVE_GIT_OPERATION_FAILED');
+    });
+  } finally {
+    assert.ok(isolated);
+    assert.equal(existsSync(isolated), false);
+  }
+}
+
+test('isolated fetch failure revalidates unchanged local state, clears the real checkpoint and retries the same generation', { skip: process.platform !== 'linux' }, async () => {
+  const state = mkdtempSync(join(tmpdir(), 'tk-active-fetch-retry-'));
+  const path = join(state, ACTIVE_REFRESH_PENDING_FILE);
+  const identity = { pid: session.workerPid, ticks: session.workerTicks, boot };
+  let saved = session, checks = 0, fetchError;
+  const io = { read: () => saved, begin: (active, target) => beginPendingRefresh(path, active, target),
+    finish: pending => { assert.equal(checks, 2); finishPendingRefresh(path, pending); },
+    write: () => assert.fail('failed fetch cannot publish a session'),
+    revoke: () => assert.fail('safe fetch retry must not revoke') };
+  try {
+    const { ops } = fixture({
+      requireLocal: async value => { assert.deepEqual(value, session); checks++; },
+      prepare: (active, target) => {
+        assert.equal(readPendingRefresh(path).before, session.head);
+        failIsolatedFetch(active, target);
+      },
+      sync: () => assert.fail('public fetch failure must not import or sync source'),
+    });
+    await assert.rejects(runSessionCycle(generation, identity, io, ops), error => {
+      fetchError = error;
+      return error.message === 'ACTIVE_PUBLIC_FETCH_FAILED';
+    });
+    assert.equal(readPendingRefresh(path), null);
+    assert.equal(saved, session);
+    for (let failures = 0; failures < 3; failures++) assert.equal(refreshRetryDelay(fetchError, null, failures), 0);
+    assert.equal(refreshRetryDelay(fetchError, null, 3), null);
+    assert.equal(refreshRetryDelay(fetchError, { pending: true }, 0), null);
+    assert.equal(refreshRetryDelay(Error('ACTIVE_PUBLIC_FETCH_FAILED'), null, 0), null);
+    const metadata = createMetadataReader('ghu_' + 'a'.repeat(36),
+      async () => new Response('{}', { status: 429, headers: { 'retry-after': '120' } }));
+    await assert.rejects(metadata('pulls/22'), error => {
+      assert.equal(refreshRetryDelay(error, null, 0), 120000);
+      assert.equal(refreshRetryDelay(error, null, 3), null);
+      assert.equal(refreshRetryDelay(error, { pending: true }, 0), null);
+      return true;
+    });
+    const nextCycle = fixture();
+    assert.equal(await runSessionCycle(generation, identity, {
+      ...io, finish: pending => finishPendingRefresh(path, pending), write: value => { saved = value; },
+    }, nextCycle.ops), 'refreshed');
+    assert.equal(saved.head, next);
+    assert.equal(saved.generation, generation);
+    assert.equal(readPendingRefresh(path), null);
+  } finally { rmSync(state, { recursive: true, force: true }); }
+});
+
+test('public fetch failure retains the checkpoint when original local verification fails', async () => {
+  const identity = { pid: session.workerPid, ticks: session.workerTicks, boot };
+  for (const reason of ['ACTIVE_WORKTREE_DENIED', 'ACTIVE_GIT_NOT_IDLE', 'ACTIVE_BOOT_CHANGED',
+    'DEPENDENCY_INSTALL_INCOMPLETE', 'Metro listener ownership is uncertain.']) {
+    let pending = false, checks = 0;
+    const { ops } = fixture({
+      requireLocal: async () => { if (++checks === 2) throw Error(reason); },
+      prepare: failIsolatedFetch,
+      sync: () => assert.fail('must not sync after fetch failure'),
+    });
+    const io = { read: () => session, begin: () => { pending = true; return 'checkpoint'; },
+      finish: () => assert.fail('unverified state must retain checkpoint'),
+      write: () => assert.fail('must not publish success'), revoke: () => assert.fail('caller owns revocation') };
+    await assert.rejects(runSessionCycle(generation, identity, io, ops), error => {
+      assert.equal(error.message, reason);
+      assert.equal(refreshRetryDelay(error, pending, 0), null);
+      return true;
+    });
+    assert.equal(pending, true);
+    assert.equal(checks, 2);
+  }
+});
+
+test('local Git import failure is not a public fetch retry and retains the checkpoint', async () => {
+  const identity = { pid: session.workerPid, ticks: session.workerTicks, boot };
+  let pending = false, localImport = false, isolated;
+  const { ops } = fixture({
+    prepare: (active, target) => prepareSource(active, target, (cwd, args) => {
+      if (args[0] === 'init') { isolated = cwd; return ''; }
+      if (cwd === isolated) {
+        if (args.includes('fetch')) return '';
+        if (args[0] === 'rev-parse') return (args[1].includes('selected') ? target.head : target.base) + '\n';
+        if (args[0] === 'count-objects') return 'size: 1\nsize-pack: 1\n';
+      }
+      if (args[0] === 'ls-remote') return isolated + '\n';
+      assert.ok(args.includes('fetch') && args.includes('protocol.file.allow=always'));
+      localImport = true;
+      throw Error('ACTIVE_GIT_OPERATION_FAILED');
+    }),
+    sync: () => assert.fail('uncertain local import must not sync'),
+  });
+  const io = { read: () => session, begin: () => { pending = true; return 'checkpoint'; },
+    finish: () => assert.fail('uncertain import must retain checkpoint'),
+    write: () => assert.fail('must not publish success'), revoke: () => assert.fail('caller owns revocation') };
+  await assert.rejects(runSessionCycle(generation, identity, io, ops), error => {
+    assert.equal(error.message, 'ACTIVE_GIT_OPERATION_FAILED');
+    assert.equal(refreshRetryDelay(error, null, 0), null);
+    return true;
+  });
+  assert.equal(localImport, true);
+  assert.equal(pending, true);
+  assert.equal(existsSync(isolated), false);
+});
+
 test('hard interruption under real flock leaves a durable recovery checkpoint; only exact clean new-boot state may recover', { skip: process.platform !== 'linux', timeout: 20000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'tk-active-interrupted-'));
   const root = join(dir, 'repo'), state = join(dir, 'state');
@@ -455,9 +578,11 @@ test('hard interruption under real flock leaves a durable recovery checkpoint; o
       git('restore', '--', 'source.txt'); // explicit repair of synthetic fixture only
       const lock = git('rev-parse', '--path-format=absolute', '--git-path', 'index.lock');
       writeFileSync(lock, 'fixture lock');
+      assert.throws(() => requireIdleGit(root), /ACTIVE_GIT_NOT_IDLE/);
       assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), /ACTIVE_RECOVERY_OWNER_REQUIRED/);
       assert.equal(readFileSync(lock, 'utf8'), 'fixture lock');
       rmSync(lock); // fixture owner, never production recovery
+      assert.doesNotThrow(() => requireIdleGit(root));
       assert.equal(recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), true);
       assert.doesNotThrow(() => requireNoInterruptedRefresh(state));
       assert.equal(git('rev-parse', 'HEAD'), target);
