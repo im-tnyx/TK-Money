@@ -172,7 +172,7 @@ test('remaining icons share official glyphs and controlled selection; Bank types
   assert.match(bank, /satisfies Record<BankModeKind, LightMaterialSymbolName>/);
   assert.match(bank, /<MaterialSymbol name=\{symbol\} size=\{size\} color=\{color\}/);
   assert.match(bank, /size = accountFormTokens\.leading\.iconSize/);
-  assert.match(bank, /<ModeIcon name=\{kind\} size=\{accountFormTokens\.paymentMode\.choiceIconSize\} color=\{selected \? colors\.accent : colors\.textPrimary\}/);
+  assert.doesNotMatch(bank.slice(bank.indexOf('export function BankModeEditor'), bank.indexOf('export function BankModeFooter')), /<ModeIcon\b|<MaterialSymbol\b/);
   assert.match(bank, /placeholder="Nickname only \(no credentials\)"/);
   assert.match(bank, /accessibilityHint="Do not enter card numbers, UPI IDs, PINs or credentials\."/);
   assert.doesNotMatch(bank, /Use a nickname only\.|>Payment Mode Type</);
@@ -275,21 +275,28 @@ test('compact day grid, side-by-side month and year, and controlled swipe reuse 
   assert.match(controller, /origin\.key !== presentedCalendarDatePicker\.key \|\| origin\.year !== presentedCalendarDatePicker\.year \|\| origin\.month !== presentedCalendarDatePicker\.month/);
 });
 
-test('four compact payment pills use inline icons and fitted labels with roomier editor spacing', () => {
+test('four text-only payment pills use fitted labels with roomier editor spacing', () => {
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
   assert.match(bank, /compactModeLabels = \{ debitCard: 'Debit Card', upi: 'UPI', cheque: 'Cheque', internetBanking: 'Net Banking' \}/);
   assert.match(bank, /accessibilityLabel=\{label \+ ', maximum ' \+ limit\}/);
   assert.match(bank, /numberOfLines=\{1\} adjustsFontSizeToFit minimumFontScale=\{accountFormTokens\.paymentMode\.choiceLabelMinimumFontScale\}/);
   assert.match(bank, /editor: \{ gap: accountFormTokens\.paymentMode\.editorGap/);
-  assert.match(tokens, /paymentMode: \{ editorGap: spacing\.lg, choiceGap: size\.dp4, choiceIconSize: size\.dp16/);
+  assert.match(tokens, /paymentMode: \{ editorGap: spacing\.lg, choiceGap: size\.dp4, choiceVisualHeight: size\.dp32/);
   assert.doesNotMatch(bank, /ScrollView|flexWrap:/);
 });
 
-test('payment choices keep the icon beside its caption in a single non-scrolling row', () => {
+test('payment choices keep icons only on added rows and compact text-only pills in a single non-scrolling row', () => {
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
-  assert.match(bank, /choicePill: \{ flexDirection: 'row', alignItems: 'center'/);
+  const editor = bank.slice(bank.indexOf('export function BankModeEditor'), bank.indexOf('export function BankModeFooter'));
+  assert.ok(editor.length > 0);
+  assert.doesNotMatch(editor, /<ModeIcon\b|<MaterialSymbol\b/);
+  assert.match(bank, /<ModeIcon name=\{kind\} color=\{colors\.textPrimary\}/);
+  assert.match(editor, /styles\.choiceLabel, typographyTokens\.secondary, fontStyle\('400'\)/);
+  assert.match(bank, /choicePill: \{ flexDirection: 'row', alignItems: 'center', minHeight: accountFormTokens\.paymentMode\.choiceVisualHeight/);
+  assert.match(tokens, /choiceVisualHeight: size\.dp32/);
+  assert.match(bank, /choiceTouch: \{ minHeight: accountFormTokens\.touchSize, minWidth: accountFormTokens\.touchSize/);
   assert.match(bank, /choiceLabel: \{ flex: 1, minWidth: 0, textAlign: 'center'/);
   assert.match(bank, /flexGrow: accountFormTokens\.paymentMode\.choiceFlex\[kind\]/);
   assert.match(tokens, /choiceFlex: \{ debitCard: 1\.25, upi: 0\.75, cheque: 1, internetBanking: 1\.4 \}/);

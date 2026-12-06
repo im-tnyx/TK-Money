@@ -74,6 +74,8 @@ export function Button(props: ButtonProps) {
       minHeight: metrics.visualHeight,
       gap: size === 'xs' ? buttonTokens.compactContentGap : buttonTokens.contentGap,
       paddingHorizontal: circle || variant === 'ghost' ? 0 : metrics.horizontalPadding,
+      paddingStart: size === 'xs' && !circle && variant !== 'ghost' && props.icon && props.iconPosition !== 'end'
+        ? buttonTokens.compactLeadingPadding : undefined,
       paddingVertical: circle ? 0 : size === 'xs' ? buttonTokens.compactVerticalPadding : buttonTokens.verticalPadding,
       borderWidth: appearance.outlined ? StyleSheet.hairlineWidth : 0,
       borderColor: appearance.borderColor,

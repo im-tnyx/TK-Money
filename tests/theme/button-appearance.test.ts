@@ -15,6 +15,7 @@ test('pill radius and Button geometry are governed by physical, semantic and com
   assert.equal(buttonTokens.mutedOpacity, 0.65);
   assert.equal(buttonTokens.compactVerticalPadding, physicalSize.dp2);
   assert.equal(buttonTokens.compactContentGap, 0);
+  assert.equal(buttonTokens.compactLeadingPadding, physicalSize.dp4);
   assert.deepEqual(buttonTokens.sizes, {
     xs: { visualHeight: 28, touchHeight: 44, horizontalPadding: 8, iconSize: 16 },
     sm: { visualHeight: 36, touchHeight: 44, horizontalPadding: 12, iconSize: 16 },

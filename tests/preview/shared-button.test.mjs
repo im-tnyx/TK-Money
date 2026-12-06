@@ -71,3 +71,12 @@ test('compact standalone visual height is independent of its minimum pressable t
   assert.match(nav, /backButtonSize: buttonTokens\.toolbar\.visualSize/);
   assert.match(nav, /backIconSize: buttonTokens\.toolbar\.iconSize/);
 });
+
+test('compact leading icon buttons reduce only start padding and retain zero icon gap', () => {
+  const button = read('src/shared/ui/button.tsx');
+  const tokens = read('src/shared/theme/tokens/components/button.ts');
+  assert.match(tokens, /compactLeadingPadding: size\.dp4/);
+  assert.match(button, /paddingHorizontal: circle \|\| variant === 'ghost' \? 0 : metrics\.horizontalPadding/);
+  assert.match(button, /paddingStart: size === 'xs' && !circle && variant !== 'ghost' && props\.icon && props\.iconPosition !== 'end'\s*\? buttonTokens\.compactLeadingPadding : undefined/);
+  assert.match(button, /gap: size === 'xs' \? buttonTokens\.compactContentGap : buttonTokens\.contentGap/);
+});

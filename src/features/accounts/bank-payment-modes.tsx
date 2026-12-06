@@ -69,9 +69,8 @@ export function BankModeEditor({ name, disabled, choices, onName }: ModeEditorPr
           accessibilityState={{ checked: selected, disabled: choiceDisabled }} disabled={choiceDisabled}
           onPress={onSelect} style={({ pressed }) => [styles.choiceTouch, { flexGrow: accountFormTokens.paymentMode.choiceFlex[kind] }, (pressed || choiceDisabled) && styles.muted]}>
           <View style={[styles.choicePill, { borderColor: selected ? colors.accent : colors.surfaceBorder }]}>
-            <ModeIcon name={kind} size={accountFormTokens.paymentMode.choiceIconSize} color={selected ? colors.accent : colors.textPrimary} />
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={accountFormTokens.paymentMode.choiceLabelMinimumFontScale}
-              style={[styles.choiceLabel, typographyTokens.caption, fontStyle('400'), { color: selected ? colors.accent : colors.textPrimary }]}>{compactModeLabels[kind]}</Text>
+              style={[styles.choiceLabel, typographyTokens.secondary, fontStyle('400'), { color: selected ? colors.accent : colors.textPrimary }]}>{compactModeLabels[kind]}</Text>
           </View>
         </Pressable>)}
     </View>
@@ -93,7 +92,7 @@ const styles = StyleSheet.create({
   editor: { gap: accountFormTokens.paymentMode.editorGap },
   choices: { flexDirection: 'row', alignItems: 'stretch', gap: accountFormTokens.paymentMode.choiceGap },
   choiceTouch: { minHeight: accountFormTokens.touchSize, minWidth: accountFormTokens.touchSize, flexBasis: 0, flexShrink: 1, justifyContent: 'center' },
-  choicePill: { flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.choiceContentGap, minHeight: accountFormTokens.touchSize, borderRadius: buttonTokens.radius, borderWidth: 1, padding: accountFormTokens.paymentMode.choicePadding, justifyContent: 'center' },
+  choicePill: { flexDirection: 'row', alignItems: 'center', minHeight: accountFormTokens.paymentMode.choiceVisualHeight, borderRadius: buttonTokens.radius, borderWidth: 1, padding: accountFormTokens.paymentMode.choicePadding, justifyContent: 'center' },
   choiceLabel: { flex: 1, minWidth: 0, textAlign: 'center', includeFontPadding: false },
   muted: { opacity: selectionRowTokens.dimOpacity },
 });
