@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft PR #29 open; Bank mobile/fixture checks passed at 4e68f3a; Wallet slice exact-head validation pending |
+| Status | Draft PR #29 open; Wallet mobile/fixture checks passed at 12726e1; Credit Card slice exact-head validation pending |
 | Active Task | [Account setup foundation](tasks/2026-12-06-account-setup-foundation.md) |
-| Next action | Review the Wallet and Bank Linked Payment Modes preview on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI and device checks before next account group; no financial persistence or merge authorization. |
+| Next action | Review the Credit Card, Wallet and Bank Linked Payment Modes preview on `feat/account-setup-foundation` for [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28), verify exact-head CI and device checks before next account group; no financial persistence or merge authorization. |
 
 ## Currency delivery reconciliation
 

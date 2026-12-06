@@ -5,13 +5,13 @@ import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcile
 
 const prefs: CurrencyPreferences = { ...defaultCurrencyPreferences(), subCodes: ['USD', 'EUR', 'GBP'] };
 
-test('initial picker opens, Cash, Bank and Wallet are enabled, unavailable or stale selections do not alter session', () => {
+test('initial picker opens, Cash, Bank, Credit Card and Wallet are enabled, unavailable or stale selections do not alter session', () => {
   const initial = createAccountSetupSession();
   assert.equal(initial.pickerOpen, true);
   assert.equal(initial.group, null);
-  assert.deepEqual(ACCOUNT_GROUPS.filter((group) => group.enabled).map((group) => group.id), ['cash', 'bank', 'wallet']);
+  assert.deepEqual(ACCOUNT_GROUPS.filter((group) => group.enabled).map((group) => group.id), ['cash', 'bank', 'credit-card', 'wallet']);
   assert.equal(ACCOUNT_GROUPS.length, 6);
-  for (const group of ['credit-card', 'loan', 'investment', 'unknown']) {
+  for (const group of ['loan', 'investment', 'unknown']) {
     assert.equal(updateAccountSetup(initial, { type: 'group.select', group }, prefs), initial);
   }
   assert.equal(updateAccountSetup(initial, { type: 'group.select', group: 'cash' }, null), initial);

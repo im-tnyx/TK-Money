@@ -37,7 +37,7 @@ test('Bank-only payment modes render in the existing editor and one controlled m
   const controller = read('src/features/accounts/use-add-account.ts');
   assert.match(view, /\{bankModes && <BankPaymentModes \{\.\.\.bankModes\} \/>\}/);
   assert.match(controller, /bankModes: group === 'bank' && draft \?/);
-  assert.match(controller, /const sheetVisible = current\.pickerOpen \|\| activeModeEditor !== null/);
+  assert.match(controller, /const sheetVisible = current\.pickerOpen \|\| activeModeEditor !== null \|\| activeCardDayPicker !== null/);
   assert.match(controller, /modeAction\(\{ type: 'cancel', key: activeModeEditor\.key \}\)/);
   assert.equal((picker.match(/<Modal\b/g) ?? []).length, 1);
   assert.match(picker, /modeEditor \? <BankModeEditor \{\.\.\.modeEditor\} \/>/);
@@ -53,11 +53,33 @@ test('Wallet uses the existing name/amount editor without Bank-specific fields, 
   const view = read('src/features/accounts/add-account-screen.tsx');
   const controller = read('src/features/accounts/use-add-account.ts');
   assert.match(session, /id: 'wallet', label: 'Wallet', detail: 'Digital wallets', enabled: true/);
-  assert.match(controller, /form: group !== null && draft \?/);
+  assert.match(controller, /form: group !== null && group !== 'credit-card' && balanceDraft && commonForm \?/);
   assert.match(controller, /bankModes: group === 'bank' && draft \?/);
   assert.match(view, /\{form && <AccountFields \{\.\.\.form\} \/>\}/);
-  assert.match(view, /accessibilityLabel="Account Name"/);
-  assert.match(view, /accessibilityLabel=\{'Opening Amount, ' \+ currencyCode\}/);
+  assert.match(view, /<AccountNameField label="Account Name"/);
+  assert.match(view, /<AccountMoneyField label="Opening Amount"/);
   assert.doesNotMatch(view, /Wallet Type|Wallet Provider|Link Bank/);
   assert.doesNotMatch(controller, /AsyncStorage|expo-sqlite|fetch\(|\bcommit\(/);
+});
+
+test('Credit Card fields use shared money controls, one day-picker modal and permanently disabled payment features', () => {
+  const view = read('src/features/accounts/add-account-screen.tsx');
+  const fields = read('src/features/accounts/credit-card-fields.tsx');
+  const controls = read('src/features/accounts/account-form-fields.tsx');
+  const session = read('src/features/accounts/account-setup-session.ts');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  const sheet = read('src/features/accounts/account-group-picker.tsx');
+  assert.match(session, /id: 'credit-card', label: 'Credit Card', detail: 'Credit card accounts', enabled: true/);
+  assert.match(view, /\{creditCardForm && <CreditCardFields \{\.\.\.creditCardForm\} \/>\}/);
+  assert.match(fields, /<AccountNameField label="Card Name"/);
+  assert.match(fields, /<AccountMoneyField label="Opening Outstanding"[^\n]*\{\.\.\.currency\} \/>/);
+  assert.match(fields, /<AccountMoneyField label="Total Credit Limit"[^\n]*currencyChoices=\{currencyChoices\}/);
+  assert.match(controls, /accessibilityLabel=\{label \+ ', ' \+ currencyCode\}/);
+  assert.match(fields, /accessibilityLabel="Payment From"[^\n]*accessibilityState=\{\{ disabled: true \}\}/);
+  assert.match(fields, /accessibilityState=\{\{ disabled: true, checked: false \}\} disabled value=\{false\}/);
+  assert.match(controller, /CARD_MONTH_DAYS\.map/);
+  assert.match(controller, /type: 'card.day.close', key: activeCardDayPicker\.key/);
+  assert.match(sheet, /dayPicker \? <CardDayChoices \{\.\.\.dayPicker\} \/>/);
+  assert.equal((sheet.match(/<Modal\b/g) ?? []).length, 1);
+  assert.doesNotMatch(fields, /<Modal\b|AsyncStorage|expo-sqlite|fetch\(/);
 });
