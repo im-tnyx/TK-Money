@@ -2,12 +2,15 @@ import { size } from '../primitive/values';
 import { radius, spacing } from '../foundation/geometry';
 import { fontSize, fontWeight } from '../typography/scales';
 
-/** Existing native input geometries, independent of Button dimensions. */
+/** Native input geometry and explicitly selected content insets. */
 export const inputTokens = {
-  plain: { minHeight: size.dp46, paddingHorizontal: 0, paddingVertical: spacing.sm },
-  outline: { minHeight: size.dp48, paddingHorizontal: spacing.md, borderWidth: size.dp1, borderRadius: radius.xl },
-  // The platform's hairline stroke is resolved by the native component.
-  softOutline: { minHeight: size.dp48, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.xl },
+  plain: { minHeight: size.dp46 },
+  outline: { minHeight: size.dp48, borderWidth: size.dp0_5, borderRadius: radius.xl },
+  padding: {
+    // Zero overrides native default TextInput padding, independently of variant.
+    none: { paddingHorizontal: 0, paddingVertical: 0 },
+    inset: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  },
   displayName: { fontSize: fontSize.sp24, fontWeight: fontWeight.w600 },
   displayAmount: { fontSize: fontSize.sp24, fontWeight: fontWeight.w400 },
 } as const;

@@ -24,7 +24,7 @@ export function CustomGroupSheet({ sheet }: { sheet: Sheet }) {
       {deleting ? <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>
         Delete the custom label "{sheet.name}"? This does not delete any financial accounts.
       </Text> : <>
-        <InputField key={sheet.key} accessibilityLabel="Group Name" disabled={disabled} variant="soft-outline"
+        <InputField key={sheet.key} accessibilityLabel="Group Name" disabled={disabled} variant="outline" padding="inset"
           value={sheet.name} onChangeText={sheet.onName} autoCapitalize="words" autoCorrect={false} multiline={false}
           maxLength={MAX_CUSTOM_GROUP_NAME_LENGTH} placeholder="Group Name" />
         <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>

@@ -74,7 +74,7 @@ export function BankPaymentModes({ canAdd, limitReached, disabled, onAdd, rows }
 export function BankModeEditor({ name, disabled, canApply, choices, onName, onApply }: ModeEditorProps) {
   const { colors, fontStyle } = useAppTheme();
   return <View style={styles.editor}>
-    <InputField accessibilityLabel="Payment Mode Name" disabled={disabled} variant="outline"
+    <InputField accessibilityLabel="Payment Mode Name" disabled={disabled} variant="outline" padding="inset"
       value={name} onChangeText={onName} maxLength={BANK_MODE_NAME_MAX_LENGTH}
       placeholder="Payment Mode Name" />
     <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>Use a nickname only. Do not enter card numbers, UPI IDs, PINs or credentials.</Text>

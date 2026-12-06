@@ -4,25 +4,28 @@ import { size } from '../../src/shared/theme/primitives';
 import { cardTokens, inputTokens, radius, spacing } from '../../src/shared/theme/tokens';
 import { fontSize, fontWeight } from '../../src/shared/theme/tokens/typography/scales';
 
-test('shared input geometry preserves padding and uses the same radius as Card for both outlines', () => {
-  assert.deepEqual(inputTokens.plain, { minHeight: 46, paddingHorizontal: 0, paddingVertical: 8 });
-  assert.deepEqual(inputTokens.outline, { minHeight: 48, paddingHorizontal: 12, borderWidth: 1, borderRadius: 24 });
-  assert.deepEqual(inputTokens.softOutline, { minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 24 });
+test('one outline shares the Card radius and governed thin stroke without implicit padding', () => {
+  assert.deepEqual(Object.keys(inputTokens), ['plain', 'outline', 'padding', 'displayName', 'displayAmount']);
+  assert.deepEqual(inputTokens.plain, { minHeight: 46 });
+  assert.deepEqual(inputTokens.outline, { minHeight: 48, borderWidth: 0.5, borderRadius: 24 });
   assert.equal(inputTokens.plain.minHeight, size.dp46);
   assert.equal(inputTokens.outline.minHeight, size.dp48);
-  assert.equal(inputTokens.outline.borderWidth, size.dp1);
+  assert.equal(inputTokens.outline.borderWidth, size.dp0_5);
   assert.equal(inputTokens.outline.borderRadius, radius.xl);
   assert.equal(inputTokens.outline.borderRadius, cardTokens.radius);
-  assert.equal(inputTokens.softOutline.borderRadius, cardTokens.radius);
-  assert.equal(inputTokens.softOutline.borderRadius, radius.xl);
-  assert.equal(inputTokens.plain.paddingVertical, spacing.sm);
-  assert.equal(inputTokens.outline.paddingHorizontal, spacing.md);
-  // Do not accidentally override native vertical padding in the Bank editor.
-  assert.equal('paddingVertical' in inputTokens.outline, false);
-  for (const geometry of [inputTokens.plain, inputTokens.outline, inputTokens.softOutline]) {
+  for (const geometry of [inputTokens.plain, inputTokens.outline]) {
+    assert.equal('paddingHorizontal' in geometry, false);
+    assert.equal('paddingVertical' in geometry, false);
     assert.equal('maxHeight' in geometry, false);
     assert.equal('height' in geometry, false);
   }
+});
+
+test('InputField padding is zero by default and inset is an explicit token preset', () => {
+  assert.deepEqual(inputTokens.padding.none, { paddingHorizontal: 0, paddingVertical: 0 });
+  assert.deepEqual(inputTokens.padding.inset, { paddingHorizontal: 12, paddingVertical: 8 });
+  assert.equal(inputTokens.padding.inset.paddingHorizontal, spacing.md);
+  assert.equal(inputTokens.padding.inset.paddingVertical, spacing.sm);
 });
 
 test('reference input typography is independent of normal body and amount roles', () => {

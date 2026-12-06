@@ -8,7 +8,6 @@ test('sheet tokens preserve established geometry and share the 24dp card/input r
   assert.equal(sheetTokens.radius, 24);
   assert.equal(sheetTokens.radius, cardTokens.radius);
   assert.equal(sheetTokens.radius, inputTokens.outline.borderRadius);
-  assert.equal(sheetTokens.radius, inputTokens.softOutline.borderRadius);
   assert.equal(sheetTokens.maxHeight, '85%');
   assert.equal(sheetTokens.topClearance, 16);
   assert.equal(sheetTokens.minimumBottomInset, 20);
