@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { settingsRow, surfaceShape, topBar, typographyTokens } from '../../shared/theme/tokens';
+import { InputField } from '../../shared/ui/input-field';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { BANK_MODE_NAME_MAX_LENGTH, type BankModeKind } from './bank-payment-mode-draft';
 import type { useAddAccount } from './use-add-account';
@@ -73,10 +74,9 @@ export function BankPaymentModes({ canAdd, limitReached, disabled, onAdd, rows }
 export function BankModeEditor({ name, disabled, canApply, choices, onName, onApply }: ModeEditorProps) {
   const { colors, fontStyle } = useAppTheme();
   return <View style={styles.editor}>
-    <TextInput accessibilityLabel="Payment Mode Name" accessibilityState={{ disabled }} editable={!disabled}
+    <InputField accessibilityLabel="Payment Mode Name" disabled={disabled} variant="outline"
       value={name} onChangeText={onName} maxLength={BANK_MODE_NAME_MAX_LENGTH}
-      placeholder="Payment Mode Name" placeholderTextColor={colors.textSecondary}
-      style={[styles.nameInput, typographyTokens.body, fontStyle('400'), { color: colors.textPrimary, borderColor: colors.surfaceBorder }]} />
+      placeholder="Payment Mode Name" />
     <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>Use a nickname only. Do not enter card numbers, UPI IDs, PINs or credentials.</Text>
     <Text accessibilityRole="header" style={[typographyTokens.secondary, fontStyle('600'), { color: colors.textPrimary }]}>Payment Mode Type</Text>
     <View style={styles.choices}>
@@ -110,7 +110,6 @@ const styles = StyleSheet.create({
   actionTouch: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   actionCircle: { width: topBar.backButtonSize, height: topBar.backButtonSize, borderRadius: topBar.backButtonSize / 2, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   editor: { gap: 12, paddingBottom: 8 },
-  nameInput: { minHeight: 48, paddingHorizontal: 12, borderWidth: 1, borderRadius: 12 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choiceTouch: { minHeight: 44, justifyContent: 'center' },
   choicePill: { minHeight: 32, borderRadius: 16, borderWidth: 1, paddingHorizontal: 10, justifyContent: 'center' },

@@ -26,6 +26,8 @@ Standalone actions use the reusable `Button` in `src/shared/ui/button.tsx` with 
 
 The shared theme token hierarchy is organized under `src/shared/theme/tokens/`: primitive exact values, foundation palette/geometry, semantic color resolution, typography scales/roles and proven reusable component contracts. The existing `tokens.ts`, `primitives.ts` and `palette.ts` entry points remain stable facades; runtime ThemeProvider and feature imports are unchanged. Lower-level modules never import the provider or root barrels. Preserve current resolved colors, geometry, typography and behavior; new roles require actual reusable evidence. See [token ownership](../../src/shared/theme/README.md#token-ownership-and-public-entry-points).
 
+Editable text fields use the controlled `InputField` in `src/shared/ui/input-field.tsx` with canonical `inputTokens`, preserving plain, outline and soft-outline native geometries, selected-font and reference financial-font roles, disabled accessibility and native input options. The account wrappers, Loan rate, Investment tenure, Bank nickname and Custom Group name adopt it without changing draft/controller contracts, currency/editor remount keys or value validation. Input roles are separate from Button size tokens; selection rows and suffixes are composed by their feature owners. See [shared input fields](../../src/shared/theme/README.md#shared-input-fields).
+
 ## Dumb screen contract
 
 Feature screens are presentation-only. Expo Router route modules compose screens with their feature controller hooks; reusable stateful UI may use a dedicated presentation hook. Apply the following boundary to new and modified features.

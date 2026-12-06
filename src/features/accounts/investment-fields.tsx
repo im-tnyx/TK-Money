@@ -1,6 +1,7 @@
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { typographyTokens } from '../../shared/theme/tokens';
+import { InputField } from '../../shared/ui/input-field';
 import { AccountMoneyField, AccountNameField } from './account-form-fields';
 import { CalendarDateField } from './calendar-date-choices';
 import { INVESTMENT_TENURE_MAX_LENGTH } from './investment-draft';
@@ -18,10 +19,9 @@ export function InvestmentFields({ name, amount, startDate, dateExpanded, dateDi
     <View style={styles.field}>
       <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>Tenure (Optional)</Text>
       <View style={styles.row}>
-        <TextInput accessibilityLabel="Tenure (Months), optional" accessibilityState={{ disabled }} editable={!disabled}
+        <InputField accessibilityLabel="Tenure (Months), optional" disabled={disabled}
           value={tenure} onChangeText={onTenure} keyboardType="number-pad" maxLength={INVESTMENT_TENURE_MAX_LENGTH}
-          placeholder="0" placeholderTextColor={colors.textSecondary}
-          style={[styles.input, typographyTokens.financialAmount, fontStyle('400'), { color: colors.textPrimary }]} />
+          placeholder="0" textRole="amount" grow />
         <Text accessible={false} style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>Months</Text>
       </View>
     </View>
@@ -31,5 +31,4 @@ export function InvestmentFields({ name, amount, startDate, dateExpanded, dateDi
 const styles = StyleSheet.create({
   field: { gap: 0 },
   row: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input: { flex: 1, minWidth: 0, minHeight: 46, paddingHorizontal: 0, paddingVertical: 8 },
 });

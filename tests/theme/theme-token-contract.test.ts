@@ -3,12 +3,13 @@ import test from 'node:test';
 
 import { size, opacity } from '../../src/shared/theme/primitives';
 import { palette, accentPalette } from '../../src/shared/theme/palette';
-import { themeColors, resolveThemeColors, spacing, radius, layout, resolveSheetHorizontalPadding, buttonTokens, surfaceShape, topBar, bottomNavigation, settingsRow, swipeAction, typographyTokens } from '../../src/shared/theme/tokens';
+import { themeColors, resolveThemeColors, spacing, radius, layout, resolveSheetHorizontalPadding, buttonTokens, inputTokens, surfaceShape, topBar, bottomNavigation, settingsRow, swipeAction, typographyTokens } from '../../src/shared/theme/tokens';
 import * as physical from '../../src/shared/theme/tokens/primitive/values';
 import * as foundationPalette from '../../src/shared/theme/tokens/foundation/palette';
 import * as geometry from '../../src/shared/theme/tokens/foundation/geometry';
 import * as semantic from '../../src/shared/theme/tokens/semantic/colors';
 import * as button from '../../src/shared/theme/tokens/components/button';
+import * as input from '../../src/shared/theme/tokens/components/input';
 import * as surface from '../../src/shared/theme/tokens/components/surface';
 import * as navigation from '../../src/shared/theme/tokens/components/navigation';
 import * as settings from '../../src/shared/theme/tokens/components/settings';
@@ -26,6 +27,7 @@ test('public theme entry points expose the same canonical declarations', () => {
   assert.equal(layout, geometry.layout);
   assert.equal(resolveSheetHorizontalPadding, geometry.resolveSheetHorizontalPadding);
   assert.equal(buttonTokens, button.buttonTokens);
+  assert.equal(inputTokens, input.inputTokens);
   assert.equal(surfaceShape, surface.surfaceShape);
   assert.equal(topBar, navigation.topBar);
   assert.equal(bottomNavigation, navigation.bottomNavigation);
@@ -65,7 +67,7 @@ test('light and dark semantic color values are unchanged by token extraction', (
 });
 
 test('existing component and typography metrics retain their exact values', () => {
-  assert.deepEqual(radius, { xl: 24, full: 999 });
+  assert.deepEqual(radius, { md: 12, xl: 24, full: 999 });
   assert.deepEqual(spacing, { sm: 8, md: 12, lg: 16 });
   assert.deepEqual(layout, { screenHorizontalPadding: 16, sheetHorizontalPadding: 16, cardHorizontalPadding: 16 });
   assert.deepEqual(surfaceShape, { cornerRadius: 24 });

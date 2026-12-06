@@ -1,11 +1,12 @@
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { CurrencyCode } from '../../shared/currency/currency-catalog';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { typographyTokens } from '../../shared/theme/tokens';
+import { inputTokens, typographyTokens } from '../../shared/theme/tokens';
+import { InputField } from '../../shared/ui/input-field';
 
 /** Feature-local reference geometry; opt in per form without changing the standard fields. */
-export const accountReferenceField = { iconSize: 24, columnGap: 16, labelInset: 40, amountSize: 24, daySize: 26 } as const;
+export const accountReferenceField = { iconSize: 24, columnGap: 16, labelInset: 40, amountSize: inputTokens.displayAmount.fontSize, daySize: 26 } as const;
 
 type TextFieldProps = { label: string; value: string; disabled: boolean; onChange: (value: string) => void; referenceLayout?: boolean };
 type CurrencyChoice = { code: CurrencyCode; symbol: string; selected: boolean; onSelect: () => void };
@@ -16,11 +17,10 @@ type MoneyFieldProps = TextFieldProps & {
 };
 
 export function AccountNameField({ label, value, disabled, onChange, referenceLayout = false }: TextFieldProps) {
-  const { colors, fontStyle } = useAppTheme();
-  const input = <TextInput accessibilityLabel={label} accessibilityState={{ disabled }} editable={!disabled}
-    value={value} onChangeText={onChange} placeholder={label} placeholderTextColor={colors.textSecondary}
-    style={[styles.input, typographyTokens.body, fontStyle('400'), { color: colors.textPrimary },
-      referenceLayout && [styles.referenceName, styles.amount, fontStyle('600')]]} />;
+  const { colors } = useAppTheme();
+  const input = <InputField accessibilityLabel={label} disabled={disabled}
+    value={value} onChangeText={onChange} placeholder={label}
+    textRole={referenceLayout ? 'display-name' : 'body'} grow={referenceLayout} />;
   if (!referenceLayout) return input;
   return <View style={styles.referenceRow}>
     <View accessible={false} style={styles.referenceIcon}>
@@ -33,7 +33,7 @@ export function AccountNameField({ label, value, disabled, onChange, referenceLa
 }
 
 export function AccountMoneyField({ label, value, disabled, onChange, currencySymbol, currencyCode, currencyChoices = [], referenceLayout = false }: MoneyFieldProps) {
-  const { colors, fontStyle, financialFontStyle } = useAppTheme();
+  const { colors, fontStyle } = useAppTheme();
   const choices = currencyChoices.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
     style={referenceLayout ? styles.referenceCurrencyScroll : styles.currencyScroll} contentContainerStyle={styles.currencyChoices}>
     {currencyChoices.map(({ code, symbol, selected, onSelect }) =>
@@ -49,10 +49,9 @@ export function AccountMoneyField({ label, value, disabled, onChange, currencySy
       referenceLayout && styles.referenceLabel]}>{label}</Text>
     <View style={referenceLayout ? styles.referenceRow : styles.amountRow}>
       {referenceLayout ? <View accessible={false} style={styles.referenceIcon}>{symbol}</View> : symbol}
-      <TextInput key={currencyCode} accessibilityLabel={label + ', ' + currencyCode} accessibilityState={{ disabled }} editable={!disabled}
-        value={value} onChangeText={onChange} placeholder="0" placeholderTextColor={colors.textSecondary}
-        keyboardType="decimal-pad" style={[styles.input, styles.amount, typographyTokens.financialAmount, fontStyle('400'), { color: colors.textPrimary },
-          referenceLayout && [styles.referenceAmount, financialFontStyle('400')]]} />
+      <InputField key={currencyCode} accessibilityLabel={label + ', ' + currencyCode} disabled={disabled}
+        value={value} onChangeText={onChange} placeholder="0" keyboardType="decimal-pad"
+        textRole={referenceLayout ? 'display-amount' : 'amount'} grow />
       {!referenceLayout && choices}
     </View>
     {referenceLayout && choices}
@@ -61,9 +60,7 @@ export function AccountMoneyField({ label, value, disabled, onChange, currencySy
 
 const styles = StyleSheet.create({
   field: { gap: 0 },
-  input: { minHeight: 46, paddingHorizontal: 0, paddingVertical: 8 },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  amount: { flex: 1, minWidth: 0 },
   currencyScroll: { flexGrow: 0, maxWidth: '56%' },
   currencyChoices: { gap: 6, alignItems: 'center' },
   currencyChoice: { minWidth: 38, minHeight: 44, paddingHorizontal: 8, borderWidth: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
@@ -71,8 +68,6 @@ const styles = StyleSheet.create({
   referenceRow: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: accountReferenceField.columnGap },
   referenceIcon: { width: accountReferenceField.iconSize, alignItems: 'center', justifyContent: 'center' },
   referenceLabel: { marginStart: accountReferenceField.labelInset },
-  referenceName: { fontSize: accountReferenceField.amountSize, fontWeight: '600' },
   referenceSymbol: { fontSize: accountReferenceField.amountSize, fontWeight: '600', textAlign: 'center' },
-  referenceAmount: { fontSize: accountReferenceField.amountSize, fontWeight: '400' },
   referenceCurrencyScroll: { marginStart: accountReferenceField.labelInset, flexGrow: 0 },
 });

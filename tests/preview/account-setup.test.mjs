@@ -79,7 +79,7 @@ test('Credit Card restores the reference card hierarchy, shared money controls, 
   assert.match(fields, />of every month<\/Text>/);
   assert.match(fields, /financialFontStyle\('600'\)/);
   assert.match(controls, /referenceLayout = false/);
-  assert.match(controls, /referenceLayout && \[styles\.referenceAmount, financialFontStyle\('400'\)\]/);
+  assert.match(controls, /textRole=\{referenceLayout \? 'display-amount' : 'amount'\}/);
   assert.match(controls, /referenceLayout && choices/);
   const name = fields.indexOf('label="Name"');
   const available = fields.indexOf('label="Current Available Limit"');
@@ -157,7 +157,7 @@ test('Investment uses shared name, money and calendar controls, optional constra
 test('All raw monetary callbacks carry the originating currency, and the amount input remounts on unit changes', () => {
   const controller = read('src/features/accounts/use-add-account.ts');
   const fields = read('src/features/accounts/account-form-fields.tsx');
-  assert.match(fields, /<TextInput key=\{currencyCode\} accessibilityLabel=\{label \+ ', ' \+ currencyCode\}/);
+  assert.match(fields, /<InputField key=\{currencyCode\} accessibilityLabel=\{label \+ ', ' \+ currencyCode\}/);
   assert.match(controller, /type: 'amount', group, currency: balanceDraft\.currency, value/);
   for (const field of ['availableLimit', 'creditLimit']) {
     assert.ok(controller.includes("type: 'card.money', field: '" + field + "', currency: cardDraft.currency, value"));

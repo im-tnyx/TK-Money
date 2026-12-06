@@ -1,10 +1,11 @@
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { MAX_CUSTOM_GROUP_NAME_LENGTH } from '../../shared/account-groups/custom-account-groups';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSheetHorizontalPadding, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { Button } from '../../shared/ui/button';
+import { InputField } from '../../shared/ui/input-field';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import type { useAccountGroups } from './use-account-groups';
 
@@ -37,10 +38,9 @@ export function CustomGroupSheet({ sheet }: { sheet: Sheet }) {
           {deleting ? <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>
             Delete the custom label "{sheet.name}"? This does not delete any financial accounts.
           </Text> : <>
-            <TextInput key={sheet.key} accessibilityLabel="Group Name" accessibilityState={{ disabled }} editable={!disabled}
+            <InputField key={sheet.key} accessibilityLabel="Group Name" disabled={disabled} variant="soft-outline"
               value={sheet.name} onChangeText={sheet.onName} autoCapitalize="words" autoCorrect={false} multiline={false}
-              maxLength={MAX_CUSTOM_GROUP_NAME_LENGTH} placeholder="Group Name" placeholderTextColor={colors.textSecondary}
-              style={[styles.input, typographyTokens.body, fontStyle('400'), { color: colors.textPrimary, borderColor: colors.surfaceBorder }]} />
+              maxLength={MAX_CUSTOM_GROUP_NAME_LENGTH} placeholder="Group Name" />
             <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>
               Custom groups are display labels only, not financial account types.
             </Text>
@@ -63,5 +63,4 @@ const styles = StyleSheet.create({
   header: { minHeight: settingsRow.minHeight, flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
   title: { flex: 1, ...typographyTokens.sheetTitle },
   content: { gap: 12, paddingBottom: 8 },
-  input: { minHeight: 48, borderWidth: StyleSheet.hairlineWidth, borderRadius: surfaceShape.cornerRadius, paddingHorizontal: 12, paddingVertical: 8 },
 });

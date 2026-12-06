@@ -3,6 +3,7 @@ export { themeColors, resolveThemeColors } from './tokens/semantic/colors';
 export { radius, spacing, layout, resolveSheetHorizontalPadding } from './tokens/foundation/geometry';
 export { surfaceShape } from './tokens/components/surface';
 export { buttonTokens } from './tokens/components/button';
+export { inputTokens } from './tokens/components/input';
 export { bottomNavigation, topBar } from './tokens/components/navigation';
 export { settingsRow, swipeAction } from './tokens/components/settings';
 export { typographyTokens } from './tokens/typography/roles';

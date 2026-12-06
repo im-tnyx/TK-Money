@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AccountDisclosureChevron } from './account-disclosure-chevron';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { typographyTokens } from '../../shared/theme/tokens';
+import { InputField } from '../../shared/ui/input-field';
 import { AccountMoneyField, AccountNameField } from './account-form-fields';
 import { CalendarDateField } from './calendar-date-choices';
 import type { useAddAccount } from './use-add-account';
@@ -26,10 +27,9 @@ export function LoanFields({ name, principal, emiAmount, fees, interestRate, fir
       <View style={styles.field}>
         <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>Interest Rate (%) (Optional)</Text>
         <View style={styles.row}>
-          <TextInput accessibilityLabel="Interest Rate (%), optional" accessibilityState={{ disabled }} editable={!disabled}
+          <InputField accessibilityLabel="Interest Rate (%), optional" disabled={disabled}
             value={interestRate} onChangeText={onInterestRate} keyboardType="decimal-pad" placeholder="0"
-            placeholderTextColor={colors.textSecondary}
-            style={[styles.rateInput, typographyTokens.financialAmount, fontStyle('400'), { color: colors.textPrimary }]} />
+            textRole="amount" grow />
           <Text accessible={false} style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }]}>%</Text>
         </View>
       </View>
@@ -41,6 +41,5 @@ const styles = StyleSheet.create({
   row: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8 },
   label: { flex: 1, flexShrink: 1 },
   field: { gap: 0 },
-  rateInput: { flex: 1, minWidth: 0, minHeight: 46, paddingHorizontal: 0, paddingVertical: 8 },
   muted: { opacity: 0.6 },
 });

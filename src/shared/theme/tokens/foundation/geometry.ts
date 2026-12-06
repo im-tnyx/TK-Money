@@ -9,6 +9,7 @@ export const spacing = {
 
 /** Semantic radius roles alias governed physical values, not feature-local geometry. */
 export const radius = {
+  md: size.dp12,
   xl: size.dp24,
   full: size.dp999,
 } as const;

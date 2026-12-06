@@ -10,6 +10,7 @@ test('theme entry points re-export canonical token declarations without redefini
   assert.match(facade, /export \{ themeColors, resolveThemeColors \} from '\.\/tokens\/semantic\/colors'/);
   assert.match(facade, /export \{ radius, spacing, layout, resolveSheetHorizontalPadding \} from '\.\/tokens\/foundation\/geometry'/);
   assert.match(facade, /export \{ buttonTokens \} from '\.\/tokens\/components\/button'/);
+  assert.match(facade, /export \{ inputTokens \} from '\.\/tokens\/components\/input'/);
   assert.match(facade, /export \{ typographyTokens \} from '\.\/tokens\/typography\/roles'/);
   assert.doesNotMatch(facade, /export const |export function /);
   assert.match(read('primitives.ts'), /export \{ size, opacity \} from '\.\/tokens\/primitive\/values'/);
@@ -19,7 +20,7 @@ test('theme entry points re-export canonical token declarations without redefini
 test('token families depend on lower-level owners rather than the public barrels or runtime theme', () => {
   for (const file of ['tokens/primitive/values.ts', 'tokens/foundation/palette.ts',
     'tokens/foundation/geometry.ts', 'tokens/semantic/colors.ts', 'tokens/typography/scales.ts',
-    'tokens/typography/roles.ts', 'tokens/components/button.ts', 'tokens/components/surface.ts',
+    'tokens/typography/roles.ts', 'tokens/components/button.ts', 'tokens/components/input.ts', 'tokens/components/surface.ts',
     'tokens/components/navigation.ts', 'tokens/components/settings.ts']) {
     const source = read(file);
     assert.doesNotMatch(source, /from ['"](?:[^'"]*theme-provider|\.\.\/\.\.\/(?:tokens|primitives|palette)|\.\.\/(?:tokens|primitives|palette))['"]/m,
