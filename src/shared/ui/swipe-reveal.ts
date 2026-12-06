@@ -24,7 +24,7 @@ export function shouldRevealSwipe(offset: number): boolean {
 }
 
 /** One gesture owner and at most one revealed row per list. No financial actions. */
-export function createSwipeRevealCoordinator<Key extends string>(publish: (key: Key | null) => void) {
+export function createSwipeRevealCoordinator<Key extends string>(publish: (key: Key | null) => void, onOpened: () => void = () => {}) {
   let owner: Key | null = null;
   let opened: Key | null = null;
   function update(key: Key | null) {
@@ -40,11 +40,22 @@ export function createSwipeRevealCoordinator<Key extends string>(publish: (key: 
     finish(key: Key, reveal: boolean): boolean {
       if (owner !== key) return false;
       owner = null;
+      const newlyOpened = reveal && opened !== key;
       update(reveal ? key : null);
+      if (newlyOpened) onOpened();
       return true;
     },
     close() { owner = null; update(null); },
     isDragging: () => owner !== null,
     isOpen: (key: Key) => opened === key,
+  };
+}
+
+/** Mark the same bubbling touch without intercepting scroll or press responders. */
+export function createSwipeTouchBoundary() {
+  const inside = new WeakSet<object>();
+  return {
+    markInside(event: object) { inside.add(event); },
+    isOutside(event: object) { return !inside.delete(event); },
   };
 }

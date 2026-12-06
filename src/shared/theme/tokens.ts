@@ -87,7 +87,7 @@ export const settingsRow = {
 } as const;
 
 /** Compact destructive reveal action; the full row slot is the touch target. */
-export const swipeAction = { circleSize: 40 } as const;
+export const swipeAction = { circleSize: 36, labelGap: 2, labelLineHeight: 14, cardGap: 8 } as const;
 
 export const topBar = {
   height: size.dp50,

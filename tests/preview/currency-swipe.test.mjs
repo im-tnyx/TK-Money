@@ -28,3 +28,33 @@ test('list and detail share validated removal and only detail navigates back aft
   assert.match(controller, /type: 'remove', code: selected, confirmed: true/);
   assert.match(controller, /action\.type === 'remove' && mode === 'detail'/);
 });
+
+test('individual cards move with their surface and expose a labelled progressive action', () => {
+  const screen = read('src/features/currency/sub-currency-screen.tsx');
+  const row = read('src/shared/ui/swipe-delete-row.tsx');
+  const hook = read('src/shared/ui/use-swipe-reveal.ts');
+  assert.match(screen, /<SwipeDeleteRow[\s\S]*?<CurrencyCard><CurrencyRow[\s\S]*?<\/CurrencyCard>\s*<\/SwipeDeleteRow>/);
+  assert.match(row, /<Animated\.View \{\.\.\.panHandlers\}[\s\S]*?\{children\}/);
+  assert.match(row, />Delete<\/Text>/);
+  assert.match(row, /opacity: actionOpacity, transform: \[\{ scale: actionScale \}\]/);
+  assert.match(hook, /start\.current = currentOffset\.current/);
+  assert.match(hook, /actionScale = useMemo/);
+  assert.match(hook, /actionOpacity = useMemo/);
+});
+
+test('list controller owns outside touch, scroll dismissal and existing setting-controlled haptic', () => {
+  const screen = read('src/features/currency/sub-currency-screen.tsx');
+  const row = read('src/shared/ui/swipe-delete-row.tsx');
+  const scaffold = read('src/features/settings/settings-scaffold.tsx');
+  const list = read('src/features/currency/use-sub-currency.ts');
+  assert.match(row, /onTouchStart=\{onRowTouchStart\}/);
+  assert.match(screen, /onContentTouchStart=\{onOutsideTouch\} onScrollBeginDrag=\{onScrollBeginDrag\}/);
+  assert.match(scaffold, /onTouchStart=\{onContentTouchStart\}/);
+  assert.match(scaffold, /onScrollBeginDrag=\{onScrollBeginDrag\}/);
+  assert.match(list, /useHapticFeedback\(\)/);
+  assert.match(list, /createSwipeRevealCoordinator<CurrencyCode>\(setOpenCode, tap\)/);
+  assert.match(list, /touchBoundary\.markInside\(event\.nativeEvent\)/);
+  assert.match(list, /touchBoundary\.isOutside\(event\.nativeEvent\)/);
+  assert.match(list, /onScrollBeginDrag: \(\) => swipe\.close\(\)/);
+  assert.doesNotMatch(list + row, /stopPropagation|expo-haptics|Vibration\.vibrate/);
+});

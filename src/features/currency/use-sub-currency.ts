@@ -1,6 +1,8 @@
 import { useCallback, useLayoutEffect, useState, useRef } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { createSwipeRevealCoordinator } from '../../shared/ui/swipe-reveal';
+import type { GestureResponderEvent } from 'react-native';
+import { useHapticFeedback } from '../../platform/haptic-feedback';
+import { createSwipeRevealCoordinator, createSwipeTouchBoundary } from '../../shared/ui/swipe-reveal';
 import type { CurrencyCode } from '../../shared/currency/currency-catalog';
 import { currencyReferenceSymbol } from '../../shared/currency/currency-catalog';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
@@ -10,8 +12,10 @@ import { useReferenceRates } from './use-reference-rate';
 
 export function useSubCurrency() {
   const view = useCurrencySettings('sub');
+  const { tap } = useHapticFeedback();
   const [openCode, setOpenCode] = useState<CurrencyCode | null>(null);
-  const swipe = useRef(createSwipeRevealCoordinator<CurrencyCode>(setOpenCode)).current;
+  const swipe = useRef(createSwipeRevealCoordinator<CurrencyCode>(setOpenCode, tap)).current;
+  const touchBoundary = useRef(createSwipeTouchBoundary()).current;
   const swipeDisabled = view.screenProps.disabled || view.sheet?.visible === true;
   useFocusEffect(useCallback(() => {
     swipe.close();
@@ -31,6 +35,7 @@ export function useSubCurrency() {
       ...item,
       swipeOpen: openCode === item.code,
       swipeDisabled,
+      onRowTouchStart: (event: GestureResponderEvent) => touchBoundary.markInside(event.nativeEvent),
       onRevealStart: () => !swipeDisabled && swipe.start(item.code),
       onRevealEnd: (reveal: boolean) => swipe.finish(item.code, !swipeDisabled && reveal),
       deleteLabel: 'Remove ' + item.code + ' currency',
@@ -52,6 +57,10 @@ export function useSubCurrency() {
     ...view,
     screenProps: {
       ...view.screenProps,
+      onOutsideTouch: (event: GestureResponderEvent) => {
+        if (touchBoundary.isOutside(event.nativeEvent) && !swipe.isDragging()) swipe.close();
+      },
+      onScrollBeginDrag: () => swipe.close(),
       onAdd: () => { swipe.close(); view.screenProps.onAdd(); },
       goBack: () => { swipe.close(); view.screenProps.goBack(); },
       subCurrencies,

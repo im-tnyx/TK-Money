@@ -17,6 +17,7 @@ export function useSwipeReveal({ open, disabled, onRevealStart, onRevealEnd }: S
   const offset = useRef(new Animated.Value(0)).current;
   const dragging = useRef(false);
   const start = useRef(0);
+  const currentOffset = useRef(0);
   const latest = useRef({ open, disabled, reduceMotion, rtl, onRevealStart, onRevealEnd });
   useLayoutEffect(() => {
     latest.current = { open, disabled, reduceMotion, rtl, onRevealStart, onRevealEnd };
@@ -25,7 +26,7 @@ export function useSwipeReveal({ open, disabled, onRevealStart, onRevealEnd }: S
   const settle = useCallback((reveal: boolean, immediate = false) => {
     offset.stopAnimation();
     const toValue = reveal ? SWIPE_REVEAL.actionWidth : 0;
-    if (immediate || latest.current.reduceMotion) offset.setValue(toValue);
+    if (immediate || latest.current.reduceMotion) { currentOffset.current = toValue; offset.setValue(toValue); }
     else Animated.timing(offset, { toValue, duration: SWIPE_REVEAL.durationMs, useNativeDriver: true }).start();
   }, [offset]);
 
@@ -39,9 +40,14 @@ export function useSwipeReveal({ open, disabled, onRevealStart, onRevealEnd }: S
     }
   }, [disabled, open, reduceMotion, rtl, settle]);
 
-  useLayoutEffect(() => () => {
-    dragging.current = false;
-    offset.stopAnimation();
+  useLayoutEffect(() => {
+    const listener = offset.addListener(({ value }) => { currentOffset.current = value; });
+    return () => {
+      if (dragging.current) latest.current.onRevealEnd(false);
+      dragging.current = false;
+      offset.stopAnimation();
+      offset.removeListener(listener);
+    };
   }, [offset]);
 
   const responder = useMemo(() => PanResponder.create({
@@ -55,12 +61,14 @@ export function useSwipeReveal({ open, disabled, onRevealStart, onRevealEnd }: S
       if (state.disabled || !state.onRevealStart()) return;
       dragging.current = true;
       offset.stopAnimation();
-      start.current = state.open ? SWIPE_REVEAL.actionWidth : 0;
-      offset.setValue(swipeRevealOffset(start.current, gesture.dx, state.rtl));
+      start.current = currentOffset.current;
+      currentOffset.current = swipeRevealOffset(start.current, gesture.dx, state.rtl);
+      offset.setValue(currentOffset.current);
     },
     onPanResponderMove: (_, gesture) => {
       if (dragging.current && !latest.current.disabled) {
-        offset.setValue(swipeRevealOffset(start.current, gesture.dx, latest.current.rtl));
+        currentOffset.current = swipeRevealOffset(start.current, gesture.dx, latest.current.rtl);
+        offset.setValue(currentOffset.current);
       }
     },
     onPanResponderRelease: (_, gesture) => {
@@ -83,5 +91,11 @@ export function useSwipeReveal({ open, disabled, onRevealStart, onRevealEnd }: S
   const direction = swipeDirection(rtl);
   const translation = useMemo(() => Animated.multiply(offset, direction), [offset, direction]);
   const actionTranslation = useMemo(() => Animated.subtract(translation, direction * SWIPE_REVEAL.actionWidth), [translation, direction]);
-  return { panHandlers: responder.panHandlers, translation, actionTranslation };
+  const actionScale = useMemo(() => offset.interpolate({
+    inputRange: [0, SWIPE_REVEAL.actionWidth], outputRange: [0.55, 1], extrapolate: 'clamp',
+  }), [offset]);
+  const actionOpacity = useMemo(() => offset.interpolate({
+    inputRange: [0, SWIPE_REVEAL.actionWidth], outputRange: [0, 1], extrapolate: 'clamp',
+  }), [offset]);
+  return { panHandlers: responder.panHandlers, translation, actionTranslation, actionScale, actionOpacity };
 }

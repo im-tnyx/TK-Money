@@ -42,7 +42,7 @@ test('More shows Currency and Settings headings in order, with App settings belo
 
 test('Sub Currency renders its list heading and card only when saved Sub Currencies exist', () => {
   const source = readFileSync(path.join(process.cwd(), 'src/features/currency/sub-currency-screen.tsx'), 'utf8');
-  assert.match(source, /\{subCurrencies\.length > 0 && <>\s*<CurrencyHeading>Sub Currencies<\/CurrencyHeading>\s*<CurrencyCard>\{subCurrencies\.map\([\s\S]*?<\/CurrencyCard>\s*\{hasReferenceRates && <CurrencyMessage message="Reference rates · Frankfurter" \/>\}\s*<\/>\}/);
+  assert.match(source, /\{subCurrencies\.length > 0 && <>\s*<CurrencyHeading>Sub Currencies<\/CurrencyHeading>\s*<View style=\{\{ gap: swipeAction\.cardGap \}\}>\{subCurrencies\.map\([\s\S]*?<\/View>\s*\{hasReferenceRates && <CurrencyMessage message="Reference rates · Frankfurter" \/>\}\s*<\/>\}/);
   assert.doesNotMatch(source, /label="None"|Use Add to select an optional Sub Currency/);
   assert.match(source, /<CurrencyHeading>Main Currency<\/CurrencyHeading>/);
   assert.match(source, /accessibilityLabel: 'Add Sub Currency'/);
