@@ -2,16 +2,16 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft PR #29 open; Wallet mobile/fixture checks passed at 12726e1; Credit Card candidate, exact-head validation pending |
+| Status | Blocked: Credit Card branch/PR HEAD mismatch; Borrowed-only Loan scope approved, implementation gated |
 | Objective | Account header Add, group-first Cash/Bank/Wallet/Credit Card forms, transient Bank Linked Payment Modes |
 | Implementation owner | ChatGPT (GitHub connector session) |
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner chat, 2026-12-06 IST: "New branch task banakar kaam start kare follow agent.md ke sath go"; subsequent "next". Scope recorded in Issue #28. No merge approval. |
 | Branch / base SHA | `feat/account-setup-foundation` / `f2c4247441f05cd25581ffbcb60a9053c6930391` |
-| Previous implementation commit | `d1fe3fcad76d91a63a490e9c759fa96209e9fd47` (GitHub connector session); Bank slice `4e68f3aa7eb2f29d75afd3189a8906ba84a73df3`; Wallet slice `12726e17747c3e814d7a7df9776646260b2455bc`; Credit Card candidate: see branch commit history and Draft PR #29 head |
+| Previous implementation commit | `d1fe3fcad76d91a63a490e9c759fa96209e9fd47` (GitHub connector session); Bank slice `4e68f3aa7eb2f29d75afd3189a8906ba84a73df3`; Wallet slice `12726e17747c3e814d7a7df9776646260b2455bc`; Credit Card candidate `8a6f6f86f53b734f9e63a3c8ba67b81640b26faa` (remote branch; PR HEAD reconciliation pending) |
 | PR | [Draft PR #29](https://github.com/im-tnyx/TK-Money/pull/29) |
 | Tracking Issue / Project item | [#28](https://github.com/im-tnyx/TK-Money/issues/28), related to broader [#10](https://github.com/im-tnyx/TK-Money/issues/10); Project item URL unavailable |
-| Project status / metadata | Unknown live status; intended In Progress; preserve all metadata |
+| Project status / metadata | Unknown live status; intended Blocked (PR HEAD/CI reconciliation); preserve all metadata |
 | Project sync | PENDING_SYNC, 2026-12-06 UTC: Project #3 read/write capability not available via connector; cannot verify canonical item or transition; no duplicate creation or board completion claim. |
 
 ## Required context
@@ -54,6 +54,15 @@ Owner follow-up `next go` after the stated Credit Card target authorizes this bo
 - Day choices are integers 1–31 displayed as two digits, default 01 and 15. Use a wrap-grid of accessible radio choices in the existing Modal host rather than copying the reference looping wheel. Selection applies the chosen day and dismisses the sheet; Back/Done/outside dismissal leaves it unchanged. Guard stale keys, invalid days, group changes and other modal actions. No calendar date, month-end treatment, billing recurrence or date comparison policy.
 - Payment From is a disabled placeholder, Auto Pay is disabled and false, Save stays disabled. No financial accounts, credit checks, payment execution, credentials, writes, network, ledger, dependencies or other groups. Focused reducer and presentation-boundary tests; native device validation of picker, keyboard, accessibility, theme and haptic behavior remains pending.
 
+## Sequential slice 5 — Borrowed Loan only
+
+Owner instruction on 2026-12-06: "next loan m ek option hatana h givin nahi rahega". Recorded in [Issue #28 comment](https://github.com/im-tnyx/TK-Money/issues/28#issuecomment-7461646641). This supersedes the reference's two-direction Loan UI: Loan is Borrowed only, with no Given direction, selector, form, or hidden Given draft. It is a preview UI decision, not approval of a financial contract.
+
+- Planned fields: Loan Name, Loan Amount, optional EMI Amount, First EMI Date, expandable More Details with optional Fees and Interest Rate. Use the existing shared controls, configured Main/Sub currency, accessible date selection and modal lifecycle. Currency change/removal clears all Loan monetary drafts (amount, EMI and fees); preserve name, rate, selected date and expansion. Keep unrelated groups independent.
+- No EMI calculation, repayment schedule, interest/rounding policy, actual loan, payment source, storage, network, finance migration, new dependency or merge. Save disabled. Add reducer and presentation tests and verify exact-head CI before expanding to Investment.
+- Allowed paths: existing accounts feature and focused tests, this brief, pointer and relevant architecture docs; no changes to workflows, guards, dependencies, data or domain.
+- Implementation blocked until current Credit Card candidate is incorporated into PR #29 and validated at its exact head. Do not mask stale CI or force-push.
+
 ## Validation and review
 
 - GitHub-only implementation. Local git diff check, dependency install, TypeScript, mobile bundles and physical devices not executed here; use existing PR CI for automated checks and explicit device evidence for runtime acceptance. Focused pure draft tests and route/source-boundary tests included.
@@ -61,9 +70,10 @@ Owner follow-up `next go` after the stated Credit Card target authorizes this bo
 - Verified pre-slice PR #29 HEAD `54cf5599cd1dfc0741ab6f5b8505a0d81c9483df` and unchanged main. [Mobile CI](https://github.com/im-tnyx/TK-Money/actions/runs/47677798646) succeeded including Expo dependency check, TypeScript, theme tests, preview tests and Android/iOS bundles. [Fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/47677798708) and [trusted guard workflow](https://github.com/im-tnyx/TK-Money/actions/runs/47677796032) succeeded including publication step. Direct check-run payload unavailable through connector; no separate App check-read claim. No GitHub review or inline comments observed. Prior exact-head evidence does not validate new code.
 - Bank slice exact head `4e68f3aa7eb2f29d75afd3189a8906ba84a73df3`: [mobile job](https://github.com/im-tnyx/TK-Money/actions/runs/47678569926) succeeded including dependency, TypeScript, theme/preview tests and both bundles; [fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/47678569893) succeeded. Earlier guard run 47678568260 canceled; metadata-only mobile run 47678596858 skipped, not a failure. Latest [trusted guard workflow](https://github.com/im-tnyx/TK-Money/actions/runs/47678597270) in progress at slice checkpoint; direct App check-run verification unavailable. No GitHub review/inline findings. These results are historical for the new Wallet candidate; recheck all applicable gates at its exact head. Wallet focused tests added; new-head CI pending at that checkpoint. Local worktree, local diff check and device validation remain unavailable. Static self-review only, no independent pass claimed.
 - Wallet exact head `12726e17747c3e814d7a7df9776646260b2455bc`: [mobile job](https://github.com/im-tnyx/TK-Money/actions/runs/47678783419) succeeded including Expo dependencies, TypeScript, theme/preview tests and Android/iOS bundles; [fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/47678783415) succeeded. Latest [trusted guard](https://github.com/im-tnyx/TK-Money/actions/runs/47678814440) in progress at startup; prior guard canceled and metadata-only mobile skipped. No GitHub review or inline findings. Bank guard 47678597270 previously verified successful in PR description. New Credit Card candidate requires exact-head CI; direct App check-run read and local worktree unavailable.
+- Wallet trusted guard 47678814440 subsequently passed; later metadata-only guard 47679244704 also passed at Wallet head, not Credit Card. At Loan checkpoint, Git ref and branch endpoint both report `8a6f6f86f53b734f9e63a3c8ba67b81640b26faa`; PR #29 head and commit list stop at `12726e17747c3e814d7a7df9776646260b2455bc`. Compare confirms exactly one commit ahead, zero behind. No Actions runs exist for Credit Card SHA. Main unchanged. No reviews/inline findings. Normal documentation-only Contents API update records decision and attempts ordinary synchronization; verify new ref and PR head before further writes. Project intended Blocked, PENDING_SYNC; no live board write.
 - Independent review: Deferred; no independent reviewer or device evidence yet. No formal approval or owner merge authorization.
 - Project #3: PENDING_SYNC. Do not claim Done or close Issue #28/#10.
 
 ## Handoff
 
-Review the new exact Draft PR head, read required checks and record results before enabling another group. Run Cash/Bank/Wallet picker and Bank mode editor Back, currency, limits, keyboard, haptic and appearance acceptance on Android and iOS. Include Credit Card day selection, two-amount currency reset and disabled payment features. Next scoped UI target: Loan, after validation. Keep finance implementation and merge gated separately.
+Review the new exact Draft PR head, read required checks and record results before enabling another group. Run Cash/Bank/Wallet picker and Bank mode editor Back, currency, limits, keyboard, haptic and appearance acceptance on Android and iOS. Include Credit Card day selection, two-amount currency reset and disabled payment features. Next scoped UI target: Borrowed-only Loan, after branch/PR HEAD reconciliation and exact-head validation. Keep finance implementation and merge gated separately.
