@@ -59,16 +59,18 @@ test('list controller owns outside touch, scroll dismissal and existing setting-
   assert.doesNotMatch(list + row, /stopPropagation|expo-haptics|Vibration\.vibrate/);
 });
 
-test('Delete stays beneath the card with a fixed center and a reveal clip that follows its edge', () => {
+test('Delete is fixed to the trailing edge beneath the card and genuinely clipped by the exposed width', () => {
   const row = read('src/shared/ui/swipe-delete-row.tsx');
   const hook = read('src/shared/ui/use-swipe-reveal.ts');
-  assert.match(row, /style=\{\[styles\.revealMask, \{ transform: \[\{ translateX: revealMaskTranslation \}\] \}\]\}/);
-  assert.match(row, /style=\{\[styles\.actionAnchor, \{ transform: \[\{ translateX: actionAnchorTranslation \}\] \}\]\}/);
-  assert.match(row, /revealMask: \{ position: 'absolute', top: 0, bottom: 0, end: 0, width: SWIPE_REVEAL\.actionWidth, overflow: 'hidden' \}/);
-  assert.match(row, /actionAnchor: \{ flex: 1 \}/);
+  assert.match(row, /style=\{\[styles\.revealMask, \{ width: revealWidth \}\]\}/);
+  assert.match(row, /revealMask: \{ position: 'absolute', top: 0, bottom: 0, end: 0, overflow: 'hidden' \}/);
+  assert.match(row, /actionAnchor: \{ position: 'absolute', top: 0, bottom: 0, end: 0, width: SWIPE_REVEAL\.actionWidth \}/);
+  assert.match(row, /button: \{ flex: 1, alignItems: 'flex-end', justifyContent: 'center' \}/);
+  assert.match(row, /actionContent: \{ width: swipeAction\.circleSize, alignItems: 'center'/);
   assert.ok(row.indexOf('style={[styles.revealMask') < row.indexOf('<Animated.View {...panHandlers}'));
-  assert.match(hook, /Animated\.subtract\(translation, direction \* SWIPE_REVEAL\.actionWidth\)/);
-  assert.match(hook, /Animated\.multiply\(revealMaskTranslation, -1\)/);
-  assert.doesNotMatch(row, /translateY|actionTranslation|flexWrap/);
+  assert.match(hook, /const revealWidth = offset;/);
+  assert.match(hook, /Animated\.multiply\(offset, direction\)/);
+  assert.match(hook, /Animated\.timing\(offset, \{ toValue, duration: SWIPE_REVEAL\.durationMs, useNativeDriver: false \}\)/);
+  assert.doesNotMatch(hook + row, /revealMaskTranslation|actionAnchorTranslation|actionTranslation|translateY/);
   assert.match(row, /opacity: actionOpacity, transform: \[\{ scale: actionScale \}\]/);
 });

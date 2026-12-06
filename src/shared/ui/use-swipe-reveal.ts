@@ -27,7 +27,8 @@ export function useSwipeReveal({ open, disabled, onRevealStart, onRevealEnd }: S
     offset.stopAnimation();
     const toValue = reveal ? SWIPE_REVEAL.actionWidth : 0;
     if (immediate || latest.current.reduceMotion) { currentOffset.current = toValue; offset.setValue(toValue); }
-    else Animated.timing(offset, { toValue, duration: SWIPE_REVEAL.durationMs, useNativeDriver: true }).start();
+    // Width is a layout property. Drive width and card translation from the same JS animation.
+    else Animated.timing(offset, { toValue, duration: SWIPE_REVEAL.durationMs, useNativeDriver: false }).start();
   }, [offset]);
 
   useLayoutEffect(() => {
@@ -90,15 +91,13 @@ export function useSwipeReveal({ open, disabled, onRevealStart, onRevealEnd }: S
 
   const direction = swipeDirection(rtl);
   const translation = useMemo(() => Animated.multiply(offset, direction), [offset, direction]);
-  // Move only the clipping window with the card edge. Counter-translate its contents
-  // so the Delete icon and label stay anchored to the trailing edge of the row.
-  const revealMaskTranslation = useMemo(() => Animated.subtract(translation, direction * SWIPE_REVEAL.actionWidth), [translation, direction]);
-  const actionAnchorTranslation = useMemo(() => Animated.multiply(revealMaskTranslation, -1), [revealMaskTranslation]);
+  // The actual clipping width equals the exposed strip, not a transformed full-width mask.
+  const revealWidth = offset;
   const actionScale = useMemo(() => offset.interpolate({
     inputRange: [0, SWIPE_REVEAL.actionWidth], outputRange: [0.55, 1], extrapolate: 'clamp',
   }), [offset]);
   const actionOpacity = useMemo(() => offset.interpolate({
     inputRange: [0, SWIPE_REVEAL.actionWidth], outputRange: [0, 1], extrapolate: 'clamp',
   }), [offset]);
-  return { panHandlers: responder.panHandlers, translation, revealMaskTranslation, actionAnchorTranslation, actionScale, actionOpacity };
+  return { panHandlers: responder.panHandlers, translation, revealWidth, actionScale, actionOpacity };
 }

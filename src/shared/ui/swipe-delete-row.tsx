@@ -19,14 +19,14 @@ type SwipeDeleteRowProps = PropsWithChildren<{
 /** Presentation-only action reveal. Children include the entire moving card. */
 export function SwipeDeleteRow({ children, open, disabled, onRevealStart, onRevealEnd, onRowTouchStart, deleteLabel, onDelete }: SwipeDeleteRowProps) {
   const { colors, fontStyle } = useAppTheme();
-  const { panHandlers, translation, revealMaskTranslation, actionAnchorTranslation, actionScale, actionOpacity } = useSwipeReveal({ open, disabled, onRevealStart, onRevealEnd });
+  const { panHandlers, translation, revealWidth, actionScale, actionOpacity } = useSwipeReveal({ open, disabled, onRevealStart, onRevealEnd });
   const actionAvailable = open && !disabled;
   return <View style={styles.clip} onTouchStart={onRowTouchStart}>
-    {/* Stationary trailing action beneath the card, exposed by a moving clip. */}
+    {/* Real layout clipping follows the exposed card edge; the action is anchored to the row inset. */}
     <Animated.View collapsable={false} pointerEvents={actionAvailable ? 'auto' : 'none'} accessibilityElementsHidden={!actionAvailable}
       importantForAccessibility={actionAvailable ? 'auto' : 'no-hide-descendants'}
-      style={[styles.revealMask, { transform: [{ translateX: revealMaskTranslation }] }]}>
-      <Animated.View style={[styles.actionAnchor, { transform: [{ translateX: actionAnchorTranslation }] }]}>
+      style={[styles.revealMask, { width: revealWidth }]}>
+      <View collapsable={false} style={styles.actionAnchor}>
         <Pressable accessibilityRole="button" accessibilityLabel={deleteLabel} disabled={!actionAvailable}
           accessibilityState={{ disabled: !actionAvailable }} onPress={onDelete}
           style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
@@ -37,11 +37,11 @@ export function SwipeDeleteRow({ children, open, disabled, onRevealStart, onReve
                   fill="none" stroke={colors.onDestructive} strokeWidth={2} strokeLinecap="square" />
               </Svg>
             </View>
-            <Text accessible={false} maxFontSizeMultiplier={1.2}
+            <Text accessible={false} maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}
               style={[typographyTokens.caption, fontStyle('400'), styles.actionLabel, { color: colors.textSecondary }]}>Delete</Text>
           </Animated.View>
         </Pressable>
-      </Animated.View>
+      </View>
     </Animated.View>
     <Animated.View {...panHandlers} style={{ transform: [{ translateX: translation }] }}>
       {children}
@@ -51,11 +51,11 @@ export function SwipeDeleteRow({ children, open, disabled, onRevealStart, onReve
 
 const styles = StyleSheet.create({
   clip: { overflow: 'hidden' },
-  revealMask: { position: 'absolute', top: 0, bottom: 0, end: 0, width: SWIPE_REVEAL.actionWidth, overflow: 'hidden' },
-  actionAnchor: { flex: 1 },
-  button: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  actionContent: { alignItems: 'center', gap: swipeAction.labelGap },
-  actionLabel: { lineHeight: swipeAction.labelLineHeight, includeFontPadding: false, textAlign: 'center' },
+  revealMask: { position: 'absolute', top: 0, bottom: 0, end: 0, overflow: 'hidden' },
+  actionAnchor: { position: 'absolute', top: 0, bottom: 0, end: 0, width: SWIPE_REVEAL.actionWidth },
+  button: { flex: 1, alignItems: 'flex-end', justifyContent: 'center' },
+  actionContent: { width: swipeAction.circleSize, alignItems: 'center', gap: swipeAction.labelGap },
+  actionLabel: { width: '100%', lineHeight: swipeAction.labelLineHeight, includeFontPadding: false, textAlign: 'center' },
   circle: { width: swipeAction.circleSize, height: swipeAction.circleSize, borderRadius: swipeAction.circleSize / 2, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.65 },
 });
