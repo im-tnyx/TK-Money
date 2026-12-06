@@ -1,0 +1,48 @@
+name: TANIK SSH CONTEXT DIAGNOSTIC
+
+# Separate diagnostic only. Existing live, stop and EAS workflows are unchanged.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Apply the job authorization before entering the shared session queue.
+  group: >-
+    ${{
+      github.repository == 'im-tnyx/TK-Money' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == 'im-tnyx' &&
+      github.triggering_actor == 'im-tnyx' &&
+      github.run_attempt == '1' &&
+      'tk-money-preview-session-control' ||
+      format('tk-money-preview-denied-{0}-{1}', github.run_id, github.run_attempt)
+    }}
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    if: >-
+      github.repository == 'im-tnyx/TK-Money' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' && github.actor == 'im-tnyx' &&
+      github.triggering_actor == 'im-tnyx' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: tk-money-codespaces-trusted
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout trusted main diagnostic source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Compare actual non-interactive SSH context
+        env:
+          GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
+          PREFERRED_CODESPACE: ${{ vars.TK_MONEY_PREVIEW_CODESPACE }}
+          PREFERRED_CODESPACE_ID: ${{ vars.TK_MONEY_PREVIEW_CODESPACE_ID }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: node .github/scripts/codespaces/diagnose-ssh-context.mjs
