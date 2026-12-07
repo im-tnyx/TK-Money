@@ -36,7 +36,7 @@ export function useBottomSheetKeyboard(enabled: boolean, reduceMotion: boolean) 
   useEffect(() => {
     if (!enabled) { setOverlap(0); return; }
     if (Platform.OS === 'android') {
-      const update = (frame: KeyboardEvent['endCoordinates'] | undefined, duration: number | null) => {
+      const update = (frame: KeyboardEvent['endCoordinates'] | null | undefined, duration: number | null) => {
         const height = frame && Number.isFinite(frame.height) && frame.height > 0 && Number.isFinite(frame.screenY) ? frame.height : 0;
         keyboardTop.current = height > 0 && frame ? frame.screenY : null;
         setOverlap(height);

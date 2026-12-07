@@ -9,7 +9,7 @@ import { currencyInfo } from '../../shared/currency/currency-catalog';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { BANK_MODE_TYPES, bankModeAvailability, type BankModeAction, type BankModeEditorDraft } from './bank-payment-mode-draft';
 import { CARD_DAY_LABELS, CARD_MONTH_DAYS, formatCardMonthDay, type CardDayField, type CardDayPicker } from './credit-card-draft';
-import { CALENDAR_MONTHS, daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, formatCalendarDateDisplay, localCalendarToday, moveCalendarMonth, type CalendarAccountGroup, type CalendarDatePicker, type CalendarPart, type CalendarStep } from './calendar-date-draft';
+import { CALENDAR_MONTHS, daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, formatCalendarDateDisplay, localCalendarToday, moveCalendarMonth, type CalendarAccountGroup, type CalendarDatePicker, type CalendarMonth, type CalendarPart, type CalendarStep } from './calendar-date-draft';
 import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction, type CurrencyChange } from './account-setup-session';
 
 export function useAddAccount() {
@@ -180,23 +180,37 @@ export function useAddAccount() {
   }
 
   const calendarDateEnabled = available && activeCalendarDatePicker !== null;
-  function moveDatePicker(part: CalendarPart, step: CalendarStep) {
+  function moveDatePicker(part: CalendarPart, step: CalendarStep): boolean {
     const origin = calendarMoveOrigin.current;
     const latest = getSnapshot();
     if (closing.current || !calendarDateEnabled || !latest.isReady || latest.hasReadError || !origin || !presentedCalendarDatePicker ||
-      origin.key !== presentedCalendarDatePicker.key || origin.year !== presentedCalendarDatePicker.year || origin.month !== presentedCalendarDatePicker.month) return;
+      origin.key !== presentedCalendarDatePicker.key || origin.year !== presentedCalendarDatePicker.year || origin.month !== presentedCalendarDatePicker.month) return false;
     const target = moveCalendarMonth(origin, part, step);
-    if (!target) return;
+    if (!target) return false;
     // Admit one movement from the displayed month, before React commits the next frame.
     calendarMoveOrigin.current = { ...origin, ...target };
     tap(); dispatch({ type: 'calendar.move', key: origin.key, part, step });
+    return true;
   }
   const selectedCalendarDate = presentedCalendarDatePicker?.group === 'loan' ? loanDraft?.firstEmiDate
     : presentedCalendarDatePicker?.group === 'investment' ? investmentDraft?.startDate : undefined;
+  const previousMonth = presentedCalendarDatePicker && moveCalendarMonth(presentedCalendarDatePicker, 'month', -1);
+  const nextMonth = presentedCalendarDatePicker && moveCalendarMonth(presentedCalendarDatePicker, 'month', 1);
+  function calendarChoices(month: CalendarMonth, disabled: boolean, onSelect: (date: string) => void) {
+    return Array.from({ length: daysInCalendarMonth(month.year, month.month) }, (_, index) => {
+      const day = index + 1;
+      const date = encodeCalendarDate(month.year, month.month, day)!;
+      return { day, label: String(day).padStart(2, '0'), accessibilityLabel: formatCalendarDate(date),
+        selected: selectedCalendarDate === date, disabled, onSelect: () => onSelect(date) };
+    });
+  }
   const calendarPicker = presentedCalendarDatePicker && selectedCalendarDate ? {
     title: presentedCalendarDatePicker.group === 'loan' ? 'First EMI Date' : 'Start Date',
     swipe: {
       enabled: calendarDateEnabled,
+      reduceMotion,
+      canPrevious: previousMonth !== null,
+      canNext: nextMonth !== null,
       origin: presentedCalendarDatePicker.key + ':' + presentedCalendarDatePicker.year + ':' + presentedCalendarDatePicker.month,
       onStep: (step: CalendarStep) => moveDatePicker('month', step),
     },
@@ -208,21 +222,16 @@ export function useAddAccount() {
       onPrevious: () => moveDatePicker(part, -1),
       onNext: () => moveDatePicker(part, 1),
     })),
-    choices: Array.from({ length: daysInCalendarMonth(presentedCalendarDatePicker.year, presentedCalendarDatePicker.month) }, (_, index) => {
-      const day = index + 1;
-      const date = encodeCalendarDate(presentedCalendarDatePicker.year, presentedCalendarDatePicker.month, day)!;
-      return {
-        day, label: String(day).padStart(2, '0'), accessibilityLabel: formatCalendarDate(date),
-        selected: selectedCalendarDate === date, disabled: !calendarDateEnabled,
-        onSelect: () => {
-          const origin = calendarMoveOrigin.current;
-          const latest = getSnapshot();
-          if (closing.current || !calendarDateEnabled || !latest.isReady || latest.hasReadError || !origin ||
-            origin.key !== presentedCalendarDatePicker.key || origin.year !== presentedCalendarDatePicker.year || origin.month !== presentedCalendarDatePicker.month) return;
-          calendarMoveOrigin.current = null;
-          tap(); dispatch({ type: 'calendar.select', key: presentedCalendarDatePicker.key, value: date });
-        },
-      };
+    // Neighbor pages are decorative and never own selection callbacks.
+    previousChoices: previousMonth ? calendarChoices(previousMonth, false, () => {}) : null,
+    nextChoices: nextMonth ? calendarChoices(nextMonth, false, () => {}) : null,
+    choices: calendarChoices(presentedCalendarDatePicker, !calendarDateEnabled, date => {
+      const origin = calendarMoveOrigin.current;
+      const latest = getSnapshot();
+      if (closing.current || !calendarDateEnabled || !latest.isReady || latest.hasReadError || !origin ||
+        origin.key !== presentedCalendarDatePicker.key || origin.year !== presentedCalendarDatePicker.year || origin.month !== presentedCalendarDatePicker.month) return;
+      calendarMoveOrigin.current = null;
+      tap(); dispatch({ type: 'calendar.select', key: presentedCalendarDatePicker.key, value: date });
     }),
   } : null;
 

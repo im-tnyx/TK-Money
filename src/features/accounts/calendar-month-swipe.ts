@@ -15,3 +15,22 @@ export function calendarSwipeStep(dx: number, dy: number, rtl: boolean): Calenda
   if (!shouldCaptureCalendarSwipe(dx, dy, 1) || Math.abs(dx) < COMMIT_DISTANCE) return null;
   return (rtl ? dx > 0 : dx < 0) ? 1 : -1;
 }
+
+/** Physical page position in a clipped viewport; mirror logical next/previous in RTL. */
+export function calendarPageOffset(step: CalendarStep, width: number, rtl: boolean): number {
+  if (!Number.isFinite(width) || width <= 0) return 0;
+  return step * width * (rtl ? -1 : 1);
+}
+
+/** Track the finger, at most one available page in either direction. */
+export function calendarDragOffset(dx: number, width: number, rtl: boolean, canPrevious: boolean, canNext: boolean): number {
+  if (!Number.isFinite(dx) || !Number.isFinite(width) || width <= 0) return 0;
+  const left = rtl ? canPrevious : canNext;
+  const right = rtl ? canNext : canPrevious;
+  return Math.max(left ? -width : 0, Math.min(right ? width : 0, dx));
+}
+
+export function admittedCalendarSwipeStep(dx: number, dy: number, rtl: boolean, canPrevious: boolean, canNext: boolean): CalendarStep | null {
+  const step = calendarSwipeStep(dx, dy, rtl);
+  return (step === -1 && canPrevious) || (step === 1 && canNext) ? step : null;
+}
