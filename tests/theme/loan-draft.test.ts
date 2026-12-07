@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultCurrencyPreferences, type CurrencyPreferences } from '../../src/shared/currency/currency-preference';
 import { createAccountSetupSession, reconcileAccountSetup, updateAccountSetup } from '../../src/features/accounts/account-setup-session';
-import { daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, formatCalendarDateDisplay, localCalendarToday, moveCalendarMonth, parseCalendarDate } from '../../src/features/accounts/calendar-date-draft';
+import { daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, formatCalendarDateDisplay, formatCalendarNavigationLabel, localCalendarToday, moveCalendarMonth, parseCalendarDate } from '../../src/features/accounts/calendar-date-draft';
 
 const prefs: CurrencyPreferences = { ...defaultCurrencyPreferences(), mainCode: 'USD', subCodes: ['INR', 'EUR'] };
 const today = '2028-01-31';
@@ -104,4 +104,16 @@ test('First EMI date picker guards stale keys and modal actions; navigation/canc
   state = updateAccountSetup(state, { type: 'calendar.select', key: second, value: '2028-02-29' }, prefs);
   assert.equal(state.calendarDatePicker, null);
   assert.equal(state.drafts.loan?.firstEmiDate, '2028-02-29');
+});
+
+test('calendar header abbreviates all months without changing full date or accessibility labels', () => {
+  const full = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const short = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  full.forEach((name, index) => {
+    assert.deepEqual(formatCalendarNavigationLabel({ year: 2026, month: index + 1 }, 'month'), { label: short[index], accessibilityLabel: name });
+    assert.deepEqual(formatCalendarDateDisplay('2026-' + String(index + 1).padStart(2, '0') + '-01'), { day: '01', suffix: name + ' 2026' });
+  });
+  assert.deepEqual(formatCalendarNavigationLabel({ year: 2026, month: 12 }, 'year'), { label: '2026', accessibilityLabel: '2026' });
+  assert.deepEqual(formatCalendarNavigationLabel({ year: 1, month: 1 }, 'year'), { label: '0001', accessibilityLabel: '0001' });
+  assert.deepEqual(formatCalendarNavigationLabel({ year: 2026, month: 13 }, 'month'), { label: '', accessibilityLabel: '' });
 });

@@ -15,6 +15,13 @@ function validMonth(year: number, month: number): boolean {
     Number.isInteger(month) && month >= 1 && month <= 12;
 }
 
+/** Compact English calendar header labels; full civil-date formatting remains unchanged. */
+export function formatCalendarNavigationLabel(current: CalendarMonth, part: CalendarPart): { label: string; accessibilityLabel: string } {
+  if (!validMonth(current.year, current.month)) return { label: '', accessibilityLabel: '' };
+  const full = part === 'month' ? CALENDAR_MONTHS[current.month - 1]! : String(current.year).padStart(4, '0');
+  return { label: part === 'month' ? full.slice(0, 3) : full, accessibilityLabel: full };
+}
+
 export function daysInCalendarMonth(year: number, month: number): number {
   if (!validMonth(year, month)) return 0;
   if (month === 2) return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28;

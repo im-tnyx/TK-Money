@@ -126,6 +126,8 @@ test('account field icon, inset, height and display roles use the canonical scal
   assert.equal(accountFormTokens.date.dayBasis, '13%');
   assert.equal(accountFormTokens.date.swipeSettleMs, 200);
   assert.equal(accountFormTokens.date.swipeReturnMs, 160);
+  assert.equal(accountFormTokens.date.navigationFlex, 1);
+  assert.equal(accountFormTokens.date.navigationGap, size.dp4);
   assert.equal(accountFormTokens.touchSize, size.dp44);
   assert.equal(accountFormTokens.leading.slotWidth, size.dp24);
   assert.equal(accountFormTokens.leading.columnGap, spacing.lg);

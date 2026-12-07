@@ -9,7 +9,7 @@ import { currencyInfo } from '../../shared/currency/currency-catalog';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { BANK_MODE_TYPES, bankModeAvailability, type BankModeAction, type BankModeEditorDraft } from './bank-payment-mode-draft';
 import { CARD_DAY_LABELS, CARD_MONTH_DAYS, formatCardMonthDay, type CardDayField, type CardDayPicker } from './credit-card-draft';
-import { CALENDAR_MONTHS, daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, formatCalendarDateDisplay, localCalendarToday, moveCalendarMonth, type CalendarAccountGroup, type CalendarDatePicker, type CalendarMonth, type CalendarPart, type CalendarStep } from './calendar-date-draft';
+import { daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, formatCalendarDateDisplay, formatCalendarNavigationLabel, localCalendarToday, moveCalendarMonth, type CalendarAccountGroup, type CalendarDatePicker, type CalendarMonth, type CalendarPart, type CalendarStep } from './calendar-date-draft';
 import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction, type CurrencyChange } from './account-setup-session';
 
 export function useAddAccount() {
@@ -216,7 +216,7 @@ export function useAddAccount() {
     },
     navigation: (['month', 'year'] as const).map((part) => ({
       part,
-      label: part === 'month' ? CALENDAR_MONTHS[presentedCalendarDatePicker.month - 1]! : String(presentedCalendarDatePicker.year).padStart(4, '0'),
+      ...formatCalendarNavigationLabel(presentedCalendarDatePicker, part),
       previousDisabled: !calendarDateEnabled || !moveCalendarMonth(presentedCalendarDatePicker, part, -1),
       nextDisabled: !calendarDateEnabled || !moveCalendarMonth(presentedCalendarDatePicker, part, 1),
       onPrevious: () => moveDatePicker(part, -1),

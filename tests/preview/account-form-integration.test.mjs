@@ -267,6 +267,11 @@ test('compact day grid, side-by-side month and year, and controlled swipe reuse 
   assert.match(grid, /flexBasis: accountFormTokens\.date\.dayBasis/);
   assert.match(calendar, /<View style=\{styles\.navigationRow\}>[\s\S]*?\{navigation\.map/);
   assert.match(calendar, /navigationRow: \{ flexDirection: 'row'/);
+  assert.match(calendar, /<View key=\{part\} style=\{styles\.navigation\}>/);
+  assert.match(calendar, /navigation: \{ flex: accountFormTokens\.date\.navigationFlex, minWidth: 0, flexDirection: 'row', alignItems: 'center' \}/);
+  assert.doesNotMatch(calendar, /monthFlex|yearFlex/);
+  assert.match(calendar, /<Text accessibilityLabel=\{accessibilityLabel\} accessibilityLiveRegion="polite" numberOfLines=\{1\}/);
+  assert.match(controller, /\.\.\.formatCalendarNavigationLabel\(presentedCalendarDatePicker, part\)/);
   assert.match(calendar, /<View \{\.\.\.panHandlers\} onLayout=\{onViewportLayout\} style=\{styles\.viewport\}>/);
   assert.match(calendar, /<Animated.View style=\{\{ transform: \[\{ translateX \}\] \}\}>/);
   assert.match(calendar, /<DateChoiceGrid choices=\{choices\} interactionBlocked=\{busy\}/);
