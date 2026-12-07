@@ -100,7 +100,7 @@ test('existing component and typography metrics retain their exact values', () =
 test('inline account currency choices preserve the amount editing width and circular touch geometry', () => {
   assert.equal(accountFormTokens.amountInputMinWidth, size.dp88);
   assert.equal(currencySelectorTokens.touchSize, size.dp44);
-  assert.equal(currencySelectorTokens.iconSize, size.dp36);
+  assert.equal(currencySelectorTokens.iconSize, size.dp32);
   assert.equal(currencySelectorTokens.radius, radius.full);
   assert.equal(currencySelectorTokens.gap, spacing.sm);
 });
@@ -108,6 +108,8 @@ test('inline account currency choices preserve the amount editing width and circ
 test('account field icon, inset, height and display roles use the canonical scale', () => {
   assert.equal(accountFormTokens.leading.iconSize, size.dp20);
   assert.equal(accountFormTokens.date.gridGap, size.dp4);
+  assert.equal(accountFormTokens.date.dayBorderWidth, size.dp0_5);
+  assert.equal(accountFormTokens.date.selectedDayBorderWidth, size.dp1);
   assert.equal(accountFormTokens.date.dayBasis, '13%');
   assert.equal(accountFormTokens.touchSize, size.dp44);
   assert.equal(accountFormTokens.leading.slotWidth, size.dp24);

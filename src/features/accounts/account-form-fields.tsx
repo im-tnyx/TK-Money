@@ -27,15 +27,15 @@ type MoneyFieldProps = TextFieldProps & {
 };
 
 /** One leading slot, label inset and row geometry across the six account forms. */
-export function AccountFieldRow({ leading, label, muted = false, children }: {
-  leading: FieldLeading; label?: string; muted?: boolean; children: ReactNode;
+export function AccountFieldRow({ leading, label, muted = false, reserveCaption = true, children }: {
+  leading: FieldLeading; label?: string; muted?: boolean; reserveCaption?: boolean; children: ReactNode;
 }) {
   const { colors, fontStyle } = useAppTheme();
   const color = muted ? colors.textSecondary : colors.textPrimary;
   return <View style={styles.field}>
-    <View style={styles.captionSlot}>
+    {(label || reserveCaption) && <View style={styles.captionSlot}>
       {label && <Text style={[styles.label, typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>{label}</Text>}
-    </View>
+    </View>}
     <View style={styles.row}>
       <View accessible={false} style={styles.leading}>
         {'icon' in leading
@@ -58,7 +58,7 @@ export function AccountDateValue({ value, suffix }: { value: string; suffix?: st
 }
 
 export function AccountNameField({ label, value, disabled, onChange }: TextFieldProps) {
-  return <AccountFieldRow leading={{ icon: 'text_fields_alt' }}>
+  return <AccountFieldRow leading={{ icon: 'text_fields_alt' }} reserveCaption={false}>
     <InputField accessibilityLabel={label} disabled={disabled}
       value={value} onChangeText={onChange} placeholder={label}
       textRole="display-name" grow />

@@ -61,7 +61,7 @@ test('all six account forms share one leading column, caption inset and display 
   assert.doesNotMatch(fields, /react-native-svg|<Path\b|strokeWidth=/);
   assert.match(fields, /label: \{ marginStart: accountFormTokens\.leading\.labelInset, includeFontPadding: false \}/);
   assert.match(fields, /row: \{ minHeight: accountFormTokens\.fieldValueMinHeight[^}]*gap: accountFormTokens\.leading\.columnGap/);
-  assert.match(fields, /<AccountFieldRow leading=\{\{ icon: 'text_fields_alt' \}\}>/);
+  assert.match(fields, /<AccountFieldRow leading=\{\{ icon: 'text_fields_alt' \}\} reserveCaption=\{false\}>/);
   assert.match(fields, /textRole="display-name" grow/);
   assert.match(fields, /textRole="display-amount" grow/);
   for (const source of [balance, credit, loan, investment]) {
@@ -318,12 +318,15 @@ test('added payment modes show only their icon and nickname on one line, preserv
   assert.doesNotMatch(list, /onPress=\{onEdit\}|onPress=\{onRemove\}|<RowAction/);
 });
 
-test('every account field reserves the same caption slot and currency-safe value area', () => {
+test('account fields share the caption slot and currency-safe value area except the first Name field', () => {
   const fields = read('src/features/accounts/account-form-fields.tsx');
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
   const input = read('src/shared/ui/input-field.tsx');
   const screen = read('src/features/accounts/add-account-screen.tsx');
-  assert.match(fields, /<View style=\{styles\.captionSlot\}>\s*\{label && <Text/);
+  assert.match(fields, /\{\(label \|\| reserveCaption\) && <View style=\{styles\.captionSlot\}>\s*\{label && <Text/);
+  assert.match(fields, /reserveCaption = true/);
+  assert.match(fields, /<AccountFieldRow leading=\{\{ icon: 'text_fields_alt' \}\} reserveCaption=\{false\}>/);
+  assert.equal((fields.match(/reserveCaption=\{false\}/g) ?? []).length, 1);
   assert.match(fields, /captionSlot: \{ minHeight: accountFormTokens\.captionMinHeight, justifyContent: 'flex-end' \}/);
   assert.match(fields, /row: \{ minHeight: accountFormTokens\.fieldValueMinHeight, flexDirection: 'row', alignItems: 'center'/);
   assert.match(tokens, /fieldValueMinHeight: size\.dp56, captionMinHeight: size\.dp16/);
@@ -351,4 +354,22 @@ test('payment overflow has compact shape, accessible overlay, and guarded contro
   assert.match(controller, /menuOrigin\.current\?\.key !== activeMenu\.key/);
   assert.match(tabIcon, /size = bottomNavigation\.iconSize/);
   assert.doesNotMatch(bank, /<Modal\b|<RowAction\b/);
+});
+
+test('compact currency circles, thin unselected calendar borders and title-free payment menu', () => {
+  const tokens = read('src/shared/theme/tokens/components/account-form.ts');
+  const grid = read('src/features/accounts/date-choice-grid.tsx');
+  const selector = read('src/shared/ui/currency-selector.tsx');
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const menu = bank.slice(bank.indexOf('export function BankPaymentModeMenu'), bank.indexOf('export function BankPaymentModes'));
+  assert.match(tokens, /iconSize: size\.dp32, touchSize: size\.dp44, radius: radius\.full/);
+  assert.match(selector, /width: currencySelectorTokens\.iconSize, height: currencySelectorTokens\.iconSize/);
+  assert.match(tokens, /dayBorderWidth: size\.dp0_5, selectedDayBorderWidth: size\.dp1/);
+  assert.match(grid, /borderWidth: selected \? accountFormTokens\.date\.selectedDayBorderWidth : accountFormTokens\.date\.dayBorderWidth/);
+  assert.match(grid, /minHeight: accountFormTokens\.touchSize, minWidth: accountFormTokens\.touchSize/);
+  assert.match(menu, /\[\{ label: 'Edit', icon: 'edit', onPress: onEdit \}, \{ label: 'Delete', icon: 'remove', onPress: onRemove \}\]/);
+  assert.doesNotMatch(menu, /accessibilityRole="header"|>\{name\}<\/Text>|menuTitle/);
+  assert.match(menu, /accessibilityLabel=\{action\.label \+ ' ' \+ name\}/);
+  assert.match(menu, /onAccessibilityEscape=\{onDismiss\}/);
+  assert.match(menu, /onPress=\{onDismiss\}/);
 });

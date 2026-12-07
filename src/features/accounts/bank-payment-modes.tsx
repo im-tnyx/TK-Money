@@ -36,8 +36,6 @@ export function BankPaymentModeMenu({ name, disabled, onDismiss, onEdit, onRemov
       style={[StyleSheet.absoluteFill, { backgroundColor: colors.sheetBackdropSolid }]} />
     <SafeAreaView pointerEvents="box-none" style={styles.menuSafeArea}>
       <View style={[styles.menuCard, { backgroundColor: colors.canvas, borderColor: colors.surfaceBorder }]}>
-        <Text accessibilityRole="header" numberOfLines={1} ellipsizeMode="tail"
-          style={[styles.menuTitle, typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }]}>{name}</Text>
         {([{ label: 'Edit', icon: 'edit', onPress: onEdit }, { label: 'Delete', icon: 'remove', onPress: onRemove }] as const).map(action =>
           <Pressable key={action.icon} accessibilityRole="button" accessibilityLabel={action.label + ' ' + name}
             accessibilityState={{ disabled }} disabled={disabled} onPress={action.onPress}
@@ -118,7 +116,6 @@ const styles = StyleSheet.create({
   menuOverlay: { justifyContent: 'center' },
   menuSafeArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: accountFormTokens.verticalPadding },
   menuCard: { width: '100%', maxWidth: accountFormTokens.paymentMode.menuCardMaxWidth, borderRadius: surfaceShape.cornerRadius, borderWidth: StyleSheet.hairlineWidth, padding: accountFormTokens.paymentMode.menuPadding },
-  menuTitle: { marginBottom: accountFormTokens.rowGap },
   menuAction: { minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.rowGap },
   editor: { gap: accountFormTokens.paymentMode.editorGap },
   choices: { flexDirection: 'row', alignItems: 'stretch', gap: accountFormTokens.paymentMode.choiceGap },

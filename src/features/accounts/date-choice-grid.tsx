@@ -11,7 +11,8 @@ export function DateChoiceGrid({ choices }: { choices: readonly DateChoice[] }) 
     {choices.map(({ day, label, accessibilityLabel, selected, disabled, onSelect }) =>
       <Pressable key={day} accessibilityRole="radio" accessibilityLabel={accessibilityLabel ?? 'Day ' + label}
         accessibilityState={{ checked: selected, disabled }} disabled={disabled} onPress={onSelect}
-        style={({ pressed }) => [styles.day, { borderColor: selected ? colors.accent : colors.surfaceBorder }, (pressed || disabled) && styles.muted]}>
+        style={({ pressed }) => [styles.day, { borderColor: selected ? colors.accent : colors.surfaceBorder,
+          borderWidth: selected ? accountFormTokens.date.selectedDayBorderWidth : accountFormTokens.date.dayBorderWidth }, (pressed || disabled) && styles.muted]}>
         <Text style={[typographyTokens.financialAmount, financialFontStyle('600'), { color: selected ? colors.accent : colors.textPrimary }]}>{label}</Text>
       </Pressable>)}
   </View>;
@@ -20,7 +21,7 @@ export function DateChoiceGrid({ choices }: { choices: readonly DateChoice[] }) 
 const styles = StyleSheet.create({
   days: { flexDirection: 'row', flexWrap: 'wrap', gap: accountFormTokens.date.gridGap, paddingBottom: accountFormTokens.rowGap },
   day: { minHeight: accountFormTokens.touchSize, minWidth: accountFormTokens.touchSize, flexBasis: accountFormTokens.date.dayBasis,
-    flexGrow: 1, borderWidth: accountFormTokens.date.dayBorderWidth, borderRadius: accountFormTokens.date.dayRadius,
+    flexGrow: 1, borderRadius: accountFormTokens.date.dayRadius,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: accountFormTokens.date.dayPadding },
   muted: { opacity: selectionRowTokens.dimOpacity },
 });
