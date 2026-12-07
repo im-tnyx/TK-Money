@@ -1,0 +1,72 @@
+import { validateAccount, type Account } from '../../domain/accounts/account';
+import { accountClassification, type AccountType } from '../../domain/accounts/account-type';
+import { sumMoney, subtractMoney } from '../../domain/money/arithmetic';
+import { POSTING_CURRENCIES, postingPrecision, type PostingCurrency } from '../../domain/money/currency';
+import { createMoney, validateMoney, type Money } from '../../domain/money/money';
+
+const groups = [
+  ['cash', 'Cash'], ['bank', 'Bank Account'], ['wallet', 'Wallet'],
+  ['credit-card', 'Credit Card'], ['loan', 'Loan'], ['investment', 'Investment'],
+] as const satisfies readonly (readonly [AccountType, string])[];
+
+export type AccountBalanceRow = Readonly<{ account: Account; balance: Money }>;
+type Formatter = (money: Money) => string;
+export type AccountAmount = Readonly<{ currency: PostingCurrency; amount: string }>;
+export type AccountOverview = Readonly<{
+  summaries: readonly Readonly<{ currency: PostingCurrency; assets: string | null; liabilities: string | null; netWorth: string | null; total: string }>[];
+  groups: readonly Readonly<{ id: AccountType; label: string; totals: readonly AccountAmount[];
+    rows: readonly Readonly<{ id: string; name: string; currency: PostingCurrency; amount: string }>[] }>[];
+}>;
+
+/** Preserve every minor unit, including values near MAX_SAFE_INTEGER. No FX or display rounding. */
+export function formatExactAccountAmount(value: Money, display: Readonly<{ grouping: 'indian' | 'international' | 'none'; position: 'front' | 'end' | 'none'; symbol: string }>): string {
+  const money = validateMoney(value);
+  const precision = postingPrecision(money.currency);
+  const digits = String(Math.abs(money.minorUnits)).padStart(precision + 1, '0');
+  const whole = precision ? digits.slice(0, -precision) : digits;
+  const fraction = precision ? '.' + digits.slice(-precision) : '';
+  const grouped = display.grouping === 'none' ? whole : new Intl.NumberFormat(display.grouping === 'indian' ? 'en-IN' : 'en-US', { maximumFractionDigits: 0 }).format(Number(whole));
+  const magnitude = grouped + fraction;
+  const amount = display.position === 'front' ? display.symbol + magnitude : display.position === 'end' ? magnitude + ' ' + display.symbol : magnitude;
+  return money.currency + ' ' + (money.minorUnits < 0 ? '-' : '') + amount;
+}
+
+/** Read projection only. Callers supply already-valued rows, not raw special-account metadata.
+ * A liability is a negative signed balance here; a negative asset or positive liability is
+ * not silently reclassified. Only the signed total remains available for that currency.
+ */
+export function buildAccountOverview(input: readonly AccountBalanceRow[], mainCurrency: PostingCurrency, format: Formatter): AccountOverview {
+  const seen = new Set<string>();
+  const active = input.flatMap(row => {
+    const account = validateAccount(row.account);
+    const balance = validateMoney(row.balance);
+    if (seen.has(account.id) || account.currency !== balance.currency) throw new Error('Invalid account overview row');
+    seen.add(account.id);
+    return account.status === 'active' ? [{ account, balance }] : [];
+  });
+  const currencies = Object.keys(POSTING_CURRENCIES) as PostingCurrency[];
+  const present = currencies.filter(currency => active.some(row => row.balance.currency === currency));
+  if (!present.length) present.push(createMoney(mainCurrency, 0).currency);
+  const summaries = present.map(currency => {
+    const rows = active.filter(row => row.balance.currency === currency);
+    const total = format(sumMoney(currency, rows.map(row => row.balance)));
+    const assets = rows.filter(row => accountClassification(row.account.type) === 'asset').map(row => row.balance);
+    const debts = rows.filter(row => accountClassification(row.account.type) === 'liability').map(row => row.balance);
+    if (assets.some(money => money.minorUnits < 0) || debts.some(money => money.minorUnits > 0)) {
+      return { currency, assets: null, liabilities: null, netWorth: null, total };
+    }
+    const asset = sumMoney(currency, assets);
+    const liability = sumMoney(currency, debts.map(money => createMoney(currency, -money.minorUnits)));
+    return { currency, assets: format(asset), liabilities: format(liability), netWorth: format(subtractMoney(asset, liability)), total };
+  });
+  const grouped = groups.flatMap(([id, label]) => {
+    const rows = active.filter(row => row.account.type === id);
+    if (!rows.length) return [];
+    const totals = currencies.flatMap(currency => {
+      const amounts = rows.filter(row => row.balance.currency === currency).map(row => row.balance);
+      return amounts.length ? [{ currency, amount: format(sumMoney(currency, amounts)) }] : [];
+    });
+    return [{ id, label, totals, rows: rows.map(({ account, balance }) => ({ id: account.id, name: account.name, currency: balance.currency, amount: format(balance) })) }];
+  });
+  return { summaries, groups: grouped };
+}

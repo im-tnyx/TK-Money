@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1g opt-in durable Cash journal and v2 candidate; 84/84 isolated data tests pass. Native/root/UI activation blocked. |
+| Status | PR #31 C1h1 Account overview and group list UI; 90 isolated data and 2 source tests pass. Read-only Cash binding; real Save blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Run locked data tests and Android/iOS synthetic smoke; integrate v2 journal/recovery with existing Cash routes in an isolated synthetic preview, including lifecycle admission. Production storage/key/backup/identity/date and device acceptance remain gated. Keep Draft and integrity gates. |
+| Next action | Verify Account layout via explicit development sample, check exact-head CI, integrate journal-aware synthetic native Cash root, Add Save/recovery and Manage lifecycle. Production activation remains gated; keep Draft and integrity checks. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 

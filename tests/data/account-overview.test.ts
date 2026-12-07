@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { buildAccountOverview, formatExactAccountAmount } from '../../src/features/accounts/account-overview';
+import { sampleAccountOverview } from '../../src/features/accounts/account-overview-preview';
+import { createMoney } from '../../src/domain/money/money';
+import type { AccountBalanceRow } from '../../src/features/accounts/account-overview';
+const format = (value: ReturnType<typeof createMoney>) => formatExactAccountAmount(value, { grouping: 'indian', position: 'none', symbol: '' });
+const row = (id: string, amount: number, currency: 'INR' | 'USD' = 'INR', status: 'active' | 'archived' = 'active'): AccountBalanceRow => ({ account: { id, name: id, type: 'cash', currency, status }, balance: createMoney(currency, amount) });
+
+test('synthetic six groups show gross assets, positive liabilities, net and signed group totals', () => {
+  const view = buildAccountOverview(sampleAccountOverview(), 'INR', format);
+  assert.deepEqual(view.summaries, [{ currency: 'INR', assets: 'INR 1,25,000.00', liabilities: 'INR 28,000.00', netWorth: 'INR 97,000.00', total: 'INR 97,000.00' }]);
+  assert.equal(view.groups.length, 6);
+  assert.deepEqual(view.groups[0].totals, [{ currency: 'INR', amount: 'INR 12,500.00' }]);
+  assert.equal(view.groups[0].rows.length, 2);
+  assert.equal(view.groups.find(group => group.id === 'credit-card')?.totals[0].amount, 'INR -8,000.00');
+});
+test('active Cash rows aggregate separately per currency and omit archived accounts', () => {
+  const view = buildAccountOverview([row('one', 1234), row('two', 200), row('usd', 100, 'USD'), row('old', 50000, 'INR', 'archived')], 'INR', format);
+  assert.deepEqual(view.summaries.map(x => [x.currency, x.assets, x.liabilities, x.netWorth, x.total]), [['INR','INR 14.34','INR 0.00','INR 14.34','INR 14.34'], ['USD','USD 1.00','USD 0.00','USD 1.00','USD 1.00']]);
+  assert.deepEqual(view.groups[0].rows.map(x => x.id), ['one','two','usd']);
+});
+test('unexpected asset or liability sign never invents debt classification', () => {
+  const view = buildAccountOverview([row('negative', -200), row('positive', 500), row('usd', 100, 'USD')], 'INR', format);
+  assert.deepEqual(view.summaries[0], { currency: 'INR', assets: null, liabilities: null, netWorth: null, total: 'INR 3.00' });
+  assert.equal(view.summaries[1].netWorth, 'USD 1.00');
+  const card = sampleAccountOverview().find(x => x.account.type === 'credit-card')!;
+  assert.equal(buildAccountOverview([{ ...card, balance: createMoney('INR', 100) }], 'INR', format).summaries[0].assets, null);
+});
+test('known empty data is zero only within its supplied scope', () => {
+  const view = buildAccountOverview([], 'USD', format);
+  assert.equal(view.summaries[0].netWorth, 'USD 0.00'); assert.deepEqual(view.groups, []);
+});
+test('invalid duplicate, currency mismatch, and gross overflow reject', () => {
+  assert.throws(() => buildAccountOverview([row('a', 1), row('a', 1)], 'INR', format));
+  assert.throws(() => buildAccountOverview([{ ...row('a', 1), balance: createMoney('USD', 1) }], 'INR', format));
+  assert.throws(() => buildAccountOverview([row('a', Number.MAX_SAFE_INTEGER), row('b', 1)], 'INR', format));
+  const debt = sampleAccountOverview().find(x => x.account.type === 'loan')!;
+  assert.throws(() => buildAccountOverview([row('a', Number.MAX_SAFE_INTEGER), row('b', 1), debt], 'INR', format));
+});
+test('exact formatter preserves maximum safe minor units and selected grouping/position', () => {
+  const value = createMoney('INR', Number.MAX_SAFE_INTEGER);
+  assert.equal(formatExactAccountAmount(value, { grouping: 'none', position: 'front', symbol: 'Rs' }), 'INR Rs90071992547409.91');
+  assert.equal(formatExactAccountAmount(createMoney('USD', -123456789), { grouping: 'international', position: 'end', symbol: '$' }), 'USD -1,234,567.89 $');
+  assert.equal(format(createMoney('INR', 123456789)), 'INR 12,34,567.89');
+});
