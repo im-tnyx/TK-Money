@@ -3,7 +3,7 @@ import { BlurTargetView } from 'expo-blur';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccountDisclosureChevron } from './account-disclosure-chevron';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { accountFormTokens, layout, topBar, typographyTokens } from '../../shared/theme/tokens';
+import { accountFormTokens, topBar, typographyTokens } from '../../shared/theme/tokens';
 import { TopBar } from '../../shared/ui/top-bar';
 import { useFocusedBackdrop } from '../../shared/ui/backdrop-target';
 import { AccountSetupSheet } from './account-group-picker';
@@ -38,7 +38,7 @@ export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEdi
         <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.screen}>
           <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={paymentMenu === null} contentInsetAdjustmentBehavior="never"
-              contentContainerStyle={[styles.content, { paddingTop: topBar.height + insets.top + accountFormTokens.verticalPadding }]}>
+              contentContainerStyle={[styles.content, { paddingTop: topBar.height + insets.top + accountFormTokens.topPadding }]}>
               <Pressable accessibilityRole="button" accessibilityLabel="Account Group" accessibilityValue={{ text: groupLabel }}
                 accessibilityState={{ expanded: pickerOpen }} onPress={onOpenPicker} style={styles.group}>
                 <Text style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>Group</Text>
@@ -71,7 +71,7 @@ export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEdi
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   topBar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
-  content: { flexGrow: 1, paddingHorizontal: layout.screenHorizontalPadding, paddingVertical: accountFormTokens.verticalPadding, gap: accountFormTokens.sectionGap },
+  content: { flexGrow: 1, paddingHorizontal: accountFormTokens.horizontalPadding, paddingBottom: accountFormTokens.verticalPadding, gap: accountFormTokens.sectionGap },
   group: { minHeight: accountFormTokens.rowMinHeight, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: accountFormTokens.sectionGap },
   groupValue: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: accountFormTokens.rowGap },
   groupLabel: { flexShrink: 1, textAlign: 'right' },

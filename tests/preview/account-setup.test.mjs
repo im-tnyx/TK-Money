@@ -17,7 +17,7 @@ test('Account editor renders safe-area gutters, controlled picker, keyboard view
   const view = read('src/features/accounts/add-account-screen.tsx');
   const picker = read('src/features/accounts/account-group-picker.tsx');
   const controller = read('src/features/accounts/use-add-account.ts');
-  assert.match(view, /layout\.screenHorizontalPadding/);
+  assert.match(view, /accountFormTokens\.horizontalPadding/);
   assert.match(view, /edges=\{\['left', 'right', 'bottom'\]\}/);
   assert.match(view, /<KeyboardAvoidingView/);
   assert.match(view, /rightAction=\{saveAction\}/);

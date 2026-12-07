@@ -104,7 +104,7 @@ test('navigation material has a single theme-driven layer and route-local scroll
     assert.match(scene, /<\/ScrollBackdrop>\s*<View style=\{styles\.topBar\}><TopBar/);
     assert.match(scene, /topBar: \{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 \}/);
   }
-  assert.match(screen, /paddingTop: topBar\.height \+ insets\.top \+ accountFormTokens\.verticalPadding/);
+  assert.match(screen, /paddingTop: topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
   assert.match(screen, /contentInsetAdjustmentBehavior="never"/);
   assert.match(surface, /const nativeBlur = glass && variant !== 'toolbar' && glassEffect === 'native'/);
   assert.match(surface, /if \(variant === 'toolbar'\) backgroundColor = colors\.surfaceGlassCard/);

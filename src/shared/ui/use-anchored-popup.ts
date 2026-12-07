@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { I18nManager, Keyboard, useWindowDimensions, type LayoutChangeEvent, type View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { I18nManager, Keyboard, useWindowDimensions, type LayoutChangeEvent, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { popupBounds, resolveAnchoredPopup, validPopupRect, type PopupRect } from './anchored-popup-placement';
+
+export type NativePopupAnchor = ComponentRef<typeof View>;
 
 type Measurement = { anchor: PopupRect; frame: PopupRect };
 
 /** Presentation-only native measurement. A stale or unmounted trigger cannot position another popup. */
 export function useAnchoredPopup({ anchor, maxWidth, gap, edge, onDismiss }: {
-  anchor: View | null; maxWidth: number; gap: number; edge: number; onDismiss: () => void;
+  anchor: NativePopupAnchor | null; maxWidth: number; gap: number; edge: number; onDismiss: () => void;
 }) {
-  const overlayRef = useRef<View>(null);
+  const overlayRef = useRef<NativePopupAnchor>(null);
   const revision = useRef(0);
   const alive = useRef(false);
   const dismiss = useRef(onDismiss);

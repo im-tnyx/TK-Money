@@ -75,7 +75,7 @@ test('all six account forms share one leading column, caption inset and display 
   assert.match(credit, /<AccountDateValue value=\{value\}/);
   assert.match(calendar, /<AccountDateValue value=\{display\?\.day \?\? value\} suffix=\{display\?\.suffix\}/);
   assert.match(loan, /<AccountFieldRow label="Interest Rate \(%\) \(Optional\)" leading=\{\{ icon: 'rate' \}\}>/);
-  assert.match(investment, /<AccountFieldRow label="Tenure \(Optional\)" leading=\{\{ icon: 'tenure' \}\}>/);
+  assert.match(investment, /<AccountFieldRow label="Tenure \(Months, Optional\)" leading=\{\{ icon: 'tenure' \}\}>/);
   assert.match(loan, /textRole="display-amount" grow/);
   assert.match(investment, /textRole="display-amount" grow/);
   assert.match(fields, /typographyTokens\.financialAmount, inputTokens\.displayAmount, financialFontStyle\('600'\)/);
@@ -403,4 +403,26 @@ test('payment popup anchors to the selected visual circle rather than centering'
   assert.match(placement, /overlay\.measureInWindow/);
   assert.match(placement, /resolveAnchoredPopup/);
   assert.match(placement, /Keyboard\.addListener\('keyboardDidHide'/);
+});
+
+test('compact account gutters, Auto Pay spacing and investment tenure unit preserve field behavior', () => {
+  const screen = read('src/features/accounts/add-account-screen.tsx');
+  const credit = read('src/features/accounts/credit-card-fields.tsx');
+  const investment = read('src/features/accounts/investment-fields.tsx');
+  const tokens = read('src/shared/theme/tokens/components/account-form.ts');
+  const hook = read('src/shared/ui/use-anchored-popup.ts');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  assert.match(tokens, /horizontalPadding: spacing\.md, topPadding: spacing\.md/);
+  assert.match(screen, /paddingHorizontal: accountFormTokens\.horizontalPadding, paddingBottom: accountFormTokens\.verticalPadding/);
+  assert.match(screen, /paddingTop: topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
+  assert.match(credit, /<AccountFieldRow leading=\{\{ icon: 'autoPay' \}\} muted reserveCaption=\{false\}>/);
+  assert.match(credit, /disabled value=\{false\}/);
+  assert.match(investment, /<CalendarDateField label="Start Date" value=\{startDate\} expanded=\{dateExpanded\} disabled=\{dateDisabled\} onOpen=\{onOpenDate\} \/>/);
+  assert.match(investment, /label="Tenure \(Months, Optional\)"/);
+  assert.doesNotMatch(investment, />Months<\/Text>/);
+  assert.match(investment, /accessibilityLabel="Tenure \(Months\), optional"/);
+  assert.match(hook, /export type NativePopupAnchor = ComponentRef<typeof View>/);
+  assert.match(hook, /useRef<NativePopupAnchor>\(null\)/);
+  assert.match(controller, /new Map<number, NativePopupAnchor>/);
+  assert.match(controller, /anchorRef: \(view: NativePopupAnchor \| null\)/);
 });

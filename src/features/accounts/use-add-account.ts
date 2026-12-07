@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { usePreventRemove, useRouter } from 'expo-router';
-import { Keyboard, type View } from 'react-native';
+import { Keyboard } from 'react-native';
+import type { NativePopupAnchor } from '../../shared/ui/use-anchored-popup';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { currencyInfo } from '../../shared/currency/currency-catalog';
@@ -54,7 +55,7 @@ export function useAddAccount() {
   const activeMenu = current.modeMenu;
   const menuItem = activeMenu ? current.bankModes.items.find(({ id }) => id === activeMenu.id) : undefined;
   const menuOrigin = useRef<typeof activeMenu>(null);
-  const menuAnchors = useRef(new Map<number, View>());
+  const menuAnchors = useRef(new Map<number, NativePopupAnchor>());
   useLayoutEffect(() => { menuOrigin.current = activeMenu; }, [activeMenu]);
   const interactionBlocked = sheetVisible || activeMenu !== null;
   function dismissModeMenu() {
@@ -258,7 +259,7 @@ export function useAddAccount() {
       rows: current.bankModes.items.map(({ id, name, kind }) => ({
         id, name, kind, label: BANK_MODE_TYPES.find((choice) => choice.kind === kind)!.label,
         menuExpanded: activeMenu?.id === id,
-        anchorRef: (view: View | null) => { if (view) menuAnchors.current.set(id, view); else menuAnchors.current.delete(id); },
+        anchorRef: (view: NativePopupAnchor | null) => { if (view) menuAnchors.current.set(id, view); else menuAnchors.current.delete(id); },
         onOpenMenu: () => openModeMenu(id),
       })),
     } : null,
