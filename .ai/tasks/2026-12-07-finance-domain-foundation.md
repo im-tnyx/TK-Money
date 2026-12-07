@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | In progress — A8 integrated self-review and opening overflow fix tested; authorized domain CI step included; exact-head execution and independent review pending; merge held |
+| Status | A8 executable CI verified on 4bf2ee5; merge HOLD (required integrity failure, independent review and owner authorization pending). A9 design continuation in separate linked brief. |
 | Objective | Deliver independently testable Money, Account, Ledger, Opening/Balance, Transfer and Reversal/Correction plans before posting, SQLite or real Account Save |
 | Implementation owner | ChatGPT, GitHub-connected session, sole writer for A1/A2/A3/A4/A5/A6/A7/A8; no ownership transfer |
 | Coordinating owner | Repository owner |
@@ -94,3 +94,7 @@ Verified baseline `0d8052f5e7d133af1ffa0c32f56a2cefd9e9d7ab`, exact tree `72a899
 ## Handoff
 
 Next action: verify the exact CI integration head, including the actual `Test finance domain` step, locked toolchain and required App checks; obtain independent review and resolve findings, then separately authorize ready/merge and post-merge reconciliation if appropriate. Issue #9 remains open; PR #31 remains Draft; Project #3 direct read PENDING_SYNC. No financial Save, SQLite, actual posting, release or merge authorization.
+
+## A9 continuation (2026-12-07 IST)
+
+[A9 owner scope](https://github.com/im-tnyx/TK-Money/pull/31#issuecomment-7490445552) authorizes group-isolated persistence design toward Add Account, Account list and Manage Accounts in Draft PR #31. See [A9 brief](2026-12-07-account-persistence.md) and [contract](../../docs/architecture/ACCOUNT-PERSISTENCE.md). A8 exact-head CI evidence and blocking integrity finding recorded in [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7490224136); 1093/1093 executable tests pass, required integrity fails. A9 does not approve unresolved financial rules or implementation. No merge, closure, protection change or overlap with PR #32. Historical A1–A8 scope records retained.

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Finance Domain Foundation (Issue #9), A8 integrated audit candidate on Draft PR #31; opening overflow remediation and 87 local domain tests verified; authorized domain CI step included, exact-head execution and independent review pending. FD-01/02 and bounded FD-03–09 approved, other decisions pending. No financial posting or persistence authorized. |
-| Active Task | [Finance domain foundation](tasks/2026-12-07-finance-domain-foundation.md) |
-| Next action | Review the [Finance Domain contract and A8 audit candidate](../docs/architecture/FINANCE-DOMAIN.md); verify the authorized mobile workflow domain test step on exact head with declared toolchain, then obtain independent review before separately authorized merge. Preserve remaining acceptance and Project follow-ups. No SQLite installation, Account Save or financial posting. |
+| Status | Draft PR #31: A8 declared-toolchain CI executed (1093/1093 tests); required integrity guard FAIL for protected mobile workflow insertion; independent review/merge pending. A9 group-isolated Account Persistence design authorized; implementation and unresolved decisions pending. |
+| Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
+| Next action | Review [A9 group-isolated persistence contract](../docs/architecture/ACCOUNT-PERSISTENCE.md); approve bounded B1 driver/schema/security scope before installation. Cash then Bank/Wallet proposed; PR #32 must be reconciled before overlapping UI integration. Keep Draft and protections intact. No Save enable or financial posting yet. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 
