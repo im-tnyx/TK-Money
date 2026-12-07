@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { usePreventRemove, useRouter } from 'expo-router';
 import { Keyboard } from 'react-native';
 import type { NativePopupAnchor } from '../../shared/ui/use-anchored-popup';
+import { useScenePresentationReady } from '../../shared/ui/use-scene-presentation-ready';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { currencyInfo } from '../../shared/currency/currency-catalog';
@@ -15,6 +16,7 @@ export function useAddAccount() {
   const router = useRouter();
   const { tap } = useHapticFeedback();
   const reduceMotion = useReduceMotion();
+  const { ready: sceneReady, onSceneLayout } = useScenePresentationReady();
   const { preferences, isReady, hasReadError, retryRead, getSnapshot } = useCurrencyPreferences();
   const available = isReady && !hasReadError;
   const [session, setSession] = useState(createAccountSetupSession);
@@ -51,13 +53,15 @@ export function useAddAccount() {
   if (presentedCalendarDatePicker !== lastCalendarDatePicker) setLastCalendarDatePicker(presentedCalendarDatePicker);
   if (presentedModeEditor !== lastModeEditor) setLastModeEditor(presentedModeEditor);
   if (presentedCardDayPicker !== lastCardDayPicker) setLastCardDayPicker(presentedCardDayPicker);
-  const sheetVisible = current.pickerOpen || activeModeEditor !== null || activeCardDayPicker !== null || activeCalendarDatePicker !== null || activeCurrencyChange !== null;
+  // A requested sheet blocks the underlying editor even before the first Android layout settles.
+  const sheetRequested = current.pickerOpen || activeModeEditor !== null || activeCardDayPicker !== null || activeCalendarDatePicker !== null || activeCurrencyChange !== null;
+  const sheetVisible = sceneReady && sheetRequested;
   const activeMenu = current.modeMenu;
   const menuItem = activeMenu ? current.bankModes.items.find(({ id }) => id === activeMenu.id) : undefined;
   const menuOrigin = useRef<typeof activeMenu>(null);
   const menuAnchors = useRef(new Map<number, NativePopupAnchor>());
   useLayoutEffect(() => { menuOrigin.current = activeMenu; }, [activeMenu]);
-  const interactionBlocked = sheetVisible || activeMenu !== null;
+  const interactionBlocked = sheetRequested || activeMenu !== null;
   function dismissModeMenu() {
     if (!activeMenu || menuOrigin.current?.key !== activeMenu.key) return;
     menuOrigin.current = null;
@@ -87,7 +91,7 @@ export function useAddAccount() {
 
   function close() {
     if (activeMenu) { dismissModeMenu(); return; }
-    if (sheetVisible) { dismissSheet(); return; }
+    if (sheetRequested) { dismissSheet(); return; }
     if (closing.current) return;
     closing.current = true;
     Keyboard.dismiss();
@@ -171,7 +175,7 @@ export function useAddAccount() {
     })),
   } : null;
   function openCardDay(field: CardDayField) {
-    if (!available || sheetVisible || group !== 'credit-card') return;
+    if (!available || sheetRequested || group !== 'credit-card') return;
     Keyboard.dismiss(); tap(); dispatch({ type: 'card.day.open', field });
   }
 
@@ -223,7 +227,7 @@ export function useAddAccount() {
   } : null;
 
   function openCalendarDate(target: CalendarAccountGroup) {
-    if (!available || sheetVisible || group !== target) return;
+    if (!available || sheetRequested || group !== target) return;
     Keyboard.dismiss(); tap(); dispatch({ type: 'calendar.open', group: target });
   }
 
@@ -241,7 +245,8 @@ export function useAddAccount() {
     currencyChange,
     currencyNotice: reset ? 'Amounts cleared when currency changed from ' + reset.from + ' to ' + reset.to + '.' : null,
     groupLabel: ACCOUNT_GROUPS.find((choice) => choice.id === group)?.label ?? 'Choose Account Group',
-    pickerOpen: current.pickerOpen,
+    pickerOpen: current.pickerOpen && sheetVisible,
+    onSceneLayout,
     sheetVisible,
     modeEditor,
     paymentMenu: activeMenu && menuItem ? {
@@ -274,10 +279,10 @@ export function useAddAccount() {
       id: choice.id,
       label: choice.label,
       selected: choice.id === group,
-      disabled: !current.pickerOpen || !choice.enabled || !available,
+      disabled: !sheetVisible || !current.pickerOpen || !choice.enabled || !available,
       unavailable: !choice.enabled,
       onSelect: () => {
-        if (!current.pickerOpen || !choice.enabled || !available) return;
+        if (!sheetVisible || !current.pickerOpen || !choice.enabled || !available) return;
         tap();
         const today = choice.id === 'loan' || choice.id === 'investment' ? localCalendarToday(new Date()) : null;
         dispatch({ type: 'group.select', group: choice.id, ...(today ? { today } : {}) });
@@ -297,7 +302,7 @@ export function useAddAccount() {
       firstEmiDate: formatCalendarDate(loanDraft.firstEmiDate),
       firstEmiDateDisplay: formatCalendarDateDisplay(loanDraft.firstEmiDate),
       dateExpanded: activeCalendarDatePicker?.group === 'loan',
-      dateDisabled: !available || sheetVisible,
+      dateDisabled: !available || sheetRequested,
       moreDetailsOpen: loanDraft.moreDetailsOpen,
       onPrincipal: (value: string) => dispatch({ type: 'loan.money', field: 'principal', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value, formRevision: current.formRevision }),
       onEmiAmount: (value: string) => dispatch({ type: 'loan.money', field: 'emiAmount', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value, formRevision: current.formRevision }),
@@ -305,7 +310,7 @@ export function useAddAccount() {
       onInterestRate: (value: string) => dispatch({ type: 'loan.rate', value }),
       onOpenDate: () => openCalendarDate('loan'),
       onToggleDetails: () => {
-        if (!available || sheetVisible) return;
+        if (!available || sheetRequested) return;
         Keyboard.dismiss(); tap(); dispatch({ type: 'loan.details.toggle' });
       },
     } : null,
@@ -315,7 +320,7 @@ export function useAddAccount() {
       startDate: formatCalendarDate(investmentDraft.startDate),
        startDateDisplay: formatCalendarDateDisplay(investmentDraft.startDate),
       dateExpanded: activeCalendarDatePicker?.group === 'investment',
-      dateDisabled: !available || sheetVisible,
+      dateDisabled: !available || sheetRequested,
       tenure: investmentDraft.tenure,
       onAmount: (value: string) => dispatch({ type: 'investment.amount', currency: investmentDraft.currency, moneyRevision: current.moneyRevisions.investment, value, formRevision: current.formRevision }),
       onTenure: (value: string) => dispatch({ type: 'investment.tenure', value }),
@@ -330,7 +335,7 @@ export function useAddAccount() {
       days: (['billingDay', 'dueDay'] as const).map((field) => ({
         field, label: CARD_DAY_LABELS[field], value: formatCardMonthDay(cardDraft[field]),
         expanded: activeCardDayPicker?.field === field,
-        disabled: !available || sheetVisible,
+        disabled: !available || sheetRequested,
         onOpen: () => openCardDay(field),
       })),
     } : null,

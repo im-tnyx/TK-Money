@@ -25,12 +25,12 @@ function AccountFields({ name, openingAmount, currencySymbol, currencyCode, mone
   </>;
 }
 
-export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEditor, dayPicker, calendarPicker, currencyChange, currencyNotice, bankModes, paymentMenu, choices, reduceMotion, status, onRetry, onOpenPicker, onDismissSheet, onClose, saveAction, form, creditCardForm, loanForm, investmentForm }: AddAccountProps) {
+export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, onSceneLayout, modeEditor, dayPicker, calendarPicker, currencyChange, currencyNotice, bankModes, paymentMenu, choices, reduceMotion, status, onRetry, onOpenPicker, onDismissSheet, onClose, saveAction, form, creditCardForm, loanForm, investmentForm }: AddAccountProps) {
   const { colors, fontStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { backdropRef, nativeTarget } = useFocusedBackdrop();
   const ScrollBackdrop = nativeTarget ? BlurTargetView : View;
-  return <View style={[styles.screen, { backgroundColor: colors.canvas }]}>
+  return <View onLayout={onSceneLayout} style={[styles.screen, { backgroundColor: colors.canvas }]}>
     <View style={styles.screen} accessibilityElementsHidden={paymentMenu !== null}
       importantForAccessibility={paymentMenu ? 'no-hide-descendants' : 'auto'}>
       <ScrollBackdrop ref={backdropRef} style={styles.screen}>

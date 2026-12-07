@@ -40,7 +40,7 @@ test('Bank-only payment modes render in the existing editor and one controlled m
   const controller = read('src/features/accounts/use-add-account.ts');
   assert.match(view, /\{bankModes && <BankPaymentModes \{\.\.\.bankModes\} \/>\}/);
   assert.match(controller, /bankModes: group === 'bank' && draft \?/);
-  assert.match(controller, /const sheetVisible = current\.pickerOpen \|\| activeModeEditor !== null \|\| activeCardDayPicker !== null/);
+  assert.match(controller, /const sheetRequested = current\.pickerOpen \|\| activeModeEditor !== null \|\| activeCardDayPicker !== null/);
   assert.match(controller, /modeAction\(\{ type: 'cancel', key: activeModeEditor\.key \}\)/);
   assert.equal((picker.match(/<BottomSheet\b/g) ?? []).length, 1);
   assert.match(picker, /modeEditor \? <BankModeEditor \{\.\.\.modeEditor\} \/>/);
@@ -217,7 +217,7 @@ test('Account disclosure chevrons track only their own active picker or expanded
   assert.match(read('src/shared/ui/material-glyph.tsx'), /<Svg accessible=\{false\} width=\{size\} height=\{size\}/);
   assert.match(view, /accessibilityState=\{\{ expanded: pickerOpen \}\}/);
   assert.match(view, /<AccountDisclosureChevron expanded=\{pickerOpen\} \/>/);
-  assert.match(controller, /pickerOpen: current\.pickerOpen/);
+  assert.match(controller, /pickerOpen: current\.pickerOpen && sheetVisible/);
   assert.match(controller, /expanded: activeCardDayPicker\?\.field === field/);
   assert.match(card, /accessibilityState=\{\{ expanded, disabled: dayDisabled \}\}/);
   assert.doesNotMatch(card, /AccountDisclosureChevron/);
@@ -243,4 +243,28 @@ test('account group picker exposes names only and preserves selection semantics'
   assert.doesNotMatch(controller, /detail: choice\.detail/);
   assert.match(picker, /accessibilityLabel=\{label \+ \(unavailable \? ', Not available yet' : ''\)\}/);
   assert.match(picker, /<SelectionControl selected=\{selected\}/);
+});
+
+test('initial Android account picker presents only after focused scene layout and cancellable frames', () => {
+  const route = read('src/app/_layout.tsx');
+  const view = read('src/features/accounts/add-account-screen.tsx');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  const session = read('src/features/accounts/account-setup-session.ts');
+  const hook = read('src/shared/ui/use-scene-presentation-ready.ts');
+  const shell = read('src/shared/ui/bottom-sheet.tsx');
+  assert.match(route, /screenOptions=\{\{ headerShown: false, animation: 'none'/);
+  assert.match(session, /pickerOpen: true, group: null/);
+  assert.match(view, /<View onLayout=\{onSceneLayout\}/);
+  assert.match(controller, /const \{ ready: sceneReady, onSceneLayout \} = useScenePresentationReady\(\)/);
+  assert.match(controller, /const sheetVisible = sceneReady && sheetRequested/);
+  assert.match(controller, /const interactionBlocked = sheetRequested \|\| activeMenu !== null/);
+  assert.match(controller, /if \(sheetRequested\) \{ dismissSheet\(\); return; \}/);
+  assert.match(controller, /disabled: !sheetVisible \|\| !current\.pickerOpen/);
+  assert.match(hook, /useState\(Platform\.OS !== 'android'\)/);
+  assert.match(hook, /layout\.width > 0 && layout\.height > 0/);
+  assert.match(hook, /useFocusEffect\(useCallback/);
+  assert.match(hook, /if \(!laidOut \|\| ready\) return/);
+  assert.match(hook, /return scheduleAfterSceneLayout\(requestAnimationFrame, cancelAnimationFrame/);
+  assert.doesNotMatch(hook + controller, /setTimeout\(|InteractionManager/);
+  assert.match(shell, /animationType=\{reduceMotion \? 'none' : 'fade'\}/);
 });
