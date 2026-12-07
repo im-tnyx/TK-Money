@@ -563,8 +563,14 @@ test('civil Calendar has leading Date action, equal Month/Year mode targets and 
   assert.match(calendar, /accessibilityLabel=\{'Choose ' \+ part \+ ', ' \+ accessibilityLabel\}/);
   assert.match(calendar, /accessibilityHint=\{part === 'year' && yearRange \? 'Visible years ' \+ yearRange : undefined\}/);
   assert.doesNotMatch(calendar, /\{yearRange && <Text|>\{yearRange\}<\/Text>/);
-  assert.match(calendar, /<View pointerEvents="none" style=\{\[styles\.dateModeCircle, \{ borderColor: mode === 'date' \? colors\.accent : colors\.surfaceBorder,\s*borderWidth: mode === 'date' \? selectionBorder\.selected : selectionBorder\.unselected \}\]\}/);
-  assert.match(calendar, /dateModeCircle: \{ width: accountFormTokens\.date\.modeVisualSize, height: accountFormTokens\.date\.modeVisualSize,\s*borderRadius: accountFormTokens\.date\.modeRadius, alignItems: 'center', justifyContent: 'center' \}/);
+  assert.match(calendar, /const modeBorder = \(selected: boolean\) => \(\{ borderColor: selected \? colors\.accent : colors\.surfaceBorder,\s*borderWidth: selected \? selectionBorder\.selected : selectionBorder\.unselected \}\)/);
+  assert.match(calendar, /<View pointerEvents="none" style=\{\[styles\.modeOutline, styles\.dateModeCircle, modeBorder\(mode === 'date'\)\]\}/);
+  assert.match(calendar, /<View pointerEvents="none" style=\{\[styles\.modeOutline, styles\.modePill, modeBorder\(mode === part\)\]\}/);
+  assert.match(calendar, /modeOutline: \{ minHeight: accountFormTokens\.date\.modeVisualSize, borderRadius: accountFormTokens\.date\.modeRadius, justifyContent: 'center' \}/);
+  assert.match(calendar, /dateModeCircle: \{ width: accountFormTokens\.date\.modeVisualSize, height: accountFormTokens\.date\.modeVisualSize, alignItems: 'center' \}/);
+  assert.match(calendar, /modePill: \{ alignSelf: 'stretch', minWidth: 0 \}/);
+  assert.match(calendar, /navigationLabel: \{ flex: 1, minWidth: 0, minHeight: accountFormTokens\.touchSize, justifyContent: 'center' \}/);
+  assert.match(calendar, /<View key=\{part\} style=\{styles\.navigation\}>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Previous '[\s\S]*?<\/Pressable>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Choose '[\s\S]*?<View pointerEvents="none" style=\{\[styles\.modeOutline, styles\.modePill, modeBorder\(mode === part\)\]\}>\s*<Text[\s\S]*?\{label\}<\/Text>\s*<\/View>\s*<\/Pressable>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Next '/);
   assert.match(calendar, /arrow: \{ minWidth: accountFormTokens\.touchSize, minHeight: accountFormTokens\.touchSize, alignItems: 'center', justifyContent: 'center' \}/);
   assert.match(calendar, /accessibilityState=\{\{ selected: mode === part, disabled: modeDisabled \}\}/);
   assert.match(calendar, /disabled=\{modeDisabled\} onPress=\{\(\) => onMode\(part\)\}/);
