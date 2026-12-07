@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CURRENCY_CATALOG, currencyInfo, currencyReferenceSymbol, formatSubCurrencySummary, isCurrencyCode, MAX_SUB_CURRENCIES } from '../../src/shared/currency/currency-catalog';
-import { applyCurrencyAction, CURRENCY_POSITION_OPTIONS, DECIMAL_POINT_OPTIONS, defaultCurrencyPreferences, DEFAULT_CURRENCY_DISPLAY, getAvailableSubCurrencies, isDisplayPreferences, isCurrencyPreferences, NUMBER_FORMAT_OPTIONS, parseCurrencyPreferences, resolveNumberGrouping, savedSubCode, subCurrencyDisplay } from '../../src/shared/currency/currency-preference';
+import { applyCurrencyAction, CURRENCY_POSITION_OPTIONS, DECIMAL_POINT_OPTIONS, defaultCurrencyPreferences, DEFAULT_CURRENCY_DISPLAY, getAvailableSubCurrencies, getAccountCurrencyCodes, isDisplayPreferences, isCurrencyPreferences, NUMBER_FORMAT_OPTIONS, parseCurrencyPreferences, resolveNumberGrouping, savedSubCode, subCurrencyDisplay } from '../../src/shared/currency/currency-preference';
 import { formatCurrencyPreview } from '../../src/shared/currency/currency-formatter';
 import { createCurrencyController } from '../../src/shared/currency/currency-controller';
 
 test('catalog, defaults, ordered optional sub currencies and limit', () => {
   assert.deepEqual(CURRENCY_CATALOG.map(({ code, minorDigits }) => [code, minorDigits]), [['INR', 2], ['USD', 2], ['EUR', 2], ['GBP', 2]]);
-  assert.equal(MAX_SUB_CURRENCIES, 3);
+  assert.equal(MAX_SUB_CURRENCIES, 2);
   assert.equal(isCurrencyCode('JPY'), false);
   assert.equal(isCurrencyCode(['USD']), false);
   const start = defaultCurrencyPreferences();
@@ -17,10 +17,11 @@ test('catalog, defaults, ordered optional sub currencies and limit', () => {
   assert.throws(() => applyCurrencyAction(usd, { type: 'add', code: 'USD' }));
   assert.throws(() => applyCurrencyAction(usd, { type: 'add', code: 'INR' }));
   const eur = applyCurrencyAction(usd, { type: 'add', code: 'EUR' });
-  const all = applyCurrencyAction(eur, { type: 'add', code: 'GBP' });
-  assert.deepEqual(all.subCodes, ['USD', 'EUR', 'GBP']);
-  assert.equal(isCurrencyPreferences(all), true);
-  assert.throws(() => applyCurrencyAction(all, { type: 'add', code: 'GBP' }));
+  assert.deepEqual(eur.subCodes, ['USD', 'EUR']);
+  assert.equal(isCurrencyPreferences(eur), true);
+  assert.deepEqual(getAvailableSubCurrencies(eur), []);
+  assert.throws(() => applyCurrencyAction(eur, { type: 'add', code: 'GBP' }));
+  assert.deepEqual(getAccountCurrencyCodes(eur), ['INR', 'USD', 'EUR']);
 });
 
 test('confirmed Main collision removes only promoted sub, preserves settings, cancel is no-op', () => {
@@ -185,7 +186,8 @@ test('Sub Currency eligibility excludes Main and saved codes for every supported
     const expected = CURRENCY_CATALOG.filter(({ code }) => code !== main).map(({ code }) => code);
     assert.deepEqual(available(), expected);
     assert.throws(() => applyCurrencyAction(current, { type: 'add', code: main }));
-    for (const code of expected) {
+    const selected = expected.slice(0, MAX_SUB_CURRENCIES);
+    for (const code of selected) {
       current = applyCurrencyAction(current, { type: 'add', code });
       assert.ok(!available().includes(code));
       assert.throws(() => applyCurrencyAction(current, { type: 'add', code }));
@@ -195,11 +197,11 @@ test('Sub Currency eligibility excludes Main and saved codes for every supported
     assert.equal(current.subCodes.length, MAX_SUB_CURRENCIES);
     assert.deepEqual(available(), []);
     for (const { code } of CURRENCY_CATALOG) assert.throws(() => applyCurrencyAction(current, { type: 'add', code }));
-    const removed = expected[0]!;
+    const removed = selected[0]!;
     current = applyCurrencyAction(current, { type: 'remove', code: removed, confirmed: true });
-    assert.deepEqual(available(), [removed]);
+    assert.deepEqual(available(), expected.filter((code) => !current.subCodes.includes(code)));
     current = applyCurrencyAction(current, { type: 'add', code: removed });
-    assert.deepEqual(current.subCodes, [...expected.slice(1), removed]);
+    assert.deepEqual(current.subCodes, [...selected.slice(1), removed]);
     assert.deepEqual(available(), []);
   }
 });
@@ -250,4 +252,61 @@ test('display choices are the validation source and catalog reference symbols do
   assert.equal(currencyReferenceSymbol('EUR'), '€');
   assert.equal(currencyReferenceSymbol('GBP'), '£');
   assert.equal(currencyReferenceSymbol('INR'), '₹');
+});
+
+test('legacy three-Sub v1 records preserve settings without a silent write or removal', async () => {
+  const legacy = { ...defaultCurrencyPreferences(), subCodes: ['USD', 'EUR', 'GBP'] as const,
+    subDisplay: { GBP: { ...DEFAULT_CURRENCY_DISPLAY, position: 'end' as const } } };
+  let raw = JSON.stringify(legacy), writes = 0;
+  const controller = createCurrencyController({ read: async () => raw, write: async (next) => { writes++; raw = JSON.stringify(next); } });
+  await controller.hydrate();
+  const before = controller.getSnapshot().preferences;
+  assert.equal(controller.getSnapshot().recovered, false);
+  assert.deepEqual(before, legacy);
+  assert.equal(writes, 0);
+  assert.deepEqual(getAvailableSubCurrencies(before), []);
+  assert.deepEqual(getAccountCurrencyCodes(before), ['INR', 'USD', 'EUR']);
+  assert.equal(await controller.commit({ type: 'remove', code: 'USD', confirmed: false }, before), false);
+  assert.equal(writes, 0);
+  assert.equal(await controller.commit({ type: 'remove', code: 'USD', confirmed: true }, before), true);
+  const after = controller.getSnapshot().preferences;
+  assert.equal(writes, 1);
+  assert.deepEqual(getAccountCurrencyCodes(after), ['INR', 'EUR', 'GBP']);
+  assert.equal(subCurrencyDisplay(after, 'GBP').position, 'end');
+  assert.deepEqual(getAvailableSubCurrencies(after), []);
+  await assert.rejects(controller.commit({ type: 'add', code: 'USD' }, after));
+  assert.equal(writes, 1);
+});
+
+test('explicit Sub list removal writes only the captured preference once, preserves others, and restores eligibility', async () => {
+  let initial = applyCurrencyAction(defaultCurrencyPreferences(), { type: 'add', code: 'USD' });
+  initial = applyCurrencyAction(initial, { type: 'add', code: 'EUR' });
+  initial = applyCurrencyAction(initial, { type: 'display', target: 'EUR', patch: { decimalDigits: 3 } });
+  let raw = JSON.stringify(initial), writes = 0, fail = true;
+  const controller = createCurrencyController({ read: async () => raw, write: async (next) => {
+    if (fail) throw Error('write');
+    writes++;
+    raw = JSON.stringify(next);
+  } });
+  await controller.hydrate();
+  const captured = controller.getSnapshot().preferences;
+  const action = { type: 'remove', code: 'USD', confirmed: true } as const;
+  assert.equal(await controller.commit(action, captured), false);
+  assert.equal(controller.getSnapshot().preferences, captured);
+  assert.equal(controller.getSnapshot().hasSaveError, true);
+  fail = false;
+  assert.equal(await controller.commit(action, captured), true);
+  const next = controller.getSnapshot().preferences;
+  assert.deepEqual(next.subCodes, ['EUR']);
+  assert.equal(next.subDisplay.USD, undefined);
+  assert.equal(next.subDisplay.EUR?.decimalDigits, 3);
+  assert.deepEqual(next.mainDisplay, captured.mainDisplay);
+  assert.equal(next.mainCode, captured.mainCode);
+  assert.ok(getAvailableSubCurrencies(next).some(item => item.code === 'USD'));
+  assert.equal(await controller.commit(action, captured), false);
+  assert.equal(await controller.commit(action, next), false);
+  assert.equal(writes, 1);
+  const restarted = createCurrencyController({ read: async () => raw, write: async () => {} });
+  await restarted.hydrate();
+  assert.deepEqual(restarted.getSnapshot().preferences, next);
 });

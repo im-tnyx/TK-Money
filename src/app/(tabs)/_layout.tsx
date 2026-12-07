@@ -37,7 +37,7 @@ export default function TabsLayout() {
       >
         <Tabs.Screen name="transactions" options={{ title: 'Trans.', tabBarAccessibilityLabel: 'Transactions' }} />
         <Tabs.Screen name="stats" options={{ title: 'Stats' }} />
-        <Tabs.Screen name="account" options={{ title: 'Account' }} />
+        <Tabs.Screen name="account" options={{ title: 'Account', headerShown: false }} />
         <Tabs.Screen name="more" options={{ title: 'More', headerShown: false }} />
       </BottomNavigation>
     </BackdropTargetProvider>

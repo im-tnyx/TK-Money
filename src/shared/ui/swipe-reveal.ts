@@ -1,10 +1,11 @@
-/** Reveal a single trailing action. A long swipe requests confirmation, never persistence. Distances are dp. */
+/** Reveal a single trailing action. The owning feature decides what an admitted action means. Distances are dp. */
 export const SWIPE_REVEAL = {
   // 36 dp circle + 12 dp clearance at rest; the entire 48 dp slot is tappable.
   actionWidth: 48,
   activationDistance: 12,
   horizontalDominance: 1.5,
   actionThresholdFraction: 0.6,
+  directActionThresholdFraction: 0.7,
   durationMs: 160,
 } as const;
 
@@ -38,15 +39,15 @@ export function swipeRevealOffset(start: number, dx: number, rtl: boolean, rowWi
   return Math.min(rowWidth, Math.max(0, start + dx * swipeDirection(rtl)));
 }
 
-export function isSwipeActionArmed(offset: number, rowWidth: number): boolean {
+export function isSwipeActionArmed(offset: number, rowWidth: number, thresholdFraction: number = SWIPE_REVEAL.actionThresholdFraction): boolean {
   return Number.isFinite(rowWidth) && rowWidth > 0 && Number.isFinite(offset) &&
-    offset > rowWidth * SWIPE_REVEAL.actionThresholdFraction;
+    offset > rowWidth * thresholdFraction;
 }
 
-/** Short, accepted swipes settle at the round action; strictly over the configured threshold requests confirmation. */
-export function resolveSwipeRelease(offset: number, rowWidth: number): SwipeRelease {
+/** Short, accepted swipes settle at the round action; strictly over the configured threshold admits an action. */
+export function resolveSwipeRelease(offset: number, rowWidth: number, thresholdFraction: number = SWIPE_REVEAL.actionThresholdFraction): SwipeRelease {
   if (!Number.isFinite(offset) || offset <= 0 || !Number.isFinite(rowWidth) || rowWidth <= 0) return 'closed';
-  return isSwipeActionArmed(offset, rowWidth) ? 'action' : 'revealed';
+  return isSwipeActionArmed(offset, rowWidth, thresholdFraction) ? 'action' : 'revealed';
 }
 
 /** Width interpolators share the measured travel; a circle stretches into a trailing pill. */

@@ -1,8 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { layout, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
-import { SurfaceBackground } from '../../shared/ui/surface-background';
+import { iconTokens, selectionBorder, selectionRowTokens, settingsLayoutTokens, typographyTokens } from '../../shared/theme/tokens';
+import { OptionRow } from '../../shared/ui/option-row';
+import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { FontStatusNotice } from './font-status-notice';
 import type { AppearanceOptionRow, useAppearanceOptions } from './use-appearance-options';
 
@@ -11,25 +12,11 @@ function PreferenceGroup({ options, disabled, saveFailed }: {
   disabled: boolean;
   saveFailed: boolean;
 }) {
-  const { colors, fontStyle } = useAppTheme();
-
   return (
     <View style={styles.group}>
       {options.map(({ key, label, selected, busy, optionStyle, onPress }) => (
-        <Pressable
-          key={key}
-          accessibilityRole="radio"
-          accessibilityState={{ checked: selected, disabled, busy }}
-          disabled={disabled}
-          onPress={onPress}
-          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-        >
-          <SurfaceBackground />
-          <Text style={[styles.label, optionStyle ?? fontStyle('600'), { color: colors.textPrimary }]}>{label}</Text>
-          <View style={[styles.radio, { borderColor: selected ? colors.accent : colors.textSecondary }]}>
-            {selected && <View style={[styles.dot, { backgroundColor: colors.accent }]} />}
-          </View>
-        </Pressable>
+        <OptionRow key={key} profile="preview" label={label} selected={selected} disabled={disabled}
+          busy={busy} fontPreview={optionStyle} onPress={onPress} />
       ))}
       {saveFailed && <SaveError />}
     </View>
@@ -73,9 +60,9 @@ export function AppearanceOptions({ group, disabled, rows, swatches, saveFailed,
               onPress={onPress}
               style={({ pressed }) => [styles.swatchButton, pressed && styles.pressed]}
             >
-              <View style={[styles.swatchRing, { borderColor: selected ? swatch : 'transparent' }]}>
+              <View style={[styles.swatchRing, { borderColor: selected ? swatch : colors.surfaceBorder, borderWidth: selected ? selectionBorder.selected : selectionBorder.unselected }]}>
                 <View style={[styles.swatch, { backgroundColor: swatch }]}>
-                  {selected && <Text style={[styles.check, fontStyle('700'), { color: colors.canvas }]}>✓</Text>}
+                  {selected && <MaterialSymbol name="check" size={iconTokens.swatchCheck} color={colors.canvas} />}
                 </View>
               </View>
               <Text style={[styles.swatchLabel, fontStyle('400'), { color: colors.textPrimary }]}>{label}</Text>
@@ -89,35 +76,13 @@ export function AppearanceOptions({ group, disabled, rows, swatches, saveFailed,
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16 },
-  group: { gap: 8 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: surfaceShape.cornerRadius,
-    overflow: 'hidden',
-    columnGap: 12,
-    minHeight: 56,
-    paddingHorizontal: layout.cardHorizontalPadding,
-    paddingVertical: 12,
-  },
-  pressed: { opacity: 0.75 },
-  label: { flexShrink: 1, ...typographyTokens.bodyEmphasis },
-  radio: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  feedback: { ...typographyTokens.secondary, marginTop: 4 },
-  swatchList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  swatchButton: { flexGrow: 1, minWidth: 48, minHeight: 62, alignItems: 'center', gap: 4 },
-  swatchRing: { padding: 3, borderWidth: 2, borderRadius: 24 },
-  swatch: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  check: { fontSize: 16, fontWeight: '700' },
+  content: { gap: settingsLayoutTokens.optionContentGap },
+  group: { gap: settingsLayoutTokens.optionGroupGap },
+  pressed: { opacity: selectionRowTokens.pressedOpacity },
+  feedback: { ...typographyTokens.secondary, marginTop: settingsLayoutTokens.swatchGap },
+  swatchList: { flexDirection: 'row', flexWrap: 'wrap', gap: settingsLayoutTokens.optionGroupGap },
+  swatchButton: { flexGrow: 1, minWidth: settingsLayoutTokens.swatchMinWidth, minHeight: settingsLayoutTokens.swatchMinHeight, alignItems: 'center', gap: settingsLayoutTokens.swatchGap },
+  swatchRing: { width: settingsLayoutTokens.swatchRingSize, height: settingsLayoutTokens.swatchRingSize, alignItems: 'center', justifyContent: 'center', borderRadius: settingsLayoutTokens.swatchRingRadius },
+  swatch: { width: settingsLayoutTokens.swatchSize, height: settingsLayoutTokens.swatchSize, borderRadius: settingsLayoutTokens.swatchRadius, alignItems: 'center', justifyContent: 'center' },
   swatchLabel: { ...typographyTokens.caption, textAlign: 'center' },
 });

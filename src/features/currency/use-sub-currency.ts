@@ -4,6 +4,7 @@ import type { GestureResponderEvent } from 'react-native';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { createSwipeRevealCoordinator, createSwipeTouchBoundary, type SwipeRelease } from '../../shared/ui/swipe-reveal';
 import type { CurrencyCode } from '../../shared/currency/currency-catalog';
+import type { CurrencyPreferences } from '../../shared/currency/currency-preference';
 import { currencyReferenceSymbol } from '../../shared/currency/currency-catalog';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { formatCurrencyReferenceRow } from '../../shared/currency/currency-formatter';
@@ -16,15 +17,16 @@ export function useSubCurrency() {
   const [openCode, setOpenCode] = useState<CurrencyCode | null>(null);
   const swipe = useRef(createSwipeRevealCoordinator<CurrencyCode>(setOpenCode, tap)).current;
   const touchBoundary = useRef(createSwipeTouchBoundary()).current;
-  const swipeDisabled = view.screenProps.disabled || view.sheet?.visible === true;
+  const { preferences, getSnapshot } = useCurrencyPreferences();
+  const gestureOrigin = useRef<{ code: CurrencyCode; expected: CurrencyPreferences } | null>(null);
+  const swipeDisabled = view.screenProps.disabled || view.sheet?.visible === true || view.removingCode !== null;
   useFocusEffect(useCallback(() => {
     swipe.close();
     return () => swipe.close();
   }, [swipe]));
   useLayoutEffect(() => {
     swipe.close();
-  }, [swipe, swipeDisabled]);
-  const { preferences } = useCurrencyPreferences();
+  }, [swipe, swipeDisabled, preferences]);
   const { mainCode, mainDisplay, subCodes } = preferences;
   const quotes = useReferenceRates(view.screenProps.isReady ? subCodes : [], mainCode);
   const subCurrencies = view.screenProps.subCurrencies.map((item) => {
@@ -35,15 +37,23 @@ export function useSubCurrency() {
       ...item,
       swipeOpen: openCode === item.code,
       swipeDisabled,
+      actionPending: view.removingCode === item.code,
       onRowTouchStart: (event: GestureResponderEvent) => touchBoundary.markInside(event.nativeEvent),
-      onRevealStart: () => !swipeDisabled && swipe.start(item.code),
+      onRevealStart: () => {
+        if (swipeDisabled || getSnapshot().preferences !== preferences || !swipe.start(item.code)) return false;
+        gestureOrigin.current = { code: item.code, expected: preferences };
+        return true;
+      },
       onActionThreshold: () => { if (!swipeDisabled) swipe.arm(item.code); },
       onRevealEnd: (result: SwipeRelease) => {
         const release = swipeDisabled ? 'closed' : result;
         const accepted = swipe.finish(item.code, release);
-        // The gesture only requests the existing confirmation. Its threshold already supplied haptic feedback.
-        if (accepted && release === 'action') view.requestRemove(item.code, false);
-        return accepted;
+        if (!accepted) return false;
+        const origin = gestureOrigin.current;
+        gestureOrigin.current = null;
+        // A completed long swipe is explicit consent; its threshold already supplied haptic feedback.
+        if (release === 'action') return origin?.code === item.code && view.requestRemove(item.code, false, origin.expected);
+        return true;
       },
       deleteLabel: 'Remove ' + item.code + ' currency',
       onDelete: () => {

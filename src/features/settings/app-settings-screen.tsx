@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
-import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { layout, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
-import { SurfaceBackground } from '../../shared/ui/surface-background';
+import { settingsLayoutTokens, typographyTokens } from '../../shared/theme/tokens';
+import { Card } from '../../shared/ui/card';
+import { SelectionRow } from '../../shared/ui/selection-row';
 import { FontStatusNotice } from './font-status-notice';
-import { resolveHapticToggleThumbOffset } from './haptic-toggle-layout';
+import { ToggleIndicator } from '../../shared/ui/toggle';
 import { SettingsScaffold } from './settings-scaffold';
 import type { useAppSettings } from './use-app-settings';
 
@@ -16,8 +17,7 @@ export function AppSettingsScreen({
   hapticsOn, hapticsReady, hapticsSaving, hapticValue, hapticReadError, hapticSaveError,
   goBack, openGroup, toggleHaptics, retryHapticRead, overlay,
 }: AppSettingsScreenProps) {
-  const { colors, fontStyle, resolvedSurfaceStyle } = useAppTheme();
-  const glass = resolvedSurfaceStyle === 'glass';
+  const { colors, fontStyle } = useAppTheme();
 
   return (
     <SettingsScaffold
@@ -29,53 +29,29 @@ export function AppSettingsScreen({
         Appearance
       </Text>
       {appearanceCards.map((cardOptions, cardIndex) => (
-        <View key={cardIndex} style={styles.card}>
-          <SurfaceBackground />
+        <Card key={cardIndex}>
           {cardOptions.map(({ group, title, value }, index) => (
-            <View key={group}>
-              {index > 0 && <View style={[styles.separator, { backgroundColor: glass ? colors.surfaceLiquidBorder : colors.surfaceBorder }]} />}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${title}, ${isReady ? value : 'Loading'}`}
-                accessibilityHint={`Opens ${title.toLowerCase()} options`}
-                accessibilityState={{ disabled: !isReady || isSaving, expanded: activeGroup === group }}
-                disabled={!isReady || isSaving}
-                onPress={() => openGroup(group)}
-                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-              >
-                <Text style={[styles.label, fontStyle('600'), { color: colors.textPrimary }]}>{title}</Text>
-                {group === 'accent' && isReady && (
-                  <View accessible={false} style={[styles.accentDot, { backgroundColor: colors.accent }]} />
-                )}
-                <Text style={[styles.value, fontStyle('400'), { color: colors.textSecondary }]}>
-                  {isReady ? value : 'Loading…'}
-                </Text>
-                <View style={[styles.chevron, { borderColor: colors.textSecondary }]} />
-              </Pressable>
-            </View>
+            <SelectionRow key={group} label={title} value={isReady ? value : 'Loading…'}
+              accessibilityLabel={`${title}, ${isReady ? value : 'Loading'}`}
+              accessibilityHint={`Opens ${title.toLowerCase()} options`}
+              disabled={!isReady || isSaving} expanded={activeGroup === group} dropdown separator={index > 0}
+              feedback="subtle" onPress={() => openGroup(group)}
+              valueLeading={group === 'accent' && isReady
+                ? <View accessible={false} style={[styles.accentDot, { backgroundColor: colors.accent }]} /> : undefined} />
           ))}
-        </View>
+        </Card>
       ))}
       <FontStatusNotice />
       <Text accessibilityRole="header" style={[styles.heading, fontStyle('700'), { color: colors.textSecondary }]}>
         Interaction
       </Text>
-      <View style={styles.card}>
-        <SurfaceBackground />
-        <Pressable
-          accessibilityRole="switch"
+      <Card>
+        <SelectionRow label="Haptic feedback" accessibilityRole="switch"
           accessibilityLabel={`Haptic feedback, ${hapticValue}`}
-          accessibilityState={{ checked: hapticsOn, disabled: !hapticsReady || hapticsSaving }}
-          disabled={!hapticsReady || hapticsSaving}
-          onPress={toggleHaptics}
-          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-        >
-          <Text style={[styles.label, fontStyle('600'), { color: colors.textPrimary }]}>Haptic feedback</Text>
-          <View style={[styles.toggleTrack, { backgroundColor: hapticsOn ? colors.accent : colors.surfaceBorder }]}>
-            <View style={[styles.toggleThumb, { backgroundColor: hapticsOn ? colors.toggleThumbOn : colors.toggleThumbOff, transform: [{ translateX: resolveHapticToggleThumbOffset(hapticsOn, I18nManager.isRTL) }] }]} />
-          </View>
-        </Pressable>
-      </View>
+          checked={hapticsOn} disabled={!hapticsReady || hapticsSaving}
+          feedback="subtle" showChevron={false} onPress={toggleHaptics}
+          trailing={<ToggleIndicator value={hapticsOn} />} />
+      </Card>
       {hapticReadError && (
         <Pressable accessibilityRole="button" accessibilityLabel="Couldn’t load haptic feedback. Tap to retry." accessibilityLiveRegion="polite" onPress={retryHapticRead}>
           <Text style={[styles.feedback, fontStyle('400'), { color: colors.textPrimary }]}>
@@ -95,19 +71,8 @@ export function AppSettingsScreen({
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
-  heading: { ...typographyTokens.sectionHeading, paddingHorizontal: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', columnGap: 12, minHeight: 56, paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: 14 },
-  separator: { height: StyleSheet.hairlineWidth, marginHorizontal: layout.cardHorizontalPadding },
-  pressed: { opacity: 0.75 },
-  label: { flex: 1, ...typographyTokens.bodyEmphasis },
-  value: { flexShrink: 1, ...typographyTokens.secondary },
-  accentDot: { width: 12, height: 12, borderRadius: 6 },
-  toggleTrack: { width: 42, height: 26, borderRadius: 13, padding: 3 },
-  toggleThumb: { width: 20, height: 20, borderRadius: 10 },
+  heading: { ...typographyTokens.sectionHeading, paddingHorizontal: settingsLayoutTokens.sectionHeadingInset },
+  accentDot: { width: settingsLayoutTokens.accentDotSize, height: settingsLayoutTokens.accentDotSize, borderRadius: settingsLayoutTokens.accentDotRadius },
   feedback: { ...typographyTokens.secondary },
-  chevron: {
-    width: 7, height: 7, borderTopWidth: 1.5, borderRightWidth: 1.5,
-    transform: [{ rotate: I18nManager.isRTL ? '225deg' : '45deg' }],
-  },
+
 });

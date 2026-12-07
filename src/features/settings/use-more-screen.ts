@@ -15,6 +15,8 @@ export function useMoreScreen() {
   useFocusEffect(useCallback(() => { navigationGate.current.reset(); }, []));
 
   return {
+    onOpenAccountGroups: () => { navigationGate.current.open(() => router.push('/(tabs)/more/account-groups'), tap); },
+    onOpenManageAccounts: () => { navigationGate.current.open(() => router.push('/(tabs)/more/manage-accounts'), tap); },
     onOpenSettings: () => { navigationGate.current.open(() => router.push('/(tabs)/more/settings'), tap); },
     onOpenMainCurrency: () => { navigationGate.current.open(() => router.push('/(tabs)/more/currency-main'), tap); },
     onOpenSubCurrency: () => { navigationGate.current.open(() => router.push('/(tabs)/more/currency-sub'), tap); },

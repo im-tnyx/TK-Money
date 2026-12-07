@@ -179,3 +179,25 @@ test('compact resting reveal leaves 12 dp clearance and a 48 dp action target on
   assert.equal(resolveSwipeRelease(192, 320), 'revealed');
   assert.equal(resolveSwipeRelease(193, 320), 'action');
 });
+
+test('direct Sub Currency action requires strictly over 70 percent; default confirmation stays at 60', () => {
+  const threshold = SWIPE_REVEAL.directActionThresholdFraction;
+  for (const width of [72, 120, 280, 320, 500]) {
+    const boundary = width * threshold;
+    assert.equal(isSwipeActionArmed(boundary, width, threshold), false);
+    assert.equal(resolveSwipeRelease(boundary, width, threshold), 'revealed');
+    assert.equal(resolveSwipeRelease(boundary + 0.01, width, threshold), 'action');
+    assert.equal(resolveSwipeRelease(width, width, threshold), 'action');
+    assert.equal(resolveSwipeRelease(width * 0.65, width), 'action');
+    assert.equal(resolveSwipeRelease(width * 0.65, width, threshold), 'revealed');
+    assert.equal(resolveSwipeRelease(swipeRevealOffset(0, width, true, width), width, threshold), 'action');
+  }
+  const group = createSwipeRevealCoordinator<string>(() => {});
+  assert.equal(group.start('USD'), true);
+  group.arm('USD');
+  assert.equal(group.finish('USD', resolveSwipeRelease(220, 320, threshold)), true);
+  assert.equal(group.isOpen('USD'), true); // retreat after arming
+  assert.equal(group.start('USD'), true);
+  group.close();
+  assert.equal(group.finish('USD', 'action'), false); // delayed completion after cancellation
+});

@@ -54,3 +54,12 @@ test('destructive action icon meets 3:1 on its filled surface', () => {
     }
   }
 });
+
+test('the On check uses accent ink with at least 3:1 contrast against the thumb', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    for (const accent of accentOptions) {
+      const colors = resolveThemeColors(theme, accent);
+      assert.ok(contrast(colors.accent, colors.toggleThumbOn) >= 3, theme + ' ' + accent);
+    }
+  }
+});

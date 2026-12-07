@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect, usePreventRemove, useRouter } from 'expo-router';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
-import { CURRENCY_CATALOG, currencyInfo, type CurrencyCode } from '../../shared/currency/currency-catalog';
+import { CURRENCY_CATALOG, currencyInfo, MAX_SUB_CURRENCIES, type CurrencyCode } from '../../shared/currency/currency-catalog';
 import { formatCurrencyPreview } from '../../shared/currency/currency-formatter';
 import { CURRENCY_POSITION_OPTIONS as positions, DECIMAL_POINT_OPTIONS as decimals, NUMBER_FORMAT_OPTIONS as groupings, getAvailableSubCurrencies, resolveNumberGrouping, savedSubCode, subCurrencyDisplay, type CurrencyAction, type CurrencyDisplayPreferences, type CurrencyPreferences } from '../../shared/currency/currency-preference';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
@@ -27,6 +27,7 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
     setSheetState((current) => current.active === next ? current : { active: next, last: next ?? current.last });
   }, []);
   const [error, setError] = useState<string | null>(null);
+  const [removingCode, setRemovingCode] = useState<CurrencyCode | null>(null);
   const [returnAfterRemove, setReturnAfterRemove] = useState(false);
   const pending = useRef(false);
   const focused = useRef(false);
@@ -37,6 +38,9 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
   const disabled = !isReady || hasReadError || isSaving;
   const availableSubCurrencies = getAvailableSubCurrencies(preferences);
   const canAdd = !disabled && availableSubCurrencies.length > 0;
+  const subCurrencyLimitMessage = preferences.subCodes.length > MAX_SUB_CURRENCIES
+    ? 'Only the first ' + MAX_SUB_CURRENCIES + ' Sub Currencies are available in Add Account. Remove a Sub Currency to meet the new limit.'
+    : 'Maximum ' + MAX_SUB_CURRENCIES + ' Sub Currencies can be added.';
   const goBackRoute = useCallback(() => {
     if (router.canGoBack()) router.back();
     else router.replace(mode === 'detail' ? '/(tabs)/more/currency-sub' : '/(tabs)/more');
@@ -99,14 +103,23 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
     if (unchanged) { dismiss(); return; }
     void save({ type: 'display', target: mode === 'main' ? 'main' : code, patch });
   }
-  // List and detail share the same confirmation and expected-snapshot guard.
-  function requestRemove(selected: unknown, haptic = false) {
-    if ((mode !== 'sub' && mode !== 'detail') || !focused.current || activeSheet !== null || disabled || pending.current) return;
-    const target = savedSubCode(selected, preferences);
-    if (!target || (mode === 'detail' && target !== detailCode)) return;
+  // An explicit list Delete or completed long swipe authorizes removal of a display preference.
+  // The detail toolbar retains its separate confirmation. Both use the guarded committed snapshot.
+  function requestRemove(selected: unknown, haptic = false, expected = preferences): boolean {
+    if ((mode !== 'sub' && mode !== 'detail') || !focused.current || activeSheet !== null || disabled || pending.current) return false;
+    if (state.getSnapshot().preferences !== expected) return false;
+    const target = savedSubCode(selected, expected);
+    if (!target || (mode === 'detail' && target !== detailCode)) return false;
     setError(null);
-    setActiveSheet({ kind: 'confirm-remove', code: target, expected: preferences });
+    if (mode === 'sub') {
+      setRemovingCode(target);
+      if (haptic) tap();
+      void save({ type: 'remove', code: target, confirmed: true }, expected).finally(() => setRemovingCode(null));
+      return true;
+    }
+    setActiveSheet({ kind: 'confirm-remove', code: target, expected });
     if (haptic) tap();
+    return true;
   }
   function remove() { requestRemove(detailCode); }
   const decimal = display && code ? (display.decimalDigits === 'currency' ? currencyInfo(code).minorDigits : display.decimalDigits) : 2;
@@ -167,9 +180,11 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
   return {
     sheet,
     requestRemove,
+    removingCode,
     screenProps: {
+      removeError: mode === 'sub' && activeSheet === null && !state.hasSaveError ? error : null,
       status: { isReady, isSaving, hasReadError, hasSaveError: state.hasSaveError, recovered: state.recovered, retryRead: () => { tap(); void state.retryRead(); } },
-      isReady, disabled, goBack, canAdd, currentMain, subCurrencies, rows, active: activeSheet?.kind ?? null,
+      isReady, disabled, goBack, canAdd, subCurrencyLimitMessage, currentMain, subCurrencies, rows, active: activeSheet?.kind ?? null,
       label: code ? code + ' · ' + currencyInfo(code).name : '',
       preview: code && display ? formatCurrencyPreview(code, display) : '',
       title: mode === 'detail' ? (detailCode ? detailCode + ' Details' : 'Sub Currency Details') : mode === 'main' ? 'Main Currency' : 'Sub Currency',
