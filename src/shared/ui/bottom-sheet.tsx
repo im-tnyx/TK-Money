@@ -8,6 +8,7 @@ import { dispatchSheetDismissal, isSheetDismissBlocked, resolveBottomSheetInsets
 import { Button } from './button';
 import { useBottomSheetKeyboard } from './use-bottom-sheet-keyboard';
 import { SurfaceBackground } from './surface-background';
+import { resolveSurfaceChrome } from '../theme/surface-material';
 
 export type BottomSheetProps = PropsWithChildren<{
   visible: boolean;
@@ -39,7 +40,7 @@ export function BottomSheet({
 }: BottomSheetProps) {
   const { colors, resolvedSurfaceStyle, fontStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const glass = resolvedSurfaceStyle === 'glass';
+  const { glass, backdropRole } = resolveSurfaceChrome(resolvedSurfaceStyle);
   const { overlap: keyboardOverlap, androidOffset, androidKeyboardProgress, onAndroidHostLayout } = useBottomSheetKeyboard(visible && keyboardAvoiding, reduceMotion);
   const keyboardOpen = keyboardOverlap > 0;
   const androidKeyboardAware = Platform.OS === 'android' && keyboardAvoiding;
@@ -48,7 +49,7 @@ export function BottomSheet({
   const blocked = isSheetDismissBlocked(visible, dismissDisabled);
   const requestDismiss = () => dispatchSheetDismissal(visible, dismissDisabled, onDismiss);
   const pressDismiss = () => dispatchSheetDismissal(visible, dismissDisabled, onPressDismiss ?? onDismiss);
-  const overlayStyle = [styles.overlay, { backgroundColor: glass ? colors.sheetBackdropLiquid : colors.sheetBackdropSolid }];
+  const overlayStyle = [styles.overlay, { backgroundColor: colors[backdropRole] }];
   const panel = <>
     <Pressable accessibilityRole="button" accessibilityLabel={backdropLabel}
       accessibilityState={{ disabled: blocked }} disabled={blocked} onPress={pressDismiss} style={StyleSheet.absoluteFill} />

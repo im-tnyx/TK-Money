@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { layout, settingsRow, sheetTokens, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { layout, settingsLayoutTokens, settingsRow, sheetTokens, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { Button } from '../../shared/ui/button';
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
@@ -48,5 +48,5 @@ const styles = StyleSheet.create({
     paddingVertical: settingsRow.selectionPaddingVertical, flexDirection: 'row', alignItems: 'center',
     gap: settingsRow.columnGap, borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
   labelGroup: { flex: 1 },
-  muted: { opacity: 0.6 },
+  muted: { opacity: settingsLayoutTokens.optionMutedOpacity },
 });

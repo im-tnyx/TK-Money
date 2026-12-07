@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { layout, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { layout, selectionRowTokens, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { SelectionControl } from '../../shared/ui/selection-control';
@@ -46,5 +46,5 @@ export function CurrencyOptionSheet({ sheet }: { sheet: CurrencySheetProps | nul
 const styles = StyleSheet.create({
   row: { minHeight: settingsRow.minHeight, borderRadius: surfaceShape.cornerRadius, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap, paddingVertical: settingsRow.selectionPaddingVertical, paddingHorizontal: layout.cardHorizontalPadding },
   label: { flex: 1, ...typographyTokens.bodyEmphasis },
-  pressed: { opacity: 0.65 },
+  pressed: { opacity: selectionRowTokens.dimOpacity },
 });

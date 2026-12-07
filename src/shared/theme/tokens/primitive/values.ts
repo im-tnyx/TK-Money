@@ -28,9 +28,10 @@ export const size = {
   dp48: 48,
   dp50: 50,
   dp56: 56,
+  dp62: 62,
   dp88: 88,
   dp999: 999,
 } as const;
 
 /** Normalized opacity values with an existing reusable UI consumer. */
-export const opacity = { opacity65: 0.65, opacity75: 0.75 } as const;
+export const opacity = { opacity60: 0.6, opacity65: 0.65, opacity75: 0.75 } as const;

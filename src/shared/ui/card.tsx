@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { useAppTheme } from '../theme/theme-provider';
 import { cardTokens } from '../theme/tokens';
 import { SurfaceBackground } from './surface-background';
+import { resolveSurfaceChrome } from '../theme/surface-material';
 
 export type CardProps = PropsWithChildren<{
   layout?: keyof typeof cardTokens.layouts;
@@ -13,7 +14,7 @@ export type CardProps = PropsWithChildren<{
 /** Material container only; rows, actions, accessibility and state belong to its children. */
 export function Card({ children, layout = 'rows', border = 'none' }: CardProps) {
   const { colors, resolvedSurfaceStyle } = useAppTheme();
-  const borderColor = resolvedSurfaceStyle === 'glass' ? colors.surfaceLiquidBorder : colors.surfaceBorder;
+  const borderColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
 
   return <View style={[styles.card, cardTokens.layouts[layout]]}>
     <SurfaceBackground />

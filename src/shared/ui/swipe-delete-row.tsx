@@ -2,7 +2,7 @@ import type { PropsWithChildren } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { MaterialSymbol } from './material-symbol';
 import { useAppTheme } from '../theme/theme-provider';
-import { swipeAction, typographyTokens } from '../theme/tokens';
+import { selectionRowTokens, swipeAction, typographyTokens } from '../theme/tokens';
 import type { SwipeRelease } from './swipe-reveal';
 import { useSwipeReveal } from './use-swipe-reveal';
 
@@ -57,5 +57,5 @@ const styles = StyleSheet.create({
   actionContent: { alignItems: 'center', gap: swipeAction.labelGap },
   actionLabel: { width: swipeAction.circleSize, lineHeight: swipeAction.labelLineHeight, includeFontPadding: false, textAlign: 'center' },
   pill: { width: '100%', height: swipeAction.circleSize, borderRadius: swipeAction.circleSize / 2, alignItems: 'center', justifyContent: 'center' },
-  pressed: { opacity: 0.65 },
+  pressed: { opacity: selectionRowTokens.dimOpacity },
 });

@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { iconTokens, layout, selectionBorder, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { iconTokens, layout, selectionBorder, selectionRowTokens, settingsLayoutTokens, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { SelectionControl } from '../../shared/ui/selection-control';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
@@ -89,25 +89,25 @@ export function AppearanceOptions({ group, disabled, rows, swatches, saveFailed,
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16 },
-  group: { gap: 8 },
+  content: { gap: settingsLayoutTokens.optionContentGap },
+  group: { gap: settingsLayoutTokens.optionGroupGap },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderRadius: surfaceShape.cornerRadius,
     overflow: 'hidden',
-    columnGap: 12,
-    minHeight: 56,
+    columnGap: settingsRow.columnGap,
+    minHeight: settingsRow.minHeight,
     paddingHorizontal: layout.cardHorizontalPadding,
-    paddingVertical: 12,
+    paddingVertical: settingsRow.selectionPaddingVertical,
   },
-  pressed: { opacity: 0.75 },
+  pressed: { opacity: selectionRowTokens.pressedOpacity },
   label: { flexShrink: 1, ...typographyTokens.bodyEmphasis },
-  feedback: { ...typographyTokens.secondary, marginTop: 4 },
-  swatchList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  swatchButton: { flexGrow: 1, minWidth: 48, minHeight: 62, alignItems: 'center', gap: 4 },
-  swatchRing: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 24 },
-  swatch: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  feedback: { ...typographyTokens.secondary, marginTop: settingsLayoutTokens.swatchGap },
+  swatchList: { flexDirection: 'row', flexWrap: 'wrap', gap: settingsLayoutTokens.optionGroupGap },
+  swatchButton: { flexGrow: 1, minWidth: settingsLayoutTokens.swatchMinWidth, minHeight: settingsLayoutTokens.swatchMinHeight, alignItems: 'center', gap: settingsLayoutTokens.swatchGap },
+  swatchRing: { width: settingsLayoutTokens.swatchRingSize, height: settingsLayoutTokens.swatchRingSize, alignItems: 'center', justifyContent: 'center', borderRadius: settingsLayoutTokens.swatchRingRadius },
+  swatch: { width: settingsLayoutTokens.swatchSize, height: settingsLayoutTokens.swatchSize, borderRadius: settingsLayoutTokens.swatchRadius, alignItems: 'center', justifyContent: 'center' },
   swatchLabel: { ...typographyTokens.caption, textAlign: 'center' },
 });

@@ -107,21 +107,22 @@ test('navigation material has a single theme-driven layer and route-local scroll
   }
   assert.match(screen, /paddingTop: topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
   assert.match(screen, /contentInsetAdjustmentBehavior="never"/);
-  assert.match(surface, /const nativeBlur = glass && variant !== 'toolbar' && glassEffect === 'native'/);
-  assert.match(surface, /if \(variant === 'toolbar'\) backgroundColor = colors\.surfaceGlassCard/);
-  assert.match(surface, /let backgroundColor: string = colors\.surface/);
-  assert.match(surface, /Platform\.OS === 'ios' \|\| contentTarget !== null/);
+  assert.match(surface, /resolveSurfaceMaterial\(variant, resolvedSurfaceStyle, glassEffect, Platform\.OS, contentTarget\?\.current != null\)/);
+  assert.match(surface, /backgroundColor = colors\[material\.fillRole\]/);
+  assert.match(surface, /material\.nativeBlur &&/);
 });
 
-test('screen-local popup uses the same readable Liquid tint with native blur or fallback and respects Solid', () => {
+test('screen-local popup samples the focused scene and shares the sheet material policy', () => {
   const surface = read('src/shared/ui/surface-background.tsx');
+  const popup = read('src/shared/ui/popup-menu.tsx');
+  const sheet = read('src/shared/ui/bottom-sheet.tsx');
   assert.match(surface, /const contentTarget = \(variant === 'bar' && borderEdge\) \|\| variant === 'popup' \? target : null/);
-  assert.match(surface, /if \(nativeBlur && variant === 'card'\) backgroundColor = colors\.surfaceGlassCard/);
-  assert.doesNotMatch(surface, /nativeBlur && \(variant === 'card' \|\| variant === 'popup'\)/);
-  assert.match(surface, /if \(variant === 'popup' \|\| \(variant === 'sheet' && !nativeBlur\)\) backgroundColor = colors\.surfaceLiquidSheet/);
-  assert.match(surface, /const glass = resolvedSurfaceStyle === 'glass'/);
-  assert.match(surface, /if \(glass\) \{[\s\S]*?if \(variant === 'popup' \|\| \(variant === 'sheet' && !nativeBlur\)\) backgroundColor = colors\.surfaceLiquidSheet;\s*\}/);
-  assert.match(surface, /let backgroundColor: string = colors\.surface/);
+  for (const shell of [popup, sheet]) {
+    assert.match(shell, /resolveSurfaceChrome\(resolvedSurfaceStyle\)/);
+    assert.match(shell, /backgroundColor: colors\[backdropRole\]/);
+  }
+  assert.match(surface, /blurTarget=\{Platform\.OS === 'android' \? contentTarget \?\? undefined : undefined\}/);
+  assert.match(surface, /intensity=\{surfaceMaterialTokens\.blurIntensity\}/);
 });
 
 test('all shared toolbar icons inherit the same larger size', () => {

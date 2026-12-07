@@ -50,6 +50,12 @@ Financial records will live on the device so everyday workflows work without an 
 - **Shared layout.** Standard screen and bottom-sheet content use a 16 dp horizontal gutter inside device safe areas; card content uses a separate 16 dp inset. See the [theme layout contract](src/shared/theme/README.md#horizontal-layout-contract).
 - **Expo Go compatibility.** Choose dependencies supported by the project’s Expo SDK and verify core flows on Android and iOS.
 
+## Design system contribution rules
+
+Use the existing shared UI component before introducing a local implementation. All visual colors, spacing, radii, borders, typography, icon metrics and component geometry must resolve through the governed theme tokens. Card, BottomSheet, PopupMenu, TopBar and Bottom Navigation own their material, shape and behavior; features provide content and callbacks, not competing surface or blur rules. Do not use raw visual literals, duplicate native Modal/TextInput/BlurView hosts, or create one-off component variants to bypass a shared contract. Structural layout (zero, flex, percentages, measured geometry), documented platform constants, icon path data and domain values are not design-token violations.
+
+Follow the [Design System Contract](src/shared/theme/README.md#design-system-contract) and [agent rules](AGENTS.md#design-system-enforcement). The architecture guard runs under the existing `npm run preview:test` CI step. It catches common source violations; code review and actual Android/iOS visual checks remain required. Do not claim a shared surface is visually accepted from TypeScript or bundle success alone.
+
 ## Development roadmap
 
 | Milestone | Scope | Status |

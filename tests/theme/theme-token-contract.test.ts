@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { size, opacity } from '../../src/shared/theme/primitives';
 import { palette, accentPalette } from '../../src/shared/theme/palette';
-import { themeColors, resolveThemeColors, spacing, radius, layout, selectionBorder, iconTokens, resolveSheetHorizontalPadding, buttonTokens, inputTokens, toggleTokens, sheetTokens, accountFormTokens, currencySelectorTokens, surfaceShape, cardTokens, topBar, bottomNavigation, settingsRow, selectionRowTokens, swipeAction, typographyTokens } from '../../src/shared/theme/tokens';
+import { themeColors, resolveThemeColors, spacing, radius, layout, selectionBorder, iconTokens, resolveSheetHorizontalPadding, buttonTokens, inputTokens, toggleTokens, sheetTokens, accountFormTokens, currencySelectorTokens, surfaceShape, cardTokens, popupTokens, surfaceMaterialTokens, topBar, bottomNavigation, settingsRow, selectionRowTokens, swipeAction, typographyTokens } from '../../src/shared/theme/tokens';
 import * as physical from '../../src/shared/theme/tokens/primitive/values';
 import * as foundationPalette from '../../src/shared/theme/tokens/foundation/palette';
 import * as geometry from '../../src/shared/theme/tokens/foundation/geometry';
@@ -159,10 +159,14 @@ test('account field icon, inset, height and display roles use the canonical scal
   assert.equal(accountFormTokens.paymentMode.addButtonWidth, 68);
   assert.equal(accountFormTokens.paymentMode.menuVisualSize, 28);
   assert.equal(accountFormTokens.paymentMode.menuIconSize, 16);
-  assert.equal(accountFormTokens.paymentMode.menuCardMaxWidth, 144);
-  assert.equal(accountFormTokens.paymentMode.menuAnchorGap, 4);
-  assert.equal(accountFormTokens.paymentMode.menuEdgeGap, 8);
-  assert.equal(accountFormTokens.paymentMode.menuPadding, spacing.md);
+  assert.equal(popupTokens.maxWidth, 144);
+  assert.equal(popupTokens.anchorGap, 4);
+  assert.equal(popupTokens.edgeGap, 8);
+  assert.equal(popupTokens.paddingHorizontal, spacing.md);
+  assert.equal(popupTokens.paddingVertical, spacing.sm);
+  assert.equal(popupTokens.radius, surfaceShape.cornerRadius);
+  assert.equal(popupTokens.actionMinHeight, 44);
+  assert.deepEqual(surfaceMaterialTokens, { blurIntensity: 28, blurReductionFactor: 2 });
   assert.equal(accountFormTokens.touchSize, 44);
   assert.equal(inputTokens.displayName.fontSize, 24);
   assert.equal(inputTokens.displayAmount.fontSize, inputTokens.displayName.fontSize);

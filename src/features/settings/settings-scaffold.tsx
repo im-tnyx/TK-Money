@@ -4,7 +4,7 @@ import { Animated, ScrollView, StyleSheet, View, type GestureResponderEvent } fr
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { bottomNavigation, layout, topBar } from '../../shared/theme/tokens';
+import { bottomNavigation, layout, settingsLayoutTokens, topBar } from '../../shared/theme/tokens';
 import { TopBar, type TopBarAction } from '../../shared/ui/top-bar';
 import { useSettingsScaffold } from './use-settings-scaffold';
 
@@ -43,8 +43,8 @@ export function SettingsScaffold({ title, onBack, overlay, rightAction, elasticP
               styles.content,
               { transform: [{ translateY: reduceMotion ? 0 : pullOffset }] },
               {
-                paddingTop: topBar.height + insets.top + 16,
-                paddingBottom: glass ? bottomNavigation.height + insets.bottom + 20 : 20,
+                paddingTop: topBar.height + insets.top + settingsLayoutTokens.screenTopGap,
+                paddingBottom: glass ? bottomNavigation.height + insets.bottom + settingsLayoutTokens.screenBottomGap : settingsLayoutTokens.screenBottomGap,
               },
             ]}
           >
@@ -62,5 +62,5 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   topBar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
   scrollContent: { flexGrow: 1 },
-  content: { flexGrow: 1, paddingVertical: 20, paddingHorizontal: layout.screenHorizontalPadding, paddingTop: 16, gap: 10 },
+  content: { flexGrow: 1, paddingVertical: settingsLayoutTokens.screenBottomGap, paddingHorizontal: layout.screenHorizontalPadding, paddingTop: settingsLayoutTokens.screenTopGap, gap: settingsLayoutTokens.sectionGap },
 });

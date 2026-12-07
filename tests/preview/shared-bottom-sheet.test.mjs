@@ -14,7 +14,8 @@ test('BottomSheet owns native Modal, theme material, safe area and keyboard/scro
   assert.match(shell, /\{contentMounted && \(keyboardAvoiding/);
   assert.match(shell, /<KeyboardAvoidingView behavior="padding" enabled=\{visible\} style=\{styles\.keyboardHost\}/);
   assert.match(shell, /<ScrollView bounces=\{false\} keyboardShouldPersistTaps=\{keyboardAvoiding \? 'handled' : undefined\}/);
-  assert.match(shell, /backgroundColor: glass \? colors\.sheetBackdropLiquid : colors\.sheetBackdropSolid/);
+  assert.match(shell, /const \{ glass, backdropRole \} = resolveSurfaceChrome\(resolvedSurfaceStyle\)/);
+  assert.match(shell, /backgroundColor: colors\[backdropRole\]/);
   assert.match(shell, /backgroundColor: glass \? 'transparent' : colors\.canvas, \.\.\.resolveBottomSheetInsets\(insets, keyboardOpen\)/);
   assert.match(shell, /\{glass && <SurfaceBackground variant="sheet" \/>\}/);
   assert.match(shell, /maxHeight: sheetTokens\.maxHeight, borderTopLeftRadius: sheetTokens\.radius, borderTopRightRadius: sheetTokens\.radius/);

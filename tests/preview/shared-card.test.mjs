@@ -11,14 +11,14 @@ test('shared Card owns clipped material, layout presets and optional non-interac
   assert.match(card, /layout = 'rows', border = 'none'/);
   assert.match(card, /<View style=\{\[styles\.card, cardTokens\.layouts\[layout\]\]\}>\s*<SurfaceBackground \/>\s*\{children\}/);
   assert.match(card, /card: \{ borderRadius: cardTokens\.radius, overflow: 'hidden' \}/);
-  assert.match(card, /resolvedSurfaceStyle === 'glass' \? colors\.surfaceLiquidBorder : colors\.surfaceBorder/);
+  assert.match(card, /colors\[resolveSurfaceChrome\(resolvedSurfaceStyle\)\.borderRole\]/);
   assert.match(card, /border === 'outline' && <View accessible=\{false\} pointerEvents="none"/);
   assert.match(card, /StyleSheet\.absoluteFill, styles\.outline, \{ borderColor \}/);
   assert.match(card, /outline: \{ borderRadius: cardTokens\.radius, borderWidth: StyleSheet\.hairlineWidth \}/);
   assert.doesNotMatch(card, /<Pressable|BlurView|useRouter|useHapticFeedback|AsyncStorage|useState\(|useEffect\(/);
   assert.equal((card.match(/<SurfaceBackground\b/g) ?? []).length, 1);
   assert.match(surface, /variant = 'card'/);
-  assert.match(surface, /const glass = resolvedSurfaceStyle === 'glass'/);
+  assert.match(surface, /resolveSurfaceMaterial\(variant, resolvedSurfaceStyle, glassEffect, Platform\.OS,/);
   assert.match(surface, /pointerEvents="none"/);
 });
 

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { typographyTokens } from '../../shared/theme/tokens';
+import { settingsLayoutTokens, typographyTokens } from '../../shared/theme/tokens';
 import { Card } from '../../shared/ui/card';
 import { SelectionRow } from '../../shared/ui/selection-row';
 import { FontStatusNotice } from './font-status-notice';
@@ -71,8 +71,8 @@ export function AppSettingsScreen({
 }
 
 const styles = StyleSheet.create({
-  heading: { ...typographyTokens.sectionHeading, paddingHorizontal: 4 },
-  accentDot: { width: 12, height: 12, borderRadius: 6 },
+  heading: { ...typographyTokens.sectionHeading, paddingHorizontal: settingsLayoutTokens.sectionHeadingInset },
+  accentDot: { width: settingsLayoutTokens.accentDotSize, height: settingsLayoutTokens.accentDotSize, borderRadius: settingsLayoutTokens.accentDotRadius },
   feedback: { ...typographyTokens.secondary },
 
 });
