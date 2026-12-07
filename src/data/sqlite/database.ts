@@ -1,0 +1,148 @@
+import { INITIAL_MIGRATIONS, type Migration } from './schema';
+
+export type SqliteValue = string | number | null;
+export type SqliteDriver = Readonly<{
+  exec(sql: string): Promise<void>;
+  first<T>(sql: string, params: readonly SqliteValue[]): Promise<T | null>;
+  all<T>(sql: string, params: readonly SqliteValue[]): Promise<T[]>;
+  run(sql: string, params: readonly SqliteValue[]): Promise<{ changes: number }>;
+  close(): Promise<void>;
+}>;
+export type ReadSession = Pick<SqliteDriver, 'first' | 'all'>;
+export type WriteSession = ReadSession & Pick<SqliteDriver, 'run'>;
+export type SqliteErrorCode = 'initialization' | 'invalid-migrations' | 'unsupported-schema' |
+  'foreign-keys' | 'statement' | 'transaction' | 'rollback' | 'closed-session' | 'unusable';
+
+/** No native SQL, parameters or financial records in infrastructure error messages. */
+export class SqliteFoundationError extends Error {
+  constructor(readonly code: SqliteErrorCode) {
+    super(`SQLite foundation: ${code}`);
+    this.name = 'SqliteFoundationError';
+  }
+}
+
+async function atomic<T>(driver: SqliteDriver, work: () => Promise<T>): Promise<T> {
+  try { await driver.exec('BEGIN IMMEDIATE'); }
+  catch { throw new SqliteFoundationError('transaction'); }
+  try {
+    const result = await work();
+    await driver.exec('COMMIT');
+    return result;
+  } catch (error) {
+    try { await driver.exec('ROLLBACK'); }
+    catch { throw new SqliteFoundationError('rollback'); }
+    if (error instanceof SqliteFoundationError) throw error;
+    throw new SqliteFoundationError('transaction');
+  }
+}
+
+async function initialize(driver: SqliteDriver, migrations: readonly Migration[]): Promise<void> {
+  if (migrations.some((migration, index) => migration.version !== index + 1 || !migration.sql.trim())) {
+    throw new SqliteFoundationError('invalid-migrations');
+  }
+  await driver.exec('PRAGMA foreign_keys = ON');
+  if ((await driver.first<{ foreign_keys: number }>('PRAGMA foreign_keys', []))?.foreign_keys !== 1) {
+    throw new SqliteFoundationError('foreign-keys');
+  }
+  await atomic(driver, async () => {
+    const version = (await driver.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version;
+    if (version === undefined || !Number.isInteger(version) || version < 0 || version > migrations.length) {
+      throw new SqliteFoundationError('unsupported-schema');
+    }
+    if (version === 0 && await driver.first("SELECT name FROM sqlite_schema WHERE substr(name,1,7) <> 'sqlite_' LIMIT 1", [])) {
+      throw new SqliteFoundationError('unsupported-schema');
+    }
+    for (const migration of migrations.slice(version)) {
+      await driver.exec(migration.sql);
+      await driver.exec(`PRAGMA user_version = ${migration.version}`);
+    }
+    if (await driver.first('PRAGMA foreign_key_check', [])) throw new SqliteFoundationError('foreign-keys');
+  });
+}
+
+/** Scoped, serialized statements; callback must await all its work. Never expose native handles. */
+async function scoped<T>(driver: SqliteDriver, work: (session: WriteSession) => Promise<T>): Promise<T> {
+  let active = true;
+  let failed = false;
+  let tail: Promise<void> = Promise.resolve();
+  function submit<R>(operation: () => Promise<R>): Promise<R> {
+    if (!active) return Promise.reject(new SqliteFoundationError('closed-session'));
+    const result = tail.then(async () => {
+      if (failed) throw new SqliteFoundationError('statement');
+      try { return await operation(); }
+      catch { failed = true; throw new SqliteFoundationError('statement'); }
+    });
+    tail = result.then(() => undefined, () => undefined);
+    return result;
+  }
+  const session: WriteSession = Object.freeze({
+    first: <R>(sql: string, params: readonly SqliteValue[]) => submit(() => driver.first<R>(sql, params)),
+    all: <R>(sql: string, params: readonly SqliteValue[]) => submit(() => driver.all<R>(sql, params)),
+    run: (sql: string, params: readonly SqliteValue[]) => submit(() => driver.run(sql, params)),
+  });
+  try {
+    const result = await work(session);
+    active = false;
+    await tail;
+    if (failed) throw new SqliteFoundationError('statement');
+    return result;
+  } finally {
+    active = false;
+    await tail;
+  }
+}
+
+/** One private connection, one ordered queue for initialization, reads, writes and close.
+ * Only trusted repository SQL is accepted; callbacks must not re-enter this manager.
+ * Native opening, privacy policy and adapter wiring are separate activation gates.
+ */
+export function createSqliteDatabase(open: () => Promise<SqliteDriver>, migrations = INITIAL_MIGRATIONS) {
+  const plan = migrations.map(({ version, sql }) => ({ version, sql }));
+  let connection: SqliteDriver | undefined;
+  let unusable = false;
+  let queue: Promise<void> = Promise.resolve();
+  function enqueue<T>(work: () => Promise<T>): Promise<T> {
+    const result = queue.then(work);
+    queue = result.then(() => undefined, () => undefined);
+    return result;
+  }
+  async function discard(driver: SqliteDriver): Promise<void> {
+    connection = undefined;
+    try { await driver.close(); }
+    catch { unusable = true; throw new SqliteFoundationError('unusable'); }
+  }
+  async function ready(): Promise<SqliteDriver> {
+    if (unusable) throw new SqliteFoundationError('unusable');
+    if (connection) return connection;
+    let driver: SqliteDriver;
+    try { driver = await open(); }
+    catch { throw new SqliteFoundationError('initialization'); }
+    try {
+      await initialize(driver, plan);
+      connection = driver;
+      return driver;
+    } catch (error) {
+      if (error instanceof SqliteFoundationError && error.code === 'rollback') unusable = true;
+      await discard(driver);
+      if (error instanceof SqliteFoundationError) throw error;
+      throw new SqliteFoundationError('initialization');
+    }
+  }
+  return Object.freeze({
+    initialize: () => enqueue(async () => { await ready(); }),
+    read: <T>(work: (session: ReadSession) => Promise<T>) => enqueue(async () => scoped(await ready(),
+      ({ first, all }) => work(Object.freeze({ first, all })))),
+    write: <T>(work: (session: WriteSession) => Promise<T>) => enqueue(async () => {
+      const driver = await ready();
+      try { return await atomic(driver, () => scoped(driver, work)); }
+      catch (error) {
+        if (error instanceof SqliteFoundationError && error.code === 'rollback') {
+          unusable = true;
+          await discard(driver);
+        }
+        throw error;
+      }
+    }),
+    close: () => enqueue(async () => { if (connection) await discard(connection); }),
+  });
+}

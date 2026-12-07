@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test:theme": "tsx --test tests/theme/*.test.ts",
     "test:domain": "tsx --test tests/domain/*.test.ts",
+    "test:data": "tsx --test tests/data/*.test.ts",
     "mobile": "expo start --tunnel --go",
     "preview:pull": "node scripts/codespaces/pull-latest-pr.mjs",
     "preview:start": "node scripts/codespaces/start-codespace-expo.mjs --start",

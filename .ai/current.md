@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft PR #31: reconciled with merged PR #32 at main `b9a1f93`; fresh integrated CI pending. Prior A8/A9 executable CI 1093/1093 PASS; required integrity blocker for protected mobile workflow insertion remains open. A9 design authorized, implementation and independent review pending. |
+| Status | PR #31 B1a common SQLite candidate implemented and 8/8 isolated SQLite fixtures pass. Native install/lockfile/adapter, declared-toolchain data CI, privacy/backup policy and B2 Cash admission remain pending; required integrity guard remains blocking. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Review [A9 group-isolated persistence contract](../docs/architecture/ACCOUNT-PERSISTENCE.md); approve bounded B1 driver/schema/security scope before installation. Cash then Bank/Wallet proposed; PR #32 integration completed, device acceptance still pending. Resolve required integrity blocker separately; revalidate combined head. Keep Draft and protections intact. No Save enable or financial posting yet. |
+| Next action | Complete B1b Expo-compatible SQLite installation and adapter in an accessible checkout; verify locked dependency, native runtime, local security/recovery, and test:data execution. Then authorize bounded Cash B2. No financial Save or production activation yet. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 
