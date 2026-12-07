@@ -133,7 +133,10 @@ test('Bank debit card, internet banking and empty link use official SVG symbols 
   assert.match(bank, /<ModeIcon name="link" size=\{iconTokens\.emptyState\} color=\{colors\.textSecondary\}/);
   assert.doesNotMatch(bank, /M3 5 H21 V19 H3 Z|M3 10 L12 3 L21 10 Z|M10 7 H7 A5 5/);
   assert.match(bank, /<ModeIcon name=\{kind\} color=\{colors\.textPrimary\}/);
-  assert.match(bank, /<ModeIcon name=\{action\.icon\} color=\{action\.icon === 'remove' \? colors\.destructive : colors\.textPrimary\}/);
+  const popup = read('src/shared/ui/popup-menu.tsx');
+  assert.match(bank, /icon: actionSymbols\.remove, tone: 'destructive', onPress: onRemove/);
+  assert.match(popup, /const color = action\.tone === 'destructive' \? colors\.destructive : colors\.textPrimary/);
+  assert.match(popup, /<MaterialSymbol name=\{action\.icon\} size=\{popupTokens\.iconSize\} color=\{color\} \/>/);
 });
 
 test('Account Groups, Settings, Cheque and all destructive icons use pinned light Google SVGs', () => {

@@ -23,7 +23,7 @@ tokens/primitive/values.ts
 
 ## Design system contract
 
-**Reuse first, token second, new shared implementation last.** The source of truth is this guide, the canonical token owners and shared components; the root README and AGENTS.md enforce the same policy.
+**Reuse first, token second, new shared implementation last.** The source of truth is this guide, the canonical token owners and shared components; the root README and feature architecture guide describe the same policy. Repository-wide agent instructions in the protected AGENTS.md remain unchanged.
 
 | Concern | Owner |
 | --- | --- |

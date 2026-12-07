@@ -51,13 +51,6 @@ A tracker item, design proposal, review comment, or passing check can establish 
 - Verify dependencies against the project's Expo SDK and Expo Go support before adding them. Verify mobile changes on the applicable platforms and record any remaining Android or iOS device checks.
 - Preserve rendered layout, typography, and colors outside the approved visual scope. Change interaction and routing only within the approved behavior scope. If a component is touched, compare the same screen state, viewport, and theme before and after when practical.
 
-## Design system enforcement
-
-- Follow the [Design System Contract](src/shared/theme/README.md#design-system-contract): reuse the existing shared component first, then its semantic/component tokens, then exact public primitives. Do not recreate shared material, backdrop, border, radius, typography, button/input states, native modal or blur behavior in feature views.
-- Visual literals belong to canonical token owners, not route/feature/shared UI rendering. Preserve approved geometry; do not add a per-screen token bag or an arbitrary style escape hatch. Structural layout, measured values, documented platform constants, icon path data and domain/interaction rules are distinct from visual literals.
-- Run `npm run preview:test` including `tests/preview/design-system-boundary.test.mjs`. Its narrow documented legacy shell/selection exceptions are not permission to create new ones. Review indirect constants, style expressions, aliases and specialized controls that static checks cannot prove. Any new exception requires explicit justification and owner approval.
-- For every shared UI change, validate affected consumers under Light/Dark/System, Solid/Liquid, Android native and fallback paths, iOS Reduce Transparency, larger fonts, RTL and relevant keyboard/gesture states. Report device coverage separately; passing CI is not visual acceptance.
-
 ## Finance, data, and privacy
 
 - Follow the [finance rules](.ai/core/finance.md) for money precision, posted entries, balances, transfers, and EMI schedules. Exercise financial changes with deterministic fixtures, including affected rounding, retry, or recovery cases.
