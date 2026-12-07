@@ -65,7 +65,7 @@ test('Add Account keeps the disabled circular Save symbol visible without enabli
   assert.match(screen, /<TopBar title="Add Account"[^\n]*rightAction=\{saveAction\}/);
   assert.match(bar, /const disabledSave = rightAction\?\.icon === 'save' && rightAction\.disabled === true/);
   assert.match(bar, /disabled=\{rightAction\.disabled\}\s*keepDisabledVisible=\{disabledSave\}\s*accessibilityHint=\{disabledSave \? 'Saving is not available yet' : undefined\}/);
-  assert.match(bar, /if \(icon === 'save'\) return \(\{ color, size \}\) => <MaterialSymbol name="save" size=\{size\} color=\{color\} \/>/);
+  assert.match(bar, /if \(icon === 'save'\) return \(\{ color, size \}\) => <MaterialSymbol name="save" size=\{size\} color=\{color\} presentation="toolbar" \/>/);
   assert.doesNotMatch(bar, /M3 10 L8 15 L17 5/);
   assert.match(button, /const visibleDisabled = toolbar && props\.keepDisabledVisible === true && disabled && !loading/);
   assert.match(button, /resolveToolbarButtonAppearance\(colors, tone, visibleDisabled, resolvedSurfaceStyle === 'glass'\)/);
@@ -133,25 +133,17 @@ test('all shared toolbar icons inherit the same larger size', () => {
   assert.doesNotMatch(account + bar + nav, /largeAddIcon/);
 });
 
-test('toolbar-only optical viewports enlarge Back and Add without changing the accepted Close and Save', () => {
+test('Back, Add, Close and Save share the 18dp visible-height policy', () => {
   const bar = read('src/shared/ui/top-bar.tsx');
   const icons = read('src/shared/ui/material-symbol.tsx');
   const tokens = read('src/shared/theme/tokens/components/button.ts');
-  const viewport = icons.match(/const toolbarOpticalViewBoxes = \{([\s\S]*?)\} as const;/)?.[1] ?? '';
-  assert.match(viewport, /chevron_left: '148 -800 640 640'/);
-  assert.match(viewport, /chevron_right: '148 -800 640 640'/);
-  assert.match(viewport, /add: '120 -840 720 720'/);
-  assert.doesNotMatch(viewport, /save:|close:|delete:/);
-  assert.match(icons, /props\.presentation === 'toolbar' \? toolbarOpticalViewBoxes\[props\.name\] : symbol\.viewBox/);
+  assert.match(icons, /resolveToolbarOpticalViewBox\(props\.name, size, buttonTokens\.toolbar\.visibleIconSize\)/);
   assert.match(icons, /name: ToolbarOpticalSymbolName; weight\?: never; presentation: 'toolbar'/);
-  assert.equal((bar.match(/presentation="toolbar" \/>/g) ?? []).length, 2);
-  assert.match(bar, /name="add" size=\{size\} color=\{color\} presentation="toolbar"/);
-  assert.match(bar, /name="close" size=\{size\} color=\{color\} \/>/);
-  assert.match(bar, /name="save" size=\{size\} color=\{color\} \/>/);
-  assert.match(tokens, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp28/);
-  // Original pinned chevron y bounds: -692.31 to -267.69; plus spans 480 units.
-  const saveHeight = 640 * 28 / 960;
-  for (const height of [(692.31 - 267.69) * 28 / 640, 480 * 28 / 720]) {
-    assert.ok(Math.abs(height - saveHeight) < 0.2);
+  assert.equal((bar.match(/presentation="toolbar" \/>/g) ?? []).length, 4);
+  for (const name of ['add', 'close', 'save']) {
+    assert.ok(bar.includes('name="' + name + '" size={size} color={color} presentation="toolbar"'));
   }
+  assert.match(bar, /name=\{I18nManager\.isRTL \? 'chevron_right' : 'chevron_left'\} size=\{size\} color=\{color\} presentation="toolbar"/);
+  assert.match(bar, /name="delete" size=\{size\} color=\{color\} \/>/);
+  assert.match(tokens, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp28,\s*visibleIconSize: size\.dp18/);
 });

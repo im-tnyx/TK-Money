@@ -234,7 +234,7 @@ test('Credit Card dates omit trailing chevrons, Payment placeholder shares the d
   assert.match(credit, /<AccountDateValue value=\{value\} suffix="of every month" \/>\s*<\/AccountFieldRow>/);
   assert.doesNotMatch(credit, /AccountDisclosureChevron/);
   assert.match(credit, /accessibilityState=\{\{ expanded, disabled: dayDisabled \}\} disabled=\{dayDisabled\} onPress=\{onOpen\}/);
-  assert.match(credit, /<AccountFieldRow label="From" leading=\{\{ icon: 'payments' \}\} muted>\s*<Text style=\{\[styles\.rowLabel, inputTokens\.displayName, fontStyle\('600'\), \{ color: colors\.textSecondary \}\]\}>Payment<\/Text>/);
+  assert.match(credit, /<AccountFieldRow label="From" leading=\{\{ icon: 'payments' \}\}>\s*<Text style=\{\[styles\.rowLabel, inputTokens\.displayName, fontStyle\('600'\), \{ color: colors\.textSecondary \}\]\}>Payment<\/Text>/);
   assert.match(fields, /row: \{ minHeight: accountFormTokens\.fieldValueMinHeight, flexDirection: 'row', alignItems: 'center'/);
   assert.match(loan, /label="Interest Rate \(%\) \(Optional\)" leading=\{\{ icon: 'rate' \}\}/);
   assert.doesNotMatch(loan, />%<\/Text>/);
@@ -364,7 +364,7 @@ test('compact currency circles, thin unselected calendar borders and title-free 
   const menu = bank.slice(bank.indexOf('export function BankPaymentModeMenu'), bank.indexOf('export function BankPaymentModes'));
   assert.match(tokens, /iconSize: size\.dp32, touchSize: size\.dp44, radius: radius\.full/);
   assert.match(selector, /width: currencySelectorTokens\.iconSize, height: currencySelectorTokens\.iconSize/);
-  assert.match(tokens, /dayBorderWidth: size\.dp0_5, selectedDayBorderWidth: size\.dp1/);
+  assert.match(tokens, /dayBorderWidth: size\.dp1, selectedDayBorderWidth: size\.dp2/);
   assert.match(grid, /borderWidth: selected \? accountFormTokens\.date\.selectedDayBorderWidth : accountFormTokens\.date\.dayBorderWidth/);
   assert.match(grid, /minHeight: accountFormTokens\.touchSize, minWidth: accountFormTokens\.touchSize/);
   assert.match(menu, /\[\{ label: 'Edit', icon: 'edit', onPress: onEdit \}, \{ label: 'Delete', icon: 'remove', onPress: onRemove \}\]/);
@@ -415,9 +415,9 @@ test('compact account gutters, Auto Pay spacing and investment tenure unit prese
   assert.match(tokens, /horizontalPadding: layout\.screenHorizontalPadding, topPadding: spacing\.sm/);
   assert.match(screen, /paddingHorizontal: accountFormTokens\.horizontalPadding, paddingBottom: accountFormTokens\.verticalPadding/);
   assert.match(screen, /paddingTop: topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
-  assert.match(credit, /<AccountFieldRow leading=\{\{ icon: 'autoPay' \}\} muted reserveCaption=\{false\}>/);
+  assert.match(credit, /<AccountFieldRow leading=\{\{ icon: 'autoPay' \}\} reserveCaption=\{false\}>/);
   assert.match(credit, /disabled value=\{false\}/);
-  assert.match(investment, /<CalendarDateField label="Start Date" value=\{startDate\} expanded=\{dateExpanded\} disabled=\{dateDisabled\} onOpen=\{onOpenDate\} \/>/);
+  assert.match(investment, /<CalendarDateField label="Start Date" value=\{startDate\} expanded=\{dateExpanded\} disabled=\{dateDisabled\} onOpen=\{onOpenDate\}\s*display=\{startDateDisplay\} showChevron=\{false\} \/>/);
   assert.match(investment, /label="Tenure \(Months, Optional\)"/);
   assert.doesNotMatch(investment, />Months<\/Text>/);
   assert.match(investment, /accessibilityLabel="Tenure \(Months\), optional"/);
@@ -450,4 +450,29 @@ test('bottom sheet radios use real medium variants without changing default paym
   assert.match(icons, /const mediumSymbols = \{ \.\.\.mediumChevronSymbols, \.\.\.mediumRadioSymbols \}/);
   assert.match(control, /name=\{selected \? 'radio_button_checked' : 'radio_button_unchecked'\} weight=\{300\} size=\{size\}/);
   assert.doesNotMatch(icons, /weight: 400/);
+});
+
+test('linked rows, group typography, credit card icons and investment date share compact form metrics', () => {
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const screen = read('src/features/accounts/add-account-screen.tsx');
+  const fields = read('src/features/accounts/account-form-fields.tsx');
+  const credit = read('src/features/accounts/credit-card-fields.tsx');
+  const investment = read('src/features/accounts/investment-fields.tsx');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  const tokens = read('src/shared/theme/tokens/components/account-form.ts');
+  assert.match(bank, /row: \{ minHeight: accountFormTokens\.touchSize, flexDirection: 'row', alignItems: 'center' \}/);
+  assert.match(bank, /section: \{ gap: accountFormTokens\.paymentMode\.listGap, paddingTop: accountFormTokens\.rowGap \}/);
+  assert.match(tokens, /listGap: size\.dp4/);
+  assert.match(screen, /<Text style=\{\[typographyTokens\.body, fontStyle\('400'\), \{ color: colors\.textSecondary \}\]\}>Group<\/Text>/);
+  assert.match(screen, /styles\.groupLabel, typographyTokens\.body, fontStyle\('400'\)/);
+  assert.match(fields, /const color = colors\.textPrimary/);
+  assert.match(fields, /<AccountFieldIcon icon=\{leading\.icon\} color=\{color\}/);
+  assert.match(credit, /<AccountFieldRow label="From" leading=\{\{ icon: 'payments' \}\}>/);
+  assert.match(credit, /<AccountFieldRow leading=\{\{ icon: 'autoPay' \}\} reserveCaption=\{false\}>/);
+  assert.match(credit, /accessibilityState=\{\{ disabled: true, checked: false \}\} disabled value=\{false\}/);
+  assert.match(credit, /color: colors\.textSecondary \}\]\}>Payment<\/Text>/);
+  assert.match(credit, /color: colors\.textSecondary \}\]\}>Auto Pay<\/Text>/);
+  assert.match(tokens, /selectedBorderWidth: size\.dp2, gap: size\.dp4, labelGap: size\.dp2/);
+  assert.match(controller, /startDateDisplay: formatCalendarDateDisplay\(investmentDraft\.startDate\)/);
+  assert.match(investment, /display=\{startDateDisplay\} showChevron=\{false\}/);
 });

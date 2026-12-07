@@ -8,7 +8,7 @@ const inputMinHeight = size.dp46;
 /** Native input geometry and explicitly selected content insets. */
 export const inputTokens = {
   plain: { minHeight: inputMinHeight },
-  outline: { minHeight: inputMinHeight, borderWidth: size.dp0_5, borderRadius: radius.xl },
+  outline: { minHeight: inputMinHeight, borderWidth: size.dp1, borderRadius: radius.xl },
   padding: {
     // Zero overrides native default TextInput padding, independently of variant.
     none: { paddingHorizontal: 0, paddingVertical: 0 },

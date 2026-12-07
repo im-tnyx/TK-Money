@@ -41,7 +41,7 @@ export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEdi
               contentContainerStyle={[styles.content, { paddingTop: topBar.height + insets.top + accountFormTokens.topPadding }]}>
               <Pressable accessibilityRole="button" accessibilityLabel="Account Group" accessibilityValue={{ text: groupLabel }}
                 accessibilityState={{ expanded: pickerOpen }} onPress={onOpenPicker} style={styles.group}>
-                <Text style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>Group</Text>
+                <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }]}>Group</Text>
                 <View style={styles.groupValue}>
                   <Text style={[styles.groupLabel, typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{groupLabel}</Text>
                   <AccountDisclosureChevron expanded={pickerOpen} />

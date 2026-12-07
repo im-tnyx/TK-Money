@@ -62,7 +62,7 @@ test('Sub Currency Add uses the shared toolbar Button, circular geometry and dis
   assert.match(bar, /const hasTextAction = rightAction !== undefined && !isIconAction/);
   assert.equal((bar.match(/hasTextAction && styles\.sideWithAction/g) ?? []).length, 2);
   assert.match(bar, /<Button presentation="toolbar" variant="outline" iconOnly/);
-  assert.match(bar, /if \(icon === 'save'\) return \(\{ color, size \}\) => <MaterialSymbol name="save" size=\{size\} color=\{color\} \/>/);
+  assert.match(bar, /if \(icon === 'save'\) return \(\{ color, size \}\) => <MaterialSymbol name="save" size=\{size\} color=\{color\} presentation="toolbar" \/>/);
   assert.match(bar, /return \(\{ color, size \}\) => <MaterialSymbol name="add" size=\{size\} color=\{color\} presentation="toolbar" \/>/);
   assert.doesNotMatch(bar, /M3 10 L8 15 L17 5/);
   assert.match(bar, /disabled=\{rightAction\.disabled\}\s*keepDisabledVisible=\{disabledSave\}/);

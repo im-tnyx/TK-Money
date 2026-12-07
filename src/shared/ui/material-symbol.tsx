@@ -1,5 +1,7 @@
 import type { ColorValue } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { buttonTokens } from '../theme/tokens';
+import { resolveToolbarOpticalViewBox, type ToolbarOpticalSymbolName } from './toolbar-optical-geometry';
 
 // Google Material Symbols Outlined, FILL=0, GRAD=0, optical size 24.
 // All glyphs are original 24px SVG paths from Google's pinned repository.
@@ -129,16 +131,6 @@ export type LightMaterialSymbolName = {
   [Name in MaterialSymbolName]: (typeof symbols)[Name]['weight'] extends 200 ? Name : never;
 }[MaterialSymbolName];
 
-// These original light outlines occupy less of the canonical 960-unit canvas
-// than Save. Crop only the toolbar viewport; do not alter the paths, weight,
-// 28dp layout box, or default disclosure/form/compact action rendering.
-const toolbarOpticalViewBoxes = {
-  chevron_left: '148 -800 640 640',
-  chevron_right: '148 -800 640 640',
-  add: '120 -840 720 720',
-} as const;
-type ToolbarOpticalSymbolName = keyof typeof toolbarOpticalViewBoxes;
-
 type MaterialSymbolProps = { size: number; color: ColorValue } & (
   | { name: MaterialSymbolName; weight?: never; presentation?: never }
   | { name: MediumSymbolName; weight: 300; presentation?: never }
@@ -149,7 +141,8 @@ type MaterialSymbolProps = { size: number; color: ColorValue } & (
 export function MaterialSymbol(props: MaterialSymbolProps) {
   const { name, size, color } = props;
   const symbol = props.weight === 300 ? mediumSymbols[props.name] : symbols[name];
-  const viewBox = props.presentation === 'toolbar' ? toolbarOpticalViewBoxes[props.name] : symbol.viewBox;
+  const viewBox = props.presentation === 'toolbar'
+    ? resolveToolbarOpticalViewBox(props.name, size, buttonTokens.toolbar.visibleIconSize) : symbol.viewBox;
   return <Svg accessible={false} width={size} height={size} viewBox={viewBox}>
     <Path d={symbol.d} fill={color} />
   </Svg>;

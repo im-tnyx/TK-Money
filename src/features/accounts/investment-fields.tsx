@@ -6,12 +6,13 @@ import type { useAddAccount } from './use-add-account';
 
 type InvestmentForm = NonNullable<ReturnType<typeof useAddAccount>['investmentForm']>;
 
-export function InvestmentFields({ name, amount, startDate, dateExpanded, dateDisabled, tenure, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onAmount, onTenure, onOpenDate }: InvestmentForm) {
+export function InvestmentFields({ name, amount, startDate, startDateDisplay, dateExpanded, dateDisabled, tenure, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onAmount, onTenure, onOpenDate }: InvestmentForm) {
   return <>
     <AccountNameField label="Name" value={name} disabled={disabled} onChange={onName} />
     <AccountMoneyField label="Amount" value={amount} disabled={disabled} onChange={onAmount}
       currencySymbol={currencySymbol} currencyCode={currencyCode} moneyInputKey={moneyInputKey} currencyChoices={currencyChoices} />
-    <CalendarDateField label="Start Date" value={startDate} expanded={dateExpanded} disabled={dateDisabled} onOpen={onOpenDate} />
+    <CalendarDateField label="Start Date" value={startDate} expanded={dateExpanded} disabled={dateDisabled} onOpen={onOpenDate}
+      display={startDateDisplay} showChevron={false} />
     <AccountFieldRow label="Tenure (Months, Optional)" leading={{ icon: 'tenure' }}>
       <InputField accessibilityLabel="Tenure (Months), optional" disabled={disabled}
         value={tenure} onChangeText={onTenure} keyboardType="number-pad" maxLength={INVESTMENT_TENURE_MAX_LENGTH}

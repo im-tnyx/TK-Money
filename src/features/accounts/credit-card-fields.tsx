@@ -25,11 +25,11 @@ export function CreditCardFields({ name, availableLimit, creditLimit, currencySy
         </Pressable>)}
     {/* Payment placeholders remain disabled until the financial contract is implemented. */}
     <View accessible accessibilityLabel="Payment From" accessibilityValue={{ text: 'Payment' }} accessibilityState={{ disabled: true }}>
-      <AccountFieldRow label="From" leading={{ icon: 'payments' }} muted>
+      <AccountFieldRow label="From" leading={{ icon: 'payments' }}>
         <Text style={[styles.rowLabel, inputTokens.displayName, fontStyle('600'), { color: colors.textSecondary }]}>Payment</Text>
       </AccountFieldRow>
     </View>
-    <AccountFieldRow leading={{ icon: 'autoPay' }} muted reserveCaption={false}>
+    <AccountFieldRow leading={{ icon: 'autoPay' }} reserveCaption={false}>
       <Text style={[styles.rowLabel, typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }]}>Auto Pay</Text>
       <Switch accessibilityRole="switch" accessibilityLabel="Auto Pay" accessibilityHint="Not available yet"
         accessibilityState={{ disabled: true, checked: false }} disabled value={false}

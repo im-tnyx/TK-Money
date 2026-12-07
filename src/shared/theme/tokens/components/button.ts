@@ -10,6 +10,7 @@ export const buttonTokens = {
   toolbar: {
     visualSize: size.dp36,
     iconSize: size.dp28,
+    visibleIconSize: size.dp18,
     textHorizontalPadding: size.dp6,
     endPadding: layout.screenHorizontalPadding,
     minimumFontScale: 0.75,

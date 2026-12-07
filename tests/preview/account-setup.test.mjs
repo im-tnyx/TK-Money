@@ -227,6 +227,8 @@ test('Account disclosure chevrons track only their own active picker or expanded
   assert.match(calendar, /\{showChevron && <AccountDisclosureChevron expanded=\{expanded\} \/>\}/);
   assert.match(loan, /<CalendarDateField label="First EMI Date" value=\{firstEmiDate\} expanded=\{dateExpanded\} disabled=\{dateDisabled\} onOpen=\{onOpenDate\}\s*display=\{firstEmiDateDisplay\} showChevron=\{false\}/);
   assert.match(controller, /firstEmiDateDisplay: formatCalendarDateDisplay\(loanDraft\.firstEmiDate\)/);
+  assert.match(controller, /startDateDisplay: formatCalendarDateDisplay\(investmentDraft\.startDate\)/);
+  assert.match(investment, /display=\{startDateDisplay\} showChevron=\{false\}/);
   assert.match(calendar, /<AccountDateValue value=\{display\?\.day \?\? value\} suffix=\{display\?\.suffix\}/);
   assert.match(investment, /<CalendarDateField label="Start Date" value=\{startDate\} expanded=\{dateExpanded\} disabled=\{dateDisabled\}/);
   assert.match(loan, /<AccountDisclosureChevron expanded=\{moreDetailsOpen\} \/>/);

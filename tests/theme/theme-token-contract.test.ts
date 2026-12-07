@@ -19,6 +19,8 @@ import * as typography from '../../src/shared/theme/tokens/typography/roles';
 
 test('public theme entry points expose the same canonical declarations', () => {
   assert.equal(size, physical.size);
+  assert.ok(Object.values(size).every(Number.isInteger));
+  assert.equal(size.dp18, 18);
   assert.equal(opacity, physical.opacity);
   assert.equal(palette, foundationPalette.palette);
   assert.equal(accentPalette, foundationPalette.accentPalette);
@@ -102,14 +104,17 @@ test('inline account currency choices preserve the amount editing width and circ
   assert.equal(currencySelectorTokens.touchSize, size.dp44);
   assert.equal(currencySelectorTokens.iconSize, size.dp32);
   assert.equal(currencySelectorTokens.radius, radius.full);
-  assert.equal(currencySelectorTokens.gap, spacing.sm);
+  assert.equal(currencySelectorTokens.gap, size.dp4);
+  assert.equal(accountFormTokens.paymentMode.listGap, 4);
 });
 
 test('account field icon, inset, height and display roles use the canonical scale', () => {
   assert.equal(accountFormTokens.leading.iconSize, size.dp20);
   assert.equal(accountFormTokens.date.gridGap, size.dp4);
-  assert.equal(accountFormTokens.date.dayBorderWidth, size.dp0_5);
-  assert.equal(accountFormTokens.date.selectedDayBorderWidth, size.dp1);
+  assert.equal(accountFormTokens.date.dayBorderWidth, size.dp1);
+  assert.equal(accountFormTokens.date.selectedDayBorderWidth, size.dp2);
+  assert.equal(currencySelectorTokens.borderWidth, size.dp1);
+  assert.equal(currencySelectorTokens.selectedBorderWidth, size.dp2);
   assert.equal(accountFormTokens.date.dayBasis, '13%');
   assert.equal(accountFormTokens.touchSize, size.dp44);
   assert.equal(accountFormTokens.leading.slotWidth, size.dp24);

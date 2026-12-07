@@ -27,11 +27,11 @@ type MoneyFieldProps = TextFieldProps & {
 };
 
 /** One leading slot, label inset and row geometry across the six account forms. */
-export function AccountFieldRow({ leading, label, muted = false, reserveCaption = true, children }: {
-  leading: FieldLeading; label?: string; muted?: boolean; reserveCaption?: boolean; children: ReactNode;
+export function AccountFieldRow({ leading, label, reserveCaption = true, children }: {
+  leading: FieldLeading; label?: string; reserveCaption?: boolean; children: ReactNode;
 }) {
   const { colors, fontStyle } = useAppTheme();
-  const color = muted ? colors.textSecondary : colors.textPrimary;
+  const color = colors.textPrimary;
   return <View style={styles.field}>
     {(label || reserveCaption) && <View style={styles.captionSlot}>
       {label && <Text style={[styles.label, typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>{label}</Text>}

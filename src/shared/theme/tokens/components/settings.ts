@@ -16,7 +16,7 @@ export const settingsRow = {
 /** Additional shared row adornment and feedback metrics; row layout remains settingsRow. */
 export const selectionRowTokens = {
   chevronSize: size.dp7,
-  chevronStroke: size.dp1_5,
+  chevronStroke: size.dp2,
   symbolWidth: size.dp22,
   dimOpacity: opacity.opacity65,
   pressedOpacity: opacity.opacity75,

@@ -314,6 +314,7 @@ export function useAddAccount() {
       ...commonForm,
       amount: investmentDraft.amount,
       startDate: formatCalendarDate(investmentDraft.startDate),
+       startDateDisplay: formatCalendarDateDisplay(investmentDraft.startDate),
       dateExpanded: activeCalendarDatePicker?.group === 'investment',
       dateDisabled: !available || sheetVisible,
       tenure: investmentDraft.tenure,

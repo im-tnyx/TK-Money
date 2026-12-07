@@ -111,11 +111,11 @@ export function BankModeFooter({ canApply, onApply }: Pick<ModeEditorProps, 'can
 }
 
 const styles = StyleSheet.create({
-  section: { gap: 8, paddingTop: 8 },
+  section: { gap: accountFormTokens.paymentMode.listGap, paddingTop: accountFormTokens.rowGap },
   header: { flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
   headerLabel: { flex: 1 },
   empty: { paddingVertical: 24, alignItems: 'center', gap: 8 },
-  row: { minHeight: settingsRow.minHeight, flexDirection: 'row', alignItems: 'center' },
+  row: { minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center' },
   rowIdentity: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
   rowText: { flex: 1, minWidth: 0 },
   menuTouch: { width: accountFormTokens.touchSize, minHeight: accountFormTokens.touchSize, alignItems: 'center', justifyContent: 'center' },
