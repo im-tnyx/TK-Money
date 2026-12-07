@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | No new primary feature implementation authorized; PR #22 and #29 delivered, archive reconciliation and acceptance follow-ups recorded. |
 | Active Task | None (await separate approved next foundation scope). |
-| Next action | Complete review/merge of the documentation-only archive change as separately authorized, verify main and reconcile PR #26 to the resulting main only when authorized. Agree the next foundation contract and assign its existing canonical issue before any financial implementation. Retain the open device and Project follow-ups below. |
+| Next action | Verify the delivered archive on main and its post-merge checks; record pending local and Project #3 synchronization. Reconcile PR #26 with verified main only when separately authorized. Keep the open acceptance follow-ups below; collect remaining evidence or explicit owner disposition. Obtain approval of the next foundation contract and assign its existing canonical issue before any financial implementation. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 
