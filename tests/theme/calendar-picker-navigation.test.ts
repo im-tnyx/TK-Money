@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultCurrencyPreferences } from '../../src/shared/currency/currency-preference';
 import { createAccountSetupSession, updateAccountSetup } from '../../src/features/accounts/account-setup-session';
-import { calendarPageIndex, calendarPagePart, calendarPeriodChoices, calendarYearPageStart, calendarYearPageYears, calendarYearRange, navigateCalendarPicker, type CalendarNavigationIntent } from '../../src/features/accounts/calendar-picker-navigation';
+import { calendarHeaderPageSpan, calendarPageIndex, calendarPagePart, calendarPeriodChoices, calendarYearPageStart, calendarYearPageYears, calendarYearRange, navigateCalendarPicker, type CalendarNavigationIntent } from '../../src/features/accounts/calendar-picker-navigation';
 import type { CalendarDatePicker } from '../../src/features/accounts/calendar-date-draft';
 
 const picker: CalendarDatePicker = { key: 1, group: 'loan', year: 2028, month: 1, mode: 'date', revision: 0, yearPageStart: calendarYearPageStart(2028) };
@@ -104,4 +104,27 @@ test('all three civil modes expose consecutive presentation page identities with
   const december = { ...picker, month: 12 };
   const january = navigateCalendarPicker(december, { type: 'step', part: 'month', step: 1 })!;
   assert.equal(calendarPageIndex(january), calendarPageIndex(december) + 1);
+});
+
+test('header spans match actual value changes across every month and picker mode', () => {
+  const january = { ...picker, year: 2026, month: 1 };
+  const yearSpan = calendarHeaderPageSpan(january, 'year');
+  assert.ok(yearSpan);
+  assert.equal(yearSpan[1] - yearSpan[0], 11);
+  for (let month = 1; month <= 12; month++) {
+    const current = { ...january, month };
+    const page = calendarPageIndex(current);
+    assert.deepEqual(calendarHeaderPageSpan(current, 'year'), yearSpan);
+    assert.deepEqual(calendarHeaderPageSpan(current, 'month'), [page, page]);
+  }
+  const next = navigateCalendarPicker({ ...january, month: 12 }, { type: 'step', part: 'month', step: 1 })!;
+  const prev = navigateCalendarPicker(january, { type: 'step', part: 'month', step: -1 })!;
+  assert.equal(calendarHeaderPageSpan(next, 'year')![0], yearSpan[1] + 1);
+  assert.equal(calendarHeaderPageSpan(prev, 'year')![1], yearSpan[0] - 1);
+  const monthMode = { ...january, mode: 'month' as const };
+  const yearMode = { ...january, mode: 'year' as const };
+  assert.equal(calendarHeaderPageSpan(monthMode, 'month'), null);
+  assert.deepEqual(calendarHeaderPageSpan(monthMode, 'year'), [calendarPageIndex(monthMode), calendarPageIndex(monthMode)]);
+  assert.equal(calendarHeaderPageSpan(yearMode, 'month'), null);
+  assert.equal(calendarHeaderPageSpan(yearMode, 'year'), null);
 });

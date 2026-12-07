@@ -26,6 +26,19 @@ export function calendarPageIndex(picker: CalendarDatePicker): number {
   return (picker.year - minYear) * 12 + picker.month - 1;
 }
 
+/** Header motion follows value changes, not every grid page. A Date-mode
+ * year occupies all twelve months; a selected value independent of paging
+ * has no animated span (Year mode, or Month label in Month mode). */
+export function calendarHeaderPageSpan(picker: CalendarDatePicker, part: CalendarPart): readonly [number, number] | null {
+  if (picker.mode === 'year' || (picker.mode === 'month' && part === 'month')) return null;
+  const page = calendarPageIndex(picker);
+  if (picker.mode === 'date' && part === 'year') {
+    const first = page - (picker.month - 1);
+    return [first, first + 11];
+  }
+  return [page, page];
+}
+
 export function calendarYearPageYears(start: number): number[] {
   if (!Number.isInteger(start) || start < minYear || start > maxYear || calendarYearPageStart(start) !== start) return [];
   return Array.from({ length: Math.min(yearPageSize, maxYear - start + 1) }, (_, index) => start + index);

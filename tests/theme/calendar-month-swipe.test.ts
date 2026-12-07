@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { shouldCaptureCalendarSwipe, calendarSwipeStep, calendarPageOffset, calendarDragOffset, admittedCalendarSwipeStep, calendarTrackFrame, calendarDragPosition } from '../../src/features/accounts/calendar-month-swipe';
+import { shouldCaptureCalendarSwipe, calendarSwipeStep, calendarPageOffset, calendarDragOffset, admittedCalendarSwipeStep, calendarTrackFrame, calendarDragPosition, calendarLabelTrackFrame } from '../../src/features/accounts/calendar-month-swipe';
 import { moveCalendarMonth } from '../../src/features/accounts/calendar-date-draft';
 
 test('only deliberate single-touch horizontal swipes capture and commit one month', () => {
@@ -82,4 +82,65 @@ test('normalized track preserves cancellation, unavailable direction and invalid
   assert.equal(calendarDragPosition(home, 160, 320, false, false, true), home);
   assert.equal(calendarDragPosition(home, -500, 320, false, true, true), home - 1);
   assert.equal(calendarDragPosition(home, -160, 0, false, true, true), home);
+});
+
+function labelPosition(frame: ReturnType<typeof calendarLabelTrackFrame>, position: number) {
+  const { inputRange, outputRange } = frame;
+  if (position <= inputRange[0]!) return outputRange[0];
+  if (position >= inputRange.at(-1)!) return outputRange.at(-1);
+  const upper = inputRange.findIndex(value => value >= position);
+  const lower = upper - 1;
+  const fraction = (position - inputRange[lower]!) / (inputRange[upper]! - inputRange[lower]!);
+  return outputRange[lower]! + fraction * (outputRange[upper]! - outputRange[lower]!);
+}
+
+test('year label stays centered through every same-year swipe, including Jan to Feb and Dec to Nov', () => {
+  const first = 240;
+  const last = first + 11;
+  for (const rtl of [false, true]) {
+    const frame = calendarLabelTrackFrame(first + 5, first, last, rtl);
+    for (let page = first; page <= last; page++) {
+      for (const step of [-1, 1] as const) {
+        if (page + step < first || page + step > last) continue;
+        const home = calendarTrackFrame(first + 5, page, rtl).home;
+        for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
+          const position = home - calendarPageOffset(step, 1, rtl) * fraction;
+          assert.equal(labelPosition(frame, position), 0);
+        }
+      }
+    }
+  }
+});
+
+test('December/January rollover slides distinct year labels together and reverses without a jump', () => {
+  for (const rtl of [false, true]) {
+    for (const step of [-1, 1] as const) {
+      const page = step === 1 ? 251 : 252;
+      const anchor = 245;
+      const oldFrame = calendarLabelTrackFrame(anchor, step === 1 ? 240 : 252, step === 1 ? 251 : 263, rtl);
+      const incomingFrame = calendarLabelTrackFrame(anchor, step === 1 ? 252 : 240, step === 1 ? 263 : 251, rtl);
+      const home = calendarTrackFrame(anchor, page, rtl).home;
+      const delta = -calendarPageOffset(step, 1, rtl);
+      for (const fraction of [0, 0.25, 0.5, 0.75, 1, 0.5, 0]) {
+        const position = home + delta * fraction;
+        assert.equal(labelPosition(oldFrame, position), delta * fraction || 0);
+        assert.equal(labelPosition(incomingFrame, position), -delta * (1 - fraction) || 0);
+      }
+      const committed = calendarTrackFrame(anchor, page + step, rtl).home;
+      assert.equal(labelPosition(incomingFrame, committed), 0);
+      assert.equal(labelPosition(oldFrame, committed), delta);
+    }
+  }
+});
+
+test('single-page month/year header spans preserve normal slide direction and strictly ordered interpolation', () => {
+  for (const rtl of [false, true]) {
+    const frame = calendarLabelTrackFrame(10, 12, 12, rtl);
+    const home = calendarTrackFrame(10, 12, rtl).home;
+    assert.equal(frame.inputRange.length, 3);
+    assert.ok(frame.inputRange[0]! < frame.inputRange[1]! && frame.inputRange[1]! < frame.inputRange[2]!);
+    assert.equal(labelPosition(frame, home), 0);
+    assert.equal(labelPosition(frame, home + 0.5), 0.5);
+    assert.equal(labelPosition(frame, home - 0.5), -0.5);
+  }
 });

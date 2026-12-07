@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, I18nManager, PanResponder, type LayoutChangeEvent } from 'react-native';
 import { accountFormTokens } from '../../shared/theme/tokens';
-import { admittedCalendarSwipeStep, calendarDragPosition, calendarPageOffset, calendarTrackFrame, shouldCaptureCalendarSwipe } from './calendar-month-swipe';
+import { admittedCalendarSwipeStep, calendarDragPosition, calendarPageOffset, calendarTrackFrame, calendarLabelTrackFrame, shouldCaptureCalendarSwipe } from './calendar-month-swipe';
 import type { CalendarStep } from './calendar-date-draft';
 
 type PageSwipe = Readonly<{
@@ -139,12 +139,25 @@ export function useCalendarPageSwipe(swipe: PageSwipe) {
     },
   }).panHandlers, [lock, reset, settle, position]);
 
-  return { panHandlers, onViewportLayout, position, width, busy, navigatePage, page: swipe.page, ...frame };
+  return { panHandlers, onViewportLayout, position, width, busy, navigatePage, page: swipe.page, anchor, rtl, ...frame };
 }
 
 /** One animated source, scaled to the actual width of each clipped viewport. */
 export function useCalendarTrackTranslation(position: Animated.Value, width: number) {
   return useMemo(() => Animated.multiply(position, width), [position, width]);
+}
+
+/** Use the same native-driven position, with a stable stationary span for
+ * each distinct header label. Do not move a repeated value or rebase it on
+ * every month commit; an incoming year remains mounted at the center. */
+export function useCalendarLabelTranslation(position: Animated.Value, width: number, anchor: number, rtl: boolean, span: readonly [number, number] | null) {
+  const first = span?.[0];
+  const last = span?.[1];
+  return useMemo(() => {
+    if (first === undefined || last === undefined || width <= 0) return 0;
+    const frame = calendarLabelTrackFrame(anchor, first, last, rtl);
+    return Animated.multiply(position.interpolate({ ...frame, extrapolate: 'clamp' }), width);
+  }, [position, width, anchor, rtl, first, last]);
 }
 
 export function useCalendarLabelLayout() {

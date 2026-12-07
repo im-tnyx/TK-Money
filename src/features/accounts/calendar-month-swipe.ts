@@ -55,3 +55,16 @@ export function calendarDragPosition(home: number, dx: number, width: number, rt
   if (!Number.isFinite(width) || width <= 0) return home;
   return home + calendarDragOffset(dx, width, rtl, canPrevious, canNext) / width;
 }
+
+/** A label is stationary over its entire inclusive logical page span. Outside
+ * it, the label slides exactly one viewport before being clipped. Ranges are
+ * fixed for a label across adjacent commits and mirror with the grid in RTL. */
+export function calendarLabelTrackFrame(anchor: number, first: number, last: number, rtl: boolean) {
+  const firstHome = calendarTrackOffset(anchor - first, rtl);
+  const lastHome = calendarTrackOffset(anchor - last, rtl);
+  const low = Math.min(firstHome, lastHome);
+  const high = Math.max(firstHome, lastHome);
+  return low === high
+    ? { inputRange: [low - 1, low, low + 1], outputRange: [-1, 0, 1] }
+    : { inputRange: [low - 1, low, high, high + 1], outputRange: [-1, 0, 0, 1] };
+}
