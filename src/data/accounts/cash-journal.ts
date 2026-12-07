@@ -1,0 +1,143 @@
+import { CASH_CREATE_PAYLOAD_VERSION, prepareCashCreate, type CashCreateCommand, type CashCreatePlanInput } from '../../domain/accounts/cash/create-command';
+import { projectLedgerBalances } from '../../domain/ledger/balance';
+import { planAccountOpening } from '../../domain/ledger/opening';
+import { postingPrecision } from '../../domain/money/currency';
+import type { createSqliteDatabase, WriteSession } from '../sqlite/database';
+import { loadBasicHistory } from './basic-history';
+import { writeCashCreateInSession } from './cash-repository';
+
+type Database = ReturnType<typeof createSqliteDatabase>;
+export type CashJournalState = Readonly<{ status: 'empty' }> |
+  Readonly<{ status: 'prepared'; command: CashCreateCommand }> |
+  Readonly<{ status: 'committed'; command: CashCreateCommand; accountId: string }>;
+type Snapshot = Readonly<{ command: CashCreateCommand; plan: CashCreatePlanInput; json: string }>;
+type JournalRow = { slot_id: number; journal_version: number; operation_key: string; command_json: string;
+  payload_version: number; canonical_payload: string; phase: string; result_account_id: string | null };
+
+function requireJournal(condition: unknown): asserts condition {
+  if (!condition) throw new Error('Cash journal inconsistent');
+}
+function capture(input: CashCreateCommand): Snapshot {
+  const plan = prepareCashCreate(input);
+  const opening = plan.opening && Object.freeze({ eventId: plan.opening.eventId, entryId: plan.opening.entryId,
+    operationKey: plan.opening.operationKey, recordedAt: plan.opening.recordedAt });
+  requireJournal(!opening || opening.operationKey !== plan.operationKey);
+  const precision = postingPrecision(plan.amount.currency);
+  const digits = String(plan.amount.minorUnits).padStart(precision + 1, '0');
+  const openingAmount = precision === 0 ? digits : digits.slice(0, -precision) + '.' + digits.slice(-precision);
+  const command = Object.freeze({ kind: 'cash' as const, name: plan.account.name, currency: plan.account.currency,
+    openingAmount, effectiveDate: plan.effectiveDate, operationKey: plan.operationKey,
+    accountId: plan.account.id, opening });
+  return Object.freeze({ command, plan, json: JSON.stringify(command) });
+}
+async function requireSchema(session: WriteSession): Promise<void> {
+  requireJournal((await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version === 2);
+  requireJournal(await session.first('PRAGMA foreign_key_check', []) === null);
+}
+
+/** Check all supplied history and operation/identity evidence, never just the journal phase. */
+async function verifyEvidence(session: WriteSession, snapshot: Snapshot, phase: 'prepared' | 'committed'): Promise<void> {
+  const { plan, command } = snapshot;
+  const history = await loadBasicHistory(session);
+  projectLedgerBalances(history.accounts, history.events);
+  const receipts = await session.all<{ operation_key: string; payload_version: number; canonical_payload: string; result_account_id: string }>(
+    'SELECT operation_key,payload_version,canonical_payload,result_account_id FROM account_create_operations WHERE operation_key=? OR result_account_id=? OR operation_key=?',
+    [command.operationKey, command.accountId, command.opening?.operationKey ?? command.operationKey]);
+  const account = history.accounts.find(a => a.id === command.accountId);
+  const events = history.events.filter(e => e.header.operationKey === command.operationKey ||
+    e.header.id === command.opening?.eventId || e.header.operationKey === command.opening?.operationKey ||
+    e.entries.some(entry => entry.accountId === command.accountId || entry.id === command.opening?.entryId));
+  if (phase === 'prepared') {
+    requireJournal(receipts.length === 0 && !account && events.length === 0);
+    return;
+  }
+  requireJournal(receipts.length === 1 && receipts[0].operation_key === command.operationKey &&
+    receipts[0].payload_version === CASH_CREATE_PAYLOAD_VERSION && receipts[0].canonical_payload === plan.canonicalPayload &&
+    receipts[0].result_account_id === command.accountId);
+  // No lifecycle/transaction writes are admitted in this v2 candidate before acknowledgment.
+  requireJournal(account?.type === 'cash' && account.currency === command.currency && account.name === command.name && account.status === 'active');
+  if (!command.opening) { requireJournal(events.length === 0); return; }
+  requireJournal(events.length === 1);
+  const event = events[0]; const opening = command.opening;
+  requireJournal(event.header.kind === 'opening' && event.header.id === opening.eventId &&
+    event.header.operationKey === opening.operationKey && event.header.effectiveDate === command.effectiveDate &&
+    event.header.recordedAt === opening.recordedAt && event.entries.length === 1);
+  const entry = event.entries[0];
+  requireJournal(entry.id === opening.entryId && entry.accountId === command.accountId && entry.money.currency === command.currency &&
+    entry.money.minorUnits === plan.amount.minorUnits);
+}
+async function readSlot(session: WriteSession): Promise<Readonly<{ state: CashJournalState; snapshot?: Snapshot }>> {
+  await requireSchema(session);
+  const rows = await session.all<JournalRow>('SELECT * FROM pending_cash_create', []);
+  if (rows.length === 0) {
+    const history = await loadBasicHistory(session);
+    projectLedgerBalances(history.accounts, history.events);
+    return { state: Object.freeze({ status: 'empty' }) };
+  }
+  requireJournal(rows.length === 1);
+  const row = rows[0];
+  requireJournal(row.slot_id === 1 && row.journal_version === 1 && row.payload_version === CASH_CREATE_PAYLOAD_VERSION &&
+    typeof row.command_json === 'string' && (row.phase === 'prepared' || row.phase === 'committed'));
+  const snapshot = capture(JSON.parse(row.command_json));
+  requireJournal(row.command_json === snapshot.json && row.operation_key === snapshot.command.operationKey &&
+    row.canonical_payload === snapshot.plan.canonicalPayload && row.result_account_id === (row.phase === 'committed' ? snapshot.command.accountId : null));
+  await verifyEvidence(session, snapshot, row.phase);
+  return { snapshot, state: row.phase === 'prepared' ? Object.freeze({ status: 'prepared', command: snapshot.command }) :
+    Object.freeze({ status: 'committed', command: snapshot.command, accountId: snapshot.command.accountId }) };
+}
+function requireExpected(slot: Awaited<ReturnType<typeof readSlot>>, expected: Snapshot): void {
+  requireJournal(slot.snapshot?.json === expected.json);
+}
+
+/** Opt-in v2 candidate. All commands require an explicit caller action; inspect never posts.
+ * The root and screens do not use this journal yet. No production key/date generation here.
+ */
+export function createCashJournal(database: Database) {
+  return Object.freeze({
+    inspect: () => database.write(async session => (await readSlot(session)).state),
+    async stage(input: CashCreateCommand): Promise<CashJournalState> {
+      const expected = capture(input);
+      return database.write(async session => {
+        const slot = await readSlot(session);
+        if (slot.state.status !== 'empty') { requireExpected(slot, expected); return slot.state; }
+        await verifyEvidence(session, expected, 'prepared');
+        const history = await loadBasicHistory(session);
+        const { id, name, type, currency } = expected.plan.account;
+        planAccountOpening({ id, name, type, currency }, expected.plan.amount, expected.plan.opening, history.accounts, history.events);
+        requireJournal((await session.run("INSERT INTO pending_cash_create VALUES (1,1,?,?,?,?,'prepared',NULL)",
+          [expected.command.operationKey, expected.json, CASH_CREATE_PAYLOAD_VERSION, expected.plan.canonicalPayload])).changes === 1);
+        return Object.freeze({ status: 'prepared', command: expected.command });
+      });
+    },
+    async commit(input: CashCreateCommand): Promise<CashJournalState> {
+      const expected = capture(input);
+      return database.write(async session => {
+        const slot = await readSlot(session); requireExpected(slot, expected);
+        if (slot.state.status === 'committed') return slot.state;
+        requireJournal(slot.state.status === 'prepared');
+        const result = await writeCashCreateInSession(session, expected.plan);
+        requireJournal(result.status === 'created' && result.accountId === expected.command.accountId);
+        requireJournal((await session.run("UPDATE pending_cash_create SET phase='committed',result_account_id=? WHERE slot_id=1 AND phase='prepared' AND operation_key=? AND command_json=?",
+          [result.accountId, expected.command.operationKey, expected.json])).changes === 1);
+        return (await readSlot(session)).state;
+      });
+    },
+    async cancel(input: CashCreateCommand): Promise<void> {
+      const expected = capture(input);
+      await database.write(async session => {
+        const slot = await readSlot(session); requireExpected(slot, expected); requireJournal(slot.state.status === 'prepared');
+        requireJournal((await session.run("DELETE FROM pending_cash_create WHERE slot_id=1 AND phase='prepared' AND operation_key=? AND command_json=?",
+          [expected.command.operationKey, expected.json])).changes === 1);
+      });
+    },
+    /** Caller must explicitly acknowledge after committed list refresh; never delete the receipt. */
+    async acknowledge(input: CashCreateCommand): Promise<void> {
+      const expected = capture(input);
+      await database.write(async session => {
+        const slot = await readSlot(session); requireExpected(slot, expected); requireJournal(slot.state.status === 'committed');
+        requireJournal((await session.run("DELETE FROM pending_cash_create WHERE slot_id=1 AND phase='committed' AND operation_key=? AND command_json=?",
+          [expected.command.operationKey, expected.json])).changes === 1);
+      });
+    },
+  });
+}

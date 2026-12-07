@@ -9,6 +9,7 @@ import { loadBasicHistory } from './basic-history';
 export async function manageCashAccount(database: ReturnType<typeof createSqliteDatabase>, input: CashLifecycleCommand): Promise<CashLifecycleResult> {
   const command = prepareCashLifecycle(input);
   return database.write(async session => {
+    if ((await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version !== 1) throw new Error('Cash journal lifecycle not enabled');
     const history = await loadBasicHistory(session);
     const account = history.accounts.find(item => item.id === command.accountId);
     if (!account) return Object.freeze({ status: 'not-found' });

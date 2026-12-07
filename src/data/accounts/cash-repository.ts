@@ -27,26 +27,32 @@ async function insert(session: WriteSession, sql: string, params: readonly Sqlit
   if ((await session.run(sql, params)).changes !== 1) throw new Error('Unexpected insert result');
 }
 
+/** Trusted data-layer helper: caller owns the serialized write and admission gate. */
+export async function writeCashCreateInSession(session: WriteSession, command: CashCreatePlanInput): Promise<CashCreateResult> {
+  const prior = await session.first<OperationRow>('SELECT payload_version,canonical_payload,result_account_id FROM account_create_operations WHERE operation_key=?', [command.operationKey]);
+  if (prior) return replay(session, prior, command);
+  const history = await loadBasicHistory(session);
+  const { id, name, type, currency } = command.account;
+  const plan = planAccountOpening({ id, name, type, currency }, command.amount, command.opening, history.accounts, history.events);
+  const account = plan.account;
+  await insert(session, 'INSERT INTO accounts(id,name,type,currency,status) VALUES (?,?,?,?,?)', [account.id, account.name, account.type, account.currency, account.status]);
+  if (plan.opening) {
+    const { header, entries } = plan.opening;
+    await insert(session, 'INSERT INTO ledger_events(id,kind,effective_date,recorded_at,operation_key) VALUES (?,?,?,?,?)', [header.id, header.kind, header.effectiveDate, header.recordedAt, header.operationKey]);
+    for (const entry of entries) await insert(session, 'INSERT INTO ledger_entries(id,event_id,account_id,currency,minor_units) VALUES (?,?,?,?,?)', [entry.id, entry.eventId, entry.accountId, entry.money.currency, entry.money.minorUnits]);
+  }
+  await insert(session, 'INSERT INTO account_create_operations(operation_key,payload_version,canonical_payload,result_account_id) VALUES (?,?,?,?)', [command.operationKey, CASH_CREATE_PAYLOAD_VERSION, command.canonicalPayload, account.id]);
+  return Object.freeze({ status: 'created' as const, accountId: account.id });
+}
+
 /** Isolated Cash repository candidate. Never construct from a production connection until activation is approved. */
 export function createCashRepository(database: ReturnType<typeof createSqliteDatabase>): CashRepository {
   return Object.freeze({
     async create(input) {
       const command = prepareCashCreate(input);
       return database.write(async session => {
-        const prior = await session.first<OperationRow>('SELECT payload_version,canonical_payload,result_account_id FROM account_create_operations WHERE operation_key=?', [command.operationKey]);
-        if (prior) return replay(session, prior, command);
-        const history = await loadBasicHistory(session);
-        const { id, name, type, currency } = command.account;
-        const plan = planAccountOpening({ id, name, type, currency }, command.amount, command.opening, history.accounts, history.events);
-        const account = plan.account;
-        await insert(session, 'INSERT INTO accounts(id,name,type,currency,status) VALUES (?,?,?,?,?)', [account.id, account.name, account.type, account.currency, account.status]);
-        if (plan.opening) {
-          const { header, entries } = plan.opening;
-          await insert(session, 'INSERT INTO ledger_events(id,kind,effective_date,recorded_at,operation_key) VALUES (?,?,?,?,?)', [header.id, header.kind, header.effectiveDate, header.recordedAt, header.operationKey]);
-          for (const entry of entries) await insert(session, 'INSERT INTO ledger_entries(id,event_id,account_id,currency,minor_units) VALUES (?,?,?,?,?)', [entry.id, entry.eventId, entry.accountId, entry.money.currency, entry.money.minorUnits]);
-        }
-        await insert(session, 'INSERT INTO account_create_operations(operation_key,payload_version,canonical_payload,result_account_id) VALUES (?,?,?,?)', [command.operationKey, CASH_CREATE_PAYLOAD_VERSION, command.canonicalPayload, account.id]);
-        return Object.freeze({ status: 'created' as const, accountId: account.id });
+        if ((await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version !== 1) throw new Error('Cash journal required');
+        return writeCashCreateInSession(session, command);
       });
     },
     manage: command => manageCashAccount(database, command),

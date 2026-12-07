@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1f storage/recovery policy proposed and synthetic native smoke harness; 70/70 isolated data tests pass. Real Save remains blocked. |
+| Status | PR #31 C1g opt-in durable Cash journal and v2 candidate; 84/84 isolated data tests pass. Native/root/UI activation blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Review and approve [SR-01–08 policy](../docs/architecture/ACCOUNT-STORAGE-RECOVERY.md), run locked-toolchain data tests and Android/iOS synthetic smoke, then implement approved durable journal and secure native provisioning before Cash activation. Keep Draft and integrity gates. |
+| Next action | Run locked data tests and Android/iOS synthetic smoke; integrate v2 journal/recovery with existing Cash routes in an isolated synthetic preview, including lifecycle admission. Production storage/key/backup/identity/date and device acceptance remain gated. Keep Draft and integrity gates. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 
