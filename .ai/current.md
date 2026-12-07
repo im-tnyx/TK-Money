@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1e root AccountsProvider mounted, 65/65 isolated data tests pass; native type binding CI verified, production initialization deliberately blocked. |
+| Status | PR #31 C1f storage/recovery policy proposed and synthetic native smoke harness; 70/70 isolated data tests pass. Real Save remains blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Approve concrete local storage/security/identity/date/durable recovery policy, run declared-toolchain data tests and synthetic native initialization/reopen, then bind Cash routes to the mounted owner. Keep activation blocked and Draft/integrity gates. |
+| Next action | Review and approve [SR-01–08 policy](../docs/architecture/ACCOUNT-STORAGE-RECOVERY.md), run locked-toolchain data tests and Android/iOS synthetic smoke, then implement approved durable journal and secure native provisioning before Cash activation. Keep Draft and integrity gates. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 
