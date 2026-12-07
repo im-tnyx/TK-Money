@@ -1,5 +1,6 @@
 import { Animated, I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
+import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { accountFormTokens, selectionBorder, selectionRowTokens, typographyTokens } from '../../shared/theme/tokens';
 import { AccountDateValue, AccountFieldRow } from './account-form-fields';
@@ -34,6 +35,7 @@ export function CalendarDateChoices({ mode, yearRange, pagePart, onMode, navigat
       <Pressable accessibilityRole="button" accessibilityLabel="Show dates" accessibilityState={{ selected: mode === 'date', disabled: modeDisabled }}
         disabled={modeDisabled} onPress={() => onMode('date')} style={({ pressed }) => [styles.arrow, pressed && styles.muted]}>
         <View pointerEvents="none" style={[styles.modeOutline, styles.dateModeCircle, modeBorder(mode === 'date')]}>
+          <SurfaceBackground variant="card" />
           <MaterialSymbol name="calendar_month" weight={200} size={accountFormTokens.date.iconSize} color={mode === 'date' ? colors.accent : colors.textPrimary} />
         </View>
       </Pressable>
@@ -49,6 +51,7 @@ export function CalendarDateChoices({ mode, yearRange, pagePart, onMode, navigat
           accessibilityState={{ selected: mode === part, disabled: modeDisabled }} disabled={modeDisabled} onPress={() => onMode(part)}
           style={({ pressed }) => [styles.navigationLabel, pressed && styles.muted]}>
           <View pointerEvents="none" style={[styles.modeOutline, styles.modePill, modeBorder(mode === part)]}>
+            <SurfaceBackground variant="card" />
             <Text accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={accountFormTokens.date.navigationLabelMinimumFontScale}
               style={[styles.navigationText, typographyTokens.body, fontStyle('600'), { color: mode === part ? colors.accent : colors.textPrimary }]}>{label}</Text>
           </View>
@@ -84,7 +87,7 @@ const styles = StyleSheet.create({
   navigation: { flex: accountFormTokens.date.navigationFlex, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
   navigationLabel: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, justifyContent: 'center' },
   navigationText: { minWidth: 0, textAlign: 'center' },
-  modeOutline: { minHeight: accountFormTokens.date.modeVisualSize, borderRadius: accountFormTokens.date.modeRadius, justifyContent: 'center' },
+  modeOutline: { minHeight: accountFormTokens.date.modeVisualSize, borderRadius: accountFormTokens.date.modeRadius, justifyContent: 'center', overflow: 'hidden' },
   dateModeCircle: { width: accountFormTokens.date.modeVisualSize, height: accountFormTokens.date.modeVisualSize, alignItems: 'center' },
   modePill: { alignSelf: 'stretch', minWidth: 0 },
   arrow: { minWidth: accountFormTokens.touchSize, minHeight: accountFormTokens.touchSize, alignItems: 'center', justifyContent: 'center' },

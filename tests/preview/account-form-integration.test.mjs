@@ -566,11 +566,14 @@ test('civil Calendar has leading Date action, equal Month/Year mode targets and 
   assert.match(calendar, /const modeBorder = \(selected: boolean\) => \(\{ borderColor: selected \? colors\.accent : colors\.surfaceBorder,\s*borderWidth: selected \? selectionBorder\.selected : selectionBorder\.unselected \}\)/);
   assert.match(calendar, /<View pointerEvents="none" style=\{\[styles\.modeOutline, styles\.dateModeCircle, modeBorder\(mode === 'date'\)\]\}/);
   assert.match(calendar, /<View pointerEvents="none" style=\{\[styles\.modeOutline, styles\.modePill, modeBorder\(mode === part\)\]\}/);
-  assert.match(calendar, /modeOutline: \{ minHeight: accountFormTokens\.date\.modeVisualSize, borderRadius: accountFormTokens\.date\.modeRadius, justifyContent: 'center' \}/);
+  assert.match(calendar, /modeOutline: \{ minHeight: accountFormTokens\.date\.modeVisualSize, borderRadius: accountFormTokens\.date\.modeRadius, justifyContent: 'center', overflow: 'hidden' \}/);
+  assert.match(calendar, /import \{ SurfaceBackground \} from '\.\.\/\.\.\/shared\/ui\/surface-background'/);
+  assert.match(calendar, /styles\.dateModeCircle, modeBorder\(mode === 'date'\)\]\}>\s*<SurfaceBackground variant="card" \/>\s*<MaterialSymbol/);
+  assert.equal((calendar.match(/<SurfaceBackground variant="card" \/>/g) ?? []).length, 2, 'Only the Date circle and repeated Month/Year pills use card material');
   assert.match(calendar, /dateModeCircle: \{ width: accountFormTokens\.date\.modeVisualSize, height: accountFormTokens\.date\.modeVisualSize, alignItems: 'center' \}/);
   assert.match(calendar, /modePill: \{ alignSelf: 'stretch', minWidth: 0 \}/);
   assert.match(calendar, /navigationLabel: \{ flex: 1, minWidth: 0, minHeight: accountFormTokens\.touchSize, justifyContent: 'center' \}/);
-  assert.match(calendar, /<View key=\{part\} style=\{styles\.navigation\}>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Previous '[\s\S]*?<\/Pressable>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Choose '[\s\S]*?<View pointerEvents="none" style=\{\[styles\.modeOutline, styles\.modePill, modeBorder\(mode === part\)\]\}>\s*<Text[\s\S]*?\{label\}<\/Text>\s*<\/View>\s*<\/Pressable>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Next '/);
+  assert.match(calendar, /<View key=\{part\} style=\{styles\.navigation\}>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Previous '[\s\S]*?<\/Pressable>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Choose '[\s\S]*?<View pointerEvents="none" style=\{\[styles\.modeOutline, styles\.modePill, modeBorder\(mode === part\)\]\}>\s*<SurfaceBackground variant="card" \/>\s*<Text[\s\S]*?\{label\}<\/Text>\s*<\/View>\s*<\/Pressable>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Next '/);
   assert.match(calendar, /arrow: \{ minWidth: accountFormTokens\.touchSize, minHeight: accountFormTokens\.touchSize, alignItems: 'center', justifyContent: 'center' \}/);
   assert.match(calendar, /accessibilityState=\{\{ selected: mode === part, disabled: modeDisabled \}\}/);
   assert.match(calendar, /disabled=\{modeDisabled\} onPress=\{\(\) => onMode\(part\)\}/);
