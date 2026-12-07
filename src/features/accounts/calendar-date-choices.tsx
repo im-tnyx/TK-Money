@@ -1,8 +1,8 @@
 import { Animated, I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
-import { SurfaceBackground } from '../../shared/ui/surface-background';
+import { SelectionModeSurface } from '../../shared/ui/selection-mode-surface';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { accountFormTokens, selectionBorder, selectionRowTokens, typographyTokens } from '../../shared/theme/tokens';
+import { accountFormTokens, selectionRowTokens, typographyTokens } from '../../shared/theme/tokens';
 import { AccountDateValue, AccountFieldRow } from './account-form-fields';
 import { DateChoiceGrid } from './date-choice-grid';
 import { useCalendarPageSwipe } from './use-calendar-month-swipe';
@@ -28,16 +28,13 @@ export function CalendarDateChoices({ mode, yearRange, pagePart, onMode, navigat
   const { panHandlers, onViewportLayout, translateX, width, busy, navigatePage, previousOffset, nextOffset } = useCalendarPageSwipe(swipe);
   const modeDisabled = busy || !swipe.enabled;
   const period = mode !== 'date';
-  const modeBorder = (selected: boolean) => ({ borderColor: selected ? colors.accent : colors.surfaceBorder,
-    borderWidth: selected ? selectionBorder.selected : selectionBorder.unselected });
   return <View style={styles.content}>
     <View style={styles.navigationRow}>
       <Pressable accessibilityRole="button" accessibilityLabel="Show dates" accessibilityState={{ selected: mode === 'date', disabled: modeDisabled }}
         disabled={modeDisabled} onPress={() => onMode('date')} style={({ pressed }) => [styles.arrow, pressed && styles.muted]}>
-        <View pointerEvents="none" style={[styles.modeOutline, styles.dateModeCircle, modeBorder(mode === 'date')]}>
-          <SurfaceBackground variant="card" />
+        <SelectionModeSurface shape="circle" selected={mode === 'date'}>
           <MaterialSymbol name="calendar_month" weight={200} size={accountFormTokens.date.iconSize} color={mode === 'date' ? colors.accent : colors.textPrimary} />
-        </View>
+        </SelectionModeSurface>
       </Pressable>
       {navigation.map(({ part, label, accessibilityLabel, previousDisabled, nextDisabled, onPrevious, onNext }) =>
       <View key={part} style={styles.navigation}>
@@ -50,11 +47,10 @@ export function CalendarDateChoices({ mode, yearRange, pagePart, onMode, navigat
           accessibilityHint={part === 'year' && yearRange ? 'Visible years ' + yearRange : undefined}
           accessibilityState={{ selected: mode === part, disabled: modeDisabled }} disabled={modeDisabled} onPress={() => onMode(part)}
           style={({ pressed }) => [styles.navigationLabel, pressed && styles.muted]}>
-          <View pointerEvents="none" style={[styles.modeOutline, styles.modePill, modeBorder(mode === part)]}>
-            <SurfaceBackground variant="card" />
+          <SelectionModeSurface shape="pill" selected={mode === part}>
             <Text accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={accountFormTokens.date.navigationLabelMinimumFontScale}
               style={[styles.navigationText, typographyTokens.body, fontStyle('600'), { color: mode === part ? colors.accent : colors.textPrimary }]}>{label}</Text>
-          </View>
+          </SelectionModeSurface>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={'Next ' + (mode === 'year' && part === 'year' ? 'year page' : part)}
           accessibilityState={{ disabled: nextDisabled || busy }} disabled={nextDisabled || busy} onPress={part === pagePart ? () => navigatePage(1) : onNext}
@@ -87,9 +83,6 @@ const styles = StyleSheet.create({
   navigation: { flex: accountFormTokens.date.navigationFlex, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
   navigationLabel: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, justifyContent: 'center' },
   navigationText: { minWidth: 0, textAlign: 'center' },
-  modeOutline: { minHeight: accountFormTokens.date.modeVisualSize, borderRadius: accountFormTokens.date.modeRadius, justifyContent: 'center', overflow: 'hidden' },
-  dateModeCircle: { width: accountFormTokens.date.modeVisualSize, height: accountFormTokens.date.modeVisualSize, alignItems: 'center' },
-  modePill: { alignSelf: 'stretch', minWidth: 0 },
   arrow: { minWidth: accountFormTokens.touchSize, minHeight: accountFormTokens.touchSize, alignItems: 'center', justifyContent: 'center' },
   // Keep separate 44dp touch targets; align the glyphs toward their pill using logical edges.
   previousArrow: { alignItems: 'flex-end', paddingEnd: accountFormTokens.date.arrowInset },

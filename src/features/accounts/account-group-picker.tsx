@@ -1,10 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { layout, settingsLayoutTokens, settingsRow, sheetTokens, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { sheetTokens, typographyTokens } from '../../shared/theme/tokens';
 import { Button } from '../../shared/ui/button';
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
-import { SurfaceBackground } from '../../shared/ui/surface-background';
-import { SelectionControl } from '../../shared/ui/selection-control';
+import { OptionRow } from '../../shared/ui/option-row';
 import type { useAddAccount } from './use-add-account';
 import { BankModeEditor, BankModeFooter } from './bank-payment-modes';
 import { CardDayChoices } from './credit-card-fields';
@@ -29,24 +28,12 @@ export function AccountSetupSheet({ sheetVisible, choices, modeEditor, dayPicker
       <Text style={[typographyTokens.button, fontStyle('600'), { color: colors.accent }]}>Retry</Text>
     </Pressable>}
     {choices.map(({ id, label, selected, disabled, unavailable, onSelect }) =>
-      <Pressable key={id} accessibilityRole="radio" accessibilityLabel={label + (unavailable ? ', Not available yet' : '')}
-        accessibilityState={{ checked: selected, disabled }} disabled={disabled} onPress={onSelect}
-        style={({ pressed }) => [styles.row, (pressed || disabled) && styles.muted]}>
-        <SurfaceBackground />
-        <View style={styles.labelGroup}>
-          <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{label}</Text>
-        </View>
-        <SelectionControl selected={selected} />
-      </Pressable>)}
+      <OptionRow key={id} profile="plain" label={label} accessibilityLabel={label + (unavailable ? ', Not available yet' : '')}
+        selected={selected} disabled={disabled} onPress={onSelect} />)}
     </>}
   </BottomSheet>;
 }
 
 const styles = StyleSheet.create({
   done: { minHeight: sheetTokens.actionMinSize, minWidth: sheetTokens.actionMinSize, justifyContent: 'center', alignItems: 'center' },
-  row: { minHeight: settingsRow.minHeight, paddingHorizontal: layout.cardHorizontalPadding,
-    paddingVertical: settingsRow.selectionPaddingVertical, flexDirection: 'row', alignItems: 'center',
-    gap: settingsRow.columnGap, borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
-  labelGroup: { flex: 1 },
-  muted: { opacity: settingsLayoutTokens.optionMutedOpacity },
 });

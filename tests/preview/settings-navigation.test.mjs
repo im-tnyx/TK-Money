@@ -105,8 +105,10 @@ test('More and Currency rows consume named settings layout tokens; TopBar consum
   assert.match(more, /<SelectionRow label="Account Groups"/);
   assert.match(row, /minHeight: settingsRow\.minHeight/);
   assert.match(row, /paddingVertical: settingsRow\.paddingVertical/);
-  assert.match(sheet, /minHeight: settingsRow\.minHeight/);
-  assert.match(sheet, /paddingVertical: settingsRow\.selectionPaddingVertical/);
+  assert.match(sheet, /<OptionRow key=\{key\} profile="emphasis"/);
+  const options = get('src/shared/ui/option-row.tsx');
+  assert.match(options, /minHeight: settingsRow\.minHeight/);
+  assert.match(options, /paddingVertical: settingsRow\.selectionPaddingVertical/);
   assert.match(bar, /sideWithAction: \{ width: topBar\.textActionSideWidth \}/);
 });
 

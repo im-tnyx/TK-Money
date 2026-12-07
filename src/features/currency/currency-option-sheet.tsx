@@ -1,10 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { layout, selectionRowTokens, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { typographyTokens } from '../../shared/theme/tokens';
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
-import { SurfaceBackground } from '../../shared/ui/surface-background';
-import { SelectionControl } from '../../shared/ui/selection-control';
+import { OptionRow } from '../../shared/ui/option-row';
 
 export type CurrencySheetOption = { key: string; label: string; selected?: boolean; onPress: () => void };
 export type CurrencySheetProps = {
@@ -32,19 +31,9 @@ export function CurrencyOptionSheet({ sheet }: { sheet: CurrencySheetProps | nul
     reduceMotion={reduceMotion}>
     {description && <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{description}</Text>}
     {options.map(({ key, label, selected, onPress }) =>
-      <Pressable key={key} accessibilityRole={confirmation ? 'button' : 'radio'}
-        accessibilityState={confirmation ? { disabled: interactionDisabled, busy: isSaving } : { checked: selected === true, disabled: interactionDisabled, busy: isSaving }}
-        disabled={interactionDisabled} onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-        <SurfaceBackground />
-        <Text style={[styles.label, fontStyle('600'), { color: confirmation ? colors.accent : colors.textPrimary }]}>{label}</Text>
-        {!confirmation && <SelectionControl selected={selected === true} />}
-      </Pressable>)}
+      <OptionRow key={key} profile="emphasis" label={label} action={confirmation} selected={selected === true}
+        disabled={interactionDisabled} busy={isSaving} onPress={onPress} />)}
     {isSaving && <Text accessibilityLiveRegion="polite" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>Saving…</Text>}
     {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textPrimary }]}>{error}</Text>}
   </BottomSheet>;
 }
-const styles = StyleSheet.create({
-  row: { minHeight: settingsRow.minHeight, borderRadius: surfaceShape.cornerRadius, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap, paddingVertical: settingsRow.selectionPaddingVertical, paddingHorizontal: layout.cardHorizontalPadding },
-  label: { flex: 1, ...typographyTokens.bodyEmphasis },
-  pressed: { opacity: selectionRowTokens.dimOpacity },
-});

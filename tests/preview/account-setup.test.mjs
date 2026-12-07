@@ -34,7 +34,9 @@ test('Account editor renders safe-area gutters, controlled picker, keyboard view
   assert.match(policy, /resolveSheetHorizontalPadding\(insets\)/);
   assert.match(picker, /visible=\{sheetVisible\}/);
   assert.match(picker, /onDismiss=\{onDismissSheet\}/);
-  assert.match(picker, /accessibilityState=\{\{ checked: selected, disabled \}\} disabled=\{disabled\}/);
+  assert.match(picker, /<OptionRow key=\{id\} profile="plain" label=\{label\}/);
+  assert.match(picker, /selected=\{selected\} disabled=\{disabled\} onPress=\{onSelect\}/);
+  assert.match(read('src/shared/ui/option-row.tsx'), /\{ checked: selected, disabled, busy \}/);
   assert.doesNotMatch(controller, /AsyncStorage|expo-sqlite|fetch\(|\bcommit\(/);
 });
 
@@ -247,7 +249,8 @@ test('account group picker exposes names only and preserves selection semantics'
   assert.doesNotMatch(picker, /\bdetail\b|Show Descriptions/);
   assert.doesNotMatch(controller, /detail: choice\.detail/);
   assert.match(picker, /accessibilityLabel=\{label \+ \(unavailable \? ', Not available yet' : ''\)\}/);
-  assert.match(picker, /<SelectionControl selected=\{selected\}/);
+  assert.match(picker, /<OptionRow key=\{id\} profile="plain"/);
+  assert.match(read('src/shared/ui/option-row.tsx'), /<SelectionControl selected=\{selected\}/);
 });
 
 test('initial Android account picker presents after matching native fade completion, focused layout and cancellable frames', () => {

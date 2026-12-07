@@ -16,13 +16,6 @@ const literalColor = /^(?:#[\da-f]{3,8}|(?:rgba?|hsla?)\([^)]*\)|white|black|red
 
 // One shared scene shell owns focused Android target integration.
 const backdropTargetOwners = new Set(['src/shared/ui/screen-scaffold.tsx']);
-// Specialized option/selection controls, not standalone containers. Planned for shared option-row consolidation.
-const directSurfaceOwners = new Set([
-  'src/features/accounts/account-group-picker.tsx',
-  'src/features/accounts/calendar-date-choices.tsx',
-  'src/features/currency/currency-option-sheet.tsx',
-  'src/features/settings/appearance-options.tsx',
-]);
 const nativeOwners = {
   Modal: 'src/shared/ui/bottom-sheet.tsx',
   TextInput: 'src/shared/ui/input-field.tsx',
@@ -66,7 +59,7 @@ function inspect(file, source) {
           const name = (item.propertyName ?? item.name).text;
           if ((module === 'react-native' || module === 'expo-blur') && name in nativeOwners && nativeOwners[name] !== file) report(item, 'use shared owner of ' + name + ': ' + nativeOwners[name]);
           if (module === 'expo-blur' && name === 'BlurTargetView' && !backdropTargetOwners.has(file)) report(item, 'native backdrop target belongs to the governed scene shell');
-          if (feature && name === 'SurfaceBackground' && !directSurfaceOwners.has(file)) report(item, 'use a shared Card, BottomSheet or PopupMenu instead of composing material locally');
+          if (feature && name === 'SurfaceBackground') report(item, 'use a shared Card, BottomSheet, PopupMenu, OptionRow or SelectionModeSurface instead of composing material locally');
         }
       }
       if (feature && /\/theme\/tokens\//.test(module)) report(node, 'import public theme token entry points');

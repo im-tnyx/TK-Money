@@ -55,7 +55,8 @@ test('each existing feature retains one controlled shared sheet and its content-
   assert.match(custom, /<InputField key=\{sheet\.key\}/);
   assert.match(currency, /visible=\{visible\} contentMounted=\{sheet !== null\}/);
   assert.match(currency, /dismissDisabled=\{interactionDisabled\} onDismiss=\{onDismiss\} onPressDismiss=\{onPressDismiss\}/);
-  assert.match(currency, /accessibilityRole=\{confirmation \? 'button' : 'radio'\}/);
+  assert.match(currency, /<OptionRow key=\{key\} profile="emphasis" label=\{label\} action=\{confirmation\}/);
+  assert.match(read('src/shared/ui/option-row.tsx'), /accessibilityRole=\{action \? 'button' : 'radio'\}/);
   assert.match(appearance, /visible=\{group !== null\}/);
   assert.match(appearance, /dismissDisabled=\{isSaving\} onDismiss=\{onDismiss\} onPressDismiss=\{onPressDismiss\}/);
   assert.match(appearance, /contentGap="none" actionPresentation="right-text"/);

@@ -184,10 +184,12 @@ test('remaining icons share official glyphs and controlled selection; Bank types
   assert.match(calendar, /name=\{I18nManager\.isRTL \? 'chevron_right' : 'chevron_left'\}/);
   assert.match(calendar, /name=\{I18nManager\.isRTL \? 'chevron_left' : 'chevron_right'\}/);
   assert.match(selection, /name=\{selected \? 'radio_button_checked' : 'radio_button_unchecked'\}/);
+  const options = read('src/shared/ui/option-row.tsx');
   for (const source of [appearance, picker, currency]) {
-    assert.match(source, /<SelectionControl selected=/);
-    assert.doesNotMatch(source, /styles\.radio|styles\.dot/);
+    assert.match(source, /<OptionRow\b/);
+    assert.doesNotMatch(source, /<SelectionControl|styles\.radio|styles\.dot/);
   }
+  assert.match(options, /<SelectionControl selected=\{selected\}/);
   assert.match(appearance, /<MaterialSymbol name="check" size=\{iconTokens\.swatchCheck\}/);
   assert.doesNotMatch(appearance, />✓</);
   assert.doesNotMatch(bank + fields + calendar + selection + toolbar + disclosure, /react-native-svg|<Svg\b|<Path\b/);
@@ -553,10 +555,13 @@ test('shared glyph rendering and selectable outline policies avoid feature-local
   assert.match(tabs, /<MaterialGlyph/);
   assert.doesNotMatch(symbols + tabs, /react-native-svg|<Svg\b|<Path\b/);
   assert.match(radio, /weight=\{300\} size=\{iconTokens\.sheetRadio\}/);
+  const options = read('src/shared/ui/option-row.tsx');
   for (const source of [appearance, picker, currency]) {
-    assert.match(source, /<SelectionControl selected=/);
-    assert.doesNotMatch(source, /<SelectionControl[^>]*\bsize=/);
+    assert.match(source, /<OptionRow\b/);
+    assert.doesNotMatch(source, /<SelectionControl/);
   }
+  assert.match(options, /<SelectionControl selected=\{selected\}/);
+  assert.doesNotMatch(options, /<SelectionControl[^>]*\bsize=/);
   for (const source of [bank, appearance]) {
     assert.match(source, /borderWidth: selected \? selectionBorder\.selected : selectionBorder\.unselected/);
   }
@@ -579,17 +584,19 @@ test('civil Calendar has leading Date action, equal Month/Year mode targets and 
   assert.match(calendar, /accessibilityLabel=\{'Choose ' \+ part \+ ', ' \+ accessibilityLabel\}/);
   assert.match(calendar, /accessibilityHint=\{part === 'year' && yearRange \? 'Visible years ' \+ yearRange : undefined\}/);
   assert.doesNotMatch(calendar, /\{yearRange && <Text|>\{yearRange\}<\/Text>/);
-  assert.match(calendar, /const modeBorder = \(selected: boolean\) => \(\{ borderColor: selected \? colors\.accent : colors\.surfaceBorder,\s*borderWidth: selected \? selectionBorder\.selected : selectionBorder\.unselected \}\)/);
-  assert.match(calendar, /<View pointerEvents="none" style=\{\[styles\.modeOutline, styles\.dateModeCircle, modeBorder\(mode === 'date'\)\]\}/);
-  assert.match(calendar, /<View pointerEvents="none" style=\{\[styles\.modeOutline, styles\.modePill, modeBorder\(mode === part\)\]\}/);
-  assert.match(calendar, /modeOutline: \{ minHeight: accountFormTokens\.date\.modeVisualSize, borderRadius: accountFormTokens\.date\.modeRadius, justifyContent: 'center', overflow: 'hidden' \}/);
-  assert.match(calendar, /import \{ SurfaceBackground \} from '\.\.\/\.\.\/shared\/ui\/surface-background'/);
-  assert.match(calendar, /styles\.dateModeCircle, modeBorder\(mode === 'date'\)\]\}>\s*<SurfaceBackground variant="card" \/>\s*<MaterialSymbol/);
-  assert.equal((calendar.match(/<SurfaceBackground variant="card" \/>/g) ?? []).length, 2, 'Only the Date circle and repeated Month/Year pills use card material');
-  assert.match(calendar, /dateModeCircle: \{ width: accountFormTokens\.date\.modeVisualSize, height: accountFormTokens\.date\.modeVisualSize, alignItems: 'center' \}/);
-  assert.match(calendar, /modePill: \{ alignSelf: 'stretch', minWidth: 0 \}/);
+  const modeSurface = read('src/shared/ui/selection-mode-surface.tsx');
+  assert.match(modeSurface, /borderColor: selected \? colors\.accent : colors\.surfaceBorder,\s*borderWidth: selected \? selectionBorder\.selected : selectionBorder\.unselected/);
+  assert.match(calendar, /<SelectionModeSurface shape="circle" selected=\{mode === 'date'\}>\s*<MaterialSymbol/);
+  assert.match(calendar, /<SelectionModeSurface shape="pill" selected=\{mode === part\}>\s*<Text/);
+  assert.match(modeSurface, /modeOutline: \{ minHeight: accountFormTokens\.date\.modeVisualSize, borderRadius: accountFormTokens\.date\.modeRadius, justifyContent: 'center', overflow: 'hidden' \}/);
+  assert.match(calendar, /import \{ SelectionModeSurface \} from '\.\.\/\.\.\/shared\/ui\/selection-mode-surface'/);
+  assert.equal((calendar.match(/<SelectionModeSurface\b/g) ?? []).length, 2);
+  assert.doesNotMatch(calendar, /<SurfaceBackground\b/);
+  assert.equal((modeSurface.match(/<SurfaceBackground variant="card" \/>/g) ?? []).length, 1);
+  assert.match(modeSurface, /dateModeCircle: \{ width: accountFormTokens\.date\.modeVisualSize, height: accountFormTokens\.date\.modeVisualSize, alignItems: 'center' \}/);
+  assert.match(modeSurface, /modePill: \{ alignSelf: 'stretch', minWidth: 0 \}/);
   assert.match(calendar, /navigationLabel: \{ flex: 1, minWidth: 0, minHeight: accountFormTokens\.touchSize, justifyContent: 'center' \}/);
-  assert.match(calendar, /<View key=\{part\} style=\{styles\.navigation\}>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Previous '[\s\S]*?<\/Pressable>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Choose '[\s\S]*?<View pointerEvents="none" style=\{\[styles\.modeOutline, styles\.modePill, modeBorder\(mode === part\)\]\}>\s*<SurfaceBackground variant="card" \/>\s*<Text[\s\S]*?\{label\}<\/Text>\s*<\/View>\s*<\/Pressable>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Next '/);
+  assert.match(calendar, /<View key=\{part\} style=\{styles\.navigation\}>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Previous '[\s\S]*?<\/Pressable>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Choose '[\s\S]*?<SelectionModeSurface shape="pill" selected=\{mode === part\}>\s*<Text[\s\S]*?\{label\}<\/Text>\s*<\/SelectionModeSurface>\s*<\/Pressable>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Next '/);
   assert.match(calendar, /arrow: \{ minWidth: accountFormTokens\.touchSize, minHeight: accountFormTokens\.touchSize, alignItems: 'center', justifyContent: 'center' \}/);
   assert.match(calendar, /previousArrow: \{ alignItems: 'flex-end', paddingEnd: accountFormTokens\.date\.arrowInset \}/);
   assert.match(calendar, /nextArrow: \{ alignItems: 'flex-start', paddingStart: accountFormTokens\.date\.arrowInset \}/);

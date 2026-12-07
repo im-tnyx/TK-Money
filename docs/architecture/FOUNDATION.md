@@ -10,7 +10,7 @@ The current foundation persists only non-sensitive appearance, haptic feedback a
 
 ## Currency display preference boundary
 
-[Currency preferences](CURRENCY-PREFERENCES.md) are app-wide, offline display choices. The root composes a single CurrencyProvider independently of ThemeProvider. Validation, transitions, preview formatting and single-flight persistence orchestration live in `src/shared/currency/`; AsyncStorage access lives in `src/data/preferences/currency-preference.ts`. Currency screens compose SettingsScaffold, SurfaceBackground and TopBar. The Main, Sub list and valid saved Sub detail screens use optional right actions (Change, Add and Delete respectively). Selectors follow the existing appearance sheet pattern.
+[Currency preferences](CURRENCY-PREFERENCES.md) are app-wide, offline display choices. The root composes a single CurrencyProvider independently of ThemeProvider. Validation, transitions, preview formatting and single-flight persistence orchestration live in `src/shared/currency/`; AsyncStorage access lives in `src/data/preferences/currency-preference.ts`. Currency screens compose SettingsScaffold, shared selection components and TopBar. The Main, Sub list and valid saved Sub detail screens use optional right actions (Change, Add and Delete respectively). Selectors follow the existing appearance sheet pattern.
 
 Currency display choices do not authorize ledger posting currencies or change monetary storage precision. The owner-approved exception is a read-only public reference quote in the saved Sub list and detail, fetched through `src/data/market/fx-reference-rates.ts` by a shared focused controller hook. No financial conversion, polling or persistent quote cache. Preferences remain offline; future finance contracts remain in `src/domain/money/`.
 
@@ -36,7 +36,7 @@ Bottom-attached native modal sheets compose the controlled `BottomSheet` in `src
 
 ## Design system enforcement
 
-Follow the [Design System Contract](../../src/shared/theme/README.md#design-system-contract). Shared components own material, geometry and accessible behavior; feature views compose them with semantic data and callbacks. The existing preview CI includes the AST-based design-system boundary guard. Its direct-literal and native-host checks supplement source review and device visual acceptance; they do not establish native visual parity or prohibit structural/domain values. The shared ScreenScaffold owns native scene registration, TopBar placement, scrolling and safe areas for SettingsScaffold and Add Account with the existing layout profiles. Existing specialized selection exceptions remain explicitly scoped; option-row consolidation remains planned.
+Follow the [Design System Contract](../../src/shared/theme/README.md#design-system-contract). Shared components own material, geometry and accessible behavior; feature views compose them with semantic data and callbacks. The existing preview CI includes the AST-based design-system boundary guard. Its direct-literal and native-host checks supplement source review and device visual acceptance; they do not establish native visual parity or prohibit structural/domain values. The shared ScreenScaffold owns native scene registration, TopBar placement, scrolling and safe areas for SettingsScaffold and Add Account with the existing layout profiles. OptionRow and SelectionModeSurface now own the former feature-local selection materials. No feature-local SurfaceBackground exception remains.
 
 ## Dumb screen contract
 

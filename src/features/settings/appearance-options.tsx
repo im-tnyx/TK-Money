@@ -1,9 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { iconTokens, layout, selectionBorder, selectionRowTokens, settingsLayoutTokens, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
-import { SurfaceBackground } from '../../shared/ui/surface-background';
-import { SelectionControl } from '../../shared/ui/selection-control';
+import { iconTokens, selectionBorder, selectionRowTokens, settingsLayoutTokens, typographyTokens } from '../../shared/theme/tokens';
+import { OptionRow } from '../../shared/ui/option-row';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { FontStatusNotice } from './font-status-notice';
 import type { AppearanceOptionRow, useAppearanceOptions } from './use-appearance-options';
@@ -13,23 +12,11 @@ function PreferenceGroup({ options, disabled, saveFailed }: {
   disabled: boolean;
   saveFailed: boolean;
 }) {
-  const { colors, fontStyle } = useAppTheme();
-
   return (
     <View style={styles.group}>
       {options.map(({ key, label, selected, busy, optionStyle, onPress }) => (
-        <Pressable
-          key={key}
-          accessibilityRole="radio"
-          accessibilityState={{ checked: selected, disabled, busy }}
-          disabled={disabled}
-          onPress={onPress}
-          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-        >
-          <SurfaceBackground />
-          <Text style={[styles.label, optionStyle ?? fontStyle('600'), { color: colors.textPrimary }]}>{label}</Text>
-          <SelectionControl selected={selected} />
-        </Pressable>
+        <OptionRow key={key} profile="preview" label={label} selected={selected} disabled={disabled}
+          busy={busy} fontPreview={optionStyle} onPress={onPress} />
       ))}
       {saveFailed && <SaveError />}
     </View>
@@ -91,19 +78,7 @@ export function AppearanceOptions({ group, disabled, rows, swatches, saveFailed,
 const styles = StyleSheet.create({
   content: { gap: settingsLayoutTokens.optionContentGap },
   group: { gap: settingsLayoutTokens.optionGroupGap },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: surfaceShape.cornerRadius,
-    overflow: 'hidden',
-    columnGap: settingsRow.columnGap,
-    minHeight: settingsRow.minHeight,
-    paddingHorizontal: layout.cardHorizontalPadding,
-    paddingVertical: settingsRow.selectionPaddingVertical,
-  },
   pressed: { opacity: selectionRowTokens.pressedOpacity },
-  label: { flexShrink: 1, ...typographyTokens.bodyEmphasis },
   feedback: { ...typographyTokens.secondary, marginTop: settingsLayoutTokens.swatchGap },
   swatchList: { flexDirection: 'row', flexWrap: 'wrap', gap: settingsLayoutTokens.optionGroupGap },
   swatchButton: { flexGrow: 1, minWidth: settingsLayoutTokens.swatchMinWidth, minHeight: settingsLayoutTokens.swatchMinHeight, alignItems: 'center', gap: settingsLayoutTokens.swatchGap },
