@@ -27,6 +27,7 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
     setSheetState((current) => current.active === next ? current : { active: next, last: next ?? current.last });
   }, []);
   const [error, setError] = useState<string | null>(null);
+  const [removingCode, setRemovingCode] = useState<CurrencyCode | null>(null);
   const [returnAfterRemove, setReturnAfterRemove] = useState(false);
   const pending = useRef(false);
   const focused = useRef(false);
@@ -102,14 +103,23 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
     if (unchanged) { dismiss(); return; }
     void save({ type: 'display', target: mode === 'main' ? 'main' : code, patch });
   }
-  // List and detail share the same confirmation and expected-snapshot guard.
-  function requestRemove(selected: unknown, haptic = false) {
-    if ((mode !== 'sub' && mode !== 'detail') || !focused.current || activeSheet !== null || disabled || pending.current) return;
-    const target = savedSubCode(selected, preferences);
-    if (!target || (mode === 'detail' && target !== detailCode)) return;
+  // An explicit list Delete or completed long swipe authorizes removal of a display preference.
+  // The detail toolbar retains its separate confirmation. Both use the guarded committed snapshot.
+  function requestRemove(selected: unknown, haptic = false, expected = preferences): boolean {
+    if ((mode !== 'sub' && mode !== 'detail') || !focused.current || activeSheet !== null || disabled || pending.current) return false;
+    if (state.getSnapshot().preferences !== expected) return false;
+    const target = savedSubCode(selected, expected);
+    if (!target || (mode === 'detail' && target !== detailCode)) return false;
     setError(null);
-    setActiveSheet({ kind: 'confirm-remove', code: target, expected: preferences });
+    if (mode === 'sub') {
+      setRemovingCode(target);
+      if (haptic) tap();
+      void save({ type: 'remove', code: target, confirmed: true }, expected).finally(() => setRemovingCode(null));
+      return true;
+    }
+    setActiveSheet({ kind: 'confirm-remove', code: target, expected });
     if (haptic) tap();
+    return true;
   }
   function remove() { requestRemove(detailCode); }
   const decimal = display && code ? (display.decimalDigits === 'currency' ? currencyInfo(code).minorDigits : display.decimalDigits) : 2;
@@ -170,7 +180,9 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
   return {
     sheet,
     requestRemove,
+    removingCode,
     screenProps: {
+      removeError: mode === 'sub' && activeSheet === null && !state.hasSaveError ? error : null,
       status: { isReady, isSaving, hasReadError, hasSaveError: state.hasSaveError, recovered: state.recovered, retryRead: () => { tap(); void state.retryRead(); } },
       isReady, disabled, goBack, canAdd, subCurrencyLimitMessage, currentMain, subCurrencies, rows, active: activeSheet?.kind ?? null,
       label: code ? code + ' · ' + currencyInfo(code).name : '',

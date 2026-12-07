@@ -9,6 +9,8 @@ import { useSwipeReveal } from './use-swipe-reveal';
 type SwipeDeleteRowProps = PropsWithChildren<{
   open: boolean;
   disabled: boolean;
+  completeActionOnRelease?: boolean;
+  actionPending?: boolean;
   onRevealStart: () => boolean;
   onActionThreshold: () => void;
   onRevealEnd: (result: SwipeRelease) => boolean;
@@ -18,9 +20,9 @@ type SwipeDeleteRowProps = PropsWithChildren<{
 }>;
 
 /** Presentation-only action reveal. Children include the entire moving card. */
-export function SwipeDeleteRow({ children, open, disabled, onRevealStart, onActionThreshold, onRevealEnd, onRowTouchStart, deleteLabel, onDelete }: SwipeDeleteRowProps) {
+export function SwipeDeleteRow({ children, open, disabled, completeActionOnRelease, actionPending, onRevealStart, onActionThreshold, onRevealEnd, onRowTouchStart, deleteLabel, onDelete }: SwipeDeleteRowProps) {
   const { colors, fontStyle } = useAppTheme();
-  const { onLayout, panHandlers, translation, revealWidth, actionAnchorWidth, actionPillWidth, actionScale, actionOpacity } = useSwipeReveal({ open, disabled, onRevealStart, onActionThreshold, onRevealEnd });
+  const { onLayout, panHandlers, translation, revealWidth, actionAnchorWidth, actionPillWidth, actionScale, actionOpacity } = useSwipeReveal({ open, disabled, completeActionOnRelease, actionPending, onRevealStart, onActionThreshold, onRevealEnd });
   const actionAvailable = open && !disabled;
   return <View style={styles.clip} onLayout={onLayout} onTouchStart={onRowTouchStart}>
     {/* Real layout clipping follows the exposed card edge; the action is anchored to the row inset. */}

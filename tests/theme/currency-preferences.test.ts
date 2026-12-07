@@ -277,3 +277,36 @@ test('legacy three-Sub v1 records preserve settings without a silent write or re
   await assert.rejects(controller.commit({ type: 'add', code: 'USD' }, after));
   assert.equal(writes, 1);
 });
+
+test('explicit Sub list removal writes only the captured preference once, preserves others, and restores eligibility', async () => {
+  let initial = applyCurrencyAction(defaultCurrencyPreferences(), { type: 'add', code: 'USD' });
+  initial = applyCurrencyAction(initial, { type: 'add', code: 'EUR' });
+  initial = applyCurrencyAction(initial, { type: 'display', target: 'EUR', patch: { decimalDigits: 3 } });
+  let raw = JSON.stringify(initial), writes = 0, fail = true;
+  const controller = createCurrencyController({ read: async () => raw, write: async (next) => {
+    if (fail) throw Error('write');
+    writes++;
+    raw = JSON.stringify(next);
+  } });
+  await controller.hydrate();
+  const captured = controller.getSnapshot().preferences;
+  const action = { type: 'remove', code: 'USD', confirmed: true } as const;
+  assert.equal(await controller.commit(action, captured), false);
+  assert.equal(controller.getSnapshot().preferences, captured);
+  assert.equal(controller.getSnapshot().hasSaveError, true);
+  fail = false;
+  assert.equal(await controller.commit(action, captured), true);
+  const next = controller.getSnapshot().preferences;
+  assert.deepEqual(next.subCodes, ['EUR']);
+  assert.equal(next.subDisplay.USD, undefined);
+  assert.equal(next.subDisplay.EUR?.decimalDigits, 3);
+  assert.deepEqual(next.mainDisplay, captured.mainDisplay);
+  assert.equal(next.mainCode, captured.mainCode);
+  assert.ok(getAvailableSubCurrencies(next).some(item => item.code === 'USD'));
+  assert.equal(await controller.commit(action, captured), false);
+  assert.equal(await controller.commit(action, next), false);
+  assert.equal(writes, 1);
+  const restarted = createCurrencyController({ read: async () => raw, write: async () => {} });
+  await restarted.hydrate();
+  assert.deepEqual(restarted.getSnapshot().preferences, next);
+});

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 const read = (path) => readFileSync(path, 'utf8');
-test('only saved Sub rows render the controlled swipe action; no direct deletion from gesture', () => {
+test('only saved Sub rows opt into direct full-swipe completion; shared UI never persists', () => {
   const screen = read('src/features/currency/sub-currency-screen.tsx');
   const main = read('src/features/currency/main-currency-screen.tsx');
   const detail = read('src/features/currency/currency-detail-screen.tsx');
@@ -11,6 +11,8 @@ test('only saved Sub rows render the controlled swipe action; no direct deletion
   const currencyRow = read('src/shared/ui/selection-row.tsx');
   assert.match(screen, /subCurrencies\.map\([\s\S]*?<SwipeDeleteRow key=\{code\}/);
   assert.doesNotMatch(main + detail, /SwipeDeleteRow/);
+  assert.match(screen, /completeActionOnRelease actionPending=\{actionPending\}/);
+  assert.doesNotMatch(read('src/features/accounts/account-groups-screen.tsx'), /completeActionOnRelease|actionPending/);
   assert.match(hook, /state\.onRevealEnd\(result\)/);
   assert.doesNotMatch(hook, /onDelete|commit\(|removeCurrency/);
   assert.match(row, /onPress=\{onDelete\}/);
@@ -18,13 +20,15 @@ test('only saved Sub rows render the controlled swipe action; no direct deletion
   assert.match(row, /colors\.destructive/);
   assert.match(currencyRow, /accessibilityActions=\{onDelete && !disabled/);
 });
-test('list and detail share validated removal and only detail navigates back after successful save', () => {
+test('list removes directly after explicit action; detail retains confirmation and only detail navigates back', () => {
   const controller = read('src/features/currency/use-currency-settings.ts');
   const list = read('src/features/currency/use-sub-currency.ts');
   assert.match(list, /view\.requestRemove\(item\.code, true\)/);
   assert.match(controller, /requestRemove\(detailCode\)/);
-  assert.match(controller, /savedSubCode\(selected, preferences\)/);
-  assert.match(controller, /kind: 'confirm-remove', code: target, expected: preferences/);
+  assert.match(controller, /savedSubCode\(selected, expected\)/);
+  assert.match(controller, /state\.getSnapshot\(\)\.preferences !== expected/);
+  assert.match(controller, /if \(mode === 'sub'\) \{\s*setRemovingCode\(target\);[\s\S]*?save\(\{ type: 'remove', code: target, confirmed: true \}, expected\)[\s\S]*?return true;\s*\}\s*setActiveSheet\(\{ kind: 'confirm-remove'/);
+  assert.match(controller, /kind: 'confirm-remove', code: target, expected/);
   assert.match(controller, /type: 'remove', code: selected, confirmed: true/);
   assert.match(controller, /action\.type === 'remove' && mode === 'detail'/);
 });
@@ -91,7 +95,7 @@ test('progressive Delete appearance is driven by the shared reveal stops and the
   assert.match(row, /width: revealWidth/);
 });
 
-test('long swipe stretches across measured card width and settles to the round state or guarded confirmation', () => {
+test('long swipe stretches across measured card width and settles to round or completes guarded action', () => {
   const row = read('src/shared/ui/swipe-delete-row.tsx');
   const hook = read('src/shared/ui/use-swipe-reveal.ts');
   const policy = read('src/shared/ui/swipe-reveal.ts');
@@ -103,14 +107,25 @@ test('long swipe stretches across measured card width and settles to the round s
   assert.match(hook, /swipeRevealOffset\(start\.current, dx, state\.rtl, measuredWidth\.current\)/);
   assert.match(hook, /const toValue = reveal \? swipeRoundWidth\(measuredWidth\.current\) : 0/);
   assert.match(policy, /actionThresholdFraction: 0\.6/);
-  assert.match(policy, /offset > rowWidth \* SWIPE_REVEAL\.actionThresholdFraction/);
-  assert.match(hook, /if \(isSwipeActionArmed\(currentOffset\.current, measuredWidth\.current\)\) state\.onActionThreshold\(\)/);
-  assert.match(hook, /resolveSwipeRelease\(distance, measuredWidth\.current\)/);
+  assert.match(policy, /directActionThresholdFraction: 0\.7/);
+  assert.match(policy, /offset > rowWidth \* thresholdFraction/);
+  assert.match(hook, /completeActionOnRelease \? SWIPE_REVEAL\.directActionThresholdFraction : SWIPE_REVEAL\.actionThresholdFraction/);
+  assert.match(hook, /if \(isSwipeActionArmed\(currentOffset\.current, measuredWidth\.current, state\.thresholdFraction\)\) state\.onActionThreshold\(\)/);
+  assert.match(hook, /resolveSwipeRelease\(distance, measuredWidth\.current, state\.thresholdFraction\)/);
   assert.match(hook, /settle\(accepted && result === 'revealed'\)/);
   assert.match(hook, /outputRange: geometry\.pillRange/);
   assert.match(list, /onActionThreshold: \(\) => \{ if \(!swipeDisabled\) swipe\.arm\(item\.code\); \}/);
   assert.match(list, /const accepted = swipe\.finish\(item\.code, release\)/);
-  assert.match(list, /if \(accepted && release === 'action'\) view\.requestRemove\(item\.code, false\)/);
+  assert.match(list, /if \(!accepted\) return false/);
+  assert.match(list, /gestureOrigin\.current = \{ code: item\.code, expected: preferences \}/);
+  assert.match(list, /if \(release === 'action'\) return origin\?\.code === item\.code && view\.requestRemove\(item\.code, false, origin\.expected\)/);
+  assert.match(hook, /if \(result === 'action' && state\.completeActionOnRelease\) \{\s*state\.onActionThreshold\(\);\s*completeAction\(\);\s*return;/);
+  assert.match(hook, /const toValue = measuredWidth\.current/);
+  assert.match(hook, /else if \(!state\.onRevealEnd\('action'\)\)/);
+  assert.match(hook, /if \(!finished \|\| state\.disabled \|\| measuredWidth\.current === 0\)/);
+  assert.match(hook, /if \(actionPending && rowWidth > 0\)[\s\S]*?offset\.setValue\(rowWidth\)/);
+  assert.match(list, /actionPending: view\.removingCode === item\.code/);
+  assert.match(screen, /\{removeError && <CurrencyMessage message=\{removeError\} \/>\}/);
   assert.doesNotMatch(hook + row + list, /confirmed: true|removeCurrency\(|expo-haptics|Vibration\.vibrate/);
 });
 
