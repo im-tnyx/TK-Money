@@ -1,8 +1,8 @@
 # Finance domain foundation
 
-**Status: PROPOSED — owner contract approval required. Not implemented.**
+**Status: PARTIALLY APPROVED — FD-01/02 only, A2 Money candidate implemented; FD-03–FD-10 remain proposed. No financial posting or persistence implemented.**
 
-Canonical [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9), milestone direction v0.2.0, Core ledger. Baseline main `0d8052f5e7d133af1ffa0c32f56a2cefd9e9d7ab`. Design preparation is authorized; the new decisions FD-01 through FD-10 below are recommendations, not adopted finance policy. Do not enable financial Save, implement a database, or post records from this document before the corresponding approval and implementation.
+Canonical [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9), milestone direction v0.2.0, Core ledger. Baseline main `0d8052f5e7d133af1ffa0c32f56a2cefd9e9d7ab`. A1 design preparation was authorized. The owner's subsequent Go is interpreted as bounded approval of FD-01/02 and A2 only ([scope evidence](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7488241228)). All other decisions and any product-specific financial limits remain pending. Do not enable financial Save, implement a database, or post records before the corresponding approval and implementation.
 
 ## 1. Source of truth and scope
 
@@ -13,12 +13,12 @@ Canonical [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9), milestone di
 
 ## 2. Decision register
 
-Each row needs explicit owner approval or recorded revision before implementing the affected rule. Approval of this document's preparation is not approval of these rows.
+Each row needs explicit owner approval or recorded revision before implementing the affected rule. FD-01/02 are approved for A2 under the linked scope; FD-03–FD-10 remain pending. Approval of A2 is not approval of account or ledger policy.
 
 | ID | Proposed decision | Alternative / remaining question | Implementation gate |
 | --- | --- | --- | --- |
-| FD-01 | Initial posting currencies INR, USD, EUR, GBP, each exponent 2; one domain-owned code/precision source; display is a projection, not policy. | Extend catalog or restrict initial posting currencies; confirm migration path for existing display codes. | A2 |
-| FD-02 | Signed safe-integer minor units; exact decimal parsing; reject excess precision rather than round user-entered amounts; exact checked sums. | Choose any narrower amount/balance cap and future rounding modes explicitly. | A2 |
+| FD-01 (A2 approved) | Initial posting currencies INR, USD, EUR, GBP, each exponent 2; one domain-owned code/precision source; display is a projection, not policy. | Four codes adopted for initial domain only; existing display codes match, no preference migration. Any extension or display projection requires later review. | A2 |
+| FD-02 (A2 approved) | Signed safe-integer minor units; exact decimal parsing; reject excess precision rather than round user-entered amounts; exact checked sums. | No narrower business cap adopted in A2; approve one if needed before posting. Future rounding modes remain pending. | A2 |
 | FD-03 | One account type and immutable posting currency; asset/liability classification derived from type; signed net-position convention. | Confirm liability sign, overdraw/credit balances, name length/duplicates, count caps and Default Cash. | A3/A5 |
 | FD-04 | Separate immutable event header and signed ledger entries; explicit local civil effective date and UTC recorded time; no full general-ledger chart of accounts in v1. | Decide timezone/date defaults, future/backdated dates and stable ordering. | A4 |
 | FD-05 | Account creation + nonzero opening event committed atomically; zero opening creates no monetary entry; opening never counts as income/expense. | Decide negative opening/overdraft, opening date, card/loan/investment semantics. | A5/#10 |
@@ -32,16 +32,16 @@ Where an open decision affects correctness, fail closed or defer the correspondi
 
 ## 3. Proposed money contract
 
-Illustrative types, not exported code:
+A2 implements these types in `src/domain/money/` (`currency.ts`, `money.ts`, `parser.ts`, `arithmetic.ts`). Public construction and arithmetic validate inputs; `Money` values are frozen at runtime. The registry is the financial posting authority; the unchanged shared display catalog is presentation-only. Domain values use signed safe-integer numbers; `bigint` is used only for exact intermediate arithmetic and is not a persisted/public money representation.
 
 ```ts
 type PostingCurrency = 'INR' | 'USD' | 'EUR' | 'GBP';
 type Money = Readonly<{ currency: PostingCurrency; minorUnits: number }>;
 ```
 
-- Distinguish validated signed money/deltas from strictly positive user transaction amounts. Do not represent expense direction twice (negative entered amount plus expense flag). Normalize negative zero to zero or reject it at admission; no NaN, Infinity, fractional integer, unsafe integer or unsupported code. A branded/validated boundary may be useful, but choose the minimal implementation that prevents unvalidated persisted money.
-- Exact parser consumes canonical decimal text, not a floating-point conversion of a formatted amount. For exponent 2, "1250.75" -> 125075; "0.10" -> 10; "1" -> 100. Proposed strict grammar: ASCII digits, optional leading minus only for explicitly signed contexts, optional decimal with 1–2 fractional digits; reject blank, separators, scientific notation, ambiguous locale input, excess fractional digits and malformed text. UI may normalize an explicitly supported locale before this parser; no ambiguous guessing. Do not use parseFloat or display formatting as validation.
-- Arithmetic checks input and output ranges, matching currencies, safe integer conversion and cumulative sums. Use exact intermediate arithmetic (checked integer operations or a verified exact wider intermediate) so input order cannot hide overflow or introduce drift; reject an unrepresentable result rather than clamp. If a smaller business limit is approved, enforce it at domain and storage boundaries. No automatic FX conversion. Display settings for position, grouping and decimal points must never change stored amount or precision.
+- Distinguish validated signed money/deltas from strictly positive user transaction amounts. Do not represent expense direction twice (negative entered amount plus expense flag). Normalize admitted negative zero to zero; no NaN, Infinity, fractional integer, unsafe integer or unsupported code. A2 validates at construction and arithmetic boundaries; future application/storage admission must revalidate any decoded value and enforce positive transaction amounts separately.
+- Exact parser consumes canonical decimal text, not a floating-point conversion of a formatted amount. For exponent 2, "1250.75" -> 125075; "0.10" -> 10; "1" -> 100. Approved A2 strict grammar: ASCII digits, optional leading minus only for explicitly signed contexts, optional decimal with 1–2 fractional digits; reject blank, whitespace, separators, scientific notation, plus signs, ambiguous locale input, excess fractional digits and malformed text. Leading zeros are accepted; negative text is rejected unless an explicit signed context allows it. Parsing zero does not authorize a zero monetary entry. UI may normalize an explicitly supported locale before this parser; no ambiguous guessing. Do not use parseFloat or display formatting as validation.
+- Arithmetic checks input and output ranges, matching currencies, safe integer conversion and cumulative sums. Use exact `bigint` intermediates and convert back only after range validation; cumulative sums check the final exact total, so permutation of inputs cannot change the result or range rejection. Every operand must already be representable. Reject an unrepresentable result rather than clamp. If a smaller business limit is approved, enforce it at domain and storage boundaries. No automatic FX conversion. Display settings for position, grouping and decimal points must never change stored amount or precision.
 - Keep one financial currency definition owner in `src/domain/money/`; existing shared catalog remains display-only until a reviewed projection/compatibility migration is needed. No duplicated authoritative tables or domain import from feature/UI/provider. Currency preference changes/removal do not reinterpret any persisted account or entry; report buckets by stored currency.
 - Direct money entry requires no rounding. Any future division, conversion, interest or amortization requires explicit exact representation, rounding mode and point, with approved fixtures. Never route historical FX through the display reference service. Retain the owner-approved future FX direction in [Currency Preferences](CURRENCY-PREFERENCES.md#future-transaction-fx-policy-owner-approved-direction-not-implemented); no financial quote retrieval or posting in A1–A7.
 
@@ -75,9 +75,9 @@ Use a minimal personal-finance event journal; do not introduce unapproved accoun
 | Reversal | Exact negation of each original entry, with original-event reference | Negate original contribution in its own class, not a new opposite income/expense |
 | Adjustment | Only an explicitly approved correction class | Classification and report behavior pending FD-07 |
 
-Entry/event identity unique. Reject incomplete events, invalid dates, missing account refs, account-currency mismatches and zero monetary entries. Validate the whole event, not isolated rows. A financial event must not partially post. Reversal cannot reverse itself, target a missing event or silently duplicate a reversal; proposed one full reversal per original, enforced atomically in storage. Reversal of a transfer reverses both sides. Correction replacement needs a new identity and its reversal plus replacement committed together; original remains readable. Date/reporting policy needs approval before posting, including whether reversal belongs in original or current reporting period. Do not mutate timestamps, original event kind or monetary fields to correct errors.
+Entry/event identity unique. Reject incomplete events, invalid dates, missing account refs, account-currency mismatches and zero monetary entries. Validate the whole event, not isolated rows. A financial event must not partially post. Reversal cannot reverse itself, target a missing event or silently duplicate a reversal; proposed one full reversal per original, enforced atomically in storage. Reversal of a transfer reverses both sides. Correction replacement needs a new identity and its reversal plus replacement committed together; original remains readable. **Pending FD-07 design gate:** define allowed original event kinds (including opening), whether reversal-of-reversal is prohibited, replacement lineage/root identity, re-correction of replacements, and how archived-account exceptions interact with atomic correction. Until approved, do not implement those operations or infer reporting treatment. Date/reporting policy needs approval before posting, including whether reversal belongs in original or current reporting period. Do not mutate timestamps, original event kind or monetary fields to correct errors.
 
-Proposed effective date is validated Gregorian YYYY-MM-DD civil date (including leap-year validity), separate from creation UTC timestamp. Application supplies clock/IDs; pure functions receive them as inputs. Do not derive local financial dates by slicing UTC ISO strings. Ordering must be deterministic for equal dates/timestamps, but posting order is not a substitute for an effective date. Approve backdated/future date behavior separately.
+Proposed effective date is validated Gregorian YYYY-MM-DD civil date (including leap-year validity), separate from creation UTC timestamp. Application supplies clock/IDs; pure functions receive them as inputs. Do not derive local financial dates by slicing UTC ISO strings. Ordering must be deterministic for equal dates/timestamps, but posting order is not a substitute for an effective date. **Pending FD-04/06/07 design gate:** specify permitted future/backdated entries, calendar/timezone source, deterministic tie-breaker, and whether balance means all committed entries, effective-date-as-of entries, or a posting-order view. Define as-of balances, reporting periods and overdraft checks for backdated events (including whether later historical balances are revalidated) before affected posting rules. No default date policy adopted by A2.
 
 ## 6. Derived balances and transfers
 
@@ -93,7 +93,7 @@ Synthetic INR example (major units for readability, all calculations in minor un
 | Transfer A to B | -3,000 | +3,000 | 0 | 0 |
 | Totals | 10,000 | 3,000 | 5,000 | 2,000 |
 
-A transfer changes per-account balances, not the combined same-currency net position. Validate distinct accounts, active/eligible state, matching posting currency, positive magnitude, exact opposite deltas, valid IDs, and safe resulting balances. Whether available balance is sufficient is an explicit FD-06 rule; never silently allow or disallow overdraft based on display. On duplicate operation key with identical canonical payload, return the original committed result; conflicting payload rejects without writing. Cross-currency transfers and converted posting remain unsupported. Card repayment is a potential same-currency transfer under the proposed signs, not automatically an expense; special-account admission remains pending. No automatic EMI or recurring posting.
+A transfer changes per-account balances, not the combined same-currency net position. Validate distinct accounts, active/eligible state, matching posting currency, positive magnitude, exact opposite deltas, valid IDs, and safe resulting balances. Whether available balance is sufficient is an explicit FD-06 rule; never silently allow or disallow overdraft based on display. On duplicate operation key with identical canonical payload, return the original committed result; conflicting payload rejects without writing. **Pending FD-08 design gate:** define durable operation-key namespace and lifetime, versioned canonical command fields, stable semantic values vs generated event/entry IDs and recorded timestamps, and replay ordering (duplicate detection and original committed result before mutable lifecycle/balance validation). Require atomic uniqueness and comparison inside the write transaction. No retry identity or payload scheme adopted by A2. Cross-currency transfers and converted posting remain unsupported. Card repayment is a potential same-currency transfer under the proposed signs, not automatically an expense; special-account admission remains pending. No automatic EMI or recurring posting.
 
 ## 7. Application and persistence boundaries
 
@@ -114,7 +114,7 @@ SQLite under `src/data/sqlite/` is planned, not installed. Exact Expo SDK compat
 | Slice | Deliverable | Gate |
 | --- | --- | --- |
 | A1 | Proposed contract and decision register (this document) | Owner review and applicable approvals |
-| A2 | Pure money registry, exact parser and checked arithmetic | FD-01/02 |
+| A2 | Pure money registry, exact parser and checked arithmetic (implemented candidate; review/CI pending) | FD-01/02 approved |
 | A3 | Account identity/type and validation | FD-03/09, dependent metadata decisions |
 | A4 | Event/entry types and validation | FD-04/08 |
 | A5 | Opening and exact derived balances | FD-03/05 |
@@ -124,7 +124,7 @@ SQLite under `src/data/sqlite/` is planned, not installed. Exact Expo SDK compat
 | B (#8) | Typed SQLite adapter, migrations and atomic persistence | Domain contract and FD-10 |
 | C (#10) | Account management UI wiring, first approved account types, then special types | Actual repository/device acceptance and applicable FD decisions |
 
-Proposed deterministic fixtures (to implement after decisions, not tests already run):
+Deterministic fixtures: the A2 money cases are implemented in `tests/domain/money.test.ts` and tested in an isolated local environment; account/ledger/transfer/reversal cases remain proposed, not executed.
 
 | Case | Expected |
 | --- | --- |
@@ -145,8 +145,8 @@ Proposed deterministic fixtures (to implement after decisions, not tests already
 | Invalid leap day / same-day ordering | Deterministic validation and order |
 | Display currency/decimal preference change | No stored monetary mutation |
 
-A2–A8 must run pure Node TypeScript tests. Current repository `test:theme` and `preview:test` scripts cover their existing globs only; adding `tests/domain/` requires an explicitly executed domain test command and durable CI integration under separately approved workflow scope if needed. Do not claim unexecuted new tests passed from existing green CI. Maintain dumb-screen and import-boundary tests. #8 must prove fresh DB, migration upgrade, foreign-key enforcement, duplicate retries, failed second-side rollback, interrupted write recovery, persistence on restart and actual Android/iOS adapter behavior. #10 adds UI validation, Save single-flight and retry, no phantom balances and device acceptance. No new native verification claimed by this proposed contract.
+A2–A8 must run pure Node TypeScript tests. A2 adds `npm run test:domain` (`tsx --test tests/domain/*.test.ts`). Existing mobile CI invokes `test:theme` and `preview:test` only; the dedicated domain command is not yet integrated. Run it explicitly; durable CI integration requires separately authorized protected workflow scope before A8 merge consideration. Do not claim unexecuted new tests passed from existing green CI. Maintain dumb-screen and import-boundary tests. #8 must prove fresh DB, migration upgrade, foreign-key enforcement, duplicate retries, failed second-side rollback, interrupted write recovery, persistence on restart and actual Android/iOS adapter behavior. #10 adds UI validation, Save single-flight and retry, no phantom balances and device acceptance. No new native verification claimed by this proposed contract.
 
 ## 9. Approval and next action
 
-Review FD-01 through FD-10 and the first A2 scope. Owner may accept, modify or defer individual rows. Record approved decisions with evidence before implementing them; leave unrelated/deferred decisions open. A1 does not satisfy Issue #9's code/test acceptance. Draft PR only, no merge authorization, no changes to Issues #8/#10/#11/#12 or PR #26. See the [active task](../../.ai/tasks/2026-12-07-finance-domain-foundation.md).
+Review the A2 candidate and exact-head checks. FD-01/02 are the only adopted decisions; FD-03–FD-10 remain pending. Obtain explicit FD-03/09 decisions and A3 scope before implementing account models. Record other decisions before the affected slices. A2 does not satisfy full Issue #9 acceptance. Draft PR only, no merge authorization, no changes to Issues #8/#10/#11/#12 or PR #26. See the [active task](../../.ai/tasks/2026-12-07-finance-domain-foundation.md).
