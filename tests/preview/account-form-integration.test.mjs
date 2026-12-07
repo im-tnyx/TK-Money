@@ -373,3 +373,18 @@ test('compact currency circles, thin unselected calendar borders and title-free 
   assert.match(menu, /onAccessibilityEscape=\{onDismiss\}/);
   assert.match(menu, /onPress=\{onDismiss\}/);
 });
+
+test('payment popup uses compact shared Solid/Liquid material and retains two accessible actions', () => {
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const menu = bank.slice(bank.indexOf('export function BankPaymentModeMenu'), bank.indexOf('export function BankPaymentModes'));
+  assert.match(menu, /const glass = resolvedSurfaceStyle === 'glass'/);
+  assert.match(menu, /backgroundColor: glass \? colors\.sheetBackdropLiquid : colors\.sheetBackdropSolid/);
+  assert.match(menu, /borderColor: glass \? colors\.surfaceLiquidBorder : colors\.surfaceBorder/);
+  assert.match(menu, /<SurfaceBackground variant="popup" \/>/);
+  assert.doesNotMatch(menu, /backgroundColor: colors\.canvas/);
+  assert.match(bank, /menuCard: \{ width: '100%', maxWidth: accountFormTokens\.paymentMode\.menuCardMaxWidth[^}]*overflow: 'hidden'/);
+  assert.match(bank, /menuAction: \{ minHeight: accountFormTokens\.touchSize/);
+  assert.match(bank, /menuLabel: \{ flexShrink: 1 \}/);
+  assert.match(menu, /accessibilityLabel=\{action\.label \+ ' ' \+ name\}/);
+  assert.match(menu, /label: 'Edit'.*label: 'Delete'/);
+});

@@ -6,6 +6,7 @@ import { InputField } from '../../shared/ui/input-field';
 import { Button } from '../../shared/ui/button';
 import { MaterialSymbol, type LightMaterialSymbolName } from '../../shared/ui/material-symbol';
 import { MaterialTabIcon } from '../../shared/ui/material-tab-icon';
+import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { BANK_MODE_NAME_MAX_LENGTH, type BankModeKind } from './bank-payment-mode-draft';
 import type { useAddAccount } from './use-add-account';
 
@@ -30,18 +31,20 @@ type ModeMenuProps = NonNullable<ViewModel['paymentMenu']>;
 
 /** Screen-local popup layer, not a second native modal. Edit can open the existing editor atomically. */
 export function BankPaymentModeMenu({ name, disabled, onDismiss, onEdit, onRemove }: ModeMenuProps) {
-  const { colors, fontStyle } = useAppTheme();
+  const { colors, fontStyle, resolvedSurfaceStyle } = useAppTheme();
+  const glass = resolvedSurfaceStyle === 'glass';
   return <View style={[StyleSheet.absoluteFill, styles.menuOverlay]} accessibilityViewIsModal onAccessibilityEscape={onDismiss}>
     <Pressable accessibilityRole="button" accessibilityLabel="Dismiss payment mode actions" onPress={onDismiss}
-      style={[StyleSheet.absoluteFill, { backgroundColor: colors.sheetBackdropSolid }]} />
+      style={[StyleSheet.absoluteFill, { backgroundColor: glass ? colors.sheetBackdropLiquid : colors.sheetBackdropSolid }]} />
     <SafeAreaView pointerEvents="box-none" style={styles.menuSafeArea}>
-      <View style={[styles.menuCard, { backgroundColor: colors.canvas, borderColor: colors.surfaceBorder }]}>
+      <View style={[styles.menuCard, { borderColor: glass ? colors.surfaceLiquidBorder : colors.surfaceBorder }]}>
+        <SurfaceBackground variant="popup" />
         {([{ label: 'Edit', icon: 'edit', onPress: onEdit }, { label: 'Delete', icon: 'remove', onPress: onRemove }] as const).map(action =>
           <Pressable key={action.icon} accessibilityRole="button" accessibilityLabel={action.label + ' ' + name}
             accessibilityState={{ disabled }} disabled={disabled} onPress={action.onPress}
             style={({ pressed }) => [styles.menuAction, (pressed || disabled) && styles.muted]}>
             <ModeIcon name={action.icon} color={action.icon === 'remove' ? colors.destructive : colors.textPrimary} />
-            <Text style={[typographyTokens.body, fontStyle('400'), { color: action.icon === 'remove' ? colors.destructive : colors.textPrimary }]}>{action.label}</Text>
+            <Text style={[styles.menuLabel, typographyTokens.body, fontStyle('400'), { color: action.icon === 'remove' ? colors.destructive : colors.textPrimary }]}>{action.label}</Text>
           </Pressable>)}
       </View>
     </SafeAreaView>
@@ -115,8 +118,9 @@ const styles = StyleSheet.create({
   menuShape: { width: accountFormTokens.paymentMode.menuVisualSize, height: accountFormTokens.paymentMode.menuVisualSize, borderRadius: buttonTokens.radius, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
   menuOverlay: { justifyContent: 'center' },
   menuSafeArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: accountFormTokens.verticalPadding },
-  menuCard: { width: '100%', maxWidth: accountFormTokens.paymentMode.menuCardMaxWidth, borderRadius: surfaceShape.cornerRadius, borderWidth: StyleSheet.hairlineWidth, padding: accountFormTokens.paymentMode.menuPadding },
+  menuCard: { width: '100%', maxWidth: accountFormTokens.paymentMode.menuCardMaxWidth, borderRadius: surfaceShape.cornerRadius, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', paddingHorizontal: accountFormTokens.paymentMode.menuPadding, paddingVertical: accountFormTokens.rowGap },
   menuAction: { minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.rowGap },
+  menuLabel: { flexShrink: 1 },
   editor: { gap: accountFormTokens.paymentMode.editorGap },
   choices: { flexDirection: 'row', alignItems: 'stretch', gap: accountFormTokens.paymentMode.choiceGap },
   choiceTouch: { minHeight: accountFormTokens.touchSize, minWidth: accountFormTokens.touchSize, flexBasis: 0, flexShrink: 1, justifyContent: 'center' },

@@ -111,3 +111,11 @@ test('navigation material has a single theme-driven layer and route-local scroll
   assert.match(surface, /let backgroundColor: string = colors\.surface/);
   assert.match(surface, /Platform\.OS === 'ios' \|\| contentTarget !== null/);
 });
+
+test('screen-local popup samples only the existing focused scene and uses a readable fallback', () => {
+  const surface = read('src/shared/ui/surface-background.tsx');
+  assert.match(surface, /const contentTarget = \(variant === 'bar' && borderEdge\) \|\| variant === 'popup' \? target : null/);
+  assert.match(surface, /nativeBlur && \(variant === 'card' \|\| variant === 'popup'\)\) backgroundColor = colors\.surfaceGlassCard/);
+  assert.match(surface, /\(variant === 'sheet' \|\| variant === 'popup'\) && !nativeBlur\) backgroundColor = colors\.surfaceLiquidSheet/);
+  assert.match(surface, /let backgroundColor: string = colors\.surface/);
+});

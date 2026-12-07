@@ -6,7 +6,7 @@ import { useAppTheme } from '../theme/theme-provider';
 import { useBackdropTarget } from './backdrop-target';
 
 type SurfaceBackgroundProps = {
-  variant?: 'bar' | 'card' | 'sheet' | 'toolbar';
+  variant?: 'bar' | 'card' | 'sheet' | 'toolbar' | 'popup';
   borderEdge?: 'top' | 'bottom';
 };
 
@@ -14,19 +14,19 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
   const { colors, isDark, resolvedSurfaceStyle, glassEffect } = useAppTheme();
   const glass = resolvedSurfaceStyle === 'glass';
   const { target } = useBackdropTarget();
-  const contentTarget = variant === 'bar' && borderEdge ? target : null;
-  // Android needs real scene content to blur. Local cards and modal sheets
-  // use a translucent material instead of blurring an opaque synthetic canvas.
+  const contentTarget = (variant === 'bar' && borderEdge) || variant === 'popup' ? target : null;
+  // Android bars and screen-local popups can sample the focused real scene.
+  // Other local cards and modal sheets use translucent material without a target.
   const nativeBlur = glass && variant !== 'toolbar' && glassEffect === 'native'
     && (Platform.OS === 'ios' || contentTarget !== null);
   const card = variant === 'card';
   let backgroundColor: string = colors.surface;
   if (glass) {
     backgroundColor = nativeBlur ? colors.surfaceGlass : colors.surfaceGlassFallback;
-    if (nativeBlur && variant === 'card') backgroundColor = colors.surfaceGlassCard;
+    if (nativeBlur && (variant === 'card' || variant === 'popup')) backgroundColor = colors.surfaceGlassCard;
     // Toolbar actions sit over the bar's already-resolved material, not a second blur.
     if (variant === 'toolbar') backgroundColor = colors.surfaceGlassCard;
-    if (variant === 'sheet' && !nativeBlur) backgroundColor = colors.surfaceLiquidSheet;
+    if ((variant === 'sheet' || variant === 'popup') && !nativeBlur) backgroundColor = colors.surfaceLiquidSheet;
   }
 
   return (
