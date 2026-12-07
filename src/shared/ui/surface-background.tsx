@@ -14,8 +14,9 @@ type SurfaceBackgroundProps = {
 export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackgroundProps) {
   const { colors, isDark, resolvedSurfaceStyle, glassEffect } = useAppTheme();
   const { target } = useBackdropTarget();
-  // Only native in-window bars and popups can sample the registered Android scene.
-  const contentTarget = (variant === 'bar' && borderEdge) || variant === 'popup' ? target : null;
+  // Only native in-window bars sample the registered Android scene.
+  // Popup and sheet intentionally share the accepted overlay material profile.
+  const contentTarget = variant === 'bar' && borderEdge ? target : null;
   const material = resolveSurfaceMaterial(variant, resolvedSurfaceStyle, glassEffect, Platform.OS, contentTarget?.current != null);
   const card = variant === 'card';
   const backgroundColor = colors[material.fillRole];

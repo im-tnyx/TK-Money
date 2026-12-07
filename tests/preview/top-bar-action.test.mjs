@@ -112,11 +112,16 @@ test('navigation material has a single theme-driven layer and route-local scroll
   assert.match(surface, /material\.nativeBlur &&/);
 });
 
-test('screen-local popup samples the focused scene and shares the sheet material policy', () => {
+test('popup uses the same overlay profile as the sheet; only bars sample the focused Android scene', () => {
   const surface = read('src/shared/ui/surface-background.tsx');
   const popup = read('src/shared/ui/popup-menu.tsx');
   const sheet = read('src/shared/ui/bottom-sheet.tsx');
-  assert.match(surface, /const contentTarget = \(variant === 'bar' && borderEdge\) \|\| variant === 'popup' \? target : null/);
+  const material = read('src/shared/theme/surface-material.ts');
+  assert.match(surface, /const contentTarget = variant === 'bar' && borderEdge \? target : null/);
+  assert.match(material, /const profile = variant === 'popup' \? 'sheet' : variant/);
+  assert.match(material, /platform === 'android' && hasContentTarget && profile === 'bar'/);
+  assert.match(popup, /<SurfaceBackground variant="popup" \/>/);
+  assert.match(sheet, /<SurfaceBackground variant="sheet" \/>/);
   for (const shell of [popup, sheet]) {
     assert.match(shell, /resolveSurfaceChrome\(resolvedSurfaceStyle\)/);
     assert.match(shell, /backgroundColor: colors\[backdropRole\]/);

@@ -12,17 +12,20 @@ export function resolveSurfaceChrome(style: SurfaceStyle) {
   } as const;
 }
 
-/** Native Liquid must not be masked by the stronger translucent fallback tint.
- * Sheet and popup share exactly the same material branch at equal capabilities.
+/** Popup geometry is independent, but its material is the approved sheet profile.
+ * Both overlays must resolve identically on the same platform, regardless of a
+ * registered Android scene target. Keep native scene sampling for bars only.
+ * Native Liquid must not be masked by the stronger translucent fallback tint.
  */
 export function resolveSurfaceMaterial(variant: SurfaceVariant, style: SurfaceStyle, effect: GlassEffect, platform: string, hasContentTarget: boolean) {
+  const profile = variant === 'popup' ? 'sheet' : variant;
   const chrome = resolveSurfaceChrome(effect === 'disabled' ? 'solid' : style);
-  const nativeBlur = chrome.glass && variant !== 'toolbar' && effect === 'native'
-    && (platform === 'ios' || (platform === 'android' && hasContentTarget && (variant === 'bar' || variant === 'popup')));
+  const nativeBlur = chrome.glass && profile !== 'toolbar' && effect === 'native'
+    && (platform === 'ios' || (platform === 'android' && hasContentTarget && profile === 'bar'));
   const fillRole = !chrome.glass ? 'surface'
-    : variant === 'toolbar' || (nativeBlur && variant === 'card') ? 'surfaceGlassCard'
+    : profile === 'toolbar' || (nativeBlur && profile === 'card') ? 'surfaceGlassCard'
     : nativeBlur ? 'surfaceGlass'
-    : variant === 'sheet' || variant === 'popup' ? 'surfaceLiquidSheet'
+    : profile === 'sheet' ? 'surfaceLiquidSheet'
     : 'surfaceGlassFallback';
   return { ...chrome, nativeBlur, fillRole } as const;
 }
