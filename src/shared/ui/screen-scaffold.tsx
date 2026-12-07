@@ -41,6 +41,7 @@ function EditorViewport({ children, scrollEnabled, keyboardEnabled, reduceMotion
   const keyboard = useEditorKeyboard({
     enabled: keyboardEnabled && scrollEnabled, reduceMotion,
     topClearance, bottomClearance: accountFormTokens.verticalPadding,
+    bottomSafeArea: insets.bottom,
   });
   return <SafeAreaView edges={['left', 'right']} style={styles.screen}>
     <View ref={keyboard.hostRef} collapsable={false} onLayout={keyboard.onHostLayout}

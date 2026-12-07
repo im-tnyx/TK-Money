@@ -23,6 +23,25 @@ export function resolveEditorKeyboardTop(platform: string, screen: { width: numb
   return frame.screenY;
 }
 
+/** Android RN 0.88 reports IME height minus the system navigation bar.
+ * Derive a second keyboard boundary in the same coordinates as the closed
+ * editor host; prefer the earlier edge when the reported top is too low.
+ * Keep native resize accounting separate from this boundary normalization. */
+export function resolveAndroidEditorKeyboardTop(reportedTop: number, keyboardHeight: number, closedHostBottom: number, bottomSafeArea: number): number {
+  if (![reportedTop, keyboardHeight, closedHostBottom, bottomSafeArea].every(Number.isFinite) ||
+      reportedTop <= 0 || keyboardHeight <= 0 || closedHostBottom <= 0 || bottomSafeArea < 0) return reportedTop;
+  const topFromHeight = closedHostBottom - bottomSafeArea - keyboardHeight;
+  return topFromHeight > 0 ? Math.min(reportedTop, topFromHeight) : reportedTop;
+}
+
+/** While native layout events settle, the measured host bounds the usable
+ * scroll height. Never reveal a field against an older, larger viewport. */
+export function resolveAndroidEditorViewportHeight(layoutHeight: number, hostHeight: number, appliedInset: number): number {
+  if (![layoutHeight, hostHeight, appliedInset].every(Number.isFinite) ||
+      layoutHeight <= 0 || hostHeight <= 0 || appliedInset < 0) return 0;
+  return Math.max(0, Math.min(layoutHeight, hostHeight - appliedInset));
+}
+
 /** null means the ordinary safe-area inset owns the bottom; zero means a
  * docked keyboard is open but native resize already removed its overlap. */
 export function resolveEditorKeyboardInset(hostTop: number, hostHeight: number, keyboardTop: number | null): number | null {

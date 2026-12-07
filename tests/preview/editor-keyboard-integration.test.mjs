@@ -20,7 +20,8 @@ test('focus reveal measures the real host and current input after keyboard and l
   const hook = read('src/shared/ui/use-editor-keyboard.ts');
   const input = read('src/shared/ui/input-field.tsx');
   assert.match(hook, /host\.measureInWindow/);
-  assert.match(hook, /resolveEditorKeyboardInset\(y, height, ownsFocus\(\) \? keyboardTop\.current : null\)/);
+  assert.match(hook, /let keyboardTop = ownsFocus\(\) \? reportedTop : null/);
+  assert.match(hook, /resolveEditorKeyboardInset\(y, height, keyboardTop\)/);
   assert.match(hook, /input\.measureLayout\(content,/);
   assert.match(hook, /resolveFocusedScrollOffset\(\{/);
   assert.match(hook, /scroll\.scrollTo\(\{ y: target, animated: !reduceMotion \}\)/);
@@ -47,4 +48,22 @@ test('editor keyboard tracking is suspended while a sheet or popup owns interact
   assert.match(scaffold, /enabled: keyboardEnabled && scrollEnabled/);
   assert.match(scaffold, /<\/View>\s*\{overlay\}/);
   assert.doesNotMatch(sheet, /EditorInputFocusContext|useEditorKeyboard/);
+});
+
+test('Android normalizes the keyboard boundary before the shared 16dp focus reveal and uses native ref handles', () => {
+  const hook = read('src/shared/ui/use-editor-keyboard.ts');
+  const focus = read('src/shared/ui/editor-input-focus.ts');
+  const field = read('src/shared/ui/input-field.tsx');
+  const scaffold = read('src/shared/ui/screen-scaffold.tsx');
+  assert.match(hook, /if \(Platform\.OS === 'android'\) \{/);
+  assert.match(hook, /!frame && !ownsFocus\(\) && !Keyboard\.metrics\(\)/);
+  assert.match(hook, /resolveAndroidEditorKeyboardTop\(\s*keyboardTop, frame\.height, baseline\?\.bottom \?\? screen\.height,\s*baseline\?\.bottomSafeArea \?\? config\.current\.bottomSafeArea/);
+  assert.match(hook, /baseline\.screenWidth !== screen\.width \|\| baseline\.screenHeight !== screen\.height/);
+  assert.match(hook, /resolveAndroidEditorViewportHeight\(viewportHeight\.current, height, nextInset \?\? bottomSafeArea\)/);
+  assert.match(scaffold, /bottomClearance: accountFormTokens\.verticalPadding,\s*bottomSafeArea: insets\.bottom/);
+  assert.match(focus, /EditorInputHandle = ComponentRef<typeof TextInput>/);
+  assert.match(field, /useRef<EditorInputHandle \| null>\(null\)/);
+  assert.match(hook, /useRef<ComponentRef<typeof View>>\(null\)/);
+  assert.match(hook, /useRef<ComponentRef<typeof ScrollView>>\(null\)/);
+  assert.match(hook, /Keyboard\.metrics\(\) \?\? undefined/);
 });

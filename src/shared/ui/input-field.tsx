@@ -3,7 +3,7 @@ import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
 
 import { useAppTheme } from '../theme/theme-provider';
 import { inputTokens, typographyTokens } from '../theme/tokens';
-import { EditorInputFocusContext } from './editor-input-focus';
+import { EditorInputFocusContext, type EditorInputHandle } from './editor-input-focus';
 
 export type InputFieldVariant = 'plain' | 'outline';
 export type InputFieldTextRole = 'body' | 'amount' | 'display-name' | 'display-amount';
@@ -30,8 +30,8 @@ export function InputField({
   const { colors, fontStyle, financialFontStyle } = useAppTheme();
   const numeric = textRole === 'amount' || textRole === 'display-amount';
   const editor = useContext(EditorInputFocusContext);
-  const nativeInput = useRef<TextInput | null>(null);
-  const attachInput = useCallback((input: TextInput | null) => {
+  const nativeInput = useRef<EditorInputHandle | null>(null);
+  const attachInput = useCallback((input: EditorInputHandle | null) => {
     const previous = nativeInput.current;
     if (previous && previous !== input) editor?.blur(previous);
     nativeInput.current = input;

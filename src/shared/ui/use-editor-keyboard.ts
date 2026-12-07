@@ -1,28 +1,34 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { Dimensions, Keyboard, Platform, type KeyboardEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView, type TextInput, type View, type LayoutChangeEvent } from 'react-native';
+import { Dimensions, Keyboard, Platform, type KeyboardEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView, type View, type LayoutChangeEvent } from 'react-native';
 
-import { resolveEditorKeyboardInset, resolveEditorKeyboardTop, resolveFocusedScrollOffset } from './keyboard-viewport-policy';
+import type { EditorInputHandle } from './editor-input-focus';
+import { resolveAndroidEditorKeyboardTop, resolveAndroidEditorViewportHeight, resolveEditorKeyboardInset, resolveEditorKeyboardTop, resolveFocusedScrollOffset } from './keyboard-viewport-policy';
 
 type EditorKeyboardOptions = {
   enabled: boolean;
   reduceMotion: boolean;
   topClearance: number;
   bottomClearance: number;
+  bottomSafeArea: number;
 };
 
-function keyboardTopFor(frame?: KeyboardEvent['endCoordinates']) {
-  return resolveEditorKeyboardTop(Platform.OS, Dimensions.get('screen'), frame);
-}
+type AndroidViewportBaseline = {
+  bottom: number;
+  bottomSafeArea: number;
+  screenWidth: number;
+  screenHeight: number;
+};
 
 /** Route-local keyboard viewport and focus reveal. The outer host is measured
  * independently of its own inset; only residual overlap is removed. */
 export function useEditorKeyboard(options: EditorKeyboardOptions) {
-  const hostRef = useRef<View>(null);
-  const contentRef = useRef<View>(null);
-  const scrollRef = useRef<ScrollView>(null);
-  const focused = useRef<TextInput | null>(null);
-  const keyboardTop = useRef<number | null>(null);
+  const hostRef = useRef<ComponentRef<typeof View>>(null);
+  const contentRef = useRef<ComponentRef<typeof View>>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const focused = useRef<EditorInputHandle | null>(null);
+  const keyboardFrame = useRef<KeyboardEvent['endCoordinates'] | undefined>(undefined);
+  const closedAndroidViewport = useRef<AndroidViewportBaseline | null>(null);
   const active = useRef(false);
   const dragging = useRef(false);
   const pendingFrame = useRef<number | null>(null);
@@ -53,11 +59,40 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
         generation.current === request && hostRef.current === host;
       const ownsFocus = () => input !== null && focused.current === input && input.isFocused();
 
-      // Both supported edge-to-edge editor hosts and native keyboard metrics
-      // report window/screen geometry. Verify OEM coordinate behavior on device.
       host.measureInWindow((_x, y, _width, height) => {
         if (!current()) return;
-        const nextInset = resolveEditorKeyboardInset(y, height, ownsFocus() ? keyboardTop.current : null);
+        const screen = Dimensions.get('screen');
+        const frame = keyboardFrame.current;
+        const reportedTop = resolveEditorKeyboardTop(Platform.OS, screen, frame);
+        let keyboardTop = ownsFocus() ? reportedTop : null;
+
+        if (Platform.OS === 'android') {
+          let baseline = closedAndroidViewport.current;
+          if (baseline && (baseline.screenWidth !== screen.width || baseline.screenHeight !== screen.height)) {
+            baseline = null;
+            closedAndroidViewport.current = null;
+          }
+          // Capture a genuinely unfocused, keyboard-closed host. Keep the
+          // larger settled bottom during hide/resize transitions; a smaller
+          // transient measurement must not become the next IME baseline.
+          if (!frame && !ownsFocus() && !Keyboard.metrics() &&
+              Number.isFinite(y) && Number.isFinite(height) && height > 0 &&
+              (!baseline || y + height >= baseline.bottom)) {
+            baseline = {
+              bottom: y + height, bottomSafeArea: config.current.bottomSafeArea,
+              screenWidth: screen.width, screenHeight: screen.height,
+            };
+            closedAndroidViewport.current = baseline;
+          }
+          if (keyboardTop !== null && frame) {
+            keyboardTop = resolveAndroidEditorKeyboardTop(
+              keyboardTop, frame.height, baseline?.bottom ?? screen.height,
+              baseline?.bottomSafeArea ?? config.current.bottomSafeArea,
+            );
+          }
+        }
+
+        const nextInset = resolveEditorKeyboardInset(y, height, keyboardTop);
         if (nextInset !== appliedInset.current) {
           appliedInset.current = nextInset;
           setKeyboardInset(nextInset);
@@ -71,9 +106,12 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
         input.measureLayout(content, (_left, fieldTop, _fieldWidth, fieldHeight) => {
           if (!current() || !ownsFocus() || dragging.current ||
               contentRef.current !== content || scrollRef.current !== scroll) return;
-          const { topClearance, bottomClearance, reduceMotion } = config.current;
+          const { topClearance, bottomClearance, bottomSafeArea, reduceMotion } = config.current;
+          const visibleHeight = Platform.OS === 'android'
+            ? resolveAndroidEditorViewportHeight(viewportHeight.current, height, nextInset ?? bottomSafeArea)
+            : viewportHeight.current;
           const target = resolveFocusedScrollOffset({
-            offset: offset.current, viewportHeight: viewportHeight.current,
+            offset: offset.current, viewportHeight: visibleHeight,
             contentHeight: contentHeight.current, fieldTop, fieldHeight, topClearance, bottomClearance,
           });
           if (target !== null) scroll.scrollTo({ y: target, animated: !reduceMotion });
@@ -82,11 +120,11 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
     });
   }, [cancel]);
 
-  const { enabled, reduceMotion, topClearance, bottomClearance } = options;
+  const { enabled, reduceMotion, topClearance, bottomClearance, bottomSafeArea } = options;
   useLayoutEffect(() => {
-    config.current = { enabled, reduceMotion, topClearance, bottomClearance };
+    config.current = { enabled, reduceMotion, topClearance, bottomClearance, bottomSafeArea };
     schedule();
-  }, [enabled, reduceMotion, topClearance, bottomClearance, keyboardInset, schedule]);
+  }, [enabled, reduceMotion, topClearance, bottomClearance, bottomSafeArea, keyboardInset, schedule]);
 
   useFocusEffect(useCallback(() => {
     if (!enabled) return;
@@ -94,26 +132,27 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
     dragging.current = false;
     appliedInset.current = null;
     setKeyboardInset(null);
-    keyboardTop.current = keyboardTopFor(Keyboard.metrics());
+    keyboardFrame.current = Keyboard.metrics() ?? undefined;
     const update = (event: KeyboardEvent) => {
-      keyboardTop.current = keyboardTopFor(event.endCoordinates);
+      keyboardFrame.current = event.endCoordinates;
       schedule();
     };
-    const hide = () => { keyboardTop.current = null; schedule(); };
+    const hide = () => { keyboardFrame.current = undefined; schedule(); };
     const subscriptions = Platform.OS === 'ios'
       ? [Keyboard.addListener('keyboardWillShow', update), Keyboard.addListener('keyboardWillChangeFrame', update),
           Keyboard.addListener('keyboardDidShow', update), Keyboard.addListener('keyboardDidChangeFrame', update),
           Keyboard.addListener('keyboardWillHide', hide), Keyboard.addListener('keyboardDidHide', hide)]
       : [Keyboard.addListener('keyboardDidShow', update), Keyboard.addListener('keyboardDidHide', hide)];
     const dimensions = Dimensions.addEventListener('change', () => {
-      keyboardTop.current = keyboardTopFor(Keyboard.metrics());
+      keyboardFrame.current = Keyboard.metrics() ?? undefined;
       schedule();
     });
     schedule();
     return () => {
       active.current = false;
       focused.current = null;
-      keyboardTop.current = null;
+      keyboardFrame.current = undefined;
+      closedAndroidViewport.current = null;
       dragging.current = false;
       cancel();
       subscriptions.forEach(subscription => subscription.remove());
@@ -121,15 +160,15 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
     };
   }, [enabled, cancel, schedule]));
 
-  const focus = useCallback((input: TextInput) => {
+  const focus = useCallback((input: EditorInputHandle) => {
     if (!active.current || !config.current.enabled) return;
     focused.current = input;
     // Also handle switching inputs while the same keyboard stays open.
     const metrics = Keyboard.metrics();
-    if (metrics) keyboardTop.current = keyboardTopFor(metrics);
+    if (metrics) keyboardFrame.current = metrics;
     schedule();
   }, [schedule]);
-  const blur = useCallback((input: TextInput) => {
+  const blur = useCallback((input: EditorInputHandle) => {
     if (focused.current !== input) return;
     focused.current = null;
     schedule();
