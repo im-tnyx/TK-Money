@@ -19,22 +19,8 @@ export function dispatchSheetDismissal(visible: boolean, dismissDisabled: boolea
   if (!isSheetDismissBlocked(visible, dismissDisabled)) action?.();
 }
 
-/** Only a full-width, bottom-docked keyboard covers the sheet's bottom safe area. */
-export function dockedKeyboardOverlap(screen: { width: number; height: number }, frame: { screenX: number; screenY: number; width: number; height: number }): number {
-  if (frame.height <= 0 || frame.screenX > 2 || frame.width < screen.width - 2 ||
-    frame.screenY + frame.height < screen.height - 2 || frame.screenY >= screen.height) return 0;
-  return Math.max(0, Math.min(frame.height, screen.height - frame.screenY));
-}
-
-/** Android's keyboard frame is in screen coordinates; the edge-to-edge Modal
- * host starts at the top of that window. Native resizing may already remove
- * some or all of the overlap. Never apply the full IME height a second time.
- */
-export function resolveAndroidKeyboardHostOverlap(viewportBottom: number | null, keyboardTop: number | null): number {
-  if (viewportBottom === null || keyboardTop === null ||
-      !Number.isFinite(viewportBottom) || !Number.isFinite(keyboardTop)) return 0;
-  return Math.max(0, viewportBottom - Math.max(0, keyboardTop));
-}
+// Preserve the BottomSheet API while sharing the pure viewport geometry.
+export { dockedKeyboardOverlap, resolveKeyboardHostOverlap as resolveAndroidKeyboardHostOverlap } from './keyboard-viewport-policy';
 
 /** Core Android events can report duration zero; this is a short local settle,
  * not a claim of frame-by-frame native keyboard synchronization.

@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const read = (path) => readFileSync(path, 'utf8');
+
+test('every primary tab uses the shared scaffold instead of navigator or feature-local headers', () => {
+  const tabs = read('src/app/(tabs)/_layout.tsx');
+  assert.match(tabs, /screenOptions=\{\{ headerShown: false \}\}/);
+  assert.equal((tabs.match(/<BottomNavigation\b/g) ?? []).length, 1);
+  assert.doesNotMatch(tabs, /<TopBar\b|headerTransparent|header:\s*\(/);
+  const transactions = read('src/app/(tabs)/transactions.tsx');
+  const stats = read('src/app/(tabs)/stats.tsx');
+  const account = read('src/features/accounts/account-screen.tsx');
+  assert.match(transactions, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Trans\.' \}\}/);
+  assert.match(stats, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Stats' \}\}/);
+  assert.match(account, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Account', rightAction: accountAddAction\(onAdd\) \}\}/);
+  assert.doesNotMatch(transactions + stats + account, /<TopBar\b|<BlurTargetView\b|useFocusedBackdrop/);
+  assert.match(read('src/features/settings/more-screen.tsx'), /<SettingsScaffold title="More">/);
+  assert.match(read('src/features/settings/settings-scaffold.tsx'), /<ScreenScaffold profile="settings"/);
+  assert.match(read('src/features/accounts/add-account-screen.tsx'), /<ScreenScaffold profile="editor"/);
+});
+
+test('static tabs keep a real full-width themed backdrop and one safe-area owner for each surface', () => {
+  const scaffold = read('src/shared/ui/screen-scaffold.tsx');
+  assert.match(scaffold, /type TabProfile = \{ profile: 'tab' \}/);
+  assert.match(scaffold, /props\.profile === 'tab' \? \(\s*<View style=\{\[styles\.tabContent, \{ paddingTop: topBar\.height \+ insets\.top,\s*paddingBottom: glass \? bottomNavigation\.height \+ insets\.bottom : 0 \}\]\}>/);
+  assert.match(scaffold, /tabContent: \{ flex: 1, paddingHorizontal: layout\.screenHorizontalPadding \}/);
+  assert.match(scaffold, /<ScrollBackdrop ref=\{backdropRef\} style=\{styles\.screen\}>[\s\S]*?<View pointerEvents="none" style=\{\[StyleSheet\.absoluteFill, \{ backgroundColor: colors\.canvas \}\]\} \/>/);
+  assert.match(scaffold, /props\.profile === 'editor' \? content : \(\s*<SafeAreaView edges=\{\['left', 'right'\]\} style=\{styles\.screen\}>\{content\}<\/SafeAreaView>/);
+  assert.match(scaffold, /<\/ScrollBackdrop>\s*<View style=\{styles\.topBar\}><TopBar \{\.\.\.toolbar\} \/><\/View>/);
+  assert.equal((scaffold.match(/<TopBar\b/g) ?? []).length, 1);
+  assert.match(read('src/shared/ui/top-bar.tsx'), /<SafeAreaView edges=\{\['top', 'left', 'right'\]\}>/);
+  assert.match(read('src/shared/ui/backdrop-target.tsx'), /if \(nativeTarget\) setTarget\(backdropRef\)/);
+});
+
+test('tab bar keeps one material, full bottom inset and no competing item backgrounds or default shadows', () => {
+  const nav = read('src/shared/ui/bottom-navigation.tsx');
+  assert.match(nav, /height: bottomNavigation\.height \+ insets\.bottom/);
+  assert.match(nav, /borderTopWidth: 0,[\s\S]*?elevation: 0,\s*shadowOpacity: 0,/);
+  assert.match(nav, /backgroundColor: 'transparent',\s*\.\.\.\(resolvedSurfaceStyle === 'glass' && \{ position: 'absolute' as const \}\)/);
+  assert.match(nav, /sceneStyle: \{ backgroundColor: colors\.canvas \}/);
+  assert.match(nav, /tabBarActiveBackgroundColor: 'transparent',\s*tabBarInactiveBackgroundColor: 'transparent'/);
+  assert.equal((nav.match(/<SurfaceBackground\b/g) ?? []).length, 1);
+  assert.match(nav, /tabBarBackground: \(\) => <SurfaceBackground variant="bar" borderEdge="top" \/>/);
+  assert.doesNotMatch(nav, /route\.name\s*===|backgroundColor:\s*route\.name/);
+  const root = read('src/app/_layout.tsx');
+  assert.match(root, /background: colors\.canvas,\s*card: colors\.surface/);
+  assert.match(root, /SystemUI\.setBackgroundColorAsync\(colors\.canvas\)/);
+});

@@ -39,12 +39,16 @@ export function BottomNavigation({ children, screenOptions }: BottomNavigationPr
           tabBarStyle: {
             height: bottomNavigation.height + insets.bottom,
             borderTopWidth: 0,
+            // The shared material owns the only bar surface; suppress navigator shadows.
+            elevation: 0,
+            shadowOpacity: 0,
             // SurfaceBackground is the sole material layer; the scene supplies the canvas.
             backgroundColor: 'transparent',
             ...(resolvedSurfaceStyle === 'glass' && { position: 'absolute' as const }),
           },
           tabBarBackground: () => <SurfaceBackground variant="bar" borderEdge="top" />,
           tabBarActiveBackgroundColor: 'transparent',
+          tabBarInactiveBackgroundColor: 'transparent',
           tabBarButton: ({ android_ripple: _ripple, href: _href, ref: _ref, ...props }) => (
             <Pressable {...props} android_ripple={{ color: 'transparent' }} />
           ),
