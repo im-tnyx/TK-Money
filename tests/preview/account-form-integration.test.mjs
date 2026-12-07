@@ -268,6 +268,9 @@ test('compact day grid, side-by-side month and year, and controlled swipe reuse 
   const gridLayout = read('src/features/accounts/date-choice-grid-layout.ts');
   const gridHook = read('src/features/accounts/use-date-choice-grid-layout.ts');
   assert.match(grid, /useDateChoiceGridLayout\(viewportWidth\)/);
+  assert.match(gridLayout, /Math\.ceil\(date\.dayMinWidth \* scale\)/);
+  assert.match(grid, /typographyTokens\.financialAmount, financialFontStyle\('600'\)/);
+  assert.doesNotMatch(grid, /adjustsFontSizeToFit|minimumFontScale|fontSize:|allowFontScaling=\{false\}/);
   assert.match(grid, /<View onLayout=\{onGridLayout\} style=\{styles\.days\}>/);
   assert.match(gridLayout, /Math\.min\(date\.maxColumns, Math\.floor\(\(width \+ date\.gridGap\) \/ \(minWidth \+ date\.gridGap\)\)\)/);
   assert.match(gridHook, /const \{ fontScale \} = useWindowDimensions\(\)/);

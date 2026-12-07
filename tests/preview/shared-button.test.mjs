@@ -59,7 +59,7 @@ test('compact standalone visual height is independent of its minimum pressable t
   const button = read('src/shared/ui/button.tsx');
   const tokens = read('src/shared/theme/tokens/components/button.ts');
   const nav = read('src/shared/theme/tokens/components/navigation.ts');
-  assert.match(tokens, /xs: \{ visualHeight: size\.dp32, touchHeight: size\.dp44/);
+  assert.match(tokens, /xs: \{ visualHeight: size\.dp30, touchHeight: size\.dp44/);
   assert.match(tokens, /sm: \{ visualHeight: size\.dp36, touchHeight: size\.dp44/);
   assert.match(tokens, /md: \{ visualHeight: size\.dp40, touchHeight: size\.dp44/);
   assert.match(tokens, /lg: \{ visualHeight: size\.dp46, touchHeight: size\.dp46/);
