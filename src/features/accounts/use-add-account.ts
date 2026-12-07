@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { usePreventRemove, useRouter } from 'expo-router';
+import { useNavigation, usePreventRemove, useRouter } from 'expo-router';
 import { Keyboard } from 'react-native';
 import type { NativePopupAnchor } from '../../shared/ui/use-anchored-popup';
 import { useScenePresentationReady } from '../../shared/ui/use-scene-presentation-ready';
+import { accountEditorRemovalIntent, requestAccountEditorClose } from './account-entry-navigation';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { currencyInfo } from '../../shared/currency/currency-catalog';
@@ -15,6 +16,7 @@ import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcile
 
 export function useAddAccount() {
   const router = useRouter();
+  const navigation = useNavigation();
   const { tap } = useHapticFeedback();
   const reduceMotion = useReduceMotion();
   const { ready: sceneReady, onSceneLayout } = useScenePresentationReady();
@@ -22,6 +24,8 @@ export function useAddAccount() {
   const available = isReady && !hasReadError;
   const [session, setSession] = useState(createAccountSetupSession);
   const closing = useRef(false);
+  const resumedExit = useRef(false);
+  const [exitRequested, setExitRequested] = useState(false);
   const [lastModeEditor, setLastModeEditor] = useState<BankModeEditorDraft | null>(null);
   const [lastCardDayPicker, setLastCardDayPicker] = useState<CardDayPicker | null>(null);
   const [lastCalendarDatePicker, setLastCalendarDatePicker] = useState<CalendarDatePicker | null>(null);
@@ -56,15 +60,15 @@ export function useAddAccount() {
   if (presentedCardDayPicker !== lastCardDayPicker) setLastCardDayPicker(presentedCardDayPicker);
   // A requested sheet blocks the underlying editor even before the first Android layout settles.
   const sheetRequested = current.pickerOpen || activeModeEditor !== null || activeCardDayPicker !== null || activeCalendarDatePicker !== null || activeCurrencyChange !== null;
-  const sheetVisible = sceneReady && sheetRequested;
+  const sheetVisible = sceneReady && sheetRequested && !exitRequested;
   const activeMenu = current.modeMenu;
   const menuItem = activeMenu ? current.bankModes.items.find(({ id }) => id === activeMenu.id) : undefined;
   const menuOrigin = useRef<typeof activeMenu>(null);
   const menuAnchors = useRef(new Map<number, NativePopupAnchor>());
   useLayoutEffect(() => { menuOrigin.current = activeMenu; }, [activeMenu]);
-  const interactionBlocked = sheetRequested || activeMenu !== null;
+  const interactionBlocked = exitRequested || sheetRequested || activeMenu !== null;
   function dismissModeMenu() {
-    if (!activeMenu || menuOrigin.current?.key !== activeMenu.key) return;
+    if (closing.current || !activeMenu || menuOrigin.current?.key !== activeMenu.key) return;
     menuOrigin.current = null;
     dispatch({ type: 'mode.menu.close', key: activeMenu.key });
   }
@@ -78,6 +82,7 @@ export function useAddAccount() {
   function modeAction(action: BankModeAction) { dispatch({ type: 'mode', action }); }
   function dismissPicker() { dispatch({ type: 'picker.close' }); }
   function dismissSheet() {
+    if (closing.current) return;
     Keyboard.dismiss();
     if (activeModeEditor) modeAction({ type: 'cancel', key: activeModeEditor.key });
     else if (activeCardDayPicker) dispatch({ type: 'card.day.close', key: activeCardDayPicker.key });
@@ -88,19 +93,30 @@ export function useAddAccount() {
     else if (activeCurrencyChange) dispatch({ type: 'currency.cancel', key: activeCurrencyChange.key });
     else dismissPicker();
   }
-  usePreventRemove(interactionBlocked, () => { if (activeMenu) dismissModeMenu(); else dismissSheet(); });
+  usePreventRemove(interactionBlocked, ({ data }) => {
+    const intent = accountEditorRemovalIntent(closing.current, activeMenu !== null);
+    if (intent === 'exit') {
+      // React Navigation resumes the exact prevented action, rather than
+      // issuing a second Back that could pop the originating screen.
+      if (resumedExit.current) return;
+      resumedExit.current = true;
+      navigation.dispatch(data.action);
+      return;
+    }
+    if (intent === 'dismiss-menu') dismissModeMenu();
+    else dismissSheet();
+  });
 
   function close() {
-    if (activeMenu) { dismissModeMenu(); return; }
-    if (sheetRequested) { dismissSheet(); return; }
-    if (closing.current) return;
-    closing.current = true;
-    Keyboard.dismiss();
     try {
-      if (router.canGoBack()) router.back();
-      else router.replace('/(tabs)/account');
+      requestAccountEditorClose(closing, router, () => {
+        resumedExit.current = false;
+        setExitRequested(true);
+        Keyboard.dismiss();
+      });
     } catch (error) {
-      closing.current = false;
+      resumedExit.current = false;
+      setExitRequested(false);
       throw error;
     }
   }
@@ -279,7 +295,7 @@ export function useAddAccount() {
     onSceneLayout,
     sheetVisible,
     modeEditor,
-    paymentMenu: activeMenu && menuItem ? {
+    paymentMenu: !exitRequested && activeMenu && menuItem ? {
       name: menuItem.name, disabled: !available,
       anchor: menuAnchors.current.get(activeMenu.id) ?? null,
       onDismiss: dismissModeMenu, onEdit: () => chooseModeMenu('edit'), onRemove: () => chooseModeMenu('remove'),

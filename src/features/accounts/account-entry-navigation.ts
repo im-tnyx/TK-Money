@@ -25,3 +25,32 @@ export function createAccountEntryNavigation() {
 export function accountAddAction(onPress: () => void): TopBarAction {
   return { label: '+', icon: 'add', accessibilityLabel: 'Add Account', onPress };
 }
+
+type AccountEditorRouter = {
+  canGoBack: () => boolean;
+  back: () => void;
+  replace: (href: '/(tabs)/account') => void;
+};
+
+/** Toolbar Close is an explicit route exit, not an overlay dismissal.
+ * Latch before preparing the exit, so rapid taps and old native callbacks
+ * cannot reopen the picker or remove another route. */
+export function requestAccountEditorClose(closing: { current: boolean }, router: AccountEditorRouter, prepare: () => void): boolean {
+  if (closing.current) return false;
+  closing.current = true;
+  try {
+    prepare();
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)/account');
+    return true;
+  } catch (error) {
+    closing.current = false;
+    throw error;
+  }
+}
+
+/** Continue only an explicitly requested editor exit. An ordinary route
+ * removal attempt while an overlay is active dismisses that overlay first. */
+export function accountEditorRemovalIntent(explicitClose: boolean, menuOpen: boolean) {
+  return explicitClose ? 'exit' as const : menuOpen ? 'dismiss-menu' as const : 'dismiss-sheet' as const;
+}

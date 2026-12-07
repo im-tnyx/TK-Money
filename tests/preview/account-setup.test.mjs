@@ -27,7 +27,10 @@ test('Account editor renders safe-area gutters, controlled picker, keyboard view
   assert.match(scaffold, /<KeyboardAvoidingView/);
   assert.match(view, /rightAction: saveAction/);
   assert.match(controller, /icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: true/);
-  assert.match(controller, /usePreventRemove\(interactionBlocked, \(\) => \{ if \(activeMenu\) dismissModeMenu\(\); else dismissSheet\(\); \}\)/);
+  assert.match(controller, /usePreventRemove\(interactionBlocked, \(\{ data \}\) => \{/);
+  assert.match(controller, /const intent = accountEditorRemovalIntent\(closing.current, activeMenu !== null\)/);
+  assert.match(controller, /if \(intent === 'exit'\) \{[\s\S]*?if \(resumedExit.current\) return;[\s\S]*?resumedExit.current = true;\s*navigation.dispatch\(data.action\);\s*return;/);
+  assert.match(controller, /if \(intent === 'dismiss-menu'\) dismissModeMenu\(\);\s*else dismissSheet\(\);/);
   const shell = read('src/shared/ui/bottom-sheet.tsx');
   const policy = read('src/shared/ui/bottom-sheet-policy.ts');
   assert.match(shell, /resolveBottomSheetInsets\(insets, keyboardOpen\)/);
@@ -269,9 +272,10 @@ test('initial Android account picker presents after matching native fade complet
   assert.match(view, /<ScreenScaffold profile="editor" onSceneLayout=\{onSceneLayout\}/);
   assert.match(read('src/shared/ui/screen-scaffold.tsx'), /<View onLayout=\{onSceneLayout\}/);
   assert.match(controller, /const \{ ready: sceneReady, onSceneLayout \} = useScenePresentationReady\(\)/);
-  assert.match(controller, /const sheetVisible = sceneReady && sheetRequested/);
-  assert.match(controller, /const interactionBlocked = sheetRequested \|\| activeMenu !== null/);
-  assert.match(controller, /if \(sheetRequested\) \{ dismissSheet\(\); return; \}/);
+  assert.match(controller, /const sheetVisible = sceneReady && sheetRequested && !exitRequested/);
+  assert.match(controller, /const interactionBlocked = exitRequested \|\| sheetRequested \|\| activeMenu !== null/);
+  assert.match(controller, /requestAccountEditorClose\(closing, router, \(\) => \{[\s\S]*?setExitRequested\(true\);\s*Keyboard.dismiss\(\);/);
+  assert.doesNotMatch(controller, /if \(sheetRequested\) \{ dismissSheet\(\); return; \}/);
   assert.match(controller, /disabled: !sheetVisible \|\| !current\.pickerOpen/);
   assert.match(hook, /useState\(Platform\.OS !== 'android'\)/);
   assert.match(hook, /layout\.width > 0 && layout\.height > 0/);
@@ -282,4 +286,23 @@ test('initial Android account picker presents after matching native fade complet
   assert.match(hook, /return scheduleAfterSceneLayout\(requestAnimationFrame, cancelAnimationFrame/);
   assert.doesNotMatch(hook + controller, /setTimeout\(|InteractionManager/);
   assert.match(shell, /animationType=\{reduceMotion \? 'none' : 'fade'\}/);
+});
+
+test('toolbar Close and sheet dismissal use separate actions even before the initial picker is visible', () => {
+  const view = read('src/features/accounts/add-account-screen.tsx');
+  const picker = read('src/features/accounts/account-group-picker.tsx');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  const navigation = read('src/features/accounts/account-entry-navigation.ts');
+  assert.match(view, /onBack: onClose, backIcon: 'close', backAccessibilityLabel: 'Close Add Account'/);
+  assert.match(view, /onDismissSheet=\{onDismissSheet\}/);
+  assert.match(picker, /onDismiss=\{onDismissSheet\}/);
+  assert.match(controller, /onDismissSheet: dismissSheet,\s*onClose: close/);
+  assert.match(controller, /function close\(\) \{\s*try \{\s*requestAccountEditorClose\(closing, router/);
+  assert.match(controller, /const sheetVisible = sceneReady && sheetRequested && !exitRequested/);
+  assert.match(controller, /paymentMenu: !exitRequested && activeMenu && menuItem/);
+  assert.match(controller, /function dismissSheet\(\) \{\s*if \(closing.current\) return;/);
+  assert.match(controller, /function dispatch\(action: AccountSetupAction\) \{\s*if \(closing.current\) return;/);
+  assert.match(navigation, /if \(closing.current\) return false;\s*closing.current = true;\s*try \{\s*prepare\(\);/);
+  assert.match(navigation, /if \(router.canGoBack\(\)\) router.back\(\);\s*else router.replace\('\/\(tabs\)\/account'\);/);
+  assert.match(navigation, /return explicitClose \? 'exit' as const : menuOpen \? 'dismiss-menu' as const : 'dismiss-sheet' as const/);
 });
