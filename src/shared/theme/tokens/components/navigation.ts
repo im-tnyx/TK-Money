@@ -12,6 +12,7 @@ export const topBar = {
   height: size.dp50,
   backButtonSize: buttonTokens.toolbar.visualSize,
   backIconSize: buttonTokens.toolbar.iconSize,
+  largeAddIconSize: size.dp28,
   textActionSideWidth: size.dp88,
   sidePadding: layout.screenHorizontalPadding,
 } as const;

@@ -94,7 +94,7 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
     assert.ok(icons.includes(name + ": {\n    weight: 300, viewBox: '0 -960 960 960',"));
   }
   for (const name of ['check', 'radio_button_checked', 'radio_button_unchecked']) {
-    assert.ok(icons.includes(name + ": {\n    weight: 400, viewBox: '0 -960 960 960',"));
+    assert.ok(icons.includes(name + ": {\n    weight: 200, viewBox: '0 -960 960 960',"));
   }
   for (const name of ['qr_code_2', 'public', 'credit_card', 'add_link', 'grid_view', 'delete', 'settings', 'checkbook', 'chevron_left', 'chevron_right', 'keyboard_arrow_down', 'close', 'add', 'edit']) {
     assert.ok(icons.includes(name + ": {\n    weight: 200, viewBox: '0 -960 960 960',"));
@@ -412,7 +412,7 @@ test('compact account gutters, Auto Pay spacing and investment tenure unit prese
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
   const hook = read('src/shared/ui/use-anchored-popup.ts');
   const controller = read('src/features/accounts/use-add-account.ts');
-  assert.match(tokens, /horizontalPadding: spacing\.md, topPadding: spacing\.md/);
+  assert.match(tokens, /horizontalPadding: layout\.screenHorizontalPadding, topPadding: spacing\.sm/);
   assert.match(screen, /paddingHorizontal: accountFormTokens\.horizontalPadding, paddingBottom: accountFormTokens\.verticalPadding/);
   assert.match(screen, /paddingTop: topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
   assert.match(credit, /<AccountFieldRow leading=\{\{ icon: 'autoPay' \}\} muted reserveCaption=\{false\}>/);
@@ -425,4 +425,20 @@ test('compact account gutters, Auto Pay spacing and investment tenure unit prese
   assert.match(hook, /useRef<NativePopupAnchor>\(null\)/);
   assert.match(controller, /new Map<number, NativePopupAnchor>/);
   assert.match(controller, /anchorRef: \(view: NativePopupAnchor \| null\)/);
+});
+
+test('icon policy preserves weight-200 payment modes and weight-300 account field exceptions', () => {
+  const icons = read('src/shared/ui/material-symbol.tsx');
+  const more = read('src/features/settings/more-screen.tsx');
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const tabs = read('src/shared/ui/bottom-navigation.tsx');
+  const tokens = read('src/shared/theme/tokens/components/account-form.ts');
+  assert.doesNotMatch(icons, /weight: 400/);
+  assert.match(more, /name="account_balance_wallet" weight=\{200\}/);
+  assert.match(tabs, /weight=\{focused \? 300 : 200\}/);
+  for (const name of ['qr_code_2', 'credit_card', 'public', 'checkbook', 'check', 'radio_button_checked', 'radio_button_unchecked']) {
+    assert.ok(icons.includes(name + ": {\n    weight: 200, viewBox: '0 -960 960 960',"));
+  }
+  assert.match(bank, /satisfies Record<BankModeKind, LightMaterialSymbolName>/);
+  assert.match(tokens, /sectionGap: spacing\.sm/);
 });

@@ -79,7 +79,7 @@ test('existing component and typography metrics retain their exact values', () =
   assert.deepEqual(layout, { screenHorizontalPadding: 16, sheetHorizontalPadding: 16, cardHorizontalPadding: 16 });
   assert.deepEqual(surfaceShape, { cornerRadius: 24 });
   assert.deepEqual(bottomNavigation, { height: 50, iconSize: 24, labelMinimumFontScale: 0.75 });
-  assert.deepEqual(topBar, { height: 50, backButtonSize: 36, backIconSize: 24, textActionSideWidth: 88, sidePadding: 16 });
+  assert.deepEqual(topBar, { height: 50, backButtonSize: 36, backIconSize: 24, largeAddIconSize: 28, textActionSideWidth: 88, sidePadding: 16 });
   assert.deepEqual(swipeAction, { circleSize: 36, iconSize: 20, labelGap: 2, labelLineHeight: 14, cardGap: 8 });
   assert.deepEqual(typographyTokens.brandTitle, { fontSize: 32, fontWeight: '700', textAlign: 'center' });
   assert.deepEqual(typographyTokens.displayBalance, { fontSize: 32, fontWeight: '700', fontVariant: ['tabular-nums'] });
@@ -119,10 +119,10 @@ test('account field icon, inset, height and display roles use the canonical scal
   assert.equal(accountFormTokens.rowMinHeight, inputTokens.outline.minHeight);
   assert.equal(accountFormTokens.fieldValueMinHeight, 56);
   assert.equal(accountFormTokens.captionMinHeight, 16);
-  assert.equal(accountFormTokens.horizontalPadding, 12);
-  assert.equal(accountFormTokens.topPadding, 12);
+  assert.equal(accountFormTokens.horizontalPadding, 16);
+  assert.equal(accountFormTokens.topPadding, 8);
   assert.equal(accountFormTokens.verticalPadding, 16);
-  assert.equal(accountFormTokens.sectionGap, 12);
+  assert.equal(accountFormTokens.sectionGap, 8);
   assert.ok(accountFormTokens.fieldValueMinHeight >= currencySelectorTokens.iconSize + currencySelectorTokens.labelGap + accountFormTokens.captionMinHeight);
   assert.equal(accountFormTokens.paymentMode.addButtonWidth, 68);
   assert.equal(accountFormTokens.paymentMode.menuVisualSize, 28);

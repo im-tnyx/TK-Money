@@ -11,6 +11,8 @@ import { SurfaceBackground } from './surface-background';
 export type TopBarAction = {
   label: string;
   icon?: 'add' | 'delete' | 'save';
+  /** Opt-in for the Account primary add action; other toolbar glyphs retain the standard size. */
+  largeAddIcon?: boolean;
   accessibilityLabel?: string;
   disabled?: boolean;
   onPress: () => void;
@@ -26,12 +28,12 @@ type TopBarProps = {
 
 type TopBarIcon = 'back' | 'close' | NonNullable<TopBarAction['icon']>;
 
-function toolbarIcon(icon: TopBarIcon): ButtonIcon {
+function toolbarIcon(icon: TopBarIcon, largeAddIcon = false): ButtonIcon {
   if (icon === 'save') return ({ color, size }) => <MaterialSymbol name="save" size={size} color={color} />;
   if (icon === 'delete') return ({ color, size }) => <MaterialSymbol name="delete" size={size} color={color} />;
   if (icon === 'back') return ({ color, size }) => <MaterialSymbol name={I18nManager.isRTL ? 'chevron_right' : 'chevron_left'} size={size} color={color} />;
   if (icon === 'close') return ({ color, size }) => <MaterialSymbol name="close" size={size} color={color} />;
-  return ({ color, size }) => <MaterialSymbol name="add" size={size} color={color} />;
+  return ({ color, size }) => <MaterialSymbol name="add" size={largeAddIcon ? topBar.largeAddIconSize : size} color={color} />;
 }
 
 export function TopBar({ title, onBack, backIcon = 'back', backAccessibilityLabel = 'Go back', rightAction }: TopBarProps) {
@@ -65,7 +67,7 @@ export function TopBar({ title, onBack, backIcon = 'back', backAccessibilityLabe
           {rightAction && (rightAction.icon ? (
             <Button presentation="toolbar" variant="outline" iconOnly
               tone={rightAction.icon === 'delete' ? 'destructive' : 'neutral'}
-              icon={toolbarIcon(rightAction.icon)} accessibilityLabel={rightAction.accessibilityLabel ?? rightAction.label}
+              icon={toolbarIcon(rightAction.icon, rightAction.largeAddIcon)} accessibilityLabel={rightAction.accessibilityLabel ?? rightAction.label}
               disabled={rightAction.disabled}
               keepDisabledVisible={disabledSave}
               accessibilityHint={disabledSave ? 'Saving is not available yet' : undefined}
