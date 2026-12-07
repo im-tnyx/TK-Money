@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1c partial Cash runtime composition; 47 isolated tests pass. Native dependency resolution and actual mobile Save BLOCKED. |
+| Status | PR #31 C1d native SQLite binding candidate; locked Expo SQLite install verified, 2 focused lazy-factory tests pass. Actual binding CI/native activation pending. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Use a registry-accessible checkout for B1b Expo SQLite installation and verified lockfile/type binding; approve storage/identity/recovery and verify native runtime, then bind actual Cash screens. No further disconnected controller layers; keep Draft and integrity gates. |
+| Next action | Verify C1d locked-package typecheck and full data tests; approve storage/security/identity/date/durable recovery, verify synthetic native initialization and reopen, then bind actual Cash routes. No real Save or further disconnected layers; keep Draft and integrity gates. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 
