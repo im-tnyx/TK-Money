@@ -1,6 +1,6 @@
-# Completed task records — 2026
+# Completed delivery records — 2026
 
-Archive task delivery records after verifying their outcome; Git commits are evidence, not separate tasks to archive.
+Archive verified delivery records after verifying their outcome; Git commits are evidence, not separate tasks to archive. A delivered record with an open acceptance follow-up is not a completed canonical task or a Project Done claim.
 
 | Task | Delivery outcome | Retained follow-up |
 | --- | --- | --- |
@@ -11,5 +11,7 @@ Archive task delivery records after verifying their outcome; Git commits are evi
 | [App settings](2026-12-05-app-settings-navigation.md) | PR #6 merged with exact-head and post-merge CI passing. Owner accepted automated review and deferred device scenarios. | [Runtime and release validation](../../tasks/2026-11-29-expo-validation-follow-up.md) |
 | [GitHub Project tracking and agent synchronization](2026-12-02-github-project-tracking.md) | PR #17 squash-merged as `61f16a9148629db84360eb049f39903e928592eb`; main checks passed; canonical Issue #16 Project Status Done, verified via authenticated UI read-back on 2026-12-05. | None for this delivery slice. |
 | [Commit attribution guard](2026-11-28-commit-attribution-guard.md) | PR #20 delivered the protected guide as `3bc93bbd34149913a7a231e9f39472dae708245f`; main audit, fixture and mobile checks passed. The owner accepted A08/A09/A12 and post-bypass evidence limits as residual risks. PR #19 carries final acceptance and this archive candidate; its merge and post-merge sync must be verified separately. | [Expo device validation](../../tasks/2026-11-29-expo-validation-follow-up.md) remains a separate active task; guard residual risks stay recorded here. |
+| [Currency Settings](2026-12-05-currency-settings.md) | PR #22 squash-merged as `f2c4247441f05cd25581ffbcb60a9053c6930391`; exact tree, main 810/810 automated tests, both bundles, audit and Projects-card publication verified | [Issue #21 acceptance / Project sync](../../tasks/2026-12-05-currency-settings.md) open; owner-reported mobile acceptance, detailed checks and PENDING_SYNC retained. |
+| [Account Setup Foundation](2026-12-06-account-setup-foundation.md) | PR #29 squash-merged as `02557f7405c7634c2f8c5c3b72a9f4479374ca89`; exact tree, main 1006/1006 automated tests, both bundles, audit and Projects-card publication verified | [Issue #28 acceptance / Project sync](../../tasks/2026-12-06-account-setup-foundation.md) open; owner-reported UI acceptance, VR01-VR11 evidence gaps and PENDING_SYNC retained. |
 
 The guard record above distinguishes owner-accepted evidence limits from fully verified tests. PR #19 and its post-merge audit must be verified before treating the proposed archive relocation as delivered or marking the Project item Done. The initial README and governance commits have no separate checked-in task brief; this cleanup does not invent retrospective approvals or completion records for them.
