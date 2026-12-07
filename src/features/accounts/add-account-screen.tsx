@@ -26,6 +26,7 @@ export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, onScene
   const { colors, fontStyle } = useAppTheme();
   return <ScreenScaffold profile="editor" onSceneLayout={onSceneLayout}
     contentAccessibilityHidden={paymentMenu !== null} scrollEnabled={paymentMenu === null}
+    keyboardEnabled={!sheetVisible} reduceMotion={reduceMotion}
     toolbar={{ title: 'Add Account', onBack: onClose, backIcon: 'close', backAccessibilityLabel: 'Close Add Account', rightAction: saveAction }}
     overlay={<>
       {paymentMenu && <BankPaymentModeMenu {...paymentMenu} />}

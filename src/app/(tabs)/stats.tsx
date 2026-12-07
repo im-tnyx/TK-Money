@@ -1,3 +1,5 @@
+import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
+
 export default function StatsRoute() {
-  return null;
+  return <ScreenScaffold profile="tab" toolbar={{ title: 'Stats' }} />;
 }
