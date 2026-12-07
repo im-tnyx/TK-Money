@@ -1,21 +1,24 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, I18nManager, PanResponder, type LayoutChangeEvent } from 'react-native';
 import { accountFormTokens } from '../../shared/theme/tokens';
-import { admittedCalendarSwipeStep, calendarDragOffset, calendarPageOffset, shouldCaptureCalendarSwipe } from './calendar-month-swipe';
+import { admittedCalendarSwipeStep, calendarDragPosition, calendarPageOffset, calendarTrackFrame, shouldCaptureCalendarSwipe } from './calendar-month-swipe';
 import type { CalendarStep } from './calendar-date-draft';
 
 type PageSwipe = Readonly<{
-  enabled: boolean; origin: string; reduceMotion: boolean;
+  enabled: boolean; origin: string; trackKey: string; page: number; reduceMotion: boolean;
   canPrevious: boolean; canNext: boolean; onStep: (step: CalendarStep) => boolean;
 }>;
 type GestureOrigin = { origin: string; rtl: boolean; dx: number; dy: number };
 
-/** Presentation only: one clipped, native-driven page track. Dates and haptics
- * stay with the controller. No calendar state is changed by dragging.
+/** Presentation only: a normalized native-driven track shared by the grid and
+ * header labels. The keyed owner remounts only on picker/mode replacement.
+ * Neighbor pages keep their positions and keys when the controller commits.
  */
 export function useCalendarPageSwipe(swipe: PageSwipe) {
   const rtl = I18nManager.isRTL;
-  const latest = useRef({ ...swipe, rtl });
+  const [anchor] = useState(swipe.page);
+  const frame = calendarTrackFrame(anchor, swipe.page, rtl);
+  const latest = useRef({ ...swipe, rtl, home: frame.home });
   const captured = useRef<GestureOrigin | null>(null);
   const active = useRef<GestureOrigin | null>(null);
   const sequence = useRef(0);
@@ -23,17 +26,19 @@ export function useCalendarPageSwipe(swipe: PageSwipe) {
   const busyRef = useRef(false);
   const [width, setWidth] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [translateX] = useState(() => new Animated.Value(0));
+  const [position] = useState(() => new Animated.Value(0));
 
-  useLayoutEffect(() => { latest.current = { ...swipe, rtl }; });
+  useLayoutEffect(() => { latest.current = { ...swipe, rtl, home: frame.home }; });
   const cancelMotion = useCallback(() => {
     sequence.current++;
     captured.current = null;
     active.current = null;
-    translateX.stopAnimation();
-    translateX.setValue(0);
+    position.stopAnimation();
+    // A successful adjacent commit is already at this coordinate. Do not
+    // rebase the track to zero and briefly expose a different page.
+    position.setValue(latest.current.home);
     busyRef.current = false;
-  }, [translateX]);
+  }, [position]);
   const reset = useCallback(() => {
     cancelMotion();
     setBusy(false);
@@ -59,9 +64,9 @@ export function useCalendarPageSwipe(swipe: PageSwipe) {
     const { origin, rtl: direction } = current;
     const admitted = step !== null && current.enabled &&
       (step === -1 ? current.canPrevious : current.canNext);
-    const destination = admitted ? -calendarPageOffset(step, widthRef.current, direction) : 0;
+    const destination = current.home - (admitted ? calendarPageOffset(step, 1, direction) : 0);
     const ticket = ++sequence.current;
-    translateX.stopAnimation();
+    position.stopAnimation();
     lock();
     const complete = (finished: boolean) => {
       if (sequence.current !== ticket) return;
@@ -73,17 +78,16 @@ export function useCalendarPageSwipe(swipe: PageSwipe) {
       reset();
     };
     if (current.reduceMotion || widthRef.current <= 0) {
-      translateX.setValue(destination);
       complete(true);
     } else {
-      Animated.timing(translateX, {
+      Animated.timing(position, {
         toValue: destination,
         duration: admitted ? accountFormTokens.date.swipeSettleMs : accountFormTokens.date.swipeReturnMs,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }).start(({ finished }) => complete(finished));
     }
-  }, [lock, reset, translateX]);
+  }, [lock, reset, position]);
 
   const navigatePage = useCallback((step: CalendarStep) => {
     const current = latest.current;
@@ -106,7 +110,7 @@ export function useCalendarPageSwipe(swipe: PageSwipe) {
       if (!start || busyRef.current || !current.enabled || current.origin !== start.origin || gesture.numberActiveTouches !== 1) return;
       active.current = { ...start, dx: start.dx - gesture.dx, dy: start.dy - gesture.dy };
       lock();
-      if (!current.reduceMotion) translateX.setValue(calendarDragOffset(start.dx, widthRef.current, start.rtl, current.canPrevious, current.canNext));
+      if (!current.reduceMotion) position.setValue(calendarDragPosition(current.home, start.dx, widthRef.current, start.rtl, current.canPrevious, current.canNext));
     },
     onPanResponderMove: (_, gesture) => {
       const start = active.current;
@@ -117,7 +121,7 @@ export function useCalendarPageSwipe(swipe: PageSwipe) {
         settle(null);
         return;
       }
-      if (!current.reduceMotion) translateX.setValue(calendarDragOffset(start.dx + gesture.dx, widthRef.current, start.rtl, current.canPrevious, current.canNext));
+      if (!current.reduceMotion) position.setValue(calendarDragPosition(current.home, start.dx + gesture.dx, widthRef.current, start.rtl, current.canPrevious, current.canNext));
     },
     onPanResponderRelease: (_, gesture) => {
       const start = active.current;
@@ -133,8 +137,20 @@ export function useCalendarPageSwipe(swipe: PageSwipe) {
       captured.current = null;
       if (active.current) { active.current = null; settle(null); }
     },
-  }).panHandlers, [lock, reset, settle, translateX]);
+  }).panHandlers, [lock, reset, settle, position]);
 
-  return { panHandlers, onViewportLayout, translateX, width, busy, navigatePage,
-    previousOffset: calendarPageOffset(-1, width, rtl), nextOffset: calendarPageOffset(1, width, rtl) };
+  return { panHandlers, onViewportLayout, position, width, busy, navigatePage, page: swipe.page, ...frame };
+}
+
+/** One animated source, scaled to the actual width of each clipped viewport. */
+export function useCalendarTrackTranslation(position: Animated.Value, width: number) {
+  return useMemo(() => Animated.multiply(position, width), [position, width]);
+}
+
+export function useCalendarLabelLayout() {
+  const [width, setWidth] = useState(0);
+  const onLayout = useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    if (Number.isFinite(layout.width) && layout.width > 0) setWidth(layout.width);
+  }, []);
+  return { width, onLayout };
 }

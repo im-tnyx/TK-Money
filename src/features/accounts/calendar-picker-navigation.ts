@@ -18,6 +18,14 @@ export function calendarPagePart(mode: CalendarMode): CalendarPart {
   return mode === 'date' ? 'month' : 'year';
 }
 
+/** Monotonic presentation page identity; choosing a date/period retains the
+ * existing navigation contract and never commits a financial draft here. */
+export function calendarPageIndex(picker: CalendarDatePicker): number {
+  if (picker.mode === 'year') return (picker.yearPageStart - minYear) / yearPageSize;
+  if (picker.mode === 'month') return picker.year - minYear;
+  return (picker.year - minYear) * 12 + picker.month - 1;
+}
+
 export function calendarYearPageYears(start: number): number[] {
   if (!Number.isInteger(start) || start < minYear || start > maxYear || calendarYearPageStart(start) !== start) return [];
   return Array.from({ length: Math.min(yearPageSize, maxYear - start + 1) }, (_, index) => start + index);

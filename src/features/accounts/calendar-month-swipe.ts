@@ -10,7 +10,7 @@ export function shouldCaptureCalendarSwipe(dx: number, dy: number, touches: numb
     Math.abs(dx) >= CAPTURE_DISTANCE && Math.abs(dx) > Math.abs(dy) * DOMINANCE;
 }
 
-/** A completed horizontal swipe advances exactly one calendar month. */
+/** A completed horizontal swipe advances exactly one page in the active mode. */
 export function calendarSwipeStep(dx: number, dy: number, rtl: boolean): CalendarStep | null {
   if (!shouldCaptureCalendarSwipe(dx, dy, 1) || Math.abs(dx) < COMMIT_DISTANCE) return null;
   return (rtl ? dx > 0 : dx < 0) ? 1 : -1;
@@ -33,4 +33,25 @@ export function calendarDragOffset(dx: number, width: number, rtl: boolean, canP
 export function admittedCalendarSwipeStep(dx: number, dy: number, rtl: boolean, canPrevious: boolean, canNext: boolean): CalendarStep | null {
   const step = calendarSwipeStep(dx, dy, rtl);
   return (step === -1 && canPrevious) || (step === 1 && canNext) ? step : null;
+}
+
+/** Logical coordinates stay stable across a committed adjacent page. Values are
+ * in viewport units, so the grid and measured header labels share one motion. */
+export function calendarTrackOffset(index: number, rtl: boolean): number {
+  return index === 0 ? 0 : index * (rtl ? -1 : 1);
+}
+
+export function calendarTrackFrame(anchor: number, page: number, rtl: boolean) {
+  const index = page - anchor;
+  return {
+    home: calendarTrackOffset(-index, rtl),
+    currentOffset: calendarTrackOffset(index, rtl),
+    previousOffset: calendarTrackOffset(index - 1, rtl),
+    nextOffset: calendarTrackOffset(index + 1, rtl),
+  };
+}
+
+export function calendarDragPosition(home: number, dx: number, width: number, rtl: boolean, canPrevious: boolean, canNext: boolean): number {
+  if (!Number.isFinite(width) || width <= 0) return home;
+  return home + calendarDragOffset(dx, width, rtl, canPrevious, canNext) / width;
 }

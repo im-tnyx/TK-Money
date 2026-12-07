@@ -10,7 +10,7 @@ import { useCurrencyPreferences } from '../../shared/currency/currency-provider'
 import { BANK_MODE_TYPES, bankModeAvailability, type BankModeAction, type BankModeEditorDraft } from './bank-payment-mode-draft';
 import { CARD_DAY_LABELS, CARD_MONTH_DAYS, formatCardMonthDay, type CardDayField, type CardDayPicker } from './credit-card-draft';
 import { daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, formatCalendarDateDisplay, formatCalendarNavigationLabel, localCalendarToday, type CalendarAccountGroup, type CalendarDatePicker, type CalendarMode, type CalendarStep } from './calendar-date-draft';
-import { calendarPagePart, calendarPeriodChoices, calendarYearRange, navigateCalendarPicker, type CalendarNavigationIntent } from './calendar-picker-navigation';
+import { calendarPageIndex, calendarPagePart, calendarPeriodChoices, calendarYearRange, navigateCalendarPicker, type CalendarNavigationIntent } from './calendar-picker-navigation';
 import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction, type CurrencyChange } from './account-setup-session';
 
 export function useAddAccount() {
@@ -235,11 +235,15 @@ export function useAddAccount() {
       canPrevious: previousPage !== null,
       canNext: nextPage !== null,
       origin: presentedCalendarDatePicker.key + ':' + presentedCalendarDatePicker.revision,
+      trackKey: presentedCalendarDatePicker.key + ':' + presentedCalendarDatePicker.mode,
+      page: calendarPageIndex(presentedCalendarDatePicker),
       onStep: (step: CalendarStep) => navigateDatePicker({ type: 'step', part: pagePart, step }),
     },
     navigation: (['month', 'year'] as const).map((part) => ({
       part,
       ...formatCalendarNavigationLabel(presentedCalendarDatePicker, part),
+      previousLabel: previousPage ? formatCalendarNavigationLabel(previousPage, part).label : null,
+      nextLabel: nextPage ? formatCalendarNavigationLabel(nextPage, part).label : null,
       previousDisabled: !calendarDateEnabled || !navigateCalendarPicker(presentedCalendarDatePicker, { type: 'step', part, step: -1 }),
       nextDisabled: !calendarDateEnabled || !navigateCalendarPicker(presentedCalendarDatePicker, { type: 'step', part, step: 1 }),
       onPrevious: () => navigateDatePicker({ type: 'step', part, step: -1 }),

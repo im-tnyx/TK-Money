@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Animated, I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { SelectionModeSurface } from '../../shared/ui/selection-mode-surface';
@@ -5,7 +6,7 @@ import { useAppTheme } from '../../shared/theme/theme-provider';
 import { accountFormTokens, selectionRowTokens, typographyTokens } from '../../shared/theme/tokens';
 import { AccountDateValue, AccountFieldRow } from './account-form-fields';
 import { DateChoiceGrid } from './date-choice-grid';
-import { useCalendarPageSwipe } from './use-calendar-month-swipe';
+import { useCalendarLabelLayout, useCalendarPageSwipe, useCalendarTrackTranslation } from './use-calendar-month-swipe';
 import { AccountDisclosureChevron } from './account-disclosure-chevron';
 import type { useAddAccount } from './use-add-account';
 
@@ -23,9 +24,55 @@ export function CalendarDateField({ label, value, expanded, disabled, onOpen, di
 }
 
 type CalendarPicker = NonNullable<ReturnType<typeof useAddAccount>['calendarPicker']>;
-export function CalendarDateChoices({ mode, yearRange, pagePart, onMode, navigation, choices, previousChoices, nextChoices, swipe }: CalendarPicker) {
+type CalendarTrack = ReturnType<typeof useCalendarPageSwipe>;
+
+/** The same stable page slots drive both grid and header labels. A neighbor
+ * becomes the current page without replacing its key or visual coordinate. */
+function CalendarPageTrack<T>({ track, width, previous, value, next, stationary = false, render }: {
+  track: CalendarTrack; width: number; previous: T | null; value: T; next: T | null;
+  stationary?: boolean; render: (value: T, current: boolean) => ReactNode;
+}) {
+  const translateX = useCalendarTrackTranslation(track.position, width);
+  const frames = [
+    { page: track.page - 1, offset: track.previousOffset, value: previous, current: false },
+    { page: track.page, offset: track.currentOffset, value, current: true },
+    { page: track.page + 1, offset: track.nextOffset, value: next, current: false },
+  ];
+  return <Animated.View style={{ transform: [{ translateX: stationary ? 0 : translateX }] }}>
+    {frames.map(frame => {
+      if (frame.value === null || (!frame.current && (stationary || width <= 0))) return null;
+      return <View key={frame.page} pointerEvents={frame.current ? 'auto' : 'none'} accessible={false}
+        accessibilityElementsHidden={!frame.current} importantForAccessibility={frame.current ? 'auto' : 'no-hide-descendants'}
+        style={[!frame.current && styles.neighbor, { transform: [{ translateX: stationary ? 0 : frame.offset * width }] }]}>
+        {render(frame.value, frame.current)}
+      </View>;
+    })}
+  </Animated.View>;
+}
+
+function CalendarNavigationValue({ track, label, previousLabel, nextLabel, selected }: {
+  track: CalendarTrack; label: string; previousLabel: string | null; nextLabel: string | null; selected: boolean;
+}) {
   const { colors, fontStyle } = useAppTheme();
-  const { panHandlers, onViewportLayout, translateX, width, busy, navigatePage, previousOffset, nextOffset } = useCalendarPageSwipe(swipe);
+  const { width, onLayout } = useCalendarLabelLayout();
+  // An unchanged header value (for example the selected year while browsing
+  // year pages) remains still. Only changing values slide with the grid.
+  const stationary = (previousLabel === null || previousLabel === label) && (nextLabel === null || nextLabel === label);
+  return <View onLayout={onLayout} style={styles.viewport}>
+    <CalendarPageTrack track={track} width={width} previous={previousLabel} value={label} next={nextLabel} stationary={stationary}
+      render={(value, current) => <Text accessibilityLiveRegion={current ? 'polite' : 'none'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={accountFormTokens.date.navigationLabelMinimumFontScale}
+        style={[styles.navigationText, typographyTokens.body, fontStyle('600'), { color: selected ? colors.accent : colors.textPrimary }]}>{value}</Text>} />
+  </View>;
+}
+
+export function CalendarDateChoices(props: CalendarPicker) {
+  return <CalendarDatePages key={props.swipe.trackKey} {...props} />;
+}
+
+function CalendarDatePages({ mode, yearRange, pagePart, onMode, navigation, choices, previousChoices, nextChoices, swipe }: CalendarPicker) {
+  const { colors } = useAppTheme();
+  const track = useCalendarPageSwipe(swipe);
+  const { panHandlers, onViewportLayout, width, busy, navigatePage } = track;
   const modeDisabled = busy || !swipe.enabled;
   const period = mode !== 'date';
   return <View style={styles.content}>
@@ -36,7 +83,7 @@ export function CalendarDateChoices({ mode, yearRange, pagePart, onMode, navigat
           <MaterialSymbol name="calendar_month" weight={200} size={accountFormTokens.date.iconSize} color={mode === 'date' ? colors.accent : colors.textPrimary} />
         </SelectionModeSurface>
       </Pressable>
-      {navigation.map(({ part, label, accessibilityLabel, previousDisabled, nextDisabled, onPrevious, onNext }) =>
+      {navigation.map(({ part, label, previousLabel, nextLabel, accessibilityLabel, previousDisabled, nextDisabled, onPrevious, onNext }) =>
       <View key={part} style={styles.navigation}>
         <Pressable accessibilityRole="button" accessibilityLabel={'Previous ' + (mode === 'year' && part === 'year' ? 'year page' : part)}
           accessibilityState={{ disabled: previousDisabled || busy }} disabled={previousDisabled || busy} onPress={part === pagePart ? () => navigatePage(-1) : onPrevious}
@@ -48,8 +95,7 @@ export function CalendarDateChoices({ mode, yearRange, pagePart, onMode, navigat
           accessibilityState={{ selected: mode === part, disabled: modeDisabled }} disabled={modeDisabled} onPress={() => onMode(part)}
           style={({ pressed }) => [styles.navigationLabel, pressed && styles.muted]}>
           <SelectionModeSurface shape="pill" selected={mode === part}>
-            <Text accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={accountFormTokens.date.navigationLabelMinimumFontScale}
-              style={[styles.navigationText, typographyTokens.body, fontStyle('600'), { color: mode === part ? colors.accent : colors.textPrimary }]}>{label}</Text>
+            <CalendarNavigationValue track={track} label={label} previousLabel={previousLabel} nextLabel={nextLabel} selected={mode === part} />
           </SelectionModeSurface>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={'Next ' + (mode === 'year' && part === 'year' ? 'year page' : part)}
@@ -60,17 +106,8 @@ export function CalendarDateChoices({ mode, yearRange, pagePart, onMode, navigat
       </View>)}
     </View>
     <View {...panHandlers} onLayout={onViewportLayout} style={styles.viewport}>
-      <Animated.View style={{ transform: [{ translateX }] }}>
-        <DateChoiceGrid choices={choices} interactionBlocked={busy} viewportWidth={width} period={period} />
-        {width > 0 && previousChoices && <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-          style={[styles.neighbor, { transform: [{ translateX: previousOffset }] }]}>
-          <DateChoiceGrid choices={previousChoices} interactionBlocked viewportWidth={width} period={period} />
-        </View>}
-        {width > 0 && nextChoices && <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-          style={[styles.neighbor, { transform: [{ translateX: nextOffset }] }]}>
-          <DateChoiceGrid choices={nextChoices} interactionBlocked viewportWidth={width} period={period} />
-        </View>}
-      </Animated.View>
+      <CalendarPageTrack track={track} width={width} previous={previousChoices} value={choices} next={nextChoices}
+        render={(pageChoices, current) => <DateChoiceGrid choices={pageChoices} interactionBlocked={busy || !current} viewportWidth={width} period={period} />} />
     </View>
   </View>;
 }

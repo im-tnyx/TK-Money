@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { shouldCaptureCalendarSwipe, calendarSwipeStep, calendarPageOffset, calendarDragOffset, admittedCalendarSwipeStep } from '../../src/features/accounts/calendar-month-swipe';
+import { shouldCaptureCalendarSwipe, calendarSwipeStep, calendarPageOffset, calendarDragOffset, admittedCalendarSwipeStep, calendarTrackFrame, calendarDragPosition } from '../../src/features/accounts/calendar-month-swipe';
 import { moveCalendarMonth } from '../../src/features/accounts/calendar-date-draft';
 
 test('only deliberate single-touch horizontal swipes capture and commit one month', () => {
@@ -53,4 +53,33 @@ test('incomplete, vertical, and unavailable moves return to the current page', (
   assert.equal(admittedCalendarSwipeStep(-70, 0, false, true, true), 1);
   assert.equal(admittedCalendarSwipeStep(70, 0, false, true, true), -1);
   assert.equal(admittedCalendarSwipeStep(70, 0, true, true, true), 1);
+});
+
+test('settled neighbor keeps the same keyed coordinate when it becomes the current page, in either direction', () => {
+  for (const rtl of [false, true]) {
+    for (const step of [-1, 1] as const) {
+      const before = calendarTrackFrame(120, 123, rtl);
+      const after = calendarTrackFrame(120, 123 + step, rtl);
+      const incoming = step === -1 ? before.previousOffset : before.nextOffset;
+      const destination = before.home - calendarPageOffset(step, 1, rtl);
+      assert.equal(incoming, after.currentOffset);
+      assert.equal(destination, after.home);
+      assert.equal(destination + incoming, 0);
+      assert.equal(after.home + after.currentOffset, 0);
+      for (const width of [320, 56]) {
+        const midway = calendarDragPosition(before.home, -calendarPageOffset(step, width / 2, rtl), width, rtl, true, true);
+        assert.equal((midway + before.currentOffset) * width, -calendarPageOffset(step, width / 2, rtl));
+        assert.equal((midway + incoming) * width, calendarPageOffset(step, width / 2, rtl));
+      }
+    }
+  }
+});
+
+test('normalized track preserves cancellation, unavailable direction and invalid viewport handling', () => {
+  const home = calendarTrackFrame(100, 102, false).home;
+  assert.equal(calendarDragPosition(home, 0, 320, false, true, true), home);
+  assert.equal(calendarDragPosition(home, -160, 320, false, true, false), home);
+  assert.equal(calendarDragPosition(home, 160, 320, false, false, true), home);
+  assert.equal(calendarDragPosition(home, -500, 320, false, true, true), home - 1);
+  assert.equal(calendarDragPosition(home, -160, 0, false, true, true), home);
 });

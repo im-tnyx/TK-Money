@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultCurrencyPreferences } from '../../src/shared/currency/currency-preference';
 import { createAccountSetupSession, updateAccountSetup } from '../../src/features/accounts/account-setup-session';
-import { calendarPagePart, calendarPeriodChoices, calendarYearPageStart, calendarYearPageYears, calendarYearRange, navigateCalendarPicker, type CalendarNavigationIntent } from '../../src/features/accounts/calendar-picker-navigation';
+import { calendarPageIndex, calendarPagePart, calendarPeriodChoices, calendarYearPageStart, calendarYearPageYears, calendarYearRange, navigateCalendarPicker, type CalendarNavigationIntent } from '../../src/features/accounts/calendar-picker-navigation';
 import type { CalendarDatePicker } from '../../src/features/accounts/calendar-date-draft';
 
 const picker: CalendarDatePicker = { key: 1, group: 'loan', year: 2028, month: 1, mode: 'date', revision: 0, yearPageStart: calendarYearPageStart(2028) };
@@ -89,4 +89,19 @@ test('both civil date forms keep drafts untouched until a current Date-mode choi
     assert.equal(state.calendarDatePicker?.revision, 0);
     assert.notEqual(state.calendarDatePicker?.key, key);
   }
+});
+
+test('all three civil modes expose consecutive presentation page identities without changing selected dates', () => {
+  for (const mode of ['date', 'month', 'year'] as const) {
+    const current = { ...picker, mode };
+    for (const step of [-1, 1] as const) {
+      const target = navigateCalendarPicker(current, { type: 'step', part: calendarPagePart(mode), step })!;
+      assert.equal(calendarPageIndex(target) - calendarPageIndex(current), step);
+      if (mode === 'year') assert.equal(target.year, current.year);
+      if (mode !== 'date') assert.equal(target.month, current.month);
+    }
+  }
+  const december = { ...picker, month: 12 };
+  const january = navigateCalendarPicker(december, { type: 'step', part: 'month', step: 1 })!;
+  assert.equal(calendarPageIndex(january), calendarPageIndex(december) + 1);
 });
