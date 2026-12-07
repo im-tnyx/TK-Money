@@ -119,6 +119,8 @@ test('popup uses the same overlay profile as the sheet; only bars sample the foc
   const material = read('src/shared/theme/surface-material.ts');
   assert.match(surface, /const contentTarget = variant === 'bar' && borderEdge \? target : null/);
   assert.match(material, /const profile = variant === 'popup' \? 'sheet' : variant/);
+  assert.match(material, /!chrome\.glass \? \(profile === 'sheet' \? 'canvas' : 'surface'\)/);
+  assert.match(sheet, /backgroundColor: glass \? 'transparent' : colors\.canvas/);
   assert.match(material, /platform === 'android' && hasContentTarget && profile === 'bar'/);
   assert.match(popup, /<SurfaceBackground variant="popup" \/>/);
   assert.match(sheet, /<SurfaceBackground variant="sheet" \/>/);

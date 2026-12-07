@@ -22,7 +22,8 @@ export function resolveSurfaceMaterial(variant: SurfaceVariant, style: SurfaceSt
   const chrome = resolveSurfaceChrome(effect === 'disabled' ? 'solid' : style);
   const nativeBlur = chrome.glass && profile !== 'toolbar' && effect === 'native'
     && (platform === 'ios' || (platform === 'android' && hasContentTarget && profile === 'bar'));
-  const fillRole = !chrome.glass ? 'surface'
+  // The approved Solid BottomSheet host uses canvas, not the ordinary card surface.
+  const fillRole = !chrome.glass ? (profile === 'sheet' ? 'canvas' : 'surface')
     : profile === 'toolbar' || (nativeBlur && profile === 'card') ? 'surfaceGlassCard'
     : nativeBlur ? 'surfaceGlass'
     : profile === 'sheet' ? 'surfaceLiquidSheet'
