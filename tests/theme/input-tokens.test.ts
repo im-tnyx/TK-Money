@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { size } from '../../src/shared/theme/primitives';
-import { cardTokens, inputTokens, radius, spacing } from '../../src/shared/theme/tokens';
+import { cardTokens, inputTokens, radius, spacing, selectionBorder } from '../../src/shared/theme/tokens';
 import { fontSize, fontWeight } from '../../src/shared/theme/tokens/typography/scales';
 
 test('all input variants share the 46dp minimum height and one outline radius/stroke without implicit padding', () => {
   assert.deepEqual(Object.keys(inputTokens), ['plain', 'outline', 'padding', 'displayName', 'displayAmount']);
   assert.deepEqual(inputTokens.plain, { minHeight: 46 });
-  assert.deepEqual(inputTokens.outline, { minHeight: 46, borderWidth: 1, borderRadius: 24 });
+  assert.deepEqual(inputTokens.outline, { minHeight: 46, borderWidth: 0.5, borderRadius: 24 });
   assert.equal(inputTokens.plain.minHeight, size.dp46);
   assert.equal(inputTokens.outline.minHeight, size.dp46);
   assert.equal(inputTokens.outline.minHeight, inputTokens.plain.minHeight);
-  assert.equal(inputTokens.outline.borderWidth, size.dp1);
+  assert.equal(inputTokens.outline.borderWidth, selectionBorder.unselected);
   assert.equal(inputTokens.outline.borderRadius, radius.xl);
   assert.equal(inputTokens.outline.borderRadius, cardTokens.radius);
   for (const geometry of [inputTokens.plain, inputTokens.outline]) {

@@ -7,6 +7,20 @@ export const spacing = {
   lg: size.dp16,
 } as const;
 
+/** Selection outlines are the explicit exception to integer physical size primitives. */
+export const selectionBorder = {
+  unselected: 0.5,
+  selected: size.dp1,
+} as const;
+
+/** Icon roles are stable across feature screens; no caller-local sizes. */
+export const iconTokens = {
+  settingsRow: size.dp24,
+  sheetRadio: size.dp22,
+  swatchCheck: size.dp16,
+  emptyState: size.dp48,
+} as const;
+
 /** Semantic radius roles alias governed physical values, not feature-local geometry. */
 export const radius = {
   md: size.dp12,

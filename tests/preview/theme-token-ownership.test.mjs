@@ -35,3 +35,13 @@ test('token families depend on lower-level owners rather than the public barrels
   assert.match(read('tokens/components/navigation.ts'), /sidePadding: layout\.screenHorizontalPadding/);
   assert.doesNotMatch(read('tokens/semantic/colors.ts'), /['"]rgba\(/);
 });
+
+test('selection borders and icon roles have one semantic token owner', () => {
+  const facade = read('tokens.ts');
+  const geometry = read('tokens/foundation/geometry.ts');
+  assert.match(facade, /export \{ selectionBorder, iconTokens \} from '\.\/tokens\/foundation\/geometry'/);
+  assert.match(geometry, /export const selectionBorder = \{\s*unselected: 0\.5,\s*selected: size\.dp1,/);
+  assert.match(geometry, /sheetRadio: size\.dp22/);
+  assert.match(read('tokens/components/input.ts'), /borderWidth: selectionBorder\.unselected/);
+  assert.match(read('tokens/components/account-form.ts'), /dayBorderWidth: selectionBorder\.unselected, selectedDayBorderWidth: selectionBorder\.selected/);
+});

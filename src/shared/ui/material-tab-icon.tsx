@@ -1,5 +1,5 @@
 import type { ColorValue } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { MaterialGlyph } from './material-glyph';
 
 import { bottomNavigation } from '../theme/tokens';
 
@@ -33,14 +33,5 @@ export function MaterialTabIcon({ name, weight, color, size = bottomNavigation.i
   color: ColorValue;
   size?: number;
 }) {
-  return (
-    <Svg
-      accessible={false}
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-    >
-      <Path d={iconPaths[name][weight]} fill={color} />
-    </Svg>
-  );
+  return <MaterialGlyph size={size} color={color} viewBox="0 0 24 24" d={iconPaths[name][weight]} />;
 }

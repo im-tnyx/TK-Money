@@ -214,7 +214,7 @@ test('Account disclosure chevrons track only their own active picker or expanded
 
   assert.match(chevron, /const name = expanded \? 'keyboard_arrow_down' : I18nManager\.isRTL \? 'chevron_left' : 'chevron_right'/);
   assert.match(chevron, /presentation === 'form'[\s\S]*?weight=\{300\} size=\{accountFormTokens\.leading\.iconSize\}/);
-  assert.match(read('src/shared/ui/material-symbol.tsx'), /<Svg accessible=\{false\} width=\{size\} height=\{size\}/);
+  assert.match(read('src/shared/ui/material-glyph.tsx'), /<Svg accessible=\{false\} width=\{size\} height=\{size\}/);
   assert.match(view, /accessibilityState=\{\{ expanded: pickerOpen \}\}/);
   assert.match(view, /<AccountDisclosureChevron expanded=\{pickerOpen\} \/>/);
   assert.match(controller, /pickerOpen: current\.pickerOpen/);
@@ -242,5 +242,5 @@ test('account group picker exposes names only and preserves selection semantics'
   assert.doesNotMatch(picker, /\bdetail\b|Show Descriptions/);
   assert.doesNotMatch(controller, /detail: choice\.detail/);
   assert.match(picker, /accessibilityLabel=\{label \+ \(unavailable \? ', Not available yet' : ''\)\}/);
-  assert.match(picker, /<SelectionControl selected=\{selected\} size=\{22\}/);
+  assert.match(picker, /<SelectionControl selected=\{selected\}/);
 });

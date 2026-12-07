@@ -37,7 +37,7 @@ export function CurrencyOptionSheet({ sheet }: { sheet: CurrencySheetProps | nul
         disabled={interactionDisabled} onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
         <SurfaceBackground />
         <Text style={[styles.label, fontStyle('600'), { color: confirmation ? colors.accent : colors.textPrimary }]}>{label}</Text>
-        {!confirmation && <SelectionControl selected={selected === true} size={20} />}
+        {!confirmation && <SelectionControl selected={selected === true} />}
       </Pressable>)}
     {isSaving && <Text accessibilityLiveRegion="polite" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>Saving…</Text>}
     {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textPrimary }]}>{error}</Text>}

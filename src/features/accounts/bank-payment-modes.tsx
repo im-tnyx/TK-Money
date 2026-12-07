@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { accountFormTokens, buttonTokens, selectionRowTokens, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { accountFormTokens, buttonTokens, iconTokens, selectionBorder, selectionRowTokens, settingsRow, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { InputField } from '../../shared/ui/input-field';
 import { Button } from '../../shared/ui/button';
 import { MaterialSymbol, type LightMaterialSymbolName } from '../../shared/ui/material-symbol';
@@ -64,7 +64,7 @@ export function BankPaymentModes({ canAdd, limitReached, disabled, onAdd, rows }
     </View>
     {limitReached && <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>Payment mode limit reached.</Text>}
     {rows.length === 0 ? <View style={styles.empty}>
-      <ModeIcon name="link" size={48} color={colors.textSecondary} />
+      <ModeIcon name="link" size={iconTokens.emptyState} color={colors.textSecondary} />
       <Text style={[typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textSecondary, textAlign: 'center' }]}>No linked payment modes</Text>
       <Text style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary, textAlign: 'center' }]}>Add a named payment mode for this bank account.</Text>
     </View> : rows.map(({ id, name, kind, label, menuExpanded, anchorRef, onOpenMenu }) =>
@@ -97,7 +97,7 @@ export function BankModeEditor({ name, disabled, choices, onName }: ModeEditorPr
         <Pressable key={kind} accessibilityRole="radio" accessibilityLabel={label + ', maximum ' + limit}
           accessibilityState={{ checked: selected, disabled: choiceDisabled }} disabled={choiceDisabled}
           onPress={onSelect} style={({ pressed }) => [styles.choiceTouch, { flexGrow: accountFormTokens.paymentMode.choiceFlex[kind] }, (pressed || choiceDisabled) && styles.muted]}>
-          <View style={[styles.choicePill, { borderColor: selected ? colors.accent : colors.surfaceBorder }]}>
+          <View style={[styles.choicePill, { borderColor: selected ? colors.accent : colors.surfaceBorder, borderWidth: selected ? selectionBorder.selected : selectionBorder.unselected }]}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={accountFormTokens.paymentMode.choiceLabelMinimumFontScale}
               style={[styles.choiceLabel, typographyTokens.secondary, fontStyle('400'), { color: selected ? colors.accent : colors.textPrimary }]}>{compactModeLabels[kind]}</Text>
           </View>
@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   editor: { gap: accountFormTokens.paymentMode.editorGap },
   choices: { flexDirection: 'row', alignItems: 'stretch', gap: accountFormTokens.paymentMode.choiceGap },
   choiceTouch: { minHeight: accountFormTokens.touchSize, minWidth: accountFormTokens.touchSize, flexBasis: 0, flexShrink: 1, justifyContent: 'center' },
-  choicePill: { flexDirection: 'row', alignItems: 'center', minHeight: accountFormTokens.paymentMode.choiceVisualHeight, borderRadius: buttonTokens.radius, borderWidth: 1, padding: accountFormTokens.paymentMode.choicePadding, justifyContent: 'center' },
+  choicePill: { flexDirection: 'row', alignItems: 'center', minHeight: accountFormTokens.paymentMode.choiceVisualHeight, borderRadius: buttonTokens.radius, padding: accountFormTokens.paymentMode.choicePadding, justifyContent: 'center' },
   choiceLabel: { flex: 1, minWidth: 0, textAlign: 'center', includeFontPadding: false },
   muted: { opacity: selectionRowTokens.dimOpacity },
 });

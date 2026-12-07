@@ -36,7 +36,7 @@ export function AccountSetupSheet({ sheetVisible, choices, modeEditor, dayPicker
         <View style={styles.labelGroup}>
           <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{label}</Text>
         </View>
-        <SelectionControl selected={selected} size={22} />
+        <SelectionControl selected={selected} />
       </Pressable>)}
     </>}
   </BottomSheet>;

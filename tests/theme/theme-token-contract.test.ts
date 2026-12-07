@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { size, opacity } from '../../src/shared/theme/primitives';
 import { palette, accentPalette } from '../../src/shared/theme/palette';
-import { themeColors, resolveThemeColors, spacing, radius, layout, resolveSheetHorizontalPadding, buttonTokens, inputTokens, sheetTokens, accountFormTokens, currencySelectorTokens, surfaceShape, cardTokens, topBar, bottomNavigation, settingsRow, selectionRowTokens, swipeAction, typographyTokens } from '../../src/shared/theme/tokens';
+import { themeColors, resolveThemeColors, spacing, radius, layout, selectionBorder, iconTokens, resolveSheetHorizontalPadding, buttonTokens, inputTokens, sheetTokens, accountFormTokens, currencySelectorTokens, surfaceShape, cardTokens, topBar, bottomNavigation, settingsRow, selectionRowTokens, swipeAction, typographyTokens } from '../../src/shared/theme/tokens';
 import * as physical from '../../src/shared/theme/tokens/primitive/values';
 import * as foundationPalette from '../../src/shared/theme/tokens/foundation/palette';
 import * as geometry from '../../src/shared/theme/tokens/foundation/geometry';
@@ -29,6 +29,10 @@ test('public theme entry points expose the same canonical declarations', () => {
   assert.equal(spacing, geometry.spacing);
   assert.equal(radius, geometry.radius);
   assert.equal(layout, geometry.layout);
+  assert.equal(selectionBorder, geometry.selectionBorder);
+  assert.equal(iconTokens, geometry.iconTokens);
+  assert.deepEqual(selectionBorder, { unselected: 0.5, selected: 1 });
+  assert.deepEqual(iconTokens, { settingsRow: 24, sheetRadio: 22, swatchCheck: 16, emptyState: 48 });
   assert.equal(resolveSheetHorizontalPadding, geometry.resolveSheetHorizontalPadding);
   assert.equal(buttonTokens, button.buttonTokens);
   assert.equal(inputTokens, input.inputTokens);
@@ -111,10 +115,10 @@ test('inline account currency choices preserve the amount editing width and circ
 test('account field icon, inset, height and display roles use the canonical scale', () => {
   assert.equal(accountFormTokens.leading.iconSize, size.dp20);
   assert.equal(accountFormTokens.date.gridGap, size.dp4);
-  assert.equal(accountFormTokens.date.dayBorderWidth, size.dp1);
-  assert.equal(accountFormTokens.date.selectedDayBorderWidth, size.dp2);
-  assert.equal(currencySelectorTokens.borderWidth, size.dp1);
-  assert.equal(currencySelectorTokens.selectedBorderWidth, size.dp2);
+  assert.equal(accountFormTokens.date.dayBorderWidth, selectionBorder.unselected);
+  assert.equal(accountFormTokens.date.selectedDayBorderWidth, selectionBorder.selected);
+  assert.equal(currencySelectorTokens.borderWidth, selectionBorder.unselected);
+  assert.equal(currencySelectorTokens.selectedBorderWidth, selectionBorder.selected);
   assert.equal(accountFormTokens.date.dayBasis, '13%');
   assert.equal(accountFormTokens.touchSize, size.dp44);
   assert.equal(accountFormTokens.leading.slotWidth, size.dp24);

@@ -1,6 +1,7 @@
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
+import { iconTokens } from '../../shared/theme/tokens';
 import { MaterialTabIcon } from '../../shared/ui/material-tab-icon';
 import { SettingsIcon } from '../../shared/ui/settings-icon';
 import { Card } from '../../shared/ui/card';
@@ -17,11 +18,11 @@ export function MoreScreen({ onOpenAccountGroups, onOpenManageAccounts, onOpenSe
       <CurrencyHeading>Accounts</CurrencyHeading>
       <Card>
         <SelectionRow label="Account Groups" accessibilityLabel="Account Groups"
-          accessibilityHint="Opens account group display settings" feedback="subtle" onPress={onOpenAccountGroups}
-          leading={<MaterialSymbol name="grid_view" size={24} color={colors.textPrimary} />} />
+          accessibilityHint="Opens account groups" feedback="subtle" onPress={onOpenAccountGroups}
+          leading={<MaterialSymbol name="grid_view" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
         <SelectionRow label="Manage Accounts" accessibilityLabel="Manage Accounts" separator
           accessibilityHint="Opens the account management preview" feedback="subtle" onPress={onOpenManageAccounts}
-          leading={<MaterialTabIcon name="account_balance_wallet" weight={200} color={colors.textPrimary} />} />
+          leading={<MaterialTabIcon name="account_balance_wallet" weight={200} size={iconTokens.settingsRow} color={colors.textPrimary} />} />
       </Card>
       <CurrencyHeading>Currency</CurrencyHeading>
       <Card>

@@ -35,8 +35,8 @@ test('shared rows preserve navigation, dropdown, switch and whole-card swipe com
   assert.equal((more.match(/<SelectionRow\b/g) ?? []).length, 5);
   assert.match(settings, /expanded=\{activeGroup === group\} dropdown separator=\{index > 0\}/);
   assert.match(settings, /<SelectionRow label="Haptic feedback" accessibilityRole="switch"[\s\S]*?checked=\{hapticsOn\}[\s\S]*?showChevron=\{false\} onPress=\{toggleHaptics\}/);
-  assert.match(groups, /<SelectionRow label="Show Descriptions" trailing=\{\s*<Switch/);
-  assert.match(groups, /value=\{showDescriptions\} disabled=\{disabled\} onValueChange=\{onToggleDescriptions\}/);
+  assert.match(groups, /<SelectionRow key=\{id\} label=\{label\} separator=\{index > 0\}/);
+  assert.doesNotMatch(groups, /Show Descriptions|showDescriptions|onToggleDescriptions/);
   for (const source of [groups, sub]) assert.match(source, /<SwipeDeleteRow[\s\S]*?<Card><SelectionRow[\s\S]*?<\/Card>\s*<\/SwipeDeleteRow>/);
   assert.match(display, /expanded=\{active === key\} dropdown/);
   assert.match(currency, /export \{ SelectionRow as CurrencyRow \} from '\.\.\/\.\.\/shared\/ui\/selection-row'/);

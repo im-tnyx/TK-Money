@@ -1,5 +1,5 @@
 import type { ColorValue } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { MaterialGlyph } from './material-glyph';
 import { buttonTokens } from '../theme/tokens';
 import { resolveToolbarOpticalViewBox, type ToolbarOpticalSymbolName } from './toolbar-optical-geometry';
 
@@ -143,7 +143,5 @@ export function MaterialSymbol(props: MaterialSymbolProps) {
   const symbol = props.weight === 300 ? mediumSymbols[props.name] : symbols[name];
   const viewBox = props.presentation === 'toolbar'
     ? resolveToolbarOpticalViewBox(props.name, size, buttonTokens.toolbar.visibleIconSize) : symbol.viewBox;
-  return <Svg accessible={false} width={size} height={size} viewBox={viewBox}>
-    <Path d={symbol.d} fill={color} />
-  </Svg>;
+  return <MaterialGlyph size={size} color={color} viewBox={viewBox} d={symbol.d} />;
 }

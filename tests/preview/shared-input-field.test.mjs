@@ -26,7 +26,7 @@ test('shared InputField is one controlled native input with governed styles and 
   const primitives = read('src/shared/theme/tokens/primitive/values.ts');
   assert.match(tokens, /const inputMinHeight = size\.dp46;/);
   assert.match(tokens, /plain: \{ minHeight: inputMinHeight \}/);
-  assert.match(tokens, /outline: \{ minHeight: inputMinHeight, borderWidth: size\.dp1, borderRadius: radius\.xl \}/);
+  assert.match(tokens, /outline: \{ minHeight: inputMinHeight, borderWidth: selectionBorder\.unselected, borderRadius: radius\.xl \}/);
   assert.doesNotMatch(tokens, /size\.dp48|height:|maxHeight:/);
   assert.match(primitives, /dp1: 1,/);
   assert.doesNotMatch(primitives, /dp\d+_\d+:/);

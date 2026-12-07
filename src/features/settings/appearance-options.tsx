@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { layout, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
+import { iconTokens, layout, selectionBorder, surfaceShape, typographyTokens } from '../../shared/theme/tokens';
 import { SurfaceBackground } from '../../shared/ui/surface-background';
 import { SelectionControl } from '../../shared/ui/selection-control';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
@@ -28,7 +28,7 @@ function PreferenceGroup({ options, disabled, saveFailed }: {
         >
           <SurfaceBackground />
           <Text style={[styles.label, optionStyle ?? fontStyle('600'), { color: colors.textPrimary }]}>{label}</Text>
-          <SelectionControl selected={selected} size={20} />
+          <SelectionControl selected={selected} />
         </Pressable>
       ))}
       {saveFailed && <SaveError />}
@@ -73,9 +73,9 @@ export function AppearanceOptions({ group, disabled, rows, swatches, saveFailed,
               onPress={onPress}
               style={({ pressed }) => [styles.swatchButton, pressed && styles.pressed]}
             >
-              <View style={[styles.swatchRing, { borderColor: selected ? swatch : 'transparent' }]}>
+              <View style={[styles.swatchRing, { borderColor: selected ? swatch : colors.surfaceBorder, borderWidth: selected ? selectionBorder.selected : selectionBorder.unselected }]}>
                 <View style={[styles.swatch, { backgroundColor: swatch }]}>
-                  {selected && <MaterialSymbol name="check" size={16} color={colors.canvas} />}
+                  {selected && <MaterialSymbol name="check" size={iconTokens.swatchCheck} color={colors.canvas} />}
                 </View>
               </View>
               <Text style={[styles.swatchLabel, fontStyle('400'), { color: colors.textPrimary }]}>{label}</Text>
@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   feedback: { ...typographyTokens.secondary, marginTop: 4 },
   swatchList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   swatchButton: { flexGrow: 1, minWidth: 48, minHeight: 62, alignItems: 'center', gap: 4 },
-  swatchRing: { padding: 3, borderWidth: 2, borderRadius: 24 },
+  swatchRing: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 24 },
   swatch: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   swatchLabel: { ...typographyTokens.caption, textAlign: 'center' },
 });

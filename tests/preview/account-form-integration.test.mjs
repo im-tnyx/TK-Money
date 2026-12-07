@@ -99,8 +99,9 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
   for (const name of ['qr_code_2', 'public', 'credit_card', 'add_link', 'grid_view', 'delete', 'settings', 'checkbook', 'chevron_left', 'chevron_right', 'keyboard_arrow_down', 'close', 'add', 'edit']) {
     assert.ok(icons.includes(name + ": {\n    weight: 200, viewBox: '0 -960 960 960',"));
   }
-  assert.match(icons, /<Svg accessible=\{false\} width=\{size\} height=\{size\} viewBox=\{viewBox\}>/);
-  assert.match(icons, /<Path d=\{symbol\.d\} fill=\{color\} \/>/);
+  assert.match(read('src/shared/ui/material-glyph.tsx'), /<Svg accessible=\{false\} width=\{size\} height=\{size\} viewBox=\{viewBox\}>/);
+  assert.match(icons, /<MaterialGlyph size=\{size\} color=\{color\} viewBox=\{viewBox\} d=\{symbol\.d\} \/>/);
+  assert.match(read('src/shared/ui/material-glyph.tsx'), /<Path d=\{d\} fill=\{color\} \/>/);
   assert.doesNotMatch(icons, /<Text\b|<Image\b|strokeWidth=|https?:\/\/|fetch\(/);
   assert.match(toolbar, /<MaterialSymbol name="save" size=\{size\} color=\{color\}/);
   assert.match(button, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp28/);
@@ -129,7 +130,7 @@ test('Bank debit card, internet banking and empty link use official SVG symbols 
   assert.match(bank, /internetBanking: 'public'/);
   assert.match(bank, /debitCard: 'credit_card'/);
   assert.match(bank, /link: 'add_link'/);
-  assert.match(bank, /<ModeIcon name="link" size=\{48\} color=\{colors\.textSecondary\}/);
+  assert.match(bank, /<ModeIcon name="link" size=\{iconTokens\.emptyState\} color=\{colors\.textSecondary\}/);
   assert.doesNotMatch(bank, /M3 5 H21 V19 H3 Z|M3 10 L12 3 L21 10 Z|M10 7 H7 A5 5/);
   assert.match(bank, /<ModeIcon name=\{kind\} color=\{colors\.textPrimary\}/);
   assert.match(bank, /<ModeIcon name=\{action\.icon\} color=\{action\.icon === 'remove' \? colors\.destructive : colors\.textPrimary\}/);
@@ -146,9 +147,9 @@ test('Account Groups, Settings, Cheque and all destructive icons use pinned ligh
   assert.match(icons, /delete: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M304\.62-160/);
   assert.match(icons, /settings: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'm405\.38-120/);
   assert.match(icons, /checkbook: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M260-380/);
-  assert.match(more, /<MaterialSymbol name="grid_view" size=\{24\} color=\{colors\.textPrimary\}/);
+  assert.match(more, /<MaterialSymbol name="grid_view" size=\{iconTokens\.settingsRow\} color=\{colors\.textPrimary\}/);
   assert.match(more, /<SettingsIcon color=\{colors\.textPrimary\}/);
-  assert.match(settings, /<MaterialSymbol name="settings" size=\{24\} color=\{color\}/);
+  assert.match(settings, /<MaterialSymbol name="settings" size=\{iconTokens\.settingsRow\} color=\{color\}/);
   assert.match(bank, /cheque: 'checkbook'/);
   assert.match(bank, /remove: 'delete'/);
   assert.match(bar, /if \(icon === 'delete'\) return \(\{ color, size \}\) => <MaterialSymbol name="delete" size=\{size\} color=\{color\}/);
@@ -184,7 +185,7 @@ test('remaining icons share official glyphs and controlled selection; Bank types
     assert.match(source, /<SelectionControl selected=/);
     assert.doesNotMatch(source, /styles\.radio|styles\.dot/);
   }
-  assert.match(appearance, /<MaterialSymbol name="check" size=\{16\}/);
+  assert.match(appearance, /<MaterialSymbol name="check" size=\{iconTokens\.swatchCheck\}/);
   assert.doesNotMatch(appearance, />✓</);
   assert.doesNotMatch(bank + fields + calendar + selection + toolbar + disclosure, /react-native-svg|<Svg\b|<Path\b/);
 });
@@ -364,7 +365,7 @@ test('compact currency circles, thin unselected calendar borders and title-free 
   const menu = bank.slice(bank.indexOf('export function BankPaymentModeMenu'), bank.indexOf('export function BankPaymentModes'));
   assert.match(tokens, /iconSize: size\.dp32, touchSize: size\.dp44, radius: radius\.full/);
   assert.match(selector, /width: currencySelectorTokens\.iconSize, height: currencySelectorTokens\.iconSize/);
-  assert.match(tokens, /dayBorderWidth: size\.dp1, selectedDayBorderWidth: size\.dp2/);
+  assert.match(tokens, /dayBorderWidth: selectionBorder\.unselected, selectedDayBorderWidth: selectionBorder\.selected/);
   assert.match(grid, /borderWidth: selected \? accountFormTokens\.date\.selectedDayBorderWidth : accountFormTokens\.date\.dayBorderWidth/);
   assert.match(grid, /minHeight: accountFormTokens\.touchSize, minWidth: accountFormTokens\.touchSize/);
   assert.match(menu, /\[\{ label: 'Edit', icon: 'edit', onPress: onEdit \}, \{ label: 'Delete', icon: 'remove', onPress: onRemove \}\]/);
@@ -448,7 +449,7 @@ test('bottom sheet radios use real medium variants without changing default paym
   const control = read('src/shared/ui/selection-control.tsx');
   assert.match(icons, /const mediumRadioSymbols = \{[\s\S]*?radio_button_checked: \{ weight: 300[\s\S]*?radio_button_unchecked: \{ weight: 300/);
   assert.match(icons, /const mediumSymbols = \{ \.\.\.mediumChevronSymbols, \.\.\.mediumRadioSymbols \}/);
-  assert.match(control, /name=\{selected \? 'radio_button_checked' : 'radio_button_unchecked'\} weight=\{300\} size=\{size\}/);
+  assert.match(control, /name=\{selected \? 'radio_button_checked' : 'radio_button_unchecked'\} weight=\{300\} size=\{iconTokens\.sheetRadio\}/);
   assert.doesNotMatch(icons, /weight: 400/);
 });
 
@@ -472,7 +473,30 @@ test('linked rows, group typography, credit card icons and investment date share
   assert.match(credit, /accessibilityState=\{\{ disabled: true, checked: false \}\} disabled value=\{false\}/);
   assert.match(credit, /color: colors\.textSecondary \}\]\}>Payment<\/Text>/);
   assert.match(credit, /color: colors\.textSecondary \}\]\}>Auto Pay<\/Text>/);
-  assert.match(tokens, /selectedBorderWidth: size\.dp2, gap: size\.dp4, labelGap: size\.dp2/);
+  assert.match(tokens, /selectedBorderWidth: selectionBorder\.selected, gap: size\.dp4, labelGap: size\.dp2/);
   assert.match(controller, /startDateDisplay: formatCalendarDateDisplay\(investmentDraft\.startDate\)/);
   assert.match(investment, /display=\{startDateDisplay\} showChevron=\{false\}/);
+});
+
+test('shared glyph rendering and selectable outline policies avoid feature-local overrides', () => {
+  const glyph = read('src/shared/ui/material-glyph.tsx');
+  const symbols = read('src/shared/ui/material-symbol.tsx');
+  const tabs = read('src/shared/ui/material-tab-icon.tsx');
+  const radio = read('src/shared/ui/selection-control.tsx');
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const appearance = read('src/features/settings/appearance-options.tsx');
+  const picker = read('src/features/accounts/account-group-picker.tsx');
+  const currency = read('src/features/currency/currency-option-sheet.tsx');
+  assert.match(glyph, /<Svg accessible=\{false\}/);
+  assert.match(symbols, /<MaterialGlyph/);
+  assert.match(tabs, /<MaterialGlyph/);
+  assert.doesNotMatch(symbols + tabs, /react-native-svg|<Svg\b|<Path\b/);
+  assert.match(radio, /weight=\{300\} size=\{iconTokens\.sheetRadio\}/);
+  for (const source of [appearance, picker, currency]) {
+    assert.match(source, /<SelectionControl selected=/);
+    assert.doesNotMatch(source, /<SelectionControl[^>]*\bsize=/);
+  }
+  for (const source of [bank, appearance]) {
+    assert.match(source, /borderWidth: selected \? selectionBorder\.selected : selectionBorder\.unselected/);
+  }
 });
