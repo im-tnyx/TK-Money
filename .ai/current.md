@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 B1a schema/manager and partial B1b injected Expo adapter candidate implemented; 8 prior + 4 new isolated SQLite tests pass. Native install/lockfile/binding, declared-toolchain data CI, privacy/backup and B2 admission pending; integrity blocker remains. |
+| Status | PR #31 B2 Cash-only create/list repository candidate; 9 new Cash + 4 adapter tests pass in isolated SQLite; B1b native installation, security and production activation blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Complete blocked B1b in registry-accessible checkout: install expo-sqlite with Expo CLI, verify exact lockfile and native type binding, approve local storage/security/recovery and test on devices. Then authorize bounded Cash B2; no financial Save yet. |
+| Next action | Complete B1b in registry-accessible checkout; approve native storage/recovery, exact dependency binding and remaining Cash admission/retry policies. Continue bounded Cash lifecycle and draft/controller candidate before enabling Save. Keep integrity guard and Draft gates. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 

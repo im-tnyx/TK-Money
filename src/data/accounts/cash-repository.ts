@@ -1,0 +1,62 @@
+import { CASH_CREATE_PAYLOAD_VERSION, prepareCashCreate, type CashCreatePlanInput } from '../../domain/accounts/cash/create-command';
+import { projectLedgerBalances } from '../../domain/ledger/balance';
+import { planAccountOpening } from '../../domain/ledger/opening';
+import type { CashRepository, CashCreateResult } from '../../features/accounts/application/cash-repository';
+import type { createSqliteDatabase, SqliteValue, WriteSession } from '../sqlite/database';
+import { loadBasicHistory } from './basic-history';
+
+type OperationRow = { payload_version: number; canonical_payload: string; result_account_id: string };
+
+async function replay(session: WriteSession, row: OperationRow, command: CashCreatePlanInput): Promise<CashCreateResult> {
+  if (row.payload_version !== CASH_CREATE_PAYLOAD_VERSION) throw new Error('Unsupported create payload version');
+  if (row.canonical_payload !== command.canonicalPayload) return Object.freeze({ status: 'conflict' });
+  // Replay never runs new-account admission. Reject corrupt or unsupported stored history.
+  const history = await loadBasicHistory(session);
+  const account = history.accounts.find(item => item.id === row.result_account_id);
+  if (!account || account.type !== 'cash' || account.currency !== command.amount.currency) throw new Error('Invalid create result');
+  // The original name may have changed. Verify the original opening, not the current balance.
+  const opening = history.events.filter(event => event.header.kind === 'opening' && event.entries[0].accountId === account.id);
+  if (command.amount.minorUnits === 0 ? opening.length !== 0 : opening.length !== 1 ||
+      opening[0].header.effectiveDate !== command.effectiveDate || opening[0].entries[0].money.currency !== command.amount.currency ||
+      opening[0].entries[0].money.minorUnits !== command.amount.minorUnits) throw new Error('Invalid create opening evidence');
+  return Object.freeze({ status: 'replayed', accountId: account.id });
+}
+
+async function insert(session: WriteSession, sql: string, params: readonly SqliteValue[]): Promise<void> {
+  if ((await session.run(sql, params)).changes !== 1) throw new Error('Unexpected insert result');
+}
+
+/** Isolated Cash repository candidate. Never construct from a production connection until activation is approved. */
+export function createCashRepository(database: ReturnType<typeof createSqliteDatabase>): CashRepository {
+  return Object.freeze({
+    async create(input) {
+      const command = prepareCashCreate(input);
+      return database.write(async session => {
+        const prior = await session.first<OperationRow>('SELECT payload_version,canonical_payload,result_account_id FROM account_create_operations WHERE operation_key=?', [command.operationKey]);
+        if (prior) return replay(session, prior, command);
+        const history = await loadBasicHistory(session);
+        const { id, name, type, currency } = command.account;
+        const plan = planAccountOpening({ id, name, type, currency }, command.amount, command.opening, history.accounts, history.events);
+        const account = plan.account;
+        await insert(session, 'INSERT INTO accounts(id,name,type,currency,status) VALUES (?,?,?,?,?)', [account.id, account.name, account.type, account.currency, account.status]);
+        if (plan.opening) {
+          const { header, entries } = plan.opening;
+          await insert(session, 'INSERT INTO ledger_events(id,kind,effective_date,recorded_at,operation_key) VALUES (?,?,?,?,?)', [header.id, header.kind, header.effectiveDate, header.recordedAt, header.operationKey]);
+          for (const entry of entries) await insert(session, 'INSERT INTO ledger_entries(id,event_id,account_id,currency,minor_units) VALUES (?,?,?,?,?)', [entry.id, entry.eventId, entry.accountId, entry.money.currency, entry.money.minorUnits]);
+        }
+        await insert(session, 'INSERT INTO account_create_operations(operation_key,payload_version,canonical_payload,result_account_id) VALUES (?,?,?,?)', [command.operationKey, CASH_CREATE_PAYLOAD_VERSION, command.canonicalPayload, account.id]);
+        return Object.freeze({ status: 'created' as const, accountId: account.id });
+      });
+    },
+    list: () => database.read(async session => {
+      const history = await loadBasicHistory(session);
+      const projection = projectLedgerBalances(history.accounts, history.events);
+      const balances = new Map(projection.accounts.map(row => [row.accountId, row.balance]));
+      return Object.freeze(history.accounts.filter(account => account.type === 'cash').map(account => {
+        const balance = balances.get(account.id);
+        if (!balance) throw new Error('Missing account balance');
+        return Object.freeze({ account, balance });
+      }));
+    }),
+  });
+}
