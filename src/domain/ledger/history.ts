@@ -38,7 +38,6 @@ export function validateBasicLedgerHistory(accountsInput: unknown, eventsInput: 
     const record = requireFields(input, ['header', 'entries']);
     const event = validateLedgerEvent(record.header, record.entries, accounts);
     const { header, entries } = event;
-    if (header.kind === 'reversal') throw new Error('Reversal history policy is pending');
     if (eventIds.has(header.id)) throw new Error('Duplicate event identity');
     eventIds.add(header.id);
     // This is an ambiguity guard for one supplied snapshot, not durable replay.
@@ -56,5 +55,55 @@ export function validateBasicLedgerHistory(accountsInput: unknown, eventsInput: 
     }
     events.push(event);
   }
+  validateReversalRelations(events);
   return Object.freeze({ accounts: Object.freeze(accounts), events: Object.freeze(events) });
+}
+
+/** A7 supports one full reversal of an original income, expense or transfer only. */
+function validateReversalRelations(events: readonly LedgerEvent[]): void {
+  const byId = new Map(events.map((event) => [event.header.id, event]));
+  const reversals = new Map<string, LedgerEvent>();
+  for (const event of events) {
+    const { header, entries } = event;
+    if (header.kind !== 'reversal') continue;
+    const original = byId.get(header.originalEventId);
+    if (!original || original.header.kind === 'opening' || original.header.kind === 'reversal' ||
+        'replacesEventId' in original.header) throw new Error('Reversal history has unsupported or missing original');
+    if (reversals.has(header.originalEventId)) throw new Error('Duplicate reversal');
+    if (header.effectiveDate < original.header.effectiveDate) throw new Error('Reversal precedes original date');
+    // Original supported kinds have distinct accounts; compare by account, not entry ordering.
+    const originals = new Map(original.entries.map((entry) => [entry.accountId, entry.money]));
+    const seen = new Set<string>();
+    if (entries.length !== originals.size) throw new Error('Incomplete reversal');
+    for (const entry of entries) {
+      const money = originals.get(entry.accountId);
+      if (seen.has(entry.accountId) || !money || money.currency !== entry.money.currency ||
+          money.minorUnits !== -entry.money.minorUnits) throw new Error('Invalid reversal negation');
+      seen.add(entry.accountId);
+    }
+    reversals.set(header.originalEventId, event);
+    if (header.replacementEventId !== undefined) {
+      const replacement = byId.get(header.replacementEventId);
+      if (!replacement || !('replacesEventId' in replacement.header) ||
+          replacement.header.replacesEventId !== original.header.id || replacement.header.kind !== original.header.kind ||
+          replacement.header.effectiveDate !== header.effectiveDate || replacement.header.recordedAt !== header.recordedAt) {
+        throw new Error('Incomplete or inconsistent correction pair');
+      }
+      if (replacement.entries.length !== originals.size) throw new Error('Invalid replacement account set');
+      const replacementAccounts = new Set<string>();
+      for (const entry of replacement.entries) {
+        const money = originals.get(entry.accountId);
+        if (replacementAccounts.has(entry.accountId) || !money || money.currency !== entry.money.currency ||
+            Math.sign(money.minorUnits) !== Math.sign(entry.money.minorUnits)) throw new Error('Invalid replacement account or direction');
+        replacementAccounts.add(entry.accountId);
+      }
+    }
+  }
+  for (const { header } of events) {
+    if (!('replacesEventId' in header)) continue;
+    const reversal = reversals.get(header.replacesEventId!);
+    if (!reversal || reversal.header.kind !== 'reversal' || reversal.header.replacementEventId !== header.id) {
+      throw new Error('Missing reciprocal correction link');
+    }
+  }
 }

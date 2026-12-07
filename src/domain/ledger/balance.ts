@@ -27,6 +27,7 @@ export function deriveAccountBalance(accountId: unknown, accountsInput: unknown,
 /** Validate the whole supplied snapshot before computing exact currency-separated totals. */
 export function projectLedgerBalances(accountsInput: unknown, eventsInput: unknown): BalanceProjection {
   const history = validateBasicLedgerHistory(accountsInput, eventsInput);
+  const reversed = new Set(history.events.flatMap(({ header }) => header.kind === 'reversal' ? [header.originalEventId] : []));
   const byAccount = new Map<string, Money[]>();
   const byCurrency = new Map<PostingCurrency, { balance: Money[]; income: Money[]; expense: Money[] }>();
   for (const account of history.accounts) {
@@ -38,8 +39,8 @@ export function projectLedgerBalances(accountsInput: unknown, eventsInput: unkno
       const bucket = byCurrency.get(entry.money.currency)!;
       byAccount.get(entry.accountId)!.push(entry.money);
       bucket.balance.push(entry.money);
-      if (header.kind === 'income') bucket.income.push(entry.money);
-      if (header.kind === 'expense') bucket.expense.push(createMoney(entry.money.currency, -entry.money.minorUnits));
+      if (header.kind === 'income' && !reversed.has(header.id)) bucket.income.push(entry.money);
+      if (header.kind === 'expense' && !reversed.has(header.id)) bucket.expense.push(createMoney(entry.money.currency, -entry.money.minorUnits));
     }
   }
   const accounts = history.accounts.map((account) => Object.freeze({
