@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1b Cash shared list/manage controller candidate; 39 isolated tests pass. Native B1b, actual UI Save and durable recovery blocked. |
+| Status | PR #31 C1c partial Cash runtime composition; 47 isolated tests pass. Native dependency resolution and actual mobile Save BLOCKED. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Unblock native B1b locked install and type binding; approve storage/security/identity/date/recovery decisions and verify native runtime, then C1c composition and screen binding. Keep Draft and integrity gates. |
+| Next action | Use a registry-accessible checkout for B1b Expo SQLite installation and verified lockfile/type binding; approve storage/identity/recovery and verify native runtime, then bind actual Cash screens. No further disconnected controller layers; keep Draft and integrity gates. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 
