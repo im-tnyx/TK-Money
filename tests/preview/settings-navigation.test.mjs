@@ -128,10 +128,10 @@ test('Manage Accounts shares the Add Account route and remains a non-persistent 
   assert.match(controller, /onOpenManageAccounts: \(\) => \{ navigationGate\.current\.open\(\(\) => router\.push\('\/\(tabs\)\/more\/manage-accounts'\), tap\)/);
   assert.match(layout, /<Stack.Screen name="manage-accounts" options=\{\{ title: 'Manage Accounts', gestureEnabled: true, animation: settingsStackAnimation\(reduceMotion\) \}\}/);
   assert.match(route, /<ManageAccountsScreen \{\.\.\.useManageAccounts\(\)\} \/>/);
-  assert.match(view, /<SettingsScaffold title="Manage Accounts" onBack=\{onBack\} rightAction=\{accountAddAction\(onAdd\)\}>/);
+  assert.match(view, /<SettingsScaffold title="Manage Accounts" onBack=\{onBack\} rightAction=\{accountAddAction\(onAdd\)\} \/>/);
   assert.match(account, /rightAction=\{accountAddAction\(onAdd\)\}/);
-  assert.match(view, /Account management is not available yet/);
-  assert.match(view, /Account setup is currently a preview/);
+  assert.doesNotMatch(view, /<Text\b|Account management is not available yet|Account setup is currently a preview|Saved account management will be available/);
+  assert.match(view, /\/\/ Account setup remains a transient preview; saved-account management needs its own approved contract\./);
   assert.doesNotMatch(view, /<Pressable|<TextInput|<FlatList|onDelete|onSave|onEdit|Default Cash/);
   assert.match(back, /return useAccountEntryNavigation\(\)/);
   assert.match(hook, /useFocusEffect\(useCallback\(\(\) => \{ entry\.current\.reset\(\); \}/);
