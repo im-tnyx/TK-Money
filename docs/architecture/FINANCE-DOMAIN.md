@@ -1,8 +1,8 @@
 # Finance domain foundation
 
-**Status: PARTIALLY APPROVED — FD-01/02 only, A2 Money candidate implemented; FD-03–FD-10 remain proposed. No financial posting or persistence implemented.**
+**Status: PARTIALLY APPROVED — A2 Money and bounded A3 Account candidates implemented. FD-01/02 and common-model parts of FD-03/09 approved; other policies remain proposed. No financial posting or persistence implemented.**
 
-Canonical [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9), milestone direction v0.2.0, Core ledger. Baseline main `0d8052f5e7d133af1ffa0c32f56a2cefd9e9d7ab`. A1 design preparation was authorized. The owner's subsequent Go is interpreted as bounded approval of FD-01/02 and A2 only ([scope evidence](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7488241228)). All other decisions and any product-specific financial limits remain pending. Do not enable financial Save, implement a database, or post records before the corresponding approval and implementation.
+Canonical [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9), milestone direction v0.2.0, Core ledger. Baseline main `0d8052f5e7d133af1ffa0c32f56a2cefd9e9d7ab`. A1 design preparation was authorized. The owner's subsequent Go is interpreted as bounded approval of FD-01/02 and A2 only ([scope evidence](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7488241228)). The next owner Go authorizes bounded A3 common-account rules ([scope evidence](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7488441133)); remaining FD-03/09 policies, FD-04–08/10 and product-specific limits remain pending. Do not enable financial Save, implement a database, or post records before the corresponding approval and implementation.
 
 ## 1. Source of truth and scope
 
@@ -13,19 +13,19 @@ Canonical [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9), milestone di
 
 ## 2. Decision register
 
-Each row needs explicit owner approval or recorded revision before implementing the affected rule. FD-01/02 are approved for A2 under the linked scope; FD-03–FD-10 remain pending. Approval of A2 is not approval of account or ledger policy.
+Each row needs explicit owner approval or recorded revision before implementing the affected rule. FD-01/02 are approved for A2; FD-03/09 common-model parts only are approved for A3. Remaining FD-03/09 decisions and FD-04–08/10 are pending. A3 does not authorize financial posting, ledger policy or persistence.
 
 | ID | Proposed decision | Alternative / remaining question | Implementation gate |
 | --- | --- | --- | --- |
 | FD-01 (A2 approved) | Initial posting currencies INR, USD, EUR, GBP, each exponent 2; one domain-owned code/precision source; display is a projection, not policy. | Four codes adopted for initial domain only; existing display codes match, no preference migration. Any extension or display projection requires later review. | A2 |
 | FD-02 (A2 approved) | Signed safe-integer minor units; exact decimal parsing; reject excess precision rather than round user-entered amounts; exact checked sums. | No narrower business cap adopted in A2; approve one if needed before posting. Future rounding modes remain pending. | A2 |
-| FD-03 | One account type and immutable posting currency; asset/liability classification derived from type; signed net-position convention. | Confirm liability sign, overdraw/credit balances, name length/duplicates, count caps and Default Cash. | A3/A5 |
+| FD-03 (A3 partial) | One immutable account type and posting currency; asset/liability classification derived from type; opaque ID and normalized nonblank name. | Signed net-position and liability sign, overdraw/credit balances, name length/duplicates, count caps and Default Cash remain pending. | A3/A5 |
 | FD-04 | Separate immutable event header and signed ledger entries; explicit local civil effective date and UTC recorded time; no full general-ledger chart of accounts in v1. | Decide timezone/date defaults, future/backdated dates and stable ordering. | A4 |
 | FD-05 | Account creation + nonzero opening event committed atomically; zero opening creates no monetary entry; opening never counts as income/expense. | Decide negative opening/overdraft, opening date, card/loan/investment semantics. | A5/#10 |
 | FD-06 | Same-currency transfer uses exactly two opposing entries across distinct accounts, atomic; no implicit FX. | Decide overdraft/insufficient-funds rule and transfer eligibility across asset/liability/special accounts. | A6 |
 | FD-07 | Full explicit reversal with original event link and negated entries; replacement separate but atomic when correcting; never overwrite history. | Decide adjustment/report classification, reversal effective-date policy and correction UX. | A7/#11 |
 | FD-08 | Stable opaque IDs and operation keys supplied by application boundary; same key+canonical payload is idempotent, different payload conflicts. | Choose ID generation method and durable retry/failure policy when storage is designed. | A4/#8 |
-| FD-09 | Archive is not deletion; preserve account identity and history; block new ordinary posting to archived accounts; no hard delete with history. | Confirm nonzero archive policy, restore, correction exception, duplicate names, per-type limits, custom-group mapping and payment-mode metadata lifecycle. | A3/#10 |
+| FD-09 (A3 partial) | Active/archived state; preserve identity; block ordinary active-state operations for archived accounts; no delete operation. Pure archive candidate requires matching zero-balance evidence as interim fail-closed gate. | Nonzero archive, restore, correction exception, duplicate names, per-type limits, custom-group mapping, payment-mode metadata and authoritative transactional archive admission remain pending. | A3/#10 |
 | FD-10 | Local-only typed repositories and atomic operations; versioned SQLite migrations, referential integrity, no silent reset. | Approve exact SDK-compatible dependency, schema, encryption/backup policy and migration recovery separately in #8. | #8 |
 
 Where an open decision affects correctness, fail closed or defer the corresponding capability; do not silently choose product policy during implementation. Current approved display caps (two new Subs, legacy preservation; five custom display groups; bank draft caps 3/3/1/1 and nickname length 60) are not account-count limits. Do not infer financial posting support from UI availability.
@@ -45,11 +45,14 @@ type Money = Readonly<{ currency: PostingCurrency; minorUnits: number }>;
 - Keep one financial currency definition owner in `src/domain/money/`; existing shared catalog remains display-only until a reviewed projection/compatibility migration is needed. No duplicated authoritative tables or domain import from feature/UI/provider. Currency preference changes/removal do not reinterpret any persisted account or entry; report buckets by stored currency.
 - Direct money entry requires no rounding. Any future division, conversion, interest or amortization requires explicit exact representation, rounding mode and point, with approved fixtures. Never route historical FX through the display reference service. Retain the owner-approved future FX direction in [Currency Preferences](CURRENCY-PREFERENCES.md#future-transaction-fx-policy-owner-approved-direction-not-implemented); no financial quote retrieval or posting in A1–A7.
 
-## 4. Proposed account contract
+## 4. Account contract (bounded A3 implementation)
 
-A minimal common record: opaque account ID, normalized display name, type discriminant, posting currency, lifecycle state, creation metadata. Type-specific metadata only when its meaning is approved. Do not persist a mutable currentBalance or a second independent financial type label.
+A3 implements `src/domain/accounts/` with `account-type.ts`, `account.ts`, `account-validation.ts` and `account-lifecycle.ts`. The immutable common record contains `id`, `name`, `type`, `currency`, `status`. Creation metadata awaits FD-04. Type-specific metadata is deferred. No mutable `currentBalance` or independent financial classification field is admitted.
 
-| Type | Classification (proposed) | Existing UI fields and boundary |
+- `createAccount` constructs an active model candidate only, not a financial creation operation. Opaque IDs are caller-supplied, nonblank, without surrounding whitespace/control characters and preserved exactly; generation, global uniqueness and collision handling await FD-08/storage. Names are trimmed, nonblank, reject control characters and preserve Unicode/internal spacing; business length, duplicate-name and count policy remain pending. `validateAccount` accepts canonical active/archived records, rejects unexpected/missing fields and noncanonical names, and returns a frozen copy. No clock reads or silent repair.
+- `renameAccount` produces a frozen active replacement without changing ID/type/currency; `requireActiveAccount` checks lifecycle only, not financial posting eligibility. `proposeAccountArchive` produces an archived candidate only for a matching account ID and validated same-currency zero-balance evidence. This is an interim fail-closed gate, not approval of nonzero archive policy or a persistence API. The future repository must derive authoritative balance and check all applicable constraints inside a serialized transaction; caller evidence alone is insufficient. No restore, delete, archived metadata edit, correction exception or automatic account creation.
+
+| Type | Classification (A3) | Existing UI fields and boundary |
 | --- | --- | --- |
 | Cash | Asset | Name, raw opening amount, currency |
 | Bank | Asset | Same; optional payment-mode nicknames, not credentials |
@@ -60,7 +63,7 @@ A minimal common record: opaque account ID, normalized display name, type discri
 
 Proposed net-position signs: positive balance means value held or a credit position, negative means amount owed/deficit. Liability debt is represented by a negative signed balance; a payment from Cash into a credit card increases the liability account's signed position toward zero while decreasing Cash. Display of amount owed is a derived presentation, not a second ledger amount. Whether credit balances/overdrafts are allowed is FD-03/06. Do not infer opening debt from limit minus available limit or from loan principal; confirm actual outstanding/fees and effective-date meaning first. Cash/Bank/Wallet are the proposed first persistence types; special types remain disabled for financial Save until specific contracts are approved, even if their forms already render.
 
-Custom labels remain display metadata, not new financial account types or IDs. A future group assignment must use stable identity, define removal/reassignment and avoid orphan references. No account currency mutation/revaluation of existing entries. Account renaming must preserve identity. Propose archive without deletion, preserve histories and require explicit restore or approved correction paths; nonzero archive disposition remains open. No automatic Default Cash or arbitrary account caps. Persist payment-mode names/types only after approval, preserving existing draft caps as proposal inputs; never collect bank card numbers, UPI credentials, tokens or bank login details.
+Custom labels remain display metadata, not new financial account types or IDs. A future group assignment must use stable identity, define removal/reassignment and avoid orphan references. No account currency mutation/revaluation of existing entries. Account renaming must preserve identity. A3 models archive without deletion; future repository must preserve histories and require separately approved restore/correction paths. Nonzero archive disposition remains open. No automatic Default Cash or arbitrary account caps. Persist payment-mode names/types only after approval, preserving existing draft caps as proposal inputs; never collect bank card numbers, UPI credentials, tokens or bank login details.
 
 ## 5. Proposed financial event and ledger contract
 
@@ -115,7 +118,7 @@ SQLite under `src/data/sqlite/` is planned, not installed. Exact Expo SDK compat
 | --- | --- | --- |
 | A1 | Proposed contract and decision register (this document) | Owner review and applicable approvals |
 | A2 | Pure money registry, exact parser and checked arithmetic (implemented candidate; review/CI pending) | FD-01/02 approved |
-| A3 | Account identity/type and validation | FD-03/09, dependent metadata decisions |
+| A3 | Account identity/type and lifecycle validation (bounded candidate implemented; review/CI pending) | FD-03/09 common-model parts; dependent metadata decisions pending |
 | A4 | Event/entry types and validation | FD-04/08 |
 | A5 | Opening and exact derived balances | FD-03/05 |
 | A6 | Transfer invariants | FD-06 |
@@ -124,7 +127,7 @@ SQLite under `src/data/sqlite/` is planned, not installed. Exact Expo SDK compat
 | B (#8) | Typed SQLite adapter, migrations and atomic persistence | Domain contract and FD-10 |
 | C (#10) | Account management UI wiring, first approved account types, then special types | Actual repository/device acceptance and applicable FD decisions |
 
-Deterministic fixtures: the A2 money cases are implemented in `tests/domain/money.test.ts` and tested in an isolated local environment; account/ledger/transfer/reversal cases remain proposed, not executed.
+Deterministic fixtures: A2 money and A3 account common-model cases are implemented in `tests/domain/money.test.ts` and `tests/domain/account.test.ts`, tested in an isolated local environment (22 tests). Ledger/transfer/reversal and product-specific account cases remain proposed, not executed.
 
 | Case | Expected |
 | --- | --- |
@@ -141,7 +144,8 @@ Deterministic fixtures: the A2 money cases are implemented in `tests/domain/mone
 | Reverse 200,000 INR expense | +200000 entry linked to original; expense contribution negated; original unchanged |
 | Reverse transfer or duplicate reversal | Both negations atomic; reject repeated reversal or partial write |
 | Duplicate operation after uncertain response | Same payload returns committed result; different payload conflicts |
-| Archived account or invalid group/type/currency | Reject unsupported new operation; retained history unaffected |
+| Account identity, six classifications, canonical name, currency and lifecycle | Immutable common model; invalid/extra fields rejected; no persisted balance |
+| Archive candidate | Matching ID/currency and zero balance; nonzero/mismatch/malformed evidence rejected; archived active-state operations rejected; original unchanged |
 | Invalid leap day / same-day ordering | Deterministic validation and order |
 | Display currency/decimal preference change | No stored monetary mutation |
 
@@ -149,4 +153,4 @@ A2–A8 must run pure Node TypeScript tests. A2 adds `npm run test:domain` (`tsx
 
 ## 9. Approval and next action
 
-Review the A2 candidate and exact-head checks. FD-01/02 are the only adopted decisions; FD-03–FD-10 remain pending. Obtain explicit FD-03/09 decisions and A3 scope before implementing account models. Record other decisions before the affected slices. A2 does not satisfy full Issue #9 acceptance. Draft PR only, no merge authorization, no changes to Issues #8/#10/#11/#12 or PR #26. See the [active task](../../.ai/tasks/2026-12-07-finance-domain-foundation.md).
+Review the A3 candidate and exact-head checks. FD-01/02 and common-model parts of FD-03/09 are adopted under bounded owner scope. Obtain explicit FD-04/08 decisions and A4 scope before implementing events/entries; retain remaining FD-03/09 and FD-05–07/10 decisions before their affected slices. A3 does not satisfy full Issue #9 acceptance. Draft PR only, no merge authorization, no changes to Issues #8/#10/#11/#12 or PR #26. See the [active task](../../.ai/tasks/2026-12-07-finance-domain-foundation.md).
