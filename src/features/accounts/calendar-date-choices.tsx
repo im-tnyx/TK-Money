@@ -1,7 +1,7 @@
 import { Animated, I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { accountFormTokens, selectionRowTokens, typographyTokens } from '../../shared/theme/tokens';
+import { accountFormTokens, selectionBorder, selectionRowTokens, typographyTokens } from '../../shared/theme/tokens';
 import { AccountDateValue, AccountFieldRow } from './account-form-fields';
 import { DateChoiceGrid } from './date-choice-grid';
 import { useCalendarPageSwipe } from './use-calendar-month-swipe';
@@ -31,7 +31,10 @@ export function CalendarDateChoices({ mode, yearRange, pagePart, onMode, navigat
     <View style={styles.navigationRow}>
       <Pressable accessibilityRole="button" accessibilityLabel="Show dates" accessibilityState={{ selected: mode === 'date', disabled: modeDisabled }}
         disabled={modeDisabled} onPress={() => onMode('date')} style={({ pressed }) => [styles.arrow, pressed && styles.muted]}>
-        <MaterialSymbol name="calendar_month" weight={200} size={accountFormTokens.date.iconSize} color={mode === 'date' ? colors.accent : colors.textPrimary} />
+        <View pointerEvents="none" style={[styles.dateModeCircle, { borderColor: mode === 'date' ? colors.accent : colors.surfaceBorder,
+          borderWidth: mode === 'date' ? selectionBorder.selected : selectionBorder.unselected }]}>
+          <MaterialSymbol name="calendar_month" weight={200} size={accountFormTokens.date.iconSize} color={mode === 'date' ? colors.accent : colors.textPrimary} />
+        </View>
       </Pressable>
       {navigation.map(({ part, label, accessibilityLabel, previousDisabled, nextDisabled, onPrevious, onNext }) =>
       <View key={part} style={styles.navigation}>
@@ -41,6 +44,7 @@ export function CalendarDateChoices({ mode, yearRange, pagePart, onMode, navigat
           <MaterialSymbol name={I18nManager.isRTL ? 'chevron_right' : 'chevron_left'} weight={300} size={accountFormTokens.date.iconSize} color={colors.textPrimary} />
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={'Choose ' + part + ', ' + accessibilityLabel}
+          accessibilityHint={part === 'year' && yearRange ? 'Visible years ' + yearRange : undefined}
           accessibilityState={{ selected: mode === part, disabled: modeDisabled }} disabled={modeDisabled} onPress={() => onMode(part)}
           style={({ pressed }) => [styles.navigationLabel, pressed && styles.muted]}>
           <Text accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={accountFormTokens.date.navigationLabelMinimumFontScale}
@@ -53,7 +57,6 @@ export function CalendarDateChoices({ mode, yearRange, pagePart, onMode, navigat
         </Pressable>
       </View>)}
     </View>
-    {yearRange && <Text accessibilityLiveRegion="polite" style={[styles.navigationText, typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>{yearRange}</Text>}
     <View {...panHandlers} onLayout={onViewportLayout} style={styles.viewport}>
       <Animated.View style={{ transform: [{ translateX }] }}>
         <DateChoiceGrid choices={choices} interactionBlocked={busy} viewportWidth={width} period={period} />
@@ -78,6 +81,8 @@ const styles = StyleSheet.create({
   navigation: { flex: accountFormTokens.date.navigationFlex, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
   navigationLabel: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, justifyContent: 'center' },
   navigationText: { minWidth: 0, textAlign: 'center' },
+  dateModeCircle: { width: accountFormTokens.date.modeVisualSize, height: accountFormTokens.date.modeVisualSize,
+    borderRadius: accountFormTokens.date.modeRadius, alignItems: 'center', justifyContent: 'center' },
   arrow: { minWidth: accountFormTokens.touchSize, minHeight: accountFormTokens.touchSize, alignItems: 'center', justifyContent: 'center' },
   muted: { opacity: selectionRowTokens.dimOpacity },
 });

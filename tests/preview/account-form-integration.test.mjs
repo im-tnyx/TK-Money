@@ -561,6 +561,11 @@ test('civil Calendar has leading Date action, equal Month/Year mode targets and 
   assert.match(materialSymbols, /props\.weight === 200 \? lightCalendarSymbols\[props\.name\]/);
   assert.match(read('src/features/accounts/account-form-fields.tsx'), /<MaterialSymbol name=\{fieldSymbols\[icon\]\} size=\{accountFormTokens\.leading\.iconSize\} color=\{color\}/);
   assert.match(calendar, /accessibilityLabel=\{'Choose ' \+ part \+ ', ' \+ accessibilityLabel\}/);
+  assert.match(calendar, /accessibilityHint=\{part === 'year' && yearRange \? 'Visible years ' \+ yearRange : undefined\}/);
+  assert.doesNotMatch(calendar, /\{yearRange && <Text|>\{yearRange\}<\/Text>/);
+  assert.match(calendar, /<View pointerEvents="none" style=\{\[styles\.dateModeCircle, \{ borderColor: mode === 'date' \? colors\.accent : colors\.surfaceBorder,\s*borderWidth: mode === 'date' \? selectionBorder\.selected : selectionBorder\.unselected \}\]\}/);
+  assert.match(calendar, /dateModeCircle: \{ width: accountFormTokens\.date\.modeVisualSize, height: accountFormTokens\.date\.modeVisualSize,\s*borderRadius: accountFormTokens\.date\.modeRadius, alignItems: 'center', justifyContent: 'center' \}/);
+  assert.match(calendar, /arrow: \{ minWidth: accountFormTokens\.touchSize, minHeight: accountFormTokens\.touchSize, alignItems: 'center', justifyContent: 'center' \}/);
   assert.match(calendar, /accessibilityState=\{\{ selected: mode === part, disabled: modeDisabled \}\}/);
   assert.match(calendar, /disabled=\{modeDisabled\} onPress=\{\(\) => onMode\(part\)\}/);
   assert.match(calendar, /const modeDisabled = busy \|\| !swipe\.enabled/);
