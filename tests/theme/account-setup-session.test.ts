@@ -2,6 +2,7 @@ import { switchCurrency } from './account-currency-fixture';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultCurrencyPreferences, type CurrencyPreferences } from '../../src/shared/currency/currency-preference';
+import { accountEditorInteraction } from '../../src/features/accounts/account-entry-navigation';
 import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup } from '../../src/features/accounts/account-setup-session';
 
 const prefs: CurrencyPreferences = { ...defaultCurrencyPreferences(), subCodes: ['USD', 'EUR'] };
@@ -196,4 +197,28 @@ test('legacy third Sub remains saved but cannot be selected by any account group
     assert.equal(switchCurrency(state, id, 'GBP', legacy), state);
   }
   assert.deepEqual(accountCurrencies({ ...legacy, subCodes: ['EUR', 'GBP'] }), ['INR', 'EUR', 'GBP']);
+});
+
+test('group picker reopens after selection, Done and interrupted Close across all six account groups', () => {
+  let state = createAccountSetupSession();
+  const groups = ['cash', 'bank', 'credit-card', 'wallet', 'loan', 'investment'] as const;
+  for (const group of groups) {
+    if (!state.pickerOpen) {
+      assert.equal(accountEditorInteraction(state.pickerOpen, false, false).interactionBlocked, false);
+      state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
+    }
+    assert.equal(state.pickerOpen, true);
+    state = updateAccountSetup(state, { type: 'group.select', group, today: '2026-12-07' }, prefs);
+    assert.equal(state.group, group);
+    assert.equal(state.pickerOpen, false);
+    const drafts = state.drafts;
+    assert.equal(accountEditorInteraction(false, false, true).preventRemove, false);
+    // An ignored exit restores the same session; no draft reset is required.
+    assert.equal(accountEditorInteraction(false, false, false).interactionBlocked, false);
+    state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
+    assert.equal(state.pickerOpen, true);
+    state = updateAccountSetup(state, { type: 'picker.close' }, prefs);
+    assert.equal(state.pickerOpen, false);
+    assert.equal(state.drafts, drafts);
+  }
 });

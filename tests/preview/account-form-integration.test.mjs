@@ -406,10 +406,9 @@ test('payment overflow has compact shape, accessible overlay, and guarded contro
   assert.match(screen, /contentAccessibilityHidden=\{paymentMenu !== null\} scrollEnabled=\{paymentMenu === null\}/);
   assert.match(read('src/shared/ui/screen-scaffold.tsx'), /accessibilityElementsHidden=\{contentAccessibilityHidden\}/);
   assert.match(screen, /\{paymentMenu && <BankPaymentModeMenu \{\.\.\.paymentMenu\} \/>\}/);
-  assert.match(controller, /usePreventRemove\(interactionBlocked, \(\{ data \}\) => \{/);
-  assert.match(controller, /const intent = accountEditorRemovalIntent\(closing.current, activeMenu !== null\)/);
-  assert.match(controller, /if \(intent === 'exit'\) \{[\s\S]*?if \(resumedExit.current\) return;[\s\S]*?resumedExit.current = true;\s*navigation.dispatch\(data.action\);\s*return;/);
-  assert.match(controller, /if \(intent === 'dismiss-menu'\) dismissModeMenu\(\);\s*else dismissSheet\(\);/);
+  assert.match(controller, /accountEditorInteraction\(sheetRequested, activeMenu !== null, exitRequested\)/);
+  assert.match(controller, /usePreventRemove\(preventRemove, \(\) => \{\s*if \(closing.current\) return;\s*if \(activeMenu\) dismissModeMenu\(\);\s*else dismissSheet\(\);/);
+  assert.doesNotMatch(controller, /usePreventRemove\(interactionBlocked|navigation\.dispatch\(data\.action\)|resumedExit/);
   assert.match(controller, /menuOrigin\.current\?\.key !== activeMenu\.key/);
   assert.match(tabIcon, /size = bottomNavigation\.iconSize/);
   assert.doesNotMatch(bank, /<Modal\b|<RowAction\b/);

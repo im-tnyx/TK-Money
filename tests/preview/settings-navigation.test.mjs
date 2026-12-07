@@ -143,8 +143,9 @@ test('Manage Accounts shares the Add Account route and remains a non-persistent 
   assert.match(entry, /add: \(router: AccountEntryRouter\) => gate\.open\(\(\) => router\.push\('\/add-account'\)/);
   assert.match(entry, /backFromManage: \(router: AccountEntryRouter\) => gate\.open/);
   assert.match(entry, /if \(router\.canGoBack\(\)\) router\.back\(\);\s*else router\.replace\('\/\(tabs\)\/more'\);/);
-  assert.match(editor, /requestAccountEditorClose\(closing, router, \(\) => \{/);
-  assert.match(entry, /export function requestAccountEditorClose\([\s\S]*?if \(router\.canGoBack\(\)\) router\.back\(\);\s*else router\.replace\('\/\(tabs\)\/account'\);/);
+  assert.match(editor, /requestAccountEditorClose\(closing, \(\) => \{/);
+  assert.match(editor, /return scheduleAccountEditorClose\(closing, \{/);
+  assert.match(entry, /export function scheduleAccountEditorClose\([\s\S]*?if \(router\.canGoBack\(\)\) router\.back\(\);\s*else router\.replace\('\/\(tabs\)\/account'\);/);
   assert.match(editor, /saveAction: \{[^}]*disabled: true/);
   assert.doesNotMatch(hook + entry, /useHapticFeedback|expo-haptics/);
   assert.doesNotMatch([view, back, hook, entry].join('\n'), /AsyncStorage|expo-sqlite|fetch\(|currencyPreferenceStore/);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { accountAddAction, accountEditorRemovalIntent, createAccountEntryNavigation, requestAccountEditorClose } from '../../src/features/accounts/account-entry-navigation';
+import { accountAddAction, accountEditorInteraction, createAccountEntryNavigation, requestAccountEditorClose, scheduleAccountEditorClose } from '../../src/features/accounts/account-entry-navigation';
 
 function routerFixture() {
   const calls: string[] = [];
@@ -60,43 +60,99 @@ test('failed Add navigation unlocks the entry gate; action is shared and statele
   assert.deepEqual(calls, ['push:/add-account']);
 });
 
-test('explicit editor Close exits once regardless of pending group picker or menu, preserving stack history', () => {
-  for (const menuOpen of [false, true]) {
-    const calls: string[] = [];
-    const closing = { current: false };
-    const router = {
-      canGoBack: () => true,
-      back: () => {
-        assert.equal(closing.current, true);
-        assert.equal(accountEditorRemovalIntent(closing.current, menuOpen), 'exit');
-        calls.push('back');
-      },
-      replace: (href: '/(tabs)/account') => { calls.push('replace:' + href); },
-    };
-    const prepare = () => { assert.equal(closing.current, true); calls.push('hide-overlays-and-keyboard'); };
-    assert.equal(requestAccountEditorClose(closing, router, prepare), true);
-    assert.equal(requestAccountEditorClose(closing, router, prepare), false);
-    assert.deepEqual(calls, ['hide-overlays-and-keyboard', 'back']);
+function exitFixture(history = true) {
+  const closing = { current: false };
+  const calls: string[] = [];
+  const frames = new Map<number, () => void>();
+  let nextId = 0;
+  let focused = true;
+  let ignore = false;
+  let fail = false;
+  const router = {
+    isFocused: () => focused,
+    canGoBack: () => history,
+    back: () => {
+      calls.push('back');
+      if (fail) throw new Error('back failed');
+      if (!ignore) focused = false;
+    },
+    replace: (href: '/(tabs)/account') => { calls.push('replace:' + href); focused = false; },
+  };
+  const request = (cb: () => void) => { const id = ++nextId; frames.set(id, cb); return id; };
+  const cancel = (id: number) => { frames.delete(id); };
+  const step = () => { const callbacks = [...frames.values()]; frames.clear(); callbacks.forEach(cb => cb()); };
+  const schedule = () => scheduleAccountEditorClose(closing, router, request, cancel, () => calls.push('restore'));
+  const begin = () => requestAccountEditorClose(closing, () => calls.push('prepare'));
+  return { closing, calls, step, begin, schedule, captured: () => [...frames.values()][0]!,
+    setFocused: (value: boolean) => { focused = value; },
+    setIgnore: (value: boolean) => { ignore = value; },
+    setFail: (value: boolean) => { fail = value; } };
+}
+
+test('overlay admission and route removal guard are independent during an explicit Close', () => {
+  for (const [sheet, menu] of [[false, false], [true, false], [false, true]] as const) {
+    assert.deepEqual(accountEditorInteraction(sheet, menu, false), {
+      interactionBlocked: sheet || menu, preventRemove: sheet || menu,
+    });
+    assert.deepEqual(accountEditorInteraction(sheet, menu, true), {
+      interactionBlocked: true, preventRemove: false,
+    });
   }
 });
 
-test('ordinary Back dismisses an active overlay; direct-entry Close falls back to Account', () => {
-  assert.equal(accountEditorRemovalIntent(false, true), 'dismiss-menu');
-  assert.equal(accountEditorRemovalIntent(false, false), 'dismiss-sheet');
-  const calls: string[] = [];
-  const closing = { current: false };
-  const router = { canGoBack: () => false, back: () => { calls.push('back'); },
-    replace: (href: '/(tabs)/account') => { calls.push('replace:' + href); } };
-  assert.equal(requestAccountEditorClose(closing, router, () => calls.push('prepare')), true);
-  assert.deepEqual(calls, ['prepare', 'replace:/(tabs)/account']);
+test('explicit editor Close dispatches once only after the committed guard release and preserves history', () => {
+  const f = exitFixture();
+  assert.equal(f.begin(), true);
+  assert.equal(f.begin(), false);
+  assert.deepEqual(f.calls, ['prepare']);
+  assert.equal(accountEditorInteraction(true, false, f.closing.current).preventRemove, false);
+  const dispose = f.schedule();
+  f.step();
+  assert.deepEqual(f.calls, ['prepare']);
+  f.step();
+  assert.deepEqual(f.calls, ['prepare', 'back']);
+  f.step(); f.step(); dispose();
+  assert.deepEqual(f.calls, ['prepare', 'back']);
 });
 
-test('editor Close unlocks if preparation or navigation throws and admits a retry', () => {
+test('direct entry falls back to Account and unfocused or cancelled exits do not pop another route', () => {
+  const direct = exitFixture(false);
+  direct.begin(); direct.schedule(); direct.step(); direct.step();
+  assert.deepEqual(direct.calls, ['prepare', 'replace:/(tabs)/account']);
+  for (const mode of ['cancel', 'blur'] as const) {
+    const f = exitFixture();
+    f.begin(); const dispose = f.schedule(); f.step();
+    const stale = f.captured();
+    if (mode === 'cancel') dispose();
+    else f.setFocused(false);
+    stale();
+    assert.deepEqual(f.calls, ['prepare']);
+    dispose();
+  }
+});
+
+test('ignored or failed navigation restores editor admission and allows another Close', () => {
+  for (const mode of ['ignore', 'throw'] as const) {
+    const f = exitFixture();
+    f.setIgnore(mode === 'ignore');
+    f.setFail(mode === 'throw');
+    f.begin(); f.schedule(); f.step(); f.step();
+    if (mode === 'ignore') {
+      assert.equal(f.closing.current, true);
+      f.step(); f.step();
+    }
+    assert.equal(f.closing.current, false);
+    assert.deepEqual(f.calls, ['prepare', 'back', 'restore']);
+    assert.deepEqual(accountEditorInteraction(false, false, f.closing.current), { interactionBlocked: false, preventRemove: false });
+    f.setIgnore(false); f.setFail(false);
+    assert.equal(f.begin(), true);
+    f.schedule(); f.step(); f.step();
+    assert.deepEqual(f.calls, ['prepare', 'back', 'restore', 'prepare', 'back']);
+  }
+});
+
+test('editor Close unlocks if preparation throws before the guard-release render', () => {
   const closing = { current: false };
-  const router = { canGoBack: () => true, back: () => {}, replace: (_href: '/(tabs)/account') => {} };
-  assert.throws(() => requestAccountEditorClose(closing, router, () => { throw new Error('prepare failed'); }));
+  assert.throws(() => requestAccountEditorClose(closing, () => { throw new Error('prepare failed'); }));
   assert.equal(closing.current, false);
-  assert.throws(() => requestAccountEditorClose(closing, { ...router, back: () => { throw new Error('back failed'); } }, () => {}));
-  assert.equal(closing.current, false);
-  assert.equal(requestAccountEditorClose(closing, router, () => {}), true);
 });
