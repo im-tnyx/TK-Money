@@ -4,16 +4,16 @@ import type { CurrencyCode } from '../../shared/currency/currency-catalog';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { accountFormTokens, inputTokens, typographyTokens } from '../../shared/theme/tokens';
 import { CurrencySelector, type CurrencyChoice } from '../../shared/ui/currency-selector';
-import { CurrencyExchangeIcon } from '../../shared/ui/currency-exchange-icon';
 import { InputField } from '../../shared/ui/input-field';
 import { MaterialSymbol, type MaterialSymbolName } from '../../shared/ui/material-symbol';
 
 const fieldSymbols = {
   rate: 'percent', tenure: 'schedule', details: 'notes',
+  autoPay: 'currency_exchange_arrows',
   calendar_month: 'calendar_month', payments: 'payments', text_fields_alt: 'text_fields_alt',
 } as const satisfies Record<string, MaterialSymbolName>;
 type AccountFieldIconName = keyof typeof fieldSymbols;
-type FieldLeading = { icon: AccountFieldIconName } | { symbol: string } | { currencyExchange: CurrencyCode };
+type FieldLeading = { icon: AccountFieldIconName } | { symbol: string };
 
 function AccountFieldIcon({ icon, color }: { icon: AccountFieldIconName; color: string }) {
   return <MaterialSymbol name={fieldSymbols[icon]} size={accountFormTokens.leading.iconSize} color={color} />;
@@ -39,9 +39,8 @@ export function AccountFieldRow({ leading, label, reserveCaption = true, childre
     </View>}
     <View style={styles.row}>
       <View accessible={false} style={styles.leading}>
-        {'currencyExchange' in leading
-          ? <CurrencyExchangeIcon code={leading.currencyExchange} size={accountFormTokens.leading.iconSize} color={color} />
-          : 'icon' in leading ? <AccountFieldIcon icon={leading.icon} color={color} />
+        {'icon' in leading
+          ? <AccountFieldIcon icon={leading.icon} color={color} />
           : <Text accessible={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}
               style={[typographyTokens.accountCurrencySymbol, fontStyle('600'), styles.symbol, { color }]}>{leading.symbol}</Text>}
       </View>

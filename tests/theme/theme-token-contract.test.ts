@@ -98,7 +98,6 @@ test('existing component and typography metrics retain their exact values', () =
   assert.deepEqual(typographyTokens.bodyEmphasis, { fontSize: 16, fontWeight: '600' });
   assert.deepEqual(typographyTokens.secondary, { fontSize: 14, fontWeight: '400' });
   assert.deepEqual(typographyTokens.caption, { fontSize: 12, fontWeight: '400' });
-  assert.deepEqual(typographyTokens.currencyExchangeSymbol, { fontSize: 12, lineHeight: 14, fontWeight: '500' });
   assert.deepEqual(typographyTokens.button, { fontSize: 16, fontWeight: '600' });
   assert.deepEqual(typographyTokens.screenTitle('ios'), { fontSize: 17, fontWeight: '600' });
   assert.deepEqual(typographyTokens.screenTitle('android'), { fontSize: 20, fontWeight: '500' });

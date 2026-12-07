@@ -90,7 +90,7 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
   const toolbar = read('src/shared/ui/top-bar.tsx');
   const button = read('src/shared/theme/tokens/components/button.ts');
   assert.match(icons, /save: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M800-663\.08v438\.46/);
-  for (const name of ['calendar_month', 'payments', 'text_fields_alt', 'percent', 'schedule', 'autorenew', 'notes']) {
+  for (const name of ['calendar_month', 'payments', 'text_fields_alt', 'percent', 'schedule', 'autorenew', 'notes', 'currency_exchange_arrows']) {
     assert.ok(icons.includes(name + ": {\n    weight: 300, viewBox: '0 -960 960 960',"));
   }
   for (const name of ['check', 'radio_button_checked', 'radio_button_unchecked']) {
@@ -416,7 +416,7 @@ test('compact account gutters, Auto Pay spacing and investment tenure unit prese
   assert.match(tokens, /horizontalPadding: layout\.screenHorizontalPadding, topPadding: spacing\.sm/);
   assert.match(screen, /paddingHorizontal: accountFormTokens\.horizontalPadding, paddingBottom: accountFormTokens\.verticalPadding/);
   assert.match(screen, /paddingTop: topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
-  assert.match(credit, /<AccountFieldRow leading=\{\{ currencyExchange: currencyCode \}\} reserveCaption=\{false\}>/);
+  assert.match(credit, /<AccountFieldRow leading=\{\{ icon: 'autoPay' \}\} reserveCaption=\{false\}>/);
   assert.match(credit, /<Toggle value=\{false\} disabled accessibilityLabel="Auto Pay"/);
   assert.match(investment, /<CalendarDateField label="Start Date" value=\{startDate\} expanded=\{dateExpanded\} disabled=\{dateDisabled\} onOpen=\{onOpenDate\}\s*display=\{startDateDisplay\} showChevron=\{false\} \/>/);
   assert.match(investment, /label="Tenure \(Months, Optional\)"/);
@@ -469,7 +469,7 @@ test('linked rows, group typography, credit card icons and investment date share
   assert.match(fields, /const color = colors\.textPrimary/);
   assert.match(fields, /<AccountFieldIcon icon=\{leading\.icon\} color=\{color\}/);
   assert.match(credit, /<AccountFieldRow label="From" leading=\{\{ icon: 'payments' \}\}>/);
-  assert.match(credit, /<AccountFieldRow leading=\{\{ currencyExchange: currencyCode \}\} reserveCaption=\{false\}>/);
+  assert.match(credit, /<AccountFieldRow leading=\{\{ icon: 'autoPay' \}\} reserveCaption=\{false\}>/);
   assert.match(credit, /<Toggle value=\{false\} disabled accessibilityLabel="Auto Pay" accessibilityHint="Not available yet" \/>/);
   assert.match(credit, /color: colors\.textSecondary \}\]\}>Payment<\/Text>/);
   assert.match(credit, /color: colors\.textSecondary \}\]\}>Auto Pay<\/Text>/);

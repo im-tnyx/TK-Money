@@ -3,7 +3,7 @@ import { MaterialGlyph } from './material-glyph';
 import { resolveToolbarOpticalViewBox, type ToolbarOpticalSymbolName } from './toolbar-optical-geometry';
 
 // Google Material Symbols Outlined, FILL=0, GRAD=0, optical size 24.
-// All glyphs are original 24px SVG paths from Google's pinned repository.
+// Glyphs use original 24px SVG paths from Google's pinned repository, except the documented arrows-only currency_exchange adaptation.
 // Default actions, Bank Payment Mode and navigation glyphs use wght 200; account fields and sheet radio controls use 300.
 // Source revisions and verification limitations: ../assets/material-symbols/README.md.
 const symbols = {
@@ -82,6 +82,11 @@ const symbols = {
   schedule: {
     weight: 300, viewBox: '0 -960 960 960',
     d: 'm618.92-298.92 42.16-42.16L510-492.16V-680h-60v212.15l168.92 168.93ZM480.07-100q-78.84 0-148.21-29.92t-120.68-81.21q-51.31-51.29-81.25-120.63Q100-401.1 100-479.93q0-78.84 29.92-148.21t81.21-120.68q51.29-51.31 120.63-81.25Q401.1-860 479.93-860q78.84 0 148.21 29.92t120.68 81.21q51.31 51.29 81.25 120.63Q860-558.9 860-480.07q0 78.84-29.92 148.21t-81.21 120.68q-51.29 51.31-120.63 81.25Q558.9-100 480.07-100ZM480-480Zm0 320q133 0 226.5-93.5T800-480q0-133-93.5-226.5T480-800q-133 0-226.5 93.5T160-480q0 133 93.5 226.5T480-160Z',
+  },
+  // Adapted from Google currency_exchange: both outer contours, no center dollar.
+  currency_exchange_arrows: {
+    weight: 300, viewBox: '0 -960 960 960',
+    d: 'M480-60q-117 0-212.35-57.93-95.34-57.92-149.57-155.23v119.31h-60v-220h220v60H164.46q43.38 87.39 128.23 140.62Q377.54-120 480-120q73.46 0 137.81-27.15 64.34-27.16 112.65-74.12 48.31-46.96 77.58-110.92 29.27-63.96 31.58-137.81h59.99q-1.92 85.23-35.65 159.85-33.73 74.61-90.46 130.38Q716.77-124 641.19-92 565.61-60 480-60ZM60.39-490q2.69-87.15 36.8-161.96 34.12-74.81 91.23-130.19 57.12-55.39 132.12-86.62Q395.54-900 480-900q115.85 0 212.35 58.12 96.5 58.11 149.57 156.58v-120.85h60v220h-220v-60h113.62Q753.31-732 668.27-786 583.23-840 480-840q-71.92 0-136.08 26.77-64.15 26.77-112.84 73.34-48.69 46.58-78.54 110.54-29.85 63.96-32.16 139.35H60.39Z',
   },
   autorenew: {
     weight: 300, viewBox: '0 -960 960 960',
