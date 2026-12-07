@@ -177,7 +177,7 @@ test('remaining icons share official glyphs and controlled selection; Bank types
   assert.match(bank, /placeholder="Nickname only \(no credentials\)"/);
   assert.match(bank, /accessibilityHint="Do not enter card numbers, UPI IDs, PINs or credentials\."/);
   assert.doesNotMatch(bank, /Use a nickname only\.|>Payment Mode Type</);
-  assert.match(fields, /rate: 'percent', tenure: 'schedule', autoPay: 'autorenew', details: 'notes'/);
+  assert.match(fields, /rate: 'percent', tenure: 'schedule', details: 'notes'/);
   assert.match(calendar, /name=\{I18nManager\.isRTL \? 'chevron_right' : 'chevron_left'\}/);
   assert.match(calendar, /name=\{I18nManager\.isRTL \? 'chevron_left' : 'chevron_right'\}/);
   assert.match(selection, /name=\{selected \? 'radio_button_checked' : 'radio_button_unchecked'\}/);
@@ -416,7 +416,7 @@ test('compact account gutters, Auto Pay spacing and investment tenure unit prese
   assert.match(tokens, /horizontalPadding: layout\.screenHorizontalPadding, topPadding: spacing\.sm/);
   assert.match(screen, /paddingHorizontal: accountFormTokens\.horizontalPadding, paddingBottom: accountFormTokens\.verticalPadding/);
   assert.match(screen, /paddingTop: topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
-  assert.match(credit, /<AccountFieldRow leading=\{\{ icon: 'autoPay' \}\} reserveCaption=\{false\}>/);
+  assert.match(credit, /<AccountFieldRow leading=\{\{ currencyExchange: currencyCode \}\} reserveCaption=\{false\}>/);
   assert.match(credit, /<Toggle value=\{false\} disabled accessibilityLabel="Auto Pay"/);
   assert.match(investment, /<CalendarDateField label="Start Date" value=\{startDate\} expanded=\{dateExpanded\} disabled=\{dateDisabled\} onOpen=\{onOpenDate\}\s*display=\{startDateDisplay\} showChevron=\{false\} \/>/);
   assert.match(investment, /label="Tenure \(Months, Optional\)"/);
@@ -448,7 +448,7 @@ test('bottom sheet radios use real medium variants without changing default paym
   const icons = read('src/shared/ui/material-symbol.tsx');
   const control = read('src/shared/ui/selection-control.tsx');
   assert.match(icons, /const mediumRadioSymbols = \{[\s\S]*?radio_button_checked: \{ weight: 300[\s\S]*?radio_button_unchecked: \{ weight: 300/);
-  assert.match(icons, /const mediumSymbols = \{ \.\.\.mediumChevronSymbols, \.\.\.mediumRadioSymbols \}/);
+  assert.match(icons, /const mediumSymbols = \{ \.\.\.mediumChevronSymbols, \.\.\.mediumRadioSymbols, \.\.\.mediumCheckSymbols \}/);
   assert.match(control, /name=\{selected \? 'radio_button_checked' : 'radio_button_unchecked'\} weight=\{300\} size=\{iconTokens\.sheetRadio\}/);
   assert.doesNotMatch(icons, /weight: 400/);
 });
@@ -469,7 +469,7 @@ test('linked rows, group typography, credit card icons and investment date share
   assert.match(fields, /const color = colors\.textPrimary/);
   assert.match(fields, /<AccountFieldIcon icon=\{leading\.icon\} color=\{color\}/);
   assert.match(credit, /<AccountFieldRow label="From" leading=\{\{ icon: 'payments' \}\}>/);
-  assert.match(credit, /<AccountFieldRow leading=\{\{ icon: 'autoPay' \}\} reserveCaption=\{false\}>/);
+  assert.match(credit, /<AccountFieldRow leading=\{\{ currencyExchange: currencyCode \}\} reserveCaption=\{false\}>/);
   assert.match(credit, /<Toggle value=\{false\} disabled accessibilityLabel="Auto Pay" accessibilityHint="Not available yet" \/>/);
   assert.match(credit, /color: colors\.textSecondary \}\]\}>Payment<\/Text>/);
   assert.match(credit, /color: colors\.textSecondary \}\]\}>Auto Pay<\/Text>/);

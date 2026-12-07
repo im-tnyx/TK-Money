@@ -6,10 +6,11 @@ import { resolveToggleThumbOffset } from '../../src/shared/ui/toggle-layout';
 
 test('shared toggle preserves the approved Haptic Feedback geometry and independent accessible touch slot', () => {
   assert.deepEqual(toggleTokens, { trackWidth: 42, trackHeight: 26, trackRadius: 13,
-    inset: 3, thumbSize: 20, thumbRadius: 10, touchSize: 44, pressedOpacity: 0.75 });
+    inset: 3, thumbSize: 20, thumbRadius: 10, checkSize: 16, touchSize: 44, pressedOpacity: 0.75 });
   assert.equal(toggleTokens.trackHeight, 2 * toggleTokens.inset + toggleTokens.thumbSize);
   assert.equal(toggleTokens.trackRadius * 2, toggleTokens.trackHeight);
   assert.equal(toggleTokens.thumbRadius * 2, toggleTokens.thumbSize);
+  assert.ok(toggleTokens.checkSize < toggleTokens.thumbSize);
   assert.ok(toggleTokens.touchSize >= Math.max(toggleTokens.trackWidth, toggleTokens.trackHeight));
 });
 

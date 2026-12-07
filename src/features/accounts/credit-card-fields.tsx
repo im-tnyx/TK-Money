@@ -30,7 +30,7 @@ export function CreditCardFields({ name, availableLimit, creditLimit, currencySy
         <Text style={[styles.rowLabel, inputTokens.displayName, fontStyle('600'), { color: colors.textSecondary }]}>Payment</Text>
       </AccountFieldRow>
     </View>
-    <AccountFieldRow leading={{ icon: 'autoPay' }} reserveCaption={false}>
+    <AccountFieldRow leading={{ currencyExchange: currencyCode }} reserveCaption={false}>
       <Text style={[styles.rowLabel, typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }]}>Auto Pay</Text>
       <Toggle value={false} disabled accessibilityLabel="Auto Pay" accessibilityHint="Not available yet" />
     </AccountFieldRow>

@@ -2,6 +2,7 @@ import { I18nManager, Pressable, StyleSheet, View } from 'react-native';
 import { useAppTheme } from '../theme/theme-provider';
 import { toggleTokens } from '../theme/tokens';
 import { resolveToggleThumbOffset } from './toggle-layout';
+import { MaterialSymbol } from './material-symbol';
 
 /** Decorative track for an already accessible, interactive parent such as SelectionRow. */
 export function ToggleIndicator({ value }: { value: boolean }) {
@@ -9,7 +10,9 @@ export function ToggleIndicator({ value }: { value: boolean }) {
   return <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
     style={[styles.track, { backgroundColor: value ? colors.accent : colors.surfaceBorder }]}>
     <View style={[styles.thumb, { backgroundColor: value ? colors.toggleThumbOn : colors.toggleThumbOff,
-      transform: [{ translateX: resolveToggleThumbOffset(value, I18nManager.isRTL) }] }]} />
+      transform: [{ translateX: resolveToggleThumbOffset(value, I18nManager.isRTL) }] }]}>
+      {value && <MaterialSymbol name="check" weight={300} size={toggleTokens.checkSize} color={colors.accent} />}
+    </View>
   </View>;
 }
 
@@ -35,7 +38,8 @@ export function Toggle({ value, disabled = false, accessibilityLabel, accessibil
 const styles = StyleSheet.create({
   track: { width: toggleTokens.trackWidth, height: toggleTokens.trackHeight, borderRadius: toggleTokens.trackRadius,
     padding: toggleTokens.inset, flexShrink: 0 },
-  thumb: { width: toggleTokens.thumbSize, height: toggleTokens.thumbSize, borderRadius: toggleTokens.thumbRadius },
+  thumb: { width: toggleTokens.thumbSize, height: toggleTokens.thumbSize, borderRadius: toggleTokens.thumbRadius,
+    alignItems: 'center', justifyContent: 'center' },
   touch: { minWidth: toggleTokens.touchSize, minHeight: toggleTokens.touchSize, flexShrink: 0,
     alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: toggleTokens.pressedOpacity },

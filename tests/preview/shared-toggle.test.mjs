@@ -28,6 +28,8 @@ test('Haptic Feedback and disabled Auto Pay share one toggle renderer, without c
   assert.match(shared, /value \? colors\.accent : colors\.surfaceBorder/);
   assert.match(shared, /value \? colors\.toggleThumbOn : colors\.toggleThumbOff/);
   assert.match(shared, /resolveToggleThumbOffset\(value, I18nManager\.isRTL\)/);
+  assert.match(shared, /\{value && <MaterialSymbol name="check" weight=\{300\} size=\{toggleTokens\.checkSize\} color=\{colors\.accent\} \/>\}/);
+  assert.match(shared, /thumb: \{ width: toggleTokens\.thumbSize, height: toggleTokens\.thumbSize, borderRadius: toggleTokens\.thumbRadius,\s*alignItems: 'center', justifyContent: 'center'/);
   assert.doesNotMatch(shared, /\bPlatform\b|useState\(|useHapticFeedback|AsyncStorage|fetch\(/);
 });
 

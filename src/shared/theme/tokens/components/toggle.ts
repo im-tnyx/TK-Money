@@ -8,6 +8,7 @@ export const toggleTokens = {
   inset: size.dp3,
   thumbSize: size.dp20,
   thumbRadius: size.dp10,
+  checkSize: size.dp16,
   touchSize: size.dp44,
   pressedOpacity: opacity.opacity75,
 } as const;
