@@ -43,8 +43,8 @@ export function CalendarDateChoices({ mode, yearRange, pagePart, onMode, navigat
       <View key={part} style={styles.navigation}>
         <Pressable accessibilityRole="button" accessibilityLabel={'Previous ' + (mode === 'year' && part === 'year' ? 'year page' : part)}
           accessibilityState={{ disabled: previousDisabled || busy }} disabled={previousDisabled || busy} onPress={part === pagePart ? () => navigatePage(-1) : onPrevious}
-          style={({ pressed }) => [styles.arrow, (pressed || previousDisabled) && styles.muted]}>
-          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_right' : 'chevron_left'} weight={300} size={accountFormTokens.date.iconSize} color={colors.textPrimary} />
+          style={({ pressed }) => [styles.arrow, styles.previousArrow, (pressed || previousDisabled) && styles.muted]}>
+          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_right' : 'chevron_left'} weight={300} size={accountFormTokens.date.arrowIconSize} color={colors.textPrimary} />
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={'Choose ' + part + ', ' + accessibilityLabel}
           accessibilityHint={part === 'year' && yearRange ? 'Visible years ' + yearRange : undefined}
@@ -58,8 +58,8 @@ export function CalendarDateChoices({ mode, yearRange, pagePart, onMode, navigat
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={'Next ' + (mode === 'year' && part === 'year' ? 'year page' : part)}
           accessibilityState={{ disabled: nextDisabled || busy }} disabled={nextDisabled || busy} onPress={part === pagePart ? () => navigatePage(1) : onNext}
-          style={({ pressed }) => [styles.arrow, (pressed || nextDisabled) && styles.muted]}>
-          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_left' : 'chevron_right'} weight={300} size={accountFormTokens.date.iconSize} color={colors.textPrimary} />
+          style={({ pressed }) => [styles.arrow, styles.nextArrow, (pressed || nextDisabled) && styles.muted]}>
+          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_left' : 'chevron_right'} weight={300} size={accountFormTokens.date.arrowIconSize} color={colors.textPrimary} />
         </Pressable>
       </View>)}
     </View>
@@ -91,5 +91,8 @@ const styles = StyleSheet.create({
   dateModeCircle: { width: accountFormTokens.date.modeVisualSize, height: accountFormTokens.date.modeVisualSize, alignItems: 'center' },
   modePill: { alignSelf: 'stretch', minWidth: 0 },
   arrow: { minWidth: accountFormTokens.touchSize, minHeight: accountFormTokens.touchSize, alignItems: 'center', justifyContent: 'center' },
+  // Keep separate 44dp touch targets; align the glyphs toward their pill using logical edges.
+  previousArrow: { alignItems: 'flex-end', paddingEnd: accountFormTokens.date.arrowInset },
+  nextArrow: { alignItems: 'flex-start', paddingStart: accountFormTokens.date.arrowInset },
   muted: { opacity: selectionRowTokens.dimOpacity },
 });

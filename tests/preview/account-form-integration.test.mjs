@@ -270,8 +270,8 @@ test('compact day grid, side-by-side month and year, and controlled swipe reuse 
   assert.match(grid, /useDateChoiceGridLayout\(viewportWidth, period\)/);
   assert.match(gridLayout, /typographyTokens\.financialAmount\.fontSize \* scale \* \(period \? date\.periodLabelWidthEm : date\.dayLabelWidthEm\)/);
   assert.match(gridLayout, /const columns = width === 0 \? maximumColumns/);
-  assert.match(grid, /const rows = splitDateChoiceRows\(choices, columns\)/);
-  assert.match(grid, /\{rows\.map\(row => <View key=\{row\[0\]!\.day\} style=\{styles\.dayRow\}>/);
+  assert.match(grid, /const rows = splitDateChoiceRows\(choices, columns, calendarLayout\?\.rows\)/);
+  assert.match(grid, /\{rows\.map\(\(row, rowIndex\) => <View key=\{row\[0\]\?\.day \?\? 'empty-row-' \+ rowIndex\}\s*style=\{\[styles\.dayRow, calendarLayout && \{ minHeight: calendarLayout\.minRowHeight \}\]\}>/);
   assert.match(grid, /dayRow: \{ flexDirection: 'row', alignItems: 'stretch', gap: accountFormTokens\.date\.gridGap \}/);
   assert.match(grid, /Array\.from\(\{ length: columns - row\.length \}/);
   assert.match(grid, /<View key=\{'empty-' \+ index\} pointerEvents="none" accessible=\{false\} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"/);
@@ -287,6 +287,9 @@ test('compact day grid, side-by-side month and year, and controlled swipe reuse 
   assert.match(gridLayout, /Math\.min\(maximumColumns, Math\.floor\(\(width \+ date\.gridGap\) \/ \(minWidth \+ date\.gridGap\)\)\)/);
   assert.match(gridHook, /const \{ fontScale \} = useWindowDimensions\(\)/);
   assert.match(gridHook, /resolveDateChoiceGridLayout\(hasViewport \? viewportWidth : measuredWidth, fontScale, period\)/);
+  assert.match(gridHook, /calendarLayout: viewportWidth === undefined \? undefined : resolveCivilCalendarGridLayout\(hasViewport \? viewportWidth : measuredWidth, fontScale\)/);
+  assert.match(gridLayout, /Math\.max\(Math\.ceil\(31 \/ dayColumns\), Math\.ceil\(date\.yearPageSize \/ periodColumns\)\)/);
+  assert.match(gridLayout, /while \(rows\.length < minRows\) rows\.push\(\[\]\)/);
   assert.match(calendar, /<View style=\{styles\.navigationRow\}>[\s\S]*?\{navigation\.map/);
   assert.match(calendar, /navigationRow: \{ flexDirection: 'row'/);
   assert.match(calendar, /<View key=\{part\} style=\{styles\.navigation\}>/);
@@ -575,6 +578,11 @@ test('civil Calendar has leading Date action, equal Month/Year mode targets and 
   assert.match(calendar, /navigationLabel: \{ flex: 1, minWidth: 0, minHeight: accountFormTokens\.touchSize, justifyContent: 'center' \}/);
   assert.match(calendar, /<View key=\{part\} style=\{styles\.navigation\}>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Previous '[\s\S]*?<\/Pressable>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Choose '[\s\S]*?<View pointerEvents="none" style=\{\[styles\.modeOutline, styles\.modePill, modeBorder\(mode === part\)\]\}>\s*<SurfaceBackground variant="card" \/>\s*<Text[\s\S]*?\{label\}<\/Text>\s*<\/View>\s*<\/Pressable>\s*<Pressable accessibilityRole="button" accessibilityLabel=\{'Next '/);
   assert.match(calendar, /arrow: \{ minWidth: accountFormTokens\.touchSize, minHeight: accountFormTokens\.touchSize, alignItems: 'center', justifyContent: 'center' \}/);
+  assert.match(calendar, /previousArrow: \{ alignItems: 'flex-end', paddingEnd: accountFormTokens\.date\.arrowInset \}/);
+  assert.match(calendar, /nextArrow: \{ alignItems: 'flex-start', paddingStart: accountFormTokens\.date\.arrowInset \}/);
+  assert.match(calendar, /\[styles\.arrow, styles\.previousArrow, \(pressed \|\| previousDisabled\)/);
+  assert.match(calendar, /\[styles\.arrow, styles\.nextArrow, \(pressed \|\| nextDisabled\)/);
+  assert.equal((calendar.match(/weight=\{300\} size=\{accountFormTokens\.date\.arrowIconSize\}/g) ?? []).length, 2);
   assert.match(calendar, /accessibilityState=\{\{ selected: mode === part, disabled: modeDisabled \}\}/);
   assert.match(calendar, /disabled=\{modeDisabled\} onPress=\{\(\) => onMode\(part\)\}/);
   assert.match(calendar, /const modeDisabled = busy \|\| !swipe\.enabled/);

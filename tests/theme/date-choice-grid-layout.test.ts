@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resolveDateChoiceGridLayout, splitDateChoiceRows } from '../../src/features/accounts/date-choice-grid-layout';
+import { resolveCivilCalendarGridLayout, resolveDateChoiceGridLayout, splitDateChoiceRows } from '../../src/features/accounts/date-choice-grid-layout';
 
 test('eight columns fit at 316dp content, including common phone widths with 16dp side gutters', () => {
   const cases = [[235, 5], [236, 6], [275, 6], [276, 7], [315, 7], [316, 8], [328, 8], [343, 8], [358, 8], [380, 8], [500, 8], [1024, 8]];
@@ -51,14 +51,49 @@ test('measured layout admits the maximum available columns without exceeding the
   }
 });
 
-test('Month and Year share four columns by default; larger text can reduce period columns without shrinking labels', () => {
+test('Month and Year share three columns by default; larger text can reduce period columns without shrinking labels', () => {
   for (const width of [316, 328, 343, 358, 380, 398]) {
-    assert.equal(resolveDateChoiceGridLayout(width, 1, true).columns, 4);
-    assert.equal(resolveDateChoiceGridLayout(width, 1.25, true).columns, 4);
+    assert.equal(resolveDateChoiceGridLayout(width, 1, true).columns, 3);
+    assert.equal(resolveDateChoiceGridLayout(width, 1.25, true).columns, 3);
   }
-  assert.deepEqual(resolveDateChoiceGridLayout(0, 1, true), { columns: 4, minWidth: 56 });
+  assert.deepEqual(resolveDateChoiceGridLayout(0, 1, true), { columns: 3, minWidth: 56 });
   assert.equal(resolveDateChoiceGridLayout(220, 1, true).columns, 3);
   assert.equal(resolveDateChoiceGridLayout(328, 2, true).columns, 3);
-  assert.equal(splitDateChoiceRows(Array.from({ length: 12 }, (_, i) => i + 1), 4).length, 3);
+  assert.equal(splitDateChoiceRows(Array.from({ length: 12 }, (_, i) => i + 1), 3).length, 4);
   assert.equal(resolveDateChoiceGridLayout(328, 1).columns, 8);
+});
+
+test('civil Date, Month and Year reserve four matching rows at ordinary widths and keep recurring grids independent', () => {
+  for (const width of [0, 316, 328, 358, 380]) {
+    const common = resolveCivilCalendarGridLayout(width, 1);
+    assert.deepEqual(common, { rows: 4, minRowHeight: 40 });
+    assert.equal(common.rows * common.minRowHeight + (common.rows - 1) * 4, 172);
+    for (const [count, period] of [[28, false], [29, false], [30, false], [31, false], [12, true], [3, true]] as const) {
+      const choices = Array.from({ length: count }, (_, i) => i + 1);
+      const { columns } = resolveDateChoiceGridLayout(width, 1, period);
+      const rows = splitDateChoiceRows(choices, columns, common.rows);
+      assert.equal(rows.length, 4);
+      assert.deepEqual(rows.flat(), choices);
+    }
+  }
+  assert.equal(splitDateChoiceRows(Array.from({ length: 28 }, (_, i) => i + 1), 7).length, 4);
+});
+
+test('shared civil row budget prevents short-month and partial-year page clipping at responsive widths', () => {
+  for (const [width, scale] of [[276, 1], [235, 1], [328, 2], [220, 3], [80, 3]] as const) {
+    const common = resolveCivilCalendarGridLayout(width, scale);
+    const days = resolveDateChoiceGridLayout(width, scale).columns;
+    const periods = resolveDateChoiceGridLayout(width, scale, true).columns;
+    assert.equal(common.rows, Math.max(Math.ceil(31 / days), Math.ceil(12 / periods)));
+    for (const [count, columns] of [[28, days], [31, days], [12, periods], [3, periods]] as const) {
+      const choices = Array.from({ length: count }, (_, i) => i + 1);
+      const rows = splitDateChoiceRows(choices, columns, common.rows);
+      assert.equal(rows.length, common.rows);
+      assert.deepEqual(rows.flat(), choices);
+    }
+    assert.ok(common.minRowHeight >= 40);
+  }
+  assert.deepEqual(resolveCivilCalendarGridLayout(276, 1), { rows: 5, minRowHeight: 40 });
+  assert.deepEqual(resolveCivilCalendarGridLayout(328, 2), { rows: 7, minRowHeight: 50 });
+  assert.deepEqual(splitDateChoiceRows([1, 2, 3], 3, 4), [[1, 2, 3], [], [], []]);
 });

@@ -20,10 +20,26 @@ export function resolveDateChoiceGridLayout(contentWidth: number, fontScale: num
   return { columns, minWidth };
 }
 
+/** Reserve the same row budget in every civil mode and on every swipe page.
+ * A shorter month or final year page never clips the longer adjacent page.
+ * The height estimate is a minimum; native large-text layout may still grow.
+ * Recurring billing day grids keep their existing independent layout.
+ */
+export function resolveCivilCalendarGridLayout(contentWidth: number, fontScale: number) {
+  const dayColumns = resolveDateChoiceGridLayout(contentWidth, fontScale).columns;
+  const periodColumns = resolveDateChoiceGridLayout(contentWidth, fontScale, true).columns;
+  const rows = Math.max(Math.ceil(31 / dayColumns), Math.ceil(date.yearPageSize / periodColumns));
+  const scale = Number.isFinite(fontScale) && fontScale > 1 ? fontScale : 1;
+  const minRowHeight = Math.max(date.dayMinHeight,
+    Math.ceil(typographyTokens.financialAmount.fontSize * scale * date.rowLabelHeightEm + 2 * date.selectedDayBorderWidth));
+  return { rows, minRowHeight };
+}
+
 /** Native layout fills each row; it must not choose when a date wraps. */
-export function splitDateChoiceRows<T>(choices: readonly T[], columns: number): T[][] {
+export function splitDateChoiceRows<T>(choices: readonly T[], columns: number, minRows = 0): T[][] {
   const count = Number.isFinite(columns) ? Math.max(1, Math.min(date.maxColumns, Math.floor(columns))) : date.maxColumns;
   const rows: T[][] = [];
   for (let start = 0; start < choices.length; start += count) rows.push(choices.slice(start, start + count));
+  while (rows.length < minRows) rows.push([]);
   return rows;
 }

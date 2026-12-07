@@ -9,10 +9,11 @@ type DateChoice = { day: number; label: string; accessibilityLabel?: string; sel
 /** Shared civil-date and day-of-month presentation; controllers keep distinct date rules. */
 export function DateChoiceGrid({ choices, interactionBlocked = false, viewportWidth, period = false }: { choices: readonly DateChoice[]; interactionBlocked?: boolean; viewportWidth?: number; period?: boolean }) {
   const { colors, financialFontStyle } = useAppTheme();
-  const { columns, onGridLayout } = useDateChoiceGridLayout(viewportWidth, period);
-  const rows = splitDateChoiceRows(choices, columns);
+  const { columns, calendarLayout, onGridLayout } = useDateChoiceGridLayout(viewportWidth, period);
+  const rows = splitDateChoiceRows(choices, columns, calendarLayout?.rows);
   return <View onLayout={onGridLayout} style={styles.days}>
-    {rows.map(row => <View key={row[0]!.day} style={styles.dayRow}>
+    {rows.map((row, rowIndex) => <View key={row[0]?.day ?? 'empty-row-' + rowIndex}
+      style={[styles.dayRow, calendarLayout && { minHeight: calendarLayout.minRowHeight }]}>
       {row.map(({ day, label, accessibilityLabel, selected, disabled, onSelect }) =>
         <Pressable key={day} accessibilityRole="radio" accessibilityLabel={accessibilityLabel ?? 'Day ' + label}
           accessibilityState={{ checked: selected, disabled: disabled || interactionBlocked }} disabled={disabled || interactionBlocked} onPress={onSelect}
