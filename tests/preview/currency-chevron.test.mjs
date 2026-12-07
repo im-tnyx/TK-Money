@@ -6,11 +6,11 @@ import test from 'node:test';
 const read = (file) => readFileSync(path.join(process.cwd(), 'src/features/currency', file), 'utf8');
 
 test('Currency dropdown chevrons point down only for the expanded row', () => {
-  const row = read('currency-ui.tsx');
+  const row = readFileSync(path.join(process.cwd(), 'src/shared/ui/selection-row.tsx'), 'utf8');
   const settings = read('currency-display-settings.tsx');
   const controller = read('use-currency-settings.ts');
-  assert.match(row, /rotate: dropdown && expanded \? '135deg' : I18nManager\.isRTL \? '225deg' : '45deg'/);
-  assert.match(row, /accessibilityState=\{\{ disabled, expanded \}\}/);
+  assert.match(row, /<DisclosureIndicator expanded=\{dropdown && expanded === true\} compact/);
+  assert.match(row, /accessibilityState=\{\{ disabled, expanded, checked \}\}/);
   assert.match(settings, /expanded=\{active === key\} dropdown/);
   assert.match(controller, /active: activeSheet\?\.kind \?\? null/);
   for (const key of ['position', 'decimals', 'grouping']) {
@@ -28,8 +28,8 @@ test('Both currency detail screens use the shared active dropdown state and rese
   assert.match(controller, /function dismiss\(\) \{\s*if \(!pending\.current && !isSaving\) \{ setActiveSheet\(null\); setError\(null\); \}/);
   assert.match(controller, /if \(saved\) \{\s*setActiveSheet\(null\)/);
   assert.match(controller, /return \(\) => \{ focused\.current = false; setActiveSheet\(null\); setError\(null\); \}/);
-  assert.match(sheet, /onRequestClose=\{onDismiss\}/);
-  assert.match(sheet, /onPress=\{onPressDismiss\}/);
+  assert.match(sheet, /onDismiss=\{onDismiss\} onPressDismiss=\{onPressDismiss\}/);
+  assert.match(sheet, /dismissDisabled=\{interactionDisabled\}/);
 });
 
 test('Currency preview and display settings have no redundant visible caption or heading', () => {
@@ -41,7 +41,7 @@ test('Currency preview and display settings have no redundant visible caption or
   assert.match(preview, />\{label\}<\/Text>/);
   assert.match(preview, />\{preview\}<\/Text>/);
   assert.doesNotMatch(settings, /CurrencyHeading|Display Settings/);
-  assert.match(settings, /<CurrencyCard>/);
+  assert.match(settings, /<Card>/);
   assert.match(settings, /expanded=\{active === key\} dropdown/);
   assert.match(read('main-currency-screen.tsx'), /<CurrencyPreview label=\{label\} preview=\{preview\}/);
   assert.match(read('currency-detail-screen.tsx'), /<CurrencyReferencePreview label=\{label\} preview=\{preview\}/);
@@ -81,8 +81,8 @@ test('Number Format sheet shows examples but the settings row retains its short 
 test('Currency sheets use immediate onPress activation and retain a visibility-controlled Modal during dismissal', () => {
   const controller = read('use-currency-settings.ts');
   const sheet = read('currency-option-sheet.tsx');
-  const row = read('currency-ui.tsx');
-  assert.match(row, /accessibilityState=\{\{ disabled, expanded \}\} disabled=\{disabled\} onPress=\{onPress\}/);
+  const row = readFileSync(path.join(process.cwd(), 'src/shared/ui/selection-row.tsx'), 'utf8');
+  assert.match(row, /accessibilityState=\{\{ disabled, expanded, checked \}\} disabled=\{disabled\} onPress=\{onPress\}/);
   assert.match(controller, /function open\(kind: Picker, haptic = true\) \{\s*if \(activeSheet !== null \|\| disabled \|\| pending\.current \|\| \(kind === 'add' && !canAdd\)\) return;\s*setError\(null\);\s*setActiveSheet\(\{ kind \}\);\s*if \(haptic\) tap\(\);\s*\}/);
   assert.match(controller, /const presentedSheet = activeSheet \?\? sheetState\.last/);
   assert.match(controller, /last: next \?\? current\.last/);
@@ -93,8 +93,12 @@ test('Currency sheets use immediate onPress activation and retain a visibility-c
   assert.match(sheet, /const onDismiss = visible \? sheet\?\.onDismiss : undefined/);
   assert.match(sheet, /const onPressDismiss = visible \? sheet\?\.onPressDismiss : undefined/);
   assert.doesNotMatch(sheet, /if \(!sheet\) return null/);
-  assert.match(sheet, /<Modal visible=\{visible\} transparent animationType=\{reduceMotion \? 'none' : 'fade'\} onRequestClose=\{onDismiss\}/);
-  assert.equal((sheet.match(/disabled=\{interactionDisabled\}/g) ?? []).length, 3);
+  assert.match(sheet, /<BottomSheet visible=\{visible\} contentMounted=\{sheet !== null\} title=\{title\}/);
+  assert.match(sheet, /dismissDisabled=\{interactionDisabled\} onDismiss=\{onDismiss\} onPressDismiss=\{onPressDismiss\}/);
+  const shell = readFileSync(path.join(process.cwd(), 'src/shared/ui/bottom-sheet.tsx'), 'utf8');
+  assert.match(shell, /<Modal visible=\{visible\} transparent animationType=\{reduceMotion \? 'none' : 'fade'\}\s*onRequestClose=\{requestDismiss\}/);
+  assert.equal((sheet.match(/disabled=\{interactionDisabled\}/g) ?? []).length, 1);
+  assert.match(shell, /const blocked = isSheetDismissBlocked\(visible, dismissDisabled\)/);
 });
 
 test('Only currency screens opt into the larger Android elastic drag capture distance', () => {
@@ -121,5 +125,7 @@ test('Currency Add uses the shared eligibility rule for both availability and pi
   assert.doesNotMatch(controller, /preferences\.subCodes\.length\s*<\s*\d/);
   assert.doesNotMatch(screen, /MAX_SUB_CURRENCIES|getAvailableSubCurrencies|subCurrencies\.length\s*>=?\s*[1-9]/);
   assert.match(screen, /disabled: !canAdd/);
+  assert.match(controller, /preferences\.subCodes\.length > MAX_SUB_CURRENCIES/);
+  assert.match(screen, /message=\{subCurrencyLimitMessage\}/);
   assert.match(list, /currencyReferenceSymbol\(item\.code\)/);
 });

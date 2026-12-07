@@ -7,7 +7,7 @@ export const CURRENCY_CATALOG = [
   { code: 'GBP', name: 'British Pound', symbol: '£', summaryLabel: 'Pound £', minorDigits: 2 },
 ] as const;
 export type CurrencyCode = typeof CURRENCY_CATALOG[number]['code'];
-export const MAX_SUB_CURRENCIES = 3;
+export const MAX_SUB_CURRENCIES = 2;
 export function isCurrencyCode(value: unknown): value is CurrencyCode {
   return CURRENCY_CATALOG.some(({ code }) => code === value);
 }

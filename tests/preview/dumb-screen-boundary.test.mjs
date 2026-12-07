@@ -17,8 +17,8 @@ const statefulCalls = new Set([
   'usePreventRemove', 'useRouter', 'useNavigation', 'useRef', 'setTimeout', 'setInterval', 'fetch',
 ]);
 const presentationalFiles = new Set([
-  'appearance-options.tsx', 'appearance-sheet.tsx',
-  'currency-ui.tsx', 'currency-display-settings.tsx', 'currency-option-sheet.tsx',
+  'appearance-options.tsx', 'appearance-sheet.tsx', 'account-group-picker.tsx', 'bank-payment-modes.tsx', 'account-form-fields.tsx', 'account-disclosure-chevron.tsx', 'credit-card-fields.tsx', 'loan-fields.tsx', 'calendar-date-choices.tsx', 'date-choice-grid.tsx', 'investment-fields.tsx',
+  'currency-ui.tsx', 'currency-display-settings.tsx', 'currency-option-sheet.tsx', 'custom-group-sheet.tsx',
 ]);
 
 test('feature screen views avoid direct state, lifecycle, navigation and persistence orchestration', () => {

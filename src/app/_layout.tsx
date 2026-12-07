@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router';
 import { Platform } from 'react-native';
 import * as SystemUI from 'expo-system-ui';
@@ -10,12 +10,16 @@ import { SystemStatusBar } from '../platform/system-status-bar';
 import { useReduceMotion } from '../platform/use-reduce-motion';
 import { ThemeProvider, useAppTheme } from '../shared/theme/theme-provider';
 import { shouldDismissNativeSplash } from '../shared/theme/font-load-state';
+import { SceneOpeningContext } from '../shared/ui/use-scene-presentation-ready';
+import { accountEntryAnimation, recordSceneOpeningEnd } from '../shared/ui/scene-presentation-policy';
 
 void NativeSplashScreen.preventAutoHideAsync();
 
 function AppStack() {
   const { colors, isReady, isDark } = useAppTheme();
   const reduceMotion = useReduceMotion();
+  const addAccountAnimation = accountEntryAnimation(Platform.OS, reduceMotion);
+  const [completedKey, setCompletedKey] = useState<string | null>(null);
   const baseTheme = isDark ? DarkTheme : DefaultTheme;
   const navigationTheme = {
     ...baseTheme,
@@ -41,12 +45,21 @@ function AppStack() {
   return (
     <NavigationThemeProvider value={navigationTheme}>
       <SystemStatusBar />
+      <SceneOpeningContext.Provider value={{ animation: addAccountAnimation, completedKey }}>
       <Stack screenOptions={{ headerShown: false, animation: 'none', contentStyle: { backgroundColor: colors.canvas } }}>
         <Stack.Screen
           name="(tabs)"
           options={{ animation: reduceMotion ? 'none' : 'fade', animationTypeForReplace: 'push' }}
         />
+        <Stack.Screen name="add-account" options={{ animation: addAccountAnimation }}
+          listeners={({ route }) => ({
+            transitionEnd: ({ data }) => {
+              setCompletedKey(previous => recordSceneOpeningEnd(previous, route.key, data.closing));
+            },
+            removed: () => setCompletedKey(previous => previous === route.key ? null : previous),
+          })} />
       </Stack>
+      </SceneOpeningContext.Provider>
     </NavigationThemeProvider>
   );
 }

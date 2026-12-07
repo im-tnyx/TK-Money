@@ -1,5 +1,8 @@
 import { CURRENCY_CATALOG, isCurrencyCode, MAX_SUB_CURRENCIES, type CurrencyCode } from './currency-catalog';
 
+/** Version 1 previously allowed three saved Subs. Read and preserve them until explicit removal; new additions use the current cap. */
+const LEGACY_MAX_SUB_CURRENCIES = 3;
+
 export const CURRENCY_POSITION_OPTIONS = [
   { value: 'front', label: 'Front' },
   { value: 'end', label: 'End' },
@@ -53,7 +56,7 @@ export function isDisplayPreferences(value: unknown): value is CurrencyDisplayPr
 }
 export function isCurrencyPreferences(value: unknown): value is CurrencyPreferences {
   if (!record(value) || value.version !== 1 || !isCurrencyCode(value.mainCode) ||
-      !Array.isArray(value.subCodes) || value.subCodes.length > MAX_SUB_CURRENCIES ||
+      !Array.isArray(value.subCodes) || value.subCodes.length > LEGACY_MAX_SUB_CURRENCIES ||
       !isDisplayPreferences(value.mainDisplay) || !record(value.subDisplay)) return false;
   const codes: unknown[] = value.subCodes;
   return codes.every((code) => isCurrencyCode(code) && code !== value.mainCode) &&
@@ -86,6 +89,11 @@ export function savedSubCode(value: unknown, preferences: CurrencyPreferences): 
 export function subCurrencyDisplay(preferences: CurrencyPreferences, code: CurrencyCode): CurrencyDisplayPreferences {
   return preferences.subDisplay[code] ?? DEFAULT_CURRENCY_DISPLAY;
 }
+/** Active editing units: Main plus at most the current limit, in saved order. Legacy extra Subs remain removable in Settings. */
+export function getAccountCurrencyCodes(preferences: CurrencyPreferences): readonly CurrencyCode[] {
+  return [preferences.mainCode, ...preferences.subCodes.slice(0, MAX_SUB_CURRENCIES)];
+}
+
 /** One eligibility rule for the picker, Add state and preference mutation. */
 export function getAvailableSubCurrencies(preferences: CurrencyPreferences) {
   if (preferences.subCodes.length >= MAX_SUB_CURRENCIES) return [];
