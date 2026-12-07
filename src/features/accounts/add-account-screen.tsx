@@ -37,7 +37,7 @@ export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, modeEdi
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.canvas }]} />
         <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.screen}>
           <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-            <ScrollView keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never"
+            <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={paymentMenu === null} contentInsetAdjustmentBehavior="never"
               contentContainerStyle={[styles.content, { paddingTop: topBar.height + insets.top + accountFormTokens.verticalPadding }]}>
               <Pressable accessibilityRole="button" accessibilityLabel="Account Group" accessibilityValue={{ text: groupLabel }}
                 accessibilityState={{ expanded: pickerOpen }} onPress={onOpenPicker} style={styles.group}>

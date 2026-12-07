@@ -125,6 +125,8 @@ test('account field icon, inset, height and display roles use the canonical scal
   assert.equal(accountFormTokens.paymentMode.menuVisualSize, 28);
   assert.equal(accountFormTokens.paymentMode.menuIconSize, 16);
   assert.equal(accountFormTokens.paymentMode.menuCardMaxWidth, 144);
+  assert.equal(accountFormTokens.paymentMode.menuAnchorGap, 4);
+  assert.equal(accountFormTokens.paymentMode.menuEdgeGap, 8);
   assert.equal(accountFormTokens.paymentMode.menuPadding, spacing.md);
   assert.equal(accountFormTokens.touchSize, 44);
   assert.equal(inputTokens.displayName.fontSize, 24);

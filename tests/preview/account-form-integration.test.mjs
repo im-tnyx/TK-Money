@@ -382,9 +382,25 @@ test('payment popup uses compact shared Solid/Liquid material and retains two ac
   assert.match(menu, /borderColor: glass \? colors\.surfaceLiquidBorder : colors\.surfaceBorder/);
   assert.match(menu, /<SurfaceBackground variant="popup" \/>/);
   assert.doesNotMatch(menu, /backgroundColor: colors\.canvas/);
-  assert.match(bank, /menuCard: \{ width: '100%', maxWidth: accountFormTokens\.paymentMode\.menuCardMaxWidth[^}]*overflow: 'hidden'/);
+  assert.match(bank, /menuCard: \{ position: 'absolute'[^}]*overflow: 'hidden'/);
   assert.match(bank, /menuAction: \{ minHeight: accountFormTokens\.touchSize/);
   assert.match(bank, /menuLabel: \{ flexShrink: 1 \}/);
   assert.match(menu, /accessibilityLabel=\{action\.label \+ ' ' \+ name\}/);
   assert.match(menu, /label: 'Edit'.*label: 'Delete'/);
+});
+
+test('payment popup anchors to the selected visual circle rather than centering', () => {
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  const placement = read('src/shared/ui/use-anchored-popup.ts');
+  assert.match(bank, /<View ref=\{anchorRef\} collapsable=\{false\} style=\{\[styles\.menuShape/);
+  assert.match(controller, /anchor: menuAnchors\.current\.get\(activeMenu\.id\) \?\? null/);
+  assert.match(bank, /useAnchoredPopup\(\{\s*anchor, maxWidth: accountFormTokens\.paymentMode\.menuCardMaxWidth/);
+  assert.match(bank, /onLayout=\{onCardLayout\} pointerEvents=\{ready \? 'auto' : 'none'\}/);
+  assert.match(bank, /styles\.menuCard, cardStyle/);
+  assert.doesNotMatch(bank, /menuSafeArea|menuOverlay: \{ justifyContent: 'center'/);
+  assert.match(placement, /anchor\.measureInWindow/);
+  assert.match(placement, /overlay\.measureInWindow/);
+  assert.match(placement, /resolveAnchoredPopup/);
+  assert.match(placement, /Keyboard\.addListener\('keyboardDidHide'/);
 });
