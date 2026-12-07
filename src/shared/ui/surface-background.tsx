@@ -23,10 +23,12 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
   let backgroundColor: string = colors.surface;
   if (glass) {
     backgroundColor = nativeBlur ? colors.surfaceGlass : colors.surfaceGlassFallback;
-    if (nativeBlur && (variant === 'card' || variant === 'popup')) backgroundColor = colors.surfaceGlassCard;
+    if (nativeBlur && variant === 'card') backgroundColor = colors.surfaceGlassCard;
     // Toolbar actions sit over the bar's already-resolved material, not a second blur.
     if (variant === 'toolbar') backgroundColor = colors.surfaceGlassCard;
-    if ((variant === 'sheet' || variant === 'popup') && !nativeBlur) backgroundColor = colors.surfaceLiquidSheet;
+    // Floating menus overlap editable text: keep their themed tint consistent with or without native blur.
+    // The ordinary card and sheet material policies stay unchanged.
+    if (variant === 'popup' || (variant === 'sheet' && !nativeBlur)) backgroundColor = colors.surfaceLiquidSheet;
   }
 
   return (

@@ -429,7 +429,10 @@ test('payment popup uses compact shared Solid/Liquid material and retains two ac
   assert.match(menu, /const glass = resolvedSurfaceStyle === 'glass'/);
   assert.match(menu, /backgroundColor: glass \? colors\.sheetBackdropLiquid : colors\.sheetBackdropSolid/);
   assert.match(menu, /borderColor: glass \? colors\.surfaceLiquidBorder : colors\.surfaceBorder/);
-  assert.match(menu, /<SurfaceBackground variant="popup" \/>/);
+  assert.match(menu, /\{ready && <SurfaceBackground variant="popup" \/>\}/);
+  assert.match(menu, /const \{ colors, fontStyle, resolvedSurfaceStyle \} = useAppTheme\(\)/);
+  assert.match(menu, /action\.icon === 'remove' \? colors\.destructive : colors\.textPrimary/);
+  assert.match(menu, /fontStyle\('400'\)/);
   assert.doesNotMatch(menu, /backgroundColor: colors\.canvas/);
   assert.match(bank, /menuCard: \{ position: 'absolute'[^}]*overflow: 'hidden'/);
   assert.match(bank, /menuAction: \{ minHeight: accountFormTokens\.touchSize/);

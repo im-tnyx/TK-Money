@@ -43,7 +43,8 @@ export function BankPaymentModeMenu({ name, anchor, disabled, onDismiss, onEdit,
     <View onLayout={onCardLayout} pointerEvents={ready ? 'auto' : 'none'}
       accessibilityElementsHidden={!ready} importantForAccessibility={ready ? 'auto' : 'no-hide-descendants'}
       style={[styles.menuCard, cardStyle, { borderColor: glass ? colors.surfaceLiquidBorder : colors.surfaceBorder }]}>
-        <SurfaceBackground variant="popup" />
+        {/* Mount native material only at the measured popup position, not the hidden initial origin. */}
+        {ready && <SurfaceBackground variant="popup" />}
         {([{ label: 'Edit', icon: 'edit', onPress: onEdit }, { label: 'Delete', icon: 'remove', onPress: onRemove }] as const).map(action =>
           <Pressable key={action.icon} accessibilityRole="button" accessibilityLabel={action.label + ' ' + name}
             accessibilityState={{ disabled }} disabled={disabled} onPress={action.onPress}

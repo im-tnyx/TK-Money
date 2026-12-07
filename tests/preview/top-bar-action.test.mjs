@@ -32,8 +32,9 @@ test('Saved Sub Currency detail uses the shared toolbar delete icon and existing
   assert.match(detail, /rightAction=\{isReady && detailCode \? \{\s*label: 'Remove Currency', icon: 'delete', accessibilityLabel: 'Remove ' \+ detailCode \+ ' currency',\s*disabled, onPress: onRemove,\s*\} : undefined\}/);
   assert.doesNotMatch(detail, /CurrencyRemoveButton/);
   assert.match(controller, /function remove\(\) \{ requestRemove\(detailCode\); \}/);
-  assert.match(controller, /const target = savedSubCode\(selected, preferences\)/);
-  assert.match(controller, /setActiveSheet\(\{ kind: 'confirm-remove', code: target, expected: preferences \}\)/);
+  assert.match(controller, /const target = savedSubCode\(selected, expected\)/);
+  assert.match(controller, /state\.getSnapshot\(\)\.preferences !== expected/);
+  assert.match(controller, /setActiveSheet\(\{ kind: 'confirm-remove', code: target, expected \}\)/);
   assert.match(controller, /if \(action\.type === 'remove' && mode === 'detail'\) setReturnAfterRemove\(true\)/);
   assert.match(controller, /type: 'remove', code: selected, confirmed: true/);
 });
@@ -112,11 +113,14 @@ test('navigation material has a single theme-driven layer and route-local scroll
   assert.match(surface, /Platform\.OS === 'ios' \|\| contentTarget !== null/);
 });
 
-test('screen-local popup samples only the existing focused scene and uses a readable fallback', () => {
+test('screen-local popup uses the same readable Liquid tint with native blur or fallback and respects Solid', () => {
   const surface = read('src/shared/ui/surface-background.tsx');
   assert.match(surface, /const contentTarget = \(variant === 'bar' && borderEdge\) \|\| variant === 'popup' \? target : null/);
-  assert.match(surface, /nativeBlur && \(variant === 'card' \|\| variant === 'popup'\)\) backgroundColor = colors\.surfaceGlassCard/);
-  assert.match(surface, /\(variant === 'sheet' \|\| variant === 'popup'\) && !nativeBlur\) backgroundColor = colors\.surfaceLiquidSheet/);
+  assert.match(surface, /if \(nativeBlur && variant === 'card'\) backgroundColor = colors\.surfaceGlassCard/);
+  assert.doesNotMatch(surface, /nativeBlur && \(variant === 'card' \|\| variant === 'popup'\)/);
+  assert.match(surface, /if \(variant === 'popup' \|\| \(variant === 'sheet' && !nativeBlur\)\) backgroundColor = colors\.surfaceLiquidSheet/);
+  assert.match(surface, /const glass = resolvedSurfaceStyle === 'glass'/);
+  assert.match(surface, /if \(glass\) \{[\s\S]*?if \(variant === 'popup' \|\| \(variant === 'sheet' && !nativeBlur\)\) backgroundColor = colors\.surfaceLiquidSheet;\s*\}/);
   assert.match(surface, /let backgroundColor: string = colors\.surface/);
 });
 
