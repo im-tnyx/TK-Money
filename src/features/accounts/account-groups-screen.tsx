@@ -1,6 +1,5 @@
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 
-import { useAppTheme } from '../../shared/theme/theme-provider';
 import { swipeAction } from '../../shared/theme/tokens';
 import { Card } from '../../shared/ui/card';
 import { SelectionRow } from '../../shared/ui/selection-row';
@@ -12,27 +11,16 @@ import { CustomGroupSheet } from './custom-group-sheet';
 import type { useAccountGroups } from './use-account-groups';
 
 /** Catalogue presentation only; preference reads, writes and actions belong to the controller. */
-export function AccountGroupsScreen({ rows, customRows, canAdd, sheet, showDescriptions, disabled, message, customMessage, onRetry, onRetryCustom, onToggleDescriptions, onAdd, onOutsideTouch, onScrollBeginDrag, onBack }: ReturnType<typeof useAccountGroups>) {
-  const { colors } = useAppTheme();
+export function AccountGroupsScreen({ rows, customRows, canAdd, sheet, customMessage, onRetryCustom, onAdd, onOutsideTouch, onScrollBeginDrag, onBack }: ReturnType<typeof useAccountGroups>) {
   return (
     <SettingsScaffold title="Account Groups" onBack={onBack}
       rightAction={{ label: '+', icon: 'add', accessibilityLabel: 'Add Account Group', disabled: !canAdd, onPress: onAdd }}
       overlay={<CustomGroupSheet sheet={sheet} />} elasticPullCaptureDistance={SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE.currency}
       onContentTouchStart={onOutsideTouch} onScrollBeginDrag={onScrollBeginDrag}>
-      <Card>
-        <SelectionRow label="Show Descriptions" trailing={
-          <Switch accessibilityRole="switch" accessibilityLabel="Show Descriptions"
-            accessibilityState={{ checked: showDescriptions, disabled }}
-            value={showDescriptions} disabled={disabled} onValueChange={onToggleDescriptions}
-            trackColor={{ false: colors.surfaceBorder, true: colors.accent }}
-            ios_backgroundColor={colors.surfaceBorder}
-            thumbColor={showDescriptions ? colors.toggleThumbOn : colors.toggleThumbOff} />
-        } />
-      </Card>
       <CurrencyHeading>Account Groups</CurrencyHeading>
       <Card>
-        {rows.map(({ id, label, detail }, index) =>
-          <SelectionRow key={id} label={label} subtitle={detail} separator={index > 0} />)}
+        {rows.map(({ id, label }, index) =>
+          <SelectionRow key={id} label={label} separator={index > 0} />)}
       </Card>
       {customRows.length > 0 && <>
         <CurrencyHeading>Custom Groups</CurrencyHeading>
@@ -47,7 +35,6 @@ export function AccountGroupsScreen({ rows, customRows, canAdd, sheet, showDescr
         </View>
       </>}
       {customMessage && <CurrencyMessage message={customMessage} action={onRetryCustom ? 'Retry' : undefined} onPress={onRetryCustom} />}
-      {message && <CurrencyMessage message={message} action={onRetry ? 'Retry' : undefined} onPress={onRetry} />}
     </SettingsScaffold>
   );
 }

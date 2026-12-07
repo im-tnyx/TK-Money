@@ -273,7 +273,6 @@ export function useAddAccount() {
     choices: ACCOUNT_GROUPS.map((choice) => ({
       id: choice.id,
       label: choice.label,
-      detail: choice.detail,
       selected: choice.id === group,
       disabled: !current.pickerOpen || !choice.enabled || !available,
       unavailable: !choice.enabled,

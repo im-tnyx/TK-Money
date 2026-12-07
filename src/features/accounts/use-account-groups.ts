@@ -2,16 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { useFocusEffect, usePreventRemove, useRouter } from 'expo-router';
 import { Keyboard, type GestureResponderEvent } from 'react-native';
 
-import { accountGroupDisplayStore, customAccountGroupStore } from '../../data/preferences/account-group-display';
+import { customAccountGroupStore } from '../../data/preferences/account-group-display';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
-import { createAccountGroupDisplayController } from '../../shared/account-groups/account-group-display';
 import { createCustomGroupController, MAX_CUSTOM_GROUPS, MAX_CUSTOM_GROUP_NAME_LENGTH, type CustomGroup, type CustomGroupAction, type CustomGroupPreferences, type CustomGroupResult } from '../../shared/account-groups/custom-account-groups';
 import { createSwipeRevealCoordinator, createSwipeTouchBoundary, type SwipeRelease } from '../../shared/ui/swipe-reveal';
 import { createSettingsNavigationGate } from '../settings/settings-navigation';
 import { ACCOUNT_GROUPS } from './account-setup-session';
 
 // Shared across route remounts; no reads or writes until the catalogue is opened.
-const controller = createAccountGroupDisplayController(accountGroupDisplayStore);
 const customController = createCustomGroupController(customAccountGroupStore, ACCOUNT_GROUPS.map(({ label }) => label));
 
 type Editor = Readonly<{
@@ -36,7 +34,6 @@ export function useAccountGroups() {
   const router = useRouter();
   const { tap } = useHapticFeedback();
   const backGate = useRef(createSettingsNavigationGate());
-  const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
   const custom = useSyncExternalStore(customController.subscribe, customController.getSnapshot, customController.getSnapshot);
   const [editor, setEditor] = useState<Editor | null>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -50,25 +47,19 @@ export function useAccountGroups() {
     setEditor(next);
   }, []);
 
-  useEffect(() => { void controller.hydrate(); void customController.hydrate(); }, []);
+  useEffect(() => { void customController.hydrate(); }, []);
   useFocusEffect(useCallback(() => {
     backGate.current.reset();
     swipe.close();
     return () => { swipe.close(); updateEditor(null); };
   }, [swipe, updateEditor]));
 
-  const disabled = !state.isReady || state.isSaving || custom.isSaving || editor !== null;
-  const customDisabled = !custom.isReady || custom.isSaving || state.isSaving || editor !== null;
+  const customDisabled = !custom.isReady || custom.isSaving || editor !== null;
   const canAdd = !customDisabled && custom.preferences.groups.length < MAX_CUSTOM_GROUPS &&
     custom.preferences.nextId < Number.MAX_SAFE_INTEGER;
 
   useLayoutEffect(() => { swipe.close(); }, [swipe, customDisabled]);
 
-  const message = state.hasReadError ? 'Could not load account group settings. Saved settings have not been changed.'
-    : !state.isReady ? 'Loading account group settings…'
-    : state.isSaving ? 'Saving account group settings…'
-    : state.hasSaveError ? 'Could not save account group settings. Your previous setting is unchanged. Try again.'
-    : null;
   const customMessage = custom.hasReadError ? 'Could not load custom groups. Saved groups have not been changed.'
     : !custom.isReady ? 'Loading custom groups…'
     : custom.preferences.groups.length === MAX_CUSTOM_GROUPS ? 'Maximum of five custom groups reached.'
@@ -76,7 +67,7 @@ export function useAccountGroups() {
 
   function openEditor(kind: Editor['kind'], group?: CustomGroup, feedback = true) {
     const current = customController.getSnapshot();
-    if (editorRef.current || !current.isReady || current.isSaving || controller.getSnapshot().isSaving ||
+    if (editorRef.current || !current.isReady || current.isSaving ||
         current.preferences !== custom.preferences) return;
     if (kind === 'add' && (current.preferences.groups.length >= MAX_CUSTOM_GROUPS || current.preferences.nextId >= Number.MAX_SAFE_INTEGER)) return;
     if (kind !== 'add' && (!group || !current.preferences.groups.includes(group))) return;
@@ -95,7 +86,7 @@ export function useAccountGroups() {
 
   async function saveEditor(key: number) {
     const current = editorRef.current;
-    if (!current || current.key !== key || customController.getSnapshot().isSaving || controller.getSnapshot().isSaving) return;
+    if (!current || current.key !== key || customController.getSnapshot().isSaving) return;
     const action: CustomGroupAction = current.kind === 'add' ? { type: 'add', name: current.name }
       : current.kind === 'rename' && current.id !== null ? { type: 'rename', id: current.id, name: current.name }
       : current.kind === 'delete' && current.id !== null ? { type: 'remove', id: current.id }
@@ -153,23 +144,12 @@ export function useAccountGroups() {
   }));
 
   return {
-    rows: ACCOUNT_GROUPS.map(({ id, label, detail }) => ({ id, label, detail: state.showDescriptions ? detail : undefined })),
+    rows: ACCOUNT_GROUPS.map(({ id, label }) => ({ id, label })),
     customRows,
     canAdd,
     sheet,
-    showDescriptions: state.showDescriptions,
-    disabled,
-    message,
     customMessage,
-    onRetry: state.hasReadError ? () => { void controller.hydrate(); } : undefined,
     onRetryCustom: custom.hasReadError ? () => { void customController.hydrate(); } : undefined,
-    onToggleDescriptions: (value: boolean) => {
-      if (disabled || editorRef.current || customController.getSnapshot().isSaving ||
-          value === state.showDescriptions || controller.getSnapshot() !== state) return;
-      swipe.close();
-      tap();
-      void controller.commit(value, state);
-    },
     // TopBar supplies haptic feedback for Add and Back.
     onAdd: () => { if (canAdd) openEditor('add', undefined, false); },
     onOutsideTouch: (event: GestureResponderEvent) => {

@@ -133,7 +133,7 @@ test('Manage Accounts opens through the shared More gate and stays a navigation-
   assert.doesNotMatch([view, back].join('\n'), /AsyncStorage|expo-sqlite|fetch\(|currencyPreferenceStore/);
 });
 
-test('Account Groups is a nested More catalogue with a display-only preference boundary', () => {
+test('Account Groups is a nested name-only More catalogue with a custom-label preference boundary', () => {
   const read = (file) => readFileSync(path.join(process.cwd(), file), 'utf8');
   const more = read('src/features/settings/more-screen.tsx');
   const moreController = read('src/features/settings/use-more-screen.ts');
@@ -148,15 +148,11 @@ test('Account Groups is a nested More catalogue with a display-only preference b
   assert.match(layout, /<Stack.Screen name="account-groups" options=\{\{ title: 'Account Groups', gestureEnabled: true, animation: settingsStackAnimation\(reduceMotion\) \}\}/);
   assert.match(route, /<AccountGroupsScreen \{\.\.\.useAccountGroups\(\)\} \/>/);
   assert.match(view, /<SettingsScaffold title="Account Groups" onBack=\{onBack\}/);
-  assert.match(view, /accessibilityLabel="Show Descriptions"/);
-  assert.match(view, /value=\{showDescriptions\} disabled=\{disabled\} onValueChange=\{onToggleDescriptions\}/);
-  assert.match(view, /<SelectionRow key=\{id\} label=\{label\} subtitle=\{detail\} separator=\{index > 0\}/);
-  assert.match(controller, /rows: ACCOUNT_GROUPS\.map/);
-  assert.match(controller, /detail: state\.showDescriptions \? detail : undefined/);
-  assert.match(controller, /controller\.commit\(value, state\)/);
+  assert.doesNotMatch(view + controller + store, /Show Descriptions|showDescriptions|onToggleDescriptions|accountGroupDisplayStore|ACCOUNT_GROUP_DESCRIPTIONS_KEY/);
+  assert.match(view, /<SelectionRow key=\{id\} label=\{label\} separator=\{index > 0\}/);
+  assert.match(controller, /rows: ACCOUNT_GROUPS\.map\(\(\{ id, label \}\) => \(\{ id, label \}\)\)/);
   assert.match(controller, /else router\.replace\('\/\(tabs\)\/more'\)/);
-  assert.match(store, /ACCOUNT_GROUP_DESCRIPTIONS_KEY = 'account-group-descriptions-v1'/);
-  assert.match(store, /AsyncStorage\.setItem\(ACCOUNT_GROUP_DESCRIPTIONS_KEY, showDescriptions \? 'on' : 'off'\)/);
+  assert.match(store, /CUSTOM_ACCOUNT_GROUPS_KEY = 'account-group-custom-labels-v1'/);
   assert.doesNotMatch([view, controller].join('\n'), /AsyncStorage|expo-sqlite|fetch\(/);
 });
 
@@ -168,7 +164,7 @@ test('Only custom group labels get add, rename, shared swipe deletion and a conf
   const store = read('src/data/preferences/account-group-display.ts');
   const setup = read('src/features/accounts/use-add-account.ts');
   assert.match(view, /icon: 'add', accessibilityLabel: 'Add Account Group', disabled: !canAdd/);
-  assert.match(view, /\{rows\.map\(\(\{ id, label, detail \}, index\) =>\s*<SelectionRow key=\{id\} label=\{label\} subtitle=\{detail\} separator=\{index > 0\} \/>\)\}/);
+  assert.match(view, /\{rows\.map\(\(\{ id, label \}, index\) =>\s*<SelectionRow key=\{id\} label=\{label\} separator=\{index > 0\} \/>\)\}/);
   assert.match(view, /customRows\.map\([\s\S]*?<SwipeDeleteRow key=\{id\}/);
   assert.match(view, /onDelete=\{onDelete\} deleteLabel=\{deleteLabel\}/);
   assert.match(view, /onContentTouchStart=\{onOutsideTouch\} onScrollBeginDrag=\{onScrollBeginDrag\}/);

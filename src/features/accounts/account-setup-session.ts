@@ -8,12 +8,12 @@ import { createInvestmentDraft, changeInvestmentCurrency, isInvestmentTenure, ty
 import { parseCalendarDate, moveCalendarMonth, type CalendarAccountGroup, type CalendarDatePicker, type CalendarPart, type CalendarStep } from './calendar-date-draft';
 
 export const ACCOUNT_GROUPS = [
-  { id: 'cash', label: 'Cash', detail: 'Cash on hand', enabled: true },
-  { id: 'bank', label: 'Bank Account', detail: 'Bank balances', enabled: true },
-  { id: 'credit-card', label: 'Credit Card', detail: 'Credit card accounts', enabled: true },
-  { id: 'wallet', label: 'Wallet', detail: 'Digital wallets', enabled: true },
-  { id: 'loan', label: 'Loan', detail: 'Borrowed loans', enabled: true },
-  { id: 'investment', label: 'Investment', detail: 'Investment accounts', enabled: true },
+  { id: 'cash', label: 'Cash', enabled: true },
+  { id: 'bank', label: 'Bank Account', enabled: true },
+  { id: 'credit-card', label: 'Credit Card', enabled: true },
+  { id: 'wallet', label: 'Wallet', enabled: true },
+  { id: 'loan', label: 'Loan', enabled: true },
+  { id: 'investment', label: 'Investment', enabled: true },
 ] as const;
 
 export type AccountGroup = Extract<(typeof ACCOUNT_GROUPS)[number], { enabled: true }>['id'];

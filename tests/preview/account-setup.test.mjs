@@ -55,7 +55,7 @@ test('Wallet uses the existing name/amount editor without Bank-specific fields, 
   const session = read('src/features/accounts/account-setup-session.ts');
   const view = read('src/features/accounts/add-account-screen.tsx');
   const controller = read('src/features/accounts/use-add-account.ts');
-  assert.match(session, /id: 'wallet', label: 'Wallet', detail: 'Digital wallets', enabled: true/);
+  assert.match(session, /id: 'wallet', label: 'Wallet', enabled: true/);
   assert.match(controller, /form: group !== null && group !== 'credit-card' && group !== 'loan' && group !== 'investment' && balanceDraft && commonForm \?/);
   assert.match(controller, /bankModes: group === 'bank' && draft \?/);
   assert.match(view, /\{form && <AccountFields \{\.\.\.form\} \/>\}/);
@@ -72,7 +72,7 @@ test('Credit Card retains reference field typography without a Card wrapper, sha
   const session = read('src/features/accounts/account-setup-session.ts');
   const controller = read('src/features/accounts/use-add-account.ts');
   const sheet = read('src/features/accounts/account-group-picker.tsx');
-  assert.match(session, /id: 'credit-card', label: 'Credit Card', detail: 'Credit card accounts', enabled: true/);
+  assert.match(session, /id: 'credit-card', label: 'Credit Card', enabled: true/);
   assert.match(view, /\{creditCardForm && <CreditCardFields \{\.\.\.creditCardForm\} \/>\}/);
   assert.match(fields, /<AccountNameField label="Name"/);
   assert.match(fields, /<AccountMoneyField label="Current Available Limit" value=\{availableLimit\} onChange=\{onAvailableLimit\} \{\.\.\.currency\} \/>/);
@@ -110,7 +110,7 @@ test('Loan is Borrowed only, uses shared money fields and the existing modal for
   const fields = read('src/features/accounts/loan-fields.tsx');
   const controller = read('src/features/accounts/use-add-account.ts');
   const sheet = read('src/features/accounts/account-group-picker.tsx');
-  assert.match(session, /id: 'loan', label: 'Loan', detail: 'Borrowed loans', enabled: true/);
+  assert.match(session, /id: 'loan', label: 'Loan', enabled: true/);
   // Match a loan direction token, not React Native's unrelated flexDirection property.
   const forbiddenLoanDirection = /\bgiven\b|\bloanDirection\b|\bdirection\s*:|['"]direction['"]\s*:|Amount Lent/i;
   assert.doesNotMatch("flexDirection: 'row'", forbiddenLoanDirection);
@@ -141,7 +141,7 @@ test('Investment uses shared name, money and calendar controls, optional constra
   const controller = read('src/features/accounts/use-add-account.ts');
   const sheet = read('src/features/accounts/account-group-picker.tsx');
   const calendar = read('src/features/accounts/calendar-date-choices.tsx');
-  assert.match(session, /id: 'investment', label: 'Investment', detail: 'Investment accounts', enabled: true/);
+  assert.match(session, /id: 'investment', label: 'Investment', enabled: true/);
   assert.match(view, /\{investmentForm && <InvestmentFields \{\.\.\.investmentForm\} \/>\}/);
   assert.match(fields, /<AccountNameField label="Name"/);
   assert.match(fields, /<AccountMoneyField label="Amount"/);
@@ -234,4 +234,13 @@ test('Account disclosure chevrons track only their own active picker or expanded
   assert.match(loan, /<AccountDisclosureChevron expanded=\{moreDetailsOpen\} \/>/);
   assert.doesNotMatch([view, calendar, loan].join('\n'), /M4 7 L10 13 L16 7|M4 13 L10 7 L16 13/);
   assert.doesNotMatch(controller, /(?:dateExpanded|expanded): (?:sheetVisible|presentedCalendarDatePicker|presentedCardDayPicker)/);
+});
+
+test('account group picker exposes names only and preserves selection semantics', () => {
+  const picker = read('src/features/accounts/account-group-picker.tsx');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  assert.doesNotMatch(picker, /\bdetail\b|Show Descriptions/);
+  assert.doesNotMatch(controller, /detail: choice\.detail/);
+  assert.match(picker, /accessibilityLabel=\{label \+ \(unavailable \? ', Not available yet' : ''\)\}/);
+  assert.match(picker, /<SelectionControl selected=\{selected\} size=\{22\}/);
 });

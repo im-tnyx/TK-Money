@@ -28,14 +28,13 @@ export function AccountSetupSheet({ sheetVisible, choices, modeEditor, dayPicker
     {onRetry && <Pressable accessibilityRole="button" disabled={!sheetVisible} onPress={onRetry} style={styles.done}>
       <Text style={[typographyTokens.button, fontStyle('600'), { color: colors.accent }]}>Retry</Text>
     </Pressable>}
-    {choices.map(({ id, label, detail, selected, disabled, unavailable, onSelect }) =>
-      <Pressable key={id} accessibilityRole="radio" accessibilityLabel={label + ', ' + detail + (unavailable ? ', Not available yet' : '')}
+    {choices.map(({ id, label, selected, disabled, unavailable, onSelect }) =>
+      <Pressable key={id} accessibilityRole="radio" accessibilityLabel={label + (unavailable ? ', Not available yet' : '')}
         accessibilityState={{ checked: selected, disabled }} disabled={disabled} onPress={onSelect}
         style={({ pressed }) => [styles.row, (pressed || disabled) && styles.muted]}>
         <SurfaceBackground />
         <View style={styles.labelGroup}>
           <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{label}</Text>
-          <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>{unavailable ? 'Not available yet' : detail}</Text>
         </View>
         <SelectionControl selected={selected} size={22} />
       </Pressable>)}
@@ -48,6 +47,6 @@ const styles = StyleSheet.create({
   row: { minHeight: settingsRow.minHeight, paddingHorizontal: layout.cardHorizontalPadding,
     paddingVertical: settingsRow.selectionPaddingVertical, flexDirection: 'row', alignItems: 'center',
     gap: settingsRow.columnGap, borderRadius: surfaceShape.cornerRadius, overflow: 'hidden' },
-  labelGroup: { flex: 1, gap: settingsRow.compactLabelGap },
+  labelGroup: { flex: 1 },
   muted: { opacity: 0.6 },
 });
