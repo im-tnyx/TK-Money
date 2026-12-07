@@ -4,7 +4,7 @@ import test from 'node:test';
 import { defaultCurrencyPreferences, type CurrencyPreferences } from '../../src/shared/currency/currency-preference';
 import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup } from '../../src/features/accounts/account-setup-session';
 
-const prefs: CurrencyPreferences = { ...defaultCurrencyPreferences(), subCodes: ['USD', 'EUR', 'GBP'] };
+const prefs: CurrencyPreferences = { ...defaultCurrencyPreferences(), subCodes: ['USD', 'EUR'] };
 
 test('initial picker opens, all six groups are enabled, unknown or stale selections do not alter session', () => {
   const initial = createAccountSetupSession();
@@ -44,7 +44,7 @@ test('Cash and Bank drafts are independent, modal dismissal preserves them, new 
 });
 
 test('currency selection and removal clear raw amounts but preserve names and unrelated drafts', () => {
-  assert.deepEqual(accountCurrencies(prefs), ['INR', 'USD', 'EUR', 'GBP']);
+  assert.deepEqual(accountCurrencies(prefs), ['INR', 'USD', 'EUR']);
   const mainOnly = defaultCurrencyPreferences();
   let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group: 'cash' }, prefs);
   state = updateAccountSetup(state, { type: 'name', group: 'cash', value: 'Cash' }, prefs);
@@ -184,4 +184,16 @@ test('payment mode overflow menu is keyed, exclusive, and edits/removes only its
   assert.equal(updateAccountSetup(state, { type: 'mode.menu.open', id: 2, formRevision: state.formRevision, key: state.nextModeMenuKey }, prefs), state);
   state = updateAccountSetup(state, { type: 'group.select', group: 'cash' }, prefs);
   assert.equal(updateAccountSetup(state, { type: 'mode.menu.open', id: 2, formRevision: state.formRevision, key: state.nextModeMenuKey }, prefs), state);
+});
+
+test('legacy third Sub remains saved but cannot be selected by any account group', () => {
+  const legacy: CurrencyPreferences = { ...prefs, subCodes: ['USD', 'EUR', 'GBP'] };
+  assert.deepEqual(accountCurrencies(legacy), ['INR', 'USD', 'EUR']);
+  for (const { id } of ACCOUNT_GROUPS) {
+    const state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group: id, today: '2026-12-07' }, legacy);
+    assert.equal(state.group, id);
+    assert.ok(state.drafts[id]);
+    assert.equal(switchCurrency(state, id, 'GBP', legacy), state);
+  }
+  assert.deepEqual(accountCurrencies({ ...legacy, subCodes: ['EUR', 'GBP'] }), ['INR', 'EUR', 'GBP']);
 });

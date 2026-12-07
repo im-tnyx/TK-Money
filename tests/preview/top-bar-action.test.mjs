@@ -133,11 +133,11 @@ test('all shared toolbar icons inherit the same larger size', () => {
   assert.doesNotMatch(account + bar + nav, /largeAddIcon/);
 });
 
-test('Back, Add, Close and Save share the 18dp visible-height policy', () => {
+test('Back/Add and compact Close/Save share the optical size policy', () => {
   const bar = read('src/shared/ui/top-bar.tsx');
   const icons = read('src/shared/ui/material-symbol.tsx');
   const tokens = read('src/shared/theme/tokens/components/button.ts');
-  assert.match(icons, /resolveToolbarOpticalViewBox\(props\.name, size, buttonTokens\.toolbar\.visibleIconSize\)/);
+  assert.match(icons, /resolveToolbarOpticalViewBox\(props\.name, size\)/);
   assert.match(icons, /name: ToolbarOpticalSymbolName; weight\?: never; presentation: 'toolbar'/);
   assert.equal((bar.match(/presentation="toolbar" \/>/g) ?? []).length, 4);
   for (const name of ['add', 'close', 'save']) {
@@ -145,5 +145,5 @@ test('Back, Add, Close and Save share the 18dp visible-height policy', () => {
   }
   assert.match(bar, /name=\{I18nManager\.isRTL \? 'chevron_right' : 'chevron_left'\} size=\{size\} color=\{color\} presentation="toolbar"/);
   assert.match(bar, /name="delete" size=\{size\} color=\{color\} \/>/);
-  assert.match(tokens, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp28,\s*visibleIconSize: size\.dp18/);
+  assert.match(tokens, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp28,\s*visibleIconSize: size\.dp18,\s*compactVisibleIconSize: size\.dp16/);
 });

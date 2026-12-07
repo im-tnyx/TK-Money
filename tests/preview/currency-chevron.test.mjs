@@ -125,5 +125,7 @@ test('Currency Add uses the shared eligibility rule for both availability and pi
   assert.doesNotMatch(controller, /preferences\.subCodes\.length\s*<\s*\d/);
   assert.doesNotMatch(screen, /MAX_SUB_CURRENCIES|getAvailableSubCurrencies|subCurrencies\.length\s*>=?\s*[1-9]/);
   assert.match(screen, /disabled: !canAdd/);
+  assert.match(controller, /preferences\.subCodes\.length > MAX_SUB_CURRENCIES/);
+  assert.match(screen, /message=\{subCurrencyLimitMessage\}/);
   assert.match(list, /currencyReferenceSymbol\(item\.code\)/);
 });

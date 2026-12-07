@@ -473,7 +473,7 @@ test('linked rows, group typography, credit card icons and investment date share
   assert.match(credit, /accessibilityState=\{\{ disabled: true, checked: false \}\} disabled value=\{false\}/);
   assert.match(credit, /color: colors\.textSecondary \}\]\}>Payment<\/Text>/);
   assert.match(credit, /color: colors\.textSecondary \}\]\}>Auto Pay<\/Text>/);
-  assert.match(tokens, /selectedBorderWidth: selectionBorder\.selected, gap: size\.dp4, labelGap: size\.dp2/);
+  assert.match(tokens, /selectedBorderWidth: selectionBorder\.selected, gap: 0, labelGap: size\.dp2/);
   assert.match(controller, /startDateDisplay: formatCalendarDateDisplay\(investmentDraft\.startDate\)/);
   assert.match(investment, /display=\{startDateDisplay\} showChevron=\{false\}/);
 });

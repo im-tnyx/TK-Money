@@ -1,5 +1,5 @@
 import type { CurrencyCode } from '../../shared/currency/currency-catalog';
-import type { CurrencyPreferences } from '../../shared/currency/currency-preference';
+import { getAccountCurrencyCodes, type CurrencyPreferences } from '../../shared/currency/currency-preference';
 import { createBankModeState, updateBankModes, type BankModeAction, type BankModeState } from './bank-payment-mode-draft';
 import { changeCreditCardCurrency, createCreditCardDraft, isCardDayField, isCardMonthDay, type CardDayField, type CardDayPicker, type CreditCardDraft } from './credit-card-draft';
 
@@ -76,7 +76,7 @@ export function createAccountSetupSession(): AccountSetupSession {
 }
 
 export function accountCurrencies(preferences: CurrencyPreferences): readonly CurrencyCode[] {
-  return [preferences.mainCode, ...preferences.subCodes];
+  return getAccountCurrencyCodes(preferences);
 }
 
 function supportedGroup(group: string): group is AccountGroup {

@@ -13,5 +13,5 @@ export const accountFormTokens = {
 
 export const currencySelectorTokens = {
   iconSize: size.dp32, touchSize: size.dp44, radius: radius.full,
-  borderWidth: selectionBorder.unselected, selectedBorderWidth: selectionBorder.selected, gap: size.dp4, labelGap: size.dp2,
+  borderWidth: selectionBorder.unselected, selectedBorderWidth: selectionBorder.selected, gap: 0, labelGap: size.dp2,
 } as const;

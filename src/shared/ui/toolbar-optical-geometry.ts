@@ -1,3 +1,5 @@
+import { buttonTokens } from '../theme/tokens';
+
 /** Bounds in the original pinned Google SVG coordinate system, not dp tokens.
  * All five glyphs are taller than or as tall as they are wide.
  * Both chevrons share the same true bounds and center.
@@ -13,7 +15,9 @@ const toolbarGlyphBounds = {
 export type ToolbarOpticalSymbolName = keyof typeof toolbarGlyphBounds;
 
 /** Keep layout and source outline unchanged; normalize the visible vertical span. */
-export function resolveToolbarOpticalViewBox(name: ToolbarOpticalSymbolName, canvasSize: number, visibleSize: number): string {
+export function resolveToolbarOpticalViewBox(name: ToolbarOpticalSymbolName, canvasSize: number): string {
+  const visibleSize = name === 'close' || name === 'save'
+    ? buttonTokens.toolbar.compactVisibleIconSize : buttonTokens.toolbar.visibleIconSize;
   const { centerX, centerY, height } = toolbarGlyphBounds[name];
   const extent = height * canvasSize / visibleSize;
   return [centerX - extent / 2, centerY - extent / 2, extent, extent].join(' ');

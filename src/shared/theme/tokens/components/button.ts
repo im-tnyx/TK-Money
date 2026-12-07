@@ -11,6 +11,7 @@ export const buttonTokens = {
     visualSize: size.dp36,
     iconSize: size.dp28,
     visibleIconSize: size.dp18,
+    compactVisibleIconSize: size.dp16,
     textHorizontalPadding: size.dp6,
     endPadding: layout.screenHorizontalPadding,
     minimumFontScale: 0.75,

@@ -1,6 +1,5 @@
 import type { ColorValue } from 'react-native';
 import { MaterialGlyph } from './material-glyph';
-import { buttonTokens } from '../theme/tokens';
 import { resolveToolbarOpticalViewBox, type ToolbarOpticalSymbolName } from './toolbar-optical-geometry';
 
 // Google Material Symbols Outlined, FILL=0, GRAD=0, optical size 24.
@@ -142,6 +141,6 @@ export function MaterialSymbol(props: MaterialSymbolProps) {
   const { name, size, color } = props;
   const symbol = props.weight === 300 ? mediumSymbols[props.name] : symbols[name];
   const viewBox = props.presentation === 'toolbar'
-    ? resolveToolbarOpticalViewBox(props.name, size, buttonTokens.toolbar.visibleIconSize) : symbol.viewBox;
+    ? resolveToolbarOpticalViewBox(props.name, size) : symbol.viewBox;
   return <MaterialGlyph size={size} color={color} viewBox={viewBox} d={symbol.d} />;
 }

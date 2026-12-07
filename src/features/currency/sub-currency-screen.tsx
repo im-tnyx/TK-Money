@@ -9,7 +9,7 @@ import { SelectionRow } from '../../shared/ui/selection-row';
 import { CurrencyHeading, CurrencyMessage, CurrencyStatus } from './currency-ui';
 import type { useSubCurrency } from './use-sub-currency';
 
-export function SubCurrencyScreen({ title, goBack, onAdd, canAdd, isReady, disabled, status, currentMain, subCurrencies, hasReferenceRates, onOutsideTouch, onScrollBeginDrag, overlay }: ReturnType<typeof useSubCurrency>['screenProps'] & { overlay: ReactNode }) {
+export function SubCurrencyScreen({ title, goBack, onAdd, canAdd, subCurrencyLimitMessage, isReady, disabled, status, currentMain, subCurrencies, hasReferenceRates, onOutsideTouch, onScrollBeginDrag, overlay }: ReturnType<typeof useSubCurrency>['screenProps'] & { overlay: ReactNode }) {
   return <SettingsScaffold title={title} onBack={goBack} overlay={overlay} elasticPullCaptureDistance={SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE.currency}
     onContentTouchStart={onOutsideTouch} onScrollBeginDrag={onScrollBeginDrag}
     rightAction={{ label: '+', icon: 'add', accessibilityLabel: 'Add Sub Currency', disabled: !canAdd, onPress: onAdd }}>
@@ -26,7 +26,7 @@ export function SubCurrencyScreen({ title, goBack, onAdd, canAdd, isReady, disab
           </SwipeDeleteRow>)}</View>
         {hasReferenceRates && <CurrencyMessage message="Reference rates · Frankfurter" />}
       </>}
-      {!canAdd && !disabled && <CurrencyMessage message="All available Sub Currencies have been added." />}
+      {!canAdd && !disabled && <CurrencyMessage message={subCurrencyLimitMessage} />}
     </>}
     <CurrencyStatus {...status} />
   </SettingsScaffold>;

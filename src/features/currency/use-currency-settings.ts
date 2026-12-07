@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect, usePreventRemove, useRouter } from 'expo-router';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
-import { CURRENCY_CATALOG, currencyInfo, type CurrencyCode } from '../../shared/currency/currency-catalog';
+import { CURRENCY_CATALOG, currencyInfo, MAX_SUB_CURRENCIES, type CurrencyCode } from '../../shared/currency/currency-catalog';
 import { formatCurrencyPreview } from '../../shared/currency/currency-formatter';
 import { CURRENCY_POSITION_OPTIONS as positions, DECIMAL_POINT_OPTIONS as decimals, NUMBER_FORMAT_OPTIONS as groupings, getAvailableSubCurrencies, resolveNumberGrouping, savedSubCode, subCurrencyDisplay, type CurrencyAction, type CurrencyDisplayPreferences, type CurrencyPreferences } from '../../shared/currency/currency-preference';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
@@ -37,6 +37,9 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
   const disabled = !isReady || hasReadError || isSaving;
   const availableSubCurrencies = getAvailableSubCurrencies(preferences);
   const canAdd = !disabled && availableSubCurrencies.length > 0;
+  const subCurrencyLimitMessage = preferences.subCodes.length > MAX_SUB_CURRENCIES
+    ? 'Only the first ' + MAX_SUB_CURRENCIES + ' Sub Currencies are available in Add Account. Remove a Sub Currency to meet the new limit.'
+    : 'Maximum ' + MAX_SUB_CURRENCIES + ' Sub Currencies can be added.';
   const goBackRoute = useCallback(() => {
     if (router.canGoBack()) router.back();
     else router.replace(mode === 'detail' ? '/(tabs)/more/currency-sub' : '/(tabs)/more');
@@ -169,7 +172,7 @@ export function useCurrencySettings(mode: Mode, routeCode?: unknown) {
     requestRemove,
     screenProps: {
       status: { isReady, isSaving, hasReadError, hasSaveError: state.hasSaveError, recovered: state.recovered, retryRead: () => { tap(); void state.retryRead(); } },
-      isReady, disabled, goBack, canAdd, currentMain, subCurrencies, rows, active: activeSheet?.kind ?? null,
+      isReady, disabled, goBack, canAdd, subCurrencyLimitMessage, currentMain, subCurrencies, rows, active: activeSheet?.kind ?? null,
       label: code ? code + ' · ' + currencyInfo(code).name : '',
       preview: code && display ? formatCurrencyPreview(code, display) : '',
       title: mode === 'detail' ? (detailCode ? detailCode + ' Details' : 'Sub Currency Details') : mode === 'main' ? 'Main Currency' : 'Sub Currency',
