@@ -18,6 +18,7 @@ export const size = {
   dp24: 24,
   dp26: 26,
   dp28: 28,
+  dp30: 30,
   dp32: 32,
   dp36: 36,
   dp40: 40,
