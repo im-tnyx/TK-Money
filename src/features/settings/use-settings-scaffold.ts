@@ -1,14 +1,14 @@
-import { useCallback, useMemo, useRef, type ComponentRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { Animated, PanResponder, Platform, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Animated, PanResponder, Platform, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { useBackdropTarget } from '../../shared/ui/backdrop-target';
+import { useFocusedBackdrop } from '../../shared/ui/backdrop-target';
 import { createAndroidElasticPull, SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE } from './android-elastic-pull';
 
 export function useSettingsScaffold(elasticPullCaptureDistance: number = SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE.standard) {
-  const { resolvedSurfaceStyle, glassEffect } = useAppTheme();
+  const { resolvedSurfaceStyle } = useAppTheme();
   const glass = resolvedSurfaceStyle === 'glass';
   const reduceMotion = useReduceMotion();
   const pullOffset = useRef(new Animated.Value(0)).current;
@@ -34,17 +34,11 @@ export function useSettingsScaffold(elasticPullCaptureDistance: number = SETTING
     });
   }, [pullOffset, reduceMotion, elasticPullCaptureDistance]);
 
-  const backdropRef = useRef<ComponentRef<typeof View>>(null);
-  const nativeTarget = Platform.OS === 'android' && glassEffect === 'native';
-  const { setTarget, clearTarget } = useBackdropTarget();
-  useFocusEffect(useCallback(() => {
-    if (nativeTarget) setTarget(backdropRef);
-    return () => {
-      if (nativeTarget) clearTarget(backdropRef);
-      pullOffset.stopAnimation();
-      pullOffset.setValue(0);
-    };
-  }, [nativeTarget, setTarget, clearTarget, pullOffset]));
+  const { backdropRef, nativeTarget } = useFocusedBackdrop();
+  useFocusEffect(useCallback(() => () => {
+    pullOffset.stopAnimation();
+    pullOffset.setValue(0);
+  }, [pullOffset]));
 
   return {
     glass, reduceMotion, pullOffset, pullResponder, backdropRef, nativeTarget,

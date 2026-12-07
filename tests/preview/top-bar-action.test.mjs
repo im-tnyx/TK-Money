@@ -52,7 +52,7 @@ test('TopBar delegates rendering and touch guards to Button but retains semantic
   assert.match(button, /toolbarSlot: \{ flex: 1, alignItems: 'center', justifyContent: 'center' \}/);
   assert.match(button, /toolbarVisual: \{\s*height: buttonTokens\.toolbar\.visualSize, borderWidth: StyleSheet\.hairlineWidth/);
   assert.match(button, /toolbarCircle: \{ width: buttonTokens\.toolbar\.visualSize \}/);
-  assert.match(button, /<SurfaceBackground \/>\s*\{content\}/);
+  assert.match(button, /<SurfaceBackground variant="toolbar" \/>\s*\{content\}/);
   assert.doesNotMatch(button, /useHapticFeedback/);
 });
 
@@ -68,9 +68,46 @@ test('Add Account keeps the disabled circular Save symbol visible without enabli
   assert.match(bar, /if \(icon === 'save'\) return \(\{ color, size \}\) => <MaterialSymbol name="save" size=\{size\} color=\{color\} \/>/);
   assert.doesNotMatch(bar, /M3 10 L8 15 L17 5/);
   assert.match(button, /const visibleDisabled = toolbar && props\.keepDisabledVisible === true && disabled && !loading/);
-  assert.match(button, /resolveToolbarButtonAppearance\(colors, tone, visibleDisabled\)/);
+  assert.match(button, /resolveToolbarButtonAppearance\(colors, tone, visibleDisabled, resolvedSurfaceStyle === 'glass'\)/);
   assert.match(button, /shouldMuteButton\(pressed, blocked, visibleDisabled\) && styles\.muted/);
   assert.match(button, /accessibilityState=\{\{ disabled: blocked, busy: loading \}\}/);
   assert.match(button, /disabled=\{blocked\}/);
   assert.match(button, /onPress=\{\(\) => \{ if \(!blocked\) onPress\(\); \}\}/);
+});
+
+test('navigation material has a single theme-driven layer and route-local scroll backdrop', () => {
+  const surface = read('src/shared/ui/surface-background.tsx');
+  const targets = read('src/shared/ui/backdrop-target.tsx');
+  const navigation = read('src/shared/ui/bottom-navigation.tsx');
+  const tabs = read('src/app/(tabs)/_layout.tsx');
+  const route = read('src/app/add-account.tsx');
+  const screen = read('src/features/accounts/add-account-screen.tsx');
+  const settings = read('src/features/settings/settings-scaffold.tsx');
+  const settingsController = read('src/features/settings/use-settings-scaffold.ts');
+  const top = read('src/shared/ui/top-bar.tsx');
+  assert.match(navigation, /backgroundColor: 'transparent',\s*\.\.\.\(resolvedSurfaceStyle === 'glass' && \{ position: 'absolute' as const \}\)/);
+  assert.doesNotMatch(navigation, /route\.name === 'more'|backgroundColor: route\.name/);
+  assert.match(navigation, /sceneStyle: \{ backgroundColor: colors\.canvas \}/);
+  assert.match(navigation, /tabBarBackground: \(\) => <SurfaceBackground variant="bar" borderEdge="top" \/>/);
+  assert.match(top, /<SurfaceBackground variant="bar" borderEdge="bottom" \/>/);
+  assert.match(tabs, /<BackdropTargetProvider>/);
+  assert.match(route, /<BackdropTargetProvider><AddAccountScreen \{\.\.\.model\} \/><\/BackdropTargetProvider>/);
+  assert.match(targets, /export function useFocusedBackdrop\(\)/);
+  assert.match(targets, /Platform\.OS === 'android' && glassEffect === 'native'/);
+  assert.match(targets, /if \(nativeTarget\) setTarget\(backdropRef\)/);
+  assert.match(targets, /if \(nativeTarget\) clearTarget\(backdropRef\)/);
+  assert.match(targets, /clearOwnedTarget\(current, previous\)/);
+  assert.match(settingsController, /const \{ backdropRef, nativeTarget \} = useFocusedBackdrop\(\)/);
+  for (const scene of [screen, settings]) {
+    assert.match(scene, /const ScrollBackdrop = nativeTarget \? BlurTargetView : View/);
+    assert.match(scene, /<ScrollBackdrop ref=\{backdropRef\} style=\{styles\.screen\}>/);
+    assert.match(scene, /<\/ScrollBackdrop>\s*<View style=\{styles\.topBar\}><TopBar/);
+    assert.match(scene, /topBar: \{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 \}/);
+  }
+  assert.match(screen, /paddingTop: topBar\.height \+ insets\.top \+ accountFormTokens\.verticalPadding/);
+  assert.match(screen, /contentInsetAdjustmentBehavior="never"/);
+  assert.match(surface, /const nativeBlur = glass && variant !== 'toolbar' && glassEffect === 'native'/);
+  assert.match(surface, /if \(variant === 'toolbar'\) backgroundColor = colors\.surfaceGlassCard/);
+  assert.match(surface, /let backgroundColor: string = colors\.surface/);
+  assert.match(surface, /Platform\.OS === 'ios' \|\| contentTarget !== null/);
 });

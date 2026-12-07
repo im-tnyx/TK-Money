@@ -35,13 +35,13 @@ export function isButtonBlocked(disabled: boolean, loading: boolean): boolean {
   return disabled || loading;
 }
 
-type ToolbarButtonColors = ButtonColors & Pick<ReturnType<typeof resolveThemeColors>, 'backButtonBorder' | 'textSecondary'>;
+type ToolbarButtonColors = ButtonColors & Pick<ReturnType<typeof resolveThemeColors>, 'backButtonBorder' | 'textSecondary' | 'surfaceLiquidBorder'>;
 
 /** Preserve the toolbar surface and border independently of its foreground tone. */
-export function resolveToolbarButtonAppearance(colors: ToolbarButtonColors, tone: ButtonTone, visibleDisabled: boolean) {
+export function resolveToolbarButtonAppearance(colors: ToolbarButtonColors, tone: ButtonTone, visibleDisabled: boolean, glass = false) {
   const foreground = visibleDisabled ? colors.textSecondary
     : tone === 'neutral' ? colors.textPrimary : tone === 'destructive' ? colors.destructive : colors.accent;
-  return { foreground, backgroundColor: 'transparent', borderColor: colors.backButtonBorder, outlined: true };
+  return { foreground, backgroundColor: 'transparent', borderColor: glass ? colors.surfaceLiquidBorder : colors.backButtonBorder, outlined: true };
 }
 
 export function shouldMuteButton(pressed: boolean, blocked: boolean, visibleDisabled: boolean): boolean {

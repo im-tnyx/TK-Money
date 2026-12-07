@@ -93,6 +93,12 @@ test('toolbar geometry preserves the original compact visuals and appearance rol
         });
       }
       assert.equal(resolveToolbarButtonAppearance(colors, 'neutral', true).foreground, colors.textSecondary);
+      for (const tone of ['neutral', 'accent', 'destructive'] as const) {
+        const solid = resolveToolbarButtonAppearance(colors, tone, false);
+        const liquid = resolveToolbarButtonAppearance(colors, tone, false, true);
+        assert.deepEqual(liquid, { ...solid, borderColor: colors.surfaceLiquidBorder });
+      }
+      assert.equal(resolveToolbarButtonAppearance(colors, 'neutral', true, true).foreground, colors.textSecondary);
     }
   }
   assert.equal(shouldMuteButton(false, true, true), false);

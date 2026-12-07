@@ -28,14 +28,14 @@ export type ButtonProps = ButtonContent & ButtonPresentation & {
  * Callers own business actions and haptic policy.
  */
 export function Button(props: ButtonProps) {
-  const { colors, isDark, fontStyle } = useAppTheme();
+  const { colors, isDark, fontStyle, resolvedSurfaceStyle } = useAppTheme();
   const { variant = 'filled', tone = 'accent', size = 'md', disabled = false, loading = false, onPress, accessibilityHint } = props;
   const toolbar = props.presentation === 'toolbar';
   const metrics = buttonTokens.sizes[size];
   const blocked = isButtonBlocked(disabled, loading);
   const visibleDisabled = toolbar && props.keepDisabledVisible === true && disabled && !loading;
   const appearance = toolbar
-    ? resolveToolbarButtonAppearance(colors, tone, visibleDisabled)
+    ? resolveToolbarButtonAppearance(colors, tone, visibleDisabled, resolvedSurfaceStyle === 'glass')
     : resolveButtonAppearance(colors, isDark, variant, tone);
   const circle = props.iconOnly === true;
   const width = circle ? metrics.touchHeight : resolveButtonWidth(props.width ?? 'auto', size);
@@ -68,7 +68,7 @@ export function Button(props: ButtonProps) {
       shouldMuteButton(pressed, blocked, visibleDisabled) && styles.muted,
     ]}>
     {toolbar ? <View style={[styles.toolbarVisual, styles.pill, circle ? styles.toolbarCircle : styles.toolbarTextVisual, { borderColor: appearance.borderColor }]}>
-      <SurfaceBackground />
+      <SurfaceBackground variant="toolbar" />
       {content}
     </View> : <View style={[styles.visual, styles.pill, {
       minHeight: metrics.visualHeight,

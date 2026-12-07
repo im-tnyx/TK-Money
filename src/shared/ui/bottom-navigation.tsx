@@ -39,11 +39,9 @@ export function BottomNavigation({ children, screenOptions }: BottomNavigationPr
           tabBarStyle: {
             height: bottomNavigation.height + insets.bottom,
             borderTopWidth: 0,
-            ...(resolvedSurfaceStyle === 'glass' && {
-              position: 'absolute' as const,
-              // Placeholder tabs have no scene content beneath the translucent bar.
-              backgroundColor: route.name === 'more' ? 'transparent' : colors.canvas,
-            }),
+            // SurfaceBackground is the sole material layer; the scene supplies the canvas.
+            backgroundColor: 'transparent',
+            ...(resolvedSurfaceStyle === 'glass' && { position: 'absolute' as const }),
           },
           tabBarBackground: () => <SurfaceBackground variant="bar" borderEdge="top" />,
           tabBarActiveBackgroundColor: 'transparent',

@@ -9,7 +9,7 @@ test('Account route composes the view and controller; Add editor is outside the 
   assert.match(read('src/app/(tabs)/account.tsx'), /<AccountScreen \{\.\.\.useAccountTab\(\)\} \/>/);
   assert.match(read('src/app/(tabs)/_layout.tsx'), /name="account" options=\{\{ title: 'Account', headerShown: false \}\}/);
   assert.match(read('src/features/accounts/use-account-tab.ts'), /gate\.current\.open\(\(\) => router\.push\('\/add-account'\)/);
-  assert.match(read('src/app/add-account.tsx'), /<AddAccountScreen \{\.\.\.useAddAccount\(\)\} \/>/);
+  assert.match(read('src/app/add-account.tsx'), /<BackdropTargetProvider><AddAccountScreen \{\.\.\.model\} \/><\/BackdropTargetProvider>/);
   assert.match(read('src/features/accounts/account-screen.tsx'), /icon: 'add', accessibilityLabel: 'Add Account'/);
 });
 
