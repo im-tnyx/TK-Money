@@ -12,7 +12,7 @@ test('BottomSheet owns native Modal, theme material, safe area and keyboard/scro
   assert.match(shell, /<Modal visible=\{visible\} transparent animationType=\{reduceMotion \? 'none' : 'fade'\}\s*onRequestClose=\{requestDismiss\} statusBarTranslucent navigationBarTranslucent/);
   assert.match(shell, /contentMounted = true/);
   assert.match(shell, /\{contentMounted && \(keyboardAvoiding/);
-  assert.match(shell, /<KeyboardAvoidingView behavior=\{Platform\.OS === 'ios' \? 'padding' : undefined\}/);
+  assert.match(shell, /<KeyboardAvoidingView behavior="padding" enabled=\{visible\} style=\{styles\.keyboardHost\}/);
   assert.match(shell, /<ScrollView bounces=\{false\} keyboardShouldPersistTaps=\{keyboardAvoiding \? 'handled' : undefined\}/);
   assert.match(shell, /backgroundColor: glass \? colors\.sheetBackdropLiquid : colors\.sheetBackdropSolid/);
   assert.match(shell, /backgroundColor: glass \? 'transparent' : colors\.canvas, \.\.\.resolveBottomSheetInsets\(insets, keyboardOpen\)/);
@@ -101,4 +101,20 @@ test('closed and keyboard-open sheets share one additive 16dp content gutter for
   for (const file of ['src/features/accounts/account-group-picker.tsx', 'src/features/accounts/custom-group-sheet.tsx', 'src/features/currency/currency-option-sheet.tsx', 'src/features/settings/appearance-sheet.tsx']) {
     assert.doesNotMatch(read(file), /bottomContentGap|minimumBottomInset|keyboardBottomGap|useSafeAreaInsets|resolveBottomSheetInsets/, file + ': the shared shell owns bottom spacing');
   }
+});
+
+test('keyboard-aware modal sheets explicitly avoid the keyboard on Android as well as iOS', () => {
+  const shell = read('src/shared/ui/bottom-sheet.tsx');
+  const account = read('src/features/accounts/account-group-picker.tsx');
+  const custom = read('src/features/accounts/custom-group-sheet.tsx');
+  const payment = read('src/features/accounts/bank-payment-modes.tsx');
+  assert.match(shell, /\{contentMounted && \(keyboardAvoiding\s*\? <KeyboardAvoidingView behavior="padding" enabled=\{visible\} style=\{styles\.keyboardHost\}>\{panel\}<\/KeyboardAvoidingView>\s*: panel\)\}/);
+  assert.match(shell, /keyboardHost: \{ flex: 1, justifyContent: 'flex-end' \}/);
+  assert.doesNotMatch(shell, /<KeyboardAvoidingView[^>]*behavior=\{Platform/);
+  assert.doesNotMatch(shell, /paddingBottom: keyboardOverlap|marginBottom: keyboardOverlap|translateY: -keyboardOverlap/);
+  assert.match(account, /onDismiss=\{onDismissSheet\} reduceMotion=\{reduceMotion\} keyboardAvoiding/);
+  assert.match(account, /footer=\{modeEditor \? <BankModeFooter/);
+  assert.match(payment, /<InputField accessibilityLabel="Payment Mode Name"/);
+  assert.match(custom, /keyboardAvoiding headerGap="compact"/);
+  assert.match(custom, /footer=\{sheet && <Button label=/);
 });

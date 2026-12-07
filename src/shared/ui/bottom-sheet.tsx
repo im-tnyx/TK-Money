@@ -82,7 +82,7 @@ export function BottomSheet({
         {glass && <SurfaceBackground variant="sheet" />}
       </View>}
       {contentMounted && (keyboardAvoiding
-        ? <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboardHost}>{panel}</KeyboardAvoidingView>
+        ? <KeyboardAvoidingView behavior="padding" enabled={visible} style={styles.keyboardHost}>{panel}</KeyboardAvoidingView>
         : panel)}
     </View>
   </Modal>;
