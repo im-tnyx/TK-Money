@@ -11,7 +11,7 @@ Keep feature modules together. A nontrivial feature follows this pattern:
 
 Use existing providers, data repositories and platform adapters. Never call storage, execute business workflows or implement navigation policy inside a screen. Render-only conditions, theme reads, event forwarding and styling are allowed. Do not add controller layers to static screens or placeholder routes without a concrete need.
 
-Settings is the working example: More and App Settings receive controller props; Appearance Options receives a derived option view model. The scaffold hook owns scroll and backdrop lifecycle. Changes to rules require focused behavior tests; new screen views must also respect the source-level boundary check in `tests/preview/dumb-screen-boundary.test.mjs`.
+Settings is the working example: More and App Settings receive controller props; Appearance Options receives a derived option view model. The settings scaffold hook owns elastic scroll state. The shared ScreenScaffold owns focused backdrop, bar placement, safe areas and scroll geometry for the settings and editor profiles. Changes to rules require focused behavior tests; new screen views must also respect the source-level boundary check in `tests/preview/dumb-screen-boundary.test.mjs`.
 
 ## Design system enforcement
 

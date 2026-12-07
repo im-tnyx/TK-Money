@@ -400,7 +400,8 @@ test('payment overflow has compact shape, accessible overlay, and guarded contro
   assert.match(bank, /label: 'Edit', accessibilityLabel: 'Edit ' \+ name, icon: actionSymbols\.edit, onPress: onEdit/);
   assert.match(bank, /label: 'Delete', accessibilityLabel: 'Delete ' \+ name, icon: actionSymbols\.remove, tone: 'destructive', onPress: onRemove/);
   assert.match(popup, /accessibilityViewIsModal onAccessibilityEscape=\{onDismiss\}/);
-  assert.match(screen, /accessibilityElementsHidden=\{paymentMenu !== null\}/);
+  assert.match(screen, /contentAccessibilityHidden=\{paymentMenu !== null\} scrollEnabled=\{paymentMenu === null\}/);
+  assert.match(read('src/shared/ui/screen-scaffold.tsx'), /accessibilityElementsHidden=\{contentAccessibilityHidden\}/);
   assert.match(screen, /\{paymentMenu && <BankPaymentModeMenu \{\.\.\.paymentMenu\} \/>\}/);
   assert.match(controller, /usePreventRemove\(interactionBlocked, \(\) => \{ if \(activeMenu\) dismissModeMenu\(\); else dismissSheet\(\); \}\)/);
   assert.match(controller, /menuOrigin\.current\?\.key !== activeMenu\.key/);
@@ -472,8 +473,10 @@ test('compact account gutters, Auto Pay spacing and investment tenure unit prese
   const hook = read('src/shared/ui/use-anchored-popup.ts');
   const controller = read('src/features/accounts/use-add-account.ts');
   assert.match(tokens, /horizontalPadding: layout\.screenHorizontalPadding, topPadding: spacing\.sm/);
-  assert.match(screen, /paddingHorizontal: accountFormTokens\.horizontalPadding, paddingBottom: accountFormTokens\.verticalPadding/);
-  assert.match(screen, /paddingTop: topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
+  assert.match(screen, /<ScreenScaffold profile="editor"/);
+  const scaffold = read('src/shared/ui/screen-scaffold.tsx');
+  assert.match(scaffold, /paddingHorizontal: accountFormTokens\.horizontalPadding, paddingBottom: accountFormTokens\.verticalPadding/);
+  assert.match(scaffold, /paddingTop: topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
   assert.match(credit, /<AccountFieldRow leading=\{\{ icon: 'autoPay' \}\} reserveCaption=\{false\}>/);
   assert.match(credit, /<Toggle value=\{false\} disabled accessibilityLabel="Auto Pay"/);
   assert.match(investment, /<CalendarDateField label="Start Date" value=\{startDate\} expanded=\{dateExpanded\} disabled=\{dateDisabled\} onOpen=\{onOpenDate\}\s*display=\{startDateDisplay\} showChevron=\{false\} \/>/);

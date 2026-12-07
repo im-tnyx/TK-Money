@@ -63,7 +63,7 @@ test('Add Account keeps the disabled circular Save symbol visible without enabli
   const screen = read('src/features/accounts/add-account-screen.tsx');
   const controller = read('src/features/accounts/use-add-account.ts');
   assert.match(controller, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: true, onPress: \(\) => \{\} \}/);
-  assert.match(screen, /<TopBar title="Add Account"[^\n]*rightAction=\{saveAction\}/);
+  assert.match(screen, /toolbar=\{\{ title: 'Add Account'[^\n]*rightAction: saveAction/);
   assert.match(bar, /const disabledSave = rightAction\?\.icon === 'save' && rightAction\.disabled === true/);
   assert.match(bar, /disabled=\{rightAction\.disabled\}\s*keepDisabledVisible=\{disabledSave\}\s*accessibilityHint=\{disabledSave \? 'Saving is not available yet' : undefined\}/);
   assert.match(bar, /if \(icon === 'save'\) return \(\{ color, size \}\) => <MaterialSymbol name="save" size=\{size\} color=\{color\} presentation="toolbar" \/>/);
@@ -98,15 +98,20 @@ test('navigation material has a single theme-driven layer and route-local scroll
   assert.match(targets, /if \(nativeTarget\) setTarget\(backdropRef\)/);
   assert.match(targets, /if \(nativeTarget\) clearTarget\(backdropRef\)/);
   assert.match(targets, /clearOwnedTarget\(current, previous\)/);
-  assert.match(settingsController, /const \{ backdropRef, nativeTarget \} = useFocusedBackdrop\(\)/);
-  for (const scene of [screen, settings]) {
-    assert.match(scene, /const ScrollBackdrop = nativeTarget \? BlurTargetView : View/);
-    assert.match(scene, /<ScrollBackdrop ref=\{backdropRef\} style=\{styles\.screen\}>/);
-    assert.match(scene, /<\/ScrollBackdrop>\s*<View style=\{styles\.topBar\}><TopBar/);
-    assert.match(scene, /topBar: \{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 \}/);
-  }
-  assert.match(screen, /paddingTop: topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
-  assert.match(screen, /contentInsetAdjustmentBehavior="never"/);
+  const scaffold = read('src/shared/ui/screen-scaffold.tsx');
+  assert.match(screen, /<ScreenScaffold profile="editor"/);
+  assert.match(settings, /<ScreenScaffold profile="settings"/);
+  assert.doesNotMatch(screen + settings + settingsController, /BlurTargetView|useFocusedBackdrop|<ScrollView|<KeyboardAvoidingView/);
+  assert.match(scaffold, /const \{ backdropRef, nativeTarget \} = useFocusedBackdrop\(\)/);
+  assert.match(scaffold, /const ScrollBackdrop = nativeTarget \? BlurTargetView : View/);
+  assert.match(scaffold, /<ScrollBackdrop ref=\{backdropRef\} style=\{styles\.screen\}>/);
+  assert.match(scaffold, /<\/ScrollBackdrop>\s*<View style=\{styles\.topBar\}><TopBar/);
+  assert.match(scaffold, /topBar: \{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 \}/);
+  assert.match(scaffold, /paddingTop: topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
+  assert.match(scaffold, /contentInsetAdjustmentBehavior="never"/);
+  assert.match(scaffold, /edges=\{\['left', 'right'\]\}/);
+  assert.match(scaffold, /paddingBottom: glass \? bottomNavigation\.height \+ insets\.bottom \+ settingsLayoutTokens\.screenBottomGap/);
+  assert.match(scaffold, /scrollEnabled=\{props\.scrollEnabled\}/);
   assert.match(surface, /resolveSurfaceMaterial\(variant, resolvedSurfaceStyle, glassEffect, Platform\.OS, contentTarget\?\.current != null\)/);
   assert.match(surface, /backgroundColor = colors\[material\.fillRole\]/);
   assert.match(surface, /material\.nativeBlur &&/);

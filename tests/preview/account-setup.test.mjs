@@ -20,10 +20,12 @@ test('Account editor renders safe-area gutters, controlled picker, keyboard view
   const view = read('src/features/accounts/add-account-screen.tsx');
   const picker = read('src/features/accounts/account-group-picker.tsx');
   const controller = read('src/features/accounts/use-add-account.ts');
-  assert.match(view, /accountFormTokens\.horizontalPadding/);
-  assert.match(view, /edges=\{\['left', 'right', 'bottom'\]\}/);
-  assert.match(view, /<KeyboardAvoidingView/);
-  assert.match(view, /rightAction=\{saveAction\}/);
+  const scaffold = read('src/shared/ui/screen-scaffold.tsx');
+  assert.match(view, /<ScreenScaffold profile="editor"/);
+  assert.match(scaffold, /accountFormTokens\.horizontalPadding/);
+  assert.match(scaffold, /edges=\{\['left', 'right', 'bottom'\]\}/);
+  assert.match(scaffold, /<KeyboardAvoidingView/);
+  assert.match(view, /rightAction: saveAction/);
   assert.match(controller, /icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: true/);
   assert.match(controller, /usePreventRemove\(interactionBlocked, \(\) => \{ if \(activeMenu\) dismissModeMenu\(\); else dismissSheet\(\); \}\)/);
   const shell = read('src/shared/ui/bottom-sheet.tsx');
@@ -261,7 +263,8 @@ test('initial Android account picker presents after matching native fade complet
   assert.match(route, /transitionEnd: \(\{ data \}\) => \{\s*setCompletedKey\(previous => recordSceneOpeningEnd\(previous, route\.key, data\.closing\)\)/);
   assert.match(route, /<SceneOpeningContext.Provider value=\{\{ animation: addAccountAnimation, completedKey \}\}/);
   assert.match(session, /pickerOpen: true, group: null/);
-  assert.match(view, /<View onLayout=\{onSceneLayout\}/);
+  assert.match(view, /<ScreenScaffold profile="editor" onSceneLayout=\{onSceneLayout\}/);
+  assert.match(read('src/shared/ui/screen-scaffold.tsx'), /<View onLayout=\{onSceneLayout\}/);
   assert.match(controller, /const \{ ready: sceneReady, onSceneLayout \} = useScenePresentationReady\(\)/);
   assert.match(controller, /const sheetVisible = sceneReady && sheetRequested/);
   assert.match(controller, /const interactionBlocked = sheetRequested \|\| activeMenu !== null/);

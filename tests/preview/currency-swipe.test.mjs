@@ -53,8 +53,11 @@ test('list controller owns outside touch, scroll dismissal and existing setting-
   const list = read('src/features/currency/use-sub-currency.ts');
   assert.match(row, /onTouchStart=\{onRowTouchStart\}/);
   assert.match(screen, /onContentTouchStart=\{onOutsideTouch\} onScrollBeginDrag=\{onScrollBeginDrag\}/);
-  assert.match(scaffold, /onTouchStart=\{onContentTouchStart\}/);
+  assert.match(scaffold, /onContentTouchStart=\{onContentTouchStart\}/);
   assert.match(scaffold, /onScrollBeginDrag=\{onScrollBeginDrag\}/);
+  const sharedScaffold = read('src/shared/ui/screen-scaffold.tsx');
+  assert.match(sharedScaffold, /onTouchStart=\{props\.onContentTouchStart\}/);
+  assert.match(sharedScaffold, /onScrollBeginDrag=\{props\.onScrollBeginDrag\}/);
   assert.match(list, /useHapticFeedback\(\)/);
   assert.match(list, /createSwipeRevealCoordinator<CurrencyCode>\(setOpenCode, tap\)/);
   assert.match(list, /touchBoundary\.markInside\(event\.nativeEvent\)/);

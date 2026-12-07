@@ -14,9 +14,8 @@ const visualNumber = /^(?:padding(?:Horizontal|Vertical|Top|Bottom|Left|Right|St
 const colorProperty = /^(?:color|backgroundColor|border(?:Top|Bottom|Left|Right|Start|End)?Color|shadowColor|tintColor|fill|stroke|placeholderTextColor|selectionColor|cursorColor)$/;
 const literalColor = /^(?:#[\da-f]{3,8}|(?:rgba?|hsla?)\([^)]*\)|white|black|red|green|blue|gray|grey|yellow|orange|purple|pink|cyan|magenta|navy|teal|lime|silver|maroon|olive|aqua|fuchsia)$/i;
 
-// These two existing route shells still own focused Android target integration.
-// New feature code must use shared UI; do not broaden these explicit exceptions.
-const backdropTargetOwners = new Set(['src/features/accounts/add-account-screen.tsx', 'src/features/settings/settings-scaffold.tsx']);
+// One shared scene shell owns focused Android target integration.
+const backdropTargetOwners = new Set(['src/shared/ui/screen-scaffold.tsx']);
 // Specialized option/selection controls, not standalone containers. Planned for shared option-row consolidation.
 const directSurfaceOwners = new Set([
   'src/features/accounts/account-group-picker.tsx',
