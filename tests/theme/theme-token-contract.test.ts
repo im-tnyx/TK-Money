@@ -123,7 +123,8 @@ test('account field icon, inset, height and display roles use the canonical scal
   assert.equal(accountFormTokens.date.selectedDayBorderWidth, selectionBorder.selected);
   assert.equal(currencySelectorTokens.borderWidth, selectionBorder.unselected);
   assert.equal(currencySelectorTokens.selectedBorderWidth, selectionBorder.selected);
-  assert.equal(accountFormTokens.date.dayBasis, '13%');
+  assert.equal(accountFormTokens.date.maxColumns, 8);
+  assert.equal(accountFormTokens.date.unmeasuredDayBasis, '13%');
   assert.equal(accountFormTokens.date.swipeSettleMs, 200);
   assert.equal(accountFormTokens.date.swipeReturnMs, 160);
   assert.equal(accountFormTokens.date.navigationFlex, 1);

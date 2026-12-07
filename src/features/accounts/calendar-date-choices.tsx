@@ -45,14 +45,14 @@ export function CalendarDateChoices({ navigation, choices, previousChoices, next
     </View>
     <View {...panHandlers} onLayout={onViewportLayout} style={styles.viewport}>
       <Animated.View style={{ transform: [{ translateX }] }}>
-        <DateChoiceGrid choices={choices} interactionBlocked={busy} />
+        <DateChoiceGrid choices={choices} interactionBlocked={busy} viewportWidth={width} />
         {width > 0 && previousChoices && <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           style={[styles.neighbor, { transform: [{ translateX: previousOffset }] }]}>
-          <DateChoiceGrid choices={previousChoices} interactionBlocked />
+          <DateChoiceGrid choices={previousChoices} interactionBlocked viewportWidth={width} />
         </View>}
         {width > 0 && nextChoices && <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           style={[styles.neighbor, { transform: [{ translateX: nextOffset }] }]}>
-          <DateChoiceGrid choices={nextChoices} interactionBlocked />
+          <DateChoiceGrid choices={nextChoices} interactionBlocked viewportWidth={width} />
         </View>}
       </Animated.View>
     </View>
