@@ -4,6 +4,7 @@ import { planAccountOpening } from '../../domain/ledger/opening';
 import type { CashRepository, CashCreateResult } from '../../features/accounts/application/cash-repository';
 import type { createSqliteDatabase, SqliteValue, WriteSession } from '../sqlite/database';
 import { loadBasicHistory } from './basic-history';
+import { manageCashAccount } from './cash-lifecycle';
 
 type OperationRow = { payload_version: number; canonical_payload: string; result_account_id: string };
 
@@ -48,6 +49,7 @@ export function createCashRepository(database: ReturnType<typeof createSqliteDat
         return Object.freeze({ status: 'created' as const, accountId: account.id });
       });
     },
+    manage: command => manageCashAccount(database, command),
     list: () => database.read(async session => {
       const history = await loadBasicHistory(session);
       const projection = projectLedgerBalances(history.accounts, history.events);

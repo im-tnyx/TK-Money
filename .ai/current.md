@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 B2 Cash-only create/list repository candidate; 9 new Cash + 4 adapter tests pass in isolated SQLite; B1b native installation, security and production activation blocked. |
+| Status | PR #31 B3 Cash-only create/list/rename/zero-balance archive candidate; 21 isolated SQLite tests pass. Native B1b and production activation blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Complete B1b in registry-accessible checkout; approve native storage/recovery, exact dependency binding and remaining Cash admission/retry policies. Continue bounded Cash lifecycle and draft/controller candidate before enabling Save. Keep integrity guard and Draft gates. |
+| Next action | Continue bounded Cash form/controller and list/manage read-model candidate; unblock native B1b installation and verify storage/security, date/identity/retry policies and native device tests before real Save. Keep Draft and integrity gates. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 
