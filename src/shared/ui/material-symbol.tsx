@@ -132,6 +132,11 @@ const mediumCheckSymbols = {
 } as const;
 const mediumSymbols = { ...mediumChevronSymbols, ...mediumRadioSymbols, ...mediumCheckSymbols } as const;
 
+// Calendar navigation uses the light original; account field defaults stay medium.
+const lightCalendarSymbols = {
+  calendar_month: { weight: 200, viewBox: '0 -960 960 960', d: 'M224.62-120q-27.62 0-46.12-18.5Q160-157 160-184.62v-510.76q0-27.62 18.5-46.12Q197-760 224.62-760h70.76v-89.23h43.08V-760h286.16v-89.23h40V-760h70.76q27.62 0 46.12 18.5Q800-723 800-695.38v510.76q0 27.62-18.5 46.12Q763-120 735.38-120H224.62Zm0-40h510.76q9.24 0 16.93-7.69 7.69-7.69 7.69-16.93v-350.76H200v350.76q0 9.24 7.69 16.93 7.69 7.69 16.93 7.69ZM200-575.39h560v-119.99q0-9.24-7.69-16.93-7.69-7.69-16.93-7.69H224.62q-9.24 0-16.93 7.69-7.69 7.69-7.69 16.93v119.99Zm0 0V-720-575.39Zm280 181.54q-12.38 0-21.58-9.19-9.19-9.19-9.19-21.58 0-12.38 9.19-21.57 9.2-9.19 21.58-9.19 12.38 0 21.58 9.19 9.19 9.19 9.19 21.57 0 12.39-9.19 21.58-9.2 9.19-21.58 9.19Zm-160 0q-12.38 0-21.58-9.19-9.19-9.19-9.19-21.58 0-12.38 9.19-21.57 9.2-9.19 21.58-9.19 12.38 0 21.58 9.19 9.19 9.19 9.19 21.57 0 12.39-9.19 21.58-9.2 9.19-21.58 9.19Zm320 0q-12.38 0-21.58-9.19-9.19-9.19-9.19-21.58 0-12.38 9.19-21.57 9.2-9.19 21.58-9.19 12.38 0 21.58 9.19 9.19 9.19 9.19 21.57 0 12.39-9.19 21.58-9.2 9.19-21.58 9.19ZM480-240q-12.38 0-21.58-9.19-9.19-9.19-9.19-21.58 0-12.38 9.19-21.58 9.2-9.19 21.58-9.19 12.38 0 21.58 9.19 9.19 9.2 9.19 21.58 0 12.39-9.19 21.58Q492.38-240 480-240Zm-160 0q-12.38 0-21.58-9.19-9.19-9.19-9.19-21.58 0-12.38 9.19-21.58 9.2-9.19 21.58-9.19 12.38 0 21.58 9.19 9.19 9.2 9.19 21.58 0 12.39-9.19 21.58Q332.38-240 320-240Zm320 0q-12.38 0-21.58-9.19-9.19-9.19-9.19-21.58 0-12.38 9.19-21.58 9.2-9.19 21.58-9.19 12.38 0 21.58 9.19 9.19 9.2 9.19 21.58 0 12.39-9.19 21.58Q652.38-240 640-240Z' },
+} as const;
+
 export type MaterialSymbolName = keyof typeof symbols;
 export type MediumChevronSymbolName = keyof typeof mediumChevronSymbols;
 type MediumSymbolName = keyof typeof mediumSymbols;
@@ -142,13 +147,14 @@ export type LightMaterialSymbolName = {
 type MaterialSymbolProps = { size: number; color: ColorValue } & (
   | { name: MaterialSymbolName; weight?: never; presentation?: never }
   | { name: MediumSymbolName; weight: 300; presentation?: never }
+  | { name: keyof typeof lightCalendarSymbols; weight: 200; presentation?: never }
   | { name: ToolbarOpticalSymbolName; weight?: never; presentation: 'toolbar' }
 );
 
-/** Draw a pinned outline; shared form chevrons, sheet radios and toggle checks expose explicit medium variants. */
+/** Draw a pinned outline; only supported names expose explicit weight variants. */
 export function MaterialSymbol(props: MaterialSymbolProps) {
   const { name, size, color } = props;
-  const symbol = props.weight === 300 ? mediumSymbols[props.name] : symbols[name];
+  const symbol = props.weight === 200 ? lightCalendarSymbols[props.name] : props.weight === 300 ? mediumSymbols[props.name] : symbols[name];
   const viewBox = props.presentation === 'toolbar'
     ? resolveToolbarOpticalViewBox(props.name, size) : symbol.viewBox;
   return <MaterialGlyph size={size} color={color} viewBox={viewBox} d={symbol.d} />;

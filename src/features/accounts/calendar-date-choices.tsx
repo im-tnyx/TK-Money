@@ -31,7 +31,7 @@ export function CalendarDateChoices({ mode, yearRange, pagePart, onMode, navigat
     <View style={styles.navigationRow}>
       <Pressable accessibilityRole="button" accessibilityLabel="Show dates" accessibilityState={{ selected: mode === 'date', disabled: modeDisabled }}
         disabled={modeDisabled} onPress={() => onMode('date')} style={({ pressed }) => [styles.arrow, pressed && styles.muted]}>
-        <MaterialSymbol name="calendar_month" size={accountFormTokens.date.iconSize} color={mode === 'date' ? colors.accent : colors.textPrimary} />
+        <MaterialSymbol name="calendar_month" weight={200} size={accountFormTokens.date.iconSize} color={mode === 'date' ? colors.accent : colors.textPrimary} />
       </Pressable>
       {navigation.map(({ part, label, accessibilityLabel, previousDisabled, nextDisabled, onPrevious, onNext }) =>
       <View key={part} style={styles.navigation}>

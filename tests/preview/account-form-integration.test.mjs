@@ -553,10 +553,13 @@ test('civil Calendar has leading Date action, equal Month/Year mode targets and 
   const nav = read('src/features/accounts/calendar-picker-navigation.ts');
   assert.match(calendar, /<View style=\{styles\.navigationRow\}>\s*<Pressable accessibilityRole="button" accessibilityLabel="Show dates"/);
   assert.match(calendar, /onPress=\{\(\) => onMode\('date'\)\}/);
-  assert.match(calendar, /<MaterialSymbol name="calendar_month" size=\{accountFormTokens\.date\.iconSize\} color=\{mode === 'date' \? colors\.accent : colors\.textPrimary\}/);
+  assert.match(calendar, /<MaterialSymbol name="calendar_month" weight=\{200\} size=\{accountFormTokens\.date\.iconSize\} color=\{mode === 'date' \? colors\.accent : colors\.textPrimary\}/);
   const materialSymbols = read('src/shared/ui/material-symbol.tsx');
   assert.match(materialSymbols, /calendar_month: \{\s*weight: 300,/);
-  assert.doesNotMatch(calendar, /<MaterialSymbol name="calendar_month"[^>]*\bweight=/);
+  assert.match(materialSymbols, /const lightCalendarSymbols = \{\s*calendar_month: \{ weight: 200, viewBox: '0 -960 960 960', d: 'M224\.62-120/);
+  assert.match(materialSymbols, /name: keyof typeof lightCalendarSymbols; weight: 200; presentation\?: never/);
+  assert.match(materialSymbols, /props\.weight === 200 \? lightCalendarSymbols\[props\.name\]/);
+  assert.match(read('src/features/accounts/account-form-fields.tsx'), /<MaterialSymbol name=\{fieldSymbols\[icon\]\} size=\{accountFormTokens\.leading\.iconSize\} color=\{color\}/);
   assert.match(calendar, /accessibilityLabel=\{'Choose ' \+ part \+ ', ' \+ accessibilityLabel\}/);
   assert.match(calendar, /accessibilityState=\{\{ selected: mode === part, disabled: modeDisabled \}\}/);
   assert.match(calendar, /disabled=\{modeDisabled\} onPress=\{\(\) => onMode\(part\)\}/);

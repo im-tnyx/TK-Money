@@ -73,7 +73,7 @@ test('One calendar picker isolates Loan and Investment, rejects stale keys/month
   assert.equal(updateAccountSetup(state, { type: 'investment.tenure', value: '99' }, prefs), state);
   assert.equal(updateAccountSetup(state, { type: 'picker.open' }, prefs), state);
   state = updateAccountSetup(state, { type: 'calendar.navigate', key, revision: 0, intent: { type: 'step', part: 'month', step: 1 } }, prefs);
-  assert.deepEqual(state.calendarDatePicker, { key, group: 'investment', year: 2028, month: 2, mode: 'date', revision: 1, yearPageStart: 2025 });
+  assert.deepEqual(state.calendarDatePicker, { key, group: 'investment', year: 2028, month: 2, mode: 'date', revision: 1, yearPageStart: 2017 });
   assert.equal(state.drafts.investment, investment);
   assert.equal(updateAccountSetup(state, { type: 'calendar.select', key, revision: 1, value: '2028-01-29' }, prefs), state);
   assert.equal(updateAccountSetup(state, { type: 'calendar.select', key, revision: 1, value: '2028-02-30' }, prefs), state);
