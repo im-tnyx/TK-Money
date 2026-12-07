@@ -29,9 +29,9 @@ type TopBarIcon = 'back' | 'close' | NonNullable<TopBarAction['icon']>;
 function toolbarIcon(icon: TopBarIcon): ButtonIcon {
   if (icon === 'save') return ({ color, size }) => <MaterialSymbol name="save" size={size} color={color} />;
   if (icon === 'delete') return ({ color, size }) => <MaterialSymbol name="delete" size={size} color={color} />;
-  if (icon === 'back') return ({ color, size }) => <MaterialSymbol name={I18nManager.isRTL ? 'chevron_right' : 'chevron_left'} size={size} color={color} />;
+  if (icon === 'back') return ({ color, size }) => <MaterialSymbol name={I18nManager.isRTL ? 'chevron_right' : 'chevron_left'} size={size} color={color} presentation="toolbar" />;
   if (icon === 'close') return ({ color, size }) => <MaterialSymbol name="close" size={size} color={color} />;
-  return ({ color, size }) => <MaterialSymbol name="add" size={size} color={color} />;
+  return ({ color, size }) => <MaterialSymbol name="add" size={size} color={color} presentation="toolbar" />;
 }
 
 export function TopBar({ title, onBack, backIcon = 'back', backAccessibilityLabel = 'Go back', rightAction }: TopBarProps) {

@@ -99,7 +99,7 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
   for (const name of ['qr_code_2', 'public', 'credit_card', 'add_link', 'grid_view', 'delete', 'settings', 'checkbook', 'chevron_left', 'chevron_right', 'keyboard_arrow_down', 'close', 'add', 'edit']) {
     assert.ok(icons.includes(name + ": {\n    weight: 200, viewBox: '0 -960 960 960',"));
   }
-  assert.match(icons, /<Svg accessible=\{false\} width=\{size\} height=\{size\} viewBox=\{symbol\.viewBox\}>/);
+  assert.match(icons, /<Svg accessible=\{false\} width=\{size\} height=\{size\} viewBox=\{viewBox\}>/);
   assert.match(icons, /<Path d=\{symbol\.d\} fill=\{color\} \/>/);
   assert.doesNotMatch(icons, /<Text\b|<Image\b|strokeWidth=|https?:\/\/|fetch\(/);
   assert.match(toolbar, /<MaterialSymbol name="save" size=\{size\} color=\{color\}/);

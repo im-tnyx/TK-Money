@@ -44,7 +44,7 @@ test('TopBar delegates rendering and touch guards to Button but retains semantic
   assert.equal((bar.match(/<Button\b/g) ?? []).length, 3);
   assert.doesNotMatch(bar, /<Pressable\b|borderRadius:|styles\.iconCircle|styles\.textPill/);
   assert.match(bar, /<Button presentation="toolbar" variant="outline" tone="neutral" iconOnly\s*icon=\{toolbarIcon\(backIcon\)\}/);
-  assert.match(bar, /if \(icon === 'back'\) return \(\{ color, size \}\) => <MaterialSymbol name=\{I18nManager\.isRTL \? 'chevron_right' : 'chevron_left'\} size=\{size\} color=\{color\}/);
+  assert.match(bar, /if \(icon === 'back'\) return \(\{ color, size \}\) => <MaterialSymbol name=\{I18nManager\.isRTL \? 'chevron_right' : 'chevron_left'\} size=\{size\} color=\{color\} presentation="toolbar"/);
   assert.match(bar, /if \(icon === 'close'\) return \(\{ color, size \}\) => <MaterialSymbol name="close" size=\{size\} color=\{color\}/);
   assert.doesNotMatch(bar, /react-native-svg|<Svg\b|<Path\b/);
   assert.match(bar, /onPress=\{\(\) => \{ tap\(\); onBack\(\); \}\}/);
@@ -131,4 +131,27 @@ test('all shared toolbar icons inherit the same larger size', () => {
   assert.match(tokens, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp28/);
   assert.match(nav, /backIconSize: buttonTokens\.toolbar\.iconSize/);
   assert.doesNotMatch(account + bar + nav, /largeAddIcon/);
+});
+
+test('toolbar-only optical viewports enlarge Back and Add without changing the accepted Close and Save', () => {
+  const bar = read('src/shared/ui/top-bar.tsx');
+  const icons = read('src/shared/ui/material-symbol.tsx');
+  const tokens = read('src/shared/theme/tokens/components/button.ts');
+  const viewport = icons.match(/const toolbarOpticalViewBoxes = \{([\s\S]*?)\} as const;/)?.[1] ?? '';
+  assert.match(viewport, /chevron_left: '148 -800 640 640'/);
+  assert.match(viewport, /chevron_right: '148 -800 640 640'/);
+  assert.match(viewport, /add: '120 -840 720 720'/);
+  assert.doesNotMatch(viewport, /save:|close:|delete:/);
+  assert.match(icons, /props\.presentation === 'toolbar' \? toolbarOpticalViewBoxes\[props\.name\] : symbol\.viewBox/);
+  assert.match(icons, /name: ToolbarOpticalSymbolName; weight\?: never; presentation: 'toolbar'/);
+  assert.equal((bar.match(/presentation="toolbar" \/>/g) ?? []).length, 2);
+  assert.match(bar, /name="add" size=\{size\} color=\{color\} presentation="toolbar"/);
+  assert.match(bar, /name="close" size=\{size\} color=\{color\} \/>/);
+  assert.match(bar, /name="save" size=\{size\} color=\{color\} \/>/);
+  assert.match(tokens, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp28/);
+  // Original pinned chevron y bounds: -692.31 to -267.69; plus spans 480 units.
+  const saveHeight = 640 * 28 / 960;
+  for (const height of [(692.31 - 267.69) * 28 / 640, 480 * 28 / 720]) {
+    assert.ok(Math.abs(height - saveHeight) < 0.2);
+  }
 });
