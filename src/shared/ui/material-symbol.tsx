@@ -3,7 +3,7 @@ import Svg, { Path } from 'react-native-svg';
 
 // Google Material Symbols Outlined, FILL=0, GRAD=0, optical size 24.
 // All glyphs are original 24px SVG paths from Google's pinned repository.
-// Default actions, Bank Payment Mode, navigation and selection glyphs use wght 200; account field glyphs use 300.
+// Default actions, Bank Payment Mode and navigation glyphs use wght 200; account fields and sheet radio controls use 300.
 // Source revisions and verification limitations: ../assets/material-symbols/README.md.
 const symbols = {
   save: {
@@ -115,21 +115,29 @@ const mediumChevronSymbols = {
   keyboard_arrow_down: { weight: 300, viewBox: '0 -960 960 960', d: 'M480-357.85 253.85-584 296-626.15l184 184 184-184L706.15-584 480-357.85Z' },
 } as const;
 
+// Sheet radios opt into medium outlines while the default variants stay light.
+const mediumRadioSymbols = {
+  radio_button_checked: { weight: 300, viewBox: '0 -960 960 960', d: 'M480-300q74.92 0 127.46-52.54Q660-405.08 660-480q0-74.92-52.54-127.46Q554.92-660 480-660q-74.92 0-127.46 52.54Q300-554.92 300-480q0 74.92 52.54 127.46Q405.08-300 480-300Zm.07 200q-78.84 0-148.21-29.92t-120.68-81.21q-51.31-51.29-81.25-120.63Q100-401.1 100-479.93q0-78.84 29.92-148.21t81.21-120.68q51.29-51.31 120.63-81.25Q401.1-860 479.93-860q78.84 0 148.21 29.92t120.68 81.21q51.31 51.29 81.25 120.63Q860-558.9 860-480.07q0 78.84-29.92 148.21t-81.21 120.68q-51.29 51.31-120.63 81.25Q558.9-100 480.07-100Zm-.07-60q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z' },
+  radio_button_unchecked: { weight: 300, viewBox: '0 -960 960 960', d: 'M480.07-100q-78.84 0-148.21-29.92t-120.68-81.21q-51.31-51.29-81.25-120.63Q100-401.1 100-479.93q0-78.84 29.92-148.21t81.21-120.68q51.29-51.31 120.63-81.25Q401.1-860 479.93-860q78.84 0 148.21 29.92t120.68 81.21q51.31 51.29 81.25 120.63Q860-558.9 860-480.07q0 78.84-29.92 148.21t-81.21 120.68q-51.29 51.31-120.63 81.25Q558.9-100 480.07-100Zm-.07-60q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z' },
+} as const;
+const mediumSymbols = { ...mediumChevronSymbols, ...mediumRadioSymbols } as const;
+
 export type MaterialSymbolName = keyof typeof symbols;
 export type MediumChevronSymbolName = keyof typeof mediumChevronSymbols;
+type MediumSymbolName = keyof typeof mediumSymbols;
 export type LightMaterialSymbolName = {
   [Name in MaterialSymbolName]: (typeof symbols)[Name]['weight'] extends 200 ? Name : never;
 }[MaterialSymbolName];
 
 type MaterialSymbolProps = { size: number; color: ColorValue } & (
   | { name: MaterialSymbolName; weight?: never }
-  | { name: MediumChevronSymbolName; weight: 300 }
+  | { name: MediumSymbolName; weight: 300 }
 );
 
-/** Draw a pinned outline; only shared chevrons expose an explicit form weight variant. */
+/** Draw a pinned outline; only shared form chevrons and sheet radios expose an explicit medium variant. */
 export function MaterialSymbol(props: MaterialSymbolProps) {
   const { name, size, color } = props;
-  const symbol = props.weight === 300 ? mediumChevronSymbols[props.name] : symbols[name];
+  const symbol = props.weight === 300 ? mediumSymbols[props.name] : symbols[name];
   return <Svg accessible={false} width={size} height={size} viewBox={symbol.viewBox}>
     <Path d={symbol.d} fill={color} />
   </Svg>;

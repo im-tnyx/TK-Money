@@ -82,7 +82,7 @@ test('both disabled and loading block action admission', () => {
 });
 
 test('toolbar geometry preserves the original compact visuals and appearance roles', () => {
-  assert.deepEqual(buttonTokens.toolbar, { visualSize: 36, iconSize: 24, textHorizontalPadding: 6, endPadding: 16, minimumFontScale: 0.75 });
+  assert.deepEqual(buttonTokens.toolbar, { visualSize: 36, iconSize: 28, textHorizontalPadding: 6, endPadding: 16, minimumFontScale: 0.75 });
   for (const theme of ['light', 'dark'] as const) {
     for (const accent of ['green', 'blue', 'violet', 'teal', 'red'] as const) {
       const colors = resolveThemeColors(theme, accent);

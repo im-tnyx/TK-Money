@@ -103,7 +103,7 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
   assert.match(icons, /<Path d=\{symbol\.d\} fill=\{color\} \/>/);
   assert.doesNotMatch(icons, /<Text\b|<Image\b|strokeWidth=|https?:\/\/|fetch\(/);
   assert.match(toolbar, /<MaterialSymbol name="save" size=\{size\} color=\{color\}/);
-  assert.match(button, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp24/);
+  assert.match(button, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp28/);
   assert.match(fields, /<MaterialSymbol name=\{fieldSymbols\[icon\]\} size=\{accountFormTokens\.leading\.iconSize\} color=\{color\}/);
   assert.match(credit, /leading=\{\{ icon: 'payments' \}\}/);
   assert.match(credit, /leading=\{\{ icon: 'calendar_month' \}\}/);
@@ -216,7 +216,7 @@ test('form leading and calendar arrows use 20dp medium outlines without shrinkin
   assert.match(tokens, /rowMinHeight: size\.dp46, touchSize: size\.dp44/);
   assert.match(fields, /leading: \{ width: accountFormTokens\.leading\.slotWidth/);
   assert.match(icons, /const mediumChevronSymbols = \{[\s\S]*?chevron_left: \{ weight: 300[\s\S]*?chevron_right: \{ weight: 300[\s\S]*?keyboard_arrow_down: \{ weight: 300/);
-  assert.match(icons, /props\.weight === 300 \? mediumChevronSymbols\[props\.name\] : symbols\[name\]/);
+  assert.match(icons, /props\.weight === 300 \? mediumSymbols\[props\.name\] : symbols\[name\]/);
   assert.equal((calendar.match(/weight=\{300\} size=\{accountFormTokens\.date\.iconSize\}/g) ?? []).length, 2);
   assert.match(disclosure, /presentation === 'form'[\s\S]*?weight=\{300\} size=\{accountFormTokens\.leading\.iconSize\}/);
   assert.match(disclosure, /return <MaterialSymbol name=\{name\} size=\{size\}/);
@@ -238,7 +238,7 @@ test('Credit Card dates omit trailing chevrons, Payment placeholder shares the d
   assert.match(fields, /row: \{ minHeight: accountFormTokens\.fieldValueMinHeight, flexDirection: 'row', alignItems: 'center'/);
   assert.match(loan, /label="Interest Rate \(%\) \(Optional\)" leading=\{\{ icon: 'rate' \}\}/);
   assert.doesNotMatch(loan, />%<\/Text>/);
-  assert.match(button, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp24/);
+  assert.match(button, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp28/);
   assert.match(settings, /swipeAction = \{ circleSize: size\.dp36, iconSize: size\.dp20/);
   assert.match(swipe, /<MaterialSymbol name="delete" size=\{swipeAction\.iconSize\}/);
 });
@@ -441,4 +441,13 @@ test('icon policy preserves weight-200 payment modes and weight-300 account fiel
   }
   assert.match(bank, /satisfies Record<BankModeKind, LightMaterialSymbolName>/);
   assert.match(tokens, /sectionGap: spacing\.sm/);
+});
+
+test('bottom sheet radios use real medium variants without changing default payment glyphs', () => {
+  const icons = read('src/shared/ui/material-symbol.tsx');
+  const control = read('src/shared/ui/selection-control.tsx');
+  assert.match(icons, /const mediumRadioSymbols = \{[\s\S]*?radio_button_checked: \{ weight: 300[\s\S]*?radio_button_unchecked: \{ weight: 300/);
+  assert.match(icons, /const mediumSymbols = \{ \.\.\.mediumChevronSymbols, \.\.\.mediumRadioSymbols \}/);
+  assert.match(control, /name=\{selected \? 'radio_button_checked' : 'radio_button_unchecked'\} weight=\{300\} size=\{size\}/);
+  assert.doesNotMatch(icons, /weight: 400/);
 });

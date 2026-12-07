@@ -28,7 +28,7 @@ test('Saved Sub Currency detail uses the shared toolbar delete icon and existing
   assert.match(bar, /const isIconAction = rightAction\?\.icon === 'add' \|\| rightAction\?\.icon === 'delete' \|\| rightAction\?\.icon === 'save'/);
   assert.match(bar, /if \(icon === 'delete'\) return \(\{ color, size \}\) => <MaterialSymbol name="delete" size=\{size\} color=\{color\} \/>/);
   assert.match(bar, /<Button presentation="toolbar" variant="outline" iconOnly\s*tone=\{rightAction\.icon === 'delete' \? 'destructive' : 'neutral'\}/);
-  assert.match(bar, /icon=\{toolbarIcon\(rightAction\.icon, rightAction\.largeAddIcon\)\}/);
+  assert.match(bar, /icon=\{toolbarIcon\(rightAction\.icon\)\}/);
   assert.match(detail, /rightAction=\{isReady && detailCode \? \{\s*label: 'Remove Currency', icon: 'delete', accessibilityLabel: 'Remove ' \+ detailCode \+ ' currency',\s*disabled, onPress: onRemove,\s*\} : undefined\}/);
   assert.doesNotMatch(detail, /CurrencyRemoveButton/);
   assert.match(controller, /function remove\(\) \{ requestRemove\(detailCode\); \}/);
@@ -120,12 +120,15 @@ test('screen-local popup samples only the existing focused scene and uses a read
   assert.match(surface, /let backgroundColor: string = colors\.surface/);
 });
 
-test('only Account primary Add opts into the larger light plus', () => {
+test('all shared toolbar icons inherit the same larger size', () => {
   const account = read('src/features/accounts/account-screen.tsx');
   const bar = read('src/shared/ui/top-bar.tsx');
-  const tokens = read('src/shared/theme/tokens/components/navigation.ts');
-  assert.match(account, /icon: 'add', accessibilityLabel: 'Add Account', largeAddIcon: true/);
-  assert.match(bar, /function toolbarIcon\(icon: TopBarIcon, largeAddIcon = false\)/);
-  assert.match(bar, /name="add" size=\{largeAddIcon \? topBar\.largeAddIconSize : size\}/);
-  assert.match(tokens, /largeAddIconSize: size\.dp28/);
+  const tokens = read('src/shared/theme/tokens/components/button.ts');
+  const nav = read('src/shared/theme/tokens/components/navigation.ts');
+  assert.match(account, /icon: 'add', accessibilityLabel: 'Add Account'/);
+  assert.match(bar, /function toolbarIcon\(icon: TopBarIcon\)/);
+  assert.match(bar, /name="add" size=\{size\}/);
+  assert.match(tokens, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp28/);
+  assert.match(nav, /backIconSize: buttonTokens\.toolbar\.iconSize/);
+  assert.doesNotMatch(account + bar + nav, /largeAddIcon/);
 });

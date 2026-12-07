@@ -9,7 +9,7 @@ export const buttonTokens = {
   mutedOpacity: opacity.opacity65,
   toolbar: {
     visualSize: size.dp36,
-    iconSize: size.dp24,
+    iconSize: size.dp28,
     textHorizontalPadding: size.dp6,
     endPadding: layout.screenHorizontalPadding,
     minimumFontScale: 0.75,
