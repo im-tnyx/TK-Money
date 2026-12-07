@@ -20,6 +20,9 @@ export function DateChoiceGrid({ choices, interactionBlocked = false, viewportWi
             borderWidth: selected ? accountFormTokens.date.selectedDayBorderWidth : accountFormTokens.date.dayBorderWidth }, (pressed || disabled) && styles.muted]}>
           <Text style={[typographyTokens.financialAmount, financialFontStyle('600'), { color: selected ? colors.accent : colors.textPrimary }]}>{label}</Text>
         </Pressable>)}
+      {Array.from({ length: columns - row.length }, (_, index) =>
+        <View key={'empty-' + index} pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+          style={[styles.day, styles.emptyDay]} />)}
     </View>)}
   </View>;
 }
@@ -27,7 +30,8 @@ export function DateChoiceGrid({ choices, interactionBlocked = false, viewportWi
 const styles = StyleSheet.create({
   days: { alignSelf: 'stretch', gap: accountFormTokens.date.gridGap },
   dayRow: { flexDirection: 'row', alignItems: 'stretch', gap: accountFormTokens.date.gridGap },
-  day: { minHeight: accountFormTokens.touchSize, flex: 1, minWidth: 0, borderRadius: accountFormTokens.date.dayRadius,
+  day: { minHeight: accountFormTokens.date.dayMinHeight, flex: 1, minWidth: 0, borderRadius: accountFormTokens.date.dayRadius,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: accountFormTokens.date.dayPadding },
+  emptyDay: { borderWidth: accountFormTokens.date.dayBorderWidth, borderColor: 'transparent' },
   muted: { opacity: selectionRowTokens.dimOpacity },
 });

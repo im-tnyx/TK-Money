@@ -43,7 +43,7 @@ test('date grid, disclosure and form geometry use shared owners', () => {
   assert.match(credit, /<DateChoiceGrid choices=\{choices\}/);
   assert.match(calendar, /<DateChoiceGrid choices=\{choices\}/);
   assert.match(row, /<DisclosureIndicator expanded=\{dropdown && expanded === true\}/);
-  assert.match(grid, /minHeight: accountFormTokens\.touchSize/);
+  assert.match(grid, /minHeight: accountFormTokens\.date\.dayMinHeight/);
   assert.match(input, /numeric \? financialFontStyle\('400'\) : fontStyle\('400'\)/);
 });
 
@@ -263,8 +263,8 @@ test('compact day grid, side-by-side month and year, and controlled swipe reuse 
   const calendar = read('src/features/accounts/calendar-date-choices.tsx');
   const controller = read('src/features/accounts/use-add-account.ts');
   const swipe = read('src/features/accounts/use-calendar-month-swipe.ts');
-  assert.match(grid, /minHeight: accountFormTokens\.touchSize/);
-  assert.match(grid, /minHeight: accountFormTokens\.touchSize, flex: 1, minWidth: 0/);
+  assert.match(grid, /minHeight: accountFormTokens\.date\.dayMinHeight/);
+  assert.match(grid, /minHeight: accountFormTokens\.date\.dayMinHeight, flex: 1, minWidth: 0/);
   const gridLayout = read('src/features/accounts/date-choice-grid-layout.ts');
   const gridHook = read('src/features/accounts/use-date-choice-grid-layout.ts');
   assert.match(grid, /useDateChoiceGridLayout\(viewportWidth\)/);
@@ -273,6 +273,11 @@ test('compact day grid, side-by-side month and year, and controlled swipe reuse 
   assert.match(grid, /const rows = splitDateChoiceRows\(choices, columns\)/);
   assert.match(grid, /\{rows\.map\(row => <View key=\{row\[0\]!\.day\} style=\{styles\.dayRow\}>/);
   assert.match(grid, /dayRow: \{ flexDirection: 'row', alignItems: 'stretch', gap: accountFormTokens\.date\.gridGap \}/);
+  assert.match(grid, /Array\.from\(\{ length: columns - row\.length \}/);
+  assert.match(grid, /<View key=\{'empty-' \+ index\} pointerEvents="none" accessible=\{false\} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"/);
+  assert.match(grid, /style=\{\[styles\.day, styles\.emptyDay\]\}/);
+  assert.match(grid, /emptyDay: \{ borderWidth: accountFormTokens\.date\.dayBorderWidth, borderColor: 'transparent' \}/);
+  assert.equal((grid.match(/<Pressable\b/g) ?? []).length, 1, 'Only actual dates have a press target');
   assert.doesNotMatch(grid + calendar, /paddingBottom:/);
   assert.doesNotMatch(grid, /flexWrap|flexBasis/);
   assert.doesNotMatch(gridLayout, /unmeasuredDayBasis|cellBasis/);
@@ -406,8 +411,8 @@ test('compact currency circles, thin unselected calendar borders and title-free 
   assert.match(selector, /width: currencySelectorTokens\.iconSize, height: currencySelectorTokens\.iconSize/);
   assert.match(tokens, /dayBorderWidth: selectionBorder\.unselected, selectedDayBorderWidth: selectionBorder\.selected/);
   assert.match(grid, /borderWidth: selected \? accountFormTokens\.date\.selectedDayBorderWidth : accountFormTokens\.date\.dayBorderWidth/);
-  assert.match(grid, /minHeight: accountFormTokens\.touchSize/);
-  assert.match(grid, /minHeight: accountFormTokens\.touchSize, flex: 1, minWidth: 0/);
+  assert.match(grid, /minHeight: accountFormTokens\.date\.dayMinHeight/);
+  assert.match(grid, /minHeight: accountFormTokens\.date\.dayMinHeight, flex: 1, minWidth: 0/);
   assert.match(menu, /\[\{ label: 'Edit', icon: 'edit', onPress: onEdit \}, \{ label: 'Delete', icon: 'remove', onPress: onRemove \}\]/);
   assert.doesNotMatch(menu, /accessibilityRole="header"|>\{name\}<\/Text>|menuTitle/);
   assert.match(menu, /accessibilityLabel=\{action\.label \+ ' ' \+ name\}/);
