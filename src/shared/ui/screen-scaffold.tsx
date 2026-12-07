@@ -23,14 +23,15 @@ type EditorProfile = {
   contentAccessibilityHidden: boolean;
   scrollEnabled: boolean;
 };
+type TabProfile = { profile: 'tab' };
 export type ScreenScaffoldProps = PropsWithChildren<{
   toolbar: ComponentProps<typeof TopBar>;
   overlay?: ReactNode;
-} & (SettingsProfile | EditorProfile)>;
+} & (SettingsProfile | EditorProfile | TabProfile)>;
 
-/** Own the focused scene, bar position, safe areas and scrolling. The two
- * existing layout profiles preserve their inset, keyboard and gesture contracts.
- * Features supply content, actions and presentation-only gesture state. */
+/** Own the full-width focused scene, bar position and safe-area geometry.
+ * The tab profile renders a static scene; settings and editor preserve their
+ * scroll, keyboard and gesture contracts. Features supply content and actions. */
 export function ScreenScaffold(props: ScreenScaffoldProps) {
   const { children, overlay, toolbar } = props;
   const { colors, resolvedSurfaceStyle } = useAppTheme();
@@ -48,6 +49,11 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  ) : props.profile === 'tab' ? (
+    <View style={[styles.tabContent, { paddingTop: topBar.height + insets.top,
+      paddingBottom: glass ? bottomNavigation.height + insets.bottom : 0 }]}>
+      {children}
+    </View>
   ) : (
     <ScrollView overScrollMode="never" onScroll={props.onScroll} onScrollBeginDrag={props.onScrollBeginDrag}
       scrollEventThrottle={16} contentContainerStyle={styles.scrollContent}>
@@ -62,8 +68,11 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
 
   const scene = <>
     <ScrollBackdrop ref={backdropRef} style={styles.screen}>
-      {(nativeTarget || props.profile === 'editor') && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.canvas }]} />}
-      {content}
+      {/* The actual scene canvas extends behind both bars, even on an empty tab. */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.canvas }]} />
+      {props.profile === 'editor' ? content : (
+        <SafeAreaView edges={['left', 'right']} style={styles.screen}>{content}</SafeAreaView>
+      )}
     </ScrollBackdrop>
     <View style={styles.topBar}><TopBar {...toolbar} /></View>
   </>;
@@ -78,15 +87,17 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
       {overlay}
     </View>;
   }
-  return <SafeAreaView edges={['left', 'right']} style={styles.screen}>
+  // Content owns horizontal insets; TopBar applies its own safe area once.
+  return <View style={styles.screen}>
     {scene}
     {overlay}
-  </SafeAreaView>;
+  </View>;
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   topBar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
+  tabContent: { flex: 1, paddingHorizontal: layout.screenHorizontalPadding },
   scrollContent: { flexGrow: 1 },
   settingsContent: { flexGrow: 1, paddingVertical: settingsLayoutTokens.screenBottomGap, paddingHorizontal: layout.screenHorizontalPadding, paddingTop: settingsLayoutTokens.screenTopGap, gap: settingsLayoutTokens.sectionGap },
   editorContent: { flexGrow: 1, paddingHorizontal: accountFormTokens.horizontalPadding, paddingBottom: accountFormTokens.verticalPadding, gap: accountFormTokens.sectionGap },

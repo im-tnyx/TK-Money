@@ -7,12 +7,13 @@ const read = (file) => readFileSync(path.join(process.cwd(), file), 'utf8');
 
 test('Account route composes the view and controller; Add editor is outside the tab group', () => {
   assert.match(read('src/app/(tabs)/account.tsx'), /<AccountScreen \{\.\.\.useAccountTab\(\)\} \/>/);
-  assert.match(read('src/app/(tabs)/_layout.tsx'), /name="account" options=\{\{ title: 'Account', headerShown: false \}\}/);
+  assert.match(read('src/app/(tabs)/_layout.tsx'), /screenOptions=\{\{ headerShown: false \}\}/);
+  assert.match(read('src/app/(tabs)/_layout.tsx'), /name="account" options=\{\{ title: 'Account' \}\}/);
   assert.match(read('src/features/accounts/use-account-tab.ts'), /const \{ onAdd \} = useAccountEntryNavigation\(\)/);
   assert.match(read('src/features/accounts/use-account-entry-navigation.ts'), /entry\.current\.add\(router\)/);
   assert.match(read('src/features/accounts/account-entry-navigation.ts'), /gate\.open\(\(\) => router\.push\('\/add-account'\)/);
   assert.match(read('src/app/add-account.tsx'), /<BackdropTargetProvider><AddAccountScreen \{\.\.\.model\} \/><\/BackdropTargetProvider>/);
-  assert.match(read('src/features/accounts/account-screen.tsx'), /rightAction=\{accountAddAction\(onAdd\)\}/);
+  assert.match(read('src/features/accounts/account-screen.tsx'), /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Account', rightAction: accountAddAction\(onAdd\) \}\}/);
   assert.match(read('src/features/accounts/account-entry-navigation.ts'), /icon: 'add', accessibilityLabel: 'Add Account'/);
 });
 
