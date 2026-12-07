@@ -196,3 +196,14 @@ test('Only custom group labels get add, rename, shared swipe deletion and a conf
   assert.doesNotMatch(setup, /customAccountGroupStore|custom-group|customController|CUSTOM_ACCOUNT_GROUPS_KEY/);
   assert.doesNotMatch([view, controller, sheet].join('\n'), /AsyncStorage|expo-sqlite|fetch\(/);
 });
+
+test('More currency navigation rows share the existing light 24dp leading glyph role without changing values or actions', () => {
+  const read = (file) => readFileSync(path.join(process.cwd(), file), 'utf8');
+  const more = read('src/features/settings/more-screen.tsx');
+  const icons = read('src/shared/ui/material-symbol.tsx');
+  assert.match(more, /<SelectionRow label="Main Currency" value=\{mainCurrencyValue\} onPress=\{onOpenMainCurrency\}\s*leading=\{<MaterialSymbol name="universal_currency_alt" size=\{iconTokens\.settingsRow\} color=\{colors\.textPrimary\} \/>}/);
+  assert.match(more, /<SelectionRow label="Sub Currency" value=\{subCurrencyValue\} onPress=\{onOpenSubCurrency\} separator\s*leading=\{<MaterialSymbol name="toll" size=\{iconTokens\.settingsRow\} color=\{colors\.textPrimary\} \/>}/);
+  assert.match(icons, /universal_currency_alt: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M612\.31-332\.31/);
+  assert.match(icons, /toll: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M600\.12-200/);
+  assert.equal((more.match(/leading=\{/g) ?? []).length, 5);
+});

@@ -26,8 +26,10 @@ export function MoreScreen({ onOpenAccountGroups, onOpenManageAccounts, onOpenSe
       </Card>
       <CurrencyHeading>Currency</CurrencyHeading>
       <Card>
-        <SelectionRow label="Main Currency" value={mainCurrencyValue} onPress={onOpenMainCurrency} />
-        <SelectionRow label="Sub Currency" value={subCurrencyValue} onPress={onOpenSubCurrency} separator />
+        <SelectionRow label="Main Currency" value={mainCurrencyValue} onPress={onOpenMainCurrency}
+          leading={<MaterialSymbol name="universal_currency_alt" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
+        <SelectionRow label="Sub Currency" value={subCurrencyValue} onPress={onOpenSubCurrency} separator
+          leading={<MaterialSymbol name="toll" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
       </Card>
       <CurrencyHeading>Settings</CurrencyHeading>
       <Card>

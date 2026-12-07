@@ -206,7 +206,7 @@ test('currency symbol typography is larger while raw amounts, ISO text and leadi
   assert.match(row, /symbol: \{ \.\.\.typographyTokens\.currencySymbol/);
 });
 
-test('form leading and calendar arrows use 20dp medium outlines without shrinking the currency column or touch targets', () => {
+test('form leading uses 20dp and calendar arrows use 24dp medium outlines without shrinking the currency column or touch targets', () => {
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
   const fields = read('src/features/accounts/account-form-fields.tsx');
   const icons = read('src/shared/ui/material-symbol.tsx');
@@ -218,7 +218,7 @@ test('form leading and calendar arrows use 20dp medium outlines without shrinkin
   assert.match(fields, /leading: \{ width: accountFormTokens\.leading\.slotWidth/);
   assert.match(icons, /const mediumChevronSymbols = \{[\s\S]*?chevron_left: \{ weight: 300[\s\S]*?chevron_right: \{ weight: 300[\s\S]*?keyboard_arrow_down: \{ weight: 300/);
   assert.match(icons, /props\.weight === 300 \? mediumSymbols\[props\.name\] : symbols\[name\]/);
-  assert.equal((calendar.match(/weight=\{300\} size=\{accountFormTokens\.date\.iconSize\}/g) ?? []).length, 2);
+  assert.equal((calendar.match(/weight=\{300\} size=\{accountFormTokens\.date\.arrowIconSize\}/g) ?? []).length, 2);
   assert.match(disclosure, /presentation === 'form'[\s\S]*?weight=\{300\} size=\{accountFormTokens\.leading\.iconSize\}/);
   assert.match(disclosure, /return <MaterialSymbol name=\{name\} size=\{size\}/);
   assert.match(bank, /size = accountFormTokens\.leading\.iconSize/);

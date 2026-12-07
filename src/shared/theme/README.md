@@ -68,7 +68,7 @@ Use `src/shared/ui/selection-row.tsx` within Card rows. It owns the existing 56 
 
 Rows can be read-only, pressable or a controlled switch action. For a row-owned switch, use the shared ToggleIndicator as a decorative trailing accessory; the SelectionRow owns checked/disabled accessibility and the single press. For an independently interactive switch, use a passive row with the shared Toggle and no row onPress. Preserve the existing accessibility label/hint, disabled, expanded, checked and accessible Delete semantics. Compact financial rows retain their selected financial font and whole-card SwipeDeleteRow composition. More/App Settings use subtle pressed feedback; existing currency/group rows retain dimmed disabled/pressed feedback. CurrencyRow is a compatibility alias only.
 
-Current direct adopters: More, App Settings, Account Groups, Sub Currency and Currency Display Settings. Form disclosures and SelectionRow share DisclosureIndicator; option sheet choices retain their specialized layout. Shared BottomSheet owns the modal shell; option choices remain specialized.
+Current direct adopters: More, App Settings, Account Groups, Sub Currency and Currency Display Settings. The five More hub rows consistently render 24dp weight-200 leading Material glyphs in the primary text color; Main Currency uses universal_currency_alt and Sub Currency uses toll. The icons are decorative, currency-neutral and do not replace the trailing ISO-code values, existing feedback or navigation actions. Form disclosures and SelectionRow share DisclosureIndicator; option sheet choices retain their specialized layout. Shared BottomSheet owns the modal shell; option choices remain specialized.
 
 ## Shared bottom sheets
 
