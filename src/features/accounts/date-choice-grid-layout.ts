@@ -1,19 +1,28 @@
-import { accountFormTokens } from '../../shared/theme/tokens';
+import { accountFormTokens, typographyTokens } from '../../shared/theme/tokens';
 
 const { date } = accountFormTokens;
 
-/** Use actual content width, not screen width. The compact calendar has a
- * 36dp minimum width, separate from its unchanged 44dp minimum height.
- * Reserve more width for enlarged text rather than reducing font size.
- * Until the first measurement, retain the old safe wrapping basis.
+/** Plan explicit rows from measured content width. Budget for two tabular
+ * digits plus padding and borders, rather than scaling the entire cell.
+ * The em allowance is a layout estimate, not a native glyph measurement.
+ * Font size and font scaling are never changed by this policy.
  */
 export function resolveDateChoiceGridLayout(contentWidth: number, fontScale: number) {
   const width = Number.isFinite(contentWidth) && contentWidth > 0 ? Math.floor(contentWidth) : 0;
   const scale = Number.isFinite(fontScale) && fontScale > 1 ? fontScale : 1;
-  const scaledMinimum = Math.ceil(date.dayMinWidth * scale);
+  const labelWidth = typographyTokens.financialAmount.fontSize * scale * date.dayLabelWidthEm;
+  const scaledMinimum = Math.max(date.dayMinWidth, Math.ceil(labelWidth + 2 * (date.dayPadding + date.selectedDayBorderWidth)));
   const minWidth = width > 0 ? Math.max(date.dayMinWidth, Math.min(width, scaledMinimum)) : scaledMinimum;
-  if (width === 0) return { columns: null, minWidth, cellBasis: date.unmeasuredDayBasis };
-  const columns = Math.max(1, Math.min(date.maxColumns, Math.floor((width + date.gridGap) / (minWidth + date.gridGap))));
-  const cellBasis = Math.max(minWidth, Math.floor((width - (columns - 1) * date.gridGap) / columns));
-  return { columns, minWidth, cellBasis };
+  // Do not render the old seven-column percentage fallback before onLayout.
+  const columns = width === 0 ? date.maxColumns
+    : Math.max(1, Math.min(date.maxColumns, Math.floor((width + date.gridGap) / (minWidth + date.gridGap))));
+  return { columns, minWidth };
+}
+
+/** Native layout fills each row; it must not choose when a date wraps. */
+export function splitDateChoiceRows<T>(choices: readonly T[], columns: number): T[][] {
+  const count = Number.isFinite(columns) ? Math.max(1, Math.min(date.maxColumns, Math.floor(columns))) : date.maxColumns;
+  const rows: T[][] = [];
+  for (let start = 0; start < choices.length; start += count) rows.push(choices.slice(start, start + count));
+  return rows;
 }

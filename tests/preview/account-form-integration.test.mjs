@@ -264,11 +264,18 @@ test('compact day grid, side-by-side month and year, and controlled swipe reuse 
   const controller = read('src/features/accounts/use-add-account.ts');
   const swipe = read('src/features/accounts/use-calendar-month-swipe.ts');
   assert.match(grid, /minHeight: accountFormTokens\.touchSize/);
-  assert.match(grid, /minWidth, flexBasis: cellBasis/);
+  assert.match(grid, /minHeight: accountFormTokens\.touchSize, flex: 1, minWidth: 0/);
   const gridLayout = read('src/features/accounts/date-choice-grid-layout.ts');
   const gridHook = read('src/features/accounts/use-date-choice-grid-layout.ts');
   assert.match(grid, /useDateChoiceGridLayout\(viewportWidth\)/);
-  assert.match(gridLayout, /Math\.ceil\(date\.dayMinWidth \* scale\)/);
+  assert.match(gridLayout, /typographyTokens\.financialAmount\.fontSize \* scale \* date\.dayLabelWidthEm/);
+  assert.match(gridLayout, /const columns = width === 0 \? date\.maxColumns/);
+  assert.match(grid, /const rows = splitDateChoiceRows\(choices, columns\)/);
+  assert.match(grid, /\{rows\.map\(row => <View key=\{row\[0\]!\.day\} style=\{styles\.dayRow\}>/);
+  assert.match(grid, /dayRow: \{ flexDirection: 'row', alignItems: 'stretch', gap: accountFormTokens\.date\.gridGap \}/);
+  assert.doesNotMatch(grid + calendar, /paddingBottom:/);
+  assert.doesNotMatch(grid, /flexWrap|flexBasis/);
+  assert.doesNotMatch(gridLayout, /unmeasuredDayBasis|cellBasis/);
   assert.match(grid, /typographyTokens\.financialAmount, financialFontStyle\('600'\)/);
   assert.doesNotMatch(grid, /adjustsFontSizeToFit|minimumFontScale|fontSize:|allowFontScaling=\{false\}/);
   assert.match(grid, /<View onLayout=\{onGridLayout\} style=\{styles\.days\}>/);
@@ -288,7 +295,7 @@ test('compact day grid, side-by-side month and year, and controlled swipe reuse 
   assert.match(calendar, /<DateChoiceGrid choices=\{previousChoices\} interactionBlocked viewportWidth=\{width\}/);
   assert.match(calendar, /<DateChoiceGrid choices=\{nextChoices\} interactionBlocked viewportWidth=\{width\}/);
   assert.equal((calendar.match(/importantForAccessibility="no-hide-descendants"/g) ?? []).length, 2);
-  assert.match(calendar, /viewport: \{ overflow: 'hidden' \}/);
+  assert.match(calendar, /viewport: \{ alignSelf: 'stretch', overflow: 'hidden' \}/);
   assert.match(calendar, /onPress=\{part === 'month' \? \(\) => navigateMonth\(-1\) : onPrevious\}/);
   assert.match(calendar, /onPress=\{part === 'month' \? \(\) => navigateMonth\(1\) : onNext\}/);
   assert.match(swipe, /current\.origin !== start\.origin/);
@@ -400,7 +407,7 @@ test('compact currency circles, thin unselected calendar borders and title-free 
   assert.match(tokens, /dayBorderWidth: selectionBorder\.unselected, selectedDayBorderWidth: selectionBorder\.selected/);
   assert.match(grid, /borderWidth: selected \? accountFormTokens\.date\.selectedDayBorderWidth : accountFormTokens\.date\.dayBorderWidth/);
   assert.match(grid, /minHeight: accountFormTokens\.touchSize/);
-  assert.match(grid, /minWidth, flexBasis: cellBasis/);
+  assert.match(grid, /minHeight: accountFormTokens\.touchSize, flex: 1, minWidth: 0/);
   assert.match(menu, /\[\{ label: 'Edit', icon: 'edit', onPress: onEdit \}, \{ label: 'Delete', icon: 'remove', onPress: onRemove \}\]/);
   assert.doesNotMatch(menu, /accessibilityRole="header"|>\{name\}<\/Text>|menuTitle/);
   assert.match(menu, /accessibilityLabel=\{action\.label \+ ' ' \+ name\}/);

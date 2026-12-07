@@ -60,8 +60,8 @@ export function CalendarDateChoices({ navigation, choices, previousChoices, next
 }
 
 const styles = StyleSheet.create({
-  content: { gap: accountFormTokens.rowGap, paddingBottom: accountFormTokens.rowGap },
-  viewport: { overflow: 'hidden' },
+  content: { alignSelf: 'stretch', gap: accountFormTokens.rowGap },
+  viewport: { alignSelf: 'stretch', overflow: 'hidden' },
   neighbor: { position: 'absolute', top: 0, left: 0, right: 0 },
   navigationRow: { flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.date.navigationGap },
   navigation: { flex: accountFormTokens.date.navigationFlex, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
