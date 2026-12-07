@@ -110,7 +110,7 @@ test('More and Currency rows consume named settings layout tokens; TopBar consum
   assert.match(bar, /sideWithAction: \{ width: topBar\.textActionSideWidth \}/);
 });
 
-test('Manage Accounts opens through the shared More gate and stays a navigation-only preview', () => {
+test('Manage Accounts shares the Add Account route and remains a non-persistent preview', () => {
   const read = (file) => readFileSync(path.join(process.cwd(), file), 'utf8');
   const more = read('src/features/settings/more-screen.tsx');
   const controller = read('src/features/settings/use-more-screen.ts');
@@ -118,19 +118,33 @@ test('Manage Accounts opens through the shared More gate and stays a navigation-
   const route = read('src/app/(tabs)/more/manage-accounts.tsx');
   const view = read('src/features/accounts/manage-accounts-screen.tsx');
   const back = read('src/features/accounts/use-manage-accounts.ts');
+  const entry = read('src/features/accounts/account-entry-navigation.ts');
+  const hook = read('src/features/accounts/use-account-entry-navigation.ts');
+  const account = read('src/features/accounts/account-screen.tsx');
+  const editor = read('src/features/accounts/use-add-account.ts');
 
   assert.match(more, /accessibilityLabel="Manage Accounts"[\s\S]*?onPress=\{onOpenManageAccounts\}/);
   assert.match(more, /<MaterialTabIcon name="account_balance_wallet"/);
   assert.match(controller, /onOpenManageAccounts: \(\) => \{ navigationGate\.current\.open\(\(\) => router\.push\('\/\(tabs\)\/more\/manage-accounts'\), tap\)/);
   assert.match(layout, /<Stack.Screen name="manage-accounts" options=\{\{ title: 'Manage Accounts', gestureEnabled: true, animation: settingsStackAnimation\(reduceMotion\) \}\}/);
   assert.match(route, /<ManageAccountsScreen \{\.\.\.useManageAccounts\(\)\} \/>/);
-  assert.match(view, /<SettingsScaffold title="Manage Accounts" onBack=\{onBack\}>/);
+  assert.match(view, /<SettingsScaffold title="Manage Accounts" onBack=\{onBack\} rightAction=\{accountAddAction\(onAdd\)\}>/);
+  assert.match(account, /rightAction=\{accountAddAction\(onAdd\)\}/);
   assert.match(view, /Account management is not available yet/);
   assert.match(view, /Account setup is currently a preview/);
-  assert.doesNotMatch(view, /rightAction=|<Pressable|<TextInput|<FlatList|onDelete|onSave|onEdit|Default Cash/);
-  assert.match(back, /backGate\.current\.open/);
-  assert.match(back, /if \(router\.canGoBack\(\)\) router\.back\(\);\s*else router\.replace\('\/\(tabs\)\/more'\);/);
-  assert.doesNotMatch([view, back].join('\n'), /AsyncStorage|expo-sqlite|fetch\(|currencyPreferenceStore/);
+  assert.doesNotMatch(view, /<Pressable|<TextInput|<FlatList|onDelete|onSave|onEdit|Default Cash/);
+  assert.match(back, /return useAccountEntryNavigation\(\)/);
+  assert.match(hook, /useFocusEffect\(useCallback\(\(\) => \{ entry\.current\.reset\(\); \}/);
+  assert.match(hook, /entry\.current\.add\(router\)/);
+  assert.match(hook, /entry\.current\.backFromManage\(router\)/);
+  assert.match(entry, /const gate = createSettingsNavigationGate\(\)/);
+  assert.match(entry, /add: \(router: AccountEntryRouter\) => gate\.open\(\(\) => router\.push\('\/add-account'\)/);
+  assert.match(entry, /backFromManage: \(router: AccountEntryRouter\) => gate\.open/);
+  assert.match(entry, /if \(router\.canGoBack\(\)\) router\.back\(\);\s*else router\.replace\('\/\(tabs\)\/more'\);/);
+  assert.match(editor, /if \(router\.canGoBack\(\)\) router\.back\(\);\s*else router\.replace\('\/\(tabs\)\/account'\);/);
+  assert.match(editor, /saveAction: \{[^}]*disabled: true/);
+  assert.doesNotMatch(hook + entry, /useHapticFeedback|expo-haptics/);
+  assert.doesNotMatch([view, back, hook, entry].join('\n'), /AsyncStorage|expo-sqlite|fetch\(|currencyPreferenceStore/);
 });
 
 test('Account Groups is a nested name-only More catalogue with a custom-label preference boundary', () => {
