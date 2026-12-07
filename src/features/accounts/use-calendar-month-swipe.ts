@@ -4,7 +4,7 @@ import { accountFormTokens } from '../../shared/theme/tokens';
 import { admittedCalendarSwipeStep, calendarDragOffset, calendarPageOffset, shouldCaptureCalendarSwipe } from './calendar-month-swipe';
 import type { CalendarStep } from './calendar-date-draft';
 
-type MonthSwipe = Readonly<{
+type PageSwipe = Readonly<{
   enabled: boolean; origin: string; reduceMotion: boolean;
   canPrevious: boolean; canNext: boolean; onStep: (step: CalendarStep) => boolean;
 }>;
@@ -13,7 +13,7 @@ type GestureOrigin = { origin: string; rtl: boolean; dx: number; dy: number };
 /** Presentation only: one clipped, native-driven page track. Dates and haptics
  * stay with the controller. No calendar state is changed by dragging.
  */
-export function useCalendarMonthSwipe(swipe: MonthSwipe) {
+export function useCalendarPageSwipe(swipe: PageSwipe) {
   const rtl = I18nManager.isRTL;
   const latest = useRef({ ...swipe, rtl });
   const captured = useRef<GestureOrigin | null>(null);
@@ -85,7 +85,7 @@ export function useCalendarMonthSwipe(swipe: MonthSwipe) {
     }
   }, [lock, reset, translateX]);
 
-  const navigateMonth = useCallback((step: CalendarStep) => {
+  const navigatePage = useCallback((step: CalendarStep) => {
     const current = latest.current;
     if (busyRef.current || !current.enabled || !(step === -1 ? current.canPrevious : current.canNext)) return;
     settle(step);
@@ -135,6 +135,6 @@ export function useCalendarMonthSwipe(swipe: MonthSwipe) {
     },
   }).panHandlers, [lock, reset, settle, translateX]);
 
-  return { panHandlers, onViewportLayout, translateX, width, busy, navigateMonth,
+  return { panHandlers, onViewportLayout, translateX, width, busy, navigatePage,
     previousOffset: calendarPageOffset(-1, width, rtl), nextOffset: calendarPageOffset(1, width, rtl) };
 }

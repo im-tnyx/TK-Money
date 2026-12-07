@@ -7,15 +7,16 @@ const { date } = accountFormTokens;
  * The em allowance is a layout estimate, not a native glyph measurement.
  * Font size and font scaling are never changed by this policy.
  */
-export function resolveDateChoiceGridLayout(contentWidth: number, fontScale: number) {
+export function resolveDateChoiceGridLayout(contentWidth: number, fontScale: number, period = false) {
   const width = Number.isFinite(contentWidth) && contentWidth > 0 ? Math.floor(contentWidth) : 0;
   const scale = Number.isFinite(fontScale) && fontScale > 1 ? fontScale : 1;
-  const labelWidth = typographyTokens.financialAmount.fontSize * scale * date.dayLabelWidthEm;
-  const scaledMinimum = Math.max(date.dayMinWidth, Math.ceil(labelWidth + 2 * (date.dayPadding + date.selectedDayBorderWidth)));
-  const minWidth = width > 0 ? Math.max(date.dayMinWidth, Math.min(width, scaledMinimum)) : scaledMinimum;
-  // Do not render the old seven-column percentage fallback before onLayout.
-  const columns = width === 0 ? date.maxColumns
-    : Math.max(1, Math.min(date.maxColumns, Math.floor((width + date.gridGap) / (minWidth + date.gridGap))));
+  const labelWidth = typographyTokens.financialAmount.fontSize * scale * (period ? date.periodLabelWidthEm : date.dayLabelWidthEm);
+  const minimum = period ? date.periodMinWidth : date.dayMinWidth;
+  const maximumColumns = period ? date.periodColumns : date.maxColumns;
+  const scaledMinimum = Math.max(minimum, Math.ceil(labelWidth + 2 * (date.dayPadding + date.selectedDayBorderWidth)));
+  const minWidth = width > 0 ? Math.max(minimum, Math.min(width, scaledMinimum)) : scaledMinimum;
+  const columns = width === 0 ? maximumColumns
+    : Math.max(1, Math.min(maximumColumns, Math.floor((width + date.gridGap) / (minWidth + date.gridGap))));
   return { columns, minWidth };
 }
 

@@ -153,7 +153,7 @@ test('Investment uses shared name, money and calendar controls, optional constra
   assert.match(fields, /keyboardType="number-pad" maxLength=\{INVESTMENT_TENURE_MAX_LENGTH\}/);
   assert.match(controller, /openCalendarDate\('investment'\)/);
   assert.match(controller, /openCalendarDate\('loan'\)/);
-  assert.match(controller, /type: 'calendar.select', key: presentedCalendarDatePicker\.key, value: date/);
+  assert.match(controller, /type: 'calendar.select', key: picker\.key, revision: picker\.revision, value: date/);
   assert.match(calendar, /accessibilityLabel=\{label\} accessibilityValue=\{\{ text: value \}\}/);
   assert.match(sheet, /calendarPicker \? <CalendarDateChoices \{\.\.\.calendarPicker\} \/>/);
   assert.equal((sheet.match(/<BottomSheet\b/g) ?? []).length, 1);

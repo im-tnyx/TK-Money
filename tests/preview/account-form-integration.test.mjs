@@ -218,7 +218,7 @@ test('form leading and calendar arrows use 20dp medium outlines without shrinkin
   assert.match(fields, /leading: \{ width: accountFormTokens\.leading\.slotWidth/);
   assert.match(icons, /const mediumChevronSymbols = \{[\s\S]*?chevron_left: \{ weight: 300[\s\S]*?chevron_right: \{ weight: 300[\s\S]*?keyboard_arrow_down: \{ weight: 300/);
   assert.match(icons, /props\.weight === 300 \? mediumSymbols\[props\.name\] : symbols\[name\]/);
-  assert.equal((calendar.match(/weight=\{300\} size=\{accountFormTokens\.date\.iconSize\}/g) ?? []).length, 2);
+  assert.equal((calendar.match(/weight=\{300\} size=\{accountFormTokens\.date\.iconSize\}/g) ?? []).length, 3);
   assert.match(disclosure, /presentation === 'form'[\s\S]*?weight=\{300\} size=\{accountFormTokens\.leading\.iconSize\}/);
   assert.match(disclosure, /return <MaterialSymbol name=\{name\} size=\{size\}/);
   assert.match(bank, /size = accountFormTokens\.leading\.iconSize/);
@@ -267,9 +267,9 @@ test('compact day grid, side-by-side month and year, and controlled swipe reuse 
   assert.match(grid, /minHeight: accountFormTokens\.date\.dayMinHeight, flex: 1, minWidth: 0/);
   const gridLayout = read('src/features/accounts/date-choice-grid-layout.ts');
   const gridHook = read('src/features/accounts/use-date-choice-grid-layout.ts');
-  assert.match(grid, /useDateChoiceGridLayout\(viewportWidth\)/);
-  assert.match(gridLayout, /typographyTokens\.financialAmount\.fontSize \* scale \* date\.dayLabelWidthEm/);
-  assert.match(gridLayout, /const columns = width === 0 \? date\.maxColumns/);
+  assert.match(grid, /useDateChoiceGridLayout\(viewportWidth, period\)/);
+  assert.match(gridLayout, /typographyTokens\.financialAmount\.fontSize \* scale \* \(period \? date\.periodLabelWidthEm : date\.dayLabelWidthEm\)/);
+  assert.match(gridLayout, /const columns = width === 0 \? maximumColumns/);
   assert.match(grid, /const rows = splitDateChoiceRows\(choices, columns\)/);
   assert.match(grid, /\{rows\.map\(row => <View key=\{row\[0\]!\.day\} style=\{styles\.dayRow\}>/);
   assert.match(grid, /dayRow: \{ flexDirection: 'row', alignItems: 'stretch', gap: accountFormTokens\.date\.gridGap \}/);
@@ -284,25 +284,25 @@ test('compact day grid, side-by-side month and year, and controlled swipe reuse 
   assert.match(grid, /typographyTokens\.financialAmount, financialFontStyle\('600'\)/);
   assert.doesNotMatch(grid, /adjustsFontSizeToFit|minimumFontScale|fontSize:|allowFontScaling=\{false\}/);
   assert.match(grid, /<View onLayout=\{onGridLayout\} style=\{styles\.days\}>/);
-  assert.match(gridLayout, /Math\.min\(date\.maxColumns, Math\.floor\(\(width \+ date\.gridGap\) \/ \(minWidth \+ date\.gridGap\)\)\)/);
+  assert.match(gridLayout, /Math\.min\(maximumColumns, Math\.floor\(\(width \+ date\.gridGap\) \/ \(minWidth \+ date\.gridGap\)\)\)/);
   assert.match(gridHook, /const \{ fontScale \} = useWindowDimensions\(\)/);
-  assert.match(gridHook, /resolveDateChoiceGridLayout\(hasViewport \? viewportWidth : measuredWidth, fontScale\)/);
+  assert.match(gridHook, /resolveDateChoiceGridLayout\(hasViewport \? viewportWidth : measuredWidth, fontScale, period\)/);
   assert.match(calendar, /<View style=\{styles\.navigationRow\}>[\s\S]*?\{navigation\.map/);
   assert.match(calendar, /navigationRow: \{ flexDirection: 'row'/);
   assert.match(calendar, /<View key=\{part\} style=\{styles\.navigation\}>/);
   assert.match(calendar, /navigation: \{ flex: accountFormTokens\.date\.navigationFlex, minWidth: 0, flexDirection: 'row', alignItems: 'center' \}/);
   assert.doesNotMatch(calendar, /monthFlex|yearFlex/);
-  assert.match(calendar, /<Text accessibilityLabel=\{accessibilityLabel\} accessibilityLiveRegion="polite" numberOfLines=\{1\}/);
+  assert.match(calendar, /<Text accessibilityLiveRegion="polite" numberOfLines=\{1\}/);
   assert.match(controller, /\.\.\.formatCalendarNavigationLabel\(presentedCalendarDatePicker, part\)/);
   assert.match(calendar, /<View \{\.\.\.panHandlers\} onLayout=\{onViewportLayout\} style=\{styles\.viewport\}>/);
   assert.match(calendar, /<Animated.View style=\{\{ transform: \[\{ translateX \}\] \}\}>/);
-  assert.match(calendar, /<DateChoiceGrid choices=\{choices\} interactionBlocked=\{busy\} viewportWidth=\{width\}/);
-  assert.match(calendar, /<DateChoiceGrid choices=\{previousChoices\} interactionBlocked viewportWidth=\{width\}/);
-  assert.match(calendar, /<DateChoiceGrid choices=\{nextChoices\} interactionBlocked viewportWidth=\{width\}/);
+  assert.match(calendar, /<DateChoiceGrid choices=\{choices\} interactionBlocked=\{busy\} viewportWidth=\{width\} period=\{period\}/);
+  assert.match(calendar, /<DateChoiceGrid choices=\{previousChoices\} interactionBlocked viewportWidth=\{width\} period=\{period\}/);
+  assert.match(calendar, /<DateChoiceGrid choices=\{nextChoices\} interactionBlocked viewportWidth=\{width\} period=\{period\}/);
   assert.equal((calendar.match(/importantForAccessibility="no-hide-descendants"/g) ?? []).length, 2);
   assert.match(calendar, /viewport: \{ alignSelf: 'stretch', overflow: 'hidden' \}/);
-  assert.match(calendar, /onPress=\{part === 'month' \? \(\) => navigateMonth\(-1\) : onPrevious\}/);
-  assert.match(calendar, /onPress=\{part === 'month' \? \(\) => navigateMonth\(1\) : onNext\}/);
+  assert.match(calendar, /onPress=\{part === pagePart \? \(\) => navigatePage\(-1\) : onPrevious\}/);
+  assert.match(calendar, /onPress=\{part === pagePart \? \(\) => navigatePage\(1\) : onNext\}/);
   assert.match(swipe, /current\.origin !== start\.origin/);
   assert.match(swipe, /if \(admitted && now\.onStep\(step\)\) return/);
   assert.match(swipe, /translateX\.setValue\(calendarDragOffset\(start\.dx \+ gesture\.dx/);
@@ -311,13 +311,13 @@ test('compact day grid, side-by-side month and year, and controlled swipe reuse 
   assert.match(swipe, /if \(sequence\.current !== ticket\) return/);
   assert.match(swipe, /if \(current\.reduceMotion \|\| widthRef\.current <= 0\)/);
   assert.match(swipe, /useLayoutEffect\(\(\) => cancelMotion, \[cancelMotion\]\)/);
-  assert.match(controller, /previousChoices: previousMonth \? calendarChoices\(previousMonth, false, \(\) => \{\}\) : null/);
-  assert.match(controller, /nextChoices: nextMonth \? calendarChoices\(nextMonth, false, \(\) => \{\}\) : null/);
+  assert.match(controller, /previousChoices: previousPage \? calendarChoices\(previousPage, false\) : null/);
+  assert.match(controller, /nextChoices: nextPage \? calendarChoices\(nextPage, false\) : null/);
   assert.match(grid, /disabled=\{disabled \|\| interactionBlocked\}/);
   assert.doesNotMatch(swipe, /useHapticFeedback|expo-haptics|dispatch\(/);
-  assert.match(controller, /onStep: \(step: CalendarStep\) => moveDatePicker\('month', step\)/);
-  assert.match(controller, /calendarMoveOrigin\.current = \{ \.\.\.origin, \.\.\.target \};\s*tap\(\); dispatch\(\{ type: 'calendar.move', key: origin.key/);
-  assert.match(controller, /origin\.key !== presentedCalendarDatePicker\.key \|\| origin\.year !== presentedCalendarDatePicker\.year \|\| origin\.month !== presentedCalendarDatePicker\.month/);
+  assert.match(controller, /onStep: \(step: CalendarStep\) => navigateDatePicker\(\{ type: 'step', part: pagePart, step \}\)/);
+  assert.match(controller, /calendarMoveOrigin\.current = target;\s*tap\(\); dispatch\(\{ type: 'calendar.navigate', key: origin\.key, revision: origin\.revision, intent \}\)/);
+  assert.match(controller, /origin\.key !== presentedCalendarDatePicker\.key \|\| origin\.revision !== presentedCalendarDatePicker\.revision/);
 });
 
 test('four text-only payment pills use fitted labels with roomier editor spacing', () => {
@@ -544,4 +544,27 @@ test('shared glyph rendering and selectable outline policies avoid feature-local
   for (const source of [bank, appearance]) {
     assert.match(source, /borderWidth: selected \? selectionBorder\.selected : selectionBorder\.unselected/);
   }
+});
+
+test('civil Calendar has leading Date action, equal Month/Year mode targets and one guarded page track', () => {
+  const calendar = read('src/features/accounts/calendar-date-choices.tsx');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  const reducer = read('src/features/accounts/account-setup-session.ts');
+  const nav = read('src/features/accounts/calendar-picker-navigation.ts');
+  assert.match(calendar, /<View style=\{styles\.navigationRow\}>\s*<Pressable accessibilityRole="button" accessibilityLabel="Show dates"/);
+  assert.match(calendar, /onPress=\{\(\) => onMode\('date'\)\}/);
+  assert.match(calendar, /<MaterialSymbol name="calendar_month" weight=\{300\} size=\{accountFormTokens\.date\.iconSize\} color=\{mode === 'date' \? colors\.accent : colors\.textPrimary\}/);
+  assert.match(calendar, /accessibilityLabel=\{'Choose ' \+ part \+ ', ' \+ accessibilityLabel\}/);
+  assert.match(calendar, /accessibilityState=\{\{ selected: mode === part, disabled: modeDisabled \}\}/);
+  assert.match(calendar, /disabled=\{modeDisabled\} onPress=\{\(\) => onMode\(part\)\}/);
+  assert.match(calendar, /const modeDisabled = busy \|\| !swipe\.enabled/);
+  assert.match(calendar, /const period = mode !== 'date'/);
+  assert.match(calendar, /useCalendarPageSwipe\(swipe\)/);
+  assert.match(controller, /origin: presentedCalendarDatePicker\.key \+ ':' \+ presentedCalendarDatePicker\.revision/);
+  assert.match(controller, /if \(interactive\) navigateDatePicker\(\{ type: 'choose', part, value: choice\.day \}\)/);
+  assert.match(reducer, /picker\.revision !== action\.revision/);
+  assert.match(reducer, /if \(picker\.mode !== 'date'\) return current/);
+  assert.match(nav, /return mode === 'date' \? 'month' : 'year'/);
+  assert.match(nav, /picker\.yearPageStart \+ intent\.step \* yearPageSize/);
+  assert.doesNotMatch(calendar, /useState|useHapticFeedback|dispatch\(/);
 });

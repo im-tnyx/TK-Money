@@ -7,9 +7,9 @@ import { useDateChoiceGridLayout } from './use-date-choice-grid-layout';
 type DateChoice = { day: number; label: string; accessibilityLabel?: string; selected: boolean; disabled: boolean; onSelect: () => void };
 
 /** Shared civil-date and day-of-month presentation; controllers keep distinct date rules. */
-export function DateChoiceGrid({ choices, interactionBlocked = false, viewportWidth }: { choices: readonly DateChoice[]; interactionBlocked?: boolean; viewportWidth?: number }) {
+export function DateChoiceGrid({ choices, interactionBlocked = false, viewportWidth, period = false }: { choices: readonly DateChoice[]; interactionBlocked?: boolean; viewportWidth?: number; period?: boolean }) {
   const { colors, financialFontStyle } = useAppTheme();
-  const { columns, onGridLayout } = useDateChoiceGridLayout(viewportWidth);
+  const { columns, onGridLayout } = useDateChoiceGridLayout(viewportWidth, period);
   const rows = splitDateChoiceRows(choices, columns);
   return <View onLayout={onGridLayout} style={styles.days}>
     {rows.map(row => <View key={row[0]!.day} style={styles.dayRow}>

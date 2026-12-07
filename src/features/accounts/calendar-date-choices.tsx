@@ -4,7 +4,7 @@ import { useAppTheme } from '../../shared/theme/theme-provider';
 import { accountFormTokens, selectionRowTokens, typographyTokens } from '../../shared/theme/tokens';
 import { AccountDateValue, AccountFieldRow } from './account-form-fields';
 import { DateChoiceGrid } from './date-choice-grid';
-import { useCalendarMonthSwipe } from './use-calendar-month-swipe';
+import { useCalendarPageSwipe } from './use-calendar-month-swipe';
 import { AccountDisclosureChevron } from './account-disclosure-chevron';
 import type { useAddAccount } from './use-add-account';
 
@@ -22,37 +22,48 @@ export function CalendarDateField({ label, value, expanded, disabled, onOpen, di
 }
 
 type CalendarPicker = NonNullable<ReturnType<typeof useAddAccount>['calendarPicker']>;
-export function CalendarDateChoices({ navigation, choices, previousChoices, nextChoices, swipe }: CalendarPicker) {
+export function CalendarDateChoices({ mode, yearRange, pagePart, onMode, navigation, choices, previousChoices, nextChoices, swipe }: CalendarPicker) {
   const { colors, fontStyle } = useAppTheme();
-  const { panHandlers, onViewportLayout, translateX, width, busy, navigateMonth, previousOffset, nextOffset } = useCalendarMonthSwipe(swipe);
+  const { panHandlers, onViewportLayout, translateX, width, busy, navigatePage, previousOffset, nextOffset } = useCalendarPageSwipe(swipe);
+  const modeDisabled = busy || !swipe.enabled;
+  const period = mode !== 'date';
   return <View style={styles.content}>
     <View style={styles.navigationRow}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Show dates" accessibilityState={{ selected: mode === 'date', disabled: modeDisabled }}
+        disabled={modeDisabled} onPress={() => onMode('date')} style={({ pressed }) => [styles.arrow, pressed && styles.muted]}>
+        <MaterialSymbol name="calendar_month" weight={300} size={accountFormTokens.date.iconSize} color={mode === 'date' ? colors.accent : colors.textPrimary} />
+      </Pressable>
       {navigation.map(({ part, label, accessibilityLabel, previousDisabled, nextDisabled, onPrevious, onNext }) =>
       <View key={part} style={styles.navigation}>
-        <Pressable accessibilityRole="button" accessibilityLabel={'Previous ' + part}
-          accessibilityState={{ disabled: previousDisabled || busy }} disabled={previousDisabled || busy} onPress={part === 'month' ? () => navigateMonth(-1) : onPrevious}
+        <Pressable accessibilityRole="button" accessibilityLabel={'Previous ' + (mode === 'year' && part === 'year' ? 'year page' : part)}
+          accessibilityState={{ disabled: previousDisabled || busy }} disabled={previousDisabled || busy} onPress={part === pagePart ? () => navigatePage(-1) : onPrevious}
           style={({ pressed }) => [styles.arrow, (pressed || previousDisabled) && styles.muted]}>
           <MaterialSymbol name={I18nManager.isRTL ? 'chevron_right' : 'chevron_left'} weight={300} size={accountFormTokens.date.iconSize} color={colors.textPrimary} />
         </Pressable>
-        <Text accessibilityLabel={accessibilityLabel} accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={accountFormTokens.date.navigationLabelMinimumFontScale}
-          style={[styles.navigationLabel, typographyTokens.body, fontStyle('600'), { color: colors.textPrimary }]}>{label}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={'Next ' + part}
-          accessibilityState={{ disabled: nextDisabled || busy }} disabled={nextDisabled || busy} onPress={part === 'month' ? () => navigateMonth(1) : onNext}
+        <Pressable accessibilityRole="button" accessibilityLabel={'Choose ' + part + ', ' + accessibilityLabel}
+          accessibilityState={{ selected: mode === part, disabled: modeDisabled }} disabled={modeDisabled} onPress={() => onMode(part)}
+          style={({ pressed }) => [styles.navigationLabel, pressed && styles.muted]}>
+          <Text accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={accountFormTokens.date.navigationLabelMinimumFontScale}
+            style={[styles.navigationText, typographyTokens.body, fontStyle('600'), { color: mode === part ? colors.accent : colors.textPrimary }]}>{label}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={'Next ' + (mode === 'year' && part === 'year' ? 'year page' : part)}
+          accessibilityState={{ disabled: nextDisabled || busy }} disabled={nextDisabled || busy} onPress={part === pagePart ? () => navigatePage(1) : onNext}
           style={({ pressed }) => [styles.arrow, (pressed || nextDisabled) && styles.muted]}>
           <MaterialSymbol name={I18nManager.isRTL ? 'chevron_left' : 'chevron_right'} weight={300} size={accountFormTokens.date.iconSize} color={colors.textPrimary} />
         </Pressable>
       </View>)}
     </View>
+    {yearRange && <Text accessibilityLiveRegion="polite" style={[styles.navigationText, typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>{yearRange}</Text>}
     <View {...panHandlers} onLayout={onViewportLayout} style={styles.viewport}>
       <Animated.View style={{ transform: [{ translateX }] }}>
-        <DateChoiceGrid choices={choices} interactionBlocked={busy} viewportWidth={width} />
+        <DateChoiceGrid choices={choices} interactionBlocked={busy} viewportWidth={width} period={period} />
         {width > 0 && previousChoices && <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           style={[styles.neighbor, { transform: [{ translateX: previousOffset }] }]}>
-          <DateChoiceGrid choices={previousChoices} interactionBlocked viewportWidth={width} />
+          <DateChoiceGrid choices={previousChoices} interactionBlocked viewportWidth={width} period={period} />
         </View>}
         {width > 0 && nextChoices && <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           style={[styles.neighbor, { transform: [{ translateX: nextOffset }] }]}>
-          <DateChoiceGrid choices={nextChoices} interactionBlocked viewportWidth={width} />
+          <DateChoiceGrid choices={nextChoices} interactionBlocked viewportWidth={width} period={period} />
         </View>}
       </Animated.View>
     </View>
@@ -65,7 +76,8 @@ const styles = StyleSheet.create({
   neighbor: { position: 'absolute', top: 0, left: 0, right: 0 },
   navigationRow: { flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.date.navigationGap },
   navigation: { flex: accountFormTokens.date.navigationFlex, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
-  navigationLabel: { flex: 1, minWidth: 0, textAlign: 'center' },
+  navigationLabel: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, justifyContent: 'center' },
+  navigationText: { minWidth: 0, textAlign: 'center' },
   arrow: { minWidth: accountFormTokens.touchSize, minHeight: accountFormTokens.touchSize, alignItems: 'center', justifyContent: 'center' },
   muted: { opacity: selectionRowTokens.dimOpacity },
 });

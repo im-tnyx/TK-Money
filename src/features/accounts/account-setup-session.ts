@@ -5,7 +5,8 @@ import { changeCreditCardCurrency, createCreditCardDraft, isCardDayField, isCard
 
 import { createLoanDraft, changeLoanCurrency, isLoanMoneyField, type LoanDraft, type LoanMoneyField } from './loan-draft';
 import { createInvestmentDraft, changeInvestmentCurrency, isInvestmentTenure, type InvestmentDraft } from './investment-draft';
-import { parseCalendarDate, moveCalendarMonth, type CalendarAccountGroup, type CalendarDatePicker, type CalendarPart, type CalendarStep } from './calendar-date-draft';
+import { parseCalendarDate, type CalendarAccountGroup, type CalendarDatePicker } from './calendar-date-draft';
+import { calendarYearPageStart, navigateCalendarPicker, type CalendarNavigationIntent } from './calendar-picker-navigation';
 
 export const ACCOUNT_GROUPS = [
   { id: 'cash', label: 'Cash', enabled: true },
@@ -66,8 +67,8 @@ export type AccountSetupAction =
   | ({ type: 'investment.amount'; value: string } & MoneyOrigin)
   | { type: 'investment.tenure'; value: string }
   | { type: 'calendar.open'; group: CalendarAccountGroup }
-  | { type: 'calendar.move'; key: number; part: CalendarPart; step: CalendarStep }
-  | { type: 'calendar.select'; key: number; value: string }
+  | { type: 'calendar.navigate'; key: number; revision: number; intent: CalendarNavigationIntent }
+  | { type: 'calendar.select'; key: number; revision: number; value: string }
   | { type: 'calendar.close'; key: number };
 
 export function createAccountSetupSession(): AccountSetupSession {
@@ -195,14 +196,15 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
     return { ...current, cardDayPicker: null, drafts: next === card ? current.drafts : { ...current.drafts, 'credit-card': next } };
   }
   if (current.cardDayPicker) return current;
-  if (action.type === 'calendar.move' || action.type === 'calendar.select') {
+  if (action.type === 'calendar.navigate' || action.type === 'calendar.select') {
     const picker = current.calendarDatePicker;
-    if (!picker || current.group !== picker.group || picker.key !== action.key) return current;
-    if (action.type === 'calendar.move') {
-      const next = moveCalendarMonth(picker, action.part, action.step);
-      return next ? { ...current, calendarDatePicker: { ...picker, ...next } } : current;
+    if (!picker || current.group !== picker.group || picker.key !== action.key || picker.revision !== action.revision) return current;
+    if (action.type === 'calendar.navigate') {
+      const next = navigateCalendarPicker(picker, action.intent);
+      return next ? { ...current, calendarDatePicker: next } : current;
     }
-    // Reject delayed day callbacks from a previously displayed month as well as invalid civil dates.
+    // Reject delayed day callbacks from any previous mode/page or invalid civil dates.
+    if (picker.mode !== 'date') return current;
     const date = parseCalendarDate(action.value);
     if (!date || date.year !== picker.year || date.month !== picker.month) return current;
     if (picker.group === 'loan') {
@@ -242,7 +244,8 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
     const date = value ? parseCalendarDate(value) : null;
     if (!date) return current;
     return { ...current, nextCalendarDateKey: current.nextCalendarDateKey + 1,
-      calendarDatePicker: { key: current.nextCalendarDateKey, group: action.group, year: date.year, month: date.month } };
+      calendarDatePicker: { key: current.nextCalendarDateKey, group: action.group, year: date.year, month: date.month,
+        mode: 'date', revision: 0, yearPageStart: calendarYearPageStart(date.year) } };
   }
   if (action.type === 'card.day.open') {
     if (current.group !== 'credit-card' || !current.drafts['credit-card'] || !isCardDayField(action.field)) return current;

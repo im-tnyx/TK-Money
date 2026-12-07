@@ -50,3 +50,15 @@ test('measured layout admits the maximum available columns without exceeding the
     }
   }
 });
+
+test('Month and Year share four columns by default; larger text can reduce period columns without shrinking labels', () => {
+  for (const width of [316, 328, 343, 358, 380, 398]) {
+    assert.equal(resolveDateChoiceGridLayout(width, 1, true).columns, 4);
+    assert.equal(resolveDateChoiceGridLayout(width, 1.25, true).columns, 4);
+  }
+  assert.deepEqual(resolveDateChoiceGridLayout(0, 1, true), { columns: 4, minWidth: 56 });
+  assert.equal(resolveDateChoiceGridLayout(220, 1, true).columns, 3);
+  assert.equal(resolveDateChoiceGridLayout(328, 2, true).columns, 3);
+  assert.equal(splitDateChoiceRows(Array.from({ length: 12 }, (_, i) => i + 1), 4).length, 3);
+  assert.equal(resolveDateChoiceGridLayout(328, 1).columns, 8);
+});
