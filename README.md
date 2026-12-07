@@ -17,7 +17,7 @@
 </p>
 
 > [!NOTE]
-> **Project status · Navigation and appearance.** The Tanik splash fades into Transactions. The bottom bar also opens Stats, Account, and More. More has an **App settings** card that opens the existing Theme, Surface style (Solid or Liquid), Accent color, Font and Haptic controls on a dedicated screen. The linked Expo project is `@tnyx-23/tanik`. The owner reports that the current navigation and appearance implementation looks correct on Android and iPhone. Detailed runtime scenarios and installed-native-app acceptance remain separate and unverified. The features and architecture below describe the intended app.
+> **Project status · Navigation and appearance.** The Tanik splash fades into Transactions. The bottom bar also opens Stats, Account, and More. More has an **App settings** card that opens the existing Theme, Surface style (Solid or Liquid), Accent color, Font and Haptic controls on a dedicated screen. The linked Expo project is `@tnyx-23/tanik`. The owner previously reported acceptable navigation and appearance on Android and iPhone, but subsequently reported a Light/Liquid bottom navigation rectangular patch on Transactions (also subtler in Dark) after PR #29. Device verification of the shared navigation correction and installed-native-app acceptance remain separate and pending. The features and architecture below describe the intended app.
 
 ## Project vision
 
@@ -53,6 +53,8 @@ Financial records will live on the device so everyday workflows work without an 
 ## Design system contribution rules
 
 Use the existing shared UI component before introducing a local implementation. All visual colors, spacing, radii, borders, typography, icon metrics and component geometry must resolve through the governed theme tokens. Card, BottomSheet, PopupMenu, TopBar and Bottom Navigation own their material, shape and behavior; features provide content and callbacks, not competing surface or blur rules. Do not use raw visual literals, duplicate native Modal/TextInput/BlurView hosts, or create one-off component variants to bypass a shared contract. Structural layout (zero, flex, percentages, measured geometry), documented platform constants, icon path data and domain values are not design-token violations.
+
+All primary tabs use the shared ScreenScaffold for their TopBar, real scene canvas and content safe areas; the tab navigator owns exactly one BottomNavigation. Keep its material full-width through the bottom inset, with transparent item backgrounds and no competing navigator shadow or per-route opaque background. Verify the Liquid path when switching between empty and populated scenes. Do not introduce a feature-local header or independently register a backdrop.
 
 Follow the [Design System Contract](src/shared/theme/README.md#design-system-contract) and [feature architecture rules](src/features/README.md#design-system-enforcement). The architecture guard runs under the existing `npm run preview:test` CI step. It catches direct and statically resolvable same-file visual literals in `.ts`/`.tsx` and governed native host import violations, including namespace/default value imports. It does not prove all imported or runtime values; code review and actual Android/iOS visual checks remain required. Do not claim a shared surface is visually accepted from TypeScript or bundle success alone.
 

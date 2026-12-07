@@ -1,12 +1,14 @@
 import type { ComponentProps, PropsWithChildren, ReactNode } from 'react';
 import { BlurTargetView } from 'expo-blur';
-import { Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type PanResponderInstance, type ScrollViewProps, type ViewProps } from 'react-native';
+import { Animated, ScrollView, StyleSheet, View, type PanResponderInstance, type ScrollViewProps, type ViewProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '../theme/theme-provider';
 import { accountFormTokens, bottomNavigation, layout, settingsLayoutTokens, topBar } from '../theme/tokens';
 import { useFocusedBackdrop } from './backdrop-target';
 import { TopBar } from './top-bar';
+import { EditorInputFocusContext } from './editor-input-focus';
+import { useEditorKeyboard } from './use-editor-keyboard';
 
 type SettingsProfile = {
   profile: 'settings';
@@ -22,15 +24,48 @@ type EditorProfile = {
   onSceneLayout: ViewProps['onLayout'];
   contentAccessibilityHidden: boolean;
   scrollEnabled: boolean;
+  keyboardEnabled: boolean;
+  reduceMotion: boolean;
 };
+type TabProfile = { profile: 'tab' };
 export type ScreenScaffoldProps = PropsWithChildren<{
   toolbar: ComponentProps<typeof TopBar>;
   overlay?: ReactNode;
-} & (SettingsProfile | EditorProfile)>;
+} & (SettingsProfile | EditorProfile | TabProfile)>;
 
-/** Own the focused scene, bar position, safe areas and scrolling. The two
- * existing layout profiles preserve their inset, keyboard and gesture contracts.
- * Features supply content, actions and presentation-only gesture state. */
+/** The native host stays full height; only its scroll viewport is shortened.
+ * The focus context is deliberately inside the editor content, not its overlays. */
+function EditorViewport({ children, scrollEnabled, keyboardEnabled, reduceMotion }: PropsWithChildren<Pick<EditorProfile, 'scrollEnabled' | 'keyboardEnabled' | 'reduceMotion'>>) {
+  const insets = useSafeAreaInsets();
+  const topClearance = topBar.height + insets.top + accountFormTokens.topPadding;
+  const keyboard = useEditorKeyboard({
+    enabled: keyboardEnabled && scrollEnabled, reduceMotion,
+    topClearance, bottomClearance: accountFormTokens.verticalPadding,
+    bottomSafeArea: insets.bottom,
+  });
+  return <SafeAreaView edges={['left', 'right']} style={styles.screen}>
+    <View ref={keyboard.hostRef} collapsable={false} onLayout={keyboard.onHostLayout}
+      style={[styles.screen, { paddingBottom: keyboard.keyboardInset ?? insets.bottom }]}>
+      <ScrollView ref={keyboard.scrollRef} style={styles.screen} keyboardShouldPersistTaps="handled"
+        scrollEnabled={scrollEnabled} contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustContentInsets={false} automaticallyAdjustKeyboardInsets={false}
+        scrollsChildToFocus={false} removeClippedSubviews={false}
+        onLayout={keyboard.onViewportLayout} onContentSizeChange={keyboard.onContentSizeChange}
+        onScroll={keyboard.onScroll} scrollEventThrottle={16}
+        onScrollBeginDrag={keyboard.onScrollBeginDrag} onScrollEndDrag={keyboard.onScrollEndDrag}
+        contentContainerStyle={styles.scrollContent}>
+        <View ref={keyboard.contentRef} collapsable={false}
+          style={[styles.editorContent, { paddingTop: topClearance }]}>
+          <EditorInputFocusContext.Provider value={keyboard.inputFocus}>{children}</EditorInputFocusContext.Provider>
+        </View>
+      </ScrollView>
+    </View>
+  </SafeAreaView>;
+}
+
+/** Own the full-width focused scene, bar position and safe-area geometry.
+ * The tab profile renders a static scene; settings and editor preserve their
+ * scroll and gesture contracts. Features supply content and actions. */
 export function ScreenScaffold(props: ScreenScaffoldProps) {
   const { children, overlay, toolbar } = props;
   const { colors, resolvedSurfaceStyle } = useAppTheme();
@@ -40,14 +75,14 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
   const glass = resolvedSurfaceStyle === 'glass';
 
   const content = props.profile === 'editor' ? (
-    <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.screen}>
-      <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={props.scrollEnabled} contentInsetAdjustmentBehavior="never"
-          contentContainerStyle={[styles.editorContent, { paddingTop: topBar.height + insets.top + accountFormTokens.topPadding }]}>
-          {children}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <EditorViewport scrollEnabled={props.scrollEnabled} keyboardEnabled={props.keyboardEnabled} reduceMotion={props.reduceMotion}>
+      {children}
+    </EditorViewport>
+  ) : props.profile === 'tab' ? (
+    <View style={[styles.tabContent, { paddingTop: topBar.height + insets.top,
+      paddingBottom: glass ? bottomNavigation.height + insets.bottom : 0 }]}>
+      {children}
+    </View>
   ) : (
     <ScrollView overScrollMode="never" onScroll={props.onScroll} onScrollBeginDrag={props.onScrollBeginDrag}
       scrollEventThrottle={16} contentContainerStyle={styles.scrollContent}>
@@ -62,8 +97,11 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
 
   const scene = <>
     <ScrollBackdrop ref={backdropRef} style={styles.screen}>
-      {(nativeTarget || props.profile === 'editor') && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.canvas }]} />}
-      {content}
+      {/* The actual scene canvas extends behind both bars, even on an empty tab. */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.canvas }]} />
+      {props.profile === 'editor' ? content : (
+        <SafeAreaView edges={['left', 'right']} style={styles.screen}>{content}</SafeAreaView>
+      )}
     </ScrollBackdrop>
     <View style={styles.topBar}><TopBar {...toolbar} /></View>
   </>;
@@ -78,15 +116,17 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
       {overlay}
     </View>;
   }
-  return <SafeAreaView edges={['left', 'right']} style={styles.screen}>
+  // Content owns horizontal insets; TopBar applies its own safe area once.
+  return <View style={styles.screen}>
     {scene}
     {overlay}
-  </SafeAreaView>;
+  </View>;
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   topBar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
+  tabContent: { flex: 1, paddingHorizontal: layout.screenHorizontalPadding },
   scrollContent: { flexGrow: 1 },
   settingsContent: { flexGrow: 1, paddingVertical: settingsLayoutTokens.screenBottomGap, paddingHorizontal: layout.screenHorizontalPadding, paddingTop: settingsLayoutTokens.screenTopGap, gap: settingsLayoutTokens.sectionGap },
   editorContent: { flexGrow: 1, paddingHorizontal: accountFormTokens.horizontalPadding, paddingBottom: accountFormTokens.verticalPadding, gap: accountFormTokens.sectionGap },
