@@ -10,10 +10,9 @@ test('sheet tokens preserve established geometry and share the 24dp card/input r
   assert.equal(sheetTokens.radius, inputTokens.outline.borderRadius);
   assert.equal(sheetTokens.maxHeight, '85%');
   assert.equal(sheetTokens.topClearance, 16);
-  assert.equal(sheetTokens.minimumBottomInset, 8);
-  assert.equal(sheetTokens.keyboardBottomGap, 16);
-  assert.equal(sheetTokens.keyboardBottomGap, spacing.lg);
-  assert.equal(sheetTokens.keyboardBottomGap, layout.sheetHorizontalPadding);
+  assert.equal(sheetTokens.bottomContentGap, 16);
+  assert.equal(sheetTokens.bottomContentGap, spacing.lg);
+  assert.equal(sheetTokens.bottomContentGap, layout.sheetHorizontalPadding);
   assert.equal(sheetTokens.footerGap, 8);
   assert.equal(sheetTokens.roomyFooterGap, 12);
   assert.equal(sheetTokens.headerMinHeight, settingsRow.minHeight);
@@ -24,12 +23,12 @@ test('sheet tokens preserve established geometry and share the 24dp card/input r
   assert.equal(sheetTokens.pressedOpacity, 0.65);
 });
 
-test('bottom sheet adds one horizontal gutter inside safe areas and retains bottom minimum', () => {
+test('bottom sheet adds one 16dp gutter inside horizontal and bottom safe areas', () => {
   assert.deepEqual(resolveBottomSheetInsets({ top: 0, bottom: 0, left: 0, right: 0 }), {
-    marginTop: 16, paddingLeft: 16, paddingRight: 16, paddingBottom: 8,
+    marginTop: 16, paddingLeft: 16, paddingRight: 16, paddingBottom: 16,
   });
   assert.deepEqual(resolveBottomSheetInsets({ top: 47, bottom: 34, left: 44, right: 8 }), {
-    marginTop: 63, paddingLeft: 60, paddingRight: 24, paddingBottom: 34,
+    marginTop: 63, paddingLeft: 60, paddingRight: 24, paddingBottom: 50,
   });
 });
 
@@ -57,10 +56,23 @@ test('docked keyboard keeps a single 16dp bottom action gutter without adding th
     { marginTop: 16, paddingLeft: 16, paddingRight: 16, paddingBottom: 16 });
   assert.deepEqual(resolveBottomSheetInsets({ ...ios, left: 44, right: 8 }, true),
     { marginTop: 63, paddingLeft: 60, paddingRight: 24, paddingBottom: 16 });
-  assert.equal(resolveBottomSheetInsets(ios, false).paddingBottom, 34);
-  assert.equal(resolveBottomSheetInsets(android, false).paddingBottom, 8);
+  assert.equal(resolveBottomSheetInsets(ios, false).paddingBottom, 50);
+  assert.equal(resolveBottomSheetInsets(android, false).paddingBottom, 16);
   const screen = { width: 390, height: 844 };
   assert.equal(dockedKeyboardOverlap(screen, { screenX: 0, screenY: 544, width: 390, height: 300 }), 300);
   assert.equal(dockedKeyboardOverlap(screen, { screenX: 20, screenY: 300, width: 350, height: 300 }), 0);
   assert.equal(dockedKeyboardOverlap(screen, { screenX: 0, screenY: 844, width: 390, height: 300 }), 0);
+});
+
+test('the same bottom content gap is retained across navigation modes and keyboard open/close', () => {
+  // Representative inset values, not hardcoded device-specific navigation heights.
+  for (const [label, bottom] of [['zero inset', 0], ['small inset', 4], ['Android gesture example', 24], ['Android three-button example', 48], ['iPhone home indicator example', 34], ['fractional native inset', 23.5]] as const) {
+    const insets = { top: 24, left: 0, right: 0, bottom };
+    const closed = resolveBottomSheetInsets(insets, false);
+    assert.equal(closed.paddingBottom, bottom + 16, label);
+    assert.equal(closed.paddingBottom - bottom, 16, label);
+    assert.equal(resolveBottomSheetInsets(insets, true).paddingBottom, 16, label);
+    assert.deepEqual(resolveBottomSheetInsets(insets, false), closed, label);
+    assert.equal(resolveBottomSheetInsets(insets).paddingBottom, bottom + 16, label);
+  }
 });

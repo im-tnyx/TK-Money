@@ -7,8 +7,8 @@ export const sheetTokens = {
   radius: radius.xl,
   maxHeight: '85%',
   topClearance: spacing.lg,
-  minimumBottomInset: spacing.sm,
-  keyboardBottomGap: spacing.lg,
+  // One content gutter inside either the device safe area or the docked keyboard edge.
+  bottomContentGap: spacing.lg,
   headerMinHeight: settingsRow.minHeight,
   headerGaps: { compact: settingsRow.columnGap, standard: spacing.lg },
   actionMinSize: size.dp48,

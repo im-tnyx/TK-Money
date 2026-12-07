@@ -4,8 +4,9 @@ export function resolveBottomSheetInsets(insets: { top: number; bottom: number; 
   return {
     marginTop: insets.top + sheetTokens.topClearance,
     ...resolveSheetHorizontalPadding(insets),
-    // The docked keyboard consumes the device bottom safe area, not the action gutter.
-    paddingBottom: keyboardOpen ? sheetTokens.keyboardBottomGap : Math.max(sheetTokens.minimumBottomInset, insets.bottom),
+    // The device safe area and content gutter are additive. A docked keyboard
+    // covers the device bottom safe area, so retain only the content gutter then.
+    paddingBottom: keyboardOpen ? sheetTokens.bottomContentGap : insets.bottom + sheetTokens.bottomContentGap,
   };
 }
 
