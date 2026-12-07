@@ -1,3 +1,4 @@
+import { readCashAccountHistory } from '../../data/accounts/cash-history';
 import { createCashRepository } from '../../data/accounts/cash-repository';
 import type { createSqliteDatabase } from '../../data/sqlite/database';
 import type { CashRepository } from '../../features/accounts/application/cash-repository';
@@ -17,6 +18,7 @@ export function createAccountsRoot(createDatabase: (() => Database) | null) {
   let runtime: Runtime | undefined;
   let initializing: Promise<boolean> | undefined;
   let closing: Promise<boolean> | undefined;
+  let historyReads = 0;
   const listeners = new Set<() => void>();
   function publish(next: AccountsRootSnapshot) {
     snapshot = Object.freeze(next);
@@ -61,11 +63,17 @@ export function createAccountsRoot(createDatabase: (() => Database) | null) {
     publish({ status: 'initializing', runtime: null });
     return task;
   }
+  async function readCashHistory(accountId: string) {
+    if (snapshot.status !== 'ready' || !database) throw new Error('Accounts unavailable');
+    historyReads++;
+    try { return await readCashAccountHistory(database, accountId); }
+    finally { historyReads--; }
+  }
   /** Explicit owner-only terminal close. Never run this on route/React effect cleanup. */
   function close(): Promise<boolean> {
     if (closing) return closing;
     if (snapshot.status === 'closed') return Promise.resolve(true);
-    if (snapshot.status === 'close-error' || initializing || runtime?.getEditor() || runtime?.list.getSnapshot().busy) return Promise.resolve(false);
+    if (snapshot.status === 'close-error' || initializing || historyReads || runtime?.getEditor() || runtime?.list.getSnapshot().busy) return Promise.resolve(false);
     const task = Promise.resolve().then(async () => {
       try {
         await database?.close();
@@ -84,6 +92,7 @@ export function createAccountsRoot(createDatabase: (() => Database) | null) {
     getSnapshot: () => snapshot,
     subscribe(listener: () => void): () => void { listeners.add(listener); return () => { listeners.delete(listener); }; },
     initialize,
+    readCashHistory,
     close,
   });
 }

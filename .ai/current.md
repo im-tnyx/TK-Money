@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1h1 Account overview and group list UI; 90 isolated data and 2 source tests pass. Read-only Cash binding; real Save blocked. |
+| Status | PR #31 C1h2 account detail and per-day history; 98 isolated data + 5 source checks pass; active Cash read-only, real Save blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Verify Account layout via explicit development sample, check exact-head CI, integrate journal-aware synthetic native Cash root, Add Save/recovery and Manage lifecycle. Production activation remains gated; keep Draft and integrity checks. |
+| Next action | Verify sample Account/Detail visuals and latest CI; resume journal-aware synthetic native Cash root, Add Save/recovery and Manage lifecycle. Production activation remains gated; keep Draft/integrity checks. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 

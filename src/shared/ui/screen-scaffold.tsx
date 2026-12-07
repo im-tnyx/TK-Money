@@ -28,10 +28,11 @@ type EditorProfile = {
   reduceMotion: boolean;
 };
 type TabProfile = { profile: 'tab' };
+type DetailProfile = { profile: 'detail' };
 export type ScreenScaffoldProps = PropsWithChildren<{
   toolbar: ComponentProps<typeof TopBar>;
   overlay?: ReactNode;
-} & (SettingsProfile | EditorProfile | TabProfile)>;
+} & (SettingsProfile | EditorProfile | TabProfile | DetailProfile)>;
 
 /** The native host stays full height; only its scroll viewport is shortened.
  * The focus context is deliberately inside the editor content, not its overlays. */
@@ -64,8 +65,8 @@ function EditorViewport({ children, scrollEnabled, keyboardEnabled, reduceMotion
 }
 
 /** Own the full-width focused scene, bar position and safe-area geometry.
- * The tab profile renders a static scene; settings and editor preserve their
- * scroll and gesture contracts. Features supply content and actions. */
+ * Tab is static, detail owns a standalone scroll viewport, settings and editor
+ * preserve their scroll and gesture contracts. Features supply content and actions. */
 export function ScreenScaffold(props: ScreenScaffoldProps) {
   const { children, overlay, toolbar } = props;
   const { colors, resolvedSurfaceStyle } = useAppTheme();
@@ -83,6 +84,12 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
       paddingBottom: glass ? bottomNavigation.height + insets.bottom : 0 }]}>
       {children}
     </View>
+  ) : props.profile === 'detail' ? (
+    <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
+      contentContainerStyle={[styles.detailContent, { paddingTop: topBar.height + insets.top + settingsLayoutTokens.screenTopGap,
+        paddingBottom: insets.bottom + settingsLayoutTokens.screenBottomGap }]}>
+      {children}
+    </ScrollView>
   ) : (
     <ScrollView overScrollMode="never" onScroll={props.onScroll} onScrollBeginDrag={props.onScrollBeginDrag}
       scrollEventThrottle={16} contentContainerStyle={styles.scrollContent}>
@@ -128,6 +135,7 @@ const styles = StyleSheet.create({
   topBar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
   tabContent: { flex: 1, paddingHorizontal: layout.screenHorizontalPadding },
   scrollContent: { flexGrow: 1 },
+  detailContent: { flexGrow: 1, paddingHorizontal: layout.screenHorizontalPadding, gap: settingsLayoutTokens.sectionGap },
   settingsContent: { flexGrow: 1, paddingVertical: settingsLayoutTokens.screenBottomGap, paddingHorizontal: layout.screenHorizontalPadding, paddingTop: settingsLayoutTokens.screenTopGap, gap: settingsLayoutTokens.sectionGap },
   editorContent: { flexGrow: 1, paddingHorizontal: accountFormTokens.horizontalPadding, paddingBottom: accountFormTokens.verticalPadding, gap: accountFormTokens.sectionGap },
 });

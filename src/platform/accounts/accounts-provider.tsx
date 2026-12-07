@@ -20,5 +20,5 @@ export function useAccountsRoot() {
   const root = useContext(AccountsContext);
   if (!root) throw new Error('AccountsProvider is required');
   const snapshot = useSyncExternalStore(root.subscribe, root.getSnapshot, root.getSnapshot);
-  return { snapshot, initialize: root.initialize };
+  return { snapshot, initialize: root.initialize, readCashHistory: root.readCashHistory };
 }

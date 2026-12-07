@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+const read = file => readFileSync(file, 'utf8');
+
+test('account rows open standalone detail by stable ID through existing navigation gate', () => {
+  const screen = read('src/features/accounts/account-screen.tsx');
+  const hook = read('src/features/accounts/use-account-tab.ts');
+  const entry = read('src/features/accounts/account-entry-navigation.ts');
+  const root = read('src/app/_layout.tsx');
+  const route = read('src/app/account-detail.tsx');
+  assert.match(screen, /onPress=\{\(\) => onOpenAccount\(row.id\)\}/);
+  assert.match(hook, /onOpenAccount\(\{ accountId, source: preview \? 'sample' : 'saved' \}\)/);
+  assert.match(entry, /openDetail: [\s\S]*?gate.open\(\(\) => router.push\(\{ pathname: '\/account-detail', params: target \}\), tap\)/);
+  assert.match(root, /<Stack.Screen name="account-detail" options=\{\{ animation: reduceMotion \? 'none' : 'default' \}\}/);
+  assert.match(route, /<BackdropTargetProvider><AccountDetailScreen \{\.\.\.model\} \/><\/BackdropTargetProvider>/);
+});
+
+test('detail uses centered shared toolbar, daily card with date, deposit, withdraw and rows', () => {
+  const detail = read('src/features/accounts/account-detail-screen.tsx');
+  const scaffold = read('src/shared/ui/screen-scaffold.tsx');
+  assert.match(detail, /<ScreenScaffold profile="detail" toolbar=\{\{ title: model\?\.name \?\? 'Account', onBack \}\}/);
+  assert.match(detail, />Deposit<[\s\S]*?>Withdraw<[\s\S]*?>Total Balance<[\s\S]*?>Transaction History</);
+  assert.match(detail, /model\?\.days.map\(day => <Card key=\{day.date\}[\s\S]*?day.date\}[\s\S]*?day.deposit\}[\s\S]*?day.withdraw\}[\s\S]*?day.rows.map/);
+  assert.doesNotMatch(detail, /useState\(|useEffect\(|expo-router|expo-sqlite|\/data\/|\/domain\//);
+  const standalone = scaffold.split("props.profile === 'detail' ? (")[1].split(') : (')[0];
+  assert.match(standalone, /paddingBottom: insets.bottom \+ settingsLayoutTokens.screenBottomGap/);
+  assert.doesNotMatch(standalone, /bottomNavigation/);
+});
+
+test('detail reads saved source only while root ready and cancels stale route reads; sample is dev-only', () => {
+  const hook = read('src/features/accounts/use-account-detail.ts');
+  const root = read('src/platform/accounts/accounts-root.ts');
+  assert.match(hook, /parseAccountDetailTarget\(idParam, sourceParam\)/);
+  assert.match(hook, /source !== 'saved' \|\| rootStatus !== 'ready'/);
+  assert.match(hook, /readCashHistory\(accountId\)/);
+  assert.match(hook, /return \(\) => \{ active = false; \}/);
+  assert.match(hook, /read\?\.accountId === accountId && read\?\.retry === retry/);
+  assert.match(hook, /target\?\.source === 'sample' && __DEV__ && rootStatus === 'blocked'/);
+  assert.match(root, /async function readCashHistory[\s\S]*?snapshot.status !== 'ready' \|\| !database[\s\S]*?readCashAccountHistory\(database, accountId\)/);
+  assert.doesNotMatch(hook, /\.create\(|\.manage\(|\.commit\(|expo-sqlite|\/data\//);
+});

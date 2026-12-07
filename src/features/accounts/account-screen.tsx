@@ -8,7 +8,7 @@ import { SelectionRow } from '../../shared/ui/selection-row';
 import { accountAddAction } from './account-entry-navigation';
 import type { useAccountTab } from './use-account-tab';
 
-export function AccountScreen({ onAdd, overview, message, preview, onRefresh, onTogglePreview }: ReturnType<typeof useAccountTab>) {
+export function AccountScreen({ onAdd, overview, message, preview, onRefresh, onTogglePreview, onOpenAccount }: ReturnType<typeof useAccountTab>) {
   const { colors, fontStyle, financialFontStyle } = useAppTheme();
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
   const heading = [typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }];
@@ -50,7 +50,7 @@ export function AccountScreen({ onAdd, overview, message, preview, onRefresh, on
           <View style={styles.totals}>{group.totals.map(total => <Text key={total.currency} style={[amount, styles.right]}>{total.amount}</Text>)}</View>
         </View>
         {group.rows.map(row => <SelectionRow key={row.id} label={row.name} subtitle={row.currency}
-          trailing={<Text style={[amount, styles.rowAmount]}>{row.amount}</Text>} separator showChevron={false} />)}
+          trailing={<Text style={[amount, styles.rowAmount]}>{row.amount}</Text>} accessibilityLabel={row.name + ", " + row.amount} separator onPress={() => onOpenAccount(row.id)} />)}
       </Card>)}
       {(!overview || overview.groups.length === 0) && <Card border="outline">
         <View style={styles.summary}>

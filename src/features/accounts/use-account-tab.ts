@@ -12,7 +12,7 @@ const subscribeUnavailable = () => () => {};
 const unavailableSnapshot = (): CashListSnapshot | null => null;
 
 export function useAccountTab() {
-  const { onAdd } = useAccountEntryNavigation();
+  const { onAdd, onOpenAccount } = useAccountEntryNavigation();
   const { snapshot, initialize } = useAccountsRoot();
   const { preferences } = useCurrencyPreferences();
   const list = snapshot.status === 'ready' ? snapshot.runtime.list : null;
@@ -41,5 +41,7 @@ export function useAccountTab() {
     });
     if (preview) message = 'Sample accounts only. These are not saved financial records.';
   } catch { overview = null; message = 'Account totals could not be verified.'; }
-  return { onAdd, overview, message, preview, onRefresh, onTogglePreview: canPreview ? () => setShowSample(value => !value) : undefined };
+  return { onAdd, overview, message, preview, onRefresh, onOpenAccount: (accountId: string) => {
+    if (overview?.groups.some(group => group.rows.some(row => row.id === accountId))) onOpenAccount({ accountId, source: preview ? 'sample' : 'saved' });
+  }, onTogglePreview: canPreview ? () => setShowSample(value => !value) : undefined };
 }

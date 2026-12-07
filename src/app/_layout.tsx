@@ -52,6 +52,7 @@ function AppStack() {
           name="(tabs)"
           options={{ animation: reduceMotion ? 'none' : 'fade', animationTypeForReplace: 'push' }}
         />
+        <Stack.Screen name="account-detail" options={{ animation: reduceMotion ? 'none' : 'default' }} />
         <Stack.Screen name="add-account" options={{ animation: addAccountAnimation }}
           listeners={({ route }) => ({
             transitionEnd: ({ data }) => {

@@ -1,20 +1,22 @@
 import type { TopBarAction } from '../../shared/ui/top-bar';
 import { createSettingsNavigationGate } from '../settings/settings-navigation';
 import { scheduleAfterSceneLayout } from '../../shared/ui/scene-presentation-policy';
+import type { AccountDetailTarget } from './application/account-history';
 
 type AccountEntryRouter = {
-  push: (href: '/add-account') => void;
+  push: (href: '/add-account' | { pathname: '/account-detail'; params: AccountDetailTarget }) => void;
   canGoBack: () => boolean;
   back: () => void;
   replace: (href: '/(tabs)/more') => void;
 };
 
-/** One focus-scoped gate per entry screen; Add and Manage Back cannot race. */
+/** One focus-scoped gate per entry screen; Add, Account Detail and Manage Back cannot race. */
 export function createAccountEntryNavigation() {
   const gate = createSettingsNavigationGate();
   return {
     reset: gate.reset,
     add: (router: AccountEntryRouter) => gate.open(() => router.push('/add-account'), () => {}),
+    openDetail: (router: AccountEntryRouter, target: AccountDetailTarget, tap: () => void) => gate.open(() => router.push({ pathname: '/account-detail', params: target }), tap),
     backFromManage: (router: AccountEntryRouter) => gate.open(() => {
       if (router.canGoBack()) router.back();
       else router.replace('/(tabs)/more');
