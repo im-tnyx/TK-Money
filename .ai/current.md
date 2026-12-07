@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1a Cash form/save controller candidate; 31 isolated tests pass. Native B1b, actual Save integration and durable recovery remain blocked. |
+| Status | PR #31 C1b Cash shared list/manage controller candidate; 39 isolated tests pass. Native B1b, actual UI Save and durable recovery blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Continue bounded C1b Cash list/manage read-model and refresh state candidate. Before real Save unblock native B1b, approve storage/security/identity/date/recovery, verify native runtime and editor lifecycle. Keep Draft and integrity gates. |
+| Next action | Unblock native B1b locked install and type binding; approve storage/security/identity/date/recovery decisions and verify native runtime, then C1c composition and screen binding. Keep Draft and integrity gates. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 
