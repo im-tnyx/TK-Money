@@ -31,7 +31,7 @@ export type SelectionRowProps = {
 };
 
 /** Presentational row. Controllers own navigation, selection, mutation and haptics.
- * Use a passive row for an independently interactive trailing child, such as a native Switch.
+ * Use a decorative ToggleIndicator for a switch row, or a passive row for an independently interactive shared Toggle.
  */
 export function SelectionRow({
   label, subtitle, value, leading, symbol, valueLeading, trailing, onPress,

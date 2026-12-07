@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { inputTokens, selectionRowTokens, typographyTokens } from '../../shared/theme/tokens';
+import { Toggle } from '../../shared/ui/toggle';
 import { DateChoiceGrid } from './date-choice-grid';
 import { AccountDateValue, AccountFieldRow, AccountMoneyField, AccountNameField } from './account-form-fields';
 import type { useAddAccount } from './use-add-account';
@@ -31,9 +32,7 @@ export function CreditCardFields({ name, availableLimit, creditLimit, currencySy
     </View>
     <AccountFieldRow leading={{ icon: 'autoPay' }} reserveCaption={false}>
       <Text style={[styles.rowLabel, typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }]}>Auto Pay</Text>
-      <Switch accessibilityRole="switch" accessibilityLabel="Auto Pay" accessibilityHint="Not available yet"
-        accessibilityState={{ disabled: true, checked: false }} disabled value={false}
-        trackColor={{ false: colors.surfaceBorder }} ios_backgroundColor={colors.surfaceBorder} />
+      <Toggle value={false} disabled accessibilityLabel="Auto Pay" accessibilityHint="Not available yet" />
     </AccountFieldRow>
   </>;
 }

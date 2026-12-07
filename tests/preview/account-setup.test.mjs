@@ -95,7 +95,7 @@ test('Credit Card retains reference field typography without a Card wrapper, sha
   assert.match(controller, /field: 'availableLimit', currency: cardDraft\.currency/);
   assert.match(controls, /accessibilityLabel=\{label \+ ', ' \+ currencyCode\}/);
   assert.match(fields, /accessibilityLabel="Payment From"[^\n]*accessibilityState=\{\{ disabled: true \}\}/);
-  assert.match(fields, /accessibilityState=\{\{ disabled: true, checked: false \}\} disabled value=\{false\}/);
+  assert.match(fields, /<Toggle value=\{false\} disabled accessibilityLabel="Auto Pay" accessibilityHint="Not available yet" \/>/);
   assert.match(controller, /CARD_MONTH_DAYS\.map/);
   assert.match(controller, /type: 'card.day.close', key: activeCardDayPicker\.key/);
   assert.match(sheet, /dayPicker \? <CardDayChoices \{\.\.\.dayPicker\} \/>/);

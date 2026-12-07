@@ -5,6 +5,7 @@ export { selectionBorder, iconTokens } from './tokens/foundation/geometry';
 export { surfaceShape, cardTokens } from './tokens/components/surface';
 export { buttonTokens } from './tokens/components/button';
 export { inputTokens } from './tokens/components/input';
+export { toggleTokens } from './tokens/components/toggle';
 export { sheetTokens } from './tokens/components/sheet';
 export { bottomNavigation, topBar } from './tokens/components/navigation';
 export { settingsRow, selectionRowTokens, swipeAction } from './tokens/components/settings';

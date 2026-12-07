@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
-import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { typographyTokens } from '../../shared/theme/tokens';
 import { Card } from '../../shared/ui/card';
 import { SelectionRow } from '../../shared/ui/selection-row';
 import { FontStatusNotice } from './font-status-notice';
-import { resolveHapticToggleThumbOffset } from './haptic-toggle-layout';
+import { ToggleIndicator } from '../../shared/ui/toggle';
 import { SettingsScaffold } from './settings-scaffold';
 import type { useAppSettings } from './use-app-settings';
 
@@ -50,9 +50,7 @@ export function AppSettingsScreen({
           accessibilityLabel={`Haptic feedback, ${hapticValue}`}
           checked={hapticsOn} disabled={!hapticsReady || hapticsSaving}
           feedback="subtle" showChevron={false} onPress={toggleHaptics}
-          trailing={<View style={[styles.toggleTrack, { backgroundColor: hapticsOn ? colors.accent : colors.surfaceBorder }]}>
-            <View style={[styles.toggleThumb, { backgroundColor: hapticsOn ? colors.toggleThumbOn : colors.toggleThumbOff, transform: [{ translateX: resolveHapticToggleThumbOffset(hapticsOn, I18nManager.isRTL) }] }]} />
-          </View>} />
+          trailing={<ToggleIndicator value={hapticsOn} />} />
       </Card>
       {hapticReadError && (
         <Pressable accessibilityRole="button" accessibilityLabel="Couldn’t load haptic feedback. Tap to retry." accessibilityLiveRegion="polite" onPress={retryHapticRead}>
@@ -75,8 +73,6 @@ export function AppSettingsScreen({
 const styles = StyleSheet.create({
   heading: { ...typographyTokens.sectionHeading, paddingHorizontal: 4 },
   accentDot: { width: 12, height: 12, borderRadius: 6 },
-  toggleTrack: { width: 42, height: 26, borderRadius: 13, padding: 3 },
-  toggleThumb: { width: 20, height: 20, borderRadius: 10 },
   feedback: { ...typographyTokens.secondary },
 
 });

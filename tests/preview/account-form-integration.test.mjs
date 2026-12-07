@@ -417,7 +417,7 @@ test('compact account gutters, Auto Pay spacing and investment tenure unit prese
   assert.match(screen, /paddingHorizontal: accountFormTokens\.horizontalPadding, paddingBottom: accountFormTokens\.verticalPadding/);
   assert.match(screen, /paddingTop: topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
   assert.match(credit, /<AccountFieldRow leading=\{\{ icon: 'autoPay' \}\} reserveCaption=\{false\}>/);
-  assert.match(credit, /disabled value=\{false\}/);
+  assert.match(credit, /<Toggle value=\{false\} disabled accessibilityLabel="Auto Pay"/);
   assert.match(investment, /<CalendarDateField label="Start Date" value=\{startDate\} expanded=\{dateExpanded\} disabled=\{dateDisabled\} onOpen=\{onOpenDate\}\s*display=\{startDateDisplay\} showChevron=\{false\} \/>/);
   assert.match(investment, /label="Tenure \(Months, Optional\)"/);
   assert.doesNotMatch(investment, />Months<\/Text>/);
@@ -470,7 +470,7 @@ test('linked rows, group typography, credit card icons and investment date share
   assert.match(fields, /<AccountFieldIcon icon=\{leading\.icon\} color=\{color\}/);
   assert.match(credit, /<AccountFieldRow label="From" leading=\{\{ icon: 'payments' \}\}>/);
   assert.match(credit, /<AccountFieldRow leading=\{\{ icon: 'autoPay' \}\} reserveCaption=\{false\}>/);
-  assert.match(credit, /accessibilityState=\{\{ disabled: true, checked: false \}\} disabled value=\{false\}/);
+  assert.match(credit, /<Toggle value=\{false\} disabled accessibilityLabel="Auto Pay" accessibilityHint="Not available yet" \/>/);
   assert.match(credit, /color: colors\.textSecondary \}\]\}>Payment<\/Text>/);
   assert.match(credit, /color: colors\.textSecondary \}\]\}>Auto Pay<\/Text>/);
   assert.match(tokens, /selectedBorderWidth: selectionBorder\.selected, gap: 0, labelGap: size\.dp2/);

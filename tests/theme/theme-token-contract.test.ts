@@ -3,13 +3,14 @@ import test from 'node:test';
 
 import { size, opacity } from '../../src/shared/theme/primitives';
 import { palette, accentPalette } from '../../src/shared/theme/palette';
-import { themeColors, resolveThemeColors, spacing, radius, layout, selectionBorder, iconTokens, resolveSheetHorizontalPadding, buttonTokens, inputTokens, sheetTokens, accountFormTokens, currencySelectorTokens, surfaceShape, cardTokens, topBar, bottomNavigation, settingsRow, selectionRowTokens, swipeAction, typographyTokens } from '../../src/shared/theme/tokens';
+import { themeColors, resolveThemeColors, spacing, radius, layout, selectionBorder, iconTokens, resolveSheetHorizontalPadding, buttonTokens, inputTokens, toggleTokens, sheetTokens, accountFormTokens, currencySelectorTokens, surfaceShape, cardTokens, topBar, bottomNavigation, settingsRow, selectionRowTokens, swipeAction, typographyTokens } from '../../src/shared/theme/tokens';
 import * as physical from '../../src/shared/theme/tokens/primitive/values';
 import * as foundationPalette from '../../src/shared/theme/tokens/foundation/palette';
 import * as geometry from '../../src/shared/theme/tokens/foundation/geometry';
 import * as semantic from '../../src/shared/theme/tokens/semantic/colors';
 import * as button from '../../src/shared/theme/tokens/components/button';
 import * as input from '../../src/shared/theme/tokens/components/input';
+import * as toggle from '../../src/shared/theme/tokens/components/toggle';
 import * as sheet from '../../src/shared/theme/tokens/components/sheet';
 import * as accountForm from '../../src/shared/theme/tokens/components/account-form';
 import * as surface from '../../src/shared/theme/tokens/components/surface';
@@ -36,6 +37,7 @@ test('public theme entry points expose the same canonical declarations', () => {
   assert.equal(resolveSheetHorizontalPadding, geometry.resolveSheetHorizontalPadding);
   assert.equal(buttonTokens, button.buttonTokens);
   assert.equal(inputTokens, input.inputTokens);
+  assert.equal(toggleTokens, toggle.toggleTokens);
   assert.equal(sheetTokens, sheet.sheetTokens);
   assert.equal(accountFormTokens, accountForm.accountFormTokens);
   assert.equal(currencySelectorTokens, accountForm.currencySelectorTokens);
