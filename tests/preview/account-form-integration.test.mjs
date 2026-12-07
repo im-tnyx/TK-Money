@@ -218,7 +218,7 @@ test('form leading and calendar arrows use 20dp medium outlines without shrinkin
   assert.match(fields, /leading: \{ width: accountFormTokens\.leading\.slotWidth/);
   assert.match(icons, /const mediumChevronSymbols = \{[\s\S]*?chevron_left: \{ weight: 300[\s\S]*?chevron_right: \{ weight: 300[\s\S]*?keyboard_arrow_down: \{ weight: 300/);
   assert.match(icons, /props\.weight === 300 \? mediumSymbols\[props\.name\] : symbols\[name\]/);
-  assert.equal((calendar.match(/weight=\{300\} size=\{accountFormTokens\.date\.iconSize\}/g) ?? []).length, 3);
+  assert.equal((calendar.match(/weight=\{300\} size=\{accountFormTokens\.date\.iconSize\}/g) ?? []).length, 2);
   assert.match(disclosure, /presentation === 'form'[\s\S]*?weight=\{300\} size=\{accountFormTokens\.leading\.iconSize\}/);
   assert.match(disclosure, /return <MaterialSymbol name=\{name\} size=\{size\}/);
   assert.match(bank, /size = accountFormTokens\.leading\.iconSize/);
@@ -553,7 +553,10 @@ test('civil Calendar has leading Date action, equal Month/Year mode targets and 
   const nav = read('src/features/accounts/calendar-picker-navigation.ts');
   assert.match(calendar, /<View style=\{styles\.navigationRow\}>\s*<Pressable accessibilityRole="button" accessibilityLabel="Show dates"/);
   assert.match(calendar, /onPress=\{\(\) => onMode\('date'\)\}/);
-  assert.match(calendar, /<MaterialSymbol name="calendar_month" weight=\{300\} size=\{accountFormTokens\.date\.iconSize\} color=\{mode === 'date' \? colors\.accent : colors\.textPrimary\}/);
+  assert.match(calendar, /<MaterialSymbol name="calendar_month" size=\{accountFormTokens\.date\.iconSize\} color=\{mode === 'date' \? colors\.accent : colors\.textPrimary\}/);
+  const materialSymbols = read('src/shared/ui/material-symbol.tsx');
+  assert.match(materialSymbols, /calendar_month: \{\s*weight: 300,/);
+  assert.doesNotMatch(calendar, /<MaterialSymbol name="calendar_month"[^>]*\bweight=/);
   assert.match(calendar, /accessibilityLabel=\{'Choose ' \+ part \+ ', ' \+ accessibilityLabel\}/);
   assert.match(calendar, /accessibilityState=\{\{ selected: mode === part, disabled: modeDisabled \}\}/);
   assert.match(calendar, /disabled=\{modeDisabled\} onPress=\{\(\) => onMode\(part\)\}/);
