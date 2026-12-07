@@ -3,7 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { Dimensions, Keyboard, Platform, type KeyboardEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView, type View, type LayoutChangeEvent } from 'react-native';
 
 import type { EditorInputHandle } from './editor-input-focus';
-import { resolveAndroidEditorKeyboardTop, resolveAndroidEditorViewportHeight, resolveEditorKeyboardInset, resolveEditorKeyboardTop, resolveFocusedScrollOffset } from './keyboard-viewport-policy';
+import { createEditorKeyboardWorkGate, resolveAndroidEditorKeyboardTop, resolveAndroidEditorViewportHeight, resolveEditorKeyboardInset, resolveEditorKeyboardTop, resolveFocusedScrollOffset } from './keyboard-viewport-policy';
 
 type EditorKeyboardOptions = {
   enabled: boolean;
@@ -30,9 +30,10 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
   const keyboardFrame = useRef<KeyboardEvent['endCoordinates'] | undefined>(undefined);
   const closedAndroidViewport = useRef<AndroidViewportBaseline | null>(null);
   const active = useRef(false);
-  const dragging = useRef(false);
+  const gateRef = useRef<ReturnType<typeof createEditorKeyboardWorkGate> | null>(null);
+  if (gateRef.current === null) gateRef.current = createEditorKeyboardWorkGate();
+  const workGate = gateRef.current;
   const pendingFrame = useRef<number | null>(null);
-  const generation = useRef(0);
   const viewportHeight = useRef(0);
   const contentHeight = useRef(0);
   const offset = useRef(0);
@@ -41,22 +42,22 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
   const [keyboardInset, setKeyboardInset] = useState<number | null>(null);
 
   const cancel = useCallback(() => {
-    generation.current += 1;
+    workGate.invalidate();
     if (pendingFrame.current !== null) cancelAnimationFrame(pendingFrame.current);
     pendingFrame.current = null;
-  }, []);
+  }, [workGate]);
 
   const schedule = useCallback(() => {
     cancel();
     if (!active.current || !config.current.enabled) return;
-    const request = generation.current;
+    const request = workGate.capture();
     pendingFrame.current = requestAnimationFrame(() => {
       pendingFrame.current = null;
       const host = hostRef.current;
       if (!host) return;
       const input = focused.current;
       const current = () => active.current && config.current.enabled &&
-        generation.current === request && hostRef.current === host;
+        request.isCurrent() && hostRef.current === host;
       const ownsFocus = () => input !== null && focused.current === input && input.isFocused();
 
       host.measureInWindow((_x, y, _width, height) => {
@@ -102,9 +103,9 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
         }
         const content = contentRef.current;
         const scroll = scrollRef.current;
-        if (!input || !ownsFocus() || !content || !scroll || dragging.current) return;
+        if (!input || !ownsFocus() || !content || !scroll || !request.canReveal()) return;
         input.measureLayout(content, (_left, fieldTop, _fieldWidth, fieldHeight) => {
-          if (!current() || !ownsFocus() || dragging.current ||
+          if (!current() || !ownsFocus() || !request.canReveal() ||
               contentRef.current !== content || scrollRef.current !== scroll) return;
           const { topClearance, bottomClearance, bottomSafeArea, reduceMotion } = config.current;
           const visibleHeight = Platform.OS === 'android'
@@ -118,7 +119,7 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
         }, () => { /* A detached/replaced native input cannot scroll this editor. */ });
       });
     });
-  }, [cancel]);
+  }, [cancel, workGate]);
 
   const { enabled, reduceMotion, topClearance, bottomClearance, bottomSafeArea } = options;
   useLayoutEffect(() => {
@@ -129,7 +130,7 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
   useFocusEffect(useCallback(() => {
     if (!enabled) return;
     active.current = true;
-    dragging.current = false;
+    workGate.endDrag();
     appliedInset.current = null;
     setKeyboardInset(null);
     keyboardFrame.current = Keyboard.metrics() ?? undefined;
@@ -153,12 +154,12 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
       focused.current = null;
       keyboardFrame.current = undefined;
       closedAndroidViewport.current = null;
-      dragging.current = false;
+      workGate.endDrag();
       cancel();
       subscriptions.forEach(subscription => subscription.remove());
       dimensions.remove();
     };
-  }, [enabled, cancel, schedule]));
+  }, [enabled, cancel, schedule, workGate]));
 
   const focus = useCallback((input: EditorInputHandle) => {
     if (!active.current || !config.current.enabled) return;
@@ -185,8 +186,10 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
   const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     offset.current = event.nativeEvent.contentOffset.y;
   }, []);
-  const onScrollBeginDrag = useCallback(() => { dragging.current = true; cancel(); }, [cancel]);
-  const onScrollEndDrag = useCallback(() => { dragging.current = false; }, []);
+  // Do not cancel queued IME show/hide measurement here. Only reveal work
+  // yields to manual scrolling, including callbacks that return after drag end.
+  const onScrollBeginDrag = useCallback(() => { workGate.beginDrag(); }, [workGate]);
+  const onScrollEndDrag = useCallback(() => { workGate.endDrag(); }, [workGate]);
 
   return {
     hostRef, contentRef, scrollRef, inputFocus, keyboardInset: enabled ? keyboardInset : null,

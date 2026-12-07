@@ -29,11 +29,20 @@ test('focus reveal measures the real host and current input after keyboard and l
   assert.match(hook, /Keyboard\.addListener\('keyboardDidHide', hide\)/);
   assert.match(hook, /Keyboard\.addListener\('keyboardWillChangeFrame', update\)/);
   assert.match(hook, /useFocusEffect\(useCallback/);
-  assert.match(hook, /generation\.current === request/);
+  assert.match(hook, /request\.isCurrent\(\) && hostRef\.current === host/);
+  assert.match(hook, /workGate\.invalidate\(\)/);
+  assert.match(hook, /const request = workGate\.capture\(\)/);
   assert.match(hook, /focused\.current === input && input\.isFocused\(\)/);
   assert.match(hook, /cancelAnimationFrame\(pendingFrame\.current\)/);
   assert.match(hook, /subscriptions\.forEach\(subscription => subscription\.remove\(\)\)/);
-  assert.match(hook, /onScrollBeginDrag = useCallback\(\(\) => \{ dragging\.current = true; cancel\(\); \}/);
+  assert.match(hook, /onScrollBeginDrag = useCallback\(\(\) => \{ workGate\.beginDrag\(\); \}, \[workGate\]\)/);
+  assert.match(hook, /onScrollEndDrag = useCallback\(\(\) => \{ workGate\.endDrag\(\); \}, \[workGate\]\)/);
+  // Inset reconciliation precedes both focus-only gates; dragging must not
+  // short-circuit keyboard show/hide or restart a stale focus measurement.
+  const inset = hook.indexOf('const nextInset = resolveEditorKeyboardInset');
+  const reveal = hook.indexOf('!request.canReveal()');
+  assert.ok(inset >= 0 && reveal > inset);
+  assert.match(hook, /if \(!current\(\) \|\| !ownsFocus\(\) \|\| !request\.canReveal\(\) \|\|/);
   assert.match(input, /const editor = useContext\(EditorInputFocusContext\)/);
   assert.match(input, /if \(previous && previous !== input\) editor\?\.blur\(previous\)/);
   assert.match(input, /editor\.focus\(nativeInput\.current\)/);

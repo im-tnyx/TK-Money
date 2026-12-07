@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resolveAndroidEditorKeyboardTop, resolveAndroidEditorViewportHeight, resolveEditorKeyboardInset, resolveEditorKeyboardTop, resolveFocusedScrollOffset, resolveKeyboardHostOverlap } from '../../src/shared/ui/keyboard-viewport-policy';
+import { createEditorKeyboardWorkGate, resolveAndroidEditorKeyboardTop, resolveAndroidEditorViewportHeight, resolveEditorKeyboardInset, resolveEditorKeyboardTop, resolveFocusedScrollOffset, resolveKeyboardHostOverlap } from '../../src/shared/ui/keyboard-viewport-policy';
 
 test('keyboard overlap is residual and replaces rather than adds to the safe area', () => {
   assert.equal(resolveEditorKeyboardInset(0, 844, null), null);
@@ -80,4 +80,51 @@ test('Android keyboard boundary and viewport preserve the 16dp focus gap for res
   assert.equal(resolveAndroidEditorViewportHeight(500, 520, 0), 500);
   assert.equal(resolveAndroidEditorViewportHeight(520, 0, 0), 0);
   assert.equal(resolveAndroidEditorViewportHeight(520, 520, 600), 0);
+});
+
+test('keyboard show queued before manual drag still reconciles the viewport without revealing focus', () => {
+  const gate = createEditorKeyboardWorkGate();
+  const show = gate.capture();
+  gate.beginDrag();
+  // A non-resizing host still needs its residual overlap even during a drag.
+  assert.equal(show.isCurrent(), true);
+  assert.equal(resolveEditorKeyboardInset(0, 844, 520), 324);
+  assert.equal(show.canReveal(), false);
+  gate.endDrag();
+  assert.equal(show.isCurrent(), true);
+  assert.equal(show.canReveal(), false, 'the pre-drag focus callback must not revive');
+  assert.equal(gate.capture().canReveal(), true, 'fresh work can reveal after the drag');
+});
+
+test('keyboard hide queued before manual drag clears the old inset even if measurement returns after drag end', () => {
+  const gate = createEditorKeyboardWorkGate();
+  let inset: number | null = 324;
+  const hide = gate.capture();
+  gate.beginDrag();
+  gate.endDrag();
+  if (hide.isCurrent()) inset = resolveEditorKeyboardInset(0, 844, null);
+  assert.equal(inset, null);
+  assert.equal(inset ?? 24, 24, 'restore the ordinary bottom safe area');
+  assert.equal(hide.canReveal(), false);
+});
+
+test('work requested during a drag never reveals focus, and superseded or route-cancelled work cannot update the viewport', () => {
+  const gate = createEditorKeyboardWorkGate();
+  const earlier = gate.capture();
+  gate.beginDrag();
+  gate.invalidate();
+  const duringDrag = gate.capture();
+  assert.equal(earlier.isCurrent(), false);
+  assert.equal(duringDrag.isCurrent(), true);
+  assert.equal(duringDrag.canReveal(), false);
+  gate.endDrag();
+  assert.equal(duringDrag.canReveal(), false);
+  gate.invalidate();
+  assert.equal(duringDrag.isCurrent(), false);
+  const next = gate.capture();
+  assert.equal(next.isCurrent(), true);
+  assert.equal(next.canReveal(), true);
+  gate.invalidate(); // route blur or overlay suspension
+  assert.equal(next.isCurrent(), false);
+  assert.equal(next.canReveal(), false);
 });

@@ -79,3 +79,28 @@ export function resolveFocusedScrollOffset(g: FocusScrollGeometry): number | nul
   const target = Math.max(0, Math.min(maxOffset, desired));
   return Math.abs(target - current) < 1 ? null : target;
 }
+
+/** Separate viewport reconciliation from optional focus reveal. A drag
+ * invalidates only reveal tickets, even if it ends before a measurement
+ * returns. Route changes and new viewport requests invalidate both. */
+export function createEditorKeyboardWorkGate() {
+  let viewportRevision = 0;
+  let revealRevision = 0;
+  let dragging = false;
+
+  return {
+    invalidate() { viewportRevision += 1; },
+    beginDrag() { dragging = true; revealRevision += 1; },
+    endDrag() { dragging = false; },
+    capture() {
+      const viewport = viewportRevision;
+      const reveal = revealRevision;
+      const startedDuringDrag = dragging;
+      const isCurrent = () => viewport === viewportRevision;
+      return {
+        isCurrent,
+        canReveal: () => isCurrent() && !startedDuringDrag && !dragging && reveal === revealRevision,
+      };
+    },
+  };
+}
