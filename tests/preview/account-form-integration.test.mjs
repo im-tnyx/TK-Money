@@ -481,7 +481,8 @@ test('compact account gutters, Auto Pay spacing and investment tenure unit prese
   assert.match(screen, /<ScreenScaffold profile="editor"/);
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
   assert.match(scaffold, /paddingHorizontal: accountFormTokens\.horizontalPadding, paddingBottom: accountFormTokens\.verticalPadding/);
-  assert.match(scaffold, /paddingTop: topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
+  assert.match(scaffold, /const topClearance = topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
+  assert.match(scaffold, /paddingTop: topClearance/);
   assert.match(credit, /<AccountFieldRow leading=\{\{ icon: 'autoPay' \}\} reserveCaption=\{false\}>/);
   assert.match(credit, /<Toggle value=\{false\} disabled accessibilityLabel="Auto Pay"/);
   assert.match(investment, /<CalendarDateField label="Start Date" value=\{startDate\} expanded=\{dateExpanded\} disabled=\{dateDisabled\} onOpen=\{onOpenDate\}\s*display=\{startDateDisplay\} showChevron=\{false\} \/>/);

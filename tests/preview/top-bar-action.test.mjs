@@ -107,7 +107,8 @@ test('navigation material has a single theme-driven layer and route-local scroll
   assert.match(scaffold, /<ScrollBackdrop ref=\{backdropRef\} style=\{styles\.screen\}>/);
   assert.match(scaffold, /<\/ScrollBackdrop>\s*<View style=\{styles\.topBar\}><TopBar/);
   assert.match(scaffold, /topBar: \{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 \}/);
-  assert.match(scaffold, /paddingTop: topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
+  assert.match(scaffold, /const topClearance = topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
+  assert.match(scaffold, /paddingTop: topClearance/);
   assert.match(scaffold, /contentInsetAdjustmentBehavior="never"/);
   assert.match(scaffold, /edges=\{\['left', 'right'\]\}/);
   assert.match(scaffold, /paddingBottom: glass \? bottomNavigation\.height \+ insets\.bottom \+ settingsLayoutTokens\.screenBottomGap/);
