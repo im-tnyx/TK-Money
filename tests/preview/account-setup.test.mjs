@@ -248,7 +248,7 @@ test('account group picker exposes names only and preserves selection semantics'
   assert.match(picker, /<SelectionControl selected=\{selected\}/);
 });
 
-test('initial Android account picker presents only after focused scene layout and cancellable frames', () => {
+test('initial Android account picker presents after matching native fade completion, focused layout and cancellable frames', () => {
   const route = read('src/app/_layout.tsx');
   const view = read('src/features/accounts/add-account-screen.tsx');
   const controller = read('src/features/accounts/use-add-account.ts');
@@ -256,6 +256,10 @@ test('initial Android account picker presents only after focused scene layout an
   const hook = read('src/shared/ui/use-scene-presentation-ready.ts');
   const shell = read('src/shared/ui/bottom-sheet.tsx');
   assert.match(route, /screenOptions=\{\{ headerShown: false, animation: 'none'/);
+  assert.match(route, /const addAccountAnimation = accountEntryAnimation\(Platform\.OS, reduceMotion\)/);
+  assert.match(route, /<Stack.Screen name="add-account" options=\{\{ animation: addAccountAnimation \}\}/);
+  assert.match(route, /transitionEnd: \(\{ data \}\) => \{\s*setCompletedKey\(previous => recordSceneOpeningEnd\(previous, route\.key, data\.closing\)\)/);
+  assert.match(route, /<SceneOpeningContext.Provider value=\{\{ animation: addAccountAnimation, completedKey \}\}/);
   assert.match(session, /pickerOpen: true, group: null/);
   assert.match(view, /<View onLayout=\{onSceneLayout\}/);
   assert.match(controller, /const \{ ready: sceneReady, onSceneLayout \} = useScenePresentationReady\(\)/);
@@ -266,7 +270,9 @@ test('initial Android account picker presents only after focused scene layout an
   assert.match(hook, /useState\(Platform\.OS !== 'android'\)/);
   assert.match(hook, /layout\.width > 0 && layout\.height > 0/);
   assert.match(hook, /useFocusEffect\(useCallback/);
-  assert.match(hook, /if \(!laidOut \|\| ready\) return/);
+  assert.match(hook, /const initialRoute = rootState\?\.routes\[0\]\?\.key === route\.key/);
+  assert.match(hook, /isSceneOpeningReady\(animation, route\.key, completedKey, initialRoute\)/);
+  assert.match(hook, /if \(!laidOut \|\| ready \|\| !openingReady\) return/);
   assert.match(hook, /return scheduleAfterSceneLayout\(requestAnimationFrame, cancelAnimationFrame/);
   assert.doesNotMatch(hook + controller, /setTimeout\(|InteractionManager/);
   assert.match(shell, /animationType=\{reduceMotion \? 'none' : 'fade'\}/);

@@ -1,14 +1,21 @@
-import { useCallback, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { createContext, useCallback, useContext, useState } from 'react';
+import { useFocusEffect, useRootNavigationState, useRoute } from 'expo-router';
 import { Platform, type LayoutChangeEvent } from 'react-native';
-import { scheduleAfterSceneLayout } from './scene-presentation-policy';
+import { isSceneOpeningReady, scheduleAfterSceneLayout } from './scene-presentation-policy';
 
-/** One-time Android scene entry gate for an automatically requested native overlay.
- * The route uses animation:none. Layout plus two frame callbacks gives its first
- * render a chance to settle; it is not a native transition-completion guarantee.
- * Other platforms and subsequent presentations keep their existing timing.
+/** Root stack owns the actual animation choice and records native opening events by route key. */
+export const SceneOpeningContext = createContext<{ animation: 'fade' | 'none'; completedKey: string | null }>({ animation: 'none', completedKey: null });
+
+/** One-time Android overlay admission: native opening completion, focused positive
+ * layout, then two cancellable frames. Reduced-motion and direct entries do not
+ * require an animation event. Other platforms and subsequent sheets are unchanged.
  */
 export function useScenePresentationReady() {
+  const { animation, completedKey } = useContext(SceneOpeningContext);
+  const route = useRoute();
+  const rootState = useRootNavigationState();
+  const initialRoute = rootState?.routes[0]?.key === route.key;
+  const openingReady = isSceneOpeningReady(animation, route.key, completedKey, initialRoute);
   const [laidOut, setLaidOut] = useState(false);
   const [ready, setReady] = useState(Platform.OS !== 'android');
   const onSceneLayout = useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent) => {
@@ -16,9 +23,9 @@ export function useScenePresentationReady() {
   }, []);
 
   useFocusEffect(useCallback(() => {
-    if (!laidOut || ready) return;
+    if (!laidOut || ready || !openingReady) return;
     return scheduleAfterSceneLayout(requestAnimationFrame, cancelAnimationFrame, () => setReady(true));
-  }, [laidOut, ready]));
+  }, [laidOut, ready, openingReady]));
 
   return { ready, onSceneLayout };
 }

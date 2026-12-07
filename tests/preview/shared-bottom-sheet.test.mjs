@@ -66,7 +66,7 @@ test('keyboard-aware sheet owns docked underlay and a non-scrolling footer withi
   const keyboard = read('src/shared/ui/use-bottom-sheet-keyboard.ts');
   const account = read('src/features/accounts/account-group-picker.tsx');
   const custom = read('src/features/accounts/custom-group-sheet.tsx');
-  assert.match(shell, /useBottomSheetKeyboard\(visible && keyboardAvoiding\)/);
+  assert.match(shell, /useBottomSheetKeyboard\(visible && keyboardAvoiding, reduceMotion\)/);
   assert.match(shell, /Platform\.OS === 'ios' && keyboardOpen && <View pointerEvents="none"/);
   assert.match(shell, /height: keyboardOverlap, backgroundColor: colors\.canvas/);
   assert.match(shell, /<\/ScrollView>\s*\{footer && <View style=\{\[styles\.footer, footerSpacing === 'roomy' && styles\.roomyFooter\]\}>/);
@@ -103,12 +103,23 @@ test('closed and keyboard-open sheets share one additive 16dp content gutter for
   }
 });
 
-test('keyboard-aware modal sheets explicitly avoid the keyboard on Android as well as iOS', () => {
+test('keyboard-aware sheets use animated residual overlap on Android and preserve iOS avoidance', () => {
   const shell = read('src/shared/ui/bottom-sheet.tsx');
   const account = read('src/features/accounts/account-group-picker.tsx');
   const custom = read('src/features/accounts/custom-group-sheet.tsx');
   const payment = read('src/features/accounts/bank-payment-modes.tsx');
-  assert.match(shell, /\{contentMounted && \(keyboardAvoiding\s*\? <KeyboardAvoidingView behavior="padding" enabled=\{visible\} style=\{styles\.keyboardHost\}>\{panel\}<\/KeyboardAvoidingView>\s*: panel\)\}/);
+  const keyboard = read('src/shared/ui/use-bottom-sheet-keyboard.ts');
+  assert.match(shell, /\{contentMounted && \(keyboardAvoiding\s*\? androidKeyboardAware/);
+  assert.match(shell, /<Animated.View onLayout=\{onAndroidHostLayout\} style=\{\[styles\.keyboardHost, \{ paddingBottom: androidOffset \}\]\}>\{panel\}<\/Animated.View>/);
+  assert.match(shell, /: <KeyboardAvoidingView behavior="padding" enabled=\{visible\}/);
+  assert.match(shell, /androidKeyboardAware && \{ paddingBottom: androidBottomPadding \}/);
+  assert.match(keyboard, /resolveAndroidKeyboardHostOverlap\(viewportBottom\.current, keyboardTop\.current\)/);
+  assert.match(keyboard, /viewportBottom\.current = layout\.y \+ layout\.height/);
+  assert.match(keyboard, /if \(enabled\) applyAndroidTarget\(null\)/);
+  assert.match(keyboard, /value\.stopAnimation\(\)/);
+  assert.match(keyboard, /Animated\.timing\(value, \{ toValue: to, duration, easing: Easing\.out\(Easing\.cubic\), useNativeDriver: false \}\)/);
+  assert.match(keyboard, /resolveAndroidKeyboardAnimationDuration\(eventDuration, reduceMotion\)/);
+  assert.match(keyboard, /androidOffset\.setValue\(0\)/);
   assert.match(shell, /keyboardHost: \{ flex: 1, justifyContent: 'flex-end' \}/);
   assert.doesNotMatch(shell, /<KeyboardAvoidingView[^>]*behavior=\{Platform/);
   assert.doesNotMatch(shell, /paddingBottom: keyboardOverlap|marginBottom: keyboardOverlap|translateY: -keyboardOverlap/);

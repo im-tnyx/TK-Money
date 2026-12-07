@@ -1,5 +1,5 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '../theme/theme-provider';
@@ -40,8 +40,11 @@ export function BottomSheet({
   const { colors, resolvedSurfaceStyle, fontStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
   const glass = resolvedSurfaceStyle === 'glass';
-  const keyboardOverlap = useBottomSheetKeyboard(visible && keyboardAvoiding);
+  const { overlap: keyboardOverlap, androidOffset, androidKeyboardProgress, onAndroidHostLayout } = useBottomSheetKeyboard(visible && keyboardAvoiding, reduceMotion);
   const keyboardOpen = keyboardOverlap > 0;
+  const androidKeyboardAware = Platform.OS === 'android' && keyboardAvoiding;
+  const androidBottomPadding = androidKeyboardProgress.interpolate({ inputRange: [0, 1],
+    outputRange: [resolveBottomSheetInsets(insets, false).paddingBottom, resolveBottomSheetInsets(insets, true).paddingBottom] });
   const blocked = isSheetDismissBlocked(visible, dismissDisabled);
   const requestDismiss = () => dispatchSheetDismissal(visible, dismissDisabled, onDismiss);
   const pressDismiss = () => dispatchSheetDismissal(visible, dismissDisabled, onPressDismiss ?? onDismiss);
@@ -49,9 +52,9 @@ export function BottomSheet({
   const panel = <>
     <Pressable accessibilityRole="button" accessibilityLabel={backdropLabel}
       accessibilityState={{ disabled: blocked }} disabled={blocked} onPress={pressDismiss} style={StyleSheet.absoluteFill} />
-    <View accessibilityViewIsModal onAccessibilityEscape={requestDismiss} style={[styles.sheet, {
+    <Animated.View accessibilityViewIsModal onAccessibilityEscape={requestDismiss} style={[styles.sheet, {
       backgroundColor: glass ? 'transparent' : colors.canvas, ...resolveBottomSheetInsets(insets, keyboardOpen),
-    }]}>
+    }, androidKeyboardAware && { paddingBottom: androidBottomPadding }]}>
       {glass && <SurfaceBackground variant="sheet" />}
       <View style={[styles.header, { gap: sheetTokens.headerGaps[headerGap] }]}>
         <Text accessibilityRole="header" style={[styles.title, fontStyle('600'), { color: colors.textPrimary }]}>{title}</Text>
@@ -71,7 +74,7 @@ export function BottomSheet({
         {children}
       </ScrollView>
       {footer && <View style={[styles.footer, footerSpacing === 'roomy' && styles.roomyFooter]}>{footer}</View>}
-    </View>
+    </Animated.View>
   </>;
 
   return <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'fade'}
@@ -82,7 +85,9 @@ export function BottomSheet({
         {glass && <SurfaceBackground variant="sheet" />}
       </View>}
       {contentMounted && (keyboardAvoiding
-        ? <KeyboardAvoidingView behavior="padding" enabled={visible} style={styles.keyboardHost}>{panel}</KeyboardAvoidingView>
+        ? androidKeyboardAware
+          ? <Animated.View onLayout={onAndroidHostLayout} style={[styles.keyboardHost, { paddingBottom: androidOffset }]}>{panel}</Animated.View>
+          : <KeyboardAvoidingView behavior="padding" enabled={visible} style={styles.keyboardHost}>{panel}</KeyboardAvoidingView>
         : panel)}
     </View>
   </Modal>;

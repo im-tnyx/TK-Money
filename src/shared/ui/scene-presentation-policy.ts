@@ -20,3 +20,17 @@ export function scheduleAfterSceneLayout(requestFrame: RequestFrame, cancelFrame
     cancelFrame(frame);
   };
 }
+
+/** Fade is an Android Add Account route policy; preserve other platforms and Reduce Motion. */
+export function accountEntryAnimation(platform: string, reduceMotion: boolean): 'fade' | 'none' {
+  return platform === 'android' && !reduceMotion ? 'fade' : 'none';
+}
+
+export function recordSceneOpeningEnd(previous: string | null, key: string, closing: boolean): string | null {
+  return closing ? previous : key;
+}
+
+/** A cold/direct first route has no predecessor to animate from. */
+export function isSceneOpeningReady(animation: 'fade' | 'none', key: string, completedKey: string | null, initialRoute: boolean): boolean {
+  return animation === 'none' || initialRoute || completedKey === key;
+}

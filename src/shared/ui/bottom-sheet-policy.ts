@@ -25,3 +25,21 @@ export function dockedKeyboardOverlap(screen: { width: number; height: number },
     frame.screenY + frame.height < screen.height - 2 || frame.screenY >= screen.height) return 0;
   return Math.max(0, Math.min(frame.height, screen.height - frame.screenY));
 }
+
+/** Android's keyboard frame is in screen coordinates; the edge-to-edge Modal
+ * host starts at the top of that window. Native resizing may already remove
+ * some or all of the overlap. Never apply the full IME height a second time.
+ */
+export function resolveAndroidKeyboardHostOverlap(viewportBottom: number | null, keyboardTop: number | null): number {
+  if (viewportBottom === null || keyboardTop === null ||
+      !Number.isFinite(viewportBottom) || !Number.isFinite(keyboardTop)) return 0;
+  return Math.max(0, viewportBottom - Math.max(0, keyboardTop));
+}
+
+/** Core Android events can report duration zero; this is a short local settle,
+ * not a claim of frame-by-frame native keyboard synchronization.
+ */
+export function resolveAndroidKeyboardAnimationDuration(eventDuration: number, reduceMotion: boolean): number {
+  if (reduceMotion) return 0;
+  return Number.isFinite(eventDuration) && eventDuration > 0 ? eventDuration : 180;
+}

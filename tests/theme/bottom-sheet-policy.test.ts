@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { cardTokens, inputTokens, layout, settingsRow, sheetTokens, spacing } from '../../src/shared/theme/tokens';
-import { dockedKeyboardOverlap, dispatchSheetDismissal, isSheetDismissBlocked, resolveBottomSheetInsets } from '../../src/shared/ui/bottom-sheet-policy';
+import { dockedKeyboardOverlap, dispatchSheetDismissal, isSheetDismissBlocked, resolveBottomSheetInsets, resolveAndroidKeyboardAnimationDuration, resolveAndroidKeyboardHostOverlap } from '../../src/shared/ui/bottom-sheet-policy';
 
 test('sheet tokens preserve established geometry and share the 24dp card/input radius', () => {
   assert.equal(sheetTokens.radius, 24);
@@ -75,4 +75,21 @@ test('the same bottom content gap is retained across navigation modes and keyboa
     assert.deepEqual(resolveBottomSheetInsets(insets, false), closed, label);
     assert.equal(resolveBottomSheetInsets(insets).paddingBottom, bottom + 16, label);
   }
+});
+
+test('Android residual keyboard overlap avoids double-moving a resized host', () => {
+  assert.equal(resolveAndroidKeyboardHostOverlap(844, null), 0);
+  assert.equal(resolveAndroidKeyboardHostOverlap(null, 544), 0);
+  assert.equal(resolveAndroidKeyboardHostOverlap(844, 544), 300);
+  assert.equal(resolveAndroidKeyboardHostOverlap(700, 544), 156);
+  assert.equal(resolveAndroidKeyboardHostOverlap(544, 544), 0);
+  assert.equal(resolveAndroidKeyboardHostOverlap(520, 544), 0);
+  assert.equal(resolveAndroidKeyboardHostOverlap(844, Number.NaN), 0);
+});
+
+test('Android keyboard settling uses event duration, a zero-duration fallback, or no animation for Reduce Motion', () => {
+  assert.equal(resolveAndroidKeyboardAnimationDuration(240, false), 240);
+  assert.equal(resolveAndroidKeyboardAnimationDuration(0, false), 180);
+  assert.equal(resolveAndroidKeyboardAnimationDuration(Number.NaN, false), 180);
+  assert.equal(resolveAndroidKeyboardAnimationDuration(240, true), 0);
 });
