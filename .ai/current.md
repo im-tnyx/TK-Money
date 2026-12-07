@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1d native SQLite binding candidate; locked Expo SQLite install verified, 2 focused lazy-factory tests pass. Actual binding CI/native activation pending. |
+| Status | PR #31 C1e root AccountsProvider mounted, 65/65 isolated data tests pass; native type binding CI verified, production initialization deliberately blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Verify C1d locked-package typecheck and full data tests; approve storage/security/identity/date/durable recovery, verify synthetic native initialization and reopen, then bind actual Cash routes. No real Save or further disconnected layers; keep Draft and integrity gates. |
+| Next action | Approve concrete local storage/security/identity/date/durable recovery policy, run declared-toolchain data tests and synthetic native initialization/reopen, then bind Cash routes to the mounted owner. Keep activation blocked and Draft/integrity gates. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 
