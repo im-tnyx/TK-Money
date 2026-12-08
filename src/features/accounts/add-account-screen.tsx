@@ -3,6 +3,7 @@ import { AccountDisclosureChevron } from './account-disclosure-chevron';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { accountFormTokens, typographyTokens } from '../../shared/theme/tokens';
 import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
+import { Button } from '../../shared/ui/button';
 import { AccountSetupSheet } from './account-group-picker';
 import { BankPaymentModes, BankPaymentModeMenu } from './bank-payment-modes';
 import { AccountMoneyField, AccountNameField } from './account-form-fields';
@@ -22,7 +23,7 @@ function AccountFields({ name, openingAmount, currencySymbol, currencyCode, mone
   </>;
 }
 
-export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, onSceneLayout, modeEditor, dayPicker, calendarPicker, currencyChange, currencyNotice, bankModes, paymentMenu, choices, reduceMotion, status, onRetry, onOpenPicker, onDismissSheet, onClose, saveAction, form, creditCardForm, loanForm, investmentForm }: AddAccountProps) {
+export function AddAccountScreen({ groupLabel, groupDisabled, pickerOpen, sheetVisible, onSceneLayout, modeEditor, dayPicker, calendarPicker, currencyChange, currencyNotice, bankModes, paymentMenu, choices, reduceMotion, status, onRetry, cashMessage, onCashRetryRefresh, onCashReturn, onOpenPicker, onDismissSheet, onClose, saveAction, form, creditCardForm, loanForm, investmentForm }: AddAccountProps) {
   const { colors, fontStyle } = useAppTheme();
   return <ScreenScaffold profile="editor" onSceneLayout={onSceneLayout}
     contentAccessibilityHidden={paymentMenu !== null} scrollEnabled={paymentMenu === null}
@@ -33,7 +34,7 @@ export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, onScene
       <AccountSetupSheet sheetVisible={sheetVisible} choices={choices} modeEditor={modeEditor} dayPicker={dayPicker} calendarPicker={calendarPicker} currencyChange={currencyChange} reduceMotion={reduceMotion} status={status} onRetry={onRetry} onDismissSheet={onDismissSheet} />
     </>}>
     <Pressable accessibilityRole="button" accessibilityLabel="Account Group" accessibilityValue={{ text: groupLabel }}
-      accessibilityState={{ expanded: pickerOpen }} onPress={onOpenPicker} style={styles.group}>
+      accessibilityState={{ expanded: pickerOpen, disabled: groupDisabled }} disabled={groupDisabled} onPress={onOpenPicker} style={styles.group}>
       <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }]}>Group</Text>
       <View style={styles.groupValue}>
         <Text style={[styles.groupLabel, typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{groupLabel}</Text>
@@ -50,6 +51,9 @@ export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, onScene
     {loanForm && <LoanFields {...loanForm} />}
     {investmentForm && <InvestmentFields {...investmentForm} />}
     {bankModes && <BankPaymentModes {...bankModes} />}
+    {cashMessage && <Text accessibilityLiveRegion="polite" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>{cashMessage}</Text>}
+    {onCashRetryRefresh && <Button label="Retry account refresh" variant="outline" onPress={onCashRetryRefresh} />}
+    {onCashReturn && <Button label="Return to Account" variant="outline" onPress={onCashReturn} />}
   </ScreenScaffold>;
 }
 

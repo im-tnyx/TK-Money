@@ -9,7 +9,8 @@ import { createCashJournal } from '../../src/data/accounts/cash-journal';
 import { CASH_JOURNAL_MIGRATIONS } from '../../src/data/sqlite/cash-journal-migrations';
 import { createSqliteDatabase, type SqliteDriver, type SqliteValue } from '../../src/data/sqlite/database';
 import type { CashCreateCommand } from '../../src/domain/accounts/cash/create-command';
-import type { CashFormContext } from '../../src/features/accounts/groups/cash/cash-form';
+import { validateCashForm, type CashFormContext } from '../../src/features/accounts/groups/cash/cash-form';
+import { createSyntheticCashIdentityFactory } from '../../src/features/accounts/groups/cash/synthetic-cash-identity';
 
 function driver(path: string): SqliteDriver {
   const db = new DatabaseSync(path);
@@ -237,4 +238,86 @@ test('detached in-flight editor keeps recovery blocked until settlement and cann
     assert.equal(await count(db, 'accounts'), 1);
     assert.equal(await count(db, 'account_create_operations'), 1);
   } finally { resume(); stop(); await root.close(); }
+});
+
+test('synthetic identity factory fixes local date and UTC timestamp at preparation and separates purposes', () => {
+  const now = new Date(2026, 11, 7, 23, 59, 59, 999);
+  const identities = createSyntheticCashIdentityFactory(() => now);
+  const id = identities.editorId();
+  const nonzero = validateCashForm(context);
+  const zero = validateCashForm({ ...context, draft: { ...context.draft!, openingAmount: '0' } });
+  assert.ok(nonzero.ok && zero.ok);
+  const first = identities.prepareIdentity(nonzero.value);
+  const second = identities.prepareIdentity(zero.value);
+  assert.equal(first.effectiveDate, '2026-12-07');
+  assert.equal(first.opening?.recordedAt, now.toISOString());
+  assert.ok(first.opening);
+  assert.equal(new Set([id, first.accountId, first.operationKey, first.opening.eventId,
+    first.opening.entryId, first.opening.operationKey, second.accountId, second.operationKey]).size, 8);
+  assert.equal(second.opening, null);
+  assert.ok(Object.isFrozen(first) && Object.isFrozen(first.opening));
+  assert.throws(() => createSyntheticCashIdentityFactory(() => new Date(NaN)).prepareIdentity(nonzero.value));
+});
+
+test('synthetic editor identity and live draft bind to the journal without duplicate or wrong-group posting', async () => {
+  const db = memory(); const root = createAccountsRoot(() => db, 'journal');
+  const fixed = () => new Date(2026, 11, 7, 12);
+  const identity = createSyntheticCashIdentityFactory(fixed);
+  let live = { ...context, interactionReady: false };
+  try {
+    await root.initialize(); const runtime = ready(root);
+    const editor = runtime.attachEditor(identity.editorId(), {
+      readContext: () => live, prepareIdentity: identity.prepareIdentity,
+    })!;
+    assert.ok(editor);
+    await editor.save(context);
+    assert.equal(editor.getSnapshot()?.status, 'invalid');
+    assert.equal(await count(db, 'accounts'), 0);
+    live = { ...context, group: 'bank' };
+    await editor.save(context);
+    assert.equal(await count(db, 'accounts'), 0);
+    live = { ...context };
+    await editor.save(context);
+    assert.equal(editor.getSnapshot()?.status, 'saved');
+    const committed = recovery(root);
+    assert.equal(committed.status, 'committed');
+    assert.ok(committed.status === 'committed');
+    assert.match(committed.accountId, /^account:synthetic-c1j:/);
+    assert.equal((await root.readCashHistory(committed.accountId))?.balance.minorUnits, 1234);
+    assert.equal(await editor.save(context), false);
+    assert.equal(await root.recoverCash('acknowledge', committed), false);
+    assert.equal(editor.release(), true);
+    assert.equal(await root.recoverCash('acknowledge', committed), true);
+
+    const zero: CashFormContext = { ...context, draft: { ...context.draft!, name: 'Empty synthetic Cash', openingAmount: '0' } };
+    live = { ...zero };
+    const next = ready(root).attachEditor(identity.editorId(), {
+      readContext: () => live, prepareIdentity: identity.prepareIdentity,
+    })!;
+    assert.ok(next);
+    await next.save(zero);
+    assert.equal(next.getSnapshot()?.status, 'saved');
+    assert.ok(next.release());
+    assert.equal(await root.recoverCash('acknowledge', recovery(root)), true);
+    assert.equal(await count(db, 'accounts'), 2);
+    assert.equal(await count(db, 'ledger_events'), 1);
+
+    // Simulate a JS restart with exactly the same test clock and sequence.
+    // Permanent receipts reject a reused identity, even for an identical draft.
+    const reused = createSyntheticCashIdentityFactory(fixed);
+    live = { ...context };
+    const collision = ready(root).attachEditor(reused.editorId(), {
+      readContext: () => live, prepareIdentity: reused.prepareIdentity,
+    })!;
+    assert.ok(collision);
+    await collision.save(context);
+    assert.equal(collision.getSnapshot()?.status, 'retry-required');
+    assert.equal(recovery(root).status, 'unknown');
+    assert.ok(collision.detach());
+    assert.equal(await root.recoverCash('inspect', recovery(root)), true);
+    assert.equal(await count(db, 'accounts'), 2);
+    assert.equal(await count(db, 'ledger_events'), 1);
+    assert.equal(await count(db, 'account_create_operations'), 2);
+    assert.equal(await count(db, 'pending_cash_create'), 0);
+  } finally { await root.close(); }
 });

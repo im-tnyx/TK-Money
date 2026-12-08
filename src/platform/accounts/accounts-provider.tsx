@@ -32,6 +32,6 @@ export function useAccountsRoot() {
   const { root, enableSynthetic } = context;
   const snapshot = useSyncExternalStore(root.subscribe, root.getSnapshot, root.getSnapshot);
   const recoveryBlocked = useSyncExternalStore(root.subscribeRecovery, root.getRecoveryBlocked, root.getRecoveryBlocked);
-  return { snapshot, recoveryBlocked, initialize: root.initialize, readCashHistory: root.readCashHistory,
+  return { snapshot, recoveryBlocked, getRootSnapshot: root.getSnapshot, initialize: root.initialize, readCashHistory: root.readCashHistory,
     recoverCash: root.recoverCash, synthetic: root === syntheticOwner, enableSynthetic };
 }

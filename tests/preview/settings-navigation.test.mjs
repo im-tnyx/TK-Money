@@ -147,7 +147,7 @@ test('Manage Accounts shares the Add Account route and remains a non-persistent 
   assert.match(editor, /requestAccountEditorClose\(closing, \(\) => \{/);
   assert.match(editor, /return scheduleAccountEditorClose\(closing, \{/);
   assert.match(entry, /export function scheduleAccountEditorClose\([\s\S]*?if \(router\.canGoBack\(\)\) router\.back\(\);\s*else router\.replace\('\/\(tabs\)\/account'\);/);
-  assert.match(editor, /saveAction: \{[^}]*disabled: true/);
+  assert.match(editor, /saveAction: \{[^}]*disabled: !cash.canSave/);
   assert.doesNotMatch(hook + entry, /expo-haptics/);
   assert.match(hook, /onAdd: \(\) => \{ entry\.current\.add\(router\); \}/);
   assert.match(hook, /onBack: \(\) => \{ entry\.current\.backFromManage\(router\); \}/);

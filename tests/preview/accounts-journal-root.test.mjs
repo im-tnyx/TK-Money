@@ -22,7 +22,7 @@ test('production stays blocked and synthetic native storage requires explicit de
   assert.match(tab, /onEnableSynthetic: snapshot.status === 'blocked' \? enableSynthetic : undefined/);
   assert.match(screen, /onEnableSynthetic && <Button label="Use synthetic Cash storage"/);
   assert.match(tab, /onRefresh = \(\) => \{ void initialize\(\); \}/);
-  assert.match(editor, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: true/);
+  assert.match(editor, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !cash.canSave/);
 });
 
 test('journal startup inspects before ready; recovery actions never create a new command', () => {
@@ -67,4 +67,29 @@ test('recovery controls subscribe to root admission rather than an unobserved ed
   assert.match(tab, /blocked: recoveryBlocked/);
   assert.doesNotMatch(tab, /\.getEditor\(\)/);
   assert.match(runtime, /getEditor: \(\) => editorSnapshot/);
+});
+
+test('Add Cash Save binds only a current synthetic runtime and locks the submitted route until removal', () => {
+  const hook = read('src/features/accounts/groups/cash/use-synthetic-cash-editor.ts');
+  const editor = read('src/features/accounts/use-add-account.ts');
+  const view = read('src/features/accounts/add-account-screen.tsx');
+  const provider = read('src/platform/accounts/accounts-provider.tsx');
+  assert.match(provider, /getRootSnapshot: root.getSnapshot/);
+  assert.match(hook, /const enabled = __DEV__ && synthetic/);
+  assert.match(hook, /enabled && snapshot.status === 'ready' \? snapshot.runtime : null/);
+  assert.match(hook, /now.runtime !== runtime \|\| now.recovery/);
+  assert.match(hook, /sameCashFormOrigin\(expected.value.origin, current.value.origin\)/);
+  assert.match(hook, /if \(runtime.getEditor\(\)\) return/);
+  assert.match(hook, /runtime.attachEditor\(id, \{ readContext: \(\) => live.current\(\), prepareIdentity: identities.prepareIdentity \}\)/);
+  assert.match(hook, /void b.lease.save\(rendered\)/);
+  assert.match(hook, /if \(b && !b.lease.release\(\)\) b.lease.detach\(\)/);
+  assert.match(hook, /mounted.current = false/);
+  assert.match(hook, /'saved-refresh-failed' && !isRunning\(\)\) void b.lease.retryRefresh\(\)/);
+  assert.doesNotMatch(hook, /retrySave\(|recoverCash\(|acknowledge\(/);
+  assert.match(editor, /latestEdit.current === editRevision/);
+  assert.match(editor, /interactionBlocked = overlayBlocked \|\| cash.locked/);
+  assert.match(editor, /canGoBack: \(\) => !exitToAccount.current && exitRoute.current.navigation.canGoBack\(\)/);
+  assert.match(view, /<Button label="Retry account refresh"/);
+  assert.match(view, /<Button label="Return to Account"/);
+  assert.match(hook, /Synthetic test storage only\. Do not enter real financial data\./);
 });

@@ -17,7 +17,7 @@ test('Account route composes the view and controller; Add editor is outside the 
   assert.match(read('src/features/accounts/account-entry-navigation.ts'), /icon: 'add', accessibilityLabel: 'Add Account'/);
 });
 
-test('Account editor renders safe-area gutters, controlled picker, keyboard viewport and disabled Save', () => {
+test('Account editor renders safe-area gutters, controlled picker, keyboard viewport and gated Save', () => {
   const view = read('src/features/accounts/add-account-screen.tsx');
   const picker = read('src/features/accounts/account-group-picker.tsx');
   const controller = read('src/features/accounts/use-add-account.ts');
@@ -27,9 +27,9 @@ test('Account editor renders safe-area gutters, controlled picker, keyboard view
   assert.match(scaffold, /<EditorViewport scrollEnabled=\{props\.scrollEnabled\}/);
   assert.match(scaffold, /paddingBottom: keyboard\.keyboardInset \?\? insets\.bottom/);
   assert.match(view, /rightAction: saveAction/);
-  assert.match(controller, /icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: true/);
+  assert.match(controller, /icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !cash.canSave/);
   assert.match(controller, /accountEditorInteraction\(sheetRequested, activeMenu !== null, exitRequested\)/);
-  assert.match(controller, /usePreventRemove\(preventRemove, \(\) => \{\s*if \(closing.current\) return;\s*if \(activeMenu\) dismissModeMenu\(\);\s*else dismissSheet\(\);/);
+  assert.match(controller, /usePreventRemove\(preventRemove \|\| \(!exitRequested && cash.locked\), \(\) => \{\s*if \(closing.current \|\| cash.isRunning\(\)\) return;\s*if \(cash.blocksEdits\(\)\) close\(\);\s*else if \(activeMenu\) dismissModeMenu\(\);\s*else dismissSheet\(\);/);
   assert.doesNotMatch(controller, /usePreventRemove\(interactionBlocked|navigation\.dispatch\(data\.action\)|resumedExit/);
   const shell = read('src/shared/ui/bottom-sheet.tsx');
   const policy = read('src/shared/ui/bottom-sheet-policy.ts');
@@ -225,7 +225,7 @@ test('Account disclosure chevrons track only their own active picker or expanded
   assert.match(chevron, /const name = expanded \? 'keyboard_arrow_down' : I18nManager\.isRTL \? 'chevron_left' : 'chevron_right'/);
   assert.match(chevron, /presentation === 'form'[\s\S]*?weight=\{300\} size=\{accountFormTokens\.leading\.iconSize\}/);
   assert.match(read('src/shared/ui/material-glyph.tsx'), /<Svg accessible=\{false\} width=\{size\} height=\{size\}/);
-  assert.match(view, /accessibilityState=\{\{ expanded: pickerOpen \}\}/);
+  assert.match(view, /accessibilityState=\{\{ expanded: pickerOpen, disabled: groupDisabled \}\}/);
   assert.match(view, /<AccountDisclosureChevron expanded=\{pickerOpen\} \/>/);
   assert.match(controller, /pickerOpen: current\.pickerOpen && sheetVisible/);
   assert.match(controller, /expanded: activeCardDayPicker\?\.field === field/);
@@ -297,15 +297,15 @@ test('toolbar Close and sheet dismissal use separate actions even before the ini
   assert.match(view, /onDismissSheet=\{onDismissSheet\}/);
   assert.match(picker, /onDismiss=\{onDismissSheet\}/);
   assert.match(controller, /onDismissSheet: dismissSheet,\s*onClose: close/);
-  assert.match(controller, /function close\(\) \{\s*if \(!navigation.isFocused\(\)\) return;\s*requestAccountEditorClose\(closing, \(\) =>/);
+  assert.match(controller, /function close\(\) \{\s*if \(!navigation.isFocused\(\) \|\| closing.current \|\| cash.isRunning\(\)\) return;\s*exitToAccount.current = cash.blocksEdits\(\);\s*requestAccountEditorClose\(closing, \(\) =>/);
   assert.match(controller, /useEffect\(\(\) => \{\s*if \(!exitRequested\) return;\s*return scheduleAccountEditorClose\(closing, \{/);
   assert.match(controller, /back: \(\) => exitRoute.current.navigation.goBack\(\)/);
   assert.match(controller, /requestAnimationFrame, cancelAnimationFrame, \(\) => setExitRequested\(false\)\);\s*\}, \[exitRequested\]\)/);
-  assert.match(controller, /onOpenPicker: \(\) => \{ if \(!closing.current && !interactionBlocked\)/);
+  assert.match(controller, /onOpenPicker: \(\) => \{ if \(!closing.current && !interactionBlocked && !cash.blocksEdits\(\)\)/);
   assert.match(controller, /const sheetVisible = sceneReady && sheetRequested && !exitRequested/);
   assert.match(controller, /paymentMenu: !exitRequested && activeMenu && menuItem/);
   assert.match(controller, /function dismissSheet\(\) \{\s*if \(closing.current\) return;/);
-  assert.match(controller, /function dispatch\(action: AccountSetupAction\) \{\s*if \(closing.current\) return;/);
+  assert.match(controller, /function dispatch\(action: AccountSetupAction\) \{\s*if \(closing.current \|\| cash.blocksEdits\(\)\) return;/);
   assert.match(navigation, /if \(closing.current\) return false;\s*closing.current = true;\s*try \{\s*prepare\(\);/);
   assert.match(navigation, /if \(router.canGoBack\(\)\) router.back\(\);\s*else router.replace\('\/\(tabs\)\/account'\);/);
   assert.match(navigation, /interactionBlocked: exitRequested \|\| overlayRequested,\s*preventRemove: !exitRequested && overlayRequested/);
