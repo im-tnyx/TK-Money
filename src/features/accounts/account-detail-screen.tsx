@@ -6,12 +6,14 @@ import { Button } from '../../shared/ui/button';
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
 import { BankModeEditor, BankModeFooter, BankPaymentModeAddButton, SavedBankPaymentModes } from './bank-payment-modes';
 import { Card } from '../../shared/ui/card';
+import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
 import { SelectionRow } from '../../shared/ui/selection-row';
 import type { useAccountDetail } from './use-account-detail';
 
 export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddPaymentMode, modeEditor, reduceMotion, onOpenPaymentModes, onAddPaymentMode, onDismissPaymentSheet, message, onRetry, onBack }: ReturnType<typeof useAccountDetail>) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
+  const paymentModesExpanded = paymentSheet === 'list';
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
   const heading = [typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }];
@@ -48,8 +50,10 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
     </Card>
     {paymentModes !== null && <View style={styles.paymentHeader}>
       <Pressable accessibilityRole="button" accessibilityLabel="Linked Payment Modes"
-        accessibilityState={{ expanded: paymentSheet === 'list' }} onPress={onOpenPaymentModes} style={styles.paymentHeading}>
-        <Text style={heading}>Linked Payment Modes</Text>
+        accessibilityState={{ expanded: paymentModesExpanded }} onPress={onOpenPaymentModes} style={styles.paymentHeading}>
+        <Text style={[heading, styles.paymentHeadingLabel]}>Linked Payment Modes</Text>
+        <MaterialSymbol name={paymentModesExpanded ? 'arrow_drop_down' : 'arrow_right'}
+          size={accountFormTokens.leading.iconSize} color={colors.textPrimary} />
       </Pressable>
       <BankPaymentModeAddButton canAdd={canAddPaymentMode} onAdd={onAddPaymentMode} />
     </View>}
@@ -83,7 +87,8 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
 
 const styles = StyleSheet.create({
   paymentHeader: { flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
-  paymentHeading: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, justifyContent: 'center' },
+  paymentHeading: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center' },
+  paymentHeadingLabel: { flexShrink: 1 },
   summary: { padding: spacing.lg, gap: spacing.sm },
   columns: { flexDirection: 'row', gap: spacing.sm },
   dateGroup: { flex: 2, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: transactionHistoryTokens.header.gap },

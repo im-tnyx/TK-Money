@@ -503,10 +503,11 @@ test('icon policy preserves weight-200 payment modes and weight-300 account fiel
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const tabs = read('src/shared/ui/bottom-navigation.tsx');
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
-  // Only the owner-approved saved-detail edit_line may use weight 400.
-  const approvedEditLine = icons.match(/  edit_line: \{\n    weight: 400, viewBox: '0 -960 960 960',\n    d: '[^']+',\n  \},\n/);
-  assert.ok(approvedEditLine);
-  assert.doesNotMatch(icons.replace(approvedEditLine[0], ''), /weight: 400/);
+  // Only owner-approved saved-detail glyphs may use weight 400.
+  const approvedGlyphs = icons.match(/  (?:edit_line|arrow_right|arrow_drop_down): \{\n    weight: 400, viewBox: '0 -960 960 960',\n    d: '[^']+',\n  \},\n/g) ?? [];
+  assert.equal(approvedGlyphs.length, 3);
+  assert.deepEqual(approvedGlyphs.map(block => block.trim().split(':')[0]).sort(), ['arrow_drop_down', 'arrow_right', 'edit_line']);
+  assert.doesNotMatch(approvedGlyphs.reduce((source, block) => source.replace(block, ''), icons), /weight: 400/);
   assert.match(more, /name="account_balance_wallet" weight=\{200\}/);
   assert.match(tabs, /weight=\{focused \? 300 : 200\}/);
   for (const name of ['qr_code_2', 'credit_card', 'public', 'checkbook', 'check', 'radio_button_checked', 'radio_button_unchecked']) {
@@ -522,10 +523,11 @@ test('bottom sheet radios use real medium variants without changing default paym
   assert.match(icons, /const mediumRadioSymbols = \{[\s\S]*?radio_button_checked: \{ weight: 300[\s\S]*?radio_button_unchecked: \{ weight: 300/);
   assert.match(icons, /const mediumSymbols = \{ \.\.\.mediumChevronSymbols, \.\.\.mediumRadioSymbols, \.\.\.mediumCheckSymbols \}/);
   assert.match(control, /name=\{selected \? 'radio_button_checked' : 'radio_button_unchecked'\} weight=\{300\} size=\{iconTokens\.sheetRadio\}/);
-  // Only the owner-approved saved-detail edit_line may use weight 400.
-  const approvedEditLine = icons.match(/  edit_line: \{\n    weight: 400, viewBox: '0 -960 960 960',\n    d: '[^']+',\n  \},\n/);
-  assert.ok(approvedEditLine);
-  assert.doesNotMatch(icons.replace(approvedEditLine[0], ''), /weight: 400/);
+  // Only owner-approved saved-detail glyphs may use weight 400.
+  const approvedGlyphs = icons.match(/  (?:edit_line|arrow_right|arrow_drop_down): \{\n    weight: 400, viewBox: '0 -960 960 960',\n    d: '[^']+',\n  \},\n/g) ?? [];
+  assert.equal(approvedGlyphs.length, 3);
+  assert.deepEqual(approvedGlyphs.map(block => block.trim().split(':')[0]).sort(), ['arrow_drop_down', 'arrow_right', 'edit_line']);
+  assert.doesNotMatch(approvedGlyphs.reduce((source, block) => source.replace(block, ''), icons), /weight: 400/);
 });
 
 test('linked rows, group typography, credit card icons and investment date share compact form metrics', () => {

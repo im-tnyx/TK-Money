@@ -169,3 +169,23 @@ test('shared account detail omits the history heading for all groups without dro
   assert.match(detail, /row.runningBalance/);
   assert.match(detail, /model \? 'No transactions' : 'History unavailable'/);
 });
+
+test('linked payment mode disclosure uses plain official 20dp arrows driven by the actual list sheet', () => {
+  const detail = read('src/features/accounts/account-detail-screen.tsx');
+  const hook = read('src/features/accounts/use-account-detail.ts');
+  const icons = read('src/shared/ui/material-symbol.tsx');
+  const tokens = read('src/shared/theme/tokens/components/account-form.ts');
+  const trigger = detail.slice(detail.indexOf('<Pressable accessibilityRole="button" accessibilityLabel="Linked Payment Modes"'), detail.indexOf('<BankPaymentModeAddButton canAdd='));
+  assert.match(detail, /const paymentModesExpanded = paymentSheet === 'list';/);
+  assert.match(trigger, /accessibilityState=\{\{ expanded: paymentModesExpanded \}\} onPress=\{onOpenPaymentModes\}/);
+  assert.match(trigger, />Linked Payment Modes<\/Text>\s*<MaterialSymbol name=\{paymentModesExpanded \? 'arrow_drop_down' : 'arrow_right'\}\s*size=\{accountFormTokens.leading.iconSize\} color=\{colors.textPrimary\} \/>/);
+  assert.doesNotMatch(trigger, /<Button|<View|border|background|radius|iconOnly/);
+  assert.match(detail, /paymentHeading: \{ flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center' \}/);
+  assert.match(detail, /paymentHeadingLabel: \{ flexShrink: 1 \}/);
+  assert.match(tokens, /leading: \{ iconSize: size.dp20/);
+  assert.match(icons, /arrow_right: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M384-288v-384l192 192-192 192Z'/);
+  assert.match(icons, /arrow_drop_down: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M480-384 288-576h384L480-384Z'/);
+  assert.match(hook, /onOpenPaymentModes: \(\) => openPaymentSheet\('list'\)/);
+  assert.match(hook, /function closePaymentSheet\(\) \{ Keyboard.dismiss\(\); setRequestedSheet\(null\); \}/);
+  assert.match(detail, /onDismiss=\{onDismissPaymentSheet\}/);
+});
