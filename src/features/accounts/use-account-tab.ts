@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useNavigation } from 'expo-router';
-import { Animated, Easing } from 'react-native';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useFocusEffect, useNavigation } from 'expo-router';
+import { Animated, Easing, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
-import { accountListTokens } from '../../shared/theme/tokens';
+import { accountListTokens, spacing } from '../../shared/theme/tokens';
 import type { Money } from '../../domain/money/money';
 import { useAccountsRoot } from '../../platform/accounts/accounts-provider';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
@@ -14,6 +14,9 @@ import type { CashListSnapshot } from './groups/cash/cash-list-controller';
 
 const subscribeUnavailable = () => () => {};
 const unavailableSnapshot = (): CashListSnapshot | null => null;
+
+// UI visibility only: a fast local read must not hide an admitted pull before it paints.
+const MIN_PULL_PRESENTATION_MS = 300;
 
 /** One in-flow indicator owns its own clearance. On exit, fade before
  * releasing height, so the content can never rise over a painted spinner. */
@@ -63,8 +66,20 @@ export function useAccountTab() {
   const list = snapshot.status === 'ready' ? snapshot.runtime.list : null;
   const current = useSyncExternalStore<CashListSnapshot | null>(list?.subscribe ?? subscribeUnavailable, list?.getSnapshot ?? unavailableSnapshot, list?.getSnapshot ?? unavailableSnapshot);
   const [showSample, setShowSample] = useState(false);
-  // Only a user-initiated pull owns the visible indicator and its clearance.
+  // Native overscroll previews the same indicator; only an admitted pull reads storage.
   const [pullingList, setPullingList] = useState<typeof list>(null);
+  const [pullPreviewList, setPullPreviewList] = useState<typeof list>(null);
+  const dragging = useRef(false);
+  type PullPresentation = { list: NonNullable<typeof list>; startedAt: number; timer?: ReturnType<typeof setTimeout> };
+  const activePull = useRef<PullPresentation | null>(null);
+  useFocusEffect(useCallback(() => () => {
+    dragging.current = false;
+    const active = activePull.current;
+    activePull.current = null;
+    if (active?.timer !== undefined) clearTimeout(active.timer);
+    setPullPreviewList(null);
+    setPullingList(null);
+  }, [list]));
   const canPreview = __DEV__ && snapshot.status === 'blocked';
   const preview = canPreview && showSample;
   const model = current?.read.model;
@@ -79,13 +94,26 @@ export function useAccountTab() {
     if (!list || !navigation.isFocused() || now.status !== 'ready' || now.recovery || now.runtime.list !== list) return;
     const live = list.getSnapshot();
     if (live.busy || (fromPull ? live.read.status !== 'ready' && live.read.status !== 'empty' : live.read.status !== 'error')) return;
+    if (fromPull && activePull.current?.list === list) return;
     const request = list.refresh();
-    if (fromPull) {
-      setPullingList(list);
-      tap();
-    }
+    if (!fromPull) { void request.catch(() => {}); return; }
+    const previous = activePull.current;
+    if (previous?.timer !== undefined) clearTimeout(previous.timer);
+    const presentation: PullPresentation = { list, startedAt: Date.now() };
+    activePull.current = presentation;
+    setPullingList(list);
+    tap();
     void request.catch(() => {}).finally(() => {
-      if (fromPull) setPullingList(active => active === list ? null : active);
+      if (activePull.current !== presentation) return;
+      const finish = () => {
+        if (activePull.current !== presentation) return;
+        activePull.current = null;
+        setPullingList(active => active === list ? null : active);
+      };
+      const remaining = Math.max(0, MIN_PULL_PRESENTATION_MS - (Date.now() - presentation.startedAt));
+      // The read has already settled. Only the visible indicator is held.
+      if (remaining > 0) presentation.timer = setTimeout(finish, remaining);
+      else finish();
     });
   }
   if (snapshot.status === 'idle' || snapshot.status === 'error') {
@@ -130,8 +158,21 @@ export function useAccountTab() {
   if (syntheticWarning && message !== null) message = syntheticWarning + ' ' + message;
   const footerNotice = message === null ? syntheticWarning : null;
   const refreshing = !!onPullRefresh && pullingList === list;
-  const refreshIndicator = useRefreshIndicator(refreshing);
-  return { onAdd, overview, message, footerNotice, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, refreshIndicator, recovery, onEnableSynthetic: snapshot.status === 'blocked' ? enableSynthetic : undefined, onOpenAccount: (accountId: string) => {
+  const refreshIndicator = useRefreshIndicator(refreshing || (!!onPullRefresh && pullPreviewList === list));
+  const onScrollBeginDrag = () => {
+    dragging.current = true;
+    setPullPreviewList(null);
+  };
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (!dragging.current) return;
+    const previewPull = !!onPullRefresh && navigation.isFocused() && event.nativeEvent.contentOffset.y < -spacing.sm;
+    setPullPreviewList(previewPull ? list : null);
+  };
+  const onScrollEndDrag = () => {
+    dragging.current = false;
+    setPullPreviewList(null);
+  };
+  return { onAdd, overview, message, footerNotice, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, refreshIndicator, onScroll, onScrollBeginDrag, onScrollEndDrag, recovery, onEnableSynthetic: snapshot.status === 'blocked' ? enableSynthetic : undefined, onOpenAccount: (accountId: string) => {
     if (overview?.groups.some(group => group.rows.some(row => row.id === accountId))) onOpenAccount({ accountId, source: preview ? 'sample' : 'saved' });
   }, onTogglePreview: canPreview ? () => setShowSample(value => !value) : undefined };
 }

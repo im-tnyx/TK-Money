@@ -96,16 +96,17 @@ test('accepted user pull uses one preference-controlled haptic and an in-flow in
   const tokens = read('src/shared/theme/tokens/components/account-list.ts');
   assert.match(hook, /const \{ tap \} = useHapticFeedback\(\)/);
   assert.match(hook, /const \[pullingList, setPullingList\] = useState<typeof list>\(null\)/);
-  assert.match(hook, /const request = list.refresh\(\);\s*if \(fromPull\) \{\s*setPullingList\(list\);\s*tap\(\);\s*\}\s*void request.catch\(\(\) => \{\}\).finally\(\(\) => \{\s*if \(fromPull\) setPullingList\(active => active === list \? null : active\);/);
+  assert.match(hook, /if \(fromPull && activePull.current\?\.list === list\) return;\s*const request = list.refresh\(\);\s*if \(!fromPull\) \{ void request.catch\(\(\) => \{\}\); return; \}/);
+  assert.match(hook, /activePull.current = presentation;\s*setPullingList\(list\);\s*tap\(\);\s*void request.catch\(\(\) => \{\}\).finally\(\(\) => \{/);
   assert.equal((hook.match(/\btap\(\)/g) ?? []).length, 1);
   assert.match(screen, /alwaysBounceVertical: !!onPullRefresh/);
   assert.match(screen, /tintColor="transparent" colors=\{\['transparent'\]\} progressBackgroundColor="transparent"/);
   assert.equal((screen.match(/<ActivityIndicator\b/g) ?? []).length, 1);
   assert.match(screen, /<Animated.View pointerEvents="none"[\s\S]*?style=\{\[styles.refreshRow, \{ height: refreshIndicator.height \}\]\}>[\s\S]*?<Animated.View style=\{\{ opacity: refreshIndicator.opacity \}\}>[\s\S]*?<ActivityIndicator size="small" color=\{colors.accent\}[\s\S]*?<\/Animated.View>\}\s*<\/Animated.View>\s*<View style=\{styles.content\}>/);
   assert.match(screen, /refreshRow: \{ overflow: 'hidden', alignItems: 'center', justifyContent: 'center' \}/);
-  assert.match(hook, /const refreshIndicator = useRefreshIndicator\(refreshing\)/);
+  assert.match(hook, /const refreshIndicator = useRefreshIndicator\(refreshing \|\| \(!!onPullRefresh && pullPreviewList === list\)\)/);
   assert.match(tokens, /refreshClearance: size.dp56/);
-  assert.doesNotMatch(hook, /setTimeout\(|Vibration\.vibrate\(|Haptics\./);
+  assert.doesNotMatch(hook, /Vibration\.vibrate\(|Haptics\./);
 });
 
 test('refresh spinner fades completely before its reserved row collapses; no artificial read delay', () => {
@@ -139,4 +140,22 @@ test('healthy Account begins with the summary and retains the synthetic warning 
   assert.match(hook, /catch \{ overview = null; message = 'Account totals could not be verified\.'; \}/);
   assert.match(hook, /message = 'Loading accounts\.\.\.'/);
   assert.match(screen, /<Button label="Check recovery"/);
+});
+
+test('native pull previews the same visible indicator before a read; fast settlement holds only presentation', () => {
+  const hook = read('src/features/accounts/use-account-tab.ts');
+  const screen = read('src/features/accounts/account-screen.tsx');
+  assert.match(hook, /const MIN_PULL_PRESENTATION_MS = 300;/);
+  assert.match(screen, /onScroll, onScrollBeginDrag, onScrollEndDrag, scrollEventThrottle: 16/);
+  assert.match(hook, /const onScrollBeginDrag = \(\) => \{\s*dragging.current = true;\s*setPullPreviewList\(null\);/);
+  const preview = hook.slice(hook.indexOf('const onScroll ='), hook.indexOf('const onScrollEndDrag ='));
+  assert.match(preview, /if \(!dragging.current\) return;/);
+  assert.match(preview, /!!onPullRefresh && navigation.isFocused\(\) && event.nativeEvent.contentOffset.y < -spacing.sm/);
+  assert.match(preview, /setPullPreviewList\(previewPull \? list : null\)/);
+  assert.doesNotMatch(preview, /list.refresh\(|tap\(|setTimeout\(/);
+  assert.match(hook, /const onScrollEndDrag = \(\) => \{\s*dragging.current = false;\s*setPullPreviewList\(null\);/);
+  assert.match(hook, /useFocusEffect\(useCallback\(\(\) => \(\) => \{\s*dragging.current = false;\s*const active = activePull.current;\s*activePull.current = null;\s*if \(active\?\.timer !== undefined\) clearTimeout\(active.timer\);\s*setPullPreviewList\(null\);\s*setPullingList\(null\);\s*\}, \[list\]\)\)/);
+  const refresh = hook.slice(hook.indexOf('function refreshList('), hook.indexOf("  if (snapshot.status === 'idle'"));
+  assert.match(refresh, /const request = list.refresh\(\);[\s\S]*?void request.catch\(\(\) => \{\}\).finally\(\(\) => \{\s*if \(activePull.current !== presentation\) return;[\s\S]*?const finish = \(\) => \{\s*if \(activePull.current !== presentation\) return;\s*activePull.current = null;\s*setPullingList\(active => active === list \? null : active\);[\s\S]*?const remaining = Math.max\(0, MIN_PULL_PRESENTATION_MS - \(Date.now\(\) - presentation.startedAt\)\);[\s\S]*?if \(remaining > 0\) presentation.timer = setTimeout\(finish, remaining\);\s*else finish\(\);/);
+  assert.equal((hook.match(/\bsetTimeout\(/g) ?? []).length, 1);
 });

@@ -10,7 +10,7 @@ import { accountAddAction } from './account-entry-navigation';
 import type { AccountAmount, BalanceTone } from './account-overview';
 import type { useAccountTab } from './use-account-tab';
 
-export function AccountScreen({ onAdd, overview, message, footerNotice, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, refreshIndicator, recovery, onEnableSynthetic, onTogglePreview, onOpenAccount }: ReturnType<typeof useAccountTab>) {
+export function AccountScreen({ onAdd, overview, message, footerNotice, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, refreshIndicator, onScroll, onScrollBeginDrag, onScrollEndDrag, recovery, onEnableSynthetic, onTogglePreview, onOpenAccount }: ReturnType<typeof useAccountTab>) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
@@ -35,6 +35,7 @@ export function AccountScreen({ onAdd, overview, message, footerNotice, preview,
   return <ScreenScaffold profile="tab" toolbar={{ title: 'Account', rightAction: accountAddAction(onAdd) }}
     scroll={{
       alwaysBounceVertical: !!onPullRefresh,
+      onScroll, onScrollBeginDrag, onScrollEndDrag, scrollEventThrottle: 16,
       // Native gesture/inset handling only; the visible indicator is in flow.
       refreshControl: onPullRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onPullRefresh}
         tintColor="transparent" colors={['transparent']} progressBackgroundColor="transparent" /> : undefined,

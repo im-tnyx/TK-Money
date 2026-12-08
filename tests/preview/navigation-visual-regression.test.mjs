@@ -23,7 +23,7 @@ test('every primary tab uses the shared scaffold instead of navigator or feature
 
 test('static tabs keep a real full-width themed backdrop and one safe-area owner for each surface', () => {
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
-  assert.match(scaffold, /type TabProfile = \{ profile: 'tab'; scroll\?: Pick<ScrollViewProps, 'refreshControl' \| 'alwaysBounceVertical'> \}/);
+  assert.match(scaffold, /type TabProfile = \{ profile: 'tab'; scroll\?: Pick<ScrollViewProps, 'refreshControl' \| 'alwaysBounceVertical' \| 'onScroll' \| 'onScrollBeginDrag' \| 'onScrollEndDrag' \| 'scrollEventThrottle'> \}/);
   assert.match(scaffold, /props\.profile === 'tab' \? \(\s*<View style=\{\[styles\.tabContent, \{ paddingTop: topBar\.height \+ insets\.top,\s*paddingBottom: glass \? bottomNavigation\.height \+ insets\.bottom : 0 \}\]\}>/);
   assert.match(scaffold, /tabContent: \{ flex: 1, paddingHorizontal: layout\.screenHorizontalPadding \}/);
   assert.match(scaffold, /<ScrollBackdrop ref=\{backdropRef\} style=\{styles\.screen\}>[\s\S]*?<View pointerEvents="none" style=\{\[StyleSheet\.absoluteFill, \{ backgroundColor: colors\.canvas \}\]\} \/>/);

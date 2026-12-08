@@ -27,7 +27,7 @@ type EditorProfile = {
   keyboardEnabled: boolean;
   reduceMotion: boolean;
 };
-type TabProfile = { profile: 'tab'; scroll?: Pick<ScrollViewProps, 'refreshControl' | 'alwaysBounceVertical'> };
+type TabProfile = { profile: 'tab'; scroll?: Pick<ScrollViewProps, 'refreshControl' | 'alwaysBounceVertical' | 'onScroll' | 'onScrollBeginDrag' | 'onScrollEndDrag' | 'scrollEventThrottle'> };
 type DetailProfile = { profile: 'detail' };
 export type ScreenScaffoldProps = PropsWithChildren<{
   toolbar: ComponentProps<typeof TopBar>;

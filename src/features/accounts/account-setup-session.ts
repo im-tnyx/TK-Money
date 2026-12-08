@@ -143,6 +143,8 @@ function matchesMoneyOrigin(session: AccountSetupSession, group: AccountGroup, o
 
 export function updateAccountSetup(session: AccountSetupSession, action: AccountSetupAction, preferences: CurrencyPreferences | null): AccountSetupSession {
   const current = preferences ? reconcileAccountSetup(session, preferences) : session;
+  // Every group-specific name branch shares the same draft admission.
+  if (action.type === 'name' && !isAccountNameDraft(action.value)) return current;
   const menu = current.modeMenu;
   if (menu) {
     if (action.type === 'mode.menu.close' && action.key === menu.key) return { ...current, modeMenu: null };
@@ -314,7 +316,7 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
   let next = draft;
   switch (action.type) {
     case 'name':
-      if (isAccountNameDraft(action.value) && draft.name !== action.value) next = { ...draft, name: action.value };
+      if (draft.name !== action.value) next = { ...draft, name: action.value };
       break;
     case 'amount':
       if (matchesMoneyOrigin(current, action.group, action) && draft.openingAmount !== action.value) next = { ...draft, openingAmount: action.value };
