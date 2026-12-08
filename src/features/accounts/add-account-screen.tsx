@@ -15,15 +15,15 @@ import type { useAddAccount } from './use-add-account';
 type AddAccountProps = ReturnType<typeof useAddAccount>;
 type AccountForm = NonNullable<AddAccountProps['form']>;
 
-function AccountFields({ name, openingAmount, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onAmount }: AccountForm) {
+function AccountFields({ name, openingAmount, currencySymbol, currencyCode, moneyInputKey, currencyChoices, allowNegativeOpening, disabled, onName, onAmount }: AccountForm) {
   return <>
     <AccountNameField label="Name" value={name} disabled={disabled} onChange={onName} />
     <AccountMoneyField label="Opening Amount" value={openingAmount} disabled={disabled} onChange={onAmount}
-      currencySymbol={currencySymbol} currencyCode={currencyCode} moneyInputKey={moneyInputKey} currencyChoices={currencyChoices} />
+      currencySymbol={currencySymbol} currencyCode={currencyCode} moneyInputKey={moneyInputKey} currencyChoices={currencyChoices} allowNegative={allowNegativeOpening} />
   </>;
 }
 
-export function AddAccountScreen({ groupLabel, groupDisabled, pickerOpen, sheetVisible, onSceneLayout, modeEditor, dayPicker, calendarPicker, currencyChange, currencyNotice, bankModes, paymentMenu, choices, reduceMotion, status, onRetry, cashMessage, onCashRetryRefresh, onOpenPicker, onDismissSheet, onClose, saveAction, form, creditCardForm, loanForm, investmentForm }: AddAccountProps) {
+export function AddAccountScreen({ groupLabel, groupDisabled, pickerOpen, sheetVisible, onSceneLayout, modeEditor, dayPicker, calendarPicker, currencyChange, currencyNotice, bankModes, paymentMenu, choices, reduceMotion, status, onRetry, cashMessage, amountError, onCashRetryRefresh, onOpenPicker, onDismissSheet, onClose, saveAction, form, creditCardForm, loanForm, investmentForm }: AddAccountProps) {
   const { colors, fontStyle } = useAppTheme();
   return <ScreenScaffold profile="editor" onSceneLayout={onSceneLayout}
     contentAccessibilityHidden={paymentMenu !== null} scrollEnabled={paymentMenu === null}
@@ -51,6 +51,7 @@ export function AddAccountScreen({ groupLabel, groupDisabled, pickerOpen, sheetV
     {loanForm && <LoanFields {...loanForm} />}
     {investmentForm && <InvestmentFields {...investmentForm} />}
     {bankModes && <BankPaymentModes {...bankModes} />}
+    {amountError && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[typographyTokens.caption, fontStyle('400'), { color: colors.destructive }]}>{amountError}</Text>}
     {cashMessage && <Text accessibilityLiveRegion="polite" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>{cashMessage}</Text>}
     {onCashRetryRefresh && <Button label="Retry account refresh" variant="outline" onPress={onCashRetryRefresh} />}
   </ScreenScaffold>;

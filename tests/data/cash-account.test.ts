@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { prepareCashCreate, type CashCreateCommand } from '../../src/domain/accounts/cash/create-command';
 import { createCashRepository } from '../../src/data/accounts/cash-repository';
-import { createSqliteDatabase, type SqliteDriver, type SqliteValue } from '../../src/data/sqlite/database';
+import { createSqliteDatabase, SqliteFoundationError, type SqliteDriver, type SqliteValue } from '../../src/data/sqlite/database';
 
 function driver(path: string): SqliteDriver {
   const db = new DatabaseSync(path);
@@ -79,11 +79,27 @@ test('each injected write failure rolls back account, opening and replay record'
   }
 });
 
+/** Fixture for a previously committed opening, not a new policy-admitted write. */
+async function insertLegacyOpening(db: ReturnType<typeof createSqliteDatabase>, input: CashCreateCommand) {
+  const plan = prepareCashCreate(input);
+  const { account, opening } = plan;
+  assert.ok(opening);
+  await db.write(async s => {
+    await s.run('INSERT INTO accounts(id,name,type,currency,status) VALUES (?,?,?,?,?)', [account.id, account.name, account.type, account.currency, account.status]);
+    await s.run('INSERT INTO ledger_events(id,kind,effective_date,recorded_at,operation_key) VALUES (?,?,?,?,?)',
+      [opening.eventId, 'opening', opening.effectiveDate, opening.recordedAt, opening.operationKey]);
+    await s.run('INSERT INTO ledger_entries(id,event_id,account_id,currency,minor_units) VALUES (?,?,?,?,?)',
+      [opening.entryId, opening.eventId, account.id, account.currency, plan.amount.minorUnits]);
+    await s.run('INSERT INTO account_create_operations(operation_key,payload_version,canonical_payload,result_account_id) VALUES (?,?,?,?)',
+      [plan.operationKey, 1, plan.canonicalPayload, account.id]);
+  });
+}
+
 test('reject identity collisions and aggregate overflow without partial records', async () => {
   const db = createSqliteDatabase(async () => driver(':memory:'));
   const repo = createCashRepository(db);
   try {
-    await repo.create(command('1', '90071992547409.91'));
+    await insertLegacyOpening(db, command('1', '90071992547409.91'));
     await assert.rejects(repo.create(command('2', '0.01')));
     await assert.rejects(repo.create({ ...command('2', '0'), accountId: 'account-1' }));
     assert.deepEqual(await counts(db), [1, 1, 1, 1]);
@@ -156,8 +172,8 @@ test('new Cash admission rejects overlength names but existing receipts still re
   const max = 'n'.repeat(30);
   const legacy = { ...command('legacy', '0'), name: max + 'x' };
   try {
-    await assert.rejects(repo.create(legacy), /maximum 30/);
-    await assert.rejects(repo.create({ ...legacy, name: max + ' ' }), /maximum 30/);
+    await assert.rejects(repo.create(legacy), { name: 'SqliteFoundationError', code: 'transaction' });
+    await assert.rejects(repo.create({ ...legacy, name: max + ' ' }), { name: 'SqliteFoundationError', code: 'transaction' });
     assert.deepEqual(await counts(db), [0, 0, 0, 0]);
     await repo.create({ ...command('new', '0'), name: max });
     // Emulate a historical receipt/account written before the new admission rule.
@@ -169,5 +185,25 @@ test('new Cash admission rejects overlength names but existing receipts still re
     assert.deepEqual(await repo.create(legacy), { status: 'replayed', accountId: legacy.accountId });
     assert.equal((await repo.list()).find(row => row.account.id === legacy.accountId)?.account.name, legacy.name);
     assert.deepEqual(await counts(db), [2, 0, 0, 2]);
+  } finally { await db.close(); }
+});
+
+test('new Cash writes enforce amount cap; exact legacy over-limit receipts still replay', async () => {
+  const db = createSqliteDatabase(async () => driver(':memory:'));
+  const repo = createCashRepository(db);
+  const legacy = command('legacy', '10000000.00');
+  try {
+    for (const input of [legacy, command('raw', '00000000.01'), command('excess', '9999999.999')]) {
+      await assert.rejects(repo.create(input));
+      assert.deepEqual(await counts(db), [0, 0, 0, 0]);
+    }
+    await assert.rejects(repo.create(legacy), error => error instanceof SqliteFoundationError && error.code === 'transaction');
+    const max = command('max', '9999999.99');
+    assert.equal((await repo.create(max)).status, 'created');
+    await insertLegacyOpening(db, legacy);
+    assert.deepEqual(await repo.create(legacy), { status: 'replayed', accountId: legacy.accountId });
+    assert.equal((await repo.create({ ...legacy, openingAmount: '10000000.01' })).status, 'conflict');
+    assert.deepEqual((await repo.list()).map(row => row.balance.minorUnits).sort((a, b) => a - b), [999999999, 1000000000]);
+    assert.deepEqual(await counts(db), [2, 2, 2, 2]);
   } finally { await db.close(); }
 });

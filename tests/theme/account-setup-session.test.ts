@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultCurrencyPreferences, type CurrencyPreferences } from '../../src/shared/currency/currency-preference';
 import { accountEditorInteraction } from '../../src/features/accounts/account-entry-navigation';
-import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup } from '../../src/features/accounts/account-setup-session';
+import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction } from '../../src/features/accounts/account-setup-session';
 
 const prefs: CurrencyPreferences = { ...defaultCurrencyPreferences(), subCodes: ['USD', 'EUR'] };
 
@@ -235,5 +235,62 @@ test('all six account drafts share the 30-character name admission', () => {
     }
     state = updateAccountSetup(state, { type: 'name', group, value: '' }, prefs);
     assert.equal(state.drafts[group]?.name, '');
+  }
+});
+
+test('basic opening draft admits signed Bank only, rejects whole invalid paste and clears field error on correction or currency reset', () => {
+  for (const group of ['cash', 'bank', 'wallet'] as const) {
+    let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group }, prefs);
+    const origin = { type: 'amount' as const, group, currency: 'INR' as const, moneyRevision: 0, formRevision: state.formRevision };
+    const valid = group === 'bank' ? '-9999999.99' : '9999999.99';
+    state = updateAccountSetup(state, { ...origin, value: valid }, prefs);
+    assert.equal(state.drafts[group]?.openingAmount, valid);
+    for (const value of ['10000000.00', '1.234', '1e3', '0,000', '00000000', '9'.repeat(100)]) {
+      state = updateAccountSetup(state, { ...origin, value }, prefs);
+      assert.equal(state.drafts[group]?.openingAmount, valid);
+      assert.deepEqual(state.moneyInputErrors[group], ['openingAmount']);
+    }
+    if (group !== 'bank') {
+      state = updateAccountSetup(state, { ...origin, value: '-1' }, prefs);
+      assert.deepEqual(state.moneyInputErrors[group], ['openingAmount']);
+    }
+    assert.equal(updateAccountSetup(state, { ...origin, formRevision: -1, value: '1' }, prefs), state);
+    state = updateAccountSetup(state, { ...origin, value: '12.34' }, prefs);
+    assert.equal(state.drafts[group]?.openingAmount, '12.34');
+    assert.equal(state.moneyInputErrors[group]?.length, 0);
+    state = updateAccountSetup(state, { ...origin, value: '10000000' }, prefs);
+    const changed = updateAccountSetup(state, { ...origin, type: 'currency', value: 'USD' }, prefs);
+    assert.ok(changed.currencyChange);
+    state = updateAccountSetup(changed, { type: 'currency.confirm', key: changed.currencyChange.key }, prefs);
+    assert.equal(state.drafts[group]?.openingAmount, '');
+    assert.equal(state.moneyInputErrors[group], undefined);
+  }
+});
+
+test('every special-group monetary draft shares the same envelope without activating financial Save', () => {
+  for (const group of ['credit-card', 'loan', 'investment'] as const) {
+    let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group, today: '2026-12-08' }, prefs);
+    if (group === 'loan') state = updateAccountSetup(state, { type: 'loan.details.toggle' }, prefs);
+    const origin = { currency: 'INR' as const, moneyRevision: 0, formRevision: state.formRevision };
+    const fields = group === 'credit-card' ? ['availableLimit', 'creditLimit'] as const :
+      group === 'loan' ? ['principal', 'emiAmount', 'fees'] as const : ['amount'] as const;
+    for (const field of fields) {
+      const action = (value: string): AccountSetupAction => {
+        if (field === 'availableLimit' || field === 'creditLimit') return { type: 'card.money', field, ...origin, value };
+        if (field === 'amount') return { type: 'investment.amount', ...origin, value };
+        return { type: 'loan.money', field, ...origin, value };
+      };
+      state = updateAccountSetup(state, action('9999999.99'), prefs);
+      const accepted = state.drafts[group];
+      assert.equal((accepted as unknown as Record<string, unknown>)[field], '9999999.99');
+      for (const value of ['-1', '10000000', '1.234']) {
+        state = updateAccountSetup(state, action(value), prefs);
+        assert.equal(state.drafts[group], accepted);
+        assert.ok(state.moneyInputErrors[group]?.includes(field));
+      }
+      state = updateAccountSetup(state, action('0.01'), prefs);
+      assert.equal(state.moneyInputErrors[group]?.length, 0);
+      assert.equal((state.drafts[group] as unknown as Record<string, unknown>)[field], '0.01');
+    }
   }
 });

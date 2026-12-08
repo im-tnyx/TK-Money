@@ -6,6 +6,7 @@ import { useScenePresentationReady } from '../../shared/ui/use-scene-presentatio
 import { accountEditorInteraction, requestAccountEditorClose, requestSavedAccountEditorClose, scheduleAccountEditorClose } from './account-entry-navigation';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
+import { ACCOUNT_AMOUNT_INTEGER_DIGITS, accountAmountLimits } from '../../domain/money/amount-policy';
 import { currencyInfo } from '../../shared/currency/currency-catalog';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { BANK_MODE_TYPES, bankModeAvailability, type BankModeAction, type BankModeEditorDraft } from './bank-payment-mode-draft';
@@ -87,7 +88,7 @@ export function useAddAccount() {
     return { group: value.group, draft: value.group === 'cash' ? value.drafts.cash ?? null : null,
       formRevision: value.formRevision, moneyRevision: value.moneyRevisions.cash, allowedCurrencies,
       interactionReady: ready && !value.pickerOpen && !value.bankModes.editor && !value.modeMenu &&
-        !value.cardDayPicker && !value.calendarDatePicker && !value.currencyChange };
+        !value.cardDayPicker && !value.calendarDatePicker && !value.currencyChange && !value.moneyInputErrors.cash?.length };
   }
   const cash = useSyntheticCashEditor(
     cashContext(current, available ? accountCurrencies(preferences) : [], available && sceneReady && !overlayBlocked),
@@ -169,6 +170,10 @@ export function useAddAccount() {
   const investmentDraft = group === 'investment' ? current.drafts.investment : undefined;
   const codes = available ? accountCurrencies(preferences) : [];
   const status = hasReadError ? 'Currency settings unavailable.' : !isReady ? 'Loading currency settings…' : null;
+  const amountError = group !== null && draft && current.moneyInputErrors[group]?.length
+    ? 'Amount rejected. Use up to ' + ACCOUNT_AMOUNT_INTEGER_DIGITS + ' whole-number digits and ' + accountAmountLimits(draft.currency).precision +
+      ' decimal digits' + (group === 'bank' ? '. Negative opening is allowed.' : '. Negative amounts are not allowed.') + ' Correct the amount before saving.'
+    : null;
   const availability = bankModeAvailability(current.bankModes);
   const modeControlsDisabled = !available || interactionBlocked;
   function openMode() {
@@ -362,6 +367,7 @@ export function useAddAccount() {
     onDismissSheet: dismissSheet,
     onClose: close,
     cashMessage: cash.message,
+    amountError,
     onCashRetryRefresh: !exitRequested && cash.onRetryRefresh ? () => {
       if (!closing.current && navigation.isFocused()) cash.onRetryRefresh?.();
     } : undefined,
@@ -383,6 +389,7 @@ export function useAddAccount() {
     form: group !== null && group !== 'credit-card' && group !== 'loan' && group !== 'investment' && balanceDraft && commonForm ? {
       ...commonForm,
       openingAmount: balanceDraft.openingAmount,
+      allowNegativeOpening: group === 'bank',
       onAmount: (value: string) => dispatch({ type: 'amount', group, currency: balanceDraft.currency, moneyRevision: current.moneyRevisions[group], value, formRevision: current.formRevision }),
     } : null,
     loanForm: loanDraft && commonForm ? {

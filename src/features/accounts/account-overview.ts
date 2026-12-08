@@ -63,9 +63,9 @@ export function formatAccountAmount(value: Money, preferences: CurrencyPreferenc
   }, display.decimalDigits);
 }
 
-/** Read projection only. Callers supply already-valued rows, not raw special-account metadata.
- * A liability is a negative signed balance here; a negative asset or positive liability is
- * not silently reclassified. Only the signed total remains available for that currency.
+/** Read projection only. A negative Bank position contributes its magnitude to liabilities
+ * without changing the immutable Bank type. Other unexpected signs retain the fail-closed
+ * classification behavior until their separate policies are implemented.
  */
 export function buildAccountOverview(input: readonly AccountBalanceRow[], mainCurrency: PostingCurrency, format: Formatter): AccountOverview {
   const seen = new Set<string>();
@@ -84,8 +84,10 @@ export function buildAccountOverview(input: readonly AccountBalanceRow[], mainCu
     const signedTotal = sumMoney(currency, rows.map(row => row.balance));
     const total = format(signedTotal);
     const totalTone = toneOf(signedTotal);
-    const assets = rows.filter(row => accountClassification(row.account.type) === 'asset').map(row => row.balance);
-    const debts = rows.filter(row => accountClassification(row.account.type) === 'liability').map(row => row.balance);
+    const isDebtPosition = (row: AccountBalanceRow) => accountClassification(row.account.type) === 'liability' ||
+      (row.account.type === 'bank' && row.balance.minorUnits < 0);
+    const assets = rows.filter(row => !isDebtPosition(row)).map(row => row.balance);
+    const debts = rows.filter(isDebtPosition).map(row => row.balance);
     if (assets.some(money => money.minorUnits < 0) || debts.some(money => money.minorUnits > 0)) {
       return { currency, assets: null, liabilities: null, netWorth: null, total, totalTone };
     }

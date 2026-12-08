@@ -278,8 +278,8 @@ test('new journal stage enforces 30 characters while exact historical pending co
   const legacy: CashCreateCommand = { kind: 'cash', name: max + 'x', currency: 'INR', openingAmount: '0.00', effectiveDate: '2026-12-07', operationKey: 'create-legacy', accountId: 'legacy', opening: null };
   try {
     const journal = createCashJournal(first);
-    await assert.rejects(journal.stage(legacy), /maximum 30/);
-    await assert.rejects(journal.stage({ ...legacy, name: max + ' ' }), /maximum 30/);
+    await assert.rejects(journal.stage(legacy), { name: 'SqliteFoundationError', code: 'transaction' });
+    await assert.rejects(journal.stage({ ...legacy, name: max + ' ' }), { name: 'SqliteFoundationError', code: 'transaction' });
     assert.deepEqual(await counts(first), [0, 0, 0, 0, 0]);
     const accepted = { ...command('accepted', true), name: max };
     assert.equal((await journal.stage(accepted)).status, 'prepared');
@@ -299,5 +299,41 @@ test('new journal stage enforces 30 characters while exact historical pending co
     await assert.rejects(recovered.manage({ kind: 'cash.rename', accountId: 'legacy', expectedName: legacy.name, name: legacy.name }), /maximum 30/);
     assert.equal((await recovered.manage({ kind: 'cash.rename', accountId: 'legacy', expectedName: legacy.name, name: max })).status, 'updated');
     assert.deepEqual(await counts(reopened), [1, 0, 0, 1, 0]);
+  } finally { await first.close(); await reopened.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('new stage enforces the amount envelope while exact historical over-limit recovery survives reopen', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tk-journal-amount-policy-')); const path = join(dir, 'fixture.db');
+  const open = () => createSqliteDatabase(async () => driver(path), CASH_JOURNAL_MIGRATIONS);
+  const first = open(); const reopened = open();
+  const source = command('legacy');
+  // Exact historical v1 journal JSON ordering and normalization.
+  const legacy: CashCreateCommand = { kind: 'cash', name: 'Fixture', currency: 'INR', openingAmount: '10000000.00',
+    effectiveDate: source.effectiveDate, operationKey: source.operationKey, accountId: source.accountId, opening: source.opening };
+  try {
+    const journal = createCashJournal(first);
+    for (const input of [legacy, { ...legacy, openingAmount: '00000000.01' }]) {
+      await assert.rejects(journal.stage(input), { name: 'SqliteFoundationError', code: 'transaction' });
+      assert.deepEqual(await counts(first), [0, 0, 0, 0, 0]);
+    }
+    const max = { ...command('max'), openingAmount: '9999999.99' };
+    assert.equal((await journal.stage(max)).status, 'prepared');
+    await journal.cancel(max);
+    const plan = prepareCashCreate(legacy);
+    await first.write(async s => {
+      await s.run("INSERT INTO pending_cash_create VALUES (1,1,?,?,?,?,'prepared',NULL)",
+        [legacy.operationKey, JSON.stringify(legacy), 1, plan.canonicalPayload]);
+    });
+    await first.close();
+    const recovered = createCashJournal(reopened);
+    assert.deepEqual(await recovered.inspect(), { status: 'prepared', command: legacy });
+    assert.deepEqual(await recovered.stage(legacy), { status: 'prepared', command: legacy });
+    assert.deepEqual(await recovered.commit(legacy), { status: 'committed', command: legacy, accountId: legacy.accountId });
+    await reopened.close();
+    assert.deepEqual(await recovered.inspect(), { status: 'committed', command: legacy, accountId: legacy.accountId });
+    await recovered.acknowledge(legacy);
+    assert.deepEqual(await recovered.inspect(), { status: 'empty' });
+    assert.equal((await createCashRepository(reopened).list())[0].balance.minorUnits, 1000000000);
+    assert.deepEqual(await counts(reopened), [1, 1, 1, 1, 0]);
   } finally { await first.close(); await reopened.close(); rmSync(dir, { recursive: true, force: true }); }
 });

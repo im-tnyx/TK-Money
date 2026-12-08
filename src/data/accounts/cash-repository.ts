@@ -1,7 +1,8 @@
+import { parseNewOpeningAmount } from '../../domain/money/amount-policy';
 import { normalizeNewAccountName } from '../../domain/accounts/account-validation';
 import { CASH_CREATE_PAYLOAD_VERSION, prepareCashCreate, type CashCreatePlanInput } from '../../domain/accounts/cash/create-command';
 import { projectLedgerBalances } from '../../domain/ledger/balance';
-import { planAccountOpening } from '../../domain/ledger/opening';
+import { planAccountOpening, planNewAccountOpening } from '../../domain/ledger/opening';
 import type { CashRepository, CashCreateResult } from '../../features/accounts/application/cash-repository';
 import type { createSqliteDatabase, SqliteValue, WriteSession } from '../sqlite/database';
 import { loadBasicHistory } from './basic-history';
@@ -28,17 +29,22 @@ async function insert(session: WriteSession, sql: string, params: readonly Sqlit
   if ((await session.run(sql, params)).changes !== 1) throw new Error('Unexpected insert result');
 }
 
-type CashCreateAdmission = Readonly<{ kind: 'new-or-replay'; rawName: string }> | Readonly<{ kind: 'verified-journal' }>;
+type CashCreateAdmission = Readonly<{ kind: 'new-or-replay'; rawName: string; rawOpeningAmount: string }> | Readonly<{ kind: 'verified-journal' }>;
 
 /** Trusted data-layer helper: caller owns the serialized write and admission gate.
  * Verified journal commands were admitted at stage; historical pending slots must remain recoverable. */
 export async function writeCashCreateInSession(session: WriteSession, command: CashCreatePlanInput, admission: CashCreateAdmission): Promise<CashCreateResult> {
   const prior = await session.first<OperationRow>('SELECT payload_version,canonical_payload,result_account_id FROM account_create_operations WHERE operation_key=?', [command.operationKey]);
   if (prior) return replay(session, prior, command);
-  if (admission.kind === 'new-or-replay') normalizeNewAccountName(admission.rawName);
+  if (admission.kind === 'new-or-replay') {
+    normalizeNewAccountName(admission.rawName);
+    const amount = parseNewOpeningAmount('cash', command.amount.currency, admission.rawOpeningAmount);
+    if (amount.minorUnits !== command.amount.minorUnits) throw new Error('Opening amount mismatch');
+  }
   const history = await loadBasicHistory(session);
   const { id, name, type, currency } = command.account;
-  const plan = planAccountOpening({ id, name, type, currency }, command.amount, command.opening, history.accounts, history.events);
+  const planner = admission.kind === 'new-or-replay' ? planNewAccountOpening : planAccountOpening;
+  const plan = planner({ id, name, type, currency }, command.amount, command.opening, history.accounts, history.events);
   const account = plan.account;
   await insert(session, 'INSERT INTO accounts(id,name,type,currency,status) VALUES (?,?,?,?,?)', [account.id, account.name, account.type, account.currency, account.status]);
   if (plan.opening) {
@@ -55,10 +61,11 @@ export function createCashRepository(database: ReturnType<typeof createSqliteDat
   return Object.freeze({
     async create(input) {
       const rawName = input.name;
+      const rawOpeningAmount = input.openingAmount;
       const command = prepareCashCreate(input);
       return database.write(async session => {
         if ((await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version !== 1) throw new Error('Cash journal required');
-        return writeCashCreateInSession(session, command, { kind: 'new-or-replay', rawName });
+        return writeCashCreateInSession(session, command, { kind: 'new-or-replay', rawName, rawOpeningAmount });
       });
     },
     manage: command => manageCashAccount(database, command),

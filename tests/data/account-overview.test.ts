@@ -118,3 +118,15 @@ test('credit card split is explicit sample presentation only; ordinary projectio
   assert.equal(sampleGroup.rows[0].amount, liveGroup.rows[0].amount);
   assert.deepEqual(sample.groups.filter(group => group.id !== 'credit-card'), plain.groups.filter(group => group.id !== 'credit-card'));
 });
+
+test('negative Bank position contributes liabilities without changing Bank group or net total', () => {
+  const negative = { ...row('bank-negative', -50000), account: { ...row('bank-negative', -50000).account, type: 'bank' as const } };
+  const positive = { ...row('bank-positive', 20000), account: { ...row('bank-positive', 20000).account, type: 'bank' as const } };
+  const only = buildAccountOverview([negative], 'INR', format);
+  assert.deepEqual(only.summaries[0], { currency: 'INR', assets: 'INR 0.00', liabilities: 'INR 500.00',
+    netWorth: 'INR -500.00', total: 'INR -500.00', totalTone: 'negative' });
+  const mixed = buildAccountOverview([negative, positive, row('cash', 10000)], 'INR', format);
+  assert.deepEqual(mixed.summaries[0], { currency: 'INR', assets: 'INR 300.00', liabilities: 'INR 500.00',
+    netWorth: 'INR -200.00', total: 'INR -200.00', totalTone: 'negative' });
+  assert.equal(mixed.groups.find(group => group.id === 'bank')?.totals[0].amount, 'INR -300.00');
+});

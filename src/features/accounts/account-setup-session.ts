@@ -1,3 +1,4 @@
+import { isAccountAmountDraft } from '../../domain/money/amount-policy';
 import { isAccountNameDraft } from '../../domain/accounts/account-validation';
 import type { CurrencyCode } from '../../shared/currency/currency-catalog';
 import { getAccountCurrencyCodes, type CurrencyPreferences } from '../../shared/currency/currency-preference';
@@ -26,6 +27,8 @@ export type AccountSetupSession = Readonly<{
   pickerOpen: boolean;
   group: AccountGroup | null;
   drafts: AccountDrafts;
+  /** Rejected edits retain prior accepted text but must not silently become Save. */
+  moneyInputErrors: Readonly<Partial<Record<AccountGroup, readonly string[]>>>;
   /** Transient monetary origin for each retained group draft. */
   moneyRevisions: Readonly<Record<AccountGroup, number>>;
   /** Rotates when a form is re-entered or its input lifetime is invalidated. */
@@ -73,7 +76,7 @@ export type AccountSetupAction =
   | { type: 'calendar.close'; key: number };
 
 export function createAccountSetupSession(): AccountSetupSession {
-  return { pickerOpen: true, group: null, drafts: {}, formRevision: 0, currencyChange: null, nextCurrencyKey: 1, currencyNotices: {},
+  return { pickerOpen: true, group: null, drafts: {}, moneyInputErrors: {}, formRevision: 0, currencyChange: null, nextCurrencyKey: 1, currencyNotices: {},
     moneyRevisions: { cash: 0, bank: 0, 'credit-card': 0, wallet: 0, loan: 0, investment: 0 }, bankModes: createBankModeState(), modeMenu: null, nextModeMenuKey: 1, cardDayPicker: null, nextCardDayKey: 1, calendarDatePicker: null, nextCalendarDateKey: 1 };
 }
 
@@ -115,6 +118,7 @@ function replaceDraftCurrency(session: AccountSetupSession, group: AccountGroup,
   }
   return drafts === session.drafts ? session : {
     ...session, drafts,
+    moneyInputErrors: { ...session.moneyInputErrors, [group]: undefined },
     currencyNotices: { ...session.currencyNotices, [group]: hasDraftMoney(previous) ? { from: previous.currency, to: currency } : undefined },
     moneyRevisions: { ...session.moneyRevisions, [group]: session.moneyRevisions[group] + 1 },
   };
@@ -142,7 +146,7 @@ function matchesMoneyOrigin(session: AccountSetupSession, group: AccountGroup, o
 }
 
 export function updateAccountSetup(session: AccountSetupSession, action: AccountSetupAction, preferences: CurrencyPreferences | null): AccountSetupSession {
-  const current = preferences ? reconcileAccountSetup(session, preferences) : session;
+  let current = preferences ? reconcileAccountSetup(session, preferences) : session;
   // Every group-specific name branch shares the same draft admission.
   if (action.type === 'name' && !isAccountNameDraft(action.value)) return current;
   const menu = current.modeMenu;
@@ -253,6 +257,22 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
   if (action.type === 'card.day.open') {
     if (current.group !== 'credit-card' || !current.drafts['credit-card'] || !isCardDayField(action.field)) return current;
     return { ...current, nextCardDayKey: current.nextCardDayKey + 1, cardDayPicker: { key: current.nextCardDayKey, field: action.field } };
+  }
+  // Admit every live monetary edit before any group-specific mutation.
+  // Invalid paste/typing rejects the whole value and records the affected field.
+  if (action.type === 'amount' || action.type === 'card.money' || action.type === 'loan.money' || action.type === 'investment.amount') {
+    const target: AccountGroup = action.type === 'amount' ? action.group : action.type === 'card.money' ? 'credit-card' :
+      action.type === 'loan.money' ? 'loan' : 'investment';
+    if (current.group !== target || !matchesMoneyOrigin(current, target, action)) return current;
+    if (action.type === 'amount' && target !== 'cash' && target !== 'bank' && target !== 'wallet') return current;
+    if (action.type === 'card.money' && action.field !== 'availableLimit' && action.field !== 'creditLimit') return current;
+    if (action.type === 'loan.money' && (!isLoanMoneyField(action.field) || (action.field === 'fees' && !current.drafts.loan?.moreDetailsOpen))) return current;
+    const field = action.type === 'amount' ? 'openingAmount' : action.type === 'investment.amount' ? 'amount' : action.field;
+    const errors = current.moneyInputErrors[target] ?? [];
+    const accepted = isAccountAmountDraft(action.currency, action.value, target === 'bank');
+    const nextErrors = accepted ? errors.filter(item => item !== field) : errors.includes(field) ? errors : [...errors, field];
+    if (nextErrors.length !== errors.length) current = { ...current, moneyInputErrors: { ...current.moneyInputErrors, [target]: nextErrors } };
+    if (!accepted) return current;
   }
   if (action.type === 'card.money') {
     const card = current.drafts['credit-card'];

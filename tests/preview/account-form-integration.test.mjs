@@ -670,3 +670,23 @@ test('shared display name limit is wired through native input, draft and write a
   assert.match(row, /numberOfLines=\{accountList \? 1 : undefined\} ellipsizeMode=\{accountList \? 'tail' : undefined\}/);
   assert.match(row, /accessibilityLabel=\{accessibilityLabel \?\? \[label, subtitle, value\]/);
 });
+
+test('amount field rejects whole invalid edits in controller and exposes signed Bank keyboard without native paste truncation', () => {
+  const field = read('src/features/accounts/account-form-fields.tsx');
+  const session = read('src/features/accounts/account-setup-session.ts');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  const screen = read('src/features/accounts/add-account-screen.tsx');
+  const policy = read('src/domain/money/amount-policy.ts');
+  const money = field.slice(field.indexOf('export function AccountMoneyField'), field.indexOf('const styles'));
+  assert.match(policy, /ACCOUNT_AMOUNT_INTEGER_DIGITS = 7/);
+  assert.match(money, /accountAmountLimits\(currencyCode\)/);
+  assert.match(money, /keyboardType=\{allowNegative \? Platform.OS === 'ios' \? 'numbers-and-punctuation' : 'numeric' : 'decimal-pad'\}/);
+  assert.doesNotMatch(money, /maxLength=/);
+  assert.match(session, /isAccountAmountDraft\(action.currency, action.value, target === 'bank'\)/);
+  assert.match(session, /if \(!accepted\) return current;/);
+  assert.match(controller, /!value.moneyInputErrors.cash\?\.length/);
+  assert.match(controller, /allowNegativeOpening: group === 'bank'/);
+  assert.match(screen, /allowNegative=\{allowNegativeOpening\}/);
+  assert.match(screen, /amountError && <Text accessibilityRole="alert"/);
+  assert.match(read('src/features/accounts/groups/cash/cash-form.ts'), /parseNewOpeningAmount\('cash', currency, commandOpeningAmount\)/);
+});

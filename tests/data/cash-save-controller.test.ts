@@ -203,3 +203,19 @@ test('Cash Save cannot admit an overlength name even when bypassing the native i
   assert.ok(valid.ok);
   assert.equal(valid.value.name, max);
 });
+
+test('Cash form and Save reject over-limit raw opening and preserve blank zero', async () => {
+  const f = fixture();
+  const draft = context().draft!;
+  for (const openingAmount of ['10000000.00', '00000000', '9999999.999']) {
+    const invalid = context({ draft: { ...draft, openingAmount } });
+    f.update(invalid);
+    assert.deepEqual(validateCashForm(invalid), { ok: false, error: 'opening-amount' });
+    await f.controller.save(invalid);
+    assert.equal(f.calls.length, 0);
+    assert.equal(f.identities(), 0);
+  }
+  const accepted = validateCashForm(context({ draft: { ...draft, openingAmount: '9999999.99' } }));
+  assert.ok(accepted.ok);
+  assert.equal(accepted.value.minorUnits, 999999999);
+});

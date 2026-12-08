@@ -1,3 +1,4 @@
+import { ACCOUNT_AMOUNT_INTEGER_DIGITS, accountAmountLimits, isAccountAmountDraft, parseNewOpeningAmount } from '../../src/domain/money/amount-policy';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { POSTING_CURRENCIES, isPostingCurrency, postingPrecision } from '../../src/domain/money/currency';
@@ -102,5 +103,36 @@ test('exact cumulative sum is order independent even when a prefix exceeds safe 
   }
   for (const values of [[max, 1], [1, max], [-max, -1]]) {
     assert.throws(() => sumMoney('INR', values.map(inr)), RangeError);
+  }
+});
+
+test('product amount v1 is seven whole digits and native precision, separate from technical safety', () => {
+  assert.equal(ACCOUNT_AMOUNT_INTEGER_DIGITS, 7);
+  for (const currency of ['INR', 'USD', 'EUR', 'GBP'] as const) {
+    const limit = accountAmountLimits(currency);
+    assert.deepEqual(limit, { precision: 2, openingMagnitude: 999999999, cashMinimumBalance: -999999999,
+      cashMaximumBalance: 999999999, cashMaximumPosting: 1999999998, unsignedInputLength: 10 });
+    assert.equal(parseNewOpeningAmount('cash', currency, '9999999.99').minorUnits, limit.openingMagnitude);
+    assert.equal(parseNewOpeningAmount('bank', currency, '-9999999.99').minorUnits, -limit.openingMagnitude);
+    assert.equal(parseNewOpeningAmount('wallet', currency, '0000000.01').minorUnits, 1);
+    for (const value of ['10000000', '00000000', '9999999.999', '-1', '-0', '1e2', '1,000', ' 1', '1\n', '+1', '१२', '9'.repeat(10000)]) {
+      assert.equal(isAccountAmountDraft(currency, value), false);
+      assert.throws(() => parseNewOpeningAmount('cash', currency, value));
+    }
+    for (const draft of ['', '.', '0.', '123.']) {
+      assert.equal(isAccountAmountDraft(currency, draft), true);
+      assert.throws(() => parseNewOpeningAmount('cash', currency, draft));
+    }
+    for (const draft of ['-', '-.', '-1.']) {
+      assert.equal(isAccountAmountDraft(currency, draft, true), true);
+      assert.throws(() => parseNewOpeningAmount('bank', currency, draft));
+    }
+    assert.equal(parseNewOpeningAmount('bank', currency, '-0.00').minorUnits, 0);
+    assert.throws(() => parseNewOpeningAmount('bank', currency, '-10000000.00'));
+    assert.throws(() => parseNewOpeningAmount('wallet', currency, '-0.01'));
+  }
+  for (const unsupported of ['JPY', 'KWD', 'XXX', null]) {
+    assert.equal(isAccountAmountDraft(unsupported, '1'), false);
+    assert.throws(() => accountAmountLimits(unsupported));
   }
 });

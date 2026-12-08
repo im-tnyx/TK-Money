@@ -49,7 +49,9 @@ export function validateBasicLedgerHistory(accountsInput: unknown, eventsInput: 
     }
     if (header.kind === 'opening') {
       const entry = entries[0];
-      if (entry.money.minorUnits < 0) throw new Error('Negative opening policy is pending');
+      if (entry.money.minorUnits < 0 && accounts.find(account => account.id === entry.accountId)?.type !== 'bank') {
+        throw new Error('Negative opening is not allowed for this account');
+      }
       if (openedAccounts.has(entry.accountId)) throw new Error('Duplicate account opening');
       openedAccounts.add(entry.accountId);
     }

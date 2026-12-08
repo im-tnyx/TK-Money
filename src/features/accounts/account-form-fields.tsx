@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { ACCOUNT_AMOUNT_INTEGER_DIGITS, accountAmountLimits } from '../../domain/money/amount-policy';
 import { ACCOUNT_NAME_MAX_LENGTH } from '../../domain/accounts/account-validation';
 import type { CurrencyCode } from '../../shared/currency/currency-catalog';
 import { useAppTheme } from '../../shared/theme/theme-provider';
@@ -26,6 +27,7 @@ type MoneyFieldProps = TextFieldProps & {
   currencyCode: CurrencyCode;
   moneyInputKey: string;
   currencyChoices?: readonly CurrencyChoice[];
+  allowNegative?: boolean;
 };
 
 /** One leading slot, label inset and row geometry across the six account forms. */
@@ -67,12 +69,15 @@ export function AccountNameField({ label, value, disabled, onChange }: TextField
   </AccountFieldRow>;
 }
 
-export function AccountMoneyField({ label, value, disabled, onChange, currencySymbol, currencyCode, moneyInputKey, currencyChoices = [] }: MoneyFieldProps) {
+export function AccountMoneyField({ label, value, disabled, onChange, currencySymbol, currencyCode, moneyInputKey, currencyChoices = [], allowNegative = false }: MoneyFieldProps) {
+  const { precision } = accountAmountLimits(currencyCode);
+  const hint = 'Maximum ' + ACCOUNT_AMOUNT_INTEGER_DIGITS + ' whole-number digits and ' + precision + ' decimal digits' + (allowNegative ? '; negative amounts allowed.' : '.');
   const choices = currencyChoices.length > 0 ? <CurrencySelector choices={currencyChoices} disabled={disabled} /> : null;
   return <AccountFieldRow label={label} leading={{ symbol: currencySymbol }}>
     <View style={[styles.amountInput, currencyChoices.length > 0 && styles.amountInputWithChoices]}>
       <InputField key={moneyInputKey} accessibilityLabel={label + ', ' + currencyCode} disabled={disabled}
-        value={value} onChangeText={onChange} placeholder="0" keyboardType="decimal-pad"
+        value={value} onChangeText={onChange} placeholder="0" accessibilityHint={hint}
+        keyboardType={allowNegative ? Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'numeric' : 'decimal-pad'}
         textRole="display-amount" grow />
     </View>
     {choices}

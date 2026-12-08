@@ -1,6 +1,6 @@
 import { normalizeNewAccountName } from '../../../../domain/accounts/account-validation';
 import { isPostingCurrency, type PostingCurrency } from '../../../../domain/money/currency';
-import { parseMoney } from '../../../../domain/money/parser';
+import { parseNewOpeningAmount } from '../../../../domain/money/amount-policy';
 
 /** Snapshot of the active editor, supplied by its eventual composition owner. */
 export type CashFormContext = Readonly<{
@@ -31,7 +31,7 @@ export function validateCashForm(context: CashFormContext): CashFormValidation {
   // Keep the original text in origin so an edited draft is still stale.
   const commandOpeningAmount = openingAmount === '' ? '0' : openingAmount;
   let minorUnits: number;
-  try { minorUnits = parseMoney(currency, commandOpeningAmount).minorUnits; } catch { return { ok: false, error: 'opening-amount' }; }
+  try { minorUnits = parseNewOpeningAmount('cash', currency, commandOpeningAmount).minorUnits; } catch { return { ok: false, error: 'opening-amount' }; }
   const origin = Object.freeze({ formRevision, moneyRevision, name, currency, openingAmount });
   return { ok: true, value: Object.freeze({ origin, name: canonicalName, commandOpeningAmount, minorUnits }) };
 }

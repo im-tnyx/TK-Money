@@ -1,7 +1,8 @@
+import { parseNewOpeningAmount } from '../../domain/money/amount-policy';
 import { normalizeNewAccountName } from '../../domain/accounts/account-validation';
 import { CASH_CREATE_PAYLOAD_VERSION, prepareCashCreate, type CashCreateCommand, type CashCreatePlanInput } from '../../domain/accounts/cash/create-command';
 import { projectLedgerBalances } from '../../domain/ledger/balance';
-import { planAccountOpening } from '../../domain/ledger/opening';
+import { planNewAccountOpening } from '../../domain/ledger/opening';
 import { postingPrecision } from '../../domain/money/currency';
 import type { createSqliteDatabase, WriteSession } from '../sqlite/database';
 import { loadBasicHistory } from './basic-history';
@@ -111,16 +112,19 @@ export function createCashJournal(database: Database) {
     },
     async stage(input: CashCreateCommand): Promise<CashJournalState> {
       const rawName = input.name;
+      const rawOpeningAmount = input.openingAmount;
       const expected = capture(input);
       return database.write(async session => {
         const slot = await readSlot(session);
         if (slot.state.status !== 'empty') { requireExpected(slot, expected); return slot.state; }
-        // Enforce new names only when staging a new command, not when recovering an existing slot.
+        // New admission only; never re-admit exact existing slots as new work.
         normalizeNewAccountName(rawName);
+        const amount = parseNewOpeningAmount('cash', expected.plan.amount.currency, rawOpeningAmount);
+        requireJournal(amount.minorUnits === expected.plan.amount.minorUnits);
         await verifyEvidence(session, expected, 'prepared');
         const history = await loadBasicHistory(session);
         const { id, name, type, currency } = expected.plan.account;
-        planAccountOpening({ id, name, type, currency }, expected.plan.amount, expected.plan.opening, history.accounts, history.events);
+        planNewAccountOpening({ id, name, type, currency }, expected.plan.amount, expected.plan.opening, history.accounts, history.events);
         requireJournal((await session.run("INSERT INTO pending_cash_create VALUES (1,1,?,?,?,?,'prepared',NULL)",
           [expected.command.operationKey, expected.json, CASH_CREATE_PAYLOAD_VERSION, expected.plan.canonicalPayload])).changes === 1);
         return Object.freeze({ status: 'prepared', command: expected.command });

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createAccount } from '../../src/domain/accounts/account';
 import { createMoney } from '../../src/domain/money/money';
-import { planAccountOpening } from '../../src/domain/ledger/opening';
+import { planAccountOpening, planNewAccountOpening } from '../../src/domain/ledger/opening';
 import { projectLedgerBalances } from '../../src/domain/ledger/balance';
 
 const input = { id: 'new', name: '  Daily Cash  ', type: 'cash', currency: 'INR' } as const;
@@ -83,4 +83,28 @@ test('opening plans reject corrupt supplied history even when opening is zero', 
   assert.throws(() => planAccountOpening(input, money(0), null, [existing], [prior.opening, prior.opening]));
   assert.throws(() => planAccountOpening(input, money(0), null, [], [prior.opening]));
   assert.throws(() => planAccountOpening(input, money(0), null, [existing], null));
+});
+
+test('new opening bounds permit signed Bank only and preserve exact non-income/non-expense history', () => {
+  const p = 999999999;
+  for (const type of ['cash', 'bank', 'wallet'] as const) {
+    for (const currency of ['INR', 'USD', 'EUR', 'GBP'] as const) {
+      const account = { ...input, type, currency };
+      const max = planNewAccountOpening(account, createMoney(currency, p), meta, [], []);
+      assert.equal(max.opening?.entries[0].money.minorUnits, p);
+      assert.throws(() => planNewAccountOpening(account, createMoney(currency, p + 1), meta, [], []));
+      if (type !== 'bank') {
+        assert.throws(() => planNewAccountOpening(account, createMoney(currency, -1), meta, [], []), /Negative opening/);
+      } else {
+        const plan = planNewAccountOpening(account, createMoney(currency, -p), meta, [], []);
+        const projection = projectLedgerBalances([plan.account], [plan.opening]);
+        assert.deepEqual(projection.accounts[0].balance, createMoney(currency, -p));
+        assert.deepEqual(projection.currencies[0], { currency, balance: createMoney(currency, -p),
+          income: createMoney(currency, 0), expense: createMoney(currency, 0) });
+        assert.throws(() => planNewAccountOpening(account, createMoney(currency, -p - 1), meta, [], []));
+      }
+      assert.equal(planNewAccountOpening(account, createMoney(currency, 0), null, [], []).opening, null);
+    }
+  }
+  assert.equal(planAccountOpening(input, money(p + 1), meta, [], []).opening?.entries[0].money.minorUnits, p + 1);
 });
