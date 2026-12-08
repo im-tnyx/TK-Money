@@ -46,7 +46,7 @@ export function AccountDetailScreen({ model, message, onRetry, onBack }: ReturnT
         <Text accessibilityLabel={'Deposit: ' + day.deposit} style={[amount, styles.dayAmount, { color: colors.transactionDeposit }]}>{day.deposit}</Text>
         <Text accessibilityLabel={'Withdraw: ' + day.withdraw} style={[amount, styles.dayAmount, { color: colors.destructive }]}>{day.withdraw}</Text>
       </View>
-      {day.rows.map((row, index) => <SelectionRow key={row.id} label={row.label} subtitle={model.name} density="history" separator={index > 0} showChevron={false}
+      {day.rows.map(row => <SelectionRow key={row.id} label={row.label} subtitle={model.name} density="history" separator={false} showChevron={false}
         trailing={<View style={styles.movementAmounts}>
           <Text style={[amount, styles.right, { color: row.direction === 'withdraw' ? colors.destructive : colors.transactionDeposit }]}>{row.amount}</Text>
           <Text style={[caption, styles.right, financialFontStyle('400')]}>Balance {row.runningBalance}</Text>

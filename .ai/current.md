@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1h2d compact date header/transaction density; 8 focused checks pass, fresh CI pending; real Save blocked. |
+| Status | PR #31 C1h2e date-only history separator; 8 focused checks pass; fresh CI pending; real Save blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
 | Next action | Verify exact-head CI and Account Detail device visuals, then resume journal-aware synthetic native Cash root, Add Save/recovery and Manage lifecycle. Production activation remains gated; keep Draft/integrity checks. |
 

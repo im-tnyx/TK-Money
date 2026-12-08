@@ -72,14 +72,15 @@ test('Sub Currency Add uses the shared toolbar Button, circular geometry and dis
   assert.match(button, /disabled=\{blocked\}/);
 });
 
-test('Only Sub Currency list cards use compact rows without reducing the shared touch target or gutters', () => {
+test('Sub Currency list cards retain compact settings rows alongside explicit history density', () => {
   const root = process.cwd();
   const ui = readFileSync(path.join(root, 'src/shared/ui/selection-row.tsx'), 'utf8');
   const currencyUi = readFileSync(path.join(root, 'src/features/currency/currency-ui.tsx'), 'utf8');
   const sub = readFileSync(path.join(root, 'src/features/currency/sub-currency-screen.tsx'), 'utf8');
   const more = readFileSync(path.join(root, 'src/features/settings/more-screen.tsx'), 'utf8');
   const display = readFileSync(path.join(root, 'src/features/currency/currency-display-settings.tsx'), 'utf8');
-  assert.match(ui, /compact = false/);
+  assert.match(ui, /compact = false, density = 'default'/);
+  assert.match(ui, /const history = density === 'history'/);
   assert.match(ui, /row: \{ minHeight: settingsRow\.minHeight, paddingVertical: settingsRow\.paddingVertical, paddingHorizontal: layout\.cardHorizontalPadding/);
   assert.match(ui, /compactRow: \{ paddingVertical: settingsRow\.compactPaddingVertical \}/);
   assert.match(ui, /labelGroup: \{ flex: 1, gap: settingsRow\.labelGap \}/);
@@ -87,7 +88,7 @@ test('Only Sub Currency list cards use compact rows without reducing the shared 
   const sharedCard = readFileSync(path.join(process.cwd(), 'src/shared/ui/card.tsx'), 'utf8');
   assert.match(sharedCard, /card: \{ borderRadius: cardTokens\.radius, overflow: 'hidden' \}/);
   assert.match(currencyUi, /export \{ Card as CurrencyCard \} from '\.\.\/\.\.\/shared\/ui\/card'/);
-  assert.match(ui, /<View style=\{\[styles\.labelGroup, compact && styles\.compactLabelGroup\]\}>/);
+  assert.match(ui, /<View style=\{\[styles\.labelGroup, \(compact \|\| history\) && styles\.compactLabelGroup\]\}>/);
   assert.equal((ui.match(/styles\.row, compact && styles\.compactRow/g) ?? []).length, 2);
   assert.match(sub, /<SelectionRow compact symbol=\{currentMain\.symbol\}/);
   assert.match(sub, /financialLabel compact onPress=\{onPress\}/);
