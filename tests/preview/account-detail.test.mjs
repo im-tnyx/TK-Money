@@ -178,9 +178,9 @@ test('linked payment mode disclosure uses plain official 20dp arrows driven by t
   const trigger = detail.slice(detail.indexOf('<Pressable accessibilityRole="button" accessibilityLabel="Linked Payment Modes"'), detail.indexOf('<BankPaymentModeAddButton canAdd='));
   assert.match(detail, /const paymentModesExpanded = paymentSheet === 'list';/);
   assert.match(trigger, /accessibilityState=\{\{ expanded: paymentModesExpanded \}\} onPress=\{onOpenPaymentModes\}/);
-  assert.match(trigger, />Linked Payment Modes<\/Text>\s*<MaterialSymbol name=\{paymentModesExpanded \? 'arrow_drop_down' : 'arrow_right'\}\s*size=\{accountFormTokens.leading.iconSize\} color=\{colors.textPrimary\} \/>/);
+  assert.match(trigger, /<MaterialSymbol name=\{paymentModesExpanded \? 'arrow_drop_down' : 'arrow_right'\}\s*size=\{accountFormTokens.leading.iconSize\} color=\{colors.textPrimary\} \/>\s*<Text style=\{\[heading, styles.paymentHeadingLabel\]\}>Linked Payment Modes<\/Text>/);
   assert.doesNotMatch(trigger, /<Button|<View|border|background|radius|iconOnly/);
-  assert.match(detail, /paymentHeading: \{ flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center' \}/);
+  assert.match(detail, /paymentHeading: \{ flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: spacing.sm \}/);
   assert.match(detail, /paymentHeadingLabel: \{ flexShrink: 1 \}/);
   assert.match(tokens, /leading: \{ iconSize: size.dp20/);
   assert.match(icons, /arrow_right: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M384-288v-384l192 192-192 192Z'/);

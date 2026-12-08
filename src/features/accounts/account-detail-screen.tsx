@@ -51,9 +51,9 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
     {paymentModes !== null && <View style={styles.paymentHeader}>
       <Pressable accessibilityRole="button" accessibilityLabel="Linked Payment Modes"
         accessibilityState={{ expanded: paymentModesExpanded }} onPress={onOpenPaymentModes} style={styles.paymentHeading}>
-        <Text style={[heading, styles.paymentHeadingLabel]}>Linked Payment Modes</Text>
         <MaterialSymbol name={paymentModesExpanded ? 'arrow_drop_down' : 'arrow_right'}
           size={accountFormTokens.leading.iconSize} color={colors.textPrimary} />
+        <Text style={[heading, styles.paymentHeadingLabel]}>Linked Payment Modes</Text>
       </Pressable>
       <BankPaymentModeAddButton canAdd={canAddPaymentMode} onAdd={onAddPaymentMode} />
     </View>}
@@ -87,7 +87,7 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
 
 const styles = StyleSheet.create({
   paymentHeader: { flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
-  paymentHeading: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center' },
+  paymentHeading: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   paymentHeadingLabel: { flexShrink: 1 },
   summary: { padding: spacing.lg, gap: spacing.sm },
   columns: { flexDirection: 'row', gap: spacing.sm },
