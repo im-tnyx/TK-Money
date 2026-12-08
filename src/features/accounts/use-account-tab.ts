@@ -14,7 +14,7 @@ const unavailableSnapshot = (): CashListSnapshot | null => null;
 
 export function useAccountTab() {
   const { onAdd, onOpenAccount } = useAccountEntryNavigation();
-  const { snapshot, initialize, recoverCash, synthetic, enableSynthetic } = useAccountsRoot();
+  const { snapshot, recoveryBlocked, initialize, recoverCash, synthetic, enableSynthetic } = useAccountsRoot();
   const { preferences } = useCurrencyPreferences();
   const list = snapshot.status === 'ready' ? snapshot.runtime.list : null;
   const current = useSyncExternalStore<CashListSnapshot | null>(list?.subscribe ?? subscribeUnavailable, list?.getSnapshot ?? unavailableSnapshot, list?.getSnapshot ?? unavailableSnapshot);
@@ -50,8 +50,6 @@ export function useAccountTab() {
       message = 'Sample accounts only. These are not saved financial records.';
     } else if (rows) overview = buildAccountOverview(rows, preferences.mainCode, format);
   } catch { overview = null; message = 'Account totals could not be verified.'; }
-  const editor = snapshot.status === 'ready' ? snapshot.runtime.getEditor() : null;
-  const recoveryBlocked = !!(editor?.attached || editor?.running || current?.busy);
   const recovery = pending && synthetic ? {
     message: pending.status === 'unknown' ? 'Recovery could not be verified. Retry inspection or restart the test app; do not reset storage.'
       : (pending.status === 'prepared' ? 'Pending synthetic Cash: ' : 'Committed synthetic Cash: ') +

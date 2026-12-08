@@ -6,6 +6,7 @@ import { createCashListController } from './cash-list-controller';
 import { createCashSaveController, type CashSaveDependencies, type CashSaveState } from './cash-save-controller';
 
 type EditorInputs = Pick<CashSaveDependencies, 'readContext' | 'prepareIdentity'>;
+type EditorSnapshot = Readonly<{ id: string; attached: boolean; running: boolean; state: CashSaveState }>;
 type EditorSlot = {
   id: string;
   binding: EditorInputs | null;
@@ -25,9 +26,27 @@ function noWrite(state: CashSaveState): boolean {
 export function createCashRuntime(repository: CashRepository, canAttachEditor: (retained: boolean) => boolean = () => true) {
   const list = createCashListController(repository);
   let slot: EditorSlot | null = null;
+  let editorSnapshot: EditorSnapshot | null = null;
+  let stopEditorState: (() => void) | undefined;
+  const editorListeners = new Set<() => void>();
 
+  function publishEditor(): void {
+    const next = slot ? { id: slot.id, attached: slot.binding !== null,
+      running: slot.running, state: slot.controller.getSnapshot() } : null;
+    const previous = editorSnapshot;
+    if (next === null ? previous === null : previous !== null && previous.id === next.id &&
+        previous.attached === next.attached && previous.running === next.running && previous.state === next.state) return;
+    editorSnapshot = next === null ? null : Object.freeze(next);
+    for (const listener of [...editorListeners]) { try { listener(); } catch { /* observers cannot change editor outcomes */ } }
+  }
+  function retire(record: EditorSlot): void {
+    if (slot !== record) return;
+    slot = null;
+    stopEditorState?.();
+    stopEditorState = undefined;
+  }
   function discardUnused(record: EditorSlot): void {
-    if (slot === record && !record.binding && !record.running && noWrite(record.controller.getSnapshot())) slot = null;
+    if (slot === record && !record.binding && !record.running && noWrite(record.controller.getSnapshot())) retire(record);
   }
   function attachEditor(editorId: string, inputs: EditorInputs) {
     const id = validateAccountId(editorId);
@@ -47,6 +66,7 @@ export function createCashRuntime(repository: CashRepository, canAttachEditor: (
         }),
       };
       slot = record;
+      stopEditorState = record.controller.subscribe(publishEditor);
     }
     const record = slot;
     // A distinct binding object invalidates callbacks from a detached route.
@@ -57,10 +77,11 @@ export function createCashRuntime(repository: CashRepository, canAttachEditor: (
     async function run(action: () => Promise<boolean>): Promise<boolean> {
       if (!owns() || record.running) return false;
       record.running = true;
-      try { return await action(); }
-      finally { record.running = false; discardUnused(record); }
+      publishEditor();
+      try { return owns() ? await action() : false; }
+      finally { record.running = false; discardUnused(record); publishEditor(); }
     }
-    return Object.freeze({
+    const lease = Object.freeze({
       getSnapshot: () => owns() ? record.controller.getSnapshot() : null,
       subscribe(listener: () => void): () => void {
         if (!owns()) return () => {};
@@ -70,7 +91,8 @@ export function createCashRuntime(repository: CashRepository, canAttachEditor: (
       release(): boolean {
         if (!canRelease()) return false;
         record.binding = null;
-        slot = null;
+        retire(record);
+        publishEditor();
         return true;
       },
       /** On unexpected unmount retain any unresolved or committed attempt; do not re-key it. */
@@ -78,20 +100,23 @@ export function createCashRuntime(repository: CashRepository, canAttachEditor: (
         if (!owns()) return false;
         record.binding = null;
         discardUnused(record);
+        publishEditor();
         return true;
       },
       save: (rendered: CashFormContext) => run(() => record.controller.save(rendered)),
       retrySave: () => run(record.controller.retrySave),
       retryRefresh: () => run(record.controller.retryRefresh),
     });
+    publishEditor();
+    return lease;
   }
 
   return Object.freeze({
     list: Object.freeze({ getSnapshot: list.getSnapshot, subscribe: list.subscribe, refresh: list.refresh }),
     attachEditor,
     /** The root owner must retain and reconcile this slot before admitting another editor. */
-    getEditor: () => slot ? Object.freeze({ id: slot.id, attached: slot.binding !== null,
-      running: slot.running, state: slot.controller.getSnapshot() }) : null,
+    getEditor: () => editorSnapshot,
+    subscribeEditor(listener: () => void): () => void { editorListeners.add(listener); return () => { editorListeners.delete(listener); }; },
     async manage(command: CashLifecycleCommand, revision: number): Promise<boolean> {
       if (slot) return false;
       return list.manage(command, revision);

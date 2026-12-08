@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1i journal-aware synthetic Cash root implemented; 6 SQLite integration and 15 source checks pass; Add Save still blocked. |
+| Status | PR #31 C1i audit hardening candidate: observable recovery admission; regression execution and CI pending; Add Save still blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | C1j bind existing Add Cash Save to the synthetic V2 runtime with test-only identity/date and explicit completion/recovery UI; C1k Manage lifecycle; C1l native interruption and acceptance. Verify exact-head CI and device visuals. Production activation and integrity gates retained. |
+| Next action | Verify C1i audit regressions and exact-head checks; then C1j bind existing Add Cash Save to the synthetic V2 runtime with test-only identity/date and explicit completion/recovery UI; C1k Manage lifecycle; C1l native interruption and acceptance. Verify exact-head CI and device visuals. Production activation and integrity gates retained. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 

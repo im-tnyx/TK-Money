@@ -27,9 +27,27 @@ export function createAccountsRoot(createDatabase: (() => Database) | null, mode
   let closing: Promise<boolean> | undefined;
   let historyReads = 0;
   const listeners = new Set<() => void>();
+  const recoveryListeners = new Set<() => void>();
+  let lastRecoveryBlocked = true;
+  let stopRecoveryRuntime: (() => void) | undefined;
+
+  // UI and action admission share one predicate, including work not represented in the root snapshot.
+  function getRecoveryBlocked(): boolean {
+    if (mode !== 'journal' || !journal || !database || !runtime ||
+        !((snapshot.status === 'ready' || snapshot.status === 'recovering') && snapshot.recovery)) return true;
+    const editor = runtime.getEditor();
+    return !!(recoveryWork || initializing || closing || historyReads || runtime.list.getSnapshot().busy || editor?.attached || editor?.running);
+  }
+  function notifyRecovery(): void {
+    const blocked = getRecoveryBlocked();
+    if (blocked === lastRecoveryBlocked) return;
+    lastRecoveryBlocked = blocked;
+    for (const listener of [...recoveryListeners]) { try { listener(); } catch { /* observers cannot change recovery outcomes */ } }
+  }
   function publish(next: AccountsRootSnapshot) {
     snapshot = Object.freeze(next);
     for (const listener of [...listeners]) { try { listener(); } catch { /* observers cannot change storage outcomes */ } }
+    notifyRecovery();
   }
   function makeRuntime(db: Database): Runtime {
     const repository = createCashRepository(db);
@@ -68,6 +86,18 @@ export function createAccountsRoot(createDatabase: (() => Database) | null, mode
       (current() && snapshot.status === 'ready' && (!snapshot.recovery || retained)));
     return created;
   }
+  function replaceRuntime(db: Database): Runtime {
+    stopRecoveryRuntime?.();
+    const created = makeRuntime(db);
+    runtime = created;
+    if (mode === 'journal') {
+      const stopEditor = created.subscribeEditor(notifyRecovery);
+      const stopList = created.list.subscribe(notifyRecovery);
+      stopRecoveryRuntime = () => { stopEditor(); stopList(); };
+    }
+    notifyRecovery();
+    return created;
+  }
   async function finishInspection(state: CashJournalState, activeRuntime: Runtime): Promise<boolean> {
     if (state.status !== 'empty') {
       publish({ status: 'recovering', runtime: null, recovery: state });
@@ -84,7 +114,7 @@ export function createAccountsRoot(createDatabase: (() => Database) | null, mode
     const task = Promise.resolve().then(async () => {
       try {
         database ??= createDatabase();
-        runtime ??= makeRuntime(database);
+        runtime ??= replaceRuntime(database);
         await database.initialize();
         if (mode === 'journal') {
           journal ??= createCashJournal(database);
@@ -98,7 +128,7 @@ export function createAccountsRoot(createDatabase: (() => Database) | null, mode
         publish({ status: 'error', runtime: null });
         return false;
       }
-    }).finally(() => { initializing = undefined; });
+    }).finally(() => { initializing = undefined; notifyRecovery(); });
     initializing = task;
     publish({ status: 'initializing', runtime: null });
     return task;
@@ -110,7 +140,7 @@ export function createAccountsRoot(createDatabase: (() => Database) | null, mode
     const observed = snapshot.status === 'ready' || snapshot.status === 'recovering' ? snapshot.recovery : undefined;
     const editor = runtime?.getEditor();
     if (mode !== 'journal' || !journal || !database || !runtime || !observed || observed !== expected ||
-        recoveryWork || initializing || closing || historyReads || runtime.list.getSnapshot().busy || editor?.attached || editor?.running) return Promise.resolve(false);
+        getRecoveryBlocked()) return Promise.resolve(false);
     if (action !== 'inspect' && (expected.status === 'unknown' ||
         (action === 'acknowledge' ? expected.status !== 'committed' : expected.status !== 'prepared'))) return Promise.resolve(false);
     const activeJournal = journal;
@@ -119,7 +149,7 @@ export function createAccountsRoot(createDatabase: (() => Database) | null, mode
       try {
         const actual = await activeJournal.inspect();
         // Only after an authoritative read may a detached in-memory editor be retired.
-        if (editor) runtime = makeRuntime(db);
+        if (editor) replaceRuntime(db);
         const activeRuntime = runtime!;
         if (action === 'inspect') return await finishInspection(actual, activeRuntime);
         if (actual.status === 'empty' || expected.status === 'unknown' || actual.status !== expected.status ||
@@ -140,7 +170,7 @@ export function createAccountsRoot(createDatabase: (() => Database) | null, mode
         publish({ status: 'recovering', runtime: null, recovery: unknownRecovery() });
         return false;
       }
-    }).finally(() => { recoveryWork = undefined; });
+    }).finally(() => { recoveryWork = undefined; notifyRecovery(); });
     recoveryWork = task;
     publish({ status: 'initializing', runtime: null });
     return task;
@@ -148,8 +178,9 @@ export function createAccountsRoot(createDatabase: (() => Database) | null, mode
   async function readCashHistory(accountId: string) {
     if (snapshot.status !== 'ready' || !database) throw new Error('Accounts unavailable');
     historyReads++;
+    notifyRecovery();
     try { return await readCashAccountHistory(database, accountId); }
-    finally { historyReads--; }
+    finally { historyReads--; notifyRecovery(); }
   }
   /** Explicit owner-only terminal close. Never run this on route/React effect cleanup. */
   function close(): Promise<boolean> {
@@ -165,7 +196,7 @@ export function createAccountsRoot(createDatabase: (() => Database) | null, mode
         publish({ status: 'close-error', runtime: null });
         return false;
       }
-    }).finally(() => { closing = undefined; });
+    }).finally(() => { closing = undefined; stopRecoveryRuntime?.(); stopRecoveryRuntime = undefined; notifyRecovery(); });
     closing = task;
     publish({ status: 'closing', runtime: null });
     return task;
@@ -173,6 +204,8 @@ export function createAccountsRoot(createDatabase: (() => Database) | null, mode
   return Object.freeze({
     getSnapshot: () => snapshot,
     subscribe(listener: () => void): () => void { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    getRecoveryBlocked,
+    subscribeRecovery(listener: () => void): () => void { recoveryListeners.add(listener); return () => { recoveryListeners.delete(listener); }; },
     initialize,
     recoverCash,
     readCashHistory,

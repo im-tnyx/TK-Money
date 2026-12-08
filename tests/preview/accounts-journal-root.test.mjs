@@ -53,3 +53,18 @@ test('synthetic test lane and pending recovery stay explicitly labeled across Ac
   assert.match(screen, /Cash Save Recovery/);
   assert.match(screen, /disabled=\{recovery.blocked\}/);
 });
+
+test('recovery controls subscribe to root admission rather than an unobserved editor read', () => {
+  const root = read('src/platform/accounts/accounts-root.ts');
+  const provider = read('src/platform/accounts/accounts-provider.tsx');
+  const tab = read('src/features/accounts/use-account-tab.ts');
+  const runtime = read('src/features/accounts/groups/cash/cash-runtime.ts');
+  assert.match(root, /function getRecoveryBlocked\(\): boolean/);
+  assert.match(root, /observed !== expected \|\|\s*getRecoveryBlocked\(\)/);
+  assert.match(root, /created.subscribeEditor\(notifyRecovery\)/);
+  assert.match(root, /created.list.subscribe\(notifyRecovery\)/);
+  assert.match(provider, /useSyncExternalStore\(root.subscribeRecovery, root.getRecoveryBlocked, root.getRecoveryBlocked\)/);
+  assert.match(tab, /blocked: recoveryBlocked/);
+  assert.doesNotMatch(tab, /\.getEditor\(\)/);
+  assert.match(runtime, /getEditor: \(\) => editorSnapshot/);
+});

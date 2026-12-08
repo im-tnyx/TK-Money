@@ -138,3 +138,103 @@ test('journal mode rejects legacy database and refuses lifecycle writes even wit
     assert.equal(await root.close(), true); assert.equal(runtime.attachEditor('route-a', inputs), null);
   } finally { await root.close(); }
 });
+
+test('releasing an editor enables recovery and busy list/history work disables it until settlement', async () => {
+  const db = memory(); const root = createAccountsRoot(() => db, 'journal');
+  const observed: boolean[] = [];
+  const stop = root.subscribeRecovery(() => observed.push(root.getRecoveryBlocked()));
+  const stopThrowing = root.subscribeRecovery(() => { throw Error('observer'); });
+  try {
+    await root.initialize(); const runtime = ready(root);
+    const editor = runtime.attachEditor('route-a', inputs)!;
+    await editor.save(context);
+    const committed = recovery(root); const beforeRelease = root.getSnapshot();
+    assert.equal(root.getRecoveryBlocked(), true);
+    assert.deepEqual(observed, []);
+    assert.equal(await root.recoverCash('acknowledge', committed), false);
+    assert.equal(editor.release(), true);
+    assert.equal(root.getSnapshot(), beforeRelease);
+    assert.equal(root.getRecoveryBlocked(), false);
+    assert.deepEqual(observed, [false]);
+
+    const list = runtime.list.refresh();
+    assert.equal(root.getRecoveryBlocked(), true);
+    assert.equal(await root.recoverCash('acknowledge', committed), false);
+    await list;
+    assert.equal(root.getRecoveryBlocked(), false);
+
+    const history = root.readCashHistory('a');
+    assert.equal(root.getRecoveryBlocked(), true);
+    assert.equal(await root.recoverCash('acknowledge', committed), false);
+    assert.equal((await history)?.balance.minorUnits, 1234);
+    assert.equal(root.getRecoveryBlocked(), false);
+
+    assert.equal(await root.recoverCash('acknowledge', committed), true);
+    assert.equal(root.getRecoveryBlocked(), true);
+    assert.deepEqual(observed, [false, true, false, true, false, true]);
+    assert.equal(await count(db, 'accounts'), 1);
+    assert.equal(await count(db, 'account_create_operations'), 1);
+  } finally { stop(); stopThrowing(); await root.close(); }
+});
+
+test('startup and explicit inspection publish recovery availability after work settles', async () => {
+  const db = memory(); const root = createAccountsRoot(() => db, 'journal');
+  const observed: boolean[] = [];
+  const stop = root.subscribeRecovery(() => observed.push(root.getRecoveryBlocked()));
+  try {
+    await createCashJournal(db).stage(command);
+    const start = root.initialize();
+    assert.equal(root.getRecoveryBlocked(), true);
+    assert.equal(await start, true);
+    const prepared = recovery(root);
+    assert.equal(root.getRecoveryBlocked(), false);
+    assert.deepEqual(observed, [false]);
+
+    const inspection = root.recoverCash('inspect', prepared);
+    assert.equal(root.getRecoveryBlocked(), true);
+    assert.equal(await root.recoverCash('resume', prepared), false);
+    assert.equal(await inspection, true);
+    assert.equal(root.getRecoveryBlocked(), false);
+    assert.deepEqual(observed, [false, true, false]);
+    assert.equal(await root.recoverCash('resume', prepared), false);
+    assert.equal(await count(db, 'accounts'), 0);
+    stop();
+    assert.equal(await root.recoverCash('cancel', recovery(root)), true);
+    assert.deepEqual(observed, [false, true, false]);
+  } finally { stop(); await root.close(); }
+});
+
+test('detached in-flight editor keeps recovery blocked until settlement and cannot affect replacement runtime', async () => {
+  let entered!: () => void; let resume!: () => void;
+  const posting = new Promise<void>(resolve => { entered = resolve; });
+  const gate = new Promise<void>(resolve => { resume = resolve; });
+  const db = createSqliteDatabase(async () => {
+    const base = driver(':memory:');
+    return { ...base, run: async (sql, params) => {
+      if (sql.startsWith('INSERT INTO accounts(')) { entered(); await gate; }
+      return base.run(sql, params);
+    } };
+  }, CASH_JOURNAL_MIGRATIONS);
+  const root = createAccountsRoot(() => db, 'journal');
+  const observed: boolean[] = [];
+  const stop = root.subscribeRecovery(() => observed.push(root.getRecoveryBlocked()));
+  try {
+    await root.initialize(); const old = ready(root); const editor = old.attachEditor('route-a', inputs)!;
+    const saving = editor.save(context);
+    await Promise.race([posting, saving.then(() => { throw Error('posting did not start'); })]);
+    assert.equal(editor.detach(), true);
+    assert.equal(root.getRecoveryBlocked(), true);
+    assert.equal(await root.recoverCash('inspect', recovery(root)), false);
+    resume(); await saving;
+    assert.equal(root.getRecoveryBlocked(), false);
+    assert.deepEqual(observed, [false]);
+    assert.equal(await root.recoverCash('acknowledge', recovery(root)), true);
+    assert.notEqual(ready(root), old);
+    assert.equal(await editor.retrySave(), false);
+    const before = [...observed];
+    await assert.rejects(old.list.refresh());
+    assert.deepEqual(observed, before);
+    assert.equal(await count(db, 'accounts'), 1);
+    assert.equal(await count(db, 'account_create_operations'), 1);
+  } finally { resume(); stop(); await root.close(); }
+});

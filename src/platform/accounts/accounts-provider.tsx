@@ -31,6 +31,7 @@ export function useAccountsRoot() {
   if (!context) throw new Error('AccountsProvider is required');
   const { root, enableSynthetic } = context;
   const snapshot = useSyncExternalStore(root.subscribe, root.getSnapshot, root.getSnapshot);
-  return { snapshot, initialize: root.initialize, readCashHistory: root.readCashHistory,
+  const recoveryBlocked = useSyncExternalStore(root.subscribeRecovery, root.getRecoveryBlocked, root.getRecoveryBlocked);
+  return { snapshot, recoveryBlocked, initialize: root.initialize, readCashHistory: root.readCashHistory,
     recoverCash: root.recoverCash, synthetic: root === syntheticOwner, enableSynthetic };
 }
