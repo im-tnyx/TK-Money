@@ -349,6 +349,38 @@ test('synthetic editor identity and live draft bind to the journal without dupli
   } finally { await root.close(); }
 });
 
+test('blank Cash opening persists explicit zero through the journal and acknowledgment without a ledger movement', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tk-blank-cash-')); const path = join(dir, 'fixture.db');
+  const open = () => createSqliteDatabase(async () => driver(path), CASH_JOURNAL_MIGRATIONS);
+  const db = open(); const root = createAccountsRoot(() => db, 'journal');
+  const blank: CashFormContext = { ...context, draft: { ...context.draft!, name: 'Blank Cash', openingAmount: '' } };
+  const identity = createSyntheticCashIdentityFactory(() => new Date(2026, 11, 7, 12));
+  let reopened: Root | undefined;
+  try {
+    await root.initialize();
+    const editor = ready(root).attachEditor(identity.editorId(), { readContext: () => blank, prepareIdentity: identity.prepareIdentity })!;
+    assert.ok(editor); await editor.save(blank);
+    assert.equal(editor.getSnapshot()?.status, 'saved');
+    const committed = recovery(root); assert.ok(committed.status === 'committed');
+    assert.equal(committed.command.openingAmount, '0'); assert.equal(committed.command.opening, null);
+    assert.equal(await editor.save(blank), false); assert.ok(editor.release());
+    assert.equal(await count(db, 'accounts'), 1); assert.equal(await count(db, 'ledger_events'), 0);
+    assert.equal(await count(db, 'account_create_operations'), 1); assert.equal(await count(db, 'pending_cash_create'), 1);
+    assert.equal(await root.close(), true);
+    const nextDb = open(); reopened = createAccountsRoot(() => nextDb, 'journal');
+    assert.equal(await reopened.initialize(), true);
+    const pending = recovery(reopened); assert.ok(pending.status === 'committed');
+    assert.equal(pending.accountId, committed.accountId); assert.equal(pending.command.openingAmount, '0');
+    assert.equal(await reopened.recoverCash('acknowledge', pending), true);
+    const history = await reopened.readCashHistory(committed.accountId);
+    assert.equal(history?.balance.minorUnits, 0); assert.deepEqual(history?.movements, []);
+    assert.equal(await count(nextDb, 'accounts'), 1); assert.equal(await count(nextDb, 'ledger_events'), 0);
+    assert.equal(await count(nextDb, 'account_create_operations'), 1); assert.equal(await count(nextDb, 'pending_cash_create'), 0);
+    const entries = await nextDb.read(s => s.first<{ n: number }>('SELECT count(*) AS n FROM ledger_entries', []));
+    assert.equal(entries?.n, 0);
+  } finally { await root.close(); await reopened?.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('a durable pending slot unseen by the root blocks lifecycle and requires explicit recovery inspection', async () => {
   const db = memory(); const root = createAccountsRoot(() => db, 'journal');
   try {

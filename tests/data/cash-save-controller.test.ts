@@ -31,7 +31,7 @@ function fixture(create: (command: CashCreateCommand) => Promise<CashCreateResul
   return { controller, calls, refreshes, identities: () => identities, live: () => live, update: (value: CashFormContext) => { live = value; } };
 }
 
-test('Cash draft validation is exact, explicit and limited to configured currencies', () => {
+test('Cash draft validation is exact and limited to configured currencies; blank defaults to zero', () => {
   const valid = validateCashForm(context());
   assert.ok(valid.ok); assert.equal(valid.value.name, 'Fixture'); assert.equal(valid.value.minorUnits, 1250);
   const draft = context().draft!;
@@ -41,11 +41,17 @@ test('Cash draft validation is exact, explicit and limited to configured currenc
     [context({ formRevision: NaN }), 'origin'], [context({ allowedCurrencies: ['USD'] }), 'currency'],
     [context({ draft: { ...draft, currency: 'JPY' }, allowedCurrencies: ['JPY'] }), 'currency'],
     [context({ draft: { ...draft, name: ' ' } }), 'name'],
-    ...['', '-1', '0.001', '1e2', '90071992547409.92'].map(amount => [context({ draft: { ...draft, openingAmount: amount } }), 'opening-amount'] as [CashFormContext, string]),
+    ...[' ', '.', '0.', '-1', '0.001', '1e2', '90071992547409.92'].map(amount => [context({ draft: { ...draft, openingAmount: amount } }), 'opening-amount'] as [CashFormContext, string]),
   ];
   for (const [input, error] of invalid) assert.deepEqual(validateCashForm(input), { ok: false, error });
-  const zero = validateCashForm(context({ draft: { ...draft, openingAmount: '0' } }));
-  assert.ok(zero.ok); assert.equal(zero.value.minorUnits, 0);
+  for (const currency of ['INR', 'USD', 'EUR', 'GBP']) {
+    for (const openingAmount of ['', '0', '0.00']) {
+      const zero = validateCashForm(context({ draft: { ...draft, currency, openingAmount }, allowedCurrencies: [currency] }));
+      assert.ok(zero.ok); assert.equal(zero.value.minorUnits, 0);
+      assert.equal(zero.value.origin.openingAmount, openingAmount);
+      assert.equal(zero.value.commandOpeningAmount, openingAmount === '' ? '0' : openingAmount);
+    }
+  }
 });
 
 test('invalid or stale snapshots never prepare identities or write', async () => {
@@ -55,7 +61,7 @@ test('invalid or stale snapshots never prepare identities or write', async () =>
     context({ draft: { ...draft, currency: 'USD' } }), context({ allowedCurrencies: ['USD'] }), context({ interactionReady: false })];
   for (const live of changes) { f.update(live); assert.equal(await f.controller.save(original), true); assert.deepEqual(f.controller.getSnapshot(), { status: 'invalid', error: 'stale' }); }
   f.update(original);
-  await f.controller.save(context({ draft: { ...draft, openingAmount: '' } }));
+  await f.controller.save(context({ draft: { ...draft, openingAmount: '.' } }));
   assert.deepEqual(f.controller.getSnapshot(), { status: 'invalid', error: 'opening-amount' });
   assert.equal(f.identities(), 0); assert.equal(f.calls.length, 0);
   await f.controller.save(original); assert.equal(f.calls.length, 1);
@@ -132,9 +138,35 @@ test('invalid committed identity is treated as uncertain, not as safe new save',
   assert.equal(f.controller.getSnapshot().status, 'retry-required'); assert.equal(await f.controller.save(f.live()), false); assert.equal(f.refreshes.length, 0);
 });
 
-test('zero opening submits explicit amount with null opening metadata', async () => {
-  const f = fixture(); f.update(context({ draft: { ...context().draft!, openingAmount: '0.00' } }));
-  await f.controller.save(f.live()); assert.equal(f.calls[0].opening, null); assert.equal(f.calls[0].openingAmount, '0.00');
+test('blank and explicit zero submit valid decimal amounts with null opening metadata', async () => {
+  for (const openingAmount of ['', '0', '0.00']) {
+    const f = fixture(); f.update(context({ draft: { ...context().draft!, openingAmount } }));
+    await f.controller.save(f.live());
+    assert.equal(f.controller.getSnapshot().status, 'saved');
+    assert.equal(f.calls.length, 1);
+    assert.equal(f.calls[0].opening, null);
+    assert.equal(f.calls[0].openingAmount, openingAmount === '' ? '0' : openingAmount);
+    assert.equal(await f.controller.save(f.live()), false);
+  }
+});
+
+test('blank and explicit zero retain distinct raw origins and retry only the original command', async () => {
+  let attempts = 0;
+  const f = fixture(async () => { if (++attempts === 1) throw Error('response lost'); return { status: 'replayed', accountId: 'cash-id' }; });
+  const blank = context({ draft: { ...context().draft!, openingAmount: '' } });
+  const zero = context({ draft: { ...context().draft!, openingAmount: '0' } });
+  f.update(zero);
+  await f.controller.save(blank);
+  assert.deepEqual(f.controller.getSnapshot(), { status: 'invalid', error: 'stale' });
+  assert.equal(f.calls.length, 0); assert.equal(f.identities(), 0);
+  f.update(blank); await f.controller.save(blank);
+  assert.equal(f.controller.getSnapshot().status, 'retry-required');
+  assert.equal(f.calls[0].openingAmount, '0'); assert.equal(f.calls[0].opening, null);
+  f.update(zero); await f.controller.retrySave();
+  assert.equal(f.controller.getSnapshot().status, 'retry-blocked'); assert.equal(f.calls.length, 1);
+  f.update(blank); await f.controller.retrySave();
+  assert.equal(f.calls[0], f.calls[1]); assert.equal(f.identities(), 1);
+  assert.equal(f.controller.getSnapshot().status, 'saved');
 });
 
 function sqliteFixture(): SqliteDriver {

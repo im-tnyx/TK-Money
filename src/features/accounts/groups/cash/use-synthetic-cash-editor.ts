@@ -86,7 +86,7 @@ export function useSyntheticCashEditor(rendered: CashFormContext, readContext: (
   let message: string | null = null;
   if (enabled && (rendered.group === 'cash' || owned)) {
     const prefix = 'Synthetic test storage only. Do not enter real financial data. ';
-    let detail = 'Enter a name and an explicit nonnegative opening amount in a supported currency.';
+    let detail = 'Enter a name. Opening balance is optional; leave it blank for zero.';
     switch (owned?.state.status) {
       case 'preparing': case 'saving': detail = 'Saving synthetic Cash. Keep this screen open.'; break;
       case 'refreshing': detail = 'Cash saved. Refreshing the account list.'; break;

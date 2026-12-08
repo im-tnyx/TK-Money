@@ -41,13 +41,13 @@ export function createCashSaveController(deps: CashSaveDependencies) {
   function prepare(value: CashFormValue): Attempt {
     const identity = deps.prepareIdentity(value);
     const input: CashCreateCommand = { kind: 'cash', name: value.name, currency: value.origin.currency,
-      openingAmount: value.origin.openingAmount, effectiveDate: identity.effectiveDate, accountId: identity.accountId,
+      openingAmount: value.commandOpeningAmount, effectiveDate: identity.effectiveDate, accountId: identity.accountId,
       operationKey: identity.operationKey, opening: identity.opening };
     const plan = prepareCashCreate(input);
     const opening = plan.opening === null ? null : Object.freeze({ eventId: plan.opening.eventId, entryId: plan.opening.entryId,
       operationKey: plan.opening.operationKey, recordedAt: plan.opening.recordedAt });
     const command = Object.freeze({ kind: 'cash' as const, name: plan.account.name, currency: plan.account.currency,
-      openingAmount: value.origin.openingAmount, effectiveDate: plan.effectiveDate, accountId: plan.account.id,
+      openingAmount: value.commandOpeningAmount, effectiveDate: plan.effectiveDate, accountId: plan.account.id,
       operationKey: plan.operationKey, opening });
     return Object.freeze({ origin: value.origin, command });
   }
