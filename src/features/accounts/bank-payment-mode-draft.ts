@@ -1,14 +1,8 @@
 import { ACCOUNT_NAME_MAX_LENGTH, isAccountNameDraft, normalizeNewAccountName } from '../../domain/accounts/account-validation';
+import { BANK_MODE_TYPES, type BankModeKind } from '../../domain/accounts/bank/payment-modes';
 
 /** Names and types are transient display metadata, not bank credentials or linked financial accounts. */
-export const BANK_MODE_TYPES = [
-  { kind: 'debitCard', label: 'Debit Card', limit: 3 },
-  { kind: 'upi', label: 'UPI', limit: 3 },
-  { kind: 'cheque', label: 'Cheque', limit: 1 },
-  { kind: 'internetBanking', label: 'Internet Banking', limit: 1 },
-] as const;
-
-export type BankModeKind = typeof BANK_MODE_TYPES[number]['kind'];
+export { BANK_MODE_TYPES, type BankModeKind } from '../../domain/accounts/bank/payment-modes';
 export const BANK_MODE_NAME_MAX_LENGTH = ACCOUNT_NAME_MAX_LENGTH;
 export type BankMode = Readonly<{ id: number; name: string; kind: BankModeKind }>;
 export type BankModeEditorDraft = Readonly<{ key: number; id: number | null; name: string; kind: BankModeKind }>;
