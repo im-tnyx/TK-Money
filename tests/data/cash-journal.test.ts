@@ -217,3 +217,56 @@ test('failed stage and failed cancel preserve authoritative slot state without w
     fail = false; await journal.cancel(command()); assert.deepEqual(await counts(db), [0, 0, 0, 0, 0]);
   } finally { await db.close(); }
 });
+
+test('journal metadata writes preserve ledger and receipts; both pending phases block every account', async () => {
+  const db = memory(); const journal = createCashJournal(db);
+  const positive = command('positive'); const zero = command('zero', true);
+  const rename = { kind: 'cash.rename' as const, accountId: 'positive', expectedName: 'Fixture', name: 'Renamed' };
+  const archive = { kind: 'cash.archive' as const, accountId: 'zero', expectedName: 'Fixture' };
+  const records = () => db.read(async s => Promise.all(['ledger_events', 'ledger_entries', 'account_create_operations'].map(table => s.all('SELECT * FROM ' + table + ' ORDER BY 1', []))));
+  try {
+    await journal.stage(positive); await journal.commit(positive); await journal.acknowledge(positive);
+    await journal.stage(zero);
+    await assert.rejects(journal.manage(rename));
+    await assert.rejects(journal.manage(archive));
+    await journal.commit(zero);
+    const original = await records();
+    await assert.rejects(journal.manage(rename));
+    await assert.rejects(journal.manage(archive));
+    assert.deepEqual(await records(), original);
+    assert.equal((await journal.inspect()).status, 'committed');
+    await journal.acknowledge(zero);
+    assert.equal((await journal.manage(rename)).status, 'updated');
+    assert.equal((await journal.manage(rename)).status, 'stale');
+    assert.equal((await journal.manage({ ...archive, accountId: 'positive', expectedName: 'Renamed' })).status, 'nonzero-balance');
+    assert.equal((await journal.manage(archive)).status, 'updated');
+    assert.equal((await journal.manage(archive)).status, 'archived');
+    assert.equal((await journal.inspect()).status, 'empty');
+    const rows = await createCashRepository(db).list();
+    assert.deepEqual(rows.map(row => [row.account.id, row.account.name, row.account.status, row.balance.minorUnits]).sort(), [
+      ['positive', 'Renamed', 'active', 1250], ['zero', 'Fixture', 'archived', 0],
+    ]);
+    assert.deepEqual(await records(), original);
+    assert.deepEqual(await counts(db), [2, 1, 1, 2, 0]);
+    await assert.rejects(journal.stage(zero));
+  } finally { await db.close(); }
+});
+
+test('journal lifecycle rejects v1 and malformed durable slot before any metadata changes', async () => {
+  const wrong = createSqliteDatabase(async () => driver(':memory:'));
+  const rename = { kind: 'cash.rename' as const, accountId: 'a', expectedName: 'Fixture', name: 'Renamed' };
+  try {
+    await createCashRepository(wrong).create(command());
+    await assert.rejects(createCashJournal(wrong).manage(rename));
+    assert.equal((await createCashRepository(wrong).list())[0].account.name, 'Fixture');
+  } finally { await wrong.close(); }
+  const db = memory(); const journal = createCashJournal(db);
+  try {
+    await journal.stage(command()); await journal.commit(command()); await journal.acknowledge(command());
+    await journal.stage(command('b', true));
+    await db.write(async s => { await s.run("UPDATE pending_cash_create SET command_json='{}' WHERE slot_id=1", []); });
+    await assert.rejects(journal.manage(rename));
+    assert.equal((await createCashRepository(db).list())[0].account.name, 'Fixture');
+    assert.deepEqual(await counts(db), [1, 1, 1, 1, 1]);
+  } finally { await db.close(); }
+});

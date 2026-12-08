@@ -23,7 +23,8 @@ function noWrite(state: CashSaveState): boolean {
  * Editor IDs must be stable across route remounts, not reused for unrelated drafts.
  * This protects in-memory attempts only; never activate without durable recovery policy.
  */
-export function createCashRuntime(repository: CashRepository, canAttachEditor: (retained: boolean) => boolean = () => true) {
+export function createCashRuntime(repository: CashRepository, canAttachEditor: (retained: boolean) => boolean = () => true,
+  canManageAccounts: () => boolean = () => true) {
   const list = createCashListController(repository);
   let slot: EditorSlot | null = null;
   let editorSnapshot: EditorSnapshot | null = null;
@@ -111,14 +112,19 @@ export function createCashRuntime(repository: CashRepository, canAttachEditor: (
     return lease;
   }
 
+  function canManage(): boolean {
+    const current = list.getSnapshot();
+    return !slot && canManageAccounts() && !current.busy && current.read.status === 'ready';
+  }
   return Object.freeze({
     list: Object.freeze({ getSnapshot: list.getSnapshot, subscribe: list.subscribe, refresh: list.refresh }),
     attachEditor,
     /** The root owner must retain and reconcile this slot before admitting another editor. */
     getEditor: () => editorSnapshot,
     subscribeEditor(listener: () => void): () => void { editorListeners.add(listener); return () => { editorListeners.delete(listener); }; },
+    canManage,
     async manage(command: CashLifecycleCommand, revision: number): Promise<boolean> {
-      if (slot) return false;
+      if (!canManage()) return false;
       return list.manage(command, revision);
     },
   });

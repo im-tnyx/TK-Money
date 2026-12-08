@@ -5,6 +5,9 @@ import { postingPrecision } from '../../domain/money/currency';
 import type { createSqliteDatabase, WriteSession } from '../sqlite/database';
 import { loadBasicHistory } from './basic-history';
 import { writeCashCreateInSession } from './cash-repository';
+import { prepareCashLifecycle, type CashLifecycleCommand } from '../../domain/accounts/cash/lifecycle-command';
+import type { CashLifecycleResult } from '../../features/accounts/application/cash-repository';
+import { writeCashLifecycleInSession } from './cash-lifecycle';
 
 type Database = ReturnType<typeof createSqliteDatabase>;
 export type CashJournalState = Readonly<{ status: 'empty' }> |
@@ -90,11 +93,21 @@ function requireExpected(slot: Awaited<ReturnType<typeof readSlot>>, expected: S
 }
 
 /** Opt-in v2 candidate. All commands require an explicit caller action; inspect never posts.
- * The root and screens do not use this journal yet. No production key/date generation here.
+ * Synthetic owner only. No production key/date generation or storage activation here.
  */
 export function createCashJournal(database: Database) {
   return Object.freeze({
     inspect: () => database.write(async session => (await readSlot(session)).state),
+    /** No metadata writes while any create is unresolved. Check the actual
+     * durable slot (including schema, foreign keys and history) in the SAME
+     * BEGIN IMMEDIATE transaction as the lifecycle update. */
+    async manage(input: CashLifecycleCommand): Promise<CashLifecycleResult> {
+      const command = prepareCashLifecycle(input);
+      return database.write(async session => {
+        requireJournal((await readSlot(session)).state.status === 'empty');
+        return writeCashLifecycleInSession(session, command);
+      });
+    },
     async stage(input: CashCreateCommand): Promise<CashJournalState> {
       const expected = capture(input);
       return database.write(async session => {

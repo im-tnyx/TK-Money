@@ -36,7 +36,7 @@ test('journal startup inspects before ready; recovery actions never create a new
   assert.match(root, /await activeRuntime.list.refresh\(\);[\s\S]*?read.model.active.some\(row => row.account.id === actual.accountId\)[\s\S]*?activeJournal.acknowledge\(expected.command\)/);
   assert.match(root, /!snapshot.recovery \|\| retained/);
   assert.match(runtime, /if \(!canAttachEditor\(slot !== null\)\) return null/);
-  assert.match(root, /snapshot.status !== 'ready' \|\| mode === 'journal'/);
+  assert.match(root, /const canManageAccounts = \(\) => current\(\) && snapshot.status === 'ready' &&\s*\(mode === 'legacy' \|\| \(!!journal && !snapshot.recovery\)\)/);
 });
 
 test('synthetic test lane and pending recovery stay explicitly labeled across Account and Detail', () => {
@@ -92,4 +92,20 @@ test('Add Cash Save binds only a current synthetic runtime and locks the submitt
   assert.match(view, /<Button label="Retry account refresh"/);
   assert.match(view, /<Button label="Return to Account"/);
   assert.match(hook, /Synthetic test storage only\. Do not enter real financial data\./);
+});
+
+test('V2 Cash management requires current root, free editor, ready list and verified empty journal in the write transaction', () => {
+  const root = read('src/platform/accounts/accounts-root.ts');
+  const runtime = read('src/features/accounts/groups/cash/cash-runtime.ts');
+  const journal = read('src/data/accounts/cash-journal.ts');
+  const lifecycle = read('src/data/accounts/cash-lifecycle.ts');
+  assert.match(root, /if \(!canManageAccounts\(\)\) throw new Error\('Accounts unavailable'\)/);
+  assert.match(root, /if \(mode === 'legacy'\) return repository.manage\(command\)/);
+  assert.match(root, /try \{ return await activeJournal.manage\(command\); \}\s*catch \{[\s\S]*?publish\(\{ status: 'ready', runtime: created, recovery: unknownRecovery\(\) \}\)/);
+  assert.match(runtime, /return !slot && canManageAccounts\(\) && !current.busy && current.read.status === 'ready'/);
+  assert.match(runtime, /if \(!canManage\(\)\) return false;\s*return list.manage\(command, revision\)/);
+  assert.match(journal, /async manage\(input: CashLifecycleCommand\)[\s\S]*?prepareCashLifecycle\(input\)[\s\S]*?return database.write\(async session => \{\s*requireJournal\(\(await readSlot\(session\)\).state.status === 'empty'\);\s*return writeCashLifecycleInSession\(session, command\)/);
+  assert.match(lifecycle, /user_version !== 1\) throw new Error/);
+  assert.match(lifecycle, /if \(balance.minorUnits !== 0\) return Object.freeze\(\{ status: 'nonzero-balance' \}\)/);
+  assert.doesNotMatch(lifecycle, /DELETE FROM|INSERT INTO|UPDATE ledger_|UPDATE account_create_operations/);
 });

@@ -125,18 +125,45 @@ test('detached failed editor is retired only after explicit inspection and canno
   } finally { await root.close(); }
 });
 
-test('journal mode rejects legacy database and refuses lifecycle writes even with empty slot', async () => {
+test('journal mode rejects legacy database and admits only reconciled current lifecycle commands', async () => {
   const wrong = createSqliteDatabase(async () => driver(':memory:'));
   const wrongRoot = createAccountsRoot(() => wrong, 'journal');
   try { assert.equal(await wrongRoot.initialize(), false); assert.equal(recovery(wrongRoot).status, 'unknown'); }
   finally { await wrongRoot.close(); }
   const db = memory(); const root = createAccountsRoot(() => db, 'journal');
   try {
-    const journal = createCashJournal(db); await journal.stage(command); await journal.commit(command); await journal.acknowledge(command);
-    await root.initialize(); const runtime = ready(root); const revision = runtime.list.getSnapshot().revision;
-    await runtime.manage({ kind: 'cash.rename', accountId: 'a', expectedName: command.name, name: 'Other' }, revision);
-    assert.equal(runtime.list.getSnapshot().read.model?.active[0].account.name, command.name);
-    assert.equal(await root.close(), true); assert.equal(runtime.attachEditor('route-a', inputs), null);
+    await root.initialize(); const runtime = ready(root);
+    const editor = runtime.attachEditor('route-a', inputs)!;
+    assert.ok(editor); assert.equal(runtime.canManage(), false);
+    await editor.save(context);
+    const rename = { kind: 'cash.rename' as const, accountId: 'a', expectedName: command.name, name: 'Other' };
+    const archive = { kind: 'cash.archive' as const, accountId: 'a', expectedName: 'Other' };
+    const revision = runtime.list.getSnapshot().revision;
+    assert.equal(await runtime.manage(rename, revision), false);
+    assert.ok(editor.release());
+    assert.equal(runtime.canManage(), false);
+    assert.equal(await runtime.manage(rename, revision), false);
+    assert.equal(await root.recoverCash('acknowledge', recovery(root)), true);
+    assert.equal(runtime.canManage(), true);
+    assert.equal(await runtime.manage(rename, revision), false);
+    const fresh = runtime.list.getSnapshot().revision;
+    const updating = runtime.manage(rename, fresh);
+    assert.equal(runtime.canManage(), false);
+    assert.equal(runtime.attachEditor('route-b', inputs), null);
+    assert.equal(await runtime.manage(rename, fresh), false);
+    assert.equal(await root.close(), false);
+    assert.equal(await updating, true);
+    assert.equal(runtime.list.getSnapshot().read.model?.active[0].account.name, 'Other');
+    assert.deepEqual(runtime.list.getSnapshot().management, { status: 'settled', outcome: 'updated', refresh: 'success' });
+    assert.equal(await runtime.manage(archive, runtime.list.getSnapshot().revision), true);
+    assert.deepEqual(runtime.list.getSnapshot().management, { status: 'settled', outcome: 'nonzero-balance', refresh: 'success' });
+    assert.equal((await root.readCashHistory('a'))?.balance.minorUnits, 1234);
+    assert.equal(await count(db, 'account_create_operations'), 1);
+    assert.equal(await count(db, 'ledger_events'), 1);
+    assert.equal(await root.close(), true);
+    assert.equal(runtime.canManage(), false);
+    assert.equal(await runtime.manage(rename, runtime.list.getSnapshot().revision), false);
+    assert.equal(runtime.attachEditor('route-b', inputs), null);
   } finally { await root.close(); }
 });
 
@@ -319,5 +346,63 @@ test('synthetic editor identity and live draft bind to the journal without dupli
     assert.equal(await count(db, 'ledger_events'), 1);
     assert.equal(await count(db, 'account_create_operations'), 2);
     assert.equal(await count(db, 'pending_cash_create'), 0);
+  } finally { await root.close(); }
+});
+
+test('a durable pending slot unseen by the root blocks lifecycle and requires explicit recovery inspection', async () => {
+  const db = memory(); const root = createAccountsRoot(() => db, 'journal');
+  try {
+    const journal = createCashJournal(db);
+    await journal.stage(command); await journal.commit(command); await journal.acknowledge(command);
+    await root.initialize(); const runtime = ready(root);
+    const next: CashCreateCommand = { ...command, accountId: 'b', operationKey: 'create-b', openingAmount: '0', opening: null };
+    await journal.stage(next);
+    const rename = { kind: 'cash.rename' as const, accountId: 'a', expectedName: command.name, name: 'Other' };
+    assert.equal(await runtime.manage(rename, runtime.list.getSnapshot().revision), true);
+    assert.deepEqual(runtime.list.getSnapshot().management, { status: 'settled', outcome: 'uncertain', refresh: 'success' });
+    assert.equal(runtime.list.getSnapshot().read.model?.active[0].account.name, command.name);
+    assert.equal(recovery(root).status, 'unknown');
+    assert.equal(runtime.canManage(), false);
+    assert.equal(runtime.attachEditor('route-b', inputs), null);
+    assert.equal(await runtime.manage(rename, runtime.list.getSnapshot().revision), false);
+    assert.equal(await root.recoverCash('inspect', recovery(root)), true);
+    assert.equal(recovery(root).status, 'prepared');
+    assert.equal(await count(db, 'accounts'), 1);
+    assert.equal(await root.recoverCash('cancel', recovery(root)), true);
+    assert.equal(await ready(root).manage(rename, ready(root).list.getSnapshot().revision), true);
+    assert.equal(ready(root).list.getSnapshot().read.model?.active[0].account.name, 'Other');
+  } finally { await root.close(); }
+});
+
+test('failed lifecycle update rolls back, blocks new writes and never automatically retries on inspection', async () => {
+  let fail = true; let updates = 0;
+  const db = createSqliteDatabase(async () => {
+    const base = driver(':memory:');
+    return { ...base, run: async (sql, params) => {
+      const result = await base.run(sql, params);
+      if (sql.startsWith('UPDATE accounts SET')) {
+        updates++; if (fail) throw Error('fixture lifecycle failure');
+      }
+      return result;
+    } };
+  }, CASH_JOURNAL_MIGRATIONS);
+  const root = createAccountsRoot(() => db, 'journal');
+  try {
+    const journal = createCashJournal(db);
+    await journal.stage(command); await journal.commit(command); await journal.acknowledge(command);
+    await root.initialize(); const runtime = ready(root);
+    const rename = { kind: 'cash.rename' as const, accountId: 'a', expectedName: command.name, name: 'Other' };
+    await runtime.manage(rename, runtime.list.getSnapshot().revision);
+    assert.equal(updates, 1);
+    assert.equal(recovery(root).status, 'unknown');
+    assert.equal(runtime.list.getSnapshot().read.model?.active[0].account.name, command.name);
+    assert.equal(runtime.canManage(), false);
+    fail = false;
+    assert.equal(await root.recoverCash('inspect', recovery(root)), true);
+    assert.equal(updates, 1);
+    assert.equal(ready(root).list.getSnapshot().read.model?.active[0].account.name, command.name);
+    await ready(root).manage(rename, ready(root).list.getSnapshot().revision);
+    assert.equal(updates, 2);
+    assert.equal(ready(root).list.getSnapshot().read.model?.active[0].account.name, 'Other');
   } finally { await root.close(); }
 });

@@ -52,6 +52,8 @@ export function createAccountsRoot(createDatabase: (() => Database) | null, mode
   function makeRuntime(db: Database): Runtime {
     const repository = createCashRepository(db);
     const current = () => runtime === created;
+    const canManageAccounts = () => current() && snapshot.status === 'ready' &&
+      (mode === 'legacy' || (!!journal && !snapshot.recovery));
     const guarded: CashRepository = Object.freeze({
       async create(command) {
         if (!current() || snapshot.status !== 'ready') throw new Error('Accounts unavailable');
@@ -74,8 +76,17 @@ export function createAccountsRoot(createDatabase: (() => Database) | null, mode
         }
       },
       async manage(command) {
-        if (!current() || snapshot.status !== 'ready' || mode === 'journal') throw new Error('Accounts unavailable');
-        return repository.manage(command);
+        if (!canManageAccounts()) throw new Error('Accounts unavailable');
+        if (mode === 'legacy') return repository.manage(command);
+        const activeJournal = journal;
+        if (!activeJournal) throw new Error('Cash journal unavailable');
+        try { return await activeJournal.manage(command); }
+        catch {
+          // A hidden pending slot, failed write or lost response must not
+          // permit a new command. Explicit inspection reconciles the root.
+          publish({ status: 'ready', runtime: created, recovery: unknownRecovery() });
+          throw new Error('Cash management requires reconciliation');
+        }
       },
       async list() {
         if (!current() || (snapshot.status !== 'ready' && snapshot.status !== 'initializing')) throw new Error('Accounts unavailable');
@@ -83,7 +94,7 @@ export function createAccountsRoot(createDatabase: (() => Database) | null, mode
       },
     });
     const created: Runtime = createCashRuntime(guarded, retained => mode === 'legacy' ||
-      (current() && snapshot.status === 'ready' && (!snapshot.recovery || retained)));
+      (current() && snapshot.status === 'ready' && (!snapshot.recovery || retained)), canManageAccounts);
     return created;
   }
   function replaceRuntime(db: Database): Runtime {

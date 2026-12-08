@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1j synthetic Cash Add Save candidate; C1i mobile CI PASS; C1j locked TypeScript/theme/domain PASS; preview contract repair candidate; new CI and SQLite/native regressions pending; production Save blocked. |
+| Status | PR #31 C1k1 synthetic Cash lifecycle runtime candidate; C1j exact-head mobile/attribution CI PASS; fresh C1k1 CI and SQLite/native acceptance pending; production writes blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Verify exact-head C1j mobile checks and C1i/C1j data regressions, then C1k Manage lifecycle; C1l native interruption and acceptance. Verify exact-head CI and device visuals. Production activation and integrity gates retained. |
+| Next action | Verify C1k1 exact-head checks and C1i/C1j/C1k1 data regressions; then C1k2 bind Manage Accounts UI to the current runtime; C1l native interruption and acceptance. Verify exact-head CI and device visuals. Production activation and integrity gates retained. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 
