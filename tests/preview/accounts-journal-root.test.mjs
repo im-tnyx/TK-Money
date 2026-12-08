@@ -109,3 +109,32 @@ test('V2 Cash management requires current root, free editor, ready list and veri
   assert.match(lifecycle, /if \(balance.minorUnits !== 0\) return Object.freeze\(\{ status: 'nonzero-balance' \}\)/);
   assert.doesNotMatch(lifecycle, /DELETE FROM|INSERT INTO|UPDATE ledger_|UPDATE account_create_operations/);
 });
+
+test('Manage Accounts observes Cash runtime admission and confirms only current displayed metadata actions', () => {
+  const hook = read('src/features/accounts/use-manage-accounts.ts');
+  const view = read('src/features/accounts/manage-accounts-screen.tsx');
+  const intent = read('src/features/accounts/cash-management-intent.ts');
+  assert.match(hook, /const enabled = __DEV__ && synthetic/);
+  assert.match(hook, /enabled && snapshot.status === 'ready' \? snapshot.runtime : null/);
+  assert.match(hook, /now.status === 'ready' && now.runtime === expected && !now.recovery/);
+  assert.match(hook, /useSyncExternalStore\(runtime\?\.subscribeEditor/);
+  assert.match(hook, /value.runtime.canManage\(\)/);
+  assert.match(hook, /editorRef.current !== displayed \|\| submitting.current \|\| !focused\(\)/);
+  assert.match(hook, /submitting.current = token;[\s\S]*?await displayed.runtime.manage\(command, displayed.target.revision\)/);
+  assert.match(hook, /if \(!focused\(\) \|\| editorRef.current !== displayed\) return/);
+  assert.match(hook, /usePreventRemove\(editor !== null \|\| isSubmitting, dismissEditor\)/);
+  assert.match(intent, /current.revision === target.revision &&\s*current.read.model.active.includes\(target.row\)/);
+  assert.match(intent, /kind === 'archive' && balance.minorUnits !== 0/);
+  assert.match(view, /<BottomSheet visible=\{sheet !== null\}/);
+  assert.equal((view.match(/<BottomSheet\b/g) ?? []).length, 1);
+  assert.match(view, /dismissDisabled=\{!sheet \|\| sheet.busy\}/);
+  assert.match(view, /<InputField key=\{sheet.key\}/);
+  assert.match(view, /label="Archive"[^>]*disabled=\{!sheet.canArchive\}/);
+  assert.match(view, /Archive "\{sheet.accountName\}"\?/);
+  assert.match(view, /<Text accessibilityRole="header" style=\{heading\}>Cash<\/Text>\s*<Card border="outline">/);
+  assert.match(view, /<Text accessibilityRole="header" style=\{heading\}>Archived Accounts<\/Text>\s*<Card border="outline">/);
+  assert.match(view, /subtitle="Archived" value=\{row.amount\} density="account-list" separator=\{false\} showChevron=\{false\} \/>/);
+  assert.match(hook, /Resolve pending recovery on Account before changing accounts/);
+  assert.doesNotMatch(hook + view, /recoverCash\(|retrySave\(|expo-sqlite|onDelete|onRestore/);
+  assert.doesNotMatch(hook, /\.create\(/);
+});

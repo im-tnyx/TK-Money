@@ -1,8 +1,85 @@
+import { StyleSheet, Text, View } from 'react-native';
+import { useReduceMotion } from '../../platform/use-reduce-motion';
+import { useAppTheme } from '../../shared/theme/theme-provider';
+import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
+import { accountListTokens, layout, typographyTokens } from '../../shared/theme/tokens';
+import { BottomSheet } from '../../shared/ui/bottom-sheet';
+import { Button } from '../../shared/ui/button';
+import { Card } from '../../shared/ui/card';
+import { InputField } from '../../shared/ui/input-field';
+import { MaterialTabIcon } from '../../shared/ui/material-tab-icon';
+import { SelectionRow } from '../../shared/ui/selection-row';
 import { SettingsScaffold } from '../settings/settings-scaffold';
 import { accountAddAction } from './account-entry-navigation';
 import type { useManageAccounts } from './use-manage-accounts';
 
-export function ManageAccountsScreen({ onBack, onAdd }: ReturnType<typeof useManageAccounts>) {
-  // Account setup remains a transient preview; saved-account management needs its own approved contract.
-  return <SettingsScaffold title="Manage Accounts" onBack={onBack} rightAction={accountAddAction(onAdd)} />;
+type Model = ReturnType<typeof useManageAccounts>;
+function CashManagementSheet({ sheet }: { sheet: Model['sheet'] }) {
+  const { colors, fontStyle } = useAppTheme();
+  const reduceMotion = useReduceMotion();
+  const caption = [typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }];
+  const title = sheet?.kind === 'rename' ? 'Rename Account' : sheet?.kind === 'archive' ? 'Archive Account?' : 'Account Actions';
+  return <BottomSheet visible={sheet !== null} contentMounted={sheet !== null} title={title}
+    backdropLabel="Dismiss Cash account actions" dismissLabel="Cancel" dismissDisabled={!sheet || sheet.busy}
+    onDismiss={sheet?.onDismiss} reduceMotion={reduceMotion} keyboardAvoiding headerGap="compact" contentGap="roomy" actionPresentation="ghost"
+    footer={sheet && sheet.kind !== 'actions' ? <Button label={sheet.kind === 'archive' ? 'Archive' : 'Save'}
+      accessibilityLabel={sheet.kind === 'archive' ? 'Confirm archive account' : 'Save account name'} variant="filled"
+      tone={sheet.kind === 'archive' ? 'destructive' : 'accent'} size="md" width="full"
+      disabled={!sheet.canConfirm} loading={sheet.busy} loadingLabel="Saving…" onPress={sheet.onConfirm} /> : undefined}>
+    {sheet && <>
+      <Text style={caption}>{sheet.accountName} · {sheet.amount}</Text>
+      {sheet.kind === 'actions' ? <>
+        <Button label="Rename" variant="outline" size="md" width="full" disabled={!sheet.canChoose} onPress={sheet.onRename} />
+        <Button label="Archive" variant="outline" tone="destructive" size="md" width="full" disabled={!sheet.canArchive} onPress={sheet.onArchive} />
+        {!sheet.canArchive && sheet.canChoose && <Text style={caption}>Only zero-balance accounts can be archived.</Text>}
+      </> : sheet.kind === 'rename' ?
+        <InputField key={sheet.key} accessibilityLabel="Account Name" variant="outline" padding="inset"
+          value={sheet.name} onChangeText={sheet.onName} disabled={!sheet.canChoose} placeholder="Account Name"
+          autoCapitalize="words" autoCorrect={false} multiline={false} /> :
+        <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>
+          Archive "{sheet.accountName}"? It will leave the active accounts list. Financial history is retained. Restore is not available.
+        </Text>}
+      {sheet.error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[...caption, { color: colors.destructive }]}>{sheet.error}</Text>}
+    </>}
+  </BottomSheet>;
 }
+
+export function ManageAccountsScreen({ onBack, onAdd, active, archived, showRows, message, notice, sheet, addDisabled, onRefresh }: Model) {
+  const { colors, fontStyle, resolvedSurfaceStyle } = useAppTheme();
+  const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
+  const caption = [typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }];
+  const heading = [typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }, styles.header];
+  return <SettingsScaffold title="Manage Accounts" onBack={onBack} rightAction={{ ...accountAddAction(onAdd), disabled: addDisabled }}
+    overlay={<CashManagementSheet sheet={sheet} />}>
+    <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
+    {notice && <Text accessibilityLiveRegion="polite" style={caption}>{notice}</Text>}
+    {showRows && <>
+      <View>
+        <Text accessibilityRole="header" style={heading}>Cash</Text>
+        <Card border="outline">
+          {active.length === 0 && <SelectionRow label="No active Cash accounts" density="account-list" showChevron={false} />}
+          {active.map((row, index) => <View key={row.id} style={index > 0 ? [styles.divider, { borderTopColor: dividerColor }] : undefined}>
+            <SelectionRow label={row.name} value={row.amount} density="account-list" separator={false} showChevron={false}
+              accessibilityLabel={'Manage ' + row.name + ', ' + row.amount} accessibilityHint="Open account actions"
+              disabled={row.disabled} onPress={row.onPress}
+              trailing={<MaterialTabIcon name="more_horiz" weight={200} color={colors.textPrimary} />} />
+          </View>)}
+        </Card>
+      </View>
+      {archived.length > 0 && <View>
+        <Text accessibilityRole="header" style={heading}>Archived Accounts</Text>
+        <Card border="outline">
+          {archived.map((row, index) => <View key={row.id} style={index > 0 ? [styles.divider, { borderTopColor: dividerColor }] : undefined}>
+            <SelectionRow label={row.name} subtitle="Archived" value={row.amount} density="account-list" separator={false} showChevron={false} />
+          </View>)}
+        </Card>
+      </View>}
+    </>}
+    {onRefresh && <Button label="Refresh accounts" variant="outline" onPress={onRefresh} />}
+  </SettingsScaffold>;
+}
+
+const styles = StyleSheet.create({
+  header: { ...accountListTokens.header, paddingHorizontal: layout.cardHorizontalPadding },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, alignSelf: 'stretch' },
+});

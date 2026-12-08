@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1k1 synthetic Cash lifecycle runtime candidate; C1j exact-head mobile/attribution CI PASS; fresh C1k1 CI and SQLite/native acceptance pending; production writes blocked. |
+| Status | PR #31 C1k2 synthetic Cash Manage Accounts UI candidate; C1k1 exact-head mobile/attribution CI PASS; fresh UI CI and SQLite/native acceptance pending; production writes blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Verify C1k1 exact-head checks and C1i/C1j/C1k1 data regressions; then C1k2 bind Manage Accounts UI to the current runtime; C1l native interruption and acceptance. Verify exact-head CI and device visuals. Production activation and integrity gates retained. |
+| Next action | Verify C1k2 exact-head checks, all data regressions and Manage UI native visuals; C1l native interruption and acceptance. Verify exact-head CI and device visuals. Production activation and integrity gates retained. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 

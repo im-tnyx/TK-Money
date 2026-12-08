@@ -113,7 +113,7 @@ test('More and Currency rows consume named settings layout tokens; TopBar consum
   assert.match(bar, /sideWithAction: \{ width: topBar\.textActionSideWidth \}/);
 });
 
-test('Manage Accounts shares the Add Account route and remains a non-persistent preview', () => {
+test('Manage Accounts shares the Add Account route and admits only synthetic Cash management', () => {
   const read = (file) => readFileSync(path.join(process.cwd(), file), 'utf8');
   const more = read('src/features/settings/more-screen.tsx');
   const controller = read('src/features/settings/use-more-screen.ts');
@@ -131,12 +131,14 @@ test('Manage Accounts shares the Add Account route and remains a non-persistent 
   assert.match(controller, /onOpenManageAccounts: \(\) => \{ navigationGate\.current\.open\(\(\) => router\.push\('\/\(tabs\)\/more\/manage-accounts'\), tap\)/);
   assert.match(layout, /<Stack.Screen name="manage-accounts" options=\{\{ title: 'Manage Accounts', gestureEnabled: true, animation: settingsStackAnimation\(reduceMotion\) \}\}/);
   assert.match(route, /<ManageAccountsScreen \{\.\.\.useManageAccounts\(\)\} \/>/);
-  assert.match(view, /<SettingsScaffold title="Manage Accounts" onBack=\{onBack\} rightAction=\{accountAddAction\(onAdd\)\} \/>/);
+  assert.match(view, /<SettingsScaffold title="Manage Accounts" onBack=\{onBack\} rightAction=\{\{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}\}/);
   assert.match(account, /rightAction: accountAddAction\(onAdd\)/);
-  assert.doesNotMatch(view, /<Text\b|Account management is not available yet|Account setup is currently a preview|Saved account management will be available/);
-  assert.match(view, /\/\/ Account setup remains a transient preview; saved-account management needs its own approved contract\./);
-  assert.doesNotMatch(view, /<Pressable|<TextInput|<FlatList|onDelete|onSave|onEdit|Default Cash/);
-  assert.match(back, /return useAccountEntryNavigation\(\)/);
+  assert.match(back, /const enabled = __DEV__ && synthetic/);
+  assert.match(back, /const entry = useAccountEntryNavigation\(\)/);
+  assert.match(back, /entry.onAdd\(\)/);
+  assert.match(back, /else entry.onBack\(\)/);
+  assert.match(view, /<CashManagementSheet sheet=\{sheet\} \/>/);
+  assert.doesNotMatch(view, /<Pressable|<TextInput|<FlatList|onDelete|Default Cash/);
   assert.match(hook, /useFocusEffect\(useCallback\(\(\) => \{ entry\.current\.reset\(\); \}/);
   assert.match(hook, /entry\.current\.add\(router\)/);
   assert.match(hook, /entry\.current\.backFromManage\(router\)/);
