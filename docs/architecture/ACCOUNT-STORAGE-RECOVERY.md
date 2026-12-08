@@ -256,3 +256,26 @@ const diagnostic = createNativeSecureStoreFixture({
 ~~~
 
 The accessibility option is a diagnostic candidate, not a production decision. No biometric authorization policy is selected. Verify fresh inspect, explicit initialize/readback, repeated inspect, force-stop/relaunch/inspect, unavailable/error behavior and locked/unlocked device behavior on Android/iOS. Do not uninstall, reset, delete or create another item to conceal a failure. Record exact app identity, SDK versions, build SHA and redacted outcomes. SecureStore native binding, actual file fixture adapter/build, protected nonpurgeable path, backup/transfer and production key lifecycle remain unverified. No production configuration/dependency or SR approval inferred from these tests.
+
+### C2b3 generated native diagnostic project (prepare only)
+
+[Preparation helper](../../scripts/native/prepare-storage-diagnostic.mjs) creates a new OS temporary directory outside the repository from the exact checked-out commit and a fixed source allowlist; [entry template](../../scripts/native/storage-diagnostic-entry.tsx.txt) binds the existing three diagnostics. Existing TK Money app configuration, EAS identity, signing, credentials, Metro and native directories are not used. Generated app ID is `com.tanik.tkstoragediagnostic.s<first-12-SHA>`, separate per source revision; verify that exact ID is not an unrelated installed app before installing. Repeated generation of the same SHA gives a new project directory but the same native app ID, not proof of a fresh installation. Preserve existing device test evidence.
+
+On a registry-accessible Android or macOS/iOS native build host, use a clean disposable checkout of this exact PR revision and Node24. The helper only writes a separate project; it does not install packages or start a server. Review generated package.json/app.json, then execute the following **inside the generated project only**:
+
+~~~sh
+DIAG_DIR="$(node scripts/native/prepare-storage-diagnostic.mjs "$(git rev-parse HEAD)")" || exit 1
+cd "$DIAG_DIR" || exit 1
+npm install
+npx expo install --check
+npm run typecheck
+npx expo config --type public
+~~~
+
+Stop on dependency/version/identity mismatch. Verify the diagnostic native ID on both platforms, disabled updates, no existing project identity, and both config plugins before prebuild. Retain the generated lockfile privately and record resolved versions; dependency trees are not claimed identical to the main repo. SDK58 candidate expo-secure-store 58.0.3 and expo-application 58.1.2 require actual installer/SDK checks. The [SQLite](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/), [FileSystem](https://docs.expo.dev/versions/v58.0.0/sdk/filesystem/), [SecureStore](https://docs.expo.dev/versions/v58.0.0/sdk/securestore/) and [Application](https://docs.expo.dev/versions/latest/sdk/application/) docs establish API intent only.
+
+With required local SDKs and separately available device/signing permission, use the dedicated project to run `npx expo prebuild` and the appropriate `npx expo run:android --port 8091` or `npx expo run:ios --device --port 8091`, after verifying the chosen port is free; do not terminate a listener or reuse the existing Codespace preview. iOS needs macOS/Xcode. Do not submit an EAS build, publish, install over the normal app, or copy signing/production configuration. Native installation and execution were not performed by the connector.
+
+The UI allows actions only in development mode and when the actual native application ID matches the generated ID. SQLCipher capability, fresh file fixture, SecureStore inspect and explicitly confirmed fresh-install initialization are separate user actions. The file adapter uses the disposable app's document sandbox solely for synthetic evidence, not a production path policy. It rejects existing scratch reservation, unknown directory contents/sidecars and ambiguous paths, reads at most 1 MiB via a read-only handle and checks length/size. A successful listing of the exclusive directory is required before absence is reported. Native URI normalization, directory creation exclusivity, FileMode/SDK binding and actual encryption require device evidence; this is not a cross-process isolation guarantee.
+
+Record source SHA, diagnostic app ID, native build and SDK versions, OS/device, capability result, file result, SecureStore initial inspect/confirmed initialize and relaunch inspect, lock/unlock behavior and redacted failure stages. No auto-run, reset or delete after failure; do not initialize on a missing marker after relaunch. No plaintext or production financial data. Preparation tests and stub compilation do not constitute native build or storage acceptance.

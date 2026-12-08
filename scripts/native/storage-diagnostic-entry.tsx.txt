@@ -1,0 +1,85 @@
+import { useRef, useState } from 'react';
+import { Button, Platform, ScrollView, Switch, Text, View } from 'react-native';
+import { registerRootComponent } from 'expo';
+import * as Application from 'expo-application';
+import { Directory, File, FileMode, Paths } from 'expo-file-system';
+import * as SecureStore from 'expo-secure-store';
+import { SOURCE_SHA, DIAGNOSTIC_ID } from './build-source';
+import { runNativeSqlCipherCapabilityProbe } from './tests/native/sqlcipher-capability';
+import { runNativeSqlCipherFileFixture, SQLCIPHER_FIXTURE_NAME, type CipherScratch } from './tests/native/sqlcipher-file-fixture';
+import { createNativeSecureStoreFixture, SECURE_STORE_FIXTURE_SERVICE } from './tests/native/secure-store-fixture';
+
+const allowed = __DEV__ && (Platform.OS === 'android' || Platform.OS === 'ios') && Application.applicationId === DIAGNOSTIC_ID;
+let secureOwner: ReturnType<typeof createNativeSecureStoreFixture> | null = null;
+function secure() {
+  const options: SecureStore.SecureStoreOptions = { keychainService: SECURE_STORE_FIXTURE_SERVICE, keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY, requireAuthentication: false };
+  return secureOwner ??= createNativeSecureStoreFixture({
+    available: () => SecureStore.isAvailableAsync(),
+    read: item => SecureStore.getItemAsync(item, options),
+    write: (item, value) => SecureStore.setItemAsync(item, value, options),
+  });
+}
+
+// This disposable app's sandbox is not a production storage policy. Never reuse a directory.
+async function reserveFresh(): Promise<CipherScratch> {
+  const dir = new Directory(Paths.document, 'tk-money-cipher-fixture-v1');
+  const uri = dir.uri;
+  if (!uri.startsWith('file:///') || /[%?#\\\u0000-\u001f\u007f]/u.test(uri)) throw new Error('Unsupported diagnostic path');
+  const directory = uri.slice('file://'.length).replace(/\/$/, '');
+  if (directory.includes('//') || directory.includes('/../') || directory.includes('/./')) throw new Error('Unsupported diagnostic path');
+  dir.create({ intermediates: false, overwrite: false, idempotent: false });
+  if (dir.list().length !== 0) throw new Error('Scratch directory not empty');
+  return {
+    directory,
+    async readBytes(maximum) {
+      if (!Number.isSafeInteger(maximum) || maximum < 16 || maximum > 1024 * 1024) throw new Error('Invalid bound');
+      const entries = dir.list(); // A failed listing is not proof of absence.
+      if (entries.length === 0) return null;
+      const file = entries[0];
+      if (entries.length !== 1 || !(file instanceof File) || file.name !== SQLCIPHER_FIXTURE_NAME) throw new Error('Unexpected scratch contents');
+      const handle = file.open(FileMode.ReadOnly);
+      try {
+        const size = handle.size;
+        if (size === null || !Number.isSafeInteger(size) || size < 16 || size > maximum) throw new Error('Invalid fixture size');
+        const bytes = await handle.readBytes(size);
+        if (bytes.length !== size || handle.size !== size) throw new Error('Incomplete fixture read');
+        return bytes;
+      } finally { handle.close(); }
+    },
+  };
+}
+
+type Result = { status: string; stage?: string; version?: string };
+function App() {
+  const active = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [result, setResult] = useState('No diagnostic run.');
+  async function run(label: string, task: () => Promise<Result>) {
+    if (!allowed || active.current) return;
+    active.current = true;
+    setBusy(true);
+    try {
+      const value = await task();
+      setResult(label + ': ' + value.status + (value.stage ? ' / ' + value.stage : '') + (value.version ? ' / ' + value.version : ''));
+    } catch { setResult(label + ': blocked / runtime'); }
+    finally { active.current = false; setBusy(false); }
+  }
+  return <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 16 }}>
+    <Text style={{ fontSize: 22, fontWeight: '600' }}>TK Storage Diagnostic</Text>
+    <Text>Source: {SOURCE_SHA}</Text>
+    <Text>{allowed ? 'Dedicated native development app. Synthetic data only.' : 'Blocked: incorrect native app identity or runtime.'}</Text>
+    <Button title="Check SQLCipher capability" disabled={!allowed || busy} onPress={() => { void run('Capability', runNativeSqlCipherCapabilityProbe); }} />
+    <Button title="Run encrypted file fixture (fresh scratch only)" disabled={!allowed || busy} onPress={() => { void run('Encrypted file', () => runNativeSqlCipherFileFixture(reserveFresh)); }} />
+    <Button title="Inspect SecureStore marker" disabled={!allowed || busy} onPress={() => { void run('SecureStore', async () => (await secure())({ type: 'inspect' })); }} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Switch disabled={!allowed || busy} value={confirmed} onValueChange={setConfirmed} /><Text style={{ flex: 1 }}>I independently verified this is a fresh disposable install.</Text></View>
+    <Button title="Initialize synthetic SecureStore marker" disabled={!allowed || busy || !confirmed} onPress={() => {
+      if (!confirmed || active.current) return;
+      setConfirmed(false);
+      void run('SecureStore', async () => (await secure())({ type: 'initialize', freshInstallationConfirmed: true }));
+    }} />
+    <Text accessibilityLiveRegion="polite">{result}</Text>
+    <Text>After relaunch inspect only. Preserve failure evidence. Never reset, delete or enter real financial data.</Text>
+  </ScrollView>;
+}
+registerRootComponent(App);
