@@ -1,6 +1,6 @@
 # Account storage security and recovery
 
-Status: synthetic C1i recovery and C1j Add route implemented; C1k1 journal-aware lifecycle runtime candidate; Manage UI, production decisions, full data/native acceptance pending. [C1i scope](https://github.com/im-tnyx/TK-Money/pull/31#issuecomment-7505808882). [Account persistence](ACCOUNT-PERSISTENCE.md) and [finance domain](FINANCE-DOMAIN.md) remain authoritative. Tracks [#8](https://github.com/im-tnyx/TK-Money/issues/8), [#10](https://github.com/im-tnyx/TK-Money/issues/10), [Draft PR #31](https://github.com/im-tnyx/TK-Money/pull/31). No production security or migration approval inferred.
+Status: synthetic Cash Add/Recovery/Manage implemented; C1l desktop targeted SQLite/process-death acceptance PASS; locked full data, Android/iOS and production decisions pending. [C1i scope](https://github.com/im-tnyx/TK-Money/pull/31#issuecomment-7505808882). [Account persistence](ACCOUNT-PERSISTENCE.md) and [finance domain](FINANCE-DOMAIN.md) remain authoritative. Tracks [#8](https://github.com/im-tnyx/TK-Money/issues/8), [#10](https://github.com/im-tnyx/TK-Money/issues/10), [Draft PR #31](https://github.com/im-tnyx/TK-Money/pull/31). No production security or migration approval inferred.
 
 ## 1. Recommended decisions
 
@@ -135,3 +135,28 @@ Validation: isolated actual SQLite tests with strict TypeScript 5.8.3 ES2022 and
 ## C1k1 synthetic Cash metadata lifecycle admission
 
 C1j exact-head `04b9ef59b9d28ee779e47116cd2158d47c454e08` mobile/attribution checks passed. Reuse existing V1 name/status metadata writer under explicit V2 journal admission: same serialized write transaction validates schema, foreign keys, basic history/projection and authoritative empty slot before any lifecycle update. Legacy repository entrypoints still reject V2. Root/runtime require current ready owner, no recovery or retained editor, and ready idle list; list revision and expected name remain stale-command guards. Rename and zero-balance archive only; no change to immutable ledger or permanent creation receipts. Hidden pending or malformed journal and write failure fail closed; root marks unknown recovery and requires explicit inspect/refresh before further writes. No automatic retry; expected name is not an ABA-proof revision, and this is not a new durable mutation journal. UI binding, full SQLite regression execution, device interruption evidence, and production storage/identity/backup decisions remain pending. Restore, nonzero archive and permanent delete remain unsupported. No schema, dependency, production activation or protected workflow change.
+
+
+## C1l desktop process death and native acceptance
+
+Exact application baseline `186fbab38da28adf84fbc2910206562631d3ea2a`: [mobile CI](https://github.com/im-tnyx/TK-Money/actions/runs/47996463122) and [attribution](https://github.com/im-tnyx/TK-Money/actions/runs/47996463116) PASS. [Desktop process fixture](../../tests/data/cash-process-recovery.test.ts) executes real SIGKILL of its own child at 18 deterministic checkpoints on isolated file-backed SQLite, with a new connection and root to verify durable state. The parent asserts the exact checkpoint marker and signal, no automatic financial posting during inspection, exact row counts, explicit recovery, balances/history and permanent receipt. Tested 18/18 plus 16 journal and 13 root cases, 47/47 total, with 38 source and two unchanged test blobs verified against the application baseline and the new test blob matched to local execution. Strict TS 5.8.3 / ES2022 CommonJS, Node 22.16.0 SQLite 3.49.1 Linux, not the declared Node24/TS6/tsx execution or Expo native binding. Windows skips the signal-specific fixture. No actual Android/iOS process-death evidence, power-loss durability guarantee, encryption or backup/key-loss verification. The existing unencrypted reserved synthetic DB and blocked production owner remain unchanged.
+
+### Native device checklist (pending)
+
+Use only a dedicated test installation/device with Expo SDK 58-compatible Expo Go and the exact branch/head. Never enter real financial records. Record SHA, OS/device, Expo Go version, theme/font scale, observed action/result and synthetic screenshots or redacted error. Do not clear storage, reset or delete the reserved fixture after a failure. Keep the C1f separate V1 smoke fixture distinct from the C1i V2 app test database.
+
+| Case | Expected result | Android | iOS |
+| --- | --- | --- | --- |
+| Fresh blocked state; Add Cash/Bank form | Save disabled until explicit synthetic opt-in and ready Cash | Pending | Pending |
+| Account opt-in and initialize | Clear synthetic warning; no sample mixed with saved rows | Pending | Pending |
+| Add Cash INR 12.34 and explicit zero; double Save / back / group switch during save | Exactly one account per explicit save; opening once only; zero has no movement; editor locked during unresolved save | Pending | Pending |
+| Return to Account, check and acknowledge | Recovery explicit; other creates and management blocked until reconciled | Pending | Pending |
+| Active Cash row / Detail | Correct name, single-account history, Deposit/Withdraw/Total single row, compact date-only dividers and theme colors | Pending | Pending |
+| Manage Rename sheet, cancel, stale revision, confirm | Shared outline input and button; cancel no change; confirmed name only; history/balance unchanged | Pending | Pending |
+| Nonzero Archive and explicit zero Archive | Nonzero action blocked; zero row moves to separate read-only archived list; ledger/receipt retained; no Restore/Delete | Pending | Pending |
+| Force stop after visible Save and before acknowledgment; relaunch/reselect/initialize | Inspect before ready; prepared offers explicit Resume/Cancel, committed offers Acknowledge; no automatic posting or reset | Pending | Pending |
+| Force stop before/during/after Rename and Archive, then relaunch | Authoritative old or committed metadata; no automatic mutation retry; history preserved | Pending | Pending |
+| Already loaded JS, airplane mode, reopen synthetic operations as permitted | Local persistence independent of network; Metro/Expo Go bundle reload may require network | Pending | Pending |
+| Dark/light/glass theme, larger font, Android back/keyboard and iOS dismissal | Existing spacing/tokens and accessibility; no clipped labels, duplicate sheet, lost focus or navigation lock | Pending | Pending |
+
+Manual force-stop timing is nondeterministic: it cannot prove every internal stage, ledger insert, commit and acknowledgment cut. Repeat all 18 deterministic boundaries using a separately scoped native synthetic fault-injection harness before claiming native interruption coverage, and test disk-full, lock, rollback and migration failure. For exact locked desktop validation, use a clean checkout of the candidate SHA, declared Node 24, npm ci, npm run typecheck, npm run test:data (includes the new process fixture), npm run test:theme, npm run test:domain and npm run preview:test; preserve actual outputs and versions. Do not alter protected workflow or claim the current mobile CI runs test:data. Native production SQLCipher/provisioning, device protection/no-backup and data-loss policy, production cryptographic identities and independent review remain separate owner approval and evidence gates.

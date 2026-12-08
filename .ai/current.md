@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1k2 synthetic Cash Manage Accounts UI candidate; C1k1 exact-head mobile/attribution CI PASS; fresh UI CI and SQLite/native acceptance pending; production writes blocked. |
+| Status | PR #31 C1l desktop Cash acceptance: C1k2 exact-head mobile/attribution CI PASS; 47/47 targeted actual SQLite tests PASS including 18 real process deaths; locked full test:data and native device acceptance pending; production writes blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Verify C1k2 exact-head checks, all data regressions and Manage UI native visuals; C1l native interruption and acceptance. Verify exact-head CI and device visuals. Production activation and integrity gates retained. |
+| Next action | Verify C1l exact-head CI and locked full test:data; complete Android/iOS synthetic Cash UI/interruption checklist. Production SR decisions require owner review before C2. Verify exact-head CI and device visuals. Production activation and integrity gates retained. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 
