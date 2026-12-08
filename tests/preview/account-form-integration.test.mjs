@@ -407,7 +407,7 @@ test('payment overflow has compact shape, accessible overlay, and guarded contro
   assert.match(read('src/shared/ui/screen-scaffold.tsx'), /accessibilityElementsHidden=\{contentAccessibilityHidden\}/);
   assert.match(screen, /\{paymentMenu && <BankPaymentModeMenu \{\.\.\.paymentMenu\} \/>\}/);
   assert.match(controller, /accountEditorInteraction\(sheetRequested, activeMenu !== null, exitRequested\)/);
-  assert.match(controller, /usePreventRemove\(preventRemove, \(\) => \{\s*if \(closing.current\) return;\s*if \(activeMenu\) dismissModeMenu\(\);\s*else dismissSheet\(\);/);
+  assert.match(controller, /usePreventRemove\(preventRemove \|\| \(!exitRequested && cash.locked\), \(\) => \{\s*if \(closing.current \|\| cash.isRunning\(\)\) return;\s*if \(cash.blocksEdits\(\)\) close\(\);\s*else if \(activeMenu\) dismissModeMenu\(\);\s*else dismissSheet\(\);/);
   assert.doesNotMatch(controller, /usePreventRemove\(interactionBlocked|navigation\.dispatch\(data\.action\)|resumedExit/);
   assert.match(controller, /menuOrigin\.current\?\.key !== activeMenu\.key/);
   assert.match(tabIcon, /size = bottomNavigation\.iconSize/);

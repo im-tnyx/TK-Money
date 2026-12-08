@@ -57,12 +57,16 @@ test('TopBar delegates rendering and touch guards to Button but retains semantic
   assert.doesNotMatch(button, /useHapticFeedback/);
 });
 
-test('Add Account keeps the disabled circular Save symbol visible without enabling saving or feedback', () => {
+test('Add Account keeps the disabled circular Save symbol visible and admits only current synthetic Cash Save', () => {
   const bar = read('src/shared/ui/top-bar.tsx');
   const button = read('src/shared/ui/button.tsx');
   const screen = read('src/features/accounts/add-account-screen.tsx');
   const controller = read('src/features/accounts/use-add-account.ts');
-  assert.match(controller, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: true, onPress: \(\) => \{\} \}/);
+  const cash = read('src/features/accounts/groups/cash/use-synthetic-cash-editor.ts');
+  assert.match(controller, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !cash.canSave \|\| exitRequested,\s*onPress: \(\) => \{ if \(!closing.current && navigation.isFocused\(\)\) \{ Keyboard.dismiss\(\); cash.save\(\); \} \} \}/);
+  assert.match(cash, /const enabled = __DEV__ && synthetic/);
+  assert.match(cash, /const canSave = !!runtime && !pending && !list\?\.busy && listReady\(list\?\.read.status\) && \(!editor \|\| !!owned\) && !locked && valid.ok/);
+  assert.match(cash, /now.runtime !== runtime \|\| now.recovery/);
   assert.match(screen, /toolbar=\{\{ title: 'Add Account'[^\n]*rightAction: saveAction/);
   assert.match(bar, /const disabledSave = rightAction\?\.icon === 'save' && rightAction\.disabled === true/);
   assert.match(bar, /disabled=\{rightAction\.disabled\}\s*keepDisabledVisible=\{disabledSave\}\s*accessibilityHint=\{disabledSave \? 'Saving is not available yet' : undefined\}/);

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1j synthetic Cash Add Save candidate; C1i mobile CI PASS; fresh C1j CI and SQLite/native regressions pending; production Save blocked. |
+| Status | PR #31 C1j synthetic Cash Add Save candidate; C1i mobile CI PASS; C1j locked TypeScript/theme/domain PASS; preview contract repair candidate; new CI and SQLite/native regressions pending; production Save blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
 | Next action | Verify exact-head C1j mobile checks and C1i/C1j data regressions, then C1k Manage lifecycle; C1l native interruption and acceptance. Verify exact-head CI and device visuals. Production activation and integrity gates retained. |
 
