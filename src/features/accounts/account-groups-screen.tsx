@@ -7,6 +7,7 @@ import { CurrencyHeading, CurrencyMessage } from '../currency/currency-ui';
 import { SwipeDeleteRow } from '../../shared/ui/swipe-delete-row';
 import { SETTINGS_ELASTIC_PULL_CAPTURE_DISTANCE } from '../settings/android-elastic-pull';
 import { SettingsScaffold } from '../settings/settings-scaffold';
+import { AccountGroupIcon } from './account-group-icon';
 import { CustomGroupSheet } from './custom-group-sheet';
 import type { useAccountGroups } from './use-account-groups';
 
@@ -20,7 +21,7 @@ export function AccountGroupsScreen({ rows, customRows, canAdd, sheet, customMes
       <CurrencyHeading>Account Groups</CurrencyHeading>
       <Card>
         {rows.map(({ id, label }, index) =>
-          <SelectionRow key={id} label={label} separator={index > 0} />)}
+          <SelectionRow key={id} label={label} separator={index > 0} leading={<AccountGroupIcon group={id} />} />)}
       </Card>
       {customRows.length > 0 && <>
         <CurrencyHeading>Custom Groups</CurrencyHeading>

@@ -5,6 +5,7 @@ import { Button } from '../../shared/ui/button';
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
 import { OptionRow } from '../../shared/ui/option-row';
 import type { useAddAccount } from './use-add-account';
+import { AccountGroupIcon, AccountGroupPickerIcon } from './account-group-icon';
 import { BankModeEditor, BankModeFooter } from './bank-payment-modes';
 import { CardDayChoices } from './credit-card-fields';
 import { CalendarDateChoices } from './calendar-date-choices';
@@ -15,6 +16,7 @@ export function AccountSetupSheet({ sheetVisible, choices, modeEditor, dayPicker
   const { colors, fontStyle } = useAppTheme();
   const title = modeEditor?.title ?? dayPicker?.title ?? calendarPicker?.title ?? (currencyChange ? 'Change Currency?' : 'Choose Account Group');
   return <BottomSheet visible={sheetVisible} title={title} backdropLabel={'Close ' + title}
+    titleLeading={!modeEditor && !dayPicker && !calendarPicker && !currencyChange ? <AccountGroupPickerIcon /> : undefined}
     dismissLabel={modeEditor || currencyChange ? 'Cancel' : 'Done'}
     dismissAccessibilityLabel={modeEditor ? 'Cancel payment mode' : currencyChange ? 'Cancel currency change' : dayPicker ? 'Dismiss day picker' : calendarPicker ? 'Dismiss date picker' : 'Dismiss account group picker'}
     onDismiss={onDismissSheet} reduceMotion={reduceMotion} keyboardAvoiding
@@ -29,7 +31,7 @@ export function AccountSetupSheet({ sheetVisible, choices, modeEditor, dayPicker
     </Pressable>}
     {choices.map(({ id, label, selected, disabled, unavailable, onSelect }) =>
       <OptionRow key={id} profile="plain" label={label} accessibilityLabel={label + (unavailable ? ', Not available yet' : '')}
-        selected={selected} disabled={disabled} onPress={onSelect} />)}
+        leading={<AccountGroupIcon group={id} />} selected={selected} disabled={disabled} onPress={onSelect} />)}
     </>}
   </BottomSheet>;
 }

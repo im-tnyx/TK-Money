@@ -177,7 +177,7 @@ test('Account Groups is a nested name-only More catalogue with a custom-label pr
   assert.match(route, /<AccountGroupsScreen \{\.\.\.useAccountGroups\(\)\} \/>/);
   assert.match(view, /<SettingsScaffold title="Account Groups" onBack=\{onBack\}/);
   assert.doesNotMatch(view + controller + store, /Show Descriptions|showDescriptions|onToggleDescriptions|accountGroupDisplayStore|ACCOUNT_GROUP_DESCRIPTIONS_KEY/);
-  assert.match(view, /<SelectionRow key=\{id\} label=\{label\} separator=\{index > 0\}/);
+  assert.match(view, /<SelectionRow key=\{id\} label=\{label\} separator=\{index > 0\} leading=\{<AccountGroupIcon group=\{id\} \/>\}/);
   assert.match(controller, /rows: ACCOUNT_GROUPS\.map\(\(\{ id, label \}\) => \(\{ id, label \}\)\)/);
   assert.match(controller, /else router\.replace\('\/\(tabs\)\/more'\)/);
   assert.match(store, /CUSTOM_ACCOUNT_GROUPS_KEY = 'account-group-custom-labels-v1'/);
@@ -192,7 +192,7 @@ test('Only custom group labels get add, rename, shared swipe deletion and a conf
   const store = read('src/data/preferences/account-group-display.ts');
   const setup = read('src/features/accounts/use-add-account.ts');
   assert.match(view, /icon: 'add', accessibilityLabel: 'Add Account Group', disabled: !canAdd/);
-  assert.match(view, /\{rows\.map\(\(\{ id, label \}, index\) =>\s*<SelectionRow key=\{id\} label=\{label\} separator=\{index > 0\} \/>\)\}/);
+  assert.match(view, /\{rows\.map\(\(\{ id, label \}, index\) =>\s*<SelectionRow key=\{id\} label=\{label\} separator=\{index > 0\} leading=\{<AccountGroupIcon group=\{id\} \/>\} \/>\)\}/);
   assert.match(view, /customRows\.map\([\s\S]*?<SwipeDeleteRow key=\{id\}/);
   assert.match(view, /onDelete=\{onDelete\} deleteLabel=\{deleteLabel\}/);
   assert.match(view, /onContentTouchStart=\{onOutsideTouch\} onScrollBeginDrag=\{onScrollBeginDrag\}/);

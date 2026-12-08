@@ -6,6 +6,7 @@ import { Button } from '../../shared/ui/button';
 import { Card } from '../../shared/ui/card';
 import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
 import { SelectionRow } from '../../shared/ui/selection-row';
+import { AccountGroupIcon } from './account-group-icon';
 import { accountAddAction } from './account-entry-navigation';
 import type { AccountAmount, BalanceTone } from './account-overview';
 import type { useAccountTab } from './use-account-tab';
@@ -57,7 +58,10 @@ export function AccountScreen({ onAdd, overview, message, footerNotice, preview,
       </Card>)}
       {overview?.groups.map(group => <View key={group.id}>
         <View style={styles.listHeader}>
-          <Text accessibilityRole="header" style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }, styles.headerLabel]}>{group.label}</Text>
+          <View style={styles.headerLabel}>
+            <AccountGroupIcon group={group.id} tone="secondary" />
+            <Text accessibilityRole="header" style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }, styles.headerText]}>{group.label}</Text>
+          </View>
           <View style={[styles.amountSlot, group.id === 'credit-card' && styles.creditSlot]}>
             {group.totals.map(total => <View key={total.currency}>
               {group.id === 'credit-card' ? renderCreditColumns(total, true) :
@@ -113,7 +117,8 @@ const styles = StyleSheet.create({
   summaryNotice: { paddingHorizontal: layout.cardHorizontalPadding, paddingBottom: spacing.sm },
   listHeader: { ...accountListTokens.header, paddingHorizontal: layout.cardHorizontalPadding, flexDirection: 'row', alignItems: 'center', columnGap: settingsRow.columnGap },
   listDivider: { borderTopWidth: StyleSheet.hairlineWidth, alignSelf: 'stretch' },
-  headerLabel: { flex: 1, minWidth: 0 },
+  headerLabel: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  headerText: { flexShrink: 1, minWidth: 0 },
   amountSlot: { flex: 1, minWidth: 0 },
   creditSlot: { flex: 2 },
   creditColumns: { flexDirection: 'row', gap: spacing.sm },

@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const read = file => readFileSync(file, 'utf8');
+const names = ['money', 'account_balance', 'account_balance_wallet', 'credit_card', 'money_bag', 'savings', 'database'];
+
+test('all six built-in group IDs share one typed exact regular 20dp symbol mapping', () => {
+  const source = read('src/features/accounts/account-group-icon.tsx');
+  const icons = read('src/shared/ui/material-symbol.tsx');
+  const tabs = read('src/shared/ui/material-tab-icon.tsx');
+  const catalog = icons.slice(icons.indexOf('const regular20Symbols = {'), icons.indexOf('export type Regular20MaterialSymbolName'));
+  const entries = [...catalog.matchAll(/  ([a-z_]+): \{\n    weight: 400, viewBox: '0 -960 960 960',\n    d: '([^']+)',\n  \},/g)];
+  assert.deepEqual(entries.map(entry => entry[1]), names);
+  const paths = entries.map(entry => entry[2]);
+  assert.equal(new Set(paths).size, names.length);
+  for (const path of paths) assert.equal(icons.split("d: '" + path + "'").length, 2);
+  for (const [id, name] of [['cash','money'],['bank','account_balance'],['wallet','account_balance_wallet'],
+    ["'credit-card'",'credit_card'],['loan','money_bag'],['investment','savings']]) {
+    assert.ok(source.includes(id + ": '" + name + "'"));
+  }
+  assert.match(source, /satisfies Record<AccountType, Regular20MaterialSymbolName>/);
+  assert.match(source, /<MaterialSymbol name=\{groupSymbols\[group\]\} weight=\{400\} size=\{accountFormTokens.leading.iconSize\}/);
+  assert.match(source, /<MaterialSymbol name="database" weight=\{400\} size=\{accountFormTokens.leading.iconSize\}/);
+  assert.match(source, /colors.textSecondary : colors.textPrimary/);
+  assert.match(icons, /props.weight === 400 \? regular20Symbols\[props.name\]/);
+  assert.match(icons, /credit_card: \{\s*weight: 200,/);
+  assert.match(tabs, /account_balance_wallet: \{\s*200: '[^']+',\s*300: '[^']+'/);
+  assert.doesNotMatch(source, /#[0-9a-fA-F]{6}|<Svg|<Path|<Image|backgroundColor|borderRadius/);
+});
+
+test('Account group headers and built-in catalogue rows reuse the same icon and keep balance and custom row behavior', () => {
+  const screen = read('src/features/accounts/account-screen.tsx');
+  const groups = read('src/features/accounts/account-groups-screen.tsx');
+  assert.match(screen, /<View style=\{styles.headerLabel\}>\s*<AccountGroupIcon group=\{group.id\} tone="secondary" \/>\s*<Text accessibilityRole="header"[^>]*>\{group.label\}<\/Text>\s*<\/View>\s*<View style=\{\[styles.amountSlot/);
+  assert.match(screen, /headerLabel: \{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm \}/);
+  assert.match(groups, /<SelectionRow key=\{id\} label=\{label\} separator=\{index > 0\} leading=\{<AccountGroupIcon group=\{id\} \/>\}/);
+  assert.doesNotMatch(groups.slice(groups.indexOf('{customRows.length')), /<AccountGroupIcon/);
+});
+
+test('group picker alone uses database title and group choices retain shared radio selection', () => {
+  const picker = read('src/features/accounts/account-group-picker.tsx');
+  const shell = read('src/shared/ui/bottom-sheet.tsx');
+  const row = read('src/shared/ui/option-row.tsx');
+  assert.match(picker, /titleLeading=\{!modeEditor && !dayPicker && !calendarPicker && !currencyChange \? <AccountGroupPickerIcon \/> : undefined\}/);
+  assert.match(picker, /<OptionRow key=\{id\} profile="plain" label=\{label\}[\s\S]*?leading=\{<AccountGroupIcon group=\{id\} \/>\} selected=\{selected\} disabled=\{disabled\} onPress=\{onSelect\}/);
+  assert.match(shell, /titleLeading\?: ReactNode/);
+  assert.match(shell, /\{titleLeading\}\s*<Text accessibilityRole="header"/);
+  assert.match(row, /leading\?: ReactNode/);
+  assert.match(row, /<SurfaceBackground \/>\s*\{leading\}\s*\{plain \?/);
+  assert.match(row, /!action && <SelectionControl selected=\{selected\}/);
+});
