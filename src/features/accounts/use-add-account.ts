@@ -222,7 +222,7 @@ export function useAddAccount() {
           moneyRevision: current.moneyRevisions[group], formRevision: current.formRevision });
       },
     })) : [],
-    onName: (value: string) => dispatch({ type: 'name', group, value }),
+    onName: (value: string) => dispatch({ type: 'name', group, formRevision: current.formRevision, value }),
   } : null;
   const dayEnabled = available && activeCardDayPicker !== null;
   const dayPicker = presentedCardDayPicker && cardDraft ? {

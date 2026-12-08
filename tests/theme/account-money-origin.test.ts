@@ -46,7 +46,7 @@ function select(state: AccountSetupSession, group: AccountGroup, preferences = p
 function initial(group: AccountGroup) {
   let state = select(createAccountSetupSession(), group);
   if (group === 'loan') state = updateAccountSetup(state, { type: 'loan.details.toggle' }, prefs);
-  return updateAccountSetup(state, { type: 'name', group, value: 'Retained draft' }, prefs);
+  return updateAccountSetup(state, { type: 'name', group, formRevision: state.formRevision, value: 'Retained draft' }, prefs);
 }
 
 function fill(state: AccountSetupSession, group: AccountGroup, actions: readonly MoneyEdit[], preferences = prefs) {

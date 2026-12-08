@@ -19,7 +19,7 @@ test('Borrowed-only Loan draft has no direction, initializes from explicit local
   assert.equal(updateAccountSetup(state, { type: 'mode', action: { type: 'open' } }, prefs), state);
   assert.equal(updateAccountSetup(state, { type: 'loan.money', field: 'fees', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: 'hidden' }, prefs), state);
   assert.equal(updateAccountSetup(state, { type: 'loan.rate', value: 'hidden' }, prefs), state);
-  state = updateAccountSetup(state, { type: 'name', group: 'loan', value: 'Example loan' }, prefs);
+  state = updateAccountSetup(state, { type: 'name', group: 'loan', formRevision: state.formRevision, value: 'Example loan' }, prefs);
   state = updateAccountSetup(state, { type: 'loan.money', field: 'principal', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: '9000' }, prefs);
   state = updateAccountSetup(state, { type: 'loan.money', field: 'emiAmount', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: '120.25' }, prefs);
   state = updateAccountSetup(state, { type: 'loan.details.toggle' }, prefs);

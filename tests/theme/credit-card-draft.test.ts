@@ -14,7 +14,7 @@ test('Credit Card has independent name, two monetary inputs and day-only default
   });
   assert.equal(updateAccountSetup(state, { type: 'mode', action: { type: 'open' } }, prefs), state);
   assert.equal(updateAccountSetup(state, { type: 'amount', group: 'wallet', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: 'stale' }, prefs), state);
-  state = updateAccountSetup(state, { type: 'name', group: 'credit-card', value: 'Everyday card' }, prefs);
+  state = updateAccountSetup(state, { type: 'name', group: 'credit-card', formRevision: state.formRevision, value: 'Everyday card' }, prefs);
   state = updateAccountSetup(state, { type: 'card.money', field: 'availableLimit', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: '50.20' }, prefs);
   state = updateAccountSetup(state, { type: 'card.money', field: 'creditLimit', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: '1200' }, prefs);
   assert.equal(state.drafts['credit-card']?.availableLimit, '50.20');

@@ -25,15 +25,15 @@ test('initial picker opens, all six groups are enabled, unknown or stale selecti
 test('Cash and Bank drafts are independent, modal dismissal preserves them, new editor starts fresh', () => {
   let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group: 'cash' }, prefs);
   assert.deepEqual(state.drafts.cash, { name: '', openingAmount: '', currency: 'INR' });
-  state = updateAccountSetup(state, { type: 'name', group: 'cash', value: 'Cash draft' }, prefs);
+  state = updateAccountSetup(state, { type: 'name', group: 'cash', formRevision: state.formRevision, value: 'Cash draft' }, prefs);
   state = updateAccountSetup(state, { type: 'amount', group: 'cash', currency: 'INR', moneyRevision: 0, formRevision: state.formRevision, value: '123.45' }, prefs);
   const cash = state.drafts.cash;
   state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
   assert.equal(updateAccountSetup(state, { type: 'amount', group: 'cash', currency: 'INR', moneyRevision: 0, formRevision: state.formRevision, value: 'stale' }, prefs), state);
   state = updateAccountSetup(state, { type: 'group.select', group: 'bank' }, prefs);
   assert.deepEqual(state.drafts.bank, { name: '', openingAmount: '', currency: 'INR' });
-  state = updateAccountSetup(state, { type: 'name', group: 'bank', value: 'Bank draft' }, prefs);
-  assert.equal(updateAccountSetup(state, { type: 'name', group: 'cash', value: 'stale' }, prefs), state);
+  state = updateAccountSetup(state, { type: 'name', group: 'bank', formRevision: state.formRevision, value: 'Bank draft' }, prefs);
+  assert.equal(updateAccountSetup(state, { type: 'name', group: 'cash', formRevision: state.formRevision, value: 'stale' }, prefs), state);
   state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
   state = updateAccountSetup(state, { type: 'picker.close' }, prefs);
   assert.equal(state.group, 'bank');
@@ -48,7 +48,7 @@ test('currency selection and removal clear raw amounts but preserve names and un
   assert.deepEqual(accountCurrencies(prefs), ['INR', 'USD', 'EUR']);
   const mainOnly = defaultCurrencyPreferences();
   let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group: 'cash' }, prefs);
-  state = updateAccountSetup(state, { type: 'name', group: 'cash', value: 'Cash' }, prefs);
+  state = updateAccountSetup(state, { type: 'name', group: 'cash', formRevision: state.formRevision, value: 'Cash' }, prefs);
   state = updateAccountSetup(state, { type: 'amount', group: 'cash', currency: 'INR', moneyRevision: 0, formRevision: state.formRevision, value: '9.99' }, prefs);
   assert.equal(switchCurrency(state, 'cash', 'INR', prefs), state);
   state = switchCurrency(state, 'cash', 'USD', prefs);
@@ -72,7 +72,7 @@ test('Bank mode state is isolated from Cash and modal actions, survives currency
   state = updateAccountSetup(state, { type: 'mode', action: { type: 'open' } }, prefs);
   const key = state.bankModes.editor!.key;
   assert.equal(updateAccountSetup(state, { type: 'picker.open' }, prefs), state);
-  assert.equal(updateAccountSetup(state, { type: 'name', group: 'bank', value: 'stale' }, prefs), state);
+  assert.equal(updateAccountSetup(state, { type: 'name', group: 'bank', formRevision: state.formRevision, value: 'stale' }, prefs), state);
   state = updateAccountSetup(state, { type: 'mode', action: { type: 'name', key, value: '  Daily card  ' } }, prefs);
   state = updateAccountSetup(state, { type: 'mode', action: { type: 'apply', key } }, prefs);
   assert.deepEqual(state.bankModes.items, [{ id: 1, name: 'Daily card', kind: 'debitCard' }]);
@@ -100,7 +100,7 @@ test('Wallet is an independent opening-balance draft using the configured Main c
   const settings: CurrencyPreferences = { ...defaultCurrencyPreferences(), mainCode: 'USD', subCodes: ['INR', 'EUR'] };
   let state = createAccountSetupSession();
   state = updateAccountSetup(state, { type: 'group.select', group: 'cash' }, settings);
-  state = updateAccountSetup(state, { type: 'name', group: 'cash', value: 'Cash draft' }, settings);
+  state = updateAccountSetup(state, { type: 'name', group: 'cash', formRevision: state.formRevision, value: 'Cash draft' }, settings);
   state = updateAccountSetup(state, { type: 'amount', group: 'cash', currency: 'USD', moneyRevision: 1, formRevision: state.formRevision, value: '12.50' }, settings);
   const cash = state.drafts.cash;
   state = updateAccountSetup(state, { type: 'picker.open' }, settings);
@@ -117,8 +117,8 @@ test('Wallet is an independent opening-balance draft using the configured Main c
   assert.deepEqual(state.drafts.wallet, { name: '', openingAmount: '', currency: 'USD' });
   assert.equal(updateAccountSetup(state, { type: 'mode', action: { type: 'open' } }, settings), state);
   assert.equal(updateAccountSetup(state, { type: 'mode', action: { type: 'remove', id: 1 } }, settings), state);
-  assert.equal(updateAccountSetup(state, { type: 'name', group: 'bank', value: 'stale' }, settings), state);
-  state = updateAccountSetup(state, { type: 'name', group: 'wallet', value: 'Travel wallet' }, settings);
+  assert.equal(updateAccountSetup(state, { type: 'name', group: 'bank', formRevision: state.formRevision, value: 'stale' }, settings), state);
+  state = updateAccountSetup(state, { type: 'name', group: 'wallet', formRevision: state.formRevision, value: 'Travel wallet' }, settings);
   state = updateAccountSetup(state, { type: 'amount', group: 'wallet', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: '39.90' }, settings);
   assert.equal(switchCurrency(state, 'wallet', 'GBP', settings), state);
   assert.equal(switchCurrency(state, 'wallet', 'USD', settings), state);
@@ -228,12 +228,12 @@ test('all six account drafts share the 30-character name admission', () => {
     let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group, today: '2026-12-08' }, prefs);
     assert.equal(state.group, group);
     const max = 'x'.repeat(30);
-    state = updateAccountSetup(state, { type: 'name', group, value: max }, prefs);
+    state = updateAccountSetup(state, { type: 'name', group, formRevision: state.formRevision, value: max }, prefs);
     assert.equal(state.drafts[group]?.name, max);
     for (const value of [max + 'x', max + ' ', 'x\n']) {
-      assert.equal(updateAccountSetup(state, { type: 'name', group, value }, prefs), state);
+      assert.equal(updateAccountSetup(state, { type: 'name', group, formRevision: state.formRevision, value }, prefs), state);
     }
-    state = updateAccountSetup(state, { type: 'name', group, value: '' }, prefs);
+    state = updateAccountSetup(state, { type: 'name', group, formRevision: state.formRevision, value: '' }, prefs);
     assert.equal(state.drafts[group]?.name, '');
   }
 });
@@ -292,5 +292,28 @@ test('every special-group monetary draft shares the same envelope without activa
       assert.equal(state.moneyInputErrors[group]?.length, 0);
       assert.equal((state.drafts[group] as unknown as Record<string, unknown>)[field], '0.01');
     }
+  }
+});
+
+test('delayed Account Name events cannot overwrite a re-entered group draft', () => {
+  for (const { id: group } of ACCOUNT_GROUPS) {
+    let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group, today: '2026-12-08' }, prefs);
+    const oldOrigin = { type: 'name' as const, group, formRevision: state.formRevision };
+    state = updateAccountSetup(state, { ...oldOrigin, value: 'Retained name' }, prefs);
+    const other = group === 'cash' ? 'bank' : 'cash';
+    state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
+    state = updateAccountSetup(state, { type: 'group.select', group: other }, prefs);
+    assert.equal(updateAccountSetup(state, { ...oldOrigin, value: 'Delayed name' }, prefs), state);
+    state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
+    state = updateAccountSetup(state, { type: 'group.select', group, today: '2026-12-08' }, prefs);
+    assert.notEqual(state.formRevision, oldOrigin.formRevision);
+    assert.equal(state.drafts[group]?.name, 'Retained name');
+    const liveOrigin = { ...oldOrigin, formRevision: state.formRevision };
+    state = updateAccountSetup(state, { ...liveOrigin, value: 'Current name' }, prefs);
+    assert.equal(state.drafts[group]?.name, 'Current name');
+    assert.equal(updateAccountSetup(state, { ...oldOrigin, value: 'Delayed name' }, prefs), state);
+    assert.equal(updateAccountSetup(state, { ...liveOrigin, value: 'x'.repeat(31) }, prefs), state);
+    state = updateAccountSetup(state, { ...liveOrigin, value: '' }, prefs);
+    assert.equal(state.drafts[group]?.name, '');
   }
 });

@@ -695,3 +695,10 @@ test('amount field rejects whole invalid edits in controller and exposes signed 
   assert.match(screen, /amountError && <Text accessibilityRole="alert"/);
   assert.match(read('src/features/accounts/groups/cash/cash-form.ts'), /parseNewOpeningAmount\('cash', currency, commandOpeningAmount\)/);
 });
+
+test('Account Name callback carries its rendered form revision and checks it before group-specific draft writes', () => {
+  const hook = read('src/features/accounts/use-add-account.ts');
+  const reducer = read('src/features/accounts/account-setup-session.ts');
+  assert.match(hook, /onName: \(value: string\) => dispatch\(\{ type: 'name', group, formRevision: current.formRevision, value \}\)/);
+  assert.match(reducer, /if \(action.type === 'name' && \(action.formRevision !== current.formRevision \|\| !isAccountNameDraft\(action.value\)\)\) return current;/);
+});

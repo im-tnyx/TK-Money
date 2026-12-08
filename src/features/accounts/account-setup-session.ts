@@ -52,7 +52,7 @@ export type AccountSetupAction =
   | { type: 'picker.open' }
   | { type: 'picker.close' }
   | { type: 'group.select'; group: string; today?: string }
-  | { type: 'name'; group: AccountGroup; value: string }
+  | { type: 'name'; group: AccountGroup; formRevision: number; value: string }
   | ({ type: 'amount'; group: BalanceAccountGroup; value: string } & MoneyOrigin)
   | ({ type: 'currency'; group: AccountGroup; value: CurrencyCode } & MoneyOrigin)
   | { type: 'currency.confirm'; key: number }
@@ -147,8 +147,8 @@ function matchesMoneyOrigin(session: AccountSetupSession, group: AccountGroup, o
 
 export function updateAccountSetup(session: AccountSetupSession, action: AccountSetupAction, preferences: CurrencyPreferences | null): AccountSetupSession {
   let current = preferences ? reconcileAccountSetup(session, preferences) : session;
-  // Every group-specific name branch shares the same draft admission.
-  if (action.type === 'name' && !isAccountNameDraft(action.value)) return current;
+  // Reject delayed names from an earlier form lifetime, even after returning to the same group.
+  if (action.type === 'name' && (action.formRevision !== current.formRevision || !isAccountNameDraft(action.value))) return current;
   const menu = current.modeMenu;
   if (menu) {
     if (action.type === 'mode.menu.close' && action.key === menu.key) return { ...current, modeMenu: null };
