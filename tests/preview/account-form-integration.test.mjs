@@ -421,7 +421,7 @@ test('compact currency circles, thin unselected calendar borders and title-free 
   const grid = read('src/features/accounts/date-choice-grid.tsx');
   const selector = read('src/shared/ui/currency-selector.tsx');
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
-  const menu = bank.slice(bank.indexOf('export function BankPaymentModeMenu'), bank.indexOf('export function BankPaymentModes'));
+  const menu = bank.slice(bank.indexOf('export function BankPaymentModeMenu'), bank.indexOf('export function BankPaymentModeAddButton'));
   assert.match(tokens, /iconSize: size\.dp32, touchSize: size\.dp44, radius: radius\.full/);
   assert.match(selector, /width: currencySelectorTokens\.iconSize, height: currencySelectorTokens\.iconSize/);
   assert.match(tokens, /dayBorderWidth: selectionBorder\.unselected, selectedDayBorderWidth: selectionBorder\.selected/);
@@ -433,13 +433,13 @@ test('compact currency circles, thin unselected calendar borders and title-free 
   assert.doesNotMatch(menu + popup, /accessibilityRole="header"|>\{name\}<\/Text>|menuTitle/);
   assert.match(popup, /accessibilityLabel=\{action\.accessibilityLabel\}/);
   assert.match(popup, /onAccessibilityEscape=\{onDismiss\}/);
-  assert.match(popup, /onPress=\{onDismiss\}/);
+  assert.match(popup, /onPress=\{onPressDismiss \?\? onDismiss\}/);
 });
 
 test('payment popup delegates its full material shell, action rows and placement to shared PopupMenu', () => {
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const popup = read('src/shared/ui/popup-menu.tsx');
-  const menu = bank.slice(bank.indexOf('export function BankPaymentModeMenu'), bank.indexOf('export function BankPaymentModes'));
+  const menu = bank.slice(bank.indexOf('export function BankPaymentModeMenu'), bank.indexOf('export function BankPaymentModeAddButton'));
   assert.match(menu, /<PopupMenu anchor=\{anchor\} disabled=\{disabled\}/);
   assert.doesNotMatch(menu, /SurfaceBackground|useAppTheme|borderColor|useAnchoredPopup|StyleSheet/);
   assert.match(popup, /resolveSurfaceChrome\(resolvedSurfaceStyle\)/);

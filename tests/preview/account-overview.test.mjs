@@ -85,7 +85,7 @@ test('healthy Account list has optional pull-to-refresh, not a routine Refresh b
   assert.match(hook, /else if \(current\?\.status === 'ready' && current.rows\) \{\s*message = null;\s*if \(!current.editor && \(!current.busy \|\| pullingList === list\)\) onPullRefresh = refreshList;/);
   assert.match(hook, /const refreshing = !!onPullRefresh && pullingList === list && list !== null;/);
   assert.match(hook, /let refreshLabel = 'Retry account refresh'/);
-  assert.match(hook, /if \(snapshot.status === 'idle' \|\| \(snapshot.status === 'error' && snapshot.retryable\)\) onRefresh = \(\) => \{ void root\?\.initialize\(\); \};/);
+  assert.match(hook, /if \(snapshot.status === 'idle' \|\| \(snapshot.status === 'error' && snapshot.retryable\)\) onRefresh = \(\) => \{\s*if \(!navigation.isFocused\(\) \|\| !root \|\| root.getSnapshot\(\) !== snapshot\) return;\s*tap\(\);\s*void root.initialize\(\);\s*\};/);
   assert.match(hook, /refreshLabel = snapshot.status === 'error' \? 'Retry storage initialization' : 'Initialize synthetic account storage'/);
   assert.match(screen, /onRefresh && <Button label=\{refreshLabel\}/);
   assert.match(screen, /<Button label="Check recovery"/);
@@ -98,7 +98,8 @@ test('one admitted native pull emits one preference-controlled haptic before rea
   assert.match(hook, /const \[pullingList, setPullingList\] = useState<typeof list>\(null\)/);
   assert.match(hook, /const live = list.getSnapshot\(\);[\s\S]*?if \(live.status !== 'ready' \|\| live.busy \|\| live.recovery \|\| live.editor \|\| !live.rows\) return;/);
   assert.match(hook, /if \(activePull.current\?\.list === list\) return;\s*const presentation = \{ list \};\s*activePull.current = presentation;\s*setPullingList\(list\);[\s\S]*?tap\(\);\s*void list.refresh\(\).catch\(\(\) => \{\}\).finally\(\(\) => \{/);
-  assert.equal((hook.match(/\btap\(\)/g) ?? []).length, 1);
+  const pullHandler = hook.slice(hook.indexOf('function refreshList()'), hook.indexOf("if (snapshot?.status === 'idle'"));
+  assert.equal((pullHandler.match(/\btap\(\)/g) ?? []).length, 1);
   assert.doesNotMatch(hook, /Vibration\.vibrate\(|Haptics\.|onScroll|pullPreviewList/);
   assert.doesNotMatch(screen, /<ActivityIndicator\b|<RefreshControl\b|refreshRow|refreshIndicator|<Animated.View/);
   assert.match(screen, /refresh: onPullRefresh \? \{ refreshing, onRefresh: onPullRefresh \} : undefined,\s*\}\}>\s*<View style=\{styles.content\}>/);

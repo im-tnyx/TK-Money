@@ -100,6 +100,11 @@ export function useAddAccount() {
     menuOrigin.current = null;
     dispatch({ type: 'mode.menu.close', key: activeMenu.key });
   }
+  function pressDismissModeMenu() {
+    if (closing.current || !navigation.isFocused() || !activeMenu || menuOrigin.current?.key !== activeMenu.key) return;
+    tap();
+    dismissModeMenu();
+  }
   function chooseModeMenu(intent: 'edit' | 'remove') {
     const latest = getSnapshot();
     if (closing.current || !activeMenu || menuOrigin.current?.key !== activeMenu.key || !menuItem || !latest.isReady || latest.hasReadError) return;
@@ -120,6 +125,11 @@ export function useAddAccount() {
     }
     else if (activeCurrencyChange) dispatch({ type: 'currency.cancel', key: activeCurrencyChange.key });
     else dismissPicker();
+  }
+  function pressDismissSheet() {
+    if (closing.current || !sheetVisible || !navigation.isFocused() || saveEditor.blocksEdits()) return;
+    tap();
+    dismissSheet();
   }
   usePreventRemove(preventRemove || (!exitRequested && saveEditor.locked), () => {
     if (closing.current || saveEditor.isRunning()) return;
@@ -337,7 +347,7 @@ export function useAddAccount() {
     paymentMenu: !exitRequested && activeMenu && menuItem ? {
       name: menuItem.name, disabled: !available,
       anchor: menuAnchors.current.get(activeMenu.id) ?? null,
-      onDismiss: dismissModeMenu, onEdit: () => chooseModeMenu('edit'), onRemove: () => chooseModeMenu('remove'),
+      onDismiss: dismissModeMenu, onPressDismiss: pressDismissModeMenu, onEdit: () => chooseModeMenu('edit'), onRemove: () => chooseModeMenu('remove'),
     } : null,
     dayPicker,
     calendarPicker,
@@ -355,10 +365,15 @@ export function useAddAccount() {
     } : null,
     reduceMotion,
     status,
-    onRetry: hasReadError ? () => { void retryRead(); } : undefined,
+    onRetry: hasReadError ? () => {
+      if (closing.current || !navigation.isFocused() || !getSnapshot().hasReadError) return;
+      tap();
+      void retryRead();
+    } : undefined,
     groupDisabled: saveEditor.locked || exitRequested,
     onOpenPicker: () => { if (!closing.current && !interactionBlocked && !saveEditor.blocksEdits()) { Keyboard.dismiss(); tap(); dispatch({ type: 'picker.open' }); } },
     onDismissSheet: dismissSheet,
+    onPressDismissSheet: pressDismissSheet,
     onClose: close,
     cashMessage: saveEditor.message,
     amountError,

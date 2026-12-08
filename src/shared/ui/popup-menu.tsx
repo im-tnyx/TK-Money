@@ -20,10 +20,12 @@ export type PopupMenuProps = {
   dismissLabel: string;
   actions: readonly PopupMenuAction[];
   onDismiss: () => void;
+  /** Explicit backdrop tap; automatic placement dismissal remains silent. */
+  onPressDismiss?: () => void;
 };
 
 /** Controlled screen-local menu: placement, material, clipping and accessible actions have one owner. */
-export function PopupMenu({ anchor, disabled, dismissLabel, actions, onDismiss }: PopupMenuProps) {
+export function PopupMenu({ anchor, disabled, dismissLabel, actions, onDismiss, onPressDismiss }: PopupMenuProps) {
   const { colors, fontStyle, resolvedSurfaceStyle } = useAppTheme();
   const { borderRole, backdropRole } = resolveSurfaceChrome(resolvedSurfaceStyle);
   const { overlayRef, onOverlayLayout, onCardLayout, cardStyle, ready } = useAnchoredPopup({
@@ -31,7 +33,7 @@ export function PopupMenu({ anchor, disabled, dismissLabel, actions, onDismiss }
     gap: popupTokens.anchorGap, edge: popupTokens.edgeGap, onDismiss,
   });
   return <View ref={overlayRef} collapsable={false} onLayout={onOverlayLayout} style={StyleSheet.absoluteFill} accessibilityViewIsModal onAccessibilityEscape={onDismiss}>
-    <Pressable accessibilityRole="button" accessibilityLabel={dismissLabel} onPress={onDismiss}
+    <Pressable accessibilityRole="button" accessibilityLabel={dismissLabel} onPress={onPressDismiss ?? onDismiss}
       style={[StyleSheet.absoluteFill, { backgroundColor: colors[backdropRole] }]} />
     <View onLayout={onCardLayout} pointerEvents={ready ? 'auto' : 'none'}
       accessibilityElementsHidden={!ready} importantForAccessibility={ready ? 'auto' : 'no-hide-descendants'}

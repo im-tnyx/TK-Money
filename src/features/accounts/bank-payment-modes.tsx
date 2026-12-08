@@ -30,8 +30,8 @@ function ModeIcon({ name, size = accountFormTokens.leading.iconSize, color }: { 
 type ModeMenuProps = NonNullable<ViewModel['paymentMenu']>;
 
 /** The feature supplies only actions and its measured trigger; shared UI owns the menu. */
-export function BankPaymentModeMenu({ name, anchor, disabled, onDismiss, onEdit, onRemove }: ModeMenuProps) {
-  return <PopupMenu anchor={anchor} disabled={disabled} dismissLabel="Dismiss payment mode actions" onDismiss={onDismiss}
+export function BankPaymentModeMenu({ name, anchor, disabled, onDismiss, onPressDismiss, onEdit, onRemove }: ModeMenuProps) {
+  return <PopupMenu anchor={anchor} disabled={disabled} dismissLabel="Dismiss payment mode actions" onDismiss={onDismiss} onPressDismiss={onPressDismiss}
     actions={[
       { label: 'Edit', accessibilityLabel: 'Edit ' + name, icon: actionSymbols.edit, onPress: onEdit },
       { label: 'Delete', accessibilityLabel: 'Delete ' + name, icon: actionSymbols.remove, tone: 'destructive', onPress: onRemove },

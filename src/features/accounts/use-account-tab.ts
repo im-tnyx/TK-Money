@@ -50,7 +50,11 @@ export function useAccountTab() {
   }
   if (snapshot?.status === 'idle' || snapshot?.status === 'error') {
     message = snapshot.status === 'error' ? 'Account storage could not be initialized. Do not reset storage.' : 'Account storage is ready to initialize.';
-    if (snapshot.status === 'idle' || (snapshot.status === 'error' && snapshot.retryable)) onRefresh = () => { void root?.initialize(); };
+    if (snapshot.status === 'idle' || (snapshot.status === 'error' && snapshot.retryable)) onRefresh = () => {
+      if (!navigation.isFocused() || !root || root.getSnapshot() !== snapshot) return;
+      tap();
+      void root.initialize();
+    };
     refreshLabel = snapshot.status === 'error' ? 'Retry storage initialization' : 'Initialize synthetic account storage';
   } else if (pending) {
     message = snapshot?.status === 'legacy-recovery' ? 'Resolve the existing Cash save before upgrading storage.' : 'Account save recovery is required before new writes.';
@@ -69,9 +73,15 @@ export function useAccountTab() {
     } else if (rows) overview = buildAccountOverview(rows, preferences.mainCode, format);
   } catch { overview = null; message = 'Account totals could not be verified.'; }
   function recover(action: 'inspect' | 'resume' | 'cancel' | 'acknowledge') {
-    if (!navigation.isFocused() || !root || root.getSnapshot() !== snapshot) return;
-    if (snapshot?.status === 'legacy-recovery') void root.recoverLegacy(action, snapshot.recovery);
-    else if (snapshot?.status === 'shared' && snapshot.value.recovery) void snapshot.runtime.recover(action, snapshot.value.recovery);
+    if (!navigation.isFocused() || !root || root.getSnapshot() !== snapshot || !pending) return;
+    if (action !== 'inspect' && (action === 'acknowledge' ? pending.status !== 'committed' : pending.status !== 'prepared')) return;
+    if (snapshot?.status === 'legacy-recovery' && !snapshot.busy) {
+      tap();
+      void root.recoverLegacy(action, snapshot.recovery);
+    } else if (snapshot?.status === 'shared' && snapshot.value.status === 'recovering' && snapshot.value.recovery && !snapshot.value.busy && !snapshot.value.editor) {
+      tap();
+      void snapshot.runtime.recover(action, snapshot.value.recovery);
+    }
   }
   const recovery = pending && synthetic ? {
     message: pending.status === 'unknown' ? 'Recovery could not be verified. Retry inspection or restart the test app; do not reset storage.'
@@ -89,7 +99,15 @@ export function useAccountTab() {
   const footerNotice = message === null ? syntheticWarning : null;
   const refreshing = !!onPullRefresh && pullingList === list && list !== null;
   return { onAdd, overview, message, footerNotice, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, recovery,
-    onEnableSynthetic: !synthetic ? enableSynthetic : undefined, onOpenAccount: (accountId: string) => {
+    onEnableSynthetic: !synthetic && enableSynthetic ? () => {
+      if (!navigation.isFocused()) return;
+      tap();
+      enableSynthetic();
+    } : undefined, onOpenAccount: (accountId: string) => {
       if (overview?.groups.some(group => group.rows.some(row => row.id === accountId))) onOpenAccount({ accountId, source: preview ? 'sample' : 'saved' });
-    }, onTogglePreview: canPreview ? () => setShowSample(value => !value) : undefined };
+    }, onTogglePreview: canPreview ? () => {
+      if (!navigation.isFocused()) return;
+      tap();
+      setShowSample(value => !value);
+    } : undefined };
 }

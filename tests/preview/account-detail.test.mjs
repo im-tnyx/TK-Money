@@ -172,7 +172,7 @@ test('shared account detail omits the history heading for all groups without dro
   assert.match(detail, /model \? 'No transactions' : 'History unavailable'/);
 });
 
-test('linked payment mode disclosure uses plain official arrows at 24dp with 4dp gap driven by the actual list sheet', () => {
+test('linked payment mode disclosure uses plain official arrows at 24dp with 2dp gap driven by the actual list sheet', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const hook = read('src/features/accounts/use-account-detail.ts');
   const icons = read('src/shared/ui/material-symbol.tsx');
@@ -185,7 +185,7 @@ test('linked payment mode disclosure uses plain official arrows at 24dp with 4dp
   assert.match(detail, /paymentHeading: \{ flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.disclosureGap \}/);
   assert.match(detail, /paymentHeadingLabel: \{ flexShrink: 1 \}/);
   assert.match(tokens, /leading: \{ iconSize: size.dp20/);
-  assert.match(tokens, /paymentMode: \{ disclosureIconSize: size.dp24, disclosureGap: size.dp4,/);
+  assert.match(tokens, /paymentMode: \{ disclosureIconSize: size.dp24, disclosureGap: size.dp2,/);
   assert.match(icons, /arrow_right: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M384-288v-384l192 192-192 192Z'/);
   assert.match(icons, /arrow_drop_down: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M480-384 288-576h384L480-384Z'/);
   assert.match(hook, /onOpenPaymentModes: \(\) => openPaymentSheet\('list'\)/);

@@ -11,7 +11,7 @@ import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
 import { SelectionRow } from '../../shared/ui/selection-row';
 import type { useAccountDetail } from './use-account-detail';
 
-export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddPaymentMode, modeEditor, reduceMotion, onOpenPaymentModes, onAddPaymentMode, onDismissPaymentSheet, message, onRetry, onBack }: ReturnType<typeof useAccountDetail>) {
+export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddPaymentMode, modeEditor, reduceMotion, onOpenPaymentModes, onAddPaymentMode, onDismissPaymentSheet, onPressDismissPaymentSheet, message, onRetry, onBack }: ReturnType<typeof useAccountDetail>) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const paymentModesExpanded = paymentSheet === 'list';
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
@@ -23,7 +23,7 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
     overlay={paymentModes !== null && <BottomSheet visible={paymentSheet !== null} contentMounted={paymentSheet !== null}
       title={modeEditor ? 'Add Payment Mode' : 'Linked Payment Modes'} backdropLabel="Close payment modes"
       dismissLabel={modeEditor ? 'Cancel' : 'Done'} dismissAccessibilityLabel="Dismiss payment modes"
-      onDismiss={onDismissPaymentSheet} reduceMotion={reduceMotion} keyboardAvoiding={modeEditor !== null}
+      onDismiss={onDismissPaymentSheet} onPressDismiss={onPressDismissPaymentSheet} reduceMotion={reduceMotion} keyboardAvoiding={modeEditor !== null}
       headerGap="compact" actionPresentation="center" footerSpacing={modeEditor ? 'roomy' : 'standard'}
       footer={modeEditor ? <BankModeFooter canApply={modeEditor.canApply} onApply={modeEditor.onApply} /> : undefined}>
       {modeEditor ? <>

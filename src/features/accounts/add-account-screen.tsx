@@ -23,7 +23,7 @@ function AccountFields({ name, openingAmount, currencySymbol, currencyCode, mone
   </>;
 }
 
-export function AddAccountScreen({ groupLabel, groupDisabled, pickerOpen, sheetVisible, onSceneLayout, modeEditor, dayPicker, calendarPicker, currencyChange, currencyNotice, bankModes, paymentMenu, choices, reduceMotion, status, onRetry, cashMessage, amountError, onCashRetryRefresh, onOpenPicker, onDismissSheet, onClose, saveAction, form, creditCardForm, loanForm, investmentForm }: AddAccountProps) {
+export function AddAccountScreen({ groupLabel, groupDisabled, pickerOpen, sheetVisible, onSceneLayout, modeEditor, dayPicker, calendarPicker, currencyChange, currencyNotice, bankModes, paymentMenu, choices, reduceMotion, status, onRetry, cashMessage, amountError, onCashRetryRefresh, onOpenPicker, onDismissSheet, onPressDismissSheet, onClose, saveAction, form, creditCardForm, loanForm, investmentForm }: AddAccountProps) {
   const { colors, fontStyle } = useAppTheme();
   return <ScreenScaffold profile="editor" onSceneLayout={onSceneLayout}
     contentAccessibilityHidden={paymentMenu !== null} scrollEnabled={paymentMenu === null}
@@ -31,7 +31,7 @@ export function AddAccountScreen({ groupLabel, groupDisabled, pickerOpen, sheetV
     toolbar={{ title: 'Add Account', onBack: onClose, backIcon: 'close', backAccessibilityLabel: 'Close Add Account', rightAction: saveAction }}
     overlay={<>
       {paymentMenu && <BankPaymentModeMenu {...paymentMenu} />}
-      <AccountSetupSheet sheetVisible={sheetVisible} choices={choices} modeEditor={modeEditor} dayPicker={dayPicker} calendarPicker={calendarPicker} currencyChange={currencyChange} reduceMotion={reduceMotion} status={status} onRetry={onRetry} onDismissSheet={onDismissSheet} />
+      <AccountSetupSheet sheetVisible={sheetVisible} choices={choices} modeEditor={modeEditor} dayPicker={dayPicker} calendarPicker={calendarPicker} currencyChange={currencyChange} reduceMotion={reduceMotion} status={status} onRetry={onRetry} onDismissSheet={onDismissSheet} onPressDismissSheet={onPressDismissSheet} />
     </>}>
     <Pressable accessibilityRole="button" accessibilityLabel="Account Group" accessibilityValue={{ text: groupLabel }}
       accessibilityState={{ expanded: pickerOpen, disabled: groupDisabled }} disabled={groupDisabled} onPress={onOpenPicker} style={styles.group}>

@@ -149,6 +149,11 @@ export function useManageAccounts() {
     onRename: () => chooseAction(editor, 'rename'), onArchive: () => chooseAction(editor, 'archive'),
     onName: (name: string) => changeName(editor.key, name),
     onConfirm: () => { void confirm(editor); }, onDismiss: () => { if (editorRef.current === editor) dismissEditor(); },
+    onPressDismiss: () => {
+      if (editorRef.current !== editor || submitting.current || !focused()) return;
+      tap();
+      dismissEditor();
+    },
   } : null;
   let message = 'Saved account management is not available yet.';
   if (enabled) {
@@ -167,6 +172,7 @@ export function useManageAccounts() {
     onRefresh: runtime && current?.read.status === 'error' && !pendingRecovery && !current.busy && !retainedEditor && !editor && !isSubmitting ? () => {
       const live = runtime.list.getSnapshot();
       if (currentRuntime(runtime) && live.read.status === 'error' && !live.busy && !runtime.getEditor() && !editorRef.current && !submitting.current) {
+        tap();
         void runtime.list.refresh().catch(() => {});
       }
     } : undefined,

@@ -26,7 +26,7 @@ function CashManagementSheet({ sheet }: { sheet: Model['sheet'] }) {
   const title = sheet?.kind === 'rename' ? 'Rename Account' : sheet?.kind === 'archive' ? 'Archive Account?' : 'Account Actions';
   return <BottomSheet visible={sheet !== null} contentMounted={sheet !== null} title={title}
     backdropLabel="Dismiss Cash account actions" dismissLabel="Cancel" dismissDisabled={!sheet || sheet.busy}
-    onDismiss={sheet?.onDismiss} reduceMotion={reduceMotion} keyboardAvoiding headerGap="compact" contentGap="roomy" actionPresentation="ghost"
+    onDismiss={sheet?.onDismiss} onPressDismiss={sheet?.onPressDismiss} reduceMotion={reduceMotion} keyboardAvoiding headerGap="compact" contentGap="roomy" actionPresentation="ghost"
     footer={sheet && sheet.kind !== 'actions' ? <Button label={sheet.kind === 'archive' ? 'Archive' : 'Save'}
       accessibilityLabel={sheet.kind === 'archive' ? 'Confirm archive account' : 'Save account name'} variant="filled"
       tone={sheet.kind === 'archive' ? 'destructive' : 'accent'} size="md" width="full"

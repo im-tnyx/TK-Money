@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useSyntheticAccountsRoot } from '../../platform/accounts/accounts-provider';
+import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { validateSharedForm, type SharedFormContext } from './application/shared-account-form';
 import type { createSharedAccountRuntime } from './application/shared-account-runtime';
 
@@ -12,6 +13,7 @@ const editable = (status: string | undefined) => status === 'idle' || status ===
  * access here, no new command after a known or uncertain commit. */
 export function useSyntheticSharedEditor(rendered: SharedFormContext, readContext: () => SharedFormContext) {
   const { root, snapshot, synthetic } = useSyntheticAccountsRoot();
+  const { tap } = useHapticFeedback();
   const enabled = __DEV__ && synthetic;
   const runtime = enabled && snapshot?.status === 'shared' ? snapshot.runtime : null;
   const state = snapshot?.status === 'shared' ? snapshot.value : null;
@@ -76,7 +78,10 @@ export function useSyntheticSharedEditor(rendered: SharedFormContext, readContex
   }
   function retryRefresh() {
     const b = liveBinding();
-    if (mounted.current && b && !isRunning() && b.runtime.getSnapshot().editor?.status === 'saved-refresh-failed') void b.lease.retryRefresh();
+    if (mounted.current && b && !isRunning() && b.runtime.getSnapshot().editor?.status === 'saved-refresh-failed') {
+      tap();
+      void b.lease.retryRefresh();
+    }
   }
   let message: string | null = null;
   if (enabled && (rendered.group === 'cash' || rendered.group === 'bank' || owned)) {

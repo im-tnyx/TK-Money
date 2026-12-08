@@ -19,9 +19,9 @@ test('production stays blocked and synthetic native storage requires explicit de
   assert.match(native, /createExpoSqliteOpener\(openNativeDatabase, \{ name: SYNTHETIC_CASH_DATABASE_NAME, directory: defaultDatabaseDirectory \}\)\(\)/);
   assert.match(native, /createSqliteDatabase\(openSyntheticAccountsConnection, CASH_JOURNAL_MIGRATIONS\)/);
   assert.doesNotMatch(native, /deleteDatabase|DROP TABLE/);
-  assert.match(tab, /onEnableSynthetic: !synthetic \? enableSynthetic : undefined/);
+  assert.match(tab, /onEnableSynthetic: !synthetic && enableSynthetic \? \(\) => \{\s*if \(!navigation.isFocused\(\)\) return;\s*tap\(\);\s*enableSynthetic\(\);\s*\} : undefined/);
   assert.match(screen, /onEnableSynthetic && <Button label="Use synthetic account storage"/);
-  assert.match(tab, /onRefresh = \(\) => \{ void root\?\.initialize\(\); \}/);
+  assert.match(tab, /onRefresh = \(\) => \{\s*if \(!navigation.isFocused\(\) \|\| !root \|\| root.getSnapshot\(\) !== snapshot\) return;\s*tap\(\);\s*void root.initialize\(\);\s*\}/);
   assert.match(editor, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !saveEditor.canSave/);
 });
 
@@ -85,7 +85,7 @@ test('Add Cash and Bank Save bind one current synthetic runtime and lock the sub
   assert.match(hook, /void b.lease.save\(rendered\)/);
   assert.match(hook, /if \(b && !b.lease.release\(\)\) b.lease.detach\(\)/);
   assert.match(hook, /mounted.current = false/);
-  assert.match(hook, /!isRunning\(\) && b.runtime.getSnapshot\(\).editor\?\.status === 'saved-refresh-failed'\) void b.lease.retryRefresh\(\)/);
+  assert.match(hook, /!isRunning\(\) && b.runtime.getSnapshot\(\).editor\?\.status === 'saved-refresh-failed'\) \{\s*tap\(\);\s*void b.lease.retryRefresh\(\);/);
   assert.doesNotMatch(hook, /retrySave\(|recoverLegacy\(|acknowledge\(/);
   assert.match(editor, /latestEdit.current === editRevision/);
   assert.match(editor, /interactionBlocked = overlayBlocked \|\| saveEditor.locked/);
@@ -151,7 +151,7 @@ test('Manage Accounts has no routine refresh button and retries only a current r
   assert.doesNotMatch(view, /label="Refresh accounts"/);
   assert.match(view, /onRefresh && <Button label="Retry account refresh" variant="outline" onPress=\{onRefresh\}/);
   assert.match(hook, /onRefresh: runtime && current\?\.read.status === 'error' && !pendingRecovery && !current.busy && !retainedEditor && !editor && !isSubmitting \? /);
-  assert.match(hook, /const live = runtime.list.getSnapshot\(\);\s*if \(currentRuntime\(runtime\) && live.read.status === 'error' && !live.busy && !runtime.getEditor\(\) && !editorRef.current && !submitting.current\) \{\s*void runtime.list.refresh\(\).catch/);
+  assert.match(hook, /const live = runtime.list.getSnapshot\(\);\s*if \(currentRuntime\(runtime\) && live.read.status === 'error' && !live.busy && !runtime.getEditor\(\) && !editorRef.current && !submitting.current\) \{\s*tap\(\);\s*void runtime.list.refresh\(\).catch/);
   assert.match(list, /await repository.manage\(command\)[\s\S]*?try \{ await load\(\); refresh = 'success'; \}/);
   assert.match(hook, /useSyncExternalStore<CashListSnapshot \| null>\(runtime\?\.list.subscribe/);
 });

@@ -10,15 +10,15 @@ import { BankModeEditor, BankModeFooter } from './bank-payment-modes';
 import { CardDayChoices } from './credit-card-fields';
 import { CalendarDateChoices } from './calendar-date-choices';
 
-type PickerProps = Pick<ReturnType<typeof useAddAccount>, 'sheetVisible' | 'choices' | 'modeEditor' | 'dayPicker' | 'calendarPicker' | 'currencyChange' | 'reduceMotion' | 'status' | 'onRetry' | 'onDismissSheet'>;
+type PickerProps = Pick<ReturnType<typeof useAddAccount>, 'sheetVisible' | 'choices' | 'modeEditor' | 'dayPicker' | 'calendarPicker' | 'currencyChange' | 'reduceMotion' | 'status' | 'onRetry' | 'onDismissSheet' | 'onPressDismissSheet'>;
 
-export function AccountSetupSheet({ sheetVisible, choices, modeEditor, dayPicker, calendarPicker, currencyChange, reduceMotion, status, onRetry, onDismissSheet }: PickerProps) {
+export function AccountSetupSheet({ sheetVisible, choices, modeEditor, dayPicker, calendarPicker, currencyChange, reduceMotion, status, onRetry, onDismissSheet, onPressDismissSheet }: PickerProps) {
   const { colors, fontStyle } = useAppTheme();
   const title = modeEditor?.title ?? dayPicker?.title ?? calendarPicker?.title ?? (currencyChange ? 'Change Currency?' : 'Choose Account Group');
   return <BottomSheet visible={sheetVisible} title={title} backdropLabel={'Close ' + title}
     dismissLabel={modeEditor || currencyChange ? 'Cancel' : 'Done'}
     dismissAccessibilityLabel={modeEditor ? 'Cancel payment mode' : currencyChange ? 'Cancel currency change' : dayPicker ? 'Dismiss day picker' : calendarPicker ? 'Dismiss date picker' : 'Dismiss account group picker'}
-    onDismiss={onDismissSheet} reduceMotion={reduceMotion} keyboardAvoiding
+    onDismiss={onDismissSheet} onPressDismiss={onPressDismissSheet} reduceMotion={reduceMotion} keyboardAvoiding
     headerGap="compact" actionPresentation="center" footerSpacing={modeEditor ? "roomy" : "standard"}
     footer={modeEditor ? <BankModeFooter canApply={modeEditor.canApply} onApply={modeEditor.onApply} />
       : currencyChange ? <Button label="Change Currency" variant="filled" size="lg" width="full" disabled={currencyChange.disabled} onPress={currencyChange.onConfirm} /> : undefined}>
