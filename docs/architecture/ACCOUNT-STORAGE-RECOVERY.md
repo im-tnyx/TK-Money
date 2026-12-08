@@ -223,3 +223,36 @@ The manual [capability probe](../../tests/native/sqlcipher-capability.ts) runs o
 The [fixture](../../tests/native/sqlcipher-file-fixture.ts) and [deterministic adapter tests](../../tests/data/sqlcipher-file-fixture.test.ts) extend the capability preflight. A dedicated native build must use a fresh exclusively reserved private scratch directory ending in `/tk-money-cipher-fixture-v1`; never point at an existing application data directory. The adapter must prove absence of the reserved file and sidecars, refuse unknown/inaccessible paths, and supply bounded raw-file reads (maximum 1 MiB, with a size check before allocation). The harness uses a single fixed basename and public synthetic test passphrases, not production credentials or user data. The native wrapper is development-only, on Android/iOS, never mounted by the normal app. It uses the locked SDK open API, checks the returned exact path and tests initial key, marker and close; raw bytes must lack the standard SQLite header and marker; fresh connections must read with the correct key and fail with wrong/no key at the first schema read with NOTADB, not permission/IO/open/close errors; file bytes must remain identical and the final correct-key read must still find the marker. The header/marker check alone is not proof of cryptographic security. The adapter provides exclusive fixture ownership; the normal Expo open API is not an atomic existing-only opener, so this diagnostic must not be repurposed as production admission. Preserve failure artifacts; never auto-delete or reset.
 
 For an authorized native capability spike, use an isolated disposable checkout of the exact candidate and a separate diagnostic app/package identity (never the existing Expo project/updates channel or installed app identifier). In that checkout only, enable the [expo-sqlite config plugin](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/#configuration-in-app-config) with `useSQLCipher: true` and regenerate native binaries; never edit the existing Codespaces preview or dispatch a production/EAS publish. The locked expo-file-system 58.0.16 is transitive; if used for the diagnostic adapter, declare it directly and run the SDK dependency check in that disposable checkout only. Use its exclusive non-overwriting directory creation, private sandbox scratch path and bounded raw reads, fail closed on ambiguous filesystem evidence. Confirm the normalized path against the SDK-reported databasePath. See the [SDK filesystem contract](https://docs.expo.dev/versions/v58.0.0/sdk/filesystem/) and [SQLCipher API](https://www.zetetic.net/sqlcipher/sqlcipher-api/). Do not commit native-generated files, dependencies, temporary route, credentials or the public test database to the finance branch. Report exact build SHA, OS, SDK and redacted result for the memory and file fixtures; actual native adapter/build/execution still pending. Neither injected tests nor a passing fixture proves production key custody, private nonpurgeable storage, backup behavior or process-death security. SR decision and native scope approval remain required for production implementation.
+
+### C2b2 SecureStore diagnostic and native test-build handoff (test-only)
+
+[Diagnostic](../../tests/native/secure-store-fixture.ts) and [eight tests](../../tests/data/secure-store-fixture.test.ts) exercise an injected store with a reserved item/service and a known public marker. Inspect is read-only. Initialize is a distinct, explicitly confirmed action for an independently verified fresh disposable diagnostic install. An existing matching marker is verified without a write; conflicting content, errors, missing readback, and a previously observed marker disappearing block. An ambiguous write is never retried by the same owner; inspect may verify the stored marker. Return only result status/stage. The one-owner JS latch is not a cross-process transaction; SDK getItemAsync returning null can also mean invalidation. After relaunch use inspect only; a missing marker is failure evidence, not permission to initialize again. This does not prove native key protection, key generation or production generation binding.
+
+In the separately authorized disposable checkout described in C2b1, declare/install expo-secure-store using the locked SDK-compatible Expo installer (and expo-file-system directly if the file adapter uses it). Use a separate native application ID on both platforms, no existing EAS project/updates channel or production signing identity. In the disposable copy only, remove the dynamic app.config.js binding to config/expo-project.json; verify resolved public config before prebuild, with the diagnostic-only bundle/package, updates disabled, SQLCipher enabled and the SecureStore config plugin. Do not use the normal app root as a diagnostic entrypoint. Run the diagnostic in a dedicated native development build, not a shared Expo Go project; do not touch the live Metro server or dispatch an EAS publish. See [SDK 58 SecureStore](https://docs.expo.dev/versions/v58.0.0/sdk/securestore/) for the API and platform restrictions.
+
+Example binding in the temporary diagnostic entrypoint, never imported by the production app (one owner per JS lifetime):
+
+~~~ts
+import * as SecureStore from 'expo-secure-store';
+import {
+  createNativeSecureStoreFixture,
+  SECURE_STORE_FIXTURE_SERVICE,
+} from './tests/native/secure-store-fixture';
+
+const options: SecureStore.SecureStoreOptions = {
+  keychainService: SECURE_STORE_FIXTURE_SERVICE,
+  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  requireAuthentication: false,
+};
+const diagnostic = createNativeSecureStoreFixture({
+  available: () => SecureStore.isAvailableAsync(),
+  read: item => SecureStore.getItemAsync(item, options),
+  write: (item, value) => SecureStore.setItemAsync(item, value, options),
+});
+// Explicit Inspect button: await (await diagnostic)({ type: 'inspect' });
+// Only after independently verifying the fresh disposable install and explicit confirmation:
+// await (await diagnostic)({ type: 'initialize', freshInstallationConfirmed: true });
+// Render only status and stage. Do not invoke on mount or log the marker.
+~~~
+
+The accessibility option is a diagnostic candidate, not a production decision. No biometric authorization policy is selected. Verify fresh inspect, explicit initialize/readback, repeated inspect, force-stop/relaunch/inspect, unavailable/error behavior and locked/unlocked device behavior on Android/iOS. Do not uninstall, reset, delete or create another item to conceal a failure. Record exact app identity, SDK versions, build SHA and redacted outcomes. SecureStore native binding, actual file fixture adapter/build, protected nonpurgeable path, backup/transfer and production key lifecycle remain unverified. No production configuration/dependency or SR approval inferred from these tests.

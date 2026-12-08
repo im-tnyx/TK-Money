@@ -23,7 +23,7 @@ export type CipherScratch = Readonly<{
 type Dependencies = Readonly<{
   capability: () => Promise<SqlCipherCapability>;
   reserveFresh: () => Promise<CipherScratch>;
-  open: (name: typeof SQLCIPHER_FIXTURE_NAME, options: typeof options, directory: string) => Promise<Connection>;
+  open: (name: typeof SQLCIPHER_FIXTURE_NAME, settings: typeof options, directory: string) => Promise<Connection>;
 }>;
 let active = false;
 
