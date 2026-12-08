@@ -1,6 +1,9 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigation } from 'expo-router';
+import { Animated, Easing } from 'react-native';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
+import { useReduceMotion } from '../../platform/use-reduce-motion';
+import { accountListTokens, spacing } from '../../shared/theme/tokens';
 import type { Money } from '../../domain/money/money';
 import { useAccountsRoot } from '../../platform/accounts/accounts-provider';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
@@ -11,6 +14,30 @@ import type { CashListSnapshot } from './groups/cash/cash-list-controller';
 
 const subscribeUnavailable = () => () => {};
 const unavailableSnapshot = (): CashListSnapshot | null => null;
+
+/** Animate only the local layout clearance, independently of the haptic pulse
+ * and the native indicator. A reversal starts at the current animated value. */
+function useRefreshContentPadding(refreshing: boolean) {
+  const reduceMotion = useReduceMotion();
+  const paddingTop = useRef(new Animated.Value(spacing.sm)).current;
+  useEffect(() => {
+    const target = spacing.sm + (refreshing ? accountListTokens.refreshClearance : 0);
+    if (reduceMotion) {
+      paddingTop.setValue(target);
+      return;
+    }
+    const motion = Animated.timing(paddingTop, {
+      toValue: target,
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false, // padding is a layout property
+      isInteraction: false,
+    });
+    motion.start();
+    return () => motion.stop();
+  }, [paddingTop, refreshing, reduceMotion]);
+  return paddingTop;
+}
 
 export function useAccountTab() {
   const { onAdd, onOpenAccount } = useAccountEntryNavigation();
@@ -61,7 +88,8 @@ export function useAccountTab() {
       if (current.read.status === 'error' && !current.busy) onRefresh = () => refreshList(false);
       else if (current.read.status === 'ready' || current.read.status === 'empty' || current.read.status === 'refreshing') onPullRefresh = () => refreshList(true);
     }
-    message = current.read.status === 'error' ? 'Balances are unavailable. Retry refresh.' : current.read.status === 'refreshing' ? 'Refreshing. Showing last verified Cash balances.' : 'Cash only. Other account groups are not connected.';
+    // Keep healthy text and its line count stable during a verified-list refresh.
+    message = current.read.status === 'error' ? 'Balances are unavailable. Retry refresh.' : 'Cash only. Other account groups are not connected.';
   }
   try {
     const rows = model && current?.read.status !== 'error' ? model.active : null;
@@ -82,7 +110,9 @@ export function useAccountTab() {
     onAcknowledge: pending.status === 'committed' ? () => { void recoverCash('acknowledge', pending); } : undefined,
   } : undefined;
   if (synthetic) message = 'Synthetic test storage only. Do not enter real financial data. ' + message;
-  return { onAdd, overview, message, preview, onRefresh, refreshLabel, onPullRefresh, refreshing: !!onPullRefresh && pullingList === list, recovery, onEnableSynthetic: snapshot.status === 'blocked' ? enableSynthetic : undefined, onOpenAccount: (accountId: string) => {
+  const refreshing = !!onPullRefresh && pullingList === list;
+  const refreshPaddingTop = useRefreshContentPadding(refreshing);
+  return { onAdd, overview, message, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, refreshPaddingTop, recovery, onEnableSynthetic: snapshot.status === 'blocked' ? enableSynthetic : undefined, onOpenAccount: (accountId: string) => {
     if (overview?.groups.some(group => group.rows.some(row => row.id === accountId))) onOpenAccount({ accountId, source: preview ? 'sample' : 'saved' });
   }, onTogglePreview: canPreview ? () => setShowSample(value => !value) : undefined };
 }

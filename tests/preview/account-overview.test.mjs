@@ -83,7 +83,7 @@ test('healthy Account list has optional pull-to-refresh, not a routine Refresh b
   assert.match(hook, /if \(!list \|\| !navigation.isFocused\(\) \|\| now.status !== 'ready' \|\| now.recovery \|\| now.runtime.list !== list\) return;/);
   assert.match(hook, /const live = list.getSnapshot\(\);\s*if \(live.busy \|\| \(fromPull \? live.read.status !== 'ready' && live.read.status !== 'empty' : live.read.status !== 'error'\)\) return;/);
   assert.match(hook, /if \(!pending\) \{\s*if \(current.read.status === 'error' && !current.busy\) onRefresh = \(\) => refreshList\(false\);\s*else if \(current.read.status === 'ready' \|\| current.read.status === 'empty' \|\| current.read.status === 'refreshing'\) onPullRefresh = \(\) => refreshList\(true\);/);
-  assert.match(hook, /refreshing: !!onPullRefresh && pullingList === list/);
+  assert.match(hook, /const refreshing = !!onPullRefresh && pullingList === list;/);
   assert.match(hook, /let refreshLabel = 'Retry account refresh'/);
   assert.match(hook, /refreshLabel = snapshot.status === 'error' \? 'Retry storage initialization' : 'Initialize synthetic Cash storage'/);
   assert.match(screen, /onRefresh && <Button label=\{refreshLabel\}/);
@@ -98,9 +98,27 @@ test('accepted user pull uses preference-controlled haptics and temporary indica
   assert.match(hook, /const \[pullingList, setPullingList\] = useState<typeof list>\(null\)/);
   assert.match(hook, /const request = list.refresh\(\);\s*if \(fromPull\) \{\s*setPullingList\(list\);\s*tap\(\);\s*\}\s*void request.catch\(\(\) => \{\}\).finally\(\(\) => \{\s*if \(fromPull\) setPullingList\(active => active === list \? null : active\);/);
   assert.equal((hook.match(/\btap\(\)/g) ?? []).length, 1);
-  assert.match(screen, /contentContainerStyle=\{\[styles.content, refreshing && styles.refreshingContent\]\}/);
+  assert.match(screen, /<Animated.View style=\{\[styles.content, \{ paddingTop: refreshPaddingTop \}\]\}>/);
+  assert.doesNotMatch(screen, /refreshingContent|refreshing && styles/);
   assert.match(screen, /alwaysBounceVertical=\{onPullRefresh \? true : undefined\}/);
-  assert.match(screen, /refreshingContent: \{ paddingTop: spacing.sm \+ accountListTokens.refreshClearance \}/);
+  assert.match(hook, /const target = spacing.sm \+ \(refreshing \? accountListTokens.refreshClearance : 0\)/);
+  assert.match(hook, /const refreshPaddingTop = useRefreshContentPadding\(refreshing\)/);
   assert.match(tokens, /refreshClearance: size.dp56/);
   assert.doesNotMatch(hook, /setTimeout\(|Vibration\.vibrate\(|Haptics\./);
+});
+
+test('refresh clearance transitions smoothly without haptic-driven motion or changing healthy text', () => {
+  const hook = read('src/features/accounts/use-account-tab.ts');
+  const screen = read('src/features/accounts/account-screen.tsx');
+  const motion = hook.slice(hook.indexOf('function useRefreshContentPadding'), hook.indexOf('export function useAccountTab'));
+  assert.match(motion, /useReduceMotion\(\)/);
+  assert.match(motion, /useRef\(new Animated.Value\(spacing.sm\)\).current/);
+  assert.match(motion, /if \(reduceMotion\) \{\s*paddingTop.setValue\(target\);\s*return;/);
+  assert.match(motion, /Animated.timing\(paddingTop, \{\s*toValue: target,\s*duration: 180,\s*easing: Easing.out\(Easing.cubic\),\s*useNativeDriver: false,[^\n]*\s*isInteraction: false/);
+  assert.match(motion, /motion.start\(\);\s*return \(\) => motion.stop\(\);\s*\}, \[paddingTop, refreshing, reduceMotion\]\)/);
+  assert.doesNotMatch(motion, /spring\(|tap\(|setTimeout\(|delay:|setValue\(spacing.sm\)/);
+  assert.match(hook, /message = current.read.status === 'error' \? 'Balances are unavailable. Retry refresh.' : 'Cash only. Other account groups are not connected.'/);
+  assert.doesNotMatch(hook, /Refreshing\. Showing last verified Cash balances/);
+  assert.equal((screen.match(/<Animated.View style=\{\[styles.content,/g) ?? []).length, 1);
+  assert.match(screen, /<Animated.View style=\{\[styles.content,[\s\S]*?summaries.map[\s\S]*?overview\?\.groups.map[\s\S]*?<\/Animated.View>\s*<\/ScrollView>/);
 });

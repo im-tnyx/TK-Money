@@ -1,4 +1,4 @@
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
 import { accountListTokens, layout, settingsRow, spacing, typographyTokens } from '../../shared/theme/tokens';
@@ -10,7 +10,7 @@ import { accountAddAction } from './account-entry-navigation';
 import type { AccountAmount, BalanceTone } from './account-overview';
 import type { useAccountTab } from './use-account-tab';
 
-export function AccountScreen({ onAdd, overview, message, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, recovery, onEnableSynthetic, onTogglePreview, onOpenAccount }: ReturnType<typeof useAccountTab>) {
+export function AccountScreen({ onAdd, overview, message, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, refreshPaddingTop, recovery, onEnableSynthetic, onTogglePreview, onOpenAccount }: ReturnType<typeof useAccountTab>) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
@@ -33,81 +33,81 @@ export function AccountScreen({ onAdd, overview, message, preview, onRefresh, re
     {!item.creditColumns && <Text style={[caption, styles.right]}>Net: {item.amount}</Text>}
   </View>;
   return <ScreenScaffold profile="tab" toolbar={{ title: 'Account', rightAction: accountAddAction(onAdd) }}>
-    <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, refreshing && styles.refreshingContent]} showsVerticalScrollIndicator={false}
+    <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}
       alwaysBounceVertical={onPullRefresh ? true : undefined}
       refreshControl={onPullRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onPullRefresh}
         tintColor={colors.accent} colors={[colors.accent]} /> : undefined}>
-      <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
-      {summaries.map(summary => <Card key={summary.currency || 'unavailable'} border="outline">
-        <View style={styles.summaryRow}>
-          <View style={styles.column}>
-            <Text style={[caption, styles.center]}>Assets</Text>
-            <Text style={[amount, styles.center, { color: colors.transactionDeposit }]}>{summary.assets ?? '\u2014'}</Text>
+      <Animated.View style={[styles.content, { paddingTop: refreshPaddingTop }]}>
+        <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
+        {summaries.map(summary => <Card key={summary.currency || 'unavailable'} border="outline">
+          <View style={styles.summaryRow}>
+            <View style={styles.column}>
+              <Text style={[caption, styles.center]}>Assets</Text>
+              <Text style={[amount, styles.center, { color: colors.transactionDeposit }]}>{summary.assets ?? '\u2014'}</Text>
+            </View>
+            <View style={styles.column}>
+              <Text style={[caption, styles.center]}>Liabilities</Text>
+              <Text style={[amount, styles.center, { color: colors.destructive }]}>{summary.liabilities ?? '\u2014'}</Text>
+            </View>
+            <View style={styles.column}>
+              <Text accessibilityLabel="Net Worth (Assets minus Liabilities)" style={[caption, styles.center]}>Total</Text>
+              <Text style={[balance, styles.center]}>{summary.netWorth ?? '\u2014'}</Text>
+            </View>
           </View>
-          <View style={styles.column}>
-            <Text style={[caption, styles.center]}>Liabilities</Text>
-            <Text style={[amount, styles.center, { color: colors.destructive }]}>{summary.liabilities ?? '\u2014'}</Text>
+          {summary.currency !== '' && summary.netWorth === null && <Text style={[caption, styles.summaryNotice]}>Classification needs review. Signed total: {summary.total}</Text>}
+        </Card>)}
+        {overview?.groups.map(group => <View key={group.id}>
+          <View style={styles.listHeader}>
+            <Text accessibilityRole="header" style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }, styles.headerLabel]}>{group.label}</Text>
+            <View style={[styles.amountSlot, group.id === 'credit-card' && styles.creditSlot]}>
+              {group.totals.map(total => <View key={total.currency}>
+                {group.id === 'credit-card' ? renderCreditColumns(total, true) :
+                  <Text style={[amount, styles.right, { color: toneColor(total.tone) }]}>{total.amount}</Text>}
+              </View>)}
+            </View>
           </View>
-          <View style={styles.column}>
-            <Text accessibilityLabel="Net Worth (Assets minus Liabilities)" style={[caption, styles.center]}>Total</Text>
-            <Text style={[balance, styles.center]}>{summary.netWorth ?? '\u2014'}</Text>
-          </View>
-        </View>
-        {summary.currency !== '' && summary.netWorth === null && <Text style={[caption, styles.summaryNotice]}>Classification needs review. Signed total: {summary.total}</Text>}
-      </Card>)}
-      {overview?.groups.map(group => <View key={group.id}>
-        <View style={styles.listHeader}>
-          <Text accessibilityRole="header" style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }, styles.headerLabel]}>{group.label}</Text>
-          <View style={[styles.amountSlot, group.id === 'credit-card' && styles.creditSlot]}>
-            {group.totals.map(total => <View key={total.currency}>
-              {group.id === 'credit-card' ? renderCreditColumns(total, true) :
-                <Text style={[amount, styles.right, { color: toneColor(total.tone) }]}>{total.amount}</Text>}
+          <Card border="outline">
+            {group.rows.map((row, index) => <View key={row.id} style={index > 0 ? [styles.listDivider, { borderTopColor: dividerColor }] : undefined}>
+              <SelectionRow label={row.name} density="account-list" separator={false} showChevron={false}
+                trailing={<View style={[styles.amountSlot, group.id === 'credit-card' && styles.creditSlot]}>
+                  {group.id === 'credit-card' ? renderCreditColumns(row, false) :
+                    <Text style={[amount, styles.right, { color: toneColor(row.tone) }]}>{row.amount}</Text>}
+                </View>}
+                accessibilityLabel={row.name + ', ' + (group.id !== 'credit-card' ? row.amount : row.creditColumns
+                  ? 'Balance Payable: ' + row.creditColumns.payable.amount + ', Outstanding Balance: ' + row.creditColumns.outstanding.amount
+                  : 'Balance Payable unavailable, Outstanding Balance unavailable, Net: ' + row.amount)}
+                onPress={() => onOpenAccount(row.id)} />
             </View>)}
+          </Card>
+        </View>)}
+        {(!overview || overview.groups.length === 0) && <Card border="outline">
+          <View style={styles.summary}>
+            <Text style={heading}>{overview ? 'No active accounts' : 'Saved accounts unavailable'}</Text>
+            <Text style={caption}>{overview ? 'Add an account when saving is available.' : 'Account balances will appear when storage is available.'}</Text>
           </View>
-        </View>
-        <Card border="outline">
-          {group.rows.map((row, index) => <View key={row.id} style={index > 0 ? [styles.listDivider, { borderTopColor: dividerColor }] : undefined}>
-            <SelectionRow label={row.name} density="account-list" separator={false} showChevron={false}
-              trailing={<View style={[styles.amountSlot, group.id === 'credit-card' && styles.creditSlot]}>
-                {group.id === 'credit-card' ? renderCreditColumns(row, false) :
-                  <Text style={[amount, styles.right, { color: toneColor(row.tone) }]}>{row.amount}</Text>}
-              </View>}
-              accessibilityLabel={row.name + ', ' + (group.id !== 'credit-card' ? row.amount : row.creditColumns
-                ? 'Balance Payable: ' + row.creditColumns.payable.amount + ', Outstanding Balance: ' + row.creditColumns.outstanding.amount
-                : 'Balance Payable unavailable, Outstanding Balance unavailable, Net: ' + row.amount)}
-              onPress={() => onOpenAccount(row.id)} />
-          </View>)}
-        </Card>
-      </View>)}
-      {(!overview || overview.groups.length === 0) && <Card border="outline">
-        <View style={styles.summary}>
-          <Text style={heading}>{overview ? 'No active accounts' : 'Saved accounts unavailable'}</Text>
-          <Text style={caption}>{overview ? 'Add an account when saving is available.' : 'Account balances will appear when storage is available.'}</Text>
-        </View>
-      </Card>}
-      {onRefresh && <Button label={refreshLabel} variant="outline" onPress={onRefresh} />}
-      {recovery && <Card border="outline">
-        <View style={styles.summary}>
-          <Text style={heading}>Cash Save Recovery</Text>
-          <Text style={caption}>{recovery.message}</Text>
-          {recovery.blocked && <Text style={caption}>Finish or detach the current editor first.</Text>}
-          <Button label="Check recovery" variant="outline" disabled={recovery.blocked} onPress={recovery.onInspect} />
-          {recovery.onResume && <Button label="Resume pending Save" variant="outline" disabled={recovery.blocked} onPress={recovery.onResume} />}
-          {recovery.onCancel && <Button label="Cancel pending Save" variant="outline" disabled={recovery.blocked} onPress={recovery.onCancel} />}
-          {recovery.onAcknowledge && <Button label="Acknowledge saved account" variant="outline" disabled={recovery.blocked} onPress={recovery.onAcknowledge} />}
-        </View>
-      </Card>}
-      {onEnableSynthetic && <Button label="Use synthetic Cash storage" variant="outline" onPress={onEnableSynthetic} />}
-      {onTogglePreview && <Button label={preview ? 'Hide sample accounts' : 'Preview sample accounts'} variant="outline" onPress={onTogglePreview} />}
+        </Card>}
+        {onRefresh && <Button label={refreshLabel} variant="outline" onPress={onRefresh} />}
+        {recovery && <Card border="outline">
+          <View style={styles.summary}>
+            <Text style={heading}>Cash Save Recovery</Text>
+            <Text style={caption}>{recovery.message}</Text>
+            {recovery.blocked && <Text style={caption}>Finish or detach the current editor first.</Text>}
+            <Button label="Check recovery" variant="outline" disabled={recovery.blocked} onPress={recovery.onInspect} />
+            {recovery.onResume && <Button label="Resume pending Save" variant="outline" disabled={recovery.blocked} onPress={recovery.onResume} />}
+            {recovery.onCancel && <Button label="Cancel pending Save" variant="outline" disabled={recovery.blocked} onPress={recovery.onCancel} />}
+            {recovery.onAcknowledge && <Button label="Acknowledge saved account" variant="outline" disabled={recovery.blocked} onPress={recovery.onAcknowledge} />}
+          </View>
+        </Card>}
+        {onEnableSynthetic && <Button label="Use synthetic Cash storage" variant="outline" onPress={onEnableSynthetic} />}
+        {onTogglePreview && <Button label={preview ? 'Hide sample accounts' : 'Preview sample accounts'} variant="outline" onPress={onTogglePreview} />}
+      </Animated.View>
     </ScrollView>
   </ScreenScaffold>;
 }
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  content: { gap: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.lg },
-  // Native progress overlays differ by platform. Reserve clearance during a pull.
-  refreshingContent: { paddingTop: spacing.sm + accountListTokens.refreshClearance },
+  content: { gap: spacing.lg, paddingBottom: spacing.lg },
   summary: { padding: spacing.lg, gap: spacing.sm },
   summaryRow: { ...accountListTokens.header, paddingHorizontal: layout.cardHorizontalPadding, flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   column: { flex: 1, minWidth: 0, alignItems: 'center', gap: settingsRow.compactLabelGap },
