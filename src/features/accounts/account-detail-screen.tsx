@@ -52,7 +52,7 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
       <Pressable accessibilityRole="button" accessibilityLabel="Linked Payment Modes"
         accessibilityState={{ expanded: paymentModesExpanded }} onPress={onOpenPaymentModes} style={styles.paymentHeading}>
         <MaterialSymbol name={paymentModesExpanded ? 'arrow_drop_down' : 'arrow_right'}
-          size={accountFormTokens.leading.iconSize} color={colors.textPrimary} />
+          size={accountFormTokens.paymentMode.disclosureIconSize} color={colors.textPrimary} />
         <Text style={[heading, styles.paymentHeadingLabel]}>Linked Payment Modes</Text>
       </Pressable>
       <BankPaymentModeAddButton canAdd={canAddPaymentMode} onAdd={onAddPaymentMode} />
@@ -72,7 +72,7 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
       {day.rows.map(row => <SelectionRow key={row.id} label={row.label} subtitle={model.name} density="history" separator={false} showChevron={false}
         trailing={<View style={styles.movementAmounts}>
           <Text style={[amount, styles.right, { color: row.direction === 'withdraw' ? colors.destructive : colors.transactionDeposit }]}>{row.amount}</Text>
-          <Text style={[caption, styles.right, financialFontStyle('400')]}>Balance {row.runningBalance}</Text>
+          <Text accessibilityLabel={'Recorded time: ' + row.time} style={[caption, styles.right, financialFontStyle('400')]}>{row.time}</Text>
         </View>} />)}
     </Card>)}
     {(!model || model.days.length === 0) && <Card border="outline">
@@ -87,7 +87,7 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
 
 const styles = StyleSheet.create({
   paymentHeader: { flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
-  paymentHeading: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  paymentHeading: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.disclosureGap },
   paymentHeadingLabel: { flexShrink: 1 },
   summary: { padding: spacing.lg, gap: spacing.sm },
   columns: { flexDirection: 'row', gap: spacing.sm },

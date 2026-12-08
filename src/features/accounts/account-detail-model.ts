@@ -10,7 +10,7 @@ import type { AccountDetailTarget, AccountHistory, AccountMovement } from './app
 export type AccountDetailModel = Readonly<{
   name: string; currency: Money['currency']; deposit: string; withdraw: string; balance: string;
   days: readonly Readonly<{ date: string; dayOfMonth: string; weekday: string; monthYear: string; deposit: string; withdraw: string;
-    rows: readonly Readonly<{ id: string; label: string; amount: string; runningBalance: string; direction: 'deposit' | 'withdraw' }>[] }>[];
+    rows: readonly Readonly<{ id: string; label: string; amount: string; runningBalance: string; time: string; direction: 'deposit' | 'withdraw' }>[] }>[];
 }>;
 type Formatter = (money: Money) => string;
 
@@ -58,8 +58,9 @@ export function buildAccountDetail(expectedId: string, input: AccountHistory, fo
     const day = byDate.get(movement.effectiveDate) ?? [];
     day.push(movement); byDate.set(movement.effectiveDate, day);
   }
-  // Walk backward through the same deterministic display order. Each row shows
-  // the balance immediately after that movement, including all earlier dates.
+  // Walk backward through the same deterministic display order and retain exact running balances.
+  // Display the validated recorded instant in the device locale/timezone, not a fabricated effective time.
+  const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
   let running = balance;
   const days = [...byDate.entries()].sort(([a], [b]) => compareDescending(a, b)).map(([date, rows]) => {
     const day = totals(account.currency, rows);
@@ -69,7 +70,7 @@ export function buildAccountDetail(expectedId: string, input: AccountHistory, fo
       deposit: format(day.deposit), withdraw: format(day.withdraw), rows: rows.map(row => {
         const runningBalance = format(running);
         running = subtractMoney(running, row.money);
-        return { id: row.id, label: labelFor(row), amount: format(row.money), runningBalance,
+        return { id: row.id, label: labelFor(row), amount: format(row.money), runningBalance, time: timeFormat.format(new Date(row.recordedAt)),
           direction: row.money.minorUnits > 0 ? 'deposit' as const : 'withdraw' as const };
       }) };
 

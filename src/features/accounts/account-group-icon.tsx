@@ -18,8 +18,3 @@ export function AccountGroupIcon({ group, tone = 'primary' }: { group: AccountTy
   return <MaterialSymbol name={groupSymbols[group]} weight={400} size={accountFormTokens.leading.iconSize}
     color={tone === 'secondary' ? colors.textSecondary : colors.textPrimary} />;
 }
-
-export function AccountGroupPickerIcon() {
-  const { colors } = useAppTheme();
-  return <MaterialSymbol name="database" weight={400} size={accountFormTokens.leading.iconSize} color={colors.textPrimary} />;
-}

@@ -7,16 +7,17 @@ import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../theme/theme-provider';
 import { bottomNavigation, typographyTokens } from '../theme/tokens';
 import { MaterialTabIcon, type MaterialTabIconName } from './material-tab-icon';
+import { MaterialSymbol } from './material-symbol';
 import { SurfaceBackground } from './surface-background';
 
 type BottomNavigationProps = Pick<JSTabsProps, 'children'> & {
   screenOptions: TabsScreenOptions;
 };
 
-const tabIcons: Partial<Record<string, MaterialTabIconName>> = {
+const tabIcons: Partial<Record<string, MaterialTabIconName | 'database'>> = {
   transactions: 'book_2',
   stats: 'finance',
-  account: 'account_balance_wallet',
+  account: 'database',
   more: 'more_horiz',
 };
 
@@ -66,7 +67,9 @@ export function BottomNavigation({ children, screenOptions }: BottomNavigationPr
               {label}
             </Text>
           ),
-          tabBarIcon: ({ focused, color }) => icon ? (
+          tabBarIcon: ({ focused, color }) => icon === 'database' ? (
+            <MaterialSymbol name="database" weight={400} size={bottomNavigation.iconSize} color={color} />
+          ) : icon ? (
             <MaterialTabIcon name={icon} weight={focused ? 300 : 200} color={color} />
           ) : null,
           tabBarIconStyle: styles.icon,

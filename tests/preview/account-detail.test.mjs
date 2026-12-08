@@ -53,7 +53,7 @@ test('detail summary renders Deposit, Withdraw and Total Balance as three equal 
   assert.doesNotMatch(summary, /numberOfLines=|ellipsizeMode=|adjustsFontSizeToFit=|styles.divider/);
 });
 
-test('daily history has compact date, semantic directional amounts and running balance', () => {
+test('daily history has compact date, semantic directional amounts and recorded time', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const colors = read('src/shared/theme/tokens/semantic/colors.ts');
   const daily = detail.slice(detail.indexOf('model?.days.map'), detail.indexOf('{(!model ||'));
@@ -61,7 +61,8 @@ test('daily history has compact date, semantic directional amounts and running b
   assert.match(daily, /color: colors.transactionDeposit/);
   assert.match(daily, /color: colors.destructive/);
   assert.match(daily, /day.rows.map\(row => <SelectionRow key=\{row.id\} label=\{row.label\} subtitle=\{model.name\} density="history" separator=\{false\} showChevron=\{false\}/);
-  assert.match(daily, /row.amount\}[\s\S]*?Balance \{row.runningBalance\}/);
+  assert.match(daily, /row.amount\}[\s\S]*?accessibilityLabel=\{'Recorded time: ' \+ row.time\}[^>]*>\{row.time\}<\/Text>/);
+  assert.doesNotMatch(daily, /row.runningBalance|>Balance /);
   assert.match(colors, /transactionDeposit: accentPalette.blue.light.accent/);
   assert.match(colors, /transactionDeposit: accentPalette.blue.dark.accent/);
   assert.doesNotMatch(daily, /numberOfLines=|ellipsizeMode=|adjustsFontSizeToFit=/);
@@ -166,11 +167,12 @@ test('shared account detail omits the history heading for all groups without dro
   assert.doesNotMatch(detail, />Transaction History</);
   assert.match(detail, /model\?\.days.map\(day => <Card key=\{day.date\}/);
   assert.match(detail, /day.rows.map\(row => <SelectionRow/);
-  assert.match(detail, /row.runningBalance/);
+  assert.match(detail, /row.time/);
+  assert.doesNotMatch(detail, /row.runningBalance/);
   assert.match(detail, /model \? 'No transactions' : 'History unavailable'/);
 });
 
-test('linked payment mode disclosure uses plain official 20dp arrows driven by the actual list sheet', () => {
+test('linked payment mode disclosure uses plain official arrows at 24dp with 4dp gap driven by the actual list sheet', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const hook = read('src/features/accounts/use-account-detail.ts');
   const icons = read('src/shared/ui/material-symbol.tsx');
@@ -178,11 +180,12 @@ test('linked payment mode disclosure uses plain official 20dp arrows driven by t
   const trigger = detail.slice(detail.indexOf('<Pressable accessibilityRole="button" accessibilityLabel="Linked Payment Modes"'), detail.indexOf('<BankPaymentModeAddButton canAdd='));
   assert.match(detail, /const paymentModesExpanded = paymentSheet === 'list';/);
   assert.match(trigger, /accessibilityState=\{\{ expanded: paymentModesExpanded \}\} onPress=\{onOpenPaymentModes\}/);
-  assert.match(trigger, /<MaterialSymbol name=\{paymentModesExpanded \? 'arrow_drop_down' : 'arrow_right'\}\s*size=\{accountFormTokens.leading.iconSize\} color=\{colors.textPrimary\} \/>\s*<Text style=\{\[heading, styles.paymentHeadingLabel\]\}>Linked Payment Modes<\/Text>/);
+  assert.match(trigger, /<MaterialSymbol name=\{paymentModesExpanded \? 'arrow_drop_down' : 'arrow_right'\}\s*size=\{accountFormTokens.paymentMode.disclosureIconSize\} color=\{colors.textPrimary\} \/>\s*<Text style=\{\[heading, styles.paymentHeadingLabel\]\}>Linked Payment Modes<\/Text>/);
   assert.doesNotMatch(trigger, /<Button|<View|border|background|radius|iconOnly/);
-  assert.match(detail, /paymentHeading: \{ flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: spacing.sm \}/);
+  assert.match(detail, /paymentHeading: \{ flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.disclosureGap \}/);
   assert.match(detail, /paymentHeadingLabel: \{ flexShrink: 1 \}/);
   assert.match(tokens, /leading: \{ iconSize: size.dp20/);
+  assert.match(tokens, /paymentMode: \{ disclosureIconSize: size.dp24, disclosureGap: size.dp4,/);
   assert.match(icons, /arrow_right: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M384-288v-384l192 192-192 192Z'/);
   assert.match(icons, /arrow_drop_down: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M480-384 288-576h384L480-384Z'/);
   assert.match(hook, /onOpenPaymentModes: \(\) => openPaymentSheet\('list'\)/);

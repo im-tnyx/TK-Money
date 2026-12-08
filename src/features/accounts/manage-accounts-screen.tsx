@@ -4,7 +4,7 @@ import { accountNameInput } from './account-form-presentation';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
-import { accountListTokens, spacing, typographyTokens } from '../../shared/theme/tokens';
+import { accountListTokens, settingsLayoutTokens, spacing, typographyTokens } from '../../shared/theme/tokens';
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
 import { Button } from '../../shared/ui/button';
 import { Card } from '../../shared/ui/card';
@@ -51,13 +51,13 @@ function CashManagementSheet({ sheet }: { sheet: Model['sheet'] }) {
 /** Disclosure is presentation-only; the verified archived rows remain read-only. */
 function ArchivedAccountsCard({ rows, dividerColor }: { rows: Model['archived']; dividerColor: string }) {
   const [expanded, setExpanded] = useState(false);
-  return <Card border="outline">
+  return <View style={styles.archivedSection}><Card border="outline">
     <SelectionRow label="Archived Accounts" density="account-list" dropdown expanded={expanded}
       onPress={() => setExpanded(value => !value)} />
     {expanded && rows.map(row => <View key={row.id} style={[styles.divider, { borderTopColor: dividerColor }]}>
       <SelectionRow label={row.name} subtitle="Archived" value={row.amount} density="account-list" separator={false} showChevron={false} />
     </View>)}
-  </Card>;
+  </Card></View>;
 }
 
 export function ManageAccountsScreen({ onBack, onAdd, active, archived, bankRows, showRows, message, notice, sheet, addDisabled, onRefresh }: Model) {
@@ -103,6 +103,8 @@ export function ManageAccountsScreen({ onBack, onAdd, active, archived, bankRows
 }
 
 const styles = StyleSheet.create({
+  // SettingsScaffold already provides its section gap; only add the difference.
+  archivedSection: { marginTop: spacing.lg - settingsLayoutTokens.sectionGap },
   header: { ...accountListTokens.header, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   headerText: { flexShrink: 1, minWidth: 0 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, alignSelf: 'stretch' },

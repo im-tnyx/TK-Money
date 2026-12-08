@@ -21,7 +21,7 @@ test('all six built-in group IDs share one typed exact regular 20dp symbol mappi
   }
   assert.match(source, /satisfies Record<AccountType, Regular20MaterialSymbolName>/);
   assert.match(source, /<MaterialSymbol name=\{groupSymbols\[group\]\} weight=\{400\} size=\{accountFormTokens.leading.iconSize\}/);
-  assert.match(source, /<MaterialSymbol name="database" weight=\{400\} size=\{accountFormTokens.leading.iconSize\}/);
+  assert.doesNotMatch(source, /AccountGroupPickerIcon|name="database"/);
   assert.match(source, /colors.textSecondary : colors.textPrimary/);
   assert.match(icons, /props.weight === 400 \? regular20Symbols\[props.name\]/);
   assert.match(icons, /credit_card: \{\s*weight: 200,/);
@@ -38,11 +38,16 @@ test('Account group headers and built-in catalogue rows reuse the same icon and 
   assert.doesNotMatch(groups.slice(groups.indexOf('{customRows.length')), /<AccountGroupIcon/);
 });
 
-test('group picker alone uses database title and group choices retain shared radio selection', () => {
+test('database moves to the Account bottom tab and group choices retain shared radio selection', () => {
   const picker = read('src/features/accounts/account-group-picker.tsx');
+  const navigation = read('src/shared/ui/bottom-navigation.tsx');
   const shell = read('src/shared/ui/bottom-sheet.tsx');
   const row = read('src/shared/ui/option-row.tsx');
-  assert.match(picker, /titleLeading=\{!modeEditor && !dayPicker && !calendarPicker && !currencyChange \? <AccountGroupPickerIcon \/> : undefined\}/);
+  assert.doesNotMatch(picker, /titleLeading=|AccountGroupPickerIcon/);
+  assert.match(navigation, /account: 'database'/);
+  assert.doesNotMatch(navigation, /account: 'account_balance_wallet'/);
+  assert.match(navigation, /icon === 'database' \? \(\s*<MaterialSymbol name="database" weight=\{400\} size=\{bottomNavigation.iconSize\} color=\{color\} \/>\s*\) : icon \? \(\s*<MaterialTabIcon name=\{icon\} weight=\{focused \? 300 : 200\} color=\{color\}/);
+  assert.match(navigation, /tabBarActiveTintColor: colors.accent,\s*tabBarInactiveTintColor: colors.textSecondary/);
   assert.match(picker, /<OptionRow key=\{id\} profile="plain" label=\{label\}[\s\S]*?leading=\{<AccountGroupIcon group=\{id\} \/>\} selected=\{selected\} disabled=\{disabled\} onPress=\{onSelect\}/);
   assert.match(shell, /titleLeading\?: ReactNode/);
   assert.match(shell, /\{titleLeading\}\s*<Text accessibilityRole="header"/);
@@ -76,8 +81,16 @@ test('Archived Accounts is a collapsed-by-default single card disclosure with re
   const screen = read('src/features/accounts/manage-accounts-screen.tsx');
   const row = read('src/shared/ui/selection-row.tsx');
   const disclosure = read('src/shared/ui/disclosure-indicator.tsx');
+  const scaffold = read('src/shared/ui/screen-scaffold.tsx');
+  const settings = read('src/shared/theme/tokens/components/settings.ts');
+  const geometry = read('src/shared/theme/tokens/foundation/geometry.ts');
   const card = screen.slice(screen.indexOf('function ArchivedAccountsCard('), screen.indexOf('export function ManageAccountsScreen('));
   assert.match(card, /const \[expanded, setExpanded\] = useState\(false\)/);
+  assert.match(card, /return <View style=\{styles.archivedSection\}><Card border="outline">/);
+  assert.match(screen, /archivedSection: \{ marginTop: spacing.lg - settingsLayoutTokens.sectionGap \}/);
+  assert.match(scaffold, /settingsContent: \{[^}]*gap: settingsLayoutTokens.sectionGap/);
+  assert.match(settings, /sectionGap: size.dp10/);
+  assert.match(geometry, /lg: size.dp16/);
   assert.equal((card.match(/<Card border="outline">/g) ?? []).length, 1);
   assert.match(card, /<Card border="outline">\s*<SelectionRow label="Archived Accounts" density="account-list" dropdown expanded=\{expanded\}\s*onPress=\{\(\) => setExpanded\(value => !value\)\} \/>/);
   assert.match(card, /\{expanded && rows.map\(row => <View key=\{row.id\} style=\{\[styles.divider, \{ borderTopColor: dividerColor \}\]\}>\s*<SelectionRow label=\{row.name\} subtitle="Archived" value=\{row.amount\} density="account-list" separator=\{false\} showChevron=\{false\} \/>\s*<\/View>\)\}\s*<\/Card>/);

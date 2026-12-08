@@ -51,3 +51,11 @@ test('running balances retain safe integer precision, including a zero balance a
   assert.deepEqual(buildAccountDetail(account.id, history([], 0), format).days, []);
   assert.throws(() => buildAccountDetail(account.id, history([movement('a', '2026-11-09', 100)], 99), format));
 });
+
+test('transaction time uses recorded instant in device locale without changing civil date or running balance', () => {
+  const recordedAt = '2026-12-08T23:45:00.000Z';
+  const model = buildAccountDetail(account.id, history([movement('late', '2026-12-07', 100, recordedAt)], 100), format);
+  assert.equal(model.days[0].date, '2026-12-07');
+  assert.equal(model.days[0].rows[0].time, new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(recordedAt)));
+  assert.equal(model.days[0].rows[0].runningBalance, 'INR 100');
+});

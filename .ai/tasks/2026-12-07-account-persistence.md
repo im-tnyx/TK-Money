@@ -1,5 +1,9 @@
 # Account persistence foundation — A9 group isolation
 
+## Account detail, archived spacing and Account tab glyph (2026-12-09 IST)
+
+Owner requested four presentation refinements in the active PR #31 conversation. Exact baseline `8003af81f96a2ce948f313da9c96a5a1cb16b0b3`. Linked Payment Modes disclosure uses the existing right/down paths at 24dp and 4dp text gap, unchanged touch target and sheet state. Archived Accounts has a 16dp inter-card gap (10dp scaffold section gap plus 6dp local margin), remains collapsed/read-only and hidden when empty. Daily transaction amount subline shows the validated stored recordedAt instant in device locale/timezone (hours/minutes), not a fabricated effective-date time; effective civil date, history ordering, exact balances and reconciliation remain unchanged. Interpret wallet icon request as Account bottom-navigation tab: reuse the existing database path at 24dp, wght400 in both states with active/inactive tint retained; Choose Account Group title text-only, actual Wallet group and More Manage Accounts icons unchanged. No financial/data/native/schema/dependency/workflow/protection/other PR change. Thirteen affected preview source-contract test bodies passed against the candidate source via a synchronous in-memory assertion adapter; not locked Node/React/native execution. New behavioral time and token cases require full CI. Baseline mobile CI data 239/240 fails pre-existing provider assertion; preview/bundles skipped and required integrity unresolved. Local worktree/device and Project #3 direct sync unavailable (PENDING_SYNC). Same Draft branch; no new branch/PR, merge or bypass. Continue C3e acceptance after CI recovery.
+
 | Field | Value |
 | --- | --- |
 | Status | C3e pre-device CI correction candidate; C3d2 synthetic Cash/Bank integrated but exact candidate CI and actual device acceptance pending; Bank lifecycle pending; production and merge HOLD. |
