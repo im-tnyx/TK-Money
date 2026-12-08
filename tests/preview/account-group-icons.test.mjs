@@ -66,8 +66,26 @@ test('Account and Manage Accounts group headings use one screen gutter and the s
   for (const [id, label] of [['cash', 'Cash'], ['bank', 'Bank Account']]) {
     assert.ok(manage.includes('<AccountGroupIcon group="' + id + '" tone="secondary" />\n          <Text accessibilityRole="header" style={heading}>' + label + '</Text>'));
   }
-  assert.match(manage, /<View style=\{styles.header\}>\s*<Text accessibilityRole="header" style=\{heading\}>Archived Accounts<\/Text>\s*<\/View>/);
+  assert.match(manage, /archived.length > 0 && <ArchivedAccountsCard rows=\{archived\} dividerColor=\{dividerColor\} \/>/);
   assert.match(rows, /row: \{[^}]*paddingHorizontal: layout.cardHorizontalPadding/);
   assert.equal((manage.match(/<AccountGroupIcon\b/g) ?? []).length, 2);
   assert.match(manage, /<MaterialTabIcon name="more_horiz" weight=\{200\}/);
+});
+
+test('Archived Accounts is a collapsed-by-default single card disclosure with read-only rows', () => {
+  const screen = read('src/features/accounts/manage-accounts-screen.tsx');
+  const row = read('src/shared/ui/selection-row.tsx');
+  const disclosure = read('src/shared/ui/disclosure-indicator.tsx');
+  const card = screen.slice(screen.indexOf('function ArchivedAccountsCard('), screen.indexOf('export function ManageAccountsScreen('));
+  assert.match(card, /const \[expanded, setExpanded\] = useState\(false\)/);
+  assert.equal((card.match(/<Card border="outline">/g) ?? []).length, 1);
+  assert.match(card, /<Card border="outline">\s*<SelectionRow label="Archived Accounts" density="account-list" dropdown expanded=\{expanded\}\s*onPress=\{\(\) => setExpanded\(value => !value\)\} \/>/);
+  assert.match(card, /\{expanded && rows.map\(row => <View key=\{row.id\} style=\{\[styles.divider, \{ borderTopColor: dividerColor \}\]\}>\s*<SelectionRow label=\{row.name\} subtitle="Archived" value=\{row.amount\} density="account-list" separator=\{false\} showChevron=\{false\} \/>\s*<\/View>\)\}\s*<\/Card>/);
+  assert.equal((card.match(/onPress=/g) ?? []).length, 1);
+  assert.doesNotMatch(card, /onRestore|onDelete|accessibilityRole="header"/);
+  assert.match(screen, /\{archived.length > 0 && <ArchivedAccountsCard rows=\{archived\} dividerColor=\{dividerColor\} \/>\}/);
+  assert.doesNotMatch(screen, />Archived Accounts<\/Text>/);
+  assert.match(row, /onPress && showChevron && <DisclosureIndicator expanded=\{dropdown && expanded === true\} compact \/>/);
+  assert.match(row, /accessibilityState=\{\{ disabled, expanded, checked \}\}/);
+  assert.match(disclosure, /expanded \? 'keyboard_arrow_down' : I18nManager.isRTL \? 'chevron_left' : 'chevron_right'/);
 });

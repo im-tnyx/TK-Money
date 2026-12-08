@@ -137,7 +137,7 @@ test('Manage Accounts observes Cash runtime admission and confirms only current 
   assert.match(view, /label="Archive"[^>]*disabled=\{!sheet.canArchive\}/);
   assert.match(view, /Archive "\{sheet.accountName\}"\?/);
   assert.match(view, /<View style=\{styles.header\}>\s*<AccountGroupIcon group="cash" tone="secondary" \/>\s*<Text accessibilityRole="header" style=\{heading\}>Cash<\/Text>\s*<\/View>\s*<Card border="outline">/);
-  assert.match(view, /<View style=\{styles.header\}>\s*<Text accessibilityRole="header" style=\{heading\}>Archived Accounts<\/Text>\s*<\/View>\s*<Card border="outline">/);
+  assert.match(view, /function ArchivedAccountsCard[\s\S]*?<Card border="outline">\s*<SelectionRow label="Archived Accounts" density="account-list" dropdown expanded=\{expanded\}/);
   assert.match(view, /subtitle="Archived" value=\{row.amount\} density="account-list" separator=\{false\} showChevron=\{false\} \/>/);
   assert.match(hook, /Resolve pending recovery on Account before changing accounts/);
   assert.doesNotMatch(hook + view, /recoverCash\(|retrySave\(|expo-sqlite|onDelete|onRestore/);

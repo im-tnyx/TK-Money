@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { accountNameInput } from './account-form-presentation';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
@@ -47,6 +48,18 @@ function CashManagementSheet({ sheet }: { sheet: Model['sheet'] }) {
   </BottomSheet>;
 }
 
+/** Disclosure is presentation-only; the verified archived rows remain read-only. */
+function ArchivedAccountsCard({ rows, dividerColor }: { rows: Model['archived']; dividerColor: string }) {
+  const [expanded, setExpanded] = useState(false);
+  return <Card border="outline">
+    <SelectionRow label="Archived Accounts" density="account-list" dropdown expanded={expanded}
+      onPress={() => setExpanded(value => !value)} />
+    {expanded && rows.map(row => <View key={row.id} style={[styles.divider, { borderTopColor: dividerColor }]}>
+      <SelectionRow label={row.name} subtitle="Archived" value={row.amount} density="account-list" separator={false} showChevron={false} />
+    </View>)}
+  </Card>;
+}
+
 export function ManageAccountsScreen({ onBack, onAdd, active, archived, bankRows, showRows, message, notice, sheet, addDisabled, onRefresh }: Model) {
   const { colors, fontStyle, resolvedSurfaceStyle } = useAppTheme();
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
@@ -83,16 +96,7 @@ export function ManageAccountsScreen({ onBack, onAdd, active, archived, bankRows
           </View>)}
         </Card>
       </View>}
-      {archived.length > 0 && <View>
-        <View style={styles.header}>
-          <Text accessibilityRole="header" style={heading}>Archived Accounts</Text>
-        </View>
-        <Card border="outline">
-          {archived.map((row, index) => <View key={row.id} style={index > 0 ? [styles.divider, { borderTopColor: dividerColor }] : undefined}>
-            <SelectionRow label={row.name} subtitle="Archived" value={row.amount} density="account-list" separator={false} showChevron={false} />
-          </View>)}
-        </Card>
-      </View>}
+      {archived.length > 0 && <ArchivedAccountsCard rows={archived} dividerColor={dividerColor} />}
     </>}
     {onRefresh && <Button label="Retry account refresh" variant="outline" onPress={onRefresh} />}
   </SettingsScaffold>;
