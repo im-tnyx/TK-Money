@@ -1,8 +1,8 @@
-import { createMoney } from '../../domain/money/money';
+import { createMoney, type Money } from '../../domain/money/money';
 import type { AccountType } from '../../domain/accounts/account-type';
 import type { EventKind } from '../../domain/ledger/event-type';
 import type { AccountHistory } from './application/account-history';
-import type { AccountBalanceRow } from './account-overview';
+import { buildAccountOverview, type AccountBalanceRow, type AccountOverview, type CreditCardColumns } from './account-overview';
 
 /** Explicit synthetic layout examples only. Never a repository, draft, or persisted account. */
 export function sampleAccountOverview(): readonly AccountBalanceRow[] {
@@ -28,4 +28,20 @@ export function sampleAccountHistory(accountId: string): AccountHistory | null {
   return { account, balance, movements: entries.map(([kind, effectiveDate, recordedAt, minorUnits], index) => ({
     id: account.id + '-entry-' + index, accountId: account.id, kind, effectiveDate, recordedAt, money: createMoney(account.currency, minorUnits),
   })) };
+}
+
+/** The two card columns are independent, explicitly synthetic presentation values.
+ * Never infer these figures from a saved signed ledger balance or a card limit.
+ */
+export function buildSampleAccountOverview(mainCurrency: Money['currency'], format: (money: Money) => string): AccountOverview {
+  const overview = buildAccountOverview(sampleAccountOverview(), mainCurrency, format);
+  const creditColumns: CreditCardColumns = {
+    payable: { amount: format(createMoney('INR', 800000)), tone: 'negative' },
+    outstanding: { amount: format(createMoney('INR', 0)), tone: 'zero' },
+  };
+  // This fixture contains exactly one INR credit-card row; its header uses the same explicit sample values.
+  return { ...overview, groups: overview.groups.map(group => group.id !== 'credit-card' ? group : {
+    ...group, totals: group.totals.map(total => ({ ...total, creditColumns })),
+    rows: group.rows.map(row => ({ ...row, creditColumns })),
+  }) };
 }

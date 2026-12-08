@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DisclosureIndicator } from './disclosure-indicator';
 import { useAppTheme } from '../theme/theme-provider';
-import { layout, selectionRowTokens, settingsRow, transactionHistoryTokens, typographyTokens } from '../theme/tokens';
+import { accountListTokens, layout, selectionRowTokens, settingsRow, transactionHistoryTokens, typographyTokens } from '../theme/tokens';
 
 export type SelectionRowProps = {
   label: string;
@@ -21,7 +21,7 @@ export type SelectionRowProps = {
   separator?: boolean;
   financialLabel?: boolean;
   compact?: boolean;
-  density?: 'default' | 'history';
+  density?: 'default' | 'history' | 'account-list';
   feedback?: 'dimmed' | 'subtle';
   accessibilityLabel?: string;
   accessibilityHint?: string;
@@ -42,6 +42,7 @@ export function SelectionRow({
 }: SelectionRowProps) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const history = density === 'history';
+  const accountList = density === 'account-list';
   const content = <>
     {leading}
     {symbol !== undefined && <Text style={[styles.symbol, fontStyle('600'), { color: colors.textPrimary }]}>{symbol}</Text>}
@@ -64,9 +65,9 @@ export function SelectionRow({
       accessibilityActions={onDelete && !disabled ? [{ name: 'delete', label: deleteLabel }] : undefined}
       onAccessibilityAction={onDelete && !disabled ? (event) => { if (event.nativeEvent.actionName === 'delete') onDelete(); } : undefined}
       accessibilityState={{ disabled, expanded, checked }} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [styles.row, compact && styles.compactRow, history && styles.historyRow,
+      style={({ pressed }) => [styles.row, compact && styles.compactRow, history && styles.historyRow, accountList && styles.accountListRow,
         feedback === 'subtle' ? pressed && styles.pressed : (pressed || disabled) && styles.dim]}>{content}</Pressable>
-      : <View style={[styles.row, compact && styles.compactRow, history && styles.historyRow]}>{content}</View>}
+      : <View style={[styles.row, compact && styles.compactRow, history && styles.historyRow, accountList && styles.accountListRow]}>{content}</View>}
   </>;
 }
 
@@ -74,6 +75,7 @@ const styles = StyleSheet.create({
   row: { minHeight: settingsRow.minHeight, paddingVertical: settingsRow.paddingVertical, paddingHorizontal: layout.cardHorizontalPadding, flexDirection: 'row', alignItems: 'center', columnGap: settingsRow.columnGap },
   compactRow: { paddingVertical: settingsRow.compactPaddingVertical },
   historyRow: { ...transactionHistoryTokens.row },
+  accountListRow: { ...accountListTokens.row },
   labelGroup: { flex: 1, gap: settingsRow.labelGap },
   compactLabelGroup: { gap: settingsRow.compactLabelGap },
   label: { ...typographyTokens.bodyEmphasis },

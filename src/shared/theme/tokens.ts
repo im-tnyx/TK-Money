@@ -14,3 +14,4 @@ export { typographyTokens } from './tokens/typography/roles';
 export { accountFormTokens, currencySelectorTokens } from './tokens/components/account-form';
 export { disclosureTokens, settingsLayoutTokens } from './tokens/components/settings';
 export { transactionHistoryTokens } from './tokens/components/transaction-history';
+export { accountListTokens } from './tokens/components/account-list';

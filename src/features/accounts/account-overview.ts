@@ -11,11 +11,17 @@ const groups = [
 
 export type AccountBalanceRow = Readonly<{ account: Account; balance: Money }>;
 type Formatter = (money: Money) => string;
-export type AccountAmount = Readonly<{ currency: PostingCurrency; amount: string }>;
+export type BalanceTone = 'positive' | 'negative' | 'zero';
+export type DisplayBalance = Readonly<{ amount: string; tone: BalanceTone }>;
+export type CreditCardColumns = Readonly<{ payable: DisplayBalance; outstanding: DisplayBalance }>;
+export type AccountAmount = DisplayBalance & Readonly<{ currency: PostingCurrency; creditColumns?: CreditCardColumns }>;
+function toneOf(money: Money): BalanceTone {
+  return money.minorUnits > 0 ? 'positive' : money.minorUnits < 0 ? 'negative' : 'zero';
+}
 export type AccountOverview = Readonly<{
-  summaries: readonly Readonly<{ currency: PostingCurrency; assets: string | null; liabilities: string | null; netWorth: string | null; total: string }>[];
+  summaries: readonly Readonly<{ currency: PostingCurrency; assets: string | null; liabilities: string | null; netWorth: string | null; total: string; totalTone: BalanceTone }>[];
   groups: readonly Readonly<{ id: AccountType; label: string; totals: readonly AccountAmount[];
-    rows: readonly Readonly<{ id: string; name: string; currency: PostingCurrency; amount: string }>[] }>[];
+    rows: readonly (AccountAmount & Readonly<{ id: string; name: string }>)[] }>[];
 }>;
 
 /** Preserve every minor unit, including values near MAX_SAFE_INTEGER. No FX or display rounding. */
@@ -49,24 +55,28 @@ export function buildAccountOverview(input: readonly AccountBalanceRow[], mainCu
   if (!present.length) present.push(createMoney(mainCurrency, 0).currency);
   const summaries = present.map(currency => {
     const rows = active.filter(row => row.balance.currency === currency);
-    const total = format(sumMoney(currency, rows.map(row => row.balance)));
+    const signedTotal = sumMoney(currency, rows.map(row => row.balance));
+    const total = format(signedTotal);
+    const totalTone = toneOf(signedTotal);
     const assets = rows.filter(row => accountClassification(row.account.type) === 'asset').map(row => row.balance);
     const debts = rows.filter(row => accountClassification(row.account.type) === 'liability').map(row => row.balance);
     if (assets.some(money => money.minorUnits < 0) || debts.some(money => money.minorUnits > 0)) {
-      return { currency, assets: null, liabilities: null, netWorth: null, total };
+      return { currency, assets: null, liabilities: null, netWorth: null, total, totalTone };
     }
     const asset = sumMoney(currency, assets);
     const liability = sumMoney(currency, debts.map(money => createMoney(currency, -money.minorUnits)));
-    return { currency, assets: format(asset), liabilities: format(liability), netWorth: format(subtractMoney(asset, liability)), total };
+    return { currency, assets: format(asset), liabilities: format(liability), netWorth: format(subtractMoney(asset, liability)), total, totalTone };
   });
   const grouped = groups.flatMap(([id, label]) => {
     const rows = active.filter(row => row.account.type === id);
     if (!rows.length) return [];
     const totals = currencies.flatMap(currency => {
       const amounts = rows.filter(row => row.balance.currency === currency).map(row => row.balance);
-      return amounts.length ? [{ currency, amount: format(sumMoney(currency, amounts)) }] : [];
+      if (!amounts.length) return [];
+      const total = sumMoney(currency, amounts);
+      return [{ currency, amount: format(total), tone: toneOf(total) }];
     });
-    return [{ id, label, totals, rows: rows.map(({ account, balance }) => ({ id: account.id, name: account.name, currency: balance.currency, amount: format(balance) })) }];
+    return [{ id, label, totals, rows: rows.map(({ account, balance }) => ({ id: account.id, name: account.name, currency: balance.currency, amount: format(balance), tone: toneOf(balance) })) }];
   });
   return { summaries, groups: grouped };
 }

@@ -1,10 +1,11 @@
 import { useState, useSyncExternalStore } from 'react';
+import type { Money } from '../../domain/money/money';
 import { useAccountsRoot } from '../../platform/accounts/accounts-provider';
 import { currencyInfo } from '../../shared/currency/currency-catalog';
 import { resolveNumberGrouping, subCurrencyDisplay } from '../../shared/currency/currency-preference';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { buildAccountOverview, formatExactAccountAmount, type AccountOverview } from './account-overview';
-import { sampleAccountOverview } from './account-overview-preview';
+import { buildSampleAccountOverview } from './account-overview-preview';
 import { useAccountEntryNavigation } from './use-account-entry-navigation';
 import type { CashListSnapshot } from './groups/cash/cash-list-controller';
 
@@ -34,12 +35,15 @@ export function useAccountTab() {
     message = current.read.status === 'error' ? 'Balances are unavailable. Retry refresh.' : current.read.status === 'refreshing' ? 'Refreshing. Showing last verified Cash balances.' : 'Cash only. Other account groups are not connected.';
   }
   try {
-    const rows = preview ? sampleAccountOverview() : model && current?.read.status !== 'error' ? model.active : null;
-    if (rows) overview = buildAccountOverview(rows, preferences.mainCode, money => {
+    const rows = model && current?.read.status !== 'error' ? model.active : null;
+    const format = (money: Money) => {
       const display = money.currency === preferences.mainCode ? preferences.mainDisplay : subCurrencyDisplay(preferences, money.currency);
       return formatExactAccountAmount(money, { position: display.position, grouping: resolveNumberGrouping(money.currency, display.grouping), symbol: currencyInfo(money.currency).symbol });
-    });
-    if (preview) message = 'Sample accounts only. These are not saved financial records.';
+    };
+    if (preview) {
+      overview = buildSampleAccountOverview(preferences.mainCode, format);
+      message = 'Sample accounts only. These are not saved financial records.';
+    } else if (rows) overview = buildAccountOverview(rows, preferences.mainCode, format);
   } catch { overview = null; message = 'Account totals could not be verified.'; }
   return { onAdd, overview, message, preview, onRefresh, onOpenAccount: (accountId: string) => {
     if (overview?.groups.some(group => group.rows.some(row => row.id === accountId))) onOpenAccount({ accountId, source: preview ? 'sample' : 'saved' });

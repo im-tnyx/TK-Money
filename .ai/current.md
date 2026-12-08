@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1h2e date-only history separator; 8 focused checks pass; fresh CI pending; real Save blocked. |
+| Status | PR #31 C1h3 compact Account list Card and synthetic Credit Card dual columns; 11 data + 11 source checks pass; real Save blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Verify exact-head CI and Account Detail device visuals, then resume journal-aware synthetic native Cash root, Add Save/recovery and Manage lifecycle. Production activation remains gated; keep Draft/integrity checks. |
+| Next action | Verify exact-head CI and Account tab/detail device visuals, then resume journal-aware synthetic native Cash root, Add Save/recovery and Manage lifecycle. Credit Card balance split and production activation remain gated; keep Draft/integrity checks. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 

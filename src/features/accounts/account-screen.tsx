@@ -1,20 +1,37 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { spacing, typographyTokens } from '../../shared/theme/tokens';
+import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
+import { accountListTokens, layout, settingsRow, spacing, typographyTokens } from '../../shared/theme/tokens';
 import { Button } from '../../shared/ui/button';
 import { Card } from '../../shared/ui/card';
 import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
 import { SelectionRow } from '../../shared/ui/selection-row';
 import { accountAddAction } from './account-entry-navigation';
+import type { AccountAmount, BalanceTone } from './account-overview';
 import type { useAccountTab } from './use-account-tab';
 
 export function AccountScreen({ onAdd, overview, message, preview, onRefresh, onTogglePreview, onOpenAccount }: ReturnType<typeof useAccountTab>) {
-  const { colors, fontStyle, financialFontStyle } = useAppTheme();
+  const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
+  const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
   const heading = [typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }];
   const amount = [typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }];
   const balance = [typographyTokens.displayBalance, financialFontStyle('700'), { color: colors.textPrimary }];
-  const summaries = overview?.summaries ?? [{ currency: '', assets: null, liabilities: null, netWorth: null, total: 'Unavailable' }];
+  const toneColor = (tone?: BalanceTone) => tone === 'positive' ? colors.transactionDeposit : tone === 'negative' ? colors.destructive : colors.textPrimary;
+  const summaries = overview?.summaries ?? [{ currency: '', assets: null, liabilities: null, netWorth: null, total: 'Unavailable', totalTone: 'zero' as const }];
+  const renderCreditColumns = (item: AccountAmount, labels: boolean) => <View>
+    <View style={styles.creditColumns}>
+      <View style={styles.creditColumn}>
+        {labels && <Text style={[caption, styles.right]}>Balance Payable</Text>}
+        <Text style={[amount, styles.right, { color: toneColor(item.creditColumns?.payable.tone) }]}>{item.creditColumns?.payable.amount ?? 'Unavailable'}</Text>
+      </View>
+      <View style={styles.creditColumn}>
+        {labels && <Text style={[caption, styles.right]}>Outst. Balance</Text>}
+        <Text style={[amount, styles.right, { color: toneColor(item.creditColumns?.outstanding.tone) }]}>{item.creditColumns?.outstanding.amount ?? 'Unavailable'}</Text>
+      </View>
+    </View>
+    {!item.creditColumns && <Text style={[caption, styles.right]}>Net: {item.amount}</Text>}
+  </View>;
   return <ScreenScaffold profile="tab" toolbar={{ title: 'Account', rightAction: accountAddAction(onAdd) }}>
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
@@ -31,27 +48,43 @@ export function AccountScreen({ onAdd, overview, message, preview, onRefresh, on
               <Text style={[amount, { color: colors.destructive }]}>{summary.liabilities ?? '\u2014'}</Text>
             </View>
           </View>
-          <View style={[styles.divider, { backgroundColor: colors.surfaceBorder }]} />
+          <View style={[styles.divider, { backgroundColor: dividerColor }]} />
           <Text style={caption}>Net Worth (Assets minus Liabilities)</Text>
           <Text style={balance}>{summary.netWorth ?? '\u2014'}</Text>
           {summary.currency !== '' && summary.netWorth === null && <Text style={caption}>Classification needs review. Signed balances are shown below.</Text>}
         </View>
       </Card>)}
-      <View style={styles.header}>
-        <Text accessibilityRole="header" style={[heading, styles.headerLabel]}>Accounts</Text>
-        <View style={styles.totals}>
-          <Text style={caption}>Total balance</Text>
-          {summaries.map(summary => <Text key={summary.currency || 'unavailable'} style={[amount, styles.right]}>{summary.total}</Text>)}
+      <Card border="outline">
+        <View style={styles.listHeader}>
+          <Text accessibilityRole="header" style={[heading, styles.headerLabel]}>Accounts</Text>
+          <View style={styles.amountSlot}>
+            {summaries.map(summary => <Text key={summary.currency || 'unavailable'} accessibilityLabel={'Total balance: ' + summary.total}
+              style={[amount, styles.right, { color: toneColor(summary.totalTone) }]}>{summary.total}</Text>)}
+          </View>
         </View>
-      </View>
-      {overview?.groups.map(group => <Card key={group.id} border="outline">
-        <View style={[styles.header, styles.groupHeader]}>
-          <Text accessibilityRole="header" style={[heading, styles.headerLabel]}>{group.label}</Text>
-          <View style={styles.totals}>{group.totals.map(total => <Text key={total.currency} style={[amount, styles.right]}>{total.amount}</Text>)}</View>
-        </View>
-        {group.rows.map(row => <SelectionRow key={row.id} label={row.name} subtitle={row.currency}
-          trailing={<Text style={[amount, styles.rowAmount]}>{row.amount}</Text>} accessibilityLabel={row.name + ", " + row.amount} separator onPress={() => onOpenAccount(row.id)} />)}
-      </Card>)}
+        {overview?.groups.map(group => <View key={group.id}>
+          <View style={[styles.listHeader, styles.listDivider, { borderTopColor: dividerColor }]}>
+            <Text accessibilityRole="header" style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }, styles.headerLabel]}>{group.label}</Text>
+            <View style={[styles.amountSlot, group.id === 'credit-card' && styles.creditSlot]}>
+              {group.totals.map(total => <View key={total.currency}>
+                {group.id === 'credit-card' ? renderCreditColumns(total, true) :
+                  <Text style={[amount, styles.right, { color: toneColor(total.tone) }]}>{total.amount}</Text>}
+              </View>)}
+            </View>
+          </View>
+          {group.rows.map(row => <View key={row.id} style={[styles.listDivider, { borderTopColor: dividerColor }]}>
+            <SelectionRow label={row.name} density="account-list" separator={false} showChevron={false}
+              trailing={<View style={[styles.amountSlot, group.id === 'credit-card' && styles.creditSlot]}>
+                {group.id === 'credit-card' ? renderCreditColumns(row, false) :
+                  <Text style={[amount, styles.right, { color: toneColor(row.tone) }]}>{row.amount}</Text>}
+              </View>}
+              accessibilityLabel={row.name + ', ' + (group.id !== 'credit-card' ? row.amount : row.creditColumns
+                ? 'Balance Payable: ' + row.creditColumns.payable.amount + ', Outstanding Balance: ' + row.creditColumns.outstanding.amount
+                : 'Balance Payable unavailable, Outstanding Balance unavailable, Net: ' + row.amount)}
+              onPress={() => onOpenAccount(row.id)} />
+          </View>)}
+        </View>)}
+      </Card>
       {(!overview || overview.groups.length === 0) && <Card border="outline">
         <View style={styles.summary}>
           <Text style={heading}>{overview ? 'No active accounts' : 'Saved accounts unavailable'}</Text>
@@ -71,10 +104,12 @@ const styles = StyleSheet.create({
   summaryRow: { flexDirection: 'row', gap: spacing.md },
   column: { flex: 1, gap: spacing.sm },
   divider: { height: StyleSheet.hairlineWidth },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  headerLabel: { flex: 1 },
-  groupHeader: { padding: spacing.lg },
-  totals: { flexShrink: 1, alignItems: 'flex-end', gap: spacing.sm },
+  listHeader: { ...accountListTokens.header, paddingHorizontal: layout.cardHorizontalPadding, flexDirection: 'row', alignItems: 'center', columnGap: settingsRow.columnGap },
+  listDivider: { borderTopWidth: StyleSheet.hairlineWidth, alignSelf: 'stretch' },
+  headerLabel: { flex: 1, minWidth: 0 },
+  amountSlot: { flex: 1, minWidth: 0 },
+  creditSlot: { flex: 2 },
+  creditColumns: { flexDirection: 'row', gap: spacing.sm },
+  creditColumn: { flex: 1, minWidth: 0, alignItems: 'flex-end' },
   right: { textAlign: 'right' },
-  rowAmount: { flexShrink: 1, textAlign: 'right' },
 });
