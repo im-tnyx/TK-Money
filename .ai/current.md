@@ -10,6 +10,8 @@ Local container Node22.16/TS5.8.3; GitHub DNS prevents exact checkout and locked
 
 [Account persistence brief](tasks/2026-12-07-account-persistence.md#c3b1-isolated-bank-v2-codec-and-v3-schema-2026-12-08-ist). Next C3b2: implement and verify a version-aware initialization/preflight and shared-slot recovery compatibility on isolated fixtures before any live opener change; full preflight checks exact schema/history/receipts, legacy slot and locked migration recheck. C3c Bank transaction/replay and common admission, C3d UI/management and C3e Expo Go acceptance remain pending. Same Draft PR #31, branch and implementation owner. New codec/schema/test files and four existing docs only. Existing Cash definitions, journal/manager/native opener/root/UI/dependencies untouched. No real-data migration, new identity generator, storage writer, Bank Save activation, other group writes, new branch/PR, PR #26/#33, Metro/APK, main/workflow/protection change, merge or bypass. Project #3 PENDING_SYNC (direct read rejected), canonical #8/#9/#10/#28 open, #9 last recorded Blocked; independent review and C2 production security open.
 
+Local compatibility self-review on TS5.8.3 reproduced TS2556 for the union-of-tuples spread in the shared-slot negative fixture; use explicit tuple indices, preserving every rejection case. Correction is test-only, exact locked TS6/CI remains authoritative.
+
 ## Previous C3b design review (historical)
 
 ## C3b Bank storage and shared recovery design review (2026-12-08 IST)

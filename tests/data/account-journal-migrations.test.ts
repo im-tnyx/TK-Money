@@ -135,7 +135,7 @@ test('shared singleton binds kind/version and phase/result owner; cannot hold Ca
     const insert = (kind: string, payloadVersion: number, phase: string, result: string | null, slotId = 1) => db.write(s =>
       s.run('INSERT INTO pending_account_create VALUES (?,?,?,?,?,?,?,?,?)', [slotId, 2, kind, 'key:' + kind, '{}', payloadVersion, '{}', phase, result]));
     for (const args of [['bank', 1, 'prepared', null], ['cash', 2, 'prepared', null], ['wallet', 2, 'prepared', null],
-      ['bank', 2, 'prepared', 'b'], ['bank', 2, 'committed', null], ['bank', 2, 'committed', 'c']] as const) await assert.rejects(insert(...args));
+      ['bank', 2, 'prepared', 'b'], ['bank', 2, 'committed', null], ['bank', 2, 'committed', 'c']] as const) await assert.rejects(insert(args[0], args[1], args[2], args[3]));
     await insert('bank', 2, 'prepared', null);
     await assert.rejects(insert('cash', 1, 'prepared', null));
     await assert.rejects(insert('cash', 1, 'prepared', null, 2));
