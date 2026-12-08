@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { useFocusEffect, useNavigation, usePreventRemove } from 'expo-router';
 import { Keyboard } from 'react-native';
+import { ACCOUNT_NAME_MAX_LENGTH, isAccountNameDraft } from '../../domain/accounts/account-validation';
 import { useAccountsRoot } from '../../platform/accounts/accounts-provider';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
@@ -92,13 +93,14 @@ export function useManageAccounts() {
   function changeName(key: number, name: string) {
     const live = editorRef.current;
     if (!live || live.key !== key || live.kind !== 'rename' || submitting.current || !focused() || !currentTarget(live)) return;
+    if (!isAccountNameDraft(name)) return;
     updateEditor({ ...live, name, error: null });
   }
   async function confirm(displayed: Editor) {
     if (editorRef.current !== displayed || submitting.current || !focused() || displayed.kind === 'actions') return;
     if (!currentTarget(displayed)) { updateEditor({ ...displayed, error: staleMessage }); return; }
     const command = prepareCashManagementIntent(displayed.target, displayed.runtime.list.getSnapshot(), displayed.kind, displayed.name);
-    if (!command) { updateEditor({ ...displayed, error: 'Enter a valid account name or select an eligible account.' }); return; }
+    if (!command) { updateEditor({ ...displayed, error: 'Enter a valid account name (maximum ' + ACCOUNT_NAME_MAX_LENGTH + ' characters) or select an eligible account.' }); return; }
     const token = {};
     submitting.current = token;
     setSubmitting(true);

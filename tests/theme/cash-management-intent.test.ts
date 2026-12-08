@@ -50,3 +50,14 @@ test('stale, replaced, busy, error and archived rows cannot produce a management
     assert.equal(prepareCashManagementIntent(displayed, changed, 'archive', ''), null);
   }
 });
+
+test('rename intent rejects names over 30 without blocking archive of a legacy name', () => {
+  const legacy = 'L'.repeat(60);
+  const row = fixture();
+  const current: CashListSnapshot = { ...snapshot(), read: { status: 'ready', model: buildCashListModel([{ ...row, account: { ...row.account, name: legacy } }]) } };
+  const displayed = target(current);
+  const max = 'n'.repeat(30);
+  assert.equal(prepareCashManagementIntent(displayed, current, 'rename', max + 'x'), null);
+  assert.deepEqual(prepareCashManagementIntent(displayed, current, 'rename', max), { kind: 'cash.rename', accountId: 'a', expectedName: legacy, name: max });
+  assert.deepEqual(prepareCashManagementIntent(displayed, current, 'archive', legacy), { kind: 'cash.archive', accountId: 'a', expectedName: legacy });
+});

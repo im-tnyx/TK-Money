@@ -188,3 +188,18 @@ test('real SQLite lost response, same-command replay and committed list refresh'
     assert.deepEqual(counts, [1, 1, 1, 1]);
   } finally { await db.close(); }
 });
+
+test('Cash Save cannot admit an overlength name even when bypassing the native input', async () => {
+  const f = fixture();
+  const max = 'n'.repeat(30);
+  const draft = context().draft!;
+  const invalid = context({ draft: { ...draft, name: max + 'x' } });
+  f.update(invalid);
+  assert.deepEqual(validateCashForm(invalid), { ok: false, error: 'name' });
+  await f.controller.save(invalid);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.identities(), 0);
+  const valid = validateCashForm(context({ draft: { ...draft, name: max } }));
+  assert.ok(valid.ok);
+  assert.equal(valid.value.name, max);
+});

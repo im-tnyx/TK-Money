@@ -138,3 +138,16 @@ test('corrupt or unsupported history fails closed before metadata writes', async
     assert.equal(row?.name, 'Fixture'); assert.equal(row?.status, 'active');
   } finally { await db.close(); }
 });
+
+test('new rename admission rejects 31 characters before changing any stored history', async () => {
+  const db = dbMemory(); const repo = createCashRepository(db); const max = 'r'.repeat(30);
+  try {
+    await repo.create(create('a', '12.50'));
+    const history = await preservedHistory(db);
+    await assert.rejects(repo.manage(rename(max + 'x')), /maximum 30/);
+    assert.equal((await repo.list())[0].account.name, 'Fixture');
+    assert.equal((await repo.manage(rename(max))).status, 'updated');
+    assert.equal((await repo.list())[0].account.name, max);
+    assert.deepEqual(await preservedHistory(db), history);
+  } finally { await db.close(); }
+});

@@ -222,3 +222,18 @@ test('group picker reopens after selection, Done and interrupted Close across al
     assert.equal(state.drafts, drafts);
   }
 });
+
+test('all six account drafts share the 30-character name admission', () => {
+  for (const { id: group } of ACCOUNT_GROUPS) {
+    let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group, today: '2026-12-08' }, prefs);
+    assert.equal(state.group, group);
+    const max = 'x'.repeat(30);
+    state = updateAccountSetup(state, { type: 'name', group, value: max }, prefs);
+    assert.equal(state.drafts[group]?.name, max);
+    for (const value of [max + 'x', max + ' ', 'x\n']) {
+      assert.equal(updateAccountSetup(state, { type: 'name', group, value }, prefs), state);
+    }
+    state = updateAccountSetup(state, { type: 'name', group, value: '' }, prefs);
+    assert.equal(state.drafts[group]?.name, '');
+  }
+});

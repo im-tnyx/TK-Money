@@ -1,3 +1,4 @@
+import { normalizeNewAccountName } from '../../domain/accounts/account-validation';
 import { CASH_CREATE_PAYLOAD_VERSION, prepareCashCreate, type CashCreateCommand, type CashCreatePlanInput } from '../../domain/accounts/cash/create-command';
 import { projectLedgerBalances } from '../../domain/ledger/balance';
 import { planAccountOpening } from '../../domain/ledger/opening';
@@ -109,10 +110,13 @@ export function createCashJournal(database: Database) {
       });
     },
     async stage(input: CashCreateCommand): Promise<CashJournalState> {
+      const rawName = input.name;
       const expected = capture(input);
       return database.write(async session => {
         const slot = await readSlot(session);
         if (slot.state.status !== 'empty') { requireExpected(slot, expected); return slot.state; }
+        // Enforce new names only when staging a new command, not when recovering an existing slot.
+        normalizeNewAccountName(rawName);
         await verifyEvidence(session, expected, 'prepared');
         const history = await loadBasicHistory(session);
         const { id, name, type, currency } = expected.plan.account;
@@ -128,7 +132,7 @@ export function createCashJournal(database: Database) {
         const slot = await readSlot(session); requireExpected(slot, expected);
         if (slot.state.status === 'committed') return slot.state;
         requireJournal(slot.state.status === 'prepared');
-        const result = await writeCashCreateInSession(session, expected.plan);
+        const result = await writeCashCreateInSession(session, expected.plan, { kind: 'verified-journal' });
         requireJournal(result.status === 'created' && result.accountId === expected.command.accountId);
         requireJournal((await session.run("UPDATE pending_cash_create SET phase='committed',result_account_id=? WHERE slot_id=1 AND phase='prepared' AND operation_key=? AND command_json=?",
           [result.accountId, expected.command.operationKey, expected.json])).changes === 1);

@@ -1,4 +1,4 @@
-import { normalizeAccountName } from '../../../../domain/accounts/account-validation';
+import { normalizeNewAccountName } from '../../../../domain/accounts/account-validation';
 import { isPostingCurrency, type PostingCurrency } from '../../../../domain/money/currency';
 import { parseMoney } from '../../../../domain/money/parser';
 
@@ -26,7 +26,7 @@ export function validateCashForm(context: CashFormContext): CashFormValidation {
   const { name, currency, openingAmount } = context.draft;
   if (!isPostingCurrency(currency) || !context.allowedCurrencies.includes(currency)) return { ok: false, error: 'currency' };
   let canonicalName: string;
-  try { canonicalName = normalizeAccountName(name); } catch { return { ok: false, error: 'name' }; }
+  try { canonicalName = normalizeNewAccountName(name); } catch { return { ok: false, error: 'name' }; }
   // Resolve the UI default before the strict financial command boundary.
   // Keep the original text in origin so an edited draft is still stale.
   const commandOpeningAmount = openingAmount === '' ? '0' : openingAmount;

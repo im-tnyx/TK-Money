@@ -47,7 +47,7 @@ export function SelectionRow({
     {leading}
     {symbol !== undefined && <Text style={[styles.symbol, fontStyle('600'), { color: colors.textPrimary }]}>{symbol}</Text>}
     <View style={[styles.labelGroup, (compact || history) && styles.compactLabelGroup]}>
-      <Text style={[styles.label, financialLabel ? typographyTokens.body : undefined, financialLabel ? financialFontStyle('400') : fontStyle('600'), { color: colors.textPrimary }]}>{label}</Text>
+      <Text numberOfLines={accountList ? 1 : undefined} ellipsizeMode={accountList ? 'tail' : undefined} style={[styles.label, financialLabel ? typographyTokens.body : undefined, financialLabel ? financialFontStyle('400') : fontStyle('600'), { color: colors.textPrimary }]}>{label}</Text>
       {subtitle && <Text style={[styles.value, fontStyle('400'), { color: colors.textSecondary }]}>{subtitle}</Text>}
     </View>
     {valueLeading}
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
   compactRow: { paddingVertical: settingsRow.compactPaddingVertical },
   historyRow: { ...transactionHistoryTokens.row },
   accountListRow: { ...accountListTokens.row },
-  labelGroup: { flex: 1, gap: settingsRow.labelGap },
+  labelGroup: { flex: 1, minWidth: 0, gap: settingsRow.labelGap },
   compactLabelGroup: { gap: settingsRow.compactLabelGap },
   label: { ...typographyTokens.bodyEmphasis },
   value: { flexShrink: 1, ...typographyTokens.secondary },

@@ -1,3 +1,4 @@
+import { isAccountNameDraft } from '../../domain/accounts/account-validation';
 import type { CurrencyCode } from '../../shared/currency/currency-catalog';
 import { getAccountCurrencyCodes, type CurrencyPreferences } from '../../shared/currency/currency-preference';
 import { createBankModeState, updateBankModes, type BankModeAction, type BankModeState } from './bank-payment-mode-draft';
@@ -313,7 +314,7 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
   let next = draft;
   switch (action.type) {
     case 'name':
-      if (draft.name !== action.value) next = { ...draft, name: action.value };
+      if (isAccountNameDraft(action.value) && draft.name !== action.value) next = { ...draft, name: action.value };
       break;
     case 'amount':
       if (matchesMoneyOrigin(current, action.group, action) && draft.openingAmount !== action.value) next = { ...draft, openingAmount: action.value };

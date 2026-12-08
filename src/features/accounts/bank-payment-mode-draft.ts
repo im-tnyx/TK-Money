@@ -1,3 +1,5 @@
+import { ACCOUNT_NAME_MAX_LENGTH, isAccountNameDraft, normalizeNewAccountName } from '../../domain/accounts/account-validation';
+
 /** Names and types are transient display metadata, not bank credentials or linked financial accounts. */
 export const BANK_MODE_TYPES = [
   { kind: 'debitCard', label: 'Debit Card', limit: 3 },
@@ -7,7 +9,7 @@ export const BANK_MODE_TYPES = [
 ] as const;
 
 export type BankModeKind = typeof BANK_MODE_TYPES[number]['kind'];
-export const BANK_MODE_NAME_MAX_LENGTH = 60;
+export const BANK_MODE_NAME_MAX_LENGTH = ACCOUNT_NAME_MAX_LENGTH;
 export type BankMode = Readonly<{ id: number; name: string; kind: BankModeKind }>;
 export type BankModeEditorDraft = Readonly<{ key: number; id: number | null; name: string; kind: BankModeKind }>;
 export type BankModeState = Readonly<{
@@ -35,7 +37,7 @@ export function bankModeAvailable(state: BankModeState, kind: BankModeKind, edit
 }
 
 function validName(name: string): boolean {
-  return name.trim().length > 0 && name.length <= BANK_MODE_NAME_MAX_LENGTH;
+  try { normalizeNewAccountName(name); return true; } catch { return false; }
 }
 
 export function bankModeAvailability(state: BankModeState) {
@@ -67,14 +69,14 @@ export function updateBankModes(state: BankModeState, action: BankModeAction): B
     case 'cancel':
       return { ...state, editor: null };
     case 'name':
-      return action.value.length <= BANK_MODE_NAME_MAX_LENGTH && action.value !== editor.name
+      return isAccountNameDraft(action.value) && action.value !== editor.name
         ? { ...state, editor: { ...editor, name: action.value } } : state;
     case 'kind':
       return action.value !== editor.kind && bankModeAvailable(state, action.value, editor.id)
         ? { ...state, editor: { ...editor, kind: action.value } } : state;
     case 'apply': {
       if (!validName(editor.name) || !bankModeAvailable(state, editor.kind, editor.id)) return state;
-      const name = editor.name.trim();
+      const name = normalizeNewAccountName(editor.name);
       if (editor.id === null) {
         return { ...state, editor: null, nextId: state.nextId + 1,
           items: [...state.items, { id: state.nextId, name, kind: editor.kind }] };

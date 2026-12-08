@@ -1,3 +1,4 @@
+import { normalizeNewAccountName } from '../../domain/accounts/account-validation';
 import { CASH_CREATE_PAYLOAD_VERSION, prepareCashCreate, type CashCreatePlanInput } from '../../domain/accounts/cash/create-command';
 import { projectLedgerBalances } from '../../domain/ledger/balance';
 import { planAccountOpening } from '../../domain/ledger/opening';
@@ -27,10 +28,14 @@ async function insert(session: WriteSession, sql: string, params: readonly Sqlit
   if ((await session.run(sql, params)).changes !== 1) throw new Error('Unexpected insert result');
 }
 
-/** Trusted data-layer helper: caller owns the serialized write and admission gate. */
-export async function writeCashCreateInSession(session: WriteSession, command: CashCreatePlanInput): Promise<CashCreateResult> {
+type CashCreateAdmission = Readonly<{ kind: 'new-or-replay'; rawName: string }> | Readonly<{ kind: 'verified-journal' }>;
+
+/** Trusted data-layer helper: caller owns the serialized write and admission gate.
+ * Verified journal commands were admitted at stage; historical pending slots must remain recoverable. */
+export async function writeCashCreateInSession(session: WriteSession, command: CashCreatePlanInput, admission: CashCreateAdmission): Promise<CashCreateResult> {
   const prior = await session.first<OperationRow>('SELECT payload_version,canonical_payload,result_account_id FROM account_create_operations WHERE operation_key=?', [command.operationKey]);
   if (prior) return replay(session, prior, command);
+  if (admission.kind === 'new-or-replay') normalizeNewAccountName(admission.rawName);
   const history = await loadBasicHistory(session);
   const { id, name, type, currency } = command.account;
   const plan = planAccountOpening({ id, name, type, currency }, command.amount, command.opening, history.accounts, history.events);
@@ -49,10 +54,11 @@ export async function writeCashCreateInSession(session: WriteSession, command: C
 export function createCashRepository(database: ReturnType<typeof createSqliteDatabase>): CashRepository {
   return Object.freeze({
     async create(input) {
+      const rawName = input.name;
       const command = prepareCashCreate(input);
       return database.write(async session => {
         if ((await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version !== 1) throw new Error('Cash journal required');
-        return writeCashCreateInSession(session, command);
+        return writeCashCreateInSession(session, command, { kind: 'new-or-replay', rawName });
       });
     },
     manage: command => manageCashAccount(database, command),

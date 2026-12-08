@@ -1,6 +1,6 @@
 import { validateMoney } from '../money/money';
 import { validateAccount, type Account } from './account';
-import { normalizeAccountName, requireAccountFields, validateAccountId } from './account-validation';
+import { normalizeNewAccountName, requireAccountFields, validateAccountId } from './account-validation';
 
 /** Lifecycle guard only. Active state is not sufficient for financial posting eligibility. */
 export function requireActiveAccount(value: unknown): Account {
@@ -11,7 +11,7 @@ export function requireActiveAccount(value: unknown): Account {
 
 export function renameAccount(value: unknown, name: unknown): Account {
   const account = requireActiveAccount(value);
-  return Object.freeze({ ...account, name: normalizeAccountName(name) });
+  return Object.freeze({ ...account, name: normalizeNewAccountName(name) });
 }
 
 /**

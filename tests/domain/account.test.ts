@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ACCOUNT_CLASSIFICATIONS, accountClassification, isAccountType } from '../../src/domain/accounts/account-type';
 import { createAccount, validateAccount } from '../../src/domain/accounts/account';
-import { normalizeAccountName, validateAccountId } from '../../src/domain/accounts/account-validation';
+import { ACCOUNT_NAME_MAX_LENGTH, isAccountNameDraft, normalizeNewAccountName, normalizeAccountName, validateAccountId } from '../../src/domain/accounts/account-validation';
 import { proposeAccountArchive, renameAccount, requireActiveAccount } from '../../src/domain/accounts/account-lifecycle';
 import { createMoney } from '../../src/domain/money/money';
 
@@ -128,4 +128,21 @@ test('archived records remain readable but ordinary active-state operations fail
   assert.throws(() => requireActiveAccount(archived), /archived/);
   assert.throws(() => renameAccount(archived, 'New name'), /archived/);
   assert.throws(() => proposeAccountArchive(archived, snapshot()), /archived/);
+});
+
+test('new account display name limit preserves legacy record decoding and rejects 31 characters', () => {
+  const max = 'x'.repeat(30);
+  const long = 'x'.repeat(31);
+  assert.equal(ACCOUNT_NAME_MAX_LENGTH, 30);
+  assert.equal(normalizeNewAccountName(max), max);
+  assert.equal(normalizeNewAccountName('  Cash  '), 'Cash');
+  assert.equal(isAccountNameDraft(''), true);
+  assert.equal(isAccountNameDraft('😀'.repeat(15)), true);
+  assert.equal(isAccountNameDraft('😀'.repeat(15) + 'x'), false);
+  for (const value of [long, max + ' ', ' ', '', 'a\n', null]) assert.throws(() => normalizeNewAccountName(value), TypeError);
+  const legacy = { ...cash(), name: long };
+  assert.deepEqual(validateAccount(legacy), legacy);
+  assert.throws(() => renameAccount(legacy, long), TypeError);
+  assert.equal(renameAccount(legacy, max).name, max);
+  assert.equal(proposeAccountArchive(legacy, snapshot()).name, long);
 });

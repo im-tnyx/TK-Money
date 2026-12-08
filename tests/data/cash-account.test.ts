@@ -149,3 +149,25 @@ test('currency-separated balances and unsupported special account fail closed', 
     assert.deepEqual(await counts(db), [3, 2, 2, 2]);
   } finally { await db.close(); }
 });
+
+test('new Cash admission rejects overlength names but existing receipts still replay', async () => {
+  const db = createSqliteDatabase(async () => driver(':memory:'));
+  const repo = createCashRepository(db);
+  const max = 'n'.repeat(30);
+  const legacy = { ...command('legacy', '0'), name: max + 'x' };
+  try {
+    await assert.rejects(repo.create(legacy), /maximum 30/);
+    await assert.rejects(repo.create({ ...legacy, name: max + ' ' }), /maximum 30/);
+    assert.deepEqual(await counts(db), [0, 0, 0, 0]);
+    await repo.create({ ...command('new', '0'), name: max });
+    // Emulate a historical receipt/account written before the new admission rule.
+    const plan = prepareCashCreate(legacy);
+    await db.write(async s => {
+      await s.run('INSERT INTO accounts(id,name,type,currency,status) VALUES (?,?,?,?,?)', [legacy.accountId, legacy.name, 'cash', 'INR', 'active']);
+      await s.run('INSERT INTO account_create_operations(operation_key,payload_version,canonical_payload,result_account_id) VALUES (?,?,?,?)', [legacy.operationKey, 1, plan.canonicalPayload, legacy.accountId]);
+    });
+    assert.deepEqual(await repo.create(legacy), { status: 'replayed', accountId: legacy.accountId });
+    assert.equal((await repo.list()).find(row => row.account.id === legacy.accountId)?.account.name, legacy.name);
+    assert.deepEqual(await counts(db), [2, 0, 0, 2]);
+  } finally { await db.close(); }
+});

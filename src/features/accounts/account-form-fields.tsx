@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { ACCOUNT_NAME_MAX_LENGTH } from '../../domain/accounts/account-validation';
 import type { CurrencyCode } from '../../shared/currency/currency-catalog';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { accountFormTokens, inputTokens, typographyTokens } from '../../shared/theme/tokens';
@@ -61,8 +62,8 @@ export function AccountDateValue({ value, suffix }: { value: string; suffix?: st
 export function AccountNameField({ label, value, disabled, onChange }: TextFieldProps) {
   return <AccountFieldRow leading={{ icon: 'text_fields_alt' }} reserveCaption={false}>
     <InputField accessibilityLabel={label} disabled={disabled}
-      value={value} onChangeText={onChange} placeholder={label}
-      textRole="display-name" grow />
+      value={value} onChangeText={onChange} placeholder={label} maxLength={ACCOUNT_NAME_MAX_LENGTH}
+      accessibilityHint={'Maximum ' + ACCOUNT_NAME_MAX_LENGTH + ' characters'} textRole="display-name" grow />
   </AccountFieldRow>;
 }
 

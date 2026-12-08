@@ -1,4 +1,4 @@
-import { normalizeAccountName, requireAccountFields, validateAccountId } from '../account-validation';
+import { normalizeAccountName, normalizeNewAccountName, requireAccountFields, validateAccountId } from '../account-validation';
 
 export type CashLifecycleCommand = Readonly<{ kind: 'cash.rename'; accountId: string; expectedName: string; name: string }> |
   Readonly<{ kind: 'cash.archive'; accountId: string; expectedName: string }>;
@@ -13,6 +13,6 @@ export function prepareCashLifecycle(input: unknown): CashLifecycleCommand {
   const expectedName = normalizeAccountName(raw.expectedName);
   if (expectedName !== raw.expectedName) throw new TypeError('Noncanonical expected account name');
   return kind === 'cash.rename'
-    ? Object.freeze({ kind, accountId, expectedName, name: normalizeAccountName(raw.name) })
+    ? Object.freeze({ kind, accountId, expectedName, name: normalizeNewAccountName(raw.name) })
     : Object.freeze({ kind, accountId, expectedName });
 }
