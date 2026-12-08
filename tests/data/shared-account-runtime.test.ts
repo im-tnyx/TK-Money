@@ -1,0 +1,273 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { createSharedAccountJournal } from '../../src/data/accounts/shared-account-journal';
+import { createGuardedSharedAccountDatabase } from '../../src/data/sqlite/account-upgrade';
+import type { createSqliteDatabase, SqliteDriver, SqliteValue } from '../../src/data/sqlite/database';
+import { createAccountSetupSession, updateAccountSetup, type AccountSetupSession } from '../../src/features/accounts/account-setup-session';
+import { sharedFormContext, validateSharedForm, type SharedFormContext } from '../../src/features/accounts/application/shared-account-form';
+import type { SharedAccountRepository } from '../../src/features/accounts/application/shared-account-repository';
+import { createSharedAccountRuntime } from '../../src/features/accounts/application/shared-account-runtime';
+import { createSyntheticSharedIdentityFactory } from '../../src/features/accounts/application/synthetic-shared-identity';
+import { defaultCurrencyPreferences } from '../../src/shared/currency/currency-preference';
+
+function driver(): SqliteDriver {
+  const db = new DatabaseSync(':memory:');
+  return { exec: async sql => { db.exec(sql); }, first: async <T>(sql: string, params: readonly SqliteValue[]) => (db.prepare(sql).get(...params) ?? null) as T | null,
+    all: async <T>(sql: string, params: readonly SqliteValue[]) => db.prepare(sql).all(...params) as T[],
+    run: async (sql, params) => ({ changes: Number(db.prepare(sql).run(...params).changes) }), close: async () => { db.close(); } };
+}
+const clock = () => new Date('2026-12-08T08:00:00.000Z');
+const prefs = defaultCurrencyPreferences();
+function setup(group: 'cash' | 'bank', openingAmount = '', withModes = group === 'bank'): AccountSetupSession {
+  let session = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group }, prefs);
+  session = updateAccountSetup(session, { type: 'name', group, formRevision: session.formRevision, value: 'Synthetic ' + group }, prefs);
+  session = updateAccountSetup(session, { type: 'amount', group, currency: 'INR', formRevision: session.formRevision,
+    moneyRevision: session.moneyRevisions[group], value: openingAmount }, prefs);
+  if (withModes) {
+    for (const kind of ['upi', 'debitCard'] as const) {
+      session = updateAccountSetup(session, { type: 'mode', action: { type: 'open' } }, prefs);
+      const key = session.bankModes.editor!.key;
+      session = updateAccountSetup(session, { type: 'mode', action: { type: 'kind', key, value: kind } }, prefs);
+      session = updateAccountSetup(session, { type: 'mode', action: { type: 'name', key, value: 'Synthetic Mode' } }, prefs);
+      session = updateAccountSetup(session, { type: 'mode', action: { type: 'apply', key } }, prefs);
+    }
+  }
+  return session;
+}
+const form = (session: AccountSetupSession, revision = 1) => sharedFormContext(session, ['INR'], revision, true);
+const bank = (amount = '-12.34') => form(setup('bank', amount));
+const cash = (amount = '12.50') => form(setup('cash', amount));
+type Database = ReturnType<typeof createSqliteDatabase>;
+const counts = (db: Database) => db.read(async s => Promise.all(
+  ['accounts', 'ledger_events', 'ledger_entries', 'account_create_operations', 'bank_payment_modes', 'bank_create_evidence', 'pending_account_create'].map(async table =>
+    (await s.first<{ n: number }>('SELECT count(*) AS n FROM ' + table, []))!.n)));
+const emptyCounts = [0, 0, 0, 0, 0, 0, 0];
+function fixture(wrap: (port: SharedAccountRepository) => SharedAccountRepository = port => port) {
+  const db = createGuardedSharedAccountDatabase(async () => driver());
+  const journal: SharedAccountRepository = createSharedAccountJournal(db);
+  const runtime = createSharedAccountRuntime(wrap(journal), clock);
+  return { db, journal, runtime };
+}
+type Runtime = ReturnType<typeof createSharedAccountRuntime>;
+function lease(runtime: Runtime, read: () => SharedFormContext) {
+  const attached = runtime.attachEditor(read);
+  assert.ok(attached);
+  return attached;
+}
+
+test('shared form adapter validates real Bank and Cash drafts; only exact blank defaults to zero', () => {
+  const context = bank();
+  const result = validateSharedForm(context);
+  assert.ok(result);
+  assert.equal(result.minorUnits, -1234);
+  assert.deepEqual(result.appliedModes.map(mode => mode.kind), ['upi', 'debitCard']);
+  assert.equal(validateSharedForm(bank(''))?.minorUnits, 0);
+  assert.equal(validateSharedForm(cash(''))?.minorUnits, 0);
+  const base = setup('bank', '-1.00');
+  const sheet = updateAccountSetup(base, { type: 'mode', action: { type: 'open' } }, prefs);
+  assert.equal(validateSharedForm(form(sheet)), null);
+  assert.equal(validateSharedForm(form({ ...base, pickerOpen: true })), null);
+  assert.equal(validateSharedForm(form({ ...base, moneyInputErrors: { bank: ['openingAmount'] } })), null);
+  for (const invalid of [
+    { ...context, interactionReady: false }, { ...context, allowedCurrencies: [] },
+    { ...context, draft: { ...context.draft!, openingAmount: ' ' } },
+    { ...cash(), draft: { ...cash().draft!, openingAmount: '-1' } },
+    { ...context, appliedModes: [context.appliedModes[0], context.appliedModes[0]] },
+    { ...context, group: 'wallet' }, { ...context, editRevision: -1 },
+  ]) assert.equal(validateSharedForm(invalid), null);
+});
+
+test('synthetic identities capture one clock, use stable persisted mode IDs and keep cash/bank namespaces distinct', () => {
+  let reads = 0;
+  const factory = createSyntheticSharedIdentityFactory(() => { reads++; return clock(); });
+  const value = validateSharedForm(bank())!;
+  const first = factory.prepare(value);
+  const second = factory.prepare(value);
+  const zero = factory.prepare(validateSharedForm(cash(''))!);
+  assert.equal(reads, 3);
+  assert.equal(first.kind, 'bank');
+  assert.equal(second.kind, 'bank');
+  if (first.kind !== 'bank' || second.kind !== 'bank') throw new Error('Expected Bank');
+  assert.notEqual(first.accountId, second.accountId);
+  assert.match(first.accountId, /^account:synthetic-c3d:bank:/);
+  assert.match(zero.accountId, /^account:synthetic-c3d:cash:/);
+  assert.equal(zero.opening, null);
+  assert.deepEqual(first.paymentModes.map(mode => mode.kind), ['upi', 'debitCard']);
+  assert.equal(new Set(first.paymentModes.map(mode => mode.id)).size, 2);
+  assert.ok(first.paymentModes.every(mode => !second.paymentModes.some(other => other.id === mode.id)));
+  assert.ok(Object.isFrozen(first) && Object.isFrozen(first.opening) && Object.isFrozen(first.paymentModes));
+});
+
+test('one application runtime saves real Bank form and Cash form through isolated shared SQLite and acknowledges verified list', async () => {
+  const { db, journal, runtime } = fixture();
+  try {
+    assert.equal(await runtime.initialize(), true);
+    for (const context of [bank(), cash(''), bank('0.00')]) {
+      const editor = lease(runtime, () => context);
+      assert.equal(await editor.save(context), true);
+      const result = runtime.getSnapshot();
+      assert.equal(result.editor?.status, 'saved');
+      const row = result.rows?.find(item => item.account.id === result.editor?.accountId);
+      assert.ok(row);
+      assert.equal(row.balance.minorUnits, validateSharedForm(context)?.minorUnits);
+      assert.equal(row.paymentModes.length, context.appliedModes.length);
+      assert.deepEqual(await journal.inspect(), { status: 'empty' });
+      assert.equal(await editor.save(context), false);
+      assert.equal(editor.release(), true);
+    }
+    assert.deepEqual(await counts(db), [3, 1, 1, 3, 4, 2, 0]);
+  } finally { await db.close(); }
+});
+
+test('stale mode order, revisions, blocked overlays and detached callbacks cannot stage any write', async () => {
+  const { db, runtime } = fixture();
+  try {
+    await runtime.initialize();
+    const rendered = bank();
+    let current = { ...rendered, appliedModes: [...rendered.appliedModes].reverse() } as SharedFormContext;
+    const editor = lease(runtime, () => current);
+    assert.equal(runtime.attachEditor(() => cash()), null);
+    assert.equal(await editor.save(rendered), true);
+    assert.equal(runtime.getSnapshot().editor?.status, 'invalid');
+    current = { ...rendered, editRevision: rendered.editRevision + 1 };
+    assert.equal(await editor.save(rendered), true);
+    current = { ...rendered, interactionReady: false };
+    assert.equal(await editor.save(rendered), true);
+    assert.equal(editor.detach(), true);
+    current = rendered;
+    assert.equal(await editor.save(rendered), false);
+    assert.deepEqual(await counts(db), emptyCounts);
+  } finally { await db.close(); }
+});
+
+test('double tap and mid-save detach cannot start another editor or duplicate the confirmed write', async () => {
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  let stages = 0;
+  const { db, runtime } = fixture(port => ({ ...port, async stage(command) {
+    stages++; await hold; return port.stage(command);
+  } }));
+  try {
+    await runtime.initialize();
+    const context = bank();
+    const editor = lease(runtime, () => context);
+    const saving = editor.save(context);
+    assert.equal(stages, 1);
+    assert.equal(await editor.save(context), false);
+    assert.equal(editor.detach(), true);
+    assert.equal(runtime.attachEditor(() => cash()), null);
+    release();
+    assert.equal(await saving, true);
+    assert.equal(runtime.getSnapshot().editor, null);
+    assert.equal(runtime.getSnapshot().status, 'ready');
+    assert.equal(stages, 1);
+    assert.deepEqual(await counts(db), [1,1,1,1,2,1,0]);
+  } finally { release(); await db.close(); }
+});
+
+test('uncertain commit uses explicit inspection, resume and acknowledgement, never a new Save', async () => {
+  let fail = true;
+  const { db, runtime } = fixture(port => ({ ...port, async commit(command) {
+    if (fail) { fail = false; throw new Error('Fixture interrupted'); }
+    return port.commit(command);
+  } }));
+  try {
+    await runtime.initialize();
+    const context = bank(); const editor = lease(runtime, () => context);
+    await editor.save(context);
+    assert.equal(runtime.getSnapshot().editor?.status, 'recovery-required');
+    assert.deepEqual(await counts(db), [0,0,0,0,0,0,1]);
+    assert.equal(await editor.save(context), false);
+    editor.detach();
+    const unknown = runtime.getSnapshot().recovery!;
+    assert.equal(await runtime.recover('resume', unknown), false);
+    assert.equal(await runtime.recover('inspect', unknown), true);
+    const prepared = runtime.getSnapshot().recovery!;
+    assert.equal(prepared.status, 'prepared');
+    assert.equal(await runtime.recover('resume', prepared), true);
+    assert.equal(await runtime.recover('resume', prepared), false);
+    const committed = runtime.getSnapshot().recovery!;
+    assert.equal(committed.status, 'committed');
+    assert.deepEqual(await counts(db), [1,1,1,1,2,1,1]);
+    assert.equal(await runtime.recover('acknowledge', committed), true);
+    assert.equal(runtime.getSnapshot().status, 'ready');
+    assert.deepEqual(await counts(db), [1,1,1,1,2,1,0]);
+  } finally { await db.close(); }
+});
+
+test('known commit with failed refresh retries only list and acknowledgement', async () => {
+  let failList = false; let stages = 0; let commits = 0; let acknowledgements = 0;
+  const { db, runtime } = fixture(port => ({ ...port, async stage(command) { stages++; return port.stage(command); },
+    async commit(command) { commits++; const result = await port.commit(command); failList = true; return result; },
+    async list() { if (failList) { failList = false; throw new Error('Fixture read failure'); } return port.list(); },
+    async acknowledge(command) { acknowledgements++; return port.acknowledge(command); },
+  }));
+  try {
+    await runtime.initialize();
+    const context = bank(); const editor = lease(runtime, () => context);
+    await editor.save(context);
+    assert.equal(runtime.getSnapshot().editor?.status, 'saved-refresh-failed');
+    assert.deepEqual(await counts(db), [1,1,1,1,2,1,1]);
+    assert.equal(acknowledgements, 0);
+    assert.equal(await editor.save(context), false);
+    assert.equal(await editor.retryRefresh(), true);
+    assert.equal(runtime.getSnapshot().editor?.status, 'saved');
+    assert.deepEqual([stages, commits, acknowledgements], [1,1,1]);
+    assert.deepEqual(await counts(db), [1,1,1,1,2,1,0]);
+    assert.equal(editor.release(), true);
+  } finally { await db.close(); }
+});
+
+test('lost acknowledgement response reconciles original saved result without resubmission', async () => {
+  const { db, runtime } = fixture(port => ({ ...port, async acknowledge(command) {
+    await port.acknowledge(command); throw new Error('Fixture lost response');
+  } }));
+  try {
+    await runtime.initialize(); const context = bank(); const editor = lease(runtime, () => context);
+    await editor.save(context);
+    assert.equal(runtime.getSnapshot().editor?.status, 'recovery-required');
+    assert.equal(await editor.retryRefresh(), false);
+    editor.detach();
+    const recovery = runtime.getSnapshot().recovery!;
+    assert.equal(await runtime.recover('inspect', recovery), true);
+    assert.equal(runtime.getSnapshot().rows?.length, 1);
+    assert.deepEqual(await counts(db), [1,1,1,1,2,1,0]);
+  } finally { await db.close(); }
+});
+
+test('startup observes a prepared command without posting; explicit cancel preserves no financial rows', async () => {
+  const { db, runtime, journal } = fixture();
+  try {
+    const command = createSyntheticSharedIdentityFactory(clock).prepare(validateSharedForm(bank())!);
+    await journal.stage(command);
+    assert.equal(await runtime.initialize(), true);
+    assert.equal(runtime.getSnapshot().status, 'recovering');
+    assert.equal(runtime.attachEditor(() => cash()), null);
+    assert.deepEqual(await counts(db), [0,0,0,0,0,0,1]);
+    const recovery = runtime.getSnapshot().recovery!;
+    assert.equal(await runtime.recover('acknowledge', recovery), false);
+    assert.equal(await runtime.recover('cancel', recovery), true);
+    assert.deepEqual(await counts(db), emptyCounts);
+    assert.equal(runtime.getSnapshot().status, 'ready');
+  } finally { await db.close(); }
+});
+
+test('Cash management remains gated by current revision and sole editor; Bank management not admitted', async () => {
+  const { db, runtime } = fixture();
+  try {
+    await runtime.initialize();
+    const context = cash(''); const editor = lease(runtime, () => context);
+    await editor.save(context);
+    const snapshot = runtime.getSnapshot();
+    const row = snapshot.rows![0];
+    const command = { kind: 'cash.rename' as const, accountId: row.account.id, expectedName: row.account.name, name: 'Renamed' };
+    assert.equal(await runtime.manageCash(command, snapshot.revision), false);
+    editor.release();
+    assert.equal(await runtime.manageCash(command, snapshot.revision - 1), false);
+    assert.equal(await runtime.manageCash(command, snapshot.revision), true);
+    assert.equal(runtime.getSnapshot().rows?.[0].account.name, 'Renamed');
+    assert.equal(await runtime.manageCash({ kind: 'cash.archive', accountId: row.account.id, expectedName: 'Renamed' }, runtime.getSnapshot().revision), true);
+    assert.equal(runtime.getSnapshot().rows?.[0].account.status, 'archived');
+  } finally { await db.close(); }
+});

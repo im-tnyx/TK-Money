@@ -1,7 +1,7 @@
 import { normalizeNewAccountName } from '../../domain/accounts/account-validation';
 import { BANK_CREATE_PAYLOAD_VERSION, captureBankCreateSnapshot, captureNewBankCreate, type BankCreateSnapshot } from '../../domain/accounts/bank/create-codec';
-import type { BankCreateCommand } from '../../domain/accounts/bank/create-command';
-import { CASH_CREATE_PAYLOAD_VERSION, type CashCreateCommand } from '../../domain/accounts/cash/create-command';
+import { CASH_CREATE_PAYLOAD_VERSION } from '../../domain/accounts/cash/create-command';
+import type { SharedAccountRepository, SharedCreateCommand, SharedJournalState, SharedStageResult } from '../../features/accounts/application/shared-account-repository';
 import { prepareCashLifecycle, type CashLifecycleCommand } from '../../domain/accounts/cash/lifecycle-command';
 import { planAccountOpening } from '../../domain/ledger/opening';
 import { parseNewOpeningAmount } from '../../domain/money/amount-policy';
@@ -12,11 +12,7 @@ import { writeCashLifecycleInSession } from './cash-lifecycle';
 import { writeCashCreateInSession } from './cash-repository';
 import { loadVerifiedSharedHistory, requireSharedEvidence, type VerifiedSharedHistory } from './shared-storage-evidence';
 
-export type SharedCreateCommand = CashCreateCommand | BankCreateCommand;
-export type SharedJournalState = Readonly<{ status: 'empty' }> |
-  Readonly<{ status: 'prepared'; command: SharedCreateCommand }> |
-  Readonly<{ status: 'committed'; command: SharedCreateCommand; accountId: string }>;
-export type SharedStageResult = SharedJournalState | Readonly<{ status: 'replayed'; accountId: string }>;
+export type { SharedCreateCommand, SharedJournalState, SharedStageResult } from '../../features/accounts/application/shared-account-repository';
 type Snapshot = (ReturnType<typeof captureCashCreateSnapshot> & Readonly<{ kind: 'cash'; payloadVersion: 1; canonicalPayload: string }>) |
   (BankCreateSnapshot & Readonly<{ kind: 'bank'; payloadVersion: 2 }>);
 type SlotRow = { slot_id: number; journal_version: number; account_kind: string; operation_key: string; command_json: string;
@@ -89,7 +85,7 @@ function requireExpected(slot: Slot, expected: Snapshot): void {
 
 /** The isolated mixed V3 owner. All operations share one manager and durable
  * slot. Do not combine with another active owner or the live V2 native opener. */
-export function createSharedAccountJournal(database: Database) {
+export function createSharedAccountJournal(database: Database): SharedAccountRepository {
   return Object.freeze({
     inspect: () => database.write(async session => (await readSlot(session)).state),
     async stage(input: SharedCreateCommand): Promise<SharedStageResult> {
