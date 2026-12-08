@@ -2,9 +2,13 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1l1: desktop targeted SQLite 47/47 PASS (historical isolated Node22, including 18 process deaths); exact application/test baseline `e85da1e1` mobile/fixtures/attribution PASS, required integrity FAIL; locked full `test:data`, native acceptance and independent review pending. Production writes blocked. |
+| Status | PR #31 C1l2 data CI integration authorized: prior exact head `f71172c` 1133/1133 executable tests PASS, required integrity FAIL. `test:data` wired into mobile validate job; fresh locked suite and native acceptance pending. Production writes blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Run locked full `test:data` from a clean checkout of the current head; complete Android/iOS synthetic Cash UI/interruption checklist; refresh exact-head CI and independent review. Resolve reviewed protected workflow change only through the documented owner-controlled integrity process; production SR decisions remain gated. Project #3 PENDING_SYNC. |
+| Next action | Verify new exact-head mobile `Test data persistence` step and all locked test results; investigate failures without weakening tests. Then complete synthetic Android/iOS checklist; independent review and owner-controlled integrity resolution remain required. Production SR decisions gated; Project #3 PENDING_SYNC. |
+
+## C1l2 locked data CI integration (2026-12-08 IST)
+
+- [owner scope](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7508004314) authorizes only the `Test data persistence` step (`npm run test:data`) immediately after finance domain tests in the existing unprivileged mobile job. [verified baseline](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7507959332) records 1133/1133 executable tests on `f71172c16a4713eb6405a70d2f6861722164de61`, Node24.22.3/npm11.19.1, both bundles and required attribution PASS; required integrity FAIL solely for `.github/workflows/mobile.yml`. New workflow invokes all 16 data test files using the existing locked tsx command. Execution and fresh checks pending; no inferred PASS. Prior observations below are historical. No application, dependency, schema, guard, permissions, production or merge changes.
 
 ## PR #31 audit remediation (2026-12-08 IST)
 
