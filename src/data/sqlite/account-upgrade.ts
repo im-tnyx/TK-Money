@@ -1,16 +1,9 @@
-import { normalizeAccountName, requireAccountFields, validateAccountId } from '../../domain/accounts/account-validation';
-import { CASH_CREATE_PAYLOAD_VERSION } from '../../domain/accounts/cash/create-command';
-import { projectLedgerBalances } from '../../domain/ledger/balance';
-import { validateEffectiveDate } from '../../domain/ledger/financial-date';
-import { validateOperationKey } from '../../domain/ledger/operation-key';
-import { createMoney } from '../../domain/money/money';
-import { loadBasicHistory } from '../accounts/basic-history';
-import { inspectCashJournalInSession } from '../accounts/cash-journal';
+import { verifyCashHistory } from '../accounts/cash-storage-evidence';
+import { inspectCashJournalInSession, inspectSharedCashJournalInSession } from '../accounts/cash-journal';
 import { ACCOUNT_JOURNAL_MIGRATIONS } from './account-journal-migrations';
 import { createSqliteDatabase, SqliteFoundationError, type ReadSession, type SqliteDriver } from './database';
 
 type SchemaRow = { name: string; type: string; sql: string };
-type Receipt = { operation_key: string; payload_version: number; canonical_payload: string; result_account_id: string };
 
 function requireConsistent(value: unknown): asserts value {
   if (!value) throw new SqliteFoundationError('unsupported-schema');
@@ -54,51 +47,10 @@ async function verifySchema(session: ReadSession, version: 2 | 3): Promise<void>
   requireConsistent(integrity.length === 1 && integrity[0].quick_check === 'ok');
 }
 
-/** Verify immutable Cash receipt semantics independently of current renamed metadata.
- * No new-write name/amount caps and no fabrication of original opening identities. */
-async function verifyCashHistory(session: ReadSession): Promise<void> {
-  const history = await loadBasicHistory(session);
-  const projection = projectLedgerBalances(history.accounts, history.events);
-  const accounts = new Map(history.accounts.map(account => [account.id, account]));
-  requireConsistent(history.accounts.every(account => account.type === 'cash'));
-  for (const account of history.accounts) {
-    if (account.status === 'archived') requireConsistent(projection.accounts.find(row => row.accountId === account.id)?.balance.minorUnits === 0);
-  }
-  const receipts = await session.all<Receipt>('SELECT operation_key,payload_version,canonical_payload,result_account_id FROM account_create_operations', []);
-  requireConsistent(receipts.length === accounts.size);
-  const seen = new Set<string>();
-  const eventKeys = new Set(history.events.map(event => event.header.operationKey));
-  for (const row of receipts) {
-    const id = validateAccountId(row.result_account_id);
-    const account = accounts.get(id);
-    requireConsistent(account && !seen.has(id) && row.payload_version === CASH_CREATE_PAYLOAD_VERSION && typeof row.canonical_payload === 'string');
-    requireConsistent(!eventKeys.has(validateOperationKey(row.operation_key)));
-    const raw = requireAccountFields(JSON.parse(row.canonical_payload), ['kind', 'name', 'currency', 'openingMinorUnits', 'effectiveDate']);
-    const name = normalizeAccountName(raw.name);
-    const amount = createMoney(raw.currency, raw.openingMinorUnits);
-    const effectiveDate = validateEffectiveDate(raw.effectiveDate);
-    requireConsistent(raw.kind === 'cash' && amount.currency === account.currency && amount.minorUnits >= 0);
-    requireConsistent(row.canonical_payload === JSON.stringify({ kind: 'cash', name, currency: amount.currency, openingMinorUnits: amount.minorUnits, effectiveDate }));
-    const openings = history.events.filter(event => event.header.kind === 'opening' && event.entries[0].accountId === id);
-    if (amount.minorUnits === 0) requireConsistent(openings.length === 0);
-    else {
-      requireConsistent(openings.length === 1);
-      const event = openings[0];
-      requireConsistent(event.header.effectiveDate === effectiveDate && event.entries[0].money.minorUnits === amount.minorUnits &&
-        event.entries[0].money.currency === amount.currency);
-    }
-    seen.add(id);
-  }
-}
-
 async function verifyV3Foundation(session: ReadSession): Promise<void> {
   await verifySchema(session, 3);
-  await verifyCashHistory(session);
-  // This slice deliberately admits only the Cash-only empty shared-slot foundation.
-  // The next isolated recovery slice will validate occupied V3 slots; Bank remains disabled.
-  for (const table of ['pending_account_create', 'bank_payment_modes', 'bank_create_evidence']) {
-    requireConsistent(await session.first('SELECT 1 FROM ' + table + ' LIMIT 1', []) === null);
-  }
+  // Validate empty or occupied Cash slot and all receipt/history evidence; never auto-post.
+  await inspectSharedCashJournalInSession(session);
 }
 
 /** Isolated V3 preflight candidate. Never use for the live native opener yet.
