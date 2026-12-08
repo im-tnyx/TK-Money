@@ -2,8 +2,8 @@ import type { ColorValue } from 'react-native';
 import { MaterialGlyph } from './material-glyph';
 import { resolveToolbarOpticalViewBox, type ToolbarOpticalSymbolName } from './toolbar-optical-geometry';
 
-// Google Material Symbols Outlined, FILL=0, GRAD=0, optical size 24.
-// Glyphs use original 24px SVG paths from Google's pinned repository, except the documented arrows-only currency_exchange adaptation.
+// Google Material Symbols Outlined, FILL=0, GRAD=0, optical size 24 unless documented.
+// Glyphs use original SVG paths from Google's pinned repository, except the documented arrows-only currency_exchange adaptation.
 // Default actions, Bank Payment Mode and navigation glyphs use wght 200; account fields and sheet radio controls use 300.
 // Source revisions and verification limitations: ../assets/material-symbols/README.md.
 const symbols = {
@@ -103,6 +103,11 @@ const symbols = {
   notes: {
     weight: 300, viewBox: '0 -960 960 960',
     d: 'M140-254.62v-59.99h440v59.99H140ZM140-450v-60h680v60H140Zm0-195.39v-59.99h680v59.99H140Z',
+  },
+  // Owner-selected saved Bank detail action: original wght 400, opsz 20.
+  edit_line: {
+    weight: 400, viewBox: '0 -960 960 960',
+    d: 'm399-144 97-96h320v96H399Zm-183-72h51l375-375-51-51-375 375v51Zm-72 72v-153l498-498q11-11 24.06-16 13.07-5 27-5 13.94 0 26.94 5 13 5 24 16l51 51q11 11 16 24.05t5 26.55q0 14.4-5.02 27.49Q805.96-652.83 795-642L297-144H144Zm600-549-51-51 51 51Zm-127.95 76.95L591-642l51 51-25.95-25.05Z',
   },
   edit: {
     weight: 200, viewBox: '0 -960 960 960',

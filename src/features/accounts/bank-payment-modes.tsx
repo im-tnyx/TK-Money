@@ -117,10 +117,10 @@ export function SavedBankPaymentModes({ rows }: { rows: readonly SavedPaymentMod
       {rows.map(({ id, name, kind, label }) =>
         <View key={id} style={styles.row}>
           <BankPaymentModeIdentity name={name} kind={kind} label={label} />
-          <Button iconOnly variant="outline" size="sm" tone="neutral" disabled
-            icon={({ color, size }) => <ModeIcon name="edit" size={size} color={color} />}
+          <Button iconOnly variant="outline" size="xs" tone="neutral" disabled
+            icon={({ color }) => <MaterialSymbol name="edit_line" size={accountFormTokens.leading.iconSize} color={color} />}
             accessibilityLabel={'Edit ' + name} accessibilityHint="Editing saved payment modes is not available yet." onPress={() => {}} />
-          <Button iconOnly variant="outline" size="sm" tone="destructive" disabled
+          <Button iconOnly variant="outline" size="xs" tone="destructive" disabled
             icon={({ color, size }) => <ModeIcon name="remove" size={size} color={color} />}
             accessibilityLabel={'Delete ' + name} accessibilityHint="Deleting saved payment modes is not available yet." onPress={() => {}} />
         </View>)}

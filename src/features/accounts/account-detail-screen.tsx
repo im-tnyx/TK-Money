@@ -53,7 +53,6 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
       </Pressable>
       <BankPaymentModeAddButton canAdd={canAddPaymentMode} onAdd={onAddPaymentMode} />
     </View>}
-    <Text accessibilityRole="header" style={heading}>Transaction History</Text>
     {model?.days.map(day => <Card key={day.date} border="outline">
       <View style={[styles.columns, styles.dayHeader, { borderBottomColor: dividerColor }]}>
         <View accessible accessibilityRole="header" accessibilityLabel={day.date} style={styles.dateGroup}>

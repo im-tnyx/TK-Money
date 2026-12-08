@@ -20,7 +20,8 @@ test('detail uses centered shared toolbar, daily card with date, deposit, withdr
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
   assert.match(detail, /<ScreenScaffold profile="detail" toolbar=\{\{ title: model\?\.name \?\? 'Account', onBack \}\}/);
-  assert.match(detail, />Deposit<[\s\S]*?>Withdraw<[\s\S]*?>Total Balance<[\s\S]*?>Transaction History</);
+  assert.match(detail, />Deposit<[\s\S]*?>Withdraw<[\s\S]*?>Total Balance<[\s\S]*?model\?\.days.map/);
+  assert.doesNotMatch(detail, />Transaction History</);
   assert.match(detail, /model\?\.days.map\(day => <Card key=\{day.date\}[\s\S]*?day.date\}[\s\S]*?day.deposit\}[\s\S]*?day.withdraw\}[\s\S]*?day.rows.map/);
   assert.doesNotMatch(detail, /useState\(|useEffect\(|expo-router|expo-sqlite|\/data\/|\/domain\//);
   const standalone = scaffold.split("props.profile === 'detail' ? (")[1].split(') : (')[0];
@@ -117,7 +118,7 @@ test('saved Bank detail replaces the inline mode card with a shared add action a
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const hook = read('src/features/accounts/use-account-detail.ts');
-  const content = detail.slice(detail.indexOf('accessibilityLiveRegion="polite"'), detail.indexOf('>Transaction History<'));
+  const content = detail.slice(detail.indexOf('accessibilityLiveRegion="polite"'), detail.indexOf('{model?.days.map'));
   assert.match(content, /onPress=\{onOpenPaymentModes\}[\s\S]*?>Linked Payment Modes<[\s\S]*?<BankPaymentModeAddButton canAdd=\{canAddPaymentMode\} onAdd=\{onAddPaymentMode\}/);
   assert.doesNotMatch(content, /paymentModes\.map|No linked payment modes|<SavedBankPaymentModes/);
   assert.match(detail, /overlay=\{paymentModes !== null && <BottomSheet[\s\S]*?<BankModeEditor \{\.\.\.modeEditor\} \/>[\s\S]*?<SavedBankPaymentModes rows=\{paymentModes\} \/>/);
@@ -134,10 +135,37 @@ test('saved Bank sheet shares the form icon/name identity but has separate disab
   const list = bank.slice(bank.indexOf('export function SavedBankPaymentModes'), bank.indexOf('const styles ='));
   const form = bank.slice(bank.indexOf('export function BankPaymentModes'), bank.indexOf('export function BankModeEditor'));
   assert.match(list, /rows.map\(\(\{ id, name, kind, label \}\)/);
-  assert.match(list, /<BankPaymentModeIdentity name=\{name\} kind=\{kind\} label=\{label\} \/>[\s\S]*?<Button iconOnly variant="outline" size="sm" tone="neutral" disabled[\s\S]*?<ModeIcon name="edit"[\s\S]*?accessibilityLabel=\{'Edit ' \+ name\}[\s\S]*?<Button iconOnly variant="outline" size="sm" tone="destructive" disabled[\s\S]*?<ModeIcon name="remove"[\s\S]*?accessibilityLabel=\{'Delete ' \+ name\}/);
+  assert.match(list, /<BankPaymentModeIdentity name=\{name\} kind=\{kind\} label=\{label\} \/>[\s\S]*?<Button iconOnly variant="outline" size="xs" tone="neutral" disabled[\s\S]*?<MaterialSymbol name="edit_line" size=\{accountFormTokens.leading.iconSize\}[\s\S]*?accessibilityLabel=\{'Edit ' \+ name\}[\s\S]*?<Button iconOnly variant="outline" size="xs" tone="destructive" disabled[\s\S]*?<ModeIcon name="remove"[\s\S]*?accessibilityLabel=\{'Delete ' \+ name\}/);
   assert.match(list, /No linked payment modes/);
   assert.match(list, /Editing and deleting saved payment modes is not available yet/);
   assert.doesNotMatch(list, /more_horiz|PopupMenu|<SelectionRow|>\{label\}<\/Text>/);
   assert.match(form, /<BankPaymentModeIdentity name=\{name\} kind=\{kind\} label=\{label\} \/>[\s\S]*?name="more_horiz"/);
   assert.doesNotMatch(form, /<Button iconOnly/);
+});
+
+test('saved Bank actions use the selected edit_line and smaller shared circles without shrinking touch targets', () => {
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const symbols = read('src/shared/ui/material-symbol.tsx');
+  const tokens = read('src/shared/theme/tokens/components/button.ts');
+  const formTokens = read('src/shared/theme/tokens/components/account-form.ts');
+  const button = read('src/shared/ui/button.tsx');
+  const saved = bank.slice(bank.indexOf('export function SavedBankPaymentModes'), bank.indexOf('const styles ='));
+  const form = bank.slice(bank.indexOf('export function BankPaymentModes'), bank.indexOf('export function BankModeEditor'));
+  assert.equal((saved.match(/<Button iconOnly variant="outline" size="xs"/g) ?? []).length, 2);
+  assert.match(saved, /<MaterialSymbol name="edit_line" size=\{accountFormTokens.leading.iconSize\} color=\{color\}/);
+  assert.match(symbols, /edit_line: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'm399-144 97-96h320v96H399Z/);
+  assert.match(formTokens, /leading: \{ iconSize: size.dp20/);
+  assert.match(tokens, /xs: \{ visualHeight: size.dp30, touchHeight: size.dp44/);
+  assert.match(button, /const width = circle \? metrics.touchHeight/);
+  assert.match(button, /circle && \{ width: metrics.visualHeight, height: metrics.visualHeight/);
+  assert.doesNotMatch(form, /edit_line|<Button iconOnly/);
+});
+
+test('shared account detail omits the history heading for all groups without dropping history cards or empty states', () => {
+  const detail = read('src/features/accounts/account-detail-screen.tsx');
+  assert.doesNotMatch(detail, />Transaction History</);
+  assert.match(detail, /model\?\.days.map\(day => <Card key=\{day.date\}/);
+  assert.match(detail, /day.rows.map\(row => <SelectionRow/);
+  assert.match(detail, /row.runningBalance/);
+  assert.match(detail, /model \? 'No transactions' : 'History unavailable'/);
 });
