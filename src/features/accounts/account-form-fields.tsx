@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
-import { ACCOUNT_AMOUNT_INTEGER_DIGITS, accountAmountLimits } from '../../domain/money/amount-policy';
-import { ACCOUNT_NAME_MAX_LENGTH } from '../../domain/accounts/account-validation';
+import { accountNameInput, accountAmountHint } from './account-form-presentation';
 import type { CurrencyCode } from '../../shared/currency/currency-catalog';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { accountFormTokens, inputTokens, typographyTokens } from '../../shared/theme/tokens';
@@ -64,14 +63,12 @@ export function AccountDateValue({ value, suffix }: { value: string; suffix?: st
 export function AccountNameField({ label, value, disabled, onChange }: TextFieldProps) {
   return <AccountFieldRow leading={{ icon: 'text_fields_alt' }} reserveCaption={false}>
     <InputField accessibilityLabel={label} disabled={disabled}
-      value={value} onChangeText={onChange} placeholder={label} maxLength={ACCOUNT_NAME_MAX_LENGTH}
-      accessibilityHint={'Maximum ' + ACCOUNT_NAME_MAX_LENGTH + ' characters'} textRole="display-name" grow />
+      value={value} onChangeText={onChange} placeholder={label} {...accountNameInput} textRole="display-name" grow />
   </AccountFieldRow>;
 }
 
 export function AccountMoneyField({ label, value, disabled, onChange, currencySymbol, currencyCode, moneyInputKey, currencyChoices = [], allowNegative = false }: MoneyFieldProps) {
-  const { precision } = accountAmountLimits(currencyCode);
-  const hint = 'Maximum ' + ACCOUNT_AMOUNT_INTEGER_DIGITS + ' whole-number digits and ' + precision + ' decimal digits' + (allowNegative ? '; negative amounts allowed.' : '.');
+  const hint = accountAmountHint(currencyCode, allowNegative);
   const choices = currencyChoices.length > 0 ? <CurrencySelector choices={currencyChoices} disabled={disabled} /> : null;
   return <AccountFieldRow label={label} leading={{ symbol: currencySymbol }}>
     <View style={[styles.amountInput, currencyChoices.length > 0 && styles.amountInputWithChoices]}>

@@ -660,8 +660,12 @@ test('shared display name limit is wired through native input, draft and write a
   const rename = read('src/features/accounts/manage-accounts-screen.tsx');
   const row = read('src/shared/ui/selection-row.tsx');
   assert.match(policy, /export const ACCOUNT_NAME_MAX_LENGTH = 30;/);
-  assert.match(fields, /maxLength=\{ACCOUNT_NAME_MAX_LENGTH\}/);
-  assert.match(rename, /maxLength=\{ACCOUNT_NAME_MAX_LENGTH\}/);
+  const presentation = read('src/features/accounts/account-form-presentation.ts');
+  assert.match(presentation, /maxLength: ACCOUNT_NAME_MAX_LENGTH,/);
+  assert.match(presentation, /accessibilityHint: 'Maximum ' \+ ACCOUNT_NAME_MAX_LENGTH \+ ' characters'/);
+  assert.match(fields, /\{\.\.\.accountNameInput\}/);
+  assert.match(rename, /\{\.\.\.accountNameInput\}/);
+  assert.doesNotMatch(fields + rename, /from '[^']*domain\//);
   assert.match(bank, /maxLength=\{BANK_MODE_NAME_MAX_LENGTH\}/);
   assert.match(read('src/features/accounts/bank-payment-mode-draft.ts'), /BANK_MODE_NAME_MAX_LENGTH = ACCOUNT_NAME_MAX_LENGTH/);
   assert.match(read('src/features/accounts/account-setup-session.ts'), /isAccountNameDraft\(action.value\)/);
@@ -679,7 +683,8 @@ test('amount field rejects whole invalid edits in controller and exposes signed 
   const policy = read('src/domain/money/amount-policy.ts');
   const money = field.slice(field.indexOf('export function AccountMoneyField'), field.indexOf('const styles'));
   assert.match(policy, /ACCOUNT_AMOUNT_INTEGER_DIGITS = 7/);
-  assert.match(money, /accountAmountLimits\(currencyCode\)/);
+  assert.match(money, /accountAmountHint\(currencyCode, allowNegative\)/);
+  assert.match(read('src/features/accounts/account-form-presentation.ts'), /const \{ precision \} = accountAmountLimits\(currency\);/);
   assert.match(money, /keyboardType=\{allowNegative \? Platform.OS === 'ios' \? 'numbers-and-punctuation' : 'numeric' : 'decimal-pad'\}/);
   assert.doesNotMatch(money, /maxLength=/);
   assert.match(session, /isAccountAmountDraft\(action.currency, action.value, target === 'bank'\)/);

@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { ACCOUNT_NAME_MAX_LENGTH } from '../../domain/accounts/account-validation';
+import { accountNameInput } from './account-form-presentation';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
@@ -36,7 +36,7 @@ function CashManagementSheet({ sheet }: { sheet: Model['sheet'] }) {
       </> : sheet.kind === 'rename' ?
         <InputField key={sheet.key} accessibilityLabel="Account Name" variant="outline" padding="inset"
           value={sheet.name} onChangeText={sheet.onName} disabled={!sheet.canChoose} placeholder="Account Name"
-          maxLength={ACCOUNT_NAME_MAX_LENGTH} accessibilityHint={'Maximum ' + ACCOUNT_NAME_MAX_LENGTH + ' characters'}
+          {...accountNameInput}
           autoCapitalize="words" autoCorrect={false} multiline={false} /> :
         <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>
           Archive "{sheet.accountName}"? It will leave the active accounts list. Financial history is retained. Restore is not available.

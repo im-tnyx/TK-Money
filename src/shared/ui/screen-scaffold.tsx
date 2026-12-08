@@ -1,6 +1,6 @@
 import type { ComponentProps, PropsWithChildren, ReactNode } from 'react';
 import { BlurTargetView } from 'expo-blur';
-import { Animated, ScrollView, StyleSheet, View, type PanResponderInstance, type ScrollViewProps, type ViewProps } from 'react-native';
+import { Animated, RefreshControl, ScrollView, StyleSheet, View, type PanResponderInstance, type ScrollViewProps, type ViewProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '../theme/theme-provider';
@@ -27,7 +27,7 @@ type EditorProfile = {
   keyboardEnabled: boolean;
   reduceMotion: boolean;
 };
-type TabProfile = { profile: 'tab'; scroll?: Pick<ScrollViewProps, 'refreshControl' | 'alwaysBounceVertical' | 'onScroll' | 'onScrollBeginDrag' | 'onScrollEndDrag' | 'scrollEventThrottle'> };
+type TabProfile = { profile: 'tab'; scroll?: { refresh?: { refreshing: boolean; onRefresh: () => void } } };
 type DetailProfile = { profile: 'detail' };
 export type ScreenScaffoldProps = PropsWithChildren<{
   toolbar: ComponentProps<typeof TopBar>;
@@ -82,7 +82,10 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
     </EditorViewport>
   ) : props.profile === 'tab' && props.scroll ? (
     <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
-      showsVerticalScrollIndicator={false} {...props.scroll}
+      showsVerticalScrollIndicator={false} alwaysBounceVertical={!!props.scroll.refresh}
+      refreshControl={props.scroll.refresh ? <RefreshControl {...props.scroll.refresh}
+        progressViewOffset={topBar.height + insets.top} tintColor={colors.accent}
+        colors={[colors.accent]} progressBackgroundColor={colors.surface} /> : undefined}
       contentContainerStyle={[styles.scrollTabContent, { paddingTop: topBar.height + insets.top + settingsLayoutTokens.screenTopGap,
         paddingBottom: glass ? bottomNavigation.height + insets.bottom + settingsLayoutTokens.screenBottomGap : settingsLayoutTokens.screenBottomGap }]}>
       {children}

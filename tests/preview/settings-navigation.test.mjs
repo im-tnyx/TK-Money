@@ -83,7 +83,7 @@ test('Sub Currency list cards retain compact settings rows alongside explicit hi
   assert.match(ui, /const history = density === 'history'/);
   assert.match(ui, /row: \{ minHeight: settingsRow\.minHeight, paddingVertical: settingsRow\.paddingVertical, paddingHorizontal: layout\.cardHorizontalPadding/);
   assert.match(ui, /compactRow: \{ paddingVertical: settingsRow\.compactPaddingVertical \}/);
-  assert.match(ui, /labelGroup: \{ flex: 1, gap: settingsRow\.labelGap \}/);
+  assert.match(ui, /labelGroup: \{ flex: 1, minWidth: 0, gap: settingsRow\.labelGap \}/);
   assert.match(ui, /compactLabelGroup: \{ gap: settingsRow\.compactLabelGap \}/);
   const sharedCard = readFileSync(path.join(process.cwd(), 'src/shared/ui/card.tsx'), 'utf8');
   assert.match(sharedCard, /card: \{ borderRadius: cardTokens\.radius, overflow: 'hidden' \}/);

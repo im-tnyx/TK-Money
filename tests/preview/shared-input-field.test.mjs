@@ -44,7 +44,7 @@ test('account name and money wrappers keep raw values, native currency remount a
   const fields = account('account-form-fields.tsx');
   assert.match(fields, /<InputField accessibilityLabel=\{label\} disabled=\{disabled\}\s*value=\{value\} onChangeText=\{onChange\} placeholder=\{label\}/);
   assert.match(fields, /textRole="display-name" grow/);
-  assert.match(fields, /<InputField key=\{moneyInputKey\} accessibilityLabel=\{label \+ ', ' \+ currencyCode\} disabled=\{disabled\}\s*value=\{value\} onChangeText=\{onChange\} placeholder="0" keyboardType="decimal-pad"/);
+  assert.match(fields, /<InputField key=\{moneyInputKey\} accessibilityLabel=\{label \+ ', ' \+ currencyCode\} disabled=\{disabled\}\s*value=\{value\} onChangeText=\{onChange\} placeholder="0" accessibilityHint=\{hint\}\s*keyboardType=\{allowNegative \? Platform.OS === 'ios' \? 'numbers-and-punctuation' : 'numeric' : 'decimal-pad'\}/);
   assert.match(fields, /textRole="display-amount" grow/);
   assert.match(read('src/shared/ui/currency-selector.tsx'), /accessibilityRole="radio"/);
   assert.match(fields, /<CurrencySelector choices=\{currencyChoices\} disabled=\{disabled\}/);

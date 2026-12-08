@@ -191,7 +191,6 @@ test('account list compact metrics have their own token owner', () => {
   assert.deepEqual(accountListTokens, {
     header: { minHeight: 40, paddingVertical: 6 },
     row: { minHeight: 48, paddingVertical: 6 },
-    refreshClearance: 56,
   });
   assert.equal(settingsRow.minHeight, 56);
   assert.equal(transactionHistoryTokens.row.paddingVertical, 4);

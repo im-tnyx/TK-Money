@@ -4,5 +4,4 @@ import { size } from '../primitive/values';
 export const accountListTokens = {
   header: { minHeight: size.dp40, paddingVertical: size.dp6 },
   row: { minHeight: size.dp48, paddingVertical: size.dp6 },
-  refreshClearance: size.dp56,
 } as const;
