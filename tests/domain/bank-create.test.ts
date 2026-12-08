@@ -87,7 +87,8 @@ test('Bank mode records reject duplicate IDs, unsupported kinds, credentials fie
 });
 
 test('Bank prepared candidate is a detached deeply frozen snapshot', () => {
-  const mutable = { ...bank, opening: { ...opening }, paymentModes: [{ id: 'mode:1', name: 'Test', kind: 'upi' }] };
+  const mutableOpening: Record<keyof typeof opening, string> = { ...opening };
+  const mutable = { ...bank, opening: mutableOpening, paymentModes: [{ id: 'mode:1', name: 'Test', kind: 'upi' }] };
   const plan = prepareBankCreate(mutable);
   mutable.paymentModes[0].name = 'Changed';
   mutable.opening.eventId = 'Changed';
