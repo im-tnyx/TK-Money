@@ -80,11 +80,27 @@ test('healthy Account list has optional pull-to-refresh, not a routine Refresh b
   const screen = read('src/features/accounts/account-screen.tsx');
   assert.doesNotMatch(hook + screen, /'Refresh accounts'|"Refresh accounts"/);
   assert.match(screen, /refreshControl=\{onPullRefresh \? <RefreshControl refreshing=\{refreshing\} onRefresh=\{onPullRefresh\}/);
-  assert.match(hook, /if \(!list \|\| now.status !== 'ready' \|\| now.recovery \|\| now.runtime.list !== list \|\| list.getSnapshot\(\).busy\) return;\s*void list.refresh\(\).catch/);
-  assert.match(hook, /if \(!pending\) \{\s*if \(current.read.status === 'error' && !current.busy\) onRefresh = refreshList;\s*else if \(current.read.status === 'ready' \|\| current.read.status === 'empty' \|\| current.read.status === 'refreshing'\) onPullRefresh = refreshList;/);
-  assert.match(hook, /refreshing: !!onPullRefresh && current\?\.read.status === 'refreshing'/);
+  assert.match(hook, /if \(!list \|\| !navigation.isFocused\(\) \|\| now.status !== 'ready' \|\| now.recovery \|\| now.runtime.list !== list\) return;/);
+  assert.match(hook, /const live = list.getSnapshot\(\);\s*if \(live.busy \|\| \(fromPull \? live.read.status !== 'ready' && live.read.status !== 'empty' : live.read.status !== 'error'\)\) return;/);
+  assert.match(hook, /if \(!pending\) \{\s*if \(current.read.status === 'error' && !current.busy\) onRefresh = \(\) => refreshList\(false\);\s*else if \(current.read.status === 'ready' \|\| current.read.status === 'empty' \|\| current.read.status === 'refreshing'\) onPullRefresh = \(\) => refreshList\(true\);/);
+  assert.match(hook, /refreshing: !!onPullRefresh && pullingList === list/);
   assert.match(hook, /let refreshLabel = 'Retry account refresh'/);
   assert.match(hook, /refreshLabel = snapshot.status === 'error' \? 'Retry storage initialization' : 'Initialize synthetic Cash storage'/);
   assert.match(screen, /onRefresh && <Button label=\{refreshLabel\}/);
   assert.match(screen, /<Button label="Check recovery"/);
+});
+
+test('accepted user pull uses preference-controlled haptics and temporary indicator clearance', () => {
+  const hook = read('src/features/accounts/use-account-tab.ts');
+  const screen = read('src/features/accounts/account-screen.tsx');
+  const tokens = read('src/shared/theme/tokens/components/account-list.ts');
+  assert.match(hook, /const \{ tap \} = useHapticFeedback\(\)/);
+  assert.match(hook, /const \[pullingList, setPullingList\] = useState<typeof list>\(null\)/);
+  assert.match(hook, /const request = list.refresh\(\);\s*if \(fromPull\) \{\s*setPullingList\(list\);\s*tap\(\);\s*\}\s*void request.catch\(\(\) => \{\}\).finally\(\(\) => \{\s*if \(fromPull\) setPullingList\(active => active === list \? null : active\);/);
+  assert.equal((hook.match(/\btap\(\)/g) ?? []).length, 1);
+  assert.match(screen, /contentContainerStyle=\{\[styles.content, refreshing && styles.refreshingContent\]\}/);
+  assert.match(screen, /alwaysBounceVertical=\{onPullRefresh \? true : undefined\}/);
+  assert.match(screen, /refreshingContent: \{ paddingTop: spacing.sm \+ accountListTokens.refreshClearance \}/);
+  assert.match(tokens, /refreshClearance: size.dp56/);
+  assert.doesNotMatch(hook, /setTimeout\(|Vibration\.vibrate\(|Haptics\./);
 });

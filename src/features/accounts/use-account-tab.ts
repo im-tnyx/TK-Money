@@ -1,4 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
+import { useNavigation } from 'expo-router';
+import { useHapticFeedback } from '../../platform/haptic-feedback';
 import type { Money } from '../../domain/money/money';
 import { useAccountsRoot } from '../../platform/accounts/accounts-provider';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
@@ -12,11 +14,15 @@ const unavailableSnapshot = (): CashListSnapshot | null => null;
 
 export function useAccountTab() {
   const { onAdd, onOpenAccount } = useAccountEntryNavigation();
+  const navigation = useNavigation();
+  const { tap } = useHapticFeedback();
   const { snapshot, recoveryBlocked, getRootSnapshot, initialize, recoverCash, synthetic, enableSynthetic } = useAccountsRoot();
   const { preferences } = useCurrencyPreferences();
   const list = snapshot.status === 'ready' ? snapshot.runtime.list : null;
   const current = useSyncExternalStore<CashListSnapshot | null>(list?.subscribe ?? subscribeUnavailable, list?.getSnapshot ?? unavailableSnapshot, list?.getSnapshot ?? unavailableSnapshot);
   const [showSample, setShowSample] = useState(false);
+  // Only a user-initiated pull owns the native indicator and its clearance.
+  const [pullingList, setPullingList] = useState<typeof list>(null);
   const canPreview = __DEV__ && snapshot.status === 'blocked';
   const preview = canPreview && showSample;
   const model = current?.read.model;
@@ -26,10 +32,19 @@ export function useAccountTab() {
   let refreshLabel = 'Retry account refresh';
   let onPullRefresh: (() => void) | undefined;
   const pending = snapshot.status === 'ready' || snapshot.status === 'recovering' ? snapshot.recovery : undefined;
-  function refreshList() {
+  function refreshList(fromPull: boolean) {
     const now = getRootSnapshot();
-    if (!list || now.status !== 'ready' || now.recovery || now.runtime.list !== list || list.getSnapshot().busy) return;
-    void list.refresh().catch(() => {});
+    if (!list || !navigation.isFocused() || now.status !== 'ready' || now.recovery || now.runtime.list !== list) return;
+    const live = list.getSnapshot();
+    if (live.busy || (fromPull ? live.read.status !== 'ready' && live.read.status !== 'empty' : live.read.status !== 'error')) return;
+    const request = list.refresh();
+    if (fromPull) {
+      setPullingList(list);
+      tap();
+    }
+    void request.catch(() => {}).finally(() => {
+      if (fromPull) setPullingList(active => active === list ? null : active);
+    });
   }
   if (snapshot.status === 'idle' || snapshot.status === 'error') {
     message = snapshot.status === 'error' ? 'Account storage could not be initialized.' : 'Account storage is ready to initialize.';
@@ -43,8 +58,8 @@ export function useAccountTab() {
     // Keep normal lists free of a manual button; retain an accessible retry
     // only for an actual read error. Recovery has its own explicit controls.
     if (!pending) {
-      if (current.read.status === 'error' && !current.busy) onRefresh = refreshList;
-      else if (current.read.status === 'ready' || current.read.status === 'empty' || current.read.status === 'refreshing') onPullRefresh = refreshList;
+      if (current.read.status === 'error' && !current.busy) onRefresh = () => refreshList(false);
+      else if (current.read.status === 'ready' || current.read.status === 'empty' || current.read.status === 'refreshing') onPullRefresh = () => refreshList(true);
     }
     message = current.read.status === 'error' ? 'Balances are unavailable. Retry refresh.' : current.read.status === 'refreshing' ? 'Refreshing. Showing last verified Cash balances.' : 'Cash only. Other account groups are not connected.';
   }
@@ -67,7 +82,7 @@ export function useAccountTab() {
     onAcknowledge: pending.status === 'committed' ? () => { void recoverCash('acknowledge', pending); } : undefined,
   } : undefined;
   if (synthetic) message = 'Synthetic test storage only. Do not enter real financial data. ' + message;
-  return { onAdd, overview, message, preview, onRefresh, refreshLabel, onPullRefresh, refreshing: !!onPullRefresh && current?.read.status === 'refreshing', recovery, onEnableSynthetic: snapshot.status === 'blocked' ? enableSynthetic : undefined, onOpenAccount: (accountId: string) => {
+  return { onAdd, overview, message, preview, onRefresh, refreshLabel, onPullRefresh, refreshing: !!onPullRefresh && pullingList === list, recovery, onEnableSynthetic: snapshot.status === 'blocked' ? enableSynthetic : undefined, onOpenAccount: (accountId: string) => {
     if (overview?.groups.some(group => group.rows.some(row => row.id === accountId))) onOpenAccount({ accountId, source: preview ? 'sample' : 'saved' });
   }, onTogglePreview: canPreview ? () => setShowSample(value => !value) : undefined };
 }

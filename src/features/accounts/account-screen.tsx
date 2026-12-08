@@ -33,7 +33,8 @@ export function AccountScreen({ onAdd, overview, message, preview, onRefresh, re
     {!item.creditColumns && <Text style={[caption, styles.right]}>Net: {item.amount}</Text>}
   </View>;
   return <ScreenScaffold profile="tab" toolbar={{ title: 'Account', rightAction: accountAddAction(onAdd) }}>
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}
+    <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, refreshing && styles.refreshingContent]} showsVerticalScrollIndicator={false}
+      alwaysBounceVertical={onPullRefresh ? true : undefined}
       refreshControl={onPullRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onPullRefresh}
         tintColor={colors.accent} colors={[colors.accent]} /> : undefined}>
       <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
@@ -105,6 +106,8 @@ export function AccountScreen({ onAdd, overview, message, preview, onRefresh, re
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { gap: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.lg },
+  // Native progress overlays differ by platform. Reserve clearance during a pull.
+  refreshingContent: { paddingTop: spacing.sm + accountListTokens.refreshClearance },
   summary: { padding: spacing.lg, gap: spacing.sm },
   summaryRow: { ...accountListTokens.header, paddingHorizontal: layout.cardHorizontalPadding, flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   column: { flex: 1, minWidth: 0, alignItems: 'center', gap: settingsRow.compactLabelGap },
