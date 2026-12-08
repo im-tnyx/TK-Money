@@ -2,9 +2,14 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1l desktop Cash acceptance: C1k2 exact-head mobile/attribution CI PASS; 47/47 targeted actual SQLite tests PASS including 18 real process deaths; locked full test:data and native device acceptance pending; production writes blocked. |
+| Status | PR #31 C1l1: desktop targeted SQLite 47/47 PASS (historical isolated Node22, including 18 process deaths); exact application/test baseline `e85da1e1` mobile/fixtures/attribution PASS, required integrity FAIL; locked full `test:data`, native acceptance and independent review pending. Production writes blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Verify C1l exact-head CI and locked full test:data; complete Android/iOS synthetic Cash UI/interruption checklist. Production SR decisions require owner review before C2. Verify exact-head CI and device visuals. Production activation and integrity gates retained. |
+| Next action | Run locked full `test:data` from a clean checkout of the current head; complete Android/iOS synthetic Cash UI/interruption checklist; refresh exact-head CI and independent review. Resolve reviewed protected workflow change only through the documented owner-controlled integrity process; production SR decisions remain gated. Project #3 PENDING_SYNC. |
+
+## PR #31 audit remediation (2026-12-08 IST)
+
+- C1l1 exact-head evidence: `e85da1e150619e4a632e4f61de0295481584a35c`: [mobile CI](https://github.com/im-tnyx/TK-Money/actions/runs/47998723607/job/147248346096), [attribution fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/47998723611/job/147248346131) and [required attribution PASS](https://github.com/im-tnyx/TK-Money/runs/147248977517); [required integrity FAIL](https://github.com/im-tnyx/TK-Money/runs/147248991340); [trusted runner](https://github.com/im-tnyx/TK-Money/actions/runs/47998748365/job/147248536555) identifies only the previously authorized protected `.github/workflows/mobile.yml` insertion. The mobile job does not execute `test:data`. Fresh checks required after this documentation-only update; prior exact-head evidence is not a result for the new head.
+- P3-01 task metadata reconciled; P1-01 integrity, P1-02 locked data execution, P1-03 native acceptance remain open. The connected author account `im-tnyx` cannot provide the requested independent `im-tio` approval. Git/npm DNS unavailable in this session, and the local Node22 runtime is not the declared Node24 toolchain. Do not infer any test or device PASS. No new protected workflow authorization, merge, bypass, production activation, issue closure or board update.
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 
