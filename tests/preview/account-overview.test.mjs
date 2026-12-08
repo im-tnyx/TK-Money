@@ -3,13 +3,15 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 const read = file => readFileSync(file, 'utf8');
 
-test('Account tab keeps shared scaffold and one compact list card with overall/group totals and clickable rows', () => {
+test('Account tab keeps shared scaffold, overall total and one compact Card per account group', () => {
   const screen = read('src/features/accounts/account-screen.tsx');
   assert.match(screen, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Account', rightAction: accountAddAction\(onAdd\) \}\}/);
   assert.match(screen, /<ScrollView[\s\S]*?>Assets<[\s\S]*?>Liabilities<[\s\S]*?>Net Worth \(Assets minus Liabilities\)<[\s\S]*?>Accounts<[\s\S]*?Total balance: [\s\S]*?overview\?\.groups\.map[\s\S]*?group\.totals\.map[\s\S]*?group\.rows\.map/);
-  const list = screen.slice(screen.indexOf('<Card border="outline">\n        <View style={styles.listHeader}>'), screen.indexOf('{(!overview ||'));
-  assert.ok(list.startsWith('<Card border="outline">'));
+  const list = screen.slice(screen.indexOf('<View style={styles.listHeader}>'), screen.indexOf('{(!overview ||'));
+  assert.match(list, /^<View style=\{styles.listHeader\}>[\s\S]*?Total balance: [\s\S]*?<\/View>\s*<\/View>\s*\{overview\?\.groups\.map\(group => <Card key=\{group.id\} border="outline">/);
   assert.equal((list.match(/<Card\b/g) ?? []).length, 1);
+  assert.match(list, /groups\.map\(group => <Card key=\{group.id\} border="outline">\s*<View style=\{styles.listHeader\}>[\s\S]*?group\.totals\.map[\s\S]*?group\.rows\.map[\s\S]*?<\/Card>\)\}\s*$/);
+  assert.doesNotMatch(list, /groups\.map\(group => <View/);
   assert.match(list, /<SelectionRow label=\{row.name\} density="account-list" separator=\{false\} showChevron=\{false\}/);
   assert.match(list, /onPress=\{\(\) => onOpenAccount\(row.id\)\}/);
   assert.doesNotMatch(list, /subtitle=\{row.currency\}/);
@@ -36,7 +38,8 @@ test('account card has full-width theme separators and isolated compact density'
   const tokens = read('src/shared/theme/tokens/components/account-list.ts');
   assert.match(screen, /colors\[resolveSurfaceChrome\(resolvedSurfaceStyle\)\.borderRole\]/);
   assert.match(screen, /listDivider: \{ borderTopWidth: StyleSheet.hairlineWidth, alignSelf: 'stretch' \}/);
-  assert.equal((screen.match(/borderTopColor: dividerColor/g) ?? []).length, 2);
+  assert.equal((screen.match(/borderTopColor: dividerColor/g) ?? []).length, 1);
+  assert.match(screen, /group.rows.map\(row => <View key=\{row.id\} style=\{\[styles.listDivider, \{ borderTopColor: dividerColor \}\]\}>/);
   assert.match(screen, /listHeader: \{ \.\.\.accountListTokens.header,/);
   assert.match(row, /const accountList = density === 'account-list'/);
   assert.equal((row.match(/accountList && styles.accountListRow/g) ?? []).length, 2);

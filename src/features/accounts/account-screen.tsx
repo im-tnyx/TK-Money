@@ -54,37 +54,35 @@ export function AccountScreen({ onAdd, overview, message, preview, onRefresh, on
           {summary.currency !== '' && summary.netWorth === null && <Text style={caption}>Classification needs review. Signed balances are shown below.</Text>}
         </View>
       </Card>)}
-      <Card border="outline">
+      <View style={styles.listHeader}>
+        <Text accessibilityRole="header" style={[heading, styles.headerLabel]}>Accounts</Text>
+        <View style={styles.amountSlot}>
+          {summaries.map(summary => <Text key={summary.currency || 'unavailable'} accessibilityLabel={'Total balance: ' + summary.total}
+            style={[amount, styles.right, { color: toneColor(summary.totalTone) }]}>{summary.total}</Text>)}
+        </View>
+      </View>
+      {overview?.groups.map(group => <Card key={group.id} border="outline">
         <View style={styles.listHeader}>
-          <Text accessibilityRole="header" style={[heading, styles.headerLabel]}>Accounts</Text>
-          <View style={styles.amountSlot}>
-            {summaries.map(summary => <Text key={summary.currency || 'unavailable'} accessibilityLabel={'Total balance: ' + summary.total}
-              style={[amount, styles.right, { color: toneColor(summary.totalTone) }]}>{summary.total}</Text>)}
+          <Text accessibilityRole="header" style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }, styles.headerLabel]}>{group.label}</Text>
+          <View style={[styles.amountSlot, group.id === 'credit-card' && styles.creditSlot]}>
+            {group.totals.map(total => <View key={total.currency}>
+              {group.id === 'credit-card' ? renderCreditColumns(total, true) :
+                <Text style={[amount, styles.right, { color: toneColor(total.tone) }]}>{total.amount}</Text>}
+            </View>)}
           </View>
         </View>
-        {overview?.groups.map(group => <View key={group.id}>
-          <View style={[styles.listHeader, styles.listDivider, { borderTopColor: dividerColor }]}>
-            <Text accessibilityRole="header" style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }, styles.headerLabel]}>{group.label}</Text>
-            <View style={[styles.amountSlot, group.id === 'credit-card' && styles.creditSlot]}>
-              {group.totals.map(total => <View key={total.currency}>
-                {group.id === 'credit-card' ? renderCreditColumns(total, true) :
-                  <Text style={[amount, styles.right, { color: toneColor(total.tone) }]}>{total.amount}</Text>}
-              </View>)}
-            </View>
-          </View>
-          {group.rows.map(row => <View key={row.id} style={[styles.listDivider, { borderTopColor: dividerColor }]}>
-            <SelectionRow label={row.name} density="account-list" separator={false} showChevron={false}
-              trailing={<View style={[styles.amountSlot, group.id === 'credit-card' && styles.creditSlot]}>
-                {group.id === 'credit-card' ? renderCreditColumns(row, false) :
-                  <Text style={[amount, styles.right, { color: toneColor(row.tone) }]}>{row.amount}</Text>}
-              </View>}
-              accessibilityLabel={row.name + ', ' + (group.id !== 'credit-card' ? row.amount : row.creditColumns
-                ? 'Balance Payable: ' + row.creditColumns.payable.amount + ', Outstanding Balance: ' + row.creditColumns.outstanding.amount
-                : 'Balance Payable unavailable, Outstanding Balance unavailable, Net: ' + row.amount)}
-              onPress={() => onOpenAccount(row.id)} />
-          </View>)}
+        {group.rows.map(row => <View key={row.id} style={[styles.listDivider, { borderTopColor: dividerColor }]}>
+          <SelectionRow label={row.name} density="account-list" separator={false} showChevron={false}
+            trailing={<View style={[styles.amountSlot, group.id === 'credit-card' && styles.creditSlot]}>
+              {group.id === 'credit-card' ? renderCreditColumns(row, false) :
+                <Text style={[amount, styles.right, { color: toneColor(row.tone) }]}>{row.amount}</Text>}
+            </View>}
+            accessibilityLabel={row.name + ', ' + (group.id !== 'credit-card' ? row.amount : row.creditColumns
+              ? 'Balance Payable: ' + row.creditColumns.payable.amount + ', Outstanding Balance: ' + row.creditColumns.outstanding.amount
+              : 'Balance Payable unavailable, Outstanding Balance unavailable, Net: ' + row.amount)}
+            onPress={() => onOpenAccount(row.id)} />
         </View>)}
-      </Card>
+      </Card>)}
       {(!overview || overview.groups.length === 0) && <Card border="outline">
         <View style={styles.summary}>
           <Text style={heading}>{overview ? 'No active accounts' : 'Saved accounts unavailable'}</Text>
