@@ -51,7 +51,7 @@ test('public theme entry points expose the same canonical declarations', () => {
   assert.equal(typographyTokens, typography.typographyTokens);
 });
 
-test('light and dark semantic color values are unchanged by token extraction', () => {
+test('light and dark semantic color contract preserves existing values and the deposit role', () => {
   assert.deepEqual(themeColors.light, {
     canvas: '#F5FAF7', surface: '#E7F0EA', surfaceGlass: 'rgba(224, 241, 250, 0.06)',
     surfaceGlassFallback: 'rgba(240, 247, 250, 0.54)', surfaceLiquidSheet: 'rgba(240, 247, 250, 0.88)',
@@ -59,7 +59,7 @@ test('light and dark semantic color values are unchanged by token extraction', (
     sheetBackdropSolid: 'rgba(0, 0, 0, 0.4)', sheetBackdropLiquid: 'rgba(0, 0, 0, 0.22)',
     toggleThumbOn: '#FFFFFF', toggleThumbOff: '#14362A', surfaceBorder: '#96AC9F',
     backButtonBorder: 'rgba(20, 54, 42, 0.12)', textPrimary: '#14362A', textSecondary: '#456155',
-    destructive: '#C62828', onDestructive: '#FFFFFF',
+    transactionDeposit: '#174F89', destructive: '#C62828', onDestructive: '#FFFFFF',
   });
   assert.deepEqual(themeColors.dark, {
     canvas: '#0D1117', surface: '#1A222C', surfaceGlass: 'rgba(22, 41, 56, 0.04)',
@@ -68,7 +68,7 @@ test('light and dark semantic color values are unchanged by token extraction', (
     sheetBackdropSolid: 'rgba(0, 0, 0, 0.4)', sheetBackdropLiquid: 'rgba(0, 0, 0, 0.22)',
     toggleThumbOn: '#0D1117', toggleThumbOff: '#FFFFFF', surfaceBorder: '#53687A',
     backButtonBorder: 'rgba(240, 246, 252, 0.14)', textPrimary: '#F0F6FC', textSecondary: '#ABB9C8',
-    destructive: '#FF5C5C', onDestructive: '#FFFFFF',
+    transactionDeposit: '#AACFFF', destructive: '#FF5C5C', onDestructive: '#FFFFFF',
   });
   const accents = {
     green: ['#1B553C', '#9CDBBC'], blue: ['#174F89', '#AACFFF'],

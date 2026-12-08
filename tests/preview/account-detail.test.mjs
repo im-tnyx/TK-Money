@@ -59,9 +59,21 @@ test('daily history has compact date, semantic directional amounts and running b
   assert.match(daily, /accessibilityLabel=\{day.date\}[\s\S]*?day.dayOfMonth\}[\s\S]*?day.weekday\}[\s\S]*?day.monthYear\}[\s\S]*?day.deposit\}[\s\S]*?day.withdraw\}/);
   assert.match(daily, /color: colors.transactionDeposit/);
   assert.match(daily, /color: colors.destructive/);
-  assert.match(daily, /day.rows.map\(row => <SelectionRow key=\{row.id\} label=\{row.label\} subtitle=\{model.name\} compact separator showChevron=\{false\}/);
+  assert.match(daily, /day.rows.map\(\(row, index\) => <SelectionRow key=\{row.id\} label=\{row.label\} subtitle=\{model.name\} compact separator=\{index > 0\} showChevron=\{false\}/);
   assert.match(daily, /row.amount\}[\s\S]*?Balance \{row.runningBalance\}/);
   assert.match(colors, /transactionDeposit: accentPalette.blue.light.accent/);
   assert.match(colors, /transactionDeposit: accentPalette.blue.dark.accent/);
   assert.doesNotMatch(daily, /numberOfLines=|ellipsizeMode=|adjustsFontSizeToFit=/);
+});
+
+test('date header has a full-width themed divider without a duplicate inset separator', () => {
+  const detail = read('src/features/accounts/account-detail-screen.tsx');
+  const card = read('src/shared/ui/card.tsx');
+  const surface = read('src/shared/theme/tokens/components/surface.ts');
+  assert.match(detail, /const dividerColor = colors\[resolveSurfaceChrome\(resolvedSurfaceStyle\).borderRole\]/);
+  assert.match(card, /colors\[resolveSurfaceChrome\(resolvedSurfaceStyle\).borderRole\]/);
+  assert.match(surface, /rows: \{ padding: 0, gap: 0 \}/);
+  assert.match(detail, /model\?\.days.map\(day => <Card key=\{day.date\} border="outline">\s*<View style=\{\[styles.columns, styles.dayHeader, \{ borderBottomColor: dividerColor \}\]\}>/);
+  assert.match(detail, /dayHeader: \{ padding: spacing.md, alignItems: 'center', alignSelf: 'stretch', borderBottomWidth: StyleSheet.hairlineWidth \}/);
+  assert.match(detail, /day.rows.map\(\(row, index\) => <SelectionRow[^>]*separator=\{index > 0\}/);
 });

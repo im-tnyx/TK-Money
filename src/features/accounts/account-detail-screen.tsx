@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
+import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
 import { radius, spacing, typographyTokens } from '../../shared/theme/tokens';
 import { Button } from '../../shared/ui/button';
 import { Card } from '../../shared/ui/card';
@@ -8,7 +9,8 @@ import { SelectionRow } from '../../shared/ui/selection-row';
 import type { useAccountDetail } from './use-account-detail';
 
 export function AccountDetailScreen({ model, message, onRetry, onBack }: ReturnType<typeof useAccountDetail>) {
-  const { colors, fontStyle, financialFontStyle } = useAppTheme();
+  const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
+  const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
   const heading = [typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }];
   const amount = [typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }];
@@ -33,7 +35,7 @@ export function AccountDetailScreen({ model, message, onRetry, onBack }: ReturnT
     </Card>
     <Text accessibilityRole="header" style={heading}>Transaction History</Text>
     {model?.days.map(day => <Card key={day.date} border="outline">
-      <View style={[styles.columns, styles.dayHeader]}>
+      <View style={[styles.columns, styles.dayHeader, { borderBottomColor: dividerColor }]}>
         <View accessible accessibilityRole="header" accessibilityLabel={day.date} style={styles.dateGroup}>
           <Text style={[typographyTokens.sheetTitle, fontStyle('600'), { color: colors.textPrimary }]}>{day.dayOfMonth}</Text>
           <View style={[styles.weekday, { backgroundColor: colors.surfaceBorder }]}>
@@ -44,7 +46,7 @@ export function AccountDetailScreen({ model, message, onRetry, onBack }: ReturnT
         <Text accessibilityLabel={'Deposit: ' + day.deposit} style={[amount, styles.dayAmount, { color: colors.transactionDeposit }]}>{day.deposit}</Text>
         <Text accessibilityLabel={'Withdraw: ' + day.withdraw} style={[amount, styles.dayAmount, { color: colors.destructive }]}>{day.withdraw}</Text>
       </View>
-      {day.rows.map(row => <SelectionRow key={row.id} label={row.label} subtitle={model.name} compact separator showChevron={false}
+      {day.rows.map((row, index) => <SelectionRow key={row.id} label={row.label} subtitle={model.name} compact separator={index > 0} showChevron={false}
         trailing={<View style={styles.movementAmounts}>
           <Text style={[amount, styles.right, { color: row.direction === 'withdraw' ? colors.destructive : colors.transactionDeposit }]}>{row.amount}</Text>
           <Text style={[caption, styles.right, financialFontStyle('400')]}>Balance {row.runningBalance}</Text>
@@ -67,7 +69,7 @@ const styles = StyleSheet.create({
   weekday: { borderRadius: radius.md, paddingHorizontal: spacing.sm },
   dayAmount: { flex: 1, minWidth: 0, textAlign: 'right' },
   right: { textAlign: 'right' },
-  dayHeader: { padding: spacing.md, alignItems: 'center' },
+  dayHeader: { padding: spacing.md, alignItems: 'center', alignSelf: 'stretch', borderBottomWidth: StyleSheet.hairlineWidth },
   summaryColumn: { flex: 1, minWidth: 0, gap: spacing.sm },
   center: { textAlign: 'center' },
   movementAmounts: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end' },
