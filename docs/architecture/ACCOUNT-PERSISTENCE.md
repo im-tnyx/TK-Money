@@ -1,6 +1,6 @@
 # Account persistence and group-isolated management
 
-Status: C1 synthetic Cash Save/Detail/Recovery/Manage implemented; C1l4 Expo Go functional acceptance owner-reported PASS; C3a Bank design review next. C2 production security deferred as a synthetic development prerequisite, not waived; production and other group writes remain blocked. [C1i scope](https://github.com/im-tnyx/TK-Money/pull/31#issuecomment-7505808882). [Finance domain](FINANCE-DOMAIN.md) remains authoritative for approved money and ledger invariants. Refs [#9](https://github.com/im-tnyx/TK-Money/issues/9), [#8](https://github.com/im-tnyx/TK-Money/issues/8), [#10](https://github.com/im-tnyx/TK-Money/issues/10), [Draft PR #31](https://github.com/im-tnyx/TK-Money/pull/31).
+Status: C1 synthetic Cash Save/Detail/Recovery/Manage implemented; C1l4 Expo Go functional acceptance owner-reported PASS; all-account Save milestone 1/6 synthetic groups, C3a Bank design review next. C2 production security deferred as a synthetic development prerequisite, not waived; production and other group writes remain blocked. [C1i scope](https://github.com/im-tnyx/TK-Money/pull/31#issuecomment-7505808882). [Finance domain](FINANCE-DOMAIN.md) remains authoritative for approved money and ledger invariants. Refs [#9](https://github.com/im-tnyx/TK-Money/issues/9), [#8](https://github.com/im-tnyx/TK-Money/issues/8), [#10](https://github.com/im-tnyx/TK-Money/issues/10), [Draft PR #31](https://github.com/im-tnyx/TK-Money/pull/31).
 
 ## 1. Goal and scope
 
@@ -92,17 +92,24 @@ Account screen and Manage Accounts share committed repository-backed query state
 | B1 | approved FD-10, SDK-compatible driver, migration and transaction infrastructure | explicit dependency/schema/security scope approval |
 | B2 | Cash typed repository, operation replay and atomic opening | approved Cash admission/date/identity policy; DB rollback and restart evidence |
 | C1 | Cash Save, Account list and Manage Accounts (rename/archive) end-to-end | PR #32 merged/reconciled or coordinated nonoverlap; real device validation |
-| C1l4 | Expo Go Cash end-to-end acceptance (current) | exact Android/iOS synthetic device evidence, no production writes |
+| C1l4 | Expo Go Cash end-to-end acceptance (owner-reported functional PASS) | exact Android/iOS evidence still pending, no production writes |
+| C1l5 | Compact sheet footer parity and CI assertion correction | owner-approved size md; fresh CI and visual comparison pending |
 | C3 | Bank synthetic vertical slice including approved payment-mode handling | separate owner scope, Bank metadata/recovery/migration decisions and isolated tests |
 | C4 | Wallet synthetic vertical slice | separate owner scope and independent tests |
 | C5 | Credit Card synthetic vertical slice | separate approved liability/statement contract |
 | C6 | Loan synthetic vertical slice | separate approved loan/EMI contract |
 | C7 | Investment synthetic vertical slice | separate approved capital/valuation contract |
-| D1 | Integrated synthetic Account Management acceptance | all admitted groups pass applicable device/CI checks |
+| D1 | Integrated synthetic Account Management acceptance | all six built-in groups have working durable Save and pass applicable device/CI checks |
 | C2a–e | Resume reserved production storage/security phase | SR decisions, native encryption/provisioning, migration and recovery acceptance; separate activation approval |
 | D2 | Final integrated review, CI, native acceptance, owner merge | existing integrity blocker, independent exact-head review, separate merge decision |
 
 [Owner Expo Go-first ordering](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7520238278) supersedes the original C2=Bank / C3=Wallet numbering and former requirement to finish C2 before synthetic group development. C2 is reserved for the production storage plan in [Account storage recovery](ACCOUNT-STORAGE-RECOVERY.md#c2-production-storage-foundation--proposed-sequence-2026-12-08-ist). Sequence C1l4 → C3–C7 → D1 → C2a–e → D2; group-specific approval and security gates remain independent. Separate commits per slice; do not use PR expansion to bypass protected checks. #9, #8, #10 remain canonical non-closing references; #28 remains separate. No code/DDL in A9 or this reconciliation.
+
+### All-account Save milestone (owner-approved 2026-12-08 IST)
+
+[Owner-approved all-account Save milestone](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7520688984): current priority is 6/6 built-in account groups with functional offline Save and SQLite persistence in the same Expo Go application, using synthetic data only. C1 Cash is implemented and owner-reported functional PASS; production and complete native acceptance are still pending. C3 Bank, C4 Wallet, C5 Credit Card, C6 Loan, C7 Investment are planned and their Save remains disabled until each group is admitted. For every group require a validated typed command, approved opening balance or initial-state semantics, stable identity and metadata, atomic durable write plus receipt, exact replay/no duplicates, grouped list and exact currency balance/detail, appropriate rename/archive and group-specific management, restart/recovery and focused automated/device tests. Do not mark a form or in-memory Apply as persistence. Reuse common money/ledger, database/transaction and serialized recovery boundaries; group-specific contracts remain isolated. Preserve all existing Cash records/receipts/journal evidence through any separately approved migration. No second database owner, automatic posting, credential storage, real financial data, cloud, live bank links or FX. Custom groups remain display labels rather than additional financial account types. D1 integrated 6/6 synthetic acceptance precedes deferred C2a–e mandatory native production security and D2 final review; no plaintext production fallback. Separate owner approval for each financial, metadata, identity, migration, lifecycle and activation decision.
+
+Immediate next C3a: review the Bank create-command and payment-mode metadata contract, including signed/zero opening, stable mode identity, per-kind limits, ordering/duplicates and explicit replay/recovery/migration boundaries. First approved implementation slice should be pure typed Bank contract and deterministic tests, then separately approved common journal/migration, SQLite repository, UI Save/list/detail/management integration and Expo Go acceptance. Do not implement all groups in a single unreviewed change or infer future special-account semantics.
 
 ## 8. Acceptance fixtures for later implementation
 

@@ -55,7 +55,7 @@ test('Bank-only payment modes render in the existing editor and one controlled m
   assert.equal((picker.match(/<BottomSheet\b/g) ?? []).length, 1);
   assert.match(picker, /modeEditor \? <BankModeEditor \{\.\.\.modeEditor\} \/>/);
   assert.match(picker, /onDismiss=\{onDismissSheet\}/);
-  assert.match(bank, /<Button label="Apply" accessibilityLabel="Apply Payment Mode" variant="filled" size="lg" width="full" disabled=\{!canApply\}/);
+  assert.match(bank, /<Button label="Apply" accessibilityLabel="Apply Payment Mode" variant="filled" size="md" width="full" disabled=\{!canApply\}/);
   assert.match(bank, /maxLength=\{BANK_MODE_NAME_MAX_LENGTH\}/);
   assert.match(bank, /Do not enter card numbers, UPI IDs, PINs or credentials/);
   assert.doesNotMatch(bank, /<Modal\b|AsyncStorage|expo-sqlite|fetch\(/);
