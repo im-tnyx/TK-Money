@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1h2 account detail and per-day history; 98 isolated data + 5 source checks pass; active Cash read-only, real Save blocked. |
+| Status | PR #31 C1h2a one-row Deposit/Withdraw/Total Balance and narrow navigation port repair; 9 navigation + 1 source check pass locally, fresh CI pending. Real Save blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Verify sample Account/Detail visuals and latest CI; resume journal-aware synthetic native Cash root, Add Save/recovery and Manage lifecycle. Production activation remains gated; keep Draft/integrity checks. |
+| Next action | Verify exact-head CI and compact Account Detail visuals; resume journal-aware synthetic native Cash root, Add Save/recovery and Manage lifecycle. Production activation remains gated; keep Draft/integrity checks. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 

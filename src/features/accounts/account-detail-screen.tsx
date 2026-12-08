@@ -12,24 +12,23 @@ export function AccountDetailScreen({ model, message, onRetry, onBack }: ReturnT
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
   const heading = [typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }];
   const amount = [typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }];
-  const balance = [typographyTokens.displayBalance, financialFontStyle('700'), { color: colors.textPrimary }];
+  const balance = [typographyTokens.financialAmount, financialFontStyle('700'), { color: colors.textPrimary }];
   return <ScreenScaffold profile="detail" toolbar={{ title: model?.name ?? 'Account', onBack }}>
     <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
     <Card border="outline">
-      <View style={styles.summary}>
-        <View style={styles.columns}>
-          <View style={styles.column}>
-            <Text style={caption}>Deposit</Text>
-            <Text style={amount}>{model?.deposit ?? '\u2014'}</Text>
-          </View>
-          <View style={styles.column}>
-            <Text style={caption}>Withdraw</Text>
-            <Text style={[amount, { color: colors.destructive }]}>{model?.withdraw ?? '\u2014'}</Text>
-          </View>
+      <View style={[styles.summary, styles.columns]}>
+        <View style={styles.summaryColumn}>
+          <Text style={[caption, styles.center]}>Deposit</Text>
+          <Text style={[amount, styles.center]}>{model?.deposit ?? '\u2014'}</Text>
         </View>
-        <View style={[styles.divider, { backgroundColor: colors.surfaceBorder }]} />
-        <Text style={caption}>Total Balance</Text>
-        <Text style={balance}>{model?.balance ?? '\u2014'}</Text>
+        <View style={styles.summaryColumn}>
+          <Text style={[caption, styles.center]}>Withdraw</Text>
+          <Text style={[amount, styles.center, { color: colors.destructive }]}>{model?.withdraw ?? '\u2014'}</Text>
+        </View>
+        <View style={styles.summaryColumn}>
+          <Text style={[caption, styles.center]}>Total Balance</Text>
+          <Text style={[balance, styles.center]}>{model?.balance ?? '\u2014'}</Text>
+        </View>
       </View>
     </Card>
     <Text accessibilityRole="header" style={heading}>Transaction History</Text>
@@ -68,6 +67,7 @@ const styles = StyleSheet.create({
   rightColumn: { alignItems: 'flex-end' },
   right: { textAlign: 'right' },
   dayHeader: { padding: spacing.lg },
-  divider: { height: StyleSheet.hairlineWidth },
+  summaryColumn: { flex: 1, minWidth: 0, gap: spacing.sm },
+  center: { textAlign: 'center' },
   rowAmount: { flexShrink: 1, textAlign: 'right' },
 });

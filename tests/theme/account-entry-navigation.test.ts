@@ -156,3 +156,27 @@ test('editor Close unlocks if preparation throws before the guard-release render
   assert.throws(() => requestAccountEditorClose(closing, () => { throw new Error('prepare failed'); }));
   assert.equal(closing.current, false);
 });
+
+test('Add and Account Detail share the focus gate while their router ports stay narrow', () => {
+  const entry = createAccountEntryNavigation();
+  const { router, calls } = routerFixture();
+  const details: { pathname: string; params: { accountId: string; source: 'saved' | 'sample' } }[] = [];
+  const detailRouter = { push: (href: { pathname: '/account-detail'; params: { accountId: string; source: 'saved' | 'sample' } }) => { details.push(href); } };
+  const target = { accountId: 'cash-1', source: 'saved' as const };
+  let taps = 0;
+  const tap = () => { taps++; };
+  assert.equal(entry.add(router), true);
+  assert.equal(entry.openDetail(detailRouter, target, tap), false);
+  assert.equal(taps, 0);
+  entry.reset();
+  assert.equal(entry.openDetail(detailRouter, target, tap), true);
+  assert.equal(entry.openDetail(detailRouter, { accountId: 'cash-2', source: 'saved' }, tap), false);
+  assert.equal(entry.add(router), false);
+  assert.equal(entry.backFromManage(router), false);
+  assert.deepEqual(details, [{ pathname: '/account-detail', params: target }]);
+  assert.deepEqual(calls, ['push:/add-account']);
+  assert.equal(taps, 1);
+  entry.reset();
+  assert.throws(() => entry.openDetail({ push: () => { throw new Error('push failed'); } }, target, tap));
+  assert.equal(entry.add(router), true);
+});

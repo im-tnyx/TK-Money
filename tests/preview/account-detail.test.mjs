@@ -40,3 +40,14 @@ test('detail reads saved source only while root ready and cancels stale route re
   assert.match(root, /async function readCashHistory[\s\S]*?snapshot.status !== 'ready' \|\| !database[\s\S]*?readCashAccountHistory\(database, accountId\)/);
   assert.doesNotMatch(hook, /\.create\(|\.manage\(|\.commit\(|expo-sqlite|\/data\//);
 });
+
+test('detail summary renders Deposit, Withdraw and Total Balance as three equal sibling columns in one row', () => {
+  const detail = read('src/features/accounts/account-detail-screen.tsx');
+  const summary = detail.slice(detail.indexOf('<Card border="outline">'), detail.indexOf('</Card>') + '</Card>'.length);
+  assert.match(summary, /<View style=\{\[styles.summary, styles.columns\]\}>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Deposit<\/Text>\s*<Text[^>]*>\{model\?\.deposit[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Withdraw<\/Text>\s*<Text[^>]*>\{model\?\.withdraw[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Total Balance<\/Text>\s*<Text[^>]*>\{model\?\.balance[^}]*\}<\/Text>\s*<\/View>\s*<\/View>\s*<\/Card>$/);
+  assert.match(detail, /columns: \{ flexDirection: 'row', gap: spacing.sm \}/);
+  assert.match(detail, /summaryColumn: \{ flex: 1, minWidth: 0, gap: spacing.sm \}/);
+  assert.match(detail, /const amount = \[typographyTokens.financialAmount, financialFontStyle\('600'\)/);
+  assert.match(detail, /const balance = \[typographyTokens.financialAmount, financialFontStyle\('700'\)/);
+  assert.doesNotMatch(summary, /numberOfLines=|ellipsizeMode=|adjustsFontSizeToFit=|styles.divider/);
+});

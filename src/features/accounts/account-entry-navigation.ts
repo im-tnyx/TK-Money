@@ -4,10 +4,14 @@ import { scheduleAfterSceneLayout } from '../../shared/ui/scene-presentation-pol
 import type { AccountDetailTarget } from './application/account-history';
 
 type AccountEntryRouter = {
-  push: (href: '/add-account' | { pathname: '/account-detail'; params: AccountDetailTarget }) => void;
+  push: (href: '/add-account') => void;
   canGoBack: () => boolean;
   back: () => void;
   replace: (href: '/(tabs)/more') => void;
+};
+
+type AccountDetailRouter = {
+  push: (href: { pathname: '/account-detail'; params: AccountDetailTarget }) => void;
 };
 
 /** One focus-scoped gate per entry screen; Add, Account Detail and Manage Back cannot race. */
@@ -16,7 +20,7 @@ export function createAccountEntryNavigation() {
   return {
     reset: gate.reset,
     add: (router: AccountEntryRouter) => gate.open(() => router.push('/add-account'), () => {}),
-    openDetail: (router: AccountEntryRouter, target: AccountDetailTarget, tap: () => void) => gate.open(() => router.push({ pathname: '/account-detail', params: target }), tap),
+    openDetail: (router: AccountDetailRouter, target: AccountDetailTarget, tap: () => void) => gate.open(() => router.push({ pathname: '/account-detail', params: target }), tap),
     backFromManage: (router: AccountEntryRouter) => gate.open(() => {
       if (router.canGoBack()) router.back();
       else router.replace('/(tabs)/more');
