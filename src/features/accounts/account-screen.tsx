@@ -50,15 +50,8 @@ export function AccountScreen({ onAdd, overview, message, preview, onRefresh, on
             <Text style={[balance, styles.center]}>{summary.netWorth ?? '\u2014'}</Text>
           </View>
         </View>
-        {summary.currency !== '' && summary.netWorth === null && <Text style={[caption, styles.summaryNotice]}>Classification needs review. Signed balances are shown below.</Text>}
+        {summary.currency !== '' && summary.netWorth === null && <Text style={[caption, styles.summaryNotice]}>Classification needs review. Signed total: {summary.total}</Text>}
       </Card>)}
-      <View style={styles.listHeader}>
-        <Text accessibilityRole="header" style={[heading, styles.headerLabel]}>Accounts</Text>
-        <View style={styles.amountSlot}>
-          {summaries.map(summary => <Text key={summary.currency || 'unavailable'} accessibilityLabel={'Total balance: ' + summary.total}
-            style={[amount, styles.right, { color: toneColor(summary.totalTone) }]}>{summary.total}</Text>)}
-        </View>
-      </View>
       {overview?.groups.map(group => <View key={group.id}>
         <View style={styles.listHeader}>
           <Text accessibilityRole="header" style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }, styles.headerLabel]}>{group.label}</Text>

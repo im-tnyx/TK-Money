@@ -3,12 +3,14 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 const read = file => readFileSync(file, 'utf8');
 
-test('Account tab keeps shared scaffold, overall total and one compact Card per account group', () => {
+test('Account tab keeps shared scaffold and starts directly with separate account groups after the summary', () => {
   const screen = read('src/features/accounts/account-screen.tsx');
   assert.match(screen, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Account', rightAction: accountAddAction\(onAdd\) \}\}/);
-  assert.match(screen, /<ScrollView[\s\S]*?>Assets<[\s\S]*?>Liabilities<[\s\S]*?accessibilityLabel="Net Worth \(Assets minus Liabilities\)"[^>]*>Total<[\s\S]*?>Accounts<[\s\S]*?Total balance: [\s\S]*?overview\?\.groups\.map[\s\S]*?group\.totals\.map[\s\S]*?group\.rows\.map/);
-  const list = screen.slice(screen.indexOf('<View style={styles.listHeader}>'), screen.indexOf('{(!overview ||'));
-  assert.match(list, /^<View style=\{styles.listHeader\}>[\s\S]*?Total balance: [\s\S]*?<\/View>\s*<\/View>\s*\{overview\?\.groups\.map\(group => <View key=\{group.id\}>/);
+  assert.match(screen, /<ScrollView[\s\S]*?>Assets<[\s\S]*?>Liabilities<[\s\S]*?accessibilityLabel="Net Worth \(Assets minus Liabilities\)"[^>]*>Total<[\s\S]*?overview\?\.groups\.map[\s\S]*?group\.totals\.map[\s\S]*?group\.rows\.map/);
+  const list = screen.slice(screen.indexOf('{overview?.groups.map'), screen.indexOf('{(!overview ||'));
+  assert.match(screen, /<\/Card>\)\}\s*\{overview\?\.groups\.map\(group => <View key=\{group.id\}>/);
+  assert.doesNotMatch(screen, />Accounts<\/Text>|accessibilityLabel=\{'Total balance: /);
+  assert.match(screen, /summary\.currency !== '' && summary\.netWorth === null && <Text[^>]*>Classification needs review\. Signed total: \{summary.total\}<\/Text>/);
   assert.equal((list.match(/<Card\b/g) ?? []).length, 1);
   assert.match(list, /groups\.map\(group => <View key=\{group.id\}>\s*<View style=\{styles.listHeader\}>[\s\S]*?group\.totals\.map[\s\S]*?<\/View>\s*<\/View>\s*<Card border="outline">\s*\{group\.rows\.map[\s\S]*?<\/Card>\s*<\/View>\)\}\s*$/);
   const groupCard = list.slice(list.indexOf('<Card border="outline">'));
@@ -64,7 +66,7 @@ test('credit card columns share header/row geometry and never label a net amount
 
 test('Account summary keeps Assets, Liabilities and Total in one equal-width row', () => {
   const screen = read('src/features/accounts/account-screen.tsx');
-  const summary = screen.slice(screen.indexOf('{summaries.map(summary => <Card'), screen.indexOf('<View style={styles.listHeader}>'));
+  const summary = screen.slice(screen.indexOf('{summaries.map(summary => <Card'), screen.indexOf('{overview?.groups.map'));
   assert.equal((summary.match(/<View style=\{styles.column\}>/g) ?? []).length, 3);
   assert.match(summary, /<View style=\{styles.summaryRow\}>[\s\S]*?>Assets<[\s\S]*?summary.assets[\s\S]*?>Liabilities<[\s\S]*?summary.liabilities[\s\S]*?>Total<[\s\S]*?summary.netWorth[\s\S]*?<\/View>\s*<\/View>/);
   assert.match(screen, /summaryRow: \{ \.\.\.accountListTokens.header,[^}]*flexDirection: 'row'/);
