@@ -4,7 +4,7 @@ import { CASH_CREATE_PAYLOAD_VERSION, prepareCashCreate, type CashCreateCommand,
 import { projectLedgerBalances } from '../../domain/ledger/balance';
 import { planNewAccountOpening } from '../../domain/ledger/opening';
 import { postingPrecision } from '../../domain/money/currency';
-import type { createSqliteDatabase, WriteSession } from '../sqlite/database';
+import type { createSqliteDatabase, ReadSession } from '../sqlite/database';
 import { loadBasicHistory } from './basic-history';
 import { writeCashCreateInSession } from './cash-repository';
 import { prepareCashLifecycle, type CashLifecycleCommand } from '../../domain/accounts/cash/lifecycle-command';
@@ -35,13 +35,13 @@ function capture(input: CashCreateCommand): Snapshot {
     accountId: plan.account.id, opening });
   return Object.freeze({ command, plan, json: JSON.stringify(command) });
 }
-async function requireSchema(session: WriteSession): Promise<void> {
+async function requireSchema(session: ReadSession): Promise<void> {
   requireJournal((await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version === 2);
   requireJournal(await session.first('PRAGMA foreign_key_check', []) === null);
 }
 
 /** Check all supplied history and operation/identity evidence, never just the journal phase. */
-async function verifyEvidence(session: WriteSession, snapshot: Snapshot, phase: 'prepared' | 'committed'): Promise<void> {
+async function verifyEvidence(session: ReadSession, snapshot: Snapshot, phase: 'prepared' | 'committed'): Promise<void> {
   const { plan, command } = snapshot;
   const history = await loadBasicHistory(session);
   projectLedgerBalances(history.accounts, history.events);
@@ -71,7 +71,7 @@ async function verifyEvidence(session: WriteSession, snapshot: Snapshot, phase: 
   requireJournal(entry.id === opening.entryId && entry.accountId === command.accountId && entry.money.currency === command.currency &&
     entry.money.minorUnits === plan.amount.minorUnits);
 }
-async function readSlot(session: WriteSession): Promise<Readonly<{ state: CashJournalState; snapshot?: Snapshot }>> {
+async function readSlot(session: ReadSession): Promise<Readonly<{ state: CashJournalState; snapshot?: Snapshot }>> {
   await requireSchema(session);
   const rows = await session.all<JournalRow>('SELECT * FROM pending_cash_create', []);
   if (rows.length === 0) {
@@ -89,6 +89,10 @@ async function readSlot(session: WriteSession): Promise<Readonly<{ state: CashJo
   await verifyEvidence(session, snapshot, row.phase);
   return { snapshot, state: row.phase === 'prepared' ? Object.freeze({ status: 'prepared', command: snapshot.command }) :
     Object.freeze({ status: 'committed', command: snapshot.command, accountId: snapshot.command.accountId }) };
+}
+/** Trusted migration preflight reuses the exact V2 slot/evidence reader without posting. */
+export async function inspectCashJournalInSession(session: ReadSession): Promise<CashJournalState> {
+  return (await readSlot(session)).state;
 }
 function requireExpected(slot: Awaited<ReturnType<typeof readSlot>>, expected: Snapshot): void {
   requireJournal(slot.snapshot?.json === expected.json);

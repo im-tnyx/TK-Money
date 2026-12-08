@@ -10,7 +10,12 @@ export type SqliteDriver = Readonly<{
 }>;
 export type ReadSession = Pick<SqliteDriver, 'first' | 'all'>;
 export type WriteSession = ReadSession & Pick<SqliteDriver, 'run'>;
-export type SqliteErrorCode = 'initialization' | 'invalid-migrations' | 'unsupported-schema' |
+/** Trusted initialization policy runs read-only callbacks inside the migration transaction. */
+export type SqliteInitializationPolicy = Readonly<{
+  beforeMigrations(session: ReadSession, fromVersion: number): Promise<void>;
+  afterMigrations(session: ReadSession, toVersion: number): Promise<void>;
+}>;
+export type SqliteErrorCode = 'initialization' | 'invalid-migrations' | 'unsupported-schema' | 'migration-pending' |
   'foreign-keys' | 'statement' | 'transaction' | 'rollback' | 'closed-session' | 'unusable';
 
 /** No native SQL, parameters or financial records in infrastructure error messages. */
@@ -36,7 +41,7 @@ async function atomic<T>(driver: SqliteDriver, work: () => Promise<T>): Promise<
   }
 }
 
-async function initialize(driver: SqliteDriver, migrations: readonly Migration[]): Promise<void> {
+async function initialize(driver: SqliteDriver, migrations: readonly Migration[], policy?: SqliteInitializationPolicy): Promise<void> {
   if (migrations.some((migration, index) => migration.version !== index + 1 || !migration.sql.trim())) {
     throw new SqliteFoundationError('invalid-migrations');
   }
@@ -52,11 +57,13 @@ async function initialize(driver: SqliteDriver, migrations: readonly Migration[]
     if (version === 0 && await driver.first("SELECT name FROM sqlite_schema WHERE substr(name,1,7) <> 'sqlite_' LIMIT 1", [])) {
       throw new SqliteFoundationError('unsupported-schema');
     }
+    if (policy) await scoped(driver, ({ first, all }) => policy.beforeMigrations(Object.freeze({ first, all }), version));
     for (const migration of migrations.slice(version)) {
       await driver.exec(migration.sql);
       await driver.exec(`PRAGMA user_version = ${migration.version}`);
     }
     if (await driver.first('PRAGMA foreign_key_check', [])) throw new SqliteFoundationError('foreign-keys');
+    if (policy) await scoped(driver, ({ first, all }) => policy.afterMigrations(Object.freeze({ first, all }), migrations.length));
   });
 }
 
@@ -96,7 +103,7 @@ async function scoped<T>(driver: SqliteDriver, work: (session: WriteSession) => 
  * Only trusted repository SQL is accepted; callbacks must not re-enter this manager.
  * Native opening, privacy policy and adapter wiring are separate activation gates.
  */
-export function createSqliteDatabase(open: () => Promise<SqliteDriver>, migrations = INITIAL_MIGRATIONS) {
+export function createSqliteDatabase(open: () => Promise<SqliteDriver>, migrations = INITIAL_MIGRATIONS, initializationPolicy?: SqliteInitializationPolicy) {
   const plan = migrations.map(({ version, sql }) => ({ version, sql }));
   let connection: SqliteDriver | undefined;
   let unusable = false;
@@ -118,7 +125,7 @@ export function createSqliteDatabase(open: () => Promise<SqliteDriver>, migratio
     try { driver = await open(); }
     catch { throw new SqliteFoundationError('initialization'); }
     try {
-      await initialize(driver, plan);
+      await initialize(driver, plan, initializationPolicy);
       connection = driver;
       return driver;
     } catch (error) {
