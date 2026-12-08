@@ -10,7 +10,7 @@ import { accountAddAction } from './account-entry-navigation';
 import type { AccountAmount, BalanceTone } from './account-overview';
 import type { useAccountTab } from './use-account-tab';
 
-export function AccountScreen({ onAdd, overview, message, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, refreshPaddingTop, recovery, onEnableSynthetic, onTogglePreview, onOpenAccount }: ReturnType<typeof useAccountTab>) {
+export function AccountScreen({ onAdd, overview, message, footerNotice, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, refreshPaddingTop, recovery, onEnableSynthetic, onTogglePreview, onOpenAccount }: ReturnType<typeof useAccountTab>) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
@@ -38,7 +38,7 @@ export function AccountScreen({ onAdd, overview, message, preview, onRefresh, re
       refreshControl={onPullRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onPullRefresh}
         tintColor={colors.accent} colors={[colors.accent]} /> : undefined}>
       <Animated.View style={[styles.content, { paddingTop: refreshPaddingTop }]}>
-        <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
+        {message !== null && <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>}
         {summaries.map(summary => <Card key={summary.currency || 'unavailable'} border="outline">
           <View style={styles.summaryRow}>
             <View style={styles.column}>
@@ -100,6 +100,7 @@ export function AccountScreen({ onAdd, overview, message, preview, onRefresh, re
         </Card>}
         {onEnableSynthetic && <Button label="Use synthetic Cash storage" variant="outline" onPress={onEnableSynthetic} />}
         {onTogglePreview && <Button label={preview ? 'Hide sample accounts' : 'Preview sample accounts'} variant="outline" onPress={onTogglePreview} />}
+        {footerNotice !== null && <Text style={caption}>{footerNotice}</Text>}
       </Animated.View>
     </ScrollView>
   </ScreenScaffold>;

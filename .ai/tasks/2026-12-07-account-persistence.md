@@ -2,13 +2,13 @@
 
 | Field | Value |
 | --- | --- |
-| Status | C1l3 smooth Account refresh motion; baseline `195b636` 1279/1279 PASS. Candidate CI and native motion/gesture/lifecycle acceptance pending. Integrity FAIL; merge HOLD. |
+| Status | C1l3 clean Account header; baseline `2427582` 1280/1280 PASS. Candidate CI and native visual/gesture/lifecycle acceptance pending. Integrity FAIL; merge HOLD. |
 | Objective | Working offline Add Account, Account list and Manage Accounts, one group-specific vertical slice at a time |
 | Implementation owner | ChatGPT, GitHub-connected session; same PR #31 implementation owner for A9/B1a/B1b |
 | Coordinating owner | Repository owner |
 | Approval evidence | [Owner Go and group-isolation scope](https://github.com/im-tnyx/TK-Money/pull/31#issuecomment-7490445552) |
 | Branch / base SHA | feat/finance-domain-foundation / b9a1f93084ae2d4ccf72f4b10e6c78650a2e35a3 (initial base 0d8052f5e7d133af1ffa0c32f56a2cefd9e9d7ab) |
-| Last implementation commit | Baseline `195b63681d15180d59fcd31cf34145c2efaccbdb`; C1l3 smooth refresh motion candidate head to be recorded on #9 after publication. |
+| Last implementation commit | Baseline `2427582f1e6c5fb6218cc42e0eb92b06bbd6421b`; C1l3 clean Account header candidate head to be recorded on #9 after publication. |
 | PR | [Draft PR #31](https://github.com/im-tnyx/TK-Money/pull/31) |
 | Tracking Issue / Project item | [#8 SQLite](https://github.com/im-tnyx/TK-Money/issues/8), [#10 Accounts](https://github.com/im-tnyx/TK-Money/issues/10), [#9 Domain](https://github.com/im-tnyx/TK-Money/issues/9), [Project #3](https://github.com/users/im-tnyx/projects/3); exact item URLs unavailable |
 | Project status / metadata | #9 last recorded Blocked after PR #32 merge, P0 / Transactions / Task / Sprint 1; #8 and #10 last recorded Backlog, current status unverified; #8 P0/Foundation/Feature and #10 P1/Accounts/Feature per issue metadata |
@@ -355,3 +355,7 @@ Baseline `25e4a88` [mobile CI](https://github.com/im-tnyx/TK-Money/actions/runs/
 ## C1l3 smooth Account refresh motion (2026-12-08 IST)
 
 [Owner scope](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7511162728). Avoid a visual jolt when the admitted pull emits its preference-controlled single haptic. Replace conditional 56dp padding with a stable content wrapper and local Animated.Value layout padding; ease to the existing target over 180ms and ease back from the current animated value on settlement. Stop prior animation on target change or unmount; honor system Reduce Motion by setting the requested endpoint without animation. Keep the healthy status text stable during read refresh so line wrapping does not move cards. Native RefreshControl remains the sole gesture/indicator owner; haptics and presentation transition are independent, no artificial DB delay, no spring or new dependency, no change to shared scaffold, native haptic provider, finance, storage, ledger, recovery, or preview. Native overlap/motion and haptic on/off must still be verified physically; animated layout behavior is not proven by static tests. Baseline `195b636` [1279/1279 locked CI PASS](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7511162728); new source regression and fresh candidate CI pending. Draft, P1-01 integrity/P1-03 native acceptance and independent review pending, production blocked, Project #3 PENDING_SYNC. No merge/bypass. GitHub-only implementation; local checkout and physical device execution unavailable.
+
+## C1l3 clean Account header (2026-12-08 IST)
+
+[Owner scope](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7511261851). Owner reports refresh motion looks OK and requests removing the routine text above cards for clearer testing. Verified ready/empty/refreshing lists have no routine top status text; summary starts immediately below the toolbar using existing padding, with no placeholder. Keep synthetic warning visibly below the list, and include it in top notices when initialization, loading, read error, recovery or other required status is present; sample and unverifiable totals remain explicitly labeled. No other screen, recovery admission, animation, haptic, financial, storage, dependency or preview changes. Baseline `2427582` [1280/1280 locked tests PASS](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7511261851). New source regression and candidate CI/device retest pending; qualitative owner motion observation is not full native acceptance. Draft; production blocked, integrity/native/independent review pending, Project #3 PENDING_SYNC. No merge/bypass; connector-only implementation without local checkout/device execution.

@@ -117,8 +117,22 @@ test('refresh clearance transitions smoothly without haptic-driven motion or cha
   assert.match(motion, /Animated.timing\(paddingTop, \{\s*toValue: target,\s*duration: 180,\s*easing: Easing.out\(Easing.cubic\),\s*useNativeDriver: false,[^\n]*\s*isInteraction: false/);
   assert.match(motion, /motion.start\(\);\s*return \(\) => motion.stop\(\);\s*\}, \[paddingTop, refreshing, reduceMotion\]\)/);
   assert.doesNotMatch(motion, /spring\(|tap\(|setTimeout\(|delay:|setValue\(spacing.sm\)/);
-  assert.match(hook, /message = current.read.status === 'error' \? 'Balances are unavailable. Retry refresh.' : 'Cash only. Other account groups are not connected.'/);
+  assert.match(hook, /if \(current.read.status === 'error'\) message = 'Balances are unavailable. Retry refresh.';\s*else if \(pending\) message = 'Cash save recovery is required before new writes.';\s*else if \(current.read.status === 'ready' \|\| current.read.status === 'empty' \|\| current.read.status === 'refreshing'\) message = null;/);
   assert.doesNotMatch(hook, /Refreshing\. Showing last verified Cash balances/);
   assert.equal((screen.match(/<Animated.View style=\{\[styles.content,/g) ?? []).length, 1);
   assert.match(screen, /<Animated.View style=\{\[styles.content,[\s\S]*?summaries.map[\s\S]*?overview\?\.groups.map[\s\S]*?<\/Animated.View>\s*<\/ScrollView>/);
+});
+
+test('healthy Account begins with the summary and retains the synthetic warning below its list', () => {
+  const hook = read('src/features/accounts/use-account-tab.ts');
+  const screen = read('src/features/accounts/account-screen.tsx');
+  assert.doesNotMatch(hook, /Cash only\. Other account groups are not connected\./);
+  assert.match(hook, /const syntheticWarning = synthetic \? 'Synthetic test storage only\. Do not enter real financial data\.' : null;/);
+  assert.match(hook, /if \(syntheticWarning && message !== null\) message = syntheticWarning \+ ' ' \+ message;\s*const footerNotice = message === null \? syntheticWarning : null;/);
+  assert.match(screen, /\{message !== null && <Text accessibilityLiveRegion="polite" style=\{caption\}>\{message\}<\/Text>\}\s*\{summaries.map/);
+  assert.match(screen, /overview\?\.groups.map[\s\S]*?\{footerNotice !== null && <Text style=\{caption\}>\{footerNotice\}<\/Text>\}\s*<\/Animated.View>/);
+  assert.match(hook, /message = 'Sample accounts only\. These are not saved financial records\.'/);
+  assert.match(hook, /catch \{ overview = null; message = 'Account totals could not be verified\.'; \}/);
+  assert.match(hook, /message = 'Loading accounts\.\.\.'/);
+  assert.match(screen, /<Button label="Check recovery"/);
 });

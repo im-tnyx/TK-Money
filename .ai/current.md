@@ -1,5 +1,9 @@
 # Current task
 
+## C1l3 clean Account header (2026-12-08 IST)
+
+[Owner scope](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7511261851). Owner reports refresh motion looks OK and requests removing the routine text above cards for clearer testing. Verified ready/empty/refreshing lists have no routine top status text; summary starts immediately below the toolbar using existing padding, with no placeholder. Keep synthetic warning visibly below the list, and include it in top notices when initialization, loading, read error, recovery or other required status is present; sample and unverifiable totals remain explicitly labeled. No other screen, recovery admission, animation, haptic, financial, storage, dependency or preview changes. Baseline `2427582` [1280/1280 locked tests PASS](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7511261851). New source regression and candidate CI/device retest pending; qualitative owner motion observation is not full native acceptance. Draft; production blocked, integrity/native/independent review pending, Project #3 PENDING_SYNC. No merge/bypass; connector-only implementation without local checkout/device execution.
+
 ## C1l3 smooth Account refresh motion (2026-12-08 IST)
 
 [Owner scope](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7511162728). Avoid a visual jolt when the admitted pull emits its preference-controlled single haptic. Replace conditional 56dp padding with a stable content wrapper and local Animated.Value layout padding; ease to the existing target over 180ms and ease back from the current animated value on settlement. Stop prior animation on target change or unmount; honor system Reduce Motion by setting the requested endpoint without animation. Keep the healthy status text stable during read refresh so line wrapping does not move cards. Native RefreshControl remains the sole gesture/indicator owner; haptics and presentation transition are independent, no artificial DB delay, no spring or new dependency, no change to shared scaffold, native haptic provider, finance, storage, ledger, recovery, or preview. Native overlap/motion and haptic on/off must still be verified physically; animated layout behavior is not proven by static tests. Baseline `195b636` [1279/1279 locked CI PASS](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7511162728); new source regression and fresh candidate CI pending. Draft, P1-01 integrity/P1-03 native acceptance and independent review pending, production blocked, Project #3 PENDING_SYNC. No merge/bypass. GitHub-only implementation; local checkout and physical device execution unavailable.
@@ -34,9 +38,9 @@ Owner supplied an iPhone Expo Go screenshot at baseline `c3e56dd3b3242708d56334e
 
 | Field | Value |
 | --- | --- |
-| Status | C1l3 smooth Account refresh motion. Baseline `195b636` 1279/1279 PASS; candidate CI and native motion/haptic retest pending; integrity/review gates remain, production blocked. |
+| Status | C1l3 clean Account header. Baseline `2427582` 1280/1280 PASS; owner reports refresh looks OK. Candidate CI/visual retest pending; integrity/native/review gates remain, production blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Verify candidate CI; reload existing bundle, test smooth pull clearance/release, haptics on/off, Reduce Motion, and no indicator overlap on iPhone/Android. Verify renamed/archived persistence after reopen, display settings, remaining Android/iOS matrix and independent review/integrity/production gates. Project #3 PENDING_SYNC. |
+| Next action | Verify candidate CI; reload existing bundle, verify clean summary-first layout and smooth refresh/haptics/clearance with no overlap. Verify renamed/archived persistence after reopen, display settings, remaining Android/iOS matrix and independent review/integrity/production gates. Project #3 PENDING_SYNC. |
 
 ## C1l2 locked data CI integration (2026-12-08 IST)
 

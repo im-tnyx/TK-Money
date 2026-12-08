@@ -54,7 +54,7 @@ export function useAccountTab() {
   const preview = canPreview && showSample;
   const model = current?.read.model;
   let overview: AccountOverview | null = null;
-  let message = 'Account storage is not active. Saved balances are unavailable.';
+  let message: string | null = 'Account storage is not active. Saved balances are unavailable.';
   let onRefresh: (() => void) | undefined;
   let refreshLabel = 'Retry account refresh';
   let onPullRefresh: (() => void) | undefined;
@@ -88,8 +88,10 @@ export function useAccountTab() {
       if (current.read.status === 'error' && !current.busy) onRefresh = () => refreshList(false);
       else if (current.read.status === 'ready' || current.read.status === 'empty' || current.read.status === 'refreshing') onPullRefresh = () => refreshList(true);
     }
-    // Keep healthy text and its line count stable during a verified-list refresh.
-    message = current.read.status === 'error' ? 'Balances are unavailable. Retry refresh.' : 'Cash only. Other account groups are not connected.';
+    // A verified list needs no routine banner, including during a pull refresh.
+    if (current.read.status === 'error') message = 'Balances are unavailable. Retry refresh.';
+    else if (pending) message = 'Cash save recovery is required before new writes.';
+    else if (current.read.status === 'ready' || current.read.status === 'empty' || current.read.status === 'refreshing') message = null;
   }
   try {
     const rows = model && current?.read.status !== 'error' ? model.active : null;
@@ -109,10 +111,12 @@ export function useAccountTab() {
     onCancel: pending.status === 'prepared' ? () => { void recoverCash('cancel', pending); } : undefined,
     onAcknowledge: pending.status === 'committed' ? () => { void recoverCash('acknowledge', pending); } : undefined,
   } : undefined;
-  if (synthetic) message = 'Synthetic test storage only. Do not enter real financial data. ' + message;
+  const syntheticWarning = synthetic ? 'Synthetic test storage only. Do not enter real financial data.' : null;
+  if (syntheticWarning && message !== null) message = syntheticWarning + ' ' + message;
+  const footerNotice = message === null ? syntheticWarning : null;
   const refreshing = !!onPullRefresh && pullingList === list;
   const refreshPaddingTop = useRefreshContentPadding(refreshing);
-  return { onAdd, overview, message, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, refreshPaddingTop, recovery, onEnableSynthetic: snapshot.status === 'blocked' ? enableSynthetic : undefined, onOpenAccount: (accountId: string) => {
+  return { onAdd, overview, message, footerNotice, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, refreshPaddingTop, recovery, onEnableSynthetic: snapshot.status === 'blocked' ? enableSynthetic : undefined, onOpenAccount: (accountId: string) => {
     if (overview?.groups.some(group => group.rows.some(row => row.id === accountId))) onOpenAccount({ accountId, source: preview ? 'sample' : 'saved' });
   }, onTogglePreview: canPreview ? () => setShowSample(value => !value) : undefined };
 }
