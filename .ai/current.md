@@ -1,10 +1,14 @@
 # Current task
 
+## C1l3 iOS display correction (2026-12-08 IST)
+
+Owner supplied an iPhone Expo Go screenshot at baseline `c3e56dd3b3242708d56334ed20a3b759635e2e5f`: synthetic Cash storage initializes to ready/empty, three summary cells show redundant `INR ₹0.00`. Owner requests no repeated ISO code when a currency symbol is already displayed. Restrict the change to shared exact account amount presentation and focused regression tests. Front/end symbol positions omit duplicate ISO code for all four supported posting currencies; existing ISO-only identity remains when symbol is hidden, preserving disambiguation. No financial arithmetic, currency preferences, storage, ledger, native recovery, preview infrastructure or protected workflow changes. [Baseline locked CI](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7508094288) 1269/1269 PASS; exact candidate CI and device retest pending. Owner reports manually starting Expo tunnel; do not restart or mix managed and manual Metro while working. Owner-provided screenshot establishes iOS ready/empty synthetic UI observation only, not Save/recovery or full native acceptance. Keep Draft, production blocked, P1-01 integrity and P1-03 native acceptance open; independent review pending, #8/#9/#10 open, Project #3 PENDING_SYNC. Connector-only commit; local checkout and execution unavailable. No merge, bypass or issue closure.
+
 | Field | Value |
 | --- | --- |
-| Status | PR #31 C1l2 data CI integration authorized: prior exact head `f71172c` 1133/1133 executable tests PASS, required integrity FAIL. `test:data` wired into mobile validate job; fresh locked suite and native acceptance pending. Production writes blocked. |
+| Status | C1l3 iOS synthetic ready/empty screen observed; duplicate currency code display correction. Baseline `c3e56dd` 1269/1269 tests PASS, integrity FAIL. Fresh candidate CI, device Save/recovery and independent review pending; production writes blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Verify new exact-head mobile `Test data persistence` step and all locked test results; investigate failures without weakening tests. Then complete synthetic Android/iOS checklist; independent review and owner-controlled integrity resolution remain required. Production SR decisions gated; Project #3 PENDING_SYNC. |
+| Next action | Verify fresh candidate locked tests, pull clean branch and reload current Expo Go development bundle; verify symbol-only amounts then complete synthetic Android/iOS checklist. Independent review, integrity resolution and production SR gates remain required; Project #3 PENDING_SYNC. |
 
 ## C1l2 locked data CI integration (2026-12-08 IST)
 

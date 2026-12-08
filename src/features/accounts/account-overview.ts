@@ -34,7 +34,10 @@ export function formatExactAccountAmount(value: Money, display: Readonly<{ group
   const grouped = display.grouping === 'none' ? whole : new Intl.NumberFormat(display.grouping === 'indian' ? 'en-IN' : 'en-US', { maximumFractionDigits: 0 }).format(Number(whole));
   const magnitude = grouped + fraction;
   const amount = display.position === 'front' ? display.symbol + magnitude : display.position === 'end' ? magnitude + ' ' + display.symbol : magnitude;
-  return money.currency + ' ' + (money.minorUnits < 0 ? '-' : '') + amount;
+  // The supported catalog has distinct symbols. Avoid a duplicate ISO prefix
+  // when the symbol is visible; retain identity when the symbol is hidden.
+  const identity = display.position === 'none' || !display.symbol ? money.currency + ' ' : '';
+  return identity + (money.minorUnits < 0 ? '-' : '') + amount;
 }
 
 /** Read projection only. Callers supply already-valued rows, not raw special-account metadata.

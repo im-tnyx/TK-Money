@@ -40,9 +40,19 @@ test('invalid duplicate, currency mismatch, and gross overflow reject', () => {
 });
 test('exact formatter preserves maximum safe minor units and selected grouping/position', () => {
   const value = createMoney('INR', Number.MAX_SAFE_INTEGER);
-  assert.equal(formatExactAccountAmount(value, { grouping: 'none', position: 'front', symbol: 'Rs' }), 'INR Rs90071992547409.91');
-  assert.equal(formatExactAccountAmount(createMoney('USD', -123456789), { grouping: 'international', position: 'end', symbol: '$' }), 'USD -1,234,567.89 $');
+  assert.equal(formatExactAccountAmount(value, { grouping: 'none', position: 'front', symbol: 'Rs' }), 'Rs90071992547409.91');
+  assert.equal(formatExactAccountAmount(createMoney('USD', -123456789), { grouping: 'international', position: 'end', symbol: '$' }), '-1,234,567.89 $');
   assert.equal(format(createMoney('INR', 123456789)), 'INR 12,34,567.89');
+});
+
+test('visible currency symbols never repeat their ISO code; hidden symbols retain identity', () => {
+  for (const [currency, symbol] of [['INR', '₹'], ['USD', '$'], ['EUR', '€'], ['GBP', '£']] as const) {
+    const grouping = 'international' as const;
+    assert.equal(formatExactAccountAmount(createMoney(currency, 0), { grouping, position: 'front', symbol }), symbol + '0.00');
+    assert.equal(formatExactAccountAmount(createMoney(currency, -1234), { grouping, position: 'front', symbol }), '-' + symbol + '12.34');
+    assert.equal(formatExactAccountAmount(createMoney(currency, 1234), { grouping, position: 'end', symbol }), '12.34 ' + symbol);
+    assert.equal(formatExactAccountAmount(createMoney(currency, 1234), { grouping, position: 'none', symbol }), currency + ' 12.34');
+  }
 });
 
 test('list tones come from numeric signed money, not formatted text', () => {
