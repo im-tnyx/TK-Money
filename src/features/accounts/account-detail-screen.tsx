@@ -1,21 +1,37 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
-import { radius, spacing, transactionHistoryTokens, typographyTokens } from '../../shared/theme/tokens';
+import { accountFormTokens, radius, settingsRow, spacing, transactionHistoryTokens, typographyTokens } from '../../shared/theme/tokens';
 import { Button } from '../../shared/ui/button';
+import { BottomSheet } from '../../shared/ui/bottom-sheet';
+import { BankModeEditor, BankModeFooter, BankPaymentModeAddButton } from './bank-payment-modes';
 import { Card } from '../../shared/ui/card';
 import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
 import { SelectionRow } from '../../shared/ui/selection-row';
 import type { useAccountDetail } from './use-account-detail';
 
-export function AccountDetailScreen({ model, paymentModes, message, onRetry, onBack }: ReturnType<typeof useAccountDetail>) {
+export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddPaymentMode, modeEditor, reduceMotion, onOpenPaymentModes, onAddPaymentMode, onDismissPaymentSheet, message, onRetry, onBack }: ReturnType<typeof useAccountDetail>) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
   const heading = [typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }];
   const amount = [typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }];
   const balance = [typographyTokens.financialAmount, financialFontStyle('700'), { color: colors.textPrimary }];
-  return <ScreenScaffold profile="detail" toolbar={{ title: model?.name ?? 'Account', onBack }}>
+  return <ScreenScaffold profile="detail" toolbar={{ title: model?.name ?? 'Account', onBack }}
+    overlay={paymentModes !== null && <BottomSheet visible={paymentSheet !== null} contentMounted={paymentSheet !== null}
+      title={modeEditor ? 'Add Payment Mode' : 'Linked Payment Modes'} backdropLabel="Close payment modes"
+      dismissLabel={modeEditor ? 'Cancel' : 'Done'} dismissAccessibilityLabel="Dismiss payment modes"
+      onDismiss={onDismissPaymentSheet} reduceMotion={reduceMotion} keyboardAvoiding={modeEditor !== null}
+      headerGap="compact" actionPresentation="center" footerSpacing={modeEditor ? 'roomy' : 'standard'}
+      footer={modeEditor ? <BankModeFooter canApply={modeEditor.canApply} onApply={modeEditor.onApply} /> : undefined}>
+      {modeEditor ? <>
+        <BankModeEditor {...modeEditor} />
+        <Text style={caption}>Adding payment modes to a saved bank account is not available yet.</Text>
+      </> : <>
+        {paymentModes.length === 0 && <SelectionRow label="No linked payment modes" showChevron={false} />}
+        {paymentModes.map(mode => <SelectionRow key={mode.id} label={mode.name} subtitle={mode.label} showChevron={false} />)}
+      </>}
+    </BottomSheet>}>
     <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
     <Card border="outline">
       <View style={[styles.summary, styles.columns]}>
@@ -33,13 +49,13 @@ export function AccountDetailScreen({ model, paymentModes, message, onRetry, onB
         </View>
       </View>
     </Card>
-    {paymentModes !== null && <>
-      <Text accessibilityRole="header" style={heading}>Linked Payment Modes</Text>
-      <Card border="outline">
-        {paymentModes.length === 0 && <SelectionRow label="No linked payment modes" showChevron={false} />}
-        {paymentModes.map(mode => <SelectionRow key={mode.id} label={mode.name} subtitle={mode.label} showChevron={false} />)}
-      </Card>
-    </>}
+    {paymentModes !== null && <View style={styles.paymentHeader}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Linked Payment Modes"
+        accessibilityState={{ expanded: paymentSheet === 'list' }} onPress={onOpenPaymentModes} style={styles.paymentHeading}>
+        <Text style={heading}>Linked Payment Modes</Text>
+      </Pressable>
+      <BankPaymentModeAddButton canAdd={canAddPaymentMode} onAdd={onAddPaymentMode} />
+    </View>}
     <Text accessibilityRole="header" style={heading}>Transaction History</Text>
     {model?.days.map(day => <Card key={day.date} border="outline">
       <View style={[styles.columns, styles.dayHeader, { borderBottomColor: dividerColor }]}>
@@ -70,6 +86,8 @@ export function AccountDetailScreen({ model, paymentModes, message, onRetry, onB
 }
 
 const styles = StyleSheet.create({
+  paymentHeader: { flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
+  paymentHeading: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, justifyContent: 'center' },
   summary: { padding: spacing.lg, gap: spacing.sm },
   columns: { flexDirection: 'row', gap: spacing.sm },
   dateGroup: { flex: 2, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: transactionHistoryTokens.header.gap },

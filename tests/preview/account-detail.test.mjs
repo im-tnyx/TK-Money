@@ -111,3 +111,19 @@ test('Bank detail reads persisted ordered payment mode metadata, never credentia
   assert.match(detail, /paymentModes.map\(mode => <SelectionRow key=\{mode.id\} label=\{mode.name\} subtitle=\{mode.label\} showChevron=\{false\}/);
   assert.doesNotMatch(detail, /onEditMode|onRemoveMode|cardNumber|pinCode/);
 });
+
+test('saved Bank detail replaces the inline mode card with a shared add action and controlled sheet', () => {
+  const detail = read('src/features/accounts/account-detail-screen.tsx');
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const hook = read('src/features/accounts/use-account-detail.ts');
+  const content = detail.slice(detail.indexOf('accessibilityLiveRegion="polite"'), detail.indexOf('>Transaction History<'));
+  assert.match(content, /onPress=\{onOpenPaymentModes\}[\s\S]*?>Linked Payment Modes<[\s\S]*?<BankPaymentModeAddButton canAdd=\{canAddPaymentMode\} onAdd=\{onAddPaymentMode\}/);
+  assert.doesNotMatch(content, /paymentModes\.map|No linked payment modes/);
+  assert.match(detail, /overlay=\{paymentModes !== null && <BottomSheet[\s\S]*?<BankModeEditor \{\.\.\.modeEditor\} \/>[\s\S]*?paymentModes.map/);
+  assert.match(bank, /export function BankPaymentModeAddButton[\s\S]*?label="Add"[\s\S]*?variant="outline" size="xs" width=\{accountFormTokens.paymentMode.addButtonWidth\}/);
+  assert.match(bank, /<BankPaymentModeAddButton canAdd=\{canAdd\} onAdd=\{onAdd\}/);
+  assert.match(hook, /requestedSheet\?\.accountId === accountId && requestedSheet\?\.retry === retry && requestedSheet\?\.revision === revision/);
+  assert.match(hook, /return \(\) => \{ setRequestedSheet\(null\); Keyboard.dismiss\(\); \}/);
+  assert.match(hook, /canApply: false/);
+  assert.match(detail, /Adding payment modes to a saved bank account is not available yet/);
+});

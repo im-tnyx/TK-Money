@@ -38,12 +38,16 @@ export function BankPaymentModeMenu({ name, anchor, disabled, onDismiss, onEdit,
     ]} />;
 }
 
+export function BankPaymentModeAddButton({ canAdd, onAdd }: Pick<ModeListProps, 'canAdd' | 'onAdd'>) {
+  return <Button label="Add" icon={({ color, size }) => <MaterialSymbol name="add" size={size} color={color} />} accessibilityLabel="Add Payment Mode" variant="outline" size="xs" width={accountFormTokens.paymentMode.addButtonWidth} disabled={!canAdd} onPress={onAdd} />;
+}
+
 export function BankPaymentModes({ canAdd, limitReached, disabled, onAdd, rows }: ModeListProps) {
   const { colors, fontStyle } = useAppTheme();
   return <View style={styles.section}>
     <View style={styles.header}>
       <Text accessibilityRole="header" style={[styles.headerLabel, typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }]}>Linked Payment Modes</Text>
-      <Button label="Add" icon={({ color, size }) => <MaterialSymbol name="add" size={size} color={color} />} accessibilityLabel="Add Payment Mode" variant="outline" size="xs" width={accountFormTokens.paymentMode.addButtonWidth} disabled={!canAdd} onPress={onAdd} />
+      <BankPaymentModeAddButton canAdd={canAdd} onAdd={onAdd} />
     </View>
     {limitReached && <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>Payment mode limit reached.</Text>}
     {rows.length === 0 ? <View style={styles.empty}>
