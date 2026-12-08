@@ -9,8 +9,8 @@ import type { AccountDetailTarget, AccountHistory, AccountMovement } from './app
 
 export type AccountDetailModel = Readonly<{
   name: string; currency: Money['currency']; deposit: string; withdraw: string; balance: string;
-  days: readonly Readonly<{ date: string; deposit: string; withdraw: string;
-    rows: readonly Readonly<{ id: string; label: string; amount: string; direction: 'deposit' | 'withdraw' }>[] }>[];
+  days: readonly Readonly<{ date: string; dayOfMonth: string; weekday: string; monthYear: string; deposit: string; withdraw: string;
+    rows: readonly Readonly<{ id: string; label: string; amount: string; runningBalance: string; direction: 'deposit' | 'withdraw' }>[] }>[];
 }>;
 type Formatter = (money: Money) => string;
 
@@ -58,12 +58,22 @@ export function buildAccountDetail(expectedId: string, input: AccountHistory, fo
     const day = byDate.get(movement.effectiveDate) ?? [];
     day.push(movement); byDate.set(movement.effectiveDate, day);
   }
+  // Walk backward through the same deterministic display order. Each row shows
+  // the balance immediately after that movement, including all earlier dates.
+  let running = balance;
   const days = [...byDate.entries()].sort(([a], [b]) => compareDescending(a, b)).map(([date, rows]) => {
     const day = totals(account.currency, rows);
     rows.sort((a, b) => compareDescending(a.recordedAt, b.recordedAt) || compareDescending(a.id, b.id));
-    return { date, deposit: format(day.deposit), withdraw: format(day.withdraw), rows: rows.map(row => ({
-      id: row.id, label: labelFor(row), amount: format(row.money), direction: row.money.minorUnits > 0 ? 'deposit' as const : 'withdraw' as const,
-    })) };
+    const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(date + 'T00:00:00.000Z').getUTCDay()];
+    return { date, dayOfMonth: String(Number(date.slice(8, 10))), weekday, monthYear: date.slice(5, 7) + '/' + date.slice(0, 4),
+      deposit: format(day.deposit), withdraw: format(day.withdraw), rows: rows.map(row => {
+        const runningBalance = format(running);
+        running = subtractMoney(running, row.money);
+        return { id: row.id, label: labelFor(row), amount: format(row.money), runningBalance,
+          direction: row.money.minorUnits > 0 ? 'deposit' as const : 'withdraw' as const };
+      }) };
+
   });
+  if (running.minorUnits !== 0) throw new Error('Account history does not reconcile');
   return { name: account.name, currency: account.currency, deposit: format(total.deposit), withdraw: format(total.withdraw), balance: format(balance), days };
 }

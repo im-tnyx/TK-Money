@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { spacing, typographyTokens } from '../../shared/theme/tokens';
+import { radius, spacing, typographyTokens } from '../../shared/theme/tokens';
 import { Button } from '../../shared/ui/button';
 import { Card } from '../../shared/ui/card';
 import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
@@ -19,7 +19,7 @@ export function AccountDetailScreen({ model, message, onRetry, onBack }: ReturnT
       <View style={[styles.summary, styles.columns]}>
         <View style={styles.summaryColumn}>
           <Text style={[caption, styles.center]}>Deposit</Text>
-          <Text style={[amount, styles.center]}>{model?.deposit ?? '\u2014'}</Text>
+          <Text style={[amount, styles.center, { color: colors.transactionDeposit }]}>{model?.deposit ?? '\u2014'}</Text>
         </View>
         <View style={styles.summaryColumn}>
           <Text style={[caption, styles.center]}>Withdraw</Text>
@@ -34,21 +34,21 @@ export function AccountDetailScreen({ model, message, onRetry, onBack }: ReturnT
     <Text accessibilityRole="header" style={heading}>Transaction History</Text>
     {model?.days.map(day => <Card key={day.date} border="outline">
       <View style={[styles.columns, styles.dayHeader]}>
-        <View style={styles.column}>
-          <Text style={caption}>Date</Text>
-          <Text accessibilityRole="header" style={heading}>{day.date}</Text>
+        <View accessible accessibilityRole="header" accessibilityLabel={day.date} style={styles.dateGroup}>
+          <Text style={[typographyTokens.sheetTitle, fontStyle('600'), { color: colors.textPrimary }]}>{day.dayOfMonth}</Text>
+          <View style={[styles.weekday, { backgroundColor: colors.surfaceBorder }]}>
+            <Text style={[typographyTokens.caption, fontStyle('600'), { color: colors.textPrimary }]}>{day.weekday}</Text>
+          </View>
+          <Text style={caption}>{day.monthYear}</Text>
         </View>
-        <View style={[styles.column, styles.rightColumn]}>
-          <Text style={caption}>Deposit</Text>
-          <Text style={[amount, styles.right]}>{day.deposit}</Text>
-        </View>
-        <View style={[styles.column, styles.rightColumn]}>
-          <Text style={caption}>Withdraw</Text>
-          <Text style={[amount, styles.right, { color: colors.destructive }]}>{day.withdraw}</Text>
-        </View>
+        <Text accessibilityLabel={'Deposit: ' + day.deposit} style={[amount, styles.dayAmount, { color: colors.transactionDeposit }]}>{day.deposit}</Text>
+        <Text accessibilityLabel={'Withdraw: ' + day.withdraw} style={[amount, styles.dayAmount, { color: colors.destructive }]}>{day.withdraw}</Text>
       </View>
-      {day.rows.map(row => <SelectionRow key={row.id} label={row.label} separator showChevron={false}
-        trailing={<Text style={[amount, styles.rowAmount, row.direction === 'withdraw' && { color: colors.destructive }]}>{row.amount}</Text>} />)}
+      {day.rows.map(row => <SelectionRow key={row.id} label={row.label} subtitle={model.name} compact separator showChevron={false}
+        trailing={<View style={styles.movementAmounts}>
+          <Text style={[amount, styles.right, { color: row.direction === 'withdraw' ? colors.destructive : colors.transactionDeposit }]}>{row.amount}</Text>
+          <Text style={[caption, styles.right, financialFontStyle('400')]}>Balance {row.runningBalance}</Text>
+        </View>} />)}
     </Card>)}
     {(!model || model.days.length === 0) && <Card border="outline">
       <View style={styles.summary}>
@@ -63,11 +63,12 @@ export function AccountDetailScreen({ model, message, onRetry, onBack }: ReturnT
 const styles = StyleSheet.create({
   summary: { padding: spacing.lg, gap: spacing.sm },
   columns: { flexDirection: 'row', gap: spacing.sm },
-  column: { flex: 1, gap: spacing.sm },
-  rightColumn: { alignItems: 'flex-end' },
+  dateGroup: { flex: 2, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  weekday: { borderRadius: radius.md, paddingHorizontal: spacing.sm },
+  dayAmount: { flex: 1, minWidth: 0, textAlign: 'right' },
   right: { textAlign: 'right' },
-  dayHeader: { padding: spacing.lg },
+  dayHeader: { padding: spacing.md, alignItems: 'center' },
   summaryColumn: { flex: 1, minWidth: 0, gap: spacing.sm },
   center: { textAlign: 'center' },
-  rowAmount: { flexShrink: 1, textAlign: 'right' },
+  movementAmounts: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end' },
 });

@@ -51,3 +51,17 @@ test('detail summary renders Deposit, Withdraw and Total Balance as three equal 
   assert.match(detail, /const balance = \[typographyTokens.financialAmount, financialFontStyle\('700'\)/);
   assert.doesNotMatch(summary, /numberOfLines=|ellipsizeMode=|adjustsFontSizeToFit=|styles.divider/);
 });
+
+test('daily history has compact date, semantic directional amounts and running balance', () => {
+  const detail = read('src/features/accounts/account-detail-screen.tsx');
+  const colors = read('src/shared/theme/tokens/semantic/colors.ts');
+  const daily = detail.slice(detail.indexOf('model?.days.map'), detail.indexOf('{(!model ||'));
+  assert.match(daily, /accessibilityLabel=\{day.date\}[\s\S]*?day.dayOfMonth\}[\s\S]*?day.weekday\}[\s\S]*?day.monthYear\}[\s\S]*?day.deposit\}[\s\S]*?day.withdraw\}/);
+  assert.match(daily, /color: colors.transactionDeposit/);
+  assert.match(daily, /color: colors.destructive/);
+  assert.match(daily, /day.rows.map\(row => <SelectionRow key=\{row.id\} label=\{row.label\} subtitle=\{model.name\} compact separator showChevron=\{false\}/);
+  assert.match(daily, /row.amount\}[\s\S]*?Balance \{row.runningBalance\}/);
+  assert.match(colors, /transactionDeposit: accentPalette.blue.light.accent/);
+  assert.match(colors, /transactionDeposit: accentPalette.blue.dark.accent/);
+  assert.doesNotMatch(daily, /numberOfLines=|ellipsizeMode=|adjustsFontSizeToFit=/);
+});
