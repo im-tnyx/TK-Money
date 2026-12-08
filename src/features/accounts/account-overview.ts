@@ -3,6 +3,8 @@ import { accountClassification, type AccountType } from '../../domain/accounts/a
 import { sumMoney, subtractMoney } from '../../domain/money/arithmetic';
 import { POSTING_CURRENCIES, postingPrecision, type PostingCurrency } from '../../domain/money/currency';
 import { createMoney, validateMoney, type Money } from '../../domain/money/money';
+import { currencyInfo } from '../../shared/currency/currency-catalog';
+import { resolveNumberGrouping, subCurrencyDisplay, type CurrencyPreferences, type DecimalDigits } from '../../shared/currency/currency-preference';
 
 const groups = [
   ['cash', 'Cash'], ['bank', 'Bank Account'], ['wallet', 'Wallet'],
@@ -24,20 +26,41 @@ export type AccountOverview = Readonly<{
     rows: readonly (AccountAmount & Readonly<{ id: string; name: string }>)[] }>[];
 }>;
 
-/** Preserve every minor unit, including values near MAX_SAFE_INTEGER. No FX or display rounding. */
-export function formatExactAccountAmount(value: Money, display: Readonly<{ grouping: 'indian' | 'international' | 'none'; position: 'front' | 'end' | 'none'; symbol: string }>): string {
-  const money = validateMoney(value);
+type AccountAmountDisplay = Readonly<{ grouping: 'indian' | 'international' | 'none'; position: 'front' | 'end' | 'none'; symbol: string }>;
+
+/** Display-only half-expand rounding, matching the currency settings preview.
+ * Scale integer minor units without converting the full amount to a floating-point value.
+ */
+function formatAccountDisplayAmount(money: Money, display: AccountAmountDisplay, decimalDigits: DecimalDigits): string {
   const precision = postingPrecision(money.currency);
-  const digits = String(Math.abs(money.minorUnits)).padStart(precision + 1, '0');
-  const whole = precision ? digits.slice(0, -precision) : digits;
-  const fraction = precision ? '.' + digits.slice(-precision) : '';
+  const shownPrecision = decimalDigits === 'currency' ? precision : decimalDigits;
+  const shift = shownPrecision - precision;
+  const scale = 10n ** BigInt(Math.abs(shift));
+  const absolute = BigInt(Math.abs(money.minorUnits));
+  const shown = shift < 0 ? (absolute + scale / 2n) / scale : absolute * scale;
+  const digits = shown.toString().padStart(shownPrecision + 1, '0');
+  const whole = shownPrecision ? digits.slice(0, -shownPrecision) : digits;
+  const fraction = shownPrecision ? '.' + digits.slice(-shownPrecision) : '';
   const grouped = display.grouping === 'none' ? whole : new Intl.NumberFormat(display.grouping === 'indian' ? 'en-IN' : 'en-US', { maximumFractionDigits: 0 }).format(Number(whole));
   const magnitude = grouped + fraction;
   const amount = display.position === 'front' ? display.symbol + magnitude : display.position === 'end' ? magnitude + ' ' + display.symbol : magnitude;
-  // The supported catalog has distinct symbols. Avoid a duplicate ISO prefix
-  // when the symbol is visible; retain identity when the symbol is hidden.
   const identity = display.position === 'none' || !display.symbol ? money.currency + ' ' : '';
   return identity + (money.minorUnits < 0 ? '-' : '') + amount;
+}
+
+/** Preserve every minor unit when an exact display is required, independent of settings. */
+export function formatExactAccountAmount(value: Money, display: AccountAmountDisplay): string {
+  return formatAccountDisplayAmount(validateMoney(value), display, 'currency');
+}
+
+/** Account read surfaces share the selected currency's current display settings. */
+export function formatAccountAmount(value: Money, preferences: CurrencyPreferences): string {
+  const money = validateMoney(value);
+  const display = money.currency === preferences.mainCode ? preferences.mainDisplay : subCurrencyDisplay(preferences, money.currency);
+  return formatAccountDisplayAmount(money, {
+    position: display.position, grouping: resolveNumberGrouping(money.currency, display.grouping),
+    symbol: currencyInfo(money.currency).symbol,
+  }, display.decimalDigits);
 }
 
 /** Read projection only. Callers supply already-valued rows, not raw special-account metadata.

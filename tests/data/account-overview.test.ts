@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildAccountOverview, formatExactAccountAmount } from '../../src/features/accounts/account-overview';
+import { buildAccountOverview, formatAccountAmount, formatExactAccountAmount } from '../../src/features/accounts/account-overview';
 import { buildSampleAccountOverview, sampleAccountOverview } from '../../src/features/accounts/account-overview-preview';
 import { createMoney } from '../../src/domain/money/money';
+import { applyCurrencyAction, defaultCurrencyPreferences, type DecimalDigits } from '../../src/shared/currency/currency-preference';
 import type { AccountBalanceRow } from '../../src/features/accounts/account-overview';
 const format = (value: ReturnType<typeof createMoney>) => formatExactAccountAmount(value, { grouping: 'indian', position: 'none', symbol: '' });
 const row = (id: string, amount: number, currency: 'INR' | 'USD' = 'INR', status: 'active' | 'archived' = 'active'): AccountBalanceRow => ({ account: { id, name: id, type: 'cash', currency, status }, balance: createMoney(currency, amount) });
@@ -53,6 +54,46 @@ test('visible currency symbols never repeat their ISO code; hidden symbols retai
     assert.equal(formatExactAccountAmount(createMoney(currency, 1234), { grouping, position: 'end', symbol }), '12.34 ' + symbol);
     assert.equal(formatExactAccountAmount(createMoney(currency, 1234), { grouping, position: 'none', symbol }), currency + ' 12.34');
   }
+});
+
+test('configured decimal points apply only to displayed values and preserve exact minor units', () => {
+  const value = createMoney('INR', 12345678);
+  const expected = [[0, '₹1,23,457'], [1, '₹1,23,456.8'], [2, '₹1,23,456.78'], [3, '₹1,23,456.780'], ['currency', '₹1,23,456.78']] as const;
+  for (const [decimalDigits, text] of expected) {
+    const preferences = applyCurrencyAction(defaultCurrencyPreferences(), { type: 'display', target: 'main', patch: { decimalDigits } });
+    assert.equal(formatAccountAmount(value, preferences), text);
+    assert.equal(value.minorUnits, 12345678);
+  }
+  const view = buildAccountOverview([row('a', 49), row('b', 49)], 'INR',
+    money => formatAccountAmount(money, applyCurrencyAction(defaultCurrencyPreferences(), { type: 'display', target: 'main', patch: { decimalDigits: 0 } })));
+  assert.equal(view.summaries[0].assets, '₹1');
+  assert.deepEqual(view.groups[0].rows.map(item => item.amount), ['₹0', '₹0']);
+  assert.deepEqual(view.groups[0].rows.map(item => item.tone), ['positive', 'positive']);
+});
+
+test('main and sub amounts follow their own saved grouping, decimals and symbol position', () => {
+  let preferences = defaultCurrencyPreferences();
+  preferences = applyCurrencyAction(preferences, { type: 'add', code: 'USD' });
+  preferences = applyCurrencyAction(preferences, { type: 'add', code: 'EUR' });
+  preferences = applyCurrencyAction(preferences, { type: 'display', target: 'main', patch: { grouping: 'international', position: 'end', decimalDigits: 1 } });
+  preferences = applyCurrencyAction(preferences, { type: 'display', target: 'USD', patch: { grouping: 'none', position: 'none', decimalDigits: 3 } });
+  preferences = applyCurrencyAction(preferences, { type: 'display', target: 'EUR', patch: { grouping: 'indian', position: 'front', decimalDigits: 0 } });
+  assert.equal(formatAccountAmount(createMoney('INR', 12345678), preferences), '123,456.8 ₹');
+  assert.equal(formatAccountAmount(createMoney('USD', 12345678), preferences), 'USD 123456.780');
+  assert.equal(formatAccountAmount(createMoney('EUR', 12345678), preferences), '€1,23,457');
+  assert.equal(formatAccountAmount(createMoney('GBP', 12345678), preferences), '£123,456.78');
+});
+
+test('display rounding is exact at ties, carry boundaries and maximum safe minor units', () => {
+  const formatWith = (minorUnits: number, decimalDigits: DecimalDigits) => formatAccountAmount(createMoney('INR', minorUnits),
+    applyCurrencyAction(defaultCurrencyPreferences(), { type: 'display', target: 'main', patch: { grouping: 'none', decimalDigits } }));
+  assert.equal(formatWith(125, 1), '₹1.3');
+  assert.equal(formatWith(-125, 1), '-₹1.3');
+  assert.equal(formatWith(995, 1), '₹10.0');
+  assert.equal(formatWith(-1, 0), '-₹0');
+  assert.equal(formatWith(Number.MAX_SAFE_INTEGER, 0), '₹90071992547410');
+  assert.equal(formatWith(Number.MAX_SAFE_INTEGER, 3), '₹90071992547409.910');
+  assert.equal(formatWith(-Number.MAX_SAFE_INTEGER, 2), '-₹90071992547409.91');
 });
 
 test('list tones come from numeric signed money, not formatted text', () => {

@@ -362,7 +362,7 @@ test('blank Cash opening persists explicit zero through the journal and acknowle
     assert.ok(editor); await editor.save(blank);
     assert.equal(editor.getSnapshot()?.status, 'saved');
     const committed = recovery(root); assert.ok(committed.status === 'committed');
-    assert.equal(committed.command.openingAmount, '0'); assert.equal(committed.command.opening, null);
+    assert.equal(committed.command.openingAmount, '0.00'); assert.equal(committed.command.opening, null);
     assert.equal(await editor.save(blank), false); assert.ok(editor.release());
     assert.equal(await count(db, 'accounts'), 1); assert.equal(await count(db, 'ledger_events'), 0);
     assert.equal(await count(db, 'account_create_operations'), 1); assert.equal(await count(db, 'pending_cash_create'), 1);
@@ -370,7 +370,7 @@ test('blank Cash opening persists explicit zero through the journal and acknowle
     const nextDb = open(); reopened = createAccountsRoot(() => nextDb, 'journal');
     assert.equal(await reopened.initialize(), true);
     const pending = recovery(reopened); assert.ok(pending.status === 'committed');
-    assert.equal(pending.accountId, committed.accountId); assert.equal(pending.command.openingAmount, '0');
+    assert.equal(pending.accountId, committed.accountId); assert.equal(pending.command.openingAmount, '0.00');
     assert.equal(await reopened.recoverCash('acknowledge', pending), true);
     const history = await reopened.readCashHistory(committed.accountId);
     assert.equal(history?.balance.minorUnits, 0); assert.deepEqual(history?.movements, []);

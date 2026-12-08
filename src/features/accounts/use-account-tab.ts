@@ -1,10 +1,8 @@
 import { useState, useSyncExternalStore } from 'react';
 import type { Money } from '../../domain/money/money';
 import { useAccountsRoot } from '../../platform/accounts/accounts-provider';
-import { currencyInfo } from '../../shared/currency/currency-catalog';
-import { resolveNumberGrouping, subCurrencyDisplay } from '../../shared/currency/currency-preference';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
-import { buildAccountOverview, formatExactAccountAmount, type AccountOverview } from './account-overview';
+import { buildAccountOverview, formatAccountAmount, type AccountOverview } from './account-overview';
 import { buildSampleAccountOverview } from './account-overview-preview';
 import { useAccountEntryNavigation } from './use-account-entry-navigation';
 import type { CashListSnapshot } from './groups/cash/cash-list-controller';
@@ -41,10 +39,7 @@ export function useAccountTab() {
   }
   try {
     const rows = model && current?.read.status !== 'error' ? model.active : null;
-    const format = (money: Money) => {
-      const display = money.currency === preferences.mainCode ? preferences.mainDisplay : subCurrencyDisplay(preferences, money.currency);
-      return formatExactAccountAmount(money, { position: display.position, grouping: resolveNumberGrouping(money.currency, display.grouping), symbol: currencyInfo(money.currency).symbol });
-    };
+    const format = (money: Money) => formatAccountAmount(money, preferences);
     if (preview) {
       overview = buildSampleAccountOverview(preferences.mainCode, format);
       message = 'Sample accounts only. These are not saved financial records.';

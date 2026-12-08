@@ -3,10 +3,8 @@ import { useFocusEffect, useNavigation, usePreventRemove } from 'expo-router';
 import { Keyboard } from 'react-native';
 import { useAccountsRoot } from '../../platform/accounts/accounts-provider';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
-import { currencyInfo } from '../../shared/currency/currency-catalog';
-import { resolveNumberGrouping, subCurrencyDisplay } from '../../shared/currency/currency-preference';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
-import { formatExactAccountAmount } from './account-overview';
+import { formatAccountAmount } from './account-overview';
 import type { CashAccountRow } from './application/cash-repository';
 import { isCurrentCashManagementTarget, prepareCashManagementIntent, type CashManagementTarget } from './cash-management-intent';
 import type { CashListSnapshot } from './groups/cash/cash-list-controller';
@@ -125,9 +123,7 @@ export function useManageAccounts() {
   const model = current?.read.status === 'ready' || current?.read.status === 'empty' ? current.read.model : null;
   const canManage = !!runtime && !!model && !current?.busy && !retainedEditor && !pendingRecovery && runtime.canManage();
   function amount(row: CashAccountRow) {
-    const money = row.balance;
-    const display = money.currency === preferences.mainCode ? preferences.mainDisplay : subCurrencyDisplay(preferences, money.currency);
-    return formatExactAccountAmount(money, { position: display.position, grouping: resolveNumberGrouping(money.currency, display.grouping), symbol: currencyInfo(money.currency).symbol });
+    return formatAccountAmount(row.balance, preferences);
   }
   const active = (model?.active ?? []).map(row => ({
     id: row.account.id, name: row.account.name, amount: amount(row),
