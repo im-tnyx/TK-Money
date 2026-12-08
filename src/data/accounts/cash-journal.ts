@@ -201,3 +201,6 @@ function createCashJournalForVersion(database: Database, version: 2 | 3) {
     },
   });
 }
+
+/** Trusted shared dispatcher helpers; legacy and Cash-only public adapters stay fixed. */
+export { capture as captureCashCreateSnapshot, verifyEvidence as verifyCashJournalEvidence };

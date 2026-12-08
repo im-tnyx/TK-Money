@@ -1,5 +1,6 @@
 import { verifyCashHistory } from '../accounts/cash-storage-evidence';
 import { inspectCashJournalInSession, inspectSharedCashJournalInSession } from '../accounts/cash-journal';
+import { inspectSharedAccountJournalInSession } from '../accounts/shared-account-journal';
 import { ACCOUNT_JOURNAL_MIGRATIONS } from './account-journal-migrations';
 import { createSqliteDatabase, SqliteFoundationError, type ReadSession, type SqliteDriver } from './database';
 
@@ -47,10 +48,9 @@ async function verifySchema(session: ReadSession, version: 2 | 3): Promise<void>
   requireConsistent(integrity.length === 1 && integrity[0].quick_check === 'ok');
 }
 
-async function verifyV3Foundation(session: ReadSession): Promise<void> {
+async function verifyV3Foundation(session: ReadSession, inspect: (session: ReadSession) => Promise<unknown>): Promise<void> {
   await verifySchema(session, 3);
-  // Validate empty or occupied Cash slot and all receipt/history evidence; never auto-post.
-  await inspectSharedCashJournalInSession(session);
+  await inspect(session); // Validate evidence without auto-posting.
 }
 
 /** Isolated V3 preflight candidate. Never use for the live native opener yet.
@@ -58,10 +58,19 @@ async function verifyV3Foundation(session: ReadSession): Promise<void> {
  * migration-pending the manager rolls back/closes; resolve using the existing
  * explicit V2 recovery path before attempting upgrade again. No automatic recovery. */
 export function createGuardedAccountUpgradeDatabase(open: () => Promise<SqliteDriver>) {
+  return createGuardedUpgrade(open, inspectSharedCashJournalInSession);
+}
+
+/** Isolated mixed Cash/Bank owner; never pass a live native location yet. */
+export function createGuardedSharedAccountDatabase(open: () => Promise<SqliteDriver>) {
+  return createGuardedUpgrade(open, inspectSharedAccountJournalInSession);
+}
+
+function createGuardedUpgrade(open: () => Promise<SqliteDriver>, inspect: (session: ReadSession) => Promise<unknown>) {
   return createSqliteDatabase(open, ACCOUNT_JOURNAL_MIGRATIONS, {
     async beforeMigrations(session, version) {
       if (version === 0) return; // Manager already rejects nonempty version-zero schema.
-      if (version === 3) { await verifyV3Foundation(session); return; }
+      if (version === 3) { await verifyV3Foundation(session, inspect); return; }
       requireConsistent(version === 2);
       await verifySchema(session, 2);
       await verifyCashHistory(session);
@@ -70,7 +79,7 @@ export function createGuardedAccountUpgradeDatabase(open: () => Promise<SqliteDr
     },
     async afterMigrations(session, version) {
       requireConsistent(version === 3);
-      await verifyV3Foundation(session);
+      await verifyV3Foundation(session, inspect);
     },
   });
 }

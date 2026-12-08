@@ -71,6 +71,11 @@ function capture(plan: BankCreatePlanInput): BankCreateSnapshot {
   return Object.freeze({ command, plan, json: JSON.stringify(command), canonicalPayload });
 }
 
+/** Canonical structural snapshot for retained commands and receipt replay; not new admission. */
+export function captureBankCreateSnapshot(input: unknown): BankCreateSnapshot {
+  return capture(structuralPlan(input));
+}
+
 /** Initial admission applies the current raw name/amount limits, never legacy defaults. */
 export function captureNewBankCreate(input: unknown): BankCreateSnapshot {
   return capture(prepareBankCreate(input));
