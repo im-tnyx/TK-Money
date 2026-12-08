@@ -27,7 +27,7 @@ type EditorProfile = {
   keyboardEnabled: boolean;
   reduceMotion: boolean;
 };
-type TabProfile = { profile: 'tab' };
+type TabProfile = { profile: 'tab'; scroll?: Pick<ScrollViewProps, 'refreshControl' | 'alwaysBounceVertical'> };
 type DetailProfile = { profile: 'detail' };
 export type ScreenScaffoldProps = PropsWithChildren<{
   toolbar: ComponentProps<typeof TopBar>;
@@ -65,8 +65,9 @@ function EditorViewport({ children, scrollEnabled, keyboardEnabled, reduceMotion
 }
 
 /** Own the full-width focused scene, bar position and safe-area geometry.
- * Tab is static, detail owns a standalone scroll viewport, settings and editor
- * preserve their scroll and gesture contracts. Features supply content and actions. */
+ * Tabs may opt into one full-scene scroll viewport; static tabs, standalone
+ * detail, settings and editor preserve their existing geometry and gestures.
+ * Features supply content and actions, never a second backdrop or bar. */
 export function ScreenScaffold(props: ScreenScaffoldProps) {
   const { children, overlay, toolbar } = props;
   const { colors, resolvedSurfaceStyle } = useAppTheme();
@@ -79,6 +80,13 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
     <EditorViewport scrollEnabled={props.scrollEnabled} keyboardEnabled={props.keyboardEnabled} reduceMotion={props.reduceMotion}>
       {children}
     </EditorViewport>
+  ) : props.profile === 'tab' && props.scroll ? (
+    <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
+      showsVerticalScrollIndicator={false} {...props.scroll}
+      contentContainerStyle={[styles.scrollTabContent, { paddingTop: topBar.height + insets.top + settingsLayoutTokens.screenTopGap,
+        paddingBottom: glass ? bottomNavigation.height + insets.bottom + settingsLayoutTokens.screenBottomGap : settingsLayoutTokens.screenBottomGap }]}>
+      {children}
+    </ScrollView>
   ) : props.profile === 'tab' ? (
     <View style={[styles.tabContent, { paddingTop: topBar.height + insets.top,
       paddingBottom: glass ? bottomNavigation.height + insets.bottom : 0 }]}>
@@ -134,6 +142,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   topBar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
   tabContent: { flex: 1, paddingHorizontal: layout.screenHorizontalPadding },
+  scrollTabContent: { flexGrow: 1, paddingHorizontal: layout.screenHorizontalPadding },
   scrollContent: { flexGrow: 1 },
   detailContent: { flexGrow: 1, paddingHorizontal: layout.screenHorizontalPadding, gap: settingsLayoutTokens.sectionGap },
   settingsContent: { flexGrow: 1, paddingVertical: settingsLayoutTokens.screenBottomGap, paddingHorizontal: layout.screenHorizontalPadding, paddingTop: settingsLayoutTokens.screenTopGap, gap: settingsLayoutTokens.sectionGap },

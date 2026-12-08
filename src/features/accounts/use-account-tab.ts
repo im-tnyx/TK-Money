@@ -3,7 +3,7 @@ import { useNavigation } from 'expo-router';
 import { Animated, Easing } from 'react-native';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
-import { accountListTokens, spacing } from '../../shared/theme/tokens';
+import { accountListTokens } from '../../shared/theme/tokens';
 import type { Money } from '../../domain/money/money';
 import { useAccountsRoot } from '../../platform/accounts/accounts-provider';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
@@ -15,28 +15,43 @@ import type { CashListSnapshot } from './groups/cash/cash-list-controller';
 const subscribeUnavailable = () => () => {};
 const unavailableSnapshot = (): CashListSnapshot | null => null;
 
-/** Animate only the local layout clearance, independently of the haptic pulse
- * and the native indicator. A reversal starts at the current animated value. */
-function useRefreshContentPadding(refreshing: boolean) {
+/** One in-flow indicator owns its own clearance. On exit, fade before
+ * releasing height, so the content can never rise over a painted spinner. */
+function useRefreshIndicator(refreshing: boolean) {
   const reduceMotion = useReduceMotion();
-  const paddingTop = useRef(new Animated.Value(spacing.sm)).current;
+  const height = useRef(new Animated.Value(0)).current;
+  const opacity = useRef(new Animated.Value(0)).current;
+  const [visible, setVisible] = useState(false);
+
   useEffect(() => {
-    const target = spacing.sm + (refreshing ? accountListTokens.refreshClearance : 0);
+    let active = true;
     if (reduceMotion) {
-      paddingTop.setValue(target);
+      if (refreshing) {
+        height.setValue(accountListTokens.refreshClearance);
+        opacity.setValue(1);
+      } else {
+        opacity.setValue(0);
+        height.setValue(0);
+      }
+      setVisible(refreshing);
       return;
     }
-    const motion = Animated.timing(paddingTop, {
-      toValue: target,
-      duration: 180,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false, // padding is a layout property
+    const animate = (value: Animated.Value, toValue: number, duration: number) => Animated.timing(value, {
+      toValue, duration, easing: Easing.out(Easing.cubic),
+      useNativeDriver: false, // height and opacity share one layout transition
       isInteraction: false,
     });
-    motion.start();
-    return () => motion.stop();
-  }, [paddingTop, refreshing, reduceMotion]);
-  return paddingTop;
+    if (refreshing) setVisible(true);
+    const motion = refreshing
+      ? Animated.parallel([animate(height, accountListTokens.refreshClearance, 180), animate(opacity, 1, 180)])
+      : Animated.sequence([animate(opacity, 0, 120), animate(height, 0, 180)]);
+    motion.start(({ finished }) => {
+      if (active && finished && !refreshing) setVisible(false);
+    });
+    return () => { active = false; motion.stop(); };
+  }, [height, opacity, refreshing, reduceMotion]);
+
+  return { height, opacity, visible };
 }
 
 export function useAccountTab() {
@@ -48,7 +63,7 @@ export function useAccountTab() {
   const list = snapshot.status === 'ready' ? snapshot.runtime.list : null;
   const current = useSyncExternalStore<CashListSnapshot | null>(list?.subscribe ?? subscribeUnavailable, list?.getSnapshot ?? unavailableSnapshot, list?.getSnapshot ?? unavailableSnapshot);
   const [showSample, setShowSample] = useState(false);
-  // Only a user-initiated pull owns the native indicator and its clearance.
+  // Only a user-initiated pull owns the visible indicator and its clearance.
   const [pullingList, setPullingList] = useState<typeof list>(null);
   const canPreview = __DEV__ && snapshot.status === 'blocked';
   const preview = canPreview && showSample;
@@ -115,8 +130,8 @@ export function useAccountTab() {
   if (syntheticWarning && message !== null) message = syntheticWarning + ' ' + message;
   const footerNotice = message === null ? syntheticWarning : null;
   const refreshing = !!onPullRefresh && pullingList === list;
-  const refreshPaddingTop = useRefreshContentPadding(refreshing);
-  return { onAdd, overview, message, footerNotice, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, refreshPaddingTop, recovery, onEnableSynthetic: snapshot.status === 'blocked' ? enableSynthetic : undefined, onOpenAccount: (accountId: string) => {
+  const refreshIndicator = useRefreshIndicator(refreshing);
+  return { onAdd, overview, message, footerNotice, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, refreshIndicator, recovery, onEnableSynthetic: snapshot.status === 'blocked' ? enableSynthetic : undefined, onOpenAccount: (accountId: string) => {
     if (overview?.groups.some(group => group.rows.some(row => row.id === accountId))) onOpenAccount({ accountId, source: preview ? 'sample' : 'saved' });
   }, onTogglePreview: canPreview ? () => setShowSample(value => !value) : undefined };
 }

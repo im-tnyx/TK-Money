@@ -6,7 +6,7 @@ const read = file => readFileSync(file, 'utf8');
 test('Account tab keeps shared scaffold and starts directly with separate account groups after the summary', () => {
   const screen = read('src/features/accounts/account-screen.tsx');
   assert.match(screen, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Account', rightAction: accountAddAction\(onAdd\) \}\}/);
-  assert.match(screen, /<ScrollView[\s\S]*?>Assets<[\s\S]*?>Liabilities<[\s\S]*?accessibilityLabel="Net Worth \(Assets minus Liabilities\)"[^>]*>Total<[\s\S]*?overview\?\.groups\.map[\s\S]*?group\.totals\.map[\s\S]*?group\.rows\.map/);
+  assert.match(screen, /scroll=\{\{[\s\S]*?>Assets<[\s\S]*?>Liabilities<[\s\S]*?accessibilityLabel="Net Worth \(Assets minus Liabilities\)"[^>]*>Total<[\s\S]*?overview\?\.groups\.map[\s\S]*?group\.totals\.map[\s\S]*?group\.rows\.map/);
   const list = screen.slice(screen.indexOf('{overview?.groups.map'), screen.indexOf('{(!overview ||'));
   assert.match(screen, /<\/Card>\)\}\s*\{overview\?\.groups\.map\(group => <View key=\{group.id\}>/);
   assert.doesNotMatch(screen, />Accounts<\/Text>|accessibilityLabel=\{'Total balance: /);
@@ -79,7 +79,7 @@ test('healthy Account list has optional pull-to-refresh, not a routine Refresh b
   const hook = read('src/features/accounts/use-account-tab.ts');
   const screen = read('src/features/accounts/account-screen.tsx');
   assert.doesNotMatch(hook + screen, /'Refresh accounts'|"Refresh accounts"/);
-  assert.match(screen, /refreshControl=\{onPullRefresh \? <RefreshControl refreshing=\{refreshing\} onRefresh=\{onPullRefresh\}/);
+  assert.match(screen, /refreshControl: onPullRefresh \? <RefreshControl refreshing=\{refreshing\} onRefresh=\{onPullRefresh\}/);
   assert.match(hook, /if \(!list \|\| !navigation.isFocused\(\) \|\| now.status !== 'ready' \|\| now.recovery \|\| now.runtime.list !== list\) return;/);
   assert.match(hook, /const live = list.getSnapshot\(\);\s*if \(live.busy \|\| \(fromPull \? live.read.status !== 'ready' && live.read.status !== 'empty' : live.read.status !== 'error'\)\) return;/);
   assert.match(hook, /if \(!pending\) \{\s*if \(current.read.status === 'error' && !current.busy\) onRefresh = \(\) => refreshList\(false\);\s*else if \(current.read.status === 'ready' \|\| current.read.status === 'empty' \|\| current.read.status === 'refreshing'\) onPullRefresh = \(\) => refreshList\(true\);/);
@@ -90,7 +90,7 @@ test('healthy Account list has optional pull-to-refresh, not a routine Refresh b
   assert.match(screen, /<Button label="Check recovery"/);
 });
 
-test('accepted user pull uses preference-controlled haptics and temporary indicator clearance', () => {
+test('accepted user pull uses one preference-controlled haptic and an in-flow indicator', () => {
   const hook = read('src/features/accounts/use-account-tab.ts');
   const screen = read('src/features/accounts/account-screen.tsx');
   const tokens = read('src/shared/theme/tokens/components/account-list.ts');
@@ -98,29 +98,33 @@ test('accepted user pull uses preference-controlled haptics and temporary indica
   assert.match(hook, /const \[pullingList, setPullingList\] = useState<typeof list>\(null\)/);
   assert.match(hook, /const request = list.refresh\(\);\s*if \(fromPull\) \{\s*setPullingList\(list\);\s*tap\(\);\s*\}\s*void request.catch\(\(\) => \{\}\).finally\(\(\) => \{\s*if \(fromPull\) setPullingList\(active => active === list \? null : active\);/);
   assert.equal((hook.match(/\btap\(\)/g) ?? []).length, 1);
-  assert.match(screen, /<Animated.View style=\{\[styles.content, \{ paddingTop: refreshPaddingTop \}\]\}>/);
-  assert.doesNotMatch(screen, /refreshingContent|refreshing && styles/);
-  assert.match(screen, /alwaysBounceVertical=\{onPullRefresh \? true : undefined\}/);
-  assert.match(hook, /const target = spacing.sm \+ \(refreshing \? accountListTokens.refreshClearance : 0\)/);
-  assert.match(hook, /const refreshPaddingTop = useRefreshContentPadding\(refreshing\)/);
+  assert.match(screen, /alwaysBounceVertical: !!onPullRefresh/);
+  assert.match(screen, /tintColor="transparent" colors=\{\['transparent'\]\} progressBackgroundColor="transparent"/);
+  assert.equal((screen.match(/<ActivityIndicator\b/g) ?? []).length, 1);
+  assert.match(screen, /<Animated.View pointerEvents="none"[\s\S]*?style=\{\[styles.refreshRow, \{ height: refreshIndicator.height \}\]\}>[\s\S]*?<Animated.View style=\{\{ opacity: refreshIndicator.opacity \}\}>[\s\S]*?<ActivityIndicator size="small" color=\{colors.accent\}[\s\S]*?<\/Animated.View>\}\s*<\/Animated.View>\s*<View style=\{styles.content\}>/);
+  assert.match(screen, /refreshRow: \{ overflow: 'hidden', alignItems: 'center', justifyContent: 'center' \}/);
+  assert.match(hook, /const refreshIndicator = useRefreshIndicator\(refreshing\)/);
   assert.match(tokens, /refreshClearance: size.dp56/);
   assert.doesNotMatch(hook, /setTimeout\(|Vibration\.vibrate\(|Haptics\./);
 });
 
-test('refresh clearance transitions smoothly without haptic-driven motion or changing healthy text', () => {
+test('refresh spinner fades completely before its reserved row collapses; no artificial read delay', () => {
   const hook = read('src/features/accounts/use-account-tab.ts');
   const screen = read('src/features/accounts/account-screen.tsx');
-  const motion = hook.slice(hook.indexOf('function useRefreshContentPadding'), hook.indexOf('export function useAccountTab'));
+  const motion = hook.slice(hook.indexOf('function useRefreshIndicator'), hook.indexOf('export function useAccountTab'));
   assert.match(motion, /useReduceMotion\(\)/);
-  assert.match(motion, /useRef\(new Animated.Value\(spacing.sm\)\).current/);
-  assert.match(motion, /if \(reduceMotion\) \{\s*paddingTop.setValue\(target\);\s*return;/);
-  assert.match(motion, /Animated.timing\(paddingTop, \{\s*toValue: target,\s*duration: 180,\s*easing: Easing.out\(Easing.cubic\),\s*useNativeDriver: false,[^\n]*\s*isInteraction: false/);
-  assert.match(motion, /motion.start\(\);\s*return \(\) => motion.stop\(\);\s*\}, \[paddingTop, refreshing, reduceMotion\]\)/);
-  assert.doesNotMatch(motion, /spring\(|tap\(|setTimeout\(|delay:|setValue\(spacing.sm\)/);
+  assert.match(motion, /const height = useRef\(new Animated.Value\(0\)\).current;\s*const opacity = useRef\(new Animated.Value\(0\)\).current/);
+  assert.match(motion, /if \(reduceMotion\) \{[\s\S]*?opacity.setValue\(0\);\s*height.setValue\(0\);[\s\S]*?setVisible\(refreshing\);\s*return;/);
+  assert.match(motion, /Animated.parallel\(\[animate\(height, accountListTokens.refreshClearance, 180\), animate\(opacity, 1, 180\)\]\)/);
+  assert.match(motion, /Animated.sequence\(\[animate\(opacity, 0, 120\), animate\(height, 0, 180\)\]\)/);
+  assert.match(motion, /if \(active && finished && !refreshing\) setVisible\(false\)/);
+  assert.match(motion, /return \(\) => \{ active = false; motion.stop\(\); \};/);
+  assert.match(motion, /useNativeDriver: false,[^\n]*\s*isInteraction: false/);
+  assert.doesNotMatch(motion, /spring\(|tap\(|setTimeout\(|delay:/);
   assert.match(hook, /if \(current.read.status === 'error'\) message = 'Balances are unavailable. Retry refresh.';\s*else if \(pending\) message = 'Cash save recovery is required before new writes.';\s*else if \(current.read.status === 'ready' \|\| current.read.status === 'empty' \|\| current.read.status === 'refreshing'\) message = null;/);
   assert.doesNotMatch(hook, /Refreshing\. Showing last verified Cash balances/);
-  assert.equal((screen.match(/<Animated.View style=\{\[styles.content,/g) ?? []).length, 1);
-  assert.match(screen, /<Animated.View style=\{\[styles.content,[\s\S]*?summaries.map[\s\S]*?overview\?\.groups.map[\s\S]*?<\/Animated.View>\s*<\/ScrollView>/);
+  assert.doesNotMatch(screen, /refreshPaddingTop|<ScrollView|position: 'absolute'/);
+  assert.match(screen, /<View style=\{styles.content\}>[\s\S]*?summaries.map[\s\S]*?overview\?\.groups.map[\s\S]*?<\/View>\s*<\/ScreenScaffold>/);
 });
 
 test('healthy Account begins with the summary and retains the synthetic warning below its list', () => {
@@ -130,7 +134,7 @@ test('healthy Account begins with the summary and retains the synthetic warning 
   assert.match(hook, /const syntheticWarning = synthetic \? 'Synthetic test storage only\. Do not enter real financial data\.' : null;/);
   assert.match(hook, /if \(syntheticWarning && message !== null\) message = syntheticWarning \+ ' ' \+ message;\s*const footerNotice = message === null \? syntheticWarning : null;/);
   assert.match(screen, /\{message !== null && <Text accessibilityLiveRegion="polite" style=\{caption\}>\{message\}<\/Text>\}\s*\{summaries.map/);
-  assert.match(screen, /overview\?\.groups.map[\s\S]*?\{footerNotice !== null && <Text style=\{caption\}>\{footerNotice\}<\/Text>\}\s*<\/Animated.View>/);
+  assert.match(screen, /overview\?\.groups.map[\s\S]*?\{footerNotice !== null && <Text style=\{caption\}>\{footerNotice\}<\/Text>\}\s*<\/View>/);
   assert.match(hook, /message = 'Sample accounts only\. These are not saved financial records\.'/);
   assert.match(hook, /catch \{ overview = null; message = 'Account totals could not be verified\.'; \}/);
   assert.match(hook, /message = 'Loading accounts\.\.\.'/);
