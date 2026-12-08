@@ -6,12 +6,13 @@ const read = file => readFileSync(file, 'utf8');
 test('Account tab keeps shared scaffold, overall total and one compact Card per account group', () => {
   const screen = read('src/features/accounts/account-screen.tsx');
   assert.match(screen, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Account', rightAction: accountAddAction\(onAdd\) \}\}/);
-  assert.match(screen, /<ScrollView[\s\S]*?>Assets<[\s\S]*?>Liabilities<[\s\S]*?>Net Worth \(Assets minus Liabilities\)<[\s\S]*?>Accounts<[\s\S]*?Total balance: [\s\S]*?overview\?\.groups\.map[\s\S]*?group\.totals\.map[\s\S]*?group\.rows\.map/);
+  assert.match(screen, /<ScrollView[\s\S]*?>Assets<[\s\S]*?>Liabilities<[\s\S]*?accessibilityLabel="Net Worth \(Assets minus Liabilities\)"[^>]*>Total<[\s\S]*?>Accounts<[\s\S]*?Total balance: [\s\S]*?overview\?\.groups\.map[\s\S]*?group\.totals\.map[\s\S]*?group\.rows\.map/);
   const list = screen.slice(screen.indexOf('<View style={styles.listHeader}>'), screen.indexOf('{(!overview ||'));
-  assert.match(list, /^<View style=\{styles.listHeader\}>[\s\S]*?Total balance: [\s\S]*?<\/View>\s*<\/View>\s*\{overview\?\.groups\.map\(group => <Card key=\{group.id\} border="outline">/);
+  assert.match(list, /^<View style=\{styles.listHeader\}>[\s\S]*?Total balance: [\s\S]*?<\/View>\s*<\/View>\s*\{overview\?\.groups\.map\(group => <View key=\{group.id\}>/);
   assert.equal((list.match(/<Card\b/g) ?? []).length, 1);
-  assert.match(list, /groups\.map\(group => <Card key=\{group.id\} border="outline">\s*<View style=\{styles.listHeader\}>[\s\S]*?group\.totals\.map[\s\S]*?group\.rows\.map[\s\S]*?<\/Card>\)\}\s*$/);
-  assert.doesNotMatch(list, /groups\.map\(group => <View/);
+  assert.match(list, /groups\.map\(group => <View key=\{group.id\}>\s*<View style=\{styles.listHeader\}>[\s\S]*?group\.totals\.map[\s\S]*?<\/View>\s*<\/View>\s*<Card border="outline">\s*\{group\.rows\.map[\s\S]*?<\/Card>\s*<\/View>\)\}\s*$/);
+  const groupCard = list.slice(list.indexOf('<Card border="outline">'));
+  assert.doesNotMatch(groupCard, /group\.totals\.map|renderCreditColumns\(total, true\)|styles\.listHeader/);
   assert.match(list, /<SelectionRow label=\{row.name\} density="account-list" separator=\{false\} showChevron=\{false\}/);
   assert.match(list, /onPress=\{\(\) => onOpenAccount\(row.id\)\}/);
   assert.doesNotMatch(list, /subtitle=\{row.currency\}/);
@@ -39,7 +40,7 @@ test('account card has full-width theme separators and isolated compact density'
   assert.match(screen, /colors\[resolveSurfaceChrome\(resolvedSurfaceStyle\)\.borderRole\]/);
   assert.match(screen, /listDivider: \{ borderTopWidth: StyleSheet.hairlineWidth, alignSelf: 'stretch' \}/);
   assert.equal((screen.match(/borderTopColor: dividerColor/g) ?? []).length, 1);
-  assert.match(screen, /group.rows.map\(row => <View key=\{row.id\} style=\{\[styles.listDivider, \{ borderTopColor: dividerColor \}\]\}>/);
+  assert.match(screen, /group.rows.map\(\(row, index\) => <View key=\{row.id\} style=\{index > 0 \? \[styles.listDivider, \{ borderTopColor: dividerColor \}\] : undefined\}>/);
   assert.match(screen, /listHeader: \{ \.\.\.accountListTokens.header,/);
   assert.match(row, /const accountList = density === 'account-list'/);
   assert.equal((row.match(/accountList && styles.accountListRow/g) ?? []).length, 2);
@@ -59,4 +60,15 @@ test('credit card columns share header/row geometry and never label a net amount
   assert.equal((screen.match(/group.id === 'credit-card' && styles.creditSlot/g) ?? []).length, 2);
   assert.match(screen, /creditColumn: \{ flex: 1, minWidth: 0,/);
   assert.doesNotMatch(screen, /numberOfLines=|ellipsizeMode=|adjustsFontSizeToFit=/);
+});
+
+test('Account summary keeps Assets, Liabilities and Total in one equal-width row', () => {
+  const screen = read('src/features/accounts/account-screen.tsx');
+  const summary = screen.slice(screen.indexOf('{summaries.map(summary => <Card'), screen.indexOf('<View style={styles.listHeader}>'));
+  assert.equal((summary.match(/<View style=\{styles.column\}>/g) ?? []).length, 3);
+  assert.match(summary, /<View style=\{styles.summaryRow\}>[\s\S]*?>Assets<[\s\S]*?summary.assets[\s\S]*?>Liabilities<[\s\S]*?summary.liabilities[\s\S]*?>Total<[\s\S]*?summary.netWorth[\s\S]*?<\/View>\s*<\/View>/);
+  assert.match(screen, /summaryRow: \{ \.\.\.accountListTokens.header,[^}]*flexDirection: 'row'/);
+  assert.match(screen, /column: \{ flex: 1, minWidth: 0, alignItems: 'center', gap: settingsRow.compactLabelGap \}/);
+  assert.match(screen, /const balance = \[typographyTokens.financialAmount, financialFontStyle\('700'\)/);
+  assert.doesNotMatch(summary, /styles.divider|typographyTokens.displayBalance/);
 });
