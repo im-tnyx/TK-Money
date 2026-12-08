@@ -10,7 +10,7 @@ import { accountAddAction } from './account-entry-navigation';
 import type { AccountAmount, BalanceTone } from './account-overview';
 import type { useAccountTab } from './use-account-tab';
 
-export function AccountScreen({ onAdd, overview, message, preview, onRefresh, onTogglePreview, onOpenAccount }: ReturnType<typeof useAccountTab>) {
+export function AccountScreen({ onAdd, overview, message, preview, onRefresh, refreshLabel, recovery, onEnableSynthetic, onTogglePreview, onOpenAccount }: ReturnType<typeof useAccountTab>) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
@@ -82,7 +82,19 @@ export function AccountScreen({ onAdd, overview, message, preview, onRefresh, on
           <Text style={caption}>{overview ? 'Add an account when saving is available.' : 'Account balances will appear when storage is available.'}</Text>
         </View>
       </Card>}
-      {onRefresh && <Button label="Refresh accounts" variant="outline" onPress={onRefresh} />}
+      {onRefresh && <Button label={refreshLabel} variant="outline" onPress={onRefresh} />}
+      {recovery && <Card border="outline">
+        <View style={styles.summary}>
+          <Text style={heading}>Cash Save Recovery</Text>
+          <Text style={caption}>{recovery.message}</Text>
+          {recovery.blocked && <Text style={caption}>Finish or detach the current editor first.</Text>}
+          <Button label="Check recovery" variant="outline" disabled={recovery.blocked} onPress={recovery.onInspect} />
+          {recovery.onResume && <Button label="Resume pending Save" variant="outline" disabled={recovery.blocked} onPress={recovery.onResume} />}
+          {recovery.onCancel && <Button label="Cancel pending Save" variant="outline" disabled={recovery.blocked} onPress={recovery.onCancel} />}
+          {recovery.onAcknowledge && <Button label="Acknowledge saved account" variant="outline" disabled={recovery.blocked} onPress={recovery.onAcknowledge} />}
+        </View>
+      </Card>}
+      {onEnableSynthetic && <Button label="Use synthetic Cash storage" variant="outline" onPress={onEnableSynthetic} />}
       {onTogglePreview && <Button label={preview ? 'Hide sample accounts' : 'Preview sample accounts'} variant="outline" onPress={onTogglePreview} />}
     </ScrollView>
   </ScreenScaffold>;

@@ -22,7 +22,7 @@ function noWrite(state: CashSaveState): boolean {
  * Editor IDs must be stable across route remounts, not reused for unrelated drafts.
  * This protects in-memory attempts only; never activate without durable recovery policy.
  */
-export function createCashRuntime(repository: CashRepository) {
+export function createCashRuntime(repository: CashRepository, canAttachEditor: (retained: boolean) => boolean = () => true) {
   const list = createCashListController(repository);
   let slot: EditorSlot | null = null;
 
@@ -31,6 +31,7 @@ export function createCashRuntime(repository: CashRepository) {
   }
   function attachEditor(editorId: string, inputs: EditorInputs) {
     const id = validateAccountId(editorId);
+    if (!canAttachEditor(slot !== null)) return null;
     if (slot && (slot.id !== id || slot.binding || slot.running)) return null;
     if (!slot) {
       if (list.getSnapshot().busy) return null;

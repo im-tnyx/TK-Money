@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+const read = path => readFileSync(path, 'utf8');
+
+test('production stays blocked and synthetic native storage requires explicit development opt-in', () => {
+  const provider = read('src/platform/accounts/accounts-provider.tsx');
+  const native = read('src/data/sqlite/native-database.ts');
+  const tab = read('src/features/accounts/use-account-tab.ts');
+  const screen = read('src/features/accounts/account-screen.tsx');
+  const editor = read('src/features/accounts/use-add-account.ts');
+  assert.match(provider, /const owner = createNativeAccountsOwner\(null\)/);
+  assert.match(provider, /const syntheticOwner = __DEV__ && \(Platform.OS === 'android' \|\| Platform.OS === 'ios'\)\s*\? createAccountsRoot\(createSyntheticCashDatabase, 'journal'\) : null/);
+  assert.match(provider, /useState\(\(\) => selectedOwner\)/);
+  assert.match(provider, /selectedOwner = syntheticOwner;\s*setRoot\(syntheticOwner\)/);
+  assert.doesNotMatch(provider, /useEffect\(|\.initialize\(\)|\.close\(\)/);
+  assert.match(native, /SYNTHETIC_CASH_DATABASE_NAME = 'tk-money-c1i-synthetic-cash-v2.db'/);
+  assert.match(native, /typeof __DEV__ === 'undefined' \|\| !__DEV__/);
+  assert.match(native, /createExpoSqliteOpener\(openNativeDatabase, \{ name: SYNTHETIC_CASH_DATABASE_NAME, directory: defaultDatabaseDirectory \}\)\(\)/);
+  assert.match(native, /}, CASH_JOURNAL_MIGRATIONS\)/);
+  assert.doesNotMatch(native, /deleteDatabase|DROP TABLE/);
+  assert.match(tab, /onEnableSynthetic: snapshot.status === 'blocked' \? enableSynthetic : undefined/);
+  assert.match(screen, /onEnableSynthetic && <Button label="Use synthetic Cash storage"/);
+  assert.match(tab, /onRefresh = \(\) => \{ void initialize\(\); \}/);
+  assert.match(editor, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: true/);
+});
+
+test('journal startup inspects before ready; recovery actions never create a new command', () => {
+  const root = read('src/platform/accounts/accounts-root.ts');
+  const runtime = read('src/features/accounts/groups/cash/cash-runtime.ts');
+  assert.match(root, /await database.initialize\(\);\s*if \(mode === 'journal'\) \{\s*journal \?\?= createCashJournal\(database\);\s*try \{ return await finishInspection\(await journal.inspect\(\), runtime\);/);
+  assert.match(root, /if \(state.status !== 'empty'\) \{\s*publish\(\{ status: 'recovering', runtime: null, recovery: state \}\)/);
+  assert.match(root, /activeJournal.stage\(command\)[\s\S]*?activeJournal.commit\(command\)/);
+  assert.match(root, /observed !== expected/);
+  assert.match(root, /editor\?\.attached \|\| editor\?\.running/);
+  assert.match(root, /await activeRuntime.list.refresh\(\);[\s\S]*?read.model.active.some\(row => row.account.id === actual.accountId\)[\s\S]*?activeJournal.acknowledge\(expected.command\)/);
+  assert.match(root, /!snapshot.recovery \|\| retained/);
+  assert.match(runtime, /if \(!canAttachEditor\(slot !== null\)\) return null/);
+  assert.match(root, /snapshot.status !== 'ready' \|\| mode === 'journal'/);
+});
+
+test('synthetic test lane and pending recovery stay explicitly labeled across Account and Detail', () => {
+  const tab = read('src/features/accounts/use-account-tab.ts');
+  const screen = read('src/features/accounts/account-screen.tsx');
+  const detail = read('src/features/accounts/use-account-detail.ts');
+  assert.match(tab, /Synthetic test storage only\. Do not enter real financial data\./);
+  assert.match(detail, /if \(synthetic\) message = 'Synthetic test storage only\. '/);
+  assert.match(tab, /pending && synthetic \?/);
+  assert.match(tab, /recoverCash\('inspect', pending\)/);
+  assert.match(tab, /pending.status === 'prepared' \? \(\) => \{ void recoverCash\('resume', pending\); \}/);
+  assert.match(tab, /pending.status === 'prepared' \? \(\) => \{ void recoverCash\('cancel', pending\); \}/);
+  assert.match(tab, /pending.status === 'committed' \? \(\) => \{ void recoverCash\('acknowledge', pending\); \}/);
+  assert.match(screen, /Cash Save Recovery/);
+  assert.match(screen, /disabled=\{recovery.blocked\}/);
+});

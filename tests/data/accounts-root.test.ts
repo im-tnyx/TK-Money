@@ -29,6 +29,9 @@ test('actual root provider is mounted once with explicit blocked native activati
   assert.match(layout, /<CurrencyProvider><AccountsProvider><AppStack \/><\/AccountsProvider><\/CurrencyProvider>/);
   assert.match(provider, /const owner = createNativeAccountsOwner\(null\)/);
   assert.match(provider, /createNativeSqliteDatabase\(location\)/);
+  assert.match(provider, /__DEV__ && \(Platform.OS === 'android' \|\| Platform.OS === 'ios'\)/);
+  assert.match(provider, /createAccountsRoot\(createSyntheticCashDatabase, 'journal'\)/);
+  assert.match(provider, /useState\(\(\) => selectedOwner\)/);
   assert.doesNotMatch(provider, /useEffect\(|\.initialize\(\)|\.close\(\)/);
 });
 

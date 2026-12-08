@@ -19,7 +19,7 @@ export function useAccountDetail() {
   const source = target?.source;
   const router = useRouter();
   const gate = useRef(createSettingsNavigationGate());
-  const { snapshot, readCashHistory } = useAccountsRoot();
+  const { snapshot, readCashHistory, synthetic } = useAccountsRoot();
   const { preferences } = useCurrencyPreferences();
   const [read, setRead] = useState<ReadState | null>(null);
   const [retry, setRetry] = useState(0);
@@ -60,6 +60,7 @@ export function useAccountDetail() {
     model = null; message = 'Transaction history could not be verified.';
     if (target?.source === 'saved' && rootStatus === 'ready') onRetry = () => setRetry(value => value + 1);
   }
+  if (synthetic) message = 'Synthetic test storage only. ' + message;
   return { model, message, onRetry, onBack: () => { gate.current.open(() => {
     if (router.canGoBack()) router.back();
     else router.replace('/(tabs)/account');

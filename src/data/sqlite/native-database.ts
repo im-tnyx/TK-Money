@@ -1,3 +1,4 @@
+import { CASH_JOURNAL_MIGRATIONS } from './cash-journal-migrations';
 import { createSqliteDatabase } from './database';
 import { createExpoSqliteOpener, type ExpoSqliteLocation, type ExpoSqliteOpen } from './expo-driver';
 
@@ -13,4 +14,15 @@ const openNativeDatabase: ExpoSqliteOpen = async (name, options, directory) => {
  */
 export function createNativeSqliteDatabase(location: ExpoSqliteLocation) {
   return createSqliteDatabase(createExpoSqliteOpener(openNativeDatabase, location));
+}
+
+/** Reserved, unencrypted development-only fixture. Never accept a production location. */
+export const SYNTHETIC_CASH_DATABASE_NAME = 'tk-money-c1i-synthetic-cash-v2.db';
+export function createSyntheticCashDatabase() {
+  if (typeof __DEV__ === 'undefined' || !__DEV__) throw new Error('Synthetic storage is development only');
+  return createSqliteDatabase(async () => {
+    const { defaultDatabaseDirectory } = await import('expo-sqlite');
+    if (typeof defaultDatabaseDirectory !== 'string' || !defaultDatabaseDirectory.trim()) throw new Error('Synthetic directory unavailable');
+    return createExpoSqliteOpener(openNativeDatabase, { name: SYNTHETIC_CASH_DATABASE_NAME, directory: defaultDatabaseDirectory })();
+  }, CASH_JOURNAL_MIGRATIONS);
 }

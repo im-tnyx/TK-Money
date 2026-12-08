@@ -1,4 +1,5 @@
 import { readCashAccountHistory } from '../../data/accounts/cash-history';
+import { createCashJournal, type CashJournalState } from '../../data/accounts/cash-journal';
 import { createCashRepository } from '../../data/accounts/cash-repository';
 import type { createSqliteDatabase } from '../../data/sqlite/database';
 import type { CashRepository } from '../../features/accounts/application/cash-repository';
@@ -6,17 +7,23 @@ import { createCashRuntime } from '../../features/accounts/groups/cash/cash-runt
 
 type Database = ReturnType<typeof createSqliteDatabase>;
 type Runtime = ReturnType<typeof createCashRuntime>;
+export type CashRecovery = Exclude<CashJournalState, { status: 'empty' }> | Readonly<{ status: 'unknown' }>;
+export type CashRecoveryAction = 'inspect' | 'resume' | 'cancel' | 'acknowledge';
 export type AccountsRootSnapshot = Readonly<{ status: 'blocked' | 'idle' | 'initializing' | 'error' | 'closing' | 'closed' | 'close-error'; runtime: null }> |
-  Readonly<{ status: 'ready'; runtime: Runtime }>;
+  Readonly<{ status: 'recovering'; runtime: null; recovery: CashRecovery }> |
+  Readonly<{ status: 'ready'; runtime: Runtime; recovery?: CashRecovery }>;
+const unknownRecovery = (): CashRecovery => Object.freeze({ status: 'unknown' });
 
-/** One owner for the JS app lifetime. No storage work without an explicit factory.
- * Root/route remounts do not replace an unresolved editor or its database manager.
+/** One owner per JS lifetime. Journal mode is an explicit synthetic-only candidate.
+ * The legacy v1 fixture contract is unchanged; no production activation is implied.
  */
-export function createAccountsRoot(createDatabase: (() => Database) | null) {
+export function createAccountsRoot(createDatabase: (() => Database) | null, mode: 'legacy' | 'journal' = 'legacy') {
   let snapshot: AccountsRootSnapshot = Object.freeze({ status: createDatabase ? 'idle' : 'blocked', runtime: null });
   let database: Database | undefined;
   let runtime: Runtime | undefined;
+  let journal: ReturnType<typeof createCashJournal> | undefined;
   let initializing: Promise<boolean> | undefined;
+  let recoveryWork: Promise<boolean> | undefined;
   let closing: Promise<boolean> | undefined;
   let historyReads = 0;
   const listeners = new Set<() => void>();
@@ -26,31 +33,64 @@ export function createAccountsRoot(createDatabase: (() => Database) | null) {
   }
   function makeRuntime(db: Database): Runtime {
     const repository = createCashRepository(db);
+    const current = () => runtime === created;
     const guarded: CashRepository = Object.freeze({
       async create(command) {
-        if (snapshot.status !== 'ready') throw new Error('Accounts unavailable');
-        return repository.create(command);
+        if (!current() || snapshot.status !== 'ready') throw new Error('Accounts unavailable');
+        if (mode === 'legacy') return repository.create(command);
+        if (!journal) throw new Error('Cash journal unavailable');
+        const activeJournal = journal;
+        // Retained editor retries use the same immutable command. No second editor can enter.
+        try {
+          publish({ status: 'ready', runtime: created, recovery: unknownRecovery() });
+          const staged = await activeJournal.stage(command);
+          if (staged.status === 'empty') throw new Error('Missing staged command');
+          publish({ status: 'ready', runtime: created, recovery: staged });
+          const committed = await activeJournal.commit(command);
+          if (committed.status !== 'committed') throw new Error('Missing committed command');
+          publish({ status: 'ready', runtime: created, recovery: committed });
+          return { status: staged.status === 'committed' ? 'replayed' : 'created', accountId: committed.accountId };
+        } catch {
+          publish({ status: 'ready', runtime: created, recovery: unknownRecovery() });
+          throw new Error('Cash save requires reconciliation');
+        }
       },
       async manage(command) {
-        if (snapshot.status !== 'ready') throw new Error('Accounts unavailable');
+        if (!current() || snapshot.status !== 'ready' || mode === 'journal') throw new Error('Accounts unavailable');
         return repository.manage(command);
       },
       async list() {
-        if (snapshot.status !== 'ready' && snapshot.status !== 'initializing') throw new Error('Accounts unavailable');
+        if (!current() || (snapshot.status !== 'ready' && snapshot.status !== 'initializing')) throw new Error('Accounts unavailable');
         return repository.list();
       },
     });
-    return createCashRuntime(guarded);
+    const created: Runtime = createCashRuntime(guarded, retained => mode === 'legacy' ||
+      (current() && snapshot.status === 'ready' && (!snapshot.recovery || retained)));
+    return created;
+  }
+  async function finishInspection(state: CashJournalState, activeRuntime: Runtime): Promise<boolean> {
+    if (state.status !== 'empty') {
+      publish({ status: 'recovering', runtime: null, recovery: state });
+      return true;
+    }
+    await activeRuntime.list.refresh();
+    publish({ status: 'ready', runtime: activeRuntime });
+    return true;
   }
   function initialize(): Promise<boolean> {
     if (initializing) return initializing;
-    if (snapshot.status === 'ready') return Promise.resolve(true);
+    if (snapshot.status === 'ready' || snapshot.status === 'recovering') return Promise.resolve(true);
     if (!createDatabase || (snapshot.status !== 'idle' && snapshot.status !== 'error')) return Promise.resolve(false);
     const task = Promise.resolve().then(async () => {
       try {
         database ??= createDatabase();
         runtime ??= makeRuntime(database);
         await database.initialize();
+        if (mode === 'journal') {
+          journal ??= createCashJournal(database);
+          try { return await finishInspection(await journal.inspect(), runtime); }
+          catch { publish({ status: 'recovering', runtime: null, recovery: unknownRecovery() }); return false; }
+        }
         await runtime.list.refresh();
         publish({ status: 'ready', runtime });
         return true;
@@ -60,6 +100,48 @@ export function createAccountsRoot(createDatabase: (() => Database) | null) {
       }
     }).finally(() => { initializing = undefined; });
     initializing = task;
+    publish({ status: 'initializing', runtime: null });
+    return task;
+  }
+  /** Explicit recovery only. An active editor must settle and release/detach first.
+   * The displayed recovery object is a capability for this exact observation, not a new command.
+   */
+  function recoverCash(action: CashRecoveryAction, expected: CashRecovery): Promise<boolean> {
+    const observed = snapshot.status === 'ready' || snapshot.status === 'recovering' ? snapshot.recovery : undefined;
+    const editor = runtime?.getEditor();
+    if (mode !== 'journal' || !journal || !database || !runtime || !observed || observed !== expected ||
+        recoveryWork || initializing || closing || historyReads || runtime.list.getSnapshot().busy || editor?.attached || editor?.running) return Promise.resolve(false);
+    if (action !== 'inspect' && (expected.status === 'unknown' ||
+        (action === 'acknowledge' ? expected.status !== 'committed' : expected.status !== 'prepared'))) return Promise.resolve(false);
+    const activeJournal = journal;
+    const db = database;
+    const task = Promise.resolve().then(async () => {
+      try {
+        const actual = await activeJournal.inspect();
+        // Only after an authoritative read may a detached in-memory editor be retired.
+        if (editor) runtime = makeRuntime(db);
+        const activeRuntime = runtime!;
+        if (action === 'inspect') return await finishInspection(actual, activeRuntime);
+        if (actual.status === 'empty' || expected.status === 'unknown' || actual.status !== expected.status ||
+            actual.command.operationKey !== expected.command.operationKey) {
+          await finishInspection(actual, activeRuntime);
+          return false;
+        }
+        if (action === 'resume') return await finishInspection(await activeJournal.commit(expected.command), activeRuntime);
+        if (action === 'cancel') await activeJournal.cancel(expected.command);
+        else if (action === 'acknowledge' && actual.status === 'committed') {
+          await activeRuntime.list.refresh();
+          const read = activeRuntime.list.getSnapshot().read;
+          if (read.status !== 'ready' || !read.model.active.some(row => row.account.id === actual.accountId)) throw new Error('Committed account unavailable');
+          await activeJournal.acknowledge(expected.command);
+        } else throw new Error('Invalid recovery action');
+        return await finishInspection(await activeJournal.inspect(), activeRuntime);
+      } catch {
+        publish({ status: 'recovering', runtime: null, recovery: unknownRecovery() });
+        return false;
+      }
+    }).finally(() => { recoveryWork = undefined; });
+    recoveryWork = task;
     publish({ status: 'initializing', runtime: null });
     return task;
   }
@@ -73,7 +155,7 @@ export function createAccountsRoot(createDatabase: (() => Database) | null) {
   function close(): Promise<boolean> {
     if (closing) return closing;
     if (snapshot.status === 'closed') return Promise.resolve(true);
-    if (snapshot.status === 'close-error' || initializing || historyReads || runtime?.getEditor() || runtime?.list.getSnapshot().busy) return Promise.resolve(false);
+    if (snapshot.status === 'close-error' || initializing || recoveryWork || historyReads || runtime?.getEditor() || runtime?.list.getSnapshot().busy) return Promise.resolve(false);
     const task = Promise.resolve().then(async () => {
       try {
         await database?.close();
@@ -92,6 +174,7 @@ export function createAccountsRoot(createDatabase: (() => Database) | null) {
     getSnapshot: () => snapshot,
     subscribe(listener: () => void): () => void { listeners.add(listener); return () => { listeners.delete(listener); }; },
     initialize,
+    recoverCash,
     readCashHistory,
     close,
   });

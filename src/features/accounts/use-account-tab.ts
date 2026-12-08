@@ -14,7 +14,7 @@ const unavailableSnapshot = (): CashListSnapshot | null => null;
 
 export function useAccountTab() {
   const { onAdd, onOpenAccount } = useAccountEntryNavigation();
-  const { snapshot, initialize } = useAccountsRoot();
+  const { snapshot, initialize, recoverCash, synthetic, enableSynthetic } = useAccountsRoot();
   const { preferences } = useCurrencyPreferences();
   const list = snapshot.status === 'ready' ? snapshot.runtime.list : null;
   const current = useSyncExternalStore<CashListSnapshot | null>(list?.subscribe ?? subscribeUnavailable, list?.getSnapshot ?? unavailableSnapshot, list?.getSnapshot ?? unavailableSnapshot);
@@ -25,9 +25,14 @@ export function useAccountTab() {
   let overview: AccountOverview | null = null;
   let message = 'Account storage is not active. Saved balances are unavailable.';
   let onRefresh: (() => void) | undefined;
+  let refreshLabel = 'Refresh accounts';
+  const pending = snapshot.status === 'ready' || snapshot.status === 'recovering' ? snapshot.recovery : undefined;
   if (snapshot.status === 'idle' || snapshot.status === 'error') {
     message = snapshot.status === 'error' ? 'Account storage could not be initialized.' : 'Account storage is ready to initialize.';
     onRefresh = () => { void initialize(); };
+    refreshLabel = snapshot.status === 'error' ? 'Retry storage initialization' : 'Initialize synthetic Cash storage';
+  } else if (snapshot.status === 'recovering') {
+    message = 'Cash save recovery is required before new writes.';
   } else if (snapshot.status === 'initializing' || current?.read.status === 'loading') {
     message = 'Loading accounts...';
   } else if (list && current) {
@@ -45,7 +50,20 @@ export function useAccountTab() {
       message = 'Sample accounts only. These are not saved financial records.';
     } else if (rows) overview = buildAccountOverview(rows, preferences.mainCode, format);
   } catch { overview = null; message = 'Account totals could not be verified.'; }
-  return { onAdd, overview, message, preview, onRefresh, onOpenAccount: (accountId: string) => {
+  const editor = snapshot.status === 'ready' ? snapshot.runtime.getEditor() : null;
+  const recoveryBlocked = !!(editor?.attached || editor?.running || current?.busy);
+  const recovery = pending && synthetic ? {
+    message: pending.status === 'unknown' ? 'Recovery could not be verified. Retry inspection or restart the test app; do not reset storage.'
+      : (pending.status === 'prepared' ? 'Pending synthetic Cash: ' : 'Committed synthetic Cash: ') +
+        pending.command.name + ' | ' + pending.command.currency + ' ' + pending.command.openingAmount + ' | ' + pending.command.effectiveDate,
+    blocked: recoveryBlocked,
+    onInspect: () => { void recoverCash('inspect', pending); },
+    onResume: pending.status === 'prepared' ? () => { void recoverCash('resume', pending); } : undefined,
+    onCancel: pending.status === 'prepared' ? () => { void recoverCash('cancel', pending); } : undefined,
+    onAcknowledge: pending.status === 'committed' ? () => { void recoverCash('acknowledge', pending); } : undefined,
+  } : undefined;
+  if (synthetic) message = 'Synthetic test storage only. Do not enter real financial data. ' + message;
+  return { onAdd, overview, message, preview, onRefresh, refreshLabel, recovery, onEnableSynthetic: snapshot.status === 'blocked' ? enableSynthetic : undefined, onOpenAccount: (accountId: string) => {
     if (overview?.groups.some(group => group.rows.some(row => row.id === accountId))) onOpenAccount({ accountId, source: preview ? 'sample' : 'saved' });
   }, onTogglePreview: canPreview ? () => setShowSample(value => !value) : undefined };
 }
