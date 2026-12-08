@@ -14,8 +14,8 @@ import { CARD_DAY_LABELS, CARD_MONTH_DAYS, formatCardMonthDay, type CardDayField
 import { daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, formatCalendarDateDisplay, formatCalendarNavigationLabel, localCalendarToday, type CalendarAccountGroup, type CalendarDatePicker, type CalendarMode, type CalendarStep } from './calendar-date-draft';
 import { calendarHeaderPageSpan, calendarPageIndex, calendarPagePart, calendarPeriodChoices, calendarYearRange, navigateCalendarPicker, type CalendarNavigationIntent } from './calendar-picker-navigation';
 import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction, type AccountSetupSession, type CurrencyChange } from './account-setup-session';
-import type { CashFormContext } from './groups/cash/cash-form';
-import { useSyntheticCashEditor } from './groups/cash/use-synthetic-cash-editor';
+import { sharedFormContext } from './application/shared-account-form';
+import { useSyntheticSharedEditor } from './use-synthetic-shared-editor';
 
 export function useAddAccount() {
   const router = useRouter();
@@ -52,7 +52,7 @@ export function useAddAccount() {
   if (current !== session) setDraftState({ ...draftState, session: current });
 
   function dispatch(action: AccountSetupAction) {
-    if (closing.current || cash.blocksEdits()) return;
+    if (closing.current || saveEditor.blocksEdits()) return;
     // Old native callbacks must not reconcile with their render's obsolete preferences.
     const latest = getSnapshot();
     const activePreferences = latest.isReady && !latest.hasReadError ? latest.preferences : null;
@@ -84,23 +84,17 @@ export function useAddAccount() {
   const menuAnchors = useRef(new Map<number, NativePopupAnchor>());
   useLayoutEffect(() => { menuOrigin.current = activeMenu; }, [activeMenu]);
   const { interactionBlocked: overlayBlocked, preventRemove } = accountEditorInteraction(sheetRequested, activeMenu !== null, exitRequested);
-  function cashContext(value: AccountSetupSession, allowedCurrencies: readonly string[], ready: boolean): CashFormContext {
-    return { group: value.group, draft: value.group === 'cash' ? value.drafts.cash ?? null : null,
-      formRevision: value.formRevision, moneyRevision: value.moneyRevisions.cash, allowedCurrencies,
-      interactionReady: ready && !value.pickerOpen && !value.bankModes.editor && !value.modeMenu &&
-        !value.cardDayPicker && !value.calendarDatePicker && !value.currencyChange && !value.moneyInputErrors.cash?.length };
-  }
-  const cash = useSyntheticCashEditor(
-    cashContext(current, available ? accountCurrencies(preferences) : [], available && sceneReady && !overlayBlocked),
+  const saveEditor = useSyntheticSharedEditor(
+    sharedFormContext(current, available ? accountCurrencies(preferences) : [], editRevision, available && sceneReady && !overlayBlocked),
     () => {
       const latest = getSnapshot();
       const ready = latest.isReady && !latest.hasReadError;
-      return cashContext(ready ? reconcileAccountSetup(current, latest.preferences) : current,
-        ready ? accountCurrencies(latest.preferences) : [],
-        ready && sceneReady && navigation.isFocused() && !closing.current && latestEdit.current === editRevision);
+      return sharedFormContext(ready ? reconcileAccountSetup(current, latest.preferences) : current,
+        ready ? accountCurrencies(latest.preferences) : [], editRevision,
+        ready && sceneReady && !overlayBlocked && navigation.isFocused() && !closing.current && latestEdit.current === editRevision);
     },
   );
-  const interactionBlocked = overlayBlocked || cash.locked;
+  const interactionBlocked = overlayBlocked || saveEditor.locked;
   function dismissModeMenu() {
     if (closing.current || !activeMenu || menuOrigin.current?.key !== activeMenu.key) return;
     menuOrigin.current = null;
@@ -127,9 +121,9 @@ export function useAddAccount() {
     else if (activeCurrencyChange) dispatch({ type: 'currency.cancel', key: activeCurrencyChange.key });
     else dismissPicker();
   }
-  usePreventRemove(preventRemove || (!exitRequested && cash.locked), () => {
-    if (closing.current || cash.isRunning()) return;
-    if (cash.blocksEdits()) close();
+  usePreventRemove(preventRemove || (!exitRequested && saveEditor.locked), () => {
+    if (closing.current || saveEditor.isRunning()) return;
+    if (saveEditor.blocksEdits()) close();
     else if (activeMenu) dismissModeMenu();
     else dismissSheet();
   });
@@ -147,8 +141,8 @@ export function useAddAccount() {
   }, [exitRequested]);
 
   function close() {
-    if (!navigation.isFocused() || closing.current || cash.isRunning()) return;
-    exitToAccount.current = cash.blocksEdits();
+    if (!navigation.isFocused() || closing.current || saveEditor.isRunning()) return;
+    exitToAccount.current = saveEditor.blocksEdits();
     requestAccountEditorClose(closing, () => {
       Keyboard.dismiss();
       setExitRequested(true);
@@ -158,9 +152,9 @@ export function useAddAccount() {
   // A settled Save may dismiss only its own focused route. Keep the lease
   // until actual unmount and use the same two-phase Close as manual recovery.
   useFocusEffect(useCallback(() => {
-    requestSavedAccountEditorClose(autoCloseAttempt, cash.savedEditorId,
-      id => !closing.current && navigation.isFocused() && cash.isSavedEditor(id), close);
-  }, [cash.savedEditorId, cash.isSavedEditor, navigation, close]));
+    requestSavedAccountEditorClose(autoCloseAttempt, saveEditor.savedEditorId,
+      id => !closing.current && navigation.isFocused() && saveEditor.isSavedEditor(id), close);
+  }, [saveEditor.savedEditorId, saveEditor.isSavedEditor, navigation, close]));
 
   const group = current.group;
   const draft = group === null ? undefined : current.drafts[group];
@@ -362,17 +356,17 @@ export function useAddAccount() {
     reduceMotion,
     status,
     onRetry: hasReadError ? () => { void retryRead(); } : undefined,
-    groupDisabled: cash.locked || exitRequested,
-    onOpenPicker: () => { if (!closing.current && !interactionBlocked && !cash.blocksEdits()) { Keyboard.dismiss(); tap(); dispatch({ type: 'picker.open' }); } },
+    groupDisabled: saveEditor.locked || exitRequested,
+    onOpenPicker: () => { if (!closing.current && !interactionBlocked && !saveEditor.blocksEdits()) { Keyboard.dismiss(); tap(); dispatch({ type: 'picker.open' }); } },
     onDismissSheet: dismissSheet,
     onClose: close,
-    cashMessage: cash.message,
+    cashMessage: saveEditor.message,
     amountError,
-    onCashRetryRefresh: !exitRequested && cash.onRetryRefresh ? () => {
-      if (!closing.current && navigation.isFocused()) cash.onRetryRefresh?.();
+    onCashRetryRefresh: !exitRequested && saveEditor.onRetryRefresh ? () => {
+      if (!closing.current && navigation.isFocused()) saveEditor.onRetryRefresh?.();
     } : undefined,
-    saveAction: { label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !cash.canSave || exitRequested,
-      onPress: () => { if (!closing.current && navigation.isFocused()) { Keyboard.dismiss(); cash.save(); } } },
+    saveAction: { label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !saveEditor.canSave || exitRequested,
+      onPress: () => { if (!closing.current && navigation.isFocused()) { Keyboard.dismiss(); saveEditor.save(); } } },
     choices: ACCOUNT_GROUPS.map((choice) => ({
       id: choice.id,
       label: choice.label,

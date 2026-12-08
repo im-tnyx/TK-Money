@@ -1,6 +1,7 @@
 import { verifyCashHistory } from '../accounts/cash-storage-evidence';
 import { inspectCashJournalInSession, inspectSharedCashJournalInSession } from '../accounts/cash-journal';
 import { inspectSharedAccountJournalInSession } from '../accounts/shared-account-journal';
+import { CASH_JOURNAL_MIGRATIONS } from './cash-journal-migrations';
 import { ACCOUNT_JOURNAL_MIGRATIONS } from './account-journal-migrations';
 import { createSqliteDatabase, SqliteFoundationError, type ReadSession, type SqliteDriver } from './database';
 
@@ -61,7 +62,7 @@ export function createGuardedAccountUpgradeDatabase(open: () => Promise<SqliteDr
   return createGuardedUpgrade(open, inspectSharedCashJournalInSession);
 }
 
-/** Isolated mixed Cash/Bank owner; never pass a live native location yet. */
+/** Mixed Cash/Bank guarded manager. Only the exclusive synthetic owner may bind a native location. */
 export function createGuardedSharedAccountDatabase(open: () => Promise<SqliteDriver>) {
   return createGuardedUpgrade(open, inspectSharedAccountJournalInSession);
 }
@@ -82,4 +83,16 @@ function createGuardedUpgrade(open: () => Promise<SqliteDriver>, inspect: (sessi
       await verifyV3Foundation(session, inspect);
     },
   });
+}
+
+/** V2 recovery-only connection: no migration from a different version. The
+ * exclusive composition owner exposes only explicit inspection/recovery. */
+export function createGuardedLegacyRecoveryDatabase(open: () => Promise<SqliteDriver>) {
+  async function verify(session: ReadSession, version: number): Promise<void> {
+    requireConsistent(version === 2);
+    await verifySchema(session, 2);
+    await verifyCashHistory(session);
+    await inspectCashJournalInSession(session);
+  }
+  return createSqliteDatabase(open, CASH_JOURNAL_MIGRATIONS, { beforeMigrations: verify, afterMigrations: verify });
 }

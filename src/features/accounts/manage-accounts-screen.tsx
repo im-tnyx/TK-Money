@@ -46,7 +46,7 @@ function CashManagementSheet({ sheet }: { sheet: Model['sheet'] }) {
   </BottomSheet>;
 }
 
-export function ManageAccountsScreen({ onBack, onAdd, active, archived, showRows, message, notice, sheet, addDisabled, onRefresh }: Model) {
+export function ManageAccountsScreen({ onBack, onAdd, active, archived, bankRows, showRows, message, notice, sheet, addDisabled, onRefresh }: Model) {
   const { colors, fontStyle, resolvedSurfaceStyle } = useAppTheme();
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }];
@@ -68,6 +68,14 @@ export function ManageAccountsScreen({ onBack, onAdd, active, archived, showRows
           </View>)}
         </Card>
       </View>
+      {bankRows.length > 0 && <View>
+        <Text accessibilityRole="header" style={heading}>Bank Account</Text>
+        <Card border="outline">
+          {bankRows.map((row, index) => <View key={row.id} style={index > 0 ? [styles.divider, { borderTopColor: dividerColor }] : undefined}>
+            <SelectionRow label={row.name} value={row.amount} density="account-list" separator={false} showChevron={false} />
+          </View>)}
+        </Card>
+      </View>}
       {archived.length > 0 && <View>
         <Text accessibilityRole="header" style={heading}>Archived Accounts</Text>
         <Card border="outline">

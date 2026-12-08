@@ -88,7 +88,7 @@ export function AccountScreen({ onAdd, overview, message, footerNotice, preview,
       {onRefresh && <Button label={refreshLabel} variant="outline" onPress={onRefresh} />}
       {recovery && <Card border="outline">
         <View style={styles.summary}>
-          <Text style={heading}>Cash Save Recovery</Text>
+          <Text style={heading}>Account Save Recovery</Text>
           <Text style={caption}>{recovery.message}</Text>
           {recovery.blocked && <Text style={caption}>Finish or detach the current editor first.</Text>}
           <Button label="Check recovery" variant="outline" disabled={recovery.blocked} onPress={recovery.onInspect} />
@@ -97,7 +97,7 @@ export function AccountScreen({ onAdd, overview, message, footerNotice, preview,
           {recovery.onAcknowledge && <Button label="Acknowledge saved account" variant="outline" disabled={recovery.blocked} onPress={recovery.onAcknowledge} />}
         </View>
       </Card>}
-      {onEnableSynthetic && <Button label="Use synthetic Cash storage" variant="outline" onPress={onEnableSynthetic} />}
+      {onEnableSynthetic && <Button label="Use synthetic account storage" variant="outline" onPress={onEnableSynthetic} />}
       {onTogglePreview && <Button label={preview ? 'Hide sample accounts' : 'Preview sample accounts'} variant="outline" onPress={onTogglePreview} />}
       {footerNotice !== null && <Text style={caption}>{footerNotice}</Text>}
     </View>

@@ -10,19 +10,19 @@ test('production stays blocked and synthetic native storage requires explicit de
   const screen = read('src/features/accounts/account-screen.tsx');
   const editor = read('src/features/accounts/use-add-account.ts');
   assert.match(provider, /const owner = createNativeAccountsOwner\(null\)/);
-  assert.match(provider, /const syntheticOwner = __DEV__ && \(Platform.OS === 'android' \|\| Platform.OS === 'ios'\)\s*\? createAccountsRoot\(createSyntheticCashDatabase, 'journal'\) : null/);
-  assert.match(provider, /useState\(\(\) => selectedOwner\)/);
+  assert.match(provider, /const syntheticOwner = __DEV__ && \(Platform.OS === 'android' \|\| Platform.OS === 'ios'\)\s*\? createSyntheticAccountsOwner\(openSyntheticAccountsConnection\) : null/);
+  assert.match(provider, /useState<typeof syntheticOwner>\(\(\) => selectedOwner\)/);
   assert.match(provider, /selectedOwner = syntheticOwner;\s*setRoot\(syntheticOwner\)/);
   assert.doesNotMatch(provider, /useEffect\(|\.initialize\(\)|\.close\(\)/);
   assert.match(native, /SYNTHETIC_CASH_DATABASE_NAME = 'tk-money-c1i-synthetic-cash-v2.db'/);
   assert.match(native, /typeof __DEV__ === 'undefined' \|\| !__DEV__/);
   assert.match(native, /createExpoSqliteOpener\(openNativeDatabase, \{ name: SYNTHETIC_CASH_DATABASE_NAME, directory: defaultDatabaseDirectory \}\)\(\)/);
-  assert.match(native, /}, CASH_JOURNAL_MIGRATIONS\)/);
+  assert.match(native, /createSqliteDatabase\(openSyntheticAccountsConnection, CASH_JOURNAL_MIGRATIONS\)/);
   assert.doesNotMatch(native, /deleteDatabase|DROP TABLE/);
-  assert.match(tab, /onEnableSynthetic: snapshot.status === 'blocked' \? enableSynthetic : undefined/);
-  assert.match(screen, /onEnableSynthetic && <Button label="Use synthetic Cash storage"/);
-  assert.match(tab, /onRefresh = \(\) => \{ void initialize\(\); \}/);
-  assert.match(editor, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !cash.canSave/);
+  assert.match(tab, /onEnableSynthetic: !synthetic \? enableSynthetic : undefined/);
+  assert.match(screen, /onEnableSynthetic && <Button label="Use synthetic account storage"/);
+  assert.match(tab, /onRefresh = \(\) => \{ void root\?\.initialize\(\); \}/);
+  assert.match(editor, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !saveEditor.canSave/);
 });
 
 test('journal startup inspects before ready; recovery actions never create a new command', () => {
@@ -46,11 +46,11 @@ test('synthetic test lane and pending recovery stay explicitly labeled across Ac
   assert.match(tab, /Synthetic test storage only\. Do not enter real financial data\./);
   assert.match(detail, /if \(synthetic\) message = 'Synthetic test storage only\. '/);
   assert.match(tab, /pending && synthetic \?/);
-  assert.match(tab, /recoverCash\('inspect', pending\)/);
-  assert.match(tab, /pending.status === 'prepared' \? \(\) => \{ void recoverCash\('resume', pending\); \}/);
-  assert.match(tab, /pending.status === 'prepared' \? \(\) => \{ void recoverCash\('cancel', pending\); \}/);
-  assert.match(tab, /pending.status === 'committed' \? \(\) => \{ void recoverCash\('acknowledge', pending\); \}/);
-  assert.match(screen, /Cash Save Recovery/);
+  assert.match(tab, /onInspect: \(\) => recover\('inspect'\)/);
+  assert.match(tab, /pending.status === 'prepared' \? \(\) => recover\('resume'\) : undefined/);
+  assert.match(tab, /pending.status === 'prepared' \? \(\) => recover\('cancel'\) : undefined/);
+  assert.match(tab, /pending.status === 'committed' \? \(\) => recover\('acknowledge'\) : undefined/);
+  assert.match(screen, /Account Save Recovery/);
   assert.match(screen, /disabled=\{recovery.blocked\}/);
 });
 
@@ -64,37 +64,38 @@ test('recovery controls subscribe to root admission rather than an unobserved ed
   assert.match(root, /created.subscribeEditor\(notifyRecovery\)/);
   assert.match(root, /created.list.subscribe\(notifyRecovery\)/);
   assert.match(provider, /useSyncExternalStore\(root.subscribeRecovery, root.getRecoveryBlocked, root.getRecoveryBlocked\)/);
-  assert.match(tab, /blocked: recoveryBlocked/);
+  assert.match(tab, /blocked: snapshot\?\.status === 'legacy-recovery' \? snapshot.busy : !!\(current\?\.busy \|\| current\?\.editor\)/);
   assert.doesNotMatch(tab, /\.getEditor\(\)/);
   assert.match(runtime, /getEditor: \(\) => editorSnapshot/);
 });
 
-test('Add Cash Save binds only a current synthetic runtime and locks the submitted route until removal', () => {
-  const hook = read('src/features/accounts/groups/cash/use-synthetic-cash-editor.ts');
+test('Add Cash and Bank Save bind one current synthetic runtime and lock the submitted route until removal', () => {
+  const hook = read('src/features/accounts/use-synthetic-shared-editor.ts');
   const editor = read('src/features/accounts/use-add-account.ts');
   const view = read('src/features/accounts/add-account-screen.tsx');
   const provider = read('src/platform/accounts/accounts-provider.tsx');
-  assert.match(provider, /getRootSnapshot: root.getSnapshot/);
+  const runtime = read('src/features/accounts/application/shared-account-runtime.ts');
+  assert.match(provider, /useSyncExternalStore\(root\?\.subscribe/);
   assert.match(hook, /const enabled = __DEV__ && synthetic/);
-  assert.match(hook, /enabled && snapshot.status === 'ready' \? snapshot.runtime : null/);
-  assert.match(hook, /now.runtime !== runtime \|\| now.recovery/);
-  assert.match(hook, /sameCashFormOrigin\(expected.value.origin, current.value.origin\)/);
-  assert.match(hook, /if \(runtime.getEditor\(\)\) return/);
-  assert.match(hook, /runtime.attachEditor\(id, \{ readContext: \(\) => live.current\(\), prepareIdentity: identities.prepareIdentity \}\)/);
+  assert.match(hook, /enabled && snapshot\?\.status === 'shared' \? snapshot.runtime : null/);
+  assert.match(hook, /now.runtime !== runtime \|\|\s*now.value.status !== 'ready' \|\| now.value.busy \|\| now.value.recovery \|\| blocksEdits\(\)/);
+  assert.match(hook, /expected.origin !== current.origin/);
+  assert.match(runtime, /snapshot.status !== 'ready' \|\| snapshot.busy \|\| snapshot.recovery \|\| !snapshot.rows \|\| editor/);
+  assert.match(hook, /runtime.attachEditor\(\(\) => live.current\(\)\)/);
   assert.match(hook, /void b.lease.save\(rendered\)/);
   assert.match(hook, /if \(b && !b.lease.release\(\)\) b.lease.detach\(\)/);
   assert.match(hook, /mounted.current = false/);
-  assert.match(hook, /'saved-refresh-failed' && !isRunning\(\)\) void b.lease.retryRefresh\(\)/);
-  assert.doesNotMatch(hook, /retrySave\(|recoverCash\(|acknowledge\(/);
+  assert.match(hook, /!isRunning\(\) && b.runtime.getSnapshot\(\).editor\?\.status === 'saved-refresh-failed'\) void b.lease.retryRefresh\(\)/);
+  assert.doesNotMatch(hook, /retrySave\(|recoverLegacy\(|acknowledge\(/);
   assert.match(editor, /latestEdit.current === editRevision/);
-  assert.match(editor, /interactionBlocked = overlayBlocked \|\| cash.locked/);
+  assert.match(editor, /interactionBlocked = overlayBlocked \|\| saveEditor.locked/);
   assert.match(editor, /canGoBack: \(\) => !exitToAccount.current && exitRoute.current.navigation.canGoBack\(\)/);
   assert.match(view, /<Button label="Retry account refresh"/);
   assert.doesNotMatch(view + editor, /onCashReturn|<Button label="Return to Account"/);
-  assert.match(hook, /const savedEditorId = owned\?\.state.status === 'saved' && !owned.running \? owned.id : null/);
-  assert.match(hook, /!mounted.current \|\| !b \|\| b.id !== id \|\| now.status !== 'ready' \|\| now.runtime !== b.runtime/);
-  assert.match(hook, /current.id === id && current.attached && !current.running && current.state.status === 'saved'/);
-  assert.match(editor, /useFocusEffect\(useCallback\(\(\) => \{\s*requestSavedAccountEditorClose\(autoCloseAttempt, cash.savedEditorId,\s*id => !closing.current && navigation.isFocused\(\) && cash.isSavedEditor\(id\), close\)/);
+  assert.match(hook, /const savedEditorId = owned\?\.status === 'saved' && !running \? String\(owned.id\) : null/);
+  assert.match(hook, /!mounted.current \|\| !b \|\| String\(b.lease.id\) !== id \|\| now\?\.status !== 'shared' \|\| now.runtime !== b.runtime/);
+  assert.match(hook, /current.status === 'ready' && !current.busy && !current.recovery &&\s*current.editor\?\.id === b.lease.id && current.editor.attached && current.editor.status === 'saved'/);
+  assert.match(editor, /useFocusEffect\(useCallback\(\(\) => \{\s*requestSavedAccountEditorClose\(autoCloseAttempt, saveEditor.savedEditorId,\s*id => !closing.current && navigation.isFocused\(\) && saveEditor.isSavedEditor\(id\), close\)/);
   assert.match(hook, /Synthetic test storage only\. Do not enter real financial data\./);
 });
 
@@ -119,8 +120,8 @@ test('Manage Accounts observes Cash runtime admission and confirms only current 
   const view = read('src/features/accounts/manage-accounts-screen.tsx');
   const intent = read('src/features/accounts/cash-management-intent.ts');
   assert.match(hook, /const enabled = __DEV__ && synthetic/);
-  assert.match(hook, /enabled && snapshot.status === 'ready' \? snapshot.runtime : null/);
-  assert.match(hook, /now.status === 'ready' && now.runtime === expected && !now.recovery/);
+  assert.match(hook, /enabled && snapshot\?\.status === 'shared' \? snapshot.management : null/);
+  assert.match(hook, /now\?\.status === 'shared' && now.management === expected && now.value.status === 'ready' && !now.value.recovery/);
   assert.match(hook, /useSyncExternalStore\(runtime\?\.subscribeEditor/);
   assert.match(hook, /value.runtime.canManage\(\)/);
   assert.match(hook, /editorRef.current !== displayed \|\| submitting.current \|\| !focused\(\)/);
@@ -153,4 +154,26 @@ test('Manage Accounts has no routine refresh button and retries only a current r
   assert.match(hook, /const live = runtime.list.getSnapshot\(\);\s*if \(currentRuntime\(runtime\) && live.read.status === 'error' && !live.busy && !runtime.getEditor\(\) && !editorRef.current && !submitting.current\) \{\s*void runtime.list.refresh\(\).catch/);
   assert.match(list, /await repository.manage\(command\)[\s\S]*?try \{ await load\(\); refresh = 'success'; \}/);
   assert.match(hook, /useSyncExternalStore<CashListSnapshot \| null>\(runtime\?\.list.subscribe/);
+});
+
+test('selected native owner is exclusive; legacy recovery handoff closes before V3 and never stages another V2 command', () => {
+  const owner = read('src/platform/accounts/synthetic-accounts-owner.ts');
+  const upgrade = read('src/data/sqlite/account-upgrade.ts');
+  const runtime = read('src/features/accounts/application/shared-account-runtime.ts');
+  const provider = read('src/platform/accounts/accounts-provider.tsx');
+  const tab = read('src/features/accounts/use-account-tab.ts');
+  assert.match(owner, /if \(legacy\) \{\s*await legacy.close\(\);\s*legacy = undefined;\s*journal = undefined;/);
+  assert.match(owner, /error.code !== 'migration-pending'\) throw error;\s*await v3.close\(\);\s*legacy = createGuardedLegacyRecoveryDatabase\(open\)/);
+  assert.match(upgrade, /function createGuardedLegacyRecoveryDatabase[\s\S]*?requireConsistent\(version === 2\)[\s\S]*?await verifySchema\(session, 2\)[\s\S]*?await verifyCashHistory\(session\)[\s\S]*?await inspectCashJournalInSession\(session\)/);
+  assert.doesNotMatch(owner, /journal.stage\(|journal.manage\(|deleteDatabase|DROP TABLE/);
+  assert.match(owner, /snapshot.recovery !== expected/);
+  assert.match(owner, /JSON.stringify\(expected.command\) !== JSON.stringify\(actual.command\)/);
+  assert.match(owner, /createCashRepository\(legacy\).list\(\)[\s\S]*?row.balance.minorUnits !== amount.minorUnits[\s\S]*?await journal.acknowledge\(actual.command\)/);
+  assert.match(owner, /const next = await journal.inspect\(\);\s*if \(next.status === 'empty'\) return await enterV3\(\)/);
+  assert.match(owner, /const next = createSharedAccountRuntime\(createSharedAccountJournal\(v3\), clock\)/);
+  assert.match(provider, /const owner = createNativeAccountsOwner\(null\)/);
+  assert.match(tab, /root.getSnapshot\(\) !== snapshot/);
+  assert.match(tab, /root.recoverLegacy\(action, snapshot.recovery\)/);
+  assert.match(tab, /snapshot.runtime.recover\(action, snapshot.value.recovery\)/);
+  assert.match(runtime, /snapshot.recovery !== expected/);
 });

@@ -63,7 +63,7 @@ test('Add Account keeps the disabled circular Save symbol visible and admits onl
   const screen = read('src/features/accounts/add-account-screen.tsx');
   const controller = read('src/features/accounts/use-add-account.ts');
   const cash = read('src/features/accounts/groups/cash/use-synthetic-cash-editor.ts');
-  assert.match(controller, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !cash.canSave \|\| exitRequested,\s*onPress: \(\) => \{ if \(!closing.current && navigation.isFocused\(\)\) \{ Keyboard.dismiss\(\); cash.save\(\); \} \} \}/);
+  assert.match(controller, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !saveEditor.canSave \|\| exitRequested,\s*onPress: \(\) => \{ if \(!closing.current && navigation.isFocused\(\)\) \{ Keyboard.dismiss\(\); saveEditor.save\(\); \} \} \}/);
   assert.match(cash, /const enabled = __DEV__ && synthetic/);
   assert.match(cash, /const canSave = !!runtime && !pending && !list\?\.busy && listReady\(list\?\.read.status\) && \(!editor \|\| !!owned\) && !locked && valid.ok/);
   assert.match(cash, /now.runtime !== runtime \|\| now.recovery/);

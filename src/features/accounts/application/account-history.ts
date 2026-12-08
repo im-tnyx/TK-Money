@@ -1,3 +1,4 @@
+import type { BankPaymentMode } from '../../../domain/accounts/bank/payment-modes';
 import type { Account } from '../../../domain/accounts/account';
 import type { EventKind } from '../../../domain/ledger/event-type';
 import type { Money } from '../../../domain/money/money';
@@ -7,4 +8,5 @@ export type AccountMovement = Readonly<{
   id: string; accountId: string; kind: EventKind; effectiveDate: string; recordedAt: string; money: Money;
 }>;
 export type AccountHistory = Readonly<{ account: Account; balance: Money; movements: readonly AccountMovement[] }>;
+export type SharedAccountHistory = AccountHistory & Readonly<{ paymentModes: readonly BankPaymentMode[] }>;
 export type AccountDetailTarget = Readonly<{ accountId: string; source: 'saved' | 'sample' }>;

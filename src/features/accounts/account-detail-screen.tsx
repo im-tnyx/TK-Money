@@ -8,7 +8,7 @@ import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
 import { SelectionRow } from '../../shared/ui/selection-row';
 import type { useAccountDetail } from './use-account-detail';
 
-export function AccountDetailScreen({ model, message, onRetry, onBack }: ReturnType<typeof useAccountDetail>) {
+export function AccountDetailScreen({ model, paymentModes, message, onRetry, onBack }: ReturnType<typeof useAccountDetail>) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
@@ -33,6 +33,13 @@ export function AccountDetailScreen({ model, message, onRetry, onBack }: ReturnT
         </View>
       </View>
     </Card>
+    {paymentModes !== null && <>
+      <Text accessibilityRole="header" style={heading}>Linked Payment Modes</Text>
+      <Card border="outline">
+        {paymentModes.length === 0 && <SelectionRow label="No linked payment modes" showChevron={false} />}
+        {paymentModes.map(mode => <SelectionRow key={mode.id} label={mode.name} subtitle={mode.label} showChevron={false} />)}
+      </Card>
+    </>}
     <Text accessibilityRole="header" style={heading}>Transaction History</Text>
     {model?.days.map(day => <Card key={day.date} border="outline">
       <View style={[styles.columns, styles.dayHeader, { borderBottomColor: dividerColor }]}>

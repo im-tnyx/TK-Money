@@ -2,17 +2,17 @@ import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { useFocusEffect, useNavigation, usePreventRemove } from 'expo-router';
 import { Keyboard } from 'react-native';
 import { ACCOUNT_NAME_MAX_LENGTH, isAccountNameDraft } from '../../domain/accounts/account-validation';
-import { useAccountsRoot } from '../../platform/accounts/accounts-provider';
+import { useSyntheticAccountsRoot } from '../../platform/accounts/accounts-provider';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { formatAccountAmount } from './account-overview';
 import type { CashAccountRow } from './application/cash-repository';
 import { isCurrentCashManagementTarget, prepareCashManagementIntent, type CashManagementTarget } from './cash-management-intent';
 import type { CashListSnapshot } from './groups/cash/cash-list-controller';
-import type { createCashRuntime } from './groups/cash/cash-runtime';
+import type { createSharedCashManagementView } from './application/shared-cash-management-view';
 import { useAccountEntryNavigation } from './use-account-entry-navigation';
 
-type Runtime = ReturnType<typeof createCashRuntime>;
+type Runtime = ReturnType<typeof createSharedCashManagementView>;
 type Editor = Readonly<{ key: number; runtime: Runtime; target: CashManagementTarget; kind: 'actions' | 'rename' | 'archive'; name: string; error: string | null }>;
 const noSubscribe = () => () => {};
 const noSnapshot = () => null;
@@ -32,11 +32,11 @@ export function useManageAccounts() {
   const entry = useAccountEntryNavigation();
   const navigation = useNavigation();
   const { tap } = useHapticFeedback();
-  const { snapshot, synthetic, getRootSnapshot } = useAccountsRoot();
+  const { root, snapshot, synthetic } = useSyntheticAccountsRoot();
   const { preferences } = useCurrencyPreferences();
   const enabled = __DEV__ && synthetic;
-  const runtime = enabled && snapshot.status === 'ready' ? snapshot.runtime : null;
-  const pendingRecovery = enabled && (snapshot.status === 'ready' || snapshot.status === 'recovering') && !!snapshot.recovery;
+  const runtime = enabled && snapshot?.status === 'shared' ? snapshot.management : null;
+  const pendingRecovery = enabled && (snapshot?.status === 'legacy-recovery' || (snapshot?.status === 'shared' && !!snapshot.value.recovery));
   const current = useSyncExternalStore<CashListSnapshot | null>(runtime?.list.subscribe ?? noSubscribe, runtime?.list.getSnapshot ?? noSnapshot, noSnapshot);
   const retainedEditor = useSyncExternalStore(runtime?.subscribeEditor ?? noSubscribe, runtime?.getEditor ?? noSnapshot, noSnapshot);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -62,8 +62,8 @@ export function useManageAccounts() {
 
   function focused() { return focus.current && navigation.isFocused(); }
   function currentRuntime(expected: Runtime): boolean {
-    const now = getRootSnapshot();
-    return enabled && focused() && now.status === 'ready' && now.runtime === expected && !now.recovery;
+    const now = root?.getSnapshot();
+    return enabled && focused() && now?.status === 'shared' && now.management === expected && now.value.status === 'ready' && !now.value.recovery;
   }
   function currentTarget(value: Editor): boolean {
     return currentRuntime(value.runtime) && value.runtime.canManage() &&
@@ -133,6 +133,10 @@ export function useManageAccounts() {
     onPress: () => { if (runtime && current) openActions({ row, revision: current.revision }, runtime); },
   }));
   const archived = (model?.archived ?? []).map(row => ({ id: row.account.id, name: row.account.name, amount: amount(row) }));
+  const bankRows = snapshot?.status === 'shared' && snapshot.value.status === 'ready' && !pendingRecovery
+    ? (snapshot.value.rows ?? []).filter(row => row.account.type === 'bank' && row.account.status === 'active').map(row => ({
+      id: row.account.id, name: row.account.name, amount: formatAccountAmount(row.balance, preferences),
+    })) : [];
   const sheetCurrent = editor && runtime === editor.runtime && canManage && current && isCurrentCashManagementTarget(editor.target, current);
   const sheet = editor ? {
     key: editor.key, kind: editor.kind, name: editor.name, accountName: editor.target.row.account.name,
@@ -149,16 +153,16 @@ export function useManageAccounts() {
   let message = 'Saved account management is not available yet.';
   if (enabled) {
     const detail = pendingRecovery ? 'Resolve pending recovery on Account before changing accounts.'
-      : snapshot.status === 'idle' || snapshot.status === 'error' ? 'Initialize synthetic storage on Account first.'
+      : snapshot?.status === 'idle' || snapshot?.status === 'error' ? 'Initialize synthetic storage on Account first.'
       : !runtime || current?.read.status === 'loading' ? 'Loading accounts or storage unavailable.'
       : current?.read.status === 'error' ? 'Accounts could not be verified. Retry account refresh to continue.'
       : current?.busy ? 'Account work in progress.'
-      : retainedEditor ? 'Finish or leave the current Cash editor first.'
-      : 'Cash only. Other account groups are not connected.';
+      : retainedEditor ? 'Finish or leave the current account editor first.'
+      : 'Cash management is available. Saved Bank accounts are read-only here.';
     message = 'Synthetic test storage only. Do not enter real financial data. ' + detail;
   }
   const addDisabled = editor !== null || isSubmitting || (enabled && (!runtime || pendingRecovery || !!retainedEditor || !!current?.busy));
-  return { active, archived, showRows: !!model, message, notice, sheet, addDisabled,
+  return { active, archived, bankRows, showRows: !!model, message, notice, sheet, addDisabled,
     // Healthy lists already refresh after committed changes. Only a read failure needs a retry.
     onRefresh: runtime && current?.read.status === 'error' && !pendingRecovery && !current.busy && !retainedEditor && !editor && !isSubmitting ? () => {
       const live = runtime.list.getSnapshot();

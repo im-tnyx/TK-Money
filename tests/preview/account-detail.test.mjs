@@ -30,14 +30,14 @@ test('detail uses centered shared toolbar, daily card with date, deposit, withdr
 
 test('detail reads saved source only while root ready and cancels stale route reads; sample is dev-only', () => {
   const hook = read('src/features/accounts/use-account-detail.ts');
-  const root = read('src/platform/accounts/accounts-root.ts');
+  const root = read('src/platform/accounts/synthetic-accounts-owner.ts');
   assert.match(hook, /parseAccountDetailTarget\(idParam, sourceParam\)/);
   assert.match(hook, /source !== 'saved' \|\| rootStatus !== 'ready'/);
-  assert.match(hook, /readCashHistory\(accountId\)/);
+  assert.match(hook, /readHistory\(accountId\)/);
   assert.match(hook, /return \(\) => \{ active = false; \}/);
   assert.match(hook, /read\?\.accountId === accountId && read\?\.retry === retry/);
   assert.match(hook, /target\?\.source === 'sample' && __DEV__ && rootStatus === 'blocked'/);
-  assert.match(root, /async function readCashHistory[\s\S]*?snapshot.status !== 'ready' \|\| !database[\s\S]*?readCashAccountHistory\(database, accountId\)/);
+  assert.match(root, /async function readHistory[\s\S]*?snapshot.status !== 'shared'[\s\S]*?current.getSnapshot\(\).recovery[\s\S]*?readSharedAccountHistory\(v3, accountId\)/);
   assert.doesNotMatch(hook, /\.create\(|\.manage\(|\.commit\(|expo-sqlite|\/data\//);
 });
 
@@ -98,4 +98,16 @@ test('history density reduces only the daily header and transaction rows without
   assert.match(tokens, /header: \{\s*minHeight: size.dp40,\s*paddingVertical: size.dp6,\s*paddingHorizontal: spacing.md,\s*gap: size.dp4,/);
   assert.match(tokens, /row: \{\s*minHeight: size.dp48,\s*paddingVertical: size.dp4,/);
   assert.doesNotMatch(tokens, /\bheight:|numberOfLines|ellipsizeMode/);
+});
+
+test('Bank detail reads persisted ordered payment mode metadata, never credentials or editing actions', () => {
+  const hook = read('src/features/accounts/use-account-detail.ts');
+  const detail = read('src/features/accounts/account-detail-screen.tsx');
+  const history = read('src/data/accounts/shared-account-history.ts');
+  assert.match(history, /inspectSharedAccountJournalInSession\(session\)/);
+  assert.match(history, /loadVerifiedSharedHistory\(session\)/);
+  assert.match(history, /paymentModes: bankSnapshots.get\(id\)\?\.command.paymentModes/);
+  assert.match(hook, /current\?\.history\?\.account.type === 'bank'/);
+  assert.match(detail, /paymentModes.map\(mode => <SelectionRow key=\{mode.id\} label=\{mode.name\} subtitle=\{mode.label\} showChevron=\{false\}/);
+  assert.doesNotMatch(detail, /onEditMode|onRemoveMode|cardNumber|pinCode/);
 });

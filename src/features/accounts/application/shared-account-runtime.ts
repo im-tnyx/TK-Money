@@ -3,6 +3,7 @@ import { parseMoney } from '../../../domain/money/parser';
 import { validateSharedForm, type SharedFormContext } from './shared-account-form';
 import type { SharedAccountRepository, SharedAccountRow, SharedCreateCommand, SharedJournalState } from './shared-account-repository';
 import { createSyntheticSharedIdentityFactory } from './synthetic-shared-identity';
+import type { CashListSnapshot } from '../groups/cash/cash-list-controller';
 import type { CashLifecycleCommand } from '../../../domain/accounts/cash/lifecycle-command';
 
 type Recovery = Exclude<SharedJournalState, { status: 'empty' }> | Readonly<{ status: 'unknown' }>;
@@ -12,7 +13,7 @@ type EditorState = Readonly<{ id: number; attached: boolean; status: EditorStatu
 export type SharedRuntimeSnapshot = Readonly<{
   status: 'idle' | 'initializing' | 'ready' | 'recovering' | 'error' | 'closed';
   busy: boolean; recovery: Recovery | null; rows: readonly SharedAccountRow[] | null;
-  revision: number; editor: EditorState | null;
+  revision: number; editor: EditorState | null; management: CashListSnapshot['management'];
 }>;
 type Editor = { id: number; attached: boolean; status: EditorStatus; readContext: () => SharedFormContext; saved?: Saved };
 const unknownRecovery = (): Recovery => Object.freeze({ status: 'unknown' });
@@ -42,7 +43,7 @@ export function createSharedAccountRuntime(repository: SharedAccountRepository, 
   const identities = createSyntheticSharedIdentityFactory(clock);
   let editor: Editor | null = null;
   let sequence = 0;
-  let snapshot: SharedRuntimeSnapshot = Object.freeze({ status: 'idle', busy: false, recovery: null, rows: null, revision: 0, editor: null });
+  let snapshot: SharedRuntimeSnapshot = Object.freeze({ status: 'idle', busy: false, recovery: null, rows: null, revision: 0, editor: null, management: Object.freeze({ status: 'idle' }) });
   const listeners = new Set<() => void>();
 
   function publish(patch: Partial<SharedRuntimeSnapshot> = {}): void {
@@ -74,7 +75,7 @@ export function createSharedAccountRuntime(repository: SharedAccountRepository, 
   }
   async function inspectAndLoad(): Promise<boolean> {
     if (snapshot.busy || editor || snapshot.status === 'closed' || snapshot.recovery) return false;
-    publish({ busy: true, status: 'initializing' });
+    publish({ busy: true, status: snapshot.status === 'ready' ? 'ready' : 'initializing' });
     try { await observe(await repository.inspect()); return true; }
     catch { publish({ status: 'recovering', recovery: unknownRecovery() }); return false; }
     finally { finish(); }
@@ -212,13 +213,18 @@ export function createSharedAccountRuntime(repository: SharedAccountRepository, 
       if (snapshot.status !== 'ready' || snapshot.busy || snapshot.recovery || editor || displayedRevision !== snapshot.revision) return false;
       const before = snapshot.rows?.find(row => row.account.id === command.accountId)?.account;
       if (!before || before.type !== 'cash' || before.status !== 'active' || before.name !== command.expectedName) return false;
-      publish({ busy: true });
+      publish({ busy: true, management: Object.freeze({ status: 'pending' }) });
+      let outcome: Extract<CashListSnapshot['management'], { status: 'settled' }>['outcome'] = 'uncertain';
       try {
-        await repository.manageCash(command);
+        outcome = (await repository.manageCash(command)).status;
+        publish({ management: Object.freeze({ status: 'settled', outcome, refresh: 'pending' }) });
         await observe(await repository.inspect());
+        publish({ management: Object.freeze({ status: 'settled', outcome, refresh: snapshot.status === 'ready' ? 'success' : 'failed' }) });
         return true;
-      } catch { uncertain(); return false; }
-      finally { finish(); }
+      } catch {
+        publish({ management: Object.freeze({ status: 'settled', outcome, refresh: 'failed' }) });
+        uncertain(); return true;
+      } finally { finish(); }
     },
     /** Close admission only; the exclusive composition owner closes its database. */
     close(): boolean {

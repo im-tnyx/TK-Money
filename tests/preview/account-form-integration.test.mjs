@@ -407,7 +407,7 @@ test('payment overflow has compact shape, accessible overlay, and guarded contro
   assert.match(read('src/shared/ui/screen-scaffold.tsx'), /accessibilityElementsHidden=\{contentAccessibilityHidden\}/);
   assert.match(screen, /\{paymentMenu && <BankPaymentModeMenu \{\.\.\.paymentMenu\} \/>\}/);
   assert.match(controller, /accountEditorInteraction\(sheetRequested, activeMenu !== null, exitRequested\)/);
-  assert.match(controller, /usePreventRemove\(preventRemove \|\| \(!exitRequested && cash.locked\), \(\) => \{\s*if \(closing.current \|\| cash.isRunning\(\)\) return;\s*if \(cash.blocksEdits\(\)\) close\(\);\s*else if \(activeMenu\) dismissModeMenu\(\);\s*else dismissSheet\(\);/);
+  assert.match(controller, /usePreventRemove\(preventRemove \|\| \(!exitRequested && saveEditor.locked\), \(\) => \{\s*if \(closing.current \|\| saveEditor.isRunning\(\)\) return;\s*if \(saveEditor.blocksEdits\(\)\) close\(\);\s*else if \(activeMenu\) dismissModeMenu\(\);\s*else dismissSheet\(\);/);
   assert.doesNotMatch(controller, /usePreventRemove\(interactionBlocked|navigation\.dispatch\(data\.action\)|resumedExit/);
   assert.match(controller, /menuOrigin\.current\?\.key !== activeMenu\.key/);
   assert.match(tabIcon, /size = bottomNavigation\.iconSize/);
@@ -689,7 +689,7 @@ test('amount field rejects whole invalid edits in controller and exposes signed 
   assert.doesNotMatch(money, /maxLength=/);
   assert.match(session, /isAccountAmountDraft\(action.currency, action.value, target === 'bank'\)/);
   assert.match(session, /if \(!accepted\) return current;/);
-  assert.match(controller, /!value.moneyInputErrors.cash\?\.length/);
+  assert.match(read('src/features/accounts/application/shared-account-form.ts'), /!session.moneyInputErrors\[group\]\?\.length/);
   assert.match(controller, /allowNegativeOpening: group === 'bank'/);
   assert.match(screen, /allowNegative=\{allowNegativeOpening\}/);
   assert.match(screen, /amountError && <Text accessibilityRole="alert"/);
