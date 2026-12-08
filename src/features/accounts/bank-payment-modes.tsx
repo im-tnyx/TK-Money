@@ -90,7 +90,7 @@ export function BankModeEditor({ name, disabled, choices, onName }: ModeEditorPr
 }
 
 export function BankModeFooter({ canApply, onApply }: Pick<ModeEditorProps, 'canApply' | 'onApply'>) {
-  return <Button label="Apply" accessibilityLabel="Apply Payment Mode" variant="filled" size="lg" width="full" disabled={!canApply} onPress={onApply} />;
+  return <Button label="Apply" accessibilityLabel="Apply Payment Mode" variant="filled" size="md" width="full" disabled={!canApply} onPress={onApply} />;
 }
 
 const styles = StyleSheet.create({
