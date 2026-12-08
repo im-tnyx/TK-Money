@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
-import { radius, spacing, typographyTokens } from '../../shared/theme/tokens';
+import { radius, spacing, transactionHistoryTokens, typographyTokens } from '../../shared/theme/tokens';
 import { Button } from '../../shared/ui/button';
 import { Card } from '../../shared/ui/card';
 import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
@@ -46,7 +46,7 @@ export function AccountDetailScreen({ model, message, onRetry, onBack }: ReturnT
         <Text accessibilityLabel={'Deposit: ' + day.deposit} style={[amount, styles.dayAmount, { color: colors.transactionDeposit }]}>{day.deposit}</Text>
         <Text accessibilityLabel={'Withdraw: ' + day.withdraw} style={[amount, styles.dayAmount, { color: colors.destructive }]}>{day.withdraw}</Text>
       </View>
-      {day.rows.map((row, index) => <SelectionRow key={row.id} label={row.label} subtitle={model.name} compact separator={index > 0} showChevron={false}
+      {day.rows.map((row, index) => <SelectionRow key={row.id} label={row.label} subtitle={model.name} density="history" separator={index > 0} showChevron={false}
         trailing={<View style={styles.movementAmounts}>
           <Text style={[amount, styles.right, { color: row.direction === 'withdraw' ? colors.destructive : colors.transactionDeposit }]}>{row.amount}</Text>
           <Text style={[caption, styles.right, financialFontStyle('400')]}>Balance {row.runningBalance}</Text>
@@ -65,11 +65,11 @@ export function AccountDetailScreen({ model, message, onRetry, onBack }: ReturnT
 const styles = StyleSheet.create({
   summary: { padding: spacing.lg, gap: spacing.sm },
   columns: { flexDirection: 'row', gap: spacing.sm },
-  dateGroup: { flex: 2, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  dateGroup: { flex: 2, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: transactionHistoryTokens.header.gap },
   weekday: { borderRadius: radius.md, paddingHorizontal: spacing.sm },
   dayAmount: { flex: 1, minWidth: 0, textAlign: 'right' },
   right: { textAlign: 'right' },
-  dayHeader: { padding: spacing.md, alignItems: 'center', alignSelf: 'stretch', borderBottomWidth: StyleSheet.hairlineWidth },
+  dayHeader: { ...transactionHistoryTokens.header, alignItems: 'center', alignSelf: 'stretch', borderBottomWidth: StyleSheet.hairlineWidth },
   summaryColumn: { flex: 1, minWidth: 0, gap: spacing.sm },
   center: { textAlign: 'center' },
   movementAmounts: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end' },

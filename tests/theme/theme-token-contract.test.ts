@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { size, opacity } from '../../src/shared/theme/primitives';
 import { palette, accentPalette } from '../../src/shared/theme/palette';
-import { themeColors, resolveThemeColors, spacing, radius, layout, selectionBorder, iconTokens, resolveSheetHorizontalPadding, buttonTokens, inputTokens, toggleTokens, sheetTokens, accountFormTokens, currencySelectorTokens, surfaceShape, cardTokens, popupTokens, surfaceMaterialTokens, topBar, bottomNavigation, settingsRow, selectionRowTokens, swipeAction, typographyTokens } from '../../src/shared/theme/tokens';
+import { themeColors, resolveThemeColors, spacing, radius, layout, selectionBorder, iconTokens, resolveSheetHorizontalPadding, buttonTokens, inputTokens, toggleTokens, sheetTokens, accountFormTokens, currencySelectorTokens, surfaceShape, cardTokens, popupTokens, surfaceMaterialTokens, topBar, bottomNavigation, settingsRow, selectionRowTokens, swipeAction, typographyTokens, transactionHistoryTokens } from '../../src/shared/theme/tokens';
 import * as physical from '../../src/shared/theme/tokens/primitive/values';
 import * as foundationPalette from '../../src/shared/theme/tokens/foundation/palette';
 import * as geometry from '../../src/shared/theme/tokens/foundation/geometry';
@@ -16,6 +16,7 @@ import * as accountForm from '../../src/shared/theme/tokens/components/account-f
 import * as surface from '../../src/shared/theme/tokens/components/surface';
 import * as navigation from '../../src/shared/theme/tokens/components/navigation';
 import * as settings from '../../src/shared/theme/tokens/components/settings';
+import { transactionHistoryTokens as historyTokens } from '../../src/shared/theme/tokens/components/transaction-history';
 import * as typography from '../../src/shared/theme/tokens/typography/roles';
 
 test('public theme entry points expose the same canonical declarations', () => {
@@ -170,4 +171,16 @@ test('account field icon, inset, height and display roles use the canonical scal
   assert.equal(accountFormTokens.touchSize, 44);
   assert.equal(inputTokens.displayName.fontSize, 24);
   assert.equal(inputTokens.displayAmount.fontSize, inputTokens.displayName.fontSize);
+});
+
+test('history density is token-owned and keeps settings geometry unchanged', () => {
+  assert.equal(transactionHistoryTokens, historyTokens);
+  assert.deepEqual(transactionHistoryTokens, {
+    header: { minHeight: 40, paddingVertical: 6, paddingHorizontal: 12, gap: 4 },
+    row: { minHeight: 48, paddingVertical: 4 },
+  });
+  assert.equal(settingsRow.minHeight, 56);
+  assert.equal(settingsRow.paddingVertical, 14);
+  assert.equal(settingsRow.compactPaddingVertical, 10);
+  assert.equal(settingsRow.compactLabelGap, 2);
 });

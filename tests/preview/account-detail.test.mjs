@@ -59,7 +59,7 @@ test('daily history has compact date, semantic directional amounts and running b
   assert.match(daily, /accessibilityLabel=\{day.date\}[\s\S]*?day.dayOfMonth\}[\s\S]*?day.weekday\}[\s\S]*?day.monthYear\}[\s\S]*?day.deposit\}[\s\S]*?day.withdraw\}/);
   assert.match(daily, /color: colors.transactionDeposit/);
   assert.match(daily, /color: colors.destructive/);
-  assert.match(daily, /day.rows.map\(\(row, index\) => <SelectionRow key=\{row.id\} label=\{row.label\} subtitle=\{model.name\} compact separator=\{index > 0\} showChevron=\{false\}/);
+  assert.match(daily, /day.rows.map\(\(row, index\) => <SelectionRow key=\{row.id\} label=\{row.label\} subtitle=\{model.name\} density="history" separator=\{index > 0\} showChevron=\{false\}/);
   assert.match(daily, /row.amount\}[\s\S]*?Balance \{row.runningBalance\}/);
   assert.match(colors, /transactionDeposit: accentPalette.blue.light.accent/);
   assert.match(colors, /transactionDeposit: accentPalette.blue.dark.accent/);
@@ -74,6 +74,25 @@ test('date header has a full-width themed divider without a duplicate inset sepa
   assert.match(card, /colors\[resolveSurfaceChrome\(resolvedSurfaceStyle\).borderRole\]/);
   assert.match(surface, /rows: \{ padding: 0, gap: 0 \}/);
   assert.match(detail, /model\?\.days.map\(day => <Card key=\{day.date\} border="outline">\s*<View style=\{\[styles.columns, styles.dayHeader, \{ borderBottomColor: dividerColor \}\]\}>/);
-  assert.match(detail, /dayHeader: \{ padding: spacing.md, alignItems: 'center', alignSelf: 'stretch', borderBottomWidth: StyleSheet.hairlineWidth \}/);
+  assert.match(detail, /dayHeader: \{ \.\.\.transactionHistoryTokens.header, alignItems: 'center', alignSelf: 'stretch', borderBottomWidth: StyleSheet.hairlineWidth \}/);
   assert.match(detail, /day.rows.map\(\(row, index\) => <SelectionRow[^>]*separator=\{index > 0\}/);
+});
+
+test('history density reduces only the daily header and transaction rows without clipping text', () => {
+  const detail = read('src/features/accounts/account-detail-screen.tsx');
+  const row = read('src/shared/ui/selection-row.tsx');
+  const tokens = read('src/shared/theme/tokens/components/transaction-history.ts');
+  assert.match(detail, /density="history"/);
+  assert.match(detail, /dayHeader: \{ \.\.\.transactionHistoryTokens.header,/);
+  assert.match(detail, /dateGroup: \{[^}]*gap: transactionHistoryTokens.header.gap/);
+  assert.match(row, /density = 'default'/);
+  assert.match(row, /const history = density === 'history'/);
+  assert.match(row, /row: \{ minHeight: settingsRow.minHeight, paddingVertical: settingsRow.paddingVertical,/);
+  assert.match(row, /compactRow: \{ paddingVertical: settingsRow.compactPaddingVertical \}/);
+  assert.match(row, /historyRow: \{ \.\.\.transactionHistoryTokens.row \}/);
+  assert.equal((row.match(/history && styles.historyRow/g) ?? []).length, 2);
+  assert.match(row, /\(compact \|\| history\) && styles.compactLabelGroup/);
+  assert.match(tokens, /header: \{\s*minHeight: size.dp40,\s*paddingVertical: size.dp6,\s*paddingHorizontal: spacing.md,\s*gap: size.dp4,/);
+  assert.match(tokens, /row: \{\s*minHeight: size.dp48,\s*paddingVertical: size.dp4,/);
+  assert.doesNotMatch(tokens, /\bheight:|numberOfLines|ellipsizeMode/);
 });
