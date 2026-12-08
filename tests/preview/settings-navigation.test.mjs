@@ -127,7 +127,8 @@ test('Manage Accounts shares the Add Account route and admits only synthetic Cas
   const editor = read('src/features/accounts/use-add-account.ts');
 
   assert.match(more, /accessibilityLabel="Manage Accounts"[\s\S]*?onPress=\{onOpenManageAccounts\}/);
-  assert.match(more, /<MaterialTabIcon name="account_balance_wallet"/);
+  assert.match(more, /<MaterialTabIcon name="database" weight=\{200\} size=\{iconTokens.settingsRow\} color=\{colors.textPrimary\}/);
+  assert.doesNotMatch(more, /<MaterialTabIcon name="account_balance_wallet"/);
   assert.match(controller, /onOpenManageAccounts: \(\) => \{ navigationGate\.current\.open\(\(\) => router\.push\('\/\(tabs\)\/more\/manage-accounts'\), tap\)/);
   assert.match(layout, /<Stack.Screen name="manage-accounts" options=\{\{ title: 'Manage Accounts', gestureEnabled: true, animation: settingsStackAnimation\(reduceMotion\) \}\}/);
   assert.match(route, /<ManageAccountsScreen \{\.\.\.useManageAccounts\(\)\} \/>/);

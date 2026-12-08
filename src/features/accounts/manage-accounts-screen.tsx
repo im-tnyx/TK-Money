@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { accountNameInput } from './account-form-presentation';
+import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
@@ -8,6 +9,7 @@ import { accountListTokens, settingsLayoutTokens, spacing, typographyTokens } fr
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
 import { Button } from '../../shared/ui/button';
 import { Card } from '../../shared/ui/card';
+import { DisclosureIndicator } from '../../shared/ui/disclosure-indicator';
 import { InputField } from '../../shared/ui/input-field';
 import { MaterialTabIcon } from '../../shared/ui/material-tab-icon';
 import { SelectionRow } from '../../shared/ui/selection-row';
@@ -51,9 +53,11 @@ function CashManagementSheet({ sheet }: { sheet: Model['sheet'] }) {
 /** Disclosure is presentation-only; the verified archived rows remain read-only. */
 function ArchivedAccountsCard({ rows, dividerColor }: { rows: Model['archived']; dividerColor: string }) {
   const [expanded, setExpanded] = useState(false);
+  const { tap } = useHapticFeedback();
   return <View style={styles.archivedSection}><Card border="outline">
-    <SelectionRow label="Archived Accounts" density="account-list" dropdown expanded={expanded}
-      onPress={() => setExpanded(value => !value)} />
+    <SelectionRow label="Archived Accounts" density="account-list" dropdown expanded={expanded} showChevron={false}
+      trailing={<DisclosureIndicator expanded={expanded} presentation="form" />}
+      onPress={() => { tap(); setExpanded(value => !value); }} />
     {expanded && rows.map(row => <View key={row.id} style={[styles.divider, { borderTopColor: dividerColor }]}>
       <SelectionRow label={row.name} subtitle="Archived" value={row.amount} density="account-list" separator={false} showChevron={false} />
     </View>)}

@@ -22,7 +22,7 @@ export function MoreScreen({ onOpenAccountGroups, onOpenManageAccounts, onOpenSe
           leading={<MaterialSymbol name="grid_view" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
         <SelectionRow label="Manage Accounts" accessibilityLabel="Manage Accounts" separator
           accessibilityHint="Opens the account management preview" feedback="subtle" onPress={onOpenManageAccounts}
-          leading={<MaterialTabIcon name="account_balance_wallet" weight={200} size={iconTokens.settingsRow} color={colors.textPrimary} />} />
+          leading={<MaterialTabIcon name="database" weight={200} size={iconTokens.settingsRow} color={colors.textPrimary} />} />
       </Card>
       <CurrencyHeading>Currency</CurrencyHeading>
       <Card>

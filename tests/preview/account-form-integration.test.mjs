@@ -504,11 +504,11 @@ test('icon policy preserves weight-200 payment modes and weight-300 account fiel
   const tabs = read('src/shared/ui/bottom-navigation.tsx');
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
   // Only owner-approved saved-detail and Account group glyphs may use weight 400.
-  const approvedGlyphs = icons.match(/  (?:account_balance|account_balance_wallet|arrow_drop_down|arrow_right|credit_card|database|edit_line|money|money_bag|savings): \{\n    weight: 400, viewBox: '0 -960 960 960',\n    d: '[^']+',\n  \},\n/g) ?? [];
-  assert.equal(approvedGlyphs.length, 10);
-  assert.deepEqual(approvedGlyphs.map(block => block.trim().split(':')[0]).sort(), ['account_balance', 'account_balance_wallet', 'arrow_drop_down', 'arrow_right', 'credit_card', 'database', 'edit_line', 'money', 'money_bag', 'savings']);
+  const approvedGlyphs = icons.match(/  (?:account_balance|account_balance_wallet|arrow_drop_down|arrow_right|credit_card|edit_line|money|money_bag|savings): \{\n    weight: 400, viewBox: '0 -960 960 960',\n    d: '[^']+',\n  \},\n/g) ?? [];
+  assert.equal(approvedGlyphs.length, 9);
+  assert.deepEqual(approvedGlyphs.map(block => block.trim().split(':')[0]).sort(), ['account_balance', 'account_balance_wallet', 'arrow_drop_down', 'arrow_right', 'credit_card', 'edit_line', 'money', 'money_bag', 'savings']);
   assert.doesNotMatch(approvedGlyphs.reduce((source, block) => source.replace(block, ''), icons), /weight: 400, viewBox:/);
-  assert.match(more, /name="account_balance_wallet" weight=\{200\}/);
+  assert.match(more, /name="database" weight=\{200\} size=\{iconTokens.settingsRow\}/);
   assert.match(tabs, /weight=\{focused \? 300 : 200\}/);
   for (const name of ['qr_code_2', 'credit_card', 'public', 'checkbook', 'check', 'radio_button_checked', 'radio_button_unchecked']) {
     assert.ok(icons.includes(name + ": {\n    weight: 200, viewBox: '0 -960 960 960',"));
@@ -524,9 +524,9 @@ test('bottom sheet radios use real medium variants without changing default paym
   assert.match(icons, /const mediumSymbols = \{ \.\.\.mediumChevronSymbols, \.\.\.mediumRadioSymbols, \.\.\.mediumCheckSymbols \}/);
   assert.match(control, /name=\{selected \? 'radio_button_checked' : 'radio_button_unchecked'\} weight=\{300\} size=\{iconTokens\.sheetRadio\}/);
   // Only owner-approved saved-detail and Account group glyphs may use weight 400.
-  const approvedGlyphs = icons.match(/  (?:account_balance|account_balance_wallet|arrow_drop_down|arrow_right|credit_card|database|edit_line|money|money_bag|savings): \{\n    weight: 400, viewBox: '0 -960 960 960',\n    d: '[^']+',\n  \},\n/g) ?? [];
-  assert.equal(approvedGlyphs.length, 10);
-  assert.deepEqual(approvedGlyphs.map(block => block.trim().split(':')[0]).sort(), ['account_balance', 'account_balance_wallet', 'arrow_drop_down', 'arrow_right', 'credit_card', 'database', 'edit_line', 'money', 'money_bag', 'savings']);
+  const approvedGlyphs = icons.match(/  (?:account_balance|account_balance_wallet|arrow_drop_down|arrow_right|credit_card|edit_line|money|money_bag|savings): \{\n    weight: 400, viewBox: '0 -960 960 960',\n    d: '[^']+',\n  \},\n/g) ?? [];
+  assert.equal(approvedGlyphs.length, 9);
+  assert.deepEqual(approvedGlyphs.map(block => block.trim().split(':')[0]).sort(), ['account_balance', 'account_balance_wallet', 'arrow_drop_down', 'arrow_right', 'credit_card', 'edit_line', 'money', 'money_bag', 'savings']);
   assert.doesNotMatch(approvedGlyphs.reduce((source, block) => source.replace(block, ''), icons), /weight: 400, viewBox:/);
 });
 
