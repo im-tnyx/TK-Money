@@ -4,7 +4,7 @@ import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
 import { accountFormTokens, radius, settingsRow, spacing, transactionHistoryTokens, typographyTokens } from '../../shared/theme/tokens';
 import { Button } from '../../shared/ui/button';
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
-import { BankModeEditor, BankModeFooter, BankPaymentModeAddButton } from './bank-payment-modes';
+import { BankModeEditor, BankModeFooter, BankPaymentModeAddButton, SavedBankPaymentModes } from './bank-payment-modes';
 import { Card } from '../../shared/ui/card';
 import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
 import { SelectionRow } from '../../shared/ui/selection-row';
@@ -27,10 +27,7 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
       {modeEditor ? <>
         <BankModeEditor {...modeEditor} />
         <Text style={caption}>Adding payment modes to a saved bank account is not available yet.</Text>
-      </> : <>
-        {paymentModes.length === 0 && <SelectionRow label="No linked payment modes" showChevron={false} />}
-        {paymentModes.map(mode => <SelectionRow key={mode.id} label={mode.name} subtitle={mode.label} showChevron={false} />)}
-      </>}
+      </> : <SavedBankPaymentModes rows={paymentModes} />}
     </BottomSheet>}>
     <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
     <Card border="outline">

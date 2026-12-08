@@ -69,7 +69,7 @@ export function useAccountDetail() {
     if (target?.source === 'saved' && rootStatus === 'ready') onRetry = () => setRetry(value => value + 1);
   }
   const paymentModes = model && target?.source === 'saved' && rootStatus === 'ready' && current?.history?.account.type === 'bank'
-    ? current.history.paymentModes.map(mode => ({ id: mode.id, name: mode.name, label: BANK_MODE_TYPES.find(choice => choice.kind === mode.kind)!.label })) : null;
+    ? current.history.paymentModes.map(mode => ({ id: mode.id, name: mode.name, kind: mode.kind, label: BANK_MODE_TYPES.find(choice => choice.kind === mode.kind)!.label })) : null;
   // Saved Bank metadata is read-only at C3e. Reuse the transient editor without
   // admitting an Apply command or showing draft rows as persisted payment modes.
   const bankItems = paymentModes !== null && current?.history ? current.history.paymentModes : [];

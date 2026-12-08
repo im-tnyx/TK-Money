@@ -42,6 +42,16 @@ export function BankPaymentModeAddButton({ canAdd, onAdd }: Pick<ModeListProps, 
   return <Button label="Add" icon={({ color, size }) => <MaterialSymbol name="add" size={size} color={color} />} accessibilityLabel="Add Payment Mode" variant="outline" size="xs" width={accountFormTokens.paymentMode.addButtonWidth} disabled={!canAdd} onPress={onAdd} />;
 }
 
+/** One icon/name identity for both draft rows and saved detail rows. */
+function BankPaymentModeIdentity({ name, kind, label }: { name: string; kind: BankModeKind; label: string }) {
+  const { colors, fontStyle } = useAppTheme();
+  return <View accessible accessibilityLabel={name + ', ' + label} style={styles.rowIdentity}>
+    <ModeIcon name={kind} color={colors.textPrimary} />
+    <Text numberOfLines={1} ellipsizeMode="tail"
+      style={[styles.rowText, typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{name}</Text>
+  </View>;
+}
+
 export function BankPaymentModes({ canAdd, limitReached, disabled, onAdd, rows }: ModeListProps) {
   const { colors, fontStyle } = useAppTheme();
   return <View style={styles.section}>
@@ -56,11 +66,7 @@ export function BankPaymentModes({ canAdd, limitReached, disabled, onAdd, rows }
       <Text style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary, textAlign: 'center' }]}>Add a named payment mode for this bank account.</Text>
     </View> : rows.map(({ id, name, kind, label, menuExpanded, anchorRef, onOpenMenu }) =>
       <View key={id} style={styles.row}>
-        <View accessible accessibilityLabel={name + ', ' + label} style={styles.rowIdentity}>
-          <ModeIcon name={kind} color={colors.textPrimary} />
-          <Text numberOfLines={1} ellipsizeMode="tail"
-            style={[styles.rowText, typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{name}</Text>
-        </View>
+        <BankPaymentModeIdentity name={name} kind={kind} label={label} />
         <Pressable accessibilityRole="button" accessibilityLabel={'Actions for ' + name}
           accessibilityState={{ expanded: menuExpanded, disabled }} disabled={disabled} onPress={onOpenMenu}
           style={({ pressed }) => [styles.menuTouch, (pressed || disabled) && styles.muted]}>
@@ -97,7 +103,34 @@ export function BankModeFooter({ canApply, onApply }: Pick<ModeEditorProps, 'can
   return <Button label="Apply" accessibilityLabel="Apply Payment Mode" variant="filled" size="md" width="full" disabled={!canApply} onPress={onApply} />;
 }
 
+type SavedPaymentModeRow = Readonly<{ id: string; name: string; kind: BankModeKind; label: string }>;
+
+/** The saved list shares the draft identity, not its three-dot menu or draft mutation callbacks.
+ * Until the Bank lifecycle contract admits writes, both actions are explicitly disabled. */
+export function SavedBankPaymentModes({ rows }: { rows: readonly SavedPaymentModeRow[] }) {
+  const { colors, fontStyle } = useAppTheme();
+  return <View style={styles.savedList}>
+    {rows.length === 0 ? <View style={styles.empty}>
+      <ModeIcon name="link" size={iconTokens.emptyState} color={colors.textSecondary} />
+      <Text style={[typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textSecondary, textAlign: 'center' }]}>No linked payment modes</Text>
+    </View> : <>
+      {rows.map(({ id, name, kind, label }) =>
+        <View key={id} style={styles.row}>
+          <BankPaymentModeIdentity name={name} kind={kind} label={label} />
+          <Button iconOnly variant="outline" size="sm" tone="neutral" disabled
+            icon={({ color, size }) => <ModeIcon name="edit" size={size} color={color} />}
+            accessibilityLabel={'Edit ' + name} accessibilityHint="Editing saved payment modes is not available yet." onPress={() => {}} />
+          <Button iconOnly variant="outline" size="sm" tone="destructive" disabled
+            icon={({ color, size }) => <ModeIcon name="remove" size={size} color={color} />}
+            accessibilityLabel={'Delete ' + name} accessibilityHint="Deleting saved payment modes is not available yet." onPress={() => {}} />
+        </View>)}
+      <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>Editing and deleting saved payment modes is not available yet.</Text>
+    </>}
+  </View>;
+}
+
 const styles = StyleSheet.create({
+  savedList: { gap: accountFormTokens.paymentMode.listGap },
   section: { gap: accountFormTokens.paymentMode.listGap, paddingTop: accountFormTokens.rowGap },
   header: { flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
   headerLabel: { flex: 1 },

@@ -361,10 +361,12 @@ test('added payment modes show only their icon and nickname on one line, preserv
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const list = bank.slice(bank.indexOf('export function BankPaymentModes'), bank.indexOf('export function BankModeEditor'));
   assert.ok(list.length > 0);
-  assert.match(list, /accessibilityLabel=\{name \+ ', ' \+ label\}/);
-  assert.match(list, /<ModeIcon name=\{kind\} color=\{colors\.textPrimary\} \/>/);
-  assert.match(list, /<Text numberOfLines=\{1\} ellipsizeMode="tail"\s*style=\{\[styles\.rowText, typographyTokens\.body, fontStyle\('400'\), \{ color: colors\.textPrimary \}\]\}>\{name\}<\/Text>/);
-  assert.doesNotMatch(list, />\{label\}<\/Text>/);
+  const identity = bank.slice(bank.indexOf('function BankPaymentModeIdentity'), bank.indexOf('export function BankPaymentModes'));
+  assert.match(list, /<BankPaymentModeIdentity name=\{name\} kind=\{kind\} label=\{label\} \/>/);
+  assert.match(identity, /accessibilityLabel=\{name \+ ', ' \+ label\}/);
+  assert.match(identity, /<ModeIcon name=\{kind\} color=\{colors\.textPrimary\} \/>/);
+  assert.match(identity, /<Text numberOfLines=\{1\} ellipsizeMode="tail"\s*style=\{\[styles\.rowText, typographyTokens\.body, fontStyle\('400'\), \{ color: colors\.textPrimary \}\]\}>\{name\}<\/Text>/);
+  assert.doesNotMatch(identity + list, />\{label\}<\/Text>/);
   assert.match(bank, /rowIdentity: \{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center'/);
   assert.match(bank, /rowText: \{ flex: 1, minWidth: 0 \}/);
   assert.match(list, /accessibilityState=\{\{ expanded: menuExpanded, disabled \}\} disabled=\{disabled\} onPress=\{onOpenMenu\}/);
