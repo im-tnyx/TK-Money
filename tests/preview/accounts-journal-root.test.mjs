@@ -142,3 +142,15 @@ test('Manage Accounts observes Cash runtime admission and confirms only current 
   assert.doesNotMatch(hook + view, /recoverCash\(|retrySave\(|expo-sqlite|onDelete|onRestore/);
   assert.doesNotMatch(hook, /\.create\(/);
 });
+
+test('Manage Accounts has no routine refresh button and retries only a current read error', () => {
+  const hook = read('src/features/accounts/use-manage-accounts.ts');
+  const view = read('src/features/accounts/manage-accounts-screen.tsx');
+  const list = read('src/features/accounts/groups/cash/cash-list-controller.ts');
+  assert.doesNotMatch(view, /label="Refresh accounts"/);
+  assert.match(view, /onRefresh && <Button label="Retry account refresh" variant="outline" onPress=\{onRefresh\}/);
+  assert.match(hook, /onRefresh: runtime && current\?\.read.status === 'error' && !pendingRecovery && !current.busy && !retainedEditor && !editor && !isSubmitting \? /);
+  assert.match(hook, /const live = runtime.list.getSnapshot\(\);\s*if \(currentRuntime\(runtime\) && live.read.status === 'error' && !live.busy && !runtime.getEditor\(\) && !editorRef.current && !submitting.current\) \{\s*void runtime.list.refresh\(\).catch/);
+  assert.match(list, /await repository.manage\(command\)[\s\S]*?try \{ await load\(\); refresh = 'success'; \}/);
+  assert.match(hook, /useSyncExternalStore<CashListSnapshot \| null>\(runtime\?\.list.subscribe/);
+});

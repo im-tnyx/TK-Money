@@ -1,5 +1,9 @@
 # Current task
 
+## C1l3 Manage Accounts refresh correction (2026-12-08 IST)
+
+[Owner scope and iOS Rename observation](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7510770925). Remove routine Refresh accounts from Manage Accounts; keep automatic shared-list refresh after committed changes and existing settings scroll/gesture contract. Only an actual read error exposes Retry account refresh; recheck current focused runtime, live read-error, idle list, no retained editor, no recovery and no active sheet/submit before invoking read-only refresh. Preserve Account tab optional pull-to-refresh; do not add another pull gesture to Manage Accounts. Recovery guidance remains explicit; no financial mutation, schema, storage, workflow, dependency or preview changes. Owner iPhone screenshot shows Zero test renamed to Zero Rename, zero unchanged, success notice and other original rows intact. Native rename/list update observed, post-rename Detail/reopen and Archive still pending. Baseline `d0af717` [1277/1277 locked tests PASS](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7510637119). New source regression, candidate CI and native retest pending. P1-01 integrity, P1-03 native/independent review remain open; production blocked, Draft, no merge/bypass, Project #3 PENDING_SYNC. Connector-only implementation; local execution unavailable.
+
 ## C1l3 automatic post-Save navigation and optional list refresh (2026-12-08 IST)
 
 [Owner Save scope](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7510263387) and [Refresh scope](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7510314875). On a current attached synthetic Cash editor, settled `saved` (commit/replay plus successful verified list refresh, no running action) admits one automatic two-phase Close to Account. Recheck live editor identity/runtime/focus; keep its lease until unmount. Failed or ignored navigation leaves toolbar Close available, without repeated automatic dispatch or financial resubmission. Remove the separate Return to Account button; keep refresh-only retry on saved-refresh-failed and manual Close for reconciliation. The normal Account list has no routine Refresh button. Use native pull-to-refresh on the existing ready/empty list, with controlled refreshing state and live root/runtime/busy/pending-recovery guards; storage initialization, actual read-error Retry, and explicit recovery controls remain. Post-save and management refresh remain automatic; no auto-acknowledgment or change to journal, ledger, settings, schema, dependencies, workflow or preview.
@@ -22,9 +26,9 @@ Owner supplied an iPhone Expo Go screenshot at baseline `c3e56dd3b3242708d56334e
 
 | Field | Value |
 | --- | --- |
-| Status | C1l3 automatic successful Save exit and optional pull-to-refresh. Baseline `25e4a88` 1275/1275 PASS, iOS zero balance/list observed. Candidate CI/native navigation pending; integrity/review gates remain, production blocked. |
+| Status | C1l3 Manage Accounts routine refresh removal. Baseline `d0af717` 1277/1277 PASS; iOS zero history, successful Save navigation and Rename/list observed. New CI/native lifecycle pending; integrity/review gates remain, production blocked. |
 | Active Task | [Account persistence foundation](tasks/2026-12-07-account-persistence.md); [Finance domain foundation A8](tasks/2026-12-07-finance-domain-foundation.md) remains open |
-| Next action | Verify candidate CI; reload existing development bundle and test blank Cash Save auto-close, unchanged total, empty history, pull-to-refresh, and explicit recovery. Check display preferences and Rename/Archive; finish Android/iOS matrix and remaining independent review/integrity/production gates. Project #3 PENDING_SYNC. |
+| Next action | Verify candidate CI; reload existing development bundle, verify Manage Accounts routine button removed, renamed zero history and Account total, then zero Archive/nonzero protection. Finish display preferences, pull gesture, Android/iOS matrix and independent review/integrity/production gates. Project #3 PENDING_SYNC. |
 
 ## C1l2 locked data CI integration (2026-12-08 IST)
 

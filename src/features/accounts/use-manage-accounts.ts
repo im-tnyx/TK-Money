@@ -18,13 +18,13 @@ const noSnapshot = () => null;
 const staleMessage = 'The account list or storage changed. Close this sheet and select the account again.';
 
 function outcomeMessage(state: CashListSnapshot['management'], kind: 'rename' | 'archive'): string {
-  if (state.status !== 'settled') return 'The outcome could not be verified. Refresh accounts before trying again.';
+  if (state.status !== 'settled') return 'The outcome could not be verified. Check recovery on Account before trying again.';
   if (state.outcome === 'uncertain') return 'The change could not be verified. Check recovery on Account; do not repeat the change automatically.';
   const message = state.outcome === 'updated' ? (kind === 'rename' ? 'Cash account renamed.' : 'Cash account archived. History retained.')
     : state.outcome === 'unchanged' ? 'Account name unchanged.'
     : state.outcome === 'nonzero-balance' ? 'Archive blocked: the current balance is not zero.'
     : 'The account changed or is no longer active. Select it again.';
-  return state.refresh === 'success' ? message : message + ' Account refresh failed. Refresh the list before another change.';
+  return state.refresh === 'success' ? message : message + ' Account refresh failed. Retry the list refresh before another change.';
 }
 
 export function useManageAccounts() {
@@ -112,7 +112,7 @@ export function useManageAccounts() {
       updateEditor(null);
     } catch {
       if (focused() && editorRef.current === displayed) {
-        setNotice('The change could not be verified. Check recovery and refresh accounts before another change.');
+        setNotice('The change could not be verified. Check recovery on Account before another change.');
         updateEditor(null);
       }
     } finally {
@@ -149,7 +149,7 @@ export function useManageAccounts() {
     const detail = pendingRecovery ? 'Resolve pending recovery on Account before changing accounts.'
       : snapshot.status === 'idle' || snapshot.status === 'error' ? 'Initialize synthetic storage on Account first.'
       : !runtime || current?.read.status === 'loading' ? 'Loading accounts or storage unavailable.'
-      : current?.read.status === 'error' ? 'Accounts could not be verified. Refresh to continue.'
+      : current?.read.status === 'error' ? 'Accounts could not be verified. Retry account refresh to continue.'
       : current?.busy ? 'Account work in progress.'
       : retainedEditor ? 'Finish or leave the current Cash editor first.'
       : 'Cash only. Other account groups are not connected.';
@@ -157,8 +157,10 @@ export function useManageAccounts() {
   }
   const addDisabled = editor !== null || isSubmitting || (enabled && (!runtime || pendingRecovery || !!retainedEditor || !!current?.busy));
   return { active, archived, showRows: !!model, message, notice, sheet, addDisabled,
-    onRefresh: runtime && !pendingRecovery && !current?.busy && !retainedEditor && !editor && !isSubmitting ? () => {
-      if (currentRuntime(runtime) && !runtime.list.getSnapshot().busy && !runtime.getEditor() && !editorRef.current && !submitting.current) {
+    // Healthy lists already refresh after committed changes. Only a read failure needs a retry.
+    onRefresh: runtime && current?.read.status === 'error' && !pendingRecovery && !current.busy && !retainedEditor && !editor && !isSubmitting ? () => {
+      const live = runtime.list.getSnapshot();
+      if (currentRuntime(runtime) && live.read.status === 'error' && !live.busy && !runtime.getEditor() && !editorRef.current && !submitting.current) {
         void runtime.list.refresh().catch(() => {});
       }
     } : undefined,

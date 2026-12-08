@@ -75,7 +75,7 @@ export function ManageAccountsScreen({ onBack, onAdd, active, archived, showRows
         </Card>
       </View>}
     </>}
-    {onRefresh && <Button label="Refresh accounts" variant="outline" onPress={onRefresh} />}
+    {onRefresh && <Button label="Retry account refresh" variant="outline" onPress={onRefresh} />}
   </SettingsScaffold>;
 }
 
