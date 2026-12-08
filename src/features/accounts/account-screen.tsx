@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, minWidth: 0, alignItems: 'center', gap: settingsRow.compactLabelGap },
   center: { textAlign: 'center' },
   summaryNotice: { paddingHorizontal: layout.cardHorizontalPadding, paddingBottom: spacing.sm },
-  listHeader: { ...accountListTokens.header, paddingHorizontal: layout.cardHorizontalPadding, flexDirection: 'row', alignItems: 'center', columnGap: settingsRow.columnGap },
+  listHeader: { ...accountListTokens.header, flexDirection: 'row', alignItems: 'center', columnGap: settingsRow.columnGap },
   listDivider: { borderTopWidth: StyleSheet.hairlineWidth, alignSelf: 'stretch' },
   headerLabel: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   headerText: { flexShrink: 1, minWidth: 0 },

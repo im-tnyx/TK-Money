@@ -3,7 +3,7 @@ import { accountNameInput } from './account-form-presentation';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
-import { accountListTokens, layout, typographyTokens } from '../../shared/theme/tokens';
+import { accountListTokens, spacing, typographyTokens } from '../../shared/theme/tokens';
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
 import { Button } from '../../shared/ui/button';
 import { Card } from '../../shared/ui/card';
@@ -11,6 +11,7 @@ import { InputField } from '../../shared/ui/input-field';
 import { MaterialTabIcon } from '../../shared/ui/material-tab-icon';
 import { SelectionRow } from '../../shared/ui/selection-row';
 import { SettingsScaffold } from '../settings/settings-scaffold';
+import { AccountGroupIcon } from './account-group-icon';
 import { accountAddAction } from './account-entry-navigation';
 import type { useManageAccounts } from './use-manage-accounts';
 
@@ -50,14 +51,17 @@ export function ManageAccountsScreen({ onBack, onAdd, active, archived, bankRows
   const { colors, fontStyle, resolvedSurfaceStyle } = useAppTheme();
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }];
-  const heading = [typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }, styles.header];
+  const heading = [typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }, styles.headerText];
   return <SettingsScaffold title="Manage Accounts" onBack={onBack} rightAction={{ ...accountAddAction(onAdd), disabled: addDisabled }}
     overlay={<CashManagementSheet sheet={sheet} />}>
     <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
     {notice && <Text accessibilityLiveRegion="polite" style={caption}>{notice}</Text>}
     {showRows && <>
       <View>
-        <Text accessibilityRole="header" style={heading}>Cash</Text>
+        <View style={styles.header}>
+          <AccountGroupIcon group="cash" tone="secondary" />
+          <Text accessibilityRole="header" style={heading}>Cash</Text>
+        </View>
         <Card border="outline">
           {active.length === 0 && <SelectionRow label="No active Cash accounts" density="account-list" showChevron={false} />}
           {active.map((row, index) => <View key={row.id} style={index > 0 ? [styles.divider, { borderTopColor: dividerColor }] : undefined}>
@@ -69,7 +73,10 @@ export function ManageAccountsScreen({ onBack, onAdd, active, archived, bankRows
         </Card>
       </View>
       {bankRows.length > 0 && <View>
-        <Text accessibilityRole="header" style={heading}>Bank Account</Text>
+        <View style={styles.header}>
+          <AccountGroupIcon group="bank" tone="secondary" />
+          <Text accessibilityRole="header" style={heading}>Bank Account</Text>
+        </View>
         <Card border="outline">
           {bankRows.map((row, index) => <View key={row.id} style={index > 0 ? [styles.divider, { borderTopColor: dividerColor }] : undefined}>
             <SelectionRow label={row.name} value={row.amount} density="account-list" separator={false} showChevron={false} />
@@ -77,7 +84,9 @@ export function ManageAccountsScreen({ onBack, onAdd, active, archived, bankRows
         </Card>
       </View>}
       {archived.length > 0 && <View>
-        <Text accessibilityRole="header" style={heading}>Archived Accounts</Text>
+        <View style={styles.header}>
+          <Text accessibilityRole="header" style={heading}>Archived Accounts</Text>
+        </View>
         <Card border="outline">
           {archived.map((row, index) => <View key={row.id} style={index > 0 ? [styles.divider, { borderTopColor: dividerColor }] : undefined}>
             <SelectionRow label={row.name} subtitle="Archived" value={row.amount} density="account-list" separator={false} showChevron={false} />
@@ -90,6 +99,7 @@ export function ManageAccountsScreen({ onBack, onAdd, active, archived, bankRows
 }
 
 const styles = StyleSheet.create({
-  header: { ...accountListTokens.header, paddingHorizontal: layout.cardHorizontalPadding },
+  header: { ...accountListTokens.header, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  headerText: { flexShrink: 1, minWidth: 0 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, alignSelf: 'stretch' },
 });

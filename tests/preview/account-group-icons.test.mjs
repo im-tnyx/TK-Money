@@ -50,3 +50,24 @@ test('group picker alone uses database title and group choices retain shared rad
   assert.match(row, /<SurfaceBackground \/>\s*\{leading\}\s*\{plain \?/);
   assert.match(row, /!action && <SelectionControl selected=\{selected\}/);
 });
+
+test('Account and Manage Accounts group headings use one screen gutter and the same leading group identity', () => {
+  const account = read('src/features/accounts/account-screen.tsx');
+  const manage = read('src/features/accounts/manage-accounts-screen.tsx');
+  const scaffold = read('src/shared/ui/screen-scaffold.tsx');
+  const geometry = read('src/shared/theme/tokens/foundation/geometry.ts');
+  const rows = read('src/shared/ui/selection-row.tsx');
+  assert.match(geometry, /lg: size.dp16/);
+  assert.match(geometry, /screenHorizontalPadding: spacing.lg/);
+  assert.match(scaffold, /scrollTabContent: \{ flexGrow: 1, paddingHorizontal: layout.screenHorizontalPadding \}/);
+  assert.match(scaffold, /settingsContent: \{[^}]*paddingHorizontal: layout.screenHorizontalPadding/);
+  assert.match(account, /listHeader: \{ \.\.\.accountListTokens.header, flexDirection: 'row', alignItems: 'center', columnGap: settingsRow.columnGap \}/);
+  assert.match(manage, /header: \{ \.\.\.accountListTokens.header, flexDirection: 'row', alignItems: 'center', gap: spacing.sm \}/);
+  for (const [id, label] of [['cash', 'Cash'], ['bank', 'Bank Account']]) {
+    assert.ok(manage.includes('<AccountGroupIcon group="' + id + '" tone="secondary" />\n          <Text accessibilityRole="header" style={heading}>' + label + '</Text>'));
+  }
+  assert.match(manage, /<View style=\{styles.header\}>\s*<Text accessibilityRole="header" style=\{heading\}>Archived Accounts<\/Text>\s*<\/View>/);
+  assert.match(rows, /row: \{[^}]*paddingHorizontal: layout.cardHorizontalPadding/);
+  assert.equal((manage.match(/<AccountGroupIcon\b/g) ?? []).length, 2);
+  assert.match(manage, /<MaterialTabIcon name="more_horiz" weight=\{200\}/);
+});
