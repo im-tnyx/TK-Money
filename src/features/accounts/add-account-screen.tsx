@@ -23,7 +23,7 @@ function AccountFields({ name, openingAmount, currencySymbol, currencyCode, mone
   </>;
 }
 
-export function AddAccountScreen({ groupLabel, groupDisabled, pickerOpen, sheetVisible, onSceneLayout, modeEditor, dayPicker, calendarPicker, currencyChange, currencyNotice, bankModes, paymentMenu, choices, reduceMotion, status, onRetry, cashMessage, onCashRetryRefresh, onCashReturn, onOpenPicker, onDismissSheet, onClose, saveAction, form, creditCardForm, loanForm, investmentForm }: AddAccountProps) {
+export function AddAccountScreen({ groupLabel, groupDisabled, pickerOpen, sheetVisible, onSceneLayout, modeEditor, dayPicker, calendarPicker, currencyChange, currencyNotice, bankModes, paymentMenu, choices, reduceMotion, status, onRetry, cashMessage, onCashRetryRefresh, onOpenPicker, onDismissSheet, onClose, saveAction, form, creditCardForm, loanForm, investmentForm }: AddAccountProps) {
   const { colors, fontStyle } = useAppTheme();
   return <ScreenScaffold profile="editor" onSceneLayout={onSceneLayout}
     contentAccessibilityHidden={paymentMenu !== null} scrollEnabled={paymentMenu === null}
@@ -53,7 +53,6 @@ export function AddAccountScreen({ groupLabel, groupDisabled, pickerOpen, sheetV
     {bankModes && <BankPaymentModes {...bankModes} />}
     {cashMessage && <Text accessibilityLiveRegion="polite" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>{cashMessage}</Text>}
     {onCashRetryRefresh && <Button label="Retry account refresh" variant="outline" onPress={onCashRetryRefresh} />}
-    {onCashReturn && <Button label="Return to Account" variant="outline" onPress={onCashReturn} />}
   </ScreenScaffold>;
 }
 

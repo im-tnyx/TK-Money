@@ -3,7 +3,7 @@ import { useFocusEffect, useNavigation, usePreventRemove, useRouter } from 'expo
 import { Keyboard } from 'react-native';
 import type { NativePopupAnchor } from '../../shared/ui/use-anchored-popup';
 import { useScenePresentationReady } from '../../shared/ui/use-scene-presentation-ready';
-import { accountEditorInteraction, requestAccountEditorClose, scheduleAccountEditorClose } from './account-entry-navigation';
+import { accountEditorInteraction, requestAccountEditorClose, requestSavedAccountEditorClose, scheduleAccountEditorClose } from './account-entry-navigation';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { currencyInfo } from '../../shared/currency/currency-catalog';
@@ -30,6 +30,7 @@ export function useAddAccount() {
   // A Save callback must not submit the previous render in that interval.
   const latestEdit = useRef(0);
   const closing = useRef(false);
+  const autoCloseAttempt = useRef<string | null>(null);
   const exitToAccount = useRef(false);
   const [exitRequested, setExitRequested] = useState(false);
   const exitRoute = useRef({ navigation, router });
@@ -152,6 +153,13 @@ export function useAddAccount() {
       setExitRequested(true);
     });
   }
+
+  // A settled Save may dismiss only its own focused route. Keep the lease
+  // until actual unmount and use the same two-phase Close as manual recovery.
+  useFocusEffect(useCallback(() => {
+    requestSavedAccountEditorClose(autoCloseAttempt, cash.savedEditorId,
+      id => !closing.current && navigation.isFocused() && cash.isSavedEditor(id), close);
+  }, [cash.savedEditorId, cash.isSavedEditor, navigation, close]));
 
   const group = current.group;
   const draft = group === null ? undefined : current.drafts[group];
@@ -357,7 +365,6 @@ export function useAddAccount() {
     onCashRetryRefresh: !exitRequested && cash.onRetryRefresh ? () => {
       if (!closing.current && navigation.isFocused()) cash.onRetryRefresh?.();
     } : undefined,
-    onCashReturn: !exitRequested && cash.needsRecoveryExit ? close : undefined,
     saveAction: { label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !cash.canSave || exitRequested,
       onPress: () => { if (!closing.current && navigation.isFocused()) { Keyboard.dismiss(); cash.save(); } } },
     choices: ACCOUNT_GROUPS.map((choice) => ({

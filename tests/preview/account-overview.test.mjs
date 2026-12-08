@@ -74,3 +74,17 @@ test('Account summary keeps Assets, Liabilities and Total in one equal-width row
   assert.match(screen, /const balance = \[typographyTokens.financialAmount, financialFontStyle\('700'\)/);
   assert.doesNotMatch(summary, /styles.divider|typographyTokens.displayBalance/);
 });
+
+test('healthy Account list has optional pull-to-refresh, not a routine Refresh button', () => {
+  const hook = read('src/features/accounts/use-account-tab.ts');
+  const screen = read('src/features/accounts/account-screen.tsx');
+  assert.doesNotMatch(hook + screen, /'Refresh accounts'|"Refresh accounts"/);
+  assert.match(screen, /refreshControl=\{onPullRefresh \? <RefreshControl refreshing=\{refreshing\} onRefresh=\{onPullRefresh\}/);
+  assert.match(hook, /if \(!list \|\| now.status !== 'ready' \|\| now.recovery \|\| now.runtime.list !== list \|\| list.getSnapshot\(\).busy\) return;\s*void list.refresh\(\).catch/);
+  assert.match(hook, /if \(!pending\) \{\s*if \(current.read.status === 'error' && !current.busy\) onRefresh = refreshList;\s*else if \(current.read.status === 'ready' \|\| current.read.status === 'empty' \|\| current.read.status === 'refreshing'\) onPullRefresh = refreshList;/);
+  assert.match(hook, /refreshing: !!onPullRefresh && current\?\.read.status === 'refreshing'/);
+  assert.match(hook, /let refreshLabel = 'Retry account refresh'/);
+  assert.match(hook, /refreshLabel = snapshot.status === 'error' \? 'Retry storage initialization' : 'Initialize synthetic Cash storage'/);
+  assert.match(screen, /onRefresh && <Button label=\{refreshLabel\}/);
+  assert.match(screen, /<Button label="Check recovery"/);
+});

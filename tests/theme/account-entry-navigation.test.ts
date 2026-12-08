@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { accountAddAction, accountEditorInteraction, createAccountEntryNavigation, requestAccountEditorClose, scheduleAccountEditorClose } from '../../src/features/accounts/account-entry-navigation';
+import { accountAddAction, accountEditorInteraction, createAccountEntryNavigation, requestAccountEditorClose, requestSavedAccountEditorClose, scheduleAccountEditorClose } from '../../src/features/accounts/account-entry-navigation';
 
 function routerFixture() {
   const calls: string[] = [];
@@ -179,4 +179,24 @@ test('Add and Account Detail share the focus gate while their router ports stay 
   entry.reset();
   assert.throws(() => entry.openDetail({ push: () => { throw new Error('push failed'); } }, target, tap));
   assert.equal(entry.add(router), true);
+});
+
+test('successful editor auto-close is admitted once only for its current focused completion', () => {
+  const attempted = { current: null as string | null };
+  const f = exitFixture(false);
+  let eligible = false;
+  const close = () => { f.begin(); };
+  assert.equal(requestSavedAccountEditorClose(attempted, null, () => true, close), false);
+  assert.equal(requestSavedAccountEditorClose(attempted, 'saved-editor', () => eligible, close), false);
+  assert.deepEqual(f.calls, []);
+  eligible = true;
+  assert.equal(requestSavedAccountEditorClose(attempted, 'saved-editor', id => id === 'saved-editor' && eligible, close), true);
+  assert.equal(requestSavedAccountEditorClose(attempted, 'saved-editor', () => true, close), false);
+  f.schedule(); f.step(); f.step();
+  assert.deepEqual(f.calls, ['prepare', 'replace:/(tabs)/account']);
+  // Even if navigation restores the editor, do not automatically dispatch again.
+  f.closing.current = false;
+  assert.equal(requestSavedAccountEditorClose(attempted, 'saved-editor', () => true, close), false);
+  assert.equal(f.begin(), true);
+  assert.deepEqual(f.calls, ['prepare', 'replace:/(tabs)/account', 'prepare']);
 });

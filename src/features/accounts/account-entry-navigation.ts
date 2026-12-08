@@ -33,6 +33,18 @@ export function accountAddAction(onPress: () => void): TopBarAction {
   return { label: '+', icon: 'add', accessibilityLabel: 'Add Account', onPress };
 }
 
+/** One automatic exit attempt per settled successful editor. Failed or ignored
+ * navigation leaves the toolbar Close available rather than retrying in a loop. */
+export function requestSavedAccountEditorClose(
+  attempted: { current: string | null }, editorId: string | null,
+  isEligible: (id: string) => boolean, close: () => void,
+): boolean {
+  if (editorId === null || attempted.current === editorId || !isEligible(editorId)) return false;
+  attempted.current = editorId;
+  close();
+  return true;
+}
+
 type AccountEditorRouter = {
   isFocused: () => boolean;
   canGoBack: () => boolean;

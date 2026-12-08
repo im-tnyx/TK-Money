@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
 import { accountListTokens, layout, settingsRow, spacing, typographyTokens } from '../../shared/theme/tokens';
@@ -10,7 +10,7 @@ import { accountAddAction } from './account-entry-navigation';
 import type { AccountAmount, BalanceTone } from './account-overview';
 import type { useAccountTab } from './use-account-tab';
 
-export function AccountScreen({ onAdd, overview, message, preview, onRefresh, refreshLabel, recovery, onEnableSynthetic, onTogglePreview, onOpenAccount }: ReturnType<typeof useAccountTab>) {
+export function AccountScreen({ onAdd, overview, message, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, recovery, onEnableSynthetic, onTogglePreview, onOpenAccount }: ReturnType<typeof useAccountTab>) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
@@ -33,7 +33,9 @@ export function AccountScreen({ onAdd, overview, message, preview, onRefresh, re
     {!item.creditColumns && <Text style={[caption, styles.right]}>Net: {item.amount}</Text>}
   </View>;
   return <ScreenScaffold profile="tab" toolbar={{ title: 'Account', rightAction: accountAddAction(onAdd) }}>
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}
+      refreshControl={onPullRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onPullRefresh}
+        tintColor={colors.accent} colors={[colors.accent]} /> : undefined}>
       <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
       {summaries.map(summary => <Card key={summary.currency || 'unavailable'} border="outline">
         <View style={styles.summaryRow}>

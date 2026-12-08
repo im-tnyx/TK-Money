@@ -90,7 +90,11 @@ test('Add Cash Save binds only a current synthetic runtime and locks the submitt
   assert.match(editor, /interactionBlocked = overlayBlocked \|\| cash.locked/);
   assert.match(editor, /canGoBack: \(\) => !exitToAccount.current && exitRoute.current.navigation.canGoBack\(\)/);
   assert.match(view, /<Button label="Retry account refresh"/);
-  assert.match(view, /<Button label="Return to Account"/);
+  assert.doesNotMatch(view + editor, /onCashReturn|<Button label="Return to Account"/);
+  assert.match(hook, /const savedEditorId = owned\?\.state.status === 'saved' && !owned.running \? owned.id : null/);
+  assert.match(hook, /!mounted.current \|\| !b \|\| b.id !== id \|\| now.status !== 'ready' \|\| now.runtime !== b.runtime/);
+  assert.match(hook, /current.id === id && current.attached && !current.running && current.state.status === 'saved'/);
+  assert.match(editor, /useFocusEffect\(useCallback\(\(\) => \{\s*requestSavedAccountEditorClose\(autoCloseAttempt, cash.savedEditorId,\s*id => !closing.current && navigation.isFocused\(\) && cash.isSavedEditor\(id\), close\)/);
   assert.match(hook, /Synthetic test storage only\. Do not enter real financial data\./);
 });
 

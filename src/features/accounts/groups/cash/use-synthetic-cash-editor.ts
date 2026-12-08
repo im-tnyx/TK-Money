@@ -54,6 +54,14 @@ export function useSyntheticCashEditor(rendered: CashFormContext, readContext: (
     const b = liveBinding();
     return !!b && (isRunning() || !editable(b.lease.getSnapshot()?.status));
   }
+  const savedEditorId = owned?.state.status === 'saved' && !owned.running ? owned.id : null;
+  function isSavedEditor(id: string): boolean {
+    const b = liveBinding();
+    const now = getRootSnapshot();
+    if (!mounted.current || !b || b.id !== id || now.status !== 'ready' || now.runtime !== b.runtime) return false;
+    const current = b.runtime.getEditor();
+    return !!current && current.id === id && current.attached && !current.running && current.state.status === 'saved';
+  }
   const valid = validateCashForm(rendered);
   const canSave = !!runtime && !pending && !list?.busy && listReady(list?.read.status) && (!editor || !!owned) && !locked && valid.ok;
 
@@ -90,9 +98,9 @@ export function useSyntheticCashEditor(rendered: CashFormContext, readContext: (
     switch (owned?.state.status) {
       case 'preparing': case 'saving': detail = 'Saving synthetic Cash. Keep this screen open.'; break;
       case 'refreshing': detail = 'Cash saved. Refreshing the account list.'; break;
-      case 'saved': detail = 'Cash saved. Return to Account to acknowledge the saved account.'; break;
-      case 'saved-refresh-failed': detail = 'Cash saved. Retry only the list refresh, or return to Account for recovery.'; break;
-      case 'retry-required': case 'retry-blocked': case 'conflict': detail = 'Save requires reconciliation. Return to Account recovery; do not submit another Save.'; break;
+      case 'saved': detail = 'Cash saved. Returning to Account. Use Close if navigation does not complete.'; break;
+      case 'saved-refresh-failed': detail = 'Cash saved. Retry only the list refresh, or use Close for Account recovery.'; break;
+      case 'retry-required': case 'retry-blocked': case 'conflict': detail = 'Save requires reconciliation. Use Close for Account recovery; do not submit another Save.'; break;
       case 'preparation-failed': detail = 'Synthetic identity or command could not be prepared.'; break;
       default:
         if (pending) detail = 'Resolve pending Cash recovery on Account before saving.';
@@ -104,6 +112,6 @@ export function useSyntheticCashEditor(rendered: CashFormContext, readContext: (
     message = prefix + detail;
   }
   return { canSave, save, locked, blocksEdits, running: !!owned?.running, isRunning,
-    message, needsRecoveryExit: !!owned && locked && !owned.running,
+    message, savedEditorId, isSavedEditor,
     onRetryRefresh: owned?.state.status === 'saved-refresh-failed' && !owned.running ? retryRefresh : undefined };
 }
