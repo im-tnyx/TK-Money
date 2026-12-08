@@ -50,7 +50,7 @@ export function useAccountTab() {
   }
   if (snapshot?.status === 'idle' || snapshot?.status === 'error') {
     message = snapshot.status === 'error' ? 'Account storage could not be initialized. Do not reset storage.' : 'Account storage is ready to initialize.';
-    if (snapshot.status === 'idle' || snapshot.retryable) onRefresh = () => { void root?.initialize(); };
+    if (snapshot.status === 'idle' || (snapshot.status === 'error' && snapshot.retryable)) onRefresh = () => { void root?.initialize(); };
     refreshLabel = snapshot.status === 'error' ? 'Retry storage initialization' : 'Initialize synthetic account storage';
   } else if (pending) {
     message = snapshot?.status === 'legacy-recovery' ? 'Resolve the existing Cash save before upgrading storage.' : 'Account save recovery is required before new writes.';

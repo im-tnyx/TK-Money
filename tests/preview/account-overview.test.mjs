@@ -85,6 +85,7 @@ test('healthy Account list has optional pull-to-refresh, not a routine Refresh b
   assert.match(hook, /else if \(current\?\.status === 'ready' && current.rows\) \{\s*message = null;\s*if \(!current.editor && \(!current.busy \|\| pullingList === list\)\) onPullRefresh = refreshList;/);
   assert.match(hook, /const refreshing = !!onPullRefresh && pullingList === list && list !== null;/);
   assert.match(hook, /let refreshLabel = 'Retry account refresh'/);
+  assert.match(hook, /if \(snapshot.status === 'idle' \|\| \(snapshot.status === 'error' && snapshot.retryable\)\) onRefresh = \(\) => \{ void root\?\.initialize\(\); \};/);
   assert.match(hook, /refreshLabel = snapshot.status === 'error' \? 'Retry storage initialization' : 'Initialize synthetic account storage'/);
   assert.match(screen, /onRefresh && <Button label=\{refreshLabel\}/);
   assert.match(screen, /<Button label="Check recovery"/);
