@@ -1,21 +1,12 @@
 import { validateAccount, type Account } from '../../domain/accounts/account';
-import { requireAccountFields, validateAccountId } from '../../domain/accounts/account-validation';
-import { validateReminderRules, type PaymentReminderRule } from '../../domain/reminders/payment-reminder';
+import { validateAccountId } from '../../domain/accounts/account-validation';
+import { validateReminderSaveCommand, validateReminderRevision as revision, validateReminderDueDay as dueDay,
+  type ReminderPreferences, type ReminderSaveCommand, type ReminderSaveResult } from '../../domain/reminders/payment-reminder-preferences';
+export type { ReminderPreferences, ReminderSaveCommand, ReminderSaveResult } from '../../domain/reminders/payment-reminder-preferences';
 import type { createSqliteDatabase, ReadSession } from '../sqlite/database';
 import { PAYMENT_REMINDER_SCHEMA_SQL } from '../sqlite/payment-reminder-schema';
 
 export type VerifiedReminderTarget = Readonly<{ account: Account; dueDay: number }>;
-export type ReminderPreferences = Readonly<{
-  accountId: string; dueDay: number; revision: number;
-  /** null = never configured; [] = explicitly disabled. */
-  rules: readonly PaymentReminderRule[] | null;
-}>;
-export type ReminderSaveCommand = Readonly<{
-  payloadVersion: 1; accountId: string; operationKey: string;
-  expectedRevision: number; expectedDueDay: number; rules: readonly PaymentReminderRule[];
-}>;
-export type ReminderSaveResult = Readonly<{ status: 'saved' | 'replayed'; preferences: ReminderPreferences }>;
-
 /** The integrating versioned owner must verify the full actual schema, account
  * evidence, current due-day preference and idle recovery lanes in this same
  * session. This repository neither opens a connection nor activates a schema.
@@ -25,23 +16,8 @@ type Database = Pick<ReturnType<typeof createSqliteDatabase>, 'write'>;
 type StoredRow = { account_id: string; revision: number; command_json: string };
 type Captured = Readonly<{ command: ReminderSaveCommand; json: string }>;
 
-function revision(value: unknown, minimum: number, maximum: number): number {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < minimum || value > maximum) throw new Error('Invalid reminder revision');
-  return value === 0 ? 0 : value;
-}
-function dueDay(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 31) throw new Error('Invalid reminder due day');
-  return value;
-}
 function capture(input: unknown): Captured {
-  const raw = requireAccountFields(input, ['payloadVersion', 'accountId', 'operationKey', 'expectedRevision', 'expectedDueDay', 'rules']);
-  if (raw.payloadVersion !== 1) throw new Error('Unsupported reminder command');
-  const command: ReminderSaveCommand = Object.freeze({
-    payloadVersion: 1, accountId: validateAccountId(raw.accountId),
-    operationKey: validateAccountId(raw.operationKey),
-    expectedRevision: revision(raw.expectedRevision, 0, Number.MAX_SAFE_INTEGER - 1),
-    expectedDueDay: dueDay(raw.expectedDueDay), rules: validateReminderRules(raw.rules),
-  });
+  const command = validateReminderSaveCommand(input);
   return Object.freeze({ command, json: JSON.stringify(command) });
 }
 

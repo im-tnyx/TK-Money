@@ -6,6 +6,9 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { validateAccount } from '../../src/domain/accounts/account';
 import { DEFAULT_REMINDER_RULES } from '../../src/domain/reminders/payment-reminder';
+import { createPaymentReminderService } from '../../src/features/accounts/application/payment-reminder-service';
+import { createPaymentReminderScheduler } from '../../src/platform/reminders/payment-reminder-scheduler';
+import type { PendingNotification } from '../../src/domain/reminders/notification-reconciliation';
 import { createPaymentReminderRepository, type VerifyReminderTarget } from '../../src/data/reminders/payment-reminder-repository';
 import { createSqliteDatabase, SqliteFoundationError, type SqliteDriver, type SqliteValue } from '../../src/data/sqlite/database';
 import { INITIAL_MIGRATIONS } from '../../src/data/sqlite/schema';
@@ -214,4 +217,56 @@ test('preferences cannot orphan their account and do not post ledger entries', a
     receipts: (await session.first<{ n: number }>('SELECT COUNT(*) AS n FROM account_create_operations', []))!.n,
   }));
   assert.deepEqual(totals, { accounts: 4, events: 0, entries: 0, receipts: 0 });
+}));
+
+test('application service joins actual SQLite persistence with observed scheduler recovery across reopen', async () => fixture(async (path, db) => {
+  const pending: PendingNotification[] = [];
+  let calls = 0, lostResponse = true;
+  const compose = (database: Database) => {
+    const repository = repo(database);
+    const scheduler = createPaymentReminderScheduler({
+      async observe(accountId) {
+        return { preference: await repository.read(accountId), permission: 'granted', firstDueMonth: '2027-01', monthCount: 1,
+          after: { date: '2026-12-31', minutes: 0 }, now: '2026-12-31T00:00:00.000Z', pending: [...pending],
+          resolveTrigger: ({ date, minutes }) => date + 'T' + String(Math.floor(minutes / 60)).padStart(2, '0') + ':' +
+            String(minutes % 60).padStart(2, '0') + ':00.000Z' };
+      },
+      async readPermission() { return 'granted'; },
+      async requestPermission() { throw new Error('Unexpected prompt'); },
+      async schedule(request) {
+        const notificationId = 'native-' + (++calls);
+        pending.push({ ...request, notificationId });
+        if (lostResponse) throw new Error('Synthetic lost schedule response');
+        return notificationId;
+      },
+      async cancel(id) {
+        const index = pending.findIndex(row => row.notificationId === id);
+        if (index !== -1) pending.splice(index, 1);
+      },
+    }, 30);
+    return createPaymentReminderService(repository, scheduler);
+  };
+  const first = await compose(db).save(command());
+  assert.equal(first.status, 'confirmed');
+  assert.deepEqual(first.scheduling, { status: 'retry-required', reason: 'scheduler' });
+  assert.equal((await repo(db).read('card-a')).revision, 1);
+  assert.equal(pending.length, 1);
+  await db.close();
+  const reopened = database(path);
+  try {
+    lostResponse = false;
+    const service = compose(reopened);
+    const recovered = await service.reconcile('card-a');
+    assert.equal(recovered.status, 'observed');
+    assert.deepEqual(recovered.scheduling, { status: 'reconciled', permission: 'granted', pending: 2, deferred: 0, unresolved: 0, expired: 0 });
+    assert.equal(calls, 2);
+    assert.equal((await repo(reopened).read('card-a')).revision, 1);
+    const disabled = await service.save({ ...command('card-a', 1, 'disable'), rules: [] });
+    assert.equal(disabled.status, 'confirmed');
+    assert.equal(disabled.preferences.revision, 2);
+    assert.deepEqual(disabled.scheduling, { status: 'reconciled', permission: 'granted', pending: 0, deferred: 0, unresolved: 0, expired: 0 });
+    assert.deepEqual(pending, []);
+    assert.equal(await count(reopened), 1);
+    assert.equal((await repo(reopened).read('card-b')).rules, null);
+  } finally { await reopened.close(); }
 }));
