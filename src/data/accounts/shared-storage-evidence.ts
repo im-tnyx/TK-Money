@@ -1,7 +1,7 @@
 import { planAccountOpening } from '../../domain/ledger/opening';
 import type { CashCreatePlanInput } from '../../domain/accounts/cash/create-command';
 import { validateAccount } from '../../domain/accounts/account';
-import { projectCardOpeningHistory } from '../../domain/ledger/card-opening-history';
+import { projectCardOpeningHistory, projectLoanOpeningHistory, type CardOpeningEvidence } from '../../domain/ledger/card-opening-history';
 import { validateLedgerEvent } from '../../domain/ledger/ledger-validation';
 import type { CreditCardCreateSnapshot } from '../../domain/accounts/credit-card/create-codec';
 import { validateAccountId } from '../../domain/accounts/account-validation';
@@ -13,6 +13,8 @@ import { loadBasicHistory, loadLedgerRecordCandidates } from './basic-history';
 import { loadVerifiedCardCreationEvidence } from './credit-card-storage-evidence';
 import { loadVerifiedOutstandingCardCreationEvidence } from './outstanding-card-storage-evidence';
 import { loadVerifiedWalletCreationEvidence } from './wallet-storage-evidence';
+import { loadVerifiedLoanCreationEvidence } from './loan-storage-evidence';
+import type { BasicLoanCreateSnapshot } from '../../domain/accounts/loan/create-codec';
 import type { WalletCreateSnapshot } from '../../domain/accounts/wallet/create-codec';
 import type { CreditCardOutstandingCreateSnapshot } from '../../domain/accounts/credit-card/outstanding-create-codec';
 import { verifyCashReceipt, type AccountCreateReceipt } from './cash-storage-evidence';
@@ -35,7 +37,7 @@ async function loadDecodedMixedHistory(session: ReadSession) {
   return Object.freeze({ accounts, events });
 }
 
-async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4 | 5 | 6 | 7 | 8,
+async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4 | 5 | 6 | 7 | 8 | 9,
     replayLifecycle = false, includeCards = false, physicalSchemaVersion: number = version) {
   requireSharedEvidence(!includeCards || (version >= 6 && replayLifecycle));
   requireSharedEvidence(version < 7 || includeCards);
@@ -47,7 +49,8 @@ async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4 
   const accounts = new Map(history.accounts.map(account => [account.id, account]));
   requireSharedEvidence(accounts.size === history.accounts.length);
   requireSharedEvidence(history.accounts.every(account => account.type === 'cash' || account.type === 'bank' ||
-    (includeCards && account.type === 'credit-card') || (version === 8 && account.type === 'wallet')));
+    (includeCards && account.type === 'credit-card') || (version >= 8 && account.type === 'wallet') ||
+    (version === 9 && account.type === 'loan')));
   const receipts = await session.all<AccountCreateReceipt>('SELECT operation_key,payload_version,canonical_payload,result_account_id FROM account_create_operations', []);
   // V4 evidence is decoded before partitioning. The old verifier still sees
   // every legacy metadata/evidence row, so an overlap or orphan fails closed.
@@ -57,12 +60,14 @@ async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4 
     history.accounts.filter(account => !outstandingCardSnapshots.has(account.id)),
     receipts.filter(receipt => !outstandingCardSnapshots.has(receipt.result_account_id))) :
     new Map<string, CreditCardCreateSnapshot>();
-  const walletSnapshots = version === 8 ? await loadVerifiedWalletCreationEvidence(session, history.accounts, history.events, receipts) :
+  const walletSnapshots = version >= 8 ? await loadVerifiedWalletCreationEvidence(session, history.accounts, history.events, receipts) :
     new Map<string, WalletCreateSnapshot>();
+  const loanSnapshots = version === 9 ? await loadVerifiedLoanCreationEvidence(session, history.accounts, history.events, receipts) :
+    new Map<string, BasicLoanCreateSnapshot>();
   // Full mixed-domain admission occurs before any account is used for receipt
   // or lifecycle replay. Every event/entry is checked, including cross-lane links.
-  const projection = includeCards ? projectCardOpeningHistory(history.accounts, history.events,
-    [...cardSnapshots.values(), ...outstandingCardSnapshots.values()].map(({ plan }) => ({ account: plan.account, operationKey: plan.operationKey, opening: plan.opening }))) :
+  const projection = includeCards ? (version === 9 ? projectLoanOpeningHistory : projectCardOpeningHistory)(history.accounts, history.events,
+    [...cardSnapshots.values(), ...outstandingCardSnapshots.values(), ...loanSnapshots.values()].map(({ plan }) => ({ account: plan.account, operationKey: plan.operationKey, opening: plan.opening }))) :
     projectLedgerBalances(history.accounts, history.events);
   const evidence = await session.all<BankEvidenceRow>('SELECT operation_key,command_json FROM bank_create_evidence', []);
   const modes = await session.all<ModeRow>('SELECT mode_id,account_id,owner_type,kind,nickname,position FROM bank_payment_modes ORDER BY account_id,position', []);
@@ -99,7 +104,11 @@ async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4 
       continue;
     }
     if (account.type === 'wallet') {
-      requireSharedEvidence(version === 8 && !originals.has(key) && walletSnapshots.get(account.id)?.plan.operationKey === key);
+      requireSharedEvidence(version >= 8 && !originals.has(key) && walletSnapshots.get(account.id)?.plan.operationKey === key);
+      continue;
+    }
+    if (account.type === 'loan') {
+      requireSharedEvidence(version === 9 && !originals.has(key) && loanSnapshots.get(account.id)?.plan.operationKey === key);
       continue;
     }
     requireSharedEvidence(account.type === 'bank' && row.payload_version === BANK_CREATE_PAYLOAD_VERSION && originals.has(key));
@@ -149,13 +158,13 @@ async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4 
     requireSharedEvidence(identities.length === modeOwners.size && identities.every(row =>
       row.owner_type === 'bank' && modeOwners.get(row.mode_id) === row.account_id));
   }
-  return { history, projection, receipts, bankSnapshots, cardSnapshots, outstandingCardSnapshots, walletSnapshots, modeIds: seenModes,
+  return { history, projection, receipts, bankSnapshots, cardSnapshots, outstandingCardSnapshots, walletSnapshots, loanSnapshots, modeIds: seenModes,
     lifecycleSnapshots, lifecycleReceipts, reservedKeys, modeOwners };
 }
 /** Preserve the exact older result shape and Card v3 typing. */
 async function loadLegacyVerifiedCreationHistory(session: ReadSession, version: 3 | 4 | 5 | 6,
     replayLifecycle = false, includeCards = false) {
-  const { outstandingCardSnapshots: _unused, walletSnapshots: _wallets, ...verified } = await loadVerifiedCreationHistory(session, version, replayLifecycle, includeCards);
+  const { outstandingCardSnapshots: _unused, walletSnapshots: _wallets, loanSnapshots: _loans, ...verified } = await loadVerifiedCreationHistory(session, version, replayLifecycle, includeCards);
   return verified;
 }
 
@@ -232,15 +241,13 @@ export function planVerifiedV6BasicOpening(verified: MixedVerifiedHistory,
     !verified.history.accounts.some(item => item.id === account.id) &&
     !verified.reservedKeys.has(operationKey) &&
     (opening === null || (opening.operationKey !== operationKey && !verified.reservedKeys.has(opening.operationKey))));
-  const basicAccounts = verified.history.accounts.filter(item => item.type !== 'credit-card');
-  const cardIds = new Set([...verified.cardSnapshots.keys(), ...(verified.outstandingCardSnapshots?.keys() ?? [])]);
+  const basicAccounts = verified.history.accounts.filter(item => item.type !== 'credit-card' && item.type !== 'loan');
+  const cardIds = new Set([...verified.cardSnapshots.keys(), ...(verified.outstandingCardSnapshots?.keys() ?? []), ...(verified.loanSnapshots?.keys() ?? [])]);
   const basicEvents = verified.history.events.filter(event => !event.entries.some(entry => cardIds.has(entry.accountId)));
   const result = planAccountOpening({ id: account.id, name: account.name, type: account.type, currency: account.currency },
     amount, opening, basicAccounts, basicEvents);
-  projectCardOpeningHistory([...verified.history.accounts, result.account],
-    result.opening ? [...verified.history.events, result.opening] : verified.history.events,
-    allVerifiedCardSnapshots(verified).map(({ plan: card }) =>
-      ({ account: card.account, operationKey: card.operationKey, opening: card.opening })));
+  projectVerifiedMixedOpeningHistory(verified, [...verified.history.accounts, result.account],
+    result.opening ? [...verified.history.events, result.opening] : verified.history.events);
   return result;
 }
 
@@ -248,22 +255,23 @@ export function planVerifiedV6BasicOpening(verified: MixedVerifiedHistory,
  * Cash/Bank receipt, lifecycle/mode record, event, entry and global key.
  * Pending intents and exact schema are the caller's separate obligations. */
 export async function loadVerifiedV7SharedHistory(session: ReadSession) {
-  const { walletSnapshots: _wallets, ...verified } = await loadVerifiedCreationHistory(session, 7, true, true);
+  const { walletSnapshots: _wallets, loanSnapshots: _loans, ...verified } = await loadVerifiedCreationHistory(session, 7, true, true);
   return verified;
 }
 export type VerifiedV7SharedHistory = Awaited<ReturnType<typeof loadVerifiedV7SharedHistory>>;
 
 /** V6-compatible structural history shape, with explicitly decoded V7 lane. */
 export type MixedVerifiedHistory = VerifiedV6SharedHistory &
-  Partial<Pick<VerifiedV8SharedHistory, 'outstandingCardSnapshots' | 'walletSnapshots'>>;
+  Partial<Pick<VerifiedV9SharedHistory, 'outstandingCardSnapshots' | 'walletSnapshots' | 'loanSnapshots'>>;
 export function allVerifiedCardSnapshots(verified: MixedVerifiedHistory) {
   return [...verified.cardSnapshots.values(), ...(verified.outstandingCardSnapshots?.values() ?? [])];
 }
 
 /** V8 authoritative mixed history. Both pending slots and schema are checked
  * by the caller in the same transaction. Older versions never query Wallet. */
-export function loadVerifiedV8SharedHistory(session: ReadSession) {
-  return loadVerifiedCreationHistory(session, 8, true, true);
+export async function loadVerifiedV8SharedHistory(session: ReadSession) {
+  const { loanSnapshots: _loans, ...verified } = await loadVerifiedCreationHistory(session, 8, true, true);
+  return verified;
 }
 export type VerifiedV8SharedHistory = Awaited<ReturnType<typeof loadVerifiedV8SharedHistory>>;
 
@@ -278,6 +286,24 @@ export async function loadVerifiedV8SharedHistoryUnderOwnerSchema(session: ReadS
   await verifyExactOwnerSchema(session);
   const physicalVersion = (await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version;
   requireSharedEvidence(typeof physicalVersion === 'number' && Number.isSafeInteger(physicalVersion) && physicalVersion >= 8);
-  return loadVerifiedCreationHistory(session, 8, true, true, physicalVersion);
+  const { loanSnapshots: _loans, ...verified } = await loadVerifiedCreationHistory(session, 8, true, true, physicalVersion);
+  return verified;
 }
 
+
+/** V9 committed-row contract. The transaction owner verifies exact physical
+ * schema and both recovery slots; neither is ignored during writes. */
+export function loadVerifiedV9SharedHistory(session: ReadSession) {
+  return loadVerifiedCreationHistory(session, 9, true, true);
+}
+export type VerifiedV9SharedHistory = Awaited<ReturnType<typeof loadVerifiedV9SharedHistory>>;
+
+/** Project a proposed mixed snapshot using only already-verified original
+ * liability evidence and explicitly supplied new opening evidence. */
+export function projectVerifiedMixedOpeningHistory(verified: MixedVerifiedHistory,
+    accounts: unknown, events: unknown, additional: readonly CardOpeningEvidence[] = []) {
+  const evidence = [...allVerifiedCardSnapshots(verified), ...(verified.loanSnapshots?.values() ?? [])]
+    .map(({ plan }) => ({ account: plan.account, operationKey: plan.operationKey, opening: plan.opening }));
+  return (verified.loanSnapshots === undefined ? projectCardOpeningHistory : projectLoanOpeningHistory)(
+    accounts, events, [...evidence, ...additional]);
+}

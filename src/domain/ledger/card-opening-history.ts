@@ -27,6 +27,16 @@ function decodeEvent(input: unknown, accounts: readonly Account[]): LedgerEvent 
  * zero-debt cards. It does NOT decode persisted receipts, prove authoritative
  * completeness or admit writes. V1–V5 basic validators remain unchanged. */
 export function projectCardOpeningHistory(accountsInput: unknown, eventsInput: unknown, evidenceInput: unknown): BalanceProjection {
+  return projectOpeningHistory(accountsInput, eventsInput, evidenceInput, false);
+}
+
+/** V9-only structural projection. Loan and Card require exact opening
+ * evidence; older projection callers cannot opt in implicitly. */
+export function projectLoanOpeningHistory(accountsInput: unknown, eventsInput: unknown, evidenceInput: unknown): BalanceProjection {
+  return projectOpeningHistory(accountsInput, eventsInput, evidenceInput, true);
+}
+
+function projectOpeningHistory(accountsInput: unknown, eventsInput: unknown, evidenceInput: unknown, includeLoans: boolean): BalanceProjection {
   if (!Array.isArray(accountsInput) || !Array.isArray(eventsInput) || !Array.isArray(evidenceInput)) {
     throw new TypeError('Invalid mixed opening history');
   }
@@ -39,8 +49,8 @@ export function projectCardOpeningHistory(accountsInput: unknown, eventsInput: u
     if (byId.has(account.id)) throw new Error('Duplicate account identity');
     byId.set(account.id, account);
     accounts.push(account);
-    if (account.type === 'credit-card') {
-      if (account.status !== 'active') throw new Error('Credit Card lifecycle is not supported');
+    if (account.type === 'credit-card' || (includeLoans && account.type === 'loan')) {
+      if (account.status !== 'active') throw new Error(account.type === 'loan' ? 'Loan lifecycle is not supported' : 'Credit Card lifecycle is not supported');
       cards.set(account.id, account);
     } else {
       if (account.type !== 'cash' && account.type !== 'bank' && account.type !== 'wallet') {
@@ -112,7 +122,7 @@ export function projectCardOpeningHistory(accountsInput: unknown, eventsInput: u
     if (!accounts.some(account => account.currency === currency)) return [];
     const prior = base.currencies.find(item => item.currency === currency);
     const zero = createMoney(currency, 0);
-    // Also validate the separately displayed card subtotal; do not let
+    // Also validate the combined supported opening-liability subtotal; do not let
     // unrelated assets conceal an unrepresentable aggregate of liabilities.
     const cardTotal = sumMoney(currency, [...cardBalances.values()].filter(money => money.currency === currency));
     return [Object.freeze({ currency, balance: sumMoney(currency, [prior?.balance ?? zero, cardTotal]),
