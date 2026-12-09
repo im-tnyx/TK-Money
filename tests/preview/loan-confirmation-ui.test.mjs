@@ -42,3 +42,32 @@ test('V9 screen is explicit isolated injection; legacy provider and native owner
   assert.doesNotMatch(provider + native, /createSharedV9AccountRuntime|createIsolatedSharedV9AccountOwner|IsolatedV9AddAccountScreen/);
   assert.doesNotMatch(editor + composition, /expo-sqlite|createSharedV9AccountRuntime\(|createIsolatedSharedV9AccountOwner\(/);
 });
+
+test('Verified Loan read integration uses existing list and detail surfaces without activating native storage or posting schedules', () => {
+  const list = read(feature + 'account-screen.tsx');
+  const overview = read(feature + 'account-overview.ts');
+  const detail = read(feature + 'account-detail-screen.tsx');
+  const section = read(feature + 'loan-detail-section.tsx');
+  const model = read(feature + 'account-detail-model.ts');
+  const isolated = read(feature + 'isolated-v9-account-read-screen.tsx');
+  const runtime = read(feature + 'application/shared-v9-account-runtime.ts');
+  const common = read(feature + 'application/shared-v7-account-runtime.ts');
+  const provider = read('src/platform/accounts/accounts-provider.tsx');
+  const native = read('src/platform/accounts/synthetic-accounts-owner.ts');
+  assert.match(list, /total\.loanOutstanding && <Text[^>]*>Outst\. Principal/);
+  assert.match(list, /row\.loanOutstanding\?\.amount \?\? row\.amount/);
+  assert.match(overview, /projectLoanReadTerms\(account, balance, row\.loanTerms\)\.outstanding/);
+  assert.match(detail, /model\?\.loan && <LoanDetailSection loan=\{model\.loan\}/);
+  assert.match(model, /movements\[0\]\.effectiveDate !== statement\.asOf/);
+  assert.match(common, /requireV7\(equal\(history\.loanTerms, row\.loanTerms\)\)/);
+  assert.match(runtime, /equal\(matches\[0\]\.loanTerms, captureLoanReadTerms\(plan\)\)/);
+  assert.match(isolated, /<AccountScreen onAdd=\{noop\} addDisabled/);
+  assert.match(isolated, /<AccountDetailScreen model=\{model\}/);
+  assert.match(isolated, /runtime\.readHistory\(selection\.id, view\.revision\)/);
+  assert.match(isolated, /selection\.view === view && runtime\.getSnapshot\(\) === view/);
+  assert.match(section, /Confirmed through \{loan\.confirmedAsOf\}/);
+  assert.match(section, /not payment history or a lender payoff quote/);
+  assert.doesNotMatch(section, /<Button\b|<BottomSheet\b|expo-sqlite|confirmLoan|\.commit\(/);
+  assert.doesNotMatch(provider + native, /IsolatedV9AccountReadScreen|createSharedV9AccountRuntime/);
+  assert.doesNotMatch(isolated, /expo-sqlite|createSharedV9AccountRuntime\(|createIsolatedSharedV9AccountOwner\(|\.stage\(|\.commit\(/);
+});

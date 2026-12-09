@@ -4,6 +4,7 @@ import { BASIC_LOAN_OPENING_ATTESTATION, prepareBasicLoanOpening, confirmBasicLo
   type BasicLoanOpeningPreview, type BasicLoanOpeningCandidate } from '../../../domain/accounts/loan/basic-opening';
 import { BASIC_LOAN_CREATE_PAYLOAD_VERSION, captureNewBasicLoanCreate, captureBasicLoanCreateSnapshot,
   type BasicLoanCreateCommand } from '../../../domain/accounts/loan/create-codec';
+import { captureLoanReadTerms, projectLoanReadTerms } from '../../../domain/accounts/loan/read-terms';
 import { validateEffectiveDate, validateRecordedAt } from '../../../domain/ledger/financial-date';
 import { validateMoney } from '../../../domain/money/money';
 import { localCalendarToday } from '../calendar-date-draft';
@@ -110,7 +111,8 @@ export function verifySharedV9Rows(rows: readonly SharedV9AccountRow[]): readonl
         Array.isArray(row.paymentModes) && row.paymentModes.length === 0 && row.bankRevision === undefined &&
         row.cardMetadata === undefined && row.outstandingCardMetadata === undefined &&
         row.cardDebt === undefined && row.cardLimitUsage === undefined);
-    }
+      projectLoanReadTerms(account, balance, row.loanTerms);
+    } else requireV9(row.loanTerms === undefined);
   }
   verifySharedV8Rows(rows.filter(row => row.account.type !== 'loan'));
   return rows;
@@ -126,7 +128,8 @@ export function verifySharedV9Result(rows: readonly SharedV9AccountRow[], comman
   const { plan } = captureBasicLoanCreateSnapshot(command);
   const matches = rows.filter(row => row.account.id === accountId);
   requireV9(matches.length === 1 && equal(matches[0].account, plan.account) &&
-    equal(matches[0].balance, plan.baseline.openingAmount));
+    equal(matches[0].balance, plan.baseline.openingAmount) &&
+    equal(matches[0].loanTerms, captureLoanReadTerms(plan)));
 }
 
 /** One existing runtime/lease for all five account groups. Loan requires
@@ -158,6 +161,7 @@ export function createSharedV9AccountRuntime(repository: SharedV9AccountReposito
         requireV9(amount === 0 ? history.movements.length === 0 :
           history.movements.length === 1 && history.movements[0].kind === 'opening' &&
           equal(history.movements[0].money, history.balance));
+        if (history.account.type === 'loan') projectLoanReadTerms(history.account, history.balance, history.loanTerms);
       }
       return history;
     },

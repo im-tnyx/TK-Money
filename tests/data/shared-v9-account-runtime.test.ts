@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createAccountSetupSession, updateAccountSetup, type AccountSetupSession } from '../../src/features/accounts/account-setup-session';
 import { defaultCurrencyPreferences, type CurrencyPreferences } from '../../src/shared/currency/currency-preference';
+import { projectLoanReadTerms } from '../../src/domain/accounts/loan/read-terms';
 import { buildAccountDetail } from '../../src/features/accounts/account-detail-model';
 import { formatAccountAmount } from '../../src/features/accounts/account-overview';
 import { createSharedV9AccountRuntime, sharedV9FormContext, verifySharedV9Rows,
@@ -378,6 +379,93 @@ test('Loan UI interaction cannot confirm a reviewed schedule after local date ch
     assert.equal(await interaction.confirm(reviewed), false);
     assert.equal(interaction.getSnapshot(), null);
     assert.deepEqual(counts(path), [0, 0, 0, 0, 0, 0, 0]);
+    assert.equal(editor.release(), true); assert.equal(runtime.close(), true);
+  } finally { await journal.close(); }
+}));
+
+
+test('Verified Loan read terms show the attested statement, separate charges and recorded principal even after a later reopen', async () => fixture(async path => {
+  const journal = owner(path), runtime = createSharedV9AccountRuntime(journal, clock);
+  try {
+    await runtime.initialize(); await saveLoan(runtime);
+    const view = runtime.getSnapshot(), row = view.rows?.[0]; assert.ok(row?.loanTerms);
+    assert.equal(row.loanTerms.effectiveDate, '2026-12-09');
+    const history = await runtime.readHistory(row.account.id, view.revision); assert.ok(history);
+    assert.deepEqual(history.loanTerms, row.loanTerms);
+    const detail = buildAccountDetail(row.account.id, history, money => formatAccountAmount(money, prefs), '2026-12');
+    const loan = detail.loan; assert.ok(loan);
+    assert.equal(loan.originalPrincipal, fmt(10000000));
+    assert.equal(loan.outstandingPrincipal, fmt(4926999));
+    assert.equal(loan.emiAmount, fmt(500000));
+    assert.equal(loan.annualRate, '12%');
+    assert.equal(loan.scheduledInstallments, '12');
+    assert.equal(loan.scheduledPrincipal, fmt(5073001));
+    assert.equal(loan.scheduledInterest, fmt(926999));
+    assert.equal(loan.scheduledPayments, fmt(6000000));
+    assert.equal(loan.fees, fmt(100000)); assert.equal(loan.otherCharges, fmt(50000));
+    assert.equal(loan.nextScheduled?.date, '2027-01-09');
+    assert.equal(detail.monthly.total, fmt(0));
+    const group = runtime.getOverview(prefs)?.groups.find(item => item.id === 'loan'); assert.ok(group);
+    assert.equal(group.rows[0].amount, fmt(-4926999));
+    assert.deepEqual(group.rows[0].loanOutstanding, { amount: fmt(4926999), tone: 'negative' });
+    assert.deepEqual(group.totals[0].loanOutstanding, group.rows[0].loanOutstanding);
+    const before = counts(path);
+    assert.equal(runtime.close(), true); await journal.close();
+    const restarted = createSharedV9AccountRuntime(journal, () => new Date(2027, 11, 9, 12));
+    assert.equal(await restarted.initialize(), true);
+    const refreshed = await restarted.readHistory(row.account.id, restarted.getSnapshot().revision); assert.ok(refreshed);
+    assert.deepEqual(buildAccountDetail(row.account.id, refreshed, money => formatAccountAmount(money, prefs), '2027-12').loan, loan);
+    assert.deepEqual(counts(path), before);
+    assert.equal(restarted.close(), true);
+  } finally { await journal.close(); }
+}));
+
+test('Loan read rejects missing or foreign terms, a wrong opening date and mismatched history metadata', async () => fixture(async path => {
+  const journal = owner(path); let corrupt = false;
+  const runtime = createSharedV9AccountRuntime({ ...journal, readHistory: async id => {
+    const history = await journal.readHistory(id);
+    return corrupt && history?.loanTerms ? { ...history, loanTerms: { ...history.loanTerms,
+      terms: { ...history.loanTerms.terms, fees: null } } } : history;
+  } }, clock);
+  try {
+    await runtime.initialize(); await saveLoan(runtime); await save(runtime, form('cash'));
+    const view = runtime.getSnapshot(), row = view.rows?.find(item => item.account.type === 'loan');
+    const cash = view.rows?.find(item => item.account.type === 'cash');
+    assert.ok(row?.loanTerms); assert.ok(cash);
+    const terms = row.loanTerms;
+    assert.throws(() => verifySharedV9Rows([{ ...row, loanTerms: undefined }]));
+    assert.throws(() => verifySharedV9Rows([{ ...cash, loanTerms: terms }]));
+    assert.throws(() => projectLoanReadTerms(row.account, row.balance, { ...terms, accountId: cash.account.id }));
+    assert.throws(() => projectLoanReadTerms(row.account, row.balance, { ...terms, effectiveDate: '2027-01-09' }));
+    const history = await runtime.readHistory(row.account.id, view.revision); assert.ok(history);
+    assert.throws(() => buildAccountDetail(row.account.id, { ...history, movements: history.movements.map(item =>
+      ({ ...item, effectiveDate: '2026-12-08' })) }, money => formatAccountAmount(money, prefs)));
+    corrupt = true;
+    await assert.rejects(runtime.readHistory(row.account.id, view.revision));
+    assert.equal(await runtime.readHistory(row.account.id, view.revision - 1), null);
+    assert.equal(runtime.close(), true);
+  } finally { await journal.close(); }
+}));
+
+test('Same-balance Loan metadata mismatch prevents acknowledgement and retries only verified refresh', async () => fixture(async path => {
+  const journal = owner(path); let corrupt = false, stages = 0, commits = 0, acks = 0;
+  const runtime = createSharedV9AccountRuntime({ ...journal,
+    stage: async command => { stages++; return journal.stage(command); },
+    commit: async command => { commits++; return journal.commit(command); },
+    acknowledge: async command => { acks++; return journal.acknowledge(command); },
+    list: async () => (await journal.list()).map(row => corrupt && row.loanTerms ? { ...row,
+      loanTerms: { ...row.loanTerms, terms: { ...row.loanTerms.terms, fees: null } } } : row),
+  }, clock);
+  try {
+    await runtime.initialize();
+    const value = loanForm(), editor = lease(runtime, () => value), preview = review(editor, value);
+    corrupt = true; await editor.confirmLoan(preview, true);
+    assert.equal(runtime.getSnapshot().editor?.status, 'saved-refresh-failed');
+    assert.equal((await journal.inspect()).create.status, 'committed');
+    assert.deepEqual([stages, commits, acks], [1, 1, 0]);
+    assert.equal(runtime.getOverview(prefs), null);
+    corrupt = false; assert.equal(await editor.retryRefresh(), true);
+    assert.deepEqual([stages, commits, acks], [1, 1, 1]);
     assert.equal(editor.release(), true); assert.equal(runtime.close(), true);
   } finally { await journal.close(); }
 }));

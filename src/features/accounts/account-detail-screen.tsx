@@ -9,6 +9,7 @@ import { Card } from '../../shared/ui/card';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
 import { SelectionRow } from '../../shared/ui/selection-row';
+import { LoanDetailSection } from './loan-detail-section';
 import { CreditCardDetailSection } from './credit-card-detail-section';
 import type { useAccountDetail } from './use-account-detail';
 
@@ -53,8 +54,8 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
             <Text style={[amount, styles.center]}>{model?.monthly.total ?? '\u2014'}</Text>
           </View>
           <View style={[styles.summaryColumn, !isCreditCard && [styles.lastColumn, { borderLeftColor: dividerColor }]]}>
-            <Text style={[caption, styles.center]}>{isCreditCard ? 'Outstanding' : 'Balance'}</Text>
-            <Text style={[balance, styles.center]}>{(isCreditCard ? model?.creditCard?.outstanding : model?.balance) ?? '\u2014'}</Text>
+            <Text style={[caption, styles.center]}>{isCreditCard || model?.loan ? 'Outstanding' : 'Balance'}</Text>
+            <Text style={[balance, styles.center]}>{(isCreditCard ? model?.creditCard?.outstanding : model?.loan?.outstandingPrincipal ?? model?.balance) ?? '\u2014'}</Text>
           </View>
         </View>
         {paymentModes !== null && <View style={[styles.cardDivider, { backgroundColor: dividerColor }]} />}
@@ -68,6 +69,7 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
             <BankPaymentModeAddButton canAdd={canAddPaymentMode} onAdd={onAddPaymentMode} label="Link" />
           </View>}
         {model?.creditCard && <CreditCardDetailSection key={model.accountId} card={model.creditCard} reduceMotion={reduceMotion} />}
+        {model?.loan && <LoanDetailSection loan={model.loan} />}
       </View>
     </Card>
     <View style={styles.historyContent}>

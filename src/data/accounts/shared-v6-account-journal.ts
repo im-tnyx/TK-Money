@@ -1,4 +1,5 @@
 import { captureNewBasicLoanCreate, captureBasicLoanCreateSnapshot, type BasicLoanCreateSnapshot } from '../../domain/accounts/loan/create-codec';
+import { captureLoanReadTerms } from '../../domain/accounts/loan/read-terms';
 import { captureNewWalletCreate, captureWalletCreateSnapshot, type WalletCreateSnapshot } from '../../domain/accounts/wallet/create-codec';
 import { validateAccountId } from '../../domain/accounts/account-validation';
 import { projectCreditCardDebt } from '../../domain/accounts/credit-card/create-command';
@@ -9,7 +10,7 @@ import { captureNewOutstandingCreditCardCreate, captureOutstandingCreditCardCrea
 import { projectCreditCardLimitUsage } from '../../domain/accounts/credit-card/limit-usage';
 import { BANK_CREATE_PAYLOAD_VERSION } from '../../domain/accounts/bank/create-codec';
 import { prepareCashLifecycle, type CashLifecycleCommand } from '../../domain/accounts/cash/lifecycle-command';
-import type { SharedV6AccountRepository, SharedV6CreateCommand, SharedV7AccountRepository, SharedV7AccountRow, SharedV7CreateCommand, SharedV8AccountRepository, SharedV8CreateCommand, SharedV9AccountRepository, SharedV9CreateCommand,
+import type { SharedV6AccountRepository, SharedV6CreateCommand, SharedV7AccountRepository, SharedV7CreateCommand, SharedV8AccountRepository, SharedV8CreateCommand, SharedV9AccountRepository, SharedV9AccountRow, SharedV9CreateCommand,
   CreateJournalState, CreateStageResult, VersionedAccountJournal } from '../../features/accounts/application/shared-v6-account-repository';
 export type { SharedV6CreateCommand, SharedV6JournalState, SharedV6StageResult, SharedV7CreateCommand, SharedV7JournalState, SharedV7StageResult, SharedV8CreateCommand, SharedV8JournalState, SharedV8StageResult, SharedV9CreateCommand, SharedV9JournalState, SharedV9StageResult } from '../../features/accounts/application/shared-v6-account-repository';
 import type { BankLifecycleJournalState } from '../../features/accounts/application/bank-lifecycle-journal';
@@ -172,7 +173,10 @@ function createMixedHistoryJournal<S extends Snapshot>(database: Database, versi
         const bank = lifecycleSnapshots.get(id);
         const card = slot.verified.outstandingCardSnapshots?.get(id)?.plan.metadata ?? slot.verified.cardSnapshots.get(id)?.plan.metadata;
         if (account.type === 'credit-card') requireSharedEvidence(card);
+        const loan = version === 9 ? slot.verified.loanSnapshots?.get(id) : undefined;
+        if (account.type === 'loan') requireSharedEvidence(loan);
         return Object.freeze({ account, balance, movements: Object.freeze(movements),
+          ...(loan ? { loanTerms: captureLoanReadTerms(loan.plan) } : {}),
           ...(card ? { cardTerms: Object.freeze({ creditLimit: card.creditLimit, dueDay: card.dueDay }) } : {}),
           paymentModes: bank?.paymentModes ?? bankSnapshots.get(id)?.command.paymentModes ?? Object.freeze([]),
           ...(bank ? { bankRevision: bank.revision } : {}) });
@@ -181,7 +185,7 @@ function createMixedHistoryJournal<S extends Snapshot>(database: Database, versi
   });
 }
 function createMixedAccountJournal<S extends Snapshot>(database: Database, version: 6 | 7 | 8 | 9,
-    captureInput: (input: S['command']) => S): VersionedAccountJournal<S['command'], SharedV7AccountRow> {
+    captureInput: (input: S['command']) => S): VersionedAccountJournal<S['command'], SharedV9AccountRow> {
   const bankLifecycle = version === 9 ? createV9BankLifecycleJournal(database) : version === 8 ? createV8BankLifecycleJournal(database) : version === 7 ? createV7BankLifecycleJournal(database) : createV6BankLifecycleJournal(database);
   const read = (session: ReadSession) => readSlot(session, version, captureInput);
   async function clear(input: S['command'], phase: 'prepared' | 'committed'): Promise<void> {
@@ -294,7 +298,10 @@ function createMixedAccountJournal<S extends Snapshot>(database: Database, versi
         const bank = verified.lifecycleSnapshots.get(account.id);
         const card = verified.cardSnapshots.get(account.id);
         const outstanding = verified.outstandingCardSnapshots?.get(account.id);
+        const loan = version === 9 ? verified.loanSnapshots?.get(account.id) : undefined;
+        if (account.type === 'loan') requireSharedEvidence(loan);
         return Object.freeze({ account, balance,
+          ...(loan ? { loanTerms: captureLoanReadTerms(loan.plan) } : {}),
           paymentModes: bank?.paymentModes ?? verified.bankSnapshots.get(account.id)?.command.paymentModes ?? Object.freeze([]),
           ...(bank ? { bankRevision: bank.revision } : {}),
           ...(card ? { cardMetadata: card.plan.metadata, cardDebt: projectCreditCardDebt(balance) } : {}),

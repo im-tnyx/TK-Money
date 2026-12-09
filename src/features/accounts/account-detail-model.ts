@@ -1,3 +1,4 @@
+import { projectLoanReadTerms } from '../../domain/accounts/loan/read-terms';
 import type { AccountType } from '../../domain/accounts/account-type';
 import { projectCreditCardDetail } from './credit-card-detail-model';
 import type { CreditCardDetailModel } from './credit-card-detail-model';
@@ -10,10 +11,20 @@ import { subtractMoney, sumMoney } from '../../domain/money/arithmetic';
 import { createMoney, validateMoney, type Money } from '../../domain/money/money';
 import type { AccountDetailTarget, AccountHistory, AccountMovement } from './application/account-history';
 
+export type LoanDetailModel = Readonly<{
+  confirmedAsOf: string; originalPrincipal: string; outstandingPrincipal: string; emiAmount: string;
+  annualRate: string; startDate: string; firstEmiDate: string; scheduledInstallments: string;
+  scheduledPrincipal: string; scheduledInterest: string; scheduledPayments: string;
+  remainingInstallments: string; finalScheduledDate: string;
+  nextScheduled: Readonly<{ date: string; payment: string }> | null;
+  fees: string | null; otherCharges: string | null;
+}>;
+
 export type AccountDetailModel = Readonly<{
   accountId: string; accountType: AccountType; name: string; currency: Money['currency']; deposit: string; withdraw: string; balance: string;
   monthly: Readonly<{ month: string; deposit: string; withdraw: string; total: string }>;
   creditCard: CreditCardDetailModel | null;
+  loan?: LoanDetailModel;
   days: readonly Readonly<{ date: string; dayOfMonth: string; weekday: string; monthYear: string; deposit: string; withdraw: string;
     rows: readonly Readonly<{ id: string; label: string; amount: string; runningBalance: string; time: string; direction: 'deposit' | 'withdraw' }>[] }>[];
 }>;
@@ -68,6 +79,24 @@ export function buildAccountDetail(expectedId: string, input: AccountHistory, fo
   const net = account.type === 'credit-card' ? subtractMoney(monthly.withdraw, monthly.deposit) : subtractMoney(monthly.deposit, monthly.withdraw);
   const creditCard = account.type === 'credit-card' ? projectCreditCardDetail(balance, input.cardTerms, format) : null;
   if (account.type !== 'credit-card' && input.cardTerms !== undefined) throw new Error('Unexpected card terms');
+  let loan: LoanDetailModel | undefined;
+  if (input.loanTerms !== undefined) {
+    const { statement, outstanding, fees, otherCharges } = projectLoanReadTerms(account, balance, input.loanTerms);
+    if (balance.minorUnits === 0 ? movements.length !== 0 : movements.length !== 1 ||
+        movements[0].kind !== 'opening' || movements[0].effectiveDate !== statement.asOf) {
+      throw new Error('Loan opening history does not reconcile');
+    }
+    const next = statement.nextScheduledInstallment;
+    loan = Object.freeze({ confirmedAsOf: statement.asOf, originalPrincipal: format(statement.originalPrincipal),
+      outstandingPrincipal: format(outstanding), emiAmount: format(statement.emiAmount), annualRate: statement.annualRateText + '%',
+      startDate: statement.startDate, firstEmiDate: statement.firstEmiDate,
+      scheduledInstallments: String(statement.installmentsThroughDate.length),
+      scheduledPrincipal: format(statement.scheduledPrincipalThroughDate), scheduledInterest: format(statement.scheduledInterestThroughDate),
+      scheduledPayments: format(statement.scheduledPaymentThroughDate), remainingInstallments: String(statement.remainingInstallmentCount),
+      finalScheduledDate: statement.finalScheduledDate,
+      nextScheduled: next ? Object.freeze({ date: next.dueDate, payment: format(next.scheduledPayment) }) : null,
+      fees: fees === null ? null : format(fees), otherCharges: otherCharges === null ? null : format(otherCharges) });
+  }
   const byDate = new Map<string, AccountMovement[]>();
   for (const movement of movements) {
     const day = byDate.get(movement.effectiveDate) ?? [];
@@ -92,5 +121,5 @@ export function buildAccountDetail(expectedId: string, input: AccountHistory, fo
   });
   if (running.minorUnits !== 0) throw new Error('Account history does not reconcile');
   return { accountId: id, accountType: account.type, name: account.name, currency: account.currency, deposit: format(total.deposit), withdraw: format(total.withdraw), balance: format(balance),
-    monthly: { month, deposit: format(monthly.deposit), withdraw: format(monthly.withdraw), total: format(net) }, creditCard, days };
+    monthly: { month, deposit: format(monthly.deposit), withdraw: format(monthly.withdraw), total: format(net) }, creditCard, ...(loan ? { loan } : {}), days };
 }

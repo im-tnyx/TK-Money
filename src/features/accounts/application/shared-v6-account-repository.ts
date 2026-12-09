@@ -1,3 +1,4 @@
+import type { LoanReadTerms } from '../../../domain/accounts/loan/read-terms';
 import type { BasicLoanCreateCommand } from '../../../domain/accounts/loan/create-codec';
 import type { WalletCreateCommand } from '../../../domain/accounts/wallet/create-codec';
 import type { CreditCardCreateCommand, CreditCardMetadata } from '../../../domain/accounts/credit-card/create-command';
@@ -65,9 +66,9 @@ export type SharedV8AccountRepository = VersionedAccountJournal<SharedV8CreateCo
   readHistory(accountId: string): Promise<SharedAccountHistory | null>;
 }>;
 
-/** Isolated Basic Loan owner; original terms stay in creation evidence until
- * the application confirmation and Loan-specific read projection are admitted. */
-export type SharedV9AccountRow = SharedV8AccountRow;
+/** Isolated Basic Loan owner; terms are reconstructed from verified creation
+ * evidence, never from a second mutable metadata record. */
+export type SharedV9AccountRow = SharedV8AccountRow & Readonly<{ loanTerms?: LoanReadTerms }>;
 export type SharedV9JournalState = CreateJournalState<SharedV9CreateCommand>;
 export type SharedV9StageResult = CreateStageResult<SharedV9CreateCommand>;
 export type SharedV9AccountRepository = VersionedAccountJournal<SharedV9CreateCommand, SharedV9AccountRow> & Readonly<{
