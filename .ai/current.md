@@ -1,5 +1,9 @@
 # Current task
 
+## C3f5e integrated mixed-account lifecycle regression (2026-12-09 IST)
+
+Baseline `c9f2292c610076f45f5953e8a909bd2b81df8d9e` Mobile CI 995/995 PASS, both bundles PASS. Added three file-backed cases for populated V3/V5 migration, shared Cash/Bank metadata and mode lifecycle, exact immutable ledger/create evidence, stale/double actions, and actual owner interruption before commit marker/acknowledgment with explicit restart recovery. Candidate locked CI pending; no application or native binding changes. Next C3f6 acceptance preparation after CI; C3e physical-device baseline, review, security/integrity and Project #3 PENDING_SYNC remain open. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f5e-integrated-mixed-account-lifecycle-regression-2026-12-09-ist).
+
 ## C3f5d integrated Account UI and haptic audit (2026-12-09 IST)
 
 Recovery baseline `6cb0169` 990/994 tests PASS; four stale Preview failures corrected at `fb24523`. Interaction commit `3256e29417c33d0de054bc93c91c4e1a8fcecf6b` adds busy/recovery entry guards, exact sheet-generation dismissal, V5 Add capability guard, consistent recovery/progress messaging and one regression case. Focused harness 23/23 PASS; full interaction CI observed in_progress. Existing tokens/styles and V3 native binding unchanged. Next C3f5e integrated regression; check residual shared toolbar stale-feedback policy and physical-device acceptance before V5 activation. Security/integrity, independent review and Project #3 PENDING_SYNC remain open. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f5d-integrated-account-ui-and-haptic-admission-audit-2026-12-09-ist).

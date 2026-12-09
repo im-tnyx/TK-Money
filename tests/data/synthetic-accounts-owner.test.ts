@@ -13,6 +13,9 @@ import { createGuardedSharedAccountDatabase, createGuardedSharedV4AccountDatabas
 import { createSharedAccountJournal, createSharedV4AccountJournal, createSharedV5AccountJournal } from '../../src/data/accounts/shared-account-journal';
 import { createBankLifecycleJournal } from '../../src/data/accounts/bank-lifecycle-journal';
 import { prepareBankManagementIntent } from '../../src/features/accounts/bank-management-intent';
+import { prepareCashManagementIntent } from '../../src/features/accounts/cash-management-intent';
+import { getSavedBankModeTarget, prepareSavedBankModeIntent, type SavedModeAction } from '../../src/features/accounts/saved-bank-mode-intent';
+import { buildAccountOverview } from '../../src/features/accounts/account-overview';
 import { canRecoverAccount, dispatchAccountRecovery, getAccountRecovery } from '../../src/features/accounts/account-recovery-presentation';
 import type { BankCreateCommand } from '../../src/domain/accounts/bank/create-command';
 import type { BankLifecycleCommand } from '../../src/domain/accounts/bank/lifecycle-command';
@@ -547,3 +550,268 @@ test('Bank recovery presentation permits inspect only for unknown, denies confli
   } finally { await owner.close(); }
   assert.equal(rawVersion(path), 5);
 }));
+
+
+/** Test-only read after the exclusive owner closes. Compare the complete
+ * posted rows and original creation evidence, not just derived balances. */
+function immutableAccountEvidence(path: string) {
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    return ['ledger_events', 'ledger_entries', 'account_create_operations', 'bank_create_evidence']
+      .map(table => db.prepare('SELECT * FROM ' + table + ' ORDER BY 1').all());
+  } finally { db.close(); }
+}
+function lifecycleCounts(path: string) {
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    return ['bank_lifecycle_operations', 'bank_mode_identities', 'pending_account_create', 'pending_bank_lifecycle']
+      .map(table => db.prepare('SELECT count(*) AS n FROM ' + table).get()?.n);
+  } finally { db.close(); }
+}
+
+test('integrated populated V3 to V5 lifecycle preserves all posted and creation evidence through Cash and Bank management, mode changes, archive and restart', async () => fixture(async (open, stats, path) => {
+  const v3 = createSyntheticAccountsOwner(open, clock);
+  let cashId: string, cashZeroId: string, bankId: string, bankZeroId: string;
+  try {
+    assert.equal(await v3.initialize(), true);
+    cashId = await save(v3, 'cash', '12.50', 'Cash');
+    cashZeroId = await save(v3, 'cash', '', 'Zero Cash');
+    bankId = await save(v3, 'bank', '-50.00', 'Signed Bank');
+    bankZeroId = await save(v3, 'bank', '', 'Zero Bank');
+    const oldHistory = await v3.readHistory(bankId);
+    const old = shared(v3).value;
+    assert.ok(oldHistory);
+    assert.equal(getSavedBankModeTarget(oldHistory, old, old.revision), null);
+    assert.equal(old.bankManagement, undefined);
+    assert.equal(stats.opens, 1);
+  } finally { assert.equal(await v3.close(), true); }
+  assert.equal(stats.active, 0);
+  assert.equal(rawVersion(path), 3);
+  const before = immutableAccountEvidence(path);
+  assert.equal(before[0].length, 2);
+  assert.equal(before[1].length, 2);
+  assert.equal(before[2].length, 4);
+  assert.equal(before[3].length, 2);
+
+  const v5 = createIsolatedV5SyntheticAccountsOwner(open, clock);
+  let originalModeId: string, removedModeId: string;
+  try {
+    assert.equal(await v5.initialize(), true);
+    const { runtime, management } = shared(v5);
+    assert.equal(runtime.getSnapshot().rows?.length, 4);
+    assert.equal(getAccountRecovery(v5.getSnapshot()), null);
+    const originalCash = await v5.readHistory(cashId);
+    const originalBank = await v5.readHistory(bankId);
+    assert.ok(originalCash && originalBank);
+    assert.equal(originalCash.balance.minorUnits, 1250);
+    assert.equal(originalBank.balance.minorUnits, -5000);
+    assert.equal(originalBank.bankRevision, 0);
+    assert.equal(originalBank.movements.length, 1);
+    originalModeId = originalBank.paymentModes[0].id;
+    const staleBankSnapshot = runtime.getSnapshot();
+    const staleBankTarget = getSavedBankModeTarget(originalBank, staleBankSnapshot, staleBankSnapshot.revision);
+    assert.ok(staleBankTarget);
+
+    // Cash mutation invalidates the shared list revision, even though Bank
+    // metadata did not change. The old Bank intent cannot be submitted.
+    const cashList = management.list.getSnapshot();
+    const cash = cashList.read.model?.active.find(row => row.account.id === cashId);
+    assert.ok(cash);
+    const cashTarget = { row: cash, revision: cashList.revision };
+    assert.equal(prepareCashManagementIntent(cashTarget, cashList, 'archive', ''), null);
+    const cashRename = prepareCashManagementIntent(cashTarget, cashList, 'rename', '  Renamed Cash  ');
+    assert.ok(cashRename);
+    assert.equal(await management.manage(cashRename, cashList.revision), true);
+    assert.equal(prepareSavedBankModeIntent(staleBankTarget, runtime.getSnapshot(), { kind: 'delete', modeId: originalModeId }), null);
+    assert.equal(await runtime.manageBankPaymentMode({ kind: 'bank.mode.delete', accountId: bankId,
+      expectedRevision: 0, modeId: originalModeId }, staleBankSnapshot.revision), false);
+
+    async function applyMode(action: SavedModeAction) {
+      const history = await v5.readHistory(bankId);
+      const current = runtime.getSnapshot();
+      assert.ok(history);
+      const target = getSavedBankModeTarget(history, current, current.revision);
+      assert.ok(target);
+      const intent = prepareSavedBankModeIntent(target, current, action);
+      assert.ok(intent);
+      const write = runtime.manageBankPaymentMode(intent, current.revision);
+      assert.equal(runtime.attachEditor(() => form('cash', '', 'Blocked')), null);
+      assert.equal(await runtime.manageBankPaymentMode(intent, current.revision), false);
+      assert.equal(await write, true);
+      assert.deepEqual(runtime.getSnapshot().bankManagement, { status: 'settled', outcome: 'updated' });
+      const updated = await v5.readHistory(bankId);
+      assert.ok(updated);
+      assert.deepEqual(updated.balance, originalBank!.balance);
+      assert.deepEqual(updated.movements, originalBank!.movements);
+      return updated;
+    }
+    const added = await applyMode({ kind: 'add', name: 'Second Card', modeKind: 'debitCard' });
+    assert.equal(added.bankRevision, 1);
+    assert.deepEqual(added.paymentModes.slice(0, -1), originalBank.paymentModes);
+    removedModeId = added.paymentModes[1].id;
+    assert.notEqual(removedModeId, originalModeId);
+    const edited = await applyMode({ kind: 'edit', modeId: removedModeId, name: 'Second UPI', modeKind: 'upi' });
+    assert.equal(edited.bankRevision, 2);
+    assert.deepEqual(edited.paymentModes[1], { id: removedModeId, name: 'Second UPI', kind: 'upi' });
+    const deleted = await applyMode({ kind: 'delete', modeId: removedModeId });
+    assert.equal(deleted.bankRevision, 3);
+    assert.deepEqual(deleted.paymentModes, originalBank.paymentModes);
+
+    const list = runtime.getSnapshot();
+    const bankRow = list.rows?.find(row => row.account.id === bankId);
+    assert.ok(bankRow);
+    const bankTarget = { row: bankRow, revision: list.revision };
+    assert.equal(prepareBankManagementIntent(bankTarget, list, 'archive', ''), null);
+    const bankRename = prepareBankManagementIntent(bankTarget, list, 'rename', 'Renamed Bank');
+    assert.ok(bankRename);
+    assert.equal(await runtime.manageBankMetadata(bankRename, list.revision), true);
+    const afterRename = runtime.getSnapshot();
+    const zeroBank = afterRename.rows?.find(row => row.account.id === bankZeroId);
+    assert.ok(zeroBank);
+    const archive = prepareBankManagementIntent({ row: zeroBank, revision: afterRename.revision }, afterRename, 'archive', '');
+    assert.ok(archive);
+    assert.equal(await runtime.manageBankMetadata(archive, afterRename.revision), true);
+
+    const afterBank = management.list.getSnapshot();
+    const zeroCash = afterBank.read.model?.active.find(row => row.account.id === cashZeroId);
+    assert.ok(zeroCash);
+    const archiveCash = prepareCashManagementIntent({ row: zeroCash, revision: afterBank.revision }, afterBank, 'archive', '');
+    assert.ok(archiveCash);
+    assert.equal(await management.manage(archiveCash, afterBank.revision), true);
+    const final = runtime.getSnapshot();
+    assert.ok(final.rows);
+    assert.equal(final.rows.length, 4);
+    const overview = buildAccountOverview(final.rows, 'INR', money => String(money.minorUnits));
+    assert.deepEqual(overview.groups.flatMap(group => group.rows.map(row => row.id)).sort(), [bankId, cashId].sort());
+    assert.equal(overview.summaries[0].total, '-3750');
+    assert.equal(await v5.readHistory(cashZeroId), null);
+    assert.equal(await v5.readHistory(bankZeroId), null);
+    assert.deepEqual((await v5.readHistory(cashId))?.movements, originalCash.movements);
+    assert.deepEqual((await v5.readHistory(bankId))?.movements, originalBank.movements);
+    assert.equal((await v5.readHistory(bankId))?.bankRevision, 4);
+    assert.equal(stats.opens, 2);
+    assert.equal(stats.peak, 1);
+  } finally { assert.equal(await v5.close(), true); }
+
+  assert.equal(rawVersion(path), 5);
+  assert.deepEqual(immutableAccountEvidence(path), before);
+  assert.deepEqual(lifecycleCounts(path), [5, 3, 0, 0]);
+  const restarted = createIsolatedV5SyntheticAccountsOwner(open, clock);
+  try {
+    assert.equal(await restarted.initialize(), true);
+    const { value, management } = shared(restarted);
+    assert.equal(value.rows?.length, 4);
+    assert.equal(value.rows?.find(row => row.account.id === bankZeroId)?.account.status, 'archived');
+    assert.equal(management.list.getSnapshot().read.model?.archived[0]?.account.id, cashZeroId);
+    assert.equal((await restarted.readHistory(cashId))?.account.name, 'Renamed Cash');
+    const bank = await restarted.readHistory(bankId);
+    assert.equal(bank?.account.name, 'Renamed Bank');
+    assert.equal(bank?.balance.minorUnits, -5000);
+    assert.equal(bank?.bankRevision, 4);
+    assert.equal(bank?.paymentModes[0]?.id, originalModeId);
+    assert.equal(bank?.paymentModes.some(mode => mode.id === removedModeId), false);
+    assert.equal(getAccountRecovery(restarted.getSnapshot()), null);
+    assert.equal(stats.peak, 1);
+  } finally { assert.equal(await restarted.close(), true); }
+  assert.deepEqual(immutableAccountEvidence(path), before);
+  assert.deepEqual(lifecycleCounts(path), [5, 3, 0, 0]);
+}));
+
+for (const interruptedPhase of ['prepared', 'committed'] as const) {
+  test('integrated saved mode ' + interruptedPhase + ' interruption recovers original identity across owner restart without another write', async () => fixture(async (open, stats, path) => {
+    let armed = false, faults = 0;
+    const initial = createIsolatedV5SyntheticAccountsOwner(async () => {
+      const driver = await open();
+      return { ...driver, async run(sql, params) {
+        const target = interruptedPhase === 'prepared'
+          ? sql.startsWith("UPDATE pending_bank_lifecycle SET phase='committed'")
+          : sql.startsWith('DELETE FROM pending_bank_lifecycle WHERE');
+        if (armed && target) { armed = false; faults++; throw new Error('Synthetic interrupted mode write'); }
+        return driver.run(sql, params);
+      } };
+    }, clock);
+    let cashId: string, bankId: string, originalModeId: string;
+    try {
+      assert.equal(await initial.initialize(), true);
+      cashId = await save(initial, 'cash', '12.50', 'Cash');
+      bankId = await save(initial, 'bank', '123.45', 'Bank');
+      const { runtime, value } = shared(initial);
+      const history = await initial.readHistory(bankId);
+      assert.ok(history);
+      originalModeId = history.paymentModes[0].id;
+      const target = getSavedBankModeTarget(history, value, value.revision);
+      assert.ok(target);
+      const intent = prepareSavedBankModeIntent(target, value, { kind: 'add', name: 'Recovered Card', modeKind: 'debitCard' });
+      assert.ok(intent);
+      armed = true;
+      assert.equal(await runtime.manageBankPaymentMode(intent, value.revision), true);
+      assert.equal(faults, 1);
+      assert.equal(runtime.getSnapshot().status, 'recovering');
+      assert.equal(runtime.getSnapshot().bankRecovery?.status, 'unknown');
+      assert.deepEqual(runtime.getSnapshot().bankManagement, { status: 'settled', outcome: 'uncertain' });
+      assert.equal(runtime.attachEditor(() => form('cash', '', 'Blocked')), null);
+      assert.equal(await runtime.manageBankPaymentMode(intent, runtime.getSnapshot().revision), false);
+      await assert.rejects(initial.readHistory(cashId));
+    } finally { assert.equal(await initial.close(), true); }
+
+    const immutable = immutableAccountEvidence(path);
+    assert.deepEqual(lifecycleCounts(path), interruptedPhase === 'prepared' ? [0, 1, 0, 1] : [1, 2, 0, 1]);
+    const recovering = createIsolatedV5SyntheticAccountsOwner(open, clock);
+    let recoveredModeId: string;
+    try {
+      assert.equal(await recovering.initialize(), true);
+      const pending = shared(recovering);
+      assert.equal(pending.value.bankRecovery?.status, interruptedPhase);
+      const state = pending.value.bankRecovery;
+      if (!state || state.status === 'unknown' || state.command.kind !== 'bank.mode.add') throw new Error('Expected exact retained mode Add');
+      recoveredModeId = state.command.mode.id;
+      assert.notEqual(recoveredModeId, originalModeId);
+      assert.equal(state.command.mode.name, 'Recovered Card');
+      assert.equal(state.command.expectedRevision, 0);
+      const presented = getAccountRecovery(pending);
+      assert.equal(presented?.lane, 'bank');
+      assert.equal(presented?.status, interruptedPhase);
+      assert.equal(pending.management.canManage(), false);
+      assert.equal(pending.runtime.attachEditor(() => form('cash', '', 'Blocked')), null);
+      assert.equal(await pending.runtime.manageCash({ kind: 'cash.rename', accountId: cashId, expectedName: 'Cash', name: 'Blocked' }, pending.value.revision), false);
+      await assert.rejects(recovering.readHistory(bankId));
+      let taps = 0;
+      if (interruptedPhase === 'prepared') {
+        assert.equal(dispatchAccountRecovery(recovering, pending, 'acknowledge', () => taps++), null);
+        const resume = dispatchAccountRecovery(recovering, pending, 'resume', () => taps++);
+        assert.ok(resume);
+        assert.equal(dispatchAccountRecovery(recovering, pending, 'resume', () => taps++), null);
+        assert.equal(await resume, true);
+      }
+      const committed = shared(recovering);
+      assert.equal(committed.value.bankRecovery?.status, 'committed');
+      assert.equal(dispatchAccountRecovery(recovering, committed, 'cancel', () => taps++), null);
+      assert.equal(taps, interruptedPhase === 'prepared' ? 1 : 0);
+      // Close again before acknowledgment. Startup must not replay or clear it.
+    } finally { assert.equal(await recovering.close(), true); }
+
+    assert.deepEqual(immutableAccountEvidence(path), immutable);
+    assert.deepEqual(lifecycleCounts(path), [1, 2, 0, 1]);
+    const final = createIsolatedV5SyntheticAccountsOwner(open, clock);
+    try {
+      assert.equal(await final.initialize(), true);
+      const committed = shared(final);
+      assert.equal(getAccountRecovery(committed)?.status, 'committed');
+      let taps = 0;
+      assert.equal(await dispatchAccountRecovery(final, committed, 'acknowledge', () => taps++), true);
+      assert.equal(dispatchAccountRecovery(final, committed, 'acknowledge', () => taps++), null);
+      assert.equal(taps, 1);
+      const bank = await final.readHistory(bankId);
+      assert.equal(bank?.bankRevision, 1);
+      assert.equal(bank?.balance.minorUnits, 12345);
+      assert.equal(bank?.movements.length, 1);
+      assert.deepEqual(bank?.paymentModes.map(mode => mode.id), [originalModeId, recoveredModeId]);
+      assert.equal((await final.readHistory(cashId))?.balance.minorUnits, 1250);
+      assert.equal(getAccountRecovery(final.getSnapshot()), null);
+      assert.equal(stats.peak, 1);
+    } finally { assert.equal(await final.close(), true); }
+    assert.equal(rawVersion(path), 5);
+    assert.deepEqual(immutableAccountEvidence(path), immutable);
+    assert.deepEqual(lifecycleCounts(path), [1, 2, 0, 0]);
+  }));
+}
