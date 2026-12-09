@@ -114,7 +114,7 @@ test('sticky summary keeps compact token-owned text insets and defers docked chr
   assert.match(scaffold, /paddingHorizontal: props.fullWidthContent \? 0 : layout.screenHorizontalPadding/);
 });
 
-test('sticky totals preserve their inset and height and use a clipped rounded shared material with hairline outline only when docked', () => {
+test('sticky totals preserve their inset and height with square top corners, rounded bottom corners and docked hairline outline', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const surface = read('src/shared/ui/sticky-summary-surface.tsx');
   const hook = read('src/shared/ui/use-sticky-header-dock.ts');
@@ -122,8 +122,10 @@ test('sticky totals preserve their inset and height and use a clipped rounded sh
   assert.match(surface, /<Animated.View collapsable=\{false\} style=\{\[styles.surface,[\s\S]*?transform: \[\{ translateY \}\][\s\S]*?\{docked && <SurfaceBackground variant="sticky" \/>\}\s*\{children\}/);
   assert.match(surface, /docked \? styles.docked : \{ backgroundColor: colors.canvas \}/);
   assert.match(surface, /surface: \{ alignSelf: 'stretch', marginHorizontal: layout.screenHorizontalPadding, flexShrink: 0, minHeight: transactionHistoryTokens.summary.minHeight, justifyContent: 'center', zIndex: 1 \}/);
-  assert.match(surface, /docked: \{ borderRadius: cardTokens.radius, overflow: 'hidden' \}/);
-  assert.match(surface, /outline: \{ borderRadius: cardTokens.radius, borderWidth: StyleSheet.hairlineWidth \}/);
+  assert.match(surface, /const dockedCorners = \{\s*borderTopLeftRadius: 0,\s*borderTopRightRadius: 0,\s*borderBottomLeftRadius: cardTokens\.radius,\s*borderBottomRightRadius: cardTokens\.radius,\s*\} as const;/);
+  assert.match(surface, /docked: \{ \.\.\.dockedCorners, overflow: 'hidden' \}/);
+  assert.match(surface, /outline: \{ \.\.\.dockedCorners, borderWidth: StyleSheet.hairlineWidth \}/);
+  assert.doesNotMatch(surface, /borderRadius:\s*cardTokens\.radius/);
   assert.match(surface, /colors\[resolveSurfaceChrome\(resolvedSurfaceStyle\).borderRole\]/);
   assert.match(surface, /\{docked && <View accessible=\{false\} pointerEvents="none"\s*style=\{\[StyleSheet.absoluteFill, styles.outline, \{ borderColor \}\]\} \/>\}/);
   assert.equal((surface.match(/<SurfaceBackground\b/g) ?? []).length, 1);

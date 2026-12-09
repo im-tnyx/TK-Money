@@ -6,7 +6,7 @@ import { resolveSurfaceChrome } from '../theme/surface-material';
 import { SurfaceBackground } from './surface-background';
 
 /** Keep the same text insets in both states; only docking reveals the
- * rounded, inset Liquid/Solid surface and its non-interactive outline.
+ * inset Liquid/Solid surface with square top corners and rounded bottom corners.
  */
 export function StickySummarySurface({ docked, translateY, children }: PropsWithChildren<{
   docked: boolean;
@@ -23,8 +23,16 @@ export function StickySummarySurface({ docked, translateY, children }: PropsWith
   </Animated.View>;
 }
 
+// Dock flush with the toolbar; the lower edge retains the shared card shape.
+const dockedCorners = {
+  borderTopLeftRadius: 0,
+  borderTopRightRadius: 0,
+  borderBottomLeftRadius: cardTokens.radius,
+  borderBottomRightRadius: cardTokens.radius,
+} as const;
+
 const styles = StyleSheet.create({
   surface: { alignSelf: 'stretch', marginHorizontal: layout.screenHorizontalPadding, flexShrink: 0, minHeight: transactionHistoryTokens.summary.minHeight, justifyContent: 'center', zIndex: 1 },
-  docked: { borderRadius: cardTokens.radius, overflow: 'hidden' },
-  outline: { borderRadius: cardTokens.radius, borderWidth: StyleSheet.hairlineWidth },
+  docked: { ...dockedCorners, overflow: 'hidden' },
+  outline: { ...dockedCorners, borderWidth: StyleSheet.hairlineWidth },
 });
