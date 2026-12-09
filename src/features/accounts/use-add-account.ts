@@ -9,7 +9,7 @@ import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { ACCOUNT_AMOUNT_INTEGER_DIGITS, accountAmountLimits } from '../../domain/money/amount-policy';
 import { currencyInfo } from '../../shared/currency/currency-catalog';
 import { resolveNumberGrouping, subCurrencyDisplay } from '../../shared/currency/currency-preference';
-import { formatExactAccountAmount } from './account-overview';
+import { formatAccountAmount, formatExactAccountAmount } from './account-overview';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { BANK_MODE_TYPES, bankModeAvailability, type BankModeAction, type BankModeEditorDraft } from './bank-payment-mode-draft';
 import { CARD_DAY_LABELS, CARD_MONTH_DAYS, formatCardMonthDay, creditCardDraftMetrics, type CardDayField, type CardDayPicker } from './credit-card-draft';
@@ -21,7 +21,6 @@ import { useSyntheticSharedEditor } from './use-synthetic-shared-editor';
 import { useV9AccountEditor } from './use-v9-account-editor';
 import { sharedV9FormContext } from './application/shared-v9-account-runtime';
 import type { V9Runtime } from './application/loan-confirmation-interaction';
-import { formatAccountAmount } from './account-overview';
 
 /** No default V9 activation. A separate isolated composition may inject an
  * initialized runtime for this mount; never switch owners in an editor. */
@@ -142,7 +141,8 @@ export function useAddAccount(v9Runtime: V9Runtime | null = null) {
   function dismissSheet() {
     if (closing.current) return;
     Keyboard.dismiss();
-    if (v9Editor.hasActiveReview()) {
+    // A dismissal from an old Loan body cannot close a replacement picker.
+    if (v9Editor.loanReview?.active || v9Editor.hasActiveReview()) {
       if (v9Editor.loanReview?.active) v9Editor.dismissReview(v9Editor.loanReview.state);
       return;
     }

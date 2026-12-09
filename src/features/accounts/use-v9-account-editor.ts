@@ -19,7 +19,8 @@ const editable = (status: string | undefined) => status === 'idle' || status ===
 export function useV9AccountEditor(runtime: V9Runtime | null, rendered: SharedV9FormContext,
     readContext: () => SharedV9FormContext, focused: () => boolean) {
   const { tap } = useHapticFeedback();
-  const state = useSyncExternalStore(runtime?.subscribe ?? emptySubscribe, runtime?.getSnapshot ?? emptySnapshot);
+  const state = useSyncExternalStore<ReturnType<V9Runtime['getSnapshot']> | null>(
+    runtime?.subscribe ?? emptySubscribe, runtime?.getSnapshot ?? emptySnapshot);
   const live = useRef(readContext), focus = useRef(focused);
   useLayoutEffect(() => { live.current = readContext; focus.current = focused; });
   const bindingRef = useRef<Binding | null>(null);
