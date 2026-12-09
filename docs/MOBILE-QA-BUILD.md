@@ -1,6 +1,6 @@
 # Tanik Mobile QA Build
 
-Status: QA1c admission and disposable Android preparation candidate. This workflow does not yet create an APK. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
+Status: QA2a proposed QA identity/signing contract; admission and disposable Android preparation implemented. This workflow does not yet create an APK. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
 
 ## Manual workflow
 
@@ -40,14 +40,39 @@ The Android package set follows the inspected PR #31 diagnostic setup and Expo S
 
 The preparation job checks out only reviewed orchestration from the dispatch SHA, installs the SDK packages, then revalidates source metadata. It fetches the immutable commit from the fixed public repository into a fresh runner-temp Git repository with no inherited system/global Git configuration, credential helper or submodule/LFS checkout. Only regular tracked files are admitted; generated native trees, symlinks, gitlinks, Git attributes, local npm/env configuration and unmaterialized LFS pointers are rejected. It requires the tracked manifest, lock, Expo config and assets. Registry lock entries must contain integrity and use npmjs.org tarballs; no file/git/workspace dependency imports. The checkout and both manifest/lock SHA-256 values are reverified before and after locked dependency installation. npm lifecycle scripts are disabled and the npm cache is private to the run. The job does not execute app configuration, prebuild, sign, compile or publish.
 
-Native generation is intentionally deferred until QA2a selects an isolated QA app identity/signing policy. QA2b must inspect the actual SDK template, verify and pin the generated Gradle wrapper/distribution checksum and decide any required dependency lifecycle scripts. The expected wrapper version is from the SDK 58 bare-minimum template, not a verified generated full-app wrapper. No Android build acceptance is claimed at QA1c.
+Native generation is intentionally deferred until the owner accepts the QA2a isolated identity/signing policy. QA2b must inspect the actual SDK template, verify and pin the generated Gradle wrapper/distribution checksum and decide any required dependency lifecycle scripts. The expected wrapper version is from the SDK 58 bare-minimum template, not a verified generated full-app wrapper. No Android build acceptance is claimed at QA1c.
+
+## QA2a isolated Android identity and signing (proposed)
+
+The owner requested this next stage. The following are engineering defaults proposed for explicit owner acceptance before native generation or signing; no production identity or key decision is inferred.
+
+| Field | Existing Expo/EAS/native identity | Proposed GitHub Android QA |
+| --- | --- | --- |
+| Application ID | com.tanik.tio | com.tanik.tio.qa |
+| Display name | Tanik | Tanik QA |
+| Slug | tanik | tanik-qa |
+| Deep-link scheme | Existing Expo configuration | tanik-qa, no production intent filters |
+| Expo owner / EAS project | tnyx-23 / existing project ID | omitted; never publish or register a second EAS project |
+| Updates | existing native fingerprint / Expo Go SDK policy | disabled, embedded bundle only, no update URL or channel headers |
+| Data | existing gated finance runtime | synthetic only; Android package-private app storage, allowBackup false |
+| Signing | existing EAS/production credentials unchanged | ephemeral debug key per run; fresh-install testing only across distinct keys |
+
+The pure [identity helper](../scripts/native/mobile-qa-identity.mjs) produces a QA configuration projection from the verified resolved production configuration, checks the existing project identity, strips production EAS/OTA metadata and conflicting deep links/service config, preserves UI/config plugins, and refuses unreviewed extra service metadata. It does not write or replace app.config.js, app.json, config/expo-project.json or eas.json. QA2b must apply the projection only in the prepared scratch source after live admission revalidation, without calling selected source with credentials; preserve selected plugins and verify final resolved Expo config, generated Android package/label/schemes, manifest, update metadata and build variant after plugins. This helper is not wired into the manual workflow yet. No native or JS bundle has been generated.
+
+Package separation normally creates separate Android app sandboxes and allows QA and production to coexist; it does not by itself guarantee encryption or prevent device-to-device transfer. Require native manifest allowBackup=false and reviewed data-extraction/backup exclusions (cloud and device transfer), no production provider authorities, app links or shared UID, and device evidence at QA5. A QA config marker is descriptive, not an application security boundary: the existing finance runtime stays synthetic-only with real-data admission blocked. Do not change finance source, enable production storage or bypass existing development gates to make a test pass. If release-like JS disables synthetic testing, QA2b must design and test a separately reviewed embedded QA runtime; no assumption that ordinary release bundles preserve __DEV__.
+
+### Signing and install policy
+
+For the first synthetic APK, propose a fresh run-local debug/test key generated later in a private temporary directory using the approved JDK, not the runner's pre-existing key and never a production/EAS key. Do not commit, cache, log or upload key material or passwords. The later Gradle configuration must explicitly select that temporary key, verify certificate SHA-256 and record only public certificate fingerprint with provenance. The QA package and label remain stable, but distinct per-run certificates do not allow in-place updates. An actual installed certificate and candidate certificate must be measured; the pure signingDecision helper only classifies fresh installation, matching-certificate upgrade candidate or mismatch. Matching certificates alone do not prove install/upgrade compatibility (version code and APK validity also matter). Never auto-uninstall, reset or clear data to bypass an Android signing mismatch. Preserve existing QA data if an update is refused.
+
+Restart/recovery tests on the same installed binary do not require another key. Cross-build upgrade acceptance requires a stable QA-only certificate and separately approved custody, revocation and loss policy. If required later, prefer a separate trusted signer with no selected PR execution or access to a production signing key; do not expose signing secrets to source build jobs or weaken repository protections. Until then cross-build upgrade acceptance is NOT_RUN / blocked when certificates differ. No key generation, secret/environment creation, release signing, EAS publishing, device install or production data approval in this stage.
 
 ## Verification
 
 The focused source-admission tests are in [tests/preview/mobile-qa-source.test.mjs](../tests/preview/mobile-qa-source.test.mjs), included by the existing preview test glob without changing existing CI. Run:
 
 ```bash
-node --test tests/preview/mobile-qa-source.test.mjs tests/preview/mobile-qa-workspace.test.mjs
+node --test tests/preview/mobile-qa-source.test.mjs tests/preview/mobile-qa-workspace.test.mjs tests/preview/mobile-qa-identity.test.mjs
 ```
 
 The protected-workflow integrity check will intentionally report failure when this new workflow is in a PR. Follow the existing [attribution guard policy](commit-attribution-guard.md); no bypass is performed here. Independent exact-head review, owner authorization, and the existing policy must precede delivery. No workflow dispatch or device acceptance is implied by this candidate.
