@@ -80,7 +80,7 @@ test('Add Cash and Bank Save bind one current synthetic runtime and lock the sub
   assert.match(hook, /enabled && snapshot\?\.status === 'shared' \? snapshot.runtime : null/);
   assert.match(hook, /now.runtime !== runtime \|\|\s*now.value.status !== 'ready' \|\| now.value.busy \|\| now.value.recovery \|\| blocksEdits\(\)/);
   assert.match(hook, /expected.origin !== current.origin/);
-  assert.match(runtime, /snapshot.status !== 'ready' \|\| snapshot.busy \|\| snapshot.recovery \|\| !snapshot.rows \|\| editor/);
+  assert.match(runtime, /function attachEditor\(readContext: \(\) => SharedFormContext\) \{\s*if \(snapshot.status !== 'ready' \|\| snapshot.busy \|\| snapshot.recovery \|\| snapshot.bankRecovery \|\| !snapshot.rows \|\| editor\) return null;/);
   assert.match(hook, /runtime.attachEditor\(\(\) => live.current\(\)\)/);
   assert.match(hook, /void b.lease.save\(rendered\)/);
   assert.match(hook, /if \(b && !b.lease.release\(\)\) b.lease.detach\(\)/);

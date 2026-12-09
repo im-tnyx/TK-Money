@@ -1,5 +1,9 @@
 # Current task
 
+## C3f4b CI regression correction (2026-12-09 IST)
+
+Baseline `73166e3bd549683e599ef6c21decc18edecb4b36` passed TypeScript and 965/966 tests; only stale Preview assertion missing `bankRecovery` failed, bundles skipped. Corrected the assertion to require all six editor admission conditions; focused source harness and six guard-removal mutations PASS. New full CI pending. C3f4c native owner activation remains gated by C3e device acceptance and review; V3 live owner unchanged. Security, integrity and Project #3 PENDING_SYNC remain open. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f4b-ci-regression-correction-2026-12-09-ist).
+
 ## C3f4b durable Bank lifecycle runtime (2026-12-09 IST)
 
 Owner continued stage 3 on Draft PR #31. Exact baseline `cdd1219ba63d6fa7a55a3dbeef40a5c2fe80e856` 956/956 mobile CI PASS. Additive isolated V5 durable lifecycle journal and same shared runtime lease/admission with exact explicit recovery, no automatic posting or native activation. Seven journal tests and three runtime tests added; candidate exact-head CI pending. Next C3f4c exclusive version-aware native owner integration after C3e device baseline acceptance; then UI actions. Prior security, integrity, review and Project #3 PENDING_SYNC gates remain. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f4b-durable-lifecycle-intent-and-shared-runtime-admission-2026-12-09-ist).
