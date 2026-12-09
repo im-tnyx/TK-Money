@@ -28,7 +28,13 @@ type EditorProfile = {
   reduceMotion: boolean;
 };
 type TabProfile = { profile: 'tab'; scroll?: { refresh?: { refreshing: boolean; onRefresh: () => void } } };
-type DetailProfile = { profile: 'detail'; stickyHeaderIndices?: ScrollViewProps['stickyHeaderIndices'] };
+type DetailProfile = {
+  profile: 'detail';
+  stickyHeaderIndices?: ScrollViewProps['stickyHeaderIndices'];
+  /** Opt-in full-width content; the caller retains gutters around ordinary rows. */
+  fullWidthContent?: boolean;
+  onDetailScroll?: ScrollViewProps['onScroll'];
+};
 export type ScreenScaffoldProps = PropsWithChildren<{
   toolbar: ComponentProps<typeof TopBar>;
   overlay?: ReactNode;
@@ -102,7 +108,9 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
     <ScrollView style={[styles.screen, detailSticky && { marginTop: topBar.height + insets.top, overflow: 'hidden' }]}
       contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
       stickyHeaderIndices={props.stickyHeaderIndices} removeClippedSubviews={detailSticky ? false : undefined}
+      onScroll={props.onDetailScroll} scrollEventThrottle={props.onDetailScroll ? 16 : undefined}
       contentContainerStyle={[styles.detailContent, {
+        paddingHorizontal: props.fullWidthContent ? 0 : layout.screenHorizontalPadding,
         paddingTop: detailSticky ? settingsLayoutTokens.screenTopGap : topBar.height + insets.top + settingsLayoutTokens.screenTopGap,
         paddingBottom: insets.bottom + settingsLayoutTokens.screenBottomGap }]}>
       {children}
