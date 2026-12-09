@@ -8,7 +8,12 @@ import { createCashJournal } from '../../src/data/accounts/cash-journal';
 import { CASH_JOURNAL_MIGRATIONS } from '../../src/data/sqlite/cash-journal-migrations';
 import { createSqliteDatabase, type SqliteDriver, type SqliteValue } from '../../src/data/sqlite/database';
 import type { CashCreateCommand } from '../../src/domain/accounts/cash/create-command';
-import { createSyntheticAccountsOwner } from '../../src/platform/accounts/synthetic-accounts-owner';
+import { createSyntheticAccountsOwner, createIsolatedV5SyntheticAccountsOwner } from '../../src/platform/accounts/synthetic-accounts-owner';
+import { createGuardedSharedAccountDatabase, createGuardedSharedV4AccountDatabase, createGuardedSharedV5AccountDatabase } from '../../src/data/sqlite/account-upgrade';
+import { createSharedAccountJournal, createSharedV4AccountJournal, createSharedV5AccountJournal } from '../../src/data/accounts/shared-account-journal';
+import { createBankLifecycleJournal } from '../../src/data/accounts/bank-lifecycle-journal';
+import type { BankCreateCommand } from '../../src/domain/accounts/bank/create-command';
+import type { BankLifecycleCommand } from '../../src/domain/accounts/bank/lifecycle-command';
 import { createAccountSetupSession, updateAccountSetup } from '../../src/features/accounts/account-setup-session';
 import { sharedFormContext } from '../../src/features/accounts/application/shared-account-form';
 import { defaultCurrencyPreferences } from '../../src/shared/currency/currency-preference';
@@ -203,5 +208,176 @@ test('invalid V2 schema fails closed without recovery-only fallback, mutation or
     assert.equal(rawVersion(path), 2);
     await assert.rejects(owner.readHistory(v2Command.accountId));
     assert.equal(stats.peak, 1);
+  } finally { await owner.close(); }
+}));
+
+
+const priorBank: BankCreateCommand = { kind: 'bank', accountId: 'prior-bank', name: 'Prior synthetic Bank', currency: 'INR',
+  operationKey: 'prior-bank-create', openingAmount: '0.00', effectiveDate: '2026-12-08', opening: null,
+  paymentModes: [{ id: 'prior-upi', name: 'Prior UPI', kind: 'upi' }] };
+const renamePrior: BankLifecycleCommand = { kind: 'bank.rename', accountId: priorBank.accountId, expectedRevision: 0,
+  operationKey: 'prior-bank-rename', name: 'Renamed Bank' };
+function priorRecovery(owner: Owner) {
+  const value = owner.getSnapshot();
+  if (value.status !== 'prior-create-recovery') throw new Error('Expected prior shared recovery');
+  return value;
+}
+
+test('isolated V5 owner is lazy and reuses one manager/runtime for Cash, Bank, lifecycle, history and restart; live factory never upgrades it', async () => fixture(async (open, stats, path) => {
+  const owner = createIsolatedV5SyntheticAccountsOwner(open, clock);
+  assert.equal(stats.opens, 0);
+  let bankId = '';
+  try {
+    assert.equal(await owner.initialize(), true);
+    assert.equal(stats.opens, 1);
+    bankId = await save(owner, 'bank', '', 'Synthetic Bank');
+    await save(owner, 'cash', '12.50', 'Synthetic Cash');
+    const { runtime, value } = shared(owner);
+    const command = { ...renamePrior, accountId: bankId };
+    const editor = runtime.attachEditor(() => form('cash', '', 'Other'));
+    assert.ok(editor);
+    assert.equal(await runtime.manageBank(command, value.revision), false);
+    assert.equal(editor.release(), true);
+    assert.equal(await runtime.manageBank(command, runtime.getSnapshot().revision), true);
+    assert.equal(runtime.getSnapshot().bankManagement?.status, 'settled');
+    const history = await owner.readHistory(bankId);
+    assert.equal(history?.account.name, 'Renamed Bank');
+    assert.equal(history?.bankRevision, 1);
+    assert.equal(history?.paymentModes[0].name, 'Synthetic UPI');
+    assert.equal(stats.opens, 1);
+  } finally { assert.equal(await owner.close(), true); }
+  assert.equal(rawVersion(path), 5);
+  const live = createSyntheticAccountsOwner(open, clock);
+  try { assert.equal(await live.initialize(), false); assert.equal(live.getSnapshot().status, 'error'); }
+  finally { await live.close(); }
+  assert.equal(rawVersion(path), 5);
+  const restarted = createIsolatedV5SyntheticAccountsOwner(open, clock);
+  try {
+    assert.equal(await restarted.initialize(), true);
+    assert.equal((await restarted.readHistory(bankId))?.account.name, 'Renamed Bank');
+    assert.equal(shared(restarted).value.rows?.length, 2);
+    assert.equal(stats.peak, 1);
+  } finally { await restarted.close(); }
+}));
+
+test('isolated V5 owner resolves exact V2 prepared Cash then migrates without losing opening evidence', async () => fixture(async (open, stats, path) => {
+  await seed(open, 'prepared');
+  const owner = createIsolatedV5SyntheticAccountsOwner(open, clock);
+  try {
+    assert.equal(await owner.initialize(), true);
+    const prepared = legacy(owner);
+    assert.equal(prepared.recovery.status, 'prepared');
+    assert.equal(await owner.recoverLegacy('resume', prepared.recovery), true);
+    const committed = legacy(owner);
+    assert.equal(committed.recovery.status, 'committed');
+    assert.equal(await owner.recoverLegacy('cancel', committed.recovery), false);
+    assert.equal(await owner.recoverLegacy('acknowledge', committed.recovery), true);
+    assert.equal((await owner.readHistory(v2Command.accountId))?.balance.minorUnits, 1250);
+    assert.equal((await owner.readHistory(v2Command.accountId))?.movements.length, 1);
+    assert.equal(stats.peak, 1);
+  } finally { await owner.close(); }
+  assert.equal(rawVersion(path), 5);
+}));
+
+for (const version of [3,4] as const) {
+  for (const phase of ['prepared','committed'] as const) {
+    test('V5 owner exposes only prior V' + version + ' ' + phase + ' recovery, closes before migration and rejects stale actions', async () => fixture(async (open, stats, path) => {
+      const old = version === 3 ? createGuardedSharedAccountDatabase(open) : createGuardedSharedV4AccountDatabase(open);
+      const journal = version === 3 ? createSharedAccountJournal(old) : createSharedV4AccountJournal(old);
+      try { await journal.stage(priorBank); if (phase === 'committed') await journal.commit(priorBank); }
+      finally { await old.close(); }
+      const owner = createIsolatedV5SyntheticAccountsOwner(open, clock);
+      try {
+        assert.equal(await owner.initialize(), true);
+        const pending = priorRecovery(owner);
+        assert.equal(pending.runtime, null);
+        assert.equal(pending.version, version);
+        assert.equal(pending.recovery.status, phase);
+        assert.equal(await owner.initialize(), false);
+        await assert.rejects(owner.readHistory(priorBank.accountId));
+        assert.equal(await owner.recoverPriorCreate('inspect', pending.recovery), true);
+        assert.equal(await owner.recoverPriorCreate('cancel', pending.recovery), false);
+        if (phase === 'prepared') {
+          assert.equal(await owner.recoverPriorCreate('resume', priorRecovery(owner).recovery), true);
+        }
+        assert.equal(priorRecovery(owner).recovery.status, 'committed');
+        assert.equal(await owner.recoverPriorCreate('cancel', priorRecovery(owner).recovery), false);
+        assert.equal(await owner.recoverPriorCreate('acknowledge', priorRecovery(owner).recovery), true);
+        const history = await owner.readHistory(priorBank.accountId);
+        assert.equal(history?.account.name, priorBank.name);
+        assert.equal(history?.bankRevision, 0);
+        assert.deepEqual(history?.paymentModes, priorBank.paymentModes);
+        assert.equal(await owner.recoverPriorCreate('resume', pending.recovery), false);
+        assert.equal(stats.peak, 1);
+      } finally { await owner.close(); }
+      assert.equal(rawVersion(path), 5);
+    }));
+  }
+}
+
+for (const phase of ['prepared','committed'] as const) {
+  test('V5 owner restart observes ' + phase + ' lifecycle before admitting any writes or history', async () => fixture(async (open, stats, path) => {
+    const db = createGuardedSharedV5AccountDatabase(open);
+    try {
+      const journal = createSharedV5AccountJournal(db);
+      await journal.stage(priorBank); await journal.commit(priorBank); await journal.list(); await journal.acknowledge(priorBank);
+      const lifecycle = createBankLifecycleJournal(db);
+      await lifecycle.stage(renamePrior);
+      if (phase === 'committed') await lifecycle.commit(renamePrior);
+    } finally { await db.close(); }
+    const owner = createIsolatedV5SyntheticAccountsOwner(open, clock);
+    try {
+      assert.equal(await owner.initialize(), true);
+      const { runtime, value } = shared(owner);
+      assert.equal(value.status, 'recovering');
+      assert.equal(value.bankRecovery?.status, phase);
+      assert.equal(value.rows, null);
+      assert.equal(runtime.attachEditor(() => form('cash', '', 'Blocked')), null);
+      await assert.rejects(owner.readHistory(priorBank.accountId));
+      const pending = value.bankRecovery;
+      assert.ok(pending);
+      if (phase === 'prepared') assert.equal(await runtime.recoverBank('resume', pending), true);
+      const committed = runtime.getSnapshot().bankRecovery;
+      assert.ok(committed);
+      assert.equal(committed.status, 'committed');
+      assert.equal(await runtime.recoverBank('acknowledge', committed), true);
+      assert.equal((await owner.readHistory(priorBank.accountId))?.account.name, 'Renamed Bank');
+      assert.equal(stats.peak, 1);
+    } finally { await owner.close(); }
+    assert.equal(rawVersion(path), 5);
+  }));
+}
+
+test('failed close of deferred V5 manager is terminal and never opens a recovery manager', async () => fixture(async (open, stats, path) => {
+  await seed(open, 'prepared');
+  const before = stats.opens;
+  const owner = createIsolatedV5SyntheticAccountsOwner(async () => {
+    const connection = await open();
+    return { ...connection, async close() { await connection.close(); throw new Error('Synthetic ambiguous close'); } };
+  }, clock);
+  assert.equal(await owner.initialize(), false);
+  const state = owner.getSnapshot();
+  assert.equal(state.status, 'error');
+  if (state.status !== 'error') throw new Error('Expected terminal owner');
+  assert.equal(state.retryable, false);
+  assert.equal(await owner.initialize(), false);
+  assert.equal(stats.opens, before + 1);
+  assert.equal(stats.active, 0);
+  assert.equal(rawVersion(path), 2);
+}));
+
+test('V5 owner refuses corrupt prior schema without fallback or migration', async () => fixture(async (open, stats, path) => {
+  const old = createGuardedSharedAccountDatabase(open);
+  try { await createSharedAccountJournal(old).stage(priorBank); } finally { await old.close(); }
+  const raw = new DatabaseSync(path);
+  try { raw.exec('CREATE TABLE unexpected_table (id TEXT PRIMARY KEY)'); } finally { raw.close(); }
+  const before = stats.opens;
+  const owner = createIsolatedV5SyntheticAccountsOwner(open, clock);
+  try {
+    assert.equal(await owner.initialize(), false);
+    assert.equal(owner.getSnapshot().status, 'error');
+    assert.equal(stats.opens, before + 1);
+    assert.equal(stats.active, 0);
+    assert.equal(rawVersion(path), 3);
   } finally { await owner.close(); }
 }));

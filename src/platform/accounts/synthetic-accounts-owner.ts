@@ -1,10 +1,13 @@
 import { createCashJournal, type CashJournalState } from '../../data/accounts/cash-journal';
 import { createCashRepository } from '../../data/accounts/cash-repository';
-import { createSharedAccountJournal } from '../../data/accounts/shared-account-journal';
-import { readSharedAccountHistory } from '../../data/accounts/shared-account-history';
-import { createGuardedLegacyRecoveryDatabase, createGuardedSharedAccountDatabase } from '../../data/sqlite/account-upgrade';
+import { createSharedAccountJournal, createSharedV4AccountJournal, createSharedV5AccountJournal } from '../../data/accounts/shared-account-journal';
+import { createBankLifecycleJournal } from '../../data/accounts/bank-lifecycle-journal';
+import { readSharedAccountHistory, readSharedV5AccountHistory } from '../../data/accounts/shared-account-history';
+import { createGuardedLegacyRecoveryDatabase, createGuardedSharedAccountDatabase, createGuardedSyntheticV5AccountDatabase,
+  createGuardedPriorSharedRecoveryDatabase, SharedV5MigrationPendingError } from '../../data/sqlite/account-upgrade';
 import { SqliteFoundationError, type SqliteDriver } from '../../data/sqlite/database';
-import { createSharedAccountRuntime, type SharedRuntimeSnapshot } from '../../features/accounts/application/shared-account-runtime';
+import { createSharedAccountRuntime, verifyResult, type SharedRuntimeSnapshot } from '../../features/accounts/application/shared-account-runtime';
+import type { SharedAccountRepository, SharedJournalState } from '../../features/accounts/application/shared-account-repository';
 import { createSharedCashManagementView } from '../../features/accounts/application/shared-cash-management-view';
 import { parseMoney } from '../../domain/money/parser';
 
@@ -12,20 +15,32 @@ type Runtime = ReturnType<typeof createSharedAccountRuntime>;
 type Management = ReturnType<typeof createSharedCashManagementView>;
 type Database = ReturnType<typeof createGuardedSharedAccountDatabase>;
 type LegacyRecovery = Exclude<CashJournalState, { status: 'empty' }> | Readonly<{ status: 'unknown' }>;
+type PriorRecovery = Exclude<SharedJournalState, { status: 'empty' }> | Readonly<{ status: 'unknown' }>;
 export type SyntheticAccountsSnapshot =
   Readonly<{ status: 'idle' | 'initializing' | 'closed'; runtime: null }> |
   Readonly<{ status: 'error'; runtime: null; retryable: boolean }> |
   Readonly<{ status: 'legacy-recovery'; runtime: null; recovery: LegacyRecovery; busy: boolean }> |
+  Readonly<{ status: 'prior-create-recovery'; runtime: null; version: 3 | 4; recovery: PriorRecovery; busy: boolean }> |
   Readonly<{ status: 'shared'; runtime: Runtime; value: SharedRuntimeSnapshot; management: Management }>;
 type RecoveryAction = 'inspect' | 'resume' | 'cancel' | 'acknowledge';
 
-/** One exclusive synthetic owner for the reserved file, never two live managers.
- * V3 preflight defers a valid pending V2 slot. V2 is then recovery-only until
- * explicit resolution, closed before a new guarded V3 initialization. */
+/** Live development entrypoint stays on V3 until owner device acceptance. */
 export function createSyntheticAccountsOwner(open: () => Promise<SqliteDriver>, clock: () => Date = () => new Date()) {
+  return createVersionedSyntheticAccountsOwner(open, clock, 3);
+}
+
+/** Isolated V5 composition candidate. No provider/native opener binds this
+ * entrypoint. One owner implementation, never simultaneous managers. */
+export function createIsolatedV5SyntheticAccountsOwner(open: () => Promise<SqliteDriver>, clock: () => Date = () => new Date()) {
+  return createVersionedSyntheticAccountsOwner(open, clock, 5);
+}
+
+function createVersionedSyntheticAccountsOwner(open: () => Promise<SqliteDriver>, clock: () => Date, target: 3 | 5) {
   let snapshot: SyntheticAccountsSnapshot = Object.freeze({ status: 'idle', runtime: null });
   const listeners = new Set<() => void>();
-  let v3: Database | undefined;
+  let sharedDb: Database | undefined;
+  let priorDb: Database | undefined;
+  let priorJournal: SharedAccountRepository | undefined;
   let legacy: Database | undefined;
   let journal: ReturnType<typeof createCashJournal> | undefined;
   let runtime: Runtime | undefined;
@@ -44,29 +59,53 @@ export function createSyntheticAccountsOwner(open: () => Promise<SqliteDriver>, 
   function legacyState(recovery: LegacyRecovery, busy = false): void {
     publish({ status: 'legacy-recovery', runtime: null, recovery, busy });
   }
-  async function enterV3(): Promise<boolean> {
+  function priorState(version: 3 | 4, recovery: PriorRecovery, busy = false): void {
+    publish({ status: 'prior-create-recovery', runtime: null, version, recovery, busy });
+  }
+  async function enterShared(): Promise<boolean> {
+    // A failed close aborts the handoff. Never reopen another manager until
+    // the previous one has closed successfully.
     if (legacy) {
       await legacy.close();
       legacy = undefined;
       journal = undefined;
     }
+    if (priorDb) {
+      await priorDb.close();
+      priorDb = undefined;
+      priorJournal = undefined;
+    }
     publish({ status: 'initializing', runtime: null });
-    v3 ??= createGuardedSharedAccountDatabase(open);
-    try { await v3.initialize(); }
+    sharedDb ??= target === 5 ? createGuardedSyntheticV5AccountDatabase(open) : createGuardedSharedAccountDatabase(open);
+    try { await sharedDb.initialize(); }
     catch (error) {
-      // Only a verified live V2 slot permits a recovery handoff. Failed or
-      // ambiguous rollback/close never opens a different manager.
-      if (!(error instanceof SqliteFoundationError) || error.code !== 'migration-pending') throw error;
-      await v3.close();
-      legacy = createGuardedLegacyRecoveryDatabase(open);
-      await legacy.initialize();
-      journal = createCashJournal(legacy);
-      const state = await journal.inspect();
-      if (state.status === 'empty') throw new Error('Legacy recovery changed');
-      legacyState(state);
+      const version = target === 5
+        ? error instanceof SharedV5MigrationPendingError ? error.version : null
+        : error instanceof SqliteFoundationError && error.code === 'migration-pending' ? 2 : null;
+      // Only a verified occupied old slot permits a version-specific handoff.
+      if (version === null) throw error;
+      await sharedDb.close();
+      sharedDb = undefined;
+      if (version === 2) {
+        legacy = createGuardedLegacyRecoveryDatabase(open);
+        await legacy.initialize();
+        journal = createCashJournal(legacy);
+        const state = await journal.inspect();
+        if (state.status === 'empty') throw new Error('Legacy recovery changed');
+        legacyState(state);
+      } else {
+        priorDb = createGuardedPriorSharedRecoveryDatabase(open, version);
+        await priorDb.initialize();
+        priorJournal = version === 4 ? createSharedV4AccountJournal(priorDb) : createSharedAccountJournal(priorDb);
+        const state = await priorJournal.inspect();
+        if (state.status === 'empty') throw new Error('Prior recovery changed');
+        priorState(version, state);
+      }
       return true;
     }
-    const next = createSharedAccountRuntime(createSharedAccountJournal(v3), clock);
+    const next = target === 5
+      ? createSharedAccountRuntime(createSharedV5AccountJournal(sharedDb), clock, createBankLifecycleJournal(sharedDb))
+      : createSharedAccountRuntime(createSharedAccountJournal(sharedDb), clock);
     runtime = next;
     const management = createSharedCashManagementView(next);
     const initialized = await next.initialize();
@@ -78,7 +117,7 @@ export function createSyntheticAccountsOwner(open: () => Promise<SqliteDriver>, 
   async function initialize(): Promise<boolean> {
     if (working || terminal || runtime || (snapshot.status !== 'idle' && snapshot.status !== 'error')) return false;
     working = true;
-    try { return await enterV3(); }
+    try { return await enterShared(); }
     catch (error) { failed(error); return false; }
     finally { working = false; }
   }
@@ -90,7 +129,7 @@ export function createSyntheticAccountsOwner(open: () => Promise<SqliteDriver>, 
     legacyState(expected, true);
     try {
       const actual = await journal.inspect();
-      if (actual.status === 'empty') { await enterV3(); return action === 'inspect'; }
+      if (actual.status === 'empty') { await enterShared(); return action === 'inspect'; }
       if (action === 'inspect') { legacyState(actual); return true; }
       if (expected.status === 'unknown' || expected.status !== actual.status ||
           JSON.stringify(expected.command) !== JSON.stringify(actual.command) ||
@@ -110,7 +149,7 @@ export function createSyntheticAccountsOwner(open: () => Promise<SqliteDriver>, 
         await journal.acknowledge(actual.command);
       } else return false;
       const next = await journal.inspect();
-      if (next.status === 'empty') return await enterV3();
+      if (next.status === 'empty') return await enterShared();
       legacyState(next); return true;
     } catch (error) {
       if (!legacy || !journal || (error instanceof SqliteFoundationError && (error.code === 'unusable' || error.code === 'rollback'))) failed(error);
@@ -118,27 +157,63 @@ export function createSyntheticAccountsOwner(open: () => Promise<SqliteDriver>, 
       return false;
     } finally { working = false; }
   }
+  async function recoverPriorCreate(action: RecoveryAction, expected: PriorRecovery): Promise<boolean> {
+    if (target !== 5 || working || terminal || snapshot.status !== 'prior-create-recovery' ||
+        snapshot.recovery !== expected || !priorDb || !priorJournal) return false;
+    if (action !== 'inspect' && (expected.status === 'unknown' ||
+      (action === 'acknowledge' ? expected.status !== 'committed' : expected.status !== 'prepared'))) return false;
+    const version = snapshot.version;
+    working = true;
+    priorState(version, expected, true);
+    try {
+      const actual = await priorJournal.inspect();
+      if (actual.status === 'empty') { await enterShared(); return action === 'inspect'; }
+      if (action === 'inspect') { priorState(version, actual); return true; }
+      if (expected.status === 'unknown' || JSON.stringify(expected) !== JSON.stringify(actual)) {
+        priorState(version, actual); return false;
+      }
+      if (action === 'resume') {
+        const result = await priorJournal.commit(actual.command);
+        if (result.status !== 'committed' || result.accountId !== actual.command.accountId ||
+            JSON.stringify(result.command) !== JSON.stringify(actual.command)) throw new Error('Prior commit unavailable');
+      } else if (action === 'cancel') await priorJournal.cancel(actual.command);
+      else if (actual.status === 'committed') {
+        verifyResult(await priorJournal.list(), actual.command, actual.accountId);
+        await priorJournal.acknowledge(actual.command);
+      } else return false;
+      const next = await priorJournal.inspect();
+      if (next.status === 'empty') return await enterShared();
+      priorState(version, next); return true;
+    } catch (error) {
+      if (!priorDb || !priorJournal || (error instanceof SqliteFoundationError && (error.code === 'unusable' || error.code === 'rollback'))) failed(error);
+      else priorState(version, Object.freeze({ status: 'unknown' }));
+      return false;
+    } finally { working = false; }
+  }
   async function readHistory(accountId: string) {
     const current = runtime;
-    if (!current || !v3 || snapshot.status !== 'shared' || current.getSnapshot().status !== 'ready' ||
-        current.getSnapshot().recovery) throw new Error('Accounts unavailable');
+    if (!current || !sharedDb || snapshot.status !== 'shared' || current.getSnapshot().status !== 'ready' ||
+        current.getSnapshot().recovery || current.getSnapshot().bankRecovery ||
+        (target === 5 && current.getSnapshot().busy)) throw new Error('Accounts unavailable');
+    const revision = current.getSnapshot().revision;
     reads++;
     try {
-      const result = await readSharedAccountHistory(v3, accountId);
-      if (runtime !== current || current.getSnapshot().status !== 'ready' || current.getSnapshot().recovery) throw new Error('Accounts changed');
+      const result = target === 5 ? await readSharedV5AccountHistory(sharedDb, accountId) : await readSharedAccountHistory(sharedDb, accountId);
+      if (runtime !== current || current.getSnapshot().status !== 'ready' || current.getSnapshot().recovery || current.getSnapshot().bankRecovery ||
+          (target === 5 && (current.getSnapshot().busy || current.getSnapshot().revision !== revision))) throw new Error('Accounts changed');
       return result;
     } finally { reads--; }
   }
   return Object.freeze({
     getSnapshot: () => snapshot,
     subscribe(listener: () => void): () => void { listeners.add(listener); return () => { listeners.delete(listener); }; },
-    initialize, recoverLegacy, readHistory,
+    initialize, recoverLegacy, recoverPriorCreate, readHistory,
     async close(): Promise<boolean> {
       if (working || reads || terminal || (runtime && !runtime.close())) return false;
       working = true;
       try {
         unsubscribe?.(); unsubscribe = undefined;
-        await legacy?.close(); await v3?.close();
+        await legacy?.close(); await priorDb?.close(); await sharedDb?.close();
         terminal = true;
         publish({ status: 'closed', runtime: null }); return true;
       } catch (error) { terminal = true; failed(error); return false; }

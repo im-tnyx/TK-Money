@@ -1,5 +1,9 @@
 # Current task
 
+## C3f4c isolated exclusive V5-ready owner (2026-12-09 IST)
+
+Baseline `7bfe97bd4b26140e9439c8ddb37fb289fa5e17b4` mobile CI 966/966 PASS, both bundles PASS. One existing composition now supports an isolated V5 entrypoint with exact version-specific V2/V3/V4 recovery-only handoff and current V5 journal recovery; live provider still V3. Ten new file-backed owner tests and updated source guards; exact candidate CI pending. C3e physical-device baseline and independent review remain required before live V5 activation; next UI/recovery contract preparation (C3f5). Security/integrity and Project #3 PENDING_SYNC remain open. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f4c-isolated-exclusive-v5-ready-owner-composition-2026-12-09-ist).
+
 ## C3f4b CI regression correction (2026-12-09 IST)
 
 Baseline `73166e3bd549683e599ef6c21decc18edecb4b36` passed TypeScript and 965/966 tests; only stale Preview assertion missing `bankRecovery` failed, bundles skipped. Corrected the assertion to require all six editor admission conditions; focused source harness and six guard-removal mutations PASS. New full CI pending. C3f4c native owner activation remains gated by C3e device acceptance and review; V3 live owner unchanged. Security, integrity and Project #3 PENDING_SYNC remain open. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f4b-ci-regression-correction-2026-12-09-ist).

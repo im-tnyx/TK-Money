@@ -33,7 +33,7 @@ function requireRuntime(condition: unknown): asserts condition {
 function sameCommand(a: SharedCreateCommand, b: SharedCreateCommand): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
-function verifyResult(rows: readonly SharedAccountRow[], command: SharedCreateCommand, accountId: string): void {
+export function verifyResult(rows: readonly SharedAccountRow[], command: SharedCreateCommand, accountId: string): void {
   const matches = rows.filter(row => row.account.id === accountId);
   requireRuntime(matches.length === 1);
   const row = matches[0];

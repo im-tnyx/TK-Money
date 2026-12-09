@@ -38,7 +38,8 @@ test('detail reads saved source only while root ready and cancels stale route re
   assert.match(hook, /return \(\) => \{ active = false; \}/);
   assert.match(hook, /read\?\.accountId === accountId && read\?\.retry === retry/);
   assert.match(hook, /target\?\.source === 'sample' && __DEV__ && rootStatus === 'blocked'/);
-  assert.match(root, /async function readHistory[\s\S]*?snapshot.status !== 'shared'[\s\S]*?current.getSnapshot\(\).recovery[\s\S]*?readSharedAccountHistory\(v3, accountId\)/);
+  assert.match(root, /async function readHistory[\s\S]*?snapshot.status !== 'shared'[\s\S]*?current.getSnapshot\(\).recovery \|\| current.getSnapshot\(\).bankRecovery[\s\S]*?readSharedV5AccountHistory\(sharedDb, accountId\) : await readSharedAccountHistory\(sharedDb, accountId\)/);
+  assert.match(root, /target === 5 && \(current.getSnapshot\(\).busy \|\| current.getSnapshot\(\).revision !== revision\)/);
   assert.doesNotMatch(hook, /\.create\(|\.manage\(|\.commit\(|expo-sqlite|\/data\//);
 });
 

@@ -146,6 +146,22 @@ function createGuardedV4Fixture(open: () => Promise<SqliteDriver>, verify: (sess
 /** Isolated V5 manager. Only exact verified V3/V4 with empty create slot, or
  * fresh V0, can migrate. Existing V5 recovery is inspected, never resumed. */
 export function createGuardedSharedV5AccountDatabase(open: () => Promise<SqliteDriver>) {
+  return createGuardedV5(open, false);
+}
+
+/** Only a verified occupied older slot produces this version-specific handoff.
+ * Failed rollback or close supersedes it with the foundation's terminal error. */
+export class SharedV5MigrationPendingError extends SqliteFoundationError {
+  constructor(readonly version: 2 | 3 | 4) { super('migration-pending'); }
+}
+
+/** Isolated owner composition candidate. V2 is admitted only after exact
+ * legacy schema/history verification, never by unguarded migration. */
+export function createGuardedSyntheticV5AccountDatabase(open: () => Promise<SqliteDriver>) {
+  return createGuardedV5(open, true);
+}
+
+function createGuardedV5(open: () => Promise<SqliteDriver>, allowV2: boolean) {
   async function verifyV5(session: ReadSession, version: number): Promise<void> {
     requireConsistent(version === 5);
     await verifySchema(session, 5);
@@ -155,11 +171,32 @@ export function createGuardedSharedV5AccountDatabase(open: () => Promise<SqliteD
     async beforeMigrations(session, version) {
       if (version === 0) return;
       if (version === 5) { await verifyV5(session, version); return; }
+      if (version === 2 && allowV2) {
+        await verifySchema(session, 2);
+        await verifyCashHistory(session);
+        const pending = await inspectCashJournalInSession(session);
+        if (pending.status !== 'empty') throw new SharedV5MigrationPendingError(2);
+        return;
+      }
       requireConsistent(version === 3 || version === 4);
       await verifySchema(session, version);
       const pending = version === 4 ? await inspectSharedV4AccountJournalInSession(session) : await inspectSharedAccountJournalInSession(session);
-      if (pending.status !== 'empty') throw new SqliteFoundationError('migration-pending');
+      if (pending.status !== 'empty') throw new SharedV5MigrationPendingError(version);
     },
     afterMigrations: verifyV5,
   });
+}
+
+
+/** Exact old version only; an occupied slot is required on open. The owner
+ * exposes only recovery actions and closes this manager before retrying V5. */
+export function createGuardedPriorSharedRecoveryDatabase(open: () => Promise<SqliteDriver>, version: 3 | 4) {
+  async function verify(session: ReadSession, actual: number): Promise<void> {
+    requireConsistent(actual === version);
+    await verifySchema(session, version);
+    const state = version === 4 ? await inspectSharedV4AccountJournalInSession(session) : await inspectSharedAccountJournalInSession(session);
+    requireConsistent(state.status !== 'empty');
+  }
+  return createSqliteDatabase(open, version === 4 ? BANK_LIFECYCLE_MIGRATIONS : ACCOUNT_JOURNAL_MIGRATIONS,
+    { beforeMigrations: verify, afterMigrations: verify });
 }
