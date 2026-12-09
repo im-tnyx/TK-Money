@@ -254,3 +254,9 @@ export function createGuardedCreditCardHistoryReader(open: () => Promise<SqliteD
     close: database.close,
   });
 }
+
+/** Exact schema gate for trusted V6 transaction-scoped repositories.
+ * Does not admit history, pending slots or a migration. */
+export function verifyCreditCardV6Schema(session: ReadSession): Promise<void> {
+  return verifySchema(session, 6);
+}
