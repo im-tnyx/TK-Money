@@ -87,7 +87,14 @@ test('Add Cash and Bank Save bind one current synthetic runtime and lock the sub
   assert.match(hook, /enabled && snapshot\?\.status === 'shared' \? snapshot.runtime : null/);
   assert.match(hook, /now.runtime !== runtime \|\|\s*now.value.status !== 'ready' \|\| now.value.busy \|\| now.value.recovery \|\| now.value.bankRecovery \|\| blocksEdits\(\)/);
   assert.match(hook, /expected.origin !== current.origin/);
-  assert.match(runtime, /function attachEditor\(readContext: \(\) => SharedFormContext\) \{\s*if \(snapshot.status !== 'ready' \|\| snapshot.busy \|\| snapshot.recovery \|\| snapshot.bankRecovery \|\| !snapshot.rows \|\| editor\) return null;/);
+  // The generic implementation retains the full admission predicate.
+  assert.match(runtime, /function attachEditor\(readContext: \(\) => F\) \{\s*if \(snapshot.status !== 'ready' \|\| snapshot.busy \|\| snapshot.recovery \|\| snapshot.bankRecovery \|\| !snapshot.rows \|\| editor\) return null;/);
+  // The live V3/V5 wrapper must still instantiate the Cash/Bank-only form,
+  // command and result adapters; the isolated V6 adapter is not native-bound.
+  assert.match(runtime, /function createSharedAccountRuntime\([^]*?return createVersionedAccountRuntime<SharedCreateCommand, SharedAccountRow, SharedFormContext, SharedFormValue>\(repository, \{\s*validate: validateSharedForm, prepare: identities.prepare, verify: verifyResult,\s*\}, clock, bankJournal\);/);
+  assert.match(runtime, /const current = \(origin: string\): boolean => \{\s*if \(!owns\(\)\) return false;\s*try \{ return adapter.validate\(record.readContext\(\)\)\?\.origin === origin;/);
+  assert.match(runtime, /record.status = 'saving'; publish\(\);\s*if \(!current\(value.origin\)\) \{ record.status = 'invalid'; publish\(\); return true; \}\s*const staged = await repository.stage\(command\);/);
+  assert.doesNotMatch(provider, /createSharedV6AccountRuntime|createIsolatedSharedV6AccountOwner/);
   assert.match(hook, /runtime.attachEditor\(\(\) => live.current\(\)\)/);
   assert.match(hook, /void b.lease.save\(rendered\)/);
   assert.match(hook, /if \(b && !b.lease.release\(\)\) b.lease.detach\(\)/);
