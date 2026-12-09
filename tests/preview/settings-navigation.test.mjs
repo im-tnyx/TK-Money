@@ -113,7 +113,7 @@ test('More and Currency rows consume named settings layout tokens; TopBar consum
   assert.match(bar, /sideWithAction: \{ width: topBar\.textActionSideWidth \}/);
 });
 
-test('Manage Accounts shares the Add Account route and admits only synthetic Cash management', () => {
+test('Manage Accounts shares the Add Account route and admits synthetic Cash and capability-gated Bank management', () => {
   const read = (file) => readFileSync(path.join(process.cwd(), file), 'utf8');
   const more = read('src/features/settings/more-screen.tsx');
   const controller = read('src/features/settings/use-more-screen.ts');
@@ -138,7 +138,10 @@ test('Manage Accounts shares the Add Account route and admits only synthetic Cas
   assert.match(back, /const entry = useAccountEntryNavigation\(\)/);
   assert.match(back, /entry.onAdd\(\)/);
   assert.match(back, /else entry.onBack\(\)/);
-  assert.match(view, /<CashManagementSheet sheet=\{sheet\} \/>/);
+  assert.match(view, /<AccountManagementSheet sheet=\{sheet\} \/>/);
+  assert.equal((view.match(/<BottomSheet\b/g) ?? []).length, 1);
+  assert.match(back, /const actionable = enabled && snapshot.value.bankManagement !== undefined && hasBankManagementRevision\(row\)/);
+  assert.match(back, /onPress: actionable \? \(\) => openBankActions\(target, snapshot.runtime\) : undefined/);
   assert.doesNotMatch(view, /<Pressable|<TextInput|<FlatList|onDelete|Default Cash/);
   assert.match(hook, /useFocusEffect\(useCallback\(\(\) => \{ entry\.current\.reset\(\); \}/);
   assert.match(hook, /entry\.current\.add\(router\)/);
