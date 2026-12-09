@@ -7,8 +7,9 @@ type HeaderRow = Readonly<{
 }>;
 type EntryRow = Readonly<{ id: string; event_id: string; account_id: string; currency: string; minor_units: number }>;
 
-/** Read all basic records through the manager's private serialized connection. Never filter invalid history out. */
-export async function loadBasicHistory(session: ReadSession): Promise<BasicLedgerHistory> {
+/** Read every persisted account, event and entry; assemble candidates only.
+ * No domain or receipt admission is implied. Never discard unlinked rows. */
+export async function loadLedgerRecordCandidates(session: ReadSession) {
   const accounts = await session.all<unknown>('SELECT id,name,type,currency,status FROM accounts ORDER BY id', []);
   const headers = await session.all<HeaderRow>('SELECT id,kind,effective_date,recorded_at,operation_key,original_event_id,replacement_event_id,replaces_event_id FROM ledger_events ORDER BY id', []);
   const rows = await session.all<EntryRow>('SELECT id,event_id,account_id,currency,minor_units FROM ledger_entries ORDER BY id', []);
@@ -28,5 +29,11 @@ export async function loadBasicHistory(session: ReadSession): Promise<BasicLedge
     ...(row.original_event_id !== null ? { originalEventId: row.original_event_id } : {}),
     ...(row.replacement_event_id !== null ? { replacementEventId: row.replacement_event_id } : {}),
     ...(row.replaces_event_id !== null ? { replacesEventId: row.replaces_event_id } : {}) }, entries: entries.get(row.id) }));
+  return { accounts, events };
+}
+
+/** Legacy basic admission remains unchanged; special account history fails closed. */
+export async function loadBasicHistory(session: ReadSession): Promise<BasicLedgerHistory> {
+  const { accounts, events } = await loadLedgerRecordCandidates(session);
   return validateBasicLedgerHistory(accounts, events);
 }

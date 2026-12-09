@@ -7,7 +7,7 @@ import { BANK_LIFECYCLE_MIGRATIONS } from './bank-lifecycle-migrations';
 import { BANK_LIFECYCLE_JOURNAL_MIGRATIONS } from './bank-lifecycle-journal-migrations';
 import { CREDIT_CARD_MIGRATIONS } from './credit-card-migrations';
 import { inspectBankLifecycleInSession } from '../accounts/bank-lifecycle-journal';
-import { loadVerifiedBankLifecycleHistory, verifyPristineBankLifecycleHistory, verifyPristineCreditCardV6History } from '../accounts/shared-storage-evidence';
+import { loadVerifiedBankLifecycleHistory, verifyPristineBankLifecycleHistory, verifyPristineCreditCardV6History, loadVerifiedV6SharedHistory } from '../accounts/shared-storage-evidence';
 import { createSqliteDatabase, SqliteFoundationError, type ReadSession, type SqliteDriver } from './database';
 
 type SchemaRow = { name: string; type: string; sql: string };
@@ -226,5 +226,31 @@ export function createGuardedCreditCardFixtureDatabase(open: () => Promise<Sqlit
       if (create.status !== 'empty' || lifecycle.status !== 'empty') throw new SqliteFoundationError('migration-pending');
     },
     afterMigrations: verifyV6,
+  });
+}
+
+/** Read-only isolated V6 fixture owner. Opens ONLY an existing exact V6
+ * database with both slots empty. No migrations, mutation API, auto-recovery,
+ * native binding or readiness from incomplete committed evidence. */
+export function createGuardedCreditCardHistoryReader(open: () => Promise<SqliteDriver>) {
+  async function readReadyHistory(session: ReadSession) {
+    await verifySchema(session, 6);
+    requireConsistent(await session.first('SELECT 1 FROM pending_account_create LIMIT 1', []) === null);
+    requireConsistent(await session.first('SELECT 1 FROM pending_bank_lifecycle LIMIT 1', []) === null);
+    return loadVerifiedV6SharedHistory(session);
+  }
+  const database = createSqliteDatabase(open, CREDIT_CARD_MIGRATIONS, {
+    async beforeMigrations(_session, version) { requireConsistent(version === 6); },
+    async afterMigrations(session, version) {
+      requireConsistent(version === 6);
+      await readReadyHistory(session);
+    },
+  });
+  // BEGIN IMMEDIATE gives a coherent snapshot for schema, slots and evidence.
+  // Return detached reconstructed records, never the underlying connection.
+  return Object.freeze({
+    initialize: database.initialize,
+    readHistory: () => database.write(readReadyHistory),
+    close: database.close,
   });
 }

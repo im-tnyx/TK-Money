@@ -1,9 +1,14 @@
+import { validateAccount } from '../../domain/accounts/account';
+import { projectCardOpeningHistory } from '../../domain/ledger/card-opening-history';
+import { validateLedgerEvent } from '../../domain/ledger/ledger-validation';
+import type { CreditCardCreateSnapshot } from '../../domain/accounts/credit-card/create-codec';
 import { validateAccountId } from '../../domain/accounts/account-validation';
 import { BANK_CREATE_PAYLOAD_VERSION, verifyBankCreateEvidence, type BankCreateSnapshot } from '../../domain/accounts/bank/create-codec';
 import { projectLedgerBalances } from '../../domain/ledger/balance';
 import { validateOperationKey } from '../../domain/ledger/operation-key';
 import type { ReadSession } from '../sqlite/database';
-import { loadBasicHistory } from './basic-history';
+import { loadBasicHistory, loadLedgerRecordCandidates } from './basic-history';
+import { loadVerifiedCardCreationEvidence } from './credit-card-storage-evidence';
 import { verifyCashReceipt, type AccountCreateReceipt } from './cash-storage-evidence';
 import { replayBankLifecycle, type BankLifecycleOperationRow, type BankLifecycleReceipt } from './bank-lifecycle-replay';
 import type { BankLifecycleSnapshot } from '../../domain/accounts/bank/lifecycle-command';
@@ -17,16 +22,32 @@ export function requireSharedEvidence(condition: unknown): asserts condition {
 
 /** V3 and pristine V4 require exact creation metadata. The isolated replay path
  * additionally verifies every lifecycle receipt before accepting changed metadata. */
-async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4 | 5 | 6, replayLifecycle = false) {
+async function loadDecodedMixedHistory(session: ReadSession) {
+  const candidates = await loadLedgerRecordCandidates(session);
+  const accounts = Object.freeze(candidates.accounts.map(validateAccount));
+  const events = Object.freeze(candidates.events.map(event => validateLedgerEvent(event.header, event.entries, accounts)));
+  return Object.freeze({ accounts, events });
+}
+
+async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4 | 5 | 6, replayLifecycle = false, includeCards = false) {
+  requireSharedEvidence(!includeCards || (version === 6 && replayLifecycle));
   requireSharedEvidence(!replayLifecycle || version >= 4);
   requireSharedEvidence((await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version === version);
   requireSharedEvidence((await session.first<{ foreign_keys: number }>('PRAGMA foreign_keys', []))?.foreign_keys === 1);
   requireSharedEvidence(await session.first('PRAGMA foreign_key_check', []) === null);
-  const history = await loadBasicHistory(session);
-  const projection = projectLedgerBalances(history.accounts, history.events);
+  const history = includeCards ? await loadDecodedMixedHistory(session) : await loadBasicHistory(session);
   const accounts = new Map(history.accounts.map(account => [account.id, account]));
-  requireSharedEvidence(history.accounts.every(account => account.type === 'cash' || account.type === 'bank'));
+  requireSharedEvidence(accounts.size === history.accounts.length);
+  requireSharedEvidence(history.accounts.every(account => account.type === 'cash' || account.type === 'bank' ||
+    (includeCards && account.type === 'credit-card')));
   const receipts = await session.all<AccountCreateReceipt>('SELECT operation_key,payload_version,canonical_payload,result_account_id FROM account_create_operations', []);
+  const cardSnapshots = includeCards ? await loadVerifiedCardCreationEvidence(session, history.accounts, receipts) :
+    new Map<string, CreditCardCreateSnapshot>();
+  // Full mixed-domain admission occurs before any account is used for receipt
+  // or lifecycle replay. Every event/entry is checked, including cross-lane links.
+  const projection = includeCards ? projectCardOpeningHistory(history.accounts, history.events,
+    [...cardSnapshots.values()].map(({ plan }) => ({ account: plan.account, operationKey: plan.operationKey, opening: plan.opening }))) :
+    projectLedgerBalances(history.accounts, history.events);
   const evidence = await session.all<BankEvidenceRow>('SELECT operation_key,command_json FROM bank_create_evidence', []);
   const modes = await session.all<ModeRow>('SELECT mode_id,account_id,owner_type,kind,nickname,position FROM bank_payment_modes ORDER BY account_id,position', []);
   requireSharedEvidence(receipts.length === accounts.size);
@@ -54,6 +75,10 @@ async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4 
     if (account.type === 'cash') {
       requireSharedEvidence(!originals.has(key));
       verifyCashReceipt(history, account, row);
+      continue;
+    }
+    if (account.type === 'credit-card') {
+      requireSharedEvidence(includeCards && !originals.has(key) && cardSnapshots.get(account.id)?.plan.operationKey === key);
       continue;
     }
     requireSharedEvidence(row.payload_version === BANK_CREATE_PAYLOAD_VERSION && originals.has(key));
@@ -103,7 +128,7 @@ async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4 
     requireSharedEvidence(identities.length === modeOwners.size && identities.every(row =>
       row.owner_type === 'bank' && modeOwners.get(row.mode_id) === row.account_id));
   }
-  return { history, projection, receipts, bankSnapshots, modeIds: seenModes,
+  return { history, projection, receipts, bankSnapshots, cardSnapshots, modeIds: seenModes,
     lifecycleSnapshots, lifecycleReceipts, reservedKeys, modeOwners };
 }
 /** Existing shared runtime still admits V3 only. */
@@ -157,3 +182,13 @@ export async function verifyPristineCreditCardV6History(session: ReadSession): P
     requireSharedEvidence(await session.first('SELECT 1 FROM ' + table + ' LIMIT 1', []) === null);
   }
 }
+
+/** Authoritative V6 committed-row evidence, including both original Card
+ * representations and every old receipt/lifecycle record. Caller must check
+ * exact schema and BOTH pending slots in the same serialized transaction.
+ * No write admission, journal recovery or runtime activation is implied. */
+export function loadVerifiedV6SharedHistory(session: ReadSession) {
+  return loadVerifiedCreationHistory(session, 6, true, true);
+}
+
+export type VerifiedV6SharedHistory = Awaited<ReturnType<typeof loadVerifiedV6SharedHistory>>;
