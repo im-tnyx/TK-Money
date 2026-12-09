@@ -1,7 +1,7 @@
 import { requireAccountFields } from '../account-validation';
 import { validateEffectiveDate } from '../../ledger/financial-date';
 import type { Money } from '../../money/money';
-import { captureInvestmentEnteredTerms, type InvestmentEnteredTerms } from './entered-terms';
+import { captureInvestmentEnteredTerms, captureRetainedInvestmentEnteredTerms, type InvestmentEnteredTerms } from './entered-terms';
 
 /** Proposed Basic Investment v1 opening model, not a receipt or storage
  * version. The amount is an explicitly asserted existing recorded position
@@ -41,9 +41,9 @@ export type BasicInvestmentOpeningResult = BasicInvestmentOpeningPreview |
  * to the exact live raw form origin. No historical posting is inferred.
  * The key is deterministic semantic binding, not a secret/signature or
  * evidence of a real user action. Keep it on-device and never log it. */
-export function prepareBasicInvestmentOpening(input: unknown): BasicInvestmentOpeningPreview | BasicInvestmentOpeningUnavailable {
+function prepare(input: unknown, captureTerms: (input: unknown) => InvestmentEnteredTerms): BasicInvestmentOpeningPreview | BasicInvestmentOpeningUnavailable {
   const raw = requireAccountFields(input, ['model', 'terms', 'asOf']);
-  const terms = captureInvestmentEnteredTerms(raw.terms);
+  const terms = captureTerms(raw.terms);
   const effectiveDate = validateEffectiveDate(raw.asOf);
   if (raw.model !== BASIC_INVESTMENT_OPENING_MODEL) return Object.freeze({ status: 'unavailable', reason: 'unsupported-model' });
   if (terms.startDate > effectiveDate) return Object.freeze({ status: 'unavailable', reason: 'before-start' });
@@ -53,6 +53,10 @@ export function prepareBasicInvestmentOpening(input: unknown): BasicInvestmentOp
   return Object.freeze({ status: 'confirmation-required', model: BASIC_INVESTMENT_OPENING_MODEL, terms, effectiveDate, confirmationKey });
 }
 
+export function prepareBasicInvestmentOpening(input: unknown): BasicInvestmentOpeningPreview | BasicInvestmentOpeningUnavailable {
+  return prepare(input, captureInvestmentEnteredTerms);
+}
+
 /** An exact affirmative assertion is a pure non-posting candidate only.
  * The future confirmation UI must explain that Amount is the existing
  * recorded position on asOf (zero explicitly means no recorded position),
@@ -60,8 +64,8 @@ export function prepareBasicInvestmentOpening(input: unknown): BasicInvestmentOp
  * Recompute from original inputs; never accept a caller-supplied balance.
  * New Save admission, immutable retained decoding, identity allocation,
  * ledger history validation and atomic recovery belong to later slices. */
-export function confirmBasicInvestmentOpening(input: unknown, confirmation: unknown): BasicInvestmentOpeningResult {
-  const preview = prepareBasicInvestmentOpening(input);
+function confirm(input: unknown, confirmation: unknown, captureTerms: (input: unknown) => InvestmentEnteredTerms): BasicInvestmentOpeningResult {
+  const preview = prepare(input, captureTerms);
   if (preview.status === 'unavailable' || confirmation === null) return preview;
   const raw = requireAccountFields(confirmation, ['attestation', 'confirmationKey']);
   if (raw.attestation !== BASIC_INVESTMENT_OPENING_ATTESTATION || raw.confirmationKey !== preview.confirmationKey) {
@@ -73,4 +77,13 @@ export function confirmBasicInvestmentOpening(input: unknown, confirmation: unkn
   return Object.freeze({ status: 'confirmed-candidate', model, basis: 'user-attested-recorded-position',
     terms, effectiveDate, attestation: BASIC_INVESTMENT_OPENING_ATTESTATION, confirmationKey,
     openingAmount, requiresOpeningEvent: openingAmount.minorUnits !== 0 });
+}
+
+export function confirmBasicInvestmentOpening(input: unknown, confirmation: unknown): BasicInvestmentOpeningResult {
+  return confirm(input, confirmation, captureInvestmentEnteredTerms);
+}
+
+/** Exact retained reconstruction only, not new financial admission. */
+export function confirmRetainedBasicInvestmentOpening(input: unknown, confirmation: unknown): BasicInvestmentOpeningResult {
+  return confirm(input, confirmation, captureRetainedInvestmentEnteredTerms);
 }
