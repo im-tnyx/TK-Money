@@ -57,13 +57,22 @@ test('TopBar delegates rendering and touch guards to Button but retains semantic
   assert.doesNotMatch(button, /useHapticFeedback/);
 });
 
-test('Add Account keeps the disabled circular Save symbol visible and admits only current synthetic Cash Save', () => {
+test('Add Account keeps the disabled circular Save symbol visible and guards current synthetic or isolated editor admission', () => {
   const bar = read('src/shared/ui/top-bar.tsx');
   const button = read('src/shared/ui/button.tsx');
   const screen = read('src/features/accounts/add-account-screen.tsx');
   const controller = read('src/features/accounts/use-add-account.ts');
   const cash = read('src/features/accounts/groups/cash/use-synthetic-cash-editor.ts');
-  assert.match(controller, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !saveEditor.canSave \|\| exitRequested,\s*onPress: \(\) => \{ if \(!closing.current && navigation.isFocused\(\)\) \{ Keyboard.dismiss\(\); saveEditor.save\(\); \} \} \}/);
+  const shared = read('src/features/accounts/use-synthetic-shared-editor.ts');
+  const form = read('src/features/accounts/application/shared-account-form.ts');
+  assert.match(controller, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !saveEditor.canSave \|\| exitRequested \|\| sheetRequested \|\| activeMenu !== null,\s*onPress: \(\) => \{ if \(!closing.current && !sheetRequested && activeMenu === null && navigation.isFocused\(\)\) \{ Keyboard.dismiss\(\); saveEditor.save\(\); \} \} \}/);
+  assert.match(controller, /const saveEditor = v9Runtime \? v9Editor : legacySaveEditor/);
+  assert.match(controller, /const legacySaveEditor = useSyntheticSharedEditor\(\s*sharedFormContext\(current, available \? accountCurrencies\(preferences\) : \[\], editRevision, available && sceneReady && !formOverlayBlocked && !v9Runtime\)/);
+  assert.match(shared, /const enabled = __DEV__ && synthetic/);
+  assert.match(shared, /const canSave = !!runtime && state\?\.status === 'ready' && !state.busy && !state.recovery && !state.bankRecovery &&\s*!!state.rows && \(!state.editor \|\| !!owned\) && !locked && !!validateSharedForm\(rendered\)/);
+  assert.match(shared, /now\.runtime !== runtime \|\|\s*now\.value.status !== 'ready' \|\| now\.value.busy \|\| now\.value.recovery \|\| now\.value.bankRecovery \|\| blocksEdits\(\)/);
+  assert.match(shared, /if \(!expected \|\| !current \|\| expected.origin !== current.origin\) return;/);
+  assert.match(form, /return validateBalanceForm\(context, \['cash', 'bank'\] as const\);/);
   assert.match(cash, /const enabled = __DEV__ && synthetic/);
   assert.match(cash, /const canSave = !!runtime && !pending && !list\?\.busy && listReady\(list\?\.read.status\) && \(!editor \|\| !!owned\) && !locked && valid.ok/);
   assert.match(cash, /now.runtime !== runtime \|\| now.recovery/);
