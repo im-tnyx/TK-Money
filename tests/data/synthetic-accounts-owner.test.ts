@@ -761,9 +761,10 @@ for (const interruptedPhase of ['prepared', 'committed'] as const) {
     try {
       assert.equal(await recovering.initialize(), true);
       const pending = shared(recovering);
-      assert.equal(pending.value.bankRecovery?.status, interruptedPhase);
       const state = pending.value.bankRecovery;
-      if (!state || state.status === 'unknown' || state.command.kind !== 'bank.mode.add') throw new Error('Expected exact retained mode Add');
+      assert.ok(state);
+      assert.equal(state.status, interruptedPhase);
+      assert.equal(state.command.kind, 'bank.mode.add');
       recoveredModeId = state.command.mode.id;
       assert.notEqual(recoveredModeId, originalModeId);
       assert.equal(state.command.mode.name, 'Recovered Card');

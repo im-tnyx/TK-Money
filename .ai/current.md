@@ -1,5 +1,9 @@
 # Current task
 
+## C3f5e integration test CI correction (2026-12-09 IST)
+
+Exact baseline `5d5870364f8f1690401a68a9be54d3b5975eb852` stopped at TS2367 in new owner recovery test before test execution. Corrected retained-state presence/phase/discriminant assertions without weakening financial or restart coverage. Corrected full CI pending. C3f6 entry gate recorded in task brief: owner-run C3e physical V3 baseline on exact PASS head, preserve database; review before any V5 activation. Production and live V3 composition unchanged. Required integrity/security, independent review and Project #3 PENDING_SYNC remain open. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f5e-typescript-correction-and-c3f6-acceptance-gate-2026-12-09-ist).
+
 ## C3f5e integrated mixed-account lifecycle regression (2026-12-09 IST)
 
 Baseline `c9f2292c610076f45f5953e8a909bd2b81df8d9e` Mobile CI 995/995 PASS, both bundles PASS. Added three file-backed cases for populated V3/V5 migration, shared Cash/Bank metadata and mode lifecycle, exact immutable ledger/create evidence, stale/double actions, and actual owner interruption before commit marker/acknowledgment with explicit restart recovery. Candidate locked CI pending; no application or native binding changes. Next C3f6 acceptance preparation after CI; C3e physical-device baseline, review, security/integrity and Project #3 PENDING_SYNC remain open. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f5e-integrated-mixed-account-lifecycle-regression-2026-12-09-ist).
