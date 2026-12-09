@@ -5,7 +5,7 @@ const read = file => readFileSync(file, 'utf8');
 
 test('Account tab keeps shared scaffold and starts directly with separate account groups after the summary', () => {
   const screen = read('src/features/accounts/account-screen.tsx');
-  assert.match(screen, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Account', rightAction: accountAddAction\(onAdd\) \}\}/);
+  assert.match(screen, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Account', rightAction: \{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \} \}\}/);
   assert.match(screen, /scroll=\{\{[\s\S]*?>Assets<[\s\S]*?>Liabilities<[\s\S]*?accessibilityLabel="Net Worth \(Assets minus Liabilities\)"[^>]*>Total<[\s\S]*?overview\?\.groups\.map[\s\S]*?group\.totals\.map[\s\S]*?group\.rows\.map/);
   const list = screen.slice(screen.indexOf('{overview?.groups.map'), screen.indexOf('{(!overview ||'));
   assert.match(screen, /<\/Card>\)\}\s*\{overview\?\.groups\.map\(group => <View key=\{group.id\}>/);
@@ -81,7 +81,7 @@ test('healthy Account list has optional pull-to-refresh, not a routine Refresh b
   assert.doesNotMatch(hook + screen, /'Refresh accounts'|"Refresh accounts"/);
   assert.match(screen, /refresh: onPullRefresh \? \{ refreshing, onRefresh: onPullRefresh \} : undefined/);
   assert.match(hook, /if \(!list \|\| !navigation.isFocused\(\) \|\| now\?\.status !== 'shared' \|\| now.runtime !== list\) return;/);
-  assert.match(hook, /if \(live.status !== 'ready' \|\| live.busy \|\| live.recovery \|\| live.editor \|\| !live.rows\) return;/);
+  assert.match(hook, /if \(live.status !== 'ready' \|\| live.busy \|\| live.recovery \|\| live.bankRecovery \|\| live.editor \|\| !live.rows\) return;/);
   assert.match(hook, /else if \(current\?\.status === 'ready' && current.rows\) \{\s*message = null;\s*if \(!current.editor && \(!current.busy \|\| pullingList === list\)\) onPullRefresh = refreshList;/);
   assert.match(hook, /const refreshing = !!onPullRefresh && pullingList === list && list !== null;/);
   assert.match(hook, /let refreshLabel = 'Retry account refresh'/);
@@ -96,7 +96,7 @@ test('one admitted native pull emits one preference-controlled haptic before rea
   const screen = read('src/features/accounts/account-screen.tsx');
   assert.match(hook, /const \{ tap \} = useHapticFeedback\(\)/);
   assert.match(hook, /const \[pullingList, setPullingList\] = useState<typeof list>\(null\)/);
-  assert.match(hook, /const live = list.getSnapshot\(\);[\s\S]*?if \(live.status !== 'ready' \|\| live.busy \|\| live.recovery \|\| live.editor \|\| !live.rows\) return;/);
+  assert.match(hook, /const live = list.getSnapshot\(\);[\s\S]*?if \(live.status !== 'ready' \|\| live.busy \|\| live.recovery \|\| live.bankRecovery \|\| live.editor \|\| !live.rows\) return;/);
   assert.match(hook, /if \(activePull.current\?\.list === list\) return;\s*const presentation = \{ list \};\s*activePull.current = presentation;\s*setPullingList\(list\);[\s\S]*?tap\(\);\s*void list.refresh\(\).catch\(\(\) => \{\}\).finally\(\(\) => \{/);
   const pullHandler = hook.slice(hook.indexOf('function refreshList()'), hook.indexOf("if (snapshot?.status === 'idle'"));
   assert.equal((pullHandler.match(/\btap\(\)/g) ?? []).length, 1);
@@ -114,7 +114,8 @@ test('native refresh owns progressive indication and returns immediately after r
   assert.match(scaffold, /alwaysBounceVertical=\{!!props.scroll.refresh\}/);
   assert.match(hook, /tap\(\);\s*void list.refresh\(\).catch\(\(\) => \{\}\).finally\(\(\) => \{\s*if \(activePull.current !== presentation\) return;\s*activePull.current = null;\s*setPullingList\(active => active === list \? null : active\);\s*\}\);/);
   assert.doesNotMatch(hook, /setTimeout\(|clearTimeout\(|Date.now\(|Animated\.|MIN_PULL_PRESENTATION_MS|refreshClearance/);
-  assert.match(hook, /else if \(pending\) \{\s*message = snapshot\?\.status === 'legacy-recovery' \? 'Resolve the existing Cash save before upgrading storage.' : 'Account save recovery is required before new writes.'/);
+  assert.match(hook, /else if \(pending\) \{\s*message = pending.lane === 'legacy' \? 'Resolve the existing Cash save before upgrading storage.'/);
+  assert.match(hook, /pending.lane === 'bank' \? 'Bank change recovery is required before new writes.'/);
   assert.doesNotMatch(hook, /Refreshing\. Showing last verified Cash balances/);
   assert.doesNotMatch(screen, /refreshPaddingTop|<ScrollView|position: 'absolute'/);
   assert.match(screen, /<View style=\{styles.content\}>[\s\S]*?summaries.map[\s\S]*?overview\?\.groups.map[\s\S]*?<\/View>\s*<\/ScreenScaffold>/);
@@ -140,6 +141,6 @@ test('native pull completion is identity-owned; blur or runtime replacement canc
   assert.match(hook, /useFocusEffect\(useCallback\(\(\) => \(\) => \{\s*activePull.current = null;\s*setPullingList\(null\);\s*\}, \[list\]\)\)/);
   assert.match(hook, /if \(activePull.current !== presentation\) return;\s*activePull.current = null;\s*setPullingList\(active => active === list \? null : active\)/);
   assert.match(hook, /if \(!list \|\| !navigation.isFocused\(\) \|\| now\?\.status !== 'shared' \|\| now.runtime !== list\) return;/);
-  assert.match(hook, /if \(live.status !== 'ready' \|\| live.busy \|\| live.recovery \|\| live.editor \|\| !live.rows\) return;/);
+  assert.match(hook, /if \(live.status !== 'ready' \|\| live.busy \|\| live.recovery \|\| live.bankRecovery \|\| live.editor \|\| !live.rows\) return;/);
   assert.doesNotMatch(hook, /setTimeout\(|pullPreviewList|onScrollEndDrag|useRefreshIndicator/);
 });

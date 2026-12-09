@@ -1,5 +1,9 @@
 # Current task
 
+## C3f5c Account recovery UI (2026-12-09 IST)
+
+Baseline `d518cdaf2bcb7d17046a7c51f80d71fcaa76416e` Mobile CI 990/990 PASS and both bundles PASS. Existing inline Account recovery card now projects all four recovery lanes, exact snapshot/phase/busy admission and explicit Inspect/Resume/Cancel/Acknowledge; no automatic replay or new writer. Three new file-backed cases plus extended existing owner cases and one Preview guard, focused source PASS; candidate CI pending. Next C3f5d UI/haptic audit, C3f5e integration, C3e physical-device baseline and review before activation. Live V3 remains unchanged in composition. Security/integrity and Project #3 PENDING_SYNC remain open. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f5c-account-recovery-presentation-and-exact-dispatch-2026-12-09-ist).
+
 ## C3f5b gated saved Bank Payment Modes (2026-12-09 IST)
 
 C3f5a stale Preview assertion corrected at `cb531c122faa93a576ff2208b9815b37fa9217e0`, full CI PASS. Runtime intent/identity commit `7cffa2f05eae3e5340dfb8f2f090ee16acf4e3bb`; saved detail reuses existing Add/Edit editor, explicit Delete confirmation and durable lifecycle actions for exact verified V5 target. V3 remains read-only with transient Add preview. Six new unit/runtime cases and one source case; focused source assertions PASS, candidate full CI pending. Next C3f5c Bank/prior-version recovery UI. C3e device acceptance, independent review, security/integrity and Project #3 PENDING_SYNC remain open; no native activation. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f5b-gated-saved-bank-payment-mode-actions-2026-12-09-ist).

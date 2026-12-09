@@ -13,6 +13,7 @@ import { createGuardedSharedAccountDatabase, createGuardedSharedV4AccountDatabas
 import { createSharedAccountJournal, createSharedV4AccountJournal, createSharedV5AccountJournal } from '../../src/data/accounts/shared-account-journal';
 import { createBankLifecycleJournal } from '../../src/data/accounts/bank-lifecycle-journal';
 import { prepareBankManagementIntent } from '../../src/features/accounts/bank-management-intent';
+import { canRecoverAccount, dispatchAccountRecovery, getAccountRecovery } from '../../src/features/accounts/account-recovery-presentation';
 import type { BankCreateCommand } from '../../src/domain/accounts/bank/create-command';
 import type { BankLifecycleCommand } from '../../src/domain/accounts/bank/lifecycle-command';
 import { createAccountSetupSession, updateAccountSetup } from '../../src/features/accounts/account-setup-session';
@@ -147,7 +148,13 @@ test('prepared legacy slot permits only explicit recovery, then same-file V3 aft
     assert.equal(await owner.initialize(), false);
     await assert.rejects(owner.readHistory(v2Command.accountId));
     assert.equal(await owner.recoverLegacy('acknowledge', pending.recovery), false);
-    assert.equal(await owner.recoverLegacy('cancel', pending.recovery), true);
+    const presented = getAccountRecovery(pending);
+    assert.equal(presented?.lane, 'legacy');
+    assert.match(presented?.title ?? '', /V2/);
+    let taps = 0;
+    assert.equal(dispatchAccountRecovery(owner, pending, 'acknowledge', () => taps++), null);
+    assert.equal(await dispatchAccountRecovery(owner, pending, 'cancel', () => taps++), true);
+    assert.equal(taps, 1);
     assert.equal(shared(owner).value.rows?.length, 0);
     assert.equal(await owner.recoverLegacy('resume', pending.recovery), false);
     await save(owner, 'bank', '', 'Zero Bank');
@@ -296,14 +303,19 @@ for (const version of [3,4] as const) {
         assert.equal(pending.recovery.status, phase);
         assert.equal(await owner.initialize(), false);
         await assert.rejects(owner.readHistory(priorBank.accountId));
-        assert.equal(await owner.recoverPriorCreate('inspect', pending.recovery), true);
-        assert.equal(await owner.recoverPriorCreate('cancel', pending.recovery), false);
+        const presented = getAccountRecovery(pending);
+        assert.equal(presented?.lane, 'prior-create');
+        assert.match(presented?.title ?? '', new RegExp('V' + version));
+        let taps = 0;
+        assert.equal(await dispatchAccountRecovery(owner, pending, 'inspect', () => taps++), true);
+        assert.equal(dispatchAccountRecovery(owner, pending, 'cancel', () => taps++), null);
         if (phase === 'prepared') {
-          assert.equal(await owner.recoverPriorCreate('resume', priorRecovery(owner).recovery), true);
+          assert.equal(await dispatchAccountRecovery(owner, priorRecovery(owner), 'resume', () => taps++), true);
         }
         assert.equal(priorRecovery(owner).recovery.status, 'committed');
-        assert.equal(await owner.recoverPriorCreate('cancel', priorRecovery(owner).recovery), false);
-        assert.equal(await owner.recoverPriorCreate('acknowledge', priorRecovery(owner).recovery), true);
+        assert.equal(dispatchAccountRecovery(owner, priorRecovery(owner), 'cancel', () => taps++), null);
+        assert.equal(await dispatchAccountRecovery(owner, priorRecovery(owner), 'acknowledge', () => taps++), true);
+        assert.equal(taps, phase === 'prepared' ? 3 : 2);
         const history = await owner.readHistory(priorBank.accountId);
         assert.equal(history?.account.name, priorBank.name);
         assert.equal(history?.bankRevision, 0);
@@ -335,13 +347,26 @@ for (const phase of ['prepared','committed'] as const) {
       assert.equal(value.rows, null);
       assert.equal(runtime.attachEditor(() => form('cash', '', 'Blocked')), null);
       await assert.rejects(owner.readHistory(priorBank.accountId));
-      const pending = value.bankRecovery;
-      assert.ok(pending);
-      if (phase === 'prepared') assert.equal(await runtime.recoverBank('resume', pending), true);
-      const committed = runtime.getSnapshot().bankRecovery;
-      assert.ok(committed);
-      assert.equal(committed.status, 'committed');
-      assert.equal(await runtime.recoverBank('acknowledge', committed), true);
+      const pending = owner.getSnapshot();
+      const presented = getAccountRecovery(pending);
+      assert.equal(presented?.lane, 'bank');
+      assert.equal(presented?.status, phase);
+      assert.match(presented?.message ?? '', /Rename Bank to "Renamed Bank"/);
+      let taps = 0;
+      if (phase === 'prepared') {
+        assert.equal(dispatchAccountRecovery(owner, pending, 'acknowledge', () => taps++), null);
+        const resuming = dispatchAccountRecovery(owner, pending, 'resume', () => taps++);
+        assert.ok(resuming);
+        assert.equal(dispatchAccountRecovery(owner, pending, 'resume', () => taps++), null);
+        assert.equal(getAccountRecovery(owner.getSnapshot())?.blocked, true);
+        assert.equal(await resuming, true);
+      }
+      const committed = owner.getSnapshot();
+      assert.equal(getAccountRecovery(committed)?.status, 'committed');
+      assert.equal(dispatchAccountRecovery(owner, committed, 'cancel', () => taps++), null);
+      assert.equal(await dispatchAccountRecovery(owner, committed, 'acknowledge', () => taps++), true);
+      assert.equal(taps, phase === 'prepared' ? 2 : 1);
+      assert.equal(getAccountRecovery(owner.getSnapshot()), null);
       assert.equal((await owner.readHistory(priorBank.accountId))?.account.name, 'Renamed Bank');
       assert.equal(stats.peak, 1);
     } finally { await owner.close(); }
@@ -446,4 +471,79 @@ test('live V3 Manage Accounts Bank remains read-only without lifecycle metadata'
     assert.equal(rawVersion(path), 3);
     assert.equal(stats.peak, 1);
   } finally { await owner.close(); }
+}));
+
+
+for (const version of [3, 5] as const) {
+  test('Account recovery presentation dispatches current V' + version + ' shared Save without opening a new editor', async () => fixture(async (open, stats, path) => {
+    const db = version === 3 ? createGuardedSharedAccountDatabase(open) : createGuardedSharedV5AccountDatabase(open);
+    const journal = version === 3 ? createSharedAccountJournal(db) : createSharedV5AccountJournal(db);
+    try { await journal.stage(priorBank); } finally { await db.close(); }
+    const owner = version === 3 ? createSyntheticAccountsOwner(open, clock) : createIsolatedV5SyntheticAccountsOwner(open, clock);
+    try {
+      assert.equal(await owner.initialize(), true);
+      const pending = shared(owner);
+      const presented = getAccountRecovery(pending);
+      assert.equal(presented?.lane, 'create');
+      assert.equal(presented?.status, 'prepared');
+      assert.ok(presented);
+      assert.equal(canRecoverAccount(presented, 'inspect'), true);
+      assert.equal(canRecoverAccount(presented, 'resume'), true);
+      assert.equal(canRecoverAccount(presented, 'cancel'), true);
+      assert.equal(canRecoverAccount(presented, 'acknowledge'), false);
+      assert.equal(pending.runtime.attachEditor(() => form('cash', '', 'Blocked')), null);
+      let taps = 0;
+      assert.equal(await dispatchAccountRecovery(owner, pending, 'resume', () => taps++), true);
+      assert.equal(dispatchAccountRecovery(owner, pending, 'resume', () => taps++), null);
+      assert.equal(getAccountRecovery(owner.getSnapshot())?.status, 'committed');
+      assert.equal(await dispatchAccountRecovery(owner, owner.getSnapshot(), 'acknowledge', () => taps++), true);
+      assert.equal(taps, 2);
+      assert.equal(getAccountRecovery(owner.getSnapshot()), null);
+      assert.equal((await owner.readHistory(priorBank.accountId))?.account.name, priorBank.name);
+      assert.equal(stats.peak, 1);
+    } finally { await owner.close(); }
+    assert.equal(rawVersion(path), version);
+  }));
+}
+
+test('Bank recovery presentation permits inspect only for unknown, denies conflicting/busy evidence and cancels only prepared change', async () => fixture(async (open, stats, path) => {
+  const db = createGuardedSharedV5AccountDatabase(open);
+  const command: BankLifecycleCommand = { kind: 'bank.mode.delete', accountId: priorBank.accountId, expectedRevision: 0,
+    operationKey: 'recovery-delete', modeId: 'prior-upi' };
+  try {
+    const journal = createSharedV5AccountJournal(db);
+    await journal.stage(priorBank); await journal.commit(priorBank); await journal.list(); await journal.acknowledge(priorBank);
+    await createBankLifecycleJournal(db).stage(command);
+  } finally { await db.close(); }
+  const owner = createIsolatedV5SyntheticAccountsOwner(open, clock);
+  try {
+    assert.equal(await owner.initialize(), true);
+    const pending = shared(owner);
+    const presented = getAccountRecovery(pending);
+    assert.ok(presented);
+    assert.equal(presented.status, 'prepared');
+    assert.match(presented.message, /Delete payment mode/);
+    assert.match(presented.message, /prior-upi/);
+    const unknown = getAccountRecovery({ ...pending, value: { ...pending.value, bankRecovery: { status: 'unknown' } } });
+    assert.ok(unknown);
+    assert.equal(canRecoverAccount(unknown, 'inspect'), true);
+    for (const action of ['resume', 'cancel', 'acknowledge'] as const) assert.equal(canRecoverAccount(unknown, action), false);
+    const blocked = getAccountRecovery({ ...pending, value: { ...pending.value, busy: true } });
+    const conflict = getAccountRecovery({ ...pending, value: { ...pending.value, recovery: { status: 'unknown' } } });
+    assert.ok(blocked && conflict);
+    assert.equal(conflict.lane, 'conflict');
+    for (const state of [blocked, conflict]) for (const action of ['inspect','resume','cancel','acknowledge'] as const) {
+      assert.equal(canRecoverAccount(state, action), false);
+    }
+    let taps = 0;
+    assert.equal(dispatchAccountRecovery(owner, { ...pending }, 'cancel', () => taps++), null);
+    assert.equal(await dispatchAccountRecovery(owner, pending, 'cancel', () => taps++), true);
+    assert.equal(taps, 1);
+    assert.equal(getAccountRecovery(owner.getSnapshot()), null);
+    const history = await owner.readHistory(priorBank.accountId);
+    assert.equal(history?.bankRevision, 0);
+    assert.deepEqual(history?.paymentModes, priorBank.paymentModes);
+    assert.equal(stats.peak, 1);
+  } finally { await owner.close(); }
+  assert.equal(rawVersion(path), 5);
 }));

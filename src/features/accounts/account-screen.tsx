@@ -11,7 +11,7 @@ import { accountAddAction } from './account-entry-navigation';
 import type { AccountAmount, BalanceTone } from './account-overview';
 import type { useAccountTab } from './use-account-tab';
 
-export function AccountScreen({ onAdd, overview, message, footerNotice, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, recovery, onEnableSynthetic, onTogglePreview, onOpenAccount }: ReturnType<typeof useAccountTab>) {
+export function AccountScreen({ onAdd, addDisabled, overview, message, footerNotice, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, recovery, onEnableSynthetic, onTogglePreview, onOpenAccount }: ReturnType<typeof useAccountTab>) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
@@ -33,7 +33,7 @@ export function AccountScreen({ onAdd, overview, message, footerNotice, preview,
     </View>
     {!item.creditColumns && <Text style={[caption, styles.right]}>Net: {item.amount}</Text>}
   </View>;
-  return <ScreenScaffold profile="tab" toolbar={{ title: 'Account', rightAction: accountAddAction(onAdd) }}
+  return <ScreenScaffold profile="tab" toolbar={{ title: 'Account', rightAction: { ...accountAddAction(onAdd), disabled: addDisabled } }}
     scroll={{
       refresh: onPullRefresh ? { refreshing, onRefresh: onPullRefresh } : undefined,
     }}>
@@ -92,13 +92,13 @@ export function AccountScreen({ onAdd, overview, message, footerNotice, preview,
       {onRefresh && <Button label={refreshLabel} variant="outline" onPress={onRefresh} />}
       {recovery && <Card border="outline">
         <View style={styles.summary}>
-          <Text style={heading}>Account Save Recovery</Text>
-          <Text style={caption}>{recovery.message}</Text>
-          {recovery.blocked && <Text style={caption}>Finish or detach the current editor first.</Text>}
+          <Text accessibilityRole="header" style={heading}>{recovery.title}</Text>
+          <Text accessibilityLiveRegion="polite" style={caption}>{recovery.message}</Text>
+          {recovery.blocked && <Text style={caption}>{recovery.blockedMessage}</Text>}
           <Button label="Check recovery" variant="outline" disabled={recovery.blocked} onPress={recovery.onInspect} />
-          {recovery.onResume && <Button label="Resume pending Save" variant="outline" disabled={recovery.blocked} onPress={recovery.onResume} />}
-          {recovery.onCancel && <Button label="Cancel pending Save" variant="outline" disabled={recovery.blocked} onPress={recovery.onCancel} />}
-          {recovery.onAcknowledge && <Button label="Acknowledge saved account" variant="outline" disabled={recovery.blocked} onPress={recovery.onAcknowledge} />}
+          {recovery.onResume && <Button label={recovery.resumeLabel} variant="outline" disabled={recovery.blocked} onPress={recovery.onResume} />}
+          {recovery.onCancel && <Button label={recovery.cancelLabel} variant="outline" disabled={recovery.blocked} onPress={recovery.onCancel} />}
+          {recovery.onAcknowledge && <Button label={recovery.acknowledgeLabel} variant="outline" disabled={recovery.blocked} onPress={recovery.onAcknowledge} />}
         </View>
       </Card>}
       {onEnableSynthetic && <Button label="Use synthetic account storage" variant="outline" onPress={onEnableSynthetic} />}

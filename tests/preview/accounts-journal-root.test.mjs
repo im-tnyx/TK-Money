@@ -50,7 +50,10 @@ test('synthetic test lane and pending recovery stay explicitly labeled across Ac
   assert.match(tab, /pending.status === 'prepared' \? \(\) => recover\('resume'\) : undefined/);
   assert.match(tab, /pending.status === 'prepared' \? \(\) => recover\('cancel'\) : undefined/);
   assert.match(tab, /pending.status === 'committed' \? \(\) => recover\('acknowledge'\) : undefined/);
-  assert.match(screen, /Account Save Recovery/);
+  const presentation = read('src/features/accounts/account-recovery-presentation.ts');
+  assert.match(presentation, /Account Save Recovery/);
+  assert.match(presentation, /Bank Change Recovery/);
+  assert.match(screen, /\{recovery.title\}/);
   assert.match(screen, /disabled=\{recovery.blocked\}/);
 });
 
@@ -64,7 +67,11 @@ test('recovery controls subscribe to root admission rather than an unobserved ed
   assert.match(root, /created.subscribeEditor\(notifyRecovery\)/);
   assert.match(root, /created.list.subscribe\(notifyRecovery\)/);
   assert.match(provider, /useSyncExternalStore\(root.subscribeRecovery, root.getRecoveryBlocked, root.getRecoveryBlocked\)/);
-  assert.match(tab, /blocked: snapshot\?\.status === 'legacy-recovery' \? snapshot.busy : !!\(current\?\.busy \|\| current\?\.editor\)/);
+  const presentation = read('src/features/accounts/account-recovery-presentation.ts');
+  assert.match(presentation, /createPresentation\('legacy', snapshot.recovery, snapshot.busy, 2\)/);
+  assert.match(presentation, /createPresentation\('prior-create', snapshot.recovery, snapshot.busy, snapshot.version\)/);
+  assert.match(presentation, /const blocked = value.status !== 'recovering' \|\| value.busy \|\| !!value.editor/);
+  assert.match(tab, /const pending = getAccountRecovery\(snapshot\)/);
   assert.doesNotMatch(tab, /\.getEditor\(\)/);
   assert.match(runtime, /getEditor: \(\) => editorSnapshot/);
 });
@@ -181,8 +188,11 @@ test('selected native owner is exclusive; legacy recovery handoff closes before 
   assert.doesNotMatch(owner, /priorJournal.stage\(|priorJournal.manageCash\(/);
   assert.match(provider, /const owner = createNativeAccountsOwner\(null\)/);
   assert.match(tab, /root.getSnapshot\(\) !== snapshot/);
-  assert.match(tab, /root.recoverLegacy\(action, snapshot.recovery\)/);
-  assert.match(tab, /snapshot.runtime.recover\(action, snapshot.value.recovery\)/);
+  const presentation = read('src/features/accounts/account-recovery-presentation.ts');
+  assert.match(presentation, /return root.recoverLegacy\(action, snapshot.recovery\)/);
+  assert.match(presentation, /return root.recoverPriorCreate\(action, snapshot.recovery\)/);
+  assert.match(presentation, /return snapshot.runtime.recover\(action, snapshot.value.recovery\)/);
+  assert.match(presentation, /return snapshot.runtime.recoverBank\(action, snapshot.value.bankRecovery\)/);
   assert.match(runtime, /snapshot.recovery !== expected/);
 });
 
@@ -215,4 +225,29 @@ test('Bank Manage Accounts shares confirmation sheet and haptics, admits only V5
   assert.match(identities, /captureNewBankLifecycle\(\{ \.\.\.value, operationKey \}\).command/);
   assert.doesNotMatch(intent + hook + view, /Date.now\(|randomUUID\(|createBankLifecycleJournal|expo-sqlite|INSERT INTO|DELETE FROM/);
   assert.doesNotMatch(provider, /createIsolatedV5SyntheticAccountsOwner/);
+});
+
+
+test('all Account recovery lanes share one observed card and exact snapshot dispatch; recovery excludes new entry and refresh', () => {
+  const tab = read('src/features/accounts/use-account-tab.ts');
+  const screen = read('src/features/accounts/account-screen.tsx');
+  const presentation = read('src/features/accounts/account-recovery-presentation.ts');
+  assert.match(presentation, /if \(root.getSnapshot\(\) !== snapshot\) return null;/);
+  assert.match(presentation, /if \(!pending \|\| !canRecoverAccount\(pending, action\)\) return null;/);
+  assert.match(presentation, /snapshot.runtime.getSnapshot\(\) !== snapshot.value/);
+  assert.match(presentation, /value.recovery && value.bankRecovery[^]*?blocked: true/);
+  assert.match(presentation, /if \(pending.blocked \|\| pending.lane === 'conflict'\) return false;/);
+  assert.match(presentation, /if \(action === 'inspect'\) return true;/);
+  assert.match(presentation, /if \(action === 'resume' \|\| action === 'cancel'\) return pending.status === 'prepared';/);
+  assert.match(presentation, /return action === 'acknowledge' && pending.status === 'committed';/);
+  assert.match(tab, /const addDisabled = pending !== null;/);
+  assert.match(tab, /if \(!navigation.isFocused\(\) \|\| addDisabled \|\| \(root && root.getSnapshot\(\) !== snapshot\)\) return;/);
+  assert.match(tab, /live.recovery \|\| live.bankRecovery \|\| live.editor/);
+  assert.match(tab, /!__DEV__ \|\| !synthetic \|\| !navigation.isFocused\(\)/);
+  assert.match(screen, /rightAction: \{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}/);
+  assert.match(screen, /recovery && <Card border="outline">/);
+  assert.match(screen, /label=\{recovery.resumeLabel\}[^]*?onPress=\{recovery.onResume\}/);
+  assert.match(screen, /label=\{recovery.cancelLabel\}[^]*?onPress=\{recovery.onCancel\}/);
+  assert.match(screen, /label=\{recovery.acknowledgeLabel\}[^]*?onPress=\{recovery.onAcknowledge\}/);
+  assert.doesNotMatch(presentation + tab, /createBankLifecycleJournal|\.stage\(|\.commit\(|deleteDatabase|expo-sqlite|Date.now\(/);
 });

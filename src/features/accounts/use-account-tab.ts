@@ -7,9 +7,10 @@ import { useCurrencyPreferences } from '../../shared/currency/currency-provider'
 import { buildAccountOverview, formatAccountAmount, type AccountOverview } from './account-overview';
 import { buildSampleAccountOverview } from './account-overview-preview';
 import { useAccountEntryNavigation } from './use-account-entry-navigation';
+import { dispatchAccountRecovery, getAccountRecovery, type AccountRecoveryAction } from './account-recovery-presentation';
 
 export function useAccountTab() {
-  const { onAdd, onOpenAccount } = useAccountEntryNavigation();
+  const { onAdd: openAddAccount, onOpenAccount } = useAccountEntryNavigation();
   const navigation = useNavigation();
   const { tap } = useHapticFeedback();
   const { root, snapshot, synthetic, enableSynthetic } = useSyntheticAccountsRoot();
@@ -30,12 +31,13 @@ export function useAccountTab() {
   let onRefresh: (() => void) | undefined;
   let refreshLabel = 'Retry account refresh';
   let onPullRefresh: (() => void) | undefined;
-  const pending = snapshot?.status === 'legacy-recovery' ? snapshot.recovery : current?.recovery;
+  const pending = getAccountRecovery(snapshot);
+  const addDisabled = pending !== null;
   function refreshList() {
     const now = root?.getSnapshot();
     if (!list || !navigation.isFocused() || now?.status !== 'shared' || now.runtime !== list) return;
     const live = list.getSnapshot();
-    if (live.status !== 'ready' || live.busy || live.recovery || live.editor || !live.rows) return;
+    if (live.status !== 'ready' || live.busy || live.recovery || live.bankRecovery || live.editor || !live.rows) return;
     if (activePull.current?.list === list) return;
     const presentation = { list };
     activePull.current = presentation;
@@ -57,7 +59,9 @@ export function useAccountTab() {
     };
     refreshLabel = snapshot.status === 'error' ? 'Retry storage initialization' : 'Initialize synthetic account storage';
   } else if (pending) {
-    message = snapshot?.status === 'legacy-recovery' ? 'Resolve the existing Cash save before upgrading storage.' : 'Account save recovery is required before new writes.';
+    message = pending.lane === 'legacy' ? 'Resolve the existing Cash save before upgrading storage.'
+      : pending.lane === 'prior-create' ? 'Resolve the existing account Save before upgrading storage.'
+      : pending.lane === 'bank' ? 'Bank change recovery is required before new writes.' : 'Account recovery is required before new writes.';
   } else if (snapshot?.status === 'initializing' || current?.status === 'initializing') {
     message = 'Loading accounts...';
   } else if (current?.status === 'ready' && current.rows) {
@@ -72,23 +76,13 @@ export function useAccountTab() {
       message = 'Sample accounts only. These are not saved financial records.';
     } else if (rows) overview = buildAccountOverview(rows, preferences.mainCode, format);
   } catch { overview = null; message = 'Account totals could not be verified.'; }
-  function recover(action: 'inspect' | 'resume' | 'cancel' | 'acknowledge') {
-    if (!navigation.isFocused() || !root || root.getSnapshot() !== snapshot || !pending) return;
-    if (action !== 'inspect' && (action === 'acknowledge' ? pending.status !== 'committed' : pending.status !== 'prepared')) return;
-    if (snapshot?.status === 'legacy-recovery' && !snapshot.busy) {
-      tap();
-      void root.recoverLegacy(action, snapshot.recovery);
-    } else if (snapshot?.status === 'shared' && snapshot.value.status === 'recovering' && snapshot.value.recovery && !snapshot.value.busy && !snapshot.value.editor) {
-      tap();
-      void snapshot.runtime.recover(action, snapshot.value.recovery);
-    }
+  function recover(action: AccountRecoveryAction) {
+    if (!__DEV__ || !synthetic || !navigation.isFocused() || !root || !snapshot || root.getSnapshot() !== snapshot || !pending) return;
+    const result = dispatchAccountRecovery(root, snapshot, action, tap);
+    if (result) void result.catch(() => {});
   }
   const recovery = pending && synthetic ? {
-    message: pending.status === 'unknown' ? 'Recovery could not be verified. Retry inspection or restart the test app; do not reset storage.'
-      : (pending.status === 'prepared' ? 'Pending synthetic ' : 'Committed synthetic ') +
-        (pending.command.kind === 'bank' ? 'Bank: ' : 'Cash: ') +
-        pending.command.name + ' | ' + pending.command.currency + ' ' + pending.command.openingAmount + ' | ' + pending.command.effectiveDate,
-    blocked: snapshot?.status === 'legacy-recovery' ? snapshot.busy : !!(current?.busy || current?.editor),
+    ...pending,
     onInspect: () => recover('inspect'),
     onResume: pending.status === 'prepared' ? () => recover('resume') : undefined,
     onCancel: pending.status === 'prepared' ? () => recover('cancel') : undefined,
@@ -98,12 +92,16 @@ export function useAccountTab() {
   if (syntheticWarning && message !== null) message = syntheticWarning + ' ' + message;
   const footerNotice = message === null ? syntheticWarning : null;
   const refreshing = !!onPullRefresh && pullingList === list && list !== null;
-  return { onAdd, overview, message, footerNotice, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, recovery,
+  return { onAdd: () => {
+    if (!navigation.isFocused() || addDisabled || (root && root.getSnapshot() !== snapshot)) return;
+    openAddAccount();
+  }, addDisabled, overview, message, footerNotice, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, recovery,
     onEnableSynthetic: !synthetic && enableSynthetic ? () => {
       if (!navigation.isFocused()) return;
       tap();
       enableSynthetic();
     } : undefined, onOpenAccount: (accountId: string) => {
+      if (!navigation.isFocused() || pending || (!preview && (!root || root.getSnapshot() !== snapshot || current?.status !== 'ready' || current.busy))) return;
       if (overview?.groups.some(group => group.rows.some(row => row.id === accountId))) onOpenAccount({ accountId, source: preview ? 'sample' : 'saved' });
     }, onTogglePreview: canPreview ? () => {
       if (!navigation.isFocused()) return;

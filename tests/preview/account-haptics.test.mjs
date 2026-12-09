@@ -36,9 +36,14 @@ test('saved Bank payment triggers share preference-gated haptics with exact admi
 test('Account explicit initialization, recovery and preview use guarded feedback without changing pull ownership', () => {
   const hook = read('src/features/accounts/use-account-tab.ts');
   assert.match(hook, /onRefresh = \(\) => \{\s*if \(!navigation.isFocused\(\) \|\| !root \|\| root.getSnapshot\(\) !== snapshot\) return;\s*tap\(\);\s*void root.initialize\(\);/);
-  assert.match(hook, /if \(action !== 'inspect' && \(action === 'acknowledge' \? pending.status !== 'committed' : pending.status !== 'prepared'\)\) return;/);
-  assert.match(hook, /if \(snapshot\?\.status === 'legacy-recovery' && !snapshot.busy\) \{\s*tap\(\);\s*void root.recoverLegacy\(action, snapshot.recovery\);/);
-  assert.match(hook, /snapshot.value.recovery && !snapshot.value.busy && !snapshot.value.editor\) \{\s*tap\(\);\s*void snapshot.runtime.recover\(action, snapshot.value.recovery\);/);
+  const recovery = read('src/features/accounts/account-recovery-presentation.ts');
+  assert.match(hook, /const result = dispatchAccountRecovery\(root, snapshot, action, tap\)/);
+  assert.match(recovery, /if \(!pending \|\| !canRecoverAccount\(pending, action\)\) return null;/);
+  for (const action of [/root.recoverLegacy\(action, snapshot.recovery\)/, /root.recoverPriorCreate\(action, snapshot.recovery\)/,
+    /snapshot.runtime.recover\(action, snapshot.value.recovery\)/, /snapshot.runtime.recoverBank\(action, snapshot.value.bankRecovery\)/]) {
+    assert.match(recovery, new RegExp('onAdmitted\\(\\);\\s*return ' + action.source));
+  }
+  assert.equal((recovery.match(/onAdmitted\(\);/g) ?? []).length, 4);
   assert.match(hook, /onEnableSynthetic: !synthetic && enableSynthetic \? \(\) => \{\s*if \(!navigation.isFocused\(\)\) return;\s*tap\(\);\s*enableSynthetic\(\);/);
   assert.match(hook, /onTogglePreview: canPreview \? \(\) => \{\s*if \(!navigation.isFocused\(\)\) return;\s*tap\(\);\s*setShowSample\(value => !value\);/);
   const pull = hook.slice(hook.indexOf('function refreshList'), hook.indexOf("if (snapshot?.status === 'idle'"));

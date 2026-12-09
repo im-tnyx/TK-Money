@@ -133,7 +133,7 @@ test('Manage Accounts shares the Add Account route and admits synthetic Cash and
   assert.match(layout, /<Stack.Screen name="manage-accounts" options=\{\{ title: 'Manage Accounts', gestureEnabled: true, animation: settingsStackAnimation\(reduceMotion\) \}\}/);
   assert.match(route, /<ManageAccountsScreen \{\.\.\.useManageAccounts\(\)\} \/>/);
   assert.match(view, /<SettingsScaffold title="Manage Accounts" onBack=\{onBack\} rightAction=\{\{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}\}/);
-  assert.match(account, /rightAction: accountAddAction\(onAdd\)/);
+  assert.match(account, /rightAction: \{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}/);
   assert.match(back, /const enabled = __DEV__ && synthetic/);
   assert.match(back, /const entry = useAccountEntryNavigation\(\)/);
   assert.match(back, /entry.onAdd\(\)/);
