@@ -7,7 +7,7 @@ import type { Money } from '../../../domain/money/money';
 import type { CashLifecycleResult } from './cash-repository';
 
 export type SharedCreateCommand = CashCreateCommand | BankCreateCommand;
-export type SharedAccountRow = Readonly<{ account: Account; balance: Money; paymentModes: readonly BankPaymentMode[] }>;
+export type SharedAccountRow = Readonly<{ account: Account; balance: Money; paymentModes: readonly BankPaymentMode[]; bankRevision?: number }>;
 export type SharedJournalState = Readonly<{ status: 'empty' }> |
   Readonly<{ status: 'prepared'; command: SharedCreateCommand }> |
   Readonly<{ status: 'committed'; command: SharedCreateCommand; accountId: string }>;

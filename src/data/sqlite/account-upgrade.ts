@@ -1,6 +1,6 @@
 import { verifyCashHistory } from '../accounts/cash-storage-evidence';
 import { inspectCashJournalInSession, inspectSharedCashJournalInSession } from '../accounts/cash-journal';
-import { inspectSharedAccountJournalInSession } from '../accounts/shared-account-journal';
+import { inspectSharedAccountJournalInSession, inspectSharedV4AccountJournalInSession } from '../accounts/shared-account-journal';
 import { CASH_JOURNAL_MIGRATIONS } from './cash-journal-migrations';
 import { ACCOUNT_JOURNAL_MIGRATIONS } from './account-journal-migrations';
 import { BANK_LIFECYCLE_MIGRATIONS } from './bank-lifecycle-migrations';
@@ -112,6 +112,13 @@ export function createGuardedBankLifecycleFixtureDatabase(open: () => Promise<Sq
 /** C3f3 isolated repository owner. Replays receipts; no native binding or V4 create admission. */
 export function createGuardedBankLifecycleRepositoryDatabase(open: () => Promise<SqliteDriver>) {
   return createGuardedV4Fixture(open, loadVerifiedBankLifecycleHistory);
+}
+
+/** C3f4a isolated shared V4 owner: verifies existing lifecycle evidence and
+ * exact prepared/committed create slots on restart, without auto-posting.
+ * Migration from V3 still requires explicit resolution of any old slot. */
+export function createGuardedSharedV4AccountDatabase(open: () => Promise<SqliteDriver>) {
+  return createGuardedV4Fixture(open, inspectSharedV4AccountJournalInSession);
 }
 
 function createGuardedV4Fixture(open: () => Promise<SqliteDriver>, verify: (session: ReadSession) => Promise<unknown>) {

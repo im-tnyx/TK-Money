@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { createSharedAccountJournal } from '../../src/data/accounts/shared-account-journal';
-import { createGuardedSharedAccountDatabase } from '../../src/data/sqlite/account-upgrade';
+import { createSharedAccountJournal, createSharedV4AccountJournal } from '../../src/data/accounts/shared-account-journal';
+import { createGuardedSharedAccountDatabase, createGuardedSharedV4AccountDatabase } from '../../src/data/sqlite/account-upgrade';
 import type { createSqliteDatabase, SqliteDriver, SqliteValue } from '../../src/data/sqlite/database';
 import { createAccountSetupSession, updateAccountSetup, type AccountSetupSession } from '../../src/features/accounts/account-setup-session';
 import { sharedFormContext, validateSharedForm, type SharedFormContext } from '../../src/features/accounts/application/shared-account-form';
@@ -43,9 +43,9 @@ const counts = (db: Database) => db.read(async s => Promise.all(
   ['accounts', 'ledger_events', 'ledger_entries', 'account_create_operations', 'bank_payment_modes', 'bank_create_evidence', 'pending_account_create'].map(async table =>
     (await s.first<{ n: number }>('SELECT count(*) AS n FROM ' + table, []))!.n)));
 const emptyCounts = [0, 0, 0, 0, 0, 0, 0];
-function fixture(wrap: (port: SharedAccountRepository) => SharedAccountRepository = port => port) {
-  const db = createGuardedSharedAccountDatabase(async () => driver());
-  const journal: SharedAccountRepository = createSharedAccountJournal(db);
+function fixture(wrap: (port: SharedAccountRepository) => SharedAccountRepository = port => port, version: 3 | 4 = 3) {
+  const db = version === 4 ? createGuardedSharedV4AccountDatabase(async () => driver()) : createGuardedSharedAccountDatabase(async () => driver());
+  const journal: SharedAccountRepository = version === 4 ? createSharedV4AccountJournal(db) : createSharedAccountJournal(db);
   const runtime = createSharedAccountRuntime(wrap(journal), clock);
   return { db, journal, runtime };
 }
@@ -269,5 +269,61 @@ test('Cash management remains gated by current revision and sole editor; Bank ma
     assert.equal(runtime.getSnapshot().rows?.[0].account.name, 'Renamed');
     assert.equal(await runtime.manageCash({ kind: 'cash.archive', accountId: row.account.id, expectedName: 'Renamed' }, runtime.getSnapshot().revision), true);
     assert.equal(runtime.getSnapshot().rows?.[0].account.status, 'archived');
+  } finally { await db.close(); }
+});
+
+
+test('existing shared runtime saves real forms through isolated V4 with the same exclusive editor lease and verified acknowledgement', async () => {
+  const { db, journal, runtime } = fixture(port => port, 4);
+  try {
+    assert.equal(await runtime.initialize(), true);
+    for (const context of [cash(''), bank('-12.34'), bank('')]) {
+      const editor = lease(runtime, () => context);
+      assert.equal(runtime.attachEditor(() => context), null);
+      const saving = editor.save(context);
+      assert.equal(await editor.save(context), false);
+      assert.equal(await saving, true);
+      const state = runtime.getSnapshot();
+      assert.equal(state.editor?.status, 'saved');
+      const row = state.rows?.find(item => item.account.id === state.editor?.accountId);
+      assert.ok(row);
+      assert.equal(row.balance.minorUnits, validateSharedForm(context)?.minorUnits);
+      assert.equal(row.bankRevision, context.group === 'bank' ? 0 : undefined);
+      assert.deepEqual(await journal.inspect(), { status: 'empty' });
+      assert.equal(editor.release(), true);
+    }
+    assert.deepEqual(await counts(db), [3,1,1,3,4,2,0]);
+    assert.equal((await db.read(s => s.first<{ n: number }>('SELECT count(*) AS n FROM bank_mode_identities', [])))?.n, 4);
+  } finally { await db.close(); }
+});
+
+test('existing V4 creation runtime retains explicit recovery after uncertain commit and blocks another lease', async () => {
+  let fail = true;
+  const { db, runtime, journal } = fixture(port => ({ ...port, async commit(command) {
+    if (fail) { fail = false; throw new Error('Synthetic interruption'); }
+    return port.commit(command);
+  } }), 4);
+  try {
+    await runtime.initialize();
+    const context = bank();
+    const editor = lease(runtime, () => context);
+    assert.equal(await editor.save(context), true);
+    assert.equal(runtime.getSnapshot().editor?.status, 'recovery-required');
+    assert.equal(editor.detach(), true);
+    assert.equal(runtime.attachEditor(() => cash()), null);
+    const unknown = runtime.getSnapshot().recovery;
+    assert.ok(unknown);
+    assert.equal(await runtime.recover('inspect', unknown), true);
+    const prepared = runtime.getSnapshot().recovery;
+    assert.equal(prepared?.status, 'prepared');
+    if (!prepared || prepared.status !== 'prepared') throw new Error('Expected prepared V4');
+    assert.equal(await runtime.recover('resume', prepared), true);
+    const committed = runtime.getSnapshot().recovery;
+    assert.equal(committed?.status, 'committed');
+    if (!committed || committed.status !== 'committed') throw new Error('Expected committed V4');
+    assert.equal(await runtime.recover('acknowledge', committed), true);
+    assert.equal(runtime.getSnapshot().status, 'ready');
+    assert.deepEqual(await journal.inspect(), { status: 'empty' });
+    assert.deepEqual(await counts(db), [1,1,1,1,2,1,0]);
   } finally { await db.close(); }
 });

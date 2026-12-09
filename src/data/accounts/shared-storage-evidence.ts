@@ -128,10 +128,17 @@ export async function verifyPristineBankLifecycleHistory(session: ReadSession): 
   }
 }
 
-/** Isolated repository only: no pending create slot and no live V4 creation owner yet. */
+/** Trusted V4 history verifier for the shared dispatcher and Bank creation
+ * writer. It verifies creation/lifecycle/identity evidence, not the pending
+ * slot; callers must also check that slot in the same serialized transaction. */
+export function loadVerifiedV4SharedHistory(session: ReadSession) {
+  return loadVerifiedCreationHistory(session, 4, true);
+}
+
+/** Bank lifecycle admission remains empty-create-slot only. */
 export async function loadVerifiedBankLifecycleHistory(session: ReadSession) {
   requireSharedEvidence(await session.first('SELECT 1 FROM pending_account_create LIMIT 1', []) === null);
-  return loadVerifiedCreationHistory(session, 4, true);
+  return loadVerifiedV4SharedHistory(session);
 }
 
 export type VerifiedSharedHistory = Awaited<ReturnType<typeof loadVerifiedSharedHistory>>;

@@ -8,5 +8,5 @@ export type AccountMovement = Readonly<{
   id: string; accountId: string; kind: EventKind; effectiveDate: string; recordedAt: string; money: Money;
 }>;
 export type AccountHistory = Readonly<{ account: Account; balance: Money; movements: readonly AccountMovement[] }>;
-export type SharedAccountHistory = AccountHistory & Readonly<{ paymentModes: readonly BankPaymentMode[] }>;
+export type SharedAccountHistory = AccountHistory & Readonly<{ paymentModes: readonly BankPaymentMode[]; bankRevision?: number }>;
 export type AccountDetailTarget = Readonly<{ accountId: string; source: 'saved' | 'sample' }>;

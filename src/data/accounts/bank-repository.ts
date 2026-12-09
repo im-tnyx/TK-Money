@@ -1,7 +1,7 @@
 import { BANK_CREATE_PAYLOAD_VERSION, type BankCreateSnapshot } from '../../domain/accounts/bank/create-codec';
 import { planAccountOpening } from '../../domain/ledger/opening';
 import type { SqliteValue, WriteSession } from '../sqlite/database';
-import { loadVerifiedSharedHistory, requireSharedEvidence } from './shared-storage-evidence';
+import { loadVerifiedSharedHistory, loadVerifiedV4SharedHistory, requireSharedEvidence } from './shared-storage-evidence';
 
 async function insert(session: WriteSession, sql: string, params: readonly SqliteValue[]): Promise<void> {
   requireSharedEvidence((await session.run(sql, params)).changes === 1);
@@ -10,13 +10,18 @@ async function insert(session: WriteSession, sql: string, params: readonly Sqlit
 /** Trusted shared-journal writer only. The dispatcher must verify the exact
  * prepared slot in the SAME transaction before calling; no independent writer.
  * The caller must atomically update and verify the committed slot afterward. */
-export async function writeBankCreateInSession(session: WriteSession, snapshot: BankCreateSnapshot): Promise<string> {
+export async function writeBankCreateInSession(session: WriteSession, snapshot: BankCreateSnapshot, version: 3 | 4 = 3): Promise<string> {
   const { command, plan } = snapshot;
-  const verified = await loadVerifiedSharedHistory(session);
+  const verified = version === 4 ? await loadVerifiedV4SharedHistory(session) : await loadVerifiedSharedHistory(session);
   requireSharedEvidence(!verified.receipts.some(row => row.operation_key === command.operationKey ||
     row.operation_key === command.opening?.operationKey || row.result_account_id === command.accountId));
   requireSharedEvidence(!verified.history.events.some(event => event.header.operationKey === command.operationKey));
   requireSharedEvidence(command.paymentModes.every(mode => !verified.modeIds.has(mode.id)));
+  if (version === 4) {
+    requireSharedEvidence(!verified.reservedKeys.has(command.operationKey) &&
+      (command.opening === null || !verified.reservedKeys.has(command.opening.operationKey)) &&
+      command.paymentModes.every(mode => !verified.modeOwners.has(mode.id)));
+  }
   const { id, name, type, currency } = plan.account;
   const result = planAccountOpening({ id, name, type, currency }, plan.amount, plan.opening, verified.history.accounts, verified.history.events);
   const account = result.account;

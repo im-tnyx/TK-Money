@@ -108,7 +108,10 @@ test('Bank detail reads persisted ordered payment mode metadata and admits no sa
   const history = read('src/data/accounts/shared-account-history.ts');
   assert.match(history, /inspectSharedAccountJournalInSession\(session\)/);
   assert.match(history, /loadVerifiedSharedHistory\(session\)/);
-  assert.match(history, /paymentModes: bankSnapshots.get\(id\)\?\.command.paymentModes/);
+  assert.match(history, /paymentModes: lifecycle\?\.paymentModes \?\? bankSnapshots.get\(id\)\?\.command.paymentModes/);
+  assert.match(history, /version === 4 \? await inspectSharedV4AccountJournalInSession\(session\) : await inspectSharedAccountJournalInSession\(session\)/);
+  assert.match(history, /if \(pending.status !== 'empty'\) throw new Error\('Account recovery required'\)/);
+  assert.match(history, /\.\.\.\(lifecycle \? \{ bankRevision: lifecycle.revision \} : \{\}\)/);
   assert.match(hook, /current\?\.history\?\.account.type === 'bank'/);
   assert.match(hook, /paymentModes.map\(mode => \(\{ id: mode.id, name: mode.name, kind: mode.kind, label:/);
   assert.match(detail, /<SavedBankPaymentModes rows=\{paymentModes\} \/>/);
