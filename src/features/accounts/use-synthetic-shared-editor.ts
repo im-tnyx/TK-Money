@@ -53,15 +53,15 @@ export function useSyntheticSharedEditor(rendered: SharedFormContext, readContex
     const now = root?.getSnapshot();
     if (!mounted.current || !b || String(b.lease.id) !== id || now?.status !== 'shared' || now.runtime !== b.runtime) return false;
     const current = b.runtime.getSnapshot();
-    return current.status === 'ready' && !current.busy && !current.recovery &&
+    return current.status === 'ready' && !current.busy && !current.recovery && !current.bankRecovery &&
       current.editor?.id === b.lease.id && current.editor.attached && current.editor.status === 'saved';
   }
-  const canSave = !!runtime && state?.status === 'ready' && !state.busy && !state.recovery &&
+  const canSave = !!runtime && state?.status === 'ready' && !state.busy && !state.recovery && !state.bankRecovery &&
     !!state.rows && (!state.editor || !!owned) && !locked && !!validateSharedForm(rendered);
   function save() {
     const now = root?.getSnapshot();
     if (!mounted.current || !enabled || !runtime || now?.status !== 'shared' || now.runtime !== runtime ||
-        now.value.status !== 'ready' || now.value.busy || now.value.recovery || blocksEdits()) return;
+        now.value.status !== 'ready' || now.value.busy || now.value.recovery || now.value.bankRecovery || blocksEdits()) return;
     const expected = validateSharedForm(rendered);
     const current = validateSharedForm(live.current());
     if (!expected || !current || expected.origin !== current.origin) return;
@@ -94,7 +94,7 @@ export function useSyntheticSharedEditor(rendered: SharedFormContext, readContex
       case 'recovery-required': detail = 'Save requires reconciliation. Use Close for Account recovery; do not submit another Save.'; break;
       case 'invalid': detail = 'Check the current account draft before saving.'; break;
       default:
-        if (snapshot?.status === 'legacy-recovery' || state?.recovery) detail = 'Resolve pending recovery on Account before saving.';
+        if (snapshot?.status === 'legacy-recovery' || snapshot?.status === 'prior-create-recovery' || state?.recovery || state?.bankRecovery) detail = 'Resolve pending recovery on Account before saving.';
         else if (!runtime || state?.status !== 'ready') detail = 'Initialize synthetic account storage on Account first.';
         else if (state.editor && !owned) detail = 'Another editor owns this runtime. Return to Account.';
     }

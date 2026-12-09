@@ -32,7 +32,7 @@ export function createSharedCashManagementView(runtime: ReturnType<typeof create
     subscribeEditor: runtime.subscribe,
     canManage: () => {
       const now = runtime.getSnapshot();
-      return now.status === 'ready' && !now.busy && !now.recovery && !now.editor;
+      return now.status === 'ready' && !now.busy && !now.recovery && !now.bankRecovery && !now.editor;
     },
     manage: runtime.manageCash,
   });

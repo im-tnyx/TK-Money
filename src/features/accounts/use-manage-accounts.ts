@@ -189,7 +189,7 @@ export function useManageAccounts() {
     if (!hasArchived) setArchivedExpanded(false);
   }, [hasArchived]);
   function toggleArchived() {
-    if (!focused() || !hasArchived) return;
+    if (!focused() || !hasArchived || !root || root.getSnapshot() !== snapshot || pendingRecovery || editorRef.current || submitting.current) return;
     tap();
     setArchivedExpanded(value => !value);
   }

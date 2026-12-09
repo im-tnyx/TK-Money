@@ -23,10 +23,10 @@ test('saved Bank payment triggers share preference-gated haptics with exact admi
   assert.match(change, /if \(draft === live.draft\) return;\s*if \(action.type === 'kind'\) tap\(\);/);
   assert.match(confirm, /if \(!intent \|\| !displayed.binding\) return;/);
   for (const source of [open, action, change, confirm]) assert.equal((source.match(/\btap\(\)/g) ?? []).length, 1);
-  assert.match(hook, /function pressDismissPaymentSheet\(\) \{\s*if \(!paymentSheet \|\| !currentSheet\(paymentSheet\)\) return;\s*tap\(\);\s*closePaymentSheet\(\);/);
+  assert.match(hook, /function pressDismissPaymentSheet\(\) \{\s*if \(!paymentSheet \|\| submitting.current \|\| !focused\(\) \|\| sheetRef.current\?\.key !== paymentSheet.key\) return;\s*tap\(\);\s*closePaymentSheet\(paymentSheet\);/);
   const close = hook.slice(hook.indexOf('function closePaymentSheet'), hook.indexOf('function pressDismissPaymentSheet'));
   assert.doesNotMatch(close, /\btap\(\)/);
-  assert.match(close, /if \(submitting.current\) return;/);
+  assert.match(close, /if \(!displayed \|\| submitting.current \|\| sheetRef.current\?\.key !== displayed.key\) return;/);
   assert.match(hook, /return \(\) => \{ focus.current = false; focusEpoch.current\+\+; updateSheet\(null\); Keyboard.dismiss\(\); \}/);
   assert.match(screen, /onDismiss=\{onDismissPaymentSheet\} onPressDismiss=\{onPressDismissPaymentSheet\}/);
   assert.match(hook, /function retryHistory\(\) \{[^]*?if \(!focused\(\) \|\| submitting.current[^]*?tap\(\);\s*setRetry/);
@@ -83,7 +83,7 @@ test('Manage Accounts and custom group explicit dismiss and retry respect curren
   assert.match(groups, /if \(!customController.getSnapshot\(\).hasReadError\) return;\s*tap\(\);\s*void customController.hydrate\(\);/);
   for (const source of [view, sheet]) assert.match(source, /onDismiss=\{sheet\?\.onDismiss\} onPressDismiss=\{sheet\?\.onPressDismiss\}/);
   const toggle = manage.slice(manage.indexOf('function toggleArchived()'), manage.indexOf('const bankRows ='));
-  assert.match(toggle, /if \(!focused\(\) \|\| !hasArchived\) return;\s*tap\(\);\s*setArchivedExpanded\(value => !value\);/);
+  assert.match(toggle, /if \(!focused\(\) \|\| !hasArchived \|\| !root \|\| root.getSnapshot\(\) !== snapshot \|\| pendingRecovery \|\| editorRef.current \|\| submitting.current\) return;\s*tap\(\);\s*setArchivedExpanded\(value => !value\);/);
   assert.equal((toggle.match(/\btap\(\)/g) ?? []).length, 1);
   assert.match(view, /onPress=\{onToggle\}/);
   assert.match(view, /onToggle=\{onToggleArchived\}/);

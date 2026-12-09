@@ -85,7 +85,7 @@ test('Add Cash and Bank Save bind one current synthetic runtime and lock the sub
   assert.match(provider, /useSyncExternalStore\(root\?\.subscribe/);
   assert.match(hook, /const enabled = __DEV__ && synthetic/);
   assert.match(hook, /enabled && snapshot\?\.status === 'shared' \? snapshot.runtime : null/);
-  assert.match(hook, /now.runtime !== runtime \|\|\s*now.value.status !== 'ready' \|\| now.value.busy \|\| now.value.recovery \|\| blocksEdits\(\)/);
+  assert.match(hook, /now.runtime !== runtime \|\|\s*now.value.status !== 'ready' \|\| now.value.busy \|\| now.value.recovery \|\| now.value.bankRecovery \|\| blocksEdits\(\)/);
   assert.match(hook, /expected.origin !== current.origin/);
   assert.match(runtime, /function attachEditor\(readContext: \(\) => SharedFormContext\) \{\s*if \(snapshot.status !== 'ready' \|\| snapshot.busy \|\| snapshot.recovery \|\| snapshot.bankRecovery \|\| !snapshot.rows \|\| editor\) return null;/);
   assert.match(hook, /runtime.attachEditor\(\(\) => live.current\(\)\)/);
@@ -101,7 +101,7 @@ test('Add Cash and Bank Save bind one current synthetic runtime and lock the sub
   assert.doesNotMatch(view + editor, /onCashReturn|<Button label="Return to Account"/);
   assert.match(hook, /const savedEditorId = owned\?\.status === 'saved' && !running \? String\(owned.id\) : null/);
   assert.match(hook, /!mounted.current \|\| !b \|\| String\(b.lease.id\) !== id \|\| now\?\.status !== 'shared' \|\| now.runtime !== b.runtime/);
-  assert.match(hook, /current.status === 'ready' && !current.busy && !current.recovery &&\s*current.editor\?\.id === b.lease.id && current.editor.attached && current.editor.status === 'saved'/);
+  assert.match(hook, /current.status === 'ready' && !current.busy && !current.recovery && !current.bankRecovery &&\s*current.editor\?\.id === b.lease.id && current.editor.attached && current.editor.status === 'saved'/);
   assert.match(editor, /useFocusEffect\(useCallback\(\(\) => \{\s*requestSavedAccountEditorClose\(autoCloseAttempt, saveEditor.savedEditorId,\s*id => !closing.current && navigation.isFocused\(\) && saveEditor.isSavedEditor\(id\), close\)/);
   assert.match(hook, /Synthetic test storage only\. Do not enter real financial data\./);
 });
@@ -240,7 +240,7 @@ test('all Account recovery lanes share one observed card and exact snapshot disp
   assert.match(presentation, /if \(action === 'inspect'\) return true;/);
   assert.match(presentation, /if \(action === 'resume' \|\| action === 'cancel'\) return pending.status === 'prepared';/);
   assert.match(presentation, /return action === 'acknowledge' && pending.status === 'committed';/);
-  assert.match(tab, /const addDisabled = pending !== null;/);
+  assert.match(tab, /const addDisabled = pending !== null \|\| !!\(current\?\.busy \|\| current\?\.editor\);/);
   assert.match(tab, /if \(!navigation.isFocused\(\) \|\| addDisabled \|\| \(root && root.getSnapshot\(\) !== snapshot\)\) return;/);
   assert.match(tab, /live.recovery \|\| live.bankRecovery \|\| live.editor/);
   assert.match(tab, /!__DEV__ \|\| !synthetic \|\| !navigation.isFocused\(\)/);
@@ -250,4 +250,29 @@ test('all Account recovery lanes share one observed card and exact snapshot disp
   assert.match(screen, /label=\{recovery.cancelLabel\}[^]*?onPress=\{recovery.onCancel\}/);
   assert.match(screen, /label=\{recovery.acknowledgeLabel\}[^]*?onPress=\{recovery.onAcknowledge\}/);
   assert.doesNotMatch(presentation + tab, /createBankLifecycleJournal|\.stage\(|\.commit\(|deleteDatabase|expo-sqlite|Date.now\(/);
+});
+
+
+test('Account entry and every editor respect the same pending and busy lane; stale dismiss never clears a replacement sheet', () => {
+  const tab = read('src/features/accounts/use-account-tab.ts');
+  const manage = read('src/features/accounts/use-manage-accounts.ts');
+  const detail = read('src/features/accounts/use-account-detail.ts');
+  const save = read('src/features/accounts/use-synthetic-shared-editor.ts');
+  const cash = read('src/features/accounts/application/shared-cash-management-view.ts');
+  assert.match(tab, /const addDisabled = pending !== null \|\| !!\(current\?\.busy \|\| current\?\.editor\)/);
+  assert.match(tab, /if \(!navigation.isFocused\(\) \|\| addDisabled \|\| \(root && root.getSnapshot\(\) !== snapshot\)\) return;\s*openAddAccount\(\)/);
+  assert.match(tab, /current\?\.status !== 'ready' \|\| current.busy \|\| current.editor/);
+  assert.match(manage, /!hasArchived \|\| !root \|\| root.getSnapshot\(\) !== snapshot \|\| pendingRecovery \|\| editorRef.current \|\| submitting.current/);
+  assert.match(save, /const canSave = !!runtime && state\?\.status === 'ready' && !state.busy && !state.recovery && !state.bankRecovery/);
+  assert.match(save, /now.value.recovery \|\| now.value.bankRecovery \|\| blocksEdits\(\)/);
+  assert.match(save, /snapshot\?\.status === 'prior-create-recovery' \|\| state\?\.recovery \|\| state\?\.bankRecovery/);
+  assert.match(cash, /return now.status === 'ready' && !now.busy && !now.recovery && !now.bankRecovery && !now.editor;/);
+  assert.match(detail, /const canPreviewModeAdd = snapshot\?\.status === 'shared' && snapshot.value.bankManagement === undefined;/);
+  assert.match(detail, /const canAddPaymentMode = !isSubmitting && paymentModes !== null && \(binding !== null \|\| canPreviewModeAdd\)/);
+  assert.match(detail, /if \(!displayed \|\| submitting.current \|\| sheetRef.current\?\.key !== displayed.key\) return;/);
+  assert.match(detail, /onDismissPaymentSheet: \(\) => closePaymentSheet\(paymentSheet\)/);
+  assert.match(detail, /submitting.current = token;\s*setSubmitting\(true\);[^]*?updateSheet\(null\);\s*Keyboard.dismiss\(\);\s*tap\(\);\s*try \{\s*const handled = await runtime.manageBankPaymentMode/);
+  assert.match(detail, /if \(isSubmitting\) message = 'Saving payment mode change. Keep this screen open.'/);
+  assert.match(detail, /if \(draft === live.draft\) return;\s*if \(action.type === 'kind'\) tap\(\)/);
+  assert.doesNotMatch(detail, /expo-haptics|Vibration\.vibrate|expo-sqlite/);
 });

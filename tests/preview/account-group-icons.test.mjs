@@ -112,7 +112,7 @@ test('Archived Accounts is a collapsed-by-default single card disclosure with re
   assert.match(hook, /useEffect\(\(\) => \{\s*if \(!hasArchived\) setArchivedExpanded\(false\);\s*\}, \[hasArchived\]\)/);
   assert.match(hook, /archivedExpanded: hasArchived && archivedExpanded, onToggleArchived: toggleArchived/);
   assert.match(hook, /const \{ tap \} = useHapticFeedback\(\)/);
-  assert.match(toggle, /if \(!focused\(\) \|\| !hasArchived\) return;\s*tap\(\);\s*setArchivedExpanded\(value => !value\);/);
+  assert.match(toggle, /if \(!focused\(\) \|\| !hasArchived \|\| !root \|\| root.getSnapshot\(\) !== snapshot \|\| pendingRecovery \|\| editorRef.current \|\| submitting.current\) return;\s*tap\(\);\s*setArchivedExpanded\(value => !value\);/);
   assert.equal((toggle.match(/\btap\(\)/g) ?? []).length, 1);
   assert.doesNotMatch(card, /useState|useEffect|useHapticFeedback|\btap\(\)/);
   assert.match(haptic, /if \(state.isReady && !state.hasReadError && state.enabled\) playTap\(\)/);

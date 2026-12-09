@@ -32,7 +32,7 @@ export function useAccountTab() {
   let refreshLabel = 'Retry account refresh';
   let onPullRefresh: (() => void) | undefined;
   const pending = getAccountRecovery(snapshot);
-  const addDisabled = pending !== null;
+  const addDisabled = pending !== null || !!(current?.busy || current?.editor);
   function refreshList() {
     const now = root?.getSnapshot();
     if (!list || !navigation.isFocused() || now?.status !== 'shared' || now.runtime !== list) return;
@@ -101,7 +101,7 @@ export function useAccountTab() {
       tap();
       enableSynthetic();
     } : undefined, onOpenAccount: (accountId: string) => {
-      if (!navigation.isFocused() || pending || (!preview && (!root || root.getSnapshot() !== snapshot || current?.status !== 'ready' || current.busy))) return;
+      if (!navigation.isFocused() || pending || (!preview && (!root || root.getSnapshot() !== snapshot || current?.status !== 'ready' || current.busy || current.editor))) return;
       if (overview?.groups.some(group => group.rows.some(row => row.id === accountId))) onOpenAccount({ accountId, source: preview ? 'sample' : 'saved' });
     }, onTogglePreview: canPreview ? () => {
       if (!navigation.isFocused()) return;

@@ -111,7 +111,10 @@ export function useAccountDetail() {
   const writableTarget = __DEV__ && synthetic && snapshot?.status === 'shared' && paymentModes !== null && current?.history
     ? getSavedBankModeTarget(current.history, snapshot.value, revision) : null;
   const binding = writableTarget && snapshot?.status === 'shared' ? { runtime: snapshot.runtime, target: writableTarget } : null;
-  const canAddPaymentMode = !isSubmitting && paymentModes !== null && bankModeAvailability(initialDraft).canAdd;
+  // A V3 read-only Add preview is intentional. A V5 runtime with a blocked
+  // target must not masquerade as that preview.
+  const canPreviewModeAdd = snapshot?.status === 'shared' && snapshot.value.bankManagement === undefined;
+  const canAddPaymentMode = !isSubmitting && paymentModes !== null && (binding !== null || canPreviewModeAdd) && bankModeAvailability(initialDraft).canAdd;
   const paymentSheet = paymentModes !== null && requestedSheet?.accountId === accountId && requestedSheet?.retry === retry && requestedSheet?.revision === revision ? requestedSheet : null;
   function currentSheet(displayed: PaymentSheet): boolean {
     return !submitting.current && sheetRef.current === displayed && displayed.accountId === accountId &&
@@ -134,15 +137,15 @@ export function useAccountDetail() {
     setNotice(null);
     updateSheet({ key: nextKey.current++, accountId, retry, revision, kind, draft, binding });
   }
-  function closePaymentSheet() {
-    if (submitting.current) return;
+  function closePaymentSheet(displayed: PaymentSheet | null) {
+    if (!displayed || submitting.current || sheetRef.current?.key !== displayed.key) return;
     Keyboard.dismiss();
     updateSheet(null);
   }
   function pressDismissPaymentSheet() {
-    if (!paymentSheet || !currentSheet(paymentSheet)) return;
+    if (!paymentSheet || submitting.current || !focused() || sheetRef.current?.key !== paymentSheet.key) return;
     tap();
-    closePaymentSheet();
+    closePaymentSheet(paymentSheet);
   }
   function openModeAction(displayed: PaymentSheet, kind: 'edit' | 'delete', modeId: string) {
     if (displayed.kind !== 'list' || !liveIntent(displayed, { kind: 'delete', modeId })) return;
@@ -176,6 +179,9 @@ export function useAccountDetail() {
     const token = {};
     submitting.current = token;
     setSubmitting(true);
+    // The verified history is deliberately hidden while the runtime writes.
+    // Close the admitted editor once; never remount an old draft on refresh.
+    updateSheet(null);
     Keyboard.dismiss();
     tap();
     try {
@@ -230,10 +236,14 @@ export function useAccountDetail() {
     onEdit: (id: string) => openModeAction(paymentSheet, 'edit', id),
     onDelete: (id: string) => openModeAction(paymentSheet, 'delete', id),
   } : null;
+  if (isSubmitting) message = 'Saving payment mode change. Keep this screen open.';
+  else if (snapshot?.status === 'legacy-recovery' || snapshot?.status === 'prior-create-recovery' ||
+      (snapshot?.status === 'shared' && (snapshot.value.recovery || snapshot.value.bankRecovery)))
+    message = 'Resolve pending recovery on Account before changing payment modes.';
   if (synthetic) message = 'Synthetic test storage only. ' + message;
   return { model, paymentModes, paymentSheet: paymentSheet?.kind ?? null, canAddPaymentMode, modeEditor, reduceMotion,
     savedModeActions, deleteConfirmation, modeWritesAvailable: binding !== null, isSubmitting, notice,
-    onOpenPaymentModes: () => openPaymentSheet('list'), onAddPaymentMode: () => openPaymentSheet('add'), onDismissPaymentSheet: closePaymentSheet,
+    onOpenPaymentModes: () => openPaymentSheet('list'), onAddPaymentMode: () => openPaymentSheet('add'), onDismissPaymentSheet: () => closePaymentSheet(paymentSheet),
     onPressDismissPaymentSheet: pressDismissPaymentSheet,
     message, onRetry, onBack: () => { if (submitting.current || !focused()) return; gate.current.open(() => {
     if (router.canGoBack()) router.back();

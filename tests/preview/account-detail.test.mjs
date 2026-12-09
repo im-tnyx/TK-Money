@@ -199,7 +199,7 @@ test('linked payment mode disclosure uses plain official arrows at 24dp with 2dp
   assert.match(icons, /arrow_right: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M384-288v-384l192 192-192 192Z'/);
   assert.match(icons, /arrow_drop_down: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M480-384 288-576h384L480-384Z'/);
   assert.match(hook, /onOpenPaymentModes: \(\) => openPaymentSheet\('list'\)/);
-  assert.match(hook, /function closePaymentSheet\(\) \{\s*if \(submitting.current\) return;\s*Keyboard.dismiss\(\);\s*updateSheet\(null\);/);
+  assert.match(hook, /function closePaymentSheet\(displayed: PaymentSheet \| null\) \{\s*if \(!displayed \|\| submitting.current \|\| sheetRef.current\?\.key !== displayed.key\) return;\s*Keyboard.dismiss\(\);\s*updateSheet\(null\);/);
   assert.match(detail, /onDismiss=\{onDismissPaymentSheet\}/);
 });
 
