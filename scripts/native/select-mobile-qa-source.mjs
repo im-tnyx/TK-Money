@@ -77,7 +77,7 @@ export function selectMobileQaSource(env, api) {
   return { source, platform, head, base, prNumber: number };
 }
 
-function githubApi(path) {
+export function githubApi(path) {
   try {
     return JSON.parse(execFileSync('gh', ['api', '--hostname', 'github.com', '--method', 'GET',
       `repos/${REPO}/${path}`], {

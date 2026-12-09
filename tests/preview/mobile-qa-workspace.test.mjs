@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { TOOLCHAIN, validateTree, validateLock, requireSelection } from '../../scripts/native/prepare-mobile-qa-workspace.mjs';
+
+const validPaths = ["package.json","package-lock.json","app.json","app.config.js",".nvmrc","assets/icon.png"];
+const rawTree = paths=>paths.map(path=>'100644 blob '+'a'.repeat(40)+'\t'+path+'\0').join('');
+const validManifest = {
+  "name": "tk-money",
+  "version": "0.1.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "engines": {
+    "node": "^24.3.0"
+  },
+  "dependencies": {
+    "expo": "~58.1.2",
+    "react-native": "0.88.2"
+  }
+};
+
+function lockFixture(){
+  const packages={'':{name:'tk-money',version:'0.1.0',dependencies:{expo:'~58.1.2','react-native':'0.88.2'}}};
+  for(const [name,version] of Object.entries({'expo':TOOLCHAIN.expo,'react-native':TOOLCHAIN.reactNative,'@react-native/gradle-plugin':TOOLCHAIN.gradlePlugin,'@expo/config-plugins':TOOLCHAIN.configPlugins,'@expo/prebuild-config':TOOLCHAIN.prebuildConfig})){
+    packages['node_modules/'+name]={version,resolved:'https://registry.npmjs.org/'+name+'/-/package.tgz',integrity:'sha512-YWJjZA=='};
+  }
+  return {name:'tk-money',version:'0.1.0',lockfileVersion:3,packages};
+}
+
+test("tree admits full regular app sources and assets", function(){assert.deepEqual(validateTree(rawTree(validPaths)),validPaths);});
+
+test("tree rejects missing files/assets, native directories, local config and unsafe paths", function(){for(const path of ['android/build.gradle','ios/Podfile','.npmrc','src/.gitattributes','.gitmodules','.env.local','node_modules/a.js','src/../x','src/a\\b','assets/\nname'])assert.throws(()=>validateTree(rawTree([...validPaths,path])));assert.throws(()=>validateTree(rawTree(validPaths.slice(0,-1))));assert.throws(()=>validateTree(rawTree(validPaths.slice(1))));});
+
+test("tree rejects symlinks, gitlinks and duplicate paths", function(){for(const mode of ['120000 blob','160000 commit'])assert.throws(()=>validateTree(rawTree(validPaths)+mode+' '+'a'.repeat(40)+'\tbad\0'));assert.throws(()=>validateTree(rawTree([...validPaths,validPaths[0]])));});
+
+test("lock verifies known Expo and React Native native baseline", function(){assert.equal(validateLock(validManifest,lockFixture()).expo,'58.1.2');});
+
+test("lock rejects incompatible versions, registry sources, links and missing integrity", function(){for(const edit of [l=>{l.packages['node_modules/expo'].version='58.1.3';},l=>{l.packages['node_modules/expo'].resolved='https://other.example/package.tgz';},l=>{l.packages['node_modules/expo'].link=true;},l=>{delete l.packages['node_modules/expo'].integrity;},l=>{l.packages[''].dependencies.expo='*';},l=>{l.lockfileVersion=2;}]){const l=lockFixture();edit(l);assert.throws(()=>validateLock(validManifest,l));}assert.throws(()=>validateLock({...validManifest,workspaces:['packages/*']},lockFixture()));});
+
+test("admission requires every immutable field to remain equal", function(){const selection={source:'pr',platform:'android',head:'b'.repeat(40),base:'a'.repeat(40),prNumber:'31'};assert.deepEqual(requireSelection(selection,{...selection}),selection);for(const key of Object.keys(selection))assert.throws(()=>requireSelection(selection,{...selection,[key]:'changed'}));});
+
+test('preparation uses pinned native tooling, scratch paths and no signing or artifacts', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml', import.meta.url), 'utf8');
+  const shell = readFileSync(new URL('../../scripts/native/prepare-mobile-qa-toolchain.sh', import.meta.url), 'utf8');
+  assert.match(workflow, /runs-on: ubuntu-24\.04/);
+  assert.match(workflow, /node-version: '24\.22\.3'/);
+  assert.match(workflow, /package-manager-cache: false/);
+  assert.match(workflow, /npm ci --ignore-scripts/);
+  assert.match(workflow, /--userconfig=\/dev\/null --globalconfig=\/dev\/null/);
+  assert.match(workflow, /MANIFEST_DIGEST/);
+  assert.match(workflow, /LOCK_DIGEST/);
+  assert.doesNotMatch(workflow, /upload-artifact|assembleDebug|assembleRelease|expo prebuild|secrets\./);
+  for (const version of [TOOLCHAIN.node, TOOLCHAIN.npm, TOOLCHAIN.platform, ...TOOLCHAIN.buildTools, TOOLCHAIN.ndk, TOOLCHAIN.cmake]) assert.ok(shell.includes(version));
+  assert.match(shell, /JAVA_HOME_17_X64/);
+  assert.doesNotMatch(shell, /sdkmanager[^\n]*--licenses|yes \|/);
+});

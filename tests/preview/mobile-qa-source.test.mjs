@@ -118,15 +118,17 @@ test("API errors and malformed data fail closed", function(){
   assert.throws(()=>selectMobileQaSource(context({QA_SOURCE:'pr',QA_PR_NUMBER:'31',QA_EXPECTED_SHA:HEAD}),path=>path==='git/ref/heads/main'?mockApi().api(path):null));
 });
 
-test('workflow is manual, read-only, main-orchestrated and admission only', () => {
+test('workflow is manual, read-only, main-orchestrated and preparation only', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml', import.meta.url), 'utf8');
   assert.match(workflow, /on:\n  workflow_dispatch:/);
   assert.doesNotMatch(workflow, /\n  (push|pull_request|pull_request_target|schedule|workflow_call):/);
   assert.match(workflow, /permissions:\n  contents: read\n  pull-requests: read/);
-  assert.doesNotMatch(workflow, /secrets\.|: write\b|environment:|upload-artifact|gradlew|npm ci/);
+  assert.doesNotMatch(workflow, /secrets\.|: write\b|environment:|upload-artifact|gradlew/);
   assert.match(workflow, /ref: \$\{\{ github\.sha \}\}/);
   assert.match(workflow, /persist-credentials: false/);
   assert.match(workflow, /QA_EXPECTED_SHA: \$\{\{ inputs\.expected_sha \}\}/);
   assert.ok(workflow.indexOf('Require fresh owner dispatch') < workflow.indexOf('actions/checkout@'));
-  assert.equal((workflow.match(/GH_TOKEN:/g) || []).length, 1);
+  assert.equal((workflow.match(/GH_TOKEN:/g) || []).length, 2);
+  assert.match(workflow, /npm ci --ignore-scripts/);
+  assert.match(workflow, /needs: admit/);
 });
