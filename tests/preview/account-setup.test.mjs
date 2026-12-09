@@ -138,6 +138,10 @@ test('Loan is Borrowed only, uses shared money fields and the existing modal for
   assert.match(fields, /<AccountMoneyField label="Loan Amount"[^\n]*currencyChoices=\{currencyChoices\}/);
   assert.match(fields, /EMI Amount \(Optional\)/);
   assert.match(fields, /<CalendarDateField label="First EMI Date"/);
+  assert.match(fields, /<CalendarDateField label="Loan Start Date" value=\{startDate\} expanded=\{startDateExpanded\} disabled=\{dateDisabled\} onOpen=\{onOpenStartDate\}\s*display=\{startDateDisplay\} showChevron=\{false\}/);
+  assert.match(controller, /openCalendarDate\('loan', 'startDate'\)/);
+  assert.match(fields, /Other Charges \(Optional\)/);
+  assert.doesNotMatch(fields, /Outstanding Amount|Flat Rate|Floating Rate|Bounce Charge/);
   assert.match(fields, /expanded: moreDetailsOpen/);
   assert.match(fields, /\{moreDetailsOpen && <>/);
   assert.match(fields, /Processing Fees \(Optional\)/);
@@ -182,7 +186,7 @@ test('All raw monetary callbacks capture currency and revision, and native money
   for (const field of ['outstandingAmount', 'creditLimit']) {
     assert.ok(controller.includes("type: 'card.money', field: '" + field + "', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value"));
   }
-  for (const field of ['principal', 'emiAmount', 'fees']) {
+  for (const field of ['principal', 'emiAmount', 'fees', 'otherCharges']) {
     assert.ok(controller.includes("type: 'loan.money', field: '" + field + "', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value"));
   }
   assert.match(controller, /type: 'investment.amount', currency: investmentDraft\.currency, moneyRevision: current\.moneyRevisions\.investment, value/);
@@ -236,7 +240,8 @@ test('Account disclosure chevrons track only their own active picker or expanded
   assert.match(controller, /expanded: activeCardDayPicker\?\.field === field/);
   assert.match(card, /accessibilityState=\{\{ expanded, disabled: dayDisabled \}\}/);
   assert.doesNotMatch(card, /AccountDisclosureChevron/);
-  assert.match(controller, /dateExpanded: activeCalendarDatePicker\?\.group === 'loan'/);
+  assert.match(controller, /dateExpanded: activeCalendarDatePicker\?\.group === 'loan' && activeCalendarDatePicker\.loanField !== 'startDate'/);
+  assert.match(controller, /startDateExpanded: activeCalendarDatePicker\?\.group === 'loan' && activeCalendarDatePicker\.loanField === 'startDate'/);
   assert.match(controller, /dateExpanded: activeCalendarDatePicker\?\.group === 'investment'/);
   assert.match(calendar, /accessibilityState=\{\{ expanded, disabled \}\}/);
   assert.match(calendar, /\{showChevron && <AccountDisclosureChevron expanded=\{expanded\} \/>\}/);

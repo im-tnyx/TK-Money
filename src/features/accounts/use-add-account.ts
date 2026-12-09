@@ -13,7 +13,7 @@ import { formatExactAccountAmount } from './account-overview';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { BANK_MODE_TYPES, bankModeAvailability, type BankModeAction, type BankModeEditorDraft } from './bank-payment-mode-draft';
 import { CARD_DAY_LABELS, CARD_MONTH_DAYS, formatCardMonthDay, creditCardDraftMetrics, type CardDayField, type CardDayPicker } from './credit-card-draft';
-import { daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, formatCalendarDateDisplay, formatCalendarNavigationLabel, localCalendarToday, type CalendarAccountGroup, type CalendarDatePicker, type CalendarMode, type CalendarStep } from './calendar-date-draft';
+import { daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, formatCalendarDateDisplay, formatCalendarNavigationLabel, localCalendarToday, type CalendarAccountGroup, type CalendarDatePicker, type CalendarMode, type CalendarStep, type LoanDateField } from './calendar-date-draft';
 import { calendarHeaderPageSpan, calendarPageIndex, calendarPagePart, calendarPeriodChoices, calendarYearRange, navigateCalendarPicker, type CalendarNavigationIntent } from './calendar-picker-navigation';
 import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction, type AccountSetupSession, type CurrencyChange } from './account-setup-session';
 import { sharedFormContext } from './application/shared-account-form';
@@ -277,7 +277,7 @@ export function useAddAccount() {
     tap(); dispatch({ type: 'calendar.navigate', key: origin.key, revision: origin.revision, intent });
     return true;
   }
-  const selectedCalendarDate = presentedCalendarDatePicker?.group === 'loan' ? loanDraft?.firstEmiDate
+  const selectedCalendarDate = presentedCalendarDatePicker?.group === 'loan' ? loanDraft?.[presentedCalendarDatePicker.loanField ?? 'firstEmiDate']
     : presentedCalendarDatePicker?.group === 'investment' ? investmentDraft?.startDate : undefined;
   const pagePart = calendarPagePart(presentedCalendarDatePicker?.mode ?? 'date');
   const previousPage = presentedCalendarDatePicker && navigateCalendarPicker(presentedCalendarDatePicker, { type: 'step', part: pagePart, step: -1 });
@@ -303,7 +303,7 @@ export function useAddAccount() {
     });
   }
   const calendarPicker = presentedCalendarDatePicker && selectedCalendarDate ? {
-    title: presentedCalendarDatePicker.group === 'loan' ? 'First EMI Date' : 'Start Date',
+    title: presentedCalendarDatePicker.group === 'loan' ? (presentedCalendarDatePicker.loanField === 'startDate' ? 'Loan Start Date' : 'First EMI Date') : 'Start Date',
     mode: presentedCalendarDatePicker.mode,
     yearRange: presentedCalendarDatePicker.mode === 'year' ? calendarYearRange(presentedCalendarDatePicker.yearPageStart) : null,
     pagePart,
@@ -335,9 +335,9 @@ export function useAddAccount() {
     choices: calendarChoices(presentedCalendarDatePicker, true),
   } : null;
 
-  function openCalendarDate(target: CalendarAccountGroup) {
+  function openCalendarDate(target: CalendarAccountGroup, loanField?: LoanDateField) {
     if (!available || sheetRequested || group !== target) return;
-    Keyboard.dismiss(); tap(); dispatch({ type: 'calendar.open', group: target });
+    Keyboard.dismiss(); tap(); dispatch({ type: 'calendar.open', group: target, ...(loanField === undefined ? {} : { loanField }) });
   }
 
   const reset = group === null ? undefined : current.currencyNotices[group];
@@ -420,16 +420,22 @@ export function useAddAccount() {
       principal: loanDraft.principal,
       emiAmount: loanDraft.emiAmount,
       fees: loanDraft.fees,
+      otherCharges: loanDraft.otherCharges,
       interestRate: loanDraft.interestRate,
+      startDate: formatCalendarDate(loanDraft.startDate),
+      startDateDisplay: formatCalendarDateDisplay(loanDraft.startDate),
+      startDateExpanded: activeCalendarDatePicker?.group === 'loan' && activeCalendarDatePicker.loanField === 'startDate',
       firstEmiDate: formatCalendarDate(loanDraft.firstEmiDate),
       firstEmiDateDisplay: formatCalendarDateDisplay(loanDraft.firstEmiDate),
-      dateExpanded: activeCalendarDatePicker?.group === 'loan',
+      dateExpanded: activeCalendarDatePicker?.group === 'loan' && activeCalendarDatePicker.loanField !== 'startDate',
       dateDisabled: !available || sheetRequested,
       moreDetailsOpen: loanDraft.moreDetailsOpen,
       onPrincipal: (value: string) => dispatch({ type: 'loan.money', field: 'principal', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value, formRevision: current.formRevision }),
       onEmiAmount: (value: string) => dispatch({ type: 'loan.money', field: 'emiAmount', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value, formRevision: current.formRevision }),
       onFees: (value: string) => dispatch({ type: 'loan.money', field: 'fees', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value, formRevision: current.formRevision }),
+      onOtherCharges: (value: string) => dispatch({ type: 'loan.money', field: 'otherCharges', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value, formRevision: current.formRevision }),
       onInterestRate: (value: string) => dispatch({ type: 'loan.rate', value }),
+      onOpenStartDate: () => openCalendarDate('loan', 'startDate'),
       onOpenDate: () => openCalendarDate('loan'),
       onToggleDetails: () => {
         if (!available || sheetRequested) return;

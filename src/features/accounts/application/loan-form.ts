@@ -32,15 +32,16 @@ export function validateLoanForm(context: LoanFormContext): LoanFormValue | null
     if (group !== 'loan' || context.interactionReady !== true ||
         ![formRevision, moneyRevision, editRevision].every(n => Number.isSafeInteger(n) && n >= 0) ||
         !Array.isArray(allowedCurrencies)) return null;
-    const raw = requireAccountFields(context.draft, ['name', 'currency', 'principal', 'emiAmount', 'fees',
-      'interestRate', 'firstEmiDate', 'moreDetailsOpen']);
+    const raw = requireAccountFields(context.draft, ['name', 'currency', 'principal', 'emiAmount', 'fees', 'otherCharges',
+      'interestRate', 'startDate', 'firstEmiDate', 'moreDetailsOpen']);
     const { moreDetailsOpen, ...fields } = raw;
     if (typeof moreDetailsOpen !== 'boolean') return null;
     const terms = captureLoanEnteredTerms(fields);
     if (!allowedCurrencies.includes(terms.currency)) return null;
     const origin = JSON.stringify({ group, formRevision, moneyRevision, editRevision, allowedCurrencies,
       name: raw.name, currency: raw.currency, principal: raw.principal, emiAmount: raw.emiAmount,
-      fees: raw.fees, interestRate: raw.interestRate, firstEmiDate: raw.firstEmiDate, moreDetailsOpen });
+      fees: raw.fees, otherCharges: raw.otherCharges, interestRate: raw.interestRate,
+      startDate: raw.startDate, firstEmiDate: raw.firstEmiDate, moreDetailsOpen });
     return Object.freeze({ kind: 'loan', origin, terms });
   } catch { return null; }
 }
