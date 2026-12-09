@@ -3,6 +3,8 @@ import { inspectCashJournalInSession, inspectSharedCashJournalInSession } from '
 import { inspectSharedAccountJournalInSession } from '../accounts/shared-account-journal';
 import { CASH_JOURNAL_MIGRATIONS } from './cash-journal-migrations';
 import { ACCOUNT_JOURNAL_MIGRATIONS } from './account-journal-migrations';
+import { BANK_LIFECYCLE_MIGRATIONS } from './bank-lifecycle-migrations';
+import { verifyPristineBankLifecycleHistory } from '../accounts/shared-storage-evidence';
 import { createSqliteDatabase, SqliteFoundationError, type ReadSession, type SqliteDriver } from './database';
 
 type SchemaRow = { name: string; type: string; sql: string };
@@ -13,9 +15,10 @@ function requireConsistent(value: unknown): asserts value {
 
 /** Only parse the repository's fixed, trusted migration statements. This is not a
  * general SQL parser. Unknown statement shapes fail closed, never normalize stored DDL. */
-function expectedSchema(version: 2 | 3): Map<string, SchemaRow> {
+function expectedSchema(version: 2 | 3 | 4): Map<string, SchemaRow> {
   const expected = new Map<string, SchemaRow>();
-  for (const migration of ACCOUNT_JOURNAL_MIGRATIONS.slice(0, version)) {
+  const migrations = version === 4 ? BANK_LIFECYCLE_MIGRATIONS : ACCOUNT_JOURNAL_MIGRATIONS;
+  for (const migration of migrations.slice(0, version)) {
     const statements = migration.sql.trim().split(/(?=^(?:CREATE |INSERT |DROP )\b)/m).map(sql => sql.trim()).filter(Boolean);
     for (const sql of statements) {
       const create = /^CREATE (?:UNIQUE )?(TABLE|INDEX|TRIGGER) ([a-z_][a-z0-9_]*)(?:\s|\()/.exec(sql);
@@ -26,14 +29,16 @@ function expectedSchema(version: 2 | 3): Map<string, SchemaRow> {
       } else if (drop) {
         requireConsistent(expected.delete(drop[1]));
       } else {
-        requireConsistent(sql === 'INSERT INTO account_v3_empty_cash_guard SELECT COUNT(*) FROM pending_cash_create;');
+        requireConsistent(sql === 'INSERT INTO account_v3_empty_cash_guard SELECT COUNT(*) FROM pending_cash_create;' ||
+          (version === 4 && (sql === 'INSERT INTO account_v4_empty_create_guard SELECT COUNT(*) FROM pending_account_create;' ||
+            sql === 'INSERT INTO bank_mode_identities SELECT mode_id,account_id,owner_type FROM bank_payment_modes;')));
       }
     }
   }
   return expected;
 }
 
-async function verifySchema(session: ReadSession, version: 2 | 3): Promise<void> {
+async function verifySchema(session: ReadSession, version: 2 | 3 | 4): Promise<void> {
   const expected = expectedSchema(version);
   const rows = await session.all<SchemaRow>("SELECT name,type,sql FROM sqlite_schema WHERE substr(name,1,7) <> 'sqlite_'", []);
   requireConsistent(rows.length === expected.size);
@@ -95,4 +100,26 @@ export function createGuardedLegacyRecoveryDatabase(open: () => Promise<SqliteDr
     await inspectCashJournalInSession(session);
   }
   return createSqliteDatabase(open, CASH_JOURNAL_MIGRATIONS, { beforeMigrations: verify, afterMigrations: verify });
+}
+
+/** C3f2 isolated V4 migration fixture. Existing V2 recovery and the native
+ * V3 owner are untouched. An occupied or invalid V3 slot never migrates.
+ * Until lifecycle replay is implemented, only pristine V4 is accepted. */
+export function createGuardedBankLifecycleFixtureDatabase(open: () => Promise<SqliteDriver>) {
+  async function verifyPristine(session: ReadSession, version: number): Promise<void> {
+    requireConsistent(version === 4);
+    await verifySchema(session, 4);
+    await verifyPristineBankLifecycleHistory(session);
+  }
+  return createSqliteDatabase(open, BANK_LIFECYCLE_MIGRATIONS, {
+    async beforeMigrations(session, version) {
+      if (version === 0) return;
+      if (version === 4) { await verifyPristine(session, version); return; }
+      requireConsistent(version === 3);
+      await verifySchema(session, 3);
+      const pending = await inspectSharedAccountJournalInSession(session);
+      if (pending.status !== 'empty') throw new SqliteFoundationError('migration-pending');
+    },
+    afterMigrations: verifyPristine,
+  });
 }

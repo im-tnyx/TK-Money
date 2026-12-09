@@ -16,8 +16,8 @@ export function requireSharedEvidence(condition: unknown): asserts condition {
 /** C3c accepts only Cash and Bank, with one receipt per account and complete
  * original Bank evidence. Bank lifecycle is not yet admitted; current Bank
  * metadata must equal its original snapshot until that separate contract exists. */
-export async function loadVerifiedSharedHistory(session: ReadSession) {
-  requireSharedEvidence((await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version === 3);
+async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4) {
+  requireSharedEvidence((await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version === version);
   requireSharedEvidence((await session.first<{ foreign_keys: number }>('PRAGMA foreign_keys', []))?.foreign_keys === 1);
   requireSharedEvidence(await session.first('PRAGMA foreign_key_check', []) === null);
   const history = await loadBasicHistory(session);
@@ -75,4 +75,26 @@ export async function loadVerifiedSharedHistory(session: ReadSession) {
   requireSharedEvidence(seenAccounts.size === accounts.size && bankSnapshots.size === evidence.length && seenModes.size === modes.length);
   return { history, projection, receipts, bankSnapshots, modeIds: seenModes };
 }
+/** Existing shared runtime still admits V3 only. */
+export function loadVerifiedSharedHistory(session: ReadSession) {
+  return loadVerifiedCreationHistory(session, 3);
+}
+
+/** Read-only pre-activation V4 verification, not a lifecycle receipt decoder.
+ * A nonempty operation log or changed creation metadata fails closed until the
+ * next slice can independently reconstruct and verify the lifecycle history. */
+export async function verifyPristineBankLifecycleHistory(session: ReadSession): Promise<void> {
+  await loadVerifiedCreationHistory(session, 4);
+  requireSharedEvidence(await session.first('SELECT 1 FROM pending_account_create LIMIT 1', []) === null);
+  requireSharedEvidence(await session.first('SELECT 1 FROM bank_lifecycle_operations LIMIT 1', []) === null);
+  type Identity = { mode_id: string; account_id: string; owner_type: string };
+  const stored = await session.all<Identity>('SELECT mode_id,account_id,owner_type FROM bank_mode_identities ORDER BY mode_id', []);
+  const live = await session.all<Identity>('SELECT mode_id,account_id,owner_type FROM bank_payment_modes ORDER BY mode_id', []);
+  requireSharedEvidence(stored.length === live.length);
+  for (let i = 0; i < live.length; i++) {
+    requireSharedEvidence(stored[i].mode_id === live[i].mode_id && stored[i].account_id === live[i].account_id &&
+      stored[i].owner_type === live[i].owner_type);
+  }
+}
+
 export type VerifiedSharedHistory = Awaited<ReturnType<typeof loadVerifiedSharedHistory>>;

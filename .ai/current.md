@@ -1,5 +1,9 @@
 # Current task
 
+## C3f2 Bank lifecycle storage foundation (2026-12-09 IST)
+
+Owner continued stage 3 in Draft PR #31. Exact baseline `4a05e6bbe917e2c70370ccc272c7cd0cebd98bf2` mobile CI PASS. Isolated additive V4 migration and immutable lifecycle receipt/mode identity registry with sequence/revision/key/slot guards, preflight of exact verified V3, pristine-only V4 checks and rollback. No changes to existing V1-V3 migration bytes or live native opener; original Bank creation metadata still must match. Eleven new data test cases; full exact-head CI pending. Local minimal SQLite DDL fixture PASS (not locked CI). Next C3f3 canonical command and lifecycle evidence replay plus atomic repository; C3e device acceptance, security, independent review and Project #3 PENDING_SYNC remain open. No new branch/PR, workflow/protection, dependencies, main, merge or bypass. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f2-isolated-v4-migration-and-evidence-shape-2026-12-09-ist).
+
 ## C3f1 Bank lifecycle foundation (2026-12-09 IST)
 
 Owner requested roadmap stage 3 before security remediation on existing Draft PR #31. Isolated pure metadata command and planner candidate with explicit revision and operation identity, exact-zero archive gate, ordered mode Add/Edit/Delete and cap/name/identity checks. Original Bank evidence and V3 storage unchanged; no runtime or UI activation. Nine new deterministic domain cases; full exact-head CI pending. C3e physical-device baseline still required before live mutation; additive migration and durable lifecycle evidence must be separately reviewed before storage integration. Prior security/required integrity blockers remain. Project #3 PENDING_SYNC; no new branch/PR, main, PR #26/#33, Metro, workflow/protection change, merge or bypass. See [C3f1 brief](tasks/2026-12-09-bank-lifecycle.md).
