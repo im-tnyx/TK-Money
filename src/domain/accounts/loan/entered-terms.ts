@@ -1,4 +1,4 @@
-import { normalizeNewAccountName, requireAccountFields } from '../account-validation';
+import { normalizeAccountName, normalizeNewAccountName, requireAccountFields } from '../account-validation';
 import { isAccountAmountDraft } from '../../money/amount-policy';
 import { isPostingCurrency, type PostingCurrency } from '../../money/currency';
 import type { Money } from '../../money/money';
@@ -20,12 +20,12 @@ export type LoanEnteredTerms = Readonly<{
   firstEmiDate: string;
 }>;
 
-function money(currency: PostingCurrency, input: unknown): Money {
-  if (!isAccountAmountDraft(currency, input)) throw new RangeError('Invalid Loan amount input');
+function money(currency: PostingCurrency, input: unknown, newAdmission: boolean): Money {
+  if (newAdmission && !isAccountAmountDraft(currency, input)) throw new RangeError('Invalid Loan amount input');
   return parseMoney(currency, input);
 }
-function optionalMoney(currency: PostingCurrency, input: unknown): Money | null {
-  return input === '' ? null : money(currency, input);
+function optionalMoney(currency: PostingCurrency, input: unknown, newAdmission: boolean): Money | null {
+  return input === '' ? null : money(currency, input, newAdmission);
 }
 function rateText(input: unknown): string | null {
   if (input === '') return null;
@@ -42,19 +42,30 @@ function rateText(input: unknown): string | null {
  * the existing nonnegative amount policy, not proof of a valid loan.
  * Missing EMI/fees/charges/rate remain null, independently of explicit zero.
  * No principal-to-debt inference, interest multiplication or event plan. */
-export function captureLoanEnteredTerms(input: unknown): LoanEnteredTerms {
+function capture(input: unknown, newAdmission: boolean): LoanEnteredTerms {
   const raw = requireAccountFields(input, ['name', 'currency', 'principal', 'emiAmount', 'fees', 'otherCharges', 'interestRate', 'startDate', 'firstEmiDate']);
   const currency = raw.currency;
   if (!isPostingCurrency(currency)) throw new TypeError('Unsupported Loan currency');
   const startDate = validateEffectiveDate(raw.startDate), firstEmiDate = validateEffectiveDate(raw.firstEmiDate);
   if (firstEmiDate < startDate) throw new RangeError('First EMI date precedes Loan start date');
   return Object.freeze({
-    name: normalizeNewAccountName(raw.name), currency,
-    principal: money(currency, raw.principal),
-    emiAmount: optionalMoney(currency, raw.emiAmount),
-    fees: optionalMoney(currency, raw.fees),
-    otherCharges: optionalMoney(currency, raw.otherCharges),
+    name: newAdmission ? normalizeNewAccountName(raw.name) : normalizeAccountName(raw.name), currency,
+    principal: money(currency, raw.principal, newAdmission),
+    emiAmount: optionalMoney(currency, raw.emiAmount, newAdmission),
+    fees: optionalMoney(currency, raw.fees, newAdmission),
+    otherCharges: optionalMoney(currency, raw.otherCharges, newAdmission),
     interestRateText: rateText(raw.interestRate),
     startDate, firstEmiDate,
   });
+}
+
+export function captureLoanEnteredTerms(input: unknown): LoanEnteredTerms {
+  return capture(input, true);
+}
+
+/** Retained structural decoding only, never new form/Save admission.
+ * The versioned codec separately constrains its historical currency/precision
+ * and calculation model; current UI name and amount caps must not alter replay. */
+export function captureRetainedLoanEnteredTerms(input: unknown): LoanEnteredTerms {
+  return capture(input, false);
 }

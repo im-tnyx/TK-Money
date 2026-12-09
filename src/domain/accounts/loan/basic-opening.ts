@@ -1,6 +1,6 @@
 import { requireAccountFields } from '../account-validation';
 import { createMoney, type Money } from '../../money/money';
-import { captureLoanEnteredTerms, type LoanEnteredTerms } from './entered-terms';
+import { captureLoanEnteredTerms, captureRetainedLoanEnteredTerms, type LoanEnteredTerms } from './entered-terms';
 import { projectBasicLoanStatement, type BasicLoanStatementResult } from './basic-loan-statement';
 
 /** Candidate attestation only, not a durable receipt or migration version.
@@ -39,9 +39,9 @@ export type BasicLoanOpeningCandidate = Readonly<{
  * The future controller must bind the actual confirmation action to the
  * current editor origin and freshly observed local effective date.
  */
-export function prepareBasicLoanOpening(input: unknown): Unavailable | BasicLoanOpeningPreview {
+function prepare(input: unknown, captureTerms: (input: unknown) => LoanEnteredTerms): Unavailable | BasicLoanOpeningPreview {
   const raw = requireAccountFields(input, ['model', 'terms', 'asOf']);
-  const terms = captureLoanEnteredTerms(raw.terms);
+  const terms = captureTerms(raw.terms);
   const statement = projectBasicLoanStatement({
     scheduleInput: { model: raw.model, principal: terms.principal, emiAmount: terms.emiAmount,
       annualRateText: terms.interestRateText, startDate: terms.startDate, firstEmiDate: terms.firstEmiDate },
@@ -60,6 +60,10 @@ export function prepareBasicLoanOpening(input: unknown): Unavailable | BasicLoan
   return Object.freeze({ status: 'confirmation-required', terms, statement, confirmationKey });
 }
 
+export function prepareBasicLoanOpening(input: unknown): Unavailable | BasicLoanOpeningPreview {
+  return prepare(input, captureLoanEnteredTerms);
+}
+
 /** Non-posting opening candidate. Recompute from the same original terms
  * instead of trusting client-provided amounts or a previous projection.
  * A null confirmation is only a preview. An exact affirmative assertion
@@ -67,9 +71,9 @@ export function prepareBasicLoanOpening(input: unknown): Unavailable | BasicLoan
  * All actual write, fresh-clock, editor-origin and recovery gates remain
  * the responsibility of the later approved application/storage contract.
  */
-export function confirmBasicLoanOpening(input: unknown, confirmation: unknown):
+function confirm(input: unknown, confirmation: unknown, captureTerms: (input: unknown) => LoanEnteredTerms):
     Unavailable | BasicLoanOpeningPreview | BasicLoanOpeningCandidate | Readonly<{ status: 'confirmation-mismatch' }> {
-  const preview = prepareBasicLoanOpening(input);
+  const preview = prepare(input, captureTerms);
   if (preview.status === 'unavailable' || confirmation === null) return preview;
   const raw = requireAccountFields(confirmation, ['attestation', 'confirmationKey']);
   if (raw.attestation !== BASIC_LOAN_OPENING_ATTESTATION ||
@@ -79,4 +83,14 @@ export function confirmBasicLoanOpening(input: unknown, confirmation: unknown):
   return Object.freeze({ status: 'confirmed-candidate', basis: 'user-attested-basic-schedule',
     terms, statement, effectiveDate: statement.asOf, attestation: BASIC_LOAN_OPENING_ATTESTATION,
     confirmationKey, openingAmount, requiresOpeningEvent: openingAmount.minorUnits !== 0 });
+}
+
+export function confirmBasicLoanOpening(input: unknown, confirmation: unknown) {
+  return confirm(input, confirmation, captureLoanEnteredTerms);
+}
+
+/** Exact retained structural reconstruction. Never use this to admit a
+ * new editor or operation; the versioned storage owner must verify evidence. */
+export function confirmRetainedBasicLoanOpening(input: unknown, confirmation: unknown) {
+  return confirm(input, confirmation, captureRetainedLoanEnteredTerms);
 }
