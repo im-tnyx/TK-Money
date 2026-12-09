@@ -5,6 +5,8 @@ import { validateOperationKey } from '../../domain/ledger/operation-key';
 import type { ReadSession } from '../sqlite/database';
 import { loadBasicHistory } from './basic-history';
 import { verifyCashReceipt, type AccountCreateReceipt } from './cash-storage-evidence';
+import { replayBankLifecycle, type BankLifecycleOperationRow, type BankLifecycleReceipt } from './bank-lifecycle-replay';
+import type { BankLifecycleSnapshot } from '../../domain/accounts/bank/lifecycle-command';
 
 type BankEvidenceRow = { operation_key: string; command_json: string };
 type ModeRow = { mode_id: string; account_id: string; owner_type: string; kind: string; nickname: string; position: number };
@@ -13,10 +15,10 @@ export function requireSharedEvidence(condition: unknown): asserts condition {
   if (!condition) throw new Error('Shared account evidence inconsistent');
 }
 
-/** C3c accepts only Cash and Bank, with one receipt per account and complete
- * original Bank evidence. Bank lifecycle is not yet admitted; current Bank
- * metadata must equal its original snapshot until that separate contract exists. */
-async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4) {
+/** V3 and pristine V4 require exact creation metadata. The isolated replay path
+ * additionally verifies every lifecycle receipt before accepting changed metadata. */
+async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4, replayLifecycle = false) {
+  requireSharedEvidence(!replayLifecycle || version === 4);
   requireSharedEvidence((await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version === version);
   requireSharedEvidence((await session.first<{ foreign_keys: number }>('PRAGMA foreign_keys', []))?.foreign_keys === 1);
   requireSharedEvidence(await session.first('PRAGMA foreign_key_check', []) === null);
@@ -35,6 +37,12 @@ async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4)
   const seenKeys = new Set<string>();
   const seenModes = new Set<string>();
   const eventKeys = new Set(history.events.map(event => event.header.operationKey));
+  const reservedKeys = new Set([...eventKeys, ...receipts.map(row => row.operation_key)]);
+  const operationRows = replayLifecycle ? await session.all<BankLifecycleOperationRow>(
+    'SELECT operation_key,account_id,owner_type,sequence,payload_version,command_kind,command_json,expected_revision,result_revision,outcome FROM bank_lifecycle_operations ORDER BY account_id,sequence', []) : [];
+  const lifecycleReceipts = new Map<string, BankLifecycleReceipt>();
+  const lifecycleSnapshots = new Map<string, BankLifecycleSnapshot>();
+  const modeOwners = new Map<string, string>();
   for (const row of receipts) {
     const account = accounts.get(validateAccountId(row.result_account_id));
     const key = validateOperationKey(row.operation_key);
@@ -52,15 +60,7 @@ async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4)
     const snapshot = verifyBankCreateEvidence(row.payload_version, row.canonical_payload, originals.get(key));
     const { command, plan } = snapshot;
     requireSharedEvidence(command.accountId === account.id && command.operationKey === key &&
-      command.currency === account.currency && command.name === account.name && account.status === 'active');
-    const ownedModes = modes.filter(mode => mode.account_id === account.id);
-    requireSharedEvidence(ownedModes.length === command.paymentModes.length);
-    command.paymentModes.forEach((mode, position) => {
-      const stored = ownedModes[position];
-      requireSharedEvidence(stored.mode_id === mode.id && stored.owner_type === 'bank' && stored.position === position &&
-        stored.kind === mode.kind && stored.nickname === mode.name && !seenModes.has(mode.id));
-      seenModes.add(mode.id);
-    });
+      command.currency === account.currency);
     const openings = history.events.filter(event => event.header.kind === 'opening' && event.entries[0].accountId === account.id);
     if (command.opening === null) requireSharedEvidence(openings.length === 0);
     else {
@@ -70,10 +70,41 @@ async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4)
         event.header.effectiveDate === command.effectiveDate && event.header.recordedAt === opening.recordedAt &&
         entry.id === opening.entryId && entry.money.currency === command.currency && entry.money.minorUnits === plan.amount.minorUnits);
     }
+    let expectedAccount = plan.account;
+    let expectedModes = command.paymentModes;
+    if (replayLifecycle) {
+      // No later Bank postings are admitted by this isolated C3f3 contract.
+      requireSharedEvidence(history.events.every(event => event.header.kind === 'opening' ||
+        event.entries.every(entry => entry.accountId !== account.id)));
+      const balance = projection.accounts.find(item => item.accountId === account.id)?.balance;
+      requireSharedEvidence(balance);
+      const reconstructed = replayBankLifecycle(snapshot, balance, operationRows.filter(item => item.account_id === account.id),
+        reservedKeys, modeOwners, lifecycleReceipts);
+      lifecycleSnapshots.set(account.id, reconstructed);
+      expectedAccount = reconstructed.account;
+      expectedModes = reconstructed.paymentModes;
+    }
+    requireSharedEvidence(account.name === expectedAccount.name && account.status === expectedAccount.status);
+    const ownedModes = modes.filter(mode => mode.account_id === account.id);
+    requireSharedEvidence(ownedModes.length === expectedModes.length);
+    expectedModes.forEach((mode, position) => {
+      const stored = ownedModes[position];
+      requireSharedEvidence(stored.mode_id === mode.id && stored.owner_type === 'bank' && stored.position === position &&
+        stored.kind === mode.kind && stored.nickname === mode.name && !seenModes.has(mode.id));
+      seenModes.add(mode.id);
+    });
     bankSnapshots.set(account.id, snapshot);
   }
   requireSharedEvidence(seenAccounts.size === accounts.size && bankSnapshots.size === evidence.length && seenModes.size === modes.length);
-  return { history, projection, receipts, bankSnapshots, modeIds: seenModes };
+  if (replayLifecycle) {
+    requireSharedEvidence(lifecycleReceipts.size === operationRows.length);
+    const identities = await session.all<{ mode_id: string; account_id: string; owner_type: string }>(
+      'SELECT mode_id,account_id,owner_type FROM bank_mode_identities', []);
+    requireSharedEvidence(identities.length === modeOwners.size && identities.every(row =>
+      row.owner_type === 'bank' && modeOwners.get(row.mode_id) === row.account_id));
+  }
+  return { history, projection, receipts, bankSnapshots, modeIds: seenModes,
+    lifecycleSnapshots, lifecycleReceipts, reservedKeys, modeOwners };
 }
 /** Existing shared runtime still admits V3 only. */
 export function loadVerifiedSharedHistory(session: ReadSession) {
@@ -95,6 +126,12 @@ export async function verifyPristineBankLifecycleHistory(session: ReadSession): 
     requireSharedEvidence(stored[i].mode_id === live[i].mode_id && stored[i].account_id === live[i].account_id &&
       stored[i].owner_type === live[i].owner_type);
   }
+}
+
+/** Isolated repository only: no pending create slot and no live V4 creation owner yet. */
+export async function loadVerifiedBankLifecycleHistory(session: ReadSession) {
+  requireSharedEvidence(await session.first('SELECT 1 FROM pending_account_create LIMIT 1', []) === null);
+  return loadVerifiedCreationHistory(session, 4, true);
 }
 
 export type VerifiedSharedHistory = Awaited<ReturnType<typeof loadVerifiedSharedHistory>>;

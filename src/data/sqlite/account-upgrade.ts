@@ -4,7 +4,7 @@ import { inspectSharedAccountJournalInSession } from '../accounts/shared-account
 import { CASH_JOURNAL_MIGRATIONS } from './cash-journal-migrations';
 import { ACCOUNT_JOURNAL_MIGRATIONS } from './account-journal-migrations';
 import { BANK_LIFECYCLE_MIGRATIONS } from './bank-lifecycle-migrations';
-import { verifyPristineBankLifecycleHistory } from '../accounts/shared-storage-evidence';
+import { loadVerifiedBankLifecycleHistory, verifyPristineBankLifecycleHistory } from '../accounts/shared-storage-evidence';
 import { createSqliteDatabase, SqliteFoundationError, type ReadSession, type SqliteDriver } from './database';
 
 type SchemaRow = { name: string; type: string; sql: string };
@@ -106,20 +106,29 @@ export function createGuardedLegacyRecoveryDatabase(open: () => Promise<SqliteDr
  * V3 owner are untouched. An occupied or invalid V3 slot never migrates.
  * Until lifecycle replay is implemented, only pristine V4 is accepted. */
 export function createGuardedBankLifecycleFixtureDatabase(open: () => Promise<SqliteDriver>) {
-  async function verifyPristine(session: ReadSession, version: number): Promise<void> {
+  return createGuardedV4Fixture(open, verifyPristineBankLifecycleHistory);
+}
+
+/** C3f3 isolated repository owner. Replays receipts; no native binding or V4 create admission. */
+export function createGuardedBankLifecycleRepositoryDatabase(open: () => Promise<SqliteDriver>) {
+  return createGuardedV4Fixture(open, loadVerifiedBankLifecycleHistory);
+}
+
+function createGuardedV4Fixture(open: () => Promise<SqliteDriver>, verify: (session: ReadSession) => Promise<unknown>) {
+  async function verifyV4(session: ReadSession, version: number): Promise<void> {
     requireConsistent(version === 4);
     await verifySchema(session, 4);
-    await verifyPristineBankLifecycleHistory(session);
+    await verify(session);
   }
   return createSqliteDatabase(open, BANK_LIFECYCLE_MIGRATIONS, {
     async beforeMigrations(session, version) {
       if (version === 0) return;
-      if (version === 4) { await verifyPristine(session, version); return; }
+      if (version === 4) { await verifyV4(session, version); return; }
       requireConsistent(version === 3);
       await verifySchema(session, 3);
       const pending = await inspectSharedAccountJournalInSession(session);
       if (pending.status !== 'empty') throw new SqliteFoundationError('migration-pending');
     },
-    afterMigrations: verifyPristine,
+    afterMigrations: verifyV4,
   });
 }

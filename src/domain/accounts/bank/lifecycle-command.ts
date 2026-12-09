@@ -1,9 +1,11 @@
 import { validateAccount, type Account } from '../account';
-import { proposeAccountArchive, renameAccount } from '../account-lifecycle';
 import { normalizeAccountName, normalizeNewAccountName, requireAccountFields, validateAccountId } from '../account-validation';
 import { validateOperationKey } from '../../ledger/operation-key';
 import { validateMoney, type Money } from '../../money/money';
-import { BANK_MODE_TYPES, prepareBankPaymentModes, type BankModeKind, type BankPaymentMode } from './payment-modes';
+import { prepareBankPaymentModes, type BankModeKind, type BankPaymentMode } from './payment-modes';
+
+// Persisted lifecycle v1 rules. Future policy changes require a new receipt codec.
+export const BANK_LIFECYCLE_V1_MODE_LIMITS = Object.freeze({ debitCard: 3, upi: 3, cheque: 1, internetBanking: 1 } as const);
 
 type Intent = Readonly<{ accountId: string; operationKey: string; expectedRevision: number }>;
 export type BankLifecycleCommand = Intent & (
@@ -50,7 +52,7 @@ export function prepareBankLifecycle(input: unknown): BankLifecycleCommand {
 }
 
 function withinModeLimits(modes: readonly BankPaymentMode[]): boolean {
-  return BANK_MODE_TYPES.every(({ kind, limit }) => modes.filter(mode => mode.kind === kind).length <= limit);
+  return Object.entries(BANK_LIFECYCLE_V1_MODE_LIMITS).every(([kind, limit]) => modes.filter(mode => mode.kind === kind).length <= limit);
 }
 
 /** Retained metadata is not new-write input. Do not apply the current nickname length cap to existing records. */
@@ -59,13 +61,12 @@ function retainedModes(value: unknown): readonly BankPaymentMode[] {
   const ids = new Set<string>();
   const modes = Array.from(value, item => {
     const raw = requireAccountFields(item, ['id', 'name', 'kind']);
-    const choice = BANK_MODE_TYPES.find(mode => mode.kind === raw.kind);
-    if (!choice) throw new TypeError('Unsupported retained Bank mode');
+    if (typeof raw.kind !== 'string' || !Object.hasOwn(BANK_LIFECYCLE_V1_MODE_LIMITS, raw.kind)) throw new TypeError('Unsupported retained Bank mode');
     const id = validateAccountId(raw.id);
     const name = normalizeAccountName(raw.name);
     if (ids.has(id) || name !== raw.name) throw new Error('Invalid retained Bank mode');
     ids.add(id);
-    return Object.freeze({ id, name, kind: choice.kind as BankModeKind });
+    return Object.freeze({ id, name, kind: raw.kind as BankModeKind });
   });
   if (!withinModeLimits(modes)) throw new Error('Invalid retained Bank mode capacity');
   return Object.freeze(modes);
@@ -83,7 +84,12 @@ function readSnapshot(value: unknown): BankLifecycleSnapshot {
 /** Pure candidate; caller must obtain verified current state and ledger balance in the same serialized write.
  * No persistence, ledger change, identity generation, durable replay or UI activation. */
 export function planBankLifecycle(current: unknown, input: unknown): BankLifecyclePlan {
-  const command = prepareBankLifecycle(input);
+  return applyBankLifecycleV1(current, prepareBankLifecycle(input));
+}
+
+/** Internal deterministic transition for a command already validated by new admission or the v1 codec.
+ * It is not a public write or recovery boundary. */
+export function applyBankLifecycleV1(current: unknown, command: BankLifecycleCommand): BankLifecyclePlan {
   const snapshot = readSnapshot(current);
   if (snapshot.account.id !== command.accountId || snapshot.revision !== command.expectedRevision) return Object.freeze({ status: 'stale' });
   if (snapshot.account.status !== 'active') return Object.freeze({ status: 'archived' });
@@ -96,11 +102,11 @@ export function planBankLifecycle(current: unknown, input: unknown): BankLifecyc
   }
   if (command.kind === 'bank.rename') {
     if (snapshot.account.name === command.name) return unchanged();
-    return updated(renameAccount(snapshot.account, command.name), snapshot.paymentModes);
+    return updated(validateAccount({ ...snapshot.account, name: command.name }), snapshot.paymentModes);
   }
   if (command.kind === 'bank.archive') {
     if (snapshot.balance.minorUnits !== 0) return Object.freeze({ status: 'nonzero-balance' });
-    return updated(proposeAccountArchive(snapshot.account, { accountId: snapshot.account.id, balance: snapshot.balance }), snapshot.paymentModes);
+    return updated(validateAccount({ ...snapshot.account, status: 'archived' }), snapshot.paymentModes);
   }
   const modes = snapshot.paymentModes;
   if (command.kind === 'bank.mode.add') {

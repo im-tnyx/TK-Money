@@ -1,5 +1,9 @@
 # Current task
 
+## C3f3 Bank lifecycle repository (2026-12-09 IST)
+
+Owner continued stage 3 in Draft PR #31. C3f2 null-prototype assertion corrected at `9645257860d7977bc31c118c879c4645bdb339ac`; TypeScript and four suites PASS, bundles pending at inspection. Isolated versioned lifecycle codec, exact ordered receipt replay and atomic repository with explicit uncertain-commit inspection. Opening-only Bank history and empty shared create slot required; no V4 creation/native/UI activation. Three codec and thirteen repository tests, full exact-head CI pending. Next C3f4 shared V4 creation/recovery and existing runtime/owner integration, before native acceptance and UI writes. C3e device baseline, security, integrity, independent review and Project #3 PENDING_SYNC remain open. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f3-isolated-canonical-replay-and-atomic-bank-lifecycle-repository-2026-12-09-ist).
+
 ## C3f2 Bank lifecycle storage foundation (2026-12-09 IST)
 
 Owner continued stage 3 in Draft PR #31. Exact baseline `4a05e6bbe917e2c70370ccc272c7cd0cebd98bf2` mobile CI PASS. Isolated additive V4 migration and immutable lifecycle receipt/mode identity registry with sequence/revision/key/slot guards, preflight of exact verified V3, pristine-only V4 checks and rollback. No changes to existing V1-V3 migration bytes or live native opener; original Bank creation metadata still must match. Eleven new data test cases; full exact-head CI pending. Local minimal SQLite DDL fixture PASS (not locked CI). Next C3f3 canonical command and lifecycle evidence replay plus atomic repository; C3e device acceptance, security, independent review and Project #3 PENDING_SYNC remain open. No new branch/PR, workflow/protection, dependencies, main, merge or bypass. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f2-isolated-v4-migration-and-evidence-shape-2026-12-09-ist).
