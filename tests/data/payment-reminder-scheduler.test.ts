@@ -199,7 +199,7 @@ test('changed due-day preference and revision are re-read between effects, never
   };
   const result = await scheduler.reconcile('card-a');
   assert.equal(result.status, 'reconciled');
-  if (result.status !== 'retry-required') assert.equal(result.preferenceRevision, 2);
+  assert.equal(result.preferenceRevision, 2);
   assert.equal(state.pending.length, 1);
   assert.deepEqual(state.calls, ['schedule:' + desired()[0].occurrenceKey, 'cancel:new-1',
     'schedule:["payment-reminder-v1","card-a","2027-01-15",0,540]']);
@@ -220,8 +220,8 @@ test('one serialized owner respects device-wide allocated budget across concurre
   const [a, b] = await Promise.all([scheduler.reconcile('card-a'), scheduler.reconcile('card-b')]);
   assert.equal(a.status, 'incomplete');
   assert.equal(b.status, 'incomplete');
-  if (a.status !== 'retry-required') assert.equal(a.deferred, 1);
-  if (b.status !== 'retry-required') assert.equal(b.deferred, 2);
+  assert.equal(a.deferred, 1);
+  assert.equal(b.deferred, 2);
   assert.equal(state.pending.length, 2);
   assert.equal(state.calls.length, 1);
   assert.ok(state.pending.some(row => row.notificationId === 'unrelated'));
