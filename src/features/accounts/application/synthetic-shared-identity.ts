@@ -1,7 +1,7 @@
 import { requireAccountFields } from '../../../domain/accounts/account-validation';
 import { captureNewBankLifecycle } from '../../../domain/accounts/bank/lifecycle-codec';
 import type { BankLifecycleCommand } from '../../../domain/accounts/bank/lifecycle-command';
-import type { BankMetadataIntent } from './bank-lifecycle-journal';
+import type { BankMetadataIntent, BankPaymentModeIntent } from './bank-lifecycle-journal';
 import { captureNewBankCreate } from '../../../domain/accounts/bank/create-codec';
 import { prepareCashCreate } from '../../../domain/accounts/cash/create-command';
 import { validateEffectiveDate, validateRecordedAt } from '../../../domain/ledger/financial-date';
@@ -15,6 +15,11 @@ import type { SharedCreateCommand } from './shared-account-repository';
 export function createSyntheticSharedIdentityFactory(clock: () => Date = () => new Date()) {
   let sequence = 0;
   let lifecycleSequence = 0;
+  function allocateLifecycleKey(value: { accountId: string; expectedRevision: number }): string {
+    const millis = clock().getTime();
+    if (!Number.isSafeInteger(millis) || !Number.isSafeInteger(lifecycleSequence + 1)) throw new Error('Synthetic identity unavailable');
+    return 'lifecycle:synthetic-c3f5:' + JSON.stringify([value.accountId, value.expectedRevision, millis, ++lifecycleSequence]);
+  }
   return Object.freeze({
     /** Synthetic-only allocation after confirmation. The journal checks durable
      * collisions; never generate a replacement identity on uncertainty. */
@@ -22,10 +27,17 @@ export function createSyntheticSharedIdentityFactory(clock: () => Date = () => n
       if (value.kind !== 'bank.rename' && value.kind !== 'bank.archive') throw new TypeError('Unsupported metadata intent');
       requireAccountFields(value, value.kind === 'bank.rename'
         ? ['accountId', 'expectedRevision', 'kind', 'name'] : ['accountId', 'expectedRevision', 'kind']);
-      const millis = clock().getTime();
-      if (!Number.isSafeInteger(millis) || !Number.isSafeInteger(lifecycleSequence + 1)) throw new Error('Synthetic identity unavailable');
-      const operationKey = 'lifecycle:synthetic-c3f5:' + JSON.stringify([value.accountId, value.expectedRevision, millis, ++lifecycleSequence]);
+      const operationKey = allocateLifecycleKey(value);
       return captureNewBankLifecycle({ ...value, operationKey }).command;
+    },
+    prepareBankPaymentMode(value: BankPaymentModeIntent): BankLifecycleCommand {
+      if (value.kind !== 'bank.mode.add' && value.kind !== 'bank.mode.edit' && value.kind !== 'bank.mode.delete') throw new TypeError('Unsupported mode intent');
+      requireAccountFields(value, ['accountId', 'expectedRevision', 'kind', value.kind === 'bank.mode.delete' ? 'modeId' : 'mode']);
+      if (value.kind !== 'bank.mode.delete') requireAccountFields(value.mode, value.kind === 'bank.mode.add' ? ['name', 'kind'] : ['id', 'name', 'kind']);
+      const operationKey = allocateLifecycleKey(value);
+      return captureNewBankLifecycle(value.kind === 'bank.mode.add'
+        ? { ...value, operationKey, mode: { ...value.mode, id: 'mode:' + operationKey } }
+        : { ...value, operationKey }).command;
     },
     prepare(value: SharedFormValue): SharedCreateCommand {
       const now = clock();

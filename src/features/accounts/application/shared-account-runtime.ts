@@ -7,8 +7,8 @@ import type { CashListSnapshot } from '../groups/cash/cash-list-controller';
 import type { CashLifecycleCommand } from '../../../domain/accounts/cash/lifecycle-command';
 
 import { captureNewBankLifecycle } from '../../../domain/accounts/bank/lifecycle-codec';
-import type { BankLifecycleCommand } from '../../../domain/accounts/bank/lifecycle-command';
-import type { BankLifecycleBlockedReason, BankLifecycleJournal, BankLifecycleJournalState, BankMetadataIntent } from './bank-lifecycle-journal';
+import { planBankLifecycle, type BankLifecycleCommand } from '../../../domain/accounts/bank/lifecycle-command';
+import type { BankLifecycleBlockedReason, BankLifecycleJournal, BankLifecycleJournalState, BankMetadataIntent, BankPaymentModeIntent } from './bank-lifecycle-journal';
 
 type BankRecovery = Exclude<BankLifecycleJournalState, { status: 'empty' }> | Readonly<{ status: 'unknown' }>;
 type BankManagement = Readonly<{ status: 'idle' | 'pending' }> | Readonly<{ status: 'settled'; outcome: 'updated' | 'unchanged' | 'replayed' | 'uncertain' | BankLifecycleBlockedReason }>;
@@ -302,6 +302,19 @@ export function createSharedAccountRuntime(repository: SharedAccountRepository, 
         if (!before || before.account.type !== 'bank' || before.account.status !== 'active' || before.bankRevision !== intent.expectedRevision) return false;
         if (intent.kind === 'bank.archive' && before.balance.minorUnits !== 0) return false;
         command = identities.prepareBankMetadata(intent);
+      } catch { return false; }
+      return manageBank(command, displayedRevision);
+    },
+    async manageBankPaymentMode(intent: BankPaymentModeIntent, displayedRevision: number): Promise<boolean> {
+      if (!bankJournal || snapshot.status !== 'ready' || snapshot.busy || snapshot.recovery || snapshot.bankRecovery || editor || displayedRevision !== snapshot.revision) return false;
+      let command: BankLifecycleCommand;
+      try {
+        if (intent.kind !== 'bank.mode.add' && intent.kind !== 'bank.mode.edit' && intent.kind !== 'bank.mode.delete') return false;
+        const before = snapshot.rows?.find(row => row.account.id === intent.accountId);
+        if (!before || before.account.type !== 'bank' || before.account.status !== 'active' || before.bankRevision !== intent.expectedRevision) return false;
+        command = identities.prepareBankPaymentMode(intent);
+        const plan = planBankLifecycle({ account: before.account, balance: before.balance, revision: before.bankRevision, paymentModes: before.paymentModes }, command);
+        if (plan.status !== 'updated' && plan.status !== 'unchanged') return false;
       } catch { return false; }
       return manageBank(command, displayedRevision);
     },

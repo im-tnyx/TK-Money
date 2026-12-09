@@ -422,3 +422,58 @@ test('new shared runtime observes retained committed lifecycle without automatic
     assert.equal(reopened.getSnapshot().status, 'ready');
   } finally { await db.close(); }
 });
+
+
+test('saved V5 mode actions use owner-generated Add identity, exact Edit/Delete identity and one shared admission gate', async () => {
+  const { db, runtime, lifecycle } = v5Fixture();
+  try {
+    const command = await v5Bank(runtime);
+    const initial = runtime.getSnapshot();
+    const original = initial.rows![0];
+    const add = { kind: 'bank.mode.add' as const, accountId: command.accountId, expectedRevision: 0,
+      mode: { name: 'Extra Card', kind: 'debitCard' as const } };
+    const writing = runtime.manageBankPaymentMode(add, initial.revision);
+    assert.equal(await runtime.manageBankPaymentMode(add, initial.revision), false);
+    assert.equal(await writing, true);
+    const added = runtime.getSnapshot();
+    const row = added.rows![0];
+    assert.equal(row.bankRevision, 1);
+    assert.deepEqual(row.paymentModes.slice(0, -1), original.paymentModes);
+    const newMode = row.paymentModes.at(-1)!;
+    assert.equal(newMode.name, 'Extra Card');
+    assert.ok(newMode.id.startsWith('mode:lifecycle:synthetic-c3f5:'));
+    assert.equal(await runtime.manageBankPaymentMode(add, initial.revision), false);
+    assert.equal(await runtime.manageBankPaymentMode({ kind: 'bank.mode.edit', accountId: command.accountId,
+      expectedRevision: 1, mode: { id: newMode.id, name: 'Changed', kind: 'upi' } }, added.revision), true);
+    const edited = runtime.getSnapshot();
+    assert.deepEqual(edited.rows![0].paymentModes.at(-1), { id: newMode.id, name: 'Changed', kind: 'upi' });
+    assert.equal(await runtime.manageBankPaymentMode({ kind: 'bank.mode.delete', accountId: command.accountId,
+      expectedRevision: 2, modeId: newMode.id }, edited.revision), true);
+    const deleted = runtime.getSnapshot().rows![0];
+    assert.equal(deleted.bankRevision, 3);
+    assert.deepEqual(deleted.paymentModes, original.paymentModes);
+    assert.deepEqual(deleted.balance, original.balance);
+    assert.deepEqual(deleted.account, original.account);
+    assert.deepEqual(await lifecycle.inspect(), { status: 'empty' });
+    assert.equal((await db.read(s => s.first<{ n: number }>('SELECT count(*) AS n FROM bank_lifecycle_operations', [])))?.n, 3);
+    assert.equal((await db.read(s => s.first<{ n: number }>('SELECT count(*) AS n FROM bank_mode_identities', [])))?.n, 3);
+  } finally { await db.close(); }
+});
+
+test('saved mode runtime refuses V3 and stale/missing/full/foreign intent before opening recovery', async () => {
+  const legacy = fixture();
+  const v5 = v5Fixture();
+  try {
+    const command = await v5Bank(v5.runtime);
+    const current = v5.runtime.getSnapshot();
+    const base = { accountId: command.accountId, expectedRevision: 0 };
+    const deletion = { ...base, kind: 'bank.mode.delete' as const, modeId: 'missing' };
+    assert.equal(await legacy.runtime.manageBankPaymentMode(deletion, 0), false);
+    assert.equal(await v5.runtime.manageBankPaymentMode(deletion, current.revision), false);
+    const injected = { ...base, kind: 'bank.mode.add' as const, mode: { id: 'caller-id', name: 'Card', kind: 'debitCard' as const } };
+    assert.equal(await v5.runtime.manageBankPaymentMode(injected, current.revision), false);
+    assert.equal(await v5.runtime.manageBankPaymentMode({ ...base, kind: 'bank.mode.delete', modeId: current.rows![0].paymentModes[0].id }, current.revision - 1), false);
+    assert.deepEqual(await v5.lifecycle.inspect(), { status: 'empty' });
+    assert.equal(v5.runtime.getSnapshot(), current);
+  } finally { await legacy.db.close(); await v5.db.close(); }
+});
