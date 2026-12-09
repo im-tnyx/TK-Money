@@ -2,6 +2,7 @@ import { createAccount, type Account } from '../account';
 import { normalizeNewAccountName, requireAccountFields } from '../account-validation';
 import { accountAmountLimits, isAccountAmountDraft } from '../../money/amount-policy';
 import { createMoney, validateMoney, type Money } from '../../money/money';
+import { postingPrecision } from '../../money/currency';
 import { parseMoney } from '../../money/parser';
 import { validateEffectiveDate, validateRecordedAt } from '../../ledger/financial-date';
 import { validateOperationKey } from '../../ledger/operation-key';
@@ -52,18 +53,35 @@ function validateCardDay(value: unknown): number {
  * Explicit confirmation is required even for zero debt. Availability is an
  * observed fact, not the source of the ledger amount. */
 export function planCreditCardOpening(input: unknown): CreditCardOpeningPlan {
+  return planOpening(input, true);
+}
+
+/** Structural decoder for retained v3 commands only. Never use as new-write
+ * admission; the v3 normal-card constraints stay fixed while product caps
+ * and new-name limits may change. A decoded plan is not persisted evidence. */
+export function planRetainedCreditCardV3Opening(input: unknown): CreditCardOpeningPlan {
+  return planOpening(input, false);
+}
+
+function planOpening(input: unknown, newAdmission: boolean): CreditCardOpeningPlan {
   const raw = requireAccountFields(input, ['kind', 'accountId', 'name', 'currency', 'creditLimit',
     'availableLimit', 'billingDay', 'dueDay', 'confirmedOpeningDebt', 'effectiveDate', 'operationKey', 'opening']);
   if (raw.kind !== 'credit-card') throw new TypeError('Expected Credit Card command');
-  const account = createAccount({ id: raw.accountId, name: normalizeNewAccountName(raw.name),
+  const account = createAccount({ id: raw.accountId, name: newAdmission ? normalizeNewAccountName(raw.name) : raw.name,
     type: 'credit-card', currency: raw.currency });
-  const creditLimit = parseCardMagnitude(account.currency, raw.creditLimit);
+  // Shared posting currencies are immutable today. Fail closed if a later
+  // registry adds a currency or changes precision outside the v3 contract.
+  if (!['INR', 'USD', 'EUR', 'GBP'].includes(account.currency) || postingPrecision(account.currency) !== 2) {
+    throw new TypeError('Unsupported Credit Card v3 currency');
+  }
+  const parse = newAdmission ? parseCardMagnitude : parseMoney;
+  const creditLimit = parse(account.currency, raw.creditLimit);
   if (creditLimit.minorUnits === 0) throw new RangeError('Credit limit must be positive');
   const available = requireAccountFields(raw.availableLimit, ['amount', 'observedAt', 'source']);
   if (available.source !== 'manual-confirmed') throw new TypeError('Unsupported availability source');
-  const availability = parseCardMagnitude(account.currency, available.amount);
+  const availability = parse(account.currency, available.amount);
   if (availability.minorUnits > creditLimit.minorUnits) throw new RangeError('Unsupported available limit');
-  const debt = parseCardMagnitude(account.currency, raw.confirmedOpeningDebt);
+  const debt = parse(account.currency, raw.confirmedOpeningDebt);
   // This bounded new-command envelope excludes overlimit cards; it is not a
   // derivation of debt from limit/availability or a rule for historical facts.
   if (debt.minorUnits > creditLimit.minorUnits) throw new RangeError('Overlimit opening requires separate policy');
