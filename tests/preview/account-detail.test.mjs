@@ -55,12 +55,37 @@ test('detail renders one top balance card and a separate cardless Deposit, Withd
   assert.doesNotMatch(summary, /<Card\b|<\/Card>|paymentHeader|Total Balance/);
   assert.match(detail, /balanceCard: \{ padding: spacing.lg, gap: spacing.lg \}/);
   assert.match(detail, /balanceValue: \{ gap: spacing.sm \}/);
-  assert.match(summary, /<View style=\{\[styles.summary, styles.columns\]\}>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Deposit<\/Text>\s*<Text[^>]*>\{model\?\.deposit[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Withdraw<\/Text>\s*<Text[^>]*>\{model\?\.withdraw[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Total<\/Text>\s*<Text[^>]*>\{model\?\.balance[^}]*\}<\/Text>\s*<\/View>\s*<\/View>$/);
+  assert.match(summary, /<View style=\{\[styles.summary, styles.columns, \{ backgroundColor: colors.canvas \}\]\}>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Deposit<\/Text>\s*<Text[^>]*>\{model\?\.deposit[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Withdraw<\/Text>\s*<Text[^>]*>\{model\?\.withdraw[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Total<\/Text>\s*<Text[^>]*>\{model\?\.balance[^}]*\}<\/Text>\s*<\/View>\s*<\/View>$/);
   assert.match(detail, /columns: \{ flexDirection: 'row', gap: spacing.sm \}/);
   assert.match(detail, /summaryColumn: \{ flex: 1, minWidth: 0, gap: spacing.sm \}/);
   assert.match(detail, /const amount = \[typographyTokens.financialAmount, financialFontStyle\('600'\)/);
   assert.match(detail, /const balance = \[typographyTokens.financialAmount, financialFontStyle\('700'\)/);
   assert.doesNotMatch(summary, /numberOfLines=|ellipsizeMode=|adjustsFontSizeToFit=|styles.divider/);
+});
+
+test('account detail scrolls its balance card away and docks only the cardless totals below the fixed toolbar', () => {
+  const detail = read('src/features/accounts/account-detail-screen.tsx');
+  const scaffold = read('src/shared/ui/screen-scaffold.tsx');
+  const body = detail.slice(detail.indexOf('</BottomSheet>}>'), detail.indexOf('{model?.days.map'));
+  // Indices count direct scroll children, not Bank-only rows inside the Card.
+  assert.match(detail, /<ScreenScaffold profile="detail" toolbar=\{\{ title: model\?\.name \?\? 'Account', onBack \}\}\s*stickyHeaderIndices=\{\[1\]\}/);
+  assert.match(body, /^<\/BottomSheet>\}>\s*<Card border="outline">/);
+  assert.match(body, /<\/Card>\s*<View style=\{\[styles.summary, styles.columns, \{ backgroundColor: colors.canvas \}\]\}>/);
+  assert.equal((body.match(/<Card\b/g) ?? []).length, 1);
+  assert.match(body, /<\/View>\s*<Text accessibilityLiveRegion="polite" style=\{caption\}>\{message\}<\/Text>/);
+  assert.doesNotMatch(detail, /<ScrollView\b|<Animated\.ScrollView\b|onScroll=|useState\(|useEffect\(/);
+  assert.match(scaffold, /type DetailProfile = \{ profile: 'detail'; stickyHeaderIndices\?: ScrollViewProps\['stickyHeaderIndices'\] \}/);
+  assert.match(scaffold, /const detailSticky = props.profile === 'detail' && \(props.stickyHeaderIndices\?\.length \?\? 0\) > 0;/);
+  const branch = scaffold.split("props.profile === 'detail' ? (")[1].split(') : (')[0];
+  assert.match(branch, /<ScrollView style=\{\[styles.screen, detailSticky && \{ marginTop: topBar.height \+ insets.top, overflow: 'hidden' \}\]\}/);
+  assert.match(branch, /contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets=\{false\}/);
+  assert.match(branch, /stickyHeaderIndices=\{props.stickyHeaderIndices\} removeClippedSubviews=\{detailSticky \? false : undefined\}/);
+  assert.match(branch, /paddingTop: detailSticky \? settingsLayoutTokens.screenTopGap : topBar.height \+ insets.top \+ settingsLayoutTokens.screenTopGap/);
+  assert.match(branch, /paddingBottom: insets.bottom \+ settingsLayoutTokens.screenBottomGap/);
+  assert.match(branch, /\{children\}\s*<\/ScrollView>/);
+  assert.equal((branch.match(/<ScrollView\b/g) ?? []).length, 1);
+  assert.equal((scaffold.match(/stickyHeaderIndices=\{/g) ?? []).length, 1);
+  assert.match(scaffold, /topBar: \{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 \}/);
 });
 
 test('daily history has compact date, semantic directional amounts and recorded time', () => {

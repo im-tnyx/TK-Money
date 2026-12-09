@@ -255,7 +255,9 @@ test('Credit Card dates omit trailing chevrons, calculated values align right an
 test('compact bank Add and payment choices preserve access and single-row navigation', () => {
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const nav = read('src/shared/ui/bottom-navigation.tsx');
-  assert.match(bank, /accessibilityLabel="Add Payment Mode" variant="outline" size="xs" width=\{accountFormTokens\.paymentMode\.addButtonWidth\} disabled=\{!canAdd\} onPress=\{onAdd\}/);
+  assert.match(bank, /export function BankPaymentModeAddButton\(\{ canAdd, onAdd, label = 'Add' \}[\s\S]*?label\?: 'Add' \| 'Link'/);
+  assert.match(bank, /accessibilityLabel=\{label \+ ' Payment Mode'\} variant="outline" size="xs" width=\{accountFormTokens\.paymentMode\.addButtonWidth\} disabled=\{!canAdd\} onPress=\{onAdd\}/);
+  assert.match(bank, /<BankPaymentModeAddButton canAdd=\{canAdd\} onAdd=\{onAdd\} \/>/);
   assert.match(bank, /<View style=\{styles\.choices\}>/);
   assert.doesNotMatch(bank, /ScrollView/);
   assert.match(bank, /choices: \{ flexDirection: 'row', alignItems: 'stretch'/);

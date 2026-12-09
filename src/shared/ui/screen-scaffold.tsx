@@ -28,7 +28,7 @@ type EditorProfile = {
   reduceMotion: boolean;
 };
 type TabProfile = { profile: 'tab'; scroll?: { refresh?: { refreshing: boolean; onRefresh: () => void } } };
-type DetailProfile = { profile: 'detail' };
+type DetailProfile = { profile: 'detail'; stickyHeaderIndices?: ScrollViewProps['stickyHeaderIndices'] };
 export type ScreenScaffoldProps = PropsWithChildren<{
   toolbar: ComponentProps<typeof TopBar>;
   overlay?: ReactNode;
@@ -75,6 +75,9 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
   const { backdropRef, nativeTarget } = useFocusedBackdrop();
   const ScrollBackdrop = nativeTarget ? BlurTargetView : View;
   const glass = resolvedSurfaceStyle === 'glass';
+  // Native sticky headers dock at the viewport top. Opted-in detail content must
+  // start below the fixed toolbar, rather than scroll underneath its touch area.
+  const detailSticky = props.profile === 'detail' && (props.stickyHeaderIndices?.length ?? 0) > 0;
 
   const content = props.profile === 'editor' ? (
     <EditorViewport scrollEnabled={props.scrollEnabled} keyboardEnabled={props.keyboardEnabled} reduceMotion={props.reduceMotion}>
@@ -96,8 +99,11 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
       {children}
     </View>
   ) : props.profile === 'detail' ? (
-    <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
-      contentContainerStyle={[styles.detailContent, { paddingTop: topBar.height + insets.top + settingsLayoutTokens.screenTopGap,
+    <ScrollView style={[styles.screen, detailSticky && { marginTop: topBar.height + insets.top, overflow: 'hidden' }]}
+      contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
+      stickyHeaderIndices={props.stickyHeaderIndices} removeClippedSubviews={detailSticky ? false : undefined}
+      contentContainerStyle={[styles.detailContent, {
+        paddingTop: detailSticky ? settingsLayoutTokens.screenTopGap : topBar.height + insets.top + settingsLayoutTokens.screenTopGap,
         paddingBottom: insets.bottom + settingsLayoutTokens.screenBottomGap }]}>
       {children}
     </ScrollView>

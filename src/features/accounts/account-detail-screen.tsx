@@ -19,7 +19,9 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
   const heading = [typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }];
   const amount = [typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }];
   const balance = [typographyTokens.financialAmount, financialFontStyle('700'), { color: colors.textPrimary }];
+  // Balance Card and totals are always the first two direct scroll children.
   return <ScreenScaffold profile="detail" toolbar={{ title: model?.name ?? 'Account', onBack }}
+    stickyHeaderIndices={[1]}
     overlay={paymentModes !== null && <BottomSheet visible={paymentSheet !== null} contentMounted={paymentSheet !== null}
       title={deleteConfirmation ? 'Delete Payment Mode?' : modeEditor?.title ?? 'Linked Payment Modes'} backdropLabel="Close payment modes"
       dismissLabel={modeEditor || deleteConfirmation ? 'Cancel' : 'Done'} dismissAccessibilityLabel="Dismiss payment modes" dismissDisabled={isSubmitting}
@@ -51,7 +53,7 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
         </View>}
       </View>
     </Card>
-    <View style={[styles.summary, styles.columns]}>
+    <View style={[styles.summary, styles.columns, { backgroundColor: colors.canvas }]}>
       <View style={styles.summaryColumn}>
         <Text style={[caption, styles.center]}>Deposit</Text>
         <Text style={[amount, styles.center, { color: colors.transactionDeposit }]}>{model?.deposit ?? '\u2014'}</Text>
