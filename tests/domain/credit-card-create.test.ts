@@ -116,7 +116,8 @@ test('Availability observation requires explicit source and canonical UTC timest
 });
 
 test('Opening plan is detached and deeply immutable', () => {
-  const input = { ...card, opening: { ...opening }, availableLimit: { ...card.availableLimit } };
+  const mutableOpening: Record<keyof typeof opening, string> = { ...opening };
+  const input = { ...card, opening: mutableOpening, availableLimit: { ...card.availableLimit } };
   const result = planCreditCardOpening(input);
   input.opening.entryId = 'changed';
   input.availableLimit.amount = '0';
