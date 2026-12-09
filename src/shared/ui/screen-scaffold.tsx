@@ -30,7 +30,8 @@ type EditorProfile = {
 type TabProfile = { profile: 'tab'; scroll?: { refresh?: { refreshing: boolean; onRefresh: () => void } } };
 type DetailProfile = {
   profile: 'detail';
-  stickyHeaderIndices?: ScrollViewProps['stickyHeaderIndices'];
+  /** Offset-aware native-driven summary on the full-height scene. */
+  stickySummary?: boolean;
   /** Opt-in full-width content; the caller retains gutters around ordinary rows. */
   fullWidthContent?: boolean;
   onDetailScroll?: ScrollViewProps['onScroll'];
@@ -81,9 +82,10 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
   const { backdropRef, nativeTarget } = useFocusedBackdrop();
   const ScrollBackdrop = nativeTarget ? BlurTargetView : View;
   const glass = resolvedSurfaceStyle === 'glass';
-  // Native sticky headers dock at the viewport top. Opted-in detail content must
-  // start below the fixed toolbar, rather than scroll underneath its touch area.
-  const detailSticky = props.profile === 'detail' && (props.stickyHeaderIndices?.length ?? 0) > 0;
+  // The real content must scroll behind the Liquid toolbar. The opted-in
+  // summary compensates for toolbar clearance with a native-driven transform.
+  const detailSticky = props.profile === 'detail' && props.stickySummary === true;
+  const DetailScrollView = detailSticky ? Animated.ScrollView : ScrollView;
 
   const content = props.profile === 'editor' ? (
     <EditorViewport scrollEnabled={props.scrollEnabled} keyboardEnabled={props.keyboardEnabled} reduceMotion={props.reduceMotion}>
@@ -105,16 +107,15 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
       {children}
     </View>
   ) : props.profile === 'detail' ? (
-    <ScrollView style={[styles.screen, detailSticky && { marginTop: topBar.height + insets.top, overflow: 'hidden' }]}
-      contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
-      stickyHeaderIndices={props.stickyHeaderIndices} removeClippedSubviews={detailSticky ? false : undefined}
+    <DetailScrollView style={styles.screen} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
+      removeClippedSubviews={detailSticky ? false : undefined}
       onScroll={props.onDetailScroll} scrollEventThrottle={props.onDetailScroll ? 16 : undefined}
       contentContainerStyle={[styles.detailContent, {
         paddingHorizontal: props.fullWidthContent ? 0 : layout.screenHorizontalPadding,
-        paddingTop: detailSticky ? settingsLayoutTokens.screenTopGap : topBar.height + insets.top + settingsLayoutTokens.screenTopGap,
+        paddingTop: topBar.height + insets.top + settingsLayoutTokens.screenTopGap,
         paddingBottom: insets.bottom + settingsLayoutTokens.screenBottomGap }]}>
       {children}
-    </ScrollView>
+    </DetailScrollView>
   ) : (
     <ScrollView overScrollMode="never" onScroll={props.onScroll} onScrollBeginDrag={props.onScrollBeginDrag}
       scrollEventThrottle={16} contentContainerStyle={styles.scrollContent}>

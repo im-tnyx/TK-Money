@@ -1,4 +1,3 @@
-import type { PropsWithChildren } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
@@ -11,6 +10,7 @@ import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
 import { SelectionRow } from '../../shared/ui/selection-row';
 import { useStickyHeaderDock } from '../../shared/ui/use-sticky-header-dock';
+import { StickySummarySurface } from '../../shared/ui/sticky-summary-surface';
 import type { useAccountDetail } from './use-account-detail';
 
 export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddPaymentMode, modeEditor, savedModeActions, deleteConfirmation, modeWritesAvailable, isSubmitting, notice, reduceMotion, onOpenPaymentModes, onAddPaymentMode, onDismissPaymentSheet, onPressDismissPaymentSheet, message, onRetry, onBack }: ReturnType<typeof useAccountDetail>) {
@@ -24,7 +24,7 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
   const balance = [typographyTokens.financialAmount, financialFontStyle('700'), { color: colors.textPrimary }];
   // The balance wrapper and the full-width totals are the first two direct scroll children.
   return <ScreenScaffold profile="detail" toolbar={{ title: model?.name ?? 'Account', onBack }}
-    stickyHeaderIndices={[1]} fullWidthContent onDetailScroll={summaryDock.onScroll}
+    stickySummary fullWidthContent onDetailScroll={summaryDock.onScroll}
     overlay={paymentModes !== null && <BottomSheet visible={paymentSheet !== null} contentMounted={paymentSheet !== null}
       title={deleteConfirmation ? 'Delete Payment Mode?' : modeEditor?.title ?? 'Linked Payment Modes'} backdropLabel="Close payment modes"
       dismissLabel={modeEditor || deleteConfirmation ? 'Cancel' : 'Done'} dismissAccessibilityLabel="Dismiss payment modes" dismissDisabled={isSubmitting}
@@ -58,7 +58,7 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
         </View>
       </Card>
     </View>
-    <StickySummarySurface backgroundColor={colors.canvas}>
+    <StickySummarySurface docked={summaryDock.docked} translateY={summaryDock.translateY}>
       <View style={[styles.stickySummary, styles.columns]}>
         <View style={styles.summaryColumn}>
           <Text style={[caption, styles.center]}>Deposit</Text>
@@ -108,23 +108,14 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
   </ScreenScaffold>;
 }
 
-/** ScrollView's sticky wrapper replaces its immediate child's style with flex: 1.
- * Keep the actual summary surface intrinsically sized inside that wrapper,
- * rather than forwarding the injected style into the unbounded scroll layout.
- */
-function StickySummarySurface({ backgroundColor, children }: PropsWithChildren<{ backgroundColor: string }>) {
-  return <View collapsable={false} style={[styles.stickySummarySurface, { backgroundColor }]}>{children}</View>;
-}
-
 const styles = StyleSheet.create({
   paymentHeader: { flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
   paymentHeading: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.disclosureGap },
   paymentHeadingLabel: { flexShrink: 1 },
-  balanceCard: { padding: spacing.lg, gap: spacing.lg },
+  balanceCard: { paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.lg },
   balanceValue: { gap: spacing.sm },
   detailInset: { paddingHorizontal: layout.screenHorizontalPadding },
   historyContent: { gap: settingsLayoutTokens.sectionGap },
-  stickySummarySurface: { alignSelf: 'stretch', flexShrink: 0, minHeight: transactionHistoryTokens.summary.minHeight, justifyContent: 'center' },
   stickySummary: { paddingHorizontal: layout.screenHorizontalPadding + spacing.lg, paddingVertical: transactionHistoryTokens.summary.paddingVertical, flexShrink: 0 },
   stickyDivider: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
   summary: { padding: spacing.lg, gap: spacing.sm },

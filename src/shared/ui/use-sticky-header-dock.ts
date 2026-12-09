@@ -1,44 +1,41 @@
-import { useCallback, useState } from 'react';
-import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { Animated, Platform, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { topBar } from '../theme/tokens';
+import { createStickyHeaderDockTracker, resolveStickyDockOffset } from './sticky-header-dock';
 
-/** One leading scroll child, followed by one native sticky header.
- * Measure the leading child in content coordinates; the shared section gap
- * defines the next child's origin. Native sticky positioning remains in charge.
+/** A single native-driven translation keeps the summary below the fixed bar
+ * while the full-height scroll viewport remains available to Liquid blur.
+ * Only measurements and dock/undock transitions update React state.
  */
-export function createStickyHeaderDockTracker(onChange: (docked: boolean) => void) {
-  let headerY: number | null = null;
-  let offsetY = 0;
-  let docked = false;
-
-  function update() {
-    const next = headerY !== null && offsetY >= headerY;
-    if (next === docked) return;
-    docked = next;
-    onChange(next);
-  }
-
-  return {
-    measureLeading(y: number, height: number, gap: number) {
-      headerY = y + height + gap;
-      update();
-    },
-    setScrollOffset(y: number) {
-      offsetY = y;
-      update();
-    },
-  };
-}
-
-/** Publish only dock/undock transitions, not every native scroll frame. */
 export function useStickyHeaderDock(sectionGap: number) {
+  const insets = useSafeAreaInsets();
+  const topClearance = topBar.height + insets.top;
   const [docked, setDocked] = useState(false);
-  const [tracker] = useState(() => createStickyHeaderDockTracker(setDocked));
+  const [headerY, setHeaderY] = useState<number | null>(null);
+  const [tracker] = useState(() => createStickyHeaderDockTracker(setDocked, topClearance));
+  const [scrollY] = useState(() => new Animated.Value(0));
+  useLayoutEffect(() => { tracker.setTopClearance(topClearance); }, [tracker, topClearance]);
+
   const onLeadingLayout = useCallback((event: LayoutChangeEvent) => {
     const { y, height } = event.nativeEvent.layout;
-    tracker.measureLeading(y, height, sectionGap);
+    setHeaderY(tracker.measureLeading(y, height, sectionGap));
   }, [tracker, sectionGap]);
-  const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    tracker.setScrollOffset(event.nativeEvent.contentOffset.y);
-  }, [tracker]);
-  return { docked, onLeadingLayout, onScroll };
+
+  const onScroll = useMemo(() => Animated.event(
+    [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+    {
+      useNativeDriver: Platform.OS === 'ios' || Platform.OS === 'android',
+      listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+        tracker.setScrollOffset(event.nativeEvent.contentOffset.y);
+      },
+    },
+  ), [scrollY, tracker]);
+
+  const translateY = useMemo(() => headerY === null ? 0 : Animated.subtract(
+    scrollY, resolveStickyDockOffset(headerY, topClearance),
+  ).interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolateLeft: 'clamp', extrapolateRight: 'extend' }),
+  [headerY, scrollY, topClearance]);
+
+  return { docked, onLeadingLayout, onScroll, translateY };
 }

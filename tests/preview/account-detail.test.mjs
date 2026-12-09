@@ -48,14 +48,14 @@ test('detail renders one top balance card and a separate cardless Deposit, Withd
   const top = detail.slice(detail.indexOf('<Card border="outline">'), detail.indexOf('{model?.days.map'));
   const cardEnd = top.indexOf('</Card>') + '</Card>'.length;
   const card = top.slice(0, cardEnd);
-  const summary = top.slice(top.indexOf('<StickySummarySurface backgroundColor={colors.canvas}>'), top.indexOf('<View style={[styles.detailInset, styles.historyContent]}>')).trim();
+  const summary = top.slice(top.indexOf('<StickySummarySurface docked={summaryDock.docked} translateY={summaryDock.translateY}>'), top.indexOf('<View style={[styles.detailInset, styles.historyContent]}>')).trim();
   assert.match(card, /<Card border="outline">\s*<View style=\{styles.balanceCard\}>\s*<View style=\{styles.balanceValue\}>\s*<Text[^>]*>Balance<\/Text>\s*<Text style=\{\[typographyTokens.displayBalance, financialFontStyle\('700'\), \{ color: colors.textPrimary \}\]\}>\{model\?\.balance \?\? '\\u2014'\}<\/Text>\s*<\/View>/);
   assert.match(card, /\{paymentModes !== null && <View style=\{styles.paymentHeader\}>[\s\S]*?<\/View>\}\s*<\/View>\s*<\/Card>$/);
   assert.doesNotMatch(card, />Deposit<|>Withdraw<|>Total<|Available Balance|Incorrect balance\?|onEditBalance/);
   assert.doesNotMatch(summary, /<Card\b|<\/Card>|paymentHeader|Total Balance/);
-  assert.match(detail, /balanceCard: \{ padding: spacing.lg, gap: spacing.lg \}/);
+  assert.match(detail, /balanceCard: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.lg \}/);
   assert.match(detail, /balanceValue: \{ gap: spacing.sm \}/);
-  assert.match(summary, /<StickySummarySurface backgroundColor=\{colors.canvas\}>\s*<View style=\{\[styles.stickySummary, styles.columns\]\}>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Deposit<\/Text>\s*<Text[^>]*>\{model\?\.deposit[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Withdraw<\/Text>\s*<Text[^>]*>\{model\?\.withdraw[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Total<\/Text>\s*<Text[^>]*>\{model\?\.balance[^}]*\}<\/Text>\s*<\/View>\s*<\/View>\s*\{summaryDock.docked && <View accessible=\{false\} pointerEvents="none"\s*style=\{\[styles.stickyDivider, \{ backgroundColor: dividerColor \}\]\} \/>\}\s*<\/StickySummarySurface>$/);
+  assert.match(summary, /<StickySummarySurface docked=\{summaryDock.docked\} translateY=\{summaryDock.translateY\}>\s*<View style=\{\[styles.stickySummary, styles.columns\]\}>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Deposit<\/Text>\s*<Text[^>]*>\{model\?\.deposit[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Withdraw<\/Text>\s*<Text[^>]*>\{model\?\.withdraw[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Total<\/Text>\s*<Text[^>]*>\{model\?\.balance[^}]*\}<\/Text>\s*<\/View>\s*<\/View>\s*\{summaryDock.docked && <View accessible=\{false\} pointerEvents="none"\s*style=\{\[styles.stickyDivider, \{ backgroundColor: dividerColor \}\]\} \/>\}\s*<\/StickySummarySurface>$/);
   assert.match(detail, /columns: \{ flexDirection: 'row', gap: spacing.sm \}/);
   assert.match(detail, /summaryColumn: \{ flex: 1, minWidth: 0, gap: transactionHistoryTokens.summary.labelGap \}/);
   assert.match(detail, /const amount = \[typographyTokens.financialAmount, financialFontStyle\('600'\)/);
@@ -67,24 +67,26 @@ test('account detail scrolls its balance card away and docks only the cardless t
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
   const body = detail.slice(detail.indexOf('</BottomSheet>}>'), detail.indexOf('{model?.days.map'));
-  // Indices count direct scroll children, not Bank-only rows inside the Card.
-  assert.match(detail, /<ScreenScaffold profile="detail" toolbar=\{\{ title: model\?\.name \?\? 'Account', onBack \}\}\s*stickyHeaderIndices=\{\[1\]\}/);
+  // The Bank-only rows remain inside the leading child measured in content coordinates.
+  assert.match(detail, /<ScreenScaffold profile="detail" toolbar=\{\{ title: model\?\.name \?\? 'Account', onBack \}\}\s*stickySummary fullWidthContent/);
   assert.match(body, /^<\/BottomSheet>\}>\s*<View style=\{styles.detailInset\} onLayout=\{summaryDock.onLeadingLayout\}>\s*<Card border="outline">/);
-  assert.match(body, /<\/Card>\s*<\/View>\s*<StickySummarySurface backgroundColor=\{colors.canvas\}>\s*<View style=\{\[styles.stickySummary, styles.columns\]\}>/);
+  assert.match(body, /<\/Card>\s*<\/View>\s*<StickySummarySurface docked=\{summaryDock.docked\} translateY=\{summaryDock.translateY\}>\s*<View style=\{\[styles.stickySummary, styles.columns\]\}>/);
   assert.equal((body.match(/<Card\b/g) ?? []).length, 1);
   assert.match(body, /<\/StickySummarySurface>\s*<View style=\{\[styles.detailInset, styles.historyContent\]\}>\s*<Text accessibilityLiveRegion="polite" style=\{caption\}>\{message\}<\/Text>/);
   assert.doesNotMatch(detail, /<ScrollView\b|<Animated\.ScrollView\b|onScroll=|useState\(|useEffect\(/);
-  assert.match(scaffold, /type DetailProfile = \{\s*profile: 'detail';\s*stickyHeaderIndices\?: ScrollViewProps\['stickyHeaderIndices'\];[\s\S]*?fullWidthContent\?: boolean;\s*onDetailScroll\?: ScrollViewProps\['onScroll'\];\s*\}/);
-  assert.match(scaffold, /const detailSticky = props.profile === 'detail' && \(props.stickyHeaderIndices\?\.length \?\? 0\) > 0;/);
+  assert.match(scaffold, /type DetailProfile = \{\s*profile: 'detail';\s*[\s\S]*?stickySummary\?: boolean;[\s\S]*?fullWidthContent\?: boolean;\s*onDetailScroll\?: ScrollViewProps\['onScroll'\];\s*\}/);
+  assert.match(scaffold, /const detailSticky = props.profile === 'detail' && props.stickySummary === true;/);
   const branch = scaffold.split("props.profile === 'detail' ? (")[1].split(') : (')[0];
-  assert.match(branch, /<ScrollView style=\{\[styles.screen, detailSticky && \{ marginTop: topBar.height \+ insets.top, overflow: 'hidden' \}\]\}/);
+  assert.match(scaffold, /const DetailScrollView = detailSticky \? Animated.ScrollView : ScrollView;/);
+  assert.match(branch, /<DetailScrollView style=\{styles.screen\}/);
+  assert.doesNotMatch(branch, /marginTop:|overflow: 'hidden'|stickyHeaderIndices=/);
   assert.match(branch, /contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets=\{false\}/);
-  assert.match(branch, /stickyHeaderIndices=\{props.stickyHeaderIndices\} removeClippedSubviews=\{detailSticky \? false : undefined\}/);
-  assert.match(branch, /paddingTop: detailSticky \? settingsLayoutTokens.screenTopGap : topBar.height \+ insets.top \+ settingsLayoutTokens.screenTopGap/);
+  assert.match(branch, /removeClippedSubviews=\{detailSticky \? false : undefined\}/);
+  assert.match(branch, /paddingTop: topBar.height \+ insets.top \+ settingsLayoutTokens.screenTopGap/);
   assert.match(branch, /paddingBottom: insets.bottom \+ settingsLayoutTokens.screenBottomGap/);
-  assert.match(branch, /\{children\}\s*<\/ScrollView>/);
-  assert.equal((branch.match(/<ScrollView\b/g) ?? []).length, 1);
-  assert.equal((scaffold.match(/stickyHeaderIndices=\{/g) ?? []).length, 1);
+  assert.match(branch, /\{children\}\s*<\/DetailScrollView>/);
+  assert.equal((branch.match(/<DetailScrollView\b/g) ?? []).length, 1);
+  assert.doesNotMatch(branch, /<ScrollView\b|<Animated.ScrollView\b/);
   assert.match(scaffold, /topBar: \{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 \}/);
 });
 
@@ -93,8 +95,9 @@ test('sticky summary uses compact token-owned geometry and shows one full-width 
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
   const tokens = read('src/shared/theme/tokens/components/transaction-history.ts');
   const hook = read('src/shared/ui/use-sticky-header-dock.ts');
+  const tracker = read('src/shared/ui/sticky-header-dock.ts');
   assert.match(detail, /const summaryDock = useStickyHeaderDock\(settingsLayoutTokens.sectionGap\)/);
-  assert.match(detail, /stickyHeaderIndices=\{\[1\]\} fullWidthContent onDetailScroll=\{summaryDock.onScroll\}/);
+  assert.match(detail, /stickySummary fullWidthContent onDetailScroll=\{summaryDock.onScroll\}/);
   assert.match(detail, /<View style=\{styles.detailInset\} onLayout=\{summaryDock.onLeadingLayout\}>/);
   assert.match(detail, /\{summaryDock.docked && <View accessible=\{false\} pointerEvents="none"\s*style=\{\[styles.stickyDivider, \{ backgroundColor: dividerColor \}\]\} \/>\}/);
   assert.equal((detail.match(/styles.stickyDivider\b/g) ?? []).length, 1);
@@ -104,25 +107,31 @@ test('sticky summary uses compact token-owned geometry and shows one full-width 
   assert.match(detail, /historyContent: \{ gap: settingsLayoutTokens.sectionGap \}/);
   assert.match(detail, /summary: \{ padding: spacing.lg, gap: spacing.sm \}/);
   assert.match(tokens, /summary: \{ minHeight: size.dp48, paddingVertical: size.dp6, labelGap: size.dp2 \}/);
-  assert.match(hook, /headerY = y \+ height \+ gap;/);
-  assert.match(hook, /offsetY >= headerY/);
-  assert.match(hook, /if \(next === docked\) return;/);
+  assert.match(tracker, /headerY = y \+ height \+ gap;/);
+  assert.match(tracker, /offsetY >= resolveStickyDockOffset\(headerY, topClearance\)/);
+  assert.match(tracker, /if \(next === docked\) return;/);
   assert.match(hook, /tracker.setScrollOffset\(event.nativeEvent.contentOffset.y\)/);
   assert.match(hook, /tracker.measureLeading\(y, height, sectionGap\)/);
   assert.match(scaffold, /onScroll=\{props.onDetailScroll\} scrollEventThrottle=\{props.onDetailScroll \? 16 : undefined\}/);
   assert.match(scaffold, /paddingHorizontal: props.fullWidthContent \? 0 : layout.screenHorizontalPadding/);
 });
 
-test('sticky totals own their intrinsic surface and never rely on a flex-fill style injected by the native wrapper', () => {
+test('sticky totals keep intrinsic height, use shared material only when docked and translate below the toolbar without clipping its backdrop', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
-  const surface = detail.slice(detail.indexOf('function StickySummarySurface('), detail.indexOf('const styles = StyleSheet.create'));
-  assert.match(surface, /function StickySummarySurface\(\{ backgroundColor, children \}: PropsWithChildren<\{ backgroundColor: string \}>\)/);
-  assert.match(surface, /<View collapsable=\{false\} style=\{\[styles.stickySummarySurface, \{ backgroundColor \}\]\}>\{children\}<\/View>/);
-  assert.doesNotMatch(surface, /\.\.\.props|flex: 1|height:|overflow: 'hidden'|style=\{style\}/);
-  assert.match(detail, /stickySummarySurface: \{ alignSelf: 'stretch', flexShrink: 0, minHeight: transactionHistoryTokens.summary.minHeight, justifyContent: 'center' \}/);
-  assert.match(detail, /<\/Card>\s*<\/View>\s*<StickySummarySurface backgroundColor=\{colors.canvas\}>/);
+  const surface = read('src/shared/ui/sticky-summary-surface.tsx');
+  const hook = read('src/shared/ui/use-sticky-header-dock.ts');
+  const scaffold = read('src/shared/ui/screen-scaffold.tsx');
+  assert.match(surface, /<Animated.View collapsable=\{false\} style=\{\[styles.surface,[\s\S]*?transform: \[\{ translateY \}\][\s\S]*?\{docked && <SurfaceBackground variant="sticky" \/>\}\s*\{children\}/);
+  assert.match(surface, /!docked && \{ backgroundColor: colors.canvas \}/);
+  assert.match(surface, /surface: \{ alignSelf: 'stretch', flexShrink: 0, minHeight: transactionHistoryTokens.summary.minHeight, justifyContent: 'center', zIndex: 1 \}/);
+  assert.doesNotMatch(surface, /flex: 1|height:|overflow: 'hidden'|<Card\b|<BlurView\b/);
+  assert.match(detail, /<\/Card>\s*<\/View>\s*<StickySummarySurface docked=\{summaryDock.docked\} translateY=\{summaryDock.translateY\}>/);
   assert.equal((detail.match(/<StickySummarySurface\b/g) ?? []).length, 1);
-  assert.match(detail, /stickyHeaderIndices=\{\[1\]\}/);
+  assert.match(hook, /const topClearance = topBar.height \+ insets.top;/);
+  assert.match(hook, /useNativeDriver: Platform.OS === 'ios' \|\| Platform.OS === 'android'/);
+  assert.match(hook, /Animated.subtract\(\s*scrollY, resolveStickyDockOffset\(headerY, topClearance\),\s*\).interpolate\(\{ inputRange: \[0, 1\], outputRange: \[0, 1\], extrapolateLeft: 'clamp', extrapolateRight: 'extend' \}\)/);
+  assert.match(hook, /tracker.setTopClearance\(topClearance\)/);
+  assert.match(scaffold, /<\/ScrollBackdrop>\s*<View style=\{styles.topBar\}><TopBar/);
 });
 
 test('daily history has compact date, semantic directional amounts and recorded time', () => {
