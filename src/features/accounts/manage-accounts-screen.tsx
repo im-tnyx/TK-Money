@@ -17,13 +17,13 @@ import { accountAddAction } from './account-entry-navigation';
 import type { useManageAccounts } from './use-manage-accounts';
 
 type Model = ReturnType<typeof useManageAccounts>;
-function CashManagementSheet({ sheet }: { sheet: Model['sheet'] }) {
+function AccountManagementSheet({ sheet }: { sheet: Model['sheet'] }) {
   const { colors, fontStyle } = useAppTheme();
   const reduceMotion = useReduceMotion();
   const caption = [typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }];
   const title = sheet?.kind === 'rename' ? 'Rename Account' : sheet?.kind === 'archive' ? 'Archive Account?' : 'Account Actions';
   return <BottomSheet visible={sheet !== null} contentMounted={sheet !== null} title={title}
-    backdropLabel="Dismiss Cash account actions" dismissLabel="Cancel" dismissDisabled={!sheet || sheet.busy}
+    backdropLabel={sheet?.lane === 'bank' ? "Dismiss Bank account actions" : "Dismiss Cash account actions"} dismissLabel="Cancel" dismissDisabled={!sheet || sheet.busy}
     onDismiss={sheet?.onDismiss} onPressDismiss={sheet?.onPressDismiss} reduceMotion={reduceMotion} keyboardAvoiding headerGap="compact" contentGap="roomy" actionPresentation="ghost"
     footer={sheet && sheet.kind !== 'actions' ? <Button label={sheet.kind === 'archive' ? 'Archive' : 'Save'}
       accessibilityLabel={sheet.kind === 'archive' ? 'Confirm archive account' : 'Save account name'} variant="filled"
@@ -66,7 +66,7 @@ export function ManageAccountsScreen({ onBack, onAdd, active, archived, archived
   const caption = [typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }];
   const heading = [typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }, styles.headerText];
   return <SettingsScaffold title="Manage Accounts" onBack={onBack} rightAction={{ ...accountAddAction(onAdd), disabled: addDisabled }}
-    overlay={<CashManagementSheet sheet={sheet} />}>
+    overlay={<AccountManagementSheet sheet={sheet} />}>
     <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
     {notice && <Text accessibilityLiveRegion="polite" style={caption}>{notice}</Text>}
     {showRows && <>
@@ -92,7 +92,11 @@ export function ManageAccountsScreen({ onBack, onAdd, active, archived, archived
         </View>
         <Card border="outline">
           {bankRows.map((row, index) => <View key={row.id} style={index > 0 ? [styles.divider, { borderTopColor: dividerColor }] : undefined}>
-            <SelectionRow label={row.name} value={row.amount} density="account-list" separator={false} showChevron={false} />
+            <SelectionRow label={row.name} value={row.amount} density="account-list" separator={false} showChevron={false}
+              accessibilityLabel={row.onPress ? 'Manage ' + row.name + ', ' + row.amount : undefined}
+              accessibilityHint={row.onPress ? "Open account actions" : undefined}
+              disabled={row.disabled} onPress={row.onPress}
+              trailing={row.onPress ? <MaterialTabIcon name="more_horiz" weight={200} color={colors.textPrimary} /> : undefined} />
           </View>)}
         </Card>
       </View>}

@@ -185,3 +185,34 @@ test('selected native owner is exclusive; legacy recovery handoff closes before 
   assert.match(tab, /snapshot.runtime.recover\(action, snapshot.value.recovery\)/);
   assert.match(runtime, /snapshot.recovery !== expected/);
 });
+
+
+test('Bank Manage Accounts shares confirmation sheet and haptics, admits only V5 verified current rows and never binds native activation', () => {
+  const hook = read('src/features/accounts/use-manage-accounts.ts');
+  const view = read('src/features/accounts/manage-accounts-screen.tsx');
+  const intent = read('src/features/accounts/bank-management-intent.ts');
+  const runtime = read('src/features/accounts/application/shared-account-runtime.ts');
+  const identities = read('src/features/accounts/application/synthetic-shared-identity.ts');
+  const provider = read('src/platform/accounts/accounts-provider.tsx');
+  assert.match(intent, /current.status === 'ready' && !current.busy && !current.recovery && !current.bankRecovery && !current.editor/);
+  assert.match(intent, /current.bankManagement !== undefined && current.revision === target.revision/);
+  assert.match(intent, /hasBankManagementRevision\(target.row\) && target.row.account.status === 'active'/);
+  assert.match(intent, /current.rows\?\.includes\(target.row\) === true/);
+  assert.match(intent, /kind === 'archive' && balance.minorUnits !== 0/);
+  assert.match(hook, /now.runtime === expected &&\s*now.value.status === 'ready' && !now.value.recovery && !now.value.bankRecovery/);
+  assert.match(hook, /function openBankActions[^]*?if \(editorRef.current \|\| submitting.current \|\| !currentBankRuntime\(expected\) \|\|\s*!isCurrentBankManagementTarget\(target, expected.getSnapshot\(\)\)\) return;\s*tap\(\)/);
+  assert.match(hook, /const actionable = enabled && snapshot.value.bankManagement !== undefined && hasBankManagementRevision\(row\)/);
+  assert.match(hook, /onPress: actionable \? \(\) => openBankActions\(target, snapshot.runtime\) : undefined/);
+  assert.match(hook, /submitting.current = token;[^]*?tap\(\);[^]*?await displayed.runtime.manageBankMetadata\(bankIntent, displayed.target.revision\)/);
+  assert.match(hook, /archivedBankRows[^]*?hasBankManagementRevision\(row\) && row.account.status === 'archived'/);
+  assert.match(view, /overlay=\{<AccountManagementSheet sheet=\{sheet\} \/>\}/);
+  assert.match(view, /trailing=\{row.onPress \? <MaterialTabIcon name="more_horiz" weight=\{200\}/);
+  assert.equal((view.match(/<BottomSheet\b/g) ?? []).length, 1);
+  assert.match(runtime, /async manageBankMetadata[^]*?if \(!bankJournal \|\| snapshot.status !== 'ready' \|\| snapshot.busy \|\| snapshot.recovery \|\| snapshot.bankRecovery \|\| editor \|\| displayedRevision !== snapshot.revision\) return false;/);
+  assert.match(runtime, /before.bankRevision !== intent.expectedRevision/);
+  assert.match(runtime, /intent.kind === 'bank.archive' && before.balance.minorUnits !== 0/);
+  assert.match(runtime, /command = identities.prepareBankMetadata\(intent\);[^]*?return manageBank\(command, displayedRevision\)/);
+  assert.match(identities, /captureNewBankLifecycle\(\{ \.\.\.value, operationKey \}\).command/);
+  assert.doesNotMatch(intent + hook + view, /Date.now\(|randomUUID\(|createBankLifecycleJournal|expo-sqlite|INSERT INTO|DELETE FROM/);
+  assert.doesNotMatch(provider, /createIsolatedV5SyntheticAccountsOwner/);
+});

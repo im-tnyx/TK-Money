@@ -1,5 +1,9 @@
 # Current task
 
+## C3f5a gated Bank Manage Accounts (2026-12-09 IST)
+
+Baseline `c433c4cee4c60e5d226019cd8da6c856a54c7cbe` Mobile CI 976/976 PASS. Confirmed Bank metadata intent/runtime identity in `be30f352be23eefcddb981072575c70154fe20eb`; one shared Account Actions sheet for V5 Bank Rename/zero Archive with exact-row/revision/recovery guards and read-only archived rows. Live V3 Bank passive. Four pure tests, two owner tests and one source case added; focused source assertions PASS, candidate full CI pending. Next C3f5b saved Payment Modes and C3f5c recovery UI. C3e device acceptance, security/integrity, independent review and Project #3 PENDING_SYNC remain open. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f5a-gated-bank-manage-accounts-2026-12-09-ist).
+
 ## C3f4c isolated exclusive V5-ready owner (2026-12-09 IST)
 
 Baseline `7bfe97bd4b26140e9439c8ddb37fb289fa5e17b4` mobile CI 966/966 PASS, both bundles PASS. One existing composition now supports an isolated V5 entrypoint with exact version-specific V2/V3/V4 recovery-only handoff and current V5 journal recovery; live provider still V3. Ten new file-backed owner tests and updated source guards; exact candidate CI pending. C3e physical-device baseline and independent review remain required before live V5 activation; next UI/recovery contract preparation (C3f5). Security/integrity and Project #3 PENDING_SYNC remain open. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f4c-isolated-exclusive-v5-ready-owner-composition-2026-12-09-ist).
