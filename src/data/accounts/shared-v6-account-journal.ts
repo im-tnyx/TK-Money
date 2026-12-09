@@ -1,10 +1,10 @@
-import type { CreditCardCreateCommand } from '../../domain/accounts/credit-card/create-command';
 import { projectCreditCardDebt } from '../../domain/accounts/credit-card/create-command';
 import { captureCreditCardCreateSnapshot, captureNewCreditCardCreate, CREDIT_CARD_CREATE_PAYLOAD_VERSION,
   type CreditCardCreateSnapshot } from '../../domain/accounts/credit-card/create-codec';
 import { BANK_CREATE_PAYLOAD_VERSION } from '../../domain/accounts/bank/create-codec';
 import { prepareCashLifecycle, type CashLifecycleCommand } from '../../domain/accounts/cash/lifecycle-command';
-import type { SharedCreateCommand } from '../../features/accounts/application/shared-account-repository';
+import type { SharedV6AccountRepository, SharedV6CreateCommand, SharedV6JournalState, SharedV6StageResult } from '../../features/accounts/application/shared-v6-account-repository';
+export type { SharedV6CreateCommand, SharedV6JournalState, SharedV6StageResult } from '../../features/accounts/application/shared-v6-account-repository';
 import type { BankLifecycleJournalState } from '../../features/accounts/application/bank-lifecycle-journal';
 import { createSqliteDatabase, SqliteFoundationError, type ReadSession, type SqliteDriver } from '../sqlite/database';
 import { CREDIT_CARD_MIGRATIONS } from '../sqlite/credit-card-migrations';
@@ -17,11 +17,6 @@ import { writeBankCreateInSession } from './bank-repository';
 import { writeCashLifecycleInSession } from './cash-lifecycle';
 import { loadVerifiedV6SharedHistory, requireSharedEvidence, type VerifiedV6SharedHistory } from './shared-storage-evidence';
 
-export type SharedV6CreateCommand = SharedCreateCommand | CreditCardCreateCommand;
-export type SharedV6JournalState = Readonly<{ status: 'empty' }> |
-  Readonly<{ status: 'prepared'; command: SharedV6CreateCommand }> |
-  Readonly<{ status: 'committed'; command: SharedV6CreateCommand; accountId: string }>;
-export type SharedV6StageResult = SharedV6JournalState | Readonly<{ status: 'replayed'; accountId: string }>;
 type Snapshot = ReturnType<typeof captureBasicSharedCreateSnapshot> |
   (CreditCardCreateSnapshot & Readonly<{ kind: 'credit-card'; payloadVersion: 3 }>);
 type Row = { slot_id: number; journal_version: number; account_kind: string; operation_key: string;
@@ -83,7 +78,7 @@ function exact(slot: Slot, expected: Snapshot): void {
 /** Unified isolated V6 create dispatcher. One manager and existing singleton
  * create/lifecycle slots. Old public V3–V5 repository contracts are untouched.
  * No automatic recovery, UI binding or migration from an older version. */
-export function createSharedV6AccountJournal(database: Database) {
+export function createSharedV6AccountJournal(database: Database): SharedV6AccountRepository {
   const bankLifecycle = createV6BankLifecycleJournal(database);
   async function clear(input: SharedV6CreateCommand, phase: 'prepared' | 'committed'): Promise<void> {
     const expected = capture(input);
