@@ -1,6 +1,6 @@
 # Borrowed Loan Add Account (C6)
 
-Status: C6a non-posting entered terms verified; C6b schedule-first direction recorded. The required manual outstanding proposal below is superseded, not implemented. No financial Save or persistence activation. Owner Next Go after Wallet final audit, existing [Draft PR #31](https://github.com/im-tnyx/TK-Money/pull/31), baseline `b8690e7e709229cafd2aaa2cf1236ce2ba020742`.
+Status: C6a entered-terms validation verified. Current milestone is Basic Loan Setup only; see the latest scope decision below. Advanced Loan requirements are retained in [LOAN-ADVANCED-ROADMAP.md](LOAN-ADVANCED-ROADMAP.md) for a separately approved future branch. No Loan financial Save or persistence activation yet. Owner Next Go after Wallet final audit, existing [Draft PR #31](https://github.com/im-tnyx/TK-Money/pull/31), baseline `b8690e7e709229cafd2aaa2cf1236ce2ba020742`.
 
 ## Existing UI and approved boundary
 
@@ -114,3 +114,24 @@ Synthetic full-month example: original principal INR 100000, nominal annual rate
 4. Actual repayment and reminders with confirmed allocation and idempotency; preserve existing Credit Card and all-six-group roadmap.
 
 This section supersedes any earlier limitation that Loan must support only fixed reducing balance. Owner approves the broader product direction, not unstated universal lender formulas, automatic assessments, historic posting or fee capitalization. No source/UI/storage/financial change is made in this documentation slice.
+
+## Current owner scope: Basic Loan Setup first, Advanced Loan later
+
+Owner explicitly requests a small, extensible Loan setup in PR #31 and defers the complete advanced Loan implementation to a separate focused branch later. This is the controlling implementation scope. The earlier C6b/C6c schedule, rate-history and charge discussions are retained as design history and future requirements, not requirements to implement all at once in this PR. The mandatory manual Outstanding Amount proposal remains superseded. See the [Advanced Loan roadmap](LOAN-ADVANCED-ROADMAP.md).
+
+### Basic Loan acceptance target (proposed narrow technical baseline)
+
+- Reuse the existing Loan form, shared money/date components, theme, owner, journal and account list/detail. Retain Name, Currency, Loan Amount, EMI Amount, First EMI Date, optional Interest Rate and Processing Fees. Add Loan Start Date and a single optional Other Charges input only as needed by the basic contract; no advanced settings screen or mandatory Outstanding Amount.
+- Keep original terms separately typed and versioned, with unknown optional values distinct from explicit zero. Fees and other charges are entered information, not automatic additional debt or proof of payment. Do not add placeholder tables or unimplemented service interfaces solely for future features.
+- Recommended initial calculation subset: explicitly identified fixed-rate monthly reducing balance with a known EMI, nominal annual rate, supported full monthly periods, deterministic minor-unit rounding and a capped final installment. A zero rate must be explicit. No inferred flat/floating rate, no subtraction of the entire EMI from principal, no guessed schedule for incomplete terms or unsupported conventions. The exact calculation contract must be approved before implementing financial Save; this recommendation is not a universal lender formula.
+- A simple retrospective scheduled statement may display expected principal, interest and remaining principal. Past scheduled installments are not automatically paid. A separately confirmed paid-through baseline or equivalent verified history is required before recognizing an opening debt in the ledger. No mandatory manual outstanding input. If terms are insufficient, retain an explicit unavailable/unconfirmed calculation rather than a fabricated zero balance or a falsely verified liability; define durable incomplete-setup behavior before Save.
+- Use immutable original terms, explicit calculation-model/version identifiers, exact Money, civil dates and a pure deterministic projection separated from actual ledger evidence. Keep receipt/replay and schema verification on the existing single database owner. Add only approved additive migrations at the appropriate sequence; do not reserve advanced schema versions now.
+- Basic completion requires validated form, approved opening semantics, atomic SQLite Save and restart/replay recovery, correct verified account list/detail, and targeted regression tests. Live activation remains under the combined six-account and physical/security/integrity gates. Loan reminder/actual repayment and advanced loan calculations are not prerequisites for this basic slice. No automatic cash movement, historical posting, duplicate charge or fee capitalization.
+
+### Scope boundary and handoff
+
+Defer Flat Interest schedules, Floating Rate and dated changes, EMI/tenure revision, daily/stub accrual, missed/bounced installments, charge lifecycle and automatic charge rules, partial payments, prepayment, foreclosure, reconciliation of complex historical statements and actual Loan repayment/reminders to the separately focused Advanced Loan work. Preserve those requirements and their acceptance cases in the linked roadmap. An unsupported method is unavailable, never silently treated as the supported method.
+
+Next in PR #31: finish the narrow Basic Loan form and approved basic calculation/opening contract, persistence/recovery and list/detail, then Investment and the existing integration roadmap. Keep Credit Card Reminder Owner/Save/Bell, Billing, Amount Due and Pay work visible. No future branch or PR is created now; the owner will authorize that later from the then-verified integration baseline.
+
+This is a documentation-only scope decision. No app source, UI, schema, ledger, dependencies or native owner are changed.
