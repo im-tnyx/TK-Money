@@ -68,6 +68,11 @@ async function readSlot(session: ReadSession): Promise<Slot> {
   await verifyBasicSharedPending(session, snapshot, row.phase, verified, 6);
   return { state: state(snapshot, row.phase), snapshot, verified, bankLifecycle };
 }
+/** Read-only preflight for migration; verifies both actual V6 lanes. */
+export async function inspectSharedV6AccountJournalInSession(session: ReadSession) {
+  const slot = await readSlot(session);
+  return Object.freeze({ create: slot.state, bankLifecycle: slot.bankLifecycle });
+}
 function noLifecycle(slot: Slot): void { requireSharedEvidence(slot.bankLifecycle.status === 'empty'); }
 function exact(slot: Slot, expected: Snapshot): void {
   noLifecycle(slot);

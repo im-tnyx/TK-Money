@@ -6,8 +6,10 @@ import { ACCOUNT_JOURNAL_MIGRATIONS } from './account-journal-migrations';
 import { BANK_LIFECYCLE_MIGRATIONS } from './bank-lifecycle-migrations';
 import { BANK_LIFECYCLE_JOURNAL_MIGRATIONS } from './bank-lifecycle-journal-migrations';
 import { CREDIT_CARD_MIGRATIONS } from './credit-card-migrations';
+import { OUTSTANDING_CARD_MIGRATIONS } from './outstanding-card-migrations';
+import { inspectSharedV6AccountJournalInSession } from '../accounts/shared-v6-account-journal';
 import { inspectBankLifecycleInSession } from '../accounts/bank-lifecycle-journal';
-import { loadVerifiedBankLifecycleHistory, verifyPristineBankLifecycleHistory, verifyPristineCreditCardV6History, loadVerifiedV6SharedHistory } from '../accounts/shared-storage-evidence';
+import { loadVerifiedBankLifecycleHistory, verifyPristineBankLifecycleHistory, verifyPristineCreditCardV6History, loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory } from '../accounts/shared-storage-evidence';
 import { createSqliteDatabase, SqliteFoundationError, type ReadSession, type SqliteDriver } from './database';
 
 type SchemaRow = { name: string; type: string; sql: string };
@@ -18,9 +20,9 @@ function requireConsistent(value: unknown): asserts value {
 
 /** Only parse the repository's fixed, trusted migration statements. This is not a
  * general SQL parser. Unknown statement shapes fail closed, never normalize stored DDL. */
-function expectedSchema(version: 2 | 3 | 4 | 5 | 6): Map<string, SchemaRow> {
+function expectedSchema(version: 2 | 3 | 4 | 5 | 6 | 7): Map<string, SchemaRow> {
   const expected = new Map<string, SchemaRow>();
-  const migrations = version === 6 ? CREDIT_CARD_MIGRATIONS : version === 5 ? BANK_LIFECYCLE_JOURNAL_MIGRATIONS : version === 4 ? BANK_LIFECYCLE_MIGRATIONS : ACCOUNT_JOURNAL_MIGRATIONS;
+  const migrations = version === 7 ? OUTSTANDING_CARD_MIGRATIONS : version === 6 ? CREDIT_CARD_MIGRATIONS : version === 5 ? BANK_LIFECYCLE_JOURNAL_MIGRATIONS : version === 4 ? BANK_LIFECYCLE_MIGRATIONS : ACCOUNT_JOURNAL_MIGRATIONS;
   for (const migration of migrations.slice(0, version)) {
     const statements = migration.sql.trim().split(/(?=^(?:CREATE |INSERT |DROP )\b)/m).map(sql => sql.trim()).filter(Boolean);
     for (const sql of statements) {
@@ -30,22 +32,24 @@ function expectedSchema(version: 2 | 3 | 4 | 5 | 6): Map<string, SchemaRow> {
         requireConsistent(!expected.has(create[2]) && sql.endsWith(';'));
         expected.set(create[2], { name: create[2], type: create[1].toLowerCase(), sql: sql.slice(0, -1) });
       } else if (drop) {
-        requireConsistent((drop[1] === 'TABLE' || version === 6) && expected.get(drop[2])?.type === drop[1].toLowerCase());
+        requireConsistent((drop[1] === 'TABLE' || version >= 6) && expected.get(drop[2])?.type === drop[1].toLowerCase());
         requireConsistent(expected.delete(drop[2]));
       } else {
         requireConsistent(sql === 'INSERT INTO account_v3_empty_cash_guard SELECT COUNT(*) FROM pending_cash_create;' ||
           (version >= 4 && (sql === 'INSERT INTO account_v4_empty_create_guard SELECT COUNT(*) FROM pending_account_create;' ||
             sql === 'INSERT INTO bank_mode_identities SELECT mode_id,account_id,owner_type FROM bank_payment_modes;')) ||
           (version >= 5 && sql === 'INSERT INTO account_v5_empty_create_guard SELECT COUNT(*) FROM pending_account_create;') ||
-          (version === 6 && (sql === 'INSERT INTO account_v6_empty_slots_guard SELECT COUNT(*) FROM pending_account_create;' ||
-            sql === 'INSERT INTO account_v6_empty_slots_guard SELECT COUNT(*) FROM pending_bank_lifecycle;')));
+          (version >= 6 && (sql === 'INSERT INTO account_v6_empty_slots_guard SELECT COUNT(*) FROM pending_account_create;' ||
+            sql === 'INSERT INTO account_v6_empty_slots_guard SELECT COUNT(*) FROM pending_bank_lifecycle;')) ||
+          (version === 7 && (sql === 'INSERT INTO account_v7_empty_slots_guard SELECT COUNT(*) FROM pending_account_create;' ||
+            sql === 'INSERT INTO account_v7_empty_slots_guard SELECT COUNT(*) FROM pending_bank_lifecycle;')));
       }
     }
   }
   return expected;
 }
 
-async function verifySchema(session: ReadSession, version: 2 | 3 | 4 | 5 | 6): Promise<void> {
+async function verifySchema(session: ReadSession, version: 2 | 3 | 4 | 5 | 6 | 7): Promise<void> {
   const expected = expectedSchema(version);
   const rows = await session.all<SchemaRow>("SELECT name,type,sql FROM sqlite_schema WHERE substr(name,1,7) <> 'sqlite_'", []);
   requireConsistent(rows.length === expected.size);
@@ -259,4 +263,51 @@ export function createGuardedCreditCardHistoryReader(open: () => Promise<SqliteD
  * Does not admit history, pending slots or a migration. */
 export function verifyCreditCardV6Schema(session: ReadSession): Promise<void> {
   return verifySchema(session, 6);
+}
+
+/** Exact schema gate only; the V7 history and both slots remain separate. */
+export function verifyOutstandingCardV7Schema(session: ReadSession): Promise<void> {
+  return verifySchema(session, 7);
+}
+
+async function readReadyV7History(session: ReadSession) {
+  await verifyOutstandingCardV7Schema(session);
+  requireConsistent(await session.first('SELECT 1 FROM pending_account_create LIMIT 1', []) === null);
+  requireConsistent(await session.first('SELECT 1 FROM pending_bank_lifecycle LIMIT 1', []) === null);
+  return loadVerifiedV7SharedHistory(session);
+}
+
+/** Synthetic migration fixture only. Accept fresh V0, exact verified V6
+ * with both intents explicitly resolved, or fully verified idle V7. Never
+ * upgrade a live native owner, skip versions of populated history, or
+ * automatically recover. Existing V6 records are not rewritten. */
+export function createGuardedOutstandingCardFixtureDatabase(open: () => Promise<SqliteDriver>) {
+  return createSqliteDatabase(open, OUTSTANDING_CARD_MIGRATIONS, {
+    async beforeMigrations(session, version) {
+      if (version === 0) return;
+      if (version === 7) { await readReadyV7History(session); return; }
+      requireConsistent(version === 6);
+      const pending = await inspectSharedV6AccountJournalInSession(session);
+      if (pending.create.status !== 'empty' || pending.bankLifecycle.status !== 'empty') {
+        throw new SqliteFoundationError('migration-pending');
+      }
+    },
+    async afterMigrations(session, version) {
+      requireConsistent(version === 7);
+      await readReadyV7History(session);
+    },
+  });
+}
+
+/** Exact V7, idle-only read composition. No write or migration API exposed. */
+export function createGuardedOutstandingCardHistoryReader(open: () => Promise<SqliteDriver>) {
+  const database = createSqliteDatabase(open, OUTSTANDING_CARD_MIGRATIONS, {
+    async beforeMigrations(_session, version) { requireConsistent(version === 7); },
+    async afterMigrations(session, version) {
+      requireConsistent(version === 7);
+      await readReadyV7History(session);
+    },
+  });
+  return Object.freeze({ initialize: database.initialize,
+    readHistory: () => database.write(readReadyV7History), close: database.close });
 }
