@@ -52,6 +52,15 @@ function validateOccurrenceKey(value: unknown, accountId: string): string {
   return value;
 }
 
+/** Shared exact request admission for the planner and native boundary. */
+export function validateReminderNotificationRequest(input: unknown): ReminderNotificationRequest {
+  const raw = requireAccountFields(input, ['owner', 'accountId', 'occurrenceKey', 'triggerAt']);
+  if (raw.owner !== PAYMENT_REMINDER_NAMESPACE) throw new Error('Invalid reminder request owner');
+  const accountId = validateAccountId(raw.accountId);
+  return Object.freeze({ owner: PAYMENT_REMINDER_NAMESPACE, accountId,
+    occurrenceKey: validateOccurrenceKey(raw.occurrenceKey, accountId), triggerAt: validateRecordedAt(raw.triggerAt) });
+}
+
 function inventory(input: unknown): readonly PendingNotification[] {
   if (!Array.isArray(input)) throw new Error('Invalid notification inventory');
   const ids = new Set<string>();
@@ -67,9 +76,9 @@ function inventory(input: unknown): readonly PendingNotification[] {
     ids.add(notificationId);
     if (owner === 'other') rows.push(Object.freeze({ owner, notificationId }));
     else {
-      const accountId = validateAccountId(raw.accountId);
-      rows.push(Object.freeze({ owner, notificationId, accountId, occurrenceKey: validateOccurrenceKey(raw.occurrenceKey, accountId),
-        triggerAt: validateRecordedAt(raw.triggerAt) }));
+      const request = validateReminderNotificationRequest({ owner, accountId: raw.accountId,
+        occurrenceKey: raw.occurrenceKey, triggerAt: raw.triggerAt });
+      rows.push(Object.freeze({ ...request, notificationId }));
     }
   }
   return rows.sort((a, b) => compare(a.notificationId, b.notificationId));
