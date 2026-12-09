@@ -8,7 +8,7 @@ import type { CashLifecycleCommand } from '../../../domain/accounts/cash/lifecyc
 
 import { captureNewBankLifecycle } from '../../../domain/accounts/bank/lifecycle-codec';
 import type { BankLifecycleCommand } from '../../../domain/accounts/bank/lifecycle-command';
-import type { BankLifecycleBlockedReason, BankLifecycleJournal, BankLifecycleJournalState } from './bank-lifecycle-journal';
+import type { BankLifecycleBlockedReason, BankLifecycleJournal, BankLifecycleJournalState, BankMetadataIntent } from './bank-lifecycle-journal';
 
 type BankRecovery = Exclude<BankLifecycleJournalState, { status: 'empty' }> | Readonly<{ status: 'unknown' }>;
 type BankManagement = Readonly<{ status: 'idle' | 'pending' }> | Readonly<{ status: 'settled'; outcome: 'updated' | 'unchanged' | 'replayed' | 'uncertain' | BankLifecycleBlockedReason }>;
@@ -259,37 +259,51 @@ export function createSharedAccountRuntime(repository: SharedAccountRepository, 
     finally { finish(); }
   }
 
+  async function manageBank(input: BankLifecycleCommand, displayedRevision: number): Promise<boolean> {
+    if (!bankJournal || snapshot.status !== 'ready' || snapshot.busy || snapshot.recovery || snapshot.bankRecovery || editor || displayedRevision !== snapshot.revision) return false;
+    let command: BankLifecycleCommand;
+    try { command = captureNewBankLifecycle(input).command; } catch { return false; }
+    const before = snapshot.rows?.find(row => row.account.id === command.accountId);
+    if (!before || before.account.type !== 'bank' || before.account.status !== 'active' || before.bankRevision !== command.expectedRevision) return false;
+    publish({ busy: true, bankManagement: Object.freeze({ status: 'pending' }) });
+    try {
+      const staged = await bankJournal.stage(command);
+      if (staged.status === 'blocked' || staged.status === 'replayed') {
+        await observe(await repository.inspect());
+        publish({ bankManagement: Object.freeze({ status: 'settled', outcome: staged.status === 'blocked' ? staged.reason : 'replayed' }) });
+        return true;
+      }
+      requireRuntime(staged.status !== 'empty' && JSON.stringify(staged.command) === JSON.stringify(command));
+      publish({ status: 'recovering', bankRecovery: staged });
+      const committed = staged.status === 'committed' ? staged : await bankJournal.commit(command);
+      requireRuntime(committed.status === 'committed' && JSON.stringify(committed.command) === JSON.stringify(command));
+      publish({ bankRecovery: committed });
+      const rows = await repository.list();
+      verifyBankResult(rows, committed);
+      await bankJournal.acknowledge(command);
+      await observe(await repository.inspect());
+      publish({ bankManagement: Object.freeze({ status: 'settled', outcome: committed.outcome }) });
+      return true;
+    } catch { uncertainBank(); return true; }
+    finally { finish(); }
+  }
+
   return Object.freeze({
     getSnapshot: () => snapshot,
     subscribe(listener: () => void): () => void { listeners.add(listener); return () => { listeners.delete(listener); }; },
     initialize: inspectAndLoad, refresh: inspectAndLoad, attachEditor, recover, recoverBank,
-    async manageBank(input: BankLifecycleCommand, displayedRevision: number): Promise<boolean> {
+    manageBank,
+    async manageBankMetadata(intent: BankMetadataIntent, displayedRevision: number): Promise<boolean> {
       if (!bankJournal || snapshot.status !== 'ready' || snapshot.busy || snapshot.recovery || snapshot.bankRecovery || editor || displayedRevision !== snapshot.revision) return false;
       let command: BankLifecycleCommand;
-      try { command = captureNewBankLifecycle(input).command; } catch { return false; }
-      const before = snapshot.rows?.find(row => row.account.id === command.accountId);
-      if (!before || before.account.type !== 'bank' || before.account.status !== 'active' || before.bankRevision !== command.expectedRevision) return false;
-      publish({ busy: true, bankManagement: Object.freeze({ status: 'pending' }) });
       try {
-        const staged = await bankJournal.stage(command);
-        if (staged.status === 'blocked' || staged.status === 'replayed') {
-          await observe(await repository.inspect());
-          publish({ bankManagement: Object.freeze({ status: 'settled', outcome: staged.status === 'blocked' ? staged.reason : 'replayed' }) });
-          return true;
-        }
-        requireRuntime(staged.status !== 'empty' && JSON.stringify(staged.command) === JSON.stringify(command));
-        publish({ status: 'recovering', bankRecovery: staged });
-        const committed = staged.status === 'committed' ? staged : await bankJournal.commit(command);
-        requireRuntime(committed.status === 'committed' && JSON.stringify(committed.command) === JSON.stringify(command));
-        publish({ bankRecovery: committed });
-        const rows = await repository.list();
-        verifyBankResult(rows, committed);
-        await bankJournal.acknowledge(command);
-        await observe(await repository.inspect());
-        publish({ bankManagement: Object.freeze({ status: 'settled', outcome: committed.outcome }) });
-        return true;
-      } catch { uncertainBank(); return true; }
-      finally { finish(); }
+        if (intent.kind !== 'bank.rename' && intent.kind !== 'bank.archive') return false;
+        const before = snapshot.rows?.find(row => row.account.id === intent.accountId);
+        if (!before || before.account.type !== 'bank' || before.account.status !== 'active' || before.bankRevision !== intent.expectedRevision) return false;
+        if (intent.kind === 'bank.archive' && before.balance.minorUnits !== 0) return false;
+        command = identities.prepareBankMetadata(intent);
+      } catch { return false; }
+      return manageBank(command, displayedRevision);
     },
     async manageCash(command: CashLifecycleCommand, displayedRevision: number): Promise<boolean> {
       if (snapshot.status !== 'ready' || snapshot.busy || snapshot.recovery || snapshot.bankRecovery || editor || displayedRevision !== snapshot.revision) return false;

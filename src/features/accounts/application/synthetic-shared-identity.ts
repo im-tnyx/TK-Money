@@ -1,3 +1,7 @@
+import { requireAccountFields } from '../../../domain/accounts/account-validation';
+import { captureNewBankLifecycle } from '../../../domain/accounts/bank/lifecycle-codec';
+import type { BankLifecycleCommand } from '../../../domain/accounts/bank/lifecycle-command';
+import type { BankMetadataIntent } from './bank-lifecycle-journal';
 import { captureNewBankCreate } from '../../../domain/accounts/bank/create-codec';
 import { prepareCashCreate } from '../../../domain/accounts/cash/create-command';
 import { validateEffectiveDate, validateRecordedAt } from '../../../domain/ledger/financial-date';
@@ -10,7 +14,19 @@ import type { SharedCreateCommand } from './shared-account-repository';
  * provider. New purpose-scoped namespace; the legacy V2 identity is unchanged. */
 export function createSyntheticSharedIdentityFactory(clock: () => Date = () => new Date()) {
   let sequence = 0;
+  let lifecycleSequence = 0;
   return Object.freeze({
+    /** Synthetic-only allocation after confirmation. The journal checks durable
+     * collisions; never generate a replacement identity on uncertainty. */
+    prepareBankMetadata(value: BankMetadataIntent): BankLifecycleCommand {
+      if (value.kind !== 'bank.rename' && value.kind !== 'bank.archive') throw new TypeError('Unsupported metadata intent');
+      requireAccountFields(value, value.kind === 'bank.rename'
+        ? ['accountId', 'expectedRevision', 'kind', 'name'] : ['accountId', 'expectedRevision', 'kind']);
+      const millis = clock().getTime();
+      if (!Number.isSafeInteger(millis) || !Number.isSafeInteger(lifecycleSequence + 1)) throw new Error('Synthetic identity unavailable');
+      const operationKey = 'lifecycle:synthetic-c3f5:' + JSON.stringify([value.accountId, value.expectedRevision, millis, ++lifecycleSequence]);
+      return captureNewBankLifecycle({ ...value, operationKey }).command;
+    },
     prepare(value: SharedFormValue): SharedCreateCommand {
       const now = clock();
       const millis = now.getTime();

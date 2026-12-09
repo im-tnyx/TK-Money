@@ -12,6 +12,7 @@ import { createSyntheticAccountsOwner, createIsolatedV5SyntheticAccountsOwner } 
 import { createGuardedSharedAccountDatabase, createGuardedSharedV4AccountDatabase, createGuardedSharedV5AccountDatabase } from '../../src/data/sqlite/account-upgrade';
 import { createSharedAccountJournal, createSharedV4AccountJournal, createSharedV5AccountJournal } from '../../src/data/accounts/shared-account-journal';
 import { createBankLifecycleJournal } from '../../src/data/accounts/bank-lifecycle-journal';
+import { prepareBankManagementIntent } from '../../src/features/accounts/bank-management-intent';
 import type { BankCreateCommand } from '../../src/domain/accounts/bank/create-command';
 import type { BankLifecycleCommand } from '../../src/domain/accounts/bank/lifecycle-command';
 import { createAccountSetupSession, updateAccountSetup } from '../../src/features/accounts/account-setup-session';
@@ -379,5 +380,70 @@ test('V5 owner refuses corrupt prior schema without fallback or migration', asyn
     assert.equal(stats.opens, before + 1);
     assert.equal(stats.active, 0);
     assert.equal(rawVersion(path), 3);
+  } finally { await owner.close(); }
+}));
+
+
+test('isolated V5 Manage Accounts confirms Bank rename/archive with owner identity and rejects stale or double actions', async () => fixture(async (open, stats, path) => {
+  const owner = createIsolatedV5SyntheticAccountsOwner(open, clock);
+  try {
+    await owner.initialize();
+    const id = await save(owner, 'bank', '', 'Synthetic Bank');
+    const signed = await save(owner, 'bank', '-12.34', 'Signed Bank');
+    const { runtime } = shared(owner);
+    const current = runtime.getSnapshot();
+    const row = current.rows?.find(item => item.account.id === id);
+    assert.ok(row);
+    const target = { row, revision: current.revision };
+    const intent = prepareBankManagementIntent(target, current, 'rename', '  Renamed  ');
+    assert.ok(intent);
+    const first = runtime.manageBankMetadata(intent, target.revision);
+    assert.equal(await runtime.manageBankMetadata(intent, target.revision), false);
+    assert.equal(await first, true);
+    assert.deepEqual(runtime.getSnapshot().bankManagement, { status: 'settled', outcome: 'updated' });
+    assert.equal(await runtime.manageBankMetadata(intent, target.revision), false);
+    const after = runtime.getSnapshot();
+    const signedRow = after.rows?.find(item => item.account.id === signed);
+    assert.ok(signedRow);
+    assert.equal(prepareBankManagementIntent({ row: signedRow, revision: after.revision }, after, 'archive', ''), null);
+    assert.equal(await runtime.manageBankMetadata({ kind: 'bank.archive', accountId: signed, expectedRevision: 0 }, after.revision), false);
+    const renamed = after.rows?.find(item => item.account.id === id);
+    assert.ok(renamed);
+    assert.equal(renamed.account.name, 'Renamed');
+    assert.equal(renamed.bankRevision, 1);
+    const archive = prepareBankManagementIntent({ row: renamed, revision: after.revision }, after, 'archive', '');
+    assert.ok(archive);
+    assert.equal(await runtime.manageBankMetadata(archive, after.revision), true);
+    assert.equal(await owner.readHistory(id), null);
+    const archived = runtime.getSnapshot().rows?.find(item => item.account.id === id);
+    assert.equal(archived?.account.status, 'archived');
+    assert.deepEqual(archived?.paymentModes, row.paymentModes);
+    assert.equal(archived?.bankRevision, 2);
+    assert.equal((await owner.readHistory(signed))?.balance.minorUnits, -1234);
+  } finally { assert.equal(await owner.close(), true); }
+  const restarted = createIsolatedV5SyntheticAccountsOwner(open, clock);
+  try {
+    await restarted.initialize();
+    assert.equal(shared(restarted).value.rows?.find(item => item.account.name === 'Renamed')?.account.status, 'archived');
+    assert.equal(stats.peak, 1);
+    assert.equal(rawVersion(path), 5);
+  } finally { await restarted.close(); }
+}));
+
+test('live V3 Manage Accounts Bank remains read-only without lifecycle metadata', async () => fixture(async (open, stats, path) => {
+  const owner = createSyntheticAccountsOwner(open, clock);
+  try {
+    await owner.initialize();
+    const id = await save(owner, 'bank', '', 'V3 Bank');
+    const { runtime, value } = shared(owner);
+    const row = value.rows?.find(item => item.account.id === id);
+    assert.ok(row);
+    assert.equal(value.bankManagement, undefined);
+    assert.equal(row.bankRevision, undefined);
+    assert.equal(prepareBankManagementIntent({ row, revision: value.revision }, value, 'rename', 'Blocked'), null);
+    assert.equal(await runtime.manageBankMetadata({ kind: 'bank.rename', accountId: id, expectedRevision: 0, name: 'Blocked' }, value.revision), false);
+    assert.equal((await owner.readHistory(id))?.account.name, 'V3 Bank');
+    assert.equal(rawVersion(path), 3);
+    assert.equal(stats.peak, 1);
   } finally { await owner.close(); }
 }));
