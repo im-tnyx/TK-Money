@@ -9,9 +9,10 @@ import { CREDIT_CARD_MIGRATIONS } from './credit-card-migrations';
 import { OUTSTANDING_CARD_MIGRATIONS } from './outstanding-card-migrations';
 import { WALLET_MIGRATIONS } from './wallet-migrations';
 import { LOAN_MIGRATIONS } from './loan-migrations';
+import { INVESTMENT_MIGRATIONS } from './investment-migrations';
 import { inspectSharedV6AccountJournalInSession, inspectSharedV7AccountJournalInSession } from '../accounts/shared-v6-account-journal';
 import { inspectBankLifecycleInSession } from '../accounts/bank-lifecycle-journal';
-import { loadVerifiedBankLifecycleHistory, verifyPristineBankLifecycleHistory, verifyPristineCreditCardV6History, loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory, loadVerifiedV8SharedHistory, loadVerifiedV8SharedHistoryUnderOwnerSchema } from '../accounts/shared-storage-evidence';
+import { loadVerifiedBankLifecycleHistory, verifyPristineBankLifecycleHistory, verifyPristineCreditCardV6History, loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory, loadVerifiedV8SharedHistory, loadVerifiedV8SharedHistoryUnderOwnerSchema, loadVerifiedV9SharedHistory, loadVerifiedV9SharedHistoryUnderOwnerSchema } from '../accounts/shared-storage-evidence';
 import { createSqliteDatabase, SqliteFoundationError, type ReadSession, type SqliteDriver } from './database';
 
 type SchemaRow = { name: string; type: string; sql: string };
@@ -22,9 +23,9 @@ function requireConsistent(value: unknown): asserts value {
 
 /** Only parse the repository's fixed, trusted migration statements. This is not a
  * general SQL parser. Unknown statement shapes fail closed, never normalize stored DDL. */
-function expectedSchema(version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9): Map<string, SchemaRow> {
+function expectedSchema(version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10): Map<string, SchemaRow> {
   const expected = new Map<string, SchemaRow>();
-  const migrations = version === 9 ? LOAN_MIGRATIONS : version === 8 ? WALLET_MIGRATIONS : version === 7 ? OUTSTANDING_CARD_MIGRATIONS : version === 6 ? CREDIT_CARD_MIGRATIONS : version === 5 ? BANK_LIFECYCLE_JOURNAL_MIGRATIONS : version === 4 ? BANK_LIFECYCLE_MIGRATIONS : ACCOUNT_JOURNAL_MIGRATIONS;
+  const migrations = version === 10 ? INVESTMENT_MIGRATIONS : version === 9 ? LOAN_MIGRATIONS : version === 8 ? WALLET_MIGRATIONS : version === 7 ? OUTSTANDING_CARD_MIGRATIONS : version === 6 ? CREDIT_CARD_MIGRATIONS : version === 5 ? BANK_LIFECYCLE_JOURNAL_MIGRATIONS : version === 4 ? BANK_LIFECYCLE_MIGRATIONS : ACCOUNT_JOURNAL_MIGRATIONS;
   for (const migration of migrations.slice(0, version)) {
     const statements = migration.sql.trim().split(/(?=^(?:CREATE |INSERT |DROP )\b)/m).map(sql => sql.trim()).filter(Boolean);
     for (const sql of statements) {
@@ -47,15 +48,17 @@ function expectedSchema(version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9): Map<string, Sch
             sql === 'INSERT INTO account_v7_empty_slots_guard SELECT COUNT(*) FROM pending_bank_lifecycle;')) ||
           (version >= 8 && (sql === 'INSERT INTO account_v8_empty_slots_guard SELECT COUNT(*) FROM pending_account_create;' ||
             sql === 'INSERT INTO account_v8_empty_slots_guard SELECT COUNT(*) FROM pending_bank_lifecycle;')) ||
-          (version === 9 && (sql === 'INSERT INTO account_v9_empty_slots_guard SELECT COUNT(*) FROM pending_account_create;' ||
-            sql === 'INSERT INTO account_v9_empty_slots_guard SELECT COUNT(*) FROM pending_bank_lifecycle;')));
+          (version >= 9 && (sql === 'INSERT INTO account_v9_empty_slots_guard SELECT COUNT(*) FROM pending_account_create;' ||
+            sql === 'INSERT INTO account_v9_empty_slots_guard SELECT COUNT(*) FROM pending_bank_lifecycle;')) ||
+          (version === 10 && (sql === 'INSERT INTO account_v10_empty_slots_guard SELECT COUNT(*) FROM pending_account_create;' ||
+            sql === 'INSERT INTO account_v10_empty_slots_guard SELECT COUNT(*) FROM pending_bank_lifecycle;')));
       }
     }
   }
   return expected;
 }
 
-async function verifySchema(session: ReadSession, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9): Promise<void> {
+async function verifySchema(session: ReadSession, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10): Promise<void> {
   const expected = expectedSchema(version);
   const rows = await session.all<SchemaRow>("SELECT name,type,sql FROM sqlite_schema WHERE substr(name,1,7) <> 'sqlite_'", []);
   requireConsistent(rows.length === expected.size);
@@ -392,4 +395,43 @@ export function createGuardedLoanFixtureDatabase(open: () => Promise<SqliteDrive
   });
   return Object.freeze({ initialize: database.initialize,
     readPriorHistory: () => database.write(readReadyLoanFoundation), close: database.close });
+}
+
+/** Exact schema only. A future V10 owner must separately verify full
+ * Investment history and both pending lanes in its serialized operation. */
+export function verifyInvestmentV10Schema(session: ReadSession): Promise<void> {
+  return verifySchema(session, 10);
+}
+
+async function readReadyInvestmentFoundation(session: ReadSession) {
+  // Preserve the entire verified V9 history on actual V10 physical schema.
+  // No Investment receipt, account, evidence or pending intent is admitted
+  // by this migration-only foundation.
+  return loadVerifiedV9SharedHistoryUnderOwnerSchema(session, async ownerSession => {
+    await verifyInvestmentV10Schema(ownerSession);
+    await requireIdleLoanFoundation(ownerSession);
+    requireConsistent(await ownerSession.first('SELECT 1 FROM investment_create_evidence LIMIT 1', []) === null);
+  });
+}
+
+/** Synthetic migration foundation only: empty V0, exact idle verified V9
+ * or pristine V10 with prior history. No raw writer, auto-recovery,
+ * skipped versions, real financial data or native registration. */
+export function createGuardedInvestmentFixtureDatabase(open: () => Promise<SqliteDriver>) {
+  const database = createSqliteDatabase(open, INVESTMENT_MIGRATIONS, {
+    async beforeMigrations(session, version) {
+      if (version === 0) return;
+      if (version === 10) { await readReadyInvestmentFoundation(session); return; }
+      requireConsistent(version === 9);
+      await verifyLoanV9Schema(session);
+      await requireIdleLoanFoundation(session);
+      await loadVerifiedV9SharedHistory(session);
+    },
+    async afterMigrations(session, version) {
+      requireConsistent(version === 10);
+      await readReadyInvestmentFoundation(session);
+    },
+  });
+  return Object.freeze({ initialize: database.initialize,
+    readPriorHistory: () => database.write(readReadyInvestmentFoundation), close: database.close });
 }

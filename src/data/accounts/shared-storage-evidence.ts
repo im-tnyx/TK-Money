@@ -298,6 +298,16 @@ export function loadVerifiedV9SharedHistory(session: ReadSession) {
 }
 export type VerifiedV9SharedHistory = Awaited<ReturnType<typeof loadVerifiedV9SharedHistory>>;
 
+/** V9-only history semantics on the exact verified V10 owner schema.
+ * Caller supplies the full schema/idle/evidence gate in the same transaction.
+ * Do not spoof PRAGMA or extend V9 financial eligibility. */
+export async function loadVerifiedV9SharedHistoryUnderOwnerSchema(session: ReadSession,
+    verifyExactOwnerSchema: (session: ReadSession) => Promise<void>): Promise<VerifiedV9SharedHistory> {
+  await verifyExactOwnerSchema(session);
+  requireSharedEvidence((await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version === 10);
+  return loadVerifiedCreationHistory(session, 9, true, true, 10);
+}
+
 /** Project a proposed mixed snapshot using only already-verified original
  * liability evidence and explicitly supplied new opening evidence. */
 export function projectVerifiedMixedOpeningHistory(verified: MixedVerifiedHistory,
