@@ -2,12 +2,13 @@ import { requireAccountFields } from '../../../domain/accounts/account-validatio
 import { captureNewBankLifecycle } from '../../../domain/accounts/bank/lifecycle-codec';
 import type { BankLifecycleCommand } from '../../../domain/accounts/bank/lifecycle-command';
 import type { BankMetadataIntent, BankPaymentModeIntent } from './bank-lifecycle-journal';
+import { captureNewWalletCreate, WALLET_CREATE_PAYLOAD_VERSION, type WalletCreateCommand } from '../../../domain/accounts/wallet/create-codec';
 import { captureNewBankCreate } from '../../../domain/accounts/bank/create-codec';
 import { prepareCashCreate } from '../../../domain/accounts/cash/create-command';
 import { validateEffectiveDate, validateRecordedAt } from '../../../domain/ledger/financial-date';
 import { postingPrecision } from '../../../domain/money/currency';
 import { localCalendarToday } from '../calendar-date-draft';
-import type { SharedFormValue } from './shared-account-form';
+import type { SharedFormValue, WalletFormValue } from './shared-account-form';
 import type { SharedCreateCommand } from './shared-account-repository';
 
 /** One instance per synthetic V3 application owner. Not a production identity
@@ -64,4 +65,24 @@ export function createSyntheticSharedIdentityFactory(clock: () => Date = () => n
       return Object.freeze({ kind: 'cash', ...common, openingAmount });
     },
   });
+}
+
+/** Isolated Wallet identity candidate after future runtime live-origin admission.
+ * Existing Cash/Bank identity factory and native Save route remain unchanged. */
+export function createSyntheticWalletIdentityFactory(clock: () => Date = () => new Date()) {
+  let sequence = 0;
+  return (value: WalletFormValue): WalletCreateCommand => {
+    if (value.kind !== 'wallet' || value.appliedModes.length !== 0) throw new TypeError('Invalid Wallet intent');
+    const now = clock(), millis = now.getTime();
+    if (!Number.isSafeInteger(millis) || !Number.isSafeInteger(sequence + 1)) throw new Error('Synthetic Wallet identity unavailable');
+    const effectiveDate = validateEffectiveDate(localCalendarToday(now)), recordedAt = validateRecordedAt(now.toISOString());
+    const id = 'synthetic-c4:wallet:' + millis + ':' + ++sequence;
+    const captured = captureNewWalletCreate({ kind: 'wallet', payloadVersion: WALLET_CREATE_PAYLOAD_VERSION,
+      accountId: 'account:' + id, name: value.name, currency: value.currency, openingAmount: value.commandOpeningAmount,
+      effectiveDate, operationKey: 'create:' + id,
+      opening: value.minorUnits === 0 ? null : { eventId: 'event:' + id, entryId: 'entry:' + id,
+        operationKey: 'opening:' + id, recordedAt } });
+    if (captured.plan.amount.minorUnits !== value.minorUnits) throw new Error('Invalid Wallet opening amount');
+    return captured.command;
+  };
 }
