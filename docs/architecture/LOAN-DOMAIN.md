@@ -1,6 +1,6 @@
 # Borrowed Loan Add Account (C6)
 
-Status: C6a non-posting entered-terms candidate, not a financial Save or persistence activation. Owner Next Go after Wallet final audit, existing [Draft PR #31](https://github.com/im-tnyx/TK-Money/pull/31), baseline `b8690e7e709229cafd2aaa2cf1236ce2ba020742`.
+Status: C6a non-posting entered terms verified; C6b schedule-first direction recorded. The required manual outstanding proposal below is superseded, not implemented. No financial Save or persistence activation. Owner Next Go after Wallet final audit, existing [Draft PR #31](https://github.com/im-tnyx/TK-Money/pull/31), baseline `b8690e7e709229cafd2aaa2cf1236ce2ba020742`.
 
 ## Existing UI and approved boundary
 
@@ -22,7 +22,9 @@ Need explicit owner approval of Loan opening model before a durable command or s
 
 These are unresolved policy gates, not adopted decisions. No automatic postings, new account rows, reminder activation, native integration or production data. After approved opening/metadata contract, extend existing versioned storage/runtime in separate reviewable slices; Investment and final all-six-group acceptance remain pending.
 
-## C6b proposal: explicit existing-loan opening position (not approved)
+## C6b earlier proposal: explicit existing-loan opening position (superseded)
+
+Historical decision record only. The owner subsequently rejected requiring manual outstanding; follow the latest schedule-first section below instead. Do not implement the mandatory Outstanding Amount field.
 
 Owner Next continues Loan setup. C6a exact-head [Mobile CI](https://github.com/im-tnyx/TK-Money/actions/runs/48345098970/job/148449876651) passed 256 theme + 194 domain + 579 data + 352 preview = 1381/1381 tests, locked install, Expo compatibility, TypeScript and both bundles; attribution fixtures passed. Existing owner-approved six-group objective retains separate financial decisions ([issue #9](https://github.com/im-tnyx/TK-Money/issues/9#issuecomment-7520688984)). Review of current contract and available issue/PR discussions found no explicit approval of the Loan opening semantics. The following is a proposed design, not implemented financial policy.
 
@@ -42,3 +44,41 @@ Synthetic example: principal INR 100000, outstanding INR 75000, entered fee INR 
 UI decision: retain existing Name, Loan Amount, currency, EMI/date and More Details fields; add only explicit Outstanding Amount using the same shared money field and currency reset/admission if the owner approves this model. Never use a default equal to principal or an inferred zero. Alternative is to deliberately redefine the existing Loan Amount as actual outstanding and make original principal optional; that is a different product decision, not an implicit interpretation.
 
 C6b remains blocked on explicit owner approval of the opening model, including fee treatment and the additional field. No change to source code, UI, persistent schema, identities, loan ledger, live native owner or Save activation in this decision-only slice. Schedule, fee posting, actual disbursement, repayment and rate calculation contracts remain separate future decisions.
+
+## C6b owner direction: schedule-first Loan setup and historical statement
+
+Owner correction in the current conversation: the existing Loan UI already exists; many users do not know their outstanding amount. Keep Loan Amount as original principal and derive the installment principal/interest split and remaining principal using the original start date, EMI dates, EMI terms, processing fees and other charges. A Loan entered a year after origination should be able to show its retrospective calculated statement. Never subtract the entire EMI from principal. Supersedes the required manual Outstanding Amount proposal. This records the owner's product direction, not adoption of a specific lender interest convention or approval to invent historical payments.
+
+### Form scope
+
+Retain the existing LoanFields, shared money inputs, date picker, currency reset, More Details and design tokens. Existing first EMI date, principal, optional EMI, processing fee and interest rate fields stay. Add Loan Start Date and Other Charges using the existing shared components in a subsequent source slice; no mandatory outstanding input, no unrelated redesign. Preserve unknown optional values as null rather than zero. Proposed placement: Loan Start Date near First EMI Date, Other Charges in More Details. Existing rate and EMI may be optional for entered terms; a calculated schedule is unavailable until the inputs required by its chosen model are known. An explicitly entered zero rate is distinct from an unknown rate. Validate start and first EMI dates and preserve the originally selected civil day/month-end anchor. No new tenure, lender or payment-source field in this approved direction.
+
+### Separate terms, calculated schedule and actual history
+
+- Original principal and entered terms are separate from outstanding principal and any lender payoff amount. Store processing fees and other charges separately; do not assume they were paid, financed or included in principal. No automatic fee expense, fee capitalization, disbursement, or double counting. Treatment of fees/charges remains a financial decision gate.
+- Proposed first supported calculation model: fixed-rate, monthly reducing balance, nominal annual percentage with exact rational monthly rate (annual percentage / 1200). Use integer minor units and exact rational/BigInt arithmetic; proposed half-up rounding of each period interest to currency precision, then principal component = payment minus interest, remaining principal = previous principal minus principal component. Final installment is capped at remaining principal plus that period's interest, not a full EMI overpayment. Zero interest is an explicit valid input. Non-amortizing EMI, unsupported rate conventions, unknown EMI/rate, overflow and unsupported first-period terms produce an explicit unavailable/unsupported result rather than invented payoff. These conventions are proposed for the next engine; not yet an approved universal lender formula. Do not silently interpret flat rates or variable/daily-accrual loans as fixed monthly reducing balance.
+- Schedule dates are civil monthly due dates, anchored to original first-EMI day with short-month clamping without drift. First EMI Date is not Loan Start Date. A full-month example assumes one complete month from start to first due date. Irregular first periods require an explicit lender-compatible day-count/stub rule; do not ignore the start date or silently charge a full month. Define supported horizon/work limits and final installment behavior before implementation. Historical projection uses explicit as-of date, not the number of elapsed 30-day intervals.
+- Calculated statement rows should include installment index/date, opening principal, expected EMI, interest portion, principal portion, closing principal and payment status. Cumulative amounts are exact sums of the displayed minor-unit components. Calculate future and past scheduled rows from the same deterministic terms. A date being in the past proves a scheduled due date, not payment. For an existing Loan entered later, the statement may show the estimate assuming all due installments were paid on time, clearly marked as estimated/scheduled, never automatically label them paid. Propose a separate user-confirmed paid-through or actual-payment history reconciliation workflow (not mandatory outstanding entry). Missed/late payments, prepayments, changes in rate, fees, moratorium and lender rounding require actual history or supported adjustment rules. Actual principal/interest paid and verified ledger balance must not be inferred from the calendar alone.
+- Keep calculated outstanding separate from the verified signed liability ledger and label any unconfirmed projection; unknown is not zero. After an explicitly approved and reconciled historical baseline, represent confirmed remaining principal through the existing single-owner opening contract without replaying historical Cash/Bank movements or expenses that were never recorded. Do not automatically backdate transactions or create double counts. Future actual repayment contract should separate principal transfer (not expense), interest expense and explicitly paid charges, atomically under one operation identity. Past historical statement, confirmed facts and future planned rows are distinct; no implicit recurring posts.
+
+### Deterministic synthetic acceptance example
+
+Proposed fixed monthly example: INR 100000.00 original principal, 12% nominal annual interest, INR 5000.00 EMI; start 2025-12-10, first EMI 2026-01-10, as-of 2026-12-10 after the twelfth scheduled installment. Assumes full monthly periods, unchanged terms and all 12 installments paid on time; no fees/charges. With per-installment interest half-up rounded to minor units:
+
+| Installment | Opening principal (INR) | EMI (INR) | Interest (INR) | Principal (INR) | Closing principal (INR) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 100000.00 | 5000.00 | 1000.00 | 4000.00 | 96000.00 |
+| 2 | 96000.00 | 5000.00 | 960.00 | 4040.00 | 91960.00 |
+| 3 | 91960.00 | 5000.00 | 919.60 | 4080.40 | 87879.60 |
+| 12 | 53732.66 | 5000.00 | 537.33 | 4462.67 | 49269.99 |
+
+Total scheduled payments 60000.00, interest 9269.99, principal 50730.01, remaining principal 49269.99. Principal remaining is not 40000.00. Verify sum of principal plus interest equals total installments, original principal minus cumulative principal equals remaining principal, exact cents, and distinction between schedule and actual. Include additional zero-rate, missing terms, short-month/leap-date, irregular first-period, final partial EMI, insufficient EMI, late historical entry, and no-auto-posting cases.
+
+### Next implementation order
+
+1. Extend existing retained Loan draft/form for start date and optional other charges, sharing amount and calendar admission; no manual outstanding, no new UI system.
+2. Finalize explicit rate/rounding/calendar/first-period contract; implement pure deterministic amortization engine and retrospective statement projection with focused tests.
+3. Define historical reconciliation and verified opening evidence; then approved canonical creation receipt, additive migration, atomic Save/recovery and shared list/detail.
+4. Separate future repayment, reminders and actual statement handling. Preserve Investment and all-six-group acceptance and Credit Card Reminder/Billing/Pay roadmap.
+
+This documentation-only change records the owner's schedule-first direction. No application source, UI, migration, financial write, identity allocation, native owner or Save activation has changed. Exact rate period/model, rounding, irregular first period, fees/charges and historical confirmation policy are still explicit design decisions, not silently adopted financial rules.
