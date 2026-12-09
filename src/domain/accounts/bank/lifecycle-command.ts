@@ -57,7 +57,7 @@ function withinModeLimits(modes: readonly BankPaymentMode[]): boolean {
 function retainedModes(value: unknown): readonly BankPaymentMode[] {
   if (!Array.isArray(value) || value.length > 8) throw new TypeError('Invalid retained Bank modes');
   const ids = new Set<string>();
-  const modes = value.map(item => {
+  const modes = Array.from(value, item => {
     const raw = requireAccountFields(item, ['id', 'name', 'kind']);
     const choice = BANK_MODE_TYPES.find(mode => mode.kind === raw.kind);
     if (!choice) throw new TypeError('Unsupported retained Bank mode');

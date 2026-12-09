@@ -92,6 +92,7 @@ test('retained evidence rejects malformed snapshots without silently repairing; 
   for (const current of [{ ...state, account: { ...account, type: 'cash' } },
     { ...state, balance: createMoney('USD', 0) }, { ...state, balance: { ...state.balance, extra: 1 } },
     { ...state, account: { ...account, status: 'archived' }, balance: createMoney('INR', -1) },
+    { ...state, paymentModes: Array(1) },
     { ...state, paymentModes: [state.paymentModes[0], state.paymentModes[0]] },
     { ...state, paymentModes: [{ ...state.paymentModes[0], name: ' Daily ' }] },
     { ...state, paymentModes: [{ ...state.paymentModes[0], kind: 'unknown' }] }]) {
