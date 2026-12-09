@@ -33,8 +33,10 @@ function setup(group: 'cash' | 'bank' | 'credit-card' | 'wallet', amount = '25.6
   if (currency !== 'INR') {
     session = updateAccountSetup(session, { type: 'currency', group, value: currency, currency: 'INR',
       formRevision: session.formRevision, moneyRevision: session.moneyRevisions[group] }, prefs);
-    assert.ok(session.currencyChange);
-    session = updateAccountSetup(session, { type: 'currency.confirm', key: session.currencyChange.key }, prefs);
+    // Empty money drafts change currency immediately. Confirmation is only
+    // required when replacing a unit that already has entered money.
+    assert.equal(session.currencyChange, null);
+    assert.equal(session.drafts[group]?.currency, currency);
   }
   const origin = { currency, formRevision: session.formRevision, moneyRevision: session.moneyRevisions[group] };
   if (group === 'credit-card') {
