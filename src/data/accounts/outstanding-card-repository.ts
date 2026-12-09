@@ -1,9 +1,9 @@
 import { CREDIT_CARD_OUTSTANDING_PAYLOAD_VERSION, decodeOutstandingCreditCardCreateSnapshot,
   verifyOutstandingCreditCardCreateEvidence, type CreditCardOutstandingCreateSnapshot } from '../../domain/accounts/credit-card/outstanding-create-codec';
-import { verifyOutstandingCardV7Schema, verifyWalletV8Schema, verifyLoanV9Schema } from '../sqlite/account-upgrade';
+import { verifyOutstandingCardV7Schema, verifyWalletV8Schema, verifyLoanV9Schema, verifyInvestmentV10Schema } from '../sqlite/account-upgrade';
 import type { ReadSession, SqliteValue, WriteSession } from '../sqlite/database';
 import { verifyPreparedCreditCardAdmission } from './credit-card-repository';
-import { loadVerifiedV7SharedHistory, loadVerifiedV8SharedHistory, loadVerifiedV9SharedHistory, requireSharedEvidence, type VerifiedV7SharedHistory } from './shared-storage-evidence';
+import { loadVerifiedV7SharedHistory, loadVerifiedV8SharedHistory, loadVerifiedV9SharedHistory, loadVerifiedV10SharedHistory, requireSharedEvidence, type VerifiedV7SharedHistory } from './shared-storage-evidence';
 
 type Row = { slot_id: number; journal_version: number; account_kind: string; operation_key: string;
   command_json: string; payload_version: number; canonical_payload: string; phase: string; result_account_id: string | null };
@@ -11,12 +11,13 @@ type Slot = Readonly<{ phase: 'prepared' | 'committed'; snapshot: CreditCardOuts
 
 /** Transaction-local v4 slot/evidence reader. Never interpret another lane
  * as empty; the shared dispatcher owns staging, cancellation and ack. */
-async function readSlot(session: ReadSession, version: 7 | 8 | 9): Promise<Slot> {
-  if (version === 9) await verifyLoanV9Schema(session);
+async function readSlot(session: ReadSession, version: 7 | 8 | 9 | 10): Promise<Slot> {
+  if (version === 10) await verifyInvestmentV10Schema(session);
+  else if (version === 9) await verifyLoanV9Schema(session);
   else if (version === 8) await verifyWalletV8Schema(session);
   else await verifyOutstandingCardV7Schema(session);
   requireSharedEvidence(await session.first('SELECT 1 FROM pending_bank_lifecycle LIMIT 1', []) === null);
-  const verified = version === 9 ? await loadVerifiedV9SharedHistory(session) : version === 8 ? await loadVerifiedV8SharedHistory(session) : await loadVerifiedV7SharedHistory(session);
+  const verified = version === 10 ? await loadVerifiedV10SharedHistory(session) : version === 9 ? await loadVerifiedV9SharedHistory(session) : version === 8 ? await loadVerifiedV8SharedHistory(session) : await loadVerifiedV7SharedHistory(session);
   const rows = await session.all<Row>('SELECT * FROM pending_account_create', []);
   requireSharedEvidence(rows.length === 1);
   const row = rows[0];
@@ -37,7 +38,7 @@ async function one(session: WriteSession, sql: string, values: readonly SqliteVa
  * admission. Retained command is decoded, not re-admitted as a new draft.
  * All rows and the committed marker succeed together or roll back together.
  * No standalone write/connection, auto-recovery, or fabricated observation. */
-export async function commitPreparedOutstandingCardInSession(session: WriteSession, expectedJson: string, version: 7 | 8 | 9 = 7) {
+export async function commitPreparedOutstandingCardInSession(session: WriteSession, expectedJson: string, version: 7 | 8 | 9 | 10 = 7) {
   const expected = decodeOutstandingCreditCardCreateSnapshot(CREDIT_CARD_OUTSTANDING_PAYLOAD_VERSION,expectedJson);
   const slot = await readSlot(session, version);
   requireSharedEvidence(slot.snapshot.json === expected.json && slot.snapshot.canonicalPayload === expected.canonicalPayload);

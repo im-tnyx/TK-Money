@@ -1,7 +1,7 @@
 import { BANK_CREATE_PAYLOAD_VERSION, type BankCreateSnapshot } from '../../domain/accounts/bank/create-codec';
 import { planAccountOpening } from '../../domain/ledger/opening';
 import type { SqliteValue, WriteSession } from '../sqlite/database';
-import { loadVerifiedSharedHistory, loadVerifiedV4SharedHistory, loadVerifiedV5SharedHistory, loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory, loadVerifiedV8SharedHistory, loadVerifiedV9SharedHistory, planVerifiedV6BasicOpening, requireSharedEvidence } from './shared-storage-evidence';
+import { loadVerifiedSharedHistory, loadVerifiedV4SharedHistory, loadVerifiedV5SharedHistory, loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory, loadVerifiedV8SharedHistory, loadVerifiedV9SharedHistory, loadVerifiedV10SharedHistory, planVerifiedV6BasicOpening, requireSharedEvidence } from './shared-storage-evidence';
 
 async function insert(session: WriteSession, sql: string, params: readonly SqliteValue[]): Promise<void> {
   requireSharedEvidence((await session.run(sql, params)).changes === 1);
@@ -10,9 +10,9 @@ async function insert(session: WriteSession, sql: string, params: readonly Sqlit
 /** Trusted shared-journal writer only. The dispatcher must verify the exact
  * prepared slot in the SAME transaction before calling; no independent writer.
  * The caller must atomically update and verify the committed slot afterward. */
-export async function writeBankCreateInSession(session: WriteSession, snapshot: BankCreateSnapshot, version: 3 | 4 | 5 | 6 | 7 | 8 | 9 = 3): Promise<string> {
+export async function writeBankCreateInSession(session: WriteSession, snapshot: BankCreateSnapshot, version: 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 = 3): Promise<string> {
   const { command, plan } = snapshot;
-  const verified = version === 9 ? await loadVerifiedV9SharedHistory(session) : version === 8 ? await loadVerifiedV8SharedHistory(session) : version === 7 ? await loadVerifiedV7SharedHistory(session) : version === 6 ? await loadVerifiedV6SharedHistory(session) : version === 5 ? await loadVerifiedV5SharedHistory(session) :
+  const verified = version === 10 ? await loadVerifiedV10SharedHistory(session) : version === 9 ? await loadVerifiedV9SharedHistory(session) : version === 8 ? await loadVerifiedV8SharedHistory(session) : version === 7 ? await loadVerifiedV7SharedHistory(session) : version === 6 ? await loadVerifiedV6SharedHistory(session) : version === 5 ? await loadVerifiedV5SharedHistory(session) :
     version === 4 ? await loadVerifiedV4SharedHistory(session) : await loadVerifiedSharedHistory(session);
   requireSharedEvidence(!verified.receipts.some(row => row.operation_key === command.operationKey ||
     row.operation_key === command.opening?.operationKey || row.result_account_id === command.accountId));

@@ -5,8 +5,8 @@ import type { BankLifecycleBlockedReason, BankLifecycleJournal, BankLifecycleJou
   BankLifecycleStageResult } from '../../features/accounts/application/bank-lifecycle-journal';
 import type { createSqliteDatabase, ReadSession, WriteSession, SqliteValue } from '../sqlite/database';
 import { executeBankLifecycleInSession } from './bank-lifecycle-repository';
-import { verifyCreditCardV6Schema, verifyOutstandingCardV7Schema, verifyWalletV8Schema, verifyLoanV9Schema } from '../sqlite/account-upgrade';
-import { loadVerifiedV5SharedHistory, loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory, loadVerifiedV8SharedHistory, loadVerifiedV9SharedHistory, requireSharedEvidence, type VerifiedSharedHistory } from './shared-storage-evidence';
+import { verifyCreditCardV6Schema, verifyOutstandingCardV7Schema, verifyWalletV8Schema, verifyLoanV9Schema, verifyInvestmentV10Schema } from '../sqlite/account-upgrade';
+import { loadVerifiedV5SharedHistory, loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory, loadVerifiedV8SharedHistory, loadVerifiedV9SharedHistory, loadVerifiedV10SharedHistory, requireSharedEvidence, type VerifiedSharedHistory } from './shared-storage-evidence';
 
 type Database = ReturnType<typeof createSqliteDatabase>;
 type Row = { slot_id: number; journal_version: number; payload_version: number; operation_key: string; account_id: string;
@@ -97,6 +97,14 @@ export function createV9BankLifecycleJournal(database: Database): BankLifecycleJ
   return createVersionedBankLifecycleJournal(database, async session => {
     await verifyLoanV9Schema(session);
     return loadVerifiedV9SharedHistory(session);
+  });
+}
+
+/** V10 uses the same Bank receipt model and the full six-group history. */
+export function createV10BankLifecycleJournal(database: Database): BankLifecycleJournal {
+  return createVersionedBankLifecycleJournal(database, async session => {
+    await verifyInvestmentV10Schema(session);
+    return loadVerifiedV10SharedHistory(session);
   });
 }
 

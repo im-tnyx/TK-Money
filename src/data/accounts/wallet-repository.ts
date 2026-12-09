@@ -1,8 +1,8 @@
 import { WALLET_CREATE_PAYLOAD_VERSION, decodeWalletCreateSnapshot, verifyWalletCreateEvidence,
   type WalletCreateSnapshot } from '../../domain/accounts/wallet/create-codec';
-import { verifyWalletV8Schema, verifyLoanV9Schema } from '../sqlite/account-upgrade';
+import { verifyWalletV8Schema, verifyLoanV9Schema, verifyInvestmentV10Schema } from '../sqlite/account-upgrade';
 import type { ReadSession, SqliteValue, WriteSession } from '../sqlite/database';
-import { loadVerifiedV8SharedHistory, loadVerifiedV9SharedHistory, planVerifiedV6BasicOpening, requireSharedEvidence, type MixedVerifiedHistory } from './shared-storage-evidence';
+import { loadVerifiedV8SharedHistory, loadVerifiedV9SharedHistory, loadVerifiedV10SharedHistory, planVerifiedV6BasicOpening, requireSharedEvidence, type MixedVerifiedHistory } from './shared-storage-evidence';
 
 type Row = { slot_id: number; journal_version: number; account_kind: string; operation_key: string;
   command_json: string; payload_version: number; canonical_payload: string; phase: string; result_account_id: string | null };
@@ -24,11 +24,12 @@ export function verifyWalletPendingEvidence(verified: MixedVerifiedHistory, snap
         row.canonical_payload === snapshot.canonicalPayload));
   }
 }
-async function readSlot(session: ReadSession, version: 8 | 9) {
-  if (version === 9) await verifyLoanV9Schema(session);
+async function readSlot(session: ReadSession, version: 8 | 9 | 10) {
+  if (version === 10) await verifyInvestmentV10Schema(session);
+  else if (version === 9) await verifyLoanV9Schema(session);
   else await verifyWalletV8Schema(session);
   requireSharedEvidence(await session.first('SELECT 1 FROM pending_bank_lifecycle LIMIT 1', []) === null);
-  const verified = version === 9 ? await loadVerifiedV9SharedHistory(session) : await loadVerifiedV8SharedHistory(session);
+  const verified = version === 10 ? await loadVerifiedV10SharedHistory(session) : version === 9 ? await loadVerifiedV9SharedHistory(session) : await loadVerifiedV8SharedHistory(session);
   const rows = await session.all<Row>('SELECT * FROM pending_account_create', []);
   requireSharedEvidence(rows.length === 1);
   const row = rows[0];
@@ -47,7 +48,7 @@ async function one(session: WriteSession, sql: string, params: readonly SqliteVa
 /** Transaction-only Wallet creation. Caller owns the shared manager and
  * exact stage/recovery flow. No alternate connection, mutable balance or
  * fabricated metadata. All records and committed marker are atomic. */
-export async function commitPreparedWalletInSession(session: WriteSession, expectedJson: string, version: 8 | 9 = 8) {
+export async function commitPreparedWalletInSession(session: WriteSession, expectedJson: string, version: 8 | 9 | 10 = 8) {
   const expected = decodeWalletCreateSnapshot(WALLET_CREATE_PAYLOAD_VERSION, expectedJson);
   const slot = await readSlot(session, version);
   requireSharedEvidence(slot.snapshot.json === expected.json && slot.snapshot.canonicalPayload === expected.canonicalPayload);

@@ -1,3 +1,4 @@
+import type { BasicInvestmentCreateCommand } from '../../../domain/accounts/investment/create-codec';
 import type { LoanReadTerms } from '../../../domain/accounts/loan/read-terms';
 import type { BasicLoanCreateCommand } from '../../../domain/accounts/loan/create-codec';
 import type { WalletCreateCommand } from '../../../domain/accounts/wallet/create-codec';
@@ -15,10 +16,11 @@ export type SharedV6CreateCommand = SharedCreateCommand | CreditCardCreateComman
 export type SharedV7CreateCommand = SharedV6CreateCommand | CreditCardOutstandingCreateCommand;
 export type SharedV8CreateCommand = SharedV7CreateCommand | WalletCreateCommand;
 export type SharedV9CreateCommand = SharedV8CreateCommand | BasicLoanCreateCommand;
-export type CreateJournalState<C extends SharedV9CreateCommand> = Readonly<{ status: 'empty' }> |
+export type SharedV10CreateCommand = SharedV9CreateCommand | BasicInvestmentCreateCommand;
+export type CreateJournalState<C extends SharedV10CreateCommand> = Readonly<{ status: 'empty' }> |
   Readonly<{ status: 'prepared'; command: C }> |
   Readonly<{ status: 'committed'; command: C; accountId: string }>;
-export type CreateStageResult<C extends SharedV9CreateCommand> = CreateJournalState<C> |
+export type CreateStageResult<C extends SharedV10CreateCommand> = CreateJournalState<C> |
   Readonly<{ status: 'replayed'; accountId: string }>;
 export type SharedV6JournalState = CreateJournalState<SharedV6CreateCommand>;
 export type SharedV6StageResult = CreateStageResult<SharedV6CreateCommand>;
@@ -30,7 +32,7 @@ export type SharedV6AccountRow = SharedAccountRow & Readonly<{
 /** Shared application boundary. No native connection or SQLite session.
  * The V6 port can atomically inspect both lanes; legacy ports keep their
  * exact existing public contracts and receipt semantics. */
-export type AccountRuntimeRepository<C extends SharedV9CreateCommand, R extends SharedAccountRow> = Readonly<{
+export type AccountRuntimeRepository<C extends SharedV10CreateCommand, R extends SharedAccountRow> = Readonly<{
   inspect(): Promise<CreateJournalState<C>>;
   stage(command: C): Promise<CreateStageResult<C>>;
   commit(command: C): Promise<CreateJournalState<C>>;
@@ -39,7 +41,7 @@ export type AccountRuntimeRepository<C extends SharedV9CreateCommand, R extends 
   list(): Promise<readonly R[]>;
   manageCash(command: CashLifecycleCommand): Promise<CashLifecycleResult>;
 }>;
-export type VersionedAccountJournal<C extends SharedV9CreateCommand, R extends SharedAccountRow> =
+export type VersionedAccountJournal<C extends SharedV10CreateCommand, R extends SharedAccountRow> =
   Omit<AccountRuntimeRepository<C, R>, 'inspect'> & Readonly<{
     inspect(): Promise<Readonly<{ create: CreateJournalState<C>; bankLifecycle: BankLifecycleJournalState }>>;
     resume(command: C): Promise<CreateJournalState<C>>;
@@ -72,5 +74,14 @@ export type SharedV9AccountRow = SharedV8AccountRow & Readonly<{ loanTerms?: Loa
 export type SharedV9JournalState = CreateJournalState<SharedV9CreateCommand>;
 export type SharedV9StageResult = CreateStageResult<SharedV9CreateCommand>;
 export type SharedV9AccountRepository = VersionedAccountJournal<SharedV9CreateCommand, SharedV9AccountRow> & Readonly<{
+  readHistory(accountId: string): Promise<SharedAccountHistory | null>;
+}>;
+
+/** Isolated V10 transaction owner only; editor/runtime and Investment
+ * read metadata are separate later slices. */
+export type SharedV10AccountRow = SharedV9AccountRow;
+export type SharedV10JournalState = CreateJournalState<SharedV10CreateCommand>;
+export type SharedV10StageResult = CreateStageResult<SharedV10CreateCommand>;
+export type SharedV10AccountRepository = VersionedAccountJournal<SharedV10CreateCommand, SharedV10AccountRow> & Readonly<{
   readHistory(accountId: string): Promise<SharedAccountHistory | null>;
 }>;

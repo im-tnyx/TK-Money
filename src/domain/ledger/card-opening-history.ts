@@ -36,7 +36,21 @@ export function projectLoanOpeningHistory(accountsInput: unknown, eventsInput: u
   return projectOpeningHistory(accountsInput, eventsInput, evidenceInput, true);
 }
 
-function projectOpeningHistory(accountsInput: unknown, eventsInput: unknown, evidenceInput: unknown, includeLoans: boolean): BalanceProjection {
+/** Explicit V10-only projection. Investment is a recorded asset opening,
+ * not a basic posting lane or an inferred market valuation. */
+export function projectInvestmentOpeningHistory(accountsInput: unknown, eventsInput: unknown, evidenceInput: unknown): BalanceProjection {
+  return projectOpeningHistory(accountsInput, eventsInput, evidenceInput, true, true);
+}
+
+function verifiedOpening(event: LedgerEvent, account: Account): void {
+  if (account.type !== 'investment') { cardOpening(event); return; }
+  if (event.header.kind !== 'opening' || event.entries.length !== 1 || event.entries[0].money.minorUnits <= 0) {
+    throw new Error('Only positive historical Investment openings are supported');
+  }
+}
+
+function projectOpeningHistory(accountsInput: unknown, eventsInput: unknown, evidenceInput: unknown,
+    includeLoans: boolean, includeInvestments = false): BalanceProjection {
   if (!Array.isArray(accountsInput) || !Array.isArray(eventsInput) || !Array.isArray(evidenceInput)) {
     throw new TypeError('Invalid mixed opening history');
   }
@@ -49,8 +63,10 @@ function projectOpeningHistory(accountsInput: unknown, eventsInput: unknown, evi
     if (byId.has(account.id)) throw new Error('Duplicate account identity');
     byId.set(account.id, account);
     accounts.push(account);
-    if (account.type === 'credit-card' || (includeLoans && account.type === 'loan')) {
-      if (account.status !== 'active') throw new Error(account.type === 'loan' ? 'Loan lifecycle is not supported' : 'Credit Card lifecycle is not supported');
+    if (account.type === 'credit-card' || (includeLoans && account.type === 'loan') ||
+        (includeInvestments && account.type === 'investment')) {
+      if (account.status !== 'active') throw new Error(account.type === 'investment' ? 'Investment lifecycle is not supported' :
+        account.type === 'loan' ? 'Loan lifecycle is not supported' : 'Credit Card lifecycle is not supported');
       cards.set(account.id, account);
     } else {
       if (account.type !== 'cash' && account.type !== 'bank' && account.type !== 'wallet') {
@@ -74,7 +90,8 @@ function projectOpeningHistory(accountsInput: unknown, eventsInput: unknown, evi
       entryIds.add(entry.id);
     }
     if (event.entries.some(entry => cards.has(entry.accountId))) {
-      cardOpening(event);
+      const owner = event.entries.find(entry => cards.has(entry.accountId))!;
+      verifiedOpening(event, cards.get(owner.accountId)!);
       const id = event.entries[0].accountId;
       if (cardEvents.has(id)) throw new Error('Duplicate Credit Card opening');
       cardEvents.set(id, event);
@@ -101,7 +118,7 @@ function projectOpeningHistory(accountsInput: unknown, eventsInput: unknown, evi
       cardBalances.set(account.id, createMoney(account.currency, 0));
     } else {
       const expected = decodeEvent(raw.opening, [account]);
-      cardOpening(expected);
+      verifiedOpening(expected, account);
       if (!stored || JSON.stringify(expected) !== JSON.stringify(stored)) throw new Error('Credit Card opening evidence mismatch');
       cardBalances.set(account.id, stored.entries[0].money);
     }
@@ -124,8 +141,16 @@ function projectOpeningHistory(accountsInput: unknown, eventsInput: unknown, evi
     const zero = createMoney(currency, 0);
     // Also validate the combined supported opening-liability subtotal; do not let
     // unrelated assets conceal an unrepresentable aggregate of liabilities.
-    const cardTotal = sumMoney(currency, [...cardBalances.values()].filter(money => money.currency === currency));
-    return [Object.freeze({ currency, balance: sumMoney(currency, [prior?.balance ?? zero, cardTotal]),
+    const cardTotal = sumMoney(currency, [...cardBalances.values()].filter(money => money.currency === currency && money.minorUnits <= 0));
+    const investmentTotal = sumMoney(currency, [...cardBalances.values()].filter(money => money.currency === currency && money.minorUnits > 0));
+    if (includeInvestments) {
+      // Check signed position subtotals independently: a large debt must
+      // not mask an unsafe asset subtotal (or the reverse).
+      const positions = projectedAccounts.map(row => row.balance).filter(money => money.currency === currency);
+      sumMoney(currency, positions.filter(money => money.minorUnits > 0));
+      sumMoney(currency, positions.filter(money => money.minorUnits < 0));
+    }
+    return [Object.freeze({ currency, balance: sumMoney(currency, [prior?.balance ?? zero, cardTotal, investmentTotal]),
       income: prior?.income ?? zero, expense: prior?.expense ?? zero })];
   });
   return Object.freeze({ accounts: Object.freeze(projectedAccounts), currencies: Object.freeze(currencies) });

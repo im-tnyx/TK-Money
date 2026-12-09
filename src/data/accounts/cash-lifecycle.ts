@@ -4,7 +4,7 @@ import { projectLedgerBalances } from '../../domain/ledger/balance';
 import type { CashLifecycleResult } from '../../features/accounts/application/cash-repository';
 import type { createSqliteDatabase, WriteSession } from '../sqlite/database';
 import { loadBasicHistory } from './basic-history';
-import { loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory, loadVerifiedV8SharedHistory, loadVerifiedV9SharedHistory } from './shared-storage-evidence';
+import { loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory, loadVerifiedV8SharedHistory, loadVerifiedV9SharedHistory, loadVerifiedV10SharedHistory } from './shared-storage-evidence';
 
 /** Candidate: only name/status updates; a fresh serialized read supplies the balance and stale-form check. */
 export async function manageCashAccount(database: ReturnType<typeof createSqliteDatabase>, input: CashLifecycleCommand): Promise<CashLifecycleResult> {
@@ -17,8 +17,8 @@ export async function manageCashAccount(database: ReturnType<typeof createSqlite
 
 /** Trusted metadata writer: the caller must admit the schema and journal state
  * inside the same serialized write. Never expose this helper to a screen. */
-export async function writeCashLifecycleInSession(session: WriteSession, command: CashLifecycleCommand, version?: 6 | 7 | 8 | 9): Promise<CashLifecycleResult> {
-  const mixed = version === 9 ? await loadVerifiedV9SharedHistory(session) : version === 8 ? await loadVerifiedV8SharedHistory(session) : version === 7 ? await loadVerifiedV7SharedHistory(session) : version === 6 ? await loadVerifiedV6SharedHistory(session) : undefined;
+export async function writeCashLifecycleInSession(session: WriteSession, command: CashLifecycleCommand, version?: 6 | 7 | 8 | 9 | 10): Promise<CashLifecycleResult> {
+  const mixed = version === 10 ? await loadVerifiedV10SharedHistory(session) : version === 9 ? await loadVerifiedV9SharedHistory(session) : version === 8 ? await loadVerifiedV8SharedHistory(session) : version === 7 ? await loadVerifiedV7SharedHistory(session) : version === 6 ? await loadVerifiedV6SharedHistory(session) : undefined;
   const history = mixed?.history ?? await loadBasicHistory(session);
   const account = history.accounts.find(item => item.id === command.accountId);
   if (!account) return Object.freeze({ status: 'not-found' });
