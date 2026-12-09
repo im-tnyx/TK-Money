@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createLoanConfirmationInteraction } from '../../src/features/accounts/application/loan-confirmation-interaction';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -297,5 +298,86 @@ test('Loan row and read surface reject foreign metadata, positive debt, duplicat
     await assert.rejects(runtime.readHistory(row.account.id, view.revision));
     assert.equal(await runtime.readHistory(row.account.id, view.revision - 1), null);
     assert.equal(runtime.close(), true);
+  } finally { await journal.close(); }
+}));
+
+test('Loan review interaction makes the model step and exact affirmative action necessary for Save', async () => fixture(async path => {
+  const journal = owner(path), runtime = createSharedV9AccountRuntime(journal, clock);
+  try {
+    await runtime.initialize(); const value = loanForm(), editor = lease(runtime, () => value);
+    const interaction = createLoanConfirmationInteraction(editor, value, () => value, () => true);
+    assert.ok(interaction);
+    const modelStep = interaction.getSnapshot(); assert.ok(modelStep);
+    assert.equal(modelStep.phase, 'model');
+    assert.equal(await interaction.confirm(modelStep), false);
+    assert.deepEqual(counts(path), [0, 0, 0, 0, 0, 0, 0]);
+    assert.equal(interaction.chooseModel(modelStep), true);
+    const reviewed = interaction.getSnapshot(); assert.ok(reviewed); assert.equal(reviewed.phase, 'review');
+    assert.equal(reviewed.review.statement.projectedRemainingPrincipal.minorUnits, 4926999);
+    assert.equal(interaction.chooseModel(modelStep), false);
+    assert.equal(await interaction.confirm({ ...reviewed }), false);
+    assert.deepEqual(counts(path), [0, 0, 0, 0, 0, 0, 0]);
+    assert.deepEqual(await Promise.all([interaction.confirm(reviewed), interaction.confirm(reviewed)]), [true, false]);
+    assert.equal(runtime.getSnapshot().editor?.status, 'saved');
+    assert.deepEqual(counts(path), [1, 1, 1, 1, 1, 0, 0]);
+    assert.equal(editor.release(), true); assert.equal(runtime.close(), true);
+  } finally { await journal.close(); }
+}));
+
+test('Loan review dismiss and replacement lease never submit old model or confirmation callbacks', async () => fixture(async path => {
+  const journal = owner(path), runtime = createSharedV9AccountRuntime(journal, clock);
+  try {
+    await runtime.initialize(); const value = loanForm(), first = lease(runtime, () => value);
+    const old = createLoanConfirmationInteraction(first, value, () => value, () => true); assert.ok(old);
+    const modelStep = old.getSnapshot(); assert.ok(modelStep); assert.equal(old.chooseModel(modelStep), true);
+    const reviewStep = old.getSnapshot(); assert.ok(reviewStep);
+    assert.equal(old.dismiss(modelStep), false); assert.equal(old.dismiss(reviewStep), true);
+    assert.equal(first.release(), true);
+    const second = lease(runtime, () => value);
+    const fresh = createLoanConfirmationInteraction(second, value, () => value, () => true); assert.ok(fresh);
+    assert.equal(await old.confirm(reviewStep), false);
+    assert.equal(await fresh.confirm(reviewStep), false);
+    assert.deepEqual(counts(path), [0, 0, 0, 0, 0, 0, 0]);
+    assert.equal(second.release(), true); assert.equal(runtime.close(), true);
+  } finally { await journal.close(); }
+}));
+
+test('Loan review interaction rejects changed editor origin, blocked focus and unsupported schedule without staging', async () => fixture(async path => {
+  const journal = owner(path), runtime = createSharedV9AccountRuntime(journal, clock);
+  try {
+    await runtime.initialize(); let value = loanForm(), focused = true;
+    const editor = lease(runtime, () => value);
+    const interaction = createLoanConfirmationInteraction(editor, value, () => value, () => focused); assert.ok(interaction);
+    const modelStep = interaction.getSnapshot(); assert.ok(modelStep);
+    focused = false; assert.equal(interaction.chooseModel(modelStep), false);
+    focused = true; assert.equal(interaction.chooseModel(modelStep), true);
+    const reviewed = interaction.getSnapshot(); assert.ok(reviewed);
+    value = loanForm(loanSession(), 2);
+    assert.equal(await interaction.confirm(reviewed), false);
+    assert.equal(interaction.dismiss(reviewed), true);
+    value = loanForm(loanSession('INR', '2025-12-09', ''));
+    const unsupported = createLoanConfirmationInteraction(editor, value, () => value, () => focused); assert.ok(unsupported);
+    const next = unsupported.getSnapshot(); assert.ok(next); assert.equal(unsupported.chooseModel(next), true);
+    const unavailable = unsupported.getSnapshot(); assert.ok(unavailable);
+    assert.deepEqual(unavailable, { phase: 'unavailable', reason: 'missing-terms' });
+    assert.equal(await unsupported.confirm(unavailable), false);
+    assert.deepEqual(counts(path), [0, 0, 0, 0, 0, 0, 0]);
+    assert.equal(editor.release(), true); assert.equal(runtime.close(), true);
+  } finally { await journal.close(); }
+}));
+
+test('Loan UI interaction cannot confirm a reviewed schedule after local date changes', async () => fixture(async path => {
+  const journal = owner(path); let now = clock();
+  const runtime = createSharedV9AccountRuntime(journal, () => new Date(now));
+  try {
+    await runtime.initialize(); const value = loanForm(), editor = lease(runtime, () => value);
+    const interaction = createLoanConfirmationInteraction(editor, value, () => value, () => true); assert.ok(interaction);
+    const modelStep = interaction.getSnapshot(); assert.ok(modelStep); assert.equal(interaction.chooseModel(modelStep), true);
+    const reviewed = interaction.getSnapshot(); assert.ok(reviewed);
+    now = new Date(2026, 11, 10, 12);
+    assert.equal(await interaction.confirm(reviewed), false);
+    assert.equal(interaction.getSnapshot(), null);
+    assert.deepEqual(counts(path), [0, 0, 0, 0, 0, 0, 0]);
+    assert.equal(editor.release(), true); assert.equal(runtime.close(), true);
   } finally { await journal.close(); }
 }));

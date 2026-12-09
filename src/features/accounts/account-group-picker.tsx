@@ -9,20 +9,21 @@ import { AccountGroupIcon } from './account-group-icon';
 import { BankModeEditor, BankModeFooter } from './bank-payment-modes';
 import { CardDayChoices } from './credit-card-fields';
 import { CalendarDateChoices } from './calendar-date-choices';
+import { LoanConfirmationContent, LoanConfirmationFooter } from './loan-confirmation-content';
 
-type PickerProps = Pick<ReturnType<typeof useAddAccount>, 'sheetVisible' | 'choices' | 'modeEditor' | 'dayPicker' | 'calendarPicker' | 'currencyChange' | 'reduceMotion' | 'status' | 'onRetry' | 'onDismissSheet' | 'onPressDismissSheet'>;
+type PickerProps = Pick<ReturnType<typeof useAddAccount>, 'sheetVisible' | 'choices' | 'modeEditor' | 'dayPicker' | 'calendarPicker' | 'currencyChange' | 'loanReview' | 'reduceMotion' | 'status' | 'onRetry' | 'onDismissSheet' | 'onPressDismissSheet'>;
 
-export function AccountSetupSheet({ sheetVisible, choices, modeEditor, dayPicker, calendarPicker, currencyChange, reduceMotion, status, onRetry, onDismissSheet, onPressDismissSheet }: PickerProps) {
+export function AccountSetupSheet({ sheetVisible, choices, modeEditor, dayPicker, calendarPicker, currencyChange, loanReview, reduceMotion, status, onRetry, onDismissSheet, onPressDismissSheet }: PickerProps) {
   const { colors, fontStyle } = useAppTheme();
-  const title = modeEditor?.title ?? dayPicker?.title ?? calendarPicker?.title ?? (currencyChange ? 'Change Currency?' : 'Choose Account Group');
+  const title = loanReview ? 'Review Loan' : modeEditor?.title ?? dayPicker?.title ?? calendarPicker?.title ?? (currencyChange ? 'Change Currency?' : 'Choose Account Group');
   return <BottomSheet visible={sheetVisible} title={title} backdropLabel={'Close ' + title}
-    dismissLabel={modeEditor || currencyChange ? 'Cancel' : 'Done'}
-    dismissAccessibilityLabel={modeEditor ? 'Cancel payment mode' : currencyChange ? 'Cancel currency change' : dayPicker ? 'Dismiss day picker' : calendarPicker ? 'Dismiss date picker' : 'Dismiss account group picker'}
+    dismissLabel={loanReview || modeEditor || currencyChange ? 'Cancel' : 'Done'}
+    dismissAccessibilityLabel={loanReview ? 'Cancel Loan review' : modeEditor ? 'Cancel payment mode' : currencyChange ? 'Cancel currency change' : dayPicker ? 'Dismiss day picker' : calendarPicker ? 'Dismiss date picker' : 'Dismiss account group picker'}
     onDismiss={onDismissSheet} onPressDismiss={onPressDismissSheet} reduceMotion={reduceMotion} keyboardAvoiding
     headerGap="compact" actionPresentation="center" footerSpacing={modeEditor ? "roomy" : "standard"}
-    footer={modeEditor ? <BankModeFooter canApply={modeEditor.canApply} onApply={modeEditor.onApply} />
+    footer={loanReview ? <LoanConfirmationFooter {...loanReview} /> : modeEditor ? <BankModeFooter canApply={modeEditor.canApply} onApply={modeEditor.onApply} />
       : currencyChange ? <Button label="Change Currency" variant="filled" size="lg" width="full" disabled={currencyChange.disabled} onPress={currencyChange.onConfirm} /> : undefined}>
-    {modeEditor ? <BankModeEditor {...modeEditor} /> : dayPicker ? <CardDayChoices {...dayPicker} /> : calendarPicker ? <CalendarDateChoices {...calendarPicker} /> : currencyChange ?
+    {loanReview ? <LoanConfirmationContent {...loanReview} /> : modeEditor ? <BankModeEditor {...modeEditor} /> : dayPicker ? <CardDayChoices {...dayPicker} /> : calendarPicker ? <CalendarDateChoices {...calendarPicker} /> : currencyChange ?
       <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{currencyChange.description}</Text> : <>
     {status && <Text accessibilityLiveRegion="polite" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>{status}</Text>}
     {onRetry && <Pressable accessibilityRole="button" disabled={!sheetVisible} onPress={onRetry} style={styles.done}>

@@ -18,8 +18,16 @@ import { calendarHeaderPageSpan, calendarPageIndex, calendarPagePart, calendarPe
 import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction, type AccountSetupSession, type CurrencyChange } from './account-setup-session';
 import { sharedFormContext } from './application/shared-account-form';
 import { useSyntheticSharedEditor } from './use-synthetic-shared-editor';
+import { useV9AccountEditor } from './use-v9-account-editor';
+import { sharedV9FormContext } from './application/shared-v9-account-runtime';
+import type { V9Runtime } from './application/loan-confirmation-interaction';
+import { formatAccountAmount } from './account-overview';
 
-export function useAddAccount() {
+/** No default V9 activation. A separate isolated composition may inject an
+ * initialized runtime for this mount; never switch owners in an editor. */
+export function useAddAccount(v9Runtime: V9Runtime | null = null) {
+  const initialV9 = useRef(v9Runtime);
+  if (initialV9.current !== v9Runtime) throw new Error('Account editor owner changed');
   const router = useRouter();
   const navigation = useNavigation();
   const { tap } = useHapticFeedback();
@@ -55,6 +63,7 @@ export function useAddAccount() {
 
   function dispatch(action: AccountSetupAction) {
     if (closing.current || saveEditor.blocksEdits()) return;
+    if (v9Editor.hasActiveReview()) return;
     // Old native callbacks must not reconcile with their render's obsolete preferences.
     const latest = getSnapshot();
     const activePreferences = latest.isReady && !latest.hasReadError ? latest.preferences : null;
@@ -78,24 +87,38 @@ export function useAddAccount() {
   if (presentedModeEditor !== lastModeEditor) setLastModeEditor(presentedModeEditor);
   if (presentedCardDayPicker !== lastCardDayPicker) setLastCardDayPicker(presentedCardDayPicker);
   // A requested sheet blocks the underlying editor even before the first Android layout settles.
-  const sheetRequested = current.pickerOpen || activeModeEditor !== null || activeCardDayPicker !== null || activeCalendarDatePicker !== null || activeCurrencyChange !== null;
-  const sheetVisible = sceneReady && sheetRequested && !exitRequested;
+  const baseSheetRequested = current.pickerOpen || activeModeEditor !== null || activeCardDayPicker !== null || activeCalendarDatePicker !== null || activeCurrencyChange !== null;
   const activeMenu = current.modeMenu;
   const menuItem = activeMenu ? current.bankModes.items.find(({ id }) => id === activeMenu.id) : undefined;
   const menuOrigin = useRef<typeof activeMenu>(null);
   const menuAnchors = useRef(new Map<number, NativePopupAnchor>());
   useLayoutEffect(() => { menuOrigin.current = activeMenu; }, [activeMenu]);
-  const { interactionBlocked: overlayBlocked, preventRemove } = accountEditorInteraction(sheetRequested, activeMenu !== null, exitRequested);
-  const saveEditor = useSyntheticSharedEditor(
-    sharedFormContext(current, available ? accountCurrencies(preferences) : [], editRevision, available && sceneReady && !overlayBlocked),
+  const formOverlayBlocked = baseSheetRequested || activeMenu !== null || exitRequested;
+  const legacySaveEditor = useSyntheticSharedEditor(
+    sharedFormContext(current, available ? accountCurrencies(preferences) : [], editRevision, available && sceneReady && !formOverlayBlocked && !v9Runtime),
     () => {
       const latest = getSnapshot();
       const ready = latest.isReady && !latest.hasReadError;
       return sharedFormContext(ready ? reconcileAccountSetup(current, latest.preferences) : current,
         ready ? accountCurrencies(latest.preferences) : [], editRevision,
-        ready && sceneReady && !overlayBlocked && navigation.isFocused() && !closing.current && latestEdit.current === editRevision);
+        ready && sceneReady && !formOverlayBlocked && !v9Runtime && navigation.isFocused() && !closing.current && latestEdit.current === editRevision);
     },
   );
+  // The review sheet blocks native edits, but must not block its own live
+  // origin validation. All other overlays still block financial admission.
+  const v9Editor = useV9AccountEditor(v9Runtime,
+    sharedV9FormContext(current, available ? accountCurrencies(preferences) : [], editRevision, available && sceneReady && !formOverlayBlocked),
+    () => {
+      const latest = getSnapshot();
+      const ready = latest.isReady && !latest.hasReadError;
+      return sharedV9FormContext(ready ? reconcileAccountSetup(current, latest.preferences) : current,
+        ready ? accountCurrencies(latest.preferences) : [], editRevision,
+        ready && sceneReady && !formOverlayBlocked && navigation.isFocused() && !closing.current && latestEdit.current === editRevision);
+    }, () => navigation.isFocused() && !closing.current && !exitRequested);
+  const saveEditor = v9Runtime ? v9Editor : legacySaveEditor;
+  const sheetRequested = current.pickerOpen || activeModeEditor !== null || activeCardDayPicker !== null || activeCalendarDatePicker !== null || activeCurrencyChange !== null || v9Editor.reviewActive;
+  const sheetVisible = sceneReady && sheetRequested && !exitRequested;
+  const { interactionBlocked: overlayBlocked, preventRemove } = accountEditorInteraction(sheetRequested, activeMenu !== null, exitRequested);
   const interactionBlocked = overlayBlocked || saveEditor.locked;
   function dismissModeMenu() {
     if (closing.current || !activeMenu || menuOrigin.current?.key !== activeMenu.key) return;
@@ -119,6 +142,10 @@ export function useAddAccount() {
   function dismissSheet() {
     if (closing.current) return;
     Keyboard.dismiss();
+    if (v9Editor.hasActiveReview()) {
+      if (v9Editor.loanReview?.active) v9Editor.dismissReview(v9Editor.loanReview.state);
+      return;
+    }
     if (activeModeEditor) modeAction({ type: 'cancel', key: activeModeEditor.key });
     else if (activeCardDayPicker) dispatch({ type: 'card.day.close', key: activeCardDayPicker.key });
     else if (activeCalendarDatePicker) {
@@ -352,6 +379,10 @@ export function useAddAccount() {
 
   return {
     currencyChange,
+    loanReview: !baseSheetRequested && v9Editor.loanReview && v9Runtime ? {
+      ...v9Editor.loanReview, disabled: !sheetVisible || !v9Editor.loanReview.active || !available || saveEditor.locked,
+      format: (money: Parameters<typeof formatAccountAmount>[0]) => formatAccountAmount(money, preferences),
+    } : null,
     currencyNotice: reset ? 'Amounts cleared when currency changed from ' + reset.from + ' to ' + reset.to + '.' : null,
     groupLabel: ACCOUNT_GROUPS.find((choice) => choice.id === group)?.label ?? 'Choose Account Group',
     pickerOpen: current.pickerOpen && sheetVisible,
@@ -394,8 +425,8 @@ export function useAddAccount() {
     onCashRetryRefresh: !exitRequested && saveEditor.onRetryRefresh ? () => {
       if (!closing.current && navigation.isFocused()) saveEditor.onRetryRefresh?.();
     } : undefined,
-    saveAction: { label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !saveEditor.canSave || exitRequested,
-      onPress: () => { if (!closing.current && navigation.isFocused()) { Keyboard.dismiss(); saveEditor.save(); } } },
+    saveAction: { label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !saveEditor.canSave || exitRequested || sheetRequested || activeMenu !== null,
+      onPress: () => { if (!closing.current && !sheetRequested && activeMenu === null && navigation.isFocused()) { Keyboard.dismiss(); saveEditor.save(); } } },
     choices: ACCOUNT_GROUPS.map((choice) => ({
       id: choice.id,
       label: choice.label,
