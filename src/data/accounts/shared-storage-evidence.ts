@@ -17,7 +17,7 @@ export function requireSharedEvidence(condition: unknown): asserts condition {
 
 /** V3 and pristine V4 require exact creation metadata. The isolated replay path
  * additionally verifies every lifecycle receipt before accepting changed metadata. */
-async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4 | 5, replayLifecycle = false) {
+async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4 | 5 | 6, replayLifecycle = false) {
   requireSharedEvidence(!replayLifecycle || version >= 4);
   requireSharedEvidence((await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version === version);
   requireSharedEvidence((await session.first<{ foreign_keys: number }>('PRAGMA foreign_keys', []))?.foreign_keys === 1);
@@ -147,3 +147,13 @@ export async function loadVerifiedBankLifecycleHistory(session: ReadSession) {
 }
 
 export type VerifiedSharedHistory = Awaited<ReturnType<typeof loadVerifiedSharedHistory>>;
+
+/** V6 migration-only postflight/reopen: use the same strict Cash/Bank replay
+ * against version 6, not a fabricated V5 session. No Card or pending intent
+ * admission until the authoritative V6 verifier/dispatcher is implemented. */
+export async function verifyPristineCreditCardV6History(session: ReadSession): Promise<void> {
+  await loadVerifiedCreationHistory(session, 6, true);
+  for (const table of ['pending_account_create', 'pending_bank_lifecycle', 'credit_card_metadata', 'credit_card_create_evidence']) {
+    requireSharedEvidence(await session.first('SELECT 1 FROM ' + table + ' LIMIT 1', []) === null);
+  }
+}
