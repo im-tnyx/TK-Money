@@ -1,0 +1,81 @@
+name: Tanik Mobile QA Build
+
+# QA1b: admission only. Native compilation and artifacts are later slices.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: QA platform
+        required: true
+        type: choice
+        options: [android]
+        default: android
+      source:
+        description: Current main or explicitly selected owner PR
+        required: true
+        type: choice
+        options: [main, pr]
+        default: main
+      pr_number:
+        description: Open same-repository owner PR number (PR source only)
+        required: false
+        type: string
+        default: ''
+      expected_sha:
+        description: Full 40-character PR head SHA (required for PR source)
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  admit:
+    name: Admit exact QA source (no APK yet)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      source: ${{ steps.select.outputs.source }}
+      platform: ${{ steps.select.outputs.platform }}
+      head: ${{ steps.select.outputs.head }}
+      base: ${{ steps.select.outputs.base }}
+      pr_number: ${{ steps.select.outputs.pr_number }}
+    steps:
+      - name: Require fresh owner dispatch from main before checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = 'im-tnyx/TK-Money'
+          test "$GITHUB_REPOSITORY_ID" = '1475367706'
+          test "$GITHUB_REPOSITORY_OWNER_ID" = '271889561'
+          test "$GITHUB_REF" = 'refs/heads/main'
+          test "$GITHUB_EVENT_NAME" = 'workflow_dispatch'
+          test "$GITHUB_ACTOR" = 'im-tnyx'
+          test "$GITHUB_ACTOR_ID" = '271889561'
+          test "$GITHUB_TRIGGERING_ACTOR" = 'im-tnyx'
+          test "$GITHUB_RUN_ATTEMPT" = '1'
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+      - name: Check out trusted orchestration revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify trusted checkout
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Select and verify immutable source
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QA_PLATFORM: ${{ inputs.platform }}
+          QA_SOURCE: ${{ inputs.source }}
+          QA_PR_NUMBER: ${{ inputs.pr_number }}
+          QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: node scripts/native/select-mobile-qa-source.mjs
