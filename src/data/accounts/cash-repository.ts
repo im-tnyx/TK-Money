@@ -7,7 +7,7 @@ import type { CashRepository, CashCreateResult } from '../../features/accounts/a
 import type { createSqliteDatabase, SqliteValue, WriteSession } from '../sqlite/database';
 import { loadBasicHistory } from './basic-history';
 import { manageCashAccount } from './cash-lifecycle';
-import { loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory, planVerifiedV6BasicOpening } from './shared-storage-evidence';
+import { loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory, loadVerifiedV8SharedHistory, planVerifiedV6BasicOpening } from './shared-storage-evidence';
 
 type OperationRow = { payload_version: number; canonical_payload: string; result_account_id: string };
 
@@ -30,14 +30,14 @@ async function insert(session: WriteSession, sql: string, params: readonly Sqlit
   if ((await session.run(sql, params)).changes !== 1) throw new Error('Unexpected insert result');
 }
 
-type CashCreateAdmission = Readonly<{ kind: 'new-or-replay'; rawName: string; rawOpeningAmount: string }> | Readonly<{ kind: 'verified-journal' | 'verified-v6-journal' | 'verified-v7-journal' }>;
+type CashCreateAdmission = Readonly<{ kind: 'new-or-replay'; rawName: string; rawOpeningAmount: string }> | Readonly<{ kind: 'verified-journal' | 'verified-v6-journal' | 'verified-v7-journal' | 'verified-v8-journal' }>;
 
 /** Trusted data-layer helper: caller owns the serialized write and admission gate.
  * Verified journal commands were admitted at stage; historical pending slots must remain recoverable. */
 export async function writeCashCreateInSession(session: WriteSession, command: CashCreatePlanInput, admission: CashCreateAdmission): Promise<CashCreateResult> {
   const prior = await session.first<OperationRow>('SELECT payload_version,canonical_payload,result_account_id FROM account_create_operations WHERE operation_key=?', [command.operationKey]);
   if (prior) {
-    if (admission.kind === 'verified-v6-journal' || admission.kind === 'verified-v7-journal') throw new Error('Cash mixed prepared receipt conflict');
+    if (admission.kind === 'verified-v6-journal' || admission.kind === 'verified-v7-journal' || admission.kind === 'verified-v8-journal') throw new Error('Cash mixed prepared receipt conflict');
     return replay(session, prior, command);
   }
   if (admission.kind === 'new-or-replay') {
@@ -47,7 +47,9 @@ export async function writeCashCreateInSession(session: WriteSession, command: C
   }
   const { id, name, type, currency } = command.account;
   const planner = admission.kind === 'new-or-replay' ? planNewAccountOpening : planAccountOpening;
-  const plan = admission.kind === 'verified-v7-journal'
+  const plan = admission.kind === 'verified-v8-journal'
+    ? planVerifiedV6BasicOpening(await loadVerifiedV8SharedHistory(session), command)
+    : admission.kind === 'verified-v7-journal'
     ? planVerifiedV6BasicOpening(await loadVerifiedV7SharedHistory(session), command)
     : admission.kind === 'verified-v6-journal'
     ? planVerifiedV6BasicOpening(await loadVerifiedV6SharedHistory(session), command)

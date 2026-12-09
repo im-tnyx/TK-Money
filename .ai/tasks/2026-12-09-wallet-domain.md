@@ -23,3 +23,7 @@ Exact baseline `7dee09bf50d64337e55133b007387b04b9608a2b` [mobile CI](https://gi
 ## Handoff
 
 Next C4b: additive Wallet storage support, same journal/manager, full mixed verification and atomic Save/recovery. Avoid unnecessary Wallet metadata or parallel controller. Then runtime/list integration and final audit, Loan, Investment; all-six-group integrated audit before separately approved native activation.
+
+## C4b: additive V8 and shared atomic Wallet journal (2026-12-09 IST)
+
+Owner Next go on same Draft PR #31. Baseline `4a21e053a8d005bc84f9e342d4132019e6694b8b`, [exact CI](https://github.com/im-tnyx/TK-Money/actions/runs/48310651552/job/148326592733) 1229/1229 PASS, TypeScript/bundles/attribution PASS; three moderate dependency warnings. Scope: V8 migration with empty-slot and exact V7 history preflight; one Wallet original-command evidence table; full mixed receipt/ledger verifier; transaction-only Wallet writer; V8 extension of existing shared dispatcher and Cash/Bank/Card helpers; typed V8 port and same-manager history; 26 file-backed tests and this brief/domain record. Preserve V1–V7, all old triggers/records, provider, UI and older owner contracts. No new Wallet metadata/balance table, movement/lifecycle, native activation, production data, dependency/workflow/protection, new PR/branch or merge. New CI, local locked execution, independent review, physical acceptance and Project #3 PENDING_SYNC remain. Next C4c Wallet runtime/list admission and final audit; Loan and Investment after Wallet.

@@ -5,8 +5,8 @@ import type { BankLifecycleBlockedReason, BankLifecycleJournal, BankLifecycleJou
   BankLifecycleStageResult } from '../../features/accounts/application/bank-lifecycle-journal';
 import type { createSqliteDatabase, ReadSession, WriteSession, SqliteValue } from '../sqlite/database';
 import { executeBankLifecycleInSession } from './bank-lifecycle-repository';
-import { verifyCreditCardV6Schema, verifyOutstandingCardV7Schema } from '../sqlite/account-upgrade';
-import { loadVerifiedV5SharedHistory, loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory, requireSharedEvidence, type VerifiedSharedHistory } from './shared-storage-evidence';
+import { verifyCreditCardV6Schema, verifyOutstandingCardV7Schema, verifyWalletV8Schema } from '../sqlite/account-upgrade';
+import { loadVerifiedV5SharedHistory, loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory, loadVerifiedV8SharedHistory, requireSharedEvidence, type VerifiedSharedHistory } from './shared-storage-evidence';
 
 type Database = ReturnType<typeof createSqliteDatabase>;
 type Row = { slot_id: number; journal_version: number; payload_version: number; operation_key: string; account_id: string;
@@ -83,6 +83,13 @@ export function createV7BankLifecycleJournal(database: Database): BankLifecycleJ
   return createVersionedBankLifecycleJournal(database, async session => {
     await verifyOutstandingCardV7Schema(session);
     return loadVerifiedV7SharedHistory(session);
+  });
+}
+
+export function createV8BankLifecycleJournal(database: Database): BankLifecycleJournal {
+  return createVersionedBankLifecycleJournal(database, async session => {
+    await verifyWalletV8Schema(session);
+    return loadVerifiedV8SharedHistory(session);
   });
 }
 

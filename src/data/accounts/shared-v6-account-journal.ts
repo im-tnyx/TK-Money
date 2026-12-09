@@ -1,3 +1,4 @@
+import { captureNewWalletCreate, captureWalletCreateSnapshot, type WalletCreateSnapshot } from '../../domain/accounts/wallet/create-codec';
 import { validateAccountId } from '../../domain/accounts/account-validation';
 import { projectCreditCardDebt } from '../../domain/accounts/credit-card/create-command';
 import { captureCreditCardCreateSnapshot, captureNewCreditCardCreate, CREDIT_CARD_CREATE_PAYLOAD_VERSION,
@@ -7,26 +8,29 @@ import { captureNewOutstandingCreditCardCreate, captureOutstandingCreditCardCrea
 import { projectCreditCardLimitUsage } from '../../domain/accounts/credit-card/limit-usage';
 import { BANK_CREATE_PAYLOAD_VERSION } from '../../domain/accounts/bank/create-codec';
 import { prepareCashLifecycle, type CashLifecycleCommand } from '../../domain/accounts/cash/lifecycle-command';
-import type { SharedV6AccountRepository, SharedV6CreateCommand, SharedV7AccountRepository, SharedV7AccountRow, SharedV7CreateCommand,
+import type { SharedV6AccountRepository, SharedV6CreateCommand, SharedV7AccountRepository, SharedV7AccountRow, SharedV7CreateCommand, SharedV8AccountRepository, SharedV8CreateCommand,
   CreateJournalState, CreateStageResult, VersionedAccountJournal } from '../../features/accounts/application/shared-v6-account-repository';
-export type { SharedV6CreateCommand, SharedV6JournalState, SharedV6StageResult, SharedV7CreateCommand, SharedV7JournalState, SharedV7StageResult } from '../../features/accounts/application/shared-v6-account-repository';
+export type { SharedV6CreateCommand, SharedV6JournalState, SharedV6StageResult, SharedV7CreateCommand, SharedV7JournalState, SharedV7StageResult, SharedV8CreateCommand, SharedV8JournalState, SharedV8StageResult } from '../../features/accounts/application/shared-v6-account-repository';
 import type { BankLifecycleJournalState } from '../../features/accounts/application/bank-lifecycle-journal';
 import { createSqliteDatabase, SqliteFoundationError, type ReadSession, type SqliteDriver } from '../sqlite/database';
 import { CREDIT_CARD_MIGRATIONS } from '../sqlite/credit-card-migrations';
 import { OUTSTANDING_CARD_MIGRATIONS } from '../sqlite/outstanding-card-migrations';
-import { verifyCreditCardV6Schema, verifyOutstandingCardV7Schema } from '../sqlite/account-upgrade';
+import { WALLET_MIGRATIONS } from '../sqlite/wallet-migrations';
+import { verifyCreditCardV6Schema, verifyOutstandingCardV7Schema, verifyWalletV8Schema } from '../sqlite/account-upgrade';
 import { captureBasicSharedCreateSnapshot, isNewBasicSharedCreateAdmission, verifyBasicSharedPending } from './shared-account-journal';
 import { verifyPreparedCreditCardAdmission, commitPreparedCreditCardInSession } from './credit-card-repository';
 import { commitPreparedOutstandingCardInSession } from './outstanding-card-repository';
-import { createV6BankLifecycleJournal, createV7BankLifecycleJournal, inspectBankLifecycleInSession } from './bank-lifecycle-journal';
+import { commitPreparedWalletInSession, verifyWalletPendingEvidence } from './wallet-repository';
+import { createV6BankLifecycleJournal, createV7BankLifecycleJournal, createV8BankLifecycleJournal, inspectBankLifecycleInSession } from './bank-lifecycle-journal';
 import { writeCashCreateInSession } from './cash-repository';
 import { writeBankCreateInSession } from './bank-repository';
 import { writeCashLifecycleInSession } from './cash-lifecycle';
-import { loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory, requireSharedEvidence, type MixedVerifiedHistory } from './shared-storage-evidence';
+import { loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory, loadVerifiedV8SharedHistory, requireSharedEvidence, type MixedVerifiedHistory } from './shared-storage-evidence';
 
 type V6Snapshot = ReturnType<typeof captureBasicSharedCreateSnapshot> |
   (CreditCardCreateSnapshot & Readonly<{ kind: 'credit-card'; payloadVersion: 3 }>);
-type Snapshot = V6Snapshot | (CreditCardOutstandingCreateSnapshot & Readonly<{ kind: 'credit-card' }>);
+type V7Snapshot = V6Snapshot | (CreditCardOutstandingCreateSnapshot & Readonly<{ kind: 'credit-card' }>);
+type Snapshot = V7Snapshot | (WalletCreateSnapshot & Readonly<{ kind: 'wallet' }>);
 type Row = { slot_id: number; journal_version: number; account_kind: string; operation_key: string;
   command_json: string; payload_version: number; canonical_payload: string; phase: string; result_account_id: string | null };
 type Slot<S extends Snapshot> = Readonly<{ state: CreateJournalState<S['command']>; snapshot?: S; verified: MixedVerifiedHistory;
@@ -38,23 +42,28 @@ function capture(input: SharedV6CreateCommand): V6Snapshot {
     kind: 'credit-card' as const, payloadVersion: CREDIT_CARD_CREATE_PAYLOAD_VERSION });
   return captureBasicSharedCreateSnapshot(input);
 }
-function captureV7(input: SharedV7CreateCommand): Snapshot {
+function captureV7(input: SharedV7CreateCommand): V7Snapshot {
   if (input?.kind === 'credit-card' && 'payloadVersion' in input) {
     return Object.freeze({ ...captureOutstandingCreditCardCreateSnapshot(input), kind: 'credit-card' as const });
   }
   return capture(input);
 }
-function admitted(input: SharedV7CreateCommand, expected: Snapshot, version: 6 | 7): boolean {
+function captureV8(input: SharedV8CreateCommand): Snapshot {
+  if (input?.kind === 'wallet') return Object.freeze({ ...captureWalletCreateSnapshot(input), kind: 'wallet' as const });
+  return captureV7(input);
+}
+function admitted(input: SharedV8CreateCommand, expected: Snapshot, version: 6 | 7 | 8): boolean {
   try {
+    if (expected.kind === 'wallet') return version === 8 && captureNewWalletCreate(input).json === expected.json;
     if (expected.kind === 'credit-card') {
       return expected.payloadVersion === 4
-        ? version === 7 && captureNewOutstandingCreditCardCreate(input).json === expected.json
+        ? version >= 7 && captureNewOutstandingCreditCardCreate(input).json === expected.json
         : version === 6 && captureNewCreditCardCreate(input).json === expected.json;
     }
-    return input.kind !== 'credit-card' && isNewBasicSharedCreateAdmission(input, expected);
+    return (input.kind === 'cash' || input.kind === 'bank') && isNewBasicSharedCreateAdmission(input, expected);
   } catch { return false; }
 }
-function journalVersion(snapshot: Snapshot): number { return snapshot.kind === 'credit-card' ? snapshot.payloadVersion : 2; }
+function journalVersion(snapshot: Snapshot): number { return snapshot.kind === 'credit-card' || snapshot.kind === 'wallet' ? snapshot.payloadVersion : 2; }
 function state<S extends Snapshot>(snapshot: S, phase: 'prepared' | 'committed'): CreateJournalState<S['command']> {
   return phase === 'prepared' ? Object.freeze({ status: 'prepared', command: snapshot.command }) :
     Object.freeze({ status: 'committed', command: snapshot.command, accountId: snapshot.command.accountId });
@@ -62,11 +71,12 @@ function state<S extends Snapshot>(snapshot: S, phase: 'prepared' | 'committed')
 function cardOriginal(verified: MixedVerifiedHistory, accountId: string, version: 3 | 4) {
   return version === 4 ? verified.outstandingCardSnapshots?.get(accountId) : verified.cardSnapshots.get(accountId);
 }
-async function readSlot<S extends Snapshot>(session: ReadSession, version: 6 | 7,
+async function readSlot<S extends Snapshot>(session: ReadSession, version: 6 | 7 | 8,
     captureInput: (input: S['command']) => S): Promise<Slot<S>> {
-  if (version === 7) await verifyOutstandingCardV7Schema(session);
+  if (version === 8) await verifyWalletV8Schema(session);
+  else if (version === 7) await verifyOutstandingCardV7Schema(session);
   else await verifyCreditCardV6Schema(session);
-  const verified: MixedVerifiedHistory = version === 7 ? await loadVerifiedV7SharedHistory(session) : await loadVerifiedV6SharedHistory(session);
+  const verified: MixedVerifiedHistory = version === 8 ? await loadVerifiedV8SharedHistory(session) : version === 7 ? await loadVerifiedV7SharedHistory(session) : await loadVerifiedV6SharedHistory(session);
   const bankLifecycle = await inspectBankLifecycleInSession(session, verified);
   const rows = await session.all<Row>('SELECT * FROM pending_account_create', []);
   if (rows.length === 0) return { state: Object.freeze({ status: 'empty' }), verified, bankLifecycle };
@@ -81,18 +91,25 @@ async function readSlot<S extends Snapshot>(session: ReadSession, version: 6 | 7
   if (snapshot.kind === 'credit-card') {
     // V7 migration requires empty V6 slots. No new manual v3 intent is legal
     // in V7; old acknowledged v3 receipts remain available for exact replay.
-    requireSharedEvidence(snapshot.payloadVersion === (version === 7 ? 4 : 3));
+    requireSharedEvidence(snapshot.payloadVersion === (version >= 7 ? 4 : 3));
     if (row.phase === 'prepared') verifyPreparedCreditCardAdmission(verified, snapshot);
     else requireSharedEvidence(cardOriginal(verified, snapshot.command.accountId, snapshot.payloadVersion)?.json === snapshot.json &&
       verified.receipts.some(receipt => receipt.operation_key === snapshot.command.operationKey &&
         receipt.result_account_id === snapshot.command.accountId && receipt.payload_version === snapshot.payloadVersion &&
         receipt.canonical_payload === snapshot.canonicalPayload));
+  } else if (snapshot.kind === 'wallet') {
+    requireSharedEvidence(version === 8);
+    verifyWalletPendingEvidence(verified, snapshot, row.phase);
   } else await verifyBasicSharedPending(session, snapshot, row.phase, verified, version);
   return { state: state(snapshot, row.phase), snapshot, verified, bankLifecycle };
 }
 /** Read-only preflight for migration; verifies both actual V6 lanes. */
 export async function inspectSharedV6AccountJournalInSession(session: ReadSession) {
   const slot = await readSlot(session, 6, capture);
+  return Object.freeze({ create: slot.state, bankLifecycle: slot.bankLifecycle });
+}
+export async function inspectSharedV7AccountJournalInSession(session: ReadSession) {
+  const slot = await readSlot(session, 7, captureV7);
   return Object.freeze({ create: slot.state, bankLifecycle: slot.bankLifecycle });
 }
 function noLifecycle(slot: Slot<Snapshot>): void { requireSharedEvidence(slot.bankLifecycle.status === 'empty'); }
@@ -111,12 +128,19 @@ export function createSharedV6AccountJournal(database: Database): SharedV6Accoun
 
 /** Same dispatcher and transaction ownership. V7 only creates new v4 cards. */
 export function createSharedV7AccountJournal(database: Database): SharedV7AccountRepository {
-  const shared = createMixedAccountJournal<Snapshot>(database, 7, captureV7);
+  return createMixedHistoryJournal<V7Snapshot>(database, 7, captureV7);
+}
+export function createSharedV8AccountJournal(database: Database): SharedV8AccountRepository {
+  return createMixedHistoryJournal<Snapshot>(database, 8, captureV8);
+}
+function createMixedHistoryJournal<S extends Snapshot>(database: Database, version: 7 | 8,
+    captureInput: (input: S['command']) => S) {
+  const shared = createMixedAccountJournal<S>(database, version, captureInput);
   return Object.freeze({ ...shared,
     readHistory(accountId: string) {
       const id = validateAccountId(accountId);
       return database.write(async session => {
-        const slot = await readSlot(session, 7, captureV7);
+        const slot = await readSlot(session, version, captureInput);
         noLifecycle(slot);
         requireSharedEvidence(slot.state.status === 'empty');
         const { history, projection, lifecycleSnapshots, bankSnapshots } = slot.verified;
@@ -137,9 +161,9 @@ export function createSharedV7AccountJournal(database: Database): SharedV7Accoun
     },
   });
 }
-function createMixedAccountJournal<S extends Snapshot>(database: Database, version: 6 | 7,
+function createMixedAccountJournal<S extends Snapshot>(database: Database, version: 6 | 7 | 8,
     captureInput: (input: S['command']) => S): VersionedAccountJournal<S['command'], SharedV7AccountRow> {
-  const bankLifecycle = version === 7 ? createV7BankLifecycleJournal(database) : createV6BankLifecycleJournal(database);
+  const bankLifecycle = version === 8 ? createV8BankLifecycleJournal(database) : version === 7 ? createV7BankLifecycleJournal(database) : createV6BankLifecycleJournal(database);
   const read = (session: ReadSession) => readSlot(session, version, captureInput);
   async function clear(input: S['command'], phase: 'prepared' | 'committed'): Promise<void> {
     const expected = captureInput(input);
@@ -162,11 +186,14 @@ function createMixedAccountJournal<S extends Snapshot>(database: Database, versi
       let accountId: string;
       if (expected.kind === 'credit-card') {
         accountId = (expected.payloadVersion === 4
-          ? await commitPreparedOutstandingCardInSession(session, expected.json)
+          ? await commitPreparedOutstandingCardInSession(session, expected.json, version === 8 ? 8 : 7)
           : await commitPreparedCreditCardInSession(session, expected.json)).accountId;
+      } else if (expected.kind === 'wallet') {
+        requireSharedEvidence(version === 8);
+        accountId = (await commitPreparedWalletInSession(session, expected.json)).accountId;
       } else {
         if (expected.kind === 'cash') {
-          const result = await writeCashCreateInSession(session, expected.plan, { kind: version === 7 ? 'verified-v7-journal' : 'verified-v6-journal' });
+          const result = await writeCashCreateInSession(session, expected.plan, { kind: version === 8 ? 'verified-v8-journal' : version === 7 ? 'verified-v7-journal' : 'verified-v6-journal' });
           requireSharedEvidence(result.status === 'created'); accountId = result.accountId;
         } else accountId = await writeBankCreateInSession(session, expected, version);
         requireSharedEvidence((await session.run(
@@ -200,12 +227,16 @@ function createMixedAccountJournal<S extends Snapshot>(database: Database, versi
             requireSharedEvidence(prior.payload_version === expected.payloadVersion && original &&
               original.json === expected.json && original.canonicalPayload === expected.canonicalPayload &&
               prior.canonical_payload === expected.canonicalPayload);
+          } else if (expected.kind === 'wallet') {
+            requireSharedEvidence(version === 8);
+            verifyWalletPendingEvidence(slot.verified, expected, 'committed');
           } else requireSharedEvidence(expected.kind === 'bank' && prior.payload_version === BANK_CREATE_PAYLOAD_VERSION &&
             prior.canonical_payload === expected.canonicalPayload && slot.verified.bankSnapshots.has(prior.result_account_id));
           return Object.freeze({ status: 'replayed' as const, accountId: prior.result_account_id });
         }
         requireSharedEvidence(isAdmitted);
         if (expected.kind === 'credit-card') verifyPreparedCreditCardAdmission(slot.verified, expected);
+        else if (expected.kind === 'wallet') verifyWalletPendingEvidence(slot.verified, expected, 'prepared');
         else await verifyBasicSharedPending(session, expected, 'prepared', slot.verified, version);
         requireSharedEvidence((await session.run("INSERT INTO pending_account_create VALUES (1,?,?,?,?,?,?,'prepared',NULL)",
           [journalVersion(expected), expected.kind, expected.command.operationKey, expected.json,
@@ -276,4 +307,19 @@ export function createIsolatedSharedV7AccountOwner(open: () => Promise<SqliteDri
     },
   });
   return Object.freeze({ ...createSharedV7AccountJournal(database), initialize: database.initialize, close: database.close });
+}
+
+/** Exact existing synthetic V8 owner. Explicit recovery only. Migration and
+ * native activation remain separate; no new database or parallel owner. */
+export function createIsolatedSharedV8AccountOwner(open: () => Promise<SqliteDriver>) {
+  const database = createSqliteDatabase(open, WALLET_MIGRATIONS, {
+    async beforeMigrations(_session, version) {
+      if (version !== 8) throw new SqliteFoundationError('unsupported-schema');
+    },
+    async afterMigrations(session, version) {
+      if (version !== 8) throw new SqliteFoundationError('unsupported-schema');
+      await readSlot(session, 8, captureV8);
+    },
+  });
+  return Object.freeze({ ...createSharedV8AccountJournal(database), initialize: database.initialize, close: database.close });
 }
