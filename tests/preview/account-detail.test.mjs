@@ -49,7 +49,7 @@ test('detail renders one non-sticky monthly summary card with account balance an
   const top = detail.slice(detail.indexOf('<Card border="outline">'), detail.indexOf('{model?.days.map'));
   assert.equal((top.match(/<Card\b/g) ?? []).length, 1);
   assert.match(top, /monthly.deposit[\s\S]*?monthly.withdraw[\s\S]*?monthly.total[\s\S]*?model\?\.balance/);
-  assert.match(top, /summaryRow[\s\S]*?lastColumn[\s\S]*?BankPaymentModeAddButton[\s\S]*?CreditCardDetailSection/);
+  assert.match(top, /summaryRow[\s\S]*?!isCreditCard && \[styles.lastColumn,[\s\S]*?BankPaymentModeAddButton[\s\S]*?CreditCardDetailSection/);
   assert.doesNotMatch(detail, /StickySummarySurface|useStickyHeaderDock|stickySummary|fullWidthContent|onDetailScroll|detailInset/);
   assert.match(detail, /summaryRow: \{ flexDirection: 'row'/);
   assert.match(detail, /balanceCard: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.lg \}/);
@@ -63,7 +63,10 @@ test('credit detail has limit gauge, one-row payment actions and gated reminder 
   assert.match(section, /Limit Used[\s\S]*?utilisation.status[\s\S]*?Total Limit[\s\S]*?styles.track[\s\S]*?Amount Due[\s\S]*?label="Pay"[\s\S]*?Manage Reminders/);
   assert.match(section, /CreditUtilisationGauge/);
   assert.match(section, /label="Pay" size="sm" disabled/);
-  assert.match(section, /label="Save" size="md" disabled/);
+  assert.match(section, /footer=\{sheet === 'reminders' \? <Button label="Save" variant="filled" size="md" width="full" disabled/);
+  assert.equal((section.match(/<Button label="Save"/g) ?? []).length, 1);
+  assert.doesNotMatch(section.slice(section.indexOf("function ReminderDraft")), /<Button label="Save"/);
+  assert.doesNotMatch(section, /StyleSheet\.absoluteFillObject/);
   assert.match(section, /name="schedule"[\s\S]*?formatDays\(row.days\)[\s\S]*?formatTime\(row.minutes\)[\s\S]*?Delete reminder/);
   assert.doesNotMatch(section, /expo-notifications|expo-sqlite|AsyncStorage/);
 });

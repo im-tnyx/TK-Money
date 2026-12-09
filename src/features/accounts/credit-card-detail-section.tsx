@@ -79,7 +79,8 @@ export function CreditCardDetailSection({ card, reduceMotion }: { card: CreditCa
     </View>
     <BottomSheet visible={sheet !== null} contentMounted={sheet !== null}
       title={sheet === 'utilisation' ? 'Your Credit Utilisation' : 'Manage Reminders'}
-      backdropLabel="Close credit card details" dismissAccessibilityLabel="Close" onDismiss={close} reduceMotion={reduceMotion}>
+      backdropLabel="Close credit card details" dismissAccessibilityLabel="Close" onDismiss={close} reduceMotion={reduceMotion}
+      footer={sheet === 'reminders' ? <Button label="Save" variant="filled" size="md" width="full" disabled onPress={() => {}} /> : undefined}>
       {sheet === 'utilisation' && utilisation ? <>
         <CreditUtilisationGauge utilisation={utilisation} color={color} />
         <Text style={[body, { color, textAlign: 'center' }]}>{utilisation.status}</Text>
@@ -163,7 +164,6 @@ function ReminderDraft({ dueDay }: { dueDay: number | null }) {
         label={editing.field === 'days' ? formatDays(value) : formatTime(value)} onPress={() => choose(value)} />)}
     </View>}
     <Text style={caption}>Reminder editor preview. Suggested reminders are not saved or scheduled.</Text>
-    <View style={styles.end}><Button label="Save" size="md" disabled onPress={() => {}} /></View>
   </>;
 }
 
@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
   track: { height: transactionHistoryTokens.accountCard.trackHeight, borderRadius: radius.full, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.full },
   gauge: { width: '100%', aspectRatio: 240 / 128, justifyContent: 'center' },
-  gaugeValue: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  gaugeValue: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   reminderContent: { paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.sm, minHeight: transactionHistoryTokens.accountCard.reminderMinHeight },
   editable: { textDecorationLine: 'underline' },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

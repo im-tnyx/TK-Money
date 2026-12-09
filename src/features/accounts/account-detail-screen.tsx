@@ -52,7 +52,7 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
             <Text style={[caption, styles.center]}>Total</Text>
             <Text style={[amount, styles.center]}>{model?.monthly.total ?? '\u2014'}</Text>
           </View>
-          <View style={[styles.summaryColumn, styles.lastColumn, { borderLeftColor: dividerColor }]}>
+          <View style={[styles.summaryColumn, !isCreditCard && [styles.lastColumn, { borderLeftColor: dividerColor }]]}>
             <Text style={[caption, styles.center]}>{isCreditCard ? 'Outstanding' : 'Balance'}</Text>
             <Text style={[balance, styles.center]}>{(isCreditCard ? model?.creditCard?.outstanding : model?.balance) ?? '\u2014'}</Text>
           </View>
