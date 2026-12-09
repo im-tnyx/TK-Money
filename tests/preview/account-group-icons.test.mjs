@@ -5,12 +5,12 @@ import test from 'node:test';
 const read = file => readFileSync(file, 'utf8');
 const names = ['money', 'account_balance', 'account_balance_wallet', 'credit_card', 'money_bag', 'savings'];
 
-test('all six built-in group IDs share one typed exact regular 20dp symbol mapping', () => {
+test('all six built-in group IDs share one typed exact light 20dp symbol mapping', () => {
   const source = read('src/features/accounts/account-group-icon.tsx');
   const icons = read('src/shared/ui/material-symbol.tsx');
   const tabs = read('src/shared/ui/material-tab-icon.tsx');
-  const catalog = icons.slice(icons.indexOf('const regular20Symbols = {'), icons.indexOf('export type Regular20MaterialSymbolName'));
-  const entries = [...catalog.matchAll(/  ([a-z_]+): \{\n    weight: 400, viewBox: '0 -960 960 960',\n    d: '([^']+)',\n  \},/g)];
+  const catalog = icons.slice(icons.indexOf('const light20Symbols = {'), icons.indexOf('export type Light20MaterialSymbolName'));
+  const entries = [...catalog.matchAll(/  ([a-z_]+): \{\n    weight: 200, viewBox: '0 -960 960 960',\n    d: '([^']+)',\n  \},/g)];
   assert.deepEqual(entries.map(entry => entry[1]), names);
   const paths = entries.map(entry => entry[2]);
   assert.equal(new Set(paths).size, names.length);
@@ -19,11 +19,11 @@ test('all six built-in group IDs share one typed exact regular 20dp symbol mappi
     ["'credit-card'",'credit_card'],['loan','money_bag'],['investment','savings']]) {
     assert.ok(source.includes(id + ": '" + name + "'"));
   }
-  assert.match(source, /satisfies Record<AccountType, Regular20MaterialSymbolName>/);
-  assert.match(source, /<MaterialSymbol name=\{groupSymbols\[group\]\} weight=\{400\} size=\{accountFormTokens.leading.iconSize\}/);
+  assert.match(source, /satisfies Record<AccountType, Light20MaterialSymbolName>/);
+  assert.match(source, /<MaterialSymbol name=\{groupSymbols\[group\]\} weight=\{200\} size=\{accountFormTokens.leading.iconSize\}/);
   assert.doesNotMatch(source, /AccountGroupPickerIcon|name="database"/);
   assert.match(source, /colors.textSecondary : colors.textPrimary/);
-  assert.match(icons, /props.weight === 400 \? regular20Symbols\[props.name\]/);
+  assert.match(icons, /props.weight === 200 \? lightSymbols\[props.name\]/);
   assert.match(icons, /credit_card: \{\s*weight: 200,/);
   assert.match(tabs, /account_balance_wallet: \{\s*200: '[^']+',\s*300: '[^']+'/);
   assert.doesNotMatch(source, /#[0-9a-fA-F]{6}|<Svg|<Path|<Image|backgroundColor|borderRadius/);
@@ -122,7 +122,7 @@ test('Archived Accounts is a collapsed-by-default single card disclosure with re
   assert.match(settings, /sectionGap: size.dp10/);
   assert.match(geometry, /lg: size.dp16/);
   assert.equal((card.match(/<Card border="outline">/g) ?? []).length, 1);
-  assert.match(card, /<Card border="outline">\s*<SelectionRow label="Archived Accounts" density="account-list" dropdown expanded=\{expanded\} showChevron=\{false\}\s*trailing=\{<DisclosureIndicator expanded=\{expanded\} presentation="form" \/>\}\s*onPress=\{onToggle\} \/>/);
+  assert.match(card, /<Card border="outline">\s*<SelectionRow label="Archived Accounts" density="account-list" dropdown expanded=\{expanded\} showChevron=\{false\}\s*trailing=\{<DisclosureIndicator expanded=\{expanded\} presentation="account-list" \/>\}\s*onPress=\{onToggle\} \/>/);
   assert.match(card, /\{expanded && rows.map\(row => <View key=\{row.id\} style=\{\[styles.divider, \{ borderTopColor: dividerColor \}\]\}>\s*<SelectionRow label=\{row.name\} subtitle="Archived" value=\{row.amount\} density="account-list" separator=\{false\} showChevron=\{false\} \/>\s*<\/View>\)\}\s*<\/Card>/);
   assert.equal((card.match(/onPress=/g) ?? []).length, 1);
   assert.doesNotMatch(card, /onRestore|onDelete|accessibilityRole="header"/);
@@ -131,6 +131,7 @@ test('Archived Accounts is a collapsed-by-default single card disclosure with re
   assert.match(row, /onPress && showChevron && <DisclosureIndicator expanded=\{dropdown && expanded === true\} compact \/>/);
   assert.match(formChevron, /<DisclosureIndicator expanded=\{expanded\} presentation="form" \/>/);
   assert.match(disclosure, /presentation === 'form'\) return <MaterialSymbol name=\{name\} weight=\{300\} size=\{accountFormTokens.leading.iconSize\}/);
+  assert.match(disclosure, /presentation === 'account-list'\) return <MaterialSymbol name=\{name\} weight=\{200\} size=\{accountFormTokens.leading.iconSize\}/);
   assert.match(formTokens, /leading: \{ iconSize: size.dp20,/);
   assert.match(settings, /compactSize: size.dp12/);
   assert.match(row, /accessibilityState=\{\{ disabled, expanded, checked \}\}/);

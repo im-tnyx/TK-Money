@@ -104,7 +104,7 @@ function CalendarDatePages({ mode, yearRange, pagePart, onMode, navigation, choi
         <Pressable accessibilityRole="button" accessibilityLabel={'Previous ' + (mode === 'year' && part === 'year' ? 'year page' : part)}
           accessibilityState={{ disabled: previousDisabled || busy }} disabled={previousDisabled || busy} onPress={part === pagePart ? () => navigatePage(-1) : onPrevious}
           style={({ pressed }) => [styles.arrow, styles.previousArrow, (pressed || previousDisabled) && styles.muted]}>
-          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_right' : 'chevron_left'} weight={300} size={accountFormTokens.date.arrowIconSize} color={colors.textPrimary} />
+          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_right' : 'chevron_left'} weight={200} size={accountFormTokens.date.arrowIconSize} color={colors.textPrimary} />
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={'Choose ' + part + ', ' + accessibilityLabel}
           accessibilityHint={part === 'year' && yearRange ? 'Visible years ' + yearRange : undefined}
@@ -117,7 +117,7 @@ function CalendarDatePages({ mode, yearRange, pagePart, onMode, navigation, choi
         <Pressable accessibilityRole="button" accessibilityLabel={'Next ' + (mode === 'year' && part === 'year' ? 'year page' : part)}
           accessibilityState={{ disabled: nextDisabled || busy }} disabled={nextDisabled || busy} onPress={part === pagePart ? () => navigatePage(1) : onNext}
           style={({ pressed }) => [styles.arrow, styles.nextArrow, (pressed || nextDisabled) && styles.muted]}>
-          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_left' : 'chevron_right'} weight={300} size={accountFormTokens.date.arrowIconSize} color={colors.textPrimary} />
+          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_left' : 'chevron_right'} weight={200} size={accountFormTokens.date.arrowIconSize} color={colors.textPrimary} />
         </Pressable>
       </View>)}
     </View>

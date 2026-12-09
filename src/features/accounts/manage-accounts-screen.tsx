@@ -52,7 +52,7 @@ function AccountManagementSheet({ sheet }: { sheet: Model['sheet'] }) {
 function ArchivedAccountsCard({ rows, dividerColor, expanded, onToggle }: { rows: Model['archived']; dividerColor: string; expanded: boolean; onToggle: () => void }) {
   return <View style={styles.archivedSection}><Card border="outline">
     <SelectionRow label="Archived Accounts" density="account-list" dropdown expanded={expanded} showChevron={false}
-      trailing={<DisclosureIndicator expanded={expanded} presentation="form" />}
+      trailing={<DisclosureIndicator expanded={expanded} presentation="account-list" />}
       onPress={onToggle} />
     {expanded && rows.map(row => <View key={row.id} style={[styles.divider, { borderTopColor: dividerColor }]}>
       <SelectionRow label={row.name} subtitle="Archived" value={row.amount} density="account-list" separator={false} showChevron={false} />

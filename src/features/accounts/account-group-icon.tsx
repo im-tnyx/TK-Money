@@ -1,7 +1,7 @@
 import type { AccountType } from '../../domain/accounts/account-type';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { accountFormTokens } from '../../shared/theme/tokens';
-import { MaterialSymbol, type Regular20MaterialSymbolName } from '../../shared/ui/material-symbol';
+import { MaterialSymbol, type Light20MaterialSymbolName } from '../../shared/ui/material-symbol';
 
 const groupSymbols = {
   cash: 'money',
@@ -10,11 +10,11 @@ const groupSymbols = {
   'credit-card': 'credit_card',
   loan: 'money_bag',
   investment: 'savings',
-} as const satisfies Record<AccountType, Regular20MaterialSymbolName>;
+} as const satisfies Record<AccountType, Light20MaterialSymbolName>;
 
 /** One decorative themed 20dp group identity across account presentation surfaces. */
 export function AccountGroupIcon({ group, tone = 'primary' }: { group: AccountType; tone?: 'primary' | 'secondary' }) {
   const { colors } = useAppTheme();
-  return <MaterialSymbol name={groupSymbols[group]} weight={400} size={accountFormTokens.leading.iconSize}
+  return <MaterialSymbol name={groupSymbols[group]} weight={200} size={accountFormTokens.leading.iconSize}
     color={tone === 'secondary' ? colors.textSecondary : colors.textPrimary} />;
 }

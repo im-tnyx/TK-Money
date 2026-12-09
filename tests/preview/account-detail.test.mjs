@@ -164,7 +164,7 @@ test('saved Bank actions use the selected edit_line and smaller shared circles w
   const form = bank.slice(bank.indexOf('export function BankPaymentModes'), bank.indexOf('export function BankModeEditor'));
   assert.equal((saved.match(/<Button iconOnly variant="outline" size="xs"/g) ?? []).length, 2);
   assert.match(saved, /<MaterialSymbol name="edit_line" size=\{accountFormTokens.leading.iconSize\} color=\{color\}/);
-  assert.match(symbols, /edit_line: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'm399-144 97-96h320v96H399Z/);
+  assert.match(symbols, /edit_line: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'm392\.85-184 57-56H776v56H392\.85Z/);
   assert.match(formTokens, /leading: \{ iconSize: size.dp20/);
   assert.match(tokens, /xs: \{ visualHeight: size.dp30, touchHeight: size.dp44/);
   assert.match(button, /const width = circle \? metrics.touchHeight/);
@@ -196,8 +196,8 @@ test('linked payment mode disclosure uses plain official arrows at 24dp with 2dp
   assert.match(detail, /paymentHeadingLabel: \{ flexShrink: 1 \}/);
   assert.match(tokens, /leading: \{ iconSize: size.dp20/);
   assert.match(tokens, /paymentMode: \{ disclosureIconSize: size.dp24, disclosureGap: size.dp2,/);
-  assert.match(icons, /arrow_right: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M384-288v-384l192 192-192 192Z'/);
-  assert.match(icons, /arrow_drop_down: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M480-384 288-576h384L480-384Z'/);
+  assert.match(icons, /arrow_right: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M404-335\.69v-288\.62L548\.31-480 404-335\.69Z'/);
+  assert.match(icons, /arrow_drop_down: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M480-411\.69 335\.69-556h288\.62L480-411\.69Z'/);
   assert.match(hook, /onOpenPaymentModes: \(\) => openPaymentSheet\('list'\)/);
   assert.match(hook, /function closePaymentSheet\(displayed: PaymentSheet \| null\) \{\s*if \(!displayed \|\| submitting.current \|\| sheetRef.current\?\.key !== displayed.key\) return;\s*Keyboard.dismiss\(\);\s*updateSheet\(null\);/);
   assert.match(detail, /onDismiss=\{onDismissPaymentSheet\}/);
