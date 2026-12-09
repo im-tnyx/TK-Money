@@ -1,5 +1,9 @@
 # Current task
 
+## C3f5d integrated Account UI and haptic audit (2026-12-09 IST)
+
+Recovery baseline `6cb0169` 990/994 tests PASS; four stale Preview failures corrected at `fb24523`. Interaction commit `3256e29417c33d0de054bc93c91c4e1a8fcecf6b` adds busy/recovery entry guards, exact sheet-generation dismissal, V5 Add capability guard, consistent recovery/progress messaging and one regression case. Focused harness 23/23 PASS; full interaction CI observed in_progress. Existing tokens/styles and V3 native binding unchanged. Next C3f5e integrated regression; check residual shared toolbar stale-feedback policy and physical-device acceptance before V5 activation. Security/integrity, independent review and Project #3 PENDING_SYNC remain open. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f5d-integrated-account-ui-and-haptic-admission-audit-2026-12-09-ist).
+
 ## C3f5c Account recovery UI (2026-12-09 IST)
 
 Baseline `d518cdaf2bcb7d17046a7c51f80d71fcaa76416e` Mobile CI 990/990 PASS and both bundles PASS. Existing inline Account recovery card now projects all four recovery lanes, exact snapshot/phase/busy admission and explicit Inspect/Resume/Cancel/Acknowledge; no automatic replay or new writer. Three new file-backed cases plus extended existing owner cases and one Preview guard, focused source PASS; candidate CI pending. Next C3f5d UI/haptic audit, C3f5e integration, C3e physical-device baseline and review before activation. Live V3 remains unchanged in composition. Security/integrity and Project #3 PENDING_SYNC remain open. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f5c-account-recovery-presentation-and-exact-dispatch-2026-12-09-ist).
