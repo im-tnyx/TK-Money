@@ -159,6 +159,7 @@ test('account field icon, inset, height and display roles use the canonical scal
   assert.equal(accountFormTokens.topPadding, 8);
   assert.equal(accountFormTokens.verticalPadding, 16);
   assert.equal(accountFormTokens.sectionGap, 8);
+  assert.deepEqual(accountFormTokens.calculatedValues, { rowGap: spacing.lg, trackHeight: size.dp3, trackRadius: radius.full });
   assert.ok(accountFormTokens.fieldValueMinHeight >= currencySelectorTokens.iconSize + currencySelectorTokens.labelGap + accountFormTokens.captionMinHeight);
   assert.equal(accountFormTokens.paymentMode.addButtonWidth, 68);
   assert.equal(accountFormTokens.paymentMode.menuVisualSize, 28);

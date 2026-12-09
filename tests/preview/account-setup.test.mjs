@@ -75,7 +75,7 @@ test('Wallet uses the existing name/amount editor without Bank-specific fields, 
   assert.doesNotMatch(controller, /AsyncStorage|expo-sqlite|fetch\(|\bcommit\(/);
 });
 
-test('Credit Card retains reference field typography without a Card wrapper, shared money controls, one day-picker modal and disabled payment placeholders', () => {
+test('Credit Card retains flat fields, one day-picker modal and final calculated outline Card without payment placeholders', () => {
   const view = read('src/features/accounts/add-account-screen.tsx');
   const fields = read('src/features/accounts/credit-card-fields.tsx');
   const controls = read('src/features/accounts/account-form-fields.tsx');
@@ -87,7 +87,9 @@ test('Credit Card retains reference field typography without a Card wrapper, sha
   assert.match(fields, /<AccountNameField label="Name"/);
   assert.match(fields, /<AccountMoneyField label="Outstanding Amount" value=\{outstandingAmount\} onChange=\{onOutstandingAmount\} \{\.\.\.currency\} \/>/);
   assert.match(fields, /<AccountMoneyField label="Total Credit Limit"[^\n]*currencyChoices=\{currencyChoices\}/);
-  assert.doesNotMatch(fields, /<Card\b|<SurfaceBackground\b/);
+  assert.equal((fields.match(/<Card\b/g) ?? []).length, 1);
+  assert.match(fields, /<Card layout="content" border="outline">/);
+  assert.doesNotMatch(fields, /<SurfaceBackground\b/);
   assert.match(fields, /accessibilityValue=\{\{ text: value \+ ' of every month' \}\}/);
   assert.match(fields, /<AccountDateValue value=\{value\} suffix="of every month" \/>/);
   assert.match(controls, /financialFontStyle\('600'\)/);
@@ -98,17 +100,17 @@ test('Credit Card retains reference field typography without a Card wrapper, sha
   const outstanding = fields.indexOf('label="Outstanding Amount"');
   const total = fields.indexOf('label="Total Credit Limit"');
   const dates = fields.indexOf('{days.map');
-  const payment = fields.indexOf('accessibilityLabel="Payment From"');
+  const calculated = fields.indexOf('<Card layout="content" border="outline">');
   const available = fields.indexOf('>Available Limit</Text>');
   const utilization = fields.indexOf('>Credit Utilization</Text>');
   assert.ok(name >= 0 && name < outstanding && outstanding < total && total < dates &&
-    dates < available && available < utilization && utilization < payment);
+    dates < calculated && calculated < available && available < utilization);
+  assert.match(fields, /<\/Card>\s*<\/>;\s*\}/);
   assert.doesNotMatch(fields, /Opening Outstanding|label="Card Name"/);
   assert.match(controller, /outstandingAmount: cardDraft\.outstandingAmount/);
   assert.match(controller, /field: 'outstandingAmount', currency: cardDraft\.currency/);
   assert.match(controls, /accessibilityLabel=\{label \+ ', ' \+ currencyCode\}/);
-  assert.match(fields, /accessibilityLabel="Payment From"[^\n]*accessibilityState=\{\{ disabled: true \}\}/);
-  assert.match(fields, /<Toggle value=\{false\} disabled accessibilityLabel="Auto Pay" accessibilityHint="Not available yet" \/>/);
+  assert.doesNotMatch(fields, /Payment From|Auto Pay|label="From"|<Toggle\b/);
   assert.match(controller, /CARD_MONTH_DAYS\.map/);
   assert.match(controller, /type: 'card.day.close', key: activeCardDayPicker\.key/);
   assert.match(sheet, /dayPicker \? <CardDayChoices \{\.\.\.dayPicker\} \/>/);

@@ -15,7 +15,16 @@ test('Owner-approved Card form preserves existing inputs and adds only two calcu
   assert.match(fields, /creditUtilizationDisplay \?\? 'Unavailable'/);
   assert.match(controller, /creditCardDraftMetrics\(cardDraft, !!current.moneyInputErrors\['credit-card'\]\?\.length\)/);
   assert.match(controller, /formatExactAccountAmount\(cardMetrics.availableLimit/);
-  assert.doesNotMatch(fields, /Opening Debt|Confirm Opening Details|openingConfirmation|<Button\b|<Card\b|<BottomSheet\b|expo-sqlite/);
+  assert.doesNotMatch(fields, /Opening Debt|Confirm Opening Details|openingConfirmation|<Button\b|<BottomSheet\b|expo-sqlite|Payment From|Auto Pay|label="From"|<Toggle\b/);
+  assert.equal((fields.match(/<Card\b/g) ?? []).length, 1);
+  assert.match(fields, /<Card layout="content" border="outline">/);
+  assert.match(fields, />Calculated values<\/Text>/);
+  assert.match(fields, /<\/Card>\s*<\/>;\s*\}/);
+  assert.match(controller, /creditUtilizationBasisPoints: cardMetrics\?\.utilizationBasisPoints \?\? null/);
+  assert.match(fields, /\{creditUtilizationBasisPoints !== null && <View accessible=\{false\} pointerEvents="none"/);
+  assert.match(fields, /backgroundColor: colors\.surfaceBorder/);
+  assert.match(fields, /width: `\$\{creditUtilizationBasisPoints \/ 100\}%` as const, backgroundColor: colors\.accent/);
+  assert.match(fields, /height: accountFormTokens\.calculatedValues\.trackHeight/);
   assert.equal(existsSync('src/features/accounts/credit-card-opening-fields.tsx'), false);
   assert.equal(existsSync('src/features/accounts/use-isolated-v6-credit-card-editor.ts'), false);
   assert.equal(existsSync('src/features/accounts/application/credit-card-opening-editor.ts'), false);

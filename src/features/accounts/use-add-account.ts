@@ -454,6 +454,7 @@ export function useAddAccount() {
       creditLimit: cardDraft.creditLimit,
       availableLimitDisplay,
       creditUtilizationDisplay,
+      creditUtilizationBasisPoints: cardMetrics?.utilizationBasisPoints ?? null,
       onOutstandingAmount: (value: string) => dispatch({ type: 'card.money', field: 'outstandingAmount', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value, formRevision: current.formRevision }),
       onCreditLimit: (value: string) => dispatch({ type: 'card.money', field: 'creditLimit', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value, formRevision: current.formRevision }),
       days: (['billingDay', 'dueDay'] as const).map((field) => ({
