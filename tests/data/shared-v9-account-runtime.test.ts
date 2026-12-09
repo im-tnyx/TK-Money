@@ -88,9 +88,16 @@ function loanSession(currency: 'INR' | 'USD' = 'INR', startDate = '2025-12-09', 
   session = updateAccountSetup(session, { type: 'loan.money', field: 'emiAmount', value: '5000', ...moneyOrigin }, prefs);
   session = updateAccountSetup(session, { type: 'loan.details.toggle' }, prefs);
   session = updateAccountSetup(session, { type: 'loan.rate', value: annualRate }, prefs);
-  session = updateAccountSetup(session, { type: 'loan.money', field: 'fees', value: '1000', ...moneyOrigin }, prefs);
-  session = updateAccountSetup(session, { type: 'loan.money', field: 'otherCharges', value: '500', ...moneyOrigin }, prefs);
+  // Expanding More Details rotates the form revision. An old native callback
+  // must remain rejected; the actual new controls supply the fresh revision.
+  const stale = updateAccountSetup(session, { type: 'loan.money', field: 'fees', value: '1000', ...moneyOrigin }, prefs);
+  assert.equal(stale, session);
+  const detailsOrigin = { currency, formRevision: session.formRevision, moneyRevision: session.moneyRevisions.loan };
+  session = updateAccountSetup(session, { type: 'loan.money', field: 'fees', value: '1000', ...detailsOrigin }, prefs);
+  session = updateAccountSetup(session, { type: 'loan.money', field: 'otherCharges', value: '500', ...detailsOrigin }, prefs);
   session = updateAccountSetup(session, { type: 'loan.details.toggle' }, prefs);
+  assert.equal(session.drafts.loan?.fees, '1000');
+  assert.equal(session.drafts.loan?.otherCharges, '500');
   session = updateAccountSetup(session, { type: 'calendar.open', group: 'loan' }, prefs);
   const picker = session.calendarDatePicker; assert.ok(picker);
   session = updateAccountSetup(session, { type: 'calendar.navigate', key: picker.key, revision: picker.revision,
