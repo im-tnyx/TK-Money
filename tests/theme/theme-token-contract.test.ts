@@ -53,7 +53,7 @@ test('public theme entry points expose the same canonical declarations', () => {
   assert.equal(typographyTokens, typography.typographyTokens);
 });
 
-test('light and dark semantic color contract preserves existing values and the deposit role', () => {
+test('light and dark semantic color contract preserves existing values, deposit and utilisation roles', () => {
   assert.deepEqual(themeColors.light, {
     canvas: '#F5FAF7', surface: '#E7F0EA', surfaceGlass: 'rgba(224, 241, 250, 0.06)',
     surfaceGlassFallback: 'rgba(240, 247, 250, 0.54)', surfaceLiquidSheet: 'rgba(240, 247, 250, 0.88)',
@@ -61,7 +61,8 @@ test('light and dark semantic color contract preserves existing values and the d
     sheetBackdropSolid: 'rgba(0, 0, 0, 0.4)', sheetBackdropLiquid: 'rgba(0, 0, 0, 0.22)',
     toggleThumbOn: '#FFFFFF', toggleThumbOff: '#14362A', surfaceBorder: '#96AC9F',
     backButtonBorder: 'rgba(20, 54, 42, 0.12)', textPrimary: '#14362A', textSecondary: '#456155',
-    transactionDeposit: '#174F89', destructive: '#C62828', onDestructive: '#FFFFFF',
+    transactionDeposit: '#174F89', creditUtilisationOnTrack: '#1B553C', creditUtilisationUtilised: '#8A5300',
+    destructive: '#C62828', onDestructive: '#FFFFFF',
   });
   assert.deepEqual(themeColors.dark, {
     canvas: '#0D1117', surface: '#1A222C', surfaceGlass: 'rgba(22, 41, 56, 0.04)',
@@ -70,7 +71,8 @@ test('light and dark semantic color contract preserves existing values and the d
     sheetBackdropSolid: 'rgba(0, 0, 0, 0.4)', sheetBackdropLiquid: 'rgba(0, 0, 0, 0.22)',
     toggleThumbOn: '#0D1117', toggleThumbOff: '#FFFFFF', surfaceBorder: '#53687A',
     backButtonBorder: 'rgba(240, 246, 252, 0.14)', textPrimary: '#F0F6FC', textSecondary: '#ABB9C8',
-    transactionDeposit: '#AACFFF', destructive: '#FF5C5C', onDestructive: '#FFFFFF',
+    transactionDeposit: '#AACFFF', creditUtilisationOnTrack: '#9CDBBC', creditUtilisationUtilised: '#FFCA72',
+    destructive: '#FF5C5C', onDestructive: '#FFFFFF',
   });
   const accents = {
     green: ['#1B553C', '#9CDBBC'], blue: ['#174F89', '#AACFFF'],
@@ -181,9 +183,11 @@ test('history density is token-owned and keeps settings geometry unchanged', () 
   assert.equal(transactionHistoryTokens, historyTokens);
   assert.deepEqual(transactionHistoryTokens, {
     summary: { minHeight: 48, paddingVertical: 6, labelGap: 2 },
+    accountCard: { columnGap: 4, trackHeight: 6, reminderMinHeight: 46 },
     header: { minHeight: 40, paddingVertical: 6, paddingHorizontal: 12, gap: 4 },
     row: { minHeight: 48, paddingVertical: 4 },
   });
+  assert.ok(transactionHistoryTokens.accountCard.reminderMinHeight >= accountFormTokens.touchSize);
   assert.equal(settingsRow.minHeight, 56);
   assert.equal(settingsRow.paddingVertical, 14);
   assert.equal(settingsRow.compactPaddingVertical, 10);
