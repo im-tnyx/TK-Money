@@ -73,8 +73,6 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
           <Text style={[balance, styles.center]}>{model?.balance ?? '\u2014'}</Text>
         </View>
       </View>
-      {summaryDock.docked && <View accessible={false} pointerEvents="none"
-        style={[styles.stickyDivider, { backgroundColor: dividerColor }]} />}
     </StickySummarySurface>
     <View style={[styles.detailInset, styles.historyContent]}>
       <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
@@ -116,8 +114,7 @@ const styles = StyleSheet.create({
   balanceValue: { gap: spacing.sm },
   detailInset: { paddingHorizontal: layout.screenHorizontalPadding },
   historyContent: { gap: settingsLayoutTokens.sectionGap },
-  stickySummary: { paddingHorizontal: layout.screenHorizontalPadding + spacing.lg, paddingVertical: transactionHistoryTokens.summary.paddingVertical, flexShrink: 0 },
-  stickyDivider: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
+  stickySummary: { paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: transactionHistoryTokens.summary.paddingVertical, flexShrink: 0 },
   summary: { padding: spacing.lg, gap: spacing.sm },
   columns: { flexDirection: 'row', gap: spacing.sm },
   dateGroup: { flex: 2, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: transactionHistoryTokens.header.gap },

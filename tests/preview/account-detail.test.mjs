@@ -55,7 +55,7 @@ test('detail renders one top balance card and a separate cardless Deposit, Withd
   assert.doesNotMatch(summary, /<Card\b|<\/Card>|paymentHeader|Total Balance/);
   assert.match(detail, /balanceCard: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.lg \}/);
   assert.match(detail, /balanceValue: \{ gap: spacing.sm \}/);
-  assert.match(summary, /<StickySummarySurface docked=\{summaryDock.docked\} translateY=\{summaryDock.translateY\}>\s*<View style=\{\[styles.stickySummary, styles.columns\]\}>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Deposit<\/Text>\s*<Text[^>]*>\{model\?\.deposit[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Withdraw<\/Text>\s*<Text[^>]*>\{model\?\.withdraw[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Total<\/Text>\s*<Text[^>]*>\{model\?\.balance[^}]*\}<\/Text>\s*<\/View>\s*<\/View>\s*\{summaryDock.docked && <View accessible=\{false\} pointerEvents="none"\s*style=\{\[styles.stickyDivider, \{ backgroundColor: dividerColor \}\]\} \/>\}\s*<\/StickySummarySurface>$/);
+  assert.match(summary, /<StickySummarySurface docked=\{summaryDock.docked\} translateY=\{summaryDock.translateY\}>\s*<View style=\{\[styles.stickySummary, styles.columns\]\}>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Deposit<\/Text>\s*<Text[^>]*>\{model\?\.deposit[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Withdraw<\/Text>\s*<Text[^>]*>\{model\?\.withdraw[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Total<\/Text>\s*<Text[^>]*>\{model\?\.balance[^}]*\}<\/Text>\s*<\/View>\s*<\/View>\s*<\/StickySummarySurface>$/);
   assert.match(detail, /columns: \{ flexDirection: 'row', gap: spacing.sm \}/);
   assert.match(detail, /summaryColumn: \{ flex: 1, minWidth: 0, gap: transactionHistoryTokens.summary.labelGap \}/);
   assert.match(detail, /const amount = \[typographyTokens.financialAmount, financialFontStyle\('600'\)/);
@@ -90,7 +90,7 @@ test('account detail scrolls its balance card away and docks only the cardless t
   assert.match(scaffold, /topBar: \{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 \}/);
 });
 
-test('sticky summary uses compact token-owned geometry and shows one full-width hairline only when docked', () => {
+test('sticky summary keeps compact token-owned text insets and defers docked chrome to the shared surface', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
   const tokens = read('src/shared/theme/tokens/components/transaction-history.ts');
@@ -99,10 +99,8 @@ test('sticky summary uses compact token-owned geometry and shows one full-width 
   assert.match(detail, /const summaryDock = useStickyHeaderDock\(settingsLayoutTokens.sectionGap\)/);
   assert.match(detail, /stickySummary fullWidthContent onDetailScroll=\{summaryDock.onScroll\}/);
   assert.match(detail, /<View style=\{styles.detailInset\} onLayout=\{summaryDock.onLeadingLayout\}>/);
-  assert.match(detail, /\{summaryDock.docked && <View accessible=\{false\} pointerEvents="none"\s*style=\{\[styles.stickyDivider, \{ backgroundColor: dividerColor \}\]\} \/>\}/);
-  assert.equal((detail.match(/styles.stickyDivider\b/g) ?? []).length, 1);
-  assert.match(detail, /stickyDivider: \{ position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth \}/);
-  assert.match(detail, /stickySummary: \{ paddingHorizontal: layout.screenHorizontalPadding \+ spacing.lg, paddingVertical: transactionHistoryTokens.summary.paddingVertical, flexShrink: 0 \}/);
+  assert.doesNotMatch(detail, /stickyDivider|<SurfaceBackground\b|<BlurView\b/);
+  assert.match(detail, /stickySummary: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: transactionHistoryTokens.summary.paddingVertical, flexShrink: 0 \}/);
   assert.match(detail, /detailInset: \{ paddingHorizontal: layout.screenHorizontalPadding \}/);
   assert.match(detail, /historyContent: \{ gap: settingsLayoutTokens.sectionGap \}/);
   assert.match(detail, /summary: \{ padding: spacing.lg, gap: spacing.sm \}/);
@@ -116,15 +114,20 @@ test('sticky summary uses compact token-owned geometry and shows one full-width 
   assert.match(scaffold, /paddingHorizontal: props.fullWidthContent \? 0 : layout.screenHorizontalPadding/);
 });
 
-test('sticky totals keep intrinsic height, use shared material only when docked and translate below the toolbar without clipping its backdrop', () => {
+test('sticky totals preserve their inset and height and use a clipped rounded shared material with hairline outline only when docked', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const surface = read('src/shared/ui/sticky-summary-surface.tsx');
   const hook = read('src/shared/ui/use-sticky-header-dock.ts');
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
   assert.match(surface, /<Animated.View collapsable=\{false\} style=\{\[styles.surface,[\s\S]*?transform: \[\{ translateY \}\][\s\S]*?\{docked && <SurfaceBackground variant="sticky" \/>\}\s*\{children\}/);
-  assert.match(surface, /!docked && \{ backgroundColor: colors.canvas \}/);
-  assert.match(surface, /surface: \{ alignSelf: 'stretch', flexShrink: 0, minHeight: transactionHistoryTokens.summary.minHeight, justifyContent: 'center', zIndex: 1 \}/);
-  assert.doesNotMatch(surface, /flex: 1|height:|overflow: 'hidden'|<Card\b|<BlurView\b/);
+  assert.match(surface, /docked \? styles.docked : \{ backgroundColor: colors.canvas \}/);
+  assert.match(surface, /surface: \{ alignSelf: 'stretch', marginHorizontal: layout.screenHorizontalPadding, flexShrink: 0, minHeight: transactionHistoryTokens.summary.minHeight, justifyContent: 'center', zIndex: 1 \}/);
+  assert.match(surface, /docked: \{ borderRadius: cardTokens.radius, overflow: 'hidden' \}/);
+  assert.match(surface, /outline: \{ borderRadius: cardTokens.radius, borderWidth: StyleSheet.hairlineWidth \}/);
+  assert.match(surface, /colors\[resolveSurfaceChrome\(resolvedSurfaceStyle\).borderRole\]/);
+  assert.match(surface, /\{docked && <View accessible=\{false\} pointerEvents="none"\s*style=\{\[StyleSheet.absoluteFill, styles.outline, \{ borderColor \}\]\} \/>\}/);
+  assert.equal((surface.match(/<SurfaceBackground\b/g) ?? []).length, 1);
+  assert.doesNotMatch(surface, /flex: 1|height:|<Card\b|<BlurView\b/);
   assert.match(detail, /<\/Card>\s*<\/View>\s*<StickySummarySurface docked=\{summaryDock.docked\} translateY=\{summaryDock.translateY\}>/);
   assert.equal((detail.match(/<StickySummarySurface\b/g) ?? []).length, 1);
   assert.match(hook, /const topClearance = topBar.height \+ insets.top;/);
