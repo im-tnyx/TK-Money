@@ -1,7 +1,8 @@
-import { isAccountAmountDraft } from '../../../domain/money/amount-policy';
+/** Historical v3 confirmation regression harness. Not shipped as a UI binding. */
+import { isAccountAmountDraft } from '../../src/domain/money/amount-policy';
 import { canConfirmCreditCardOpening, confirmCreditCardOpening, validateCreditCardForm,
-  type CreditCardFormContext, type CreditCardOpeningConfirmation } from './shared-v6-account-form';
-import type { createSharedV6AccountRuntime } from './shared-v6-account-runtime';
+  type CreditCardFormContext, type CreditCardOpeningConfirmation } from '../../src/features/accounts/application/shared-v6-account-form';
+import type { createSharedV6AccountRuntime } from '../../src/features/accounts/application/shared-v6-account-runtime';
 
 type Runtime = ReturnType<typeof createSharedV6AccountRuntime>;
 type RuntimeView = ReturnType<Runtime['getSnapshot']>;

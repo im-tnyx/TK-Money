@@ -6,12 +6,18 @@ import { isAccountAmountDraft, accountAmountLimits } from '../../../domain/money
 import { parseMoney } from '../../../domain/money/parser';
 import { validateEffectiveDate, validateRecordedAt } from '../../../domain/ledger/financial-date';
 import type { AccountSetupSession } from '../account-setup-session';
-import type { CreditCardDraft } from '../credit-card-draft';
+import type { CurrencyCode } from '../../../shared/currency/currency-catalog';
 import { localCalendarToday } from '../calendar-date-draft';
 import { sharedFormContext, validateSharedForm, type SharedFormContext, type SharedFormValue } from './shared-account-form';
 
-/** Separate transient confirmation, not a persisted debt field or a default
- * on the retained Card draft. Caller rotates editRevision on every edit,
+/** Retained v3 synthetic manual-availability form only. The approved live
+ * outstanding-first draft is intentionally not mapped to this contract. */
+export type RetainedV3CreditCardDraft = Readonly<{
+  name: string; currency: CurrencyCode; availableLimit: string; creditLimit: string;
+  billingDay: number; dueDay: number;
+}>;
+
+/** Historical fixture confirmation, not a field on the current Card draft. Caller rotates editRevision on every edit,
  * including rejected/restored values and debt input, and drops old tokens.
  * Explicitly confirm zero or a nonnegative debt
  * and the manually observed available limit on the same raw form origin. */
@@ -19,7 +25,7 @@ export type CreditCardOpeningConfirmation = Readonly<{
   origin: string; confirmedOpeningDebt: string; observedAt: string;
 }>;
 export type CreditCardFormContext = Readonly<{
-  group: string | null; draft: CreditCardDraft | null;
+  group: string | null; draft: RetainedV3CreditCardDraft | null;
   formRevision: number; moneyRevision: number; editRevision: number;
   allowedCurrencies: readonly string[]; interactionReady: boolean;
   confirmation: CreditCardOpeningConfirmation | null;
@@ -33,10 +39,11 @@ export type CreditCardFormValue = Readonly<{
 }>;
 export type SharedV6FormValue = SharedFormValue | CreditCardFormValue;
 
-export function creditCardFormContext(session: AccountSetupSession, allowedCurrencies: readonly string[],
-    editRevision: number, interactionReady: boolean, confirmation: CreditCardOpeningConfirmation | null = null): CreditCardFormContext {
+export function retainedV3CreditCardFormContext(session: AccountSetupSession, allowedCurrencies: readonly string[],
+    editRevision: number, interactionReady: boolean, retainedDraft: RetainedV3CreditCardDraft | null,
+    confirmation: CreditCardOpeningConfirmation | null = null): CreditCardFormContext {
   const group = session.group;
-  const draft = group === 'credit-card' ? session.drafts['credit-card'] ?? null : null;
+  const draft = group === 'credit-card' ? retainedDraft : null;
   return Object.freeze({ group, draft: draft && Object.freeze({ ...draft }),
     formRevision: session.formRevision, moneyRevision: session.moneyRevisions['credit-card'], editRevision,
     allowedCurrencies: Object.freeze([...allowedCurrencies]), confirmation: confirmation && Object.freeze({ ...confirmation }),
@@ -45,9 +52,11 @@ export function creditCardFormContext(session: AccountSetupSession, allowedCurre
       !session.moneyInputErrors['credit-card']?.length });
 }
 export function sharedV6FormContext(session: AccountSetupSession, currencies: readonly string[], editRevision: number,
-    ready: boolean, confirmation: CreditCardOpeningConfirmation | null = null): SharedV6FormContext {
+    ready: boolean): SharedV6FormContext {
+  // New outstanding-first Card Save needs its own versioned evidence contract.
+  // Do not fabricate a manual observation from calculated availability.
   return session.group === 'credit-card'
-    ? Object.freeze({ kind: 'credit-card', context: creditCardFormContext(session, currencies, editRevision, ready, confirmation) })
+    ? Object.freeze({ kind: 'credit-card', context: retainedV3CreditCardFormContext(session, currencies, editRevision, false, null) })
     : Object.freeze({ kind: 'basic', context: sharedFormContext(session, currencies, editRevision, ready) });
 }
 

@@ -272,11 +272,11 @@ test('every special-group monetary draft shares the same envelope without activa
     let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group, today: '2026-12-08' }, prefs);
     if (group === 'loan') state = updateAccountSetup(state, { type: 'loan.details.toggle' }, prefs);
     const origin = { currency: 'INR' as const, moneyRevision: 0, formRevision: state.formRevision };
-    const fields = group === 'credit-card' ? ['availableLimit', 'creditLimit'] as const :
+    const fields = group === 'credit-card' ? ['outstandingAmount', 'creditLimit'] as const :
       group === 'loan' ? ['principal', 'emiAmount', 'fees'] as const : ['amount'] as const;
     for (const field of fields) {
       const action = (value: string): AccountSetupAction => {
-        if (field === 'availableLimit' || field === 'creditLimit') return { type: 'card.money', field, ...origin, value };
+        if (field === 'outstandingAmount' || field === 'creditLimit') return { type: 'card.money', field, ...origin, value };
         if (field === 'amount') return { type: 'investment.amount', ...origin, value };
         return { type: 'loan.money', field, ...origin, value };
       };

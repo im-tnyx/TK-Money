@@ -85,7 +85,7 @@ test('Credit Card retains reference field typography without a Card wrapper, sha
   assert.match(session, /id: 'credit-card', label: 'Credit Card', enabled: true/);
   assert.match(view, /\{creditCardForm && <CreditCardFields \{\.\.\.creditCardForm\} \/>\}/);
   assert.match(fields, /<AccountNameField label="Name"/);
-  assert.match(fields, /<AccountMoneyField label="Current Available Limit" value=\{availableLimit\} onChange=\{onAvailableLimit\} \{\.\.\.currency\} \/>/);
+  assert.match(fields, /<AccountMoneyField label="Outstanding Amount" value=\{outstandingAmount\} onChange=\{onOutstandingAmount\} \{\.\.\.currency\} \/>/);
   assert.match(fields, /<AccountMoneyField label="Total Credit Limit"[^\n]*currencyChoices=\{currencyChoices\}/);
   assert.doesNotMatch(fields, /<Card\b|<SurfaceBackground\b/);
   assert.match(fields, /accessibilityValue=\{\{ text: value \+ ' of every month' \}\}/);
@@ -95,14 +95,17 @@ test('Credit Card retains reference field typography without a Card wrapper, sha
   assert.match(controls, /textRole="display-amount"/);
   assert.match(controls, /<CurrencySelector choices=\{currencyChoices\} disabled=\{disabled\}/);
   const name = fields.indexOf('label="Name"');
-  const available = fields.indexOf('label="Current Available Limit"');
+  const outstanding = fields.indexOf('label="Outstanding Amount"');
   const total = fields.indexOf('label="Total Credit Limit"');
   const dates = fields.indexOf('{days.map');
   const payment = fields.indexOf('accessibilityLabel="Payment From"');
-  assert.ok(name >= 0 && name < available && available < total && total < dates && dates < payment);
+  const available = fields.indexOf('>Available Limit</Text>');
+  const utilization = fields.indexOf('>Credit Utilization</Text>');
+  assert.ok(name >= 0 && name < outstanding && outstanding < total && total < dates &&
+    dates < available && available < utilization && utilization < payment);
   assert.doesNotMatch(fields, /Opening Outstanding|label="Card Name"/);
-  assert.match(controller, /availableLimit: cardDraft\.availableLimit/);
-  assert.match(controller, /field: 'availableLimit', currency: cardDraft\.currency/);
+  assert.match(controller, /outstandingAmount: cardDraft\.outstandingAmount/);
+  assert.match(controller, /field: 'outstandingAmount', currency: cardDraft\.currency/);
   assert.match(controls, /accessibilityLabel=\{label \+ ', ' \+ currencyCode\}/);
   assert.match(fields, /accessibilityLabel="Payment From"[^\n]*accessibilityState=\{\{ disabled: true \}\}/);
   assert.match(fields, /<Toggle value=\{false\} disabled accessibilityLabel="Auto Pay" accessibilityHint="Not available yet" \/>/);
@@ -174,7 +177,7 @@ test('All raw monetary callbacks capture currency and revision, and native money
   assert.match(fields, /moneyInputKey: string/);
   assert.match(controller, /moneyInputKey: group \+ ':' \+ draft\.currency \+ ':' \+ current\.moneyRevisions\[group\]/);
   assert.match(controller, /type: 'amount', group, currency: balanceDraft\.currency, moneyRevision: current\.moneyRevisions\[group\], value/);
-  for (const field of ['availableLimit', 'creditLimit']) {
+  for (const field of ['outstandingAmount', 'creditLimit']) {
     assert.ok(controller.includes("type: 'card.money', field: '" + field + "', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value"));
   }
   for (const field of ['principal', 'emiAmount', 'fees']) {

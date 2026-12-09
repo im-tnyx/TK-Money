@@ -6,8 +6,9 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createAccountSetupSession, updateAccountSetup } from '../../src/features/accounts/account-setup-session';
 import { defaultCurrencyPreferences } from '../../src/shared/currency/currency-preference';
-import { creditCardFormContext, type CreditCardFormContext } from '../../src/features/accounts/application/shared-v6-account-form';
-import { createCreditCardOpeningEditor } from '../../src/features/accounts/application/credit-card-opening-editor';
+import type { CreditCardFormContext } from '../../src/features/accounts/application/shared-v6-account-form';
+import { creditCardFormContext } from './retained-v3-card-form-fixture';
+import { createCreditCardOpeningEditor } from './retained-v3-card-opening-editor-fixture';
 import { createSharedV6AccountRuntime } from '../../src/features/accounts/application/shared-v6-account-runtime';
 import type { SharedV6AccountRepository } from '../../src/features/accounts/application/shared-v6-account-repository';
 import { createIsolatedSharedV6AccountOwner } from '../../src/data/accounts/shared-v6-account-journal';
@@ -21,7 +22,7 @@ function context(): CreditCardFormContext {
   session = updateAccountSetup(session, { type: 'name', group: 'credit-card', formRevision: session.formRevision, value: 'Synthetic Card' }, prefs);
   const origin = { currency: 'INR' as const, formRevision: session.formRevision, moneyRevision: session.moneyRevisions['credit-card'] };
   session = updateAccountSetup(session, { type: 'card.money', field: 'creditLimit', value: '1000', ...origin }, prefs);
-  session = updateAccountSetup(session, { type: 'card.money', field: 'availableLimit', value: '900', ...origin }, prefs);
+  session = updateAccountSetup(session, { type: 'card.money', field: 'outstandingAmount', value: '25.67', ...origin }, prefs);
   return creditCardFormContext(session, ['INR','USD'], 1, true);
 }
 function driver(path: string): SqliteDriver {

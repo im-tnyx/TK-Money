@@ -57,7 +57,7 @@ A3 implements `src/domain/accounts/` with `account-type.ts`, `account.ts`, `acco
 | Cash | Asset | Name, raw opening amount, currency |
 | Bank | Asset | Same; optional payment-mode nicknames, not credentials |
 | Wallet | Asset | Same |
-| Credit Card | Liability | Credit limit, available limit, billing/due day; not a posted balance or payment schedule |
+| Credit Card | Liability | Credit limit and billing/due day; outstanding is explicit debt from the ledger; availability/utilization are calculated presentation values, not issuer observations or posting authority ([owner decision](CREDIT-CARD-DOMAIN.md#17-owner-decision--outstanding-first-form-and-calculated-limit-usage-2026-12-09-ist)) |
 | Borrowed Loan | Liability | Principal, EMI, fees, interest rate, first EMI date; not an outstanding-debt calculation |
 | Investment | Asset | Amount, start date, optional tenure; not an approved valuation or maturity policy |
 

@@ -61,7 +61,7 @@ export type AccountSetupAction =
   | { type: 'mode.menu.open'; id: number; formRevision: number; key: number }
   | { type: 'mode.menu.close'; key: number }
   | { type: 'mode.menu.action'; key: number; intent: 'edit' | 'remove' }
-  | ({ type: 'card.money'; field: 'availableLimit' | 'creditLimit'; value: string } & MoneyOrigin)
+  | ({ type: 'card.money'; field: 'outstandingAmount' | 'creditLimit'; value: string } & MoneyOrigin)
   | { type: 'card.day.open'; field: CardDayField }
   | { type: 'card.day.select'; key: number; value: number }
   | { type: 'card.day.close'; key: number }
@@ -91,7 +91,7 @@ function supportedGroup(group: string): group is AccountGroup {
 function hasDraftMoney(draft: AccountDrafts[AccountGroup]): boolean {
   if (!draft) return false;
   if ('openingAmount' in draft) return draft.openingAmount !== '';
-  if ('creditLimit' in draft) return draft.availableLimit !== '' || draft.creditLimit !== '';
+  if ('creditLimit' in draft) return draft.outstandingAmount !== '' || draft.creditLimit !== '';
   if ('principal' in draft) return draft.principal !== '' || draft.emiAmount !== '' || draft.fees !== '';
   return draft.amount !== '';
 }
@@ -265,7 +265,7 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
       action.type === 'loan.money' ? 'loan' : 'investment';
     if (current.group !== target || !matchesMoneyOrigin(current, target, action)) return current;
     if (action.type === 'amount' && target !== 'cash' && target !== 'bank' && target !== 'wallet') return current;
-    if (action.type === 'card.money' && action.field !== 'availableLimit' && action.field !== 'creditLimit') return current;
+    if (action.type === 'card.money' && action.field !== 'outstandingAmount' && action.field !== 'creditLimit') return current;
     if (action.type === 'loan.money' && (!isLoanMoneyField(action.field) || (action.field === 'fees' && !current.drafts.loan?.moreDetailsOpen))) return current;
     const field = action.type === 'amount' ? 'openingAmount' : action.type === 'investment.amount' ? 'amount' : action.field;
     const errors = current.moneyInputErrors[target] ?? [];
@@ -276,7 +276,7 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
   }
   if (action.type === 'card.money') {
     const card = current.drafts['credit-card'];
-    if (current.group !== 'credit-card' || !card || !matchesMoneyOrigin(current, 'credit-card', action) || (action.field !== 'availableLimit' && action.field !== 'creditLimit') || card[action.field] === action.value) return current;
+    if (current.group !== 'credit-card' || !card || !matchesMoneyOrigin(current, 'credit-card', action) || (action.field !== 'outstandingAmount' && action.field !== 'creditLimit') || card[action.field] === action.value) return current;
     return { ...current, drafts: { ...current.drafts, 'credit-card': { ...card, [action.field]: action.value } } };
   }
   if (action.type === 'loan.money' || action.type === 'loan.rate' || action.type === 'loan.details.toggle') {

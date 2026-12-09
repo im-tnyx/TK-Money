@@ -6,7 +6,8 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createAccountSetupSession, updateAccountSetup, type AccountSetupSession } from '../../src/features/accounts/account-setup-session';
 import { defaultCurrencyPreferences } from '../../src/shared/currency/currency-preference';
-import { creditCardFormContext, confirmCreditCardOpening, validateCreditCardForm, sharedV6FormContext,
+import { creditCardFormContext } from './retained-v3-card-form-fixture';
+import { confirmCreditCardOpening, validateCreditCardForm, sharedV6FormContext,
   validateSharedV6Form, type SharedV6FormContext } from '../../src/features/accounts/application/shared-v6-account-form';
 import { createSharedV6AccountRuntime } from '../../src/features/accounts/application/shared-v6-account-runtime';
 import type { SharedV6AccountRepository } from '../../src/features/accounts/application/shared-v6-account-repository';
@@ -30,14 +31,14 @@ function setup(group: 'cash' | 'bank' | 'credit-card', amount = '100'): AccountS
   const origin = {currency:'INR' as const,formRevision:session.formRevision,moneyRevision:session.moneyRevisions[group]};
   if (group === 'credit-card') {
     session = updateAccountSetup(session,{type:'card.money',field:'creditLimit',value:'1000',...origin},prefs);
-    session = updateAccountSetup(session,{type:'card.money',field:'availableLimit',value:'900',...origin},prefs);
+    session = updateAccountSetup(session,{type:'card.money',field:'outstandingAmount',value:'25.67',...origin},prefs);
   } else session = updateAccountSetup(session,{type:'amount',group,value:amount,...origin},prefs);
   return session;
 }
 function cardForm(debt = '25.67', session = setup('credit-card'), revision = 1): SharedV6FormContext {
   const context = creditCardFormContext(session,['INR'],revision,true);
   const confirmation = confirmCreditCardOpening(context,debt,observed); assert.ok(confirmation);
-  return sharedV6FormContext(session,['INR'],revision,true,confirmation);
+  return { kind: 'credit-card', context: { ...context, confirmation } };
 }
 const basic = (group:'cash'|'bank',amount='100') => sharedV6FormContext(setup(group,amount),['INR'],1,true);
 type Runtime = ReturnType<typeof createSharedV6AccountRuntime>;
@@ -88,7 +89,7 @@ test('Card confirmation is invalidated by raw edits, revision, blocked interacti
     {...context,draft:{...context.draft,billingDay:2}}]) assert.equal(validateCreditCardForm({...changed,confirmation}),null);
   const picker=updateAccountSetup(session,{type:'card.day.open',field:'dueDay'},prefs);
   assert.equal(validateCreditCardForm(creditCardFormContext(picker,['INR'],1,true,confirmation)),null);
-  const rejected=updateAccountSetup(session,{type:'card.money',field:'availableLimit',value:'10000000',currency:'INR',formRevision:session.formRevision,moneyRevision:session.moneyRevisions['credit-card']},prefs);
+  const rejected=updateAccountSetup(session,{type:'card.money',field:'outstandingAmount',value:'10000000',currency:'INR',formRevision:session.formRevision,moneyRevision:session.moneyRevisions['credit-card']},prefs);
   assert.equal(validateCreditCardForm(creditCardFormContext(rejected,['INR'],1,true,confirmation)),null);
 });
 test('One V6 runtime saves Card then Cash and Bank, preserves independent limits and explicit zero after restart',async()=>fixture(async path=>{
@@ -215,4 +216,19 @@ test('A changed Card confirmation during preparing observers never reaches Stage
     assert.equal(editor.release(),true);assert.equal(runtime.close(),true);
     await journal.close();assert.deepEqual(counts(path),[0,0,0,0,0,0,0,0]);
   }finally{await journal.close();}
+}));
+
+test('Approved live outstanding-first Card draft never fabricates a legacy manual availability receipt', async () => fixture(async path => {
+  const journal=owner(path), runtime=createSharedV6AccountRuntime(journal,clock);
+  try {
+    await runtime.initialize();
+    const current=sharedV6FormContext(setup('credit-card'),['INR'],1,true);
+    assert.equal(validateSharedV6Form(current),null);
+    const editor=lease(runtime,()=>current);
+    assert.equal(await editor.save(current),true);
+    assert.equal(runtime.getSnapshot().editor?.status,'invalid');
+    assert.equal((await journal.inspect()).create.status,'empty');
+    assert.equal(editor.release(),true); assert.equal(runtime.close(),true);
+    await journal.close(); assert.deepEqual(counts(path),[0,0,0,0,0,0,0,0]);
+  } finally { await journal.close(); }
 }));

@@ -49,7 +49,7 @@ Domain imports neither feature nor data code. Application imports pure domain an
 | Cash | name, currency, opening amount | common account plus optional opening event | empty amount handling, naming/count rules, local effective date |
 | Bank | common fields, payment mode drafts | common account, optional opening, separately typed mode metadata | mode types/caps/names, stable IDs, edit/remove rules; never credentials |
 | Wallet | common fields | common account, optional opening | provider metadata not collected; independent command |
-| Credit card | name, currency, available limit, credit limit, billing/due day | separate liability metadata and approved opening debt model | actual outstanding must be explicit; do not infer debt from limit minus availability; statement/calendar/credit policy |
+| Credit card | name, currency, outstanding amount, credit limit, billing/due day; calculated availability and utilization | separate liability metadata and explicit opening debt model | actual outstanding must be explicit; derived availability is not an issuer observation; versioned creation evidence alignment and statement/calendar/credit policy remain gated ([owner decision](CREDIT-CARD-DOMAIN.md#17-owner-decision--outstanding-first-form-and-calculated-limit-usage-2026-12-09-ist)) |
 | Loan | name, currency, principal, EMI, fees, interest, first EMI date | separate borrowed-loan model and approved outstanding/schedule | principal vs outstanding, fees, rate, rounding, schedule, disbursement semantics |
 | Investment | name, currency, amount, start date, tenure | separate capital/holding metadata and approved opening semantics | contribution vs value, asset classes, valuation and maturity rules |
 

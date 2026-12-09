@@ -8,9 +8,11 @@ import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { ACCOUNT_AMOUNT_INTEGER_DIGITS, accountAmountLimits } from '../../domain/money/amount-policy';
 import { currencyInfo } from '../../shared/currency/currency-catalog';
+import { resolveNumberGrouping, subCurrencyDisplay } from '../../shared/currency/currency-preference';
+import { formatExactAccountAmount } from './account-overview';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { BANK_MODE_TYPES, bankModeAvailability, type BankModeAction, type BankModeEditorDraft } from './bank-payment-mode-draft';
-import { CARD_DAY_LABELS, CARD_MONTH_DAYS, formatCardMonthDay, type CardDayField, type CardDayPicker } from './credit-card-draft';
+import { CARD_DAY_LABELS, CARD_MONTH_DAYS, formatCardMonthDay, creditCardDraftMetrics, type CardDayField, type CardDayPicker } from './credit-card-draft';
 import { daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, formatCalendarDateDisplay, formatCalendarNavigationLabel, localCalendarToday, type CalendarAccountGroup, type CalendarDatePicker, type CalendarMode, type CalendarStep } from './calendar-date-draft';
 import { calendarHeaderPageSpan, calendarPageIndex, calendarPagePart, calendarPeriodChoices, calendarYearRange, navigateCalendarPicker, type CalendarNavigationIntent } from './calendar-picker-navigation';
 import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction, type AccountSetupSession, type CurrencyChange } from './account-setup-session';
@@ -170,6 +172,18 @@ export function useAddAccount() {
   const draft = group === null ? undefined : current.drafts[group];
   const balanceDraft = group !== null && group !== 'credit-card' && group !== 'loan' && group !== 'investment' ? current.drafts[group] : undefined;
   const cardDraft = group === 'credit-card' ? current.drafts[group] : undefined;
+  const cardMetrics = available && cardDraft
+    ? creditCardDraftMetrics(cardDraft, !!current.moneyInputErrors['credit-card']?.length) : null;
+  let availableLimitDisplay: string | null = null;
+  if (cardMetrics) {
+    const currency = cardMetrics.availableLimit.currency;
+    const display = currency === preferences.mainCode ? preferences.mainDisplay : subCurrencyDisplay(preferences, currency);
+    availableLimitDisplay = formatExactAccountAmount(cardMetrics.availableLimit, {
+      grouping: resolveNumberGrouping(currency, display.grouping), position: display.position,
+      symbol: currencyInfo(currency).symbol,
+    });
+  }
+  const creditUtilizationDisplay = cardMetrics ? (cardMetrics.utilizationBasisPoints / 100).toFixed(2) + '%' : null;
   const loanDraft = group === 'loan' ? current.drafts.loan : undefined;
   const investmentDraft = group === 'investment' ? current.drafts.investment : undefined;
   const codes = available ? accountCurrencies(preferences) : [];
@@ -436,9 +450,11 @@ export function useAddAccount() {
     } : null,
     creditCardForm: cardDraft && commonForm ? {
       ...commonForm,
-      availableLimit: cardDraft.availableLimit,
+      outstandingAmount: cardDraft.outstandingAmount,
       creditLimit: cardDraft.creditLimit,
-      onAvailableLimit: (value: string) => dispatch({ type: 'card.money', field: 'availableLimit', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value, formRevision: current.formRevision }),
+      availableLimitDisplay,
+      creditUtilizationDisplay,
+      onOutstandingAmount: (value: string) => dispatch({ type: 'card.money', field: 'outstandingAmount', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value, formRevision: current.formRevision }),
       onCreditLimit: (value: string) => dispatch({ type: 'card.money', field: 'creditLimit', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value, formRevision: current.formRevision }),
       days: (['billingDay', 'dueDay'] as const).map((field) => ({
         field, label: CARD_DAY_LABELS[field], value: formatCardMonthDay(cardDraft[field]),
