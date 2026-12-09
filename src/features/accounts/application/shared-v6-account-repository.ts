@@ -4,6 +4,7 @@ import type { projectCreditCardLimitUsage } from '../../../domain/accounts/credi
 import type { Money } from '../../../domain/money/money';
 import type { CashLifecycleCommand } from '../../../domain/accounts/cash/lifecycle-command';
 import type { CashLifecycleResult } from './cash-repository';
+import type { SharedAccountHistory } from './account-history';
 import type { SharedAccountRow, SharedCreateCommand } from './shared-account-repository';
 import type { BankLifecycleJournal, BankLifecycleJournalState } from './bank-lifecycle-journal';
 
@@ -48,4 +49,6 @@ export type SharedV7AccountRow = SharedV6AccountRow & Readonly<{
   outstandingCardMetadata?: CreditCardOutstandingMetadata;
   cardLimitUsage?: ReturnType<typeof projectCreditCardLimitUsage>;
 }>;
-export type SharedV7AccountRepository = VersionedAccountJournal<SharedV7CreateCommand, SharedV7AccountRow>;
+export type SharedV7AccountRepository = VersionedAccountJournal<SharedV7CreateCommand, SharedV7AccountRow> & Readonly<{
+  readHistory(accountId: string): Promise<SharedAccountHistory | null>;
+}>;

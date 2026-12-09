@@ -24,11 +24,11 @@ export function AccountScreen({ onAdd, addDisabled, overview, message, footerNot
     <View style={styles.creditColumns}>
       <View style={styles.creditColumn}>
         {labels && <Text style={[caption, styles.right]}>Balance Payable</Text>}
-        <Text style={[amount, styles.right, { color: toneColor(item.creditColumns?.payable.tone) }]}>{item.creditColumns?.payable.amount ?? 'Unavailable'}</Text>
+        <Text style={[amount, styles.right, { color: toneColor(item.creditColumns?.payable?.tone) }]}>{item.creditColumns?.payable?.amount ?? '\u2014'}</Text>
       </View>
       <View style={styles.creditColumn}>
         {labels && <Text style={[caption, styles.right]}>Outst. Balance</Text>}
-        <Text style={[amount, styles.right, { color: toneColor(item.creditColumns?.outstanding.tone) }]}>{item.creditColumns?.outstanding.amount ?? 'Unavailable'}</Text>
+        <Text style={[amount, styles.right, { color: toneColor(item.creditColumns?.outstanding.tone) }]}>{item.creditColumns?.outstanding.amount ?? '\u2014'}</Text>
       </View>
     </View>
     {!item.creditColumns && <Text style={[caption, styles.right]}>Net: {item.amount}</Text>}
@@ -77,7 +77,7 @@ export function AccountScreen({ onAdd, addDisabled, overview, message, footerNot
                   <Text style={[amount, styles.right, { color: toneColor(row.tone) }]}>{row.amount}</Text>}
               </View>}
               accessibilityLabel={row.name + ', ' + (group.id !== 'credit-card' ? row.amount : row.creditColumns
-                ? 'Balance Payable: ' + row.creditColumns.payable.amount + ', Outstanding Balance: ' + row.creditColumns.outstanding.amount
+                ? 'Balance Payable: ' + (row.creditColumns.payable?.amount ?? 'Not calculated') + ', Outstanding Balance: ' + row.creditColumns.outstanding.amount
                 : 'Balance Payable unavailable, Outstanding Balance unavailable, Net: ' + row.amount)}
               onPress={() => onOpenAccount(row.id)} />
           </View>)}

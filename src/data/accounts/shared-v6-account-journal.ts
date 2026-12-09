@@ -1,3 +1,4 @@
+import { validateAccountId } from '../../domain/accounts/account-validation';
 import { projectCreditCardDebt } from '../../domain/accounts/credit-card/create-command';
 import { captureCreditCardCreateSnapshot, captureNewCreditCardCreate, CREDIT_CARD_CREATE_PAYLOAD_VERSION,
   type CreditCardCreateSnapshot } from '../../domain/accounts/credit-card/create-codec';
@@ -110,7 +111,31 @@ export function createSharedV6AccountJournal(database: Database): SharedV6Accoun
 
 /** Same dispatcher and transaction ownership. V7 only creates new v4 cards. */
 export function createSharedV7AccountJournal(database: Database): SharedV7AccountRepository {
-  return createMixedAccountJournal<Snapshot>(database, 7, captureV7);
+  const shared = createMixedAccountJournal<Snapshot>(database, 7, captureV7);
+  return Object.freeze({ ...shared,
+    readHistory(accountId: string) {
+      const id = validateAccountId(accountId);
+      return database.write(async session => {
+        const slot = await readSlot(session, 7, captureV7);
+        noLifecycle(slot);
+        requireSharedEvidence(slot.state.status === 'empty');
+        const { history, projection, lifecycleSnapshots, bankSnapshots } = slot.verified;
+        const account = history.accounts.find(row => row.id === id);
+        if (!account || account.status !== 'active') return null;
+        const balance = projection.accounts.find(row => row.accountId === id)?.balance;
+        requireSharedEvidence(balance);
+        const movements = history.events.flatMap(({ header, entries }) =>
+          entries.filter(entry => entry.accountId === id).map(entry => Object.freeze({
+            id: entry.id, accountId: id, kind: header.kind, effectiveDate: header.effectiveDate,
+            recordedAt: header.recordedAt, money: entry.money,
+          })));
+        const bank = lifecycleSnapshots.get(id);
+        return Object.freeze({ account, balance, movements: Object.freeze(movements),
+          paymentModes: bank?.paymentModes ?? bankSnapshots.get(id)?.command.paymentModes ?? Object.freeze([]),
+          ...(bank ? { bankRevision: bank.revision } : {}) });
+      });
+    },
+  });
 }
 function createMixedAccountJournal<S extends Snapshot>(database: Database, version: 6 | 7,
     captureInput: (input: S['command']) => S): VersionedAccountJournal<S['command'], SharedV7AccountRow> {

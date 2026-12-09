@@ -54,3 +54,19 @@ test('Outstanding-first v4 form prepares a new canonical candidate but does not 
   assert.match(current, /retainedV3CreditCardFormContext\(session, currencies, editRevision, false, null\)/);
   assert.doesNotMatch(route + provider, /outstanding-card-form|createSyntheticOutstandingCardIdentityFactory|createSharedV6AccountRuntime|createIsolatedSharedV6AccountOwner|createIsolatedSharedV7AccountOwner|createSharedV7AccountJournal/);
 });
+
+test('V7 shares the existing runtime and overview/detail models without live native activation',()=>{
+  const runtime=read('src/features/accounts/application/shared-v7-account-runtime.ts');
+  const journal=read('src/data/accounts/shared-v6-account-journal.ts');
+  const provider=read('src/platform/accounts/accounts-provider.tsx');
+  const route=read('src/features/accounts/use-add-account.ts');
+  const list=read('src/features/accounts/use-account-tab.ts');
+  assert.match(runtime,/createVersionedAccountRuntime<SharedV7CreateCommand, SharedV7AccountRow, SharedV7FormContext, SharedV7FormValue>/);
+  assert.match(runtime,/context: outstandingCardFormContext\(session, currencies, revision, ready\)/);
+  assert.match(runtime,/list: async \(\) => verifySharedV7Rows\(await repository.list\(\)\)/);
+  assert.match(runtime,/buildAccountOverview\(view.rows, preferences.mainCode/);
+  assert.match(runtime,/if \(runtime.getSnapshot\(\) !== view\) return null/);
+  assert.match(journal,/readHistory\(accountId: string\)[\s\S]*?requireSharedEvidence\(slot.state.status === 'empty'\)/);
+  assert.doesNotMatch(provider+route+list,/createSharedV7AccountRuntime|createSharedV7AccountJournal|createIsolatedSharedV7AccountOwner/);
+  assert.doesNotMatch(runtime,/expo-sqlite|\/data\/|sampleAccountOverview|sampleAccountHistory/);
+});

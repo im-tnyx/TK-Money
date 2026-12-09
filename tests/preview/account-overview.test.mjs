@@ -55,7 +55,7 @@ test('account card has full-width theme separators and isolated compact density'
 test('credit card columns share header/row geometry and never label a net amount as payable', () => {
   const screen = read('src/features/accounts/account-screen.tsx');
   assert.match(screen, /tone === 'positive' \? colors.transactionDeposit : tone === 'negative' \? colors.destructive : colors.textPrimary/);
-  assert.match(screen, /Balance Payable<\/Text>[\s\S]*?item\.creditColumns\?\.payable.amount \?\? 'Unavailable'[\s\S]*?Outst\. Balance<\/Text>[\s\S]*?item\.creditColumns\?\.outstanding.amount \?\? 'Unavailable'/);
+  assert.match(screen, /Balance Payable<\/Text>[\s\S]*?item\.creditColumns\?\.payable\?\.amount \?\? '\\u2014'[\s\S]*?Outst\. Balance<\/Text>[\s\S]*?item\.creditColumns\?\.outstanding\.amount \?\? '\\u2014'/);
   assert.match(screen, /!item.creditColumns && <Text[^>]*>Net: \{item.amount\}/);
   assert.match(screen, /group.id === 'credit-card' \? renderCreditColumns\(total, true\)/);
   assert.match(screen, /group.id === 'credit-card' \? renderCreditColumns\(row, false\)/);

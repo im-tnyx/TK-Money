@@ -130,3 +130,22 @@ test('negative Bank position contributes liabilities without changing Bank group
     netWorth: 'INR -200.00', total: 'INR -200.00', totalTone: 'negative' });
   assert.equal(mixed.groups.find(group => group.id === 'bank')?.totals[0].amount, 'INR -300.00');
 });
+
+test('Verified saved Card columns show positive outstanding, unknown payable and no double-counting across currencies',()=>{
+  const card=(id:string,amount:number,currency:'INR'|'USD'='INR'):AccountBalanceRow=>({
+    account:{id,name:id,type:'credit-card',currency,status:'active'},balance:createMoney(currency,-amount),
+    cardDebt:{outstanding:createMoney(currency,amount),balancePayable:null},
+  });
+  const view=buildAccountOverview([row('cash',10000),card('a',2500),card('b',0),card('usd',300,'USD')],'INR',format);
+  const group=view.groups.find(g=>g.id==='credit-card');assert.ok(group);
+  assert.deepEqual(group.totals.map(total=>total.creditColumns),[
+    {payable:null,outstanding:{amount:'INR 25.00',tone:'negative'}},
+    {payable:null,outstanding:{amount:'USD 3.00',tone:'negative'}},
+  ]);
+  assert.equal(group.rows.find(item=>item.id==='b')?.creditColumns?.outstanding.tone,'zero');
+  assert.equal(view.summaries[0].liabilities,'INR 25.00');assert.equal(view.summaries[0].netWorth,'INR 75.00');
+  const valid=card('a',2500), plain=card('b',0);
+  assert.throws(()=>buildAccountOverview([valid,{...plain,cardDebt:undefined}],'INR',format));
+  assert.throws(()=>buildAccountOverview([{...valid,cardDebt:{outstanding:createMoney('INR',1),balancePayable:null}}],'INR',format));
+  assert.throws(()=>buildAccountOverview([{...row('cash',100),cardDebt:valid.cardDebt}],'INR',format));
+});

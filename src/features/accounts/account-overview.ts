@@ -1,3 +1,4 @@
+import { projectCreditCardDebt } from '../../domain/accounts/credit-card/create-command';
 import { validateAccount, type Account } from '../../domain/accounts/account';
 import { accountClassification, type AccountType } from '../../domain/accounts/account-type';
 import { sumMoney, subtractMoney } from '../../domain/money/arithmetic';
@@ -11,11 +12,12 @@ const groups = [
   ['credit-card', 'Credit Card'], ['loan', 'Loan'], ['investment', 'Investment'],
 ] as const satisfies readonly (readonly [AccountType, string])[];
 
-export type AccountBalanceRow = Readonly<{ account: Account; balance: Money }>;
+export type AccountBalanceRow = Readonly<{ account: Account; balance: Money;
+  cardDebt?: ReturnType<typeof projectCreditCardDebt> }>;
 type Formatter = (money: Money) => string;
 export type BalanceTone = 'positive' | 'negative' | 'zero';
 export type DisplayBalance = Readonly<{ amount: string; tone: BalanceTone }>;
-export type CreditCardColumns = Readonly<{ payable: DisplayBalance; outstanding: DisplayBalance }>;
+export type CreditCardColumns = Readonly<{ payable: DisplayBalance | null; outstanding: DisplayBalance }>;
 export type AccountAmount = DisplayBalance & Readonly<{ currency: PostingCurrency; creditColumns?: CreditCardColumns }>;
 function toneOf(money: Money): BalanceTone {
   return money.minorUnits > 0 ? 'positive' : money.minorUnits < 0 ? 'negative' : 'zero';
@@ -74,7 +76,16 @@ export function buildAccountOverview(input: readonly AccountBalanceRow[], mainCu
     const balance = validateMoney(row.balance);
     if (seen.has(account.id) || account.currency !== balance.currency) throw new Error('Invalid account overview row');
     seen.add(account.id);
-    return account.status === 'active' ? [{ account, balance }] : [];
+    // Only the verified Card debt contract supplies saved list columns.
+    // A plain signed balance (including the sample fixture) is not evidence.
+    let cardDebt: AccountBalanceRow['cardDebt'];
+    if (row.cardDebt !== undefined) {
+      if (account.type !== 'credit-card') throw new Error('Unexpected Card evidence');
+      const expected = projectCreditCardDebt(balance);
+      if (JSON.stringify(row.cardDebt) !== JSON.stringify(expected)) throw new Error('Card debt does not reconcile');
+      cardDebt = expected;
+    }
+    return account.status === 'active' ? [{ account, balance, cardDebt }] : [];
   });
   const currencies = Object.keys(POSTING_CURRENCIES) as PostingCurrency[];
   const present = currencies.filter(currency => active.some(row => row.balance.currency === currency));
@@ -95,16 +106,30 @@ export function buildAccountOverview(input: readonly AccountBalanceRow[], mainCu
     const liability = sumMoney(currency, debts.map(money => createMoney(currency, -money.minorUnits)));
     return { currency, assets: format(asset), liabilities: format(liability), netWorth: format(subtractMoney(asset, liability)), total, totalTone };
   });
+  function creditColumns(rows: readonly AccountBalanceRow[], currency: PostingCurrency): CreditCardColumns | undefined {
+    if (!rows.some(row => row.cardDebt !== undefined)) return undefined;
+    if (!rows.every(row => row.account.type === 'credit-card' && row.cardDebt !== undefined)) {
+      throw new Error('Incomplete Card group evidence');
+    }
+    const outstanding = sumMoney(currency, rows.map(row => row.cardDebt!.outstanding));
+    return { payable: null, outstanding: { amount: format(outstanding), tone: outstanding.minorUnits === 0 ? 'zero' : 'negative' } };
+  }
   const grouped = groups.flatMap(([id, label]) => {
     const rows = active.filter(row => row.account.type === id);
     if (!rows.length) return [];
     const totals = currencies.flatMap(currency => {
-      const amounts = rows.filter(row => row.balance.currency === currency).map(row => row.balance);
-      if (!amounts.length) return [];
-      const total = sumMoney(currency, amounts);
-      return [{ currency, amount: format(total), tone: toneOf(total) }];
+      const matching = rows.filter(row => row.balance.currency === currency);
+      if (!matching.length) return [];
+      const total = sumMoney(currency, matching.map(row => row.balance));
+      const columns = id === 'credit-card' ? creditColumns(matching, currency) : undefined;
+      return [{ currency, amount: format(total), tone: toneOf(total), ...(columns ? { creditColumns: columns } : {}) }];
     });
-    return [{ id, label, totals, rows: rows.map(({ account, balance }) => ({ id: account.id, name: account.name, currency: balance.currency, amount: format(balance), tone: toneOf(balance) })) }];
+    return [{ id, label, totals, rows: rows.map(row => {
+      const { account, balance } = row;
+      const columns = id === 'credit-card' ? creditColumns([row], balance.currency) : undefined;
+      return { id: account.id, name: account.name, currency: balance.currency, amount: format(balance),
+        tone: toneOf(balance), ...(columns ? { creditColumns: columns } : {}) };
+    }) }];
   });
   return { summaries, groups: grouped };
 }
