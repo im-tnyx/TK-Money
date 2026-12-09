@@ -6,6 +6,13 @@ import { createSyntheticSharedIdentityFactory } from './synthetic-shared-identit
 import type { CashListSnapshot } from '../groups/cash/cash-list-controller';
 import type { CashLifecycleCommand } from '../../../domain/accounts/cash/lifecycle-command';
 
+import { captureNewBankLifecycle } from '../../../domain/accounts/bank/lifecycle-codec';
+import type { BankLifecycleCommand } from '../../../domain/accounts/bank/lifecycle-command';
+import type { BankLifecycleBlockedReason, BankLifecycleJournal, BankLifecycleJournalState } from './bank-lifecycle-journal';
+
+type BankRecovery = Exclude<BankLifecycleJournalState, { status: 'empty' }> | Readonly<{ status: 'unknown' }>;
+type BankManagement = Readonly<{ status: 'idle' | 'pending' }> | Readonly<{ status: 'settled'; outcome: 'updated' | 'unchanged' | 'replayed' | 'uncertain' | BankLifecycleBlockedReason }>;
+
 type Recovery = Exclude<SharedJournalState, { status: 'empty' }> | Readonly<{ status: 'unknown' }>;
 type Saved = Readonly<{ accountId: string; command: SharedCreateCommand; pending: boolean }>;
 type EditorStatus = 'idle' | 'invalid' | 'preparing' | 'saving' | 'refreshing' | 'saved' | 'saved-refresh-failed' | 'recovery-required';
@@ -14,6 +21,7 @@ export type SharedRuntimeSnapshot = Readonly<{
   status: 'idle' | 'initializing' | 'ready' | 'recovering' | 'error' | 'closed';
   busy: boolean; recovery: Recovery | null; rows: readonly SharedAccountRow[] | null;
   revision: number; editor: EditorState | null; management: CashListSnapshot['management'];
+  bankRecovery?: BankRecovery | null; bankManagement?: BankManagement;
 }>;
 type Editor = { id: number; attached: boolean; status: EditorStatus; readContext: () => SharedFormContext; saved?: Saved };
 const unknownRecovery = (): Recovery => Object.freeze({ status: 'unknown' });
@@ -39,11 +47,12 @@ function verifyResult(rows: readonly SharedAccountRow[], command: SharedCreateCo
 /** Isolated synthetic V3 application owner. One lease across Cash and Bank;
  * one injected shared journal. No native location, UI or production binding.
  * Route detach never creates a new command or clears a durable recovery slot. */
-export function createSharedAccountRuntime(repository: SharedAccountRepository, clock: () => Date = () => new Date()) {
+export function createSharedAccountRuntime(repository: SharedAccountRepository, clock: () => Date = () => new Date(), bankJournal?: BankLifecycleJournal) {
   const identities = createSyntheticSharedIdentityFactory(clock);
   let editor: Editor | null = null;
   let sequence = 0;
-  let snapshot: SharedRuntimeSnapshot = Object.freeze({ status: 'idle', busy: false, recovery: null, rows: null, revision: 0, editor: null, management: Object.freeze({ status: 'idle' }) });
+  let snapshot: SharedRuntimeSnapshot = Object.freeze({ status: 'idle', busy: false, recovery: null, rows: null, revision: 0, editor: null, management: Object.freeze({ status: 'idle' }),
+    ...(bankJournal ? { bankRecovery: null, bankManagement: Object.freeze({ status: 'idle' as const }) } : {}) });
   const listeners = new Set<() => void>();
 
   function publish(patch: Partial<SharedRuntimeSnapshot> = {}): void {
@@ -66,6 +75,15 @@ export function createSharedAccountRuntime(repository: SharedAccountRepository, 
     publish({ status: 'recovering', recovery: unknownRecovery() });
   }
   async function observe(state: SharedJournalState): Promise<void> {
+    if (bankJournal) {
+      const pending = await bankJournal.inspect();
+      if (pending.status !== 'empty') {
+        requireRuntime(state.status === 'empty');
+        publish({ status: 'recovering', recovery: null, bankRecovery: pending });
+        return;
+      }
+      publish({ bankRecovery: null });
+    }
     if (state.status !== 'empty') {
       publish({ status: 'recovering', recovery: state });
       return;
@@ -74,7 +92,7 @@ export function createSharedAccountRuntime(repository: SharedAccountRepository, 
     publish({ status: 'ready', recovery: null });
   }
   async function inspectAndLoad(): Promise<boolean> {
-    if (snapshot.busy || editor || snapshot.status === 'closed' || snapshot.recovery) return false;
+    if (snapshot.busy || editor || snapshot.status === 'closed' || snapshot.recovery || snapshot.bankRecovery) return false;
     publish({ busy: true, status: snapshot.status === 'ready' ? 'ready' : 'initializing' });
     try { await observe(await repository.inspect()); return true; }
     catch { publish({ status: 'recovering', recovery: unknownRecovery() }); return false; }
@@ -107,7 +125,7 @@ export function createSharedAccountRuntime(repository: SharedAccountRepository, 
   }
 
   function attachEditor(readContext: () => SharedFormContext) {
-    if (snapshot.status !== 'ready' || snapshot.busy || snapshot.recovery || !snapshot.rows || editor) return null;
+    if (snapshot.status !== 'ready' || snapshot.busy || snapshot.recovery || snapshot.bankRecovery || !snapshot.rows || editor) return null;
     if (!Number.isSafeInteger(sequence + 1)) return null;
     const record: Editor = { id: ++sequence, attached: true, status: 'idle', readContext };
     editor = record;
@@ -174,7 +192,7 @@ export function createSharedAccountRuntime(repository: SharedAccountRepository, 
   /** Displayed recovery is an exact observation. Startup and Inspect only read;
    * Resume/Cancel/Acknowledge are distinct explicit owner actions. */
   async function recover(action: 'inspect' | 'resume' | 'cancel' | 'acknowledge', expected: Recovery): Promise<boolean> {
-    if (snapshot.status !== 'recovering' || snapshot.recovery !== expected || snapshot.busy || editor) return false;
+    if (snapshot.status !== 'recovering' || snapshot.recovery !== expected || snapshot.bankRecovery || snapshot.busy || editor) return false;
     if (action !== 'inspect' && (expected.status === 'unknown' ||
         (action === 'acknowledge' ? expected.status !== 'committed' : expected.status !== 'prepared'))) return false;
     publish({ busy: true });
@@ -205,12 +223,76 @@ export function createSharedAccountRuntime(repository: SharedAccountRepository, 
     finally { finish(); }
   }
 
+  function uncertainBank(): void {
+    publish({ status: 'recovering', recovery: null, bankRecovery: Object.freeze({ status: 'unknown' }),
+      bankManagement: Object.freeze({ status: 'settled', outcome: 'uncertain' }) });
+  }
+  function verifyBankResult(rows: readonly SharedAccountRow[], state: Extract<BankLifecycleJournalState, { status: 'committed' }>): void {
+    const matches = rows.filter(row => row.account.id === state.command.accountId);
+    requireRuntime(matches.length === 1);
+    const row = matches[0];
+    requireRuntime(JSON.stringify({ account: row.account, balance: row.balance, revision: row.bankRevision, paymentModes: row.paymentModes }) === JSON.stringify(state.snapshot));
+  }
+  async function recoverBank(action: 'inspect' | 'resume' | 'cancel' | 'acknowledge', expected: BankRecovery): Promise<boolean> {
+    if (!bankJournal || snapshot.status !== 'recovering' || snapshot.bankRecovery !== expected || snapshot.busy || editor || snapshot.recovery) return false;
+    if (action !== 'inspect' && (expected.status === 'unknown' ||
+      (action === 'acknowledge' ? expected.status !== 'committed' : expected.status !== 'prepared'))) return false;
+    publish({ busy: true });
+    try {
+      const actual = await bankJournal.inspect();
+      if (action === 'inspect') { await observe(await repository.inspect()); return true; }
+      if (actual.status === 'empty' || expected.status === 'unknown' || JSON.stringify(actual) !== JSON.stringify(expected)) {
+        await observe(await repository.inspect()); return false;
+      }
+      if (action === 'resume') {
+        const committed = await bankJournal.commit(actual.command);
+        requireRuntime(committed.status === 'committed' && JSON.stringify(committed.command) === JSON.stringify(actual.command));
+      } else if (action === 'cancel') await bankJournal.cancel(actual.command);
+      else if (actual.status === 'committed') {
+        verifyBankResult(await repository.list(), actual);
+        await bankJournal.acknowledge(actual.command);
+        publish({ bankManagement: Object.freeze({ status: 'settled', outcome: actual.outcome }) });
+      } else return false;
+      await observe(await repository.inspect());
+      return true;
+    } catch { uncertainBank(); return false; }
+    finally { finish(); }
+  }
+
   return Object.freeze({
     getSnapshot: () => snapshot,
     subscribe(listener: () => void): () => void { listeners.add(listener); return () => { listeners.delete(listener); }; },
-    initialize: inspectAndLoad, refresh: inspectAndLoad, attachEditor, recover,
+    initialize: inspectAndLoad, refresh: inspectAndLoad, attachEditor, recover, recoverBank,
+    async manageBank(input: BankLifecycleCommand, displayedRevision: number): Promise<boolean> {
+      if (!bankJournal || snapshot.status !== 'ready' || snapshot.busy || snapshot.recovery || snapshot.bankRecovery || editor || displayedRevision !== snapshot.revision) return false;
+      let command: BankLifecycleCommand;
+      try { command = captureNewBankLifecycle(input).command; } catch { return false; }
+      const before = snapshot.rows?.find(row => row.account.id === command.accountId);
+      if (!before || before.account.type !== 'bank' || before.account.status !== 'active' || before.bankRevision !== command.expectedRevision) return false;
+      publish({ busy: true, bankManagement: Object.freeze({ status: 'pending' }) });
+      try {
+        const staged = await bankJournal.stage(command);
+        if (staged.status === 'blocked' || staged.status === 'replayed') {
+          await observe(await repository.inspect());
+          publish({ bankManagement: Object.freeze({ status: 'settled', outcome: staged.status === 'blocked' ? staged.reason : 'replayed' }) });
+          return true;
+        }
+        requireRuntime(staged.status !== 'empty' && JSON.stringify(staged.command) === JSON.stringify(command));
+        publish({ status: 'recovering', bankRecovery: staged });
+        const committed = staged.status === 'committed' ? staged : await bankJournal.commit(command);
+        requireRuntime(committed.status === 'committed' && JSON.stringify(committed.command) === JSON.stringify(command));
+        publish({ bankRecovery: committed });
+        const rows = await repository.list();
+        verifyBankResult(rows, committed);
+        await bankJournal.acknowledge(command);
+        await observe(await repository.inspect());
+        publish({ bankManagement: Object.freeze({ status: 'settled', outcome: committed.outcome }) });
+        return true;
+      } catch { uncertainBank(); return true; }
+      finally { finish(); }
+    },
     async manageCash(command: CashLifecycleCommand, displayedRevision: number): Promise<boolean> {
-      if (snapshot.status !== 'ready' || snapshot.busy || snapshot.recovery || editor || displayedRevision !== snapshot.revision) return false;
+      if (snapshot.status !== 'ready' || snapshot.busy || snapshot.recovery || snapshot.bankRecovery || editor || displayedRevision !== snapshot.revision) return false;
       const before = snapshot.rows?.find(row => row.account.id === command.accountId)?.account;
       if (!before || before.type !== 'cash' || before.status !== 'active' || before.name !== command.expectedName) return false;
       publish({ busy: true, management: Object.freeze({ status: 'pending' }) });
@@ -229,7 +311,7 @@ export function createSharedAccountRuntime(repository: SharedAccountRepository, 
     /** Close admission only; the exclusive composition owner closes its database. */
     close(): boolean {
       if (snapshot.busy || editor) return false;
-      publish({ status: 'closed', rows: null, recovery: null });
+      publish({ status: 'closed', rows: null, recovery: null, ...(bankJournal ? { bankRecovery: null } : {}) });
       return true;
     },
   });

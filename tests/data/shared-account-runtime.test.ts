@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { createSharedAccountJournal, createSharedV4AccountJournal } from '../../src/data/accounts/shared-account-journal';
-import { createGuardedSharedAccountDatabase, createGuardedSharedV4AccountDatabase } from '../../src/data/sqlite/account-upgrade';
+import { createSharedAccountJournal, createSharedV4AccountJournal, createSharedV5AccountJournal } from '../../src/data/accounts/shared-account-journal';
+import { createBankLifecycleJournal } from '../../src/data/accounts/bank-lifecycle-journal';
+import type { BankLifecycleJournal } from '../../src/features/accounts/application/bank-lifecycle-journal';
+import type { BankLifecycleCommand } from '../../src/domain/accounts/bank/lifecycle-command';
+import { createGuardedSharedAccountDatabase, createGuardedSharedV4AccountDatabase, createGuardedSharedV5AccountDatabase } from '../../src/data/sqlite/account-upgrade';
 import type { createSqliteDatabase, SqliteDriver, SqliteValue } from '../../src/data/sqlite/database';
 import { createAccountSetupSession, updateAccountSetup, type AccountSetupSession } from '../../src/features/accounts/account-setup-session';
 import { sharedFormContext, validateSharedForm, type SharedFormContext } from '../../src/features/accounts/application/shared-account-form';
@@ -325,5 +328,97 @@ test('existing V4 creation runtime retains explicit recovery after uncertain com
     assert.equal(runtime.getSnapshot().status, 'ready');
     assert.deepEqual(await journal.inspect(), { status: 'empty' });
     assert.deepEqual(await counts(db), [1,1,1,1,2,1,0]);
+  } finally { await db.close(); }
+});
+
+
+function v5Fixture(wrap: (port: BankLifecycleJournal) => BankLifecycleJournal = port => port) {
+  const db = createGuardedSharedV5AccountDatabase(async () => driver());
+  const creates = createSharedV5AccountJournal(db);
+  const lifecycle = createBankLifecycleJournal(db);
+  const runtime = createSharedAccountRuntime(creates, clock, wrap(lifecycle));
+  return { db, creates, lifecycle, runtime };
+}
+async function v5Bank(runtime: Runtime): Promise<BankLifecycleCommand> {
+  await runtime.initialize();
+  const context = bank('');
+  const editor = lease(runtime, () => context);
+  await editor.save(context);
+  const id = runtime.getSnapshot().editor?.accountId;
+  assert.ok(id); assert.equal(editor.release(), true);
+  return { kind: 'bank.rename', accountId: id, operationKey: 'lifecycle:rename', expectedRevision: 0, name: 'Renamed' };
+}
+
+test('shared V5 runtime uses one lease, rejects stale/double lifecycle and publishes only verified acknowledged rows', async () => {
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  const { db, runtime, lifecycle } = v5Fixture(port => ({ ...port, async commit(command) { await hold; return port.commit(command); } }));
+  try {
+    const command = await v5Bank(runtime);
+    const revision = runtime.getSnapshot().revision;
+    const editor = lease(runtime, () => cash());
+    assert.equal(await runtime.manageBank(command, revision), false);
+    assert.equal(editor.release(), true);
+    assert.equal(await runtime.manageBank(command, revision - 1), false);
+    const writing = runtime.manageBank(command, revision);
+    assert.equal(await runtime.manageBank(command, revision), false);
+    assert.equal(runtime.attachEditor(() => cash()), null);
+    assert.equal(runtime.getSnapshot().busy, true);
+    release(); assert.equal(await writing, true);
+    const state = runtime.getSnapshot();
+    assert.equal(state.status, 'ready');
+    assert.equal(state.rows?.[0].account.name, 'Renamed');
+    assert.equal(state.rows?.[0].bankRevision, 1);
+    assert.deepEqual(state.bankManagement, { status: 'settled', outcome: 'updated' });
+    assert.deepEqual(await lifecycle.inspect(), { status: 'empty' });
+    assert.equal(await runtime.manageBank(command, state.revision), false);
+  } finally { release(); await db.close(); }
+});
+
+test('V5 runtime explicit inspection and resume preserve staged lifecycle command and never allow another editor', async () => {
+  let fail = true;
+  const { db, runtime, lifecycle } = v5Fixture(port => ({ ...port, async commit(command) {
+    if (fail) { fail = false; throw new Error('Synthetic interruption'); }
+    return port.commit(command);
+  } }));
+  try {
+    const command = await v5Bank(runtime);
+    assert.equal(await runtime.manageBank(command, runtime.getSnapshot().revision), true);
+    assert.equal(runtime.getSnapshot().status, 'recovering');
+    assert.equal(runtime.getSnapshot().bankRecovery?.status, 'unknown');
+    assert.equal(runtime.attachEditor(() => cash()), null);
+    const unknown = runtime.getSnapshot().bankRecovery!;
+    assert.equal(await runtime.recoverBank('resume', unknown), false);
+    assert.equal(await runtime.recoverBank('inspect', unknown), true);
+    const prepared = runtime.getSnapshot().bankRecovery!;
+    assert.equal(prepared.status, 'prepared');
+    assert.equal(await runtime.recoverBank('resume', prepared), true);
+    const committed = runtime.getSnapshot().bankRecovery!;
+    assert.equal(committed.status, 'committed');
+    assert.equal(await runtime.recoverBank('acknowledge', committed), true);
+    assert.equal(runtime.getSnapshot().status, 'ready');
+    assert.equal(runtime.getSnapshot().rows?.[0].account.name, 'Renamed');
+    assert.deepEqual(await lifecycle.inspect(), { status: 'empty' });
+  } finally { await db.close(); }
+});
+
+test('new shared runtime observes retained committed lifecycle without automatic acknowledgment', async () => {
+  const { db, creates, lifecycle, runtime } = v5Fixture();
+  try {
+    const command = await v5Bank(runtime);
+    await lifecycle.stage(command); await lifecycle.commit(command);
+    assert.equal(runtime.close(), true);
+    const reopened = createSharedAccountRuntime(creates, clock, lifecycle);
+    assert.equal(await reopened.initialize(), true);
+    const pending = reopened.getSnapshot().bankRecovery;
+    assert.equal(pending?.status, 'committed');
+    assert.equal(reopened.getSnapshot().status, 'recovering');
+    assert.equal(reopened.getSnapshot().rows, null);
+    assert.equal(reopened.attachEditor(() => cash()), null);
+    assert.equal((await lifecycle.inspect()).status, 'committed');
+    assert.ok(pending);
+    assert.equal(await reopened.recoverBank('acknowledge', pending), true);
+    assert.equal(reopened.getSnapshot().rows?.[0].account.name, 'Renamed');
+    assert.equal(reopened.getSnapshot().status, 'ready');
   } finally { await db.close(); }
 });

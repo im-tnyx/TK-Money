@@ -1,5 +1,9 @@
 # Current task
 
+## C3f4b durable Bank lifecycle runtime (2026-12-09 IST)
+
+Owner continued stage 3 on Draft PR #31. Exact baseline `cdd1219ba63d6fa7a55a3dbeef40a5c2fe80e856` 956/956 mobile CI PASS. Additive isolated V5 durable lifecycle journal and same shared runtime lease/admission with exact explicit recovery, no automatic posting or native activation. Seven journal tests and three runtime tests added; candidate exact-head CI pending. Next C3f4c exclusive version-aware native owner integration after C3e device baseline acceptance; then UI actions. Prior security, integrity, review and Project #3 PENDING_SYNC gates remain. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f4b-durable-lifecycle-intent-and-shared-runtime-admission-2026-12-09-ist).
+
 ## C3f4a shared V4 creation and recovery integration (2026-12-09 IST)
 
 Owner continued stage 3 on Draft PR #31. Exact baseline `5ad29166797044eeab5197d899b09e4f379dc45a` mobile CI 946/946 PASS and both bundles PASS. Isolated V4 shared create journal, guarded recovery, Bank writer and current-metadata history on the same existing manager/runtime; V3 APIs and live native owner fixed. Eight file-backed tests and two runtime tests added; candidate CI pending. Next C3f4b: restart-safe lifecycle intent/recovery and shared runtime admission, then exclusive owner integration only after C3e device acceptance. Security, required integrity, independent review and Project #3 PENDING_SYNC open. No new branch/PR, schema bytes, native activation, dependency/workflow/protection change, merge or bypass. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f4a-shared-v4-creation-and-recovery-integration-2026-12-09-ist).

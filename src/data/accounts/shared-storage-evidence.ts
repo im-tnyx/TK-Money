@@ -17,8 +17,8 @@ export function requireSharedEvidence(condition: unknown): asserts condition {
 
 /** V3 and pristine V4 require exact creation metadata. The isolated replay path
  * additionally verifies every lifecycle receipt before accepting changed metadata. */
-async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4, replayLifecycle = false) {
-  requireSharedEvidence(!replayLifecycle || version === 4);
+async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4 | 5, replayLifecycle = false) {
+  requireSharedEvidence(!replayLifecycle || version >= 4);
   requireSharedEvidence((await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version === version);
   requireSharedEvidence((await session.first<{ foreign_keys: number }>('PRAGMA foreign_keys', []))?.foreign_keys === 1);
   requireSharedEvidence(await session.first('PRAGMA foreign_key_check', []) === null);
@@ -135,7 +135,12 @@ export function loadVerifiedV4SharedHistory(session: ReadSession) {
   return loadVerifiedCreationHistory(session, 4, true);
 }
 
-/** Bank lifecycle admission remains empty-create-slot only. */
+/** V5 history verifier: both journal slots must also be verified by the dispatcher. */
+export function loadVerifiedV5SharedHistory(session: ReadSession) {
+  return loadVerifiedCreationHistory(session, 5, true);
+}
+
+/** V4 isolated lifecycle admission remains empty-create-slot only. */
 export async function loadVerifiedBankLifecycleHistory(session: ReadSession) {
   requireSharedEvidence(await session.first('SELECT 1 FROM pending_account_create LIMIT 1', []) === null);
   return loadVerifiedV4SharedHistory(session);

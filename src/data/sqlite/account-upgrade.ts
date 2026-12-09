@@ -1,9 +1,10 @@
 import { verifyCashHistory } from '../accounts/cash-storage-evidence';
 import { inspectCashJournalInSession, inspectSharedCashJournalInSession } from '../accounts/cash-journal';
-import { inspectSharedAccountJournalInSession, inspectSharedV4AccountJournalInSession } from '../accounts/shared-account-journal';
+import { inspectSharedAccountJournalInSession, inspectSharedV4AccountJournalInSession, inspectSharedV5AccountJournalInSession } from '../accounts/shared-account-journal';
 import { CASH_JOURNAL_MIGRATIONS } from './cash-journal-migrations';
 import { ACCOUNT_JOURNAL_MIGRATIONS } from './account-journal-migrations';
 import { BANK_LIFECYCLE_MIGRATIONS } from './bank-lifecycle-migrations';
+import { BANK_LIFECYCLE_JOURNAL_MIGRATIONS } from './bank-lifecycle-journal-migrations';
 import { loadVerifiedBankLifecycleHistory, verifyPristineBankLifecycleHistory } from '../accounts/shared-storage-evidence';
 import { createSqliteDatabase, SqliteFoundationError, type ReadSession, type SqliteDriver } from './database';
 
@@ -15,9 +16,9 @@ function requireConsistent(value: unknown): asserts value {
 
 /** Only parse the repository's fixed, trusted migration statements. This is not a
  * general SQL parser. Unknown statement shapes fail closed, never normalize stored DDL. */
-function expectedSchema(version: 2 | 3 | 4): Map<string, SchemaRow> {
+function expectedSchema(version: 2 | 3 | 4 | 5): Map<string, SchemaRow> {
   const expected = new Map<string, SchemaRow>();
-  const migrations = version === 4 ? BANK_LIFECYCLE_MIGRATIONS : ACCOUNT_JOURNAL_MIGRATIONS;
+  const migrations = version === 5 ? BANK_LIFECYCLE_JOURNAL_MIGRATIONS : version === 4 ? BANK_LIFECYCLE_MIGRATIONS : ACCOUNT_JOURNAL_MIGRATIONS;
   for (const migration of migrations.slice(0, version)) {
     const statements = migration.sql.trim().split(/(?=^(?:CREATE |INSERT |DROP )\b)/m).map(sql => sql.trim()).filter(Boolean);
     for (const sql of statements) {
@@ -30,15 +31,16 @@ function expectedSchema(version: 2 | 3 | 4): Map<string, SchemaRow> {
         requireConsistent(expected.delete(drop[1]));
       } else {
         requireConsistent(sql === 'INSERT INTO account_v3_empty_cash_guard SELECT COUNT(*) FROM pending_cash_create;' ||
-          (version === 4 && (sql === 'INSERT INTO account_v4_empty_create_guard SELECT COUNT(*) FROM pending_account_create;' ||
-            sql === 'INSERT INTO bank_mode_identities SELECT mode_id,account_id,owner_type FROM bank_payment_modes;')));
+          (version >= 4 && (sql === 'INSERT INTO account_v4_empty_create_guard SELECT COUNT(*) FROM pending_account_create;' ||
+            sql === 'INSERT INTO bank_mode_identities SELECT mode_id,account_id,owner_type FROM bank_payment_modes;')) ||
+          (version === 5 && sql === 'INSERT INTO account_v5_empty_create_guard SELECT COUNT(*) FROM pending_account_create;'));
       }
     }
   }
   return expected;
 }
 
-async function verifySchema(session: ReadSession, version: 2 | 3 | 4): Promise<void> {
+async function verifySchema(session: ReadSession, version: 2 | 3 | 4 | 5): Promise<void> {
   const expected = expectedSchema(version);
   const rows = await session.all<SchemaRow>("SELECT name,type,sql FROM sqlite_schema WHERE substr(name,1,7) <> 'sqlite_'", []);
   requireConsistent(rows.length === expected.size);
@@ -137,5 +139,27 @@ function createGuardedV4Fixture(open: () => Promise<SqliteDriver>, verify: (sess
       if (pending.status !== 'empty') throw new SqliteFoundationError('migration-pending');
     },
     afterMigrations: verifyV4,
+  });
+}
+
+
+/** Isolated V5 manager. Only exact verified V3/V4 with empty create slot, or
+ * fresh V0, can migrate. Existing V5 recovery is inspected, never resumed. */
+export function createGuardedSharedV5AccountDatabase(open: () => Promise<SqliteDriver>) {
+  async function verifyV5(session: ReadSession, version: number): Promise<void> {
+    requireConsistent(version === 5);
+    await verifySchema(session, 5);
+    await inspectSharedV5AccountJournalInSession(session);
+  }
+  return createSqliteDatabase(open, BANK_LIFECYCLE_JOURNAL_MIGRATIONS, {
+    async beforeMigrations(session, version) {
+      if (version === 0) return;
+      if (version === 5) { await verifyV5(session, version); return; }
+      requireConsistent(version === 3 || version === 4);
+      await verifySchema(session, version);
+      const pending = version === 4 ? await inspectSharedV4AccountJournalInSession(session) : await inspectSharedAccountJournalInSession(session);
+      if (pending.status !== 'empty') throw new SqliteFoundationError('migration-pending');
+    },
+    afterMigrations: verifyV5,
   });
 }

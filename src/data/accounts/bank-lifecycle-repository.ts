@@ -1,6 +1,6 @@
 import { applyBankLifecycleV1, type BankLifecycleCommand, type BankLifecycleSnapshot } from '../../domain/accounts/bank/lifecycle-command';
-import { BANK_LIFECYCLE_PAYLOAD_VERSION, captureBankLifecycleSnapshot, captureNewBankLifecycle } from '../../domain/accounts/bank/lifecycle-codec';
-import type { createSqliteDatabase, SqliteValue, WriteSession } from '../sqlite/database';
+import { BANK_LIFECYCLE_PAYLOAD_VERSION, captureBankLifecycleSnapshot, captureNewBankLifecycle, type BankLifecycleCommandSnapshot } from '../../domain/accounts/bank/lifecycle-codec';
+import type { createSqliteDatabase, ReadSession, SqliteValue, WriteSession } from '../sqlite/database';
 import { loadVerifiedBankLifecycleHistory, requireSharedEvidence } from './shared-storage-evidence';
 import type { BankLifecycleReceipt } from './bank-lifecycle-replay';
 
@@ -85,30 +85,37 @@ export function createIsolatedBankLifecycleRepository(database: Database) {
       const captured = captureBankLifecycleSnapshot(input);
       let admitted = false;
       try { admitted = captureNewBankLifecycle(input).json === captured.json; } catch { /* not a new-write candidate */ }
-      const command = captured.command;
       return database.write(async session => {
         const verified = await loadVerifiedBankLifecycleHistory(session);
-        const prior = inspectCaptured(verified, command.operationKey, captured.json);
-        if (prior.status === 'committed') return prior;
-        if (prior.status === 'key-conflict') return Object.freeze({ status: 'key-conflict' });
-        if (!admitted) return Object.freeze({ status: 'invalid-command' });
-        const before = verified.lifecycleSnapshots.get(command.accountId);
-        if (!before) return Object.freeze({ status: 'not-found' });
-        const result = applyBankLifecycleV1(before, command);
-        if (result.status !== 'updated' && result.status !== 'unchanged') return Object.freeze({ status: result.status });
-        if (command.kind === 'bank.mode.add' && verified.modeOwners.has(command.mode.id)) return Object.freeze({ status: 'duplicate-mode' });
-        const sequence = [...verified.lifecycleReceipts.values()].filter(receipt =>
-          receipt.captured.command.accountId === command.accountId).length + 1;
-        if (result.status === 'updated') await writeChange(session, before, command);
-        await one(session, 'INSERT INTO bank_lifecycle_operations(operation_key,account_id,owner_type,sequence,payload_version,command_kind,command_json,expected_revision,result_revision,outcome) VALUES (?,?,?,?,?,?,?,?,?,?)',
-          [command.operationKey, command.accountId, 'bank', sequence, BANK_LIFECYCLE_PAYLOAD_VERSION, command.kind, captured.json,
-            command.expectedRevision, result.snapshot.revision, result.status]);
-        const checked = await loadVerifiedBankLifecycleHistory(session);
-        const receipt = checked.lifecycleReceipts.get(command.operationKey);
-        requireSharedEvidence(receipt && receipt.captured.json === captured.json && receipt.sequence === sequence &&
-          receipt.outcome === result.status && receipt.snapshot.revision === result.snapshot.revision);
-        return Object.freeze({ status: 'committed', receipt, replayed: false });
+        return executeBankLifecycleInSession(session, verified, captured, admitted, loadVerifiedBankLifecycleHistory);
       });
     },
   });
+}
+
+/** Trusted transaction helper: caller has verified the exact journal admission.
+ * V4 and V5 reuse identical metadata and immutable receipt writes. */
+export async function executeBankLifecycleInSession(session: WriteSession, verified: Verified,
+    captured: BankLifecycleCommandSnapshot, admitted: boolean, reload: (session: ReadSession) => Promise<Verified>): Promise<BankLifecycleWriteResult> {
+  const command = captured.command;
+  const prior = inspectCaptured(verified, command.operationKey, captured.json);
+  if (prior.status === 'committed') return prior;
+  if (prior.status === 'key-conflict') return Object.freeze({ status: 'key-conflict' });
+  if (!admitted) return Object.freeze({ status: 'invalid-command' });
+  const before = verified.lifecycleSnapshots.get(command.accountId);
+  if (!before) return Object.freeze({ status: 'not-found' });
+  const result = applyBankLifecycleV1(before, command);
+  if (result.status !== 'updated' && result.status !== 'unchanged') return Object.freeze({ status: result.status });
+  if (command.kind === 'bank.mode.add' && verified.modeOwners.has(command.mode.id)) return Object.freeze({ status: 'duplicate-mode' });
+  const sequence = [...verified.lifecycleReceipts.values()].filter(receipt =>
+    receipt.captured.command.accountId === command.accountId).length + 1;
+  if (result.status === 'updated') await writeChange(session, before, command);
+  await one(session, 'INSERT INTO bank_lifecycle_operations(operation_key,account_id,owner_type,sequence,payload_version,command_kind,command_json,expected_revision,result_revision,outcome) VALUES (?,?,?,?,?,?,?,?,?,?)',
+    [command.operationKey, command.accountId, 'bank', sequence, BANK_LIFECYCLE_PAYLOAD_VERSION, command.kind, captured.json,
+      command.expectedRevision, result.snapshot.revision, result.status]);
+  const checked = await reload(session);
+  const receipt = checked.lifecycleReceipts.get(command.operationKey);
+  requireSharedEvidence(receipt && receipt.captured.json === captured.json && receipt.sequence === sequence &&
+    receipt.outcome === result.status && receipt.snapshot.revision === result.snapshot.revision);
+  return Object.freeze({ status: 'committed', receipt, replayed: false });
 }

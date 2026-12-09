@@ -10,14 +10,17 @@ import { writeBankCreateInSession } from './bank-repository';
 import { captureCashCreateSnapshot, verifyCashJournalEvidence } from './cash-journal';
 import { writeCashLifecycleInSession } from './cash-lifecycle';
 import { writeCashCreateInSession } from './cash-repository';
-import { loadVerifiedSharedHistory, loadVerifiedV4SharedHistory, requireSharedEvidence, type VerifiedSharedHistory } from './shared-storage-evidence';
+import { loadVerifiedSharedHistory, loadVerifiedV4SharedHistory, loadVerifiedV5SharedHistory, requireSharedEvidence, type VerifiedSharedHistory } from './shared-storage-evidence';
+
+import { inspectBankLifecycleInSession } from './bank-lifecycle-journal';
+import type { BankLifecycleJournalState } from '../../features/accounts/application/bank-lifecycle-journal';
 
 export type { SharedCreateCommand, SharedJournalState, SharedStageResult } from '../../features/accounts/application/shared-account-repository';
 type Snapshot = (ReturnType<typeof captureCashCreateSnapshot> & Readonly<{ kind: 'cash'; payloadVersion: 1; canonicalPayload: string }>) |
   (BankCreateSnapshot & Readonly<{ kind: 'bank'; payloadVersion: 2 }>);
 type SlotRow = { slot_id: number; journal_version: number; account_kind: string; operation_key: string; command_json: string;
   payload_version: number; canonical_payload: string; phase: string; result_account_id: string | null };
-type Slot = Readonly<{ state: SharedJournalState; snapshot?: Snapshot; verified: VerifiedSharedHistory }>;
+type Slot = Readonly<{ state: SharedJournalState; snapshot?: Snapshot; verified: VerifiedSharedHistory; bankPending?: BankLifecycleJournalState }>;
 type Database = ReturnType<typeof createSqliteDatabase>;
 
 function capture(input: SharedCreateCommand): Snapshot {
@@ -39,14 +42,14 @@ function newAdmission(input: SharedCreateCommand, expected: Snapshot): boolean {
   } catch { return false; }
 }
 
-async function verifyPending(session: ReadSession, snapshot: Snapshot, phase: 'prepared' | 'committed', verified: VerifiedSharedHistory, version: 3 | 4): Promise<void> {
+async function verifyPending(session: ReadSession, snapshot: Snapshot, phase: 'prepared' | 'committed', verified: VerifiedSharedHistory, version: 3 | 4 | 5): Promise<void> {
   const { command, plan } = snapshot;
   if (snapshot.kind === 'cash') await verifyCashJournalEvidence(session, snapshot, phase);
   if (phase === 'prepared') {
     requireSharedEvidence(!verified.receipts.some(row => row.operation_key === command.operationKey ||
       row.operation_key === command.opening?.operationKey || row.result_account_id === command.accountId));
     requireSharedEvidence(!verified.history.events.some(event => event.header.operationKey === command.operationKey));
-    if (version === 4) {
+    if (version >= 4) {
       requireSharedEvidence(!verified.reservedKeys.has(command.operationKey) &&
         (command.opening === null || !verified.reservedKeys.has(command.opening.operationKey)));
       if (snapshot.kind === 'bank') requireSharedEvidence(snapshot.command.paymentModes.every(mode => !verified.modeOwners.has(mode.id)));
@@ -55,7 +58,7 @@ async function verifyPending(session: ReadSession, snapshot: Snapshot, phase: 'p
     planAccountOpening({ id, name, type, currency }, plan.amount, plan.opening, verified.history.accounts, verified.history.events);
   } else if (snapshot.kind === 'bank') {
     requireSharedEvidence(verified.bankSnapshots.get(command.accountId)?.json === snapshot.json);
-    if (version === 4) {
+    if (version >= 4) {
       // Even an unchanged metadata receipt must not precede create acknowledgment.
       requireSharedEvidence(![...verified.lifecycleReceipts.values()].some(receipt => receipt.captured.command.accountId === command.accountId));
     }
@@ -65,10 +68,12 @@ async function verifyPending(session: ReadSession, snapshot: Snapshot, phase: 'p
   }
 }
 
-async function readSlot(session: ReadSession, version: 3 | 4 = 3): Promise<Slot> {
-  const verified = version === 4 ? await loadVerifiedV4SharedHistory(session) : await loadVerifiedSharedHistory(session);
+async function readSlot(session: ReadSession, version: 3 | 4 | 5 = 3): Promise<Slot> {
+  const verified = version === 5 ? await loadVerifiedV5SharedHistory(session) :
+    version === 4 ? await loadVerifiedV4SharedHistory(session) : await loadVerifiedSharedHistory(session);
+  const bankPending = version === 5 ? await inspectBankLifecycleInSession(session, verified) : undefined;
   const rows = await session.all<SlotRow>('SELECT * FROM pending_account_create', []);
-  if (rows.length === 0) return { state: Object.freeze({ status: 'empty' }), verified };
+  if (rows.length === 0) return { state: Object.freeze({ status: 'empty' }), verified, bankPending };
   requireSharedEvidence(rows.length === 1);
   const row = rows[0];
   requireSharedEvidence(row.slot_id === 1 && row.journal_version === 2 &&
@@ -82,7 +87,7 @@ async function readSlot(session: ReadSession, version: 3 | 4 = 3): Promise<Slot>
   await verifyPending(session, snapshot, row.phase, verified, version);
   const state: SharedJournalState = row.phase === 'prepared' ? Object.freeze({ status: 'prepared', command: snapshot.command }) :
     Object.freeze({ status: 'committed', command: snapshot.command, accountId: snapshot.command.accountId });
-  return { state, snapshot, verified };
+  return { state, snapshot, verified, bankPending };
 }
 export async function inspectSharedAccountJournalInSession(session: ReadSession): Promise<SharedJournalState> {
   return (await readSlot(session)).state;
@@ -90,7 +95,14 @@ export async function inspectSharedAccountJournalInSession(session: ReadSession)
 export async function inspectSharedV4AccountJournalInSession(session: ReadSession): Promise<SharedJournalState> {
   return (await readSlot(session, 4)).state;
 }
+export async function inspectSharedV5AccountJournalInSession(session: ReadSession): Promise<SharedJournalState> {
+  return (await readSlot(session, 5)).state;
+}
+function requireNoBank(slot: Slot): void {
+  requireSharedEvidence(!slot.bankPending || slot.bankPending.status === 'empty');
+}
 function requireExpected(slot: Slot, expected: Snapshot): void {
+  requireNoBank(slot);
   requireSharedEvidence(slot.snapshot?.kind === expected.kind && slot.snapshot.json === expected.json);
 }
 
@@ -106,7 +118,12 @@ export function createSharedV4AccountJournal(database: Database): SharedAccountR
   return createVersionedSharedJournal(database, 4);
 }
 
-function createVersionedSharedJournal(database: Database, version: 3 | 4): SharedAccountRepository {
+/** Isolated V5 journal shares the manager with the durable lifecycle journal. */
+export function createSharedV5AccountJournal(database: Database): SharedAccountRepository {
+  return createVersionedSharedJournal(database, 5);
+}
+
+function createVersionedSharedJournal(database: Database, version: 3 | 4 | 5): SharedAccountRepository {
   return Object.freeze({
     inspect: () => database.write(async session => (await readSlot(session, version)).state),
     async stage(input: SharedCreateCommand): Promise<SharedStageResult> {
@@ -114,6 +131,7 @@ function createVersionedSharedJournal(database: Database, version: 3 | 4): Share
       const admitted = newAdmission(input, expected);
       return database.write(async session => {
         const slot = await readSlot(session, version);
+        requireNoBank(slot);
         if (slot.state.status !== 'empty') { requireExpected(slot, expected); return slot.state; }
         const prior = slot.verified.receipts.find(row => row.operation_key === expected.command.operationKey);
         if (prior) {
@@ -171,7 +189,9 @@ function createVersionedSharedJournal(database: Database, version: 3 | 4): Share
     async manageCash(input: CashLifecycleCommand) {
       const command = prepareCashLifecycle(input);
       return database.write(async session => {
-        requireSharedEvidence((await readSlot(session, version)).state.status === 'empty');
+        const slot = await readSlot(session, version);
+        requireNoBank(slot);
+        requireSharedEvidence(slot.state.status === 'empty');
         const result = await writeCashLifecycleInSession(session, command);
         await readSlot(session, version);
         return result;
