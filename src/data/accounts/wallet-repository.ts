@@ -1,8 +1,8 @@
 import { WALLET_CREATE_PAYLOAD_VERSION, decodeWalletCreateSnapshot, verifyWalletCreateEvidence,
   type WalletCreateSnapshot } from '../../domain/accounts/wallet/create-codec';
-import { verifyWalletV8Schema } from '../sqlite/account-upgrade';
+import { verifyWalletV8Schema, verifyLoanV9Schema } from '../sqlite/account-upgrade';
 import type { ReadSession, SqliteValue, WriteSession } from '../sqlite/database';
-import { loadVerifiedV8SharedHistory, planVerifiedV6BasicOpening, requireSharedEvidence, type MixedVerifiedHistory } from './shared-storage-evidence';
+import { loadVerifiedV8SharedHistory, loadVerifiedV9SharedHistory, planVerifiedV6BasicOpening, requireSharedEvidence, type MixedVerifiedHistory } from './shared-storage-evidence';
 
 type Row = { slot_id: number; journal_version: number; account_kind: string; operation_key: string;
   command_json: string; payload_version: number; canonical_payload: string; phase: string; result_account_id: string | null };
@@ -24,10 +24,11 @@ export function verifyWalletPendingEvidence(verified: MixedVerifiedHistory, snap
         row.canonical_payload === snapshot.canonicalPayload));
   }
 }
-async function readSlot(session: ReadSession) {
-  await verifyWalletV8Schema(session);
+async function readSlot(session: ReadSession, version: 8 | 9) {
+  if (version === 9) await verifyLoanV9Schema(session);
+  else await verifyWalletV8Schema(session);
   requireSharedEvidence(await session.first('SELECT 1 FROM pending_bank_lifecycle LIMIT 1', []) === null);
-  const verified = await loadVerifiedV8SharedHistory(session);
+  const verified = version === 9 ? await loadVerifiedV9SharedHistory(session) : await loadVerifiedV8SharedHistory(session);
   const rows = await session.all<Row>('SELECT * FROM pending_account_create', []);
   requireSharedEvidence(rows.length === 1);
   const row = rows[0];
@@ -46,9 +47,9 @@ async function one(session: WriteSession, sql: string, params: readonly SqliteVa
 /** Transaction-only Wallet creation. Caller owns the shared manager and
  * exact stage/recovery flow. No alternate connection, mutable balance or
  * fabricated metadata. All records and committed marker are atomic. */
-export async function commitPreparedWalletInSession(session: WriteSession, expectedJson: string) {
+export async function commitPreparedWalletInSession(session: WriteSession, expectedJson: string, version: 8 | 9 = 8) {
   const expected = decodeWalletCreateSnapshot(WALLET_CREATE_PAYLOAD_VERSION, expectedJson);
-  const slot = await readSlot(session);
+  const slot = await readSlot(session, version);
   requireSharedEvidence(slot.snapshot.json === expected.json && slot.snapshot.canonicalPayload === expected.canonicalPayload);
   const { command, plan, json, canonicalPayload } = slot.snapshot;
   const { account, opening } = plan;
@@ -68,7 +69,7 @@ export async function commitPreparedWalletInSession(session: WriteSession, expec
   await one(session, 'INSERT INTO wallet_create_evidence(operation_key,command_json) VALUES (?,?)', [command.operationKey, json]);
   await one(session, "UPDATE pending_account_create SET phase='committed',result_account_id=? WHERE slot_id=1 AND journal_version=5 AND account_kind='wallet' AND phase='prepared' AND result_account_id IS NULL AND operation_key=? AND payload_version=5 AND command_json=? AND canonical_payload=?",
     [account.id, command.operationKey, json, canonicalPayload]);
-  const checked = await readSlot(session);
+  const checked = await readSlot(session, version);
   requireSharedEvidence(checked.phase === 'committed' && checked.snapshot.json === json && checked.snapshot.canonicalPayload === canonicalPayload);
   return result;
 }

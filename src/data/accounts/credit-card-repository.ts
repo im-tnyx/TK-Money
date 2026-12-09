@@ -1,10 +1,9 @@
 import { CREDIT_CARD_CREATE_PAYLOAD_VERSION, decodeCreditCardCreateSnapshot,
   verifyCreditCardCreateEvidence, type CreditCardCreateSnapshot } from '../../domain/accounts/credit-card/create-codec';
 import type { CreditCardOutstandingCreateSnapshot } from '../../domain/accounts/credit-card/outstanding-create-codec';
-import { projectCardOpeningHistory } from '../../domain/ledger/card-opening-history';
 import { verifyCreditCardV6Schema } from '../sqlite/account-upgrade';
 import type { ReadSession, SqliteValue, WriteSession } from '../sqlite/database';
-import { loadVerifiedV6SharedHistory, allVerifiedCardSnapshots, requireSharedEvidence, type VerifiedV6SharedHistory, type MixedVerifiedHistory } from './shared-storage-evidence';
+import { loadVerifiedV6SharedHistory, projectVerifiedMixedOpeningHistory, requireSharedEvidence, type VerifiedV6SharedHistory, type MixedVerifiedHistory } from './shared-storage-evidence';
 
 type CardSlotRow = Readonly<{
   slot_id: number; journal_version: number; account_kind: string; operation_key: string;
@@ -28,10 +27,9 @@ export function verifyPreparedCreditCardAdmission(verified: MixedVerifiedHistory
   // Check global event/entry identities, complete mixed history and exact
   // representability before inserting anything. Never use a basic opening
   // planner to admit a Card or infer its debt from the limit.
-  const evidence = [...allVerifiedCardSnapshots(verified), snapshot].map(({ plan: value }) =>
-    ({ account: value.account, operationKey: value.operationKey, opening: value.opening }));
-  projectCardOpeningHistory([...verified.history.accounts, plan.account],
-    plan.opening ? [...verified.history.events, plan.opening] : verified.history.events, evidence);
+  projectVerifiedMixedOpeningHistory(verified, [...verified.history.accounts, plan.account],
+    plan.opening ? [...verified.history.events, plan.opening] : verified.history.events,
+    [{ account: plan.account, operationKey: plan.operationKey, opening: plan.opening }]);
 }
 
 type VerifiedCardSlot =
