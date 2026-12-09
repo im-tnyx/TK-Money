@@ -40,7 +40,7 @@ async function save(db: Database, command: SharedCreateCommand) {
   const journal = createSharedAccountJournal(db);
   await journal.stage(command); await journal.commit(command); await journal.list(); await journal.acknowledge(command);
 }
-const identityRows = (db: Database) => db.read(s => s.all('SELECT mode_id,account_id,owner_type FROM bank_mode_identities ORDER BY mode_id', []));
+const identityRows = (db: Database) => db.read(s => s.all<{ mode_id: string; account_id: string; owner_type: string }>('SELECT mode_id,account_id,owner_type FROM bank_mode_identities ORDER BY mode_id', []));
 const operations = (db: Database) => db.read(s => s.all('SELECT * FROM bank_lifecycle_operations ORDER BY account_id,sequence', []));
 
 test('fresh guarded V4 has empty immutable evidence and keeps existing migration objects', async () => {
@@ -65,7 +65,7 @@ test('V3 mixed upgrade preserves original receipt, history and mode bytes across
     await v3.close();
     assert.equal(await version(v4), 4);
     assert.deepEqual(await rows(v4), before);
-    assert.deepEqual(await identityRows(v4), [{ mode_id: 'bank:cheque', account_id: 'bank', owner_type: 'bank' },
+    assert.deepEqual((await identityRows(v4)).map(row => ({ ...row })), [{ mode_id: 'bank:cheque', account_id: 'bank', owner_type: 'bank' },
       { mode_id: 'bank:upi', account_id: 'bank', owner_type: 'bank' }]);
     assert.deepEqual(await operations(v4), []);
     await v4.close();
