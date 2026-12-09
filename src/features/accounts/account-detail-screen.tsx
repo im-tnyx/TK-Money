@@ -34,33 +34,39 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
       </> : deleteConfirmation ? <Text style={caption}>Delete "{deleteConfirmation.name}"? Only the linked payment mode is removed. Financial history is retained.</Text>
         : <SavedBankPaymentModes rows={paymentModes} actions={savedModeActions} />}
     </BottomSheet>}>
-    <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
-    {notice && <Text accessibilityLiveRegion="polite" style={caption}>{notice}</Text>}
     <Card border="outline">
-      <View style={[styles.summary, styles.columns]}>
-        <View style={styles.summaryColumn}>
-          <Text style={[caption, styles.center]}>Deposit</Text>
-          <Text style={[amount, styles.center, { color: colors.transactionDeposit }]}>{model?.deposit ?? '\u2014'}</Text>
+      <View style={styles.balanceCard}>
+        <View style={styles.balanceValue}>
+          <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }]}>Balance</Text>
+          <Text style={[typographyTokens.displayBalance, financialFontStyle('700'), { color: colors.textPrimary }]}>{model?.balance ?? '\u2014'}</Text>
         </View>
-        <View style={styles.summaryColumn}>
-          <Text style={[caption, styles.center]}>Withdraw</Text>
-          <Text style={[amount, styles.center, { color: colors.destructive }]}>{model?.withdraw ?? '\u2014'}</Text>
-        </View>
-        <View style={styles.summaryColumn}>
-          <Text style={[caption, styles.center]}>Total Balance</Text>
-          <Text style={[balance, styles.center]}>{model?.balance ?? '\u2014'}</Text>
-        </View>
+        {paymentModes !== null && <View style={styles.paymentHeader}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Linked Payment Modes" accessibilityValue={{ text: String(paymentModes.length) }}
+            accessibilityState={{ expanded: paymentModesExpanded }} onPress={onOpenPaymentModes} style={styles.paymentHeading}>
+            <MaterialSymbol name={paymentModesExpanded ? 'arrow_drop_down' : 'arrow_right'}
+              size={accountFormTokens.paymentMode.disclosureIconSize} color={colors.textPrimary} />
+            <Text style={[heading, styles.paymentHeadingLabel]}>{paymentModes.length} Linked Payment {paymentModes.length === 1 ? 'Mode' : 'Modes'}</Text>
+          </Pressable>
+          <BankPaymentModeAddButton canAdd={canAddPaymentMode} onAdd={onAddPaymentMode} label="Link" />
+        </View>}
       </View>
     </Card>
-    {paymentModes !== null && <View style={styles.paymentHeader}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Linked Payment Modes"
-        accessibilityState={{ expanded: paymentModesExpanded }} onPress={onOpenPaymentModes} style={styles.paymentHeading}>
-        <MaterialSymbol name={paymentModesExpanded ? 'arrow_drop_down' : 'arrow_right'}
-          size={accountFormTokens.paymentMode.disclosureIconSize} color={colors.textPrimary} />
-        <Text style={[heading, styles.paymentHeadingLabel]}>Linked Payment Modes</Text>
-      </Pressable>
-      <BankPaymentModeAddButton canAdd={canAddPaymentMode} onAdd={onAddPaymentMode} />
-    </View>}
+    <View style={[styles.summary, styles.columns]}>
+      <View style={styles.summaryColumn}>
+        <Text style={[caption, styles.center]}>Deposit</Text>
+        <Text style={[amount, styles.center, { color: colors.transactionDeposit }]}>{model?.deposit ?? '\u2014'}</Text>
+      </View>
+      <View style={styles.summaryColumn}>
+        <Text style={[caption, styles.center]}>Withdraw</Text>
+        <Text style={[amount, styles.center, { color: colors.destructive }]}>{model?.withdraw ?? '\u2014'}</Text>
+      </View>
+      <View style={styles.summaryColumn}>
+        <Text style={[caption, styles.center]}>Total</Text>
+        <Text style={[balance, styles.center]}>{model?.balance ?? '\u2014'}</Text>
+      </View>
+    </View>
+    <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
+    {notice && <Text accessibilityLiveRegion="polite" style={caption}>{notice}</Text>}
     {model?.days.map(day => <Card key={day.date} border="outline">
       <View style={[styles.columns, styles.dayHeader, { borderBottomColor: dividerColor }]}>
         <View accessible accessibilityRole="header" accessibilityLabel={day.date} style={styles.dateGroup}>
@@ -93,6 +99,8 @@ const styles = StyleSheet.create({
   paymentHeader: { flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
   paymentHeading: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.disclosureGap },
   paymentHeadingLabel: { flexShrink: 1 },
+  balanceCard: { padding: spacing.lg, gap: spacing.lg },
+  balanceValue: { gap: spacing.sm },
   summary: { padding: spacing.lg, gap: spacing.sm },
   columns: { flexDirection: 'row', gap: spacing.sm },
   dateGroup: { flex: 2, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: transactionHistoryTokens.header.gap },

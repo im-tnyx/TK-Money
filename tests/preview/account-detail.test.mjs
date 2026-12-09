@@ -20,7 +20,7 @@ test('detail uses centered shared toolbar, daily card with date, deposit, withdr
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
   assert.match(detail, /<ScreenScaffold profile="detail" toolbar=\{\{ title: model\?\.name \?\? 'Account', onBack \}\}/);
-  assert.match(detail, />Deposit<[\s\S]*?>Withdraw<[\s\S]*?>Total Balance<[\s\S]*?model\?\.days.map/);
+  assert.match(detail, />Balance<[\s\S]*?>Deposit<[\s\S]*?>Withdraw<[\s\S]*?>Total<[\s\S]*?model\?\.days.map/);
   assert.doesNotMatch(detail, />Transaction History</);
   assert.match(detail, /model\?\.days.map\(day => <Card key=\{day.date\}[\s\S]*?day.date\}[\s\S]*?day.deposit\}[\s\S]*?day.withdraw\}[\s\S]*?day.rows.map/);
   assert.doesNotMatch(detail, /useState\(|useEffect\(|expo-router|expo-sqlite|\/data\/|\/domain\//);
@@ -43,10 +43,19 @@ test('detail reads saved source only while root ready and cancels stale route re
   assert.doesNotMatch(hook, /\.create\(|\.manage\(|\.commit\(|expo-sqlite|\/data\//);
 });
 
-test('detail summary renders Deposit, Withdraw and Total Balance as three equal sibling columns in one row', () => {
+test('detail renders one top balance card and a separate cardless Deposit, Withdraw and Total row', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
-  const summary = detail.slice(detail.indexOf('<Card border="outline">'), detail.indexOf('</Card>') + '</Card>'.length);
-  assert.match(summary, /<View style=\{\[styles.summary, styles.columns\]\}>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Deposit<\/Text>\s*<Text[^>]*>\{model\?\.deposit[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Withdraw<\/Text>\s*<Text[^>]*>\{model\?\.withdraw[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Total Balance<\/Text>\s*<Text[^>]*>\{model\?\.balance[^}]*\}<\/Text>\s*<\/View>\s*<\/View>\s*<\/Card>$/);
+  const top = detail.slice(detail.indexOf('<Card border="outline">'), detail.indexOf('{model?.days.map'));
+  const cardEnd = top.indexOf('</Card>') + '</Card>'.length;
+  const card = top.slice(0, cardEnd);
+  const summary = top.slice(cardEnd, top.indexOf('<Text accessibilityLiveRegion="polite"')).trim();
+  assert.match(card, /<Card border="outline">\s*<View style=\{styles.balanceCard\}>\s*<View style=\{styles.balanceValue\}>\s*<Text[^>]*>Balance<\/Text>\s*<Text style=\{\[typographyTokens.displayBalance, financialFontStyle\('700'\), \{ color: colors.textPrimary \}\]\}>\{model\?\.balance \?\? '\\u2014'\}<\/Text>\s*<\/View>/);
+  assert.match(card, /\{paymentModes !== null && <View style=\{styles.paymentHeader\}>[\s\S]*?<\/View>\}\s*<\/View>\s*<\/Card>$/);
+  assert.doesNotMatch(card, />Deposit<|>Withdraw<|>Total<|Available Balance|Incorrect balance\?|onEditBalance/);
+  assert.doesNotMatch(summary, /<Card\b|<\/Card>|paymentHeader|Total Balance/);
+  assert.match(detail, /balanceCard: \{ padding: spacing.lg, gap: spacing.lg \}/);
+  assert.match(detail, /balanceValue: \{ gap: spacing.sm \}/);
+  assert.match(summary, /<View style=\{\[styles.summary, styles.columns\]\}>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Deposit<\/Text>\s*<Text[^>]*>\{model\?\.deposit[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Withdraw<\/Text>\s*<Text[^>]*>\{model\?\.withdraw[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Total<\/Text>\s*<Text[^>]*>\{model\?\.balance[^}]*\}<\/Text>\s*<\/View>\s*<\/View>$/);
   assert.match(detail, /columns: \{ flexDirection: 'row', gap: spacing.sm \}/);
   assert.match(detail, /summaryColumn: \{ flex: 1, minWidth: 0, gap: spacing.sm \}/);
   assert.match(detail, /const amount = \[typographyTokens.financialAmount, financialFontStyle\('600'\)/);
@@ -121,15 +130,17 @@ test('Bank detail reads persisted ordered metadata and writes only through the v
   assert.doesNotMatch(detail, /expo-sqlite|cardNumber|pinCode/);
 });
 
-test('saved Bank detail replaces the inline mode card with a shared add action and controlled sheet', () => {
+test('saved Bank detail puts verified linked mode count and shared Link action inside the balance card', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const hook = read('src/features/accounts/use-account-detail.ts');
-  const content = detail.slice(detail.indexOf('accessibilityLiveRegion="polite"'), detail.indexOf('{model?.days.map'));
-  assert.match(content, /onPress=\{onOpenPaymentModes\}[\s\S]*?>Linked Payment Modes<[\s\S]*?<BankPaymentModeAddButton canAdd=\{canAddPaymentMode\} onAdd=\{onAddPaymentMode\}/);
+  const content = detail.slice(detail.indexOf('<Card border="outline">'), detail.indexOf('</Card>') + '</Card>'.length);
+  assert.match(content, /onPress=\{onOpenPaymentModes\}[\s\S]*?>\{paymentModes.length\} Linked Payment \{paymentModes.length === 1 \? 'Mode' : 'Modes'\}<[\s\S]*?<BankPaymentModeAddButton canAdd=\{canAddPaymentMode\} onAdd=\{onAddPaymentMode\} label="Link"/);
+  assert.match(content, /accessibilityValue=\{\{ text: String\(paymentModes.length\) \}\}/);
+  assert.match(bank, /accessibilityLabel=\{label \+ ' Payment Mode'\}/);
   assert.doesNotMatch(content, /paymentModes\.map|No linked payment modes|<SavedBankPaymentModes/);
   assert.match(detail, /overlay=\{paymentModes !== null && <BottomSheet[\s\S]*?<BankModeEditor \{\.\.\.modeEditor\} \/>[\s\S]*?<SavedBankPaymentModes rows=\{paymentModes\} actions=\{savedModeActions\} \/>/);
-  assert.match(bank, /export function BankPaymentModeAddButton[\s\S]*?label="Add"[\s\S]*?variant="outline" size="xs" width=\{accountFormTokens.paymentMode.addButtonWidth\}/);
+  assert.match(bank, /export function BankPaymentModeAddButton\(\{ canAdd, onAdd, label = 'Add' \}[\s\S]*?<Button label=\{label\}[\s\S]*?variant="outline" size="xs" width=\{accountFormTokens.paymentMode.addButtonWidth\}/);
   assert.match(bank, /<BankPaymentModeAddButton canAdd=\{canAdd\} onAdd=\{onAdd\}/);
   assert.match(hook, /requestedSheet\?\.accountId === accountId && requestedSheet\?\.retry === retry && requestedSheet\?\.revision === revision/);
   assert.match(hook, /return \(\) => \{ focus.current = false; focusEpoch.current\+\+; updateSheet\(null\); Keyboard.dismiss\(\); \}/);
@@ -190,7 +201,7 @@ test('linked payment mode disclosure uses plain official arrows at 24dp with 2dp
   const trigger = detail.slice(detail.indexOf('<Pressable accessibilityRole="button" accessibilityLabel="Linked Payment Modes"'), detail.indexOf('<BankPaymentModeAddButton canAdd='));
   assert.match(detail, /const paymentModesExpanded = paymentSheet === 'list';/);
   assert.match(trigger, /accessibilityState=\{\{ expanded: paymentModesExpanded \}\} onPress=\{onOpenPaymentModes\}/);
-  assert.match(trigger, /<MaterialSymbol name=\{paymentModesExpanded \? 'arrow_drop_down' : 'arrow_right'\}\s*size=\{accountFormTokens.paymentMode.disclosureIconSize\} color=\{colors.textPrimary\} \/>\s*<Text style=\{\[heading, styles.paymentHeadingLabel\]\}>Linked Payment Modes<\/Text>/);
+  assert.match(trigger, /<MaterialSymbol name=\{paymentModesExpanded \? 'arrow_drop_down' : 'arrow_right'\}\s*size=\{accountFormTokens.paymentMode.disclosureIconSize\} color=\{colors.textPrimary\} \/>\s*<Text style=\{\[heading, styles.paymentHeadingLabel\]\}>\{paymentModes.length\} Linked Payment \{paymentModes.length === 1 \? 'Mode' : 'Modes'\}<\/Text>/);
   assert.doesNotMatch(trigger, /<Button|<View|border|background|radius|iconOnly/);
   assert.match(detail, /paymentHeading: \{ flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.disclosureGap \}/);
   assert.match(detail, /paymentHeadingLabel: \{ flexShrink: 1 \}/);

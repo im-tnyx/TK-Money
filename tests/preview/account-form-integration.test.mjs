@@ -30,7 +30,7 @@ test('Credit Card calculated section only, filled sheet actions and Bank action 
   assert.equal((credit.match(/<Card\b/g) ?? []).length, 1);
   assert.match(credit, /<Card layout="content" border="outline">/);
   assert.match(bank, /<MaterialTabIcon name="more_horiz" weight=\{200\} size=\{accountFormTokens\.paymentMode\.menuIconSize\}/);
-  assert.match(bank, /<Button label="Add" icon=\{\(\{ color, size \}\) => <MaterialSymbol name="add" size=\{size\} color=\{color\}/);
+  assert.match(bank, /<Button label=\{label\} icon=\{\(\{ color, size \}\) => <MaterialSymbol name="add" size=\{size\} color=\{color\}/);
   assert.match(bank, /label="Apply"[^\n]*variant="filled"/);
   assert.match(custom, /variant="filled" tone=\{deleting/);
 });

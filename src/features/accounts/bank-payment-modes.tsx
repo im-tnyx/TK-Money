@@ -38,8 +38,8 @@ export function BankPaymentModeMenu({ name, anchor, disabled, onDismiss, onPress
     ]} />;
 }
 
-export function BankPaymentModeAddButton({ canAdd, onAdd }: Pick<ModeListProps, 'canAdd' | 'onAdd'>) {
-  return <Button label="Add" icon={({ color, size }) => <MaterialSymbol name="add" size={size} color={color} />} accessibilityLabel="Add Payment Mode" variant="outline" size="xs" width={accountFormTokens.paymentMode.addButtonWidth} disabled={!canAdd} onPress={onAdd} />;
+export function BankPaymentModeAddButton({ canAdd, onAdd, label = 'Add' }: Pick<ModeListProps, 'canAdd' | 'onAdd'> & { label?: 'Add' | 'Link' }) {
+  return <Button label={label} icon={({ color, size }) => <MaterialSymbol name="add" size={size} color={color} />} accessibilityLabel={label + ' Payment Mode'} variant="outline" size="xs" width={accountFormTokens.paymentMode.addButtonWidth} disabled={!canAdd} onPress={onAdd} />;
 }
 
 /** One icon/name identity for both draft rows and saved detail rows. */
