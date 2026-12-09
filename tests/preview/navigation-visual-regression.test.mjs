@@ -14,7 +14,7 @@ test('every primary tab uses the shared scaffold instead of navigator or feature
   const account = read('src/features/accounts/account-screen.tsx');
   assert.match(transactions, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Trans\.' \}\}/);
   assert.match(stats, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Stats' \}\}/);
-  assert.match(account, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Account', rightAction: accountAddAction\(onAdd\) \}\}/);
+  assert.match(account, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Account', rightAction: \{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \} \}\}/);
   assert.doesNotMatch(transactions + stats + account, /<TopBar\b|<BlurTargetView\b|useFocusedBackdrop/);
   assert.match(read('src/features/settings/more-screen.tsx'), /<SettingsScaffold title="More">/);
   assert.match(read('src/features/settings/settings-scaffold.tsx'), /<ScreenScaffold profile="settings"/);
@@ -60,7 +60,7 @@ test('Account scrolls inside the shared full-height backdrop with More geometry 
   const more = read('src/features/settings/more-screen.tsx');
   const top = read('src/shared/ui/top-bar.tsx');
   const bottom = read('src/shared/ui/bottom-navigation.tsx');
-  assert.match(account, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Account', rightAction: accountAddAction\(onAdd\) \}\}\s*scroll=\{\{/);
+  assert.match(account, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Account', rightAction: \{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \} \}\}\s*scroll=\{\{/);
   assert.doesNotMatch(account, /<ScrollView|<SurfaceBackground|<BlurView|<TopBar|<BottomNavigation/);
   const branch = scaffold.split("props.profile === 'tab' && props.scroll ? (")[1].split(") : props.profile === 'tab' ? (")[0];
   assert.match(branch, /<ScrollView style=\{styles.screen\} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets=\{false\}/);

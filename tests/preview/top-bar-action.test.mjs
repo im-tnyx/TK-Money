@@ -149,7 +149,7 @@ test('all shared toolbar icons inherit the same larger size', () => {
   const nav = read('src/shared/theme/tokens/components/navigation.ts');
   const accountEntry = read('src/features/accounts/account-entry-navigation.ts');
   const manage = read('src/features/accounts/manage-accounts-screen.tsx');
-  assert.match(account, /rightAction: accountAddAction\(onAdd\)/);
+  assert.match(account, /rightAction: \{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}/);
   assert.match(manage, /rightAction=\{\{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}\}/);
   assert.match(accountEntry, /icon: 'add', accessibilityLabel: 'Add Account'/);
   assert.match(bar, /function toolbarIcon\(icon: TopBarIcon\)/);
