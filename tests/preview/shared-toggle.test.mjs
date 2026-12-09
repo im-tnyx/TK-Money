@@ -12,12 +12,12 @@ function walk(directory) {
   });
 }
 
-test('Haptic Feedback and disabled Auto Pay share one toggle renderer, without changing their owners', () => {
+test('Haptic Feedback retains the shared toggle renderer and Credit Card payment toggles remain deferred', () => {
   const haptic = read('src/features/settings/app-settings-screen.tsx');
   const autoPay = read('src/features/accounts/credit-card-fields.tsx');
   const shared = read('src/shared/ui/toggle.tsx');
   assert.match(haptic, /<SelectionRow label="Haptic feedback" accessibilityRole="switch"[\s\S]*?checked=\{hapticsOn\} disabled=\{!hapticsReady \|\| hapticsSaving\}[\s\S]*?onPress=\{toggleHaptics\}[\s\S]*?trailing=\{<ToggleIndicator value=\{hapticsOn\} \/>\}/);
-  assert.match(autoPay, /<Toggle value=\{false\} disabled accessibilityLabel="Auto Pay" accessibilityHint="Not available yet" \/>/);
+  assert.doesNotMatch(autoPay, /Auto Pay|Payment From|<Toggle\b|<ToggleIndicator\b/);
   assert.doesNotMatch(haptic + autoPay, /toggleThumbOn|toggleThumbOff|toggleTrack|toggleThumb|ios_backgroundColor|trackColor=/);
   assert.match(shared, /<ToggleIndicator value=\{value\} \/>/);
   assert.match(shared, /const blocked = disabled \|\| !onValueChange/);

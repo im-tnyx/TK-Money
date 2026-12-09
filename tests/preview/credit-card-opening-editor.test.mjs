@@ -40,3 +40,16 @@ test('Outstanding-first UI never routes calculated availability into the histori
   assert.doesNotMatch(provider + controller, /createIsolatedSharedV6AccountOwner|createSharedV6AccountRuntime|retainedV3CreditCardFormContext|retained-v3-card-/);
   assert.match(controller, /disabled: !saveEditor.canSave \|\| exitRequested/);
 });
+
+test('Outstanding-first v4 form prepares a new canonical candidate but does not activate or route into the legacy writer', () => {
+  const form = read('src/features/accounts/application/outstanding-card-form.ts');
+  const current = read('src/features/accounts/application/shared-v6-account-form.ts');
+  const route = read('src/features/accounts/use-add-account.ts');
+  const provider = read('src/platform/accounts/accounts-provider.tsx');
+  assert.match(form, /session\.drafts\['credit-card'\]/);
+  assert.match(form, /validateNewOutstandingCardTerms\(/);
+  assert.match(form, /captureNewOutstandingCreditCardCreate\(/);
+  assert.match(form, /opening: value\.debtMinorUnits === 0 \? null/);
+  assert.match(current, /retainedV3CreditCardFormContext\(session, currencies, editRevision, false, null\)/);
+  assert.doesNotMatch(route + provider, /outstanding-card-form|createSyntheticOutstandingCardIdentityFactory|createSharedV6AccountRuntime|createIsolatedSharedV6AccountOwner/);
+});
