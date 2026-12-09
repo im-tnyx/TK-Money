@@ -215,3 +215,9 @@ export function createSharedV9AccountRuntime(repository: SharedV9AccountReposito
     },
   });
 }
+
+// Shared isolated runtime adapters. V10 reuses the same Loan admission,
+// date binding and identity factory rather than introducing a second policy.
+export { previewLoan as previewV9Loan, validateRuntimeForm as validateV9RuntimeForm,
+  createLoanIdentityFactory as createV9LoanIdentityFactory };
+export type { LoanReview };

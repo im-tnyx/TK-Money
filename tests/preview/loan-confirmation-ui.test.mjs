@@ -29,13 +29,13 @@ test('V9 screen is explicit isolated injection; legacy provider and native owner
   const composition = read(feature + 'isolated-v9-add-account-screen.tsx');
   const provider = read('src/platform/accounts/accounts-provider.tsx');
   const native = read('src/platform/accounts/synthetic-accounts-owner.ts');
-  assert.match(hook, /useAddAccount\(v9Runtime: V9Runtime \| null = null\)/);
+  assert.match(hook, /useAddAccount\(v9Runtime: V9Runtime \| V10Runtime \| null = null\)/);
   assert.match(hook, /const saveEditor = v9Runtime \? v9Editor : legacySaveEditor/);
   assert.match(hook, /if \(v9Editor.hasActiveReview\(\)\) return;/);
   assert.match(hook, /if \(v9Editor.loanReview\?\.active \|\| v9Editor.hasActiveReview\(\)\) \{\s*if \(v9Editor.loanReview\?\.active\) v9Editor.dismissReview\(v9Editor.loanReview.state\);\s*return;/);
   assert.match(hook, /latestEdit.current === editRevision/);
   assert.match(composition, /useAddAccount\(runtime\)/);
-  assert.match(interaction, /lease.reviewLoan\(readContext\(\), BASIC_LOAN_CALCULATION_MODEL\)/);
+  assert.match(interaction, /lease.reviewLoan\(form, BASIC_LOAN_CALCULATION_MODEL\)/);
   assert.match(interaction, /state = null; \/\/ Consume before the asynchronous Save/);
   assert.match(interaction, /lease.confirmLoan\(expected.review, true\)/);
   assert.match(editor, /useSyncExternalStore/);

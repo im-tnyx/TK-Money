@@ -21,10 +21,12 @@ import { useSyntheticSharedEditor } from './use-synthetic-shared-editor';
 import { useV9AccountEditor } from './use-v9-account-editor';
 import { sharedV9FormContext } from './application/shared-v9-account-runtime';
 import type { V9Runtime } from './application/loan-confirmation-interaction';
+import type { V10Runtime } from './application/investment-confirmation-interaction';
+import { sharedV10FormContext } from './application/shared-v10-account-runtime';
 
-/** No default V9 activation. A separate isolated composition may inject an
+/** No default V9/V10 activation. A separate isolated composition may inject an
  * initialized runtime for this mount; never switch owners in an editor. */
-export function useAddAccount(v9Runtime: V9Runtime | null = null) {
+export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null = null) {
   const initialV9 = useRef(v9Runtime);
   if (initialV9.current !== v9Runtime) throw new Error('Account editor owner changed');
   const router = useRouter();
@@ -105,12 +107,13 @@ export function useAddAccount(v9Runtime: V9Runtime | null = null) {
   );
   // The review sheet blocks native edits, but must not block its own live
   // origin validation. All other overlays still block financial admission.
+  const isolatedFormContext = v9Runtime && 'version' in v9Runtime ? sharedV10FormContext : sharedV9FormContext;
   const v9Editor = useV9AccountEditor(v9Runtime,
-    sharedV9FormContext(current, available ? accountCurrencies(preferences) : [], editRevision, available && sceneReady && !formOverlayBlocked),
+    isolatedFormContext(current, available ? accountCurrencies(preferences) : [], editRevision, available && sceneReady && !formOverlayBlocked),
     () => {
       const latest = getSnapshot();
       const ready = latest.isReady && !latest.hasReadError;
-      return sharedV9FormContext(ready ? reconcileAccountSetup(current, latest.preferences) : current,
+      return isolatedFormContext(ready ? reconcileAccountSetup(current, latest.preferences) : current,
         ready ? accountCurrencies(latest.preferences) : [], editRevision,
         ready && sceneReady && !formOverlayBlocked && navigation.isFocused() && !closing.current && latestEdit.current === editRevision);
     }, () => navigation.isFocused() && !closing.current && !exitRequested);
@@ -141,7 +144,11 @@ export function useAddAccount(v9Runtime: V9Runtime | null = null) {
   function dismissSheet() {
     if (closing.current) return;
     Keyboard.dismiss();
-    // A dismissal from an old Loan body cannot close a replacement picker.
+    // A dismissal from an old review body cannot close a replacement picker.
+    if (v9Editor.investmentReview?.active) {
+      v9Editor.dismissReview(v9Editor.investmentReview.state);
+      return;
+    }
     if (v9Editor.loanReview?.active || v9Editor.hasActiveReview()) {
       if (v9Editor.loanReview?.active) v9Editor.dismissReview(v9Editor.loanReview.state);
       return;
@@ -379,6 +386,13 @@ export function useAddAccount(v9Runtime: V9Runtime | null = null) {
 
   return {
     currencyChange,
+    investmentReview: !baseSheetRequested && v9Editor.investmentReview && v9Runtime && 'version' in v9Runtime ? {
+      ...v9Editor.investmentReview, disabled: !sheetVisible || !v9Editor.investmentReview.active || !available || saveEditor.locked,
+      format: (money: Parameters<typeof formatExactAccountAmount>[0]) => {
+        const display = money.currency === preferences.mainCode ? preferences.mainDisplay : subCurrencyDisplay(preferences, money.currency);
+        return formatExactAccountAmount(money, { grouping: resolveNumberGrouping(money.currency, display.grouping), position: 'none', symbol: '' });
+      },
+    } : null,
     loanReview: !baseSheetRequested && v9Editor.loanReview && v9Runtime ? {
       ...v9Editor.loanReview, disabled: !sheetVisible || !v9Editor.loanReview.active || !available || saveEditor.locked,
       format: (money: Parameters<typeof formatAccountAmount>[0]) => formatAccountAmount(money, preferences),

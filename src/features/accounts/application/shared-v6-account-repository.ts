@@ -1,3 +1,4 @@
+import type { InvestmentReadTerms } from '../../../domain/accounts/investment/read-terms';
 import type { BasicInvestmentCreateCommand } from '../../../domain/accounts/investment/create-codec';
 import type { LoanReadTerms } from '../../../domain/accounts/loan/read-terms';
 import type { BasicLoanCreateCommand } from '../../../domain/accounts/loan/create-codec';
@@ -77,9 +78,9 @@ export type SharedV9AccountRepository = VersionedAccountJournal<SharedV9CreateCo
   readHistory(accountId: string): Promise<SharedAccountHistory | null>;
 }>;
 
-/** Isolated V10 transaction owner only; editor/runtime and Investment
- * read metadata are separate later slices. */
-export type SharedV10AccountRow = SharedV9AccountRow;
+/** Exact retained Investment facts for result reconciliation before ack.
+ * Dedicated list/detail presentation remains a separate slice. */
+export type SharedV10AccountRow = SharedV9AccountRow & Readonly<{ investmentTerms?: InvestmentReadTerms }>;
 export type SharedV10JournalState = CreateJournalState<SharedV10CreateCommand>;
 export type SharedV10StageResult = CreateStageResult<SharedV10CreateCommand>;
 export type SharedV10AccountRepository = VersionedAccountJournal<SharedV10CreateCommand, SharedV10AccountRow> & Readonly<{

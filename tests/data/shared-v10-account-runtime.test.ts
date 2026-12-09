@@ -1,0 +1,367 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { createAccountSetupSession, updateAccountSetup, type AccountSetupSession } from '../../src/features/accounts/account-setup-session';
+import { defaultCurrencyPreferences, type CurrencyPreferences } from '../../src/shared/currency/currency-preference';
+import { createSharedV10AccountRuntime, sharedV10FormContext, verifySharedV10Rows, type SharedV10FormContext } from '../../src/features/accounts/application/shared-v10-account-runtime';
+import { createInvestmentConfirmationInteraction } from '../../src/features/accounts/application/investment-confirmation-interaction';
+import { BASIC_INVESTMENT_OPENING_MODEL } from '../../src/domain/accounts/investment/basic-opening';
+import { captureBasicInvestmentCreateSnapshot } from '../../src/domain/accounts/investment/create-codec';
+import { captureInvestmentReadTerms, projectInvestmentReadTerms } from '../../src/domain/accounts/investment/read-terms';
+import { BASIC_LOAN_CALCULATION_MODEL } from '../../src/domain/accounts/loan/basic-amortization';
+import { createIsolatedSharedV10AccountOwner } from '../../src/data/accounts/shared-v6-account-journal';
+import { createGuardedInvestmentFixtureDatabase } from '../../src/data/sqlite/account-upgrade';
+import type { SqliteDriver, SqliteValue } from '../../src/data/sqlite/database';
+
+const prefs: CurrencyPreferences = { ...defaultCurrencyPreferences(), subCodes: ['USD'] };
+const clock = () => new Date(2026, 11, 9, 12);
+function driver(path: string): SqliteDriver {
+  const db = new DatabaseSync(path);
+  return { exec: async sql => { db.exec(sql); },
+    first: async <T>(sql: string, params: readonly SqliteValue[]) => (db.prepare(sql).get(...params) ?? null) as T | null,
+    all: async <T>(sql: string, params: readonly SqliteValue[]) => db.prepare(sql).all(...params) as T[],
+    run: async (sql, params) => ({ changes: Number(db.prepare(sql).run(...params).changes) }), close: async () => { db.close(); } };
+}
+function setup(group: 'cash' | 'bank' | 'credit-card' | 'wallet', amount = '25.67', currency: 'INR' | 'USD' = 'INR'): AccountSetupSession {
+  let session = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group }, prefs);
+  session = updateAccountSetup(session, { type: 'name', group, formRevision: session.formRevision, value: 'Synthetic ' + group }, prefs);
+  if (currency !== 'INR') {
+    session = updateAccountSetup(session, { type: 'currency', group, value: currency, currency: 'INR',
+      formRevision: session.formRevision, moneyRevision: session.moneyRevisions[group] }, prefs);
+    // Empty money drafts change currency immediately. Confirmation is only
+    // required when replacing a unit that already has entered money.
+    assert.equal(session.currencyChange, null);
+    assert.equal(session.drafts[group]?.currency, currency);
+  }
+  const origin = { currency, formRevision: session.formRevision, moneyRevision: session.moneyRevisions[group] };
+  if (group === 'credit-card') {
+    session = updateAccountSetup(session, { type: 'card.money', field: 'creditLimit', value: '1000', ...origin }, prefs);
+    session = updateAccountSetup(session, { type: 'card.money', field: 'outstandingAmount', value: amount, ...origin }, prefs);
+  } else session = updateAccountSetup(session, { type: 'amount', group, value: amount, ...origin }, prefs);
+  return session;
+}
+
+function loanSession(currency: 'INR' | 'USD' = 'INR', startDate = '2025-12-09', annualRate = '12') {
+  let session = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group: 'loan', today: startDate }, prefs);
+  session = updateAccountSetup(session, { type: 'name', group: 'loan', formRevision: session.formRevision, value: 'Synthetic Loan' }, prefs);
+  if (currency !== 'INR') session = updateAccountSetup(session, { type: 'currency', group: 'loan', value: currency,
+    currency: 'INR', formRevision: session.formRevision, moneyRevision: session.moneyRevisions.loan }, prefs);
+  const moneyOrigin = { currency, formRevision: session.formRevision, moneyRevision: session.moneyRevisions.loan };
+  session = updateAccountSetup(session, { type: 'loan.money', field: 'principal', value: '100000', ...moneyOrigin }, prefs);
+  session = updateAccountSetup(session, { type: 'loan.money', field: 'emiAmount', value: '5000', ...moneyOrigin }, prefs);
+  session = updateAccountSetup(session, { type: 'loan.details.toggle' }, prefs);
+  session = updateAccountSetup(session, { type: 'loan.rate', value: annualRate }, prefs);
+  // Expanding More Details rotates the form revision. An old native callback
+  // must remain rejected; the actual new controls supply the fresh revision.
+  const stale = updateAccountSetup(session, { type: 'loan.money', field: 'fees', value: '1000', ...moneyOrigin }, prefs);
+  assert.equal(stale, session);
+  const detailsOrigin = { currency, formRevision: session.formRevision, moneyRevision: session.moneyRevisions.loan };
+  session = updateAccountSetup(session, { type: 'loan.money', field: 'fees', value: '1000', ...detailsOrigin }, prefs);
+  session = updateAccountSetup(session, { type: 'loan.money', field: 'otherCharges', value: '500', ...detailsOrigin }, prefs);
+  session = updateAccountSetup(session, { type: 'loan.details.toggle' }, prefs);
+  assert.equal(session.drafts.loan?.fees, '1000');
+  assert.equal(session.drafts.loan?.otherCharges, '500');
+  session = updateAccountSetup(session, { type: 'calendar.open', group: 'loan' }, prefs);
+  const picker = session.calendarDatePicker; assert.ok(picker);
+  session = updateAccountSetup(session, { type: 'calendar.navigate', key: picker.key, revision: picker.revision,
+    intent: { type: 'step', part: 'month', step: 1 } }, prefs);
+  const moved = session.calendarDatePicker; assert.ok(moved);
+  const dueDate = String(moved.year).padStart(4, '0') + '-' + String(moved.month).padStart(2, '0') + '-09';
+  session = updateAccountSetup(session, { type: 'calendar.select', key: moved.key, revision: moved.revision, value: dueDate }, prefs);
+  assert.equal(session.drafts.loan?.firstEmiDate, dueDate);
+  return session;
+}
+
+const model = BASIC_INVESTMENT_OPENING_MODEL;
+type Runtime = ReturnType<typeof createSharedV10AccountRuntime>;
+function lease(runtime: Runtime, read: () => SharedV10FormContext) {
+  const editor = runtime.attachEditor(read); assert.ok(editor); return editor;
+}
+async function save(runtime: Runtime, value: SharedV10FormContext) {
+  const editor = lease(runtime, () => value);
+  assert.equal(await editor.save(value), true);
+  assert.equal(runtime.getSnapshot().editor?.status, 'saved');
+  assert.equal(editor.release(), true);
+}
+const owner = (path: string) => createIsolatedSharedV10AccountOwner(async () => driver(path));
+async function fixture(work: (path: string) => Promise<void>) {
+  const dir = mkdtempSync(join(tmpdir(), 'tk-v10-runtime-'));
+  try {
+    const path = join(dir, 'synthetic.db');
+    const migration = createGuardedInvestmentFixtureDatabase(async () => driver(path));
+    try { await migration.initialize(); } finally { await migration.close(); }
+    await work(path);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+function counts(path: string) {
+  const db = new DatabaseSync(path);
+  try { return ['accounts', 'ledger_events', 'ledger_entries', 'account_create_operations', 'investment_create_evidence',
+    'pending_account_create', 'pending_bank_lifecycle'].map(table => Number(db.prepare('SELECT COUNT(*) AS n FROM ' + table).get()?.n)); }
+  finally { db.close(); }
+}
+function investmentSession(amount = '1000.25', currency: 'INR' | 'USD' = 'INR', startDate = '2025-12-09', tenure = '12') {
+  let session = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group: 'investment', today: startDate }, prefs);
+  session = updateAccountSetup(session, { type: 'name', group: 'investment', formRevision: session.formRevision, value: 'Synthetic Investment' }, prefs);
+  if (currency !== 'INR') session = updateAccountSetup(session, { type: 'currency', group: 'investment', value: currency, currency: 'INR',
+    formRevision: session.formRevision, moneyRevision: session.moneyRevisions.investment }, prefs);
+  session = updateAccountSetup(session, { type: 'investment.amount', currency, formRevision: session.formRevision,
+    moneyRevision: session.moneyRevisions.investment, value: amount }, prefs);
+  return updateAccountSetup(session, { type: 'investment.tenure', value: tenure }, prefs);
+}
+const form = (session = investmentSession(), revision = 1, ready = true, currencies: readonly string[] = ['INR', 'USD']) =>
+  sharedV10FormContext(session, currencies, revision, ready);
+function review(editor: ReturnType<typeof lease>, value: SharedV10FormContext) {
+  const result = editor.reviewInvestment(value, model);
+  assert.equal(result?.status, 'confirmation-required');
+  return result;
+}
+async function saveInvestment(runtime: Runtime, value = form()) {
+  const editor = lease(runtime, () => value), preview = review(editor, value);
+  assert.equal(await editor.confirmInvestment(preview, true), true);
+  assert.equal(runtime.getSnapshot().editor?.status, 'saved');
+  assert.equal(editor.release(), true);
+}
+
+test('V10 uses one shared editor across all six groups and preserves existing Loan confirmation', async () => fixture(async path => {
+  const journal = owner(path), runtime = createSharedV10AccountRuntime(journal, clock);
+  try {
+    assert.equal(await runtime.initialize(), true);
+    for (const group of ['cash', 'bank', 'credit-card', 'wallet'] as const) await save(runtime, form(setup(group)));
+    const loanValue = form(loanSession()), loanEditor = lease(runtime, () => loanValue);
+    assert.equal(await loanEditor.save(loanValue), false);
+    const preview = loanEditor.reviewLoan(loanValue, BASIC_LOAN_CALCULATION_MODEL);
+    assert.equal(preview?.status, 'confirmation-required');
+    assert.equal(await loanEditor.confirmLoan(preview, true), true);
+    assert.equal(runtime.getSnapshot().editor?.status, 'saved');
+    assert.equal(loanEditor.release(), true);
+    await saveInvestment(runtime);
+    const rows = runtime.getSnapshot().rows; assert.ok(rows);
+    assert.deepEqual(rows.map(row => row.account.type).sort(), ['bank', 'cash', 'credit-card', 'investment', 'loan', 'wallet']);
+    assert.equal(rows.find(row => row.account.type === 'loan')?.balance.minorUnits, -4926999);
+    const row = rows.find(row => row.account.type === 'investment'); assert.ok(row);
+    assert.equal(row.balance.minorUnits, 100025);
+    assert.equal(row.investmentTerms?.terms.tenureMonths, 12);
+    assert.equal(row.investmentTerms?.effectiveDate, '2026-12-09');
+    assert.deepEqual((await journal.readHistory(row.account.id))?.movements.map(m => [m.kind, m.money.minorUnits]), [['opening', 100025]]);
+    assert.deepEqual(counts(path), [6, 6, 6, 6, 1, 0, 0]);
+    assert.equal(runtime.close(), true);
+  } finally { await journal.close(); }
+}));
+
+for (const zero of [false, true]) {
+  test('V10 confirmed ' + (zero ? 'zero' : 'positive') + ' Investment preserves exact position and original dates after restart', async () => fixture(async path => {
+    const journal = owner(path), runtime = createSharedV10AccountRuntime(journal, clock);
+    try {
+      await runtime.initialize();
+      const value = form(investmentSession(zero ? '0' : '1000.25', 'USD', '2025-12-09', zero ? '' : '0'));
+      await saveInvestment(runtime, value);
+      const before = runtime.getSnapshot().rows; assert.ok(before);
+      const row = before[0]; assert.ok(row.investmentTerms);
+      assert.deepEqual(row.balance, { currency: 'USD', minorUnits: zero ? 0 : 100025 });
+      assert.equal(row.investmentTerms.terms.startDate, '2025-12-09');
+      assert.equal(row.investmentTerms.terms.tenureMonths, zero ? null : 0);
+      assert.deepEqual(counts(path), [1, zero ? 0 : 1, zero ? 0 : 1, 1, 1, 0, 0]);
+      assert.equal(runtime.close(), true); await journal.close();
+      const restarted = createSharedV10AccountRuntime(journal, () => new Date(2028, 0, 1, 12));
+      assert.equal(await restarted.initialize(), true);
+      assert.deepEqual(restarted.getSnapshot().rows, before);
+      assert.equal(restarted.close(), true);
+    } finally { await journal.close(); }
+  }));
+}
+
+test('Investment ordinary Save, fabricated or superseded review, decline and stale raw origin never stage', async () => fixture(async path => {
+  const journal = owner(path); let stages = 0;
+  const runtime = createSharedV10AccountRuntime({ ...journal, stage: async command => { stages++; return journal.stage(command); } }, clock);
+  try {
+    await runtime.initialize(); const original = form(); let current = original;
+    const editor = lease(runtime, () => current);
+    assert.equal(runtime.attachEditor(() => form(setup('cash'))), null);
+    assert.equal(await editor.save(original), false);
+    const first = review(editor, original), second = review(editor, original);
+    assert.equal(await editor.confirmInvestment(first, true), false);
+    assert.equal(await editor.confirmInvestment({ ...second }, true), false);
+    assert.equal(await editor.confirmLoan(second as unknown as Parameters<typeof editor.confirmLoan>[0], true), false);
+    assert.equal(await editor.confirmInvestment(second, false), false);
+    assert.equal(await editor.confirmInvestment(second, true), false);
+    const stale = review(editor, original);
+    current = form(investmentSession(), 2);
+    assert.equal(await editor.confirmInvestment(stale, true), false);
+    assert.equal(editor.reviewInvestment(original, model), null);
+    current = form(investmentSession(), 3, false);
+    assert.equal(editor.reviewInvestment(current, model), null);
+    assert.equal(stages, 0);
+    current = original;
+    const fresh = review(editor, original);
+    assert.deepEqual(await Promise.all([editor.confirmInvestment(fresh, true), editor.confirmInvestment(fresh, true)]), [true, false]);
+    assert.equal(stages, 1);
+    assert.equal(editor.release(), true); assert.equal(runtime.close(), true);
+  } finally { await journal.close(); }
+}));
+
+test('Investment confirmation is bound to its lease, local date and exact origin through command preparation', async () => fixture(async path => {
+  const journal = owner(path); let now = clock(), stages = 0;
+  const runtime = createSharedV10AccountRuntime({ ...journal, stage: async command => { stages++; return journal.stage(command); } }, () => new Date(now));
+  try {
+    await runtime.initialize(); const value = form(), first = lease(runtime, () => value);
+    const old = review(first, value); assert.equal(first.detach(), true);
+    const second = lease(runtime, () => value), prior = review(second, value);
+    assert.equal(await second.confirmInvestment(old, true), false);
+    now = new Date(2026, 11, 10, 12);
+    assert.equal(await second.confirmInvestment(prior, true), false);
+    const sameDay = review(second, value);
+    const stop = runtime.subscribe(() => {
+      if (runtime.getSnapshot().editor?.status === 'preparing') now = new Date(2026, 11, 11, 12);
+    });
+    try { await second.confirmInvestment(sameDay, true); } finally { stop(); }
+    assert.equal(stages, 0);
+    assert.equal(runtime.getSnapshot().editor?.status, 'invalid');
+    assert.equal(second.release(), true); assert.equal(runtime.close(), true);
+  } finally { await journal.close(); }
+}));
+
+test('Investment review refuses future start, unsupported model, disabled currency and blocked interaction', async () => fixture(async path => {
+  const journal = owner(path), runtime = createSharedV10AccountRuntime(journal, clock);
+  try {
+    await runtime.initialize(); let value = form(); const editor = lease(runtime, () => value);
+    assert.deepEqual(editor.reviewInvestment(value, 'market-value'), { status: 'unavailable', reason: 'unsupported-model' });
+    value = form(investmentSession('1000.25', 'INR', '2027-01-01'));
+    const unavailable = createInvestmentConfirmationInteraction(editor, value, () => value, () => true); assert.ok(unavailable);
+    const state = unavailable.getSnapshot(); assert.ok(state);
+    assert.deepEqual(state, { phase: 'investment-unavailable', reason: 'before-start' });
+    assert.equal(await unavailable.confirm(state), false);
+    assert.equal(unavailable.dismiss(state), true);
+    value = form(investmentSession('1000.25', 'USD'), 2, true, ['INR']);
+    assert.equal(editor.reviewInvestment(value, model), null);
+    value = form(investmentSession(), 3, false);
+    assert.equal(editor.reviewInvestment(value, model), null);
+    assert.deepEqual(counts(path), [0, 0, 0, 0, 0, 0, 0]);
+    assert.equal(editor.release(), true); assert.equal(runtime.close(), true);
+  } finally { await journal.close(); }
+}));
+
+test('Investment UI review is non-posting until exact affirmative action; stale and duplicate callbacks are rejected', async () => fixture(async path => {
+  const journal = owner(path), runtime = createSharedV10AccountRuntime(journal, clock);
+  try {
+    await runtime.initialize(); let value = form(), focused = true;
+    const first = lease(runtime, () => value);
+    const old = createInvestmentConfirmationInteraction(first, value, () => value, () => focused); assert.ok(old);
+    const oldState = old.getSnapshot(); assert.ok(oldState); assert.equal(oldState.phase, 'investment-review');
+    assert.deepEqual(counts(path), [0, 0, 0, 0, 0, 0, 0]);
+    assert.equal(old.dismiss(oldState), true);
+    assert.equal(await first.confirmInvestment(oldState.review, true), false);
+    assert.equal(first.release(), true);
+    const second = lease(runtime, () => value);
+    const changed = createInvestmentConfirmationInteraction(second, value, () => value, () => focused); assert.ok(changed);
+    const stale = changed.getSnapshot(); assert.ok(stale);
+    focused = false; assert.equal(await changed.confirm(stale), false);
+    focused = true; value = form(investmentSession(), 2);
+    assert.equal(await changed.confirm(stale), false); assert.equal(changed.dismiss(stale), true);
+    const fresh = createInvestmentConfirmationInteraction(second, value, () => value, () => focused); assert.ok(fresh);
+    const current = fresh.getSnapshot(); assert.ok(current); assert.equal(current.phase, 'investment-review');
+    assert.equal(await old.confirm(oldState), false);
+    assert.equal(await fresh.confirm(oldState), false);
+    assert.equal(await fresh.confirm({ ...current }), false);
+    assert.deepEqual(counts(path), [0, 0, 0, 0, 0, 0, 0]);
+    assert.deepEqual(await Promise.all([fresh.confirm(current), fresh.confirm(current)]), [true, false]);
+    assert.equal(runtime.getSnapshot().editor?.status, 'saved');
+    assert.deepEqual(counts(path), [1, 1, 1, 1, 1, 0, 0]);
+    assert.equal(second.release(), true); assert.equal(runtime.close(), true);
+  } finally { await journal.close(); }
+}));
+
+test('Same-balance Investment terms mismatch prevents acknowledgment and retries verified refresh only', async () => fixture(async path => {
+  const journal = owner(path); let corrupt = false, stages = 0, commits = 0, acks = 0;
+  const runtime = createSharedV10AccountRuntime({ ...journal,
+    stage: async command => { stages++; return journal.stage(command); },
+    commit: async command => { commits++; return journal.commit(command); },
+    acknowledge: async command => { acks++; return journal.acknowledge(command); },
+    list: async () => (await journal.list()).map(row => corrupt && row.investmentTerms ? { ...row,
+      investmentTerms: { ...row.investmentTerms, terms: { ...row.investmentTerms.terms, tenureMonths: null } } } : row),
+  }, clock);
+  try {
+    await runtime.initialize(); const value = form(), editor = lease(runtime, () => value), preview = review(editor, value);
+    corrupt = true; await editor.confirmInvestment(preview, true);
+    assert.equal(runtime.getSnapshot().editor?.status, 'saved-refresh-failed');
+    assert.equal((await journal.inspect()).create.status, 'committed');
+    assert.deepEqual([stages, commits, acks], [1, 1, 0]);
+    assert.equal(await editor.confirmInvestment(preview, true), false);
+    corrupt = false; assert.equal(await editor.retryRefresh(), true);
+    assert.deepEqual([stages, commits, acks], [1, 1, 1]);
+    assert.equal(editor.release(), true); assert.equal(runtime.close(), true);
+  } finally { await journal.close(); }
+}));
+
+for (const action of ['stage', 'commit'] as const) {
+  test('Lost Investment ' + action + ' response reopens with exact retained recovery and never regenerates identity', async () => fixture(async path => {
+    const journal = owner(path);
+    const runtime = createSharedV10AccountRuntime({ ...journal,
+      stage: async command => { const result = await journal.stage(command); if (action === 'stage') throw Error('Lost response'); return result; },
+      commit: async command => { const result = await journal.commit(command); if (action === 'commit') throw Error('Lost response'); return result; },
+    }, clock);
+    try {
+      await runtime.initialize(); const value = form(), editor = lease(runtime, () => value), preview = review(editor, value);
+      await editor.confirmInvestment(preview, true);
+      assert.equal(runtime.getSnapshot().editor?.status, 'recovery-required');
+      const observed = (await journal.inspect()).create;
+      assert.equal(observed.status, action === 'stage' ? 'prepared' : 'committed');
+      assert.equal(editor.detach(), true); assert.equal(runtime.close(), true); await journal.close();
+      const restarted = createSharedV10AccountRuntime(journal, () => new Date(2026, 11, 10, 12));
+      assert.equal(await restarted.initialize(), true);
+      const pending = restarted.getSnapshot().recovery; assert.ok(pending);
+      assert.deepEqual(pending, observed);
+      assert.equal(restarted.attachEditor(() => value), null);
+      if (pending.status === 'prepared') assert.equal(await restarted.recover('resume', pending), true);
+      const committed = restarted.getSnapshot().recovery; assert.ok(committed); assert.equal(committed.status, 'committed');
+      assert.equal(committed.command.kind, 'investment');
+      const snapshot = captureBasicInvestmentCreateSnapshot(committed.command);
+      assert.equal(snapshot.command.effectiveDate, '2026-12-09');
+      assert.deepEqual(snapshot.plan.baseline.openingAmount, { currency: 'INR', minorUnits: 100025 });
+      assert.equal(await restarted.recover('acknowledge', committed), true);
+      assert.deepEqual(restarted.getSnapshot().rows?.[0].investmentTerms, captureInvestmentReadTerms(snapshot.plan));
+      assert.deepEqual(counts(path), [1, 1, 1, 1, 1, 0, 0]);
+      assert.equal(restarted.close(), true);
+    } finally { await journal.close(); }
+  }));
+}
+
+test('V10 read admission rejects missing, foreign, negative, invalid tenure and mismatched Investment evidence', async () => fixture(async path => {
+  const journal = owner(path), runtime = createSharedV10AccountRuntime(journal, clock);
+  try {
+    await runtime.initialize(); await saveInvestment(runtime);
+    const row = runtime.getSnapshot().rows?.[0]; assert.ok(row?.investmentTerms);
+    const terms = row.investmentTerms;
+    assert.deepEqual(projectInvestmentReadTerms(row.account, row.balance, terms), terms);
+    for (const changed of [{ ...row, investmentTerms: undefined }, { ...row, balance: { ...row.balance, minorUnits: -1 } },
+      { ...row, balance: { ...row.balance, minorUnits: 1 } },
+      { ...row, investmentTerms: { ...terms, accountId: 'foreign' } },
+      { ...row, investmentTerms: { ...terms, effectiveDate: '2024-12-09' } },
+      { ...row, investmentTerms: { ...terms, terms: { ...terms.terms, tenureMonths: 1000 } } },
+      { ...row, paymentModes: [{ id: 'foreign', kind: 'upi' as const, name: 'Foreign' }] }]) {
+      assert.throws(() => verifySharedV10Rows([changed]));
+    }
+    assert.throws(() => verifySharedV10Rows([row, row]));
+    assert.equal(runtime.close(), true);
+  } finally { await journal.close(); }
+}));
+
+test('Exact acknowledged Investment replay validates original terms without another commit or ack', async () => fixture(async path => {
+  const journal = owner(path), first = createSharedV10AccountRuntime(journal, clock);
+  try {
+    await first.initialize(); await saveInvestment(first);
+    const before = first.getSnapshot().rows; assert.equal(first.close(), true);
+    let commits = 0, acks = 0;
+    const second = createSharedV10AccountRuntime({ ...journal,
+      commit: async command => { commits++; return journal.commit(command); },
+      acknowledge: async command => { acks++; return journal.acknowledge(command); },
+    }, clock);
+    await second.initialize(); await saveInvestment(second);
+    assert.deepEqual(second.getSnapshot().rows, before);
+    assert.deepEqual([commits, acks], [0, 0]);
+    assert.deepEqual(counts(path), [1, 1, 1, 1, 1, 0, 0]);
+    assert.equal(second.close(), true);
+  } finally { await journal.close(); }
+}));

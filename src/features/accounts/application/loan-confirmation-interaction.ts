@@ -1,6 +1,7 @@
 import { BASIC_LOAN_CALCULATION_MODEL } from '../../../domain/accounts/loan/basic-amortization';
 import { validateLoanForm } from './loan-form';
-import type { createSharedV9AccountRuntime, SharedV9FormContext } from './shared-v9-account-runtime';
+import type { createSharedV9AccountRuntime } from './shared-v9-account-runtime';
+import type { SharedV10FormContext } from './shared-v10-account-runtime';
 
 export type V9Runtime = ReturnType<typeof createSharedV9AccountRuntime>;
 export type V9EditorLease = NonNullable<ReturnType<V9Runtime['attachEditor']>>;
@@ -11,7 +12,7 @@ export type LoanReviewState = Readonly<{ phase: 'model' }> |
   Readonly<{ phase: 'unavailable'; reason: Unavailable['reason'] | 'stale-review' }> |
   Readonly<{ phase: 'review'; review: Review }>;
 
-export function loanReviewOrigin(form: SharedV9FormContext): string | null {
+export function loanReviewOrigin(form: SharedV10FormContext): string | null {
   return form.kind === 'loan' ? validateLoanForm(form.context)?.origin ?? null : null;
 }
 
@@ -20,8 +21,8 @@ export function loanReviewOrigin(form: SharedV9FormContext): string | null {
  * Stale native callbacks cannot advance or confirm a replacement body.
  * The runtime independently checks original review identity, origin, date,
  * editor ownership and all financial admission rules. */
-export function createLoanConfirmationInteraction(lease: V9EditorLease, rendered: SharedV9FormContext,
-    readContext: () => SharedV9FormContext, canAct: () => boolean) {
+export function createLoanConfirmationInteraction(lease: V9EditorLease, rendered: SharedV10FormContext,
+    readContext: () => SharedV10FormContext, canAct: () => boolean) {
   const origin = loanReviewOrigin(rendered);
   if (origin === null || !canAct() || origin !== loanReviewOrigin(readContext())) return null;
   let state: LoanReviewState | null = Object.freeze({ phase: 'model' });
@@ -32,7 +33,9 @@ export function createLoanConfirmationInteraction(lease: V9EditorLease, rendered
     getSnapshot: () => state,
     chooseModel(expected: LoanReviewState): boolean {
       if (expected.phase !== 'model' || !current(expected)) return false;
-      const result = lease.reviewLoan(readContext(), BASIC_LOAN_CALCULATION_MODEL);
+      const form = readContext();
+      if (form.kind !== 'loan') return false;
+      const result = lease.reviewLoan(form, BASIC_LOAN_CALCULATION_MODEL);
       if (!current(expected)) return false;
       state = result?.status === 'confirmation-required' ? Object.freeze({ phase: 'review', review: result }) :
         Object.freeze({ phase: 'unavailable', reason: result?.reason ?? 'stale-review' });

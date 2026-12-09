@@ -25,7 +25,7 @@ export function investmentFormContext(session: AccountSetupSession, allowedCurre
 
 /** Pure entered-term validation. Preserve exact raw form text/revisions for
  * future origin checks, even if normalized values are identical. This
- * value is not admitted by any existing account Save runtime. */
+ * value alone cannot admit financial Save. V10 must confirm exact live terms. */
 export function validateInvestmentForm(context: InvestmentFormContext): InvestmentFormValue | null {
   try {
     const { group, formRevision, moneyRevision, editRevision, allowedCurrencies } = context;
