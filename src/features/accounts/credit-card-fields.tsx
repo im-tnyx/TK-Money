@@ -4,12 +4,13 @@ import { inputTokens, selectionRowTokens, typographyTokens } from '../../shared/
 import { Toggle } from '../../shared/ui/toggle';
 import { DateChoiceGrid } from './date-choice-grid';
 import { AccountDateValue, AccountFieldRow, AccountMoneyField, AccountNameField } from './account-form-fields';
+import { CreditCardOpeningFields, type CreditCardOpeningFieldsProps } from './credit-card-opening-fields';
 import type { useAddAccount } from './use-add-account';
 
-type CreditCardForm = NonNullable<ReturnType<typeof useAddAccount>['creditCardForm']>;
+type CreditCardForm = NonNullable<ReturnType<typeof useAddAccount>['creditCardForm']> & { openingConfirmation?: CreditCardOpeningFieldsProps | null };
 type DayPicker = NonNullable<ReturnType<typeof useAddAccount>['dayPicker']>;
 
-export function CreditCardFields({ name, availableLimit, creditLimit, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onAvailableLimit, onCreditLimit, days }: CreditCardForm) {
+export function CreditCardFields({ name, availableLimit, creditLimit, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onAvailableLimit, onCreditLimit, days, openingConfirmation }: CreditCardForm) {
   const { colors, fontStyle } = useAppTheme();
   const currency = { currencySymbol, currencyCode, moneyInputKey, disabled };
   return <>
@@ -24,6 +25,7 @@ export function CreditCardFields({ name, availableLimit, creditLimit, currencySy
             <AccountDateValue value={value} suffix="of every month" />
           </AccountFieldRow>
         </Pressable>)}
+    {openingConfirmation && <CreditCardOpeningFields {...openingConfirmation} disabled={disabled || openingConfirmation.disabled} />}
     {/* Payment placeholders remain disabled until the financial contract is implemented. */}
     <View accessible accessibilityLabel="Payment From" accessibilityValue={{ text: 'Payment' }} accessibilityState={{ disabled: true }}>
       <AccountFieldRow label="From" leading={{ icon: 'payments' }}>

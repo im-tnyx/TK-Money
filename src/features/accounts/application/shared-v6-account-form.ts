@@ -78,6 +78,14 @@ function readDraft(context: CreditCardFormContext) {
   return { origin, name, currency, creditLimit, availableLimit, billingDay, dueDay, limit };
 }
 
+/** Pure presentation admission; never allocates a confirmation or timestamp. */
+export function canConfirmCreditCardOpening(context: CreditCardFormContext, debt: string): boolean {
+  try {
+    const draft = readDraft(context);
+    return magnitude(draft.currency, debt) <= draft.limit;
+  } catch { return false; }
+}
+
 /** Called only by an explicit user confirmation, not while typing or by Save
  * itself. Caller supplies the actual manual observation timestamp; no limit
  * difference or blank-to-zero inference. Any form edit invalidates origin. */
