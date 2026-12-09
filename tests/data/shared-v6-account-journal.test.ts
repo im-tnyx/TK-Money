@@ -37,9 +37,12 @@ async function fixture(work: (path: string) => Promise<void>, initialize = true)
 }
 const tables = ['accounts','ledger_events','ledger_entries','account_create_operations','bank_payment_modes','bank_create_evidence',
   'bank_lifecycle_operations','bank_mode_identities','credit_card_metadata','credit_card_create_evidence','pending_account_create','pending_bank_lifecycle'];
-function rows(path: string) {
+// V5 has every retained basic table and both slots, but no Card tables yet.
+// Never skip a missing expected table: select the exact version's inventory.
+const legacyTables = tables.filter(table => table !== 'credit_card_metadata' && table !== 'credit_card_create_evidence');
+function rows(path: string, selected: readonly string[] = tables) {
   const db = new DatabaseSync(path);
-  try { return tables.map(table => db.prepare('SELECT * FROM ' + table + ' ORDER BY 1').all()); }
+  try { return selected.map(table => db.prepare('SELECT * FROM ' + table + ' ORDER BY 1').all()); }
   finally { db.close(); }
 }
 const common = (id: string, amount: string) => ({ accountId:id, name:id, currency:'INR' as const, effectiveDate:date, operationKey:'create:'+id,
@@ -68,9 +71,14 @@ test('Unified owner migrates only through the guarded fixture and saves Cash and
     const prior = createSharedV5AccountJournal(old), lifecycle = createBankLifecycleJournal(old);
     await prior.stage(bank('legacy')); await prior.commit(bank('legacy')); await prior.list(); await prior.acknowledge(bank('legacy'));
     await lifecycle.stage(rename('legacy')); await lifecycle.commit(rename('legacy')); await prior.list(); await lifecycle.acknowledge(rename('legacy'));
-    await old.close(); const legacy = rows(path);
+    await old.close(); const legacy = rows(path, legacyTables);
     await assert.rejects(journal.initialize(),code('unsupported-schema'));
+    assert.deepEqual(rows(path, legacyTables), legacy);
     await migrate(path);
+    // Verify every legacy row and both slots immediately after migration,
+    // before any new create can obscure a migration regression.
+    assert.deepEqual(rows(path, legacyTables), legacy);
+    assert.deepEqual(rows(path, ['credit_card_metadata','credit_card_create_evidence']), [[],[]]);
     await save(journal,card()); await save(journal,cash()); await save(journal,bank());
     await save(journal,card('zero','0'));
     const list = await journal.list();
