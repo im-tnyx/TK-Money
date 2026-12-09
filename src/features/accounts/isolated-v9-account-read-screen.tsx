@@ -1,77 +1,11 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
-import { useHapticFeedback } from '../../platform/haptic-feedback';
-import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { AccountScreen } from './account-screen';
 import { AccountDetailScreen } from './account-detail-screen';
-import { buildAccountDetail, type AccountDetailModel } from './account-detail-model';
-import { formatAccountAmount, type AccountOverview } from './account-overview';
-import type { SharedAccountHistory } from './application/account-history';
+import { useIsolatedV9AccountRead } from './use-isolated-v9-account-read';
 import type { V9Runtime } from './application/loan-confirmation-interaction';
 
-type Selection = Readonly<{ id: string; view: ReturnType<V9Runtime['getSnapshot']> }>;
-type ReadResult = Readonly<{ selection: Selection; history: SharedAccountHistory | null; failed: boolean }>;
-const warning = 'Isolated synthetic read only. Do not enter real financial data.';
-const noop = () => {};
-
-/** Explicit injected test composition. Reuse existing screens, no new
- * navigation route, native opener, account writer or provider activation.
- * The caller owns the initialized exclusive V9 runtime and recovery. */
+/** Explicit injected test composition, not a registered native route. */
 export function IsolatedV9AccountReadScreen({ runtime }: { runtime: V9Runtime }) {
-  const initial = useRef(runtime);
-  if (initial.current !== runtime) throw new Error('Account read owner changed');
-  const view = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot, runtime.getSnapshot);
-  const { preferences, isReady, hasReadError } = useCurrencyPreferences();
-  const { tap } = useHapticFeedback();
-  const reduceMotion = useReduceMotion();
-  const [selection, setSelection] = useState<Selection | null>(null);
-  const [read, setRead] = useState<ReadResult | null>(null);
-  const currencyReady = isReady && !hasReadError;
-  useEffect(() => {
-    if (!selection || selection.view !== view || runtime.getSnapshot() !== view) return;
-    let active = true;
-    void runtime.readHistory(selection.id, view.revision).then(history => {
-      if (active && runtime.getSnapshot() === view) setRead({ selection, history, failed: false });
-    }, () => {
-      if (active && runtime.getSnapshot() === view) setRead({ selection, history: null, failed: true });
-    });
-    return () => { active = false; };
-  }, [runtime, selection, view]);
-
-  if (selection) {
-    let model: AccountDetailModel | null = null;
-    let message = 'Loading verified history...';
-    const current = selection.view === view && runtime.getSnapshot() === view;
-    let retryable = false;
-    if (!current) message = 'Account changed. Return to Account and select it again.';
-    else if (!currencyReady) message = 'Currency preferences unavailable.';
-    else if (read?.selection === selection) {
-      try {
-        if (read.failed) throw new Error('History unavailable');
-        if (read.history) {
-          model = buildAccountDetail(selection.id, read.history, money => formatAccountAmount(money, preferences));
-          message = 'Posted movements only. Loan schedule is shown separately.';
-        } else message = 'Account not found or inactive.';
-      } catch { message = 'Account history could not be verified.'; retryable = true; }
-    }
-    return <AccountDetailScreen model={model} paymentModes={null} paymentSheet={null} canAddPaymentMode={false}
-      modeEditor={null} savedModeActions={null} deleteConfirmation={null} modeWritesAvailable={false} isSubmitting={false}
-      notice={null} reduceMotion={reduceMotion} onOpenPaymentModes={noop} onAddPaymentMode={noop}
-      onDismissPaymentSheet={noop} onPressDismissPaymentSheet={noop} message={warning + ' ' + message}
-      onRetry={retryable && current ? () => { if (runtime.getSnapshot() === view) { tap(); setSelection({ ...selection }); } } : undefined}
-      onBack={() => { tap(); setSelection(null); }} />;
-  }
-
-  let overview: AccountOverview | null = null;
-  try { if (currencyReady && runtime.getSnapshot() === view) overview = runtime.getOverview(preferences); } catch { /* fail closed */ }
-  const ready = view.status === 'ready' && !view.busy && !view.recovery && !view.bankRecovery && !view.editor;
-  return <AccountScreen onAdd={noop} addDisabled overview={overview}
-    message={overview ? null : 'Verified accounts unavailable. Resolve storage or recovery in the owner.'}
-    footerNotice={warning} preview={false} refreshing={false} refreshLabel="Refresh accounts"
-    onRefresh={ready ? () => { if (runtime.getSnapshot() === view) { tap(); void runtime.refresh().catch(() => {}); } } : undefined}
-    onPullRefresh={undefined} recovery={undefined} onEnableSynthetic={undefined} onTogglePreview={undefined}
-    onOpenAccount={id => {
-      if (!ready || runtime.getSnapshot() !== view || !overview?.groups.some(group => group.rows.some(row => row.id === id))) return;
-      tap(); setSelection(Object.freeze({ id, view }));
-    }} />;
+  const presentation = useIsolatedV9AccountRead(runtime);
+  return presentation.kind === 'detail' ? <AccountDetailScreen {...presentation.props} />
+    : <AccountScreen {...presentation.props} />;
 }

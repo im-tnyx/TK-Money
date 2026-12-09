@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createAccountSetupSession, updateAccountSetup, type AccountSetupSession } from '../../src/features/accounts/account-setup-session';
 import { defaultCurrencyPreferences, type CurrencyPreferences } from '../../src/shared/currency/currency-preference';
+import { investmentFormContext, validateInvestmentForm } from '../../src/features/accounts/application/investment-form';
 import { projectLoanReadTerms } from '../../src/domain/accounts/loan/read-terms';
 import { buildAccountDetail } from '../../src/features/accounts/account-detail-model';
 import { formatAccountAmount } from '../../src/features/accounts/account-overview';
@@ -474,5 +475,34 @@ test('Same-balance Loan metadata mismatch prevents acknowledgement and retries o
     corrupt = false; assert.equal(await editor.retryRefresh(), true);
     assert.deepEqual([stages, commits, acks], [1, 1, 1]);
     assert.equal(editor.release(), true); assert.equal(runtime.close(), true);
+  } finally { await journal.close(); }
+}));
+
+test('Valid Investment entered terms do not admit financial Save in the existing V9 owner', async () => fixture(async path => {
+  const journal = owner(path); let stages = 0, commits = 0, acks = 0;
+  const runtime = createSharedV9AccountRuntime({ ...journal,
+    stage: async command => { stages++; return journal.stage(command); },
+    commit: async command => { commits++; return journal.commit(command); },
+    acknowledge: async command => { acks++; return journal.acknowledge(command); },
+  }, clock);
+  try {
+    await runtime.initialize();
+    let session = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group: 'investment', today: '2026-12-09' }, prefs);
+    session = updateAccountSetup(session, { type: 'name', group: 'investment', formRevision: session.formRevision, value: 'Synthetic Investment' }, prefs);
+    session = updateAccountSetup(session, { type: 'investment.amount', currency: 'INR', formRevision: session.formRevision,
+      moneyRevision: session.moneyRevisions.investment, value: '1000.25' }, prefs);
+    session = updateAccountSetup(session, { type: 'investment.tenure', value: '12' }, prefs);
+    assert.equal(validateInvestmentForm(investmentFormContext(session, ['INR', 'USD'], 1, true))?.terms.amount.minorUnits, 100025);
+    const form = sharedV9FormContext(session, ['INR', 'USD'], 1, true);
+    const editor = lease(runtime, () => form);
+    assert.equal(editor.reviewLoan(form, model), null);
+    // A handled invalid editor action is not a successful financial Save.
+    assert.equal(await editor.save(form), true);
+    assert.equal(runtime.getSnapshot().editor?.status, 'invalid');
+    assert.deepEqual([stages, commits, acks], [0, 0, 0]);
+    assert.deepEqual(counts(path), [0, 0, 0, 0, 0, 0, 0]);
+    assert.deepEqual(runtime.getSnapshot().rows, []);
+    assert.equal(editor.release(), true);
+    assert.equal(runtime.close(), true);
   } finally { await journal.close(); }
 }));
