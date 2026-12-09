@@ -59,3 +59,29 @@ test('transaction time uses recorded instant in device locale without changing c
   assert.equal(model.days[0].rows[0].time, new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(recordedAt)));
   assert.equal(model.days[0].rows[0].runningBalance, 'INR 100');
 });
+
+
+test('monthly totals exclude opening positions and other months while current balance and history reconcile', () => {
+  const opening = { ...movement('opening', '2026-12-01', 5000), kind: 'opening' as const };
+  const rows = [opening, movement('old', '2026-11-30', 1000), movement('in', '2026-12-02', 1200), movement('out', '2026-12-03', -400), movement('next', '2027-01-01', 200)];
+  const model = buildAccountDetail(account.id, history(rows, 7000), format, '2026-12');
+  assert.deepEqual(model.monthly, { month: '2026-12', deposit: 'INR 1200', withdraw: 'INR 400', total: 'INR 800' });
+  assert.equal(model.balance, 'INR 7000');
+  assert.equal(model.days.length, 5);
+  assert.deepEqual(buildAccountDetail(account.id, history(rows, 7000), format, '2027-01').monthly, { month: '2027-01', deposit: 'INR 200', withdraw: 'INR 0', total: 'INR 200' });
+  assert.throws(() => buildAccountDetail(account.id, history(rows, 7000), format, '2026-13'));
+});
+
+test('credit card monthly net is debt movement, outstanding is current positive magnitude, statement remains unknown', () => {
+  const h = { ...history([movement('old', '2026-11-30', -10000), movement('credit', '2026-12-01', 5000), movement('spend', '2026-12-02', -20000)], -25000),
+    account: { ...account, type: 'credit-card' as const }, cardTerms: { creditLimit: createMoney('INR', 100000), dueDay: 8 } };
+  const model = buildAccountDetail(account.id, h, format, '2026-12');
+  assert.equal(model.monthly.total, 'INR 15000');
+  assert.deepEqual(model.creditCard, { outstanding: 'INR 25000', totalLimit: 'INR 100000', availableLimit: 'INR 75000', utilisation: { percentage: '25%', progress: 0.25, status: 'On Track' }, dueDay: 8, amountDue: null });
+  const over = buildAccountDetail(account.id, { ...h, cardTerms: { creditLimit: createMoney('INR', 24950), dueDay: 8 } }, format, '2026-12');
+  assert.equal(over.creditCard?.utilisation?.percentage, '100.2%');
+  assert.equal(over.creditCard?.utilisation?.status, 'Over Utilised');
+  assert.equal(over.creditCard?.utilisation?.progress, 1);
+  assert.equal(buildAccountDetail(account.id, { ...h, cardTerms: undefined }, format, '2026-12').creditCard?.utilisation, null);
+  assert.throws(() => buildAccountDetail(account.id, { ...h, cardTerms: { creditLimit: createMoney('USD', 100000), dueDay: 8 } }, format));
+});

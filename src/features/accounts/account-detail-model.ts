@@ -1,3 +1,6 @@
+import type { AccountType } from '../../domain/accounts/account-type';
+import { projectCreditCardDetail } from './credit-card-detail-model';
+import type { CreditCardDetailModel } from './credit-card-detail-model';
 import { validateAccount } from '../../domain/accounts/account';
 import { validateAccountId } from '../../domain/accounts/account-validation';
 import { isEventKind } from '../../domain/ledger/event-type';
@@ -8,7 +11,9 @@ import { createMoney, validateMoney, type Money } from '../../domain/money/money
 import type { AccountDetailTarget, AccountHistory, AccountMovement } from './application/account-history';
 
 export type AccountDetailModel = Readonly<{
-  name: string; currency: Money['currency']; deposit: string; withdraw: string; balance: string;
+  accountId: string; accountType: AccountType; name: string; currency: Money['currency']; deposit: string; withdraw: string; balance: string;
+  monthly: Readonly<{ month: string; deposit: string; withdraw: string; total: string }>;
+  creditCard: CreditCardDetailModel | null;
   days: readonly Readonly<{ date: string; dayOfMonth: string; weekday: string; monthYear: string; deposit: string; withdraw: string;
     rows: readonly Readonly<{ id: string; label: string; amount: string; runningBalance: string; time: string; direction: 'deposit' | 'withdraw' }>[] }>[];
 }>;
@@ -38,7 +43,12 @@ function compareDescending(a: string, b: string): number { return a > b ? -1 : a
 
 /** Gross posted balance movements, not income/expense or spending categories.
  * Group by stored civil date; no local timezone reinterpretation or cross-account rows. */
-export function buildAccountDetail(expectedId: string, input: AccountHistory, format: Formatter): AccountDetailModel {
+export function currentAccountMonth(now = new Date()): string {
+  return validateEffectiveDate(String(now.getFullYear()).padStart(4, '0') + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-01').slice(0, 7);
+}
+
+export function buildAccountDetail(expectedId: string, input: AccountHistory, format: Formatter, month = currentAccountMonth()): AccountDetailModel {
+  validateEffectiveDate(month + '-01');
   const id = validateAccountId(expectedId);
   const account = validateAccount(input.account);
   const balance = validateMoney(input.balance);
@@ -53,6 +63,11 @@ export function buildAccountDetail(expectedId: string, input: AccountHistory, fo
   });
   const total = totals(account.currency, movements);
   if (subtractMoney(total.deposit, total.withdraw).minorUnits !== balance.minorUnits) throw new Error('Account history does not reconcile');
+  // Opening positions are not monthly activity. Preserve full history and its reconciliation above.
+  const monthly = totals(account.currency, movements.filter(row => row.kind !== 'opening' && row.effectiveDate.slice(0, 7) === month));
+  const net = account.type === 'credit-card' ? subtractMoney(monthly.withdraw, monthly.deposit) : subtractMoney(monthly.deposit, monthly.withdraw);
+  const creditCard = account.type === 'credit-card' ? projectCreditCardDetail(balance, input.cardTerms, format) : null;
+  if (account.type !== 'credit-card' && input.cardTerms !== undefined) throw new Error('Unexpected card terms');
   const byDate = new Map<string, AccountMovement[]>();
   for (const movement of movements) {
     const day = byDate.get(movement.effectiveDate) ?? [];
@@ -76,5 +91,6 @@ export function buildAccountDetail(expectedId: string, input: AccountHistory, fo
 
   });
   if (running.minorUnits !== 0) throw new Error('Account history does not reconcile');
-  return { name: account.name, currency: account.currency, deposit: format(total.deposit), withdraw: format(total.withdraw), balance: format(balance), days };
+  return { accountId: id, accountType: account.type, name: account.name, currency: account.currency, deposit: format(total.deposit), withdraw: format(total.withdraw), balance: format(balance),
+    monthly: { month, deposit: format(monthly.deposit), withdraw: format(monthly.withdraw), total: format(net) }, creditCard, days };
 }

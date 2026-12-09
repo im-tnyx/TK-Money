@@ -116,6 +116,8 @@ export function createSharedV7AccountRuntime(repository: SharedV7AccountReposito
       if (runtime.getSnapshot() !== view) return null;
       requireV7(history && equal(history.account, row.account) && equal(history.balance, row.balance) &&
         equal(history.paymentModes, row.paymentModes) && history.bankRevision === row.bankRevision);
+      const card = row.outstandingCardMetadata ?? row.cardMetadata;
+      requireV7(equal(history.cardTerms, card ? { creditLimit: card.creditLimit, dueDay: card.dueDay } : undefined));
       // Reconcile the same local movement model as the existing detail screen.
       buildAccountDetail(id, history, money => String(money.minorUnits));
       return history;

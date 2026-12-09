@@ -154,7 +154,10 @@ function createMixedHistoryJournal<S extends Snapshot>(database: Database, versi
             recordedAt: header.recordedAt, money: entry.money,
           })));
         const bank = lifecycleSnapshots.get(id);
+        const card = slot.verified.outstandingCardSnapshots?.get(id)?.plan.metadata ?? slot.verified.cardSnapshots.get(id)?.plan.metadata;
+        if (account.type === 'credit-card') requireSharedEvidence(card);
         return Object.freeze({ account, balance, movements: Object.freeze(movements),
+          ...(card ? { cardTerms: Object.freeze({ creditLimit: card.creditLimit, dueDay: card.dueDay }) } : {}),
           paymentModes: bank?.paymentModes ?? bankSnapshots.get(id)?.command.paymentModes ?? Object.freeze([]),
           ...(bank ? { bankRevision: bank.revision } : {}) });
       });

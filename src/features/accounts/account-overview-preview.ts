@@ -25,7 +25,7 @@ export function sampleAccountHistory(accountId: string): AccountHistory | null {
     ['transfer', '2026-12-07', '2026-12-07T10:00:00.000Z', 15000],
     ['transfer', '2026-12-07', '2026-12-07T12:00:00.000Z', -5000],
   ];
-  return { account, balance, movements: entries.map(([kind, effectiveDate, recordedAt, minorUnits], index) => ({
+  return { account, balance, ...(account.type === 'credit-card' ? { cardTerms: { creditLimit: createMoney(account.currency, 3200000), dueDay: 8 } } : {}), movements: entries.map(([kind, effectiveDate, recordedAt, minorUnits], index) => ({
     id: account.id + '-entry-' + index, accountId: account.id, kind, effectiveDate, recordedAt, money: createMoney(account.currency, minorUnits),
   })) };
 }

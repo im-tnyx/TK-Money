@@ -1,0 +1,30 @@
+# Unified account detail summary and credit card controls
+
+| Field | Value |
+| --- | --- |
+| Status | In progress: read-only UI candidate; payment and notification delivery blocked |
+| Objective | Owner-approved single scrolling account card, monthly movement summary, credit utilisation and reminder editor |
+| Implementation owner | ChatGPT |
+| Coordinating owner | im-tnyx |
+| Approval evidence | Owner approved four-column summary, Bank Link row, Credit Card limit/status/gauge, due/Pay/Bell row and one-row reminders; requested same PR #31 |
+| Branch / base SHA | feat/finance-domain-foundation / ace25a59fa1b7bcc0d4e4d432df7d63fcd563230 |
+| PR | [Draft #31](https://github.com/im-tnyx/TK-Money/pull/31) |
+| Tracking | [Project #3](https://github.com/users/im-tnyx/projects/3), [#9](https://github.com/im-tnyx/TK-Money/issues/9) |
+| Project sync | PENDING_SYNC; no available Project item read/write capability; preserve all metadata |
+
+## Scope and decisions
+
+- Use existing outline Card, screen gutters, theme and non-sticky detail scaffold. Preserve Bank mode interactions, shared sticky components, daily history and ledger reconciliation.
+- Calendar month uses local device year/month, compares stored effective civil dates. Exclude opening positions from monthly movement (not new deposits/spending); keep all-time gross totals, exact signed ledger and daily history. Credit Card net is withdrawals minus credits; outstanding is positive magnitude of nonpositive verified position. No month selector in this slice.
+- V7/V8 isolated history returns the verified limit and due-day preference from the same snapshot; V7 runtime reconciles against list metadata. Native V3/V5 owner stays unchanged per all-six-group roadmap. Explicit synthetic sample limit only for preview.
+- Read-only utilisation permits an over-limit display without widening posting or creation admission; exact BigInt ratio, status from exact comparison, bar capped at 100%. Green/amber/red are app-only status semantics. No invented issuer availability.
+- Statement payable stays unknown; Pay disabled pending billed payable allocation and repayment contracts. Bell opens the editor; draft add/edit/delete are session-only with duplicate prevention, Save disabled until per-account persistence, permissions, platform scheduling and recovery are implemented. No notifications sent or payment posted. No Auto Pay or Payment From.
+- No native activation, migrations, dependency/lockfile, other group writes, workflow/protection change, new branch/PR or merge. Existing Bank acceptance and current-task pointer preserved.
+
+## Validation and review
+
+Source checked against exact remote baseline, no local working tree or locked Expo toolchain available through connector. Added monthly, reconciliation, over-limit and isolated metadata regression assertions; updated superseded sticky screen assertions. Exact-head Mobile CI, dependency compatibility, independent review and Android/iOS visual/accessibility verification remain pending. Existing security/integrity and Project sync gates remain.
+
+## Handoff
+
+Verify candidate CI and physical layout (four values at narrow widths, status/Pay/Bell and single-row reminder controls). Complete all-six-group runtime/native activation according to existing roadmap. Separately implement verified statement/repayment, reminder persistence and native notification scheduler with permission/failure/restart/reconciliation tests; no claim of completion or delivery before those gates.

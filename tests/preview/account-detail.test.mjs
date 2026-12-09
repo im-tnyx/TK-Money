@@ -20,7 +20,7 @@ test('detail uses centered shared toolbar, daily card with date, deposit, withdr
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
   assert.match(detail, /<ScreenScaffold profile="detail" toolbar=\{\{ title: model\?\.name \?\? 'Account', onBack \}\}/);
-  assert.match(detail, />Balance<[\s\S]*?>Deposit<[\s\S]*?>Withdraw<[\s\S]*?>Total<[\s\S]*?model\?\.days.map/);
+  assert.match(detail, /'Deposit'[\s\S]*?>Withdraw<[\s\S]*?>Total<[\s\S]*?'Balance'[\s\S]*?model\?\.days.map/);
   assert.doesNotMatch(detail, />Transaction History</);
   assert.match(detail, /model\?\.days.map\(day => <Card key=\{day.date\}[\s\S]*?day.date\}[\s\S]*?day.deposit\}[\s\S]*?day.withdraw\}[\s\S]*?day.rows.map/);
   assert.doesNotMatch(detail, /useState\(|useEffect\(|expo-router|expo-sqlite|\/data\/|\/domain\//);
@@ -43,100 +43,29 @@ test('detail reads saved source only while root ready and cancels stale route re
   assert.doesNotMatch(hook, /\.create\(|\.manage\(|\.commit\(|expo-sqlite|\/data\//);
 });
 
-test('detail renders one top balance card and a separate cardless Deposit, Withdraw and Total row', () => {
-  const detail = read('src/features/accounts/account-detail-screen.tsx');
-  const top = detail.slice(detail.indexOf('<Card border="outline">'), detail.indexOf('{model?.days.map'));
-  const cardEnd = top.indexOf('</Card>') + '</Card>'.length;
-  const card = top.slice(0, cardEnd);
-  const summary = top.slice(top.indexOf('<StickySummarySurface docked={summaryDock.docked} translateY={summaryDock.translateY}>'), top.indexOf('<View style={[styles.detailInset, styles.historyContent]}>')).trim();
-  assert.match(card, /<Card border="outline">\s*<View style=\{styles.balanceCard\}>\s*<View style=\{styles.balanceValue\}>\s*<Text[^>]*>Balance<\/Text>\s*<Text style=\{\[typographyTokens.displayBalance, financialFontStyle\('700'\), \{ color: colors.textPrimary \}\]\}>\{model\?\.balance \?\? '\\u2014'\}<\/Text>\s*<\/View>/);
-  assert.match(card, /\{paymentModes !== null && <View style=\{styles.paymentHeader\}>[\s\S]*?<\/View>\}\s*<\/View>\s*<\/Card>$/);
-  assert.doesNotMatch(card, />Deposit<|>Withdraw<|>Total<|Available Balance|Incorrect balance\?|onEditBalance/);
-  assert.doesNotMatch(summary, /<Card\b|<\/Card>|paymentHeader|Total Balance/);
-  assert.match(detail, /balanceCard: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.lg \}/);
-  assert.match(detail, /balanceValue: \{ gap: spacing.sm \}/);
-  assert.match(summary, /<StickySummarySurface docked=\{summaryDock.docked\} translateY=\{summaryDock.translateY\}>\s*<View style=\{\[styles.stickySummary, styles.columns\]\}>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Deposit<\/Text>\s*<Text[^>]*>\{model\?\.deposit[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Withdraw<\/Text>\s*<Text[^>]*>\{model\?\.withdraw[^}]*\}<\/Text>\s*<\/View>\s*<View style=\{styles.summaryColumn\}>\s*<Text[^>]*>Total<\/Text>\s*<Text[^>]*>\{model\?\.balance[^}]*\}<\/Text>\s*<\/View>\s*<\/View>\s*<\/StickySummarySurface>$/);
-  assert.match(detail, /columns: \{ flexDirection: 'row', gap: spacing.sm \}/);
-  assert.match(detail, /summaryColumn: \{ flex: 1, minWidth: 0, gap: transactionHistoryTokens.summary.labelGap \}/);
-  assert.match(detail, /const amount = \[typographyTokens.financialAmount, financialFontStyle\('600'\)/);
-  assert.match(detail, /const balance = \[typographyTokens.financialAmount, financialFontStyle\('700'\)/);
-  assert.doesNotMatch(summary, /numberOfLines=|ellipsizeMode=|adjustsFontSizeToFit=|styles.divider/);
-});
-
-test('account detail scrolls its balance card away and docks only the cardless totals below the fixed toolbar', () => {
+test('detail renders one non-sticky monthly summary card with account balance and existing bank actions', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
-  const body = detail.slice(detail.indexOf('</BottomSheet>}>'), detail.indexOf('{model?.days.map'));
-  // The Bank-only rows remain inside the leading child measured in content coordinates.
-  assert.match(detail, /<ScreenScaffold profile="detail" toolbar=\{\{ title: model\?\.name \?\? 'Account', onBack \}\}\s*stickySummary fullWidthContent/);
-  assert.match(body, /^<\/BottomSheet>\}>\s*<View style=\{styles.detailInset\} onLayout=\{summaryDock.onLeadingLayout\}>\s*<Card border="outline">/);
-  assert.match(body, /<\/Card>\s*<\/View>\s*<StickySummarySurface docked=\{summaryDock.docked\} translateY=\{summaryDock.translateY\}>\s*<View style=\{\[styles.stickySummary, styles.columns\]\}>/);
-  assert.equal((body.match(/<Card\b/g) ?? []).length, 1);
-  assert.match(body, /<\/StickySummarySurface>\s*<View style=\{\[styles.detailInset, styles.historyContent\]\}>\s*<Text accessibilityLiveRegion="polite" style=\{caption\}>\{message\}<\/Text>/);
-  assert.doesNotMatch(detail, /<ScrollView\b|<Animated\.ScrollView\b|onScroll=|useState\(|useEffect\(/);
-  assert.match(scaffold, /type DetailProfile = \{\s*profile: 'detail';\s*[\s\S]*?stickySummary\?: boolean;[\s\S]*?fullWidthContent\?: boolean;\s*onDetailScroll\?: ScrollViewProps\['onScroll'\];\s*\}/);
-  assert.match(scaffold, /const detailSticky = props.profile === 'detail' && props.stickySummary === true;/);
-  const branch = scaffold.split("props.profile === 'detail' ? (")[1].split(') : (')[0];
+  const top = detail.slice(detail.indexOf('<Card border="outline">'), detail.indexOf('{model?.days.map'));
+  assert.equal((top.match(/<Card\b/g) ?? []).length, 1);
+  assert.match(top, /monthly.deposit[\s\S]*?monthly.withdraw[\s\S]*?monthly.total[\s\S]*?model\?\.balance/);
+  assert.match(top, /summaryRow[\s\S]*?lastColumn[\s\S]*?BankPaymentModeAddButton[\s\S]*?CreditCardDetailSection/);
+  assert.doesNotMatch(detail, /StickySummarySurface|useStickyHeaderDock|stickySummary|fullWidthContent|onDetailScroll|detailInset/);
+  assert.match(detail, /summaryRow: \{ flexDirection: 'row'/);
+  assert.match(detail, /balanceCard: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.lg \}/);
+  assert.match(scaffold, /paddingHorizontal: props.fullWidthContent \? 0 : layout.screenHorizontalPadding/);
   assert.match(scaffold, /const DetailScrollView = detailSticky \? Animated.ScrollView : ScrollView;/);
-  assert.match(branch, /<DetailScrollView style=\{styles.screen\}/);
-  assert.doesNotMatch(branch, /marginTop:|overflow: 'hidden'|stickyHeaderIndices=/);
-  assert.match(branch, /contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets=\{false\}/);
-  assert.match(branch, /removeClippedSubviews=\{detailSticky \? false : undefined\}/);
-  assert.match(branch, /paddingTop: topBar.height \+ insets.top \+ settingsLayoutTokens.screenTopGap/);
-  assert.match(branch, /paddingBottom: insets.bottom \+ settingsLayoutTokens.screenBottomGap/);
-  assert.match(branch, /\{children\}\s*<\/DetailScrollView>/);
-  assert.equal((branch.match(/<DetailScrollView\b/g) ?? []).length, 1);
-  assert.doesNotMatch(branch, /<ScrollView\b|<Animated.ScrollView\b/);
   assert.match(scaffold, /topBar: \{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 \}/);
 });
 
-test('sticky summary keeps compact token-owned text insets and defers docked chrome to the shared surface', () => {
-  const detail = read('src/features/accounts/account-detail-screen.tsx');
-  const scaffold = read('src/shared/ui/screen-scaffold.tsx');
-  const tokens = read('src/shared/theme/tokens/components/transaction-history.ts');
-  const hook = read('src/shared/ui/use-sticky-header-dock.ts');
-  const tracker = read('src/shared/ui/sticky-header-dock.ts');
-  assert.match(detail, /const summaryDock = useStickyHeaderDock\(settingsLayoutTokens.sectionGap\)/);
-  assert.match(detail, /stickySummary fullWidthContent onDetailScroll=\{summaryDock.onScroll\}/);
-  assert.match(detail, /<View style=\{styles.detailInset\} onLayout=\{summaryDock.onLeadingLayout\}>/);
-  assert.doesNotMatch(detail, /stickyDivider|<SurfaceBackground\b|<BlurView\b/);
-  assert.match(detail, /stickySummary: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: transactionHistoryTokens.summary.paddingVertical, flexShrink: 0 \}/);
-  assert.match(detail, /detailInset: \{ paddingHorizontal: layout.screenHorizontalPadding \}/);
-  assert.match(detail, /historyContent: \{ gap: settingsLayoutTokens.sectionGap \}/);
-  assert.match(detail, /summary: \{ padding: spacing.lg, gap: spacing.sm \}/);
-  assert.match(tokens, /summary: \{ minHeight: size.dp48, paddingVertical: size.dp6, labelGap: size.dp2 \}/);
-  assert.match(tracker, /headerY = y \+ height \+ gap;/);
-  assert.match(tracker, /offsetY >= resolveStickyDockOffset\(headerY, topClearance\)/);
-  assert.match(tracker, /if \(next === docked\) return;/);
-  assert.match(hook, /tracker.setScrollOffset\(event.nativeEvent.contentOffset.y\)/);
-  assert.match(hook, /tracker.measureLeading\(y, height, sectionGap\)/);
-  assert.match(scaffold, /onScroll=\{props.onDetailScroll\} scrollEventThrottle=\{props.onDetailScroll \? 16 : undefined\}/);
-  assert.match(scaffold, /paddingHorizontal: props.fullWidthContent \? 0 : layout.screenHorizontalPadding/);
-});
-
-test('sticky totals preserve their inset and height with square top corners, rounded bottom corners and docked hairline outline', () => {
-  const detail = read('src/features/accounts/account-detail-screen.tsx');
-  const surface = read('src/shared/ui/sticky-summary-surface.tsx');
-  const hook = read('src/shared/ui/use-sticky-header-dock.ts');
-  const scaffold = read('src/shared/ui/screen-scaffold.tsx');
-  assert.match(surface, /<Animated.View collapsable=\{false\} style=\{\[styles.surface,[\s\S]*?transform: \[\{ translateY \}\][\s\S]*?\{docked && <SurfaceBackground variant="sticky" \/>\}\s*\{children\}/);
-  assert.match(surface, /docked \? styles.docked : \{ backgroundColor: colors.canvas \}/);
-  assert.match(surface, /surface: \{ alignSelf: 'stretch', marginHorizontal: layout.screenHorizontalPadding, flexShrink: 0, minHeight: transactionHistoryTokens.summary.minHeight, justifyContent: 'center', zIndex: 1 \}/);
-  assert.match(surface, /const dockedCorners = \{\s*borderTopLeftRadius: 0,\s*borderTopRightRadius: 0,\s*borderBottomLeftRadius: cardTokens\.radius,\s*borderBottomRightRadius: cardTokens\.radius,\s*\} as const;/);
-  assert.match(surface, /docked: \{ \.\.\.dockedCorners, overflow: 'hidden' \}/);
-  assert.match(surface, /outline: \{ \.\.\.dockedCorners, borderWidth: StyleSheet.hairlineWidth \}/);
-  assert.doesNotMatch(surface, /borderRadius:\s*cardTokens\.radius/);
-  assert.match(surface, /colors\[resolveSurfaceChrome\(resolvedSurfaceStyle\).borderRole\]/);
-  assert.match(surface, /\{docked && <View accessible=\{false\} pointerEvents="none"\s*style=\{\[StyleSheet.absoluteFill, styles.outline, \{ borderColor \}\]\} \/>\}/);
-  assert.equal((surface.match(/<SurfaceBackground\b/g) ?? []).length, 1);
-  assert.doesNotMatch(surface, /flex: 1|height:|<Card\b|<BlurView\b/);
-  assert.match(detail, /<\/Card>\s*<\/View>\s*<StickySummarySurface docked=\{summaryDock.docked\} translateY=\{summaryDock.translateY\}>/);
-  assert.equal((detail.match(/<StickySummarySurface\b/g) ?? []).length, 1);
-  assert.match(hook, /const topClearance = topBar.height \+ insets.top;/);
-  assert.match(hook, /useNativeDriver: Platform.OS === 'ios' \|\| Platform.OS === 'android'/);
-  assert.match(hook, /Animated.subtract\(\s*scrollY, resolveStickyDockOffset\(headerY, topClearance\),\s*\).interpolate\(\{ inputRange: \[0, 1\], outputRange: \[0, 1\], extrapolateLeft: 'clamp', extrapolateRight: 'extend' \}\)/);
-  assert.match(hook, /tracker.setTopClearance\(topClearance\)/);
-  assert.match(scaffold, /<\/ScrollBackdrop>\s*<View style=\{styles.topBar\}><TopBar/);
+test('credit detail has limit gauge, one-row payment actions and gated reminder preview', () => {
+  const section = read('src/features/accounts/credit-card-detail-section.tsx');
+  assert.match(section, /Limit Used[\s\S]*?utilisation.status[\s\S]*?Total Limit[\s\S]*?styles.track[\s\S]*?Amount Due[\s\S]*?label="Pay"[\s\S]*?Manage Reminders/);
+  assert.match(section, /CreditUtilisationGauge/);
+  assert.match(section, /label="Pay" size="sm" disabled/);
+  assert.match(section, /label="Save" size="md" disabled/);
+  assert.match(section, /name="schedule"[\s\S]*?formatDays\(row.days\)[\s\S]*?formatTime\(row.minutes\)[\s\S]*?Delete reminder/);
+  assert.doesNotMatch(section, /expo-notifications|expo-sqlite|AsyncStorage/);
 });
 
 test('daily history has compact date, semantic directional amounts and recorded time', () => {

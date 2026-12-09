@@ -72,7 +72,8 @@ test('reject cross-account or duplicate movement, currency mismatch, invalid dat
 
 test('known zero history is empty, not unavailable; unsafe gross totals fail closed', () => {
   const h = fixture();
-  assert.deepEqual(buildAccountDetail(h.account.id, { ...h, balance: createMoney('INR', 0), movements: [] }, format), { name: h.account.name, currency: 'INR', deposit: 'INR 0.00', withdraw: 'INR 0.00', balance: 'INR 0.00', days: [] });
+  const zero = buildAccountDetail(h.account.id, { ...h, balance: createMoney('INR', 0), movements: [] }, format, '2026-12');
+  assert.deepEqual(zero, { accountId: h.account.id, accountType: h.account.type, name: h.account.name, currency: 'INR', deposit: 'INR 0.00', withdraw: 'INR 0.00', balance: 'INR 0.00', monthly: { month: '2026-12', deposit: 'INR 0.00', withdraw: 'INR 0.00', total: 'INR 0.00' }, creditCard: null, days: [] });
   const entry = h.movements[0];
   assert.throws(() => buildAccountDetail(h.account.id, { ...h, balance: createMoney('INR', 0), movements: [
     { ...entry, money: createMoney('INR', Number.MAX_SAFE_INTEGER) }, { ...entry, id: 'next', money: createMoney('INR', 1) }, { ...entry, id: 'offset', money: createMoney('INR', -Number.MAX_SAFE_INTEGER) }, { ...entry, id: 'offset2', money: createMoney('INR', -1) },

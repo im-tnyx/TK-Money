@@ -7,6 +7,7 @@ import type { Money } from '../../../domain/money/money';
 export type AccountMovement = Readonly<{
   id: string; accountId: string; kind: EventKind; effectiveDate: string; recordedAt: string; money: Money;
 }>;
-export type AccountHistory = Readonly<{ account: Account; balance: Money; movements: readonly AccountMovement[] }>;
+export type CreditCardDetailTerms = Readonly<{ creditLimit: Money; dueDay: number }>;
+export type AccountHistory = Readonly<{ account: Account; balance: Money; movements: readonly AccountMovement[]; cardTerms?: CreditCardDetailTerms }>;
 export type SharedAccountHistory = AccountHistory & Readonly<{ paymentModes: readonly BankPaymentMode[]; bankRevision?: number }>;
 export type AccountDetailTarget = Readonly<{ accountId: string; source: 'saved' | 'sample' }>;

@@ -9,22 +9,20 @@ import { Card } from '../../shared/ui/card';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
 import { SelectionRow } from '../../shared/ui/selection-row';
-import { useStickyHeaderDock } from '../../shared/ui/use-sticky-header-dock';
-import { StickySummarySurface } from '../../shared/ui/sticky-summary-surface';
+import { CreditCardDetailSection } from './credit-card-detail-section';
 import type { useAccountDetail } from './use-account-detail';
 
 export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddPaymentMode, modeEditor, savedModeActions, deleteConfirmation, modeWritesAvailable, isSubmitting, notice, reduceMotion, onOpenPaymentModes, onAddPaymentMode, onDismissPaymentSheet, onPressDismissPaymentSheet, message, onRetry, onBack }: ReturnType<typeof useAccountDetail>) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const paymentModesExpanded = paymentSheet === 'list';
-  const summaryDock = useStickyHeaderDock(settingsLayoutTokens.sectionGap);
+  const isCreditCard = model?.accountType === 'credit-card';
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
   const heading = [typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }];
   const amount = [typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }];
   const balance = [typographyTokens.financialAmount, financialFontStyle('700'), { color: colors.textPrimary }];
-  // The balance wrapper and the full-width totals are the first two direct scroll children.
+  // The single summary card and history scroll together behind the shared toolbar.
   return <ScreenScaffold profile="detail" toolbar={{ title: model?.name ?? 'Account', onBack }}
-    stickySummary fullWidthContent onDetailScroll={summaryDock.onScroll}
     overlay={paymentModes !== null && <BottomSheet visible={paymentSheet !== null} contentMounted={paymentSheet !== null}
       title={deleteConfirmation ? 'Delete Payment Mode?' : modeEditor?.title ?? 'Linked Payment Modes'} backdropLabel="Close payment modes"
       dismissLabel={modeEditor || deleteConfirmation ? 'Cancel' : 'Done'} dismissAccessibilityLabel="Dismiss payment modes" dismissDisabled={isSubmitting}
@@ -39,13 +37,27 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
       </> : deleteConfirmation ? <Text style={caption}>Delete "{deleteConfirmation.name}"? Only the linked payment mode is removed. Financial history is retained.</Text>
         : <SavedBankPaymentModes rows={paymentModes} actions={savedModeActions} />}
     </BottomSheet>}>
-    <View style={styles.detailInset} onLayout={summaryDock.onLeadingLayout}>
-      <Card border="outline">
-        <View style={styles.balanceCard}>
-          <View style={styles.balanceValue}>
-            <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }]}>Balance</Text>
-            <Text style={[typographyTokens.displayBalance, financialFontStyle('700'), { color: colors.textPrimary }]}>{model?.balance ?? '\u2014'}</Text>
+    <Card border="outline">
+      <View style={styles.balanceCard}>
+        <View style={styles.summaryRow}>
+          <View style={styles.summaryColumn}>
+            <Text style={[caption, styles.center]}>{isCreditCard ? 'Credit' : 'Deposit'}</Text>
+            <Text style={[amount, styles.center, { color: colors.transactionDeposit }]}>{model?.monthly.deposit ?? '\u2014'}</Text>
           </View>
+          <View style={styles.summaryColumn}>
+            <Text style={[caption, styles.center]}>Withdraw</Text>
+            <Text style={[amount, styles.center, { color: colors.destructive }]}>{model?.monthly.withdraw ?? '\u2014'}</Text>
+          </View>
+          <View style={styles.summaryColumn}>
+            <Text style={[caption, styles.center]}>Total</Text>
+            <Text style={[amount, styles.center]}>{model?.monthly.total ?? '\u2014'}</Text>
+          </View>
+          <View style={[styles.summaryColumn, styles.lastColumn, { borderLeftColor: dividerColor }]}>
+            <Text style={[caption, styles.center]}>{isCreditCard ? 'Outstanding' : 'Balance'}</Text>
+            <Text style={[balance, styles.center]}>{(isCreditCard ? model?.creditCard?.outstanding : model?.balance) ?? '\u2014'}</Text>
+          </View>
+        </View>
+        {paymentModes !== null && <View style={[styles.cardDivider, { backgroundColor: dividerColor }]} />}
           {paymentModes !== null && <View style={styles.paymentHeader}>
             <Pressable accessibilityRole="button" accessibilityLabel="Linked Payment Modes" accessibilityValue={{ text: String(paymentModes.length) }}
               accessibilityState={{ expanded: paymentModesExpanded }} onPress={onOpenPaymentModes} style={styles.paymentHeading}>
@@ -55,26 +67,11 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
             </Pressable>
             <BankPaymentModeAddButton canAdd={canAddPaymentMode} onAdd={onAddPaymentMode} label="Link" />
           </View>}
-        </View>
-      </Card>
-    </View>
-    <StickySummarySurface docked={summaryDock.docked} translateY={summaryDock.translateY}>
-      <View style={[styles.stickySummary, styles.columns]}>
-        <View style={styles.summaryColumn}>
-          <Text style={[caption, styles.center]}>Deposit</Text>
-          <Text style={[amount, styles.center, { color: colors.transactionDeposit }]}>{model?.deposit ?? '\u2014'}</Text>
-        </View>
-        <View style={styles.summaryColumn}>
-          <Text style={[caption, styles.center]}>Withdraw</Text>
-          <Text style={[amount, styles.center, { color: colors.destructive }]}>{model?.withdraw ?? '\u2014'}</Text>
-        </View>
-        <View style={styles.summaryColumn}>
-          <Text style={[caption, styles.center]}>Total</Text>
-          <Text style={[balance, styles.center]}>{model?.balance ?? '\u2014'}</Text>
-        </View>
+        {model?.creditCard && <CreditCardDetailSection key={model.accountId} card={model.creditCard} reduceMotion={reduceMotion} />}
       </View>
-    </StickySummarySurface>
-    <View style={[styles.detailInset, styles.historyContent]}>
+    </Card>
+    <View style={styles.historyContent}>
+      {model && <Text style={caption}>Monthly summary: {model.monthly.month}</Text>}
       <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
       {notice && <Text accessibilityLiveRegion="polite" style={caption}>{notice}</Text>}
       {model?.days.map(day => <Card key={day.date} border="outline">
@@ -111,10 +108,10 @@ const styles = StyleSheet.create({
   paymentHeading: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.disclosureGap },
   paymentHeadingLabel: { flexShrink: 1 },
   balanceCard: { paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.lg },
-  balanceValue: { gap: spacing.sm },
-  detailInset: { paddingHorizontal: layout.screenHorizontalPadding },
+  summaryRow: { flexDirection: 'row', gap: transactionHistoryTokens.accountCard.columnGap, alignItems: 'flex-start' },
+  lastColumn: { borderLeftWidth: StyleSheet.hairlineWidth, paddingLeft: transactionHistoryTokens.accountCard.columnGap },
+  cardDivider: { height: StyleSheet.hairlineWidth },
   historyContent: { gap: settingsLayoutTokens.sectionGap },
-  stickySummary: { paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: transactionHistoryTokens.summary.paddingVertical, flexShrink: 0 },
   summary: { padding: spacing.lg, gap: spacing.sm },
   columns: { flexDirection: 'row', gap: spacing.sm },
   dateGroup: { flex: 2, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: transactionHistoryTokens.header.gap },
