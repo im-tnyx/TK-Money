@@ -4,27 +4,32 @@ import test from 'node:test';
 
 const read = file => readFileSync(file, 'utf8');
 
-test('saved Bank payment triggers share one preference-gated tap, with silent cleanup and disabled writes', () => {
+test('saved Bank payment triggers share preference-gated haptics with exact admission and silent cleanup', () => {
   const hook = read('src/features/accounts/use-account-detail.ts');
   const screen = read('src/features/accounts/account-detail-screen.tsx');
   const modes = read('src/features/accounts/bank-payment-modes.tsx');
   const open = hook.slice(hook.indexOf('function openPaymentSheet'), hook.indexOf('function closePaymentSheet'));
+  const action = hook.slice(hook.indexOf('function openModeAction'), hook.indexOf('function changeMode'));
+  const change = hook.slice(hook.indexOf('function changeMode'), hook.indexOf('function editorAction'));
+  const confirm = hook.slice(hook.indexOf('async function confirmMode'), hook.indexOf('usePreventRemove(isSubmitting'));
   assert.match(hook, /const \{ tap \} = useHapticFeedback\(\)/);
-  assert.match(open, /if \(!accountId \|\| paymentModes === null \|\| paymentSheet !== null \|\| \(kind === 'add' && !canAddPaymentMode\)\) return;/);
-  assert.match(open, /tap\(\);\s*setRequestedSheet\(/);
-  assert.equal((open.match(/\btap\(\)/g) ?? []).length, 1);
+  assert.match(open, /if \(!accountId \|\| paymentModes === null \|\| paymentSheet !== null \|\| submitting.current \|\| !currentRead\(\) \|\|/);
+  assert.match(open, /tap\(\);\s*setNotice\(null\);\s*updateSheet\(/);
   assert.match(hook, /onOpenPaymentModes: \(\) => openPaymentSheet\('list'\), onAddPaymentMode: \(\) => openPaymentSheet\('add'\)/);
   assert.match(screen, /onPress=\{onOpenPaymentModes\}/);
   assert.match(screen, /<BankPaymentModeAddButton canAdd=\{canAddPaymentMode\} onAdd=\{onAddPaymentMode\}/);
   assert.match(modes, /disabled=\{!canAdd\} onPress=\{onAdd\}/);
-  assert.match(hook, /if \(kind === editor.kind \|\| !bankModeAvailability\(paymentSheet.draft\).availableTypes.includes\(kind\)\) return;\s*tap\(\);\s*changeMode\(\{ type: 'kind'/);
-  assert.match(hook, /function pressDismissPaymentSheet\(\) \{\s*if \(!paymentSheet\) return;\s*tap\(\);\s*closePaymentSheet\(\);/);
-  assert.match(hook, /function closePaymentSheet\(\) \{ Keyboard.dismiss\(\); setRequestedSheet\(null\); \}/);
-  assert.match(hook, /return \(\) => \{ setRequestedSheet\(null\); Keyboard.dismiss\(\); \}/);
+  assert.match(action, /if \(displayed.kind !== 'list' \|\| !liveIntent\(displayed, \{ kind: 'delete', modeId \}\)\) return;/);
+  assert.match(change, /if \(draft === live.draft\) return;\s*if \(action.type === 'kind'\) tap\(\);/);
+  assert.match(confirm, /if \(!intent \|\| !displayed.binding\) return;/);
+  for (const source of [open, action, change, confirm]) assert.equal((source.match(/\btap\(\)/g) ?? []).length, 1);
+  assert.match(hook, /function pressDismissPaymentSheet\(\) \{\s*if \(!paymentSheet \|\| !currentSheet\(paymentSheet\)\) return;\s*tap\(\);\s*closePaymentSheet\(\);/);
+  const close = hook.slice(hook.indexOf('function closePaymentSheet'), hook.indexOf('function pressDismissPaymentSheet'));
+  assert.doesNotMatch(close, /\btap\(\)/);
+  assert.match(close, /if \(submitting.current\) return;/);
+  assert.match(hook, /return \(\) => \{ focus.current = false; focusEpoch.current\+\+; updateSheet\(null\); Keyboard.dismiss\(\); \}/);
   assert.match(screen, /onDismiss=\{onDismissPaymentSheet\} onPressDismiss=\{onPressDismissPaymentSheet\}/);
-  assert.match(hook, /function retryHistory\(\) \{ tap\(\); setRetry\(value => value \+ 1\); \}/);
-  assert.match(hook, /canApply: false/);
-  assert.match(hook, /onApply: \(\) => \{\}/);
+  assert.match(hook, /function retryHistory\(\) \{[^]*?if \(!focused\(\) \|\| submitting.current[^]*?tap\(\);\s*setRetry/);
   assert.doesNotMatch(hook, /expo-haptics|Vibration\.vibrate/);
 });
 

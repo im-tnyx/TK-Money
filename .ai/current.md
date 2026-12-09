@@ -1,5 +1,9 @@
 # Current task
 
+## C3f5b gated saved Bank Payment Modes (2026-12-09 IST)
+
+C3f5a stale Preview assertion corrected at `cb531c122faa93a576ff2208b9815b37fa9217e0`, full CI PASS. Runtime intent/identity commit `7cffa2f05eae3e5340dfb8f2f090ee16acf4e3bb`; saved detail reuses existing Add/Edit editor, explicit Delete confirmation and durable lifecycle actions for exact verified V5 target. V3 remains read-only with transient Add preview. Six new unit/runtime cases and one source case; focused source assertions PASS, candidate full CI pending. Next C3f5c Bank/prior-version recovery UI. C3e device acceptance, independent review, security/integrity and Project #3 PENDING_SYNC remain open; no native activation. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f5b-gated-saved-bank-payment-mode-actions-2026-12-09-ist).
+
 ## C3f5a gated Bank Manage Accounts (2026-12-09 IST)
 
 Baseline `c433c4cee4c60e5d226019cd8da6c856a54c7cbe` Mobile CI 976/976 PASS. Confirmed Bank metadata intent/runtime identity in `be30f352be23eefcddb981072575c70154fe20eb`; one shared Account Actions sheet for V5 Bank Rename/zero Archive with exact-row/revision/recovery guards and read-only archived rows. Live V3 Bank passive. Four pure tests, two owner tests and one source case added; focused source assertions PASS, candidate full CI pending. Next C3f5b saved Payment Modes and C3f5c recovery UI. C3e device acceptance, security/integrity, independent review and Project #3 PENDING_SYNC remain open. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f5a-gated-bank-manage-accounts-2026-12-09-ist).

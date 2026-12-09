@@ -105,9 +105,9 @@ export function BankModeFooter({ canApply, onApply }: Pick<ModeEditorProps, 'can
 
 type SavedPaymentModeRow = Readonly<{ id: string; name: string; kind: BankModeKind; label: string }>;
 
-/** The saved list shares the draft identity, not its three-dot menu or draft mutation callbacks.
- * Until the Bank lifecycle contract admits writes, both actions are explicitly disabled. */
-export function SavedBankPaymentModes({ rows }: { rows: readonly SavedPaymentModeRow[] }) {
+/** Reuse saved row geometry. Actions exist only for the verified writable runtime. */
+export function SavedBankPaymentModes({ rows, actions }: { rows: readonly SavedPaymentModeRow[];
+  actions: Readonly<{ onEdit: (id: string) => void; onDelete: (id: string) => void }> | null }) {
   const { colors, fontStyle } = useAppTheme();
   return <View style={styles.savedList}>
     {rows.length === 0 ? <View style={styles.empty}>
@@ -117,14 +117,14 @@ export function SavedBankPaymentModes({ rows }: { rows: readonly SavedPaymentMod
       {rows.map(({ id, name, kind, label }) =>
         <View key={id} style={styles.row}>
           <BankPaymentModeIdentity name={name} kind={kind} label={label} />
-          <Button iconOnly variant="outline" size="xs" tone="neutral" disabled
+          <Button iconOnly variant="outline" size="xs" tone="neutral" disabled={!actions}
             icon={({ color }) => <MaterialSymbol name="edit_line" size={accountFormTokens.leading.iconSize} color={color} />}
-            accessibilityLabel={'Edit ' + name} accessibilityHint="Editing saved payment modes is not available yet." onPress={() => {}} />
-          <Button iconOnly variant="outline" size="xs" tone="destructive" disabled
+            accessibilityLabel={'Edit ' + name} accessibilityHint={actions ? 'Edit payment mode nickname or type' : 'Editing saved payment modes is not available yet.'} onPress={() => actions?.onEdit(id)} />
+          <Button iconOnly variant="outline" size="xs" tone="destructive" disabled={!actions}
             icon={({ color, size }) => <ModeIcon name="remove" size={size} color={color} />}
-            accessibilityLabel={'Delete ' + name} accessibilityHint="Deleting saved payment modes is not available yet." onPress={() => {}} />
+            accessibilityLabel={'Delete ' + name} accessibilityHint={actions ? 'Confirm removal of this payment mode' : 'Deleting saved payment modes is not available yet.'} onPress={() => actions?.onDelete(id)} />
         </View>)}
-      <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>Editing and deleting saved payment modes is not available yet.</Text>
+      {!actions && <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>Editing and deleting saved payment modes is not available yet.</Text>}
     </>}
   </View>;
 }

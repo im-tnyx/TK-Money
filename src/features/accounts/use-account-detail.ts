@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useNavigation, usePreventRemove, useRouter } from 'expo-router';
 import { Keyboard } from 'react-native';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
@@ -12,9 +12,16 @@ import { sampleAccountHistory } from './account-overview-preview';
 import { BANK_MODE_TYPES, bankModeAvailability, createBankModeState, updateBankModes, type BankModeAction, type BankModeState } from './bank-payment-mode-draft';
 import type { AccountHistory, SharedAccountHistory } from './application/account-history';
 
+import { getSavedBankModeTarget, prepareSavedBankModeIntent, type SavedModeAction } from './saved-bank-mode-intent';
+import type { BankManagementTarget } from './bank-management-intent';
+import type { createSharedAccountRuntime } from './application/shared-account-runtime';
+
+type BankRuntime = ReturnType<typeof createSharedAccountRuntime>;
 type ReadState = Readonly<{ accountId: string; retry: number; revision: number; status: 'loading' | 'missing' | 'error' | 'ready'; history: SharedAccountHistory | null }>;
 
-type PaymentSheet = Readonly<{ accountId: string; retry: number; revision: number; kind: 'list' | 'add'; draft: BankModeState }>;
+type PaymentSheet = Readonly<{ key: number; accountId: string; retry: number; revision: number;
+  kind: 'list' | 'add' | 'edit' | 'delete'; draft: BankModeState; modeId?: string;
+  binding: Readonly<{ runtime: BankRuntime; target: BankManagementTarget }> | null }>;
 
 export function useAccountDetail() {
   const { accountId: idParam, source: sourceParam } = useLocalSearchParams();
@@ -22,6 +29,7 @@ export function useAccountDetail() {
   const accountId = target?.accountId;
   const source = target?.source;
   const router = useRouter();
+  const navigation = useNavigation();
   const { tap } = useHapticFeedback();
   const gate = useRef(createSettingsNavigationGate());
   const { root, snapshot, synthetic } = useSyntheticAccountsRoot();
@@ -30,14 +38,29 @@ export function useAccountDetail() {
   const [read, setRead] = useState<ReadState | null>(null);
   const [retry, setRetry] = useState(0);
   const [requestedSheet, setRequestedSheet] = useState<PaymentSheet | null>(null);
+  const sheetRef = useRef<PaymentSheet | null>(null);
+  const nextKey = useRef(1);
+  const focus = useRef(false);
+  const focusEpoch = useRef(0);
+  const submitting = useRef<object | null>(null);
+  const [isSubmitting, setSubmitting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const updateSheet = useCallback((next: PaymentSheet | null) => {
+    sheetRef.current = next;
+    setRequestedSheet(next);
+  }, []);
   const reduceMotion = useReduceMotion();
   const rootStatus = !snapshot ? 'blocked' : snapshot.status === 'shared'
-    ? snapshot.value.status === 'ready' && !snapshot.value.recovery ? 'ready' : 'recovering' : snapshot.status;
+    ? snapshot.value.status === 'ready' && !snapshot.value.recovery && !snapshot.value.bankRecovery &&
+      (snapshot.value.bankManagement === undefined || !snapshot.value.busy) ? 'ready' : 'recovering' : snapshot.status;
   const revision = snapshot?.status === 'shared' ? snapshot.value.revision : -1;
   useFocusEffect(useCallback(() => {
     gate.current.reset();
-    return () => { setRequestedSheet(null); Keyboard.dismiss(); };
-  }, []));
+    focus.current = true;
+    focusEpoch.current++;
+    setNotice(null);
+    return () => { focus.current = false; focusEpoch.current++; updateSheet(null); Keyboard.dismiss(); };
+  }, [accountId, source, updateSheet]));
   useFocusEffect(useCallback(() => {
     if (!accountId || source !== 'saved' || rootStatus !== 'ready' || !readHistory) return;
     let active = true;
@@ -55,7 +78,16 @@ export function useAccountDetail() {
   let model: AccountDetailModel | null = null;
   let message = 'Account is unavailable.';
   let onRetry: (() => void) | undefined;
-  function retryHistory() { tap(); setRetry(value => value + 1); }
+  function focused() { return focus.current && navigation.isFocused(); }
+  function currentRead(): boolean {
+    return focused() && source === 'saved' && rootStatus === 'ready' && !!root &&
+      root.getSnapshot() === snapshot && current?.status === 'ready' && current.history !== null;
+  }
+  function retryHistory() {
+    if (!focused() || submitting.current || !root || root.getSnapshot() !== snapshot || rootStatus !== 'ready') return;
+    tap();
+    setRetry(value => value + 1);
+  }
   try {
     let history: AccountHistory | null = null;
     if (target?.source === 'sample' && __DEV__ && rootStatus === 'blocked') {
@@ -73,49 +105,137 @@ export function useAccountDetail() {
   }
   const paymentModes = model && target?.source === 'saved' && rootStatus === 'ready' && current?.history?.account.type === 'bank'
     ? current.history.paymentModes.map(mode => ({ id: mode.id, name: mode.name, kind: mode.kind, label: BANK_MODE_TYPES.find(choice => choice.kind === mode.kind)!.label })) : null;
-  // Saved Bank metadata is read-only at C3e. Reuse the transient editor without
-  // admitting an Apply command or showing draft rows as persisted payment modes.
   const bankItems = paymentModes !== null && current?.history ? current.history.paymentModes : [];
   const initialDraft: BankModeState = { ...createBankModeState(),
     items: bankItems.map((mode, index) => ({ id: index + 1, name: mode.name, kind: mode.kind })), nextId: bankItems.length + 1 };
-  const canAddPaymentMode = paymentModes !== null && bankModeAvailability(initialDraft).canAdd;
+  const writableTarget = __DEV__ && synthetic && snapshot?.status === 'shared' && paymentModes !== null && current?.history
+    ? getSavedBankModeTarget(current.history, snapshot.value, revision) : null;
+  const binding = writableTarget && snapshot?.status === 'shared' ? { runtime: snapshot.runtime, target: writableTarget } : null;
+  const canAddPaymentMode = !isSubmitting && paymentModes !== null && bankModeAvailability(initialDraft).canAdd;
   const paymentSheet = paymentModes !== null && requestedSheet?.accountId === accountId && requestedSheet?.retry === retry && requestedSheet?.revision === revision ? requestedSheet : null;
-  function openPaymentSheet(kind: PaymentSheet['kind']) {
-    if (!accountId || paymentModes === null || paymentSheet !== null || (kind === 'add' && !canAddPaymentMode)) return;
-    const draft = kind === 'add' ? updateBankModes(initialDraft, { type: 'open' }) : initialDraft;
-    tap();
-    setRequestedSheet(previous => previous?.accountId === accountId && previous.retry === retry && previous.revision === revision
-      ? previous : { accountId, retry, revision, kind, draft });
+  function currentSheet(displayed: PaymentSheet): boolean {
+    return !submitting.current && sheetRef.current === displayed && displayed.accountId === accountId &&
+      displayed.retry === retry && displayed.revision === revision && currentRead();
   }
-  function closePaymentSheet() { Keyboard.dismiss(); setRequestedSheet(null); }
+  function liveIntent(displayed: PaymentSheet, action: SavedModeAction) {
+    const now = root?.getSnapshot();
+    if (!__DEV__ || !synthetic || !currentSheet(displayed) || !displayed.binding || now?.status !== 'shared' ||
+        now.runtime !== displayed.binding.runtime) return null;
+    return prepareSavedBankModeIntent(displayed.binding.target, now.runtime.getSnapshot(), action);
+  }
+  function openPaymentSheet(kind: 'list' | 'add') {
+    if (!accountId || paymentModes === null || paymentSheet !== null || submitting.current || !currentRead() ||
+        (kind === 'add' && !canAddPaymentMode)) return;
+    const existing = sheetRef.current;
+    if (existing?.accountId === accountId && existing.retry === retry && existing.revision === revision) return;
+    const draft = kind === 'add' ? updateBankModes(initialDraft, { type: 'open' }) : initialDraft;
+    if (kind === 'add' && !draft.editor) return;
+    tap();
+    setNotice(null);
+    updateSheet({ key: nextKey.current++, accountId, retry, revision, kind, draft, binding });
+  }
+  function closePaymentSheet() {
+    if (submitting.current) return;
+    Keyboard.dismiss();
+    updateSheet(null);
+  }
   function pressDismissPaymentSheet() {
-    if (!paymentSheet) return;
+    if (!paymentSheet || !currentSheet(paymentSheet)) return;
     tap();
     closePaymentSheet();
   }
-  const editor = paymentSheet?.kind === 'add' ? paymentSheet.draft.editor : null;
-  function changeMode(action: BankModeAction) {
-    if (!paymentSheet || paymentSheet.kind !== 'add') return;
-    setRequestedSheet(previous => previous && previous.accountId === paymentSheet.accountId && previous.retry === paymentSheet.retry && previous.revision === paymentSheet.revision && previous.kind === 'add'
-      ? { ...previous, draft: updateBankModes(previous.draft, action) } : previous);
+  function openModeAction(displayed: PaymentSheet, kind: 'edit' | 'delete', modeId: string) {
+    if (displayed.kind !== 'list' || !liveIntent(displayed, { kind: 'delete', modeId })) return;
+    const index = bankItems.findIndex(mode => mode.id === modeId);
+    if (index < 0) return;
+    const draft = kind === 'edit' ? updateBankModes(initialDraft, { type: 'open', id: index + 1 }) : initialDraft;
+    if (kind === 'edit' && !draft.editor) return;
+    tap();
+    updateSheet({ ...displayed, key: nextKey.current++, kind, modeId, draft });
+  }
+  function changeMode(displayed: PaymentSheet, action: Extract<BankModeAction, { type: 'name' | 'kind' }>) {
+    const live = sheetRef.current;
+    if (!live || live.key !== displayed.key || (live.kind !== 'add' && live.kind !== 'edit') || !currentSheet(live)) return;
+    const draft = updateBankModes(live.draft, action);
+    if (draft === live.draft) return;
+    if (action.type === 'kind') tap();
+    updateSheet({ ...live, draft });
+  }
+  function editorAction(displayed: PaymentSheet): SavedModeAction | null {
+    const draft = displayed.draft.editor;
+    if (!draft || !bankModeAvailability(displayed.draft).canApply) return null;
+    if (displayed.kind === 'add') return { kind: 'add', name: draft.name, modeKind: draft.kind };
+    if (displayed.kind === 'edit' && displayed.modeId) return { kind: 'edit', modeId: displayed.modeId, name: draft.name, modeKind: draft.kind };
+    return null;
+  }
+  async function confirmMode(displayed: PaymentSheet, action: SavedModeAction) {
+    const intent = liveIntent(displayed, action);
+    if (!intent || !displayed.binding) return;
+    const { runtime } = displayed.binding;
+    const epoch = focusEpoch.current;
+    const token = {};
+    submitting.current = token;
+    setSubmitting(true);
+    Keyboard.dismiss();
+    tap();
+    try {
+      const handled = await runtime.manageBankPaymentMode(intent, displayed.revision);
+      if (!focused() || focusEpoch.current !== epoch) return;
+      if (!handled) {
+        setNotice('The account changed or is no longer eligible. Select it again.');
+        return;
+      }
+      const now = runtime.getSnapshot();
+      const result = now.bankManagement;
+      if (now.status !== 'ready' || now.recovery || now.bankRecovery || result?.status !== 'settled' || result.outcome === 'uncertain') {
+        setNotice('The change could not be verified. Check recovery on Account; do not repeat the change automatically.');
+      } else if (result.outcome === 'updated') {
+        setNotice(action.kind === 'add' ? 'Payment mode added.' : action.kind === 'edit' ? 'Payment mode updated.' : 'Payment mode deleted.');
+      } else if (result.outcome === 'unchanged') setNotice('Payment mode unchanged.');
+      else if (result.outcome === 'replayed') setNotice('This change was already recorded. Account history refreshed.');
+      else setNotice('The payment mode change was blocked. Select the account again.');
+    } catch {
+      if (focused() && focusEpoch.current === epoch) setNotice('The change could not be verified. Check recovery on Account.');
+    } finally {
+      if (submitting.current === token) {
+        submitting.current = null;
+        setSubmitting(false);
+        if (focusEpoch.current === epoch) updateSheet(null);
+      }
+    }
+  }
+  usePreventRemove(isSubmitting, () => {});
+  const editor = paymentSheet && (paymentSheet.kind === 'add' || paymentSheet.kind === 'edit') ? paymentSheet.draft.editor : null;
+  const action = paymentSheet ? editorAction(paymentSheet) : null;
+  function displayedIntent(displayed: PaymentSheet, requested: SavedModeAction) {
+    if (!binding || !displayed.binding || displayed.binding.runtime !== binding.runtime || !writableTarget ||
+        displayed.binding.target.row !== writableTarget.row || displayed.revision !== revision || snapshot?.status !== 'shared') return null;
+    return prepareSavedBankModeIntent(displayed.binding.target, snapshot.value, requested);
   }
   const modeEditor = editor && paymentSheet ? {
-    title: 'Add Payment Mode', name: editor.name, disabled: false, canApply: false,
+    title: paymentSheet.kind === 'edit' ? 'Edit Payment Mode' : 'Add Payment Mode', name: editor.name,
+    disabled: isSubmitting, canApply: !isSubmitting && action !== null && !!displayedIntent(paymentSheet, action),
     choices: BANK_MODE_TYPES.map(({ kind, label, limit }) => ({ kind, label, limit, selected: editor.kind === kind,
-      disabled: !bankModeAvailability(paymentSheet.draft).availableTypes.includes(kind),
-      onSelect: () => {
-        if (kind === editor.kind || !bankModeAvailability(paymentSheet.draft).availableTypes.includes(kind)) return;
-        tap();
-        changeMode({ type: 'kind', key: editor.key, value: kind });
-      } })),
-    onName: (value: string) => changeMode({ type: 'name', key: editor.key, value }),
-    onApply: () => {}, // No saved Bank mode write contract at this checkpoint.
+      disabled: isSubmitting || !bankModeAvailability(paymentSheet.draft).availableTypes.includes(kind),
+      onSelect: () => changeMode(paymentSheet, { type: 'kind', key: editor.key, value: kind }) })),
+    onName: (value: string) => changeMode(paymentSheet, { type: 'name', key: editor.key, value }),
+    onApply: () => { if (action) void confirmMode(paymentSheet, action); },
+  } : null;
+  const deleteMode = paymentSheet?.kind === 'delete' ? bankItems.find(mode => mode.id === paymentSheet.modeId) : null;
+  const deleteConfirmation = deleteMode && paymentSheet ? {
+    name: deleteMode.name, canConfirm: !isSubmitting && !!displayedIntent(paymentSheet, { kind: 'delete', modeId: deleteMode.id }),
+    onConfirm: () => { void confirmMode(paymentSheet, { kind: 'delete', modeId: deleteMode.id }); },
+  } : null;
+  const savedModeActions = paymentSheet?.kind === 'list' && paymentSheet.binding && writableTarget && !isSubmitting ? {
+    onEdit: (id: string) => openModeAction(paymentSheet, 'edit', id),
+    onDelete: (id: string) => openModeAction(paymentSheet, 'delete', id),
   } : null;
   if (synthetic) message = 'Synthetic test storage only. ' + message;
   return { model, paymentModes, paymentSheet: paymentSheet?.kind ?? null, canAddPaymentMode, modeEditor, reduceMotion,
+    savedModeActions, deleteConfirmation, modeWritesAvailable: binding !== null, isSubmitting, notice,
     onOpenPaymentModes: () => openPaymentSheet('list'), onAddPaymentMode: () => openPaymentSheet('add'), onDismissPaymentSheet: closePaymentSheet,
     onPressDismissPaymentSheet: pressDismissPaymentSheet,
-    message, onRetry, onBack: () => { gate.current.open(() => {
+    message, onRetry, onBack: () => { if (submitting.current || !focused()) return; gate.current.open(() => {
     if (router.canGoBack()) router.back();
     else router.replace('/(tabs)/account');
   }, () => {}); } };

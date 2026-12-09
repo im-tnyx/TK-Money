@@ -11,7 +11,7 @@ import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
 import { SelectionRow } from '../../shared/ui/selection-row';
 import type { useAccountDetail } from './use-account-detail';
 
-export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddPaymentMode, modeEditor, reduceMotion, onOpenPaymentModes, onAddPaymentMode, onDismissPaymentSheet, onPressDismissPaymentSheet, message, onRetry, onBack }: ReturnType<typeof useAccountDetail>) {
+export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddPaymentMode, modeEditor, savedModeActions, deleteConfirmation, modeWritesAvailable, isSubmitting, notice, reduceMotion, onOpenPaymentModes, onAddPaymentMode, onDismissPaymentSheet, onPressDismissPaymentSheet, message, onRetry, onBack }: ReturnType<typeof useAccountDetail>) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const paymentModesExpanded = paymentSheet === 'list';
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
@@ -21,17 +21,21 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
   const balance = [typographyTokens.financialAmount, financialFontStyle('700'), { color: colors.textPrimary }];
   return <ScreenScaffold profile="detail" toolbar={{ title: model?.name ?? 'Account', onBack }}
     overlay={paymentModes !== null && <BottomSheet visible={paymentSheet !== null} contentMounted={paymentSheet !== null}
-      title={modeEditor ? 'Add Payment Mode' : 'Linked Payment Modes'} backdropLabel="Close payment modes"
-      dismissLabel={modeEditor ? 'Cancel' : 'Done'} dismissAccessibilityLabel="Dismiss payment modes"
+      title={deleteConfirmation ? 'Delete Payment Mode?' : modeEditor?.title ?? 'Linked Payment Modes'} backdropLabel="Close payment modes"
+      dismissLabel={modeEditor || deleteConfirmation ? 'Cancel' : 'Done'} dismissAccessibilityLabel="Dismiss payment modes" dismissDisabled={isSubmitting}
       onDismiss={onDismissPaymentSheet} onPressDismiss={onPressDismissPaymentSheet} reduceMotion={reduceMotion} keyboardAvoiding={modeEditor !== null}
       headerGap="compact" actionPresentation="center" footerSpacing={modeEditor ? 'roomy' : 'standard'}
-      footer={modeEditor ? <BankModeFooter canApply={modeEditor.canApply} onApply={modeEditor.onApply} /> : undefined}>
+      footer={modeEditor ? <BankModeFooter canApply={modeEditor.canApply} onApply={modeEditor.onApply} /> : deleteConfirmation ?
+        <Button label="Delete" accessibilityLabel="Confirm delete payment mode" variant="filled" tone="destructive" size="md" width="full"
+          disabled={!deleteConfirmation.canConfirm} onPress={deleteConfirmation.onConfirm} /> : undefined}>
       {modeEditor ? <>
         <BankModeEditor {...modeEditor} />
-        <Text style={caption}>Adding payment modes to a saved bank account is not available yet.</Text>
-      </> : <SavedBankPaymentModes rows={paymentModes} />}
+        {!modeWritesAvailable && <Text style={caption}>Adding payment modes to a saved bank account is not available yet.</Text>}
+      </> : deleteConfirmation ? <Text style={caption}>Delete "{deleteConfirmation.name}"? Only the linked payment mode is removed. Financial history is retained.</Text>
+        : <SavedBankPaymentModes rows={paymentModes} actions={savedModeActions} />}
     </BottomSheet>}>
     <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
+    {notice && <Text accessibilityLiveRegion="polite" style={caption}>{notice}</Text>}
     <Card border="outline">
       <View style={[styles.summary, styles.columns]}>
         <View style={styles.summaryColumn}>

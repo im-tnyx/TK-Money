@@ -103,7 +103,7 @@ test('history density reduces only the daily header and transaction rows without
   assert.doesNotMatch(tokens, /\bheight:|numberOfLines|ellipsizeMode/);
 });
 
-test('Bank detail reads persisted ordered payment mode metadata and admits no saved mutation', () => {
+test('Bank detail reads persisted ordered metadata and writes only through the verified lifecycle runtime', () => {
   const hook = read('src/features/accounts/use-account-detail.ts');
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const history = read('src/data/accounts/shared-account-history.ts');
@@ -115,8 +115,10 @@ test('Bank detail reads persisted ordered payment mode metadata and admits no sa
   assert.match(history, /\.\.\.\(lifecycle \? \{ bankRevision: lifecycle.revision \} : \{\}\)/);
   assert.match(hook, /current\?\.history\?\.account.type === 'bank'/);
   assert.match(hook, /paymentModes.map\(mode => \(\{ id: mode.id, name: mode.name, kind: mode.kind, label:/);
-  assert.match(detail, /<SavedBankPaymentModes rows=\{paymentModes\} \/>/);
-  assert.doesNotMatch(detail, /onEditMode|onRemoveMode|cardNumber|pinCode/);
+  assert.match(detail, /<SavedBankPaymentModes rows=\{paymentModes\} actions=\{savedModeActions\} \/>/);
+  assert.match(hook, /getSavedBankModeTarget\(current.history, snapshot.value, revision\)/);
+  assert.match(hook, /runtime.manageBankPaymentMode\(intent, displayed.revision\)/);
+  assert.doesNotMatch(detail, /expo-sqlite|cardNumber|pinCode/);
 });
 
 test('saved Bank detail replaces the inline mode card with a shared add action and controlled sheet', () => {
@@ -126,23 +128,27 @@ test('saved Bank detail replaces the inline mode card with a shared add action a
   const content = detail.slice(detail.indexOf('accessibilityLiveRegion="polite"'), detail.indexOf('{model?.days.map'));
   assert.match(content, /onPress=\{onOpenPaymentModes\}[\s\S]*?>Linked Payment Modes<[\s\S]*?<BankPaymentModeAddButton canAdd=\{canAddPaymentMode\} onAdd=\{onAddPaymentMode\}/);
   assert.doesNotMatch(content, /paymentModes\.map|No linked payment modes|<SavedBankPaymentModes/);
-  assert.match(detail, /overlay=\{paymentModes !== null && <BottomSheet[\s\S]*?<BankModeEditor \{\.\.\.modeEditor\} \/>[\s\S]*?<SavedBankPaymentModes rows=\{paymentModes\} \/>/);
+  assert.match(detail, /overlay=\{paymentModes !== null && <BottomSheet[\s\S]*?<BankModeEditor \{\.\.\.modeEditor\} \/>[\s\S]*?<SavedBankPaymentModes rows=\{paymentModes\} actions=\{savedModeActions\} \/>/);
   assert.match(bank, /export function BankPaymentModeAddButton[\s\S]*?label="Add"[\s\S]*?variant="outline" size="xs" width=\{accountFormTokens.paymentMode.addButtonWidth\}/);
   assert.match(bank, /<BankPaymentModeAddButton canAdd=\{canAdd\} onAdd=\{onAdd\}/);
   assert.match(hook, /requestedSheet\?\.accountId === accountId && requestedSheet\?\.retry === retry && requestedSheet\?\.revision === revision/);
-  assert.match(hook, /return \(\) => \{ setRequestedSheet\(null\); Keyboard.dismiss\(\); \}/);
-  assert.match(hook, /canApply: false/);
+  assert.match(hook, /return \(\) => \{ focus.current = false; focusEpoch.current\+\+; updateSheet\(null\); Keyboard.dismiss\(\); \}/);
+  assert.match(hook, /canApply: !isSubmitting && action !== null && !!displayedIntent\(paymentSheet, action\)/);
+  assert.match(detail, /!modeWritesAvailable && <Text style=\{caption\}>Adding payment modes/);
   assert.match(detail, /Adding payment modes to a saved bank account is not available yet/);
 });
 
-test('saved Bank sheet shares the form icon/name identity but has separate disabled Edit and Delete actions', () => {
+test('saved Bank sheet shares the form identity and enables separate Edit/Delete only with verified actions', () => {
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const list = bank.slice(bank.indexOf('export function SavedBankPaymentModes'), bank.indexOf('const styles ='));
   const form = bank.slice(bank.indexOf('export function BankPaymentModes'), bank.indexOf('export function BankModeEditor'));
   assert.match(list, /rows.map\(\(\{ id, name, kind, label \}\)/);
   assert.match(list, /<BankPaymentModeIdentity name=\{name\} kind=\{kind\} label=\{label\} \/>[\s\S]*?<Button iconOnly variant="outline" size="xs" tone="neutral" disabled[\s\S]*?<MaterialSymbol name="edit_line" size=\{accountFormTokens.leading.iconSize\}[\s\S]*?accessibilityLabel=\{'Edit ' \+ name\}[\s\S]*?<Button iconOnly variant="outline" size="xs" tone="destructive" disabled[\s\S]*?<ModeIcon name="remove"[\s\S]*?accessibilityLabel=\{'Delete ' \+ name\}/);
   assert.match(list, /No linked payment modes/);
-  assert.match(list, /Editing and deleting saved payment modes is not available yet/);
+  assert.match(list, /disabled=\{!actions\}/);
+  assert.match(list, /onPress=\{\(\) => actions\?\.onEdit\(id\)\}/);
+  assert.match(list, /onPress=\{\(\) => actions\?\.onDelete\(id\)\}/);
+  assert.match(list, /!actions && <Text[^>]*>Editing and deleting saved payment modes is not available yet/);
   assert.doesNotMatch(list, /more_horiz|PopupMenu|<SelectionRow|>\{label\}<\/Text>/);
   assert.match(form, /<BankPaymentModeIdentity name=\{name\} kind=\{kind\} label=\{label\} \/>[\s\S]*?name="more_horiz"/);
   assert.doesNotMatch(form, /<Button iconOnly/);
@@ -193,6 +199,26 @@ test('linked payment mode disclosure uses plain official arrows at 24dp with 2dp
   assert.match(icons, /arrow_right: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M384-288v-384l192 192-192 192Z'/);
   assert.match(icons, /arrow_drop_down: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: 'M480-384 288-576h384L480-384Z'/);
   assert.match(hook, /onOpenPaymentModes: \(\) => openPaymentSheet\('list'\)/);
-  assert.match(hook, /function closePaymentSheet\(\) \{ Keyboard.dismiss\(\); setRequestedSheet\(null\); \}/);
+  assert.match(hook, /function closePaymentSheet\(\) \{\s*if \(submitting.current\) return;\s*Keyboard.dismiss\(\);\s*updateSheet\(null\);/);
   assert.match(detail, /onDismiss=\{onDismissPaymentSheet\}/);
+});
+
+
+test('saved mode confirmation binds exact sheet, runtime and stable IDs; no draft Apply or direct storage access', () => {
+  const hook = read('src/features/accounts/use-account-detail.ts');
+  const detail = read('src/features/accounts/account-detail-screen.tsx');
+  assert.match(hook, /!submitting.current && sheetRef.current === displayed/);
+  assert.match(hook, /root.getSnapshot\(\) === snapshot/);
+  assert.match(hook, /!__DEV__ \|\| !synthetic \|\| !currentSheet\(displayed\) \|\| !displayed.binding/);
+  assert.match(hook, /now.runtime !== displayed.binding.runtime/);
+  assert.match(hook, /prepareSavedBankModeIntent\(displayed.binding.target, now.runtime.getSnapshot\(\), action\)/);
+  assert.match(hook, /displayed.kind === 'edit' && displayed.modeId/);
+  assert.match(hook, /submitting.current = token;[^]*?tap\(\);[^]*?await runtime.manageBankPaymentMode\(intent, displayed.revision\)/);
+  assert.match(hook, /focusEpoch.current !== epoch/);
+  assert.match(hook, /usePreventRemove\(isSubmitting, \(\) => \{\}\)/);
+  assert.match(detail, /dismissDisabled=\{isSubmitting\}/);
+  assert.match(detail, /accessibilityLabel="Confirm delete payment mode"[^]*?onPress=\{deleteConfirmation.onConfirm\}/);
+  assert.match(detail, /Only the linked payment mode is removed. Financial history is retained/);
+  assert.doesNotMatch(hook, /type: 'apply'|type: 'remove'|expo-sqlite|Date.now\(|randomUUID\(/);
+  assert.equal((detail.match(/<BottomSheet\b/g) ?? []).length, 1);
 });
