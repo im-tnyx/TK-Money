@@ -180,7 +180,7 @@ test('account field icon, inset, height and display roles use the canonical scal
 test('history density is token-owned and keeps settings geometry unchanged', () => {
   assert.equal(transactionHistoryTokens, historyTokens);
   assert.deepEqual(transactionHistoryTokens, {
-    summary: { paddingVertical: 6, labelGap: 2 },
+    summary: { minHeight: 48, paddingVertical: 6, labelGap: 2 },
     header: { minHeight: 40, paddingVertical: 6, paddingHorizontal: 12, gap: 4 },
     row: { minHeight: 48, paddingVertical: 4 },
   });

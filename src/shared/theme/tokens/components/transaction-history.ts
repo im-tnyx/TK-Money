@@ -3,7 +3,7 @@ import { spacing } from '../foundation/geometry';
 
 /** Dense history layout; leave the existing settings row densities unchanged. */
 export const transactionHistoryTokens = {
-  summary: { paddingVertical: size.dp6, labelGap: size.dp2 },
+  summary: { minHeight: size.dp48, paddingVertical: size.dp6, labelGap: size.dp2 },
   header: {
     minHeight: size.dp40,
     paddingVertical: size.dp6,

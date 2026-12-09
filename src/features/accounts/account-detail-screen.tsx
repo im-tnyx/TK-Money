@@ -1,3 +1,4 @@
+import type { PropsWithChildren } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
@@ -57,7 +58,7 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
         </View>
       </Card>
     </View>
-    <View style={{ backgroundColor: colors.canvas }}>
+    <StickySummarySurface backgroundColor={colors.canvas}>
       <View style={[styles.stickySummary, styles.columns]}>
         <View style={styles.summaryColumn}>
           <Text style={[caption, styles.center]}>Deposit</Text>
@@ -74,7 +75,7 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
       </View>
       {summaryDock.docked && <View accessible={false} pointerEvents="none"
         style={[styles.stickyDivider, { backgroundColor: dividerColor }]} />}
-    </View>
+    </StickySummarySurface>
     <View style={[styles.detailInset, styles.historyContent]}>
       <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
       {notice && <Text accessibilityLiveRegion="polite" style={caption}>{notice}</Text>}
@@ -107,6 +108,14 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
   </ScreenScaffold>;
 }
 
+/** ScrollView's sticky wrapper replaces its immediate child's style with flex: 1.
+ * Keep the actual summary surface intrinsically sized inside that wrapper,
+ * rather than forwarding the injected style into the unbounded scroll layout.
+ */
+function StickySummarySurface({ backgroundColor, children }: PropsWithChildren<{ backgroundColor: string }>) {
+  return <View collapsable={false} style={[styles.stickySummarySurface, { backgroundColor }]}>{children}</View>;
+}
+
 const styles = StyleSheet.create({
   paymentHeader: { flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
   paymentHeading: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.disclosureGap },
@@ -115,7 +124,8 @@ const styles = StyleSheet.create({
   balanceValue: { gap: spacing.sm },
   detailInset: { paddingHorizontal: layout.screenHorizontalPadding },
   historyContent: { gap: settingsLayoutTokens.sectionGap },
-  stickySummary: { paddingHorizontal: layout.screenHorizontalPadding + spacing.lg, paddingVertical: transactionHistoryTokens.summary.paddingVertical },
+  stickySummarySurface: { alignSelf: 'stretch', flexShrink: 0, minHeight: transactionHistoryTokens.summary.minHeight, justifyContent: 'center' },
+  stickySummary: { paddingHorizontal: layout.screenHorizontalPadding + spacing.lg, paddingVertical: transactionHistoryTokens.summary.paddingVertical, flexShrink: 0 },
   stickyDivider: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
   summary: { padding: spacing.lg, gap: spacing.sm },
   columns: { flexDirection: 'row', gap: spacing.sm },
