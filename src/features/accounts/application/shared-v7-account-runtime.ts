@@ -95,7 +95,19 @@ export function createSharedV7AccountRuntime(repository: SharedV7AccountReposito
     list: async () => verifySharedV7Rows(await repository.list()), manageCash: repository.manageCash,
   }, { validate: validateSharedV7Form, prepare: value => value.kind === 'credit-card' ? card(value) : basic.prepare(value),
     verify: verifySharedV7Result }, clock, repository.bankLifecycle, repository.inspect);
-  function readable(view: ReturnType<typeof runtime.getSnapshot>) {
+  return withVerifiedAccountReadSurface(runtime, repository);
+}
+
+type ReadSurfaceSnapshot = Readonly<{
+  status: string; busy: boolean; recovery: unknown; bankRecovery?: unknown; editor: unknown;
+  revision: number; rows: readonly SharedV7AccountRow[] | null;
+}>;
+
+/** Shared verified read projection for versioned history-capable runtimes.
+ * Version-specific list and result admission remains in each runtime adapter. */
+export function withVerifiedAccountReadSurface<T extends Readonly<{ getSnapshot(): ReadSurfaceSnapshot }>>(
+    runtime: T, repository: Pick<SharedV7AccountRepository, 'readHistory'>) {
+  function readable(view: ReadSurfaceSnapshot) {
     return view.status === 'ready' && !view.busy && !view.recovery && !view.bankRecovery && !view.editor && view.rows !== null;
   }
   return Object.freeze({ ...runtime,

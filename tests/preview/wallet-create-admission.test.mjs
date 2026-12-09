@@ -11,6 +11,7 @@ test('Wallet reuses existing balance form with separate admission; V7 and native
   const screen=read('src/features/accounts/add-account-screen.tsx');
   const provider=read('src/platform/accounts/accounts-provider.tsx');
   const v7=read('src/features/accounts/application/shared-v7-account-runtime.ts');
+  const v8=read('src/features/accounts/application/shared-v8-account-runtime.ts');
   assert.match(form,/return balanceFormContext\(session, allowedCurrencies, editRevision, interactionReady, \['cash', 'bank'\]\)/);
   assert.match(form,/return balanceFormContext\(session, allowedCurrencies, editRevision, interactionReady, \['wallet'\]\)/);
   assert.match(form,/return validateBalanceForm\(context, \['cash', 'bank'\] as const\)/);
@@ -21,4 +22,7 @@ test('Wallet reuses existing balance form with separate admission; V7 and native
   assert.match(codec,/planAccountOpening\(/);
   assert.match(screen,/<AccountMoneyField label="Opening Amount"/);
   assert.doesNotMatch(route+provider+v7,/walletFormContext|validateWalletForm|createSyntheticWalletIdentityFactory|createSharedV8AccountRuntime/);
+  assert.match(v8,/walletFormContext\(session, currencies, revision, ready\)/);
+  assert.match(v8,/createVersionedAccountRuntime<SharedV8CreateCommand/);
+  assert.match(v8,/withVerifiedAccountReadSurface\(runtime,/);
 });

@@ -2,7 +2,7 @@ import { validateAccountId } from '../../../domain/accounts/account-validation';
 import { parseMoney } from '../../../domain/money/parser';
 import { validateSharedForm, type SharedFormContext, type SharedFormValue } from './shared-account-form';
 import type { SharedAccountRepository, SharedAccountRow, SharedCreateCommand } from './shared-account-repository';
-import type { AccountRuntimeRepository, CreateJournalState, SharedV7CreateCommand } from './shared-v6-account-repository';
+import type { AccountRuntimeRepository, CreateJournalState, SharedV8CreateCommand } from './shared-v6-account-repository';
 import { createSyntheticSharedIdentityFactory } from './synthetic-shared-identity';
 import type { CashListSnapshot } from '../groups/cash/cash-list-controller';
 import type { CashLifecycleCommand } from '../../../domain/accounts/cash/lifecycle-command';
@@ -14,25 +14,25 @@ import type { BankLifecycleBlockedReason, BankLifecycleJournal, BankLifecycleJou
 type BankRecovery = Exclude<BankLifecycleJournalState, { status: 'empty' }> | Readonly<{ status: 'unknown' }>;
 type BankManagement = Readonly<{ status: 'idle' | 'pending' }> | Readonly<{ status: 'settled'; outcome: 'updated' | 'unchanged' | 'replayed' | 'uncertain' | BankLifecycleBlockedReason }>;
 
-type Recovery<C extends SharedV7CreateCommand> = Exclude<CreateJournalState<C>, { status: 'empty' }> | Readonly<{ status: 'unknown' }>;
-type Saved<C extends SharedV7CreateCommand> = Readonly<{ accountId: string; command: C; pending: boolean }>;
+type Recovery<C extends SharedV8CreateCommand> = Exclude<CreateJournalState<C>, { status: 'empty' }> | Readonly<{ status: 'unknown' }>;
+type Saved<C extends SharedV8CreateCommand> = Readonly<{ accountId: string; command: C; pending: boolean }>;
 type EditorStatus = 'idle' | 'invalid' | 'preparing' | 'saving' | 'refreshing' | 'saved' | 'saved-refresh-failed' | 'recovery-required';
 type EditorState = Readonly<{ id: number; attached: boolean; status: EditorStatus; accountId?: string }>;
-type RuntimeSnapshot<C extends SharedV7CreateCommand, R extends SharedAccountRow> = Readonly<{
+type RuntimeSnapshot<C extends SharedV8CreateCommand, R extends SharedAccountRow> = Readonly<{
   status: 'idle' | 'initializing' | 'ready' | 'recovering' | 'error' | 'closed';
   busy: boolean; recovery: Recovery<C> | null; rows: readonly R[] | null;
   revision: number; editor: EditorState | null; management: CashListSnapshot['management'];
   bankRecovery?: BankRecovery | null; bankManagement?: BankManagement;
 }>;
 export type SharedRuntimeSnapshot = RuntimeSnapshot<SharedCreateCommand, SharedAccountRow>;
-type Editor<C extends SharedV7CreateCommand, F> = { id: number; attached: boolean; status: EditorStatus; readContext: () => F; saved?: Saved<C> };
+type Editor<C extends SharedV8CreateCommand, F> = { id: number; attached: boolean; status: EditorStatus; readContext: () => F; saved?: Saved<C> };
 const unknownRecovery = () => Object.freeze({ status: 'unknown' as const });
 const editable = (status: EditorStatus) => status === 'idle' || status === 'invalid';
 
 function requireRuntime(condition: unknown): asserts condition {
   if (!condition) throw new Error('Shared account runtime inconsistent');
 }
-function sameCommand(a: SharedV7CreateCommand, b: SharedV7CreateCommand): boolean {
+function sameCommand(a: SharedV8CreateCommand, b: SharedV8CreateCommand): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 export function verifyResult(rows: readonly SharedAccountRow[], command: SharedCreateCommand, accountId: string): void {
@@ -56,11 +56,11 @@ export function createSharedAccountRuntime(repository: SharedAccountRepository, 
   }, clock, bankJournal);
 }
 
-type Observation<C extends SharedV7CreateCommand> = Readonly<{ create: CreateJournalState<C>; bankLifecycle?: BankLifecycleJournalState }>;
+type Observation<C extends SharedV8CreateCommand> = Readonly<{ create: CreateJournalState<C>; bankLifecycle?: BankLifecycleJournalState }>;
 /** Shared editor/recovery state machine, not a second Save controller.
  * V3/V5 keep their original form, commands and result checks. V6 injects
  * Card-aware validation/identity/result checks and coherent two-lane Inspect. */
-export function createVersionedAccountRuntime<C extends SharedV7CreateCommand, R extends SharedAccountRow,
+export function createVersionedAccountRuntime<C extends SharedV8CreateCommand, R extends SharedAccountRow,
     F, V extends Readonly<{ origin: string }>>(repository: AccountRuntimeRepository<C, R>,
     adapter: Readonly<{ validate(context: F): V | null; prepare(value: V): C; verify(rows: readonly R[], command: C, accountId: string): void }>,
     clock: () => Date, bankJournal?: BankLifecycleJournal,
@@ -191,7 +191,7 @@ export function createVersionedAccountRuntime<C extends SharedV7CreateCommand, R
           if (staged.status === 'replayed') {
             // Fresh synthetic IDs are purpose-scoped. A collision cannot silently
             // substitute some other account; only the exact original ID is accepted.
-            requireRuntime((command.kind === 'bank' || command.kind === 'credit-card') && validateAccountId(staged.accountId) === command.accountId);
+            requireRuntime((command.kind === 'bank' || command.kind === 'credit-card' || command.kind === 'wallet') && validateAccountId(staged.accountId) === command.accountId);
             record.saved = Object.freeze({ accountId: staged.accountId, command, pending: false });
           } else {
             requireRuntime(staged.status !== 'empty' && sameCommand(staged.command, command));
