@@ -5,7 +5,8 @@ import type { BankLifecycleBlockedReason, BankLifecycleJournal, BankLifecycleJou
   BankLifecycleStageResult } from '../../features/accounts/application/bank-lifecycle-journal';
 import type { createSqliteDatabase, ReadSession, WriteSession, SqliteValue } from '../sqlite/database';
 import { executeBankLifecycleInSession } from './bank-lifecycle-repository';
-import { loadVerifiedV5SharedHistory, requireSharedEvidence, type VerifiedSharedHistory } from './shared-storage-evidence';
+import { verifyCreditCardV6Schema } from '../sqlite/account-upgrade';
+import { loadVerifiedV5SharedHistory, loadVerifiedV6SharedHistory, requireSharedEvidence, type VerifiedSharedHistory } from './shared-storage-evidence';
 
 type Database = ReturnType<typeof createSqliteDatabase>;
 type Row = { slot_id: number; journal_version: number; payload_version: number; operation_key: string; account_id: string;
@@ -65,11 +66,25 @@ async function one(session: WriteSession, sql: string, params: readonly SqliteVa
 /** Isolated V5 journal; every admitted change and its committed marker share
  * the same transaction. Prepare persists confirmed intent, not metadata. */
 export function createBankLifecycleJournal(database: Database): BankLifecycleJournal {
+  return createVersionedBankLifecycleJournal(database, loadVerifiedV5SharedHistory);
+}
+
+/** Same immutable V1 lifecycle receipts on the actual exact V6 schema.
+ * The unified dispatcher injects the same exclusive manager as create. */
+export function createV6BankLifecycleJournal(database: Database): BankLifecycleJournal {
+  return createVersionedBankLifecycleJournal(database, async session => {
+    await verifyCreditCardV6Schema(session);
+    return loadVerifiedV6SharedHistory(session);
+  });
+}
+
+function createVersionedBankLifecycleJournal(database: Database,
+    load: (session: ReadSession) => Promise<VerifiedSharedHistory>): BankLifecycleJournal {
   async function clear(input: BankLifecycleCommand, phase: 'prepared' | 'committed'): Promise<void> {
     const captured = captureBankLifecycleSnapshot(input);
     await database.write(async session => {
       await noCreate(session);
-      const slot = await readSlot(session, await loadVerifiedV5SharedHistory(session));
+      const slot = await readSlot(session, await load(session));
       expected(slot, captured);
       requireSharedEvidence(slot.state.status === phase);
       await one(session, 'DELETE FROM pending_bank_lifecycle WHERE slot_id=1 AND phase=? AND operation_key=? AND command_json=?',
@@ -77,7 +92,7 @@ export function createBankLifecycleJournal(database: Database): BankLifecycleJou
     });
   }
   return Object.freeze({
-    inspect: () => database.write(session => inspectBankLifecycleInSession(session)),
+    inspect: () => database.write(async session => inspectBankLifecycleInSession(session, await load(session))),
     async stage(input: BankLifecycleCommand): Promise<BankLifecycleStageResult> {
       const captured = captureBankLifecycleSnapshot(input);
       let admitted = false;
@@ -85,7 +100,7 @@ export function createBankLifecycleJournal(database: Database): BankLifecycleJou
       const command = captured.command;
       return database.write(async session => {
         await noCreate(session);
-        const verified = await loadVerifiedV5SharedHistory(session);
+        const verified = await load(session);
         const slot = await readSlot(session, verified);
         if (slot.state.status !== 'empty') { expected(slot, captured); return slot.state; }
         const receipt = verified.lifecycleReceipts.get(command.operationKey);
@@ -101,16 +116,16 @@ export function createBankLifecycleJournal(database: Database): BankLifecycleJou
       const captured = captureBankLifecycleSnapshot(input);
       return database.write(async session => {
         await noCreate(session);
-        const verified = await loadVerifiedV5SharedHistory(session);
+        const verified = await load(session);
         const slot = await readSlot(session, verified);
         expected(slot, captured);
         if (slot.state.status === 'committed') return slot.state;
         requireSharedEvidence(slot.state.status === 'prepared');
-        const result = await executeBankLifecycleInSession(session, verified, captured, true, loadVerifiedV5SharedHistory);
+        const result = await executeBankLifecycleInSession(session, verified, captured, true, load);
         requireSharedEvidence(result.status === 'committed' && !result.replayed);
         await one(session, "UPDATE pending_bank_lifecycle SET phase='committed',result_operation_key=? WHERE slot_id=1 AND phase='prepared' AND operation_key=? AND command_json=?",
           [captured.command.operationKey, captured.command.operationKey, captured.json]);
-        const checked = await readSlot(session, await loadVerifiedV5SharedHistory(session));
+        const checked = await readSlot(session, await load(session));
         requireSharedEvidence(checked.state.status === 'committed');
         return checked.state;
       });

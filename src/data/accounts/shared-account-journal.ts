@@ -10,7 +10,7 @@ import { writeBankCreateInSession } from './bank-repository';
 import { captureCashCreateSnapshot, verifyCashJournalEvidence } from './cash-journal';
 import { writeCashLifecycleInSession } from './cash-lifecycle';
 import { writeCashCreateInSession } from './cash-repository';
-import { loadVerifiedSharedHistory, loadVerifiedV4SharedHistory, loadVerifiedV5SharedHistory, requireSharedEvidence, type VerifiedSharedHistory } from './shared-storage-evidence';
+import { loadVerifiedSharedHistory, loadVerifiedV4SharedHistory, loadVerifiedV5SharedHistory, planVerifiedV6BasicOpening, requireSharedEvidence, type VerifiedSharedHistory } from './shared-storage-evidence';
 
 import { inspectBankLifecycleInSession } from './bank-lifecycle-journal';
 import type { BankLifecycleJournalState } from '../../features/accounts/application/bank-lifecycle-journal';
@@ -42,9 +42,9 @@ function newAdmission(input: SharedCreateCommand, expected: Snapshot): boolean {
   } catch { return false; }
 }
 
-async function verifyPending(session: ReadSession, snapshot: Snapshot, phase: 'prepared' | 'committed', verified: VerifiedSharedHistory, version: 3 | 4 | 5): Promise<void> {
+async function verifyPending(session: ReadSession, snapshot: Snapshot, phase: 'prepared' | 'committed', verified: VerifiedSharedHistory, version: 3 | 4 | 5 | 6): Promise<void> {
   const { command, plan } = snapshot;
-  if (snapshot.kind === 'cash') await verifyCashJournalEvidence(session, snapshot, phase);
+  if (snapshot.kind === 'cash') await verifyCashJournalEvidence(session, snapshot, phase, version === 6 ? 6 : undefined);
   if (phase === 'prepared') {
     requireSharedEvidence(!verified.receipts.some(row => row.operation_key === command.operationKey ||
       row.operation_key === command.opening?.operationKey || row.result_account_id === command.accountId));
@@ -55,7 +55,8 @@ async function verifyPending(session: ReadSession, snapshot: Snapshot, phase: 'p
       if (snapshot.kind === 'bank') requireSharedEvidence(snapshot.command.paymentModes.every(mode => !verified.modeOwners.has(mode.id)));
     } else if (snapshot.kind === 'bank') requireSharedEvidence(snapshot.command.paymentModes.every(mode => !verified.modeIds.has(mode.id)));
     const { id, name, type, currency } = plan.account;
-    planAccountOpening({ id, name, type, currency }, plan.amount, plan.opening, verified.history.accounts, verified.history.events);
+    if (version === 6) planVerifiedV6BasicOpening(verified, plan);
+    else planAccountOpening({ id, name, type, currency }, plan.amount, plan.opening, verified.history.accounts, verified.history.events);
   } else if (snapshot.kind === 'bank') {
     requireSharedEvidence(verified.bankSnapshots.get(command.accountId)?.json === snapshot.json);
     if (version >= 4) {
@@ -212,3 +213,8 @@ function createVersionedSharedJournal(database: Database, version: 3 | 4 | 5): S
     }),
   });
 }
+
+/** Reuse unchanged Cash/Bank command formats and retained evidence rules in
+ * the isolated V6 dispatcher. V3–V5 public interfaces remain unchanged. */
+export { capture as captureBasicSharedCreateSnapshot, newAdmission as isNewBasicSharedCreateAdmission,
+  verifyPending as verifyBasicSharedPending };

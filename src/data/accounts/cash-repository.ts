@@ -7,6 +7,7 @@ import type { CashRepository, CashCreateResult } from '../../features/accounts/a
 import type { createSqliteDatabase, SqliteValue, WriteSession } from '../sqlite/database';
 import { loadBasicHistory } from './basic-history';
 import { manageCashAccount } from './cash-lifecycle';
+import { loadVerifiedV6SharedHistory, planVerifiedV6BasicOpening } from './shared-storage-evidence';
 
 type OperationRow = { payload_version: number; canonical_payload: string; result_account_id: string };
 
@@ -29,22 +30,29 @@ async function insert(session: WriteSession, sql: string, params: readonly Sqlit
   if ((await session.run(sql, params)).changes !== 1) throw new Error('Unexpected insert result');
 }
 
-type CashCreateAdmission = Readonly<{ kind: 'new-or-replay'; rawName: string; rawOpeningAmount: string }> | Readonly<{ kind: 'verified-journal' }>;
+type CashCreateAdmission = Readonly<{ kind: 'new-or-replay'; rawName: string; rawOpeningAmount: string }> | Readonly<{ kind: 'verified-journal' | 'verified-v6-journal' }>;
 
 /** Trusted data-layer helper: caller owns the serialized write and admission gate.
  * Verified journal commands were admitted at stage; historical pending slots must remain recoverable. */
 export async function writeCashCreateInSession(session: WriteSession, command: CashCreatePlanInput, admission: CashCreateAdmission): Promise<CashCreateResult> {
   const prior = await session.first<OperationRow>('SELECT payload_version,canonical_payload,result_account_id FROM account_create_operations WHERE operation_key=?', [command.operationKey]);
-  if (prior) return replay(session, prior, command);
+  if (prior) {
+    if (admission.kind === 'verified-v6-journal') throw new Error('Cash V6 prepared receipt conflict');
+    return replay(session, prior, command);
+  }
   if (admission.kind === 'new-or-replay') {
     normalizeNewAccountName(admission.rawName);
     const amount = parseNewOpeningAmount('cash', command.amount.currency, admission.rawOpeningAmount);
     if (amount.minorUnits !== command.amount.minorUnits) throw new Error('Opening amount mismatch');
   }
-  const history = await loadBasicHistory(session);
   const { id, name, type, currency } = command.account;
   const planner = admission.kind === 'new-or-replay' ? planNewAccountOpening : planAccountOpening;
-  const plan = planner({ id, name, type, currency }, command.amount, command.opening, history.accounts, history.events);
+  const plan = admission.kind === 'verified-v6-journal'
+    ? planVerifiedV6BasicOpening(await loadVerifiedV6SharedHistory(session), command)
+    : await (async () => {
+      const history = await loadBasicHistory(session);
+      return planner({ id, name, type, currency }, command.amount, command.opening, history.accounts, history.events);
+    })();
   const account = plan.account;
   await insert(session, 'INSERT INTO accounts(id,name,type,currency,status) VALUES (?,?,?,?,?)', [account.id, account.name, account.type, account.currency, account.status]);
   if (plan.opening) {

@@ -1,3 +1,5 @@
+import { planAccountOpening } from '../../domain/ledger/opening';
+import type { CashCreatePlanInput } from '../../domain/accounts/cash/create-command';
 import { validateAccount } from '../../domain/accounts/account';
 import { projectCardOpeningHistory } from '../../domain/ledger/card-opening-history';
 import { validateLedgerEvent } from '../../domain/ledger/ledger-validation';
@@ -192,3 +194,25 @@ export function loadVerifiedV6SharedHistory(session: ReadSession) {
 }
 
 export type VerifiedV6SharedHistory = Awaited<ReturnType<typeof loadVerifiedV6SharedHistory>>;
+
+/** Trusted V6-only basic planner. Partition ONLY a fully verified mixed
+ * snapshot; preserve the old basic planner and then check the entire proposed
+ * mixed history, including cross-lane event/entry IDs and currency totals. */
+export function planVerifiedV6BasicOpening(verified: VerifiedV6SharedHistory,
+    plan: Pick<CashCreatePlanInput, 'account' | 'amount' | 'opening' | 'operationKey'>) {
+  const { account, amount, opening, operationKey } = plan;
+  requireSharedEvidence((account.type === 'cash' || account.type === 'bank') &&
+    !verified.history.accounts.some(item => item.id === account.id) &&
+    !verified.reservedKeys.has(operationKey) &&
+    (opening === null || (opening.operationKey !== operationKey && !verified.reservedKeys.has(opening.operationKey))));
+  const basicAccounts = verified.history.accounts.filter(item => item.type !== 'credit-card');
+  const cardIds = new Set(verified.cardSnapshots.keys());
+  const basicEvents = verified.history.events.filter(event => !event.entries.some(entry => cardIds.has(entry.accountId)));
+  const result = planAccountOpening({ id: account.id, name: account.name, type: account.type, currency: account.currency },
+    amount, opening, basicAccounts, basicEvents);
+  projectCardOpeningHistory([...verified.history.accounts, result.account],
+    result.opening ? [...verified.history.events, result.opening] : verified.history.events,
+    [...verified.cardSnapshots.values()].map(({ plan: card }) =>
+      ({ account: card.account, operationKey: card.operationKey, opening: card.opening })));
+  return result;
+}
