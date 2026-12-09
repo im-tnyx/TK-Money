@@ -35,11 +35,12 @@ async function loadDecodedMixedHistory(session: ReadSession) {
   return Object.freeze({ accounts, events });
 }
 
-async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4 | 5 | 6 | 7 | 8, replayLifecycle = false, includeCards = false) {
+async function loadVerifiedCreationHistory(session: ReadSession, version: 3 | 4 | 5 | 6 | 7 | 8,
+    replayLifecycle = false, includeCards = false, physicalSchemaVersion: number = version) {
   requireSharedEvidence(!includeCards || (version >= 6 && replayLifecycle));
   requireSharedEvidence(version < 7 || includeCards);
   requireSharedEvidence(!replayLifecycle || version >= 4);
-  requireSharedEvidence((await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version === version);
+  requireSharedEvidence((await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version === physicalSchemaVersion);
   requireSharedEvidence((await session.first<{ foreign_keys: number }>('PRAGMA foreign_keys', []))?.foreign_keys === 1);
   requireSharedEvidence(await session.first('PRAGMA foreign_key_check', []) === null);
   const history = includeCards ? await loadDecodedMixedHistory(session) : await loadBasicHistory(session);
@@ -265,3 +266,18 @@ export function loadVerifiedV8SharedHistory(session: ReadSession) {
   return loadVerifiedCreationHistory(session, 8, true, true);
 }
 export type VerifiedV8SharedHistory = Awaited<ReturnType<typeof loadVerifiedV8SharedHistory>>;
+
+/** V8 history contract on a separately verified, compatible physical schema.
+ * Only a trusted versioned owner may supply this exact FULL schema gate in
+ * the same transaction. It must verify the actual version and all objects.
+ * This does not admit new account types, new receipt formats or future
+ * financial histories. Ordinary V3-V8 readers retain their exact versions.
+ * No version spoofing, filtered schema view or automatic migration. */
+export async function loadVerifiedV8SharedHistoryUnderOwnerSchema(session: ReadSession,
+    verifyExactOwnerSchema: (session: ReadSession) => Promise<void>): Promise<VerifiedV8SharedHistory> {
+  await verifyExactOwnerSchema(session);
+  const physicalVersion = (await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version;
+  requireSharedEvidence(typeof physicalVersion === 'number' && Number.isSafeInteger(physicalVersion) && physicalVersion >= 8);
+  return loadVerifiedCreationHistory(session, 8, true, true, physicalVersion);
+}
+

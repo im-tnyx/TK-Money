@@ -11,6 +11,7 @@ import { WALLET_MIGRATIONS } from '../../src/data/sqlite/wallet-migrations';
 import { verifyWalletV8Schema } from '../../src/data/sqlite/account-upgrade';
 import { PAYMENT_REMINDER_SCHEMA_SQL } from '../../src/data/sqlite/payment-reminder-schema';
 import { createV8HistoryReminderTargetVerifier } from '../../src/data/reminders/shared-account-reminder-target';
+import { loadVerifiedV8SharedHistory } from '../../src/data/accounts/shared-storage-evidence';
 import { createPaymentReminderRepository } from '../../src/data/reminders/payment-reminder-repository';
 import { DEFAULT_REMINDER_RULES } from '../../src/domain/reminders/payment-reminder';
 import { createPaymentReminderService } from '../../src/features/accounts/application/payment-reminder-service';
@@ -440,6 +441,9 @@ test('Reminder repository and service persist on one exact-schema extended mixed
   };
   try{
     await database.initialize();
+    // The ordinary V8 history entry point must still reject the extended
+    // physical version, even though its financial history is compatible.
+    await assert.rejects(database.write(loadVerifiedV8SharedHistory));
     let current=compose();
     for(const id of ['cash','bank','wallet','missing'])assert.deepEqual(await current.service.load(id),{status:'unavailable',accountId:id});
     const wrongDue=await current.service.save(reminderCommand('second-card'));
