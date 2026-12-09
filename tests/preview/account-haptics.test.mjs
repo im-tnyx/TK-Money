@@ -72,7 +72,11 @@ test('Manage Accounts and custom group explicit dismiss and retry respect curren
   assert.match(groups, /onPressDismiss: \(\) => \{\s*if \(editorRef.current\?\.key !== editor.key \|\| customController.getSnapshot\(\).isSaving\) return;\s*tap\(\);\s*dismissEditor\(\);/);
   assert.match(groups, /if \(!customController.getSnapshot\(\).hasReadError\) return;\s*tap\(\);\s*void customController.hydrate\(\);/);
   for (const source of [view, sheet]) assert.match(source, /onDismiss=\{sheet\?\.onDismiss\} onPressDismiss=\{sheet\?\.onPressDismiss\}/);
-  assert.match(view, /onPress=\{\(\) => \{ tap\(\); setExpanded\(value => !value\); \}\}/);
+  const toggle = manage.slice(manage.indexOf('function toggleArchived()'), manage.indexOf('const bankRows ='));
+  assert.match(toggle, /if \(!focused\(\) \|\| !hasArchived\) return;\s*tap\(\);\s*setArchivedExpanded\(value => !value\);/);
+  assert.equal((toggle.match(/\btap\(\)/g) ?? []).length, 1);
+  assert.match(view, /onPress=\{onToggle\}/);
+  assert.match(view, /onToggle=\{onToggleArchived\}/);
 });
 
 test('shared components do not add duplicate feedback; provider gates every tap on the stored preference', () => {

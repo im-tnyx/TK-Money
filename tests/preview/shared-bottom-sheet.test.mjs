@@ -46,7 +46,7 @@ test('each existing feature retains one controlled shared sheet and its content-
     assert.doesNotMatch(view, /<Modal\b|<ScrollView\b|<KeyboardAvoidingView\b|useSafeAreaInsets|resolveSheetHorizontalPadding/);
   }
   assert.match(account, /<BottomSheet visible=\{sheetVisible\}/);
-  assert.match(account, /onDismiss=\{onDismissSheet\} reduceMotion=\{reduceMotion\} keyboardAvoiding/);
+  assert.match(account, /onDismiss=\{onDismissSheet\} onPressDismiss=\{onPressDismissSheet\} reduceMotion=\{reduceMotion\} keyboardAvoiding/);
   assert.match(account, /headerGap="compact" actionPresentation="center"/);
   assert.match(account, /modeEditor \? <BankModeEditor \{\.\.\.modeEditor\} \/> : dayPicker \? <CardDayChoices \{\.\.\.dayPicker\} \/> : calendarPicker \? <CalendarDateChoices \{\.\.\.calendarPicker\} \/>/);
   assert.match(custom, /visible=\{sheet !== null\} contentMounted=\{sheet !== null\}/);
@@ -125,7 +125,7 @@ test('keyboard-aware sheets use animated residual overlap on Android and preserv
   assert.match(shell, /keyboardHost: \{ flex: 1, justifyContent: 'flex-end' \}/);
   assert.doesNotMatch(shell, /<KeyboardAvoidingView[^>]*behavior=\{Platform/);
   assert.doesNotMatch(shell, /paddingBottom: keyboardOverlap|marginBottom: keyboardOverlap|translateY: -keyboardOverlap/);
-  assert.match(account, /onDismiss=\{onDismissSheet\} reduceMotion=\{reduceMotion\} keyboardAvoiding/);
+  assert.match(account, /onDismiss=\{onDismissSheet\} onPressDismiss=\{onPressDismissSheet\} reduceMotion=\{reduceMotion\} keyboardAvoiding/);
   assert.match(account, /footer=\{modeEditor \? <BankModeFooter/);
   assert.match(payment, /<InputField accessibilityLabel="Payment Mode Name"/);
   assert.match(custom, /keyboardAvoiding headerGap="compact"/);

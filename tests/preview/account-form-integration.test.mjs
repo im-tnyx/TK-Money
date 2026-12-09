@@ -336,7 +336,11 @@ test('four text-only payment pills use fitted labels with roomier editor spacing
   assert.match(bank, /accessibilityLabel=\{label \+ ', maximum ' \+ limit\}/);
   assert.match(bank, /numberOfLines=\{1\} adjustsFontSizeToFit minimumFontScale=\{accountFormTokens\.paymentMode\.choiceLabelMinimumFontScale\}/);
   assert.match(bank, /editor: \{ gap: accountFormTokens\.paymentMode\.editorGap/);
-  assert.match(tokens, /paymentMode: \{ editorGap: spacing\.lg, choiceGap: size\.dp4, choiceVisualHeight: size\.dp32/);
+  const paymentMode = tokens.slice(tokens.indexOf('  paymentMode: {'), tokens.indexOf('  date: {'));
+  assert.ok(paymentMode.length > 0);
+  assert.match(paymentMode, /\beditorGap:\s*spacing\.lg\b/);
+  assert.match(paymentMode, /\bchoiceGap:\s*size\.dp4\b/);
+  assert.match(paymentMode, /\bchoiceVisualHeight:\s*size\.dp32\b/);
   assert.doesNotMatch(bank, /ScrollView|flexWrap:/);
 });
 

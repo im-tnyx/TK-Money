@@ -1,7 +1,5 @@
-import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { accountNameInput } from './account-form-presentation';
-import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
@@ -51,20 +49,18 @@ function CashManagementSheet({ sheet }: { sheet: Model['sheet'] }) {
 }
 
 /** Disclosure is presentation-only; the verified archived rows remain read-only. */
-function ArchivedAccountsCard({ rows, dividerColor }: { rows: Model['archived']; dividerColor: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const { tap } = useHapticFeedback();
+function ArchivedAccountsCard({ rows, dividerColor, expanded, onToggle }: { rows: Model['archived']; dividerColor: string; expanded: boolean; onToggle: () => void }) {
   return <View style={styles.archivedSection}><Card border="outline">
     <SelectionRow label="Archived Accounts" density="account-list" dropdown expanded={expanded} showChevron={false}
       trailing={<DisclosureIndicator expanded={expanded} presentation="form" />}
-      onPress={() => { tap(); setExpanded(value => !value); }} />
+      onPress={onToggle} />
     {expanded && rows.map(row => <View key={row.id} style={[styles.divider, { borderTopColor: dividerColor }]}>
       <SelectionRow label={row.name} subtitle="Archived" value={row.amount} density="account-list" separator={false} showChevron={false} />
     </View>)}
   </Card></View>;
 }
 
-export function ManageAccountsScreen({ onBack, onAdd, active, archived, bankRows, showRows, message, notice, sheet, addDisabled, onRefresh }: Model) {
+export function ManageAccountsScreen({ onBack, onAdd, active, archived, archivedExpanded, onToggleArchived, bankRows, showRows, message, notice, sheet, addDisabled, onRefresh }: Model) {
   const { colors, fontStyle, resolvedSurfaceStyle } = useAppTheme();
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }];
@@ -100,7 +96,7 @@ export function ManageAccountsScreen({ onBack, onAdd, active, archived, bankRows
           </View>)}
         </Card>
       </View>}
-      {archived.length > 0 && <ArchivedAccountsCard rows={archived} dividerColor={dividerColor} />}
+      {archived.length > 0 && <ArchivedAccountsCard rows={archived} dividerColor={dividerColor} expanded={archivedExpanded} onToggle={onToggleArchived} />}
     </>}
     {onRefresh && <Button label="Retry account refresh" variant="outline" onPress={onRefresh} />}
   </SettingsScaffold>;

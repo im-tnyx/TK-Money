@@ -88,7 +88,7 @@ test('Account and Manage Accounts group headings use one screen gutter and the s
   for (const [id, label] of [['cash', 'Cash'], ['bank', 'Bank Account']]) {
     assert.ok(manage.includes('<AccountGroupIcon group="' + id + '" tone="secondary" />\n          <Text accessibilityRole="header" style={heading}>' + label + '</Text>'));
   }
-  assert.match(manage, /archived.length > 0 && <ArchivedAccountsCard rows=\{archived\} dividerColor=\{dividerColor\} \/>/);
+  assert.match(manage, /archived.length > 0 && <ArchivedAccountsCard rows=\{archived\} dividerColor=\{dividerColor\} expanded=\{archivedExpanded\} onToggle=\{onToggleArchived\} \/>/);
   assert.match(rows, /row: \{[^}]*paddingHorizontal: layout.cardHorizontalPadding/);
   assert.equal((manage.match(/<AccountGroupIcon\b/g) ?? []).length, 2);
   assert.match(manage, /<MaterialTabIcon name="more_horiz" weight=\{200\}/);
@@ -96,6 +96,7 @@ test('Account and Manage Accounts group headings use one screen gutter and the s
 
 test('Archived Accounts is a collapsed-by-default single card disclosure with read-only rows', () => {
   const screen = read('src/features/accounts/manage-accounts-screen.tsx');
+  const hook = read('src/features/accounts/use-manage-accounts.ts');
   const row = read('src/shared/ui/selection-row.tsx');
   const disclosure = read('src/shared/ui/disclosure-indicator.tsx');
   const formChevron = read('src/features/accounts/account-disclosure-chevron.tsx');
@@ -105,9 +106,15 @@ test('Archived Accounts is a collapsed-by-default single card disclosure with re
   const settings = read('src/shared/theme/tokens/components/settings.ts');
   const geometry = read('src/shared/theme/tokens/foundation/geometry.ts');
   const card = screen.slice(screen.indexOf('function ArchivedAccountsCard('), screen.indexOf('export function ManageAccountsScreen('));
-  assert.match(card, /const \[expanded, setExpanded\] = useState\(false\)/);
-  assert.match(card, /const \{ tap \} = useHapticFeedback\(\)/);
-  assert.equal((card.match(/\btap\(\)/g) ?? []).length, 1);
+  const toggle = hook.slice(hook.indexOf('function toggleArchived()'), hook.indexOf('const bankRows ='));
+  assert.match(hook, /const \[archivedExpanded, setArchivedExpanded\] = useState\(false\)/);
+  assert.match(hook, /const hasArchived = archived.length > 0;/);
+  assert.match(hook, /useEffect\(\(\) => \{\s*if \(!hasArchived\) setArchivedExpanded\(false\);\s*\}, \[hasArchived\]\)/);
+  assert.match(hook, /archivedExpanded: hasArchived && archivedExpanded, onToggleArchived: toggleArchived/);
+  assert.match(hook, /const \{ tap \} = useHapticFeedback\(\)/);
+  assert.match(toggle, /if \(!focused\(\) \|\| !hasArchived\) return;\s*tap\(\);\s*setArchivedExpanded\(value => !value\);/);
+  assert.equal((toggle.match(/\btap\(\)/g) ?? []).length, 1);
+  assert.doesNotMatch(card, /useState|useEffect|useHapticFeedback|\btap\(\)/);
   assert.match(haptic, /if \(state.isReady && !state.hasReadError && state.enabled\) playTap\(\)/);
   assert.match(card, /return <View style=\{styles.archivedSection\}><Card border="outline">/);
   assert.match(screen, /archivedSection: \{ marginTop: spacing.lg - settingsLayoutTokens.sectionGap \}/);
@@ -115,11 +122,11 @@ test('Archived Accounts is a collapsed-by-default single card disclosure with re
   assert.match(settings, /sectionGap: size.dp10/);
   assert.match(geometry, /lg: size.dp16/);
   assert.equal((card.match(/<Card border="outline">/g) ?? []).length, 1);
-  assert.match(card, /<Card border="outline">\s*<SelectionRow label="Archived Accounts" density="account-list" dropdown expanded=\{expanded\} showChevron=\{false\}\s*trailing=\{<DisclosureIndicator expanded=\{expanded\} presentation="form" \/>\}\s*onPress=\{\(\) => \{ tap\(\); setExpanded\(value => !value\); \}\} \/>/);
+  assert.match(card, /<Card border="outline">\s*<SelectionRow label="Archived Accounts" density="account-list" dropdown expanded=\{expanded\} showChevron=\{false\}\s*trailing=\{<DisclosureIndicator expanded=\{expanded\} presentation="form" \/>\}\s*onPress=\{onToggle\} \/>/);
   assert.match(card, /\{expanded && rows.map\(row => <View key=\{row.id\} style=\{\[styles.divider, \{ borderTopColor: dividerColor \}\]\}>\s*<SelectionRow label=\{row.name\} subtitle="Archived" value=\{row.amount\} density="account-list" separator=\{false\} showChevron=\{false\} \/>\s*<\/View>\)\}\s*<\/Card>/);
   assert.equal((card.match(/onPress=/g) ?? []).length, 1);
   assert.doesNotMatch(card, /onRestore|onDelete|accessibilityRole="header"/);
-  assert.match(screen, /\{archived.length > 0 && <ArchivedAccountsCard rows=\{archived\} dividerColor=\{dividerColor\} \/>\}/);
+  assert.match(screen, /\{archived.length > 0 && <ArchivedAccountsCard rows=\{archived\} dividerColor=\{dividerColor\} expanded=\{archivedExpanded\} onToggle=\{onToggleArchived\} \/>\}/);
   assert.doesNotMatch(screen, />Archived Accounts<\/Text>/);
   assert.match(row, /onPress && showChevron && <DisclosureIndicator expanded=\{dropdown && expanded === true\} compact \/>/);
   assert.match(formChevron, /<DisclosureIndicator expanded=\{expanded\} presentation="form" \/>/);

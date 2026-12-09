@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useFocusEffect, useNavigation, usePreventRemove } from 'expo-router';
 import { Keyboard } from 'react-native';
 import { ACCOUNT_NAME_MAX_LENGTH, isAccountNameDraft } from '../../domain/accounts/account-validation';
@@ -46,6 +46,7 @@ export function useManageAccounts() {
   const submitting = useRef<object | null>(null);
   const [isSubmitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [archivedExpanded, setArchivedExpanded] = useState(false);
 
   const updateEditor = useCallback((next: Editor | null) => {
     editorRef.current = next;
@@ -133,6 +134,16 @@ export function useManageAccounts() {
     onPress: () => { if (runtime && current) openActions({ row, revision: current.revision }, runtime); },
   }));
   const archived = (model?.archived ?? []).map(row => ({ id: row.account.id, name: row.account.name, amount: amount(row) }));
+  const hasArchived = archived.length > 0;
+  // Match the former card lifetime: losing its verified rows resets the disclosure silently.
+  useEffect(() => {
+    if (!hasArchived) setArchivedExpanded(false);
+  }, [hasArchived]);
+  function toggleArchived() {
+    if (!focused() || !hasArchived) return;
+    tap();
+    setArchivedExpanded(value => !value);
+  }
   const bankRows = snapshot?.status === 'shared' && snapshot.value.status === 'ready' && !pendingRecovery
     ? (snapshot.value.rows ?? []).filter(row => row.account.type === 'bank' && row.account.status === 'active').map(row => ({
       id: row.account.id, name: row.account.name, amount: formatAccountAmount(row.balance, preferences),
@@ -167,7 +178,7 @@ export function useManageAccounts() {
     message = 'Synthetic test storage only. Do not enter real financial data. ' + detail;
   }
   const addDisabled = editor !== null || isSubmitting || (enabled && (!runtime || pendingRecovery || !!retainedEditor || !!current?.busy));
-  return { active, archived, bankRows, showRows: !!model, message, notice, sheet, addDisabled,
+  return { active, archived, archivedExpanded: hasArchived && archivedExpanded, onToggleArchived: toggleArchived, bankRows, showRows: !!model, message, notice, sheet, addDisabled,
     // Healthy lists already refresh after committed changes. Only a read failure needs a retry.
     onRefresh: runtime && current?.read.status === 'error' && !pendingRecovery && !current.busy && !retainedEditor && !editor && !isSubmitting ? () => {
       const live = runtime.list.getSnapshot();
