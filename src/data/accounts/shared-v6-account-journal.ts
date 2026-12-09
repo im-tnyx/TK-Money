@@ -205,10 +205,10 @@ function createMixedAccountJournal<S extends Snapshot>(database: Database, versi
       let accountId: string;
       if (expected.kind === 'credit-card') {
         accountId = (expected.payloadVersion === 4
-          ? await commitPreparedOutstandingCardInSession(session, expected.json, version >= 7 ? version : 7)
+          ? await commitPreparedOutstandingCardInSession(session, expected.json, version === 9 ? 9 : version === 8 ? 8 : 7)
           : await commitPreparedCreditCardInSession(session, expected.json)).accountId;
       } else if (expected.kind === 'wallet') {
-        requireSharedEvidence(version >= 8);
+        requireSharedEvidence(version === 8 || version === 9);
         accountId = (await commitPreparedWalletInSession(session, expected.json, version)).accountId;
       } else if (expected.kind === 'loan') {
         requireSharedEvidence(version === 9);
