@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useAppTheme } from '../../shared/theme/theme-provider';
@@ -71,7 +71,7 @@ export function CreditCardDetailSection({ card, reduceMotion }: { card: CreditCa
     <View style={styles.row}>
       <View style={styles.flex}>
         <Text style={caption}>Amount Due</Text>
-        <Text accessibilityLabel="Amount due: statement not available" style={amount}>\u2014</Text>
+        <Text accessibilityLabel="Amount due: statement not available" style={amount}>{'\u2014'}</Text>
       </View>
       <Button label="Pay" size="sm" disabled accessibilityHint="Requires verified billing and repayment support" onPress={() => {}} />
       <Button iconOnly variant="outline" tone="neutral" size="sm" accessibilityLabel="Manage Reminders"
@@ -107,15 +107,20 @@ function formatDays(days: number) { return days === 0 ? 'On the Due Date' : days
 /** Local editor preview only. Never claim that a reminder is persisted or scheduled. */
 function ReminderDraft({ dueDay }: { dueDay: number | null }) {
   const { colors, fontStyle } = useAppTheme();
-  const [rows, setRows] = useState<Reminder[]>([]);
-  const [nextId, setNextId] = useState(1);
+  const [rows, setRows] = useState<Reminder[]>(() => dueDay === null ? [] : [
+    { id: 1, days: 7, minutes: 540 }, { id: 2, days: 0, minutes: 540 },
+  ]);
+  const nextId = useRef(3);
   const [editing, setEditing] = useState<{ id: number; field: 'days' | 'minutes' } | null>(null);
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
   const body = [typographyTokens.secondary, fontStyle('400'), { color: colors.textPrimary }];
   function add() {
-    const candidate = dayChoices.flatMap(days => timeChoices.map(minutes => ({ days, minutes }))).find(x => !rows.some(r => r.days === x.days && r.minutes === x.minutes));
-    if (!candidate || dueDay === null) return;
-    setRows(old => [...old, { id: nextId, ...candidate }]); setNextId(id => id + 1);
+    if (dueDay === null) return;
+    const id = nextId.current++;
+    setRows(old => {
+      const candidate = dayChoices.flatMap(days => timeChoices.map(minutes => ({ days, minutes }))).find(x => !old.some(r => r.days === x.days && r.minutes === x.minutes));
+      return candidate ? [...old, { id, ...candidate }] : old;
+    });
   }
   function choose(value: number) {
     if (!editing) return;
@@ -123,7 +128,8 @@ function ReminderDraft({ dueDay }: { dueDay: number | null }) {
     if (!item) return;
     const changed = { ...item, [editing.field]: value };
     if (rows.some(row => row.id !== item.id && row.days === changed.days && row.minutes === changed.minutes)) return;
-    setRows(old => old.map(row => row.id === changed.id ? changed : row)); setEditing(null);
+    setRows(old => old.some(row => row.id !== changed.id && row.days === changed.days && row.minutes === changed.minutes)
+      ? old : old.map(row => row.id === changed.id ? changed : row)); setEditing(null);
   }
   return <>
     <Card border="outline">
@@ -156,7 +162,7 @@ function ReminderDraft({ dueDay }: { dueDay: number | null }) {
       {(editing.field === 'days' ? dayChoices : timeChoices).map(value => <Button key={value} size="xs" variant="outline"
         label={editing.field === 'days' ? formatDays(value) : formatTime(value)} onPress={() => choose(value)} />)}
     </View>}
-    <Text style={caption}>Reminder editor preview. Saving and notification delivery are not enabled.</Text>
+    <Text style={caption}>Reminder editor preview. Suggested reminders are not saved or scheduled.</Text>
     <View style={styles.end}><Button label="Save" size="md" disabled onPress={() => {}} /></View>
   </>;
 }
