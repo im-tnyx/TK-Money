@@ -30,13 +30,13 @@ export function CreditCardFields({ name, outstandingAmount, creditLimit, availab
         <Text accessibilityRole="header" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>Calculated values</Text>
         <View style={styles.calculatedRow}>
           <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }]}>Available Limit</Text>
-          <Text accessibilityLabel={'Calculated Available Limit: ' + (availableLimitDisplay ?? 'Unavailable')}
-            style={[styles.calculatedValue, typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }]}>{availableLimitDisplay ?? 'Unavailable'}</Text>
+          <Text accessibilityLabel={'Calculated Available Limit: ' + (availableLimitDisplay ?? 'Not calculated')}
+            style={[styles.calculatedValue, typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }]}>{availableLimitDisplay ?? '\u2014'}</Text>
         </View>
         <View style={styles.calculatedRow}>
           <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }]}>Credit Utilization</Text>
-          <Text accessibilityLabel={'Calculated Credit Utilization: ' + (creditUtilizationDisplay ?? 'Unavailable')}
-            style={[styles.calculatedValue, typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }]}>{creditUtilizationDisplay ?? 'Unavailable'}</Text>
+          <Text accessibilityLabel={'Calculated Credit Utilization: ' + (creditUtilizationDisplay ?? 'Not calculated')}
+            style={[styles.calculatedValue, typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }]}>{creditUtilizationDisplay ?? '\u2014'}</Text>
         </View>
         {creditUtilizationBasisPoints !== null && <View accessible={false} pointerEvents="none"
           style={[styles.utilizationTrack, { backgroundColor: colors.surfaceBorder }]}>

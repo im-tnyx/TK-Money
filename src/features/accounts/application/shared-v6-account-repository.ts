@@ -1,4 +1,6 @@
 import type { CreditCardCreateCommand, CreditCardMetadata } from '../../../domain/accounts/credit-card/create-command';
+import type { CreditCardOutstandingCreateCommand, CreditCardOutstandingMetadata } from '../../../domain/accounts/credit-card/outstanding-create-codec';
+import type { projectCreditCardLimitUsage } from '../../../domain/accounts/credit-card/limit-usage';
 import type { Money } from '../../../domain/money/money';
 import type { CashLifecycleCommand } from '../../../domain/accounts/cash/lifecycle-command';
 import type { CashLifecycleResult } from './cash-repository';
@@ -6,10 +8,11 @@ import type { SharedAccountRow, SharedCreateCommand } from './shared-account-rep
 import type { BankLifecycleJournal, BankLifecycleJournalState } from './bank-lifecycle-journal';
 
 export type SharedV6CreateCommand = SharedCreateCommand | CreditCardCreateCommand;
-export type CreateJournalState<C extends SharedV6CreateCommand> = Readonly<{ status: 'empty' }> |
+export type SharedV7CreateCommand = SharedV6CreateCommand | CreditCardOutstandingCreateCommand;
+export type CreateJournalState<C extends SharedV7CreateCommand> = Readonly<{ status: 'empty' }> |
   Readonly<{ status: 'prepared'; command: C }> |
   Readonly<{ status: 'committed'; command: C; accountId: string }>;
-export type CreateStageResult<C extends SharedV6CreateCommand> = CreateJournalState<C> |
+export type CreateStageResult<C extends SharedV7CreateCommand> = CreateJournalState<C> |
   Readonly<{ status: 'replayed'; accountId: string }>;
 export type SharedV6JournalState = CreateJournalState<SharedV6CreateCommand>;
 export type SharedV6StageResult = CreateStageResult<SharedV6CreateCommand>;
@@ -21,7 +24,7 @@ export type SharedV6AccountRow = SharedAccountRow & Readonly<{
 /** Shared application boundary. No native connection or SQLite session.
  * The V6 port can atomically inspect both lanes; legacy ports keep their
  * exact existing public contracts and receipt semantics. */
-export type AccountRuntimeRepository<C extends SharedV6CreateCommand, R extends SharedAccountRow> = Readonly<{
+export type AccountRuntimeRepository<C extends SharedV7CreateCommand, R extends SharedAccountRow> = Readonly<{
   inspect(): Promise<CreateJournalState<C>>;
   stage(command: C): Promise<CreateStageResult<C>>;
   commit(command: C): Promise<CreateJournalState<C>>;
@@ -30,9 +33,19 @@ export type AccountRuntimeRepository<C extends SharedV6CreateCommand, R extends 
   list(): Promise<readonly R[]>;
   manageCash(command: CashLifecycleCommand): Promise<CashLifecycleResult>;
 }>;
-export type SharedV6AccountRepository = Omit<AccountRuntimeRepository<SharedV6CreateCommand, SharedV6AccountRow>, 'inspect'> &
-  Readonly<{
-    inspect(): Promise<Readonly<{ create: SharedV6JournalState; bankLifecycle: BankLifecycleJournalState }>>;
-    resume(command: SharedV6CreateCommand): Promise<SharedV6JournalState>;
+export type VersionedAccountJournal<C extends SharedV7CreateCommand, R extends SharedAccountRow> =
+  Omit<AccountRuntimeRepository<C, R>, 'inspect'> & Readonly<{
+    inspect(): Promise<Readonly<{ create: CreateJournalState<C>; bankLifecycle: BankLifecycleJournalState }>>;
+    resume(command: C): Promise<CreateJournalState<C>>;
     bankLifecycle: BankLifecycleJournal;
   }>;
+export type SharedV6AccountRepository = VersionedAccountJournal<SharedV6CreateCommand, SharedV6AccountRow>;
+export type SharedV7JournalState = CreateJournalState<SharedV7CreateCommand>;
+export type SharedV7StageResult = CreateStageResult<SharedV7CreateCommand>;
+/** Distinct retained manual and new calculated metadata lanes. The v4 row
+ * never claims a manual available-limit observation. */
+export type SharedV7AccountRow = SharedV6AccountRow & Readonly<{
+  outstandingCardMetadata?: CreditCardOutstandingMetadata;
+  cardLimitUsage?: ReturnType<typeof projectCreditCardLimitUsage>;
+}>;
+export type SharedV7AccountRepository = VersionedAccountJournal<SharedV7CreateCommand, SharedV7AccountRow>;

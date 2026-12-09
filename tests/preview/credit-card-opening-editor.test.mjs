@@ -11,8 +11,9 @@ test('Owner-approved Card form preserves existing inputs and adds only two calcu
   assert.match(fields, /<AccountMoneyField label="Total Credit Limit"[^]*?currencyChoices=\{currencyChoices\}/);
   assert.match(fields, /Calculated Available Limit: /);
   assert.match(fields, /Calculated Credit Utilization: /);
-  assert.match(fields, /availableLimitDisplay \?\? 'Unavailable'/);
-  assert.match(fields, /creditUtilizationDisplay \?\? 'Unavailable'/);
+  assert.match(fields, /availableLimitDisplay \?\? '\\u2014'/);
+  assert.match(fields, /creditUtilizationDisplay \?\? '\\u2014'/);
+  assert.doesNotMatch(fields, /Unavailable/);
   assert.match(controller, /creditCardDraftMetrics\(cardDraft, !!current.moneyInputErrors\['credit-card'\]\?\.length\)/);
   assert.match(controller, /formatExactAccountAmount\(cardMetrics.availableLimit/);
   assert.doesNotMatch(fields, /Opening Debt|Confirm Opening Details|openingConfirmation|<Button\b|<BottomSheet\b|expo-sqlite|Payment From|Auto Pay|label="From"|<Toggle\b/);
@@ -37,7 +38,7 @@ test('Outstanding-first UI never routes calculated availability into the histori
   const fixture = read('tests/data/retained-v3-card-opening-editor-fixture.ts');
   assert.match(form, /context: retainedV3CreditCardFormContext\(session, currencies, editRevision, false, null\)/);
   assert.match(fixture, /Historical v3 confirmation regression harness/);
-  assert.doesNotMatch(provider + controller, /createIsolatedSharedV6AccountOwner|createSharedV6AccountRuntime|retainedV3CreditCardFormContext|retained-v3-card-/);
+  assert.doesNotMatch(provider + controller, /createIsolatedSharedV6AccountOwner|createSharedV6AccountRuntime|createIsolatedSharedV7AccountOwner|createSharedV7AccountJournal|retainedV3CreditCardFormContext|retained-v3-card-/);
   assert.match(controller, /disabled: !saveEditor.canSave \|\| exitRequested/);
 });
 
@@ -51,5 +52,5 @@ test('Outstanding-first v4 form prepares a new canonical candidate but does not 
   assert.match(form, /captureNewOutstandingCreditCardCreate\(/);
   assert.match(form, /opening: value\.debtMinorUnits === 0 \? null/);
   assert.match(current, /retainedV3CreditCardFormContext\(session, currencies, editRevision, false, null\)/);
-  assert.doesNotMatch(route + provider, /outstanding-card-form|createSyntheticOutstandingCardIdentityFactory|createSharedV6AccountRuntime|createIsolatedSharedV6AccountOwner/);
+  assert.doesNotMatch(route + provider, /outstanding-card-form|createSyntheticOutstandingCardIdentityFactory|createSharedV6AccountRuntime|createIsolatedSharedV6AccountOwner|createIsolatedSharedV7AccountOwner|createSharedV7AccountJournal/);
 });

@@ -7,7 +7,7 @@ import { postingPrecision } from '../../domain/money/currency';
 import type { createSqliteDatabase, ReadSession } from '../sqlite/database';
 import { loadBasicHistory } from './basic-history';
 import { verifyCashHistory } from './cash-storage-evidence';
-import { loadVerifiedV6SharedHistory } from './shared-storage-evidence';
+import { loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory } from './shared-storage-evidence';
 import { writeCashCreateInSession } from './cash-repository';
 import { prepareCashLifecycle, type CashLifecycleCommand } from '../../domain/accounts/cash/lifecycle-command';
 import type { CashLifecycleResult } from '../../features/accounts/application/cash-repository';
@@ -43,10 +43,11 @@ async function requireSchema(session: ReadSession, version: 2 | 3): Promise<void
 }
 
 /** Check all supplied history and operation/identity evidence, never just the journal phase. */
-async function verifyEvidence(session: ReadSession, snapshot: Snapshot, phase: 'prepared' | 'committed', version?: 6): Promise<void> {
+async function verifyEvidence(session: ReadSession, snapshot: Snapshot, phase: 'prepared' | 'committed', version?: 6 | 7): Promise<void> {
   const { plan, command } = snapshot;
-  const history = version === 6 ? (await loadVerifiedV6SharedHistory(session)).history : await loadBasicHistory(session);
-  if (version !== 6) projectLedgerBalances(history.accounts, history.events);
+  const history = version === 7 ? (await loadVerifiedV7SharedHistory(session)).history :
+    version === 6 ? (await loadVerifiedV6SharedHistory(session)).history : await loadBasicHistory(session);
+  if (version === undefined) projectLedgerBalances(history.accounts, history.events);
   const receipts = await session.all<{ operation_key: string; payload_version: number; canonical_payload: string; result_account_id: string }>(
     'SELECT operation_key,payload_version,canonical_payload,result_account_id FROM account_create_operations WHERE operation_key=? OR result_account_id=? OR operation_key=?',
     [command.operationKey, command.accountId, command.opening?.operationKey ?? command.operationKey]);

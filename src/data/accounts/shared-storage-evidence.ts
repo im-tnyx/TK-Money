@@ -212,10 +212,10 @@ export function loadVerifiedV6SharedHistory(session: ReadSession) {
 
 export type VerifiedV6SharedHistory = Awaited<ReturnType<typeof loadVerifiedV6SharedHistory>>;
 
-/** Trusted V6-only basic planner. Partition ONLY a fully verified mixed
+/** Trusted mixed basic planner. Partition ONLY a fully verified mixed
  * snapshot; preserve the old basic planner and then check the entire proposed
  * mixed history, including cross-lane event/entry IDs and currency totals. */
-export function planVerifiedV6BasicOpening(verified: VerifiedV6SharedHistory,
+export function planVerifiedV6BasicOpening(verified: MixedVerifiedHistory,
     plan: Pick<CashCreatePlanInput, 'account' | 'amount' | 'opening' | 'operationKey'>) {
   const { account, amount, opening, operationKey } = plan;
   requireSharedEvidence((account.type === 'cash' || account.type === 'bank') &&
@@ -223,13 +223,13 @@ export function planVerifiedV6BasicOpening(verified: VerifiedV6SharedHistory,
     !verified.reservedKeys.has(operationKey) &&
     (opening === null || (opening.operationKey !== operationKey && !verified.reservedKeys.has(opening.operationKey))));
   const basicAccounts = verified.history.accounts.filter(item => item.type !== 'credit-card');
-  const cardIds = new Set(verified.cardSnapshots.keys());
+  const cardIds = new Set([...verified.cardSnapshots.keys(), ...(verified.outstandingCardSnapshots?.keys() ?? [])]);
   const basicEvents = verified.history.events.filter(event => !event.entries.some(entry => cardIds.has(entry.accountId)));
   const result = planAccountOpening({ id: account.id, name: account.name, type: account.type, currency: account.currency },
     amount, opening, basicAccounts, basicEvents);
   projectCardOpeningHistory([...verified.history.accounts, result.account],
     result.opening ? [...verified.history.events, result.opening] : verified.history.events,
-    [...verified.cardSnapshots.values()].map(({ plan: card }) =>
+    allVerifiedCardSnapshots(verified).map(({ plan: card }) =>
       ({ account: card.account, operationKey: card.operationKey, opening: card.opening })));
   return result;
 }
@@ -241,3 +241,10 @@ export function loadVerifiedV7SharedHistory(session: ReadSession) {
   return loadVerifiedCreationHistory(session, 7, true, true);
 }
 export type VerifiedV7SharedHistory = Awaited<ReturnType<typeof loadVerifiedV7SharedHistory>>;
+
+/** V6-compatible structural history shape, with explicitly decoded V7 lane. */
+export type MixedVerifiedHistory = VerifiedV6SharedHistory &
+  Partial<Pick<VerifiedV7SharedHistory, 'outstandingCardSnapshots'>>;
+export function allVerifiedCardSnapshots(verified: MixedVerifiedHistory) {
+  return [...verified.cardSnapshots.values(), ...(verified.outstandingCardSnapshots?.values() ?? [])];
+}

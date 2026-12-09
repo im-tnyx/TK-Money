@@ -1,9 +1,10 @@
 import { CREDIT_CARD_CREATE_PAYLOAD_VERSION, decodeCreditCardCreateSnapshot,
   verifyCreditCardCreateEvidence, type CreditCardCreateSnapshot } from '../../domain/accounts/credit-card/create-codec';
+import type { CreditCardOutstandingCreateSnapshot } from '../../domain/accounts/credit-card/outstanding-create-codec';
 import { projectCardOpeningHistory } from '../../domain/ledger/card-opening-history';
 import { verifyCreditCardV6Schema } from '../sqlite/account-upgrade';
 import type { ReadSession, SqliteValue, WriteSession } from '../sqlite/database';
-import { loadVerifiedV6SharedHistory, requireSharedEvidence, type VerifiedV6SharedHistory } from './shared-storage-evidence';
+import { loadVerifiedV6SharedHistory, allVerifiedCardSnapshots, requireSharedEvidence, type VerifiedV6SharedHistory, type MixedVerifiedHistory } from './shared-storage-evidence';
 
 type CardSlotRow = Readonly<{
   slot_id: number; journal_version: number; account_kind: string; operation_key: string;
@@ -19,7 +20,7 @@ function assertCommitted(verified: VerifiedV6SharedHistory, snapshot: CreditCard
       row.canonical_payload === snapshot.canonicalPayload));
 }
 
-export function verifyPreparedCreditCardAdmission(verified: VerifiedV6SharedHistory, snapshot: CreditCardCreateSnapshot): void {
+export function verifyPreparedCreditCardAdmission(verified: MixedVerifiedHistory, snapshot: CreditCardCreateSnapshot | CreditCardOutstandingCreateSnapshot): void {
   const { plan } = snapshot;
   requireSharedEvidence(!verified.history.accounts.some(account => account.id === plan.account.id) &&
     !verified.reservedKeys.has(plan.operationKey) &&
@@ -27,7 +28,7 @@ export function verifyPreparedCreditCardAdmission(verified: VerifiedV6SharedHist
   // Check global event/entry identities, complete mixed history and exact
   // representability before inserting anything. Never use a basic opening
   // planner to admit a Card or infer its debt from the limit.
-  const evidence = [...verified.cardSnapshots.values(), snapshot].map(({ plan: value }) =>
+  const evidence = [...allVerifiedCardSnapshots(verified), snapshot].map(({ plan: value }) =>
     ({ account: value.account, operationKey: value.operationKey, opening: value.opening }));
   projectCardOpeningHistory([...verified.history.accounts, plan.account],
     plan.opening ? [...verified.history.events, plan.opening] : verified.history.events, evidence);
