@@ -1,0 +1,128 @@
+# C8 Native Account Integration architecture and acceptance contract
+
+Date: 2026-12-10 IST. C8a design baseline: [`49a9a336501e12ce9d7d52254a9f0dd17edefe9d`](https://github.com/im-tnyx/TK-Money/commit/49a9a336501e12ce9d7d52254a9f0dd17edefe9d), [Draft PR #31](https://github.com/im-tnyx/TK-Money/pull/31), `feat/finance-domain-foundation`. Owner says Go after the C7h handoff. This records a proposed implementation and acceptance contract; it does not authorize migration execution, native activation, production storage, ADR approval, branch creation/split, or merge. See [C7h readiness audit](ACCOUNT-GROUP-READINESS.md).
+
+## 1. Observed baseline and boundaries
+
+[Exact baseline Mobile CI](https://github.com/im-tnyx/TK-Money/actions/runs/48464880100/job/148874239143): locked install, Expo dependency compatibility, TypeScript, theme 265/265, finance domain 279/279, data 686/686, preview 358/358 (1588/1588), Android and iOS bundles PASS. Attribution fixture and commit check PASS; integrity and runner FAIL; six moderate dependency warnings. These results do not establish physical-device acceptance or independent approval.
+
+The [provider](../../src/platform/accounts/accounts-provider.tsx) creates a blocked production root with null location and exposes an explicitly opted-in development-only Android/iOS owner. [Current synthetic owner](../../src/platform/accounts/synthetic-accounts-owner.ts) targets V3; V5 is an isolated candidate. [Native opener](../../src/data/sqlite/native-database.ts) uses the reserved unencrypted file `tk-money-c1i-synthetic-cash-v2.db` in the SDK default database directory. [Expo driver](../../src/data/sqlite/expo-driver.ts) requests a new native connection with change listeners disabled. [SQLite manager](../../src/data/sqlite/database.ts) serializes access per connection, not across arbitrary managers or processes.
+
+All six account creation, read and recovery groups exist in the isolated [V10 journal owner](../../src/data/accounts/shared-v6-account-journal.ts) and [V10 runtime](../../src/features/accounts/application/shared-v10-account-runtime.ts). Exact V10 initialization rejects other schemas. The V10 migration-only fixture is not a populated Investment reopen owner. Do not merely change the provider target or use an unguarded all-version migration.
+
+Preserve V1-V10 migration SQL, financial contracts, integer minor units, currency-separated totals, all historical receipt and operation identities, one shared runtime/editor, and existing components. No new transaction policy, Card billing, Loan repayments, Investment valuation, extra lifecycle operations, data export/copy, cloud, dependency or workflow changes. Production C2 in [storage recovery policy](ACCOUNT-STORAGE-RECOVERY.md) remains separate.
+
+## 2. Proposed exclusive ownership
+
+One composition owner for the reserved synthetic file per JS lifetime, with one active generation and at most one outstanding native connection from open invocation through verified close. Admission is claimed synchronously before await. The owner owns the open capability and exposes only immutable detached snapshots and typed intents; no raw driver, session, general migration API or old-version new-Save port in route code.
+
+```text
+AccountsProvider (one explicitly selected development root)
+  -> Exclusive version-aware synthetic owner
+      -> guarded discovery (no financial writes)
+      -> exact-version recovery OR one guarded migration step
+      -> revoke/retire manager and await verified close
+      -> exact V10 repository and one shared V10 runtime
+      -> immutable owner snapshot + typed recovery/read/editor/management
+  -> Existing Account / Add Account / Detail / Manage Accounts routes
+```
+
+A route or provider remount, focus, refresh, duplicate initialize or duplicate tap must not allocate a second manager. The underlying manager can lazily reopen after close; closing alone is not revocation. Retire the wrapper/generation, drain in-flight operations, and reject stale queued work before handoff. Count active connections across all probes, migration and runtime owners. Ambiguous open ownership, failed rollback or close terminal-blocks the entire composition owner, not just the failed manager. No next open until verified close. Full process termination/restart, not Fast Refresh, is the proposed native cutover boundary. No cross-process exclusivity claim: device harness must exclude competing processes/owners and test contention rejection.
+
+## 3. Version selection and guarded checkpoints
+
+Discover actual `PRAGMA user_version` and empty-schema condition within exclusive admission, using a read-only discovery operation, never a default migration-capable manager. The version is an untrusted selector, not schema admission. Close probe successfully; recheck actual version, exact schema definitions, foreign keys, quick-check, full committed evidence and applicable recovery lanes inside the actual guarded transaction. Do not spoof PRAGMA, open an independent writer, or accept version drift between probe and migration. Reuse existing manager's BEGIN IMMEDIATE, migration DDL, user_version update and postflight within one transaction.
+
+| Actual schema | Exact admission and recovery before advancing | Next guarded step |
+| --- | --- | --- |
+| Empty V0 | No non-system schema objects; no financial rows | V0 to V3 via guarded shared foundation (V1-V3) |
+| V1 | No approved retained V1 handoff in current synthetic owner | Block; preserve file; separate owner decision |
+| V2 | Exact legacy schema and verified Cash journal; recover in V2 | V2 to V3 guarded shared foundation |
+| V3 | Exact Cash/Bank history and shared create slot | V3 to V4 guarded shared V4 manager |
+| V4 | Exact history including Bank lifecycle receipts; create slot only | V4 to V5 guarded shared V5 manager |
+| V5 | Exact shared history; both durable recovery slots | V5 to V6 guarded Credit Card fixture |
+| V6 | Exact mixed history and both slots; legacy Card v3 receipt | V6 to V7 guarded outstanding Card fixture |
+| V7 | Exact mixed history and both Card formats/slots | V7 to V8 guarded Wallet fixture |
+| V8 | Exact mixed history and both slots | V8 to V9 guarded Loan fixture |
+| V9 | Exact mixed history and both slots | V9 to V10 guarded Investment fixture |
+| V10 | Exact populated/empty V10 owner and both slots | No migration; V10 runtime or recovery |
+| Invalid/unknown/newer/nonempty V0 | Unsupported or unverified file | Block without repair/reset/downgrade |
+
+Refer to [existing guarded migration factories](../../src/data/sqlite/account-upgrade.ts), [legacy/shared journals](../../src/data/accounts/shared-account-journal.ts), [Bank lifecycle journal](../../src/data/accounts/bank-lifecycle-journal.ts) and [V6-V10 exact owners](../../src/data/accounts/shared-v6-account-journal.ts). V4 supports lifecycle receipts but no durable Bank lifecycle lane until V5. Existing V2 and V6-V10 exact recovery owners are available; V3/V4/V5 recovery-only exact-version adapters must be explicitly verified or adapted in C8b. Existing guarded managers that admit earlier versions must not silently migrate when used for recovery. A raw pending row or migration-pending error does not prove valid recoverable intent. V6-V9 fixture migrations are not general populated-version reopen owners. Reuse each exact owner.
+
+Proposed choice: adjacent durable checkpoints even if an existing helper permits a larger jump. For retained files never run all migrations in one unguarded batch. Verify old/new exact schemas, idle applicable slots, original account/event/entry/receipt/mode/evidence values and identities preserved, and new objects empty as required. Postflight precedes commit. On later failure, prior successful checkpoints remain committed; no promise of all-chain rollback. Reopen and inspect actual durable version after interruption or ambiguous commit response. Confirmed rollback and close may allow an explicit inspection/retry; corrupt evidence or unsupported schema remains blocked. Terminal rollback/close/open uncertainty stops the owner lifetime. No implicit retry, migration of occupied slots, downgrade or deletion.
+
+## 4. Owner and recovery state contract
+
+Proposed states: unselected, idle, probing, validating, migrating(from,to), prior-recovery(version,lane,phase), awaiting-upgrade-continuation, V10-ready, V10-recovering, retryable-error, terminal-error, closed. Intermediate states expose no normal financial list/editor/management actions. Status diagnostics may include version and sanitized classification, never SQL, financial records, raw command/receipt or native handles in telemetry. Publish V10-ready only after exact initialization and verified list admission.
+
+| Verified observation | Allowed explicit action | Required result |
+| --- | --- | --- |
+| Empty applicable slots | Initialize or Continue Upgrade | Advance guarded checkpoint; no command generated |
+| Prepared create | Inspect / Resume / Cancel | Commit exact retained command once, or remove verified uncommitted intent |
+| Committed create | Inspect / Acknowledge | Verify original result, clear marker only; never re-post |
+| Prepared Bank lifecycle (V5+) | Inspect / Resume / Cancel | Preserve original revision, identities and receipt |
+| Committed Bank lifecycle | Inspect / Acknowledge | Verify post-change account, modes, balance and revision before clearing marker |
+| Unknown outcome | Inspect only if owner safely usable | Reconcile actual retained state; no inferred cancel/ack or new identity |
+| Both lanes occupied/conflicting, corruption or terminal failure | No financial action | Fail closed; preserve file and report bounded diagnostic |
+
+Bind action to exact displayed generation, snapshot, schema version, lane, phase, retained command and committed result identity; re-inspect under the exact owner. Old-version recovery has no ordinary new-write/editor port. Once its slot clears, require distinct explicit Continue Upgrade. Resume transitions to committed; acknowledgment is a separate action. V10 uses existing runtime recover/recoverBank. Known commit with failed refresh retries verification/list only, then acknowledge. Lost acknowledgment response requires inspection, not Save. Never allocate a new key for retained intent. No new terms, effective dates or identity synthesized on recovery.
+
+Existing synthetic clock/sequence IDs reset per runtime and are not production identity. Test independent fresh intent under repeated/backward clocks; an earlier exact replay must not be presented as a new independent account. Collision/identity disposition is a separate acceptance decision if needed; do not silently change the identity contract or generate substitute IDs. Durable collision guards and exact recovery remain intact.
+
+## 5. Existing screen composition (C8c proposal)
+
+| Surface | Source boundary | Required integration |
+| --- | --- | --- |
+| Account | [hook](../../src/features/accounts/use-account-tab.ts), [route](../../src/app/%28tabs%29/account.tsx) | Same ready V10 generation/revision, verified overview, per-currency groups, Add/pull-refresh gating, recovery/status instead of stale rows |
+| Add Account | [hook](../../src/features/accounts/use-add-account.ts), [editor](../../src/features/accounts/use-v9-account-editor.ts), [route](../../src/app/add-account.tsx) | Inject one initialized V10 runtime for mount, no legacy editor lease/fallback, one editor, Loan/Investment affirmation, raw revision/currency/date/focus checks and two-phase exit |
+| Detail | [hook](../../src/features/accounts/use-account-detail.ts), [route](../../src/app/account-detail.tsx), [verified read surface](../../src/features/accounts/application/shared-v7-account-runtime.ts) | Pass displayed revision/account through same owner; stale async results rejected; exact original terms and supported Bank mode changes only |
+| Manage Accounts | [hook](../../src/features/accounts/use-manage-accounts.ts), [route](../../src/app/%28tabs%29/more/manage-accounts.tsx), [Cash view](../../src/features/accounts/application/shared-cash-management-view.ts) | Compatible projections of same runtime; Cash rename/exact-zero archive and revision-bound Bank lifecycle; no new lifecycle for other groups |
+| Recovery | [presentation](../../src/features/accounts/account-recovery-presentation.ts) | Version/group/lane-aware rendering of verified retained commands, exact amount/sign/effective date, all six kinds, stale/busy/detach/phase gates, unknown/conflict handling |
+
+The present recovery presenter assumes Cash/Bank command fields; widening its type alone is insufficient. Map each kind to its verified original contract, not guessed common amount fields. A Loan or Investment opening is not a new payment/contribution. V10 isolated read host is not a drop-in route; it disables Add/mode writes and lacks full recovery UI. The V3/V5 management hooks require deliberate adaptation. Generalize only the necessary typed ports and navigation admission, preserving guards. If owner is unavailable/changed, block rather than mount a fallback writer or sample history as saved data.
+
+Reuse existing components, tokens, typography, BottomSheet, BackdropTargetProvider, safe areas, keyboard behavior, haptic preference, compact sticky summary and existing geometry (including 16dp inset and square top edge where implemented). Preserve single-sheet flow and auto-return only after verified Save. No redesign. Maintain existing native V3 selection through C8b/C8c isolated tests.
+
+## 6. Automated acceptance contract
+
+C8b: isolated orchestration module, narrow exact-version recovery adapters, deterministic file-backed tests and task evidence. No changes to migration SQL/receipt contracts/live provider/native opener/registered routes. C8c: isolated V10 composition and screen adapter candidate after verified C8b; actual native selection remains V3. Confirm exact allowed paths on each new head.
+
+| ID | Required synthetic evidence |
+| --- | --- |
+| M01 | Empty V0 through checkpoints; retained V1, nonempty V0, invalid/newer schema rejected |
+| M02 | Populated V2-V9 start cases preserve original rows, identities, both Card formats, revisions, modes and currency totals to V10 |
+| M03 | Prepared and committed create at each applicable old version and supported kind; exact recovery; no write on inspection; phase-only cancel/ack |
+| M04 | Prepared/committed Bank lifecycle at V5-V9; upgrade blocked until explicitly recovered; revisions/mode identity preserved |
+| M05 | Corrupt schema/history/receipt, wrong slot tuple, simultaneous lanes and version drift after probe reject without financial mutation |
+| M06 | Fault before/during DDL, after user_version update, postflight, commit-response loss, rollback/close/open failure, contention and restart. Verify actual checkpoint; no implicit retry/downgrade |
+| M07 | Instrument open/close and high-water mark <= 1; concurrent initialize, stale callback, remount, in-flight read and failed close cannot reopen retired manager |
+| M08 | Populated V10, all six groups and either pending phase reopen through exact V10 owner, not migration-only fixture |
+| M09 | V10 group create/zero/signed cases, Cash/Bank lifecycle, refresh/ack/lost response, exact replay, identity conflicts and fresh-intent repeated-clock acceptance gate |
+| U01 | One injected runtime across all four screens, existing layout/haptic guards, no default V10 native activation, blocked production root |
+| U02 | Recovery group/lane/version dispatch, exact snapshot, unknown/conflict, stale/double tap, navigation/focus/overlay, detach and refresh-only retry |
+| U03 | Verified list/detail/management, separated currency totals and opening excluded from monthly flows, stale async selection, no new lifecycle |
+
+Record test IDs, expected/actual schema and rows, checkpoint outcomes, connection high-water mark, deterministic faults, CI counts and exact SHA. Full locked TypeScript, theme/domain/data/preview and both bundles required. Node SQLite fixtures do not prove native process death, storage exhaustion or OS behavior. No weakened/skipped tests to assert completion. Fresh full CI and independent review are distinct.
+
+## 7. C8d physical acceptance and separate activation approval
+
+Proposed same reserved synthetic file in the same installed app sandbox, explicit development opt-in and full process restart. Do not execute this plan without separate approval. First complete [Bank C3e/C3f6 exact V3 baseline](../../.ai/tasks/2026-12-09-bank-lifecycle.md) independently on Android and iOS: existing Cash/Bank, signed/zero Bank, modes, Cash rename/archive, phase recovery, pull refresh/haptics and full restart. Retain existing database. Review C8b/C8c exact head, identity collision disposition, integrity/dependency findings and fault harness before any activation.
+
+| ID | Device pass condition |
+| --- | --- |
+| D01 | Record exact SHA, OS/device, app/Expo Go version, approved synthetic fixture IDs and V3 expected values |
+| D02 | Same-file migration checkpoints, pending blocks advancement; explicit recovery/Continue; existing records preserved |
+| D03 | All six groups positive/zero or signed/zero as applicable, original terms and separate currency totals; Loan schedule/Investment confirmation, Card usage and Bank modes |
+| D04 | Approved synthetic interruption at stage, commit, refresh/ack and ack-response boundary; restart, exact phase actions, no duplicate/lost posting in either lane |
+| D05 | Approved isolated native fault harness for unsupported/corrupt data, lock, disk-full, rollback and close; no intentional corruption of normal retained file |
+| D06 | Light/dark/Liquid, keyboard/safe area/sheets, compact sticky summary, scroll, close/back, haptic preference, repeat taps, pull refresh, persistence after full restart |
+| D07 | Exclusive owner, synthetic-only boundary, blocked production, separately verify Expo Go and development APK |
+
+No real financial records, credentials, database uploads or destructive reset/uninstall/cache/data clearing. Redacted synthetic evidence only. An APK may use another application sandbox from Expo Go; do not claim file continuity across them. Release build may not satisfy __DEV__; never relax development-only gate to pass APK. Existing PR #33/APK/Metro work is separate. No SQLCipher or production storage claim for Expo Go. After first committed upgrade, reverting JS/code is not a database downgrade plan; old V3 must reject newer schema. Stop on unexpected state, retain evidence and perform only approved inspection.
+
+## 8. Delivery and open gates
+
+C8a documentation only. C8b separately authorized isolated implementation; C8c after verified C8b CI and reviewed recovery/identity boundary; C8d action-specific approval after exact V3 baseline and activation prerequisites; C8e independent review, dependency and integrity disposition, and separately approved delivery/merge sequencing. No new branch, split, rewrite or merge in this task. Production C2 storage, encryption/key management, identity, backup/restore and privacy policy remain independent.
+
+Open: C8b/C8c not implemented; physical V3/V10 acceptance absent; native fault harness absent; independent fresh-intent identity collision acceptance unresolved; six moderate advisories unreviewed; Attribution Guard integrity/runner failed for protected workflows (see readiness audit); independent approval absent, active rules inaccessible at C7h, Issue #9 open, Project #3 PENDING_SYNC. Local checkout unavailable. See [C8 task brief](../../.ai/tasks/2026-12-10-account-native-integration.md).
