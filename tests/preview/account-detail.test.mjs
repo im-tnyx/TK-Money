@@ -126,7 +126,7 @@ test('history density reduces only the daily header and transaction rows without
   assert.match(detail, /dayAmount: \{ flex: 1, minWidth: 0, textAlign: 'right' \}/);
   assert.match(detail, /movementAmounts: \{ flexShrink: 1, minWidth: 0, alignItems: 'flex-end' \}/);
   assert.match(detail, /right: \{ textAlign: 'right' \}/);
-  assert.match(tokens, /cardBottomPadding: size.dp2,/);
+  assert.match(tokens, /cardBottomPadding: size.dp4,/);
   assert.match(detail, /dayCardBottomSpace: \{ height: transactionHistoryTokens.cardBottomPadding \}/);
   assert.match(tokens, /leading: \{ size: size.dp36, iconSize: size.dp20, radius: radius.full \}/);
   assert.match(detail, /movementIcon: \{ width: transactionHistoryTokens.leading.size, height: transactionHistoryTokens.leading.size,\s*borderRadius: transactionHistoryTokens.leading.radius, flexShrink: 0, alignItems: 'center', justifyContent: 'center' \}/);
