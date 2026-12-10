@@ -2,15 +2,15 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #29 Account Setup and PR #32 navigation/keyboard correction delivered; detailed device acceptance and Project reconciliation pending (open) |
+| Status | PR #29 Account Setup and PR #32 navigation/keyboard correction delivered; detailed device acceptance open; Project read reconciliation verified by owner CLI |
 | Objective | Preserve unverified native regression scenarios for the merged Account Setup UI; no new implementation |
 | Implementation owner | Unassigned for new implementation; repository owner supplies device evidence |
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner authorized PR #29 and #32 squash deliveries; requested Account archive reconciliation on 2026-12-07 and PR #32 delivery archive on 2026-12-10; no new implementation or issue closure authorized |
 | Delivered SHA | PR #29 `02557f7405c7634c2f8c5c3b72a9f4479374ca89`; PR #32 `b9a1f93084ae2d4ccf72f4b10e6c78650a2e35a3` |
 | PR / tracker | [PR #29 (merged)](https://github.com/im-tnyx/TK-Money/pull/29), [PR #32 (merged)](https://github.com/im-tnyx/TK-Money/pull/32), [Issue #28 (open)](https://github.com/im-tnyx/TK-Money/issues/28), broader [Issue #10](https://github.com/im-tnyx/TK-Money/issues/10) untouched |
-| Project status / metadata | Last recorded authenticated readback after PR #32 merge in Issue #28: In Review; current item/status unavailable |
-| Project sync | PENDING_SYNC (2026-12-10T18:45:41Z (2026-12-11 IST)): intended retain In Review and all other fields; last recorded verified board read-back after PR #32 merge, current item unavailable; no field mutation or duplicate |
+| Project status / metadata | Owner CLI snapshot: In Review, canonical item PVTI_lAHOEDS0mc4BuGYZzhO7VWU; other planning fields not returned |
+| Project sync | OWNER_CLI_VERIFIED (received 2026-12-11 IST): observed In Review -> intended In Review, no field mutation needed; preserve existing metadata |
 | Local sync | PENDING_SYNC: connector-only, local worktree unavailable |
 
 ## Required context
@@ -37,4 +37,4 @@ The [navigation visual regression archive](../archive/2026/2026-12-07-navigation
 
 ## Project #3 sync checkpoint
 
-2026-12-10T18:45:41Z (2026-12-11 IST): [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28) remains OPEN; PR #29/#32 delivered. Recorded authenticated read-back after PR #32 merge on 2026-12-07 verified In Review (also retained in Issue #9). PENDING_SYNC for fresh Project read/write: GitHub connection exposes no Project item operations; connected browser tab inventory has no Project board open. No live membership/Status read, attempted field mutation or read-back; no inferred permissions or duplicate items. Intended Status In Review while VR01-VR11, VR02/VR06 and detailed device acceptance remain open. Preserve existing fields and owner; do not add a duplicate PR #32 card or change broader Issue #10. No Done or Issue closure. See [coordination checkpoint](../current.md#project-3-reconciliation-checkpoint).
+Owner-supplied authenticated PowerShell read-back received 2026-12-11 IST: `gh project item-list 3 --owner im-tnyx --limit 100 --format json`. Parsed complete JSON: 17 items, totalCount 17, 17 distinct item IDs and content URLs, all im-tnyx/TK-Money. Capture timestamp is not printed in the transcript; date is the receipt date, not a fabricated API timestamp. This is owner-side CLI evidence, not a direct connector Project read or a post-write read-back. [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28) item `PVTI_lAHOEDS0mc4BuGYZzhO7VWU` appears exactly once, observed In Review, intended In Review. OWNER_CLI_VERIFIED, no write needed. Other planning fields not returned. Broader Issue #10 actually In Progress in this snapshot; preserve it, no reassignment or new PR #32 card. PR #29/#32 delivered, VR01-VR11 and VR02/VR06 remain open, no Done or closure. The connector still cannot write Project fields. No Project update, creation, removal, issue closure, metadata reassignment or permission/automation change was performed. Re-read the same exact item before any separately authorized Status-only correction and verify the resulting field afterwards. Unreturned fields are unknown, not assumed empty. Local sync PENDING_SYNC. Earlier unavailable read checkpoint retained in [previous revision](https://github.com/im-tnyx/TK-Money/blob/d1dcf07d32e8d9d2c88d9bf942b2e3f118e946ea/.ai/tasks/2026-12-06-account-setup-foundation.md). See [coordination checkpoint](../current.md#project-3-reconciliation-checkpoint).

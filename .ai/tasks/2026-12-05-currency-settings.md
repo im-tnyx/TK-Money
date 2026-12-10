@@ -2,15 +2,15 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Delivered; detailed device acceptance and Project reconciliation pending (open) |
+| Status | Delivered; detailed device acceptance open; Project read reconciliation verified by owner CLI |
 | Objective | Preserve unresolved acceptance for the merged Currency Settings delivery; no new implementation |
 | Implementation owner | Unassigned for new implementation; repository owner supplies device evidence |
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner authorized PR #22 squash merge and on 2026-12-07 requested post-merge archive reconciliation only |
 | Delivered SHA | `f2c4247441f05cd25581ffbcb60a9053c6930391` |
 | PR / tracker | [PR #22 (merged)](https://github.com/im-tnyx/TK-Money/pull/22), [Issue #21 (open)](https://github.com/im-tnyx/TK-Money/issues/21) |
-| Project status / metadata | Historical authenticated In Review, verified in Issue #21 and subsequent Issue #28/#9 board checkpoints; actual current item/status unavailable |
-| Project sync | PENDING_SYNC (2026-12-10T18:45:41Z (2026-12-11 IST)): intended retain In Review; no live read/write/read-back or duplicate; preserve all metadata |
+| Project status / metadata | Owner CLI snapshot: In Review, canonical item PVTI_lAHOEDS0mc4BuGYZzhOs2b0; other planning fields not returned |
+| Project sync | OWNER_CLI_VERIFIED (received 2026-12-11 IST): observed In Review -> intended In Review, no field mutation needed; preserve existing metadata |
 | Local sync | PENDING_SYNC: connector-only, local worktree unavailable |
 
 ## Required context
@@ -32,4 +32,4 @@ PR #22 exact reviewed tree and merged main were verified; merged-main 291 mobile
 
 ## Project #3 sync checkpoint
 
-2026-12-10T18:45:41Z (2026-12-11 IST): [Issue #21](https://github.com/im-tnyx/TK-Money/issues/21) remains OPEN; PR #22 delivery and owner-reported acceptance retained. Recorded board read-back in Issue #21 on 2026-12-07 and subsequent Issue #28/#9 reconciliation verified In Review. This historical evidence supersedes earlier denied/unknown transitions for that checkpoint, but not the need for a fresh read. PENDING_SYNC for fresh Project read/write: GitHub connection exposes no Project item operations; connected browser tab inventory has no Project board open. No live membership/Status read, attempted field mutation or read-back; no inferred permissions or duplicate items. Intended Status In Review; actual current fields unknown. No closure, reassignment or new implementation. Collect detailed device/recovery evidence and owner-side board read-back before any separately authorized completion. See [coordination checkpoint](../current.md#project-3-reconciliation-checkpoint).
+Owner-supplied authenticated PowerShell read-back received 2026-12-11 IST: `gh project item-list 3 --owner im-tnyx --limit 100 --format json`. Parsed complete JSON: 17 items, totalCount 17, 17 distinct item IDs and content URLs, all im-tnyx/TK-Money. Capture timestamp is not printed in the transcript; date is the receipt date, not a fabricated API timestamp. This is owner-side CLI evidence, not a direct connector Project read or a post-write read-back. [Issue #21](https://github.com/im-tnyx/TK-Money/issues/21) item `PVTI_lAHOEDS0mc4BuGYZzhOs2b0` appears exactly once, observed In Review, intended In Review. OWNER_CLI_VERIFIED, no write needed. Other planning fields are not returned; preserve them. Issue remains OPEN for detailed native/device/recovery acceptance. The connector still cannot write Project fields. No Project update, creation, removal, issue closure, metadata reassignment or permission/automation change was performed. Re-read the same exact item before any separately authorized Status-only correction and verify the resulting field afterwards. Unreturned fields are unknown, not assumed empty. Local sync PENDING_SYNC. Earlier unavailable read checkpoint retained in [previous revision](https://github.com/im-tnyx/TK-Money/blob/d1dcf07d32e8d9d2c88d9bf942b2e3f118e946ea/.ai/tasks/2026-12-05-currency-settings.md). See [coordination checkpoint](../current.md#project-3-reconciliation-checkpoint).
