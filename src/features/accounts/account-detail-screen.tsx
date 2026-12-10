@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
-import { accountFormTokens, layout, radius, settingsLayoutTokens, settingsRow, spacing, transactionHistoryTokens, typographyTokens } from '../../shared/theme/tokens';
+import { accountFormTokens, radius, settingsLayoutTokens, settingsRow, spacing, transactionHistoryTokens, typographyTokens } from '../../shared/theme/tokens';
 import { Button } from '../../shared/ui/button';
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
 import { BankModeEditor, BankModeFooter, BankPaymentModeAddButton, SavedBankPaymentModes } from './bank-payment-modes';
@@ -70,7 +70,7 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
             <Pressable accessibilityRole="button" accessibilityLabel="Linked Payment Modes" accessibilityValue={{ text: String(paymentModes.length) }}
               accessibilityState={{ expanded: paymentModesExpanded }} onPress={onOpenPaymentModes} style={styles.paymentHeading}>
               <MaterialSymbol name={paymentModesExpanded ? 'arrow_drop_down' : 'arrow_right'}
-                size={accountFormTokens.paymentMode.disclosureIconSize} color={colors.textPrimary} />
+                size={accountFormTokens.paymentMode.disclosureIconSize} color={colors.textPrimary} presentation="tight-disclosure" />
               <Text style={[heading, styles.paymentHeadingLabel]}>{paymentModes.length === 0 ? 'Linked Payment Modes' : `${paymentModes.length} Linked Payment ${paymentModes.length === 1 ? 'Mode' : 'Modes'}`}</Text>
             </Pressable>
             <BankPaymentModeAddButton canAdd={canAddPaymentMode} onAdd={onAddPaymentMode} label="Link" />
@@ -120,9 +120,9 @@ const styles = StyleSheet.create({
   paymentHeader: { flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
   paymentHeading: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.disclosureGap },
   paymentHeadingLabel: { flexShrink: 1 },
-  balanceCard: { paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.lg },
+  balanceCard: { paddingHorizontal: transactionHistoryTokens.accountCard.horizontalPadding, paddingVertical: spacing.md, gap: spacing.lg },
   summaryRow: { flexDirection: 'row', gap: transactionHistoryTokens.accountCard.columnGap, alignItems: 'flex-start' },
-  lastColumn: { borderLeftWidth: StyleSheet.hairlineWidth, paddingLeft: transactionHistoryTokens.accountCard.columnGap },
+  lastColumn: { borderLeftWidth: StyleSheet.hairlineWidth },
   cardDivider: { height: StyleSheet.hairlineWidth },
   historyContent: { gap: settingsLayoutTokens.sectionGap },
   summary: { padding: spacing.lg, gap: spacing.sm },

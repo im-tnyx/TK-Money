@@ -1,5 +1,6 @@
 import type { ColorValue } from 'react-native';
 import { MaterialGlyph } from './material-glyph';
+import { resolveDisclosureOpticalGeometry, type TightDisclosureSymbolName } from './disclosure-optical-geometry';
 import { resolveToolbarOpticalViewBox, type ToolbarOpticalSymbolName } from './toolbar-optical-geometry';
 
 // Google Material Symbols Outlined, FILL=0, GRAD=0, optical size 24 unless documented.
@@ -211,12 +212,17 @@ type MaterialSymbolProps = { size: number; color: ColorValue } & (
   | { name: MediumSymbolName; weight: 300; presentation?: never }
   | { name: keyof typeof lightSymbols; weight: 200; presentation?: never }
   | { name: ToolbarOpticalSymbolName; weight?: never; presentation: 'toolbar' }
+  | { name: TightDisclosureSymbolName; weight?: never; presentation: 'tight-disclosure' }
 );
 
 /** Draw a pinned outline; only supported names expose explicit weight variants. */
 export function MaterialSymbol(props: MaterialSymbolProps) {
   const { size, color } = props;
   const symbol = props.weight === 200 ? lightSymbols[props.name] : props.weight === 300 ? mediumSymbols[props.name] : symbols[props.name];
+  if (props.presentation === 'tight-disclosure') {
+    const { canvasWidth, viewBox } = resolveDisclosureOpticalGeometry(props.name, size);
+    return <MaterialGlyph size={size} color={color} viewBox={viewBox} d={symbol.d} canvasWidth={canvasWidth} />;
+  }
   const viewBox = props.presentation === 'toolbar'
     ? resolveToolbarOpticalViewBox(props.name, size) : symbol.viewBox;
   return <MaterialGlyph size={size} color={color} viewBox={viewBox} d={symbol.d} />;

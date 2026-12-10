@@ -52,7 +52,9 @@ test('detail renders one non-sticky monthly summary card with account balance an
   assert.match(top, /summaryRow[\s\S]*?!isCreditCard && \[styles.lastColumn,[\s\S]*?BankPaymentModeAddButton[\s\S]*?CreditCardDetailSection/);
   assert.doesNotMatch(detail, /StickySummarySurface|useStickyHeaderDock|stickySummary|fullWidthContent|onDetailScroll|detailInset/);
   assert.match(detail, /summaryRow: \{ flexDirection: 'row'/);
-  assert.match(detail, /balanceCard: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.lg \}/);
+  assert.match(detail, /lastColumn: \{ borderLeftWidth: StyleSheet.hairlineWidth \}/);
+  assert.match(detail, /summaryColumn: \{ flex: 1, minWidth: 0,/);
+  assert.match(detail, /balanceCard: \{ paddingHorizontal: transactionHistoryTokens.accountCard.horizontalPadding, paddingVertical: spacing.md, gap: spacing.lg \}/);
   assert.match(scaffold, /paddingHorizontal: props.fullWidthContent \? 0 : layout.screenHorizontalPadding/);
   assert.match(scaffold, /const DetailScrollView = detailSticky \? Animated.ScrollView : ScrollView;/);
   assert.match(scaffold, /topBar: \{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 \}/);
@@ -216,7 +218,7 @@ test('shared account detail omits the history heading for all groups without dro
   assert.match(detail, /model \? 'No transactions' : 'History unavailable'/);
 });
 
-test('linked payment mode disclosure uses plain official arrows at 32dp with 2dp gap driven by the actual list sheet', () => {
+test('linked payment mode disclosure trims horizontal SVG whitespace at original scale with zero gap and follows the actual list sheet', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const hook = read('src/features/accounts/use-account-detail.ts');
   const icons = read('src/shared/ui/material-symbol.tsx');
@@ -224,10 +226,13 @@ test('linked payment mode disclosure uses plain official arrows at 32dp with 2dp
   const trigger = detail.slice(detail.indexOf('<Pressable accessibilityRole="button" accessibilityLabel="Linked Payment Modes"'), detail.indexOf('<BankPaymentModeAddButton canAdd='));
   assert.match(detail, /const paymentModesExpanded = paymentSheet === 'list';/);
   assert.match(trigger, /accessibilityState=\{\{ expanded: paymentModesExpanded \}\} onPress=\{onOpenPaymentModes\}/);
-  assert.match(trigger, /<MaterialSymbol name=\{paymentModesExpanded \? 'arrow_drop_down' : 'arrow_right'\}\s*size=\{accountFormTokens.paymentMode.disclosureIconSize\} color=\{colors.textPrimary\} \/>\s*<Text style=\{\[heading, styles.paymentHeadingLabel\]\}>\{paymentModes\.length === 0 \? 'Linked Payment Modes' : `\$\{paymentModes\.length\} Linked Payment \$\{paymentModes\.length === 1 \? 'Mode' : 'Modes'\}`\}<\/Text>/);
+  assert.match(trigger, /<MaterialSymbol name=\{paymentModesExpanded \? 'arrow_drop_down' : 'arrow_right'\}\s*size=\{accountFormTokens.paymentMode.disclosureIconSize\} color=\{colors.textPrimary\} presentation="tight-disclosure" \/>\s*<Text style=\{\[heading, styles.paymentHeadingLabel\]\}>\{paymentModes\.length === 0 \? 'Linked Payment Modes' : `\$\{paymentModes\.length\} Linked Payment \$\{paymentModes\.length === 1 \? 'Mode' : 'Modes'\}`\}<\/Text>/);
   assert.doesNotMatch(trigger, /<Button|<View|border|background|radius|iconOnly/);
   assert.match(detail, /paymentHeading: \{ flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.disclosureGap \}/);
   assert.match(detail, /paymentHeadingLabel: \{ flexShrink: 1 \}/);
+  assert.match(icons, /name: TightDisclosureSymbolName; weight\?: never; presentation: 'tight-disclosure'/);
+  assert.match(icons, /resolveDisclosureOpticalGeometry\(props.name, size\)/);
+  assert.match(icons, /<MaterialGlyph size=\{size\} color=\{color\} viewBox=\{viewBox\} d=\{symbol.d\} canvasWidth=\{canvasWidth\} \/>/);
   assert.match(tokens, /leading: \{ iconSize: size.dp20/);
   assert.match(tokens, /paymentMode: \{ disclosureIconSize: size.dp32, disclosureGap: 0,/);
   assert.match(icons, /arrow_right: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M404-335\.69v-288\.62L548\.31-480 404-335\.69Z'/);

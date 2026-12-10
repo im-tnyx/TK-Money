@@ -101,7 +101,7 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
   for (const name of ['qr_code_2', 'public', 'credit_card', 'add_link', 'grid_view', 'delete', 'settings', 'checkbook', 'chevron_left', 'chevron_right', 'keyboard_arrow_down', 'close', 'add', 'edit']) {
     assert.ok(icons.includes(name + ": {\n    weight: 200, viewBox: '0 -960 960 960',"));
   }
-  assert.match(read('src/shared/ui/material-glyph.tsx'), /<Svg accessible=\{false\} width=\{size\} height=\{size\} viewBox=\{viewBox\}>/);
+  assert.match(read('src/shared/ui/material-glyph.tsx'), /<Svg accessible=\{false\} width=\{canvasWidth\} height=\{size\} viewBox=\{viewBox\}>/);
   assert.match(icons, /<MaterialGlyph size=\{size\} color=\{color\} viewBox=\{viewBox\} d=\{symbol\.d\} \/>/);
   assert.match(read('src/shared/ui/material-glyph.tsx'), /<Path d=\{d\} fill=\{color\} \/>/);
   assert.doesNotMatch(icons, /<Text\b|<Image\b|strokeWidth=|https?:\/\/|fetch\(/);

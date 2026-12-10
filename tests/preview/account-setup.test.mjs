@@ -233,7 +233,7 @@ test('Account disclosure chevrons track only their own active picker or expanded
 
   assert.match(chevron, /const name = expanded \? 'keyboard_arrow_down' : I18nManager\.isRTL \? 'chevron_left' : 'chevron_right'/);
   assert.match(chevron, /presentation === 'form'[\s\S]*?weight=\{300\} size=\{accountFormTokens\.leading\.iconSize\}/);
-  assert.match(read('src/shared/ui/material-glyph.tsx'), /<Svg accessible=\{false\} width=\{size\} height=\{size\}/);
+  assert.match(read('src/shared/ui/material-glyph.tsx'), /<Svg accessible=\{false\} width=\{canvasWidth\} height=\{size\}/);
   assert.match(view, /accessibilityState=\{\{ expanded: pickerOpen, disabled: groupDisabled \}\}/);
   assert.match(view, /<AccountDisclosureChevron expanded=\{pickerOpen\} \/>/);
   assert.match(controller, /pickerOpen: current\.pickerOpen && sheetVisible/);

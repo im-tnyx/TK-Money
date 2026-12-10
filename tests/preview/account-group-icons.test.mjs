@@ -63,7 +63,8 @@ test('database moves to the Account bottom tab and group choices retain shared r
   assert.match(more, /<MaterialTabIcon name="database" weight=\{200\} size=\{iconTokens.settingsRow\} color=\{colors.textPrimary\}/);
   assert.match(geometry, /settingsRow: size.dp24/);
   assert.match(navigation, /icon: \{ width: bottomNavigation.iconSize, height: bottomNavigation.iconSize \}/);
-  assert.match(glyph, /width=\{size\} height=\{size\} viewBox=\{viewBox\}/);
+  assert.match(glyph, /canvasWidth = size/);
+  assert.match(glyph, /width=\{canvasWidth\} height=\{size\} viewBox=\{viewBox\}/);
   assert.match(navigation, /tabBarActiveTintColor: colors.accent,\s*tabBarInactiveTintColor: colors.textSecondary/);
   assert.match(picker, /<OptionRow key=\{id\} profile="plain" label=\{label\}[\s\S]*?leading=\{<AccountGroupIcon group=\{id\} \/>\} selected=\{selected\} disabled=\{disabled\} onPress=\{onSelect\}/);
   assert.match(shell, /titleLeading\?: ReactNode/);
