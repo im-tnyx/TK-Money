@@ -23,7 +23,7 @@ export function CalendarDateField({ label, value, expanded, disabled, onOpen, di
   </Pressable>;
 }
 
-type CalendarPicker = NonNullable<ReturnType<typeof useAddAccount>['calendarPicker']>;
+type CalendarPicker = NonNullable<ReturnType<typeof useAddAccount>['calendarPicker']> & { periodOnly?: boolean };
 type CalendarTrack = ReturnType<typeof useCalendarPageSwipe>;
 
 /** Stable grid slots share the native position with the header. A neighbor
@@ -85,7 +85,7 @@ export function CalendarDateChoices(props: CalendarPicker) {
   return <CalendarDatePages key={props.swipe.trackKey} {...props} />;
 }
 
-function CalendarDatePages({ mode, yearRange, pagePart, onMode, navigation, choices, previousChoices, nextChoices, swipe }: CalendarPicker) {
+function CalendarDatePages({ mode, yearRange, pagePart, onMode, navigation, choices, previousChoices, nextChoices, swipe, periodOnly = false }: CalendarPicker) {
   const { colors } = useAppTheme();
   const track = useCalendarPageSwipe(swipe);
   const { panHandlers, onViewportLayout, width, busy, navigatePage } = track;
@@ -93,12 +93,12 @@ function CalendarDatePages({ mode, yearRange, pagePart, onMode, navigation, choi
   const period = mode !== 'date';
   return <View style={styles.content}>
     <View style={styles.navigationRow}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Show dates" accessibilityState={{ selected: mode === 'date', disabled: modeDisabled }}
+      {!periodOnly && <Pressable accessibilityRole="button" accessibilityLabel="Show dates" accessibilityState={{ selected: mode === 'date', disabled: modeDisabled }}
         disabled={modeDisabled} onPress={() => onMode('date')} style={({ pressed }) => [styles.arrow, pressed && styles.muted]}>
         <SelectionModeSurface shape="circle" selected={mode === 'date'}>
           <MaterialSymbol name="calendar_month" weight={200} size={accountFormTokens.date.iconSize} color={mode === 'date' ? colors.accent : colors.textPrimary} />
         </SelectionModeSurface>
-      </Pressable>
+      </Pressable>}
       {navigation.map(({ part, label, labelSpan, previousLabel, nextLabel, accessibilityLabel, previousDisabled, nextDisabled, onPrevious, onNext }) =>
       <View key={part} style={styles.navigation}>
         <Pressable accessibilityRole="button" accessibilityLabel={'Previous ' + (mode === 'year' && part === 'year' ? 'year page' : part)}

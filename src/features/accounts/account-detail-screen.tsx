@@ -1,4 +1,4 @@
-import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
 import { accountFormTokens, layout, radius, settingsLayoutTokens, settingsRow, spacing, transactionHistoryTokens, typographyTokens } from '../../shared/theme/tokens';
@@ -6,7 +6,7 @@ import { Button } from '../../shared/ui/button';
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
 import { BankModeEditor, BankModeFooter, BankPaymentModeAddButton, SavedBankPaymentModes } from './bank-payment-modes';
 import { Card } from '../../shared/ui/card';
-import { DateChoiceGrid } from './date-choice-grid';
+import { CalendarDateChoices } from './calendar-date-choices';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
 import { SelectionRow } from '../../shared/ui/selection-row';
@@ -38,16 +38,7 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
       footer={monthPicker ? undefined : modeEditor ? <BankModeFooter canApply={modeEditor.canApply} onApply={modeEditor.onApply} /> : deleteConfirmation ?
         <Button label="Delete" accessibilityLabel="Confirm delete payment mode" variant="filled" tone="destructive" size="md" width="full"
           disabled={!deleteConfirmation.canConfirm} onPress={deleteConfirmation.onConfirm} /> : undefined}>
-      {monthPicker ? <>
-        <View style={styles.monthNavigation}>
-          <Button iconOnly variant="ghost" size="xs" tone="neutral" accessibilityLabel="Previous year" disabled={monthPicker.previousDisabled}
-            icon={({ color, size }) => <MaterialSymbol name={I18nManager.isRTL ? 'chevron_right' : 'chevron_left'} size={size} color={color} />} onPress={monthPicker.onPrevious} />
-          <Text accessibilityLiveRegion="polite" style={heading}>{monthPicker.year}</Text>
-          <Button iconOnly variant="ghost" size="xs" tone="neutral" accessibilityLabel="Next year" disabled={monthPicker.nextDisabled}
-            icon={({ color, size }) => <MaterialSymbol name={I18nManager.isRTL ? 'chevron_left' : 'chevron_right'} size={size} color={color} />} onPress={monthPicker.onNext} />
-        </View>
-        <DateChoiceGrid period choices={monthPicker.choices} />
-      </> : modeEditor ? <>
+      {monthPicker ? <CalendarDateChoices {...monthPicker} periodOnly /> : modeEditor ? <>
         <BankModeEditor {...modeEditor} />
         {!modeWritesAvailable && <Text style={caption}>Adding payment modes to a saved bank account is not available yet.</Text>}
       </> : deleteConfirmation ? <Text style={caption}>Delete "{deleteConfirmation.name}"? Only the linked payment mode is removed. Financial history is retained.</Text>
@@ -121,7 +112,6 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
 }
 
 const styles = StyleSheet.create({
-  monthNavigation: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   paymentHeader: { flexDirection: 'row', alignItems: 'center', gap: settingsRow.columnGap },
   paymentHeading: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.disclosureGap },
   paymentHeadingLabel: { flexShrink: 1 },

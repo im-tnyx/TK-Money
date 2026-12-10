@@ -1,5 +1,7 @@
 # Current task
 
+**Owner-requested follow-up:** [Shared Month and Year selector correction](tasks/2026-12-10-account-native-integration.md#account-detail-shared-month-and-year-selector-correction-2026-12-10-ist). Toolbar uses the official trailing arrow_drop_down glyph inside the existing outline pill; both period controls, year pages and swipe reuse the existing Add Account CalendarDateChoices in period-only mode. Older isolated V9/V10 read host now supplies the same Detail period props, correcting the prior exact-head TS2322. Focused source checks 9/9 (157 assertions) and simulated period navigation 28/28 PASS; full locked CI required (expected 1741), device rendering pending. No C8d activation or finance/storage change.
+
 **Owner-requested preview refinement:** [Bank Detail UI and monthly selector](tasks/2026-12-10-account-native-integration.md#bank-detail-ui-refinement-and-monthly-selector-2026-12-10-ist) on the same Draft PR #31. Zero linked-mode count hidden, disclosure icon 32dp, compact current-month TopBar pill with shared year/month BottomSheet selection; both live and isolated Detail controllers pass the chosen civil month to the existing verified projection. Current balance and full history unchanged. Focused source and simulated checks PASS; fresh locked CI required (expected 1740). This does not remove the C8d physical/native activation blockers.
 
 ## C8d activation readiness and physical baseline gate (2026-12-10 IST)

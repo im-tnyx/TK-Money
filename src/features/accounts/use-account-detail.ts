@@ -81,7 +81,7 @@ export function useAccountDetail() {
     : rootStatus === 'ready' && current?.status === 'ready' ? current.history : null;
   const month = useAccountDetailMonth(monthScope, monthRead, () => !!model && focused() &&
     !submitting.current && !sheetRef.current &&
-    (source === 'sample' ? __DEV__ && rootStatus === 'blocked' && (!root || root.getSnapshot() === snapshot) : currentRead()));
+    (source === 'sample' ? __DEV__ && rootStatus === 'blocked' && (!root || root.getSnapshot() === snapshot) : currentRead()), reduceMotion);
   let model: AccountDetailModel | null = null;
   let message = 'Account is unavailable.';
   let onRetry: (() => void) | undefined;
@@ -249,7 +249,7 @@ export function useAccountDetail() {
     message = 'Resolve pending recovery on Account before changing payment modes.';
   if (synthetic) message = 'Synthetic test storage only. ' + message;
   return { model, monthPicker: model ? month.picker : null,
-    monthAction: { label: month.label, accessibilityLabel: 'Choose summary month, ' + month.fullLabel,
+    monthAction: { label: month.label, trailingIcon: 'arrow_drop_down' as const, accessibilityLabel: 'Choose summary month, ' + month.fullLabel,
       disabled: !model || isSubmitting || paymentSheet !== null || month.picker !== null, onPress: month.open },
     paymentModes, paymentSheet: paymentSheet?.kind ?? null, canAddPaymentMode, modeEditor, reduceMotion,
     savedModeActions, deleteConfirmation, modeWritesAvailable: binding !== null, isSubmitting, notice,

@@ -5,6 +5,7 @@ import { useReduceMotion } from '../../platform/use-reduce-motion';
 import type { useAccountTab } from './use-account-tab';
 import type { useAccountDetail } from './use-account-detail';
 import { buildAccountDetail, type AccountDetailModel } from './account-detail-model';
+import { useAccountDetailMonth } from './use-account-detail-month';
 import { formatAccountAmount, type AccountOverview } from './account-overview';
 import type { SharedAccountHistory } from './application/account-history';
 import type { V9Runtime } from './application/loan-confirmation-interaction';
@@ -31,6 +32,9 @@ export function useIsolatedV9AccountRead(runtime: ReadRuntime): ReadPresentation
   const [selection, setSelection] = useState<Selection | null>(null);
   const [read, setRead] = useState<ReadResult | null>(null);
   const currencyReady = isReady && !hasReadError;
+  let model: AccountDetailModel | null = null;
+  const month = useAccountDetailMonth(selection, selection && read?.selection === selection && !read.failed ? read.history : null,
+    () => !!model && !!selection && selection.view === view && runtime.getSnapshot() === view && currencyReady && read?.selection === selection && !read.failed && !!read.history, reduceMotion);
   useEffect(() => {
     if (!selection || selection.view !== view || runtime.getSnapshot() !== view) return;
     let active = true;
@@ -43,7 +47,6 @@ export function useIsolatedV9AccountRead(runtime: ReadRuntime): ReadPresentation
   }, [runtime, selection, view]);
 
   if (selection) {
-    let model: AccountDetailModel | null = null;
     let message = 'Loading verified history...';
     const current = selection.view === view && runtime.getSnapshot() === view;
     let retryable = false;
@@ -53,17 +56,19 @@ export function useIsolatedV9AccountRead(runtime: ReadRuntime): ReadPresentation
       try {
         if (read.failed) throw new Error('History unavailable');
         if (read.history) {
-          model = buildAccountDetail(selection.id, read.history, money => formatAccountAmount(money, preferences));
+          model = buildAccountDetail(selection.id, read.history, money => formatAccountAmount(money, preferences), month.month);
           message = model.investment ? 'Recorded opening position only. Not a contribution, funding transaction or market valuation.' : 'Posted movements only. Loan schedule is shown separately.';
         } else message = 'Account not found or inactive.';
       } catch { message = 'Account history could not be verified.'; retryable = true; }
     }
-    return { kind: 'detail', props: { model, paymentModes: null, paymentSheet: null, canAddPaymentMode: false,
+    return { kind: 'detail', props: { model, monthPicker: model ? month.picker : null,
+      monthAction: { label: month.label, trailingIcon: 'arrow_drop_down', accessibilityLabel: 'Choose summary month, ' + month.fullLabel,
+        disabled: !model || month.picker !== null, onPress: month.open }, paymentModes: null, paymentSheet: null, canAddPaymentMode: false,
       modeEditor: null, savedModeActions: null, deleteConfirmation: null, modeWritesAvailable: false, isSubmitting: false,
       notice: null, reduceMotion, onOpenPaymentModes: noop, onAddPaymentMode: noop,
       onDismissPaymentSheet: noop, onPressDismissPaymentSheet: noop, message: warning + ' ' + message,
       onRetry: retryable && current ? () => { if (runtime.getSnapshot() === view) { tap(); setSelection({ ...selection }); } } : undefined,
-      onBack: () => { tap(); setSelection(null); },
+      onBack: () => { if (month.isOpen()) { month.close(); return; } tap(); setSelection(null); },
     } };
 
   }

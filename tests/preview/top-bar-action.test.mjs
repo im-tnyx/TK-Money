@@ -185,3 +185,19 @@ test('Back/Add and compact Close/Save share the optical size policy', () => {
   assert.match(bar, /name="delete" size=\{size\} color=\{color\} \/>/);
   assert.match(tokens, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp28,\s*visibleIconSize: size\.dp18,\s*compactVisibleIconSize: size\.dp16/);
 });
+
+test('toolbar text selection uses a trailing official disclosure glyph and symmetric wider slots without another button', () => {
+  const bar = read('src/shared/ui/top-bar.tsx');
+  const button = read('src/shared/ui/button.tsx');
+  const tokens = read('src/shared/theme/tokens/components/navigation.ts');
+  assert.match(bar, /trailingIcon\?: 'arrow_drop_down'/);
+  assert.match(bar, /const hasTrailingIcon = hasTextAction && rightAction\?\.trailingIcon === 'arrow_drop_down'/);
+  assert.equal((bar.match(/hasTrailingIcon && styles.sideWithTrailingIcon/g) ?? []).length, 2);
+  assert.match(bar, /sideWithTrailingIcon: \{ width: topBar.trailingIconActionSideWidth \}/);
+  assert.match(bar, /label=\{rightAction.label\} iconPosition="end"\s*icon=\{hasTrailingIcon \? \(\{ color, size \}\) => <MaterialSymbol name="arrow_drop_down" size=\{size\} color=\{color\}/);
+  assert.match(tokens, /trailingIconActionSideWidth: size.dp88 \+ size.dp16/);
+  assert.match(button, /toolbar && props.icon && styles.toolbarLabelWithIcon/);
+  assert.match(button, /toolbarLabelWithIcon: \{ flexShrink: 1 \}/);
+  assert.equal((bar.match(/<Button\b/g) ?? []).length, 3);
+});
+

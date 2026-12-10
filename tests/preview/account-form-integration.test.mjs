@@ -585,7 +585,7 @@ test('civil Calendar has leading Date action, equal Month/Year mode targets and 
   const controller = read('src/features/accounts/use-add-account.ts');
   const reducer = read('src/features/accounts/account-setup-session.ts');
   const nav = read('src/features/accounts/calendar-picker-navigation.ts');
-  assert.match(calendar, /<View style=\{styles\.navigationRow\}>\s*<Pressable accessibilityRole="button" accessibilityLabel="Show dates"/);
+  assert.match(calendar, /<View style=\{styles\.navigationRow\}>\s*\{!periodOnly && <Pressable accessibilityRole="button" accessibilityLabel="Show dates"/);
   assert.match(calendar, /onPress=\{\(\) => onMode\('date'\)\}/);
   assert.match(calendar, /<MaterialSymbol name="calendar_month" weight=\{200\} size=\{accountFormTokens\.date\.iconSize\} color=\{mode === 'date' \? colors\.accent : colors\.textPrimary\}/);
   const materialSymbols = read('src/shared/ui/material-symbol.tsx');
