@@ -352,7 +352,8 @@ async function exactEventCheckout(head, event, root = ROOT) {
 
 function validMetro(value) {
   return value && validPid(value.pid) && validTicks(value.startTicks) &&
-    UUID.test(value.bootId ?? '') && Number.isSafeInteger(value.port) && value.port >= 8081 && value.port <= 8085;
+    UUID.test(value.bootId ?? '') && Number.isSafeInteger(value.port) && value.port >= 8081 && value.port <= 8085 &&
+    (value.custodyId === undefined || (typeof value.custodyId === 'string' && UUID.test(value.custodyId)));
 }
 
 export function validSession(value) {

@@ -10,6 +10,7 @@ import { TextDecoder } from 'node:util';
 import {
   commandSessionHasLiveMember, currentBootId, groupListener, inspectManagedMetro, isMobileCommand, listeners, metroGroup,
   ownedMetro, processIdentity, processStat, readManagedRecordSnapshot, retryOwnership, runSettledPreviewCommand,
+  METRO_CUSTODY_FILE, readMetroCustodySnapshot, requireRunningMetroCustody, requireSettledMetroCustody,
 } from '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
 
 export { isMobileCommand };
@@ -335,15 +336,41 @@ function requireUnchangedRecord(recordPath, snapshot) {
   }
 }
 
+// All journal cleanup is under the existing lifecycle flock. Remove the
+// Metro record first: an interrupted cleanup leaves a blocking journal.
+function clearMetroCustody(recordPath, expected) {
+  if (!expected) return;
+  const current = readMetroCustodySnapshot(recordPath);
+  if (!current || current.stamp !== expected.stamp || current.raw !== expected.raw) {
+    throw Error('ACTIVE_METRO_CUSTODY_CHANGED');
+  }
+  rmSync(join(dirname(recordPath), METRO_CUSTODY_FILE));
+  syncStateDirectory(dirname(recordPath));
+}
+
 // Call with the startup lock held. The read-only preflight uses the same
 // ownership inspection but only the starter can remove a stale record.
 export async function checkedManagedRecord(recoverStale = false, recordPath = PID_FILE, ensureFree = portIsFree, checkpoint) {
   if (checkpoint && recoverStale) throw Error('ACTIVE_EVENT_INPUT_DENIED');
   if (checkpoint) await checkpoint();
   const snapshot = readManagedRecordSnapshot(recordPath);
-  if (!snapshot) return null;
+  if (!snapshot) {
+    const journal = readMetroCustodySnapshot(recordPath);
+    if (journal) {
+      if (!recoverStale) throw Error('ACTIVE_METRO_CUSTODY_PENDING');
+      const settled = await retryOwnership(() => requireSettledMetroCustody(null, recordPath, true));
+      if (!settled || settled.header.id !== journal.header.id || readManagedRecordSnapshot(recordPath)) {
+        throw Error('ACTIVE_METRO_CUSTODY_CHANGED');
+      }
+      await ensureFree(settled.header.port);
+      if (readManagedRecordSnapshot(recordPath)) throw Error('ACTIVE_METRO_CUSTODY_CHANGED');
+      clearMetroCustody(recordPath, settled);
+      console.log('STALE_CUSTODY_CLEARED: Verified settled or previous-kernel-boot journal.');
+    }
+    return null;
+  }
   const { record } = snapshot;
-  const inspect = () => inspectManagedMetro(record, ROOT);
+  const inspect = () => inspectManagedMetro(record, ROOT, recordPath);
   const { state } = await retryOwnership(inspect, { checkpoint });
   if (state === 'OWNED_METRO') return record;
   if (!recoverStale) throw Error('STALE_RECORD: Run Live Expo Go Preview manually to recover the exited managed Metro.');
@@ -352,7 +379,9 @@ export async function checkedManagedRecord(recoverStale = false, recordPath = PI
     throw Error('OWNERSHIP_CHANGED: Managed Metro state changed during stale-record recovery.');
   }
   requireUnchangedRecord(recordPath, snapshot);
+  const journal = requireSettledMetroCustody(record, recordPath, true);
   rmSync(recordPath);
+  if (journal) { syncStateDirectory(dirname(recordPath)); clearMetroCustody(recordPath, journal); }
   console.log('STALE_RECORD_CLEARED: Managed Metro exited and its group and port are clear.');
   return null;
 }
@@ -669,7 +698,7 @@ async function verifiedRemaining(record, original, readGroup, verify) {
 export async function stopOwnedMetro(record, {
   verify, readGroup, readListener, send, ensureFree, forceAfterTimeout = false,
   readLeader = processStat,
-  pause = wait, now = Date.now, log = console.log, checkpoint, readSessionMembers,
+  pause = wait, now = Date.now, log = console.log, checkpoint, readSessionMembers, settleCustody,
 }) {
   if (checkpoint && forceAfterTimeout) throw Error('ACTIVE_EVENT_INPUT_DENIED');
   if (checkpoint) await checkpoint();
@@ -710,11 +739,27 @@ export async function stopOwnedMetro(record, {
       throw Error('STOP_TIMEOUT: Managed Metro group remains after shutdown. Inspect the private preview state.');
     }
   }
+  if (settleCustody) await settleCustody();
+  // Recheck the port and original session after the custody wait, not
+  // only before it. Never signal a discovered extra session/group member.
   await ensureFree(record.port ?? PORT);
-  // Do not expand PIDFD signaling to another process group. Deny reuse
-  // if observation finds any remaining member of the original session.
   if (readSessionMembers && readSessionMembers(record.pid)) throw Error('ACTIVE_COMMAND_UNSETTLED');
   if (checkpoint) await checkpoint();
+}
+
+// Once TERM was admitted, wait for the positive persistent-supervisor
+// receipt without racing it against Stop. Timeout is uncertainty; never
+// signal the supervisor or adopted/escaped descendants to force success.
+async function waitMetroCustodySettlement(record) {
+  const deadline = Date.now() + TERM_TIMEOUT_MS;
+  do {
+    try { return requireSettledMetroCustody(record, PID_FILE, true); }
+    catch (error) {
+      if (error?.code !== 'OWNERSHIP_RACE') throw error;
+      await wait(250);
+    }
+  } while (Date.now() < deadline);
+  throw Error('ACTIVE_METRO_CUSTODY_UNSETTLED');
 }
 
 export async function stopManaged(record, manual = false, checkpoint) {
@@ -733,17 +778,25 @@ export async function stopManaged(record, manual = false, checkpoint) {
       if (checkpoint) return signalEventMetroGroup(pid, group, signal, async () => {
         await checkpoint();
         requireUnchangedRecord(PID_FILE, snapshot);
+        requireRunningMetroCustody(record, PID_FILE);
       });
       requireUnchangedRecord(PID_FILE, snapshot);
+      // Manual escalation is only for the original legacy path; a
+      // supervised runtime never expands or forcibly escalates custody.
+      if (record.custodyId && signal !== 'SIGTERM') throw Error('ACTIVE_METRO_CUSTODY_UNSETTLED');
+      requireRunningMetroCustody(record, PID_FILE);
       signalMetroGroup(pid, group, signal);
     },
     ensureFree: portIsFree,
-    forceAfterTimeout: streamed && manual, checkpoint,
-    readSessionMembers: checkpoint ? commandSessionHasLiveMember : undefined,
+    forceAfterTimeout: streamed && manual && !record.custodyId, checkpoint,
+    readSessionMembers: checkpoint || record.custodyId ? commandSessionHasLiveMember : undefined,
+    settleCustody: record.custodyId ? () => waitMetroCustodySettlement(record) : undefined,
   });
   if (checkpoint) await checkpoint();
   requireUnchangedRecord(PID_FILE, snapshot);
+  const journal = requireSettledMetroCustody(record, PID_FILE, true);
   rmSync(PID_FILE);
+  if (journal) { syncStateDirectory(STATE); clearMetroCustody(PID_FILE, journal); }
 }
 
 export function candidatePorts(manual, preferredPort = PORT) {
@@ -780,18 +833,131 @@ async function selectPort(manual, preferredPort) {
   throw Error('No free managed preview port in the approved range.');
 }
 
+// Event-only persistent subreaper. The journal FD is opened and fsynced
+// before spawn; the child receives no journal/environment-channel FD.
+// No lifecycle API, privilege change, automatic restart or signal handler.
+const PERSISTENT_METRO_SUPERVISOR = String.raw`
+import ctypes, json, os, subprocess, sys
+
+libc = ctypes.CDLL(None, use_errno=True)
+value = ctypes.c_int()
+if (libc.prctl(36, 1, 0, 0, 0) != 0 or
+    libc.prctl(37, ctypes.byref(value), 0, 0, 0) != 0 or value.value != 1):
+    sys.exit(1)
+os.close(os.pidfd_open(os.getpid()))
+os.set_inheritable(3, False)
+os.set_inheritable(4, False)
+with os.fdopen(4, "rb") as channel:
+    raw = channel.read(1048577)
+if len(raw) > 1048576:
+    sys.exit(1)
+env = json.loads(raw)
+del raw
+if not isinstance(env, dict) or any(not isinstance(k, str) or not isinstance(v, str) for k, v in env.items()):
+    sys.exit(1)
+
+def ticks(pid):
+    with open("/proc/%d/stat" % pid, encoding="ascii") as stat:
+        return stat.read().rsplit(")", 1)[1].split()[19]
+
+def receipt(data):
+    payload = (json.dumps(data, separators=(",", ":")) + "\n").encode("ascii")
+    if os.write(3, payload) != len(payload):
+        raise OSError("receipt")
+    os.fsync(3)
+
+identity = {"id": sys.argv[1], "supervisorPid": os.getpid(), "supervisorTicks": ticks(os.getpid())}
+child = subprocess.Popen(["npm", "run", "mobile", "--", "--port", sys.argv[2]],
+                         env=env, close_fds=True, start_new_session=True)
+del env
+identity.update(pid=child.pid, startTicks=ticks(child.pid))
+receipt(dict(identity, kind="launch"))
+adopted = False
+status = None
+while True:
+    try:
+        pid, raw_status = os.waitpid(-1, 0)
+    except ChildProcessError:
+        break
+    if pid == child.pid:
+        status = os.waitstatus_to_exitcode(raw_status)
+        child.returncode = status
+    else:
+        adopted = True
+if status is None:
+    sys.exit(1)
+receipt(dict(identity, kind="settled", status=status, adopted=adopted))
+os.close(3)
+`;
+
+function launchPersistentMetro(port, logFd) {
+  const header = { version: 1, id: randomUUID(), bootId: currentBootId(),
+    initTicks: processStat(1)?.startTicks, port };
+  if (!/^[0-9]+$/.test(header.initTicks ?? '')) throw Error('ACTIVE_METRO_CUSTODY_LOST');
+  const env = Buffer.from(JSON.stringify(Object.fromEntries(Object.entries(metroChildEnvironment())
+    .filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)]))));
+  if (env.length > 1048576) throw Error('ACTIVE_METRO_CUSTODY_INVALID');
+  const fd = openSync(join(STATE, METRO_CUSTODY_FILE),
+    constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_APPEND | constants.O_NOFOLLOW, 0o600);
+  try {
+    writeFileSync(fd, JSON.stringify(header) + '\n');
+    fsyncSync(fd);
+    syncStateDirectory(STATE);
+    const child = spawn('/usr/bin/python3', ['-I', '-S', '-c', PERSISTENT_METRO_SUPERVISOR,
+      header.id, String(port)], {
+      cwd: ROOT, detached: true, shell: false,
+      env: { PATH: '/usr/bin:/bin', LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' },
+      stdio: ['ignore', logFd, logFd, fd, 'pipe'],
+    });
+    // A lost parent or partial launch is fenced by the durable reservation.
+    child.on('error', () => {});
+    child.stdio[4].on('error', () => {});
+    child.stdio[4].end(env);
+    child.unref();
+    return { child, header };
+  } finally { closeSync(fd); }
+}
+
+async function awaitPersistentLaunch(supervisor, checkpoint) {
+  const deadline = Date.now() + 5000;
+  do {
+    await checkpoint();
+    const journal = await retryOwnership(() => readMetroCustodySnapshot(PID_FILE), { checkpoint });
+    if (!journal || journal.header.id !== supervisor.header.id ||
+        journal.header.bootId !== supervisor.header.bootId || journal.header.port !== supervisor.header.port) {
+      throw Error('ACTIVE_METRO_CUSTODY_CHANGED');
+    }
+    if (journal.launch) {
+      if (journal.launch.supervisorPid !== supervisor.child.pid || journal.settled) {
+        throw Error('ACTIVE_METRO_CUSTODY_LOST');
+      }
+      return journal.launch;
+    }
+    if (!supervisor.child.pid || supervisor.child.exitCode !== null || supervisor.child.signalCode !== null) {
+      throw Error('ACTIVE_METRO_CUSTODY_LOST');
+    }
+    await wait(100);
+  } while (Date.now() < deadline);
+  throw Error('ACTIVE_METRO_CUSTODY_LOST');
+}
+
 export async function startAttempt(fingerprint, manual, preferredPort, checkpoint, signal) {
   if ((checkpoint !== undefined && (typeof checkpoint !== 'function' || manual)) ||
       (signal !== undefined && (!(signal instanceof AbortSignal) || !checkpoint))) {
     throw Error('ACTIVE_EVENT_INPUT_DENIED');
   }
   if (checkpoint) await checkpoint();
+  if (readMetroCustodySnapshot(PID_FILE)) throw Error('ACTIVE_METRO_CUSTODY_PENDING');
+  if (checkpoint && readManagedRecordSnapshot(PID_FILE)) throw Error('ACTIVE_METRO_CUSTODY_PENDING');
   const port = await selectPort(manual, preferredPort);
   if (checkpoint) await checkpoint();
+  if (readMetroCustodySnapshot(PID_FILE)) throw Error('ACTIVE_METRO_CUSTODY_PENDING');
+  if (checkpoint && readManagedRecordSnapshot(PID_FILE)) throw Error('ACTIVE_METRO_CUSTODY_PENDING');
   const logFd = openSync(LOG_FILE, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW, 0o600);
-  let child;
+  let child, supervisor;
   try {
-    child = spawn('npm', ['run', 'mobile', '--', '--port', String(port)], {
+    if (checkpoint) { supervisor = launchPersistentMetro(port, logFd); child = supervisor.child; }
+    else child = spawn('npm', ['run', 'mobile', '--', '--port', String(port)], {
       cwd: ROOT, detached: true, stdio: ['ignore', logFd, logFd],
       env: metroChildEnvironment(),
     });
@@ -801,39 +967,40 @@ export async function startAttempt(fingerprint, manual, preferredPort, checkpoin
   let exited = false;
   child.once('exit', () => { exited = true; });
   child.once('error', () => { exited = true; });
-  // Event cancellation before identity publication can leave a launched
-  // child without a Metro record. Never adopt or signal it speculatively:
-  // the controller's durable interrupted marker blocks same-boot recovery.
-  if (checkpoint) child.unref();
-  if (!child.pid) {
-    throw Error('START_FAILED: Unable to launch Metro; inspect the private Codespace log.');
-  }
-  const started = processStat(child.pid);
+  if (!child.pid) throw Error('START_FAILED: Unable to launch Metro; inspect the private Codespace log.');
+  const launch = supervisor ? await awaitPersistentLaunch(supervisor, checkpoint) : null;
+  const metroPid = launch?.pid ?? child.pid;
+  const started = processStat(metroPid);
+  if (launch && (!started || started.startTicks !== launch.startTicks)) throw Error('ACTIVE_METRO_CUSTODY_LOST');
   let verified = false;
   const idDeadline = Date.now() + 5000;
   while (started && Date.now() < idDeadline && !exited) {
-    verified = await retryOwnership(() => checkStartupIdentity(child.pid, started.startTicks, processIdentity(child.pid)), { checkpoint });
+    verified = await retryOwnership(() => checkStartupIdentity(metroPid, started.startTicks, processIdentity(metroPid)), { checkpoint });
     if (verified) break;
     await wait(100);
   }
   if (!verified || exited) {
-    if ((exited || !started || started.state === 'Z') && metroGroup(child.pid).size === 0) {
+    if (supervisor) throw Error('ACTIVE_METRO_CUSTODY_LOST');
+    if ((exited || !started || started.state === 'Z') && metroGroup(metroPid).size === 0) {
       await portIsFree(port);
-      if (checkpoint && commandSessionHasLiveMember(child.pid)) throw Error('ACTIVE_COMMAND_UNSETTLED');
+      if (checkpoint && commandSessionHasLiveMember(metroPid)) throw Error('ACTIVE_COMMAND_UNSETTLED');
       if (checkpoint) await checkpoint();
       return { reason: 'START_EXITED', category: startupFailure() };
     }
     throw Error('START_IDENTITY_UNKNOWN: Could not verify the launched command. Inspect the dedicated Codespace.');
   }
   const record = {
-    pid: child.pid, startTicks: started.startTicks, bootId: currentBootId(), runtimeFingerprint: fingerprint, port,
+    pid: metroPid, startTicks: started.startTicks, bootId: currentBootId(), runtimeFingerprint: fingerprint, port,
+    ...(supervisor ? { custodyId: supervisor.header.id } : {}),
   };
   const pending = join(STATE, 'metro-' + randomUUID() + '.tmp');
   try {
     await retryOwnership(() => {
-      requireStartupIdentity(child.pid, started.startTicks);
-      writeFileSync(pending, JSON.stringify(record), { flag: 'wx', mode: 0o600 });
+      requireStartupIdentity(metroPid, started.startTicks);
+      if (supervisor) requireRunningMetroCustody(record, PID_FILE);
+      writeFileSync(pending, JSON.stringify(record), { flag: 'wx', mode: 0o600, flush: Boolean(supervisor) });
       renameSync(pending, PID_FILE);
+      if (supervisor) syncStateDirectory(STATE);
     }, { checkpoint });
   } finally { rmSync(pending, { force: true }); }
   child.unref();
@@ -841,7 +1008,7 @@ export async function startAttempt(fingerprint, manual, preferredPort, checkpoin
   let reason = 'START_TIMEOUT';
   while (Date.now() < deadline) {
     if (checkpoint) await checkpoint();
-    if (exited) {
+    if (exited || (supervisor && !processStat(metroPid))) {
       reason = 'START_EXITED';
       break;
     }
@@ -957,7 +1124,7 @@ export async function syncSelected(before, target, manual = false, activeOnly = 
     const currentRecord = checkpoint ? await checkedManagedRecord(false, undefined, undefined, checkpoint)
       : await checkedManagedRecord();
     if (!currentRecord || currentRecord.pid !== managed.pid ||
-        currentRecord.startTicks !== managed.startTicks ||
+        currentRecord.startTicks !== managed.startTicks || currentRecord.custodyId !== managed.custodyId ||
         (checkpoint ? await eventTunnel(currentRecord) : await ownedTunnel(currentRecord)) !== previousTunnel) {
       throw Error('Source synchronized, but the existing Metro/tunnel session could not be confirmed.');
     }

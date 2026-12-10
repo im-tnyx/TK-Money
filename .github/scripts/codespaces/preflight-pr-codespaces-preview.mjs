@@ -2,7 +2,7 @@
 import { closeSync, constants, fstatSync, openSync, readFileSync, readlinkSync, lstatSync, readdirSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
 
@@ -41,7 +41,7 @@ function statFields(stat) {
   const end = stat.lastIndexOf(')');
   if (end < 0) throw Error('Invalid Linux process stat.');
   const fields = stat.slice(end + 1).trim().split(/\s+/);
-  return { state: fields[0], group: Number(fields[2]), session: Number(fields[3]), startTicks: fields[19] };
+  return { state: fields[0], parent: Number(fields[1]), group: Number(fields[2]), session: Number(fields[3]), startTicks: fields[19] };
 }
 
 const gone = (error) => ['ENOENT', 'ESRCH'].includes(error.code);
@@ -380,7 +380,7 @@ export function classifyRecord(record, leader, group, listener, projectRoot = ro
   return 'OWNED_METRO';
 }
 
-export function inspectManagedMetro(record, projectRoot = root) {
+export function inspectManagedMetro(record, projectRoot = root, managedPath = recordPath) {
   const stat = processStat(record.pid);
   if (stat && record.bootId && record.bootId !== currentBootId()) {
     throw Error('PID_REUSED: Previous-boot Metro PID is present in the current process table.');
@@ -401,7 +401,10 @@ export function inspectManagedMetro(record, projectRoot = root) {
     const latest = metroGroup(record.pid);
     if (latest.size !== group.size || [...latest].some(([pid, ticks]) => group.get(pid) !== ticks)) throw race();
   }
-  return { state: classifyRecord(record, leader, group, listener, projectRoot), listener, group };
+  const state = classifyRecord(record, leader, group, listener, projectRoot);
+  if (state === 'OWNED_METRO') requireRunningMetroCustody(record, managedPath);
+  else requireSettledMetroCustody(record, managedPath, true);
+  return { state, listener, group };
 }
 
 export function managedListener(record, projectRoot = root) {
@@ -449,7 +452,9 @@ export function readManagedRecordSnapshot(recordPath) {
       const port = record?.port ?? 8081;
       if (!Number.isSafeInteger(record?.pid) || record.pid <= 1 || !/^[0-9]+$/.test(record.startTicks) ||
           typeof record.startTicks !== 'string' || !Number.isSafeInteger(port) || port < 8081 || port > 8085 ||
-          (record.bootId !== undefined && !/^[0-9a-f-]{36}$/.test(record.bootId))) {
+          (record.bootId !== undefined && !/^[0-9a-f-]{36}$/.test(record.bootId)) ||
+          (record.custodyId !== undefined && (typeof record.custodyId !== 'string' ||
+            !CUSTODY_UUID.test(record.custodyId) || !record.bootId))) {
         throw Error('RECORD_INVALID: Managed Metro record has an unsupported PID, identity or port.');
       }
       return { record, stamp, raw };
@@ -462,6 +467,117 @@ export function readManagedRecordSnapshot(recordPath) {
   }
 }
 
+export const METRO_CUSTODY_FILE = 'metro-custody.jsonl';
+const CUSTODY_UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const custodyPid = value => Number.isSafeInteger(value) && value > 1;
+const custodyTicks = value => typeof value === 'string' && /^[0-9]+$/.test(value);
+
+// Immutable reservation plus append-only launch/settlement receipts. A
+// missing, unsafe or partial receipt is uncertainty, not an empty port.
+export function readMetroCustodySnapshot(managedPath = recordPath) {
+  const path = join(dirname(managedPath), METRO_CUSTODY_FILE);
+  const initial = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+  if (!initial) return null;
+  const safe = stat => stat?.isFile() && stat.uid === BigInt(process.getuid()) &&
+    (stat.mode & 0o077n) === 0n && stat.nlink === 1n && stat.size <= 4096n;
+  if (!safe(initial)) throw Error('ACTIVE_METRO_CUSTODY_UNSAFE');
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const before = fstatSync(fd, { bigint: true });
+    if (!safe(before)) throw Error('ACTIVE_METRO_CUSTODY_UNSAFE');
+    const stamp = recordStamp(before);
+    const raw = readFileSync(fd, 'utf8');
+    const after = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+    if (!safe(after) || recordStamp(initial) !== stamp || recordStamp(after) !== stamp ||
+        recordStamp(fstatSync(fd, { bigint: true })) !== stamp) throw race();
+    let header, launch, settled;
+    try {
+      if (!raw.endsWith('\n')) throw Error('partial');
+      const lines = raw.trimEnd().split('\n');
+      if (lines.length > 3) throw Error('extra');
+      [header, launch, settled] = lines.map(line => JSON.parse(line));
+    } catch { throw Error('ACTIVE_METRO_CUSTODY_INVALID'); }
+    if (!header || header.version !== 1 || typeof header.id !== 'string' || !CUSTODY_UUID.test(header.id) ||
+        typeof header.bootId !== 'string' || !CUSTODY_UUID.test(header.bootId) || !custodyTicks(header.initTicks) ||
+        !Number.isSafeInteger(header.port) || header.port < 8081 || header.port > 8085 ||
+        (launch !== undefined && (!launch || launch.kind !== 'launch' || launch.id !== header.id ||
+          !custodyPid(launch.supervisorPid) || !custodyTicks(launch.supervisorTicks) ||
+          !custodyPid(launch.pid) || !custodyTicks(launch.startTicks) || launch.pid === launch.supervisorPid)) ||
+        (settled !== undefined && (!settled || !launch || settled.kind !== 'settled' ||
+          settled.id !== header.id || settled.supervisorPid !== launch.supervisorPid ||
+          settled.supervisorTicks !== launch.supervisorTicks || settled.pid !== launch.pid ||
+          settled.startTicks !== launch.startTicks || typeof settled.adopted !== 'boolean' ||
+          !Number.isInteger(settled.status) || settled.status < -64 || settled.status > 255))) {
+      throw Error('ACTIVE_METRO_CUSTODY_INVALID');
+    }
+    return { header, launch, settled, stamp, raw };
+  } finally { closeSync(fd); }
+}
+
+function linkedCustody(record, managedPath) {
+  const journal = readMetroCustodySnapshot(managedPath);
+  if (!journal) {
+    if (record?.custodyId) throw Error('ACTIVE_METRO_CUSTODY_LOST');
+    return null;
+  }
+  if (record && (record.custodyId !== journal.header.id || record.bootId !== journal.header.bootId ||
+      record.port !== journal.header.port || !journal.launch || record.pid !== journal.launch.pid ||
+      record.startTicks !== journal.launch.startTicks)) throw Error('ACTIVE_METRO_CUSTODY_MISMATCH');
+  return journal;
+}
+
+export function requireRunningMetroCustody(record, managedPath = recordPath) {
+  const journal = linkedCustody(record, managedPath);
+  if (!journal) return null; // pre-existing manual/legacy Metro
+  const { header, launch, settled } = journal;
+  if (!launch || settled || header.bootId !== currentBootId() ||
+      header.initTicks !== processStat(1)?.startTicks) throw Error('ACTIVE_METRO_CUSTODY_LOST');
+  const supervisor = processStat(launch.supervisorPid);
+  const child = processStat(launch.pid);
+  if (!live(supervisor) || supervisor.startTicks !== launch.supervisorTicks ||
+      supervisor.group !== launch.supervisorPid || supervisor.session !== launch.supervisorPid ||
+      !live(child) || child.startTicks !== launch.startTicks || child.parent !== launch.supervisorPid) {
+    throw Error('ACTIVE_METRO_CUSTODY_LOST');
+  }
+  try {
+    if (lstatSync('/proc/' + launch.supervisorPid).uid !== process.getuid()) {
+      throw Error('ACTIVE_METRO_CUSTODY_LOST');
+    }
+  } catch { throw Error('ACTIVE_METRO_CUSTODY_LOST'); }
+  const again = processStat(launch.supervisorPid), leader = processStat(launch.pid);
+  if (!live(again) || again.startTicks !== launch.supervisorTicks ||
+      again.group !== launch.supervisorPid || again.session !== launch.supervisorPid ||
+      !live(leader) || leader.startTicks !== launch.startTicks || leader.parent !== launch.supervisorPid) {
+    throw Error('ACTIVE_METRO_CUSTODY_LOST');
+  }
+  // The legacy Metro UID/cwd/command/listener predicates still apply.
+  // These extra identities are evidence, not protection against same UID.
+  return journal;
+}
+
+export function requireSettledMetroCustody(record, managedPath = recordPath, allowNewBoot = false) {
+  const journal = linkedCustody(record, managedPath);
+  if (!journal) return null;
+  const { header, launch, settled } = journal;
+  const newBoot = header.bootId !== currentBootId();
+  if (newBoot && !allowNewBoot) throw Error('ACTIVE_METRO_CUSTODY_BOOT_CHANGED');
+  // Do not treat a changed init PID/start time as a kernel reboot. On the
+  // same kernel require positive supervisor settlement evidence.
+  if (!newBoot) {
+    if (!launch) throw Error('ACTIVE_METRO_CUSTODY_LOST');
+    const supervisor = processStat(launch.supervisorPid);
+    if (live(supervisor) && supervisor.startTicks === launch.supervisorTicks) throw race();
+    if (!settled || (supervisor && supervisor.startTicks !== launch.supervisorTicks)) {
+      throw Error('ACTIVE_METRO_CUSTODY_LOST');
+    }
+  }
+  if (launch && (live(processStat(launch.pid)) || live(processStat(launch.supervisorPid)) ||
+      commandSessionHasLiveMember(launch.pid) || commandSessionHasLiveMember(launch.supervisorPid))) {
+    throw Error('ACTIVE_METRO_CUSTODY_UNSETTLED');
+  }
+  return journal;
+}
+
 export function readManagedRecord(recordPath) {
   return readManagedRecordSnapshot(recordPath)?.record ?? null;
 }
@@ -472,18 +588,29 @@ export async function requirePreviewListener(expected, checkpoint) {
   if (!record || await retryOwnership(() => managedListener(record), { checkpoint }) !== 'OWNED') {
     throw Error('Metro listener ownership is uncertain.');
   }
-  const { pid, startTicks, bootId, port = 8081 } = record;
+  const { pid, startTicks, bootId, port = 8081, custodyId } = record;
   if (expected && (expected.pid !== pid || expected.startTicks !== startTicks ||
-      expected.bootId !== bootId || expected.port !== port)) {
+      expected.bootId !== bootId || expected.port !== port || expected.custodyId !== custodyId)) {
     throw Error('Managed Metro instance changed during source verification.');
   }
-  return { pid, startTicks, bootId, port };
+  return { pid, startTicks, bootId, port, ...(custodyId ? { custodyId } : {}) };
 }
 
 async function main() {
   const manual = process.argv.includes('--manual');
   const record = readManagedRecord(recordPath);
   if (!record) {
+    const journal = readMetroCustodySnapshot(recordPath);
+    if (journal) {
+      if (!manual) throw Error('ACTIVE_METRO_CUSTODY_PENDING');
+      const settled = await retryOwnership(() => requireSettledMetroCustody(null, recordPath, true));
+      if (!settled || settled.header.id !== journal.header.id) throw Error('ACTIVE_METRO_CUSTODY_CHANGED');
+      if (!await freePort(settled.header.port) || listeners(settled.header.port).size) {
+        throw Error('ACTIVE_METRO_CUSTODY_UNSETTLED');
+      }
+      console.log('STALE_RECORD');
+      return;
+    }
     const portFree = await freePort() && listeners().size === 0;
     console.log(preflightDecision(false, null, null, portFree, 'EMPTY', manual));
     return;

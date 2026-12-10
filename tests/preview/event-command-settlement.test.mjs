@@ -244,3 +244,35 @@ test('command custody keeps stdout separate from private proof and preserves exp
     await assert.rejects(runSettledPreviewCommand(join(cwd, 'nonexistent'), [],
       { cwd, checkpoint: guarded() }), /^Error: ACTIVE_COMMAND_SPAWN_FAILED$/);
   });
+
+test('finite supervisor loss never accepts a missing settlement receipt',
+  { skip: !linux, timeout: 15000 }, async t => {
+    const cwd = temporary(t), ready = join(cwd,'ready'), release = join(cwd,'release'), done = join(cwd,'done');
+    // Fault injection from an isolated synthetic command targets only its
+    // actual subreaper parent; no real preview or arbitrary PID is used.
+    const program = [
+      'import os, signal, sys, time',
+      'ready, release, done = sys.argv[1:]',
+      'parent = os.getppid()',
+      'if parent <= 1: raise SystemExit(1)',
+      'fd = os.pidfd_open(parent)',
+      'with open("/proc/%d/cmdline" % parent, "rb") as f: cmd = f.read()',
+      'if os.getppid() != parent or os.getsid(parent) != parent or os.getpgid(parent) != parent or b"libc.prctl(36" not in cmd:',
+      '    raise SystemExit(1)',
+      'open(ready, "w").close()',
+      'signal.pidfd_send_signal(fd, signal.SIGKILL)',
+      'os.close(fd)',
+      'deadline = time.monotonic() + 8',
+      'while not os.path.exists(release) and time.monotonic() < deadline: time.sleep(0.01)',
+      'open(done, "w").close()',
+    ].join('\n');
+    const result = runSettledPreviewCommand('/usr/bin/python3',['-I','-c',program,ready,release,done],
+      { cwd, checkpoint: guarded(), capture: false, timeout: 5000 });
+    const denied = assert.rejects(result, /^Error: ACTIVE_COMMAND_UNSETTLED$/);
+    denied.catch(()=>{});
+    try {
+      await untilFile(ready);
+      await denied;
+      assert.equal(existsSync(done), false);
+    } finally { writeFileSync(release,'release'); await untilFile(done); }
+  });
