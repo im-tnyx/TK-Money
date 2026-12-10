@@ -49,11 +49,17 @@ test('detail renders one non-sticky monthly summary card with account balance an
   const top = detail.slice(detail.indexOf('<Card border="outline">'), detail.indexOf('{model?.days.map'));
   assert.equal((top.match(/<Card\b/g) ?? []).length, 1);
   assert.match(top, /monthly.deposit[\s\S]*?monthly.withdraw[\s\S]*?monthly.total[\s\S]*?model\?\.balance/);
-  assert.match(top, /summaryRow[\s\S]*?!isCreditCard && \[styles.lastColumn,[\s\S]*?BankPaymentModeAddButton[\s\S]*?CreditCardDetailSection/);
+  assert.match(top, /summaryRow[\s\S]*?!isCreditCard && <View style=\{\[styles.summaryDivider,[\s\S]*?BankPaymentModeAddButton[\s\S]*?CreditCardDetailSection/);
   assert.doesNotMatch(detail, /StickySummarySurface|useStickyHeaderDock|stickySummary|fullWidthContent|onDetailScroll|detailInset/);
-  assert.match(detail, /summaryRow: \{ flexDirection: 'row'/);
-  assert.match(detail, /lastColumn: \{ borderLeftWidth: StyleSheet.hairlineWidth \}/);
-  assert.match(detail, /summaryColumn: \{ flex: 1, minWidth: 0,/);
+  assert.match(detail, /summaryRow: \{ flexDirection: 'row', alignItems: 'stretch' \}/);
+  assert.match(detail, /summaryGap: \{ flexGrow: 1, flexShrink: 0, flexBasis: 0, minWidth: transactionHistoryTokens.accountCard.columnGap, alignItems: 'center' \}/);
+  assert.match(detail, /summaryDivider: \{ flex: 1, width: StyleSheet.hairlineWidth \}/);
+  assert.match(detail, /summaryColumn: \{ flexGrow: 0, flexShrink: 1, minWidth: 0,/);
+  const summary = top.slice(top.indexOf('<View style={styles.summaryRow}>'), top.indexOf('{paymentModes !== null'));
+  assert.equal((summary.match(/style=\{styles.summaryColumn\}/g) ?? []).length, 4);
+  assert.equal((summary.match(/accessible=\{false\} pointerEvents="none" style=\{styles.summaryGap\}/g) ?? []).length, 3);
+  assert.match(summary, /styles.summaryColumn[\s\S]*?styles.summaryGap[\s\S]*?styles.summaryColumn[\s\S]*?styles.summaryGap[\s\S]*?styles.summaryColumn[\s\S]*?styles.summaryGap[\s\S]*?!isCreditCard && <View style=\{\[styles.summaryDivider, \{ backgroundColor: dividerColor \}\]\} \/>[\s\S]*?styles.summaryColumn/);
+  assert.doesNotMatch(summary, /numberOfLines|ellipsizeMode|adjustsFontSizeToFit/);
   assert.match(detail, /summaryStart: \{ textAlign: I18nManager.isRTL \? 'right' : 'left' \}/);
   assert.match(detail, /summaryEnd: \{ textAlign: I18nManager.isRTL \? 'left' : 'right' \}/);
   assert.match(top, /\[caption, styles.summaryStart\]\}>\{isCreditCard \? 'Credit' : 'Deposit'\}/);
@@ -226,7 +232,7 @@ test('shared account detail omits the history heading for all groups without dro
   assert.match(detail, /model \? 'No transactions' : 'History unavailable'/);
 });
 
-test('linked payment mode disclosure trims horizontal SVG whitespace at original scale with a 4dp gap and follows the actual list sheet', () => {
+test('linked payment mode disclosure uses stable compact SVG geometry with a 6dp gap and follows the actual list sheet', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const hook = read('src/features/accounts/use-account-detail.ts');
   const icons = read('src/shared/ui/material-symbol.tsx');
@@ -242,7 +248,7 @@ test('linked payment mode disclosure trims horizontal SVG whitespace at original
   assert.match(icons, /resolveDisclosureOpticalGeometry\(props.name, size\)/);
   assert.match(icons, /<MaterialGlyph size=\{size\} color=\{color\} viewBox=\{viewBox\} d=\{symbol.d\} canvasWidth=\{canvasWidth\} \/>/);
   assert.match(tokens, /leading: \{ iconSize: size.dp20/);
-  assert.match(tokens, /paymentMode: \{ disclosureIconSize: size.dp32, disclosureGap: size.dp4,/);
+  assert.match(tokens, /paymentMode: \{ disclosureIconSize: size.dp32, disclosureGap: size.dp6,/);
   assert.match(icons, /arrow_right: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M404-335\.69v-288\.62L548\.31-480 404-335\.69Z'/);
   assert.match(icons, /arrow_drop_down: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M480-411\.69 335\.69-556h288\.62L480-411\.69Z'/);
   assert.match(hook, /onOpenPaymentModes: \(\) => openPaymentSheet\('list'\)/);

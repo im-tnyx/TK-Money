@@ -52,15 +52,20 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
             <Text style={[caption, styles.summaryStart]}>{isCreditCard ? 'Credit' : 'Deposit'}</Text>
             <Text style={[amount, styles.summaryStart, { color: colors.transactionDeposit }]}>{model?.monthly.deposit ?? '\u2014'}</Text>
           </View>
+          <View accessible={false} pointerEvents="none" style={styles.summaryGap} />
           <View style={styles.summaryColumn}>
             <Text style={[caption, styles.center]}>Withdraw</Text>
             <Text style={[amount, styles.center, { color: colors.destructive }]}>{model?.monthly.withdraw ?? '\u2014'}</Text>
           </View>
+          <View accessible={false} pointerEvents="none" style={styles.summaryGap} />
           <View style={styles.summaryColumn}>
             <Text style={[caption, styles.center]}>Total</Text>
             <Text style={[amount, styles.center]}>{model?.monthly.total ?? '\u2014'}</Text>
           </View>
-          <View style={[styles.summaryColumn, !isCreditCard && [styles.lastColumn, { borderLeftColor: dividerColor }]]}>
+          <View accessible={false} pointerEvents="none" style={styles.summaryGap}>
+            {!isCreditCard && <View style={[styles.summaryDivider, { backgroundColor: dividerColor }]} />}
+          </View>
+          <View style={styles.summaryColumn}>
             <Text style={[caption, styles.summaryEnd]}>{isCreditCard || model?.loan ? 'Outstanding' : 'Balance'}</Text>
             <Text style={[balance, styles.summaryEnd]}>{(isCreditCard ? model?.creditCard?.outstanding : model?.loan?.outstandingPrincipal ?? model?.balance) ?? '\u2014'}</Text>
           </View>
@@ -121,8 +126,9 @@ const styles = StyleSheet.create({
   paymentHeading: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.disclosureGap },
   paymentHeadingLabel: { flexShrink: 1 },
   balanceCard: { paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.lg },
-  summaryRow: { flexDirection: 'row', gap: transactionHistoryTokens.accountCard.columnGap, alignItems: 'flex-start' },
-  lastColumn: { borderLeftWidth: StyleSheet.hairlineWidth },
+  summaryRow: { flexDirection: 'row', alignItems: 'stretch' },
+  summaryGap: { flexGrow: 1, flexShrink: 0, flexBasis: 0, minWidth: transactionHistoryTokens.accountCard.columnGap, alignItems: 'center' },
+  summaryDivider: { flex: 1, width: StyleSheet.hairlineWidth },
   cardDivider: { height: StyleSheet.hairlineWidth },
   historyContent: { gap: settingsLayoutTokens.sectionGap },
   summary: { padding: spacing.lg, gap: spacing.sm },
@@ -132,7 +138,7 @@ const styles = StyleSheet.create({
   dayAmount: { flex: 1, minWidth: 0, textAlign: 'right' },
   right: { textAlign: 'right' },
   dayHeader: { ...transactionHistoryTokens.header, alignItems: 'center', alignSelf: 'stretch', borderBottomWidth: StyleSheet.hairlineWidth },
-  summaryColumn: { flex: 1, minWidth: 0, gap: transactionHistoryTokens.summary.labelGap },
+  summaryColumn: { flexGrow: 0, flexShrink: 1, minWidth: 0, gap: transactionHistoryTokens.summary.labelGap },
   center: { textAlign: 'center' },
   summaryStart: { textAlign: I18nManager.isRTL ? 'right' : 'left' },
   summaryEnd: { textAlign: I18nManager.isRTL ? 'left' : 'right' },
