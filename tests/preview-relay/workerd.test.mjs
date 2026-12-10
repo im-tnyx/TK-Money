@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac, randomUUID, webcrypto } from 'node:crypto';
 import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { join, isAbsolute } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -12,6 +14,10 @@ import { AUDIENCE, REPO_ID, REPO, base64url, canonicalClaims } from '../../.gith
 
 import { createManualIssuer } from '../../.github/scripts/codespaces/event-relay/issuer.mjs';
 import { bindEventReceiver } from '../../.github/scripts/codespaces/event-relay/receiver.mjs';
+import { openControllerEventLifecycle } from '../../.github/scripts/codespaces/event-relay/lifecycle.mjs';
+import { readSession, writeSession, readPendingRefresh, beginPendingRefresh, retargetPendingRefresh,
+  finishPendingRefresh } from '../../.github/scripts/codespaces/active-preview-session.mjs';
+import { withStartupLock } from '../../scripts/codespaces/start-codespace-expo.mjs';
 
 const toolchain = process.env.RELAY_TEST_TOOLCHAIN;
 if (!toolchain || !isAbsolute(toolchain)) throw Error('ISOLATED_RELAY_TOOLCHAIN_REQUIRED');
@@ -440,3 +446,115 @@ test('workerd: receiver disconnect is terminal and cannot reactivate consumed ti
   assert.equal((await connect(mf, admission.header)).status, 409);
   assert.equal(cycles, 1); assert.equal(revoked, 1);
 });
+
+
+// Real signed reservation + Worker + SQLite DO + native receiver + actual
+// controller cycle + durable private records and real Linux flock. Only
+// GitHub metadata/source/Metro operations and identities are synthetic.
+test('workerd: integrated controller reselects authoritative source and preserves interrupted marker on Stop',
+  { timeout: 60_000 }, async t => {
+    const mf = await setup(t), admission = await prepare(mf);
+    const state = await mkdtemp(join(tmpdir(), 'tk-integrated-receiver-'));
+    const path = join(state, 'active-preview.json'), pendingPath = join(state, 'active-refresh-pending.json');
+    const boot = '22222222-2222-4222-8222-222222222222:10';
+    const metro = { pid: 1234, startTicks: '42', bootId: boot.split(':')[0], port: 8081,
+      custodyId: '66666666-6666-4666-8666-666666666666' };
+    const initial = { generation: admission.claims.generation, boot, name: tuple.codespace,
+      id: String(tuple.codespaceId), pr: tuple.pr, branch, platform: 'all', head: a, base: b,
+      mergeBase: c, workerPid: 1235, workerTicks: '43', metro };
+    const identity = { pid: initial.workerPid, ticks: initial.workerTicks, boot };
+    writeSession(path, initial);
+    const io = {
+      read: () => readSession(path), pending: () => readPendingRefresh(pendingPath),
+      write: value => writeSession(path, value), revoke: () => rmSync(path),
+      begin: (active, selected) => beginPendingRefresh(pendingPath, active, selected),
+      retarget: (pending, selected) => retargetPendingRefresh(pendingPath, pending, selected),
+      finish: pending => finishPendingRefresh(pendingPath, pending),
+    };
+    let authoritative = a, local = a, writes = 0, admissions = 0, reads = 0;
+    let blocked = false, enteredResolve, release;
+    const entered = new Promise(resolve => { enteredResolve = resolve; });
+    const held = new Promise(resolve => { release = resolve; });
+    const syncs = [];
+    const ops = {
+      requireEventAdmission(candidate) {
+        assert.equal(candidate.head, local); admissions++; return true;
+      },
+      requirePublicationCustody(candidate) { assert.equal(candidate.head, local); return true; },
+      async requireLocal(candidate) { assert.equal(candidate.head, local); },
+      async read(route) {
+        assert.equal(route, 'pulls/31'); reads++;
+        return { number: 31, state: 'open', changed_files: 1,
+          user: { id: 271889561, login: 'im-tnyx' },
+          head: { repo, ref: branch, sha: authoritative }, base: { repo, ref: 'main', sha: b } };
+      },
+      async select(captured) { return { number: 31, head: captured.head.sha, base: b, mergeBase: c }; },
+      async prepare() {},
+      async sync(before, target, ctx) {
+        assert.equal(before, local);
+        assert.equal(target, authoritative);
+        assert.equal(readPendingRefresh(pendingPath).target, target);
+        syncs.push(target);
+        local = target;
+        if (blocked) { enteredResolve(ctx); await held; }
+        await ctx.checkpoint();
+      },
+      async verify() { return metro; },
+    };
+    const originalWrite = io.write;
+    io.write = value => { writes++; originalWrite(value); };
+    const signal = new AbortController();
+    const url = new URL(await mf.ready);
+    assert.equal(url.hostname, '127.0.0.1');
+    url.protocol = 'ws:'; url.pathname = '/connect';
+    let receiver, sockets = 0;
+    const waitFor = async predicate => {
+      const deadline = Date.now()+8000;
+      while (!predicate()) {
+        if (Date.now()>deadline) throw Error('INTEGRATED_FIXTURE_TIMEOUT');
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+    };
+    try {
+      receiver = await openControllerEventLifecycle({ session: initial, identity, io, ops,
+        lock: (task, abort) => withStartupLock(state, task, 10, abort),
+        signal: signal.signal, relayOrigin: 'https://relay.invalid',
+        admission: admission.header, publicKey: pub,
+      }, (endpoint, header) => {
+        sockets++; assert.equal(endpoint.href, 'wss://relay.invalid/connect');
+        assert.equal(header, admission.header);
+        return new WebSocket(url, { headers: { authorization: header } });
+      });
+      assert.deepEqual(await receiver.ready, { status: 'ready' });
+      assert.equal(reads, 1); assert.equal(admissions, 2);
+      assert.equal(io.pending(), null);
+      // Hint B is not the authoritative source: current metadata says C.
+      authoritative = c;
+      assert.equal(await webhook(mf, event({ number: 99 })), 204);
+      assert.equal(await webhook(mf, event({ head: b })), 204);
+      await waitFor(() => io.read()?.head === c && io.pending() === null);
+      assert.deepEqual(syncs, [c]); assert.equal(writes, 1);
+      blocked = true; authoritative = 'e'.repeat(40);
+      assert.equal(await webhook(mf, event({ head: 'd'.repeat(40) })), 204);
+      const ctx = await entered;
+      assert.equal(ctx.trigger, 'commit');
+      assert.equal(await webhook(mf, event({ head: 'f'.repeat(40) })), 204);
+      assert.equal((await stop(mf)).status, 200);
+      await waitFor(() => ctx.signal.aborted);
+      assert.equal(io.read().head, c);
+      assert.equal(io.pending().target, authoritative);
+      assert.equal(spawnSync('/usr/bin/flock', ['-n','-E','75',join(state,'startup.flock'),'/bin/true']).status, 75);
+      release();
+      assert.deepEqual(await receiver.done, { reason: 'stop', cleanup: 'complete' });
+      assert.equal(io.read(), null);
+      assert.equal(io.pending().before, c);
+      assert.equal(io.pending().target, authoritative);
+      assert.deepEqual(syncs, [c, authoritative]); assert.equal(writes, 1);
+      assert.equal(sockets, 1);
+      assert.equal((await connect(mf, admission.header)).status, 409);
+    } finally {
+      release();
+      if (receiver) { receiver.stop(); await receiver.done; }
+      await rm(state, { recursive: true, force: true });
+    }
+  });

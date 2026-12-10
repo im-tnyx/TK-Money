@@ -11,9 +11,13 @@ import {
   validSession, readSession, writeSession, refreshActiveRevision, runSessionCycle, requireWorkerReady, POLL_MS,
   createMetadataReader, takeLocalMetadataToken, activeDiagnostic,
   readPendingRefresh, recoverInterruptedRefresh, beginPendingRefresh, finishPendingRefresh, retargetPendingRefresh,
-  prepareSource, prepareEventSource, refreshRetryDelay, requireIdleGit, createEventCycleCallbacks,
+  prepareSource, prepareEventSource, refreshRetryDelay, requireIdleGit, createEventCycleCallbacks, createEventReceiverBinding,
 } from '../../.github/scripts/codespaces/active-preview-session.mjs';
 import { buildActivePreviewProgram } from '../../.github/scripts/codespaces/build-active-preview-program.mjs';
+import { openControllerEventLifecycle } from '../../.github/scripts/codespaces/event-relay/lifecycle.mjs';
+import { createManualIssuer } from '../../.github/scripts/codespaces/event-relay/issuer.mjs';
+import { base64url } from '../../.github/scripts/codespaces/event-relay/protocol.mjs';
+import { webcrypto } from 'node:crypto';
 import { requireSourceDiff } from '../../.github/scripts/codespaces/verify-preview-source-tree.mjs';
 import { ACTIVE_REFRESH_PENDING_FILE, installLockedDependencies,
   requireCompleteDependencies, requireNoInterruptedRefresh, withStartupLock } from '../../scripts/codespaces/start-codespace-expo.mjs';
@@ -683,6 +687,7 @@ function eventFixture(overrides = {}, lock = async task => task()) {
   let record = structuredClone(session), pending = null, writes = 0, finishes = 0, revokes = 0;
   const io = {
     read: () => record,
+    pending: () => pending,
     begin: (_, target) => { assert.equal(pending, null); pending = { target: target.head }; return pending; },
     retarget: (expected, target) => {
       assert.equal(expected, pending);
@@ -1110,5 +1115,108 @@ test('event source movement during real prepare adapter retains checkpoint and d
   } finally {
     // Fixture-only cleanup of the disposable temporary directory.
     if (temporaryPath) rmSync(temporaryPath, { recursive: true, force: true });
+  }
+});
+
+
+class LifecycleSocket extends EventTarget {
+  readyState = 0;
+  open() { this.readyState = 1; this.dispatchEvent(new Event('open')); }
+  close() { this.readyState = 3; this.dispatchEvent(new Event('close')); }
+}
+async function lifecycleTicket(overrides = {}) {
+  const { publicKey, privateKey } = await webcrypto.subtle.generateKey('Ed25519', true, ['sign','verify']);
+  const issuer = createManualIssuer({ privateKey, dispatch: {
+    GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_REF: 'refs/heads/main',
+    GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
+    GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx',
+    GITHUB_WORKFLOW_REF: 'im-tnyx/TK-Money/.github/workflows/expo-pr-preview.yml@refs/heads/main',
+    GITHUB_SHA: head, PREVIEW_OPERATION: 'codespaces_live',
+  } });
+  const proposal = await issuer.reserve(0, {
+    pr: session.pr, branch: session.branch, head, base, mergeBase: base,
+    codespace: session.name, codespaceId: Number(session.id), ...overrides,
+  }, { generation });
+  // Synthetic reservation receipt only; actual relay reservation is
+  // exercised separately in the hosted workerd integration.
+  const admission = await proposal.release({ revision: 1, generation,
+    state: 'reserved', highWater: proposal.claims.iat });
+  return { admission, publicKey: base64url(new Uint8Array(await webcrypto.subtle.exportKey('raw', publicKey))) };
+}
+const bindingArgs = f => ({
+  session, identity: eventIdentity, io: f.io, ops: f.ops,
+  lock: async task => task(), signal: f.ctx.signal, relayOrigin: 'https://relay.invalid',
+});
+
+test('receiver binding admits only one exact supervised provisional session without pending recovery', async () => {
+  const f = eventFixture();
+  const binding = createEventReceiverBinding(session, eventIdentity, f.io, f.ops, async task => task());
+  assert.deepEqual(binding.expected, { generation, pr: session.pr, branch: session.branch, head, base,
+    mergeBase: base, codespace: session.name, codespaceId: Number(session.id) });
+  assert.equal(await binding.admit(f.ctx.signal), true);
+  await assert.rejects(binding.admit(f.ctx.signal), /ACTIVE_EVENT_INPUT_DENIED/);
+  assert.equal(f.snapshot().pending, null);
+  for (const reason of ['pending', 'replacement', 'custody']) {
+    const fixture = eventFixture();
+    const options = createEventReceiverBinding(session, eventIdentity, fixture.io, fixture.ops, async task => task());
+    if (reason === 'pending') fixture.io.begin(session, session);
+    if (reason === 'replacement') fixture.replace({ ...session, generation: '55555555-5555-4555-8555-555555555555' });
+    if (reason === 'custody') fixture.ops.requireEventAdmission = () => false;
+    await assert.rejects(options.admit(fixture.ctx.signal), /ACTIVE_INTERRUPTED_REFRESH|ACTIVE_GENERATION_CHANGED|ACTIVE_SUPERVISED_METRO_REQUIRED/);
+    assert.deepEqual(fixture.events, []);
+    assert.equal(fixture.snapshot().writes, 0);
+    assert.equal(fixture.snapshot().revokes, 0);
+  }
+});
+
+test('signed receiver composition uses local tuple and revokes only admitted generation on connection failure', async () => {
+  for (const reason of ['wrong-ticket', 'socket-failure', 'replacement']) {
+    const f = eventFixture();
+    const credentials = await lifecycleTicket(reason === 'wrong-ticket' ? { codespaceId: 99 } : {});
+    const replacement = { ...session, generation: '55555555-5555-4555-8555-555555555555' };
+    let sockets = 0;
+    await assert.rejects(openControllerEventLifecycle({ ...bindingArgs(f), ...credentials,
+      expected: { ...session, codespaceId: 99 }, reconcile: () => assert.fail('override must be ignored'),
+    }, () => {
+      sockets++;
+      if (reason === 'replacement') f.replace(replacement);
+      throw Error('synthetic private transport error');
+    }), /^Error: ACTIVE_EVENT_CONNECT_FAILED$/);
+    assert.equal(sockets, reason === 'wrong-ticket' ? 0 : 1);
+    assert.deepEqual(f.events, []);
+    assert.equal(f.snapshot().revokes, reason === 'replacement' ? 0 : 1);
+    assert.deepEqual(f.snapshot().record, reason === 'replacement' ? replacement : null);
+    assert.equal(f.snapshot().pending, null);
+  }
+});
+
+test('receiver activation requires exact provisional record and never opens work after replacement', async () => {
+  const f = eventFixture();
+  const socket = new LifecycleSocket(), credentials = await lifecycleTicket();
+  const receiver = await openControllerEventLifecycle({ ...bindingArgs(f), ...credentials }, () => socket);
+  const replacement = { ...session, generation: '55555555-5555-4555-8555-555555555555' };
+  f.replace(replacement);
+  socket.open();
+  assert.deepEqual(await receiver.ready, { status: 'stopped', reason: 'controller-revoked' });
+  assert.deepEqual(await receiver.done, { reason: 'controller-revoked', cleanup: 'complete' });
+  assert.deepEqual(f.snapshot().record, replacement);
+  assert.equal(f.snapshot().revokes, 0);
+  assert.equal(f.snapshot().pending, null);
+  assert.deepEqual(f.events, []);
+});
+
+test('connection admission cancellation or interrupted checkpoint opens no socket and performs no cleanup', async () => {
+  const credentials = await lifecycleTicket();
+  for (const reason of ['abort', 'pending', 'lost-custody']) {
+    const f = eventFixture();
+    if (reason === 'abort') f.controller.abort();
+    if (reason === 'pending') f.io.begin(session, session);
+    if (reason === 'lost-custody') f.ops.requireEventAdmission = () => { throw Error('ACTIVE_METRO_CUSTODY_LOST'); };
+    await assert.rejects(openControllerEventLifecycle({ ...bindingArgs(f), ...credentials },
+      () => assert.fail('no socket before admission')), /ACTIVE_REFRESH_ABORTED|ACTIVE_INTERRUPTED_REFRESH|ACTIVE_METRO_CUSTODY_LOST/);
+    assert.equal(f.snapshot().revokes, 0);
+    assert.deepEqual(f.snapshot().record, session);
+    assert.equal(Boolean(f.snapshot().pending), reason === 'pending');
+    assert.deepEqual(f.events, []);
   }
 });

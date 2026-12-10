@@ -733,11 +733,16 @@ export async function runSessionCycle(generation, identity, io, ops, eventInput)
 // Receiver-facing callback contract. No transport or periodic worker is
 // started here. A trusted caller supplies the existing lifecycle lock and
 // reviewed operations. An old callback must never delete a new generation.
-export function createEventCycleCallbacks(generation, pr, identity, io, ops, lock) {
+export function createEventCycleCallbacks(generation, pr, identity, io, ops, lock, initialSession) {
   if (!UUID.test(generation ?? '') || !Number.isSafeInteger(pr) || pr < 1 ||
       !validPid(identity?.pid) || !validTicks(identity?.ticks) ||
       typeof identity?.boot !== 'string' || typeof lock !== 'function') deny('ACTIVE_EVENT_INPUT_DENIED');
   const owner = Object.freeze({ ...identity });
+  const initial = initialSession === undefined ? null : structuredClone(initialSession);
+  if (initial && (!validSession(initial) || !ownsGeneration(initial, generation, owner, pr))) {
+    deny('ACTIVE_EVENT_INPUT_DENIED');
+  }
+  let activationEntered = false;
   const matches = ctx => ctx?.generation === generation && ctx.pr === pr;
   return Object.freeze({
     async reconcile(ctx) {
@@ -746,6 +751,10 @@ export function createEventCycleCallbacks(generation, pr, identity, io, ops, loc
       requireActiveSignal(ctx.signal);
       return lock(async () => {
         requireActiveSignal(ctx.signal);
+        if (initial && !activationEntered) {
+          if (ctx.trigger !== 'activation' || !sameRecord(io.read(), initial)) return 'inactive';
+          activationEntered = true;
+        } else if (initial && ctx.trigger === 'activation') return 'inactive';
         return runSessionCycle(generation, owner, io, ops, { pr, trigger: ctx.trigger, signal: ctx.signal });
       }, ctx.signal);
     },
@@ -804,17 +813,65 @@ const operations = read => ({
   },
 });
 
+const activeEventIO = () => ({
+  read: readSession, pending: readPendingRefresh, write: value => writeSession(RECORD, value), revoke,
+  begin: (active, selected) => beginPendingRefresh(PENDING, active, selected),
+  retarget: (pending, selected) => retargetPendingRefresh(PENDING, pending, selected),
+  finish: pending => finishPendingRefresh(PENDING, pending),
+});
+const eventLifecycleLock = (task, signal) => withStartupLock(STATE, task, 240, signal);
+
 // Prepared actual-controller adapter, not called by the current worker.
-// The trusted caller still needs credential custody, admission/lifecycle
-// integration and process-isolation/Metro lifecycle review before activation.
 export function createActiveEventCallbacks(generation, pr, identity, read) {
   if (typeof read !== 'function') deny('ACTIVE_EVENT_INPUT_DENIED');
-  return createEventCycleCallbacks(generation, pr, identity, {
-    read: readSession, write: value => writeSession(RECORD, value), revoke,
-    begin: (active, selected) => beginPendingRefresh(PENDING, active, selected),
-    retarget: (pending, selected) => retargetPendingRefresh(PENDING, pending, selected),
-    finish: pending => finishPendingRefresh(PENDING, pending),
-  }, operations(read), (task, signal) => withStartupLock(STATE, task, 240, signal));
+  return createEventCycleCallbacks(generation, pr, identity, activeEventIO(), operations(read), eventLifecycleLock);
+}
+
+// A single connection attempt binds an immutable, locally established
+// provisional session. A signed ticket or a socket hint cannot supply
+// local boot/worker/Metro identity. No subprocess or pending marker is
+// admitted here; the actual activation cycle does that under flock.
+export function createEventReceiverBinding(session, identity, io, ops, lock) {
+  if (!validSession(session) || !ownsGeneration(session, session.generation, identity ?? {}, session.pr) ||
+      typeof io?.pending !== 'function' || typeof ops?.requireEventAdmission !== 'function' ||
+      typeof lock !== 'function') deny('ACTIVE_EVENT_INPUT_DENIED');
+  requireSupervisedMetroIdentity(session.metro);
+  const initial = structuredClone(session);
+  const expected = Object.freeze({ generation: initial.generation, pr: initial.pr, branch: initial.branch,
+    head: initial.head, base: initial.base, mergeBase: initial.mergeBase,
+    codespace: initial.name, codespaceId: Number(initial.id) });
+  const callbacks = createEventCycleCallbacks(initial.generation, initial.pr, identity, io, ops, lock, initial);
+  let attempted = false;
+  return Object.freeze({
+    expected, callbacks,
+    async admit(signal) {
+      if (attempted || !(signal instanceof AbortSignal)) deny('ACTIVE_EVENT_INPUT_DENIED');
+      attempted = true;
+      requireActiveSignal(signal);
+      return lock(() => {
+        requireActiveSignal(signal);
+        if (!sameRecord(io.read(), initial)) deny('ACTIVE_GENERATION_CHANGED');
+        if (io.pending() !== null) deny('ACTIVE_INTERRUPTED_REFRESH');
+        if (ops.requireEventAdmission(initial) !== true) deny('ACTIVE_SUPERVISED_METRO_REQUIRED');
+        requireActiveSignal(signal);
+        if (!sameRecord(io.read(), initial) || io.pending() !== null) deny('ACTIVE_GENERATION_CHANGED');
+        return true;
+      }, signal);
+    },
+  });
+}
+
+// Real private state and real operations, no fixture transport here. A
+// future trusted launcher must establish the provisional supervised
+// record and worker identity before use. Not a production entrypoint.
+export function createActiveEventReceiverBinding(read) {
+  if (typeof read !== 'function') deny('ACTIVE_EVENT_INPUT_DENIED');
+  const proc = processStat(process.pid);
+  if (!proc || proc.group !== process.pid || proc.session !== process.pid ||
+      ['Z', 'X'].includes(proc.state)) deny('ACTIVE_WORKER_START_FAILED');
+  return createEventReceiverBinding(readSession(), {
+    pid: process.pid, ticks: proc.startTicks, boot: bootIdentity(),
+  }, activeEventIO(), operations(read), eventLifecycleLock);
 }
 
 export function requireWorkerReady(ack, generation, boot, pid, proc) {

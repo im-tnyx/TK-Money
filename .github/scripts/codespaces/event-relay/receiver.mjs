@@ -1,4 +1,4 @@
-// E3 isolated receiver candidate. Not imported by the active controller.
+// Isolated receiver candidate. The E4A.3c composition is not a production entrypoint.
 // The trusted caller owns endpoint/key provenance, process isolation, local
 // generation/boot checks, lifecycle lock and abort-aware Git/Metro operations.
 import { MAX_HINTS, verifyAdmission } from './protocol.mjs';
