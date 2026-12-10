@@ -58,8 +58,8 @@ export function selectMobileQaSource(env, api) {
   if (source !== 'main' && source !== 'pr') throw Error('Invalid source selector.');
   if (signing !== 'ephemeral' && signing !== 'persistent-test') throw Error('Invalid signing selector.');
   if (signing === 'persistent-test' && (source !== 'main' || platform !== 'android' || mode !== 'build')) throw Error('Persistent test signing requires Android/build/main.');
-  // Deliberately fail closed until the separately reviewed protected job is wired.
-  if (signing === 'persistent-test') throw Error('Persistent test signing is not implemented; see QA4d-B2.');
+  // Persistent requests are admitted only for exact main; the separate protected
+  // job checks its Environment switch before key access. No ephemeral fallback.
   if (mode === 'release' && source !== 'main') throw Error('Release requires reviewed main.');
   // Planned choices fail before metadata requests or selected-source checkout.
   if (mode === 'release') throw Error('Release pipeline is not implemented; see QA8.');

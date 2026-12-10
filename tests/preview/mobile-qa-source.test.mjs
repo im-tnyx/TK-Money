@@ -134,14 +134,16 @@ test("API errors and malformed data fail closed", function(){
 });
 
 
-test('explicit signing route fails closed before API, with no persistent-to-ephemeral fallback', () => {
+test('explicit signing route admits only persistent main and rejects invalid requests before API', () => {
+  const main=mockApi();
+  assert.deepEqual(selectMobileQaSource(context({QA_SIGNING:'persistent-test'}),main.api),{source:'main',platform:'android',mode:'build',signing:'persistent-test',head:BASE,base:BASE,prNumber:''});
+  assert.deepEqual(main.calls,['git/ref/heads/main']);
   for (const signing of [undefined,'','false','Persistent-test','ephemeral\n','persistent-test\n']) {
     const {api,calls}=mockApi();
     assert.throws(()=>selectMobileQaSource(context({QA_SIGNING:signing}),api),/Invalid signing selector/);
     assert.equal(calls.length,0);
   }
   for (const [edit,message] of [
-    [{QA_SIGNING:'persistent-test'},/Persistent test signing is not implemented/],
     [{QA_SIGNING:'persistent-test',QA_SOURCE:'pr',QA_PR_NUMBER:'31',QA_EXPECTED_SHA:HEAD},/requires Android\/build\/main/],
     [{QA_SIGNING:'persistent-test',QA_PLATFORM:'ios'},/requires Android\/build\/main/],
     [{QA_SIGNING:'persistent-test',QA_MODE:'release'},/requires Android\/build\/main/]
@@ -153,7 +155,7 @@ test('explicit signing route fails closed before API, with no persistent-to-ephe
 });
 
 test('workflow is manual, read-only, main-orchestrated and QA build pipeline', () => {
-  const workflow = readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml', import.meta.url), 'utf8');
+  const workflow = readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml', import.meta.url), 'utf8').split('\n  sign:\n')[0];
   assert.match(workflow, /^name: TANIK MOBILE BUILD\n/);
   assert.match(workflow, /on:\n  workflow_dispatch:/);
   assert.match(workflow, /options: \[android, ios, all\]\n        default: android/);
@@ -164,8 +166,8 @@ test('workflow is manual, read-only, main-orchestrated and QA build pipeline', (
   assert.equal((workflow.match(/ADMITTED_SIGNING: \$\{\{ needs\.admit\.outputs\.signing \}\}/g)||[]).length,4);
   assert.match(workflow,/signing: \$\{\{ steps\.select\.outputs\.signing \}\}/);
   assert.match(workflow,/signing:e\.ADMITTED_SIGNING/);
-  assert.match(workflow,/needs\.admit\.outputs\.signing == 'ephemeral' && inputs\.signing == 'ephemeral'/);
-  assert.equal((workflow.match(/test "\$ADMITTED_SIGNING" = ephemeral/g)||[]).length,2);
+  assert.match(workflow,/needs\.admit\.outputs\.signing == inputs\.signing/);
+  assert.equal((workflow.match(/persistent-test\) test "\$ADMITTED_SOURCE" = main/g)||[]).length,2);
   assert.equal((workflow.match(/QA_MODE: \$\{\{ inputs\.mode \}\}/g)||[]).length,3);
   assert.equal((workflow.match(/ADMITTED_MODE: \$\{\{ needs\.admit\.outputs\.mode \}\}/g)||[]).length,4);
   assert.equal((workflow.match(/"\$ADMITTED_MODE"/g)||[]).length,2);

@@ -122,7 +122,7 @@ test('finalization rejects stale input, failed verification, changed payload and
     f=>f.postflight.apkBytes=1001,f=>f.after.entries[0].sha256=REPORT,f=>f.after.apkSha256=INPUT
   ]){const f=fixture();mutate(f);assert.throws(()=>persistentBuildInfo(f));}
 });
-test('credential-free transport and finalization are not yet wired',()=>{
-  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8');
+test('credential-free transport and finalization are excluded from the build job',()=>{
+  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').split('\n  sign:\n')[0];
   assert.doesNotMatch(workflow,/download-mobile-qa-signing-input|finalize-mobile-qa-test-apk|environment:\s*mobile-signing|secrets\./);
 });

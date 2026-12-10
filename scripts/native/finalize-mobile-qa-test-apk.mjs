@@ -81,7 +81,7 @@ function readTrusted(root,name,sha){
   if(createHash('sha256').update(bytes).digest('hex')!==sha)throw Error('Trusted source digest mismatch.');
   return bytes;
 }
-function trustedNotifications(orchestration,runnerTemp,c){
+export function trustedSigningNotifications(orchestration,runnerTemp,c){
   if(realpathSync(orchestration)!==orchestration||!lstatSync(orchestration).isDirectory()||
     orchestration===runnerTemp||orchestration.startsWith(runnerTemp+sep)||runnerTemp.startsWith(orchestration+sep)){
     throw Error('Separate trusted orchestration checkout required.');
@@ -110,7 +110,7 @@ export function finalizePersistentTestApk({context,upload,artifact,archive,signe
     requirePrivateDirectory(signed?.directory,runnerTemp,'tanik-test-signed.');
     if(signed.apk!==join(signed.directory,'Tanik-debug.apk')||
       JSON.stringify(readdirSync(signed.directory))!==JSON.stringify(['Tanik-debug.apk']))throw Error('Unexpected signer output.');
-    const notifications=trustedNotifications(orchestration,runnerTemp,context),before=intake.snapshot;
+    const notifications=trustedSigningNotifications(orchestration,runnerTemp,context),before=intake.snapshot;
     const preflight=inspectSigningApk({apk:intake.apk,expectedCertificate:intake.receipt.inputCertificateSha256,
       info:intake.info,notifications,expectedSnapshot:before});
     const after=snapshotApk(signed.apk);
@@ -120,7 +120,7 @@ export function finalizePersistentTestApk({context,upload,artifact,archive,signe
     requirePrivateDirectory(stage,runnerTemp,'tanik-test-final.');
     stageFiles(signed.apk,stage,info);
     checkStagedFiles(stage,info);
-    if(trustedNotifications(orchestration,runnerTemp,context)!==notifications)throw Error('Trusted source changed.');
+    if(trustedSigningNotifications(orchestration,runnerTemp,context)!==notifications)throw Error('Trusted source changed.');
     accepted=true;
     return {directory:stage,info};
   }catch{

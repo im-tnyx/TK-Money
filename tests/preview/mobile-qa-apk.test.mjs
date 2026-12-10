@@ -27,7 +27,7 @@ test("ZIP entries reject missing assets, mixed ABIs, private signing files and d
 test("prepared native evidence must match each digest and source before compilation", function(){const e=preparedFixture();verifyPreparation(e,e.sourceSha,e);for(const k of digestKeys)assert.throws(()=>verifyPreparation(e,e.sourceSha,{...e,[k]:'c'.repeat(64)}));assert.throws(()=>verifyPreparation({...e,apkBuilt:true},e.sourceSha,e));assert.throws(()=>verifyPreparation(e,'c'.repeat(40),e));assert.throws(()=>verifyPreparation(e,e.sourceSha,{...e,bundleBytes:1}));});
 
 test('compile step stays isolated, bounded, ephemeral and release-free',()=>{
-  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8');
+  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').split('\n  sign:\n')[0];
   const helper=readFileSync(new URL('../../scripts/native/compile-mobile-qa-apk.mjs',import.meta.url),'utf8');
   assert.match(workflow,/timeout-minutes: 105/);
   assert.match(workflow,/tanik-mobile-qa-build-home\./);

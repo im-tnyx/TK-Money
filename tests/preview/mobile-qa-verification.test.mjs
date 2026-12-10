@@ -72,7 +72,7 @@ test('decoded APK XML parser uses namespace identity and rejects malformed or en
 });
 
 test('final verification runs after compile before upload and without privileged credentials',()=>{
-  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8');
+  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').split('\n  sign:\n')[0];
   assert.ok(workflow.indexOf('Compile and inspect ARM64')<workflow.indexOf('Verify final APK and write provenance'));
   assert.match(workflow,/verify-mobile-qa-apk\.mjs/);
   assert.match(workflow,/tanik-mobile-qa-verify-home\./);

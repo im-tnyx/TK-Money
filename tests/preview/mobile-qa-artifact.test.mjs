@@ -63,7 +63,7 @@ test('filesystem staging copies only three files and detects alteration or extra
 });
 
 test('only the success-gated pinned artifact upload receives the three staged paths',()=>{
-  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8');
+  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').split('\n  sign:\n')[0];
   const upload=workflow.slice(workflow.indexOf('      - name: Upload verified QA artifact'));
   assert.ok(workflow.indexOf('Verify final APK and write provenance')<workflow.indexOf('Stage verified QA artifact'));
   assert.ok(workflow.indexOf('Stage verified QA artifact')<workflow.indexOf('Upload verified QA artifact'));
@@ -78,7 +78,9 @@ test('only the success-gated pinned artifact upload receives the three staged pa
   const pathBlock=upload.split('          path: |\n')[1].split('\n').filter(l=>l.startsWith('            ')).slice(0,3);
   assert.deepEqual(pathBlock.map(l=>l.trim().split('/').pop()),['Tanik-debug.apk','SHA256SUMS','build-info.json']);
   assert.match(workflow,/sha256sum --check --strict SHA256SUMS/);
-  assert.ok(workflow.includes('name=Tanik-Android-Build-%s-run-%s-attempt-%s'));
+  assert.ok(workflow.includes('prefix=Tanik-Android-Build'));
+  assert.ok(workflow.includes('prefix=Tanik-Android-Signing-Input'));
+  assert.match(workflow,/retention-days: \$\{\{ steps\.artifact\.outputs\.retention \}\}/);
   assert.doesNotMatch(workflow,/secrets\.|: write\b|assembleRelease/);
 });
 

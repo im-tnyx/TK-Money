@@ -39,7 +39,7 @@ test("backup rules exclude listed domains in cloud and device transfer", functio
 test("verify development bundle prelude and reject missing or release marker", function(){const text='/* synthetic fixture */\n'.repeat(10)+'global.__DEV__ = true;';verifyDevelopmentBundle(text);assert.throws(()=>verifyDevelopmentBundle(text.replace('true','false')));assert.throws(()=>verifyDevelopmentBundle(text+'\n__DEV__ = false;'));assert.throws(()=>verifyDevelopmentBundle('tiny'));});
 
 test('manual prebuild revalidates admission and executes selected app without Actions credentials',()=>{
-  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8');
+  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').split('\n  sign:\n')[0];
   const helper=readFileSync(new URL('../../scripts/native/prepare-mobile-qa-native.mjs',import.meta.url),'utf8');
   assert.match(workflow,/Revalidate source after locked install/);
   assert.match(workflow,/env -i/);

@@ -116,7 +116,7 @@ test('upgrade requires same package and expected cert with increasing version',(
   assert.throws(()=>requireUpgradeCandidate(installed,candidate,'false'));
 });
 test('B1 keeps protected credentials out of the existing build workflow',()=>{
-  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8');
+  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').split('\n  sign:\n')[0];
   const policy=readFileSync(new URL('../../scripts/native/mobile-qa-signing-policy.mjs',import.meta.url),'utf8');
   assert.doesNotMatch(workflow,/MOBILE_SIGNING_ENABLED|ANDROID_KEYSTORE_BASE64|environment:\s*mobile-signing|mobile-qa-signing-policy/);
   assert.doesNotMatch(policy,/process\.env|node:child_process|node:fs|fetch\(/);

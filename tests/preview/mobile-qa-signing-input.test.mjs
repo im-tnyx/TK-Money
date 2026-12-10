@@ -73,8 +73,8 @@ test('APK snapshot rejects unsafe names, duplicated entries, sensitive files, li
     assert.throws(()=>snapshotApk(path));
   }
 }));
-test('QA4d-B2 intake stays credential-free and workflow is not wired',()=>{
-  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8');
+test('QA4d-B2 intake stays separate from the build job',()=>{
+  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').split('\n  sign:\n')[0];
   assert.doesNotMatch(workflow,/inspect-mobile-qa-signing-input|mobile-qa-archive|environment:\s*mobile-signing/);
   assert.throws(()=>requireUnchangedApkPayload({entries:[]},{entries:[]}));
 });
