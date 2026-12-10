@@ -19,6 +19,8 @@ import { createBankLifecycleJournal } from '../../src/data/accounts/bank-lifecyc
 import { createIsolatedSharedV6AccountOwner, createIsolatedSharedV7AccountOwner, createIsolatedSharedV8AccountOwner,
   createIsolatedSharedV9AccountOwner, createIsolatedSharedV10AccountOwner } from '../../src/data/accounts/shared-v6-account-journal';
 import { getIntegratedAccountStatus, dispatchIntegratedAccountAction, canRecoverAccount, type IntegratedAccountAction } from '../../src/features/accounts/account-recovery-presentation';
+import { createIntegratedAccountScreenAdapter, type IntegratedAccountEntry } from '../../src/features/accounts/integrated-account-screen-adapter';
+import type { V10Runtime } from '../../src/features/accounts/application/investment-confirmation-interaction';
 import { createIsolatedAccountUpgradeOrchestrator, createIsolatedV10AccountComposition, type IntegratedV10Snapshot } from '../../src/platform/accounts/isolated-account-upgrade-orchestrator';
 import type { SharedV10CreateCommand, CreateJournalState, CreateStageResult } from '../../src/features/accounts/application/shared-v6-account-repository';
 import type { BankLifecycleJournal } from '../../src/features/accounts/application/bank-lifecycle-journal';
@@ -889,4 +891,127 @@ test('U02 status projection blocks intermediate, terminal, stale, conflicting an
   assert.equal(getIntegratedAccountStatus(synthetic({ busy: true }, true)).entryAllowed, false);
   assert.equal(getIntegratedAccountStatus(root.getSnapshot()).entryAllowed, true);
   assert.equal(await root.close(), true);
+}));
+
+test('C8c3a one screen adapter uses exact V10 runtime and revision-bound entry tickets', async () => fixture(async (path, open, stats) => {
+  await prepare(open, 10, 'acknowledged');
+  const before = physical(path), root = createIsolatedV10AccountComposition(open);
+  const adapter = createIntegratedAccountScreenAdapter(root), focused = () => true;
+  const idle = adapter.getSnapshot(), prefs = defaultCurrencyPreferences();
+  assert.equal(adapter.getRuntime(idle), null);
+  assert.equal(adapter.captureEntry(idle, { kind: 'add' }, focused), null);
+  assert.equal(adapter.getOverview(idle, prefs), null);
+  assert.equal(await root.initialize(), true);
+  try {
+    const shown = integrated(root), opens = stats.opens;
+    const editorRuntime: V10Runtime | null = adapter.getRuntime(shown);
+    assert.equal(editorRuntime, shown.runtime);
+    assert.ok(adapter.getOverview(shown, prefs));
+    for (const key of ['close', 'initialize', 'stage', 'commit', 'database', 'manageBank'])
+      assert.equal(Object.hasOwn(adapter, key), false);
+    const add = adapter.captureEntry(shown, { kind: 'add' }, focused);
+    const manage = adapter.captureEntry(shown, { kind: 'manage' }, focused);
+    const detail = adapter.captureEntry(shown, { kind: 'detail', source: 'saved', accountId: 'investment' }, focused);
+    assert.ok(add); assert.ok(manage); assert.ok(detail);
+    assert.ok(Object.isFrozen(detail)); assert.ok(Object.isFrozen(detail.target));
+    assert.equal(detail.snapshot.runtime, editorRuntime);
+    for (const entry of [add, manage, detail]) assert.equal(adapter.isEntryCurrent(entry, focused), true);
+    assert.equal(adapter.captureEntry(shown, { kind: 'detail', source: 'sample', accountId: 'investment' }, focused), null);
+    assert.equal(adapter.captureEntry(shown, { kind: 'detail', source: 'saved', accountId: 'missing' }, focused), null);
+    assert.equal(adapter.captureEntry(shown, { kind: 'add' }, () => false), null);
+    assert.equal(adapter.isEntryCurrent(detail, () => false), false);
+    assert.equal(await adapter.readDetail(add, () => true, focused), null);
+    assert.equal((await adapter.readDetail(detail, entry => entry === detail, focused))?.account.id, 'investment');
+    assert.equal(await shown.runtime.refresh(), true);
+    const fresh = integrated(root);
+    assert.equal(adapter.getRuntime(fresh), editorRuntime);
+    assert.ok(fresh.value.revision > shown.value.revision);
+    assert.equal(adapter.getRuntime(shown), null);
+    assert.equal(adapter.getOverview(shown, prefs), null);
+    assert.equal(adapter.getStatus(shown).entryAllowed, false);
+    assert.equal(adapter.isEntryCurrent(detail, focused), false);
+    assert.equal(await adapter.readDetail(detail, () => true, focused), null);
+    assert.equal(stats.opens, opens); assert.equal(stats.peak, 1);
+  } finally { assert.equal(await root.close(), true); }
+  assert.equal(adapter.getRuntime(adapter.getSnapshot()), null);
+  assert.equal(adapter.captureEntry(adapter.getSnapshot(), { kind: 'manage' }, focused), null);
+  assert.deepEqual(physical(path), before);
+}));
+
+for (const version of [3, 10] as const) {
+  test('C8c3a V' + version + ' retained recovery blocks ordinary screen entry until explicit resolution', async () => fixture(async (path, open) => {
+    await prepare(open, version, 'prepared');
+    const root = createIsolatedV10AccountComposition(open);
+    const adapter = createIntegratedAccountScreenAdapter(root), focused = () => true;
+    let taps = 0;
+    const dispatch = (action: IntegratedAccountAction) => adapter.dispatchRecovery(adapter.getSnapshot(), action, focused, () => { taps++; });
+    assert.equal(await dispatch('initialize'), true);
+    try {
+      const shown = adapter.getSnapshot();
+      assert.ok(adapter.getStatus(shown).recovery);
+      assert.equal(adapter.getOverview(shown, defaultCurrencyPreferences()), null);
+      assert.equal(adapter.captureEntry(shown, { kind: 'add' }, focused), null);
+      assert.equal(adapter.captureEntry(shown, { kind: 'manage' }, focused), null);
+      assert.equal(adapter.captureEntry(shown, { kind: 'detail', source: 'saved', accountId: 'preserved' }, focused), null);
+      assert.equal(await dispatch('cancel'), true);
+      if (version === 3) {
+        assert.equal(physical(path).version, 3);
+        assert.equal(adapter.captureEntry(adapter.getSnapshot(), { kind: 'add' }, focused), null);
+        assert.equal(await dispatch('continue-upgrade'), true);
+      }
+      assert.ok(adapter.captureEntry(adapter.getSnapshot(), { kind: 'add' }, focused));
+      assert.equal(adapter.getRuntime(shown), null);
+      assert.equal(taps, version === 3 ? 3 : 2);
+    } finally { assert.equal(await root.close(), true); }
+  }));
+}
+
+test('C8c3a existing editor retains the same runtime but blocks every fresh route entry', async () => fixture(async (_path, open) => {
+  await prepare(open, 10, 'acknowledged');
+  const root = createIsolatedV10AccountComposition(open);
+  const adapter = createIntegratedAccountScreenAdapter(root), focused = () => true;
+  assert.equal(await root.initialize(), true);
+  try {
+    const shown = integrated(root), ticket = adapter.captureEntry(shown, { kind: 'add' }, focused);
+    assert.ok(ticket);
+    const lease = shown.runtime.attachEditor(() => { throw Error('Unused synthetic draft'); });
+    assert.ok(lease);
+    const editing = integrated(root);
+    assert.equal(adapter.getRuntime(editing), shown.runtime);
+    assert.equal(adapter.isEntryCurrent(ticket, focused), false);
+    assert.equal(adapter.captureEntry(editing, { kind: 'add' }, focused), null);
+    assert.equal(adapter.captureEntry(editing, { kind: 'manage' }, focused), null);
+    assert.equal(adapter.getOverview(editing, defaultCurrencyPreferences()), null);
+    assert.equal(lease.release(), true);
+    assert.ok(adapter.captureEntry(integrated(root), { kind: 'add' }, focused));
+    assert.equal(adapter.isEntryCurrent(ticket, focused), false);
+  } finally { assert.equal(await root.close(), true); }
+}));
+
+test('C8c3a stale selection during actual SQLite history read discards the result', async () => fixture(async (_path, open, stats, faults) => {
+  await prepare(open, 10, 'acknowledged');
+  const root = createIsolatedV10AccountComposition(open);
+  const adapter = createIntegratedAccountScreenAdapter(root);
+  assert.equal(await root.initialize(), true);
+  const shown = integrated(root);
+  let selected: IntegratedAccountEntry | null = adapter.captureEntry(shown, { kind: 'detail', source: 'saved', accountId: 'investment' }, () => true);
+  assert.ok(selected);
+  const original = selected;
+  let release = () => {}, notify = () => {};
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  const entered = new Promise<void>(resolve => { notify = resolve; });
+  let first = true;
+  faults.awaitAll = async () => { if (first) { first = false; notify(); await wait; } };
+  const read = adapter.readDetail(original, entry => selected === entry, () => true);
+  try {
+    await entered;
+    selected = adapter.captureEntry(shown, { kind: 'detail', source: 'saved', accountId: 'investment' }, () => true);
+    assert.ok(selected); assert.notEqual(selected, original);
+    assert.equal(stats.active, 1);
+  } finally { release(); }
+  try {
+    assert.equal(await read, null);
+    assert.equal((await adapter.readDetail(selected, entry => selected === entry, () => true))?.account.id, 'investment');
+    assert.equal(stats.peak, 1);
+  } finally { assert.equal(await root.close(), true); }
 }));

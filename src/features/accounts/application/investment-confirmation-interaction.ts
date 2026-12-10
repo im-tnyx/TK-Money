@@ -2,7 +2,10 @@ import { BASIC_INVESTMENT_OPENING_MODEL } from '../../../domain/accounts/investm
 import { validateInvestmentForm } from './investment-form';
 import type { createSharedV10AccountRuntime, SharedV10FormContext } from './shared-v10-account-runtime';
 
-export type V10Runtime = ReturnType<typeof createSharedV10AccountRuntime>;
+// Screen consumers need the existing runtime's narrow public surface, not
+// its owner-only initialize/close or raw Bank command entrypoint.
+export type V10Runtime = Pick<ReturnType<typeof createSharedV10AccountRuntime>,
+  'version' | 'getSnapshot' | 'subscribe' | 'getOverview' | 'readHistory' | 'refresh' | 'attachEditor'>;
 export type V10EditorLease = NonNullable<ReturnType<V10Runtime['attachEditor']>>;
 type Review = Extract<ReturnType<V10EditorLease['reviewInvestment']>, { status: 'confirmation-required' }>;
 type Unavailable = Extract<ReturnType<V10EditorLease['reviewInvestment']>, { status: 'unavailable' }>;
