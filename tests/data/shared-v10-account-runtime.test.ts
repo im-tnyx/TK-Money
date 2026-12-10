@@ -20,6 +20,9 @@ import { BASIC_LOAN_CALCULATION_MODEL } from '../../src/domain/accounts/loan/bas
 import { createIsolatedSharedV10AccountOwner } from '../../src/data/accounts/shared-v6-account-journal';
 import { createGuardedInvestmentFixtureDatabase } from '../../src/data/sqlite/account-upgrade';
 import { createIsolatedV10AccountComposition } from '../../src/platform/accounts/isolated-account-upgrade-orchestrator';
+import { createIntegratedAccountScreenAdapter } from '../../src/features/accounts/integrated-account-screen-adapter';
+import { bindIntegratedAddAccount } from '../../src/features/accounts/integrated-add-account-binding';
+import { createLoanConfirmationInteraction } from '../../src/features/accounts/application/loan-confirmation-interaction';
 import type { SqliteDriver, SqliteValue } from '../../src/data/sqlite/database';
 
 const prefs: CurrencyPreferences = { ...defaultCurrencyPreferences(), subCodes: ['USD'] };
@@ -679,4 +682,124 @@ test('C8c1 integrated composition saves and reads all six groups through the sam
     assert.deepEqual(reopened.value.rows, changed.rows);
     assert.equal(await restarted.close(), true); assert.equal(active, 0);
   } finally { await root.close(); }
+}));
+
+test('C8c3c integrated Add entry saves all six groups through the exact same composition runtime', async () => fixture(async path => {
+  const root = createIsolatedV10AccountComposition(async () => driver(path), clock);
+  const adapter = createIntegratedAccountScreenAdapter(root);
+  assert.equal(await root.initialize(), true);
+  try {
+    const first = adapter.getSnapshot(); assert.equal(first.status, 'runtime');
+    const runtime = first.runtime;
+    for (const session of [setup('cash', '0'), setup('bank', '-25.67'), setup('credit-card'),
+      setup('wallet', '25.67', 'USD'), loanSession(), investmentSession()]) {
+      const shown = adapter.getSnapshot(), entry = adapter.captureEntry(shown, { kind: 'add' }, () => true);
+      assert.ok(entry);
+      const binding = bindIntegratedAddAccount(adapter, entry); assert.ok(binding);
+      assert.equal(binding.runtime, runtime);
+      const value = form(session);
+      const editor = binding.attachEditor(() => value); assert.ok(editor);
+      assert.equal(binding.isCurrent(), true);
+      assert.equal(binding.attachEditor(() => value), null);
+      assert.equal(bindIntegratedAddAccount(adapter, entry), null);
+      if (value.kind === 'loan') {
+        assert.equal(await editor.save(value), false);
+        const review = createLoanConfirmationInteraction(editor, value, () => value, binding.isCurrent);
+        assert.ok(review);
+        const modelState = review.getSnapshot(); assert.ok(modelState);
+        assert.equal(review.chooseModel(modelState), true);
+        const decision = review.getSnapshot(); assert.equal(decision?.phase, 'review');
+        assert.equal(await review.confirm(decision), true);
+        assert.equal(await review.confirm(decision), false);
+      } else if (value.kind === 'investment') {
+        assert.equal(await editor.save(value), false);
+        const review = createInvestmentConfirmationInteraction(editor, value, () => value, binding.isCurrent);
+        assert.ok(review);
+        const decision = review.getSnapshot(); assert.equal(decision?.phase, 'investment-review');
+        assert.equal(await review.confirm(decision), true);
+        assert.equal(await review.confirm(decision), false);
+      } else assert.equal(await editor.save(value), true);
+      assert.equal(runtime.getSnapshot().editor?.status, 'saved');
+      assert.equal(binding.isCurrent(), true);
+      assert.equal(editor.release(), true);
+      assert.equal(binding.isCurrent(), false);
+      assert.equal(binding.attachEditor(() => value), null);
+      assert.equal(adapter.getRuntime(adapter.getSnapshot()), runtime);
+    }
+    const rows = runtime.getSnapshot().rows; assert.ok(rows);
+    assert.deepEqual(rows.map(row => row.account.type).sort(), ['bank', 'cash', 'credit-card', 'investment', 'loan', 'wallet']);
+    assert.equal(rows.find(row => row.account.type === 'cash')?.balance.minorUnits, 0);
+    assert.equal(rows.find(row => row.account.type === 'bank')?.balance.minorUnits, -2567);
+    assert.deepEqual(rows.find(row => row.account.type === 'wallet')?.balance, { currency: 'USD', minorUnits: 2567 });
+    assert.equal(rows.find(row => row.account.type === 'loan')?.balance.minorUnits, -4926999);
+    assert.ok(adapter.getOverview(adapter.getSnapshot(), prefs));
+    assert.equal(counts(path)[0], 6);
+    assert.equal(counts(path)[1], 5);
+    assert.equal(counts(path)[2], 5);
+    assert.equal(counts(path)[3], 6);
+    assert.deepEqual(counts(path).slice(-2), [0, 0]);
+  } finally { assert.equal(await root.close(), true); }
+}));
+
+test('C8c3c stale, wrong-target and competing Add tickets never claim a new editor', async () => fixture(async path => {
+  const root = createIsolatedV10AccountComposition(async () => driver(path), clock);
+  const adapter = createIntegratedAccountScreenAdapter(root);
+  assert.equal(await root.initialize(), true);
+  const value = form(setup('cash'));
+  try {
+    const shown = adapter.getSnapshot();
+    const manage = adapter.captureEntry(shown, { kind: 'manage' }, () => true); assert.ok(manage);
+    assert.equal(bindIntegratedAddAccount(adapter, manage), null);
+    const ticket = adapter.captureEntry(shown, { kind: 'add' }, () => true); assert.ok(ticket);
+    const first = bindIntegratedAddAccount(adapter, ticket); assert.ok(first);
+    assert.equal(await first.runtime.refresh(), true);
+    assert.equal(first.isCurrent(), false);
+    assert.equal(first.attachEditor(() => value), null);
+    assert.equal(bindIntegratedAddAccount(adapter, ticket), null);
+    const fresh = adapter.captureEntry(adapter.getSnapshot(), { kind: 'add' }, () => true); assert.ok(fresh);
+    const a = bindIntegratedAddAccount(adapter, fresh), b = bindIntegratedAddAccount(adapter, fresh);
+    assert.ok(a); assert.ok(b);
+    const lease = a.attachEditor(() => value); assert.ok(lease);
+    assert.equal(b.isCurrent(), false); assert.equal(b.attachEditor(() => value), null);
+    assert.equal(lease.release(), true);
+    assert.equal(a.isCurrent(), true); assert.equal(b.isCurrent(), false);
+    const again = a.attachEditor(() => value); assert.ok(again);
+    assert.equal(again.detach(), true);
+    assert.equal(a.isCurrent(), false); assert.equal(a.attachEditor(() => value), null);
+    assert.equal(await again.save(value), false);
+    assert.deepEqual(counts(path), [0, 0, 0, 0, 0, 0, 0]);
+  } finally { assert.equal(await root.close(), true); }
+}));
+
+test('C8c3c a declined or stale Investment review releases only its own unsaved lease', async () => fixture(async path => {
+  const root = createIsolatedV10AccountComposition(async () => driver(path), clock);
+  const adapter = createIntegratedAccountScreenAdapter(root);
+  assert.equal(await root.initialize(), true);
+  try {
+    const ticket = adapter.captureEntry(adapter.getSnapshot(), { kind: 'add' }, () => true); assert.ok(ticket);
+    const binding = bindIntegratedAddAccount(adapter, ticket); assert.ok(binding);
+    const value = form();
+    let live = value, focused = true;
+    const first = binding.attachEditor(() => live); assert.ok(first);
+    const review = createInvestmentConfirmationInteraction(first, value, () => live, () => focused && binding.isCurrent());
+    assert.ok(review);
+    const decision = review.getSnapshot(); assert.equal(decision?.phase, 'investment-review');
+    focused = false; assert.equal(await review.confirm(decision), false);
+    assert.equal(review.dismiss(decision), true);
+    assert.equal(first.release(), true); assert.equal(binding.isCurrent(), true);
+    focused = true;
+    const next = binding.attachEditor(() => live); assert.ok(next);
+    const current = createInvestmentConfirmationInteraction(next, value, () => live, () => focused && binding.isCurrent());
+    assert.ok(current);
+    const nextDecision = current.getSnapshot(); assert.equal(nextDecision?.phase, 'investment-review');
+    live = form(investmentSession('1000.26'), 2);
+    assert.equal(await current.confirm(nextDecision), false);
+    assert.equal(current.dismiss(nextDecision), true);
+    assert.equal(next.release(), true);
+    assert.equal(binding.isCurrent(), true);
+    assert.deepEqual(counts(path), [0, 0, 0, 0, 0, 0, 0]);
+    assert.equal(await binding.runtime.refresh(), true);
+    assert.equal(binding.isCurrent(), false);
+    assert.equal(binding.attachEditor(() => live), null);
+  } finally { assert.equal(await root.close(), true); }
 }));

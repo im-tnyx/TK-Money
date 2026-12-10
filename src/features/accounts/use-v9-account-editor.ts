@@ -7,6 +7,8 @@ import { createInvestmentConfirmationInteraction, investmentReviewOrigin, type I
 import { createLoanConfirmationInteraction, loanReviewOrigin, type LoanReviewState, type V9Runtime,
   type V9EditorLease } from './application/loan-confirmation-interaction';
 
+import type { IntegratedAddOptions } from './integrated-add-account-binding';
+
 type Interaction = NonNullable<ReturnType<typeof createLoanConfirmationInteraction>>;
 type EditorRuntime = V9Runtime | V10Runtime;
 type Binding = Readonly<{ runtime: EditorRuntime; lease: V9EditorLease | V10EditorLease }>;
@@ -21,7 +23,7 @@ const editable = (status: string | undefined) => status === 'idle' || status ===
  * opener or fallback to another version. The caller must keep one runtime
  * for the lifetime of this screen, and supply a live focus/edit gate. */
 export function useV9AccountEditor(runtime: EditorRuntime | null, rendered: SharedV10FormContext,
-    readContext: () => SharedV10FormContext, focused: () => boolean) {
+    readContext: () => SharedV10FormContext, focused: () => boolean, admission?: IntegratedAddOptions) {
   const { tap } = useHapticFeedback();
   const state = useSyncExternalStore<ReturnType<EditorRuntime['getSnapshot']> | null>(
     runtime?.subscribe ?? emptySubscribe, runtime?.getSnapshot ?? emptySnapshot);
@@ -85,7 +87,7 @@ export function useV9AccountEditor(runtime: EditorRuntime | null, rendered: Shar
   useLayoutEffect(() => { dismissOnBlur.current = dismissReview; });
   useFocusEffect(useCallback(() => () => { dismissOnBlur.current(); }, []));
   function readyNow() {
-    if (!mounted.current || !runtime || !focus.current()) return false;
+    if (!mounted.current || !runtime || !focus.current() || (admission && !admission.isCurrent())) return false;
     const now = runtime.getSnapshot(), b = liveBinding();
     return now.status === 'ready' && !now.busy && !now.recovery && !now.bankRecovery &&
       !!now.rows && (!now.editor || (b?.runtime === runtime && now.editor.id === b.lease.id && editable(now.editor.status)));
@@ -94,7 +96,7 @@ export function useV9AccountEditor(runtime: EditorRuntime | null, rendered: Shar
     if (form.kind === 'investment') return runtime && 'version' in runtime ? investmentReviewOrigin(form) : null;
     return form.kind === 'loan' ? loanReviewOrigin(form) : validateSharedV8Form(form)?.origin ?? null;
   }
-  const canSave = !!runtime && state?.status === 'ready' && !state.busy && !state.recovery && !state.bankRecovery &&
+  const canSave = (!admission || admission.isCurrent()) && !!runtime && state?.status === 'ready' && !state.busy && !state.recovery && !state.bankRecovery &&
     !!state.rows && (!state.editor || !!owned) && !locked && !presentation?.active && !investmentPresentation?.active && admitted(rendered) !== null;
   function save() {
     if (!readyNow() || hasActiveReview() || !runtime) return;
@@ -103,7 +105,7 @@ export function useV9AccountEditor(runtime: EditorRuntime | null, rendered: Shar
     let b = liveBinding();
     if (b && b.runtime !== runtime) return;
     if (!b) {
-      const lease = 'version' in runtime ? runtime.attachEditor(() => live.current()) : runtime.attachEditor(() => {
+      const lease = admission ? admission.binding?.attachEditor(() => live.current()) : 'version' in runtime ? runtime.attachEditor(() => live.current()) : runtime.attachEditor(() => {
         const form = live.current();
         if (form.kind === 'investment') throw new Error('Investment requires isolated V10');
         return form;
@@ -186,11 +188,12 @@ export function useV9AccountEditor(runtime: EditorRuntime | null, rendered: Shar
   const savedEditorId = owned?.status === 'saved' && !running ? String(owned.id) : null;
   function isSavedEditor(id: string): boolean {
     const b = liveBinding(), now = b?.runtime.getSnapshot();
-    return !!(mounted.current && b && b.runtime === runtime && String(b.lease.id) === id &&
+    return !!((!admission || admission.isCurrent()) && mounted.current && b && b.runtime === runtime && String(b.lease.id) === id &&
       now?.status === 'ready' && !now.busy && !now.recovery && !now.bankRecovery &&
       now.editor?.id === b.lease.id && now.editor.attached && now.editor.status === 'saved');
   }
   function retryRefresh() {
+    if (admission && (!admission.isCurrent() || !focus.current())) return;
     const b = liveBinding();
     if (mounted.current && b && !isRunning() && b.runtime.getSnapshot().editor?.status === 'saved-refresh-failed') {
       tap(); void b.lease.retryRefresh();

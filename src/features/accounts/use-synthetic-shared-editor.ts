@@ -11,10 +11,10 @@ const editable = (status: string | undefined) => status === 'idle' || status ===
 
 /** One confirmed Save binds the sole shared runtime editor. No native/SQL
  * access here, no new command after a known or uncertain commit. */
-export function useSyntheticSharedEditor(rendered: SharedFormContext, readContext: () => SharedFormContext) {
+export function useSyntheticSharedEditor(rendered: SharedFormContext, readContext: () => SharedFormContext, allowLegacy = true) {
   const { root, snapshot, synthetic } = useSyntheticAccountsRoot();
   const { tap } = useHapticFeedback();
-  const enabled = __DEV__ && synthetic;
+  const enabled = __DEV__ && synthetic && allowLegacy;
   const runtime = enabled && snapshot?.status === 'shared' ? snapshot.runtime : null;
   const state = snapshot?.status === 'shared' ? snapshot.value : null;
   const live = useRef(readContext);

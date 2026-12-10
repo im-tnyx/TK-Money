@@ -29,8 +29,8 @@ test('V9 screen is explicit isolated injection; legacy provider and native owner
   const composition = read(feature + 'isolated-v9-add-account-screen.tsx');
   const provider = read('src/platform/accounts/accounts-provider.tsx');
   const native = read('src/platform/accounts/synthetic-accounts-owner.ts');
-  assert.match(hook, /useAddAccount\(v9Runtime: V9Runtime \| V10Runtime \| null = null\)/);
-  assert.match(hook, /const saveEditor = v9Runtime \? v9Editor : legacySaveEditor/);
+  assert.match(hook, /useAddAccount\(v9Runtime: V9Runtime \| V10Runtime \| null = null, integrated\?: IntegratedAddOptions\)/);
+  assert.match(hook, /const saveEditor = v9Runtime \|\| isolated \? v9Editor : legacySaveEditor/);
   assert.match(hook, /if \(v9Editor.hasActiveReview\(\)\) return;/);
   assert.match(hook, /if \(v9Editor.loanReview\?\.active \|\| v9Editor.hasActiveReview\(\)\) \{\s*if \(v9Editor.loanReview\?\.active\) v9Editor.dismissReview\(v9Editor.loanReview.state\);\s*return;/);
   assert.match(hook, /latestEdit.current === editRevision/);
@@ -75,4 +75,44 @@ test('Verified Loan read integration uses existing list and detail surfaces with
   assert.doesNotMatch(section, /<Button\b|<BottomSheet\b|expo-sqlite|confirmLoan|\.commit\(/);
   assert.doesNotMatch(provider + native, /IsolatedV9AccountReadScreen|createSharedV9AccountRuntime/);
   assert.doesNotMatch(isolated + readHook, /expo-sqlite|createSharedV9AccountRuntime\(|createIsolatedSharedV9AccountOwner\(|\.stage\(|\.commit\(/);
+});
+
+test('integrated Add mounts existing UI from a pinned ticket and disables the legacy editor even when entry is unavailable', () => {
+  const screen = read(feature + 'isolated-v10-integrated-add-account-screen.tsx');
+  const hook = read(feature + 'use-integrated-add-account.ts');
+  const add = read(feature + 'use-add-account.ts');
+  const legacy = read(feature + 'use-synthetic-shared-editor.ts');
+  const editor = read(feature + 'use-v9-account-editor.ts');
+  assert.match(screen, /<AddAccountScreen \{\.\.\.useIntegratedAddAccount\(adapter, entry, onExit\)\} \/>/);
+  assert.match(hook, /useState\(\(\) => \(\{ adapter, entry, binding: bindIntegratedAddAccount\(adapter, entry\) \}\)\)/);
+  assert.match(hook, /useSyncExternalStore\(initial.adapter.subscribe, initial.adapter.getSnapshot, initial.adapter.getSnapshot\)/);
+  assert.match(hook, /live.current.adapter === initial.adapter && live.current.entry === initial.entry/);
+  assert.match(hook, /focus !== null && focusRef.current === focus && navigation.isFocused\(\)/);
+  assert.match(hook, /useAddAccount\(initial.binding\?\.runtime \?\? null, \{/);
+  assert.match(add, /const allowLegacy = !v9Runtime && !isolated;/);
+  assert.match(add, /useSyntheticSharedEditor\([\s\S]*?\}, allowLegacy,\s*\);/);
+  assert.match(legacy, /const enabled = __DEV__ && synthetic && allowLegacy;/);
+  assert.match(add, /const saveEditor = v9Runtime \|\| isolated \? v9Editor : legacySaveEditor/);
+  assert.match(editor, /admission \? admission.binding\?\.attachEditor\(\(\) => live.current\(\)\)/);
+  assert.match(editor, /admission && !admission.isCurrent\(\)/);
+  assert.match(add, /latestEdit.current === editRevision/);
+  assert.doesNotMatch(hook + screen, /createIsolatedV10AccountComposition\(|createIntegratedAccountScreenAdapter\(|expo-sqlite|\/data\//);
+});
+
+test('integrated Add uses the existing two-phase close and guards saved exit and refresh-only retry', () => {
+  const hook = read(feature + 'use-integrated-add-account.ts');
+  const add = read(feature + 'use-add-account.ts');
+  const editor = read(feature + 'use-v9-account-editor.ts');
+  const binding = read(feature + 'integrated-add-account-binding.ts');
+  assert.match(binding, /entry.target.kind !== 'add' \|\| !adapter.isEntryCurrent\(entry, \(\) => true\)/);
+  assert.match(binding, /if \(held \|\| !isCurrent\(\)\) return null;/);
+  assert.match(binding, /after.value.revision === before.value.revision/);
+  assert.match(binding, /held = null; retired = true/);
+  assert.match(add, /return scheduleAccountEditorClose\(closing, \{/);
+  assert.match(add, /exitRoute.current.integrated \? \{\s*canGoBack: \(\) => true,\s*back: \(\) => exitRoute.current.integrated\?\.onExit\(\),\s*replace: \(\) => exitRoute.current.integrated\?\.onExit\(\)/);
+  assert.match(hook, /onExit: \(\) => live.current.onExit\(initial.entry\)/);
+  assert.match(editor, /function isSavedEditor[\s\S]*?\(!admission \|\| admission.isCurrent\(\)\)/);
+  assert.match(editor, /function retryRefresh\(\) \{\s*if \(admission && \(!admission.isCurrent\(\) \|\| !focus.current\(\)\)\) return;/);
+  assert.match(editor, /void b.lease.retryRefresh\(\)/);
+  assert.match(add, /id => !closing.current && navigation.isFocused\(\) && saveEditor.isSavedEditor\(id\)/);
 });

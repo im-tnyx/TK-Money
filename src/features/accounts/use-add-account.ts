@@ -23,11 +23,17 @@ import { sharedV9FormContext } from './application/shared-v9-account-runtime';
 import type { V9Runtime } from './application/loan-confirmation-interaction';
 import type { V10Runtime } from './application/investment-confirmation-interaction';
 import { sharedV10FormContext } from './application/shared-v10-account-runtime';
+import type { IntegratedAddOptions } from './integrated-add-account-binding';
 
 /** No default V9/V10 activation. A separate isolated composition may inject an
  * initialized runtime for this mount; never switch owners in an editor. */
-export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null = null) {
+export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null = null, integrated?: IntegratedAddOptions) {
   const initialV9 = useRef(v9Runtime);
+  const isolated = integrated !== undefined;
+  const initialIsolated = useRef(isolated);
+  if (initialIsolated.current !== isolated) throw new Error('Account editor composition changed');
+  const allowLegacy = !v9Runtime && !isolated;
+  const entryCurrent = () => !integrated || integrated.isCurrent();
   if (initialV9.current !== v9Runtime) throw new Error('Account editor owner changed');
   const router = useRouter();
   const navigation = useNavigation();
@@ -45,8 +51,8 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null = null) {
   const autoCloseAttempt = useRef<string | null>(null);
   const exitToAccount = useRef(false);
   const [exitRequested, setExitRequested] = useState(false);
-  const exitRoute = useRef({ navigation, router });
-  useLayoutEffect(() => { exitRoute.current = { navigation, router }; });
+  const exitRoute = useRef({ navigation, router, integrated });
+  useLayoutEffect(() => { exitRoute.current = { navigation, router, integrated }; });
   useFocusEffect(useCallback(() => {
     if (closing.current) {
       closing.current = false;
@@ -64,6 +70,7 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null = null) {
 
   function dispatch(action: AccountSetupAction) {
     if (closing.current || saveEditor.blocksEdits()) return;
+    if (!entryCurrent()) return;
     if (v9Editor.hasActiveReview()) return;
     // Old native callbacks must not reconcile with their render's obsolete preferences.
     const latest = getSnapshot();
@@ -96,32 +103,32 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null = null) {
   useLayoutEffect(() => { menuOrigin.current = activeMenu; }, [activeMenu]);
   const formOverlayBlocked = baseSheetRequested || activeMenu !== null || exitRequested;
   const legacySaveEditor = useSyntheticSharedEditor(
-    sharedFormContext(current, available ? accountCurrencies(preferences) : [], editRevision, available && sceneReady && !formOverlayBlocked && !v9Runtime),
+    sharedFormContext(current, available ? accountCurrencies(preferences) : [], editRevision, available && sceneReady && !formOverlayBlocked && allowLegacy),
     () => {
       const latest = getSnapshot();
       const ready = latest.isReady && !latest.hasReadError;
       return sharedFormContext(ready ? reconcileAccountSetup(current, latest.preferences) : current,
         ready ? accountCurrencies(latest.preferences) : [], editRevision,
-        ready && sceneReady && !formOverlayBlocked && !v9Runtime && navigation.isFocused() && !closing.current && latestEdit.current === editRevision);
-    },
+        ready && sceneReady && !formOverlayBlocked && allowLegacy && navigation.isFocused() && !closing.current && latestEdit.current === editRevision);
+    }, allowLegacy,
   );
   // The review sheet blocks native edits, but must not block its own live
   // origin validation. All other overlays still block financial admission.
   const isolatedFormContext = v9Runtime && 'version' in v9Runtime ? sharedV10FormContext : sharedV9FormContext;
   const v9Editor = useV9AccountEditor(v9Runtime,
-    isolatedFormContext(current, available ? accountCurrencies(preferences) : [], editRevision, available && sceneReady && !formOverlayBlocked),
+    isolatedFormContext(current, available ? accountCurrencies(preferences) : [], editRevision, available && sceneReady && !formOverlayBlocked && entryCurrent()),
     () => {
       const latest = getSnapshot();
       const ready = latest.isReady && !latest.hasReadError;
       return isolatedFormContext(ready ? reconcileAccountSetup(current, latest.preferences) : current,
         ready ? accountCurrencies(latest.preferences) : [], editRevision,
-        ready && sceneReady && !formOverlayBlocked && navigation.isFocused() && !closing.current && latestEdit.current === editRevision);
-    }, () => navigation.isFocused() && !closing.current && !exitRequested);
-  const saveEditor = v9Runtime ? v9Editor : legacySaveEditor;
+        ready && sceneReady && !formOverlayBlocked && entryCurrent() && navigation.isFocused() && !closing.current && latestEdit.current === editRevision);
+    }, () => navigation.isFocused() && !closing.current && !exitRequested, integrated);
+  const saveEditor = v9Runtime || isolated ? v9Editor : legacySaveEditor;
   const sheetRequested = current.pickerOpen || activeModeEditor !== null || activeCardDayPicker !== null || activeCalendarDatePicker !== null || activeCurrencyChange !== null || v9Editor.reviewActive;
   const sheetVisible = sceneReady && sheetRequested && !exitRequested;
   const { interactionBlocked: overlayBlocked, preventRemove } = accountEditorInteraction(sheetRequested, activeMenu !== null, exitRequested);
-  const interactionBlocked = overlayBlocked || saveEditor.locked;
+  const interactionBlocked = overlayBlocked || saveEditor.locked || !entryCurrent();
   function dismissModeMenu() {
     if (closing.current || !activeMenu || menuOrigin.current?.key !== activeMenu.key) return;
     menuOrigin.current = null;
@@ -183,6 +190,11 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null = null) {
       canGoBack: () => !exitToAccount.current && exitRoute.current.navigation.canGoBack(),
       back: () => exitRoute.current.navigation.goBack(),
       replace: (href) => exitRoute.current.router.replace(href),
+      ...(exitRoute.current.integrated ? {
+        canGoBack: () => true,
+        back: () => exitRoute.current.integrated?.onExit(),
+        replace: () => exitRoute.current.integrated?.onExit(),
+      } : {}),
     }, requestAnimationFrame, cancelAnimationFrame, () => setExitRequested(false));
   }, [exitRequested]);
 
@@ -387,14 +399,14 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null = null) {
   return {
     currencyChange,
     investmentReview: !baseSheetRequested && v9Editor.investmentReview && v9Runtime && 'version' in v9Runtime ? {
-      ...v9Editor.investmentReview, disabled: !sheetVisible || !v9Editor.investmentReview.active || !available || saveEditor.locked,
+      ...v9Editor.investmentReview, disabled: !sheetVisible || !v9Editor.investmentReview.active || !available || saveEditor.locked || !entryCurrent(),
       format: (money: Parameters<typeof formatExactAccountAmount>[0]) => {
         const display = money.currency === preferences.mainCode ? preferences.mainDisplay : subCurrencyDisplay(preferences, money.currency);
         return formatExactAccountAmount(money, { grouping: resolveNumberGrouping(money.currency, display.grouping), position: 'none', symbol: '' });
       },
     } : null,
     loanReview: !baseSheetRequested && v9Editor.loanReview && v9Runtime ? {
-      ...v9Editor.loanReview, disabled: !sheetVisible || !v9Editor.loanReview.active || !available || saveEditor.locked,
+      ...v9Editor.loanReview, disabled: !sheetVisible || !v9Editor.loanReview.active || !available || saveEditor.locked || !entryCurrent(),
       format: (money: Parameters<typeof formatAccountAmount>[0]) => formatAccountAmount(money, preferences),
     } : null,
     currencyNotice: reset ? 'Amounts cleared when currency changed from ' + reset.from + ' to ' + reset.to + '.' : null,
@@ -429,18 +441,19 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null = null) {
       tap();
       void retryRead();
     } : undefined,
-    groupDisabled: saveEditor.locked || exitRequested,
+    groupDisabled: saveEditor.locked || exitRequested || !entryCurrent(),
     onOpenPicker: () => { if (!closing.current && !interactionBlocked && !saveEditor.blocksEdits()) { Keyboard.dismiss(); tap(); dispatch({ type: 'picker.open' }); } },
     onDismissSheet: dismissSheet,
     onPressDismissSheet: pressDismissSheet,
     onClose: close,
-    cashMessage: saveEditor.message,
+    cashMessage: isolated && !entryCurrent() && !saveEditor.running
+      ? 'Synthetic test storage only. Account entry unavailable. Return to Account and select Add again.' : saveEditor.message,
     amountError,
     onCashRetryRefresh: !exitRequested && saveEditor.onRetryRefresh ? () => {
-      if (!closing.current && navigation.isFocused()) saveEditor.onRetryRefresh?.();
+      if (!closing.current && navigation.isFocused() && entryCurrent()) saveEditor.onRetryRefresh?.();
     } : undefined,
-    saveAction: { label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !saveEditor.canSave || exitRequested || sheetRequested || activeMenu !== null,
-      onPress: () => { if (!closing.current && !sheetRequested && activeMenu === null && navigation.isFocused()) { Keyboard.dismiss(); saveEditor.save(); } } },
+    saveAction: { label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !saveEditor.canSave || exitRequested || sheetRequested || activeMenu !== null || !entryCurrent(),
+      onPress: () => { if (!closing.current && !sheetRequested && activeMenu === null && navigation.isFocused() && entryCurrent()) { Keyboard.dismiss(); saveEditor.save(); } } },
     choices: ACCOUNT_GROUPS.map((choice) => ({
       id: choice.id,
       label: choice.label,
