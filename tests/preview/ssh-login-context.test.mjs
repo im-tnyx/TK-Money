@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, openSync, closeSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -199,15 +199,33 @@ test('real Linux clears inherited loader variables before launching the nested l
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+// Intentionally fail before consuming stdin. Use a private file descriptor
+// instead of a pipe so the expected early exit cannot race the parent's
+// write and produce EPIPE. Preserve the real Bash exit/output assertions.
+function runReadonlyFixture(args, input, env) {
+  const dir = mkdtempSync(join(tmpdir(), 'tk-readonly-stdin-'));
+  let fd;
+  try {
+    const path = join(dir, 'fixture.mjs');
+    writeFileSync(path, input, { mode: 0o600, flag: 'wx' });
+    fd = openSync(path, 'r');
+    return spawnSync('/bin/bash', args, {
+      stdio: [fd, 'pipe', 'pipe'], encoding: 'utf8', timeout: 15000,
+      maxBuffer: 65536, env,
+    });
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 test('real outer Bash fails closed before login when inherited variables are readonly', { skip: process.platform !== 'linux' }, () => {
   const command = buildLoginCommand(['disarm', name, id]);
   const input = appendCompletion('console.log("UNEXPECTED_NODE_EXECUTION");', c);
   for (const key of ['BASH_ENV', 'ENV', 'NODE_OPTIONS', 'GH_TOKEN', 'LD_PRELOAD', 'LD_AUDIT']) {
-    const result = spawnSync('/bin/bash', ['--noprofile', '--norc', '-c',
-      'export ' + key + '=synthetic-fixture; readonly ' + key + '; ' + command], {
-      input, encoding: 'utf8', timeout: 15000, maxBuffer: 65536,
-      env: { HOME: process.env.HOME, PATH: process.env.PATH, LANG: 'C' },
-    });
+    const result = runReadonlyFixture(['--noprofile', '--norc', '-c',
+      'export ' + key + '=synthetic-fixture; readonly ' + key + '; ' + command],
+      input, { HOME: process.env.HOME, PATH: process.env.PATH, LANG: 'C' });
     assert.equal(result.error, undefined);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /readonly variable/);
@@ -223,11 +241,9 @@ test('real Bash fails closed before Node when sanitization cannot unset a readon
   assert.ok(body);
   const input = appendCompletion('console.log("UNEXPECTED_NODE_EXECUTION");', c);
   for (const key of ['BASH_ENV', 'ENV', 'NODE_OPTIONS', 'GH_TOKEN', 'LD_LIBRARY_PATH', 'LD_AUDIT']) {
-    const result = spawnSync('/bin/bash', ['--noprofile', '--norc', '-c',
-      'exec 3<&0; readonly ' + key + '; ' + body, 'tk-money-login', 'disarm', name, id], {
-      input, encoding: 'utf8', timeout: 15000, maxBuffer: 65536,
-      env: { PATH: process.env.PATH, LANG: 'C', [key]: 'synthetic-fixture' },
-    });
+    const result = runReadonlyFixture(['--noprofile', '--norc', '-c',
+      'exec 3<&0; readonly ' + key + '; ' + body, 'tk-money-login', 'disarm', name, id],
+      input, { PATH: process.env.PATH, LANG: 'C', [key]: 'synthetic-fixture' });
     assert.equal(result.error, undefined);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /readonly variable/);
