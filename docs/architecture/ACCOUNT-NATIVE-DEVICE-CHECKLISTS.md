@@ -30,6 +30,10 @@ Corrected exact-source diagnostic `3deea22b7dbc7fc93ec37b2aa54239b149c0f78c` (ap
 
 Exact universal source `81872aa17fb614dbe3a40c6805a014501afa411b`, [build 48615252064](https://github.com/im-tnyx/TK-Money/actions/runs/48615252064). Codex APK-only operator report, supplied screenshots, UIAutomator XML and redacted native logs reviewed; Pixel_10 AVD, Android API 37/release 17, x86_64. Local APK SHA-256 matched hosted value. Fresh Account safety PASS; reported force-stop removed PID 20589, relaunch PID 24619, fresh-process UI and Account restart PASS; x86_64 SQLite library loaded successfully in both PIDs. No retained product database used. This is emulator development evidence only. Same universal APK physical ARM64, actual mid-transaction interruption, iPhone and retained V3/V10 checklists remain pending. R8 SQLAction release warning and local-network permission necessity remain review items. No fixture rerun or sandbox reset. [Full receipt](../../.ai/tasks/2026-12-10-account-diagnostic-dual-abi.md#c8d3b-hosted-build-and-emulator-checkpoint-2026-12-11-ist).
 
+## Universal diagnostic physical Android owner report (2026-12-11 IST)
+
+Owner confirms the newly installed universal diagnostic shows source prefix `81872aa`, `Account safety: pass`, fresh-process `No diagnostic run.`, then `Account restart: pass`. Both reported fixture results PASS. Associated [universal build](https://github.com/im-tnyx/TK-Money/actions/runs/48615252064); physical model/OS/API, runtime ABI, independent local checksum, full source SHA, exact UTC time and captures pending; no independent physical PID observation. Do not rerun the fresh fixture or reset either sandbox. This is distinct from the retained V3/V10 cases below and from a mid-transaction interruption test. [Detailed receipt](../../.ai/tasks/2026-12-10-account-diagnostic-dual-abi.md#c8d3b-physical-android-owner-checkpoint-2026-12-11-ist).
+
 ## Android physical checklist
 
 - Exact served SHA: **PENDING**
