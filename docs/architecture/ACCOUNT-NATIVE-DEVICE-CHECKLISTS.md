@@ -1,5 +1,9 @@
 # C8d synthetic Account device checklists
 
+## Owner-directed Expo Go-first / consolidated iPhone native acceptance (2026-12-11 IST)
+
+Complete feasible preceding Android and iPhone testing in existing Expo Go first; schedule standalone iPhone native-only cases for a final consolidated device session. Keep every unexecuted native case DEFERRED / NOT RUN. Existing Android evidence stays scoped; no automatic rerun, additional installation, signing or build. C8d.4 must review any nondeferrable iOS-specific activation prerequisite; no blanket waiver or V10 selection. Target one reviewed installation only where artifact provenance and case coverage permit. Record OS termination and exact artifact/source evidence per native case. See [live tracker](../../.ai/ACCOUNT-AGENT.md) and [native integration contract](ACCOUNT-NATIVE-INTEGRATION.md). All existing individual acceptance rows and stop conditions below remain intact.
+
 ## Owner-reported V3 baseline (2026-12-10 IST)
 
 The owner reported successful Cash and Bank V3 physical baseline testing: **PASS (owner report)**. The report did not include device models, OS or Expo Go versions, exact served SHA, UTC test time, or individual case results. The case tables below remain **NOT RUN** as evidence records until those observations are supplied; this summary does not establish each listed case, a full termination/restart, native alias behavior, or V10 acceptance. The safety diagnostic below uses a separate disposable app and never the retained Account file.
