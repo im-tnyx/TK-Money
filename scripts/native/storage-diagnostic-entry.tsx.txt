@@ -8,9 +8,10 @@ import { SOURCE_SHA, DIAGNOSTIC_ID } from './build-source';
 import { runNativeSqlCipherCapabilityProbe } from './tests/native/sqlcipher-capability';
 import { runNativeSqlCipherFileFixture, SQLCIPHER_FIXTURE_NAME, type CipherScratch } from './tests/native/sqlcipher-file-fixture';
 import { createNativeSecureStoreFixture, SECURE_STORE_FIXTURE_SERVICE } from './tests/native/secure-store-fixture';
-import { runNativeAccountSafetyFixture, inspectNativeAccountSafetyAfterRestart, reserveAccountScratch, locateAccountScratch, reserveAccountInterruptionScratch, locateAccountInterruptionScratch, reserveAccountPostCommitScratch, locateAccountPostCommitScratch, type AccountScratchAccess } from './tests/native/account-safety-fixture';
+import { runNativeAccountSafetyFixture, inspectNativeAccountSafetyAfterRestart, reserveAccountScratch, locateAccountScratch, reserveAccountInterruptionScratch, locateAccountInterruptionScratch, reserveAccountPostCommitScratch, locateAccountPostCommitScratch, reserveAccountCloseFailureScratch, locateAccountCloseFailureScratch, type AccountScratchAccess } from './tests/native/account-safety-fixture';
 import { createAccountInterruptionSession } from './tests/native/account-interruption-fixture';
 import { createAccountPostCommitSession } from './tests/native/account-postcommit-fixture';
+import { createAccountCloseFailureSession } from './tests/native/account-close-failure-fixture';
 
 const allowed = __DEV__ && (Platform.OS === 'android' || Platform.OS === 'ios') && Application.applicationId === DIAGNOSTIC_ID;
 let secureOwner: ReturnType<typeof createNativeSecureStoreFixture> | null = null;
@@ -80,6 +81,12 @@ const postCommit = createAccountPostCommitSession({
   open: async (name, settings, directory) => (await import('expo-sqlite')).openDatabaseAsync(name, settings, directory),
 });
 
+const closeFailure = createAccountCloseFailureSession({
+  reserveFresh: async () => reserveAccountCloseFailureScratch(accountScratchAccess),
+  locateExisting: async () => locateAccountCloseFailureScratch(accountScratchAccess),
+  open: async (name, settings, directory) => (await import('expo-sqlite')).openDatabaseAsync(name, settings, directory),
+});
+
 // A readiness hold survives component remount, not JS runtime restart.
 let interruptionHeld = false;
 type Result = { status: string; stage?: string; version?: string; reason?: string; assertions?: string };
@@ -93,6 +100,8 @@ function App() {
   const [interruptionStarted, setInterruptionStarted] = useState(false);
   const postCommitAttempted = useRef(false);
   const [postCommitStarted, setPostCommitStarted] = useState(false);
+  const closeFailureAttempted = useRef(false);
+  const [closeFailureStarted, setCloseFailureStarted] = useState(false);
   const [results, setResults] = useState<Record<string, string>>({});
   function record(label: string, result: string) {
     setResults(previous => ({ ...previous, [label]: result }));
@@ -101,15 +110,22 @@ function App() {
     if (!allowed || active.current || interruptionHeld) return;
     active.current = true;
     setBusy(true);
-    let holdForInterruption = false;
+    // Any close arm outcome can leave an ambiguous handle. Lock the whole app before arm starts.
+    let holdForInterruption = label === 'Close failure arm';
+    if (holdForInterruption) interruptionHeld = true;
     try {
       const value = await task();
-      holdForInterruption = value.status === 'ready' && label === 'Interruption arm';
+      holdForInterruption = holdForInterruption || (value.status === 'ready' && label === 'Interruption arm');
+      if (label === 'Close failure recovery' && value.status !== 'pass') holdForInterruption = true;
       if (value.status === 'ready' && label === 'Post-commit arm') holdForInterruption = true;
       if (holdForInterruption) interruptionHeld = true;
       record(label, label + ': ' + value.status + (value.stage ? ' / ' + value.stage : '') + (value.reason ? ' / ' + value.reason : '') + (value.version ? ' / ' + value.version : ''));
       if (label === 'Post-commit recovery' && value.status === 'pass' && value.assertions) record('Post-commit assertions', value.assertions);
-    } catch { record(label, label + ': blocked / runtime'); }
+      if (label.startsWith('Close failure') && value.assertions) record(label + ' assertions', value.assertions);
+    } catch {
+      if (label.startsWith('Close failure')) { holdForInterruption = true; interruptionHeld = true; }
+      record(label, label + ': blocked / runtime');
+    }
     finally { if (!holdForInterruption) { active.current = false; setBusy(false); } }
   }
   return <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 16 }}>
@@ -146,6 +162,19 @@ function App() {
       void run('Post-commit recovery', postCommit.inspect);
     }} />
     <Text>Post-commit: only after Post-commit arm: ready / committed-unacknowledged, capture the result and terminate this diagnostic process externally. Native COMMIT has returned; normal application acknowledgment is withheld. After relaunch inspect post-commit only. No replay.</Text>
+    <Button title="Arm Account native close failure (fresh scratch only)" disabled={!allowed || busy || closeFailureStarted} onPress={() => {
+      if (!allowed || active.current || interruptionHeld || closeFailureAttempted.current) return;
+      closeFailureAttempted.current = true;
+      setCloseFailureStarted(true);
+      void run('Close failure arm', closeFailure.arm);
+    }} />
+    <Button title="Inspect Account native close failure after process termination" disabled={!allowed || busy || closeFailureStarted} onPress={() => {
+      if (!allowed || active.current || interruptionHeld || closeFailureAttempted.current) return;
+      closeFailureAttempted.current = true;
+      setCloseFailureStarted(true);
+      void run('Close failure recovery', closeFailure.inspect);
+    }} />
+    <Text>Native close failure: capture ready / sqlite-busy-terminal and all assertions, then externally terminate this diagnostic process. A blocked arm must also remain stopped; preserve evidence and do not retry. After a fresh PID, inspect only. No finalize, close retry or replay.</Text>
     <Button title="Inspect SecureStore marker" disabled={!allowed || busy} onPress={() => { void run('SecureStore', async () => (await secure())({ type: 'inspect' })); }} />
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Switch disabled={!allowed || busy} value={confirmed} onValueChange={setConfirmed} /><Text style={{ flex: 1 }}>I independently verified this is a fresh disposable install.</Text></View>
     <Button title="Initialize synthetic SecureStore marker" disabled={!allowed || busy || !confirmed} onPress={() => {

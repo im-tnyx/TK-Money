@@ -8,7 +8,10 @@ export const ACCOUNT_INTERRUPTION_RECEIPT_NAME = 'tk-money-account-interruption-
 export const ACCOUNT_POSTCOMMIT_DIRECTORY = 'tk-money-account-postcommit-fixture-v1';
 export const ACCOUNT_POSTCOMMIT_NAME = 'tk-money-account-postcommit-fixture-v1.db';
 export const ACCOUNT_POSTCOMMIT_RECEIPT_NAME = 'tk-money-account-postcommit-receipt-v1.db';
-type ScratchDirectoryName = typeof ACCOUNT_SAFETY_DIRECTORY | typeof ACCOUNT_INTERRUPTION_DIRECTORY | typeof ACCOUNT_POSTCOMMIT_DIRECTORY;
+export const ACCOUNT_CLOSE_FAILURE_DIRECTORY = 'tk-money-account-close-failure-fixture-v1';
+export const ACCOUNT_CLOSE_FAILURE_NAME = 'tk-money-account-close-failure-fixture-v1.db';
+export const ACCOUNT_CLOSE_FAILURE_RECEIPT_NAME = 'tk-money-account-close-failure-receipt-v1.db';
+type ScratchDirectoryName = typeof ACCOUNT_SAFETY_DIRECTORY | typeof ACCOUNT_INTERRUPTION_DIRECTORY | typeof ACCOUNT_POSTCOMMIT_DIRECTORY | typeof ACCOUNT_CLOSE_FAILURE_DIRECTORY;
 type ScratchReason = 'document-unavailable' | 'document-path-invalid' | 'document-inaccessible' |
   'scratch-constructor-failed' | 'scratch-path-invalid' | 'scratch-path-mismatch' |
   'scratch-status-failed' | 'scratch-already-exists' | 'scratch-create-failed' |
@@ -109,6 +112,14 @@ export function reserveAccountPostCommitScratch(access: AccountScratchAccess): s
 }
 export function locateAccountPostCommitScratch(access: AccountScratchAccess): string {
   return locateScratch(access, ACCOUNT_POSTCOMMIT_DIRECTORY, [ACCOUNT_POSTCOMMIT_NAME, ACCOUNT_POSTCOMMIT_RECEIPT_NAME]);
+}
+
+/** Separate fixed scratch target for the actual native close diagnostic. */
+export function reserveAccountCloseFailureScratch(access: AccountScratchAccess): string {
+  return reserveScratch(access, ACCOUNT_CLOSE_FAILURE_DIRECTORY);
+}
+export function locateAccountCloseFailureScratch(access: AccountScratchAccess): string {
+  return locateScratch(access, ACCOUNT_CLOSE_FAILURE_DIRECTORY, [ACCOUNT_CLOSE_FAILURE_NAME, ACCOUNT_CLOSE_FAILURE_RECEIPT_NAME]);
 }
 
 const options = Object.freeze({ useNewConnection: true as const, enableChangeListener: false as const });

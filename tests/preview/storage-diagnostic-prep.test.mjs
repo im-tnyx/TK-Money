@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { prepareStorageDiagnostic } from '../../scripts/native/prepare-storage-diagnostic.mjs';
 
-const sources = ['tests/native/sqlcipher-capability.ts', 'tests/native/sqlcipher-file-fixture.ts', 'tests/native/secure-store-fixture.ts', 'tests/native/account-safety-fixture.ts', 'tests/native/account-interruption-fixture.ts', 'tests/native/account-postcommit-fixture.ts', 'src/data/sqlite/expo-driver.ts', 'src/data/sqlite/database.ts', 'src/data/sqlite/schema.ts', 'scripts/native/storage-diagnostic-entry.tsx.txt'];
+const sources = ['tests/native/sqlcipher-capability.ts', 'tests/native/sqlcipher-file-fixture.ts', 'tests/native/secure-store-fixture.ts', 'tests/native/account-safety-fixture.ts', 'tests/native/account-interruption-fixture.ts', 'tests/native/account-postcommit-fixture.ts', 'tests/native/account-close-failure-fixture.ts', 'src/data/sqlite/native-database.ts', 'src/data/sqlite/cash-journal-migrations.ts', 'src/data/sqlite/expo-driver.ts', 'src/data/sqlite/database.ts', 'src/data/sqlite/schema.ts', 'scripts/native/storage-diagnostic-entry.tsx.txt'];
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'tk-diagnostic-prep-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -107,4 +107,25 @@ test('post-commit diagnostic has separate fixed scratch, module hold and asserti
   assert.match(entry, /void run\('Post-commit arm', postCommit\.arm\)/);
   assert.match(entry, /void run\('Post-commit recovery', postCommit\.inspect\)/);
   assert.match(entry, /value\.status === 'pass' && value\.assertions/);
+});
+
+test('native close diagnostic has a dedicated scratch and holds all controls on any arm outcome', () => {
+  const entry = readFileSync(new URL('../../scripts/native/storage-diagnostic-entry.tsx.txt', import.meta.url), 'utf8');
+  assert.match(entry, /const closeFailure = createAccountCloseFailureSession\(/);
+  assert.match(entry, /reserveAccountCloseFailureScratch\(accountScratchAccess\)/);
+  assert.match(entry, /locateAccountCloseFailureScratch\(accountScratchAccess\)/);
+  assert.match(entry, /let holdForInterruption = label === 'Close failure arm';\s*if \(holdForInterruption\) interruptionHeld = true;/);
+  assert.match(entry, /holdForInterruption = holdForInterruption \|\| \(value\.status === 'ready'/);
+  assert.match(entry, /void run\('Close failure arm', closeFailure\.arm\)/);
+  assert.match(entry, /void run\('Close failure recovery', closeFailure\.inspect\)/);
+  assert.match(entry, /label\.startsWith\('Close failure'\) && value\.assertions/);
+  const controls = entry.match(/<(?:Button|Switch)\b[^>]*disabled=\{[^}]+\}/g) ?? [];
+  assert.equal(controls.length, 13);
+  for (const control of controls) assert.match(control, /disabled=\{!allowed \|\| busy/);
+  const source = readFileSync(new URL('../../tests/native/account-close-failure-fixture.ts', import.meta.url), 'utf8');
+  assert.match(source, /finalizeUnusedStatementsBeforeClosing: false/);
+  assert.match(source, /createExpoSqliteOpener\(/);
+  assert.match(source, /createProcessExclusiveConnectionOpener\(raw,/);
+  assert.match(source, /await target\.prepareAsync\(/);
+  assert.doesNotMatch(source, /\.finalizeAsync\(|SYNTHETIC_CASH_DATABASE_NAME|createReservedSyntheticConnectionOpener/);
 });
