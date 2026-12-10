@@ -1,5 +1,5 @@
 import { size } from '../primitive/values';
-import { layout } from '../foundation/geometry';
+import { layout, radius } from '../foundation/geometry';
 
 /** Dense history layout; leave the existing settings row densities unchanged. */
 export const transactionHistoryTokens = {
@@ -11,6 +11,7 @@ export const transactionHistoryTokens = {
     paddingHorizontal: layout.cardHorizontalPadding,
     gap: size.dp4,
   },
+  leading: { size: size.dp40, iconSize: size.dp24, radius: radius.md },
   row: {
     minHeight: size.dp48,
     paddingVertical: size.dp4,

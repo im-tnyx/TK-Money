@@ -85,3 +85,20 @@ test('credit card monthly net is debt movement, outstanding is current positive 
   assert.equal(buildAccountDetail(account.id, { ...h, cardTerms: undefined }, format, '2026-12').creditCard?.utilisation, null);
   assert.throws(() => buildAccountDetail(account.id, { ...h, cardTerms: { creditLimit: createMoney('USD', 100000), dueDay: 8 } }, format));
 });
+
+test('history opening adjustment hint preserves movement labels, daily gross totals and monthly activity', () => {
+  const opening = { ...movement('opening', '2026-12-01', 5000), kind: 'opening' as const };
+  const rows = [opening, movement('in', '2026-12-01', 1200), movement('out', '2026-12-01', -400)];
+  const model = buildAccountDetail(account.id, history(rows, 5800), format, '2026-12');
+  assert.equal(model.days.length, 1);
+  assert.equal(model.days[0].deposit, 'INR 6200');
+  assert.equal(model.days[0].withdraw, 'INR 400');
+  assert.deepEqual(model.monthly, { month: '2026-12', deposit: 'INR 1200', withdraw: 'INR 400', total: 'INR 800' });
+  assert.equal(model.balance, 'INR 5800');
+  const display = model.days[0].rows.map(({ id, label, subtitle, amount, direction }) => ({ id, label, subtitle, amount, direction }));
+  assert.deepEqual(display, [
+    { id: 'out', label: 'Expense', subtitle: 'Cash', amount: 'INR -400', direction: 'withdraw' },
+    { id: 'opening', label: 'Opening Balance', subtitle: 'Adjustment · Cash', amount: 'INR 5000', direction: 'deposit' },
+    { id: 'in', label: 'Income', subtitle: 'Cash', amount: 'INR 1200', direction: 'deposit' },
+  ]);
+});

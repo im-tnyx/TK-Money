@@ -78,8 +78,10 @@ test('daily history has compact date, semantic directional amounts and recorded 
   assert.match(daily, /accessibilityLabel=\{day.date\}[\s\S]*?day.dayOfMonth\}[\s\S]*?day.weekday\}[\s\S]*?day.monthYear\}[\s\S]*?day.deposit\}[\s\S]*?day.withdraw\}/);
   assert.match(daily, /color: colors.transactionDeposit/);
   assert.match(daily, /color: colors.destructive/);
-  assert.match(daily, /day.rows.map\(row => <SelectionRow key=\{row.id\} label=\{row.label\} subtitle=\{model.name\} density="history" separator=\{false\} showChevron=\{false\}/);
+  assert.match(daily, /day.rows.map\(row => <SelectionRow key=\{row.id\} label=\{row.label\} subtitle=\{row.subtitle\} density="history" separator=\{false\} showChevron=\{false\}/);
   assert.match(daily, /row.amount\}[\s\S]*?accessibilityLabel=\{'Recorded time: ' \+ row.time\}[^>]*>\{row.time\}<\/Text>/);
+  assert.match(daily, /leading=\{<View accessible=\{false\} style=\{\[styles.movementIcon, \{ backgroundColor: colors.surfaceBorder \}\]\}>\s*<MaterialTabIcon name="more_horiz" weight=\{300\} size=\{transactionHistoryTokens.leading.iconSize\} color=\{colors.textSecondary\} \/>/);
+  assert.doesNotMatch(daily, /onPress=|<Pressable|PopupMenu/);
   assert.doesNotMatch(daily, /row.runningBalance|>Balance /);
   assert.match(colors, /transactionDeposit: accentPalette.blue.light.accent/);
   assert.match(colors, /transactionDeposit: accentPalette.blue.dark.accent/);
@@ -122,6 +124,8 @@ test('history density reduces only the daily header and transaction rows without
   assert.match(detail, /dayAmount: \{ flex: 1, minWidth: 0, textAlign: 'right' \}/);
   assert.match(detail, /movementAmounts: \{ flexShrink: 1, minWidth: 0, alignItems: 'flex-end' \}/);
   assert.match(detail, /right: \{ textAlign: 'right' \}/);
+  assert.match(tokens, /leading: \{ size: size.dp40, iconSize: size.dp24, radius: radius.md \}/);
+  assert.match(detail, /movementIcon: \{ width: transactionHistoryTokens.leading.size, height: transactionHistoryTokens.leading.size,\s*borderRadius: transactionHistoryTokens.leading.radius, flexShrink: 0, alignItems: 'center', justifyContent: 'center' \}/);
   assert.match(detail, /style=\{\[amount, styles.right, \{ color: row.direction/);
   assert.match(detail, /style=\{\[caption, styles.right, financialFontStyle\('400'\)\]\}/);
   assert.doesNotMatch(tokens, /\bheight:|numberOfLines|ellipsizeMode/);

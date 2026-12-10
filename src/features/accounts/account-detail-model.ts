@@ -32,7 +32,7 @@ export type AccountDetailModel = Readonly<{
   loan?: LoanDetailModel;
   investment?: InvestmentDetailModel;
   days: readonly Readonly<{ date: string; dayOfMonth: string; weekday: string; monthYear: string; deposit: string; withdraw: string;
-    rows: readonly Readonly<{ id: string; label: string; amount: string; runningBalance: string; time: string; direction: 'deposit' | 'withdraw' }>[] }>[];
+    rows: readonly Readonly<{ id: string; label: string; subtitle: string; amount: string; runningBalance: string; time: string; direction: 'deposit' | 'withdraw' }>[] }>[];
 }>;
 type Formatter = (money: Money) => string;
 
@@ -130,7 +130,10 @@ export function buildAccountDetail(expectedId: string, input: AccountHistory, fo
       deposit: format(day.deposit), withdraw: format(day.withdraw), rows: rows.map(row => {
         const runningBalance = format(running);
         running = subtractMoney(running, row.money);
-        return { id: row.id, label: investment && row.kind === 'opening' ? 'Recorded Opening Position' : labelFor(row), amount: format(row.money), runningBalance, time: timeFormat.format(new Date(row.recordedAt)),
+        return { id: row.id, label: investment && row.kind === 'opening' ? 'Recorded Opening Position' : labelFor(row),
+          // Display hint only: an opening position is not an income/expense category.
+          subtitle: row.kind === 'opening' ? 'Adjustment · ' + account.name : account.name,
+          amount: format(row.money), runningBalance, time: timeFormat.format(new Date(row.recordedAt)),
           direction: row.money.minorUnits > 0 ? 'deposit' as const : 'withdraw' as const };
       }) };
 

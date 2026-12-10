@@ -8,6 +8,7 @@ import { BankModeEditor, BankModeFooter, BankPaymentModeAddButton, SavedBankPaym
 import { Card } from '../../shared/ui/card';
 import { CalendarDateChoices } from './calendar-date-choices';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
+import { MaterialTabIcon } from '../../shared/ui/material-tab-icon';
 import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
 import { SelectionRow } from '../../shared/ui/selection-row';
 import { InvestmentDetailSection } from './investment-detail-section';
@@ -94,7 +95,10 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
           <Text accessibilityLabel={(model.investment ? 'Recorded opening position: ' : 'Deposit: ') + day.deposit} style={[amount, styles.dayAmount, { color: colors.transactionDeposit }]}>{day.deposit}</Text>
           <Text accessibilityLabel={'Withdraw: ' + day.withdraw} style={[amount, styles.dayAmount, { color: colors.destructive }]}>{day.withdraw}</Text>
         </View>
-        {day.rows.map(row => <SelectionRow key={row.id} label={row.label} subtitle={model.name} density="history" separator={false} showChevron={false}
+        {day.rows.map(row => <SelectionRow key={row.id} label={row.label} subtitle={row.subtitle} density="history" separator={false} showChevron={false}
+          leading={<View accessible={false} style={[styles.movementIcon, { backgroundColor: colors.surfaceBorder }]}>
+            <MaterialTabIcon name="more_horiz" weight={300} size={transactionHistoryTokens.leading.iconSize} color={colors.textSecondary} />
+          </View>}
           trailing={<View style={styles.movementAmounts}>
             <Text style={[amount, styles.right, { color: row.direction === 'withdraw' ? colors.destructive : colors.transactionDeposit }]}>{row.amount}</Text>
             <Text accessibilityLabel={'Recorded time: ' + row.time} style={[caption, styles.right, financialFontStyle('400')]}>{row.time}</Text>
@@ -129,5 +133,7 @@ const styles = StyleSheet.create({
   dayHeader: { ...transactionHistoryTokens.header, alignItems: 'center', alignSelf: 'stretch', borderBottomWidth: StyleSheet.hairlineWidth },
   summaryColumn: { flex: 1, minWidth: 0, gap: transactionHistoryTokens.summary.labelGap },
   center: { textAlign: 'center' },
+  movementIcon: { width: transactionHistoryTokens.leading.size, height: transactionHistoryTokens.leading.size,
+    borderRadius: transactionHistoryTokens.leading.radius, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   movementAmounts: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end' },
 });
