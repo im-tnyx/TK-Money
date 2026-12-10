@@ -1,0 +1,198 @@
+import { execFileSync } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { QA_IDENTITY, validateMobileQaConfig } from './mobile-qa-identity.mjs';
+import { GRADLE, pinGradleWrapper, verifyDevelopmentBundle } from './prepare-mobile-qa-native.mjs';
+
+export const ABI = 'arm64-v8a';
+export const APK_NAME = 'app-debug.apk';
+const MODE = 'embedded-development-synthetic-only';
+const DIGEST = /^[a-f0-9]{64}$/;
+const TEMPLATE_SIGNING = "    signingConfigs {\n        debug {\n            storeFile file('debug.keystore')\n            storePassword 'android'\n            keyAlias 'androiddebugkey'\n            keyPassword 'android'\n        }\n    }";
+const QA_SIGNING = "    signingConfigs {\n        debug {\n            storeFile file(System.getenv('TANIK_QA_KEYSTORE'))\n            storeType 'JKS'\n            storePassword System.getenv('TANIK_QA_KEY_PASSWORD')\n            keyAlias 'tanikqa'\n            keyPassword System.getenv('TANIK_QA_KEY_PASSWORD')\n        }\n    }";
+
+export function patchQaSigning(text){
+  if(typeof text!=='string'||text.split(TEMPLATE_SIGNING).length!==2||
+    text.includes('TANIK_QA_KEYSTORE')||!text.includes('debuggableVariants = ["debug"]')||
+    !/buildTypes\s*\{\s*debug\s*\{\s*signingConfig signingConfigs\.debug\s*\}/.test(text)||
+    /^\s*(?:applicationIdSuffix|productFlavors|splits)\b/m.test(text))throw Error('Unexpected generated signing or variant configuration.');
+  return text.replace(TEMPLATE_SIGNING,QA_SIGNING);
+}
+
+export function verifyOutputMetadata(m,files,versionName){
+  const e=m?.elements?.[0];
+  if(m?.artifactType?.type!=='APK'||m.applicationId!==QA_IDENTITY.androidPackage||m.variantName!=='debug'||
+    m.elements?.length!==1||e?.outputFile!==APK_NAME||e.type!=='SINGLE'||!Array.isArray(e.filters)||e.filters.length!==0||
+    e.versionName!==versionName||!Number.isSafeInteger(e.versionCode)||e.versionCode<1||
+    !Array.isArray(files)||files.length!==1||files[0]!==APK_NAME)throw Error('Expected exactly one QA debug APK for the selected version.');
+  return {versionName:e.versionName,versionCode:e.versionCode};
+}
+
+export function verifyBadging(text,version){
+  const rows=text.split(/\r?\n/);
+  const packages=rows.filter(l=>l.startsWith('package: '));
+  const expected="package: name='"+QA_IDENTITY.androidPackage+"' versionCode='"+version.versionCode+"' versionName='"+version.versionName+"'";
+  if(packages.length!==1||!(packages[0]===expected||packages[0].startsWith(expected+' '))||
+    rows.filter(l=>l==="application-label:'"+QA_IDENTITY.name+"'").length!==1||
+    !rows.includes('application-debuggable')||
+    rows.filter(l=>l.startsWith('native-code:')).length!==1||
+    !rows.includes("native-code: '"+ABI+"'"))throw Error('APK package, version, label, debug flag or ABI mismatch.');
+}
+
+export function verifyCertificate(text,expected){
+  const matches=[...text.matchAll(/^Signer #(\d+) certificate SHA-256 digest: ([a-fA-F0-9]{64})\s*$/gm)];
+  if(!DIGEST.test(expected)||matches.length!==1||matches[0][1]!=='1'||matches[0][2].toLowerCase()!==expected||
+    !/^Number of signers: 1\s*$/m.test(text))throw Error('APK must use exactly the fresh QA signing certificate.');
+  return expected;
+}
+
+export function verifyApkEntries(entries){
+  const list=entries.trimEnd().split(/\r?\n/),seen=new Set(),abis=new Set();
+  for(const name of list){
+    if(!name||name.startsWith('/')||name.includes('\\')||/[\x00-\x1f\x7f]/.test(name)||
+      name.split('/').some(x=>x==='.'||x==='..')||seen.has(name)||
+      /(?:^|\/)[^/]*\.(?:keystore|jks|p12|pfx|pkcs12)$/i.test(name))throw Error('Unexpected or duplicate APK entry.');
+    seen.add(name);
+    const lib=/^lib\/([^/]+)\/[^/]+\.so$/.exec(name);
+    if(lib)abis.add(lib[1]);
+  }
+  if(!seen.has('AndroidManifest.xml')||!seen.has('classes.dex')||!seen.has('assets/index.android.bundle')||
+    abis.size!==1||!abis.has(ABI))throw Error('APK is missing its manifest, dex, embedded JS or required ARM64 native libraries.');
+}
+
+export function verifyPreparation(e,sourceSha,actual){
+  const keys=['appConfigSha256','appGradleSha256','wrapperPropertiesSha256','gradleWrapperJarSha256','bundleSha256','manifestSha256','hostSha256','legacyBackupSha256','extractionBackupSha256','templateSha256'];
+  if(!/^[a-f0-9]{40}$/.test(sourceSha)||e?.sourceSha!==sourceSha||
+    e.applicationId!==QA_IDENTITY.androidPackage||e.label!==QA_IDENTITY.name||e.mode!==MODE||
+    e.apkBuilt!==false||e.deviceAccepted!==false||!Number.isSafeInteger(e.bundleBytes)||e.bundleBytes<100||
+    actual.bundleBytes!==e.bundleBytes)throw Error('Invalid prepared QA source evidence.');
+  for(const key of keys)if(!DIGEST.test(e[key])||e[key]!==actual[key])throw Error('Prepared native digest mismatch: '+key);
+}
+
+const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+const sha = path => digest(readFileSync(path));
+const json = path => JSON.parse(readFileSync(path,'utf8'));
+
+function regular(root,path){
+  const full=join(root,path);
+  if(!lstatSync(full).isFile()||realpathSync(full)!==full||!full.startsWith(root+sep))throw Error('Expected a regular scratch file: '+path);
+  return full;
+}
+function run(cwd,command,args,{env=process.env,capture=false,binary=false,timeout=120000}={}){
+  try{
+    return execFileSync(command,args,{cwd,env,encoding:binary?undefined:'utf8',timeout,maxBuffer:128*1024*1024,
+      stdio:['ignore',capture?'pipe':'inherit',capture?'pipe':'inherit']});
+  }catch{
+    // Do not reprint subprocess arguments, environment or raw captured output.
+    throw Error('QA subprocess failed: '+command.split('/').pop());
+  }
+}
+function checkSource(root,sourceSha,manifestDigest,lockDigest){
+  if(!DIGEST.test(manifestDigest)||!DIGEST.test(lockDigest)||
+    run(root,'git',['rev-parse','HEAD'],{capture:true}).trim()!==sourceSha||
+    sha(regular(root,'package.json'))!==manifestDigest||sha(regular(root,'package-lock.json'))!==lockDigest)throw Error('Source or dependency inputs changed.');
+  const changed=run(root,'git',['diff','--name-only','-z','HEAD'],{capture:true}).split('\0').filter(Boolean).sort();
+  if(JSON.stringify(changed)!==JSON.stringify(['app.config.js','app.json']))throw Error('Unexpected tracked scratch changes.');
+}
+
+export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,runnerTemp,orchestration}){
+  const root=realpathSync(workspace),temp=realpathSync(runnerTemp),trusted=realpathSync(orchestration);
+  if(root!==workspace||!root.startsWith(temp+sep+'tanik-mobile-qa-')||root.slice(temp.length+1).includes(sep)||
+    root===trusted||root.startsWith(trusted+sep)||trusted.startsWith(root+sep)||existsSync(join(root,'ios')))throw Error('Expected prepared disposable Android workspace.');
+  for(const key of ['GH_TOKEN','GITHUB_TOKEN','EXPO_TOKEN','ACTIONS_RUNTIME_TOKEN','GITHUB_OUTPUT','TANIK_QA_KEYSTORE','TANIK_QA_KEY_PASSWORD']){
+    if(process.env[key]!==undefined)throw Error('Unexpected inherited build credential or output path.');
+  }
+  const home=realpathSync(process.env.HOME);
+  if(!home.startsWith(temp+sep+'tanik-mobile-qa-build-home.')||home===root||home.startsWith(root+sep))throw Error('Fresh private build home required.');
+  if(!/^[a-f0-9]{40}$/.test(sourceSha))throw Error('Exact source SHA required.');
+  checkSource(root,sourceSha,manifestDigest,lockDigest);
+  const appConfig=regular(root,'app.json'),config=json(appConfig).expo;
+  validateMobileQaConfig(config);
+  if(typeof config.version!=='string'||!/^\d+\.\d+\.\d+$/.test(config.version))throw Error('Unexpected QA application version.');
+  const android=join(root,'android'),bundle=regular(root,'android/app/src/main/assets/index.android.bundle');
+  const appGradle=regular(root,'android/app/build.gradle'),wrapper=regular(root,'android/gradle/wrapper/gradle-wrapper.properties');
+  const jar=regular(root,'android/gradle/wrapper/gradle-wrapper.jar');
+  const evidence=json(regular(root,'android/tanik-qa-native-evidence.json'));
+  const nativeFiles={
+    appConfigSha256:appConfig,appGradleSha256:appGradle,wrapperPropertiesSha256:wrapper,gradleWrapperJarSha256:jar,
+    bundleSha256:bundle,manifestSha256:regular(root,'android/app/src/main/AndroidManifest.xml'),
+    hostSha256:regular(root,'android/app/src/main/java/com/tanik/tio/qa/MainApplication.kt'),
+    legacyBackupSha256:regular(root,'android/app/src/main/res/xml/tanik_qa_backup_rules.xml'),
+    extractionBackupSha256:regular(root,'android/app/src/main/res/xml/tanik_qa_data_extraction_rules.xml'),
+    templateSha256:regular(root,'node_modules/expo/template.tgz')
+  };
+  const actual=Object.fromEntries(Object.entries(nativeFiles).map(([key,path])=>[key,sha(path)]));
+  verifyPreparation(evidence,sourceSha,{...actual,bundleBytes:lstatSync(bundle).size});
+  if(evidence.gradleDistributionSha256!==GRADLE.distributionSha256||
+    pinGradleWrapper(readFileSync(wrapper,'utf8'),actual.gradleWrapperJarSha256)!==readFileSync(wrapper,'utf8'))throw Error('Gradle wrapper pin changed.');
+  verifyDevelopmentBundle(readFileSync(bundle,'utf8'));
+  if(existsSync(join(android,'app/debug.keystore'))||existsSync(join(android,'app/build'))||
+    existsSync(join(android,'tanik-qa-apk-evidence.json')))throw Error('Stale key or APK output present.');
+  const javaHome=realpathSync(process.env.JAVA_HOME),sdk=realpathSync(process.env.ANDROID_HOME);
+  if(realpathSync(process.env.ANDROID_SDK_ROOT)!==sdk)throw Error('Android SDK path mismatch.');
+  const java=join(javaHome,'bin/java'),keytool=join(javaHome,'bin/keytool');
+  const tools=join(sdk,'build-tools/37.0.0');
+  const gradleHome=mkdtempSync(join(home,'gradle.'));
+  const signingDir=mkdtempSync(join(home,'signing.'));
+  const keystore=join(signingDir,'qa.jks');
+  const signingEnv={...process.env,GRADLE_USER_HOME:gradleHome,
+    TANIK_QA_KEYSTORE:keystore,TANIK_QA_KEY_PASSWORD:randomBytes(32).toString('hex')};
+  let result;
+  try{
+    run(android,keytool,['-genkeypair','-alias','tanikqa','-keystore',keystore,'-storetype','JKS',
+      '-storepass:env','TANIK_QA_KEY_PASSWORD','-keypass:env','TANIK_QA_KEY_PASSWORD','-keyalg','RSA',
+      '-keysize','2048','-validity','365','-dname','CN=Tanik QA,O=Tanik QA,C=IN','-noprompt'],{env:signingEnv,capture:true});
+    if(!lstatSync(keystore).isFile()||realpathSync(keystore)!==keystore)throw Error('Fresh QA signing key missing.');
+    const cert=run(android,keytool,['-exportcert','-alias','tanikqa','-keystore',keystore,'-storetype','JKS',
+      '-storepass:env','TANIK_QA_KEY_PASSWORD'],{env:signingEnv,capture:true,binary:true});
+    if(cert.length<100)throw Error('Fresh QA certificate missing.');
+    const certSha256=digest(cert);
+    const signedGradle=patchQaSigning(readFileSync(appGradle,'utf8'));
+    writeFileSync(appGradle,signedGradle);
+    // Invoke the verified wrapper JAR directly from android, with fresh
+    // Gradle state. No release task, cached key or production credential.
+    run(android,java,['-Dorg.gradle.appname=gradlew','-classpath',jar,'org.gradle.wrapper.GradleWrapperMain',
+      ':app:assembleDebug','--no-daemon','--max-workers=2','--console=plain','--no-build-cache',
+      '-PreactNativeArchitectures='+ABI],{env:signingEnv,timeout:45*60*1000});
+    checkSource(root,sourceSha,manifestDigest,lockDigest);
+    for(const [key,path] of Object.entries(nativeFiles)){
+      const expected=key==='appGradleSha256'?digest(signedGradle):actual[key];
+      if(sha(path)!==expected)throw Error('Native input changed during compile: '+key);
+    }
+    const outDir=join(android,'app/build/outputs/apk/debug');
+    if(realpathSync(outDir)!==outDir)throw Error('Unexpected APK output path.');
+    const metadata=json(regular(root,'android/app/build/outputs/apk/debug/output-metadata.json'));
+    const version=verifyOutputMetadata(metadata,readdirSync(outDir).filter(x=>x.endsWith('.apk')),config.version);
+    const apk=regular(root,'android/app/build/outputs/apk/debug/'+APK_NAME);
+    const signatures=run(android,join(tools,'apksigner'),['verify','--verbose','--print-certs',apk],{capture:true});
+    verifyCertificate(signatures,certSha256);
+    const badging=run(android,join(tools,'aapt'),['dump','badging',apk],{capture:true});
+    verifyBadging(badging,version);
+    run(android,'unzip',['-tq',apk],{capture:true});
+    verifyApkEntries(run(android,'unzip',['-Z1',apk],{capture:true}));
+    const embedded=run(android,'unzip',['-p',apk,'assets/index.android.bundle'],{capture:true,binary:true});
+    if(embedded.length!==evidence.bundleBytes||digest(embedded)!==evidence.bundleSha256)throw Error('Packaged JS differs from the prepared bundle.');
+    result={sourceSha,applicationId:QA_IDENTITY.androidPackage,label:QA_IDENTITY.name,mode:MODE,
+      abi:ABI,variant:'debug',...version,certificateSha256:certSha256,signingMode:'ephemeral-debug',
+      apkName:APK_NAME,apkSha256:sha(apk),apkBytes:lstatSync(apk).size,bundleSha256:evidence.bundleSha256,
+      signedGradleSha256:sha(appGradle),apkBuilt:true,fullIntegrityAccepted:false,deviceAccepted:false};
+  }finally{
+    // Only the directory created by this invocation is removed. No device
+    // uninstall or data reset; no private key leaves the runner.
+    rmSync(signingDir,{recursive:true,force:true});
+    delete signingEnv.TANIK_QA_KEY_PASSWORD;
+    delete signingEnv.TANIK_QA_KEYSTORE;
+  }
+  writeFileSync(join(android,'tanik-qa-apk-evidence.json'),JSON.stringify(result,null,2)+'\n',{flag:'wx'});
+  console.log('QA ARM64 debug APK compiled and basic identity/signature/bundle checks passed. No artifact upload or device acceptance.');
+  return result;
+}
+
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  process.umask(0o077);
+  const [workspace,sourceSha,manifestDigest,lockDigest,runnerTemp,orchestration]=process.argv.slice(2);
+  try{compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,runnerTemp,orchestration});}
+  catch(error){console.error('QA APK compilation stopped: '+error.message);process.exitCode=1;}
+}

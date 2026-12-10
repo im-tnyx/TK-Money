@@ -1,6 +1,6 @@
 # Tanik Mobile QA Build
 
-Status: QA2b native-generation and embedded development JS candidate; QA2a identity/signing accepted. This workflow does not yet create an APK. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
+Status: QA2c ARM64 APK compilation candidate; actual manual native build NOT_RUN; no artifact upload yet. This workflow does not yet create an APK. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
 
 ## Manual workflow
 
@@ -40,7 +40,7 @@ The Android package set follows the inspected PR #31 diagnostic setup and Expo S
 
 The preparation job checks out only reviewed orchestration from the dispatch SHA, installs the SDK packages, then revalidates source metadata. It fetches the immutable commit from the fixed public repository into a fresh runner-temp Git repository with no inherited system/global Git configuration, credential helper or submodule/LFS checkout. Only regular tracked files are admitted; generated native trees, symlinks, gitlinks, Git attributes, local npm/env configuration and unmaterialized LFS pointers are rejected. It requires the tracked manifest, lock, Expo config and assets. Registry lock entries must contain integrity and use npmjs.org tarballs; no file/git/workspace dependency imports. The checkout and both manifest/lock SHA-256 values are reverified before and after locked dependency installation. npm lifecycle scripts are disabled and the npm cache is private to the run. The job does not execute app configuration, prebuild, sign, compile or publish.
 
-Owner accepted the QA2a isolated identity/signing policy with Go on 2026-12-10 IST. QA2b implements scratch native generation; actual signing remains QA2c. QA2b must inspect the actual SDK template, verify and pin the generated Gradle wrapper/distribution checksum and decide any required dependency lifecycle scripts. The expected wrapper version is from the SDK 58 bare-minimum template, not a verified generated full-app wrapper. No Android build acceptance is claimed at QA1c.
+Owner accepted the QA2a isolated identity/signing policy with Go on 2026-12-10 IST. QA2b implements scratch native generation; QA2c implements ephemeral signing; actual execution remains pending. QA2b must inspect the actual SDK template, verify and pin the generated Gradle wrapper/distribution checksum and decide any required dependency lifecycle scripts. The expected wrapper version is from the SDK 58 bare-minimum template, not a verified generated full-app wrapper. No Android build acceptance is claimed at QA1c.
 
 ## QA2a isolated Android identity and signing (accepted for synthetic QA)
 
@@ -77,14 +77,24 @@ Verify generated applicationId/namespace, label, QA schemes, provider authoritie
 
 Pin Gradle 9.4.1 binary ZIP SHA-256 2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb and wrapper JAR SHA-256 55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c from [official Gradle release checksums](https://gradle.org/release-checksums/). Validate actual generated JAR/properties and write distributionSha256Sum in scratch; recheck before Gradle execution using a fresh Gradle home at QA2c. Fail closed on template drift.
 
-Use SDK 58 ExpoReactHostFactory useDevSupport=false only in scratch MainApplication, explicitly select debug as Gradle variant that skips automatic bundling, and export:embed the real Expo Router entry with dev=true, minify=false, skip-server and native assets. Existing __DEV__ synthetic gates remain unchanged; no real-data activation. Require development marker in bundle prelude; record SHA-256 of bundle, template, wrapper, manifest and host in scratch evidence JSON. Remove any bundled template debug keystore; fresh ephemeral key selection and compilation are QA2c. No APK upload, signing, or offline device acceptance here.
+Use SDK 58 ExpoReactHostFactory useDevSupport=false only in scratch MainApplication, explicitly select debug as Gradle variant that skips automatic bundling, and export:embed the real Expo Router entry with dev=true, minify=false, skip-server and native assets. Existing __DEV__ synthetic gates remain unchanged; no real-data activation. Require development marker in bundle prelude; record SHA-256 of bundle, template, wrapper, manifest and host in scratch evidence JSON. Remove any bundled template debug keystore; QA2c implements fresh ephemeral signing and compilation. QA2b itself does not sign, compile or upload. Device acceptance remains separate.
+
+## QA2c ARM64 debug APK compilation
+
+After the prepared native project and embedded bundle exist in the same disposable workspace, the compilation helper independently checks the admitted HEAD, original manifest/lock digests, expected tracked scratch modifications, QA static config, and all recorded preparation hashes (config, native manifest, backup XMLs, host, Gradle files, template and bundle). It refuses stale native output, template signing keys and unexpected changes. Actual prebuild and wrapper validation must succeed first; regression CI does not prove this.
+
+Use the verified Gradle 9.4.1 wrapper JAR directly, a new private build HOME and Gradle home, and only the debug task :app:assembleDebug with -PreactNativeArchitectures=arm64-v8a. The job is bounded to 105 minutes with a 55-minute compilation step and 45-minute Gradle subprocess. No release build, shared Gradle cache, EAS or persistent credentials. Initial scope is physical ARM64 Android, not x86 emulator, 32-bit or iOS.
+
+The helper creates a fresh JKS key with JDK 17 keytool in a private signing directory (RSA 2048, 365-day validity, random per-run password); public certificate digest is measured from DER. Patch only the reviewed template debug signing block, passing the temporary key path/password via process environment, never a committed or printed value. Gradle has access only to this disposable QA key, not a production key. Remove the signing directory in finally on success/failure; hard runner termination still relies on disposable runner cleanup. Environment isolation is not a hostile-code sandbox. No persistent secrets or stable signing custody are introduced.
+
+Require exactly one APK at android/app/build/outputs/apk/debug/app-debug.apk with matching output-metadata.json, package, label, version, debuggable flag and ARM64 ABI. Verify APK signature using apksigner, exact fresh certificate digest and single signer; test ZIP, reject duplicate/path traversal/signing-key entries and check packaged JS bytes/hash against the prepared development bundle. Recheck source/native input digests. Scratch evidence android/tanik-qa-apk-evidence.json contains public certificate, APK, bundle and source hashes, size, version and ABI, but never signing material. These are basic compilation acceptance checks, not the complete merged-manifest/backup/permissions/ABI and artifact verification contract at QA3a. No APK or evidence is uploaded at QA2c; no download is available. Actual manual run and physical install/launch/recovery remain NOT_RUN. A new certificate cannot update a previous differently signed QA installation; never automatically uninstall or clear data.
 
 ## Verification
 
 The focused source-admission tests are in [tests/preview/mobile-qa-source.test.mjs](../tests/preview/mobile-qa-source.test.mjs), included by the existing preview test glob without changing existing CI. Run:
 
 ```bash
-node --test tests/preview/mobile-qa-source.test.mjs tests/preview/mobile-qa-workspace.test.mjs tests/preview/mobile-qa-identity.test.mjs tests/preview/mobile-qa-native.test.mjs
+node --test tests/preview/mobile-qa-source.test.mjs tests/preview/mobile-qa-workspace.test.mjs tests/preview/mobile-qa-identity.test.mjs tests/preview/mobile-qa-native.test.mjs tests/preview/mobile-qa-apk.test.mjs
 ```
 
 The protected-workflow integrity check will intentionally report failure when this new workflow is in a PR. Follow the existing [attribution guard policy](commit-attribution-guard.md); no bypass is performed here. Independent exact-head review, owner authorization, and the existing policy must precede delivery. No workflow dispatch or device acceptance is implied by this candidate.

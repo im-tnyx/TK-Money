@@ -211,6 +211,8 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
   const evidence={sourceSha,applicationId:QA_IDENTITY.androidPackage,label:QA_IDENTITY.name,mode:'embedded-development-synthetic-only',
     templateSha256:templateSha,gradleWrapperJarSha256:jarSha,gradleDistributionSha256:GRADLE.distributionSha256,
     bundleSha256:sha256(bundle),bundleBytes:lstatSync(bundle).size,manifestSha256:sha256(manifestPath),hostSha256:sha256(host),
+    appConfigSha256:sha256(appPath),appGradleSha256:sha256(gradle),wrapperPropertiesSha256:sha256(wrapper),
+    legacyBackupSha256:sha256(join(resXml,'tanik_qa_backup_rules.xml')),extractionBackupSha256:sha256(join(resXml,'tanik_qa_data_extraction_rules.xml')),
     apkBuilt:false,deviceAccepted:false};
   writeFileSync(join(android,'tanik-qa-native-evidence.json'),JSON.stringify(evidence,null,2)+'\n',{flag:'wx'});
   console.log('QA scratch Android project and development JS prepared; no APK compiled or signed.');

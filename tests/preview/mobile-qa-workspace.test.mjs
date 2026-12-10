@@ -39,7 +39,7 @@ test("lock rejects incompatible versions, registry sources, links and missing in
 
 test("admission requires every immutable field to remain equal", function(){const selection={source:'pr',platform:'android',head:'b'.repeat(40),base:'a'.repeat(40),prNumber:'31'};assert.deepEqual(requireSelection(selection,{...selection}),selection);for(const key of Object.keys(selection))assert.throws(()=>requireSelection(selection,{...selection,[key]:'changed'}));});
 
-test('preparation uses pinned native tooling, scratch paths and no signing or artifacts', () => {
+test('preparation uses pinned native tooling, scratch paths and no release signing or artifacts', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml', import.meta.url), 'utf8');
   const shell = readFileSync(new URL('../../scripts/native/prepare-mobile-qa-toolchain.sh', import.meta.url), 'utf8');
   assert.match(workflow, /runs-on: ubuntu-24\.04/);

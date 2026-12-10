@@ -1,6 +1,6 @@
 name: Tanik Mobile QA Build
 
-# QA2b: admission, disposable preparation and embedded JS. No APK yet.
+# QA2c: isolated ARM64 debug APK compilation. Artifact upload is a later slice.
 on:
   workflow_dispatch:
     inputs:
@@ -81,10 +81,10 @@ jobs:
         run: node scripts/native/select-mobile-qa-source.mjs
 
   prepare:
-    name: Prepare Android QA native project and embedded JS (no APK yet)
+    name: Build isolated ARM64 Android QA APK (no upload yet)
     needs: admit
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 105
     env:
       CI: 'true'
       EXPO_NO_TELEMETRY: '1'
@@ -175,3 +175,20 @@ jobs:
             node "$GITHUB_WORKSPACE/scripts/native/prepare-mobile-qa-native.mjs" \
               "$QA_WORKSPACE" "$SOURCE_SHA" "$MANIFEST_DIGEST" "$LOCK_DIGEST" "$RUNNER_TEMP" "$GITHUB_WORKSPACE"
           printf '\nQA native preparation and embedded JS completed. No APK or device acceptance.\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Compile and inspect ARM64 debug APK with a fresh QA-only key
+        timeout-minutes: 55
+        env:
+          QA_WORKSPACE: ${{ steps.workspace.outputs.workspace }}
+          SOURCE_SHA: ${{ steps.workspace.outputs.head }}
+          MANIFEST_DIGEST: ${{ steps.workspace.outputs.manifest_digest }}
+          LOCK_DIGEST: ${{ steps.workspace.outputs.lock_digest }}
+        run: |
+          set -euo pipefail
+          home="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-build-home.XXXXXXXX")"
+          env -i PATH="$PATH" HOME="$home" TMPDIR="$home" LANG=C.UTF-8 \
+            JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
+            CI=true EXPO_NO_TELEMETRY=1 EXPO_NO_DOTENV=1 TANIK_EXPO_GO_PREVIEW=0 \
+            node "$GITHUB_WORKSPACE/scripts/native/compile-mobile-qa-apk.mjs" \
+              "$QA_WORKSPACE" "$SOURCE_SHA" "$MANIFEST_DIGEST" "$LOCK_DIGEST" "$RUNNER_TEMP" "$GITHUB_WORKSPACE"
+          printf '\nARM64 QA debug APK compiled and basic inspection completed. Artifact upload and device acceptance are not enabled.\n' >> "$GITHUB_STEP_SUMMARY"

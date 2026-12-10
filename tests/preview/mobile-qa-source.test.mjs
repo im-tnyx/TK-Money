@@ -118,7 +118,7 @@ test("API errors and malformed data fail closed", function(){
   assert.throws(()=>selectMobileQaSource(context({QA_SOURCE:'pr',QA_PR_NUMBER:'31',QA_EXPECTED_SHA:HEAD}),path=>path==='git/ref/heads/main'?mockApi().api(path):null));
 });
 
-test('workflow is manual, read-only, main-orchestrated and preparation only', () => {
+test('workflow is manual, read-only, main-orchestrated and QA compilation only', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml', import.meta.url), 'utf8');
   assert.match(workflow, /on:\n  workflow_dispatch:/);
   assert.doesNotMatch(workflow, /\n  (push|pull_request|pull_request_target|schedule|workflow_call):/);
