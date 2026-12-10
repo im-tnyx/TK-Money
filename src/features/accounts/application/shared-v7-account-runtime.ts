@@ -129,7 +129,7 @@ export function withVerifiedAccountReadSurface<T extends Readonly<{ getSnapshot(
       requireV7(history && equal(history.account, row.account) && equal(history.balance, row.balance) &&
         equal(history.paymentModes, row.paymentModes) && history.bankRevision === row.bankRevision);
       const card = row.outstandingCardMetadata ?? row.cardMetadata;
-      requireV7(equal(history.cardTerms, card ? { creditLimit: card.creditLimit, dueDay: card.dueDay } : undefined));
+      requireV7(equal(history.cardTerms, card ? { creditLimit: card.creditLimit, dueDay: card.dueDay, billingDay: card.billingDay } : undefined));
       requireV7(equal(history.loanTerms, row.loanTerms));
       requireV7(equal(history.investmentTerms, row.investmentTerms));
       // Reconcile the same local movement model as the existing detail screen.

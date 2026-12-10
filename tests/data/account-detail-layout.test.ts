@@ -102,3 +102,35 @@ test('history opening adjustment hint preserves movement labels, daily gross tot
     { id: 'in', label: 'Income', subtitle: 'Cash', amount: 'INR 1200', direction: 'deposit' },
   ]);
 });
+
+test('Billing cycle uses configured day, excludes opening activity and keeps current outstanding independent of selection', () => {
+  const rows = [{ ...movement('opening', '2026-10-16', -10000), kind: 'opening' as const },
+    movement('prior', '2026-11-15', -2000), movement('start', '2026-11-16', 3000),
+    movement('close', '2026-12-15', -5000), movement('next', '2026-12-16', -1000)];
+  const h = { ...history(rows, -15000), account: { ...account, type: 'credit-card' as const },
+    cardTerms: { creditLimit: createMoney('INR', 100000), dueDay: 8, billingDay: 15 } };
+  const model = buildAccountDetail(account.id, h, format, '2026-12', '2026-12-10');
+  assert.deepEqual(model.cardBillingCycles, [
+    { start: '2026-11-16', end: '2026-12-15', current: true, deposit: 'INR 3000', withdraw: 'INR 5000', total: 'INR 2000' },
+    { start: '2026-12-16', end: '2027-01-15', current: false, deposit: 'INR 0', withdraw: 'INR 1000', total: 'INR 1000' },
+    { start: '2026-10-16', end: '2026-11-15', current: false, deposit: 'INR 0', withdraw: 'INR 2000', total: 'INR 2000' },
+  ]);
+  assert.equal(model.creditCard?.outstanding, 'INR 15000');
+  assert.equal(model.creditCard?.amountDue, null);
+  assert.equal(model.days.length, 5);
+  const next = buildAccountDetail(account.id, h, format, '2026-11', '2026-12-16');
+  assert.equal(next.cardBillingCycles?.[0]?.end, '2027-01-15');
+  assert.deepEqual(next.creditCard, model.creditCard);
+  assert.deepEqual(next.days, model.days);
+  assert.equal(buildAccountDetail(account.id, { ...h, cardTerms: { creditLimit: h.cardTerms.creditLimit, dueDay: 8 } }, format).cardBillingCycles, undefined);
+  assert.throws(() => buildAccountDetail(account.id, { ...h, cardTerms: { ...h.cardTerms, billingDay: 32 } }, format));
+});
+
+test('Zero credit card position exposes empty current cycle without invented statement or history', () => {
+  const h = { ...history([], 0), account: { ...account, type: 'credit-card' as const },
+    cardTerms: { creditLimit: createMoney('INR', 100000), dueDay: 8, billingDay: 31 } };
+  const model = buildAccountDetail(account.id, h, format, '2028-02', '2028-02-29');
+  assert.deepEqual(model.cardBillingCycles, [{ start: '2028-02-01', end: '2028-02-29', current: true, deposit: 'INR 0', withdraw: 'INR 0', total: 'INR 0' }]);
+  assert.deepEqual(model.days, []);
+  assert.equal(model.creditCard?.amountDue, null);
+});

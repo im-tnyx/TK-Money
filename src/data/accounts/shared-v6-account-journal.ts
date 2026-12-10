@@ -197,7 +197,7 @@ function createMixedHistoryJournal<S extends Snapshot>(database: Database, versi
         return Object.freeze({ account, balance, movements: Object.freeze(movements),
           ...(investment ? { investmentTerms: captureInvestmentReadTerms(investment.plan) } : {}),
           ...(loan ? { loanTerms: captureLoanReadTerms(loan.plan) } : {}),
-          ...(card ? { cardTerms: Object.freeze({ creditLimit: card.creditLimit, dueDay: card.dueDay }) } : {}),
+          ...(card ? { cardTerms: Object.freeze({ creditLimit: card.creditLimit, dueDay: card.dueDay, billingDay: card.billingDay }) } : {}),
           paymentModes: bank?.paymentModes ?? bankSnapshots.get(id)?.command.paymentModes ?? Object.freeze([]),
           ...(bank ? { bankRevision: bank.revision } : {}) });
       });

@@ -347,3 +347,7 @@ Owner approved [compact summary layout](2026-12-09-loan-domain.md#loan-summary-c
 ## Compact Investment Detail follow-up (2026-12-10 IST)
 
 Owner approved [Investment compact summary and monthly cards](2026-12-09-investment-domain.md#compact-investment-detail-and-monthly-cards-2026-12-10-ist) on PR #31. Baseline `8ce04fa6939492a803dfb83bbdf0def80173b659` Mobile/Attribution PASS. Shared posted monthly grouping for Loan/Investment, verified compact card, expandable details and bounded recorded-only history. 17 focused candidate checks PASS including 34 changed preview assertions. No new financial behavior; Loan presentation and all other account layouts retained. Fresh CI/device and Project #3 sync pending, Issue #9 open, C8d gates unchanged.
+
+## Credit Card configured Billing Cycle UI (2026-12-10 IST)
+
+Owner approved [minimal read-only Billing Cycle presentation](2026-12-09-credit-card-domain.md#credit-card-billing-cycle-read-only-ui-2026-12-10-ist), baseline `5a25ed89815f64b24313f85b8074dd5c703cc030` both checks PASS. Existing card labels/styles retained except main Outstanding, duplicate removed. Exact read billingDay propagation, cycle-specific activity and daily history, current outstanding unchanged. 19 focused checks incl. 29 source assertions PASS; locked CI/device verification, Project #3 sync and C8d gates pending. Wallet accepted unchanged; Cash/Bank/Wallet retain Calendar Month Selector. Issue #9 open; no statement/payment capability or activation.

@@ -26,7 +26,8 @@ export function projectCreditCardDetail(balance: Money, terms: CreditCardDetailT
   const outstanding = position.minorUnits <= 0 ? createMoney(position.currency, -position.minorUnits || 0) : null;
   const limit = terms ? validateMoney(terms.creditLimit) : null;
   if (terms && (!limit || limit.currency !== position.currency || limit.minorUnits <= 0 ||
-    !Number.isInteger(terms.dueDay) || terms.dueDay < 1 || terms.dueDay > 31)) throw new Error('Invalid card terms');
+    !Number.isInteger(terms.dueDay) || terms.dueDay < 1 || terms.dueDay > 31 ||
+    (terms.billingDay !== undefined && (!Number.isInteger(terms.billingDay) || terms.billingDay < 1 || terms.billingDay > 31)))) throw new Error('Invalid card terms');
   return { outstanding: outstanding ? format(outstanding) : null, totalLimit: limit ? format(limit) : null,
     availableLimit: outstanding && limit ? format(createMoney(limit.currency, Math.max(0, limit.minorUnits - outstanding.minorUnits))) : null,
     utilisation: outstanding && limit ? calculateCreditUtilisation(limit, outstanding) : null, dueDay: terms?.dueDay ?? null, amountDue: null };

@@ -90,7 +90,7 @@ test('Actual outstanding-first draft saves directly, verified list and detail re
     const detail=buildAccountDetail(card.account.id,history,money=>formatAccountAmount(money,prefs));
     assert.equal(detail.balance,fmt(-2567));assert.equal(detail.deposit,fmt(0));assert.equal(detail.withdraw,fmt(2567));
     assert.equal(detail.creditCard?.outstanding,fmt(2567));assert.equal(detail.creditCard?.amountDue,null);
-    assert.deepEqual(history.cardTerms,{creditLimit:card.outstandingCardMetadata!.creditLimit,dueDay:card.outstandingCardMetadata!.dueDay});
+    assert.deepEqual(history.cardTerms,{creditLimit:card.outstandingCardMetadata!.creditLimit,dueDay:card.outstandingCardMetadata!.dueDay,billingDay:card.outstandingCardMetadata!.billingDay});
     assert.equal(detail.days[0].rows[0].label,'Opening Balance');
     const zero=cards.find(row=>row.balance.minorUnits===0);assert.ok(zero);
     assert.deepEqual((await runtime.readHistory(zero.account.id,view.revision))?.movements,[]);

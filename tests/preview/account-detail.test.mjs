@@ -19,10 +19,10 @@ test('account rows open standalone detail by stable ID through existing navigati
 test('detail uses centered shared toolbar, daily card with date, deposit, withdraw and rows', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
-  assert.match(detail, /<ScreenScaffold profile="detail" toolbar=\{\{ title: model\?\.name \?\? 'Account', onBack, rightAction: usesMonthlyCards \? undefined : monthAction \}\}/);
-  assert.match(detail, /'Deposit'[\s\S]*?>Withdraw<[\s\S]*?>Total<[\s\S]*?'Balance'[\s\S]*?model\?\.days.map/);
+  assert.match(detail, /<ScreenScaffold profile="detail" toolbar=\{\{ title: model\?\.name \?\? 'Account', onBack, rightAction: usesCalendarMonth \? monthAction : undefined \}\}/);
+  assert.match(detail, /'Deposit'[\s\S]*?>Withdraw<[\s\S]*?>Total<[\s\S]*?>Balance<[\s\S]*?visibleDays\?\.map/);
   assert.doesNotMatch(detail, />Transaction History</);
-  assert.match(detail, /model\?\.days.map\(day => <Card key=\{day.date\}[\s\S]*?day.date\}[\s\S]*?day.deposit\}[\s\S]*?day.withdraw\}[\s\S]*?day.rows.map/);
+  assert.match(detail, /visibleDays\?\.map\(day => <Card key=\{day.date\}[\s\S]*?day.date\}[\s\S]*?day.deposit\}[\s\S]*?day.withdraw\}[\s\S]*?day.rows.map/);
   assert.doesNotMatch(detail, /useState\(|useEffect\(|expo-router|expo-sqlite|\/data\/|\/domain\//);
   const standalone = scaffold.split("props.profile === 'detail' ? (")[1].split(') : (')[0];
   assert.match(standalone, /paddingBottom: insets.bottom \+ settingsLayoutTokens.screenBottomGap/);
@@ -46,10 +46,10 @@ test('detail reads saved source only while root ready and cancels stale route re
 test('detail renders one non-sticky monthly summary card with account balance and existing bank actions', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
-  const top = detail.slice(detail.indexOf('<Card border="outline">'), detail.indexOf('{model?.days.map'));
+  const top = detail.slice(detail.indexOf('<Card border="outline">'), detail.indexOf('{visibleDays?.map'));
   assert.equal((top.match(/<Card\b/g) ?? []).length, 1);
-  assert.match(top, /monthly.deposit[\s\S]*?monthly.withdraw[\s\S]*?monthly.total[\s\S]*?model\?\.balance/);
-  assert.match(top, /summaryRow[\s\S]*?!isCreditCard && <View style=\{\[styles.summaryDivider,[\s\S]*?BankPaymentModeAddButton[\s\S]*?CreditCardDetailSection/);
+  assert.match(top, /activity\?\.deposit[\s\S]*?activity\?\.withdraw[\s\S]*?activity\?\.total[\s\S]*?model\?\.balance/);
+  assert.match(top, /summaryRow[\s\S]*?!isCreditCard && <>[\s\S]*?styles.summaryDivider[\s\S]*?BankPaymentModeAddButton[\s\S]*?CreditCardDetailSection/);
   assert.doesNotMatch(detail, /StickySummarySurface|useStickyHeaderDock|stickySummary|fullWidthContent|onDetailScroll|detailInset/);
   assert.match(detail, /summaryRow: \{ flexDirection: 'row', alignItems: 'stretch' \}/);
   assert.match(detail, /summaryGap: \{ flexGrow: 1, flexShrink: 0, flexBasis: 0, minWidth: transactionHistoryTokens.accountCard.columnGap, alignItems: 'center' \}/);
@@ -58,16 +58,16 @@ test('detail renders one non-sticky monthly summary card with account balance an
   const summary = top.slice(top.indexOf('<View style={styles.summaryRow}>'), top.indexOf('{paymentModes !== null'));
   assert.equal((summary.match(/style=\{styles.summaryColumn\}/g) ?? []).length, 4);
   assert.equal((summary.match(/accessible=\{false\} pointerEvents="none" style=\{styles.summaryGap\}/g) ?? []).length, 3);
-  assert.match(summary, /styles.summaryColumn[\s\S]*?styles.summaryGap[\s\S]*?styles.summaryColumn[\s\S]*?styles.summaryGap[\s\S]*?styles.summaryColumn[\s\S]*?styles.summaryGap[\s\S]*?!isCreditCard && <View style=\{\[styles.summaryDivider, \{ backgroundColor: dividerColor \}\]\} \/>[\s\S]*?styles.summaryColumn/);
+  assert.match(summary, /styles.summaryColumn[\s\S]*?styles.summaryGap[\s\S]*?styles.summaryColumn[\s\S]*?styles.summaryGap[\s\S]*?styles.summaryColumn[\s\S]*?!isCreditCard && <>[\s\S]*?styles.summaryGap[\s\S]*?styles.summaryDivider[\s\S]*?styles.summaryColumn/);
   assert.doesNotMatch(summary, /numberOfLines|ellipsizeMode|adjustsFontSizeToFit/);
   assert.match(detail, /summaryStart: \{ textAlign: I18nManager.isRTL \? 'right' : 'left' \}/);
   assert.match(detail, /summaryEnd: \{ textAlign: I18nManager.isRTL \? 'left' : 'right' \}/);
   assert.match(top, /\[caption, styles.summaryStart\]\}>\{isCreditCard \? 'Credit' : 'Deposit'\}/);
-  assert.match(top, /\[amount, styles.summaryStart, \{ color: colors.transactionDeposit \}\]\}>\{model\?\.monthly.deposit/);
-  assert.match(top, /\[caption, styles.summaryEnd\]\}>\{isCreditCard \? 'Outstanding' : 'Balance'\}/);
-  assert.match(top, /\[balance, styles.summaryEnd\]\}>\{\(isCreditCard \?/);
-  assert.match(top, /\[caption, styles.center\]\}>Withdraw<\/Text>[\s\S]*?\[amount, styles.center, \{ color: colors.destructive \}\]\}>\{model\?\.monthly.withdraw/);
-  assert.match(top, /\[caption, styles.center\]\}>Total<\/Text>[\s\S]*?\[amount, styles.center\]\}>\{model\?\.monthly.total/);
+  assert.match(top, /\[amount, styles.summaryStart, \{ color: colors.transactionDeposit \}\]\}>\{activity\?.deposit/);
+  assert.match(top, /\[caption, styles.summaryEnd\]\}>Balance<\/Text>/);
+  assert.match(top, /\[balance, styles.summaryEnd\]\}>\{model\?\.balance/);
+  assert.match(top, /\[caption, styles.center\]\}>Withdraw<\/Text>[\s\S]*?\[amount, styles.center, \{ color: colors.destructive \}\]\}>\{activity\?.withdraw/);
+  assert.match(top, /\[caption, isCreditCard \? styles.summaryEnd : styles.center\]\}>Total<\/Text>[\s\S]*?\[amount, isCreditCard \? styles.summaryEnd : styles.center\]\}>\{activity\?\.total/);
   assert.match(detail, /balanceCard: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.lg \}/);
   assert.match(scaffold, /paddingHorizontal: props.fullWidthContent \? 0 : layout.screenHorizontalPadding/);
   assert.match(scaffold, /const DetailScrollView = detailSticky \? Animated.ScrollView : ScrollView;/);
@@ -76,7 +76,7 @@ test('detail renders one non-sticky monthly summary card with account balance an
 
 test('credit detail has limit gauge, one-row payment actions and gated reminder preview', () => {
   const section = read('src/features/accounts/credit-card-detail-section.tsx');
-  assert.match(section, /Limit Used[\s\S]*?utilisation.status[\s\S]*?Total Limit[\s\S]*?styles.track[\s\S]*?Amount Due[\s\S]*?label="Pay"[\s\S]*?Manage Reminders/);
+  assert.match(section, /Outstanding[\s\S]*?utilisation.status[\s\S]*?Total Limit[\s\S]*?styles.track[\s\S]*?Amount Due[\s\S]*?label="Pay"[\s\S]*?Manage Reminders/);
   assert.match(section, /CreditUtilisationGauge/);
   assert.match(section, /label="Pay" size="sm" disabled/);
   assert.match(section, /footer=\{sheet === 'reminders' \? <Button label="Save" variant="filled" size="md" width="full" disabled/);
@@ -90,7 +90,7 @@ test('credit detail has limit gauge, one-row payment actions and gated reminder 
 test('daily history has compact date, semantic directional amounts and recorded time', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const colors = read('src/shared/theme/tokens/semantic/colors.ts');
-  const daily = detail.slice(detail.indexOf('model?.days.map'), detail.indexOf('{(!model ||'));
+  const daily = detail.slice(detail.indexOf('visibleDays?.map'), detail.indexOf('{(!model ||'));
   assert.match(daily, /accessibilityLabel=\{day.date\}[\s\S]*?day.dayOfMonth\}[\s\S]*?day.weekday\}[\s\S]*?day.monthYear\}[\s\S]*?day.deposit\}[\s\S]*?day.withdraw\}/);
   assert.match(daily, /color: colors.transactionDeposit/);
   assert.match(daily, /color: colors.destructive/);
@@ -111,10 +111,10 @@ test('date header has the only full-width themed divider in the daily card', () 
   assert.match(detail, /const dividerColor = colors\[resolveSurfaceChrome\(resolvedSurfaceStyle\).borderRole\]/);
   assert.match(card, /colors\[resolveSurfaceChrome\(resolvedSurfaceStyle\).borderRole\]/);
   assert.match(surface, /rows: \{ padding: 0, gap: 0 \}/);
-  assert.match(detail, /model\?\.days.map\(day => <Card key=\{day.date\} border="outline">\s*<View style=\{\[styles.columns, styles.dayHeader, \{ borderBottomColor: dividerColor \}\]\}>/);
+  assert.match(detail, /visibleDays\?\.map\(day => <Card key=\{day.date\} border="outline">\s*<View style=\{\[styles.columns, styles.dayHeader, \{ borderBottomColor: dividerColor \}\]\}>/);
   assert.match(detail, /dayHeader: \{ \.\.\.transactionHistoryTokens.header, alignItems: 'center', alignSelf: 'stretch', borderBottomWidth: StyleSheet.hairlineWidth \}/);
   assert.match(detail, /day.rows.map\(row => <SelectionRow[^>]*separator=\{false\}/);
-  const daily = detail.slice(detail.indexOf('model?.days.map'), detail.indexOf('{(!model ||'));
+  const daily = detail.slice(detail.indexOf('visibleDays?.map'), detail.indexOf('{(!model ||'));
   assert.equal((daily.match(/borderBottomColor:/g) ?? []).length, 1);
   assert.match(daily, /\/>\)\}\s*<View accessible=\{false\} pointerEvents="none" style=\{styles.dayCardBottomSpace\} \/>\s*<\/Card>\)\}/);
   assert.equal((detail.match(/style=\{styles.dayCardBottomSpace\}/g) ?? []).length, 1);
@@ -178,7 +178,7 @@ test('saved Bank detail puts verified linked mode count and shared Link action i
   assert.match(content, /accessibilityValue=\{\{ text: String\(paymentModes.length\) \}\}/);
   assert.match(bank, /accessibilityLabel=\{label \+ ' Payment Mode'\}/);
   assert.doesNotMatch(content, /paymentModes\.map|No linked payment modes|<SavedBankPaymentModes/);
-  assert.match(detail, /overlay=\{!usesMonthlyCards && \(monthPicker !== null \|\| paymentModes !== null\) && <BottomSheet[\s\S]*?<BankModeEditor \{\.\.\.modeEditor\} \/>[\s\S]*?<SavedBankPaymentModes rows=\{paymentModes\} actions=\{savedModeActions\} \/>/);
+  assert.match(detail, /overlay=\{usesCalendarMonth && \(monthPicker !== null \|\| paymentModes !== null\) && <BottomSheet[\s\S]*?<BankModeEditor \{\.\.\.modeEditor\} \/>[\s\S]*?<SavedBankPaymentModes rows=\{paymentModes\} actions=\{savedModeActions\} \/>/);
   assert.match(bank, /export function BankPaymentModeAddButton\(\{ canAdd, onAdd, label = 'Add' \}[\s\S]*?<Button label=\{label\}[\s\S]*?variant="outline" size="xs" width=\{accountFormTokens.paymentMode.addButtonWidth\}/);
   assert.match(bank, /<BankPaymentModeAddButton canAdd=\{canAdd\} onAdd=\{onAdd\}/);
   assert.match(hook, /requestedSheet\?\.accountId === accountId && requestedSheet\?\.retry === retry && requestedSheet\?\.revision === revision/);
@@ -225,7 +225,7 @@ test('saved Bank actions use the selected edit_line and smaller shared circles w
 test('shared account detail omits the history heading for all groups without dropping history cards or empty states', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   assert.doesNotMatch(detail, />Transaction History</);
-  assert.match(detail, /model\?\.days.map\(day => <Card key=\{day.date\}/);
+  assert.match(detail, /visibleDays\?\.map\(day => <Card key=\{day.date\}/);
   assert.match(detail, /day.rows.map\(row => <SelectionRow/);
   assert.match(detail, /row.time/);
   assert.doesNotMatch(detail, /row.runningBalance/);
@@ -323,9 +323,9 @@ test('Detail month pill uses one shared calendar sheet and verified monthly proj
   const integrated = read('src/features/accounts/use-integrated-account-detail.ts');
   const month = read('src/features/accounts/use-account-detail-month.ts');
   const binding = read('src/features/accounts/integrated-account-detail-binding.ts');
-  assert.match(detail, /rightAction: usesMonthlyCards \? undefined : monthAction/);
+  assert.match(detail, /rightAction: usesCalendarMonth \? monthAction : undefined/);
   assert.doesNotMatch(detail, /Monthly summary:/);
-  assert.match(detail, /overlay=\{!usesMonthlyCards && \(monthPicker !== null \|\| paymentModes !== null\) && <BottomSheet visible=\{monthPicker !== null \|\| paymentSheet !== null\}[\s\S]*?\{monthPicker \? <CalendarDateChoices \{\.\.\.monthPicker\} periodOnly \/> : modeEditor \?/);
+  assert.match(detail, /overlay=\{usesCalendarMonth && \(monthPicker !== null \|\| paymentModes !== null\) && <BottomSheet visible=\{monthPicker !== null \|\| paymentSheet !== null\}[\s\S]*?\{monthPicker \? <CalendarDateChoices \{\.\.\.monthPicker\} periodOnly \/> : modeEditor \?/);
   const calendar = read('src/features/accounts/calendar-date-choices.tsx');
   const older = read('src/features/accounts/use-isolated-v9-account-read.ts');
   assert.match(calendar, /\{!periodOnly && <Pressable accessibilityRole="button" accessibilityLabel="Show dates"/);
@@ -362,3 +362,20 @@ test('Detail month pill uses one shared calendar sheet and verified monthly proj
   assert.doesNotMatch(month, /expo-sqlite|\/data\/|manageBank|readHistory\(|create.*Owner|setTimeout|setInterval/);
 });
 
+test('Credit card uses a configured cycle inside the existing summary, not a calendar month or statement', () => {
+  const detail = read('src/features/accounts/account-detail-screen.tsx');
+  const picker = read('src/features/accounts/credit-card-billing-selector.tsx');
+  const section = read('src/features/accounts/credit-card-detail-section.tsx');
+  assert.match(detail, /usesCalendarMonth = !usesMonthlyCards && !isCreditCard/);
+  assert.match(detail, /activity = isCreditCard \? cycle : model\?\.monthly/);
+  assert.match(detail, /model\?\.days.filter\(day => day.date >= cycle.start && day.date <= cycle.end\)/);
+  assert.match(detail, /<CreditCardBillingSelector key=\{model.accountId\} cycles=\{model.cardBillingCycles\}/);
+  assert.match(detail, /!isCreditCard && <>[\s\S]*?>Balance<\/Text>/);
+  assert.match(section, /<Text style=\{caption\}>Outstanding<\/Text>\s*<View style=\{styles.inline\}>\s*<Text style=\{amount\}>\{card.outstanding/);
+  assert.match(picker, /title="Billing Cycle"/);
+  assert.match(picker, /Configured date ranges for recorded activity, not verified issuer statements/);
+  assert.match(picker, /selection.accountId === model\?\.accountId/);
+  assert.match(picker, /cycles\?\.find\(item => item.end === selection.end\)/);
+  assert.match(picker, /Billing cycle unavailable. Showing all recorded movements/);
+  assert.doesNotMatch(picker, /expo-sqlite|\.commit\(|\.stage\(|label="Pay"/);
+});

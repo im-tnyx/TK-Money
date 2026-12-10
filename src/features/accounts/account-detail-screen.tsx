@@ -14,6 +14,7 @@ import { SelectionRow } from '../../shared/ui/selection-row';
 import { InvestmentDetailSection } from './investment-detail-section';
 import { LoanDetailSection } from './loan-detail-section';
 import { CreditCardDetailSection } from './credit-card-detail-section';
+import { CreditCardBillingSelector, useCardBillingSelection } from './credit-card-billing-selector';
 import type { useAccountDetail } from './use-account-detail';
 
 export function AccountDetailScreen({ model, monthAction, monthPicker, paymentModes, paymentSheet, canAddPaymentMode, modeEditor, savedModeActions, deleteConfirmation, modeWritesAvailable, isSubmitting, notice, reduceMotion, onOpenPaymentModes, onAddPaymentMode, onDismissPaymentSheet, onPressDismissPaymentSheet, message, onRetry, onBack }: ReturnType<typeof useAccountDetail>) {
@@ -21,14 +22,18 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
   const paymentModesExpanded = paymentSheet === 'list';
   const isCreditCard = model?.accountType === 'credit-card';
   const usesMonthlyCards = model?.accountType === 'loan' || model?.accountType === 'investment';
+  const usesCalendarMonth = !usesMonthlyCards && !isCreditCard;
+  const { cycle, select: selectCycle } = useCardBillingSelection(model);
+  const activity = isCreditCard ? cycle : model?.monthly;
+  const visibleDays = isCreditCard && cycle ? model?.days.filter(day => day.date >= cycle.start && day.date <= cycle.end) : model?.days;
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
   const heading = [typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }];
   const amount = [typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }];
   const balance = [typographyTokens.financialAmount, financialFontStyle('700'), { color: colors.textPrimary }];
   // The single summary card and history scroll together behind the shared toolbar.
-  return <ScreenScaffold profile="detail" toolbar={{ title: model?.name ?? 'Account', onBack, rightAction: usesMonthlyCards ? undefined : monthAction }}
-    overlay={!usesMonthlyCards && (monthPicker !== null || paymentModes !== null) && <BottomSheet visible={monthPicker !== null || paymentSheet !== null}
+  return <ScreenScaffold profile="detail" toolbar={{ title: model?.name ?? 'Account', onBack, rightAction: usesCalendarMonth ? monthAction : undefined }}
+    overlay={usesCalendarMonth && (monthPicker !== null || paymentModes !== null) && <BottomSheet visible={monthPicker !== null || paymentSheet !== null}
       contentMounted={monthPicker !== null || paymentSheet !== null}
       title={monthPicker ? 'Select Month' : deleteConfirmation ? 'Delete Payment Mode?' : modeEditor?.title ?? 'Linked Payment Modes'}
       backdropLabel={monthPicker ? 'Close month selector' : 'Close payment modes'}
@@ -51,28 +56,32 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
       <InvestmentDetailSection key={model.accountId} model={model} reduceMotion={reduceMotion} message={message} notice={notice} onRetry={onRetry} /> : <>
     <Card border="outline">
       <View style={styles.balanceCard}>
+        {isCreditCard && model && <CreditCardBillingSelector key={model.accountId} cycles={model.cardBillingCycles}
+          selected={cycle} onSelect={selectCycle} reduceMotion={reduceMotion} />}
         <View style={styles.summaryRow}>
           <View style={styles.summaryColumn}>
             <Text style={[caption, styles.summaryStart]}>{isCreditCard ? 'Credit' : 'Deposit'}</Text>
-            <Text style={[amount, styles.summaryStart, { color: colors.transactionDeposit }]}>{model?.monthly.deposit ?? '\u2014'}</Text>
+            <Text style={[amount, styles.summaryStart, { color: colors.transactionDeposit }]}>{activity?.deposit ?? '\u2014'}</Text>
           </View>
           <View accessible={false} pointerEvents="none" style={styles.summaryGap} />
           <View style={styles.summaryColumn}>
             <Text style={[caption, styles.center]}>Withdraw</Text>
-            <Text style={[amount, styles.center, { color: colors.destructive }]}>{model?.monthly.withdraw ?? '\u2014'}</Text>
+            <Text style={[amount, styles.center, { color: colors.destructive }]}>{activity?.withdraw ?? '\u2014'}</Text>
           </View>
           <View accessible={false} pointerEvents="none" style={styles.summaryGap} />
           <View style={styles.summaryColumn}>
-            <Text style={[caption, styles.center]}>Total</Text>
-            <Text style={[amount, styles.center]}>{model?.monthly.total ?? '\u2014'}</Text>
+            <Text style={[caption, isCreditCard ? styles.summaryEnd : styles.center]}>Total</Text>
+            <Text style={[amount, isCreditCard ? styles.summaryEnd : styles.center]}>{activity?.total ?? '\u2014'}</Text>
           </View>
-          <View accessible={false} pointerEvents="none" style={styles.summaryGap}>
-            {!isCreditCard && <View style={[styles.summaryDivider, { backgroundColor: dividerColor }]} />}
-          </View>
-          <View style={styles.summaryColumn}>
-            <Text style={[caption, styles.summaryEnd]}>{isCreditCard ? 'Outstanding' : 'Balance'}</Text>
-            <Text style={[balance, styles.summaryEnd]}>{(isCreditCard ? model?.creditCard?.outstanding : model?.balance) ?? '\u2014'}</Text>
-          </View>
+          {!isCreditCard && <>
+            <View accessible={false} pointerEvents="none" style={styles.summaryGap}>
+              <View style={[styles.summaryDivider, { backgroundColor: dividerColor }]} />
+            </View>
+            <View style={styles.summaryColumn}>
+              <Text style={[caption, styles.summaryEnd]}>Balance</Text>
+              <Text style={[balance, styles.summaryEnd]}>{model?.balance ?? '\u2014'}</Text>
+            </View>
+          </>}
         </View>
         {paymentModes !== null && <View style={[styles.cardDivider, { backgroundColor: dividerColor }]} />}
           {paymentModes !== null && <View style={styles.paymentHeader}>
@@ -90,7 +99,7 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
     <View style={styles.historyContent}>
       <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
       {notice && <Text accessibilityLiveRegion="polite" style={caption}>{notice}</Text>}
-      {model?.days.map(day => <Card key={day.date} border="outline">
+      {visibleDays?.map(day => <Card key={day.date} border="outline">
         <View style={[styles.columns, styles.dayHeader, { borderBottomColor: dividerColor }]}>
           <View accessible accessibilityRole="header" accessibilityLabel={day.date} style={styles.dateGroup}>
             <Text style={[typographyTokens.sheetTitle, fontStyle('600'), { color: colors.textPrimary }]}>{day.dayOfMonth}</Text>
@@ -112,7 +121,7 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
           </View>} />)}
         <View accessible={false} pointerEvents="none" style={styles.dayCardBottomSpace} />
       </Card>)}
-      {(!model || model.days.length === 0) && <Card border="outline">
+      {(!model || visibleDays?.length === 0) && <Card border="outline">
         <View style={styles.summary}>
           <Text style={heading}>{model ? 'No transactions' : 'History unavailable'}</Text>
           <Text style={caption}>{model ? 'Posted movements for this account will appear here.' : 'Verified account history is required.'}</Text>

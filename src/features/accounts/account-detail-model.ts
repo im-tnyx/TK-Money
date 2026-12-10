@@ -3,6 +3,7 @@ import { projectLoanReadTerms } from '../../domain/accounts/loan/read-terms';
 import { projectBasicLoanSchedule } from '../../domain/accounts/loan/basic-amortization';
 import type { AccountType } from '../../domain/accounts/account-type';
 import { projectCreditCardDetail } from './credit-card-detail-model';
+import { creditCardBillingCycle, type BillingCycleWindow } from '../../domain/accounts/credit-card/billing-cycle';
 import type { CreditCardDetailModel } from './credit-card-detail-model';
 import { validateAccount } from '../../domain/accounts/account';
 import { validateAccountId } from '../../domain/accounts/account-validation';
@@ -29,10 +30,13 @@ export type InvestmentDetailModel = Readonly<{
   recordedPosition: string; startDate: string; confirmedAsOf: string; tenure: string | null;
 }>;
 
+export type CreditCardCycleActivity = BillingCycleWindow & Readonly<{ current: boolean; deposit: string; withdraw: string; total: string }>;
+
 export type AccountDetailModel = Readonly<{
   accountId: string; accountType: AccountType; name: string; currency: Money['currency']; deposit: string; withdraw: string; balance: string;
   monthly: Readonly<{ month: string; deposit: string; withdraw: string; total: string }>;
   creditCard: CreditCardDetailModel | null;
+  cardBillingCycles?: readonly CreditCardCycleActivity[];
   loan?: LoanDetailModel;
   investment?: InvestmentDetailModel;
   days: readonly Readonly<{ date: string; dayOfMonth: string; weekday: string; monthYear: string; deposit: string; withdraw: string;
@@ -68,7 +72,39 @@ export function currentAccountMonth(now = new Date()): string {
   return validateEffectiveDate(String(now.getFullYear()).padStart(4, '0') + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-01').slice(0, 7);
 }
 
-export function buildAccountDetail(expectedId: string, input: AccountHistory, format: Formatter, month = currentAccountMonth()): AccountDetailModel {
+function currentAccountDate(now = new Date()): string {
+  return validateEffectiveDate(currentAccountMonth(now) + '-' + String(now.getDate()).padStart(2, '0'));
+}
+
+/** Current configured window plus all windows containing recorded movements.
+ * Opening selects a history window, but is not new credit/withdraw activity. */
+function buildCreditCardCycleActivity(currency: Money['currency'], movements: readonly AccountMovement[], billingDay: number,
+  asOf: string, format: Formatter): readonly CreditCardCycleActivity[] | undefined {
+  const current = creditCardBillingCycle(asOf, billingDay);
+  if (!current) return undefined;
+  const groups = new Map<string, { window: BillingCycleWindow; rows: AccountMovement[] }>();
+  groups.set(current.end, { window: current, rows: [] });
+  for (const row of movements) {
+    const window = creditCardBillingCycle(row.effectiveDate, billingDay);
+    if (!window) return undefined;
+    let group = groups.get(window.end);
+    if (!group) {
+      group = { window, rows: [] };
+      groups.set(window.end, group);
+    }
+    if (row.kind !== 'opening') group.rows.push(row);
+  }
+  const ordered = [...groups.values()].sort((a, b) => a.window.end === b.window.end ? 0 :
+    a.window.end === current.end ? -1 : b.window.end === current.end ? 1 : compareDescending(a.window.end, b.window.end));
+  return Object.freeze(ordered.map(({ window, rows }) => {
+    const activity = totals(currency, rows);
+    return Object.freeze({ ...window, current: window.end === current.end,
+      deposit: format(activity.deposit), withdraw: format(activity.withdraw),
+      total: format(subtractMoney(activity.withdraw, activity.deposit)) });
+  }));
+}
+
+export function buildAccountDetail(expectedId: string, input: AccountHistory, format: Formatter, month = currentAccountMonth(), asOf = currentAccountDate()): AccountDetailModel {
   validateEffectiveDate(month + '-01');
   const id = validateAccountId(expectedId);
   const account = validateAccount(input.account);
@@ -89,6 +125,8 @@ export function buildAccountDetail(expectedId: string, input: AccountHistory, fo
   const net = account.type === 'credit-card' ? subtractMoney(monthly.withdraw, monthly.deposit) : subtractMoney(monthly.deposit, monthly.withdraw);
   const creditCard = account.type === 'credit-card' ? projectCreditCardDetail(balance, input.cardTerms, format) : null;
   if (account.type !== 'credit-card' && input.cardTerms !== undefined) throw new Error('Unexpected card terms');
+  const cardBillingCycles = account.type === 'credit-card' && input.cardTerms?.billingDay !== undefined
+    ? buildCreditCardCycleActivity(account.currency, movements, input.cardTerms.billingDay, asOf, format) : undefined;
   let loan: LoanDetailModel | undefined;
   if (input.loanTerms !== undefined) {
     const { statement, outstanding, fees, otherCharges } = projectLoanReadTerms(account, balance, input.loanTerms);
@@ -162,5 +200,5 @@ export function buildAccountDetail(expectedId: string, input: AccountHistory, fo
   });
   if (running.minorUnits !== 0) throw new Error('Account history does not reconcile');
   return { accountId: id, accountType: account.type, name: account.name, currency: account.currency, deposit: format(total.deposit), withdraw: format(total.withdraw), balance: format(balance),
-    monthly: { month, deposit: format(monthly.deposit), withdraw: format(monthly.withdraw), total: format(net) }, creditCard, ...(loan ? { loan } : {}), ...(investment ? { investment } : {}), days };
+    monthly: { month, deposit: format(monthly.deposit), withdraw: format(monthly.withdraw), total: format(net) }, creditCard, ...(cardBillingCycles ? { cardBillingCycles } : {}), ...(loan ? { loan } : {}), ...(investment ? { investment } : {}), days };
 }

@@ -48,7 +48,7 @@ export function CreditCardDetailSection({ card, reduceMotion }: { card: CreditCa
     <View style={[styles.divider, { backgroundColor: borderColor }]} />
     <View style={styles.row}>
       <View style={styles.flex}>
-        <Text style={caption}>Limit Used</Text>
+        <Text style={caption}>Outstanding</Text>
         <View style={styles.inline}>
           <Text style={amount}>{card.outstanding ?? '\u2014'}</Text>
           {utilisation && <Pressable accessibilityRole="button" accessibilityLabel={'Credit utilisation: ' + utilisation.status + ', ' + utilisation.percentage}
