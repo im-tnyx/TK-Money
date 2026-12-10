@@ -8,7 +8,8 @@ import { SOURCE_SHA, DIAGNOSTIC_ID } from './build-source';
 import { runNativeSqlCipherCapabilityProbe } from './tests/native/sqlcipher-capability';
 import { runNativeSqlCipherFileFixture, SQLCIPHER_FIXTURE_NAME, type CipherScratch } from './tests/native/sqlcipher-file-fixture';
 import { createNativeSecureStoreFixture, SECURE_STORE_FIXTURE_SERVICE } from './tests/native/secure-store-fixture';
-import { runNativeAccountSafetyFixture, inspectNativeAccountSafetyAfterRestart, reserveAccountScratch, locateAccountScratch, type AccountScratchAccess } from './tests/native/account-safety-fixture';
+import { runNativeAccountSafetyFixture, inspectNativeAccountSafetyAfterRestart, reserveAccountScratch, locateAccountScratch, reserveAccountInterruptionScratch, locateAccountInterruptionScratch, type AccountScratchAccess } from './tests/native/account-safety-fixture';
+import { createAccountInterruptionSession } from './tests/native/account-interruption-fixture';
 
 const allowed = __DEV__ && (Platform.OS === 'android' || Platform.OS === 'ios') && Application.applicationId === DIAGNOSTIC_ID;
 let secureOwner: ReturnType<typeof createNativeSecureStoreFixture> | null = null;
@@ -65,6 +66,13 @@ async function locateExistingAccount(): Promise<string> {
   return locateAccountScratch(accountScratchAccess);
 }
 
+// Module lifetime, not component lifetime: do not permit same-process inspection.
+const interruption = createAccountInterruptionSession({
+  reserveFresh: async () => reserveAccountInterruptionScratch(accountScratchAccess),
+  locateExisting: async () => locateAccountInterruptionScratch(accountScratchAccess),
+  open: async (name, settings, directory) => (await import('expo-sqlite')).openDatabaseAsync(name, settings, directory),
+});
+
 type Result = { status: string; stage?: string; version?: string; reason?: string };
 function App() {
   const active = useRef(false);
@@ -72,6 +80,8 @@ function App() {
   const [confirmed, setConfirmed] = useState(false);
   const freshAccountAttempted = useRef(false);
   const [accountAttempted, setAccountAttempted] = useState(false);
+  const interruptionAttempted = useRef(false);
+  const [interruptionStarted, setInterruptionStarted] = useState(false);
   const [results, setResults] = useState<Record<string, string>>({});
   function record(label: string, result: string) {
     setResults(previous => ({ ...previous, [label]: result }));
@@ -80,11 +90,13 @@ function App() {
     if (!allowed || active.current) return;
     active.current = true;
     setBusy(true);
+    let holdForInterruption = false;
     try {
       const value = await task();
+      holdForInterruption = value.status === 'ready' && label === 'Interruption arm';
       record(label, label + ': ' + value.status + (value.stage ? ' / ' + value.stage : '') + (value.reason ? ' / ' + value.reason : '') + (value.version ? ' / ' + value.version : ''));
     } catch { record(label, label + ': blocked / runtime'); }
-    finally { active.current = false; setBusy(false); }
+    finally { if (!holdForInterruption) { active.current = false; setBusy(false); } }
   }
   return <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 16 }}>
     <Text style={{ fontSize: 22, fontWeight: '600' }}>TK Storage Diagnostic</Text>
@@ -99,6 +111,14 @@ function App() {
       void run('Account safety', () => runNativeAccountSafetyFixture(reserveFreshAccount));
     }} />
     <Button title="Inspect Account safety fixture after full app restart" disabled={!allowed || busy} onPress={() => { void run('Account restart', () => inspectNativeAccountSafetyAfterRestart(locateExistingAccount)); }} />
+    <Button title="Arm Account interruption (fresh scratch only)" disabled={!allowed || busy || interruptionStarted} onPress={() => {
+      if (!allowed || active.current || interruptionAttempted.current) return;
+      interruptionAttempted.current = true;
+      setInterruptionStarted(true);
+      void run('Interruption arm', interruption.arm);
+    }} />
+    <Button title="Inspect Account interruption after process termination" disabled={!allowed || busy || interruptionStarted} onPress={() => { void run('Interruption recovery', interruption.inspect); }} />
+    <Text>For interruption testing: only after Interruption arm: ready / uncommitted, capture the result and terminate this diagnostic process externally. No commit or cleanup action is available. After a new process starts, inspect interruption only.</Text>
     <Button title="Inspect SecureStore marker" disabled={!allowed || busy} onPress={() => { void run('SecureStore', async () => (await secure())({ type: 'inspect' })); }} />
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Switch disabled={!allowed || busy} value={confirmed} onValueChange={setConfirmed} /><Text style={{ flex: 1 }}>I independently verified this is a fresh disposable install.</Text></View>
     <Button title="Initialize synthetic SecureStore marker" disabled={!allowed || busy || !confirmed} onPress={() => {

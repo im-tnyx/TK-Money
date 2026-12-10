@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { prepareStorageDiagnostic } from '../../scripts/native/prepare-storage-diagnostic.mjs';
 
-const sources = ['tests/native/sqlcipher-capability.ts', 'tests/native/sqlcipher-file-fixture.ts', 'tests/native/secure-store-fixture.ts', 'tests/native/account-safety-fixture.ts', 'src/data/sqlite/expo-driver.ts', 'src/data/sqlite/database.ts', 'src/data/sqlite/schema.ts', 'scripts/native/storage-diagnostic-entry.tsx.txt'];
+const sources = ['tests/native/sqlcipher-capability.ts', 'tests/native/sqlcipher-file-fixture.ts', 'tests/native/secure-store-fixture.ts', 'tests/native/account-safety-fixture.ts', 'tests/native/account-interruption-fixture.ts', 'src/data/sqlite/expo-driver.ts', 'src/data/sqlite/database.ts', 'src/data/sqlite/schema.ts', 'scripts/native/storage-diagnostic-entry.tsx.txt'];
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'tk-diagnostic-prep-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -81,4 +81,16 @@ test('dual-ABI diagnostic remains an owner-triggered isolated debug build, not a
   assert.match(workflow, /apksigner" verify --verbose --print-certs/);
   assert.match(workflow, /sha256sum tk-storage-diagnostic\.apk package-lock\.json > SHA256SUMS/);
   assert.doesNotMatch(workflow, /pull_request_target|assembleRelease|secrets\./);
+});
+
+test('interruption controls remain isolated and hold the diagnostic UI at the external termination boundary', () => {
+  const entry = readFileSync(new URL('../../scripts/native/storage-diagnostic-entry.tsx.txt', import.meta.url), 'utf8');
+  assert.match(entry, /Application\.applicationId === DIAGNOSTIC_ID/);
+  assert.match(entry, /const interruption = createAccountInterruptionSession\(/);
+  assert.match(entry, /reserveAccountInterruptionScratch\(accountScratchAccess\)/);
+  assert.match(entry, /locateAccountInterruptionScratch\(accountScratchAccess\)/);
+  assert.match(entry, /value\.status === 'ready' && label === 'Interruption arm'/);
+  assert.match(entry, /finally \{ if \(!holdForInterruption\) \{ active\.current = false; setBusy\(false\); \} \}/);
+  assert.match(entry, /if \(!allowed \|\| active\.current \|\| interruptionAttempted\.current\) return/);
+  assert.match(entry, /Inspect Account interruption after process termination" disabled=\{!allowed \|\| busy \|\| interruptionStarted\}/);
 });

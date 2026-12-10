@@ -10,6 +10,7 @@ const sources = [
   'tests/native/sqlcipher-file-fixture.ts',
   'tests/native/secure-store-fixture.ts',
   'tests/native/account-safety-fixture.ts',
+  'tests/native/account-interruption-fixture.ts',
   'src/data/sqlite/expo-driver.ts',
   'src/data/sqlite/database.ts',
   'src/data/sqlite/schema.ts',

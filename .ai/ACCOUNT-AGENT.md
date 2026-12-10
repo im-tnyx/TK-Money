@@ -8,15 +8,15 @@ This is the compact live resume index for TK-Money Account work on Draft PR #31,
 | --- | --- |
 | Repository / branch | im-tnyx/TK-Money / `feat/finance-domain-foundation` |
 | PR / tracking | [Draft #31](https://github.com/im-tnyx/TK-Money/pull/31) / [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9) (open) |
-| Coordinator / implementation owner | Repository owner / ChatGPT for evidence integration; Codex completed authorized APK-only emulator test and handed back evidence; physical operator: owner |
+| Coordinator / implementation owner | Repository owner / ChatGPT for C8d.3c isolated candidate; Codex APK-only operator after verified build, no local repository clone |
 | Last tested implementation SHA | `81872aa17fb614dbe3a40c6805a014501afa411b` (1945/1945 CI, verified dual-ABI APK, x86_64 emulator PASS and physical Android owner-reported PASS at matching displayed source prefix; physical device metadata and local hash pending) |
 | Last observed main | `6c855788e280bc59ebf131509cd1788fc3393d8c` |
-| Current active slice | C8d.3b Dual-ABI diagnostic APK, [active brief](tasks/2026-12-10-account-diagnostic-dual-abi.md) |
+| Current active slice | C8d.3c pre-commit native process interruption, [active brief](tasks/2026-12-11-account-native-process-interruption.md) |
 | Current product state | V3 Cash/Bank synthetic selection; V10 unselected; production storage blocked |
 | Last completed evidence | C8d.3b hosted universal APK, Codex x86_64 fresh safety/restart PASS with PID transition, and owner-reported physical Android safety/restart PASS at 81872aa; [physical receipt](tasks/2026-12-10-account-diagnostic-dual-abi.md#c8d3b-physical-android-owner-checkpoint-2026-12-11-ist) |
-| Next safe action | Record missing physical device model/OS/runtime ABI, local APK hash, exact UTC time and available captures without rerunning the fresh fixture. Review the proposed C8d.3c disposable process-interruption scope in the [physical receipt](tasks/2026-12-10-account-diagnostic-dual-abi.md#c8d3b-physical-android-owner-checkpoint-2026-12-11-ist); obtain separate owner approval before implementation. V3 stays selected. |
+| Next safe action | Verify fresh exact-head CI for C8d.3c, then owner triggers diagnostic label; verify new SHA-specific APK before Codex APK-only pre-commit termination test. C8d.3b physical metadata remains open; no V10 activation. |
 | Project #3 | PENDING_SYNC: intended Blocked for native activation, direct item access unavailable; no metadata mutation. Observed 2026-12-10T18:11:35.043Z |
-| Approval | Owner explicitly approved continuation with durable tracking and Dual-ABI work. No native activation, main merge, ruleset bypass, or production dispatch authorized. |
+| Approval | Owner explicitly selected C8d.3c Native Process Interruption on 2026-12-11; isolated pre-commit fixture authorized. No production, provider activation, merge, protection change, or retained-file fault. |
 
 ## Mandatory resume and handoff protocol
 
@@ -36,7 +36,7 @@ Status terms: DONE (only the named scope), IN PROGRESS, READY (authorized implem
 | C8d.2b2 | Canonical native ownership, V3 retirement contract, inactive V10 | DONE implementation; process and device gates remain | Keep existing provider selection |
 | C8d.3a | Corrected isolated Android fixture | DONE for named fixture: 1943 CI tests, build and two owner-device PASS results at `3deea22`; old failure cause unknown | [Reservation brief](tasks/2026-12-10-account-diagnostic-reservation.md) |
 | C8d.3b | Dual-ABI offline diagnostic APK | IN PROGRESS for evidence completeness; implementation, CI/build, x86_64 emulator and physical Android fixture/restart (owner report) PASS; physical ABI/hash/metadata and captures pending | [Physical receipt](tasks/2026-12-10-account-diagnostic-dual-abi.md#c8d3b-physical-android-owner-checkpoint-2026-12-11-ist); no fresh rerun; preserve sandboxes |
-| C8d.3c | Actual native fault/process interruption harness | PENDING; proposed next scope recorded, separate owner approval and exact recovery acceptance required | [Proposed scope](tasks/2026-12-10-account-diagnostic-dual-abi.md#c8d3b-physical-android-owner-checkpoint-2026-12-11-ist); no retained-file fault or implementation yet |
+| C8d.3c | Actual native fault/process interruption harness | IN PROGRESS; isolated pre-commit candidate, durable independent receipt, readiness/PID evidence, exact rollback inspection; CI/build/runtime pending | [Active brief](tasks/2026-12-11-account-native-process-interruption.md); committed-unacknowledged/native close/response faults remain separate |
 | C8d.3d | iPhone disposable native diagnostic | PENDING; exact reviewed source, signed physical device build and observed results | Mac/signing availability and owner operator |
 | C8d.3e | Retained V3 baseline | PENDING; exact served SHA and Android/iPhone 11 cases each, model/OS/Expo Go/time, no reset | [Device checklist](../docs/architecture/ACCOUNT-NATIVE-DEVICE-CHECKLISTS.md), owner/operator |
 | C8d.4 | Pre-activation gate review | BLOCKED; native faults, baseline, identity/collision, dependency and Integrity Guard disposition, independent review | Separate review and explicit owner approval before provider change |
@@ -55,5 +55,7 @@ Status terms: DONE (only the named scope), IN PROGRESS, READY (authorized implem
 - Production remains blocked. Native fixture does not prove actual response loss, failed close or mid-transaction process death; no iOS or production inference. Device-specific V3 rows stay NOT RUN until individually evidenced. No claim of confirmed original Android failure root cause.
 
 ## Required context for current task
+
+For C8d.3c read [active interruption brief](tasks/2026-12-11-account-native-process-interruption.md), its fixed scratch fixture and data/preview tests; do not infer actual fault acceptance from the older Account restart PASS.
 
 Read [reservation brief](tasks/2026-12-10-account-diagnostic-reservation.md), [native integration architecture](../docs/architecture/ACCOUNT-NATIVE-INTEGRATION.md), [device checklist](../docs/architecture/ACCOUNT-NATIVE-DEVICE-CHECKLISTS.md), [Project guide](../.github/PROJECTS.md), [guard guide](../docs/commit-attribution-guard.md), then current slice source and tests. For C8d.3b inspect [diagnostic workflow](../.github/workflows/storage-diagnostic-apk.yml) and [isolated prep](../scripts/native/prepare-storage-diagnostic.mjs). Subsequent slice briefs follow [TEMPLATE.md](tasks/TEMPLATE.md).

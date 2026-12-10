@@ -2,6 +2,10 @@
 export const ACCOUNT_SAFETY_NAME = 'tk-money-account-safety-fixture-v1.db';
 
 export const ACCOUNT_SAFETY_DIRECTORY = 'tk-money-account-safety-fixture-v1';
+export const ACCOUNT_INTERRUPTION_DIRECTORY = 'tk-money-account-interruption-fixture-v1';
+export const ACCOUNT_INTERRUPTION_NAME = 'tk-money-account-interruption-fixture-v1.db';
+export const ACCOUNT_INTERRUPTION_RECEIPT_NAME = 'tk-money-account-interruption-receipt-v1.db';
+type ScratchDirectoryName = typeof ACCOUNT_SAFETY_DIRECTORY | typeof ACCOUNT_INTERRUPTION_DIRECTORY;
 type ScratchReason = 'document-unavailable' | 'document-path-invalid' | 'document-inaccessible' |
   'scratch-constructor-failed' | 'scratch-path-invalid' | 'scratch-path-mismatch' |
   'scratch-status-failed' | 'scratch-already-exists' | 'scratch-create-failed' |
@@ -41,11 +45,11 @@ function localFilePath(uri: string, reason: ScratchReason): string {
   return path;
 }
 
-function accountScratch(access: AccountScratchAccess) {
+function accountScratch(access: AccountScratchAccess, directory: ScratchDirectoryName) {
   const document = readScratch('document-unavailable', access.document);
   const parent = localFilePath(readScratch('document-unavailable', () => document.uri), 'document-path-invalid');
   if (!readScratch('document-inaccessible', () => document.exists)) throw new AccountScratchError('document-inaccessible');
-  const path = parent + '/' + ACCOUNT_SAFETY_DIRECTORY;
+  const path = parent + '/' + directory;
   const uri = 'file://' + path;
   const dir = readScratch('scratch-constructor-failed', () => access.scratch(uri));
   const verifyPath = () => {
@@ -58,8 +62,8 @@ function accountScratch(access: AccountScratchAccess) {
 }
 
 /** Fresh reservation remains exclusive; a failed attempt is never reset or reused. */
-export function reserveAccountScratch(access: AccountScratchAccess): string {
-  const { dir, path, verifyPath } = accountScratch(access);
+function reserveScratch(access: AccountScratchAccess, directory: ScratchDirectoryName): string {
+  const { dir, path, verifyPath } = accountScratch(access, directory);
   if (readScratch('scratch-status-failed', () => dir.exists)) throw new AccountScratchError('scratch-already-exists');
   readScratch('scratch-create-failed', () => dir.create({ intermediates: false, overwrite: false, idempotent: false }));
   verifyPath();
@@ -69,15 +73,31 @@ export function reserveAccountScratch(access: AccountScratchAccess): string {
 }
 
 /** Restart inspection must find the exact existing file; never create a directory here. */
-export function locateAccountScratch(access: AccountScratchAccess): string {
-  const { dir, path, uri } = accountScratch(access);
+function locateScratch(access: AccountScratchAccess, directory: ScratchDirectoryName, names: readonly string[]): string {
+  const { dir, path, uri } = accountScratch(access, directory);
   if (!readScratch('scratch-status-failed', () => dir.exists)) throw new AccountScratchError('scratch-missing-or-inaccessible');
-  const file = readScratch('database-check-failed', () => access.database(uri + '/' + ACCOUNT_SAFETY_NAME));
-  if (localFilePath(readScratch('database-check-failed', () => file.uri), 'database-path-mismatch') !== path + '/' + ACCOUNT_SAFETY_NAME) {
-    throw new AccountScratchError('database-path-mismatch');
+  for (const name of names) {
+    const file = readScratch('database-check-failed', () => access.database(uri + '/' + name));
+    if (localFilePath(readScratch('database-check-failed', () => file.uri), 'database-path-mismatch') !== path + '/' + name) {
+      throw new AccountScratchError('database-path-mismatch');
+    }
+    if (!readScratch('database-check-failed', () => file.exists)) throw new AccountScratchError('database-missing-or-inaccessible');
   }
-  if (!readScratch('database-check-failed', () => file.exists)) throw new AccountScratchError('database-missing-or-inaccessible');
   return path;
+}
+
+export function reserveAccountScratch(access: AccountScratchAccess): string {
+  return reserveScratch(access, ACCOUNT_SAFETY_DIRECTORY);
+}
+export function locateAccountScratch(access: AccountScratchAccess): string {
+  return locateScratch(access, ACCOUNT_SAFETY_DIRECTORY, [ACCOUNT_SAFETY_NAME]);
+}
+/** Different fixed scratch target; never accepts a caller-supplied file or directory name. */
+export function reserveAccountInterruptionScratch(access: AccountScratchAccess): string {
+  return reserveScratch(access, ACCOUNT_INTERRUPTION_DIRECTORY);
+}
+export function locateAccountInterruptionScratch(access: AccountScratchAccess): string {
+  return locateScratch(access, ACCOUNT_INTERRUPTION_DIRECTORY, [ACCOUNT_INTERRUPTION_NAME, ACCOUNT_INTERRUPTION_RECEIPT_NAME]);
 }
 
 const options = Object.freeze({ useNewConnection: true as const, enableChangeListener: false as const });
