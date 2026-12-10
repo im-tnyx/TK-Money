@@ -31,7 +31,7 @@ Owner-provided live CLI evidence confirmed mobile-signing, main-only branch (no 
 
 Independent source/security review of the exact candidate reported scoped PASS, overall REVIEW, with no confirmed new P0/P1/P2; [focused protected-workflow review](https://github.com/im-tnyx/TK-Money/pull/35#issuecomment-7592023747) explained the two protected changes. Trusted App 5032971 attribution passed; integrity failed as designed for those changes. The owner completed the squash merge under the existing policy. Both rulesets were subsequently read as active; the actual per-PR exception/audit event and full bypass-role membership have not been independently retrieved. Do not treat this delivery as permission for any future exception. Follow the [attribution guard policy](commit-attribution-guard.md).
 
-The historical implementation checkpoints below retain the evidence and limitations of their original runs, not current blockers. Original roadmap stage names QA6/QA7/QA8 for iOS/all/release are separate from the Android delivery reconciliation labels QA6a-d/QA7/QA8a-f used during PR #35 handoff. No release or platform activation is implied by Android QA8 completion.
+The current operator contract, persistent acceptance and manual workflow instructions govern. The historical implementation checkpoints below retain the evidence, limitations and then-next actions of their original runs; superseded candidate statuses are not current blockers or instructions to repeat delivered repairs. Original roadmap stage names QA6/QA7/QA8 for iOS/all/release are separate from the Android delivery reconciliation labels QA6a-d/QA7/QA8a-f used during PR #35 handoff. No release or platform activation is implied by Android QA8 completion.
 
 ## Persistent Android QA signing acceptance (PS1/PS2, 2026-12-10 IST)
 
@@ -105,15 +105,19 @@ Candidate workflow permissions are contents/pull-requests read only; no protecte
 
 PR #35 is merged; its one-PR repair history is complete. For a separately authorized future repair, keep its changes in one focused PR and verify the exact latest HEAD candidate job rather than reuse stale artifacts. Require actual downloadable and independently checksum-verified APK, complete regression CI and independent code/security review before separately authorized merge. A skipped job, diagnostic success or synthetic fixture is not native acceptance. Do not rerun the old failed main workflow or enable persistent signing. After delivery verify new main and fresh manual Android build. Device/offline and signed-upgrade tests remain separately gated; install only on a dedicated synthetic-data device/profile.
 
-## Trust boundaries
+## Trust boundaries (current policy and QA1c historical context)
+
+The unprivileged build lane must remain credential-free and read-only. The separately protected persistent-test signer is the sole approved testing-key exception under the current operator contract above; no new dispatch is authorized here. QA1c statements describe the initial preparation phase, not the entire delivered native pipeline.
 
 - The workflow runs admission logic from the trusted main dispatch SHA, not from the selected PR. Actions are pinned, checkout does not retain credentials, and only contents/pull-requests read permissions are granted. The ephemeral GitHub token is scoped to the metadata step; no EAS token, protected Environment, release credentials, build secrets or artifact publishing are involved in QA1c.
 - The runner receives user inputs via environment variables, not shell interpolation. The selector validates before constructing API paths, uses fixed repository and GitHub host, bounded read-only metadata requests, validates response fields and writes only validated numeric/SHA/enum outputs. The admission job does not check out or execute selected source. The preparation job uses a separate scratch checkout.
 - The checks in a reviewed workflow are not an authorization boundary against a separately modified workflow run on another ref. Repository permissions and secret/environment protections must remain enforced independently. The QA build lane must never have privileged secrets or write tokens.
 - QA1c revalidates live admission, compares all six immutable outputs including mode and verifies exact checked-out SHA, manifest and lock digests in a disposable workspace. It performs npm ci with lifecycle scripts disabled, not app execution. Later native-generation steps must revalidate again before executing selected app code and must never receive privileged credentials. Admission success is neither compile success nor proof of device acceptance.
-- Expo Go, its Projects card, existing EAS build/OTA and Codespaces Live are unchanged. Future QA identity/signing and encrypted financial storage remain separately gated; use synthetic data only, never release credentials or real financial records.
+- Expo Go, its Projects card, existing EAS build/OTA and Codespaces Live are unchanged. The canonical QA identity and controlled persistent test are delivered as recorded above; future signing activation, stable upgrades and encrypted financial storage remain separately gated. Use synthetic data only, never release credentials or real financial records.
 
-## Android native preparation (QA1c)
+## Android native preparation (QA1c historical checkpoint)
+
+This records the initial toolchain and preparation-only scope. Actual SDK, Expo Prebuild/embed, Gradle, verification and upload subsequently passed in the reviewed candidate and main runs above. The original pending statements below are historical.
 
 | Tool | Selected baseline |
 | --- | --- |
@@ -132,7 +136,7 @@ The preparation job checks out only reviewed orchestration from the dispatch SHA
 
 Owner accepted the QA2a isolated identity/signing policy with Go on 2026-12-10 IST. QA2b implements scratch native generation; QA2c implements ephemeral signing; actual execution remains pending. QA2b must inspect the actual SDK template, verify and pin the generated Gradle wrapper/distribution checksum and decide any required dependency lifecycle scripts. The expected wrapper version is from the SDK 58 bare-minimum template, not a verified generated full-app wrapper. No Android build acceptance is claimed at QA1c.
 
-## QA5b-R1 first native run and diagnostic repair
+## QA5b-R1 first native run and diagnostic repair (historical checkpoint)
 
 [Run 48525406419](https://github.com/im-tnyx/TK-Money/actions/runs/48525406419) on delivered main fed0140 passed source admission and Node/npm/JDK setup, then failed Android SDK preparation with exit 1 after CMake/NDK extraction progress. Exact installation or validation command unknown. Workspace preparation, dependency installation, Expo Prebuild, Gradle, final verification, artifact upload and persistent signing did not run; zero artifacts. Candidate toolchain script labels every pinned package install and verification gate, preserves actual failure status, and reports the expected/observed version banner without relaxing pins or SDK license policy. Seven Linux synthetic shell fixtures pass; actual hosted SDK outcome not yet measured. No automatic retries, persistent signing activation or release. Once reviewed and separately delivered, use a fresh main ephemeral dispatch and inspect the named failing gate if any. Never treat diagnostic success as APK/device acceptance.
 
@@ -243,7 +247,9 @@ The delivered workflow admits persistent-test only for exact Android/build/main.
 
 MOBILE_SIGNING_ENABLED must remain false until separate activation approval. The Environment variable is evaluated after approval; a persistent request may upload an intermediate before the disabled switch stops the protected job. It must not silently fall back to ephemeral. Intermediate is accessible as a synthetic artifact but is not the requested signed output; expired intermediates require a new dispatch. Actual GitHub artifact transport and native SDK re-signing passed in PS1; basic persistent runtime is owner-reported PASS. Cross-build upgrade and detailed device matrix remain open. Keep EAS/Expo Go/Codespaces and old-ID credentials unchanged. Independent review and owner-authorized delivery of the Android workflow changes are recorded above; future changes and any persistent dispatch still require their own applicable review and approval. [Protected job fixtures](../tests/preview/mobile-qa-protected-signing.test.mjs) check explicit scope, step credentials and workflow contract, not real-key access or native acceptance.
 
-## QA5a integrated self-audit (2026-12-10)
+## QA5a integrated self-audit (historical checkpoint, 2026-12-10)
+
+Pre-delivery self-audit: the then-pending review, protected transport, native build and signing execution were subsequently reconciled above; the exact recorded limits and future activation/upgrade gates remain.
 
 Reviewed exact parent a6ee68ad7519d740c9f095050cecfbe9f8f98a09. CI had 211/211 theme and 385/386 preview tests; one stale fixed-retention assertion failed. Actual source-tree admission independently failed because the app's assets live under src/shared/assets, not a template assets directory. The repair requires canonical config/Router entry and actual shared asset files, preserves unsafe-tree rejection, and adds a real checked-out tree/manifest/lock test. Artifact fixture now checks exact per-route retention (ephemeral 7 days, signing-input 1 day, final persistent 7 days), rather than an obsolete fixed assertion. Fresh full CI is required.
 
@@ -251,7 +257,7 @@ The main-only protected workflow, source/digest binding, native verification and
 
 Stable upgrades are not yet accepted: the delivered implementation validates the generated versionCode but does not assign a monotonically increasing code across builds. Approve a versionCode strategy and verify two signed APKs on a synthetic-only device/profile before any same-ID update claim. Never replace a real-data installation, even with a matching test certificate. No automatic uninstall or reset. Keep MOBILE_SIGNING_ENABLED=false until separate activation authorization.
 
-## QA5b independent-review repair (2026-12-10)
+## QA5b independent-review repair (historical checkpoint, 2026-12-10)
 
 Owner supplied Codex verdict CHANGES_REQUIRED for exact source head 1977fb4c97f74132c930a8502e4b83b14bb08fe4. P1 confirmed: generated MainApplication.kt is under com/tanik, while both compilation and final verification still referenced com/tanik/tio/qa. The repair derives QA_NATIVE_HOST_PATH from the canonical package in [identity](../scripts/native/mobile-qa-identity.mjs), shares the [prepared native file collector and measurement](../scripts/native/compile-mobile-qa-apk.mjs) with the [final verifier](../scripts/native/verify-mobile-qa-apk.mjs), and preserves independent remeasurement and pre-signing Gradle reconstruction. [Native layout fixtures](../tests/preview/mobile-qa-native-layout.test.mjs) test synthetic canonical layout, both measurement modes, host digest mutation, legacy-only rejection and symlink rejection. These do not execute Prebuild or Gradle. Java verifier now exits after finally clears password arrays on rejection.
 
@@ -282,7 +288,7 @@ For the first synthetic APK, use a fresh run-local debug/test key generated late
 
 Restart/recovery tests on the same installed binary do not require another key. Cross-build upgrade acceptance requires a stable QA-only certificate and separately approved custody, revocation and loss policy. If required later, prefer a separate trusted signer with no selected PR execution or access to a production signing key; do not expose signing secrets to source build jobs or weaken repository protections. Until then cross-build upgrade acceptance is NOT_RUN / blocked when certificates differ. No actual key generation, secret/environment creation, release signing, EAS publishing, device install or production data approval in QA2a/QA2b.
 
-## QA2b native generation and embedded development bundle
+## QA2b native generation and embedded development bundle (historical checkpoint)
 
 Revalidate owner admission after locked install in a metadata-only step. Native preparation uses env -i and a new private HOME/TMPDIR, no inherited GitHub/Expo token or Actions output paths. This is environment isolation, not a sandbox against deliberately malicious source. No privileged signing secrets or upload capability in this lane.
 
@@ -294,7 +300,7 @@ Pin Gradle 9.4.1 binary ZIP SHA-256 2ab2958f2a1e51120c326cad6f385153bb11ee93b3c2
 
 Use SDK 58 ExpoReactHostFactory useDevSupport=false only in scratch MainApplication, explicitly select debug as Gradle variant that skips automatic bundling, and export:embed the real Expo Router entry with dev=true, minify=false, skip-server and native assets. Existing __DEV__ synthetic gates remain unchanged; no real-data activation. Require development marker in bundle prelude; record SHA-256 of bundle, template, wrapper, manifest and host in scratch evidence JSON. Remove any bundled template debug keystore; QA2c implements fresh ephemeral signing and compilation. QA2b itself does not sign, compile or upload. Device acceptance remains separate.
 
-## QA2c dual-ABI debug APK compilation
+## QA2c dual-ABI debug APK compilation (historical development and delivered dual-ABI contract)
 
 After the prepared native project and embedded bundle exist in the same disposable workspace, the compilation helper independently checks the admitted HEAD, original manifest/lock digests, expected tracked scratch modifications, QA static config, and all recorded preparation hashes (config, native manifest, backup XMLs, host, Gradle files, template and bundle). It refuses stale native output, template signing keys and unexpected changes. Actual prebuild and wrapper validation must succeed first; regression CI does not prove this.
 
@@ -304,7 +310,7 @@ The helper creates a fresh JKS key with JDK 17 keytool in a private signing dire
 
 Require exactly one APK at android/app/build/outputs/apk/debug/app-debug.apk with matching output-metadata.json, package, label, version, debuggable flag and exactly both reviewed ABIs, independent of AAPT output order. Verify APK signature using apksigner, exact fresh certificate digest and single signer; test ZIP, reject duplicate/path traversal/signing-key entries and check packaged JS bytes/hash against the prepared development bundle. Recheck source/native input digests. Scratch evidence android/tanik-qa-apk-evidence.json contains public certificate, APK, bundle and source hashes, size, version and ABI, but never signing material. These are basic compilation acceptance checks, not the complete merged-manifest/backup/permissions/ABI and artifact verification contract at QA3a. No APK or evidence is uploaded at QA2c; no download is available. The earlier ARM64-only candidate was uploaded but failed emulator startup. Fresh dual-ABI candidate and main static verification subsequently passed; see current evidence above. A new certificate cannot update a previous differently signed QA installation; never automatically uninstall or clear data.
 
-## QA3a final APK verification and provenance
+## QA3a final APK verification and provenance (implementation contract)
 
 A separate credential-free step runs after compilation. It rechecks source/orchestration SHA, manifest/lock digests, preparation/compile evidence, APK size/hash, exact output metadata, QA package/label/version/debug flag, fresh signing certificate and v2/v3 signature. It uses the SDK apksigner, aapt, aapt2, apkanalyzer, zipalign (check-only) and unzip; Python 3 standard-library XML parsing is required on the hosted runner. No selected application modules are loaded by the verifier. See [apkanalyzer](https://developer.android.com/tools/apkanalyzer) and [zipalign](https://developer.android.com/tools/zipalign).
 
@@ -312,7 +318,7 @@ Read the actual compiled manifest and resource table, require QA launcher/scheme
 
 Verify ZIP integrity and 16 KiB alignment of uncompressed shared-library entries, require ELF64 little-endian shared objects whose e_machine matches their exact directory (AArch64 183 for arm64-v8a; x86-64 62 for x86_64), including exact libreactnative.so and libhermesvm.so in each ABI, reject known sensitive filenames, and verify the exact embedded bundle bytes. QA4a additionally checks every ELF PT_LOAD segment for valid alignment of at least 16 KiB. Static checks do not prove actual 16 KiB device compatibility or constitute a complete secret scan. Record the source, base and trusted orchestration SHA, immutable run identifiers, toolchain baseline, APK/version/ABI/certificate/hash, manifest findings, native library hashes and preparation hashes in android/tanik-qa-verification.json. This is local measured provenance, not signed supply-chain attestation or independent review. It records fullIntegrityAccepted=true only after the static checks and deviceAccepted=false; the earlier compile evidence remains unchanged. No upload in QA3a; QA3b must independently verify this report and stage only the allowed files. The dual-ABI contract passed actual candidate and main static verification in the recorded runs; rerun these checks for future native builds.
 
-## QA3b GitHub artifact packaging and download
+## QA3b GitHub artifact packaging and download (implementation contract)
 
 After successful final APK verification, a distinct credential-free staging step reads the local verification and compile evidence and rechecks the admitted source, base/orchestration, run identity, manifest/lock digests, all required verification flags, package, ABI, version, toolchain, certificate, and measured APK size/hash. Reconstruct a bounded public build-info schema rather than copy the raw report, environment, logs or scratch paths. Verify the staged APK certificate and badging again using the Android SDK. Reject missing, stale, changed, symlinked or unexpected files. Stage into a fresh runner-temp directory separate from source and orchestration, and check its exact file set plus both checksums before upload.
 
@@ -328,7 +334,9 @@ After authorized main delivery and a successful manual workflow, open the run su
 
 Dual-ABI candidate and main execution/upload and independent owner download/hash verification passed. Candidate basic runtime acceptance was reported on both devices; detailed main device evidence remains separate. QA4a is an integrated regression and source audit, not permission to merge or bypass the protected workflow.
 
-## QA4a integrated source and regression audit (2026-12-10 IST)
+## QA4a integrated source and regression audit (historical checkpoint, 2026-12-10 IST)
+
+The following source audit predates the actual native runs. Its environment limitations, then-pending validation and earlier PR #31 source snapshot are historical; the current delivered receipts and still-open device/upgrade gates govern. Residual trust-boundary limits still apply.
 
 QA3b exact-head mobile and fixture CI passed, as did required attribution. The integrity guard reported the sole protected workflow path. This is not a completed native run. The full PR diff at d7cad51 contained 20 paths, only QA helpers/tests/docs/workflow and the five approved compatibility version updates; no tracked native trees or changes to existing Expo Go/EAS/Codespaces workflows. PR #31 at a28927619bf498cdd224dd1fa1267e371ce71110 was read-only: same reviewed SDK/native lock baseline and app configs, additional SQLite/Notifications and finance scripts. It must be reconciled with new main before it is eligible under source admission.
 
