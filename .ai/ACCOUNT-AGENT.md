@@ -1,0 +1,57 @@
+# Account agent continuation tracker
+
+This is the compact live resume index for TK-Money Account work on Draft PR #31, not a separate product specification or permission to activate or merge. Root [AGENTS.md](../AGENTS.md) remains authoritative. Detailed evidence stays in the linked task briefs. Do not rely on chat context, an old agent's memory, or an unchecked checkbox.
+
+## Resume checkpoint (2026-12-10 IST)
+
+| Field | Value |
+| --- | --- |
+| Repository / branch | im-tnyx/TK-Money / `feat/finance-domain-foundation` |
+| PR / tracking | [Draft #31](https://github.com/im-tnyx/TK-Money/pull/31) / [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9) (open) |
+| Coordinator / implementation owner | Repository owner / ChatGPT for this tracker and the authorized C8d.3b slice; record transfers before another writer takes over |
+| Last tested implementation SHA | `3deea22b7dbc7fc93ec37b2aa54239b149c0f78c` (Android diagnostic and Mobile CI; later docs not included) |
+| Last observed main | `6c855788e280bc59ebf131509cd1788fc3393d8c` |
+| Current active slice | C8d.3b Dual-ABI diagnostic APK |
+| Current product state | V3 Cash/Bank synthetic selection; V10 unselected; production storage blocked |
+| Last completed evidence | Android fresh Account safety and new-process restart inspection PASS, owner device photos; metadata pending |
+| Next safe action | Implement the scoped Dual-ABI build and verification on the same draft branch, then fresh CI and exact owner-label APK build |
+| Project #3 | PENDING_SYNC: intended Blocked for native activation, direct item access unavailable; no metadata mutation. Observed 2026-12-10T18:11:35.043Z |
+| Approval | Owner explicitly approved continuation with durable tracking and Dual-ABI work. No native activation, main merge, ruleset bypass, or production dispatch authorized. |
+
+## Mandatory resume and handoff protocol
+
+1. When asked to continue Account work ("go next account", "next", agent handoff), read root AGENTS, [current pointer](current.md), this tracker, and the active slice brief before editing. Re-read remote branch/PR head, main, relevant rulesets/checks, canonical Issue and Project item when available. Inspect actual changed paths since the recorded tested SHA; do not assume tests passed at a new head. For local work also verify clean worktree and active runner; for remote-only work document those limits.
+2. Take only the first incomplete, unblocked, owner-authorized action in the queue. Read the active brief's allowed write paths, existing implementation, acceptance and dependencies. Coordinate ownership and any shared files. If another writer has moved HEAD, reconcile before writing. Never overwrite unrelated work or take a parallel slice without recorded assignment. A later milestone remains planning, not authorization.
+3. Record source SHA, scope, owner, checks with links and exact environment, device observations, expected/actual result, remaining blockers and next action before publishing/handoff. Keep verified facts separate from owner reports, injected faults, physical tests, and planned work. Append historical evidence in briefs; update this short resume checkpoint and status rows rather than creating multiple competing trackers. The checkpoint records the last observed parent/tested SHA; the published commit's own SHA is obtained from Git, never invented or self-referenced.
+4. At each transition (start, blocked, review, completion), synchronize canonical Issue/Project fields only within authorized scope. If unavailable, keep PENDING_SYNC; do not create duplicate cards. Verify scoped tree/diff, expected HEAD and post-publication state. Preserve redacted synthetic evidence; no credentials, absolute device identifiers, real financial data or APKs in Git.
+5. Stop at explicit approval gates; a passing CI, a "go next" continuation, or an updated tracker cannot waive activation, destructive action, protected-path disposition, independent review, merge or production authorization. No V3 fallback, live hot-switch, reset, force push or silent skipped tests.
+
+## Sequential queue
+
+Status terms: DONE (only the named scope), IN PROGRESS, READY (authorized implementation), PENDING (planned / prerequisites incomplete), BLOCKED. GitHub Project status is separate.
+
+| ID | Scope | State / acceptance | Next dependency / owner |
+| --- | --- | --- | --- |
+| C8a-C8c4 | Domain, isolated migrations, recovery and four integrated screen hosts | DONE for implementation + host/automated evidence; device not implied | [Native integration brief](tasks/2026-12-10-account-native-integration.md) |
+| C8d.2b2 | Canonical native ownership, V3 retirement contract, inactive V10 | DONE implementation; process and device gates remain | Keep existing provider selection |
+| C8d.3a | Corrected isolated Android fixture | DONE for named fixture: 1943 CI tests, build and two owner-device PASS results at `3deea22`; old failure cause unknown | [Reservation brief](tasks/2026-12-10-account-diagnostic-reservation.md) |
+| C8d.3b | Dual-ABI offline diagnostic APK | READY, owner authorized; build exact ARM64 + x86_64; verify both native libraries, package, signature, embedded JS, checksum; then emulator install/run | Active slice; do not alter actor admission, signing or production |
+| C8d.3c | Actual native fault/process interruption harness | PENDING; separate approved disposable-only plan, explicit force-stop during transaction and recovered exact state; document limitations for real close/response faults | After C8d.3b; no retained-file fault |
+| C8d.3d | iPhone disposable native diagnostic | PENDING; exact reviewed source, signed physical device build and observed results | Mac/signing availability and owner operator |
+| C8d.3e | Retained V3 baseline | PENDING; exact served SHA and Android/iPhone 11 cases each, model/OS/Expo Go/time, no reset | [Device checklist](../docs/architecture/ACCOUNT-NATIVE-DEVICE-CHECKLISTS.md), owner/operator |
+| C8d.4 | Pre-activation gate review | BLOCKED; native faults, baseline, identity/collision, dependency and Integrity Guard disposition, independent review | Separate review and explicit owner approval before provider change |
+| C8d.5 | Guarded V10 synthetic selection | BLOCKED; verified V3 retirement and full new process; exactly one V10 owner, no V3 fallback; adjacent upgrade of retained synthetic file | Separate action-specific authorization after C8d.4 |
+| C8d.6 | Retained V10 integrated acceptance | PENDING; Android/iPhone 15 cases each, all six groups, offline persistence, balances, recovery, themes | After approved selection; stop on mismatch |
+| C8e | Independent integration/delivery review | PENDING; exact reviewed SHA and disposition of open findings | C8d.6; separate delivery approval |
+| C2 | Production storage/security | BLOCKED; encryption/key lifecycle, identity, backup/restore/privacy and production approval are independent | Do not infer production readiness from diagnostic or synthetic V10 |
+| Delivery | Dependency-based PR split and squash merges | PENDING proposal; audit ownership/order and shared migrations before deciding branch count | Separate owner authorization; no branch split/merge now |
+
+## Key evidence / blockers
+
+- [Exact C8d.3a CI](https://github.com/im-tnyx/TK-Money/actions/runs/48604298303) 1943/1943 PASS, [APK build](https://github.com/im-tnyx/TK-Money/actions/runs/48608181533) PASS; [reservation brief](tasks/2026-12-10-account-diagnostic-reservation.md) holds artifact, hash, app ID, test observations and limits. APK SHA and source SHA are different values. Old and new diagnostic apps and retained Expo Go sandbox must stay untouched.
+- App 5032971 integrity check failed at tested source; attribution passed. Active rulesets 28285552 and 28328823. Protected workflows and root AGENTS require independent exact-head review/disposition; never bypass or claim success from Mobile CI. Existing project and advisory/identity blockers stay open. Project status cannot be verified through available connector.
+- Production remains blocked. Native fixture does not prove actual response loss, failed close or mid-transaction process death; no iOS or production inference. Device-specific V3 rows stay NOT RUN until individually evidenced. No claim of confirmed original Android failure root cause.
+
+## Required context for current task
+
+Read [reservation brief](tasks/2026-12-10-account-diagnostic-reservation.md), [native integration architecture](../docs/architecture/ACCOUNT-NATIVE-INTEGRATION.md), [device checklist](../docs/architecture/ACCOUNT-NATIVE-DEVICE-CHECKLISTS.md), [Project guide](../.github/PROJECTS.md), [guard guide](../docs/commit-attribution-guard.md), then current slice source and tests. For C8d.3b inspect [diagnostic workflow](../.github/workflows/storage-diagnostic-apk.yml) and [isolated prep](../scripts/native/prepare-storage-diagnostic.mjs). Subsequent slice briefs follow [TEMPLATE.md](tasks/TEMPLATE.md).

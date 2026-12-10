@@ -22,6 +22,10 @@ node scripts/codespaces/start-codespace-expo.mjs --status
 
 If the checkout is clean, the managed runner is stopped, and the owner intends to update to the validated PR #31 head, run `npm run preview:pull -- 31`, then repeat the SHA/status checks. Use `npm run preview:start` only when no valid managed runner is active. Record its actual served SHA from its status and open the private Development Servers entry in SDK-58-compatible Expo Go. A code checkout SHA alone is insufficient if the runner serves an older bundle. For V10 acceptance, repeat these checks **only after** an approved native provider change; do not substitute this inactive candidate for an activation command.
 
+## Disposable Android diagnostic evidence (separate sandbox, 2026-12-10 IST)
+
+Corrected exact-source diagnostic `3deea22b7dbc7fc93ec37b2aa54239b149c0f78c` (app ID `com.tanik.tkstoragediagnostic.s3deea22b7dbc`), [build 48608181533](https://github.com/im-tnyx/TK-Money/actions/runs/48608181533), artifact 16434397517. Owner photos show fresh `Account safety: pass`, followed by a same-process inspection, then (after Force Stop/relaunch instructions) only `Account restart: pass` with fresh-run button re-enabled. Android fixture and retained diagnostic state inspection PASS (owner evidence, fresh JS state visible). Actual OS force-stop not independently observed; model, OS and exact UTC test time pending. Do not rerun the fresh action, clear either diagnostic sandbox, or apply these results to the retained Expo Go Account file. Actual native close/response failure and interruption during a transaction, iPhone, encryption and identity/security remain pending. See [full evidence](../../.ai/tasks/2026-12-10-account-diagnostic-reservation.md#c8d3a-hosted-and-physical-checkpoint-2026-12-10-ist) and [continuation tracker](../../.ai/ACCOUNT-AGENT.md).
+
 ## Android physical checklist
 
 - Exact served SHA: **PENDING**
