@@ -54,7 +54,8 @@ const apkRows=()=>[
   ['AndroidManifest.xml','manifest','file'],['classes.dex','dex','file'],
   ['assets/index.android.bundle','bundle','file'],['lib/arm64-v8a/libreactnative.so','rn','file'],
   ['lib/arm64-v8a/libhermesvm.so','hermes','file'],['META-INF/TANIKQA.SF','old signature','file'],
-  ['META-INF/NOTICE','license','file']
+  ['META-INF/NOTICE','license','file'],['lib/x86_64/libreactnative.so','rn-x86','file'],
+  ['lib/x86_64/libhermesvm.so','hermes-x86','file']
 ];
 test('APK payload comparison ignores only v1 signature metadata, not other content',t=>withTemp(t,root=>{
   const a=join(root,'a.apk'),b=join(root,'b.apk');zip(a,apkRows());
@@ -102,7 +103,7 @@ test('protected APK archive accepts only the exact reviewed Expo public CA bytes
   }
 }));
 
-test('protected archive requires the reviewed ARM64 Hermes VM runtime, not a legacy or tooling library',t=>withTemp(t,root=>{
+test('protected archive requires both reviewed ABI Hermes VM runtimes, not a legacy or tooling library',t=>withTemp(t,root=>{
   const path=join(root,'hermes.apk'),vm='lib/arm64-v8a/libhermesvm.so';
   zip(path,apkRows());
   assert.ok(snapshotApk(path).entries.some(x=>x.name===vm));
@@ -110,6 +111,10 @@ test('protected archive requires the reviewed ARM64 Hermes VM runtime, not a leg
     const rows=apkRows();rows.find(x=>x[0]===vm)[0]=replacement;
     zip(path,rows);assert.throws(()=>snapshotApk(path));
   }
-  zip(path,apkRows().filter(x=>x[0]!==vm));
+  for(const name of ['lib/arm64-v8a/libreactnative.so',vm,'lib/x86_64/libreactnative.so','lib/x86_64/libhermesvm.so']){
+    zip(path,apkRows().filter(x=>x[0]!==name));
+    assert.throws(()=>snapshotApk(path));
+  }
+  zip(path,[...apkRows(),['lib/x86/libother.so','bad','file']]);
   assert.throws(()=>snapshotApk(path));
 }));

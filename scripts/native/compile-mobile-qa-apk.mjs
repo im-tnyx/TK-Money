@@ -3,11 +3,11 @@ import { createHash, randomBytes, X509Certificate } from 'node:crypto';
 import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { QA_IDENTITY, QA_NATIVE_HOST_PATH, validateMobileQaConfig } from './mobile-qa-identity.mjs';
+import { QA_IDENTITY, QA_NATIVE_HOST_PATH, validateMobileQaConfig, QA_ABIS, QA_ABI, verifyRequiredNativeLibraries } from './mobile-qa-identity.mjs';
 import { GRADLE, pinGradleWrapper, verifyDevelopmentBundle, QA_LOCAL_NETWORK_PATH, verifyQaLocalNetworkRequest } from './prepare-mobile-qa-native.mjs';
 import { decodeApkXml, verifyManifest } from './mobile-qa-manifest-policy.mjs';
 
-export const ABI = 'arm64-v8a';
+export const ABI = QA_ABI;
 export const APK_NAME = 'app-debug.apk';
 const MODE = 'embedded-development-synthetic-only';
 const DIGEST = /^[a-f0-9]{64}$/;
@@ -41,12 +41,13 @@ export function verifyOutputMetadata(m,files,versionName){
 export function verifyBadging(text,version){
   const rows=text.split(/\r?\n/);
   const packages=rows.filter(l=>l.startsWith('package: '));
+  const nativeCode=rows.filter(l=>l.startsWith('native-code:'));
+  const abis=nativeCode.length===1?/^native-code: '([^']+)' '([^']+)'$/.exec(nativeCode[0].trimEnd())?.slice(1):null;
   const expected="package: name='"+QA_IDENTITY.androidPackage+"' versionCode='"+version.versionCode+"' versionName='"+version.versionName+"'";
   if(packages.length!==1||!(packages[0]===expected||packages[0].startsWith(expected+' '))||
     rows.filter(l=>l==="application-label:'"+QA_IDENTITY.name+"'").length!==1||
     !rows.includes('application-debuggable')||
-    rows.filter(l=>l.startsWith('native-code:')).length!==1||
-    !rows.includes("native-code: '"+ABI+"'"))throw Error('APK package, version, label, debug flag or ABI mismatch.');
+    !abis||abis.length!==QA_ABIS.length||!QA_ABIS.every(abi=>abis.includes(abi)))throw Error('APK package, version, label, debug flag or ABI mismatch.');
 }
 
 export function verifyCertificate(text,expected){
@@ -125,17 +126,17 @@ export function verifyGradleSigningReport(text,expected,keystore){
 }
 
 export function verifyApkEntries(entries){
-  const list=entries.trimEnd().split(/\r?\n/),seen=new Set(),abis=new Set();
+  const list=entries.trimEnd().split(/\r?\n/),seen=new Set(),libraries=[];
   for(const name of list){
     if(!name||name.startsWith('/')||name.includes('\\')||/[\x00-\x1f\x7f]/.test(name)||
       name.split('/').some(x=>x==='.'||x==='..')||seen.has(name)||
       /(?:^|\/)[^/]*\.(?:keystore|jks|p12|pfx|pkcs12)$/i.test(name))throw Error('Unexpected or duplicate APK entry.');
     seen.add(name);
-    const lib=/^lib\/([^/]+)\/[^/]+\.so$/.exec(name);
-    if(lib)abis.add(lib[1]);
+    if(name.startsWith('lib/')&&name.endsWith('.so'))libraries.push(name);
   }
-  if(!seen.has('AndroidManifest.xml')||!seen.has('classes.dex')||!seen.has('assets/index.android.bundle')||
-    abis.size!==1||!abis.has(ABI))throw Error('APK is missing its manifest, dex, embedded JS or required ARM64 native libraries.');
+  if(!seen.has('AndroidManifest.xml')||!seen.has('classes.dex')||!seen.has('assets/index.android.bundle'))
+    throw Error('APK is missing its manifest, dex or embedded JS.');
+  verifyRequiredNativeLibraries(libraries);
 }
 
 export function verifyPreparation(e,sourceSha,actual){
@@ -376,7 +377,7 @@ export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,r
     console.log('Packaged debug manifest policy PASS before APK assembly.');
     // Invoke the same verified wrapper and run-private Gradle state.
     // No release compilation, cached key or production credential.
-    console.log('Gradle ARM64 debug assembly started.');
+    console.log('Gradle dual-ABI debug assembly started (arm64-v8a, x86_64).');
     runGradle(android,java,[...gradleLauncher,':app:assembleDebug',...gradleFlags],{env:signingEnv,stage:'apk-assembly',timeout:45*60*1000});
     checkSource(root,sourceSha,manifestDigest,lockDigest);
     for(const [key,path] of Object.entries(nativeFiles)){
@@ -408,7 +409,7 @@ export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,r
     delete signingEnv.TANIK_QA_KEYSTORE;
   }
   writeFileSync(join(android,'tanik-qa-apk-evidence.json'),JSON.stringify(result,null,2)+'\n',{flag:'wx'});
-  console.log('QA ARM64 debug APK compiled and basic identity/signature/bundle checks passed. No artifact upload or device acceptance.');
+  console.log('QA dual-ABI debug APK compiled and basic identity/signature/bundle checks passed. No artifact upload or device acceptance.');
   return result;
 }
 

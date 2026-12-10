@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { QA_ABI, nativeLibraryAbi, QA_REQUIRED_NATIVE_LIBRARIES } from './mobile-qa-identity.mjs';
 import { validateSigningHandoff } from './mobile-qa-signing-policy.mjs';
 import { verifyBadging, verifyCertificate, verifyApkEntries } from './compile-mobile-qa-apk.mjs';
 import { decodeApkXml, verifyManifest, resourcePath, verifyBackupRules, verifyElfLoadAlignment } from './verify-mobile-qa-apk.mjs';
@@ -106,7 +107,7 @@ export function inspectSigningApk({apk,expectedCertificate,info,notifications,ex
     requireUnchangedApkPayload(expectedSnapshot,before);
   }
   const a=info?.apk;
-  if(!a||!Number.isSafeInteger(a.versionCode)||a.versionCode<1||typeof a.versionName!=='string'||
+  if(!a||a.abi!==QA_ABI||!Number.isSafeInteger(a.versionCode)||a.versionCode<1||typeof a.versionName!=='string'||
     !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(a.versionName)||/[^0-9.]/.test(a.versionName))throw Error('Invalid version evidence.');
   const sdk=realpathSync(process.env.ANDROID_HOME);
   if(realpathSync(process.env.ANDROID_SDK_ROOT)!==sdk)throw Error('SDK path mismatch.');
@@ -122,13 +123,13 @@ export function inspectSigningApk({apk,expectedCertificate,info,notifications,ex
   const embedded=before.entries.find(e=>e.name==='assets/index.android.bundle');
   if(embedded?.sha256!==a.bundleSha256||embedded.bytes!==a.bundleBytes||embedded.bytes<100)throw Error('Embedded bundle mismatch.');
   const libs=before.entries.filter(e=>e.name.startsWith('lib/')&&e.name.endsWith('.so'));
-  if(libs.length!==info.nativeLibraryCount||libs.length<2||libs.length>512)throw Error('Unexpected native library count.');
+  if(libs.length!==info.nativeLibraryCount||libs.length<QA_REQUIRED_NATIVE_LIBRARIES.length||libs.length>512)throw Error('Unexpected native library count.');
   const alignment=[];
   for(const e of libs){
-    if(!/^lib\/arm64-v8a\/[A-Za-z0-9_.+-]+\.so$/.test(e.name))throw Error('Unexpected native library.');
+    const abi=nativeLibraryAbi(e.name);
     const bytes=run('unzip',['-p',apk,e.name],cwd,true);
     if(bytes.length!==e.bytes||digest(bytes)!==e.sha256)throw Error('Native library changed.');
-    alignment.push(verifyElfLoadAlignment(bytes).minLoadAlignment);
+    alignment.push(verifyElfLoadAlignment(bytes,abi).minLoadAlignment);
   }
   if(Math.min(...alignment)!==info.minNativeLoadAlignment)throw Error('Native library alignment evidence mismatch.');
   const manifest=verifyManifest(decodeApkXml(run(analyzer,['manifest','print',apk],cwd)),notifications);

@@ -3,7 +3,7 @@ import { createHash, X509Certificate } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { QA_IDENTITY, validateMobileQaConfig } from './mobile-qa-identity.mjs';
+import { QA_IDENTITY, validateMobileQaConfig, QA_ABI, QA_ELF_MACHINES, nativeLibraryAbi, QA_REQUIRED_NATIVE_LIBRARIES, verifyRequiredNativeLibraries } from './mobile-qa-identity.mjs';
 import { decodeApkXml, verifyManifest } from './mobile-qa-manifest-policy.mjs';
 export { decodeApkXml, verifyManifest } from './mobile-qa-manifest-policy.mjs';
 import { verifyBadging, verifyCertificate, verifyApkEntries, verifyOutputMetadata, verifyPreparation, collectPreparedNativeFiles, measurePreparedNativeFiles } from './compile-mobile-qa-apk.mjs';
@@ -104,25 +104,21 @@ export function verifySensitiveEntries(names,{expoUpdatesVersion,readEntry}={}){
 
 // RN 0.88.2 (Hermes 260318099.0.5) uses libhermesvm.so.
 // Keep the exact runtime requirement shared by final verification and staging.
-export const REQUIRED_NATIVE_LIBRARIES=Object.freeze([
-  'lib/arm64-v8a/libreactnative.so',
-  'lib/arm64-v8a/libhermesvm.so'
-]);
+export const REQUIRED_NATIVE_LIBRARIES=QA_REQUIRED_NATIVE_LIBRARIES;
+export { verifyRequiredNativeLibraries };
 
-export function verifyRequiredNativeLibraries(libraries){
-  if(!Array.isArray(libraries))throw Error('Invalid native library inventory.');
-  const missing=REQUIRED_NATIVE_LIBRARIES.filter(name=>!libraries.includes(name));
-  if(missing.length)throw Error('Required native libraries missing: '+missing.join(', '));
-}
-
-export function verifyElf(header){
-  if(header.length<64||[127,69,76,70,2,1,1].some((v,i)=>header[i]!==v)||header[16]!==3||header[17]!==0||header[18]!==183||header[19]!==0||header[20]!==1||header[21]!==0||header[22]!==0||header[23]!==0)throw Error('Native library is not little-endian ELF64 AArch64 shared object.');
+// Bind ELF e_machine to the exact APK library directory, not merely ELF64.
+export function verifyElf(header,abi){
+  if(!Object.hasOwn(QA_ELF_MACHINES,abi)||header.length<64||[127,69,76,70,2,1,1].some((v,i)=>header[i]!==v)||
+    header[16]!==3||header[17]!==0||(header[18]+256*header[19])!==QA_ELF_MACHINES[abi]||
+    header[20]!==1||header[21]!==0||header[22]!==0||header[23]!==0)
+    throw Error('Native library is not a matching little-endian ELF64 shared object.');
 }
 
 export const FINAL_CHECKS=Object.freeze(["signature","zipIntegrity","zipAlignment16KiB","embeddedBundle","elfArchitecture","elfLoadAlignment16KiB","finalManifest","backupResources","sourceProvenance"]);
 
-export function verifyElfLoadAlignment(bytes){
-  verifyElf(bytes);
+export function verifyElfLoadAlignment(bytes,abi){
+  verifyElf(bytes,abi);
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   const length=BigInt(bytes.byteLength),offset=view.getBigUint64(32,true);
   const ehsize=view.getUint16(52,true),entsize=view.getUint16(54,true),count=view.getUint16(56,true);
@@ -154,7 +150,7 @@ export function verifyRun(run){
 
 export function verifyCompileEvidence(build,prep,run,actual){
   if(build?.sourceSha!==run.sourceSha||prep?.sourceSha!==run.sourceSha||build.applicationId!==PKG||prep.applicationId!==PKG||build.label!==QA_IDENTITY.name||prep.label!==QA_IDENTITY.name||
-    build.mode!=='embedded-development-synthetic-only'||prep.mode!==build.mode||build.abi!=='arm64-v8a'||build.variant!=='debug'||build.signingMode!=='ephemeral-debug'||build.apkName!=='app-debug.apk'||build.apkBuilt!==true||build.fullIntegrityAccepted!==false||build.deviceAccepted!==false||
+    build.mode!=='embedded-development-synthetic-only'||prep.mode!==build.mode||build.abi!==QA_ABI||build.variant!=='debug'||build.signingMode!=='ephemeral-debug'||build.apkName!=='app-debug.apk'||build.apkBuilt!==true||build.fullIntegrityAccepted!==false||build.deviceAccepted!==false||
     prep.apkBuilt!==false||prep.deviceAccepted!==false||!Number.isSafeInteger(build.versionCode)||build.versionCode<1||!/^\d+\.\d+\.\d+$/.test(build.versionName)||!DIGEST.test(build.certificateSha256))throw Error('Invalid compile evidence.');
   for(const [key,expected] of Object.entries({apkSha256:actual.apkSha256,bundleSha256:actual.bundleSha256,signedGradleSha256:actual.signedGradleSha256})){
     if(!DIGEST.test(expected)||build[key]!==expected)throw Error('Compile digest mismatch: '+key);
@@ -216,10 +212,10 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
   console.log('Required React Native and Hermes runtime libraries present.');
   const nativeLibraries=[];
   for(const name of libraries){
-    if(!/^lib\/arm64-v8a\/[A-Za-z0-9_.+-]+\.so$/.test(name))throw Error('Unexpected native library entry.');
+    const abi=nativeLibraryAbi(name);
     const bytes=run(root,'unzip',['-p',apk,name],true);
     let alignment;
-    try{alignment=verifyElfLoadAlignment(bytes);}catch{throw Error('Invalid or unaligned native library: '+name);}
+    try{alignment=verifyElfLoadAlignment(bytes,abi);}catch{throw Error('Invalid or unaligned native library: '+name);}
     nativeLibraries.push({name,bytes:bytes.length,sha256:hash(bytes),...alignment});
   }
   const embedded=run(root,'unzip',['-p',apk,'assets/index.android.bundle'],true);
@@ -238,7 +234,7 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
   if(sha(apk)!==actual.apkSha256)throw Error('APK changed during verification.');
   const report={schemaVersion:2,repository:info.repository,platform:info.platform,buildMode:info.mode,source:{kind:info.source,prNumber:info.prNumber||null,sha:info.sourceSha,baseSha:info.baseSha,orchestrationSha:info.orchestrationSha,manifestSha256:info.manifestDigest,lockSha256:info.lockDigest},
     run:{id:info.runId,number:info.runNumber,attempt:info.attempt},toolchain:{node:process.version,npm:run(root,'npm',['--version']).trim(),java:run(root,join(process.env.JAVA_HOME,'bin/java'),['--version']).trim().split('\n')[0],androidPlatform:'android-37.0',buildTools:'37.0.0',ndk:'27.1.12297006',cmake:'3.22.1',gradle:'9.4.1',gradleDistributionSha256:GRADLE.distributionSha256,gradleWrapperJarSha256:native.gradleWrapperJarSha256},
-    apk:{name:'app-debug.apk',package:PKG,label:QA_IDENTITY.name,variant:'debug',abi:'arm64-v8a',...version,sha256:actual.apkSha256,bytes:actual.apkBytes,certificateSha256:build.certificateSha256,signingMode:'ephemeral-debug',bundleSha256:actual.bundleSha256,bundleBytes:actual.bundleBytes},
+    apk:{name:'app-debug.apk',package:PKG,label:QA_IDENTITY.name,variant:'debug',abi:QA_ABI,...version,sha256:actual.apkSha256,bytes:actual.apkBytes,certificateSha256:build.certificateSha256,signingMode:'ephemeral-debug',bundleSha256:actual.bundleSha256,bundleBytes:actual.bundleBytes},
     manifest:{...manifest,legacyBackupResource:legacyPath,extractionResource:extractionPath,otaEnabled:false,allowBackup:false},nativeLibraries,
     prepared:{templateSha256:native.templateSha256,manifestSha256:native.manifestSha256,hostSha256:native.hostSha256,appGradleSha256,signedGradleSha256:actual.signedGradleSha256},checks:Object.fromEntries(FINAL_CHECKS.map(k=>[k,true])),dataMode:'synthetic-only',fullIntegrityAccepted:true,deviceAccepted:false};
   writeFileSync(join(root,'android/tanik-qa-verification.json'),JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600});

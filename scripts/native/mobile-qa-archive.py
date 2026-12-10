@@ -19,6 +19,9 @@ LIMITS = {"Tanik-debug.apk": 512 * MIB, "build-info.json": 2 * MIB, "SHA256SUMS"
 MAX_ARCHIVE = 1024 * MIB
 MAX_APK_ENTRIES = 40000
 MAX_EXPANDED_APK = 1536 * MIB
+# Independently enforce the same two-ABI inventory at protected intake.
+QA_ABIS = ("arm64-v8a", "x86_64")
+NATIVE_LIBRARY = re.compile(r"lib/(?:arm64-v8a|x86_64)/[A-Za-z0-9_.+-]+\.so", re.ASCII)
 # Exact public Expo SDK 58.0.23 root CA, never an arbitrary PEM exception.
 EXPO_ROOT_PATH = "assets/expo-root.pem"
 EXPO_ROOT_BYTES = 1310
@@ -182,9 +185,14 @@ def apk_snapshot(path):
                 for i in range(1, len(parts)):
                     parent = "/".join(parts[:i])
                     require(parent not in seen or seen[parent])
-            for required in ("AndroidManifest.xml", "classes.dex", "assets/index.android.bundle",
-                             "lib/arm64-v8a/libreactnative.so", "lib/arm64-v8a/libhermesvm.so"):
+            required_paths = ("AndroidManifest.xml", "classes.dex", "assets/index.android.bundle") + tuple(
+                f"lib/{abi}/{library}" for abi in QA_ABIS for library in ("libreactnative.so", "libhermesvm.so")
+            )
+            for required in required_paths:
                 require(required in seen and not seen[required])
+            for name, directory in seen.items():
+                if name.startswith("lib/") and name.endswith(".so"):
+                    require(not directory and NATIVE_LIBRARY.fullmatch(name) is not None)
         require(archive_hash(stream, size) == digest)
     files.sort(key=lambda x: x["name"])
     return {"apkSha256": digest, "apkBytes": size, "entries": files}

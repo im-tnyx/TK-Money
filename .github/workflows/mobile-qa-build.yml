@@ -97,7 +97,7 @@ jobs:
         run: node scripts/native/select-mobile-qa-source.mjs
 
   prepare:
-    name: Build, verify and upload isolated ARM64 Android QA APK
+    name: Build, verify and upload isolated dual-ABI Android QA APK
     needs: admit
     # Both lanes compile with a fresh temporary key. Only the separate signer receives persistent credentials.
     if: ${{ needs.admit.outputs.signing == inputs.signing && (needs.admit.outputs.signing == 'ephemeral' || (needs.admit.outputs.signing == 'persistent-test' && needs.admit.outputs.source == 'main')) }}
@@ -214,7 +214,7 @@ jobs:
               "$QA_WORKSPACE" "$SOURCE_SHA" "$MANIFEST_DIGEST" "$LOCK_DIGEST" "$RUNNER_TEMP" "$GITHUB_WORKSPACE"
           printf '\nQA native preparation and embedded JS completed. No APK or device acceptance.\n' >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Compile and inspect ARM64 debug APK with a fresh QA-only key
+      - name: Compile and inspect dual-ABI debug APK with a fresh QA-only key
         timeout-minutes: 55
         env:
           QA_WORKSPACE: ${{ steps.workspace.outputs.workspace }}
@@ -229,7 +229,7 @@ jobs:
             CI=true EXPO_NO_TELEMETRY=1 EXPO_NO_DOTENV=1 TANIK_EXPO_GO_PREVIEW=0 \
             node "$GITHUB_WORKSPACE/scripts/native/compile-mobile-qa-apk.mjs" \
               "$QA_WORKSPACE" "$SOURCE_SHA" "$MANIFEST_DIGEST" "$LOCK_DIGEST" "$RUNNER_TEMP" "$GITHUB_WORKSPACE"
-          printf '\nARM64 QA debug APK compiled and basic inspection completed. Final verification and staging must pass before upload; device acceptance is pending.\n' >> "$GITHUB_STEP_SUMMARY"
+          printf '\nDual-ABI QA debug APK compiled and basic inspection completed. Final verification and staging must pass before upload; device acceptance is pending.\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify final APK and write provenance
         timeout-minutes: 10

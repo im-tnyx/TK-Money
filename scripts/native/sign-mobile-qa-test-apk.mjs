@@ -5,6 +5,7 @@ import { constants, closeSync, fstatSync, lstatSync, mkdtempSync, openSync,
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireSigningAdmission, validateAndroidSigningSettings } from './mobile-qa-signing-policy.mjs';
+import { QA_REQUIRED_NATIVE_LIBRARIES } from './mobile-qa-identity.mjs';
 import { verifyCertificate } from './compile-mobile-qa-apk.mjs';
 
 const JAVA_SOURCE=fileURLToPath(new URL('./VerifyAndroidTestKey.java',import.meta.url));
@@ -103,7 +104,7 @@ export function requirePreverifiedInput(context,receipt,preflight,measured){
     receipt.inputApkBytes<1||receipt.inputApkBytes>MAX_APK||
     preflight.apkSha256!==receipt.inputApkSha256||preflight.apkBytes!==receipt.inputApkBytes||
     preflight.certificateSha256!==receipt.inputCertificateSha256||preflight.bundleSha256!==receipt.bundleSha256||
-    !Number.isSafeInteger(preflight.nativeLibraryCount)||preflight.nativeLibraryCount<2||preflight.nativeLibraryCount>512||
+    !Number.isSafeInteger(preflight.nativeLibraryCount)||preflight.nativeLibraryCount<QA_REQUIRED_NATIVE_LIBRARIES.length||preflight.nativeLibraryCount>512||
     !Number.isSafeInteger(preflight.minNativeLoadAlignment)||preflight.minNativeLoadAlignment<16384||
     measured.sha256!==receipt.inputApkSha256||measured.bytes!==receipt.inputApkBytes){
     throw Error('Authenticated preverified APK receipt required.');

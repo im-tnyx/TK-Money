@@ -84,13 +84,13 @@ function fixture(){
       orchestrationSha:SHA,manifestSha256:D,lockSha256:D},run:{id:'123',number:'9',attempt:'1'},
     toolchain:{...QA_BUILD_TOOLCHAIN,javaVersion:'17.0.17'},
     prepared:Object.fromEntries(['templateSha256','manifestSha256','hostSha256','appGradleSha256','signedGradleSha256'].map(k=>[k,D])),
-    apk:{name:'Tanik-debug.apk',package:'com.tanik',label:'Tanik',variant:'debug',abi:'arm64-v8a',versionName:'0.1.0',
+    apk:{name:'Tanik-debug.apk',package:'com.tanik',label:'Tanik',variant:'debug',abi:'arm64-v8a,x86_64',versionName:'0.1.0',
       versionCode:1,sha256:INPUT,bytes:1000,certificateSha256:OLD,signingMode:'ephemeral-debug',bundleSha256:BUNDLE,bundleBytes:500},
-    nativeLibraryCount:2,minNativeLoadAlignment:16384,checks:Object.fromEntries(FINAL_CHECKS.map(k=>[k,true])),
+    nativeLibraryCount:4,minNativeLoadAlignment:16384,checks:Object.fromEntries(FINAL_CHECKS.map(k=>[k,true])),
     allowBackup:false,otaEnabled:false,dataMode:'synthetic-only',fullIntegrityAccepted:true,deviceAccepted:false};
   const receipt={artifactId:'321',archiveSha256:D,archiveBytes:2000,inputInfoSha256:REPORT,sourceSha:SHA,runId:'123',attempt:'1',
     inputApkSha256:INPUT,inputApkBytes:1000,inputCertificateSha256:OLD,bundleSha256:BUNDLE,versionCode:1};
-  const preflight={apkSha256:INPUT,apkBytes:1000,certificateSha256:OLD,bundleSha256:BUNDLE,nativeLibraryCount:2,minNativeLoadAlignment:16384};
+  const preflight={apkSha256:INPUT,apkBytes:1000,certificateSha256:OLD,bundleSha256:BUNDLE,nativeLibraryCount:4,minNativeLoadAlignment:16384};
   const postflight={...preflight,apkSha256:FINAL,apkBytes:1100,certificateSha256:CERT};
   const signed={sha256:FINAL,bytes:1100,certificateSha256:CERT,signingMode:'persistent-test',fullIntegrityAccepted:false,deviceAccepted:false};
   const entries=[{name:'assets/index.android.bundle',sha256:BUNDLE,bytes:500,method:8}];

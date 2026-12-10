@@ -35,7 +35,7 @@ function handoff(){
     source:{kind:'main',prNumber:null,sha:SHA,baseSha:SHA,orchestrationSha:SHA,manifestSha256:c.manifestDigest,lockSha256:c.lockDigest},
     run:{id:c.runId,number:c.runNumber,attempt:c.attempt},dataMode:'synthetic-only',allowBackup:false,otaEnabled:false,
     fullIntegrityAccepted:true,deviceAccepted:false,checks:Object.fromEntries(FINAL_CHECKS.map(key=>[key,true])),
-    apk:{name:'Tanik-debug.apk',package:'com.tanik',label:'Tanik',variant:'debug',abi:'arm64-v8a',
+    apk:{name:'Tanik-debug.apk',package:'com.tanik',label:'Tanik',variant:'debug',abi:'arm64-v8a,x86_64',
       signingMode:'ephemeral-debug',sha256:measured.apkSha256,bytes:measured.apkBytes,certificateSha256:'2'.repeat(64),
       bundleSha256:'3'.repeat(64),bundleBytes:500,versionCode:1,versionName:'0.1.0'}};
   return {c,upload,artifact,measured,info,sums:checksumText(measured.apkSha256,measured.infoSha256)};
@@ -101,7 +101,7 @@ test('handoff rejects unsafe or stale synthetic build evidence',()=>{
     i=>i.buildMode='release',i=>i.platform='ios',i=>i.dataMode='production',i=>i.deviceAccepted=true,
     i=>i.fullIntegrityAccepted=false,i=>i.allowBackup=true,i=>i.otaEnabled=true,i=>delete i.checks.signature,
     i=>i.checks.extra=true,i=>i.checks.elfLoadAlignment16KiB=false,i=>i.apk.package='com.tanik.tio',
-    i=>i.apk.variant='release',i=>i.apk.abi='x86_64',i=>i.apk.signingMode='persistent-test',
+    i=>i.apk.variant='release',i=>i.apk.abi='x86_64',i=>i.apk.abi='arm64-v8a',i=>i.apk.abi='x86_64,arm64-v8a',i=>i.apk.signingMode='persistent-test',
     i=>i.apk.certificateSha256='false',i=>i.apk.bundleSha256='false',i=>i.apk.versionCode=0]){
     const x=handoff();edit(x.info);assert.throws(()=>validate(x));
   }

@@ -92,7 +92,7 @@ test('candidate workflow uses actual shared native steps without a protected sig
     return workflow.slice(start,end);
   };
   for(const name of ['Prepare Android SDK tools without emulator','Install exact locked dependencies without lifecycle scripts',
-    'Generate isolated Android QA project and embed JS without credentials','Compile and inspect ARM64 debug APK with a fresh QA-only key',
+    'Generate isolated Android QA project and embed JS without credentials','Compile and inspect dual-ABI debug APK with a fresh QA-only key',
     'Upload verified QA artifact']){
     assert.equal(step(candidate,name),step(manual,name),name);
   }

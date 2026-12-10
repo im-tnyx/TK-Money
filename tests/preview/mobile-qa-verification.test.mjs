@@ -30,7 +30,7 @@ function runFixture(){return {repository:'im-tnyx/TK-Money',source:'pr',platform
 function compileFixture(){
   const run=runFixture(),actual={apkSha256:'e'.repeat(64),apkBytes:1000,bundleSha256:'f'.repeat(64),bundleBytes:200,signedGradleSha256:'a'.repeat(64)};
   const common={sourceSha:run.sourceSha,applicationId:PKG,label:'Tanik',mode:'embedded-development-synthetic-only',deviceAccepted:false,bundleSha256:actual.bundleSha256};
-  return {run,actual,prep:{...common,apkBuilt:false,bundleBytes:actual.bundleBytes},build:{...common,abi:'arm64-v8a',variant:'debug',signingMode:'ephemeral-debug',apkName:'app-debug.apk',apkBuilt:true,fullIntegrityAccepted:false,versionCode:1,versionName:'0.1.0',certificateSha256:'b'.repeat(64),apkSha256:actual.apkSha256,apkBytes:actual.apkBytes,signedGradleSha256:actual.signedGradleSha256}};
+  return {run,actual,prep:{...common,apkBuilt:false,bundleBytes:actual.bundleBytes},build:{...common,abi:'arm64-v8a,x86_64',variant:'debug',signingMode:'ephemeral-debug',apkName:'app-debug.apk',apkBuilt:true,fullIntegrityAccepted:false,versionCode:1,versionName:'0.1.0',certificateSha256:'b'.repeat(64),apkSha256:actual.apkSha256,apkBytes:actual.apkBytes,signedGradleSha256:actual.signedGradleSha256}};
 }
 const children=(node,name)=>node.children.filter(x=>x.tag===name);
 const one=(node,name)=>children(node,name)[0];
@@ -58,11 +58,21 @@ test("backup rules require all nine excluded domains and both transfer modes",fu
 
 test("resource table binds manifest references to one default packaged XML with no alternates",function(){for(const ref of ['@xml/tanik_qa_backup_rules','@0x7f120001','@ref/0x7f120001'])assert.equal(resourcePath(tableFixture,ref,'tanik_qa_backup_rules'),'res/xml/tanik_qa_backup_rules.xml');assert.throws(()=>resourcePath(tableFixture,'@0x7f120002','tanik_qa_backup_rules'));assert.throws(()=>resourcePath(tableFixture.replace('      () (file) res/xml/tanik_qa_backup_rules.xml','      () (file) res/xml/tanik_qa_backup_rules.xml\n      (v31) (file) res/xml-v31/other.xml'),'@0x7f120001','tanik_qa_backup_rules'));});
 
-test("ELF validation rejects disguised native architectures",function(){const h=new Uint8Array(64);h.set([127,69,76,70,2,1,1]);h[16]=3;h[18]=183;h[20]=1;verifyElf(h);for(const i of [0,4,5,16,18,20]){const bad=h.slice();bad[i]=0;assert.throws(()=>verifyElf(bad));}assert.throws(()=>verifyElf(h.slice(0,32)));});
+test("ELF validation binds each native architecture to its exact path ABI",()=>{
+  const arm=new Uint8Array(64);arm.set([127,69,76,70,2,1,1]);arm[16]=3;arm[18]=183;arm[20]=1;
+  const x86=arm.slice();x86[18]=62;
+  verifyElf(arm,'arm64-v8a');verifyElf(x86,'x86_64');
+  assert.throws(()=>verifyElf(arm,'x86_64'));assert.throws(()=>verifyElf(x86,'arm64-v8a'));
+  assert.throws(()=>verifyElf(arm,'armeabi-v7a'));assert.throws(()=>verifyElf(arm));
+  for(const [header,abi] of [[arm,'arm64-v8a'],[x86,'x86_64']]){
+    for(const i of [0,4,5,16,18,20]){const bad=header.slice();bad[i]=0;assert.throws(()=>verifyElf(bad,abi));}
+    assert.throws(()=>verifyElf(header.slice(0,32),abi));
+  }
+});
 
 test("run provenance rejects moved or malformed source, workflow and run identity",function(){const r=runFixture();verifyRun(r);verifyRun({...r,source:'main',sourceSha:r.baseSha,prNumber:''});for(const edit of [{repository:'other/repo'},{platform:'ios'},{platform:'all'},{mode:'release'},{mode:undefined},{sourceSha:'main'},{baseSha:r.sourceSha},{orchestrationSha:r.sourceSha},{prNumber:'../31'},{attempt:'2'},{runId:'abc'},{lockDigest:'wrong'}])assert.throws(()=>verifyRun({...r,...edit}));});
 
-test("compile evidence binds source, bundle, APK and signed Gradle digest",function(){const x=compileFixture();verifyCompileEvidence(x.build,x.prep,x.run,x.actual);for(const edit of [{apkSha256:'0'.repeat(64)},{bundleSha256:'0'.repeat(64)},{apkBytes:0},{bundleBytes:1},{signedGradleSha256:'0'.repeat(64)}])assert.throws(()=>verifyCompileEvidence(x.build,x.prep,x.run,{...x.actual,...edit}));assert.throws(()=>verifyCompileEvidence({...x.build,deviceAccepted:true},x.prep,x.run,x.actual));});
+test("compile evidence binds source, bundle, APK and signed Gradle digest",function(){const x=compileFixture();verifyCompileEvidence(x.build,x.prep,x.run,x.actual);for(const edit of [{apkSha256:'0'.repeat(64)},{bundleSha256:'0'.repeat(64)},{apkBytes:0},{bundleBytes:1},{signedGradleSha256:'0'.repeat(64)}])assert.throws(()=>verifyCompileEvidence(x.build,x.prep,x.run,{...x.actual,...edit}));assert.throws(()=>verifyCompileEvidence({...x.build,deviceAccepted:true},x.prep,x.run,x.actual));for(const abi of ['arm64-v8a','x86_64','x86_64,arm64-v8a','arm64-v8a,x86_64,x86'])assert.throws(()=>verifyCompileEvidence({...x.build,abi},x.prep,x.run,x.actual));});
 
 test('decoded APK XML parser uses namespace identity and rejects malformed or entity XML',t=>{
   if(spawnSync('python3',['--version']).error&&!process.env.CI){t.skip('Python 3 required for APK XML parser test');return;}
@@ -74,7 +84,7 @@ test('decoded APK XML parser uses namespace identity and rejects malformed or en
 
 test('final verification runs after compile before upload and without privileged credentials',()=>{
   const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').split('\n  sign:\n')[0];
-  assert.ok(workflow.indexOf('Compile and inspect ARM64')<workflow.indexOf('Verify final APK and write provenance'));
+  assert.ok(workflow.indexOf('Compile and inspect dual-ABI')<workflow.indexOf('Verify final APK and write provenance'));
   assert.match(workflow,/verify-mobile-qa-apk\.mjs/);
   assert.match(workflow,/tanik-mobile-qa-verify-home\./);
   assert.doesNotMatch(workflow,/secrets\.|assembleRelease/);
@@ -86,9 +96,9 @@ test('AAPT2 typed XML values and shortened APK resource names are resolved by ta
   assert.throws(()=>resourcePath(typed.replace('type=XML','type=protoXML'),'@0x7f120001','tanik_qa_backup_rules'));
 });
 
-function elfFixture(alignment=16384n){
+function elfFixture(alignment=16384n,abi='arm64-v8a'){
   const bytes=new Uint8Array(256);bytes.set([127,69,76,70,2,1,1]);
-  const v=new DataView(bytes.buffer);v.setUint16(16,3,true);v.setUint16(18,183,true);v.setUint32(20,1,true);
+  const v=new DataView(bytes.buffer);v.setUint16(16,3,true);v.setUint16(18,abi==='arm64-v8a'?183:62,true);v.setUint32(20,1,true);
   v.setBigUint64(32,64n,true);v.setUint16(52,64,true);v.setUint16(54,56,true);v.setUint16(56,2,true);
   for(const [at,off] of [[64,0n],[120,176n]]){
     v.setUint32(at,1,true);v.setBigUint64(at+8,off,true);v.setBigUint64(at+16,off,true);
@@ -98,11 +108,15 @@ function elfFixture(alignment=16384n){
 }
 
 test('ELF64 PT_LOAD segments must have valid 16 KiB or greater alignment',function elfTest(){
-  assert.deepEqual(verifyElfLoadAlignment(elfFixture()),{loadSegments:2,minLoadAlignment:16384});
-  assert.equal(verifyElfLoadAlignment(elfFixture(65536n)).minLoadAlignment,65536);
-  for(const alignment of [0n,4096n,8192n,24576n,1n<<63n])assert.throws(()=>verifyElfLoadAlignment(elfFixture(alignment)));
-  for(const edit of [v=>v.setBigUint64(32,999n,true),v=>v.setUint16(56,65535,true),v=>v.setUint16(54,16,true),v=>v.setBigUint64(120+16,177n,true),v=>v.setBigUint64(120+32,200n,true),v=>{v.setUint32(64,0,true);v.setUint32(120,0,true);}]){const bytes=elfFixture();edit(new DataView(bytes.buffer));assert.throws(()=>verifyElfLoadAlignment(bytes));}
-  assert.throws(()=>verifyElfLoadAlignment(elfFixture().slice(0,100)));
+  assert.deepEqual(verifyElfLoadAlignment(elfFixture(),'arm64-v8a'),{loadSegments:2,minLoadAlignment:16384});
+  assert.equal(verifyElfLoadAlignment(elfFixture(65536n),'arm64-v8a').minLoadAlignment,65536);
+  for(const alignment of [0n,4096n,8192n,24576n,1n<<63n])assert.throws(()=>verifyElfLoadAlignment(elfFixture(alignment),'arm64-v8a'));
+  for(const edit of [v=>v.setBigUint64(32,999n,true),v=>v.setUint16(56,65535,true),v=>v.setUint16(54,16,true),v=>v.setBigUint64(120+16,177n,true),v=>v.setBigUint64(120+32,200n,true),v=>{v.setUint32(64,0,true);v.setUint32(120,0,true);}]){const bytes=elfFixture();edit(new DataView(bytes.buffer));assert.throws(()=>verifyElfLoadAlignment(bytes,'arm64-v8a'));}
+  assert.throws(()=>verifyElfLoadAlignment(elfFixture().slice(0,100),'arm64-v8a'));
+  assert.deepEqual(verifyElfLoadAlignment(elfFixture(16384n,'x86_64'),'x86_64'),{loadSegments:2,minLoadAlignment:16384});
+  assert.throws(()=>verifyElfLoadAlignment(elfFixture(4096n,'x86_64'),'x86_64'));
+  assert.throws(()=>verifyElfLoadAlignment(elfFixture(16384n,'x86_64'),'arm64-v8a'));
+  assert.throws(()=>verifyElfLoadAlignment(elfFixture(),'x86_64'));
 });
 
 test('candidate verifier binds candidate orchestration and never mislabels it as trusted main or manual PR', () => {
@@ -146,7 +160,7 @@ test('final verifier keeps sensitive filename gate before native and manifest ac
   const source=readFileSync(new URL('../../scripts/native/verify-mobile-qa-apk.mjs',import.meta.url),'utf8');
   const run=source.slice(source.indexOf('export function verifyMobileQa('));
   assert.ok(run.indexOf('verifySensitiveEntries(names,')>=0);
-  assert.ok(run.indexOf('verifySensitiveEntries(names,')<run.indexOf('verifyElfLoadAlignment(bytes)'));
+  assert.ok(run.indexOf('verifySensitiveEntries(names,')<run.indexOf('verifyElfLoadAlignment(bytes,abi)'));
   assert.ok(run.indexOf('verifySensitiveEntries(names,')<run.indexOf('verifyManifest(decoded,notifications)'));
   assert.ok(run.indexOf('verifySensitiveEntries(names,')<run.indexOf('fullIntegrityAccepted:true'));
 });
@@ -187,15 +201,20 @@ test('required native libraries match the locked React Native and Hermes runtime
   const versions=readFileSync(new URL('node_modules/react-native/sdks/hermes-engine/version.properties',root),'utf8');
   assert.match(cmake,/\/libhermesvm\.so\)/);
   assert.match(versions,/^HERMES_VERSION_NAME=260318099\.0\.5\s*$/m);
-  const rnPath='lib/arm64-v8a/libreactnative.so',vmPath='lib/arm64-v8a/libhermesvm.so';
-  assert.deepEqual(REQUIRED_NATIVE_LIBRARIES,[rnPath,vmPath]);
-  assert.doesNotThrow(()=>verifyRequiredNativeLibraries([rnPath,vmPath,'lib/arm64-v8a/libhermestooling.so']));
-  for(const [names,missing] of [
-    [[rnPath],vmPath],[[vmPath],rnPath],
-    [[rnPath,'lib/arm64-v8a/libhermes.so'],vmPath],
-    [[rnPath,'lib/arm64-v8a/libhermestooling.so'],vmPath],
-    [[rnPath,'lib/x86_64/libhermesvm.so'],vmPath]
-  ])assert.throws(()=>verifyRequiredNativeLibraries(names),error=>error.message==='Required native libraries missing: '+missing);
+  const expected=['lib/arm64-v8a/libreactnative.so','lib/arm64-v8a/libhermesvm.so',
+    'lib/x86_64/libreactnative.so','lib/x86_64/libhermesvm.so'];
+  assert.deepEqual(REQUIRED_NATIVE_LIBRARIES,expected);
+  assert.doesNotThrow(()=>verifyRequiredNativeLibraries([...expected,'lib/arm64-v8a/libhermestooling.so']));
+  for(const missing of expected)
+    assert.throws(()=>verifyRequiredNativeLibraries(expected.filter(name=>name!==missing)),
+      error=>error.message==='Required native libraries missing: '+missing);
+  for(const abi of ['arm64-v8a','x86_64']){
+    const names=expected.filter(name=>name!=='lib/'+abi+'/libhermesvm.so');
+    for(const alternative of ['libhermes.so','libhermestooling.so'])
+      assert.throws(()=>verifyRequiredNativeLibraries([...names,'lib/'+abi+'/'+alternative]));
+  }
+  assert.throws(()=>verifyRequiredNativeLibraries([...expected,expected[0]]));
+  assert.throws(()=>verifyRequiredNativeLibraries([...expected,'lib/x86/libother.so']));
   assert.throws(()=>verifyRequiredNativeLibraries(null),/Invalid native library inventory/);
 });
 
@@ -203,8 +222,8 @@ test('native library presence does not substitute for ELF and alignment checks',
   const source=readFileSync(new URL('../../scripts/native/verify-mobile-qa-apk.mjs',import.meta.url),'utf8');
   const run=source.slice(source.indexOf('export function verifyMobileQa('));
   assert.ok(run.indexOf('verifyRequiredNativeLibraries(libraries);')>=0);
-  assert.ok(run.indexOf('verifyRequiredNativeLibraries(libraries);')<run.indexOf('verifyElfLoadAlignment(bytes)'));
-  assert.ok(run.indexOf('verifyElfLoadAlignment(bytes)')<run.indexOf('fullIntegrityAccepted:true'));
+  assert.ok(run.indexOf('verifyRequiredNativeLibraries(libraries);')<run.indexOf('verifyElfLoadAlignment(bytes,abi)'));
+  assert.ok(run.indexOf('verifyElfLoadAlignment(bytes,abi)')<run.indexOf('fullIntegrityAccepted:true'));
 });
 
 test('shared manifest policy rejects local-network access and reports all unreviewed permission names',()=>{

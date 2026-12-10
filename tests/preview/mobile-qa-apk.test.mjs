@@ -10,12 +10,12 @@ import { patchQaSigning, restoreQaSigning, verifyOutputMetadata, verifyBadging, 
 const TEMPLATE_SIGNING="    signingConfigs {\n        debug {\n            storeFile file('debug.keystore')\n            storePassword 'android'\n            keyAlias 'androiddebugkey'\n            keyPassword 'android'\n        }\n    }";
 const gradleFixture="react {\n    debuggableVariants = [\"debug\"]\n}\nandroid {\n    signingConfigs {\n        debug {\n            storeFile file('debug.keystore')\n            storePassword 'android'\n            keyAlias 'androiddebugkey'\n            keyPassword 'android'\n        }\n    }\n    buildTypes {\n        debug {\n            signingConfig signingConfigs.debug\n        }\n    }\n}\n";
 const version={"versionName":"0.1.0","versionCode":1};
-const goodBadging="package: name='com.tanik' versionCode='1' versionName='0.1.0' platformBuildVersionName='16'\napplication-label:'Tanik'\napplication-debuggable\nnative-code: 'arm64-v8a'\n";
+const goodBadging="package: name='com.tanik' versionCode='1' versionName='0.1.0' platformBuildVersionName='16'\napplication-label:'Tanik'\napplication-debuggable\nnative-code: 'arm64-v8a' 'x86_64'\n";
 // Public certificate only, generated for parser fixtures. Private key discarded.
 const signerPem="-----BEGIN CERTIFICATE-----\nMIIDMzCCAhugAwIBAgIUZAMob058xMNOaldT7EulshqKOfYwDQYJKoZIhvcNAQEL\nBQAwKTEnMCUGA1UEAwweVGFuaWsgU3ludGhldGljIFBhcnNlciBGaXh0dXJlMB4X\nDTI2MTIxMDEyMTMwNVoXDTI2MTIxMTEyMTMwNVowKTEnMCUGA1UEAwweVGFuaWsg\nU3ludGhldGljIFBhcnNlciBGaXh0dXJlMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A\nMIIBCgKCAQEAx74mCYE2NHAGjKvY7p80mYPdZc0Yrp6cyfnO9QUcUcRafn7sFGXr\neyipHAVfH/xOoPQ8MmLqM7n2SUMfDmWgwQIs+yGVQxDDPuiwN0O0c1SfzFSue6+E\nTtCEf236jaQE8Nu95emjBWm+niCzVkc3gFs/89QvCpl/0LKoEoZyVTXYlMnRb7G9\nwuFgkFr7iNE8dl3seDQ8qEzj1AyiGKMOabo5iqGvqyBa4ARomvD83SMXQul4e/Oa\n6mJwMlwJE33gSlw7W+EFjYmGguZO2o1R7yHqtCgELnQexv1d5bupzAyaraTJCqA5\niZK1L27I/lkkQuLSpvYYe6qoMTsGWp1UAQIDAQABo1MwUTAdBgNVHQ4EFgQUsezF\nqZXVyH3tLjHRcO6m/ozGiH8wHwYDVR0jBBgwFoAUsezFqZXVyH3tLjHRcO6m/ozG\niH8wDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAQEAhfLg71qv2ZzU\n77MeP0IJ134nFOwZQjwBrKsH6xW6E4kw1jF2Ef0cHArSozrFnOcsQm8lm6bLck34\nwq85HofRvfEIXTgiAJVN4ieYa3kAE7U1y4uJwco9x0ckV97C+TUc03f0a5e+bB5l\nz8qlMECeY5CWFoxSOWk9ZSIH/SI3iq4qWu5u9NeyA/EOkrMSW+vG7p1tPMQQJeuQ\nbUQxA8aVQJXuvK0TmaUxXVkeoaFnUvwxgusuhpmojx6mjh5yVzXB6YOnzkDSzcL9\nY6LNWD137pcXvKrIJ+1wfqNtKXEjQim4cX7o+6nQl7gZv/Rt7zYhZVbIUp77MtoQ\nAyRbWB3bSg==\n-----END CERTIFICATE-----\n";
 const cert="704dc342a89691638e9d8059b58ca210ca4cdb4cf06296dcbe3431a72b3c9687";
 const goodCert="Number of signers: 1\nSigner #1 certificate SHA-256 digest: "+cert+"\n"+signerPem;
-const entries="AndroidManifest.xml\nclasses.dex\nassets/index.android.bundle\nlib/arm64-v8a/libreactnative.so\n";
+const entries="AndroidManifest.xml\nclasses.dex\nassets/index.android.bundle\nlib/arm64-v8a/libreactnative.so\nlib/arm64-v8a/libhermesvm.so\nlib/x86_64/libreactnative.so\nlib/x86_64/libhermesvm.so\n";
 const digestKeys=["appConfigSha256","appGradleSha256","wrapperPropertiesSha256","gradleWrapperJarSha256","bundleSha256","manifestSha256","hostSha256","legacyBackupSha256","extractionBackupSha256","templateSha256","localNetworkPolicySha256"];
 function metadataFixture(){return {artifactType:{type:'APK'},applicationId:'com.tanik',variantName:'debug',elements:[{outputFile:'app-debug.apk',type:'SINGLE',filters:[],versionName:'0.1.0',versionCode:1}]};}
 function preparedFixture(){return {sourceSha:'b'.repeat(40),applicationId:'com.tanik',label:'Tanik',mode:'embedded-development-synthetic-only',bundleBytes:512,apkBuilt:false,deviceAccepted:false,...Object.fromEntries(digestKeys.map(k=>[k,'a'.repeat(64)]))};}
@@ -24,11 +24,28 @@ test("patch reviewed Gradle signing exactly once without embedding a password", 
 
 test("accept only one exact debug APK metadata record and expected version", function(){assert.deepEqual(verifyOutputMetadata(metadataFixture(),['app-debug.apk'],'0.1.0'),version);for(const edit of [m=>{m.applicationId='com.tanik.tio';},m=>{m.applicationId='com.tanik.tio.qa';},m=>{m.variantName='release';},m=>{m.elements.push(m.elements[0]);},m=>{m.elements[0].outputFile='../app.apk';},m=>{m.elements[0].versionCode=0;},m=>{m.elements[0].filters.push({});}]){const m=metadataFixture();edit(m);assert.throws(()=>verifyOutputMetadata(m,['app-debug.apk'],'0.1.0'));}assert.throws(()=>verifyOutputMetadata(metadataFixture(),['app-debug.apk','other.apk'],'0.1.0'));});
 
-test("APK badging rejects production identity, incorrect version, nondebug or wrong ABI", function(){verifyBadging(goodBadging,version);for(const b of [goodBadging.replace('com.tanik','com.tanik.tio'),goodBadging.replace('com.tanik','com.tanik.tio.qa'),goodBadging.replace("versionCode='1'","versionCode='2'"),goodBadging.replace("application-label:'Tanik'","application-label:'Tanik QA'"),goodBadging.replace('application-debuggable',''),goodBadging.replace('arm64-v8a','x86_64'),goodBadging.replace("'arm64-v8a'","'arm64-v8a' 'x86_64'")])assert.throws(()=>verifyBadging(b,version));});
+test("APK badging requires exactly both reviewed ABIs, identity, version and debug flag",()=>{
+  verifyBadging(goodBadging,version);
+  verifyBadging(goodBadging.replace("'arm64-v8a' 'x86_64'","'x86_64' 'arm64-v8a'"),version);
+  for(const b of [goodBadging.replace('com.tanik','com.tanik.tio'),goodBadging.replace('com.tanik','com.tanik.tio.qa'),
+    goodBadging.replace("versionCode='1'","versionCode='2'"),goodBadging.replace("application-label:'Tanik'","application-label:'Tanik QA'"),
+    goodBadging.replace('application-debuggable',''),goodBadging.replace("'arm64-v8a' 'x86_64'","'arm64-v8a'"),
+    goodBadging.replace("'arm64-v8a' 'x86_64'","'x86_64'"),goodBadging.replace("'arm64-v8a'","'x86_64'"),
+    goodBadging.replace("'x86_64'","'x86_64' 'armeabi-v7a'"),goodBadging+"native-code: 'arm64-v8a' 'x86_64'\n"])
+    assert.throws(()=>verifyBadging(b,version));
+});
 
 test("signature must match the generated certificate and have one signer", function(){assert.equal(verifyCertificate(goodCert,cert),cert);assert.throws(()=>verifyCertificate(goodCert,'b'.repeat(64)));assert.throws(()=>verifyCertificate(goodCert.replace('Number of signers: 1','Number of signers: 2'),cert));assert.throws(()=>verifyCertificate(goodCert+goodCert,cert));});
 
-test("ZIP entries reject missing assets, mixed ABIs, private signing files and duplicate paths", function(){verifyApkEntries(entries);for(const list of [entries.replace('assets/index.android.bundle\n',''),entries+'lib/x86_64/libreactnative.so\n',entries+'assets/test.jks\n',entries+'assets/../x\n',entries+'assets/index.android.bundle\n',entries.replace('classes.dex\n','')])assert.throws(()=>verifyApkEntries(list));});
+test("ZIP entries require both native runtimes and reject extra ABIs, private keys and duplicate paths",()=>{
+  verifyApkEntries(entries);
+  for(const name of ['lib/arm64-v8a/libreactnative.so','lib/arm64-v8a/libhermesvm.so','lib/x86_64/libreactnative.so','lib/x86_64/libhermesvm.so'])
+    assert.throws(()=>verifyApkEntries(entries.replace(name+'\n','')));
+  for(const list of [entries.replace('assets/index.android.bundle\n',''),entries+'lib/x86_64/libreactnative.so\n',
+    entries+'lib/armeabi-v7a/libother.so\n',entries+'lib/x86/libother.so\n',entries+'lib/x86_64/subdir/libother.so\n',
+    entries+'assets/test.jks\n',entries+'assets/../x\n',entries+'assets/index.android.bundle\n',entries.replace('classes.dex\n','')])
+    assert.throws(()=>verifyApkEntries(list));
+});
 
 test("prepared native evidence must match each digest and source before compilation", function(){const e=preparedFixture();verifyPreparation(e,e.sourceSha,e);for(const k of digestKeys)assert.throws(()=>verifyPreparation(e,e.sourceSha,{...e,[k]:'c'.repeat(64)}));assert.throws(()=>verifyPreparation({...e,apkBuilt:true},e.sourceSha,e));assert.throws(()=>verifyPreparation(e,'c'.repeat(40),e));assert.throws(()=>verifyPreparation(e,e.sourceSha,{...e,bundleBytes:1}));});
 
