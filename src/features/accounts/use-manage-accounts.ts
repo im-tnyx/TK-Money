@@ -10,9 +10,10 @@ import type { CashAccountRow } from './application/cash-repository';
 import { isCurrentCashManagementTarget, prepareCashManagementIntent, type CashManagementTarget } from './cash-management-intent';
 import type { CashListSnapshot } from './groups/cash/cash-list-controller';
 import { hasBankManagementRevision, isCurrentBankManagementTarget, prepareBankManagementIntent, type BankManagementTarget } from './bank-management-intent';
-import type { createSharedAccountRuntime, SharedRuntimeSnapshot } from './application/shared-account-runtime';
+import type { createSharedAccountRuntime } from './application/shared-account-runtime';
 import type { createSharedCashManagementView } from './application/shared-cash-management-view';
 import { useAccountEntryNavigation } from './use-account-entry-navigation';
+import { outcomeMessage, bankOutcomeMessage } from './account-management-outcome';
 
 type Runtime = ReturnType<typeof createSharedCashManagementView>;
 type BankRuntime = ReturnType<typeof createSharedAccountRuntime>;
@@ -22,28 +23,6 @@ type Editor = EditorFields & (Readonly<{ lane: 'cash'; runtime: Runtime; target:
 const noSubscribe = () => () => {};
 const noSnapshot = () => null;
 const staleMessage = 'The account list or storage changed. Close this sheet and select the account again.';
-
-function outcomeMessage(state: CashListSnapshot['management'], kind: 'rename' | 'archive'): string {
-  if (state.status !== 'settled') return 'The outcome could not be verified. Check recovery on Account before trying again.';
-  if (state.outcome === 'uncertain') return 'The change could not be verified. Check recovery on Account; do not repeat the change automatically.';
-  const message = state.outcome === 'updated' ? (kind === 'rename' ? 'Cash account renamed.' : 'Cash account archived. History retained.')
-    : state.outcome === 'unchanged' ? 'Account name unchanged.'
-    : state.outcome === 'nonzero-balance' ? 'Archive blocked: the current balance is not zero.'
-    : 'The account changed or is no longer active. Select it again.';
-  return state.refresh === 'success' ? message : message + ' Account refresh failed. Retry the list refresh before another change.';
-}
-
-function bankOutcomeMessage(state: SharedRuntimeSnapshot, kind: 'rename' | 'archive'): string {
-  const result = state.bankManagement;
-  if (state.status !== 'ready' || state.recovery || state.bankRecovery || result?.status !== 'settled' || result.outcome === 'uncertain')
-    return 'The change could not be verified. Check recovery on Account; do not repeat the change automatically.';
-  return result.outcome === 'updated' ? (kind === 'rename' ? 'Bank account renamed.' : 'Bank account archived. History retained.')
-    : result.outcome === 'unchanged' ? 'Account name unchanged.'
-    : result.outcome === 'replayed' ? 'This change was already recorded. Account list refreshed.'
-    : result.outcome === 'nonzero-balance' ? 'Archive blocked: the current balance is not zero.'
-    : result.outcome === 'key-conflict' ? 'Change blocked by an operation identity conflict. No new change was applied.'
-    : 'The account changed or is no longer eligible. Select it again.';
-}
 
 export function useManageAccounts() {
   const entry = useAccountEntryNavigation();

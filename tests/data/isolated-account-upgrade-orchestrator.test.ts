@@ -21,6 +21,7 @@ import { createIsolatedSharedV6AccountOwner, createIsolatedSharedV7AccountOwner,
 import { getIntegratedAccountStatus, dispatchIntegratedAccountAction, canRecoverAccount, type IntegratedAccountAction } from '../../src/features/accounts/account-recovery-presentation';
 import { createIntegratedAccountScreenAdapter, type IntegratedAccountEntry } from '../../src/features/accounts/integrated-account-screen-adapter';
 import { bindIntegratedAccountDetail, type IntegratedDetailBinding } from '../../src/features/accounts/integrated-account-detail-binding';
+import { bindIntegratedManageAccounts, type IntegratedManagementBinding } from '../../src/features/accounts/integrated-manage-accounts-binding';
 import { buildAccountDetail } from '../../src/features/accounts/account-detail-model';
 import { formatAccountAmount } from '../../src/features/accounts/account-overview';
 import type { V10Runtime } from '../../src/features/accounts/application/investment-confirmation-interaction';
@@ -1336,6 +1337,174 @@ test('C8c3d uncertain Bank acknowledgement hides Detail and requires explicit re
     assert.equal(fresh.history.paymentModes.filter(mode => mode.name === action.name).length, 1);
     assert.deepEqual(fresh.history.movements, verified.history.movements);
     assert.deepEqual(fresh.history.balance, verified.history.balance);
+    assert.equal(taps, 3); assert.equal(stats.peak, 1);
+  } finally { faults.afterRun = undefined; assert.equal(await root.close(), true); }
+  const after = physical(path);
+  assert.equal(after.records.bank_lifecycle_operations.length, 1);
+  assert.deepEqual(after.records.pending_bank_lifecycle, []);
+  assert.deepEqual(after.records.ledger_events, before.records.ledger_events);
+  assert.deepEqual(after.records.ledger_entries, before.records.ledger_entries);
+}));
+
+function managementBinding(root: Composition) {
+  const adapter = createIntegratedAccountScreenAdapter(root);
+  const entry = adapter.captureEntry(adapter.getSnapshot(), { kind: 'manage' }, alwaysFocused); assert.ok(entry);
+  const binding = bindIntegratedManageAccounts(adapter, entry); assert.ok(binding);
+  return { adapter, entry, binding };
+}
+function managementList(binding: IntegratedManagementBinding, root: Composition) {
+  const list = binding.list(root.getSnapshot()); assert.ok(list);
+  return list;
+}
+
+test('C8c3e Cash and Bank rename and exact-zero archive use one verified V10 owner without posting movements', async () => fixture(async (path, open, stats) => {
+  await prepare(open, 10, 'acknowledged');
+  const journal = createIsolatedSharedV10AccountOwner(open);
+  try {
+    await journal.initialize();
+    const zeroCash: CashCreateCommand = { ...common('cash-zero', '0'), kind: 'cash', openingAmount: '0' };
+    const zeroBank: BankCreateCommand = { ...common('bank-zero', '0'), kind: 'bank', openingAmount: '0', paymentModes: [] };
+    for (const command of [zeroCash, zeroBank, card(), wallet(), loan()]) await seed(journal, command, 'acknowledged');
+  } finally { await journal.close(); }
+  const before = physical(path), root = createIsolatedV10AccountComposition(open, () => new Date(2026, 11, 10, 12));
+  assert.equal(await root.initialize(), true);
+  try {
+    const { adapter, entry, binding } = managementBinding(root), opens = stats.opens;
+    let list = managementList(binding, root), taps = 0;
+    assert.equal(binding.list(root.getSnapshot()), list);
+    assert.deepEqual(list.model.active.map(row => row.account.id).sort(), ['cash-zero', 'preserved']);
+    assert.deepEqual(list.bankActive.map(row => row.account.id).sort(), ['bank', 'bank-zero']);
+    assert.equal(list.model.archived.length, 0); assert.equal(list.bankArchived.length, 0);
+    const add = binding.captureAdd(list, alwaysFocused); assert.ok(add); assert.equal(add.snapshot.runtime, entry.snapshot.runtime);
+    assert.equal(binding.captureAdd(list, () => false), null);
+    assert.equal(bindIntegratedManageAccounts(adapter, add), null);
+    const cash = binding.capture(list, 'cash', 'preserved', alwaysFocused), bank = binding.capture(list, 'bank', 'bank', alwaysFocused);
+    assert.ok(cash); assert.ok(bank);
+    assert.equal(binding.intent(cash, 'archive', ''), null);
+    assert.equal(binding.intent(bank, 'archive', ''), null);
+    assert.equal(binding.intent(cash, 'rename', ' '), null);
+    assert.equal(binding.capture(list, 'cash', 'wallet', alwaysFocused), null);
+    assert.equal(binding.capture(list, 'bank', 'card', alwaysFocused), null);
+    assert.equal(binding.capture(list, 'cash', 'bank-zero', alwaysFocused), null);
+    assert.equal(binding.capture(list, 'bank', 'bank-zero', () => false), null);
+    for (const [lane, id, name] of [['cash', 'cash-zero', 'Renamed Cash'], ['bank', 'bank-zero', 'Renamed Bank']] as const) {
+      for (const kind of ['rename', 'archive'] as const) {
+        const displayed = list, target = binding.capture(displayed, lane, id, alwaysFocused); assert.ok(target);
+        assert.equal(binding.dispatch({ ...target }, kind, name, alwaysFocused, () => assert.fail()), null);
+        assert.equal(binding.dispatch(target, kind, name, () => false, () => assert.fail()), null);
+        const tap = () => { assert.notEqual(root.getSnapshot(), displayed.snapshot); taps++; };
+        const operation = binding.dispatch(target, kind, name, alwaysFocused, tap); assert.ok(operation);
+        assert.equal(binding.list(root.getSnapshot()), null);
+        assert.equal(binding.dispatch(target, kind, name, alwaysFocused, tap), null);
+        assert.equal(await operation, true);
+        assert.match(binding.outcome(lane, kind), kind === 'rename' ? /renamed/ : /archived/);
+        assert.equal(binding.currentTarget(target), false);
+        assert.equal(binding.captureAdd(displayed, alwaysFocused), null);
+        assert.equal(binding.list(displayed.snapshot), null);
+        list = managementList(binding, root);
+        assert.equal(list.snapshot.runtime, entry.snapshot.runtime);
+        assert.ok(list.snapshot.value.revision > displayed.snapshot.value.revision);
+        const rows = lane === 'cash' ? (kind === 'archive' ? list.model.archived : list.model.active)
+          : kind === 'archive' ? list.bankArchived : list.bankActive;
+        assert.equal(rows.find(row => row.account.id === id)?.account.name, name);
+        if (kind === 'archive') {
+          assert.equal(binding.capture(list, lane, id, alwaysFocused), null);
+          assert.equal(adapter.captureEntry(root.getSnapshot(), { kind: 'detail', source: 'saved', accountId: id }, alwaysFocused), null);
+        }
+      }
+    }
+    assert.equal(taps, 4);
+    assert.equal(bindIntegratedManageAccounts(adapter, entry), null);
+    assert.equal(stats.opens, opens); assert.equal(stats.peak, 1);
+  } finally { assert.equal(await root.close(), true); }
+  const after = physical(path);
+  for (const table of ['ledger_events', 'ledger_entries', 'account_create_operations']) assert.deepEqual(after.records[table], before.records[table]);
+  assert.equal(after.records.bank_lifecycle_operations.length, 2);
+  assert.deepEqual(after.records.pending_bank_lifecycle, []);
+  assert.deepEqual(after.records.pending_account_create, []);
+}));
+
+test('C8c3e management lists and actions fail closed during active editor and delayed refresh', async () => fixture(async (path, open, stats, faults) => {
+  await prepare(open, 10, 'acknowledged');
+  const before = physical(path), root = createIsolatedV10AccountComposition(open);
+  assert.equal(await root.initialize(), true);
+  const { binding, entry } = managementBinding(root);
+  try {
+    const initial = managementList(binding, root), target = binding.capture(initial, 'cash', 'preserved', alwaysFocused); assert.ok(target);
+    const lease = initial.snapshot.runtime.attachEditor(() => { throw Error('Unused draft'); }); assert.ok(lease);
+    assert.equal(binding.list(root.getSnapshot()), null); assert.equal(binding.currentTarget(target), false);
+    assert.equal(binding.dispatch(target, 'rename', 'Wrong', alwaysFocused, () => assert.fail()), null);
+    assert.equal(binding.captureAdd(initial, alwaysFocused), null);
+    assert.equal(lease.release(), true);
+    const current = managementList(binding, root);
+    assert.equal(binding.currentTarget(target), false);
+    let release = () => {}, notify = () => {};
+    const wait = new Promise<void>(resolve => { release = resolve; }), entered = new Promise<void>(resolve => { notify = resolve; });
+    let first = true, taps = 0;
+    faults.awaitAll = async () => { if (first) { first = false; notify(); await wait; } };
+    const tap = () => { taps++; };
+    const bank = binding.capture(current, 'bank', 'bank', alwaysFocused); assert.ok(bank);
+    assert.equal(binding.refresh(current.snapshot, () => false, tap), null);
+    const refresh = binding.refresh(current.snapshot, alwaysFocused, tap); assert.ok(refresh);
+    try {
+      await entered;
+      assert.equal(binding.list(root.getSnapshot()), null);
+      assert.equal(binding.refresh(root.getSnapshot(), alwaysFocused, tap), null);
+      assert.equal(binding.dispatch(bank, 'rename', 'Wrong', alwaysFocused, tap), null);
+      assert.equal(binding.captureAdd(current, alwaysFocused), null);
+      assert.equal(taps, 1);
+    } finally { release(); }
+    assert.equal(await refresh, true);
+    assert.equal(binding.currentTarget(bank), false);
+    const fresh = managementList(binding, root);
+    assert.equal(fresh.snapshot.runtime, entry.snapshot.runtime);
+    assert.ok(fresh.snapshot.value.revision > current.snapshot.value.revision);
+    assert.equal(stats.peak, 1);
+  } finally { assert.equal(await root.close(), true); }
+  assert.equal(binding.ownerCurrent(), false);
+  assert.equal(binding.list(root.getSnapshot()), null);
+  assert.deepEqual(physical(path), before);
+}));
+
+test('C8c3e uncertain Bank archive requires explicit recovery and never repeats the lifecycle write', async () => fixture(async (path, open, stats, faults) => {
+  await prepare(open, 10, 'acknowledged');
+  const journal = createIsolatedSharedV10AccountOwner(open);
+  try {
+    await journal.initialize();
+    await seed(journal, { ...common('bank-zero', '0'), kind: 'bank', openingAmount: '0', paymentModes: [] }, 'acknowledged');
+  } finally { await journal.close(); }
+  const before = physical(path), root = createIsolatedV10AccountComposition(open, () => new Date(2026, 11, 10, 12));
+  assert.equal(await root.initialize(), true);
+  try {
+    const { adapter, binding } = managementBinding(root), list = managementList(binding, root);
+    const target = binding.capture(list, 'bank', 'bank-zero', alwaysFocused); assert.ok(target);
+    let faulted = false, taps = 0;
+    const tap = () => { taps++; };
+    faults.afterRun = sql => {
+      if (sql.startsWith('DELETE FROM pending_bank_lifecycle')) {
+        faulted = true; throw new Error('Synthetic acknowledgement rollback');
+      }
+    };
+    const operation = binding.dispatch(target, 'archive', '', alwaysFocused, tap); assert.ok(operation);
+    assert.equal(await operation, true); assert.equal(faulted, true); assert.equal(taps, 1);
+    faults.afterRun = undefined;
+    const uncertain = integrated(root);
+    assert.equal(uncertain.value.bankRecovery?.status, 'unknown');
+    assert.equal(binding.list(uncertain), null);
+    assert.match(binding.outcome('bank', 'archive'), /could not be verified/);
+    assert.equal(binding.captureAdd(list, alwaysFocused), null);
+    assert.equal(binding.dispatch(target, 'archive', '', alwaysFocused, tap), null);
+    assert.equal(binding.refresh(uncertain, alwaysFocused, tap), null);
+    assert.equal(adapter.dispatchRecovery(uncertain, 'acknowledge', alwaysFocused, tap), null);
+    const inspect = adapter.dispatchRecovery(uncertain, 'inspect', alwaysFocused, tap); assert.ok(inspect);
+    assert.equal(await inspect, true);
+    const committed = integrated(root); assert.equal(committed.value.bankRecovery?.status, 'committed');
+    assert.equal(binding.list(committed), null);
+    const ack = adapter.dispatchRecovery(committed, 'acknowledge', alwaysFocused, tap); assert.ok(ack);
+    assert.equal(await ack, true);
+    const fresh = managementList(binding, root);
+    assert.equal(fresh.bankArchived.filter(row => row.account.id === 'bank-zero').length, 1);
+    assert.equal(binding.capture(fresh, 'bank', 'bank-zero', alwaysFocused), null);
     assert.equal(taps, 3); assert.equal(stats.peak, 1);
   } finally { faults.afterRun = undefined; assert.equal(await root.close(), true); }
   const after = physical(path);

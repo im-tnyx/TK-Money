@@ -11,6 +11,7 @@ import { createAccountSetupSession, updateAccountSetup, type AccountSetupSession
 import { sharedFormContext, validateSharedForm, type SharedFormContext } from '../../src/features/accounts/application/shared-account-form';
 import type { SharedAccountRepository } from '../../src/features/accounts/application/shared-account-repository';
 import { createSharedAccountRuntime } from '../../src/features/accounts/application/shared-account-runtime';
+import { createSharedCashManagementView } from '../../src/features/accounts/application/shared-cash-management-view';
 import { createSyntheticSharedIdentityFactory } from '../../src/features/accounts/application/synthetic-shared-identity';
 import { defaultCurrencyPreferences } from '../../src/shared/currency/currency-preference';
 
@@ -476,4 +477,30 @@ test('saved mode runtime refuses V3 and stale/missing/full/foreign intent before
     assert.deepEqual(await v5.lifecycle.inspect(), { status: 'empty' });
     assert.equal(v5.runtime.getSnapshot(), current);
   } finally { await legacy.db.close(); await v5.db.close(); }
+});
+
+test('C8c3e shared Cash projection never caches a failed row validation with its previous model', async () => {
+  const { db, runtime } = fixture();
+  try {
+    assert.equal(await runtime.initialize(), true);
+    const context = cash(), editor = lease(runtime, () => context);
+    assert.equal(await editor.save(context), true);
+    assert.equal(editor.release(), true);
+    let shown = runtime.getSnapshot();
+    const valid = shown.rows?.[0]; assert.ok(valid);
+    const view = createSharedCashManagementView({ ...runtime, getSnapshot: () => shown });
+    const before = view.list.getSnapshot();
+    assert.equal(before.read.status, 'ready');
+    assert.equal(before.read.model?.active[0].account.id, valid.account.id);
+    shown = { ...shown, revision: shown.revision + 1, rows: [valid, valid] };
+    assert.throws(() => view.list.getSnapshot(), /Invalid Cash row/);
+    assert.throws(() => view.list.getSnapshot(), /Invalid Cash row/);
+    shown = { ...shown, revision: shown.revision + 1, rows: [{ ...valid, account: { ...valid.account, name: 'Reverified Cash' } }] };
+    const after = view.list.getSnapshot();
+    assert.equal(after.read.status, 'ready');
+    assert.equal(after.read.model?.active[0].account.name, 'Reverified Cash');
+    assert.equal(after.revision, shown.revision);
+    assert.notEqual(after, before); assert.equal(view.list.getSnapshot(), after);
+    assert.equal(before.read.model?.active[0].account.name, valid.account.name);
+  } finally { await db.close(); }
 });

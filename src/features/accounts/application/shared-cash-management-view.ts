@@ -2,10 +2,15 @@ import { buildCashListModel, type CashListModel } from '../groups/cash/cash-list
 import type { CashListSnapshot } from '../groups/cash/cash-list-controller';
 import type { createSharedAccountRuntime, SharedRuntimeSnapshot } from './shared-account-runtime';
 
-/** Read projection of the same V3 owner, not another editor or repository.
+type CashManagementReadView = Pick<SharedRuntimeSnapshot, 'status' | 'rows' | 'revision' | 'busy' | 'editor' | 'management'> &
+  Readonly<{ recovery: unknown; bankRecovery?: unknown }>;
+type CashManagementRuntime = Pick<ReturnType<typeof createSharedAccountRuntime>, 'subscribe' | 'refresh' | 'manageCash'> &
+  Readonly<{ getSnapshot(): CashManagementReadView }>;
+
+/** Read projection of the same versioned owner, not another editor or repository.
  * Existing Cash management sheets retain revision/row identity checks. */
-export function createSharedCashManagementView(runtime: ReturnType<typeof createSharedAccountRuntime>) {
-  let previous: SharedRuntimeSnapshot | null = null;
+export function createSharedCashManagementView(runtime: CashManagementRuntime) {
+  let previous: CashManagementReadView | null = null;
   let previousRows: SharedRuntimeSnapshot['rows'] = null;
   let model: CashListModel | null = null;
   let cached: CashListSnapshot;
@@ -13,9 +18,11 @@ export function createSharedCashManagementView(runtime: ReturnType<typeof create
     const now = runtime.getSnapshot();
     if (now === previous) return cached;
     if (now.rows !== previousRows) {
-      previousRows = now.rows;
-      model = now.rows ? buildCashListModel(now.rows.filter(row => row.account.type === 'cash')
+      const next = now.rows ? buildCashListModel(now.rows.filter(row => row.account.type === 'cash')
         .map(({ account, balance }) => ({ account, balance }))) : null;
+      // Failed validation must never cache a new row identity with an old model.
+      model = next;
+      previousRows = now.rows;
     }
     const read: CashListSnapshot['read'] = now.status === 'ready' && model
       ? { status: model.active.length || model.archived.length ? 'ready' : 'empty', model }
