@@ -1,40 +1,68 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+fail() {
+  printf '[android-toolchain] FAIL: %s (exit %s)\n' "$1" "${2:-1}" >&2
+  exit "${2:-1}"
+}
+
+check() {
+  local label="$1"
+  shift
+  printf '[android-toolchain] Check: %s\n' "$label"
+  if "$@"; then
+    return 0
+  else
+    fail "$label" "$?"
+  fi
+}
+
 # Use the hosted runner's JDK 17 and existing SDK license acceptance.
-test "$(node -v)" = 'v24.22.3'
-test "$(npm -v)" = '11.19.1'
+node_version=$(node -v) || fail 'Read Node version' "$?"
+npm_version=$(npm -v) || fail 'Read npm version' "$?"
+check "Node v24.22.3 (actual: $node_version)" test "$node_version" = 'v24.22.3'
+check "npm 11.19.1 (actual: $npm_version)" test "$npm_version" = '11.19.1'
 export JAVA_HOME="${JAVA_HOME_17_X64:?JDK 17 unavailable}"
 export PATH="$JAVA_HOME/bin:$PATH"
 export ANDROID_HOME="${ANDROID_HOME:?Android SDK unavailable}"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
-java -version 2>&1 | grep -E '^openjdk version "17[.]'
+java_version=$(java -version 2>&1) || fail 'Read JDK version' "$?"
+java_banner=${java_version%%$'\n'*}
+check "JDK 17 (actual: $java_banner)" grep -Eq '^openjdk version "17[.]' <<< "$java_version"
 sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-test -x "$sdk"
-test -x "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
-test -x "$JAVA_HOME/bin/keytool"
-command -v python3 >/dev/null
-command -v unzip >/dev/null
-"$sdk" --sdk_root="$ANDROID_HOME" --channel=0 --install \
-  "platforms;android-37.0" "build-tools;37.0.0" "build-tools;36.0.0" \
-  "ndk;27.1.12297006" "cmake;3.22.1" </dev/null
-test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
-for version in 37.0.0 36.0.0; do
-  test -x "$ANDROID_HOME/build-tools/$version/apksigner"
-  test -x "$ANDROID_HOME/build-tools/$version/aapt"
-  test -x "$ANDROID_HOME/build-tools/$version/aapt2"
-  test -x "$ANDROID_HOME/build-tools/$version/zipalign"
+check 'SDK manager executable' test -x "$sdk"
+check 'APK analyzer executable' test -x "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+check 'JDK keytool executable' test -x "$JAVA_HOME/bin/keytool"
+check 'Python 3 available' command -v python3
+check 'unzip available' command -v unzip
+
+# Install each exact stable package separately so the failing package is visible.
+# Do not change the version baseline or accept licenses automatically.
+for package in 'platforms;android-37.0' 'build-tools;37.0.0' 'build-tools;36.0.0' \
+  'ndk;27.1.12297006' 'cmake;3.22.1'; do
+  check "Install SDK package $package" "$sdk" --sdk_root="$ANDROID_HOME" --channel=0 --install "$package" </dev/null
 done
-grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*27[.]1[.]12297006[[:space:]]*$' "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
-test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
-"$ANDROID_HOME/cmake/3.22.1/bin/cmake" --version | grep -E '^cmake version 3[.]22[.]1$'
+check 'Android platform android-37.0 android.jar exists and is nonempty' test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
+for version in 37.0.0 36.0.0; do
+  for tool in apksigner aapt aapt2 zipalign; do
+    check "Build tools $version/$tool executable" test -x "$ANDROID_HOME/build-tools/$version/$tool"
+  done
+done
+check 'NDK 27.1.12297006 source.properties exists and is readable' test -r "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
+check 'NDK 27.1.12297006 package revision' grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*27[.]1[.]12297006[[:space:]]*$' "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
+cmake="$ANDROID_HOME/cmake/3.22.1/bin/cmake"
+check 'CMake 3.22.1 executable' test -x "$cmake"
+cmake_version=$("$cmake" --version) || fail 'Read CMake version' "$?"
+cmake_banner=${cmake_version%%$'\n'*}
+check "CMake 3.22.1 (actual: $cmake_banner)" grep -Eq '^cmake version 3[.]22[.]1$' <<< "$cmake_version"
 printf 'JAVA_HOME=%s\nANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$JAVA_HOME" "$ANDROID_HOME" "$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
 printf '%s\n' "$JAVA_HOME/bin" >> "$GITHUB_PATH"
 {
   printf '\n## Android toolchain preflight\n\n'
-  printf 'Node: %s\n\nnpm: %s\n\n' "$(node -v)" "$(npm -v)"
-  printf 'JDK: %s\n\n' "$(java -version 2>&1 | head -n 1)"
+  printf 'Node: %s\n\nnpm: %s\n\n' "$node_version" "$npm_version"
+  printf 'JDK: %s\n\n' "$java_banner"
   printf 'Runner image: %s / %s\n\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
   printf 'SDK: android-37.0; build tools: 37.0.0, 36.0.0; NDK: 27.1.12297006; CMake: 3.22.1.\n\n'
   printf 'Expected Gradle wrapper: 9.4.1; generated wrapper and checksum verification deferred to QA2b.\n\n'
 } >> "$GITHUB_STEP_SUMMARY"
+printf '[android-toolchain] PASS: pinned Android toolchain verified\n'

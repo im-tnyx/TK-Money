@@ -14,15 +14,16 @@ function context(overrides={}) {
     QA_PR_NUMBER:'',QA_EXPECTED_SHA:'',...overrides};
 }
 
-function prFixture() {
+function prFixture(head=HEAD) {
   const repo={id:1475367706,full_name:'im-tnyx/TK-Money',owner:{id:271889561}};
   return {number:31,state:'open',draft:true,user:{id:271889561,login:'im-tnyx'},
-    head:{sha:HEAD,ref:'feat/finance-domain-foundation',repo:JSON.parse(JSON.stringify(repo))},
+    head:{sha:head,ref:'feat/finance-domain-foundation',repo:JSON.parse(JSON.stringify(repo))},
     base:{sha:BASE,ref:'main',repo:JSON.parse(JSON.stringify(repo))}};
 }
 
 function mockApi(options={}) {
   let mainReads=0,prReads=0;
+  const head=options.head ?? HEAD;
   const calls=[];
   const api=(path)=>{
     calls.push(path);
@@ -32,11 +33,11 @@ function mockApi(options={}) {
     }
     if(path==='pulls/31'){
       prReads++;
-      const pr=prFixture();
+      const pr=prFixture(head);
       options.editPr?.(pr,prReads);
       return pr;
     }
-    if(path===`compare/${BASE}...${HEAD}?per_page=1`){
+    if(path===`compare/${BASE}...${head}?per_page=1`){
       const comparison={base_commit:{sha:BASE},merge_base_commit:{sha:BASE},status:'ahead',behind_by:0,ahead_by:4};
       options.editComparison?.(comparison);
       return comparison;
@@ -104,6 +105,44 @@ test("admit explicitly selected same-repo owner draft or ready PR; recheck PR an
       {source:'pr',platform:'android',mode:'build',signing:'ephemeral',head:HEAD,base:BASE,prNumber:'31'});
     assert.deepEqual(calls,['git/ref/heads/main','pulls/31',`compare/${BASE}...${HEAD}?per_page=1`,'pulls/31','git/ref/heads/main']);
   }
+});
+
+test('blank or omitted SHA selects the latest eligible PR HEAD on each fresh dispatch', () => {
+  const newer='c'.repeat(40);
+  for(const head of [HEAD,newer]) {
+    for(const expected of ['',undefined]) {
+      const {api,calls}=mockApi({head});
+      assert.deepEqual(selectMobileQaSource(context({QA_SOURCE:'pr',QA_PR_NUMBER:'31',QA_EXPECTED_SHA:expected}),api),
+        {source:'pr',platform:'android',mode:'build',signing:'ephemeral',head,base:BASE,prNumber:'31'});
+      assert.deepEqual(calls,['git/ref/heads/main','pulls/31',`compare/${BASE}...${head}?per_page=1`,'pulls/31','git/ref/heads/main']);
+    }
+  }
+});
+
+test('explicit expected SHA rejects a newer or different PR HEAD before comparison', () => {
+  const {api,calls}=mockApi({head:'c'.repeat(40)});
+  assert.throws(()=>selectMobileQaSource(context({QA_SOURCE:'pr',QA_PR_NUMBER:'31',QA_EXPECTED_SHA:HEAD}),api),/HEAD differs from expected SHA/);
+  assert.deepEqual(calls,['git/ref/heads/main','pulls/31']);
+});
+
+test('revalidation with admitted HEAD rejects a push after automatic selection', () => {
+  const env=context({QA_SOURCE:'pr',QA_PR_NUMBER:'31'});
+  const selected=selectMobileQaSource(env,mockApi().api);
+  assert.throws(()=>selectMobileQaSource({...env,QA_EXPECTED_SHA:selected.head},mockApi({head:'c'.repeat(40)}).api),/HEAD differs from expected SHA/);
+});
+
+test('automatic HEAD selection rejects movement during admission and malformed remote SHA', () => {
+  const env=context({QA_SOURCE:'pr',QA_PR_NUMBER:'31'});
+  for(const editPr of [(p,n)=>{if(n===2)p.head.sha='c'.repeat(40);},(p,n)=>{if(n===2)p.draft=false;},
+    p=>{p.head.sha='bad';},p=>{p.head.sha=BASE;},p=>{delete p.head.sha;},p=>{p.state='closed';},
+    p=>{p.head.repo.id=1;},p=>{p.user.id=1;},p=>{p.base.ref='other';}]) {
+    assert.throws(()=>selectMobileQaSource(env,mockApi({editPr}).api));
+  }
+  assert.throws(()=>selectMobileQaSource(env,mockApi({editComparison:c=>{c.behind_by=1;}}).api),/include current main/);
+  assert.throws(()=>selectMobileQaSource(env,mockApi({mainMovedAt:2}).api),/Main moved/);
+  const {api,calls}=mockApi();
+  assert.throws(()=>selectMobileQaSource({...env,QA_PR_NUMBER:''},api),/Invalid PR number/);
+  assert.equal(calls.length,0);
 });
 
 test("reject closed, foreign, deleted, non-owner, wrong target and stale head PR", function(){
@@ -178,7 +217,12 @@ test('workflow is manual, read-only, main-orchestrated and QA build pipeline', (
   assert.doesNotMatch(workflow, /secrets\.|: write\b|environment:|gradlew/);
   assert.match(workflow, /ref: \$\{\{ github\.sha \}\}/);
   assert.match(workflow, /persist-credentials: false/);
-  assert.match(workflow, /QA_EXPECTED_SHA: \$\{\{ inputs\.expected_sha \}\}/);
+  assert.match(workflow, /expected_sha:\n        description: Optional exact 40-character HEAD SHA \(blank uses current main or latest PR HEAD\)\n        required: false\n        type: string\n        default: ''/);
+  const admission=workflow.split('\n  prepare:\n')[0];
+  const preparation=workflow.slice(admission.length);
+  assert.equal((admission.match(/QA_EXPECTED_SHA: \$\{\{ inputs\.expected_sha \}\}/g)||[]).length,1);
+  assert.doesNotMatch(preparation,/QA_EXPECTED_SHA: \$\{\{ inputs\.expected_sha \}\}/);
+  assert.equal((preparation.match(/QA_EXPECTED_SHA: \$\{\{ needs\.admit\.outputs\.head \}\}/g)||[]).length,2);
   assert.ok(workflow.indexOf('Require fresh owner dispatch') < workflow.indexOf('actions/checkout@'));
   assert.equal((workflow.match(/GH_TOKEN:/g) || []).length, 3);
   assert.match(workflow, /npm ci --ignore-scripts/);
