@@ -941,7 +941,7 @@ test('C8c4 U01 U03 one scene host and adapter connect six-group Add, Overview, D
     assert.equal(binding.intent(negative, 'archive', ''), null);
     for (const kind of ['rename', 'archive'] as const) {
       const target = binding.capture(list, 'cash', cash.account.id, finalFocus); assert.ok(target);
-      const operation = binding.dispatch(target, kind, 'Archived synthetic Cash', finalFocus, tap); assert.ok(operation);
+      const operation: Promise<boolean> | null = binding.dispatch(target, kind, 'Archived synthetic Cash', finalFocus, tap); assert.ok(operation);
       assert.equal(await operation, true);
       list = binding.list(adapter.getSnapshot()); assert.ok(list);
     }
