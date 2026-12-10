@@ -9,8 +9,8 @@
 | Approval evidence | Owner authorized PR #22 squash merge and on 2026-12-07 requested post-merge archive reconciliation only |
 | Delivered SHA | `f2c4247441f05cd25581ffbcb60a9053c6930391` |
 | PR / tracker | [PR #22 (merged)](https://github.com/im-tnyx/TK-Money/pull/22), [Issue #21 (open)](https://github.com/im-tnyx/TK-Money/issues/21) |
-| Project status / metadata | Last recorded board status In Review; current item/status unavailable |
-| Project sync | PENDING_SYNC (2026-12-07): intended preserve/reconcile In Review while acceptance remains pending; no field mutation or duplicate |
+| Project status / metadata | Historical authenticated In Review, verified in Issue #21 and subsequent Issue #28/#9 board checkpoints; actual current item/status unavailable |
+| Project sync | PENDING_SYNC (2026-12-10T18:45:41Z (2026-12-11 IST)): intended retain In Review; no live read/write/read-back or duplicate; preserve all metadata |
 | Local sync | PENDING_SYNC: connector-only, local worktree unavailable |
 
 ## Required context
@@ -29,3 +29,7 @@
 ## Validation and handoff
 
 PR #22 exact reviewed tree and merged main were verified; merged-main 291 mobile tests + 519 fixtures, both bundles, attribution audit and Expo Go card passed. See the archive for exact run links and historical evidence. No independent new native execution. Collect the remaining applicable evidence or an explicit owner disposition; re-read canonical Project #3 item when access is available, preserve other fields, then request separate issue-closure authorization if acceptance is complete. Do not mark Done or close this task on merge alone.
+
+## Project #3 sync checkpoint
+
+2026-12-10T18:45:41Z (2026-12-11 IST): [Issue #21](https://github.com/im-tnyx/TK-Money/issues/21) remains OPEN; PR #22 delivery and owner-reported acceptance retained. Recorded board read-back in Issue #21 on 2026-12-07 and subsequent Issue #28/#9 reconciliation verified In Review. This historical evidence supersedes earlier denied/unknown transitions for that checkpoint, but not the need for a fresh read. PENDING_SYNC for fresh Project read/write: GitHub connection exposes no Project item operations; connected browser tab inventory has no Project board open. No live membership/Status read, attempted field mutation or read-back; no inferred permissions or duplicate items. Intended Status In Review; actual current fields unknown. No closure, reassignment or new implementation. Collect detailed device/recovery evidence and owner-side board read-back before any separately authorized completion. See [coordination checkpoint](../current.md#project-3-reconciliation-checkpoint).

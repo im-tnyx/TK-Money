@@ -10,7 +10,7 @@
 | Delivered SHA | PR #29 `02557f7405c7634c2f8c5c3b72a9f4479374ca89`; PR #32 `b9a1f93084ae2d4ccf72f4b10e6c78650a2e35a3` |
 | PR / tracker | [PR #29 (merged)](https://github.com/im-tnyx/TK-Money/pull/29), [PR #32 (merged)](https://github.com/im-tnyx/TK-Money/pull/32), [Issue #28 (open)](https://github.com/im-tnyx/TK-Money/issues/28), broader [Issue #10](https://github.com/im-tnyx/TK-Money/issues/10) untouched |
 | Project status / metadata | Last recorded authenticated readback after PR #32 merge in Issue #28: In Review; current item/status unavailable |
-| Project sync | PENDING_SYNC (2026-12-10): direct fresh board access unavailable; intended preserve In Review and all other fields while acceptance remains pending; no field mutation or duplicate |
+| Project sync | PENDING_SYNC (2026-12-10T18:45:41Z (2026-12-11 IST)): intended retain In Review and all other fields; last recorded verified board read-back after PR #32 merge, current item unavailable; no field mutation or duplicate |
 | Local sync | PENDING_SYNC: connector-only, local worktree unavailable |
 
 ## Required context
@@ -34,3 +34,7 @@ The [navigation visual regression archive](../archive/2026/2026-12-07-navigation
 ## Validation and handoff
 
 [Final review](https://github.com/im-tnyx/TK-Money/pull/29#issuecomment-7484316890) and [device acceptance](https://github.com/im-tnyx/TK-Money/pull/29#issuecomment-7484122659) are owner-supplied evidence, not formal approval or an independent native matrix. Exact-head and merged-main checks passed (487 mobile tests + 519 fixtures, both bundles, main attribution audit and Expo Go card). See archive for exact evidence. Collect remaining applicable results or explicit owner disposition, then reconcile canonical Project #3 item and request separate issue-closure authorization when warranted. Keep Issue #28 open with VR02/VR06 and the original VR01-VR11 acceptance. Main persistent Android QA smoke results do not substitute for this exact feature matrix. No Done, closure, production release or PR #26/#31 mutation inferred.
+
+## Project #3 sync checkpoint
+
+2026-12-10T18:45:41Z (2026-12-11 IST): [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28) remains OPEN; PR #29/#32 delivered. Recorded authenticated read-back after PR #32 merge on 2026-12-07 verified In Review (also retained in Issue #9). PENDING_SYNC for fresh Project read/write: GitHub connection exposes no Project item operations; connected browser tab inventory has no Project board open. No live membership/Status read, attempted field mutation or read-back; no inferred permissions or duplicate items. Intended Status In Review while VR01-VR11, VR02/VR06 and detailed device acceptance remain open. Preserve existing fields and owner; do not add a duplicate PR #32 card or change broader Issue #10. No Done or Issue closure. See [coordination checkpoint](../current.md#project-3-reconciliation-checkpoint).

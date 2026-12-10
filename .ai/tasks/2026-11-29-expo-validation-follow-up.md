@@ -10,6 +10,7 @@
 | Branch / base SHA | Recorded from main `8af594934c0763e379583828a8dc086f35730c3a` |
 | Last implementation commit | PR #3 source `a3da8fa51d75e0cd8a65495329c7a0541ff5160e`, merged as `8af594934c0763e379583828a8dc086f35730c3a` |
 | PR | [TK-Money #3, merged](https://github.com/im-tnyx/TK-Money/pull/3) |
+| Tracking / Project sync | Canonical Issue #7 and separate PR #26; historical standalone PR #23 retained. PENDING_SYNC for fresh direct Project access; see reconciliation checkpoint below. |
 
 ## Required context
 
@@ -62,3 +63,7 @@ Remaining gates, not new implementation authorization:
 - Project #3 PENDING_SYNC: direct fresh board access unavailable; intended Issue #7 Blocked, preserve existing standalone PR #23 card/status until explicitly reconciled. No duplicate, Done, field change or issue closure. Last historical board evidence is retained in Issue #7 and the archives. Local checkout PENDING_SYNC. Keep this active follow-up until applicable evidence is collected or explicitly dispositioned by the owner.
 
 Archive relocation changes documentation paths only. The preview runbook's archive reference is rebased without changing operational instructions. When PR #26 is separately synchronized with this future main, reconcile its historical diagnostic task link to the new archive path and retain its existing functional/runbook changes. No PR #26 or #31 branch update is part of PR #36's archive slice.
+
+## Project #3 sync checkpoint
+
+2026-12-10T18:45:41Z (2026-12-11 IST): [Issue #7](https://github.com/im-tnyx/TK-Money/issues/7) OPEN; [PR #23](https://github.com/im-tnyx/TK-Money/pull/23) merged, historical standalone card retained; [PR #26](https://github.com/im-tnyx/TK-Money/pull/26) open/blocked. Latest recorded authenticated board evidence in Issue #7, Issue #9 and Issue #28 verified Issue #7 and PR #23 Blocked; retain both intended Blocked while provider/security and runtime acceptance remain open. Current card IDs/fields unavailable. PENDING_SYNC for fresh Project read/write: GitHub connection exposes no Project item operations; connected browser tab inventory has no Project board open. No live membership/Status read, attempted field mutation or read-back; no inferred permissions or duplicate items. Preserve Status and all other fields unless a live re-read and authorized correction justify a change. No new PR #26 card or issue closure. Owner-side read-back and separately authorized runtime evidence remain next; local sync PENDING_SYNC. See [coordination checkpoint](../current.md#project-3-reconciliation-checkpoint).
