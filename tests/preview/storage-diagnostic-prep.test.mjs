@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { prepareStorageDiagnostic } from '../../scripts/native/prepare-storage-diagnostic.mjs';
 
-const sources = ['tests/native/sqlcipher-capability.ts', 'tests/native/sqlcipher-file-fixture.ts', 'tests/native/secure-store-fixture.ts', 'src/data/sqlite/expo-driver.ts', 'src/data/sqlite/database.ts', 'src/data/sqlite/schema.ts', 'scripts/native/storage-diagnostic-entry.tsx.txt'];
+const sources = ['tests/native/sqlcipher-capability.ts', 'tests/native/sqlcipher-file-fixture.ts', 'tests/native/secure-store-fixture.ts', 'tests/native/account-safety-fixture.ts', 'src/data/sqlite/expo-driver.ts', 'src/data/sqlite/database.ts', 'src/data/sqlite/schema.ts', 'scripts/native/storage-diagnostic-entry.tsx.txt'];
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'tk-diagnostic-prep-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -32,6 +32,7 @@ test('isolated project copies exact committed allowlist, never the app config or
   assert.deepEqual(app.updates, { enabled: false });
   assert.deepEqual(app.plugins, [['expo-sqlite', { useSQLCipher: true }], 'expo-secure-store']);
   assert.equal(pkg.dependencies['expo-sqlite'], '58.0.18');
+  assert.equal(pkg.dependencies['expo-secure-store'], '58.0.4');
   assert.equal(pkg.dependencies['expo-file-system'], '58.0.16');
   assert.equal(pkg.main, 'index.tsx');
   for (const path of sources.slice(0, -1)) assert.equal(readFileSync(join(output, path), 'utf8'), 'committed ' + path + '\n');

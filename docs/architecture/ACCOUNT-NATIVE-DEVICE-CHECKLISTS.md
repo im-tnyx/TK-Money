@@ -1,5 +1,9 @@
 # C8d synthetic Account device checklists
 
+## Owner-reported V3 baseline (2026-12-10 IST)
+
+The owner reported successful Cash and Bank V3 physical baseline testing: **PASS (owner report)**. The report did not include device models, OS or Expo Go versions, exact served SHA, UTC test time, or individual case results. The case tables below remain **NOT RUN** as evidence records until those observations are supplied; this summary does not establish each listed case, a full termination/restart, native alias behavior, or V10 acceptance. The safety diagnostic below uses a separate disposable app and never the retained Account file.
+
 Use the same installed Expo Go sandbox and the retained `tk-money-c1i-synthetic-cash-v2.db` file on each device. Record synthetic evidence only. Do not uninstall, clear app data, reset the database, force a fault in the retained file, or treat an Expo Go result as standalone APK/IPA or production security acceptance. A FAIL in retained data, balance, recovery or ownership stops activation. The V10 section is for **after** separate approval and a gated native provider change; it is NOT RUN while V3 remains selected. C8d.2b1 requires a complete Expo Go process restart before first use of the guarded V3 build: Fast Refresh cannot retrospectively register native connections opened by older unguarded code. A later V3-to-V10 handoff requires verified V3 retirement and another full process restart; provider remount is not that boundary. Record physical file identity, aliases and native fault outcomes separately.
 
 Before each run, record the exact source served by the existing managed Expo runner. Check `git status --short --branch`, `git rev-parse HEAD`, and the runner's reported source SHA; stop if they differ or the worktree is dirty. Follow [Expo Preview](../EXPO-PREVIEW.md) for the managed runner. Do not start a second Metro server. Enter observed results and change each status from NOT RUN only after executing that case.

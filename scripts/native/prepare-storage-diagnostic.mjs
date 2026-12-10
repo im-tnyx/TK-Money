@@ -9,6 +9,7 @@ const sources = [
   'tests/native/sqlcipher-capability.ts',
   'tests/native/sqlcipher-file-fixture.ts',
   'tests/native/secure-store-fixture.ts',
+  'tests/native/account-safety-fixture.ts',
   'src/data/sqlite/expo-driver.ts',
   'src/data/sqlite/database.ts',
   'src/data/sqlite/schema.ts',
@@ -41,7 +42,7 @@ export function prepareStorageDiagnostic(repository, expectedSha, tempRoot = tmp
   const dependencies = Object.fromEntries(packageNames.map(name => [name, lockedVersion(lock, name)]));
   if (!dependencies.expo.startsWith('58.')) throw new Error('SDK 58 diagnostic required');
   // SDK 58 candidates, only in the generated project. Verify with expo install --check before native build.
-  dependencies['expo-secure-store'] = '58.0.3';
+  dependencies['expo-secure-store'] = '58.0.4';
   dependencies['expo-application'] = '58.1.2';
   const devDependencies = Object.fromEntries(devNames.map(name => [name, lockedVersion(lock, name)]));
   const id = 'com.tanik.tkstoragediagnostic.s' + expectedSha.slice(0, 12);

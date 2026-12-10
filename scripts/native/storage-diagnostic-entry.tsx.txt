@@ -8,6 +8,7 @@ import { SOURCE_SHA, DIAGNOSTIC_ID } from './build-source';
 import { runNativeSqlCipherCapabilityProbe } from './tests/native/sqlcipher-capability';
 import { runNativeSqlCipherFileFixture, SQLCIPHER_FIXTURE_NAME, type CipherScratch } from './tests/native/sqlcipher-file-fixture';
 import { createNativeSecureStoreFixture, SECURE_STORE_FIXTURE_SERVICE } from './tests/native/secure-store-fixture';
+import { runNativeAccountSafetyFixture } from './tests/native/account-safety-fixture';
 
 const allowed = __DEV__ && (Platform.OS === 'android' || Platform.OS === 'ios') && Application.applicationId === DIAGNOSTIC_ID;
 let secureOwner: ReturnType<typeof createNativeSecureStoreFixture> | null = null;
@@ -49,6 +50,17 @@ async function reserveFresh(): Promise<CipherScratch> {
   };
 }
 
+async function reserveFreshAccount(): Promise<string> {
+  const dir = new Directory(Paths.document, 'tk-money-account-safety-fixture-v1');
+  const uri = dir.uri;
+  if (!uri.startsWith('file:///') || /[%?#\\\u0000-\u001f\u007f]/u.test(uri)) throw new Error('Unsupported diagnostic path');
+  const directory = uri.slice('file://'.length).replace(/\/$/, '');
+  if (directory.includes('//') || directory.includes('/../') || directory.includes('/./')) throw new Error('Unsupported diagnostic path');
+  dir.create({ intermediates: false, overwrite: false, idempotent: false });
+  if (dir.list().length !== 0) throw new Error('Scratch directory not empty');
+  return directory;
+}
+
 type Result = { status: string; stage?: string; version?: string };
 function App() {
   const active = useRef(false);
@@ -71,6 +83,7 @@ function App() {
     <Text>{allowed ? 'Dedicated native development app. Synthetic data only.' : 'Blocked: incorrect native app identity or runtime.'}</Text>
     <Button title="Check SQLCipher capability" disabled={!allowed || busy} onPress={() => { void run('Capability', runNativeSqlCipherCapabilityProbe); }} />
     <Button title="Run encrypted file fixture (fresh scratch only)" disabled={!allowed || busy} onPress={() => { void run('Encrypted file', () => runNativeSqlCipherFileFixture(reserveFresh)); }} />
+    <Button title="Run Account SQLite safety fixture (fresh scratch only)" disabled={!allowed || busy} onPress={() => { void run('Account safety', () => runNativeAccountSafetyFixture(reserveFreshAccount)); }} />
     <Button title="Inspect SecureStore marker" disabled={!allowed || busy} onPress={() => { void run('SecureStore', async () => (await secure())({ type: 'inspect' })); }} />
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Switch disabled={!allowed || busy} value={confirmed} onValueChange={setConfirmed} /><Text style={{ flex: 1 }}>I independently verified this is a fresh disposable install.</Text></View>
     <Button title="Initialize synthetic SecureStore marker" disabled={!allowed || busy || !confirmed} onPress={() => {
