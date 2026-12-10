@@ -8,15 +8,15 @@ This is the compact live resume index for TK-Money Account work on Draft PR #31,
 | --- | --- |
 | Repository / branch | im-tnyx/TK-Money / `feat/finance-domain-foundation` |
 | PR / tracking | [Draft #31](https://github.com/im-tnyx/TK-Money/pull/31) / [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9) (open) |
-| Coordinator / implementation owner | Repository owner / ChatGPT for evidence integration and remaining native-fault review planning; Codex completed APK-only emulator post-commit procedure; physical operator: owner |
+| Coordinator / implementation owner | Repository owner / ChatGPT for source review and documentation; Codex completed prior APK-only post-commit test; no new runtime implementation authorized yet |
 | Last tested implementation SHA | `d07d4eacf6f50acabaa1614a5c95cd8d6767d3a4` (1960/1960 CI, universal APK, x86_64 post-COMMIT/pre-application-acknowledgment process interruption and app-asserted recovery PASS; physical matching-prefix assertions owner-reported PASS; physical metadata/termination proof pending) |
 | Last observed main | `6c855788e280bc59ebf131509cd1788fc3393d8c` |
-| Current active slice | C8d.3c post-COMMIT/pre-application-acknowledgment interruption, [active brief](tasks/2026-12-11-account-postcommit-interruption.md) |
+| Current active slice | C8d.3c actual native close failure feasibility review, [active brief](tasks/2026-12-11-account-native-close-failure-review.md) |
 | Current product state | V3 Cash/Bank synthetic selection; V10 unselected; production storage blocked |
-| Last completed evidence | C8d.3c post-commit emulator full-scroll 10 buttons + switch verified, readiness, operator-reported PID 5293 to 18379, complete recovery assertion PASS; prior single-viewport blocker resolved without rebuild. Physical owner-reported PASS remains separate. [Receipt](tasks/2026-12-11-account-postcommit-interruption.md#c8d3c-postcommit-emulator-continuation-acceptance-2026-12-11-ist). |
-| Next safe action | Preserve both post-commit sandboxes; no fresh rerun. Review feasibility and evidence boundaries for actual native close failure and native response loss using pinned native implementation and current product recovery contracts; propose bounded next action for owner approval, no fault injection or dependency change yet. Complete available physical metadata without rerun; iPhone and retained V3 gates remain pending. |
+| Last completed evidence | Post-commit emulator PASS at d07d4ea with owner physical report; pinned Expo SQLite 58.0.18 Android/iOS close review identifies a deterministic native SQLITE_BUSY route using a held prepared statement and hidden diagnostic-only finalizeUnusedStatementsBeforeClosing=false. Source review only; device close failure NOT RUN. [Review](tasks/2026-12-11-account-native-close-failure-review.md). |
+| Next safe action | Owner reviews and separately approves the proposed isolated actual SQLITE_BUSY close diagnostic (including scoped old-fixture no-double-close cleanup correction if desired). Stock pinned SDK path first; no native patch, retained file or production option changes. Actual response-loss review separate; preserve all existing sandboxes and physical evidence gaps. No activation. |
 | Project #3 | PENDING_SYNC: intended Blocked for native activation, direct item access unavailable; no metadata mutation. Observed 2026-12-10T18:11:35.043Z |
-| Approval | Owner said next immediately after the post-commit proposal and approval gate (2026-12-11); interpreted as approval for this isolated diagnostic slice only. No production, provider activation, merge, protection change, or retained-file fault. |
+| Approval | Owner requested Actual Native Close Failure Review on 2026-12-11: source feasibility review and documentation only. Prior post-commit approval remains historical; new diagnostic implementation/cleanup changes require separate approval. No provider activation, merge, protection or retained-file change. |
 
 ## Mandatory resume and handoff protocol
 
@@ -36,7 +36,7 @@ Status terms: DONE (only the named scope), IN PROGRESS, READY (authorized implem
 | C8d.2b2 | Canonical native ownership, V3 retirement contract, inactive V10 | DONE implementation; process and device gates remain | Keep existing provider selection |
 | C8d.3a | Corrected isolated Android fixture | DONE for named fixture: 1943 CI tests, build and two owner-device PASS results at `3deea22`; old failure cause unknown | [Reservation brief](tasks/2026-12-10-account-diagnostic-reservation.md) |
 | C8d.3b | Dual-ABI offline diagnostic APK | IN PROGRESS for evidence completeness; implementation, CI/build, x86_64 emulator and physical Android fixture/restart (owner report) PASS; physical ABI/hash/metadata and captures pending | [Physical receipt](tasks/2026-12-10-account-diagnostic-dual-abi.md#c8d3b-physical-android-owner-checkpoint-2026-12-11-ist); no fresh rerun; preserve sandboxes |
-| C8d.3c | Native fault/process interruption harness | IN PROGRESS for remaining fault gates; pre-commit and post-commit x86_64 emulator interruption/recovery PASS, both physical owner-reported PASS, physical evidence incomplete; actual native close/response loss unresolved | [Post-commit acceptance](tasks/2026-12-11-account-postcommit-interruption.md#c8d3c-postcommit-emulator-continuation-acceptance-2026-12-11-ist); next native fault feasibility review, no activation |
+| C8d.3c | Native fault/process interruption harness | IN PROGRESS; pre/post-commit emulator PASS, physical owner-reported PASS; actual native close failure source feasibility reviewed, runtime NOT RUN; older diagnostic close retry finding open; actual response loss and physical evidence gaps open | [Close review](tasks/2026-12-11-account-native-close-failure-review.md); separate owner approval before fixture implementation |
 | C8d.3d | iPhone disposable native diagnostic | PENDING; exact reviewed source, signed physical device build and observed results | Mac/signing availability and owner operator |
 | C8d.3e | Retained V3 baseline | PENDING; exact served SHA and Android/iPhone 11 cases each, model/OS/Expo Go/time, no reset | [Device checklist](../docs/architecture/ACCOUNT-NATIVE-DEVICE-CHECKLISTS.md), owner/operator |
 | C8d.4 | Pre-activation gate review | BLOCKED; native faults, baseline, identity/collision, dependency and Integrity Guard disposition, independent review | Separate review and explicit owner approval before provider change |
@@ -47,6 +47,8 @@ Status terms: DONE (only the named scope), IN PROGRESS, READY (authorized implem
 | Delivery | Dependency-based PR split and squash merges | PENDING proposal; audit ownership/order and shared migrations before deciding branch count | Separate owner authorization; no branch split/merge now |
 
 ## Key evidence / blockers
+
+- Actual close feasibility: lock pins expo-sqlite 58.0.18; both native platforms call exsqlite3_close and support disabling automatic statement finalization. Held statement can produce genuine SQLITE_BUSY, distinct from injected rejection. Product ownership guard retains terminal lease and rejects retry/reopen, host tests already cover injected failure. Earlier safety/pre-commit diagnostic cleanup may retry an explicitly failed close; post-commit inspection removes handle before close. [Review and bounded next proposal](tasks/2026-12-11-account-native-close-failure-review.md). Runtime evidence NOT RUN; no approval to implement yet.
 
 - Post-commit exact-source [CI](https://github.com/im-tnyx/TK-Money/actions/runs/48634525687) 1960/1960 PASS, [universal build](https://github.com/im-tnyx/TK-Money/actions/runs/48635102456) PASS; full-scroll blocker resolved, all 11 controls disabled at readiness, reported external termination and fresh PID, complete app-asserted recovery PASS. Physical assertion PASS owner-reported only. [Receipt](tasks/2026-12-11-account-postcommit-interruption.md#c8d3c-postcommit-emulator-continuation-acceptance-2026-12-11-ist). No independent database query, production retry or actual native response-loss acceptance.
 
@@ -59,6 +61,8 @@ Status terms: DONE (only the named scope), IN PROGRESS, READY (authorized implem
 - Production remains blocked. Earlier safety fixture does not prove actual response loss, failed close or mid-transaction process death. C8d.3c demonstrates the named pre-commit interruption on x86_64 emulator with PID evidence; physical Android readiness/recovery are owner-reported PASS, not independently verified physical process termination. iOS and production acceptance are not established. The separate post-COMMIT/pre-application-acknowledgment emulator procedure now passes; actual native response/close faults remain open, as does physical evidence completeness. Device-specific V3 rows stay NOT RUN until individually evidenced. No claim of confirmed original Android failure root cause.
 
 ## Required context for current task
+
+For actual native close failure read [active review](tasks/2026-12-11-account-native-close-failure-review.md), exact pinned Expo native source links, product ownership guard and existing tests. Do not confuse review feasibility with actual Android/iOS failure acceptance.
 
 For the post-commit slice read [active brief](tasks/2026-12-11-account-postcommit-interruption.md), new fixed scratch module and focused tests. Prior pre-commit evidence remains distinct; post-COMMIT/pre-application-acknowledgment does not prove native COMMIT response loss.
 
