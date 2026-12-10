@@ -21,7 +21,7 @@ export type LoanDetailModel = Readonly<{
   principalReduction: string; principalProgress: number;
   schedule: readonly Readonly<{ installment: number; date: string; monthLabel: string; payment: string;
     principal: string; interest: string; remainingPrincipal: string; throughConfirmation: boolean }>[];
-  nextScheduled: Readonly<{ date: string; payment: string }> | null;
+  nextScheduled: Readonly<{ date: string; payment: string; paymentDiffersFromEmi: boolean }> | null;
   fees: string | null; otherCharges: string | null;
 }>;
 
@@ -121,7 +121,8 @@ export function buildAccountDetail(expectedId: string, input: AccountHistory, fo
         date: row.dueDate, monthLabel: monthLabel.format(new Date(row.dueDate + 'T00:00:00Z')),
         payment: format(row.scheduledPayment), principal: format(row.scheduledPrincipal), interest: format(row.scheduledInterest),
         remainingPrincipal: format(row.closingPrincipal), throughConfirmation: row.dueDate <= statement.asOf }))),
-      nextScheduled: next ? Object.freeze({ date: next.dueDate, payment: format(next.scheduledPayment) }) : null,
+      nextScheduled: next ? Object.freeze({ date: next.dueDate, payment: format(next.scheduledPayment),
+        paymentDiffersFromEmi: next.scheduledPayment.minorUnits !== statement.emiAmount.minorUnits }) : null,
       fees: fees === null ? null : format(fees), otherCharges: otherCharges === null ? null : format(otherCharges) });
   }
   let investment: InvestmentDetailModel | undefined;

@@ -140,3 +140,23 @@ test('integrated Add uses the existing two-phase close and guards saved exit and
   assert.match(editor, /void b.lease.retryRefresh\(\)/);
   assert.match(add, /id => !closing.current && navigation.isFocused\(\) && saveEditor.isSavedEditor\(id\)/);
 });
+
+test('Loan summary uses compact financial typography, one divider, aligned metrics and a shared inline details action', () => {
+  const section = read(feature + 'loan-detail-section.tsx');
+  const model = read(feature + 'account-detail-model.ts');
+  const summary = section.slice(section.indexOf('    {loan ? <>'), section.indexOf('      <Text style={caption}>Confirmed through'));
+  assert.equal((summary.match(/<Rule \/>/g) ?? []).length, 1);
+  assert.match(summary, /<Metric label="Outstanding" value=\{loan.outstandingPrincipal\} large \/>/);
+  assert.match(summary, /<Metric label="Loan Amount" value=\{loan.originalPrincipal\} align="end" \/>/);
+  assert.match(summary, /<Metric label="Interest" value=\{loan.annualRate\} align="center" \/>/);
+  assert.match(summary, /<Metric label="Remaining EMIs" value=\{loan.remainingInstallments \+ ' \/ ' \+ loan.totalInstallments\} align="end" \/>/);
+  assert.match(section, /large \? typographyTokens.compactBalance : typographyTokens.financialAmount/);
+  assert.match(section, /summaryContent: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.sm \}/);
+  assert.match(section, /metricRow: \{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm \}/);
+  assert.match(section, /metric: \{ flex: 1, minWidth: 0, gap: transactionHistoryTokens.summary.labelGap \}/);
+  assert.match(summary, /loan.nextScheduled \? formatCalendarDate\(loan.nextScheduled.date\) : 'None'/);
+  assert.match(summary, /loan.nextScheduled\?\.paymentDiffersFromEmi && <Text[^>]*>\{loan.nextScheduled.payment\}<\/Text>/);
+  assert.match(summary, /<Button label="Loan Details" variant="ghost" size="xs" iconPosition="end"[\s\S]*?onPress=\{\(\) => open\('details'\)\}/);
+  assert.doesNotMatch(summary, /<SelectionRow label="Loan Details"|Next Scheduled EMI at Confirmation<\/Text>/);
+  assert.match(model, /paymentDiffersFromEmi: next.scheduledPayment.minorUnits !== statement.emiAmount.minorUnits/);
+});

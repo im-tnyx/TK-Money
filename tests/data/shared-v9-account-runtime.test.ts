@@ -285,7 +285,10 @@ test('Confirmed fully repaid Basic Loan has zero balance and no ledger movement 
     await runtime.initialize(); await saveLoan(runtime);
     const view = runtime.getSnapshot(), row = view.rows?.[0]; assert.ok(row);
     assert.equal(row.balance.minorUnits, 0);
-    assert.deepEqual((await runtime.readHistory(row.account.id, view.revision))?.movements, []);
+    const history = await runtime.readHistory(row.account.id, view.revision); assert.ok(history);
+    assert.deepEqual(history.movements, []);
+    const loan = buildAccountDetail(row.account.id, history, money => formatAccountAmount(money, prefs)).loan; assert.ok(loan);
+    assert.equal(loan.nextScheduled, null);
     assert.deepEqual(counts(path), [1, 0, 0, 1, 1, 0, 0]);
     assert.equal(runtime.close(), true);
   } finally { await journal.close(); }
@@ -413,6 +416,7 @@ test('Verified Loan read terms show the attested statement, separate charges and
     assert.equal(loan.scheduledPayments, fmt(6000000));
     assert.equal(loan.fees, fmt(100000)); assert.equal(loan.otherCharges, fmt(50000));
     assert.equal(loan.nextScheduled?.date, '2027-01-09');
+    assert.equal(loan.nextScheduled?.paymentDiffersFromEmi, false);
     assert.equal(loan.totalInstallments, '23');
     assert.equal(loan.remainingInstallments, '11');
     assert.equal(loan.principalReduction, '50.73%');
@@ -448,6 +452,24 @@ test('Verified Loan read terms show the attested statement, separate charges and
     assert.deepEqual(buildAccountDetail(row.account.id, refreshed, money => formatAccountAmount(money, prefs), '2027-12').loan, loan);
     assert.deepEqual(counts(path), before);
     assert.equal(restarted.close(), true);
+  } finally { await journal.close(); }
+}));
+
+test('Compact Loan summary retains the exact differing final scheduled EMI even if display rounding hides the difference', async () => fixture(async path => {
+  const journal = owner(path), runtime = createSharedV9AccountRuntime(journal, () => new Date(2027, 9, 9, 12));
+  try {
+    await runtime.initialize(); await saveLoan(runtime);
+    const view = runtime.getSnapshot(), row = view.rows?.[0]; assert.ok(row);
+    const history = await runtime.readHistory(row.account.id, view.revision); assert.ok(history);
+    const loan = buildAccountDetail(row.account.id, history, money => formatAccountAmount(money, prefs)).loan; assert.ok(loan);
+    assert.equal(loan.remainingInstallments, '1');
+    assert.equal(loan.nextScheduled?.date, '2027-11-09');
+    assert.equal(loan.nextScheduled?.payment, fmt(213479));
+    assert.equal(loan.nextScheduled?.paymentDiffersFromEmi, true);
+    const rounded = buildAccountDetail(row.account.id, history, () => 'Rounded').loan; assert.ok(rounded);
+    assert.equal(rounded.nextScheduled?.payment, rounded.emiAmount);
+    assert.equal(rounded.nextScheduled?.paymentDiffersFromEmi, true);
+    assert.equal(runtime.close(), true);
   } finally { await journal.close(); }
 }));
 

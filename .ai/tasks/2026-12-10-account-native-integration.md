@@ -339,3 +339,7 @@ Owner approved the compact Loan presentation and single-open expandable details 
 ## Loan monthly card follow-up (2026-12-10 IST)
 
 Owner accepted combined monthly EMI/recorded entries Cards. See [Loan task](2026-12-09-loan-domain.md#loan-monthly-emi-and-recorded-movement-cards-2026-12-10-ist). Exact baseline `fbca5cbd539b0e945e4470f9943480a8b6946037`: TypeScript failed for two unsupported calendar weight calls; fix both while replacing Loan-only list composition. 15 focused checks PASS including 10 source assertions and pure grouping execution with annotations removed. No actual payment/fee posting or inferred paid totals. Latest CI and device checks pending; Project #3 PENDING_SYNC, Issue #9 open, C8d prerequisites unchanged.
+
+## Compact Loan summary refinement (2026-12-10 IST)
+
+Owner approved [compact summary layout](2026-12-09-loan-domain.md#loan-summary-compact-card-refinement-2026-12-10-ist) on existing PR #31. Baseline `dce778fdcf59d45e62fdf44bdff1c17147a9c405`: both workflows PASS. Smaller 24sp financial balance, 8dp spacing, one divider, equal EMI columns and shared inline details button; exact next-EMI difference flag is presentation-only. 9 focused checks PASS incl. 13 preview assertions. Monthly and sheet content unchanged. Fresh CI/device checks and Project #3 sync pending, Issue #9 open, C8d gates unchanged.

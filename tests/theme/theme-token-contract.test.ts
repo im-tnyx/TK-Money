@@ -95,6 +95,7 @@ test('existing component and typography metrics retain their exact values', () =
   assert.deepEqual(swipeAction, { circleSize: 36, iconSize: 20, labelGap: 2, labelLineHeight: 14, cardGap: 8 });
   assert.deepEqual(typographyTokens.brandTitle, { fontSize: 32, fontWeight: '700', textAlign: 'center' });
   assert.deepEqual(typographyTokens.displayBalance, { fontSize: 32, fontWeight: '700', fontVariant: ['tabular-nums'] });
+  assert.deepEqual(typographyTokens.compactBalance, { fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] });
   assert.deepEqual(typographyTokens.financialAmount, { fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] });
   assert.deepEqual(typographyTokens.sheetTitle, { fontSize: 18, fontWeight: '600' });
   assert.deepEqual(typographyTokens.sectionHeading, { fontSize: 14, fontWeight: '700' });

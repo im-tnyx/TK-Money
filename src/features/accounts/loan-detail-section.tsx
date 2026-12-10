@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { LayoutAnimation, Pressable, StyleSheet, Text, View } from 'react-native';
+import { I18nManager, LayoutAnimation, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
 import { accountFormTokens, layout, radius, spacing, transactionHistoryTokens, typographyTokens } from '../../shared/theme/tokens';
@@ -10,6 +10,7 @@ import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { MaterialTabIcon } from '../../shared/ui/material-tab-icon';
 import { SelectionRow } from '../../shared/ui/selection-row';
 import type { AccountDetailModel, LoanDetailModel } from './account-detail-model';
+import { formatCalendarDate } from './calendar-date-draft';
 import { buildLoanMonthlyCards, previewLoanMonthlyCards, type LoanMonthCard, type LoanMonthMovement } from './loan-monthly-presentation';
 
 type DetailGroup = 'information' | 'statement' | 'charges';
@@ -24,12 +25,13 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
   </View>;
 }
 
-function Metric({ label, value, large = false, end = false }: { label: string; value: string; large?: boolean; end?: boolean }) {
+function Metric({ label, value, large = false, align = 'start' }: { label: string; value: string; large?: boolean; align?: 'start' | 'center' | 'end' }) {
   const { colors, fontStyle, financialFontStyle } = useAppTheme();
-  return <View style={[styles.metric, end && styles.end]}>
-    <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }, end && styles.right]}>{label}</Text>
-    <Text style={[large ? typographyTokens.displayBalance : typographyTokens.financialAmount,
-      financialFontStyle(large ? '700' : '600'), { color: colors.textPrimary }, end && styles.right]}>{value}</Text>
+  const textAlignment = align === 'center' ? styles.center : align === 'end' ? styles.metricEndText : styles.metricStartText;
+  return <View style={[styles.metric, align === 'center' && styles.metricCenter, align === 'end' && styles.end]}>
+    <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }, textAlignment]}>{label}</Text>
+    <Text style={[large ? typographyTokens.compactBalance : typographyTokens.financialAmount,
+      financialFontStyle(large ? '700' : '600'), { color: colors.textPrimary }, textAlignment]}>{value}</Text>
   </View>;
 }
 
@@ -133,9 +135,9 @@ export function LoanDetailSection({ model, reduceMotion, message, notice, onRetr
     {loan ? <>
       <Card border="outline">
         <View style={styles.summaryContent}>
-          <View style={styles.row}>
-            <Metric label="Outstanding Principal" value={loan.outstandingPrincipal} large />
-            <Metric label="Loan Amount" value={loan.originalPrincipal} end />
+          <View style={styles.metricRow}>
+            <Metric label="Outstanding" value={loan.outstandingPrincipal} large />
+            <Metric label="Loan Amount" value={loan.originalPrincipal} align="end" />
           </View>
           <View accessible accessibilityRole="progressbar" accessibilityLabel="Principal reduction at confirmation"
             accessibilityValue={{ min: 0, max: 100, now: loan.principalProgress * 100, text: loan.principalReduction }}
@@ -143,26 +145,26 @@ export function LoanDetailSection({ model, reduceMotion, message, notice, onRetr
             <View style={[styles.fill, { width: `${loan.principalProgress * 100}%` as const, backgroundColor: colors.loanPrincipalProgress }]} />
           </View>
           <View style={styles.row}>
-            <Text style={[caption, styles.label]}>Principal reduction at confirmation</Text>
+            <Text style={[caption, styles.label]}>Principal reduction</Text>
             <Text style={[caption, { color: colors.loanPrincipalProgress }]}>{loan.principalReduction}</Text>
           </View>
           <Rule />
-          <View style={styles.row}>
+          <View style={styles.metricRow}>
             <Metric label="EMI Amount" value={loan.emiAmount} />
-            <Metric label="Interest Rate" value={loan.annualRate} />
-            <Metric label="Remaining EMIs" value={loan.remainingInstallments + ' / ' + loan.totalInstallments} end />
+            <Metric label="Interest" value={loan.annualRate} align="center" />
+            <Metric label="Remaining EMIs" value={loan.remainingInstallments + ' / ' + loan.totalInstallments} align="end" />
           </View>
-          <Rule />
           <View style={styles.row}>
-            <MaterialSymbol name="calendar_month" weight={200} size={accountFormTokens.leading.iconSize} color={colors.textSecondary} />
-            <View style={styles.label}>
-              <Text style={caption}>Next Scheduled EMI at Confirmation</Text>
-              <Text style={heading}>{loan.nextScheduled?.date ?? 'None'}</Text>
+            <View style={styles.nextEmi}>
+              <Text style={caption} accessibilityLabel="Next scheduled EMI at confirmation">Next Scheduled EMI</Text>
+              <Text style={[typographyTokens.secondary, fontStyle('600'), { color: colors.textPrimary }]}>{loan.nextScheduled ? formatCalendarDate(loan.nextScheduled.date) : 'None'}</Text>
+              {loan.nextScheduled?.paymentDiffersFromEmi && <Text style={[typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }]}>{loan.nextScheduled.payment}</Text>}
             </View>
-            {loan.nextScheduled && <Text style={[typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }, styles.value]}>{loan.nextScheduled.payment}</Text>}
+            <Button label="Loan Details" variant="ghost" size="xs" iconPosition="end"
+              icon={({ color, size }) => <MaterialSymbol name={I18nManager.isRTL ? 'chevron_left' : 'chevron_right'} color={color} size={size} />}
+              onPress={() => open('details')} />
           </View>
         </View>
-        <SelectionRow label="Loan Details" density="history" separator onPress={() => open('details')} />
       </Card>
       <Text style={caption}>Confirmed through {loan.confirmedAsOf}. Schedule assumes installments through that date were paid as agreed; it is not payment history or a lender payoff quote.</Text>
 
@@ -226,10 +228,16 @@ export function LoanDetailSection({ model, reduceMotion, message, notice, onRetr
 }
 
 const styles = StyleSheet.create({
-  summaryContent: { paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.md },
+  summaryContent: { paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: accountFormTokens.rowGap },
+  metricRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   metric: { flex: 1, minWidth: 0, gap: transactionHistoryTokens.summary.labelGap },
+  metricCenter: { alignItems: 'center' },
+  center: { textAlign: 'center' },
+  metricStartText: { textAlign: I18nManager.isRTL ? 'right' : 'left' },
+  metricEndText: { textAlign: I18nManager.isRTL ? 'left' : 'right' },
   end: { alignItems: 'flex-end' },
+  nextEmi: { flex: 1, minWidth: 0, gap: transactionHistoryTokens.summary.labelGap },
   label: { flex: 1, minWidth: 0 },
   value: { flexShrink: 1, textAlign: 'right' },
   right: { textAlign: 'right' },
