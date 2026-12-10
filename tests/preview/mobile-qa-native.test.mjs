@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
-import { GRADLE, pinGradleWrapper, patchMainApplication, patchAppGradle, verifyNativeManifest, backupRules, verifyDevelopmentBundle } from '../../scripts/native/prepare-mobile-qa-native.mjs';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync, realpathSync, symlinkSync, copyFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { createMobileQaConfig } from '../../scripts/native/mobile-qa-identity.mjs';
+import { GRADLE, pinGradleWrapper, patchMainApplication, patchAppGradle, verifyNativeManifest, backupRules, verifyDevelopmentBundle, verifyResolvedConfig } from '../../scripts/native/prepare-mobile-qa-native.mjs';
 
 const templateProps="distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-9.4.1-bin.zip\nnetworkTimeout=10000\nvalidateDistributionUrl=true\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n";
 const hostText="package com.tanik\nclass MainApplication { val host = ExpoReactHostFactory.getDefaultReactHost(\n context = applicationContext,\n packageList = packages\n) }\n";
@@ -49,4 +54,66 @@ test('manual prebuild revalidates admission and executes selected app without Ac
   assert.match(helper,/'--dev','true'/);
   assert.match(helper,/unlinkSync\(regular\(templateKey,root\)\)/);
   assert.doesNotMatch(workflow,/assembleDebug|assembleRelease|secrets\./);
+});
+
+const repoRoot=fileURLToPath(new URL('../../',import.meta.url));
+const require=createRequire(import.meta.url);
+
+function configFixture(t) {
+  const root=mkdtempSync(join(realpathSync(tmpdir()),'tanik-qa-config-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const app=JSON.parse(readFileSync(join(repoRoot,'app.json'),'utf8')).expo;
+  const project=JSON.parse(readFileSync(join(repoRoot,'config/expo-project.json'),'utf8'));
+  const qa=createMobileQaConfig(require('../../app.config.js')({config:app}),project);
+  const write=(exp)=>writeFileSync(join(root,'app.json'),JSON.stringify({expo:exp},null,2)+'\n');
+  write(qa);
+  return {root,qa,write};
+}
+
+test('config verification uses the projected and evaluated plugin lists, not the skipped-plugin view', t=>{
+  const {root,qa,write}=configFixture(t);
+  function resolver(change=(exp,opts)=>exp) {
+    return name=>{
+      assert.equal(name,'@expo/config');
+      return {getConfig:(path,opts)=>{
+        assert.equal(path,root);
+        assert.equal(opts.isPublicConfig,true);
+        const exp=structuredClone(qa);
+        exp.sdkVersion='58.0.0';
+        if(opts.skipPlugins)delete exp.plugins;
+        else exp.extra.router={asyncRoutes:{web:true}};
+        return {exp:change(exp,opts)};
+      }};
+    };
+  }
+  assert.doesNotThrow(()=>verifyResolvedConfig(root,resolver(),qa));
+  const changed=structuredClone(qa);
+  changed.plugins.push('unreviewed-plugin');
+  write(changed);
+  let called=false;
+  assert.throws(()=>verifyResolvedConfig(root,()=>{called=true;throw Error('unexpected plugin execution');},qa),/Projected QA plugin list changed/);
+  assert.equal(called,false);
+  write(qa);
+  for(const change of [
+    (exp,opts)=>{if(!opts.skipPlugins)exp.plugins.reverse();return exp;},
+    (exp,opts)=>{if(!opts.skipPlugins)exp.plugins[1][1].backgroundColor='#000000';return exp;},
+    (exp,opts)=>{if(!opts.skipPlugins)delete exp.plugins;return exp;},
+    (exp,opts)=>{if(!opts.skipPlugins)exp.extra.router.asyncRoutes.android=true;return exp;},
+    (exp,opts)=>{if(!opts.skipPlugins)exp.extra.eas={projectId:'unreviewed'};return exp;},
+    (exp,opts)=>{if(!opts.skipPlugins)exp.updates.enabled=true;return exp;},
+    (exp,opts)=>{if(opts.skipPlugins)exp.android.allowBackup=true;return exp;},
+    (exp,opts)=>{if(opts.skipPlugins)exp.plugins=qa.plugins;return exp;}
+  ])assert.throws(()=>verifyResolvedConfig(root,resolver(change),qa));
+});
+
+test('actual locked Expo resolver verifies the isolated QA config before native generation', {skip:process.platform==='win32'}, t=>{
+  const {root,qa}=configFixture(t);
+  copyFileSync(join(repoRoot,'package.json'),join(root,'package.json'));
+  symlinkSync(realpathSync(join(repoRoot,'node_modules')),join(root,'node_modules'),'dir');
+  const req=createRequire(join(root,'package.json'));
+  const lock=JSON.parse(readFileSync(join(repoRoot,'package-lock.json'),'utf8'));
+  assert.equal(req('@expo/config/package.json').version,lock.packages['node_modules/@expo/config'].version);
+  const {exp}=req('@expo/config').getConfig(root,{skipPlugins:true,isPublicConfig:true});
+  assert.equal(Object.hasOwn(exp,'plugins'),false);
+  assert.doesNotThrow(()=>verifyResolvedConfig(root,req,qa));
 });

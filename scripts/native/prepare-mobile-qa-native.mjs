@@ -4,6 +4,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, unlinkSyn
 import { createRequire } from 'node:module';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { QA_IDENTITY, QA_NATIVE_HOST_PATH, createMobileQaConfig, validateMobileQaConfig, requireProductionProject, isQaProviderAuthority } from './mobile-qa-identity.mjs';
 
 export const GRADLE = Object.freeze({
@@ -124,19 +125,28 @@ function requireReviewedConfig(app, project, original, trusted) {
     Object.keys(app).some(key=>!['name','slug','version','platforms','userInterfaceStyle','plugins','icon','splash','description','orientation'].includes(key)))throw Error('Source Expo config drift requires QA review.');
 }
 
-function verifyResolvedConfig(root, req, expected) {
-  const { exp }=req('@expo/config').getConfig(root,{skipPlugins:true,isPublicConfig:true});
+export function verifyResolvedConfig(root, req, expected) {
+  // Expo SDK 58 @expo/config deliberately deletes plugins when skipPlugins
+  // is true. Validate the actual on-disk projection before plugin execution,
+  // and compare the resolved list only when plugins have been evaluated.
+  const projected=json(regular(join(root,'app.json'),root)).expo;
+  validateMobileQaConfig(projected);
+  if(!Array.isArray(expected?.plugins)||!isDeepStrictEqual(projected.plugins,expected.plugins))throw Error('Projected QA plugin list changed.');
+  const {getConfig}=req('@expo/config');
+  const {exp}=getConfig(root,{skipPlugins:true,isPublicConfig:true});
   if(exp.sdkVersion!=='58.0.0')throw Error('Unexpected resolved Expo SDK.');
+  if(Object.hasOwn(exp,'plugins'))throw Error('Unexpected plugin list in skipped-plugin resolution.');
   delete exp.sdkVersion;
   validateMobileQaConfig(exp);
-  if(JSON.stringify(exp.plugins)!==JSON.stringify(expected.plugins))throw Error('Resolved QA plugin list changed.');
-  const {exp:withPlugins}=req('@expo/config').getConfig(root,{isPublicConfig:true});
+  const {exp:withPlugins}=getConfig(root,{isPublicConfig:true});
   const copy=JSON.parse(JSON.stringify(withPlugins));
   if(copy.sdkVersion!=='58.0.0')throw Error('Unexpected post-plugin SDK.');
+  if(!isDeepStrictEqual(copy.plugins,expected.plugins))throw Error('Resolved QA plugin list changed.');
   delete copy.sdkVersion;
-  if(JSON.stringify(copy.extra?.router)!==JSON.stringify({asyncRoutes:{web:true}}))throw Error('Unreviewed Expo Router metadata.');
+  if(!isDeepStrictEqual(copy.extra?.router,{asyncRoutes:{web:true}}))throw Error('Unreviewed Expo Router metadata.');
   delete copy.extra.router;
   validateMobileQaConfig(copy);
+  console.log('QA Expo config and reviewed plugin projection verified.');
 }
 
 export async function prepareNative({workspace,sourceSha,manifestDigest,lockDigest,runnerTemp,orchestration}) {
