@@ -10,8 +10,9 @@ type Adapter = ReturnType<typeof createIntegratedAccountScreenAdapter>;
  * detached session is retired. Never adopt a different owner's runtime. */
 export function bindIntegratedAddAccount(adapter: Adapter, entry: IntegratedAccountEntry) {
   if (entry.target.kind !== 'add' || !adapter.isEntryCurrent(entry, () => true)) return null;
-  const runtime = adapter.getRuntime(entry.snapshot);
-  if (!runtime) return null;
+  const admittedRuntime = adapter.getRuntime(entry.snapshot);
+  if (!admittedRuntime) return null;
+  const runtime = admittedRuntime;
   let expected = entry.snapshot;
   let held: V10EditorLease | null = null;
   let retired = false;
