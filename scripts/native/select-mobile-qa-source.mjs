@@ -94,6 +94,54 @@ export function selectMobileQaSource(env, api) {
   return { source, platform, mode, signing, head, base, prNumber: number };
 }
 
+// Separate, unprivileged PR-validation lane. No trusted-main authority.
+export function selectMobileQaCandidateSource(env, api) {
+  const number = env.QA_CANDIDATE_PR_NUMBER;
+  const ref = env.QA_CANDIDATE_REF;
+  if (env.GITHUB_REPOSITORY !== REPO || env.GITHUB_REPOSITORY_ID !== String(REPO_ID) ||
+      env.GITHUB_REPOSITORY_OWNER_ID !== String(OWNER_ID) || env.GITHUB_EVENT_NAME !== 'pull_request' ||
+      env.GITHUB_ACTOR !== OWNER || env.GITHUB_ACTOR_ID !== String(OWNER_ID) ||
+      env.GITHUB_TRIGGERING_ACTOR !== OWNER || env.GITHUB_RUN_ATTEMPT !== '1' ||
+      typeof number !== 'string' || !/^[1-9][0-9]*$/.test(number) || !Number.isSafeInteger(Number(number)) ||
+      env.GITHUB_REF !== 'refs/pull/' + number + '/merge' || env.GITHUB_BASE_REF !== 'main' ||
+      typeof ref !== 'string' || !/^qa\/android-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(ref) || env.GITHUB_HEAD_REF !== ref) {
+    throw Error('Fresh same-repository owner Android candidate PR event required.');
+  }
+  const head = requireSha(env.QA_CANDIDATE_HEAD);
+  const base = requireSha(env.QA_CANDIDATE_BASE);
+  const merge = requireSha(env.GITHUB_SHA);
+  if (head === base || merge === head || merge === base) throw Error('Invalid candidate merge context.');
+  const workflow = REPO + '/.github/workflows/mobile-qa-candidate.yml@';
+  if (![workflow + env.GITHUB_REF, workflow + 'refs/heads/' + ref].includes(env.GITHUB_WORKFLOW_REF) ||
+      ![merge, head].includes(env.GITHUB_WORKFLOW_SHA)) throw Error('Unexpected candidate workflow identity.');
+  requireMain(api, base);
+  const route = 'pulls/' + number;
+  const currentPr = () => {
+    const pr = api(route);
+    const draft = requirePr(pr, number, head, base);
+    if (pr.head.ref !== ref) throw Error('Candidate branch changed.');
+    return draft;
+  };
+  const draft = currentPr();
+  const comparison = api('compare/' + base + '...' + head + '?per_page=1');
+  if (comparison?.base_commit?.sha !== base || comparison?.merge_base_commit?.sha !== base ||
+      comparison.status !== 'ahead' || comparison.behind_by !== 0 ||
+      !Number.isSafeInteger(comparison.ahead_by) || comparison.ahead_by < 1) {
+    throw Error('Candidate must include current main; reconcile this PR.');
+  }
+  const mergeCommit = api('git/commits/' + merge);
+  const headCommit = api('git/commits/' + head);
+  if (mergeCommit?.sha !== merge || headCommit?.sha !== head ||
+      mergeCommit.parents?.length !== 2 || mergeCommit.parents[0]?.sha !== base ||
+      mergeCommit.parents[1]?.sha !== head ||
+      requireSha(mergeCommit.tree?.sha) !== requireSha(headCommit.tree?.sha)) {
+    throw Error('Candidate workflow merge tree differs from exact PR HEAD.');
+  }
+  if (currentPr() !== draft) throw Error('Candidate PR state changed; start a fresh PR run.');
+  requireMain(api, base);
+  return { source:'candidate', platform:'android', mode:'build', signing:'ephemeral', head, base, prNumber:number };
+}
+
 export function githubApi(path) {
   try {
     return JSON.parse(execFileSync('gh', ['api', '--hostname', 'github.com', '--method', 'GET',
@@ -108,12 +156,14 @@ export function githubApi(path) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const selected = selectMobileQaSource(process.env, githubApi);
+    const args = process.argv.slice(2);
+    if (args.length > 1 || (args.length === 1 && args[0] !== '--candidate')) throw Error('Unsupported source selection arguments.');
+    const selected = (args[0] === '--candidate' ? selectMobileQaCandidateSource : selectMobileQaSource)(process.env, githubApi);
     if (!process.env.GITHUB_OUTPUT || !process.env.GITHUB_STEP_SUMMARY) throw Error('GitHub Actions output paths required.');
     appendFileSync(process.env.GITHUB_OUTPUT,
       `source=${selected.source}\nplatform=${selected.platform}\nmode=${selected.mode}\nsigning=${selected.signing}\nhead=${selected.head}\nbase=${selected.base}\npr_number=${selected.prNumber}\n`);
     appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-      `## TANIK MOBILE BUILD source admission\n\nPlatform: ${selected.platform}\n\nMode: ${selected.mode}\n\nSigning: ${selected.signing}\n\nSource: ${selected.source}${selected.prNumber ? ' #' + selected.prNumber : ''}\n\nCommit: \`${selected.head}\`\n\nMain: \`${selected.base}\`\n\nAdmission only. No APK built or uploaded.\n`);
+      `## ${selected.source === 'candidate' ? 'TANIK ANDROID CANDIDATE VALIDATION' : 'TANIK MOBILE BUILD'} source admission\n\nPlatform: ${selected.platform}\n\nMode: ${selected.mode}\n\nSigning: ${selected.signing}\n\nSource: ${selected.source}${selected.prNumber ? ' #' + selected.prNumber : ''}\n\nCommit: \`${selected.head}\`\n\nMain: \`${selected.base}\`\n\nAdmission only. No APK built or uploaded.\n`);
     console.log('Exact Tanik QA source admitted; no selected source executed.');
   } catch (error) {
     console.error('Mobile QA admission stopped: ' + error.message);

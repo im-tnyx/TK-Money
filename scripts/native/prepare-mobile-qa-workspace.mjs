@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, closeSync, existsSync, lstatSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { selectMobileQaSource, githubApi } from './select-mobile-qa-source.mjs';
+import { selectMobileQaSource, selectMobileQaCandidateSource, githubApi } from './select-mobile-qa-source.mjs';
 
 export const TOOLCHAIN = Object.freeze({
   "node": "24.22.3",
@@ -95,10 +95,10 @@ function verifyFiles(workspace, paths) {
   }
 }
 
-export function prepareWorkspace(env, api = githubApi) {
+export function prepareWorkspace(env, api = githubApi, selectSource = selectMobileQaSource) {
   const admitted = { source: env.ADMITTED_SOURCE, platform: env.ADMITTED_PLATFORM, mode: env.ADMITTED_MODE, signing: env.ADMITTED_SIGNING,
     head: env.ADMITTED_HEAD, base: env.ADMITTED_BASE, prNumber: env.ADMITTED_PR_NUMBER };
-  const current = () => requireSelection(selectMobileQaSource(env, api), admitted);
+  const current = () => requireSelection(selectSource(env, api), admitted);
   const selected = current();
   const temp = realpathSync(env.RUNNER_TEMP);
   const orchestration = realpathSync(env.GITHUB_WORKSPACE);
@@ -123,7 +123,9 @@ export function prepareWorkspace(env, api = githubApi) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const result = prepareWorkspace(process.env);
+    const args = process.argv.slice(2);
+    if (args.length > 1 || (args.length === 1 && args[0] !== '--candidate')) throw Error('Unsupported workspace arguments.');
+    const result = prepareWorkspace(process.env, githubApi, args[0] === '--candidate' ? selectMobileQaCandidateSource : selectMobileQaSource);
     if (!process.env.GITHUB_OUTPUT || !process.env.GITHUB_STEP_SUMMARY) throw Error('Actions output paths required.');
     appendFileSync(process.env.GITHUB_OUTPUT,
       `workspace=${result.workspace}\nhead=${result.head}\nmanifest_digest=${result.manifestDigest}\nlock_digest=${result.lockDigest}\n`);

@@ -38,6 +38,7 @@ function fixture(t) {
     for (const tool of ['apksigner', 'aapt', 'aapt2', 'zipalign']) executable(join(sdk, 'build-tools', version, tool));
   }
   file(join(sdk, 'ndk/27.1.12297006/source.properties'), 'Pkg.Revision = 27.1.12297006\n');
+  file(join(sdk, 'cmake/3.22.1/source.properties'), 'Pkg.Revision = 3.22.1\n');
   executable(join(sdk, 'cmake/3.22.1/bin/cmake'), "printf 'cmake version 3.22.1\\n\\nCMake fixture\\n'");
   const env = { PATH: bin + ':/usr/bin:/bin', HOME: root, JAVA_HOME_17_X64: jdk, ANDROID_HOME: sdk,
     GITHUB_ENV: join(root, 'github-env'), GITHUB_PATH: join(root, 'github-path'), GITHUB_STEP_SUMMARY: join(root, 'summary'),
@@ -100,4 +101,28 @@ test('failed version command cannot pass by printing an expected version', linux
   f.executable(join(f.bin, 'node'), "printf 'v24.22.3\\n'; exit 7");
   f.failed(f.run(), 'Read Node version', 7);
   assert.equal(existsSync(f.env.MOCK_INSTALL_LOG), false);
+});
+
+test('actual Android SDK CMake Git build suffix is accepted and recorded', linux, t => {
+  const f = fixture(t);
+  f.executable(join(f.sdk, 'cmake/3.22.1/bin/cmake'), "printf 'cmake version 3.22.1-g37088a8\\n\\nCMake fixture\\n'");
+  const result = f.run();
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(readFileSync(f.env.GITHUB_STEP_SUMMARY, 'utf8'), /cmake version 3\.22\.1-g37088a8/);
+});
+
+test('CMake package revision must also match the pinned SDK package', linux, t => {
+  const f = fixture(t);
+  f.file(join(f.sdk, 'cmake/3.22.1/source.properties'), 'Pkg.Revision = 3.22.2\n');
+  f.failed(f.run(), 'CMake 3.22.1 package revision');
+});
+
+test('CMake prerelease, malformed Git suffix and incorrect patch fail closed', linux, async t => {
+  for (const banner of ['3.22.1-rc1','3.22.1-gabc','3.22.1-gxyz1234','3.22.10-g37088a8','3.22.2-g37088a8','3.22.1 arbitrary']) {
+    await t.test(banner, sub => {
+      const f = fixture(sub);
+      f.executable(join(f.sdk, 'cmake/3.22.1/bin/cmake'), "printf 'cmake version " + banner + "\\n'");
+      f.failed(f.run(), 'CMake 3.22.1 (actual: cmake version ' + banner + ')');
+    });
+  }
 });

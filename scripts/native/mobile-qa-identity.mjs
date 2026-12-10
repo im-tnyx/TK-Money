@@ -24,6 +24,29 @@ export const QA_IDENTITY = Object.freeze({
   "upgradePolicy": "same-certificate-only"
 });
 
+// One standalone QA APK for the two reviewed 64-bit Android ABIs.
+// The evidence field "abi" is a canonical comma-separated list; a single
+// ABI or an arbitrary architecture is not an accepted current build.
+export const QA_ABIS = Object.freeze(['arm64-v8a','x86_64']);
+export const QA_ABI = QA_ABIS.join(',');
+export const QA_ELF_MACHINES = Object.freeze({'arm64-v8a':183,'x86_64':62});
+export const QA_NATIVE_LIBRARY_PATH = /^lib\/(arm64-v8a|x86_64)\/[A-Za-z0-9_.+-]+\.so$(?![\s\S])/;
+export const QA_REQUIRED_NATIVE_LIBRARIES = Object.freeze(QA_ABIS.flatMap(abi=>
+  ['libreactnative.so','libhermesvm.so'].map(name=>'lib/'+abi+'/'+name)));
+
+export function nativeLibraryAbi(name){
+  const match=typeof name==='string'?QA_NATIVE_LIBRARY_PATH.exec(name):null;
+  if(!match)throw Error('Unexpected QA native library path.');
+  return match[1];
+}
+
+export function verifyRequiredNativeLibraries(libraries){
+  if(!Array.isArray(libraries)||new Set(libraries).size!==libraries.length)throw Error('Invalid native library inventory.');
+  for(const name of libraries)nativeLibraryAbi(name);
+  const missing=QA_REQUIRED_NATIVE_LIBRARIES.filter(name=>!libraries.includes(name));
+  if(missing.length)throw Error('Required native libraries missing: '+missing.join(', '));
+}
+
 // One generated Kotlin host path for preparation, compilation and final verification.
 export const QA_NATIVE_HOST_PATH = ['android','app','src','main','java',
   ...QA_IDENTITY.androidPackage.split('.'),'MainApplication.kt'].join('/');

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { TOOLCHAIN, validateTree, validateLock, requireSelection } from '../../scripts/native/prepare-mobile-qa-workspace.mjs';
 
 const validPaths = ["package.json","package-lock.json","app.json","app.config.js",".nvmrc","config/expo-project.json","src/app/_layout.tsx","src/shared/assets/fonts/nunito/Nunito_400Regular.ttf"];
@@ -63,11 +65,55 @@ test('preparation uses pinned native tooling, scratch paths and no release signi
   assert.match(workflow, /node-version: '24\.22\.3'/);
   assert.match(workflow, /package-manager-cache: false/);
   assert.match(workflow, /npm ci --ignore-scripts/);
-  assert.match(workflow, /--userconfig=\/dev\/null --globalconfig=\/dev\/null/);
+  assert.match(workflow, /--userconfig="\$userconfig" --globalconfig="\$globalconfig"/);
+  assert.doesNotMatch(workflow, /--userconfig=\/dev\/null --globalconfig=\/dev\/null/);
   assert.match(workflow, /MANIFEST_DIGEST/);
   assert.match(workflow, /LOCK_DIGEST/);
   assert.doesNotMatch(workflow, /assembleDebug|assembleRelease|secrets\./);
   for (const version of [TOOLCHAIN.node, TOOLCHAIN.npm, TOOLCHAIN.platform, ...TOOLCHAIN.buildTools, TOOLCHAIN.ndk, TOOLCHAIN.cmake]) assert.ok(shell.includes(version));
   assert.match(shell, /JAVA_HOME_17_X64/);
   assert.doesNotMatch(shell, /sdkmanager[^\n]*--licenses|yes \|/);
+});
+
+test('native npm preparation executes with distinct private empty configuration files', { skip:process.platform!=='linux' }, t => {
+  const root=mkdtempSync(join(realpathSync(tmpdir()),'tanik-npm-fixture-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8');
+  const start=workflow.indexOf('          cache="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-npm.XXXXXXXX")"');
+  assert.ok(start>=0);
+  const rest=workflow.slice(start),end=rest.indexOf('\n          test "$(sha256sum package.json');
+  assert.ok(end>0);
+  const commands=rest.slice(0,end).split('\n').map(line=>line.slice(10)).join('\n');
+  // Execute the exact workflow fragment with a deterministic npm stub which
+  // models npm 11's duplicate-config rejection, without downloading packages.
+  const bin=join(root,'bin'); mkdirSync(bin);
+  const npm=join(bin,'npm');
+  writeFileSync(npm,[
+    '#!/bin/bash',
+    'set -euo pipefail',
+    '[[ "$1" == ci ]]',
+    'user=; global=; scripts=false; cache=; registry=',
+    'for arg in "$@"; do',
+    '  case "$arg" in',
+    '    --userconfig=*) user="${arg#*=}" ;;',
+    '    --globalconfig=*) global="${arg#*=}" ;;',
+    '    --cache=*) cache="${arg#*=}" ;;',
+    '    --registry=*) registry="${arg#*=}" ;;',
+    '    --ignore-scripts) scripts=true ;;',
+    '  esac',
+    'done',
+    'test "$scripts" = true',
+    'test "$registry" = https://registry.npmjs.org',
+    'test "$user" != "$global"',
+    'test "$(realpath "$user")" != "$(realpath "$global")"',
+    'for f in "$user" "$global"; do',
+    '  [[ "$f" == "$cache/"* ]]',
+    '  test -f "$f" && test ! -L "$f" && test ! -s "$f"',
+    '  test "$(stat -c %a "$f")" = 600',
+    'done',
+    'printf "npm isolation fixture PASS\\n"',
+  ].join('\n')+'\n',{mode:0o700});
+  const run=spawnSync('bash',['-euo','pipefail','-c',commands],{env:{...process.env,RUNNER_TEMP:root,PATH:bin+':'+process.env.PATH},encoding:'utf8'});
+  assert.equal(run.status,0,run.stdout+run.stderr);
+  assert.match(run.stdout,/npm isolation fixture PASS/);
 });

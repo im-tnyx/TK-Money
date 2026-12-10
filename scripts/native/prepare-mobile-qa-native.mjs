@@ -4,12 +4,16 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, unlinkSyn
 import { createRequire } from 'node:module';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { QA_IDENTITY, QA_NATIVE_HOST_PATH, createMobileQaConfig, validateMobileQaConfig, requireProductionProject, isQaProviderAuthority } from './mobile-qa-identity.mjs';
 
 export const GRADLE = Object.freeze({
   "url": "https\\://services.gradle.org/distributions/gradle-9.4.1-bin.zip",
   "distributionSha256": "2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb",
-  "jarSha256": "55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c"
+  "jarSha256": "55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c",
+  "templateJarSha256": "b3a875ddc1f044746e1b1a55f645584505f4a10438c1afea9f15e92a7c42ec13",
+  "jarBytes": 48966,
+  "jarUrl": "https://raw.githubusercontent.com/gradle/gradle/2d6327017519d23b96af35865dc997fcb544fb40/gradle/wrapper/gradle-wrapper.jar"
 });
 const DOMAINS = Object.freeze(["root","file","database","sharedpref","external","device_root","device_file","device_database","device_sharedpref"]);
 
@@ -30,6 +34,38 @@ export function pinGradleWrapper(text,jarDigest){
   return Object.entries({...expected,distributionSha256Sum:GRADLE.distributionSha256}).map(([k,v])=>k+'='+v).join('\n')+'\n';
 }
 
+// SDK 58's reviewed template uses a 9.3.x wrapper JAR with a 9.4.1
+// distribution URL. Never execute that old JAR or an unrecognized binary.
+// Retain the already approved 9.4.1 execution pin.
+export function planGradleWrapperRepair(text,generatedDigest){
+  if(generatedDigest!==GRADLE.jarSha256&&generatedDigest!==GRADLE.templateJarSha256)
+    throw Error('Unexpected generated Gradle wrapper JAR checksum: '+generatedDigest);
+  return {properties:pinGradleWrapper(text,GRADLE.jarSha256),replace:generatedDigest!==GRADLE.jarSha256};
+}
+
+export async function downloadPinnedGradleWrapper(fetcher=fetch){
+  const response=await fetcher(GRADLE.jarUrl,{redirect:'error',signal:AbortSignal.timeout(30000)});
+  if(!response.ok||response.redirected||!response.body)throw Error('Official Gradle wrapper download failed.');
+  const reader=response.body.getReader(),chunks=[];
+  let size=0;
+  try{
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      size+=value.byteLength;
+      if(size>GRADLE.jarBytes)throw Error('Official Gradle wrapper download exceeds pinned size.');
+      chunks.push(Buffer.from(value));
+    }
+  }finally{
+    await reader.cancel();
+    reader.releaseLock();
+  }
+  const bytes=Buffer.concat(chunks,size);
+  if(size!==GRADLE.jarBytes||createHash('sha256').update(bytes).digest('hex')!==GRADLE.jarSha256)
+    throw Error('Official Gradle wrapper download checksum mismatch.');
+  return bytes;
+}
+
 export function patchMainApplication(text,factory){
   const anchor='ExpoReactHostFactory.getDefaultReactHost(';
   if(!factory.includes('useDevSupport: Boolean')||!factory.includes('jsBundleAssetPath: String = "index.android.bundle"')||
@@ -47,6 +83,56 @@ export function patchAppGradle(text){
   return text.replace('react {','react {\n    // QA-only: debug consumes the manually embedded development bundle.\n    debuggableVariants = ["debug"]');
 }
 
+// Scope this normalization to the reviewed Expo 58.1.2 dependency in the
+// disposable Android QA workspace. React Native's debug library declares
+// ACCESS_LOCAL_NETWORK for Metro; Expo otherwise requests it at app startup.
+export const QA_LOCAL_NETWORK_PATH="node_modules/expo/android/src/main/java/expo/modules/LocalNetworkPermission.kt";
+const QA_LOCAL_NETWORK_PERMISSION='android.permission.ACCESS_LOCAL_NETWORK';
+const TOOLS_NAMESPACE='http://schemas.android.com/tools';
+const REVIEWED_LOCAL_NETWORK_SOURCE="package expo.modules\n\nimport android.app.Activity\nimport android.content.pm.PackageManager\nimport android.os.Build\nimport com.facebook.react.common.build.ReactBuildConfig\n\n// Android 17 blocks dev server traffic until the app holds the permission React Native's debug manifest declares.\ninternal object LocalNetworkPermission {\n  const val PERMISSION = \"android.permission.ACCESS_LOCAL_NETWORK\"\n  const val REQUEST_CODE = 0x4c4e\n\n  private const val FIRST_ENFORCED_SDK = 37\n\n  fun shouldRequest(activity: Activity): Boolean =\n    ReactBuildConfig.DEBUG &&\n      Build.VERSION.SDK_INT >= FIRST_ENFORCED_SDK &&\n      activity.checkSelfPermission(PERMISSION) != PackageManager.PERMISSION_GRANTED\n}\n";
+export const QA_LOCAL_NETWORK_SOURCE="package expo.modules\n\nimport android.app.Activity\n\n// Standalone synthetic QA uses the embedded bundle, never the Metro dev server.\ninternal object LocalNetworkPermission {\n  const val PERMISSION = \"android.permission.ACCESS_LOCAL_NETWORK\"\n  const val REQUEST_CODE = 0x4c4e\n\n  @Suppress(\"UNUSED_PARAMETER\")\n  fun shouldRequest(activity: Activity): Boolean = false\n}\n";
+
+export function patchQaLocalNetworkRequest(text){
+  if(text!==REVIEWED_LOCAL_NETWORK_SOURCE)throw Error('Unreviewed Expo local-network request implementation.');
+  return QA_LOCAL_NETWORK_SOURCE;
+}
+
+export function verifyQaLocalNetworkRequest(text){
+  if(text!==QA_LOCAL_NETWORK_SOURCE)throw Error('QA local-network request suppression changed.');
+}
+
+function localNetworkMarkers(xml){
+  const m=xml?.manifest;
+  if(!m?.$||typeof m.$!=='object'||(m.$['xmlns:tools']!==undefined&&m.$['xmlns:tools']!==TOOLS_NAMESPACE))
+    throw Error('Unexpected QA manifest tools namespace.');
+  for(const tag of Object.keys(m).filter(k=>/^uses-permission-sdk-\d+$/.test(k))){
+    if(!Array.isArray(m[tag])||m[tag].some(e=>e.$?.['android:name']===QA_LOCAL_NETWORK_PERMISSION))
+      throw Error('Unexpected SDK-scoped local-network declaration.');
+  }
+  const permissions=m['uses-permission']??[];
+  if(!Array.isArray(permissions))throw Error('Invalid QA permission declarations.');
+  return {m,permissions,matches:permissions.filter(e=>e.$?.['android:name']===QA_LOCAL_NETWORK_PERMISSION)};
+}
+
+export function blockQaLocalNetwork(xml){
+  const {m,permissions,matches}=localNetworkMarkers(xml);
+  if(matches.length>1||matches.some(e=>Object.keys(e).length!==1||
+    Object.keys(e.$).some(k=>!['android:name','tools:node'].includes(k))||
+    (e.$['tools:node']!==undefined&&e.$['tools:node']!=='remove')))
+    throw Error('Conflicting QA local-network declarations.');
+  m.$['xmlns:tools']=TOOLS_NAMESPACE;
+  m['uses-permission']=[...permissions.filter(e=>e.$?.['android:name']!==QA_LOCAL_NETWORK_PERMISSION),
+    {$:{'android:name':QA_LOCAL_NETWORK_PERMISSION,'tools:node':'remove'}}];
+  verifyQaLocalNetworkManifest(xml);
+}
+
+export function verifyQaLocalNetworkManifest(xml){
+  const {m,matches}=localNetworkMarkers(xml);
+  if(m.$['xmlns:tools']!==TOOLS_NAMESPACE||matches.length!==1||
+    !isDeepStrictEqual(matches[0],{$:{'android:name':QA_LOCAL_NETWORK_PERMISSION,'tools:node':'remove'}}))
+    throw Error('QA manifest must remove Metro local-network permission.');
+}
+
 export function verifyNativeManifest(xml,patched=false){
   const m=xml?.manifest,app=m?.application?.[0],a=app?.$;
   if(m?.application?.length!==1||!a||m.$?.['android:sharedUserId']!==undefined||
@@ -57,6 +143,7 @@ export function verifyNativeManifest(xml,patched=false){
   for(const [key,value] of Object.entries(allowedBackup)){
     if(patched?a[key]!==value:a[key]!==undefined)throw Error('Conflicting or missing QA backup rules.');
   }
+  if(patched)verifyQaLocalNetworkManifest(xml);
   const values=new Map();
   for(const entry of app['meta-data']??[]){const attr=entry.$??{},name=attr['android:name'];if(name?.startsWith('expo.modules.updates.')){if(values.has(name))throw Error('Duplicate update metadata.');values.set(name,attr['android:value']);}}
   if(values.get('expo.modules.updates.ENABLED')!=='false'||values.get('expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH')!=='NEVER')throw Error('Native OTA is not disabled.');
@@ -124,19 +211,28 @@ function requireReviewedConfig(app, project, original, trusted) {
     Object.keys(app).some(key=>!['name','slug','version','platforms','userInterfaceStyle','plugins','icon','splash','description','orientation'].includes(key)))throw Error('Source Expo config drift requires QA review.');
 }
 
-function verifyResolvedConfig(root, req, expected) {
-  const { exp }=req('@expo/config').getConfig(root,{skipPlugins:true,isPublicConfig:true});
+export function verifyResolvedConfig(root, req, expected) {
+  // Expo SDK 58 @expo/config deliberately deletes plugins when skipPlugins
+  // is true. Validate the actual on-disk projection before plugin execution,
+  // and compare the resolved list only when plugins have been evaluated.
+  const projected=json(regular(join(root,'app.json'),root)).expo;
+  validateMobileQaConfig(projected);
+  if(!Array.isArray(expected?.plugins)||!isDeepStrictEqual(projected.plugins,expected.plugins))throw Error('Projected QA plugin list changed.');
+  const {getConfig}=req('@expo/config');
+  const {exp}=getConfig(root,{skipPlugins:true,isPublicConfig:true});
   if(exp.sdkVersion!=='58.0.0')throw Error('Unexpected resolved Expo SDK.');
+  if(Object.hasOwn(exp,'plugins'))throw Error('Unexpected plugin list in skipped-plugin resolution.');
   delete exp.sdkVersion;
   validateMobileQaConfig(exp);
-  if(JSON.stringify(exp.plugins)!==JSON.stringify(expected.plugins))throw Error('Resolved QA plugin list changed.');
-  const {exp:withPlugins}=req('@expo/config').getConfig(root,{isPublicConfig:true});
+  const {exp:withPlugins}=getConfig(root,{isPublicConfig:true});
   const copy=JSON.parse(JSON.stringify(withPlugins));
   if(copy.sdkVersion!=='58.0.0')throw Error('Unexpected post-plugin SDK.');
+  if(!isDeepStrictEqual(copy.plugins,expected.plugins))throw Error('Resolved QA plugin list changed.');
   delete copy.sdkVersion;
-  if(JSON.stringify(copy.extra?.router)!==JSON.stringify({asyncRoutes:{web:true}}))throw Error('Unreviewed Expo Router metadata.');
+  if(!isDeepStrictEqual(copy.extra?.router,{asyncRoutes:{web:true}}))throw Error('Unreviewed Expo Router metadata.');
   delete copy.extra.router;
   validateMobileQaConfig(copy);
+  console.log('QA Expo config and reviewed plugin projection verified.');
 }
 
 export async function prepareNative({workspace,sourceSha,manifestDigest,lockDigest,runnerTemp,orchestration}) {
@@ -174,8 +270,16 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
   const android=join(root,'android'),main=join(android,'app/src/main');
   const wrapper=regular(join(android,'gradle/wrapper/gradle-wrapper.properties'),root);
   const jar=regular(join(android,'gradle/wrapper/gradle-wrapper.jar'),root);
+  const templateJarSha=sha256(jar);
+  const wrapperPlan=planGradleWrapperRepair(readFileSync(wrapper,'utf8'),templateJarSha);
+  console.log('Generated Gradle wrapper JAR SHA-256: '+templateJarSha);
+  if(wrapperPlan.replace){
+    const verified=await downloadPinnedGradleWrapper();
+    writeFileSync(jar,verified);
+  }
   const jarSha=sha256(jar);
-  writeFileSync(wrapper,pinGradleWrapper(readFileSync(wrapper,'utf8'),jarSha));
+  writeFileSync(wrapper,pinGradleWrapper(wrapperPlan.properties,jarSha));
+  console.log('Pinned Gradle 9.4.1 wrapper and distribution checksum verified: '+jarSha);
   const gradle=regular(join(android,'app/build.gradle'),root);
   writeFileSync(gradle,patchAppGradle(readFileSync(gradle,'utf8')));
   // QA2c supplies a fresh run-local key; never use the bundled template key.
@@ -184,10 +288,22 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
   const host=regular(join(root,QA_NATIVE_HOST_PATH),root);
   const factory=regular(join(root,'node_modules/expo/android/src/main/java/expo/modules/ExpoReactHostFactory.kt'),root);
   writeFileSync(host,patchMainApplication(readFileSync(host,'utf8'),readFileSync(factory,'utf8')));
+  // Exact reviewed dependency source only; never modify the checked-out app,
+  // lockfile, Expo Go or EAS input. The compiler and final verifier remeasure it.
+  for(const [name,version] of [['expo','58.1.2'],['react-native','0.88.2']]){
+    if(lock.packages['node_modules/'+name]?.version!==version||
+      json(regular(join(root,'node_modules',name,'package.json'),root)).version!==version)
+      throw Error('Unreviewed local-network dependency baseline: '+name);
+  }
+  const localNetworkPolicy=regular(join(root,QA_LOCAL_NETWORK_PATH),root);
+  if(realpathSync(localNetworkPolicy)!==localNetworkPolicy)throw Error('Expected exact Expo policy file.');
+  writeFileSync(localNetworkPolicy,patchQaLocalNetworkRequest(readFileSync(localNetworkPolicy,'utf8')));
+  verifyQaLocalNetworkRequest(readFileSync(localNetworkPolicy,'utf8'));
   const {AndroidConfig}=req('@expo/config-plugins');
   const manifestPath=regular(join(main,'AndroidManifest.xml'),root);
   const xml=await AndroidConfig.Manifest.readAndroidManifestAsync(manifestPath);
   const application=verifyNativeManifest(xml);
+  blockQaLocalNetwork(xml);
   application.$['android:fullBackupContent']='@xml/tanik_qa_backup_rules';
   application.$['android:dataExtractionRules']='@xml/tanik_qa_data_extraction_rules';
   const resXml=join(main,'res/xml');
@@ -212,9 +328,11 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
     templateSha256:templateSha,gradleWrapperJarSha256:jarSha,gradleDistributionSha256:GRADLE.distributionSha256,
     bundleSha256:sha256(bundle),bundleBytes:lstatSync(bundle).size,manifestSha256:sha256(manifestPath),hostSha256:sha256(host),
     appConfigSha256:sha256(appPath),appGradleSha256:sha256(gradle),wrapperPropertiesSha256:sha256(wrapper),
+    localNetworkPolicySha256:sha256(localNetworkPolicy),
     legacyBackupSha256:sha256(join(resXml,'tanik_qa_backup_rules.xml')),extractionBackupSha256:sha256(join(resXml,'tanik_qa_data_extraction_rules.xml')),
     apkBuilt:false,deviceAccepted:false};
   writeFileSync(join(android,'tanik-qa-native-evidence.json'),JSON.stringify(evidence,null,2)+'\n',{flag:'wx'});
+  console.log('QA Metro local-network permission removal and startup request suppression prepared.');
   console.log('QA scratch Android project and development JS prepared; no APK compiled or signed.');
   return evidence;
 }
