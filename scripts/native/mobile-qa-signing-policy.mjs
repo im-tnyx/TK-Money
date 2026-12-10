@@ -89,7 +89,7 @@ export function validateAndroidSigningSettings(settings) {
 // upload must come from the exact run's trusted upload outputs, artifact
 // from authenticated metadata, and measured from independent byte reads.
 // Do not accept a caller-chosen artifact ID or trust claims in build-info.
-export function validateSigningHandoff(context, upload, artifact, measured, info, sums) {
+export function validateSigningArtifactMetadata(context, upload, artifact) {
   const c = requireMainBuild(context);
   const expectedName = signingInputArtifactName(c);
   const expectedArchiveSha = archiveDigest(upload?.digest);
@@ -104,9 +104,18 @@ export function validateSigningHandoff(context, upload, artifact, measured, info
       artifact.workflow_run.repository_id !== REPOSITORY_ID ||
       artifact.workflow_run.head_repository_id !== REPOSITORY_ID ||
       artifact.workflow_run.head_branch !== 'main' ||
-      artifact.workflow_run.head_sha !== c.sourceSha ||
-      measured?.archiveSha256 !== expectedArchiveSha ||
-      measured.archiveBytes !== artifact.size_in_bytes ||
+      artifact.workflow_run.head_sha !== c.sourceSha) {
+    throw Error('Artifact is not the exact upload from admitted main.');
+  }
+  return Object.freeze({artifactId:upload.id,archiveSha256:expectedArchiveSha,archiveBytes:artifact.size_in_bytes});
+}
+
+export function validateSigningHandoff(context, upload, artifact, measured, info, sums) {
+  const c = requireMainBuild(context);
+  const expectedName = signingInputArtifactName(c);
+  const meta = validateSigningArtifactMetadata(c,upload,artifact);
+  if (measured?.archiveSha256 !== meta.archiveSha256 ||
+      measured.archiveBytes !== meta.archiveBytes ||
       !digest(measured.apkSha256) || !digest(measured.infoSha256) ||
       !positiveSize(measured.apkBytes, MAX_APK_BYTES)) {
     throw Error('Artifact is not the exact measured upload from admitted main.');
@@ -137,7 +146,8 @@ export function validateSigningHandoff(context, upload, artifact, measured, info
   }
   // Narrow receipt, not an independent native verification or signing result.
   return Object.freeze({
-    artifactId:upload.id,archiveSha256:expectedArchiveSha,sourceSha:c.sourceSha,
+    artifactId:meta.artifactId,archiveSha256:meta.archiveSha256,archiveBytes:meta.archiveBytes,
+    inputInfoSha256:measured.infoSha256,sourceSha:c.sourceSha,
     runId:c.runId,attempt:c.attempt,inputApkSha256:a.sha256,inputApkBytes:a.bytes,
     inputCertificateSha256:a.certificateSha256,bundleSha256:a.bundleSha256,versionCode:a.versionCode
   });

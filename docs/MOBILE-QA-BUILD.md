@@ -1,6 +1,6 @@
 # TANIK MOBILE BUILD
 
-Status: QA4d-B2 JKS CI PASS; explicit signing selector/role candidate; protected job not wired; actual native build/upload NOT_RUN. No verified APK is available yet. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
+Status: QA4d-B2 routing CI PASS; authenticated transport/finalization candidate; protected job not wired; actual native build/upload NOT_RUN. No verified APK is available yet. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
 
 ## Manual workflow
 
@@ -136,6 +136,14 @@ The manual workflow now includes the signing selector. The [source admission](..
 The [artifact staging helper](../scripts/native/stage-mobile-qa-artifact.mjs) preserves the existing seven-day Tanik-Android-Build-`<sha>`-run-`<id>`-attempt-`<attempt>` contract. The future main-only intermediate uses Tanik-Android-Signing-Input-`<sha>`-run-`<id>`-attempt-`<attempt>`, role signing-input, one-day proposed retention, and ephemeral-debug certificate evidence. The existing signing handoff rejects final/ordinary build artifact names. The distinct future final name is Tanik-Android-Persistent-Test-`<sha>`-run-`<id>`-attempt-`<attempt>`. No intermediate upload or final persistent upload is wired yet. The one-day intermediate is a candidate retention limit to validate against actual approval timing.
 
 Required before protected job wiring: owner verifies independent assigned reviewer (not the dispatching owner) and full EAS fingerprint privately; no credential values in issue/PR. Then authenticate exact-run upload/download, review native signing replacement, verify non-signature payload and all native checks after credentials are removed, build distinct final provenance/checksum and upload. Keep MOBILE_SIGNING_ENABLED=false; no dispatch or merge until separately approved.
+
+## QA4d-B2 authenticated transport and final persistent artifact (candidate)
+
+The [download helper](../scripts/native/download-mobile-qa-signing-input.mjs) binds authenticated GitHub artifact metadata to exact admitted main/run and upstream upload outputs, never a user-selected artifact ID. It uses Actions:read, a fixed API endpoint and a single short-lived HTTPS redirect to a documented Actions storage host with no GitHub token on the archive request. It checks bounded streamed byte count and SHA-256, private output and generic errors. See [GitHub REST artifact API](https://docs.github.com/en/rest/actions/artifacts) and [hosted runner network requirements](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). Live ZIP redirect/size/digest behavior is not yet measured; unexpected values fail closed. No signing secrets in this step.
+
+The [finalization helper](../scripts/native/finalize-mobile-qa-test-apk.mjs) requires a separate credential-free step after signing. It reopens and measures the authenticated intermediate, checks trusted main lock/manifest, independently reruns existing native APK verification before and after signing and compares all non-signature payload entries. SchemaVersion 3 is rebuilt from bounded validated data, including actual final SHA-256, size, persistent certificate, intermediate archive/APK/build-info digests and separate final verification flags. Three files only: Tanik-debug.apk, SHA256SUMS, build-info.json; intended retention seven days. Device acceptance remains false. [Regression fixtures](../tests/preview/mobile-qa-persistent-final.test.mjs) use synthetic archive/HTTP responses and pure verification receipts; actual SDK signing and upload remain NOT_RUN.
+
+These helpers are not wired into a job. Persistent-test continues to fail closed in source admission. The remaining gate is independent reviewer assignment and full EAS certificate match, followed by protected job wiring, independent workflow review and separately authorized merge/dispatch/native acceptance. Keep MOBILE_SIGNING_ENABLED=false; no production key or iOS signing now.
 
 ## QA2a isolated Android identity and signing (historical; identity superseded by QA4b)
 

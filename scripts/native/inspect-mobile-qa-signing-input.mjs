@@ -16,7 +16,7 @@ function cleanEnv() {
   // secrets. Reject known keys/tokens and pass a narrow subprocess environment.
   for(const key of ['ANDROID_KEYSTORE_BASE64','ANDROID_KEYSTORE_PASSWORD','ANDROID_KEY_PASSWORD',
     'ANDROID_KEY_ALIAS','IOS_CERTIFICATE_BASE64','IOS_CERTIFICATE_PASSWORD','IOS_PROVISIONING_PROFILE_BASE64',
-    'GH_TOKEN','GITHUB_TOKEN','EXPO_TOKEN','ACTIONS_RUNTIME_TOKEN','TANIK_QA_KEY_PASSWORD','TANIK_QA_KEYSTORE']) {
+    'GH_TOKEN','GITHUB_TOKEN','EXPO_TOKEN','ACTIONS_RUNTIME_TOKEN','TANIK_QA_KEY_PASSWORD','TANIK_QA_KEYSTORE','TANIK_TEST_STORE_PASSWORD','TANIK_TEST_KEY_PASSWORD']) {
     if(process.env[key]!==undefined)throw Error('Credential-free APK inspection required.');
   }
   const env={PATH:process.env.PATH,LANG:'C.UTF-8',LC_ALL:'C.UTF-8'};

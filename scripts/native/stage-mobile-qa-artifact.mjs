@@ -9,7 +9,7 @@ import { FINAL_CHECKS as CHECKS } from './verify-mobile-qa-apk.mjs';
 
 const DIGEST=/^[a-f0-9]{64}$/,SHA=/^[a-f0-9]{40}$/,NUM=/^[1-9][0-9]*$/;
 const PKG=QA_IDENTITY.androidPackage,APK="Tanik-debug.apk",NAMES=Object.freeze([APK,"SHA256SUMS","build-info.json"]);
-const FIXED=Object.freeze({
+export const QA_BUILD_TOOLCHAIN=Object.freeze({
   "node": "v24.22.3",
   "npm": "11.19.1",
   "androidPlatform": "android-37.0",
@@ -20,6 +20,8 @@ const FIXED=Object.freeze({
   "gradleDistributionSha256": "2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb",
   "gradleWrapperJarSha256": "55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c"
 });
+
+const FIXED=QA_BUILD_TOOLCHAIN;
 
 function isString(v,re){return typeof v==='string'&&re.test(v);}
 

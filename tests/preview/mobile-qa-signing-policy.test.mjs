@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { SIGNING_ENVIRONMENT, requireSigningAdmission, validateAndroidSigningSettings,
-  validateSigningHandoff, requireUpgradeCandidate } from '../../scripts/native/mobile-qa-signing-policy.mjs';
+  validateSigningArtifactMetadata, validateSigningHandoff, requireUpgradeCandidate } from '../../scripts/native/mobile-qa-signing-policy.mjs';
 import { artifactName, signingInputArtifactName, persistentTestArtifactName, checksumText } from '../../scripts/native/stage-mobile-qa-artifact.mjs';
 import { FINAL_CHECKS } from '../../scripts/native/verify-mobile-qa-apk.mjs';
 
@@ -77,6 +77,9 @@ test('handoff binds exact artifact and measured bytes and returns narrow receipt
   const x=handoff();x.info.secret='not-forwarded';x.artifact.extra='not-forwarded';
   const result=validate(x);
   assert.equal(result.artifactId,'321');assert.equal(result.archiveSha256,ARCHIVE);
+  assert.equal(result.archiveBytes,x.measured.archiveBytes);
+  assert.equal(result.inputInfoSha256,x.measured.infoSha256);
+  assert.deepEqual(validateSigningArtifactMetadata(x.c,x.upload,x.artifact),{artifactId:x.upload.id,archiveSha256:ARCHIVE,archiveBytes:x.measured.archiveBytes});
   assert.equal(result.inputApkSha256,x.measured.apkSha256);
   assert.equal(result.inputCertificateSha256,x.info.apk.certificateSha256);
   assert.ok(!JSON.stringify(result).includes('not-forwarded'));
