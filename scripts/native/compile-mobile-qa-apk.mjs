@@ -4,7 +4,8 @@ import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { QA_IDENTITY, QA_NATIVE_HOST_PATH, validateMobileQaConfig } from './mobile-qa-identity.mjs';
-import { GRADLE, pinGradleWrapper, verifyDevelopmentBundle } from './prepare-mobile-qa-native.mjs';
+import { GRADLE, pinGradleWrapper, verifyDevelopmentBundle, QA_LOCAL_NETWORK_PATH, verifyQaLocalNetworkRequest } from './prepare-mobile-qa-native.mjs';
+import { decodeApkXml, verifyManifest } from './mobile-qa-manifest-policy.mjs';
 
 export const ABI = 'arm64-v8a';
 export const APK_NAME = 'app-debug.apk';
@@ -138,7 +139,7 @@ export function verifyApkEntries(entries){
 }
 
 export function verifyPreparation(e,sourceSha,actual){
-  const keys=['appConfigSha256','appGradleSha256','wrapperPropertiesSha256','gradleWrapperJarSha256','bundleSha256','manifestSha256','hostSha256','legacyBackupSha256','extractionBackupSha256','templateSha256'];
+  const keys=['appConfigSha256','appGradleSha256','wrapperPropertiesSha256','gradleWrapperJarSha256','bundleSha256','manifestSha256','hostSha256','legacyBackupSha256','extractionBackupSha256','templateSha256','localNetworkPolicySha256'];
   if(!/^[a-f0-9]{40}$/.test(sourceSha)||e?.sourceSha!==sourceSha||
     e.applicationId!==QA_IDENTITY.androidPackage||e.label!==QA_IDENTITY.name||e.mode!==MODE||
     e.apkBuilt!==false||e.deviceAccepted!==false||!Number.isSafeInteger(e.bundleBytes)||e.bundleBytes<100||
@@ -167,7 +168,7 @@ export function collectPreparedNativeFiles(root){
     hostSha256:QA_NATIVE_HOST_PATH,
     legacyBackupSha256:'android/app/src/main/res/xml/tanik_qa_backup_rules.xml',
     extractionBackupSha256:'android/app/src/main/res/xml/tanik_qa_data_extraction_rules.xml',
-    templateSha256:'node_modules/expo/template.tgz'
+    templateSha256:'node_modules/expo/template.tgz',localNetworkPolicySha256:QA_LOCAL_NETWORK_PATH
   };
   return Object.fromEntries(Object.entries(paths).map(([key,path])=>[key,regular(root,path)]));
 }
@@ -175,6 +176,7 @@ export function collectPreparedNativeFiles(root){
 // Re-measure bytes on every invocation. The final verifier reconstructs the
 // exact unsigned Gradle input from the signed script, never from report claims.
 export function measurePreparedNativeFiles(files,{signedGradle=false}={}){
+  verifyQaLocalNetworkRequest(readFileSync(files.localNetworkPolicySha256,'utf8'));
   const actual=Object.fromEntries(Object.entries(files).map(([key,path])=>[key,sha(path)]));
   if(signedGradle){
     const signedScript=readFileSync(files.appGradleSha256,'utf8');
@@ -278,9 +280,17 @@ export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,r
     // and fixed diagnostic messages are emitted. No password on argv.
     const gradleLauncher=['-Dorg.gradle.appname=gradlew','-classpath',jar,'org.gradle.wrapper.GradleWrapperMain'];
     const gradleFlags=['--no-daemon','--max-workers=2','--console=plain','--no-build-cache','-PreactNativeArchitectures='+ABI];
-    const signingReport=run(android,java,[...gradleLauncher,':app:signingReport',...gradleFlags],
+    const signingReport=run(android,java,[...gradleLauncher,':app:signingReport',':app:processDebugManifestForPackage',...gradleFlags],
       {env:signingEnv,capture:true,timeout:8*60*1000});
     console.log('Gradle debug signing report PASS; certificate SHA-256: '+verifyGradleSigningReport(signingReport,certSha256,keystore));
+    // Run the same policy on AGP's actual packaged debug manifest before the
+    // expensive assembly. This cannot substitute for decoding the final APK.
+    const lock=json(regular(root,'package-lock.json'));
+    const notifications=lock.packages['node_modules/expo-notifications']?.version==='58.1.11';
+    if(lock.packages['node_modules/expo-notifications']&&!notifications)throw Error('Unreviewed notifications baseline.');
+    const packagedManifest=regular(root,'android/app/build/intermediates/packaged_manifests/debug/processDebugManifestForPackage/AndroidManifest.xml');
+    verifyManifest(decodeApkXml(readFileSync(packagedManifest,'utf8')),notifications);
+    console.log('Packaged debug manifest policy PASS before APK assembly.');
     // Invoke the same verified wrapper and run-private Gradle state.
     // No release compilation, cached key or production credential.
     run(android,java,[...gradleLauncher,':app:assembleDebug',...gradleFlags],{env:signingEnv,timeout:45*60*1000});

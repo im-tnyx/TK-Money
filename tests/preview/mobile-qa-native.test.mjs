@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createMobileQaConfig } from '../../scripts/native/mobile-qa-identity.mjs';
-import { GRADLE, pinGradleWrapper, patchMainApplication, patchAppGradle, verifyNativeManifest, backupRules, verifyDevelopmentBundle, verifyResolvedConfig, planGradleWrapperRepair, downloadPinnedGradleWrapper } from '../../scripts/native/prepare-mobile-qa-native.mjs';
+import { GRADLE, pinGradleWrapper, patchMainApplication, patchAppGradle, verifyNativeManifest, backupRules, verifyDevelopmentBundle, verifyResolvedConfig, planGradleWrapperRepair, downloadPinnedGradleWrapper, QA_LOCAL_NETWORK_PATH, QA_LOCAL_NETWORK_SOURCE, patchQaLocalNetworkRequest, verifyQaLocalNetworkRequest, blockQaLocalNetwork, verifyQaLocalNetworkManifest } from '../../scripts/native/prepare-mobile-qa-native.mjs';
 
 const templateProps="distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-9.4.1-bin.zip\nnetworkTimeout=10000\nvalidateDistributionUrl=true\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n";
 const hostText="package com.tanik\nclass MainApplication { val host = ExpoReactHostFactory.getDefaultReactHost(\n context = applicationContext,\n packageList = packages\n) }\n";
@@ -27,7 +27,7 @@ test("patch only the expected native host", function(){assert.ok(patchMainApplic
 
 test("debug variant consumes embedded JS and rejects identity or variant drift", function(){assert.ok(patchAppGradle(gradleText).includes('debuggableVariants = ["debug"]'));for(const g of [gradleText.replace('com.tanik','com.tanik.tio'),gradleText+'applicationIdSuffix ".bad"\n',gradleText+'react {\n}\n',patchAppGradle(gradleText)])assert.throws(()=>patchAppGradle(g));});
 
-test("manifest permits canonical scheme and dynamic authority, requires backup rules after patch", function(){const xml=manifestFixture(),app=verifyNativeManifest(xml);app.$['android:fullBackupContent']='@xml/tanik_qa_backup_rules';app.$['android:dataExtractionRules']='@xml/tanik_qa_data_extraction_rules';assert.equal(verifyNativeManifest(xml,true),app);assert.throws(()=>verifyNativeManifest(xml));});
+test("manifest permits canonical scheme and dynamic authority, requires backup rules after patch", function(){const xml=manifestFixture(),app=verifyNativeManifest(xml);app.$['android:fullBackupContent']='@xml/tanik_qa_backup_rules';app.$['android:dataExtractionRules']='@xml/tanik_qa_data_extraction_rules';blockQaLocalNetwork(xml);assert.equal(verifyNativeManifest(xml,true),app);assert.throws(()=>verifyNativeManifest(xml));});
 
 test("manifest rejects production schemes, OTA, shared UID, backup and provider drift", function(){for(const edit of [m=>{m.$['android:sharedUserId']='other';},m=>{m.application[0].$['android:allowBackup']='true';},m=>{m.application[0]['meta-data'][0].$['android:value']='true';},m=>{m.application[0]['meta-data'].push({$:{'android:name':'expo.modules.updates.EXPO_UPDATE_URL','android:value':'https://u.expo.dev/other'}});},m=>{m.application[0].activity[0]['intent-filter'][0].data[0].$['android:scheme']='tanik-qa';},m=>{m.application[0].provider[0].$['android:authorities']='com.tanik.tio.provider';},m=>{m.application[0].provider[0].$['android:authorities']='com.tanik.tio.qa.provider';},m=>{m.application[0].provider[0].$['android:authorities']='${applicationId}.tio.provider';},m=>{m.application[0].provider[0].$['android:authorities']='${applicationId}.tio.qa.provider';},m=>{m.application[0].$['android:dataExtractionRules']='@xml/other';}]){const xml=manifestFixture();edit(xml.manifest);assert.throws(()=>verifyNativeManifest(xml));}});
 
@@ -159,4 +159,48 @@ test('actual locked Expo template wrapper bytes and properties match reviewed re
   assert.equal(digest,GRADLE.templateJarSha256);
   assert.equal(plan.replace,true);
   assert.match(plan.properties,new RegExp('distributionSha256Sum='+GRADLE.distributionSha256));
+});
+
+test('actual locked Expo startup and React Native debug manifest require the scoped local-network patch',()=>{
+  const root=new URL('../../',import.meta.url),lock=JSON.parse(readFileSync(new URL('package-lock.json',root),'utf8'));
+  for(const [name,version] of [['expo','58.1.2'],['react-native','0.88.2']]){
+    assert.equal(lock.packages['node_modules/'+name].version,version);
+    assert.equal(JSON.parse(readFileSync(new URL('node_modules/'+name+'/package.json',root),'utf8')).version,version);
+  }
+  const original=readFileSync(new URL(QA_LOCAL_NETWORK_PATH,root),'utf8');
+  const debugManifest=readFileSync(new URL('node_modules/react-native/ReactAndroid/src/debug/AndroidManifest.xml',root),'utf8');
+  assert.match(debugManifest,/android:name="android\.permission\.ACCESS_LOCAL_NETWORK"/);
+  assert.match(original,/ReactBuildConfig\.DEBUG/);
+  const patched=patchQaLocalNetworkRequest(original);
+  assert.equal(patched,QA_LOCAL_NETWORK_SOURCE);
+  assert.match(patched,/fun shouldRequest\(activity: Activity\): Boolean = false/);
+  assert.doesNotMatch(patched,/checkSelfPermission|ReactBuildConfig\.DEBUG/);
+  verifyQaLocalNetworkRequest(patched);
+  assert.throws(()=>patchQaLocalNetworkRequest(original+'\n'));
+  assert.throws(()=>patchQaLocalNetworkRequest(patched));
+  assert.throws(()=>verifyQaLocalNetworkRequest(original));
+  assert.throws(()=>verifyQaLocalNetworkRequest(patched.replace('= false','= true')));
+});
+
+test('QA manifest removes only the Metro permission, preserves others and rejects declaration drift',()=>{
+  const permission='android.permission.ACCESS_LOCAL_NETWORK';
+  const entry={$:{'android:name':permission}},internet={$:{'android:name':'android.permission.INTERNET'}};
+  const xml=manifestFixture();
+  xml.manifest['uses-permission']=[internet,structuredClone(entry)];
+  blockQaLocalNetwork(xml);
+  assert.deepEqual(xml.manifest['uses-permission'],[internet,{$:{'android:name':permission,'tools:node':'remove'}}]);
+  verifyQaLocalNetworkManifest(xml);
+  blockQaLocalNetwork(xml);
+  assert.equal(xml.manifest['uses-permission'].length,2);
+  const missing=manifestFixture();assert.throws(()=>verifyQaLocalNetworkManifest(missing));
+  for(const change of [
+    x=>x.manifest.$['xmlns:tools']='https://example.invalid',
+    x=>x.manifest['uses-permission']=[structuredClone(entry),structuredClone(entry)],
+    x=>x.manifest['uses-permission-sdk-23']=[structuredClone(entry)],
+    x=>x.manifest['uses-permission']=[{$:{'android:name':permission,'tools:node':'replace'}}]
+  ]){
+    const bad=manifestFixture();change(bad);assert.throws(()=>blockQaLocalNetwork(bad));
+  }
+  delete xml.manifest['uses-permission'][1].$['tools:node'];
+  assert.throws(()=>verifyQaLocalNetworkManifest(xml));
 });

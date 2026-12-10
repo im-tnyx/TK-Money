@@ -83,6 +83,56 @@ export function patchAppGradle(text){
   return text.replace('react {','react {\n    // QA-only: debug consumes the manually embedded development bundle.\n    debuggableVariants = ["debug"]');
 }
 
+// Scope this normalization to the reviewed Expo 58.1.2 dependency in the
+// disposable Android QA workspace. React Native's debug library declares
+// ACCESS_LOCAL_NETWORK for Metro; Expo otherwise requests it at app startup.
+export const QA_LOCAL_NETWORK_PATH="node_modules/expo/android/src/main/java/expo/modules/LocalNetworkPermission.kt";
+const QA_LOCAL_NETWORK_PERMISSION='android.permission.ACCESS_LOCAL_NETWORK';
+const TOOLS_NAMESPACE='http://schemas.android.com/tools';
+const REVIEWED_LOCAL_NETWORK_SOURCE="package expo.modules\n\nimport android.app.Activity\nimport android.content.pm.PackageManager\nimport android.os.Build\nimport com.facebook.react.common.build.ReactBuildConfig\n\n// Android 17 blocks dev server traffic until the app holds the permission React Native's debug manifest declares.\ninternal object LocalNetworkPermission {\n  const val PERMISSION = \"android.permission.ACCESS_LOCAL_NETWORK\"\n  const val REQUEST_CODE = 0x4c4e\n\n  private const val FIRST_ENFORCED_SDK = 37\n\n  fun shouldRequest(activity: Activity): Boolean =\n    ReactBuildConfig.DEBUG &&\n      Build.VERSION.SDK_INT >= FIRST_ENFORCED_SDK &&\n      activity.checkSelfPermission(PERMISSION) != PackageManager.PERMISSION_GRANTED\n}\n";
+export const QA_LOCAL_NETWORK_SOURCE="package expo.modules\n\nimport android.app.Activity\n\n// Standalone synthetic QA uses the embedded bundle, never the Metro dev server.\ninternal object LocalNetworkPermission {\n  const val PERMISSION = \"android.permission.ACCESS_LOCAL_NETWORK\"\n  const val REQUEST_CODE = 0x4c4e\n\n  @Suppress(\"UNUSED_PARAMETER\")\n  fun shouldRequest(activity: Activity): Boolean = false\n}\n";
+
+export function patchQaLocalNetworkRequest(text){
+  if(text!==REVIEWED_LOCAL_NETWORK_SOURCE)throw Error('Unreviewed Expo local-network request implementation.');
+  return QA_LOCAL_NETWORK_SOURCE;
+}
+
+export function verifyQaLocalNetworkRequest(text){
+  if(text!==QA_LOCAL_NETWORK_SOURCE)throw Error('QA local-network request suppression changed.');
+}
+
+function localNetworkMarkers(xml){
+  const m=xml?.manifest;
+  if(!m?.$||typeof m.$!=='object'||(m.$['xmlns:tools']!==undefined&&m.$['xmlns:tools']!==TOOLS_NAMESPACE))
+    throw Error('Unexpected QA manifest tools namespace.');
+  for(const tag of Object.keys(m).filter(k=>/^uses-permission-sdk-\d+$/.test(k))){
+    if(!Array.isArray(m[tag])||m[tag].some(e=>e.$?.['android:name']===QA_LOCAL_NETWORK_PERMISSION))
+      throw Error('Unexpected SDK-scoped local-network declaration.');
+  }
+  const permissions=m['uses-permission']??[];
+  if(!Array.isArray(permissions))throw Error('Invalid QA permission declarations.');
+  return {m,permissions,matches:permissions.filter(e=>e.$?.['android:name']===QA_LOCAL_NETWORK_PERMISSION)};
+}
+
+export function blockQaLocalNetwork(xml){
+  const {m,permissions,matches}=localNetworkMarkers(xml);
+  if(matches.length>1||matches.some(e=>Object.keys(e).length!==1||
+    Object.keys(e.$).some(k=>!['android:name','tools:node'].includes(k))||
+    (e.$['tools:node']!==undefined&&e.$['tools:node']!=='remove')))
+    throw Error('Conflicting QA local-network declarations.');
+  m.$['xmlns:tools']=TOOLS_NAMESPACE;
+  m['uses-permission']=[...permissions.filter(e=>e.$?.['android:name']!==QA_LOCAL_NETWORK_PERMISSION),
+    {$:{'android:name':QA_LOCAL_NETWORK_PERMISSION,'tools:node':'remove'}}];
+  verifyQaLocalNetworkManifest(xml);
+}
+
+export function verifyQaLocalNetworkManifest(xml){
+  const {m,matches}=localNetworkMarkers(xml);
+  if(m.$['xmlns:tools']!==TOOLS_NAMESPACE||matches.length!==1||
+    !isDeepStrictEqual(matches[0],{$:{'android:name':QA_LOCAL_NETWORK_PERMISSION,'tools:node':'remove'}}))
+    throw Error('QA manifest must remove Metro local-network permission.');
+}
+
 export function verifyNativeManifest(xml,patched=false){
   const m=xml?.manifest,app=m?.application?.[0],a=app?.$;
   if(m?.application?.length!==1||!a||m.$?.['android:sharedUserId']!==undefined||
@@ -93,6 +143,7 @@ export function verifyNativeManifest(xml,patched=false){
   for(const [key,value] of Object.entries(allowedBackup)){
     if(patched?a[key]!==value:a[key]!==undefined)throw Error('Conflicting or missing QA backup rules.');
   }
+  if(patched)verifyQaLocalNetworkManifest(xml);
   const values=new Map();
   for(const entry of app['meta-data']??[]){const attr=entry.$??{},name=attr['android:name'];if(name?.startsWith('expo.modules.updates.')){if(values.has(name))throw Error('Duplicate update metadata.');values.set(name,attr['android:value']);}}
   if(values.get('expo.modules.updates.ENABLED')!=='false'||values.get('expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH')!=='NEVER')throw Error('Native OTA is not disabled.');
@@ -237,10 +288,22 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
   const host=regular(join(root,QA_NATIVE_HOST_PATH),root);
   const factory=regular(join(root,'node_modules/expo/android/src/main/java/expo/modules/ExpoReactHostFactory.kt'),root);
   writeFileSync(host,patchMainApplication(readFileSync(host,'utf8'),readFileSync(factory,'utf8')));
+  // Exact reviewed dependency source only; never modify the checked-out app,
+  // lockfile, Expo Go or EAS input. The compiler and final verifier remeasure it.
+  for(const [name,version] of [['expo','58.1.2'],['react-native','0.88.2']]){
+    if(lock.packages['node_modules/'+name]?.version!==version||
+      json(regular(join(root,'node_modules',name,'package.json'),root)).version!==version)
+      throw Error('Unreviewed local-network dependency baseline: '+name);
+  }
+  const localNetworkPolicy=regular(join(root,QA_LOCAL_NETWORK_PATH),root);
+  if(realpathSync(localNetworkPolicy)!==localNetworkPolicy)throw Error('Expected exact Expo policy file.');
+  writeFileSync(localNetworkPolicy,patchQaLocalNetworkRequest(readFileSync(localNetworkPolicy,'utf8')));
+  verifyQaLocalNetworkRequest(readFileSync(localNetworkPolicy,'utf8'));
   const {AndroidConfig}=req('@expo/config-plugins');
   const manifestPath=regular(join(main,'AndroidManifest.xml'),root);
   const xml=await AndroidConfig.Manifest.readAndroidManifestAsync(manifestPath);
   const application=verifyNativeManifest(xml);
+  blockQaLocalNetwork(xml);
   application.$['android:fullBackupContent']='@xml/tanik_qa_backup_rules';
   application.$['android:dataExtractionRules']='@xml/tanik_qa_data_extraction_rules';
   const resXml=join(main,'res/xml');
@@ -265,9 +328,11 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
     templateSha256:templateSha,gradleWrapperJarSha256:jarSha,gradleDistributionSha256:GRADLE.distributionSha256,
     bundleSha256:sha256(bundle),bundleBytes:lstatSync(bundle).size,manifestSha256:sha256(manifestPath),hostSha256:sha256(host),
     appConfigSha256:sha256(appPath),appGradleSha256:sha256(gradle),wrapperPropertiesSha256:sha256(wrapper),
+    localNetworkPolicySha256:sha256(localNetworkPolicy),
     legacyBackupSha256:sha256(join(resXml,'tanik_qa_backup_rules.xml')),extractionBackupSha256:sha256(join(resXml,'tanik_qa_data_extraction_rules.xml')),
     apkBuilt:false,deviceAccepted:false};
   writeFileSync(join(android,'tanik-qa-native-evidence.json'),JSON.stringify(evidence,null,2)+'\n',{flag:'wx'});
+  console.log('QA Metro local-network permission removal and startup request suppression prepared.');
   console.log('QA scratch Android project and development JS prepared; no APK compiled or signed.');
   return evidence;
 }

@@ -16,7 +16,7 @@ const signerPem="-----BEGIN CERTIFICATE-----\nMIIDMzCCAhugAwIBAgIUZAMob058xMNOal
 const cert="704dc342a89691638e9d8059b58ca210ca4cdb4cf06296dcbe3431a72b3c9687";
 const goodCert="Number of signers: 1\nSigner #1 certificate SHA-256 digest: "+cert+"\n"+signerPem;
 const entries="AndroidManifest.xml\nclasses.dex\nassets/index.android.bundle\nlib/arm64-v8a/libreactnative.so\n";
-const digestKeys=["appConfigSha256","appGradleSha256","wrapperPropertiesSha256","gradleWrapperJarSha256","bundleSha256","manifestSha256","hostSha256","legacyBackupSha256","extractionBackupSha256","templateSha256"];
+const digestKeys=["appConfigSha256","appGradleSha256","wrapperPropertiesSha256","gradleWrapperJarSha256","bundleSha256","manifestSha256","hostSha256","legacyBackupSha256","extractionBackupSha256","templateSha256","localNetworkPolicySha256"];
 function metadataFixture(){return {artifactType:{type:'APK'},applicationId:'com.tanik',variantName:'debug',elements:[{outputFile:'app-debug.apk',type:'SINGLE',filters:[],versionName:'0.1.0',versionCode:1}]};}
 function preparedFixture(){return {sourceSha:'b'.repeat(40),applicationId:'com.tanik',label:'Tanik',mode:'embedded-development-synthetic-only',bundleBytes:512,apkBuilt:false,deviceAccepted:false,...Object.fromEntries(digestKeys.map(k=>[k,'a'.repeat(64)]))};}
 
@@ -141,4 +141,17 @@ test('every real APK certificate verification requests public PEM bytes',()=>{
     assert.equal(calls.length,name==='compile-mobile-qa-apk'?2:1,name);
     assert.ok(calls.every(call=>call.endsWith("'--print-certs-pem'")),name);
   }
+});
+
+test('real packaged debug manifest preflight runs before assembly and retains final verification',()=>{
+  const compiler=readFileSync(new URL('../../scripts/native/compile-mobile-qa-apk.mjs',import.meta.url),'utf8');
+  const verifier=readFileSync(new URL('../../scripts/native/verify-mobile-qa-apk.mjs',import.meta.url),'utf8');
+  const build=compiler.slice(compiler.indexOf('export function compileMobileQa('));
+  const task=build.indexOf("':app:processDebugManifestForPackage'");
+  const gate=build.indexOf("verifyManifest(decodeApkXml(readFileSync(packagedManifest,'utf8')),notifications)");
+  assert.ok(task>=0&&task<gate&&gate<build.indexOf("':app:assembleDebug'"));
+  assert.match(compiler,/mobile-qa-manifest-policy\.mjs/);
+  assert.match(verifier,/mobile-qa-manifest-policy\.mjs/);
+  assert.match(verifier,/verifyManifest\(decoded,notifications\)/);
+  assert.match(verifier,/\['manifest','print',apk\]/);
 });

@@ -206,3 +206,11 @@ test('native library presence does not substitute for ELF and alignment checks',
   assert.ok(run.indexOf('verifyRequiredNativeLibraries(libraries);')<run.indexOf('verifyElfLoadAlignment(bytes)'));
   assert.ok(run.indexOf('verifyElfLoadAlignment(bytes)')<run.indexOf('fullIntegrityAccepted:true'));
 });
+
+test('shared manifest policy rejects local-network access and reports all unreviewed permission names',()=>{
+  const m=manifestFixture(),local='android.permission.ACCESS_LOCAL_NETWORK';
+  m.children.push(node('uses-permission',{'android:name':local}));
+  assert.throws(()=>verifyManifest(m),/Unreviewed APK permission: android\.permission\.ACCESS_LOCAL_NETWORK/);
+  m.children.push(node('uses-permission-sdk-23',{'android:name':'android.permission.READ_SMS'}));
+  assert.throws(()=>verifyManifest(m),/ACCESS_LOCAL_NETWORK, android\.permission\.READ_SMS/);
+});

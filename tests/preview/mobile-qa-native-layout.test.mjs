@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync,
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { QA_NATIVE_HOST_PATH } from '../../scripts/native/mobile-qa-identity.mjs';
-import { patchMainApplication } from '../../scripts/native/prepare-mobile-qa-native.mjs';
+import { patchMainApplication, QA_LOCAL_NETWORK_SOURCE } from '../../scripts/native/prepare-mobile-qa-native.mjs';
 import { collectPreparedNativeFiles, measurePreparedNativeFiles, patchQaSigning, verifyPreparation } from '../../scripts/native/compile-mobile-qa-apk.mjs';
 
 // Synthetic native layout, with independent expected paths, not derived from
@@ -20,7 +20,8 @@ const PATHS={
   manifestSha256:'android/app/src/main/AndroidManifest.xml',hostSha256:CANONICAL,
   legacyBackupSha256:'android/app/src/main/res/xml/tanik_qa_backup_rules.xml',
   extractionBackupSha256:'android/app/src/main/res/xml/tanik_qa_data_extraction_rules.xml',
-  templateSha256:'node_modules/expo/template.tgz'
+  templateSha256:'node_modules/expo/template.tgz',
+  localNetworkPolicySha256:'node_modules/expo/android/src/main/java/expo/modules/LocalNetworkPermission.kt'
 };
 const HOST='package com.tanik\nclass MainApplication { val host = ExpoReactHostFactory.getDefaultReactHost(\n context = applicationContext,\n packageList = packages\n) }\n';
 const FACTORY='fun getDefaultReactHost(jsBundleAssetPath: String = "index.android.bundle", useDevSupport: Boolean = true) {}';
@@ -32,7 +33,7 @@ function withLayout(fn){
   try{
     const host=patchMainApplication(HOST,FACTORY);
     const contents={...Object.fromEntries(Object.keys(PATHS).map(k=>[k,'synthetic '+k])),
-      appGradleSha256:GRADLE,hostSha256:host,bundleSha256:'/* synthetic development JS */\n'.repeat(10)+'global.__DEV__ = true;'};
+      appGradleSha256:GRADLE,hostSha256:host,localNetworkPolicySha256:QA_LOCAL_NETWORK_SOURCE,bundleSha256:'/* synthetic development JS */\n'.repeat(10)+'global.__DEV__ = true;'};
     for(const [key,path] of Object.entries(PATHS)){
       const file=join(root,path);
       mkdirSync(dirname(file),{recursive:true});
@@ -95,4 +96,13 @@ test('all executable native stages use shared path and fresh evidence collection
   assert.match(verifier,/nativeFiles=collectPreparedNativeFiles\(root\)/);
   assert.match(verifier,/const native=measurePreparedNativeFiles\(nativeFiles,\{signedGradle:true\}\)/);
   for(const text of [preparation,compiler,verifier])assert.ok(!text.includes(LEGACY));
+});
+
+test('modified Expo local-network request policy is rejected by both measurement stages',()=>{
+  withLayout(root=>{
+    const files=collectPreparedNativeFiles(root);
+    writeFileSync(files.localNetworkPolicySha256,QA_LOCAL_NETWORK_SOURCE.replace('= false','= true'));
+    assert.throws(()=>measurePreparedNativeFiles(files),/QA local-network request suppression changed/);
+    assert.throws(()=>measurePreparedNativeFiles(files,{signedGradle:true}),/QA local-network request suppression changed/);
+  });
 });
