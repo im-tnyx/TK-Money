@@ -11,6 +11,7 @@ import {
   commandSessionHasLiveMember, currentBootId, groupListener, inspectManagedMetro, isMobileCommand, listeners, metroGroup,
   ownedMetro, processIdentity, processStat, readManagedRecordSnapshot, retryOwnership, runSettledPreviewCommand,
   METRO_CUSTODY_FILE, readMetroCustodySnapshot, requireRunningMetroCustody, requireSettledMetroCustody,
+  requireSupervisedMetroIdentity,
 } from '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
 
 export { isMobileCommand };
@@ -370,6 +371,7 @@ export async function checkedManagedRecord(recoverStale = false, recordPath = PI
     return null;
   }
   const { record } = snapshot;
+  if (checkpoint) requireSupervisedMetroIdentity(record);
   const inspect = () => inspectManagedMetro(record, ROOT, recordPath);
   const { state } = await retryOwnership(inspect, { checkpoint });
   if (state === 'OWNED_METRO') return record;
@@ -766,6 +768,7 @@ export async function stopManaged(record, manual = false, checkpoint) {
   if (checkpoint && manual) throw Error('ACTIVE_EVENT_INPUT_DENIED');
   if (checkpoint) await checkpoint();
   if (!record) return;
+  if (checkpoint) requireSupervisedMetroIdentity(record);
   const snapshot = readManagedRecordSnapshot(PID_FILE);
   if (!snapshot || JSON.stringify(snapshot.record) !== JSON.stringify(record)) {
     throw Error('RECORD_CHANGED: Managed Metro record changed before shutdown.');
@@ -1070,6 +1073,9 @@ export async function syncSelected(before, target, manual = false, activeOnly = 
       throw Error('ACTIVE_REFRESH_CHECKPOINT_REQUIRED');
     }
   } else requireNoInterruptedRefresh();
+  // An event may replace only an already supervised Metro. Never let
+  // an event enter Git work or stop a legacy process as a migration.
+  if (checkpoint) requireSupervisedMetroIdentity(readManagedRecordSnapshot(PID_FILE)?.record);
   if (!/^[0-9a-f]{40}$/.test(target) || (await git('FETCH_HEAD', 'rev-parse', 'FETCH_HEAD^{commit}')).trim() !== target) {
     throw Error('Prepared bundle commit no longer matches the selected revision.');
   }

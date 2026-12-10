@@ -11,7 +11,7 @@ import {
   validSession, readSession, writeSession, refreshActiveRevision, runSessionCycle, requireWorkerReady, POLL_MS,
   createMetadataReader, takeLocalMetadataToken, activeDiagnostic,
   readPendingRefresh, recoverInterruptedRefresh, beginPendingRefresh, finishPendingRefresh, retargetPendingRefresh,
-  prepareSource, refreshRetryDelay, requireIdleGit, createEventCycleCallbacks,
+  prepareSource, prepareEventSource, refreshRetryDelay, requireIdleGit, createEventCycleCallbacks,
 } from '../../.github/scripts/codespaces/active-preview-session.mjs';
 import { buildActivePreviewProgram } from '../../.github/scripts/codespaces/build-active-preview-program.mjs';
 import { requireSourceDiff } from '../../.github/scripts/codespaces/verify-preview-source-tree.mjs';
@@ -22,7 +22,8 @@ const head = 'a'.repeat(40), base = 'b'.repeat(40), next = 'c'.repeat(40);
 const generation = '11111111-1111-1111-1111-111111111111';
 const boot = '22222222-2222-2222-2222-222222222222:10';
 const repo = { id: 1475367706, full_name: 'im-tnyx/TK-Money' };
-const metro = { pid: 1234, startTicks: '42', bootId: boot.split(':')[0], port: 8081 };
+const metro = { pid: 1234, startTicks: '42', bootId: boot.split(':')[0], port: 8081,
+  custodyId: '66666666-6666-4666-8666-666666666666' };
 const session = { generation, boot, name: 'fixture-preview', id: '42', pr: 22,
   branch: 'feat/source', platform: 'all', head, base, mergeBase: base,
   workerPid: 1235, workerTicks: '43', metro };
@@ -35,6 +36,7 @@ function fixture(overrides = {}) {
   const events = [];
   return { events, ops: {
     requireLocal: async () => { events.push('local'); },
+    requireEventAdmission: () => true,
     requirePublicationCustody: () => { events.push('publication-custody'); return true; },
     read: async path => { assert.equal(path, 'pulls/22'); events.push('read'); return pr(); },
     select: async () => { events.push('select'); return selected; },
@@ -615,6 +617,9 @@ test('hard interruption under real flock leaves a durable recovery checkpoint; o
     // The legacy PID marker may need its existing five-second stale grace.
     await withStartupLock(state, () => {
       assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, boot), /ACTIVE_RECOVERY_REQUIRES_NEW_BOOT/);
+      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, boot.split(':')[0] + ':11'), /ACTIVE_RECOVERY_REQUIRES_NEW_BOOT/);
+      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, 'invalid:11'), /ACTIVE_BOOT_DENIED/);
+      assert.equal(existsSync(path), true);
       assert.throws(() => recoverInterruptedRefresh(path, 'other-preview', session.id, root, newBoot), /ACTIVE_RECOVERY_IDENTITY_DENIED/);
       writeFileSync(join(root, 'source.txt'), 'unsaved owner work\n');
       assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), /ACTIVE_RECOVERY_OWNER_REQUIRED/);
@@ -628,7 +633,14 @@ test('hard interruption under real flock leaves a durable recovery checkpoint; o
       assert.equal(readFileSync(lock, 'utf8'), 'fixture lock');
       rmSync(lock); // fixture owner, never production recovery
       assert.doesNotThrow(() => requireIdleGit(root));
+      const journalPath = join(state, 'metro-custody.jsonl');
+      const reservation = { version: 1, id: metro.custodyId, bootId: newBoot.split(':')[0], initTicks: '10', port: 8084 };
+      writeFileSync(journalPath, JSON.stringify(reservation) + '\n', { mode: 0o600 });
+      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), /ACTIVE_RECOVERY_CUSTODY_DENIED/);
+      assert.equal(existsSync(path), true);
+      writeFileSync(journalPath, JSON.stringify({ ...reservation, bootId: boot.split(':')[0] }) + '\n');
       assert.equal(recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), true);
+      assert.equal(existsSync(journalPath), true, 'source recovery must not remove Metro evidence');
       assert.doesNotThrow(() => requireNoInterruptedRefresh(state));
       assert.equal(git('rev-parse', 'HEAD'), target);
       assert.equal(git('status', '--porcelain=v1'), '');
@@ -1010,5 +1022,93 @@ test('event publication requires an explicit synchronous custody result', async 
     assert.equal(f.snapshot().writes, 0);
     assert.equal(f.snapshot().finishes, 0);
     assert.equal(f.snapshot().pending.target, next);
+  }
+});
+
+
+test('event admission refuses legacy or unproven persistent Metro before checkpoint or work', async () => {
+  const { custodyId, ...legacy } = metro;
+  for (const [candidate, guard] of [[legacy, () => assert.fail('legacy must not be inspected as supervised')],
+    [metro, undefined], [metro, () => false], [metro, async () => true],
+    [metro, () => { throw Error('ACTIVE_METRO_CUSTODY_LOST'); }]]) {
+    const f = eventFixture();
+    f.replace({ ...session, metro: candidate });
+    f.ops.requireEventAdmission = guard;
+    await assert.rejects(f.callbacks.reconcile(f.ctx), /ACTIVE_SUPERVISED_METRO_REQUIRED|ACTIVE_METRO_CUSTODY_LOST/);
+    assert.deepEqual(f.events, []);
+    assert.equal(f.snapshot().pending, null);
+    assert.equal(f.snapshot().writes, 0);
+    assert.equal(f.snapshot().finishes, 0);
+  }
+});
+
+test('event terminal metadata after mutation revokes only generation and retains exact recovery evidence', async () => {
+  for (const last of [null, pr(next, { state: 'closed' }), pr(next, { changed_files: 2 })]) {
+    const f = eventFixture();
+    let reads = 0;
+    f.ops.read = async () => ++reads === 3 ? last : pr();
+    f.ops.requirePublicationCustody = () => assert.fail('terminal mutation cannot publish');
+    assert.equal(await f.callbacks.reconcile(f.ctx), 'revoked');
+    assert.equal(f.events.includes('sync'), true);
+    assert.equal(f.snapshot().record, null);
+    assert.equal(f.snapshot().revokes, 1);
+    assert.equal(f.snapshot().writes, 0);
+    assert.equal(f.snapshot().finishes, 0);
+    assert.equal(f.snapshot().pending.target, next);
+    await f.callbacks.revoke({ generation, pr: session.pr });
+    assert.equal(f.snapshot().revokes, 1);
+    assert.equal(f.snapshot().pending.target, next);
+  }
+});
+
+test('event pre-mutation terminal or retry clears only after fresh local custody proof', async () => {
+  for (const kind of ['revoke', 'retry']) {
+    for (const verified of [true, false]) {
+      const f = eventFixture();
+      let reads = 0, samples = 0;
+      f.ops.read = async () => {
+        reads++;
+        return kind === 'revoke' ? null : pr(reads === 1 ? next : 'd'.repeat(40));
+      };
+      f.ops.requirePublicationCustody = candidate => {
+        assert.deepEqual(candidate, session);
+        samples++;
+        return verified;
+      };
+      if (verified) {
+        assert.equal(await f.callbacks.reconcile(f.ctx), kind === 'revoke' ? 'revoked' : 'retry');
+        assert.equal(f.snapshot().pending, null);
+        assert.equal(f.snapshot().finishes, 1);
+      } else {
+        await assert.rejects(f.callbacks.reconcile(f.ctx), /ACTIVE_PUBLICATION_DENIED/);
+        assert.ok(f.snapshot().pending);
+        assert.equal(f.snapshot().finishes, 0);
+      }
+      assert.equal(samples, 1);
+      assert.equal(f.events.includes('sync'), false);
+      assert.equal(f.snapshot().writes, 0);
+    }
+  }
+});
+
+
+test('event source movement during real prepare adapter retains checkpoint and denies retry', async () => {
+  const f = eventFixture();
+  let temporaryPath;
+  f.ops.prepare = (active, target, event) => prepareEventSource(active, target, event, async (cwd, args) => {
+    temporaryPath = cwd;
+    if (args[0] === 'rev-parse') return 'd'.repeat(40) + '\n';
+    return '';
+  }, () => assert.fail('moved source must not reach tree verification'));
+  try {
+    await assert.rejects(f.callbacks.reconcile(f.ctx), /ACTIVE_REFRESH_RECOVERY_REQUIRED/);
+    assert.equal(f.snapshot().pending.target, next);
+    assert.equal(f.snapshot().finishes, 0);
+    assert.equal(f.snapshot().writes, 0);
+    assert.equal(f.events.includes('sync'), false);
+    assert.ok(temporaryPath && existsSync(temporaryPath));
+  } finally {
+    // Fixture-only cleanup of the disposable temporary directory.
+    if (temporaryPath) rmSync(temporaryPath, { recursive: true, force: true });
   }
 });

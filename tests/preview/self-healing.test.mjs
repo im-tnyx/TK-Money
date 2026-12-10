@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   classifyRecord, listenerState, processStat, readManagedRecord, retryOwnership,
   currentBootId, readMetroCustodySnapshot, METRO_CUSTODY_FILE, requireSettledMetroCustody,
+  kernelBootChanged, requireSupervisedMetroIdentity,
 } from '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
 import {
   checkedManagedRecord, checkStartupIdentity, previewAction, requireStartupIdentity,
@@ -814,4 +815,88 @@ test('persistent Metro supervisor loss and escaped descendant settlement use act
       // The bounded synthetic child has exited before the successful
       // fixture return; no production process or state was used.
     } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+
+test('shared kernel recovery policy rejects malformed boot values and legacy event identity', () => {
+  const first = '11111111-1111-4111-8111-111111111111';
+  const next = '22222222-2222-4222-8222-222222222222';
+  assert.equal(kernelBootChanged(first, first), false);
+  assert.equal(kernelBootChanged(first, next), true);
+  for (const malformed of [undefined, '', first + ':1', [first]]) {
+    assert.throws(() => kernelBootChanged(malformed, next), /ACTIVE_BOOT_DENIED/);
+    assert.throws(() => kernelBootChanged(first, malformed ?? ''), /ACTIVE_BOOT_DENIED/);
+  }
+  assert.throws(() => requireSupervisedMetroIdentity(record), /ACTIVE_SUPERVISED_METRO_REQUIRED/);
+  const supervised = { ...record, bootId: first, custodyId: next };
+  assert.equal(requireSupervisedMetroIdentity(supervised), supervised);
+});
+
+
+test('abrupt controller loss after persistent launch receipt blocks restart until positive settlement',
+  { skip: process.platform !== 'linux', timeout: 30000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tk-metro-controller-loss-'));
+    const state = join(dir, '.cache', 'tk-money-expo-preview');
+    const path = join(state, 'metro.json'), release = join(dir, 'release');
+    const journal = join(state, METRO_CUSTODY_FILE);
+    const starter = new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url).href;
+    const preflight = new URL('../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs', import.meta.url).href;
+    mkdirSync(state, { recursive: true, mode: 0o700 });
+    const fake = [
+      'const fs=require("node:fs");const until=Date.now()+12000;',
+      'setInterval(()=>{if(fs.existsSync('+JSON.stringify(release)+')||Date.now()>until)process.exit(0)},20);',
+    ].join('\n');
+    writeFileSync(join(dir, 'npm'), '#!'+process.execPath+'\n'+fake+'\n', { mode: 0o700 });
+    const program = [
+      'import os from "node:os";import {syncBuiltinESMExports} from "node:module";',
+      'import {existsSync} from "node:fs";',
+      'os.homedir=()=>'+JSON.stringify(dir)+';syncBuiltinESMExports();',
+      'const {startAttempt,withStartupLock}=await import('+JSON.stringify(starter)+');',
+      'const {readMetroCustodySnapshot}=await import('+JSON.stringify(preflight)+');',
+      'const path='+JSON.stringify(path)+';',
+      'await withStartupLock('+JSON.stringify(state)+',()=>startAttempt("synthetic",false,8084,async()=>{',
+      '  const j=readMetroCustodySnapshot(path);if(j?.launch&&!existsSync(path)){',
+      '    process.send("launch-receipt");await new Promise(()=>setInterval(()=>{},1000));',
+      '  }',
+      '}));',
+    ].join('\n');
+    let child;
+    const until = async predicate => {
+      const deadline = Date.now()+9000;
+      while (!predicate()) {
+        if (Date.now()>deadline) throw Error('FIXTURE_TIMEOUT');
+        await new Promise(resolve => setTimeout(resolve,25));
+      }
+    };
+    try {
+      child = spawn(process.execPath,['--input-type=module','-e',program], {
+        env:{...process.env,PATH:dir+':'+process.env.PATH},stdio:['ignore','ignore','ignore','ipc'],
+      });
+      const exited = once(child,'exit');
+      const [message] = await once(child,'message',{signal:AbortSignal.timeout(8000)});
+      assert.equal(message,'launch-receipt');
+      assert.equal(existsSync(path),false);
+      const reservation = readMetroCustodySnapshot(path);
+      assert.ok(reservation.launch);
+      assert.equal(reservation.settled,undefined);
+      // Only the spawned disposable controller handle is fault-injected.
+      assert.equal(child.kill('SIGKILL'),true);
+      assert.deepEqual(await exited,[null,'SIGKILL']);
+      await assert.rejects(checkedManagedRecord(false,path), /ACTIVE_METRO_CUSTODY_PENDING/);
+      assert.equal(existsSync(journal),true);
+      assert.equal(processStat(reservation.launch.pid)?.startTicks,reservation.launch.startTicks);
+      writeFileSync(release,'release');
+      await until(()=>{
+        try {return Boolean(requireSettledMetroCustody(null,path));}
+        catch(error){if(error?.code==='OWNERSHIP_RACE')return false;throw error;}
+      });
+      await withStartupLock(state,async()=>{
+        assert.equal(await checkedManagedRecord(true,path),null);
+        assert.equal(existsSync(journal),false);
+      },15);
+    } finally {
+      writeFileSync(release,'release');
+      if(child&&child.exitCode===null&&child.signalCode===null){const exited=once(child,'exit');child.kill();await exited;}
+      rmSync(dir,{recursive:true,force:true});
+    }
   });

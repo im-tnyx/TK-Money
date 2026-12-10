@@ -417,6 +417,16 @@ export function currentBootId() {
   return readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim();
 }
 
+// Shared recovery policy: a namespace/init restart is not proof that
+// descendants on the same kernel have gone away.
+export function kernelBootChanged(previous, current = currentBootId()) {
+  if (typeof previous !== 'string' || typeof current !== 'string' ||
+      !CUSTODY_UUID.test(previous) || !CUSTODY_UUID.test(current)) {
+    throw Error('ACTIVE_BOOT_DENIED');
+  }
+  return previous !== current;
+}
+
 async function freePort(port = 8081) {
   return new Promise((done, fail) => {
     const server = createServer();
@@ -526,6 +536,17 @@ function linkedCustody(record, managedPath) {
   return journal;
 }
 
+// A legacy PID record is not a persistent supervisor admission. Keep
+// legacy/manual operation supported, but deny the event-only path.
+export function requireSupervisedMetroIdentity(record) {
+  if (!record || typeof record.custodyId !== 'string' || !CUSTODY_UUID.test(record.custodyId) ||
+      typeof record.bootId !== 'string' || !CUSTODY_UUID.test(record.bootId) ||
+      !custodyPid(record.pid) || !custodyTicks(record.startTicks)) {
+    throw Error('ACTIVE_SUPERVISED_METRO_REQUIRED');
+  }
+  return record;
+}
+
 export function requireRunningMetroCustody(record, managedPath = recordPath) {
   const journal = linkedCustody(record, managedPath);
   if (!journal) return null; // pre-existing manual/legacy Metro
@@ -559,7 +580,7 @@ export function requireSettledMetroCustody(record, managedPath = recordPath, all
   const journal = linkedCustody(record, managedPath);
   if (!journal) return null;
   const { header, launch, settled } = journal;
-  const newBoot = header.bootId !== currentBootId();
+  const newBoot = kernelBootChanged(header.bootId);
   if (newBoot && !allowNewBoot) throw Error('ACTIVE_METRO_CUSTODY_BOOT_CHANGED');
   // Do not treat a changed init PID/start time as a kernel reboot. On the
   // same kernel require positive supervisor settlement evidence.
@@ -615,6 +636,13 @@ export function requirePreviewListenerNow(expected, managedPath = recordPath, pr
     throw Error('ACTIVE_METRO_PUBLICATION_DENIED');
   }
   return identity;
+}
+
+// Event admission and publication both require the actual linked journal,
+// not merely a syntactically valid custody ID supplied by a caller.
+export function requireSupervisedPreviewListenerNow(expected, managedPath = recordPath, projectRoot = root) {
+  requireSupervisedMetroIdentity(expected);
+  return requirePreviewListenerNow(expected, managedPath, projectRoot);
 }
 
 async function main() {

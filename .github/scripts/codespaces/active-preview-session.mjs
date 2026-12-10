@@ -9,7 +9,9 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { setTimeout as wait, setImmediate as yieldIO } from 'node:timers/promises';
 import { TextDecoder } from 'node:util';
-import { currentBootId, processStat, requirePreviewListener, requirePreviewListenerNow,
+import { currentBootId, kernelBootChanged, listeners, processStat, readManagedRecordSnapshot,
+  readMetroCustodySnapshot, requirePreviewListener, requireSettledMetroCustody,
+  requireSupervisedMetroIdentity, requireSupervisedPreviewListenerNow,
   runSettledPreviewCommand } from './preflight-pr-codespaces-preview.mjs';
 import { ACTIVE_REFRESH_PENDING_FILE, requireGitLfs, requireNoInterruptedRefresh,
   requireCompleteDependencies, syncSelected, syncStateDirectory, withStartupLock, requireEventGitLfs } from '../../../scripts/codespaces/start-codespace-expo.mjs';
@@ -480,13 +482,39 @@ export function recoverInterruptedRefresh(path, name, id, root = ROOT, boot = bo
   const pending = readPendingRefresh(path);
   if (!pending) return false;
   if (pending.name !== name || pending.id !== id) deny('ACTIVE_RECOVERY_IDENTITY_DENIED');
-  if (pending.boot === boot) deny('ACTIVE_RECOVERY_REQUIRES_NEW_BOOT');
+  const parseBoot = value => {
+    if (typeof value !== 'string') deny('ACTIVE_BOOT_DENIED');
+    const [kernel, init, ...extra] = value.split(':');
+    if (extra.length || !UUID.test(kernel ?? '') || !validTicks(init)) deny('ACTIVE_BOOT_DENIED');
+    return kernel;
+  };
+  const previousKernel = parseBoot(pending.boot);
+  if (!kernelBootChanged(previousKernel, parseBoot(boot))) deny('ACTIVE_RECOVERY_REQUIRES_NEW_BOOT');
+  // A source checkpoint and persistent Metro journal may describe the
+  // same interrupted operation. Never clear the former while evidence
+  // from a different kernel or an occupied runtime remains.
+  const managedPath = join(dirname(path), 'metro.json');
+  const verifyCustody = () => {
+    const snapshot = readManagedRecordSnapshot(managedPath);
+    const metro = snapshot?.record;
+    const journal = readMetroCustodySnapshot(managedPath);
+    if (journal || metro?.custodyId) {
+      if (!journal || journal.header.bootId !== previousKernel) deny('ACTIVE_RECOVERY_CUSTODY_DENIED');
+      const settled = requireSettledMetroCustody(metro ?? null, managedPath, true);
+      if (!settled || settled.raw !== journal.raw || settled.stamp !== journal.stamp ||
+          listeners(journal.header.port).size) deny('ACTIVE_RECOVERY_CUSTODY_DENIED');
+    }
+    return { metro: snapshot?.stamp, journal: journal?.stamp };
+  };
+  const custody = verifyCustody();
   try {
     requireIdleGit(root);
     const head = git(root, ['rev-parse', 'HEAD']).trim();
     if (![pending.before, pending.target].includes(head)) deny('ACTIVE_RECOVERY_OWNER_REQUIRED');
     exactCheckout(head, root);
   } catch { deny('ACTIVE_RECOVERY_OWNER_REQUIRED'); }
+  const current = verifyCustody();
+  if (current.metro !== custody.metro || current.journal !== custody.journal) deny('ACTIVE_RECOVERY_CUSTODY_DENIED');
   finishPendingRefresh(path, pending);
   return true;
 }
@@ -598,11 +626,19 @@ export async function runSessionCycle(generation, identity, io, ops, eventInput)
       if (!sameRecord(io.read(), session)) throw new ActiveCycleFence('ACTIVE_GENERATION_CHANGED');
     },
   });
-  let pending, prepared = false, mutationEntered = false;
+  let pending, prepareEntered = false, prepared = false, mutationEntered = false;
   let result;
   try {
     if (event) {
       await event.checkpoint();
+      // A live legacy process cannot be retroactively placed under a
+      // subreaper. Check actual persistent custody before any event work
+      // or interrupted marker, and never automatically migrate it.
+      requireSupervisedMetroIdentity(session.metro);
+      if (typeof ops.requireEventAdmission !== 'function' ||
+          ops.requireEventAdmission(session) !== true) deny('ACTIVE_SUPERVISED_METRO_REQUIRED');
+      requireActiveSignal(event.signal);
+      if (!sameRecord(io.read(), session)) throw new ActiveCycleFence('ACTIVE_GENERATION_CHANGED');
       // Cover worker/supervisor loss even during pre-selection local reads.
       pending = io.begin(session, session);
       await event.checkpoint();
@@ -613,6 +649,7 @@ export async function runSessionCycle(generation, identity, io, ops, eventInput)
         if (event) await event.checkpoint();
         pending = event ? io.retarget(pending, selected) : io.begin(active, selected);
         if (event) await event.checkpoint();
+        prepareEntered = true;
         await ops.prepare(active, selected, ...(event ? [event] : []));
         prepared = true;
       },
@@ -654,7 +691,12 @@ export async function runSessionCycle(generation, identity, io, ops, eventInput)
   // supervisor or checkout changed. Recheck the actual local candidate
   // (including the verified superseded head, never the newer remote hint).
   // On any denial preserve the existing interrupted checkpoint.
-  const publication = event && ['unchanged', 'updated', 'refreshed', 'superseded'].includes(result.kind)
+  // A typed SourceMoved during prepare may leave temporary evidence
+  // even though all individual commands settled. Do not acknowledge
+  // retry or erase recovery in that case.
+  if (event && prepareEntered && !prepared) deny('ACTIVE_REFRESH_RECOVERY_REQUIRED');
+  const publication = event && (['unchanged', 'updated', 'refreshed', 'superseded'].includes(result.kind) ||
+    (!mutationEntered && ['retry', 'revoke'].includes(result.kind)))
     ? (result.session ?? session) : null;
   if (publication) {
     await event.checkpoint();
@@ -667,6 +709,7 @@ export async function runSessionCycle(generation, identity, io, ops, eventInput)
     // No asynchronous yield after this fresh custody/listener sample.
     // Require the synchronous operation to succeed explicitly; a missing
     // or promise-valued operation is not a publication authorization.
+    requireSupervisedMetroIdentity(publication.metro);
     if (typeof ops.requirePublicationCustody !== 'function' ||
         ops.requirePublicationCustody(publication) !== true) deny('ACTIVE_PUBLICATION_DENIED');
     requireActiveSignal(event.signal);
@@ -677,7 +720,9 @@ export async function runSessionCycle(generation, identity, io, ops, eventInput)
   // trusted callers, not external process death or same-UID interference.
   if (result.kind === 'revoke') {
     io.revoke();
-    if (pending) io.finish(pending);
+    // Terminal metadata after checkout/Metro mutation is not proof of a
+    // valid published local session. Keep the marker for explicit recovery.
+    if (pending && (!event || !mutationEntered)) io.finish(pending);
     return 'revoked';
   }
   if (result.session) io.write(result.session);
@@ -714,15 +759,18 @@ export function createEventCycleCallbacks(generation, pr, identity, io, ops, loc
   });
 }
 
+function requireEventMetroFence(candidate) {
+  assertContext(candidate.name, candidate.id);
+  if (bootIdentity() !== candidate.boot) deny('ACTIVE_BOOT_CHANGED');
+  requireCompleteDependencies();
+  requireSupervisedPreviewListenerNow(candidate.metro);
+  return true;
+}
+
 const operations = read => ({
   requireLocal,
-  requirePublicationCustody: candidate => {
-    assertContext(candidate.name, candidate.id);
-    if (bootIdentity() !== candidate.boot) deny('ACTIVE_BOOT_CHANGED');
-    requireCompleteDependencies();
-    requirePreviewListenerNow(candidate.metro);
-    return true;
-  },
+  requireEventAdmission: requireEventMetroFence,
+  requirePublicationCustody: requireEventMetroFence,
   read: (path, event) => read(path, event?.signal),
   select: (captured, session, event) => selectSnapshot(captured, session, async path => {
     if (event) await event.checkpoint();
@@ -898,7 +946,7 @@ export async function control(args) {
     await withStartupLock(STATE, async () => {
       revoke();
       if (recoverInterruptedRefresh(PENDING, name, id)) {
-        console.log('ACTIVE_INTERRUPTED_REFRESH_RECOVERED: verified clean detached checkout after boot change.');
+        console.log('ACTIVE_INTERRUPTED_REFRESH_RECOVERED: verified clean detached checkout after kernel boot change.');
       }
     }, 240);
     console.log('ACTIVE_SESSION_DISARMED');
