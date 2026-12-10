@@ -3,6 +3,11 @@ import type { BankMetadataIntent } from './application/bank-lifecycle-journal';
 import type { SharedAccountRow } from './application/shared-account-repository';
 import type { SharedRuntimeSnapshot } from './application/shared-account-runtime';
 
+// Admission inspects recovery presence, never decodes a version-specific create command.
+export type BankManagementView = Pick<SharedRuntimeSnapshot,
+  'status' | 'busy' | 'editor' | 'rows' | 'revision' | 'bankManagement'> &
+  Readonly<{ recovery: unknown; bankRecovery?: unknown }>;
+
 export type BankManagementTarget = Readonly<{ row: SharedAccountRow; revision: number }>;
 
 export function hasBankManagementRevision(row: SharedAccountRow): boolean {
@@ -12,7 +17,7 @@ export function hasBankManagementRevision(row: SharedAccountRow): boolean {
 
 /** Exact displayed row capability. V3 has neither lifecycle capability nor
  * Bank metadata revisions. Runtime and journal independently verify admission. */
-export function isCurrentBankManagementTarget(target: BankManagementTarget, current: SharedRuntimeSnapshot): boolean {
+export function isCurrentBankManagementTarget(target: BankManagementTarget, current: BankManagementView): boolean {
   return current.status === 'ready' && !current.busy && !current.recovery && !current.bankRecovery && !current.editor &&
     current.bankManagement !== undefined && current.revision === target.revision &&
     hasBankManagementRevision(target.row) && target.row.account.status === 'active' &&
@@ -20,7 +25,7 @@ export function isCurrentBankManagementTarget(target: BankManagementTarget, curr
 }
 
 /** Pure UI admission; no identity allocation or write during render. */
-export function prepareBankManagementIntent(target: BankManagementTarget, current: SharedRuntimeSnapshot,
+export function prepareBankManagementIntent(target: BankManagementTarget, current: BankManagementView,
     kind: 'rename' | 'archive', name: string): BankMetadataIntent | null {
   if (!isCurrentBankManagementTarget(target, current)) return null;
   const { account, balance, bankRevision } = target.row;
