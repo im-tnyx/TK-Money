@@ -149,7 +149,11 @@ export function createIsolatedAccountUpgradeOrchestrator(open: Open) {
     const view = core.getSnapshot();
     requireUpgrade(view.status !== 'runtime');
     return view;
-  } });
+  },
+    continueUpgrade: (expected: UpgradeSnapshot) => core.continueUpgrade(expected),
+    inspect: (expected: UpgradeSnapshot) => core.inspect(expected),
+    recover: (action: RecoveryAction, expected: UpgradeSnapshot) => core.recover(action, expected),
+  });
 }
 
 /** Explicit isolated C8c candidate. Same exclusive capability and exact V10
@@ -332,15 +336,15 @@ function createUpgradeOwner(open: Open, clock?: () => Date) {
       claimed.add(open); ownsCapability = true;
       return run(true);
     },
-    continueUpgrade(expected: UpgradeSnapshot): Promise<boolean> {
+    continueUpgrade(expected: IntegratedV10Snapshot): Promise<boolean> {
       if (working || terminal || !ownsCapability || snapshot !== expected || snapshot.status !== 'continue-required') return Promise.resolve(false);
       return run(true);
     },
-    inspect(expected: UpgradeSnapshot): Promise<boolean> {
+    inspect(expected: IntegratedV10Snapshot): Promise<boolean> {
       if (working || terminal || !ownsCapability || snapshot !== expected || snapshot.status !== 'inspection-required') return Promise.resolve(false);
       return run(false); // Reconciliation is not permission to migrate.
     },
-    async recover(action: RecoveryAction, expected: UpgradeSnapshot): Promise<boolean> {
+    async recover(action: RecoveryAction, expected: IntegratedV10Snapshot): Promise<boolean> {
       if (working || terminal || snapshot !== expected || snapshot.status !== 'recovery' || !owner || !allowed(action, snapshot.pending)) return false;
       const { version, pending } = snapshot, current = owner;
       working = true;
