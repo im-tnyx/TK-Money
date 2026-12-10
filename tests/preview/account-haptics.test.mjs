@@ -21,7 +21,7 @@ test('saved Bank payment triggers share preference-gated haptics with exact admi
   const change = hook.slice(hook.indexOf('function changeMode'), hook.indexOf('function editorAction'));
   const confirm = hook.slice(hook.indexOf('async function confirmMode'), hook.indexOf('usePreventRemove(isSubmitting'));
   assert.match(hook, /const \{ tap \} = useHapticFeedback\(\)/);
-  assert.match(open, /if \(!accountId \|\| paymentModes === null \|\| paymentSheet !== null \|\| submitting.current \|\| !currentRead\(\) \|\|/);
+  assert.match(open, /if \(month.isOpen\(\) \|\| !accountId \|\| paymentModes === null \|\| paymentSheet !== null \|\| submitting.current \|\| !currentRead\(\) \|\|/);
   assert.match(open, /tap\(\);\s*setNotice\(null\);\s*updateSheet\(/);
   assert.match(hook, /onOpenPaymentModes: \(\) => openPaymentSheet\('list'\), onAddPaymentMode: \(\) => openPaymentSheet\('add'\)/);
   assert.match(screen, /onPress=\{onOpenPaymentModes\}/);
@@ -36,7 +36,7 @@ test('saved Bank payment triggers share preference-gated haptics with exact admi
   assert.doesNotMatch(close, /\btap\(\)/);
   assert.match(close, /if \(!displayed \|\| submitting.current \|\| sheetRef.current\?\.key !== displayed.key\) return;/);
   assert.match(hook, /return \(\) => \{ focus.current = false; focusEpoch.current\+\+; updateSheet\(null\); Keyboard.dismiss\(\); \}/);
-  assert.match(screen, /onDismiss=\{onDismissPaymentSheet\} onPressDismiss=\{onPressDismissPaymentSheet\}/);
+  assert.match(screen, /onDismiss=\{monthPicker \? monthPicker.onDismiss : onDismissPaymentSheet\}\s*onPressDismiss=\{monthPicker \? monthPicker.onPressDismiss : onPressDismissPaymentSheet\}/);
   assert.match(hook, /function retryHistory\(\) \{[^]*?if \(!focused\(\) \|\| submitting.current[^]*?tap\(\);\s*setRetry/);
   assert.doesNotMatch(hook, /expo-haptics|Vibration\.vibrate/);
 });

@@ -118,7 +118,7 @@ test('inline account currency choices preserve the amount editing width and circ
   assert.equal(currencySelectorTokens.touchSize - currencySelectorTokens.iconSize + currencySelectorTokens.gap, 12);
   assert.equal(3 * currencySelectorTokens.touchSize + 2 * currencySelectorTokens.gap, 132);
   assert.equal(accountFormTokens.paymentMode.listGap, 4);
-  assert.equal(accountFormTokens.paymentMode.disclosureIconSize, size.dp24);
+  assert.equal(accountFormTokens.paymentMode.disclosureIconSize, size.dp32);
   assert.equal(accountFormTokens.paymentMode.disclosureGap, size.dp2);
 });
 

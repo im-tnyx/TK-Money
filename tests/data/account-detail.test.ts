@@ -141,3 +141,16 @@ test('root guards detail reads and refuses closing while a read is in flight', a
     await assert.rejects(root.readCashHistory('a')); assert.equal(opens, 1);
   } finally { await root.close(); }
 });
+
+test('selecting a civil month updates only monthly posted flows, not current balance or full verified history', () => {
+  const h = fixture();
+  const december = buildAccountDetail(h.account.id, h, format, '2026-12');
+  const november = buildAccountDetail(h.account.id, h, format, '2026-11');
+  assert.deepEqual(december.monthly, { month: '2026-12', deposit: 'INR 150.00', withdraw: 'INR 50.00', total: 'INR 100.00' });
+  assert.deepEqual(november.monthly, { month: '2026-11', deposit: 'INR 0.00', withdraw: 'INR 0.00', total: 'INR 0.00' });
+  assert.equal(december.balance, november.balance);
+  assert.equal(december.deposit, november.deposit);
+  assert.equal(december.withdraw, november.withdraw);
+  assert.deepEqual(december.days, november.days);
+  assert.throws(() => buildAccountDetail(h.account.id, h, format, '2026-13'));
+});

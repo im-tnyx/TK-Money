@@ -68,7 +68,7 @@ test('C8c4 U02 U03 scene retirement guards each screen, Add close and confirmati
   assert.match(addController, /isFocused: \(\) => exitRoute.current.navigation.isFocused\(\) && \(exitRoute.current.integrated\?\.isSceneCurrent\?\.\(\) \?\? true\)/);
   assert.match(addController, /if \(integrated\?.isSceneCurrent && !integrated.isSceneCurrent\(\)\) return;/);
   assert.match(detailBinding, /return isSceneCurrent\(\) && selection === ticket && adapter.isEntryCurrent\(ticket, focused\)/);
-  assert.match(detail, /usePreventRemove\(paymentSheet !== null \|\| isSubmitting/);
+  assert.match(detail, /usePreventRemove\(paymentSheet !== null \|\| isSubmitting \|\| month.picker !== null/);
   assert.match(detail, /if \(sheetRef.current\) \{ closePaymentSheet\(sheetRef.current\); return; \}/);
   assert.match(manageBinding, /return isSceneCurrent\(\) && shown.status === 'runtime'/);
   assert.match(manage, /navigation.isFocused\(\) && isSceneCurrent\(\) && admittedBinding.ownerCurrent\(\)/);

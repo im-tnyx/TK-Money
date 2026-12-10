@@ -76,9 +76,9 @@ export function bindIntegratedAccountDetail(adapter: Adapter, entry: IntegratedA
   return Object.freeze({
     capture, eligible, isCurrent, read, ownerCurrent, currentRead, modeTarget, modeIntent, dispatchMode,
     getSnapshot: runtime.getSnapshot,
-    project(verified: IntegratedDetailRead, preferences: CurrencyPreferences) {
+    project(verified: IntegratedDetailRead, preferences: CurrencyPreferences, month?: string) {
       if (!currentRead(verified)) return null;
-      const model = buildAccountDetail(target.accountId, verified.history, money => formatAccountAmount(money, preferences));
+      const model = buildAccountDetail(target.accountId, verified.history, money => formatAccountAmount(money, preferences), month);
       const paymentModes = verified.history.account.type === 'bank' ? verified.history.paymentModes.map(mode => ({
         ...mode, label: BANK_MODE_TYPES.find(choice => choice.kind === mode.kind)!.label,
       })) : null;

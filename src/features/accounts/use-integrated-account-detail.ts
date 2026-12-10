@@ -12,6 +12,7 @@ import { BANK_MODE_TYPES, bankModeAvailability, createBankModeState, updateBankM
   type BankModeAction, type BankModeState } from './bank-payment-mode-draft';
 import type { SavedModeAction } from './saved-bank-mode-intent';
 import type { useAccountDetail } from './use-account-detail';
+import { useAccountDetailMonth } from './use-account-detail-month';
 
 type Adapter = ReturnType<typeof createIntegratedAccountScreenAdapter>;
 type Selection = Readonly<{ ticket: IntegratedAccountEntry; focus: object; retry: number }>;
@@ -87,6 +88,7 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
     read.selection.retry === retry && read.selection.ticket.snapshot === shown && isSceneCurrent() &&
     activeRead.current === read.selection && binding?.isCurrent(read.selection.ticket, () => true) ? read : null;
   const verified = current?.status === 'ready' ? current.verified : null;
+  const month = useAccountDetailMonth(entry, verified, () => !!model && liveRead() && !submitting.current && !sheetRef.current);
   let projection: ReturnType<NonNullable<typeof binding>['project']> = null;
   let message = !binding || !sameHost ? 'Account entry unavailable. Return to Account and select again.'
     : !initial.adapter.getStatus(shown).entryAllowed ? 'Verified history unavailable. Check storage or recovery on Account.'
@@ -99,7 +101,7 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
     else if (current?.status === 'missing') message = 'Account not found or inactive.';
     else if (verified) {
       try {
-        projection = binding.project(verified, preferences);
+        projection = binding.project(verified, preferences, month.month);
         if (projection) message = 'All posted movements, including opening balances, transfers and reversals.';
       } catch {
         message = 'Transaction history could not be verified.';
@@ -134,7 +136,7 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
     setRetry(next);
   }
   function openPaymentSheet(kind: 'list' | 'add') {
-    if (!verified || paymentModes === null || !liveRead() || submitting.current ||
+    if (month.isOpen() || !verified || paymentModes === null || !liveRead() || submitting.current ||
         (kind === 'add' && !canAddPaymentMode)) return;
     const existing = sheetRef.current;
     if (existing?.verified === verified && existing.preferences === preferences) return;
@@ -221,8 +223,9 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
       }
     }
   }
-  usePreventRemove(paymentSheet !== null || isSubmitting, () => {
-    if (paymentSheet) closePaymentSheet(paymentSheet);
+  usePreventRemove(paymentSheet !== null || isSubmitting || month.picker !== null, () => {
+    if (!submitting.current && month.isOpen()) month.close();
+    else if (paymentSheet) closePaymentSheet(paymentSheet);
   });
   const editor = paymentSheet && (paymentSheet.kind === 'add' || paymentSheet.kind === 'edit') ? paymentSheet.draft.editor : null;
   const action = paymentSheet ? editorAction(paymentSheet) : null;
@@ -245,7 +248,10 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
     onDelete: (id: string) => openModeAction(paymentSheet, 'delete', id),
   } : null;
   if (isSubmitting) message = 'Saving payment mode change. Keep this screen open.';
-  return { model, paymentModes, paymentSheet: paymentSheet?.kind ?? null, canAddPaymentMode, modeEditor, reduceMotion,
+  return { model, monthPicker: model ? month.picker : null,
+    monthAction: { label: month.label, accessibilityLabel: 'Choose summary month, ' + month.fullLabel,
+      disabled: !model || isSubmitting || paymentSheet !== null || month.picker !== null, onPress: month.open },
+    paymentModes, paymentSheet: paymentSheet?.kind ?? null, canAddPaymentMode, modeEditor, reduceMotion,
     savedModeActions, deleteConfirmation, modeWritesAvailable: writableTarget !== null, isSubmitting, notice,
     onOpenPaymentModes: () => openPaymentSheet('list'), onAddPaymentMode: () => openPaymentSheet('add'),
     onDismissPaymentSheet: () => closePaymentSheet(paymentSheet), onPressDismissPaymentSheet: pressDismissPaymentSheet,
@@ -253,6 +259,7 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
     onRetry: retryable ? retryHistory : undefined,
     onBack: () => {
       if (submitting.current || !focused()) return;
+      if (month.isOpen()) { month.close(); return; }
       if (sheetRef.current) { closePaymentSheet(sheetRef.current); return; }
       gate.current.open(() => live.current.onExit(initial.entry), () => {});
     },

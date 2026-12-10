@@ -19,7 +19,7 @@ test('account rows open standalone detail by stable ID through existing navigati
 test('detail uses centered shared toolbar, daily card with date, deposit, withdraw and rows', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
-  assert.match(detail, /<ScreenScaffold profile="detail" toolbar=\{\{ title: model\?\.name \?\? 'Account', onBack \}\}/);
+  assert.match(detail, /<ScreenScaffold profile="detail" toolbar=\{\{ title: model\?\.name \?\? 'Account', onBack, rightAction: monthAction \}\}/);
   assert.match(detail, /'Deposit'[\s\S]*?>Withdraw<[\s\S]*?>Total<[\s\S]*?'Balance'[\s\S]*?model\?\.days.map/);
   assert.doesNotMatch(detail, />Transaction History</);
   assert.match(detail, /model\?\.days.map\(day => <Card key=\{day.date\}[\s\S]*?day.date\}[\s\S]*?day.deposit\}[\s\S]*?day.withdraw\}[\s\S]*?day.rows.map/);
@@ -143,11 +143,11 @@ test('saved Bank detail puts verified linked mode count and shared Link action i
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const hook = read('src/features/accounts/use-account-detail.ts');
   const content = detail.slice(detail.indexOf('<Card border="outline">'), detail.indexOf('</Card>') + '</Card>'.length);
-  assert.match(content, /onPress=\{onOpenPaymentModes\}[\s\S]*?>\{paymentModes.length\} Linked Payment \{paymentModes.length === 1 \? 'Mode' : 'Modes'\}<[\s\S]*?<BankPaymentModeAddButton canAdd=\{canAddPaymentMode\} onAdd=\{onAddPaymentMode\} label="Link"/);
+  assert.match(content, /onPress=\{onOpenPaymentModes\}[\s\S]*?>\{paymentModes\.length === 0 \? 'Linked Payment Modes' : `\$\{paymentModes\.length\} Linked Payment \$\{paymentModes\.length === 1 \? 'Mode' : 'Modes'\}`\}<[\s\S]*?<BankPaymentModeAddButton canAdd=\{canAddPaymentMode\} onAdd=\{onAddPaymentMode\} label="Link"/);
   assert.match(content, /accessibilityValue=\{\{ text: String\(paymentModes.length\) \}\}/);
   assert.match(bank, /accessibilityLabel=\{label \+ ' Payment Mode'\}/);
   assert.doesNotMatch(content, /paymentModes\.map|No linked payment modes|<SavedBankPaymentModes/);
-  assert.match(detail, /overlay=\{paymentModes !== null && <BottomSheet[\s\S]*?<BankModeEditor \{\.\.\.modeEditor\} \/>[\s\S]*?<SavedBankPaymentModes rows=\{paymentModes\} actions=\{savedModeActions\} \/>/);
+  assert.match(detail, /overlay=\{\(monthPicker !== null \|\| paymentModes !== null\) && <BottomSheet[\s\S]*?<BankModeEditor \{\.\.\.modeEditor\} \/>[\s\S]*?<SavedBankPaymentModes rows=\{paymentModes\} actions=\{savedModeActions\} \/>/);
   assert.match(bank, /export function BankPaymentModeAddButton\(\{ canAdd, onAdd, label = 'Add' \}[\s\S]*?<Button label=\{label\}[\s\S]*?variant="outline" size="xs" width=\{accountFormTokens.paymentMode.addButtonWidth\}/);
   assert.match(bank, /<BankPaymentModeAddButton canAdd=\{canAdd\} onAdd=\{onAdd\}/);
   assert.match(hook, /requestedSheet\?\.accountId === accountId && requestedSheet\?\.retry === retry && requestedSheet\?\.revision === revision/);
@@ -201,7 +201,7 @@ test('shared account detail omits the history heading for all groups without dro
   assert.match(detail, /model \? 'No transactions' : 'History unavailable'/);
 });
 
-test('linked payment mode disclosure uses plain official arrows at 24dp with 2dp gap driven by the actual list sheet', () => {
+test('linked payment mode disclosure uses plain official arrows at 32dp with 2dp gap driven by the actual list sheet', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const hook = read('src/features/accounts/use-account-detail.ts');
   const icons = read('src/shared/ui/material-symbol.tsx');
@@ -209,17 +209,17 @@ test('linked payment mode disclosure uses plain official arrows at 24dp with 2dp
   const trigger = detail.slice(detail.indexOf('<Pressable accessibilityRole="button" accessibilityLabel="Linked Payment Modes"'), detail.indexOf('<BankPaymentModeAddButton canAdd='));
   assert.match(detail, /const paymentModesExpanded = paymentSheet === 'list';/);
   assert.match(trigger, /accessibilityState=\{\{ expanded: paymentModesExpanded \}\} onPress=\{onOpenPaymentModes\}/);
-  assert.match(trigger, /<MaterialSymbol name=\{paymentModesExpanded \? 'arrow_drop_down' : 'arrow_right'\}\s*size=\{accountFormTokens.paymentMode.disclosureIconSize\} color=\{colors.textPrimary\} \/>\s*<Text style=\{\[heading, styles.paymentHeadingLabel\]\}>\{paymentModes.length\} Linked Payment \{paymentModes.length === 1 \? 'Mode' : 'Modes'\}<\/Text>/);
+  assert.match(trigger, /<MaterialSymbol name=\{paymentModesExpanded \? 'arrow_drop_down' : 'arrow_right'\}\s*size=\{accountFormTokens.paymentMode.disclosureIconSize\} color=\{colors.textPrimary\} \/>\s*<Text style=\{\[heading, styles.paymentHeadingLabel\]\}>\{paymentModes\.length === 0 \? 'Linked Payment Modes' : `\$\{paymentModes\.length\} Linked Payment \$\{paymentModes\.length === 1 \? 'Mode' : 'Modes'\}`\}<\/Text>/);
   assert.doesNotMatch(trigger, /<Button|<View|border|background|radius|iconOnly/);
   assert.match(detail, /paymentHeading: \{ flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.disclosureGap \}/);
   assert.match(detail, /paymentHeadingLabel: \{ flexShrink: 1 \}/);
   assert.match(tokens, /leading: \{ iconSize: size.dp20/);
-  assert.match(tokens, /paymentMode: \{ disclosureIconSize: size.dp24, disclosureGap: size.dp2,/);
+  assert.match(tokens, /paymentMode: \{ disclosureIconSize: size.dp32, disclosureGap: size.dp2,/);
   assert.match(icons, /arrow_right: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M404-335\.69v-288\.62L548\.31-480 404-335\.69Z'/);
   assert.match(icons, /arrow_drop_down: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M480-411\.69 335\.69-556h288\.62L480-411\.69Z'/);
   assert.match(hook, /onOpenPaymentModes: \(\) => openPaymentSheet\('list'\)/);
   assert.match(hook, /function closePaymentSheet\(displayed: PaymentSheet \| null\) \{\s*if \(!displayed \|\| submitting.current \|\| sheetRef.current\?\.key !== displayed.key\) return;\s*Keyboard.dismiss\(\);\s*updateSheet\(null\);/);
-  assert.match(detail, /onDismiss=\{onDismissPaymentSheet\}/);
+  assert.match(detail, /onDismiss=\{monthPicker \? monthPicker.onDismiss : onDismissPaymentSheet\}/);
 });
 
 
@@ -234,7 +234,7 @@ test('saved mode confirmation binds exact sheet, runtime and stable IDs; no draf
   assert.match(hook, /displayed.kind === 'edit' && displayed.modeId/);
   assert.match(hook, /submitting.current = token;[^]*?tap\(\);[^]*?await runtime.manageBankPaymentMode\(intent, displayed.revision\)/);
   assert.match(hook, /focusEpoch.current !== epoch/);
-  assert.match(hook, /usePreventRemove\(isSubmitting, \(\) => \{\}\)/);
+  assert.match(hook, /usePreventRemove\(isSubmitting \|\| month.picker !== null, \(\) => \{ if \(!submitting.current && month.isOpen\(\)\) month.close\(\); \}\)/);
   assert.match(detail, /dismissDisabled=\{isSubmitting\}/);
   assert.match(detail, /accessibilityLabel="Confirm delete payment mode"[^]*?onPress=\{deleteConfirmation.onConfirm\}/);
   assert.match(detail, /Only the linked payment mode is removed. Financial history is retained/);
@@ -257,7 +257,7 @@ test('integrated Detail reuses the existing screen with a pinned saved entry and
   assert.match(binding, /activeRead === request && selected\(\) && isCurrent\(ticket, focused\)/);
   assert.match(binding, /adapter.readDetail\(ticket, current, focused\)/);
   assert.match(binding, /verifiedRead === verified && isCurrent\(verified.entry, \(\) => true\)/);
-  assert.match(binding, /buildAccountDetail\(target.accountId, verified.history, money => formatAccountAmount\(money, preferences\)\)/);
+  assert.match(binding, /buildAccountDetail\(target.accountId, verified.history, money => formatAccountAmount\(money, preferences\), month\)/);
   assert.match(hook, /activeRead.current === selection && retryRef.current === retry/);
   assert.match(hook, /read.selection.ticket.snapshot === shown/);
   assert.match(hook, /focusRef.current === focus && navigation.isFocused\(\) && isSceneCurrent\(\)/);
@@ -275,10 +275,40 @@ test('integrated Bank mode actions use verified row and revision, one claim and 
   assert.match(hook, /!submitting.current && sheetRef.current === displayed/);
   assert.match(hook, /displayed.verified === verified && displayed.preferences === preferences && liveRead\(\)/);
   assert.match(hook, /submitting.current = token;[\s\S]*?binding.dispatchMode\(displayed.verified, action, selected, tap\)/);
-  assert.match(hook, /usePreventRemove\(paymentSheet !== null \|\| isSubmitting, \(\) => \{\s*if \(paymentSheet\) closePaymentSheet\(paymentSheet\);/);
+  assert.match(hook, /usePreventRemove\(paymentSheet !== null \|\| isSubmitting \|\| month.picker !== null, \(\) => \{\s*if \(!submitting.current && month.isOpen\(\)\) month.close\(\);\s*else if \(paymentSheet\) closePaymentSheet\(paymentSheet\);/);
   assert.match(hook, /if \(!completionCurrent\(\)\) return;/);
   assert.match(hook, /if \(submitting.current === token\) \{/);
   assert.match(hook, /focusRef.current = null;\s*activeRead.current = null;\s*updateSheet\(null\);\s*Keyboard.dismiss\(\)/);
   assert.match(hook, /gate.current.open\(\(\) => live.current.onExit\(initial.entry\), \(\) => \{\}\)/);
   assert.doesNotMatch(hook + binding, /\.stage\(|\.commit\(|\.manageBank\(|\.manageCash\(|\.manageBankMetadata\(|router\.replace\(/);
 });
+
+test('Detail month pill uses one shared calendar sheet and verified monthly projection in both controllers', () => {
+  const detail = read('src/features/accounts/account-detail-screen.tsx');
+  const live = read('src/features/accounts/use-account-detail.ts');
+  const integrated = read('src/features/accounts/use-integrated-account-detail.ts');
+  const month = read('src/features/accounts/use-account-detail-month.ts');
+  const binding = read('src/features/accounts/integrated-account-detail-binding.ts');
+  assert.match(detail, /rightAction: monthAction/);
+  assert.doesNotMatch(detail, /Monthly summary:/);
+  assert.match(detail, /overlay=\{\(monthPicker !== null \|\| paymentModes !== null\) && <BottomSheet visible=\{monthPicker !== null \|\| paymentSheet !== null\}[\s\S]*?\{monthPicker \? <>[\s\S]*?<DateChoiceGrid period choices=\{monthPicker.choices\} \/>[\s\S]*?<\/> : modeEditor \?/);
+  assert.match(detail, /accessibilityLabel="Previous year" disabled=\{monthPicker.previousDisabled\}/);
+  assert.match(detail, /accessibilityLabel="Next year" disabled=\{monthPicker.nextDisabled\}/);
+  assert.match(month, /selection && selection.scope === scope \? selection.month : currentAccountMonth\(\)/);
+  assert.match(month, /CALENDAR_MONTHS\[parts.month - 1\]\.slice\(0, 3\) \+ ' ' \+ String\(parts.year\)\.padStart\(4, '0'\)\.slice\(-2\)/);
+  assert.match(month, /pickerRef.current === displayed &&\s*live.current.scope === displayed.scope && live.current.read === displayed.read && live.current.canOpen\(\)/);
+  assert.match(month, /if \(active && \(active.scope !== scope \|\| active.read !== read\)\) close\(\)/);
+  assert.match(month, /useFocusEffect\(useCallback\(\(\) => close, \[scope, close\]\)\)/);
+  assert.match(month, /if \(!isCurrent\(displayed\)\) return;\s*const next = encodeCalendarDate\(displayed.year, index \+ 1, 1\)/);
+  assert.match(month, /setSelection\(\{ scope: displayed.scope, month: value \}\)/);
+  assert.match(live, /buildAccountDetail\(target.accountId, history, money => formatAccountAmount\(money, preferences\), month.month\)/);
+  assert.match(integrated, /binding.project\(verified, preferences, month.month\)/);
+  assert.match(binding, /buildAccountDetail\(target.accountId, verified.history, money => formatAccountAmount\(money, preferences\), month\)/);
+  for (const controller of [live, integrated]) {
+    assert.match(controller, /if \(month.isOpen\(\) \|\|/);
+    assert.match(controller, /disabled: !model \|\| isSubmitting \|\| paymentSheet !== null \|\| month.picker !== null, onPress: month.open/);
+    assert.match(controller, /if \(month.isOpen\(\)\) \{ month.close\(\); return; \}/);
+  }
+  assert.doesNotMatch(month, /expo-sqlite|\/data\/|manageBank|readHistory\(|create.*Owner|setTimeout|setInterval/);
+});
+

@@ -8,6 +8,7 @@ import { useCurrencyPreferences } from '../../shared/currency/currency-provider'
 import { createSettingsNavigationGate } from '../settings/settings-navigation';
 import { buildAccountDetail, parseAccountDetailTarget, type AccountDetailModel } from './account-detail-model';
 import { formatAccountAmount } from './account-overview';
+import { useAccountDetailMonth } from './use-account-detail-month';
 import { sampleAccountHistory } from './account-overview-preview';
 import { BANK_MODE_TYPES, bankModeAvailability, createBankModeState, updateBankModes, type BankModeAction, type BankModeState } from './bank-payment-mode-draft';
 import type { AccountHistory, SharedAccountHistory } from './application/account-history';
@@ -75,6 +76,12 @@ export function useAccountDetail() {
 
   // Reject stale results for a different account or retry, even before the next effect runs.
   const current = read?.accountId === accountId && read?.retry === retry && read.revision === revision ? read : null;
+  const monthScope = target ? target.source + ':' + target.accountId : null;
+  const monthRead = source === 'sample' && __DEV__ && rootStatus === 'blocked' ? monthScope
+    : rootStatus === 'ready' && current?.status === 'ready' ? current.history : null;
+  const month = useAccountDetailMonth(monthScope, monthRead, () => !!model && focused() &&
+    !submitting.current && !sheetRef.current &&
+    (source === 'sample' ? __DEV__ && rootStatus === 'blocked' && (!root || root.getSnapshot() === snapshot) : currentRead()));
   let model: AccountDetailModel | null = null;
   let message = 'Account is unavailable.';
   let onRetry: (() => void) | undefined;
@@ -98,7 +105,7 @@ export function useAccountDetail() {
       message = current?.status === 'missing' ? 'Account not found or inactive.' : current?.status === 'error' ? 'Transaction history could not be verified.' : history ? 'All posted movements, including opening balances, transfers and reversals.' : 'Loading transaction history...';
       if (current?.status === 'error') onRetry = retryHistory;
     }
-    if (target && history) model = buildAccountDetail(target.accountId, history, money => formatAccountAmount(money, preferences));
+    if (target && history) model = buildAccountDetail(target.accountId, history, money => formatAccountAmount(money, preferences), month.month);
   } catch {
     model = null; message = 'Transaction history could not be verified.';
     if (target?.source === 'saved' && rootStatus === 'ready') onRetry = retryHistory;
@@ -127,7 +134,7 @@ export function useAccountDetail() {
     return prepareSavedBankModeIntent(displayed.binding.target, now.runtime.getSnapshot(), action);
   }
   function openPaymentSheet(kind: 'list' | 'add') {
-    if (!accountId || paymentModes === null || paymentSheet !== null || submitting.current || !currentRead() ||
+    if (month.isOpen() || !accountId || paymentModes === null || paymentSheet !== null || submitting.current || !currentRead() ||
         (kind === 'add' && !canAddPaymentMode)) return;
     const existing = sheetRef.current;
     if (existing?.accountId === accountId && existing.retry === retry && existing.revision === revision) return;
@@ -210,7 +217,7 @@ export function useAccountDetail() {
       }
     }
   }
-  usePreventRemove(isSubmitting, () => {});
+  usePreventRemove(isSubmitting || month.picker !== null, () => { if (!submitting.current && month.isOpen()) month.close(); });
   const editor = paymentSheet && (paymentSheet.kind === 'add' || paymentSheet.kind === 'edit') ? paymentSheet.draft.editor : null;
   const action = paymentSheet ? editorAction(paymentSheet) : null;
   function displayedIntent(displayed: PaymentSheet, requested: SavedModeAction) {
@@ -241,11 +248,14 @@ export function useAccountDetail() {
       (snapshot?.status === 'shared' && (snapshot.value.recovery || snapshot.value.bankRecovery)))
     message = 'Resolve pending recovery on Account before changing payment modes.';
   if (synthetic) message = 'Synthetic test storage only. ' + message;
-  return { model, paymentModes, paymentSheet: paymentSheet?.kind ?? null, canAddPaymentMode, modeEditor, reduceMotion,
+  return { model, monthPicker: model ? month.picker : null,
+    monthAction: { label: month.label, accessibilityLabel: 'Choose summary month, ' + month.fullLabel,
+      disabled: !model || isSubmitting || paymentSheet !== null || month.picker !== null, onPress: month.open },
+    paymentModes, paymentSheet: paymentSheet?.kind ?? null, canAddPaymentMode, modeEditor, reduceMotion,
     savedModeActions, deleteConfirmation, modeWritesAvailable: binding !== null, isSubmitting, notice,
     onOpenPaymentModes: () => openPaymentSheet('list'), onAddPaymentMode: () => openPaymentSheet('add'), onDismissPaymentSheet: () => closePaymentSheet(paymentSheet),
     onPressDismissPaymentSheet: pressDismissPaymentSheet,
-    message, onRetry, onBack: () => { if (submitting.current || !focused()) return; gate.current.open(() => {
+    message, onRetry, onBack: () => { if (submitting.current || !focused()) return; if (month.isOpen()) { month.close(); return; } gate.current.open(() => {
     if (router.canGoBack()) router.back();
     else router.replace('/(tabs)/account');
   }, () => {}); } };
