@@ -8,15 +8,15 @@ This is the compact live resume index for TK-Money Account work on Draft PR #31,
 | --- | --- |
 | Repository / branch | im-tnyx/TK-Money / `feat/finance-domain-foundation` |
 | PR / tracking | [Draft #31](https://github.com/im-tnyx/TK-Money/pull/31) / [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9) (open) |
-| Coordinator / implementation owner | Repository owner / ChatGPT for physical evidence integration and next-slice planning; Codex completed APK-only emulator test; physical operator: owner |
+| Coordinator / implementation owner | Repository owner / ChatGPT for bounded C8d.3c post-commit candidate; Codex APK-only runtime operator after verified build |
 | Last tested implementation SHA | `2e78a3b6b6f50d1455453c128654658d69264788` (1951/1951 CI, verified universal APK, x86_64 external pre-commit interruption and aggregate recovery PASS; physical Android readiness/recovery owner-reported PASS at matching source prefix; physical metadata and termination evidence pending) |
 | Last observed main | `6c855788e280bc59ebf131509cd1788fc3393d8c` |
-| Current active slice | C8d.3c pre-commit native process interruption, [active brief](tasks/2026-12-11-account-native-process-interruption.md) |
+| Current active slice | C8d.3c post-COMMIT/pre-application-acknowledgment interruption, [active brief](tasks/2026-12-11-account-postcommit-interruption.md) |
 | Current product state | V3 Cash/Bank synthetic selection; V10 unselected; production storage blocked |
 | Last completed evidence | C8d.3c Codex emulator PID 22982 to 25329 aggregate recovery PASS and physical Android owner-reported ready/uncommitted plus recovery PASS at 2e78a3b; [physical receipt](tasks/2026-12-11-account-native-process-interruption.md#c8d3c-physical-android-owner-checkpoint-2026-12-11-ist). Physical PID/checksum/metadata and captures not supplied. |
-| Next safe action | Preserve physical screenshots and complete available model/OS/ABI, local hash, exact source, force-stop/fresh process confirmation without rerunning fresh arm. Review proposed isolated post-commit-before-application-acknowledgment slice in [physical receipt](tasks/2026-12-11-account-native-process-interruption.md#c8d3c-physical-android-owner-checkpoint-2026-12-11-ist); separate owner approval before implementation. No activation. |
+| Next safe action | Verify exact candidate CI, then owner triggers diagnostic label and verify new APK. Codex runs APK-only post-commit arm / external force-stop / fresh-process inspect. Preserve prior physical metadata gaps; no fresh rerun or activation. |
 | Project #3 | PENDING_SYNC: intended Blocked for native activation, direct item access unavailable; no metadata mutation. Observed 2026-12-10T18:11:35.043Z |
-| Approval | Owner explicitly selected C8d.3c Native Process Interruption on 2026-12-11; isolated pre-commit fixture authorized. No production, provider activation, merge, protection change, or retained-file fault. |
+| Approval | Owner said next immediately after the post-commit proposal and approval gate (2026-12-11); interpreted as approval for this isolated diagnostic slice only. No production, provider activation, merge, protection change, or retained-file fault. |
 
 ## Mandatory resume and handoff protocol
 
@@ -36,7 +36,7 @@ Status terms: DONE (only the named scope), IN PROGRESS, READY (authorized implem
 | C8d.2b2 | Canonical native ownership, V3 retirement contract, inactive V10 | DONE implementation; process and device gates remain | Keep existing provider selection |
 | C8d.3a | Corrected isolated Android fixture | DONE for named fixture: 1943 CI tests, build and two owner-device PASS results at `3deea22`; old failure cause unknown | [Reservation brief](tasks/2026-12-10-account-diagnostic-reservation.md) |
 | C8d.3b | Dual-ABI offline diagnostic APK | IN PROGRESS for evidence completeness; implementation, CI/build, x86_64 emulator and physical Android fixture/restart (owner report) PASS; physical ABI/hash/metadata and captures pending | [Physical receipt](tasks/2026-12-10-account-diagnostic-dual-abi.md#c8d3b-physical-android-owner-checkpoint-2026-12-11-ist); no fresh rerun; preserve sandboxes |
-| C8d.3c | Native fault/process interruption harness | IN PROGRESS; pre-commit implementation, CI/build, x86_64 external interruption PASS and physical Android readiness/recovery owner-reported PASS; physical process/metadata evidence incomplete, post-commit/native close/response faults open | [Physical receipt](tasks/2026-12-11-account-native-process-interruption.md#c8d3c-physical-android-owner-checkpoint-2026-12-11-ist); proposed next bounded post-commit slice pending approval |
+| C8d.3c | Native fault/process interruption harness | IN PROGRESS; prior pre-commit CI/build/emulator PASS and physical readiness/recovery owner report; post-commit candidate focused host checks PASS, locked CI/build/runtime pending; physical metadata and actual native close/response faults open | [Post-commit brief](tasks/2026-12-11-account-postcommit-interruption.md); [pre-commit receipt](tasks/2026-12-11-account-native-process-interruption.md#c8d3c-physical-android-owner-checkpoint-2026-12-11-ist) |
 | C8d.3d | iPhone disposable native diagnostic | PENDING; exact reviewed source, signed physical device build and observed results | Mac/signing availability and owner operator |
 | C8d.3e | Retained V3 baseline | PENDING; exact served SHA and Android/iPhone 11 cases each, model/OS/Expo Go/time, no reset | [Device checklist](../docs/architecture/ACCOUNT-NATIVE-DEVICE-CHECKLISTS.md), owner/operator |
 | C8d.4 | Pre-activation gate review | BLOCKED; native faults, baseline, identity/collision, dependency and Integrity Guard disposition, independent review | Separate review and explicit owner approval before provider change |
@@ -57,6 +57,8 @@ Status terms: DONE (only the named scope), IN PROGRESS, READY (authorized implem
 - Production remains blocked. Earlier safety fixture does not prove actual response loss, failed close or mid-transaction process death. C8d.3c demonstrates the named pre-commit interruption on x86_64 emulator with PID evidence; physical Android readiness/recovery are owner-reported PASS, not independently verified physical process termination. iOS and production acceptance are not established. Post-commit and actual native response/close faults remain open. Device-specific V3 rows stay NOT RUN until individually evidenced. No claim of confirmed original Android failure root cause.
 
 ## Required context for current task
+
+For the post-commit slice read [active brief](tasks/2026-12-11-account-postcommit-interruption.md), new fixed scratch module and focused tests. Prior pre-commit evidence remains distinct; post-COMMIT/pre-application-acknowledgment does not prove native COMMIT response loss.
 
 For C8d.3c read [active interruption brief](tasks/2026-12-11-account-native-process-interruption.md), its fixed scratch fixture and data/preview tests; do not infer actual fault acceptance from the older Account restart PASS.
 

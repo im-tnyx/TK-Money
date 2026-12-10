@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { prepareStorageDiagnostic } from '../../scripts/native/prepare-storage-diagnostic.mjs';
 
-const sources = ['tests/native/sqlcipher-capability.ts', 'tests/native/sqlcipher-file-fixture.ts', 'tests/native/secure-store-fixture.ts', 'tests/native/account-safety-fixture.ts', 'tests/native/account-interruption-fixture.ts', 'src/data/sqlite/expo-driver.ts', 'src/data/sqlite/database.ts', 'src/data/sqlite/schema.ts', 'scripts/native/storage-diagnostic-entry.tsx.txt'];
+const sources = ['tests/native/sqlcipher-capability.ts', 'tests/native/sqlcipher-file-fixture.ts', 'tests/native/secure-store-fixture.ts', 'tests/native/account-safety-fixture.ts', 'tests/native/account-interruption-fixture.ts', 'tests/native/account-postcommit-fixture.ts', 'src/data/sqlite/expo-driver.ts', 'src/data/sqlite/database.ts', 'src/data/sqlite/schema.ts', 'scripts/native/storage-diagnostic-entry.tsx.txt'];
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'tk-diagnostic-prep-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -93,4 +93,18 @@ test('interruption controls remain isolated and hold the diagnostic UI at the ex
   assert.match(entry, /finally \{ if \(!holdForInterruption\) \{ active\.current = false; setBusy\(false\); \} \}/);
   assert.match(entry, /if \(!allowed \|\| active\.current \|\| interruptionAttempted\.current\) return/);
   assert.match(entry, /Inspect Account interruption after process termination" disabled=\{!allowed \|\| busy \|\| interruptionStarted\}/);
+});
+
+test('post-commit diagnostic has separate fixed scratch, module hold and assertion evidence', () => {
+  const entry = readFileSync(new URL('../../scripts/native/storage-diagnostic-entry.tsx.txt', import.meta.url), 'utf8');
+  assert.match(entry, /const postCommit = createAccountPostCommitSession\(/);
+  assert.match(entry, /reserveAccountPostCommitScratch\(accountScratchAccess\)/);
+  assert.match(entry, /locateAccountPostCommitScratch\(accountScratchAccess\)/);
+  assert.match(entry, /useState\(interruptionHeld\)/);
+  assert.match(entry, /if \(!allowed \|\| active\.current \|\| interruptionHeld\) return/);
+  assert.match(entry, /value\.status === 'ready' && label === 'Post-commit arm'/);
+  assert.match(entry, /if \(holdForInterruption\) interruptionHeld = true/);
+  assert.match(entry, /void run\('Post-commit arm', postCommit\.arm\)/);
+  assert.match(entry, /void run\('Post-commit recovery', postCommit\.inspect\)/);
+  assert.match(entry, /value\.status === 'pass' && value\.assertions/);
 });

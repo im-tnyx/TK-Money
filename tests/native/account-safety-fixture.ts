@@ -5,7 +5,10 @@ export const ACCOUNT_SAFETY_DIRECTORY = 'tk-money-account-safety-fixture-v1';
 export const ACCOUNT_INTERRUPTION_DIRECTORY = 'tk-money-account-interruption-fixture-v1';
 export const ACCOUNT_INTERRUPTION_NAME = 'tk-money-account-interruption-fixture-v1.db';
 export const ACCOUNT_INTERRUPTION_RECEIPT_NAME = 'tk-money-account-interruption-receipt-v1.db';
-type ScratchDirectoryName = typeof ACCOUNT_SAFETY_DIRECTORY | typeof ACCOUNT_INTERRUPTION_DIRECTORY;
+export const ACCOUNT_POSTCOMMIT_DIRECTORY = 'tk-money-account-postcommit-fixture-v1';
+export const ACCOUNT_POSTCOMMIT_NAME = 'tk-money-account-postcommit-fixture-v1.db';
+export const ACCOUNT_POSTCOMMIT_RECEIPT_NAME = 'tk-money-account-postcommit-receipt-v1.db';
+type ScratchDirectoryName = typeof ACCOUNT_SAFETY_DIRECTORY | typeof ACCOUNT_INTERRUPTION_DIRECTORY | typeof ACCOUNT_POSTCOMMIT_DIRECTORY;
 type ScratchReason = 'document-unavailable' | 'document-path-invalid' | 'document-inaccessible' |
   'scratch-constructor-failed' | 'scratch-path-invalid' | 'scratch-path-mismatch' |
   'scratch-status-failed' | 'scratch-already-exists' | 'scratch-create-failed' |
@@ -98,6 +101,14 @@ export function reserveAccountInterruptionScratch(access: AccountScratchAccess):
 }
 export function locateAccountInterruptionScratch(access: AccountScratchAccess): string {
   return locateScratch(access, ACCOUNT_INTERRUPTION_DIRECTORY, [ACCOUNT_INTERRUPTION_NAME, ACCOUNT_INTERRUPTION_RECEIPT_NAME]);
+}
+
+/** Third fixed scratch target; independent of the earlier fixtures. */
+export function reserveAccountPostCommitScratch(access: AccountScratchAccess): string {
+  return reserveScratch(access, ACCOUNT_POSTCOMMIT_DIRECTORY);
+}
+export function locateAccountPostCommitScratch(access: AccountScratchAccess): string {
+  return locateScratch(access, ACCOUNT_POSTCOMMIT_DIRECTORY, [ACCOUNT_POSTCOMMIT_NAME, ACCOUNT_POSTCOMMIT_RECEIPT_NAME]);
 }
 
 const options = Object.freeze({ useNewConnection: true as const, enableChangeListener: false as const });
