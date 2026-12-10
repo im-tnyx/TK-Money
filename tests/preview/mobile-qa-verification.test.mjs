@@ -103,3 +103,12 @@ test('ELF64 PT_LOAD segments must have valid 16 KiB or greater alignment',functi
   for(const edit of [v=>v.setBigUint64(32,999n,true),v=>v.setUint16(56,65535,true),v=>v.setUint16(54,16,true),v=>v.setBigUint64(120+16,177n,true),v=>v.setBigUint64(120+32,200n,true),v=>{v.setUint32(64,0,true);v.setUint32(120,0,true);}]){const bytes=elfFixture();edit(new DataView(bytes.buffer));assert.throws(()=>verifyElfLoadAlignment(bytes));}
   assert.throws(()=>verifyElfLoadAlignment(elfFixture().slice(0,100)));
 });
+
+test('candidate verifier binds candidate orchestration and never mislabels it as trusted main or manual PR', () => {
+  const original=runFixture();
+  const candidate={...original,source:'candidate',orchestrationSha:original.sourceSha};
+  assert.deepEqual(verifyRun(candidate),candidate);
+  for(const change of [{source:'pr'},{source:'main'},{orchestrationSha:original.baseSha},{prNumber:''},{baseSha:original.sourceSha},{attempt:'2'}]) {
+    assert.throws(()=>verifyRun({...candidate,...change}));
+  }
+});

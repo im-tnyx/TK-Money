@@ -26,13 +26,15 @@ const FIXED=QA_BUILD_TOOLCHAIN;
 function isString(v,re){return typeof v==='string'&&re.test(v);}
 
 export function validateContext(c){
-  if(c?.repository!=='im-tnyx/TK-Money'||c.platform!=='android'||c.mode!=='build'||!isString(c.sourceSha,SHA)||!isString(c.baseSha,SHA)||c.orchestrationSha!==c.baseSha||
+  if(c?.repository!=='im-tnyx/TK-Money'||c.platform!=='android'||c.mode!=='build'||!isString(c.sourceSha,SHA)||!isString(c.baseSha,SHA)||!isString(c.orchestrationSha,SHA)||
     !isString(c.runId,NUM)||!isString(c.runNumber,NUM)||c.attempt!=='1'||!isString(c.manifestDigest,DIGEST)||!isString(c.lockDigest,DIGEST)||
-    !((c.source==='main'&&c.prNumber===''&&c.sourceSha===c.baseSha)||(c.source==='pr'&&isString(c.prNumber,NUM)&&c.sourceSha!==c.baseSha)))throw Error('Invalid artifact run context.');
+    !((c.source==='main'&&c.prNumber===''&&c.sourceSha===c.baseSha&&c.orchestrationSha===c.baseSha)||
+      (c.source==='pr'&&isString(c.prNumber,NUM)&&c.sourceSha!==c.baseSha&&c.orchestrationSha===c.baseSha)||
+      (c.source==='candidate'&&isString(c.prNumber,NUM)&&c.sourceSha!==c.baseSha&&c.orchestrationSha===c.sourceSha)))throw Error('Invalid artifact run context.');
   return c;
 }
 
-export function artifactName(c){validateContext(c);return 'Tanik-Android-Build-'+c.sourceSha+'-run-'+c.runId+'-attempt-'+c.attempt;}
+export function artifactName(c){validateContext(c);return (c.source==='candidate'?'Tanik-Android-Candidate-':'Tanik-Android-Build-')+c.sourceSha+'-run-'+c.runId+'-attempt-'+c.attempt;}
 
 function mainArtifactContext(c){
   validateContext(c);
@@ -49,7 +51,8 @@ export function persistentTestArtifactName(c){
   return artifactName(c).replace('Tanik-Android-Build-','Tanik-Android-Persistent-Test-');
 }
 function stageRole(c,role){
-  if(role==='ephemeral')return {name:artifactName(c),retentionDays:7};
+  if(role==='candidate-validation'&&c.source==='candidate')return {name:artifactName(c),retentionDays:7,role:'candidate-validation'};
+  if(role==='ephemeral'&&c.source!=='candidate')return {name:artifactName(c),retentionDays:7};
   if(role==='signing-input')return {name:signingInputArtifactName(c),retentionDays:1,role:'signing-input'};
   throw Error('Unknown ephemeral artifact role.');
 }

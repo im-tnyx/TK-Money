@@ -154,10 +154,12 @@ export function verifyElfLoadAlignment(bytes){
 }
 
 export function verifyRun(run){
-  if(run.repository!=='im-tnyx/TK-Money'||run.platform!=='android'||run.mode!=='build'||!SHA.test(run.sourceSha)||!SHA.test(run.baseSha)||!SHA.test(run.orchestrationSha)||run.baseSha!==run.orchestrationSha||
+  if(run.repository!=='im-tnyx/TK-Money'||run.platform!=='android'||run.mode!=='build'||!SHA.test(run.sourceSha)||!SHA.test(run.baseSha)||!SHA.test(run.orchestrationSha)||
     !/^[1-9]\d*$/.test(run.runId)||! /^[1-9]\d*$/.test(run.runNumber)||run.attempt!=='1'||
     !DIGEST.test(run.manifestDigest)||!DIGEST.test(run.lockDigest)||
-    !((run.source==='main'&&run.prNumber===''&&run.sourceSha===run.baseSha)||(run.source==='pr'&&/^[1-9]\d*$/.test(run.prNumber)&&run.sourceSha!==run.baseSha)))throw Error('Invalid immutable run provenance.');
+    !((run.source==='main'&&run.prNumber===''&&run.sourceSha===run.baseSha&&run.orchestrationSha===run.baseSha)||
+      (run.source==='pr'&&/^[1-9]\d*$/.test(run.prNumber)&&run.sourceSha!==run.baseSha&&run.orchestrationSha===run.baseSha)||
+      (run.source==='candidate'&&/^[1-9]\d*$/.test(run.prNumber)&&run.sourceSha!==run.baseSha&&run.orchestrationSha===run.sourceSha)))throw Error('Invalid immutable run provenance.');
   return run;
 }
 

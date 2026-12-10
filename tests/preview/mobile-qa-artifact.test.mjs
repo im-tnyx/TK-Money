@@ -124,3 +124,17 @@ test('integrated verifier and staging contract retains all required gates',()=>{
   assert.match(verifier,/Object\.fromEntries\(FINAL_CHECKS\.map/);
   for(const tool of ['apksigner','aapt2','zipalign','apkanalyzer','keytool','python3','unzip'])assert.ok(shell.includes(tool));
 });
+
+test('candidate artifact is separately labelled and cannot be a persistent signing input', () => {
+  const x=fixture(),c={...x.context,source:'candidate',orchestrationSha:x.context.sourceSha};
+  const report={...x.report,source:{...x.report.source,kind:'candidate',orchestrationSha:c.sourceSha}};
+  const info=publicBuildInfo(report,x.compile,c,x.measured,'candidate-validation');
+  assert.equal(info.artifact.name,'Tanik-Android-Candidate-'+c.sourceSha+'-run-123-attempt-1');
+  assert.equal(info.artifact.role,'candidate-validation');
+  assert.equal(info.source.kind,'candidate');
+  assert.equal(info.deviceAccepted,false);
+  for(const role of ['ephemeral','signing-input','persistent-test'])assert.throws(()=>publicBuildInfo(report,x.compile,c,x.measured,role));
+  assert.throws(()=>publicBuildInfo(x.report,x.compile,x.context,x.measured,'candidate-validation'));
+  assert.throws(()=>signingInputArtifactName(c));
+  assert.throws(()=>persistentTestArtifactName(c));
+});
