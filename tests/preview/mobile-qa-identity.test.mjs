@@ -9,8 +9,8 @@ const project = () => ({
   "owner": "tnyx-23",
   "slug": "tanik",
   "projectId": "2c9820da-ab05-4bd0-9cf5-f6c646667cc5",
-  "androidPackage": "com.tanik.tio",
-  "iosBundleIdentifier": "com.tanik.tio"
+  "androidPackage": "com.tanik",
+  "iosBundleIdentifier": "com.tanik"
 });
 function fixture(){
   return {name:'Tanik',slug:'tanik',owner:'tnyx-23',version:'0.1.0',
@@ -19,8 +19,8 @@ function fixture(){
     runtimeVersion:{policy:'fingerprint'},
     updates:{url:'https://u.expo.dev/2c9820da-ab05-4bd0-9cf5-f6c646667cc5',requestHeaders:{'expo-channel-name':'tk-preview'}},
     extra:{eas:{projectId:'2c9820da-ab05-4bd0-9cf5-f6c646667cc5'}},
-    android:{package:'com.tanik.tio',intentFilters:[{action:'VIEW'}],googleServicesFile:'./service.json'},
-    ios:{bundleIdentifier:'com.tanik.tio'},_internal:{projectRoot:'/example'}};
+    android:{package:'com.tanik',intentFilters:[{action:'VIEW'}],googleServicesFile:'./service.json'},
+    ios:{bundleIdentifier:'com.tanik'},_internal:{projectRoot:'/example'}};
 }
 
 test("Standalone config uses canonical Tanik identity, Android only", function(){
@@ -52,6 +52,19 @@ test("fail closed for drifted project or resolved production identity", function
   for(const key of Object.keys(project()))assert.throws(()=>createMobileQaConfig(fixture(),{...project(),[key]:'other'}));
   for(const edit of [c=>{c.owner='other';},c=>{c.slug='other';},c=>{c.android.package='com.other.app';},c=>{c.ios.bundleIdentifier='other';},c=>{c.extra.eas.projectId='other';},c=>{c.updates.url='https://other.example';},c=>{c.extra.unreviewed='other';}]){
     const c=fixture();edit(c);assert.throws(()=>createMobileQaConfig(c,project()));
+  }
+});
+
+test('reject legacy project and resolved platform identifiers independently', () => {
+  for(const legacy of ['com.tanik.tio','com.tanik.tio.qa']){
+    for(const field of ['androidPackage','iosBundleIdentifier']){
+      assert.throws(()=>createMobileQaConfig(fixture(),{...project(),[field]:legacy}),/Unexpected source project identity/);
+    }
+    for(const platform of ['android','ios']){
+      const original=fixture();
+      original[platform][platform==='android'?'package':'bundleIdentifier']=legacy;
+      assert.throws(()=>createMobileQaConfig(original,project()),/approved production baseline/);
+    }
   }
 });
 
@@ -88,7 +101,10 @@ test('actual repository Expo Go and native config stay unchanged after QA projec
     const original = resolveConfig({config:app});
     const qa = createMobileQaConfig(original, actualProject);
     assert.equal(qa.android.package, QA_IDENTITY.androidPackage);
-    assert.equal(original.android.package, actualProject.androidPackage);
+    assert.equal(actualProject.androidPackage,'com.tanik');
+    assert.equal(actualProject.iosBundleIdentifier,'com.tanik');
+    assert.equal(original.android.package,'com.tanik');
+    assert.equal(original.ios.bundleIdentifier,'com.tanik');
     assert.equal(original.extra.eas.projectId, actualProject.projectId);
     assert.equal(original.runtimeVersion.policy, 'fingerprint');
     assert.equal(original.updates.url, 'https://u.expo.dev/'+actualProject.projectId);
@@ -96,10 +112,14 @@ test('actual repository Expo Go and native config stay unchanged after QA projec
     const go = resolveConfig({config:app});
     assert.equal(go.runtimeVersion.policy,'sdkVersion');
     assert.equal(go.slug,actualProject.slug);
-    assert.equal(go.android.package,actualProject.androidPackage);
+    assert.equal(go.android.package,'com.tanik');
+    assert.equal(go.ios.bundleIdentifier,'com.tanik');
     assert.equal(go.extra.eas.projectId,actualProject.projectId);
     const eas = JSON.parse(readFileSync(new URL('../../eas.json', import.meta.url), 'utf8'));
     assert.equal(eas.build.preview.channel,'tk-preview');
+    assert.equal(eas.build.preview.distribution,'internal');
+    assert.equal(eas.build.preview.environment,'preview');
+    assert.equal(eas.build.preview.android.buildType,'apk');
   } finally {
     if (before === undefined) delete process.env.TANIK_EXPO_GO_PREVIEW;
     else process.env.TANIK_EXPO_GO_PREVIEW = before;

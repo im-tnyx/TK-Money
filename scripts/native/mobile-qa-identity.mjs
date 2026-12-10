@@ -1,17 +1,20 @@
-// QA4b standalone Android identity; preserve the existing Expo/EAS baseline.
+// QA4b shared canonical identity; preserve the existing Expo/EAS project link.
 // Pure functions only: this file
 // never reads credentials, generates keys, modifies source files or builds.
 // Native generation is scratch-only; actual signing remains a later operation.
+
+const CANONICAL_PACKAGE = 'com.tanik';
+const LEGACY_PACKAGE = 'com.tanik.tio';
 
 const PRODUCTION = Object.freeze({
   "owner": "tnyx-23",
   "slug": "tanik",
   "projectId": "2c9820da-ab05-4bd0-9cf5-f6c646667cc5",
-  "androidPackage": "com.tanik.tio",
-  "iosBundleIdentifier": "com.tanik.tio"
+  "androidPackage": CANONICAL_PACKAGE,
+  "iosBundleIdentifier": CANONICAL_PACKAGE
 });
 export const QA_IDENTITY = Object.freeze({
-  "androidPackage": "com.tanik",
+  "androidPackage": CANONICAL_PACKAGE,
   "name": "Tanik",
   "slug": "tanik",
   "scheme": "tanik",
@@ -30,7 +33,7 @@ export function isQaProviderAuthority(authority, allowPlaceholder = false) {
   const prefix = QA_IDENTITY.androidPackage + '.';
   const resolved = allowPlaceholder && authority.startsWith(placeholder)
     ? prefix + authority.slice(placeholder.length) : authority;
-  const legacy = PRODUCTION.androidPackage.toLowerCase();
+  const legacy = LEGACY_PACKAGE;
   const normalized = resolved.toLowerCase();
   return resolved.startsWith(prefix) &&
     /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(resolved.slice(prefix.length)) &&
