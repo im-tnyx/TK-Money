@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
-import { ACCOUNT_SAFETY_NAME, runAccountSafetyFixture } from '../native/account-safety-fixture';
+import { ACCOUNT_SAFETY_NAME, inspectAccountSafetyAfterRestart, runAccountSafetyFixture } from '../native/account-safety-fixture';
 
 function fixture(t: TestContext, mode: 'normal' | 'bad-path' | 'alias-diverges' | 'close-fails' = 'normal') {
   const root = mkdtempSync(join(tmpdir(), 'account-safety-test-'));
@@ -38,13 +38,20 @@ function fixture(t: TestContext, mode: 'normal' | 'bad-path' | 'alias-diverges' 
       };
     },
   };
-  return { deps, counts: () => ({ opened, closed }) };
+  return { deps, directory, counts: () => ({ opened, closed }) };
 }
 
 test('disposable file exercises same-file alias, busy lock, rollback, abandoned transaction, ambiguous reply and reopen', async t => {
   const f = fixture(t);
   assert.deepEqual(await runAccountSafetyFixture(f.deps), { status: 'pass' });
-  assert.deepEqual(f.counts(), { opened: 4, closed: 4 });
+  assert.deepEqual(await inspectAccountSafetyAfterRestart({
+    locateExisting: async () => {
+      assert.equal(existsSync(join(f.directory, ACCOUNT_SAFETY_NAME)), true);
+      return f.directory;
+    },
+    open: f.deps.open,
+  }), { status: 'pass' });
+  assert.deepEqual(f.counts(), { opened: 5, closed: 5 });
 });
 
 test('invalid scratch location rejects before any open', async t => {

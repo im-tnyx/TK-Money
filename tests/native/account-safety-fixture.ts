@@ -11,6 +11,7 @@ type Dependencies = Readonly<{
   reserveFresh: () => Promise<string>;
   open: (name: typeof ACCOUNT_SAFETY_NAME, settings: typeof options, directory: string) => Promise<Connection>;
 }>;
+type ReopenDependencies = Readonly<{ locateExisting: () => Promise<string>; open: Dependencies['open'] }>;
 type Stage = 'reservation' | 'open' | 'same-file' | 'alias' | 'lock' | 'rollback' | 'abandoned-transaction' | 'ambiguous-response' | 'close' | 'reopen' | 'busy';
 export type AccountSafetyResult = Readonly<{ status: 'pass' } | { status: 'blocked'; stage: Stage }>;
 let active = false;
@@ -110,5 +111,39 @@ export async function runNativeAccountSafetyFixture(reserveFresh: Dependencies['
     if (Platform.OS !== 'android' && Platform.OS !== 'ios') return { status: 'blocked', stage: 'reservation' };
     const { openDatabaseAsync } = await import('expo-sqlite');
     return await runAccountSafetyFixture({ reserveFresh, open: (name, settings, directory) => openDatabaseAsync(name, settings, directory) });
+  } catch { return { status: 'blocked', stage: 'open' }; }
+}
+
+/** Read the existing disposable fixture only after the operator fully terminates and relaunches the diagnostic app. */
+export async function inspectAccountSafetyAfterRestart(deps: ReopenDependencies): Promise<AccountSafetyResult> {
+  if (active) return { status: 'blocked', stage: 'busy' };
+  active = true;
+  let stage: Stage = 'reservation';
+  let db: Connection | null = null;
+  try {
+    const directory = await deps.locateExisting(); // Caller verifies the file already exists before Expo's create-capable open.
+    requireFixture(validDirectory(directory));
+    stage = 'open';
+    db = await deps.open(ACCOUNT_SAFETY_NAME, options, directory);
+    requireFixture(db.databasePath === directory + '/' + ACCOUNT_SAFETY_NAME);
+    stage = 'reopen';
+    requireFixture(await value(db, 'base') === 'synthetic' && await value(db, 'alias') === 'visible' &&
+      await value(db, 'ambiguous') === 'committed' && await value(db, 'rollback') === null && await value(db, 'locked') === null);
+    requireFixture((await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version === 0);
+    requireFixture((await db.getFirstAsync<{ n: number }>("SELECT count(*) AS n FROM sqlite_schema WHERE name='safety_uncommitted'"))?.n === 0);
+    stage = 'close';
+    await db.closeAsync(); db = null;
+    return { status: 'pass' };
+  } catch { return { status: 'blocked', stage }; }
+  finally { if (db) { try { await db.closeAsync(); } catch { /* preserve blocked result */ } } active = false; }
+}
+
+export async function inspectNativeAccountSafetyAfterRestart(locateExisting: ReopenDependencies['locateExisting']): Promise<AccountSafetyResult> {
+  if (typeof __DEV__ === 'undefined' || !__DEV__) return { status: 'blocked', stage: 'reservation' };
+  try {
+    const { Platform } = await import('react-native');
+    if (Platform.OS !== 'android' && Platform.OS !== 'ios') return { status: 'blocked', stage: 'reservation' };
+    const { openDatabaseAsync } = await import('expo-sqlite');
+    return await inspectAccountSafetyAfterRestart({ locateExisting, open: (name, settings, directory) => openDatabaseAsync(name, settings, directory) });
   } catch { return { status: 'blocked', stage: 'open' }; }
 }
