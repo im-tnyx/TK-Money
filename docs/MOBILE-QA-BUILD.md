@@ -1,10 +1,10 @@
 # TANIK MOBILE BUILD
 
-Status: QA5b independent-review P1 repair candidate; fresh CI and independent re-review pending; actual native build/upload NOT_RUN. No verified APK is available yet. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
+Status: PR #33 delivered; first native build failed in Android SDK preflight. QA5b-R1 focused diagnostic repair candidate; exact original failure unknown, no verified APK available yet. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
 
 ## Manual workflow
 
-Once separately reviewed and delivered to the default branch, open Actions > TANIK MOBILE BUILD > Run workflow. Use the workflow from main. Only a fresh dispatch by the repository owner is admitted; reruns, other actors and non-main workflow refs are rejected by the reviewed workflow. Dispatch again when the selected source moves.
+The workflow is delivered on main by PR #33. After separately reviewed repair delivery, open Actions > TANIK MOBILE BUILD > Run workflow. Use the workflow from main. Only a fresh dispatch by the repository owner is admitted; reruns, other actors and non-main workflow refs are rejected by the reviewed workflow. Dispatch again when the selected source moves.
 
 | Input | Main build | PR build |
 | --- | --- | --- |
@@ -45,6 +45,10 @@ The Android package set follows the inspected PR #31 diagnostic setup and Expo S
 The preparation job checks out only reviewed orchestration from the dispatch SHA, installs the SDK packages, then revalidates source metadata. It fetches the immutable commit from the fixed public repository into a fresh runner-temp Git repository with no inherited system/global Git configuration, credential helper or submodule/LFS checkout. Only regular tracked files are admitted; generated native trees, symlinks, gitlinks, Git attributes, local npm/env configuration and unmaterialized LFS pointers are rejected. It requires the tracked manifest, lock, Expo config and assets. Registry lock entries must contain integrity and use npmjs.org tarballs; no file/git/workspace dependency imports. The checkout and both manifest/lock SHA-256 values are reverified before and after locked dependency installation. npm lifecycle scripts are disabled and the npm cache is private to the run. The job does not execute app configuration, prebuild, sign, compile or publish.
 
 Owner accepted the QA2a isolated identity/signing policy with Go on 2026-12-10 IST. QA2b implements scratch native generation; QA2c implements ephemeral signing; actual execution remains pending. QA2b must inspect the actual SDK template, verify and pin the generated Gradle wrapper/distribution checksum and decide any required dependency lifecycle scripts. The expected wrapper version is from the SDK 58 bare-minimum template, not a verified generated full-app wrapper. No Android build acceptance is claimed at QA1c.
+
+## QA5b-R1 first native run and diagnostic repair
+
+[Run 48525406419](https://github.com/im-tnyx/TK-Money/actions/runs/48525406419) on delivered main fed0140 passed source admission and Node/npm/JDK setup, then failed Android SDK preparation with exit 1 after CMake/NDK extraction progress. Exact installation or validation command unknown. Workspace preparation, dependency installation, Expo Prebuild, Gradle, final verification, artifact upload and persistent signing did not run; zero artifacts. Candidate toolchain script labels every pinned package install and verification gate, preserves actual failure status, and reports the expected/observed version banner without relaxing pins or SDK license policy. Seven Linux synthetic shell fixtures pass; actual hosted SDK outcome not yet measured. No automatic retries, persistent signing activation or release. Once reviewed and separately delivered, use a fresh main ephemeral dispatch and inspect the named failing gate if any. Never treat diagnostic success as APK/device acceptance.
 
 ## QA4b canonical standalone identity (current candidate)
 
