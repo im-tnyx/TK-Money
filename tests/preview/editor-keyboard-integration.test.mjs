@@ -13,7 +13,12 @@ test('editor owns exactly one residual keyboard inset and focus-aware scroll vie
   assert.match(scaffold, /onLayout=\{keyboard\.onViewportLayout\} onContentSizeChange=\{keyboard\.onContentSizeChange\}/);
   assert.match(scaffold, /<EditorInputFocusContext\.Provider value=\{keyboard\.inputFocus\}>\{children\}<\/EditorInputFocusContext\.Provider>/);
   assert.doesNotMatch(scaffold, /<KeyboardAvoidingView|edges=\{\['left', 'right', 'bottom'\]\}/);
-  assert.match(scaffold, /<\/ScrollBackdrop>\s*<View style=\{styles\.topBar\}><TopBar/);
+  // Editor/detail profiles never register with the persistent tab toolbar.
+  assert.match(scaffold, /const usesTabToolbar = useTabToolbar\(toolbar, props\.profile === 'tab' \|\| props\.profile === 'settings'\);/);
+  assert.match(scaffold, /<\/ScrollBackdrop>\s*\{!usesTabToolbar && <View style=\{styles\.topBar\}><TopBar \{\.\.\.toolbar\} \/><\/View>\}/);
+  const tabToolbar = read('src/shared/ui/tab-toolbar-provider.tsx');
+  assert.match(tabToolbar, /const store = eligible \? context : null;/);
+  assert.match(tabToolbar, /return store !== null;/);
 });
 
 test('focus reveal measures the real host and current input after keyboard and layout changes', () => {
