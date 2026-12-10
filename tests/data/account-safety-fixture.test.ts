@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
 import { ACCOUNT_SAFETY_NAME, ACCOUNT_SAFETY_DIRECTORY, inspectAccountSafetyAfterRestart, runAccountSafetyFixture, reserveAccountScratch, locateAccountScratch, type AccountScratchAccess } from '../native/account-safety-fixture';
 
-function fixture(t: TestContext, mode: 'normal' | 'bad-path' | 'alias-diverges' | 'close-fails' = 'normal') {
+function fixture(t: TestContext, mode: 'normal' | 'bad-path' | 'alias-diverges' | 'close-fails' = 'normal', failAt = 1) {
   const root = mkdtempSync(join(tmpdir(), 'account-safety-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const directory = join(root, 'tk-money-account-safety-fixture-v1');
@@ -32,8 +32,9 @@ function fixture(t: TestContext, mode: 'normal' | 'bad-path' | 'alias-diverges' 
         getFirstAsync: async <T>(sql: string): Promise<T | null> => (raw.prepare(sql).get() ?? null) as T | null,
         closeAsync: async () => {
           closed++;
-          if (mode === 'close-fails' && closed === 1) throw new Error('ambiguous close');
           raw.close();
+          // Host-injected lost close response, not an actual native close failure.
+          if (mode === 'close-fails' && closed === failAt) throw new Error('ambiguous close');
         },
       };
     },
@@ -66,9 +67,22 @@ test('alias pointing elsewhere cannot establish same-file acceptance', async t =
   assert.equal(f.counts().opened, 3);
 });
 
-test('ambiguous close blocks acceptance', async t => {
-  const f = fixture(t, 'close-fails');
-  assert.deepEqual(await runAccountSafetyFixture(f.deps), { status: 'blocked', stage: 'alias' });
+test('ambiguous close blocks acceptance without a duplicate close at any explicit close site', async t => {
+  for (const [failAt, stage, count] of [[1, 'alias', 3], [2, 'abandoned-transaction', 3], [3, 'close', 3], [4, 'reopen', 4]] as const) {
+    const f = fixture(t, 'close-fails', failAt);
+    assert.deepEqual(await runAccountSafetyFixture(f.deps), { status: 'blocked', stage });
+    assert.deepEqual(f.counts(), { opened: count, closed: count });
+  }
+});
+
+test('restart inspection never retries an ambiguous close', async t => {
+  const f = fixture(t, 'close-fails', 5);
+  assert.deepEqual(await runAccountSafetyFixture(f.deps), { status: 'pass' });
+  assert.deepEqual(await inspectAccountSafetyAfterRestart({
+    locateExisting: async () => f.directory,
+    open: f.deps.open,
+  }), { status: 'blocked', stage: 'close' });
+  assert.deepEqual(f.counts(), { opened: 5, closed: 5 });
 });
 
 test('disposable uncommitted migration is absent after a separate host process exits', t => {

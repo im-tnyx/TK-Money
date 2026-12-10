@@ -162,3 +162,25 @@ test('external host process kill after actual writer readiness restores exact ba
   try { witness.exec("UPDATE interruption_marker SET phase='wrong';"); } finally { witness.close(); }
   assert.deepEqual(await createAccountInterruptionSession(f.deps).inspect(), { status: 'blocked', stage: 'receipt' });
 });
+
+test('restart inspection never retries an ambiguous writer or witness close', async t => {
+  for (const failedName of [ACCOUNT_INTERRUPTION_NAME, ACCOUNT_INTERRUPTION_RECEIPT_NAME]) {
+    const f = fixture(t);
+    assert.deepEqual(await createAccountInterruptionSession(f.deps).arm(), { status: 'ready', stage: 'uncommitted' });
+    // Host-only disposal of the arm handles models a fresh inspection connection.
+    for (const db of f.connections) { db.close(); f.connections.delete(db); }
+    const attempts: string[] = [];
+    const session = createAccountInterruptionSession({ ...f.deps, open: async (...args) => {
+      const db = await f.deps.open(...args);
+      return { ...db, closeAsync: async () => {
+        attempts.push(args[0]);
+        await db.closeAsync();
+        // Inject a lost response after host close; not native failure evidence.
+        if (args[0] === failedName) throw new Error('ambiguous close');
+      } };
+    } });
+    assert.deepEqual(await session.inspect(), { status: 'blocked', stage: 'close' });
+    assert.deepEqual(attempts, [ACCOUNT_INTERRUPTION_NAME, ACCOUNT_INTERRUPTION_RECEIPT_NAME]);
+    assert.equal(f.connections.size, 0);
+  }
+});

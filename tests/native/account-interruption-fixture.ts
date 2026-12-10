@@ -156,8 +156,9 @@ export function createAccountInterruptionSession(deps: InterruptionDependencies)
       requireState(!await writer.isInTransactionAsync());
       await payload(writer, false);
       stage = 'close';
-      await writer.closeAsync(); opened.pop();
-      await witness.closeAsync(); opened.pop();
+      // Remove before attempting close; an ambiguous close is never retried.
+      opened.pop(); await writer.closeAsync();
+      opened.pop(); await witness.closeAsync();
       return { status: 'pass' };
     } catch {
       await cleanup(opened);

@@ -178,7 +178,7 @@ export async function runAccountSafetyFixture(deps: Dependencies): Promise<Accou
     requireFixture(await value(alias, 'base') === 'synthetic');
     await alias.execAsync("INSERT INTO safety_fixture VALUES ('alias','visible');");
     requireFixture(await value(a, 'alias') === 'visible');
-    await alias.closeAsync(); opened.splice(opened.indexOf(alias), 1);
+    opened.splice(opened.indexOf(alias), 1); await alias.closeAsync();
     stage = 'lock';
     await b.execAsync('PRAGMA busy_timeout=0');
     await a.execAsync('BEGIN IMMEDIATE');
@@ -193,7 +193,7 @@ export async function runAccountSafetyFixture(deps: Dependencies): Promise<Accou
     requireFixture(await value(b, 'rollback') === null);
     stage = 'abandoned-transaction';
     await a.execAsync("BEGIN IMMEDIATE; CREATE TABLE safety_uncommitted(id INTEGER); PRAGMA user_version=7;");
-    await a.closeAsync(); opened.splice(opened.indexOf(a), 1);
+    opened.splice(opened.indexOf(a), 1); await a.closeAsync();
     requireFixture((await b.getFirstAsync<{ n: number }>("SELECT count(*) AS n FROM sqlite_schema WHERE name='safety_uncommitted'"))?.n === 0);
     requireFixture((await b.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version === 0);
     stage = 'ambiguous-response';
@@ -205,15 +205,16 @@ export async function runAccountSafetyFixture(deps: Dependencies): Promise<Accou
     } catch (error) { ambiguous = error instanceof Error && error.message === 'Injected lost commit response'; }
     requireFixture(ambiguous);
     stage = 'close';
-    await b.closeAsync(); opened.splice(opened.indexOf(b), 1);
+    opened.splice(opened.indexOf(b), 1); await b.closeAsync();
     stage = 'reopen';
     const reopened = await open(directory);
     requireFixture(await value(reopened, 'alias') === 'visible' && await value(reopened, 'ambiguous') === 'committed');
     requireFixture((await reopened.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version === 0);
-    await reopened.closeAsync(); opened.splice(opened.indexOf(reopened), 1);
+    opened.splice(opened.indexOf(reopened), 1); await reopened.closeAsync();
     return { status: 'pass' };
   } catch (error) { return blocked(stage, error); }
   finally {
+    // Explicit close sites remove the handle before awaiting close; cleanup must never retry it.
     // A failed close or unknown transaction outcome is never converted to PASS.
     for (const db of opened.reverse()) { try { await db.closeAsync(); } catch { /* preserve blocked result */ } }
     active = false;
@@ -248,7 +249,7 @@ export async function inspectAccountSafetyAfterRestart(deps: ReopenDependencies)
     requireFixture((await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version === 0);
     requireFixture((await db.getFirstAsync<{ n: number }>("SELECT count(*) AS n FROM sqlite_schema WHERE name='safety_uncommitted'"))?.n === 0);
     stage = 'close';
-    await db.closeAsync(); db = null;
+    const closing = db; db = null; await closing.closeAsync();
     return { status: 'pass' };
   } catch (error) { return blocked(stage, error); }
   finally { if (db) { try { await db.closeAsync(); } catch { /* preserve blocked result */ } } active = false; }
