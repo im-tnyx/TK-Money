@@ -1,4 +1,5 @@
 import { projectCreditCardDebt } from '../../domain/accounts/credit-card/create-command';
+import { projectInvestmentReadTerms, type InvestmentReadTerms } from '../../domain/accounts/investment/read-terms';
 import { projectLoanReadTerms, type LoanReadTerms } from '../../domain/accounts/loan/read-terms';
 import { validateAccount, type Account } from '../../domain/accounts/account';
 import { accountClassification, type AccountType } from '../../domain/accounts/account-type';
@@ -14,12 +15,12 @@ const groups = [
 ] as const satisfies readonly (readonly [AccountType, string])[];
 
 export type AccountBalanceRow = Readonly<{ account: Account; balance: Money;
-  cardDebt?: ReturnType<typeof projectCreditCardDebt>; loanTerms?: LoanReadTerms }>;
+  cardDebt?: ReturnType<typeof projectCreditCardDebt>; loanTerms?: LoanReadTerms; investmentTerms?: InvestmentReadTerms }>;
 type Formatter = (money: Money) => string;
 export type BalanceTone = 'positive' | 'negative' | 'zero';
 export type DisplayBalance = Readonly<{ amount: string; tone: BalanceTone }>;
 export type CreditCardColumns = Readonly<{ payable: DisplayBalance | null; outstanding: DisplayBalance }>;
-export type AccountAmount = DisplayBalance & Readonly<{ currency: PostingCurrency; creditColumns?: CreditCardColumns; loanOutstanding?: DisplayBalance }>;
+export type AccountAmount = DisplayBalance & Readonly<{ currency: PostingCurrency; creditColumns?: CreditCardColumns; loanOutstanding?: DisplayBalance; investmentRecorded?: true }>;
 function toneOf(money: Money): BalanceTone {
   return money.minorUnits > 0 ? 'positive' : money.minorUnits < 0 ? 'negative' : 'zero';
 }
@@ -87,11 +88,16 @@ export function buildAccountOverview(input: readonly AccountBalanceRow[], mainCu
       cardDebt = expected;
     }
     const loanOutstanding = row.loanTerms === undefined ? undefined : projectLoanReadTerms(account, balance, row.loanTerms).outstanding;
-    return account.status === 'active' ? [{ account, balance, cardDebt, loanOutstanding }] : [];
+    const investment = row.investmentTerms === undefined ? undefined : projectInvestmentReadTerms(account, balance, row.investmentTerms);
+    return account.status === 'active' ? [{ account, balance, cardDebt, loanOutstanding, investment }] : [];
   });
   const loans = active.filter(row => row.account.type === 'loan');
   if (loans.some(row => row.loanOutstanding !== undefined) && loans.some(row => row.loanOutstanding === undefined)) {
     throw new Error('Incomplete Loan group evidence');
+  }
+  const investments = active.filter(row => row.account.type === 'investment');
+  if (investments.some(row => row.investment !== undefined) && investments.some(row => row.investment === undefined)) {
+    throw new Error('Incomplete Investment group evidence');
   }
   const currencies = Object.keys(POSTING_CURRENCIES) as PostingCurrency[];
   const present = currencies.filter(currency => active.some(row => row.balance.currency === currency));
@@ -138,14 +144,16 @@ export function buildAccountOverview(input: readonly AccountBalanceRow[], mainCu
       const columns = id === 'credit-card' ? creditColumns(matching, currency) : undefined;
       const loanOutstanding = id === 'loan' ? recordedPrincipal(matching, currency) : undefined;
       return [{ currency, amount: format(total), tone: toneOf(total), ...(columns ? { creditColumns: columns } : {}),
-        ...(loanOutstanding ? { loanOutstanding } : {}) }];
+        ...(loanOutstanding ? { loanOutstanding } : {}),
+        ...(id === 'investment' && matching.every(row => row.investment !== undefined) ? { investmentRecorded: true as const } : {}) }];
     });
     return [{ id, label, totals, rows: rows.map(row => {
       const { account, balance } = row;
       const columns = id === 'credit-card' ? creditColumns([row], balance.currency) : undefined;
       const loanOutstanding = id === 'loan' ? recordedPrincipal([row], balance.currency) : undefined;
       return { id: account.id, name: account.name, currency: balance.currency, amount: format(balance),
-        tone: toneOf(balance), ...(columns ? { creditColumns: columns } : {}), ...(loanOutstanding ? { loanOutstanding } : {}) };
+        tone: toneOf(balance), ...(columns ? { creditColumns: columns } : {}), ...(loanOutstanding ? { loanOutstanding } : {}),
+        ...(row.investment ? { investmentRecorded: true as const } : {}) };
     }) }];
   });
   return { summaries, groups: grouped };

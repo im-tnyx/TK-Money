@@ -14,6 +14,8 @@ import { sharedV9FormContext, previewV9Loan, validateV9RuntimeForm, createV9Loan
   verifySharedV9Rows, verifySharedV9Result, type SharedV9FormContext, type LoanReview } from './shared-v9-account-runtime';
 import { createSyntheticSharedIdentityFactory, createSyntheticWalletIdentityFactory } from './synthetic-shared-identity';
 import { createSyntheticOutstandingCardIdentityFactory } from './outstanding-card-form';
+import { withVerifiedAccountReadSurface } from './shared-v7-account-runtime';
+import { projectLoanReadTerms } from '../../../domain/accounts/loan/read-terms';
 import { createVersionedAccountRuntime } from './shared-account-runtime';
 import type { SharedV10AccountRepository, SharedV10AccountRow, SharedV10CreateCommand } from './shared-v6-account-repository';
 
@@ -121,8 +123,8 @@ export function verifySharedV10Result(rows: readonly SharedV10AccountRow[], comm
 
 /** One existing serialized runtime and one editor lease for all six groups.
  * No default/native owner, automatic confirmation, or live-data activation.
- * Investment list evidence is checked before acknowledgement; dedicated
- * verified list/detail presentation remains a later slice. */
+ * Investment evidence is checked before acknowledgement and on coherent
+ * list/detail reads. No posting or inferred market valuation. */
 export function createSharedV10AccountRuntime(repository: SharedV10AccountRepository, clock: () => Date = () => new Date()) {
   const basic = createSyntheticSharedIdentityFactory(clock), card = createSyntheticOutstandingCardIdentityFactory(clock);
   const wallet = createSyntheticWalletIdentityFactory(clock), loan = createV9LoanIdentityFactory(clock);
@@ -136,7 +138,22 @@ export function createSharedV10AccountRuntime(repository: SharedV10AccountReposi
       value.kind === 'wallet' ? wallet(value) : value.kind === 'credit-card' ? card(value) : basic.prepare(value),
     verify: verifySharedV10Result }, clock, repository.bankLifecycle, repository.inspect);
 
-  return Object.freeze({ ...runtime, version: 10 as const,
+  const surface = withVerifiedAccountReadSurface(runtime, {
+    async readHistory(id) {
+      const history = await repository.readHistory(id);
+      if (history?.account.type === 'wallet' || history?.account.type === 'loan' || history?.account.type === 'investment') {
+        const amount = history.balance.minorUnits;
+        requireV10(history.account.type === 'loan' ? amount <= 0 : amount >= 0);
+        requireV10(amount === 0 ? history.movements.length === 0 :
+          history.movements.length === 1 && history.movements[0].kind === 'opening' &&
+          equal(history.movements[0].money, history.balance));
+        if (history.account.type === 'loan') projectLoanReadTerms(history.account, history.balance, history.loanTerms);
+        if (history.account.type === 'investment') projectInvestmentReadTerms(history.account, history.balance, history.investmentTerms);
+      }
+      return history;
+    },
+  });
+  return Object.freeze({ ...surface, version: 10 as const,
     attachEditor(readContext: () => SharedV10FormContext) {
       let pending: Review | null = null, accepted: Review | null = null;
       const attached = runtime.attachEditor(() => ({ form: readContext(), review: accepted }));

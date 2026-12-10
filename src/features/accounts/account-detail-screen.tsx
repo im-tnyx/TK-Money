@@ -9,6 +9,7 @@ import { Card } from '../../shared/ui/card';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
 import { SelectionRow } from '../../shared/ui/selection-row';
+import { InvestmentDetailSection } from './investment-detail-section';
 import { LoanDetailSection } from './loan-detail-section';
 import { CreditCardDetailSection } from './credit-card-detail-section';
 import type { useAccountDetail } from './use-account-detail';
@@ -70,6 +71,7 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
           </View>}
         {model?.creditCard && <CreditCardDetailSection key={model.accountId} card={model.creditCard} reduceMotion={reduceMotion} />}
         {model?.loan && <LoanDetailSection loan={model.loan} />}
+        {model?.investment && <InvestmentDetailSection investment={model.investment} />}
       </View>
     </Card>
     <View style={styles.historyContent}>
@@ -85,7 +87,7 @@ export function AccountDetailScreen({ model, paymentModes, paymentSheet, canAddP
             </View>
             <Text style={caption}>{day.monthYear}</Text>
           </View>
-          <Text accessibilityLabel={'Deposit: ' + day.deposit} style={[amount, styles.dayAmount, { color: colors.transactionDeposit }]}>{day.deposit}</Text>
+          <Text accessibilityLabel={(model.investment ? 'Recorded opening position: ' : 'Deposit: ') + day.deposit} style={[amount, styles.dayAmount, { color: colors.transactionDeposit }]}>{day.deposit}</Text>
           <Text accessibilityLabel={'Withdraw: ' + day.withdraw} style={[amount, styles.dayAmount, { color: colors.destructive }]}>{day.withdraw}</Text>
         </View>
         {day.rows.map(row => <SelectionRow key={row.id} label={row.label} subtitle={model.name} density="history" separator={false} showChevron={false}

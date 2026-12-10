@@ -65,6 +65,7 @@ export function AccountScreen({ onAdd, addDisabled, overview, message, footerNot
           <View style={[styles.amountSlot, group.id === 'credit-card' && styles.creditSlot]}>
             {group.totals.map(total => <View key={total.currency}>
               {total.loanOutstanding && <Text style={[caption, styles.right]}>Outst. Principal</Text>}
+              {total.investmentRecorded && <Text style={[caption, styles.right]}>Recorded Position</Text>}
               {group.id === 'credit-card' ? renderCreditColumns(total, true) :
                 <Text style={[amount, styles.right, { color: toneColor(total.loanOutstanding?.tone ?? total.tone) }]}>{total.loanOutstanding?.amount ?? total.amount}</Text>}
             </View>)}
@@ -77,7 +78,7 @@ export function AccountScreen({ onAdd, addDisabled, overview, message, footerNot
                 {group.id === 'credit-card' ? renderCreditColumns(row, false) :
                   <Text style={[amount, styles.right, { color: toneColor(row.loanOutstanding?.tone ?? row.tone) }]}>{row.loanOutstanding?.amount ?? row.amount}</Text>}
               </View>}
-              accessibilityLabel={row.name + ', ' + (group.id !== 'credit-card' ? (row.loanOutstanding ? 'Recorded outstanding principal: ' + row.loanOutstanding.amount : row.amount) : row.creditColumns
+              accessibilityLabel={row.name + ', ' + (group.id !== 'credit-card' ? (row.loanOutstanding ? 'Recorded outstanding principal: ' + row.loanOutstanding.amount : row.investmentRecorded ? 'Recorded position: ' + row.amount : row.amount) : row.creditColumns
                 ? 'Balance Payable: ' + (row.creditColumns.payable?.amount ?? 'Not calculated') + ', Outstanding Balance: ' + row.creditColumns.outstanding.amount
                 : 'Balance Payable unavailable, Outstanding Balance unavailable, Net: ' + row.amount)}
               onPress={() => onOpenAccount(row.id)} />

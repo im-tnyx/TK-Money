@@ -14,7 +14,7 @@ import { outstandingCardFormContext, validateOutstandingCardForm, createSyntheti
 import { createVersionedAccountRuntime, verifyResult } from './shared-account-runtime';
 import { verifySharedV6Result } from './shared-v6-account-runtime';
 import { createSyntheticSharedIdentityFactory } from './synthetic-shared-identity';
-import type { SharedV7AccountRepository, SharedV7AccountRow, SharedV7CreateCommand, SharedV9AccountRow } from './shared-v6-account-repository';
+import type { SharedV7AccountRepository, SharedV7AccountRow, SharedV7CreateCommand, SharedV10AccountRow } from './shared-v6-account-repository';
 
 export type SharedV7FormContext = Readonly<{ kind: 'basic'; context: SharedFormContext }> |
   Readonly<{ kind: 'credit-card'; context: OutstandingCardFormContext }>;
@@ -100,7 +100,7 @@ export function createSharedV7AccountRuntime(repository: SharedV7AccountReposito
 
 type ReadSurfaceSnapshot = Readonly<{
   status: string; busy: boolean; recovery: unknown; bankRecovery?: unknown; editor: unknown;
-  revision: number; rows: readonly SharedV9AccountRow[] | null;
+  revision: number; rows: readonly SharedV10AccountRow[] | null;
 }>;
 
 /** Shared verified read projection for versioned history-capable runtimes.
@@ -131,6 +131,7 @@ export function withVerifiedAccountReadSurface<T extends Readonly<{ getSnapshot(
       const card = row.outstandingCardMetadata ?? row.cardMetadata;
       requireV7(equal(history.cardTerms, card ? { creditLimit: card.creditLimit, dueDay: card.dueDay } : undefined));
       requireV7(equal(history.loanTerms, row.loanTerms));
+      requireV7(equal(history.investmentTerms, row.investmentTerms));
       // Reconcile the same local movement model as the existing detail screen.
       buildAccountDetail(id, history, money => String(money.minorUnits));
       return history;

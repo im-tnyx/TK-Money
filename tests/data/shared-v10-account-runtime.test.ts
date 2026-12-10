@@ -8,6 +8,9 @@ import { createAccountSetupSession, updateAccountSetup, type AccountSetupSession
 import { defaultCurrencyPreferences, type CurrencyPreferences } from '../../src/shared/currency/currency-preference';
 import { createSharedV10AccountRuntime, sharedV10FormContext, verifySharedV10Rows, type SharedV10FormContext } from '../../src/features/accounts/application/shared-v10-account-runtime';
 import { createInvestmentConfirmationInteraction } from '../../src/features/accounts/application/investment-confirmation-interaction';
+import { buildAccountDetail } from '../../src/features/accounts/account-detail-model';
+import { buildAccountOverview, formatAccountAmount } from '../../src/features/accounts/account-overview';
+import type { SharedAccountHistory } from '../../src/features/accounts/application/account-history';
 import { BASIC_INVESTMENT_OPENING_MODEL } from '../../src/domain/accounts/investment/basic-opening';
 import { captureBasicInvestmentCreateSnapshot } from '../../src/domain/accounts/investment/create-codec';
 import { captureInvestmentReadTerms, projectInvestmentReadTerms } from '../../src/domain/accounts/investment/read-terms';
@@ -364,4 +367,122 @@ test('Exact acknowledged Investment replay validates original terms without anot
     assert.deepEqual(counts(path), [1, 1, 1, 1, 1, 0, 0]);
     assert.equal(second.close(), true);
   } finally { await journal.close(); }
+}));
+
+test('Verified V10 Investment list/detail retains original position, zero, currency totals and no monthly flows across restart', async () => fixture(async path => {
+  const journal = owner(path), runtime = createSharedV10AccountRuntime(journal, clock);
+  try {
+    await runtime.initialize();
+    await save(runtime, form(setup('cash', '100')));
+    await saveInvestment(runtime, form(investmentSession('1000.25', 'INR', '2025-12-09', '36')));
+    await saveInvestment(runtime, form(investmentSession('0', 'USD', '2025-12-09', '')));
+    await saveInvestment(runtime, form(investmentSession('50.50', 'USD', '2025-12-09', '0')));
+    const loanValue = form(loanSession()), loanEditor = lease(runtime, () => loanValue);
+    const preview = loanEditor.reviewLoan(loanValue, BASIC_LOAN_CALCULATION_MODEL);
+    assert.equal(preview?.status, 'confirmation-required');
+    assert.equal(await loanEditor.confirmLoan(preview, true), true);
+    assert.equal(loanEditor.release(), true);
+    const before = runtime.getSnapshot().rows; assert.ok(before);
+    const fmt = (minorUnits: number, currency: 'INR' | 'USD' = 'INR') => formatAccountAmount({ currency, minorUnits }, prefs);
+    const overview = runtime.getOverview(prefs); assert.ok(overview);
+    const group = overview.groups.find(g => g.id === 'investment'); assert.ok(group);
+    assert.equal(group.rows.length, 3);
+    assert.ok(group.rows.every(row => row.investmentRecorded === true));
+    assert.deepEqual(group.totals.map(row => [row.currency, row.amount, row.investmentRecorded]),
+      [['INR', fmt(100025), true], ['USD', fmt(5050, 'USD'), true]]);
+    assert.deepEqual(overview.summaries.map(row => [row.currency, row.assets, row.liabilities, row.netWorth]),
+      [['INR', fmt(110025), fmt(4926999), fmt(-4816974)], ['USD', fmt(5050, 'USD'), fmt(0, 'USD'), fmt(5050, 'USD')]]);
+    assert.equal(runtime.close(), true); await journal.close();
+    const later = createSharedV10AccountRuntime(journal, () => new Date(2028, 0, 1, 12));
+    assert.equal(await later.initialize(), true);
+    assert.deepEqual(later.getSnapshot().rows, before);
+    assert.deepEqual(later.getOverview(prefs), overview);
+    for (const row of before.filter(row => row.account.type === 'investment')) {
+      const history = await later.readHistory(row.account.id, later.getSnapshot().revision); assert.ok(history);
+      assert.deepEqual(history.investmentTerms, row.investmentTerms);
+      const detail = buildAccountDetail(row.account.id, history, money => formatAccountAmount(money, prefs), '2028-01');
+      assert.deepEqual(detail.investment, { recordedPosition: formatAccountAmount(row.balance, prefs), startDate: '2025-12-09',
+        confirmedAsOf: '2026-12-09', tenure: row.balance.minorUnits === 0 ? null : row.account.currency === 'INR' ? '36 months' : '0 months' });
+      assert.equal(detail.monthly.deposit, fmt(0, row.account.currency as 'INR' | 'USD'));
+      assert.equal(detail.monthly.withdraw, detail.monthly.deposit); assert.equal(detail.monthly.total, detail.monthly.deposit);
+      assert.equal(detail.days.length, row.balance.minorUnits === 0 ? 0 : 1);
+      if (detail.days.length) {
+        assert.equal(detail.days[0].date, '2026-12-09');
+        assert.equal(detail.days[0].rows[0].label, 'Recorded Opening Position');
+        assert.equal(detail.days[0].rows[0].amount, detail.balance);
+        assert.equal(detail.days[0].rows[0].runningBalance, detail.balance);
+        const openingMonth = buildAccountDetail(row.account.id, history, money => formatAccountAmount(money, prefs), '2026-12');
+        assert.equal(openingMonth.monthly.total, detail.monthly.total);
+      }
+    }
+    assert.equal(later.close(), true);
+  } finally { await journal.close(); }
+}));
+
+test('Investment read boundary rejects foreign/missing terms, same balance changed tenure, wrong date and fabricated movements', async () => fixture(async path => {
+  const journal = owner(path);
+  let mutate = (history: SharedAccountHistory): SharedAccountHistory => history;
+  const runtime = createSharedV10AccountRuntime({ ...journal, async readHistory(id) {
+    const history = await journal.readHistory(id);
+    return history && mutate(history);
+  } }, clock);
+  try {
+    await runtime.initialize(); await saveInvestment(runtime); await save(runtime, form(setup('cash')));
+    const view = runtime.getSnapshot(), row = view.rows?.find(row => row.account.type === 'investment'); assert.ok(row?.investmentTerms);
+    const id = row.account.id, terms = row.investmentTerms;
+    const actual = await runtime.readHistory(id, view.revision); assert.ok(actual);
+    for (const bad of [
+      (h: SharedAccountHistory) => ({ ...h, investmentTerms: undefined }),
+      (h: SharedAccountHistory) => ({ ...h, investmentTerms: { ...terms, accountId: 'foreign' } }),
+      (h: SharedAccountHistory) => ({ ...h, investmentTerms: { ...terms, terms: { ...terms.terms, tenureMonths: null } } }),
+      (h: SharedAccountHistory) => ({ ...h, movements: h.movements.map(m => ({ ...m, effectiveDate: '2026-12-08' })) }),
+      (h: SharedAccountHistory) => ({ ...h, movements: h.movements.map(m => ({ ...m, kind: 'income' as const })) }),
+      (h: SharedAccountHistory) => ({ ...h, movements: [...h.movements, { ...h.movements[0], id: 'extra', kind: 'income' as const, money: { currency: h.balance.currency, minorUnits: 1 } },
+        { ...h.movements[0], id: 'extra2', kind: 'expense' as const, money: { currency: h.balance.currency, minorUnits: -1 } }] }),
+    ]) {
+      mutate = bad;
+      await assert.rejects(runtime.readHistory(id, view.revision));
+    }
+    const cash = view.rows?.find(row => row.account.type === 'cash'); assert.ok(cash);
+    mutate = h => ({ ...h, investmentTerms: terms });
+    await assert.rejects(runtime.readHistory(cash.account.id, view.revision));
+    mutate = h => h;
+    assert.deepEqual(await runtime.readHistory(id, view.revision), actual);
+    assert.throws(() => buildAccountOverview([row, { ...row, account: { ...row.account, id: 'sample' }, investmentTerms: undefined }], prefs.mainCode, m => String(m.minorUnits)));
+    assert.deepEqual(counts(path), [2, 2, 2, 2, 1, 0, 0]);
+    assert.equal(runtime.close(), true);
+  } finally { await journal.close(); }
+}));
+
+test('V10 verified history refuses stale asynchronous selection and hides list/detail during an attached editor', async () => fixture(async path => {
+  const journal = owner(path);
+  let releaseRead = () => {}, notifyRead = () => {};
+  let block = false;
+  const gate = new Promise<void>(resolve => { releaseRead = resolve; });
+  const entered = new Promise<void>(resolve => { notifyRead = resolve; });
+  const runtime = createSharedV10AccountRuntime({ ...journal, async readHistory(id) {
+    const history = await journal.readHistory(id);
+    if (block) { notifyRead(); await gate; }
+    return history;
+  } }, clock);
+  try {
+    await runtime.initialize(); await saveInvestment(runtime);
+    const view = runtime.getSnapshot(), row = view.rows?.[0]; assert.ok(row);
+    block = true;
+    const pending = runtime.readHistory(row.account.id, view.revision);
+    await entered;
+    assert.equal(await runtime.refresh(), true);
+    releaseRead();
+    assert.equal(await pending, null);
+    block = false;
+    assert.equal(await runtime.readHistory(row.account.id, view.revision), null);
+    const current = runtime.getSnapshot();
+    assert.ok(await runtime.readHistory(row.account.id, current.revision));
+    const editor = lease(runtime, () => form());
+    assert.equal(runtime.getOverview(prefs), null);
+    assert.equal(await runtime.readHistory(row.account.id, current.revision), null);
+    assert.equal(editor.release(), true);
+    assert.ok(runtime.getOverview(prefs));
+    assert.equal(runtime.close(), true);
+  } finally { releaseRead(); await journal.close(); }
 }));

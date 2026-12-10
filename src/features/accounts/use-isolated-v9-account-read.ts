@@ -8,8 +8,10 @@ import { buildAccountDetail, type AccountDetailModel } from './account-detail-mo
 import { formatAccountAmount, type AccountOverview } from './account-overview';
 import type { SharedAccountHistory } from './application/account-history';
 import type { V9Runtime } from './application/loan-confirmation-interaction';
+import type { V10Runtime } from './application/investment-confirmation-interaction';
+type ReadRuntime = V9Runtime | V10Runtime;
 
-type Selection = Readonly<{ id: string; view: ReturnType<V9Runtime['getSnapshot']> }>;
+type Selection = Readonly<{ id: string; view: ReturnType<ReadRuntime['getSnapshot']> }>;
 type ReadResult = Readonly<{ selection: Selection; history: SharedAccountHistory | null; failed: boolean }>;
 const warning = 'Isolated synthetic read only. Do not enter real financial data.';
 const noop = () => {};
@@ -18,11 +20,11 @@ type ReadPresentation = Readonly<{ kind: 'detail'; props: ReturnType<typeof useA
 
 /** Explicit injected test composition. Reuse existing screens, no new
  * navigation route, native opener, account writer or provider activation.
- * The caller owns the initialized exclusive V9 runtime and recovery. */
-export function useIsolatedV9AccountRead(runtime: V9Runtime): ReadPresentation {
+ * The caller owns the initialized exclusive V9 or V10 runtime and recovery. */
+export function useIsolatedV9AccountRead(runtime: ReadRuntime): ReadPresentation {
   const initial = useRef(runtime);
   if (initial.current !== runtime) throw new Error('Account read owner changed');
-  const view = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot, runtime.getSnapshot);
+  const view = useSyncExternalStore<ReturnType<ReadRuntime['getSnapshot']>>(runtime.subscribe, runtime.getSnapshot, runtime.getSnapshot);
   const { preferences, isReady, hasReadError } = useCurrencyPreferences();
   const { tap } = useHapticFeedback();
   const reduceMotion = useReduceMotion();
@@ -52,7 +54,7 @@ export function useIsolatedV9AccountRead(runtime: V9Runtime): ReadPresentation {
         if (read.failed) throw new Error('History unavailable');
         if (read.history) {
           model = buildAccountDetail(selection.id, read.history, money => formatAccountAmount(money, preferences));
-          message = 'Posted movements only. Loan schedule is shown separately.';
+          message = model.investment ? 'Recorded opening position only. Not a contribution, funding transaction or market valuation.' : 'Posted movements only. Loan schedule is shown separately.';
         } else message = 'Account not found or inactive.';
       } catch { message = 'Account history could not be verified.'; retryable = true; }
     }

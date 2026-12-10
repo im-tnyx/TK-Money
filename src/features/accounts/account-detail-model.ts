@@ -1,3 +1,4 @@
+import { projectInvestmentReadTerms } from '../../domain/accounts/investment/read-terms';
 import { projectLoanReadTerms } from '../../domain/accounts/loan/read-terms';
 import type { AccountType } from '../../domain/accounts/account-type';
 import { projectCreditCardDetail } from './credit-card-detail-model';
@@ -20,11 +21,16 @@ export type LoanDetailModel = Readonly<{
   fees: string | null; otherCharges: string | null;
 }>;
 
+export type InvestmentDetailModel = Readonly<{
+  recordedPosition: string; startDate: string; confirmedAsOf: string; tenure: string | null;
+}>;
+
 export type AccountDetailModel = Readonly<{
   accountId: string; accountType: AccountType; name: string; currency: Money['currency']; deposit: string; withdraw: string; balance: string;
   monthly: Readonly<{ month: string; deposit: string; withdraw: string; total: string }>;
   creditCard: CreditCardDetailModel | null;
   loan?: LoanDetailModel;
+  investment?: InvestmentDetailModel;
   days: readonly Readonly<{ date: string; dayOfMonth: string; weekday: string; monthYear: string; deposit: string; withdraw: string;
     rows: readonly Readonly<{ id: string; label: string; amount: string; runningBalance: string; time: string; direction: 'deposit' | 'withdraw' }>[] }>[];
 }>;
@@ -97,6 +103,16 @@ export function buildAccountDetail(expectedId: string, input: AccountHistory, fo
       nextScheduled: next ? Object.freeze({ date: next.dueDate, payment: format(next.scheduledPayment) }) : null,
       fees: fees === null ? null : format(fees), otherCharges: otherCharges === null ? null : format(otherCharges) });
   }
+  let investment: InvestmentDetailModel | undefined;
+  if (input.investmentTerms !== undefined) {
+    const recorded = projectInvestmentReadTerms(account, balance, input.investmentTerms);
+    if (balance.minorUnits === 0 ? movements.length !== 0 : movements.length !== 1 ||
+        movements[0].kind !== 'opening' || movements[0].effectiveDate !== recorded.effectiveDate) {
+      throw new Error('Investment opening history does not reconcile');
+    }
+    investment = Object.freeze({ recordedPosition: format(recorded.terms.amount), startDate: recorded.terms.startDate,
+      confirmedAsOf: recorded.effectiveDate, tenure: recorded.terms.tenureMonths === null ? null : String(recorded.terms.tenureMonths) + ' months' });
+  }
   const byDate = new Map<string, AccountMovement[]>();
   for (const movement of movements) {
     const day = byDate.get(movement.effectiveDate) ?? [];
@@ -114,12 +130,12 @@ export function buildAccountDetail(expectedId: string, input: AccountHistory, fo
       deposit: format(day.deposit), withdraw: format(day.withdraw), rows: rows.map(row => {
         const runningBalance = format(running);
         running = subtractMoney(running, row.money);
-        return { id: row.id, label: labelFor(row), amount: format(row.money), runningBalance, time: timeFormat.format(new Date(row.recordedAt)),
+        return { id: row.id, label: investment && row.kind === 'opening' ? 'Recorded Opening Position' : labelFor(row), amount: format(row.money), runningBalance, time: timeFormat.format(new Date(row.recordedAt)),
           direction: row.money.minorUnits > 0 ? 'deposit' as const : 'withdraw' as const };
       }) };
 
   });
   if (running.minorUnits !== 0) throw new Error('Account history does not reconcile');
   return { accountId: id, accountType: account.type, name: account.name, currency: account.currency, deposit: format(total.deposit), withdraw: format(total.withdraw), balance: format(balance),
-    monthly: { month, deposit: format(monthly.deposit), withdraw: format(monthly.withdraw), total: format(net) }, creditCard, ...(loan ? { loan } : {}), days };
+    monthly: { month, deposit: format(monthly.deposit), withdraw: format(monthly.withdraw), total: format(net) }, creditCard, ...(loan ? { loan } : {}), ...(investment ? { investment } : {}), days };
 }

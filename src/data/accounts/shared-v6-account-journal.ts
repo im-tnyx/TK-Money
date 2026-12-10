@@ -192,7 +192,10 @@ function createMixedHistoryJournal<S extends Snapshot>(database: Database, versi
         if (account.type === 'credit-card') requireSharedEvidence(card);
         const loan = version >= 9 ? slot.verified.loanSnapshots?.get(id) : undefined;
         if (account.type === 'loan') requireSharedEvidence(loan);
+        const investment = version === 10 ? slot.verified.investmentSnapshots?.get(id) : undefined;
+        if (account.type === 'investment') requireSharedEvidence(investment);
         return Object.freeze({ account, balance, movements: Object.freeze(movements),
+          ...(investment ? { investmentTerms: captureInvestmentReadTerms(investment.plan) } : {}),
           ...(loan ? { loanTerms: captureLoanReadTerms(loan.plan) } : {}),
           ...(card ? { cardTerms: Object.freeze({ creditLimit: card.creditLimit, dueDay: card.dueDay }) } : {}),
           paymentModes: bank?.paymentModes ?? bankSnapshots.get(id)?.command.paymentModes ?? Object.freeze([]),
