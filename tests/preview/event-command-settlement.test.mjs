@@ -147,50 +147,100 @@ test('actual isolated npm ci stays incomplete when Stop arrives during a lifecyc
     assert.equal(readFileSync(marker, 'utf8').trim(), 'INCOMPLETE');
   });
 
+// A real child of the command is orphaned after changing group/session
+// (or neither). It announces actual reparenting, then exits only on fixture
+// release or its independent safety deadline. No arbitrary PID signaling.
+async function survivingDescendant(t, mode, inheritOutput = false) {
+  const cwd = temporary(t), ready = join(cwd, 'ready'), adopted = join(cwd, 'adopted');
+  const release = join(cwd, 'release'), done = join(cwd, 'done');
+  const program = [
+    'import os, sys, time',
+    'mode, ready, adopted, release, done, inherit = sys.argv[1:]',
+    'parent = os.getpid()',
+    'pid = os.fork()',
+    'if pid:',
+    '    deadline = time.monotonic() + 5',
+    '    while not os.path.exists(ready) and time.monotonic() < deadline: time.sleep(0.01)',
+    '    os._exit(0)',
+    'if mode == "group": os.setpgid(0, 0)',
+    'if mode == "session": os.setsid()',
+    'if inherit == "no":',
+    '    for fd in (0, 1, 2): os.close(fd)',
+    'open(ready, "w").close()',
+    'deadline = time.monotonic() + 8',
+    'while os.getppid() == parent and time.monotonic() < deadline: time.sleep(0.01)',
+    'if os.getppid() != parent: open(adopted, "w").close()',
+    'while not os.path.exists(release) and time.monotonic() < deadline: time.sleep(0.01)',
+    'open(done, "w").close()',
+    'os._exit(0)',
+  ].join('\n');
+  let completed = false;
+  const result = runSettledPreviewCommand('/usr/bin/python3',
+    ['-I','-c',program,mode,ready,adopted,release,done,inheritOutput ? 'yes' : 'no'],
+    { cwd, checkpoint: guarded(), timeout: 6000 }).finally(() => { completed = true; });
+  const denied = assert.rejects(result, /^Error: ACTIVE_COMMAND_UNSETTLED$/);
+  // Attach the rejection handler immediately even if a fixture assertion fails.
+  denied.catch(() => {});
+  try {
+    await untilFile(adopted);
+    assert.equal(existsSync(ready), true);
+    await wait(30);
+    assert.equal(completed, false, 'direct child exit must not release custody');
+    assert.equal(existsSync(done), false);
+  } finally {
+    writeFileSync(release, 'release');
+    await denied;
+  }
+  assert.equal(completed, true);
+  assert.equal(existsSync(done), true);
+}
+
 test('a surviving member of the spawned session denies successful settlement',
-  { skip: !linux, timeout: 15000 }, async t => {
-    const root = temporary(t), release = join(root, 'release'), done = join(root, 'done');
-    // Child remains in the original session, closes inherited stdio, and
-    // exits by itself on fixture release or its own bounded deadline.
-    const descendant = "const fs=require('node:fs');const until=Date.now()+8000;" +
-      "const timer=setInterval(()=>{if(fs.existsSync(process.argv[1])||Date.now()>until){" +
-      "clearInterval(timer);fs.writeFileSync(process.argv[2],'done')}},10)";
-    const parent = "const {spawn}=require('node:child_process');" +
-      "const child=spawn(process.execPath,['-e',process.argv[1],process.argv[2],process.argv[3]],{stdio:'ignore'});" +
-      "child.unref();";
-    try {
-      await assert.rejects(runSettledPreviewCommand(process.execPath, ['-e', parent, descendant, release, done],
-        { cwd: root, checkpoint: guarded(), timeout: 3000 }), /^Error: ACTIVE_COMMAND_UNSETTLED$/);
-    } finally {
-      writeFileSync(release, 'release');
-      await untilFile(done);
-    }
-  });
-
-
+  { skip: !linux, timeout: 15000 }, t => survivingDescendant(t, 'same'));
 test('a surviving process in a different group of the command session denies settlement',
+  { skip: !linux, timeout: 15000 }, t => survivingDescendant(t, 'group'));
+test('a setsid descendant with closed stdio remains in subreaper custody',
+  { skip: !linux, timeout: 15000 }, t => survivingDescendant(t, 'session'));
+test('an escaped descendant retaining stdout prevents early settlement',
+  { skip: !linux, timeout: 15000 }, t => survivingDescendant(t, 'session', true));
+
+test('deadline TERM does not release an uncooperative direct child before exit',
   { skip: !linux, timeout: 15000 }, async t => {
-    const root = temporary(t), ready = join(root, 'ready'), release = join(root, 'release'), done = join(root, 'done');
-    // A disposable Python child changes only its process group, not session.
-    // It exits by itself; the adapter must observe it without signaling it.
-    const descendant = [
-      'import os, sys, time',
-      'os.setpgid(0, 0)',
-      'open(sys.argv[1], "w").close()',
+    const cwd = temporary(t), ready = join(cwd,'ready'), term = join(cwd,'term');
+    const release = join(cwd,'release'), done = join(cwd,'done');
+    const program = [
+      'import os, signal, sys, time',
+      'ready, term, release, done = sys.argv[1:]',
+      'signal.signal(signal.SIGTERM, lambda *_: open(term, "w").close())',
+      'open(ready, "w").close()',
       'deadline = time.monotonic() + 8',
-      'while not os.path.exists(sys.argv[2]) and time.monotonic() < deadline: time.sleep(0.01)',
-      'open(sys.argv[3], "w").close()',
+      'while not os.path.exists(release) and time.monotonic() < deadline: time.sleep(0.01)',
+      'open(done, "w").close()',
     ].join('\n');
-    const parent = "const fs=require('node:fs');const {spawn}=require('node:child_process');" +
-      "const child=spawn('/usr/bin/python3',['-I','-c',process.argv[1],process.argv[2],process.argv[3],process.argv[4]],{stdio:'ignore'});" +
-      "child.unref();const timer=setInterval(()=>{if(fs.existsSync(process.argv[2]))clearInterval(timer)},10);";
+    let completed = false;
+    const running = runSettledPreviewCommand('/usr/bin/python3', ['-I','-c',program,ready,term,release,done],
+      { cwd, checkpoint: guarded(), timeout: 1000 }).finally(() => { completed = true; });
+    const denied = assert.rejects(running, /^Error: ACTIVE_COMMAND_TIMEOUT$/);
+    denied.catch(() => {});
     try {
-      await assert.rejects(runSettledPreviewCommand(process.execPath, ['-e', parent, descendant, ready, release, done],
-        { cwd: root, checkpoint: guarded(), timeout: 5000 }), /^Error: ACTIVE_COMMAND_UNSETTLED$/);
-      assert.equal(existsSync(ready), true);
+      await untilFile(ready);
+      await untilFile(term);
+      assert.equal(completed, false);
       assert.equal(existsSync(done), false);
     } finally {
       writeFileSync(release, 'release');
-      if (existsSync(ready)) await untilFile(done);
+      await denied;
     }
+    assert.equal(existsSync(done), true);
+  });
+
+test('command custody keeps stdout separate from private proof and preserves explicit env',
+  { skip: !linux, timeout: 10000 }, async t => {
+    const cwd = temporary(t);
+    const output = await runSettledPreviewCommand(process.execPath, ['-e',
+      'process.stdout.write(process.env.SYNTHETIC_VALUE);'],
+    { cwd, env: { SYNTHETIC_VALUE: 'SETTLED 123 0 0\n' }, checkpoint: guarded() });
+    assert.equal(output.toString(), 'SETTLED 123 0 0\n');
+    await assert.rejects(runSettledPreviewCommand(join(cwd, 'nonexistent'), [],
+      { cwd, checkpoint: guarded() }), /^Error: ACTIVE_COMMAND_SPAWN_FAILED$/);
   });

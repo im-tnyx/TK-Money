@@ -10,7 +10,7 @@ import {
   eligibleActivePR, publicApiUrl, workerEnvironment, publicGitEnvironment,
   validSession, readSession, writeSession, refreshActiveRevision, runSessionCycle, requireWorkerReady, POLL_MS,
   createMetadataReader, takeLocalMetadataToken, activeDiagnostic,
-  readPendingRefresh, recoverInterruptedRefresh, beginPendingRefresh, finishPendingRefresh,
+  readPendingRefresh, recoverInterruptedRefresh, beginPendingRefresh, finishPendingRefresh, retargetPendingRefresh,
   prepareSource, refreshRetryDelay, requireIdleGit, createEventCycleCallbacks,
 } from '../../.github/scripts/codespaces/active-preview-session.mjs';
 import { buildActivePreviewProgram } from '../../.github/scripts/codespaces/build-active-preview-program.mjs';
@@ -671,6 +671,12 @@ function eventFixture(overrides = {}, lock = async task => task()) {
   const io = {
     read: () => record,
     begin: (_, target) => { assert.equal(pending, null); pending = { target: target.head }; return pending; },
+    retarget: (expected, target) => {
+      assert.equal(expected, pending);
+      assert.equal(pending.target, session.head);
+      pending = { target: target.head };
+      return pending;
+    },
     finish: value => { assert.equal(value, pending); pending = null; finishes++; },
     write: value => { record = value; writes++; },
     revoke: () => { record = null; revokes++; },
@@ -735,10 +741,10 @@ test('event abort at every stage stops later work and retains uncertain mutation
     assert.equal(callsAfterAbort, 0, stopAt);
     assert.equal(f.snapshot().writes, 0, stopAt);
     assert.equal(f.snapshot().finishes, 0, stopAt);
-    assert.equal(Boolean(f.snapshot().pending), ['prepare','sync','verify','last-read'].includes(stopAt), stopAt);
+    assert.equal(f.snapshot().pending.target, ['prepare','sync','verify','last-read'].includes(stopAt) ? next : head, stopAt);
     await f.callbacks.revoke({ generation, pr: session.pr, reason: 'stop' });
     assert.equal(f.snapshot().revokes, 1);
-    assert.equal(Boolean(f.snapshot().pending), ['prepare','sync','verify','last-read'].includes(stopAt), stopAt);
+    assert.equal(f.snapshot().pending.target, ['prepare','sync','verify','last-read'].includes(stopAt) ? next : head, stopAt);
   }
 });
 
@@ -852,4 +858,35 @@ test('event uncertainty before selection or after prepare preserves a recovery c
       assert.equal(f.snapshot().revokes, 1);
       assert.equal(f.snapshot().pending.target, failAt === 1 ? session.head : next);
     }
+  });
+
+test('event recovery is durable before the first command and retarget is exact-record fenced',
+  { skip: process.platform !== 'linux' }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tk-event-custody-'));
+    const path = join(dir, 'pending.json');
+    try {
+      const f = eventFixture();
+      f.io.begin = (active, selected) => beginPendingRefresh(path, active, selected);
+      f.io.retarget = (expected, selected) => retargetPendingRefresh(path, expected, selected);
+      f.io.finish = expected => finishPendingRefresh(path, expected);
+      f.ops.requireLocal = async () => {
+        const pending = readPendingRefresh(path);
+        assert.equal(pending.before, head);
+        assert.equal(pending.target, head);
+        assert.equal(pending.generation, generation);
+        assert.throws(() => retargetPendingRefresh(path, { ...pending, generation: 'other' }, selected), /ACTIVE_STATE_CHANGED/);
+        f.controller.abort();
+      };
+      await assert.rejects(f.callbacks.reconcile(f.ctx), /^Error: ACTIVE_REFRESH_ABORTED$/);
+      const pending = readPendingRefresh(path);
+      assert.equal(pending.target, head);
+      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, dir, boot), /ACTIVE_RECOVERY_REQUIRES_NEW_BOOT/);
+      const promoted = retargetPendingRefresh(path, pending, selected);
+      assert.equal(promoted.before, head);
+      assert.equal(promoted.target, next);
+      assert.throws(() => retargetPendingRefresh(path, pending, selected), /ACTIVE_STATE_CHANGED/);
+      assert.deepEqual(readPendingRefresh(path), promoted);
+      await f.callbacks.revoke({ generation, pr: session.pr });
+      assert.deepEqual(readPendingRefresh(path), promoted);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });

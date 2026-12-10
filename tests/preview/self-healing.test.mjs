@@ -663,3 +663,17 @@ test('real managed startup cancellation and TERM settlement retain custody under
       assert.match(result.stdout, /METRO_SIGTERM/);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
+
+test('event Metro shutdown denies a surviving session member without expanding signaling', async () => {
+  const events = [];
+  await assert.rejects(stopOwnedMetro(record, {
+    verify: async () => ({ state: 'OWNED_METRO', group }),
+    readGroup: () => new Map(),
+    readLeader: () => null,
+    send: (_pid, targets, name) => { events.push(name); assert.deepEqual(targets, group); },
+    ensureFree: async () => events.push('port-checked'),
+    readSessionMembers: pid => { assert.equal(pid, record.pid); return true; },
+    checkpoint: async () => {}, log: () => {},
+  }), /^Error: ACTIVE_COMMAND_UNSETTLED$/);
+  assert.deepEqual(events, ['SIGTERM', 'port-checked']);
+});

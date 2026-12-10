@@ -429,6 +429,18 @@ export function beginPendingRefresh(path, session, selected) {
   return pending;
 }
 
+// Event mode reserves recovery before its first subprocess. Promote the
+// same exact boot/generation record before importing a selected revision.
+export function retargetPendingRefresh(path, expected, selected) {
+  const current = readPendingRefresh(path);
+  if (!current || JSON.stringify(current) !== JSON.stringify(expected) ||
+      current.before !== current.target) deny('ACTIVE_STATE_CHANGED');
+  const next = { ...current, target: selected.head };
+  if (!validPendingRefresh(next)) deny('ACTIVE_STATE_INVALID');
+  writePrivate(path, JSON.stringify(next) + '\n');
+  return next;
+}
+
 export function finishPendingRefresh(path, expected) {
   const current = readPendingRefresh(path);
   if (!current || JSON.stringify(current) !== JSON.stringify(expected)) deny('ACTIVE_STATE_CHANGED');
@@ -587,11 +599,17 @@ export async function runSessionCycle(generation, identity, io, ops, eventInput)
   let pending, prepared = false, mutationEntered = false;
   let result;
   try {
+    if (event) {
+      await event.checkpoint();
+      // Cover worker/supervisor loss even during pre-selection local reads.
+      pending = io.begin(session, session);
+      await event.checkpoint();
+    }
     result = await refreshActiveRevision(session, {
       ...ops,
       prepare: async (active, selected) => {
         if (event) await event.checkpoint();
-        pending = io.begin(active, selected);
+        pending = event ? io.retarget(pending, selected) : io.begin(active, selected);
         if (event) await event.checkpoint();
         await ops.prepare(active, selected, ...(event ? [event] : []));
         prepared = true;
@@ -630,7 +648,9 @@ export async function runSessionCycle(generation, identity, io, ops, eventInput)
     }
     throw error;
   }
-  if (pending && !mutationEntered) await ops.requireLocal(session, ...(event ? [event] : []));
+  if (pending && !mutationEntered && (!event || prepared)) {
+    await ops.requireLocal(session, ...(event ? [event] : []));
+  }
   if (event) await event.checkpoint();
   // No await between the final generation fence and synchronous record
   // mutation/checkpoint completion. All of this runs under the lifecycle lock.
@@ -716,6 +736,7 @@ export function createActiveEventCallbacks(generation, pr, identity, read) {
   return createEventCycleCallbacks(generation, pr, identity, {
     read: readSession, write: value => writeSession(RECORD, value), revoke,
     begin: (active, selected) => beginPendingRefresh(PENDING, active, selected),
+    retarget: (pending, selected) => retargetPendingRefresh(PENDING, pending, selected),
     finish: pending => finishPendingRefresh(PENDING, pending),
   }, operations(read), (task, signal) => withStartupLock(STATE, task, 240, signal));
 }

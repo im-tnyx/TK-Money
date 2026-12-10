@@ -91,10 +91,9 @@ export function metroGroup(pid) {
   return group;
 }
 
-// Command settlement only: a child may create a different process group
-// within the detached session. Do not reuse Metro's narrower signaling
-// membership predicate and never signal the processes discovered here.
-function commandSessionHasLiveMember(session) {
+// Observation only, never a signaling target. A process can change group
+// or session, so this scan alone is not process-tree custody.
+export function commandSessionHasLiveMember(session) {
   for (const entry of readdirSync('/proc')) {
     if (!/^[1-9][0-9]*$/.test(entry)) continue;
     const proc = processStat(entry);
@@ -103,11 +102,98 @@ function commandSessionHasLiveMember(session) {
   return false;
 }
 
-// Linux-only, one spawned command at a time under the caller's lifecycle
-// lock. Cancellation is cooperative: do not kill a mutation on Stop. Keep
-// waiting for actual close (not just exit or a rejected AbortSignal). The
-// existing command deadline requests SIGTERM on this spawned child only.
-// No PID lookup or group-wide signal; a survivor means uncertain settlement.
+// A finite-command subreaper owns the child ancestry, including ordinary
+// orphaned setsid/double-fork descendants. It is not a sandbox against
+// same-UID code. The fixed launcher has no privilege or lifecycle API.
+// FD 3 is a private result channel; FD 4 carries the existing command env.
+// Neither descriptor is inherited by the command.
+const COMMAND_CUSTODY = String.raw`
+import ctypes, json, os, signal, subprocess, sys
+
+libc = ctypes.CDLL(None, use_errno=True)
+value = ctypes.c_int()
+if (libc.prctl(36, 1, 0, 0, 0) != 0 or
+    libc.prctl(37, ctypes.byref(value), 0, 0, 0) != 0 or value.value != 1):
+    sys.exit(1)
+# Check kernel support before admitting a command.
+os.close(os.pidfd_open(os.getpid()))
+if not hasattr(signal, "pidfd_send_signal"):
+    sys.exit(1)
+os.set_inheritable(3, False)
+os.set_inheritable(4, False)
+requested = False
+delivered = False
+signal_failed = False
+pidfd = None
+
+def request_term(*_):
+    global requested, delivered, signal_failed
+    requested = True
+    if pidfd is not None and not delivered:
+        delivered = True
+        try:
+            signal.pidfd_send_signal(pidfd, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        except OSError:
+            signal_failed = True
+
+signal.signal(signal.SIGTERM, request_term)
+with os.fdopen(4, "rb") as channel:
+    raw = channel.read(1048577)
+if len(raw) > 1048576:
+    sys.exit(1)
+env = json.loads(raw)
+del raw
+if not isinstance(env, dict) or any(not isinstance(k, str) or not isinstance(v, str) for k, v in env.items()):
+    sys.exit(1)
+
+def report(message):
+    os.write(3, message.encode("ascii"))
+    os.close(3)
+
+if requested:
+    report("NOT_STARTED\n")
+    sys.exit(0)
+try:
+    child = subprocess.Popen(sys.argv[1:], env=env, close_fds=True, start_new_session=True)
+except OSError:
+    report("SPAWN_FAILED\n")
+    sys.exit(0)
+del env
+# Only the direct child gets a TERM. Do not signal adopted descendants.
+try:
+    pidfd = os.pidfd_open(child.pid)
+except OSError:
+    signal_failed = True
+if requested:
+    request_term()
+# Hold custody until all children (including reparented descendants) are
+# reaped. ECHILD, not the direct child's exit, is the settlement barrier.
+adopted = False
+status = None
+while True:
+    try:
+        pid, raw_status = os.waitpid(-1, 0)
+    except ChildProcessError:
+        break
+    if pid == child.pid:
+        status = os.waitstatus_to_exitcode(raw_status)
+        child.returncode = status
+        oldfd, pidfd = pidfd, None
+        if oldfd is not None:
+            os.close(oldfd)
+    else:
+        adopted = True
+if status is None or signal_failed:
+    sys.exit(1)
+report("SETTLED %d %d %d\n" % (child.pid, status, adopted))
+`;
+
+// Linux-only. A deadline requests TERM once via the live supervisor handle;
+// the supervisor forwards only to its direct child's pidfd. Stop itself
+// never kills a mutation. No negative PID/group signal or KILL escalation.
+// An uncooperative child may still prevent settlement indefinitely.
 export async function runSettledPreviewCommand(file, args, {
   cwd, env = process.env, timeout = 30_000, maxBuffer = 16 * 1024 * 1024,
   checkpoint, capture = true, stdinFd,
@@ -119,30 +205,43 @@ export async function runSettledPreviewCommand(file, args, {
       !Number.isSafeInteger(maxBuffer) || maxBuffer < 1 || maxBuffer > 16 * 1024 * 1024) {
     throw Error('ACTIVE_COMMAND_INPUT_DENIED');
   }
+  const commandEnv = Buffer.from(JSON.stringify(Object.fromEntries(
+    Object.entries(env).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)]))));
+  if (commandEnv.length > 1048576) throw Error('ACTIVE_COMMAND_INPUT_DENIED');
   await checkpoint();
   const outcome = await new Promise(resolve => {
     let child;
     try {
-      child = spawn(file, args, {
-        cwd, env, detached: true, shell: false,
-        stdio: [stdinFd ?? 'ignore', capture ? 'pipe' : 'ignore', 'ignore'],
+      child = spawn('/usr/bin/python3', ['-I', '-S', '-c', COMMAND_CUSTODY, file, ...args], {
+        cwd, env: { PATH: '/usr/bin:/bin', LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' },
+        detached: true, shell: false,
+        stdio: [stdinFd ?? 'ignore', capture ? 'pipe' : 'ignore', 'ignore', 'pipe', 'pipe'],
       });
     } catch { resolve({ failure: 'ACTIVE_COMMAND_SPAWN_FAILED' }); return; }
-    let failure, exited = false, bytes = 0;
+    let failure, exited = false, bytes = 0, termRequested = false;
+    let proof = '', proofInvalid = false;
     const chunks = [];
     const terminate = code => {
       failure ??= code;
+      if (termRequested) return;
+      termRequested = true;
       if (!exited && child.exitCode === null && child.signalCode === null) {
-        // Node owns the ChildProcess handle. Never signal a discovered PID
-        // or a negative group ID, and never escalate on cancellation.
         try { child.kill('SIGTERM'); } catch { /* settlement still required */ }
       }
     };
     const deadline = setTimeout(() => terminate('ACTIVE_COMMAND_TIMEOUT'), timeout);
     child.once('error', () => { failure ??= 'ACTIVE_COMMAND_SPAWN_FAILED'; });
     child.once('exit', () => { exited = true; });
+    child.stdio[3].on('data', chunk => {
+      if (proofInvalid) return;
+      proof += chunk.toString('latin1');
+      if (proof.length > 128) { proofInvalid = true; proof = ''; }
+    });
+    child.stdio[3].on('error', () => { proofInvalid = true; });
+    child.stdio[4].on('error', () => { proofInvalid = true; });
+    child.stdio[4].end(commandEnv);
     child.stdout?.on('data', chunk => {
-      if (failure) return; // continue draining without retaining output
+      if (failure) return;
       bytes += chunk.length;
       if (bytes > maxBuffer) terminate('ACTIVE_COMMAND_OUTPUT_LIMIT');
       else chunks.push(chunk);
@@ -150,22 +249,35 @@ export async function runSettledPreviewCommand(file, args, {
     child.stdout?.on('error', () => terminate('ACTIVE_COMMAND_OUTPUT_FAILED'));
     child.once('close', (code, signal) => {
       clearTimeout(deadline);
-      // Direct-child close alone does not prove the process tree settled.
-      // Check all groups in its original detached session. Do not kill
-      // or adopt them. A descendant that creates another session can
-      // still escape this observational check.
-      try {
-        if (child.pid && commandSessionHasLiveMember(child.pid)) failure = 'ACTIVE_COMMAND_UNSETTLED';
-      } catch { failure = 'ACTIVE_COMMAND_UNSETTLED'; }
-      if (!failure && (code !== 0 || signal)) failure = 'ACTIVE_COMMAND_EXIT_FAILED';
+      const settled = /^SETTLED ([1-9][0-9]*) (-?[0-9]+) ([01])\n$/.exec(proof);
+      // A missing/malformed proof, supervisor death or adopted descendant
+      // is never success or a retryable fetch. Keep the recovery marker.
+      if (!child.pid && failure === 'ACTIVE_COMMAND_SPAWN_FAILED') {
+        resolve({ failure }); return;
+      }
+      if (proofInvalid || code !== 0 || signal ||
+          (!settled && proof !== 'SPAWN_FAILED\n' && proof !== 'NOT_STARTED\n')) {
+        failure = 'ACTIVE_COMMAND_UNSETTLED';
+      } else if (settled) {
+        const pid = Number(settled[1]), status = Number(settled[2]);
+        try {
+          if (!Number.isSafeInteger(pid) || pid <= 1 || !Number.isInteger(status) ||
+              status < -64 || status > 255 || settled[3] === '1' ||
+              commandSessionHasLiveMember(pid) || commandSessionHasLiveMember(child.pid)) {
+            failure = 'ACTIVE_COMMAND_UNSETTLED';
+          }
+        } catch { failure = 'ACTIVE_COMMAND_UNSETTLED'; }
+        if (!failure && status !== 0) failure = 'ACTIVE_COMMAND_EXIT_FAILED';
+      } else if (proof === 'SPAWN_FAILED\n') {
+        failure ??= 'ACTIVE_COMMAND_SPAWN_FAILED';
+      } else {
+        failure ??= 'ACTIVE_COMMAND_EXIT_FAILED';
+      }
       resolve({ failure, output: failure ? null : Buffer.concat(chunks) });
     });
   });
-  // Preserve observed uncertainty even when Stop arrived concurrently:
-  // the controller must retain (or create) durable recovery evidence.
+  // Preserve uncertainty even if cancellation arrived concurrently.
   if (outcome.failure === 'ACTIVE_COMMAND_UNSETTLED') throw Error(outcome.failure);
-  // An abort/stale fence is never classified as a retryable public fetch.
-  // No next command or success is allowed before this barrier.
   await checkpoint();
   if (outcome.failure) throw Error(outcome.failure);
   return outcome.output;

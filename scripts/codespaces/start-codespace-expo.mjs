@@ -8,7 +8,7 @@ import { createServer } from 'node:net';
 import { TextDecoder } from 'node:util';
 
 import {
-  currentBootId, groupListener, inspectManagedMetro, isMobileCommand, listeners, metroGroup,
+  commandSessionHasLiveMember, currentBootId, groupListener, inspectManagedMetro, isMobileCommand, listeners, metroGroup,
   ownedMetro, processIdentity, processStat, readManagedRecordSnapshot, retryOwnership, runSettledPreviewCommand,
 } from '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
 
@@ -669,7 +669,7 @@ async function verifiedRemaining(record, original, readGroup, verify) {
 export async function stopOwnedMetro(record, {
   verify, readGroup, readListener, send, ensureFree, forceAfterTimeout = false,
   readLeader = processStat,
-  pause = wait, now = Date.now, log = console.log, checkpoint,
+  pause = wait, now = Date.now, log = console.log, checkpoint, readSessionMembers,
 }) {
   if (checkpoint && forceAfterTimeout) throw Error('ACTIVE_EVENT_INPUT_DENIED');
   if (checkpoint) await checkpoint();
@@ -711,6 +711,9 @@ export async function stopOwnedMetro(record, {
     }
   }
   await ensureFree(record.port ?? PORT);
+  // Do not expand PIDFD signaling to another process group. Deny reuse
+  // if observation finds any remaining member of the original session.
+  if (readSessionMembers && readSessionMembers(record.pid)) throw Error('ACTIVE_COMMAND_UNSETTLED');
   if (checkpoint) await checkpoint();
 }
 
@@ -736,6 +739,7 @@ export async function stopManaged(record, manual = false, checkpoint) {
     },
     ensureFree: portIsFree,
     forceAfterTimeout: streamed && manual, checkpoint,
+    readSessionMembers: checkpoint ? commandSessionHasLiveMember : undefined,
   });
   if (checkpoint) await checkpoint();
   requireUnchangedRecord(PID_FILE, snapshot);
@@ -815,6 +819,7 @@ export async function startAttempt(fingerprint, manual, preferredPort, checkpoin
   if (!verified || exited) {
     if ((exited || !started || started.state === 'Z') && metroGroup(child.pid).size === 0) {
       await portIsFree(port);
+      if (checkpoint && commandSessionHasLiveMember(child.pid)) throw Error('ACTIVE_COMMAND_UNSETTLED');
       if (checkpoint) await checkpoint();
       return { reason: 'START_EXITED', category: startupFailure() };
     }
