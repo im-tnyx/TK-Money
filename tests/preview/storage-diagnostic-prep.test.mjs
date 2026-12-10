@@ -54,3 +54,31 @@ test('missing committed inputs block before project creation', t => {
   f.git('rm', sources[1]); f.git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'remove synthetic input');
   assert.throws(() => prepareStorageDiagnostic(f.root, f.git('rev-parse', 'HEAD'), f.dir));
 });
+
+test('diagnostic APK build and verification require exactly the two reviewed native architectures', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/storage-diagnostic-apk.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /-PreactNativeArchitectures=arm64-v8a,x86_64 --console=plain/);
+  assert.match(workflow, /expected = \{"arm64-v8a", "x86_64"\}/);
+  assert.match(workflow, /required_libraries = \{"libreactnative\.so", "libhermesvm\.so", "libexpo-sqlite\.so"\}/);
+  assert.match(workflow, /set\(reported\) != expected/);
+  assert.match(workflow, /if abis != expected:/);
+  assert.match(workflow, /if entry not in libraries or apk\.getinfo\(entry\)\.file_size == 0:/);
+  assert.match(workflow, /ABI: arm64-v8a,x86_64\\nNode:/);
+  assert.match(workflow, /digest\(apk\.read\("assets\/index\.android\.bundle"\)\) != digest\(source\)/);
+});
+
+test('dual-ABI diagnostic remains an owner-triggered isolated debug build, not a product or release workflow', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/storage-diagnostic-apk.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /types: \[labeled\]/);
+  assert.match(workflow, /github\.actor == 'im-tnyx' && github\.triggering_actor == 'im-tnyx'/);
+  assert.match(workflow, /github\.event\.label\.name == 'storage-diagnostic-apk'/);
+  assert.match(workflow, /github\.event\.pull_request\.number == 31/);
+  assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+  assert.match(workflow, /github\.event\.pull_request\.head\.ref == 'feat\/finance-domain-foundation'/);
+  assert.match(workflow, /permissions:\n  contents: read/);
+  assert.match(workflow, /persist-credentials: false/);
+  assert.match(workflow, /:app:assembleDebug/);
+  assert.match(workflow, /apksigner" verify --verbose --print-certs/);
+  assert.match(workflow, /sha256sum tk-storage-diagnostic\.apk package-lock\.json > SHA256SUMS/);
+  assert.doesNotMatch(workflow, /pull_request_target|assembleRelease|secrets\./);
+});

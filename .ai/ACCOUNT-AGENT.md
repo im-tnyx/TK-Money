@@ -11,10 +11,10 @@ This is the compact live resume index for TK-Money Account work on Draft PR #31,
 | Coordinator / implementation owner | Repository owner / ChatGPT for this tracker and the authorized C8d.3b slice; record transfers before another writer takes over |
 | Last tested implementation SHA | `3deea22b7dbc7fc93ec37b2aa54239b149c0f78c` (Android diagnostic and Mobile CI; later docs not included) |
 | Last observed main | `6c855788e280bc59ebf131509cd1788fc3393d8c` |
-| Current active slice | C8d.3b Dual-ABI diagnostic APK |
+| Current active slice | C8d.3b Dual-ABI diagnostic APK, [active brief](tasks/2026-12-10-account-diagnostic-dual-abi.md) |
 | Current product state | V3 Cash/Bank synthetic selection; V10 unselected; production storage blocked |
 | Last completed evidence | Android fresh Account safety and new-process restart inspection PASS, owner device photos; metadata pending |
-| Next safe action | Implement the scoped Dual-ABI build and verification on the same draft branch, then fresh CI and exact owner-label APK build |
+| Next safe action | Verify fresh exact-head CI after Dual-ABI candidate publication; if green, repository owner triggers the existing storage-diagnostic-apk label, then verify artifact and run on x86_64 emulator + physical ARM64. |
 | Project #3 | PENDING_SYNC: intended Blocked for native activation, direct item access unavailable; no metadata mutation. Observed 2026-12-10T18:11:35.043Z |
 | Approval | Owner explicitly approved continuation with durable tracking and Dual-ABI work. No native activation, main merge, ruleset bypass, or production dispatch authorized. |
 
@@ -35,7 +35,7 @@ Status terms: DONE (only the named scope), IN PROGRESS, READY (authorized implem
 | C8a-C8c4 | Domain, isolated migrations, recovery and four integrated screen hosts | DONE for implementation + host/automated evidence; device not implied | [Native integration brief](tasks/2026-12-10-account-native-integration.md) |
 | C8d.2b2 | Canonical native ownership, V3 retirement contract, inactive V10 | DONE implementation; process and device gates remain | Keep existing provider selection |
 | C8d.3a | Corrected isolated Android fixture | DONE for named fixture: 1943 CI tests, build and two owner-device PASS results at `3deea22`; old failure cause unknown | [Reservation brief](tasks/2026-12-10-account-diagnostic-reservation.md) |
-| C8d.3b | Dual-ABI offline diagnostic APK | READY, owner authorized; build exact ARM64 + x86_64; verify both native libraries, package, signature, embedded JS, checksum; then emulator install/run | Active slice; do not alter actor admission, signing or production |
+| C8d.3b | Dual-ABI offline diagnostic APK | IN PROGRESS; implementation candidate and source assertions, fresh CI/build/emulator/physical verification pending | [Active brief](tasks/2026-12-10-account-diagnostic-dual-abi.md); owner label only; no admission/signing/production change |
 | C8d.3c | Actual native fault/process interruption harness | PENDING; separate approved disposable-only plan, explicit force-stop during transaction and recovered exact state; document limitations for real close/response faults | After C8d.3b; no retained-file fault |
 | C8d.3d | iPhone disposable native diagnostic | PENDING; exact reviewed source, signed physical device build and observed results | Mac/signing availability and owner operator |
 | C8d.3e | Retained V3 baseline | PENDING; exact served SHA and Android/iPhone 11 cases each, model/OS/Expo Go/time, no reset | [Device checklist](../docs/architecture/ACCOUNT-NATIVE-DEVICE-CHECKLISTS.md), owner/operator |
