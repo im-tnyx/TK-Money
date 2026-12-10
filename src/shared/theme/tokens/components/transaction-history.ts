@@ -11,7 +11,7 @@ export const transactionHistoryTokens = {
     paddingHorizontal: layout.cardHorizontalPadding,
     gap: size.dp4,
   },
-  leading: { size: size.dp40, iconSize: size.dp24, radius: radius.md },
+  leading: { size: size.dp36, iconSize: size.dp20, radius: radius.full },
   row: {
     minHeight: size.dp48,
     paddingVertical: size.dp4,
