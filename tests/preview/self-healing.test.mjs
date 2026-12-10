@@ -12,7 +12,7 @@ import {
 } from '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
 import {
   checkedManagedRecord, checkStartupIdentity, previewAction, requireStartupIdentity,
-  retryStartup, retryStartupOwnership, signalMetroGroup, stopOwnedMetro, withStartupLock,
+  retryStartup, retryStartupOwnership, signalMetroGroup, signalEventMetroGroup, stopOwnedMetro, withStartupLock,
 } from '../../scripts/codespaces/start-codespace-expo.mjs';
 
 const record = { pid: 81, startTicks: '1234', port: 8083 };
@@ -527,5 +527,139 @@ process.exit(result.status ?? 1);
       assert.match(result.stdout, /MANUAL_REFRESH/);
       assert.match(result.stdout, /STALE_RECORD_CLEARED/);
       assert.equal(existsSync(recordPath), false);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+test('event startup retry and shutdown admission stop before another mutation', async () => {
+  const controller = new AbortController();
+  const checkpoint = async () => { if (controller.signal.aborted) throw Error('ACTIVE_REFRESH_ABORTED'); };
+  let attempts = 0;
+  await assert.rejects(retryStartup(async () => {
+    attempts++;
+    return { reason: 'START_TIMEOUT', category: 'NETWORK' };
+  }, true, async () => controller.abort(), () => {}, checkpoint), /^Error: ACTIVE_REFRESH_ABORTED$/);
+  assert.equal(attempts, 1);
+  let sends = 0;
+  await assert.rejects(stopOwnedMetro(record, {
+    verify: async () => ({ state: 'OWNED_METRO', group }),
+    send: () => { sends++; },
+    checkpoint,
+  }), /^Error: ACTIVE_REFRESH_ABORTED$/);
+  assert.equal(sends, 0);
+});
+
+test('event shutdown keeps settling an admitted TERM before rejecting cancellation', async () => {
+  const controller = new AbortController();
+  const checkpoint = async () => { if (controller.signal.aborted) throw Error('ACTIVE_REFRESH_ABORTED'); };
+  const events = [];
+  let time = 0, remaining = group;
+  await assert.rejects(stopOwnedMetro(record, {
+    verify: async () => ({ state: 'OWNED_METRO', group: remaining }),
+    readGroup: () => remaining,
+    readLeader: () => null,
+    send: async (_pid, _group, name) => { events.push(name); controller.abort(); },
+    ensureFree: async () => events.push('port-checked'),
+    pause: async ms => { time += ms; remaining = new Map(); },
+    now: () => time, log: () => {}, checkpoint,
+  }), /^Error: ACTIVE_REFRESH_ABORTED$/);
+  assert.deepEqual(events, ['SIGTERM', 'port-checked']);
+  assert.equal(time, 250);
+});
+
+test('event pidfd helper fails closed on wrong start ticks and settles real TERM',
+  { skip: process.platform !== 'linux', timeout: 10000 }, async () => {
+    const fixture = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true });
+    const stopped = once(fixture, 'exit');
+    const checkpoint = async () => {};
+    try {
+      await once(fixture, 'spawn');
+      const ticks = processStat(fixture.pid).startTicks;
+      await assert.rejects(signalEventMetroGroup(fixture.pid, new Map([[fixture.pid, ticks + '0']]), 'SIGTERM', checkpoint),
+        /^Error: ACTIVE_COMMAND_EXIT_FAILED$/);
+      assert.equal(fixture.signalCode, null);
+      await assert.rejects(signalEventMetroGroup(fixture.pid, new Map([[fixture.pid, ticks]]), 'SIGKILL', checkpoint),
+        /^Error: ACTIVE_EVENT_INPUT_DENIED$/);
+      assert.equal(fixture.signalCode, null);
+      await signalEventMetroGroup(fixture.pid, new Map([[fixture.pid, ticks]]), 'SIGTERM', checkpoint);
+      assert.deepEqual(await stopped, [null, 'SIGTERM']);
+    } finally {
+      if (fixture.exitCode === null && fixture.signalCode === null) fixture.kill();
+      await stopped;
+    }
+  });
+
+test('real managed startup cancellation and TERM settlement retain custody under flock',
+  { skip: process.platform !== 'linux', timeout: 30000 }, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tk-event-metro-'));
+    const state = join(dir, '.cache', 'tk-money-expo-preview');
+    const pidPath = join(state, 'metro.json'), marker = join(state, 'startup.lock');
+    const started = join(dir, 'started'), status = join(dir, 'status'), term = join(dir, 'term');
+    const tunnel = join(dir, 'tunnel'), exited = join(dir, 'exited');
+    mkdirSync(state, { recursive: true, mode: 0o700 });
+    // Same fake npm command shape as the existing Linux startup fixture.
+    // A real loopback server holds the readiness response body open.
+    // Independent fixture expiry bounds cleanup even if an assertion fails.
+    const fake = [
+      'const fs = require("node:fs");',
+      'const http = require("node:http");',
+      'fs.writeFileSync(' + JSON.stringify(started) + ', "started");',
+      'process.on("SIGTERM", () => { fs.writeFileSync(' + JSON.stringify(term) + ', "term");',
+      '  setTimeout(() => { fs.writeFileSync(' + JSON.stringify(exited) + ', "exited"); process.exit(0); }, 500); });',
+      'setTimeout(() => process.exit(0), 12000).unref();',
+      'http.createServer((req, res) => {',
+      '  if (req.url === "/status") { res.writeHead(200); res.write("packager-");',
+      '    fs.writeFileSync(' + JSON.stringify(status) + ', "status"); }',
+      '  else { fs.writeFileSync(' + JSON.stringify(tunnel) + ', "tunnel"); res.end("{}"); }',
+      '}).listen(Number(process.argv.at(-1)), "127.0.0.1");',
+    ].join('\n');
+    writeFileSync(join(dir, 'npm'), '#!' + process.execPath + '\n' + fake + '\n', { mode: 0o700 });
+    const starter = new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url).href;
+    const program = [
+      'import os from "node:os";',
+      'import assert from "node:assert/strict";',
+      'import { existsSync, readFileSync } from "node:fs";',
+      'import { syncBuiltinESMExports } from "node:module";',
+      'import { setTimeout as wait } from "node:timers/promises";',
+      'os.homedir = () => ' + JSON.stringify(dir) + '; syncBuiltinESMExports();',
+      'const { startAttempt, stopManaged, withStartupLock } = await import(' + JSON.stringify(starter) + ');',
+      'const path = ' + JSON.stringify(pidPath) + ';',
+      'const read = () => JSON.parse(readFileSync(path, "utf8"));',
+      'const checkpoint = signal => async () => { if (signal.aborted) throw Error("ACTIVE_REFRESH_ABORTED"); };',
+      'const until = async path => { const deadline = Date.now() + 7000; while (!existsSync(path)) {',
+      '  if (Date.now() >= deadline) throw Error("FIXTURE_FILE_TIMEOUT"); await wait(10); } };',
+      'const attempt = c => startAttempt("synthetic", false, 8084, checkpoint(c.signal), c.signal);',
+      'await withStartupLock(' + JSON.stringify(state) + ', async () => {',
+      '  try {',
+      '    const before = new AbortController(); before.abort();',
+      '    await assert.rejects(attempt(before), /^Error: ACTIVE_REFRESH_ABORTED$/);',
+      '    assert.equal(existsSync(' + JSON.stringify(started) + '), false);',
+      '    assert.equal(existsSync(path), false);',
+      '    const startup = new AbortController();',
+      '    const startupOutcome = attempt(startup).then(() => null, error => error);',
+      '    try { await until(' + JSON.stringify(status) + '); }',
+      '    finally { startup.abort(); assert.equal((await startupOutcome)?.message, "ACTIVE_REFRESH_ABORTED"); }',
+      '    const custody = read();',
+      '    assert.equal(custody.port, 8084);',
+      '    assert.equal(existsSync(' + JSON.stringify(tunnel) + '), false);',
+      '    const stop = new AbortController();',
+      '    const stopOutcome = stopManaged(custody, false, checkpoint(stop.signal)).then(() => null, error => error);',
+      '    try { await until(' + JSON.stringify(term) + '); stop.abort();',
+      '      assert.equal(existsSync(' + JSON.stringify(marker) + '), true);',
+      '      assert.deepEqual(read(), custody);',
+      '    } finally { stop.abort(); assert.equal((await stopOutcome)?.message, "ACTIVE_REFRESH_ABORTED"); }',
+      '    assert.equal(existsSync(' + JSON.stringify(exited) + '), true);',
+      '    assert.deepEqual(read(), custody);',
+      '    assert.equal(existsSync(' + JSON.stringify(tunnel) + '), false);',
+      '  } finally { if (existsSync(path)) await stopManaged(read()); }',
+      '});',
+    ].join('\n');
+    try {
+      const result = spawnSync(process.execPath, ['--input-type=module', '-e', program], {
+        env: { ...process.env, PATH: dir + ':' + process.env.PATH }, encoding: 'utf8', timeout: 25000,
+      });
+      assert.equal(result.status, 0, result.stderr + result.stdout);
+      assert.equal(existsSync(pidPath), false);
+      assert.equal(existsSync(marker), false);
+      assert.match(result.stdout, /METRO_SIGTERM/);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });

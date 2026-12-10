@@ -495,7 +495,8 @@ async function requireLocal(session, event) {
     requireGitLfs(ROOT);
   }
   requireCompleteDependencies();
-  await requirePreviewListener(session.metro);
+  if (event) await requirePreviewListener(session.metro, event.checkpoint);
+  else await requirePreviewListener(session.metro);
   if (event) {
     await requireEventIdleGit(event);
     await exactEventCheckout(session.head, event);
@@ -682,13 +683,13 @@ const operations = read => ({
   prepare: (session, selected, event) => event
     ? prepareEventSource(session, selected, event) : prepareSource(session, selected),
   sync: (before, target, event) => event
-    ? syncSelected(before, target, false, true, event.checkpoint)
+    ? syncSelected(before, target, false, true, event.checkpoint, event.signal)
     : syncSelected(before, target, false, true),
   verify: async (selected, platform, event) => {
     // Existing one-shot Metro watcher settle interval, not a refresh timer.
     await wait(1500, undefined, event ? { signal: event.signal } : undefined);
     if (event) await event.checkpoint();
-    const metro = await requirePreviewListener();
+    const metro = event ? await requirePreviewListener(undefined, event.checkpoint) : await requirePreviewListener();
     if (event) await event.checkpoint();
     if (event) {
       await exactEventCheckout(selected.head, event);
@@ -698,7 +699,8 @@ const operations = read => ({
       await verifyServedSource(selected.head, platform, selected.mergeBase);
     }
     if (event) await event.checkpoint();
-    await requirePreviewListener(metro);
+    if (event) await requirePreviewListener(metro, event.checkpoint);
+    else await requirePreviewListener(metro);
     if (event) await event.checkpoint();
     if (event) await exactEventCheckout(selected.head, event);
     else exactCheckout(selected.head);

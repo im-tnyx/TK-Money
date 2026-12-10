@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
-import { constants, closeSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { constants, closeSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
@@ -337,12 +337,14 @@ function requireUnchangedRecord(recordPath, snapshot) {
 
 // Call with the startup lock held. The read-only preflight uses the same
 // ownership inspection but only the starter can remove a stale record.
-export async function checkedManagedRecord(recoverStale = false, recordPath = PID_FILE, ensureFree = portIsFree) {
+export async function checkedManagedRecord(recoverStale = false, recordPath = PID_FILE, ensureFree = portIsFree, checkpoint) {
+  if (checkpoint && recoverStale) throw Error('ACTIVE_EVENT_INPUT_DENIED');
+  if (checkpoint) await checkpoint();
   const snapshot = readManagedRecordSnapshot(recordPath);
   if (!snapshot) return null;
   const { record } = snapshot;
   const inspect = () => inspectManagedMetro(record, ROOT);
-  const { state } = await retryOwnership(inspect);
+  const { state } = await retryOwnership(inspect, { checkpoint });
   if (state === 'OWNED_METRO') return record;
   if (!recoverStale) throw Error('STALE_RECORD: Run Live Expo Go Preview manually to recover the exited managed Metro.');
   await ensureFree(record.port ?? PORT);
@@ -376,12 +378,17 @@ async function verifyListener(record, retry = retryOwnership) {
   return state === 'OWNED_METRO' && listener === 'OWNED';
 }
 
-export async function request(path, json = false, port = PORT) {
+export async function request(path, json = false, port = PORT, signal) {
+  if (signal !== undefined && !(signal instanceof AbortSignal)) throw Error('ACTIVE_EVENT_INPUT_DENIED');
+  const requireRequest = () => { if (signal?.aborted) throw Error('ACTIVE_REFRESH_ABORTED'); };
+  requireRequest();
   try {
+    const timeout = AbortSignal.timeout(1800);
     const response = await fetch('http://127.0.0.1:' + port + path, {
-      signal: AbortSignal.timeout(1800),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       redirect: 'error',
     });
+    requireRequest();
     if (response.status !== 200 || response.redirected) return null;
     const reader = response.body?.getReader();
     if (!reader) return null;
@@ -390,6 +397,7 @@ export async function request(path, json = false, port = PORT) {
     let size = 0;
     for (;;) {
       const { done, value } = await reader.read();
+      requireRequest();
       if (done) break;
       size += value.length;
       if (size > 65536) {
@@ -399,24 +407,26 @@ export async function request(path, json = false, port = PORT) {
       body += decoder.decode(value, { stream: true });
     }
     body += decoder.decode();
+    requireRequest();
     return json ? JSON.parse(body) : body;
   } catch {
+    requireRequest();
     return null;
   }
 }
 
-export async function metroReady(port = PORT) {
-  const body = await request('/status', false, port);
+export async function metroReady(port = PORT, signal) {
+  const body = await request('/status', false, port, signal);
   return typeof body === 'string' && body.trim() === 'packager-status:running';
 }
 
-async function tunnelUrl(port) {
-  const body = await request('/_expo/open?platform=ios&runtime=expo', true, port);
+async function tunnelUrl(port, signal) {
+  const body = await request('/_expo/open?platform=ios&runtime=expo', true, port, signal);
   return validExpoGoTunnel(body?.url) ? body.url : null;
 }
 
-export async function tunnelReady(port = PORT) {
-  return (await tunnelUrl(port)) !== null;
+export async function tunnelReady(port = PORT, signal) {
+  return (await tunnelUrl(port, signal)) !== null;
 }
 
 async function ownedTunnel(record, retry = retryOwnership) {
@@ -424,6 +434,23 @@ async function ownedTunnel(record, retry = retryOwnership) {
   if (!(await verifyListener(record, retry)) || !(await metroReady(port))) return null;
   const url = await tunnelUrl(port);
   return await verifyListener(record, retry) ? url : null;
+}
+
+// Event mode keeps the same pre/post ownership checks and tunnel policy,
+// but never starts another probe after cancellation or generation loss.
+async function ownedEventTunnel(record, retry, checkpoint, signal) {
+  const port = record.port ?? PORT;
+  const guardedRetry = check => retry(check, { checkpoint });
+  await checkpoint();
+  if (!(await verifyListener(record, guardedRetry))) return null;
+  await checkpoint();
+  if (!(await metroReady(port, signal))) { await checkpoint(); return null; }
+  await checkpoint();
+  const url = await tunnelUrl(port, signal);
+  await checkpoint();
+  const owned = await verifyListener(record, guardedRetry);
+  await checkpoint();
+  return owned ? url : null;
 }
 
 async function portIsFree(port = PORT) {
@@ -598,6 +625,33 @@ export function signalMetroGroup(pid, group, name) {
   }
 }
 
+// Event TERM uses the identical pidfd program and verified identity list.
+// A private, unlinked file supplies stdin without a pipe/early-exit race.
+// Once admitted, settle the helper even if Stop arrives; the caller then
+// finishes bounded read-only group/port inspection before its final fence.
+export async function signalEventMetroGroup(pid, group, name, checkpoint) {
+  if (name !== 'SIGTERM' || typeof checkpoint !== 'function') throw Error('ACTIVE_EVENT_INPUT_DENIED');
+  await checkpoint();
+  const dir = mkdtempSync(join(tmpdir(), 'tk-metro-pidfd-'));
+  let fd;
+  try {
+    const input = join(dir, 'targets.json');
+    writeFileSync(input, JSON.stringify([...group]), { flag: 'wx', mode: 0o600 });
+    fd = openSync(input, constants.O_RDONLY | constants.O_NOFOLLOW);
+    rmSync(input);
+    let admitted = false;
+    await runSettledPreviewCommand('/usr/bin/python3', ['-I', '-c', PIDFD_SIGNAL, String(pid), name], {
+      stdinFd: fd, capture: false, timeout: 5000,
+      checkpoint: async () => {
+        if (!admitted) { await checkpoint(); admitted = true; }
+      },
+    });
+  } finally {
+    try { if (fd !== undefined) closeSync(fd); }
+    finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+}
+
 async function verifiedRemaining(record, original, readGroup, verify) {
   const remaining = readGroup(record.pid);
   // If the leader exited, only the exact survivors of the verified TERM group
@@ -615,12 +669,18 @@ async function verifiedRemaining(record, original, readGroup, verify) {
 export async function stopOwnedMetro(record, {
   verify, readGroup, readListener, send, ensureFree, forceAfterTimeout = false,
   readLeader = processStat,
-  pause = wait, now = Date.now, log = console.log,
+  pause = wait, now = Date.now, log = console.log, checkpoint,
 }) {
+  if (checkpoint && forceAfterTimeout) throw Error('ACTIVE_EVENT_INPUT_DENIED');
+  if (checkpoint) await checkpoint();
   const initial = await verify(record);
+  if (checkpoint) await checkpoint();
   if (initial.state === 'OWNED_METRO') {
     log('METRO_SIGTERM: Stopping verified managed Metro.');
-    send(record.pid, initial.group, 'SIGTERM');
+    await send(record.pid, initial.group, 'SIGTERM');
+    // TERM is an admitted mutation. Do not race it against cancellation
+    // or release the lifecycle lock before bounded settlement inspection.
+    // Event mode never escalates to KILL.
     const waitForGroup = async (timeout) => {
       const deadline = now() + timeout;
       while (now() < deadline) {
@@ -643,7 +703,7 @@ export async function stopOwnedMetro(record, {
         throw Error('FOREIGN_LISTENER: Refusing to escalate while an unverified listener occupies the managed port.');
       }
       log('METRO_SIGKILL: SIGTERM timed out; reverified surviving managed Metro processes.');
-      send(record.pid, remaining, 'SIGKILL');
+      await send(record.pid, remaining, 'SIGKILL');
       await waitForGroup(KILL_TIMEOUT_MS);
     }
     if (readGroup(record.pid).size) {
@@ -651,9 +711,12 @@ export async function stopOwnedMetro(record, {
     }
   }
   await ensureFree(record.port ?? PORT);
+  if (checkpoint) await checkpoint();
 }
 
-export async function stopManaged(record, manual = false) {
+export async function stopManaged(record, manual = false, checkpoint) {
+  if (checkpoint && manual) throw Error('ACTIVE_EVENT_INPUT_DENIED');
+  if (checkpoint) await checkpoint();
   if (!record) return;
   const snapshot = readManagedRecordSnapshot(PID_FILE);
   if (!snapshot || JSON.stringify(snapshot.record) !== JSON.stringify(record)) {
@@ -664,12 +727,17 @@ export async function stopManaged(record, manual = false) {
     readGroup: metroGroup,
     readListener: groupListener,
     send: (pid, group, signal) => {
+      if (checkpoint) return signalEventMetroGroup(pid, group, signal, async () => {
+        await checkpoint();
+        requireUnchangedRecord(PID_FILE, snapshot);
+      });
       requireUnchangedRecord(PID_FILE, snapshot);
       signalMetroGroup(pid, group, signal);
     },
     ensureFree: portIsFree,
-    forceAfterTimeout: streamed && manual,
+    forceAfterTimeout: streamed && manual, checkpoint,
   });
+  if (checkpoint) await checkpoint();
   requireUnchangedRecord(PID_FILE, snapshot);
   rmSync(PID_FILE);
 }
@@ -708,8 +776,14 @@ async function selectPort(manual, preferredPort) {
   throw Error('No free managed preview port in the approved range.');
 }
 
-export async function startAttempt(fingerprint, manual, preferredPort) {
+export async function startAttempt(fingerprint, manual, preferredPort, checkpoint, signal) {
+  if ((checkpoint !== undefined && (typeof checkpoint !== 'function' || manual)) ||
+      (signal !== undefined && (!(signal instanceof AbortSignal) || !checkpoint))) {
+    throw Error('ACTIVE_EVENT_INPUT_DENIED');
+  }
+  if (checkpoint) await checkpoint();
   const port = await selectPort(manual, preferredPort);
+  if (checkpoint) await checkpoint();
   const logFd = openSync(LOG_FILE, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW, 0o600);
   let child;
   try {
@@ -723,6 +797,10 @@ export async function startAttempt(fingerprint, manual, preferredPort) {
   let exited = false;
   child.once('exit', () => { exited = true; });
   child.once('error', () => { exited = true; });
+  // Event cancellation before identity publication can leave a launched
+  // child without a Metro record. Never adopt or signal it speculatively:
+  // the controller's durable interrupted marker blocks same-boot recovery.
+  if (checkpoint) child.unref();
   if (!child.pid) {
     throw Error('START_FAILED: Unable to launch Metro; inspect the private Codespace log.');
   }
@@ -730,13 +808,14 @@ export async function startAttempt(fingerprint, manual, preferredPort) {
   let verified = false;
   const idDeadline = Date.now() + 5000;
   while (started && Date.now() < idDeadline && !exited) {
-    verified = await retryOwnership(() => checkStartupIdentity(child.pid, started.startTicks, processIdentity(child.pid)));
+    verified = await retryOwnership(() => checkStartupIdentity(child.pid, started.startTicks, processIdentity(child.pid)), { checkpoint });
     if (verified) break;
     await wait(100);
   }
   if (!verified || exited) {
     if ((exited || !started || started.state === 'Z') && metroGroup(child.pid).size === 0) {
       await portIsFree(port);
+      if (checkpoint) await checkpoint();
       return { reason: 'START_EXITED', category: startupFailure() };
     }
     throw Error('START_IDENTITY_UNKNOWN: Could not verify the launched command. Inspect the dedicated Codespace.');
@@ -750,49 +829,61 @@ export async function startAttempt(fingerprint, manual, preferredPort) {
       requireStartupIdentity(child.pid, started.startTicks);
       writeFileSync(pending, JSON.stringify(record), { flag: 'wx', mode: 0o600 });
       renameSync(pending, PID_FILE);
-    });
+    }, { checkpoint });
   } finally { rmSync(pending, { force: true }); }
   child.unref();
   const deadline = Date.now() + (manual ? MANUAL_START_TIMEOUT_MS : START_TIMEOUT_MS);
   let reason = 'START_TIMEOUT';
   while (Date.now() < deadline) {
+    if (checkpoint) await checkpoint();
     if (exited) {
       reason = 'START_EXITED';
       break;
     }
-    if (await ownedTunnel(record, retryStartupOwnership)) {
+    if (checkpoint ? await ownedEventTunnel(record, retryStartupOwnership, checkpoint, signal)
+      : await ownedTunnel(record, retryStartupOwnership)) {
+      if (checkpoint) await checkpoint();
       console.log(`TK Money Expo Go tunnel ready; managed Metro serves port ${port}.`);
       return null;
     }
     await wait(750);
   }
+  if (checkpoint) await checkpoint();
   const category = startupFailure();
   console.log(`${reason} (${category}): Checking ownership before startup cleanup.`);
-  await stopManaged(record, manual);
+  if (checkpoint) await stopManaged(record, manual, checkpoint);
+  else await stopManaged(record, manual);
   return { reason, category };
 }
 
-export async function retryStartup(start, manual, pause = wait, log = console.log) {
+export async function retryStartup(start, manual, pause = wait, log = console.log, checkpoint) {
+  if (checkpoint) await checkpoint();
   const first = await start();
+  if (checkpoint) await checkpoint();
   if (!first) return;
   if (manual && ['NETWORK', 'UNKNOWN'].includes(first.category)) {
     log(`METRO_START_RETRY: Retrying after clean shutdown (${first.reason}, ${first.category}).`);
     await pause(1000);
+    if (checkpoint) await checkpoint();
     const second = await start();
+    if (checkpoint) await checkpoint();
     if (!second) return;
     throw Error(`${second.reason} (${second.category}): Metro failed on its second attempt. Inspect the private Codespace log.`);
   }
   throw Error(`${first.reason} (${first.category}): Metro did not become ready. Inspect the private Codespace log.`);
 }
 
-async function startManaged(fingerprint, manual = false, preferredPort = PORT) {
-  await retryStartup(() => startAttempt(fingerprint, manual, preferredPort), manual);
+async function startManaged(fingerprint, manual = false, preferredPort = PORT, checkpoint, signal) {
+  if (checkpoint) await retryStartup(() => startAttempt(fingerprint, manual, preferredPort, checkpoint, signal),
+    manual, wait, console.log, checkpoint);
+  else await retryStartup(() => startAttempt(fingerprint, manual, preferredPort), manual);
 }
 
-export async function syncSelected(before, target, manual = false, activeOnly = false, checkpoint) {
+export async function syncSelected(before, target, manual = false, activeOnly = false, checkpoint, signal) {
   // Event-controller checkpoints are only valid for an already-active,
   // non-manual preview. Never alter manual startup/recovery semantics.
-  if (checkpoint !== undefined && (typeof checkpoint !== 'function' || manual || !activeOnly)) {
+  if ((checkpoint !== undefined && (typeof checkpoint !== 'function' || manual || !activeOnly)) ||
+      (signal !== undefined && (!(signal instanceof AbortSignal) || !checkpoint))) {
     throw Error('ACTIVE_EVENT_INPUT_DENIED');
   }
   if (checkpoint) await checkpoint();
@@ -814,7 +905,8 @@ export async function syncSelected(before, target, manual = false, activeOnly = 
   else requireGitLfs(ROOT);
   requireSyncSnapshot(before, (await git('HEAD', 'rev-parse', 'HEAD')).trim(),
     await git('WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
-  const current = await checkedManagedRecord(manual);
+  const current = checkpoint ? await checkedManagedRecord(manual, undefined, undefined, checkpoint)
+    : await checkedManagedRecord(manual);
   if (activeOnly && !current) throw Error('ACTIVE_METRO_REQUIRED: Manually activate a live preview first.');
   if (!current && !manual) await portIsFree();
   const fingerprint = await fingerprintFor(target);
@@ -828,11 +920,14 @@ export async function syncSelected(before, target, manual = false, activeOnly = 
   if (current && (manual || !compatibleRuntime(current, fingerprint, dependenciesReady))) {
     console.log(manual ? 'MANUAL_REFRESH: Replacing the managed preview for the selected PR commit.'
       : 'RUNTIME_CHANGED: Replacing an incompatible managed Metro.');
-    await stopManaged(current, manual);
+    if (checkpoint) await stopManaged(current, manual, checkpoint);
+    else await stopManaged(current, manual);
     managed = null;
   }
   if (checkpoint) await checkpoint();
-  const previousTunnel = managed ? await ownedTunnel(managed) : null;
+  const eventTunnel = record => ownedEventTunnel(record, retryOwnership, checkpoint, signal);
+  const previousTunnel = managed
+    ? (checkpoint ? await eventTunnel(managed) : await ownedTunnel(managed)) : null;
   if (checkpoint) await checkpoint();
   requireSyncSnapshot(before, (await git('HEAD', 'rev-parse', 'HEAD')).trim(),
     await git('WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
@@ -854,9 +949,11 @@ export async function syncSelected(before, target, manual = false, activeOnly = 
     throw Error('Preview runtime inputs changed during synchronization.');
   }
   if (previousTunnel) {
-    const currentRecord = await checkedManagedRecord();
+    const currentRecord = checkpoint ? await checkedManagedRecord(false, undefined, undefined, checkpoint)
+      : await checkedManagedRecord();
     if (!currentRecord || currentRecord.pid !== managed.pid ||
-        currentRecord.startTicks !== managed.startTicks || await ownedTunnel(currentRecord) !== previousTunnel) {
+        currentRecord.startTicks !== managed.startTicks ||
+        (checkpoint ? await eventTunnel(currentRecord) : await ownedTunnel(currentRecord)) !== previousTunnel) {
       throw Error('Source synchronized, but the existing Metro/tunnel session could not be confirmed.');
     }
     if (checkpoint) await checkpoint();
@@ -869,10 +966,12 @@ export async function syncSelected(before, target, manual = false, activeOnly = 
   if (checkpoint) await checkpoint();
   if (managed) {
     console.log('METRO_UNHEALTHY: Recovering the managed Metro and tunnel.');
-    await stopManaged(managed, manual);
+    if (checkpoint) await stopManaged(managed, manual, checkpoint);
+    else await stopManaged(managed, manual);
   }
   if (checkpoint) await checkpoint();
-  await startManaged(fingerprint, manual, recoveryPort);
+  if (checkpoint) await startManaged(fingerprint, manual, recoveryPort, checkpoint, signal);
+  else await startManaged(fingerprint, manual, recoveryPort);
   if (checkpoint) await checkpoint();
   requireSyncSnapshot(target, (await git('HEAD', 'rev-parse', 'HEAD')).trim(),
     await git('WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));

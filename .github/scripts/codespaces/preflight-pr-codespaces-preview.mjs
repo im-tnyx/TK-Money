@@ -110,10 +110,11 @@ function commandSessionHasLiveMember(session) {
 // No PID lookup or group-wide signal; a survivor means uncertain settlement.
 export async function runSettledPreviewCommand(file, args, {
   cwd, env = process.env, timeout = 30_000, maxBuffer = 16 * 1024 * 1024,
-  checkpoint, capture = true,
+  checkpoint, capture = true, stdinFd,
 } = {}) {
   if (process.platform !== 'linux' || typeof checkpoint !== 'function' ||
       typeof file !== 'string' || !Array.isArray(args) ||
+      (stdinFd !== undefined && (!Number.isSafeInteger(stdinFd) || stdinFd < 3)) ||
       !Number.isSafeInteger(timeout) || timeout < 1 || timeout > 600_000 ||
       !Number.isSafeInteger(maxBuffer) || maxBuffer < 1 || maxBuffer > 16 * 1024 * 1024) {
     throw Error('ACTIVE_COMMAND_INPUT_DENIED');
@@ -124,7 +125,7 @@ export async function runSettledPreviewCommand(file, args, {
     try {
       child = spawn(file, args, {
         cwd, env, detached: true, shell: false,
-        stdio: ['ignore', capture ? 'pipe' : 'ignore', 'ignore'],
+        stdio: [stdinFd ?? 'ignore', capture ? 'pipe' : 'ignore', 'ignore'],
       });
     } catch { resolve({ failure: 'ACTIVE_COMMAND_SPAWN_FAILED' }); return; }
     let failure, exited = false, bytes = 0;
@@ -170,13 +171,19 @@ export async function runSettledPreviewCommand(file, args, {
   return outcome.output;
 }
 
-export async function retryOwnership(check, { attempts = 5, pause = wait } = {}) {
+export async function retryOwnership(check, { attempts = 5, pause = wait, checkpoint } = {}) {
   for (let attempt = 1; ; attempt += 1) {
-    try { return await check(); }
+    if (checkpoint) await checkpoint();
+    let result;
+    try { result = await check(); }
     catch (error) {
       if (error.code !== 'OWNERSHIP_RACE' || attempt >= attempts) throw error;
+      if (checkpoint) await checkpoint();
       await pause(Math.min(100 * 2 ** (attempt - 1), 500));
+      continue;
     }
+    if (checkpoint) await checkpoint();
+    return result;
   }
 }
 
@@ -347,9 +354,10 @@ export function readManagedRecord(recordPath) {
   return readManagedRecordSnapshot(recordPath)?.record ?? null;
 }
 
-export async function requirePreviewListener(expected) {
+export async function requirePreviewListener(expected, checkpoint) {
+  if (checkpoint) await checkpoint();
   const record = readManagedRecord(recordPath);
-  if (!record || await retryOwnership(() => managedListener(record)) !== 'OWNED') {
+  if (!record || await retryOwnership(() => managedListener(record), { checkpoint }) !== 'OWNED') {
     throw Error('Metro listener ownership is uncertain.');
   }
   const { pid, startTicks, bootId, port = 8081 } = record;

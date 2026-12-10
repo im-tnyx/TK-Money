@@ -84,7 +84,7 @@ test('managed process stays unchanged on healthy refresh and recovery requires o
   assert.match(tunnel, /const url = await tunnelUrl\(port\);\s+return await verifyListener\(record, retry\) \? url : null;/);
   assert.match(starter, /async function verifyListener\(record, retry = retryOwnership\)/);
   assert.match(starter, /await retry\(\(\) => inspectManagedMetro\(record, ROOT\)\)/);
-  assert.match(starter, /const previousTunnel = managed \? await ownedTunnel\(managed\) : null;/);
+  assert.match(starter, /const previousTunnel = managed\s*\? \(checkpoint \? await eventTunnel\(managed\) : await ownedTunnel\(managed\)\) : null;/);
   assert.equal((starter.match(/ownedTunnel\(record, retryStartupOwnership\)/g) ?? []).length, 1);
   assert.match(starter, /await stopManaged\(current\);/);
   assert.match(starter, /if \(action === 'reuse'\)/);
