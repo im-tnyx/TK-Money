@@ -360,3 +360,15 @@ test('workerd: manual Stop durably fences unused and attached admission, rejects
   assert.deepEqual(messages, [{ v: 1, kind: 'revoke',
     generation: fresh.claims.generation, pr: 31, reason: 'stop' }]);
 });
+
+test('workerd: signed control rejects nonempty body and accepts empty stream', { timeout: 45_000 }, async t => {
+  const mf = await setup(t);
+  const authorization = await stopIssuer.stop(0);
+  const send = body => mf.dispatchFetch(origin + '/control', {
+    method: 'POST', headers: { authorization }, body,
+  });
+  assert.equal((await send('x')).status, 403);
+  assert.equal((await inspect(mf)).revision, 0);
+  assert.equal((await send(new Uint8Array(0))).status, 200);
+  assert.equal((await inspect(mf)).revision, 1);
+});

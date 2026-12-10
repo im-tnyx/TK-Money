@@ -87,9 +87,10 @@ export function verifyControl(header, publicKey, now = Date.now()) {
   return verifyEnvelope(header, publicKey, 'ctl1', canonicalControl, validControl, now);
 }
 
-export async function readBoundedBody(request) {
+export async function readBoundedBody(request, maxBytes = MAX_BODY) {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 0 || maxBytes > MAX_BODY) throw Error('INVALID_BODY_LIMIT');
   const length = request.headers.get('content-length');
-  if (length !== null && (!/^\d+$/.test(length) || Number(length) > MAX_BODY)) return null;
+  if (length !== null && (!/^\d+$/.test(length) || Number(length) > maxBytes)) return null;
   if (!request.body) return null;
   const reader = request.body.getReader(), chunks = [];
   let size = 0;
@@ -98,8 +99,8 @@ export async function readBoundedBody(request) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_BODY) { void reader.cancel().catch(() => {}); return null; }
-      chunks.push(value);
+      if (size > maxBytes) { void reader.cancel().catch(() => {}); return null; }
+      if (value.byteLength) chunks.push(value);
     }
   } finally { reader.releaseLock(); }
   const raw = new Uint8Array(size);

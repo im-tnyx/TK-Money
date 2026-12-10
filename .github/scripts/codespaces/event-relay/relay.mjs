@@ -70,11 +70,20 @@ function receipt(ctx, r, now) {
 }
 
 async function controlFetch(ctx, env, request, now) {
-  // No control body, browser origin, URL credential or admission-token reuse.
-  if (request.body !== null || request.headers.has('origin') ||
-      request.headers.has('upgrade')) return reply(403);
+  // No control bytes, browser origin, URL credential or admission-token reuse.
+  // A bodyless POST may be represented as an empty stream by a runtime or
+  // service binding. Authenticate first, then enforce a zero-byte body limit.
+  if (request.headers.has('origin') || request.headers.has('upgrade')) return reply(403);
   const c = await verifyControl(request.headers.get('authorization'), env.ADMISSION_PUBLIC_KEY, now());
   if (!c) return reply(403);
+  const length = request.headers.get('content-length');
+  if (length !== null && length !== '0') return reply(403);
+  try {
+    if (request.body !== null) {
+      const raw = await readBoundedBody(request, 0);
+      if (!raw || raw.byteLength !== 0) return reply(403);
+    }
+  } catch { return reply(403); }
   return serialized(ctx, async () => {
     const r = await readRecord(ctx);
     if (c.exp <= now()) return reply(403);

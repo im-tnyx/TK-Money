@@ -359,3 +359,14 @@ test('Stop persists fence before terminal notification and rejects late Stop', a
   assert.equal((await f.fetch(control(fence))).status, 409);
   assert.equal(f.sockets[1].readyState, 1);
 });
+
+test('control accepts zero bytes, rejects nonempty bodies without mutating fence', async () => {
+  const f = fixture(), header = await stopIssuer.stop(0);
+  const req = body => new Request('https://relay.invalid/control', {
+    method: 'POST', headers: { authorization: header }, body,
+  });
+  assert.equal((await f.fetch(req('x'))).status, 403);
+  assert.equal((await inspect(f)).revision, 0);
+  assert.equal((await f.fetch(req(new Uint8Array(0)))).status, 200);
+  assert.equal((await inspect(f)).revision, 1);
+});
