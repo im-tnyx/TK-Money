@@ -1,0 +1,469 @@
+name: TANIK MOBILE BUILD
+
+# QA4d-B2: explicit Android test signing; persistent signing requires protected approval and enablement.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform (iOS and all planned)
+        required: true
+        type: choice
+        options: [android, ios, all]
+        default: android
+      mode:
+        description: Build type (release planned; main only)
+        required: true
+        type: choice
+        options: [build, release]
+        default: build
+      source:
+        description: Build source (main or owner branch via PR)
+        required: true
+        type: choice
+        options: [main, pr]
+        default: main
+      signing:
+        description: Signing (persistent-test requires protected main approval)
+        required: true
+        type: choice
+        options: [ephemeral, persistent-test]
+        default: ephemeral
+      pr_number:
+        description: Open same-repository owner PR number (PR source only)
+        required: false
+        type: string
+        default: ''
+      expected_sha:
+        description: Full 40-character PR head SHA (required for PR source)
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  admit:
+    name: Validate build request and admit exact source
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      source: ${{ steps.select.outputs.source }}
+      platform: ${{ steps.select.outputs.platform }}
+      mode: ${{ steps.select.outputs.mode }}
+      signing: ${{ steps.select.outputs.signing }}
+      head: ${{ steps.select.outputs.head }}
+      base: ${{ steps.select.outputs.base }}
+      pr_number: ${{ steps.select.outputs.pr_number }}
+    steps:
+      - name: Require fresh owner dispatch from main before checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = 'im-tnyx/TK-Money'
+          test "$GITHUB_REPOSITORY_ID" = '1475367706'
+          test "$GITHUB_REPOSITORY_OWNER_ID" = '271889561'
+          test "$GITHUB_REF" = 'refs/heads/main'
+          test "$GITHUB_EVENT_NAME" = 'workflow_dispatch'
+          test "$GITHUB_ACTOR" = 'im-tnyx'
+          test "$GITHUB_ACTOR_ID" = '271889561'
+          test "$GITHUB_TRIGGERING_ACTOR" = 'im-tnyx'
+          test "$GITHUB_RUN_ATTEMPT" = '1'
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+      - name: Check out trusted orchestration revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify trusted checkout
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Select and verify immutable source
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QA_PLATFORM: ${{ inputs.platform }}
+          QA_MODE: ${{ inputs.mode }}
+          QA_SIGNING: ${{ inputs.signing }}
+          QA_SOURCE: ${{ inputs.source }}
+          QA_PR_NUMBER: ${{ inputs.pr_number }}
+          QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: node scripts/native/select-mobile-qa-source.mjs
+
+  prepare:
+    name: Build, verify and upload isolated ARM64 Android QA APK
+    needs: admit
+    # Both lanes compile with a fresh temporary key. Only the separate signer receives persistent credentials.
+    if: ${{ needs.admit.outputs.signing == inputs.signing && (needs.admit.outputs.signing == 'ephemeral' || (needs.admit.outputs.signing == 'persistent-test' && needs.admit.outputs.source == 'main')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 105
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      artifact_digest: ${{ steps.upload.outputs.artifact-digest }}
+      manifest_digest: ${{ steps.workspace.outputs.manifest_digest }}
+      lock_digest: ${{ steps.workspace.outputs.lock_digest }}
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+    steps:
+      - name: Check out trusted preparation code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify trusted preparation checkout
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Set up pinned Node and npm
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Prepare Android SDK tools without emulator
+        run: bash scripts/native/prepare-mobile-qa-toolchain.sh
+      - name: Revalidate admission and prepare exact source in runner temp
+        id: workspace
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QA_SOURCE: ${{ inputs.source }}
+          QA_PLATFORM: ${{ inputs.platform }}
+          QA_MODE: ${{ inputs.mode }}
+          QA_SIGNING: ${{ inputs.signing }}
+          QA_PR_NUMBER: ${{ inputs.pr_number }}
+          QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
+          ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
+          ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
+          ADMITTED_MODE: ${{ needs.admit.outputs.mode }}
+          ADMITTED_SIGNING: ${{ needs.admit.outputs.signing }}
+          ADMITTED_HEAD: ${{ needs.admit.outputs.head }}
+          ADMITTED_BASE: ${{ needs.admit.outputs.base }}
+          ADMITTED_PR_NUMBER: ${{ needs.admit.outputs.pr_number }}
+        run: node scripts/native/prepare-mobile-qa-workspace.mjs
+      - name: Install exact locked dependencies without lifecycle scripts
+        working-directory: ${{ steps.workspace.outputs.workspace }}
+        env:
+          SOURCE_SHA: ${{ steps.workspace.outputs.head }}
+          MANIFEST_DIGEST: ${{ steps.workspace.outputs.manifest_digest }}
+          LOCK_DIGEST: ${{ steps.workspace.outputs.lock_digest }}
+        run: |
+          set -euo pipefail
+          [[ "$PWD" == "$RUNNER_TEMP"/tanik-mobile-qa-* ]]
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          test "$(sha256sum package.json | cut -d ' ' -f 1)" = "$MANIFEST_DIGEST"
+          test "$(sha256sum package-lock.json | cut -d ' ' -f 1)" = "$LOCK_DIGEST"
+          cache="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-npm.XXXXXXXX")"
+          npm ci --ignore-scripts --no-audit --no-fund --cache "$cache" --registry=https://registry.npmjs.org --userconfig=/dev/null --globalconfig=/dev/null
+          test "$(sha256sum package.json | cut -d ' ' -f 1)" = "$MANIFEST_DIGEST"
+          test "$(sha256sum package-lock.json | cut -d ' ' -f 1)" = "$LOCK_DIGEST"
+          test -z "$(git status --porcelain=v1 --untracked-files=no)"
+          test ! -e android && test ! -e ios
+          node --input-type=commonjs -e 'const fs = require("node:fs"); const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8")); for (const name of ["expo", "react-native", "@react-native/gradle-plugin", "@expo/config-plugins", "@expo/prebuild-config"]) { const path = "node_modules/" + name; const actual = JSON.parse(fs.readFileSync(path + "/package.json", "utf8")).version; if (actual !== lock.packages[path].version) throw Error("Installed version mismatch: " + name); }'
+          printf '\nLocked dependency preparation completed without lifecycle scripts. No native generation, signing or APK.\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Revalidate source after locked install
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QA_SOURCE: ${{ inputs.source }}
+          QA_PLATFORM: ${{ inputs.platform }}
+          QA_MODE: ${{ inputs.mode }}
+          QA_SIGNING: ${{ inputs.signing }}
+          QA_PR_NUMBER: ${{ inputs.pr_number }}
+          QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
+          ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
+          ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
+          ADMITTED_MODE: ${{ needs.admit.outputs.mode }}
+          ADMITTED_SIGNING: ${{ needs.admit.outputs.signing }}
+          ADMITTED_HEAD: ${{ needs.admit.outputs.head }}
+          ADMITTED_BASE: ${{ needs.admit.outputs.base }}
+          ADMITTED_PR_NUMBER: ${{ needs.admit.outputs.pr_number }}
+        run: |
+          node --input-type=module <<'JS'
+          import { selectMobileQaSource, githubApi } from './scripts/native/select-mobile-qa-source.mjs';
+          import { requireSelection } from './scripts/native/prepare-mobile-qa-workspace.mjs';
+          const e=process.env;
+          requireSelection(selectMobileQaSource(e,githubApi),{source:e.ADMITTED_SOURCE,platform:e.ADMITTED_PLATFORM,mode:e.ADMITTED_MODE,signing:e.ADMITTED_SIGNING,
+            head:e.ADMITTED_HEAD,base:e.ADMITTED_BASE,prNumber:e.ADMITTED_PR_NUMBER});
+          JS
+      - name: Generate isolated Android QA project and embed JS without credentials
+        env:
+          QA_WORKSPACE: ${{ steps.workspace.outputs.workspace }}
+          SOURCE_SHA: ${{ steps.workspace.outputs.head }}
+          MANIFEST_DIGEST: ${{ steps.workspace.outputs.manifest_digest }}
+          LOCK_DIGEST: ${{ steps.workspace.outputs.lock_digest }}
+        run: |
+          set -euo pipefail
+          home="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-home.XXXXXXXX")"
+          env -i PATH="$PATH" HOME="$home" TMPDIR="$home" LANG=C.UTF-8 \
+            JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
+            CI=true EXPO_NO_TELEMETRY=1 EXPO_NO_DOTENV=1 EXPO_OFFLINE=1 TANIK_EXPO_GO_PREVIEW=0 \
+            node "$GITHUB_WORKSPACE/scripts/native/prepare-mobile-qa-native.mjs" \
+              "$QA_WORKSPACE" "$SOURCE_SHA" "$MANIFEST_DIGEST" "$LOCK_DIGEST" "$RUNNER_TEMP" "$GITHUB_WORKSPACE"
+          printf '\nQA native preparation and embedded JS completed. No APK or device acceptance.\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Compile and inspect ARM64 debug APK with a fresh QA-only key
+        timeout-minutes: 55
+        env:
+          QA_WORKSPACE: ${{ steps.workspace.outputs.workspace }}
+          SOURCE_SHA: ${{ steps.workspace.outputs.head }}
+          MANIFEST_DIGEST: ${{ steps.workspace.outputs.manifest_digest }}
+          LOCK_DIGEST: ${{ steps.workspace.outputs.lock_digest }}
+        run: |
+          set -euo pipefail
+          home="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-build-home.XXXXXXXX")"
+          env -i PATH="$PATH" HOME="$home" TMPDIR="$home" LANG=C.UTF-8 \
+            JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
+            CI=true EXPO_NO_TELEMETRY=1 EXPO_NO_DOTENV=1 TANIK_EXPO_GO_PREVIEW=0 \
+            node "$GITHUB_WORKSPACE/scripts/native/compile-mobile-qa-apk.mjs" \
+              "$QA_WORKSPACE" "$SOURCE_SHA" "$MANIFEST_DIGEST" "$LOCK_DIGEST" "$RUNNER_TEMP" "$GITHUB_WORKSPACE"
+          printf '\nARM64 QA debug APK compiled and basic inspection completed. Final verification and staging must pass before upload; device acceptance is pending.\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify final APK and write provenance
+        timeout-minutes: 10
+        env:
+          QA_WORKSPACE: ${{ steps.workspace.outputs.workspace }}
+          SOURCE_SHA: ${{ steps.workspace.outputs.head }}
+          MANIFEST_DIGEST: ${{ steps.workspace.outputs.manifest_digest }}
+          LOCK_DIGEST: ${{ steps.workspace.outputs.lock_digest }}
+          ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
+          ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
+          ADMITTED_MODE: ${{ needs.admit.outputs.mode }}
+          ADMITTED_SIGNING: ${{ needs.admit.outputs.signing }}
+          ADMITTED_BASE: ${{ needs.admit.outputs.base }}
+          ADMITTED_PR_NUMBER: ${{ needs.admit.outputs.pr_number }}
+        run: |
+          set -euo pipefail
+          case "$ADMITTED_SIGNING" in
+            ephemeral) ;;
+            persistent-test) test "$ADMITTED_SOURCE" = main ;;
+            *) exit 1 ;;
+          esac
+          home="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-verify-home.XXXXXXXX")"
+          env -i PATH="$PATH" HOME="$home" TMPDIR="$home" LANG=C.UTF-8 \
+            JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
+            node "$GITHUB_WORKSPACE/scripts/native/verify-mobile-qa-apk.mjs" \
+              "$QA_WORKSPACE" "$RUNNER_TEMP" "$GITHUB_WORKSPACE" "$GITHUB_REPOSITORY" \
+              "$ADMITTED_SOURCE" "$ADMITTED_PLATFORM" "$ADMITTED_MODE" "$SOURCE_SHA" "$ADMITTED_BASE" "$GITHUB_SHA" \
+              "$ADMITTED_PR_NUMBER" "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT" \
+              "$MANIFEST_DIGEST" "$LOCK_DIGEST"
+          printf '\nFinal static QA APK verification passed. Artifact staging follows; no physical acceptance.\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stage verified QA artifact
+        id: artifact
+        if: success()
+        timeout-minutes: 5
+        env:
+          QA_WORKSPACE: ${{ steps.workspace.outputs.workspace }}
+          SOURCE_SHA: ${{ steps.workspace.outputs.head }}
+          MANIFEST_DIGEST: ${{ steps.workspace.outputs.manifest_digest }}
+          LOCK_DIGEST: ${{ steps.workspace.outputs.lock_digest }}
+          ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
+          ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
+          ADMITTED_MODE: ${{ needs.admit.outputs.mode }}
+          ADMITTED_SIGNING: ${{ needs.admit.outputs.signing }}
+          ADMITTED_BASE: ${{ needs.admit.outputs.base }}
+          ADMITTED_PR_NUMBER: ${{ needs.admit.outputs.pr_number }}
+        run: |
+          set -euo pipefail
+          case "$ADMITTED_SIGNING" in
+            ephemeral) ;;
+            persistent-test) test "$ADMITTED_SOURCE" = main ;;
+            *) exit 1 ;;
+          esac
+          role=ephemeral
+          prefix=Tanik-Android-Build
+          retention=7
+          if [ "$ADMITTED_SIGNING" = persistent-test ]; then
+            role=signing-input
+            prefix=Tanik-Android-Signing-Input
+            retention=1
+          fi
+          stage="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-artifact.XXXXXXXX")"
+          home="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-stage-home.XXXXXXXX")"
+          env -i PATH="$PATH" HOME="$home" TMPDIR="$home" LANG=C.UTF-8 \
+            JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
+            node "$GITHUB_WORKSPACE/scripts/native/stage-mobile-qa-artifact.mjs" \
+              "$QA_WORKSPACE" "$stage" "$RUNNER_TEMP" "$GITHUB_WORKSPACE" "$GITHUB_REPOSITORY" \
+              "$ADMITTED_SOURCE" "$ADMITTED_PLATFORM" "$ADMITTED_MODE" "$SOURCE_SHA" "$ADMITTED_BASE" "$GITHUB_SHA" \
+              "$ADMITTED_PR_NUMBER" "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT" \
+              "$MANIFEST_DIGEST" "$LOCK_DIGEST" "$role"
+          (cd "$stage" && sha256sum --check --strict SHA256SUMS)
+          printf 'directory=%s\nname=%s-%s-run-%s-attempt-%s\nretention=%s\n' "$stage" "$prefix" "$SOURCE_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$retention" >> "$GITHUB_OUTPUT"
+      - name: Upload verified QA artifact
+        id: upload
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.artifact.outputs.name }}
+          path: |
+            ${{ steps.artifact.outputs.directory }}/Tanik-debug.apk
+            ${{ steps.artifact.outputs.directory }}/SHA256SUMS
+            ${{ steps.artifact.outputs.directory }}/build-info.json
+          if-no-files-found: error
+          retention-days: ${{ steps.artifact.outputs.retention }}
+          compression-level: 0
+          overwrite: false
+          include-hidden-files: false
+          archive: true
+      - name: Record downloadable artifact
+        if: success()
+        env:
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+          ARTIFACT_DIGEST: ${{ steps.upload.outputs.artifact-digest }}
+          SOURCE_SHA: ${{ steps.workspace.outputs.head }}
+          SIGNING_ROUTE: ${{ needs.admit.outputs.signing }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          test "$ARTIFACT_URL" = "https://github.com/im-tnyx/TK-Money/actions/runs/$GITHUB_RUN_ID/artifacts/$ARTIFACT_ID"
+          [[ "$ARTIFACT_DIGEST" =~ ^(sha256:)?[a-f0-9]{64}$ ]]
+          {
+            if [ "$SIGNING_ROUTE" = ephemeral ]; then
+              printf '\n## Tanik Android testing build\n\n'
+              printf '[Download artifact ZIP](%s)\n\n' "$ARTIFACT_URL"
+              printf 'Seven-day requested retention. Extract and verify SHA256SUMS before installing. Synthetic QA only; physical device acceptance pending.\n'
+            elif [ "$SIGNING_ROUTE" = persistent-test ]; then
+              printf '\n## Signing intermediate only (NOT the requested final APK)\n\n'
+              printf 'One-day intermediate retention. Protected signing must succeed; no fallback to this artifact.\n'
+            else
+              exit 1
+            fi
+            printf '\nSource: %s\n\nArchive digest: %s\n\n' "$SOURCE_SHA" "$ARTIFACT_DIGEST"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  sign:
+    name: Approve and sign persistent Android test APK
+    needs: [admit, prepare]
+    if: ${{ inputs.signing == 'persistent-test' && needs.admit.outputs.signing == 'persistent-test' && needs.admit.outputs.source == 'main' && needs.admit.outputs.platform == 'android' && needs.admit.outputs.mode == 'build' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    environment: mobile-signing
+    permissions:
+      contents: read
+      actions: read
+    env:
+      QA_SIGNING: ${{ needs.admit.outputs.signing }}
+      ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
+      ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
+      ADMITTED_MODE: ${{ needs.admit.outputs.mode }}
+      ADMITTED_HEAD: ${{ needs.admit.outputs.head }}
+      ADMITTED_BASE: ${{ needs.admit.outputs.base }}
+      ADMITTED_PR_NUMBER: ${{ needs.admit.outputs.pr_number }}
+      MANIFEST_DIGEST: ${{ needs.prepare.outputs.manifest_digest }}
+      LOCK_DIGEST: ${{ needs.prepare.outputs.lock_digest }}
+      INPUT_ARTIFACT_ID: ${{ needs.prepare.outputs.artifact_id }}
+      INPUT_ARTIFACT_DIGEST: ${{ needs.prepare.outputs.artifact_digest }}
+    steps:
+      - name: Require enabled approved test signing before checkout
+        env:
+          MOBILE_SIGNING_ENABLED: ${{ vars.MOBILE_SIGNING_ENABLED }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          test "$MOBILE_SIGNING_ENABLED" = true
+          [[ "$ANDROID_CERT_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          test "$QA_SIGNING" = persistent-test
+          test "$ADMITTED_SOURCE" = main
+          test "$ADMITTED_PLATFORM" = android
+          test "$ADMITTED_MODE" = build
+          test "$ADMITTED_HEAD" = "$GITHUB_SHA"
+          test "$ADMITTED_BASE" = "$GITHUB_SHA"
+          test -z "$ADMITTED_PR_NUMBER"
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_ACTOR" = im-tnyx
+          test "$GITHUB_ACTOR_ID" = 271889561
+          test "$GITHUB_TRIGGERING_ACTOR" = im-tnyx
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_REPOSITORY_ID" = 1475367706
+          test "$GITHUB_REPOSITORY_OWNER_ID" = 271889561
+      - name: Checkout exact trusted signing code only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify trusted signing checkout
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Set up pinned signing Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Prepare trusted signing SDK tools
+        run: bash scripts/native/prepare-mobile-qa-toolchain.sh
+      - name: Download authenticated signing intermediate
+        env:
+          MOBILE_SIGNING_ENABLED: ${{ vars.MOBILE_SIGNING_ENABLED }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/native/run-mobile-qa-protected-signing.mjs download
+      - name: Independently inspect input APK without credentials
+        env:
+          MOBILE_SIGNING_ENABLED: ${{ vars.MOBILE_SIGNING_ENABLED }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: node scripts/native/run-mobile-qa-protected-signing.mjs inspect
+      - name: Revalidate current main before key access
+        env:
+          MOBILE_SIGNING_ENABLED: ${{ vars.MOBILE_SIGNING_ENABLED }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/native/run-mobile-qa-protected-signing.mjs authorize
+      - name: Sign exact verified APK with Android test key
+        env:
+          MOBILE_SIGNING_ENABLED: ${{ vars.MOBILE_SIGNING_ENABLED }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: node scripts/native/run-mobile-qa-protected-signing.mjs sign
+      - name: Independently verify and stage persistent test APK
+        id: final
+        env:
+          MOBILE_SIGNING_ENABLED: ${{ vars.MOBILE_SIGNING_ENABLED }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: node scripts/native/run-mobile-qa-protected-signing.mjs finalize
+      - name: Revalidate current main before final upload
+        env:
+          MOBILE_SIGNING_ENABLED: ${{ vars.MOBILE_SIGNING_ENABLED }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/native/run-mobile-qa-protected-signing.mjs verify-main
+      - name: Upload final persistent test artifact
+        id: final_upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.final.outputs.name }}
+          path: |
+            ${{ steps.final.outputs.directory }}/Tanik-debug.apk
+            ${{ steps.final.outputs.directory }}/SHA256SUMS
+            ${{ steps.final.outputs.directory }}/build-info.json
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          overwrite: false
+          include-hidden-files: false
+          archive: true
+      - name: Record final persistent test artifact
+        env:
+          ARTIFACT_ID: ${{ steps.final_upload.outputs.artifact-id }}
+          ARTIFACT_URL: ${{ steps.final_upload.outputs.artifact-url }}
+          ARTIFACT_DIGEST: ${{ steps.final_upload.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          test "$ARTIFACT_URL" = "https://github.com/im-tnyx/TK-Money/actions/runs/$GITHUB_RUN_ID/artifacts/$ARTIFACT_ID"
+          [[ "$ARTIFACT_DIGEST" =~ ^(sha256:)?[a-f0-9]{64}$ ]]
+          {
+            printf '\n## Tanik Android persistent test build\n\n'
+            printf '[Download final artifact ZIP](%s)\n\n' "$ARTIFACT_URL"
+            printf 'Source: %s\n\nArchive digest: %s\n\n' "$GITHUB_SHA" "$ARTIFACT_DIGEST"
+            printf 'Seven-day requested retention. Verify SHA256SUMS before installing. Synthetic QA only; physical device acceptance pending.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
