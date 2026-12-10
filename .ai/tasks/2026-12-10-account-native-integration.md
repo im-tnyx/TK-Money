@@ -343,3 +343,7 @@ Owner accepted combined monthly EMI/recorded entries Cards. See [Loan task](2026
 ## Compact Loan summary refinement (2026-12-10 IST)
 
 Owner approved [compact summary layout](2026-12-09-loan-domain.md#loan-summary-compact-card-refinement-2026-12-10-ist) on existing PR #31. Baseline `dce778fdcf59d45e62fdf44bdff1c17147a9c405`: both workflows PASS. Smaller 24sp financial balance, 8dp spacing, one divider, equal EMI columns and shared inline details button; exact next-EMI difference flag is presentation-only. 9 focused checks PASS incl. 13 preview assertions. Monthly and sheet content unchanged. Fresh CI/device checks and Project #3 sync pending, Issue #9 open, C8d gates unchanged.
+
+## Compact Investment Detail follow-up (2026-12-10 IST)
+
+Owner approved [Investment compact summary and monthly cards](2026-12-09-investment-domain.md#compact-investment-detail-and-monthly-cards-2026-12-10-ist) on PR #31. Baseline `8ce04fa6939492a803dfb83bbdf0def80173b659` Mobile/Attribution PASS. Shared posted monthly grouping for Loan/Investment, verified compact card, expandable details and bounded recorded-only history. 17 focused candidate checks PASS including 34 changed preview assertions. No new financial behavior; Loan presentation and all other account layouts retained. Fresh CI/device and Project #3 sync pending, Issue #9 open, C8d gates unchanged.

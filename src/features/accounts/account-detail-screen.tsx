@@ -20,15 +20,15 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const paymentModesExpanded = paymentSheet === 'list';
   const isCreditCard = model?.accountType === 'credit-card';
-  const isLoan = model?.accountType === 'loan';
+  const usesMonthlyCards = model?.accountType === 'loan' || model?.accountType === 'investment';
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
   const heading = [typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }];
   const amount = [typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }];
   const balance = [typographyTokens.financialAmount, financialFontStyle('700'), { color: colors.textPrimary }];
   // The single summary card and history scroll together behind the shared toolbar.
-  return <ScreenScaffold profile="detail" toolbar={{ title: model?.name ?? 'Account', onBack, rightAction: isLoan ? undefined : monthAction }}
-    overlay={!isLoan && (monthPicker !== null || paymentModes !== null) && <BottomSheet visible={monthPicker !== null || paymentSheet !== null}
+  return <ScreenScaffold profile="detail" toolbar={{ title: model?.name ?? 'Account', onBack, rightAction: usesMonthlyCards ? undefined : monthAction }}
+    overlay={!usesMonthlyCards && (monthPicker !== null || paymentModes !== null) && <BottomSheet visible={monthPicker !== null || paymentSheet !== null}
       contentMounted={monthPicker !== null || paymentSheet !== null}
       title={monthPicker ? 'Select Month' : deleteConfirmation ? 'Delete Payment Mode?' : modeEditor?.title ?? 'Linked Payment Modes'}
       backdropLabel={monthPicker ? 'Close month selector' : 'Close payment modes'}
@@ -47,7 +47,8 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
         : paymentModes !== null && <SavedBankPaymentModes rows={paymentModes} actions={savedModeActions} />}
     </BottomSheet>}>
     {model?.accountType === 'loan' ? <LoanDetailSection key={model.accountId} model={model} reduceMotion={reduceMotion}
-      message={message} notice={notice} onRetry={onRetry} /> : <>
+      message={message} notice={notice} onRetry={onRetry} /> : model?.accountType === 'investment' ?
+      <InvestmentDetailSection key={model.accountId} model={model} reduceMotion={reduceMotion} message={message} notice={notice} onRetry={onRetry} /> : <>
     <Card border="outline">
       <View style={styles.balanceCard}>
         <View style={styles.summaryRow}>
@@ -84,7 +85,6 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
             <BankPaymentModeAddButton canAdd={canAddPaymentMode} onAdd={onAddPaymentMode} label="Link" />
           </View>}
         {model?.creditCard && <CreditCardDetailSection key={model.accountId} card={model.creditCard} reduceMotion={reduceMotion} />}
-        {model?.investment && <InvestmentDetailSection investment={model.investment} />}
       </View>
     </Card>
     <View style={styles.historyContent}>
@@ -99,7 +99,7 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
             </View>
             <Text style={caption}>{day.monthYear}</Text>
           </View>
-          <Text accessibilityLabel={(model.investment ? 'Recorded opening position: ' : 'Deposit: ') + day.deposit} style={[amount, styles.dayAmount, { color: colors.transactionDeposit }]}>{day.deposit}</Text>
+          <Text accessibilityLabel={'Deposit: ' + day.deposit} style={[amount, styles.dayAmount, { color: colors.transactionDeposit }]}>{day.deposit}</Text>
           <Text accessibilityLabel={'Withdraw: ' + day.withdraw} style={[amount, styles.dayAmount, { color: colors.destructive }]}>{day.withdraw}</Text>
         </View>
         {day.rows.map(row => <SelectionRow key={row.id} label={row.label} subtitle={row.subtitle} density="history" separator={false} showChevron={false}

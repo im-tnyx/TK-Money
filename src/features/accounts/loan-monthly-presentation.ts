@@ -1,7 +1,8 @@
 import type { AccountDetailModel, LoanDetailModel } from './account-detail-model';
+import { buildPostedMovementMonths, type AccountMonthMovement } from './account-monthly-history';
 
 type Scheduled = LoanDetailModel['schedule'][number];
-export type LoanMonthMovement = AccountDetailModel['days'][number]['rows'][number] & Readonly<{ date: string }>;
+export type LoanMonthMovement = AccountMonthMovement;
 export type LoanMonthCard = Readonly<{ month: string; label: string;
   scheduled: readonly Scheduled[]; posted: readonly LoanMonthMovement[] }>;
 type MonthGroup = { month: string; label: string; scheduled: Scheduled[]; posted: LoanMonthMovement[] };
@@ -20,7 +21,7 @@ export function buildLoanMonthlyCards(schedule: LoanDetailModel['schedule'], day
     return created;
   }
   for (const item of schedule) group(item.date).scheduled.push(item);
-  for (const day of days) for (const row of day.rows) group(day.date).posted.push({ ...row, date: day.date });
+  for (const month of buildPostedMovementMonths(days)) for (const row of month.posted) group(row.date).posted.push(row);
   return Object.freeze([...groups.values()].sort((a, b) => a.month.localeCompare(b.month)).map(month => Object.freeze({
     ...month, scheduled: Object.freeze(month.scheduled), posted: Object.freeze(month.posted),
   })));

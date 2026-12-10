@@ -9,6 +9,7 @@ import { defaultCurrencyPreferences, type CurrencyPreferences } from '../../src/
 import { createSharedV10AccountRuntime, sharedV10FormContext, verifySharedV10Rows, verifySharedV10Result, type SharedV10FormContext } from '../../src/features/accounts/application/shared-v10-account-runtime';
 import { createInvestmentConfirmationInteraction } from '../../src/features/accounts/application/investment-confirmation-interaction';
 import { buildAccountDetail } from '../../src/features/accounts/account-detail-model';
+import { buildPostedMovementMonths } from '../../src/features/accounts/account-monthly-history';
 import { buildAccountOverview, formatAccountAmount } from '../../src/features/accounts/account-overview';
 import type { SharedAccountHistory } from '../../src/features/accounts/application/account-history';
 import type { SharedV10CreateCommand } from '../../src/features/accounts/application/shared-v6-account-repository';
@@ -418,7 +419,14 @@ test('Verified V10 Investment list/detail retains original position, zero, curre
       assert.equal(detail.monthly.deposit, fmt(0, row.account.currency as 'INR' | 'USD'));
       assert.equal(detail.monthly.withdraw, detail.monthly.deposit); assert.equal(detail.monthly.total, detail.monthly.deposit);
       assert.equal(detail.days.length, row.balance.minorUnits === 0 ? 0 : 1);
+      const months = buildPostedMovementMonths(detail.days);
+      assert.equal(months.length, row.balance.minorUnits === 0 ? 0 : 1);
+      assert.equal(months.flatMap(month => month.posted).length, detail.days.length);
       if (detail.days.length) {
+        assert.equal(months[0]?.month, '2026-12');
+        assert.equal(months[0]?.posted[0]?.label, 'Recorded Opening Position');
+        assert.equal(months[0]?.posted[0]?.amount, detail.balance);
+        assert.equal(months[0]?.posted[0]?.date, '2026-12-09');
         assert.equal(detail.days[0].date, '2026-12-09');
         assert.equal(detail.days[0].rows[0].label, 'Recorded Opening Position');
         assert.equal(detail.days[0].rows[0].amount, detail.balance);
