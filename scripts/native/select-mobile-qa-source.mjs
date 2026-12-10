@@ -71,11 +71,17 @@ export function selectMobileQaSource(env, api) {
   }
   if (typeof number !== 'string' || !/^[1-9][0-9]*$/.test(number) ||
       !Number.isSafeInteger(Number(number))) throw Error('Invalid PR number.');
-  const head = requireSha(expected);
-  if (head === base) throw Error('PR must contain changes beyond main.');
+  // Empty input selects the current PR HEAD at admission; explicit input is
+  // an assertion about that HEAD, never an arbitrary historical checkout.
+  const requestedHead = expected === '' ? undefined : requireSha(expected);
+  if (requestedHead === base) throw Error('PR must contain changes beyond main.');
   requireMain(api, base);
   const route = `pulls/${number}`;
-  const draft = requirePr(api(route), number, head, base);
+  const pr = api(route);
+  const head = requireSha(pr?.head?.sha);
+  if (requestedHead !== undefined && requestedHead !== head) throw Error('PR HEAD differs from expected SHA; check the PR and dispatch again.');
+  if (head === base) throw Error('PR must contain changes beyond main.');
+  const draft = requirePr(pr, number, head, base);
   const comparison = api(`compare/${base}...${head}?per_page=1`);
   if (comparison?.base_commit?.sha !== base || comparison?.merge_base_commit?.sha !== base ||
       comparison.status !== 'ahead' || comparison.behind_by !== 0 ||

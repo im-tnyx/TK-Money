@@ -34,7 +34,7 @@ on:
         type: string
         default: ''
       expected_sha:
-        description: Full 40-character PR head SHA (required for PR source)
+        description: Optional exact 40-character HEAD SHA (blank uses current main or latest PR HEAD)
         required: false
         type: string
         default: ''
@@ -136,7 +136,7 @@ jobs:
           QA_MODE: ${{ inputs.mode }}
           QA_SIGNING: ${{ inputs.signing }}
           QA_PR_NUMBER: ${{ inputs.pr_number }}
-          QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
+          QA_EXPECTED_SHA: ${{ needs.admit.outputs.head }}
           ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
           ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
           ADMITTED_MODE: ${{ needs.admit.outputs.mode }}
@@ -175,7 +175,7 @@ jobs:
           QA_MODE: ${{ inputs.mode }}
           QA_SIGNING: ${{ inputs.signing }}
           QA_PR_NUMBER: ${{ inputs.pr_number }}
-          QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
+          QA_EXPECTED_SHA: ${{ needs.admit.outputs.head }}
           ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
           ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
           ADMITTED_MODE: ${{ needs.admit.outputs.mode }}
