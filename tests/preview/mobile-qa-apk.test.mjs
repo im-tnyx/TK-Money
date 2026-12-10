@@ -11,8 +11,10 @@ const TEMPLATE_SIGNING="    signingConfigs {\n        debug {\n            store
 const gradleFixture="react {\n    debuggableVariants = [\"debug\"]\n}\nandroid {\n    signingConfigs {\n        debug {\n            storeFile file('debug.keystore')\n            storePassword 'android'\n            keyAlias 'androiddebugkey'\n            keyPassword 'android'\n        }\n    }\n    buildTypes {\n        debug {\n            signingConfig signingConfigs.debug\n        }\n    }\n}\n";
 const version={"versionName":"0.1.0","versionCode":1};
 const goodBadging="package: name='com.tanik' versionCode='1' versionName='0.1.0' platformBuildVersionName='16'\napplication-label:'Tanik'\napplication-debuggable\nnative-code: 'arm64-v8a'\n";
-const cert="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-const goodCert="Number of signers: 1\nSigner #1 certificate SHA-256 digest: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n";
+// Public certificate only, generated for parser fixtures. Private key discarded.
+const signerPem="-----BEGIN CERTIFICATE-----\nMIIDMzCCAhugAwIBAgIUZAMob058xMNOaldT7EulshqKOfYwDQYJKoZIhvcNAQEL\nBQAwKTEnMCUGA1UEAwweVGFuaWsgU3ludGhldGljIFBhcnNlciBGaXh0dXJlMB4X\nDTI2MTIxMDEyMTMwNVoXDTI2MTIxMTEyMTMwNVowKTEnMCUGA1UEAwweVGFuaWsg\nU3ludGhldGljIFBhcnNlciBGaXh0dXJlMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A\nMIIBCgKCAQEAx74mCYE2NHAGjKvY7p80mYPdZc0Yrp6cyfnO9QUcUcRafn7sFGXr\neyipHAVfH/xOoPQ8MmLqM7n2SUMfDmWgwQIs+yGVQxDDPuiwN0O0c1SfzFSue6+E\nTtCEf236jaQE8Nu95emjBWm+niCzVkc3gFs/89QvCpl/0LKoEoZyVTXYlMnRb7G9\nwuFgkFr7iNE8dl3seDQ8qEzj1AyiGKMOabo5iqGvqyBa4ARomvD83SMXQul4e/Oa\n6mJwMlwJE33gSlw7W+EFjYmGguZO2o1R7yHqtCgELnQexv1d5bupzAyaraTJCqA5\niZK1L27I/lkkQuLSpvYYe6qoMTsGWp1UAQIDAQABo1MwUTAdBgNVHQ4EFgQUsezF\nqZXVyH3tLjHRcO6m/ozGiH8wHwYDVR0jBBgwFoAUsezFqZXVyH3tLjHRcO6m/ozG\niH8wDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAQEAhfLg71qv2ZzU\n77MeP0IJ134nFOwZQjwBrKsH6xW6E4kw1jF2Ef0cHArSozrFnOcsQm8lm6bLck34\nwq85HofRvfEIXTgiAJVN4ieYa3kAE7U1y4uJwco9x0ckV97C+TUc03f0a5e+bB5l\nz8qlMECeY5CWFoxSOWk9ZSIH/SI3iq4qWu5u9NeyA/EOkrMSW+vG7p1tPMQQJeuQ\nbUQxA8aVQJXuvK0TmaUxXVkeoaFnUvwxgusuhpmojx6mjh5yVzXB6YOnzkDSzcL9\nY6LNWD137pcXvKrIJ+1wfqNtKXEjQim4cX7o+6nQl7gZv/Rt7zYhZVbIUp77MtoQ\nAyRbWB3bSg==\n-----END CERTIFICATE-----\n";
+const cert="704dc342a89691638e9d8059b58ca210ca4cdb4cf06296dcbe3431a72b3c9687";
+const goodCert="Number of signers: 1\nSigner #1 certificate SHA-256 digest: "+cert+"\n"+signerPem;
 const entries="AndroidManifest.xml\nclasses.dex\nassets/index.android.bundle\nlib/arm64-v8a/libreactnative.so\n";
 const digestKeys=["appConfigSha256","appGradleSha256","wrapperPropertiesSha256","gradleWrapperJarSha256","bundleSha256","manifestSha256","hostSha256","legacyBackupSha256","extractionBackupSha256","templateSha256"];
 function metadataFixture(){return {artifactType:{type:'APK'},applicationId:'com.tanik',variantName:'debug',elements:[{outputFile:'app-debug.apk',type:'SINGLE',filters:[],versionName:'0.1.0',versionCode:1}]};}
@@ -54,19 +56,31 @@ test('signed Gradle script reverses exactly and rejects unrelated signing change
 })();
 });
 
-test('certificate verification distinguishes count/format drift from an actual fingerprint mismatch',()=>{
+test('certificate verification measures PEM independently of printed fingerprint labels',()=>{
+  const withoutLabel='Number of signers: 1\n'+signerPem;
+  assert.equal(verifyCertificate(withoutLabel,cert),cert);
   assert.equal(verifyCertificate(goodCert.replaceAll('\n','\r\n'),cert),cert);
   assert.equal(verifyCertificate(goodCert.replace(cert,cert.toUpperCase()),cert),cert);
+  assert.equal(verifyCertificate(withoutLabel+'Certificate fingerprint (SHA-256): '+cert+'\n',cert),cert);
   for(const text of [
     goodCert+'Number of signers: 1\n',
     goodCert.replace('Signer #1','Signer #2'),
     goodCert.replace('Signer #1','Signer (minSdkVersion=24, maxSdkVersion=37)'),
     goodCert+'Signer #2 certificate SHA-256 digest: '+cert+'\n',
-    goodCert+'Signer (minSdkVersion=33, maxSdkVersion=37) certificate SHA-256 digest: '+cert+'\n',
+    goodCert+'Verified using v3.1 scheme (APK Signature Scheme v3.1): true\n',
+    goodCert+'Verified using v3.2 scheme (APK Signature Scheme v3.2): true\n',
+    goodCert+'Verified for SourceStamp: true\n',
+    goodCert+'Source Stamp Signer certificate DN: CN=Other\n',
     goodCert.replace('Number of signers: 1','Number of signers: 2'),
-    goodCert.replace('certificate SHA-256','public key SHA-256')
-  ])assert.throws(()=>verifyCertificate(text,cert),/exactly one numbered signer/);
-  assert.throws(()=>verifyCertificate(goodCert,'b'.repeat(64)),/Expected SHA-256 b{64}; observed a{64}/);
+    goodCert+signerPem,
+    goodCert.replace(signerPem,''),
+    goodCert.replace('-----END CERTIFICATE-----',''),
+    goodCert.replace('MIIDMz','!!!!Mz'),
+    goodCert.replace(cert,'b'.repeat(64)),
+    goodCert+'Signer #1 certificate SHA-256 digest: '+cert+'\n',
+    'Number of signers: 1\n-----BEGIN CERTIFICATE-----\nYWJj\n-----END CERTIFICATE-----\n'
+  ])assert.throws(()=>verifyCertificate(text,cert));
+  assert.throws(()=>verifyCertificate(goodCert,'b'.repeat(64)),/Expected SHA-256 b{64}; observed 704dc342/);
 });
 
 test('effective Gradle debug variant must use the fresh key and certificate',()=>{
@@ -102,6 +116,7 @@ test('actual keytool DER export matches the canonical public certificate hash',{
   const actual=certificateDigestFromDer(der);
   assert.equal(actual,createHash('sha256').update(der).digest('hex'));
   assert.equal(actual,new X509Certificate(der).fingerprint256.replaceAll(':','').toLowerCase());
+  assert.equal(verifyCertificate('Number of signers: 1\n'+new X509Certificate(der).toString(),actual),actual);
   for(const bytes of [Buffer.alloc(128),Buffer.concat([der,Buffer.from('extra')]),Buffer.from(new X509Certificate(der).toString())])
     assert.throws(()=>certificateDigestFromDer(bytes));
 });
@@ -117,4 +132,13 @@ test('native compile verifies the real SDK signing probe and effective Gradle re
   assert.match(helper,/'--v4-signing-enabled','false'/);
   assert.match(helper,/'--ks-pass','env:TANIK_QA_KEY_PASSWORD'/);
   assert.match(build,/verifyCertificate\(signatures,certSha256\)/);
+});
+
+test('every real APK certificate verification requests public PEM bytes',()=>{
+  for(const name of ['compile-mobile-qa-apk','verify-mobile-qa-apk','stage-mobile-qa-artifact','sign-mobile-qa-test-apk','inspect-mobile-qa-signing-input']){
+    const source=readFileSync(new URL('../../scripts/native/'+name+'.mjs',import.meta.url),'utf8');
+    const calls=[...source.matchAll(/'verify','--verbose','--print-certs'(?:,'--print-certs-pem')?/g)].map(m=>m[0]);
+    assert.equal(calls.length,name==='compile-mobile-qa-apk'?2:1,name);
+    assert.ok(calls.every(call=>call.endsWith("'--print-certs-pem'")),name);
+  }
 });

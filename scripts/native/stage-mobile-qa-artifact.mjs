@@ -150,7 +150,7 @@ export function stageMobileQa({workspace,stage,runnerTemp,orchestration,context,
   const sdk=realpathSync(process.env.ANDROID_HOME);
   if(realpathSync(process.env.ANDROID_SDK_ROOT)!==sdk)throw Error('Android SDK path mismatch.');
   const tools=join(sdk,'build-tools/37.0.0'),staged=regular(stage,APK);
-  verifyCertificate(run(stage,join(tools,'apksigner'),['verify','--verbose','--print-certs',staged]),info.apk.certificateSha256);
+  verifyCertificate(run(stage,join(tools,'apksigner'),['verify','--verbose','--print-certs','--print-certs-pem',staged]),info.apk.certificateSha256);
   verifyBadging(run(stage,join(tools,'aapt'),['dump','badging',staged]),info.apk);
   checkStagedFiles(stage,info);
   console.log('Verified three-file QA artifact staged; no device acceptance.');

@@ -49,22 +49,41 @@ export function verifyBadging(text,version){
 }
 
 export function verifyCertificate(text,expected){
-  if(typeof expected!=='string'||!DIGEST.test(expected)||typeof text!=='string')
-    throw Error('Valid expected certificate SHA-256 and apksigner report required.');
+  if(typeof expected!=='string'||!DIGEST.test(expected)||typeof text!=='string'||text.length>1024*1024)
+    throw Error('Valid expected certificate SHA-256 and bounded apksigner report required.');
   const rows=text.split(/\r?\n/);
   const counts=rows.filter(row=>/^Number of signers[ \t]*:/.test(row));
   const count=counts.length===1?/^Number of signers: ([0-9]{1,9})[ \t]*$/.exec(counts[0]):null;
-  const records=rows.filter(row=>/^Signer\b.* certificate SHA-256 digest:/.test(row));
-  const matches=records.map(row=>/^Signer #([0-9]{1,9}) certificate SHA-256 digest: ([a-fA-F0-9]{64})[ \t]*$/.exec(row));
-  // Public, bounded metadata only. Do not emit raw tool output or certificate DNs.
-  const observed=matches.filter(Boolean).slice(0,4).map(m=>'#'+m[1]+':'+m[2].toLowerCase()).join(', ')||'none';
-  if(count?.[1]!=='1'||records.length!==1||matches[0]?.[1]!=='1')
-    throw Error('APK signer report must contain exactly one numbered signer: count='+ (count?.[1]??'missing/ambiguous')+
-      ', certificate records='+records.length+', recognized='+observed);
-  if(matches[0][2].toLowerCase()!==expected)
-    throw Error('APK must use exactly the fresh QA signing certificate. Expected SHA-256 '+expected+
-      '; observed '+matches[0][2].toLowerCase()+'.');
-  return expected;
+  if(count?.[1]!=='1')throw Error('APK signer report must contain exactly one signer: count='+(count?.[1]??'missing/ambiguous'));
+  // No rotation, multiple signer schemes or source-stamp certificate in this
+  // single-identity QA lane. Do not mistake a stamp for the signing certificate.
+  if(rows.some(row=>/^Verified using v3\.[12] scheme .*: true[ \t]*$/.test(row)||
+      /^Verified for SourceStamp: true[ \t]*$/.test(row)||/^Source Stamp Signer\b/.test(row)||
+      /^Signer #(?!1\b)[0-9]+\b/.test(row)||/^Signer \(minSdkVersion=/.test(row)))
+    throw Error('Unexpected APK signer identity, rotation or source stamp.');
+  // The pinned SDK has already cryptographically verified the APK (exit 0).
+  // Request PEM explicitly; printed fingerprint labels vary between releases.
+  // Hash exactly one canonical X.509 certificate, never a public-key digest
+  // or an unverified assertion copied from a text report.
+  const begins=rows.flatMap((row,i)=>row.includes('-----BEGIN CERTIFICATE-----')?[i]:[]);
+  const ends=rows.flatMap((row,i)=>row.includes('-----END CERTIFICATE-----')?[i]:[]);
+  if(begins.length!==1||ends.length!==1||begins[0]>=ends[0]||
+      rows[begins[0]]!=='-----BEGIN CERTIFICATE-----'||rows[ends[0]]!=='-----END CERTIFICATE-----')
+    throw Error('APK signer report requires exactly one PEM certificate: begin='+begins.length+', end='+ends.length);
+  const body=rows.slice(begins[0]+1,ends[0]);
+  if(!body.length||body.length>1366||body.some((row,i)=>i===body.length-1?
+      !/^[A-Za-z0-9+/]{1,64}={0,2}$/.test(row):!/^[A-Za-z0-9+/]{64}$/.test(row)))
+    throw Error('Malformed APK signer PEM body.');
+  const encoded=body.join(''),der=Buffer.from(encoded,'base64');
+  if(der.toString('base64')!==encoded)throw Error('Noncanonical APK signer PEM encoding.');
+  const actual=certificateDigestFromDer(der);
+  if(actual!==expected)throw Error('APK must use exactly the fresh QA signing certificate. Expected SHA-256 '+expected+'; observed '+actual+'.');
+  // If the tool also emits the old numbered fingerprint, reject any
+  // inconsistency rather than silently choosing between conflicting evidence.
+  const printed=rows.filter(row=>/^Signer #1 certificate SHA-256 digest:/.test(row));
+  if(printed.length>1||printed.some(row=>/^Signer #1 certificate SHA-256 digest: ([a-fA-F0-9]{64})[ \t]*$/.exec(row)?.[1].toLowerCase()!==actual))
+    throw Error('Printed APK certificate fingerprint conflicts with measured PEM certificate.');
+  return actual;
 }
 
 // Keytool -exportcert emits DER. Require one exact canonical X.509 object,
@@ -189,7 +208,7 @@ function probeQaSigning({signingDir,keystore,signingEnv,tools,sdk,certSha256}){
     '--ks-key-alias','tanikqa','--ks-pass','env:TANIK_QA_KEY_PASSWORD','--key-pass','env:TANIK_QA_KEY_PASSWORD',
     '--v1-signing-enabled','false','--v2-signing-enabled','true','--v3-signing-enabled','true',
     '--v4-signing-enabled','false','--out',signed,unsigned],{env:signingEnv,capture:true});
-  const report=run(signingDir,join(tools,'apksigner'),['verify','--verbose','--print-certs',signed],{capture:true});
+  const report=run(signingDir,join(tools,'apksigner'),['verify','--verbose','--print-certs','--print-certs-pem',signed],{capture:true});
   try{verifyCertificate(report,certSha256);}
   catch(error){throw Error('SDK signing probe rejected the fresh certificate: '+error.message);}
   if(!/^Verified using v[23] scheme .*: true\s*$/m.test(report))
@@ -275,7 +294,7 @@ export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,r
     const metadata=json(regular(root,'android/app/build/outputs/apk/debug/output-metadata.json'));
     const version=verifyOutputMetadata(metadata,readdirSync(outDir).filter(x=>x.endsWith('.apk')),config.version);
     const apk=regular(root,'android/app/build/outputs/apk/debug/'+APK_NAME);
-    const signatures=run(android,join(tools,'apksigner'),['verify','--verbose','--print-certs',apk],{capture:true});
+    const signatures=run(android,join(tools,'apksigner'),['verify','--verbose','--print-certs','--print-certs-pem',apk],{capture:true});
     console.log('Compiled APK signing certificate PASS; SHA-256: '+verifyCertificate(signatures,certSha256));
     const badging=run(android,join(tools,'aapt'),['dump','badging',apk],{capture:true});
     verifyBadging(badging,version);

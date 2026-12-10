@@ -112,7 +112,7 @@ export function inspectSigningApk({apk,expectedCertificate,info,notifications,ex
   if(realpathSync(process.env.ANDROID_SDK_ROOT)!==sdk)throw Error('SDK path mismatch.');
   const tools=join(sdk,'build-tools/37.0.0'),analyzer=join(sdk,'cmdline-tools/latest/bin/apkanalyzer'),cwd=dirname(apk);
   const tool=(name,args)=>run(join(tools,name),args,cwd);
-  const signatures=tool('apksigner',['verify','--verbose','--print-certs',apk]);
+  const signatures=tool('apksigner',['verify','--verbose','--print-certs','--print-certs-pem',apk]);
   verifyCertificate(signatures,expectedCertificate);
   if(!/^Verified using v[23] scheme .*: true\s*$/m.test(signatures))throw Error('Modern signature required.');
   verifyBadging(tool('aapt',['dump','badging',apk]),a);

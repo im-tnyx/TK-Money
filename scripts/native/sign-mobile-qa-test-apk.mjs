@@ -148,7 +148,7 @@ export function signVerifiedTestApk({context,runtime,currentMain,settings,receip
     const inputNow=hashApk(apk);
     if(inputNow.sha256!==before.sha256||inputNow.bytes!==before.bytes||
       after.sha256===before.sha256||JSON.stringify(readdirSync(out))!==JSON.stringify(['Tanik-debug.apk']))throw Error('Unexpected signing output.');
-    const signatures=run(apksigner,['verify','--verbose','--print-certs',finalApk],out,publicEnv);
+    const signatures=run(apksigner,['verify','--verbose','--print-certs','--print-certs-pem',finalApk],out,publicEnv);
     verifyCertificate(signatures,expected);
     if(!/^Verified using v[23] scheme .*: true\s*$/m.test(signatures))throw Error('Modern signature required.');
     run(zipalign,['-c','-P','16','4',finalApk],out,publicEnv);

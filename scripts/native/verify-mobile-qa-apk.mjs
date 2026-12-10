@@ -220,7 +220,7 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
   const sdk=realpathSync(process.env.ANDROID_HOME),tools=join(sdk,'build-tools/37.0.0'),analyzer=join(sdk,'cmdline-tools/latest/bin/apkanalyzer');
   if(realpathSync(process.env.ANDROID_SDK_ROOT)!==sdk)throw Error('SDK path mismatch.');
   const sdkTool=(name,args,binary=false)=>run(root,join(tools,name),args,binary);
-  const signatures=sdkTool('apksigner',['verify','--verbose','--print-certs',apk]);
+  const signatures=sdkTool('apksigner',['verify','--verbose','--print-certs','--print-certs-pem',apk]);
   verifyCertificate(signatures,build.certificateSha256);
   if(!/^Verified using v[23] scheme .*: true\s*$/m.test(signatures))throw Error('Modern APK signature scheme missing.');
   verifyBadging(sdkTool('aapt',['dump','badging',apk]),version);
