@@ -87,6 +87,23 @@ function accept(response) {
   ws.accept();
   return { ws, messages };
 }
+// Exercise the real loopback HTTP upgrade and native Node WebSocket for the
+// failing terminal-close case, independently of dispatchFetch's response
+// WebSocket bridge. Keep all original terminal assertions.
+async function acceptWire(mf, header) {
+  const url = new URL(await mf.ready);
+  assert.equal(url.protocol, 'http:');
+  assert.equal(url.hostname, '127.0.0.1');
+  assert.ok(url.port);
+  url.protocol = 'ws:';
+  url.pathname = '/connect';
+  const ws = new WebSocket(url, { headers: { authorization: header } });
+  const messages = [];
+  ws.addEventListener('message', e => messages.push(JSON.parse(e.data)));
+  await waitEvent(ws, 'open');
+  assert.equal(ws.readyState, WebSocket.OPEN);
+  return { ws, messages };
+}
 async function setup(t, { enabled = true, persist } = {}) {
   // Match the candidate compatibility date and SQLite migration. This
   // exercises the real Worker entrypoint + hibernatable socket methods.
@@ -117,7 +134,7 @@ test('workerd: authenticated upgrade, exact signed hints, no offline replay or d
   assert.equal(await webhook(mf, event()), 204);
   assert.equal((await connect(mf, 'Bearer invalid')).status, 403);
   const admission = await ticket();
-  const { ws, messages } = accept(await connect(mf, admission.header));
+  const { ws, messages } = await acceptWire(mf, admission.header);
   assert.equal((await connect(mf, admission.header)).status, 409);
   assert.equal(await webhook(mf, event(), { 'x-hub-signature-256': 'sha256=' + '0'.repeat(64) }), 403);
   assert.equal(await webhook(mf, event({ number: 9 })), 204);
@@ -135,7 +152,16 @@ test('workerd: authenticated upgrade, exact signed hints, no offline replay or d
   end.pull_request.merged = true;
   end.pull_request.head.repo = null;
   assert.equal(await webhook(mf, end), 204);
-  await Promise.all([terminal, closed]);
+  // Separate the two observations so a close timeout cannot hide whether
+  // the authenticated terminal hint itself arrived.
+  const terminalEvent = await terminal;
+  assert.deepEqual(JSON.parse(terminalEvent.data), {
+    v: 1, kind: 'revoke', generation: admission.claims.generation, pr: 31, reason: 'closed',
+  });
+  const closeEvent = await closed;
+  assert.equal(closeEvent.code, 1008);
+  assert.equal(ws.readyState, WebSocket.CLOSED);
+  assert.equal(closeEvent.wasClean, true);
   assert.deepEqual(messages, [
     { v: 1, kind: 'refresh', generation: admission.claims.generation, pr: 31, head: b },
     { v: 1, kind: 'refresh', generation: admission.claims.generation, pr: 31, head: c },
