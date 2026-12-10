@@ -42,6 +42,10 @@ Exact source `2e78a3b6b6f50d1455453c128654658d69264788`, [universal build](https
 
 Owner reports new diagnostic installation, matching source prefix `2e78a3b`, fifth-button `Interruption arm: ready / uncommitted`, sixth-button `Interruption recovery: pass`. Screenshots reportedly retained on another mobile, not supplied. Accept owner-reported physical readiness and aggregate recovery PASS only. Actual force-stop/fresh UI/disabled-control and PID evidence, physical model/OS/API/ABI, local checksum, full source and UTC test time remain pending. No independent physical OS termination or per-field verification. Do not rerun the fresh arm or reset the sandbox. [Detailed receipt](../../.ai/tasks/2026-12-11-account-native-process-interruption.md#c8d3c-physical-android-owner-checkpoint-2026-12-11-ist). Retained V3/V10 checklist rows unchanged; iOS and remaining native fault gates open.
 
+## Disposable post-commit interruption checkpoint (2026-12-11 IST)
+
+Exact source `d07d4eacf6f50acabaa1614a5c95cd8d6767d3a4`, [universal build](https://github.com/im-tnyx/TK-Money/actions/runs/48635102456). Owner physical report at matching source prefix: ready/committed-unacknowledged, recovery PASS, balance 12500, schema 2, synthetic-op-v1, one operation, two receipts including one operation receipt, integrity ok, both closed. Physical process/metadata/checksum evidence pending; do not repeat fresh arm. Codex emulator verified APK and installed successfully; stopped before arm because single viewport showed eight buttons and no switch. XML confirms scrollable container; exact source defines remaining two buttons and switch below. Full-scroll inventory required before consuming arm, same APK, no reinstall/reset or acceptance waiver. Emulator runtime NOT RUN. [Detailed receipt](../../.ai/tasks/2026-12-11-account-postcommit-interruption.md#c8d3c-postcommit-physical-and-emulator-preflight-checkpoint-2026-12-11-ist). Retained product checklists unchanged.
+
 ## Android physical checklist
 
 - Exact served SHA: **PENDING**
