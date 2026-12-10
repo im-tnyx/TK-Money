@@ -106,7 +106,7 @@ async function acceptWire(mf, header) {
 }
 async function setup(t, { enabled = true, persist } = {}) {
   // Match the candidate compatibility date and SQLite migration. This
-  // exercises the real Worker entrypoint + hibernatable socket methods.
+  // exercises the real Worker entrypoint + standard WebSocket methods.
   let outboundAttempts = 0;
   const mf = createRuntime({
     modules: workerModules, modulesRoot: relayDir,
@@ -178,7 +178,7 @@ test('workerd: concurrent admission cannot replace a connected generation', { ti
   assert.deepEqual(responses.map(r => r.status).sort(), [101, 409]);
   const { ws } = accept(responses.find(r => r.status === 101));
   assert.equal((await connect(mf, (await ticket()).header)).status, 409);
-  // Actual server-side WebSocket message handler rejects client commands.
+  // Actual standard WebSocket message handler rejects client commands.
   const closed = waitEvent(ws, 'close');
   ws.send('fixture command denied');
   await closed;
@@ -253,8 +253,13 @@ test('workerd: minimal server-initiated close comparison', { timeout: 75_000 }, 
   const url = new URL(await mf.ready);
   assert.equal(url.protocol, 'http:');
   assert.equal(url.hostname, '127.0.0.1');
-  const modes = ['regular', 'hibernate-close', 'hibernate-send',
-    'hibernate-lock', 'hibernate-locked-callback', 'hibernate-after-lock'];
+  // The selected standard transport remains gated by the real probe.
+  // Preserve the entire failing hibernation matrix as explicit diagnostics;
+  // it is not a passing acceptance check for the now-unused API.
+  const modes = process.env.RELAY_CLOSE_PROBE_MATRIX === '1'
+    ? ['regular', 'hibernate-close', 'hibernate-send',
+      'hibernate-lock', 'hibernate-locked-callback', 'hibernate-after-lock']
+    : ['regular'];
   for (const mode of modes) {
     await t.test(mode, { timeout: 12_000 }, async () => {
       const socketURL = new URL('/connect/' + mode, url);

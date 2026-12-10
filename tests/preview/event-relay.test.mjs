@@ -52,10 +52,11 @@ function fixture(existing = new Map(), sockets = []) {
     storage: { get: async k => structuredClone(existing.get(k)),
       put: async (k, v) => { existing.set(k, structuredClone(v)); }, sync: async () => {} },
     getWebSockets: () => sockets.filter(ws => ws.readyState === 1),
+    socketGeneration: ws => ws.generation,
     blockConcurrencyWhile(fn) { const p = queue.then(fn); queue = p.catch(() => {}); return p; },
   };
   const makeUpgrade = (_, generation) => {
-    const ws = { readyState: 1, sent: [], deserializeAttachment: () => ({ generation }),
+    const ws = { readyState: 1, sent: [], generation,
       send(s) { if (this.readyState !== 1) throw Error('closed'); this.sent.push(JSON.parse(s)); },
       close() { this.readyState = 3; } };
     sockets.push(ws);
@@ -215,4 +216,24 @@ test('terminal revocation flushes durable state before send and reports close fa
   assert.equal((await f.fetch(webhook(event({ head: c })))).status, 204);
   assert.equal(sends, 1);
   assert.equal((await f.fetch(connect(t))).status, 409);
+});
+
+test('lost volatile socket registry cannot restore a consumed generation or replay offline hints', async () => {
+  const f = fixture();
+  const t = await ticket();
+  assert.equal((await f.fetch(connect(t))).status, 101);
+  assert.equal((await f.fetch(webhook())).status, 204);
+  // Model a complete DO process/socket loss, not hibernation or a
+  // resumable attachment: SQLite survives, but the socket registry is empty.
+  const restarted = fixture(f.existing, []);
+  assert.equal((await restarted.fetch(webhook(event({ head: c })))).status, 204);
+  assert.equal(restarted.existing.get('admission-v1').active, null);
+  assert.equal((await restarted.fetch(connect(t))).status, 409);
+  assert.equal((await restarted.fetch(connect(await ticket({ generation: second, iat: now - 500 })))).status, 101);
+  assert.deepEqual(restarted.sockets[0].sent, []);
+  await socketEnded(restarted.ctx, f.sockets[0]);
+  assert.equal((await restarted.fetch(webhook(event({ head: c })))).status, 204);
+  assert.deepEqual(restarted.sockets[0].sent, [
+    { v: 1, kind: 'refresh', generation: second, pr: 31, head: c },
+  ]);
 });

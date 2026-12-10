@@ -7,10 +7,10 @@ const enabled = env => env.RELAY_ENABLED === 'true' &&
   typeof env.ADMISSION_PUBLIC_KEY === 'string' && /^[A-Za-z0-9_-]{43}$/.test(env.ADMISSION_PUBLIC_KEY);
 const openSockets = ctx => ctx.getWebSockets().filter(ws => ws.readyState === 1);
 const close = ws => { try { ws.close(1008, 'session ended'); } catch { /* no remote action */ } };
-const generationOf = ws => { try { return ws.deserializeAttachment()?.generation; } catch { return undefined; } };
+const generationOf = (ctx, ws) => { try { return ctx.socketGeneration(ws); } catch { return undefined; } };
 const socketFor = (ctx, active) => {
   const sockets = openSockets(ctx);
-  return active && sockets.length === 1 && generationOf(sockets[0]) === active.generation ? sockets[0] : null;
+  return active && sockets.length === 1 && generationOf(ctx, sockets[0]) === active.generation ? sockets[0] : null;
 };
 const empty = () => ({ highWater: 0, generation: null, active: null });
 
@@ -39,14 +39,6 @@ async function serialized(ctx, fn) {
   });
 }
 
-function upgrade(ctx, generation) {
-  const pair = new WebSocketPair();
-  const [client, server] = Object.values(pair);
-  ctx.acceptWebSocket(server);
-  server.serializeAttachment({ generation });
-  return new Response(null, { status: 101, webSocket: client });
-}
-
 export function route(request) {
   const u = new URL(request.url);
   if (u.search || u.hash) return null;
@@ -61,10 +53,11 @@ export async function entryFetch(request, env) {
   catch { return reply(503); }
 }
 
-// Test injection is limited to time and the platform WebSocket upgrade
-// adapter, not authentication or state decisions. Production uses defaults.
-export async function relayFetch(ctx, env, request, { now = Date.now, makeUpgrade = upgrade } = {}) {
+// Transport is explicit: the DO supplies its registered sockets, their
+// generation lookup and an upgrade adapter. No implicit hibernation fallback.
+export async function relayFetch(ctx, env, request, { now = Date.now, makeUpgrade } = {}) {
   if (!enabled(env)) return reply(404);
+  if (typeof makeUpgrade !== 'function' || typeof ctx.socketGeneration !== 'function') return reply(503);
   const kind = route(request);
   if (kind === 'connect') {
     if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket' ||
@@ -139,7 +132,7 @@ export async function socketEnded(ctx, ws) {
   return serialized(ctx, async () => {
     const r = await readRecord(ctx);
     // A late close/error from an old socket must not revoke a newer session.
-    if (r.active && (generationOf(ws) === r.generation || !socketFor(ctx, r.active))) {
+    if (r.active && (generationOf(ctx, ws) === r.generation || !socketFor(ctx, r.active))) {
       await write(ctx, { ...r, active: null });
     }
     close(ws);
