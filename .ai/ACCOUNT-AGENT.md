@@ -2,19 +2,19 @@
 
 This is the compact live resume index for TK-Money Account work on Draft PR #31, not a separate product specification or permission to activate or merge. Root [AGENTS.md](../AGENTS.md) remains authoritative. Detailed evidence stays in the linked task briefs. Do not rely on chat context, an old agent's memory, or an unchecked checkbox.
 
-## Resume checkpoint (2026-12-10 IST)
+## Resume checkpoint (2026-12-11 IST)
 
 | Field | Value |
 | --- | --- |
 | Repository / branch | im-tnyx/TK-Money / `feat/finance-domain-foundation` |
 | PR / tracking | [Draft #31](https://github.com/im-tnyx/TK-Money/pull/31) / [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9) (open) |
-| Coordinator / implementation owner | Repository owner / ChatGPT for this tracker and the authorized C8d.3b slice; record transfers before another writer takes over |
-| Last tested implementation SHA | `3deea22b7dbc7fc93ec37b2aa54239b149c0f78c` (Android diagnostic and Mobile CI; later docs not included) |
+| Coordinator / implementation owner | Repository owner / ChatGPT for evidence integration; Codex completed authorized APK-only emulator test and handed back evidence; physical operator: owner |
+| Last tested implementation SHA | `81872aa17fb614dbe3a40c6805a014501afa411b` (1945/1945 CI, verified dual-ABI APK, x86_64 emulator PASS; later docs not included; physical ARM64 same-binary test pending) |
 | Last observed main | `6c855788e280bc59ebf131509cd1788fc3393d8c` |
 | Current active slice | C8d.3b Dual-ABI diagnostic APK, [active brief](tasks/2026-12-10-account-diagnostic-dual-abi.md) |
 | Current product state | V3 Cash/Bank synthetic selection; V10 unselected; production storage blocked |
-| Last completed evidence | Android fresh Account safety and new-process restart inspection PASS, owner device photos; metadata pending |
-| Next safe action | Verify fresh exact-head CI after Dual-ABI candidate publication; if green, repository owner triggers the existing storage-diagnostic-apk label, then verify artifact and run on x86_64 emulator + physical ARM64. |
+| Last completed evidence | C8d.3b hosted universal APK + Codex x86_64 fresh safety/restart PASS; PID transition 20589 to 24619; prior physical evidence at 3deea22 only |
+| Next safe action | Owner verifies same universal APK from run 48615252064 on physical ARM64, fresh fixture once then full restart inspection once on PASS. Record model/OS/hash/source/results. Do not rerun emulator fixture. Then scope C8d.3c for separate approval. |
 | Project #3 | PENDING_SYNC: intended Blocked for native activation, direct item access unavailable; no metadata mutation. Observed 2026-12-10T18:11:35.043Z |
 | Approval | Owner explicitly approved continuation with durable tracking and Dual-ABI work. No native activation, main merge, ruleset bypass, or production dispatch authorized. |
 
@@ -35,7 +35,7 @@ Status terms: DONE (only the named scope), IN PROGRESS, READY (authorized implem
 | C8a-C8c4 | Domain, isolated migrations, recovery and four integrated screen hosts | DONE for implementation + host/automated evidence; device not implied | [Native integration brief](tasks/2026-12-10-account-native-integration.md) |
 | C8d.2b2 | Canonical native ownership, V3 retirement contract, inactive V10 | DONE implementation; process and device gates remain | Keep existing provider selection |
 | C8d.3a | Corrected isolated Android fixture | DONE for named fixture: 1943 CI tests, build and two owner-device PASS results at `3deea22`; old failure cause unknown | [Reservation brief](tasks/2026-12-10-account-diagnostic-reservation.md) |
-| C8d.3b | Dual-ABI offline diagnostic APK | IN PROGRESS; implementation candidate and source assertions, fresh CI/build/emulator/physical verification pending | [Active brief](tasks/2026-12-10-account-diagnostic-dual-abi.md); owner label only; no admission/signing/production change |
+| C8d.3b | Dual-ABI offline diagnostic APK | IN PROGRESS; implementation, 1945 CI tests, universal build and x86_64 emulator safety/restart PASS; physical same-binary ARM64 pending | [Active brief](tasks/2026-12-10-account-diagnostic-dual-abi.md#c8d3b-hosted-build-and-emulator-checkpoint-2026-12-11-ist); owner physical test; preserve existing sandboxes |
 | C8d.3c | Actual native fault/process interruption harness | PENDING; separate approved disposable-only plan, explicit force-stop during transaction and recovered exact state; document limitations for real close/response faults | After C8d.3b; no retained-file fault |
 | C8d.3d | iPhone disposable native diagnostic | PENDING; exact reviewed source, signed physical device build and observed results | Mac/signing availability and owner operator |
 | C8d.3e | Retained V3 baseline | PENDING; exact served SHA and Android/iPhone 11 cases each, model/OS/Expo Go/time, no reset | [Device checklist](../docs/architecture/ACCOUNT-NATIVE-DEVICE-CHECKLISTS.md), owner/operator |
@@ -47,6 +47,8 @@ Status terms: DONE (only the named scope), IN PROGRESS, READY (authorized implem
 | Delivery | Dependency-based PR split and squash merges | PENDING proposal; audit ownership/order and shared migrations before deciding branch count | Separate owner authorization; no branch split/merge now |
 
 ## Key evidence / blockers
+
+- C8d.3b exact-source [CI](https://github.com/im-tnyx/TK-Money/actions/runs/48613737597) and [universal build](https://github.com/im-tnyx/TK-Money/actions/runs/48615252064) PASS; [emulator receipt](tasks/2026-12-10-account-diagnostic-dual-abi.md#c8d3b-hosted-build-and-emulator-checkpoint-2026-12-11-ist) records Codex handoff, checksum match, x86_64 native library load, fixture and restart results. Same-binary physical ARM64 pending. Release R8 SQLAction warning and ACCESS_LOCAL_NETWORK permission necessity are unresolved review findings; debug PASS is not production clearance.
 
 - [Exact C8d.3a CI](https://github.com/im-tnyx/TK-Money/actions/runs/48604298303) 1943/1943 PASS, [APK build](https://github.com/im-tnyx/TK-Money/actions/runs/48608181533) PASS; [reservation brief](tasks/2026-12-10-account-diagnostic-reservation.md) holds artifact, hash, app ID, test observations and limits. APK SHA and source SHA are different values. Old and new diagnostic apps and retained Expo Go sandbox must stay untouched.
 - App 5032971 integrity check failed at tested source; attribution passed. Active rulesets 28285552 and 28328823. Protected workflows and root AGENTS require independent exact-head review/disposition; never bypass or claim success from Mobile CI. Existing project and advisory/identity blockers stay open. Project status cannot be verified through available connector.
