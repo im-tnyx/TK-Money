@@ -50,14 +50,14 @@ test('signing input requires matching run, APK, signer, bundle and native measur
   const receipt={sourceSha:c.sourceSha,runId:c.runId,attempt:c.attempt,archiveSha256:'b'.repeat(64),
     inputApkSha256:'c'.repeat(64),inputApkBytes:1000,inputCertificateSha256:'d'.repeat(64),bundleSha256:'e'.repeat(64)};
   const preflight={apkSha256:receipt.inputApkSha256,apkBytes:1000,certificateSha256:receipt.inputCertificateSha256,
-    bundleSha256:receipt.bundleSha256,nativeLibraryCount:2,minNativeLoadAlignment:16384};
+    bundleSha256:receipt.bundleSha256,nativeLibraryCount:4,minNativeLoadAlignment:16384};
   const measured={sha256:receipt.inputApkSha256,bytes:1000};
   assert.equal(requirePreverifiedInput(c,receipt,preflight,measured),true);
   for(const bad of [{sourceSha:'f'.repeat(40)},{runId:'13'},{attempt:'2'},{archiveSha256:'false'}]){
     assert.throws(()=>requirePreverifiedInput(c,{...receipt,...bad},preflight,measured));
   }
   for(const bad of [{apkSha256:'f'.repeat(64)},{apkBytes:1001},{certificateSha256:'f'.repeat(64)},
-    {bundleSha256:'f'.repeat(64)},{nativeLibraryCount:1},{minNativeLoadAlignment:4096}]){
+    {bundleSha256:'f'.repeat(64)},{nativeLibraryCount:1},{nativeLibraryCount:3},{minNativeLoadAlignment:4096}]){
     assert.throws(()=>requirePreverifiedInput(c,receipt,{...preflight,...bad},measured));
   }
   assert.throws(()=>requirePreverifiedInput(c,receipt,preflight,{...measured,bytes:1001}));

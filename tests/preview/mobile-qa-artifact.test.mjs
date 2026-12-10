@@ -9,9 +9,9 @@ import { artifactName, signingInputArtifactName, persistentTestArtifactName, pub
 const PKG="com.tanik",FIXED={"node":"v24.22.3","npm":"11.19.1","androidPlatform":"android-37.0","buildTools":"37.0.0","ndk":"27.1.12297006","cmake":"3.22.1","gradle":"9.4.1","gradleDistributionSha256":"2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb","gradleWrapperJarSha256":"55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c"},CHECKS=["signature","zipIntegrity","zipAlignment16KiB","embeddedBundle","elfArchitecture","elfLoadAlignment16KiB","finalManifest","backupResources","sourceProvenance"];
 function fixture(){
   const context={repository:'im-tnyx/TK-Money',source:'pr',platform:'android',mode:'build',sourceSha:'a'.repeat(40),baseSha:'b'.repeat(40),orchestrationSha:'b'.repeat(40),prNumber:'31',runId:'123',runNumber:'9',attempt:'1',manifestDigest:'c'.repeat(64),lockDigest:'d'.repeat(64)};
-  const apk={name:'app-debug.apk',package:PKG,label:'Tanik',variant:'debug',abi:'arm64-v8a',signingMode:'ephemeral-debug',versionName:'0.1.0',versionCode:1,sha256:'e'.repeat(64),bytes:1234,certificateSha256:'f'.repeat(64),bundleSha256:'1'.repeat(64),bundleBytes:200};
+  const apk={name:'app-debug.apk',package:PKG,label:'Tanik',variant:'debug',abi:'arm64-v8a,x86_64',signingMode:'ephemeral-debug',versionName:'0.1.0',versionCode:1,sha256:'e'.repeat(64),bytes:1234,certificateSha256:'f'.repeat(64),bundleSha256:'1'.repeat(64),bundleBytes:200};
   const report={schemaVersion:2,repository:context.repository,platform:context.platform,buildMode:context.mode,source:{kind:context.source,prNumber:context.prNumber,sha:context.sourceSha,baseSha:context.baseSha,orchestrationSha:context.orchestrationSha,manifestSha256:context.manifestDigest,lockSha256:context.lockDigest},run:{id:context.runId,number:context.runNumber,attempt:context.attempt},toolchain:{...FIXED,java:'openjdk 17.0.17 2025-10-21'},apk,
-    prepared:{templateSha256:'2'.repeat(64),manifestSha256:'3'.repeat(64),hostSha256:'4'.repeat(64),appGradleSha256:'6'.repeat(64),signedGradleSha256:'7'.repeat(64)},nativeLibraries:['libreactnative.so','libhermes.so'].map((name,i)=>({name:'lib/arm64-v8a/'+name,sha256:'5'.repeat(64),bytes:100,loadSegments:i+2,minLoadAlignment:i===0?16384:32768})),
+    prepared:{templateSha256:'2'.repeat(64),manifestSha256:'3'.repeat(64),hostSha256:'4'.repeat(64),appGradleSha256:'6'.repeat(64),signedGradleSha256:'7'.repeat(64)},nativeLibraries:['arm64-v8a','x86_64'].flatMap(abi=>['libreactnative.so','libhermesvm.so'].map(name=>'lib/'+abi+'/'+name)).map((name,i)=>({name,sha256:'5'.repeat(64),bytes:100,loadSegments:i+2,minLoadAlignment:i===0?16384:32768})),
     manifest:{allowBackup:false,otaEnabled:false,schemes:['tanik'],legacyBackupResource:'res/Qb.xml',extractionResource:'res/Qc.xml'},checks:Object.fromEntries(CHECKS.map(k=>[k,true])),dataMode:'synthetic-only',fullIntegrityAccepted:true,deviceAccepted:false};
   const compile={sourceSha:context.sourceSha,applicationId:PKG,label:'Tanik',mode:'embedded-development-synthetic-only',abi:apk.abi,variant:apk.variant,signingMode:apk.signingMode,apkName:apk.name,apkBuilt:true,fullIntegrityAccepted:false,deviceAccepted:false,versionCode:apk.versionCode,versionName:apk.versionName,certificateSha256:apk.certificateSha256,apkSha256:apk.sha256,apkBytes:apk.bytes,bundleSha256:apk.bundleSha256,signedGradleSha256:'7'.repeat(64)};
   return {context,report,compile,measured:{sha256:apk.sha256,bytes:apk.bytes}};
@@ -35,11 +35,11 @@ test('intermediate and persistent test artifact names are distinct, bound and ma
   assert.throws(()=>publicBuildInfo(report,compile,c,x.measured,'persistent-test'));
 });
 
-test("public build-info preserves validated identity and checks without copying unreviewed metadata",function(){const x=fixture();x.report.secret='do-not-copy';x.report.apk.rawLog='do-not-copy';x.report.source.token='do-not-copy';x.report.nativeLibraries[0].unreviewed='do-not-copy';const b=publicBuildInfo(x.report,x.compile,x.context,x.measured);assert.equal(b.schemaVersion,2);assert.equal(b.platform,'android');assert.equal(b.buildMode,'build');assert.equal(b.apk.name,'Tanik-debug.apk');assert.equal(b.apk.package,'com.tanik');assert.equal(b.apk.label,'Tanik');assert.equal(b.artifact.retentionDays,7);assert.equal(b.source.sha,x.context.sourceSha);assert.equal(b.deviceAccepted,false);assert.equal(b.fullIntegrityAccepted,true);assert.ok(!JSON.stringify(b).includes('do-not-copy'));});
+test("public build-info preserves validated identity and checks without copying unreviewed metadata",function(){const x=fixture();x.report.secret='do-not-copy';x.report.apk.rawLog='do-not-copy';x.report.source.token='do-not-copy';x.report.nativeLibraries[0].unreviewed='do-not-copy';const b=publicBuildInfo(x.report,x.compile,x.context,x.measured);assert.equal(b.schemaVersion,2);assert.equal(b.platform,'android');assert.equal(b.buildMode,'build');assert.equal(b.apk.name,'Tanik-debug.apk');assert.equal(b.apk.package,'com.tanik');assert.equal(b.apk.label,'Tanik');assert.equal(b.apk.abi,'arm64-v8a,x86_64');assert.equal(b.artifact.retentionDays,7);assert.equal(b.source.sha,x.context.sourceSha);assert.equal(b.deviceAccepted,false);assert.equal(b.fullIntegrityAccepted,true);assert.ok(!JSON.stringify(b).includes('do-not-copy'));});
 
 test("reject missing final checks, wrong run/source, backup or OTA drift",function(){for(const edit of [r=>r.schemaVersion=1,r=>delete r.buildMode,r=>r.buildMode='release',r=>r.platform='ios',r=>delete r.checks.signature,r=>r.checks.zipIntegrity=false,r=>r.checks.extra=true,r=>r.fullIntegrityAccepted=false,r=>r.deviceAccepted=true,r=>r.source.sha='0'.repeat(40),r=>r.run.id='other',r=>r.manifest.allowBackup=true,r=>r.manifest.otaEnabled=true,r=>r.manifest.schemes=['tanik-qa'],r=>r.manifest.schemes=['tanik','com.tanik.tio'],r=>r.manifest.extractionResource=r.manifest.legacyBackupResource]){const x=fixture();edit(x.report);assert.throws(()=>publicBuildInfo(x.report,x.compile,x.context,x.measured));}});
 
-test("reject altered APK bytes, wrong cert, version, toolchain or native library evidence",function(){for(const edit of [x=>x.measured.sha256='0'.repeat(64),x=>x.measured.bytes=1,x=>x.compile.certificateSha256='0'.repeat(64),x=>x.report.apk.package='com.tanik.tio',x=>x.report.apk.package='com.tanik.tio.qa',x=>x.report.apk.label='Tanik QA',x=>x.compile.applicationId='com.tanik.tio.qa',x=>x.report.apk.versionCode=0,x=>x.report.toolchain.node='v22.0.0',x=>x.report.nativeLibraries.pop(),x=>x.report.nativeLibraries[0].name='lib/x86_64/libreactnative.so']){const x=fixture();edit(x);assert.throws(()=>publicBuildInfo(x.report,x.compile,x.context,x.measured));}});
+test("reject altered APK bytes, wrong cert, version, toolchain or native library evidence",function(){for(const edit of [x=>x.measured.sha256='0'.repeat(64),x=>x.measured.bytes=1,x=>x.compile.certificateSha256='0'.repeat(64),x=>x.report.apk.package='com.tanik.tio',x=>x.report.apk.package='com.tanik.tio.qa',x=>x.report.apk.label='Tanik QA',x=>x.compile.applicationId='com.tanik.tio.qa',x=>x.report.apk.versionCode=0,x=>x.report.apk.abi='arm64-v8a',x=>x.compile.abi='x86_64',x=>x.report.toolchain.node='v22.0.0',x=>x.report.nativeLibraries.pop(),x=>x.report.nativeLibraries[0].name='lib/x86_64/libreactnative.so']){const x=fixture();edit(x);assert.throws(()=>publicBuildInfo(x.report,x.compile,x.context,x.measured));}});
 
 test("checksums have exact filenames and two validated lowercase digests",function(){const a='a'.repeat(64),b='b'.repeat(64);assert.equal(checksumText(a,b),a+'  Tanik-debug.apk\n'+b+'  build-info.json\n');assert.throws(()=>checksumText('invalid',b));assert.throws(()=>checksumText(a,b.toUpperCase()));});
 
@@ -119,8 +119,40 @@ test('integrated verifier and staging contract retains all required gates',()=>{
   assert.match(verifier,/measurePreparedNativeFiles\(nativeFiles,\{signedGradle:true\}\)/);
   assert.match(compiler,/digest\(restoreQaSigning\(signedScript\)\)/);
   assert.doesNotMatch(verifier,/appGradleSha256:prep\.appGradleSha256/);
-  assert.match(verifier,/verifyElfLoadAlignment\(bytes\)/);
+  assert.match(verifier,/verifyElfLoadAlignment\(bytes,abi\)/);
   assert.match(stage,/FINAL_CHECKS as CHECKS/);
   assert.match(verifier,/Object\.fromEntries\(FINAL_CHECKS\.map/);
   for(const tool of ['apksigner','aapt2','zipalign','apkanalyzer','keytool','python3','unzip'])assert.ok(shell.includes(tool));
+});
+
+test('candidate artifact is separately labelled and cannot be a persistent signing input', () => {
+  const x=fixture(),c={...x.context,source:'candidate',orchestrationSha:x.context.sourceSha};
+  const report={...x.report,source:{...x.report.source,kind:'candidate',orchestrationSha:c.sourceSha}};
+  const info=publicBuildInfo(report,x.compile,c,x.measured,'candidate-validation');
+  assert.equal(info.artifact.name,'Tanik-Android-Candidate-'+c.sourceSha+'-run-123-attempt-1');
+  assert.equal(info.artifact.role,'candidate-validation');
+  assert.equal(info.source.kind,'candidate');
+  assert.equal(info.deviceAccepted,false);
+  for(const role of ['ephemeral','signing-input','persistent-test'])assert.throws(()=>publicBuildInfo(report,x.compile,c,x.measured,role));
+  assert.throws(()=>publicBuildInfo(x.report,x.compile,x.context,x.measured,'candidate-validation'));
+  assert.throws(()=>signingInputArtifactName(c));
+  assert.throws(()=>persistentTestArtifactName(c));
+});
+
+test('staging requires the same exact Hermes VM runtime as final verification',()=>{
+  const x=fixture();
+  assert.equal(publicBuildInfo(x.report,x.compile,x.context,x.measured).nativeLibraryCount,4);
+  for(const replacement of ['lib/arm64-v8a/libhermes.so','lib/arm64-v8a/libhermestooling.so','lib/x86_64/libhermesvm.so']){
+    const y=fixture();
+    y.report.nativeLibraries[1].name=replacement;
+    assert.throws(()=>publicBuildInfo(y.report,y.compile,y.context,y.measured),/Missing final native library evidence/);
+  }
+  for(const missing of ['lib/x86_64/libreactnative.so','lib/x86_64/libhermesvm.so']){
+    const y=fixture();
+    y.report.nativeLibraries=y.report.nativeLibraries.filter(lib=>lib.name!==missing);
+    assert.throws(()=>publicBuildInfo(y.report,y.compile,y.context,y.measured),/Missing final native library evidence/);
+  }
+  const y=fixture();
+  y.report.nativeLibraries.push({...y.report.nativeLibraries[0],name:'lib/x86/libother.so'});
+  assert.throws(()=>publicBuildInfo(y.report,y.compile,y.context,y.measured),/Missing final native library evidence/);
 });
