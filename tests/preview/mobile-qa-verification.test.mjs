@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { decodeApkXml, verifyManifest, verifyBackupRules, resourcePath, verifyElf, verifyElfLoadAlignment, verifyRun, verifyCompileEvidence } from '../../scripts/native/verify-mobile-qa-apk.mjs';
+
+const PKG="com.tanik",SCHEME="tanik",DOMAINS=["root","file","database","sharedpref","external","device_root","device_file","device_database","device_sharedpref"];
+function node(tag,attrs={},children=[]){return {tag,attrs,children};}
+
+function manifestFixture(){
+  return node('manifest',{package:PKG},[
+    node('uses-permission',{'android:name':'android.permission.INTERNET'}),
+    node('uses-permission',{'android:name':'android.permission.READ_EXTERNAL_STORAGE','android:maxSdkVersion':'32'}),
+    node('application',{'android:name':'.MainApplication','android:allowBackup':'false','android:debuggable':'true','android:fullBackupContent':'@xml/tanik_qa_backup_rules','android:dataExtractionRules':'@xml/tanik_qa_data_extraction_rules'},[
+      node('meta-data',{'android:name':'expo.modules.updates.ENABLED','android:value':'false'}),
+      node('meta-data',{'android:name':'expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH','android:value':'NEVER'}),
+      node('activity',{'android:name':'.MainActivity','android:exported':'true'},[
+        node('intent-filter',{},[node('action',{'android:name':'android.intent.action.MAIN'}),node('category',{'android:name':'android.intent.category.LAUNCHER'})]),
+        node('intent-filter',{},[node('data',{'android:scheme':SCHEME})])]),
+      node('provider',{'android:name':'expo.modules.filesystem.FileSystemFileProvider','android:exported':'false','android:authorities':PKG+'.FileSystemFileProvider'})
+    ])
+  ]);
+}
+
+function excludes(){return DOMAINS.map(domain=>node('exclude',{domain,path:'.'}));}
+
+function runFixture(){return {repository:'im-tnyx/TK-Money',source:'pr',platform:'android',mode:'build',sourceSha:'a'.repeat(40),baseSha:'b'.repeat(40),orchestrationSha:'b'.repeat(40),prNumber:'31',runId:'1234',runNumber:'3',attempt:'1',manifestDigest:'c'.repeat(64),lockDigest:'d'.repeat(64)};}
+
+function compileFixture(){
+  const run=runFixture(),actual={apkSha256:'e'.repeat(64),apkBytes:1000,bundleSha256:'f'.repeat(64),bundleBytes:200,signedGradleSha256:'a'.repeat(64)};
+  const common={sourceSha:run.sourceSha,applicationId:PKG,label:'Tanik',mode:'embedded-development-synthetic-only',deviceAccepted:false,bundleSha256:actual.bundleSha256};
+  return {run,actual,prep:{...common,apkBuilt:false,bundleBytes:actual.bundleBytes},build:{...common,abi:'arm64-v8a',variant:'debug',signingMode:'ephemeral-debug',apkName:'app-debug.apk',apkBuilt:true,fullIntegrityAccepted:false,versionCode:1,versionName:'0.1.0',certificateSha256:'b'.repeat(64),apkSha256:actual.apkSha256,apkBytes:actual.apkBytes,signedGradleSha256:actual.signedGradleSha256}};
+}
+const children=(node,name)=>node.children.filter(x=>x.tag===name);
+const one=(node,name)=>children(node,name)[0];
+const tableFixture="Package name=com.tanik id=7f\n  type xml id=12 entryCount=2\n    resource 0x7f120001 xml/tanik_qa_backup_rules\n      () (file) res/xml/tanik_qa_backup_rules.xml\n    resource 0x7f120002 xml/tanik_qa_data_extraction_rules\n      () (file) res/xml/tanik_qa_data_extraction_rules.xml\n";
+
+test("final manifest accepts only QA package, launcher, scheme and reviewed permissions",function(){const x=verifyManifest(manifestFixture());assert.deepEqual(x.schemes,['tanik']);assert.equal(x.providerAuthorities[0],PKG+'.FileSystemFileProvider');assert.equal(x.permissions.length,2);});
+
+test("reject final package, shared UID, backup, OTA, provider, permission and export drift",function(){for(const edit of [m=>m.attrs.package='com.tanik.tio',m=>m.attrs.package='com.tanik.tio.qa',m=>m.attrs['android:sharedUserId']='x',m=>one(m,'application').attrs['android:allowBackup']='true',m=>one(m,'application').attrs['android:debuggable']='false',m=>children(m,'uses-permission')[1].attrs['android:maxSdkVersion']='33',m=>m.children.push(node('uses-permission',{'android:name':'android.permission.READ_SMS'})),m=>children(one(m,'application'),'meta-data')[0].attrs['android:value']='true',m=>children(one(m,'application'),'provider')[0].attrs['android:authorities']='com.tanik.tio.provider',m=>children(one(m,'application'),'provider')[0].attrs['android:authorities']='com.tanik.tio.qa.provider',m=>children(one(m,'application'),'provider')[0].attrs['android:authorities']='${applicationId}.FileSystemFileProvider',m=>children(one(m,'application'),'provider')[0].attrs['android:exported']='true',m=>one(m,'application').children.push(node('service',{'android:name':'other.Service','android:exported':'true'})),m=>children(children(one(m,'application'),'activity')[0],'intent-filter')[1].children[0].attrs['android:scheme']='tanik-qa']){const m=manifestFixture();edit(m);assert.throws(()=>verifyManifest(m));}});
+
+test('merged manifest admits only the canonical custom permission and backup resource package', () => {
+  const m=manifestFixture(),permission=PKG+'.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION';
+  m.children.push(node('uses-permission',{'android:name':permission}),node('permission',{'android:name':permission,'android:protectionLevel':'signature'}));
+  assert.ok(verifyManifest(m).permissions.includes(permission));
+  for(const pkg of ['com.tanik.tio','com.tanik.tio.qa']){
+    const invalid=manifestFixture();
+    invalid.children.push(node('uses-permission',{'android:name':pkg+'.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'}));
+    assert.throws(()=>verifyManifest(invalid));
+    assert.throws(()=>resourcePath(tableFixture.replace('Package name=com.tanik ', 'Package name='+pkg+' '),'@0x7f120001','tanik_qa_backup_rules'));
+  }
+});
+
+test("notification permissions and protected receivers are conditional on reviewed source dependency",function(){const m=manifestFixture();m.children.push(node('uses-permission',{'android:name':'android.permission.POST_NOTIFICATIONS'}));one(m,'application').children.push(node('receiver',{'android:name':'com.google.firebase.iid.FirebaseInstanceIdReceiver','android:exported':'true','android:permission':'com.google.android.c2dm.permission.SEND'}));assert.throws(()=>verifyManifest(m));assert.equal(verifyManifest(m,true).exportedComponents.length,2);delete children(one(m,'application'),'receiver')[0].attrs['android:permission'];assert.throws(()=>verifyManifest(m,true));});
+
+test("backup rules require all nine excluded domains and both transfer modes",function(){verifyBackupRules(node('full-backup-content',{},excludes()),'legacy');const m=node('data-extraction-rules',{},[node('cloud-backup',{},excludes()),node('device-transfer',{},excludes())]);verifyBackupRules(m,'extraction');m.children[1].children.pop();assert.throws(()=>verifyBackupRules(m,'extraction'));assert.throws(()=>verifyBackupRules(node('full-backup-content',{},[...excludes(),node('include',{domain:'root',path:'.'})]),'legacy'));});
+
+test("resource table binds manifest references to one default packaged XML with no alternates",function(){for(const ref of ['@xml/tanik_qa_backup_rules','@0x7f120001','@ref/0x7f120001'])assert.equal(resourcePath(tableFixture,ref,'tanik_qa_backup_rules'),'res/xml/tanik_qa_backup_rules.xml');assert.throws(()=>resourcePath(tableFixture,'@0x7f120002','tanik_qa_backup_rules'));assert.throws(()=>resourcePath(tableFixture.replace('      () (file) res/xml/tanik_qa_backup_rules.xml','      () (file) res/xml/tanik_qa_backup_rules.xml\n      (v31) (file) res/xml-v31/other.xml'),'@0x7f120001','tanik_qa_backup_rules'));});
+
+test("ELF validation rejects disguised native architectures",function(){const h=new Uint8Array(64);h.set([127,69,76,70,2,1,1]);h[16]=3;h[18]=183;h[20]=1;verifyElf(h);for(const i of [0,4,5,16,18,20]){const bad=h.slice();bad[i]=0;assert.throws(()=>verifyElf(bad));}assert.throws(()=>verifyElf(h.slice(0,32)));});
+
+test("run provenance rejects moved or malformed source, workflow and run identity",function(){const r=runFixture();verifyRun(r);verifyRun({...r,source:'main',sourceSha:r.baseSha,prNumber:''});for(const edit of [{repository:'other/repo'},{platform:'ios'},{platform:'all'},{mode:'release'},{mode:undefined},{sourceSha:'main'},{baseSha:r.sourceSha},{orchestrationSha:r.sourceSha},{prNumber:'../31'},{attempt:'2'},{runId:'abc'},{lockDigest:'wrong'}])assert.throws(()=>verifyRun({...r,...edit}));});
+
+test("compile evidence binds source, bundle, APK and signed Gradle digest",function(){const x=compileFixture();verifyCompileEvidence(x.build,x.prep,x.run,x.actual);for(const edit of [{apkSha256:'0'.repeat(64)},{bundleSha256:'0'.repeat(64)},{apkBytes:0},{bundleBytes:1},{signedGradleSha256:'0'.repeat(64)}])assert.throws(()=>verifyCompileEvidence(x.build,x.prep,x.run,{...x.actual,...edit}));assert.throws(()=>verifyCompileEvidence({...x.build,deviceAccepted:true},x.prep,x.run,x.actual));});
+
+test('decoded APK XML parser uses namespace identity and rejects malformed or entity XML',t=>{
+  if(spawnSync('python3',['--version']).error&&!process.env.CI){t.skip('Python 3 required for APK XML parser test');return;}
+  const xml='<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.tanik"><application android:allowBackup="false"/></manifest>';
+  assert.equal(decodeApkXml(xml).children[0].attrs['android:allowBackup'],'false');
+  assert.throws(()=>decodeApkXml('<manifest>'));
+  assert.throws(()=>decodeApkXml('<!DOCTYPE x [<!ENTITY y "value">]><x>&y;</x>'));
+});
+
+test('final verification runs after compile before upload and without privileged credentials',()=>{
+  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').split('\n  sign:\n')[0];
+  assert.ok(workflow.indexOf('Compile and inspect ARM64')<workflow.indexOf('Verify final APK and write provenance'));
+  assert.match(workflow,/verify-mobile-qa-apk\.mjs/);
+  assert.match(workflow,/tanik-mobile-qa-verify-home\./);
+  assert.doesNotMatch(workflow,/secrets\.|assembleRelease/);
+});
+
+test('AAPT2 typed XML values and shortened APK resource names are resolved by table identity',()=>{
+  const typed=tableFixture.replace('res/xml/tanik_qa_backup_rules.xml','res/Qb.xml type=XML');
+  assert.equal(resourcePath(typed,'@0x7f120001','tanik_qa_backup_rules'),'res/Qb.xml');
+  assert.throws(()=>resourcePath(typed.replace('type=XML','type=protoXML'),'@0x7f120001','tanik_qa_backup_rules'));
+});
+
+function elfFixture(alignment=16384n){
+  const bytes=new Uint8Array(256);bytes.set([127,69,76,70,2,1,1]);
+  const v=new DataView(bytes.buffer);v.setUint16(16,3,true);v.setUint16(18,183,true);v.setUint32(20,1,true);
+  v.setBigUint64(32,64n,true);v.setUint16(52,64,true);v.setUint16(54,56,true);v.setUint16(56,2,true);
+  for(const [at,off] of [[64,0n],[120,176n]]){
+    v.setUint32(at,1,true);v.setBigUint64(at+8,off,true);v.setBigUint64(at+16,off,true);
+    v.setBigUint64(at+32,32n,true);v.setBigUint64(at+40,64n,true);v.setBigUint64(at+48,alignment,true);
+  }
+  return bytes;
+}
+
+test('ELF64 PT_LOAD segments must have valid 16 KiB or greater alignment',function elfTest(){
+  assert.deepEqual(verifyElfLoadAlignment(elfFixture()),{loadSegments:2,minLoadAlignment:16384});
+  assert.equal(verifyElfLoadAlignment(elfFixture(65536n)).minLoadAlignment,65536);
+  for(const alignment of [0n,4096n,8192n,24576n,1n<<63n])assert.throws(()=>verifyElfLoadAlignment(elfFixture(alignment)));
+  for(const edit of [v=>v.setBigUint64(32,999n,true),v=>v.setUint16(56,65535,true),v=>v.setUint16(54,16,true),v=>v.setBigUint64(120+16,177n,true),v=>v.setBigUint64(120+32,200n,true),v=>{v.setUint32(64,0,true);v.setUint32(120,0,true);}]){const bytes=elfFixture();edit(new DataView(bytes.buffer));assert.throws(()=>verifyElfLoadAlignment(bytes));}
+  assert.throws(()=>verifyElfLoadAlignment(elfFixture().slice(0,100)));
+});

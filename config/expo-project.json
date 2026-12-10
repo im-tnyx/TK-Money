@@ -2,6 +2,6 @@
   "owner": "tnyx-23",
   "slug": "tanik",
   "projectId": "2c9820da-ab05-4bd0-9cf5-f6c646667cc5",
-  "androidPackage": "com.tanik.tio",
-  "iosBundleIdentifier": "com.tanik.tio"
+  "androidPackage": "com.tanik",
+  "iosBundleIdentifier": "com.tanik"
 }
