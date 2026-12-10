@@ -159,7 +159,14 @@ jobs:
           test "$(sha256sum package.json | cut -d ' ' -f 1)" = "$MANIFEST_DIGEST"
           test "$(sha256sum package-lock.json | cut -d ' ' -f 1)" = "$LOCK_DIGEST"
           cache="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-npm.XXXXXXXX")"
-          npm ci --ignore-scripts --no-audit --no-fund --cache "$cache" --registry=https://registry.npmjs.org --userconfig=/dev/null --globalconfig=/dev/null
+          # npm 11 rejects using one path as both user and global config.
+          # Keep distinct empty files in this run's private scratch directory.
+          umask 077
+          userconfig="$cache/user.npmrc"
+          globalconfig="$cache/global.npmrc"
+          : > "$userconfig"
+          : > "$globalconfig"
+          npm ci --ignore-scripts --no-audit --no-fund --cache "$cache" --registry=https://registry.npmjs.org --userconfig="$userconfig" --globalconfig="$globalconfig"
           test "$(sha256sum package.json | cut -d ' ' -f 1)" = "$MANIFEST_DIGEST"
           test "$(sha256sum package-lock.json | cut -d ' ' -f 1)" = "$LOCK_DIGEST"
           test -z "$(git status --porcelain=v1 --untracked-files=no)"
