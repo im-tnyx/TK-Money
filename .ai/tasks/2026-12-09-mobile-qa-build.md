@@ -2,17 +2,17 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Android ephemeral dual-ABI foundation DELIVERED on main; candidate and trusted main APK static integrity and independent owner-local verification PASS; owner-reported basic candidate device acceptance and general main acceptance recorded; detailed runtime/upgrade and broader platform/release gates remain open |
+| Status | Android ephemeral and persistent dual-ABI build/signing foundations DELIVERED and verified on main; owner-local static/signature verification PASS; basic runtime owner-reported on mobile/emulator; versionCode and cross-build upgrade follow-up open; financial persistence DEFERRED to PR #31 integration; broader platform/release gates open |
 | Objective | One canonical Tanik identity and manually selected Android/iOS/all build pipeline, downloadable verified standalone artifacts, preserving Expo Go, Codespaces and EAS; phased testing and separately approved release |
 | Implementation owner | ChatGPT for Android repair and the current documentation slice; repository owner coordinates; prior independent Codex exact-head review recorded |
 | Coordinating owner | Repository owner |
-| Approval evidence | Owner approved dual-ABI QA, completed PR #35 squash delivery, and requested two-file final evidence reconciliation on 2026-12-10 IST; no persistent signing activation, release, finance, archive, other task changes, branch deletion or protection mutation authorized |
+| Approval evidence | Owner approved dual-ABI QA and completed PR #35 squash; separately authorized controlled persistent test on 2026-12-10 IST, enabled the switch and approved protected deployment; requested this two-file PR #36 documentation update. No additional activation, versionCode implementation, release, finance, archive, other task changes, branch deletion or protection mutation authorized |
 | Branch / base SHA | Documentation: docs/task-lifecycle-reconciliation from main 6c855788e280bc59ebf131509cd1788fc3393d8c; delivered repair branch qa/android-native-build-repair |
 | Last implementation commit | Candidate HEAD 441e1c1437945a6d7ea256499d64d052c0061a5e; merged main 6c855788e280bc59ebf131509cd1788fc3393d8c |
-| PR | [Merged #33](https://github.com/im-tnyx/TK-Money/pull/33), [merged #34](https://github.com/im-tnyx/TK-Money/pull/34), [merged #35](https://github.com/im-tnyx/TK-Money/pull/35); documentation reconciliation branch is a separate owner-directed follow-up |
+| PR | [Merged #33](https://github.com/im-tnyx/TK-Money/pull/33), [merged #34](https://github.com/im-tnyx/TK-Money/pull/34), [merged #35](https://github.com/im-tnyx/TK-Money/pull/35); open Draft [PR #36](https://github.com/im-tnyx/TK-Money/pull/36) for documentation-only reconciliation |
 | Tracking Issue / Project item | Existing standalone [PR #33](https://github.com/im-tnyx/TK-Money/pull/33); #7/#8/#9/#28 are related non-closing references; preserve canonical item, no duplicates |
 | Project status / metadata | Actual live item/status/owner/other fields unavailable; no inferred priority, module, sprint, milestone or assignee |
-| Project sync | PENDING_SYNC (2026-12-10 IST); Android delivery verified, detailed acceptance and future phases open; intended reconcile as In Review for delivered Android evidence, retain open blockers for unapproved phases; do not mark canonical task Done |
+| Project sync | PENDING_SYNC (2026-12-10 IST); ephemeral and persistent Android delivery verified, versioning/upgrade and future phases open; intended In Review for delivered evidence, preserve existing item fields, no Done |
 | Local sync | PENDING_SYNC; connector-only remote verification; local main/worktree not inspected or fast-forwarded |
 
 ## Current delivery reconciliation and next action (2026-12-10 IST)
@@ -43,6 +43,37 @@ This section and the status table govern future work. All previous roadmap/check
 
 Both artifacts use public schema v2, exact package com.tanik, Tanik/debug, versionName 0.1.0, versionCode 1, ABI arm64-v8a,x86_64, 52 native libraries, minimum alignment 16384 bytes, bundle 6764041 bytes, allowBackup=false, otaEnabled=false, dataMode=synthetic-only. Original build-time fullIntegrityAccepted=true and deviceAccepted=false remain immutable. Distinct bundle/APK hashes and certificate fingerprints mean identical source tree, not identical APK bytes.
 
+### PS1/PS2: actual persistent-test signing and owner acceptance (2026-12-10 IST)
+
+Owner authorized one controlled persistent-test activation, reported setting MOBILE_SIGNING_ENABLED=true, dispatched from main with the authenticated owner CLI, and reported approving mobile-signing. Initial UI dispatch failed to create a run; CLI dispatch [48600802028](https://github.com/im-tnyx/TK-Money/actions/runs/48600802028) admitted the source, completed SDK/dependency/prebuild/embed preparation, and was owner-cancelled during Gradle compilation after misleading stale queue status. No APK/artifact or key-signing execution was established from that run. Use fresh workflow_dispatch, not Re-run jobs; inspect gh run watch / gh run view with actual run ID and job steps before cancelling a seemingly queued run. No source or workflow correction was needed.
+
+The second [persistent run 48604311976](https://github.com/im-tnyx/TK-Money/actions/runs/48604311976), owner im-tnyx, attempt 1, exact main 6c855788e280bc59ebf131509cd1788fc3393d8c, completed SUCCESS at 2026-12-10T17:44:48Z. [Admission 149358849106](https://github.com/im-tnyx/TK-Money/actions/runs/48604311976/job/149358849106), [native build 149358951512](https://github.com/im-tnyx/TK-Money/actions/runs/48604311976/job/149358951512) and [protected signing 149370349893](https://github.com/im-tnyx/TK-Money/actions/runs/48604311976/job/149370349893) all passed. The protected job passed the enabled policy check, trusted checkout and SDK preparation, authenticated same-run archive download, credential-free input inspection, main revalidation, dedicated test-key signing, independent final APK/payload verification, staging, final main revalidation and upload. This establishes actual test-key usability and protected transport/signing for that exact run, not independent access to secret values or comprehensive key-custody assurance. The environment approval is owner-reported and corroborated by successful execution of the protected job; no separate approval event was retrieved.
+
+| Persistent artifact receipt | Verified value |
+| --- | --- |
+| Source / base / orchestration SHA | 6c855788e280bc59ebf131509cd1788fc3393d8c |
+| Workflow run / attempt | 48604311976 / 1 (run number 5) |
+| Signing input artifact | [16435166183](https://github.com/im-tnyx/TK-Money/actions/runs/48604311976/artifacts/16435166183) |
+| Input ZIP SHA-256 / bytes | fa0b482e5608e0d1e4c82889edab1ffb209cff72d4e73120986e8470732781c9 / 159324464 |
+| Input APK SHA-256 / bytes | 9edee0fbd2edaa06159f7054428830c7fe32534295dd4342fa606837c770a755 / 159321191 |
+| Input build-info SHA-256 | 3f0546e262aff8b34a59c31fabb4c177eb0fcd488c4320837038a671fbcf6482 |
+| Input ephemeral certificate SHA-256 | 67b944e66adcff1e9e20201aaa30d776f451f991bee3a788e3cb24bc988ad746 |
+| Final artifact | [16434757269](https://github.com/im-tnyx/TK-Money/actions/runs/48604311976/artifacts/16434757269) |
+| Final ZIP SHA-256 / bytes | cc455721fcacaf9f830deba084b30e52bc3b69976fd635892637afa7ad071be2 / 159430614 |
+| Final APK SHA-256 / bytes | 0c946de989c716c20e7b7ce9fa3d92270a32ea26377b441c26e6324ecc6155a2 / 159426731 |
+| Final build-info SHA-256 / bytes | 3fa0fce685748d896c13e0faa41d1067cff0af319a31088fd5416a3bbf82d472 / 3341 |
+| Persistent certificate SHA-256 | 5db575cc07c5f1e301986a24a40dd6623afbdf1b783bb6eefa973f72ffe0c041 |
+| Embedded JS bundle SHA-256 / bytes | b51baffaef67b0224dc88cbc67e725f7f6e073fb6f145919ac5d84b3647410af / 6764041 |
+| Input / final expiry UTC | 2026-12-11T17:42:28Z / 2026-12-17T17:44:40Z |
+
+Owner-local Windows PowerShell measured the final ZIP against GitHub's archive digest, extracted exactly Tanik-debug.apk, SHA256SUMS and build-info.json, matched both file digests to the checksum manifest, checked schema v3 provenance and the same-run intermediate ID/digest, measured final APK size/hash and ran SDK 37.0.0 apksigner verify --verbose --print-certs. Receipt: Verifies, v2=true, v3=true, exactly one RSA 2048 signer, CN=Tanik Test, O=Tanik, C=IN, certificate SHA-256 matches the configured persistent-test fingerprint, exit code 0. CI/metadata report all 12 static checks true, including inputArchiveVerified, payloadUnchanged and expectedPersistentSigner. Owner verified those metadata flags and final signature locally, not a second independent byte-by-byte comparison of both input and output APKs. Keep original schema v3 fullIntegrityAccepted=true and deviceAccepted=false unchanged; runtime evidence belongs to this record. No APK, personal path, secret, key bytes or password belongs in Git.
+
+The final APK is com.tanik / Tanik / debug, versionName=0.1.0, versionCode=1, arm64-v8a,x86_64, 52 native libraries, minimum ELF load alignment 16384, allowBackup=false, otaEnabled=false, dataMode=synthetic-only. Owner reported the verified persistent APK working on both a physical Android mobile and an emulator. Record basic runtime acceptance as OWNER_REPORTED PASS; device model, OS, measured installed ABI, exact navigation/offline/cold-launch scenario results and 16 KiB device behavior were not separately supplied for this binary. No same-certificate cross-build update was performed. Owner clarified financial persistence is deferred because the APK is built from main without PR #31 Account Groups/SQLite-SQLCipher integration; the tested main package manifest has no SQLite/SQLCipher dependency. Financial data persistence and upgrade preservation are outside this build foundation's present scope, not a signing failure or a passed data test. Keep separate synthetic finance activation/recovery tests after approved integration; no real data.
+
+The controlled activation is complete. Required operational baseline is MOBILE_SIGNING_ENABLED=false except for separately authorized tests; owner was instructed to restore false after the run. Post-run reset has not yet been confirmed by owner or independently read through this connector. Record this as PENDING_CONFIRMATION rather than claim false is live. No Environment, Secrets, key or workflow mutation is authorized by this documentation change.
+
+See [operator contract and PS1/PS2 receipts](../../docs/MOBILE-QA-BUILD.md). PS3 versionCode and PS4 same-certificate higher-version upgrade remain separate implementation/acceptance follow-ups. Keep the verified persistent versionCode 1 APK as the synthetic upgrade baseline while available; archive retention is limited and no binary is committed. Proposed separate implementation branch feat/mobile-qa-versioning is not created or authorized here. PS5 evidence is recorded in this documentation slice, not a claim that all future versioning, platform or release gates are satisfied.
+
 ### Current acceptance and outstanding gates
 
 | Scope | Status / next action |
@@ -50,17 +81,22 @@ Both artifacts use public schema v2, exact package com.tanik, Tanik/debug, versi
 | Android candidate native + main manual build foundation | DELIVERED; actual pipeline, CI, owner download/hash/signature evidence PASS |
 | Candidate basic runtime | Owner-reported installation, startup, offline operation and force-stop/restart on emulator and physical Android; no independently witnessed or detailed ABI/OS/navigation/persistence matrix |
 | Main basic runtime | Owner gave general acceptance after verification and runtime request; no separately itemized emulator/physical install, offline/cold launch, installed ABI/device/OS/navigation/persistence evidence for this exact main binary; do not promote to full device matrix PASS |
-| QA5c remaining detailed Android/EAS/Codespaces tests | OPEN: record synthetic-only navigation, persistence, device/OS/ABI and explicit main offline/cold-launch results, 16 KiB device where applicable, existing EAS/Expo Go/Codespaces device regression; do not substitute static checks or main Projects card publication for actual device acceptance |
-| QA4d protected persistent-test activation | DISABLED / NOT_RUN: separate approval, actual authenticated transport/re-sign, key custody verification, monotonic versionCode policy, two compatible synthetic upgrades; no production key, no data loss workaround |
+| QA5c remaining detailed Android/EAS/Codespaces tests | OPEN: separately record device/OS/ABI, applicable navigation/offline/cold-launch and 16 KiB device results, existing EAS/Expo Go/Codespaces device regression; do not substitute CI/static checks for runtime evidence. Financial persistence is deferred separately below |
+| QA4d protected persistent-test activation | PASS for one authorized main run: actual archive transport, dedicated key signing, final native/payload integrity, upload and owner-local signature verification; further activation not authorized |
+| Persistent APK basic runtime | OWNER_REPORTED PASS on physical Android and emulator; no detailed device/ABI/scenario matrix independently established |
+| Signing switch restoration | PENDING_CONFIRMATION: required false after controlled test; current live value unavailable through connector; owner must verify reset |
+| PS3 versionCode strategy | OPEN: versionCode=1 in all tested artifacts; separately approve and implement monotonic QA versioning, preserving EAS/Expo Go/production contracts |
+| PS4 same-certificate upgrade | NOT_RUN: actual in-place higher-version update using the verified persistent test certificate; no automatic uninstall/reset or data-loss workaround |
+| Synthetic financial persistence and upgrade preservation | DEFERRED / outside current Android build foundation: main lacks PR #31 finance/native persistence integration; test after reviewed delivery and separately approved synthetic-data activation |
 | Original QA6 / QA7 / QA8 | PLANNED iOS, all-platform orchestration, release; separate platform/credential/distribution approvals |
 | QA9 / QA10 | Open integrated acceptance and separate secure finance/native activation; PR #31 not touched; no real-data approval |
-| QA8d documentation reconciliation | In progress on docs/task-lifecycle-reconciliation, only this brief and docs/MOBILE-QA-BUILD.md; owner requested later tasks be added separately |
+| QA8d / PS5 documentation reconciliation | PR #36 two-file ephemeral and persistent delivery evidence recorded; initial doc HEAD fb5a72b green CI and both App guards; fresh HEAD checks pending before review. Owner requested later task/archives as separate slices |
 | QA8e local repo sync | PENDING_SYNC: local worktree unavailable; owner verifies clean main and fast-forward per [post-merge guide](../../.github/POST-MERGE-SYNC.md) |
 | QA8f Project #3 | PENDING_SYNC: canonical PR #33 item URL/status unavailable; intended In Review for documented Android delivery with outstanding acceptance, preserve all other fields, no Done/duplicate/closure |
 
 Reconciliation preflight 2026-12-10 IST: remote main 6c85578, #33/#34/#35 merged, main CI and native artifact metadata verified, root AGENTS.md and applicable task/current/Project/post-merge guidance reviewed; no nested AGENTS.md at the two paths. Repository owner coordinates; ChatGPT owns the two-file documentation slice. Local git diff --check and executable local CI unavailable. Validate only changed Markdown paths, relative links, whitespace of changed lines and remote read-back; check fresh branch CI and trusted App results before review. No APK dispatch, main change, archive move, shared current pointer edit, other task or PR edit, Project write, signing activation, ruleset modification, merge or deletion in this slice.
 
-Next: retain this task open, collect explicit remaining acceptance evidence or owner disposition and reconcile the canonical Project item when permitted. Add other task lifecycle/archives to the same documentation branch only on separate owner scope. Do not archive or mark the wider mobile roadmap Done merely because PR #35 delivered. Keep manual main builds on demand; normal push/merge does not build an APK. Persistent signing stays false.
+Next: confirm MOBILE_SIGNING_ENABLED=false after the successful controlled test; verify fresh PR #36 CI. Retain this task open for versioning/upgrade and broader acceptance, and reconcile the canonical Project item when permitted. Add other task lifecycle/archives to the same documentation branch only on separate owner scope. Do not archive or mark the wider roadmap Done merely because the build/signing foundation is delivered. Financial persistence is deferred to approved PR #31 integration, not a blocker for the verified signing foundation. Keep manual builds on demand; normal push/merge does not build an APK.
 
 ## Historical scope and resume roadmap (owner-directed revision, 2026-12-10 IST)
 
@@ -507,4 +543,4 @@ Then-next (superseded by delivered PR #35 and the current reconciliation above):
 
 ## Current handoff
 
-Android ephemeral delivery and independent owner-local artifact checks are verified. The current two-file documentation slice is the only approved change on docs/task-lifecycle-reconciliation. Preserve this task, outstanding gates, all unrelated tasks and the shared current pointer; later owner-approved lifecycle and archive slices can be added to the same Draft PR. Project/local sync remain PENDING_SYNC; no persistent activation, release or issue closure.
+Android ephemeral and persistent build delivery, protected signing execution and owner-local artifact checks are verified; owner reports persistent APK working on mobile and emulator. Restore/confirm the disabled signing baseline, retain PS3/PS4 and deferred finance persistence as distinct follow-ups. This two-file documentation slice is the only approved change on docs/task-lifecycle-reconciliation. Preserve this task, outstanding gates, other tasks and the shared current pointer; later owner-approved lifecycle and archive slices can be added to Draft PR #36. Project/local sync remain PENDING_SYNC; no further activation, versioning implementation, release or issue closure.
