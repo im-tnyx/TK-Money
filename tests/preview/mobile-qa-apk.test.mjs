@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash, X509Certificate, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { patchQaSigning, restoreQaSigning, verifyOutputMetadata, verifyBadging, verifyCertificate, verifyApkEntries, verifyPreparation, certificateDigestFromDer, verifyGradleSigningReport } from '../../scripts/native/compile-mobile-qa-apk.mjs';
+import { patchQaSigning, restoreQaSigning, verifyOutputMetadata, verifyBadging, verifyCertificate, verifyApkEntries, verifyPreparation, certificateDigestFromDer, verifyGradleSigningReport, formatGradleFailure, runGradle } from '../../scripts/native/compile-mobile-qa-apk.mjs';
 
 const TEMPLATE_SIGNING="    signingConfigs {\n        debug {\n            storeFile file('debug.keystore')\n            storePassword 'android'\n            keyAlias 'androiddebugkey'\n            keyPassword 'android'\n        }\n    }";
 const gradleFixture="react {\n    debuggableVariants = [\"debug\"]\n}\nandroid {\n    signingConfigs {\n        debug {\n            storeFile file('debug.keystore')\n            storePassword 'android'\n            keyAlias 'androiddebugkey'\n            keyPassword 'android'\n        }\n    }\n    buildTypes {\n        debug {\n            signingConfig signingConfigs.debug\n        }\n    }\n}\n";
@@ -154,4 +154,46 @@ test('real packaged debug manifest preflight runs before assembly and retains fi
   assert.match(verifier,/mobile-qa-manifest-policy\.mjs/);
   assert.match(verifier,/verifyManifest\(decoded,notifications\)/);
   assert.match(verifier,/\['manifest','print',apk\]/);
+});
+
+test('Gradle failure reports actual task and nested cause without raw argv, credentials or workflow commands',()=>{
+  const password='fixture-qa-password-123',key='/private/qa-fixture.jks',token='fixture-api-value';
+  const env={TANIK_QA_KEY_PASSWORD:password,TANIK_QA_KEYSTORE:key,CUSTOM_ENV:token};
+  const error={status:1,message:'raw argv '+password,stack:'raw stack '+key,
+    stdout:"> Task :app:processDebugManifestForPackage FAILED\nunrelated stdout",
+    stderr:"FAILURE: Build failed with an exception.\n* Where:\nBuild file '/tmp/build.gradle' line: 17\n* What went wrong:\nExecution failed for task ':app:processDebugManifestForPackage'.\n> Manifest merger failed.\n> "+password+"\n> "+key+"\n> "+token+"\n> token=unknown-token-value\n> https://user:pass@example.org/build?key=query-secret\n> ::error::injected\n* Try:\nunrelated advice\nBUILD FAILED"};
+  const report=formatGradleFailure(error,'manifest-preflight',env);
+  assert.match(report,/Exit code: 1/);
+  assert.match(report,/Failed task\(s\): :app:processDebugManifestForPackage/);
+  assert.match(report,/Manifest merger failed/);
+  assert.match(report,/build\.gradle.*line: 17/);
+  assert.match(report,/sensitive diagnostic line redacted/);
+  for(const value of [password,key,token,'unknown-token-value','user:pass','query-secret','::error::','raw argv','raw stack','unrelated stdout','unrelated advice'])assert.ok(!report.includes(value),value);
+});
+
+test('Gradle diagnostics distinguish configuration and launcher failures and bound output',()=>{
+  const config=formatGradleFailure({status:1,stderr:"* What went wrong:\nA problem occurred configuring project ':app'.\n> Could not resolve plugin.\n* Try:\nignored"},'manifest-preflight',{});
+  assert.match(config,/not reported \(configuration or launcher failure possible\)/);
+  assert.match(config,/Could not resolve plugin/);
+  const launch=formatGradleFailure({status:1,stderr:'Error: Could not find or load main class org.gradle.wrapper.GradleWrapperMain'},'manifest-preflight',{});
+  assert.match(launch,/Could not find or load main class/);
+  const timeout=formatGradleFailure({code:'ETIMEDOUT',signal:'SIGTERM',message:'raw command'},'apk-assembly',{});
+  assert.match(timeout,/Exit code: unavailable; signal: SIGTERM; subprocess error: ETIMEDOUT/);
+  assert.doesNotMatch(timeout,/raw command/);
+  const bounded=formatGradleFailure({status:1,stdout:'x'.repeat(70000)+'\n* What went wrong:\n'+Array.from({length:100},(_,i)=>'> failure '+i).join('\n')+'\n* Try:'},'apk-assembly',{});
+  assert.match(bounded,/Diagnostic output bounded/);
+  assert.ok(bounded.length<5000);
+});
+
+test('real failing subprocess retains bounded safe Gradle details and exit status',()=>{
+  const env={...process.env,TANIK_QA_KEY_PASSWORD:'test-child-private-value'};
+  const child="console.log('> Task :app:assembleDebug FAILED'); console.error('* What went wrong:\\n> Compilation failed.\\n> '+process.env.TANIK_QA_KEY_PASSWORD); process.exit(7)";
+  assert.throws(()=>runGradle(process.cwd(),process.execPath,['-e',child],{env,stage:'apk-assembly',timeout:10000}),error=>{
+    assert.match(error.message,/Exit code: 7/);
+    assert.match(error.message,/Failed task\(s\): :app:assembleDebug/);
+    assert.match(error.message,/Compilation failed/);
+    assert.doesNotMatch(error.message,/test-child-private-value|process\.exit/);
+    return true;
+  });
+  assert.equal(runGradle(process.cwd(),process.execPath,['-e',"process.stdout.write('fixture report')"],{env,stage:'manifest-preflight',timeout:10000}),'fixture report');
 });

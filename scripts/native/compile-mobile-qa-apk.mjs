@@ -193,6 +193,88 @@ function run(cwd,command,args,{env=process.env,capture=false,binary=false,timeou
     throw Error('QA subprocess failed: '+command.split('/').pop());
   }
 }
+export function formatGradleFailure(error,stage,env){
+  const stages={
+    'manifest-preflight':':app:signingReport, :app:processDebugManifestForPackage',
+    'apk-assembly':':app:assembleDebug'
+  };
+  if(!Object.hasOwn(stages,stage))throw Error('Unknown QA Gradle diagnostic stage.');
+  const publicEnv=new Set(['PATH','HOME','TMPDIR','LANG','JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT',
+    'GRADLE_USER_HOME','CI','EXPO_NO_TELEMETRY','EXPO_NO_DOTENV','TANIK_EXPO_GO_PREVIEW']);
+  // Only the credential-free workflow allowlist is public. Redact every
+  // other supplied environment value, including the ephemeral signing key
+  // password and keystore path. Never print argv, env, error.message or stack.
+  const privateValues=[...new Set(Object.entries(env??{}).filter(([key,value])=>
+    !publicEnv.has(key)&&typeof value==='string'&&value.length>0).map(([,value])=>value))]
+    .sort((a,b)=>b.length-a.length);
+  function safe(line){
+    if(line.length>1600||/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/.test(line))
+      return '[diagnostic line omitted]';
+    if(/password|passwd|passphrase|(?:^|[^a-z])(?:token|secret|credential|authorization|cookie|private[_ -]?key|api[_ -]?key|storepass|keypass|keystore[_ -]?pass)(?:s|[^a-z]|$)|-----BEGIN/i.test(line))
+      return '[sensitive diagnostic line redacted]';
+    // Redact whole lines containing private values, before publishing text.
+    for(const value of privateValues){
+      if(line.includes(value))return '[sensitive diagnostic line redacted]';
+      for(const part of value.split(/\r?\n/))if(part&&line.includes(part))return '[sensitive diagnostic line redacted]';
+    }
+    return line.replace(/(?:https?|ftp):\/\/\S+/gi,'[URL redacted]')
+      .replaceAll('::',': :').replaceAll('##[','# #[').trim();
+  }
+  const details=[],tasks=new Set();
+  let omitted=false;
+  function add(line){
+    const value=safe(line);
+    if(!value||details.includes(value))return;
+    if(details.length<24)details.push(value);else omitted=true;
+  }
+  // Gradle emits its failure report near the end. Treat stdout/stderr
+  // independently; discard a partial first line when bounding a stream.
+  for(const stream of [error?.stdout,error?.stderr]){
+    const raw=typeof stream==='string'?stream:typeof Buffer!=='undefined'&&Buffer.isBuffer(stream)?stream.toString('utf8'):'';
+    let tail=raw;
+    if(raw.length>65536){
+      tail=raw.slice(-65536);
+      const first=tail.indexOf('\n');
+      tail=first===-1?'':tail.slice(first+1);
+      omitted=true;
+    }
+    let section=false;
+    for(const row of tail.split(/\r?\n/)){
+      const line=row.trim();
+      const task=/^> Task (:[A-Za-z0-9_.:+-]{1,240}) FAILED$/.exec(line)?.[1];
+      if(task&&safe(task)===task&&tasks.size<8)tasks.add(task);
+      const failed=/^Execution failed for task '(:[A-Za-z0-9_.:+-]{1,240})'\.?$/.exec(line)?.[1];
+      if(failed&&safe(failed)===failed&&tasks.size<8)tasks.add(failed);
+      if(/^\* (?:What went wrong|Where):$/.test(line)){section=true;add(line);continue;}
+      if(/^\* /.test(line)||/^BUILD (?:FAILED|SUCCESSFUL)\b/.test(line)||/^FAILURE:/.test(line))section=false;
+      if(section||/^(?:Caused by:|Exception in thread |Error: |Error occurred during initialization|Could not find or load main class|e: |FAILURE:)/.test(line))add(line);
+    }
+  }
+  const status=Number.isSafeInteger(error?.status)&&error.status>=0&&error.status<=255?String(error.status):'unavailable';
+  const signal=['SIGTERM','SIGKILL','SIGINT','SIGABRT','SIGHUP','SIGSEGV','SIGPIPE'].includes(error?.signal)?error.signal:'none/unknown';
+  const code=['ETIMEDOUT','ENOBUFS','ENOENT','EACCES','EPERM','EAGAIN','EIO','EINVAL','ENOMEM'].includes(error?.code)?error.code:'none/unknown';
+  return [
+    'QA Gradle failed: '+stage,
+    'Requested tasks: '+stages[stage],
+    'Exit code: '+status+'; signal: '+signal+'; subprocess error: '+code,
+    'Failed task(s): '+([...tasks].join(', ')||'not reported (configuration or launcher failure possible)'),
+    ...(details.length?details:['No publishable Gradle failure detail was reported.']),
+    ...(omitted?['Diagnostic output bounded; some content omitted.']:[])
+  ].map((line,i)=>i?'  [gradle] '+line:line).join('\n');
+}
+
+export function runGradle(cwd,java,args,{env,stage,timeout}){
+  // Keep both streams private, including assembly. Only the bounded,
+  // redacted failure report may reach the CI log; successful output is
+  // returned to the signing-report verifier without being printed.
+  try{
+    return execFileSync(java,args,{cwd,env,encoding:'utf8',timeout,maxBuffer:128*1024*1024,
+      stdio:['ignore','pipe','pipe']});
+  }catch(error){
+    throw Error(formatGradleFailure(error,stage,env));
+  }
+}
+
 // A real, tiny manifest-only APK exercises the installed SDK signer and
 // verifier with the same ephemeral key BEFORE the expensive Gradle build.
 // This fixture is private to the run, never staged, installed or uploaded.
@@ -280,8 +362,9 @@ export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,r
     // and fixed diagnostic messages are emitted. No password on argv.
     const gradleLauncher=['-Dorg.gradle.appname=gradlew','-classpath',jar,'org.gradle.wrapper.GradleWrapperMain'];
     const gradleFlags=['--no-daemon','--max-workers=2','--console=plain','--no-build-cache','-PreactNativeArchitectures='+ABI];
-    const signingReport=run(android,java,[...gradleLauncher,':app:signingReport',':app:processDebugManifestForPackage',...gradleFlags],
-      {env:signingEnv,capture:true,timeout:8*60*1000});
+    console.log('Gradle manifest/signing preflight started.');
+    const signingReport=runGradle(android,java,[...gradleLauncher,':app:signingReport',':app:processDebugManifestForPackage',...gradleFlags],
+      {env:signingEnv,stage:'manifest-preflight',timeout:8*60*1000});
     console.log('Gradle debug signing report PASS; certificate SHA-256: '+verifyGradleSigningReport(signingReport,certSha256,keystore));
     // Run the same policy on AGP's actual packaged debug manifest before the
     // expensive assembly. This cannot substitute for decoding the final APK.
@@ -293,7 +376,8 @@ export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,r
     console.log('Packaged debug manifest policy PASS before APK assembly.');
     // Invoke the same verified wrapper and run-private Gradle state.
     // No release compilation, cached key or production credential.
-    run(android,java,[...gradleLauncher,':app:assembleDebug',...gradleFlags],{env:signingEnv,timeout:45*60*1000});
+    console.log('Gradle ARM64 debug assembly started.');
+    runGradle(android,java,[...gradleLauncher,':app:assembleDebug',...gradleFlags],{env:signingEnv,stage:'apk-assembly',timeout:45*60*1000});
     checkSource(root,sourceSha,manifestDigest,lockDigest);
     for(const [key,path] of Object.entries(nativeFiles)){
       const expected=key==='appGradleSha256'?digest(signedGradle):actual[key];
