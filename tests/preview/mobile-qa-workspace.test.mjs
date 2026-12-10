@@ -37,7 +37,7 @@ test("lock verifies known Expo and React Native native baseline", function(){ass
 
 test("lock rejects incompatible versions, registry sources, links and missing integrity", function(){for(const edit of [l=>{l.packages['node_modules/expo'].version='58.1.3';},l=>{l.packages['node_modules/expo'].resolved='https://other.example/package.tgz';},l=>{l.packages['node_modules/expo'].link=true;},l=>{delete l.packages['node_modules/expo'].integrity;},l=>{l.packages[''].dependencies.expo='*';},l=>{l.lockfileVersion=2;}]){const l=lockFixture();edit(l);assert.throws(()=>validateLock(validManifest,l));}assert.throws(()=>validateLock({...validManifest,workspaces:['packages/*']},lockFixture()));});
 
-test("admission requires every immutable field to remain equal", function(){const selection={source:'pr',platform:'android',head:'b'.repeat(40),base:'a'.repeat(40),prNumber:'31'};assert.deepEqual(requireSelection(selection,{...selection}),selection);for(const key of Object.keys(selection))assert.throws(()=>requireSelection(selection,{...selection,[key]:'changed'}));});
+test("admission requires every immutable field to remain equal", function(){const selection={source:'pr',platform:'android',mode:'build',head:'b'.repeat(40),base:'a'.repeat(40),prNumber:'31'};assert.deepEqual(requireSelection(selection,{...selection}),selection);for(const key of Object.keys(selection))assert.throws(()=>requireSelection(selection,{...selection,[key]:'changed'}));const missing={...selection};delete missing.mode;assert.throws(()=>requireSelection(missing,missing));});
 
 test('preparation uses pinned native tooling, scratch paths and no release signing', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml', import.meta.url), 'utf8');

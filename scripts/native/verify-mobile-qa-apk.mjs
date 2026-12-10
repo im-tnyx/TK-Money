@@ -154,7 +154,7 @@ export function verifyElfLoadAlignment(bytes){
 }
 
 export function verifyRun(run){
-  if(run.repository!=='im-tnyx/TK-Money'||run.platform!=='android'||!SHA.test(run.sourceSha)||!SHA.test(run.baseSha)||!SHA.test(run.orchestrationSha)||run.baseSha!==run.orchestrationSha||
+  if(run.repository!=='im-tnyx/TK-Money'||run.platform!=='android'||run.mode!=='build'||!SHA.test(run.sourceSha)||!SHA.test(run.baseSha)||!SHA.test(run.orchestrationSha)||run.baseSha!==run.orchestrationSha||
     !/^[1-9]\d*$/.test(run.runId)||! /^[1-9]\d*$/.test(run.runNumber)||run.attempt!=='1'||
     !DIGEST.test(run.manifestDigest)||!DIGEST.test(run.lockDigest)||
     !((run.source==='main'&&run.prNumber===''&&run.sourceSha===run.baseSha)||(run.source==='pr'&&/^[1-9]\d*$/.test(run.prNumber)&&run.sourceSha!==run.baseSha)))throw Error('Invalid immutable run provenance.');
@@ -256,7 +256,7 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
     verifyBackupRules(decodeApkXml(run(root,analyzer,['resources','xml','--file','/'+path,apk])),kind);
   }
   if(sha(apk)!==actual.apkSha256)throw Error('APK changed during verification.');
-  const report={schemaVersion:1,repository:info.repository,source:{kind:info.source,prNumber:info.prNumber||null,sha:info.sourceSha,baseSha:info.baseSha,orchestrationSha:info.orchestrationSha,manifestSha256:info.manifestDigest,lockSha256:info.lockDigest},
+  const report={schemaVersion:2,repository:info.repository,platform:info.platform,buildMode:info.mode,source:{kind:info.source,prNumber:info.prNumber||null,sha:info.sourceSha,baseSha:info.baseSha,orchestrationSha:info.orchestrationSha,manifestSha256:info.manifestDigest,lockSha256:info.lockDigest},
     run:{id:info.runId,number:info.runNumber,attempt:info.attempt},toolchain:{node:process.version,npm:run(root,'npm',['--version']).trim(),java:run(root,join(process.env.JAVA_HOME,'bin/java'),['--version']).trim().split('\n')[0],androidPlatform:'android-37.0',buildTools:'37.0.0',ndk:'27.1.12297006',cmake:'3.22.1',gradle:'9.4.1',gradleDistributionSha256:GRADLE.distributionSha256,gradleWrapperJarSha256:native.gradleWrapperJarSha256},
     apk:{name:'app-debug.apk',package:PKG,label:QA_IDENTITY.name,variant:'debug',abi:'arm64-v8a',...version,sha256:actual.apkSha256,bytes:actual.apkBytes,certificateSha256:build.certificateSha256,signingMode:'ephemeral-debug',bundleSha256:actual.bundleSha256,bundleBytes:actual.bundleBytes},
     manifest:{...manifest,legacyBackupResource:legacyPath,extractionResource:extractionPath,otaEnabled:false,allowBackup:false},nativeLibraries,
@@ -267,7 +267,7 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
 }
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  const [workspace,runnerTemp,orchestration,repository,source,platform,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest]=process.argv.slice(2);
-  try{verifyMobileQa({workspace,runnerTemp,orchestration,context:{repository,source,platform,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest}});}
+  const [workspace,runnerTemp,orchestration,repository,source,platform,mode,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest]=process.argv.slice(2);
+  try{verifyMobileQa({workspace,runnerTemp,orchestration,context:{repository,source,platform,mode,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest}});}
   catch(error){console.error('Final QA verification stopped: '+error.message);process.exitCode=1;}
 }

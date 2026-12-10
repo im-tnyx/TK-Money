@@ -1,17 +1,23 @@
-name: Tanik Mobile QA Build
+name: TANIK MOBILE BUILD
 
-# QA3b: isolated ARM64 APK, final verification and explicit QA artifact.
+# QA4c: manual interface; only Android testing build is implemented so far.
 on:
   workflow_dispatch:
     inputs:
       platform:
-        description: QA platform
+        description: Platform (iOS and all planned)
         required: true
         type: choice
-        options: [android]
+        options: [android, ios, all]
         default: android
+      mode:
+        description: Build type (release planned; main only)
+        required: true
+        type: choice
+        options: [build, release]
+        default: build
       source:
-        description: Current main or explicitly selected owner PR
+        description: Build source (main or owner branch via PR)
         required: true
         type: choice
         options: [main, pr]
@@ -33,12 +39,13 @@ permissions:
 
 jobs:
   admit:
-    name: Admit exact QA source (no APK yet)
+    name: Validate build request and admit exact source
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       source: ${{ steps.select.outputs.source }}
       platform: ${{ steps.select.outputs.platform }}
+      mode: ${{ steps.select.outputs.mode }}
       head: ${{ steps.select.outputs.head }}
       base: ${{ steps.select.outputs.base }}
       pr_number: ${{ steps.select.outputs.pr_number }}
@@ -75,6 +82,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           QA_PLATFORM: ${{ inputs.platform }}
+          QA_MODE: ${{ inputs.mode }}
           QA_SOURCE: ${{ inputs.source }}
           QA_PR_NUMBER: ${{ inputs.pr_number }}
           QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
@@ -110,10 +118,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           QA_SOURCE: ${{ inputs.source }}
           QA_PLATFORM: ${{ inputs.platform }}
+          QA_MODE: ${{ inputs.mode }}
           QA_PR_NUMBER: ${{ inputs.pr_number }}
           QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
           ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
           ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
+          ADMITTED_MODE: ${{ needs.admit.outputs.mode }}
           ADMITTED_HEAD: ${{ needs.admit.outputs.head }}
           ADMITTED_BASE: ${{ needs.admit.outputs.base }}
           ADMITTED_PR_NUMBER: ${{ needs.admit.outputs.pr_number }}
@@ -145,10 +155,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           QA_SOURCE: ${{ inputs.source }}
           QA_PLATFORM: ${{ inputs.platform }}
+          QA_MODE: ${{ inputs.mode }}
           QA_PR_NUMBER: ${{ inputs.pr_number }}
           QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
           ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
           ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
+          ADMITTED_MODE: ${{ needs.admit.outputs.mode }}
           ADMITTED_HEAD: ${{ needs.admit.outputs.head }}
           ADMITTED_BASE: ${{ needs.admit.outputs.base }}
           ADMITTED_PR_NUMBER: ${{ needs.admit.outputs.pr_number }}
@@ -157,7 +169,7 @@ jobs:
           import { selectMobileQaSource, githubApi } from './scripts/native/select-mobile-qa-source.mjs';
           import { requireSelection } from './scripts/native/prepare-mobile-qa-workspace.mjs';
           const e=process.env;
-          requireSelection(selectMobileQaSource(e,githubApi),{source:e.ADMITTED_SOURCE,platform:e.ADMITTED_PLATFORM,
+          requireSelection(selectMobileQaSource(e,githubApi),{source:e.ADMITTED_SOURCE,platform:e.ADMITTED_PLATFORM,mode:e.ADMITTED_MODE,
             head:e.ADMITTED_HEAD,base:e.ADMITTED_BASE,prNumber:e.ADMITTED_PR_NUMBER});
           JS
       - name: Generate isolated Android QA project and embed JS without credentials
@@ -191,7 +203,7 @@ jobs:
             CI=true EXPO_NO_TELEMETRY=1 EXPO_NO_DOTENV=1 TANIK_EXPO_GO_PREVIEW=0 \
             node "$GITHUB_WORKSPACE/scripts/native/compile-mobile-qa-apk.mjs" \
               "$QA_WORKSPACE" "$SOURCE_SHA" "$MANIFEST_DIGEST" "$LOCK_DIGEST" "$RUNNER_TEMP" "$GITHUB_WORKSPACE"
-          printf '\nARM64 QA debug APK compiled and basic inspection completed. Artifact upload and device acceptance are not enabled.\n' >> "$GITHUB_STEP_SUMMARY"
+          printf '\nARM64 QA debug APK compiled and basic inspection completed. Final verification and staging must pass before upload; device acceptance is pending.\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify final APK and write provenance
         timeout-minutes: 10
@@ -202,6 +214,7 @@ jobs:
           LOCK_DIGEST: ${{ steps.workspace.outputs.lock_digest }}
           ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
           ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
+          ADMITTED_MODE: ${{ needs.admit.outputs.mode }}
           ADMITTED_BASE: ${{ needs.admit.outputs.base }}
           ADMITTED_PR_NUMBER: ${{ needs.admit.outputs.pr_number }}
         run: |
@@ -211,7 +224,7 @@ jobs:
             JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
             node "$GITHUB_WORKSPACE/scripts/native/verify-mobile-qa-apk.mjs" \
               "$QA_WORKSPACE" "$RUNNER_TEMP" "$GITHUB_WORKSPACE" "$GITHUB_REPOSITORY" \
-              "$ADMITTED_SOURCE" "$ADMITTED_PLATFORM" "$SOURCE_SHA" "$ADMITTED_BASE" "$GITHUB_SHA" \
+              "$ADMITTED_SOURCE" "$ADMITTED_PLATFORM" "$ADMITTED_MODE" "$SOURCE_SHA" "$ADMITTED_BASE" "$GITHUB_SHA" \
               "$ADMITTED_PR_NUMBER" "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT" \
               "$MANIFEST_DIGEST" "$LOCK_DIGEST"
           printf '\nFinal static QA APK verification passed. Artifact staging follows; no physical acceptance.\n' >> "$GITHUB_STEP_SUMMARY"
@@ -227,6 +240,7 @@ jobs:
           LOCK_DIGEST: ${{ steps.workspace.outputs.lock_digest }}
           ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
           ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
+          ADMITTED_MODE: ${{ needs.admit.outputs.mode }}
           ADMITTED_BASE: ${{ needs.admit.outputs.base }}
           ADMITTED_PR_NUMBER: ${{ needs.admit.outputs.pr_number }}
         run: |
@@ -237,11 +251,11 @@ jobs:
             JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
             node "$GITHUB_WORKSPACE/scripts/native/stage-mobile-qa-artifact.mjs" \
               "$QA_WORKSPACE" "$stage" "$RUNNER_TEMP" "$GITHUB_WORKSPACE" "$GITHUB_REPOSITORY" \
-              "$ADMITTED_SOURCE" "$ADMITTED_PLATFORM" "$SOURCE_SHA" "$ADMITTED_BASE" "$GITHUB_SHA" \
+              "$ADMITTED_SOURCE" "$ADMITTED_PLATFORM" "$ADMITTED_MODE" "$SOURCE_SHA" "$ADMITTED_BASE" "$GITHUB_SHA" \
               "$ADMITTED_PR_NUMBER" "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT" \
               "$MANIFEST_DIGEST" "$LOCK_DIGEST"
           (cd "$stage" && sha256sum --check --strict SHA256SUMS)
-          printf 'directory=%s\nname=Tanik-Android-QA-%s-run-%s-attempt-%s\n' "$stage" "$SOURCE_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          printf 'directory=%s\nname=Tanik-Android-Build-%s-run-%s-attempt-%s\n' "$stage" "$SOURCE_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Upload verified QA artifact
         id: upload
         if: success()
@@ -249,7 +263,7 @@ jobs:
         with:
           name: ${{ steps.artifact.outputs.name }}
           path: |
-            ${{ steps.artifact.outputs.directory }}/Tanik-QA.apk
+            ${{ steps.artifact.outputs.directory }}/Tanik-debug.apk
             ${{ steps.artifact.outputs.directory }}/SHA256SUMS
             ${{ steps.artifact.outputs.directory }}/build-info.json
           if-no-files-found: error
@@ -271,7 +285,7 @@ jobs:
           test "$ARTIFACT_URL" = "https://github.com/im-tnyx/TK-Money/actions/runs/$GITHUB_RUN_ID/artifacts/$ARTIFACT_ID"
           [[ "$ARTIFACT_DIGEST" =~ ^(sha256:)?[a-f0-9]{64}$ ]]
           {
-            printf '\n## Tanik Android QA artifact\n\n'
+            printf '\n## Tanik Android testing build\n\n'
             printf '[Download artifact ZIP](%s)\n\n' "$ARTIFACT_URL"
             printf 'Source: %s\n\nArchive digest: %s\n\n' "$SOURCE_SHA" "$ARTIFACT_DIGEST"
             printf 'Seven-day requested retention. Extract and verify SHA256SUMS before installing. Synthetic QA only; physical device acceptance pending.\n'

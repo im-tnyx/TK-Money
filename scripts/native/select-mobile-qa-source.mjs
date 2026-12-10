@@ -49,14 +49,20 @@ export function selectMobileQaSource(env, api) {
   const base = requireContext(env);
   const source = env.QA_SOURCE;
   const platform = env.QA_PLATFORM;
+  const mode = env.QA_MODE;
   const number = env.QA_PR_NUMBER ?? '';
   const expected = env.QA_EXPECTED_SHA ?? '';
-  if (platform !== 'android') throw Error('Only Android QA is supported.');
+  if (!['android','ios','all'].includes(platform)) throw Error('Invalid platform selector.');
+  if (!['build','release'].includes(mode)) throw Error('Invalid build mode.');
   if (source !== 'main' && source !== 'pr') throw Error('Invalid source selector.');
+  if (mode === 'release' && source !== 'main') throw Error('Release requires reviewed main.');
+  // Planned choices fail before metadata requests or selected-source checkout.
+  if (mode === 'release') throw Error('Release pipeline is not implemented; see QA8.');
+  if (platform !== 'android') throw Error('Selected platform is not implemented; see QA6/QA7.');
   if (source === 'main') {
     if (number !== '' || (expected !== '' && requireSha(expected) !== base)) throw Error('Main selection does not accept a PR number or a different SHA.');
     requireMain(api, base);
-    return { source, platform, head: base, base, prNumber: '' };
+    return { source, platform, mode, head: base, base, prNumber: '' };
   }
   if (typeof number !== 'string' || !/^[1-9][0-9]*$/.test(number) ||
       !Number.isSafeInteger(Number(number))) throw Error('Invalid PR number.');
@@ -74,7 +80,7 @@ export function selectMobileQaSource(env, api) {
   const current = requirePr(api(route), number, head, base);
   if (current !== draft) throw Error('PR state changed; dispatch again.');
   requireMain(api, base);
-  return { source, platform, head, base, prNumber: number };
+  return { source, platform, mode, head, base, prNumber: number };
 }
 
 export function githubApi(path) {
@@ -94,9 +100,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const selected = selectMobileQaSource(process.env, githubApi);
     if (!process.env.GITHUB_OUTPUT || !process.env.GITHUB_STEP_SUMMARY) throw Error('GitHub Actions output paths required.');
     appendFileSync(process.env.GITHUB_OUTPUT,
-      `source=${selected.source}\nplatform=${selected.platform}\nhead=${selected.head}\nbase=${selected.base}\npr_number=${selected.prNumber}\n`);
+      `source=${selected.source}\nplatform=${selected.platform}\nmode=${selected.mode}\nhead=${selected.head}\nbase=${selected.base}\npr_number=${selected.prNumber}\n`);
     appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-      `## Tanik Mobile QA source admission\n\nPlatform: ${selected.platform}\n\nSource: ${selected.source}${selected.prNumber ? ' #' + selected.prNumber : ''}\n\nCommit: \`${selected.head}\`\n\nMain: \`${selected.base}\`\n\nAdmission only. No APK built or uploaded.\n`);
+      `## TANIK MOBILE BUILD source admission\n\nPlatform: ${selected.platform}\n\nMode: ${selected.mode}\n\nSource: ${selected.source}${selected.prNumber ? ' #' + selected.prNumber : ''}\n\nCommit: \`${selected.head}\`\n\nMain: \`${selected.base}\`\n\nAdmission only. No APK built or uploaded.\n`);
     console.log('Exact Tanik QA source admitted; no selected source executed.');
   } catch (error) {
     console.error('Mobile QA admission stopped: ' + error.message);

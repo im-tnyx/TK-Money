@@ -10,7 +10,7 @@ function context(overrides={}) {
   return {GITHUB_REPOSITORY:'im-tnyx/TK-Money',GITHUB_REPOSITORY_ID:'1475367706',
     GITHUB_REPOSITORY_OWNER_ID:'271889561',GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'workflow_dispatch',
     GITHUB_ACTOR:'im-tnyx',GITHUB_ACTOR_ID:'271889561',GITHUB_TRIGGERING_ACTOR:'im-tnyx',
-    GITHUB_RUN_ATTEMPT:'1',GITHUB_SHA:BASE,QA_PLATFORM:'android',QA_SOURCE:'main',
+    GITHUB_RUN_ATTEMPT:'1',GITHUB_SHA:BASE,QA_PLATFORM:'android',QA_MODE:'build',QA_SOURCE:'main',
     QA_PR_NUMBER:'',QA_EXPECTED_SHA:'',...overrides};
 }
 
@@ -48,7 +48,7 @@ function mockApi(options={}) {
 
 test("main uses exact dispatch SHA and does not resolve arbitrary refs", function(){
   const {api,calls}=mockApi();
-  assert.deepEqual(selectMobileQaSource(context(),api),{source:'main',platform:'android',head:BASE,base:BASE,prNumber:''});
+  assert.deepEqual(selectMobileQaSource(context(),api),{source:'main',platform:'android',mode:'build',head:BASE,base:BASE,prNumber:''});
   assert.deepEqual(calls,['git/ref/heads/main']);
 });
 
@@ -70,7 +70,7 @@ test("reject non-owner, non-main, wrong repository, rerun and non-manual executi
 });
 
 test("reject invalid platform, selector, PR number, and short or injected SHA before API calls", function(){
-  for(const input of [{QA_PLATFORM:'ios'},{QA_SOURCE:'branch'},{QA_SOURCE:'pr',QA_PR_NUMBER:'0',QA_EXPECTED_SHA:HEAD},
+  for(const input of [{QA_PLATFORM:'windows'},{QA_PLATFORM:'android\nmode=release'},{QA_MODE:undefined},{QA_MODE:'debug'},{QA_MODE:'build\nmode=release'},{QA_SOURCE:'branch'},{QA_SOURCE:'pr',QA_PR_NUMBER:'0',QA_EXPECTED_SHA:HEAD},
     {QA_SOURCE:'pr',QA_PR_NUMBER:'31;echo x',QA_EXPECTED_SHA:HEAD},
     {QA_SOURCE:'pr',QA_PR_NUMBER:'9007199254740993',QA_EXPECTED_SHA:HEAD},
     {QA_SOURCE:'pr',QA_PR_NUMBER:'31',QA_EXPECTED_SHA:'b'.repeat(7)},
@@ -82,11 +82,26 @@ test("reject invalid platform, selector, PR number, and short or injected SHA be
   }
 });
 
+test('planned platforms and release fail closed without metadata or fallback', () => {
+  for(const [edit,expected] of [
+    [{QA_PLATFORM:'ios'},/Selected platform is not implemented/],
+    [{QA_PLATFORM:'all'},/Selected platform is not implemented/],
+    [{QA_MODE:'release'},/Release pipeline is not implemented/],
+    [{QA_MODE:'release',QA_SOURCE:'pr',QA_PR_NUMBER:'31',QA_EXPECTED_SHA:HEAD},/Release requires reviewed main/],
+    [{QA_PLATFORM:'all',QA_MODE:'release'},/Release pipeline is not implemented/],
+    [{QA_PLATFORM:'ios',QA_SOURCE:'pr',QA_PR_NUMBER:'31',QA_EXPECTED_SHA:HEAD},/Selected platform is not implemented/]
+  ]){
+    const {api,calls}=mockApi();
+    assert.throws(()=>selectMobileQaSource(context(edit),api),expected);
+    assert.equal(calls.length,0);
+  }
+});
+
 test("admit explicitly selected same-repo owner draft or ready PR; recheck PR and main", function(){
   for(const ready of [false,true]){
     const {api,calls}=mockApi({editPr:p=>{p.draft=!ready;}});
     assert.deepEqual(selectMobileQaSource(context({QA_SOURCE:'pr',QA_PR_NUMBER:'31',QA_EXPECTED_SHA:HEAD}),api),
-      {source:'pr',platform:'android',head:HEAD,base:BASE,prNumber:'31'});
+      {source:'pr',platform:'android',mode:'build',head:HEAD,base:BASE,prNumber:'31'});
     assert.deepEqual(calls,['git/ref/heads/main','pulls/31',`compare/${BASE}...${HEAD}?per_page=1`,'pulls/31','git/ref/heads/main']);
   }
 });
@@ -120,7 +135,16 @@ test("API errors and malformed data fail closed", function(){
 
 test('workflow is manual, read-only, main-orchestrated and QA build pipeline', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /^name: TANIK MOBILE BUILD\n/);
   assert.match(workflow, /on:\n  workflow_dispatch:/);
+  assert.match(workflow, /options: \[android, ios, all\]\n        default: android/);
+  assert.match(workflow, /options: \[build, release\]\n        default: build/);
+  assert.match(workflow, /options: \[main, pr\]\n        default: main/);
+  assert.equal((workflow.match(/QA_MODE: \$\{\{ inputs\.mode \}\}/g)||[]).length,3);
+  assert.equal((workflow.match(/ADMITTED_MODE: \$\{\{ needs\.admit\.outputs\.mode \}\}/g)||[]).length,4);
+  assert.equal((workflow.match(/"\$ADMITTED_MODE"/g)||[]).length,2);
+  assert.match(workflow,/mode: \$\{\{ steps\.select\.outputs\.mode \}\}/);
+  assert.match(workflow,/mode:e\.ADMITTED_MODE/);
   assert.doesNotMatch(workflow, /\n  (push|pull_request|pull_request_target|schedule|workflow_call):/);
   assert.match(workflow, /permissions:\n  contents: read\n  pull-requests: read/);
   assert.doesNotMatch(workflow, /secrets\.|: write\b|environment:|gradlew/);

@@ -24,7 +24,7 @@ function manifestFixture(){
 
 function excludes(){return DOMAINS.map(domain=>node('exclude',{domain,path:'.'}));}
 
-function runFixture(){return {repository:'im-tnyx/TK-Money',source:'pr',platform:'android',sourceSha:'a'.repeat(40),baseSha:'b'.repeat(40),orchestrationSha:'b'.repeat(40),prNumber:'31',runId:'1234',runNumber:'3',attempt:'1',manifestDigest:'c'.repeat(64),lockDigest:'d'.repeat(64)};}
+function runFixture(){return {repository:'im-tnyx/TK-Money',source:'pr',platform:'android',mode:'build',sourceSha:'a'.repeat(40),baseSha:'b'.repeat(40),orchestrationSha:'b'.repeat(40),prNumber:'31',runId:'1234',runNumber:'3',attempt:'1',manifestDigest:'c'.repeat(64),lockDigest:'d'.repeat(64)};}
 
 function compileFixture(){
   const run=runFixture(),actual={apkSha256:'e'.repeat(64),apkBytes:1000,bundleSha256:'f'.repeat(64),bundleBytes:200,signedGradleSha256:'a'.repeat(64)};
@@ -59,7 +59,7 @@ test("resource table binds manifest references to one default packaged XML with 
 
 test("ELF validation rejects disguised native architectures",function(){const h=new Uint8Array(64);h.set([127,69,76,70,2,1,1]);h[16]=3;h[18]=183;h[20]=1;verifyElf(h);for(const i of [0,4,5,16,18,20]){const bad=h.slice();bad[i]=0;assert.throws(()=>verifyElf(bad));}assert.throws(()=>verifyElf(h.slice(0,32)));});
 
-test("run provenance rejects moved or malformed source, workflow and run identity",function(){const r=runFixture();verifyRun(r);verifyRun({...r,source:'main',sourceSha:r.baseSha,prNumber:''});for(const edit of [{repository:'other/repo'},{platform:'ios'},{sourceSha:'main'},{baseSha:r.sourceSha},{orchestrationSha:r.sourceSha},{prNumber:'../31'},{attempt:'2'},{runId:'abc'},{lockDigest:'wrong'}])assert.throws(()=>verifyRun({...r,...edit}));});
+test("run provenance rejects moved or malformed source, workflow and run identity",function(){const r=runFixture();verifyRun(r);verifyRun({...r,source:'main',sourceSha:r.baseSha,prNumber:''});for(const edit of [{repository:'other/repo'},{platform:'ios'},{platform:'all'},{mode:'release'},{mode:undefined},{sourceSha:'main'},{baseSha:r.sourceSha},{orchestrationSha:r.sourceSha},{prNumber:'../31'},{attempt:'2'},{runId:'abc'},{lockDigest:'wrong'}])assert.throws(()=>verifyRun({...r,...edit}));});
 
 test("compile evidence binds source, bundle, APK and signed Gradle digest",function(){const x=compileFixture();verifyCompileEvidence(x.build,x.prep,x.run,x.actual);for(const edit of [{apkSha256:'0'.repeat(64)},{bundleSha256:'0'.repeat(64)},{apkBytes:0},{bundleBytes:1},{signedGradleSha256:'0'.repeat(64)}])assert.throws(()=>verifyCompileEvidence(x.build,x.prep,x.run,{...x.actual,...edit}));assert.throws(()=>verifyCompileEvidence({...x.build,deviceAccepted:true},x.prep,x.run,x.actual));});
 

@@ -8,7 +8,7 @@ import { QA_IDENTITY } from './mobile-qa-identity.mjs';
 import { FINAL_CHECKS as CHECKS } from './verify-mobile-qa-apk.mjs';
 
 const DIGEST=/^[a-f0-9]{64}$/,SHA=/^[a-f0-9]{40}$/,NUM=/^[1-9][0-9]*$/;
-const PKG=QA_IDENTITY.androidPackage,APK="Tanik-QA.apk",NAMES=Object.freeze(["Tanik-QA.apk","SHA256SUMS","build-info.json"]);
+const PKG=QA_IDENTITY.androidPackage,APK="Tanik-debug.apk",NAMES=Object.freeze([APK,"SHA256SUMS","build-info.json"]);
 const FIXED=Object.freeze({
   "node": "v24.22.3",
   "npm": "11.19.1",
@@ -24,17 +24,17 @@ const FIXED=Object.freeze({
 function isString(v,re){return typeof v==='string'&&re.test(v);}
 
 export function validateContext(c){
-  if(c?.repository!=='im-tnyx/TK-Money'||c.platform!=='android'||!isString(c.sourceSha,SHA)||!isString(c.baseSha,SHA)||c.orchestrationSha!==c.baseSha||
+  if(c?.repository!=='im-tnyx/TK-Money'||c.platform!=='android'||c.mode!=='build'||!isString(c.sourceSha,SHA)||!isString(c.baseSha,SHA)||c.orchestrationSha!==c.baseSha||
     !isString(c.runId,NUM)||!isString(c.runNumber,NUM)||c.attempt!=='1'||!isString(c.manifestDigest,DIGEST)||!isString(c.lockDigest,DIGEST)||
     !((c.source==='main'&&c.prNumber===''&&c.sourceSha===c.baseSha)||(c.source==='pr'&&isString(c.prNumber,NUM)&&c.sourceSha!==c.baseSha)))throw Error('Invalid artifact run context.');
   return c;
 }
 
-export function artifactName(c){validateContext(c);return 'Tanik-Android-QA-'+c.sourceSha+'-run-'+c.runId+'-attempt-'+c.attempt;}
+export function artifactName(c){validateContext(c);return 'Tanik-Android-Build-'+c.sourceSha+'-run-'+c.runId+'-attempt-'+c.attempt;}
 
 export function publicBuildInfo(report,compile,context,measured){
   const c=validateContext(context),s=report?.source,r=report?.run,a=report?.apk,t=report?.toolchain,m=report?.manifest,p=report?.prepared;
-  if(report?.schemaVersion!==1||report.repository!==c.repository||s?.kind!==c.source||s.prNumber!==(c.prNumber||null)||s.sha!==c.sourceSha||s.baseSha!==c.baseSha||s.orchestrationSha!==c.orchestrationSha||
+  if(report?.schemaVersion!==2||report.repository!==c.repository||report.platform!==c.platform||report.buildMode!==c.mode||s?.kind!==c.source||s.prNumber!==(c.prNumber||null)||s.sha!==c.sourceSha||s.baseSha!==c.baseSha||s.orchestrationSha!==c.orchestrationSha||
     s.manifestSha256!==c.manifestDigest||s.lockSha256!==c.lockDigest||r?.id!==c.runId||r.number!==c.runNumber||r.attempt!==c.attempt||
     report.dataMode!=='synthetic-only'||report.fullIntegrityAccepted!==true||report.deviceAccepted!==false||
     !report.checks||Object.keys(report.checks).length!==CHECKS.length||CHECKS.some(k=>report.checks[k]!==true)||
@@ -56,7 +56,7 @@ export function publicBuildInfo(report,compile,context,measured){
     new Set(libs.map(l=>l.name)).size!==libs.length||!libs.some(l=>l.name==='lib/arm64-v8a/libreactnative.so')||!libs.some(l=>l.name==='lib/arm64-v8a/libhermes.so'))throw Error('Missing final native library evidence.');
   // Reconstruct a bounded public schema. Do not copy raw logs, environment,
   // arbitrary verifier fields, input paths or signing material.
-  return {schemaVersion:1,artifact:{name:artifactName(c),retentionDays:7},repository:c.repository,
+  return {schemaVersion:2,artifact:{name:artifactName(c),retentionDays:7},repository:c.repository,platform:c.platform,buildMode:c.mode,
     source:{kind:c.source,prNumber:c.prNumber||null,sha:c.sourceSha,baseSha:c.baseSha,orchestrationSha:c.orchestrationSha,manifestSha256:c.manifestDigest,lockSha256:c.lockDigest},
     run:{id:c.runId,number:c.runNumber,attempt:c.attempt},toolchain:{...FIXED,javaVersion},
     apk:{name:APK,package:PKG,label:QA_IDENTITY.name,variant:'debug',abi:'arm64-v8a',versionName:a.versionName,versionCode:a.versionCode,sha256:a.sha256,bytes:a.bytes,certificateSha256:a.certificateSha256,signingMode:'ephemeral-debug',bundleSha256:a.bundleSha256,bundleBytes:a.bundleBytes},
@@ -132,7 +132,7 @@ export function stageMobileQa({workspace,stage,runnerTemp,orchestration,context}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   process.umask(0o077);
-  const [workspace,stage,runnerTemp,orchestration,repository,source,platform,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest]=process.argv.slice(2);
-  try{stageMobileQa({workspace,stage,runnerTemp,orchestration,context:{repository,source,platform,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest}});}
+  const [workspace,stage,runnerTemp,orchestration,repository,source,platform,mode,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest]=process.argv.slice(2);
+  try{stageMobileQa({workspace,stage,runnerTemp,orchestration,context:{repository,source,platform,mode,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest}});}
   catch(error){console.error('QA artifact staging stopped: '+error.message);process.exitCode=1;}
 }

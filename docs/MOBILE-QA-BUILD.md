@@ -1,17 +1,20 @@
-# Tanik Mobile QA Build
+# TANIK MOBILE BUILD
 
-Status: QA4b standalone Android identity candidate; actual native build/upload NOT_RUN. No verified APK is available yet. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
+Status: QA4c manual interface and artifact naming candidate; actual native build/upload NOT_RUN. No verified APK is available yet. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
 
 ## Manual workflow
 
-Once separately reviewed and delivered to the default branch, open Actions > Tanik Mobile QA Build > Run workflow. Use the workflow from main. Only a fresh dispatch by the repository owner is admitted; reruns, other actors and non-main workflow refs are rejected by the reviewed workflow. Dispatch again when the selected source moves.
+Once separately reviewed and delivered to the default branch, open Actions > TANIK MOBILE BUILD > Run workflow. Use the workflow from main. Only a fresh dispatch by the repository owner is admitted; reruns, other actors and non-main workflow refs are rejected by the reviewed workflow. Dispatch again when the selected source moves.
 
 | Input | Main build | PR build |
 | --- | --- | --- |
 | platform | android | android |
+| mode | build | build |
 | source | main | pr |
 | pr_number | empty | open owner PR number, for example 31 |
 | expected_sha | empty or exact current main SHA | exact full lowercase 40-character PR head SHA |
+
+Dropdowns expose platform `android | ios | all`, mode `build | release`, and source `main | pr`. Defaults: android/build/main. A selected branch must be represented by an open same-repository owner PR and its exact head SHA; arbitrary branch names are not admitted. Only Android testing build is currently implemented. iOS/all are explicitly rejected until QA6/QA7; release is main-only and explicitly rejected until QA8. No downgrade, skipped-build success or release artifacts are possible in this slice. Mode is checked at admission, both source revalidations, final verifier and staging; public build-info schema v2 binds platform and buildMode. The workflow file stays `mobile-qa-build.yml` to avoid unnecessary path churn.
 
 Main selection resolves the immutable dispatch commit, verifies it is still current main, and rejects conflicting inputs. PR selection checks numeric PR identity, owner account ID, both repository IDs and names, open state, base branch main, exact expected head and base SHA, and merge-base equality with current main. The PR must be ahead of and not behind main. The selector checks the PR and main again after the comparison. Explicitly admitted owner drafts are permitted for synthetic QA; this is not independent review or production approval. Forks and arbitrary refs are not admitted. If any check fails, reconcile or dispatch again.
 
@@ -20,7 +23,7 @@ Main selection resolves the immutable dispatch commit, verifies it is still curr
 - The workflow runs admission logic from the trusted main dispatch SHA, not from the selected PR. Actions are pinned, checkout does not retain credentials, and only contents/pull-requests read permissions are granted. The ephemeral GitHub token is scoped to the metadata step; no EAS token, protected Environment, release credentials, build secrets or artifact publishing are involved in QA1c.
 - The runner receives user inputs via environment variables, not shell interpolation. The selector validates before constructing API paths, uses fixed repository and GitHub host, bounded read-only metadata requests, validates response fields and writes only validated numeric/SHA/enum outputs. The admission job does not check out or execute selected source. The preparation job uses a separate scratch checkout.
 - The checks in a reviewed workflow are not an authorization boundary against a separately modified workflow run on another ref. Repository permissions and secret/environment protections must remain enforced independently. The QA build lane must never have privileged secrets or write tokens.
-- QA1c revalidates live admission, compares all five immutable outputs and verifies exact checked-out SHA, manifest and lock digests in a disposable workspace. It performs npm ci with lifecycle scripts disabled, not app execution. Later native-generation steps must revalidate again before executing selected app code and must never receive privileged credentials. Admission success is neither compile success nor proof of device acceptance.
+- QA1c revalidates live admission, compares all six immutable outputs including mode and verifies exact checked-out SHA, manifest and lock digests in a disposable workspace. It performs npm ci with lifecycle scripts disabled, not app execution. Later native-generation steps must revalidate again before executing selected app code and must never receive privileged credentials. Admission success is neither compile success nor proof of device acceptance.
 - Expo Go, its Projects card, existing EAS build/OTA and Codespaces Live are unchanged. Future QA identity/signing and encrypted financial storage remain separately gated; use synthetic data only, never release credentials or real financial records.
 
 ## Android native preparation (QA1c)
@@ -46,7 +49,7 @@ Owner accepted the QA2a isolated identity/signing policy with Go on 2026-12-10 I
 
 The owner-directed target for new standalone Tanik builds is `com.tanik`, display name Tanik, slug/scheme `tanik`, and no .qa package suffix. QA4b implements this in the Android scratch projection, generated namespace/application ID checks, APK badging, merged manifest/resource verification and public build-info. Owner now approved `com.tanik` for shared Expo/EAS Android and iOS config as well. Project ID, preview workflow, channel and Expo Go runtime policies are unchanged. Old-ID installs cannot upgrade in place. iOS bundle ID is configured; standalone IPA build remains QA6. Native signing, store availability and device acceptance remain unverified.
 
-The shorter package prefix includes the legacy `com.tanik.tio` namespace. Reject both that namespace and its former QA descendants in source/merged provider authorities, including placeholders that would resolve to them, and require the exact new package, scheme, custom permission and resource identity. Shared source identity is approved; Play/App Store identifier availability, credentials and device migration remain gated. Same-ID EAS and standalone apps cannot coexist as separate native installs; never install synthetic builds over real data. Actual Expo Prebuild, Gradle, manifest, provider/deep-link behavior on device and existing EAS device behavior remain NOT_RUN. Keep synthetic-only, backup exclusions, embedded development JS, disabled QA OTA, no EAS metadata and run-local signing unchanged; never install over real-data storage. Persistent signing is QA4d. Current artifact filenames and workflow contract remain until the separate interface/packaging slice.
+The shorter package prefix includes the legacy `com.tanik.tio` namespace. Reject both that namespace and its former QA descendants in source/merged provider authorities, including placeholders that would resolve to them, and require the exact new package, scheme, custom permission and resource identity. Shared source identity is approved; Play/App Store identifier availability, credentials and device migration remain gated. Same-ID EAS and standalone apps cannot coexist as separate native installs; never install synthetic builds over real data. Actual Expo Prebuild, Gradle, manifest, provider/deep-link behavior on device and existing EAS device behavior remain NOT_RUN. Keep synthetic-only, backup exclusions, embedded development JS, disabled QA OTA, no EAS metadata and run-local signing unchanged; never install over real-data storage. Persistent signing is QA4d. QA4c now defines the manual interface and testing artifact names; actual native run remains unverified.
 
 ## QA2a isolated Android identity and signing (historical; identity superseded by QA4b)
 
@@ -107,13 +110,13 @@ Verify ZIP integrity and 16 KiB alignment of uncompressed shared-library entries
 
 After successful final APK verification, a distinct credential-free staging step reads the local verification and compile evidence and rechecks the admitted source, base/orchestration, run identity, manifest/lock digests, all required verification flags, package, ABI, version, toolchain, certificate, and measured APK size/hash. Reconstruct a bounded public build-info schema rather than copy the raw report, environment, logs or scratch paths. Verify the staged APK certificate and badging again using the Android SDK. Reject missing, stale, changed, symlinked or unexpected files. Stage into a fresh runner-temp directory separate from source and orchestration, and check its exact file set plus both checksums before upload.
 
-The pinned [upload-artifact v7.0.2](https://github.com/actions/upload-artifact/releases/tag/v7.0.2) action receives exactly three file paths, not a directory wildcard. Requested retention is seven days (subject to repository policy), compression 0 for already compressed APK, fail on missing output, no overwrite or hidden files. Default success gating prevents upload after failed admission, build, verification or staging. Artifact name: Tanik-Android-QA-<full-source-SHA>-run-<run-ID>-attempt-<attempt>. Only current run's runtime artifact upload capability is used, no write-scoped GitHub token, production secret, release or persistent key.
+The pinned [upload-artifact v7.0.2](https://github.com/actions/upload-artifact/releases/tag/v7.0.2) action receives exactly three file paths, not a directory wildcard. Requested retention is seven days (subject to repository policy), compression 0 for already compressed APK, fail on missing output, no overwrite or hidden files. Default success gating prevents upload after failed admission, build, verification or staging. Artifact name: Tanik-Android-Build-<full-source-SHA>-run-<run-ID>-attempt-<attempt>. Only current run's runtime artifact upload capability is used, no write-scoped GitHub token, production secret, release or persistent key.
 
 | File | Contents |
 | --- | --- |
-| Tanik-QA.apk | Verified ARM64 debug APK, renamed without modifying bytes |
-| SHA256SUMS | SHA-256 of Tanik-QA.apk and build-info.json |
-| build-info.json | Public source/run/toolchain/version/signing certificate/bundle hashes and static verification summary; deviceAccepted=false |
+| Tanik-debug.apk | Verified ARM64 debug APK, renamed without modifying bytes |
+| SHA256SUMS | SHA-256 of Tanik-debug.apk and build-info.json |
+| build-info.json | Public schema v2 platform/buildMode, source/run/toolchain/version/signing certificate/bundle hashes and static verification summary; deviceAccepted=false |
 
 After authorized main delivery and a successful manual workflow, open the run summary or Artifacts section, download the ZIP while available, extract it and run sha256sum --check --strict SHA256SUMS from the extracted directory (or use an equivalent local SHA-256 utility). Compare the source SHA and certificate fingerprint in build-info.json before installing. The summary archive digest is the GitHub artifact ZIP digest, not the APK hash. Download requires GitHub sign-in and repository access; this repository is public, so treat the artifact as public synthetic test distribution. No real financial data, database, signing files, raw logs, credentials or whole scratch tree may be uploaded. The APK may contain embedded application source/assets; filename checks are not comprehensive secret detection. Do not use this lane for production or expose credentials to selected code. Local provenance is not cryptographically signed attestation. Different ephemeral signing certificates cannot update each other; never auto-uninstall or clear data.
 
