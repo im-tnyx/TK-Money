@@ -124,6 +124,11 @@ export function createAccountCloseFailureSession(deps: CloseFailureDependencies)
     const opened: Connection[] = []; // Witness only, never the target.
     const counts = { opens: 0, closes: 0, prepared: 0, operations: 0 };
     let nativeBusy = false;
+    let closeAttempted = false;
+    // Independent diagnostic safety latch: a broken product guard must not reach
+    // SQLite after the first close attempt. Increment boundary counters first so
+    // an accidental raw invocation still fails the guard/counter assertions.
+    const beforeRawOperation = () => { counts.operations++; requireState(!closeAttempted); };
     let target: Connection | undefined;
     try {
       const directory = await deps.reserveFresh();
@@ -132,29 +137,34 @@ export function createAccountCloseFailureSession(deps: CloseFailureDependencies)
       const raw = createExpoSqliteOpener(async (name, settings, path) => {
         requireState(name === ACCOUNT_CLOSE_FAILURE_NAME && path === directory);
         counts.opens++;
+        requireState(!closeAttempted);
         const native = await deps.open(ACCOUNT_CLOSE_FAILURE_NAME, { ...settings, ...failureOptions }, directory);
         target = native;
         held.push(native);
         requireState(native.databasePath === directory + '/' + ACCOUNT_CLOSE_FAILURE_NAME);
         return {
-          execAsync: async sql => { counts.operations++; await native.execAsync(sql); },
+          execAsync: async sql => { beforeRawOperation(); await native.execAsync(sql); },
           getFirstAsync: async <T>(sql: string, params: Parameters<ExpoSqliteConnection['getFirstAsync']>[1]) => {
-            counts.operations++; return native.getFirstAsync<T>(sql, params);
+            beforeRawOperation(); return native.getFirstAsync<T>(sql, params);
           },
           getAllAsync: async <T>(sql: string, params: Parameters<ExpoSqliteConnection['getAllAsync']>[1]) => {
-            counts.operations++; return native.getAllAsync<T>(sql, params);
+            beforeRawOperation(); return native.getAllAsync<T>(sql, params);
           },
-          runAsync: async (sql, params) => { counts.operations++; return native.runAsync(sql, params); },
+          runAsync: async (sql, params) => { beforeRawOperation(); return native.runAsync(sql, params); },
           closeAsync: async () => {
             counts.closes++;
+            requireState(!closeAttempted);
+            closeAttempted = true;
             try { await native.closeAsync(); }
             catch (error) { nativeBusy = isOutstandingStatementCloseBusy(error); throw error; }
           },
         };
       }, { name: ACCOUNT_CLOSE_FAILURE_NAME, directory });
       const runtime = {};
+      held.push(runtime); // Preserve the isolated registry and its terminal lease for this session.
       const open = createProcessExclusiveConnectionOpener(raw, { owner: {}, version: 'v3', runtime });
       const writer = await open();
+      held.push(writer);
       requireState(target);
       stage = 'baseline';
       await schema(writer, []);
@@ -164,7 +174,7 @@ export function createAccountCloseFailureSession(deps: CloseFailureDependencies)
         "; INSERT INTO close_accounts VALUES ('synthetic-account',10000);" +
         " INSERT INTO close_receipts VALUES ('seed',10000); PRAGMA user_version=1; COMMIT;");
       await payload(writer);
-      counts.operations++;
+      beforeRawOperation();
       requireState(!await target.isInTransactionAsync());
       stage = 'prepare';
       counts.prepared++;

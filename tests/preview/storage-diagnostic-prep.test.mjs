@@ -127,5 +127,9 @@ test('native close diagnostic has a dedicated scratch and holds all controls on 
   assert.match(source, /createExpoSqliteOpener\(/);
   assert.match(source, /createProcessExclusiveConnectionOpener\(raw,/);
   assert.match(source, /await target\.prepareAsync\(/);
+  assert.match(source, /held\.push\(runtime\)/);
+  assert.match(source, /held\.push\(writer\)/);
+  assert.match(source, /counts\.closes\+\+;\s*requireState\(!closeAttempted\);\s*closeAttempted = true;\s*try \{ await native\.closeAsync\(\); \}/);
+  assert.match(source, /counts\.operations\+\+; requireState\(!closeAttempted\);/);
   assert.doesNotMatch(source, /\.finalizeAsync\(|SYNTHETIC_CASH_DATABASE_NAME|createReservedSyntheticConnectionOpener/);
 });
