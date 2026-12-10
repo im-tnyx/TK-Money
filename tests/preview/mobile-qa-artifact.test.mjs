@@ -70,7 +70,11 @@ test('only the success-gated pinned artifact upload receives the three staged pa
   assert.equal((workflow.match(/actions\/upload-artifact@/g)||[]).length,1);
   assert.match(upload,/uses: actions\/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9/);
   assert.match(upload,/if: success\(\)/);
-  assert.match(upload,/retention-days: 7/);
+  assert.match(upload,/retention-days: \$\{\{ steps\.artifact\.outputs\.retention \}\}/);
+  const stage=workflow.slice(workflow.indexOf('      - name: Stage verified QA artifact'),workflow.indexOf('      - name: Upload verified QA artifact'));
+  assert.match(stage,/role=ephemeral\n          prefix=Tanik-Android-Build\n          retention=7\n          if \[ "\$ADMITTED_SIGNING" = persistent-test \]; then\n            role=signing-input\n            prefix=Tanik-Android-Signing-Input\n            retention=1\n          fi/);
+  assert.match(stage,/"\$MANIFEST_DIGEST" "\$LOCK_DIGEST" "\$role"/);
+  assert.match(stage,/"\$retention" >> "\$GITHUB_OUTPUT"/);
   assert.match(upload,/if-no-files-found: error/);
   assert.match(upload,/overwrite: false/);
   assert.match(upload,/include-hidden-files: false/);
@@ -80,7 +84,6 @@ test('only the success-gated pinned artifact upload receives the three staged pa
   assert.match(workflow,/sha256sum --check --strict SHA256SUMS/);
   assert.ok(workflow.includes('prefix=Tanik-Android-Build'));
   assert.ok(workflow.includes('prefix=Tanik-Android-Signing-Input'));
-  assert.match(workflow,/retention-days: \$\{\{ steps\.artifact\.outputs\.retention \}\}/);
   assert.doesNotMatch(workflow,/secrets\.|: write\b|assembleRelease/);
 });
 

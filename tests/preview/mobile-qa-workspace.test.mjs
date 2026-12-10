@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { TOOLCHAIN, validateTree, validateLock, requireSelection } from '../../scripts/native/prepare-mobile-qa-workspace.mjs';
 
-const validPaths = ["package.json","package-lock.json","app.json","app.config.js",".nvmrc","assets/icon.png"];
+const validPaths = ["package.json","package-lock.json","app.json","app.config.js",".nvmrc","config/expo-project.json","src/app/_layout.tsx","src/shared/assets/fonts/nunito/Nunito_400Regular.ttf"];
 const rawTree = paths=>paths.map(path=>'100644 blob '+'a'.repeat(40)+'\t'+path+'\0').join('');
 const validManifest = {
   "name": "tk-money",
@@ -28,6 +29,22 @@ function lockFixture(){
 }
 
 test("tree admits full regular app sources and assets", function(){assert.deepEqual(validateTree(rawTree(validPaths)),validPaths);});
+test("actual checked-out repository tree and dependency lock satisfy native admission",function(){
+  const tree=execFileSync('git',['ls-tree','-r','-z','--full-tree','HEAD'],{encoding:'utf8',timeout:30000,maxBuffer:32*1024*1024});
+  const paths=validateTree(tree);
+  assert.ok(paths.includes('src/shared/assets/fonts/nunito/Nunito_400Regular.ttf'));
+  assert.ok(paths.includes('src/app/_layout.tsx'));
+  const manifest=JSON.parse(readFileSync('package.json','utf8')),lock=JSON.parse(readFileSync('package-lock.json','utf8'));
+  assert.equal(validateLock(manifest,lock).expo,TOOLCHAIN.expo);
+});
+test("template-root assets or README alone cannot substitute for shared app assets",function(){
+  for(const path of ['assets/icon.png','src/shared/assets/README.md']){
+    assert.throws(()=>validateTree(rawTree([...validPaths.slice(0,-1),path])),/Tracked shared app assets missing/);
+  }
+  for(const path of ['config/expo-project.json','src/app/_layout.tsx']){
+    assert.throws(()=>validateTree(rawTree(validPaths.filter(p=>p!==path))),/Required app source file missing/);
+  }
+});
 
 test("tree rejects missing files/assets, native directories, local config and unsafe paths", function(){for(const path of ['android/build.gradle','ios/Podfile','.npmrc','src/.gitattributes','.gitmodules','.env.local','node_modules/a.js','src/../x','src/a\\b','assets/\nname'])assert.throws(()=>validateTree(rawTree([...validPaths,path])));assert.throws(()=>validateTree(rawTree(validPaths.slice(0,-1))));assert.throws(()=>validateTree(rawTree(validPaths.slice(1))));});
 

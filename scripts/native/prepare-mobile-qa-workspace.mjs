@@ -36,8 +36,9 @@ export function validateTree(raw) {
       /^(?:android|ios)(?:\/|$)/i.test(path)||seen.has(path))throw Error('Unsupported tracked path in QA source.');
     seen.add(path);
   }
-  for(const path of ['package.json','package-lock.json','app.json','app.config.js','.nvmrc'])if(!seen.has(path))throw Error('Required app source file missing: '+path);
-  if(![...seen].some(p=>p.startsWith('assets/')))throw Error('Tracked app assets missing.');
+  for(const path of ['package.json','package-lock.json','app.json','app.config.js','.nvmrc','config/expo-project.json','src/app/_layout.tsx'])if(!seen.has(path))throw Error('Required app source file missing: '+path);
+  // The app's actual asset root is src/shared/assets, not the Expo template's assets/.
+  if(![...seen].some(p=>p.startsWith('src/shared/assets/')&&/\.(?:ttf|otf|png|jpe?g|webp|svg)$/i.test(p)))throw Error('Tracked shared app assets missing.');
   return [...seen];
 }
 
