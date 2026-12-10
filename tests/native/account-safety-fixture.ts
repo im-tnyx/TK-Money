@@ -1,5 +1,85 @@
 /** Manual, disposable native SQLite diagnostic. Never pass the reserved Account file. */
 export const ACCOUNT_SAFETY_NAME = 'tk-money-account-safety-fixture-v1.db';
+
+export const ACCOUNT_SAFETY_DIRECTORY = 'tk-money-account-safety-fixture-v1';
+type ScratchReason = 'document-unavailable' | 'document-path-invalid' | 'document-inaccessible' |
+  'scratch-constructor-failed' | 'scratch-path-invalid' | 'scratch-path-mismatch' |
+  'scratch-status-failed' | 'scratch-already-exists' | 'scratch-create-failed' |
+  'scratch-missing-or-inaccessible' | 'scratch-list-failed' | 'scratch-not-empty' |
+  'database-check-failed' | 'database-path-mismatch' | 'database-missing-or-inaccessible';
+
+type DirectoryIdentity = Readonly<{ uri: string; exists: boolean }>;
+type AccountScratchDirectory = DirectoryIdentity & {
+  create(options: { intermediates: false; overwrite: false; idempotent: false }): void;
+  list(): readonly unknown[];
+};
+export type AccountScratchAccess = Readonly<{
+  document: () => DirectoryIdentity;
+  scratch: (uri: string) => AccountScratchDirectory;
+  database: (uri: string) => DirectoryIdentity;
+}>;
+
+class AccountScratchError extends Error {
+  readonly reason: ScratchReason;
+  constructor(reason: ScratchReason) {
+    super(reason);
+    this.reason = reason;
+  }
+}
+
+function readScratch<T>(reason: ScratchReason, read: () => T): T {
+  try { return read(); } catch { throw new AccountScratchError(reason); }
+}
+
+/** Android native file URIs may use a single slash; accept only local absolute
+ * ASCII sandbox paths, never authorities, encoded paths or traversal. */
+function localFilePath(uri: string, reason: ScratchReason): string {
+  const match = /^file:(?:\/\/)?(\/[A-Za-z0-9._/-]+)$/u.exec(uri);
+  if (!match) throw new AccountScratchError(reason);
+  const path = match[1].replace(/\/$/, '');
+  if (path.slice(1).split('/').some(part => !part || part === '.' || part === '..')) throw new AccountScratchError(reason);
+  return path;
+}
+
+function accountScratch(access: AccountScratchAccess) {
+  const document = readScratch('document-unavailable', access.document);
+  const parent = localFilePath(readScratch('document-unavailable', () => document.uri), 'document-path-invalid');
+  if (!readScratch('document-inaccessible', () => document.exists)) throw new AccountScratchError('document-inaccessible');
+  const path = parent + '/' + ACCOUNT_SAFETY_DIRECTORY;
+  const uri = 'file://' + path;
+  const dir = readScratch('scratch-constructor-failed', () => access.scratch(uri));
+  const verifyPath = () => {
+    if (localFilePath(readScratch('scratch-path-invalid', () => dir.uri), 'scratch-path-invalid') !== path) {
+      throw new AccountScratchError('scratch-path-mismatch');
+    }
+  };
+  verifyPath();
+  return { dir, path, uri, verifyPath };
+}
+
+/** Fresh reservation remains exclusive; a failed attempt is never reset or reused. */
+export function reserveAccountScratch(access: AccountScratchAccess): string {
+  const { dir, path, verifyPath } = accountScratch(access);
+  if (readScratch('scratch-status-failed', () => dir.exists)) throw new AccountScratchError('scratch-already-exists');
+  readScratch('scratch-create-failed', () => dir.create({ intermediates: false, overwrite: false, idempotent: false }));
+  verifyPath();
+  if (!readScratch('scratch-status-failed', () => dir.exists)) throw new AccountScratchError('scratch-missing-or-inaccessible');
+  if (readScratch('scratch-list-failed', () => dir.list()).length !== 0) throw new AccountScratchError('scratch-not-empty');
+  return path;
+}
+
+/** Restart inspection must find the exact existing file; never create a directory here. */
+export function locateAccountScratch(access: AccountScratchAccess): string {
+  const { dir, path, uri } = accountScratch(access);
+  if (!readScratch('scratch-status-failed', () => dir.exists)) throw new AccountScratchError('scratch-missing-or-inaccessible');
+  const file = readScratch('database-check-failed', () => access.database(uri + '/' + ACCOUNT_SAFETY_NAME));
+  if (localFilePath(readScratch('database-check-failed', () => file.uri), 'database-path-mismatch') !== path + '/' + ACCOUNT_SAFETY_NAME) {
+    throw new AccountScratchError('database-path-mismatch');
+  }
+  if (!readScratch('database-check-failed', () => file.exists)) throw new AccountScratchError('database-missing-or-inaccessible');
+  return path;
+}
+
 const options = Object.freeze({ useNewConnection: true as const, enableChangeListener: false as const });
 type Connection = Readonly<{
   databasePath: string;
@@ -13,7 +93,12 @@ type Dependencies = Readonly<{
 }>;
 type ReopenDependencies = Readonly<{ locateExisting: () => Promise<string>; open: Dependencies['open'] }>;
 type Stage = 'reservation' | 'open' | 'same-file' | 'alias' | 'lock' | 'rollback' | 'abandoned-transaction' | 'ambiguous-response' | 'close' | 'reopen' | 'busy';
-export type AccountSafetyResult = Readonly<{ status: 'pass' } | { status: 'blocked'; stage: Stage }>;
+export type AccountSafetyResult = Readonly<{ status: 'pass' } | { status: 'blocked'; stage: Stage; reason?: ScratchReason }>;
+function blocked(stage: Stage, error: unknown): AccountSafetyResult {
+  return stage === 'reservation' && error instanceof AccountScratchError
+    ? { status: 'blocked', stage, reason: error.reason }
+    : { status: 'blocked', stage };
+}
 let active = false;
 
 function requireFixture(value: unknown): asserts value {
@@ -96,7 +181,7 @@ export async function runAccountSafetyFixture(deps: Dependencies): Promise<Accou
     requireFixture((await reopened.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version === 0);
     await reopened.closeAsync(); opened.splice(opened.indexOf(reopened), 1);
     return { status: 'pass' };
-  } catch { return { status: 'blocked', stage }; }
+  } catch (error) { return blocked(stage, error); }
   finally {
     // A failed close or unknown transaction outcome is never converted to PASS.
     for (const db of opened.reverse()) { try { await db.closeAsync(); } catch { /* preserve blocked result */ } }
@@ -134,7 +219,7 @@ export async function inspectAccountSafetyAfterRestart(deps: ReopenDependencies)
     stage = 'close';
     await db.closeAsync(); db = null;
     return { status: 'pass' };
-  } catch { return { status: 'blocked', stage }; }
+  } catch (error) { return blocked(stage, error); }
   finally { if (db) { try { await db.closeAsync(); } catch { /* preserve blocked result */ } } active = false; }
 }
 
