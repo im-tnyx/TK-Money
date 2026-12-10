@@ -15,6 +15,7 @@ export type IntegratedAccountEntry = Readonly<{ snapshot: RuntimeSnapshot; targe
  * Entry tickets are transient in-memory capabilities, not route parameters.
  * Existing focus-scoped navigation and editor lease gates still own dispatch. */
 export function createIntegratedAccountScreenAdapter(owner: ScreenOwner) {
+  const issued = new WeakSet<IntegratedAccountEntry>();
   function getRuntime(shown: IntegratedV10Snapshot): IntegratedV10Runtime | null {
     if (owner.getSnapshot() !== shown || shown.status !== 'runtime' ||
         shown.runtime.getSnapshot() !== shown.value) return null;
@@ -32,10 +33,12 @@ export function createIntegratedAccountScreenAdapter(owner: ScreenOwner) {
   function captureEntry(shown: IntegratedV10Snapshot, target: IntegratedAccountScreenTarget,
       isFocused: () => boolean): IntegratedAccountEntry | null {
     if (!isFocused() || !ready(shown) || !allowsTarget(shown, target)) return null;
-    return Object.freeze({ snapshot: shown, target: Object.freeze({ ...target }) });
+    const entry = Object.freeze({ snapshot: shown, target: Object.freeze({ ...target }) });
+    issued.add(entry);
+    return entry;
   }
   function isEntryCurrent(entry: IntegratedAccountEntry, isFocused: () => boolean): boolean {
-    return isFocused() && ready(entry.snapshot) && allowsTarget(entry.snapshot, entry.target);
+    return issued.has(entry) && isFocused() && ready(entry.snapshot) && allowsTarget(entry.snapshot, entry.target);
   }
   return Object.freeze({
     getSnapshot: () => owner.getSnapshot(),

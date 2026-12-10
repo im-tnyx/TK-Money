@@ -13,18 +13,18 @@ export type IntegratedDetailRead = Readonly<{ entry: IntegratedAccountEntry; his
 /** A destination admits the original ticket exactly once at mount, then
  * re-reads only that active account on fresh verified views of the same
  * runtime. Read and write capabilities remain local to this binding. */
-export function bindIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAccountEntry) {
+export function bindIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAccountEntry, isSceneCurrent: () => boolean = () => true) {
   if (entry.target.kind !== 'detail' || entry.target.source !== 'saved' ||
-      !adapter.isEntryCurrent(entry, () => true)) return null;
+      !adapter.isEntryCurrent(entry, isSceneCurrent)) return null;
   const admitted = adapter.getRuntime(entry.snapshot);
   if (!admitted) return null;
   const runtime = admitted, target = entry.target;
   let selection: IntegratedAccountEntry | null = null;
   let activeRead: object | null = null;
   let verifiedRead: IntegratedDetailRead | null = null;
-  const ownerCurrent = () => adapter.getRuntime(adapter.getSnapshot()) === runtime;
+  const ownerCurrent = () => isSceneCurrent() && adapter.getRuntime(adapter.getSnapshot()) === runtime;
   function eligible(shown: IntegratedV10Snapshot) {
-    return shown.status === 'runtime' && adapter.getRuntime(shown) === runtime &&
+    return isSceneCurrent() && shown.status === 'runtime' && adapter.getRuntime(shown) === runtime &&
       adapter.getStatus(shown).entryAllowed &&
       shown.value.rows?.some(row => row.account.id === target.accountId && row.account.status === 'active') === true;
   }
@@ -35,7 +35,7 @@ export function bindIntegratedAccountDetail(adapter: Adapter, entry: IntegratedA
     return ticket;
   }
   function isCurrent(ticket: IntegratedAccountEntry, focused: () => boolean) {
-    return selection === ticket && adapter.isEntryCurrent(ticket, focused);
+    return isSceneCurrent() && selection === ticket && adapter.isEntryCurrent(ticket, focused);
   }
   async function read(ticket: IntegratedAccountEntry, selected: () => boolean, focused: () => boolean) {
     if (!selected() || !isCurrent(ticket, focused)) return null;

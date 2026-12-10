@@ -290,10 +290,10 @@ test('integrated Manage reuses existing UI and one admitted runtime with verifie
   const binding = read('src/features/accounts/integrated-manage-accounts-binding.ts');
   const projection = read('src/features/accounts/application/shared-cash-management-view.ts');
   const route = read('src/app/(tabs)/more/manage-accounts.tsx');
-  assert.match(host, /<ManageAccountsScreen \{\.\.\.useIntegratedManageAccounts\(adapter, entry, onEntry, onExit\)\} \/>/);
-  assert.match(hook, /useState\(\(\) => \(\{ adapter, entry, binding: bindIntegratedManageAccounts\(adapter, entry\) \}\)\)/);
+  assert.match(host, /<ManageAccountsScreen \{\.\.\.useIntegratedManageAccounts\(adapter, entry, onEntry, onExit, isSceneCurrent\)\} \/>/);
+  assert.match(hook, /useState\(\(\) => \(\{ adapter, entry, binding: bindIntegratedManageAccounts\(adapter, entry, isSceneCurrent\) \}\)\)/);
   assert.match(hook, /useSyncExternalStore\(initial.adapter.subscribe, initial.adapter.getSnapshot, initial.adapter.getSnapshot\)/);
-  assert.match(binding, /entry.target.kind !== 'manage' \|\| !adapter.isEntryCurrent\(entry, \(\) => true\)/);
+  assert.match(binding, /entry.target.kind !== 'manage' \|\| !adapter.isEntryCurrent\(entry, isSceneCurrent\)/);
   assert.match(binding, /const cash = createSharedCashManagementView\(runtime\)/);
   assert.match(binding, /adapter.getRuntime\(shown\) === runtime &&\s*adapter.getStatus\(shown\).entryAllowed && cash.canManage\(\)/);
   assert.match(binding, /if \(shown.value.bankManagement === undefined \|\| !bankRows.every\(hasBankManagementRevision\)\) return null;/);
@@ -316,7 +316,7 @@ test('integrated Manage requires exact issued row and one claim, current sheet, 
   assert.match(binding, /if \(!prepared \|\| !selected\(\) \|\| !currentTarget\(displayed\)\) return null;/);
   assert.match(binding, /cash.manage\(prepared.command, revision\)\s*:\s*runtime.manageBankMetadata\(prepared.command, revision\)/);
   assert.match(binding, /if \(adapter.getSnapshot\(\) === shown\) \{[\s\S]*?return null;\s*\}[\s\S]*?try \{ onAdmitted\(\); \}/);
-  assert.match(hook, /focusRef.current === focus && navigation.isFocused\(\)/);
+  assert.match(hook, /focusRef.current === focus && navigation.isFocused\(\) && isSceneCurrent\(\)/);
   assert.match(hook, /editorRef.current === displayed && !submitting.current && displayed.preferences === preferences/);
   assert.match(hook, /kind === 'archive' && displayed.target.target.row.balance.minorUnits !== 0/);
   assert.match(hook, /canArchive: sheetCurrent && !isSubmitting && editor.target.target.row.balance.minorUnits === 0/);

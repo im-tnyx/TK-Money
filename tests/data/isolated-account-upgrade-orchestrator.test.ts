@@ -20,6 +20,8 @@ import { createIsolatedSharedV6AccountOwner, createIsolatedSharedV7AccountOwner,
   createIsolatedSharedV9AccountOwner, createIsolatedSharedV10AccountOwner } from '../../src/data/accounts/shared-v6-account-journal';
 import { getIntegratedAccountStatus, dispatchIntegratedAccountAction, canRecoverAccount, type IntegratedAccountAction } from '../../src/features/accounts/account-recovery-presentation';
 import { createIntegratedAccountScreenAdapter, type IntegratedAccountEntry } from '../../src/features/accounts/integrated-account-screen-adapter';
+import { createIntegratedAccountCompositionNavigation } from '../../src/features/accounts/integrated-account-composition-navigation';
+import { bindIntegratedAddAccount } from '../../src/features/accounts/integrated-add-account-binding';
 import { bindIntegratedAccountDetail, type IntegratedDetailBinding } from '../../src/features/accounts/integrated-account-detail-binding';
 import { bindIntegratedManageAccounts, type IntegratedManagementBinding } from '../../src/features/accounts/integrated-manage-accounts-binding';
 import { buildAccountDetail } from '../../src/features/accounts/account-detail-model';
@@ -1513,3 +1515,95 @@ test('C8c3e uncertain Bank archive requires explicit recovery and never repeats 
   assert.deepEqual(after.records.ledger_events, before.records.ledger_events);
   assert.deepEqual(after.records.ledger_entries, before.records.ledger_entries);
 }));
+
+for (const version of [3, 10] as const) {
+  test('C8c4 U02 V' + version + ' recovery and delayed Detail reads retain one owner across host remount and scene exit', async () => fixture(async (path, open, stats, faults) => {
+    await prepare(open, version, 'prepared');
+    const root = createIsolatedV10AccountComposition(open), adapter = createIntegratedAccountScreenAdapter(root);
+    const coordinator = createIntegratedAccountCompositionNavigation(adapter);
+    const initialHost = coordinator.attach(); assert.ok(initialHost);
+    let host = initialHost, focused = true, taps = 0;
+    const tap = () => { taps++; };
+    function overview() {
+      const scene = coordinator.getSnapshot(), shown = adapter.getSnapshot(), lease = host;
+      assert.equal(scene.kind, 'overview');
+      const scope = () => focused && lease.isCurrent(scene);
+      return { scene, shown, scope, view: buildIntegratedAccountOverviewPresentation(adapter, shown, {
+        preferences: defaultCurrencyPreferences(), gate: createSettingsNavigationGate(), tap, isFocused: scope,
+        isCurrencyCurrent: () => true, refreshing: false, onPullRefresh: () => {},
+        onEntry: entry => { assert.equal(lease.enter(scene, entry, scope), true); },
+      }) };
+    }
+    try {
+      const idle = overview();
+      assert.equal(idle.view.addDisabled, true);
+      assert.equal(coordinator.openManage(idle.scene, idle.shown, idle.scope), false);
+      assert.ok(idle.view.onRefresh); assert.equal(await idle.view.onRefresh(), true);
+      const prior = overview(); assert.ok(prior.view.recovery);
+      assert.equal(prior.view.recovery.status, 'prepared');
+      assert.equal(prior.view.overview, null); assert.equal(prior.view.addDisabled, true);
+      prior.view.onAdd(); prior.view.onOpenAccount('preserved');
+      assert.equal(coordinator.openManage(prior.scene, prior.shown, prior.scope), false);
+      assert.ok(prior.view.recovery.onResume);
+      assert.equal(host.release(), true);
+      const next = coordinator.attach(); assert.ok(next); host = next;
+      assert.equal(prior.scope(), false);
+      assert.equal(prior.view.recovery.onResume(), null);
+      assert.equal(host.isCurrent(prior.scene), false);
+      const pending = overview(); assert.ok(pending.view.recovery);
+      assert.ok(pending.view.recovery.onResume);
+      focused = false; assert.equal(pending.view.recovery.onResume(), null); focused = true;
+      assert.equal(await pending.view.recovery.onResume(), true);
+      assert.equal(pending.view.recovery.onResume(), null);
+      const committed = overview(); assert.ok(committed.view.recovery);
+      assert.equal(committed.view.recovery.status, 'committed');
+      assert.ok(committed.view.recovery.onAcknowledge);
+      assert.equal(await committed.view.recovery.onAcknowledge(), true);
+      if (version === 3) {
+        const continuation = overview(); assert.equal(continuation.view.overview, null);
+        assert.equal(physical(path).version, 3);
+        assert.ok(continuation.view.onRefresh);
+        assert.equal(await continuation.view.onRefresh(), true);
+      }
+      const home = overview(); assert.ok(home.view.overview);
+      const runtime = integrated(root).runtime, opens = stats.opens;
+      home.view.onOpenAccount('preserved');
+      const detail = coordinator.getSnapshot(); if (detail.kind !== 'detail') assert.fail('Detail not admitted');
+      const detailHost = host, detailScope = () => focused && detailHost.isCurrent(detail);
+      const binding = bindIntegratedAccountDetail(adapter, detail.entry, detailScope); assert.ok(binding);
+      const ticket = binding.capture(root.getSnapshot(), detailScope); assert.ok(ticket);
+      let release = () => {}, notify = () => {};
+      const wait = new Promise<void>(resolve => { release = resolve; }), entered = new Promise<void>(resolve => { notify = resolve; });
+      let first = true;
+      faults.awaitAll = async () => { if (first) { first = false; notify(); await wait; } };
+      const read = binding.read(ticket, detailScope, detailScope);
+      try {
+        await entered;
+        assert.equal(host.exit(detail, detail.entry, detailScope), true);
+        assert.equal(detailScope(), false);
+        assert.equal(host.exit(detail, detail.entry, () => true), false);
+      } finally { release(); }
+      assert.equal(await read, null);
+      assert.equal(binding.capture(root.getSnapshot(), () => true), null);
+      const addHome = overview(); addHome.view.onAdd();
+      const add = coordinator.getSnapshot(); if (add.kind !== 'add') assert.fail('Add not admitted');
+      const addHost = host, addScope = () => focused && addHost.isCurrent(add);
+      const editor = bindIntegratedAddAccount(adapter, add.entry, addScope); assert.ok(editor);
+      const lease = editor.attachEditor(() => { throw Error('Unused synthetic form'); }); assert.ok(lease);
+      assert.equal(host.release(), true);
+      const remount = coordinator.attach(); assert.ok(remount); host = remount;
+      assert.equal(editor.isCurrent(), false); assert.equal(await lease.retryRefresh(), false);
+      assert.equal(editor.attachEditor(() => { throw Error('Stale form'); }), null);
+      const blocked = overview(); assert.equal(blocked.view.overview, null); assert.equal(blocked.view.addDisabled, true);
+      assert.equal(coordinator.openManage(blocked.scene, blocked.shown, blocked.scope), false);
+      assert.equal(lease.release(), true); // Unmount cleanup can release its own retired lease.
+      const restored = overview(); assert.ok(restored.view.overview);
+      assert.equal(adapter.getRuntime(root.getSnapshot()), runtime);
+      assert.equal(stats.opens, opens); assert.equal(stats.peak, 1);
+      assert.equal(taps, version === 3 ? 5 : 4); // initialize, resume, acknowledge, optional Continue, Detail tap
+    } finally { host.release(); assert.equal(await root.close(), true); }
+    assert.equal(physical(path).version, 10);
+    assert.deepEqual(physical(path).records.pending_account_create, []);
+    assert.deepEqual(physical(path).records.pending_bank_lifecycle, []);
+  }));
+}

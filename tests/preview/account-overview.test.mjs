@@ -149,11 +149,11 @@ test('isolated V10 overview host reuses AccountScreen and the injected adapter w
   const host = read('src/features/accounts/isolated-v10-account-overview-screen.tsx');
   const hook = read('src/features/accounts/use-integrated-account-overview.ts');
   const presentation = read('src/features/accounts/integrated-account-overview-presentation.ts');
-  assert.match(host, /<AccountScreen \{\.\.\.useIntegratedAccountOverview\(adapter, onEntry\)\} \/>/);
+  assert.match(host, /<AccountScreen \{\.\.\.useIntegratedAccountOverview\(adapter, onEntry, isSceneCurrent\)\} \/>/);
   assert.match(hook, /useSyncExternalStore\(adapter.subscribe, adapter.getSnapshot, adapter.getSnapshot\)/);
   assert.match(hook, /useMemo\(createSettingsNavigationGate, \[adapter\]\)/);
   assert.match(hook, /focusRef.current === focus/);
-  assert.match(hook, /live.current.adapter === adapter && navigation.isFocused\(\)/);
+  assert.match(hook, /live.current.adapter === adapter && navigation.isFocused\(\) && isSceneCurrent\(\)/);
   assert.match(presentation, /adapter.captureEntry\(shown, target, options.isFocused\)/);
   assert.match(presentation, /adapter.isEntryCurrent\(ticket, options.isFocused\)/);
   assert.match(presentation, /kind: 'detail', source: 'saved', accountId/);

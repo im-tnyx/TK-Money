@@ -21,17 +21,17 @@ type Kind = 'rename' | 'archive';
 /** Pin the exact saved Manage entry once. New list revisions may only be
  * observed from the original V10 runtime. Cash is a projection, not another
  * writer; Bank admission uses exact persisted metadata and runtime revisions. */
-export function bindIntegratedManageAccounts(adapter: Adapter, entry: IntegratedAccountEntry) {
-  if (entry.target.kind !== 'manage' || !adapter.isEntryCurrent(entry, () => true)) return null;
+export function bindIntegratedManageAccounts(adapter: Adapter, entry: IntegratedAccountEntry, isSceneCurrent: () => boolean = () => true) {
+  if (entry.target.kind !== 'manage' || !adapter.isEntryCurrent(entry, isSceneCurrent)) return null;
   const admitted = adapter.getRuntime(entry.snapshot);
   if (!admitted) return null;
   const runtime = admitted;
   const cash = createSharedCashManagementView(runtime);
   let cached: IntegratedManagementList | null = null;
   const issued = new WeakSet<IntegratedManagementTarget>();
-  const ownerCurrent = () => adapter.getRuntime(adapter.getSnapshot()) === runtime;
+  const ownerCurrent = () => isSceneCurrent() && adapter.getRuntime(adapter.getSnapshot()) === runtime;
   function ready(shown: IntegratedV10Snapshot): shown is Snapshot {
-    return shown.status === 'runtime' && adapter.getRuntime(shown) === runtime &&
+    return isSceneCurrent() && shown.status === 'runtime' && adapter.getRuntime(shown) === runtime &&
       adapter.getStatus(shown).entryAllowed && cash.canManage();
   }
   function list(shown: IntegratedV10Snapshot): IntegratedManagementList | null {

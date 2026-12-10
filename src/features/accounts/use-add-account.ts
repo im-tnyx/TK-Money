@@ -186,7 +186,7 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null = null, i
   useEffect(() => {
     if (!exitRequested) return;
     return scheduleAccountEditorClose(closing, {
-      isFocused: () => exitRoute.current.navigation.isFocused(),
+      isFocused: () => exitRoute.current.navigation.isFocused() && (exitRoute.current.integrated?.isSceneCurrent?.() ?? true),
       canGoBack: () => !exitToAccount.current && exitRoute.current.navigation.canGoBack(),
       back: () => exitRoute.current.navigation.goBack(),
       replace: (href) => exitRoute.current.router.replace(href),
@@ -200,6 +200,7 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null = null, i
 
   function close() {
     if (!navigation.isFocused() || closing.current || saveEditor.isRunning()) return;
+    if (integrated?.isSceneCurrent && !integrated.isSceneCurrent()) return;
     exitToAccount.current = saveEditor.blocksEdits();
     requestAccountEditorClose(closing, () => {
       Keyboard.dismiss();

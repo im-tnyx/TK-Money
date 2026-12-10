@@ -9,7 +9,7 @@ import type { IntegratedAccountEntry } from './integrated-account-screen-adapter
 
 type Pull = Readonly<{ runtime: NonNullable<ReturnType<IntegratedOverviewAdapter['getRuntime']>> }>;
 
-export function useIntegratedAccountOverview(adapter: IntegratedOverviewAdapter, onEntry: (entry: IntegratedAccountEntry) => void) {
+export function useIntegratedAccountOverview(adapter: IntegratedOverviewAdapter, onEntry: (entry: IntegratedAccountEntry) => void, isSceneCurrent: () => boolean = () => true) {
   const shown = useSyncExternalStore(adapter.subscribe, adapter.getSnapshot, adapter.getSnapshot);
   const navigation = useNavigation(), { tap } = useHapticFeedback();
   const currency = useCurrencyPreferences();
@@ -33,7 +33,7 @@ export function useIntegratedAccountOverview(adapter: IntegratedOverviewAdapter,
     };
   }, [gate]));
   const isFocused = () => focus !== null && focusRef.current === focus &&
-    live.current.adapter === adapter && navigation.isFocused();
+    live.current.adapter === adapter && navigation.isFocused() && isSceneCurrent();
   const preferences = currency.isReady && !currency.hasReadError ? currency.preferences : null;
   const isCurrencyCurrent = () => {
     const now = currency.getSnapshot();

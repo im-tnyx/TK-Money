@@ -8,8 +8,8 @@ type Adapter = ReturnType<typeof createIntegratedAccountScreenAdapter>;
  * composition runtime while its own editor publishes. A released unsaved
  * review may re-enter only at the same verified revision; a saved or
  * detached session is retired. Never adopt a different owner's runtime. */
-export function bindIntegratedAddAccount(adapter: Adapter, entry: IntegratedAccountEntry) {
-  if (entry.target.kind !== 'add' || !adapter.isEntryCurrent(entry, () => true)) return null;
+export function bindIntegratedAddAccount(adapter: Adapter, entry: IntegratedAccountEntry, isSceneCurrent: () => boolean = () => true) {
+  if (entry.target.kind !== 'add' || !adapter.isEntryCurrent(entry, isSceneCurrent)) return null;
   const admittedRuntime = adapter.getRuntime(entry.snapshot);
   if (!admittedRuntime) return null;
   const runtime = admittedRuntime;
@@ -18,16 +18,26 @@ export function bindIntegratedAddAccount(adapter: Adapter, entry: IntegratedAcco
   let retired = false;
   function isCurrent(): boolean {
     const shown = adapter.getSnapshot();
-    if (retired || shown.status !== 'runtime' || adapter.getRuntime(shown) !== runtime) return false;
+    if (!isSceneCurrent() || retired || shown.status !== 'runtime' || adapter.getRuntime(shown) !== runtime) return false;
     return held ? held.isCurrent() && shown.value.editor?.id === held.id && shown.value.editor.attached
       : shown === expected && adapter.getStatus(shown).entryAllowed;
   }
   function attachEditor(readContext: () => SharedV10FormContext): V10EditorLease | null {
     if (held || !isCurrent()) return null;
-    const lease = runtime.attachEditor(readContext);
+    const lease = runtime.attachEditor(() => {
+      if (!isSceneCurrent()) throw new Error('Account editor scene retired');
+      return readContext();
+    });
     if (!lease) return null;
     held = lease;
     return Object.freeze({ ...lease,
+      isCurrent: () => isCurrent() && lease.isCurrent(),
+      save: (...args: Parameters<V10EditorLease['save']>) => isCurrent() ? lease.save(...args) : Promise.resolve(false),
+      reviewLoan: (...args: Parameters<V10EditorLease['reviewLoan']>) => isCurrent() ? lease.reviewLoan(...args) : null,
+      reviewInvestment: (...args: Parameters<V10EditorLease['reviewInvestment']>) => isCurrent() ? lease.reviewInvestment(...args) : null,
+      confirmLoan: (...args: Parameters<V10EditorLease['confirmLoan']>) => isCurrent() ? lease.confirmLoan(...args) : Promise.resolve(false),
+      confirmInvestment: (...args: Parameters<V10EditorLease['confirmInvestment']>) => isCurrent() ? lease.confirmInvestment(...args) : Promise.resolve(false),
+      retryRefresh: () => isCurrent() ? lease.retryRefresh() : Promise.resolve(false),
       release() {
         const before = adapter.getSnapshot();
         const current = isCurrent();
@@ -58,5 +68,6 @@ export type IntegratedAddBinding = NonNullable<ReturnType<typeof bindIntegratedA
 export type IntegratedAddOptions = Readonly<{
   binding: IntegratedAddBinding | null;
   isCurrent: () => boolean;
+  isSceneCurrent?: () => boolean;
   onExit: () => void;
 }>;

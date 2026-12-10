@@ -18,8 +18,8 @@ const staleMessage = 'The account list or storage changed. Close this sheet and 
 
 export function useIntegratedManageAccounts(adapter: Adapter, entry: IntegratedAccountEntry,
     onEntry: (entry: IntegratedAccountEntry) => void,
-    onExit: (entry: IntegratedAccountEntry) => void): ReturnType<typeof useManageAccounts> {
-  const [initial] = useState(() => ({ adapter, entry, binding: bindIntegratedManageAccounts(adapter, entry) }));
+    onExit: (entry: IntegratedAccountEntry) => void, isSceneCurrent: () => boolean = () => true): ReturnType<typeof useManageAccounts> {
+  const [initial] = useState(() => ({ adapter, entry, binding: bindIntegratedManageAccounts(adapter, entry, isSceneCurrent) }));
   const binding = initial.binding;
   const shown = useSyncExternalStore(initial.adapter.subscribe, initial.adapter.getSnapshot, initial.adapter.getSnapshot);
   const navigation = useNavigation(), { tap } = useHapticFeedback();
@@ -56,7 +56,7 @@ export function useIntegratedManageAccounts(adapter: Adapter, entry: IntegratedA
       Keyboard.dismiss();
     };
   }, [updateEditor]));
-  const focused = () => mounted.current && hostCurrent() && focus !== null && focusRef.current === focus && navigation.isFocused();
+  const focused = () => mounted.current && hostCurrent() && focus !== null && focusRef.current === focus && navigation.isFocused() && isSceneCurrent();
   const currencyCurrent = () => {
     const now = currency.getSnapshot();
     return now.isReady && !now.hasReadError && now.preferences === preferences;
@@ -65,7 +65,7 @@ export function useIntegratedManageAccounts(adapter: Adapter, entry: IntegratedA
   let projectionFailed = false;
   let message = !binding || !sameHost ? 'Account entry unavailable. Return to Account and select again.'
     : 'Verified account management unavailable. Check storage or recovery on Account.';
-  if (binding && sameHost && binding.ready(shown)) {
+  if (binding && sameHost && isSceneCurrent() && binding.ready(shown)) {
     if (!currency.isReady || currency.hasReadError) message = 'Currency preferences unavailable.';
     else {
       try { list = binding.list(shown); } catch { /* Invalid rows cannot become an empty or stale list. */ }
@@ -132,7 +132,7 @@ export function useIntegratedManageAccounts(adapter: Adapter, entry: IntegratedA
     const selected = () => editorRef.current === displayed && submitting.current === token &&
       displayed.preferences === preferences && liveList(displayed.target.list);
     const completionCurrent = () => mounted.current && hostCurrent() && focusRef.current === epoch &&
-      navigation.isFocused() && admittedBinding.ownerCurrent();
+      navigation.isFocused() && isSceneCurrent() && admittedBinding.ownerCurrent();
     try {
       const operation = admittedBinding.dispatch(displayed.target, kind, displayed.name, selected, tap);
       if (!operation) {

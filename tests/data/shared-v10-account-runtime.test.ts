@@ -21,6 +21,11 @@ import { createIsolatedSharedV10AccountOwner } from '../../src/data/accounts/sha
 import { createGuardedInvestmentFixtureDatabase } from '../../src/data/sqlite/account-upgrade';
 import { createIsolatedV10AccountComposition } from '../../src/platform/accounts/isolated-account-upgrade-orchestrator';
 import { createIntegratedAccountScreenAdapter } from '../../src/features/accounts/integrated-account-screen-adapter';
+import { createIntegratedAccountCompositionNavigation } from '../../src/features/accounts/integrated-account-composition-navigation';
+import { buildIntegratedAccountOverviewPresentation } from '../../src/features/accounts/integrated-account-overview-presentation';
+import { bindIntegratedAccountDetail } from '../../src/features/accounts/integrated-account-detail-binding';
+import { bindIntegratedManageAccounts } from '../../src/features/accounts/integrated-manage-accounts-binding';
+import { createSettingsNavigationGate } from '../../src/features/settings/settings-navigation';
 import { bindIntegratedAddAccount } from '../../src/features/accounts/integrated-add-account-binding';
 import { createLoanConfirmationInteraction } from '../../src/features/accounts/application/loan-confirmation-interaction';
 import type { SqliteDriver, SqliteValue } from '../../src/data/sqlite/database';
@@ -802,4 +807,149 @@ test('C8c3c a declined or stale Investment review releases only its own unsaved 
     assert.equal(binding.isCurrent(), false);
     assert.equal(binding.attachEditor(() => live), null);
   } finally { assert.equal(await root.close(), true); }
+}));
+
+test('C8c4 U01 U03 one scene host and adapter connect six-group Add, Overview, Detail and Manage on the same SQLite runtime', async () => fixture(async path => {
+  const root = createIsolatedV10AccountComposition(async () => driver(path), clock);
+  const adapter = createIntegratedAccountScreenAdapter(root);
+  const coordinator = createIntegratedAccountCompositionNavigation(adapter), attached = coordinator.attach(); assert.ok(attached);
+  const host = attached;
+  assert.equal(coordinator.adapter, adapter); assert.equal(coordinator.attach(), null);
+  assert.equal(await root.initialize(), true);
+  let focused = true, taps = 0;
+  const tap = () => { taps++; };
+  const current = (kind: 'add' | 'detail' | 'manage') => {
+    const scene = coordinator.getSnapshot();
+    if (scene.kind === 'overview' || scene.kind !== kind) assert.fail('Unexpected scene ' + scene.kind);
+    return scene;
+  };
+  function overview() {
+    const scene = coordinator.getSnapshot(); assert.equal(scene.kind, 'overview');
+    const shown = adapter.getSnapshot(), isFocused = () => focused && host.isCurrent(scene);
+    return { scene, shown, isFocused, view: buildIntegratedAccountOverviewPresentation(adapter, shown, {
+      preferences: prefs, isCurrencyCurrent: () => true, isFocused, gate: createSettingsNavigationGate(), tap,
+      refreshing: false, onPullRefresh: () => {}, onEntry: entry => { assert.equal(host.enter(scene, entry, isFocused), true); },
+    }) };
+  }
+  try {
+    const first = adapter.getSnapshot(); assert.equal(first.status, 'runtime');
+    const runtime = first.runtime;
+    let home = overview();
+    const foreign = createIntegratedAccountScreenAdapter(root);
+    const foreignEntry = foreign.captureEntry(home.shown, { kind: 'add' }, home.isFocused); assert.ok(foreignEntry);
+    assert.equal(host.enter(home.scene, foreignEntry, home.isFocused), false);
+    const genuine = adapter.captureEntry(home.shown, { kind: 'add' }, home.isFocused); assert.ok(genuine);
+    assert.equal(host.enter(home.scene, { ...genuine }, home.isFocused), false);
+    focused = false; home.view.onAdd();
+    assert.equal(coordinator.openManage(home.scene, home.shown, home.isFocused), false);
+    focused = true;
+    assert.equal(coordinator.openManage(home.scene, home.shown, home.isFocused), true);
+    const manage = current('manage'), manageFocus = () => focused && host.isCurrent(manage);
+    const management = bindIntegratedManageAccounts(adapter, manage.entry, manageFocus); assert.ok(management);
+    const empty = management.list(adapter.getSnapshot()); assert.ok(empty);
+    const unsavedTicket = management.captureAdd(empty, manageFocus); assert.ok(unsavedTicket);
+    assert.equal(host.enter(manage, unsavedTicket, manageFocus), true);
+    const unsaved = current('add'), unsavedFocus = () => focused && host.isCurrent(unsaved);
+    const discarded = bindIntegratedAddAccount(adapter, unsaved.entry, unsavedFocus); assert.ok(discarded);
+    const unused = form(setup('cash'));
+    assert.equal(host.exit(unsaved, unsaved.entry, unsavedFocus), true);
+    const restored = current('manage');
+    assert.notEqual(restored, manage); assert.notEqual(restored.entry, manage.entry);
+    assert.equal(restored.entry.snapshot.runtime, runtime);
+    assert.equal(management.captureAdd(empty, manageFocus), null);
+    assert.equal(discarded.attachEditor(() => unused), null);
+    assert.equal(host.enter(restored, unsavedTicket, () => true), false);
+    assert.equal(host.exit(manage, manage.entry, () => true), false);
+    assert.equal(host.exit(restored, restored.entry, () => true), true);
+    const sessions = [setup('cash', '0'), setup('bank', '-25.67'), setup('credit-card'),
+      setup('wallet', '25.67', 'USD'), loanSession(), investmentSession()];
+    for (const session of sessions) {
+      home = overview(); home.view.onAdd();
+      const scene = current('add'), scope = () => focused && host.isCurrent(scene);
+      assert.equal(scene.entry.snapshot.runtime, runtime);
+      const binding = bindIntegratedAddAccount(adapter, scene.entry, scope); assert.ok(binding);
+      assert.equal(home.isFocused(), false);
+      home.view.onAdd(); assert.equal(coordinator.getSnapshot(), scene);
+      const value = form(session), editor = binding.attachEditor(() => value); assert.ok(editor);
+      assert.equal(binding.attachEditor(() => value), null);
+      assert.equal(adapter.getOverview(adapter.getSnapshot(), prefs), null);
+      let saved: Promise<boolean>;
+      if (value.kind === 'loan') {
+        assert.equal(await editor.save(value), false);
+        const interaction = createLoanConfirmationInteraction(editor, value, () => value, binding.isCurrent); assert.ok(interaction);
+        const model = interaction.getSnapshot(); assert.ok(model);
+        assert.equal(interaction.chooseModel(model), true);
+        const decision = interaction.getSnapshot(); assert.equal(decision?.phase, 'review');
+        saved = interaction.confirm(decision);
+      } else if (value.kind === 'investment') {
+        assert.equal(await editor.save(value), false);
+        const interaction = createInvestmentConfirmationInteraction(editor, value, () => value, binding.isCurrent); assert.ok(interaction);
+        const decision = interaction.getSnapshot(); assert.equal(decision?.phase, 'investment-review');
+        saved = interaction.confirm(decision);
+      } else saved = editor.save(value);
+      assert.equal(runtime.getSnapshot().busy, true);
+      assert.equal(host.exit(scene, scene.entry, scope), false);
+      assert.equal(await saved, true);
+      assert.equal(runtime.getSnapshot().editor?.status, 'saved');
+      assert.equal(host.exit(scene, scene.entry, scope), true);
+      assert.equal(coordinator.getSnapshot().kind, 'overview');
+      assert.equal(binding.isCurrent(), false);
+      assert.equal(await editor.save(value), false);
+      assert.equal(await editor.retryRefresh(), false);
+      assert.equal(adapter.getOverview(adapter.getSnapshot(), prefs), null); // Cleanup has not released the lease.
+      assert.equal(editor.release(), true);
+      assert.ok(overview().view.overview);
+      assert.equal(host.exit(scene, scene.entry, () => true), false);
+    }
+    home = overview(); const projected = home.view.overview; assert.ok(projected);
+    assert.deepEqual(projected.groups.map(group => group.id), ['cash', 'bank', 'wallet', 'credit-card', 'loan', 'investment']);
+    assert.deepEqual(projected.summaries.map(summary => summary.currency).sort(), ['INR', 'USD']);
+    const rows = runtime.getSnapshot().rows; assert.ok(rows);
+    const cash = rows.find(row => row.account.type === 'cash'); assert.ok(cash);
+    const bank = rows.find(row => row.account.type === 'bank'); assert.ok(bank);
+    for (const row of rows) {
+      home = overview(); home.view.onOpenAccount(row.account.id);
+      const scene = current('detail'), scope = () => focused && host.isCurrent(scene);
+      assert.equal(scene.entry.snapshot.runtime, runtime);
+      const binding = bindIntegratedAccountDetail(adapter, scene.entry, scope); assert.ok(binding);
+      const ticket = binding.capture(adapter.getSnapshot(), scope); assert.ok(ticket);
+      const verified = await binding.read(ticket, scope, scope); assert.ok(verified);
+      const detail = binding.project(verified, prefs); assert.ok(detail);
+      const zero = formatAccountAmount({ currency: row.account.currency, minorUnits: 0 }, prefs);
+      assert.equal(detail.model.monthly.deposit, zero); assert.equal(detail.model.monthly.withdraw, zero);
+      assert.equal(detail.model.monthly.total, zero);
+      assert.equal(detail.model.accountId, row.account.id);
+      assert.equal(detail.model.balance, formatAccountAmount(row.balance, prefs));
+      assert.equal(host.exit(scene, scene.entry, scope), true);
+      assert.equal(binding.project(verified, prefs), null);
+      assert.equal(binding.dispatchMode(verified, { kind: 'add', name: 'Stale', modeKind: 'cheque' }, () => true, tap), null);
+    }
+    home = overview(); home.view.onOpenAccount(bank.account.id);
+    const detailScene = current('detail'), detailFocus = () => focused && host.isCurrent(detailScene);
+    const detail = bindIntegratedAccountDetail(adapter, detailScene.entry, detailFocus); assert.ok(detail);
+    const ticket = detail.capture(adapter.getSnapshot(), detailFocus); assert.ok(ticket);
+    const verified = await detail.read(ticket, detailFocus, detailFocus); assert.ok(verified);
+    const before = counts(path), mode = detail.dispatchMode(verified, { kind: 'add', name: 'Synthetic Cheque', modeKind: 'cheque' }, detailFocus, tap);
+    assert.ok(mode); assert.equal(host.exit(detailScene, detailScene.entry, detailFocus), false);
+    assert.equal(await mode, true); assert.equal(host.exit(detailScene, detailScene.entry, detailFocus), true);
+    assert.deepEqual(counts(path), before);
+    home = overview(); assert.equal(coordinator.openManage(home.scene, home.shown, home.isFocused), true);
+    const finalManage = current('manage'), finalFocus = () => focused && host.isCurrent(finalManage);
+    const binding = bindIntegratedManageAccounts(adapter, finalManage.entry, finalFocus); assert.ok(binding);
+    let list = binding.list(adapter.getSnapshot()); assert.ok(list);
+    const negative = binding.capture(list, 'bank', bank.account.id, finalFocus); assert.ok(negative);
+    assert.equal(binding.intent(negative, 'archive', ''), null);
+    for (const kind of ['rename', 'archive'] as const) {
+      const target = binding.capture(list, 'cash', cash.account.id, finalFocus); assert.ok(target);
+      const operation = binding.dispatch(target, kind, 'Archived synthetic Cash', finalFocus, tap); assert.ok(operation);
+      assert.equal(await operation, true);
+      list = binding.list(adapter.getSnapshot()); assert.ok(list);
+    }
+    assert.equal(list.model.archived[0].account.id, cash.account.id);
+    assert.equal(host.exit(finalManage, finalManage.entry, finalFocus), true);
+    home = overview();
+    assert.equal(home.view.overview?.groups.some(group => group.rows.some(row => row.id === cash.account.id)), false);
+    assert.equal(adapter.getRuntime(adapter.getSnapshot()), runtime);
+    assert.deepEqual(counts(path), [6, 5, 5, 6, 1, 0, 0]);
+  } finally { host.release(); assert.equal(await root.close(), true); }
 }));

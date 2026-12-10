@@ -20,8 +20,8 @@ type Sheet = Readonly<{ key: number; verified: IntegratedDetailRead; preferences
   kind: 'list' | 'add' | 'edit' | 'delete'; draft: BankModeState; modeId?: string }>;
 
 export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAccountEntry,
-    onExit: (entry: IntegratedAccountEntry) => void): ReturnType<typeof useAccountDetail> {
-  const [initial] = useState(() => ({ adapter, entry, binding: bindIntegratedAccountDetail(adapter, entry) }));
+    onExit: (entry: IntegratedAccountEntry) => void, isSceneCurrent: () => boolean = () => true): ReturnType<typeof useAccountDetail> {
+  const [initial] = useState(() => ({ adapter, entry, binding: bindIntegratedAccountDetail(adapter, entry, isSceneCurrent) }));
   const binding = initial.binding;
   const shown = useSyncExternalStore(initial.adapter.subscribe, initial.adapter.getSnapshot, initial.adapter.getSnapshot);
   const navigation = useNavigation(), { tap } = useHapticFeedback(), reduceMotion = useReduceMotion();
@@ -62,7 +62,7 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
       Keyboard.dismiss();
     };
   }, [updateSheet]));
-  const focused = () => mounted.current && hostCurrent() && focus !== null && focusRef.current === focus && navigation.isFocused();
+  const focused = () => mounted.current && hostCurrent() && focus !== null && focusRef.current === focus && navigation.isFocused() && isSceneCurrent();
   const currencyCurrent = () => {
     const now = currency.getSnapshot();
     return now.isReady && !now.hasReadError && now.preferences === preferences;
@@ -84,7 +84,7 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
     return () => { if (activeRead.current === selection) activeRead.current = null; };
   }, [binding, shown, focus, retry, adapter, entry, navigation]);
   const current = sameHost && focus !== null && read?.selection.focus === focus &&
-    read.selection.retry === retry && read.selection.ticket.snapshot === shown &&
+    read.selection.retry === retry && read.selection.ticket.snapshot === shown && isSceneCurrent() &&
     activeRead.current === read.selection && binding?.isCurrent(read.selection.ticket, () => true) ? read : null;
   const verified = current?.status === 'ready' ? current.verified : null;
   let projection: ReturnType<NonNullable<typeof binding>['project']> = null;
@@ -145,7 +145,7 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
     tap();
   }
   function closePaymentSheet(displayed: Sheet | null) {
-    if (!displayed || submitting.current || sheetRef.current?.key !== displayed.key) return;
+    if (!displayed || submitting.current || sheetRef.current?.key !== displayed.key || !focused()) return;
     updateSheet(null);
     Keyboard.dismiss();
   }
@@ -190,7 +190,7 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
     submitting.current = token;
     setSubmitting(true);
     const completionCurrent = () => mounted.current && hostCurrent() && focusRef.current === epoch &&
-      navigation.isFocused() && admittedBinding.ownerCurrent();
+      navigation.isFocused() && isSceneCurrent() && admittedBinding.ownerCurrent();
     try {
       const operation = binding.dispatchMode(displayed.verified, action, selected, tap);
       if (!operation) {
@@ -221,7 +221,9 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
       }
     }
   }
-  usePreventRemove(isSubmitting, () => {});
+  usePreventRemove(paymentSheet !== null || isSubmitting, () => {
+    if (paymentSheet) closePaymentSheet(paymentSheet);
+  });
   const editor = paymentSheet && (paymentSheet.kind === 'add' || paymentSheet.kind === 'edit') ? paymentSheet.draft.editor : null;
   const action = paymentSheet ? editorAction(paymentSheet) : null;
   const modeEditor = editor && paymentSheet ? {
@@ -251,6 +253,7 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
     onRetry: retryable ? retryHistory : undefined,
     onBack: () => {
       if (submitting.current || !focused()) return;
+      if (sheetRef.current) { closePaymentSheet(sheetRef.current); return; }
       gate.current.open(() => live.current.onExit(initial.entry), () => {});
     },
   };

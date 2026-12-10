@@ -248,10 +248,10 @@ test('integrated Detail reuses the existing screen with a pinned saved entry and
   const binding = read('src/features/accounts/integrated-account-detail-binding.ts');
   const provider = read('src/platform/accounts/accounts-provider.tsx');
   const route = read('src/app/account-detail.tsx');
-  assert.match(host, /<AccountDetailScreen \{\.\.\.useIntegratedAccountDetail\(adapter, entry, onExit\)\} \/>/);
-  assert.match(hook, /useState\(\(\) => \(\{ adapter, entry, binding: bindIntegratedAccountDetail\(adapter, entry\) \}\)\)/);
+  assert.match(host, /<AccountDetailScreen \{\.\.\.useIntegratedAccountDetail\(adapter, entry, onExit, isSceneCurrent\)\} \/>/);
+  assert.match(hook, /useState\(\(\) => \(\{ adapter, entry, binding: bindIntegratedAccountDetail\(adapter, entry, isSceneCurrent\) \}\)\)/);
   assert.match(hook, /useSyncExternalStore\(initial.adapter.subscribe, initial.adapter.getSnapshot, initial.adapter.getSnapshot\)/);
-  assert.match(binding, /entry.target.kind !== 'detail' \|\| entry.target.source !== 'saved' \|\|\s*!adapter.isEntryCurrent\(entry, \(\) => true\)/);
+  assert.match(binding, /entry.target.kind !== 'detail' \|\| entry.target.source !== 'saved' \|\|\s*!adapter.isEntryCurrent\(entry, isSceneCurrent\)/);
   assert.match(binding, /adapter.getRuntime\(shown\) === runtime/);
   assert.match(binding, /if \(ticket\) \{ selection = ticket; activeRead = null; verifiedRead = null; \}/);
   assert.match(binding, /activeRead === request && selected\(\) && isCurrent\(ticket, focused\)/);
@@ -260,7 +260,7 @@ test('integrated Detail reuses the existing screen with a pinned saved entry and
   assert.match(binding, /buildAccountDetail\(target.accountId, verified.history, money => formatAccountAmount\(money, preferences\)\)/);
   assert.match(hook, /activeRead.current === selection && retryRef.current === retry/);
   assert.match(hook, /read.selection.ticket.snapshot === shown/);
-  assert.match(hook, /focusRef.current === focus && navigation.isFocused\(\)/);
+  assert.match(hook, /focusRef.current === focus && navigation.isFocused\(\) && isSceneCurrent\(\)/);
   assert.doesNotMatch(host + hook + binding, /useSyntheticAccountsRoot\(|sampleAccountHistory\(|createIsolatedV10AccountComposition\(|createIntegratedAccountScreenAdapter\(|expo-sqlite|\/data\//);
   assert.doesNotMatch(provider + route, /IsolatedV10IntegratedAccountDetailScreen|useIntegratedAccountDetail/);
 });
@@ -275,7 +275,7 @@ test('integrated Bank mode actions use verified row and revision, one claim and 
   assert.match(hook, /!submitting.current && sheetRef.current === displayed/);
   assert.match(hook, /displayed.verified === verified && displayed.preferences === preferences && liveRead\(\)/);
   assert.match(hook, /submitting.current = token;[\s\S]*?binding.dispatchMode\(displayed.verified, action, selected, tap\)/);
-  assert.match(hook, /usePreventRemove\(isSubmitting, \(\) => \{\}\)/);
+  assert.match(hook, /usePreventRemove\(paymentSheet !== null \|\| isSubmitting, \(\) => \{\s*if \(paymentSheet\) closePaymentSheet\(paymentSheet\);/);
   assert.match(hook, /if \(!completionCurrent\(\)\) return;/);
   assert.match(hook, /if \(submitting.current === token\) \{/);
   assert.match(hook, /focusRef.current = null;\s*activeRead.current = null;\s*updateSheet\(null\);\s*Keyboard.dismiss\(\)/);

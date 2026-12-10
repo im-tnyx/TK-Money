@@ -9,8 +9,8 @@ type Adapter = ReturnType<typeof createIntegratedAccountScreenAdapter>;
 /** An isolated destination consumes the in-memory Add entry once per mount.
  * A changed ticket/adapter cannot swap the editor or select a legacy owner. */
 export function useIntegratedAddAccount(adapter: Adapter, entry: IntegratedAccountEntry,
-    onExit: (entry: IntegratedAccountEntry) => void) {
-  const [initial] = useState(() => ({ adapter, entry, binding: bindIntegratedAddAccount(adapter, entry) }));
+    onExit: (entry: IntegratedAccountEntry) => void, isSceneCurrent: () => boolean = () => true) {
+  const [initial] = useState(() => ({ adapter, entry, binding: bindIntegratedAddAccount(adapter, entry, isSceneCurrent) }));
   useSyncExternalStore(initial.adapter.subscribe, initial.adapter.getSnapshot, initial.adapter.getSnapshot);
   const navigation = useNavigation();
   const live = useRef({ adapter, entry, onExit });
@@ -25,10 +25,11 @@ export function useIntegratedAddAccount(adapter: Adapter, entry: IntegratedAccou
   }, []));
   return useAddAccount(initial.binding?.runtime ?? null, {
     binding: initial.binding,
+    isSceneCurrent,
     isCurrent: () => adapter === initial.adapter && entry === initial.entry &&
       live.current.adapter === initial.adapter && live.current.entry === initial.entry &&
       focus !== null && focusRef.current === focus && navigation.isFocused() &&
-      initial.binding?.isCurrent() === true,
-    onExit: () => live.current.onExit(initial.entry),
+      isSceneCurrent() && initial.binding?.isCurrent() === true,
+    onExit: () => { if (isSceneCurrent()) live.current.onExit(initial.entry); },
   });
 }
