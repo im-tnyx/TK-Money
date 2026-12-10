@@ -5,6 +5,7 @@ import { constants, closeSync, fstatSync, lstatSync, mkdtempSync, openSync,
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireSigningAdmission, validateAndroidSigningSettings } from './mobile-qa-signing-policy.mjs';
+import { QA_REQUIRED_NATIVE_LIBRARIES } from './mobile-qa-identity.mjs';
 import { verifyCertificate } from './compile-mobile-qa-apk.mjs';
 
 const JAVA_SOURCE=fileURLToPath(new URL('./VerifyAndroidTestKey.java',import.meta.url));
@@ -103,7 +104,7 @@ export function requirePreverifiedInput(context,receipt,preflight,measured){
     receipt.inputApkBytes<1||receipt.inputApkBytes>MAX_APK||
     preflight.apkSha256!==receipt.inputApkSha256||preflight.apkBytes!==receipt.inputApkBytes||
     preflight.certificateSha256!==receipt.inputCertificateSha256||preflight.bundleSha256!==receipt.bundleSha256||
-    !Number.isSafeInteger(preflight.nativeLibraryCount)||preflight.nativeLibraryCount<2||preflight.nativeLibraryCount>512||
+    !Number.isSafeInteger(preflight.nativeLibraryCount)||preflight.nativeLibraryCount<QA_REQUIRED_NATIVE_LIBRARIES.length||preflight.nativeLibraryCount>512||
     !Number.isSafeInteger(preflight.minNativeLoadAlignment)||preflight.minNativeLoadAlignment<16384||
     measured.sha256!==receipt.inputApkSha256||measured.bytes!==receipt.inputApkBytes){
     throw Error('Authenticated preverified APK receipt required.');
@@ -148,7 +149,7 @@ export function signVerifiedTestApk({context,runtime,currentMain,settings,receip
     const inputNow=hashApk(apk);
     if(inputNow.sha256!==before.sha256||inputNow.bytes!==before.bytes||
       after.sha256===before.sha256||JSON.stringify(readdirSync(out))!==JSON.stringify(['Tanik-debug.apk']))throw Error('Unexpected signing output.');
-    const signatures=run(apksigner,['verify','--verbose','--print-certs',finalApk],out,publicEnv);
+    const signatures=run(apksigner,['verify','--verbose','--print-certs','--print-certs-pem',finalApk],out,publicEnv);
     verifyCertificate(signatures,expected);
     if(!/^Verified using v[23] scheme .*: true\s*$/m.test(signatures))throw Error('Modern signature required.');
     run(zipalign,['-c','-P','16','4',finalApk],out,publicEnv);

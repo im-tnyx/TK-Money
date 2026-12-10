@@ -1,6 +1,6 @@
 import { validateContext, signingInputArtifactName, checksumText } from './stage-mobile-qa-artifact.mjs';
 import { FINAL_CHECKS } from './verify-mobile-qa-apk.mjs';
-import { QA_IDENTITY } from './mobile-qa-identity.mjs';
+import { QA_IDENTITY, QA_ABI } from './mobile-qa-identity.mjs';
 
 // QA4d-B1: pure policy and measured handoff validation, not a signer.
 // A future protected runner must authenticate metadata, independently measure
@@ -134,7 +134,7 @@ export function validateSigningHandoff(context, upload, artifact, measured, info
       Object.keys(info.checks).length !== FINAL_CHECKS.length ||
       FINAL_CHECKS.some(key => info.checks[key] !== true) ||
       a?.name !== 'Tanik-debug.apk' || a.package !== QA_IDENTITY.androidPackage ||
-      a.label !== QA_IDENTITY.name || a.variant !== 'debug' || a.abi !== 'arm64-v8a' ||
+      a.label !== QA_IDENTITY.name || a.variant !== 'debug' || a.abi !== QA_ABI ||
       a.signingMode !== 'ephemeral-debug' || a.sha256 !== measured.apkSha256 ||
       a.bytes !== measured.apkBytes || !digest(a.certificateSha256) ||
       !digest(a.bundleSha256) || !positiveSize(a.bundleBytes, MAX_APK_BYTES) ||

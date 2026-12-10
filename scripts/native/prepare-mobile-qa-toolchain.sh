@@ -49,12 +49,14 @@ for version in 37.0.0 36.0.0; do
   done
 done
 check 'NDK 27.1.12297006 source.properties exists and is readable' test -r "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
-check 'NDK 27.1.12297006 package revision' grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*27[.]1[.]12297006[[:space:]]*$' "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
+check 'NDK 27.1.12297006 package revision' grep -Eq '^Pkg[.]Revision[[:space:]]*=[[:space:]]*27[.]1[.]12297006[[:space:]]*$' "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
+check 'CMake 3.22.1 source.properties exists and is readable' test -r "$ANDROID_HOME/cmake/3.22.1/source.properties"
+check 'CMake 3.22.1 package revision' grep -Eq '^Pkg[.]Revision[[:space:]]*=[[:space:]]*3[.]22[.]1[[:space:]]*$' "$ANDROID_HOME/cmake/3.22.1/source.properties"
 cmake="$ANDROID_HOME/cmake/3.22.1/bin/cmake"
 check 'CMake 3.22.1 executable' test -x "$cmake"
 cmake_version=$("$cmake" --version) || fail 'Read CMake version' "$?"
 cmake_banner=${cmake_version%%$'\n'*}
-check "CMake 3.22.1 (actual: $cmake_banner)" grep -Eq '^cmake version 3[.]22[.]1$' <<< "$cmake_version"
+check "CMake 3.22.1 (actual: $cmake_banner)" grep -Eq '^cmake version 3[.]22[.]1(-g[0-9a-f]{7,40})?$' <<< "$cmake_banner"
 printf 'JAVA_HOME=%s\nANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$JAVA_HOME" "$ANDROID_HOME" "$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
 printf '%s\n' "$JAVA_HOME/bin" >> "$GITHUB_PATH"
 {
@@ -63,6 +65,7 @@ printf '%s\n' "$JAVA_HOME/bin" >> "$GITHUB_PATH"
   printf 'JDK: %s\n\n' "$java_banner"
   printf 'Runner image: %s / %s\n\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
   printf 'SDK: android-37.0; build tools: 37.0.0, 36.0.0; NDK: 27.1.12297006; CMake: 3.22.1.\n\n'
+  printf 'CMake executable: %s\n\n' "$cmake_banner"
   printf 'Expected Gradle wrapper: 9.4.1; generated wrapper and checksum verification deferred to QA2b.\n\n'
 } >> "$GITHUB_STEP_SUMMARY"
 printf '[android-toolchain] PASS: pinned Android toolchain verified\n'

@@ -4,8 +4,8 @@ import { constants, copyFileSync, lstatSync, readFileSync, readdirSync, realpath
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyCertificate, verifyBadging } from './compile-mobile-qa-apk.mjs';
-import { QA_IDENTITY } from './mobile-qa-identity.mjs';
-import { FINAL_CHECKS as CHECKS } from './verify-mobile-qa-apk.mjs';
+import { QA_IDENTITY, QA_ABI, QA_NATIVE_LIBRARY_PATH } from './mobile-qa-identity.mjs';
+import { FINAL_CHECKS as CHECKS, REQUIRED_NATIVE_LIBRARIES } from './verify-mobile-qa-apk.mjs';
 
 const DIGEST=/^[a-f0-9]{64}$/,SHA=/^[a-f0-9]{40}$/,NUM=/^[1-9][0-9]*$/;
 const PKG=QA_IDENTITY.androidPackage,APK="Tanik-debug.apk",NAMES=Object.freeze([APK,"SHA256SUMS","build-info.json"]);
@@ -26,13 +26,15 @@ const FIXED=QA_BUILD_TOOLCHAIN;
 function isString(v,re){return typeof v==='string'&&re.test(v);}
 
 export function validateContext(c){
-  if(c?.repository!=='im-tnyx/TK-Money'||c.platform!=='android'||c.mode!=='build'||!isString(c.sourceSha,SHA)||!isString(c.baseSha,SHA)||c.orchestrationSha!==c.baseSha||
+  if(c?.repository!=='im-tnyx/TK-Money'||c.platform!=='android'||c.mode!=='build'||!isString(c.sourceSha,SHA)||!isString(c.baseSha,SHA)||!isString(c.orchestrationSha,SHA)||
     !isString(c.runId,NUM)||!isString(c.runNumber,NUM)||c.attempt!=='1'||!isString(c.manifestDigest,DIGEST)||!isString(c.lockDigest,DIGEST)||
-    !((c.source==='main'&&c.prNumber===''&&c.sourceSha===c.baseSha)||(c.source==='pr'&&isString(c.prNumber,NUM)&&c.sourceSha!==c.baseSha)))throw Error('Invalid artifact run context.');
+    !((c.source==='main'&&c.prNumber===''&&c.sourceSha===c.baseSha&&c.orchestrationSha===c.baseSha)||
+      (c.source==='pr'&&isString(c.prNumber,NUM)&&c.sourceSha!==c.baseSha&&c.orchestrationSha===c.baseSha)||
+      (c.source==='candidate'&&isString(c.prNumber,NUM)&&c.sourceSha!==c.baseSha&&c.orchestrationSha===c.sourceSha)))throw Error('Invalid artifact run context.');
   return c;
 }
 
-export function artifactName(c){validateContext(c);return 'Tanik-Android-Build-'+c.sourceSha+'-run-'+c.runId+'-attempt-'+c.attempt;}
+export function artifactName(c){validateContext(c);return (c.source==='candidate'?'Tanik-Android-Candidate-':'Tanik-Android-Build-')+c.sourceSha+'-run-'+c.runId+'-attempt-'+c.attempt;}
 
 function mainArtifactContext(c){
   validateContext(c);
@@ -49,7 +51,8 @@ export function persistentTestArtifactName(c){
   return artifactName(c).replace('Tanik-Android-Build-','Tanik-Android-Persistent-Test-');
 }
 function stageRole(c,role){
-  if(role==='ephemeral')return {name:artifactName(c),retentionDays:7};
+  if(role==='candidate-validation'&&c.source==='candidate')return {name:artifactName(c),retentionDays:7,role:'candidate-validation'};
+  if(role==='ephemeral'&&c.source!=='candidate')return {name:artifactName(c),retentionDays:7};
   if(role==='signing-input')return {name:signingInputArtifactName(c),retentionDays:1,role:'signing-input'};
   throw Error('Unknown ephemeral artifact role.');
 }
@@ -63,7 +66,7 @@ export function publicBuildInfo(report,compile,context,measured,role='ephemeral'
     !report.checks||Object.keys(report.checks).length!==CHECKS.length||CHECKS.some(k=>report.checks[k]!==true)||
     m?.allowBackup!==false||m.otaEnabled!==false||!Array.isArray(m.schemes)||!m.schemes.includes(QA_IDENTITY.scheme)||m.schemes.some(x=>![QA_IDENTITY.scheme,PKG].includes(x))||
     !isString(m.legacyBackupResource,/^res\/[A-Za-z0-9_/-]+\.xml$/)||!isString(m.extractionResource,/^res\/[A-Za-z0-9_/-]+\.xml$/)||m.legacyBackupResource===m.extractionResource)throw Error('Missing or mismatched final verification.');
-  if(a?.name!=='app-debug.apk'||a.package!==PKG||a.label!==QA_IDENTITY.name||a.variant!=='debug'||a.abi!=='arm64-v8a'||a.signingMode!=='ephemeral-debug'||
+  if(a?.name!=='app-debug.apk'||a.package!==PKG||a.label!==QA_IDENTITY.name||a.variant!=='debug'||a.abi!==QA_ABI||a.signingMode!=='ephemeral-debug'||
     !isString(a.versionName,/^\d{1,6}\.\d{1,6}\.\d{1,6}$/)||!Number.isSafeInteger(a.versionCode)||a.versionCode<1||
     !isString(a.sha256,DIGEST)||!isString(a.certificateSha256,DIGEST)||!isString(a.bundleSha256,DIGEST)||
     !Number.isSafeInteger(a.bytes)||a.bytes<1||!Number.isSafeInteger(a.bundleBytes)||a.bundleBytes<100||
@@ -75,14 +78,14 @@ export function publicBuildInfo(report,compile,context,measured,role='ephemeral'
   const javaVersion=t.java.match(/^openjdk (17(?:\.\d+){0,3})/)[1];
   if(['templateSha256','manifestSha256','hostSha256','appGradleSha256','signedGradleSha256'].some(k=>!isString(p?.[k],DIGEST)))throw Error('Missing prepared native provenance.');
   const libs=report.nativeLibraries;
-  if(!Array.isArray(libs)||libs.length<2||libs.length>512||libs.some(l=>!isString(l?.name,/^lib\/arm64-v8a\/[A-Za-z0-9_.+-]+\.so$/)||!isString(l.sha256,DIGEST)||!Number.isSafeInteger(l.bytes)||l.bytes<64||!Number.isSafeInteger(l.loadSegments)||l.loadSegments<1||l.loadSegments>65534||!Number.isSafeInteger(l.minLoadAlignment)||l.minLoadAlignment<16384||(BigInt(l.minLoadAlignment)&(BigInt(l.minLoadAlignment)-1n))!==0n)||
-    new Set(libs.map(l=>l.name)).size!==libs.length||!libs.some(l=>l.name==='lib/arm64-v8a/libreactnative.so')||!libs.some(l=>l.name==='lib/arm64-v8a/libhermes.so'))throw Error('Missing final native library evidence.');
+  if(!Array.isArray(libs)||libs.length<REQUIRED_NATIVE_LIBRARIES.length||libs.length>512||libs.some(l=>!isString(l?.name,QA_NATIVE_LIBRARY_PATH)||!isString(l.sha256,DIGEST)||!Number.isSafeInteger(l.bytes)||l.bytes<64||!Number.isSafeInteger(l.loadSegments)||l.loadSegments<1||l.loadSegments>65534||!Number.isSafeInteger(l.minLoadAlignment)||l.minLoadAlignment<16384||(BigInt(l.minLoadAlignment)&(BigInt(l.minLoadAlignment)-1n))!==0n)||
+    new Set(libs.map(l=>l.name)).size!==libs.length||!REQUIRED_NATIVE_LIBRARIES.every(name=>libs.some(l=>l.name===name)))throw Error('Missing final native library evidence.');
   // Reconstruct a bounded public schema. Do not copy raw logs, environment,
   // arbitrary verifier fields, input paths or signing material.
   return {schemaVersion:2,artifact:stageRole(c,role),repository:c.repository,platform:c.platform,buildMode:c.mode,
     source:{kind:c.source,prNumber:c.prNumber||null,sha:c.sourceSha,baseSha:c.baseSha,orchestrationSha:c.orchestrationSha,manifestSha256:c.manifestDigest,lockSha256:c.lockDigest},
     run:{id:c.runId,number:c.runNumber,attempt:c.attempt},toolchain:{...FIXED,javaVersion},
-    apk:{name:APK,package:PKG,label:QA_IDENTITY.name,variant:'debug',abi:'arm64-v8a',versionName:a.versionName,versionCode:a.versionCode,sha256:a.sha256,bytes:a.bytes,certificateSha256:a.certificateSha256,signingMode:'ephemeral-debug',bundleSha256:a.bundleSha256,bundleBytes:a.bundleBytes},
+    apk:{name:APK,package:PKG,label:QA_IDENTITY.name,variant:'debug',abi:QA_ABI,versionName:a.versionName,versionCode:a.versionCode,sha256:a.sha256,bytes:a.bytes,certificateSha256:a.certificateSha256,signingMode:'ephemeral-debug',bundleSha256:a.bundleSha256,bundleBytes:a.bundleBytes},
     prepared:{templateSha256:p.templateSha256,manifestSha256:p.manifestSha256,hostSha256:p.hostSha256,appGradleSha256:p.appGradleSha256,signedGradleSha256:p.signedGradleSha256},nativeLibraryCount:libs.length,minNativeLoadAlignment:Math.min(...libs.map(l=>l.minLoadAlignment)),
     checks:Object.fromEntries(CHECKS.map(k=>[k,true])),allowBackup:false,otaEnabled:false,dataMode:'synthetic-only',fullIntegrityAccepted:true,deviceAccepted:false};
 }
@@ -147,7 +150,7 @@ export function stageMobileQa({workspace,stage,runnerTemp,orchestration,context,
   const sdk=realpathSync(process.env.ANDROID_HOME);
   if(realpathSync(process.env.ANDROID_SDK_ROOT)!==sdk)throw Error('Android SDK path mismatch.');
   const tools=join(sdk,'build-tools/37.0.0'),staged=regular(stage,APK);
-  verifyCertificate(run(stage,join(tools,'apksigner'),['verify','--verbose','--print-certs',staged]),info.apk.certificateSha256);
+  verifyCertificate(run(stage,join(tools,'apksigner'),['verify','--verbose','--print-certs','--print-certs-pem',staged]),info.apk.certificateSha256);
   verifyBadging(run(stage,join(tools,'aapt'),['dump','badging',staged]),info.apk);
   checkStagedFiles(stage,info);
   console.log('Verified three-file QA artifact staged; no device acceptance.');

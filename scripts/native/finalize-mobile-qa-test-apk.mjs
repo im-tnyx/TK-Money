@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
-import { QA_IDENTITY } from './mobile-qa-identity.mjs';
+import { QA_IDENTITY, QA_ABI } from './mobile-qa-identity.mjs';
 import { QA_BUILD_TOOLCHAIN, signingInputArtifactName, persistentTestArtifactName, stageFiles, checkStagedFiles } from './stage-mobile-qa-artifact.mjs';
 import { FINAL_CHECKS } from './verify-mobile-qa-apk.mjs';
 import { receiveSigningInput, snapshotApk, inspectSigningApk, requireUnchangedApkPayload } from './inspect-mobile-qa-signing-input.mjs';
@@ -32,7 +32,7 @@ export function persistentBuildInfo({context:c,info,receipt,preflight,signed,pos
     info.deviceAccepted!==false||info.fullIntegrityAccepted!==true||
     !info.checks||Object.keys(info.checks).length!==FINAL_CHECKS.length||FINAL_CHECKS.some(k=>info.checks[k]!==true)||
     a?.name!=='Tanik-debug.apk'||a.package!==QA_IDENTITY.androidPackage||a.label!==QA_IDENTITY.name||
-    a.variant!=='debug'||a.abi!=='arm64-v8a'||a.signingMode!=='ephemeral-debug'||
+    a.variant!=='debug'||a.abi!==QA_ABI||a.signingMode!=='ephemeral-debug'||
     a.certificateSha256!==receipt.inputCertificateSha256||a.sha256!==receipt.inputApkSha256||
     a.bytes!==receipt.inputApkBytes||a.bundleSha256!==receipt.bundleSha256||a.versionCode!==receipt.versionCode||
     !Number.isSafeInteger(a.versionCode)||a.versionCode<1||a.versionCode>2100000000||
@@ -58,7 +58,7 @@ export function persistentBuildInfo({context:c,info,receipt,preflight,signed,pos
     input:{artifactId:receipt.artifactId,archiveSha256:receipt.archiveSha256,archiveBytes:receipt.archiveBytes,
       buildInfoSha256:receipt.inputInfoSha256,apkSha256:receipt.inputApkSha256,apkBytes:receipt.inputApkBytes,
       certificateSha256:receipt.inputCertificateSha256,signingMode:'ephemeral-debug'},
-    apk:{name:'Tanik-debug.apk',package:QA_IDENTITY.androidPackage,label:QA_IDENTITY.name,variant:'debug',abi:'arm64-v8a',
+    apk:{name:'Tanik-debug.apk',package:QA_IDENTITY.androidPackage,label:QA_IDENTITY.name,variant:'debug',abi:QA_ABI,
       versionName:a.versionName,versionCode:a.versionCode,sha256:signed.sha256,bytes:signed.bytes,
       certificateSha256:expectedCertificate,signingMode:'persistent-test',bundleSha256:receipt.bundleSha256,bundleBytes:a.bundleBytes},
     prepared:Object.fromEntries(PREPARED.map(k=>[k,prepared[k]])),

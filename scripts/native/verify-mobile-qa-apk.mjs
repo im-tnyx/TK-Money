@@ -1,87 +1,21 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, X509Certificate } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { QA_IDENTITY, validateMobileQaConfig, isQaProviderAuthority } from './mobile-qa-identity.mjs';
+import { QA_IDENTITY, validateMobileQaConfig, QA_ABI, QA_ELF_MACHINES, nativeLibraryAbi, QA_REQUIRED_NATIVE_LIBRARIES, verifyRequiredNativeLibraries } from './mobile-qa-identity.mjs';
+import { decodeApkXml, verifyManifest } from './mobile-qa-manifest-policy.mjs';
+export { decodeApkXml, verifyManifest } from './mobile-qa-manifest-policy.mjs';
 import { verifyBadging, verifyCertificate, verifyApkEntries, verifyOutputMetadata, verifyPreparation, collectPreparedNativeFiles, measurePreparedNativeFiles } from './compile-mobile-qa-apk.mjs';
 import { GRADLE, pinGradleWrapper, verifyDevelopmentBundle } from './prepare-mobile-qa-native.mjs';
 
-const PKG=QA_IDENTITY.androidPackage,SCHEME=QA_IDENTITY.scheme,A='android:';
+const PKG=QA_IDENTITY.androidPackage;
 const DOMAINS=Object.freeze(["root","file","database","sharedpref","external","device_root","device_file","device_database","device_sharedpref"]);
-const BASE_PERMISSIONS=Object.freeze(["android.permission.INTERNET","android.permission.ACCESS_NETWORK_STATE","android.permission.VIBRATE","android.permission.SYSTEM_ALERT_WINDOW","android.permission.READ_EXTERNAL_STORAGE","android.permission.WRITE_EXTERNAL_STORAGE","android.permission.WAKE_LOCK","android.permission.FOREGROUND_SERVICE",PKG+".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"]);
-const NOTIFICATION_PERMISSIONS=Object.freeze(["android.permission.RECEIVE_BOOT_COMPLETED","android.permission.POST_NOTIFICATIONS","com.google.android.c2dm.permission.RECEIVE"]);
-const EXPORTS=Object.freeze({"androidx.profileinstaller.ProfileInstallReceiver":"android.permission.DUMP","androidx.work.impl.diagnostics.DiagnosticsReceiver":"android.permission.DUMP","androidx.work.impl.background.systemjob.SystemJobService":"android.permission.BIND_JOB_SERVICE","com.google.firebase.iid.FirebaseInstanceIdReceiver":"com.google.android.c2dm.permission.SEND"});
 const DIGEST=/^[a-f0-9]{64}$/,SHA=/^[a-f0-9]{40}$/;
 
 function children(node,name){return node.children.filter(x=>x.tag===name);}
 
 function one(node,name){const found=children(node,name);if(found.length!==1)throw Error('Expected one '+name+' element.');return found[0];}
-
-function attr(node,name){return node.attrs[A+name];}
-
-function componentName(name){if(typeof name!=='string'||!name)throw Error('Component name missing.');return name.startsWith('.')?PKG+name:name.includes('.')?name:PKG+'.'+name;}
-
-export function verifyManifest(root,notifications=false){
-  if(root.tag!=='manifest'||root.attrs.package!==PKG||attr(root,'sharedUserId')!==undefined||root.attrs.split!==undefined||attr(root,'isSplitRequired')==='true')throw Error('Unexpected final package, shared UID or split.');
-  const app=one(root,'application');
-  if(componentName(attr(app,'name'))!==PKG+'.MainApplication'||attr(app,'allowBackup')!=='false'||attr(app,'debuggable')!=='true'||attr(app,'backupAgent')!==undefined||attr(app,'testOnly')==='true')throw Error('Unexpected final application or backup/debug policy.');
-  if(children(root,'instrumentation').length)throw Error('Unexpected instrumentation.');
-  const permissions=[];
-  const permitted=new Set([...BASE_PERMISSIONS,...(notifications?NOTIFICATION_PERMISSIONS:[])]);
-  for(const node of root.children.filter(x=>/^uses-permission(?:-sdk-\d+)?$/.test(x.tag))){
-    const name=attr(node,'name');
-    if(!permitted.has(name))throw Error('Unreviewed APK permission: '+String(name));
-    if(/(?:READ|WRITE)_EXTERNAL_STORAGE$/.test(name)&&(!/^\d+$/.test(attr(node,'maxSdkVersion')??'')||Number(attr(node,'maxSdkVersion'))>32))throw Error('Unbounded legacy storage permission.');
-    permissions.push(name);
-  }
-  if(!permissions.includes('android.permission.INTERNET'))throw Error('Expected baseline permission missing.');
-  for(const node of children(root,'permission')){
-    if(attr(node,'name')!==PKG+'.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'||!['signature','0x00000002','0x2','2'].includes(attr(node,'protectionLevel')))throw Error('Unexpected custom permission declaration.');
-  }
-  const metadata=new Map();
-  for(const node of children(app,'meta-data')){
-    const name=attr(node,'name');
-    if(name?.startsWith('expo.modules.updates.')){
-      if(metadata.has(name))throw Error('Duplicate update metadata.');
-      metadata.set(name,attr(node,'value'));
-    }
-  }
-  if(metadata.get('expo.modules.updates.ENABLED')!=='false'||metadata.get('expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH')!=='NEVER')throw Error('Final OTA metadata not disabled.');
-  for(const name of metadata.keys())if(!['expo.modules.updates.ENABLED','expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH','expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS','expo.modules.updates.HAS_EMBEDDED_UPDATE','expo.modules.updates.ENABLE_BSDIFF_PATCH_SUPPORT','expo.modules.updates.EXPO_UPDATES_MAX_UPDATES_TO_KEEP'].includes(name))throw Error('Unreviewed final update metadata.');
-  if(metadata.get('expo.modules.updates.HAS_EMBEDDED_UPDATE')==='false')throw Error('Embedded update explicitly disabled.');
-  const exported=[],schemes=new Set(),authorities=new Set();
-  let launcher=false;
-  for(const node of app.children.filter(x=>['activity','activity-alias','service','receiver','provider'].includes(x.tag))){
-    const name=componentName(attr(node,'name')),value=attr(node,'exported'),filters=children(node,'intent-filter');
-    if(value!==undefined&&!['true','false'].includes(value))throw Error('Unresolved exported flag.');
-    if(node.tag==='provider'){
-      const list=(attr(node,'authorities')??'').split(';');
-      if(value!=='false'||list.some(x=>!isQaProviderAuthority(x)||authorities.has(x)))throw Error('Unexpected provider exposure or authority.');
-      list.forEach(x=>authorities.add(x));
-    }
-    if(value===undefined&&filters.length)throw Error('Intent component missing explicit exported flag.');
-    if(value==='true'){
-      if(node.tag==='activity'&&name===PKG+'.MainActivity'){
-        if(!filters.some(f=>children(f,'action').some(x=>attr(x,'name')==='android.intent.action.MAIN')&&children(f,'category').some(x=>attr(x,'name')==='android.intent.category.LAUNCHER')))throw Error('QA launcher missing.');
-        launcher=true;
-      }else if(!Object.hasOwn(EXPORTS,name)||attr(node,'permission')!==EXPORTS[name]||(name.startsWith('com.google.firebase.')&&!notifications)){
-        throw Error('Unreviewed exported component: '+name);
-      }
-      exported.push({name,kind:node.tag,permission:attr(node,'permission')??null});
-    }
-    for(const f of filters){
-      if(attr(f,'autoVerify')==='true')throw Error('Unexpected verified app link.');
-      for(const data of children(f,'data')){
-        const scheme=attr(data,'scheme');
-        if(![SCHEME,PKG].includes(scheme)||name!==PKG+'.MainActivity')throw Error('Unreviewed inbound URI filter.');
-        schemes.add(scheme);
-      }
-    }
-  }
-  if(!launcher||!schemes.has(SCHEME))throw Error('Final QA launcher or scheme missing.');
-  return {permissions:[...new Set(permissions)].sort(),exportedComponents:exported.sort((a,b)=>a.name.localeCompare(b.name)),providerAuthorities:[...authorities].sort(),schemes:[...schemes].sort(),cleartextTraffic:attr(app,'usesCleartextTraffic')??'unspecified',backupRef:attr(app,'fullBackupContent'),extractionRef:attr(app,'dataExtractionRules')};
-}
 
 export function verifyBackupRules(root,kind){
   function checkExcludes(node){
@@ -126,14 +60,65 @@ export function resourcePath(table,ref,name){
   return file[1];
 }
 
-export function verifyElf(header){
-  if(header.length<64||[127,69,76,70,2,1,1].some((v,i)=>header[i]!==v)||header[16]!==3||header[17]!==0||header[18]!==183||header[19]!==0||header[20]!==1||header[21]!==0||header[22]!==0||header[23]!==0)throw Error('Native library is not little-endian ELF64 AArch64 shared object.');
+// Expo SDK 58.0.23 packages this exact public root CA, not a signing key.
+// Pin the original reviewed upstream PEM bytes, not just a filename or a
+// generic X.509 type. This must not enable OTA or admit any other PEM.
+export const EXPO_ROOT_CERTIFICATE=Object.freeze({
+  path:'assets/expo-root.pem',version:'58.0.23',bytes:1310,
+  sha256:'901e7b0da287ca154fc09d982d37769b09ee291255b239265b5b0a8b75165baa',
+  certificateSha256:'bfbb7f615d4cdfbeeb82e7077ab414c5a7dbc525a2e3c016d7bca44f14a719f0'
+});
+
+export function verifyExpoRootCertificate(bytes){
+  const policy=EXPO_ROOT_CERTIFICATE;
+  if(!Buffer.isBuffer(bytes)||bytes.length!==policy.bytes||createHash('sha256').update(bytes).digest('hex')!==policy.sha256)
+    throw Error('Unexpected Expo root certificate bytes.');
+  const cert=new X509Certificate(bytes);
+  if(!cert.ca||!cert.checkIssued(cert)||!cert.verify(cert.publicKey)||
+    createHash('sha256').update(cert.raw).digest('hex')!==policy.certificateSha256)
+    throw Error('Unexpected Expo root certificate identity.');
+  return policy.sha256;
+}
+
+// All other matched entries remain denied; diagnostics never read or print
+// their contents. Only the single reviewed path may reach the byte verifier.
+export function verifySensitiveEntries(names,{expoUpdatesVersion,readEntry}={}){
+  const blocked=names.filter(name=>/(?:^|\/)(?:\.env(?:\.[^/]*)?|google-services\.json|[^/]+\.(?:db|sqlite[0-9]*|pem|key|jks|p12|pfx|keystore))(?:$|\/)/i.test(name));
+  if(!blocked.length)return;
+  if(blocked.length===1&&blocked[0]===EXPO_ROOT_CERTIFICATE.path&&
+    expoUpdatesVersion===EXPO_ROOT_CERTIFICATE.version&&typeof readEntry==='function'){
+    verifyExpoRootCertificate(readEntry(EXPO_ROOT_CERTIFICATE.path));
+    return;
+  }
+  const evidence=blocked.slice(0,12).map(name=>{
+    const pathSha256=createHash('sha256').update(name,'utf8').digest('hex');
+    // Standard archive paths are safe to identify. Redact unusual names
+    // (control characters, whitespace, URL syntax, non-ASCII, long names).
+    const safe=name.length<=240&&/^[A-Za-z0-9_./+-]+$/.test(name)&&
+      !name.startsWith('/')&&!name.split('/').some(part=>part==='.'||part==='..');
+    return {path:safe?name:'[redacted]',pathSha256};
+  });
+  throw Error('Unexpected sensitive artifact entry. Blocked count='+blocked.length+
+    '; filename evidence='+JSON.stringify(evidence));
+}
+
+// RN 0.88.2 (Hermes 260318099.0.5) uses libhermesvm.so.
+// Keep the exact runtime requirement shared by final verification and staging.
+export const REQUIRED_NATIVE_LIBRARIES=QA_REQUIRED_NATIVE_LIBRARIES;
+export { verifyRequiredNativeLibraries };
+
+// Bind ELF e_machine to the exact APK library directory, not merely ELF64.
+export function verifyElf(header,abi){
+  if(!Object.hasOwn(QA_ELF_MACHINES,abi)||header.length<64||[127,69,76,70,2,1,1].some((v,i)=>header[i]!==v)||
+    header[16]!==3||header[17]!==0||(header[18]+256*header[19])!==QA_ELF_MACHINES[abi]||
+    header[20]!==1||header[21]!==0||header[22]!==0||header[23]!==0)
+    throw Error('Native library is not a matching little-endian ELF64 shared object.');
 }
 
 export const FINAL_CHECKS=Object.freeze(["signature","zipIntegrity","zipAlignment16KiB","embeddedBundle","elfArchitecture","elfLoadAlignment16KiB","finalManifest","backupResources","sourceProvenance"]);
 
-export function verifyElfLoadAlignment(bytes){
-  verifyElf(bytes);
+export function verifyElfLoadAlignment(bytes,abi){
+  verifyElf(bytes,abi);
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   const length=BigInt(bytes.byteLength),offset=view.getBigUint64(32,true);
   const ehsize=view.getUint16(52,true),entsize=view.getUint16(54,true),count=view.getUint16(56,true);
@@ -154,16 +139,18 @@ export function verifyElfLoadAlignment(bytes){
 }
 
 export function verifyRun(run){
-  if(run.repository!=='im-tnyx/TK-Money'||run.platform!=='android'||run.mode!=='build'||!SHA.test(run.sourceSha)||!SHA.test(run.baseSha)||!SHA.test(run.orchestrationSha)||run.baseSha!==run.orchestrationSha||
+  if(run.repository!=='im-tnyx/TK-Money'||run.platform!=='android'||run.mode!=='build'||!SHA.test(run.sourceSha)||!SHA.test(run.baseSha)||!SHA.test(run.orchestrationSha)||
     !/^[1-9]\d*$/.test(run.runId)||! /^[1-9]\d*$/.test(run.runNumber)||run.attempt!=='1'||
     !DIGEST.test(run.manifestDigest)||!DIGEST.test(run.lockDigest)||
-    !((run.source==='main'&&run.prNumber===''&&run.sourceSha===run.baseSha)||(run.source==='pr'&&/^[1-9]\d*$/.test(run.prNumber)&&run.sourceSha!==run.baseSha)))throw Error('Invalid immutable run provenance.');
+    !((run.source==='main'&&run.prNumber===''&&run.sourceSha===run.baseSha&&run.orchestrationSha===run.baseSha)||
+      (run.source==='pr'&&/^[1-9]\d*$/.test(run.prNumber)&&run.sourceSha!==run.baseSha&&run.orchestrationSha===run.baseSha)||
+      (run.source==='candidate'&&/^[1-9]\d*$/.test(run.prNumber)&&run.sourceSha!==run.baseSha&&run.orchestrationSha===run.sourceSha)))throw Error('Invalid immutable run provenance.');
   return run;
 }
 
 export function verifyCompileEvidence(build,prep,run,actual){
   if(build?.sourceSha!==run.sourceSha||prep?.sourceSha!==run.sourceSha||build.applicationId!==PKG||prep.applicationId!==PKG||build.label!==QA_IDENTITY.name||prep.label!==QA_IDENTITY.name||
-    build.mode!=='embedded-development-synthetic-only'||prep.mode!==build.mode||build.abi!=='arm64-v8a'||build.variant!=='debug'||build.signingMode!=='ephemeral-debug'||build.apkName!=='app-debug.apk'||build.apkBuilt!==true||build.fullIntegrityAccepted!==false||build.deviceAccepted!==false||
+    build.mode!=='embedded-development-synthetic-only'||prep.mode!==build.mode||build.abi!==QA_ABI||build.variant!=='debug'||build.signingMode!=='ephemeral-debug'||build.apkName!=='app-debug.apk'||build.apkBuilt!==true||build.fullIntegrityAccepted!==false||build.deviceAccepted!==false||
     prep.apkBuilt!==false||prep.deviceAccepted!==false||!Number.isSafeInteger(build.versionCode)||build.versionCode<1||!/^\d+\.\d+\.\d+$/.test(build.versionName)||!DIGEST.test(build.certificateSha256))throw Error('Invalid compile evidence.');
   for(const [key,expected] of Object.entries({apkSha256:actual.apkSha256,bundleSha256:actual.bundleSha256,signedGradleSha256:actual.signedGradleSha256})){
     if(!DIGEST.test(expected)||build[key]!==expected)throw Error('Compile digest mismatch: '+key);
@@ -171,14 +158,6 @@ export function verifyCompileEvidence(build,prep,run,actual){
   if(prep.bundleSha256!==actual.bundleSha256||build.apkBytes!==actual.apkBytes||prep.bundleBytes!==actual.bundleBytes||!Number.isSafeInteger(actual.apkBytes)||actual.apkBytes<1||!Number.isSafeInteger(actual.bundleBytes)||actual.bundleBytes<100)throw Error('APK or bundle evidence mismatch.');
 }
 
-// apkanalyzer returns decoded XML. Use the runner's Python standard library
-// for actual XML parsing, not a regex over security-critical attributes.
-// No selected app module is loaded by this verifier.
-const XML_PARSER = "import sys,json,xml.etree.ElementTree as ET\nraw=sys.stdin.buffer.read(8*1024*1024+1)\nif len(raw)>8*1024*1024 or b'<!DOCTYPE' in raw.upper() or b'<!ENTITY' in raw.upper():\n    raise ValueError('Unsupported APK XML')\ndef node(el):\n    attrs={}\n    for k,v in el.attrib.items():\n        if k.startswith('{http://schemas.android.com/apk/res/android}'):\n            k='android:'+k.split('}',1)[1]\n        if k in attrs:\n            raise ValueError('Duplicate XML attribute')\n        attrs[k]=v\n    return {'tag':el.tag,'attrs':attrs,'children':[node(x) for x in el]}\nprint(json.dumps(node(ET.fromstring(raw))))";
-export function decodeApkXml(text){
-  try{return JSON.parse(execFileSync('python3',['-I','-c',XML_PARSER],{input:text,encoding:'utf8',timeout:30000,maxBuffer:16*1024*1024,stdio:['pipe','pipe','pipe']}));}
-  catch{throw Error('Unable to parse decoded APK XML.');}
-}
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const sha=path=>hash(readFileSync(path));
 const json=path=>JSON.parse(readFileSync(path,'utf8'));
@@ -218,7 +197,7 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
   const sdk=realpathSync(process.env.ANDROID_HOME),tools=join(sdk,'build-tools/37.0.0'),analyzer=join(sdk,'cmdline-tools/latest/bin/apkanalyzer');
   if(realpathSync(process.env.ANDROID_SDK_ROOT)!==sdk)throw Error('SDK path mismatch.');
   const sdkTool=(name,args,binary=false)=>run(root,join(tools,name),args,binary);
-  const signatures=sdkTool('apksigner',['verify','--verbose','--print-certs',apk]);
+  const signatures=sdkTool('apksigner',['verify','--verbose','--print-certs','--print-certs-pem',apk]);
   verifyCertificate(signatures,build.certificateSha256);
   if(!/^Verified using v[23] scheme .*: true\s*$/m.test(signatures))throw Error('Modern APK signature scheme missing.');
   verifyBadging(sdkTool('aapt',['dump','badging',apk]),version);
@@ -226,21 +205,21 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
   run(root,'unzip',['-tq',apk]);
   const entries=run(root,'unzip',['-Z1',apk]);verifyApkEntries(entries);
   const names=entries.trimEnd().split(/\r?\n/),libraries=names.filter(x=>x.startsWith('lib/')&&x.endsWith('.so')).sort();
-  for(const name of names){
-    if(/(?:^|\/)(?:\.env(?:\.[^/]*)?|google-services\.json|[^/]+\.(?:db|sqlite[0-9]*|pem|key|jks|p12|pfx|keystore))(?:$|\/)/i.test(name))throw Error('Unexpected sensitive artifact entry.');
-  }
-  if(!libraries.includes('lib/arm64-v8a/libreactnative.so')||!libraries.includes('lib/arm64-v8a/libhermes.so'))throw Error('React Native or Hermes library missing.');
+  const lock=json(regular(root,'package-lock.json'));
+  verifySensitiveEntries(names,{expoUpdatesVersion:lock.packages['node_modules/expo-updates']?.version,
+    readEntry:name=>run(root,'unzip',['-p',apk,name],true)});
+  verifyRequiredNativeLibraries(libraries);
+  console.log('Required React Native and Hermes runtime libraries present.');
   const nativeLibraries=[];
   for(const name of libraries){
-    if(!/^lib\/arm64-v8a\/[A-Za-z0-9_.+-]+\.so$/.test(name))throw Error('Unexpected native library entry.');
+    const abi=nativeLibraryAbi(name);
     const bytes=run(root,'unzip',['-p',apk,name],true);
     let alignment;
-    try{alignment=verifyElfLoadAlignment(bytes);}catch{throw Error('Invalid or unaligned native library: '+name);}
+    try{alignment=verifyElfLoadAlignment(bytes,abi);}catch{throw Error('Invalid or unaligned native library: '+name);}
     nativeLibraries.push({name,bytes:bytes.length,sha256:hash(bytes),...alignment});
   }
   const embedded=run(root,'unzip',['-p',apk,'assets/index.android.bundle'],true);
   if(embedded.length!==actual.bundleBytes||hash(embedded)!==actual.bundleSha256)throw Error('Final packaged bundle mismatch.');
-  const lock=json(regular(root,'package-lock.json'));
   const notifications=lock.packages['node_modules/expo-notifications']?.version==='58.1.11';
   if(lock.packages['node_modules/expo-notifications']&&!notifications)throw Error('Unreviewed notifications baseline.');
   const decoded=decodeApkXml(run(root,analyzer,['manifest','print',apk]));
@@ -255,7 +234,7 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
   if(sha(apk)!==actual.apkSha256)throw Error('APK changed during verification.');
   const report={schemaVersion:2,repository:info.repository,platform:info.platform,buildMode:info.mode,source:{kind:info.source,prNumber:info.prNumber||null,sha:info.sourceSha,baseSha:info.baseSha,orchestrationSha:info.orchestrationSha,manifestSha256:info.manifestDigest,lockSha256:info.lockDigest},
     run:{id:info.runId,number:info.runNumber,attempt:info.attempt},toolchain:{node:process.version,npm:run(root,'npm',['--version']).trim(),java:run(root,join(process.env.JAVA_HOME,'bin/java'),['--version']).trim().split('\n')[0],androidPlatform:'android-37.0',buildTools:'37.0.0',ndk:'27.1.12297006',cmake:'3.22.1',gradle:'9.4.1',gradleDistributionSha256:GRADLE.distributionSha256,gradleWrapperJarSha256:native.gradleWrapperJarSha256},
-    apk:{name:'app-debug.apk',package:PKG,label:QA_IDENTITY.name,variant:'debug',abi:'arm64-v8a',...version,sha256:actual.apkSha256,bytes:actual.apkBytes,certificateSha256:build.certificateSha256,signingMode:'ephemeral-debug',bundleSha256:actual.bundleSha256,bundleBytes:actual.bundleBytes},
+    apk:{name:'app-debug.apk',package:PKG,label:QA_IDENTITY.name,variant:'debug',abi:QA_ABI,...version,sha256:actual.apkSha256,bytes:actual.apkBytes,certificateSha256:build.certificateSha256,signingMode:'ephemeral-debug',bundleSha256:actual.bundleSha256,bundleBytes:actual.bundleBytes},
     manifest:{...manifest,legacyBackupResource:legacyPath,extractionResource:extractionPath,otaEnabled:false,allowBackup:false},nativeLibraries,
     prepared:{templateSha256:native.templateSha256,manifestSha256:native.manifestSha256,hostSha256:native.hostSha256,appGradleSha256,signedGradleSha256:actual.signedGradleSha256},checks:Object.fromEntries(FINAL_CHECKS.map(k=>[k,true])),dataMode:'synthetic-only',fullIntegrityAccepted:true,deviceAccepted:false};
   writeFileSync(join(root,'android/tanik-qa-verification.json'),JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600});
