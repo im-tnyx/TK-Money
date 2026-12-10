@@ -121,7 +121,8 @@ test('navigation material has a single theme-driven layer and route-local scroll
   assert.match(scaffold, /const \{ backdropRef, nativeTarget \} = useFocusedBackdrop\(\)/);
   assert.match(scaffold, /const ScrollBackdrop = nativeTarget \? BlurTargetView : View/);
   assert.match(scaffold, /<ScrollBackdrop ref=\{backdropRef\} style=\{styles\.screen\}>/);
-  assert.match(scaffold, /<\/ScrollBackdrop>\s*<View style=\{styles\.topBar\}><TopBar/);
+  assert.match(scaffold, /<\/ScrollBackdrop>\s*\{!usesTabToolbar && <View style=\{styles\.topBar\}><TopBar/);
+  assert.match(read('src/shared/ui/tab-toolbar-provider.tsx'), /\{children\}\s*<PersistentTabTopBar store=\{store\} \/>/);
   assert.match(scaffold, /topBar: \{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 \}/);
   assert.match(scaffold, /const topClearance = topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
   assert.match(scaffold, /paddingTop: topClearance/);

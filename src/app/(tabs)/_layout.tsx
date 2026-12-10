@@ -4,6 +4,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { BackdropTargetProvider } from '../../shared/ui/backdrop-target';
 import { BottomNavigation } from '../../shared/ui/bottom-navigation';
+import { TabToolbarProvider } from '../../shared/ui/tab-toolbar-provider';
 
 export const unstable_settings = { anchor: 'transactions' };
 
@@ -28,14 +29,16 @@ export default function TabsLayout() {
 
   return (
     <BackdropTargetProvider>
-      <BottomNavigation
-        screenOptions={{ headerShown: false }}
-      >
-        <Tabs.Screen name="transactions" options={{ title: 'Trans.', tabBarAccessibilityLabel: 'Transactions' }} />
-        <Tabs.Screen name="stats" options={{ title: 'Stats' }} />
-        <Tabs.Screen name="account" options={{ title: 'Account' }} />
-        <Tabs.Screen name="more" options={{ title: 'More' }} />
-      </BottomNavigation>
+      <TabToolbarProvider>
+        <BottomNavigation
+          screenOptions={{ headerShown: false }}
+        >
+          <Tabs.Screen name="transactions" options={{ title: 'Trans.', tabBarAccessibilityLabel: 'Transactions' }} />
+          <Tabs.Screen name="stats" options={{ title: 'Stats' }} />
+          <Tabs.Screen name="account" options={{ title: 'Account' }} />
+          <Tabs.Screen name="more" options={{ title: 'More' }} />
+        </BottomNavigation>
+      </TabToolbarProvider>
     </BackdropTargetProvider>
   );
 }

@@ -7,6 +7,7 @@ import { useAppTheme } from '../theme/theme-provider';
 import { accountFormTokens, bottomNavigation, layout, settingsLayoutTokens, topBar } from '../theme/tokens';
 import { useFocusedBackdrop } from './backdrop-target';
 import { TopBar } from './top-bar';
+import { useTabToolbar } from './tab-toolbar-provider';
 import { EditorInputFocusContext } from './editor-input-focus';
 import { useEditorKeyboard } from './use-editor-keyboard';
 
@@ -74,9 +75,11 @@ function EditorViewport({ children, scrollEnabled, keyboardEnabled, reduceMotion
 /** Own the full-width focused scene, bar position and safe-area geometry.
  * Tabs may opt into one full-scene scroll viewport; static tabs, standalone
  * detail, settings and editor preserve their existing geometry and gestures.
- * Features supply content and actions, never a second backdrop or bar. */
+ * Tab and nested settings scenes register actions with the persistent tab shell;
+ * standalone scenes keep their own bar. Features never compose a second backdrop. */
 export function ScreenScaffold(props: ScreenScaffoldProps) {
   const { children, overlay, toolbar } = props;
+  const usesTabToolbar = useTabToolbar(toolbar, props.profile === 'tab' || props.profile === 'settings');
   const { colors, resolvedSurfaceStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { backdropRef, nativeTarget } = useFocusedBackdrop();
@@ -136,7 +139,7 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
         <SafeAreaView edges={['left', 'right']} style={styles.screen}>{content}</SafeAreaView>
       )}
     </ScrollBackdrop>
-    <View style={styles.topBar}><TopBar {...toolbar} /></View>
+    {!usesTabToolbar && <View style={styles.topBar}><TopBar {...toolbar} /></View>}
   </>;
 
   if (props.profile === 'editor') {
