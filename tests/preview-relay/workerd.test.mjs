@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { AUDIENCE, REPO_ID, REPO, base64url, canonicalClaims } from '../../.github/scripts/codespaces/event-relay/protocol.mjs';
 
 import { createManualIssuer } from '../../.github/scripts/codespaces/event-relay/issuer.mjs';
+import { bindEventReceiver } from '../../.github/scripts/codespaces/event-relay/receiver.mjs';
 
 const toolchain = process.env.RELAY_TEST_TOOLCHAIN;
 if (!toolchain || !isAbsolute(toolchain)) throw Error('ISOLATED_RELAY_TOOLCHAIN_REQUIRED');
@@ -371,4 +372,71 @@ test('workerd: signed control rejects nonempty body and accepts empty stream', {
   assert.equal((await inspect(mf)).revision, 0);
   assert.equal((await send(new Uint8Array(0))).status, 200);
   assert.equal((await inspect(mf)).revision, 1);
+});
+
+// Native Node receiver against the real Worker/SQLite DO, with an explicitly
+// synthetic reconciliation callback. This is not a Codespace or Git sync.
+test('workerd: receiver activates once, handles commit hint, aborts in-flight cycle on signed Stop', { timeout: 45_000 }, async t => {
+  const mf = await setup(t);
+  const admission = await prepare(mf);
+  const url = new URL(await mf.ready);
+  assert.equal(url.hostname, '127.0.0.1');
+  url.protocol = 'ws:'; url.pathname = '/connect';
+  const ws = new WebSocket(url, { headers: { authorization: admission.header } });
+  const controlSignal = new AbortController(), cycles = [], revocations = [];
+  let commitStarted;
+  const started = new Promise(r => { commitStarted = r; });
+  const receiver = bindEventReceiver(ws, admission.claims, {
+    signal: controlSignal.signal,
+    async reconcile(ctx) {
+      cycles.push(ctx);
+      if (ctx.trigger === 'activation') return 'unchanged';
+      commitStarted(ctx);
+      await new Promise(resolve => {
+        if (ctx.signal.aborted) resolve();
+        else ctx.signal.addEventListener('abort', resolve, { once: true });
+      });
+      return 'inactive';
+    },
+    async revoke(ctx) { revocations.push(ctx); },
+  });
+  t.after(() => receiver.stop());
+  assert.deepEqual(await receiver.ready, { status: 'ready' });
+  assert.equal(cycles.length, 1);
+  assert.equal(await webhook(mf, event({ number: 99 })), 204);
+  assert.equal(await webhook(mf, event({ head: a })), 204);
+  assert.equal(await webhook(mf, event()), 204);
+  const current = await started;
+  assert.equal(current.trigger, 'commit');
+  assert.deepEqual(Object.keys(current).sort(), ['generation','pr','signal','trigger']);
+  assert.equal(await webhook(mf, event()), 204);
+  assert.equal(await webhook(mf, event({ head: c })), 204);
+  assert.equal((await stop(mf)).status, 200);
+  assert.deepEqual(await receiver.done, { reason: 'stop', cleanup: 'complete' });
+  assert.equal(current.signal.aborted, true);
+  assert.equal(cycles.length, 2);
+  assert.deepEqual(revocations, [{ generation: admission.claims.generation, pr: 31, reason: 'stop' }]);
+  assert.equal(await webhook(mf, event()), 204);
+  assert.equal((await connect(mf, admission.header)).status, 409);
+});
+
+test('workerd: receiver disconnect is terminal and cannot reactivate consumed ticket', { timeout: 45_000 }, async t => {
+  const mf = await setup(t);
+  const admission = await prepare(mf);
+  const url = new URL(await mf.ready);
+  assert.equal(url.hostname, '127.0.0.1');
+  url.protocol = 'ws:'; url.pathname = '/connect';
+  const ws = new WebSocket(url, { headers: { authorization: admission.header } });
+  const signal = new AbortController(); let cycles = 0, revoked = 0;
+  const receiver = bindEventReceiver(ws, admission.claims, {
+    signal: signal.signal, async reconcile() { cycles++; return 'unchanged'; },
+    async revoke() { revoked++; },
+  });
+  t.after(() => receiver.stop());
+  assert.deepEqual(await receiver.ready, { status: 'ready' });
+  ws.close(1000, 'fixture disconnect');
+  assert.deepEqual(await receiver.done, { reason: 'disconnected', cleanup: 'complete' });
+  assert.equal(await webhook(mf, event()), 204);
+  assert.equal((await connect(mf, admission.header)).status, 409);
+  assert.equal(cycles, 1); assert.equal(revoked, 1);
 });
