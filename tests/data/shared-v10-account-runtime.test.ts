@@ -19,6 +19,7 @@ import { captureInvestmentReadTerms, projectInvestmentReadTerms } from '../../sr
 import { BASIC_LOAN_CALCULATION_MODEL } from '../../src/domain/accounts/loan/basic-amortization';
 import { createIsolatedSharedV10AccountOwner } from '../../src/data/accounts/shared-v6-account-journal';
 import { createGuardedInvestmentFixtureDatabase } from '../../src/data/sqlite/account-upgrade';
+import { createIsolatedV10AccountComposition } from '../../src/platform/accounts/isolated-account-upgrade-orchestrator';
 import type { SqliteDriver, SqliteValue } from '../../src/data/sqlite/database';
 
 const prefs: CurrencyPreferences = { ...defaultCurrencyPreferences(), subCodes: ['USD'] };
@@ -624,4 +625,58 @@ test('M09 repeated-clock Bank unchanged metadata intent is not settled as a succ
       assert.equal(Number(db.prepare('SELECT COUNT(*) AS n FROM pending_bank_lifecycle').get()?.n), 0);
     } finally { db.close(); }
   } finally { await journal.close(); }
+}));
+
+test('C8c1 integrated composition saves and reads all six groups through the same runtime and connection', async () => fixture(async path => {
+  let opens = 0, active = 0;
+  const open = async () => {
+    assert.equal(active, 0); const raw = driver(path); opens++; active++;
+    return { ...raw, async close() { await raw.close(); active--; } };
+  };
+  const root = createIsolatedV10AccountComposition(open, clock);
+  try {
+    assert.equal(await root.initialize(), true);
+    const initial = root.getSnapshot(); assert.equal(initial.status, 'runtime');
+    const runtime = initial.runtime, opened = opens;
+    const observed = () => {
+      const view = root.getSnapshot(); assert.equal(view.status, 'runtime');
+      assert.equal(view.runtime, runtime); assert.equal(view.value, runtime.getSnapshot()); return view.value;
+    };
+    for (const group of ['cash', 'bank', 'credit-card', 'wallet', 'loan', 'investment'] as const) {
+      const value = collisionForm(group), editor = runtime.attachEditor(() => value); assert.ok(editor);
+      assert.equal(await root.close(), false);
+      assert.equal(runtime.attachEditor(() => value), null);
+      if (group === 'loan') {
+        const preview = editor.reviewLoan(value, BASIC_LOAN_CALCULATION_MODEL); assert.equal(preview?.status, 'confirmation-required');
+        assert.equal(await editor.confirmLoan(preview, true), true);
+      } else if (group === 'investment') {
+        const preview = editor.reviewInvestment(value, model); assert.equal(preview?.status, 'confirmation-required');
+        assert.equal(await editor.confirmInvestment(preview, true), true);
+      } else assert.equal(await editor.save(value), true);
+      assert.equal(observed().editor?.status, 'saved');
+      assert.equal(editor.release(), true);
+      assert.equal(observed().status, 'ready');
+      assert.equal(opens, opened); assert.equal(active, 1);
+    }
+    const view = observed(), rows = view.rows; assert.ok(rows);
+    assert.deepEqual(rows.map(row => row.account.type).sort(), ['bank','cash','credit-card','investment','loan','wallet']);
+    for (const row of rows) assert.ok(await runtime.readHistory(row.account.id, view.revision));
+    assert.ok(runtime.getOverview(prefs));
+    const bank = rows.find(row => row.account.type === 'bank'); assert.ok(bank);
+    assert.equal(await runtime.manageBankMetadata({ kind: 'bank.rename', accountId: bank.account.id,
+      expectedRevision: 0, name: 'Integrated Bank' }, view.revision), true);
+    const changed = observed();
+    assert.equal(changed.rows?.find(row => row.account.id === bank.account.id)?.account.name, 'Integrated Bank');
+    assert.equal(await runtime.readHistory(bank.account.id, view.revision), null);
+    assert.equal(opens, opened);
+    assert.deepEqual(counts(path), [6,6,6,6,1,0,0]);
+    assert.equal(await root.close(), true); assert.equal(active, 0);
+    assert.equal(runtime.attachEditor(() => form()), null);
+    assert.equal(await runtime.refresh(), false); assert.equal(opens, opened);
+    const restarted = createIsolatedV10AccountComposition(open, clock);
+    assert.equal(await restarted.initialize(), true);
+    const reopened = restarted.getSnapshot(); assert.equal(reopened.status, 'runtime');
+    assert.deepEqual(reopened.value.rows, changed.rows);
+    assert.equal(await restarted.close(), true); assert.equal(active, 0);
+  } finally { await root.close(); }
 }));

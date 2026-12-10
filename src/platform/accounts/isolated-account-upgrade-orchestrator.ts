@@ -7,7 +7,7 @@ import { createIsolatedSharedV6AccountOwner, createIsolatedSharedV7AccountOwner,
 import { createGuardedLegacyRecoveryDatabase, createExactSharedRecoveryDatabase, createGuardedAccountCheckpointDatabase,
   type AccountUpgradeSourceVersion } from '../../data/sqlite/account-upgrade';
 import { SqliteFoundationError, type SqliteDriver } from '../../data/sqlite/database';
-import { verifySharedV10Rows, verifySharedV10Result } from '../../features/accounts/application/shared-v10-account-runtime';
+import { createSharedV10AccountRuntime, verifySharedV10Rows, verifySharedV10Result } from '../../features/accounts/application/shared-v10-account-runtime';
 import type { CreateJournalState, SharedV10AccountRow, SharedV10CreateCommand } from '../../features/accounts/application/shared-v6-account-repository';
 import type { BankLifecycleJournal, BankLifecycleJournalState } from '../../features/accounts/application/bank-lifecycle-journal';
 
@@ -26,6 +26,12 @@ export type UpgradeSnapshot =
   Readonly<{ status: 'ready'; version: 10; rows: readonly SharedV10AccountRow[] }> |
   Readonly<{ status: 'inspection-required' | 'blocked' | 'terminal'; version: Version | null }>;
 type Open = () => Promise<SqliteDriver>;
+type Runtime = ReturnType<typeof createSharedV10AccountRuntime>;
+// Lifecycle and raw command admission stay private to the composition owner.
+export type IntegratedV10Runtime = Omit<Runtime, 'initialize' | 'close' | 'manageBank'>;
+export type IntegratedV10Snapshot = UpgradeSnapshot | Readonly<{
+  status: 'runtime'; version: 10; runtime: IntegratedV10Runtime; value: ReturnType<Runtime['getSnapshot']>;
+}>;
 type CreatePort<C extends SharedV10CreateCommand> = Readonly<{
   commit(command: C): Promise<CreateJournalState<C>>;
   cancel(command: C): Promise<void>;
@@ -39,6 +45,7 @@ type RecoveryOwner = Readonly<{
   observe(): Promise<Pending | null>;
   apply(action: Exclude<RecoveryAction, 'inspect'>, expected: Pending): Promise<boolean>;
   list(): Promise<readonly SharedV10AccountRow[]>;
+  createRuntime?: (clock: () => Date) => Runtime;
 }>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 function requireUpgrade(value: unknown): asserts value {
@@ -121,7 +128,11 @@ function exactOwner(version: StoredVersion, open: Open): RecoveryOwner {
     case 7: { const j = createIsolatedSharedV7AccountOwner(open); return bind(j, j, j.inspect, j.bankLifecycle); }
     case 8: { const j = createIsolatedSharedV8AccountOwner(open); return bind(j, j, j.inspect, j.bankLifecycle); }
     case 9: { const j = createIsolatedSharedV9AccountOwner(open); return bind(j, j, j.inspect, j.bankLifecycle); }
-    case 10: { const j = createIsolatedSharedV10AccountOwner(open); return bind(j, j, j.inspect, j.bankLifecycle); }
+    case 10: {
+      const j = createIsolatedSharedV10AccountOwner(open);
+      return Object.freeze({ ...bind(j, j, j.inspect, j.bankLifecycle),
+        createRuntime: (clock: () => Date) => createSharedV10AccountRuntime(j, clock) });
+    }
   }
 }
 const claimed = new WeakSet<Open>();
@@ -132,12 +143,30 @@ const claimed = new WeakSet<Open>();
  * cross-process exclusivity. C8c must bind a single native composition root.
  * No runtime/editor/new-write port is exposed in this migration slice. */
 export function createIsolatedAccountUpgradeOrchestrator(open: Open) {
-  let snapshot: UpgradeSnapshot = Object.freeze({ status: 'idle', version: null });
+  const core = createUpgradeOwner(open);
+  // Keep the prior migration-only contract, including its snapshot type.
+  return Object.freeze({ ...core, getSnapshot(): UpgradeSnapshot {
+    const view = core.getSnapshot();
+    requireUpgrade(view.status !== 'runtime');
+    return view;
+  } });
+}
+
+/** Explicit isolated C8c candidate. Same exclusive capability and exact V10
+ * repository; no registered route or native file opener. */
+export function createIsolatedV10AccountComposition(open: Open, clock: () => Date = () => new Date()) {
+  return createUpgradeOwner(open, clock);
+}
+
+function createUpgradeOwner(open: Open, clock?: () => Date) {
+  let snapshot: IntegratedV10Snapshot = Object.freeze({ status: 'idle', version: null });
   let working = false, terminal = false, ownsCapability = false, connected = false;
   let owner: RecoveryOwner | undefined;
+  let runtime: Runtime | undefined, unsubscribeRuntime: (() => void) | undefined;
+  let reads = 0;
   let revoke: (() => void) | undefined;
   const listeners = new Set<() => void>();
-  function publish(value: UpgradeSnapshot): void {
+  function publish(value: IntegratedV10Snapshot): void {
     snapshot = Object.freeze(value);
     for (const listener of [...listeners]) { try { listener(); } catch { /* isolate observers */ } }
   }
@@ -175,6 +204,10 @@ export function createIsolatedAccountUpgradeOrchestrator(open: Open) {
   }
   function retire(): void { revoke?.(); revoke = undefined; }
   async function closeOwner(): Promise<void> {
+    if (runtime) {
+      requireUpgrade(reads === 0 && runtime.close());
+      unsubscribeRuntime?.(); unsubscribeRuntime = undefined; runtime = undefined;
+    }
     const current = owner;
     owner = undefined;
     retire();
@@ -215,6 +248,43 @@ export function createIsolatedAccountUpgradeOrchestrator(open: Open) {
     if (version === 10) { publish({ status: 'ready', version, rows: await current.list() }); return true; }
     return false;
   }
+  async function installRuntime(current: RecoveryOwner, runtimeClock: () => Date): Promise<boolean> {
+    requireUpgrade(current.createRuntime && !runtime);
+    const next = current.createRuntime(runtimeClock);
+    runtime = next;
+    requireUpgrade(await next.initialize());
+    requireUpgrade(!terminal && !next.getSnapshot().busy);
+    const live = () => !terminal && runtime === next && snapshot.status === 'runtime';
+    const port = Object.freeze<IntegratedV10Runtime>({
+      version: next.version, getSnapshot: next.getSnapshot, subscribe: next.subscribe,
+      getOverview: preferences => live() ? next.getOverview(preferences) : null,
+      async readHistory(id, revision) {
+        if (!live()) return null;
+        reads++;
+        try {
+          const history = await next.readHistory(id, revision);
+          return live() ? history : null;
+        } finally {
+          reads--;
+          if (terminal) sync(); // A read can hit a terminal storage rollback without a runtime publication.
+        }
+      },
+      refresh: () => live() ? next.refresh() : Promise.resolve(false),
+      attachEditor: context => live() ? next.attachEditor(context) : null,
+      recover: (action, expected) => live() ? next.recover(action, expected) : Promise.resolve(false),
+      recoverBank: (action, expected) => live() ? next.recoverBank(action, expected) : Promise.resolve(false),
+      manageCash: (command, revision) => live() ? next.manageCash(command, revision) : Promise.resolve(false),
+      manageBankMetadata: (intent, revision) => live() ? next.manageBankMetadata(intent, revision) : Promise.resolve(false),
+      manageBankPaymentMode: (intent, revision) => live() ? next.manageBankPaymentMode(intent, revision) : Promise.resolve(false),
+    });
+    function sync() {
+      if (terminal) publish({ status: 'terminal', version: 10 });
+      else if (runtime === next) publish({ status: 'runtime', version: 10, runtime: port, value: next.getSnapshot() });
+    }
+    unsubscribeRuntime = next.subscribe(sync);
+    sync();
+    return true;
+  }
   async function advance(migrate: boolean): Promise<boolean> {
     publish({ status: 'probing', version: null });
     let version = await probe();
@@ -224,6 +294,7 @@ export function createIsolatedAccountUpgradeOrchestrator(open: Open) {
         const current = exactOwner(version, permit());
         owner = current;
         await current.initialize();
+        if (version === 10 && clock) return installRuntime(current, clock);
         if (await observe(version, current)) return true;
         await closeOwner();
       }
@@ -285,7 +356,8 @@ export function createIsolatedAccountUpgradeOrchestrator(open: Open) {
       finally { working = false; }
     },
     async close(): Promise<boolean> {
-      if (working || terminal || snapshot.status === 'closed') return false;
+      if (working || terminal || reads || snapshot.status === 'closed' ||
+          (runtime && (runtime.getSnapshot().busy || runtime.getSnapshot().editor))) return false;
       working = true;
       try {
         await closeOwner();

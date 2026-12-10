@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { defaultCurrencyPreferences } from '../../src/shared/currency/currency-preference';
 import { createSqliteDatabase, type SqliteDriver, type SqliteValue } from '../../src/data/sqlite/database';
 import { CASH_JOURNAL_MIGRATIONS } from '../../src/data/sqlite/cash-journal-migrations';
 import { INITIAL_MIGRATIONS } from '../../src/data/sqlite/schema';
@@ -17,7 +18,7 @@ import { createSharedAccountJournal, createSharedV4AccountJournal, createSharedV
 import { createBankLifecycleJournal } from '../../src/data/accounts/bank-lifecycle-journal';
 import { createIsolatedSharedV6AccountOwner, createIsolatedSharedV7AccountOwner, createIsolatedSharedV8AccountOwner,
   createIsolatedSharedV9AccountOwner, createIsolatedSharedV10AccountOwner } from '../../src/data/accounts/shared-v6-account-journal';
-import { createIsolatedAccountUpgradeOrchestrator } from '../../src/platform/accounts/isolated-account-upgrade-orchestrator';
+import { createIsolatedAccountUpgradeOrchestrator, createIsolatedV10AccountComposition } from '../../src/platform/accounts/isolated-account-upgrade-orchestrator';
 import type { SharedV10CreateCommand, CreateJournalState, CreateStageResult } from '../../src/features/accounts/application/shared-v6-account-repository';
 import type { BankLifecycleJournal } from '../../src/features/accounts/application/bank-lifecycle-journal';
 import type { CashCreateCommand } from '../../src/domain/accounts/cash/create-command';
@@ -78,7 +79,7 @@ type Open = () => Promise<SqliteDriver>;
 type Owner = ReturnType<typeof createIsolatedAccountUpgradeOrchestrator>;
 type Faults = { open?: (db: DatabaseSync, ordinal: number) => void; beforeExec?: (sql: string) => void;
   afterExec?: (sql: string) => void; beforeClose?: () => void; afterRun?: (sql: string) => void;
-  beforeAll?: (sql: string) => void };
+  beforeAll?: (sql: string) => void; awaitAll?: (sql: string) => Promise<void> };
 async function fixture(work: (path: string, open: Open, stats: { opens: number; active: number; peak: number }, faults: Faults) => Promise<void>) {
   const dir = mkdtempSync(join(tmpdir(), 'tk-exclusive-upgrade-'));
   const path = join(dir, 'synthetic.db'), stats = { opens: 0, active: 0, peak: 0 }, faults: Faults = {};
@@ -91,7 +92,7 @@ async function fixture(work: (path: string, open: Open, stats: { opens: number; 
     return {
       exec: async sql => { faults.beforeExec?.(sql); db.exec(sql); faults.afterExec?.(sql); },
       first: async <T>(sql: string, params: readonly SqliteValue[]) => (db.prepare(sql).get(...params) ?? null) as T | null,
-      all: async <T>(sql: string, params: readonly SqliteValue[]) => { faults.beforeAll?.(sql); return db.prepare(sql).all(...params) as T[]; },
+      all: async <T>(sql: string, params: readonly SqliteValue[]) => { faults.beforeAll?.(sql); await faults.awaitAll?.(sql); return db.prepare(sql).all(...params) as T[]; },
       run: async (sql, params) => { const changes = Number(db.prepare(sql).run(...params).changes); faults.afterRun?.(sql); return { changes }; },
       close: async () => { faults.beforeClose?.(); db.close(); handles.delete(db); stats.active--; },
     };
@@ -613,3 +614,127 @@ for (const lane of ['create','bank-lifecycle'] as const) {
     }));
   }
 }
+
+type Composition = ReturnType<typeof createIsolatedV10AccountComposition>;
+function integrated(root: Composition) {
+  const view = root.getSnapshot(); assert.equal(view.status, 'runtime');
+  assert.equal(view.runtime.getSnapshot(), view.value);
+  return view;
+}
+
+test('C8c1 V3 upgrade hands one verified V10 connection to the runtime, with private lifecycle and stable identity', async () => fixture(async (path, open, stats) => {
+  await prepare(open, 3, 'acknowledged');
+  const before = physical(path), root = createIsolatedV10AccountComposition(open);
+  const second = createIsolatedAccountUpgradeOrchestrator(open);
+  assert.equal(await root.initialize(), true);
+  const first = integrated(root), runtime = first.runtime, opens = stats.opens;
+  assert.equal(first.value.status, 'ready'); assert.equal(first.value.rows?.length, 3);
+  for (const key of ['initialize', 'close', 'manageBank', 'stage', 'commit', 'database']) assert.equal(Object.hasOwn(runtime, key), false);
+  assert.equal(await second.initialize(), false);
+  assert.equal(await root.initialize(), false);
+  assert.equal(await root.continueUpgrade(first), false);
+  assert.equal(await runtime.refresh(), true);
+  assert.equal(integrated(root).runtime, runtime);
+  assert.ok(integrated(root).value.revision > first.value.revision);
+  assert.equal(await runtime.readHistory('cash', first.value.revision), null);
+  assert.ok(await runtime.readHistory('cash', integrated(root).value.revision));
+  assert.equal(stats.opens, opens); assert.equal(stats.active, 1); assert.equal(stats.peak, 1);
+  assert.equal(await root.close(), true);
+  assert.equal(stats.active, 0);
+  assert.equal(await runtime.refresh(), false);
+  assert.equal(await runtime.readHistory('cash', first.value.revision), null);
+  assert.equal(await root.initialize(), false);
+  assert.equal(await second.initialize(), true); assert.equal(await second.close(), true);
+  const after = physical(path); assert.equal(after.version, 10); preserved(before, after);
+}));
+
+test('C8c1 old-version pending Save exposes no runtime before exact recovery and explicit Continue', async () => fixture(async (path, open, stats) => {
+  await prepare(open, 3, 'prepared');
+  const root = createIsolatedV10AccountComposition(open);
+  assert.equal(await root.initialize(), true);
+  const prepared = root.getSnapshot(); assert.equal(prepared.status, 'recovery'); assert.equal(prepared.version, 3);
+  assert.equal(Object.hasOwn(prepared, 'runtime'), false);
+  assert.equal(await root.continueUpgrade(prepared), false);
+  assert.equal(await root.recover('resume', prepared), true);
+  const committed = root.getSnapshot(); assert.equal(committed.status, 'recovery'); assert.equal(committed.pending.state.status, 'committed');
+  assert.equal(await root.recover('acknowledge', committed), true);
+  const continuation = root.getSnapshot(); assert.equal(continuation.status, 'continue-required'); assert.equal(continuation.version, 3);
+  assert.equal(physical(path).version, 3); assert.equal(stats.active, 0);
+  assert.equal(await root.continueUpgrade(continuation), true);
+  const ready = integrated(root); assert.equal(ready.value.status, 'ready'); assert.equal(ready.value.rows?.length, 3);
+  assert.equal(await root.recover('resume', prepared), false);
+  assert.equal(stats.peak, 1); assert.equal(await root.close(), true);
+}));
+
+for (const lane of ['create', 'bank-lifecycle'] as const) {
+  for (const phase of ['prepared', 'committed'] as const) {
+    test('C8c1 exact V10 ' + lane + ' ' + phase + ' opens one runtime with the retained recovery lane', async () => fixture(async (path, open, stats) => {
+      await prepare(open, 10, phase, lane);
+      const before = physical(path), root = createIsolatedV10AccountComposition(open), opened = stats.opens;
+      assert.equal(await root.initialize(), true);
+      const initial = integrated(root), runtime = initial.runtime;
+      assert.equal(initial.value.status, 'recovering');
+      assert.equal(stats.opens - opened, 2); // probe, then exact V10 repository
+      assert.equal(runtime.getSnapshot().rows, null);
+      assert.equal(runtime.getOverview({ ...defaultCurrencyPreferences() }), null);
+      assert.equal(runtime.attachEditor(() => { throw Error('No editor while recovering'); }), null);
+      assert.equal(await runtime.refresh(), false);
+      assert.equal(await root.recover('resume', initial), false);
+      if (lane === 'create') {
+        let pending = initial.value.recovery; assert.ok(pending); assert.equal(pending.status, phase);
+        if (phase === 'prepared') { assert.equal(await runtime.recover('resume', pending), true);
+          pending = integrated(root).value.recovery; assert.ok(pending); assert.equal(pending.status, 'committed'); }
+        assert.equal(await runtime.recover('acknowledge', pending), true);
+      } else {
+        let pending = initial.value.bankRecovery; assert.ok(pending); assert.equal(pending.status, phase);
+        if (phase === 'prepared') { assert.equal(await runtime.recoverBank('resume', pending), true);
+          pending = integrated(root).value.bankRecovery; assert.ok(pending); assert.equal(pending.status, 'committed'); }
+        assert.equal(await runtime.recoverBank('acknowledge', pending), true);
+      }
+      const ready = integrated(root); assert.equal(ready.runtime, runtime); assert.equal(ready.value.status, 'ready');
+      assert.equal(ready.value.rows?.length, 3);
+      assert.equal(stats.opens - opened, 2); assert.equal(stats.peak, 1);
+      assert.equal(await root.close(), true);
+      const after = physical(path); assert.equal(after.version, 10);
+      assert.deepEqual(after.objects, before.objects);
+      assert.deepEqual(after.records.pending_account_create, []); assert.deepEqual(after.records.pending_bank_lifecycle, []);
+    }));
+  }
+}
+
+test('C8c1 close refuses while a history read is in flight; retired runtime cannot reopen its manager', async () => fixture(async (path, open, stats, faults) => {
+  await prepare(open, 10, 'acknowledged');
+  const root = createIsolatedV10AccountComposition(open);
+  assert.equal(await root.initialize(), true);
+  const { runtime, value } = integrated(root);
+  let release = () => {}, notify = () => {};
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  const entered = new Promise<void>(resolve => { notify = resolve; });
+  let first = true;
+  faults.awaitAll = async () => { if (first) { first = false; notify(); await wait; } };
+  const read = runtime.readHistory('investment', value.revision);
+  try {
+    await entered;
+    assert.equal(await root.close(), false); assert.equal(stats.active, 1);
+  } finally { release(); }
+  assert.ok(await read);
+  const opens = stats.opens;
+  assert.equal(await root.close(), true);
+  assert.equal(await runtime.readHistory('investment', value.revision), null);
+  assert.equal(await runtime.refresh(), false); assert.equal(stats.opens, opens); assert.equal(stats.active, 0);
+}));
+
+test('C8c1 terminal close failure retires public V10 runtime and keeps the capability reserved', async () => fixture(async (path, open, stats, faults) => {
+  await prepare(open, 10, 'acknowledged');
+  const root = createIsolatedV10AccountComposition(open);
+  assert.equal(await root.initialize(), true);
+  const { runtime, value } = integrated(root), opens = stats.opens;
+  faults.beforeClose = () => { throw Error('synthetic ambiguous close'); };
+  assert.equal(await root.close(), false); assert.equal(root.getSnapshot().status, 'terminal');
+  assert.equal(await runtime.refresh(), false);
+  assert.equal(runtime.attachEditor(() => { throw Error('Retired'); }), null);
+  assert.equal(await runtime.readHistory('investment', value.revision), null);
+  assert.equal(await createIsolatedV10AccountComposition(open).initialize(), false);
+  assert.equal(await createIsolatedAccountUpgradeOrchestrator(open).initialize(), false);
+  assert.equal(stats.opens, opens);
+}));
