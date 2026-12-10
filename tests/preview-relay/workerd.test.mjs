@@ -13,7 +13,7 @@ import { AUDIENCE, REPO_ID, REPO, base64url, canonicalClaims } from '../../.gith
 const toolchain = process.env.RELAY_TEST_TOOLCHAIN;
 if (!toolchain || !isAbsolute(toolchain)) throw Error('ISOLATED_RELAY_TOOLCHAIN_REQUIRED');
 const require = createRequire(join(toolchain, 'package.json'));
-const { Miniflare } = require('miniflare');
+const { Miniflare, convertV4MiniflareOptions } = require('miniflare');
 const relayDir = fileURLToPath(new URL('../../.github/scripts/codespaces/event-relay/', import.meta.url));
 const config = JSON.parse(await readFile(join(relayDir, 'wrangler.json'), 'utf8'));
 assert.equal(config.vars.RELAY_ENABLED, 'false');
@@ -27,6 +27,14 @@ const a = 'a'.repeat(40), b = 'b'.repeat(40), c = 'c'.repeat(40);
 const branch = 'feat/finance-domain-foundation';
 const repo = { id: REPO_ID, full_name: REPO };
 const origin = 'http://localhost';
+// Miniflare v5 requires the config-manifest workers array. Use its
+// supported v4 converter and explicitly enumerate the actual module graph.
+const workerModules = [config.main, 'relay.mjs', 'protocol.mjs'].map(path => ({
+  type: 'ESModule', path: join(relayDir, path),
+}));
+function createRuntime(options) {
+  return new Miniflare({ ...convertV4MiniflareOptions(options), enableDevRegistry: false });
+}
 
 async function ticket(overrides = {}) {
   const iat = Date.now() - 10;
@@ -83,10 +91,10 @@ async function setup(t, { enabled = true, persist } = {}) {
   // Match the candidate compatibility date and SQLite migration. This
   // exercises the real Worker entrypoint + hibernatable socket methods.
   let outboundAttempts = 0;
-  const mf = new Miniflare({
-    modules: true, modulesRoot: relayDir, scriptPath: join(relayDir, config.main),
+  const mf = createRuntime({
+    modules: workerModules, modulesRoot: relayDir,
     compatibilityDate: config.compatibility_date, host: '127.0.0.1', port: 0,
-    enableDevRegistry: false, cf: false,
+    cf: false,
     durableObjects: { RELAY: { className: 'PreviewRelay', useSQLite: true } },
     ...(persist ? { resourcePersistencePath: persist } : {}),
     bindings: { ...config.vars, RELAY_ENABLED: enabled ? 'true' : 'false',
@@ -169,21 +177,21 @@ test('workerd: consumed admission survives full runtime restart with persisted S
   try {
     // Use the same real entrypoint and persistence path across two runtimes.
     const options = {
-      modules: true, modulesRoot: relayDir, scriptPath: join(relayDir, config.main),
+      modules: workerModules, modulesRoot: relayDir,
       compatibilityDate: config.compatibility_date, host: '127.0.0.1', port: 0,
-      enableDevRegistry: false, cf: false, resourcePersistencePath: persist,
+      cf: false, resourcePersistencePath: persist,
       durableObjects: { RELAY: { className: 'PreviewRelay', useSQLite: true } },
       bindings: { RELAY_ENABLED: 'true', WEBHOOK_SECRET: secret, ADMISSION_PUBLIC_KEY: pub },
       outboundService: () => { throw Error('RELAY_OUTBOUND_DENIED'); },
     };
-    first = new Miniflare(options);
+    first = createRuntime(options);
     await first.ready;
     const { ws } = accept(await connect(first, admission.header));
     const closed = waitEvent(ws, 'close');
     ws.close(1000, 'fixture restart');
     await closed;
     await first.dispose(); first = null;
-    second = new Miniflare(options);
+    second = createRuntime(options);
     await second.ready;
     // Not merely expiry: a still-valid signed ticket is denied by stored high-water.
     assert.ok(Date.now() < admission.claims.exp, 'ticket must remain valid during restart');
