@@ -832,7 +832,11 @@ export function createActiveEventCallbacks(generation, pr, identity, read) {
 // local boot/worker/Metro identity. No subprocess or pending marker is
 // admitted here; the actual activation cycle does that under flock.
 export function createEventReceiverBinding(session, identity, io, ops, lock) {
-  if (!validSession(session) || !ownsGeneration(session, session.generation, identity ?? {}, session.pr) ||
+  // Match the signed relay protocol before local admission. Do not widen
+  // the legacy disk-record format or treat an unsigned UUID as authority.
+  if (!validSession(session) || typeof session.generation !== 'string' ||
+      !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(session.generation) ||
+      !ownsGeneration(session, session.generation, identity ?? {}, session.pr) ||
       typeof io?.pending !== 'function' || typeof ops?.requireEventAdmission !== 'function' ||
       typeof lock !== 'function') deny('ACTIVE_EVENT_INPUT_DENIED');
   requireSupervisedMetroIdentity(session.metro);

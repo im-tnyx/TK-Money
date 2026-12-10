@@ -1,7 +1,7 @@
 // E4A.3c isolated lifecycle composition. Never load this module from
 // selected PR source in production; trusted packing/launcher review is
 // still required. This module has no provider API or executable entrypoint.
-import { createActiveEventReceiverBinding, createEventReceiverBinding } from '../active-preview-session.mjs';
+import { createEventReceiverBinding } from '../active-preview-session.mjs';
 import { openEventReceiver } from './receiver.mjs';
 
 async function connectBinding(binding, options, makeSocket) {
@@ -35,9 +35,13 @@ export function openControllerEventLifecycle({ session, identity, io, ops, lock,
   return connectBinding(createEventReceiverBinding(session, identity, io, ops, lock), options, makeSocket);
 }
 
-// Candidate real-controller composition. No environment fallback, no
-// runtime-supplied target override and no injected production transport.
-// It deliberately does not create/start a Metro or provision an issuer.
-export function openActiveEventLifecycle({ read, ...options }) {
-  return connectBinding(createActiveEventReceiverBinding(read), options);
+// Reserved real-runtime entrypoint. The actual-controller binding remains
+// available for review, but there is no approved production caller or
+// established credential-isolation boundary. Reject before touching
+// state, input, keys, or network. No flag, environment value, caller
+// assertion or signed admission can authorize this entrypoint.
+// Replacing this denial requires the reviewed runtime trust/bootstrap
+// implementation, not simply a configuration switch.
+export async function openActiveEventLifecycle() {
+  throw Error('ACTIVE_RUNTIME_TRUST_UNVERIFIED');
 }

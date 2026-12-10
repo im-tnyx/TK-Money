@@ -14,7 +14,7 @@ import {
   prepareSource, prepareEventSource, refreshRetryDelay, requireIdleGit, createEventCycleCallbacks, createEventReceiverBinding,
 } from '../../.github/scripts/codespaces/active-preview-session.mjs';
 import { buildActivePreviewProgram } from '../../.github/scripts/codespaces/build-active-preview-program.mjs';
-import { openControllerEventLifecycle } from '../../.github/scripts/codespaces/event-relay/lifecycle.mjs';
+import { openActiveEventLifecycle, openControllerEventLifecycle } from '../../.github/scripts/codespaces/event-relay/lifecycle.mjs';
 import { createManualIssuer } from '../../.github/scripts/codespaces/event-relay/issuer.mjs';
 import { base64url } from '../../.github/scripts/codespaces/event-relay/protocol.mjs';
 import { webcrypto } from 'node:crypto';
@@ -23,7 +23,7 @@ import { ACTIVE_REFRESH_PENDING_FILE, installLockedDependencies,
   requireCompleteDependencies, requireNoInterruptedRefresh, withStartupLock } from '../../scripts/codespaces/start-codespace-expo.mjs';
 
 const head = 'a'.repeat(40), base = 'b'.repeat(40), next = 'c'.repeat(40);
-const generation = '11111111-1111-1111-1111-111111111111';
+const generation = '11111111-1111-4111-8111-111111111111';
 const boot = '22222222-2222-2222-2222-222222222222:10';
 const repo = { id: 1475367706, full_name: 'im-tnyx/TK-Money' };
 const metro = { pid: 1234, startTicks: '42', bootId: boot.split(':')[0], port: 8081,
@@ -1219,4 +1219,35 @@ test('connection admission cancellation or interrupted checkpoint opens no socke
     assert.equal(Boolean(f.snapshot().pending), reason === 'pending');
     assert.deepEqual(f.events, []);
   }
+});
+
+
+test('receiver binding rejects non-v4 and wrong-variant local generations before admission', () => {
+  const f = eventFixture();
+  for (const invalid of [
+    '11111111-1111-1111-1111-111111111111',
+    '11111111-1111-4111-1111-111111111111',
+    '11111111-1111-5111-8111-111111111111',
+  ]) {
+    assert.throws(() => createEventReceiverBinding({ ...session, generation: invalid },
+      eventIdentity, f.io, f.ops, () => assert.fail('must not acquire lock')),
+    /^Error: ACTIVE_EVENT_INPUT_DENIED$/);
+  }
+  assert.equal(f.snapshot().pending, null);
+  assert.deepEqual(f.events, []);
+  assert.equal(f.snapshot().writes, 0);
+  assert.equal(f.snapshot().revokes, 0);
+});
+
+test('real receiver entrypoint denies activation before inspecting input while runtime trust is unverified', async () => {
+  const unreadable = new Proxy({}, {
+    get() { assert.fail('unreviewed runtime opener must not inspect arguments'); },
+    ownKeys() { assert.fail('unreviewed runtime opener must not inspect arguments'); },
+  });
+  await assert.rejects(openActiveEventLifecycle(), /^Error: ACTIVE_RUNTIME_TRUST_UNVERIFIED$/);
+  await assert.rejects(openActiveEventLifecycle(unreadable), /^Error: ACTIVE_RUNTIME_TRUST_UNVERIFIED$/);
+  await assert.rejects(openActiveEventLifecycle({
+    approved: true, isolated: true, trustVerified: true,
+    read: () => assert.fail('must not read metadata'),
+  }), /^Error: ACTIVE_RUNTIME_TRUST_UNVERIFIED$/);
 });
