@@ -1,0 +1,203 @@
+// GitHub-hosted, disposable actual workerd integration; not part of the
+// mobile unit-test glob. No production credentials or external service.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHmac, randomUUID, webcrypto } from 'node:crypto';
+import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { join, isAbsolute } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { AUDIENCE, REPO_ID, REPO, base64url, canonicalClaims } from '../../.github/scripts/codespaces/event-relay/protocol.mjs';
+
+const toolchain = process.env.RELAY_TEST_TOOLCHAIN;
+if (!toolchain || !isAbsolute(toolchain)) throw Error('ISOLATED_RELAY_TOOLCHAIN_REQUIRED');
+const require = createRequire(join(toolchain, 'package.json'));
+const { Miniflare } = require('miniflare');
+const relayDir = fileURLToPath(new URL('../../.github/scripts/codespaces/event-relay/', import.meta.url));
+const config = JSON.parse(await readFile(join(relayDir, 'wrangler.json'), 'utf8'));
+assert.equal(config.vars.RELAY_ENABLED, 'false');
+assert.equal(config.workers_dev, false);
+assert.equal(config.preview_urls, false);
+const { publicKey, privateKey } = await webcrypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']);
+const pub = base64url(new Uint8Array(await webcrypto.subtle.exportKey('raw', publicKey)));
+const secret = 'd'.repeat(64); // Only a synthetic HMAC fixture.
+const enc = new TextEncoder();
+const a = 'a'.repeat(40), b = 'b'.repeat(40), c = 'c'.repeat(40);
+const branch = 'feat/finance-domain-foundation';
+const repo = { id: REPO_ID, full_name: REPO };
+const origin = 'http://localhost';
+
+async function ticket(overrides = {}) {
+  const iat = Date.now() - 10;
+  const claims = canonicalClaims({ aud: AUDIENCE, repo: REPO_ID,
+    generation: randomUUID(), pr: 31, branch, head: a, iat, exp: iat + 55_000, ...overrides });
+  const payload = base64url(enc.encode(JSON.stringify(claims)));
+  const text = 'v1.' + payload;
+  const signature = await webcrypto.subtle.sign('Ed25519', privateKey, enc.encode(text));
+  return { claims, header: 'Bearer ' + text + '.' + base64url(new Uint8Array(signature)) };
+}
+function event({ head = b, action = 'synchronize', number = 31 } = {}) {
+  const at = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+  return { action, number, repository: repo, before: a, after: head, pull_request: {
+    number, state: action === 'closed' ? 'closed' : 'open', merged: false,
+    user: { login: 'im-tnyx' }, base: { ref: 'main', repo },
+    head: { ref: branch, sha: head, repo }, updated_at: at,
+    closed_at: action === 'closed' ? at : null,
+  } };
+}
+async function webhook(mf, body, overrides = {}) {
+  const raw = JSON.stringify(body);
+  const response = await mf.dispatchFetch(origin + '/webhook', {
+    method: 'POST', body: raw, headers: { 'content-type': 'application/json',
+      'x-github-event': 'pull_request',
+      'x-hub-signature-256': 'sha256=' + createHmac('sha256', secret).update(raw).digest('hex'),
+      ...overrides },
+  });
+  return response.status;
+}
+function connect(mf, header) {
+  return mf.dispatchFetch(origin + '/connect', { headers: { upgrade: 'websocket', authorization: header } });
+}
+function waitEvent(ws, type) {
+  // Test assertion deadline only. Production Worker has no refresh timer.
+  return new Promise((resolve, reject) => {
+    const deadline = AbortSignal.timeout(8000);
+    const cleanup = () => { ws.removeEventListener(type, onEvent); deadline.removeEventListener('abort', onAbort); };
+    function onEvent(event) { cleanup(); resolve(event); }
+    function onAbort() { cleanup(); reject(Error('WORKERD_EXPECTED_' + type.toUpperCase())); }
+    ws.addEventListener(type, onEvent, { once: true });
+    deadline.addEventListener('abort', onAbort, { once: true });
+  });
+}
+function accept(response) {
+  assert.equal(response.status, 101);
+  const ws = response.webSocket;
+  assert.ok(ws);
+  const messages = [];
+  ws.addEventListener('message', e => messages.push(JSON.parse(e.data)));
+  ws.accept();
+  return { ws, messages };
+}
+async function setup(t, { enabled = true, persist } = {}) {
+  // Match the candidate compatibility date and SQLite migration. This
+  // exercises the real Worker entrypoint + hibernatable socket methods.
+  let outboundAttempts = 0;
+  const mf = new Miniflare({
+    modules: true, modulesRoot: relayDir, scriptPath: join(relayDir, config.main),
+    compatibilityDate: config.compatibility_date, host: '127.0.0.1', port: 0,
+    enableDevRegistry: false, cf: false,
+    durableObjects: { RELAY: { className: 'PreviewRelay', useSQLite: true } },
+    ...(persist ? { resourcePersistencePath: persist } : {}),
+    bindings: { ...config.vars, RELAY_ENABLED: enabled ? 'true' : 'false',
+      WEBHOOK_SECRET: secret, ADMISSION_PUBLIC_KEY: pub },
+    outboundService: () => { outboundAttempts++; throw Error('RELAY_OUTBOUND_DENIED'); },
+  });
+  t.after(async () => { await mf.dispose(); assert.equal(outboundAttempts, 0); });
+  await mf.ready;
+  return mf;
+}
+
+test('workerd: default-disabled relay denies signed requests', { timeout: 45_000 }, async t => {
+  const mf = await setup(t, { enabled: false });
+  assert.equal((await connect(mf, (await ticket()).header)).status, 404);
+  assert.equal(await webhook(mf, event()), 404);
+});
+
+test('workerd: authenticated upgrade, exact signed hints, no offline replay or duplicate SHA, terminal revoke', { timeout: 45_000 }, async t => {
+  const mf = await setup(t);
+  assert.equal(await webhook(mf, event()), 204);
+  assert.equal((await connect(mf, 'Bearer invalid')).status, 403);
+  const admission = await ticket();
+  const { ws, messages } = accept(await connect(mf, admission.header));
+  assert.equal((await connect(mf, admission.header)).status, 409);
+  assert.equal(await webhook(mf, event(), { 'x-hub-signature-256': 'sha256=' + '0'.repeat(64) }), 403);
+  assert.equal(await webhook(mf, event({ number: 9 })), 204);
+  assert.equal(await webhook(mf, event({ head: a })), 204);
+  const first = waitEvent(ws, 'message');
+  assert.equal(await webhook(mf, event()), 204);
+  await first;
+  assert.deepEqual(messages, [{ v: 1, kind: 'refresh', generation: admission.claims.generation, pr: 31, head: b }]);
+  assert.equal(await webhook(mf, event(), { 'x-github-delivery': 'different-unsigned-header' }), 204);
+  const second = waitEvent(ws, 'message');
+  assert.equal(await webhook(mf, event({ head: c })), 204);
+  await second;
+  const terminal = waitEvent(ws, 'message'), closed = waitEvent(ws, 'close');
+  const end = event({ action: 'closed', head: c });
+  end.pull_request.merged = true;
+  end.pull_request.head.repo = null;
+  assert.equal(await webhook(mf, end), 204);
+  await Promise.all([terminal, closed]);
+  assert.deepEqual(messages, [
+    { v: 1, kind: 'refresh', generation: admission.claims.generation, pr: 31, head: b },
+    { v: 1, kind: 'refresh', generation: admission.claims.generation, pr: 31, head: c },
+    { v: 1, kind: 'revoke', generation: admission.claims.generation, pr: 31, reason: 'closed' },
+  ]);
+  assert.equal(await webhook(mf, event()), 204);
+  assert.equal((await connect(mf, admission.header)).status, 409);
+});
+
+test('workerd: concurrent admission cannot replace a connected generation', { timeout: 45_000 }, async t => {
+  const mf = await setup(t);
+  const admission = await ticket();
+  const responses = await Promise.all([connect(mf, admission.header), connect(mf, admission.header)]);
+  assert.deepEqual(responses.map(r => r.status).sort(), [101, 409]);
+  const { ws } = accept(responses.find(r => r.status === 101));
+  assert.equal((await connect(mf, (await ticket()).header)).status, 409);
+  // Actual server-side WebSocket message handler rejects client commands.
+  const closed = waitEvent(ws, 'close');
+  ws.send('fixture command denied');
+  await closed;
+  assert.equal((await connect(mf, admission.header)).status, 409);
+});
+
+test('workerd: peer disconnect does not allow an old ticket or queued hint to rearm', { timeout: 45_000 }, async t => {
+  const mf = await setup(t);
+  const admission = await ticket();
+  const { ws } = accept(await connect(mf, admission.header));
+  const closed = waitEvent(ws, 'close');
+  ws.close(1000, 'fixture stop');
+  await closed;
+  assert.equal(await webhook(mf, event()), 204);
+  assert.equal((await connect(mf, admission.header)).status, 409);
+});
+
+test('workerd: consumed admission survives full runtime restart with persisted SQLite state', { timeout: 60_000 }, async t => {
+  const persist = await mkdtemp(join(tmpdir(), 'tanik-relay-state-'));
+  let first, second;
+  const admission = await ticket();
+  try {
+    // Use the same real entrypoint and persistence path across two runtimes.
+    const options = {
+      modules: true, modulesRoot: relayDir, scriptPath: join(relayDir, config.main),
+      compatibilityDate: config.compatibility_date, host: '127.0.0.1', port: 0,
+      enableDevRegistry: false, cf: false, resourcePersistencePath: persist,
+      durableObjects: { RELAY: { className: 'PreviewRelay', useSQLite: true } },
+      bindings: { RELAY_ENABLED: 'true', WEBHOOK_SECRET: secret, ADMISSION_PUBLIC_KEY: pub },
+      outboundService: () => { throw Error('RELAY_OUTBOUND_DENIED'); },
+    };
+    first = new Miniflare(options);
+    await first.ready;
+    const { ws } = accept(await connect(first, admission.header));
+    const closed = waitEvent(ws, 'close');
+    ws.close(1000, 'fixture restart');
+    await closed;
+    await first.dispose(); first = null;
+    second = new Miniflare(options);
+    await second.ready;
+    // Not merely expiry: a still-valid signed ticket is denied by stored high-water.
+    assert.ok(Date.now() < admission.claims.exp, 'ticket must remain valid during restart');
+    assert.equal((await connect(second, admission.header)).status, 409);
+    assert.equal(await webhook(second, event()), 204);
+    const fresh = await ticket({ iat: admission.claims.iat + 1, exp: admission.claims.exp });
+    const socket = accept(await connect(second, fresh.header));
+    const msg = waitEvent(socket.ws, 'message');
+    assert.equal(await webhook(second, event({ head: c })), 204);
+    await msg;
+    assert.deepEqual(socket.messages, [{ v: 1, kind: 'refresh', generation: fresh.claims.generation, pr: 31, head: c }]);
+  } finally {
+    if (first) await first.dispose();
+    if (second) await second.dispose();
+    await rm(persist, { recursive: true, force: true });
+  }
+});
