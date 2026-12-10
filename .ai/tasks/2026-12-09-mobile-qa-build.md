@@ -2,18 +2,77 @@
 
 | Field | Value |
 | --- | --- |
-| Status | QA1a-QA3b executable CI PASS; QA4a integrated audit fixes candidate; actual native run NOT_RUN |
-| Objective | One manually requested, verified, installable full-app Android QA APK from GitHub Actions that launches without Metro, while preserving Expo Go and EAS preview behavior |
-| Implementation owner | ChatGPT for QA0 through QA4a on PR #33; independent reviewer to be recorded |
+| Status | BLOCKED: QA4a exact-head mobile CI FAIL (3 artifact tests); revised owner roadmap recorded; native builds NOT_RUN |
+| Objective | One canonical Tanik identity and manually selected Android/iOS/all build pipeline, downloadable verified standalone artifacts, preserving Expo Go, Codespaces and EAS; phased testing and separately approved release |
+| Implementation owner | ChatGPT for QA0-QA4a and this roadmap-only checkpoint; next slice owner/reviewer recorded at start |
 | Coordinating owner | Repository owner |
-| Approval evidence | Owner instruction in the TK-Money project, 2026-12-09 IST: reuse PR #33, remove its previous commits, start from main with a new task file following AGENTS.md; earlier discussion approves preserving Expo Go alongside native QA |
+| Approval evidence | 2026-12-09 IST: reuse PR #33 from main; 2026-12-10 IST: owner requests single com.tanik identity, manual Android/iOS/all build/release and main/branch selection, Windows signing setup when needed, preserved Expo Go and durable task roadmap. This checkpoint is documentation-only. |
 | Branch / base SHA | `fix/metro-stop-stale-port` / `b9a1f93084ae2d4ccf72f4b10e6c78650a2e35a3` |
-| Last implementation commit | QA3b verified d7cad51; QA4a candidate: read current PR #33 head; no actual APK or upload yet |
+| Last implementation commit | QA4a candidate `c6043b505e25766a204a1520c7632da5b79e0800`; regression CI FAIL; new documentation head read from live PR #33; no actual APK or upload |
 | PR | [Draft PR #33](https://github.com/im-tnyx/TK-Money/pull/33); retain existing branch name solely to preserve PR identity |
 | Tracking Issue / Project item | Standalone PR #33; existing [#7](https://github.com/im-tnyx/TK-Money/issues/7), [#8](https://github.com/im-tnyx/TK-Money/issues/8), [#9](https://github.com/im-tnyx/TK-Money/issues/9), [#28](https://github.com/im-tnyx/TK-Money/issues/28) are related, non-closing references; no duplicate issue |
 | Project status / metadata | Live standalone item, status and other fields unavailable; do not infer priority, module, sprint, milestone or assignee |
-| Project sync | PENDING_SYNC, 2026-12-09 UTC; connector exposes no Project item operations. Intended: reconcile existing PR #33 by exact URL and In Progress status after scope/ownership verification; no Project mutation |
+| Project sync | PENDING_SYNC, 2026-12-10T04:35:13.159Z; connector exposes no Project item operations. Intended Blocked for canonical PR #33; no Project mutation |
 | Local sync | PENDING_SYNC: remote-only session; local worktree and unpublished changes unavailable |
+
+## Active scope and resume roadmap (owner-directed revision, 2026-12-10 IST)
+
+**This section supersedes conflicting future instructions in the historical QA0-QA7 plan below.** Preserve all prior implementation and CI receipts as historical evidence for their exact SHAs. The current source still implements Android-only synthetic QA using `com.tanik.tio.qa` and run-local signing; none of the revised targets below is implemented or accepted yet.
+
+### Owner decision and boundaries
+
+- Owner requested one canonical Tanik identity across the entire app: Android applicationId and namespace and iOS bundle identifier target `com.tanik`; no separate `.qa` app. App name Tanik; scheme target `tanik`. Current checked-in Expo project config uses `com.tanik.tio` on both platforms. Preserve the existing Expo account, slug, EAS project ID, main Projects card, Codespaces Live and EAS preview behavior; verify any identity migration against their actual configuration, linked services and installed builds. Check Play/App Store identifier availability, existing signing credentials, ownership and migration impact before changing config. No new app/project registration, destructive migration, or credential replacement is authorized here.
+- Owner requested one manually dispatched Mobile Build entrypoint: platform `android | ios | all`, mode `build | release`, source `main | branch/owner PR`. Automatic CI remains separate. Default to Android/build/main; exact SHA and owner approval for non-main source. This checkpoint approves recording the roadmap only; each future code, signing, platform and delivery slice requires its recorded scope and acceptance. Default values and later stage splits are proposed engineering choices.
+- Keep Expo Go QR/live refresh, current main Projects card, Codespaces Live and existing EAS preview operating throughout. Standalone Tanik APK must embed JS and assets and cold-launch offline without Metro/Codespace. One UI/domain codebase; capability-based adapters allow supported Expo Go functions and safe unavailable states for unsupported native APIs. Never bypass secure storage, runtime or financial admission gates; SQLite/SQLCipher, Secure Storage and Notifications activation remain separately approved and verified.
+- Same package means testing and production builds cannot coexist as separate Tanik installs on the same Android profile or iOS device. Compatible updates require matching signing identity and appropriate version/build number; changing com.tanik.tio to com.tanik is a different installed app, not an in-place migration. Expo Go itself is a separate host app and can coexist with Tanik. Test on a dedicated synthetic-data device/profile; never install a debug/synthetic build over real financial storage, clear data, auto-uninstall, copy credentials, or claim identity separation still exists. Review app-private storage, Keychain/Keystore, backup, deep links, provider authorities, permissions and OTA isolation explicitly. Keep QA OTA disabled and real-data gates closed.
+
+### Target manual workflow contract (planning only)
+
+| Input | Values and enforcement |
+| --- | --- |
+| platform | android, ios, all; all selects both independent jobs and fails if either selected job fails |
+| mode | build: synthetic testing, no store publishing; release: production-formatted signed artifacts only after separate review/owner approval, not real-data activation or store publishing |
+| source | main or explicitly admitted same-repository owner branch/PR; release restricted to reviewed main exact SHA (future approved release tags only by separate policy) |
+| ref / SHA | Resolve immutable source SHA from trusted main orchestration; validate owner, same repository, current PR/base/head and admission policy; reject forks, stale/moved refs and behind-main candidates. No arbitrary ref or shell interpolation. |
+| Android output | build: standalone testing APK; release: verified signed APK and AAB when signing/distribution policy permits |
+| iOS output | build: appropriately provisioned test IPA, or explicitly labelled unsigned build artifact that is not directly installable; release: signed/exported IPA with correct Apple distribution provisioning |
+| Evidence | Explicit artifact allowlist, SHA-256 checksum, source/orchestration SHA, run/attempt, toolchain, mode, identity, public certificate fingerprint, version/build and static/device acceptance flags; seven-day requested retention; never publish signing files, data, raw sensitive logs or credentials |
+
+Use protected trusted main orchestration, pinned tools/actions, least-privilege read permissions, immutable disposable source workspace, no automatic push/PR/scheduled binary delivery, and no PR-controlled code with signing secrets or write tokens. Keep current CI workflows operational. Separate Android Ubuntu/Gradle and iOS macOS/Xcode jobs; no required local Mac to run cloud compilation. iOS signing, device eligibility, export method and Apple credentials remain unverified. Public repository artifacts are synthetic-only until an independently approved distribution policy exists; artifact generation is not store deployment or production authorization.
+
+### Persistent signing and Windows owner setup
+
+- SHA-256/SHA-1 fingerprints identify a certificate; they do not sign an APK. First inspect existing EAS/Play signing identity and key custody; do not create a conflicting key. If an approved new key is needed, the owner can generate a JKS/PKCS12 keystore on Windows with JDK keytool and keep encrypted offline backups. Never put key bytes/passwords in Git, chat, logs or artifacts.
+- Proposed protected GitHub Environments: android-signing and ios-signing, restricted to trusted main jobs with appropriate owner approval. Candidate Android secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD; expected public certificate fingerprint as ANDROID_CERT_SHA256 variable. Candidate iOS secrets IOS_CERTIFICATE_BASE64, IOS_CERTIFICATE_PASSWORD, IOS_PROVISIONING_PROFILE_BASE64 and APPLE_TEAM_ID variable. Names and actual availability/permissions/secret limits must be reviewed; no values requested/read or environments created in this checkpoint. Use temporary protected key files and cleanup; don't cache keys.
+- Separate source compilation from trusted signing/verification wherever supported. No production/app-signing key in selected branch execution, no unrestricted signing oracle for branch outputs, no automatic signing of unreviewed builds. Decide persistent test/update certificate, production app signing vs Play upload key and direct APK/Play update compatibility before wiring. Same-ID builds using different certificates cannot update one another; if common signing is approved, explicitly restrict signed source and guard real data. Existing per-run key remains fresh-install-only historical candidate until an approved replacement is verified. Apple provisioning and release key custody require their own authorization.
+
+### Dependency-ordered active roadmap
+
+| Stage | Deliverable / exit gate | Status |
+| --- | --- | --- |
+| QA4a-R | Repair the three failing artifact verification/staging fixtures/contracts on the existing candidate; run full declared Node/npm regression CI, retain strict signing and ELF checks; diagnose root cause rather than weaken verification | BLOCKED: next implementation slice |
+| QA4b | Unified identity migration design and then scoped implementation: inventory config, native generation, service/deep-link/backup/OTA identities, tests and PR #31 impact; confirm com.tanik availability, existing credentials and safe migration; exact-head Expo Go Android/iOS export and existing EAS/Codespaces compatibility | PLANNED |
+| QA4c | Extend manual platform/mode/source input contract; main-only release, owner branch/PR exact SHA, fail-closed source admission and trusted orchestration; maintain protected workflow review | PLANNED |
+| QA4d | Decide and implement persistent Android signing policy, Windows owner setup and protected credential handling; independent signing trust-boundary review; no key values in task | PLANNED; owner credential prerequisites |
+| QA5a | Finish Android standalone build candidate under unified identity; locked toolchain, scratch prebuild, embedded JS, reviewed signing and manifest/ABI/16 KiB checks, explicit artifact packaging; preserve Expo Go regression gates | PLANNED; actual native build NOT_RUN |
+| QA5b | Independent exact-head code/security review and required App checks; separate owner delivery/merge authorization under existing guard rules, verify main, then separately authorized manual Android build/download/checksum/install | PLANNED; protected workflow blocker remains |
+| QA5c | Android real-device testing: Expo Go live and Projects card, Codespaces/EAS regression, APK launch with Metro stopped, airplane mode, restart and synthetic persistence, signed same-ID upgrade if eligible; record exact SHA/device/OS/ABI | PLANNED; device NOT_RUN |
+| QA6 | iOS testing build: pinned macOS/Xcode/toolchain, canonical bundle ID, embedded bundle, provisioning/export, signing and IPA integrity; real iPhone testing separately | PLANNED; separate platform/credential approval |
+| QA7 | all platform orchestration with selected-job aggregate gate, platform-specific artifact names/checksums and partial-failure handling; actual both-platform run | PLANNED |
+| QA8 | release mode: reviewed main only, Android signed APK/AAB and iOS distribution IPA where approved; protected signing, versioning, artifact verification, no auto publishing, explicit data/distribution approval | PLANNED; separate owner release scope |
+| QA9 | Final integrated audit, regression/device matrix, evidence, pending Project/local sync and handoff; no Done until applicable acceptance and approvals | PLANNED |
+| QA10 | Separate finance/native activation after reviewed PR #31 delivery and secure on-device data/key/backup/migration/recovery decisions; staged synthetic then separately approved real-data activation; keep Expo Go working | OUTSIDE build tooling acceptance |
+
+Sequence current PR #33 with normal incremental commits, not another history rewrite. Do not hold unrelated account work hostage to build tooling. First Android delivery may be an independently reviewed merge milestone; if PR #33 is closed after authorized delivery, subsequent iOS/all/release/activation work must use explicitly assigned focused follow-up slices/PRs linked to this canonical roadmap rather than write to a merged branch. Do not create follow-up trackers now, infer future approvals, or mark overall acceptance Done merely because a PR merged. Keep task brief as resumable source of truth, use separate linked briefs if later slices become parallel, and coordinate shared lockfile/config with PR #31 and current-pointer owner. Recheck live refs, rules, checks, applicable AGENTS.md and Project at every resume; record one implementation owner, allowed paths, exact tested SHA, findings, review type/status and next action at every checkpoint.
+
+### Current checkpoint evidence and exact next action
+
+- Planning observation 2026-12-10T04:35:13.159Z (UTC): PR #33 OPEN Draft, base main `b9a1f93084ae2d4ccf72f4b10e6c78650a2e35a3`, prior head `c6043b505e25766a204a1520c7632da5b79e0800`, same repository branch `fix/metro-stop-stale-port`. ChatGPT owns this documentation checkpoint, repository owner coordinates. Only this brief is a repository write path; PR description may point to the active plan. Root AGENTS.md, .ai/current.md, task template, Project/review/PR and attribution guides inspected; no nested AGENTS.md under target path. Shared pointer, other tasks, workflow, config, app, signing, PR #26/#31 and main unchanged. No merge, dispatch, secrets, environment or protection changes authorized.
+- QA4a exact-head [mobile CI FAIL](https://github.com/im-tnyx/TK-Money/actions/runs/48468171780/job/148885396591): 350 passed, 3 failed in tests/preview/mobile-qa-artifact.test.mjs, all reporting "Missing or mismatched final verification": public build-info preserves validated identity and checks without copying unreviewed metadata; filesystem staging copies only three files and detects alteration or extra files; final report and artifact schema require identical signed Gradle and ELF acceptance evidence. Later metadata-only skipped run is not executable evidence. Root cause not yet verified; actual native/build/device checks NOT_RUN.
+- [Fixture CI PASS](https://github.com/im-tnyx/TK-Money/actions/runs/48468171794/job/148885396954), App 5032971 [attribution PASS](https://github.com/im-tnyx/TK-Money/runs/148885822773), [integrity FAIL](https://github.com/im-tnyx/TK-Money/runs/148885831832) at the prior head. [Guard log](https://github.com/im-tnyx/TK-Money/actions/runs/48468194280/job/148885505472) identifies only protected .github/workflows/mobile-qa-build.yml. Active branch rules endpoint unavailable; independent review and separate owner authorization required by existing policy. No bypass requested/performed; never suppress failing executable checks.
+- Project #3 PENDING_SYNC at 2026-12-10T04:35:13.159Z UTC; canonical [PR #33](https://github.com/im-tnyx/TK-Money/pull/33), live card URL/status/fields unavailable (no connector Project item operation). Intended status Blocked, due to QA4a mobile regression and protected workflow gate; no metadata or board mutation. Related #7/#8/#9/#28 all observed open, non-closing; no duplicate issue or priority inference. Owner coordinates next safe slice.
+- GitHub-only documentation update; local worktree, git diff --check and declared Node/SDK execution unavailable. Verify changed path, relative links and exact content remotely; recheck fresh head CI, distinguish skipped and historical runs. Independent review Deferred until code candidate; no formal approval or device acceptance.
+- **Next action:** QA4a-R, verify live PR head and inspect the three failing artifact fixtures plus final verification/staging schema, repair only their demonstrated root cause in a separately recorded scope and obtain passing executable CI. Then QA4b unified identity design/review; do not proceed straight to a native dispatch or signing setup.
 
 ## Required context
 
@@ -23,7 +82,7 @@
 - [PR #31 storage diagnostic workflow at inspected head](https://github.com/im-tnyx/TK-Money/blob/e71a0f764e968cd73e0d54c7a33b806b5092705a/.github/workflows/storage-diagnostic-apk.yml) builds a separate arm64 SQLCipher diagnostic fixture, not the full Tanik app. Its native toolchain, embedded-bundle and APK verification approach can inform the full-app design without importing PR #31 changes.
 - Main's verified tree has 394 entries, only root AGENTS.md, no committed android/ios trees. Main uses Expo SDK 58, React Native 0.88.1, Node ^24.3.0, no expo-sqlite dependency; PR #31 has a distinct candidate dependency/runtime set. Do not claim main can exercise PR #31's account persistence.
 
-## Scope and decisions
+## Scope and decisions (historical checkpoints; active section above controls future scope)
 
 ### Current approved initialization
 
@@ -48,7 +107,7 @@
 - TK-Money is public; do not treat Actions artifacts as private. Use least-privilege contents:read, no privileged secrets in source build jobs, no pull_request_target execution of PR-controlled code, no arbitrary untrusted ref execution with write credentials. Pin actions and toolchain; preserve existing main auto SDK card publication, Codespaces Live and all EAS operations.
 - Workflow changes are protected by the attribution integrity guard; active rulesets 28285552 and 28328823 target the default branch. Future legitimate workflow edits require independent exact-head review, App 5032971 attribution evidence and owner-specific authorization under the existing guard policy. Do not bypass/change protection in this task. Manual dispatch of a new workflow requires it on the default branch; plan validation without merging or dispatching unauthorized builds.
 
-### Execution roadmap (owner-requested planning, 2026-12-09 IST)
+### Historical execution roadmap (2026-12-09 IST; superseded for future stages)
 
 Deliver one reviewed, dependency-ordered slice at a time in the existing PR #33. QA0 is complete; roadmap approval does not imply approval of every future identity, dependency, signing, production storage or merge decision. The Android QA foundation must be independently useful on main without waiting for finance PR #31; integration with that PR's eventual reviewed delivery is a later gate. Keep the existing Expo Go and EAS operations unchanged.
 
@@ -72,7 +131,7 @@ Deliver one reviewed, dependency-ordered slice at a time in the existing PR #33.
 
 The older QA1-QA7 overview is refined by this table. In particular QA identity/signing is deliberately decided before building, and artifact verification/review precede the first owner-dispatched device build.
 
-### Required workflow and runtime boundaries
+### Historical workflow and runtime boundaries (identity/platform/signing superseded above)
 
 - Intended UI: Actions -> Tanik Mobile QA Build -> Run workflow. Select Android and the approved source selector; resolve exact SHA server-side, display it in build summary. The detailed input names and admission policy are QA1b design outputs, not finalized configuration. No free-form shell interpolation, arbitrary repository checkout, secrets, write tokens, untrusted cache or automatic PR/push/schedule build. Use reviewed code on main for orchestration, read-only build job, pinned action revisions, persist-credentials false; ensure source cannot override admission checks or publish credentials. Validate invalid owner/ref/SHA, fork, stale PR and mismatch cases.
 - Single application source and shared UI/domain. Expo Go: synthetic development/live refresh and existing main Projects card. GitHub APK: isolated standalone native QA, embedded bundle, no Metro and no QA OTA initially. EAS: existing preview/internal builds and fingerprint-compatible native OTA. Do not add a second app implementation or modify current EAS project/production app identity. Confirm capability detection does not crash Expo Go; never replace secure storage with a plaintext production fallback.
@@ -183,4 +242,4 @@ Owner instruction: Go next after the detailed QA1a roadmap. Coordinating owner r
 
 Previous PR #33 archive-reconciliation candidate is retired by explicit owner request. Its earlier delivery and acceptance records on main are unaffected. ChatGPT owns this brief only; record the implementation owner and reviewed next scope before code changes.
 
-Next: verify QA4a exact-head CI and resolve demonstrated findings, then QA4b independent review and owner delivery decision. Actual native run/upload remains NOT_RUN. Keep Draft; no dispatch, merge, bypass or finance activation.
+Current next: QA4a-R (three exact-head artifact regression failures), then QA4b unified identity migration design and scoped review. Follow the active roadmap above instead of the historical QA4b-QA7 sequence. Keep Draft; actual native run/upload NOT_RUN; no dispatch, merge, bypass, credential change or finance activation in this checkpoint.
