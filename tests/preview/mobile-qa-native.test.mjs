@@ -4,9 +4,11 @@ import { readFileSync, mkdtempSync, writeFileSync, rmSync, realpathSync, symlink
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createMobileQaConfig } from '../../scripts/native/mobile-qa-identity.mjs';
-import { GRADLE, pinGradleWrapper, patchMainApplication, patchAppGradle, verifyNativeManifest, backupRules, verifyDevelopmentBundle, verifyResolvedConfig } from '../../scripts/native/prepare-mobile-qa-native.mjs';
+import { GRADLE, pinGradleWrapper, patchMainApplication, patchAppGradle, verifyNativeManifest, backupRules, verifyDevelopmentBundle, verifyResolvedConfig, planGradleWrapperRepair, downloadPinnedGradleWrapper } from '../../scripts/native/prepare-mobile-qa-native.mjs';
 
 const templateProps="distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-9.4.1-bin.zip\nnetworkTimeout=10000\nvalidateDistributionUrl=true\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n";
 const hostText="package com.tanik\nclass MainApplication { val host = ExpoReactHostFactory.getDefaultReactHost(\n context = applicationContext,\n packageList = packages\n) }\n";
@@ -116,4 +118,45 @@ test('actual locked Expo resolver verifies the isolated QA config before native 
   const {exp}=req('@expo/config').getConfig(root,{skipPlugins:true,isPublicConfig:true});
   assert.equal(Object.hasOwn(exp,'plugins'),false);
   assert.doesNotThrow(()=>verifyResolvedConfig(root,req,qa));
+});
+
+test('wrapper repair only admits the reviewed Expo template or already pinned official JAR',()=>{
+  const canonical=pinGradleWrapper(templateProps,GRADLE.jarSha256);
+  assert.deepEqual(planGradleWrapperRepair(templateProps,GRADLE.templateJarSha256),{properties:canonical,replace:true});
+  assert.deepEqual(planGradleWrapperRepair(canonical,GRADLE.jarSha256),{properties:canonical,replace:false});
+  assert.throws(()=>planGradleWrapperRepair(templateProps,'a'.repeat(64)),/Unexpected generated Gradle wrapper JAR checksum/);
+  assert.throws(()=>planGradleWrapperRepair(templateProps.replace('9.4.1','9.5.0'),GRADLE.templateJarSha256));
+  assert.throws(()=>pinGradleWrapper(canonical,GRADLE.templateJarSha256));
+});
+
+test('wrapper download rejects wrong bytes, oversized streams, HTTP errors and redirects',async()=>{
+  const stub=response=>async(url,options)=>{
+    assert.equal(url,GRADLE.jarUrl);
+    assert.equal(options.redirect,'error');
+    assert.ok(options.signal);
+    return response;
+  };
+  await assert.rejects(downloadPinnedGradleWrapper(stub(new Response(Buffer.alloc(GRADLE.jarBytes)))),/checksum mismatch/);
+  await assert.rejects(downloadPinnedGradleWrapper(stub(new Response(Buffer.alloc(GRADLE.jarBytes+1)))),/exceeds pinned size/);
+  await assert.rejects(downloadPinnedGradleWrapper(stub(new Response('short'))),/checksum mismatch/);
+  await assert.rejects(downloadPinnedGradleWrapper(stub(new Response('not found',{status:404}))),/download failed/);
+  const redirected=new Response(Buffer.alloc(GRADLE.jarBytes));
+  Object.defineProperty(redirected,'redirected',{value:true});
+  await assert.rejects(downloadPinnedGradleWrapper(stub(redirected)),/download failed/);
+});
+
+test('actual locked Expo template wrapper bytes and properties match reviewed repair plan',{skip:process.platform!=='linux'},()=>{
+  const template=join(repoRoot,'node_modules/expo/template.tgz');
+  const entries=execFileSync('tar',['-tzf',template],{encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024}).split('\n');
+  const entry=name=>{
+    const matches=entries.filter(p=>p==='package/android/gradle/wrapper/'+name||p==='android/gradle/wrapper/'+name||p==='./android/gradle/wrapper/'+name||p==='./package/android/gradle/wrapper/'+name);
+    assert.equal(matches.length,1,name);
+    return matches[0];
+  };
+  const read=name=>execFileSync('tar',['-xOf',template,entry(name)],{timeout:30000,maxBuffer:1024*1024});
+  const digest=createHash('sha256').update(read('gradle-wrapper.jar')).digest('hex');
+  const plan=planGradleWrapperRepair(read('gradle-wrapper.properties').toString('utf8'),digest);
+  assert.equal(digest,GRADLE.templateJarSha256);
+  assert.equal(plan.replace,true);
+  assert.match(plan.properties,new RegExp('distributionSha256Sum='+GRADLE.distributionSha256));
 });

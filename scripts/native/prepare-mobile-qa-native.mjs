@@ -10,7 +10,10 @@ import { QA_IDENTITY, QA_NATIVE_HOST_PATH, createMobileQaConfig, validateMobileQ
 export const GRADLE = Object.freeze({
   "url": "https\\://services.gradle.org/distributions/gradle-9.4.1-bin.zip",
   "distributionSha256": "2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb",
-  "jarSha256": "55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c"
+  "jarSha256": "55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c",
+  "templateJarSha256": "b3a875ddc1f044746e1b1a55f645584505f4a10438c1afea9f15e92a7c42ec13",
+  "jarBytes": 48966,
+  "jarUrl": "https://raw.githubusercontent.com/gradle/gradle/2d6327017519d23b96af35865dc997fcb544fb40/gradle/wrapper/gradle-wrapper.jar"
 });
 const DOMAINS = Object.freeze(["root","file","database","sharedpref","external","device_root","device_file","device_database","device_sharedpref"]);
 
@@ -29,6 +32,38 @@ export function pinGradleWrapper(text,jarDigest){
   for(const k of props.keys())if(!Object.hasOwn(expected,k)&&k!=='distributionSha256Sum')throw Error('Unreviewed Gradle wrapper property.');
   if(props.has('distributionSha256Sum')&&props.get('distributionSha256Sum')!==GRADLE.distributionSha256)throw Error('Unexpected Gradle distribution checksum.');
   return Object.entries({...expected,distributionSha256Sum:GRADLE.distributionSha256}).map(([k,v])=>k+'='+v).join('\n')+'\n';
+}
+
+// SDK 58's reviewed template uses a 9.3.x wrapper JAR with a 9.4.1
+// distribution URL. Never execute that old JAR or an unrecognized binary.
+// Retain the already approved 9.4.1 execution pin.
+export function planGradleWrapperRepair(text,generatedDigest){
+  if(generatedDigest!==GRADLE.jarSha256&&generatedDigest!==GRADLE.templateJarSha256)
+    throw Error('Unexpected generated Gradle wrapper JAR checksum: '+generatedDigest);
+  return {properties:pinGradleWrapper(text,GRADLE.jarSha256),replace:generatedDigest!==GRADLE.jarSha256};
+}
+
+export async function downloadPinnedGradleWrapper(fetcher=fetch){
+  const response=await fetcher(GRADLE.jarUrl,{redirect:'error',signal:AbortSignal.timeout(30000)});
+  if(!response.ok||response.redirected||!response.body)throw Error('Official Gradle wrapper download failed.');
+  const reader=response.body.getReader(),chunks=[];
+  let size=0;
+  try{
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      size+=value.byteLength;
+      if(size>GRADLE.jarBytes)throw Error('Official Gradle wrapper download exceeds pinned size.');
+      chunks.push(Buffer.from(value));
+    }
+  }finally{
+    await reader.cancel();
+    reader.releaseLock();
+  }
+  const bytes=Buffer.concat(chunks,size);
+  if(size!==GRADLE.jarBytes||createHash('sha256').update(bytes).digest('hex')!==GRADLE.jarSha256)
+    throw Error('Official Gradle wrapper download checksum mismatch.');
+  return bytes;
 }
 
 export function patchMainApplication(text,factory){
@@ -184,8 +219,16 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
   const android=join(root,'android'),main=join(android,'app/src/main');
   const wrapper=regular(join(android,'gradle/wrapper/gradle-wrapper.properties'),root);
   const jar=regular(join(android,'gradle/wrapper/gradle-wrapper.jar'),root);
+  const templateJarSha=sha256(jar);
+  const wrapperPlan=planGradleWrapperRepair(readFileSync(wrapper,'utf8'),templateJarSha);
+  console.log('Generated Gradle wrapper JAR SHA-256: '+templateJarSha);
+  if(wrapperPlan.replace){
+    const verified=await downloadPinnedGradleWrapper();
+    writeFileSync(jar,verified);
+  }
   const jarSha=sha256(jar);
-  writeFileSync(wrapper,pinGradleWrapper(readFileSync(wrapper,'utf8'),jarSha));
+  writeFileSync(wrapper,pinGradleWrapper(wrapperPlan.properties,jarSha));
+  console.log('Pinned Gradle 9.4.1 wrapper and distribution checksum verified: '+jarSha);
   const gradle=regular(join(android,'app/build.gradle'),root);
   writeFileSync(gradle,patchAppGradle(readFileSync(gradle,'utf8')));
   // QA2c supplies a fresh run-local key; never use the bundled template key.
