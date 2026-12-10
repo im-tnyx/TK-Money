@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, X509Certificate } from 'node:crypto';
 import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,10 +49,59 @@ export function verifyBadging(text,version){
 }
 
 export function verifyCertificate(text,expected){
-  const matches=[...text.matchAll(/^Signer #(\d+) certificate SHA-256 digest: ([a-fA-F0-9]{64})\s*$/gm)];
-  if(!DIGEST.test(expected)||matches.length!==1||matches[0][1]!=='1'||matches[0][2].toLowerCase()!==expected||
-    !/^Number of signers: 1\s*$/m.test(text))throw Error('APK must use exactly the fresh QA signing certificate.');
+  if(typeof expected!=='string'||!DIGEST.test(expected)||typeof text!=='string')
+    throw Error('Valid expected certificate SHA-256 and apksigner report required.');
+  const rows=text.split(/\r?\n/);
+  const counts=rows.filter(row=>/^Number of signers[ \t]*:/.test(row));
+  const count=counts.length===1?/^Number of signers: ([0-9]{1,9})[ \t]*$/.exec(counts[0]):null;
+  const records=rows.filter(row=>/^Signer\b.* certificate SHA-256 digest:/.test(row));
+  const matches=records.map(row=>/^Signer #([0-9]{1,9}) certificate SHA-256 digest: ([a-fA-F0-9]{64})[ \t]*$/.exec(row));
+  // Public, bounded metadata only. Do not emit raw tool output or certificate DNs.
+  const observed=matches.filter(Boolean).slice(0,4).map(m=>'#'+m[1]+':'+m[2].toLowerCase()).join(', ')||'none';
+  if(count?.[1]!=='1'||records.length!==1||matches[0]?.[1]!=='1')
+    throw Error('APK signer report must contain exactly one numbered signer: count='+ (count?.[1]??'missing/ambiguous')+
+      ', certificate records='+records.length+', recognized='+observed);
+  if(matches[0][2].toLowerCase()!==expected)
+    throw Error('APK must use exactly the fresh QA signing certificate. Expected SHA-256 '+expected+
+      '; observed '+matches[0][2].toLowerCase()+'.');
   return expected;
+}
+
+// Keytool -exportcert emits DER. Require one exact canonical X.509 object,
+// not PEM, concatenated output, or a hash of a textual fingerprint.
+export function certificateDigestFromDer(bytes){
+  if(!Buffer.isBuffer(bytes)||bytes.length<100||bytes.length>65536)
+    throw Error('Invalid exported QA certificate bytes.');
+  let certificate;
+  try{certificate=new X509Certificate(bytes);}catch{throw Error('Exported QA certificate is not valid X.509 DER.');}
+  if(!certificate.raw.equals(bytes))throw Error('Exported QA certificate is not exactly one DER certificate.');
+  return createHash('sha256').update(certificate.raw).digest('hex');
+}
+
+// AGP signingReport describes the effective variant, rather than merely the
+// text of build.gradle. Validate it before spending time compiling.
+export function verifyGradleSigningReport(text,expected,keystore){
+  if(typeof text!=='string'||typeof expected!=='string'||!DIGEST.test(expected)||
+    typeof keystore!=='string'||!keystore.startsWith('/'))throw Error('Invalid QA signing report context.');
+  const rows=text.split(/\r?\n/),starts=rows.flatMap((row,i)=>row==='Variant: debug'?[i]:[]);
+  if(starts.length!==1)throw Error('Gradle signing report must contain exactly one debug variant.');
+  const start=starts[0]+1,end=rows.findIndex((row,i)=>i>=start&&/^-{5,}[ \t]*$/.test(row));
+  if(end<start||rows.slice(start,end).some(row=>row.startsWith('Variant: ')||row.startsWith('Error: ')))
+    throw Error('Incomplete or failed Gradle debug signing report.');
+  const block=rows.slice(start,end);
+  function field(name){
+    const found=block.filter(row=>row.startsWith(name+': '));
+    if(found.length!==1)throw Error('Missing or ambiguous Gradle debug signing field: '+name);
+    return found[0].slice(name.length+2);
+  }
+  if(field('Config')!=='debug'||field('Store')!==keystore||field('Alias')!=='tanikqa')
+    throw Error('Gradle debug variant does not use the fresh QA signing configuration.');
+  const fingerprint=field('SHA-256');
+  if(!/^(?:[a-fA-F0-9]{64}|[a-fA-F0-9]{2}(?::[a-fA-F0-9]{2}){31})$/.test(fingerprint))
+    throw Error('Malformed Gradle debug signing fingerprint.');
+  const actual=fingerprint.replaceAll(':','').toLowerCase();
+  if(actual!==expected)throw Error('Gradle debug signing certificate mismatch. Expected SHA-256 '+expected+'; observed '+actual+'.');
+  return actual;
 }
 
 export function verifyApkEntries(entries){
@@ -123,6 +172,32 @@ function run(cwd,command,args,{env=process.env,capture=false,binary=false,timeou
     throw Error('QA subprocess failed: '+command.split('/').pop());
   }
 }
+// A real, tiny manifest-only APK exercises the installed SDK signer and
+// verifier with the same ephemeral key BEFORE the expensive Gradle build.
+// This fixture is private to the run, never staged, installed or uploaded.
+function probeQaSigning({signingDir,keystore,signingEnv,tools,sdk,certSha256}){
+  const manifest=join(signingDir,'probe-manifest.xml'),unsigned=join(signingDir,'probe-unsigned.apk'),
+    signed=join(signingDir,'probe-signed.apk');
+  writeFileSync(manifest,'<?xml version="1.0" encoding="utf-8"?>\n'+
+    '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.tanik">'+
+    '<uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36"/>'+
+    '<application android:hasCode="false" android:allowBackup="false" android:label="Tanik signing probe"/>'+
+    '</manifest>\n',{flag:'wx'});
+  run(signingDir,join(tools,'aapt2'),['link','-I',join(sdk,'platforms/android-37.0/android.jar'),
+    '--manifest',manifest,'-o',unsigned],{capture:true});
+  run(signingDir,join(tools,'apksigner'),['sign','--ks',keystore,'--ks-type','JKS',
+    '--ks-key-alias','tanikqa','--ks-pass','env:TANIK_QA_KEY_PASSWORD','--key-pass','env:TANIK_QA_KEY_PASSWORD',
+    '--v1-signing-enabled','false','--v2-signing-enabled','true','--v3-signing-enabled','true',
+    '--v4-signing-enabled','false','--out',signed,unsigned],{env:signingEnv,capture:true});
+  const report=run(signingDir,join(tools,'apksigner'),['verify','--verbose','--print-certs',signed],{capture:true});
+  try{verifyCertificate(report,certSha256);}
+  catch(error){throw Error('SDK signing probe rejected the fresh certificate: '+error.message);}
+  if(!/^Verified using v[23] scheme .*: true\s*$/m.test(report))
+    throw Error('SDK signing probe requires a modern APK signature.');
+  // Both temporary APKs and the manifest are removed with signingDir.
+  console.log('SDK signing probe PASS; fresh certificate SHA-256: '+certSha256);
+}
+
 function checkSource(root,sourceSha,manifestDigest,lockDigest){
   if(!DIGEST.test(manifestDigest)||!DIGEST.test(lockDigest)||
     run(root,'git',['rev-parse','HEAD'],{capture:true}).trim()!==sourceSha||
@@ -174,15 +249,22 @@ export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,r
     if(!lstatSync(keystore).isFile()||realpathSync(keystore)!==keystore)throw Error('Fresh QA signing key missing.');
     const cert=run(android,keytool,['-exportcert','-alias','tanikqa','-keystore',keystore,'-storetype','JKS',
       '-storepass:env','TANIK_QA_KEY_PASSWORD'],{env:signingEnv,capture:true,binary:true});
-    if(cert.length<100)throw Error('Fresh QA certificate missing.');
-    const certSha256=digest(cert);
+    const certSha256=certificateDigestFromDer(cert);
+    console.log('Generated fresh QA certificate SHA-256: '+certSha256);
+    probeQaSigning({signingDir,keystore,signingEnv,tools,sdk,certSha256});
     const signedGradle=patchQaSigning(readFileSync(appGradle,'utf8'));
     writeFileSync(appGradle,signedGradle);
-    // Invoke the verified wrapper JAR directly from android, with fresh
-    // Gradle state. No release task, cached key or production credential.
-    run(android,java,['-Dorg.gradle.appname=gradlew','-classpath',jar,'org.gradle.wrapper.GradleWrapperMain',
-      ':app:assembleDebug','--no-daemon','--max-workers=2','--console=plain','--no-build-cache',
-      '-PreactNativeArchitectures='+ABI],{env:signingEnv,timeout:45*60*1000});
+    // Confirm the effective debug variant before invoking compilation.
+    // The report is captured, not dumped: only public certificate hashes
+    // and fixed diagnostic messages are emitted. No password on argv.
+    const gradleLauncher=['-Dorg.gradle.appname=gradlew','-classpath',jar,'org.gradle.wrapper.GradleWrapperMain'];
+    const gradleFlags=['--no-daemon','--max-workers=2','--console=plain','--no-build-cache','-PreactNativeArchitectures='+ABI];
+    const signingReport=run(android,java,[...gradleLauncher,':app:signingReport',...gradleFlags],
+      {env:signingEnv,capture:true,timeout:8*60*1000});
+    console.log('Gradle debug signing report PASS; certificate SHA-256: '+verifyGradleSigningReport(signingReport,certSha256,keystore));
+    // Invoke the same verified wrapper and run-private Gradle state.
+    // No release compilation, cached key or production credential.
+    run(android,java,[...gradleLauncher,':app:assembleDebug',...gradleFlags],{env:signingEnv,timeout:45*60*1000});
     checkSource(root,sourceSha,manifestDigest,lockDigest);
     for(const [key,path] of Object.entries(nativeFiles)){
       const expected=key==='appGradleSha256'?digest(signedGradle):actual[key];
@@ -194,7 +276,7 @@ export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,r
     const version=verifyOutputMetadata(metadata,readdirSync(outDir).filter(x=>x.endsWith('.apk')),config.version);
     const apk=regular(root,'android/app/build/outputs/apk/debug/'+APK_NAME);
     const signatures=run(android,join(tools,'apksigner'),['verify','--verbose','--print-certs',apk],{capture:true});
-    verifyCertificate(signatures,certSha256);
+    console.log('Compiled APK signing certificate PASS; SHA-256: '+verifyCertificate(signatures,certSha256));
     const badging=run(android,join(tools,'aapt'),['dump','badging',apk],{capture:true});
     verifyBadging(badging,version);
     run(android,'unzip',['-tq',apk],{capture:true});
