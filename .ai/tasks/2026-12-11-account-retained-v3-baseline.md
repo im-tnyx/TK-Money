@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | IN PROGRESS for source/CI preflight; device acceptance PENDING |
+| Status | IN PROGRESS; 22/22 owner-reported PASS results recorded; exact source/metadata and conditional recovery verification PENDING |
 | Objective | Establish case-level retained V3 baseline on existing Android and iPhone Expo Go sandboxes without reset |
 | Implementation / operator | ChatGPT source/CI review and documentation; repository owner physical device operator |
 | Approval evidence | Owner-directed Expo Go-first scheduling recorded at db30b10; owner then requested Next go |
@@ -44,3 +44,25 @@ For each platform report model, OS, Expo Go version, tester and UTC time, exact 
 ## Handoff
 
 First owner supplies exact preview source/health and retained baseline observations. ChatGPT records each supported case only; no blanket PASS from aggregate report. Then review remaining native-only Android prerequisites, deferred/nondeferrable iPhone gates, identity, dependency advisories, Integrity Guard, R8/local-network findings and independent review at C8d.4. Stock actual close device acceptance NOT RUN; actual native response loss deterministic stock hook not established. No V10 activation or native build authorized by this checkpoint. Remote docs diff verified before publication; local git diff --check unavailable. Fresh documentation HEAD CI pending.
+
+## Case-level owner-reported V3 results (2026-12-11 IST)
+
+| Case | Owner-reported scenario | Android | iPhone |
+| --- | --- | --- | --- |
+| 01 | Existing Cash accounts and balances | PASS | PASS |
+| 02 | New Cash Save | PASS | PASS |
+| 03 | Cash Rename | PASS | PASS |
+| 04 | Zero Balance Archive / Nonzero rejection | PASS | PASS |
+| 05 | Bank Positive +123.45 INR | PASS | PASS |
+| 06 | Bank Negative -50 INR | PASS | PASS |
+| 07 | Bank Zero Balance | PASS | PASS |
+| 08 | Debit Card / UPI Payment Modes | PASS | PASS |
+| 09 | Duplicate Save Prevention | PASS | PASS |
+| 10 | Full Restart & Persistence | PASS | PASS |
+| 11 | Recovery, if encountered | PASS | PASS |
+
+Owner explicitly submitted PASS for each of the 11 named scenarios on each platform (22/22 reported; zero reported FAIL). This is case-level owner attestation, not independently observed device execution or exact-SHA acceptance. The report does not include device models, Android/iOS versions, Expo Go versions, tester identity beyond owner role, exact test UTC time, exact selected/served SHA, managed sync receipt/health or fresh-launch correlation, screenshots, internal ledger/receipt evidence or recovery phase/action. Full restart and persistence are reported PASS, not independently observed. For conditional recovery, retain the submitted PASS on both platforms but mark actual occurrence/execution and phase/action UNVERIFIED; do not infer that a pending operation occurred or manufacture a fault. If not encountered, reconcile as NOT RUN (not encountered) for executed acceptance, preserving original report. Scenario labels do not prove every expected sub-assertion (e.g. applied/unapplied mode distinction, receipt counts, rejected invalid input or exact identity preservation). Preserve all existing records; no reset or repeat solely to replace accepted evidence.
+
+Remote parent `9f798312a1c3c13d39178f3fcd6a6533ca035869` [Mobile CI](https://github.com/im-tnyx/TK-Money/actions/runs/48655683782/job/149542719096) verified from logs: 273 theme + 282 finance + 882 data + 534 preview = 1971/1971, zero failures/cancellations/skips, locked TypeScript and Android/iOS bundles PASS. [Attribution fixture](https://github.com/im-tnyx/TK-Money/actions/runs/48655683662) and commit attribution PASS; [Integrity Guard](https://github.com/im-tnyx/TK-Money/actions/runs/48655677337) FAIL. Active rulesets 28285552 and 28328823 require the commit attribution and integrity checks respectively. Six moderate npm advisories remain. The parent is a verified repository checkpoint, not the device-tested SHA; only five Markdown paths changed since db30b10. Main remains 6c855788e280bc59ebf131509cd1788fc3393d8c.
+
+Scope: owner requested recording the reported results only; ChatGPT evidence documentation, repository owner physical operator. Allowed four existing documentation paths: `.ai/ACCOUNT-AGENT.md`, `.ai/current.md`, this brief, `docs/architecture/ACCOUNT-NATIVE-DEVICE-CHECKLISTS.md`. No executable changes. Next: reconcile missing per-device metadata, exact preview source/health and conditional recovery detail with the owner; review C8d.4 remaining nondeferrable gates without assuming V3 exact-head acceptance. C8d.3c stock close generated build/device and actual native response-loss acceptance remain NOT RUN. Android native requirements unchanged, iPhone standalone-only cases DEFERRED / NOT RUN; no signing, instrumentation, build, provider switch, real data, merge or bypass. V3 remains selected, V10 and production blocked. Independent review remains pending; no local checkout/Codespace/physical device access or local git diff --check. Project #3 PENDING_SYNC, canonical Issue #9 open, intended activation Blocked, live item inaccessible; preserve metadata and no duplicate. Fresh documentation candidate CI pending.

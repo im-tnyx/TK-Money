@@ -4,6 +4,12 @@
 
 Complete feasible preceding Android and iPhone testing in existing Expo Go first; schedule standalone iPhone native-only cases for a final consolidated device session. Keep every unexecuted native case DEFERRED / NOT RUN. Existing Android evidence stays scoped; no automatic rerun, additional installation, signing or build. C8d.4 must review any nondeferrable iOS-specific activation prerequisite; no blanket waiver or V10 selection. Target one reviewed installation only where artifact provenance and case coverage permit. Record OS termination and exact artifact/source evidence per native case. See [live tracker](../../.ai/ACCOUNT-AGENT.md) and [native integration contract](ACCOUNT-NATIVE-INTEGRATION.md). All existing individual acceptance rows and stop conditions below remain intact.
 
+## Case-level owner-reported V3 results (2026-12-11 IST)
+
+Owner explicitly submitted PASS for each of the 11 named scenarios on each platform (22/22 reported; zero reported FAIL). This is case-level owner attestation, not independently observed device execution or exact-SHA acceptance. The report does not include device models, Android/iOS versions, Expo Go versions, tester identity beyond owner role, exact test UTC time, exact selected/served SHA, managed sync receipt/health or fresh-launch correlation, screenshots, internal ledger/receipt evidence or recovery phase/action. Full restart and persistence are reported PASS, not independently observed. For conditional recovery, retain the submitted PASS on both platforms but mark actual occurrence/execution and phase/action UNVERIFIED; do not infer that a pending operation occurred or manufacture a fault. If not encountered, reconcile as NOT RUN (not encountered) for executed acceptance, preserving original report. Scenario labels do not prove every expected sub-assertion (e.g. applied/unapplied mode distinction, receipt counts, rejected invalid input or exact identity preservation). Preserve all existing records; no reset or repeat solely to replace accepted evidence.
+
+See [case-level receipt](../../.ai/tasks/2026-12-11-account-retained-v3-baseline.md#case-level-owner-reported-v3-results-2026-12-11-ist). The earlier aggregate report below is historical. In the V3 tables, `PASS (owner report)` records submitted results only, not verified completion of expected sub-assertions or native acceptance. For conditional recovery, occurrence and actual execution remain unverified. Device metadata fields stay PENDING. The V10 tables remain unchanged.
+
 ## Owner-reported V3 baseline (2026-12-10 IST)
 
 The owner reported successful Cash and Bank V3 physical baseline testing: **PASS (owner report)**. The report did not include device models, OS or Expo Go versions, exact served SHA, UTC test time, or individual case results. The case tables below remain **NOT RUN** as evidence records until those observations are supplied; this summary does not establish each listed case, a full termination/restart, native alias behavior, or V10 acceptance. The safety diagnostic below uses a separate disposable app and never the retained Account file.
@@ -66,17 +72,17 @@ Exact source `d07d4eacf6f50acabaa1614a5c95cd8d6767d3a4`. Same installed verified
 
 | Test case | Expected result | Actual result | PASS / FAIL / NOT RUN |
 | --- | --- | --- | --- |
-| A-V3-01 Existing Cash accounts | Original IDs, names, balances and history visible | Pending | NOT RUN |
-| A-V3-02 New Cash Save | Valid positive or zero opening saves once; invalid input is rejected | Pending | NOT RUN |
-| A-V3-03 Cash rename | Name changes; ID, balance and history remain exact | Pending | NOT RUN |
-| A-V3-04 Cash archive | Exact-zero account archives; nonzero account cannot archive | Pending | NOT RUN |
-| A-V3-05 Bank positive opening | +123.45 INR (or recorded equivalent) saves exactly once | Pending | NOT RUN |
-| A-V3-06 Bank negative opening | -50.00 INR (or recorded equivalent) retains signed amount | Pending | NOT RUN |
-| A-V3-07 Bank zero opening | Blank or explicit zero creates account without an opening entry | Pending | NOT RUN |
-| A-V3-08 Linked Bank modes | Applied Debit Card/UPI order retained; unapplied draft excluded | Pending | NOT RUN |
-| A-V3-09 Duplicate Save taps | One account, one receipt and at most one opening entry | Pending | NOT RUN |
-| A-V3-10 Full termination/restart | Same sandbox reopens with all old/new records and balances reconciled | Pending | NOT RUN |
-| A-V3-11 Recovery if encountered | Only displayed phase action accepted; no automatic replay or repeat Save | Pending | NOT RUN |
+| A-V3-01 Existing Cash accounts | Original IDs, names, balances and history visible | Owner reports PASS for Existing Cash accounts and balances; detailed evidence pending | PASS (owner report) |
+| A-V3-02 New Cash Save | Valid positive or zero opening saves once; invalid input is rejected | Owner reports PASS for New Cash Save; detailed evidence pending | PASS (owner report) |
+| A-V3-03 Cash rename | Name changes; ID, balance and history remain exact | Owner reports PASS for Cash Rename; detailed evidence pending | PASS (owner report) |
+| A-V3-04 Cash archive | Exact-zero account archives; nonzero account cannot archive | Owner reports PASS for Zero Balance Archive / Nonzero rejection; detailed evidence pending | PASS (owner report) |
+| A-V3-05 Bank positive opening | +123.45 INR (or recorded equivalent) saves exactly once | Owner reports PASS for Bank Positive +123.45 INR; detailed evidence pending | PASS (owner report) |
+| A-V3-06 Bank negative opening | -50.00 INR (or recorded equivalent) retains signed amount | Owner reports PASS for Bank Negative -50 INR; detailed evidence pending | PASS (owner report) |
+| A-V3-07 Bank zero opening | Blank or explicit zero creates account without an opening entry | Owner reports PASS for Bank Zero Balance; detailed evidence pending | PASS (owner report) |
+| A-V3-08 Linked Bank modes | Applied Debit Card/UPI order retained; unapplied draft excluded | Owner reports PASS for Debit Card / UPI Payment Modes; detailed evidence pending | PASS (owner report) |
+| A-V3-09 Duplicate Save taps | One account, one receipt and at most one opening entry | Owner reports PASS for Duplicate Save Prevention; detailed evidence pending | PASS (owner report) |
+| A-V3-10 Full termination/restart | Same sandbox reopens with all old/new records and balances reconciled | Owner reports PASS for Full Restart & Persistence; detailed evidence pending | PASS (owner report) |
+| A-V3-11 Recovery if encountered | Only displayed phase action accepted; no automatic replay or repeat Save | Owner reports PASS; occurrence/phase/action not supplied | PASS (owner report; execution unverified) |
 
 ### After approved activation: V10 acceptance
 
@@ -110,17 +116,17 @@ Exact source `d07d4eacf6f50acabaa1614a5c95cd8d6767d3a4`. Same installed verified
 
 | Test case | Expected result | Actual result | PASS / FAIL / NOT RUN |
 | --- | --- | --- | --- |
-| I-V3-01 Existing Cash accounts | Original IDs, names, balances and history visible | Pending | NOT RUN |
-| I-V3-02 New Cash Save | Valid positive or zero opening saves once; invalid input is rejected | Pending | NOT RUN |
-| I-V3-03 Cash rename | Name changes; ID, balance and history remain exact | Pending | NOT RUN |
-| I-V3-04 Cash archive | Exact-zero account archives; nonzero account cannot archive | Pending | NOT RUN |
-| I-V3-05 Bank positive opening | +123.45 INR (or recorded equivalent) saves exactly once | Pending | NOT RUN |
-| I-V3-06 Bank negative opening | -50.00 INR (or recorded equivalent) retains signed amount | Pending | NOT RUN |
-| I-V3-07 Bank zero opening | Blank or explicit zero creates account without an opening entry | Pending | NOT RUN |
-| I-V3-08 Linked Bank modes | Applied Debit Card/UPI order retained; unapplied draft excluded | Pending | NOT RUN |
-| I-V3-09 Duplicate Save taps | One account, one receipt and at most one opening entry | Pending | NOT RUN |
-| I-V3-10 Full termination/restart | Same sandbox reopens with all old/new records and balances reconciled | Pending | NOT RUN |
-| I-V3-11 Recovery if encountered | Only displayed phase action accepted; no automatic replay or repeat Save | Pending | NOT RUN |
+| I-V3-01 Existing Cash accounts | Original IDs, names, balances and history visible | Owner reports PASS for Existing Cash accounts and balances; detailed evidence pending | PASS (owner report) |
+| I-V3-02 New Cash Save | Valid positive or zero opening saves once; invalid input is rejected | Owner reports PASS for New Cash Save; detailed evidence pending | PASS (owner report) |
+| I-V3-03 Cash rename | Name changes; ID, balance and history remain exact | Owner reports PASS for Cash Rename; detailed evidence pending | PASS (owner report) |
+| I-V3-04 Cash archive | Exact-zero account archives; nonzero account cannot archive | Owner reports PASS for Zero Balance Archive / Nonzero rejection; detailed evidence pending | PASS (owner report) |
+| I-V3-05 Bank positive opening | +123.45 INR (or recorded equivalent) saves exactly once | Owner reports PASS for Bank Positive +123.45 INR; detailed evidence pending | PASS (owner report) |
+| I-V3-06 Bank negative opening | -50.00 INR (or recorded equivalent) retains signed amount | Owner reports PASS for Bank Negative -50 INR; detailed evidence pending | PASS (owner report) |
+| I-V3-07 Bank zero opening | Blank or explicit zero creates account without an opening entry | Owner reports PASS for Bank Zero Balance; detailed evidence pending | PASS (owner report) |
+| I-V3-08 Linked Bank modes | Applied Debit Card/UPI order retained; unapplied draft excluded | Owner reports PASS for Debit Card / UPI Payment Modes; detailed evidence pending | PASS (owner report) |
+| I-V3-09 Duplicate Save taps | One account, one receipt and at most one opening entry | Owner reports PASS for Duplicate Save Prevention; detailed evidence pending | PASS (owner report) |
+| I-V3-10 Full termination/restart | Same sandbox reopens with all old/new records and balances reconciled | Owner reports PASS for Full Restart & Persistence; detailed evidence pending | PASS (owner report) |
+| I-V3-11 Recovery if encountered | Only displayed phase action accepted; no automatic replay or repeat Save | Owner reports PASS; occurrence/phase/action not supplied | PASS (owner report; execution unverified) |
 
 ### After approved activation: V10 acceptance
 
