@@ -65,10 +65,13 @@ test('Add Account keeps the disabled circular Save symbol visible and guards cur
   const cash = read('src/features/accounts/groups/cash/use-synthetic-cash-editor.ts');
   const shared = read('src/features/accounts/use-synthetic-shared-editor.ts');
   const form = read('src/features/accounts/application/shared-account-form.ts');
-  assert.match(controller, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !saveEditor.canSave \|\| exitRequested \|\| sheetRequested \|\| activeMenu !== null,\s*onPress: \(\) => \{ if \(!closing.current && !sheetRequested && activeMenu === null && navigation.isFocused\(\)\) \{ Keyboard.dismiss\(\); saveEditor.save\(\); \} \} \}/);
-  assert.match(controller, /const saveEditor = v9Runtime \? v9Editor : legacySaveEditor/);
-  assert.match(controller, /const legacySaveEditor = useSyntheticSharedEditor\(\s*sharedFormContext\(current, available \? accountCurrencies\(preferences\) : \[\], editRevision, available && sceneReady && !formOverlayBlocked && !v9Runtime\)/);
-  assert.match(shared, /const enabled = __DEV__ && synthetic/);
+  assert.match(controller, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !saveEditor.canSave \|\| exitRequested \|\| sheetRequested \|\| activeMenu !== null \|\| !entryCurrent\(\),\s*onPress: \(\) => \{ if \(!closing.current && !sheetRequested && activeMenu === null && navigation.isFocused\(\) && entryCurrent\(\)\) \{ Keyboard.dismiss\(\); saveEditor.save\(\); \} \} \}/);
+  assert.match(controller, /const saveEditor = v9Runtime \|\| isolated \? v9Editor : legacySaveEditor/);
+  assert.match(controller, /const allowLegacy = !v9Runtime && !isolated;/);
+  assert.match(controller, /const entryCurrent = \(\) => !integrated \|\| integrated.isCurrent\(\);/);
+  assert.match(controller, /const legacySaveEditor = useSyntheticSharedEditor\(\s*sharedFormContext\(current, available \? accountCurrencies\(preferences\) : \[\], editRevision, available && sceneReady && !formOverlayBlocked && allowLegacy\)/);
+  assert.match(controller, /const legacySaveEditor = useSyntheticSharedEditor\([\s\S]*?\}, allowLegacy,\s*\);/);
+  assert.match(shared, /const enabled = __DEV__ && synthetic && allowLegacy;/);
   assert.match(shared, /const canSave = !!runtime && state\?\.status === 'ready' && !state.busy && !state.recovery && !state.bankRecovery &&\s*!!state.rows && \(!state.editor \|\| !!owned\) && !locked && !!validateSharedForm\(rendered\)/);
   assert.match(shared, /now\.runtime !== runtime \|\|\s*now\.value.status !== 'ready' \|\| now\.value.busy \|\| now\.value.recovery \|\| now\.value.bankRecovery \|\| blocksEdits\(\)/);
   assert.match(shared, /if \(!expected \|\| !current \|\| expected.origin !== current.origin\) return;/);
