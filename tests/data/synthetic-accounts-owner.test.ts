@@ -7,8 +7,10 @@ import test from 'node:test';
 import { createCashJournal } from '../../src/data/accounts/cash-journal';
 import { CASH_JOURNAL_MIGRATIONS } from '../../src/data/sqlite/cash-journal-migrations';
 import { createSqliteDatabase, type SqliteDriver, type SqliteValue } from '../../src/data/sqlite/database';
+import { createProcessExclusiveConnectionOpener, retireIsolatedSyntheticV3ForRestart } from '../../src/data/sqlite/native-database';
 import type { CashCreateCommand } from '../../src/domain/accounts/cash/create-command';
 import { createSyntheticAccountsOwner, createIsolatedV5SyntheticAccountsOwner } from '../../src/platform/accounts/synthetic-accounts-owner';
+import { createIsolatedV10AccountComposition } from '../../src/platform/accounts/isolated-account-upgrade-orchestrator';
 import { createGuardedSharedAccountDatabase, createGuardedSharedV4AccountDatabase, createGuardedSharedV5AccountDatabase } from '../../src/data/sqlite/account-upgrade';
 import { createSharedAccountJournal, createSharedV4AccountJournal, createSharedV5AccountJournal } from '../../src/data/accounts/shared-account-journal';
 import { createBankLifecycleJournal } from '../../src/data/accounts/bank-lifecycle-journal';
@@ -138,6 +140,83 @@ test('fresh explicit owner opens lazily, saves mixed accounts and reads exact Ba
     assert.equal(shared(restarted).management.list.getSnapshot().read.model?.archived.length, 1);
     assert.equal(stats.peak, 1);
   } finally { await restarted.close(); }
+}));
+
+test('real V3 owner retires runtime and connection before the restart boundary', async () => fixture(async (open, stats) => {
+  const scope = {};
+  let guardedOpen!: () => Promise<SqliteDriver>;
+  const owner = createSyntheticAccountsOwner(() => guardedOpen(), clock);
+  guardedOpen = createProcessExclusiveConnectionOpener(open, { runtime: scope, version: 'v3', owner });
+  assert.equal(await owner.initialize(), true);
+  const accountId = await save(owner, 'cash', '12.00', 'Before Restart');
+  const { runtime, management } = shared(owner);
+  const staleManager = createGuardedSharedAccountDatabase(guardedOpen);
+  const snapshot = management.list.getSnapshot();
+  assert.equal(await retireIsolatedSyntheticV3ForRestart(owner, scope), true);
+  assert.equal(stats.active, 0);
+  assert.equal(runtime.getSnapshot().status, 'closed');
+  assert.equal(owner.getSnapshot().status, 'closed');
+  assert.equal(await owner.initialize(), false);
+  assert.equal(await management.manage({ kind: 'cash.rename', accountId, expectedName: 'Before Restart', name: 'Stale' }, snapshot.revision), false);
+  await assert.rejects(staleManager.initialize(), error => error instanceof Error && /unusable/.test(error.message));
+  assert.equal(stats.peak, 1);
+}));
+
+test('guarded V3 owner preserves prepared legacy recovery and checkpoint handoff', async () => fixture(async (open, stats, path) => {
+  await seed(open, 'prepared');
+  const runtime = {};
+  let ownedOpen!: () => Promise<SqliteDriver>;
+  const owner = createSyntheticAccountsOwner(() => ownedOpen(), clock);
+  ownedOpen = createProcessExclusiveConnectionOpener(open, { runtime, version: 'v3', owner });
+  assert.equal(await owner.initialize(), true);
+  const pending = legacy(owner);
+  assert.equal(pending.recovery.status, 'prepared');
+  assert.equal(await owner.recoverLegacy('cancel', pending.recovery), true);
+  assert.equal(shared(owner).value.rows?.length, 0);
+  assert.equal(await owner.close(), true);
+  assert.equal(rawVersion(path), 3);
+  assert.equal(stats.active, 0);
+  assert.equal(stats.peak, 1);
+}));
+
+test('retired populated V3 transitions only after restart to guarded V10 and reopens populated', async () => fixture(async (rawOpen, stats, path) => {
+  const v3Runtime = {};
+  let v3Open!: () => Promise<SqliteDriver>;
+  const v3 = createSyntheticAccountsOwner(() => v3Open(), clock);
+  v3Open = createProcessExclusiveConnectionOpener(rawOpen, { runtime: v3Runtime, version: 'v3', owner: v3 });
+  assert.equal(await v3.initialize(), true);
+  const cashId = await save(v3, 'cash', '12.00', 'Retained Cash');
+  const bankId = await save(v3, 'bank', '-2.50', 'Retained Bank');
+  assert.equal(await retireIsolatedSyntheticV3ForRestart(v3, v3Runtime), true);
+  assert.equal(stats.active, 0);
+  assert.equal(rawVersion(path), 3);
+
+  const v10Runtime = {};
+  let v10Open!: () => Promise<SqliteDriver>;
+  const v10 = createIsolatedV10AccountComposition(() => v10Open(), clock);
+  v10Open = createProcessExclusiveConnectionOpener(rawOpen, { runtime: v10Runtime, version: 'v10', owner: v10 });
+  assert.equal(await v10.initialize(), true);
+  const ready = v10.getSnapshot();
+  assert.equal(ready.status, 'runtime');
+  if (ready.status !== 'runtime') throw new Error('Expected V10 runtime');
+  assert.deepEqual(ready.value.rows?.map(row => row.account.id).sort(), [bankId, cashId].sort());
+  assert.equal((await ready.runtime.readHistory(bankId, ready.value.revision))?.balance.minorUnits, -250);
+  assert.equal(await v10.close(), true);
+  assert.equal(rawVersion(path), 10);
+
+  const reopenedRuntime = {};
+  let reopenedOpen!: () => Promise<SqliteDriver>;
+  const reopened = createIsolatedV10AccountComposition(() => reopenedOpen(), clock);
+  reopenedOpen = createProcessExclusiveConnectionOpener(rawOpen, { runtime: reopenedRuntime, version: 'v10', owner: reopened });
+  assert.equal(await reopened.initialize(), true);
+  const view = reopened.getSnapshot();
+  assert.equal(view.status, 'runtime');
+  if (view.status !== 'runtime') throw new Error('Expected reopened V10 runtime');
+  assert.deepEqual(view.value.rows?.map(row => row.account.id).sort(), [bankId, cashId].sort());
+  assert.equal((await view.runtime.readHistory(cashId, view.value.revision))?.balance.minorUnits, 1200);
+  assert.equal(await reopened.close(), true);
+  assert.equal(stats.active, 0);
+  assert.equal(stats.peak, 1);
 }));
 
 test('prepared legacy slot permits only explicit recovery, then same-file V3 after cancel', async () => fixture(async (open, stats, path) => {

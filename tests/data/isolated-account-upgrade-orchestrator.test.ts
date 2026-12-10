@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { defaultCurrencyPreferences } from '../../src/shared/currency/currency-preference';
 import { createSqliteDatabase, type SqliteDriver, type SqliteValue } from '../../src/data/sqlite/database';
+import { createProcessExclusiveConnectionOpener } from '../../src/data/sqlite/native-database';
 import { CASH_JOURNAL_MIGRATIONS } from '../../src/data/sqlite/cash-journal-migrations';
 import { INITIAL_MIGRATIONS } from '../../src/data/sqlite/schema';
 import { createGuardedSharedAccountDatabase, createGuardedSharedV4AccountDatabase, createGuardedSharedV5AccountDatabase,
@@ -632,6 +633,35 @@ function integrated(root: Composition) {
   assert.equal(view.runtime.getSnapshot(), view.value);
   return view;
 }
+
+test('one guarded V10 composition migrates populated V3 through checkpoints and reopens after process restart', async () => fixture(async (path, rawOpen, stats) => {
+  await prepare(rawOpen, 3, 'acknowledged');
+  const before = physical(path);
+  const runtime = {};
+  let ownedOpen!: Open;
+  const root = createIsolatedV10AccountComposition(() => ownedOpen());
+  ownedOpen = createProcessExclusiveConnectionOpener(rawOpen, { runtime, version: 'v10', owner: root });
+  assert.equal(await root.initialize(), true);
+  assert.equal(integrated(root).value.rows?.length, 3);
+  assert.equal(stats.peak, 1);
+  assert.equal(await root.close(), true);
+  assert.equal(stats.active, 0);
+  assert.throws(() => createProcessExclusiveConnectionOpener(rawOpen, { runtime, version: 'v10', owner: {} }));
+  const after = physical(path);
+  assert.equal(after.version, 10);
+  preserved(before, after);
+
+  // A new runtime represents the required complete process restart.
+  const restartedRuntime = {};
+  let restartedOpen!: Open;
+  const restarted = createIsolatedV10AccountComposition(() => restartedOpen());
+  restartedOpen = createProcessExclusiveConnectionOpener(rawOpen, { runtime: restartedRuntime, version: 'v10', owner: restarted });
+  assert.equal(await restarted.initialize(), true);
+  assert.equal(integrated(restarted).value.rows?.length, 3);
+  assert.equal(await restarted.close(), true);
+  assert.equal(stats.active, 0);
+  assert.equal(stats.peak, 1);
+}));
 
 test('C8c1 V3 upgrade hands one verified V10 connection to the runtime, with private lifecycle and stable identity', async () => fixture(async (path, open, stats) => {
   await prepare(open, 3, 'acknowledged');

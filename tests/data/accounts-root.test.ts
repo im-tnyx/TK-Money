@@ -29,8 +29,8 @@ test('actual root provider mounts once, blocks production and requires explicit 
   assert.match(layout, /<CurrencyProvider><AccountsProvider><AppStack \/><\/AccountsProvider><\/CurrencyProvider>/);
   assert.match(provider, /return createAccountsRoot\(location === null \? null : \(\) => createNativeSqliteDatabase\(location\)\)/);
   assert.match(provider, /const owner = createNativeAccountsOwner\(null\)/);
-  assert.match(provider, /const syntheticOwner = __DEV__ && \(Platform.OS === 'android' \|\| Platform.OS === 'ios'\)\s*\? createSyntheticAccountsOwner\(openSyntheticAccountsConnection\) : null;/);
-  assert.equal((provider.match(/\bcreateSyntheticAccountsOwner\(/g) ?? []).length, 1);
+  assert.match(provider, /const syntheticOwner = __DEV__ && \(Platform.OS === 'android' \|\| Platform.OS === 'ios'\)\s*\? getNativeSyntheticAccountsOwner\(\) : null;/);
+  assert.equal((provider.match(/\bgetNativeSyntheticAccountsOwner\(/g) ?? []).length, 1);
   assert.match(provider, /let selectedOwner: typeof syntheticOwner = null;/);
   assert.match(provider, /const \[root, setRoot\] = useState<typeof syntheticOwner>\(\(\) => selectedOwner\)/);
   assert.match(provider, /const enableSynthetic = !root && syntheticOwner \? \(\) => \{\s*selectedOwner = syntheticOwner;\s*setRoot\(syntheticOwner\);\s*\} : undefined;/);

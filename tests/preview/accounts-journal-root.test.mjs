@@ -10,14 +10,15 @@ test('production stays blocked and synthetic native storage requires explicit de
   const screen = read('src/features/accounts/account-screen.tsx');
   const editor = read('src/features/accounts/use-add-account.ts');
   assert.match(provider, /const owner = createNativeAccountsOwner\(null\)/);
-  assert.match(provider, /const syntheticOwner = __DEV__ && \(Platform.OS === 'android' \|\| Platform.OS === 'ios'\)\s*\? createSyntheticAccountsOwner\(openSyntheticAccountsConnection\) : null/);
+  assert.match(provider, /const syntheticOwner = __DEV__ && \(Platform.OS === 'android' \|\| Platform.OS === 'ios'\)\s*\? getNativeSyntheticAccountsOwner\(\) : null/);
   assert.match(provider, /useState<typeof syntheticOwner>\(\(\) => selectedOwner\)/);
   assert.match(provider, /selectedOwner = syntheticOwner;\s*setRoot\(syntheticOwner\)/);
   assert.doesNotMatch(provider, /useEffect\(|\.initialize\(\)|\.close\(\)/);
   assert.match(native, /SYNTHETIC_CASH_DATABASE_NAME = 'tk-money-c1i-synthetic-cash-v2.db'/);
   assert.match(native, /typeof __DEV__ === 'undefined' \|\| !__DEV__/);
   assert.match(native, /createExpoSqliteOpener\(openNativeDatabase, \{ name: SYNTHETIC_CASH_DATABASE_NAME, directory: defaultDatabaseDirectory \}\)\(\)/);
-  assert.match(native, /createSqliteDatabase\(openSyntheticAccountsConnection, CASH_JOURNAL_MIGRATIONS\)/);
+  assert.match(native, /createSqliteDatabase\(open, CASH_JOURNAL_MIGRATIONS\)/);
+  assert.match(native, /registry\.admit\(options\.version, options\.owner\)/);
   assert.doesNotMatch(native, /deleteDatabase|DROP TABLE/);
   assert.match(tab, /onEnableSynthetic: !synthetic && enableSynthetic \? \(\) => \{\s*if \(!navigation.isFocused\(\)\) return;\s*tap\(\);\s*enableSynthetic\(\);\s*\} : undefined/);
   assert.match(screen, /onEnableSynthetic && <Button label="Use synthetic account storage"/);

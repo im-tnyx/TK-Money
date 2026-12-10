@@ -123,7 +123,13 @@ export function createSqliteDatabase(open: () => Promise<SqliteDriver>, migratio
     if (connection) return connection;
     let driver: SqliteDriver;
     try { driver = await open(); }
-    catch { throw new SqliteFoundationError('initialization'); }
+    catch (error) {
+      if (error instanceof SqliteFoundationError && error.code === 'unusable') {
+        unusable = true;
+        throw error;
+      }
+      throw new SqliteFoundationError('initialization');
+    }
     try {
       await initialize(driver, plan, initializationPolicy);
       connection = driver;

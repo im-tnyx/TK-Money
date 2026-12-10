@@ -6,6 +6,7 @@ import { readSharedAccountHistory, readSharedV5AccountHistory } from '../../data
 import { createGuardedLegacyRecoveryDatabase, createGuardedSharedAccountDatabase, createGuardedSyntheticV5AccountDatabase,
   createGuardedPriorSharedRecoveryDatabase, SharedV5MigrationPendingError } from '../../data/sqlite/account-upgrade';
 import { SqliteFoundationError, type SqliteDriver } from '../../data/sqlite/database';
+import { createReservedSyntheticConnectionOpener, getOrCreateSyntheticComposition } from '../../data/sqlite/native-database';
 import { createSharedAccountRuntime, verifyResult, type SharedRuntimeSnapshot } from '../../features/accounts/application/shared-account-runtime';
 import type { SharedAccountRepository, SharedJournalState } from '../../features/accounts/application/shared-account-repository';
 import { createSharedCashManagementView } from '../../features/accounts/application/shared-cash-management-view';
@@ -27,6 +28,18 @@ type RecoveryAction = 'inspect' | 'resume' | 'cancel' | 'acknowledge';
 /** Live development entrypoint stays on V3 until owner device acceptance. */
 export function createSyntheticAccountsOwner(open: () => Promise<SqliteDriver>, clock: () => Date = () => new Date()) {
   return createVersionedSyntheticAccountsOwner(open, clock, 3);
+}
+
+/** Live native V3 composition. The actual owner object and its private opener
+ * are retained by the runtime registry through Fast Refresh/remount. */
+export function getNativeSyntheticAccountsOwner() {
+  if (typeof __DEV__ === 'undefined' || !__DEV__) throw new Error('Synthetic storage is development only');
+  return getOrCreateSyntheticComposition('v3', () => {
+    let open!: () => Promise<SqliteDriver>;
+    const owner = createSyntheticAccountsOwner(() => open());
+    open = createReservedSyntheticConnectionOpener(owner, 'v3');
+    return owner;
+  });
 }
 
 /** Isolated V5 composition candidate. No provider/native opener binds this

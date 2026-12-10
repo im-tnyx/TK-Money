@@ -1,0 +1,107 @@
+# C8d synthetic Account device checklists
+
+Use the same installed Expo Go sandbox and the retained `tk-money-c1i-synthetic-cash-v2.db` file on each device. Record synthetic evidence only. Do not uninstall, clear app data, reset the database, force a fault in the retained file, or treat an Expo Go result as standalone APK/IPA or production security acceptance. A FAIL in retained data, balance, recovery or ownership stops activation. The V10 section is for **after** separate approval and a gated native provider change; it is NOT RUN while V3 remains selected. C8d.2b1 requires a complete Expo Go process restart before first use of the guarded V3 build: Fast Refresh cannot retrospectively register native connections opened by older unguarded code. A later V3-to-V10 handoff requires verified V3 retirement and another full process restart; provider remount is not that boundary. Record physical file identity, aliases and native fault outcomes separately.
+
+Before each run, record the exact source served by the existing managed Expo runner. Check `git status --short --branch`, `git rev-parse HEAD`, and the runner's reported source SHA; stop if they differ or the worktree is dirty. Follow [Expo Preview](../EXPO-PREVIEW.md) for the managed runner. Do not start a second Metro server. Enter observed results and change each status from NOT RUN only after executing that case.
+
+In the existing dedicated PR Preview Codespace, use these commands for the **V3 baseline** after checking that no other runner owns the session:
+
+```sh
+git status --short --branch
+git branch --show-current
+git rev-parse HEAD
+git ls-remote origin refs/heads/feat/finance-domain-foundation
+node --version
+npm --version
+node scripts/codespaces/start-codespace-expo.mjs --status
+```
+
+If the checkout is clean, the managed runner is stopped, and the owner intends to update to the validated PR #31 head, run `npm run preview:pull -- 31`, then repeat the SHA/status checks. Use `npm run preview:start` only when no valid managed runner is active. Record its actual served SHA from its status and open the private Development Servers entry in SDK-58-compatible Expo Go. A code checkout SHA alone is insufficient if the runner serves an older bundle. For V10 acceptance, repeat these checks **only after** an approved native provider change; do not substitute this inactive candidate for an activation command.
+
+## Android physical checklist
+
+- Exact served SHA: **PENDING**
+- Platform and model: **Android / PENDING**
+- OS version: **PENDING**
+- Expo Go version: **PENDING**
+- Tester and UTC time: **PENDING**
+
+### Before activation: V3 baseline
+
+| Test case | Expected result | Actual result | PASS / FAIL / NOT RUN |
+| --- | --- | --- | --- |
+| A-V3-01 Existing Cash accounts | Original IDs, names, balances and history visible | Pending | NOT RUN |
+| A-V3-02 New Cash Save | Valid positive or zero opening saves once; invalid input is rejected | Pending | NOT RUN |
+| A-V3-03 Cash rename | Name changes; ID, balance and history remain exact | Pending | NOT RUN |
+| A-V3-04 Cash archive | Exact-zero account archives; nonzero account cannot archive | Pending | NOT RUN |
+| A-V3-05 Bank positive opening | +123.45 INR (or recorded equivalent) saves exactly once | Pending | NOT RUN |
+| A-V3-06 Bank negative opening | -50.00 INR (or recorded equivalent) retains signed amount | Pending | NOT RUN |
+| A-V3-07 Bank zero opening | Blank or explicit zero creates account without an opening entry | Pending | NOT RUN |
+| A-V3-08 Linked Bank modes | Applied Debit Card/UPI order retained; unapplied draft excluded | Pending | NOT RUN |
+| A-V3-09 Duplicate Save taps | One account, one receipt and at most one opening entry | Pending | NOT RUN |
+| A-V3-10 Full termination/restart | Same sandbox reopens with all old/new records and balances reconciled | Pending | NOT RUN |
+| A-V3-11 Recovery if encountered | Only displayed phase action accepted; no automatic replay or repeat Save | Pending | NOT RUN |
+
+### After approved activation: V10 acceptance
+
+| Test case | Expected result | Actual result | PASS / FAIL / NOT RUN |
+| --- | --- | --- | --- |
+| A-V10-01 Same-file upgrade | Reserved file advances by adjacent checkpoints; no reset or second owner | Pending | NOT RUN |
+| A-V10-02 Retained Cash and Bank | Original IDs, ledger, receipt evidence, modes, currencies and balances exact | Pending | NOT RUN |
+| A-V10-03 Cash Save | Valid positive/zero cases save once; invalid/currency mismatch rejected | Pending | NOT RUN |
+| A-V10-04 Bank Save | Positive, negative and zero openings exact; applied modes retained | Pending | NOT RUN |
+| A-V10-05 Wallet Save | Positive/zero opening and Detail exact; invalid form rejected | Pending | NOT RUN |
+| A-V10-06 Credit Card Save | Signed/zero liability and limit rules exact; in-card Billing Cycle, Outstanding, Total Limit and Utilisation correct | Pending | NOT RUN |
+| A-V10-07 Loan Save | Existing affirmative confirmation required; original terms, balance and monthly cards exact | Pending | NOT RUN |
+| A-V10-08 Investment Save | Existing affirmative confirmation required; recorded position and monthly cards exact | Pending | NOT RUN |
+| A-V10-09 Account Detail | Cash/Bank/Wallet calendar months and daily cards; Card cycle/daily; Loan/Investment monthly without period selector | Pending | NOT RUN |
+| A-V10-10 Currency totals | Separate per-currency totals; no inferred conversion or opening monthly flow | Pending | NOT RUN |
+| A-V10-11 Duplicate/stale actions | Duplicate Save, stale editor/Detail, Back and refresh cannot duplicate or misapply writes | Pending | NOT RUN |
+| A-V10-12 Full termination/restart offline | All six groups, original evidence and exact balances persist without network | Pending | NOT RUN |
+| A-V10-13 Themes and interaction | Light, Dark, Liquid; keyboard, BottomSheet, scroll, Back and navigation retain existing behavior | Pending | NOT RUN |
+| A-V10-14 Manage Accounts | Supported Cash rename/archive and Bank lifecycle only; no unapproved group lifecycle | Pending | NOT RUN |
+| A-V10-15 Recovery if encountered | Prepared/committed create and Bank lanes use exact phase action; old-version recovery requires explicit Continue Upgrade | Pending | NOT RUN |
+
+## iPhone physical checklist
+
+- Exact served SHA: **PENDING**
+- Platform and model: **iPhone / PENDING**
+- iOS version: **PENDING**
+- Expo Go version: **PENDING**
+- Tester and UTC time: **PENDING**
+
+### Before activation: V3 baseline
+
+| Test case | Expected result | Actual result | PASS / FAIL / NOT RUN |
+| --- | --- | --- | --- |
+| I-V3-01 Existing Cash accounts | Original IDs, names, balances and history visible | Pending | NOT RUN |
+| I-V3-02 New Cash Save | Valid positive or zero opening saves once; invalid input is rejected | Pending | NOT RUN |
+| I-V3-03 Cash rename | Name changes; ID, balance and history remain exact | Pending | NOT RUN |
+| I-V3-04 Cash archive | Exact-zero account archives; nonzero account cannot archive | Pending | NOT RUN |
+| I-V3-05 Bank positive opening | +123.45 INR (or recorded equivalent) saves exactly once | Pending | NOT RUN |
+| I-V3-06 Bank negative opening | -50.00 INR (or recorded equivalent) retains signed amount | Pending | NOT RUN |
+| I-V3-07 Bank zero opening | Blank or explicit zero creates account without an opening entry | Pending | NOT RUN |
+| I-V3-08 Linked Bank modes | Applied Debit Card/UPI order retained; unapplied draft excluded | Pending | NOT RUN |
+| I-V3-09 Duplicate Save taps | One account, one receipt and at most one opening entry | Pending | NOT RUN |
+| I-V3-10 Full termination/restart | Same sandbox reopens with all old/new records and balances reconciled | Pending | NOT RUN |
+| I-V3-11 Recovery if encountered | Only displayed phase action accepted; no automatic replay or repeat Save | Pending | NOT RUN |
+
+### After approved activation: V10 acceptance
+
+| Test case | Expected result | Actual result | PASS / FAIL / NOT RUN |
+| --- | --- | --- | --- |
+| I-V10-01 Same-file upgrade | Reserved file advances by adjacent checkpoints; no reset or second owner | Pending | NOT RUN |
+| I-V10-02 Retained Cash and Bank | Original IDs, ledger, receipt evidence, modes, currencies and balances exact | Pending | NOT RUN |
+| I-V10-03 Cash Save | Valid positive/zero cases save once; invalid/currency mismatch rejected | Pending | NOT RUN |
+| I-V10-04 Bank Save | Positive, negative and zero openings exact; applied modes retained | Pending | NOT RUN |
+| I-V10-05 Wallet Save | Positive/zero opening and Detail exact; invalid form rejected | Pending | NOT RUN |
+| I-V10-06 Credit Card Save | Signed/zero liability and limit rules exact; in-card Billing Cycle, Outstanding, Total Limit and Utilisation correct | Pending | NOT RUN |
+| I-V10-07 Loan Save | Existing affirmative confirmation required; original terms, balance and monthly cards exact | Pending | NOT RUN |
+| I-V10-08 Investment Save | Existing affirmative confirmation required; recorded position and monthly cards exact | Pending | NOT RUN |
+| I-V10-09 Account Detail | Cash/Bank/Wallet calendar months and daily cards; Card cycle/daily; Loan/Investment monthly without period selector | Pending | NOT RUN |
+| I-V10-10 Currency totals | Separate per-currency totals; no inferred conversion or opening monthly flow | Pending | NOT RUN |
+| I-V10-11 Duplicate/stale actions | Duplicate Save, stale editor/Detail, Back and refresh cannot duplicate or misapply writes | Pending | NOT RUN |
+| I-V10-12 Full termination/restart offline | All six groups, original evidence and exact balances persist without network | Pending | NOT RUN |
+| I-V10-13 Themes and interaction | Light, Dark, Liquid; keyboard, BottomSheet, scroll, Back and navigation retain existing behavior | Pending | NOT RUN |
+| I-V10-14 Manage Accounts | Supported Cash rename/archive and Bank lifecycle only; no unapproved group lifecycle | Pending | NOT RUN |
+| I-V10-15 Recovery if encountered | Prepared/committed create and Bank lanes use exact phase action; old-version recovery requires explicit Continue Upgrade | Pending | NOT RUN |

@@ -1,9 +1,9 @@
 import { createContext, useContext, useState, useSyncExternalStore, type PropsWithChildren } from 'react';
 import { Platform } from 'react-native';
 import type { ExpoSqliteLocation } from '../../data/sqlite/expo-driver';
-import { createNativeSqliteDatabase, openSyntheticAccountsConnection } from '../../data/sqlite/native-database';
+import { createNativeSqliteDatabase } from '../../data/sqlite/native-database';
 import { createAccountsRoot } from './accounts-root';
-import { createSyntheticAccountsOwner } from './synthetic-accounts-owner';
+import { getNativeSyntheticAccountsOwner } from './synthetic-accounts-owner';
 
 function createNativeAccountsOwner(location: ExpoSqliteLocation | null) {
   return createAccountsRoot(location === null ? null : () => createNativeSqliteDatabase(location));
@@ -13,7 +13,7 @@ function createNativeAccountsOwner(location: ExpoSqliteLocation | null) {
 // may open the existing reserved synthetic file. No legacy editor owns it.
 const owner = createNativeAccountsOwner(null);
 const syntheticOwner = __DEV__ && (Platform.OS === 'android' || Platform.OS === 'ios')
-  ? createSyntheticAccountsOwner(openSyntheticAccountsConnection) : null;
+  ? getNativeSyntheticAccountsOwner() : null;
 let selectedOwner: typeof syntheticOwner = null;
 type AccountsContextValue = Readonly<{ synthetic: typeof syntheticOwner; enableSynthetic?: () => void }>;
 const AccountsContext = createContext<AccountsContextValue | null>(null);
