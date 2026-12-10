@@ -26,7 +26,7 @@ test("ZIP entries reject missing assets, mixed ABIs, private signing files and d
 
 test("prepared native evidence must match each digest and source before compilation", function(){const e=preparedFixture();verifyPreparation(e,e.sourceSha,e);for(const k of digestKeys)assert.throws(()=>verifyPreparation(e,e.sourceSha,{...e,[k]:'c'.repeat(64)}));assert.throws(()=>verifyPreparation({...e,apkBuilt:true},e.sourceSha,e));assert.throws(()=>verifyPreparation(e,'c'.repeat(40),e));assert.throws(()=>verifyPreparation(e,e.sourceSha,{...e,bundleBytes:1}));});
 
-test('compile step stays isolated, bounded, ephemeral and upload-free',()=>{
+test('compile step stays isolated, bounded, ephemeral and release-free',()=>{
   const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8');
   const helper=readFileSync(new URL('../../scripts/native/compile-mobile-qa-apk.mjs',import.meta.url),'utf8');
   assert.match(workflow,/timeout-minutes: 105/);
@@ -37,6 +37,6 @@ test('compile step stays isolated, bounded, ephemeral and upload-free',()=>{
   assert.match(helper,/':app:assembleDebug'/);
   assert.match(helper,/'-PreactNativeArchitectures='\+ABI/);
   assert.match(helper,/rmSync\(signingDir,\{recursive:true,force:true\}\)/);
-  assert.doesNotMatch(workflow,/upload-artifact|secrets\.|assembleRelease/);
+  assert.doesNotMatch(workflow,/secrets\.|assembleRelease/);
   assert.doesNotMatch(helper,/'?:app:assembleRelease/);
 });

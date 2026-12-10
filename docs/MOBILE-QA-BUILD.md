@@ -1,6 +1,6 @@
 # Tanik Mobile QA Build
 
-Status: QA3a final APK verification candidate; actual native build/verification NOT_RUN; no artifact upload yet. This workflow does not yet create an APK. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
+Status: QA3b artifact packaging and upload candidate; actual native build/upload NOT_RUN. This workflow does not yet create an APK. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
 
 ## Manual workflow
 
@@ -97,12 +97,28 @@ Read the actual compiled manifest and resource table, require QA launcher/scheme
 
 Verify ZIP integrity and 16 KiB alignment of uncompressed shared-library entries, require ARM64 ELF64 AArch64 headers for all native libraries including React Native and Hermes, reject known sensitive filenames, and verify the exact embedded bundle bytes. This does not prove every ELF segment meets 16 KiB page-size requirements, or constitute a complete secret scan. Record the source, base and trusted orchestration SHA, immutable run identifiers, toolchain baseline, APK/version/ABI/certificate/hash, manifest findings, native library hashes and preparation hashes in android/tanik-qa-verification.json. This is local measured provenance, not signed supply-chain attestation or independent review. It records fullIntegrityAccepted=true only after the static checks and deviceAccepted=false; the earlier compile evidence remains unchanged. No upload in QA3a; QA3b must independently verify this report and stage only the allowed files. Actual native build and verifier execution remain NOT_RUN until authorized workflow delivery.
 
+## QA3b GitHub artifact packaging and download
+
+After successful final APK verification, a distinct credential-free staging step reads the local verification and compile evidence and rechecks the admitted source, base/orchestration, run identity, manifest/lock digests, all required verification flags, package, ABI, version, toolchain, certificate, and measured APK size/hash. Reconstruct a bounded public build-info schema rather than copy the raw report, environment, logs or scratch paths. Verify the staged APK certificate and badging again using the Android SDK. Reject missing, stale, changed, symlinked or unexpected files. Stage into a fresh runner-temp directory separate from source and orchestration, and check its exact file set plus both checksums before upload.
+
+The pinned [upload-artifact v7.0.2](https://github.com/actions/upload-artifact/releases/tag/v7.0.2) action receives exactly three file paths, not a directory wildcard. Requested retention is seven days (subject to repository policy), compression 0 for already compressed APK, fail on missing output, no overwrite or hidden files. Default success gating prevents upload after failed admission, build, verification or staging. Artifact name: Tanik-Android-QA-<full-source-SHA>-run-<run-ID>-attempt-<attempt>. Only current run's runtime artifact upload capability is used, no write-scoped GitHub token, production secret, release or persistent key.
+
+| File | Contents |
+| --- | --- |
+| Tanik-QA.apk | Verified ARM64 debug APK, renamed without modifying bytes |
+| SHA256SUMS | SHA-256 of Tanik-QA.apk and build-info.json |
+| build-info.json | Public source/run/toolchain/version/signing certificate/bundle hashes and static verification summary; deviceAccepted=false |
+
+After authorized main delivery and a successful manual workflow, open the run summary or Artifacts section, download the ZIP while available, extract it and run sha256sum --check --strict SHA256SUMS from the extracted directory (or use an equivalent local SHA-256 utility). Compare the source SHA and certificate fingerprint in build-info.json before installing. The summary archive digest is the GitHub artifact ZIP digest, not the APK hash. Download requires GitHub sign-in and repository access; this repository is public, so treat the artifact as public synthetic test distribution. No real financial data, database, signing files, raw logs, credentials or whole scratch tree may be uploaded. The APK may contain embedded application source/assets; filename checks are not comprehensive secret detection. Do not use this lane for production or expose credentials to selected code. Local provenance is not cryptographically signed attestation. Different ephemeral signing certificates cannot update each other; never auto-uninstall or clear data.
+
+Actual workflow dispatch, native execution, upload, download and physical-device verification remain NOT_RUN until reviewed delivery. QA4a is an integrated regression and source audit, not permission to merge or bypass the protected workflow.
+
 ## Verification
 
 The focused source-admission tests are in [tests/preview/mobile-qa-source.test.mjs](../tests/preview/mobile-qa-source.test.mjs), included by the existing preview test glob without changing existing CI. Run:
 
 ```bash
-node --test tests/preview/mobile-qa-source.test.mjs tests/preview/mobile-qa-workspace.test.mjs tests/preview/mobile-qa-identity.test.mjs tests/preview/mobile-qa-native.test.mjs tests/preview/mobile-qa-apk.test.mjs tests/preview/mobile-qa-verification.test.mjs
+node --test tests/preview/mobile-qa-source.test.mjs tests/preview/mobile-qa-workspace.test.mjs tests/preview/mobile-qa-identity.test.mjs tests/preview/mobile-qa-native.test.mjs tests/preview/mobile-qa-apk.test.mjs tests/preview/mobile-qa-verification.test.mjs tests/preview/mobile-qa-artifact.test.mjs
 ```
 
 The protected-workflow integrity check will intentionally report failure when this new workflow is in a PR. Follow the existing [attribution guard policy](commit-attribution-guard.md); no bypass is performed here. Independent exact-head review, owner authorization, and the existing policy must precede delivery. No workflow dispatch or device acceptance is implied by this candidate.

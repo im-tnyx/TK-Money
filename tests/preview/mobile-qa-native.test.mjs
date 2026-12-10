@@ -38,5 +38,5 @@ test('manual prebuild revalidates admission and executes selected app without Ac
   assert.match(helper,/'export:embed'/);
   assert.match(helper,/'--dev','true'/);
   assert.match(helper,/unlinkSync\(regular\(templateKey,root\)\)/);
-  assert.doesNotMatch(workflow,/upload-artifact|assembleDebug|assembleRelease|secrets\./);
+  assert.doesNotMatch(workflow,/assembleDebug|assembleRelease|secrets\./);
 });

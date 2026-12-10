@@ -59,12 +59,12 @@ test('decoded APK XML parser uses namespace identity and rejects malformed or en
   assert.throws(()=>decodeApkXml('<!DOCTYPE x [<!ENTITY y "value">]><x>&y;</x>'));
 });
 
-test('final verification runs after compile without upload or privileged credentials',()=>{
+test('final verification runs after compile before upload and without privileged credentials',()=>{
   const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8');
   assert.ok(workflow.indexOf('Compile and inspect ARM64')<workflow.indexOf('Verify final APK and write provenance'));
   assert.match(workflow,/verify-mobile-qa-apk\.mjs/);
   assert.match(workflow,/tanik-mobile-qa-verify-home\./);
-  assert.doesNotMatch(workflow,/upload-artifact|secrets\.|assembleRelease/);
+  assert.doesNotMatch(workflow,/secrets\.|assembleRelease/);
 });
 
 test('AAPT2 typed XML values and shortened APK resource names are resolved by table identity',()=>{

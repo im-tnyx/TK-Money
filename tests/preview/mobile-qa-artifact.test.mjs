@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync, symlinkSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { artifactName, publicBuildInfo, checksumText, stageFiles, checkStagedFiles } from '../../scripts/native/stage-mobile-qa-artifact.mjs';
+
+const PKG="com.tanik.tio.qa",FIXED={"node":"v24.22.3","npm":"11.19.1","androidPlatform":"android-37.0","buildTools":"37.0.0","ndk":"27.1.12297006","cmake":"3.22.1","gradle":"9.4.1","gradleDistributionSha256":"2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb","gradleWrapperJarSha256":"55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c"},CHECKS=["signature","zipIntegrity","zipAlignment16KiB","embeddedBundle","elfArchitecture","finalManifest","backupResources","sourceProvenance"];
+function fixture(){
+  const context={repository:'im-tnyx/TK-Money',source:'pr',platform:'android',sourceSha:'a'.repeat(40),baseSha:'b'.repeat(40),orchestrationSha:'b'.repeat(40),prNumber:'31',runId:'123',runNumber:'9',attempt:'1',manifestDigest:'c'.repeat(64),lockDigest:'d'.repeat(64)};
+  const apk={name:'app-debug.apk',package:PKG,label:'Tanik QA',variant:'debug',abi:'arm64-v8a',signingMode:'ephemeral-debug',versionName:'0.1.0',versionCode:1,sha256:'e'.repeat(64),bytes:1234,certificateSha256:'f'.repeat(64),bundleSha256:'1'.repeat(64),bundleBytes:200};
+  const report={schemaVersion:1,repository:context.repository,source:{kind:context.source,prNumber:context.prNumber,sha:context.sourceSha,baseSha:context.baseSha,orchestrationSha:context.orchestrationSha,manifestSha256:context.manifestDigest,lockSha256:context.lockDigest},run:{id:context.runId,number:context.runNumber,attempt:context.attempt},toolchain:{...FIXED,java:'openjdk 17.0.17 2025-10-21'},apk,
+    prepared:{templateSha256:'2'.repeat(64),manifestSha256:'3'.repeat(64),hostSha256:'4'.repeat(64)},nativeLibraries:['libreactnative.so','libhermes.so'].map(name=>({name:'lib/arm64-v8a/'+name,sha256:'5'.repeat(64),bytes:100})),
+    manifest:{allowBackup:false,otaEnabled:false,schemes:['tanik-qa'],legacyBackupResource:'res/Qb.xml',extractionResource:'res/Qc.xml'},checks:Object.fromEntries(CHECKS.map(k=>[k,true])),dataMode:'synthetic-only',fullIntegrityAccepted:true,deviceAccepted:false};
+  const compile={sourceSha:context.sourceSha,applicationId:PKG,label:'Tanik QA',mode:'embedded-development-synthetic-only',abi:apk.abi,variant:apk.variant,signingMode:apk.signingMode,apkName:apk.name,apkBuilt:true,fullIntegrityAccepted:false,deviceAccepted:false,versionCode:apk.versionCode,versionName:apk.versionName,certificateSha256:apk.certificateSha256,apkSha256:apk.sha256,apkBytes:apk.bytes,bundleSha256:apk.bundleSha256};
+  return {context,report,compile,measured:{sha256:apk.sha256,bytes:apk.bytes}};
+}
+
+test("artifact name binds full source SHA, run ID and attempt",function(){const {context:c}=fixture();assert.equal(artifactName(c),'Tanik-Android-QA-'+c.sourceSha+'-run-123-attempt-1');for(const change of [{sourceSha:'main'},{runId:'../123'},{attempt:'2'},{repository:'other/repo'},{orchestrationSha:c.sourceSha},{prNumber:'31\n'}])assert.throws(()=>artifactName({...c,...change}));});
+
+test("public build-info preserves validated identity and checks without copying unreviewed metadata",function(){const x=fixture();x.report.secret='do-not-copy';x.report.apk.rawLog='do-not-copy';x.report.source.token='do-not-copy';x.report.nativeLibraries[0].unreviewed='do-not-copy';const b=publicBuildInfo(x.report,x.compile,x.context,x.measured);assert.equal(b.apk.name,'Tanik-QA.apk');assert.equal(b.artifact.retentionDays,7);assert.equal(b.source.sha,x.context.sourceSha);assert.equal(b.deviceAccepted,false);assert.equal(b.fullIntegrityAccepted,true);assert.ok(!JSON.stringify(b).includes('do-not-copy'));});
+
+test("reject missing final checks, wrong run/source, backup or OTA drift",function(){for(const edit of [r=>delete r.checks.signature,r=>r.checks.zipIntegrity=false,r=>r.checks.extra=true,r=>r.fullIntegrityAccepted=false,r=>r.deviceAccepted=true,r=>r.source.sha='0'.repeat(40),r=>r.run.id='other',r=>r.manifest.allowBackup=true,r=>r.manifest.otaEnabled=true,r=>r.manifest.extractionResource=r.manifest.legacyBackupResource]){const x=fixture();edit(x.report);assert.throws(()=>publicBuildInfo(x.report,x.compile,x.context,x.measured));}});
+
+test("reject altered APK bytes, wrong cert, version, toolchain or native library evidence",function(){for(const edit of [x=>x.measured.sha256='0'.repeat(64),x=>x.measured.bytes=1,x=>x.compile.certificateSha256='0'.repeat(64),x=>x.report.apk.package='com.tanik.tio',x=>x.report.apk.versionCode=0,x=>x.report.toolchain.node='v22.0.0',x=>x.report.nativeLibraries.pop(),x=>x.report.nativeLibraries[0].name='lib/x86_64/libreactnative.so']){const x=fixture();edit(x);assert.throws(()=>publicBuildInfo(x.report,x.compile,x.context,x.measured));}});
+
+test("checksums have exact filenames and two validated lowercase digests",function(){const a='a'.repeat(64),b='b'.repeat(64);assert.equal(checksumText(a,b),a+'  Tanik-QA.apk\n'+b+'  build-info.json\n');assert.throws(()=>checksumText('invalid',b));assert.throws(()=>checksumText(a,b.toUpperCase()));});
+
+test('filesystem staging copies only three files and detects alteration or extra files',()=>{
+  const root=mkdtempSync(join(realpathSync(tmpdir()),'tanik-qa-fixture-'));
+  try{
+    const input=join(root,'fixture.apk'),stage=join(root,'stage'),bytes=Buffer.from('synthetic bytes, not a real APK');
+    mkdirSync(stage);writeFileSync(input,bytes);writeFileSync(join(root,'do-not-stage.jks'),'synthetic marker');
+    const x=fixture(),sha=createHash('sha256').update(bytes).digest('hex');
+    x.report.apk.sha256=sha;x.report.apk.bytes=bytes.length;x.compile.apkSha256=sha;x.compile.apkBytes=bytes.length;x.measured={sha256:sha,bytes:bytes.length};
+    const info=publicBuildInfo(x.report,x.compile,x.context,x.measured);
+    stageFiles(input,stage,info);
+    assert.deepEqual(readdirSync(stage).sort(),['SHA256SUMS','Tanik-QA.apk','build-info.json']);
+    assert.deepEqual(readFileSync(join(stage,'Tanik-QA.apk')),bytes);
+    checkStagedFiles(stage,info);assert.throws(()=>stageFiles(input,stage,info));
+    writeFileSync(join(stage,'unexpected.txt'),'extra');assert.throws(()=>checkStagedFiles(stage,info));
+    rmSync(join(stage,'unexpected.txt'));writeFileSync(join(stage,'Tanik-QA.apk'),'altered');assert.throws(()=>checkStagedFiles(stage,info));
+    const linked=join(root,'linked.apk'),empty=join(root,'empty');mkdirSync(empty);symlinkSync(input,linked);
+    assert.throws(()=>stageFiles(linked,empty,info));assert.deepEqual(readdirSync(empty),[]);
+  }finally{rmSync(root,{recursive:true,force:true});}
+});
+
+test('only the success-gated pinned artifact upload receives the three staged paths',()=>{
+  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8');
+  const upload=workflow.slice(workflow.indexOf('      - name: Upload verified QA artifact'));
+  assert.ok(workflow.indexOf('Verify final APK and write provenance')<workflow.indexOf('Stage verified QA artifact'));
+  assert.ok(workflow.indexOf('Stage verified QA artifact')<workflow.indexOf('Upload verified QA artifact'));
+  assert.equal((workflow.match(/actions\/upload-artifact@/g)||[]).length,1);
+  assert.match(upload,/uses: actions\/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9/);
+  assert.match(upload,/if: success\(\)/);
+  assert.match(upload,/retention-days: 7/);
+  assert.match(upload,/if-no-files-found: error/);
+  assert.match(upload,/overwrite: false/);
+  assert.match(upload,/include-hidden-files: false/);
+  assert.match(upload,/archive: true/);
+  const pathBlock=upload.split('          path: |\n')[1].split('\n').filter(l=>l.startsWith('            ')).slice(0,3);
+  assert.deepEqual(pathBlock.map(l=>l.trim().split('/').pop()),['Tanik-QA.apk','SHA256SUMS','build-info.json']);
+  assert.match(workflow,/sha256sum --check --strict SHA256SUMS/);
+  assert.doesNotMatch(workflow,/secrets\.|: write\b|assembleRelease/);
+});
