@@ -183,7 +183,7 @@ def apk_snapshot(path):
                     parent = "/".join(parts[:i])
                     require(parent not in seen or seen[parent])
             for required in ("AndroidManifest.xml", "classes.dex", "assets/index.android.bundle",
-                             "lib/arm64-v8a/libreactnative.so", "lib/arm64-v8a/libhermes.so"):
+                             "lib/arm64-v8a/libreactnative.so", "lib/arm64-v8a/libhermesvm.so"):
                 require(required in seen and not seen[required])
         require(archive_hash(stream, size) == digest)
     files.sort(key=lambda x: x["name"])

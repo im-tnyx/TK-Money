@@ -5,7 +5,7 @@ import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyCertificate, verifyBadging } from './compile-mobile-qa-apk.mjs';
 import { QA_IDENTITY } from './mobile-qa-identity.mjs';
-import { FINAL_CHECKS as CHECKS } from './verify-mobile-qa-apk.mjs';
+import { FINAL_CHECKS as CHECKS, REQUIRED_NATIVE_LIBRARIES } from './verify-mobile-qa-apk.mjs';
 
 const DIGEST=/^[a-f0-9]{64}$/,SHA=/^[a-f0-9]{40}$/,NUM=/^[1-9][0-9]*$/;
 const PKG=QA_IDENTITY.androidPackage,APK="Tanik-debug.apk",NAMES=Object.freeze([APK,"SHA256SUMS","build-info.json"]);
@@ -79,7 +79,7 @@ export function publicBuildInfo(report,compile,context,measured,role='ephemeral'
   if(['templateSha256','manifestSha256','hostSha256','appGradleSha256','signedGradleSha256'].some(k=>!isString(p?.[k],DIGEST)))throw Error('Missing prepared native provenance.');
   const libs=report.nativeLibraries;
   if(!Array.isArray(libs)||libs.length<2||libs.length>512||libs.some(l=>!isString(l?.name,/^lib\/arm64-v8a\/[A-Za-z0-9_.+-]+\.so$/)||!isString(l.sha256,DIGEST)||!Number.isSafeInteger(l.bytes)||l.bytes<64||!Number.isSafeInteger(l.loadSegments)||l.loadSegments<1||l.loadSegments>65534||!Number.isSafeInteger(l.minLoadAlignment)||l.minLoadAlignment<16384||(BigInt(l.minLoadAlignment)&(BigInt(l.minLoadAlignment)-1n))!==0n)||
-    new Set(libs.map(l=>l.name)).size!==libs.length||!libs.some(l=>l.name==='lib/arm64-v8a/libreactnative.so')||!libs.some(l=>l.name==='lib/arm64-v8a/libhermes.so'))throw Error('Missing final native library evidence.');
+    new Set(libs.map(l=>l.name)).size!==libs.length||!REQUIRED_NATIVE_LIBRARIES.every(name=>libs.some(l=>l.name===name)))throw Error('Missing final native library evidence.');
   // Reconstruct a bounded public schema. Do not copy raw logs, environment,
   // arbitrary verifier fields, input paths or signing material.
   return {schemaVersion:2,artifact:stageRole(c,role),repository:c.repository,platform:c.platform,buildMode:c.mode,

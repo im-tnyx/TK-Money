@@ -168,6 +168,19 @@ export function verifySensitiveEntries(names,{expoUpdatesVersion,readEntry}={}){
     '; filename evidence='+JSON.stringify(evidence));
 }
 
+// RN 0.88.2 (Hermes 260318099.0.5) uses libhermesvm.so.
+// Keep the exact runtime requirement shared by final verification and staging.
+export const REQUIRED_NATIVE_LIBRARIES=Object.freeze([
+  'lib/arm64-v8a/libreactnative.so',
+  'lib/arm64-v8a/libhermesvm.so'
+]);
+
+export function verifyRequiredNativeLibraries(libraries){
+  if(!Array.isArray(libraries))throw Error('Invalid native library inventory.');
+  const missing=REQUIRED_NATIVE_LIBRARIES.filter(name=>!libraries.includes(name));
+  if(missing.length)throw Error('Required native libraries missing: '+missing.join(', '));
+}
+
 export function verifyElf(header){
   if(header.length<64||[127,69,76,70,2,1,1].some((v,i)=>header[i]!==v)||header[16]!==3||header[17]!==0||header[18]!==183||header[19]!==0||header[20]!==1||header[21]!==0||header[22]!==0||header[23]!==0)throw Error('Native library is not little-endian ELF64 AArch64 shared object.');
 }
@@ -273,7 +286,8 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
   const lock=json(regular(root,'package-lock.json'));
   verifySensitiveEntries(names,{expoUpdatesVersion:lock.packages['node_modules/expo-updates']?.version,
     readEntry:name=>run(root,'unzip',['-p',apk,name],true)});
-  if(!libraries.includes('lib/arm64-v8a/libreactnative.so')||!libraries.includes('lib/arm64-v8a/libhermes.so'))throw Error('React Native or Hermes library missing.');
+  verifyRequiredNativeLibraries(libraries);
+  console.log('Required React Native and Hermes runtime libraries present.');
   const nativeLibraries=[];
   for(const name of libraries){
     if(!/^lib\/arm64-v8a\/[A-Za-z0-9_.+-]+\.so$/.test(name))throw Error('Unexpected native library entry.');

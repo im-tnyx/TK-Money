@@ -11,7 +11,7 @@ function fixture(){
   const context={repository:'im-tnyx/TK-Money',source:'pr',platform:'android',mode:'build',sourceSha:'a'.repeat(40),baseSha:'b'.repeat(40),orchestrationSha:'b'.repeat(40),prNumber:'31',runId:'123',runNumber:'9',attempt:'1',manifestDigest:'c'.repeat(64),lockDigest:'d'.repeat(64)};
   const apk={name:'app-debug.apk',package:PKG,label:'Tanik',variant:'debug',abi:'arm64-v8a',signingMode:'ephemeral-debug',versionName:'0.1.0',versionCode:1,sha256:'e'.repeat(64),bytes:1234,certificateSha256:'f'.repeat(64),bundleSha256:'1'.repeat(64),bundleBytes:200};
   const report={schemaVersion:2,repository:context.repository,platform:context.platform,buildMode:context.mode,source:{kind:context.source,prNumber:context.prNumber,sha:context.sourceSha,baseSha:context.baseSha,orchestrationSha:context.orchestrationSha,manifestSha256:context.manifestDigest,lockSha256:context.lockDigest},run:{id:context.runId,number:context.runNumber,attempt:context.attempt},toolchain:{...FIXED,java:'openjdk 17.0.17 2025-10-21'},apk,
-    prepared:{templateSha256:'2'.repeat(64),manifestSha256:'3'.repeat(64),hostSha256:'4'.repeat(64),appGradleSha256:'6'.repeat(64),signedGradleSha256:'7'.repeat(64)},nativeLibraries:['libreactnative.so','libhermes.so'].map((name,i)=>({name:'lib/arm64-v8a/'+name,sha256:'5'.repeat(64),bytes:100,loadSegments:i+2,minLoadAlignment:i===0?16384:32768})),
+    prepared:{templateSha256:'2'.repeat(64),manifestSha256:'3'.repeat(64),hostSha256:'4'.repeat(64),appGradleSha256:'6'.repeat(64),signedGradleSha256:'7'.repeat(64)},nativeLibraries:['libreactnative.so','libhermesvm.so'].map((name,i)=>({name:'lib/arm64-v8a/'+name,sha256:'5'.repeat(64),bytes:100,loadSegments:i+2,minLoadAlignment:i===0?16384:32768})),
     manifest:{allowBackup:false,otaEnabled:false,schemes:['tanik'],legacyBackupResource:'res/Qb.xml',extractionResource:'res/Qc.xml'},checks:Object.fromEntries(CHECKS.map(k=>[k,true])),dataMode:'synthetic-only',fullIntegrityAccepted:true,deviceAccepted:false};
   const compile={sourceSha:context.sourceSha,applicationId:PKG,label:'Tanik',mode:'embedded-development-synthetic-only',abi:apk.abi,variant:apk.variant,signingMode:apk.signingMode,apkName:apk.name,apkBuilt:true,fullIntegrityAccepted:false,deviceAccepted:false,versionCode:apk.versionCode,versionName:apk.versionName,certificateSha256:apk.certificateSha256,apkSha256:apk.sha256,apkBytes:apk.bytes,bundleSha256:apk.bundleSha256,signedGradleSha256:'7'.repeat(64)};
   return {context,report,compile,measured:{sha256:apk.sha256,bytes:apk.bytes}};
@@ -137,4 +137,14 @@ test('candidate artifact is separately labelled and cannot be a persistent signi
   assert.throws(()=>publicBuildInfo(x.report,x.compile,x.context,x.measured,'candidate-validation'));
   assert.throws(()=>signingInputArtifactName(c));
   assert.throws(()=>persistentTestArtifactName(c));
+});
+
+test('staging requires the same exact Hermes VM runtime as final verification',()=>{
+  const x=fixture();
+  assert.equal(publicBuildInfo(x.report,x.compile,x.context,x.measured).nativeLibraryCount,2);
+  for(const replacement of ['lib/arm64-v8a/libhermes.so','lib/arm64-v8a/libhermestooling.so','lib/x86_64/libhermesvm.so']){
+    const y=fixture();
+    y.report.nativeLibraries[1].name=replacement;
+    assert.throws(()=>publicBuildInfo(y.report,y.compile,y.context,y.measured),/Missing final native library evidence/);
+  }
 });

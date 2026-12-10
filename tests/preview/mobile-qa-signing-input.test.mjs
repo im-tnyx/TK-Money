@@ -53,7 +53,7 @@ test('handoff rejects changed digest, size, unsafe entries, duplicate names, lin
 const apkRows=()=>[
   ['AndroidManifest.xml','manifest','file'],['classes.dex','dex','file'],
   ['assets/index.android.bundle','bundle','file'],['lib/arm64-v8a/libreactnative.so','rn','file'],
-  ['lib/arm64-v8a/libhermes.so','hermes','file'],['META-INF/TANIKQA.SF','old signature','file'],
+  ['lib/arm64-v8a/libhermesvm.so','hermes','file'],['META-INF/TANIKQA.SF','old signature','file'],
   ['META-INF/NOTICE','license','file']
 ];
 test('APK payload comparison ignores only v1 signature metadata, not other content',t=>withTemp(t,root=>{
@@ -100,4 +100,16 @@ test('protected APK archive accepts only the exact reviewed Expo public CA bytes
     zip(path,[...apkRows(),...rows]);
     assert.throws(()=>snapshotApk(path));
   }
+}));
+
+test('protected archive requires the reviewed ARM64 Hermes VM runtime, not a legacy or tooling library',t=>withTemp(t,root=>{
+  const path=join(root,'hermes.apk'),vm='lib/arm64-v8a/libhermesvm.so';
+  zip(path,apkRows());
+  assert.ok(snapshotApk(path).entries.some(x=>x.name===vm));
+  for(const replacement of ['lib/arm64-v8a/libhermes.so','lib/arm64-v8a/libhermestooling.so','lib/x86_64/libhermesvm.so']){
+    const rows=apkRows();rows.find(x=>x[0]===vm)[0]=replacement;
+    zip(path,rows);assert.throws(()=>snapshotApk(path));
+  }
+  zip(path,apkRows().filter(x=>x[0]!==vm));
+  assert.throws(()=>snapshotApk(path));
 }));

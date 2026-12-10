@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { decodeApkXml, verifyManifest, verifyBackupRules, resourcePath, verifyElf, verifyElfLoadAlignment, verifyRun, verifyCompileEvidence, verifySensitiveEntries, verifyExpoRootCertificate, EXPO_ROOT_CERTIFICATE } from '../../scripts/native/verify-mobile-qa-apk.mjs';
+import { decodeApkXml, verifyManifest, verifyBackupRules, resourcePath, verifyElf, verifyElfLoadAlignment, verifyRun, verifyCompileEvidence, verifySensitiveEntries, verifyExpoRootCertificate, EXPO_ROOT_CERTIFICATE, verifyRequiredNativeLibraries, REQUIRED_NATIVE_LIBRARIES } from '../../scripts/native/verify-mobile-qa-apk.mjs';
 
 const PKG="com.tanik",SCHEME="tanik",DOMAINS=["root","file","database","sharedpref","external","device_root","device_file","device_database","device_sharedpref"];
 function node(tag,attrs={},children=[]){return {tag,attrs,children};}
@@ -115,7 +115,7 @@ test('candidate verifier binds candidate orchestration and never mislabels it as
 });
 
 test('sensitive APK entries remain blocked and report bounded filename evidence only',()=>{
-  assert.doesNotThrow(()=>verifySensitiveEntries(['AndroidManifest.xml','classes.dex','assets/index.android.bundle','META-INF/LICENSE','lib/arm64-v8a/libhermes.so']));
+  assert.doesNotThrow(()=>verifySensitiveEntries(['AndroidManifest.xml','classes.dex','assets/index.android.bundle','META-INF/LICENSE','lib/arm64-v8a/libhermesvm.so']));
   const blocked=['assets/.env','assets/.env.production','google-services.json','assets/local.db','assets/data.sqlite3',
     'res/raw/client.pem','assets/cert.key','assets/sign.jks','private.p12','private.pfx','private.keystore',
     'assets/LOCAL.DB','assets/data.db/file'];
@@ -173,4 +173,36 @@ test('actual locked Expo public CA is the only byte-pinned sensitive entry excep
     ['other/expo-root.pem'],[policy.path+'/'],['assets/other.pem']]){
     assert.throws(()=>verifySensitiveEntries(names,{...options,readEntry:()=>assert.fail('unreviewed entry must not be read')}));
   }
+});
+
+test('required native libraries match the locked React Native and Hermes runtime',()=>{
+  const root=new URL('../../',import.meta.url);
+  const lock=JSON.parse(readFileSync(new URL('package-lock.json',root),'utf8'));
+  const rn=JSON.parse(readFileSync(new URL('node_modules/react-native/package.json',root),'utf8'));
+  assert.equal(rn.version,'0.88.2');
+  assert.equal(rn.version,lock.packages['node_modules/react-native'].version);
+  assert.equal(rn.dependencies['hermes-compiler'],'260318099.0.5');
+  assert.equal(lock.packages['node_modules/hermes-compiler'].version,'260318099.0.5');
+  const cmake=readFileSync(new URL('node_modules/react-native/ReactAndroid/src/main/jni/first-party/hermes/CMakeLists.txt',root),'utf8');
+  const versions=readFileSync(new URL('node_modules/react-native/sdks/hermes-engine/version.properties',root),'utf8');
+  assert.match(cmake,/\/libhermesvm\.so\)/);
+  assert.match(versions,/^HERMES_VERSION_NAME=260318099\.0\.5\s*$/m);
+  const rnPath='lib/arm64-v8a/libreactnative.so',vmPath='lib/arm64-v8a/libhermesvm.so';
+  assert.deepEqual(REQUIRED_NATIVE_LIBRARIES,[rnPath,vmPath]);
+  assert.doesNotThrow(()=>verifyRequiredNativeLibraries([rnPath,vmPath,'lib/arm64-v8a/libhermestooling.so']));
+  for(const [names,missing] of [
+    [[rnPath],vmPath],[[vmPath],rnPath],
+    [[rnPath,'lib/arm64-v8a/libhermes.so'],vmPath],
+    [[rnPath,'lib/arm64-v8a/libhermestooling.so'],vmPath],
+    [[rnPath,'lib/x86_64/libhermesvm.so'],vmPath]
+  ])assert.throws(()=>verifyRequiredNativeLibraries(names),error=>error.message==='Required native libraries missing: '+missing);
+  assert.throws(()=>verifyRequiredNativeLibraries(null),/Invalid native library inventory/);
+});
+
+test('native library presence does not substitute for ELF and alignment checks',()=>{
+  const source=readFileSync(new URL('../../scripts/native/verify-mobile-qa-apk.mjs',import.meta.url),'utf8');
+  const run=source.slice(source.indexOf('export function verifyMobileQa('));
+  assert.ok(run.indexOf('verifyRequiredNativeLibraries(libraries);')>=0);
+  assert.ok(run.indexOf('verifyRequiredNativeLibraries(libraries);')<run.indexOf('verifyElfLoadAlignment(bytes)'));
+  assert.ok(run.indexOf('verifyElfLoadAlignment(bytes)')<run.indexOf('fullIntegrityAccepted:true'));
 });
