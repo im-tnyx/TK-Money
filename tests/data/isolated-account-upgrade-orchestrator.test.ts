@@ -1,0 +1,507 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { createSqliteDatabase, type SqliteDriver, type SqliteValue } from '../../src/data/sqlite/database';
+import { CASH_JOURNAL_MIGRATIONS } from '../../src/data/sqlite/cash-journal-migrations';
+import { INITIAL_MIGRATIONS } from '../../src/data/sqlite/schema';
+import { createGuardedSharedAccountDatabase, createGuardedSharedV4AccountDatabase, createGuardedSharedV5AccountDatabase,
+  createGuardedCreditCardFixtureDatabase, createGuardedOutstandingCardFixtureDatabase, createGuardedWalletFixtureDatabase,
+  createGuardedLoanFixtureDatabase, createGuardedInvestmentFixtureDatabase } from '../../src/data/sqlite/account-upgrade';
+import { createCashJournal } from '../../src/data/accounts/cash-journal';
+import { createCashRepository } from '../../src/data/accounts/cash-repository';
+import { captureBasicSharedCreateSnapshot } from '../../src/data/accounts/shared-account-journal';
+import { createSharedAccountJournal, createSharedV4AccountJournal, createSharedV5AccountJournal } from '../../src/data/accounts/shared-account-journal';
+import { createBankLifecycleJournal } from '../../src/data/accounts/bank-lifecycle-journal';
+import { createIsolatedSharedV6AccountOwner, createIsolatedSharedV7AccountOwner, createIsolatedSharedV8AccountOwner,
+  createIsolatedSharedV9AccountOwner, createIsolatedSharedV10AccountOwner } from '../../src/data/accounts/shared-v6-account-journal';
+import { createIsolatedAccountUpgradeOrchestrator } from '../../src/platform/accounts/isolated-account-upgrade-orchestrator';
+import type { SharedV10CreateCommand, CreateJournalState, CreateStageResult } from '../../src/features/accounts/application/shared-v6-account-repository';
+import type { BankLifecycleJournal } from '../../src/features/accounts/application/bank-lifecycle-journal';
+import type { CashCreateCommand } from '../../src/domain/accounts/cash/create-command';
+import type { BankCreateCommand } from '../../src/domain/accounts/bank/create-command';
+import type { BankLifecycleCommand } from '../../src/domain/accounts/bank/lifecycle-command';
+import type { CreditCardCreateCommand } from '../../src/domain/accounts/credit-card/create-command';
+import type { CreditCardOutstandingCreateCommand } from '../../src/domain/accounts/credit-card/outstanding-create-codec';
+import type { WalletCreateCommand } from '../../src/domain/accounts/wallet/create-codec';
+import { BASIC_LOAN_CALCULATION_MODEL } from '../../src/domain/accounts/loan/basic-amortization';
+import { BASIC_LOAN_OPENING_ATTESTATION, prepareBasicLoanOpening } from '../../src/domain/accounts/loan/basic-opening';
+import { captureNewBasicLoanCreate, type BasicLoanCreateCommand } from '../../src/domain/accounts/loan/create-codec';
+import { BASIC_INVESTMENT_OPENING_MODEL, BASIC_INVESTMENT_OPENING_ATTESTATION, prepareBasicInvestmentOpening } from '../../src/domain/accounts/investment/basic-opening';
+import { captureNewBasicInvestmentCreate, type BasicInvestmentCreateCommand } from '../../src/domain/accounts/investment/create-codec';
+
+const date = '2026-12-09', at = '2026-12-09T00:00:00.000Z';
+const common = (id: string, amount: string) => ({ accountId: id, name: id, currency: 'INR' as const,
+  effectiveDate: date, operationKey: 'create:' + id, opening: amount === '0' ? null :
+    { eventId: 'event:' + id, entryId: 'entry:' + id, operationKey: 'opening:' + id, recordedAt: at } });
+const cash = (): CashCreateCommand => ({ ...common('cash', '100'), kind: 'cash', openingAmount: '100' });
+const bank = (): BankCreateCommand => ({ ...common('bank', '-12.34'), kind: 'bank', openingAmount: '-12.34',
+  paymentModes: [{ id: 'bank:upi', kind: 'upi', name: 'Daily' }] });
+const card = (): CreditCardOutstandingCreateCommand => ({ ...common('card', '7500'), kind: 'credit-card',
+  payloadVersion: 4, creditLimit: '50000', outstandingAmount: '7500', billingDay: 1, dueDay: 15 });
+const legacy = (): CreditCardCreateCommand => ({ ...common('legacy', '25.67'), kind: 'credit-card', creditLimit: '1000',
+  availableLimit: { amount: '900', observedAt: at, source: 'manual-confirmed' },
+  confirmedOpeningDebt: '25.67', billingDay: 31, dueDay: 15 });
+const wallet = (id = 'wallet', amount = '25.67'): WalletCreateCommand => ({ ...common(id, amount), kind: 'wallet',
+  payloadVersion: 5, openingAmount: amount });
+const rename: BankLifecycleCommand = { kind: 'bank.rename', accountId: 'bank', expectedRevision: 0,
+  operationKey: 'rename:bank', name: 'Renamed' };
+function loan(id = 'loan', currency = 'INR', zero = false): BasicLoanCreateCommand {
+  const terms = { name: id, currency, principal: '100000', emiAmount: '5000',
+    fees: '1000', otherCharges: '500', interestRate: '12', startDate: '2025-12-09', firstEmiDate: '2026-01-09' };
+  const model = BASIC_LOAN_CALCULATION_MODEL;
+  const effectiveDate = zero ? '2027-11-09' : date;
+  const preview = prepareBasicLoanOpening({ model, terms, asOf: effectiveDate });
+  assert.equal(preview.status, 'confirmation-required');
+  return captureNewBasicLoanCreate({ ...terms, kind: 'loan', payloadVersion: 6, accountId: id, model,
+    effectiveDate, confirmation: { attestation: BASIC_LOAN_OPENING_ATTESTATION, confirmationKey: preview.confirmationKey },
+    operationKey: 'create:' + id, opening: zero ? null : { eventId: 'event:' + id, entryId: 'entry:' + id, operationKey: 'opening:' + id, recordedAt: at } }).command;
+}
+
+function investment(id = 'investment', currency = 'INR', zero = false): BasicInvestmentCreateCommand {
+  const terms = { name: id, currency, amount: zero ? '0' : '100000.25',
+    startDate: '2025-12-09', tenure: zero ? '' : '36' };
+  const model = BASIC_INVESTMENT_OPENING_MODEL;
+  const preview = prepareBasicInvestmentOpening({ model, terms, asOf: date });
+  assert.equal(preview.status, 'confirmation-required');
+  return captureNewBasicInvestmentCreate({ ...terms, kind: 'investment', payloadVersion: 7, accountId: id, model,
+    effectiveDate: date, confirmation: { attestation: BASIC_INVESTMENT_OPENING_ATTESTATION, confirmationKey: preview.confirmationKey },
+    operationKey: 'create:' + id, opening: zero ? null : { eventId: 'event:' + id, entryId: 'entry:' + id, operationKey: 'opening:' + id, recordedAt: at } }).command;
+}
+
+
+type Version = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+type Phase = 'prepared' | 'committed' | 'acknowledged';
+type Open = () => Promise<SqliteDriver>;
+type Owner = ReturnType<typeof createIsolatedAccountUpgradeOrchestrator>;
+type Faults = { open?: (db: DatabaseSync, ordinal: number) => void; beforeExec?: (sql: string) => void;
+  afterExec?: (sql: string) => void; beforeClose?: () => void; afterRun?: (sql: string) => void };
+async function fixture(work: (path: string, open: Open, stats: { opens: number; active: number; peak: number }, faults: Faults) => Promise<void>) {
+  const dir = mkdtempSync(join(tmpdir(), 'tk-exclusive-upgrade-'));
+  const path = join(dir, 'synthetic.db'), stats = { opens: 0, active: 0, peak: 0 }, faults: Faults = {};
+  const handles = new Set<DatabaseSync>();
+  async function open(): Promise<SqliteDriver> {
+    assert.equal(stats.active, 0, 'no simultaneous owner connections');
+    const db = new DatabaseSync(path);
+    handles.add(db); stats.opens++; stats.active++; stats.peak = Math.max(stats.active, stats.peak);
+    faults.open?.(db, stats.opens);
+    return {
+      exec: async sql => { faults.beforeExec?.(sql); db.exec(sql); faults.afterExec?.(sql); },
+      first: async <T>(sql: string, params: readonly SqliteValue[]) => (db.prepare(sql).get(...params) ?? null) as T | null,
+      all: async <T>(sql: string, params: readonly SqliteValue[]) => db.prepare(sql).all(...params) as T[],
+      run: async (sql, params) => { const changes = Number(db.prepare(sql).run(...params).changes); faults.afterRun?.(sql); return { changes }; },
+      close: async () => { faults.beforeClose?.(); db.close(); handles.delete(db); stats.active--; },
+    };
+  }
+  try { await work(path, open, stats, faults); }
+  finally { for (const db of handles) db.close(); rmSync(dir, { recursive: true, force: true }); }
+}
+function raw(path: string, work: (db: DatabaseSync) => void) {
+  const db = new DatabaseSync(path);
+  try { work(db); } finally { db.close(); }
+}
+function physical(path: string) {
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    const version = db.prepare('PRAGMA user_version').get()?.user_version;
+    const objects = db.prepare("SELECT name,type,sql FROM sqlite_schema WHERE substr(name,1,7)<>'sqlite_' ORDER BY name").all();
+    const records = Object.fromEntries(objects.filter(row => row.type === 'table').map(row => {
+      const name = String(row.name); assert.match(name, /^[a-z_]+$/);
+      return [name, db.prepare('SELECT * FROM ' + name + ' ORDER BY 1').all()];
+    }));
+    return { version, objects, records };
+  } finally { db.close(); }
+}
+function ready(owner: Owner) {
+  const state = owner.getSnapshot(); assert.equal(state.status, 'ready'); return state;
+}
+function pending(owner: Owner, version: Version, lane: 'create' | 'bank-lifecycle', phase: 'prepared' | 'committed') {
+  const state = owner.getSnapshot(); assert.equal(state.status, 'recovery');
+  assert.equal(state.version, version); assert.equal(state.pending.lane, lane);
+  assert.equal(state.pending.state.status, phase); assert.equal(state.busy, false); return state;
+}
+async function seed<C extends SharedV10CreateCommand>(journal: {
+  stage(command: C): Promise<CreateStageResult<C>>; commit(command: C): Promise<CreateJournalState<C>>;
+  acknowledge(command: C): Promise<void>; list(): Promise<readonly unknown[]>;
+}, command: C, phase: Phase) {
+  const staged = await journal.stage(command); assert.equal(staged.status, 'prepared');
+  if (phase === 'prepared') return;
+  const committed = await journal.commit(staged.command); assert.equal(committed.status, 'committed');
+  if (phase === 'acknowledged') { await journal.list(); await journal.acknowledge(committed.command); }
+}
+async function seedBank(journal: BankLifecycleJournal, phase: Phase) {
+  const staged = await journal.stage(rename); assert.equal(staged.status, 'prepared');
+  if (phase === 'prepared') return;
+  const committed = await journal.commit(staged.command); assert.equal(committed.status, 'committed');
+  if (phase === 'acknowledged') await journal.acknowledge(committed.command);
+}
+const retainedCash: CashCreateCommand = { ...common('preserved', '10.25'), kind: 'cash', openingAmount: '10.25' };
+async function prepare(open: Open, version: Version, phase: Phase, lane: 'create' | 'bank-lifecycle' = 'create') {
+  if (version === 2) {
+    const db = createSqliteDatabase(open, CASH_JOURNAL_MIGRATIONS);
+    try { await db.initialize(); const journal = { ...createCashJournal(db), list: createCashRepository(db).list };
+      await seed(journal, retainedCash, 'acknowledged'); await seed(journal, cash(), phase);
+    } finally { await db.close(); }
+    return;
+  }
+  if (version === 3 || version === 4 || version === 5) {
+    const db = version === 3 ? createGuardedSharedAccountDatabase(open) : version === 4 ?
+      createGuardedSharedV4AccountDatabase(open) : createGuardedSharedV5AccountDatabase(open);
+    try {
+      await db.initialize();
+      const journal = version === 3 ? createSharedAccountJournal(db) : version === 4 ?
+        createSharedV4AccountJournal(db) : createSharedV5AccountJournal(db);
+      await seed(journal, retainedCash, 'acknowledged'); await seed(journal, bank(), 'acknowledged');
+      if (lane === 'bank-lifecycle') { assert.equal(version, 5); await seedBank(createBankLifecycleJournal(db), phase); }
+      else await seed(journal, cash(), phase);
+    } finally { await db.close(); }
+    return;
+  }
+  const migration = version === 6 ? createGuardedCreditCardFixtureDatabase(open) :
+    version === 7 ? createGuardedOutstandingCardFixtureDatabase(open) : version === 8 ? createGuardedWalletFixtureDatabase(open) :
+    version === 9 ? createGuardedLoanFixtureDatabase(open) : createGuardedInvestmentFixtureDatabase(open);
+  try { await migration.initialize(); } finally { await migration.close(); }
+  async function populate<C extends SharedV10CreateCommand>(j: {
+    initialize(): Promise<void>; close(): Promise<void>; stage(command: C): Promise<CreateStageResult<C>>;
+    commit(command: C): Promise<CreateJournalState<C>>; acknowledge(command: C): Promise<void>; list(): Promise<readonly unknown[]>;
+    bankLifecycle: BankLifecycleJournal;
+  }, special: C, baseCash: C, baseBank: C) {
+    try {
+      await j.initialize(); await seed(j, baseCash, 'acknowledged'); await seed(j, baseBank, 'acknowledged');
+      if (lane === 'bank-lifecycle') { await seed(j, special, 'acknowledged'); await seedBank(j.bankLifecycle, phase); }
+      else await seed(j, special, phase);
+    } finally { await j.close(); }
+  }
+  switch (version) {
+    case 6: await populate(createIsolatedSharedV6AccountOwner(open), legacy(), retainedCash, bank()); break;
+    case 7: await populate(createIsolatedSharedV7AccountOwner(open), card(), retainedCash, bank()); break;
+    case 8: await populate(createIsolatedSharedV8AccountOwner(open), wallet(), retainedCash, bank()); break;
+    case 9: await populate(createIsolatedSharedV9AccountOwner(open), loan(), retainedCash, bank()); break;
+    case 10: await populate(createIsolatedSharedV10AccountOwner(open), investment(), retainedCash, bank()); break;
+  }
+}
+function preserved(before: ReturnType<typeof physical>, after: ReturnType<typeof physical>) {
+  for (const [table, records] of Object.entries(before.records)) {
+    if (table.startsWith('pending_')) continue; // idle singleton shape intentionally evolves
+    assert.deepEqual(after.records[table], records, table);
+  }
+}
+function checkpoints(owner: Owner) {
+  const steps: string[] = [];
+  const stop = owner.subscribe(() => {
+    const state = owner.getSnapshot(); if (state.status === 'migrating') steps.push(state.version + '->' + state.target);
+  });
+  return { steps, stop };
+}
+
+test('M01 empty V0 traverses each checkpoint with one connection, no rows and no new-write port', async () => fixture(async (path, open, stats) => {
+  const owner = createIsolatedAccountUpgradeOrchestrator(open), other = createIsolatedAccountUpgradeOrchestrator(open);
+  const observed = checkpoints(owner);
+  assert.equal(stats.opens, 0);
+  const initialization = owner.initialize();
+  assert.equal(await owner.initialize(), false);
+  assert.equal(await other.initialize(), false);
+  assert.equal(await owner.close(), false);
+  assert.equal(await initialization, true);
+  assert.deepEqual(observed.steps, ['0->3','3->4','4->5','5->6','6->7','7->8','8->9','9->10']);
+  observed.stop();
+  assert.deepEqual(ready(owner).rows, []);
+  assert.equal(Object.hasOwn(owner, 'stage'), false);
+  assert.equal(Object.hasOwn(owner, 'runtime'), false);
+  assert.equal(stats.active, 1); assert.equal(stats.peak, 1);
+  assert.equal(await owner.close(), true);
+  assert.equal(stats.active, 0);
+  assert.equal(await owner.initialize(), false);
+  const retained = physical(path); assert.equal(retained.version, 10);
+  assert.equal(await other.initialize(), true);
+  assert.deepEqual(ready(other).rows, []);
+  assert.equal(await other.close(), true);
+  assert.deepEqual(physical(path), retained);
+}));
+
+for (const version of [2,3,4,5,6,7,8,9] as const) {
+  test('M02 populated V' + version + ' advances from exact observed version and preserves every old financial row', async () => fixture(async (path, open, stats) => {
+    await prepare(open, version, 'acknowledged');
+    const before = physical(path), owner = createIsolatedAccountUpgradeOrchestrator(open), observed = checkpoints(owner);
+    assert.equal(before.version, version);
+    try {
+      assert.equal(await owner.initialize(), true);
+      const result = ready(owner);
+      assert.equal(result.rows.length, version === 2 ? 2 : 3);
+      assert.equal(result.rows.find(row => row.account.id === 'preserved')?.balance.minorUnits, 1025);
+      assert.equal(observed.steps[0], version === 2 ? '2->3' : version + '->' + (version + 1));
+      assert.equal(observed.steps.at(-1), '9->10');
+      assert.equal(stats.peak, 1);
+    } finally { observed.stop(); assert.equal(await owner.close(), true); }
+    const after = physical(path); assert.equal(after.version, 10); preserved(before, after);
+    assert.deepEqual(after.records.pending_account_create, []); assert.deepEqual(after.records.pending_bank_lifecycle, []);
+    assert.equal(stats.active, 0);
+  }));
+
+  for (const phase of ['prepared','committed'] as const) {
+    test('M03 V' + version + ' ' + phase + ' exact create recovery blocks migration until explicit continuation', async () => fixture(async (path, open, stats) => {
+      await prepare(open, version, phase);
+      const before = physical(path), first = createIsolatedAccountUpgradeOrchestrator(open), observed = checkpoints(first);
+      assert.equal(await first.initialize(), true);
+      const original = pending(first, version, 'create', phase);
+      assert.deepEqual(observed.steps, []); observed.stop();
+      assert.equal(await first.recover(phase === 'prepared' ? 'acknowledge' : 'cancel', original), false);
+      assert.equal(await first.continueUpgrade(original), false);
+      assert.equal(await first.recover('inspect', original), true);
+      assert.equal(await first.recover('resume', original), false); // stale snapshot
+      assert.equal(await first.close(), true);
+      assert.deepEqual(physical(path), before); // restart inspection did not post
+      const owner = createIsolatedAccountUpgradeOrchestrator(open);
+      try {
+        assert.equal(await owner.initialize(), true);
+        let state = pending(owner, version, 'create', phase);
+        assert.deepEqual(state.pending, original.pending);
+        if (phase === 'prepared') {
+          const call = owner.recover('resume', state);
+          assert.equal(await owner.recover('resume', state), false);
+          assert.equal(await call, true);
+          state = pending(owner, version, 'create', 'committed');
+        }
+        assert.equal(await owner.recover('acknowledge', state), true);
+        const continuation = owner.getSnapshot(); assert.equal(continuation.status, 'continue-required');
+        assert.equal(continuation.version, version); assert.equal(stats.active, 0);
+        assert.equal(physical(path).version, version);
+        assert.equal(await owner.continueUpgrade(continuation), true);
+        assert.equal(ready(owner).rows.length, version === 2 ? 2 : 3);
+        assert.equal(await owner.continueUpgrade(continuation), false);
+      } finally { assert.equal(await owner.close(), true); }
+      assert.equal(physical(path).version, 10); assert.equal(stats.peak, 1);
+    }));
+  }
+}
+
+for (const version of [5,6,7,8,9] as const) {
+  for (const phase of ['prepared','committed'] as const) {
+    test('M04 V' + version + ' ' + phase + ' Bank lifecycle resumes or acknowledges before adjacent upgrade', async () => fixture(async (path, open) => {
+      await prepare(open, version, phase, 'bank-lifecycle');
+      const owner = createIsolatedAccountUpgradeOrchestrator(open);
+      try {
+        assert.equal(await owner.initialize(), true);
+        let state = pending(owner, version, 'bank-lifecycle', phase);
+        if (phase === 'prepared') {
+          assert.equal(await owner.recover('resume', state), true);
+          state = pending(owner, version, 'bank-lifecycle', 'committed');
+        }
+        assert.equal(await owner.recover('acknowledge', state), true);
+        const continuation = owner.getSnapshot(); assert.equal(continuation.status, 'continue-required');
+        assert.equal(physical(path).version, version);
+        assert.equal(await owner.continueUpgrade(continuation), true);
+        const row = ready(owner).rows.find(row => row.account.id === 'bank'); assert.ok(row);
+        assert.equal(row.account.name, 'Renamed'); assert.equal(row.bankRevision, 1);
+        assert.deepEqual(row.paymentModes, bank().paymentModes);
+      } finally { assert.equal(await owner.close(), true); }
+      assert.equal(physical(path).records.bank_lifecycle_operations.length, 1);
+    }));
+  }
+}
+
+test('M03 prepared create and Bank lifecycle cancel clear only the verified intent, never advance automatically', async () => fixture(async (path, open) => {
+  await prepare(open, 5, 'prepared', 'bank-lifecycle');
+  const first = createIsolatedAccountUpgradeOrchestrator(open);
+  assert.equal(await first.initialize(), true);
+  assert.equal(await first.recover('cancel', pending(first, 5, 'bank-lifecycle', 'prepared')), true);
+  assert.equal(first.getSnapshot().status, 'continue-required');
+  assert.equal(await first.close(), true);
+  const db = createGuardedSharedV5AccountDatabase(open);
+  try { await db.initialize(); await seed(createSharedV5AccountJournal(db), cash(), 'prepared'); } finally { await db.close(); }
+  const before = physical(path), second = createIsolatedAccountUpgradeOrchestrator(open);
+  try {
+    assert.equal(await second.initialize(), true);
+    assert.equal(await second.recover('cancel', pending(second, 5, 'create', 'prepared')), true);
+    const after = physical(path); preserved(before, after); assert.equal(after.version, 5);
+    assert.deepEqual(after.records.pending_account_create, []);
+    assert.equal(await second.continueUpgrade(second.getSnapshot()), true);
+    assert.equal(ready(second).rows.length, 2);
+  } finally { assert.equal(await second.close(), true); }
+}));
+
+for (const invalid of ['v1','nonempty-v0','newer','negative','schema-drift'] as const) {
+  test('M05 rejects ' + invalid + ' without changing its schema or records', async () => fixture(async (path, open, stats) => {
+    if (invalid === 'v1') {
+      const db = createSqliteDatabase(open, INITIAL_MIGRATIONS);
+      try { await db.initialize(); } finally { await db.close(); }
+    } else if (invalid === 'schema-drift') {
+      await prepare(open, 3, 'acknowledged');
+      raw(path, db => db.exec('CREATE TABLE unexpected (id TEXT)'));
+    } else raw(path, db => db.exec(invalid === 'nonempty-v0' ? 'CREATE TABLE unexpected (id TEXT)' :
+      invalid === 'newer' ? 'PRAGMA user_version=11' : 'PRAGMA user_version=-1'));
+    const before = physical(path), owner = createIsolatedAccountUpgradeOrchestrator(open);
+    assert.equal(await owner.initialize(), false); assert.equal(owner.getSnapshot().status, 'blocked');
+    assert.equal(stats.active, 0); assert.deepEqual(physical(path), before);
+    assert.equal(await owner.close(), true);
+  }));
+}
+test('M05 exact migration source is checked again after discovery, not accepted as another version', async () => fixture(async (path, open, stats, faults) => {
+  await prepare(open, 3, 'acknowledged');
+  const before = physical(path), triggerOpen = stats.opens + 3; // probe, exact V3, then checkpoint
+  faults.open = (db, ordinal) => { if (ordinal === triggerOpen) db.exec('PRAGMA user_version=4'); };
+  const owner = createIsolatedAccountUpgradeOrchestrator(open);
+  assert.equal(await owner.initialize(), false); assert.equal(owner.getSnapshot().status, 'blocked');
+  assert.equal(stats.active, 0);
+  const after = physical(path); assert.equal(after.version, 4); assert.deepEqual(after.objects, before.objects);
+  assert.deepEqual(after.records, before.records);
+  assert.equal(await owner.close(), true);
+}));
+for (const cut of ['before-ddl','after-ddl','version'] as const) {
+  test('M06 V6->V7 ' + cut + ' rollback leaves V6 intact and explicit inspect/Continue retries', async () => fixture(async (path, open, stats, faults) => {
+    await prepare(open, 6, 'acknowledged');
+    const before = physical(path);
+    const fail = (sql: string) => {
+      if (cut === 'version' ? sql === 'PRAGMA user_version = 7' : sql.includes('CREATE TABLE credit_card_outstanding_metadata')) throw new Error('synthetic fault');
+    };
+    if (cut === 'before-ddl') faults.beforeExec = fail; else faults.afterExec = fail;
+    const owner = createIsolatedAccountUpgradeOrchestrator(open);
+    try {
+      assert.equal(await owner.initialize(), false);
+      const failed = owner.getSnapshot(); assert.equal(failed.status, 'inspection-required');
+      assert.equal(stats.active, 0); assert.deepEqual(physical(path), before);
+      faults.beforeExec = undefined; faults.afterExec = undefined;
+      assert.equal(await owner.inspect(failed), true);
+      const continuation = owner.getSnapshot(); assert.equal(continuation.status, 'continue-required');
+      assert.deepEqual(physical(path), before);
+      assert.equal(await owner.continueUpgrade(continuation), true);
+      assert.equal(ready(owner).rows.length, 3);
+    } finally { assert.equal(await owner.close(), true); }
+    preserved(before, physical(path));
+  }));
+}
+
+test('M06 a later checkpoint fault preserves the previously committed adjacent checkpoint', async () => fixture(async (path, open, stats, faults) => {
+  await prepare(open, 3, 'acknowledged'); const before = physical(path);
+  faults.afterExec = sql => { if (sql === 'PRAGMA user_version = 5') throw new Error('fault'); };
+  const owner = createIsolatedAccountUpgradeOrchestrator(open);
+  assert.equal(await owner.initialize(), false); assert.equal(owner.getSnapshot().status, 'inspection-required');
+  assert.equal(stats.active, 0);
+  const after = physical(path); assert.equal(after.version, 4); preserved(before, after);
+  assert.equal(await owner.close(), true);
+  faults.afterExec = undefined;
+  const next = createIsolatedAccountUpgradeOrchestrator(open);
+  assert.equal(await next.initialize(), true); assert.equal(ready(next).rows.length, 3);
+  assert.equal(await next.close(), true); preserved(before, physical(path));
+}));
+for (const failure of ['open','close','rollback','lost-commit-response'] as const) {
+  test('M06/M07 ' + failure + ' uncertainty terminal-blocks the owner and its same capability', async () => fixture(async (path, open, stats, faults) => {
+    await prepare(open, 3, 'acknowledged');
+    let migrating = false;
+    const owner = createIsolatedAccountUpgradeOrchestrator(open);
+    const stop = owner.subscribe(() => { if (owner.getSnapshot().status === 'migrating') migrating = true; });
+    if (failure === 'open') faults.open = () => { throw new Error('ambiguous open'); };
+    else if (failure === 'close') faults.beforeClose = () => { throw new Error('ambiguous close'); };
+    else if (failure === 'rollback') {
+      faults.beforeExec = sql => { if (migrating && (sql === 'ROLLBACK' || sql === 'PRAGMA user_version = 4')) throw new Error('rollback fault'); };
+    } else faults.afterExec = sql => { if (migrating && sql === 'COMMIT') throw new Error('lost commit response'); };
+    assert.equal(await owner.initialize(), false); stop();
+    const terminal = owner.getSnapshot(); assert.equal(terminal.status, 'terminal');
+    const opens = stats.opens;
+    assert.equal(await owner.initialize(), false); assert.equal(await owner.inspect(terminal), false);
+    assert.equal(await owner.continueUpgrade(terminal), false); assert.equal(await owner.close(), false);
+    assert.equal(await createIsolatedAccountUpgradeOrchestrator(open).initialize(), false);
+    assert.equal(stats.opens, opens); assert.equal(stats.peak, 1);
+    if (failure === 'lost-commit-response') { assert.equal(stats.active, 0); assert.equal(physical(path).version, 4); }
+  }));
+}
+
+for (const phase of ['prepared','committed','acknowledged'] as const) {
+  test('M08 existing populated V10 ' + phase + ' opens exact owner and never a migration-only fixture', async () => fixture(async (path, open, stats) => {
+    await prepare(open, 10, phase);
+    const before = physical(path), owner = createIsolatedAccountUpgradeOrchestrator(open), observed = checkpoints(owner);
+    try {
+      assert.equal(await owner.initialize(), true);
+      if (phase !== 'acknowledged') {
+        let state = pending(owner, 10, 'create', phase);
+        if (phase === 'prepared') {
+          assert.equal(await owner.recover('resume', state), true);
+          state = pending(owner, 10, 'create', 'committed');
+        }
+        assert.equal(await owner.recover('acknowledge', state), true);
+      }
+      const row = ready(owner).rows.find(row => row.account.type === 'investment'); assert.ok(row?.investmentTerms);
+      assert.equal(row.balance.minorUnits, 10000025); assert.equal(row.investmentTerms.terms.tenureMonths, 36);
+      assert.deepEqual(observed.steps, []); assert.equal(stats.peak, 1);
+    } finally { observed.stop(); assert.equal(await owner.close(), true); }
+    const after = physical(path); assert.equal(after.version, 10);
+    if (phase === 'acknowledged') assert.deepEqual(after, before);
+  }));
+}
+
+for (const invalid of ['ledger-amount','both-lanes','slot-evidence'] as const) {
+  test('M05 exact schema with ' + invalid + ' corruption never grants recovery or migration', async () => fixture(async (path, open, stats) => {
+    await prepare(open, 5, 'prepared', invalid === 'both-lanes' ? 'bank-lifecycle' : 'create');
+    const prior = physical(path);
+    raw(path, db => {
+      if (invalid === 'ledger-amount') db.exec("UPDATE ledger_entries SET minor_units=1 WHERE account_id='preserved'");
+      else if (invalid === 'slot-evidence') db.exec("UPDATE pending_account_create SET canonical_payload='{}'");
+      else {
+        const guard = 'pending_create_v5_insert_guard';
+        const ddl = db.prepare("SELECT sql FROM sqlite_schema WHERE name=?").get(guard)?.sql;
+        assert.equal(typeof ddl, 'string');
+        const snapshot = captureBasicSharedCreateSnapshot(cash());
+        db.exec('DROP TRIGGER ' + guard);
+        db.prepare("INSERT INTO pending_account_create VALUES (1,2,'cash',?,?,1,?,'prepared',NULL)")
+          .run(snapshot.command.operationKey, snapshot.json, snapshot.canonicalPayload);
+        db.exec(String(ddl));
+      }
+    });
+    const before = physical(path); assert.deepEqual(before.objects, prior.objects);
+    const owner = createIsolatedAccountUpgradeOrchestrator(open);
+    assert.equal(await owner.initialize(), false);
+    const observed = owner.getSnapshot();
+    assert.ok(observed.status === 'inspection-required' || observed.status === 'blocked');
+    assert.equal(await owner.recover('resume', observed), false);
+    assert.equal(await owner.continueUpgrade(observed), false);
+    assert.equal(stats.active, 0); assert.deepEqual(physical(path), before);
+    assert.equal(await owner.close(), true);
+  }));
+}
+
+test('M08 populated V10 preserves all six groups, both Card formats and currency separation on exact reopen', async () => fixture(async (path, open, stats) => {
+  await prepare(open, 6, 'acknowledged'); // retained v3 Card receipt
+  const upgrading = createIsolatedAccountUpgradeOrchestrator(open);
+  assert.equal(await upgrading.initialize(), true);
+  assert.equal(await upgrading.close(), true);
+  const journal = createIsolatedSharedV10AccountOwner(open);
+  try {
+    await journal.initialize();
+    for (const command of [card(), wallet(), loan(), investment(), investment('usd', 'USD'), investment('zero', 'INR', true)]) {
+      await seed(journal, command, 'acknowledged');
+    }
+  } finally { await journal.close(); }
+  const before = physical(path), owner = createIsolatedAccountUpgradeOrchestrator(open), observed = checkpoints(owner);
+  assert.equal(await owner.initialize(), true);
+  const rows = ready(owner).rows;
+  assert.deepEqual([...new Set(rows.map(row => row.account.type))].sort(), ['bank','cash','credit-card','investment','loan','wallet']);
+  assert.equal(rows.length, 9);
+  assert.equal(rows.find(row => row.account.id === 'legacy')?.cardMetadata?.availableLimit.amount.minorUnits, 90000);
+  assert.equal(rows.find(row => row.account.id === 'card')?.balance.minorUnits, -750000);
+  assert.equal(rows.find(row => row.account.id === 'loan')?.balance.minorUnits, -4926999);
+  assert.deepEqual(rows.find(row => row.account.id === 'usd')?.balance, { currency: 'USD', minorUnits: 10000025 });
+  assert.equal(rows.find(row => row.account.id === 'zero')?.balance.minorUnits, 0);
+  assert.deepEqual(observed.steps, []); observed.stop();
+  assert.equal(await owner.close(), true); assert.deepEqual(physical(path), before); assert.equal(stats.peak, 1);
+}));
+
+for (const phase of ['prepared','committed'] as const) {
+  test('M08 V10 Bank ' + phase + ' recovery never opens a migration fixture', async () => fixture(async (path, open) => {
+    await prepare(open, 10, phase, 'bank-lifecycle');
+    const owner = createIsolatedAccountUpgradeOrchestrator(open), observed = checkpoints(owner);
+    try {
+      assert.equal(await owner.initialize(), true);
+      let state = pending(owner, 10, 'bank-lifecycle', phase);
+      if (phase === 'prepared') {
+        assert.equal(await owner.recover('resume', state), true);
+        state = pending(owner, 10, 'bank-lifecycle', 'committed');
+      }
+      assert.equal(await owner.recover('acknowledge', state), true);
+      assert.equal(ready(owner).rows.find(row => row.account.id === 'bank')?.account.name, 'Renamed');
+      assert.deepEqual(observed.steps, []);
+    } finally { observed.stop(); assert.equal(await owner.close(), true); }
+    assert.equal(physical(path).version, 10);
+  }));
+}

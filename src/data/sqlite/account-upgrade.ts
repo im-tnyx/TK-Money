@@ -435,3 +435,90 @@ export function createGuardedInvestmentFixtureDatabase(open: () => Promise<Sqlit
   return Object.freeze({ initialize: database.initialize,
     readPriorHistory: () => database.write(readReadyInvestmentFoundation), close: database.close });
 }
+
+/** C8b: exact old-version recovery manager. Unlike the existing migration
+ * fixtures, this cannot initialize a different version or migrate an empty
+ * file. The exclusive orchestrator exposes recovery, never its write API. */
+export function createExactSharedRecoveryDatabase(open: () => Promise<SqliteDriver>, version: 3 | 4 | 5) {
+  async function verify(session: ReadSession, actual: number): Promise<void> {
+    requireConsistent(actual === version);
+    await verifySchema(session, version);
+    if (version === 3) await inspectSharedAccountJournalInSession(session);
+    else if (version === 4) await inspectSharedV4AccountJournalInSession(session);
+    else {
+      await inspectSharedV5AccountJournalInSession(session);
+      await inspectBankLifecycleInSession(session);
+    }
+  }
+  const migrations = version === 3 ? ACCOUNT_JOURNAL_MIGRATIONS : version === 4 ? BANK_LIFECYCLE_MIGRATIONS : BANK_LIFECYCLE_JOURNAL_MIGRATIONS;
+  return createSqliteDatabase(open, migrations, { beforeMigrations: verify, afterMigrations: verify });
+}
+
+export type AccountUpgradeSourceVersion = 0 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+
+/** One guarded checkpoint for the isolated C8 orchestrator. Reuse the same
+ * migration bytes, exact schema/history verification and postflight as the
+ * existing fixtures, but bind the expected source inside BEGIN IMMEDIATE.
+ * A discovery/open race must not take the fresh-file or already-target
+ * branch of a more permissive fixture. No read/write session is exposed. */
+export function createGuardedAccountCheckpointDatabase(open: () => Promise<SqliteDriver>, from: AccountUpgradeSourceVersion) {
+  const target = from === 0 || from === 2 ? 3 : from + 1;
+  const migrations = target === 3 ? ACCOUNT_JOURNAL_MIGRATIONS : target === 4 ? BANK_LIFECYCLE_MIGRATIONS :
+    target === 5 ? BANK_LIFECYCLE_JOURNAL_MIGRATIONS : target === 6 ? CREDIT_CARD_MIGRATIONS :
+    target === 7 ? OUTSTANDING_CARD_MIGRATIONS : target === 8 ? WALLET_MIGRATIONS :
+    target === 9 ? LOAN_MIGRATIONS : INVESTMENT_MIGRATIONS;
+  function idle(state: { status: string }): void {
+    if (state.status !== 'empty') throw new SqliteFoundationError('migration-pending');
+  }
+  const database = createSqliteDatabase(open, migrations, {
+    async beforeMigrations(session, actual) {
+      requireConsistent(actual === from && migrations.length === target);
+      if (from === 0) return; // Manager rejects nonempty V0 in the same transaction.
+      await verifySchema(session, from);
+      switch (from) {
+        case 2:
+          await verifyCashHistory(session);
+          idle(await inspectCashJournalInSession(session));
+          break;
+        case 3: idle(await inspectSharedAccountJournalInSession(session)); break;
+        case 4: idle(await inspectSharedV4AccountJournalInSession(session)); break;
+        case 5:
+          idle(await inspectSharedV5AccountJournalInSession(session));
+          idle(await inspectBankLifecycleInSession(session));
+          break;
+        case 6: {
+          const pending = await inspectSharedV6AccountJournalInSession(session);
+          idle(pending.create); idle(pending.bankLifecycle); break;
+        }
+        case 7: {
+          const pending = await inspectSharedV7AccountJournalInSession(session);
+          idle(pending.create); idle(pending.bankLifecycle); break;
+        }
+        case 8:
+          await requireIdleLoanFoundation(session);
+          await loadVerifiedV8SharedHistory(session); break;
+        case 9:
+          await requireIdleLoanFoundation(session);
+          await loadVerifiedV9SharedHistory(session); break;
+      }
+    },
+    async afterMigrations(session, actual) {
+      requireConsistent(actual === target);
+      switch (target) {
+        case 3: await verifyV3Foundation(session, inspectSharedAccountJournalInSession); break;
+        case 4: await verifySchema(session, 4); idle(await inspectSharedV4AccountJournalInSession(session)); break;
+        case 5:
+          await verifySchema(session, 5);
+          idle(await inspectSharedV5AccountJournalInSession(session));
+          idle(await inspectBankLifecycleInSession(session)); break;
+        case 6: await verifySchema(session, 6); await verifyPristineCreditCardV6History(session); break;
+        case 7: await readReadyV7History(session); break;
+        case 8: await readReadyV8History(session); break;
+        case 9: await readReadyLoanFoundation(session); break;
+        case 10: await readReadyInvestmentFoundation(session); break;
+        default: throw new SqliteFoundationError('unsupported-schema');
+      }
+    },
+  });
+  return Object.freeze({ initialize: database.initialize, close: database.close, target });
+}
