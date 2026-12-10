@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { decodeApkXml, verifyManifest, verifyBackupRules, resourcePath, verifyElf, verifyElfLoadAlignment, verifyRun, verifyCompileEvidence } from '../../scripts/native/verify-mobile-qa-apk.mjs';
+import { decodeApkXml, verifyManifest, verifyBackupRules, resourcePath, verifyElf, verifyElfLoadAlignment, verifyRun, verifyCompileEvidence, verifySensitiveEntries } from '../../scripts/native/verify-mobile-qa-apk.mjs';
 
 const PKG="com.tanik",SCHEME="tanik",DOMAINS=["root","file","database","sharedpref","external","device_root","device_file","device_database","device_sharedpref"];
 function node(tag,attrs={},children=[]){return {tag,attrs,children};}
@@ -111,4 +112,41 @@ test('candidate verifier binds candidate orchestration and never mislabels it as
   for(const change of [{source:'pr'},{source:'main'},{orchestrationSha:original.baseSha},{prNumber:''},{baseSha:original.sourceSha},{attempt:'2'}]) {
     assert.throws(()=>verifyRun({...candidate,...change}));
   }
+});
+
+test('sensitive APK entries remain blocked and report bounded filename evidence only',()=>{
+  assert.doesNotThrow(()=>verifySensitiveEntries(['AndroidManifest.xml','classes.dex','assets/index.android.bundle','META-INF/LICENSE','lib/arm64-v8a/libhermes.so']));
+  const blocked=['assets/.env','assets/.env.production','google-services.json','assets/local.db','assets/data.sqlite3',
+    'res/raw/client.pem','assets/cert.key','assets/sign.jks','private.p12','private.pfx','private.keystore',
+    'assets/LOCAL.DB','assets/data.db/file'];
+  for(const name of blocked){
+    assert.throws(()=>verifySensitiveEntries([name]),error=>{
+      assert.match(error.message,/Unexpected sensitive artifact entry\. Blocked count=1/);
+      const evidence=JSON.parse(error.message.split('filename evidence=')[1]);
+      assert.deepEqual(evidence,[{path:name,pathSha256:createHash('sha256').update(name,'utf8').digest('hex')}]);
+      return true;
+    });
+  }
+  const unsafe=['assets/a\n::error::secret.key','assets/with space.pem','assets/../private.db','assets/'+'a'.repeat(260)+'.db','https://example.invalid/a.pem'];
+  assert.throws(()=>verifySensitiveEntries(unsafe),error=>{
+    const evidence=JSON.parse(error.message.split('filename evidence=')[1]);
+    assert.equal(evidence.length,unsafe.length);
+    assert.ok(evidence.every(x=>x.path==='[redacted]'&&/^[a-f0-9]{64}$/.test(x.pathSha256)));
+    assert.ok(!error.message.includes('::error::'));
+    return true;
+  });
+  assert.throws(()=>verifySensitiveEntries(Array.from({length:20},(_,i)=>'assets/'+i+'.db')),error=>{
+    assert.match(error.message,/Blocked count=20/);
+    assert.equal(JSON.parse(error.message.split('filename evidence=')[1]).length,12);
+    return true;
+  });
+});
+
+test('final verifier keeps sensitive filename gate before native and manifest acceptance',()=>{
+  const source=readFileSync(new URL('../../scripts/native/verify-mobile-qa-apk.mjs',import.meta.url),'utf8');
+  const run=source.slice(source.indexOf('export function verifyMobileQa('));
+  assert.ok(run.indexOf('verifySensitiveEntries(names);')>=0);
+  assert.ok(run.indexOf('verifySensitiveEntries(names);')<run.indexOf('verifyElfLoadAlignment(bytes)'));
+  assert.ok(run.indexOf('verifySensitiveEntries(names);')<run.indexOf('verifyManifest(decoded,notifications)'));
+  assert.ok(run.indexOf('verifySensitiveEntries(names);')<run.indexOf('fullIntegrityAccepted:true'));
 });

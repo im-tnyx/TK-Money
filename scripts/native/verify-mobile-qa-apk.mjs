@@ -126,6 +126,24 @@ export function resourcePath(table,ref,name){
   return file[1];
 }
 
+// Preserve the rejection policy. Diagnose filenames only; never read or
+// print suspected credential/database contents, and bound log injection risk.
+// A rejected run has no artifact, so this receipt is the review input.
+export function verifySensitiveEntries(names){
+  const blocked=names.filter(name=>/(?:^|\/)(?:\.env(?:\.[^/]*)?|google-services\.json|[^/]+\.(?:db|sqlite[0-9]*|pem|key|jks|p12|pfx|keystore))(?:$|\/)/i.test(name));
+  if(!blocked.length)return;
+  const evidence=blocked.slice(0,12).map(name=>{
+    const pathSha256=createHash('sha256').update(name,'utf8').digest('hex');
+    // Standard archive paths are safe to identify. Redact unusual names
+    // (control characters, whitespace, URL syntax, non-ASCII, long names).
+    const safe=name.length<=240&&/^[A-Za-z0-9_./+-]+$/.test(name)&&
+      !name.startsWith('/')&&!name.split('/').some(part=>part==='.'||part==='..');
+    return {path:safe?name:'[redacted]',pathSha256};
+  });
+  throw Error('Unexpected sensitive artifact entry. Blocked count='+blocked.length+
+    '; filename evidence='+JSON.stringify(evidence));
+}
+
 export function verifyElf(header){
   if(header.length<64||[127,69,76,70,2,1,1].some((v,i)=>header[i]!==v)||header[16]!==3||header[17]!==0||header[18]!==183||header[19]!==0||header[20]!==1||header[21]!==0||header[22]!==0||header[23]!==0)throw Error('Native library is not little-endian ELF64 AArch64 shared object.');
 }
@@ -228,9 +246,7 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
   run(root,'unzip',['-tq',apk]);
   const entries=run(root,'unzip',['-Z1',apk]);verifyApkEntries(entries);
   const names=entries.trimEnd().split(/\r?\n/),libraries=names.filter(x=>x.startsWith('lib/')&&x.endsWith('.so')).sort();
-  for(const name of names){
-    if(/(?:^|\/)(?:\.env(?:\.[^/]*)?|google-services\.json|[^/]+\.(?:db|sqlite[0-9]*|pem|key|jks|p12|pfx|keystore))(?:$|\/)/i.test(name))throw Error('Unexpected sensitive artifact entry.');
-  }
+  verifySensitiveEntries(names);
   if(!libraries.includes('lib/arm64-v8a/libreactnative.so')||!libraries.includes('lib/arm64-v8a/libhermes.so'))throw Error('React Native or Hermes library missing.');
   const nativeLibraries=[];
   for(const name of libraries){
