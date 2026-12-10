@@ -49,7 +49,7 @@ test('preparation uses pinned native tooling, scratch paths and no signing or ar
   assert.match(workflow, /--userconfig=\/dev\/null --globalconfig=\/dev\/null/);
   assert.match(workflow, /MANIFEST_DIGEST/);
   assert.match(workflow, /LOCK_DIGEST/);
-  assert.doesNotMatch(workflow, /upload-artifact|assembleDebug|assembleRelease|expo prebuild|secrets\./);
+  assert.doesNotMatch(workflow, /upload-artifact|assembleDebug|assembleRelease|secrets\./);
   for (const version of [TOOLCHAIN.node, TOOLCHAIN.npm, TOOLCHAIN.platform, ...TOOLCHAIN.buildTools, TOOLCHAIN.ndk, TOOLCHAIN.cmake]) assert.ok(shell.includes(version));
   assert.match(shell, /JAVA_HOME_17_X64/);
   assert.doesNotMatch(shell, /sdkmanager[^\n]*--licenses|yes \|/);

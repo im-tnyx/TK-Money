@@ -1,6 +1,6 @@
-// QA2a proposed isolated Android profile. Pure functions only: this file
+// QA2a owner-accepted isolated Android QA profile. Pure functions only: this file
 // never reads credentials, generates keys, modifies source files or builds.
-// Native generation and signing remain owner-approved later operations.
+// Native generation is scratch-only; actual signing remains a later operation.
 
 const PRODUCTION = Object.freeze({
   "owner": "tnyx-23",

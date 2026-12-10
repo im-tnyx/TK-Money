@@ -128,7 +128,7 @@ test('workflow is manual, read-only, main-orchestrated and preparation only', ()
   assert.match(workflow, /persist-credentials: false/);
   assert.match(workflow, /QA_EXPECTED_SHA: \$\{\{ inputs\.expected_sha \}\}/);
   assert.ok(workflow.indexOf('Require fresh owner dispatch') < workflow.indexOf('actions/checkout@'));
-  assert.equal((workflow.match(/GH_TOKEN:/g) || []).length, 2);
+  assert.equal((workflow.match(/GH_TOKEN:/g) || []).length, 3);
   assert.match(workflow, /npm ci --ignore-scripts/);
   assert.match(workflow, /needs: admit/);
 });

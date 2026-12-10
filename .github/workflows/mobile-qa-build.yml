@@ -1,6 +1,6 @@
 name: Tanik Mobile QA Build
 
-# QA1c: admission and disposable toolchain preparation only. APK is a later slice.
+# QA2b: admission, disposable preparation and embedded JS. No APK yet.
 on:
   workflow_dispatch:
     inputs:
@@ -81,10 +81,10 @@ jobs:
         run: node scripts/native/select-mobile-qa-source.mjs
 
   prepare:
-    name: Prepare Android QA toolchain and disposable source (no APK yet)
+    name: Prepare Android QA native project and embedded JS (no APK yet)
     needs: admit
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 60
     env:
       CI: 'true'
       EXPO_NO_TELEMETRY: '1'
@@ -139,3 +139,39 @@ jobs:
           test ! -e android && test ! -e ios
           node --input-type=commonjs -e 'const fs = require("node:fs"); const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8")); for (const name of ["expo", "react-native", "@react-native/gradle-plugin", "@expo/config-plugins", "@expo/prebuild-config"]) { const path = "node_modules/" + name; const actual = JSON.parse(fs.readFileSync(path + "/package.json", "utf8")).version; if (actual !== lock.packages[path].version) throw Error("Installed version mismatch: " + name); }'
           printf '\nLocked dependency preparation completed without lifecycle scripts. No native generation, signing or APK.\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Revalidate source after locked install
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QA_SOURCE: ${{ inputs.source }}
+          QA_PLATFORM: ${{ inputs.platform }}
+          QA_PR_NUMBER: ${{ inputs.pr_number }}
+          QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
+          ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
+          ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
+          ADMITTED_HEAD: ${{ needs.admit.outputs.head }}
+          ADMITTED_BASE: ${{ needs.admit.outputs.base }}
+          ADMITTED_PR_NUMBER: ${{ needs.admit.outputs.pr_number }}
+        run: |
+          node --input-type=module <<'JS'
+          import { selectMobileQaSource, githubApi } from './scripts/native/select-mobile-qa-source.mjs';
+          import { requireSelection } from './scripts/native/prepare-mobile-qa-workspace.mjs';
+          const e=process.env;
+          requireSelection(selectMobileQaSource(e,githubApi),{source:e.ADMITTED_SOURCE,platform:e.ADMITTED_PLATFORM,
+            head:e.ADMITTED_HEAD,base:e.ADMITTED_BASE,prNumber:e.ADMITTED_PR_NUMBER});
+          JS
+      - name: Generate isolated Android QA project and embed JS without credentials
+        env:
+          QA_WORKSPACE: ${{ steps.workspace.outputs.workspace }}
+          SOURCE_SHA: ${{ steps.workspace.outputs.head }}
+          MANIFEST_DIGEST: ${{ steps.workspace.outputs.manifest_digest }}
+          LOCK_DIGEST: ${{ steps.workspace.outputs.lock_digest }}
+        run: |
+          set -euo pipefail
+          home="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-home.XXXXXXXX")"
+          env -i PATH="$PATH" HOME="$home" TMPDIR="$home" LANG=C.UTF-8 \
+            JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
+            CI=true EXPO_NO_TELEMETRY=1 EXPO_NO_DOTENV=1 EXPO_OFFLINE=1 TANIK_EXPO_GO_PREVIEW=0 \
+            node "$GITHUB_WORKSPACE/scripts/native/prepare-mobile-qa-native.mjs" \
+              "$QA_WORKSPACE" "$SOURCE_SHA" "$MANIFEST_DIGEST" "$LOCK_DIGEST" "$RUNNER_TEMP" "$GITHUB_WORKSPACE"
+          printf '\nQA native preparation and embedded JS completed. No APK or device acceptance.\n' >> "$GITHUB_STEP_SUMMARY"
