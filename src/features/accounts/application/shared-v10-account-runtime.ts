@@ -136,7 +136,7 @@ export function createSharedV10AccountRuntime(repository: SharedV10AccountReposi
   }, { validate: value => validateRuntimeForm(value, clock),
     prepare: value => value.kind === 'investment' ? investment(value) : value.kind === 'loan' ? loan(value) :
       value.kind === 'wallet' ? wallet(value) : value.kind === 'credit-card' ? card(value) : basic.prepare(value),
-    verify: verifySharedV10Result }, clock, repository.bankLifecycle, repository.inspect);
+    verify: verifySharedV10Result, requireFreshStage: true }, clock, repository.bankLifecycle, repository.inspect);
 
   const surface = withVerifiedAccountReadSurface(runtime, {
     async readHistory(id) {

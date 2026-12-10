@@ -62,7 +62,8 @@ type Observation<C extends SharedV10CreateCommand> = Readonly<{ create: CreateJo
  * Card-aware validation/identity/result checks and coherent two-lane Inspect. */
 export function createVersionedAccountRuntime<C extends SharedV10CreateCommand, R extends SharedAccountRow,
     F, V extends Readonly<{ origin: string }>>(repository: AccountRuntimeRepository<C, R>,
-    adapter: Readonly<{ validate(context: F): V | null; prepare(value: V): C; verify(rows: readonly R[], command: C, accountId: string): void }>,
+    adapter: Readonly<{ validate(context: F): V | null; prepare(value: V): C; verify(rows: readonly R[], command: C, accountId: string): void;
+      requireFreshStage?: boolean }>,
     clock: () => Date, bankJournal?: BankLifecycleJournal,
     inspectAll?: () => Promise<Observation<C>>) {
   const identities = createSyntheticSharedIdentityFactory(clock);
@@ -188,6 +189,11 @@ export function createVersionedAccountRuntime<C extends SharedV10CreateCommand, 
           record.status = 'saving'; publish();
           if (!current(value.origin)) { record.status = 'invalid'; publish(); return true; }
           const staged = await repository.stage(command);
+          // A newly submitted V10 intent has no durable replay provenance. A
+          // repeated synthetic clock/sequence can return an old receipt, or
+          // encounter an unexpected committed slot. Neither is a new Save.
+          // Fail closed into explicit Inspect; never allocate a substitute ID.
+          if (adapter.requireFreshStage) requireRuntime(staged.status === 'prepared');
           if (staged.status === 'replayed') {
             // Fresh synthetic IDs are purpose-scoped. A collision cannot silently
             // substitute some other account; only the exact original ID is accepted.
@@ -300,6 +306,9 @@ export function createVersionedAccountRuntime<C extends SharedV10CreateCommand, 
     publish({ busy: true, bankManagement: Object.freeze({ status: 'pending' }) });
     try {
       const staged = await bankJournal.stage(command);
+      // A blocked new intent remains a normal rejection. An acknowledged
+      // replay or unexpected committed slot must not settle a fresh V10 action.
+      if (adapter.requireFreshStage && staged.status !== 'blocked') requireRuntime(staged.status === 'prepared');
       if (staged.status === 'blocked' || staged.status === 'replayed') {
         await observe(await inspectBoth());
         publish({ bankManagement: Object.freeze({ status: 'settled', outcome: staged.status === 'blocked' ? staged.reason : 'replayed' }) });

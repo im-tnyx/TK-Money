@@ -6,11 +6,13 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createAccountSetupSession, updateAccountSetup, type AccountSetupSession } from '../../src/features/accounts/account-setup-session';
 import { defaultCurrencyPreferences, type CurrencyPreferences } from '../../src/shared/currency/currency-preference';
-import { createSharedV10AccountRuntime, sharedV10FormContext, verifySharedV10Rows, type SharedV10FormContext } from '../../src/features/accounts/application/shared-v10-account-runtime';
+import { createSharedV10AccountRuntime, sharedV10FormContext, verifySharedV10Rows, verifySharedV10Result, type SharedV10FormContext } from '../../src/features/accounts/application/shared-v10-account-runtime';
 import { createInvestmentConfirmationInteraction } from '../../src/features/accounts/application/investment-confirmation-interaction';
 import { buildAccountDetail } from '../../src/features/accounts/account-detail-model';
 import { buildAccountOverview, formatAccountAmount } from '../../src/features/accounts/account-overview';
 import type { SharedAccountHistory } from '../../src/features/accounts/application/account-history';
+import type { SharedV10CreateCommand } from '../../src/features/accounts/application/shared-v6-account-repository';
+import type { BankLifecycleCommand } from '../../src/domain/accounts/bank/lifecycle-command';
 import { BASIC_INVESTMENT_OPENING_MODEL } from '../../src/domain/accounts/investment/basic-opening';
 import { captureBasicInvestmentCreateSnapshot } from '../../src/domain/accounts/investment/create-codec';
 import { captureInvestmentReadTerms, projectInvestmentReadTerms } from '../../src/domain/accounts/investment/read-terms';
@@ -351,21 +353,22 @@ test('V10 read admission rejects missing, foreign, negative, invalid tenure and 
   } finally { await journal.close(); }
 }));
 
-test('Exact acknowledged Investment replay validates original terms without another commit or ack', async () => fixture(async path => {
-  const journal = owner(path), first = createSharedV10AccountRuntime(journal, clock);
+test('Exact acknowledged Investment repository replay retains original result and never posts or clears a new marker', async () => fixture(async path => {
+  const journal = owner(path), stagedCommands: SharedV10CreateCommand[] = [];
+  const first = createSharedV10AccountRuntime({ ...journal, stage: async command => {
+    stagedCommands.push(command); return journal.stage(command);
+  } }, clock);
   try {
     await first.initialize(); await saveInvestment(first);
-    const before = first.getSnapshot().rows; assert.equal(first.close(), true);
-    let commits = 0, acks = 0;
-    const second = createSharedV10AccountRuntime({ ...journal,
-      commit: async command => { commits++; return journal.commit(command); },
-      acknowledge: async command => { acks++; return journal.acknowledge(command); },
-    }, clock);
-    await second.initialize(); await saveInvestment(second);
-    assert.deepEqual(second.getSnapshot().rows, before);
-    assert.deepEqual([commits, acks], [0, 0]);
+    const before = first.getSnapshot().rows; assert.ok(before);
+    const original = stagedCommands[0]; assert.ok(original);
+    assert.equal(first.close(), true); await journal.close();
+    await journal.initialize();
+    assert.deepEqual(await journal.stage(original), { status: 'replayed', accountId: original.accountId });
+    const rows = await journal.list(); verifySharedV10Result(rows, original, original.accountId);
+    assert.deepEqual(rows, before);
+    assert.deepEqual(await journal.inspect(), { create: { status: 'empty' }, bankLifecycle: { status: 'empty' } });
     assert.deepEqual(counts(path), [1, 1, 1, 1, 1, 0, 0]);
-    assert.equal(second.close(), true);
   } finally { await journal.close(); }
 }));
 
@@ -485,4 +488,140 @@ test('V10 verified history refuses stale asynchronous selection and hides list/d
     assert.ok(runtime.getOverview(prefs));
     assert.equal(runtime.close(), true);
   } finally { releaseRead(); await journal.close(); }
+}));
+
+// M09: an independent new editor does not own the earlier operation merely
+// because its synthetic clock/sequence happens to regenerate the same IDs.
+type CollisionGroup = 'cash' | 'bank' | 'credit-card' | 'wallet' | 'loan' | 'investment';
+function collisionForm(group: CollisionGroup): SharedV10FormContext {
+  return group === 'loan' ? form(loanSession()) : group === 'investment' ? form() : form(setup(group));
+}
+async function submitFresh(runtime: Runtime, group: CollisionGroup, value: SharedV10FormContext) {
+  const editor = lease(runtime, () => value);
+  if (group === 'investment') {
+    const preview = review(editor, value);
+    assert.equal(await editor.confirmInvestment(preview, true), true);
+  } else if (group === 'loan') {
+    const preview = editor.reviewLoan(value, BASIC_LOAN_CALCULATION_MODEL);
+    assert.equal(preview?.status, 'confirmation-required');
+    assert.equal(await editor.confirmLoan(preview, true), true);
+  } else assert.equal(await editor.save(value), true);
+  return editor;
+}
+
+for (const group of ['cash', 'bank', 'credit-card', 'wallet', 'loan', 'investment'] as const) {
+  for (const time of ['repeated', 'backward'] as const) {
+    test('M09 V10 ' + group + ' fresh ' + time + '-clock collision is not Saved; inspect only and preserve original receipt', async () => fixture(async path => {
+      const journal = owner(path), originals: SharedV10CreateCommand[] = [];
+      const first = createSharedV10AccountRuntime({ ...journal, stage: async command => {
+        originals.push(command); return journal.stage(command);
+      } }, clock);
+      try {
+        assert.equal(await first.initialize(), true);
+        const value = collisionForm(group);
+        const initial = await submitFresh(first, group, value);
+        assert.equal(first.getSnapshot().editor?.status, 'saved');
+        assert.equal(initial.release(), true);
+        const before = first.getSnapshot().rows, prior = counts(path);
+        assert.ok(before); assert.equal(before.length, 1);
+        assert.equal(first.close(), true); await journal.close();
+
+        let now = time === 'backward' ? new Date(clock().getTime() + 60000) : clock();
+        let stages = 0, commits = 0, acks = 0;
+        const attempted: SharedV10CreateCommand[] = [];
+        const next = createSharedV10AccountRuntime({ ...journal,
+          stage: async command => { stages++; attempted.push(command); return journal.stage(command); },
+          commit: async command => { commits++; return journal.commit(command); },
+          acknowledge: async command => { acks++; return journal.acknowledge(command); },
+        }, () => new Date(now));
+        assert.equal(await next.initialize(), true);
+        now = clock();
+        const editor = await submitFresh(next, group, value);
+        const failed = next.getSnapshot();
+        assert.equal(failed.status, 'recovering');
+        assert.equal(failed.editor?.status, 'recovery-required');
+        assert.equal(failed.editor?.accountId, undefined);
+        assert.deepEqual(failed.recovery, { status: 'unknown' });
+        assert.deepEqual(attempted, originals);
+        assert.deepEqual([stages, commits, acks], [1, 0, 0]);
+        assert.deepEqual(counts(path), prior);
+        assert.equal(await editor.save(value), false);
+        assert.equal(await editor.retryRefresh(), false);
+        assert.equal(editor.release(), false);
+        assert.equal(editor.detach(), true);
+        const observation = next.getSnapshot().recovery; assert.ok(observation);
+        assert.equal(await next.recover('resume', observation), false);
+        assert.equal(await next.recover('acknowledge', observation), false);
+        assert.equal(await next.recover('inspect', observation), true);
+        assert.equal(next.getSnapshot().status, 'ready');
+        assert.deepEqual(next.getSnapshot().rows, before);
+        assert.deepEqual(counts(path), prior);
+        assert.deepEqual([stages, commits, acks], [1, 0, 0]);
+        assert.equal(next.close(), true);
+      } finally { await journal.close(); }
+    }));
+  }
+}
+
+test('M09 same Investment key with changed terms never generates a substitute command or alters the retained result', async () => fixture(async path => {
+  const journal = owner(path), first = createSharedV10AccountRuntime(journal, clock);
+  try {
+    await first.initialize(); await saveInvestment(first);
+    const before = first.getSnapshot().rows, prior = counts(path);
+    assert.equal(first.close(), true); await journal.close();
+    let stages = 0, commits = 0, acks = 0;
+    const next = createSharedV10AccountRuntime({ ...journal,
+      stage: async command => { stages++; return journal.stage(command); },
+      commit: async command => { commits++; return journal.commit(command); },
+      acknowledge: async command => { acks++; return journal.acknowledge(command); },
+    }, clock);
+    await next.initialize();
+    const editor = await submitFresh(next, 'investment', form(investmentSession('2000.25')));
+    assert.equal(next.getSnapshot().editor?.status, 'recovery-required');
+    assert.equal(next.getSnapshot().editor?.accountId, undefined);
+    assert.equal(editor.detach(), true);
+    const observation = next.getSnapshot().recovery; assert.ok(observation);
+    assert.equal(await next.recover('inspect', observation), true);
+    assert.deepEqual(next.getSnapshot().rows, before);
+    assert.deepEqual(counts(path), prior); assert.deepEqual([stages, commits, acks], [1, 0, 0]);
+    assert.equal(next.close(), true);
+  } finally { await journal.close(); }
+}));
+
+test('M09 repeated-clock Bank unchanged metadata intent is not settled as a successful replay', async () => fixture(async path => {
+  const journal = owner(path), commands: BankLifecycleCommand[] = [];
+  let commits = 0, acks = 0;
+  const repo = { ...journal, bankLifecycle: { ...journal.bankLifecycle,
+    stage: async (command: BankLifecycleCommand) => { commands.push(command); return journal.bankLifecycle.stage(command); },
+    commit: async (command: BankLifecycleCommand) => { commits++; return journal.bankLifecycle.commit(command); },
+    acknowledge: async (command: BankLifecycleCommand) => { acks++; return journal.bankLifecycle.acknowledge(command); },
+  } };
+  const first = createSharedV10AccountRuntime(repo, clock);
+  try {
+    await first.initialize(); await save(first, form(setup('bank')));
+    const view = first.getSnapshot(), row = view.rows?.[0]; assert.ok(row);
+    const intent = { kind: 'bank.rename' as const, accountId: row.account.id,
+      expectedRevision: 0, name: row.account.name };
+    assert.equal(await first.manageBankMetadata(intent, view.revision), true);
+    assert.deepEqual(first.getSnapshot().bankManagement, { status: 'settled', outcome: 'unchanged' });
+    const before = first.getSnapshot().rows; assert.equal(first.close(), true); await journal.close();
+    const second = createSharedV10AccountRuntime(repo, clock);
+    assert.equal(await second.initialize(), true);
+    assert.equal(await second.manageBankMetadata(intent, second.getSnapshot().revision), true);
+    assert.deepEqual(commands, [commands[0], commands[0]]);
+    assert.deepEqual([commits, acks], [1, 1]);
+    assert.deepEqual(second.getSnapshot().bankManagement, { status: 'settled', outcome: 'uncertain' });
+    assert.deepEqual(second.getSnapshot().bankRecovery, { status: 'unknown' });
+    const observation = second.getSnapshot().bankRecovery; assert.ok(observation);
+    assert.equal(await second.recoverBank('resume', observation), false);
+    assert.equal(await second.recoverBank('inspect', observation), true);
+    assert.equal(second.getSnapshot().status, 'ready');
+    assert.deepEqual(second.getSnapshot().rows, before);
+    assert.equal(second.close(), true); await journal.close();
+    const db = new DatabaseSync(path);
+    try {
+      assert.equal(Number(db.prepare('SELECT COUNT(*) AS n FROM bank_lifecycle_operations').get()?.n), 1);
+      assert.equal(Number(db.prepare('SELECT COUNT(*) AS n FROM pending_bank_lifecycle').get()?.n), 0);
+    } finally { db.close(); }
+  } finally { await journal.close(); }
 }));

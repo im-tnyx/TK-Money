@@ -77,7 +77,8 @@ type Phase = 'prepared' | 'committed' | 'acknowledged';
 type Open = () => Promise<SqliteDriver>;
 type Owner = ReturnType<typeof createIsolatedAccountUpgradeOrchestrator>;
 type Faults = { open?: (db: DatabaseSync, ordinal: number) => void; beforeExec?: (sql: string) => void;
-  afterExec?: (sql: string) => void; beforeClose?: () => void; afterRun?: (sql: string) => void };
+  afterExec?: (sql: string) => void; beforeClose?: () => void; afterRun?: (sql: string) => void;
+  beforeAll?: (sql: string) => void };
 async function fixture(work: (path: string, open: Open, stats: { opens: number; active: number; peak: number }, faults: Faults) => Promise<void>) {
   const dir = mkdtempSync(join(tmpdir(), 'tk-exclusive-upgrade-'));
   const path = join(dir, 'synthetic.db'), stats = { opens: 0, active: 0, peak: 0 }, faults: Faults = {};
@@ -90,7 +91,7 @@ async function fixture(work: (path: string, open: Open, stats: { opens: number; 
     return {
       exec: async sql => { faults.beforeExec?.(sql); db.exec(sql); faults.afterExec?.(sql); },
       first: async <T>(sql: string, params: readonly SqliteValue[]) => (db.prepare(sql).get(...params) ?? null) as T | null,
-      all: async <T>(sql: string, params: readonly SqliteValue[]) => db.prepare(sql).all(...params) as T[],
+      all: async <T>(sql: string, params: readonly SqliteValue[]) => { faults.beforeAll?.(sql); return db.prepare(sql).all(...params) as T[]; },
       run: async (sql, params) => { const changes = Number(db.prepare(sql).run(...params).changes); faults.afterRun?.(sql); return { changes }; },
       close: async () => { faults.beforeClose?.(); db.close(); handles.delete(db); stats.active--; },
     };
@@ -504,4 +505,111 @@ for (const phase of ['prepared','committed'] as const) {
     } finally { observed.stop(); assert.equal(await owner.close(), true); }
     assert.equal(physical(path).version, 10);
   }));
+}
+
+// A version bump is not a durable checkpoint until its exact postflight and
+// the containing transaction complete. Exercise every supported source.
+for (const from of [0,2,3,4,5,6,7,8,9] as const) {
+  test('M06 V' + from + ' checkpoint postflight failure rolls back schema and original rows', async () => fixture(async (path, open, stats, faults) => {
+    if (from === 0) raw(path, () => {});
+    else await prepare(open, from, 'acknowledged');
+    const before = physical(path);
+    const target = from === 0 || from === 2 ? 3 : from + 1;
+    let bumped = false, faulted = false;
+    faults.afterExec = sql => { if (sql === 'PRAGMA user_version = ' + target) bumped = true; };
+    faults.beforeAll = sql => {
+      if (bumped && sql === 'PRAGMA quick_check') { faulted = true; throw new Error('synthetic postflight read failure'); }
+    };
+    const owner = createIsolatedAccountUpgradeOrchestrator(open);
+    try {
+      assert.equal(await owner.initialize(), false);
+      assert.equal(faulted, true);
+      const failure = owner.getSnapshot(); assert.equal(failure.status, 'inspection-required');
+      assert.equal(stats.active, 0); assert.deepEqual(physical(path), before);
+      assert.equal(await owner.continueUpgrade(failure), false);
+      faults.afterExec = undefined; faults.beforeAll = undefined;
+      assert.equal(await owner.inspect(failure), true);
+      const continuation = owner.getSnapshot();
+      assert.equal(continuation.status, 'continue-required'); assert.equal(continuation.version, from);
+      assert.deepEqual(physical(path), before);
+      assert.equal(await owner.continueUpgrade(continuation), true);
+      assert.equal(ready(owner).rows.length, from === 0 ? 0 : from === 2 ? 2 : 3);
+      assert.equal(stats.peak, 1);
+    } finally { assert.equal(await owner.close(), true); }
+    const after = physical(path); assert.equal(after.version, 10); preserved(before, after);
+  }));
+}
+
+test('M06 actual competing SQLite writer lock stops upgrade until explicit inspection and continuation', async () => fixture(async (path, open, stats, faults) => {
+  await prepare(open, 3, 'acknowledged');
+  const before = physical(path), owner = createIsolatedAccountUpgradeOrchestrator(open);
+  // This deliberately separate test connection models contention from an
+  // external process; it is not a second admitted orchestrator owner.
+  faults.open = db => db.exec('PRAGMA busy_timeout=0');
+  const locker = new DatabaseSync(path);
+  try {
+    locker.exec('BEGIN IMMEDIATE');
+    assert.equal(await owner.initialize(), false);
+    assert.equal(owner.getSnapshot().status, 'inspection-required');
+    assert.equal(stats.active, 0);
+    assert.equal(await owner.continueUpgrade(owner.getSnapshot()), false);
+    locker.exec('ROLLBACK');
+  } finally { locker.close(); }
+  try {
+    assert.deepEqual(physical(path), before);
+    assert.equal(await owner.inspect(owner.getSnapshot()), true);
+    assert.equal(owner.getSnapshot().status, 'continue-required');
+    assert.deepEqual(physical(path), before);
+    assert.equal(await owner.continueUpgrade(owner.getSnapshot()), true);
+    assert.equal(ready(owner).rows.length, 3);
+    assert.equal(stats.peak, 1);
+  } finally { assert.equal(await owner.close(), true); }
+  preserved(before, physical(path));
+}));
+
+for (const lane of ['create','bank-lifecycle'] as const) {
+  for (const phase of ['prepared','committed'] as const) {
+    test('M06 V9 ' + lane + ' ' + phase + ' interrupted recovery is rolled back and re-inspected before an explicit action', async () => fixture(async (path, open, stats, faults) => {
+      await prepare(open, 9, phase, lane);
+      const before = physical(path), owner = createIsolatedAccountUpgradeOrchestrator(open);
+      const table = lane === 'create' ? 'pending_account_create' : 'pending_bank_lifecycle';
+      const action = phase === 'prepared' ? 'resume' : 'acknowledge';
+      let faulted = false;
+      try {
+        assert.equal(await owner.initialize(), true);
+        const old = pending(owner, 9, lane, phase);
+        faults.afterRun = sql => {
+          if (sql.startsWith(phase === 'prepared' ? 'UPDATE ' + table + ' SET phase=' : 'DELETE FROM ' + table)) {
+            faulted = true; throw new Error('synthetic recovery response lost before commit');
+          }
+        };
+        assert.equal(await owner.recover(action, old), false);
+        assert.equal(faulted, true);
+        const failure = owner.getSnapshot(); assert.equal(failure.status, 'inspection-required');
+        assert.equal(stats.active, 0); assert.deepEqual(physical(path), before);
+        assert.equal(await owner.recover(action, old), false);
+        assert.equal(await owner.continueUpgrade(failure), false);
+        faults.afterRun = undefined;
+        assert.equal(await owner.inspect(failure), true);
+        let current = pending(owner, 9, lane, phase);
+        assert.deepEqual(current.pending, old.pending);
+        assert.equal(await owner.recover(action, old), false);
+        if (phase === 'prepared') {
+          assert.equal(await owner.recover('resume', current), true);
+          current = pending(owner, 9, lane, 'committed');
+        }
+        assert.equal(await owner.recover('acknowledge', current), true);
+        const continuation = owner.getSnapshot(); assert.equal(continuation.status, 'continue-required');
+        assert.equal(physical(path).version, 9);
+        assert.equal(await owner.continueUpgrade(continuation), true);
+        assert.equal(ready(owner).rows.length, 3);
+        assert.equal(stats.peak, 1);
+      } finally { assert.equal(await owner.close(), true); }
+      const after = physical(path); assert.equal(after.version, 10);
+      assert.deepEqual(after.records.pending_account_create, []);
+      assert.deepEqual(after.records.pending_bank_lifecycle, []);
+      assert.equal(after.records.account_create_operations.length, 3);
+      assert.equal(after.records.bank_lifecycle_operations.length, lane === 'bank-lifecycle' ? 1 : 0);
+    }));
+  }
 }
