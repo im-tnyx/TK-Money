@@ -103,6 +103,7 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
             <Text style={[amount, styles.right, { color: row.direction === 'withdraw' ? colors.destructive : colors.transactionDeposit }]}>{row.amount}</Text>
             <Text accessibilityLabel={'Recorded time: ' + row.time} style={[caption, styles.right, financialFontStyle('400')]}>{row.time}</Text>
           </View>} />)}
+        <View accessible={false} pointerEvents="none" style={styles.dayCardBottomSpace} />
       </Card>)}
       {(!model || model.days.length === 0) && <Card border="outline">
         <View style={styles.summary}>
@@ -136,4 +137,5 @@ const styles = StyleSheet.create({
   movementIcon: { width: transactionHistoryTokens.leading.size, height: transactionHistoryTokens.leading.size,
     borderRadius: transactionHistoryTokens.leading.radius, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   movementAmounts: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end' },
+  dayCardBottomSpace: { height: transactionHistoryTokens.cardBottomPadding },
 });

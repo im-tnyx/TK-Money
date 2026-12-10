@@ -100,6 +100,8 @@ test('date header has the only full-width themed divider in the daily card', () 
   assert.match(detail, /day.rows.map\(row => <SelectionRow[^>]*separator=\{false\}/);
   const daily = detail.slice(detail.indexOf('model?.days.map'), detail.indexOf('{(!model ||'));
   assert.equal((daily.match(/borderBottomColor:/g) ?? []).length, 1);
+  assert.match(daily, /\/>\)\}\s*<View accessible=\{false\} pointerEvents="none" style=\{styles.dayCardBottomSpace\} \/>\s*<\/Card>\)\}/);
+  assert.equal((detail.match(/style=\{styles.dayCardBottomSpace\}/g) ?? []).length, 1);
   assert.doesNotMatch(daily, /separator=\{(?:true|index[^}]*|row[^}]*)\}|\bseparator\s+(?![={])/);
 });
 
@@ -124,6 +126,8 @@ test('history density reduces only the daily header and transaction rows without
   assert.match(detail, /dayAmount: \{ flex: 1, minWidth: 0, textAlign: 'right' \}/);
   assert.match(detail, /movementAmounts: \{ flexShrink: 1, minWidth: 0, alignItems: 'flex-end' \}/);
   assert.match(detail, /right: \{ textAlign: 'right' \}/);
+  assert.match(tokens, /cardBottomPadding: size.dp2,/);
+  assert.match(detail, /dayCardBottomSpace: \{ height: transactionHistoryTokens.cardBottomPadding \}/);
   assert.match(tokens, /leading: \{ size: size.dp36, iconSize: size.dp20, radius: radius.full \}/);
   assert.match(detail, /movementIcon: \{ width: transactionHistoryTokens.leading.size, height: transactionHistoryTokens.leading.size,\s*borderRadius: transactionHistoryTokens.leading.radius, flexShrink: 0, alignItems: 'center', justifyContent: 'center' \}/);
   assert.match(detail, /style=\{\[amount, styles.right, \{ color: row.direction/);
