@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { QA_IDENTITY, createMobileQaConfig, validateMobileQaConfig, signingDecision } from '../../scripts/native/mobile-qa-identity.mjs';
+import { QA_IDENTITY, createMobileQaConfig, validateMobileQaConfig, signingDecision, isQaProviderAuthority } from '../../scripts/native/mobile-qa-identity.mjs';
 
 const require = createRequire(import.meta.url);
 const project = () => ({
@@ -23,10 +23,10 @@ function fixture(){
     ios:{bundleIdentifier:'com.tanik.tio'},_internal:{projectRoot:'/example'}};
 }
 
-test("QA config uses distinct package, name, slug and scheme, Android only", function(){
+test("Standalone config uses canonical Tanik identity, Android only", function(){
   const qa=createMobileQaConfig(fixture(),project());
-  assert.equal(qa.android.package,'com.tanik.tio.qa');
-  assert.equal(qa.name,'Tanik QA');assert.equal(qa.slug,'tanik-qa');assert.equal(qa.scheme,'tanik-qa');
+  assert.equal(qa.android.package,'com.tanik');
+  assert.equal(qa.name,'Tanik');assert.equal(qa.slug,'tanik');assert.equal(qa.scheme,'tanik');
   assert.deepEqual(qa.platforms,['android']);assert.equal(qa.android.allowBackup,false);
   assert.equal(qa.extra.mobileQa.productionDataAllowed,false);
 });
@@ -56,9 +56,17 @@ test("fail closed for drifted project or resolved production identity", function
 });
 
 test("QA isolation validation rejects reintroduced EAS identity, OTA and production data mode", function(){
-  for(const edit of [q=>{q.android.package='com.tanik.tio';},q=>{q.android.allowBackup=true;},q=>{q.owner='tnyx-23';},q=>{q.extra.eas={projectId:'other'};},q=>{q.updates.url='https://other.example';},q=>{q.updates.enabled=true;},q=>{q.updates.requestHeaders={};},q=>{q.extra.mobileQa.productionDataAllowed=true;},q=>{q.android.intentFilters=[];},q=>{q.scheme='tanik';},q=>{q.platforms=['android','ios'];}]){
+  for(const edit of [q=>{q.android.package='com.tanik.tio';},q=>{q.android.allowBackup=true;},q=>{q.owner='tnyx-23';},q=>{q.extra.eas={projectId:'other'};},q=>{q.updates.url='https://other.example';},q=>{q.updates.enabled=true;},q=>{q.updates.requestHeaders={};},q=>{q.extra.mobileQa.productionDataAllowed=true;},q=>{q.android.intentFilters=[];},q=>{q.scheme='tanik-qa';},q=>{q.android.package='com.tanik.tio.qa';},q=>{q.name='Tanik QA';},q=>{q.slug='tanik-qa';},q=>{q.platforms=['android','ios'];}]){
     const qa=createMobileQaConfig(fixture(),project());edit(qa);assert.throws(()=>validateMobileQaConfig(qa));
   }
+});
+
+test('standalone authority policy excludes legacy descendants and resolves only preparation placeholders', () => {
+  for(const value of ['com.tanik.FileSystemFileProvider','com.tanik.androidx-startup','com.tanik.expo.modules.provider'])assert.equal(isQaProviderAuthority(value),true);
+  for(const value of ['com.tanik','com.tanik.','com.tanik..provider','com.tanik.tio','com.tanik.tio.provider','com.tanik.tio.qa.provider','com.tanik.TIO.provider','com.tanikx.provider','com.tanik. provider','${applicationId}.provider',null])assert.equal(isQaProviderAuthority(value),false);
+  assert.equal(isQaProviderAuthority('${applicationId}.provider',true),true);
+  assert.equal(isQaProviderAuthority('${applicationId}.tio.provider',true),false);
+  assert.equal(isQaProviderAuthority('${applicationId}.tio.qa.provider',true),false);
 });
 
 test("ephemeral signing only admits fresh install or measured same-certificate upgrade candidate", function(){

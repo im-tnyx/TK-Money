@@ -4,7 +4,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, unlinkSyn
 import { createRequire } from 'node:module';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { QA_IDENTITY, createMobileQaConfig, validateMobileQaConfig, requireProductionProject } from './mobile-qa-identity.mjs';
+import { QA_IDENTITY, createMobileQaConfig, validateMobileQaConfig, requireProductionProject, isQaProviderAuthority } from './mobile-qa-identity.mjs';
 
 export const GRADLE = Object.freeze({
   "url": "https\\://services.gradle.org/distributions/gradle-9.4.1-bin.zip",
@@ -65,7 +65,7 @@ export function verifyNativeManifest(xml,patched=false){
   for(const kind of ['activity','activity-alias','service','receiver','provider']){
     for(const component of app[kind]??[]){
       const authority=component.$?.['android:authorities'];
-      if(authority&&authority.split(';').some(v=>!(v===QA_IDENTITY.androidPackage||v.startsWith(QA_IDENTITY.androidPackage+'.')||v==='${applicationId}'||v.startsWith('${applicationId}.'))))throw Error('Non-QA provider authority.');
+      if(authority&&authority.split(';').some(v=>!isQaProviderAuthority(v,true)))throw Error('Non-QA provider authority.');
       for(const filter of component['intent-filter']??[]){
         if(filter.$?.['android:autoVerify']==='true')throw Error('QA must not register verified app links.');
         for(const item of filter.data??[]){
@@ -198,7 +198,7 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
   await AndroidConfig.Manifest.writeAndroidManifestAsync(manifestPath,xml);
   verifyNativeManifest(await AndroidConfig.Manifest.readAndroidManifestAsync(manifestPath),true);
   const strings=readFileSync(regular(join(main,'res/values/strings.xml'),root),'utf8');
-  if(!/<string\s+name="app_name"[^>]*>Tanik QA<\/string>/.test(strings))throw Error('Generated QA application label mismatch.');
+  if(!/<string\s+name="app_name"[^>]*>Tanik<\/string>/.test(strings))throw Error('Generated QA application label mismatch.');
   // Preserve the real Expo Router entry and existing __DEV__ gates.
   const entry=run(root,process.execPath,['-e',"require('expo/scripts/resolveAppEntry')",root,'android','absolute'],true).trim();
   regular(entry,root);

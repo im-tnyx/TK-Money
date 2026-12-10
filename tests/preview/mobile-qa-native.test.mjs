@@ -4,25 +4,35 @@ import { readFileSync } from 'node:fs';
 import { GRADLE, pinGradleWrapper, patchMainApplication, patchAppGradle, verifyNativeManifest, backupRules, verifyDevelopmentBundle } from '../../scripts/native/prepare-mobile-qa-native.mjs';
 
 const templateProps="distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-9.4.1-bin.zip\nnetworkTimeout=10000\nvalidateDistributionUrl=true\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n";
-const hostText="package com.tanik.tio.qa\nclass MainApplication { val host = ExpoReactHostFactory.getDefaultReactHost(\n context = applicationContext,\n packageList = packages\n) }\n";
+const hostText="package com.tanik\nclass MainApplication { val host = ExpoReactHostFactory.getDefaultReactHost(\n context = applicationContext,\n packageList = packages\n) }\n";
 const factoryText="fun getDefaultReactHost(jsBundleAssetPath: String = \"index.android.bundle\", useDevSupport: Boolean = true) {}";
-const gradleText="react {\n autolinkLibrariesWithApp()\n}\nandroid {\n namespace \"com.tanik.tio.qa\"\n defaultConfig {\n applicationId 'com.tanik.tio.qa'\n }\n}\n";
+const gradleText="react {\n autolinkLibrariesWithApp()\n}\nandroid {\n namespace \"com.tanik\"\n defaultConfig {\n applicationId 'com.tanik'\n }\n}\n";
 const DOMAINS=["root","file","database","sharedpref","external","device_root","device_file","device_database","device_sharedpref"];
 function manifestFixture(){
   return {manifest:{$:{},application:[{$:{'android:name':'.MainApplication','android:allowBackup':'false','android:label':'@string/app_name'},
     'meta-data':[{$:{'android:name':'expo.modules.updates.ENABLED','android:value':'false'}},{$:{'android:name':'expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH','android:value':'NEVER'}}],
-    activity:[{'intent-filter':[{data:[{$:{'android:scheme':'tanik-qa'}}]}]}],provider:[{$:{'android:authorities':'${applicationId}.FileProvider'}}]}]}};
+    activity:[{'intent-filter':[{data:[{$:{'android:scheme':'tanik'}}]}]}],provider:[{$:{'android:authorities':'${applicationId}.FileProvider'}}]}]}};
 }
 
 test("pin exact official wrapper checksums and reject drift", function(){const result=pinGradleWrapper(templateProps,GRADLE.jarSha256);assert.ok(result.includes('distributionSha256Sum='+GRADLE.distributionSha256));assert.equal(pinGradleWrapper(result,GRADLE.jarSha256),result);for(const text of [templateProps.replace('9.4.1','9.5.0'),templateProps+'distributionUrl=other\n',templateProps+'distributionSha256Sum=bad\n',templateProps+'unknown=value\n'])assert.throws(()=>pinGradleWrapper(text,GRADLE.jarSha256));assert.throws(()=>pinGradleWrapper(templateProps,'a'.repeat(64)));});
 
-test("patch only the expected native host", function(){assert.ok(patchMainApplication(hostText,factoryText).includes('useDevSupport = false,'));assert.throws(()=>patchMainApplication(hostText,'other'));assert.throws(()=>patchMainApplication(hostText.replace('com.tanik.tio.qa','com.tanik.tio'),factoryText));assert.throws(()=>patchMainApplication(patchMainApplication(hostText,factoryText),factoryText));});
+test("patch only the expected native host", function(){assert.ok(patchMainApplication(hostText,factoryText).includes('useDevSupport = false,'));assert.throws(()=>patchMainApplication(hostText,'other'));assert.throws(()=>patchMainApplication(hostText.replace('com.tanik','com.tanik.tio'),factoryText));assert.throws(()=>patchMainApplication(patchMainApplication(hostText,factoryText),factoryText));});
 
-test("debug variant consumes embedded JS and rejects identity or variant drift", function(){assert.ok(patchAppGradle(gradleText).includes('debuggableVariants = ["debug"]'));for(const g of [gradleText.replace('com.tanik.tio.qa','com.tanik.tio'),gradleText+'applicationIdSuffix ".bad"\n',gradleText+'react {\n}\n',patchAppGradle(gradleText)])assert.throws(()=>patchAppGradle(g));});
+test("debug variant consumes embedded JS and rejects identity or variant drift", function(){assert.ok(patchAppGradle(gradleText).includes('debuggableVariants = ["debug"]'));for(const g of [gradleText.replace('com.tanik','com.tanik.tio'),gradleText+'applicationIdSuffix ".bad"\n',gradleText+'react {\n}\n',patchAppGradle(gradleText)])assert.throws(()=>patchAppGradle(g));});
 
-test("manifest permits isolated QA scheme and dynamic authority, requires backup rules after patch", function(){const xml=manifestFixture(),app=verifyNativeManifest(xml);app.$['android:fullBackupContent']='@xml/tanik_qa_backup_rules';app.$['android:dataExtractionRules']='@xml/tanik_qa_data_extraction_rules';assert.equal(verifyNativeManifest(xml,true),app);assert.throws(()=>verifyNativeManifest(xml));});
+test("manifest permits canonical scheme and dynamic authority, requires backup rules after patch", function(){const xml=manifestFixture(),app=verifyNativeManifest(xml);app.$['android:fullBackupContent']='@xml/tanik_qa_backup_rules';app.$['android:dataExtractionRules']='@xml/tanik_qa_data_extraction_rules';assert.equal(verifyNativeManifest(xml,true),app);assert.throws(()=>verifyNativeManifest(xml));});
 
-test("manifest rejects production schemes, OTA, shared UID, backup and provider drift", function(){for(const edit of [m=>{m.$['android:sharedUserId']='other';},m=>{m.application[0].$['android:allowBackup']='true';},m=>{m.application[0]['meta-data'][0].$['android:value']='true';},m=>{m.application[0]['meta-data'].push({$:{'android:name':'expo.modules.updates.EXPO_UPDATE_URL','android:value':'https://u.expo.dev/other'}});},m=>{m.application[0].activity[0]['intent-filter'][0].data[0].$['android:scheme']='tanik';},m=>{m.application[0].provider[0].$['android:authorities']='com.tanik.tio.provider';},m=>{m.application[0].$['android:dataExtractionRules']='@xml/other';}]){const xml=manifestFixture();edit(xml.manifest);assert.throws(()=>verifyNativeManifest(xml));}});
+test("manifest rejects production schemes, OTA, shared UID, backup and provider drift", function(){for(const edit of [m=>{m.$['android:sharedUserId']='other';},m=>{m.application[0].$['android:allowBackup']='true';},m=>{m.application[0]['meta-data'][0].$['android:value']='true';},m=>{m.application[0]['meta-data'].push({$:{'android:name':'expo.modules.updates.EXPO_UPDATE_URL','android:value':'https://u.expo.dev/other'}});},m=>{m.application[0].activity[0]['intent-filter'][0].data[0].$['android:scheme']='tanik-qa';},m=>{m.application[0].provider[0].$['android:authorities']='com.tanik.tio.provider';},m=>{m.application[0].provider[0].$['android:authorities']='com.tanik.tio.qa.provider';},m=>{m.application[0].provider[0].$['android:authorities']='${applicationId}.tio.provider';},m=>{m.application[0].provider[0].$['android:authorities']='${applicationId}.tio.qa.provider';},m=>{m.application[0].$['android:dataExtractionRules']='@xml/other';}]){const xml=manifestFixture();edit(xml.manifest);assert.throws(()=>verifyNativeManifest(xml));}});
+
+test('generated manifest accepts a literal canonical authority but rejects former QA package', () => {
+  const valid=manifestFixture();
+  valid.manifest.$.package='com.tanik';
+  valid.manifest.application[0].provider[0].$['android:authorities']='com.tanik.FileProvider';
+  verifyNativeManifest(valid);
+  for(const pkg of ['com.tanik.tio','com.tanik.tio.qa']){
+    const xml=manifestFixture();xml.manifest.$.package=pkg;assert.throws(()=>verifyNativeManifest(xml));
+  }
+});
 
 test("backup rules exclude listed domains in cloud and device transfer", function(){const rules=backupRules();for(const domain of DOMAINS){assert.equal(rules.legacy.split('domain="'+domain+'"').length-1,1);assert.equal(rules.extraction.split('domain="'+domain+'"').length-1,2);}assert.ok(rules.extraction.includes('<cloud-backup>'));assert.ok(rules.extraction.includes('<device-transfer>'));});
 

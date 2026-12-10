@@ -1,4 +1,5 @@
-// QA2a owner-accepted isolated Android QA profile. Pure functions only: this file
+// QA4b standalone Android identity; preserve the existing Expo/EAS baseline.
+// Pure functions only: this file
 // never reads credentials, generates keys, modifies source files or builds.
 // Native generation is scratch-only; actual signing remains a later operation.
 
@@ -10,15 +11,31 @@ const PRODUCTION = Object.freeze({
   "iosBundleIdentifier": "com.tanik.tio"
 });
 export const QA_IDENTITY = Object.freeze({
-  "androidPackage": "com.tanik.tio.qa",
-  "name": "Tanik QA",
-  "slug": "tanik-qa",
-  "scheme": "tanik-qa",
+  "androidPackage": "com.tanik",
+  "name": "Tanik",
+  "slug": "tanik",
+  "scheme": "tanik",
   "platform": "android",
   "dataMode": "synthetic-only",
   "signingMode": "ephemeral-debug",
   "upgradePolicy": "same-certificate-only"
 });
+
+// The previous Expo/EAS identity (and its former QA descendant) is a
+// reserved namespace, even though both begin with the shorter new package.
+// Resolve the reviewed Gradle placeholder only at the preparation boundary.
+export function isQaProviderAuthority(authority, allowPlaceholder = false) {
+  if (typeof authority !== 'string') return false;
+  const placeholder = '${applicationId}.';
+  const prefix = QA_IDENTITY.androidPackage + '.';
+  const resolved = allowPlaceholder && authority.startsWith(placeholder)
+    ? prefix + authority.slice(placeholder.length) : authority;
+  const legacy = PRODUCTION.androidPackage.toLowerCase();
+  const normalized = resolved.toLowerCase();
+  return resolved.startsWith(prefix) &&
+    /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(resolved.slice(prefix.length)) &&
+    normalized !== legacy && !normalized.startsWith(legacy + '.');
+}
 
 export function requireProductionProject(project) {
   for (const key of Object.keys(PRODUCTION)) {

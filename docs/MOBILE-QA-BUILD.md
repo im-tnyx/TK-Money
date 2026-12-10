@@ -1,6 +1,6 @@
 # Tanik Mobile QA Build
 
-Status: QA4a integrated audit fixes candidate; actual native build/upload NOT_RUN. This workflow does not yet create an APK. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
+Status: QA4b standalone Android identity candidate; actual native build/upload NOT_RUN. No verified APK is available yet. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
 
 ## Manual workflow
 
@@ -42,7 +42,13 @@ The preparation job checks out only reviewed orchestration from the dispatch SHA
 
 Owner accepted the QA2a isolated identity/signing policy with Go on 2026-12-10 IST. QA2b implements scratch native generation; QA2c implements ephemeral signing; actual execution remains pending. QA2b must inspect the actual SDK template, verify and pin the generated Gradle wrapper/distribution checksum and decide any required dependency lifecycle scripts. The expected wrapper version is from the SDK 58 bare-minimum template, not a verified generated full-app wrapper. No Android build acceptance is claimed at QA1c.
 
-## QA2a isolated Android identity and signing (accepted for synthetic QA)
+## QA4b canonical standalone identity (current candidate)
+
+The owner-directed target for new standalone Tanik builds is `com.tanik`, display name Tanik, slug/scheme `tanik`, and no .qa package suffix. QA4b implements this in the Android scratch projection, generated namespace/application ID checks, APK badging, merged manifest/resource verification and public build-info. The existing source Expo/EAS project remains `com.tanik.tio` on both platforms; its app config, project ID, preview workflow, channel and Expo Go SDK policy are unchanged. This is a compatibility-preserving transitional boundary, not a completed cross-lane migration or a second EAS project. Existing Android installs under the old package cannot be upgraded in place to the new package. The iOS `com.tanik` bundle ID remains a target for QA6, not an implemented iOS build.
+
+The shorter package prefix includes the legacy `com.tanik.tio` namespace. Reject both that namespace and its former QA descendants in source/merged provider authorities, including placeholders that would resolve to them, and require the exact new package, scheme, custom permission and resource identity. Shared identity changes, Play/App Store identifier availability and credential ownership remain owner-gated. Actual Expo Prebuild, Gradle, manifest, provider/deep-link behavior on device and existing EAS device behavior remain NOT_RUN. Keep synthetic-only, backup exclusions, embedded development JS, disabled QA OTA, no EAS metadata and run-local signing unchanged; never install over real-data storage. Persistent signing is QA4d. Current artifact filenames and workflow contract remain until the separate interface/packaging slice.
+
+## QA2a isolated Android identity and signing (historical; identity superseded by QA4b)
 
 Owner acceptance: Go on 2026-12-10 IST in the PR #33 project conversation following the explicit QA2a identity/ephemeral signing proposal. Approval covers isolated synthetic QA and fresh-install policy, not production identity or stable key custody.
 

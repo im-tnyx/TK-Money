@@ -4,10 +4,11 @@ import { constants, copyFileSync, lstatSync, readFileSync, readdirSync, realpath
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyCertificate, verifyBadging } from './compile-mobile-qa-apk.mjs';
+import { QA_IDENTITY } from './mobile-qa-identity.mjs';
 import { FINAL_CHECKS as CHECKS } from './verify-mobile-qa-apk.mjs';
 
 const DIGEST=/^[a-f0-9]{64}$/,SHA=/^[a-f0-9]{40}$/,NUM=/^[1-9][0-9]*$/;
-const PKG="com.tanik.tio.qa",APK="Tanik-QA.apk",NAMES=Object.freeze(["Tanik-QA.apk","SHA256SUMS","build-info.json"]);
+const PKG=QA_IDENTITY.androidPackage,APK="Tanik-QA.apk",NAMES=Object.freeze(["Tanik-QA.apk","SHA256SUMS","build-info.json"]);
 const FIXED=Object.freeze({
   "node": "v24.22.3",
   "npm": "11.19.1",
@@ -37,14 +38,14 @@ export function publicBuildInfo(report,compile,context,measured){
     s.manifestSha256!==c.manifestDigest||s.lockSha256!==c.lockDigest||r?.id!==c.runId||r.number!==c.runNumber||r.attempt!==c.attempt||
     report.dataMode!=='synthetic-only'||report.fullIntegrityAccepted!==true||report.deviceAccepted!==false||
     !report.checks||Object.keys(report.checks).length!==CHECKS.length||CHECKS.some(k=>report.checks[k]!==true)||
-    m?.allowBackup!==false||m.otaEnabled!==false||!Array.isArray(m.schemes)||!m.schemes.includes('tanik-qa')||m.schemes.some(x=>!['tanik-qa',PKG].includes(x))||
+    m?.allowBackup!==false||m.otaEnabled!==false||!Array.isArray(m.schemes)||!m.schemes.includes(QA_IDENTITY.scheme)||m.schemes.some(x=>![QA_IDENTITY.scheme,PKG].includes(x))||
     !isString(m.legacyBackupResource,/^res\/[A-Za-z0-9_/-]+\.xml$/)||!isString(m.extractionResource,/^res\/[A-Za-z0-9_/-]+\.xml$/)||m.legacyBackupResource===m.extractionResource)throw Error('Missing or mismatched final verification.');
-  if(a?.name!=='app-debug.apk'||a.package!==PKG||a.label!=='Tanik QA'||a.variant!=='debug'||a.abi!=='arm64-v8a'||a.signingMode!=='ephemeral-debug'||
+  if(a?.name!=='app-debug.apk'||a.package!==PKG||a.label!==QA_IDENTITY.name||a.variant!=='debug'||a.abi!=='arm64-v8a'||a.signingMode!=='ephemeral-debug'||
     !isString(a.versionName,/^\d{1,6}\.\d{1,6}\.\d{1,6}$/)||!Number.isSafeInteger(a.versionCode)||a.versionCode<1||
     !isString(a.sha256,DIGEST)||!isString(a.certificateSha256,DIGEST)||!isString(a.bundleSha256,DIGEST)||
     !Number.isSafeInteger(a.bytes)||a.bytes<1||!Number.isSafeInteger(a.bundleBytes)||a.bundleBytes<100||
     measured?.sha256!==a.sha256||measured.bytes!==a.bytes)throw Error('Final APK identity or measured bytes mismatch.');
-  if(compile?.sourceSha!==c.sourceSha||compile.applicationId!==PKG||compile.label!=='Tanik QA'||compile.mode!=='embedded-development-synthetic-only'||
+  if(compile?.sourceSha!==c.sourceSha||compile.applicationId!==PKG||compile.label!==QA_IDENTITY.name||compile.mode!=='embedded-development-synthetic-only'||
     compile.abi!==a.abi||compile.variant!==a.variant||compile.signingMode!==a.signingMode||compile.apkName!==a.name||compile.apkBuilt!==true||compile.fullIntegrityAccepted!==false||compile.deviceAccepted!==false||
     compile.versionCode!==a.versionCode||compile.versionName!==a.versionName||compile.certificateSha256!==a.certificateSha256||compile.apkSha256!==a.sha256||compile.apkBytes!==a.bytes||compile.bundleSha256!==a.bundleSha256||compile.signedGradleSha256!==p?.signedGradleSha256)throw Error('Compile evidence does not match final verification.');
   if(Object.entries(FIXED).some(([k,v])=>t?.[k]!==v)||!isString(t?.java,/^openjdk 17(?:\.\d+){0,3}(?:[ +\-][A-Za-z0-9. +\-]+)?$/)||t.java.length>120)throw Error('Unexpected measured toolchain.');
@@ -58,7 +59,7 @@ export function publicBuildInfo(report,compile,context,measured){
   return {schemaVersion:1,artifact:{name:artifactName(c),retentionDays:7},repository:c.repository,
     source:{kind:c.source,prNumber:c.prNumber||null,sha:c.sourceSha,baseSha:c.baseSha,orchestrationSha:c.orchestrationSha,manifestSha256:c.manifestDigest,lockSha256:c.lockDigest},
     run:{id:c.runId,number:c.runNumber,attempt:c.attempt},toolchain:{...FIXED,javaVersion},
-    apk:{name:APK,package:PKG,label:'Tanik QA',variant:'debug',abi:'arm64-v8a',versionName:a.versionName,versionCode:a.versionCode,sha256:a.sha256,bytes:a.bytes,certificateSha256:a.certificateSha256,signingMode:'ephemeral-debug',bundleSha256:a.bundleSha256,bundleBytes:a.bundleBytes},
+    apk:{name:APK,package:PKG,label:QA_IDENTITY.name,variant:'debug',abi:'arm64-v8a',versionName:a.versionName,versionCode:a.versionCode,sha256:a.sha256,bytes:a.bytes,certificateSha256:a.certificateSha256,signingMode:'ephemeral-debug',bundleSha256:a.bundleSha256,bundleBytes:a.bundleBytes},
     prepared:{templateSha256:p.templateSha256,manifestSha256:p.manifestSha256,hostSha256:p.hostSha256,appGradleSha256:p.appGradleSha256,signedGradleSha256:p.signedGradleSha256},nativeLibraryCount:libs.length,minNativeLoadAlignment:Math.min(...libs.map(l=>l.minLoadAlignment)),
     checks:Object.fromEntries(CHECKS.map(k=>[k,true])),allowBackup:false,otaEnabled:false,dataMode:'synthetic-only',fullIntegrityAccepted:true,deviceAccepted:false};
 }

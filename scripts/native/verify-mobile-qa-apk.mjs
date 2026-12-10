@@ -3,13 +3,13 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validateMobileQaConfig } from './mobile-qa-identity.mjs';
+import { QA_IDENTITY, validateMobileQaConfig, isQaProviderAuthority } from './mobile-qa-identity.mjs';
 import { verifyBadging, verifyCertificate, verifyApkEntries, verifyOutputMetadata, verifyPreparation, restoreQaSigning } from './compile-mobile-qa-apk.mjs';
 import { GRADLE, pinGradleWrapper, verifyDevelopmentBundle } from './prepare-mobile-qa-native.mjs';
 
-const PKG="com.tanik.tio.qa",SCHEME="tanik-qa",A='android:';
+const PKG=QA_IDENTITY.androidPackage,SCHEME=QA_IDENTITY.scheme,A='android:';
 const DOMAINS=Object.freeze(["root","file","database","sharedpref","external","device_root","device_file","device_database","device_sharedpref"]);
-const BASE_PERMISSIONS=Object.freeze(["android.permission.INTERNET","android.permission.ACCESS_NETWORK_STATE","android.permission.VIBRATE","android.permission.SYSTEM_ALERT_WINDOW","android.permission.READ_EXTERNAL_STORAGE","android.permission.WRITE_EXTERNAL_STORAGE","android.permission.WAKE_LOCK","android.permission.FOREGROUND_SERVICE","com.tanik.tio.qa.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"]);
+const BASE_PERMISSIONS=Object.freeze(["android.permission.INTERNET","android.permission.ACCESS_NETWORK_STATE","android.permission.VIBRATE","android.permission.SYSTEM_ALERT_WINDOW","android.permission.READ_EXTERNAL_STORAGE","android.permission.WRITE_EXTERNAL_STORAGE","android.permission.WAKE_LOCK","android.permission.FOREGROUND_SERVICE",PKG+".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"]);
 const NOTIFICATION_PERMISSIONS=Object.freeze(["android.permission.RECEIVE_BOOT_COMPLETED","android.permission.POST_NOTIFICATIONS","com.google.android.c2dm.permission.RECEIVE"]);
 const EXPORTS=Object.freeze({"androidx.profileinstaller.ProfileInstallReceiver":"android.permission.DUMP","androidx.work.impl.diagnostics.DiagnosticsReceiver":"android.permission.DUMP","androidx.work.impl.background.systemjob.SystemJobService":"android.permission.BIND_JOB_SERVICE","com.google.firebase.iid.FirebaseInstanceIdReceiver":"com.google.android.c2dm.permission.SEND"});
 const DIGEST=/^[a-f0-9]{64}$/,SHA=/^[a-f0-9]{40}$/;
@@ -57,7 +57,7 @@ export function verifyManifest(root,notifications=false){
     if(value!==undefined&&!['true','false'].includes(value))throw Error('Unresolved exported flag.');
     if(node.tag==='provider'){
       const list=(attr(node,'authorities')??'').split(';');
-      if(value!=='false'||list.some(x=>!x.startsWith(PKG+'.')||authorities.has(x)))throw Error('Unexpected provider exposure or authority.');
+      if(value!=='false'||list.some(x=>!isQaProviderAuthority(x)||authorities.has(x)))throw Error('Unexpected provider exposure or authority.');
       list.forEach(x=>authorities.add(x));
     }
     if(value===undefined&&filters.length)throw Error('Intent component missing explicit exported flag.');
@@ -162,7 +162,7 @@ export function verifyRun(run){
 }
 
 export function verifyCompileEvidence(build,prep,run,actual){
-  if(build?.sourceSha!==run.sourceSha||prep?.sourceSha!==run.sourceSha||build.applicationId!==PKG||prep.applicationId!==PKG||build.label!=='Tanik QA'||prep.label!=='Tanik QA'||
+  if(build?.sourceSha!==run.sourceSha||prep?.sourceSha!==run.sourceSha||build.applicationId!==PKG||prep.applicationId!==PKG||build.label!==QA_IDENTITY.name||prep.label!==QA_IDENTITY.name||
     build.mode!=='embedded-development-synthetic-only'||prep.mode!==build.mode||build.abi!=='arm64-v8a'||build.variant!=='debug'||build.signingMode!=='ephemeral-debug'||build.apkName!=='app-debug.apk'||build.apkBuilt!==true||build.fullIntegrityAccepted!==false||build.deviceAccepted!==false||
     prep.apkBuilt!==false||prep.deviceAccepted!==false||!Number.isSafeInteger(build.versionCode)||build.versionCode<1||!/^\d+\.\d+\.\d+$/.test(build.versionName)||!DIGEST.test(build.certificateSha256))throw Error('Invalid compile evidence.');
   for(const [key,expected] of Object.entries({apkSha256:actual.apkSha256,bundleSha256:actual.bundleSha256,signedGradleSha256:actual.signedGradleSha256})){
@@ -258,7 +258,7 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
   if(sha(apk)!==actual.apkSha256)throw Error('APK changed during verification.');
   const report={schemaVersion:1,repository:info.repository,source:{kind:info.source,prNumber:info.prNumber||null,sha:info.sourceSha,baseSha:info.baseSha,orchestrationSha:info.orchestrationSha,manifestSha256:info.manifestDigest,lockSha256:info.lockDigest},
     run:{id:info.runId,number:info.runNumber,attempt:info.attempt},toolchain:{node:process.version,npm:run(root,'npm',['--version']).trim(),java:run(root,join(process.env.JAVA_HOME,'bin/java'),['--version']).trim().split('\n')[0],androidPlatform:'android-37.0',buildTools:'37.0.0',ndk:'27.1.12297006',cmake:'3.22.1',gradle:'9.4.1',gradleDistributionSha256:GRADLE.distributionSha256,gradleWrapperJarSha256:native.gradleWrapperJarSha256},
-    apk:{name:'app-debug.apk',package:PKG,label:'Tanik QA',variant:'debug',abi:'arm64-v8a',...version,sha256:actual.apkSha256,bytes:actual.apkBytes,certificateSha256:build.certificateSha256,signingMode:'ephemeral-debug',bundleSha256:actual.bundleSha256,bundleBytes:actual.bundleBytes},
+    apk:{name:'app-debug.apk',package:PKG,label:QA_IDENTITY.name,variant:'debug',abi:'arm64-v8a',...version,sha256:actual.apkSha256,bytes:actual.apkBytes,certificateSha256:build.certificateSha256,signingMode:'ephemeral-debug',bundleSha256:actual.bundleSha256,bundleBytes:actual.bundleBytes},
     manifest:{...manifest,legacyBackupResource:legacyPath,extractionResource:extractionPath,otaEnabled:false,allowBackup:false},nativeLibraries,
     prepared:{templateSha256:native.templateSha256,manifestSha256:native.manifestSha256,hostSha256:native.hostSha256,appGradleSha256,signedGradleSha256:actual.signedGradleSha256},checks:Object.fromEntries(FINAL_CHECKS.map(k=>[k,true])),dataMode:'synthetic-only',fullIntegrityAccepted:true,deviceAccepted:false};
   writeFileSync(join(root,'android/tanik-qa-verification.json'),JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600});

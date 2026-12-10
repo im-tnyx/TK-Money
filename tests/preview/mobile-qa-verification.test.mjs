@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { decodeApkXml, verifyManifest, verifyBackupRules, resourcePath, verifyElf, verifyElfLoadAlignment, verifyRun, verifyCompileEvidence } from '../../scripts/native/verify-mobile-qa-apk.mjs';
 
-const PKG="com.tanik.tio.qa",SCHEME="tanik-qa",DOMAINS=["root","file","database","sharedpref","external","device_root","device_file","device_database","device_sharedpref"];
+const PKG="com.tanik",SCHEME="tanik",DOMAINS=["root","file","database","sharedpref","external","device_root","device_file","device_database","device_sharedpref"];
 function node(tag,attrs={},children=[]){return {tag,attrs,children};}
 
 function manifestFixture(){
@@ -28,16 +28,28 @@ function runFixture(){return {repository:'im-tnyx/TK-Money',source:'pr',platform
 
 function compileFixture(){
   const run=runFixture(),actual={apkSha256:'e'.repeat(64),apkBytes:1000,bundleSha256:'f'.repeat(64),bundleBytes:200,signedGradleSha256:'a'.repeat(64)};
-  const common={sourceSha:run.sourceSha,applicationId:PKG,label:'Tanik QA',mode:'embedded-development-synthetic-only',deviceAccepted:false,bundleSha256:actual.bundleSha256};
+  const common={sourceSha:run.sourceSha,applicationId:PKG,label:'Tanik',mode:'embedded-development-synthetic-only',deviceAccepted:false,bundleSha256:actual.bundleSha256};
   return {run,actual,prep:{...common,apkBuilt:false,bundleBytes:actual.bundleBytes},build:{...common,abi:'arm64-v8a',variant:'debug',signingMode:'ephemeral-debug',apkName:'app-debug.apk',apkBuilt:true,fullIntegrityAccepted:false,versionCode:1,versionName:'0.1.0',certificateSha256:'b'.repeat(64),apkSha256:actual.apkSha256,apkBytes:actual.apkBytes,signedGradleSha256:actual.signedGradleSha256}};
 }
 const children=(node,name)=>node.children.filter(x=>x.tag===name);
 const one=(node,name)=>children(node,name)[0];
-const tableFixture="Package name=com.tanik.tio.qa id=7f\n  type xml id=12 entryCount=2\n    resource 0x7f120001 xml/tanik_qa_backup_rules\n      () (file) res/xml/tanik_qa_backup_rules.xml\n    resource 0x7f120002 xml/tanik_qa_data_extraction_rules\n      () (file) res/xml/tanik_qa_data_extraction_rules.xml\n";
+const tableFixture="Package name=com.tanik id=7f\n  type xml id=12 entryCount=2\n    resource 0x7f120001 xml/tanik_qa_backup_rules\n      () (file) res/xml/tanik_qa_backup_rules.xml\n    resource 0x7f120002 xml/tanik_qa_data_extraction_rules\n      () (file) res/xml/tanik_qa_data_extraction_rules.xml\n";
 
-test("final manifest accepts only QA package, launcher, scheme and reviewed permissions",function(){const x=verifyManifest(manifestFixture());assert.deepEqual(x.schemes,['tanik-qa']);assert.equal(x.providerAuthorities[0],PKG+'.FileSystemFileProvider');assert.equal(x.permissions.length,2);});
+test("final manifest accepts only QA package, launcher, scheme and reviewed permissions",function(){const x=verifyManifest(manifestFixture());assert.deepEqual(x.schemes,['tanik']);assert.equal(x.providerAuthorities[0],PKG+'.FileSystemFileProvider');assert.equal(x.permissions.length,2);});
 
-test("reject final package, shared UID, backup, OTA, provider, permission and export drift",function(){for(const edit of [m=>m.attrs.package='com.tanik.tio',m=>m.attrs['android:sharedUserId']='x',m=>one(m,'application').attrs['android:allowBackup']='true',m=>one(m,'application').attrs['android:debuggable']='false',m=>children(m,'uses-permission')[1].attrs['android:maxSdkVersion']='33',m=>m.children.push(node('uses-permission',{'android:name':'android.permission.READ_SMS'})),m=>children(one(m,'application'),'meta-data')[0].attrs['android:value']='true',m=>children(one(m,'application'),'provider')[0].attrs['android:authorities']='com.tanik.tio.provider',m=>children(one(m,'application'),'provider')[0].attrs['android:exported']='true',m=>one(m,'application').children.push(node('service',{'android:name':'other.Service','android:exported':'true'})),m=>children(children(one(m,'application'),'activity')[0],'intent-filter')[1].children[0].attrs['android:scheme']='tanik']){const m=manifestFixture();edit(m);assert.throws(()=>verifyManifest(m));}});
+test("reject final package, shared UID, backup, OTA, provider, permission and export drift",function(){for(const edit of [m=>m.attrs.package='com.tanik.tio',m=>m.attrs.package='com.tanik.tio.qa',m=>m.attrs['android:sharedUserId']='x',m=>one(m,'application').attrs['android:allowBackup']='true',m=>one(m,'application').attrs['android:debuggable']='false',m=>children(m,'uses-permission')[1].attrs['android:maxSdkVersion']='33',m=>m.children.push(node('uses-permission',{'android:name':'android.permission.READ_SMS'})),m=>children(one(m,'application'),'meta-data')[0].attrs['android:value']='true',m=>children(one(m,'application'),'provider')[0].attrs['android:authorities']='com.tanik.tio.provider',m=>children(one(m,'application'),'provider')[0].attrs['android:authorities']='com.tanik.tio.qa.provider',m=>children(one(m,'application'),'provider')[0].attrs['android:authorities']='${applicationId}.FileSystemFileProvider',m=>children(one(m,'application'),'provider')[0].attrs['android:exported']='true',m=>one(m,'application').children.push(node('service',{'android:name':'other.Service','android:exported':'true'})),m=>children(children(one(m,'application'),'activity')[0],'intent-filter')[1].children[0].attrs['android:scheme']='tanik-qa']){const m=manifestFixture();edit(m);assert.throws(()=>verifyManifest(m));}});
+
+test('merged manifest admits only the canonical custom permission and backup resource package', () => {
+  const m=manifestFixture(),permission=PKG+'.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION';
+  m.children.push(node('uses-permission',{'android:name':permission}),node('permission',{'android:name':permission,'android:protectionLevel':'signature'}));
+  assert.ok(verifyManifest(m).permissions.includes(permission));
+  for(const pkg of ['com.tanik.tio','com.tanik.tio.qa']){
+    const invalid=manifestFixture();
+    invalid.children.push(node('uses-permission',{'android:name':pkg+'.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'}));
+    assert.throws(()=>verifyManifest(invalid));
+    assert.throws(()=>resourcePath(tableFixture.replace('Package name=com.tanik ', 'Package name='+pkg+' '),'@0x7f120001','tanik_qa_backup_rules'));
+  }
+});
 
 test("notification permissions and protected receivers are conditional on reviewed source dependency",function(){const m=manifestFixture();m.children.push(node('uses-permission',{'android:name':'android.permission.POST_NOTIFICATIONS'}));one(m,'application').children.push(node('receiver',{'android:name':'com.google.firebase.iid.FirebaseInstanceIdReceiver','android:exported':'true','android:permission':'com.google.android.c2dm.permission.SEND'}));assert.throws(()=>verifyManifest(m));assert.equal(verifyManifest(m,true).exportedComponents.length,2);delete children(one(m,'application'),'receiver')[0].attrs['android:permission'];assert.throws(()=>verifyManifest(m,true));});
 
@@ -53,7 +65,7 @@ test("compile evidence binds source, bundle, APK and signed Gradle digest",funct
 
 test('decoded APK XML parser uses namespace identity and rejects malformed or entity XML',t=>{
   if(spawnSync('python3',['--version']).error&&!process.env.CI){t.skip('Python 3 required for APK XML parser test');return;}
-  const xml='<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.tanik.tio.qa"><application android:allowBackup="false"/></manifest>';
+  const xml='<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.tanik"><application android:allowBackup="false"/></manifest>';
   assert.equal(decodeApkXml(xml).children[0].attrs['android:allowBackup'],'false');
   assert.throws(()=>decodeApkXml('<manifest>'));
   assert.throws(()=>decodeApkXml('<!DOCTYPE x [<!ENTITY y "value">]><x>&y;</x>'));
