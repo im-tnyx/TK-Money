@@ -6,7 +6,7 @@ import { resolveDisclosureOpticalGeometry } from '../../src/shared/ui/disclosure
 test('tight payment disclosure retains pinned glyph scale and removes only horizontal whitespace', () => {
   const size = accountFormTokens.paymentMode.disclosureIconSize;
   assert.equal(size, 32);
-  assert.equal(accountFormTokens.paymentMode.disclosureGap, 0);
+  assert.equal(accountFormTokens.paymentMode.disclosureGap, 4);
   const glyphs = [
     ['arrow_right', 404, 548.31],
     ['arrow_drop_down', 335.69, 624.31],

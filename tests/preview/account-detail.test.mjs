@@ -54,6 +54,14 @@ test('detail renders one non-sticky monthly summary card with account balance an
   assert.match(detail, /summaryRow: \{ flexDirection: 'row'/);
   assert.match(detail, /lastColumn: \{ borderLeftWidth: StyleSheet.hairlineWidth \}/);
   assert.match(detail, /summaryColumn: \{ flex: 1, minWidth: 0,/);
+  assert.match(detail, /summaryStart: \{ textAlign: I18nManager.isRTL \? 'right' : 'left' \}/);
+  assert.match(detail, /summaryEnd: \{ textAlign: I18nManager.isRTL \? 'left' : 'right' \}/);
+  assert.match(top, /\[caption, styles.summaryStart\]\}>\{isCreditCard \? 'Credit' : 'Deposit'\}/);
+  assert.match(top, /\[amount, styles.summaryStart, \{ color: colors.transactionDeposit \}\]\}>\{model\?\.monthly.deposit/);
+  assert.match(top, /\[caption, styles.summaryEnd\]\}>\{isCreditCard \|\| model\?\.loan \? 'Outstanding' : 'Balance'\}/);
+  assert.match(top, /\[balance, styles.summaryEnd\]\}>\{\(isCreditCard \?/);
+  assert.match(top, /\[caption, styles.center\]\}>Withdraw<\/Text>[\s\S]*?\[amount, styles.center, \{ color: colors.destructive \}\]\}>\{model\?\.monthly.withdraw/);
+  assert.match(top, /\[caption, styles.center\]\}>Total<\/Text>[\s\S]*?\[amount, styles.center\]\}>\{model\?\.monthly.total/);
   assert.match(detail, /balanceCard: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.lg \}/);
   assert.match(scaffold, /paddingHorizontal: props.fullWidthContent \? 0 : layout.screenHorizontalPadding/);
   assert.match(scaffold, /const DetailScrollView = detailSticky \? Animated.ScrollView : ScrollView;/);
@@ -218,7 +226,7 @@ test('shared account detail omits the history heading for all groups without dro
   assert.match(detail, /model \? 'No transactions' : 'History unavailable'/);
 });
 
-test('linked payment mode disclosure trims horizontal SVG whitespace at original scale with zero gap and follows the actual list sheet', () => {
+test('linked payment mode disclosure trims horizontal SVG whitespace at original scale with a 4dp gap and follows the actual list sheet', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const hook = read('src/features/accounts/use-account-detail.ts');
   const icons = read('src/shared/ui/material-symbol.tsx');
@@ -234,7 +242,7 @@ test('linked payment mode disclosure trims horizontal SVG whitespace at original
   assert.match(icons, /resolveDisclosureOpticalGeometry\(props.name, size\)/);
   assert.match(icons, /<MaterialGlyph size=\{size\} color=\{color\} viewBox=\{viewBox\} d=\{symbol.d\} canvasWidth=\{canvasWidth\} \/>/);
   assert.match(tokens, /leading: \{ iconSize: size.dp20/);
-  assert.match(tokens, /paymentMode: \{ disclosureIconSize: size.dp32, disclosureGap: 0,/);
+  assert.match(tokens, /paymentMode: \{ disclosureIconSize: size.dp32, disclosureGap: size.dp4,/);
   assert.match(icons, /arrow_right: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M404-335\.69v-288\.62L548\.31-480 404-335\.69Z'/);
   assert.match(icons, /arrow_drop_down: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M480-411\.69 335\.69-556h288\.62L480-411\.69Z'/);
   assert.match(hook, /onOpenPaymentModes: \(\) => openPaymentSheet\('list'\)/);

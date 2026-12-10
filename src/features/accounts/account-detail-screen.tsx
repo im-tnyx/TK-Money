@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
 import { accountFormTokens, layout, radius, settingsLayoutTokens, settingsRow, spacing, transactionHistoryTokens, typographyTokens } from '../../shared/theme/tokens';
@@ -49,8 +49,8 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
       <View style={styles.balanceCard}>
         <View style={styles.summaryRow}>
           <View style={styles.summaryColumn}>
-            <Text style={[caption, styles.center]}>{isCreditCard ? 'Credit' : 'Deposit'}</Text>
-            <Text style={[amount, styles.center, { color: colors.transactionDeposit }]}>{model?.monthly.deposit ?? '\u2014'}</Text>
+            <Text style={[caption, styles.summaryStart]}>{isCreditCard ? 'Credit' : 'Deposit'}</Text>
+            <Text style={[amount, styles.summaryStart, { color: colors.transactionDeposit }]}>{model?.monthly.deposit ?? '\u2014'}</Text>
           </View>
           <View style={styles.summaryColumn}>
             <Text style={[caption, styles.center]}>Withdraw</Text>
@@ -61,8 +61,8 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
             <Text style={[amount, styles.center]}>{model?.monthly.total ?? '\u2014'}</Text>
           </View>
           <View style={[styles.summaryColumn, !isCreditCard && [styles.lastColumn, { borderLeftColor: dividerColor }]]}>
-            <Text style={[caption, styles.center]}>{isCreditCard || model?.loan ? 'Outstanding' : 'Balance'}</Text>
-            <Text style={[balance, styles.center]}>{(isCreditCard ? model?.creditCard?.outstanding : model?.loan?.outstandingPrincipal ?? model?.balance) ?? '\u2014'}</Text>
+            <Text style={[caption, styles.summaryEnd]}>{isCreditCard || model?.loan ? 'Outstanding' : 'Balance'}</Text>
+            <Text style={[balance, styles.summaryEnd]}>{(isCreditCard ? model?.creditCard?.outstanding : model?.loan?.outstandingPrincipal ?? model?.balance) ?? '\u2014'}</Text>
           </View>
         </View>
         {paymentModes !== null && <View style={[styles.cardDivider, { backgroundColor: dividerColor }]} />}
@@ -134,6 +134,8 @@ const styles = StyleSheet.create({
   dayHeader: { ...transactionHistoryTokens.header, alignItems: 'center', alignSelf: 'stretch', borderBottomWidth: StyleSheet.hairlineWidth },
   summaryColumn: { flex: 1, minWidth: 0, gap: transactionHistoryTokens.summary.labelGap },
   center: { textAlign: 'center' },
+  summaryStart: { textAlign: I18nManager.isRTL ? 'right' : 'left' },
+  summaryEnd: { textAlign: I18nManager.isRTL ? 'left' : 'right' },
   movementIcon: { width: transactionHistoryTokens.leading.size, height: transactionHistoryTokens.leading.size,
     borderRadius: transactionHistoryTokens.leading.radius, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   movementAmounts: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end' },
