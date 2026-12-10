@@ -134,7 +134,12 @@ test('startup rejects PID reuse after a successful poll and checks all identity 
   }
   assert.throws(() => requireStartupIdentity(record.pid, record.startTicks, () => null), /START_IDENTITY_UNKNOWN/);
   const starter = readFileSync(new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url), 'utf8');
-  assert.match(starter, /requireStartupIdentity\(child\.pid, started\.startTicks\);\n\s+writeFileSync\(pending,/);
+  // The persistent supervisor PID is not the managed Metro PID. Preserve
+  // both the original identity predicates and the new pre-publication check.
+  assert.match(starter, /const metroPid = launch\?\.pid \?\? child\.pid;/);
+  assert.match(starter, /if \(launch && \(!started \|\| started\.startTicks !== launch\.startTicks\)\) throw Error\('ACTIVE_METRO_CUSTODY_LOST'\);/);
+  assert.match(starter, /requireStartupIdentity\(metroPid, started\.startTicks\);\n\s+if \(supervisor\) requireRunningMetroCustody\(record, PID_FILE\);\n\s+writeFileSync\(pending,/);
+  assert.match(starter, /pid: metroPid, startTicks: started\.startTicks,/);
 });
 
 test('only newly spawned Metro readiness resamples command-only ownership denials', async () => {
@@ -758,7 +763,8 @@ test('persistent Metro supervisor loss and escaped descendant settlement use act
       'import { syncBuiltinESMExports } from "node:module"; import { setTimeout as wait } from "node:timers/promises";',
       'os.homedir=()=>'+JSON.stringify(dir)+';syncBuiltinESMExports();',
       'const { startAttempt, stopManaged, checkedManagedRecord, withStartupLock }=await import('+JSON.stringify(starter)+');',
-      'const { processStat, readMetroCustodySnapshot, requireSettledMetroCustody }=await import('+JSON.stringify(preflight)+');',
+      'const { processStat, readMetroCustodySnapshot, requireSettledMetroCustody, requirePreviewListenerNow }=await import('+JSON.stringify(preflight)+');',
+      'const projectRoot='+JSON.stringify(fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, ''))+';',
       'const path='+JSON.stringify(path)+',release='+JSON.stringify(release)+',adopted='+JSON.stringify(adopted)+',done='+JSON.stringify(childDone)+';',
       'const read=()=>JSON.parse(readFileSync(path,"utf8"));const checkpoint=async()=>{};',
       'const until=async predicate=>{const end=Date.now()+7000;while(!predicate()){if(Date.now()>end)throw Error("FIXTURE_TIMEOUT");await wait(20)}};',
@@ -774,6 +780,10 @@ test('persistent Metro supervisor loss and escaped descendant settlement use act
       '    assert.equal(existsSync(done),true);assert.equal(existsSync(path),false);',
       '    assert.equal(readMetroCustodySnapshot(path),null);',
       '    await startAttempt("synthetic",false,8084,checkpoint);const second=read();const j=readMetroCustodySnapshot(path);',
+      '    const {pid,startTicks,bootId,port,custodyId}=second;',
+      '    const expected={pid,startTicks,bootId,port,custodyId};',
+      '    assert.deepEqual(requirePreviewListenerNow(expected,path,projectRoot),expected);',
+      '    assert.throws(()=>requirePreviewListenerNow({...expected,custodyId:"55555555-5555-4555-8555-555555555555"},path,projectRoot),/Managed Metro instance changed/);',
       '    const proc=processStat(j.launch.supervisorPid);assert.equal(proc.startTicks,j.launch.supervisorTicks);',
       '    assert.equal(processStat(second.pid).parent,j.launch.supervisorPid);',
       '    assert.equal(proc.session,j.launch.supervisorPid);assert.equal(proc.group,j.launch.supervisorPid);',
@@ -781,6 +791,7 @@ test('persistent Metro supervisor loss and escaped descendant settlement use act
       '    process.kill(j.launch.supervisorPid,"SIGKILL");',
       '    await until(()=>{const p=processStat(j.launch.supervisorPid);return !p||p.state==="Z"});',
       '    assert.equal(processStat(second.pid).startTicks,second.startTicks);',
+      '    assert.throws(()=>requirePreviewListenerNow(expected,path,projectRoot),/ACTIVE_METRO_CUSTODY_LOST/);',
       '    await assert.rejects(stopManaged(second,false,checkpoint),/ACTIVE_METRO_CUSTODY_LOST/);',
       '    await assert.rejects(checkedManagedRecord(true,path),/ACTIVE_METRO_CUSTODY_LOST/);',
       '    assert.deepEqual(read(),second);assert.equal(readMetroCustodySnapshot(path).settled,undefined);',

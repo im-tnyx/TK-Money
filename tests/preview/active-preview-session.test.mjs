@@ -35,6 +35,7 @@ function fixture(overrides = {}) {
   const events = [];
   return { events, ops: {
     requireLocal: async () => { events.push('local'); },
+    requirePublicationCustody: () => { events.push('publication-custody'); return true; },
     read: async path => { assert.equal(path, 'pulls/22'); events.push('read'); return pr(); },
     select: async () => { events.push('select'); return selected; },
     prepare: async () => { events.push('prepare'); },
@@ -890,3 +891,124 @@ test('event recovery is durable before the first command and retarget is exact-r
       assert.deepEqual(readPendingRefresh(path), promoted);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
+
+
+const finalCandidateMetro = { ...metro, pid: 2345, startTicks: '55',
+  custodyId: '44444444-4444-4444-4444-444444444444' };
+
+// Model the metadata race explicitly, after the earlier successful
+// verification. The final local proof must use the actual local candidate
+// rather than the pre-refresh session or the superseding remote SHA.
+function publicationFixture(kind) {
+  const f = eventFixture();
+  let reads = 0;
+  const finalRead = kind === 'unchanged' ? 1 : 3;
+  f.ops.read = async () => {
+    reads++;
+    f.events.push('read');
+    return pr(kind === 'unchanged' ? head : kind === 'superseded' && reads === finalRead ? 'd'.repeat(40) : next);
+  };
+  f.ops.verify = async () => {
+    f.events.push('verify');
+    return finalCandidateMetro;
+  };
+  return { ...f, finalMetadataRead: () => reads === finalRead,
+    expected: kind === 'unchanged' ? session : { ...session, head: next, metro: finalCandidateMetro } };
+}
+
+test('event final publication rechecks exact local candidate after final metadata for unchanged/refreshed/superseded', async () => {
+  for (const kind of ['unchanged', 'refreshed', 'superseded']) {
+    const f = publicationFixture(kind);
+    let finalLocal = 0, finalCustody = 0;
+    f.ops.requireLocal = async (candidate, ctx) => {
+      if (!f.finalMetadataRead()) return;
+      await ctx.checkpoint();
+      assert.deepEqual(candidate, f.expected);
+      assert.equal(f.snapshot().writes, 0);
+      assert.equal(f.snapshot().finishes, 0);
+      finalLocal++;
+      f.events.push('final-local');
+    };
+    f.ops.requirePublicationCustody = candidate => {
+      assert.deepEqual(candidate, f.expected);
+      assert.equal(finalLocal, 1);
+      assert.equal(f.snapshot().writes, 0);
+      assert.equal(f.snapshot().finishes, 0);
+      finalCustody++;
+      f.events.push('publication-custody');
+      return true;
+    };
+    assert.equal(await f.callbacks.reconcile(f.ctx), kind);
+    assert.deepEqual(f.events.slice(-3), ['read', 'final-local', 'publication-custody']);
+    assert.equal(finalCustody, 1);
+    assert.deepEqual(f.snapshot().record, f.expected);
+    assert.equal(f.snapshot().writes, kind === 'unchanged' ? 0 : 1);
+    assert.equal(f.snapshot().finishes, 1);
+    assert.equal(f.snapshot().pending, null);
+  }
+});
+
+test('event final source or supervisor loss retains recovery checkpoint and denies every publication disposition', async () => {
+  for (const kind of ['unchanged', 'refreshed', 'superseded']) {
+    for (const denial of ['ACTIVE_WORKTREE_DENIED', 'ACTIVE_METRO_CUSTODY_LOST']) {
+      const f = publicationFixture(kind);
+      f.ops.requireLocal = async candidate => {
+        if (!f.finalMetadataRead()) return;
+        assert.deepEqual(candidate, f.expected);
+        if (denial === 'ACTIVE_WORKTREE_DENIED') throw Error(denial);
+      };
+      f.ops.requirePublicationCustody = candidate => {
+        assert.equal(denial, 'ACTIVE_METRO_CUSTODY_LOST');
+        assert.deepEqual(candidate.metro, f.expected.metro);
+        throw Error(denial);
+      };
+      await assert.rejects(f.callbacks.reconcile(f.ctx), { message: denial });
+      assert.deepEqual(f.snapshot().record, session);
+      assert.equal(f.snapshot().writes, 0);
+      assert.equal(f.snapshot().finishes, 0);
+      assert.equal(f.snapshot().pending.target, f.expected.head);
+      await f.callbacks.revoke({ generation, pr: session.pr });
+      assert.equal(f.snapshot().revokes, 1);
+      assert.equal(f.snapshot().pending.target, f.expected.head);
+    }
+  }
+});
+
+test('Stop or generation replacement during final local or synchronous custody check cannot publish', async () => {
+  const replacement = { ...session, generation: '55555555-5555-4555-8555-555555555555' };
+  for (const stage of ['local', 'custody']) {
+    for (const reason of ['stop', 'replace']) {
+      const f = publicationFixture('refreshed');
+      const interrupt = () => reason === 'stop' ? f.controller.abort() : f.replace(replacement);
+      f.ops.requireLocal = async () => {
+        if (stage === 'local' && f.finalMetadataRead()) interrupt();
+      };
+      f.ops.requirePublicationCustody = () => {
+        assert.equal(stage, 'custody');
+        interrupt();
+        return true;
+      };
+      await assert.rejects(f.callbacks.reconcile(f.ctx), {
+        message: reason === 'stop' ? 'ACTIVE_REFRESH_ABORTED' : 'ACTIVE_GENERATION_CHANGED',
+      });
+      assert.equal(f.snapshot().writes, 0);
+      assert.equal(f.snapshot().finishes, 0);
+      assert.equal(f.snapshot().pending.target, next);
+      await f.callbacks.revoke({ generation, pr: session.pr });
+      assert.equal(f.snapshot().revokes, reason === 'stop' ? 1 : 0);
+      if (reason === 'replace') assert.deepEqual(f.snapshot().record, replacement);
+      assert.equal(f.snapshot().pending.target, next);
+    }
+  }
+});
+
+test('event publication requires an explicit synchronous custody result', async () => {
+  for (const guard of [undefined, () => false, async () => true]) {
+    const f = publicationFixture('refreshed');
+    f.ops.requirePublicationCustody = guard;
+    await assert.rejects(f.callbacks.reconcile(f.ctx), /^Error: ACTIVE_PUBLICATION_DENIED$/);
+    assert.equal(f.snapshot().writes, 0);
+    assert.equal(f.snapshot().finishes, 0);
+    assert.equal(f.snapshot().pending.target, next);
+  }
+});

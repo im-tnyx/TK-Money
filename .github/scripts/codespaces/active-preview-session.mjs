@@ -9,7 +9,8 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { setTimeout as wait, setImmediate as yieldIO } from 'node:timers/promises';
 import { TextDecoder } from 'node:util';
-import { currentBootId, processStat, requirePreviewListener, runSettledPreviewCommand } from './preflight-pr-codespaces-preview.mjs';
+import { currentBootId, processStat, requirePreviewListener, requirePreviewListenerNow,
+  runSettledPreviewCommand } from './preflight-pr-codespaces-preview.mjs';
 import { ACTIVE_REFRESH_PENDING_FILE, requireGitLfs, requireNoInterruptedRefresh,
   requireCompleteDependencies, syncSelected, syncStateDirectory, withStartupLock, requireEventGitLfs } from '../../../scripts/codespaces/start-codespace-expo.mjs';
 import { selectOwnerPreview } from './authorize-codespaces-preview.mjs';
@@ -649,12 +650,31 @@ export async function runSessionCycle(generation, identity, io, ops, eventInput)
     }
     throw error;
   }
-  if (pending && !mutationEntered && (!event || prepared)) {
+  // The last metadata response can arrive after the verified local Metro,
+  // supervisor or checkout changed. Recheck the actual local candidate
+  // (including the verified superseded head, never the newer remote hint).
+  // On any denial preserve the existing interrupted checkpoint.
+  const publication = event && ['unchanged', 'updated', 'refreshed', 'superseded'].includes(result.kind)
+    ? (result.session ?? session) : null;
+  if (publication) {
+    await event.checkpoint();
+    await ops.requireLocal(publication, event);
+  } else if (pending && !mutationEntered && (!event || prepared)) {
     await ops.requireLocal(session, ...(event ? [event] : []));
   }
   if (event) await event.checkpoint();
-  // No await between the final generation fence and synchronous record
-  // mutation/checkpoint completion. All of this runs under the lifecycle lock.
+  if (publication) {
+    // No asynchronous yield after this fresh custody/listener sample.
+    // Require the synchronous operation to succeed explicitly; a missing
+    // or promise-valued operation is not a publication authorization.
+    if (typeof ops.requirePublicationCustody !== 'function' ||
+        ops.requirePublicationCustody(publication) !== true) deny('ACTIVE_PUBLICATION_DENIED');
+    requireActiveSignal(event.signal);
+    if (!sameRecord(io.read(), session)) throw new ActiveCycleFence('ACTIVE_GENERATION_CHANGED');
+  }
+  // No await between the final generation/custody fence and synchronous
+  // record mutation/checkpoint completion. The lifecycle lock serializes
+  // trusted callers, not external process death or same-UID interference.
   if (result.kind === 'revoke') {
     io.revoke();
     if (pending) io.finish(pending);
@@ -696,6 +716,13 @@ export function createEventCycleCallbacks(generation, pr, identity, io, ops, loc
 
 const operations = read => ({
   requireLocal,
+  requirePublicationCustody: candidate => {
+    assertContext(candidate.name, candidate.id);
+    if (bootIdentity() !== candidate.boot) deny('ACTIVE_BOOT_CHANGED');
+    requireCompleteDependencies();
+    requirePreviewListenerNow(candidate.metro);
+    return true;
+  },
   read: (path, event) => read(path, event?.signal),
   select: (captured, session, event) => selectSnapshot(captured, session, async path => {
     if (event) await event.checkpoint();

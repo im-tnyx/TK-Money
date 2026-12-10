@@ -582,18 +582,39 @@ export function readManagedRecord(recordPath) {
   return readManagedRecordSnapshot(recordPath)?.record ?? null;
 }
 
-export async function requirePreviewListener(expected, checkpoint) {
-  if (checkpoint) await checkpoint();
-  const record = readManagedRecord(recordPath);
-  if (!record || await retryOwnership(() => managedListener(record), { checkpoint }) !== 'OWNED') {
-    throw Error('Metro listener ownership is uncertain.');
-  }
+function exactPreviewIdentity(record, expected) {
   const { pid, startTicks, bootId, port = 8081, custodyId } = record;
   if (expected && (expected.pid !== pid || expected.startTicks !== startTicks ||
       expected.bootId !== bootId || expected.port !== port || expected.custodyId !== custodyId)) {
     throw Error('Managed Metro instance changed during source verification.');
   }
   return { pid, startTicks, bootId, port, ...(custodyId ? { custodyId } : {}) };
+}
+
+export async function requirePreviewListener(expected, checkpoint) {
+  if (checkpoint) await checkpoint();
+  const record = readManagedRecord(recordPath);
+  if (!record || await retryOwnership(() => managedListener(record), { checkpoint }) !== 'OWNED') {
+    throw Error('Metro listener ownership is uncertain.');
+  }
+  return exactPreviewIdentity(record, expected);
+}
+
+// Final event publication uses a fresh synchronous sample, not the result
+// of an earlier async ownership retry. A transient race is uncertainty at
+// this boundary: do not yield/retry or publish a different Metro identity.
+export function requirePreviewListenerNow(expected, managedPath = recordPath, projectRoot = root) {
+  if (!expected) throw Error('ACTIVE_METRO_PUBLICATION_DENIED');
+  const snapshot = readManagedRecordSnapshot(managedPath);
+  if (!snapshot) throw Error('ACTIVE_METRO_PUBLICATION_DENIED');
+  const identity = exactPreviewIdentity(snapshot.record, expected);
+  const { state, listener } = inspectManagedMetro(snapshot.record, projectRoot, managedPath);
+  if (state !== 'OWNED_METRO' || listener !== 'OWNED') throw Error('ACTIVE_METRO_PUBLICATION_DENIED');
+  const current = readManagedRecordSnapshot(managedPath);
+  if (!current || current.stamp !== snapshot.stamp || current.raw !== snapshot.raw) {
+    throw Error('ACTIVE_METRO_PUBLICATION_DENIED');
+  }
+  return identity;
 }
 
 async function main() {
