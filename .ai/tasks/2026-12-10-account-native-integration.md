@@ -189,3 +189,53 @@ Owner explicitly requested C8c4a on the existing Draft PR #31 and prohibited nat
 Focused structural fixture (Node 22.16.0, TypeScript 5.8.3, strict/noEmit, matching dispatch and loop signatures) compiled PASS; baseline and corrected fixture emitted JavaScript identical. This is not reproduction of the repository TS7022 on its locked TypeScript ~6.0.3, full SQLite/React execution or device evidence. Fresh exact-head locked CI must execute 265 theme + 279 finance + 825 data + 369 preview = 1738 expected tests, both bundles, and attribution fixture before U01-U03 automated acceptance. No native activation, provider/routes, finance/schema, dependency/workflow, PR #26/#33, main, merge or protection change.
 
 Canonical [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9) verified open; Project #3 item/status unavailable via connector (`PENDING_SYNC`), intended Blocked (candidate CI, physical baseline and integrity prerequisites), preserve all metadata; no board write/duplicate. Remote-only Git: local checkout, locked dependency execution and literal git diff --check unavailable; exact remote scope and blob readback instead. Actual React/device, C3e/C3f6 physical V3 baseline, native exclusivity/fault harness, identity review, advisories, production C2, independent review, and active requiredness verification remain open. Next verify exact candidate CI; C8d readiness audit only after full green executable CI, activation requires separate owner approval.
+
+## C8d activation readiness and physical baseline gate (2026-12-10 IST)
+
+Owner explicitly requested C8d Synthetic Native Activation after C8c4. Agent ChatGPT. Authorization recorded for synthetic-only C8d subject to existing activation prerequisites; not permission to bypass safety gates, activate production, migrate real records, modify protections or merge. Same Draft [PR #31](https://github.com/im-tnyx/TK-Money/pull/31), `feat/finance-domain-foundation`, exact pre-readiness head `e4cd8225ea4f8c1dd8450cbef497157bf6ed0b54` (216 commits, 379 changed paths). Root AGENTS.md, Project guide, task pointer, C8 architecture, C3f6 brief, README, actual provider/opener and existing Codespaces helper options inspected; nested .ai/docs AGENTS.md lookups returned 404. C8c4a comparison against `e3189d2`: one test-only TypeScript annotation plus three documentation paths, no app change.
+
+### Executed automated acceptance
+
+[Locked Mobile CI](https://github.com/im-tnyx/TK-Money/actions/runs/48492351629/job/148966084784) on `e4cd8225ea4f8c1dd8450cbef497157bf6ed0b54` PASS: dependency install, Expo SDK compatibility, locked TypeScript, theme 265/265, finance 279/279, data 825/825, preview 369/369, total 1738/1738; Android and iOS bundles PASS. All five C8c4 U01-U03 additions executed and passed: one same-file six-group cross-screen flow, V3/V10 recovery/delayed Detail/host remount cases, and two source-contract cases. [Attribution fixture](https://github.com/im-tnyx/TK-Money/actions/runs/48492351635) PASS. Main-only publisher skipped appropriately; PR-description-only run skipped. This establishes the isolated automated contract on this SHA, not mounted React/native behavior.
+
+### Activation gate disposition
+
+| Gate | Observed result | Required before activation |
+| --- | --- | --- |
+| Owner scope | Explicit C8d request | Retain synthetic-only scope and all earlier preconditions |
+| C8c4 automated | PASS, exact baseline above | Re-run full locked CI on any activation candidate |
+| C3e/C3f6 physical V3 baseline | NOT VERIFIED independently on Android or iOS | Owner records exact served SHA, platform/model, OS, Expo Go version, per-case result, restart and retained synthetic records. Earlier scaffold visual acceptance is not this baseline. |
+| Exclusive native file capability | NOT VERIFIED | Existing injected opener-function reservation proves same-capability exclusion in Node fixtures, not alias/process exclusion. Current Expo opener requests new connections; require one process-stable authorized native owner, no V3/V10 co-ownership, no stale alias reopening, verified close/restart behavior. |
+| Native fault harness | NOT VERIFIED | Approve isolated disposable synthetic diagnostic fixtures and deterministic boundaries for unsupported/corrupt schema, lock, disk-full, rollback/close and lost response; do not fault the ordinary retained file. |
+| Identity | Fail-closed synthetic fresh-stage collision checks implemented and tested; availability/identity disposition OPEN | Review repeated/backward-clock fail-closed behavior and no replacement-key retry; no production identity claim. |
+| Dependency/security | Six moderate npm advisories observed; disposition OPEN | Review actual advisory identities, reachability and treatment separately, no blind audit fix or dependency change in this checkpoint. |
+| Integrity | Last verified trusted runner at `e3189d2` [failed](https://github.com/im-tnyx/TK-Money/actions/runs/48491028072/job/148961792591) for `.github/workflows/mobile.yml` and `.github/workflows/storage-diagnostic-apk.yml`; exact current App check/active ruleset requiredness unavailable | Owner-reviewed integrity disposition, no bypass or protection change here. Current combined statuses returned empty, not proof of PASS. |
+| Independent review | No independent approval located; historical review COMMENTED only | Review exact activation candidate and unresolved findings; distinguish from self-review. |
+
+Issue #9 and PR #31 accessible and open/Draft; 120 issue comments and 31 PR discussion entries examined for physical baseline evidence. No qualifying completed Android/iOS V3 physical baseline found. This is absence of accessible evidence, not a claim that the owner never tested. No access to the physical devices, their installed sandbox or local Codespace checkout. The current source still selects `createSyntheticAccountsOwner(openSyntheticAccountsConnection)` only for explicit native `__DEV__` opt-in, production `createNativeAccountsOwner(null)`; `tk-money-c1i-synthetic-cash-v2.db` unchanged. V10 isolated renderer is not registered in native routes. Do not expose six-group saved writes yet.
+
+### Next safe action: exact V3 baseline before activation
+
+On the existing dedicated PR Preview Codespace, verify clean working tree, branch and exact SHA (`git status --short`, `git branch --show-current`, `git rev-parse HEAD`). If clean and behind, use existing managed `npm run preview:pull -- 31` and verify new SHA; inspect `node scripts/codespaces/start-codespace-expo.mjs --status`. Only use the existing documented runner start path if needed; do not override a competing runner, dirty checkout or error. After documentation-only checkpoint, verify actual served HEAD and corresponding green CI; the above SHA is the accepted executable baseline. Use the private Development Servers entry in compatible SDK58 Expo Go, not main Projects card. Keep actual sandbox/file unchanged; no uninstall/reset/cache/data clearing. Fully terminate/reopen Expo Go, explicitly enable and initialize synthetic storage. If pending, use only the currently permitted phase action. Do not create a replacement intent.
+
+Repeat independently on Android and iOS using approved synthetic fixtures, as specified in [C3f6](2026-12-09-bank-lifecycle.md#c3f5e-typescript-correction-and-c3f6-acceptance-gate-2026-12-09-ist):
+
+| Evidence | Android | iOS |
+| --- | --- | --- |
+| Exact served SHA, device/model, OS, Expo Go version | PENDING | PENDING |
+| Default blocked; explicit opt-in and initialization; prior rows retained | PENDING | PENDING |
+| Cash existing/new, rename, exact-zero archive; nonzero archive rejected | PENDING | PENDING |
+| Bank INR +123.45 (applied Debit Card/UPI), -50.00, blank zero, unapplied draft excluded | PENDING | PENDING |
+| No duplicate Save, signed/grouped balances, original history, saved ordered modes; V3 Bank management read-only and saved Add Apply disabled | PENDING | PENDING |
+| Pull refresh, preference-gated haptics, sheet/Back/keyboard and full process restart with no duplicate/lost rows | PENDING | PENDING |
+| Pending operation if encountered: exact phase resolution, no repeat/reset | PENDING | PENDING |
+
+Record redacted synthetic-only outcomes, pass/fail/not-run per case; no private financial data, credentials, database upload, tunnel URL or signing material. On unexpected state stop, retain evidence and inspect only. Do not deliberately induce a fault in the retained normal file. Reopen only with the approved same sandbox and owner.
+
+### Proposed continuation after gates are met
+
+1. Review exact V3 evidence and native safety findings. Prepare narrowly scoped native owner selection: explicit dev-only single choice made before opening the reserved file, same stable owner for all four native routes, no simultaneous legacy/V10 opening or fallback writer, verify exact migration/recovery/Continue semantics; no production owner. Keep native registered navigation (More -> Manage, Add/Detail entry, Back/gesture) and UI behavior intact rather than assume isolated local renderer alone meets native requirements.
+2. Verify activation candidate with full locked CI, review, exact device test evidence D01-D07 per architecture. Use the same retained synthetic file within each installed sandbox; Expo Go and development APK are separate evidence. Release APK must not weaken `__DEV__`. After first committed upgrade, a code revert is not a storage downgrade; V3 must fail closed on newer schema. No destructive reset, rollback migration or force-retry.
+3. Keep C8e delivery/merge and C2 production storage/encryption/key management/identity/backup/privacy separate, no main merge or protection change.
+
+This checkpoint writes documentation only: `.ai/current.md`, this brief and `docs/architecture/ACCOUNT-NATIVE-INTEGRATION.md`. No app code, native opener, migrations, finance, identity, dependency, workflow, Expo Go/Metro or APK setup change; no activation, new branch/PR or merge. Exact executable CI evidence timestamp 2026-12-10 07:04:53 UTC. Project #3 canonical item capability unavailable, actual item URL/status not verifiable; `PENDING_SYNC`, intended Blocked (physical and native prerequisites plus integrity review), preserve all other fields, no duplicate or board write. Issue #9 remains open; no independent approval or local git diff --check, physical/React mount execution. Remote scope and blob verification used. Next action is actual V3 device baseline evidence, not another synthetic migration.
