@@ -115,8 +115,15 @@ test('history density reduces only the daily header and transaction rows without
   assert.match(row, /historyRow: \{ \.\.\.transactionHistoryTokens.row \}/);
   assert.equal((row.match(/history && styles.historyRow/g) ?? []).length, 2);
   assert.match(row, /\(compact \|\| history\) && styles.compactLabelGroup/);
-  assert.match(tokens, /header: \{\s*minHeight: size.dp40,\s*paddingVertical: size.dp6,\s*paddingHorizontal: spacing.md,\s*gap: size.dp4,/);
-  assert.match(tokens, /row: \{\s*minHeight: size.dp48,\s*paddingVertical: size.dp4,/);
+  assert.match(tokens, /header: \{\s*minHeight: size.dp40,\s*paddingVertical: size.dp6,\s*paddingHorizontal: layout.cardHorizontalPadding,\s*gap: size.dp4,/);
+  assert.match(tokens, /row: \{\s*minHeight: size.dp48,\s*paddingVertical: size.dp4,\s*paddingHorizontal: layout.cardHorizontalPadding,/);
+  assert.match(detail, /dateGroup: \{ flex: 2, minWidth: 0, flexDirection: 'row'/);
+  assert.match(row, /labelGroup: \{ flex: 1, minWidth: 0,/);
+  assert.match(detail, /dayAmount: \{ flex: 1, minWidth: 0, textAlign: 'right' \}/);
+  assert.match(detail, /movementAmounts: \{ flexShrink: 1, minWidth: 0, alignItems: 'flex-end' \}/);
+  assert.match(detail, /right: \{ textAlign: 'right' \}/);
+  assert.match(detail, /style=\{\[amount, styles.right, \{ color: row.direction/);
+  assert.match(detail, /style=\{\[caption, styles.right, financialFontStyle\('400'\)\]\}/);
   assert.doesNotMatch(tokens, /\bheight:|numberOfLines|ellipsizeMode/);
 });
 

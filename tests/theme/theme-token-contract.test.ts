@@ -184,9 +184,11 @@ test('history density is token-owned and keeps settings geometry unchanged', () 
   assert.deepEqual(transactionHistoryTokens, {
     summary: { minHeight: 48, paddingVertical: 6, labelGap: 2 },
     accountCard: { columnGap: 4, trackHeight: 6, reminderMinHeight: 46 },
-    header: { minHeight: 40, paddingVertical: 6, paddingHorizontal: 12, gap: 4 },
-    row: { minHeight: 48, paddingVertical: 4 },
+    header: { minHeight: 40, paddingVertical: 6, paddingHorizontal: 16, gap: 4 },
+    row: { minHeight: 48, paddingVertical: 4, paddingHorizontal: 16 },
   });
+  assert.equal(transactionHistoryTokens.header.paddingHorizontal, layout.cardHorizontalPadding);
+  assert.equal(transactionHistoryTokens.row.paddingHorizontal, transactionHistoryTokens.header.paddingHorizontal);
   assert.ok(transactionHistoryTokens.accountCard.reminderMinHeight >= accountFormTokens.touchSize);
   assert.equal(settingsRow.minHeight, 56);
   assert.equal(settingsRow.paddingVertical, 14);
