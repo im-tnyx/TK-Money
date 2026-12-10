@@ -115,7 +115,9 @@ test('integrated verifier and staging contract retains all required gates',()=>{
   const verifier=readFileSync(new URL('../../scripts/native/verify-mobile-qa-apk.mjs',import.meta.url),'utf8');
   const stage=readFileSync(new URL('../../scripts/native/stage-mobile-qa-artifact.mjs',import.meta.url),'utf8');
   const shell=readFileSync(new URL('../../scripts/native/prepare-mobile-qa-toolchain.sh',import.meta.url),'utf8');
-  assert.match(verifier,/hash\(restoreQaSigning\(signedScript\)\)/);
+  const compiler=readFileSync(new URL('../../scripts/native/compile-mobile-qa-apk.mjs',import.meta.url),'utf8');
+  assert.match(verifier,/measurePreparedNativeFiles\(nativeFiles,\{signedGradle:true\}\)/);
+  assert.match(compiler,/digest\(restoreQaSigning\(signedScript\)\)/);
   assert.doesNotMatch(verifier,/appGradleSha256:prep\.appGradleSha256/);
   assert.match(verifier,/verifyElfLoadAlignment\(bytes\)/);
   assert.match(stage,/FINAL_CHECKS as CHECKS/);

@@ -4,7 +4,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, unlinkSyn
 import { createRequire } from 'node:module';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { QA_IDENTITY, createMobileQaConfig, validateMobileQaConfig, requireProductionProject, isQaProviderAuthority } from './mobile-qa-identity.mjs';
+import { QA_IDENTITY, QA_NATIVE_HOST_PATH, createMobileQaConfig, validateMobileQaConfig, requireProductionProject, isQaProviderAuthority } from './mobile-qa-identity.mjs';
 
 export const GRADLE = Object.freeze({
   "url": "https\\://services.gradle.org/distributions/gradle-9.4.1-bin.zip",
@@ -181,7 +181,7 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
   // QA2c supplies a fresh run-local key; never use the bundled template key.
   const templateKey=join(android,'app/debug.keystore');
   if(existsSync(templateKey))unlinkSync(regular(templateKey,root));
-  const host=regular(join(main,'java',...QA_IDENTITY.androidPackage.split('.'),'MainApplication.kt'),root);
+  const host=regular(join(root,QA_NATIVE_HOST_PATH),root);
   const factory=regular(join(root,'node_modules/expo/android/src/main/java/expo/modules/ExpoReactHostFactory.kt'),root);
   writeFileSync(host,patchMainApplication(readFileSync(host,'utf8'),readFileSync(factory,'utf8')));
   const {AndroidConfig}=req('@expo/config-plugins');

@@ -24,6 +24,10 @@ export const QA_IDENTITY = Object.freeze({
   "upgradePolicy": "same-certificate-only"
 });
 
+// One generated Kotlin host path for preparation, compilation and final verification.
+export const QA_NATIVE_HOST_PATH = ['android','app','src','main','java',
+  ...QA_IDENTITY.androidPackage.split('.'),'MainApplication.kt'].join('/');
+
 // The previous Expo/EAS identity (and its former QA descendant) is a
 // reserved namespace, even though both begin with the shorter new package.
 // Resolve the reviewed Gradle placeholder only at the preparation boundary.

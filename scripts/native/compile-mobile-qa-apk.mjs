@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { QA_IDENTITY, validateMobileQaConfig } from './mobile-qa-identity.mjs';
+import { QA_IDENTITY, QA_NATIVE_HOST_PATH, validateMobileQaConfig } from './mobile-qa-identity.mjs';
 import { GRADLE, pinGradleWrapper, verifyDevelopmentBundle } from './prepare-mobile-qa-native.mjs';
 
 export const ABI = 'arm64-v8a';
@@ -87,6 +87,33 @@ function regular(root,path){
   if(!lstatSync(full).isFile()||realpathSync(full)!==full||!full.startsWith(root+sep))throw Error('Expected a regular scratch file: '+path);
   return full;
 }
+// Share the prepared-file contract across both independent measurement stages.
+// The host path follows the canonical package; no legacy-path fallback.
+export function collectPreparedNativeFiles(root){
+  const paths={
+    appConfigSha256:'app.json',appGradleSha256:'android/app/build.gradle',
+    wrapperPropertiesSha256:'android/gradle/wrapper/gradle-wrapper.properties',
+    gradleWrapperJarSha256:'android/gradle/wrapper/gradle-wrapper.jar',
+    bundleSha256:'android/app/src/main/assets/index.android.bundle',
+    manifestSha256:'android/app/src/main/AndroidManifest.xml',
+    hostSha256:QA_NATIVE_HOST_PATH,
+    legacyBackupSha256:'android/app/src/main/res/xml/tanik_qa_backup_rules.xml',
+    extractionBackupSha256:'android/app/src/main/res/xml/tanik_qa_data_extraction_rules.xml',
+    templateSha256:'node_modules/expo/template.tgz'
+  };
+  return Object.fromEntries(Object.entries(paths).map(([key,path])=>[key,regular(root,path)]));
+}
+
+// Re-measure bytes on every invocation. The final verifier reconstructs the
+// exact unsigned Gradle input from the signed script, never from report claims.
+export function measurePreparedNativeFiles(files,{signedGradle=false}={}){
+  const actual=Object.fromEntries(Object.entries(files).map(([key,path])=>[key,sha(path)]));
+  if(signedGradle){
+    const signedScript=readFileSync(files.appGradleSha256,'utf8');
+    actual.appGradleSha256=digest(restoreQaSigning(signedScript));
+  }
+  return {...actual,bundleBytes:lstatSync(files.bundleSha256).size};
+}
 function run(cwd,command,args,{env=process.env,capture=false,binary=false,timeout=120000}={}){
   try{
     return execFileSync(command,args,{cwd,env,encoding:binary?undefined:'utf8',timeout,maxBuffer:128*1024*1024,
@@ -115,23 +142,16 @@ export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,r
   if(!home.startsWith(temp+sep+'tanik-mobile-qa-build-home.')||home===root||home.startsWith(root+sep))throw Error('Fresh private build home required.');
   if(!/^[a-f0-9]{40}$/.test(sourceSha))throw Error('Exact source SHA required.');
   checkSource(root,sourceSha,manifestDigest,lockDigest);
-  const appConfig=regular(root,'app.json'),config=json(appConfig).expo;
+  const nativeFiles=collectPreparedNativeFiles(root);
+  const appConfig=nativeFiles.appConfigSha256,config=json(appConfig).expo;
   validateMobileQaConfig(config);
   if(typeof config.version!=='string'||!/^\d+\.\d+\.\d+$/.test(config.version))throw Error('Unexpected QA application version.');
-  const android=join(root,'android'),bundle=regular(root,'android/app/src/main/assets/index.android.bundle');
-  const appGradle=regular(root,'android/app/build.gradle'),wrapper=regular(root,'android/gradle/wrapper/gradle-wrapper.properties');
-  const jar=regular(root,'android/gradle/wrapper/gradle-wrapper.jar');
+  const android=join(root,'android'),bundle=nativeFiles.bundleSha256;
+  const appGradle=nativeFiles.appGradleSha256,wrapper=nativeFiles.wrapperPropertiesSha256;
+  const jar=nativeFiles.gradleWrapperJarSha256;
   const evidence=json(regular(root,'android/tanik-qa-native-evidence.json'));
-  const nativeFiles={
-    appConfigSha256:appConfig,appGradleSha256:appGradle,wrapperPropertiesSha256:wrapper,gradleWrapperJarSha256:jar,
-    bundleSha256:bundle,manifestSha256:regular(root,'android/app/src/main/AndroidManifest.xml'),
-    hostSha256:regular(root,'android/app/src/main/java/com/tanik/tio/qa/MainApplication.kt'),
-    legacyBackupSha256:regular(root,'android/app/src/main/res/xml/tanik_qa_backup_rules.xml'),
-    extractionBackupSha256:regular(root,'android/app/src/main/res/xml/tanik_qa_data_extraction_rules.xml'),
-    templateSha256:regular(root,'node_modules/expo/template.tgz')
-  };
-  const actual=Object.fromEntries(Object.entries(nativeFiles).map(([key,path])=>[key,sha(path)]));
-  verifyPreparation(evidence,sourceSha,{...actual,bundleBytes:lstatSync(bundle).size});
+  const actual=measurePreparedNativeFiles(nativeFiles);
+  verifyPreparation(evidence,sourceSha,actual);
   if(evidence.gradleDistributionSha256!==GRADLE.distributionSha256||
     pinGradleWrapper(readFileSync(wrapper,'utf8'),actual.gradleWrapperJarSha256)!==readFileSync(wrapper,'utf8'))throw Error('Gradle wrapper pin changed.');
   verifyDevelopmentBundle(readFileSync(bundle,'utf8'));

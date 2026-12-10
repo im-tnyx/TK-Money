@@ -1,6 +1,6 @@
 # TANIK MOBILE BUILD
 
-Status: QA5a integrated self-audit and repair candidate; fresh CI and independent review pending; actual native build/upload NOT_RUN. No verified APK is available yet. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
+Status: QA5b independent-review P1 repair candidate; fresh CI and independent re-review pending; actual native build/upload NOT_RUN. No verified APK is available yet. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
 
 ## Manual workflow
 
@@ -160,6 +160,12 @@ Reviewed exact parent a6ee68ad7519d740c9f095050cecfbe9f8f98a09. CI had 211/211 t
 The main-only protected workflow, source/digest binding, native verification and secret step separation are implemented candidates. Earlier QA4d descriptions of unwired helpers and independent Environment reviewer proposal are historical; the latest protected integration section and owner-approved single-owner test deployment policy govern. Independent code review remains separate and pending. Actual native build, GitHub artifact transfer, real key use, Expo Go/EAS/Codespaces regression and device acceptance are not verified. The workflow-integrity guard correctly rejects the protected workflow addition; follow the existing review/owner delivery procedure without weakening the guard.
 
 Stable upgrades are not yet accepted: the current candidate validates the generated versionCode but does not assign a monotonically increasing code across builds. Approve a versionCode strategy and verify two signed APKs on a synthetic-only device/profile before any same-ID update claim. Never replace a real-data installation, even with a matching test certificate. No automatic uninstall or reset. Keep MOBILE_SIGNING_ENABLED=false until separate activation authorization.
+
+## QA5b independent-review repair (2026-12-10)
+
+Owner supplied Codex verdict CHANGES_REQUIRED for exact source head 1977fb4c97f74132c930a8502e4b83b14bb08fe4. P1 confirmed: generated MainApplication.kt is under com/tanik, while both compilation and final verification still referenced com/tanik/tio/qa. The repair derives QA_NATIVE_HOST_PATH from the canonical package in [identity](../scripts/native/mobile-qa-identity.mjs), shares the [prepared native file collector and measurement](../scripts/native/compile-mobile-qa-apk.mjs) with the [final verifier](../scripts/native/verify-mobile-qa-apk.mjs), and preserves independent remeasurement and pre-signing Gradle reconstruction. [Native layout fixtures](../tests/preview/mobile-qa-native-layout.test.mjs) test synthetic canonical layout, both measurement modes, host digest mutation, legacy-only rejection and symlink rejection. These do not execute Prebuild or Gradle. Java verifier now exits after finally clears password arrays on rejection.
+
+Parent mobile CI passed 599 tests on PR merge commit 4caa1e04393bf7345af7e447cd40a79707cceda8, not a detached source-head checkout. Both active rulesets verified, App attribution passed and integrity failed for the protected workflow change. New head requires fresh CI and independent re-review; owner-provided report is not formal approval. Preserve versionCode upgrade and synthetic-only device acceptance gates. No merge, protection bypass, signing activation, native dispatch or credentials change.
 
 ## QA2a isolated Android identity and signing (historical; identity superseded by QA4b)
 

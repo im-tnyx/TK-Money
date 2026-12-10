@@ -21,6 +21,7 @@ class VerifyAndroidTestKey {
     public static void main(String[] args) {
         char[] storePass = null;
         char[] keyPass = null;
+        int exitCode = 0;
         try {
             require(args.length == 2 && args[1].matches("[0-9a-f]{64}"));
             Path path = Path.of(args[0]);
@@ -69,10 +70,11 @@ class VerifyAndroidTestKey {
             System.out.println(HexFormat.of().formatHex(fingerprint));
         } catch (Exception e) {
             System.err.println("Android test key verification failed.");
-            System.exit(1);
+            exitCode = 1;
         } finally {
             if (storePass != null) Arrays.fill(storePass, '\0');
             if (keyPass != null) Arrays.fill(keyPass, '\0');
         }
+        if (exitCode != 0) System.exit(exitCode);
     }
 }

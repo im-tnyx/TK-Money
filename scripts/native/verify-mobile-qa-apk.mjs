@@ -4,7 +4,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFi
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { QA_IDENTITY, validateMobileQaConfig, isQaProviderAuthority } from './mobile-qa-identity.mjs';
-import { verifyBadging, verifyCertificate, verifyApkEntries, verifyOutputMetadata, verifyPreparation, restoreQaSigning } from './compile-mobile-qa-apk.mjs';
+import { verifyBadging, verifyCertificate, verifyApkEntries, verifyOutputMetadata, verifyPreparation, collectPreparedNativeFiles, measurePreparedNativeFiles } from './compile-mobile-qa-apk.mjs';
 import { GRADLE, pinGradleWrapper, verifyDevelopmentBundle } from './prepare-mobile-qa-native.mjs';
 
 const PKG=QA_IDENTITY.androidPackage,SCHEME=QA_IDENTITY.scheme,A='android:';
@@ -201,17 +201,14 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
   if(JSON.stringify(changed)!==JSON.stringify(['app.config.js','app.json']))throw Error('Unexpected tracked scratch changes.');
   const config=validateMobileQaConfig(json(regular(root,'app.json')).expo);
   const prep=json(regular(root,'android/tanik-qa-native-evidence.json')),build=json(regular(root,'android/tanik-qa-apk-evidence.json'));
-  const prefix='android/app/src/main/',output='android/app/build/outputs/apk/debug/';
-  const apk=regular(root,output+'app-debug.apk'),bundle=regular(root,prefix+'assets/index.android.bundle');
-  const nativePaths={appConfigSha256:'app.json',wrapperPropertiesSha256:'android/gradle/wrapper/gradle-wrapper.properties',gradleWrapperJarSha256:'android/gradle/wrapper/gradle-wrapper.jar',
-    bundleSha256:prefix+'assets/index.android.bundle',manifestSha256:prefix+'AndroidManifest.xml',hostSha256:prefix+'java/com/tanik/tio/qa/MainApplication.kt',
-    legacyBackupSha256:prefix+'res/xml/tanik_qa_backup_rules.xml',extractionBackupSha256:prefix+'res/xml/tanik_qa_data_extraction_rules.xml',templateSha256:'node_modules/expo/template.tgz'};
-  const native=Object.fromEntries(Object.entries(nativePaths).map(([key,path])=>[key,sha(regular(root,path))]));
-  // Recover the exact pre-signing script rather than comparing the evidence to itself.
-  const signedScript=readFileSync(regular(root,'android/app/build.gradle'),'utf8');
-  const appGradleSha256=hash(restoreQaSigning(signedScript));
-  verifyPreparation(prep,info.sourceSha,{...native,appGradleSha256,bundleBytes:lstatSync(bundle).size});
-  const wrapper=readFileSync(regular(root,nativePaths.wrapperPropertiesSha256),'utf8');
+  const output='android/app/build/outputs/apk/debug/';
+  const apk=regular(root,output+'app-debug.apk'),nativeFiles=collectPreparedNativeFiles(root),bundle=nativeFiles.bundleSha256;
+  // Fresh measurements use the same canonical layout as the compiler, and
+  // reconstruct the original Gradle bytes independently of preparation claims.
+  const native=measurePreparedNativeFiles(nativeFiles,{signedGradle:true});
+  const appGradleSha256=native.appGradleSha256;
+  verifyPreparation(prep,info.sourceSha,native);
+  const wrapper=readFileSync(nativeFiles.wrapperPropertiesSha256,'utf8');
   if(prep.gradleDistributionSha256!==GRADLE.distributionSha256||pinGradleWrapper(wrapper,native.gradleWrapperJarSha256)!==wrapper)throw Error('Gradle wrapper pin changed.');
   verifyDevelopmentBundle(readFileSync(bundle,'utf8'));
   const actual={apkSha256:sha(apk),apkBytes:lstatSync(apk).size,bundleSha256:sha(bundle),bundleBytes:lstatSync(bundle).size,signedGradleSha256:sha(regular(root,'android/app/build.gradle'))};
