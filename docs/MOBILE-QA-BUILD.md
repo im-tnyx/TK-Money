@@ -1,6 +1,6 @@
 # TANIK MOBILE BUILD
 
-Status: QA4c executable CI PASS; QA4d-A signing design proposed, not wired; actual native build/upload NOT_RUN. No verified APK is available yet. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
+Status: QA4d-B1 signing admission/handoff policy candidate; protected signer not wired; actual native build/upload NOT_RUN. No verified APK is available yet. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
 
 ## Manual workflow
 
@@ -100,7 +100,17 @@ Base64 is encoding, not encryption. Verify encoded size against GitHub's secret 
 
 Official references: [Android app signing and Play keys](https://developer.android.com/studio/publish/app-signing), [apksigner](https://developer.android.com/tools/apksigner), [zipalign](https://developer.android.com/tools/zipalign), [Expo credentials](https://docs.expo.dev/app-signing/app-credentials/), [GitHub Environment protections](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments), [GitHub binary secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
 
-**Next:** owner privately verifies com.tanik credential state and chooses reuse of a verified dedicated test key or new test key; approve the recommended main-only persistent lane and Environment/reviewer custody plan before QA4d-B. If unavailable, record the blocker and obtain an explicit decision to proceed with ephemeral-only first Android delivery. No native dispatch, release or data activation is approved here.
+**Next (superseded by QA4d-B1 below):** owner created a dedicated test key and chose mobile-signing; complete independent reviewer/fingerprint verification and QA4d-B2 wiring before enablement. No native dispatch, release or data activation is approved here.
+
+## QA4d-B1 single Environment and protected signing prerequisites (2026-12-10)
+
+Owner selected one testing Environment named `mobile-signing`, superseding the separate testing Environment proposal in QA4d-A. It contains Android test credentials and placeholder iOS values; production keys must not be stored in this testing Environment. Keep EAS preview/project/channel and Expo Go unchanged. Owner created `tanik-test.jks` with alias `tanik-test`, uploaded it to EAS Android `com.tanik`, and supplied Windows CLI success receipts for four Android Secrets, ANDROID_CERT_SHA256 and MOBILE_SIGNING_ENABLED=false. The public EAS SHA-256 display matches the beginning/end of the owner-supplied fingerprint, but full equality and actual private-key access are unverified. Preserve old-ID EAS credentials and encrypted Windows backup.
+
+Owner's GitHub settings tab showed selected branches/tags (main only, zero tags), required reviewers and prevent self-review checked, admin bypass unchecked. Assigned reviewer was not visible; do not assume the approval gate is usable. Browser variables were stale, while owner CLI confirmed false. No Environment/secret API read or write. iOS remains deferred.
+
+The [signing policy helper](../scripts/native/mobile-qa-signing-policy.mjs) implements future main-only signing admission, exact owner/manual/ref/SHA/run and current-main binding, literal true enable switch, Android configuration shape checks (JKS alias, canonical Base64, password shape, public digest), same-run artifact ID/archive digest/repo/branch/run checks, measured APK and metadata checksum binding, synthetic acceptance flags and version/certificate upgrade rules. This does not parse a real keystore, independently verify archive contents or sign an APK. [Regression tests](../tests/preview/mobile-qa-signing-policy.test.mjs) use synthetic values. No secret-bearing job or call to the helper is wired into the existing workflow.
+
+QA4d-B2 must implement a separate protected signing runner and actual artifact transport, safe bounded archive extraction, independently measured bytes, full pre/post APK verification, JKS/private-key verification, signing, provenance and final upload. Verify archive size/digest semantics and signature replacement against actual pinned tools; policy fixtures are not native evidence. The Environment variable is checked inside a job referencing that Environment; do not rely on it as a pre-Environment job selector or a gate to releasing credentials. Agree on an explicit persistent signing request/routing mechanism (default ephemeral) before adding the secret-bearing job; require literal true after protected approval, no silent fallback for a requested persistent build. Owner PR builds remain ephemeral. Verify independent reviewer assignment and full EAS fingerprint privately before enabling. Existing Android pipeline remains unchanged and uses per-run signing.
 
 ## QA2a isolated Android identity and signing (historical; identity superseded by QA4b)
 
