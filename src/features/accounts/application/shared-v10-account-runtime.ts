@@ -139,8 +139,9 @@ export function createSharedV10AccountRuntime(repository: SharedV10AccountReposi
   return Object.freeze({ ...runtime, version: 10 as const,
     attachEditor(readContext: () => SharedV10FormContext) {
       let pending: Review | null = null, accepted: Review | null = null;
-      const lease = runtime.attachEditor(() => ({ form: readContext(), review: accepted }));
-      if (!lease) return null;
+      const attached = runtime.attachEditor(() => ({ form: readContext(), review: accepted }));
+      if (!attached) return null;
+      const lease = attached; // Preserve the narrowed non-null lease in nested callbacks.
       const canAct = () => {
         const view = runtime.getSnapshot();
         return lease.isCurrent() && view.status === 'ready' && !view.busy && !view.recovery && !view.bankRecovery &&
