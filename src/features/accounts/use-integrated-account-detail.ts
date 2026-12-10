@@ -249,7 +249,7 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
   } : null;
   if (isSubmitting) message = 'Saving payment mode change. Keep this screen open.';
   return { model, monthPicker: model ? month.picker : null,
-    monthAction: { label: month.label, trailingIcon: 'arrow_drop_down' as const, accessibilityLabel: 'Choose summary month, ' + month.fullLabel,
+    monthAction: { label: month.label, accessibilityLabel: 'Choose summary month, ' + month.fullLabel,
       disabled: !model || isSubmitting || paymentSheet !== null || month.picker !== null, onPress: month.open },
     paymentModes, paymentSheet: paymentSheet?.kind ?? null, canAddPaymentMode, modeEditor, reduceMotion,
     savedModeActions, deleteConfirmation, modeWritesAvailable: writableTarget !== null, isSubmitting, notice,

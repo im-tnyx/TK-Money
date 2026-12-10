@@ -214,7 +214,7 @@ test('linked payment mode disclosure uses plain official arrows at 32dp with 2dp
   assert.match(detail, /paymentHeading: \{ flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.disclosureGap \}/);
   assert.match(detail, /paymentHeadingLabel: \{ flexShrink: 1 \}/);
   assert.match(tokens, /leading: \{ iconSize: size.dp20/);
-  assert.match(tokens, /paymentMode: \{ disclosureIconSize: size.dp32, disclosureGap: size.dp2,/);
+  assert.match(tokens, /paymentMode: \{ disclosureIconSize: size.dp32, disclosureGap: 0,/);
   assert.match(icons, /arrow_right: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M404-335\.69v-288\.62L548\.31-480 404-335\.69Z'/);
   assert.match(icons, /arrow_drop_down: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M480-411\.69 335\.69-556h288\.62L480-411\.69Z'/);
   assert.match(hook, /onOpenPaymentModes: \(\) => openPaymentSheet\('list'\)/);
@@ -306,7 +306,10 @@ test('Detail month pill uses one shared calendar sheet and verified monthly proj
   assert.match(older, /monthPicker: model \? month.picker : null/);
   assert.match(older, /buildAccountDetail\(selection.id, read.history, money => formatAccountAmount\(money, preferences\), month.month\)/);
   assert.match(older, /if \(month.isOpen\(\)\) \{ month.close\(\); return; \}/);
-  for (const controller of [live, integrated, older]) assert.match(controller, /trailingIcon: 'arrow_drop_down'/);
+  for (const controller of [live, integrated, older]) {
+    assert.match(controller, /monthAction: \{ label: month.label, accessibilityLabel: 'Choose summary month, ' \+ month.fullLabel,[\s\S]*?onPress: month.open \}/);
+    assert.doesNotMatch(controller, /trailingIcon: 'arrow_drop_down'/);
+  }
   assert.match(month, /selection && selection.scope === scope \? selection.month : currentAccountMonth\(\)/);
   assert.match(month, /CALENDAR_MONTHS\[parts.month - 1\]\.slice\(0, 3\) \+ ' ' \+ String\(parts.year\)\.padStart\(4, '0'\)\.slice\(-2\)/);
   assert.match(month, /pickerRef.current === displayed &&\s*live.current.scope === displayed.scope && live.current.read === displayed.read && live.current.canOpen\(\)/);

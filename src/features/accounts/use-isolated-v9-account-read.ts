@@ -62,7 +62,7 @@ export function useIsolatedV9AccountRead(runtime: ReadRuntime): ReadPresentation
       } catch { message = 'Account history could not be verified.'; retryable = true; }
     }
     return { kind: 'detail', props: { model, monthPicker: model ? month.picker : null,
-      monthAction: { label: month.label, trailingIcon: 'arrow_drop_down', accessibilityLabel: 'Choose summary month, ' + month.fullLabel,
+      monthAction: { label: month.label, accessibilityLabel: 'Choose summary month, ' + month.fullLabel,
         disabled: !model || month.picker !== null, onPress: month.open }, paymentModes: null, paymentSheet: null, canAddPaymentMode: false,
       modeEditor: null, savedModeActions: null, deleteConfirmation: null, modeWritesAvailable: false, isSubmitting: false,
       notice: null, reduceMotion, onOpenPaymentModes: noop, onAddPaymentMode: noop,
