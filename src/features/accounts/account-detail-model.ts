@@ -1,5 +1,6 @@
 import { projectInvestmentReadTerms } from '../../domain/accounts/investment/read-terms';
 import { projectLoanReadTerms } from '../../domain/accounts/loan/read-terms';
+import { projectBasicLoanSchedule } from '../../domain/accounts/loan/basic-amortization';
 import type { AccountType } from '../../domain/accounts/account-type';
 import { projectCreditCardDetail } from './credit-card-detail-model';
 import type { CreditCardDetailModel } from './credit-card-detail-model';
@@ -16,7 +17,10 @@ export type LoanDetailModel = Readonly<{
   confirmedAsOf: string; originalPrincipal: string; outstandingPrincipal: string; emiAmount: string;
   annualRate: string; startDate: string; firstEmiDate: string; scheduledInstallments: string;
   scheduledPrincipal: string; scheduledInterest: string; scheduledPayments: string;
-  remainingInstallments: string; finalScheduledDate: string;
+  remainingInstallments: string; totalInstallments: string; finalScheduledDate: string;
+  principalReduction: string; principalProgress: number;
+  schedule: readonly Readonly<{ installment: number; date: string; monthLabel: string; payment: string;
+    principal: string; interest: string; remainingPrincipal: string; throughConfirmation: boolean }>[];
   nextScheduled: Readonly<{ date: string; payment: string }> | null;
   fees: string | null; otherCharges: string | null;
 }>;
@@ -93,13 +97,30 @@ export function buildAccountDetail(expectedId: string, input: AccountHistory, fo
       throw new Error('Loan opening history does not reconcile');
     }
     const next = statement.nextScheduledInstallment;
+    // Read presentation only: reuse the exact amortization model and the attested terms, never today's clock.
+    const schedule = projectBasicLoanSchedule({ model: statement.model, principal: statement.originalPrincipal,
+      emiAmount: statement.emiAmount, annualRateText: statement.annualRateText, startDate: statement.startDate,
+      firstEmiDate: statement.firstEmiDate });
+    if (schedule.status !== 'projected' || schedule.installments.length !== statement.totalInstallmentCount ||
+        schedule.installments.filter(row => row.dueDate <= statement.asOf).length !== statement.installmentsThroughDate.length) {
+      throw new Error('Loan display schedule does not reconcile');
+    }
+    const denominator = BigInt(statement.originalPrincipal.minorUnits);
+    const bps = (BigInt(statement.scheduledPrincipalThroughDate.minorUnits) * 20000n + denominator) / (denominator * 2n);
+    const fraction = (bps % 100n).toString().padStart(2, '0').replace(/0+$/, '');
+    const monthLabel = new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' });
     loan = Object.freeze({ confirmedAsOf: statement.asOf, originalPrincipal: format(statement.originalPrincipal),
       outstandingPrincipal: format(outstanding), emiAmount: format(statement.emiAmount), annualRate: statement.annualRateText + '%',
       startDate: statement.startDate, firstEmiDate: statement.firstEmiDate,
       scheduledInstallments: String(statement.installmentsThroughDate.length),
       scheduledPrincipal: format(statement.scheduledPrincipalThroughDate), scheduledInterest: format(statement.scheduledInterestThroughDate),
       scheduledPayments: format(statement.scheduledPaymentThroughDate), remainingInstallments: String(statement.remainingInstallmentCount),
-      finalScheduledDate: statement.finalScheduledDate,
+      totalInstallments: String(statement.totalInstallmentCount), finalScheduledDate: statement.finalScheduledDate,
+      principalReduction: (bps / 100n).toString() + (fraction ? '.' + fraction : '') + '%', principalProgress: Number(bps) / 10000,
+      schedule: Object.freeze(schedule.installments.map(row => Object.freeze({ installment: row.installment,
+        date: row.dueDate, monthLabel: monthLabel.format(new Date(row.dueDate + 'T00:00:00Z')),
+        payment: format(row.scheduledPayment), principal: format(row.scheduledPrincipal), interest: format(row.scheduledInterest),
+        remainingPrincipal: format(row.closingPrincipal), throughConfirmation: row.dueDate <= statement.asOf }))),
       nextScheduled: next ? Object.freeze({ date: next.dueDate, payment: format(next.scheduledPayment) }) : null,
       fees: fees === null ? null : format(fees), otherCharges: otherCharges === null ? null : format(otherCharges) });
   }

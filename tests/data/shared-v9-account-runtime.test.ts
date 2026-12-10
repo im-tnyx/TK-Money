@@ -412,6 +412,20 @@ test('Verified Loan read terms show the attested statement, separate charges and
     assert.equal(loan.scheduledPayments, fmt(6000000));
     assert.equal(loan.fees, fmt(100000)); assert.equal(loan.otherCharges, fmt(50000));
     assert.equal(loan.nextScheduled?.date, '2027-01-09');
+    assert.equal(loan.totalInstallments, '23');
+    assert.equal(loan.remainingInstallments, '11');
+    assert.equal(loan.principalReduction, '50.73%');
+    assert.equal(loan.principalProgress, 0.5073);
+    assert.equal(loan.schedule.length, 23);
+    assert.equal(loan.schedule.filter(item => item.throughConfirmation).length, 12);
+    assert.deepEqual(loan.schedule.filter(item => !item.throughConfirmation).slice(0, 3).map(item => [item.installment, item.date, item.payment]),
+      [[13, '2027-01-09', fmt(500000)], [14, '2027-02-09', fmt(500000)], [15, '2027-03-09', fmt(500000)]]);
+    const last = loan.schedule[loan.schedule.length - 1]; assert.ok(last);
+    assert.equal(last.date, '2027-11-09');
+    assert.equal(last.payment, fmt(213479));
+    assert.equal(last.remainingPrincipal, fmt(0));
+    assert.equal(Object.hasOwn(last, 'paid'), false);
+    assert.equal(detail.days.flatMap(day => day.rows).length, 1);
     assert.equal(detail.monthly.total, fmt(0));
     const group = runtime.getOverview(prefs)?.groups.find(item => item.id === 'loan'); assert.ok(group);
     assert.equal(group.rows[0].amount, fmt(-4926999));

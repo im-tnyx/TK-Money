@@ -20,14 +20,15 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const paymentModesExpanded = paymentSheet === 'list';
   const isCreditCard = model?.accountType === 'credit-card';
+  const isLoan = model?.accountType === 'loan';
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
   const heading = [typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }];
   const amount = [typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }];
   const balance = [typographyTokens.financialAmount, financialFontStyle('700'), { color: colors.textPrimary }];
   // The single summary card and history scroll together behind the shared toolbar.
-  return <ScreenScaffold profile="detail" toolbar={{ title: model?.name ?? 'Account', onBack, rightAction: monthAction }}
-    overlay={(monthPicker !== null || paymentModes !== null) && <BottomSheet visible={monthPicker !== null || paymentSheet !== null}
+  return <ScreenScaffold profile="detail" toolbar={{ title: model?.name ?? 'Account', onBack, rightAction: isLoan ? undefined : monthAction }}
+    overlay={!isLoan && (monthPicker !== null || paymentModes !== null) && <BottomSheet visible={monthPicker !== null || paymentSheet !== null}
       contentMounted={monthPicker !== null || paymentSheet !== null}
       title={monthPicker ? 'Select Month' : deleteConfirmation ? 'Delete Payment Mode?' : modeEditor?.title ?? 'Linked Payment Modes'}
       backdropLabel={monthPicker ? 'Close month selector' : 'Close payment modes'}
@@ -45,6 +46,8 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
       </> : deleteConfirmation ? <Text style={caption}>Delete "{deleteConfirmation.name}"? Only the linked payment mode is removed. Financial history is retained.</Text>
         : paymentModes !== null && <SavedBankPaymentModes rows={paymentModes} actions={savedModeActions} />}
     </BottomSheet>}>
+    {model?.accountType === 'loan' ? <LoanDetailSection key={model.accountId} model={model} reduceMotion={reduceMotion}
+      message={message} notice={notice} onRetry={onRetry} /> : <>
     <Card border="outline">
       <View style={styles.balanceCard}>
         <View style={styles.summaryRow}>
@@ -66,8 +69,8 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
             {!isCreditCard && <View style={[styles.summaryDivider, { backgroundColor: dividerColor }]} />}
           </View>
           <View style={styles.summaryColumn}>
-            <Text style={[caption, styles.summaryEnd]}>{isCreditCard || model?.loan ? 'Outstanding' : 'Balance'}</Text>
-            <Text style={[balance, styles.summaryEnd]}>{(isCreditCard ? model?.creditCard?.outstanding : model?.loan?.outstandingPrincipal ?? model?.balance) ?? '\u2014'}</Text>
+            <Text style={[caption, styles.summaryEnd]}>{isCreditCard ? 'Outstanding' : 'Balance'}</Text>
+            <Text style={[balance, styles.summaryEnd]}>{(isCreditCard ? model?.creditCard?.outstanding : model?.balance) ?? '\u2014'}</Text>
           </View>
         </View>
         {paymentModes !== null && <View style={[styles.cardDivider, { backgroundColor: dividerColor }]} />}
@@ -81,7 +84,6 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
             <BankPaymentModeAddButton canAdd={canAddPaymentMode} onAdd={onAddPaymentMode} label="Link" />
           </View>}
         {model?.creditCard && <CreditCardDetailSection key={model.accountId} card={model.creditCard} reduceMotion={reduceMotion} />}
-        {model?.loan && <LoanDetailSection loan={model.loan} />}
         {model?.investment && <InvestmentDetailSection investment={model.investment} />}
       </View>
     </Card>
@@ -118,6 +120,7 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
       </Card>}
       {onRetry && <Button label="Retry history" variant="outline" onPress={onRetry} />}
     </View>
+    </>}
   </ScreenScaffold>;
 }
 

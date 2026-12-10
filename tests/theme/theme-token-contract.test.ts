@@ -61,7 +61,7 @@ test('light and dark semantic color contract preserves existing values, deposit 
     sheetBackdropSolid: 'rgba(0, 0, 0, 0.4)', sheetBackdropLiquid: 'rgba(0, 0, 0, 0.22)',
     toggleThumbOn: '#FFFFFF', toggleThumbOff: '#14362A', surfaceBorder: '#96AC9F',
     backButtonBorder: 'rgba(20, 54, 42, 0.12)', textPrimary: '#14362A', textSecondary: '#456155',
-    transactionDeposit: '#174F89', creditUtilisationOnTrack: '#1B553C', creditUtilisationUtilised: '#8A5300',
+    transactionDeposit: '#174F89', loanPrincipalProgress: '#1B553C', creditUtilisationOnTrack: '#1B553C', creditUtilisationUtilised: '#8A5300',
     destructive: '#C62828', onDestructive: '#FFFFFF',
   });
   assert.deepEqual(themeColors.dark, {
@@ -71,7 +71,7 @@ test('light and dark semantic color contract preserves existing values, deposit 
     sheetBackdropSolid: 'rgba(0, 0, 0, 0.4)', sheetBackdropLiquid: 'rgba(0, 0, 0, 0.22)',
     toggleThumbOn: '#0D1117', toggleThumbOff: '#FFFFFF', surfaceBorder: '#53687A',
     backButtonBorder: 'rgba(240, 246, 252, 0.14)', textPrimary: '#F0F6FC', textSecondary: '#ABB9C8',
-    transactionDeposit: '#AACFFF', creditUtilisationOnTrack: '#9CDBBC', creditUtilisationUtilised: '#FFCA72',
+    transactionDeposit: '#AACFFF', loanPrincipalProgress: '#9CDBBC', creditUtilisationOnTrack: '#9CDBBC', creditUtilisationUtilised: '#FFCA72',
     destructive: '#FF5C5C', onDestructive: '#FFFFFF',
   });
   const accents = {

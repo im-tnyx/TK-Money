@@ -19,7 +19,7 @@ test('account rows open standalone detail by stable ID through existing navigati
 test('detail uses centered shared toolbar, daily card with date, deposit, withdraw and rows', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
-  assert.match(detail, /<ScreenScaffold profile="detail" toolbar=\{\{ title: model\?\.name \?\? 'Account', onBack, rightAction: monthAction \}\}/);
+  assert.match(detail, /<ScreenScaffold profile="detail" toolbar=\{\{ title: model\?\.name \?\? 'Account', onBack, rightAction: isLoan \? undefined : monthAction \}\}/);
   assert.match(detail, /'Deposit'[\s\S]*?>Withdraw<[\s\S]*?>Total<[\s\S]*?'Balance'[\s\S]*?model\?\.days.map/);
   assert.doesNotMatch(detail, />Transaction History</);
   assert.match(detail, /model\?\.days.map\(day => <Card key=\{day.date\}[\s\S]*?day.date\}[\s\S]*?day.deposit\}[\s\S]*?day.withdraw\}[\s\S]*?day.rows.map/);
@@ -64,7 +64,7 @@ test('detail renders one non-sticky monthly summary card with account balance an
   assert.match(detail, /summaryEnd: \{ textAlign: I18nManager.isRTL \? 'left' : 'right' \}/);
   assert.match(top, /\[caption, styles.summaryStart\]\}>\{isCreditCard \? 'Credit' : 'Deposit'\}/);
   assert.match(top, /\[amount, styles.summaryStart, \{ color: colors.transactionDeposit \}\]\}>\{model\?\.monthly.deposit/);
-  assert.match(top, /\[caption, styles.summaryEnd\]\}>\{isCreditCard \|\| model\?\.loan \? 'Outstanding' : 'Balance'\}/);
+  assert.match(top, /\[caption, styles.summaryEnd\]\}>\{isCreditCard \? 'Outstanding' : 'Balance'\}/);
   assert.match(top, /\[balance, styles.summaryEnd\]\}>\{\(isCreditCard \?/);
   assert.match(top, /\[caption, styles.center\]\}>Withdraw<\/Text>[\s\S]*?\[amount, styles.center, \{ color: colors.destructive \}\]\}>\{model\?\.monthly.withdraw/);
   assert.match(top, /\[caption, styles.center\]\}>Total<\/Text>[\s\S]*?\[amount, styles.center\]\}>\{model\?\.monthly.total/);
@@ -178,7 +178,7 @@ test('saved Bank detail puts verified linked mode count and shared Link action i
   assert.match(content, /accessibilityValue=\{\{ text: String\(paymentModes.length\) \}\}/);
   assert.match(bank, /accessibilityLabel=\{label \+ ' Payment Mode'\}/);
   assert.doesNotMatch(content, /paymentModes\.map|No linked payment modes|<SavedBankPaymentModes/);
-  assert.match(detail, /overlay=\{\(monthPicker !== null \|\| paymentModes !== null\) && <BottomSheet[\s\S]*?<BankModeEditor \{\.\.\.modeEditor\} \/>[\s\S]*?<SavedBankPaymentModes rows=\{paymentModes\} actions=\{savedModeActions\} \/>/);
+  assert.match(detail, /overlay=\{!isLoan && \(monthPicker !== null \|\| paymentModes !== null\) && <BottomSheet[\s\S]*?<BankModeEditor \{\.\.\.modeEditor\} \/>[\s\S]*?<SavedBankPaymentModes rows=\{paymentModes\} actions=\{savedModeActions\} \/>/);
   assert.match(bank, /export function BankPaymentModeAddButton\(\{ canAdd, onAdd, label = 'Add' \}[\s\S]*?<Button label=\{label\}[\s\S]*?variant="outline" size="xs" width=\{accountFormTokens.paymentMode.addButtonWidth\}/);
   assert.match(bank, /<BankPaymentModeAddButton canAdd=\{canAdd\} onAdd=\{onAdd\}/);
   assert.match(hook, /requestedSheet\?\.accountId === accountId && requestedSheet\?\.retry === retry && requestedSheet\?\.revision === revision/);
@@ -323,9 +323,9 @@ test('Detail month pill uses one shared calendar sheet and verified monthly proj
   const integrated = read('src/features/accounts/use-integrated-account-detail.ts');
   const month = read('src/features/accounts/use-account-detail-month.ts');
   const binding = read('src/features/accounts/integrated-account-detail-binding.ts');
-  assert.match(detail, /rightAction: monthAction/);
+  assert.match(detail, /rightAction: isLoan \? undefined : monthAction/);
   assert.doesNotMatch(detail, /Monthly summary:/);
-  assert.match(detail, /overlay=\{\(monthPicker !== null \|\| paymentModes !== null\) && <BottomSheet visible=\{monthPicker !== null \|\| paymentSheet !== null\}[\s\S]*?\{monthPicker \? <CalendarDateChoices \{\.\.\.monthPicker\} periodOnly \/> : modeEditor \?/);
+  assert.match(detail, /overlay=\{!isLoan && \(monthPicker !== null \|\| paymentModes !== null\) && <BottomSheet visible=\{monthPicker !== null \|\| paymentSheet !== null\}[\s\S]*?\{monthPicker \? <CalendarDateChoices \{\.\.\.monthPicker\} periodOnly \/> : modeEditor \?/);
   const calendar = read('src/features/accounts/calendar-date-choices.tsx');
   const older = read('src/features/accounts/use-isolated-v9-account-read.ts');
   assert.match(calendar, /\{!periodOnly && <Pressable accessibilityRole="button" accessibilityLabel="Show dates"/);
