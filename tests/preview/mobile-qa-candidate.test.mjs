@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { selectMobileQaCandidateSource, selectMobileQaSource } from '../../scripts/native/select-mobile-qa-source.mjs';
 import { requireSelection } from '../../scripts/native/prepare-mobile-qa-workspace.mjs';
 
@@ -100,4 +103,39 @@ test('candidate workflow uses actual shared native steps without a protected sig
       .replace('          role=ephemeral\n          prefix=Tanik-Android-Build\n          retention=7\n          if [ "$ADMITTED_SIGNING" = persistent-test ]; then\n            role=signing-input\n            prefix=Tanik-Android-Signing-Input\n            retention=1\n          fi','          role=candidate-validation\n          prefix=Tanik-Android-Candidate\n          retention=7');
     assert.equal(step(candidate,name),normalize(step(manual,name)),name);
   }
+});
+
+test('candidate checkpoint is fast by default and full only for an exact commit trailer',{skip:process.platform==='win32'},t=>{
+  const candidate=readFileSync(new URL('../../.github/workflows/mobile-qa-candidate.yml',import.meta.url),'utf8');
+  const checkpoint=candidate.slice(candidate.indexOf('  checkpoint:\n'),candidate.indexOf('\n  validate:\n'));
+  const full=candidate.slice(candidate.indexOf('\n  validate:\n'));
+  assert.match(checkpoint,/name: Select Android candidate checkpoint \(no APK\)/);
+  assert.match(full,/needs: checkpoint/);
+  assert.match(full,/needs\.checkpoint\.outputs\.full == 'true'/);
+  assert.doesNotMatch(checkpoint,/prepare-mobile-qa-toolchain|compile-mobile-qa-apk|upload-artifact|GH_TOKEN:/);
+  const fragment=checkpoint.slice(checkpoint.indexOf('        run: |\n')+'        run: |\n'.length).trimEnd();
+  const commands=fragment.split('\n').map(line=>line.slice(10)).join('\n');
+  const root=mkdtempSync(join(tmpdir(),'tanik-qa-checkpoint-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const git=args=>execFileSync('git',args,{cwd:root,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+  git(['init','-q']);git(['config','user.name','Fixture']);git(['config','user.email','fixture@example.invalid']);
+  git(['config','commit.gpgsign','false']);
+  const output=join(root,'output'),summary=join(root,'summary');
+  const run=(message,override={})=>{
+    git(['commit','--allow-empty','-q','-m',message]);
+    writeFileSync(output,'');writeFileSync(summary,'');
+    const result=spawnSync('bash',['-c',commands],{cwd:root,encoding:'utf8',
+      env:{...process.env,GITHUB_RUN_ATTEMPT:'1',EXPECTED_HEAD:git(['rev-parse','HEAD']),GITHUB_OUTPUT:output,GITHUB_STEP_SUMMARY:summary,...override}});
+    return {...result,output:readFileSync(output,'utf8'),summary:readFileSync(summary,'utf8')};
+  };
+  for(const message of ['fix: ordinary checkpoint','fix: mention Android-QA: full in subject','fix: example\n\nAndroid-QA: full\nnot a trailer']){
+    const r=run(message);assert.equal(r.status,0,r.stderr);assert.equal(r.output,'full=false\n');assert.match(r.summary,/NOT APK acceptance/);
+  }
+  const selected=run('fix: native checkpoint\n\nAndroid-QA: full');
+  assert.equal(selected.status,0,selected.stderr);assert.equal(selected.output,'full=true\n');
+  for(const message of ['fix: bad mode\n\nAndroid-QA: fast','fix: duplicate mode\n\nAndroid-QA: full\nAndroid-QA: full','fix: wrong case\n\nandroid-qa: full']){
+    const r=run(message);assert.notEqual(r.status,0);assert.equal(r.output,'');
+  }
+  assert.notEqual(run('fix: wrong head',{EXPECTED_HEAD:'a'.repeat(40)}).status,0);
+  assert.notEqual(run('fix: rerun',{GITHUB_RUN_ATTEMPT:'2'}).status,0);
 });

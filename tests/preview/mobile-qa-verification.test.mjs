@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { decodeApkXml, verifyManifest, verifyBackupRules, resourcePath, verifyElf, verifyElfLoadAlignment, verifyRun, verifyCompileEvidence, verifySensitiveEntries } from '../../scripts/native/verify-mobile-qa-apk.mjs';
+import { decodeApkXml, verifyManifest, verifyBackupRules, resourcePath, verifyElf, verifyElfLoadAlignment, verifyRun, verifyCompileEvidence, verifySensitiveEntries, verifyExpoRootCertificate, EXPO_ROOT_CERTIFICATE } from '../../scripts/native/verify-mobile-qa-apk.mjs';
 
 const PKG="com.tanik",SCHEME="tanik",DOMAINS=["root","file","database","sharedpref","external","device_root","device_file","device_database","device_sharedpref"];
 function node(tag,attrs={},children=[]){return {tag,attrs,children};}
@@ -145,8 +145,32 @@ test('sensitive APK entries remain blocked and report bounded filename evidence 
 test('final verifier keeps sensitive filename gate before native and manifest acceptance',()=>{
   const source=readFileSync(new URL('../../scripts/native/verify-mobile-qa-apk.mjs',import.meta.url),'utf8');
   const run=source.slice(source.indexOf('export function verifyMobileQa('));
-  assert.ok(run.indexOf('verifySensitiveEntries(names);')>=0);
-  assert.ok(run.indexOf('verifySensitiveEntries(names);')<run.indexOf('verifyElfLoadAlignment(bytes)'));
-  assert.ok(run.indexOf('verifySensitiveEntries(names);')<run.indexOf('verifyManifest(decoded,notifications)'));
-  assert.ok(run.indexOf('verifySensitiveEntries(names);')<run.indexOf('fullIntegrityAccepted:true'));
+  assert.ok(run.indexOf('verifySensitiveEntries(names,')>=0);
+  assert.ok(run.indexOf('verifySensitiveEntries(names,')<run.indexOf('verifyElfLoadAlignment(bytes)'));
+  assert.ok(run.indexOf('verifySensitiveEntries(names,')<run.indexOf('verifyManifest(decoded,notifications)'));
+  assert.ok(run.indexOf('verifySensitiveEntries(names,')<run.indexOf('fullIntegrityAccepted:true'));
+});
+
+test('actual locked Expo public CA is the only byte-pinned sensitive entry exception',()=>{
+  const root=new URL('../../',import.meta.url);
+  const lock=JSON.parse(readFileSync(new URL('package-lock.json',root),'utf8'));
+  const installed=JSON.parse(readFileSync(new URL('node_modules/expo-updates/package.json',root),'utf8'));
+  const policy=EXPO_ROOT_CERTIFICATE;
+  assert.equal(lock.packages['node_modules/expo-updates'].version,policy.version);
+  assert.equal(installed.version,policy.version);
+  const bytes=readFileSync(new URL('node_modules/expo-updates/android/src/main/certificates/expo-root.pem',root));
+  assert.equal(verifyExpoRootCertificate(bytes),policy.sha256);
+  const readEntry=name=>{assert.equal(name,policy.path);return bytes;};
+  const options={expoUpdatesVersion:installed.version,readEntry};
+  assert.doesNotThrow(()=>verifySensitiveEntries(['AndroidManifest.xml',policy.path],options));
+  assert.throws(()=>verifySensitiveEntries([policy.path]));
+  assert.throws(()=>verifySensitiveEntries([policy.path],{...options,expoUpdatesVersion:'58.0.24'}));
+  const changed=Buffer.from(bytes);changed[100]^=1;
+  for(const bad of [changed,Buffer.concat([bytes,Buffer.from('extra')]),Buffer.from('-----BEGIN PRIVATE KEY-----')]){
+    assert.throws(()=>verifySensitiveEntries([policy.path],{...options,readEntry:()=>bad}),/Unexpected Expo root certificate/);
+  }
+  for(const names of [[policy.path,policy.path],[policy.path,'assets/.env'],['assets/EXPO-ROOT.PEM'],
+    ['other/expo-root.pem'],[policy.path+'/'],['assets/other.pem']]){
+    assert.throws(()=>verifySensitiveEntries(names,{...options,readEntry:()=>assert.fail('unreviewed entry must not be read')}));
+  }
 });

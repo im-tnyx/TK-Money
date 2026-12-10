@@ -78,3 +78,26 @@ test('QA4d-B2 intake stays separate from the build job',()=>{
   assert.doesNotMatch(workflow,/inspect-mobile-qa-signing-input|mobile-qa-archive|environment:\s*mobile-signing/);
   assert.throws(()=>requireUnchangedApkPayload({entries:[]},{entries:[]}));
 });
+
+test('protected APK archive accepts only the exact reviewed Expo public CA bytes',t=>withTemp(t,root=>{
+  const path=join(root,'root.apk');
+  const cert=readFileSync(new URL('../../node_modules/expo-updates/android/src/main/certificates/expo-root.pem',import.meta.url),'utf8');
+  const digest='901e7b0da287ca154fc09d982d37769b09ee291255b239265b5b0a8b75165baa';
+  assert.equal(sha(cert),digest);
+  const entry='assets/expo-root.pem';
+  zip(path,[...apkRows(),[entry,cert,'file']]);
+  const accepted=snapshotApk(path);
+  assert.deepEqual(accepted.entries.find(x=>x.name===entry),{name:entry,sha256:digest,bytes:1310,method:8});
+  for(const rows of [
+    [[entry,cert.slice(0,-1)+'x','file']],
+    [[entry,cert+'private bytes','file']],
+    [['assets/EXPO-ROOT.PEM',cert,'file']],
+    [['other/expo-root.pem',cert,'file']],
+    [[entry,cert,'link']],
+    [[entry,cert,'file'],[entry,cert,'file']],
+    [[entry,cert,'file'],['assets/other.key','bad','file']]
+  ]){
+    zip(path,[...apkRows(),...rows]);
+    assert.throws(()=>snapshotApk(path));
+  }
+}));

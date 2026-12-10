@@ -15,9 +15,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  checkpoint:
+    name: Select Android candidate checkpoint (no APK)
+    if: >-
+      github.repository == 'im-tnyx/TK-Money' &&
+      github.actor == 'im-tnyx' &&
+      github.event.pull_request.user.id == 271889561 &&
+      github.event.pull_request.head.repo.id == 1475367706 &&
+      github.event.pull_request.base.repo.id == 1475367706 &&
+      startsWith(github.head_ref, 'qa/android-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.mode.outputs.full }}
+    steps:
+      - name: Check out exact candidate for checkpoint selection
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Select fast or full candidate validation
+        id: mode
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          [[ "$EXPECTED_HEAD" =~ ^[a-f0-9]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          trailers="$(git show -s --format=%B HEAD | git interpret-trailers --parse)"
+          requested="$(printf '%s\n' "$trailers" | awk 'tolower($0) ~ /^android-qa:/ {print}')"
+          case "$requested" in
+            '') full=false ;;
+            'Android-QA: full') full=true ;;
+            *) echo 'Invalid or duplicate Android-QA trailer.' >&2; exit 1 ;;
+          esac
+          printf 'full=%s\n' "$full" >> "$GITHUB_OUTPUT"
+          if [ "$full" = true ]; then
+            printf 'Full native build requested for this exact HEAD. Admission and all APK gates must still pass.\n' >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'Fast-only checkpoint. Full native job intentionally skipped. This is NOT APK acceptance. Add Android-QA: full as the sole Android-QA commit trailer on the next checkpoint commit.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   validate:
+    needs: checkpoint
     name: Build and verify exact Android candidate APK
     if: >-
+      needs.checkpoint.outputs.full == 'true' &&
       github.repository == 'im-tnyx/TK-Money' &&
       github.actor == 'im-tnyx' &&
       github.event.pull_request.user.id == 271889561 &&

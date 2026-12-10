@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, X509Certificate } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -126,12 +126,36 @@ export function resourcePath(table,ref,name){
   return file[1];
 }
 
-// Preserve the rejection policy. Diagnose filenames only; never read or
-// print suspected credential/database contents, and bound log injection risk.
-// A rejected run has no artifact, so this receipt is the review input.
-export function verifySensitiveEntries(names){
+// Expo SDK 58.0.23 packages this exact public root CA, not a signing key.
+// Pin the original reviewed upstream PEM bytes, not just a filename or a
+// generic X.509 type. This must not enable OTA or admit any other PEM.
+export const EXPO_ROOT_CERTIFICATE=Object.freeze({
+  path:'assets/expo-root.pem',version:'58.0.23',bytes:1310,
+  sha256:'901e7b0da287ca154fc09d982d37769b09ee291255b239265b5b0a8b75165baa',
+  certificateSha256:'bfbb7f615d4cdfbeeb82e7077ab414c5a7dbc525a2e3c016d7bca44f14a719f0'
+});
+
+export function verifyExpoRootCertificate(bytes){
+  const policy=EXPO_ROOT_CERTIFICATE;
+  if(!Buffer.isBuffer(bytes)||bytes.length!==policy.bytes||createHash('sha256').update(bytes).digest('hex')!==policy.sha256)
+    throw Error('Unexpected Expo root certificate bytes.');
+  const cert=new X509Certificate(bytes);
+  if(!cert.ca||!cert.checkIssued(cert)||!cert.verify(cert.publicKey)||
+    createHash('sha256').update(cert.raw).digest('hex')!==policy.certificateSha256)
+    throw Error('Unexpected Expo root certificate identity.');
+  return policy.sha256;
+}
+
+// All other matched entries remain denied; diagnostics never read or print
+// their contents. Only the single reviewed path may reach the byte verifier.
+export function verifySensitiveEntries(names,{expoUpdatesVersion,readEntry}={}){
   const blocked=names.filter(name=>/(?:^|\/)(?:\.env(?:\.[^/]*)?|google-services\.json|[^/]+\.(?:db|sqlite[0-9]*|pem|key|jks|p12|pfx|keystore))(?:$|\/)/i.test(name));
   if(!blocked.length)return;
+  if(blocked.length===1&&blocked[0]===EXPO_ROOT_CERTIFICATE.path&&
+    expoUpdatesVersion===EXPO_ROOT_CERTIFICATE.version&&typeof readEntry==='function'){
+    verifyExpoRootCertificate(readEntry(EXPO_ROOT_CERTIFICATE.path));
+    return;
+  }
   const evidence=blocked.slice(0,12).map(name=>{
     const pathSha256=createHash('sha256').update(name,'utf8').digest('hex');
     // Standard archive paths are safe to identify. Redact unusual names
@@ -246,7 +270,9 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
   run(root,'unzip',['-tq',apk]);
   const entries=run(root,'unzip',['-Z1',apk]);verifyApkEntries(entries);
   const names=entries.trimEnd().split(/\r?\n/),libraries=names.filter(x=>x.startsWith('lib/')&&x.endsWith('.so')).sort();
-  verifySensitiveEntries(names);
+  const lock=json(regular(root,'package-lock.json'));
+  verifySensitiveEntries(names,{expoUpdatesVersion:lock.packages['node_modules/expo-updates']?.version,
+    readEntry:name=>run(root,'unzip',['-p',apk,name],true)});
   if(!libraries.includes('lib/arm64-v8a/libreactnative.so')||!libraries.includes('lib/arm64-v8a/libhermes.so'))throw Error('React Native or Hermes library missing.');
   const nativeLibraries=[];
   for(const name of libraries){
@@ -258,7 +284,6 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
   }
   const embedded=run(root,'unzip',['-p',apk,'assets/index.android.bundle'],true);
   if(embedded.length!==actual.bundleBytes||hash(embedded)!==actual.bundleSha256)throw Error('Final packaged bundle mismatch.');
-  const lock=json(regular(root,'package-lock.json'));
   const notifications=lock.packages['node_modules/expo-notifications']?.version==='58.1.11';
   if(lock.packages['node_modules/expo-notifications']&&!notifications)throw Error('Unreviewed notifications baseline.');
   const decoded=decodeApkXml(run(root,analyzer,['manifest','print',apk]));

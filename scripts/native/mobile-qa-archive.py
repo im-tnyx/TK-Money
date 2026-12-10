@@ -19,6 +19,10 @@ LIMITS = {"Tanik-debug.apk": 512 * MIB, "build-info.json": 2 * MIB, "SHA256SUMS"
 MAX_ARCHIVE = 1024 * MIB
 MAX_APK_ENTRIES = 40000
 MAX_EXPANDED_APK = 1536 * MIB
+# Exact public Expo SDK 58.0.23 root CA, never an arbitrary PEM exception.
+EXPO_ROOT_PATH = "assets/expo-root.pem"
+EXPO_ROOT_BYTES = 1310
+EXPO_ROOT_SHA256 = "901e7b0da287ca154fc09d982d37769b09ee291255b239265b5b0a8b75165baa"
 V1_SIGNATURE = re.compile(r"META-INF/(?:MANIFEST\.MF|[A-Za-z0-9_-]{1,8}\.(?:SF|RSA|DSA|EC))", re.ASCII)
 SENSITIVE = re.compile(
     r"(?:^|/)(?:\.env(?:\.[^/]*)?|google-services\.json|[^/]+\.(?:db|sqlite[0-9]*|pem|key|jks|p12|pfx|pkcs12|keystore))(?:$|/)",
@@ -149,12 +153,14 @@ def apk_snapshot(path):
                 directory = e.is_dir()
                 logical = name[:-1] if directory else name
                 parts = logical.split("/")
+                sensitive = SENSITIVE.search(name) is not None
                 require(
                     0 < len(name) <= 1024
                     and not any(c in name for c in ("\\", ":"))
                     and not any(ord(c) < 32 or ord(c) == 127 for c in name)
                     and all(p not in ("", ".", "..") and p == p.strip() for p in parts)
-                    and logical not in seen and not SENSITIVE.search(name)
+                    and logical not in seen
+                    and (not sensitive or (name == EXPO_ROOT_PATH and not directory and e.file_size == EXPO_ROOT_BYTES))
                 )
                 file_entry(e, directory)
                 seen[logical] = directory
@@ -167,6 +173,8 @@ def apk_snapshot(path):
                 with z.open(e) as source:
                     entry_hash, count = measure(source, e.file_size)
                 require(count == e.file_size)
+                if sensitive:
+                    require(count == EXPO_ROOT_BYTES and entry_hash == EXPO_ROOT_SHA256)
                 if not directory and not V1_SIGNATURE.fullmatch(name):
                     files.append({"name": name, "sha256": entry_hash, "bytes": count, "method": e.compress_type})
             for name in seen:
