@@ -144,3 +144,34 @@ test('native pull completion is identity-owned; blur or runtime replacement canc
   assert.match(hook, /if \(live.status !== 'ready' \|\| live.busy \|\| live.recovery \|\| live.bankRecovery \|\| live.editor \|\| !live.rows\) return;/);
   assert.doesNotMatch(hook, /setTimeout\(|pullPreviewList|onScrollEndDrag|useRefreshIndicator/);
 });
+
+test('isolated V10 overview host reuses AccountScreen and the injected adapter without a live route or second owner', () => {
+  const host = read('src/features/accounts/isolated-v10-account-overview-screen.tsx');
+  const hook = read('src/features/accounts/use-integrated-account-overview.ts');
+  const presentation = read('src/features/accounts/integrated-account-overview-presentation.ts');
+  assert.match(host, /<AccountScreen \{\.\.\.useIntegratedAccountOverview\(adapter, onEntry\)\} \/>/);
+  assert.match(hook, /useSyncExternalStore\(adapter.subscribe, adapter.getSnapshot, adapter.getSnapshot\)/);
+  assert.match(hook, /useMemo\(createSettingsNavigationGate, \[adapter\]\)/);
+  assert.match(hook, /focusRef.current === focus/);
+  assert.match(hook, /live.current.adapter === adapter && navigation.isFocused\(\)/);
+  assert.match(presentation, /adapter.captureEntry\(shown, target, options.isFocused\)/);
+  assert.match(presentation, /adapter.isEntryCurrent\(ticket, options.isFocused\)/);
+  assert.match(presentation, /kind: 'detail', source: 'saved', accountId/);
+  assert.match(presentation, /adapter.dispatchRecovery\(shown, action, options.isFocused, options.tap\)/);
+  assert.match(presentation, /preview: false/);
+  assert.doesNotMatch(host + hook + presentation, /createIsolatedV10AccountComposition\(|createIntegratedAccountScreenAdapter\(|useSyntheticAccountsRoot\(|buildSampleAccountOverview\(|expo-sqlite|\/data\//);
+});
+
+test('isolated V10 pull is snapshot admitted and completion owns only its focus-scoped indicator', () => {
+  const hook = read('src/features/accounts/use-integrated-account-overview.ts');
+  const presentation = read('src/features/accounts/integrated-account-overview-presentation.ts');
+  assert.match(hook, /if \(!runtime \|\| !isFocused\(\) \|\| activePull.current\) return;/);
+  assert.match(hook, /activePull.current = token;[\s\S]*?requestIntegratedOverviewRefresh\(adapter, shown, isFocused, tap\)/);
+  assert.match(hook, /if \(activePull.current !== token\) return;\s*activePull.current = null;\s*setPulling\(current => current === token \? null : current\)/);
+  assert.match(hook, /focusRef.current = null;\s*gate.reset\(\);\s*activePull.current = null;\s*setPulling\(null\)/);
+  const refresh = presentation.slice(presentation.indexOf('export function requestIntegratedOverviewRefresh'), presentation.indexOf('export function buildIntegratedAccountOverviewPresentation'));
+  assert.match(refresh, /!adapter.getStatus\(shown\).entryAllowed/);
+  assert.match(refresh, /const result = runtime.refresh\(\).catch\(\(\) => false\);\s*if \(adapter.getSnapshot\(\) === shown\) return null;\s*try \{ tap\(\); \}/);
+  assert.equal((refresh.match(/\btap\(\)/g) ?? []).length, 1);
+  assert.doesNotMatch(hook, /setTimeout\(|setInterval\(|onScroll|Vibration\.vibrate|Haptics\./);
+});

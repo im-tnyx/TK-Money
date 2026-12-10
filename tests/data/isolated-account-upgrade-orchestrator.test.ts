@@ -21,6 +21,8 @@ import { createIsolatedSharedV6AccountOwner, createIsolatedSharedV7AccountOwner,
 import { getIntegratedAccountStatus, dispatchIntegratedAccountAction, canRecoverAccount, type IntegratedAccountAction } from '../../src/features/accounts/account-recovery-presentation';
 import { createIntegratedAccountScreenAdapter, type IntegratedAccountEntry } from '../../src/features/accounts/integrated-account-screen-adapter';
 import type { V10Runtime } from '../../src/features/accounts/application/investment-confirmation-interaction';
+import { buildIntegratedAccountOverviewPresentation, requestIntegratedOverviewRefresh, type IntegratedOverviewAdapter } from '../../src/features/accounts/integrated-account-overview-presentation';
+import { createSettingsNavigationGate } from '../../src/features/settings/settings-navigation';
 import { createIsolatedAccountUpgradeOrchestrator, createIsolatedV10AccountComposition, type IntegratedV10Snapshot } from '../../src/platform/accounts/isolated-account-upgrade-orchestrator';
 import type { SharedV10CreateCommand, CreateJournalState, CreateStageResult } from '../../src/features/accounts/application/shared-v6-account-repository';
 import type { BankLifecycleJournal } from '../../src/features/accounts/application/bank-lifecycle-journal';
@@ -1014,4 +1016,127 @@ test('C8c3a stale selection during actual SQLite history read discards the resul
     assert.equal((await adapter.readDetail(selected, entry => selected === entry, () => true))?.account.id, 'investment');
     assert.equal(stats.peak, 1);
   } finally { assert.equal(await root.close(), true); }
+}));
+
+function overviewHarness(adapter: IntegratedOverviewAdapter) {
+  const entries: IntegratedAccountEntry[] = [];
+  const gate = createSettingsNavigationGate(), preferences = defaultCurrencyPreferences();
+  let focused = true, currencyCurrent = true, feedback = 0, pullRequests = 0;
+  const tap = () => { feedback++; }, isFocused = () => focused;
+  const render = (shown = adapter.getSnapshot(), refreshing = false) =>
+    buildIntegratedAccountOverviewPresentation(adapter, shown, {
+      preferences, gate, tap, isFocused, refreshing,
+      isCurrencyCurrent: () => currencyCurrent,
+      onEntry: entry => entries.push(entry), onPullRefresh: () => { pullRequests++; },
+    });
+  return { entries, gate, tap, isFocused, render,
+    focus: (value: boolean) => { focused = value; if (!value) gate.reset(); },
+    currency: (value: boolean) => { currencyCurrent = value; },
+    feedback: () => feedback, pullRequests: () => pullRequests };
+}
+
+test('C8c3b Account overview uses all six verified groups, separate currencies and guarded saved entry', async () => fixture(async (path, open, stats) => {
+  await prepare(open, 10, 'acknowledged');
+  const journal = createIsolatedSharedV10AccountOwner(open);
+  await journal.initialize();
+  try {
+    for (const command of [card(), wallet(), loan(), investment('usd', 'USD')]) await seed(journal, command, 'acknowledged');
+  } finally { await journal.close(); }
+  const before = physical(path), root = createIsolatedV10AccountComposition(open), adapter = createIntegratedAccountScreenAdapter(root);
+  const h = overviewHarness(adapter);
+  assert.equal(await root.initialize(), true);
+  try {
+    const shown = integrated(root), view = h.render(shown);
+    assert.ok(view.overview);
+    assert.deepEqual(view.overview, adapter.getOverview(shown, defaultCurrencyPreferences()));
+    assert.deepEqual(view.overview.groups.map(group => group.id), ['cash', 'bank', 'wallet', 'credit-card', 'loan', 'investment']);
+    assert.deepEqual(view.overview.summaries.map(summary => summary.currency).sort(), ['INR', 'USD']);
+    assert.equal(view.message, null); assert.ok(view.footerNotice); assert.equal(view.preview, false);
+    assert.equal(view.addDisabled, false); assert.equal(view.onTogglePreview, undefined);
+    assert.equal(view.onEnableSynthetic, undefined); assert.equal(view.onRefresh, undefined);
+    assert.ok(view.onPullRefresh); view.onPullRefresh(); assert.equal(h.pullRequests(), 1);
+    view.onOpenAccount('missing'); assert.equal(h.entries.length, 0);
+    h.focus(false); view.onAdd(); view.onOpenAccount('investment'); assert.equal(h.entries.length, 0);
+    h.focus(true); h.currency(false); view.onAdd(); view.onOpenAccount('investment');
+    assert.equal(h.entries.length, 0); assert.equal(h.render().overview, null); assert.equal(h.render().addDisabled, true);
+    h.currency(true); view.onOpenAccount('investment'); view.onAdd(); view.onOpenAccount('usd');
+    assert.equal(h.entries.length, 1);
+    assert.deepEqual(h.entries[0].target, { kind: 'detail', source: 'saved', accountId: 'investment' });
+    assert.equal(h.entries[0].snapshot, shown); assert.equal(h.feedback(), 1);
+    h.gate.reset(); view.onAdd(); assert.equal(h.entries.length, 2);
+    assert.equal(h.entries[1].target.kind, 'add'); assert.equal(h.feedback(), 1); // TopBar owns Add feedback.
+    assert.equal(await shown.runtime.refresh(), true);
+    h.gate.reset(); view.onAdd(); view.onOpenAccount('investment'); assert.equal(h.entries.length, 2);
+    assert.equal(h.render(shown).overview, null); assert.equal(h.render(shown).addDisabled, true);
+    assert.ok(h.render().overview);
+    assert.equal(stats.peak, 1);
+  } finally { assert.equal(await root.close(), true); }
+  assert.deepEqual(physical(path), before);
+}));
+
+for (const version of [3, 10] as const) {
+  test('C8c3b V' + version + ' Account recovery UI admits only explicit current phase actions', async () => fixture(async (path, open) => {
+    await prepare(open, version, 'prepared');
+    const root = createIsolatedV10AccountComposition(open), adapter = createIntegratedAccountScreenAdapter(root), h = overviewHarness(adapter);
+    const idle = h.render(); assert.equal(idle.addDisabled, true); assert.equal(idle.overview, null);
+    assert.ok(idle.onRefresh); assert.equal(await idle.onRefresh(), true);
+    try {
+      const pending = h.render(); assert.ok(pending.recovery); assert.equal(pending.recovery.status, 'prepared');
+      assert.equal(pending.overview, null); assert.equal(pending.addDisabled, true);
+      assert.equal(pending.onPullRefresh, undefined); assert.equal(pending.onRefresh, undefined);
+      pending.onAdd(); pending.onOpenAccount('preserved'); assert.equal(h.entries.length, 0);
+      assert.equal(pending.recovery.onAcknowledge, undefined);
+      assert.ok(pending.recovery.onResume); assert.ok(pending.recovery.onCancel);
+      h.focus(false); assert.equal(pending.recovery.onResume(), null); h.focus(true);
+      assert.equal(await pending.recovery.onResume(), true);
+      assert.equal(pending.recovery.onCancel(), null);
+      const committed = h.render(); assert.ok(committed.recovery);
+      assert.equal(committed.recovery.status, 'committed');
+      assert.equal(committed.recovery.onResume, undefined); assert.equal(committed.recovery.onCancel, undefined);
+      assert.ok(committed.recovery.onAcknowledge);
+      assert.equal(await committed.recovery.onAcknowledge(), true);
+      if (version === 3) {
+        const continuation = h.render(); assert.equal(continuation.addDisabled, true); assert.equal(continuation.overview, null);
+        assert.equal(physical(path).version, 3); assert.ok(continuation.onRefresh);
+        assert.equal(await continuation.onRefresh(), true);
+      }
+      assert.ok(h.render().overview); assert.equal(h.render().addDisabled, false);
+      assert.equal(h.feedback(), version === 3 ? 4 : 3);
+    } finally { assert.equal(await root.close(), true); }
+  }));
+}
+
+test('C8c3b pull refresh claims the current owner once and rejects stale entry during the read', async () => fixture(async (path, open, stats, faults) => {
+  await prepare(open, 10, 'acknowledged');
+  const before = physical(path), root = createIsolatedV10AccountComposition(open);
+  const adapter = createIntegratedAccountScreenAdapter(root), h = overviewHarness(adapter);
+  assert.equal(await root.initialize(), true);
+  try {
+    const shown = integrated(root), view = h.render(shown), opens = stats.opens;
+    let release = () => {}, notify = () => {};
+    const wait = new Promise<void>(resolve => { release = resolve; });
+    const entered = new Promise<void>(resolve => { notify = resolve; });
+    let first = true;
+    faults.awaitAll = async () => { if (first) { first = false; notify(); await wait; } };
+    h.focus(false);
+    assert.equal(requestIntegratedOverviewRefresh(adapter, shown, h.isFocused, h.tap), null);
+    h.focus(true);
+    const pull = requestIntegratedOverviewRefresh(adapter, shown, h.isFocused, h.tap);
+    assert.ok(pull);
+    try {
+      await entered;
+      assert.equal(h.feedback(), 1);
+      assert.equal(requestIntegratedOverviewRefresh(adapter, shown, h.isFocused, h.tap), null);
+      assert.equal(requestIntegratedOverviewRefresh(adapter, adapter.getSnapshot(), h.isFocused, h.tap), null);
+      const during = h.render(adapter.getSnapshot(), true);
+      assert.equal(during.refreshing, true); assert.ok(during.onPullRefresh);
+      assert.equal(during.overview, null); assert.equal(during.addDisabled, true);
+      view.onAdd(); view.onOpenAccount('investment'); assert.equal(h.entries.length, 0);
+    } finally { release(); }
+    assert.equal(await pull, true); assert.equal(h.feedback(), 1);
+    assert.ok(h.render().overview); assert.equal(h.render().refreshing, false);
+    assert.equal(requestIntegratedOverviewRefresh(adapter, shown, h.isFocused, h.tap), null);
+    assert.equal(stats.opens, opens); assert.equal(stats.peak, 1);
+  } finally { assert.equal(await root.close(), true); }
+  assert.deepEqual(physical(path), before);
 }));
