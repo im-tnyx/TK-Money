@@ -150,23 +150,40 @@ export function metroMapUrl(manifest, platform, port = 8081) {
   return url.toString();
 }
 
-export async function readBounded(url, limit = LIMIT, headers = {}, port = 8081) {
+function requireProbeActive(signal) {
+  if (signal !== undefined && !(signal instanceof AbortSignal)) throw Error('ACTIVE_EVENT_INPUT_DENIED');
+  if (signal?.aborted) throw Error('ACTIVE_REFRESH_ABORTED');
+}
+
+export async function readBounded(url, limit = LIMIT, headers = {}, port = 8081, signal) {
+  requireProbeActive(signal);
   if (new URL(url).origin !== `http://127.0.0.1:${port}`) throw Error('Unexpected Metro probe endpoint.');
   let response;
-  try { response = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(120_000) }); }
+  const timeout = AbortSignal.timeout(120_000);
+  try { response = await fetch(url, { headers, redirect: 'error',
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout }); }
   catch (error) {
+    requireProbeActive(signal);
     deny(error?.name === 'TimeoutError' ? 'HTTP_TIMEOUT' : 'HTTP_FETCH_FAILED', 'Metro probe request failed.');
   }
+  requireProbeActive(signal);
   if (response.status !== 200 || response.redirected || !response.body) {
     deny('HTTP_RESPONSE_FAILED', 'Metro source-map request failed.');
   }
   let size = 0;
   const chunks = [];
-  for await (const chunk of response.body) {
-    size += chunk.length;
-    if (size > limit) deny('HTTP_BODY_LIMIT', 'Metro response exceeds the safe limit.');
-    chunks.push(chunk);
+  try {
+    for await (const chunk of response.body) {
+      requireProbeActive(signal);
+      size += chunk.length;
+      if (size > limit) deny('HTTP_BODY_LIMIT', 'Metro response exceeds the safe limit.');
+      chunks.push(chunk);
+    }
+  } catch (error) {
+    requireProbeActive(signal);
+    throw error;
   }
+  requireProbeActive(signal);
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
   catch { deny('HTTP_JSON_INVALID', 'Metro response is not valid JSON.'); }
 }
@@ -190,7 +207,8 @@ export function readGitSourceEvidence(root, sha, mergeBase) {
   return { tracked, affected };
 }
 
-export async function verifyServedSource(sha, platform, mergeBase) {
+export async function verifyServedSource(sha, platform, mergeBase, signal) {
+  requireProbeActive(signal);
   if (!/^[0-9a-f]{40}$/.test(sha) || !/^[0-9a-f]{40}$/.test(mergeBase) || !['android', 'ios', 'all'].includes(platform)) {
     throw Error('Invalid immutable source selection.');
   }
@@ -204,27 +222,34 @@ export async function verifyServedSource(sha, platform, mergeBase) {
     throw Error('Expo project identity changed.');
   }
   const { tracked, affected } = readGitSourceEvidence(ROOT, sha, mergeBase);
+  requireProbeActive(signal);
   const outcomes = [];
   for (const p of platform === 'all' ? ['android', 'ios'] : [platform]) {
     let stage = 'LISTENER', shape = 'UNKNOWN';
     try {
+      requireProbeActive(signal);
       const listener = await requirePreviewListener();
+      requireProbeActive(signal);
       const { port } = listener;
       stage = 'MANIFEST';
-      const manifest = await readBounded(`http://127.0.0.1:${port}/`, 65536, { 'expo-platform': p }, port);
+      const manifest = await readBounded(`http://127.0.0.1:${port}/`, 65536, { 'expo-platform': p }, port, signal);
       stage = 'LISTENER_AFTER_MANIFEST';
       await requirePreviewListener(listener);
+      requireProbeActive(signal);
       stage = 'BUNDLE_URL';
       const url = metroMapUrl(manifest, p, port);
       stage = 'SOURCE_MAP';
-      const map = await readBounded(url, LIMIT, {}, port);
+      const map = await readBounded(url, LIMIT, {}, port, signal);
+      requireProbeActive(signal);
       shape = sourceMapShape(map);
       stage = 'SOURCE_CONTENT';
       const evidence = verifyPreviewSourceMap(map, tracked, affected, p);
       stage = 'LISTENER_AFTER_MAP';
       await requirePreviewListener(listener);
+      requireProbeActive(signal);
       outcomes.push({ platform: p, status: 'PASS', shape, ...evidence });
     } catch (error) {
+      requireProbeActive(signal);
       const reason = error instanceof SourceProbeError ? error.code : 'STAGE_FAILED';
       outcomes.push({ platform: p, status: 'FAILED', stage, reason, shape });
     }
@@ -232,6 +257,7 @@ export async function verifyServedSource(sha, platform, mergeBase) {
   if (git('rev-parse', 'HEAD').trim() !== sha || git('status', '--porcelain=v1', '--untracked-files=normal').trim()) {
     throw Error('Codespace source changed during verification.');
   }
+  requireProbeActive(signal);
   for (const result of outcomes) {
     if (result.status === 'PASS') {
       console.log(`Metro ${result.platform}: PASS (${result.count} app modules verified; ${result.affectedCount} affected; map=${result.shape}).`);

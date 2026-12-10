@@ -11,7 +11,7 @@ import {
   validSession, readSession, writeSession, refreshActiveRevision, runSessionCycle, requireWorkerReady, POLL_MS,
   createMetadataReader, takeLocalMetadataToken, activeDiagnostic,
   readPendingRefresh, recoverInterruptedRefresh, beginPendingRefresh, finishPendingRefresh,
-  prepareSource, refreshRetryDelay, requireIdleGit,
+  prepareSource, refreshRetryDelay, requireIdleGit, createEventCycleCallbacks,
 } from '../../.github/scripts/codespaces/active-preview-session.mjs';
 import { buildActivePreviewProgram } from '../../.github/scripts/codespaces/build-active-preview-program.mjs';
 import { requireSourceDiff } from '../../.github/scripts/codespaces/verify-preview-source-tree.mjs';
@@ -659,4 +659,147 @@ test('dependency success stamp is invalidated before installation and incomplete
     assert.throws(() => installLockedDependencies(unsafe, stamp, dir, () => assert.fail('unsafe marker must not install')), /DEPENDENCY_STAMP_UNSAFE/);
     assert.equal(readFileSync(marker, 'utf8'), stamp + '\n');
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+const eventIdentity = { pid: session.workerPid, ticks: session.workerTicks, boot };
+function eventFixture(overrides = {}, lock = async task => task()) {
+  const controller = new AbortController();
+  const { ops, events } = fixture(overrides);
+  let record = structuredClone(session), pending = null, writes = 0, finishes = 0, revokes = 0;
+  const io = {
+    read: () => record,
+    begin: (_, target) => { assert.equal(pending, null); pending = { target: target.head }; return pending; },
+    finish: value => { assert.equal(value, pending); pending = null; finishes++; },
+    write: value => { record = value; writes++; },
+    revoke: () => { record = null; revokes++; },
+  };
+  const callbacks = createEventCycleCallbacks(generation, session.pr, eventIdentity, io, ops, lock);
+  return { controller, ops, events, io, callbacks,
+    ctx: { generation, pr: session.pr, trigger: 'commit', signal: controller.signal },
+    snapshot: () => ({ record, pending, writes, finishes, revokes }),
+    replace: value => { record = value; },
+  };
+}
+
+test('event controller requires exact PR, trigger and cancellation signal', async () => {
+  const f = eventFixture();
+  for (const bad of [{ pr: 99 }, { generation: 'other' }, { trigger: 'timer' }, { signal: null }]) {
+    await assert.rejects(f.callbacks.reconcile({ ...f.ctx, ...bad }), /ACTIVE_EVENT_INPUT_DENIED/);
+  }
+  f.controller.abort(Error('fixture private abort reason'));
+  await assert.rejects(f.callbacks.reconcile(f.ctx), /^Error: ACTIVE_REFRESH_ABORTED$/);
+  assert.equal(f.events.length, 0);
+  assert.equal(f.snapshot().pending, null);
+});
+
+test('event controller passes signal and checkpoints to actual cycle stages and publishes once', async () => {
+  const f = eventFixture();
+  for (const name of ['requireLocal', 'read', 'select', 'prepare', 'sync', 'verify']) {
+    const original = f.ops[name];
+    f.ops[name] = async (...args) => {
+      const ctx = args.pop();
+      assert.equal(ctx.signal, f.ctx.signal);
+      assert.equal(typeof ctx.checkpoint, 'function');
+      await ctx.checkpoint();
+      return original(...args);
+    };
+  }
+  assert.equal(await f.callbacks.reconcile(f.ctx), 'refreshed');
+  assert.equal(f.snapshot().record.head, next);
+  assert.equal(f.snapshot().writes, 1);
+  assert.equal(f.snapshot().finishes, 1);
+  assert.equal(f.snapshot().pending, null);
+});
+
+test('event abort at every stage stops later work and retains uncertain mutation checkpoint', async () => {
+  for (const stopAt of ['local', 'read', 'select', 'prepare', 'sync', 'verify', 'last-read']) {
+    const f = eventFixture();
+    let reads = 0, reached = false, callsAfterAbort = 0;
+    for (const [name, label] of [['requireLocal','local'], ['read','read'], ['select','select'],
+      ['prepare','prepare'], ['sync','sync'], ['verify','verify']]) {
+      const original = f.ops[name];
+      f.ops[name] = async (...args) => {
+        if (f.controller.signal.aborted) callsAfterAbort++;
+        const result = await original(...args);
+        if (name === 'read') reads++;
+        if (label === stopAt || (stopAt === 'last-read' && name === 'read' && reads === 3)) {
+          reached = true; f.controller.abort();
+        }
+        return result;
+      };
+    }
+    await assert.rejects(f.callbacks.reconcile(f.ctx), /ACTIVE_REFRESH_ABORTED/);
+    assert.equal(reached, true, stopAt);
+    assert.equal(callsAfterAbort, 0, stopAt);
+    assert.equal(f.snapshot().writes, 0, stopAt);
+    assert.equal(f.snapshot().finishes, 0, stopAt);
+    assert.equal(Boolean(f.snapshot().pending), ['prepare','sync','verify','last-read'].includes(stopAt), stopAt);
+    await f.callbacks.revoke({ generation, pr: session.pr, reason: 'stop' });
+    assert.equal(f.snapshot().revokes, 1);
+    assert.equal(Boolean(f.snapshot().pending), ['prepare','sync','verify','last-read'].includes(stopAt), stopAt);
+  }
+});
+
+test('event generation replacement after sync prevents stale publication and stale cleanup', async () => {
+  const f = eventFixture();
+  const replacement = { ...session, generation: '33333333-3333-3333-3333-333333333333' };
+  f.ops.verify = async () => { f.replace(replacement); return metro; };
+  await assert.rejects(f.callbacks.reconcile(f.ctx), /ACTIVE_GENERATION_CHANGED/);
+  assert.equal(f.snapshot().writes, 0);
+  assert.equal(f.snapshot().finishes, 0);
+  assert.equal(f.snapshot().pending.target, next);
+  await f.callbacks.revoke({ generation, pr: session.pr });
+  assert.equal(f.snapshot().revokes, 0);
+  assert.deepEqual(f.snapshot().record, replacement);
+});
+
+test('event mode does not import base-only drift or mutate unchanged head', async () => {
+  const unchanged = eventFixture({ read: async () => pr(head) });
+  assert.equal(await unchanged.callbacks.reconcile(unchanged.ctx), 'unchanged');
+  assert.equal(unchanged.snapshot().writes, 0);
+  const drift = eventFixture({ read: async () => pr(head, { base: { ...pr().base, sha: next } }),
+    prepare: () => assert.fail('base-only event cannot import') });
+  assert.equal(await drift.callbacks.reconcile(drift.ctx), 'revoked');
+  assert.equal(drift.snapshot().revokes, 1);
+  assert.equal(drift.snapshot().pending, null);
+});
+
+test('event abort while waiting for lifecycle lock never enters reconciliation', async () => {
+  let release, entered = false;
+  const held = new Promise(resolve => { release = resolve; });
+  const f = eventFixture({}, async task => { entered = true; await held; return task(); });
+  const running = f.callbacks.reconcile(f.ctx);
+  assert.equal(entered, true);
+  f.controller.abort();
+  release();
+  await assert.rejects(running, /ACTIVE_REFRESH_ABORTED/);
+  assert.equal(f.events.length, 0);
+  assert.equal(f.snapshot().pending, null);
+});
+
+test('event callback holds real Linux flock until in-flight stage settles and cleanup preserves marker',
+  { skip: process.platform !== 'linux', timeout: 15000 }, async () => {
+  const state = mkdtempSync(join(tmpdir(), 'tk-event-fence-'));
+  let release, started;
+  const gate = new Promise(resolve => { release = resolve; });
+  const waiting = new Promise(resolve => { started = resolve; });
+  try {
+    const f = eventFixture({ sync: async () => { started(); await gate; } },
+      task => withStartupLock(state, task, 5));
+    const cycle = f.callbacks.reconcile(f.ctx);
+    const failed = assert.rejects(cycle, /ACTIVE_REFRESH_ABORTED/);
+    await waiting;
+    assert.equal(existsSync(join(state, 'startup.lock')), true);
+    const contender = spawnSync('/usr/bin/flock', ['-n', '-E', '75', join(state, 'startup.flock'), '/bin/true']);
+    assert.equal(contender.status, 75);
+    f.controller.abort();
+    assert.equal(existsSync(join(state, 'startup.lock')), true);
+    release();
+    await failed;
+    await f.callbacks.revoke({ generation, pr: session.pr });
+    assert.equal(f.snapshot().pending.target, next);
+    assert.equal(f.snapshot().writes, 0);
+    assert.equal(f.snapshot().revokes, 1);
+    assert.equal(existsSync(join(state, 'startup.lock')), false);
+  } finally { release(); rmSync(state, { recursive: true, force: true }); }
 });

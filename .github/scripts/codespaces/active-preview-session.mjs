@@ -7,7 +7,7 @@ import { constants, closeSync, fstatSync, ftruncateSync, lstatSync, mkdtempSync,
   openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
-import { setTimeout as wait } from 'node:timers/promises';
+import { setTimeout as wait, setImmediate as yieldIO } from 'node:timers/promises';
 import { TextDecoder } from 'node:util';
 import { currentBootId, processStat, requirePreviewListener } from './preflight-pr-codespaces-preview.mjs';
 import { ACTIVE_REFRESH_PENDING_FILE, requireGitLfs, requireNoInterruptedRefresh,
@@ -74,6 +74,17 @@ class PreImportSizeError extends Error {
   constructor() { super('ACTIVE_FETCH_SIZE_DENIED'); }
 }
 const deny = code => { throw Error(code); };
+class ActiveCycleFence extends Error {}
+function requireActiveSignal(signal) {
+  if (signal !== undefined && !(signal instanceof AbortSignal)) deny('ACTIVE_EVENT_INPUT_DENIED');
+  if (signal?.aborted) throw new ActiveCycleFence('ACTIVE_REFRESH_ABORTED');
+}
+const sameRecord = (a, b) => Boolean(a && b && JSON.stringify(a) === JSON.stringify(b));
+function ownsGeneration(record, generation, identity, pr) {
+  return Boolean(record && record.generation === generation && record.workerPid === identity.pid &&
+    record.workerTicks === identity.ticks && record.boot === identity.boot &&
+    (pr === undefined || record.pr === pr));
+}
 const positive = value => typeof value === 'string' && POSITIVE.test(value) && Number.isSafeInteger(Number(value));
 const validName = value => typeof value === 'string' && value.length <= 128 &&
   /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value !== EDITING;
@@ -109,17 +120,24 @@ export function publicApiUrl(path) {
 // routes, not a permission reduction or isolation from arbitrary same-UID code.
 export function createMetadataReader(token, request = fetch, clock = Date.now) {
   requireLocalMetadataToken(token);
-  return async function metadataGet(path) {
+  return async function metadataGet(path, signal) {
+    requireActiveSignal(signal);
     const url = publicApiUrl(path);
+    const timeout = AbortSignal.timeout(20_000);
+    const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
     let response;
     try {
       response = await request(url, {
         method: 'GET', redirect: 'error', cache: 'no-store',
-        signal: AbortSignal.timeout(20_000),
+        signal: requestSignal,
         headers: { accept: 'application/vnd.github+json', authorization: 'Bearer ' + token,
           'user-agent': 'TK-Money-active-preview', 'x-github-api-version': '2022-11-28' },
       });
-    } catch { throw new MetadataReadError('ACTIVE_METADATA_NETWORK_FAILED'); }
+    } catch {
+      requireActiveSignal(signal);
+      throw new MetadataReadError('ACTIVE_METADATA_NETWORK_FAILED');
+    }
+    requireActiveSignal(signal);
     if (response.status === 404 || response.status === 410) return null;
     if (response.status === 401) deny('ACTIVE_LOCAL_AUTH_EXPIRED');
     if (response.status === 403 || response.status === 429) {
@@ -145,14 +163,17 @@ export function createMetadataReader(token, request = fetch, clock = Date.now) {
     let size = 0;
     try {
       for await (const chunk of response.body) {
+        requireActiveSignal(signal);
         size += chunk.length;
         if (size > 16 * 1024 * 1024) deny('ACTIVE_METADATA_BODY_LIMIT');
         chunks.push(chunk);
       }
     } catch (error) {
+      requireActiveSignal(signal);
       if (error.message === 'ACTIVE_METADATA_BODY_LIMIT') throw error;
       throw new MetadataReadError('ACTIVE_METADATA_NETWORK_FAILED');
     }
+    requireActiveSignal(signal);
     try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
     catch { deny('ACTIVE_METADATA_JSON_DENIED'); }
   };
@@ -408,13 +429,26 @@ async function requireLocal(session) {
 
 // One cycle runs under the same lifecycle lock as the managed Metro starter.
 // It reads only the active PR, not arbitrary push payloads or branch names.
-export async function refreshActiveRevision(session, ops) {
-  await ops.requireLocal(session);
-  const captured = await ops.read('pulls/' + session.pr);
+export async function refreshActiveRevision(session, ops, event) {
+  // Event mode yields to socket I/O and validates generation before/after
+  // every awaited operation. Legacy polling callers keep their semantics.
+  const perform = async (name, ...args) => {
+    if (!event) return ops[name](...args);
+    await event.checkpoint();
+    const result = await ops[name](...args, event);
+    await event.checkpoint();
+    return result;
+  };
+  await perform('requireLocal', session);
+  const captured = await perform('read', 'pulls/' + session.pr);
   if (!eligibleActivePR(captured, session.pr, session.branch)) return { kind: 'revoke' };
   if (sameTuple(captured, session)) return { kind: 'unchanged' };
+  // Event delivery is commit-only. A delayed hint with unchanged PR head
+  // cannot cause a base-only import. Conservatively require manual activation
+  // rather than retaining an unverified base or weakening source policy.
+  if (event && captured.head.sha === session.head) return { kind: 'revoke' };
   let selected;
-  try { selected = await ops.select(captured, session); }
+  try { selected = await perform('select', captured, session); }
   catch (error) {
     if (error instanceof SourceMoved) return { kind: 'retry' };
     throw error;
@@ -422,26 +456,26 @@ export async function refreshActiveRevision(session, ops) {
   if (!selected) return { kind: 'revoke' };
   // Even when only main moved, import and validate its exact base tree
   // before accepting a new tuple. Do not acknowledge protected drift.
-  try { await ops.prepare(session, selected); }
+  try { await perform('prepare', session, selected); }
   catch (error) {
     if (error instanceof SourceMoved) return { kind: 'retry' };
     throw error;
   }
-  const current = await ops.read('pulls/' + session.pr);
+  const current = await perform('read', 'pulls/' + session.pr);
   if (!eligibleActivePR(current, session.pr, session.branch)) return { kind: 'revoke' };
   if (!sameTuple(current, selected) || current.changed_files !== captured.changed_files) return { kind: 'retry' };
-  await ops.requireLocal(session);
+  await perform('requireLocal', session);
   if (selected.head === session.head) {
-    const latest = await ops.read('pulls/' + session.pr);
+    const latest = await perform('read', 'pulls/' + session.pr);
     if (!eligibleActivePR(latest, session.pr, session.branch)) return { kind: 'revoke' };
     if (!sameTuple(latest, selected) || latest.changed_files !== captured.changed_files) return { kind: 'retry' };
     return { kind: 'updated', session: { ...session, base: selected.base, mergeBase: selected.mergeBase } };
   }
-  await ops.sync(session.head, selected.head);
-  const metro = await ops.verify(selected, session.platform);
+  await perform('sync', session.head, selected.head);
+  const metro = await perform('verify', selected, session.platform);
   // Local verification is necessary, but does not establish that the PR
   // remained open/current through a long checkout, install and map probe.
-  const latest = await ops.read('pulls/' + session.pr);
+  const latest = await perform('read', 'pulls/' + session.pr);
   if (!eligibleActivePR(latest, session.pr, session.branch)) return { kind: 'revoke' };
   const verified = { ...session, head: selected.head, base: selected.base,
     mergeBase: selected.mergeBase, metro };
@@ -454,64 +488,139 @@ export async function refreshActiveRevision(session, ops) {
   return { kind: 'refreshed', session: verified };
 }
 
-export async function runSessionCycle(generation, identity, io, ops) {
+export async function runSessionCycle(generation, identity, io, ops, eventInput) {
+  if (eventInput !== undefined && (!(eventInput.signal instanceof AbortSignal) ||
+      !['activation', 'commit'].includes(eventInput.trigger) ||
+      !Number.isSafeInteger(eventInput.pr) || eventInput.pr < 1)) deny('ACTIVE_EVENT_INPUT_DENIED');
   const session = io.read();
-  if (!session || session.generation !== generation || session.workerPid !== identity.pid ||
-      session.workerTicks !== identity.ticks || session.boot !== identity.boot) return 'inactive';
+  if (!ownsGeneration(session, generation, identity, eventInput?.pr)) return 'inactive';
+  const event = eventInput && Object.freeze({
+    signal: eventInput.signal, trigger: eventInput.trigger,
+    async checkpoint() {
+      requireActiveSignal(eventInput.signal);
+      // This is an event-loop yield, never a timer-based refresh/retry.
+      // Allows close/Stop callbacks to run after a blocking segment settles.
+      await yieldIO();
+      requireActiveSignal(eventInput.signal);
+      if (!sameRecord(io.read(), session)) throw new ActiveCycleFence('ACTIVE_GENERATION_CHANGED');
+    },
+  });
   let pending, prepared = false, mutationEntered = false;
   let result;
   try {
     result = await refreshActiveRevision(session, {
       ...ops,
       prepare: async (active, selected) => {
+        if (event) await event.checkpoint();
         pending = io.begin(active, selected);
-        await ops.prepare(active, selected);
+        if (event) await event.checkpoint();
+        await ops.prepare(active, selected, ...(event ? [event] : []));
         prepared = true;
       },
-      sync: async (...args) => {
+      sync: async (before, target) => {
+        if (event) await event.checkpoint();
         mutationEntered = true;
-        await ops.sync(...args);
+        await ops.sync(before, target, ...(event ? [event] : []));
       },
-    });
+    }, event);
   } catch (error) {
-    // A typed isolated fetch failure or pre-import inventory denial has not
-    // entered local Git import. A completed import also permits pre-sync
-    // cleanup, but only after re-verifying the original local state under flock.
-    // Unknown prepare/import or any entered sync failure retains the marker.
+    // Cancellation/stale-generation uncertainty is never retryable or a
+    // reason to discard durable evidence, even if a stage appeared to finish.
+    if (event) {
+      if (error instanceof ActiveCycleFence) throw error;
+      await event.checkpoint();
+    }
+    // Existing typed safe pre-import/read failure cleanup remains restricted.
     if (pending && !mutationEntered && (prepared || error instanceof PublicFetchError ||
         error instanceof PreImportSizeError)) {
-      await ops.requireLocal(session);
+      await ops.requireLocal(session, ...(event ? [event] : []));
+      if (event) await event.checkpoint();
       io.finish(pending);
     }
     throw error;
   }
-  if (pending && !mutationEntered) await ops.requireLocal(session);
+  if (pending && !mutationEntered) await ops.requireLocal(session, ...(event ? [event] : []));
+  if (event) await event.checkpoint();
+  // No await between the final generation fence and synchronous record
+  // mutation/checkpoint completion. All of this runs under the lifecycle lock.
   if (result.kind === 'revoke') {
     io.revoke();
     if (pending) io.finish(pending);
     return 'revoked';
   }
   if (result.session) io.write(result.session);
-  // Persist the local session (or revoke it) before clearing the checkpoint.
   if (pending) io.finish(pending);
   return result.kind;
 }
 
+// Receiver-facing callback contract. No transport or periodic worker is
+// started here. A trusted caller supplies the existing lifecycle lock and
+// reviewed operations. An old callback must never delete a new generation.
+export function createEventCycleCallbacks(generation, pr, identity, io, ops, lock) {
+  if (!UUID.test(generation ?? '') || !Number.isSafeInteger(pr) || pr < 1 ||
+      !validPid(identity?.pid) || !validTicks(identity?.ticks) ||
+      typeof identity?.boot !== 'string' || typeof lock !== 'function') deny('ACTIVE_EVENT_INPUT_DENIED');
+  const owner = Object.freeze({ ...identity });
+  const matches = ctx => ctx?.generation === generation && ctx.pr === pr;
+  return Object.freeze({
+    async reconcile(ctx) {
+      if (!matches(ctx) || !(ctx.signal instanceof AbortSignal) ||
+          !['activation', 'commit'].includes(ctx.trigger)) deny('ACTIVE_EVENT_INPUT_DENIED');
+      requireActiveSignal(ctx.signal);
+      return lock(async () => {
+        requireActiveSignal(ctx.signal);
+        return runSessionCycle(generation, owner, io, ops, { pr, trigger: ctx.trigger, signal: ctx.signal });
+      });
+    },
+    async revoke(ctx) {
+      if (!matches(ctx)) deny('ACTIVE_EVENT_INPUT_DENIED');
+      return lock(() => {
+        if (ownsGeneration(io.read(), generation, owner, pr)) io.revoke();
+        // The interrupted-refresh marker is deliberately never removed here.
+      });
+    },
+  });
+}
+
 const operations = read => ({
-  requireLocal, read, select: (captured, session) => selectSnapshot(captured, session, read),
-  prepare: prepareSource,
-  sync: (before, target) => syncSelected(before, target, false, true),
-  verify: async (selected, platform) => {
-    // Metro's file watcher may need a short bounded interval after checkout.
-    await wait(1500);
+  requireLocal,
+  read: (path, event) => read(path, event?.signal),
+  select: (captured, session, event) => selectSnapshot(captured, session, async path => {
+    if (event) await event.checkpoint();
+    return read(path, event?.signal);
+  }),
+  // Existing prepareSource is synchronous. Event mode fences its entire
+  // bounded segment; asynchronous subprocess boundaries remain a separate gate.
+  prepare: (session, selected) => prepareSource(session, selected),
+  sync: (before, target, event) => syncSelected(before, target, false, true, event?.checkpoint),
+  verify: async (selected, platform, event) => {
+    // Existing one-shot Metro watcher settle interval, not a refresh timer.
+    await wait(1500, undefined, event ? { signal: event.signal } : undefined);
+    if (event) await event.checkpoint();
     const metro = await requirePreviewListener();
+    if (event) await event.checkpoint();
     exactCheckout(selected.head);
-    await verifyServedSource(selected.head, platform, selected.mergeBase);
+    if (event) await event.checkpoint();
+    await verifyServedSource(selected.head, platform, selected.mergeBase, event?.signal);
+    if (event) await event.checkpoint();
     await requirePreviewListener(metro);
+    if (event) await event.checkpoint();
     exactCheckout(selected.head);
     return metro;
   },
 });
+
+// Prepared actual-controller adapter, not called by the current worker.
+// The trusted caller still needs credential custody, admission/lifecycle
+// integration and nonblocking subprocess safety before activation.
+export function createActiveEventCallbacks(generation, pr, identity, read) {
+  if (typeof read !== 'function') deny('ACTIVE_EVENT_INPUT_DENIED');
+  return createEventCycleCallbacks(generation, pr, identity, {
+    read: readSession, write: value => writeSession(RECORD, value), revoke,
+    begin: (active, selected) => beginPendingRefresh(PENDING, active, selected),
+    finish: pending => finishPendingRefresh(PENDING, pending),
+  }, operations(read), task => withStartupLock(STATE, task, 240));
+}
 
 export function requireWorkerReady(ack, generation, boot, pid, proc) {
   if (!ack || ack.generation !== generation || ack.pid !== pid || ack.boot !== boot ||

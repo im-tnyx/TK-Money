@@ -686,7 +686,13 @@ async function startManaged(fingerprint, manual = false, preferredPort = PORT) {
   await retryStartup(() => startAttempt(fingerprint, manual, preferredPort), manual);
 }
 
-export async function syncSelected(before, target, manual = false, activeOnly = false) {
+export async function syncSelected(before, target, manual = false, activeOnly = false, checkpoint) {
+  // Event-controller checkpoints are only valid for an already-active,
+  // non-manual preview. Never alter manual startup/recovery semantics.
+  if (checkpoint !== undefined && (typeof checkpoint !== 'function' || manual || !activeOnly)) {
+    throw Error('ACTIVE_EVENT_INPUT_DENIED');
+  }
+  if (checkpoint) await checkpoint();
   if (activeOnly) {
     if (!lstatSync(join(STATE, ACTIVE_REFRESH_PENDING_FILE), { throwIfNoEntry: false })) {
       throw Error('ACTIVE_REFRESH_CHECKPOINT_REQUIRED');
@@ -708,22 +714,28 @@ export async function syncSelected(before, target, manual = false, activeOnly = 
   // Hold the startup lock through source switch, install and managed restart.
   let managed = current;
   const recoveryPort = current?.port ?? PORT;
+  if (checkpoint) await checkpoint();
   if (current && (manual || !compatibleRuntime(current, fingerprint, dependenciesReady))) {
     console.log(manual ? 'MANUAL_REFRESH: Replacing the managed preview for the selected PR commit.'
       : 'RUNTIME_CHANGED: Replacing an incompatible managed Metro.');
     await stopManaged(current, manual);
     managed = null;
   }
+  if (checkpoint) await checkpoint();
   const previousTunnel = managed ? await ownedTunnel(managed) : null;
+  if (checkpoint) await checkpoint();
   requireSyncSnapshot(before, gitOutput(ROOT, 'HEAD', 'rev-parse', 'HEAD').trim(),
     gitOutput(ROOT, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
   const branch = gitOutput(ROOT, 'BRANCH', 'branch', '--show-current').trim();
+  if (checkpoint) await checkpoint();
   if (before !== target || (streamed && branch)) {
     switchPreviewCheckout(ROOT, target, streamed || !branch);
   }
+  if (checkpoint) await checkpoint();
   if (!dependenciesReady) {
     installLockedDependencies(DEPENDENCY_MARKER, dependencyStamp(target));
   }
+  if (checkpoint) await checkpoint();
   requireSyncSnapshot(target, gitOutput(ROOT, 'HEAD', 'rev-parse', 'HEAD').trim(),
     gitOutput(ROOT, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
   if (runtimeFingerprint(target) !== fingerprint || !dependenciesMatch(target)) {
@@ -735,15 +747,20 @@ export async function syncSelected(before, target, manual = false, activeOnly = 
         currentRecord.startTicks !== managed.startTicks || await ownedTunnel(currentRecord) !== previousTunnel) {
       throw Error('Source synchronized, but the existing Metro/tunnel session could not be confirmed.');
     }
+    if (checkpoint) await checkpoint();
     console.log('Exact preview checkout synchronized; compatible Metro PID and tunnel reused.');
     return;
   }
+  if (checkpoint) await checkpoint();
   requireExpoAccount();
+  if (checkpoint) await checkpoint();
   if (managed) {
     console.log('METRO_UNHEALTHY: Recovering the managed Metro and tunnel.');
     await stopManaged(managed, manual);
   }
+  if (checkpoint) await checkpoint();
   await startManaged(fingerprint, manual, recoveryPort);
+  if (checkpoint) await checkpoint();
   requireSyncSnapshot(target, gitOutput(ROOT, 'HEAD', 'rev-parse', 'HEAD').trim(),
     gitOutput(ROOT, 'WORKTREE', 'status', '--porcelain=v1', '--untracked-files=normal'));
 }
