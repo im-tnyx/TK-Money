@@ -3,7 +3,7 @@
 import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { requirePreviewListener } from './preflight-pr-codespaces-preview.mjs';
+import { requirePreviewListener, runSettledPreviewCommand } from './preflight-pr-codespaces-preview.mjs';
 
 const ROOT = '/workspaces/TK-Money';
 const LIMIT = 96 * 1024 * 1024;
@@ -207,13 +207,33 @@ export function readGitSourceEvidence(root, sha, mergeBase) {
   return { tracked, affected };
 }
 
-export async function verifyServedSource(sha, platform, mergeBase, signal) {
+export async function readEventGitSourceEvidence(root, sha, mergeBase, checkpoint) {
+  if (!/^[0-9a-f]{40}$/.test(sha) || !/^[0-9a-f]{40}$/.test(mergeBase)) {
+    throw Error('Invalid immutable source selection.');
+  }
+  const git = async (...args) => (await runSettledPreviewCommand('git', args, { cwd: root, checkpoint })).toString('utf8');
+  if ((await git('rev-parse', 'HEAD')).trim() !== sha ||
+      (await git('status', '--porcelain=v1', '--untracked-files=normal')).trim()) {
+    throw Error('Selected source moved or became dirty.');
+  }
+  const files = (await git('ls-files', '-z', 'src')).split('\0').filter(Boolean);
+  const tracked = new Map();
+  for (const file of files.filter(f => MODULE.test(f))) tracked.set(file, await git('show', `HEAD:${file}`));
+  const affected = new Set((await git('diff', '--no-ext-diff', '--no-renames', '--name-only', '-z',
+    mergeBase, sha, '--', 'src')).split('\0').filter(Boolean));
+  return { tracked, affected };
+}
+
+export async function verifyServedSource(sha, platform, mergeBase, signal, checkpoint) {
   requireProbeActive(signal);
   if (!/^[0-9a-f]{40}$/.test(sha) || !/^[0-9a-f]{40}$/.test(mergeBase) || !['android', 'ios', 'all'].includes(platform)) {
     throw Error('Invalid immutable source selection.');
   }
-  const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  if (git('rev-parse', 'HEAD').trim() !== sha || git('status', '--porcelain=v1', '--untracked-files=normal').trim()) {
+  const git = (...args) => checkpoint
+    ? runSettledPreviewCommand('git', args, { cwd: ROOT, checkpoint }).then(output => output.toString('utf8'))
+    : execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  if ((await git('rev-parse', 'HEAD')).trim() !== sha ||
+      (await git('status', '--porcelain=v1', '--untracked-files=normal')).trim()) {
     throw Error('Codespace source moved or became dirty.');
   }
   const expo = JSON.parse(readFileSync(ROOT + '/config/expo-project.json', 'utf8'));
@@ -221,7 +241,9 @@ export async function verifyServedSource(sha, platform, mergeBase, signal) {
       expo.projectId !== PROJECT_ID) {
     throw Error('Expo project identity changed.');
   }
-  const { tracked, affected } = readGitSourceEvidence(ROOT, sha, mergeBase);
+  const { tracked, affected } = checkpoint
+    ? await readEventGitSourceEvidence(ROOT, sha, mergeBase, checkpoint)
+    : readGitSourceEvidence(ROOT, sha, mergeBase);
   requireProbeActive(signal);
   const outcomes = [];
   for (const p of platform === 'all' ? ['android', 'ios'] : [platform]) {
@@ -254,7 +276,8 @@ export async function verifyServedSource(sha, platform, mergeBase, signal) {
       outcomes.push({ platform: p, status: 'FAILED', stage, reason, shape });
     }
   }
-  if (git('rev-parse', 'HEAD').trim() !== sha || git('status', '--porcelain=v1', '--untracked-files=normal').trim()) {
+  if ((await git('rev-parse', 'HEAD')).trim() !== sha ||
+      (await git('status', '--porcelain=v1', '--untracked-files=normal')).trim()) {
     throw Error('Codespace source changed during verification.');
   }
   requireProbeActive(signal);

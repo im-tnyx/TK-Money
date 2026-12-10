@@ -9,12 +9,12 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { setTimeout as wait, setImmediate as yieldIO } from 'node:timers/promises';
 import { TextDecoder } from 'node:util';
-import { currentBootId, processStat, requirePreviewListener } from './preflight-pr-codespaces-preview.mjs';
+import { currentBootId, processStat, requirePreviewListener, runSettledPreviewCommand } from './preflight-pr-codespaces-preview.mjs';
 import { ACTIVE_REFRESH_PENDING_FILE, requireGitLfs, requireNoInterruptedRefresh,
-  requireCompleteDependencies, syncSelected, syncStateDirectory, withStartupLock } from '../../../scripts/codespaces/start-codespace-expo.mjs';
+  requireCompleteDependencies, syncSelected, syncStateDirectory, withStartupLock, requireEventGitLfs } from '../../../scripts/codespaces/start-codespace-expo.mjs';
 import { selectOwnerPreview } from './authorize-codespaces-preview.mjs';
 import { verifyServedSource } from './verify-codespace-served-source.mjs';
-import { checkLiveSourceTree } from './verify-preview-source-tree.mjs';
+import { checkLiveSourceTree, checkLiveSourceTreeAsync } from './verify-preview-source-tree.mjs';
 
 const ROOT = '/workspaces/TK-Money';
 const REPO = 'im-tnyx/TK-Money';
@@ -217,19 +217,17 @@ function git(cwd, args, { env = process.env, timeout = 30_000 } = {}) {
 // Public network fetch is isolated from the Codespace's local Git config,
 // credential helpers, URL rewrites and the owner's existing GitHub login.
 // Only a verified local Git object import reaches the managed worktree.
-export function prepareSource(session, selected, runGit = git) {
-  const temp = mkdtempSync(join(tmpdir(), 'tk-active-public-git-'));
+function* prepareCommands(session, selected, temp) {
   const env = publicGitEnvironment();
   // A private HOME also excludes a potential owner .netrc or XDG config.
   const publicEnv = { ...env, HOME: temp, XDG_CONFIG_HOME: temp };
-  const run = (...args) => runGit(temp, args, { env: publicEnv, timeout: 120_000 });
-  try {
-    run('init', '--bare', '--template=', '.');
+  const run = (...args) => [temp, args, { env: publicEnv, timeout: 120_000 }];
+    yield run('init', '--bare', '--template=', '.');
     // Only this isolated network command may produce a retryable fetch error.
     // Local import, integrity checks and temporary-repository cleanup failures
     // must never be classified as safe public fetch failures.
     try {
-      run('-c', 'credential.helper=', '-c', 'http.followRedirects=false',
+      yield run('-c', 'credential.helper=', '-c', 'http.followRedirects=false',
         '-c', 'fetch.fsckObjects=true', 'fetch', '--no-tags', '--no-recurse-submodules',
         '--no-auto-maintenance', PUBLIC_REMOTE,
         'refs/pull/' + session.pr + '/head:refs/tk-preview/selected',
@@ -238,9 +236,9 @@ export function prepareSource(session, selected, runGit = git) {
       if (error?.message !== 'ACTIVE_GIT_OPERATION_FAILED') throw error;
       throw new PublicFetchError();
     }
-    if (run('rev-parse', 'refs/tk-preview/selected^{commit}').trim() !== selected.head ||
-        run('rev-parse', 'refs/tk-preview/base^{commit}').trim() !== selected.base) throw new SourceMoved();
-    const inventory = run('count-objects', '-v');
+    if ((yield run('rev-parse', 'refs/tk-preview/selected^{commit}')).trim() !== selected.head ||
+        (yield run('rev-parse', 'refs/tk-preview/base^{commit}')).trim() !== selected.base) throw new SourceMoved();
+    const inventory = yield run('count-objects', '-v');
     const counts = ['size', 'size-pack'].map(key => {
       const rows = inventory.split('\n').filter(line => line.startsWith(key + ':'));
       const match = rows.length === 1 && /^size(?:-pack)?: ([0-9]+)$/u.exec(rows[0]);
@@ -249,17 +247,65 @@ export function prepareSource(session, selected, runGit = git) {
     if (counts.some(value => !Number.isSafeInteger(value) || value < 0 || value > 131072) ||
         counts[0] + counts[1] > 131072) throw new PreImportSizeError();
     // Only the local private repository is an allowed transport for import.
-    if (runGit(ROOT, ['ls-remote', '--get-url', temp], { env }).trim() !== temp) deny('ACTIVE_IMPORT_REMOTE_DENIED');
-    const importRef = (ref, expected) => {
-      runGit(ROOT, ['-c', 'protocol.allow=never', '-c', 'protocol.file.allow=always',
+    if ((yield [ROOT, ['ls-remote', '--get-url', temp], { env }]).trim() !== temp) deny('ACTIVE_IMPORT_REMOTE_DENIED');
+    const importRef = function* (ref, expected) {
+      yield [ROOT, ['-c', 'protocol.allow=never', '-c', 'protocol.file.allow=always',
         '-c', 'fetch.fsckObjects=true', 'fetch', '--no-tags', '--no-recurse-submodules',
-        '--no-auto-maintenance', temp, ref], { env, timeout: 120_000 });
-      if (runGit(ROOT, ['rev-parse', 'FETCH_HEAD^{commit}']).trim() !== expected) deny('ACTIVE_FETCH_SHA_DENIED');
+        '--no-auto-maintenance', temp, ref], { env, timeout: 120_000 }];
+      if ((yield [ROOT, ['rev-parse', 'FETCH_HEAD^{commit}']]).trim() !== expected) deny('ACTIVE_FETCH_SHA_DENIED');
     };
-    importRef('refs/tk-preview/base', selected.base);
-    importRef('refs/tk-preview/selected', selected.head);
+    yield* importRef('refs/tk-preview/base', selected.base);
+    yield* importRef('refs/tk-preview/selected', selected.head);
+}
+
+// A shared command plan keeps the manual/legacy and event selection rules
+// identical, including the isolated public fetch and verified local import.
+export function prepareSource(session, selected, runGit = git) {
+  const temp = mkdtempSync(join(tmpdir(), 'tk-active-public-git-'));
+  try {
+    const commands = prepareCommands(session, selected, temp);
+    for (let step = commands.next(); !step.done;) {
+      let output;
+      try { output = runGit(...step.value); }
+      catch (error) { step = commands.throw(error); continue; }
+      step = commands.next(output);
+    }
     checkLiveSourceTree(ROOT, selected.base, selected.head, selected.mergeBase, session.head);
   } finally { rmSync(temp, { recursive: true, force: true }); }
+}
+
+async function eventGit(cwd, args, options, event) {
+  const output = await runSettledPreviewCommand('git', args, { cwd, ...options,
+    checkpoint: event.checkpoint });
+  try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(output); }
+  catch { deny('ACTIVE_GIT_OPERATION_FAILED'); }
+}
+
+export async function prepareEventSource(session, selected, event, runGit = eventGit,
+  verify = checkLiveSourceTreeAsync) {
+  await event.checkpoint();
+  const temp = mkdtempSync(join(tmpdir(), 'tk-active-public-git-'));
+  let completed = false;
+  try {
+    const commands = prepareCommands(session, selected, temp);
+    for (let step = commands.next(); !step.done;) {
+      await event.checkpoint();
+      // Unlike the synchronous path, never translate command uncertainty
+      // into a retryable fetch. The private checkpoint stays on any failure.
+      const output = await runGit(...[step.value[0], step.value[1], step.value[2], event]);
+      await event.checkpoint();
+      step = commands.next(output);
+    }
+    await verify(ROOT, selected.base, selected.head, selected.mergeBase, session.head,
+      (cwd, args, options) => runGit(cwd, args, options, event));
+    await event.checkpoint();
+    completed = true;
+  } finally {
+    // On failure/cancellation retain the private temporary repository as
+    // evidence: an uncertain descendant may still hold it. Never rm while
+    // claiming an unverified process tree has settled.
+    if (completed) rmSync(temp, { recursive: true, force: true });
+  }
 }
 
 function assertContext(name, id) {
@@ -289,6 +335,17 @@ function exactCheckout(head, root = ROOT) {
       git(root, ['rev-parse', 'HEAD']).trim() !== head ||
       git(root, ['branch', '--show-current']).trim() ||
       git(root, ['--no-optional-locks', 'status', '--porcelain=v1', '--untracked-files=normal']) !== '') {
+    deny('ACTIVE_WORKTREE_DENIED');
+  }
+}
+
+async function exactEventCheckout(head, event, root = ROOT) {
+  const run = (...args) => eventGit(root, args, undefined, event);
+  const origin = (await run('remote', 'get-url', 'origin')).trim().replace(/\.git$/, '');
+  if (![PUBLIC_REMOTE, 'git@github.com:' + REPO, 'ssh://git@github.com/' + REPO].includes(origin) ||
+      (await run('rev-parse', 'HEAD')).trim() !== head ||
+      (await run('branch', '--show-current')).trim() ||
+      (await run('--no-optional-locks', 'status', '--porcelain=v1', '--untracked-files=normal')) !== '') {
     deny('ACTIVE_WORKTREE_DENIED');
   }
 }
@@ -381,14 +438,24 @@ export function finishPendingRefresh(path, expected) {
 
 // Use the same known Git-operation/lock gate for clean retry and new-boot
 // recovery. Never remove a lock or an unfinished operation automatically.
+const IDLE_GIT_ENTRIES = ['index.lock', 'HEAD.lock', 'FETCH_HEAD.lock', 'packed-refs.lock',
+  'shallow.lock', 'config.lock', 'MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD',
+  'rebase-merge', 'rebase-apply', 'sequencer', 'BISECT_START'];
+
 export function requireIdleGit(root = ROOT) {
-  for (const entry of ['index.lock', 'HEAD.lock', 'FETCH_HEAD.lock', 'packed-refs.lock',
-    'shallow.lock', 'config.lock', 'MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD',
-    'rebase-merge', 'rebase-apply', 'sequencer', 'BISECT_START']) {
+  for (const entry of IDLE_GIT_ENTRIES) {
     const gitPath = git(root, ['rev-parse', '--path-format=absolute', '--git-path', entry]).trim();
     if (!isAbsolute(gitPath) || lstatSync(gitPath, { throwIfNoEntry: false })) {
       deny('ACTIVE_GIT_NOT_IDLE');
     }
+  }
+}
+
+async function requireEventIdleGit(event, root = ROOT) {
+  for (const entry of IDLE_GIT_ENTRIES) {
+    const gitPath = (await eventGit(root, ['rev-parse', '--path-format=absolute', '--git-path', entry],
+      undefined, event)).trim();
+    if (!isAbsolute(gitPath) || lstatSync(gitPath, { throwIfNoEntry: false })) deny('ACTIVE_GIT_NOT_IDLE');
   }
 }
 
@@ -415,16 +482,27 @@ function revoke() {
   if (readSession()) rmSync(RECORD);
 }
 
-async function requireLocal(session) {
+async function requireLocal(session, event) {
   assertContext(session.name, session.id);
   if (bootIdentity() !== session.boot) deny('ACTIVE_BOOT_CHANGED');
-  requireIdleGit(ROOT);
-  exactCheckout(session.head);
-  requireGitLfs(ROOT);
+  if (event) {
+    await requireEventIdleGit(event);
+    await exactEventCheckout(session.head, event);
+    await requireEventGitLfs(ROOT, event.checkpoint);
+  } else {
+    requireIdleGit(ROOT);
+    exactCheckout(session.head);
+    requireGitLfs(ROOT);
+  }
   requireCompleteDependencies();
   await requirePreviewListener(session.metro);
-  requireIdleGit(ROOT);
-  exactCheckout(session.head);
+  if (event) {
+    await requireEventIdleGit(event);
+    await exactEventCheckout(session.head, event);
+  } else {
+    requireIdleGit(ROOT);
+    exactCheckout(session.head);
+  }
 }
 
 // One cycle runs under the same lifecycle lock as the managed Metro starter.
@@ -589,30 +667,36 @@ const operations = read => ({
     if (event) await event.checkpoint();
     return read(path, event?.signal);
   }),
-  // Existing prepareSource is synchronous. Event mode fences its entire
-  // bounded segment; asynchronous subprocess boundaries remain a separate gate.
-  prepare: (session, selected) => prepareSource(session, selected),
-  sync: (before, target, event) => syncSelected(before, target, false, true, event?.checkpoint),
+  prepare: (session, selected, event) => event
+    ? prepareEventSource(session, selected, event) : prepareSource(session, selected),
+  sync: (before, target, event) => event
+    ? syncSelected(before, target, false, true, event.checkpoint)
+    : syncSelected(before, target, false, true),
   verify: async (selected, platform, event) => {
     // Existing one-shot Metro watcher settle interval, not a refresh timer.
     await wait(1500, undefined, event ? { signal: event.signal } : undefined);
     if (event) await event.checkpoint();
     const metro = await requirePreviewListener();
     if (event) await event.checkpoint();
-    exactCheckout(selected.head);
-    if (event) await event.checkpoint();
-    await verifyServedSource(selected.head, platform, selected.mergeBase, event?.signal);
+    if (event) {
+      await exactEventCheckout(selected.head, event);
+      await verifyServedSource(selected.head, platform, selected.mergeBase, event.signal, event.checkpoint);
+    } else {
+      exactCheckout(selected.head);
+      await verifyServedSource(selected.head, platform, selected.mergeBase);
+    }
     if (event) await event.checkpoint();
     await requirePreviewListener(metro);
     if (event) await event.checkpoint();
-    exactCheckout(selected.head);
+    if (event) await exactEventCheckout(selected.head, event);
+    else exactCheckout(selected.head);
     return metro;
   },
 });
 
 // Prepared actual-controller adapter, not called by the current worker.
 // The trusted caller still needs credential custody, admission/lifecycle
-// integration and nonblocking subprocess safety before activation.
+// integration and process-isolation/Metro lifecycle review before activation.
 export function createActiveEventCallbacks(generation, pr, identity, read) {
   if (typeof read !== 'function') deny('ACTIVE_EVENT_INPUT_DENIED');
   return createEventCycleCallbacks(generation, pr, identity, {

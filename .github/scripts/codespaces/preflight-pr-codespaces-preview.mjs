@@ -4,6 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
+import { spawn } from 'node:child_process';
 
 const root = '/workspaces/TK-Money';
 const recordPath = join(homedir(), '.cache', 'tk-money-expo-preview', 'metro.json');
@@ -88,6 +89,70 @@ export function metroGroup(pid) {
     if (live(proc) && proc.group === pid && proc.session === pid) group.set(Number(entry), proc.startTicks);
   }
   return group;
+}
+
+// Linux-only, one spawned command at a time under the caller's lifecycle
+// lock. Cancellation is cooperative: do not kill a mutation on Stop. Keep
+// waiting for actual close (not just exit or a rejected AbortSignal). The
+// existing command deadline requests SIGTERM on this spawned child only.
+// No PID lookup or group-wide signal; a survivor means uncertain settlement.
+export async function runSettledPreviewCommand(file, args, {
+  cwd, env = process.env, timeout = 30_000, maxBuffer = 16 * 1024 * 1024,
+  checkpoint, capture = true,
+} = {}) {
+  if (process.platform !== 'linux' || typeof checkpoint !== 'function' ||
+      typeof file !== 'string' || !Array.isArray(args) ||
+      !Number.isSafeInteger(timeout) || timeout < 1 || timeout > 600_000 ||
+      !Number.isSafeInteger(maxBuffer) || maxBuffer < 1 || maxBuffer > 16 * 1024 * 1024) {
+    throw Error('ACTIVE_COMMAND_INPUT_DENIED');
+  }
+  await checkpoint();
+  const outcome = await new Promise(resolve => {
+    let child;
+    try {
+      child = spawn(file, args, {
+        cwd, env, detached: true, shell: false,
+        stdio: ['ignore', capture ? 'pipe' : 'ignore', 'ignore'],
+      });
+    } catch { resolve({ failure: 'ACTIVE_COMMAND_SPAWN_FAILED' }); return; }
+    let failure, exited = false, bytes = 0;
+    const chunks = [];
+    const terminate = code => {
+      failure ??= code;
+      if (!exited && child.exitCode === null && child.signalCode === null) {
+        // Node owns the ChildProcess handle. Never signal a discovered PID
+        // or a negative group ID, and never escalate on cancellation.
+        try { child.kill('SIGTERM'); } catch { /* settlement still required */ }
+      }
+    };
+    const deadline = setTimeout(() => terminate('ACTIVE_COMMAND_TIMEOUT'), timeout);
+    child.once('error', () => { failure ??= 'ACTIVE_COMMAND_SPAWN_FAILED'; });
+    child.once('exit', () => { exited = true; });
+    child.stdout?.on('data', chunk => {
+      if (failure) return; // continue draining without retaining output
+      bytes += chunk.length;
+      if (bytes > maxBuffer) terminate('ACTIVE_COMMAND_OUTPUT_LIMIT');
+      else chunks.push(chunk);
+    });
+    child.stdout?.on('error', () => terminate('ACTIVE_COMMAND_OUTPUT_FAILED'));
+    child.once('close', (code, signal) => {
+      clearTimeout(deadline);
+      // Direct-child close alone does not prove the process tree settled.
+      // Check for remaining members of its original detached session/group.
+      // Do not kill or adopt them. Escaped sessions remain a separate
+      // runtime-isolation gate, not a guarantee this check can establish.
+      try {
+        if (child.pid && metroGroup(child.pid).size) failure = 'ACTIVE_COMMAND_UNSETTLED';
+      } catch { failure = 'ACTIVE_COMMAND_UNSETTLED'; }
+      if (!failure && (code !== 0 || signal)) failure = 'ACTIVE_COMMAND_EXIT_FAILED';
+      resolve({ failure, output: failure ? null : Buffer.concat(chunks) });
+    });
+  });
+  // An abort/stale fence is never classified as a retryable public fetch.
+  // No next command or success is allowed before this barrier.
+  await checkpoint();
+  if (outcome.failure) throw Error(outcome.failure);
+  return outcome.output;
 }
 
 export async function retryOwnership(check, { attempts = 5, pause = wait } = {}) {

@@ -155,7 +155,9 @@ test('trusted packed worker is built from infrastructure files and never starts 
   assert.doesNotMatch(worker, /gh codespace|\/user\/codespaces\/|StartCodespace|--start|EXPO_TOKEN:/);
   assert.match(worker, /withStartupLock\(STATE/);
   assert.match(worker, /syncSelected\(before, target, false, true\)/);
+  assert.match(worker, /syncSelected\(before, target, false, true, event\.checkpoint\)/);
   assert.match(worker, /verifyServedSource\(selected.head, platform, selected.mergeBase\)/);
+  assert.match(worker, /verifyServedSource\(selected.head, platform, selected.mergeBase, event\.signal, event\.checkpoint\)/);
   const workflow = createRequire(import.meta.url)('js-yaml').load(read('.github/workflows/expo-pr-preview.yml'));
   assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
   const live = workflow.jobs.codespaces_live.steps.map(step => step.run ?? '').join('\n');
