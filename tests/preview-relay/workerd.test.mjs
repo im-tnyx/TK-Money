@@ -235,3 +235,62 @@ test('workerd: consumed admission survives full runtime restart with persisted S
     await rm(persist, { recursive: true, force: true });
   }
 });
+
+// Discriminating reproduction: use the same pinned actual workerd, but
+// remove all production authentication, dedup, metadata and relay policy.
+// The fixture is reachable only in this ephemeral local test runtime.
+test('workerd: minimal server-initiated close comparison', { timeout: 75_000 }, async t => {
+  const probeDir = fileURLToPath(new URL('./fixtures/', import.meta.url));
+  let outboundAttempts = 0;
+  const mf = createRuntime({
+    modules: [{ type: 'ESModule', path: join(probeDir, 'close-probe.mjs') }],
+    modulesRoot: probeDir, compatibilityDate: config.compatibility_date,
+    host: '127.0.0.1', port: 0, cf: false,
+    durableObjects: { PROBE: { className: 'CloseProbe', useSQLite: true } },
+    outboundService: () => { outboundAttempts++; throw Error('PROBE_OUTBOUND_DENIED'); },
+  });
+  t.after(async () => { await mf.dispose(); assert.equal(outboundAttempts, 0); });
+  const url = new URL(await mf.ready);
+  assert.equal(url.protocol, 'http:');
+  assert.equal(url.hostname, '127.0.0.1');
+  const modes = ['regular', 'hibernate-close', 'hibernate-send',
+    'hibernate-lock', 'hibernate-locked-callback', 'hibernate-after-lock'];
+  for (const mode of modes) {
+    await t.test(mode, { timeout: 12_000 }, async () => {
+      const socketURL = new URL('/connect/' + mode, url);
+      socketURL.protocol = 'ws:';
+      const ws = new WebSocket(socketURL);
+      const messages = [];
+      ws.addEventListener('message', e => messages.push(e.data));
+      try {
+        await waitEvent(ws, 'open');
+        const closed = waitEvent(ws, 'close').then(event => ({ event }), error => ({ error }));
+        // Separate real network requests; record the immediate state on
+        // both sides rather than guessing whether the close was queued.
+        const response = await fetch(new URL('/finish/' + mode, url), {
+          method: 'POST', signal: AbortSignal.timeout(8000),
+        });
+        assert.equal(response.status, 200);
+        const server = await response.json();
+        const result = await closed;
+        console.log('CLOSE_PROBE_RESULT', JSON.stringify({
+          mode, server, clientState: ws.readyState,
+          messages: messages.length, code: result.event?.code ?? null,
+          clean: result.event?.wasClean ?? null,
+          error: result.error?.message ?? null,
+        }));
+        assert.equal(server.before, 1);
+        assert.equal(server.after, 2);
+        if (result.error) throw result.error;
+        assert.deepEqual(messages, mode === 'hibernate-close' ? [] : ['probe-terminal']);
+        assert.equal(result.event.code, 1008);
+        assert.equal(result.event.wasClean, true);
+        assert.equal(ws.readyState, WebSocket.CLOSED);
+      } finally {
+        // Cleanup only after observing the independent server-initiated
+        // result. Never use a client close to satisfy an assertion.
+        if (ws.readyState === WebSocket.OPEN) ws.close();
+      }
+    });
+  }
+});
