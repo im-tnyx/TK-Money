@@ -4,6 +4,12 @@
 
 Complete feasible preceding Android and iPhone testing in existing Expo Go first; schedule standalone iPhone native-only cases for a final consolidated device session. Keep every unexecuted native case DEFERRED / NOT RUN. Existing Android evidence stays scoped; no automatic rerun, additional installation, signing or build. C8d.4 must review any nondeferrable iOS-specific activation prerequisite; no blanket waiver or V10 selection. Target one reviewed installation only where artifact provenance and case coverage permit. Record OS termination and exact artifact/source evidence per native case. See [live tracker](../../.ai/ACCOUNT-AGENT.md) and [native integration contract](ACCOUNT-NATIVE-INTEGRATION.md). All existing individual acceptance rows and stop conditions below remain intact.
 
+## Owner-reported Expo Go version follow-up (2026-12-11 IST)
+
+Owner follow-up reports Android Expo Go client `50.0.5`, Supported SDK `58`; iPhone client `58.0.8`, Supported SDK `58.0.0` (SDK 58). Preserve the reported client strings verbatim, including the unusual Android client/SDK combination; do not silently normalize to 58.0.5. No screenshot, independent verification or assertion these are the exact binaries at the earlier test time. Device models, OS versions, exact tested/served source SHA, UTC time, preview correlation and conditional recovery occurrence/action remain pending. Existing 22/22 owner-reported PASS rows unchanged. No need to repeat tests solely to reconstruct missing metadata.
+
+See [version receipt](../../.ai/tasks/2026-12-11-account-retained-v3-baseline.md#owner-reported-expo-go-versions-2026-12-11-ist) and [C8d.4 review](../../.ai/tasks/2026-12-11-account-preactivation-gate-review.md).
+
 ## Case-level owner-reported V3 results (2026-12-11 IST)
 
 Owner explicitly submitted PASS for each of the 11 named scenarios on each platform (22/22 reported; zero reported FAIL). This is case-level owner attestation, not independently observed device execution or exact-SHA acceptance. The report does not include device models, Android/iOS versions, Expo Go versions, tester identity beyond owner role, exact test UTC time, exact selected/served SHA, managed sync receipt/health or fresh-launch correlation, screenshots, internal ledger/receipt evidence or recovery phase/action. Full restart and persistence are reported PASS, not independently observed. For conditional recovery, retain the submitted PASS on both platforms but mark actual occurrence/execution and phase/action UNVERIFIED; do not infer that a pending operation occurred or manufacture a fault. If not encountered, reconcile as NOT RUN (not encountered) for executed acceptance, preserving original report. Scenario labels do not prove every expected sub-assertion (e.g. applied/unapplied mode distinction, receipt counts, rejected invalid input or exact identity preservation). Preserve all existing records; no reset or repeat solely to replace accepted evidence.
@@ -65,7 +71,7 @@ Exact source `d07d4eacf6f50acabaa1614a5c95cd8d6767d3a4`. Same installed verified
 - Exact served SHA: **PENDING**
 - Platform and model: **Android / PENDING**
 - OS version: **PENDING**
-- Expo Go version: **PENDING**
+- Expo Go version: **50.0.5 client / SDK 58 (owner report; unverified)**
 - Tester and UTC time: **PENDING**
 
 ### Before activation: V3 baseline
@@ -109,7 +115,7 @@ Exact source `d07d4eacf6f50acabaa1614a5c95cd8d6767d3a4`. Same installed verified
 - Exact served SHA: **PENDING**
 - Platform and model: **iPhone / PENDING**
 - iOS version: **PENDING**
-- Expo Go version: **PENDING**
+- Expo Go version: **58.0.8 client / SDK 58.0.0 (owner report; unverified)**
 - Tester and UTC time: **PENDING**
 
 ### Before activation: V3 baseline
