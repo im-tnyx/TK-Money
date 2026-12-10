@@ -1,6 +1,6 @@
 # TANIK MOBILE BUILD
 
-Status: QA4d-B2 intake CI PASS; persistent JKS/APK signer candidate; protected job not wired; actual native build/upload NOT_RUN. No verified APK is available yet. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
+Status: QA4d-B2 JKS CI PASS; explicit signing selector/role candidate; protected job not wired; actual native build/upload NOT_RUN. No verified APK is available yet. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
 
 ## Manual workflow
 
@@ -11,6 +11,7 @@ Once separately reviewed and delivered to the default branch, open Actions > TAN
 | platform | android | android |
 | mode | build | build |
 | source | main | pr |
+| signing | ephemeral | ephemeral |
 | pr_number | empty | open owner PR number, for example 31 |
 | expected_sha | empty or exact current main SHA | exact full lowercase 40-character PR head SHA |
 
@@ -126,7 +127,15 @@ The [JDK verifier](../scripts/native/VerifyAndroidTestKey.java) checks actual si
 
 References: [Android apksigner password and signing options](https://developer.android.com/tools/apksigner), [Java 17 source-file launch](https://docs.oracle.com/en/java/javase/17/docs/specs/man/java.html).
 
-Proposed explicit manual selector `signing=ephemeral|persistent-test` (default ephemeral) preserves one workflow; persistent-test requires android/build/main and protected mobile-signing approval, followed by literal true. No silent fallback; no selected PR code in secret-bearing job. Routing not yet wired or independently reviewed. Next: verify reviewer and full EAS fingerprint privately, complete authenticated intermediate transport and final provenance/credential-free post-sign checks, test pinned SDK behavior, then deliver only after independent workflow review and separately authorized merge/dispatch. Keep MOBILE_SIGNING_ENABLED=false. EAS, Expo Go and Codespaces unchanged.
+The owner-approved explicit selector `signing=ephemeral|persistent-test` (default ephemeral) is wired into manual admission and revalidation. Only ephemeral executes today; persistent-test requires android/build/main but fails closed as not implemented until a separate protected mobile-signing job is wired and reviewed. No silent fallback; no selected PR code in a secret-bearing job. Next: verify reviewer and full EAS fingerprint privately, complete authenticated intermediate transport and final provenance/credential-free post-sign checks, test pinned SDK behavior, then deliver only after independent workflow review and separately authorized merge/dispatch. Keep MOBILE_SIGNING_ENABLED=false. EAS, Expo Go and Codespaces unchanged.
+
+## QA4d-B2 explicit signing route and artifact roles (candidate)
+
+The manual workflow now includes the signing selector. The [source admission](../scripts/native/select-mobile-qa-source.mjs) requires a literal recognized value, rejects persistent-test before metadata/selected-source work until the protected job is implemented, and records signing in the admission output. Revalidation binds the same value; the executable preparation job and its final verification/staging require ephemeral. Persistent helper admission additionally requires explicit QA_SIGNING=persistent-test, not just an enabled Environment variable.
+
+The [artifact staging helper](../scripts/native/stage-mobile-qa-artifact.mjs) preserves the existing seven-day Tanik-Android-Build-`<sha>`-run-`<id>`-attempt-`<attempt>` contract. The future main-only intermediate uses Tanik-Android-Signing-Input-`<sha>`-run-`<id>`-attempt-`<attempt>`, role signing-input, one-day proposed retention, and ephemeral-debug certificate evidence. The existing signing handoff rejects final/ordinary build artifact names. The distinct future final name is Tanik-Android-Persistent-Test-`<sha>`-run-`<id>`-attempt-`<attempt>`. No intermediate upload or final persistent upload is wired yet. The one-day intermediate is a candidate retention limit to validate against actual approval timing.
+
+Required before protected job wiring: owner verifies independent assigned reviewer (not the dispatching owner) and full EAS fingerprint privately; no credential values in issue/PR. Then authenticate exact-run upload/download, review native signing replacement, verify non-signature payload and all native checks after credentials are removed, build distinct final provenance/checksum and upload. Keep MOBILE_SIGNING_ENABLED=false; no dispatch or merge until separately approved.
 
 ## QA2a isolated Android identity and signing (historical; identity superseded by QA4b)
 

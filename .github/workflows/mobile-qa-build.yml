@@ -1,6 +1,6 @@
 name: TANIK MOBILE BUILD
 
-# QA4c: manual interface; only Android testing build is implemented so far.
+# QA4d-B2: Android ephemeral testing is the only executable lane; persistent signing is gated.
 on:
   workflow_dispatch:
     inputs:
@@ -22,6 +22,12 @@ on:
         type: choice
         options: [main, pr]
         default: main
+      signing:
+        description: Signing (persistent-test planned; main only)
+        required: true
+        type: choice
+        options: [ephemeral, persistent-test]
+        default: ephemeral
       pr_number:
         description: Open same-repository owner PR number (PR source only)
         required: false
@@ -46,6 +52,7 @@ jobs:
       source: ${{ steps.select.outputs.source }}
       platform: ${{ steps.select.outputs.platform }}
       mode: ${{ steps.select.outputs.mode }}
+      signing: ${{ steps.select.outputs.signing }}
       head: ${{ steps.select.outputs.head }}
       base: ${{ steps.select.outputs.base }}
       pr_number: ${{ steps.select.outputs.pr_number }}
@@ -83,6 +90,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           QA_PLATFORM: ${{ inputs.platform }}
           QA_MODE: ${{ inputs.mode }}
+          QA_SIGNING: ${{ inputs.signing }}
           QA_SOURCE: ${{ inputs.source }}
           QA_PR_NUMBER: ${{ inputs.pr_number }}
           QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
@@ -91,6 +99,8 @@ jobs:
   prepare:
     name: Build, verify and upload isolated ARM64 Android QA APK
     needs: admit
+    # The current executable lane is ephemeral only; never fall back from persistent-test.
+    if: ${{ needs.admit.outputs.signing == 'ephemeral' && inputs.signing == 'ephemeral' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 105
     env:
@@ -119,11 +129,13 @@ jobs:
           QA_SOURCE: ${{ inputs.source }}
           QA_PLATFORM: ${{ inputs.platform }}
           QA_MODE: ${{ inputs.mode }}
+          QA_SIGNING: ${{ inputs.signing }}
           QA_PR_NUMBER: ${{ inputs.pr_number }}
           QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
           ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
           ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
           ADMITTED_MODE: ${{ needs.admit.outputs.mode }}
+          ADMITTED_SIGNING: ${{ needs.admit.outputs.signing }}
           ADMITTED_HEAD: ${{ needs.admit.outputs.head }}
           ADMITTED_BASE: ${{ needs.admit.outputs.base }}
           ADMITTED_PR_NUMBER: ${{ needs.admit.outputs.pr_number }}
@@ -156,11 +168,13 @@ jobs:
           QA_SOURCE: ${{ inputs.source }}
           QA_PLATFORM: ${{ inputs.platform }}
           QA_MODE: ${{ inputs.mode }}
+          QA_SIGNING: ${{ inputs.signing }}
           QA_PR_NUMBER: ${{ inputs.pr_number }}
           QA_EXPECTED_SHA: ${{ inputs.expected_sha }}
           ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
           ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
           ADMITTED_MODE: ${{ needs.admit.outputs.mode }}
+          ADMITTED_SIGNING: ${{ needs.admit.outputs.signing }}
           ADMITTED_HEAD: ${{ needs.admit.outputs.head }}
           ADMITTED_BASE: ${{ needs.admit.outputs.base }}
           ADMITTED_PR_NUMBER: ${{ needs.admit.outputs.pr_number }}
@@ -169,7 +183,7 @@ jobs:
           import { selectMobileQaSource, githubApi } from './scripts/native/select-mobile-qa-source.mjs';
           import { requireSelection } from './scripts/native/prepare-mobile-qa-workspace.mjs';
           const e=process.env;
-          requireSelection(selectMobileQaSource(e,githubApi),{source:e.ADMITTED_SOURCE,platform:e.ADMITTED_PLATFORM,mode:e.ADMITTED_MODE,
+          requireSelection(selectMobileQaSource(e,githubApi),{source:e.ADMITTED_SOURCE,platform:e.ADMITTED_PLATFORM,mode:e.ADMITTED_MODE,signing:e.ADMITTED_SIGNING,
             head:e.ADMITTED_HEAD,base:e.ADMITTED_BASE,prNumber:e.ADMITTED_PR_NUMBER});
           JS
       - name: Generate isolated Android QA project and embed JS without credentials
@@ -215,10 +229,12 @@ jobs:
           ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
           ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
           ADMITTED_MODE: ${{ needs.admit.outputs.mode }}
+          ADMITTED_SIGNING: ${{ needs.admit.outputs.signing }}
           ADMITTED_BASE: ${{ needs.admit.outputs.base }}
           ADMITTED_PR_NUMBER: ${{ needs.admit.outputs.pr_number }}
         run: |
           set -euo pipefail
+          test "$ADMITTED_SIGNING" = ephemeral
           home="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-verify-home.XXXXXXXX")"
           env -i PATH="$PATH" HOME="$home" TMPDIR="$home" LANG=C.UTF-8 \
             JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
@@ -241,10 +257,12 @@ jobs:
           ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
           ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
           ADMITTED_MODE: ${{ needs.admit.outputs.mode }}
+          ADMITTED_SIGNING: ${{ needs.admit.outputs.signing }}
           ADMITTED_BASE: ${{ needs.admit.outputs.base }}
           ADMITTED_PR_NUMBER: ${{ needs.admit.outputs.pr_number }}
         run: |
           set -euo pipefail
+          test "$ADMITTED_SIGNING" = ephemeral
           stage="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-artifact.XXXXXXXX")"
           home="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-stage-home.XXXXXXXX")"
           env -i PATH="$PATH" HOME="$home" TMPDIR="$home" LANG=C.UTF-8 \

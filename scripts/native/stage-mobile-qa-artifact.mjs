@@ -32,7 +32,28 @@ export function validateContext(c){
 
 export function artifactName(c){validateContext(c);return 'Tanik-Android-Build-'+c.sourceSha+'-run-'+c.runId+'-attempt-'+c.attempt;}
 
-export function publicBuildInfo(report,compile,context,measured){
+function mainArtifactContext(c){
+  validateContext(c);
+  if(c.source!=='main'||c.sourceSha.length!==40||/[^0-9a-f]/.test(c.sourceSha)||
+    /[^0-9]/.test(c.runId)||/[^0-9]/.test(c.runNumber))throw Error('Persistent artifact requires exact main context.');
+  return c;
+}
+export function signingInputArtifactName(c){
+  mainArtifactContext(c);
+  return artifactName(c).replace('Tanik-Android-Build-','Tanik-Android-Signing-Input-');
+}
+export function persistentTestArtifactName(c){
+  mainArtifactContext(c);
+  return artifactName(c).replace('Tanik-Android-Build-','Tanik-Android-Persistent-Test-');
+}
+function stageRole(c,role){
+  if(role==='ephemeral')return {name:artifactName(c),retentionDays:7};
+  if(role==='signing-input')return {name:signingInputArtifactName(c),retentionDays:1,role:'signing-input'};
+  throw Error('Unknown ephemeral artifact role.');
+}
+
+
+export function publicBuildInfo(report,compile,context,measured,role='ephemeral'){
   const c=validateContext(context),s=report?.source,r=report?.run,a=report?.apk,t=report?.toolchain,m=report?.manifest,p=report?.prepared;
   if(report?.schemaVersion!==2||report.repository!==c.repository||report.platform!==c.platform||report.buildMode!==c.mode||s?.kind!==c.source||s.prNumber!==(c.prNumber||null)||s.sha!==c.sourceSha||s.baseSha!==c.baseSha||s.orchestrationSha!==c.orchestrationSha||
     s.manifestSha256!==c.manifestDigest||s.lockSha256!==c.lockDigest||r?.id!==c.runId||r.number!==c.runNumber||r.attempt!==c.attempt||
@@ -56,7 +77,7 @@ export function publicBuildInfo(report,compile,context,measured){
     new Set(libs.map(l=>l.name)).size!==libs.length||!libs.some(l=>l.name==='lib/arm64-v8a/libreactnative.so')||!libs.some(l=>l.name==='lib/arm64-v8a/libhermes.so'))throw Error('Missing final native library evidence.');
   // Reconstruct a bounded public schema. Do not copy raw logs, environment,
   // arbitrary verifier fields, input paths or signing material.
-  return {schemaVersion:2,artifact:{name:artifactName(c),retentionDays:7},repository:c.repository,platform:c.platform,buildMode:c.mode,
+  return {schemaVersion:2,artifact:stageRole(c,role),repository:c.repository,platform:c.platform,buildMode:c.mode,
     source:{kind:c.source,prNumber:c.prNumber||null,sha:c.sourceSha,baseSha:c.baseSha,orchestrationSha:c.orchestrationSha,manifestSha256:c.manifestDigest,lockSha256:c.lockDigest},
     run:{id:c.runId,number:c.runNumber,attempt:c.attempt},toolchain:{...FIXED,javaVersion},
     apk:{name:APK,package:PKG,label:QA_IDENTITY.name,variant:'debug',abi:'arm64-v8a',versionName:a.versionName,versionCode:a.versionCode,sha256:a.sha256,bytes:a.bytes,certificateSha256:a.certificateSha256,signingMode:'ephemeral-debug',bundleSha256:a.bundleSha256,bundleBytes:a.bundleBytes},
@@ -107,7 +128,7 @@ export function stageFiles(sourceApk,stage,info){
   checkStagedFiles(stage,info);
   if(sha(sourceApk)!==info.apk.sha256)throw Error('Source APK changed during staging.');
 }
-export function stageMobileQa({workspace,stage,runnerTemp,orchestration,context}){
+export function stageMobileQa({workspace,stage,runnerTemp,orchestration,context,role='ephemeral'}){
   const c=validateContext(context),root=realpathSync(workspace),temp=realpathSync(runnerTemp),trusted=realpathSync(orchestration);
   if(root!==workspace||stage!==realpathSync(stage)||!root.startsWith(temp+sep+'tanik-mobile-qa-')||
     !stage.startsWith(temp+sep+'tanik-mobile-qa-artifact.')||root.slice(temp.length+1).includes(sep)||stage.slice(temp.length+1).includes(sep)||
@@ -119,7 +140,7 @@ export function stageMobileQa({workspace,stage,runnerTemp,orchestration,context}
   if(JSON.stringify(changed)!==JSON.stringify(['app.config.js','app.json']))throw Error('Unexpected tracked scratch changes.');
   const apk=regular(root,'android/app/build/outputs/apk/debug/app-debug.apk');
   const report=json(regular(root,'android/tanik-qa-verification.json')),compile=json(regular(root,'android/tanik-qa-apk-evidence.json'));
-  const info=publicBuildInfo(report,compile,c,{sha256:sha(apk),bytes:lstatSync(apk).size});
+  const info=publicBuildInfo(report,compile,c,{sha256:sha(apk),bytes:lstatSync(apk).size},role);
   stageFiles(apk,stage,info);
   const sdk=realpathSync(process.env.ANDROID_HOME);
   if(realpathSync(process.env.ANDROID_SDK_ROOT)!==sdk)throw Error('Android SDK path mismatch.');
@@ -127,12 +148,12 @@ export function stageMobileQa({workspace,stage,runnerTemp,orchestration,context}
   verifyCertificate(run(stage,join(tools,'apksigner'),['verify','--verbose','--print-certs',staged]),info.apk.certificateSha256);
   verifyBadging(run(stage,join(tools,'aapt'),['dump','badging',staged]),info.apk);
   checkStagedFiles(stage,info);
-  console.log('Verified three-file public QA artifact staged; no device acceptance.');
+  console.log('Verified three-file QA artifact staged; no device acceptance.');
   return info;
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   process.umask(0o077);
-  const [workspace,stage,runnerTemp,orchestration,repository,source,platform,mode,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest]=process.argv.slice(2);
-  try{stageMobileQa({workspace,stage,runnerTemp,orchestration,context:{repository,source,platform,mode,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest}});}
+  const [workspace,stage,runnerTemp,orchestration,repository,source,platform,mode,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest,role='ephemeral']=process.argv.slice(2);
+  try{stageMobileQa({workspace,stage,runnerTemp,orchestration,role,context:{repository,source,platform,mode,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest}});}
   catch(error){console.error('QA artifact staging stopped: '+error.message);process.exitCode=1;}
 }

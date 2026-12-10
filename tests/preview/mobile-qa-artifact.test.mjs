@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync, symlinkSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { artifactName, publicBuildInfo, checksumText, stageFiles, checkStagedFiles } from '../../scripts/native/stage-mobile-qa-artifact.mjs';
+import { artifactName, signingInputArtifactName, persistentTestArtifactName, publicBuildInfo, checksumText, stageFiles, checkStagedFiles } from '../../scripts/native/stage-mobile-qa-artifact.mjs';
 
 const PKG="com.tanik",FIXED={"node":"v24.22.3","npm":"11.19.1","androidPlatform":"android-37.0","buildTools":"37.0.0","ndk":"27.1.12297006","cmake":"3.22.1","gradle":"9.4.1","gradleDistributionSha256":"2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb","gradleWrapperJarSha256":"55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c"},CHECKS=["signature","zipIntegrity","zipAlignment16KiB","embeddedBundle","elfArchitecture","elfLoadAlignment16KiB","finalManifest","backupResources","sourceProvenance"];
 function fixture(){
@@ -18,6 +18,22 @@ function fixture(){
 }
 
 test("artifact name binds full source SHA, run ID and attempt",function(){const {context:c}=fixture();assert.equal(artifactName(c),'Tanik-Android-Build-'+c.sourceSha+'-run-123-attempt-1');for(const change of [{mode:'release'},{mode:undefined},{platform:'all'},{sourceSha:'main'},{runId:'../123'},{attempt:'2'},{repository:'other/repo'},{orchestrationSha:c.sourceSha},{prNumber:'31\n'}])assert.throws(()=>artifactName({...c,...change}));});
+
+test('intermediate and persistent test artifact names are distinct, bound and main-only',()=>{
+  const x=fixture(),c={...x.context,source:'main',sourceSha:x.context.baseSha,prNumber:''};
+  const report={...x.report,source:{...x.report.source,kind:'main',prNumber:null,sha:c.sourceSha}};
+  const compile={...x.compile,sourceSha:c.sourceSha};
+  const info=publicBuildInfo(report,compile,c,x.measured,'signing-input');
+  assert.equal(info.artifact.name,'Tanik-Android-Signing-Input-'+c.sourceSha+'-run-123-attempt-1');
+  assert.equal(info.artifact.role,'signing-input');assert.equal(info.artifact.retentionDays,1);
+  assert.equal(info.apk.signingMode,'ephemeral-debug');
+  assert.equal(signingInputArtifactName(c),info.artifact.name);
+  assert.equal(persistentTestArtifactName(c),'Tanik-Android-Persistent-Test-'+c.sourceSha+'-run-123-attempt-1');
+  assert.notEqual(artifactName(c),persistentTestArtifactName(c));
+  for(const name of [signingInputArtifactName,persistentTestArtifactName])assert.throws(()=>name(x.context));
+  assert.throws(()=>publicBuildInfo(x.report,x.compile,x.context,x.measured,'signing-input'));
+  assert.throws(()=>publicBuildInfo(report,compile,c,x.measured,'persistent-test'));
+});
 
 test("public build-info preserves validated identity and checks without copying unreviewed metadata",function(){const x=fixture();x.report.secret='do-not-copy';x.report.apk.rawLog='do-not-copy';x.report.source.token='do-not-copy';x.report.nativeLibraries[0].unreviewed='do-not-copy';const b=publicBuildInfo(x.report,x.compile,x.context,x.measured);assert.equal(b.schemaVersion,2);assert.equal(b.platform,'android');assert.equal(b.buildMode,'build');assert.equal(b.apk.name,'Tanik-debug.apk');assert.equal(b.apk.package,'com.tanik');assert.equal(b.apk.label,'Tanik');assert.equal(b.artifact.retentionDays,7);assert.equal(b.source.sha,x.context.sourceSha);assert.equal(b.deviceAccepted,false);assert.equal(b.fullIntegrityAccepted,true);assert.ok(!JSON.stringify(b).includes('do-not-copy'));});
 

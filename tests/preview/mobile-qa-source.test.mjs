@@ -10,7 +10,7 @@ function context(overrides={}) {
   return {GITHUB_REPOSITORY:'im-tnyx/TK-Money',GITHUB_REPOSITORY_ID:'1475367706',
     GITHUB_REPOSITORY_OWNER_ID:'271889561',GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'workflow_dispatch',
     GITHUB_ACTOR:'im-tnyx',GITHUB_ACTOR_ID:'271889561',GITHUB_TRIGGERING_ACTOR:'im-tnyx',
-    GITHUB_RUN_ATTEMPT:'1',GITHUB_SHA:BASE,QA_PLATFORM:'android',QA_MODE:'build',QA_SOURCE:'main',
+    GITHUB_RUN_ATTEMPT:'1',GITHUB_SHA:BASE,QA_PLATFORM:'android',QA_MODE:'build',QA_SIGNING:'ephemeral',QA_SOURCE:'main',
     QA_PR_NUMBER:'',QA_EXPECTED_SHA:'',...overrides};
 }
 
@@ -48,7 +48,7 @@ function mockApi(options={}) {
 
 test("main uses exact dispatch SHA and does not resolve arbitrary refs", function(){
   const {api,calls}=mockApi();
-  assert.deepEqual(selectMobileQaSource(context(),api),{source:'main',platform:'android',mode:'build',head:BASE,base:BASE,prNumber:''});
+  assert.deepEqual(selectMobileQaSource(context(),api),{source:'main',platform:'android',mode:'build',signing:'ephemeral',head:BASE,base:BASE,prNumber:''});
   assert.deepEqual(calls,['git/ref/heads/main']);
 });
 
@@ -101,7 +101,7 @@ test("admit explicitly selected same-repo owner draft or ready PR; recheck PR an
   for(const ready of [false,true]){
     const {api,calls}=mockApi({editPr:p=>{p.draft=!ready;}});
     assert.deepEqual(selectMobileQaSource(context({QA_SOURCE:'pr',QA_PR_NUMBER:'31',QA_EXPECTED_SHA:HEAD}),api),
-      {source:'pr',platform:'android',mode:'build',head:HEAD,base:BASE,prNumber:'31'});
+      {source:'pr',platform:'android',mode:'build',signing:'ephemeral',head:HEAD,base:BASE,prNumber:'31'});
     assert.deepEqual(calls,['git/ref/heads/main','pulls/31',`compare/${BASE}...${HEAD}?per_page=1`,'pulls/31','git/ref/heads/main']);
   }
 });
@@ -133,6 +133,25 @@ test("API errors and malformed data fail closed", function(){
   assert.throws(()=>selectMobileQaSource(context({QA_SOURCE:'pr',QA_PR_NUMBER:'31',QA_EXPECTED_SHA:HEAD}),path=>path==='git/ref/heads/main'?mockApi().api(path):null));
 });
 
+
+test('explicit signing route fails closed before API, with no persistent-to-ephemeral fallback', () => {
+  for (const signing of [undefined,'','false','Persistent-test','ephemeral\n','persistent-test\n']) {
+    const {api,calls}=mockApi();
+    assert.throws(()=>selectMobileQaSource(context({QA_SIGNING:signing}),api),/Invalid signing selector/);
+    assert.equal(calls.length,0);
+  }
+  for (const [edit,message] of [
+    [{QA_SIGNING:'persistent-test'},/Persistent test signing is not implemented/],
+    [{QA_SIGNING:'persistent-test',QA_SOURCE:'pr',QA_PR_NUMBER:'31',QA_EXPECTED_SHA:HEAD},/requires Android\/build\/main/],
+    [{QA_SIGNING:'persistent-test',QA_PLATFORM:'ios'},/requires Android\/build\/main/],
+    [{QA_SIGNING:'persistent-test',QA_MODE:'release'},/requires Android\/build\/main/]
+  ]) {
+    const {api,calls}=mockApi();
+    assert.throws(()=>selectMobileQaSource(context(edit),api),message);
+    assert.equal(calls.length,0);
+  }
+});
+
 test('workflow is manual, read-only, main-orchestrated and QA build pipeline', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml', import.meta.url), 'utf8');
   assert.match(workflow, /^name: TANIK MOBILE BUILD\n/);
@@ -140,6 +159,13 @@ test('workflow is manual, read-only, main-orchestrated and QA build pipeline', (
   assert.match(workflow, /options: \[android, ios, all\]\n        default: android/);
   assert.match(workflow, /options: \[build, release\]\n        default: build/);
   assert.match(workflow, /options: \[main, pr\]\n        default: main/);
+  assert.match(workflow, /options: \[ephemeral, persistent-test\]\n        default: ephemeral/);
+  assert.equal((workflow.match(/QA_SIGNING: \$\{\{ inputs\.signing \}\}/g)||[]).length,3);
+  assert.equal((workflow.match(/ADMITTED_SIGNING: \$\{\{ needs\.admit\.outputs\.signing \}\}/g)||[]).length,4);
+  assert.match(workflow,/signing: \$\{\{ steps\.select\.outputs\.signing \}\}/);
+  assert.match(workflow,/signing:e\.ADMITTED_SIGNING/);
+  assert.match(workflow,/needs\.admit\.outputs\.signing == 'ephemeral' && inputs\.signing == 'ephemeral'/);
+  assert.equal((workflow.match(/test "\$ADMITTED_SIGNING" = ephemeral/g)||[]).length,2);
   assert.equal((workflow.match(/QA_MODE: \$\{\{ inputs\.mode \}\}/g)||[]).length,3);
   assert.equal((workflow.match(/ADMITTED_MODE: \$\{\{ needs\.admit\.outputs\.mode \}\}/g)||[]).length,4);
   assert.equal((workflow.match(/"\$ADMITTED_MODE"/g)||[]).length,2);

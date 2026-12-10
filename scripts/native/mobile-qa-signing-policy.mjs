@@ -1,4 +1,4 @@
-import { validateContext, artifactName, checksumText } from './stage-mobile-qa-artifact.mjs';
+import { validateContext, signingInputArtifactName, checksumText } from './stage-mobile-qa-artifact.mjs';
 import { FINAL_CHECKS } from './verify-mobile-qa-apk.mjs';
 import { QA_IDENTITY } from './mobile-qa-identity.mjs';
 
@@ -37,7 +37,8 @@ function requireMainBuild(context) {
 export function requireSigningAdmission(context, runtime, currentMain) {
   const c = requireMainBuild(context);
   if (runtime?.MOBILE_SIGNING_ENABLED !== 'true') throw Error('Persistent test signing is disabled.');
-  if (runtime.GITHUB_REPOSITORY !== c.repository ||
+  if (runtime.QA_SIGNING !== 'persistent-test' ||
+      runtime.GITHUB_REPOSITORY !== c.repository ||
       runtime.GITHUB_REPOSITORY_ID !== String(REPOSITORY_ID) ||
       runtime.GITHUB_REPOSITORY_OWNER_ID !== String(OWNER_ID) ||
       runtime.GITHUB_REF !== 'refs/heads/main' ||
@@ -90,7 +91,7 @@ export function validateAndroidSigningSettings(settings) {
 // Do not accept a caller-chosen artifact ID or trust claims in build-info.
 export function validateSigningHandoff(context, upload, artifact, measured, info, sums) {
   const c = requireMainBuild(context);
-  const expectedName = artifactName(c);
+  const expectedName = signingInputArtifactName(c);
   const expectedArchiveSha = archiveDigest(upload?.digest);
   if (typeof upload?.id !== 'string' || !/^[1-9][0-9]*$/.test(upload.id) ||
       !Number.isSafeInteger(Number(upload.id)) ||
@@ -113,7 +114,7 @@ export function validateSigningHandoff(context, upload, artifact, measured, info
   const s = info?.source, r = info?.run, a = info?.apk;
   if (info?.schemaVersion !== 2 || info.repository !== c.repository ||
       info.platform !== 'android' || info.buildMode !== 'build' ||
-      info.artifact?.name !== expectedName || info.artifact.retentionDays !== 7 ||
+      info.artifact?.name !== expectedName || info.artifact.role !== 'signing-input' || info.artifact.retentionDays !== 1 ||
       s?.kind !== 'main' || s.prNumber !== null || s.sha !== c.sourceSha ||
       s.baseSha !== c.baseSha || s.orchestrationSha !== c.orchestrationSha ||
       s.manifestSha256 !== c.manifestDigest || s.lockSha256 !== c.lockDigest ||

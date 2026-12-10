@@ -50,11 +50,16 @@ export function selectMobileQaSource(env, api) {
   const source = env.QA_SOURCE;
   const platform = env.QA_PLATFORM;
   const mode = env.QA_MODE;
+  const signing = env.QA_SIGNING;
   const number = env.QA_PR_NUMBER ?? '';
   const expected = env.QA_EXPECTED_SHA ?? '';
   if (!['android','ios','all'].includes(platform)) throw Error('Invalid platform selector.');
   if (!['build','release'].includes(mode)) throw Error('Invalid build mode.');
   if (source !== 'main' && source !== 'pr') throw Error('Invalid source selector.');
+  if (signing !== 'ephemeral' && signing !== 'persistent-test') throw Error('Invalid signing selector.');
+  if (signing === 'persistent-test' && (source !== 'main' || platform !== 'android' || mode !== 'build')) throw Error('Persistent test signing requires Android/build/main.');
+  // Deliberately fail closed until the separately reviewed protected job is wired.
+  if (signing === 'persistent-test') throw Error('Persistent test signing is not implemented; see QA4d-B2.');
   if (mode === 'release' && source !== 'main') throw Error('Release requires reviewed main.');
   // Planned choices fail before metadata requests or selected-source checkout.
   if (mode === 'release') throw Error('Release pipeline is not implemented; see QA8.');
@@ -62,7 +67,7 @@ export function selectMobileQaSource(env, api) {
   if (source === 'main') {
     if (number !== '' || (expected !== '' && requireSha(expected) !== base)) throw Error('Main selection does not accept a PR number or a different SHA.');
     requireMain(api, base);
-    return { source, platform, mode, head: base, base, prNumber: '' };
+    return { source, platform, mode, signing, head: base, base, prNumber: '' };
   }
   if (typeof number !== 'string' || !/^[1-9][0-9]*$/.test(number) ||
       !Number.isSafeInteger(Number(number))) throw Error('Invalid PR number.');
@@ -80,7 +85,7 @@ export function selectMobileQaSource(env, api) {
   const current = requirePr(api(route), number, head, base);
   if (current !== draft) throw Error('PR state changed; dispatch again.');
   requireMain(api, base);
-  return { source, platform, mode, head, base, prNumber: number };
+  return { source, platform, mode, signing, head, base, prNumber: number };
 }
 
 export function githubApi(path) {
@@ -100,9 +105,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const selected = selectMobileQaSource(process.env, githubApi);
     if (!process.env.GITHUB_OUTPUT || !process.env.GITHUB_STEP_SUMMARY) throw Error('GitHub Actions output paths required.');
     appendFileSync(process.env.GITHUB_OUTPUT,
-      `source=${selected.source}\nplatform=${selected.platform}\nmode=${selected.mode}\nhead=${selected.head}\nbase=${selected.base}\npr_number=${selected.prNumber}\n`);
+      `source=${selected.source}\nplatform=${selected.platform}\nmode=${selected.mode}\nsigning=${selected.signing}\nhead=${selected.head}\nbase=${selected.base}\npr_number=${selected.prNumber}\n`);
     appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-      `## TANIK MOBILE BUILD source admission\n\nPlatform: ${selected.platform}\n\nMode: ${selected.mode}\n\nSource: ${selected.source}${selected.prNumber ? ' #' + selected.prNumber : ''}\n\nCommit: \`${selected.head}\`\n\nMain: \`${selected.base}\`\n\nAdmission only. No APK built or uploaded.\n`);
+      `## TANIK MOBILE BUILD source admission\n\nPlatform: ${selected.platform}\n\nMode: ${selected.mode}\n\nSigning: ${selected.signing}\n\nSource: ${selected.source}${selected.prNumber ? ' #' + selected.prNumber : ''}\n\nCommit: \`${selected.head}\`\n\nMain: \`${selected.base}\`\n\nAdmission only. No APK built or uploaded.\n`);
     console.log('Exact Tanik QA source admitted; no selected source executed.');
   } catch (error) {
     console.error('Mobile QA admission stopped: ' + error.message);

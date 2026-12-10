@@ -64,7 +64,7 @@ export function validateLock(manifest,lock) {
 }
 
 export function requireSelection(selected,admitted) {
-  for(const key of ['source','platform','mode','head','base','prNumber'])if(typeof selected?.[key]!=='string'||selected[key]!==admitted?.[key])throw Error('Source admission changed; dispatch again.');
+  for(const key of ['source','platform','mode','signing','head','base','prNumber'])if(typeof selected?.[key]!=='string'||selected[key]!==admitted?.[key])throw Error('Source admission changed; dispatch again.');
   return selected;
 }
 
@@ -95,7 +95,7 @@ function verifyFiles(workspace, paths) {
 }
 
 export function prepareWorkspace(env, api = githubApi) {
-  const admitted = { source: env.ADMITTED_SOURCE, platform: env.ADMITTED_PLATFORM, mode: env.ADMITTED_MODE,
+  const admitted = { source: env.ADMITTED_SOURCE, platform: env.ADMITTED_PLATFORM, mode: env.ADMITTED_MODE, signing: env.ADMITTED_SIGNING,
     head: env.ADMITTED_HEAD, base: env.ADMITTED_BASE, prNumber: env.ADMITTED_PR_NUMBER };
   const current = () => requireSelection(selectMobileQaSource(env, api), admitted);
   const selected = current();

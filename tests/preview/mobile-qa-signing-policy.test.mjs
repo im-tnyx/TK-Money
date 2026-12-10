@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { SIGNING_ENVIRONMENT, requireSigningAdmission, validateAndroidSigningSettings,
   validateSigningHandoff, requireUpgradeCandidate } from '../../scripts/native/mobile-qa-signing-policy.mjs';
-import { artifactName, checksumText } from '../../scripts/native/stage-mobile-qa-artifact.mjs';
+import { artifactName, signingInputArtifactName, persistentTestArtifactName, checksumText } from '../../scripts/native/stage-mobile-qa-artifact.mjs';
 import { FINAL_CHECKS } from '../../scripts/native/verify-mobile-qa-apk.mjs';
 
 const SHA='a'.repeat(40),CERT='b'.repeat(64),ARCHIVE='c'.repeat(64);
@@ -13,7 +13,7 @@ function context(){
     runId:'123',runNumber:'9',attempt:'1',manifestDigest:'d'.repeat(64),lockDigest:'e'.repeat(64)};
 }
 function runtime(){
-  return {MOBILE_SIGNING_ENABLED:'true',GITHUB_REPOSITORY:'im-tnyx/TK-Money',
+  return {MOBILE_SIGNING_ENABLED:'true',QA_SIGNING:'persistent-test',GITHUB_REPOSITORY:'im-tnyx/TK-Money',
     GITHUB_REPOSITORY_ID:'1475367706',GITHUB_REPOSITORY_OWNER_ID:'271889561',
     GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:'im-tnyx',
     GITHUB_ACTOR_ID:'271889561',GITHUB_TRIGGERING_ACTOR:'im-tnyx',GITHUB_SHA:SHA,
@@ -27,11 +27,11 @@ function settings(){
     ANDROID_KEY_ALIAS:'tanik-test',ANDROID_CERT_SHA256:CERT};
 }
 function handoff(){
-  const c=context(),name=artifactName(c),upload={id:'321',digest:ARCHIVE};
+  const c=context(),name=signingInputArtifactName(c),upload={id:'321',digest:ARCHIVE};
   const artifact={id:321,name,expired:false,size_in_bytes:3000,digest:'sha256:'+ARCHIVE,
     workflow_run:{id:123,repository_id:1475367706,head_repository_id:1475367706,head_branch:'main',head_sha:SHA}};
   const measured={archiveSha256:ARCHIVE,archiveBytes:3000,apkSha256:'f'.repeat(64),apkBytes:2000,infoSha256:'1'.repeat(64)};
-  const info={schemaVersion:2,repository:c.repository,platform:'android',buildMode:'build',artifact:{name,retentionDays:7},
+  const info={schemaVersion:2,repository:c.repository,platform:'android',buildMode:'build',artifact:{name,retentionDays:1,role:'signing-input'},
     source:{kind:'main',prNumber:null,sha:SHA,baseSha:SHA,orchestrationSha:SHA,manifestSha256:c.manifestDigest,lockSha256:c.lockDigest},
     run:{id:c.runId,number:c.runNumber,attempt:c.attempt},dataMode:'synthetic-only',allowBackup:false,otaEnabled:false,
     fullIntegrityAccepted:true,deviceAccepted:false,checks:Object.fromEntries(FINAL_CHECKS.map(key=>[key,true])),
@@ -83,7 +83,7 @@ test('handoff binds exact artifact and measured bytes and returns narrow receipt
 });
 test('handoff rejects cross-run artifact, mismatched upload metadata and measured bytes',()=>{
   for(const edit of [x=>x.upload.id='322',x=>x.upload.digest='4'.repeat(64),x=>x.artifact.id=322,x=>x.artifact.name='other',
-    x=>x.artifact.expired=true,x=>x.artifact.size_in_bytes=0,x=>x.artifact.digest='4'.repeat(64),
+    x=>x.artifact.name=artifactName(x.c),x=>x.artifact.name=persistentTestArtifactName(x.c),x=>x.artifact.expired=true,x=>x.artifact.size_in_bytes=0,x=>x.artifact.digest='4'.repeat(64),
     x=>x.artifact.workflow_run.id=124,x=>x.artifact.workflow_run.repository_id=1,x=>x.artifact.workflow_run.head_repository_id=1,
     x=>x.artifact.workflow_run.head_branch='branch',x=>x.artifact.workflow_run.head_sha='4'.repeat(40),
     x=>x.measured.archiveSha256='4'.repeat(64),x=>x.measured.archiveBytes=3001,x=>x.measured.apkSha256='4'.repeat(64),
@@ -93,7 +93,7 @@ test('handoff rejects cross-run artifact, mismatched upload metadata and measure
   }
 });
 test('handoff rejects unsafe or stale synthetic build evidence',()=>{
-  for(const edit of [i=>i.schemaVersion=1,i=>i.source.kind='pr',i=>i.source.prNumber='31',i=>i.source.sha='4'.repeat(40),
+  for(const edit of [i=>i.schemaVersion=1,i=>i.artifact.role='final',i=>i.artifact.retentionDays=7,i=>i.source.kind='pr',i=>i.source.prNumber='31',i=>i.source.sha='4'.repeat(40),
     i=>i.source.manifestSha256='4'.repeat(64),i=>i.source.lockSha256='4'.repeat(64),i=>i.run.attempt='2',
     i=>i.buildMode='release',i=>i.platform='ios',i=>i.dataMode='production',i=>i.deviceAccepted=true,
     i=>i.fullIntegrityAccepted=false,i=>i.allowBackup=true,i=>i.otaEnabled=true,i=>delete i.checks.signature,
