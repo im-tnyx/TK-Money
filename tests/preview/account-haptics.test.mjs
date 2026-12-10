@@ -4,6 +4,14 @@ import test from 'node:test';
 
 const read = file => readFileSync(file, 'utf8');
 
+function dispatcherBody(source, name) {
+  const start = source.indexOf('export function ' + name + '(');
+  assert.ok(start >= 0, name + ' must exist');
+  const end = source.indexOf('\n}', start);
+  assert.ok(end > start, name + ' must have a complete body');
+  return source.slice(start, end + 2);
+}
+
 test('saved Bank payment triggers share preference-gated haptics with exact admission and silent cleanup', () => {
   const hook = read('src/features/accounts/use-account-detail.ts');
   const screen = read('src/features/accounts/account-detail-screen.tsx');
@@ -37,17 +45,28 @@ test('Account explicit initialization, recovery and preview use guarded feedback
   const hook = read('src/features/accounts/use-account-tab.ts');
   assert.match(hook, /onRefresh = \(\) => \{\s*if \(!navigation.isFocused\(\) \|\| !root \|\| root.getSnapshot\(\) !== snapshot\) return;\s*tap\(\);\s*void root.initialize\(\);/);
   const recovery = read('src/features/accounts/account-recovery-presentation.ts');
+  const legacy = dispatcherBody(recovery, 'dispatchAccountRecovery');
   assert.match(hook, /const result = dispatchAccountRecovery\(root, snapshot, action, tap\)/);
-  assert.match(recovery, /if \(!pending \|\| !canRecoverAccount\(pending, action\)\) return null;/);
+  assert.match(legacy, /if \(!pending \|\| !canRecoverAccount\(pending, action\)\) return null;/);
   for (const action of [/root.recoverLegacy\(action, snapshot.recovery\)/, /root.recoverPriorCreate\(action, snapshot.recovery\)/,
     /snapshot.runtime.recover\(action, snapshot.value.recovery\)/, /snapshot.runtime.recoverBank\(action, snapshot.value.bankRecovery\)/]) {
-    assert.match(recovery, new RegExp('onAdmitted\\(\\);\\s*return ' + action.source));
+    assert.match(legacy, new RegExp('onAdmitted\\(\\);\\s*return ' + action.source));
   }
-  assert.equal((recovery.match(/onAdmitted\(\);/g) ?? []).length, 4);
+  assert.equal((legacy.match(/\bonAdmitted\s*\(/g) ?? []).length, 4);
   assert.match(hook, /onEnableSynthetic: !synthetic && enableSynthetic \? \(\) => \{\s*if \(!navigation.isFocused\(\)\) return;\s*tap\(\);\s*enableSynthetic\(\);/);
   assert.match(hook, /onTogglePreview: canPreview \? \(\) => \{\s*if \(!navigation.isFocused\(\)\) return;\s*tap\(\);\s*setShowSample\(value => !value\);/);
   const pull = hook.slice(hook.indexOf('function refreshList'), hook.indexOf("if (snapshot?.status === 'idle'"));
   assert.equal((pull.match(/\btap\(\)/g) ?? []).length, 1);
+});
+
+test('isolated V10 recovery feedback follows one synchronous admission and rejects stale actions', () => {
+  const recovery = read('src/features/accounts/account-recovery-presentation.ts');
+  const dispatch = dispatcherBody(recovery, 'dispatchIntegratedAccountAction');
+  assert.match(dispatch, /if \(!isFocused\(\) \|\| root\.getSnapshot\(\) !== snapshot\) return null;/);
+  assert.match(dispatch, /!view\.recovery \|\| !canRecoverAccount\(view\.recovery, action\)\) return null;/);
+  assert.match(dispatch, /snapshot\.status === 'runtime' && snapshot\.runtime\.getSnapshot\(\) === snapshot\.value/);
+  assert.match(dispatch, /if \(root\.getSnapshot\(\) === snapshot\) return null;\s*try \{ onAdmitted\(\); \} catch \{[^}]*\}\s*return result;/);
+  assert.equal((dispatch.match(/\bonAdmitted\s*\(/g) ?? []).length, 1);
 });
 
 test('Add Account explicit sheet and popup dismissal are distinct from silent cleanup', () => {

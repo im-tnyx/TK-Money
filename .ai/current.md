@@ -1,5 +1,11 @@
 # Current task
 
+## C8c2a recovery haptic Preview CI correction (2026-12-10 IST)
+
+Primary task: [C8 Native Account Integration](tasks/2026-12-10-account-native-integration.md#c8c2a-recovery-haptic-preview-ci-correction-2026-12-10-ist), Draft PR #31, `feat/finance-domain-foundation`, canonical [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9). Exact baseline `f9fb612b2f69931ef6acdcfbcd57b8e8d1f93221`: TypeScript PASS, theme 265/265, finance 279/279, data 802/802 (all 20 new C8c2 cases), preview 357/358, bundles skipped; [CI](https://github.com/im-tnyx/TK-Money/actions/runs/48473701906/job/148903988186). Scope the legacy haptic assertions to their own dispatcher and add one separate V10 admission/feedback regression. Focused exact-source cases 2/2, 20 assertions and four mutation detections PASS; corrected full CI pending (expected 1705 tests). No app/provider/DB/workflow change. Next verify exact-head CI and both bundles, then separately authorize C8c3a shared screen adapter contracts; C8c3b-e follow per brief. C3e/C3f6 physical V3 baseline remains a prerequisite for C8d, not abandoned. Production C2, integrity, independent review, device acceptance and Project #3 PENDING_SYNC remain open.
+
+## Historical checkpoints (retained for context)
+
 ## C3f5e integration test CI correction (2026-12-09 IST)
 
 Exact baseline `5d5870364f8f1690401a68a9be54d3b5975eb852` stopped at TS2367 in new owner recovery test before test execution. Corrected retained-state presence/phase/discriminant assertions without weakening financial or restart coverage. Corrected full CI pending. C3f6 entry gate recorded in task brief: owner-run C3e physical V3 baseline on exact PASS head, preserve database; review before any V5 activation. Production and live V3 composition unchanged. Required integrity/security, independent review and Project #3 PENDING_SYNC remain open. [Task brief](tasks/2026-12-09-bank-lifecycle.md#c3f5e-typescript-correction-and-c3f6-acceptance-gate-2026-12-09-ist).
