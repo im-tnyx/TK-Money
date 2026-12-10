@@ -1,0 +1,125 @@
+// Isolated relay candidate. No GitHub API, lifecycle credential, SSH, polling,
+// queue or remote command. A hint is never checkout authority.
+export const REPO = 'im-tnyx/TK-Money';
+export const REPO_ID = 1475367706;
+export const AUDIENCE = 'tanik-preview-relay:v1';
+export const MAX_BODY = 256 * 1024;
+export const MAX_HINTS = 1024;
+const encoder = new TextEncoder();
+const decoder = new TextDecoder('utf-8', { fatal: true });
+const SHA = /^[a-f0-9]{40}$/;
+const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const int = n => Number.isSafeInteger(n) && n > 0;
+const sha = s => typeof s === 'string' && SHA.test(s);
+const branch = s => typeof s === 'string' && s.length <= 200 &&
+  /^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/.test(s) && s !== 'main' &&
+  !s.includes('..') && !s.includes('//') && !s.endsWith('/') &&
+  s.split('/').every(p => !p.startsWith('.') && !p.endsWith('.') && !p.endsWith('.lock'));
+const repo = r => r?.id === REPO_ID && r.full_name === REPO;
+const timestamp = s => typeof s === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(s)
+  ? Date.parse(s) : NaN;
+
+export function base64url(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decode64(value, max) {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9_-]+$/.test(value) || value.length > max ||
+      value.length % 4 === 1) throw Error('INVALID_ENCODING');
+  const bytes = Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0));
+  if (base64url(bytes) !== value) throw Error('INVALID_ENCODING');
+  return bytes;
+}
+
+// Fixed-order, canonical, signed claims. The future manual-only issuer holds
+// the private key; the relay receives only the public key. No mint endpoint.
+export function canonicalClaims(c) {
+  return { aud: c.aud, repo: c.repo, generation: c.generation, pr: c.pr,
+    branch: c.branch, head: c.head, iat: c.iat, exp: c.exp };
+}
+export async function verifyAdmission(header, publicKey, now = Date.now()) {
+  try {
+    if (typeof header !== 'string' || header.length > 2048 || !header.startsWith('Bearer ')) return null;
+    const [v, encoded, signature, ...extra] = header.slice(7).split('.');
+    if (v !== 'v1' || extra.length || !encoded || !signature) return null;
+    const raw = decode64(encoded, 1600), sig = decode64(signature, 86), keyBytes = decode64(publicKey, 43);
+    if (sig.length !== 64 || keyBytes.length !== 32) return null;
+    const key = await crypto.subtle.importKey('raw', keyBytes, 'Ed25519', false, ['verify']);
+    if (!await crypto.subtle.verify('Ed25519', key, sig, encoder.encode(v + '.' + encoded))) return null;
+    const text = decoder.decode(raw), c = JSON.parse(text);
+    if (JSON.stringify(canonicalClaims(c)) !== text || c.aud !== AUDIENCE || c.repo !== REPO_ID ||
+        typeof c.generation !== 'string' || !UUID.test(c.generation) || !int(c.pr) ||
+        !branch(c.branch) || !sha(c.head) || !int(c.iat) || !int(c.exp) ||
+        c.iat > now || c.exp <= now || c.exp <= c.iat || c.exp - c.iat > 60_000) return null;
+    return c;
+  } catch { return null; }
+}
+
+export async function readBoundedBody(request) {
+  const length = request.headers.get('content-length');
+  if (length !== null && (!/^\d+$/.test(length) || Number(length) > MAX_BODY)) return null;
+  if (!request.body) return null;
+  const reader = request.body.getReader(), chunks = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY) { void reader.cancel().catch(() => {}); return null; }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const raw = new Uint8Array(size);
+  let offset = 0;
+  for (const part of chunks) { raw.set(part, offset); offset += part.byteLength; }
+  return raw;
+}
+
+export async function verifyWebhook(raw, header, secret) {
+  if (!(raw instanceof Uint8Array) || raw.byteLength > MAX_BODY ||
+      typeof secret !== 'string' || !/^[a-f0-9]{64}$/.test(secret) ||
+      typeof header !== 'string' || !/^sha256=[a-f0-9]{64}$/.test(header)) return false;
+  try {
+    const sig = Uint8Array.from(header.slice(7).match(/../g), v => parseInt(v, 16));
+    // The secret is the literal 64-character hex string configured in GitHub.
+    const key = await crypto.subtle.importKey('raw', encoder.encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+    return await crypto.subtle.verify('HMAC', key, sig, raw);
+  } catch { return false; }
+}
+
+// The unsigned event/delivery headers are not authorization or replay proof.
+// Signed body fields are checked independently; only minimal hints survive.
+export function parseHint(raw) {
+  try {
+    const body = JSON.parse(decoder.decode(raw)), p = body.pull_request;
+    if (!repo(body.repository) || !int(body.number) || p?.number !== body.number) return null;
+    if (body.action === 'closed' && p.state === 'closed') {
+      const at = timestamp(p.closed_at);
+      if (!Number.isFinite(at)) return null;
+      // PR number is immutable within the exact repository. Closure must not
+      // depend on the old head repository still existing or base staying main.
+      return { kind: 'closed', pr: body.number, at };
+    }
+    if (body.action !== 'synchronize' || p.state !== 'open' || p.merged !== false ||
+        p.user?.login !== 'im-tnyx' || p.base?.ref !== 'main' || !repo(p.base?.repo) ||
+        !repo(p.head?.repo) || !branch(p.head.ref) || !sha(p.head.sha) ||
+        !sha(body.before) || body.after !== p.head.sha || body.before === body.after) return null;
+    const at = timestamp(p.updated_at);
+    if (!Number.isFinite(at)) return null;
+    return { kind: 'synchronize', pr: body.number, branch: p.head.ref, head: p.head.sha, at };
+  } catch { return null; }
+}
+
+export function nextHint(active, hint) {
+  if (!active || !hint || active.pr !== hint.pr ||
+      hint.at < Math.floor(active.iat / 1000) * 1000) return { kind: 'ignore' };
+  // A signed timestamp is only a stale-event filter, not a delivery ordering
+  // guarantee. The existing controller must verify current GitHub state.
+  if (hint.kind === 'closed') return { kind: 'revoke' };
+  if (hint.kind !== 'synchronize' || hint.branch !== active.branch ||
+      active.seen.includes(hint.head)) return { kind: 'ignore' };
+  if (active.seen.length >= MAX_HINTS) return { kind: 'capacity' };
+  return { kind: 'notify', active: { ...active, seen: [...active.seen, hint.head] } };
+}
