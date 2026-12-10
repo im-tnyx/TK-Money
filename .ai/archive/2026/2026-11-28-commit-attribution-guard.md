@@ -2,16 +2,39 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Activation acceptance owner-approved with explicit residual risks; PR #20 delivered; PR #19 archive candidate pending independent review and merge |
+| Status | COMPLETE for the owner-accepted guard activation and archival delivery; PR #20 and #19 merged, post-merge CI PASS; explicit residual proof limits and mandatory future merge safety retained |
 | Objective | Enforce the TK Money commit attribution policy on pull requests to `main` with the existing Tio Attribution Guard App |
 | Implementation owner | Codex, guard implementation |
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner requested the TK Money guard and confirmed reuse of the existing GitHub App on 2026-11-28 |
 | Branch / base SHA | `ci/commit-attribution-guard` / `efced0c33215f11a6f67915740dd7f12f3fcde41` |
 | Last implementation commit | PR #2 merged as `adb09cb92dd94c634f5d70526bb3ac530456c72d`; reviewed PR head `23b57fd119f5096f7643bc1defc2a8d118ddb1e5` |
-| PR | [#2 implementation](https://github.com/im-tnyx/TK-Money/pull/2); [#20 protected delivery](https://github.com/im-tnyx/TK-Money/pull/20); [#19 final archive candidate](https://github.com/im-tnyx/TK-Money/pull/19) |
+| PR | [#2 implementation](https://github.com/im-tnyx/TK-Money/pull/2); [#20 protected delivery](https://github.com/im-tnyx/TK-Money/pull/20); [#19 merged final archive](https://github.com/im-tnyx/TK-Money/pull/19) |
 
-## Final activation acceptance and archival candidate — 2026-12-05
+## Verified final archive delivery (reconciled 2026-12-11 IST)
+
+[PR #19](https://github.com/im-tnyx/TK-Money/pull/19) is merged; the historical archive-candidate checkpoint below is no longer the current delivery state. The owner-accepted scope is guard activation and documentation, not comprehensive verification of all GitHub enforcement behavior.
+
+| Receipt | Verified value |
+| --- | --- |
+| Final source HEAD | 3332e390b86728aa4be1ab7ae752a21c4e3efd42 |
+| Delivered main squash SHA | [d913fd0a07476af38700cc7f7dafe1dee9e8002e](https://github.com/im-tnyx/TK-Money/commit/d913fd0a07476af38700cc7f7dafe1dee9e8002e) |
+| PR merged time (UTC) | 2026-12-05T13:44:34Z |
+| Sole parent | 3bc93bbd34149913a7a231e9f39472dae708245f (PR #20) |
+| Reviewed source / delivered Git tree | Identical 59f2fb34ae67885e9288e9c491d4ab152c3a7b39; [7 changed documentation paths](https://github.com/im-tnyx/TK-Money/pull/19/files) |
+| Exact-head executable checks | [Mobile 47525449535](https://github.com/im-tnyx/TK-Money/actions/runs/47525449535) PASS; [fixtures 47525449554](https://github.com/im-tnyx/TK-Money/actions/runs/47525449554) PASS |
+| Exact-head required App checks | App 5032971 [attribution 145693225239](https://github.com/im-tnyx/TK-Money/runs/145693225239) PASS; [integrity 145693231013](https://github.com/im-tnyx/TK-Money/runs/145693231013) PASS; [trusted runner 47526125750](https://github.com/im-tnyx/TK-Money/actions/runs/47526125750) PASS |
+| Post-merge mobile / main Projects card | [47526644091](https://github.com/im-tnyx/TK-Money/actions/runs/47526644091) PASS, both jobs |
+| Post-merge fixtures | [47526644070](https://github.com/im-tnyx/TK-Money/actions/runs/47526644070) PASS |
+| Post-merge attribution audit | [47526644136](https://github.com/im-tnyx/TK-Money/actions/runs/47526644136) PASS |
+
+The existing canonical PR #19 Project item PVTI_lAHOEDS0mc4BuGYZzhOriD4 was recorded as **VERIFIED Done at 2026-12-05T13:47:12Z**, after authenticated board reload following the merge and completed checks, in the PR's [post-merge reconciliation](https://github.com/im-tnyx/TK-Money/pull/19). Automatic merge transition had already set Done; observed and intended Done to Done, no manual write, no duplicate PR #20 card, no new Issue and no other field changes. This supersedes the old In Progress / denied In Review PENDING_SYNC checkpoint for the completed task. Fresh direct Project #3 read is unavailable in the 2026-12-11 connector session: PENDING_SYNC for a fresh observation only, not a reversal of the recorded verified completion. No Project write. Local main/worktree synchronization for this reconciliation is PENDING_SYNC; historical local evidence is retained.
+
+Keep A08 PARTIAL, A09 configuration/UI evidence with server enforcement unverified, A11 owner-accepted All repositories/shared-key deviation, A12 configuration verified with audit/role-membership limits, and post-bypass isolation observed with strict-freshness/draft confounding. None is upgraded to PASS. Historical negative tests and the PR #20 protected-path integrity failure remain exactly as observed; the new receipt records the later clean PR #19 checks. No new comprehensive security assurance, formal independent approval or individual bypass event is inferred from the merge. Continue to apply the mandatory future merge safety section below; no repeat test, protection/credential change, new activation or unrelated acceptance is authorized. The [Expo device-validation follow-up](../../tasks/2026-11-29-expo-validation-follow-up.md) stays open.
+
+## Historical final activation acceptance and archival candidate — 2026-12-05
+
+The following candidate checkpoint is preserved for its then-current evidence and approval boundaries; the verified final delivery above supersedes its pending merge and Project statements.
 
 The owner accepted the remaining A08, A09, A12 and post-bypass isolation evidence limits as **residual risks for this activation task**. Acceptance does not turn partial or inaccessible tests into PASS. The trusted guard, two active App-pinned Rulesets and exact-head merge safety procedure remain in force. [PR #20](https://github.com/im-tnyx/TK-Money/pull/20) delivered the legitimate protected guide correction; [PR #19](https://github.com/im-tnyx/TK-Money/pull/19) is the existing draft PR for this final evidence record and archive move. This archive is a **candidate** until PR #19 receives independent exact-head review, fresh checks, separate owner merge authorization and verified post-merge sync. Do not mark the live Project item Done or claim a PR #19 merge from this record alone.
 
@@ -27,7 +50,7 @@ The owner accepted the remaining A08, A09, A12 and post-bypass isolation evidenc
 | 6. Remaining security acceptance | Completed one bounded PR #20 cancellation/source probe; owner accepted the explicit remaining limits without a repeat probe or Support ticket. |
 | 7. Clean documentation restoration | Completed: PRs #19 and #20 aligned to reviewed `3bcbb6ade4317e70866e12edb30ddc59c6b169cb`; only two documentation files, no synthetic ancestry. |
 | 8. Protected delivery and post-merge audit | PR #20 owner-merged as `3bc93bbd34149913a7a231e9f39472dae708245f`. Main attribution audit, fixtures and mobile CI passed. PR #19 post-bypass observation has strict-freshness/draft limits. |
-| 9. Final acceptance and archival | Owner accepted residual risks. This PR #19 archive candidate requires independent review, exact-head CI, separate owner merge authorization, post-merge verification and Project reconciliation. |
+| 9. Final acceptance and archival | COMPLETE within owner-accepted activation scope: PR #19 merged, identical reviewed/delivered tree, exact-head required checks and post-merge CI passed; canonical Project item recorded VERIFIED Done on 2026-12-05. Residual proof limits remain explicit. |
 
 ## Verified protected delivery and post-merge checks
 
@@ -67,7 +90,7 @@ The owner accepted the remaining A08, A09, A12 and post-bypass isolation evidenc
 | A10 trusted environment | PASS | `attribution-guard-trusted` deployment branch policy has only `main`, ID `69623193`. |
 | A11 App installation | OWNER_ACCEPTED_DEVIATION | Owner accepts All repositories installation and owns key management/rotation. Workflow token is TK-Money-scoped, environment restricted to `main`; shared private key still presents cross-repository exposure if disclosed. Installation scope is owner-reported; declared permissions and effective TK-Money checks were verified separately. |
 | A12 bypass authority | OWNER_ACCEPTED_RESIDUAL_RISK; CONFIGURATION_VERIFIED / AUDIT_UNAVAILABLE | Attribution ruleset has no bypass; integrity ruleset actor is `RepositoryRole` ID `5`, PR-only. `im-tnyx` has observed admin permission. Complete role membership and per-rule bypass audit remain unavailable; PR #20 merge and failed integrity are not a retrieved audit event. |
-| A13 main attribution audit | PASS on delivered main | [Audit 47524131420](https://github.com/im-tnyx/TK-Money/actions/runs/47524131420) succeeded at `3bc93bbd34149913a7a231e9f39472dae708245f`. Audit the future PR #19 merge separately. |
+| A13 main attribution audit | PASS on delivered main | [Audit 47524131420](https://github.com/im-tnyx/TK-Money/actions/runs/47524131420) succeeded at `3bc93bbd34149913a7a231e9f39472dae708245f`. The subsequent [PR #19 main audit 47526644136](https://github.com/im-tnyx/TK-Money/actions/runs/47526644136) also passed at `d913fd0a07476af38700cc7f7dafe1dee9e8002e`. |
 | Post-bypass same-head isolation | OWNER_ACCEPTED_RESIDUAL_RISK; OBSERVED_WITH_LIMITS | After PR #20 merged, PR #19 stayed open/draft/unmerged at `3bcbb6a`; its App integrity remained failed (`145683273545` from [run 47522938447](https://github.com/im-tnyx/TK-Money/actions/runs/47522938447)). `filter=all` found zero App integrity successes among 32 shared-head checks. New main is one squash commit ahead while PR #19 retains four old commits, so GitHub reports `behind`; draft status and strict freshness independently restrict merge. No causal proof that the PR-only bypass alone preserved isolation. |
 
 ## Mandatory future merge safety
@@ -76,7 +99,9 @@ The owner accepted the remaining A08, A09, A12 and post-bypass isolation evidenc
 - Attribution must be genuine App-owned success. Integrity must be genuine App-owned success for ordinary changes; a legitimate protected change may retain integrity failure only with separate owner authorization, exact-head review and an explicit **integrity-ruleset PR-only bypass** on that PR. Never bypass attribution. Confirm the failed integrity result names only the reviewed protected path.
 - Review complete final squash/merge message and legitimate human author/committer identity, keep strict main freshness and Rulesets active, and verify the main attribution audit after every merge. Never merge synthetic test content. Guard App secrets remain in the `main`-restricted trusted environment; the owner retains credential and rotation responsibility and accepts the shared-key residual risk.
 
-## Project and final PR #19 checkpoint
+## Historical Project and pre-merge PR #19 checkpoint
+
+This is the original pre-merge checkpoint. Its denied In Review transition, candidate-only scope and future merge instructions are historical, superseded by the verified final archive delivery above. Do not reopen, rebuild or re-merge these PRs based on the earlier instructions.
 
 The canonical [PR #19 Project item](https://github.com/users/im-tnyx/projects/3) (`PVTI_lAHOEDS0mc4BuGYZzhOriD4`) was `In Progress` at preflight. The owner-side 2026-12-05 13:03:39 UTC read-back had verified that status with no change needed then. After this reviewable candidate was published, an authorized Status-only transition to `In Review` was attempted through the current integration on 2026-12-05. GitHub rejected `updateProjectV2ItemFieldValue` with `Resource not accessible by integration`; immediate read-back still showed **In Progress**, and no other field was changed. The intended `In Review` transition is **PENDING_SYNC**, not successful. [PR #20](https://github.com/im-tnyx/TK-Money/pull/20) has no Project item; a prior attempt to add it was rejected by the same integration. An eventual `Done` status for PR #19 requires its separately authorized merge, verified post-merge completion and a scoped Project write/read-back. Do not infer Project completion from the PR #20 merge or the separate Expo Go Projects-card job.
 
