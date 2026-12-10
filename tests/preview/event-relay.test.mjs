@@ -50,7 +50,7 @@ function fixture(existing = new Map(), sockets = []) {
   let queue = Promise.resolve();
   const ctx = {
     storage: { get: async k => structuredClone(existing.get(k)),
-      put: async (k, v) => { existing.set(k, structuredClone(v)); } },
+      put: async (k, v) => { existing.set(k, structuredClone(v)); }, sync: async () => {} },
     getWebSockets: () => sockets.filter(ws => ws.readyState === 1),
     blockConcurrencyWhile(fn) { const p = queue.then(fn); queue = p.catch(() => {}); return p; },
   };
@@ -193,4 +193,26 @@ test('disabled/missing binding cannot issue network or fallback commands', async
   assert.equal((await entryFetch(webhook(), { ...env, RELAY_ENABLED: 'false', RELAY: binding })).status, 404);
   assert.equal((await entryFetch(webhook(), env)).status, 503);
   assert.equal(calls, 1);
+});
+
+test('terminal revocation flushes durable state before send and reports close failure', async () => {
+  const f = fixture();
+  const t = await ticket();
+  assert.equal((await f.fetch(connect(t))).status, 101);
+  const ws = f.sockets[0];
+  let flushed = false, sends = 0;
+  f.ctx.storage.sync = async () => {
+    assert.equal(f.existing.get('admission-v1').active, null);
+    flushed = true;
+  };
+  const send = ws.send.bind(ws);
+  ws.send = s => { assert.equal(flushed, true); sends++; send(s); };
+  ws.close = () => { throw Error('synthetic close failure'); };
+  assert.equal((await f.fetch(webhook(event({ action: 'closed' })))).status, 503);
+  assert.equal(flushed, true);
+  assert.equal(f.existing.get('admission-v1').active, null);
+  assert.equal(sends, 1);
+  assert.equal((await f.fetch(webhook(event({ head: c })))).status, 204);
+  assert.equal(sends, 1);
+  assert.equal((await f.fetch(connect(t))).status, 409);
 });

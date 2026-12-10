@@ -112,9 +112,17 @@ export async function relayFetch(ctx, env, request, { now = Date.now, makeUpgrad
       // peer disconnect still leaves the generation revoked at the relay.
       try {
         await write(ctx, { ...r, active: null });
+        // A put() may finish while SQLite writes remain buffered. Flush the
+        // terminal state before the outgoing message/close sequence.
+        await ctx.storage.sync();
         ws.send(JSON.stringify({ v: 1, kind: 'revoke', generation: r.generation,
           pr: r.active.pr, reason: result.kind === 'capacity' ? 'capacity' : 'closed' }));
-      } finally { close(ws); }
+      } finally {
+        // Unlike best-effort cleanup, do not hide a terminal close exception.
+        // serialized() returns 503 and attempts cleanup; the generation is
+        // already revoked and cannot be used to deliver another refresh.
+        ws.close(1008, 'session ended');
+      }
       return reply(204);
     }
     // At-most-attempt delivery. A crash between persistence and send can
