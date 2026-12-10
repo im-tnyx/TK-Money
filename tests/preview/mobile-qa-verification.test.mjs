@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { decodeApkXml, verifyManifest, verifyBackupRules, resourcePath, verifyElf, verifyRun, verifyCompileEvidence } from '../../scripts/native/verify-mobile-qa-apk.mjs';
+import { decodeApkXml, verifyManifest, verifyBackupRules, resourcePath, verifyElf, verifyElfLoadAlignment, verifyRun, verifyCompileEvidence } from '../../scripts/native/verify-mobile-qa-apk.mjs';
 
 const PKG="com.tanik.tio.qa",SCHEME="tanik-qa",DOMAINS=["root","file","database","sharedpref","external","device_root","device_file","device_database","device_sharedpref"];
 function node(tag,attrs={},children=[]){return {tag,attrs,children};}
@@ -71,4 +71,23 @@ test('AAPT2 typed XML values and shortened APK resource names are resolved by ta
   const typed=tableFixture.replace('res/xml/tanik_qa_backup_rules.xml','res/Qb.xml type=XML');
   assert.equal(resourcePath(typed,'@0x7f120001','tanik_qa_backup_rules'),'res/Qb.xml');
   assert.throws(()=>resourcePath(typed.replace('type=XML','type=protoXML'),'@0x7f120001','tanik_qa_backup_rules'));
+});
+
+function elfFixture(alignment=16384n){
+  const bytes=new Uint8Array(256);bytes.set([127,69,76,70,2,1,1]);
+  const v=new DataView(bytes.buffer);v.setUint16(16,3,true);v.setUint16(18,183,true);v.setUint32(20,1,true);
+  v.setBigUint64(32,64n,true);v.setUint16(52,64,true);v.setUint16(54,56,true);v.setUint16(56,2,true);
+  for(const [at,off] of [[64,0n],[120,176n]]){
+    v.setUint32(at,1,true);v.setBigUint64(at+8,off,true);v.setBigUint64(at+16,off,true);
+    v.setBigUint64(at+32,32n,true);v.setBigUint64(at+40,64n,true);v.setBigUint64(at+48,alignment,true);
+  }
+  return bytes;
+}
+
+test('ELF64 PT_LOAD segments must have valid 16 KiB or greater alignment',function elfTest(){
+  assert.deepEqual(verifyElfLoadAlignment(elfFixture()),{loadSegments:2,minLoadAlignment:16384});
+  assert.equal(verifyElfLoadAlignment(elfFixture(65536n)).minLoadAlignment,65536);
+  for(const alignment of [0n,4096n,8192n,24576n,1n<<63n])assert.throws(()=>verifyElfLoadAlignment(elfFixture(alignment)));
+  for(const edit of [v=>v.setBigUint64(32,999n,true),v=>v.setUint16(56,65535,true),v=>v.setUint16(54,16,true),v=>v.setBigUint64(120+16,177n,true),v=>v.setBigUint64(120+32,200n,true),v=>{v.setUint32(64,0,true);v.setUint32(120,0,true);}]){const bytes=elfFixture();edit(new DataView(bytes.buffer));assert.throws(()=>verifyElfLoadAlignment(bytes));}
+  assert.throws(()=>verifyElfLoadAlignment(elfFixture().slice(0,100)));
 });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { patchQaSigning, verifyOutputMetadata, verifyBadging, verifyCertificate, verifyApkEntries, verifyPreparation } from '../../scripts/native/compile-mobile-qa-apk.mjs';
+import { patchQaSigning, restoreQaSigning, verifyOutputMetadata, verifyBadging, verifyCertificate, verifyApkEntries, verifyPreparation } from '../../scripts/native/compile-mobile-qa-apk.mjs';
 
 const TEMPLATE_SIGNING="    signingConfigs {\n        debug {\n            storeFile file('debug.keystore')\n            storePassword 'android'\n            keyAlias 'androiddebugkey'\n            keyPassword 'android'\n        }\n    }";
 const gradleFixture="react {\n    debuggableVariants = [\"debug\"]\n}\nandroid {\n    signingConfigs {\n        debug {\n            storeFile file('debug.keystore')\n            storePassword 'android'\n            keyAlias 'androiddebugkey'\n            keyPassword 'android'\n        }\n    }\n    buildTypes {\n        debug {\n            signingConfig signingConfigs.debug\n        }\n    }\n}\n";
@@ -39,4 +39,13 @@ test('compile step stays isolated, bounded, ephemeral and release-free',()=>{
   assert.match(helper,/rmSync\(signingDir,\{recursive:true,force:true\}\)/);
   assert.doesNotMatch(workflow,/secrets\.|assembleRelease/);
   assert.doesNotMatch(helper,/'?:app:assembleRelease/);
+});
+
+test('signed Gradle script reverses exactly and rejects unrelated signing changes',()=>{
+  const fixture=gradleFixture;
+  (function signingTest(){
+  const patched=patchQaSigning(fixture);
+  assert.equal(restoreQaSigning(patched),fixture);
+  for(const text of [fixture,patched+patched,patched.replace('tanikqa','other'),patched.replace('debuggableVariants','other'),patched+'\n// TANIK_QA_KEYSTORE'])assert.throws(()=>restoreQaSigning(text));
+})();
 });

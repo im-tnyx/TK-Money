@@ -4,7 +4,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFi
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateMobileQaConfig } from './mobile-qa-identity.mjs';
-import { verifyBadging, verifyCertificate, verifyApkEntries, verifyOutputMetadata, verifyPreparation } from './compile-mobile-qa-apk.mjs';
+import { verifyBadging, verifyCertificate, verifyApkEntries, verifyOutputMetadata, verifyPreparation, restoreQaSigning } from './compile-mobile-qa-apk.mjs';
 import { GRADLE, pinGradleWrapper, verifyDevelopmentBundle } from './prepare-mobile-qa-native.mjs';
 
 const PKG="com.tanik.tio.qa",SCHEME="tanik-qa",A='android:';
@@ -130,6 +130,29 @@ export function verifyElf(header){
   if(header.length<64||[127,69,76,70,2,1,1].some((v,i)=>header[i]!==v)||header[16]!==3||header[17]!==0||header[18]!==183||header[19]!==0||header[20]!==1||header[21]!==0||header[22]!==0||header[23]!==0)throw Error('Native library is not little-endian ELF64 AArch64 shared object.');
 }
 
+export const FINAL_CHECKS=Object.freeze(["signature","zipIntegrity","zipAlignment16KiB","embeddedBundle","elfArchitecture","elfLoadAlignment16KiB","finalManifest","backupResources","sourceProvenance"]);
+
+export function verifyElfLoadAlignment(bytes){
+  verifyElf(bytes);
+  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const length=BigInt(bytes.byteLength),offset=view.getBigUint64(32,true);
+  const ehsize=view.getUint16(52,true),entsize=view.getUint16(54,true),count=view.getUint16(56,true);
+  if(ehsize!==64||entsize!==56||count===0||count===65535||offset<64n||offset+BigInt(count)*56n>length)throw Error('Invalid ELF64 program header table.');
+  let loadSegments=0,minAlignment=null;
+  for(let i=0;i<count;i++){
+    const at=Number(offset)+i*56;
+    if(view.getUint32(at,true)!==1)continue; // PT_LOAD
+    const fileOffset=view.getBigUint64(at+8,true),vaddr=view.getBigUint64(at+16,true);
+    const filesz=view.getBigUint64(at+32,true),memsz=view.getBigUint64(at+40,true),alignment=view.getBigUint64(at+48,true);
+    if(alignment<16384n||(alignment&(alignment-1n))!==0n||alignment>BigInt(Number.MAX_SAFE_INTEGER)||
+      fileOffset%alignment!==vaddr%alignment||filesz>memsz||fileOffset+filesz>length)throw Error('Invalid or sub-16 KiB ELF PT_LOAD alignment.');
+    loadSegments++;
+    if(minAlignment===null||alignment<minAlignment)minAlignment=alignment;
+  }
+  if(loadSegments===0)throw Error('ELF shared object has no loadable segments.');
+  return {loadSegments,minLoadAlignment:Number(minAlignment)};
+}
+
 export function verifyRun(run){
   if(run.repository!=='im-tnyx/TK-Money'||run.platform!=='android'||!SHA.test(run.sourceSha)||!SHA.test(run.baseSha)||!SHA.test(run.orchestrationSha)||run.baseSha!==run.orchestrationSha||
     !/^[1-9]\d*$/.test(run.runId)||! /^[1-9]\d*$/.test(run.runNumber)||run.attempt!=='1'||
@@ -184,9 +207,10 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
     bundleSha256:prefix+'assets/index.android.bundle',manifestSha256:prefix+'AndroidManifest.xml',hostSha256:prefix+'java/com/tanik/tio/qa/MainApplication.kt',
     legacyBackupSha256:prefix+'res/xml/tanik_qa_backup_rules.xml',extractionBackupSha256:prefix+'res/xml/tanik_qa_data_extraction_rules.xml',templateSha256:'node_modules/expo/template.tgz'};
   const native=Object.fromEntries(Object.entries(nativePaths).map(([key,path])=>[key,sha(regular(root,path))]));
-  // Original Gradle input was already measured before its sole signing patch.
-  // Its current signed-script digest is checked independently below.
-  verifyPreparation(prep,info.sourceSha,{...native,appGradleSha256:prep.appGradleSha256,bundleBytes:lstatSync(bundle).size});
+  // Recover the exact pre-signing script rather than comparing the evidence to itself.
+  const signedScript=readFileSync(regular(root,'android/app/build.gradle'),'utf8');
+  const appGradleSha256=hash(restoreQaSigning(signedScript));
+  verifyPreparation(prep,info.sourceSha,{...native,appGradleSha256,bundleBytes:lstatSync(bundle).size});
   const wrapper=readFileSync(regular(root,nativePaths.wrapperPropertiesSha256),'utf8');
   if(prep.gradleDistributionSha256!==GRADLE.distributionSha256||pinGradleWrapper(wrapper,native.gradleWrapperJarSha256)!==wrapper)throw Error('Gradle wrapper pin changed.');
   verifyDevelopmentBundle(readFileSync(bundle,'utf8'));
@@ -212,8 +236,10 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
   const nativeLibraries=[];
   for(const name of libraries){
     if(!/^lib\/arm64-v8a\/[A-Za-z0-9_.+-]+\.so$/.test(name))throw Error('Unexpected native library entry.');
-    const bytes=run(root,'unzip',['-p',apk,name],true);verifyElf(bytes.subarray(0,64));
-    nativeLibraries.push({name,bytes:bytes.length,sha256:hash(bytes)});
+    const bytes=run(root,'unzip',['-p',apk,name],true);
+    let alignment;
+    try{alignment=verifyElfLoadAlignment(bytes);}catch{throw Error('Invalid or unaligned native library: '+name);}
+    nativeLibraries.push({name,bytes:bytes.length,sha256:hash(bytes),...alignment});
   }
   const embedded=run(root,'unzip',['-p',apk,'assets/index.android.bundle'],true);
   if(embedded.length!==actual.bundleBytes||hash(embedded)!==actual.bundleSha256)throw Error('Final packaged bundle mismatch.');
@@ -234,7 +260,7 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
     run:{id:info.runId,number:info.runNumber,attempt:info.attempt},toolchain:{node:process.version,npm:run(root,'npm',['--version']).trim(),java:run(root,join(process.env.JAVA_HOME,'bin/java'),['--version']).trim().split('\n')[0],androidPlatform:'android-37.0',buildTools:'37.0.0',ndk:'27.1.12297006',cmake:'3.22.1',gradle:'9.4.1',gradleDistributionSha256:GRADLE.distributionSha256,gradleWrapperJarSha256:native.gradleWrapperJarSha256},
     apk:{name:'app-debug.apk',package:PKG,label:'Tanik QA',variant:'debug',abi:'arm64-v8a',...version,sha256:actual.apkSha256,bytes:actual.apkBytes,certificateSha256:build.certificateSha256,signingMode:'ephemeral-debug',bundleSha256:actual.bundleSha256,bundleBytes:actual.bundleBytes},
     manifest:{...manifest,legacyBackupResource:legacyPath,extractionResource:extractionPath,otaEnabled:false,allowBackup:false},nativeLibraries,
-    prepared:{templateSha256:native.templateSha256,manifestSha256:native.manifestSha256,hostSha256:native.hostSha256},checks:{signature:true,zipIntegrity:true,zipAlignment16KiB:true,embeddedBundle:true,elfArchitecture:true,finalManifest:true,backupResources:true,sourceProvenance:true},dataMode:'synthetic-only',fullIntegrityAccepted:true,deviceAccepted:false};
+    prepared:{templateSha256:native.templateSha256,manifestSha256:native.manifestSha256,hostSha256:native.hostSha256,appGradleSha256,signedGradleSha256:actual.signedGradleSha256},checks:Object.fromEntries(FINAL_CHECKS.map(k=>[k,true])),dataMode:'synthetic-only',fullIntegrityAccepted:true,deviceAccepted:false};
   writeFileSync(join(root,'android/tanik-qa-verification.json'),JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600});
   console.log('Final static APK verification passed; no artifact upload or device acceptance.');
   return report;

@@ -13,7 +13,7 @@ function fixture(){
   const report={schemaVersion:1,repository:context.repository,source:{kind:context.source,prNumber:context.prNumber,sha:context.sourceSha,baseSha:context.baseSha,orchestrationSha:context.orchestrationSha,manifestSha256:context.manifestDigest,lockSha256:context.lockDigest},run:{id:context.runId,number:context.runNumber,attempt:context.attempt},toolchain:{...FIXED,java:'openjdk 17.0.17 2025-10-21'},apk,
     prepared:{templateSha256:'2'.repeat(64),manifestSha256:'3'.repeat(64),hostSha256:'4'.repeat(64)},nativeLibraries:['libreactnative.so','libhermes.so'].map(name=>({name:'lib/arm64-v8a/'+name,sha256:'5'.repeat(64),bytes:100})),
     manifest:{allowBackup:false,otaEnabled:false,schemes:['tanik-qa'],legacyBackupResource:'res/Qb.xml',extractionResource:'res/Qc.xml'},checks:Object.fromEntries(CHECKS.map(k=>[k,true])),dataMode:'synthetic-only',fullIntegrityAccepted:true,deviceAccepted:false};
-  const compile={sourceSha:context.sourceSha,applicationId:PKG,label:'Tanik QA',mode:'embedded-development-synthetic-only',abi:apk.abi,variant:apk.variant,signingMode:apk.signingMode,apkName:apk.name,apkBuilt:true,fullIntegrityAccepted:false,deviceAccepted:false,versionCode:apk.versionCode,versionName:apk.versionName,certificateSha256:apk.certificateSha256,apkSha256:apk.sha256,apkBytes:apk.bytes,bundleSha256:apk.bundleSha256};
+  const compile={sourceSha:context.sourceSha,applicationId:PKG,label:'Tanik QA',mode:'embedded-development-synthetic-only',abi:apk.abi,variant:apk.variant,signingMode:apk.signingMode,apkName:apk.name,apkBuilt:true,fullIntegrityAccepted:false,deviceAccepted:false,versionCode:apk.versionCode,versionName:apk.versionName,certificateSha256:apk.certificateSha256,apkSha256:apk.sha256,apkBytes:apk.bytes,bundleSha256:apk.bundleSha256,signedGradleSha256:'7'.repeat(64)};
   return {context,report,compile,measured:{sha256:apk.sha256,bytes:apk.bytes}};
 }
 
@@ -63,4 +63,26 @@ test('only the success-gated pinned artifact upload receives the three staged pa
   assert.deepEqual(pathBlock.map(l=>l.trim().split('/').pop()),['Tanik-QA.apk','SHA256SUMS','build-info.json']);
   assert.match(workflow,/sha256sum --check --strict SHA256SUMS/);
   assert.doesNotMatch(workflow,/secrets\.|: write\b|assembleRelease/);
+});
+
+test('final report and artifact schema require identical signed Gradle and ELF acceptance evidence',()=>{
+  const x=fixture(),info=publicBuildInfo(x.report,x.compile,x.context,x.measured);
+  assert.equal(info.prepared.signedGradleSha256,x.compile.signedGradleSha256);
+  assert.equal(info.minNativeLoadAlignment,16384);
+  assert.equal(info.checks.elfLoadAlignment16KiB,true);
+  for(const edit of [y=>delete y.report.checks.elfLoadAlignment16KiB,y=>y.compile.signedGradleSha256='0'.repeat(64),y=>delete y.report.prepared.appGradleSha256,y=>y.report.nativeLibraries[0].minLoadAlignment=4096,y=>y.report.nativeLibraries[0].minLoadAlignment=24576,y=>y.report.nativeLibraries[0].loadSegments=0]){
+    const y=fixture();edit(y);assert.throws(()=>publicBuildInfo(y.report,y.compile,y.context,y.measured));
+  }
+});
+
+test('integrated verifier and staging contract retains all required gates',()=>{
+  const verifier=readFileSync(new URL('../../scripts/native/verify-mobile-qa-apk.mjs',import.meta.url),'utf8');
+  const stage=readFileSync(new URL('../../scripts/native/stage-mobile-qa-artifact.mjs',import.meta.url),'utf8');
+  const shell=readFileSync(new URL('../../scripts/native/prepare-mobile-qa-toolchain.sh',import.meta.url),'utf8');
+  assert.match(verifier,/hash\(restoreQaSigning\(signedScript\)\)/);
+  assert.doesNotMatch(verifier,/appGradleSha256:prep\.appGradleSha256/);
+  assert.match(verifier,/verifyElfLoadAlignment\(bytes\)/);
+  assert.match(stage,/FINAL_CHECKS as CHECKS/);
+  assert.match(verifier,/Object\.fromEntries\(FINAL_CHECKS\.map/);
+  for(const tool of ['apksigner','aapt2','zipalign','apkanalyzer','keytool','python3','unzip'])assert.ok(shell.includes(tool));
 });

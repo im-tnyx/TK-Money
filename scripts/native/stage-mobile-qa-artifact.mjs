@@ -4,10 +4,10 @@ import { constants, copyFileSync, lstatSync, readFileSync, readdirSync, realpath
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyCertificate, verifyBadging } from './compile-mobile-qa-apk.mjs';
+import { FINAL_CHECKS as CHECKS } from './verify-mobile-qa-apk.mjs';
 
 const DIGEST=/^[a-f0-9]{64}$/,SHA=/^[a-f0-9]{40}$/,NUM=/^[1-9][0-9]*$/;
 const PKG="com.tanik.tio.qa",APK="Tanik-QA.apk",NAMES=Object.freeze(["Tanik-QA.apk","SHA256SUMS","build-info.json"]);
-const CHECKS=Object.freeze(["signature","zipIntegrity","zipAlignment16KiB","embeddedBundle","elfArchitecture","finalManifest","backupResources","sourceProvenance"]);
 const FIXED=Object.freeze({
   "node": "v24.22.3",
   "npm": "11.19.1",
@@ -46,12 +46,12 @@ export function publicBuildInfo(report,compile,context,measured){
     measured?.sha256!==a.sha256||measured.bytes!==a.bytes)throw Error('Final APK identity or measured bytes mismatch.');
   if(compile?.sourceSha!==c.sourceSha||compile.applicationId!==PKG||compile.label!=='Tanik QA'||compile.mode!=='embedded-development-synthetic-only'||
     compile.abi!==a.abi||compile.variant!==a.variant||compile.signingMode!==a.signingMode||compile.apkName!==a.name||compile.apkBuilt!==true||compile.fullIntegrityAccepted!==false||compile.deviceAccepted!==false||
-    compile.versionCode!==a.versionCode||compile.versionName!==a.versionName||compile.certificateSha256!==a.certificateSha256||compile.apkSha256!==a.sha256||compile.apkBytes!==a.bytes||compile.bundleSha256!==a.bundleSha256)throw Error('Compile evidence does not match final verification.');
+    compile.versionCode!==a.versionCode||compile.versionName!==a.versionName||compile.certificateSha256!==a.certificateSha256||compile.apkSha256!==a.sha256||compile.apkBytes!==a.bytes||compile.bundleSha256!==a.bundleSha256||compile.signedGradleSha256!==p?.signedGradleSha256)throw Error('Compile evidence does not match final verification.');
   if(Object.entries(FIXED).some(([k,v])=>t?.[k]!==v)||!isString(t?.java,/^openjdk 17(?:\.\d+){0,3}(?:[ +\-][A-Za-z0-9. +\-]+)?$/)||t.java.length>120)throw Error('Unexpected measured toolchain.');
   const javaVersion=t.java.match(/^openjdk (17(?:\.\d+){0,3})/)[1];
-  if(['templateSha256','manifestSha256','hostSha256'].some(k=>!isString(p?.[k],DIGEST)))throw Error('Missing prepared native provenance.');
+  if(['templateSha256','manifestSha256','hostSha256','appGradleSha256','signedGradleSha256'].some(k=>!isString(p?.[k],DIGEST)))throw Error('Missing prepared native provenance.');
   const libs=report.nativeLibraries;
-  if(!Array.isArray(libs)||libs.length<2||libs.length>512||libs.some(l=>!isString(l?.name,/^lib\/arm64-v8a\/[A-Za-z0-9_.+-]+\.so$/)||!isString(l.sha256,DIGEST)||!Number.isSafeInteger(l.bytes)||l.bytes<64)||
+  if(!Array.isArray(libs)||libs.length<2||libs.length>512||libs.some(l=>!isString(l?.name,/^lib\/arm64-v8a\/[A-Za-z0-9_.+-]+\.so$/)||!isString(l.sha256,DIGEST)||!Number.isSafeInteger(l.bytes)||l.bytes<64||!Number.isSafeInteger(l.loadSegments)||l.loadSegments<1||l.loadSegments>65534||!Number.isSafeInteger(l.minLoadAlignment)||l.minLoadAlignment<16384||(BigInt(l.minLoadAlignment)&(BigInt(l.minLoadAlignment)-1n))!==0n)||
     new Set(libs.map(l=>l.name)).size!==libs.length||!libs.some(l=>l.name==='lib/arm64-v8a/libreactnative.so')||!libs.some(l=>l.name==='lib/arm64-v8a/libhermes.so'))throw Error('Missing final native library evidence.');
   // Reconstruct a bounded public schema. Do not copy raw logs, environment,
   // arbitrary verifier fields, input paths or signing material.
@@ -59,7 +59,7 @@ export function publicBuildInfo(report,compile,context,measured){
     source:{kind:c.source,prNumber:c.prNumber||null,sha:c.sourceSha,baseSha:c.baseSha,orchestrationSha:c.orchestrationSha,manifestSha256:c.manifestDigest,lockSha256:c.lockDigest},
     run:{id:c.runId,number:c.runNumber,attempt:c.attempt},toolchain:{...FIXED,javaVersion},
     apk:{name:APK,package:PKG,label:'Tanik QA',variant:'debug',abi:'arm64-v8a',versionName:a.versionName,versionCode:a.versionCode,sha256:a.sha256,bytes:a.bytes,certificateSha256:a.certificateSha256,signingMode:'ephemeral-debug',bundleSha256:a.bundleSha256,bundleBytes:a.bundleBytes},
-    prepared:{templateSha256:p.templateSha256,manifestSha256:p.manifestSha256,hostSha256:p.hostSha256},nativeLibraryCount:libs.length,
+    prepared:{templateSha256:p.templateSha256,manifestSha256:p.manifestSha256,hostSha256:p.hostSha256,appGradleSha256:p.appGradleSha256,signedGradleSha256:p.signedGradleSha256},nativeLibraryCount:libs.length,minNativeLoadAlignment:Math.min(...libs.map(l=>l.minLoadAlignment)),
     checks:Object.fromEntries(CHECKS.map(k=>[k,true])),allowBackup:false,otaEnabled:false,dataMode:'synthetic-only',fullIntegrityAccepted:true,deviceAccepted:false};
 }
 

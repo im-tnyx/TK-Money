@@ -11,6 +11,10 @@ export ANDROID_SDK_ROOT="$ANDROID_HOME"
 java -version 2>&1 | grep -E '^openjdk version "17[.]'
 sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 test -x "$sdk"
+test -x "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+test -x "$JAVA_HOME/bin/keytool"
+command -v python3 >/dev/null
+command -v unzip >/dev/null
 "$sdk" --sdk_root="$ANDROID_HOME" --channel=0 --install \
   "platforms;android-37.0" "build-tools;37.0.0" "build-tools;36.0.0" \
   "ndk;27.1.12297006" "cmake;3.22.1" </dev/null
@@ -18,6 +22,8 @@ test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
 for version in 37.0.0 36.0.0; do
   test -x "$ANDROID_HOME/build-tools/$version/apksigner"
   test -x "$ANDROID_HOME/build-tools/$version/aapt"
+  test -x "$ANDROID_HOME/build-tools/$version/aapt2"
+  test -x "$ANDROID_HOME/build-tools/$version/zipalign"
 done
 grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*27[.]1[.]12297006[[:space:]]*$' "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
 test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"

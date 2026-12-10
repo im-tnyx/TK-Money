@@ -21,6 +21,13 @@ export function patchQaSigning(text){
   return text.replace(TEMPLATE_SIGNING,QA_SIGNING);
 }
 
+export function restoreQaSigning(text){
+  if(typeof text!=='string'||text.split(QA_SIGNING).length!==2||text.includes(TEMPLATE_SIGNING))throw Error('Unexpected compiled QA signing configuration.');
+  const original=text.replace(QA_SIGNING,TEMPLATE_SIGNING);
+  if(patchQaSigning(original)!==text)throw Error('QA signing patch does not round trip.');
+  return original;
+}
+
 export function verifyOutputMetadata(m,files,versionName){
   const e=m?.elements?.[0];
   if(m?.artifactType?.type!=='APK'||m.applicationId!==QA_IDENTITY.androidPackage||m.variantName!=='debug'||
