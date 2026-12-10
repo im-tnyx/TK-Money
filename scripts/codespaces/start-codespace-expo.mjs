@@ -444,7 +444,12 @@ async function portIsFree(port = PORT) {
 // flock serializes new callers, including stale marker cleanup. Keep a PID marker
 // at the legacy path while holding it so a pre-upgrade devcontainer postStart
 // still waits for this invocation rather than competing to launch Metro.
-export async function withStartupLock(state, task, timeoutSeconds = 30) {
+export async function withStartupLock(state, task, timeoutSeconds = 30, signal) {
+  if (signal !== undefined && !(signal instanceof AbortSignal)) throw Error('ACTIVE_EVENT_INPUT_DENIED');
+  const requireWaiting = () => {
+    if (signal?.aborted) throw Error('ACTIVE_REFRESH_ABORTED');
+  };
+  requireWaiting();
   mkdirSync(state, { recursive: true, mode: 0o700 });
   const directory = lstatSync(state);
   if (!directory.isDirectory() || directory.uid !== process.getuid() || (directory.mode & 0o077)) {
@@ -463,14 +468,31 @@ export async function withStartupLock(state, task, timeoutSeconds = 30) {
     await new Promise((done, fail) => {
       const child = spawn('/usr/bin/flock', ['--exclusive', '--timeout', String(timeoutSeconds),
         '--conflict-exit-code', '75', '3'], { stdio: ['ignore', 'ignore', 'ignore', fd] });
-      child.once('error', () => fail(Error('LOCK_UNAVAILABLE: Linux flock is required in the preview Codespace.')));
-      child.once('exit', (code) => {
-        if (code === 0) done();
+      let exited = false, spawnFailed = false, cancelRequested = false;
+      // This child only acquires the lock on our open file description.
+      // Stop may cancel the waiter, never the active task or another PID.
+      const cancelWaiter = () => {
+        if (cancelRequested) return;
+        cancelRequested = true;
+        if (!exited && child.exitCode === null && child.signalCode === null) {
+          try { child.kill('SIGTERM'); } catch { /* still await close */ }
+        }
+      };
+      child.once('error', () => { spawnFailed = true; });
+      child.once('exit', () => { exited = true; });
+      child.once('close', (code) => {
+        signal?.removeEventListener('abort', cancelWaiter);
+        if (signal?.aborted) fail(Error('ACTIVE_REFRESH_ABORTED'));
+        else if (spawnFailed) fail(Error('LOCK_UNAVAILABLE: Linux flock is required in the preview Codespace.'));
+        else if (code === 0) done();
         else fail(Error(code === 75 ? 'LOCK_TIMEOUT: Another preview lifecycle operation is still running.'
           : 'LOCK_UNAVAILABLE: Could not acquire the Metro startup lock.'));
       });
+      signal?.addEventListener('abort', cancelWaiter, { once: true });
+      if (signal?.aborted) cancelWaiter();
     });
     do {
+      requireWaiting();
       try {
         writeFileSync(marker, String(process.pid), { flag: 'wx', mode: 0o600 });
         ownsMarker = true;
@@ -492,7 +514,10 @@ export async function withStartupLock(state, task, timeoutSeconds = 30) {
       }
       await wait(250);
     } while (Date.now() < deadline);
+    requireWaiting();
     if (!ownsMarker) throw Error('LOCK_TIMEOUT: Legacy Codespace Metro startup is still running.');
+    // Once admitted, await the task's own safe settlement. An abort
+    // never releases the active owner's lock or removes another marker.
     return await task();
   } finally {
     try { if (ownsMarker) rmSync(marker, { force: true }); }

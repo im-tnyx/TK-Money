@@ -91,6 +91,18 @@ export function metroGroup(pid) {
   return group;
 }
 
+// Command settlement only: a child may create a different process group
+// within the detached session. Do not reuse Metro's narrower signaling
+// membership predicate and never signal the processes discovered here.
+function commandSessionHasLiveMember(session) {
+  for (const entry of readdirSync('/proc')) {
+    if (!/^[1-9][0-9]*$/.test(entry)) continue;
+    const proc = processStat(entry);
+    if (live(proc) && proc.session === session) return true;
+  }
+  return false;
+}
+
 // Linux-only, one spawned command at a time under the caller's lifecycle
 // lock. Cancellation is cooperative: do not kill a mutation on Stop. Keep
 // waiting for actual close (not just exit or a rejected AbortSignal). The
@@ -138,16 +150,19 @@ export async function runSettledPreviewCommand(file, args, {
     child.once('close', (code, signal) => {
       clearTimeout(deadline);
       // Direct-child close alone does not prove the process tree settled.
-      // Check for remaining members of its original detached session/group.
-      // Do not kill or adopt them. Escaped sessions remain a separate
-      // runtime-isolation gate, not a guarantee this check can establish.
+      // Check all groups in its original detached session. Do not kill
+      // or adopt them. A descendant that creates another session can
+      // still escape this observational check.
       try {
-        if (child.pid && metroGroup(child.pid).size) failure = 'ACTIVE_COMMAND_UNSETTLED';
+        if (child.pid && commandSessionHasLiveMember(child.pid)) failure = 'ACTIVE_COMMAND_UNSETTLED';
       } catch { failure = 'ACTIVE_COMMAND_UNSETTLED'; }
       if (!failure && (code !== 0 || signal)) failure = 'ACTIVE_COMMAND_EXIT_FAILED';
       resolve({ failure, output: failure ? null : Buffer.concat(chunks) });
     });
   });
+  // Preserve observed uncertainty even when Stop arrived concurrently:
+  // the controller must retain (or create) durable recovery evidence.
+  if (outcome.failure === 'ACTIVE_COMMAND_UNSETTLED') throw Error(outcome.failure);
   // An abort/stale fence is never classified as a retryable public fetch.
   // No next command or success is allowed before this barrier.
   await checkpoint();

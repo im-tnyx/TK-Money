@@ -787,7 +787,7 @@ test('event callback holds real Linux flock until in-flight stage settles and cl
   const waiting = new Promise(resolve => { started = resolve; });
   try {
     const f = eventFixture({ sync: async () => { started(); await gate; } },
-      task => withStartupLock(state, task, 5));
+      (task, signal) => withStartupLock(state, task, 5, signal));
     const cycle = f.callbacks.reconcile(f.ctx);
     const failed = assert.rejects(cycle, /ACTIVE_REFRESH_ABORTED/);
     await waiting;
@@ -805,3 +805,51 @@ test('event callback holds real Linux flock until in-flight stage settles and cl
     assert.equal(existsSync(join(state, 'startup.lock')), false);
   } finally { release(); rmSync(state, { recursive: true, force: true }); }
 });
+
+
+test('actual flock waiter cancels before owner release and cannot enter or delete the owner marker',
+  { skip: process.platform !== 'linux', timeout: 15000 }, async () => {
+    const state = mkdtempSync(join(tmpdir(), 'tk-event-waiter-'));
+    const marker = join(state, 'startup.lock');
+    let release, entered;
+    const held = new Promise(resolve => { release = resolve; });
+    const ready = new Promise(resolve => { entered = resolve; });
+    const owner = withStartupLock(state, async () => { entered(); await held; }, 5);
+    const controller = new AbortController();
+    try {
+      await ready;
+      const original = readFileSync(marker, 'utf8');
+      const f = eventFixture({}, (task, signal) => withStartupLock(state, task, 10, signal));
+      const waiter = f.callbacks.reconcile({ ...f.ctx, signal: controller.signal });
+      const failed = assert.rejects(waiter, /^Error: ACTIVE_REFRESH_ABORTED$/);
+      controller.abort(Error('private abort reason'));
+      await failed;
+      assert.deepEqual(f.events, []);
+      assert.equal(f.snapshot().pending, null);
+      assert.equal(readFileSync(marker, 'utf8'), original);
+      assert.equal(spawnSync('/usr/bin/flock', ['-n', '-E', '75', join(state, 'startup.flock'), '/bin/true']).status, 75);
+    } finally {
+      release();
+      await owner;
+      rmSync(state, { recursive: true, force: true });
+    }
+  });
+
+test('event uncertainty before selection or after prepare preserves a recovery checkpoint',
+  async () => {
+    for (const failAt of [1, 2]) {
+      const f = eventFixture();
+      let checks = 0;
+      f.ops.requireLocal = async () => {
+        if (++checks === failAt) throw Error('ACTIVE_COMMAND_UNSETTLED');
+      };
+      await assert.rejects(f.callbacks.reconcile(f.ctx), /^Error: ACTIVE_COMMAND_UNSETTLED$/);
+      assert.equal(f.snapshot().pending.target, failAt === 1 ? session.head : next);
+      assert.equal(f.snapshot().finishes, 0);
+      assert.equal(f.snapshot().writes, 0);
+      assert.equal(f.events.includes('sync'), false);
+      await f.callbacks.revoke({ generation, pr: session.pr });
+      assert.equal(f.snapshot().revokes, 1);
+      assert.equal(f.snapshot().pending.target, failAt === 1 ? session.head : next);
+    }
+  });

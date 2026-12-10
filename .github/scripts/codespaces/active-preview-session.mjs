@@ -605,8 +605,20 @@ export async function runSessionCycle(generation, identity, io, ops, eventInput)
     // Cancellation/stale-generation uncertainty is never retryable or a
     // reason to discard durable evidence, even if a stage appeared to finish.
     if (event) {
+      // Read-only event commands can also leave a surviving process before
+      // a target is selected. Fence same-boot recovery using the current
+      // exact checkout as both endpoints; never overwrite a new generation.
+      if (error?.message === 'ACTIVE_COMMAND_UNSETTLED') {
+        if (!pending && sameRecord(io.read(), session)) pending = io.begin(session, session);
+        throw error;
+      }
+      // Preserve the fixed cancellation/stale-generation disposition.
       if (error instanceof ActiveCycleFence) throw error;
       await event.checkpoint();
+      // A subsequent successful local read is not proof an earlier
+      // uncertain command settled. Retain any event checkpoint on thrown
+      // errors, even if the source was prepared but mutation not entered.
+      throw error;
     }
     // Existing typed safe pre-import/read failure cleanup remains restricted.
     if (pending && !mutationEntered && (prepared || error instanceof PublicFetchError ||
@@ -648,7 +660,7 @@ export function createEventCycleCallbacks(generation, pr, identity, io, ops, loc
       return lock(async () => {
         requireActiveSignal(ctx.signal);
         return runSessionCycle(generation, owner, io, ops, { pr, trigger: ctx.trigger, signal: ctx.signal });
-      });
+      }, ctx.signal);
     },
     async revoke(ctx) {
       if (!matches(ctx)) deny('ACTIVE_EVENT_INPUT_DENIED');
@@ -703,7 +715,7 @@ export function createActiveEventCallbacks(generation, pr, identity, read) {
     read: readSession, write: value => writeSession(RECORD, value), revoke,
     begin: (active, selected) => beginPendingRefresh(PENDING, active, selected),
     finish: pending => finishPendingRefresh(PENDING, pending),
-  }, operations(read), task => withStartupLock(STATE, task, 240));
+  }, operations(read), (task, signal) => withStartupLock(STATE, task, 240, signal));
 }
 
 export function requireWorkerReady(ack, generation, boot, pid, proc) {

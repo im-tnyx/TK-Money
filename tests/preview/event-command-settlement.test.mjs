@@ -166,3 +166,31 @@ test('a surviving member of the spawned session denies successful settlement',
       await untilFile(done);
     }
   });
+
+
+test('a surviving process in a different group of the command session denies settlement',
+  { skip: !linux, timeout: 15000 }, async t => {
+    const root = temporary(t), ready = join(root, 'ready'), release = join(root, 'release'), done = join(root, 'done');
+    // A disposable Python child changes only its process group, not session.
+    // It exits by itself; the adapter must observe it without signaling it.
+    const descendant = [
+      'import os, sys, time',
+      'os.setpgid(0, 0)',
+      'open(sys.argv[1], "w").close()',
+      'deadline = time.monotonic() + 8',
+      'while not os.path.exists(sys.argv[2]) and time.monotonic() < deadline: time.sleep(0.01)',
+      'open(sys.argv[3], "w").close()',
+    ].join('\n');
+    const parent = "const fs=require('node:fs');const {spawn}=require('node:child_process');" +
+      "const child=spawn('/usr/bin/python3',['-I','-c',process.argv[1],process.argv[2],process.argv[3],process.argv[4]],{stdio:'ignore'});" +
+      "child.unref();const timer=setInterval(()=>{if(fs.existsSync(process.argv[2]))clearInterval(timer)},10);";
+    try {
+      await assert.rejects(runSettledPreviewCommand(process.execPath, ['-e', parent, descendant, ready, release, done],
+        { cwd: root, checkpoint: guarded(), timeout: 5000 }), /^Error: ACTIVE_COMMAND_UNSETTLED$/);
+      assert.equal(existsSync(ready), true);
+      assert.equal(existsSync(done), false);
+    } finally {
+      writeFileSync(release, 'release');
+      if (existsSync(ready)) await untilFile(done);
+    }
+  });
