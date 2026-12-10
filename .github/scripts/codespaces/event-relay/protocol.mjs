@@ -3,6 +3,7 @@
 export const REPO = 'im-tnyx/TK-Money';
 export const REPO_ID = 1475367706;
 export const AUDIENCE = 'tanik-preview-relay:v1';
+export const CONTROL_AUDIENCE = 'tanik-preview-relay:control:v1';
 export const MAX_BODY = 256 * 1024;
 export const MAX_HINTS = 1024;
 const encoder = new TextEncoder();
@@ -35,24 +36,55 @@ function decode64(value, max) {
 // the private key; the relay receives only the public key. No mint endpoint.
 export function canonicalClaims(c) {
   return { aud: c.aud, repo: c.repo, generation: c.generation, pr: c.pr,
-    branch: c.branch, head: c.head, iat: c.iat, exp: c.exp };
+    branch: c.branch, head: c.head, base: c.base, mergeBase: c.mergeBase,
+    codespace: c.codespace, codespaceId: c.codespaceId, iat: c.iat, exp: c.exp };
 }
-export async function verifyAdmission(header, publicKey, now = Date.now()) {
+const lifetime = (c, now) => int(c.iat) && int(c.exp) &&
+  c.iat <= now && c.exp > now && c.exp > c.iat && c.exp - c.iat <= 60_000;
+const revision = n => Number.isSafeInteger(n) && n >= 0 && n < Number.MAX_SAFE_INTEGER;
+export function validClaims(c, now) {
+  return c?.aud === AUDIENCE && c.repo === REPO_ID &&
+    typeof c.generation === 'string' && UUID.test(c.generation) && int(c.pr) &&
+    branch(c.branch) && [c.head, c.base, c.mergeBase].every(sha) &&
+    typeof c.codespace === 'string' && c.codespace.length <= 128 &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(c.codespace) && int(c.codespaceId) &&
+    lifetime(c, now);
+}
+export function canonicalControl(c) {
+  return { aud: c.aud, repo: c.repo, operation: c.operation,
+    revision: c.revision, iat: c.iat, exp: c.exp,
+    admission: c.admission === null ? null : canonicalClaims(c.admission) };
+}
+export function validControl(c, now) {
+  if (c?.aud !== CONTROL_AUDIENCE || c.repo !== REPO_ID || !lifetime(c, now)) return false;
+  if (c.operation === 'inspect') return c.revision === null && c.admission === null;
+  if (!revision(c.revision)) return false;
+  if (c.operation === 'stop') return c.admission === null;
+  return c.operation === 'reserve' && validClaims(c.admission, now) &&
+    c.admission.iat === c.iat && c.admission.exp === c.exp;
+}
+
+// Separate signature domains. A bearer admission ticket cannot authorize
+// control mutations. The relay holds only public verification material.
+async function verifyEnvelope(header, publicKey, version, canonical, valid, now) {
   try {
     if (typeof header !== 'string' || header.length > 2048 || !header.startsWith('Bearer ')) return null;
     const [v, encoded, signature, ...extra] = header.slice(7).split('.');
-    if (v !== 'v1' || extra.length || !encoded || !signature) return null;
+    if (v !== version || extra.length || !encoded || !signature) return null;
     const raw = decode64(encoded, 1600), sig = decode64(signature, 86), keyBytes = decode64(publicKey, 43);
     if (sig.length !== 64 || keyBytes.length !== 32) return null;
     const key = await crypto.subtle.importKey('raw', keyBytes, 'Ed25519', false, ['verify']);
     if (!await crypto.subtle.verify('Ed25519', key, sig, encoder.encode(v + '.' + encoded))) return null;
     const text = decoder.decode(raw), c = JSON.parse(text);
-    if (JSON.stringify(canonicalClaims(c)) !== text || c.aud !== AUDIENCE || c.repo !== REPO_ID ||
-        typeof c.generation !== 'string' || !UUID.test(c.generation) || !int(c.pr) ||
-        !branch(c.branch) || !sha(c.head) || !int(c.iat) || !int(c.exp) ||
-        c.iat > now || c.exp <= now || c.exp <= c.iat || c.exp - c.iat > 60_000) return null;
+    if (JSON.stringify(canonical(c)) !== text || !valid(c, now)) return null;
     return c;
   } catch { return null; }
+}
+export function verifyAdmission(header, publicKey, now = Date.now()) {
+  return verifyEnvelope(header, publicKey, 'v1', canonicalClaims, validClaims, now);
+}
+export function verifyControl(header, publicKey, now = Date.now()) {
+  return verifyEnvelope(header, publicKey, 'ctl1', canonicalControl, validControl, now);
 }
 
 export async function readBoundedBody(request) {

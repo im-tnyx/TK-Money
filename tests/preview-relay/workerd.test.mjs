@@ -10,6 +10,8 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { AUDIENCE, REPO_ID, REPO, base64url, canonicalClaims } from '../../.github/scripts/codespaces/event-relay/protocol.mjs';
 
+import { createManualIssuer } from '../../.github/scripts/codespaces/event-relay/issuer.mjs';
+
 const toolchain = process.env.RELAY_TEST_TOOLCHAIN;
 if (!toolchain || !isAbsolute(toolchain)) throw Error('ISOLATED_RELAY_TOOLCHAIN_REQUIRED');
 const require = createRequire(join(toolchain, 'package.json'));
@@ -27,6 +29,35 @@ const a = 'a'.repeat(40), b = 'b'.repeat(40), c = 'c'.repeat(40);
 const branch = 'feat/finance-domain-foundation';
 const repo = { id: REPO_ID, full_name: REPO };
 const origin = 'http://localhost';
+const dispatch = { GITHUB_REPOSITORY: REPO, GITHUB_REF: 'refs/heads/main',
+  GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
+  GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx',
+  GITHUB_WORKFLOW_REF: REPO + '/.github/workflows/expo-pr-preview.yml@refs/heads/main',
+  GITHUB_SHA: a, PREVIEW_OPERATION: 'codespaces_live' };
+const issuer = createManualIssuer({ dispatch, privateKey });
+const stopIssuer = createManualIssuer({ dispatch: { ...dispatch, PREVIEW_OPERATION: 'codespaces_stop' }, privateKey });
+const tuple = { pr: 31, branch, head: a, base: b, mergeBase: c, codespace: 'fixture-preview', codespaceId: 123 };
+async function control(mf, authorization) {
+  return mf.dispatchFetch(origin + '/control', { method: 'POST', headers: { authorization } });
+}
+async function inspect(mf) {
+  const response = await control(mf, await issuer.inspect());
+  assert.equal(response.status, 200);
+  return response.json();
+}
+async function prepare(mf, overrides = {}) {
+  const state = await inspect(mf);
+  const iat = overrides.iat ?? Date.now() - 1;
+  const proposal = await issuer.reserve(state.revision, tuple, {
+    iat, exp: iat + 55_000, ...overrides,
+  });
+  const response = await control(mf, proposal.authorization);
+  assert.equal(response.status, 200);
+  return { claims: proposal.claims, header: await proposal.release(await response.json()) };
+}
+async function stop(mf, revision) {
+  return control(mf, await stopIssuer.stop(revision ?? (await inspect(mf)).revision));
+}
 // Miniflare v5 requires the config-manifest workers array. Use its
 // supported v4 converter and explicitly enumerate the actual module graph.
 const workerModules = [config.main, 'relay.mjs', 'protocol.mjs'].map(path => ({
@@ -39,7 +70,7 @@ function createRuntime(options) {
 async function ticket(overrides = {}) {
   const iat = Date.now() - 10;
   const claims = canonicalClaims({ aud: AUDIENCE, repo: REPO_ID,
-    generation: randomUUID(), pr: 31, branch, head: a, iat, exp: iat + 55_000, ...overrides });
+    generation: randomUUID(), ...tuple, iat, exp: iat + 55_000, ...overrides });
   const payload = base64url(enc.encode(JSON.stringify(claims)));
   const text = 'v1.' + payload;
   const signature = await webcrypto.subtle.sign('Ed25519', privateKey, enc.encode(text));
@@ -133,7 +164,7 @@ test('workerd: authenticated upgrade, exact signed hints, no offline replay or d
   const mf = await setup(t);
   assert.equal(await webhook(mf, event()), 204);
   assert.equal((await connect(mf, 'Bearer invalid')).status, 403);
-  const admission = await ticket();
+  const admission = await prepare(mf);
   const { ws, messages } = await acceptWire(mf, admission.header);
   assert.equal((await connect(mf, admission.header)).status, 409);
   assert.equal(await webhook(mf, event(), { 'x-hub-signature-256': 'sha256=' + '0'.repeat(64) }), 403);
@@ -173,7 +204,7 @@ test('workerd: authenticated upgrade, exact signed hints, no offline replay or d
 
 test('workerd: concurrent admission cannot replace a connected generation', { timeout: 45_000 }, async t => {
   const mf = await setup(t);
-  const admission = await ticket();
+  const admission = await prepare(mf);
   const responses = await Promise.all([connect(mf, admission.header), connect(mf, admission.header)]);
   assert.deepEqual(responses.map(r => r.status).sort(), [101, 409]);
   const { ws } = accept(responses.find(r => r.status === 101));
@@ -187,7 +218,7 @@ test('workerd: concurrent admission cannot replace a connected generation', { ti
 
 test('workerd: peer disconnect does not allow an old ticket or queued hint to rearm', { timeout: 45_000 }, async t => {
   const mf = await setup(t);
-  const admission = await ticket();
+  const admission = await prepare(mf);
   const { ws } = accept(await connect(mf, admission.header));
   const closed = waitEvent(ws, 'close');
   ws.close(1000, 'fixture stop');
@@ -199,7 +230,7 @@ test('workerd: peer disconnect does not allow an old ticket or queued hint to re
 test('workerd: consumed admission survives full runtime restart with persisted SQLite state', { timeout: 60_000 }, async t => {
   const persist = await mkdtemp(join(tmpdir(), 'tanik-relay-state-'));
   let first, second;
-  const admission = await ticket();
+  let admission;
   try {
     // Use the same real entrypoint and persistence path across two runtimes.
     const options = {
@@ -212,6 +243,7 @@ test('workerd: consumed admission survives full runtime restart with persisted S
     };
     first = createRuntime(options);
     await first.ready;
+    admission = await prepare(first);
     const { ws } = accept(await connect(first, admission.header));
     const closed = waitEvent(ws, 'close');
     ws.close(1000, 'fixture restart');
@@ -223,7 +255,7 @@ test('workerd: consumed admission survives full runtime restart with persisted S
     assert.ok(Date.now() < admission.claims.exp, 'ticket must remain valid during restart');
     assert.equal((await connect(second, admission.header)).status, 409);
     assert.equal(await webhook(second, event()), 204);
-    const fresh = await ticket({ iat: admission.claims.iat + 1, exp: admission.claims.exp });
+    const fresh = await prepare(second, { iat: admission.claims.iat + 1, exp: admission.claims.exp });
     const socket = accept(await connect(second, fresh.header));
     const msg = waitEvent(socket.ws, 'message');
     assert.equal(await webhook(second, event({ head: c })), 204);
@@ -298,4 +330,33 @@ test('workerd: minimal server-initiated close comparison', { timeout: 75_000 }, 
       }
     });
   }
+});
+
+test('workerd: manual Stop durably fences unused and attached admission, rejects stale reserve', { timeout: 45_000 }, async t => {
+  const mf = await setup(t);
+  const delayed = await issuer.reserve(0, tuple);
+  assert.equal((await connect(mf, (await ticket()).header)).status, 409);
+  assert.equal((await stop(mf, 0)).status, 200);
+  assert.equal((await control(mf, delayed.authorization)).status, 409);
+  const unused = await prepare(mf);
+  const oldFence = await stopIssuer.stop((await inspect(mf)).revision);
+  assert.equal((await control(mf, oldFence)).status, 200);
+  assert.equal((await connect(mf, unused.header)).status, 409);
+  const fresh = await prepare(mf);
+  const { ws, messages } = await acceptWire(mf, fresh.header);
+  assert.equal((await control(mf, oldFence)).status, 409);
+  const terminal = waitEvent(ws, 'message'), closed = waitEvent(ws, 'close');
+  assert.equal((await stop(mf)).status, 200);
+  const hint = await terminal;
+  assert.deepEqual(JSON.parse(hint.data), { v: 1, kind: 'revoke',
+    generation: fresh.claims.generation, pr: 31, reason: 'stop' });
+  const end = await closed;
+  assert.equal(end.code, 1008);
+  assert.equal(end.wasClean, true);
+  assert.equal(ws.readyState, WebSocket.CLOSED);
+  assert.equal((await inspect(mf)).state, 'idle');
+  assert.equal((await connect(mf, fresh.header)).status, 409);
+  assert.equal(await webhook(mf, event()), 204);
+  assert.deepEqual(messages, [{ v: 1, kind: 'revoke',
+    generation: fresh.claims.generation, pr: 31, reason: 'stop' }]);
 });

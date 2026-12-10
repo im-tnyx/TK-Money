@@ -4,6 +4,7 @@ import { createHmac, webcrypto } from 'node:crypto';
 import { AUDIENCE, REPO, REPO_ID, MAX_BODY, MAX_HINTS, base64url, canonicalClaims,
   verifyAdmission, verifyWebhook, parseHint, nextHint } from '../../.github/scripts/codespaces/event-relay/protocol.mjs';
 import { relayFetch, entryFetch, socketEnded } from '../../.github/scripts/codespaces/event-relay/relay.mjs';
+import { createManualIssuer } from '../../.github/scripts/codespaces/event-relay/issuer.mjs';
 
 const now = Date.parse('2026-12-10T12:00:00Z');
 const first = '11111111-1111-4111-8111-111111111111';
@@ -14,7 +15,8 @@ const { publicKey, privateKey } = await webcrypto.subtle.generateKey('Ed25519', 
 const pub = base64url(new Uint8Array(await webcrypto.subtle.exportKey('raw', publicKey)));
 const env = { RELAY_ENABLED: 'true', WEBHOOK_SECRET: secret, ADMISSION_PUBLIC_KEY: pub };
 const claims = { aud: AUDIENCE, repo: REPO_ID, generation: first, pr: 31,
-  branch: 'feat/finance-domain-foundation', head: a, iat: now - 1000, exp: now + 1000 };
+  branch: 'feat/finance-domain-foundation', head: a, base: b, mergeBase: c,
+  codespace: 'fixture-preview', codespaceId: 123, iat: now - 1000, exp: now + 1000 };
 const enc = new TextEncoder();
 async function ticket(overrides = {}, signingKey = privateKey) {
   const payload = base64url(enc.encode(JSON.stringify(canonicalClaims({ ...claims, ...overrides }))));
@@ -66,6 +68,35 @@ function fixture(existing = new Map(), sockets = []) {
     fetch: (req, e = env) => relayFetch(ctx, e, req, { now: () => now, makeUpgrade }) };
 }
 
+
+const dispatch = { GITHUB_REPOSITORY: REPO, GITHUB_REF: 'refs/heads/main',
+  GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
+  GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx',
+  GITHUB_WORKFLOW_REF: REPO + '/.github/workflows/expo-pr-preview.yml@refs/heads/main',
+  GITHUB_SHA: a, PREVIEW_OPERATION: 'codespaces_live' };
+const issuer = createManualIssuer({ dispatch, privateKey, now: () => now });
+const stopIssuer = createManualIssuer({ dispatch: { ...dispatch, PREVIEW_OPERATION: 'codespaces_stop' },
+  privateKey, now: () => now });
+const control = authorization => new Request('https://relay.invalid/control', {
+  method: 'POST', headers: { authorization },
+});
+async function inspect(f) {
+  const result = await f.fetch(control(await issuer.inspect()));
+  assert.equal(result.status, 200);
+  return result.json();
+}
+async function prepare(f, overrides = {}) {
+  const state = await inspect(f);
+  const c = { ...claims, ...overrides };
+  const proposal = await issuer.reserve(state.revision, c, c);
+  const result = await f.fetch(control(proposal.authorization));
+  assert.equal(result.status, 200);
+  return proposal.release(await result.json());
+}
+async function stop(f, revision) {
+  return f.fetch(control(await stopIssuer.stop(revision ?? (await inspect(f)).revision)));
+}
+
 test('relay ticket requires real Ed25519 signature, exact claims, lifetime and repo', async () => {
   assert.equal((await verifyAdmission(await ticket(), pub, now)).generation, first);
   const bad = await webcrypto.subtle.generateKey('Ed25519', true, ['sign','verify']);
@@ -101,12 +132,12 @@ test('signed offline events do not create admission state or replay on connect',
   const f = fixture();
   assert.equal((await f.fetch(webhook())).status, 204);
   assert.equal(f.existing.size, 0);
-  assert.equal((await f.fetch(connect(await ticket()))).status, 101);
+  assert.equal((await f.fetch(connect(await prepare(f)))).status, 101);
   assert.deepEqual(f.sockets[0].sent, []);
 });
 
 test('admission is serialized, single-use and does not replace a running generation', async () => {
-  const f = fixture(), t = await ticket();
+  const f = fixture(), t = await prepare(f);
   const statuses = (await Promise.all([f.fetch(connect(t)), f.fetch(connect(t))])).map(r => r.status).sort();
   assert.deepEqual(statuses, [101, 409]);
   assert.equal((await f.fetch(connect(await ticket({ generation: second, iat: now - 500 })))).status, 409);
@@ -117,7 +148,7 @@ test('admission is serialized, single-use and does not replace a running generat
 
 test('only matching signed synchronize hints are sent; same SHA and old hints ignored', async () => {
   const f = fixture();
-  await f.fetch(connect(await ticket()));
+  await f.fetch(connect(await prepare(f)));
   const e = event();
   const otherBranch = event();
   otherBranch.pull_request.head.ref = 'feat/foreign';
@@ -139,7 +170,7 @@ test('only matching signed synchronize hints are sent; same SHA and old hints ig
 });
 
 test('terminal closure revokes even without a head repository, late hints cannot rearm', async () => {
-  const f = fixture(), t = await ticket();
+  const f = fixture(), t = await prepare(f);
   await f.fetch(connect(t));
   const closed = event({ action: 'closed', head: a });
   closed.pull_request.head.repo = null;
@@ -152,20 +183,20 @@ test('terminal closure revokes even without a head repository, late hints cannot
 
 test('state and dedup survive adapter reconstruction; old close cannot kill new session', async () => {
   const f = fixture();
-  await f.fetch(connect(await ticket()));
+  await f.fetch(connect(await prepare(f)));
   await f.fetch(webhook());
   const restarted = fixture(f.existing, f.sockets);
   await restarted.fetch(webhook());
   assert.equal(f.sockets[0].sent.length, 1);
   await socketEnded(restarted.ctx, f.sockets[0]);
-  assert.equal((await restarted.fetch(connect(await ticket({ generation: second, iat: now - 500 })))).status, 101);
+  assert.equal((await restarted.fetch(connect(await prepare(restarted, { generation: second, iat: now - 500 })))).status, 101);
   await socketEnded(restarted.ctx, f.sockets[0]);
   await restarted.fetch(webhook(event({ head: c })));
   assert.equal(f.sockets[1].sent[0].head, c);
 });
 
 test('transport failure revokes, consumes ticket and never queues offline events', async () => {
-  const f = fixture(), t = await ticket();
+  const f = fixture(), t = await prepare(f);
   await f.fetch(connect(t));
   f.sockets[0].send = () => { throw Error('fixture failure'); };
   assert.equal((await f.fetch(webhook())).status, 503);
@@ -198,7 +229,7 @@ test('disabled/missing binding cannot issue network or fallback commands', async
 
 test('terminal revocation flushes durable state before send and reports close failure', async () => {
   const f = fixture();
-  const t = await ticket();
+  const t = await prepare(f);
   assert.equal((await f.fetch(connect(t))).status, 101);
   const ws = f.sockets[0];
   let flushed = false, sends = 0;
@@ -220,7 +251,7 @@ test('terminal revocation flushes durable state before send and reports close fa
 
 test('lost volatile socket registry cannot restore a consumed generation or replay offline hints', async () => {
   const f = fixture();
-  const t = await ticket();
+  const t = await prepare(f);
   assert.equal((await f.fetch(connect(t))).status, 101);
   assert.equal((await f.fetch(webhook())).status, 204);
   // Model a complete DO process/socket loss, not hibernation or a
@@ -229,11 +260,102 @@ test('lost volatile socket registry cannot restore a consumed generation or repl
   assert.equal((await restarted.fetch(webhook(event({ head: c })))).status, 204);
   assert.equal(restarted.existing.get('admission-v1').active, null);
   assert.equal((await restarted.fetch(connect(t))).status, 409);
-  assert.equal((await restarted.fetch(connect(await ticket({ generation: second, iat: now - 500 })))).status, 101);
+  assert.equal((await restarted.fetch(connect(await prepare(restarted, { generation: second, iat: now - 500 })))).status, 101);
   assert.deepEqual(restarted.sockets[0].sent, []);
   await socketEnded(restarted.ctx, f.sockets[0]);
   assert.equal((await restarted.fetch(webhook(event({ head: c })))).status, 204);
   assert.deepEqual(restarted.sockets[0].sent, [
     { v: 1, kind: 'refresh', generation: second, pr: 31, head: c },
   ]);
+});
+
+test('issuer denies untrusted dispatch and Stop cannot mint admission', async () => {
+  for (const overrides of [{ GITHUB_REF: 'refs/heads/feature' },
+    { GITHUB_EVENT_NAME: 'push' }, { GITHUB_RUN_ATTEMPT: '2' },
+    { TRIGGERING_ACTOR: 'foreign' }, { GITHUB_WORKFLOW_REF: 'foreign' }]) {
+    assert.throws(() => createManualIssuer({ dispatch: { ...dispatch, ...overrides }, privateKey }));
+  }
+  await assert.rejects(stopIssuer.reserve(0, claims, claims));
+  const proposal = await issuer.reserve(0, claims, claims);
+  await assert.rejects(proposal.release({ revision: 1, generation: second, state: 'reserved', highWater: claims.iat }));
+});
+
+test('unreserved admission, cross-domain authorization and mutated ticket fail closed', async () => {
+  const f = fixture(), unreserved = await ticket();
+  assert.equal((await f.fetch(connect(unreserved))).status, 409);
+  assert.equal((await f.fetch(control(unreserved))).status, 403);
+  const proposal = await issuer.reserve(0, claims, claims);
+  assert.equal((await f.fetch(connect(proposal.authorization))).status, 403);
+  const res = await f.fetch(control(proposal.authorization));
+  assert.equal(res.status, 200);
+  const admitted = await proposal.release(await res.json());
+  await assert.rejects(proposal.release({ revision: 1, generation: first, state: 'reserved', highWater: claims.iat }));
+  assert.equal((await f.fetch(connect(await ticket({ codespaceId: 456 })))).status, 409);
+  assert.equal((await f.fetch(connect(admitted))).status, 101);
+});
+
+test('Stop fences delayed reserve, unused ticket and stale commands across restart', async () => {
+  const f = fixture();
+  const delayed = await issuer.reserve(0, claims, claims);
+  const oldStop = await stopIssuer.stop(0);
+  assert.equal((await f.fetch(control(oldStop))).status, 200);
+  assert.equal((await f.fetch(control(delayed.authorization))).status, 409);
+  const unused = await prepare(f);
+  assert.equal((await inspect(f)).state, 'reserved');
+  assert.equal((await f.fetch(control(oldStop))).status, 409);
+  assert.equal((await stop(f)).status, 200);
+  const restarted = fixture(f.existing, []);
+  assert.equal((await restarted.fetch(connect(unused))).status, 409);
+  assert.equal((await restarted.fetch(control(delayed.authorization))).status, 409);
+  const fresh = await prepare(restarted, { generation: second, iat: now - 500 });
+  assert.equal((await restarted.fetch(connect(fresh))).status, 101);
+});
+
+test('Stop and admission race serializes to revoked state in either ordering', async () => {
+  for (const stopFirst of [true, false]) {
+    const f = fixture(), header = await prepare(f);
+    const fence = await stopIssuer.stop((await inspect(f)).revision);
+    const calls = stopFirst ? [f.fetch(control(fence)), f.fetch(connect(header))] :
+      [f.fetch(connect(header)), f.fetch(control(fence))];
+    const responses = await Promise.all(calls);
+    assert.equal(responses[stopFirst ? 0 : 1].status, 200);
+    assert.ok([101, 409].includes(responses[stopFirst ? 1 : 0].status));
+    assert.equal((await inspect(f)).state, 'idle');
+    assert.equal((await f.fetch(connect(header))).status, 409);
+    assert.ok(f.sockets.every(ws => ws.readyState === 3));
+    await f.fetch(webhook());
+    assert.ok(f.sockets.every(ws => ws.sent.every(h => h.kind !== 'refresh')));
+  }
+});
+
+test('signed terminal event invalidates pending reservation without opening a socket', async () => {
+  const f = fixture(), header = await prepare(f);
+  assert.equal((await f.fetch(webhook(event({ action: 'closed' })))).status, 204);
+  assert.equal((await inspect(f)).state, 'idle');
+  assert.equal((await f.fetch(connect(header))).status, 409);
+  assert.equal(f.sockets.length, 0);
+});
+
+test('Stop persists fence before terminal notification and rejects late Stop', async () => {
+  const f = fixture(), header = await prepare(f);
+  assert.equal((await f.fetch(connect(header))).status, 101);
+  const previous = await inspect(f), fence = await stopIssuer.stop(previous.revision);
+  let flushed = false;
+  f.ctx.storage.sync = async () => {
+    const r = f.existing.get('admission-v1');
+    assert.equal(r.active, null);
+    assert.equal(r.pending, null);
+    assert.equal(r.revision, previous.revision + 1);
+    flushed = true;
+  };
+  const ws = f.sockets[0], send = ws.send.bind(ws);
+  ws.send = value => { assert.ok(flushed); send(value); };
+  assert.equal((await f.fetch(control(fence))).status, 200);
+  assert.deepEqual(ws.sent, [{ v: 1, kind: 'revoke', generation: first, pr: 31, reason: 'stop' }]);
+  assert.equal(ws.readyState, 3);
+  f.ctx.storage.sync = async () => {};
+  const fresh = await prepare(f, { generation: second, iat: now - 500 });
+  assert.equal((await f.fetch(connect(fresh))).status, 101);
+  assert.equal((await f.fetch(control(fence))).status, 409);
+  assert.equal(f.sockets[1].readyState, 1);
 });

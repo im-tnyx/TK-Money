@@ -1,4 +1,4 @@
-import { MAX_BODY, REPO_ID, nextHint, parseHint, readBoundedBody, verifyAdmission, verifyWebhook } from './protocol.mjs';
+import { MAX_BODY, REPO_ID, nextHint, parseHint, readBoundedBody, verifyAdmission, verifyControl, canonicalClaims, verifyWebhook } from './protocol.mjs';
 
 const RECORD = 'admission-v1';
 const reply = status => new Response(null, { status, headers: { 'cache-control': 'no-store' } });
@@ -12,12 +12,19 @@ const socketFor = (ctx, active) => {
   const sockets = openSockets(ctx);
   return active && sockets.length === 1 && generationOf(ctx, sockets[0]) === active.generation ? sockets[0] : null;
 };
-const empty = () => ({ highWater: 0, generation: null, active: null });
+const empty = () => ({ revision: 0, highWater: 0, generation: null, pending: null, active: null });
+const advance = r => {
+  if (r.revision >= Number.MAX_SAFE_INTEGER - 1) throw Error('FENCE_EXHAUSTED');
+  return { ...r, revision: r.revision + 1, pending: null, active: null };
+};
 
 async function readRecord(ctx) {
   const r = await ctx.storage.get(RECORD);
   if (r === undefined) return empty();
-  if (!r || !Number.isSafeInteger(r.highWater) || r.highWater < 0 ||
+  if (!r || !Number.isSafeInteger(r.revision) || r.revision < 0 ||
+      !Number.isSafeInteger(r.highWater) || r.highWater < 0 ||
+      (r.pending !== null && (!r.pending || r.active !== null ||
+        r.pending.generation !== r.generation || r.pending.iat !== r.highWater)) ||
       (r.highWater > 0 && typeof r.generation !== 'string') ||
       (r.active !== null && (!r.active || r.active.generation !== r.generation ||
         r.active.iat !== r.highWater || !Array.isArray(r.active.seen)))) throw Error('INVALID_RECORD');
@@ -26,7 +33,7 @@ async function readRecord(ctx) {
 const write = (ctx, r) => ctx.storage.put(RECORD, r);
 async function revoke(ctx, r) {
   // Retain the monotonic admission high-water even after socket death.
-  try { await write(ctx, { ...r, active: null }); }
+  try { await write(ctx, advance(r)); }
   finally { for (const ws of openSockets(ctx)) close(ws); }
 }
 
@@ -44,6 +51,7 @@ export function route(request) {
   if (u.search || u.hash) return null;
   if (u.pathname === '/webhook' && request.method === 'POST') return 'webhook';
   if (u.pathname === '/connect' && request.method === 'GET') return 'connect';
+  if (u.pathname === '/control' && request.method === 'POST') return 'control';
   return null;
 }
 
@@ -53,12 +61,62 @@ export async function entryFetch(request, env) {
   catch { return reply(503); }
 }
 
+function receipt(ctx, r, now) {
+  return Response.json({
+    revision: r.revision, highWater: r.highWater, generation: r.generation,
+    state: r.pending ? (r.pending.exp > now ? 'reserved' : 'expired') :
+      r.active ? (socketFor(ctx, r.active) ? 'active' : 'orphaned') : 'idle',
+  }, { headers: { 'cache-control': 'no-store' } });
+}
+
+async function controlFetch(ctx, env, request, now) {
+  // No control body, browser origin, URL credential or admission-token reuse.
+  if (request.body !== null || request.headers.has('origin') ||
+      request.headers.has('upgrade')) return reply(403);
+  const c = await verifyControl(request.headers.get('authorization'), env.ADMISSION_PUBLIC_KEY, now());
+  if (!c) return reply(403);
+  return serialized(ctx, async () => {
+    const r = await readRecord(ctx);
+    if (c.exp <= now()) return reply(403);
+    if (c.operation === 'inspect') return receipt(ctx, r, now());
+    // A delayed reservation or Stop cannot apply after another revision.
+    if (c.revision !== r.revision) return reply(409);
+    if (c.operation === 'reserve') {
+      const a = c.admission;
+      if (a.exp <= now() || a.iat <= r.highWater || a.generation === r.generation ||
+          r.pending || r.active || openSockets(ctx).length) return reply(409);
+      const reserved = { ...advance(r), highWater: a.iat, generation: a.generation, pending: a };
+      await write(ctx, reserved);
+      await ctx.storage.sync();
+      return receipt(ctx, reserved, now());
+    }
+    // Advance even when idle, to fence delayed pre-Stop reservations.
+    const stopped = advance(r);
+    const sockets = openSockets(ctx);
+    const ws = socketFor(ctx, r.active);
+    await write(ctx, stopped);
+    await ctx.storage.sync();
+    try {
+      if (ws) ws.send(JSON.stringify({ v: 1, kind: 'revoke',
+        generation: r.generation, pr: r.active.pr, reason: 'stop' }));
+    } finally {
+      let failed = false;
+      for (const socket of sockets) {
+        try { socket.close(1008, 'session ended'); } catch { failed = true; }
+      }
+      if (failed) throw Error('STOP_CLOSE_FAILED');
+    }
+    return receipt(ctx, stopped, now());
+  });
+}
+
 // Transport is explicit: the DO supplies its registered sockets, their
 // generation lookup and an upgrade adapter. No implicit hibernation fallback.
 export async function relayFetch(ctx, env, request, { now = Date.now, makeUpgrade } = {}) {
   if (!enabled(env)) return reply(404);
   if (typeof makeUpgrade !== 'function' || typeof ctx.socketGeneration !== 'function') return reply(503);
   const kind = route(request);
+  if (kind === 'control') return controlFetch(ctx, env, request, now);
   if (kind === 'connect') {
     if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket' ||
         request.headers.has('origin')) return reply(403);
@@ -66,15 +124,19 @@ export async function relayFetch(ctx, env, request, { now = Date.now, makeUpgrad
     if (!c) return reply(403);
     return serialized(ctx, async () => {
       const r = await readRecord(ctx);
-      // Recheck expiry after crypto and admission lock. No replacement or
-      // reconnection while a generation is attached, even with a new ticket.
-      if (c.exp <= now() || c.iat <= r.highWater || c.generation === r.generation ||
+      // A valid signature is necessary, never sufficient: consume the exact
+      // durable pending reservation. No legacy or unreserved admission.
+      if (c.exp <= now() || !r.pending || r.active ||
+          JSON.stringify(canonicalClaims(c)) !== JSON.stringify(r.pending) ||
+          c.iat !== r.highWater || c.generation !== r.generation ||
           openSockets(ctx).length !== 0) return reply(409);
       const active = { generation: c.generation, iat: c.iat, pr: c.pr,
         branch: c.branch, seen: [c.head] };
-      await write(ctx, { highWater: c.iat, generation: c.generation, active });
+      const admitted = { ...r, pending: null, active };
+      await write(ctx, admitted);
+      await ctx.storage.sync();
       try { return makeUpgrade(ctx, c.generation); }
-      catch { await revoke(ctx, { highWater: c.iat, generation: c.generation, active }); return reply(503); }
+      catch { await revoke(ctx, admitted); return reply(503); }
     });
   }
   if (kind !== 'webhook') return reply(404);
@@ -92,6 +154,14 @@ export async function relayFetch(ctx, env, request, { now = Date.now, makeUpgrad
   if (!hint) return reply(204);
   return serialized(ctx, async () => {
     const r = await readRecord(ctx);
+    // Signed closure also invalidates an unconsumed reservation. Drop
+    // synchronize hints while pending; receiver reconciles once on activation.
+    if (r.pending && hint.kind === 'closed' && hint.pr === r.pending.pr &&
+        hint.at >= Math.floor(r.pending.iat / 1000) * 1000) {
+      await write(ctx, advance(r));
+      await ctx.storage.sync();
+      return reply(204);
+    }
     const ws = socketFor(ctx, r.active);
     if (!ws) {
       // No socket, no queued event, no admission, no attempted reconnect.
@@ -104,7 +174,7 @@ export async function relayFetch(ctx, env, request, { now = Date.now, makeUpgrad
       // Terminal state is committed before sending the last hint. Failure or
       // peer disconnect still leaves the generation revoked at the relay.
       try {
-        await write(ctx, { ...r, active: null });
+        await write(ctx, advance(r));
         // A put() may finish while SQLite writes remain buffered. Flush the
         // terminal state before the outgoing message/close sequence.
         await ctx.storage.sync();
@@ -133,7 +203,7 @@ export async function socketEnded(ctx, ws) {
     const r = await readRecord(ctx);
     // A late close/error from an old socket must not revoke a newer session.
     if (r.active && (generationOf(ctx, ws) === r.generation || !socketFor(ctx, r.active))) {
-      await write(ctx, { ...r, active: null });
+      await write(ctx, advance(r));
     }
     close(ws);
     return reply(204);
