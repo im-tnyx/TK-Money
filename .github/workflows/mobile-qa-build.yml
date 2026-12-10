@@ -1,6 +1,6 @@
 name: Tanik Mobile QA Build
 
-# QA2c: isolated ARM64 debug APK compilation. Artifact upload is a later slice.
+# QA3a: isolated ARM64 APK and final static verification; no upload yet.
 on:
   workflow_dispatch:
     inputs:
@@ -81,7 +81,7 @@ jobs:
         run: node scripts/native/select-mobile-qa-source.mjs
 
   prepare:
-    name: Build isolated ARM64 Android QA APK (no upload yet)
+    name: Build and verify isolated ARM64 Android QA APK (no upload yet)
     needs: admit
     runs-on: ubuntu-24.04
     timeout-minutes: 105
@@ -192,3 +192,26 @@ jobs:
             node "$GITHUB_WORKSPACE/scripts/native/compile-mobile-qa-apk.mjs" \
               "$QA_WORKSPACE" "$SOURCE_SHA" "$MANIFEST_DIGEST" "$LOCK_DIGEST" "$RUNNER_TEMP" "$GITHUB_WORKSPACE"
           printf '\nARM64 QA debug APK compiled and basic inspection completed. Artifact upload and device acceptance are not enabled.\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify final APK and write provenance
+        timeout-minutes: 10
+        env:
+          QA_WORKSPACE: ${{ steps.workspace.outputs.workspace }}
+          SOURCE_SHA: ${{ steps.workspace.outputs.head }}
+          MANIFEST_DIGEST: ${{ steps.workspace.outputs.manifest_digest }}
+          LOCK_DIGEST: ${{ steps.workspace.outputs.lock_digest }}
+          ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
+          ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
+          ADMITTED_BASE: ${{ needs.admit.outputs.base }}
+          ADMITTED_PR_NUMBER: ${{ needs.admit.outputs.pr_number }}
+        run: |
+          set -euo pipefail
+          home="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-verify-home.XXXXXXXX")"
+          env -i PATH="$PATH" HOME="$home" TMPDIR="$home" LANG=C.UTF-8 \
+            JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
+            node "$GITHUB_WORKSPACE/scripts/native/verify-mobile-qa-apk.mjs" \
+              "$QA_WORKSPACE" "$RUNNER_TEMP" "$GITHUB_WORKSPACE" "$GITHUB_REPOSITORY" \
+              "$ADMITTED_SOURCE" "$ADMITTED_PLATFORM" "$SOURCE_SHA" "$ADMITTED_BASE" "$GITHUB_SHA" \
+              "$ADMITTED_PR_NUMBER" "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT" \
+              "$MANIFEST_DIGEST" "$LOCK_DIGEST"
+          printf '\nFinal static QA APK verification passed. No artifact upload or physical acceptance.\n' >> "$GITHUB_STEP_SUMMARY"

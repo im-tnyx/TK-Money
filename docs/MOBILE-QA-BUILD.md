@@ -1,6 +1,6 @@
 # Tanik Mobile QA Build
 
-Status: QA2c ARM64 APK compilation candidate; actual manual native build NOT_RUN; no artifact upload yet. This workflow does not yet create an APK. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
+Status: QA3a final APK verification candidate; actual native build/verification NOT_RUN; no artifact upload yet. This workflow does not yet create an APK. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
 
 ## Manual workflow
 
@@ -89,12 +89,20 @@ The helper creates a fresh JKS key with JDK 17 keytool in a private signing dire
 
 Require exactly one APK at android/app/build/outputs/apk/debug/app-debug.apk with matching output-metadata.json, package, label, version, debuggable flag and ARM64 ABI. Verify APK signature using apksigner, exact fresh certificate digest and single signer; test ZIP, reject duplicate/path traversal/signing-key entries and check packaged JS bytes/hash against the prepared development bundle. Recheck source/native input digests. Scratch evidence android/tanik-qa-apk-evidence.json contains public certificate, APK, bundle and source hashes, size, version and ABI, but never signing material. These are basic compilation acceptance checks, not the complete merged-manifest/backup/permissions/ABI and artifact verification contract at QA3a. No APK or evidence is uploaded at QA2c; no download is available. Actual manual run and physical install/launch/recovery remain NOT_RUN. A new certificate cannot update a previous differently signed QA installation; never automatically uninstall or clear data.
 
+## QA3a final APK verification and provenance
+
+A separate credential-free step runs after compilation. It rechecks source/orchestration SHA, manifest/lock digests, preparation/compile evidence, APK size/hash, exact output metadata, QA package/label/version/debug flag, fresh signing certificate and v2/v3 signature. It uses the SDK apksigner, aapt, aapt2, apkanalyzer, zipalign (check-only) and unzip; Python 3 standard-library XML parsing is required on the hosted runner. No selected application modules are loaded by the verifier. See [apkanalyzer](https://developer.android.com/tools/apkanalyzer) and [zipalign](https://developer.android.com/tools/zipalign).
+
+Read the actual compiled manifest and resource table, require QA launcher/scheme, no shared UID, disabled OTA, allowBackup=false, no backup agent or exported provider, distinct QA authorities, exact reviewed permissions and protected exported components. Verify both backup resource references bind to a single default compiled XML with all nine storage domains excluded in legacy, cloud-backup and device-transfer rules. Unreviewed permissions, components, notification version or alternate resources fail closed. The initial permission policy accounts for the SDK debug template's overlay permission, legacy external storage capped at API 32, normal baseline permissions and conditional notification permissions on the inspected Expo Notifications 58.1.11 source. Existing debug-template cleartext setting is recorded, not proof of network isolation. Additional transitive notification/badge permissions or merged components may require an explicit reviewed policy refinement after the first actual build; do not widen the policy blindly. Static checks do not guarantee absence of network traffic, encryption or all OEM backup/transfer behavior.
+
+Verify ZIP integrity and 16 KiB alignment of uncompressed shared-library entries, require ARM64 ELF64 AArch64 headers for all native libraries including React Native and Hermes, reject known sensitive filenames, and verify the exact embedded bundle bytes. This does not prove every ELF segment meets 16 KiB page-size requirements, or constitute a complete secret scan. Record the source, base and trusted orchestration SHA, immutable run identifiers, toolchain baseline, APK/version/ABI/certificate/hash, manifest findings, native library hashes and preparation hashes in android/tanik-qa-verification.json. This is local measured provenance, not signed supply-chain attestation or independent review. It records fullIntegrityAccepted=true only after the static checks and deviceAccepted=false; the earlier compile evidence remains unchanged. No upload in QA3a; QA3b must independently verify this report and stage only the allowed files. Actual native build and verifier execution remain NOT_RUN until authorized workflow delivery.
+
 ## Verification
 
 The focused source-admission tests are in [tests/preview/mobile-qa-source.test.mjs](../tests/preview/mobile-qa-source.test.mjs), included by the existing preview test glob without changing existing CI. Run:
 
 ```bash
-node --test tests/preview/mobile-qa-source.test.mjs tests/preview/mobile-qa-workspace.test.mjs tests/preview/mobile-qa-identity.test.mjs tests/preview/mobile-qa-native.test.mjs tests/preview/mobile-qa-apk.test.mjs
+node --test tests/preview/mobile-qa-source.test.mjs tests/preview/mobile-qa-workspace.test.mjs tests/preview/mobile-qa-identity.test.mjs tests/preview/mobile-qa-native.test.mjs tests/preview/mobile-qa-apk.test.mjs tests/preview/mobile-qa-verification.test.mjs
 ```
 
 The protected-workflow integrity check will intentionally report failure when this new workflow is in a PR. Follow the existing [attribution guard policy](commit-attribution-guard.md); no bypass is performed here. Independent exact-head review, owner authorization, and the existing policy must precede delivery. No workflow dispatch or device acceptance is implied by this candidate.
