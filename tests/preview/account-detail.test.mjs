@@ -54,7 +54,7 @@ test('detail renders one non-sticky monthly summary card with account balance an
   assert.match(detail, /summaryRow: \{ flexDirection: 'row'/);
   assert.match(detail, /lastColumn: \{ borderLeftWidth: StyleSheet.hairlineWidth \}/);
   assert.match(detail, /summaryColumn: \{ flex: 1, minWidth: 0,/);
-  assert.match(detail, /balanceCard: \{ paddingHorizontal: transactionHistoryTokens.accountCard.horizontalPadding, paddingVertical: spacing.md, gap: spacing.lg \}/);
+  assert.match(detail, /balanceCard: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.lg \}/);
   assert.match(scaffold, /paddingHorizontal: props.fullWidthContent \? 0 : layout.screenHorizontalPadding/);
   assert.match(scaffold, /const DetailScrollView = detailSticky \? Animated.ScrollView : ScrollView;/);
   assert.match(scaffold, /topBar: \{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 \}/);

@@ -14,6 +14,7 @@ test('tight payment disclosure retains pinned glyph scale and removes only horiz
   for (const [name, xMin, xMax] of glyphs) {
     const { canvasWidth, viewBox } = resolveDisclosureOpticalGeometry(name, size);
     const [x, y, w, h] = viewBox.split(' ').map(Number);
+    assert.ok(x !== undefined && y !== undefined && w !== undefined && h !== undefined);
     assert.equal(x, xMin);
     assert.equal(y, -960);
     assert.equal(w, xMax - xMin);

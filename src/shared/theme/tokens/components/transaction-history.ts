@@ -1,10 +1,10 @@
 import { size } from '../primitive/values';
-import { layout, radius, spacing } from '../foundation/geometry';
+import { layout, radius } from '../foundation/geometry';
 
 /** Dense history layout; leave the existing settings row densities unchanged. */
 export const transactionHistoryTokens = {
   summary: { minHeight: size.dp48, paddingVertical: size.dp6, labelGap: size.dp2 },
-  accountCard: { horizontalPadding: spacing.md, columnGap: size.dp4, trackHeight: size.dp6, reminderMinHeight: size.dp46 },
+  accountCard: { columnGap: size.dp4, trackHeight: size.dp6, reminderMinHeight: size.dp46 },
   header: {
     minHeight: size.dp40,
     paddingVertical: size.dp6,

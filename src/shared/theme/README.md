@@ -49,7 +49,7 @@ All four primary tab routes use ScreenScaffold; navigator headers stay disabled,
 
 ## Horizontal layout contract
 
-Owner-approved Account Detail summary-card exception: its contents use 12dp symmetric horizontal padding (`transactionHistoryTokens.accountCard.horizontalPadding`), while standard cards and daily transaction rows retain 16dp. The four summary columns share flexible widths and the Balance divider retains its hairline without extra one-sided column padding. The Bank detail disclosure and Link button share the same 12dp card inset; touch targets and button appearance remain unchanged.
+Account Detail summary and daily transaction cards use the same shared `layout.cardHorizontalPadding` (16dp) on both sides, with no summary-card exception. The four summary columns share flexible widths and the Balance divider retains its hairline without extra one-sided column padding. The Bank detail disclosure's visible left edge and Link button's right edge use the same shared card gutter as daily history; touch targets and button appearance remain unchanged.
 
 [`tokens.ts`](tokens.ts) exports the shared `layout` roles from `tokens/foundation/geometry.ts`, all backed by `spacing.lg` and `size.dp16`:
 
