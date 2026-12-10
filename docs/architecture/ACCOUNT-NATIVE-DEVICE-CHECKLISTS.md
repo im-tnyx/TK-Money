@@ -34,6 +34,10 @@ Exact universal source `81872aa17fb614dbe3a40c6805a014501afa411b`, [build 486152
 
 Owner confirms the newly installed universal diagnostic shows source prefix `81872aa`, `Account safety: pass`, fresh-process `No diagnostic run.`, then `Account restart: pass`. Both reported fixture results PASS. Associated [universal build](https://github.com/im-tnyx/TK-Money/actions/runs/48615252064); physical model/OS/API, runtime ABI, independent local checksum, full source SHA, exact UTC time and captures pending; no independent physical PID observation. Do not rerun the fresh fixture or reset either sandbox. This is distinct from the retained V3/V10 cases below and from a mid-transaction interruption test. [Detailed receipt](../../.ai/tasks/2026-12-10-account-diagnostic-dual-abi.md#c8d3b-physical-android-owner-checkpoint-2026-12-11-ist).
 
+## Disposable pre-commit interruption emulator checkpoint (2026-12-11 IST)
+
+Exact source `2e78a3b6b6f50d1455453c128654658d69264788`, [universal build](https://github.com/im-tnyx/TK-Money/actions/runs/48627454192). Codex APK-only Pixel_10 Android 17/API 37 x86_64 report and screenshots/XML/termination record/redacted logs reviewed; APK checksum matched hosted value. Ready/uncommitted displayed, eight buttons and confirmation switch disabled. External force-stop removed PID 22982 (operator record), new PID 25329 and fresh UI, aggregate recovery PASS. Native x86_64 library loader ok in both. Exact source checks baseline balance/schema/receipt/marker/integrity and closure; per-field independent DB observation not supplied. Physical same-binary pre-commit interruption, post-commit, actual native close/response faults and iPhone remain pending. No retained product-file test implied; no fresh rerun. [Full evidence](../../.ai/tasks/2026-12-11-account-native-process-interruption.md#c8d3c-hosted-build-and-emulator-checkpoint-2026-12-11-ist).
+
 ## Android physical checklist
 
 - Exact served SHA: **PENDING**
