@@ -75,7 +75,7 @@ test('keyboard-aware sheet owns docked underlay and a non-scrolling footer withi
   assert.match(shell, /paddingBottom: footer \|\| keyboardOpen \? 0/);
   assert.match(keyboard, /keyboardWillChangeFrame/);
   assert.match(keyboard, /subscription\.remove\(\)/);
-  assert.match(account, /footer=\{loanReview \? <LoanConfirmationFooter \{\.\.\.loanReview\} \/> : modeEditor \? <BankModeFooter canApply=\{modeEditor.canApply\} onApply=\{modeEditor.onApply\} \/>/);
+  assert.match(account, /footer=\{loanReview \? <LoanConfirmationFooter \{\.\.\.loanReview\} \/> : investmentReview \? <InvestmentConfirmationFooter \{\.\.\.investmentReview\} \/> : modeEditor \? <BankModeFooter canApply=\{modeEditor.canApply\} onApply=\{modeEditor.onApply\} \/>/);
   assert.match(custom, /footer=\{sheet && <Button label=/);
 });
 
@@ -126,7 +126,7 @@ test('keyboard-aware sheets use animated residual overlap on Android and preserv
   assert.doesNotMatch(shell, /<KeyboardAvoidingView[^>]*behavior=\{Platform/);
   assert.doesNotMatch(shell, /paddingBottom: keyboardOverlap|marginBottom: keyboardOverlap|translateY: -keyboardOverlap/);
   assert.match(account, /onDismiss=\{onDismissSheet\} onPressDismiss=\{onPressDismissSheet\} reduceMotion=\{reduceMotion\} keyboardAvoiding/);
-  assert.match(account, /footer=\{loanReview \? <LoanConfirmationFooter \{\.\.\.loanReview\} \/> : modeEditor \? <BankModeFooter canApply=\{modeEditor.canApply\} onApply=\{modeEditor.onApply\} \/>/);
+  assert.match(account, /footer=\{loanReview \? <LoanConfirmationFooter \{\.\.\.loanReview\} \/> : investmentReview \? <InvestmentConfirmationFooter \{\.\.\.investmentReview\} \/> : modeEditor \? <BankModeFooter canApply=\{modeEditor.canApply\} onApply=\{modeEditor.onApply\} \/>/);
   assert.match(payment, /<InputField accessibilityLabel="Payment Mode Name"/);
   assert.match(custom, /keyboardAvoiding headerGap="compact"/);
   assert.match(custom, /footer=\{sheet && <Button label=/);
