@@ -18,7 +18,8 @@ import { createSharedAccountJournal, createSharedV4AccountJournal, createSharedV
 import { createBankLifecycleJournal } from '../../src/data/accounts/bank-lifecycle-journal';
 import { createIsolatedSharedV6AccountOwner, createIsolatedSharedV7AccountOwner, createIsolatedSharedV8AccountOwner,
   createIsolatedSharedV9AccountOwner, createIsolatedSharedV10AccountOwner } from '../../src/data/accounts/shared-v6-account-journal';
-import { createIsolatedAccountUpgradeOrchestrator, createIsolatedV10AccountComposition } from '../../src/platform/accounts/isolated-account-upgrade-orchestrator';
+import { getIntegratedAccountStatus, dispatchIntegratedAccountAction, canRecoverAccount, type IntegratedAccountAction } from '../../src/features/accounts/account-recovery-presentation';
+import { createIsolatedAccountUpgradeOrchestrator, createIsolatedV10AccountComposition, type IntegratedV10Snapshot } from '../../src/platform/accounts/isolated-account-upgrade-orchestrator';
 import type { SharedV10CreateCommand, CreateJournalState, CreateStageResult } from '../../src/features/accounts/application/shared-v6-account-repository';
 import type { BankLifecycleJournal } from '../../src/features/accounts/application/bank-lifecycle-journal';
 import type { CashCreateCommand } from '../../src/domain/accounts/cash/create-command';
@@ -737,4 +738,155 @@ test('C8c1 terminal close failure retires public V10 runtime and keeps the capab
   assert.equal(await createIsolatedV10AccountComposition(open).initialize(), false);
   assert.equal(await createIsolatedAccountUpgradeOrchestrator(open).initialize(), false);
   assert.equal(stats.opens, opens);
+}));
+
+// C8c2 presentation and dispatch exercise the actual exclusive owner, not
+// fabricated new commands. All amounts and dates are retained synthetic facts.
+const recoveryDescriptions = [
+  [2, 'Cash: cash | INR 100.00 | 2026-12-09'],
+  [3, 'Cash: cash | INR 100.00 | 2026-12-09'],
+  [6, 'Credit Card: legacy | INR 25.67 confirmed outstanding debt | 2026-12-09'],
+  [7, 'Credit Card: card | INR 7500.00 confirmed outstanding debt | 2026-12-09'],
+  [8, 'Wallet: wallet | INR 25.67 recorded opening balance | 2026-12-09'],
+  [9, 'Loan: loan | INR 49269.99 recorded outstanding principal | 2026-12-09'],
+  [10, 'Investment: investment | INR 100000.25 recorded position | 2026-12-09'],
+] as const;
+for (const [version, description] of recoveryDescriptions) {
+  for (const phase of ['prepared', 'committed'] as const) {
+    test('U02 V' + version + ' ' + phase + ' group-aware recovery preserves exact terms and phase actions', async () => fixture(async (path, open, stats) => {
+      await prepare(open, version, phase);
+      const root = createIsolatedV10AccountComposition(open);
+      let feedback = 0, focused = true;
+      const tap = () => { feedback++; };
+      const dispatch = (action: IntegratedAccountAction, shown = root.getSnapshot()) =>
+        dispatchIntegratedAccountAction(root, shown, action, () => focused, tap);
+      assert.equal(getIntegratedAccountStatus(root.getSnapshot()).rootAction?.action, 'initialize');
+      const init = dispatch('initialize'); assert.ok(init); assert.equal(await init, true);
+      try {
+        const original = root.getSnapshot(), view = getIntegratedAccountStatus(original), pending = view.recovery; assert.ok(pending);
+        assert.equal(view.entryAllowed, false); assert.equal(view.rootAction, null);
+        assert.equal(pending.status, phase); assert.equal(pending.blocked, false);
+        assert.ok(pending.message.includes(description), pending.message);
+        assert.equal(pending.message.includes('create:'), false);
+        assert.equal(pending.message.includes('opening:'), false);
+        assert.equal(canRecoverAccount(pending, 'resume'), phase === 'prepared');
+        assert.equal(canRecoverAccount(pending, 'cancel'), phase === 'prepared');
+        assert.equal(canRecoverAccount(pending, 'acknowledge'), phase === 'committed');
+        assert.equal(dispatch('continue-upgrade'), null);
+        assert.equal(dispatch(phase === 'prepared' ? 'acknowledge' : 'cancel'), null);
+        focused = false; assert.equal(dispatch('inspect'), null); focused = true;
+        assert.equal(feedback, 1);
+        const inspection = dispatch('inspect', original); assert.ok(inspection);
+        assert.equal(dispatch('inspect', original), null); assert.equal(await inspection, true);
+        assert.equal(dispatch('resume', original), null); assert.equal(feedback, 2);
+        if (phase === 'prepared') {
+          const resume = dispatch('resume'); assert.ok(resume); assert.equal(await resume, true);
+          const committed = getIntegratedAccountStatus(root.getSnapshot()).recovery; assert.ok(committed);
+          assert.equal(committed.status, 'committed'); assert.ok(committed.message.includes(description));
+        }
+        const ack = dispatch('acknowledge'); assert.ok(ack); assert.equal(await ack, true);
+        if (version !== 10) {
+          const continuation = getIntegratedAccountStatus(root.getSnapshot());
+          assert.equal(continuation.rootAction?.action, 'continue-upgrade');
+          assert.equal(continuation.entryAllowed, false); assert.equal(physical(path).version, version);
+          const advance = dispatch('continue-upgrade'); assert.ok(advance); assert.equal(await advance, true);
+        }
+        assert.equal(getIntegratedAccountStatus(root.getSnapshot()).entryAllowed, true);
+        assert.equal(dispatch('acknowledge'), null); assert.equal(stats.peak, 1);
+      } finally { assert.equal(await root.close(), true); }
+    }));
+  }
+}
+for (const version of [5, 10] as const) {
+  for (const phase of ['prepared', 'committed'] as const) {
+    test('U02 V' + version + ' Bank lifecycle ' + phase + ' dispatches only its verified lane', async () => fixture(async (path, open) => {
+      await prepare(open, version, phase, 'bank-lifecycle');
+      const root = createIsolatedV10AccountComposition(open);
+      assert.equal(await root.initialize(), true);
+      try {
+        const view = root.getSnapshot(), presentation = getIntegratedAccountStatus(view).recovery; assert.ok(presentation);
+        assert.equal(presentation.lane, 'bank'); assert.equal(presentation.status, phase);
+        assert.ok(presentation.message.includes('Rename Bank to "Renamed"'));
+        let taps = 0;
+        const dispatch = (action: IntegratedAccountAction) =>
+          dispatchIntegratedAccountAction(root, root.getSnapshot(), action, () => true, () => { taps++; });
+        if (phase === 'prepared') {
+          assert.equal(dispatch('acknowledge'), null);
+          assert.equal(await dispatch('resume'), true);
+        }
+        assert.equal(await dispatch('acknowledge'), true);
+        assert.equal(taps, phase === 'prepared' ? 2 : 1);
+        if (version === 5) {
+          assert.equal(physical(path).version, 5);
+          assert.equal(getIntegratedAccountStatus(root.getSnapshot()).rootAction?.action, 'continue-upgrade');
+          assert.equal(await dispatch('continue-upgrade'), true);
+        }
+        assert.equal(integrated(root).value.rows?.find(row => row.account.id === 'bank')?.account.name, 'Renamed');
+      } finally { assert.equal(await root.close(), true); }
+    }));
+  }
+}
+test('U02 signed Bank opening and zero Investment preserve exact retained semantics and cancel is not a Save', async () => fixture(async (path, open) => {
+  const migration = createGuardedInvestmentFixtureDatabase(open);
+  try { await migration.initialize(); } finally { await migration.close(); }
+  const journal = createIsolatedSharedV10AccountOwner(open);
+  await journal.initialize(); await seed(journal, bank(), 'prepared'); await journal.close();
+  const root = createIsolatedV10AccountComposition(open);
+  assert.equal(await root.initialize(), true);
+  const bankView = getIntegratedAccountStatus(root.getSnapshot()).recovery; assert.ok(bankView);
+  assert.ok(bankView.message.includes('Bank: bank | INR -12.34 | 2026-12-09'));
+  assert.equal(await dispatchIntegratedAccountAction(root, root.getSnapshot(), 'cancel', () => true, () => {}), true);
+  assert.deepEqual(integrated(root).value.rows, []); assert.equal(await root.close(), true);
+  await journal.initialize(); await seed(journal, investment('zero', 'INR', true), 'prepared'); await journal.close();
+  const next = createIsolatedV10AccountComposition(open);
+  assert.equal(await next.initialize(), true);
+  const zero = getIntegratedAccountStatus(next.getSnapshot()).recovery; assert.ok(zero);
+  assert.ok(zero.message.includes('INR 0.00 recorded position'));
+  assert.ok(zero.message.includes('Tenure: Not entered'));
+  assert.equal(await dispatchIntegratedAccountAction(next, next.getSnapshot(), 'cancel', () => true, () => {}), true);
+  assert.deepEqual(integrated(next).value.rows, []); assert.equal(await next.close(), true);
+  const after = physical(path);
+  assert.deepEqual(after.records.accounts, []);
+  assert.deepEqual(after.records.ledger_events, []);
+  assert.deepEqual(after.records.account_create_operations, []);
+}));
+test('U02 status projection blocks intermediate, terminal, stale, conflicting and editor-owned views', async () => fixture(async (path, open) => {
+  const root = createIsolatedV10AccountComposition(open);
+  const actions = ['initialize','continue-upgrade','inspect-storage','inspect','resume','cancel','acknowledge'] as const;
+  const unavailable: IntegratedV10Snapshot[] = [
+    { status: 'probing', version: null }, { status: 'validating', version: 3 },
+    { status: 'migrating', version: 3, target: 4 }, { status: 'blocked', version: 3 },
+    { status: 'terminal', version: 10 }, { status: 'closed', version: null },
+    { status: 'ready', version: 10, rows: [] },
+  ];
+  for (const view of unavailable) {
+    const presentation = getIntegratedAccountStatus(view);
+    assert.equal(presentation.entryAllowed, false); assert.equal(presentation.rootAction, null);
+    for (const action of actions) assert.equal(dispatchIntegratedAccountAction(root, view, action, () => true, () => { throw Error('Stale'); }), null);
+  }
+  assert.equal(await root.initialize(), true);
+  const { runtime, value } = integrated(root);
+  type View = typeof value;
+  function synthetic(patch: Partial<View>, stale = false): IntegratedV10Snapshot {
+    const next: View = Object.freeze({ ...value, ...patch });
+    return { status: 'runtime', version: 10, value: next, runtime: { ...runtime, getSnapshot: () => stale ? value : next } };
+  }
+  const unknown = getIntegratedAccountStatus(synthetic({ status: 'recovering', recovery: { status: 'unknown' } })).recovery; assert.ok(unknown);
+  assert.equal(canRecoverAccount(unknown, 'inspect'), true);
+  for (const action of ['resume','cancel','acknowledge'] as const) assert.equal(canRecoverAccount(unknown, action), false);
+  const conflict = getIntegratedAccountStatus(synthetic({ status: 'recovering', recovery: { status: 'unknown' }, bankRecovery: { status: 'unknown' } })).recovery;
+  assert.equal(conflict?.lane, 'conflict'); assert.ok(conflict?.blocked);
+  const editor = { id: 1, attached: true, status: 'recovery-required' as const };
+  for (const patch of [{ busy: true }, { editor }]) {
+    const blocked = getIntegratedAccountStatus(synthetic({ status: 'recovering', recovery: { status: 'unknown' }, ...patch })).recovery;
+    assert.ok(blocked?.blocked);
+  }
+  const badLoan = loan();
+  const invalid = getIntegratedAccountStatus(synthetic({ status: 'recovering',
+    recovery: { status: 'prepared', command: { ...badLoan, confirmation: { ...badLoan.confirmation, confirmationKey: 'invalid' } } } }));
+  assert.equal(invalid.recovery?.lane, 'conflict'); assert.ok(invalid.recovery?.blocked);
+  assert.equal(getIntegratedAccountStatus(synthetic({ busy: true })).entryAllowed, false);
+  assert.equal(getIntegratedAccountStatus(synthetic({ busy: true }, true)).entryAllowed, false);
+  assert.equal(getIntegratedAccountStatus(root.getSnapshot()).entryAllowed, true);
+  assert.equal(await root.close(), true);
 }));
