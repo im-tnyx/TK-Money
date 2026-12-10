@@ -335,3 +335,7 @@ Validation: 11 focused in-memory checks PASS, including 8 updated preview regex 
 ## Loan Detail compact UI follow-up (2026-12-10 IST)
 
 Owner approved the compact Loan presentation and single-open expandable details sheet. Implementation tracked in [Loan domain task](2026-12-09-loan-domain.md#compact-loan-detail-and-expandable-schedule-2026-12-10-ist), same PR #31 baseline `4fdfac6b699d093b56afdeb4a593fa42dd21b4f4`. Keep verified Loan opening/statement contract, preserve all other account layouts, replace only Loan daily history presentation with collapsed posted list and separate read-only EMI schedule. Baseline CI PASS, 12 focused candidate checks and 24 source assertions PASS. Fresh locked CI/device acceptance pending; Project #3 PENDING_SYNC, canonical Issue #9, unchanged C8d prerequisites. No activation or merge.
+
+## Loan monthly card follow-up (2026-12-10 IST)
+
+Owner accepted combined monthly EMI/recorded entries Cards. See [Loan task](2026-12-09-loan-domain.md#loan-monthly-emi-and-recorded-movement-cards-2026-12-10-ist). Exact baseline `fbca5cbd539b0e945e4470f9943480a8b6946037`: TypeScript failed for two unsupported calendar weight calls; fix both while replacing Loan-only list composition. 15 focused checks PASS including 10 source assertions and pure grouping execution with annotations removed. No actual payment/fee posting or inferred paid totals. Latest CI and device checks pending; Project #3 PENDING_SYNC, Issue #9 open, C8d prerequisites unchanged.

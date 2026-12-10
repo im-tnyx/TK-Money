@@ -10,11 +10,11 @@ import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { MaterialTabIcon } from '../../shared/ui/material-tab-icon';
 import { SelectionRow } from '../../shared/ui/selection-row';
 import type { AccountDetailModel, LoanDetailModel } from './account-detail-model';
+import { buildLoanMonthlyCards, previewLoanMonthlyCards, type LoanMonthCard, type LoanMonthMovement } from './loan-monthly-presentation';
 
 type DetailGroup = 'information' | 'statement' | 'charges';
 type ScheduleItem = LoanDetailModel['schedule'][number];
-const schedulePageSize = 24;
-const schedulePreviewCount = 3;
+const monthPageSize = 12;
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
   const { colors, fontStyle, financialFontStyle } = useAppTheme();
@@ -62,16 +62,51 @@ function DetailAccordion({ label, subtitle, expanded, onPress, children }: {
 
 function ScheduleRow({ item, total, separator = false }: { item: ScheduleItem; total: string; separator?: boolean }) {
   const { colors, fontStyle, financialFontStyle } = useAppTheme();
-  return <SelectionRow label={item.monthLabel} subtitle={'EMI ' + item.installment + ' of ' + total +
+  return <SelectionRow label="EMI" subtitle={'EMI ' + item.installment + ' of ' + total +
       (item.throughConfirmation ? ' · Through confirmation' : ' · Scheduled')}
     density="history" separator={separator} showChevron={false}
     leading={<View accessible={false} style={[styles.leading, { backgroundColor: colors.surfaceBorder }]}>
-      <MaterialSymbol name="calendar_month" weight={300} size={transactionHistoryTokens.leading.iconSize} color={colors.textSecondary} />
+      <MaterialSymbol name="calendar_month" weight={200} size={transactionHistoryTokens.leading.iconSize} color={colors.textSecondary} />
     </View>}
     trailing={<View style={styles.trailing}>
       <Text style={[typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }, styles.right]}>{item.payment}</Text>
       <Text style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }, styles.right]}>{item.date}</Text>
     </View>} />;
+}
+
+function PostedRow({ row, separator }: { row: LoanMonthMovement; separator: boolean }) {
+  const { colors, fontStyle, financialFontStyle } = useAppTheme();
+  return <SelectionRow label={row.label} subtitle={row.subtitle + ' · ' + row.date} density="history" showChevron={false} separator={separator}
+    leading={<View accessible={false} style={[styles.leading, { backgroundColor: colors.surfaceBorder }]}>
+      <MaterialTabIcon name="more_horiz" weight={300} size={transactionHistoryTokens.leading.iconSize} color={colors.textSecondary} />
+    </View>}
+    trailing={<View style={styles.trailing}>
+      <Text style={[typographyTokens.financialAmount, financialFontStyle('600'), styles.right,
+        { color: row.direction === 'withdraw' ? colors.destructive : colors.transactionDeposit }]}>{row.amount}</Text>
+      <Text accessibilityLabel={'Recorded time: ' + row.time} style={[typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }, styles.right]}>{row.time}</Text>
+    </View>} />;
+}
+
+function MonthlyCard({ month, total }: { month: LoanMonthCard; total: string }) {
+  const { colors, fontStyle, financialFontStyle } = useAppTheme();
+  const scheduled = month.scheduled.length === 1 ? month.scheduled[0] : undefined;
+  const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
+  return <Card border="outline">
+    <View style={[styles.row, styles.monthHeader]}>
+      <View style={styles.label}>
+        <Text accessibilityRole="header" style={[typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }]}>{month.label}</Text>
+        <Text style={caption}>{scheduled ? 'EMI ' + scheduled.installment + ' of ' + total : 'Recorded movements'}</Text>
+      </View>
+      {scheduled && <View style={styles.trailing}>
+        <Text style={[typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }, styles.right]}>{scheduled.payment}</Text>
+        <Text style={[caption, styles.right]}>{scheduled.throughConfirmation ? 'At confirmation' : 'Scheduled EMI'}</Text>
+      </View>}
+    </View>
+    <Rule />
+    {month.scheduled.map((item, index) => <ScheduleRow key={'schedule-' + item.installment} item={item} total={total} separator={index > 0} />)}
+    {month.posted.map((row, index) => <PostedRow key={'posted-' + row.id} row={row} separator={month.scheduled.length > 0 || index > 0} />)}
+    <View accessible={false} pointerEvents="none" style={styles.monthBottomSpace} />
+  </Card>;
 }
 
 /** Read-only opening snapshot and calculated schedule. Local state controls presentation only. */
@@ -81,14 +116,15 @@ export function LoanDetailSection({ model, reduceMotion, message, notice, onRetr
   const { colors, fontStyle, financialFontStyle } = useAppTheme();
   const [sheet, setSheet] = useState<'details' | 'schedule' | null>(null);
   const [expanded, setExpanded] = useState<DetailGroup | null>(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [page, setPage] = useState(0);
   const loan = model.loan;
   const heading = [typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
-  const pageCount = Math.max(1, Math.ceil((loan?.schedule.length ?? 0) / schedulePageSize));
+  const months = buildLoanMonthlyCards(loan?.schedule ?? [], model.days);
+  const preview = previewLoanMonthlyCards(months);
+  const pageCount = Math.max(1, Math.ceil(months.length / monthPageSize));
   const currentPage = Math.min(page, pageCount - 1);
-  const preview = loan?.schedule.filter(item => !item.throughConfirmation).slice(0, schedulePreviewCount) ?? [];
+  const total = loan?.totalInstallments ?? '';
   const animate = () => { if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); };
   const toggle = (group: DetailGroup) => { animate(); setExpanded(current => current === group ? null : group); };
   const open = (kind: 'details' | 'schedule') => { setExpanded(null); setPage(0); setSheet(kind); };
@@ -118,7 +154,7 @@ export function LoanDetailSection({ model, reduceMotion, message, notice, onRetr
           </View>
           <Rule />
           <View style={styles.row}>
-            <MaterialSymbol name="calendar_month" weight={300} size={accountFormTokens.leading.iconSize} color={colors.textSecondary} />
+            <MaterialSymbol name="calendar_month" weight={200} size={accountFormTokens.leading.iconSize} color={colors.textSecondary} />
             <View style={styles.label}>
               <Text style={caption}>Next Scheduled EMI at Confirmation</Text>
               <Text style={heading}>{loan.nextScheduled?.date ?? 'None'}</Text>
@@ -129,18 +165,24 @@ export function LoanDetailSection({ model, reduceMotion, message, notice, onRetr
         <SelectionRow label="Loan Details" density="history" separator onPress={() => open('details')} />
       </Card>
       <Text style={caption}>Confirmed through {loan.confirmedAsOf}. Schedule assumes installments through that date were paid as agreed; it is not payment history or a lender payoff quote.</Text>
-      <View style={styles.row}>
-        <Text accessibilityRole="header" style={[heading, styles.label]}>EMI Schedule</Text>
-        <Button label="View All" size="xs" variant="ghost" onPress={() => open('schedule')} />
+
+    </> : <Card border="outline">
+      <View style={styles.summaryContent}><Text style={heading}>Loan details unavailable</Text>
+        <Text style={caption}>Verified loan terms and confirmation are required to show the principal and EMI schedule.</Text>
       </View>
-      <Card border="outline">
-        {preview.length ? preview.map((item, index) => <ScheduleRow key={item.installment} item={item} total={loan.totalInstallments} separator={index > 0} />)
-          : <View style={styles.accordionBody}><Text style={caption}>No remaining scheduled installments at confirmation.</Text></View>}
-      </Card>
+    </Card>}
+    <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
+    {notice && <Text accessibilityLiveRegion="polite" style={caption}>{notice}</Text>}
+    <View style={styles.row}>
+      <Text accessibilityRole="header" style={[heading, styles.label]}>EMI &amp; Transactions</Text>
+      <Button label="View All" size="xs" variant="ghost" disabled={!months.length} onPress={() => open('schedule')} />
+    </View>
+    {preview.length ? preview.map(month => <MonthlyCard key={month.month} month={month} total={total} />)
+      : <Card border="outline"><View style={styles.accordionBody}><Text style={caption}>No remaining scheduled installments or recorded movements to preview.</Text></View></Card>}
       <BottomSheet visible={sheet !== null} contentMounted={sheet !== null}
-        title={sheet === 'schedule' ? 'EMI Schedule' : 'Loan Details'} backdropLabel="Close loan details"
+        title={sheet === 'schedule' ? 'EMI & Transactions' : 'Loan Details'} backdropLabel="Close loan details"
         dismissAccessibilityLabel="Close" onDismiss={close} reduceMotion={reduceMotion}>
-        {sheet === 'details' && <>
+        {sheet === 'details' && loan && <>
           <DetailAccordion label="Loan Information" subtitle="Principal, interest rate, dates" expanded={expanded === 'information'} onPress={() => toggle('information')}>
             <SummaryRow label="Original Principal" value={loan.originalPrincipal} />
             <SummaryRow label="Recorded Outstanding Principal" value={loan.outstandingPrincipal} />
@@ -169,11 +211,9 @@ export function LoanDetailSection({ model, reduceMotion, message, notice, onRetr
           <Text style={caption}>Confirmed through {loan.confirmedAsOf}. No later installments are automatically paid or posted.</Text>
         </>}
         {sheet === 'schedule' && <>
-          <Text style={caption}>All calculated installments. Through confirmation is an attested schedule assumption, not a posted payment. No later installments are automatically paid or posted.</Text>
-          <Card border="outline">
-            {loan.schedule.slice(currentPage * schedulePageSize, (currentPage + 1) * schedulePageSize).map((item, index) =>
-              <ScheduleRow key={item.installment} item={item} total={loan.totalInstallments} separator={index > 0} />)}
-          </Card>
+          <Text style={caption}>Calculated installments and recorded movements share a month, not a payment total. Through confirmation is an attested schedule assumption, not a posted payment.</Text>
+          {months.slice(currentPage * monthPageSize, (currentPage + 1) * monthPageSize).map(month =>
+            <MonthlyCard key={month.month} month={month} total={total} />)}
           {pageCount > 1 && <View style={styles.row}>
             <Button label="Previous" size="sm" variant="outline" disabled={currentPage === 0} onPress={() => setPage(currentPage - 1)} />
             <Text style={caption}>{'Page ' + (currentPage + 1) + ' of ' + pageCount}</Text>
@@ -181,28 +221,6 @@ export function LoanDetailSection({ model, reduceMotion, message, notice, onRetr
           </View>}
         </>}
       </BottomSheet>
-    </> : <Card border="outline">
-      <View style={styles.summaryContent}><Text style={heading}>Loan details unavailable</Text>
-        <Text style={caption}>Verified loan terms and confirmation are required to show the principal and EMI schedule.</Text>
-      </View>
-    </Card>}
-    <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
-    {notice && <Text accessibilityLiveRegion="polite" style={caption}>{notice}</Text>}
-    <Card border="outline">
-      <DisclosureHeader label="Transaction History" subtitle="Posted movements only" expanded={historyOpen}
-        onPress={() => { animate(); setHistoryOpen(current => !current); }} />
-      {historyOpen && (model.days.length ? model.days.flatMap(day => day.rows.map(row =>
-        <SelectionRow key={row.id} label={row.label} subtitle={row.subtitle + ' · ' + day.date} density="history" showChevron={false} separator
-          leading={<View accessible={false} style={[styles.leading, { backgroundColor: colors.surfaceBorder }]}>
-            <MaterialTabIcon name="more_horiz" weight={300} size={transactionHistoryTokens.leading.iconSize} color={colors.textSecondary} />
-          </View>}
-          trailing={<View style={styles.trailing}>
-            <Text style={[typographyTokens.financialAmount, financialFontStyle('600'), styles.right,
-              { color: row.direction === 'withdraw' ? colors.destructive : colors.transactionDeposit }]}>{row.amount}</Text>
-            <Text accessibilityLabel={'Recorded time: ' + row.time} style={[caption, styles.right]}>{row.time}</Text>
-          </View>} />))
-        : <View style={styles.accordionBody}><Text style={caption}>No posted transactions.</Text></View>)}
-    </Card>
     {onRetry && <Button label="Retry history" variant="outline" onPress={onRetry} />}
   </>;
 }
@@ -216,6 +234,8 @@ const styles = StyleSheet.create({
   value: { flexShrink: 1, textAlign: 'right' },
   right: { textAlign: 'right' },
   divider: { height: StyleSheet.hairlineWidth },
+  monthHeader: { ...transactionHistoryTokens.header },
+  monthBottomSpace: { height: transactionHistoryTokens.cardBottomPadding },
   track: { height: transactionHistoryTokens.accountCard.trackHeight, borderRadius: radius.full, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.full },
   disclosureHeader: { minHeight: accountFormTokens.touchSize, paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.sm,

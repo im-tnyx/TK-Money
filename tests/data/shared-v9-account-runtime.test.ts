@@ -10,6 +10,7 @@ import { defaultCurrencyPreferences, type CurrencyPreferences } from '../../src/
 import { investmentFormContext, validateInvestmentForm } from '../../src/features/accounts/application/investment-form';
 import { projectLoanReadTerms } from '../../src/domain/accounts/loan/read-terms';
 import { buildAccountDetail } from '../../src/features/accounts/account-detail-model';
+import { buildLoanMonthlyCards, previewLoanMonthlyCards } from '../../src/features/accounts/loan-monthly-presentation';
 import { formatAccountAmount } from '../../src/features/accounts/account-overview';
 import { createSharedV9AccountRuntime, sharedV9FormContext, verifySharedV9Rows,
   type SharedV9FormContext } from '../../src/features/accounts/application/shared-v9-account-runtime';
@@ -426,6 +427,14 @@ test('Verified Loan read terms show the attested statement, separate charges and
     assert.equal(last.remainingPrincipal, fmt(0));
     assert.equal(Object.hasOwn(last, 'paid'), false);
     assert.equal(detail.days.flatMap(day => day.rows).length, 1);
+    const monthlyCards = buildLoanMonthlyCards(loan.schedule, detail.days);
+    assert.equal(monthlyCards.length, 23);
+    assert.equal(monthlyCards.flatMap(month => month.posted).length, 1);
+    const december = monthlyCards.find(month => month.month === '2026-12'); assert.ok(december);
+    assert.equal(december.scheduled.length, 1);
+    assert.equal(december.posted.length, 1);
+    assert.equal(december.posted[0]?.amount, fmt(-4926999));
+    assert.deepEqual(previewLoanMonthlyCards(monthlyCards).map(month => month.month), ['2026-12', '2027-01', '2027-02', '2027-03']);
     assert.equal(detail.monthly.total, fmt(0));
     const group = runtime.getOverview(prefs)?.groups.find(item => item.id === 'loan'); assert.ok(group);
     assert.equal(group.rows[0].amount, fmt(-4926999));
