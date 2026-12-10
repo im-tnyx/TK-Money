@@ -38,6 +38,10 @@ Owner confirms the newly installed universal diagnostic shows source prefix `818
 
 Exact source `2e78a3b6b6f50d1455453c128654658d69264788`, [universal build](https://github.com/im-tnyx/TK-Money/actions/runs/48627454192). Codex APK-only Pixel_10 Android 17/API 37 x86_64 report and screenshots/XML/termination record/redacted logs reviewed; APK checksum matched hosted value. Ready/uncommitted displayed, eight buttons and confirmation switch disabled. External force-stop removed PID 22982 (operator record), new PID 25329 and fresh UI, aggregate recovery PASS. Native x86_64 library loader ok in both. Exact source checks baseline balance/schema/receipt/marker/integrity and closure; per-field independent DB observation not supplied. Physical same-binary pre-commit interruption, post-commit, actual native close/response faults and iPhone remain pending. No retained product-file test implied; no fresh rerun. [Full evidence](../../.ai/tasks/2026-12-11-account-native-process-interruption.md#c8d3c-hosted-build-and-emulator-checkpoint-2026-12-11-ist).
 
+## Disposable pre-commit interruption physical Android owner report (2026-12-11 IST)
+
+Owner reports new diagnostic installation, matching source prefix `2e78a3b`, fifth-button `Interruption arm: ready / uncommitted`, sixth-button `Interruption recovery: pass`. Screenshots reportedly retained on another mobile, not supplied. Accept owner-reported physical readiness and aggregate recovery PASS only. Actual force-stop/fresh UI/disabled-control and PID evidence, physical model/OS/API/ABI, local checksum, full source and UTC test time remain pending. No independent physical OS termination or per-field verification. Do not rerun the fresh arm or reset the sandbox. [Detailed receipt](../../.ai/tasks/2026-12-11-account-native-process-interruption.md#c8d3c-physical-android-owner-checkpoint-2026-12-11-ist). Retained V3/V10 checklist rows unchanged; iOS and remaining native fault gates open.
+
 ## Android physical checklist
 
 - Exact served SHA: **PENDING**
