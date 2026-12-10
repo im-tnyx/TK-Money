@@ -1,6 +1,6 @@
 # TANIK MOBILE BUILD
 
-Status: QA4d-B2 credential-free intake/independent APK inspection candidate; protected signer not wired; actual native build/upload NOT_RUN. No verified APK is available yet. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
+Status: QA4d-B2 intake CI PASS; persistent JKS/APK signer candidate; protected job not wired; actual native build/upload NOT_RUN. No verified APK is available yet. See the [task roadmap](../.ai/tasks/2026-12-09-mobile-qa-build.md). This is not an EAS build or production release.
 
 ## Manual workflow
 
@@ -119,6 +119,14 @@ The [archive helper](../scripts/native/mobile-qa-archive.py) uses Python 3 stand
 The same helper includes a credential-free native verification candidate using the existing APK signature, identity, ARM64 ELF, 16 KiB, embedded JS, manifest, permission, backup and resource verification functions. The caller must independently authenticate the artifact metadata and obtain the notification baseline from trusted main lock evidence; this helper is not a complete trust boundary or protected signer. [Synthetic fixture tests](../tests/preview/mobile-qa-signing-input.test.mjs) cover archive and payload inspection, not native APK signing. Linux/Python 3 required for archive fixtures. No new dependencies or workflow edits.
 
 Before wiring: verify reviewer assignment and full Expo certificate equality, choose explicit persistent request routing with default ephemeral, use a distinct immutable intermediate artifact name (update B1 policy accordingly), verify real GitHub artifact archive digest/size semantics and signer replacement, then implement protected JKS key/cert verification and final signing/provenance/upload. Keep MOBILE_SIGNING_ENABLED=false, existing per-run Android builds, EAS preview, Expo Go and Codespaces unchanged. No release or iOS credentials now.
+
+## QA4d-B2 persistent test key and signer (candidate)
+
+The [JDK verifier](../scripts/native/VerifyAndroidTestKey.java) checks actual single-entry JKS format, alias tanik-test, valid self-signed RSA certificate, exact public SHA-256 and private-key access by a random local challenge. The [signer helper](../scripts/native/sign-mobile-qa-test-apk.mjs) validates disabled/enabled policy, writes a private temporary JKS, passes passwords using supported environment variables and removes the temporary key on completion/failure. Its signing candidate accepts only admitted reviewed main and a trusted independently measured preflight receipt; remeasures the input, uses pinned SDK apksigner with separate output and no v4 sidecar, and verifies the single expected signer and alignment. It does not accept arbitrary workflow artifact inputs, create a public artifact, or claim final integrity. The caller must authenticate the receipt/metadata, pin the toolchain and separately repeat all native/payload checks after removing credentials. [Disposable synthetic JKS tests](../tests/preview/mobile-qa-persistent-key.test.mjs) exercise real Java verification, rejection and cleanup, not actual APK signing.
+
+References: [Android apksigner password and signing options](https://developer.android.com/tools/apksigner), [Java 17 source-file launch](https://docs.oracle.com/en/java/javase/17/docs/specs/man/java.html).
+
+Proposed explicit manual selector `signing=ephemeral|persistent-test` (default ephemeral) preserves one workflow; persistent-test requires android/build/main and protected mobile-signing approval, followed by literal true. No silent fallback; no selected PR code in secret-bearing job. Routing not yet wired or independently reviewed. Next: verify reviewer and full EAS fingerprint privately, complete authenticated intermediate transport and final provenance/credential-free post-sign checks, test pinned SDK behavior, then deliver only after independent workflow review and separately authorized merge/dispatch. Keep MOBILE_SIGNING_ENABLED=false. EAS, Expo Go and Codespaces unchanged.
 
 ## QA2a isolated Android identity and signing (historical; identity superseded by QA4b)
 
