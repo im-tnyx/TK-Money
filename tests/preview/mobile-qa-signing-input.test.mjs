@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { spawnSync, execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync, readFileSync, readdirSync, realpathSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { snapshotApk, requireUnchangedApkPayload } from '../../scripts/native/inspect-mobile-qa-signing-input.mjs';
+
+const SCRIPT=fileURLToPath(new URL('../../scripts/native/mobile-qa-archive.py',import.meta.url));
+const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+function withTemp(t,fn){
+  if(process.platform==='win32'){t.skip('Linux protected signing runner contract');return;}
+  if(spawnSync('python3',['--version']).error&&!process.env.CI){t.skip('Python 3 required');return;}
+  const root=realpathSync(mkdtempSync(join(tmpdir(),'tanik-intake-fixture.')));
+  try{fn(root);}finally{rmSync(root,{recursive:true,force:true});}
+}
+const CREATE="import sys,json,zipfile,stat,warnings\nwarnings.simplefilter('ignore', UserWarning)\nwith zipfile.ZipFile(sys.argv[1],'w') as z:\n for name,content,kind in json.load(sys.stdin):\n  entry=zipfile.ZipInfo(name)\n  entry.compress_type=zipfile.ZIP_DEFLATED\n  entry.create_system=3\n  entry.external_attr=((stat.S_IFLNK if kind=='link' else stat.S_IFREG)|0o600)<<16\n  z.writestr(entry,content)\n";
+function zip(path,rows){
+  execFileSync('python3',['-B','-c',CREATE,path],{input:JSON.stringify(rows),stdio:['pipe','pipe','pipe']});
+}
+function invoke(root,args){
+  return spawnSync('python3',['-B',SCRIPT,...args],{cwd:root,encoding:'utf8'});
+}
+function handoff(root,path,digest=sha(readFileSync(path)),size=readFileSync(path).length){
+  return invoke(root,['handoff',path,root,digest,String(size)]);
+}
+const rows=()=>[['Tanik-debug.apk','fake test APK bytes','file'],['build-info.json','{"fixture":true}','file'],['SHA256SUMS','synthetic checksums','file']];
+test('handoff reads only three exact regular files and independently measures bytes',t=>withTemp(t,root=>{
+  const path=join(root,'handoff.zip');zip(path,rows());
+  const result=handoff(root,path);
+  assert.equal(result.status,0,result.stderr);
+  const m=JSON.parse(result.stdout);
+  assert.equal(m.archiveSha256,sha(readFileSync(path)));
+  assert.equal(m.apkSha256,sha('fake test APK bytes'));
+  assert.equal(m.infoSha256,sha('{"fixture":true}'));
+  assert.deepEqual(readdirSync(m.directory).sort(),['SHA256SUMS','Tanik-debug.apk','build-info.json']);
+}));
+test('handoff rejects changed digest, size, unsafe entries, duplicate names, links and invalid JSON',t=>withTemp(t,root=>{
+  const path=join(root,'handoff.zip');zip(path,rows());
+  const reject=result=>{assert.notEqual(result.status,0);assert.equal(result.stdout,'');assert.match(result.stderr,/inspection failed/);assert.ok(!readdirSync(root).some(x=>x.startsWith('tanik-signing-intake.')));};
+  reject(handoff(root,path,'0'.repeat(64)));
+  reject(handoff(root,path,sha(readFileSync(path)),1));
+  for(const mutate of [
+    x=>x.push(['extra.txt','bad','file']),x=>x.push(x[0]),x=>x.pop(),x=>x[0][0]='../Tanik-debug.apk',
+    x=>x[0][2]='link',x=>x[1][1]='{"x":1,"x":2}',x=>x[1][1]='{"x":NaN}',x=>x[2][1]='x'.repeat(1025)
+  ]){
+    const x=rows();mutate(x);zip(path,x);reject(handoff(root,path));
+  }
+  const link=join(root,'linked.zip');symlinkSync(path,link);reject(handoff(root,link));
+}));
+const apkRows=()=>[
+  ['AndroidManifest.xml','manifest','file'],['classes.dex','dex','file'],
+  ['assets/index.android.bundle','bundle','file'],['lib/arm64-v8a/libreactnative.so','rn','file'],
+  ['lib/arm64-v8a/libhermes.so','hermes','file'],['META-INF/TANIKQA.SF','old signature','file'],
+  ['META-INF/NOTICE','license','file']
+];
+test('APK payload comparison ignores only v1 signature metadata, not other content',t=>withTemp(t,root=>{
+  const a=join(root,'a.apk'),b=join(root,'b.apk');zip(a,apkRows());
+  const before=snapshotApk(a);
+  const x=apkRows();x[5]=['META-INF/TANIK.SF','new signature','file'];zip(b,x);
+  assert.equal(requireUnchangedApkPayload(before,snapshotApk(b)),true);
+  x[6][1]='changed license';zip(b,x);assert.throws(()=>requireUnchangedApkPayload(before,snapshotApk(b)));
+  x[6][1]='license';x[2][1]='changed bundle';zip(b,x);assert.throws(()=>requireUnchangedApkPayload(before,snapshotApk(b)));
+}));
+test('APK snapshot rejects unsafe names, duplicated entries, sensitive files, links and missing required content',t=>withTemp(t,root=>{
+  const path=join(root,'bad.apk');
+  for(const mutate of [x=>x.push(x[0]),x=>x.push(['../evil','bad','file']),
+    x=>x.push(['assets/secret.jks','bad','file']),x=>x.push(['assets/.env','bad','file']),
+    x=>x[2][2]='link',x=>x.splice(3,1),x=>x.push(['assets','file collision','file'])]){
+    const x=apkRows();mutate(x);zip(path,x);
+    assert.throws(()=>snapshotApk(path));
+  }
+}));
+test('QA4d-B2 intake stays credential-free and workflow is not wired',()=>{
+  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8');
+  assert.doesNotMatch(workflow,/inspect-mobile-qa-signing-input|mobile-qa-archive|environment:\s*mobile-signing/);
+  assert.throws(()=>requireUnchangedApkPayload({entries:[]},{entries:[]}));
+});
