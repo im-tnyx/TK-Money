@@ -15,6 +15,8 @@ export type BottomSheetProps = PropsWithChildren<{
   /** Keep the host mounted; callers decide whether an inactive body is retained. */
   contentMounted?: boolean;
   title: string;
+  /** Optional decorative leading content; existing title-only sheets keep their layout. */
+  titleLeading?: ReactNode;
   backdropLabel: string;
   dismissLabel?: string;
   dismissAccessibilityLabel?: string;
@@ -33,7 +35,7 @@ export type BottomSheetProps = PropsWithChildren<{
 
 /** Controlled material shell only. The feature owns visibility, content and write admission. */
 export function BottomSheet({
-  visible, contentMounted = true, title, backdropLabel, dismissLabel = 'Done',
+  visible, contentMounted = true, title, titleLeading, backdropLabel, dismissLabel = 'Done',
   dismissAccessibilityLabel, dismissDisabled = false, onDismiss, onPressDismiss,
   reduceMotion, keyboardAvoiding = false, headerGap = 'standard', contentGap = 'standard',
   actionPresentation = 'end', footerSpacing = 'standard', footer, children,
@@ -58,6 +60,7 @@ export function BottomSheet({
     }, androidKeyboardAware && { paddingBottom: androidBottomPadding }]}>
       {glass && <SurfaceBackground variant="sheet" />}
       <View style={[styles.header, { gap: sheetTokens.headerGaps[headerGap] }]}>
+        {titleLeading}
         <Text accessibilityRole="header" style={[styles.title, fontStyle('600'), { color: colors.textPrimary }]}>{title}</Text>
         {actionPresentation === 'ghost'
           ? <Button label={dismissLabel} accessibilityLabel={dismissAccessibilityLabel} variant="ghost" size="md" width="auto" disabled={blocked} onPress={pressDismiss} />
