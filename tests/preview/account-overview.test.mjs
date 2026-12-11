@@ -7,10 +7,10 @@ test('Account tab keeps shared scaffold and starts directly with separate accoun
   const screen = read('src/features/accounts/account-screen.tsx');
   assert.match(screen, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Account', rightAction: \{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \} \}\}/);
   assert.match(screen, /scroll=\{\{[\s\S]*?>Assets<[\s\S]*?>Liabilities<[\s\S]*?accessibilityLabel="Net Worth \(Assets minus Liabilities\)"[^>]*>Total<[\s\S]*?overview\?\.groups\.map[\s\S]*?group\.totals\.map[\s\S]*?group\.rows\.map/);
-  const list = screen.slice(screen.indexOf('{overview?.groups.map'), screen.indexOf('{(!overview ||'));
+  const list = screen.slice(screen.indexOf('{overview?.groups.map'), screen.indexOf('{overview && overview.groups.length === 0'));
   assert.match(screen, /<\/Card>\)\}\s*\{overview\?\.groups\.map\(group => <View key=\{group.id\}>/);
   assert.doesNotMatch(screen, />Accounts<\/Text>|accessibilityLabel=\{'Total balance: /);
-  assert.match(screen, /summary\.currency !== '' && summary\.netWorth === null && <Text[^>]*>Classification needs review\. Signed total: \{summary.total\}<\/Text>/);
+  assert.match(screen, /summary\.netWorth === null && <Text[^>]*>Classification needs review\. Signed total: \{summary.total\}<\/Text>/);
   assert.equal((list.match(/<Card\b/g) ?? []).length, 1);
   assert.match(list, /groups\.map\(group => <View key=\{group.id\}>\s*<View style=\{styles.listHeader\}>[\s\S]*?group\.totals\.map[\s\S]*?<\/View>\s*<\/View>\s*<Card border="outline">\s*\{group\.rows\.map[\s\S]*?<\/Card>\s*<\/View>\)\}\s*$/);
   const groupCard = list.slice(list.indexOf('<Card border="outline">'));
@@ -172,4 +172,23 @@ test('isolated V10 pull is snapshot admitted and completion owns only its focus-
   assert.match(refresh, /const result = runtime.refresh\(\).catch\(\(\) => false\);\s*if \(adapter.getSnapshot\(\) === shown\) return null;\s*try \{ tap\(\); \}/);
   assert.equal((refresh.match(/\btap\(\)/g) ?? []).length, 1);
   assert.doesNotMatch(hook, /setTimeout\(|setInterval\(|onScroll|Vibration\.vibrate|Haptics\./);
+});
+
+
+test('verified empty account overview renders no summary or placeholder card; unavailable storage retains its own actions and recovery', () => {
+  const screen = read('src/features/accounts/account-screen.tsx');
+  const overview = { groups: [], summaries: [{ currency: 'INR', total: '0' }] };
+  const summariesExpression = screen.match(/const summaries = ([^\n]+);/)?.[1];
+  assert.ok(summariesExpression);
+  const summariesFor = new Function('overview', 'return ' + summariesExpression);
+  assert.deepEqual(summariesFor(overview), []);
+  assert.deepEqual(summariesFor(null), []);
+  const populated = { ...overview, groups: [{ id: 'cash', rows: [{ id: 'a', amount: '0' }] }] };
+  assert.equal(summariesFor(populated), populated.summaries);
+  assert.match(screen, /\{overview && overview\.groups\.length === 0 && <Text style=\{caption\}>No active accounts<\/Text>\}/);
+  assert.doesNotMatch(screen, /'Unavailable', totalTone|Saved accounts unavailable|overview\.groups\.length === 0 && <Card/);
+  assert.match(screen, /\{message !== null && <Text accessibilityLiveRegion="polite"/);
+  assert.match(screen, /\{onRefresh && <Button label=\{refreshLabel\}/);
+  assert.match(screen, /\{recovery && <Card border="outline">/);
+  assert.match(screen, /rightAction: \{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}/);
 });

@@ -19,7 +19,8 @@ export function AccountScreen({ onAdd, addDisabled, overview, message, footerNot
   const amount = [typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }];
   const balance = [typographyTokens.financialAmount, financialFontStyle('700'), { color: colors.textPrimary }];
   const toneColor = (tone?: BalanceTone) => tone === 'positive' ? colors.transactionDeposit : tone === 'negative' ? colors.destructive : colors.textPrimary;
-  const summaries = overview?.summaries ?? [{ currency: '', assets: null, liabilities: null, netWorth: null, total: 'Unavailable', totalTone: 'zero' as const }];
+  // The zero totals used by the read model do not represent an account to display.
+  const summaries = overview && overview.groups.length > 0 ? overview.summaries : [];
   const renderCreditColumns = (item: AccountAmount, labels: boolean) => <View>
     <View style={styles.creditColumns}>
       <View style={styles.creditColumn}>
@@ -39,7 +40,7 @@ export function AccountScreen({ onAdd, addDisabled, overview, message, footerNot
     }}>
     <View style={styles.content}>
       {message !== null && <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>}
-      {summaries.map(summary => <Card key={summary.currency || 'unavailable'} border="outline">
+      {summaries.map(summary => <Card key={summary.currency} border="outline">
         <View style={styles.summaryRow}>
           <View style={styles.column}>
             <Text style={[caption, styles.center]}>Assets</Text>
@@ -54,7 +55,7 @@ export function AccountScreen({ onAdd, addDisabled, overview, message, footerNot
             <Text style={[balance, styles.center]}>{summary.netWorth ?? '\u2014'}</Text>
           </View>
         </View>
-        {summary.currency !== '' && summary.netWorth === null && <Text style={[caption, styles.summaryNotice]}>Classification needs review. Signed total: {summary.total}</Text>}
+        {summary.netWorth === null && <Text style={[caption, styles.summaryNotice]}>Classification needs review. Signed total: {summary.total}</Text>}
       </Card>)}
       {overview?.groups.map(group => <View key={group.id}>
         <View style={styles.listHeader}>
@@ -85,12 +86,7 @@ export function AccountScreen({ onAdd, addDisabled, overview, message, footerNot
           </View>)}
         </Card>
       </View>)}
-      {(!overview || overview.groups.length === 0) && <Card border="outline">
-        <View style={styles.summary}>
-          <Text style={heading}>{overview ? 'No active accounts' : 'Saved accounts unavailable'}</Text>
-          <Text style={caption}>{overview ? 'Add an account when saving is available.' : 'Account balances will appear when storage is available.'}</Text>
-        </View>
-      </Card>}
+      {overview && overview.groups.length === 0 && <Text style={caption}>No active accounts</Text>}
       {onRefresh && <Button label={refreshLabel} variant="outline" onPress={onRefresh} />}
       {recovery && <Card border="outline">
         <View style={styles.summary}>

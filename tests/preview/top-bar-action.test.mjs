@@ -64,7 +64,7 @@ test('Add Account keeps the disabled circular Save symbol visible and guards cur
   const controller = read('src/features/accounts/use-add-account.ts');
   const shared = read('src/features/accounts/use-v9-account-editor.ts');
   const form = read('src/features/accounts/application/shared-account-form.ts');
-  assert.match(controller, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !saveEditor.canSave \|\| exitRequested \|\| sheetRequested \|\| activeMenu !== null \|\| !entryCurrent\(\),\s*onPress: \(\) => \{ if \(!closing.current && !sheetRequested && activeMenu === null && navigation.isFocused\(\) && entryCurrent\(\)\) \{ Keyboard.dismiss\(\); saveEditor.save\(\); \} \} \}/);
+  assert.match(controller, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !saveEditor.canSave \|\| exitRequested \|\| sheetRequested \|\| activeMenu !== null \|\| !entryCurrent\(\),\s*onPress: \(\) => \{ if \(!closing.current && !sheetRequested && !subCurrencyOrigin.current && !subCurrencyPending.current && activeMenu === null && navigation.isFocused\(\) && entryCurrent\(\)\) \{ Keyboard.dismiss\(\); saveEditor.save\(\); \} \} \}/);
   assert.match(controller, /const saveEditor = v9Editor/);
   assert.doesNotMatch(controller, /legacySaveEditor|allowLegacy|useSyntheticSharedEditor/);
   assert.match(shared, /const canSave = \(!admission \|\| admission.isCurrent\(\)\) && !!runtime && state\?\.status === 'ready' && !state.busy && !state.recovery && !state.bankRecovery/);
