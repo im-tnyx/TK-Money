@@ -182,7 +182,7 @@ export function useAddAccount() {
           moneyRevision: current.moneyRevisions[group], formRevision: current.formRevision });
       },
     })) : [],
-    onName: (value: string) => dispatch({ type: 'name', group, value }),
+    onName: (value: string) => dispatch({ type: 'name', group, formRevision: current.formRevision, value }),
   } : null;
   const dayEnabled = available && activeCardDayPicker !== null;
   const dayPicker = presentedCardDayPicker && cardDraft ? {
@@ -379,9 +379,9 @@ export function useAddAccount() {
     } : null,
     creditCardForm: cardDraft && commonForm ? {
       ...commonForm,
-      availableLimit: cardDraft.availableLimit,
+      outstandingAmount: cardDraft.outstandingAmount,
       creditLimit: cardDraft.creditLimit,
-      onAvailableLimit: (value: string) => dispatch({ type: 'card.money', field: 'availableLimit', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value, formRevision: current.formRevision }),
+      onOutstandingAmount: (value: string) => dispatch({ type: 'card.money', field: 'outstandingAmount', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value, formRevision: current.formRevision }),
       onCreditLimit: (value: string) => dispatch({ type: 'card.money', field: 'creditLimit', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value, formRevision: current.formRevision }),
       days: (['billingDay', 'dueDay'] as const).map((field) => ({
         field, label: CARD_DAY_LABELS[field], value: formatCardMonthDay(cardDraft[field]),
