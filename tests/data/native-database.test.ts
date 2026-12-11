@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { createNativeSqliteDatabase, createProcessExclusiveConnectionOpener as createOwnedOpener,
   retireIsolatedSyntheticV3ForRestart } from '../../src/data/sqlite/native-database';
@@ -23,6 +25,36 @@ test('native factory validates explicit location before any native open', () => 
 });
 
 const unusable = (error: unknown) => error instanceof SqliteFoundationError && error.code === 'unusable';
+
+// Use the CommonJS cache rather than query-suffixed ESM namespace wrappers.
+// Restore the caller's cache entry so other tests retain their original imports.
+const requireFromRoot = createRequire(resolve(process.cwd(), 'package.json'));
+function reevaluate<T>(specifier: string): T {
+  const filename = requireFromRoot.resolve(specifier);
+  const previous = requireFromRoot.cache[filename];
+  delete requireFromRoot.cache[filename];
+  try { return requireFromRoot(filename) as T; }
+  finally {
+    if (previous) requireFromRoot.cache[filename] = previous;
+    else delete requireFromRoot.cache[filename];
+  }
+}
+
+// Each child has an independent process registry. Reload only the target module
+// within that process; all evaluations must still share the same global registry.
+function executeOwnershipFixture(body: string) {
+  return execFileSync(process.execPath, ['--require', 'tsx/cjs', '--input-type=commonjs', '-e',
+    `
+      const assert = require('node:assert/strict');
+      const reevaluate = specifier => {
+        const filename = require.resolve(specifier);
+        delete require.cache[filename];
+        return require(filename);
+      };
+      globalThis.__DEV__ = true;
+      (async () => { ${body} })().catch(error => { console.error(error); process.exitCode = 1; });
+    `], { cwd: process.cwd(), encoding: 'utf8' });
+}
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
@@ -140,11 +172,12 @@ test('module re-evaluation and provider remount share one runtime owner', async 
   const runtime = {};
   const composition = {};
   let opens = 0;
-  const firstEvaluation = await import(`../../src/data/sqlite/native-database.ts?evaluation=first-${Date.now()}`);
+  const firstEvaluation = reevaluate<typeof import('../../src/data/sqlite/native-database')>('./src/data/sqlite/native-database.ts');
   const firstModule = firstEvaluation.createProcessExclusiveConnectionOpener(async () => { opens++; return fakeDriver(); }, { runtime, version: 'v3', owner: composition });
   const existing = await firstModule();
-  const secondEvaluation = await import(`../../src/data/sqlite/native-database.ts?evaluation=second-${Date.now()}`);
+  const secondEvaluation = reevaluate<typeof import('../../src/data/sqlite/native-database')>('./src/data/sqlite/native-database.ts');
   assert.notStrictEqual(firstEvaluation, secondEvaluation);
+  assert.notStrictEqual(firstEvaluation.createProcessExclusiveConnectionOpener, secondEvaluation.createProcessExclusiveConnectionOpener);
   assert.throws(() => secondEvaluation.createProcessExclusiveConnectionOpener(async () => { opens++; return fakeDriver(); },
     { runtime, version: 'v3', owner: {} }), unusable);
   assert.throws(() => createProcessExclusiveConnectionOpener(async () => { opens++; return fakeDriver(); }, { runtime }), unusable);
@@ -195,31 +228,30 @@ test('retirement accepts only the admitted V3 composition identity', async () =>
 });
 
 test('native V3 and inactive V10 factories retain actual compositions across module re-evaluation', async () => {
-  const execute = (body: string) => execFileSync(process.execPath, ['--import', 'tsx', '-e',
-    `(async () => { globalThis.__DEV__ = true; const assert = (await import('node:assert/strict')).default; ${body} })().catch(error => { console.error(error); process.exitCode = 1; });`],
-  { cwd: process.cwd(), encoding: 'utf8' });
-  execute(`
-    const old = await import('./src/platform/accounts/synthetic-accounts-owner.ts?first');
-    const next = await import('./src/platform/accounts/synthetic-accounts-owner.ts?second');
-    const native = await import('./src/data/sqlite/native-database.ts');
+  executeOwnershipFixture(`
+    const old = reevaluate('./src/platform/accounts/synthetic-accounts-owner.ts');
+    const next = reevaluate('./src/platform/accounts/synthetic-accounts-owner.ts');
+    const native = require('./src/data/sqlite/native-database.ts');
     assert.notStrictEqual(old, next);
+    assert.notStrictEqual(old.getNativeSyntheticAccountsOwner, next.getNativeSyntheticAccountsOwner);
     const owner = old.getNativeSyntheticAccountsOwner({});
     assert.strictEqual(next.getNativeSyntheticAccountsOwner({}), owner);
     assert.strictEqual(old.getNativeSyntheticAccountsOwner({}), owner);
     assert.throws(() => native.createReservedSyntheticConnectionOpener({}, 'v3', {}), error => error.code === 'unusable');
     assert.equal(await native.retireSyntheticV3ForRestart({ close: async () => true, getSnapshot: () => ({ status: 'closed' }) }, {}), false);
     assert.equal(await native.retireSyntheticV3ForRestart(owner, {}), true);
-    const v10 = await import('./src/platform/accounts/native-v10-account-candidate.ts');
+    const v10 = require('./src/platform/accounts/native-v10-account-candidate.ts');
     assert.throws(() => v10.getNativeV10AccountCandidate({}), error => error.code === 'unusable');
   `);
-  execute(`
-    const old = await import('./src/platform/accounts/native-v10-account-candidate.ts?first');
-    const next = await import('./src/platform/accounts/native-v10-account-candidate.ts?second');
+  executeOwnershipFixture(`
+    const old = reevaluate('./src/platform/accounts/native-v10-account-candidate.ts');
+    const next = reevaluate('./src/platform/accounts/native-v10-account-candidate.ts');
     assert.notStrictEqual(old, next);
+    assert.notStrictEqual(old.getNativeV10AccountCandidate, next.getNativeV10AccountCandidate);
     const owner = old.getNativeV10AccountCandidate({});
     assert.strictEqual(next.getNativeV10AccountCandidate({}), owner);
     assert.equal(owner.getSnapshot().status, 'idle');
-    const v3 = await import('./src/platform/accounts/synthetic-accounts-owner.ts');
+    const v3 = require('./src/platform/accounts/synthetic-accounts-owner.ts');
     assert.throws(() => v3.getNativeSyntheticAccountsOwner({}), error => error.code === 'unusable');
   `);
 });
@@ -336,16 +368,14 @@ test('inactive native V10 candidate is process stable and opens no database duri
 });
 
 test('fresh V10 development admission is inert, exclusive, development-only and never falls back to retained modes', () => {
-  const execute = (body: string) => execFileSync(process.execPath, ['--import', 'tsx', '-e',
-    `(async () => { globalThis.__DEV__ = true; const assert = (await import('node:assert/strict')).default; ${body} })().catch(error => { console.error(error); process.exitCode = 1; });`],
-  { cwd: process.cwd(), encoding: 'utf8' });
-  execute(`
-    const first = await import('./src/platform/accounts/native-v10-account-candidate.ts?development-first');
-    const next = await import('./src/platform/accounts/native-v10-account-candidate.ts?development-next');
-    const native = await import('./src/data/sqlite/native-database.ts');
-    const v3 = await import('./src/platform/accounts/synthetic-accounts-owner.ts');
+  executeOwnershipFixture(`
+    const first = reevaluate('./src/platform/accounts/native-v10-account-candidate.ts');
+    const next = reevaluate('./src/platform/accounts/native-v10-account-candidate.ts');
+    const native = require('./src/data/sqlite/native-database.ts');
+    const v3 = require('./src/platform/accounts/synthetic-accounts-owner.ts');
     const unusable = error => error.code === 'unusable';
     assert.notStrictEqual(first, next);
+    assert.notStrictEqual(first.getNativeV10DevelopmentOwner, next.getNativeV10DevelopmentOwner);
     assert.notEqual(native.SYNTHETIC_V10_DEVELOPMENT_DATABASE_NAME, native.SYNTHETIC_CASH_DATABASE_NAME);
     assert.equal(native.SYNTHETIC_V10_DEVELOPMENT_DATABASE_NAME, 'tk-money-development-accounts-v10.db');
     globalThis.__DEV__ = false;
@@ -367,9 +397,9 @@ test('fresh V10 development admission is inert, exclusive, development-only and 
     globalThis.__DEV__ = false;
     assert.throws(() => next.getNativeV10DevelopmentOwner(), /development only/);
   `);
-  for (const retained of ['v3', 'v10']) execute(`
-    const v10 = await import('./src/platform/accounts/native-v10-account-candidate.ts');
-    const v3 = await import('./src/platform/accounts/synthetic-accounts-owner.ts');
+  for (const retained of ['v3', 'v10']) executeOwnershipFixture(`
+    const v10 = require('./src/platform/accounts/native-v10-account-candidate.ts');
+    const v3 = require('./src/platform/accounts/synthetic-accounts-owner.ts');
     const owner = '${retained}' === 'v3' ? v3.getNativeSyntheticAccountsOwner() : v10.getNativeV10AccountCandidate();
     assert.equal(owner.getSnapshot().status, 'idle');
     assert.throws(() => v10.getNativeV10DevelopmentOwner(), error => error.code === 'unusable');
