@@ -236,7 +236,7 @@ test('packed controller executes its full import graph and disarms under real Li
       assertDenied(execute(name, id, env), code);
     }
     assertDenied(spawnSync(process.execPath, ['--input-type=module', '-', 'activate',
-      'fixture-preview', '42', '22', head, base, mergeBase, 'all'], {
+      'fixture-preview', '42', '22', head, base, session.mergeBase, 'all'], {
       input: program, cwd: project, env: context, encoding: 'utf8', timeout: 15000,
       maxBuffer: 4 * 1024 * 1024,
     }), 'ACTIVE_POLLING_DISABLED');
