@@ -10,7 +10,7 @@ import { createSharedV10AccountRuntime, sharedV10FormContext, verifySharedV10Row
 import { createInvestmentConfirmationInteraction } from '../../src/features/accounts/application/investment-confirmation-interaction';
 import { buildAccountDetail } from '../../src/features/accounts/account-detail-model';
 import { buildPostedMovementMonths } from '../../src/features/accounts/account-monthly-history';
-import { buildAccountOverview, formatAccountAmount } from '../../src/features/accounts/account-overview';
+import { buildAccountOverview, formatAccountAmount, type AccountOverview } from '../../src/features/accounts/account-overview';
 import type { SharedAccountHistory } from '../../src/features/accounts/application/account-history';
 import type { SharedV10CreateCommand } from '../../src/features/accounts/application/shared-v6-account-repository';
 import type { BankLifecycleCommand } from '../../src/domain/accounts/bank/lifecycle-command';
@@ -949,9 +949,9 @@ test('C8c4 U01 U03 one scene host and adapter connect six-group Add, Overview, D
     let list = binding.list(adapter.getSnapshot()); assert.ok(list);
     const readOnly = binding.readOnlyGroups(list, prefs); assert.ok(readOnly);
     assert.deepEqual(readOnly.map(group => group.id), ['wallet', 'credit-card', 'loan', 'investment']);
-    const verifiedOverview = adapter.getOverview(list.snapshot, prefs); assert.ok(verifiedOverview);
+    const verifiedOverview: AccountOverview | null = adapter.getOverview(list.snapshot, prefs); assert.ok(verifiedOverview);
     for (const group of readOnly) {
-      const source = verifiedOverview.groups.find(item => item.id === group.id); assert.ok(source);
+      const source: AccountOverview['groups'][number] | undefined = verifiedOverview.groups.find(item => item.id === group.id); assert.ok(source);
       assert.equal(group.label, source.label);
       assert.equal(group.rows.length, source.rows.length);
       for (const row of group.rows) {

@@ -9,7 +9,6 @@ import { createSettingsNavigationGate } from '../settings/settings-navigation';
 import { formatAccountAmount } from './account-overview';
 import { bindIntegratedManageAccounts, type IntegratedManagementList, type IntegratedManagementTarget, type ReadOnlyManagementGroup } from './integrated-manage-accounts-binding';
 import type { IntegratedAccountEntry, createIntegratedAccountScreenAdapter } from './integrated-account-screen-adapter';
-import type { useManageAccounts } from './use-manage-accounts';
 
 type Adapter = ReturnType<typeof createIntegratedAccountScreenAdapter>;
 type Editor = Readonly<{ key: number; target: IntegratedManagementTarget; preferences: CurrencyPreferences;
@@ -18,7 +17,7 @@ const staleMessage = 'The account list or storage changed. Close this sheet and 
 
 export function useIntegratedManageAccounts(adapter: Adapter, entry: IntegratedAccountEntry,
     onEntry: (entry: IntegratedAccountEntry) => void,
-    onExit: (entry: IntegratedAccountEntry) => void, isSceneCurrent: () => boolean = () => true): ReturnType<typeof useManageAccounts> & { readOnlyGroups: readonly ReadOnlyManagementGroup[] } {
+    onExit: (entry: IntegratedAccountEntry) => void, isSceneCurrent: () => boolean = () => true) {
   const [initial] = useState(() => ({ adapter, entry, binding: bindIntegratedManageAccounts(adapter, entry, isSceneCurrent) }));
   const binding = initial.binding;
   const shown = useSyncExternalStore(initial.adapter.subscribe, initial.adapter.getSnapshot, initial.adapter.getSnapshot);

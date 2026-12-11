@@ -41,7 +41,7 @@ test('C8c4 U01 isolated composition renders exactly one keyed host with one adap
   const provider = read('src/platform/accounts/accounts-provider.tsx');
   const routes = ['src/app/_layout.tsx', 'src/app/(tabs)/account.tsx', 'src/app/add-account.tsx',
     'src/app/account-detail.tsx', 'src/app/(tabs)/more/manage-accounts.tsx'].map(read).join('\n');
-  assert.match(provider, /const owner = createNativeAccountsOwner\(null\);/);
+  assert.doesNotMatch(provider, /createNativeAccountsOwner|createNativeSqliteDatabase|useAccountsRoot|useSyntheticAccountsRoot|blockedLegacy/);
   assert.match(provider, /createIntegratedAccountScreenAdapter\(getNativeV10DevelopmentOwner\(\)\)/);
   assert.doesNotMatch(provider, /getNativeSyntheticAccountsOwner\(|getNativeV10AccountCandidate\(/);
   assert.doesNotMatch(provider + routes, /IsolatedV10AccountCompositionScreen|createIntegratedAccountCompositionNavigation|createIsolatedV10AccountComposition\(/);

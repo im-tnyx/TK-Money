@@ -29,8 +29,8 @@ test('V9 screen is explicit isolated injection; legacy provider and native owner
   const composition = read(feature + 'isolated-v9-add-account-screen.tsx');
   const provider = read('src/platform/accounts/accounts-provider.tsx');
   const native = read('src/platform/accounts/synthetic-accounts-owner.ts');
-  assert.match(hook, /useAddAccount\(v9Runtime: V9Runtime \| V10Runtime \| null = null, integrated\?: IntegratedAddOptions\)/);
-  assert.match(hook, /const saveEditor = v9Runtime \|\| isolated \? v9Editor : legacySaveEditor/);
+  assert.match(hook, /useAddAccount\(v9Runtime: V9Runtime \| V10Runtime \| null, integrated\?: IntegratedAddOptions\)/);
+  assert.match(hook, /const saveEditor = v9Editor/);
   assert.match(hook, /if \(v9Editor.hasActiveReview\(\)\) return;/);
   assert.match(hook, /if \(v9Editor.loanReview\?\.active \|\| v9Editor.hasActiveReview\(\)\) \{\s*if \(v9Editor.loanReview\?\.active\) v9Editor.dismissReview\(v9Editor.loanReview.state\);\s*return;/);
   assert.match(hook, /latestEdit.current === editRevision/);
@@ -105,7 +105,6 @@ test('integrated Add mounts existing UI from a pinned ticket and disables the le
   const screen = read(feature + 'isolated-v10-integrated-add-account-screen.tsx');
   const hook = read(feature + 'use-integrated-add-account.ts');
   const add = read(feature + 'use-add-account.ts');
-  const legacy = read(feature + 'use-synthetic-shared-editor.ts');
   const editor = read(feature + 'use-v9-account-editor.ts');
   assert.match(screen, /<AddAccountScreen \{\.\.\.useIntegratedAddAccount\(adapter, entry, onExit, isSceneCurrent\)\} \/>/);
   assert.match(hook, /useState\(\(\) => \(\{ adapter, entry, binding: bindIntegratedAddAccount\(adapter, entry, isSceneCurrent\) \}\)\)/);
@@ -113,10 +112,8 @@ test('integrated Add mounts existing UI from a pinned ticket and disables the le
   assert.match(hook, /live.current.adapter === initial.adapter && live.current.entry === initial.entry/);
   assert.match(hook, /focus !== null && focusRef.current === focus && navigation.isFocused\(\) &&\s*isSceneCurrent\(\)/);
   assert.match(hook, /useAddAccount\(initial.binding\?\.runtime \?\? null, \{/);
-  assert.match(add, /const allowLegacy = !v9Runtime && !isolated;/);
-  assert.match(add, /useSyntheticSharedEditor\([\s\S]*?\}, allowLegacy,\s*\);/);
-  assert.match(legacy, /const enabled = __DEV__ && synthetic && allowLegacy;/);
-  assert.match(add, /const saveEditor = v9Runtime \|\| isolated \? v9Editor : legacySaveEditor/);
+  assert.match(add, /const saveEditor = v9Editor/);
+  assert.doesNotMatch(add, /allowLegacy|legacySaveEditor|useSyntheticSharedEditor|useSyntheticAccountsRoot/);
   assert.match(editor, /admission \? admission.binding\?\.attachEditor\(\(\) => live.current\(\)\)/);
   assert.match(editor, /admission && !admission.isCurrent\(\)/);
   assert.match(add, /latestEdit.current === editRevision/);

@@ -15,9 +15,9 @@ import { InvestmentDetailSection } from './investment-detail-section';
 import { LoanDetailSection } from './loan-detail-section';
 import { CreditCardDetailSection } from './credit-card-detail-section';
 import { CreditCardBillingSelector, useCardBillingSelection } from './credit-card-billing-selector';
-import type { useAccountDetail } from './use-account-detail';
+import type { useIntegratedAccountDetail } from './use-integrated-account-detail';
 
-export function AccountDetailScreen({ model, monthAction, monthPicker, paymentModes, paymentSheet, canAddPaymentMode, modeEditor, savedModeActions, deleteConfirmation, modeWritesAvailable, isSubmitting, notice, reduceMotion, onOpenPaymentModes, onAddPaymentMode, onDismissPaymentSheet, onPressDismissPaymentSheet, message, onRetry, onBack }: ReturnType<typeof useAccountDetail>) {
+export function AccountDetailScreen({ model, monthAction, monthPicker, paymentModes, paymentSheet, canAddPaymentMode, modeEditor, savedModeActions, deleteConfirmation, modeWritesAvailable, isSubmitting, notice, reduceMotion, onOpenPaymentModes, onAddPaymentMode, onDismissPaymentSheet, onPressDismissPaymentSheet, message, onRetry, onBack }: ReturnType<typeof useIntegratedAccountDetail>) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const paymentModesExpanded = paymentSheet === 'list';
   const isCreditCard = model?.accountType === 'credit-card';

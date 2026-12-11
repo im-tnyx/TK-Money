@@ -678,7 +678,7 @@ test('shared display name limit is wired through native input, draft and write a
   assert.match(bank, /maxLength=\{BANK_MODE_NAME_MAX_LENGTH\}/);
   assert.match(read('src/features/accounts/bank-payment-mode-draft.ts'), /BANK_MODE_NAME_MAX_LENGTH = ACCOUNT_NAME_MAX_LENGTH/);
   assert.match(read('src/features/accounts/account-setup-session.ts'), /isAccountNameDraft\(action.value\)/);
-  assert.match(read('src/features/accounts/use-manage-accounts.ts'), /if \(!isAccountNameDraft\(name\)\) return;/);
+  assert.match(read('src/features/accounts/use-integrated-manage-accounts.ts'), /!currentEditor\(current\) \|\| !isAccountNameDraft\(name\)\) return;/);
   assert.match(read('src/features/accounts/groups/cash/cash-form.ts'), /normalizeNewAccountName\(name\)/);
   assert.match(row, /numberOfLines=\{accountList \? 1 : undefined\} ellipsizeMode=\{accountList \? 'tail' : undefined\}/);
   assert.match(row, /accessibilityLabel=\{accessibilityLabel \?\? \[label, subtitle, value\]/);

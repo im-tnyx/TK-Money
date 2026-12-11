@@ -21,8 +21,7 @@ export default function AccountRoute() {
     message={selection.status === 'restart-required'
       ? 'Account storage is unavailable. Fully restart the app; do not reset storage.'
       : 'Account storage is not active. Saved balances are unavailable.'}
-    footerNotice={null} preview={false} refreshLabel="Initialize synthetic account storage"
+    footerNotice={null} refreshLabel="Initialize synthetic account storage"
     onRefresh={undefined} onPullRefresh={undefined} recovery={undefined}
-    onEnableSynthetic={undefined} onTogglePreview={undefined}
     refreshing={false} entryRoutesReady={false} onOpenAccount={ignoreEntry} />;
 }

@@ -1087,9 +1087,11 @@ test('C8c3b Account overview uses all six verified groups, separate currencies a
     assert.deepEqual(view.overview, adapter.getOverview(shown, defaultCurrencyPreferences()));
     assert.deepEqual(view.overview.groups.map(group => group.id), ['cash', 'bank', 'wallet', 'credit-card', 'loan', 'investment']);
     assert.deepEqual(view.overview.summaries.map(summary => summary.currency).sort(), ['INR', 'USD']);
-    assert.equal(view.message, null); assert.ok(view.footerNotice); assert.equal(view.preview, false);
-    assert.equal(view.addDisabled, false); assert.equal(view.onTogglePreview, undefined);
-    assert.equal(view.onEnableSynthetic, undefined); assert.equal(view.onRefresh, undefined);
+    assert.equal(view.message, null); assert.ok(view.footerNotice);
+    assert.equal(view.addDisabled, false); assert.equal(view.onRefresh, undefined);
+    assert.equal('preview' in view, false);
+    assert.equal('onTogglePreview' in view, false);
+    assert.equal('onEnableSynthetic' in view, false);
     assert.ok(view.onPullRefresh); view.onPullRefresh(); assert.equal(h.pullRequests(), 1);
     view.onOpenAccount('missing'); assert.equal(h.entries.length, 0);
     h.focus(false); view.onAdd(); view.onOpenAccount('investment'); assert.equal(h.entries.length, 0);

@@ -14,10 +14,9 @@ import { SelectionRow } from '../../shared/ui/selection-row';
 import { SettingsScaffold } from '../settings/settings-scaffold';
 import { AccountGroupIcon } from './account-group-icon';
 import { accountAddAction } from './account-entry-navigation';
-import type { useManageAccounts } from './use-manage-accounts';
-import type { ReadOnlyManagementGroup } from './integrated-manage-accounts-binding';
+import type { useIntegratedManageAccounts } from './use-integrated-manage-accounts';
 
-type Model = ReturnType<typeof useManageAccounts> & { readOnlyGroups?: readonly ReadOnlyManagementGroup[] };
+type Model = ReturnType<typeof useIntegratedManageAccounts>;
 function AccountManagementSheet({ sheet }: { sheet: Model['sheet'] }) {
   const { colors, fontStyle } = useAppTheme();
   const reduceMotion = useReduceMotion();
@@ -61,7 +60,7 @@ function ArchivedAccountsCard({ rows, dividerColor, expanded, onToggle }: { rows
   </Card></View>;
 }
 
-export function ManageAccountsScreen({ onBack, onAdd, active, archived, archivedExpanded, onToggleArchived, bankRows, readOnlyGroups = [], showRows, message, notice, sheet, addDisabled, onRefresh }: Model) {
+export function ManageAccountsScreen({ onBack, onAdd, active, archived, archivedExpanded, onToggleArchived, bankRows, readOnlyGroups, showRows, message, notice, sheet, addDisabled, onRefresh }: Model) {
   const { colors, fontStyle, resolvedSurfaceStyle } = useAppTheme();
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }];
@@ -94,10 +93,10 @@ export function ManageAccountsScreen({ onBack, onAdd, active, archived, archived
         <Card border="outline">
           {bankRows.map((row, index) => <View key={row.id} style={index > 0 ? [styles.divider, { borderTopColor: dividerColor }] : undefined}>
             <SelectionRow label={row.name} value={row.amount} density="account-list" separator={false} showChevron={false}
-              accessibilityLabel={row.onPress ? 'Manage ' + row.name + ', ' + row.amount : undefined}
-              accessibilityHint={row.onPress ? "Open account actions" : undefined}
+              accessibilityLabel={'Manage ' + row.name + ', ' + row.amount}
+              accessibilityHint="Open account actions"
               disabled={row.disabled} onPress={row.onPress}
-              trailing={row.onPress ? <MaterialTabIcon name="more_horiz" weight={200} color={colors.textPrimary} /> : undefined} />
+              trailing={<MaterialTabIcon name="more_horiz" weight={200} color={colors.textPrimary} />} />
           </View>)}
         </Card>
       </View>}

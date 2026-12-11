@@ -97,7 +97,7 @@ test('Account and Manage Accounts group headings use one screen gutter and the s
 
 test('Archived Accounts is a collapsed-by-default single card disclosure with read-only rows', () => {
   const screen = read('src/features/accounts/manage-accounts-screen.tsx');
-  const hook = read('src/features/accounts/use-manage-accounts.ts');
+  const hook = read('src/features/accounts/use-integrated-manage-accounts.ts');
   const row = read('src/shared/ui/selection-row.tsx');
   const disclosure = read('src/shared/ui/disclosure-indicator.tsx');
   const formChevron = read('src/features/accounts/account-disclosure-chevron.tsx');
@@ -107,13 +107,13 @@ test('Archived Accounts is a collapsed-by-default single card disclosure with re
   const settings = read('src/shared/theme/tokens/components/settings.ts');
   const geometry = read('src/shared/theme/tokens/foundation/geometry.ts');
   const card = screen.slice(screen.indexOf('function ArchivedAccountsCard('), screen.indexOf('export function ManageAccountsScreen('));
-  const toggle = hook.slice(hook.indexOf('function toggleArchived()'), hook.indexOf('const bankRows ='));
+  const toggle = hook.slice(hook.indexOf('onToggleArchived: () => {'), hook.indexOf("message: 'Synthetic test storage only."));
   assert.match(hook, /const \[archivedExpanded, setArchivedExpanded\] = useState\(false\)/);
   assert.match(hook, /const hasArchived = archived.length > 0;/);
   assert.match(hook, /useEffect\(\(\) => \{\s*if \(!hasArchived\) setArchivedExpanded\(false\);\s*\}, \[hasArchived\]\)/);
-  assert.match(hook, /archivedExpanded: hasArchived && archivedExpanded, onToggleArchived: toggleArchived/);
-  assert.match(hook, /const \{ tap \} = useHapticFeedback\(\)/);
-  assert.match(toggle, /if \(!focused\(\) \|\| !hasArchived \|\| !root \|\| root.getSnapshot\(\) !== snapshot \|\| pendingRecovery \|\| editorRef.current \|\| submitting.current\) return;\s*tap\(\);\s*setArchivedExpanded\(value => !value\);/);
+  assert.match(hook, /archivedExpanded: hasArchived && archivedExpanded,\s*onToggleArchived: \(\) => \{/);
+  assert.match(hook, /\{ tap \} = useHapticFeedback\(\)/);
+  assert.match(toggle, /if \(!list \|\| !hasArchived \|\| editorRef.current \|\| submitting.current \|\| !liveList\(list\)\) return;\s*setArchivedExpanded\(value => !value\);\s*tap\(\);/);
   assert.equal((toggle.match(/\btap\(\)/g) ?? []).length, 1);
   assert.doesNotMatch(card, /useState|useEffect|useHapticFeedback|\btap\(\)/);
   assert.match(haptic, /if \(state.isReady && !state.hasReadError && state.enabled\) playTap\(\)/);

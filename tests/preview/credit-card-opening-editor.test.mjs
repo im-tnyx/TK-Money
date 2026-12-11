@@ -60,7 +60,7 @@ test('V7 shares the existing runtime and overview/detail models without live nat
   const journal=read('src/data/accounts/shared-v6-account-journal.ts');
   const provider=read('src/platform/accounts/accounts-provider.tsx');
   const route=read('src/features/accounts/use-add-account.ts');
-  const list=read('src/features/accounts/use-account-tab.ts');
+  const list=read('src/features/accounts/use-integrated-account-overview.ts');
   assert.match(runtime,/createVersionedAccountRuntime<SharedV7CreateCommand, SharedV7AccountRow, SharedV7FormContext, SharedV7FormValue>/);
   assert.match(runtime,/context: outstandingCardFormContext\(session, currencies, revision, ready\)/);
   assert.match(runtime,/list: async \(\) => verifySharedV7Rows\(await repository.list\(\)\)/);

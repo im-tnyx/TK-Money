@@ -120,9 +120,9 @@ test('Manage Accounts shares the Add Account route and admits synthetic Cash and
   const layout = read('src/app/(tabs)/more/_layout.tsx');
   const route = read('src/app/(tabs)/more/manage-accounts.tsx');
   const view = read('src/features/accounts/manage-accounts-screen.tsx');
-  const back = read('src/features/accounts/use-manage-accounts.ts');
+  const back = read('src/features/accounts/use-integrated-manage-accounts.ts');
   const entry = read('src/features/accounts/account-entry-navigation.ts');
-  const hook = read('src/features/accounts/use-account-entry-navigation.ts');
+  const hook = read('src/features/accounts/native-v10-account-navigation.ts');
   const account = read('src/features/accounts/account-screen.tsx');
   const editor = read('src/features/accounts/use-add-account.ts');
 
@@ -134,18 +134,9 @@ test('Manage Accounts shares the Add Account route and admits synthetic Cash and
   assert.match(route, /<NativeV10AccountEntryRoute kind="manage" \/>/);
   assert.match(view, /<SettingsScaffold title="Manage Accounts" onBack=\{onBack\} rightAction=\{\{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}\}/);
   assert.match(account, /rightAction: \{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}/);
-  assert.match(back, /const enabled = __DEV__ && synthetic/);
-  assert.match(back, /const entry = useAccountEntryNavigation\(\)/);
-  assert.match(back, /entry.onAdd\(\)/);
-  assert.match(back, /else entry.onBack\(\)/);
   assert.match(view, /<AccountManagementSheet sheet=\{sheet\} \/>/);
   assert.equal((view.match(/<BottomSheet\b/g) ?? []).length, 1);
-  assert.match(back, /const actionable = enabled && snapshot.value.bankManagement !== undefined && hasBankManagementRevision\(row\)/);
-  assert.match(back, /onPress: actionable \? \(\) => openBankActions\(target, snapshot.runtime\) : undefined/);
   assert.doesNotMatch(view, /<Pressable|<TextInput|<FlatList|onDelete|Default Cash/);
-  assert.match(hook, /useFocusEffect\(useCallback\(\(\) => \{ entry\.current\.reset\(\); \}/);
-  assert.match(hook, /entry\.current\.add\(router\)/);
-  assert.match(hook, /entry\.current\.backFromManage\(router\)/);
   assert.match(entry, /const gate = createSettingsNavigationGate\(\)/);
   assert.match(entry, /add: \(router: AccountEntryRouter\) => gate\.open\(\(\) => router\.push\('\/add-account'\)/);
   assert.match(entry, /backFromManage: \(router: AccountEntryRouter\) => gate\.open/);
@@ -155,12 +146,14 @@ test('Manage Accounts shares the Add Account route and admits synthetic Cash and
   assert.match(entry, /export function scheduleAccountEditorClose\([\s\S]*?if \(router\.canGoBack\(\)\) router\.back\(\);\s*else router\.replace\('\/\(tabs\)\/account'\);/);
   assert.match(editor, /saveAction: \{[^}]*disabled: !saveEditor.canSave/);
   assert.doesNotMatch(hook + entry, /expo-haptics/);
-  assert.match(hook, /onAdd: \(\) => \{ entry\.current\.add\(router\); \}/);
-  assert.match(hook, /onBack: \(\) => \{ entry\.current\.backFromManage\(router\); \}/);
-  assert.match(hook, /onOpenAccount: \(target: AccountDetailTarget\) => \{ entry\.current\.openDetail\(router, target, tap\); \}/);
   assert.match(entry, /add: \(router: AccountEntryRouter\) => gate\.open\(\(\) => router\.push\('\/add-account'\), \(\) => \{\}\)/);
   assert.match(entry, /backFromManage: \(router: AccountEntryRouter\) => gate\.open\(\(\) => \{[\s\S]*?\}, \(\) => \{\}\)/);
   assert.match(entry, /openDetail: [^\n]+, tap\)/);
+  assert.match(back, /binding.captureAdd\(list, focused\)/);
+  assert.match(back, /adapter.isEntryCurrent\(ticket, focused\) && currencyCurrent\(\)/);
+  assert.match(back, /gate.current.open\(\(\) => live.current.onExit\(initial.entry\), \(\) => \{\}\)/);
+  assert.match(hook, /entry.target.kind === 'add' \? '\/add-account'/);
+  assert.match(hook, /params: \{ accountEntry: token \}/);
   assert.doesNotMatch(hook, /\btap\(\)/);
   assert.doesNotMatch([view, back, hook, entry].join('\n'), /AsyncStorage|expo-sqlite|fetch\(|currencyPreferenceStore/);
 });

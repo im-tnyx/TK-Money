@@ -26,7 +26,7 @@ test('V10 development uses a fixed separate reserved filename and the existing e
   assert.match(fresh, /createIsolatedV10AccountComposition\(\(\) => open\(\)\)/);
   assert.match(fresh, /createReservedSyntheticConnectionOpener\(candidate, 'v10-development'\)/);
   assert.doesNotMatch(fresh, /\.initialize\(|getNativeV10AccountCandidate\(|getNativeSyntheticAccountsOwner\(/);
-  assert.match(provider, /const owner = createNativeAccountsOwner\(null\)/);
+  assert.doesNotMatch(provider, /createNativeAccountsOwner|createNativeSqliteDatabase|useAccountsRoot|useSyntheticAccountsRoot|blockedLegacy/);
   assert.match(provider, /createIntegratedAccountScreenAdapter\(getNativeV10DevelopmentOwner\(\)\)/);
   assert.doesNotMatch(routes, /getNativeV10DevelopmentOwner|SYNTHETIC_V10_DEVELOPMENT_DATABASE_NAME/);
   assert.doesNotMatch(native, /deleteDatabase|DROP TABLE/);

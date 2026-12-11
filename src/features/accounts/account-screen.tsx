@@ -9,9 +9,9 @@ import { SelectionRow } from '../../shared/ui/selection-row';
 import { AccountGroupIcon } from './account-group-icon';
 import { accountAddAction } from './account-entry-navigation';
 import type { AccountAmount, BalanceTone } from './account-overview';
-import type { useAccountTab } from './use-account-tab';
+import type { buildIntegratedAccountOverviewPresentation } from './integrated-account-overview-presentation';
 
-export function AccountScreen({ onAdd, addDisabled, overview, message, footerNotice, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, recovery, onEnableSynthetic, onTogglePreview, onOpenAccount, entryRoutesReady = true }: ReturnType<typeof useAccountTab> & { entryRoutesReady?: boolean }) {
+export function AccountScreen({ onAdd, addDisabled, overview, message, footerNotice, onRefresh, refreshLabel, onPullRefresh, refreshing, recovery, onOpenAccount, entryRoutesReady = true }: ReturnType<typeof buildIntegratedAccountOverviewPresentation> & { entryRoutesReady?: boolean }) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
@@ -103,8 +103,6 @@ export function AccountScreen({ onAdd, addDisabled, overview, message, footerNot
           {recovery.onAcknowledge && <Button label={recovery.acknowledgeLabel} variant="outline" disabled={recovery.blocked} onPress={recovery.onAcknowledge} />}
         </View>
       </Card>}
-      {onEnableSynthetic && <Button label="Use synthetic account storage" variant="outline" onPress={onEnableSynthetic} />}
-      {onTogglePreview && <Button label={preview ? 'Hide sample accounts' : 'Preview sample accounts'} variant="outline" onPress={onTogglePreview} />}
       {footerNotice !== null && <Text style={caption}>{footerNotice}</Text>}
     </View>
   </ScreenScaffold>;

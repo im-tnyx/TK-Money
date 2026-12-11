@@ -16,8 +16,6 @@ import { CARD_DAY_LABELS, CARD_MONTH_DAYS, formatCardMonthDay, creditCardDraftMe
 import { daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, formatCalendarDateDisplay, formatCalendarNavigationLabel, localCalendarToday, type CalendarAccountGroup, type CalendarDatePicker, type CalendarMode, type CalendarStep, type LoanDateField } from './calendar-date-draft';
 import { calendarHeaderPageSpan, calendarPageIndex, calendarPagePart, calendarPeriodChoices, calendarYearRange, navigateCalendarPicker, type CalendarNavigationIntent } from './calendar-picker-navigation';
 import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction, type AccountSetupSession, type CurrencyChange } from './account-setup-session';
-import { sharedFormContext } from './application/shared-account-form';
-import { useSyntheticSharedEditor } from './use-synthetic-shared-editor';
 import { useV9AccountEditor } from './use-v9-account-editor';
 import { sharedV9FormContext } from './application/shared-v9-account-runtime';
 import type { V9Runtime } from './application/loan-confirmation-interaction';
@@ -25,14 +23,13 @@ import type { V10Runtime } from './application/investment-confirmation-interacti
 import { sharedV10FormContext } from './application/shared-v10-account-runtime';
 import type { IntegratedAddOptions } from './integrated-add-account-binding';
 
-/** No default V9/V10 activation. A separate isolated composition may inject an
- * initialized runtime for this mount; never switch owners in an editor. */
-export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null = null, integrated?: IntegratedAddOptions) {
+/** The live route supplies its admitted V10 runtime; explicit isolated V9/V10
+ * fixtures may inject their owner. No default or legacy Save path. */
+export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null, integrated?: IntegratedAddOptions) {
   const initialV9 = useRef(v9Runtime);
   const isolated = integrated !== undefined;
   const initialIsolated = useRef(isolated);
   if (initialIsolated.current !== isolated) throw new Error('Account editor composition changed');
-  const allowLegacy = !v9Runtime && !isolated;
   const entryCurrent = () => !integrated || integrated.isCurrent();
   if (initialV9.current !== v9Runtime) throw new Error('Account editor owner changed');
   const router = useRouter();
@@ -102,16 +99,6 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null = null, i
   const menuAnchors = useRef(new Map<number, NativePopupAnchor>());
   useLayoutEffect(() => { menuOrigin.current = activeMenu; }, [activeMenu]);
   const formOverlayBlocked = baseSheetRequested || activeMenu !== null || exitRequested;
-  const legacySaveEditor = useSyntheticSharedEditor(
-    sharedFormContext(current, available ? accountCurrencies(preferences) : [], editRevision, available && sceneReady && !formOverlayBlocked && allowLegacy),
-    () => {
-      const latest = getSnapshot();
-      const ready = latest.isReady && !latest.hasReadError;
-      return sharedFormContext(ready ? reconcileAccountSetup(current, latest.preferences) : current,
-        ready ? accountCurrencies(latest.preferences) : [], editRevision,
-        ready && sceneReady && !formOverlayBlocked && allowLegacy && navigation.isFocused() && !closing.current && latestEdit.current === editRevision);
-    }, allowLegacy,
-  );
   // The review sheet blocks native edits, but must not block its own live
   // origin validation. All other overlays still block financial admission.
   const isolatedFormContext = v9Runtime && 'version' in v9Runtime ? sharedV10FormContext : sharedV9FormContext;
@@ -124,7 +111,7 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null = null, i
         ready ? accountCurrencies(latest.preferences) : [], editRevision,
         ready && sceneReady && !formOverlayBlocked && entryCurrent() && navigation.isFocused() && !closing.current && latestEdit.current === editRevision);
     }, () => navigation.isFocused() && !closing.current && !exitRequested, integrated);
-  const saveEditor = v9Runtime || isolated ? v9Editor : legacySaveEditor;
+  const saveEditor = v9Editor;
   const sheetRequested = current.pickerOpen || activeModeEditor !== null || activeCardDayPicker !== null || activeCalendarDatePicker !== null || activeCurrencyChange !== null || v9Editor.reviewActive;
   const sheetVisible = sceneReady && sheetRequested && !exitRequested;
   const { interactionBlocked: overlayBlocked, preventRemove } = accountEditorInteraction(sheetRequested, activeMenu !== null, exitRequested);

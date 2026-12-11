@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
-import type { useAccountTab } from './use-account-tab';
-import type { useAccountDetail } from './use-account-detail';
+import type { buildIntegratedAccountOverviewPresentation } from './integrated-account-overview-presentation';
+import type { useIntegratedAccountDetail } from './use-integrated-account-detail';
 import { buildAccountDetail, type AccountDetailModel } from './account-detail-model';
 import { useAccountDetailMonth } from './use-account-detail-month';
 import { formatAccountAmount, type AccountOverview } from './account-overview';
@@ -16,8 +16,8 @@ type Selection = Readonly<{ id: string; view: ReturnType<ReadRuntime['getSnapsho
 type ReadResult = Readonly<{ selection: Selection; history: SharedAccountHistory | null; failed: boolean }>;
 const warning = 'Isolated synthetic read only. Do not enter real financial data.';
 const noop = () => {};
-type ReadPresentation = Readonly<{ kind: 'detail'; props: ReturnType<typeof useAccountDetail> }> |
-  Readonly<{ kind: 'list'; props: ReturnType<typeof useAccountTab> }>;
+type ReadPresentation = Readonly<{ kind: 'detail'; props: ReturnType<typeof useIntegratedAccountDetail> }> |
+  Readonly<{ kind: 'list'; props: ReturnType<typeof buildIntegratedAccountOverviewPresentation> }>;
 
 /** Explicit injected test composition. Reuse existing screens, no new
  * navigation route, native opener, account writer or provider activation.
@@ -78,9 +78,9 @@ export function useIsolatedV9AccountRead(runtime: ReadRuntime): ReadPresentation
   const ready = view.status === 'ready' && !view.busy && !view.recovery && !view.bankRecovery && !view.editor;
   return { kind: 'list', props: { onAdd: noop, addDisabled: true, overview,
     message: overview ? null : 'Verified accounts unavailable. Resolve storage or recovery in the owner.',
-    footerNotice: warning, preview: false, refreshing: false, refreshLabel: 'Refresh accounts',
+    footerNotice: warning, refreshing: false, refreshLabel: 'Refresh accounts',
     onRefresh: ready ? () => { if (runtime.getSnapshot() === view) { tap(); void runtime.refresh().catch(() => {}); } } : undefined,
-    onPullRefresh: undefined, recovery: undefined, onEnableSynthetic: undefined, onTogglePreview: undefined,
+    onPullRefresh: undefined, recovery: undefined,
     onOpenAccount: id => {
       if (!ready || runtime.getSnapshot() !== view || !overview?.groups.some(group => group.rows.some(row => row.id === id))) return;
       tap(); setSelection(Object.freeze({ id, view }));

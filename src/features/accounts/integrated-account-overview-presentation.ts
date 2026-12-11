@@ -1,12 +1,32 @@
 import type { IntegratedV10Snapshot } from '../../platform/accounts/isolated-account-upgrade-orchestrator';
 import type { CurrencyPreferences } from '../../shared/currency/currency-preference';
 import type { createSettingsNavigationGate } from '../settings/settings-navigation';
-import { canRecoverAccount, type IntegratedAccountAction } from './account-recovery-presentation';
+import { canRecoverAccount, type IntegratedAccountAction, type AccountRecoveryPresentation } from './account-recovery-presentation';
 import type { AccountOverview } from './account-overview';
 import type { IntegratedAccountEntry, IntegratedAccountScreenTarget, createIntegratedAccountScreenAdapter } from './integrated-account-screen-adapter';
-import type { useAccountTab } from './use-account-tab';
 
 export type IntegratedOverviewAdapter = ReturnType<typeof createIntegratedAccountScreenAdapter>;
+
+/** Presentation contract shared by the live overview and explicit read fixtures.
+ * Callers may use asynchronous dispatch, but the view owns only void actions. */
+export type AccountOverviewScreenModel = Readonly<{
+  overview: AccountOverview | null;
+  message: string | null;
+  addDisabled: boolean;
+  footerNotice: string | null;
+  onAdd: () => void;
+  onOpenAccount: (accountId: string) => void;
+  onRefresh: (() => void) | undefined;
+  refreshLabel: string;
+  onPullRefresh: (() => void) | undefined;
+  refreshing: boolean;
+  recovery: (AccountRecoveryPresentation & Readonly<{
+    onInspect: () => void;
+    onResume: (() => void) | undefined;
+    onCancel: (() => void) | undefined;
+    onAcknowledge: (() => void) | undefined;
+  }>) | undefined;
+}>;
 type Options = Readonly<{
   preferences: CurrencyPreferences | null;
   isCurrencyCurrent: () => boolean;
@@ -37,7 +57,7 @@ export function requestIntegratedOverviewRefresh(adapter: IntegratedOverviewAdap
  * No sample/legacy fallback or new balance calculation. The caller owns
  * route focus, the existing navigation gate and pull indicator. */
 export function buildIntegratedAccountOverviewPresentation(adapter: IntegratedOverviewAdapter,
-    shown: IntegratedV10Snapshot, options: Options) {
+    shown: IntegratedV10Snapshot, options: Options): AccountOverviewScreenModel {
   const status = adapter.getStatus(shown);
   let overview: AccountOverview | null = null;
   let message = status.message;
@@ -79,13 +99,12 @@ export function buildIntegratedAccountOverviewPresentation(adapter: IntegratedOv
   return {
     overview, message, addDisabled,
     footerNotice: message === null ? warning.trim() : null,
-    preview: false,
     onAdd: () => enter({ kind: 'add' }),
     onOpenAccount: (accountId: string) => enter({ kind: 'detail', source: 'saved', accountId }),
     onRefresh: rootAction ? () => dispatch(rootAction.action) : undefined,
     refreshLabel: rootAction?.label ?? 'Retry account refresh',
     onPullRefresh: status.entryAllowed || options.refreshing ? options.onPullRefresh : undefined,
     refreshing: options.refreshing,
-    recovery, onEnableSynthetic: undefined, onTogglePreview: undefined,
-  } satisfies ReturnType<typeof useAccountTab>;
+    recovery,
+  };
 }

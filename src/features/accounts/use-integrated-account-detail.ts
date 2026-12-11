@@ -11,7 +11,6 @@ import type { IntegratedAccountEntry, createIntegratedAccountScreenAdapter } fro
 import { BANK_MODE_TYPES, bankModeAvailability, createBankModeState, updateBankModes,
   type BankModeAction, type BankModeState } from './bank-payment-mode-draft';
 import type { SavedModeAction } from './saved-bank-mode-intent';
-import type { useAccountDetail } from './use-account-detail';
 import { useAccountDetailMonth } from './use-account-detail-month';
 
 type Adapter = ReturnType<typeof createIntegratedAccountScreenAdapter>;
@@ -21,7 +20,7 @@ type Sheet = Readonly<{ key: number; verified: IntegratedDetailRead; preferences
   kind: 'list' | 'add' | 'edit' | 'delete'; draft: BankModeState; modeId?: string }>;
 
 export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAccountEntry,
-    onExit: (entry: IntegratedAccountEntry) => void, isSceneCurrent: () => boolean = () => true): ReturnType<typeof useAccountDetail> {
+    onExit: (entry: IntegratedAccountEntry) => void, isSceneCurrent: () => boolean = () => true) {
   const [initial] = useState(() => ({ adapter, entry, binding: bindIntegratedAccountDetail(adapter, entry, isSceneCurrent) }));
   const binding = initial.binding;
   const shown = useSyncExternalStore(initial.adapter.subscribe, initial.adapter.getSnapshot, initial.adapter.getSnapshot);

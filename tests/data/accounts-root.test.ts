@@ -27,8 +27,7 @@ test('actual root provider mounts once, blocks production and selects only inert
   const provider = readFileSync('src/platform/accounts/accounts-provider.tsx', 'utf8');
   assert.equal((layout.match(/<AccountsProvider>/g) ?? []).length, 1);
   assert.match(layout, /<CurrencyProvider><AccountsProvider><AppStack \/><\/AccountsProvider><\/CurrencyProvider>/);
-  assert.match(provider, /return createAccountsRoot\(location === null \? null : \(\) => createNativeSqliteDatabase\(location\)\)/);
-  assert.match(provider, /const owner = createNativeAccountsOwner\(null\)/);
+  assert.doesNotMatch(provider, /createNativeAccountsOwner|createNativeSqliteDatabase|useAccountsRoot|useSyntheticAccountsRoot|blockedLegacy/);
   assert.match(provider, /typeof __DEV__ === 'undefined' \|\| !__DEV__ \|\| \(Platform.OS !== 'android' && Platform.OS !== 'ios'\)/);
   assert.match(provider, /return Object.freeze\(\{ status: 'blocked', adapter: null \}\)/);
   assert.equal((provider.match(/\bgetNativeV10DevelopmentOwner\(/g) ?? []).length, 1);
@@ -36,10 +35,7 @@ test('actual root provider mounts once, blocks production and selects only inert
   assert.match(provider, /return Object.freeze\(\{ status: 'restart-required', adapter: null \}\)/);
   assert.match(provider, /const selection = selectV10Development\(\)/);
   assert.match(provider, /<AccountsContext.Provider value=\{selection\}>/);
-  assert.match(provider, /root: null, snapshot: null, synthetic: false, enableSynthetic: undefined/);
   assert.doesNotMatch(provider, /getNativeSyntheticAccountsOwner\(|getNativeV10AccountCandidate\(/);
-  assert.match(provider, /export function useAccountsRoot\(\) \{[\s\S]*?const root = owner;/);
-  assert.match(provider, /synthetic: false, enableSynthetic: undefined/);
   assert.doesNotMatch(provider, /useEffect\(|\.initialize\(|\.close\(|\bopenSyntheticAccountsConnection\(/);
 });
 

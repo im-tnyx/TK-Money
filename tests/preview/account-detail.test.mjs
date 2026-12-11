@@ -5,15 +5,17 @@ const read = file => readFileSync(file, 'utf8');
 
 test('account rows open standalone detail by stable ID through existing navigation gate', () => {
   const screen = read('src/features/accounts/account-screen.tsx');
-  const hook = read('src/features/accounts/use-account-tab.ts');
-  const entry = read('src/features/accounts/account-entry-navigation.ts');
+  const hook = read('src/features/accounts/integrated-account-overview-presentation.ts');
+  const entry = read('src/features/accounts/native-v10-account-navigation.ts');
   const root = read('src/app/_layout.tsx');
   const route = read('src/app/account-detail.tsx');
   assert.match(screen, /onPress=\{\(\) => onOpenAccount\(row.id\)\}/);
-  assert.match(hook, /onOpenAccount\(\{ accountId, source: preview \? 'sample' : 'saved' \}\)/);
-  assert.match(entry, /openDetail: [\s\S]*?gate.open\(\(\) => router.push\(\{ pathname: '\/account-detail', params: target \}\), tap\)/);
   assert.match(root, /<Stack.Screen name="account-detail" options=\{\{ animation: reduceMotion \? 'none' : 'default' \}\}/);
   assert.match(route, /<BackdropTargetProvider><NativeV10AccountEntryRoute kind="detail" \/><\/BackdropTargetProvider>/);
+  assert.match(hook, /kind: 'detail', source: 'saved', accountId/);
+  assert.match(hook, /adapter.captureEntry\(shown, target, options.isFocused\)/);
+  assert.match(entry, /entry.target.kind === 'detail' \? '\/account-detail'/);
+  assert.match(entry, /params: \{ accountEntry: token \}/);
 });
 
 test('detail uses centered shared toolbar, daily card with date, deposit, withdraw and rows', () => {
@@ -29,18 +31,19 @@ test('detail uses centered shared toolbar, daily card with date, deposit, withdr
   assert.doesNotMatch(standalone, /bottomNavigation/);
 });
 
-test('detail reads saved source only while root ready and cancels stale route reads; sample is dev-only', () => {
-  const hook = read('src/features/accounts/use-account-detail.ts');
+test('detail reads saved source only while V10 is ready and cancels stale native route reads', () => {
+  const hook = read('src/features/accounts/use-integrated-account-detail.ts');
   const root = read('src/platform/accounts/synthetic-accounts-owner.ts');
-  assert.match(hook, /parseAccountDetailTarget\(idParam, sourceParam\)/);
-  assert.match(hook, /source !== 'saved' \|\| rootStatus !== 'ready'/);
-  assert.match(hook, /readHistory\(accountId\)/);
-  assert.match(hook, /return \(\) => \{ active = false; \}/);
-  assert.match(hook, /read\?\.accountId === accountId && read\?\.retry === retry/);
-  assert.match(hook, /target\?\.source === 'sample' && __DEV__ && rootStatus === 'blocked'/);
   assert.match(root, /async function readHistory[\s\S]*?snapshot.status !== 'shared'[\s\S]*?current.getSnapshot\(\).recovery \|\| current.getSnapshot\(\).bankRecovery[\s\S]*?readSharedV5AccountHistory\(sharedDb, accountId\) : await readSharedAccountHistory\(sharedDb, accountId\)/);
   assert.match(root, /target === 5 && \(current.getSnapshot\(\).busy \|\| current.getSnapshot\(\).revision !== revision\)/);
   assert.doesNotMatch(hook, /\.create\(|\.manage\(|\.commit\(|expo-sqlite|\/data\//);
+  const binding = read('src/features/accounts/integrated-account-detail-binding.ts');
+  assert.match(binding, /entry.target.source !== 'saved'/);
+  assert.match(binding, /adapter.getStatus\(shown\).entryAllowed/);
+  assert.match(hook, /binding.read\(ticket, selected, focused\)/);
+  assert.match(hook, /if \(current\(\)\) setRead/);
+  assert.match(hook, /return \(\) => \{ if \(activeRead.current === selection\) activeRead.current = null; \}/);
+  assert.doesNotMatch(hook + binding, /sampleAccountHistory|useSyntheticAccountsRoot/);
 });
 
 test('detail renders one non-sticky monthly summary card with account balance and existing bank actions', () => {
@@ -152,7 +155,7 @@ test('history density reduces only the daily header and transaction rows without
 });
 
 test('Bank detail reads persisted ordered metadata and writes only through the verified lifecycle runtime', () => {
-  const hook = read('src/features/accounts/use-account-detail.ts');
+  const hook = read('src/features/accounts/use-integrated-account-detail.ts');
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const history = read('src/data/accounts/shared-account-history.ts');
   assert.match(history, /inspectSharedAccountJournalInSession\(session\)/);
@@ -161,18 +164,19 @@ test('Bank detail reads persisted ordered metadata and writes only through the v
   assert.match(history, /version === 4 \? await inspectSharedV4AccountJournalInSession\(session\) : await inspectSharedAccountJournalInSession\(session\)/);
   assert.match(history, /if \(pending.status !== 'empty'\) throw new Error\('Account recovery required'\)/);
   assert.match(history, /\.\.\.\(lifecycle \? \{ bankRevision: lifecycle.revision \} : \{\}\)/);
-  assert.match(hook, /current\?\.history\?\.account.type === 'bank'/);
-  assert.match(hook, /paymentModes.map\(mode => \(\{ id: mode.id, name: mode.name, kind: mode.kind, label:/);
   assert.match(detail, /<SavedBankPaymentModes rows=\{paymentModes\} actions=\{savedModeActions\} \/>/);
-  assert.match(hook, /getSavedBankModeTarget\(current.history, snapshot.value, revision\)/);
-  assert.match(hook, /runtime.manageBankPaymentMode\(intent, displayed.revision\)/);
   assert.doesNotMatch(detail, /expo-sqlite|cardNumber|pinCode/);
+  const binding = read('src/features/accounts/integrated-account-detail-binding.ts');
+  assert.match(binding, /verified.history.account.type === 'bank' \? verified.history.paymentModes.map/);
+  assert.match(binding, /getSavedBankModeTarget\(verified.history, verified.entry.snapshot.value,/);
+  assert.match(binding, /runtime.manageBankPaymentMode\(intent, verified.entry.snapshot.value.revision\)/);
+  assert.match(hook, /binding.project\(verified, preferences, month.month\)/);
 });
 
 test('saved Bank detail puts verified linked mode count and shared Link action inside the balance card', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
-  const hook = read('src/features/accounts/use-account-detail.ts');
+  const hook = read('src/features/accounts/use-integrated-account-detail.ts');
   const content = detail.slice(detail.indexOf('<Card border="outline">'), detail.indexOf('</Card>') + '</Card>'.length);
   assert.match(content, /onPress=\{onOpenPaymentModes\}[\s\S]*?>\{paymentModes\.length === 0 \? 'Linked Payment Modes' : `\$\{paymentModes\.length\} Linked Payment \$\{paymentModes\.length === 1 \? 'Mode' : 'Modes'\}`\}<[\s\S]*?<BankPaymentModeAddButton canAdd=\{canAddPaymentMode\} onAdd=\{onAddPaymentMode\} label="Link"/);
   assert.match(content, /accessibilityValue=\{\{ text: String\(paymentModes.length\) \}\}/);
@@ -181,11 +185,11 @@ test('saved Bank detail puts verified linked mode count and shared Link action i
   assert.match(detail, /overlay=\{usesCalendarMonth && \(monthPicker !== null \|\| paymentModes !== null\) && <BottomSheet[\s\S]*?<BankModeEditor \{\.\.\.modeEditor\} \/>[\s\S]*?<SavedBankPaymentModes rows=\{paymentModes\} actions=\{savedModeActions\} \/>/);
   assert.match(bank, /export function BankPaymentModeAddButton\(\{ canAdd, onAdd, label = 'Add' \}[\s\S]*?<Button label=\{label\}[\s\S]*?variant="outline" size="xs" width=\{accountFormTokens.paymentMode.addButtonWidth\}/);
   assert.match(bank, /<BankPaymentModeAddButton canAdd=\{canAdd\} onAdd=\{onAdd\}/);
-  assert.match(hook, /requestedSheet\?\.accountId === accountId && requestedSheet\?\.retry === retry && requestedSheet\?\.revision === revision/);
-  assert.match(hook, /return \(\) => \{ focus.current = false; focusEpoch.current\+\+; updateSheet\(null\); Keyboard.dismiss\(\); \}/);
-  assert.match(hook, /canApply: !isSubmitting && action !== null && !!displayedIntent\(paymentSheet, action\)/);
   assert.match(detail, /!modeWritesAvailable && <Text style=\{caption\}>Adding payment modes/);
   assert.match(detail, /Adding payment modes to a saved bank account is not available yet/);
+  assert.match(hook, /requestedSheet.verified === verified &&\s*requestedSheet.preferences === preferences/);
+  assert.match(hook, /focusRef.current = null;\s*activeRead.current = null;\s*updateSheet\(null\);\s*Keyboard.dismiss\(\)/);
+  assert.match(hook, /canApply: !isSubmitting && action !== null && !!binding\?\.modeIntent\(paymentSheet.verified, action\)/);
 });
 
 test('saved Bank sheet shares the form identity and enables separate Edit/Delete only with verified actions', () => {
@@ -234,7 +238,7 @@ test('shared account detail omits the history heading for all groups without dro
 
 test('linked payment mode disclosure uses stable compact SVG geometry with a 6dp gap and follows the actual list sheet', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
-  const hook = read('src/features/accounts/use-account-detail.ts');
+  const hook = read('src/features/accounts/use-integrated-account-detail.ts');
   const icons = read('src/shared/ui/material-symbol.tsx');
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
   const trigger = detail.slice(detail.indexOf('<Pressable accessibilityRole="button" accessibilityLabel="Linked Payment Modes"'), detail.indexOf('<BankPaymentModeAddButton canAdd='));
@@ -252,28 +256,26 @@ test('linked payment mode disclosure uses stable compact SVG geometry with a 6dp
   assert.match(icons, /arrow_right: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M404-335\.69v-288\.62L548\.31-480 404-335\.69Z'/);
   assert.match(icons, /arrow_drop_down: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M480-411\.69 335\.69-556h288\.62L480-411\.69Z'/);
   assert.match(hook, /onOpenPaymentModes: \(\) => openPaymentSheet\('list'\)/);
-  assert.match(hook, /function closePaymentSheet\(displayed: PaymentSheet \| null\) \{\s*if \(!displayed \|\| submitting.current \|\| sheetRef.current\?\.key !== displayed.key\) return;\s*Keyboard.dismiss\(\);\s*updateSheet\(null\);/);
   assert.match(detail, /onDismiss=\{monthPicker \? monthPicker.onDismiss : onDismissPaymentSheet\}/);
+  assert.match(hook, /function closePaymentSheet\(displayed: Sheet \| null\) \{\s*if \(!displayed \|\| submitting.current \|\| sheetRef.current\?\.key !== displayed.key \|\| !focused\(\)\) return;\s*updateSheet\(null\);\s*Keyboard.dismiss\(\)/);
 });
 
 
 test('saved mode confirmation binds exact sheet, runtime and stable IDs; no draft Apply or direct storage access', () => {
-  const hook = read('src/features/accounts/use-account-detail.ts');
+  const hook = read('src/features/accounts/use-integrated-account-detail.ts');
   const detail = read('src/features/accounts/account-detail-screen.tsx');
-  assert.match(hook, /!submitting.current && sheetRef.current === displayed/);
-  assert.match(hook, /root.getSnapshot\(\) === snapshot/);
-  assert.match(hook, /!__DEV__ \|\| !synthetic \|\| !currentSheet\(displayed\) \|\| !displayed.binding/);
-  assert.match(hook, /now.runtime !== displayed.binding.runtime/);
-  assert.match(hook, /prepareSavedBankModeIntent\(displayed.binding.target, now.runtime.getSnapshot\(\), action\)/);
-  assert.match(hook, /displayed.kind === 'edit' && displayed.modeId/);
-  assert.match(hook, /submitting.current = token;[^]*?tap\(\);[^]*?await runtime.manageBankPaymentMode\(intent, displayed.revision\)/);
-  assert.match(hook, /focusEpoch.current !== epoch/);
-  assert.match(hook, /usePreventRemove\(isSubmitting \|\| month.picker !== null, \(\) => \{ if \(!submitting.current && month.isOpen\(\)\) month.close\(\); \}\)/);
   assert.match(detail, /dismissDisabled=\{isSubmitting\}/);
   assert.match(detail, /accessibilityLabel="Confirm delete payment mode"[^]*?onPress=\{deleteConfirmation.onConfirm\}/);
   assert.match(detail, /Only the linked payment mode is removed. Financial history is retained/);
-  assert.doesNotMatch(hook, /type: 'apply'|type: 'remove'|expo-sqlite|Date.now\(|randomUUID\(/);
   assert.equal((detail.match(/<BottomSheet\b/g) ?? []).length, 1);
+  const binding = read('src/features/accounts/integrated-account-detail-binding.ts');
+  assert.match(hook, /!submitting.current && sheetRef.current === displayed/);
+  assert.match(hook, /displayed.verified === verified && displayed.preferences === preferences && liveRead\(\)/);
+  assert.match(binding, /if \(!intent \|\| !selected\(\) \|\| !currentRead\(verified\)\) return null/);
+  assert.match(binding, /runtime.manageBankPaymentMode\(intent, verified.entry.snapshot.value.revision\)/);
+  assert.match(hook, /displayed.kind === 'edit' && displayed.modeId/);
+  assert.match(hook, /usePreventRemove\(paymentSheet !== null \|\| isSubmitting \|\| month.picker !== null/);
+  assert.doesNotMatch(hook, /type: 'apply'|type: 'remove'|expo-sqlite|Date.now\(|randomUUID\(/);
 });
 
 test('integrated Detail reuses the existing screen with a pinned saved entry and exact read selection', () => {
@@ -318,9 +320,8 @@ test('integrated Bank mode actions use verified row and revision, one claim and 
   assert.doesNotMatch(hook + binding, /\.stage\(|\.commit\(|\.manageBank\(|\.manageCash\(|\.manageBankMetadata\(|router\.replace\(/);
 });
 
-test('Detail month pill uses one shared calendar sheet and verified monthly projection in both controllers', () => {
+test('Detail month pill uses one shared calendar sheet and verified monthly projection in the live and explicit fixture controllers', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
-  const live = read('src/features/accounts/use-account-detail.ts');
   const integrated = read('src/features/accounts/use-integrated-account-detail.ts');
   const month = read('src/features/accounts/use-account-detail-month.ts');
   const binding = read('src/features/accounts/integrated-account-detail-binding.ts');
@@ -341,7 +342,7 @@ test('Detail month pill uses one shared calendar sheet and verified monthly proj
   assert.match(older, /monthPicker: model \? month.picker : null/);
   assert.match(older, /buildAccountDetail\(selection.id, read.history, money => formatAccountAmount\(money, preferences\), month.month\)/);
   assert.match(older, /if \(month.isOpen\(\)\) \{ month.close\(\); return; \}/);
-  for (const controller of [live, integrated, older]) {
+  for (const controller of [integrated, older]) {
     assert.match(controller, /monthAction: \{ label: month.label, accessibilityLabel: 'Choose summary month, ' \+ month.fullLabel,[\s\S]*?onPress: month.open \}/);
     assert.doesNotMatch(controller, /trailingIcon: 'arrow_drop_down'/);
   }
@@ -352,10 +353,9 @@ test('Detail month pill uses one shared calendar sheet and verified monthly proj
   assert.match(month, /useFocusEffect\(useCallback\(\(\) => close, \[scope, close\]\)\)/);
   assert.match(month, /if \(displayed.mode !== 'month'\) return;\s*const next = encodeCalendarDate\(displayed.year, value, 1\)/);
   assert.match(month, /setSelection\(\{ scope: displayed.scope, month: selected \}\)/);
-  assert.match(live, /buildAccountDetail\(target.accountId, history, money => formatAccountAmount\(money, preferences\), month.month\)/);
   assert.match(integrated, /binding.project\(verified, preferences, month.month\)/);
   assert.match(binding, /buildAccountDetail\(target.accountId, verified.history, money => formatAccountAmount\(money, preferences\), month\)/);
-  for (const controller of [live, integrated]) {
+  for (const controller of [integrated]) {
     assert.match(controller, /if \(month.isOpen\(\) \|\|/);
     assert.match(controller, /disabled: !model \|\| isSubmitting \|\| paymentSheet !== null \|\| month.picker !== null, onPress: month.open/);
     assert.match(controller, /if \(month.isOpen\(\)\) \{ month.close\(\); return; \}/);
