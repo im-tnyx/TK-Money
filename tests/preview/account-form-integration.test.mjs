@@ -12,7 +12,7 @@ test('account currency selector has circular token-owned icons, visible ISO iden
   assert.match(selector, /borderRadius: currencySelectorTokens\.radius/);
   assert.match(selector, /<ScrollView horizontal keyboardShouldPersistTaps="handled" nestedScrollEnabled/);
   assert.match(selector, /viewport: \{ flexGrow: 0, flexShrink: 1, minWidth: currencySelectorTokens\.touchSize \}/);
-  assert.match(selector, /choices\.length \* currencySelectorTokens\.touchSize/);
+  assert.match(selector, /itemCount \* currencySelectorTokens\.touchSize/);
   assert.match(selector, /justifyContent: 'flex-end'/);
   assert.doesNotMatch(selector, /flexWrap:/);
   assert.match(fields, /<AccountFieldRow label=\{label\} leading=\{\{ symbol: currencySymbol \}\}>[\s\S]*?<InputField key=\{moneyInputKey\}[\s\S]*?grow \/>\s*<\/View>\s*\{choices\}\s*<\/AccountFieldRow>/);
@@ -710,4 +710,59 @@ test('Account Name callback carries its rendered form revision and checks it bef
   const reducer = read('src/features/accounts/account-setup-session.ts');
   assert.match(hook, /onName: \(value: string\) => dispatch\(\{ type: 'name', group, formRevision: current.formRevision, value \}\)/);
   assert.match(reducer, /if \(action.type === 'name' && \(action.formRevision !== current.formRevision \|\| !isAccountNameDraft\(action.value\)\)\) return current;/);
+});
+
+test('Add Account always presents the main currency and an eligible trailing add action in the same token geometry', () => {
+  const selector = read('src/shared/ui/currency-selector.tsx');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  assert.match(controller, /currencyChoices: codes\.map\(\(code\)/);
+  assert.doesNotMatch(controller, /codes\.length > 1/);
+  assert.match(controller, /const canAddSubCurrency = available && getAvailableSubCurrencies\(preferences\)\.length > 0/);
+  assert.match(controller, /onAddCurrency: canAddSubCurrency \? openSubCurrency : undefined/);
+  assert.match(selector, /const itemCount = choices\.length \+ \(onAddCurrency \? 1 : 0\)/);
+  assert.match(selector, /\{onAddCurrency && <Pressable accessibilityRole="button" accessibilityLabel="Add Sub Currency"/);
+  assert.match(selector, /<View style=\{\[styles\.icon, \{ borderColor: colors\.surfaceBorder, borderWidth: currencySelectorTokens\.borderWidth/);
+  assert.match(selector, /<MaterialSymbol name="add" size=\{typographyTokens\.currencyChoiceSymbol\.fontSize\}/);
+});
+
+test('Add Sub Currency is routed only through the primary monetary field of each account form', () => {
+  const root = 'src/features/accounts/';
+  const fields = read(root + 'account-form-fields.tsx');
+  assert.match(fields, /<CurrencySelector choices=\{currencyChoices\} disabled=\{disabled\} onAddCurrency=\{onAddCurrency\}/);
+  for (const [file, label] of [['add-account-screen.tsx', 'Opening Amount'], ['credit-card-fields.tsx', 'Total Credit Limit'], ['loan-fields.tsx', 'Loan Amount'], ['investment-fields.tsx', 'Amount']]) {
+    const source = read(root + file);
+    const controls = source.match(/<AccountMoneyField\b[^]*?\/>/g) ?? [];
+    const withAdd = controls.filter(field => field.includes('onAddCurrency={onAddCurrency}'));
+    assert.equal(withAdd.length, 1);
+    assert.ok(withAdd[0].includes('label="' + label + '"'));
+  }
+});
+
+test('Add Sub Currency reuses the AccountSetupSheet host and existing option-row presentation', () => {
+  const picker = read('src/features/accounts/account-group-picker.tsx');
+  const view = read('src/features/accounts/add-account-screen.tsx');
+  assert.equal((picker.match(/<BottomSheet\b/g) ?? []).length, 1);
+  assert.equal((view.match(/<AccountSetupSheet\b/g) ?? []).length, 1);
+  assert.match(view, /subCurrencyAdd=\{subCurrencyAdd\}/);
+  assert.match(picker, /subCurrencyAdd \? 'Add Sub Currency'/);
+  assert.match(picker, /headerGap="compact" actionPresentation="center" footerSpacing=\{modeEditor \? "roomy" : "standard"\}/);
+  assert.match(picker, /<OptionRow key=\{code\} profile="emphasis" label=\{label\} selected=\{false\}/);
+  assert.match(picker, /dismissDisabled=\{subCurrencyAdd\?\.isSaving === true\}/);
+  assert.doesNotMatch(view + picker, /<CurrencyOptionSheet\b|<Modal\b/);
+});
+
+test('Add Sub Currency commits only current eligible display preferences and blocks competing form actions', () => {
+  const controller = read('src/features/accounts/use-add-account.ts');
+  assert.match(controller, /subCurrencyOrigin\.current = origin;[\s\S]*?setActiveSubCurrencyPicker\(origin\)/);
+  assert.match(controller, /if \(subCurrencyOrigin\.current !== origin \|\| subCurrencyPending\.current/);
+  assert.match(controller, /latest\.preferences !== origin\.expected[\s\S]*?!getAvailableSubCurrencies\(latest\.preferences\)\.some/);
+  assert.match(controller, /subCurrencyPending\.current = true;[\s\S]*?await commitCurrencyPreference\(\{ type: 'add', code \}, origin\.expected\)/);
+  assert.match(controller, /if \(saved\) \{\s*subCurrencyOrigin\.current = null;\s*setActiveSubCurrencyPicker\(null\);/);
+  assert.match(controller, /if \(subCurrencyOrigin\.current \|\| subCurrencyPending\.current\) return;/);
+  assert.match(controller, /const baseSheetRequested = [^\n]+activeSubCurrencyPicker !== null/);
+  assert.match(controller, /const sheetRequested = [^\n]+activeSubCurrencyPicker !== null/);
+  assert.match(controller, /!sheetRequested && !subCurrencyOrigin\.current && !subCurrencyPending\.current/);
+  assert.match(controller, /if \(subCurrencyOrigin\.current !== activeSubCurrencyPicker \|\| subCurrencyPending\.current\) return;/);
+  const add = controller.slice(controller.indexOf('async function addSubCurrency('), controller.indexOf('  const commonForm'));
+  assert.doesNotMatch(add, /dispatch\(|setDraftState\(|type: 'currency'/);
 });

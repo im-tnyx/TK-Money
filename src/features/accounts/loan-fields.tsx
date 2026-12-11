@@ -9,12 +9,12 @@ import type { useAddAccount } from './use-add-account';
 
 type LoanForm = NonNullable<ReturnType<typeof useAddAccount>['loanForm']>;
 
-export function LoanFields({ name, principal, emiAmount, fees, otherCharges, interestRate, startDate, startDateDisplay, startDateExpanded, firstEmiDate, firstEmiDateDisplay, dateExpanded, dateDisabled, moreDetailsOpen, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onPrincipal, onEmiAmount, onFees, onOtherCharges, onInterestRate, onOpenStartDate, onOpenDate, onToggleDetails }: LoanForm) {
+export function LoanFields({ name, principal, emiAmount, fees, otherCharges, interestRate, startDate, startDateDisplay, startDateExpanded, firstEmiDate, firstEmiDateDisplay, dateExpanded, dateDisabled, moreDetailsOpen, currencySymbol, currencyCode, moneyInputKey, currencyChoices, onAddCurrency, disabled, onName, onPrincipal, onEmiAmount, onFees, onOtherCharges, onInterestRate, onOpenStartDate, onOpenDate, onToggleDetails }: LoanForm) {
   const { colors, fontStyle } = useAppTheme();
   const currency = { currencySymbol, currencyCode, moneyInputKey, disabled };
   return <>
     <AccountNameField label="Name" value={name} disabled={disabled} onChange={onName} />
-    <AccountMoneyField label="Loan Amount" value={principal} onChange={onPrincipal} {...currency} currencyChoices={currencyChoices} />
+    <AccountMoneyField label="Loan Amount" value={principal} onChange={onPrincipal} {...currency} currencyChoices={currencyChoices} onAddCurrency={onAddCurrency} />
     <AccountMoneyField label="EMI Amount (Optional)" value={emiAmount} onChange={onEmiAmount} {...currency} />
     <CalendarDateField label="Loan Start Date" value={startDate} expanded={startDateExpanded} disabled={dateDisabled} onOpen={onOpenStartDate}
       display={startDateDisplay} showChevron={false} />

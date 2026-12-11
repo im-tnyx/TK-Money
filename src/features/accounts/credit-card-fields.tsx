@@ -9,13 +9,13 @@ import type { useAddAccount } from './use-add-account';
 type CreditCardForm = NonNullable<ReturnType<typeof useAddAccount>['creditCardForm']>;
 type DayPicker = NonNullable<ReturnType<typeof useAddAccount>['dayPicker']>;
 
-export function CreditCardFields({ name, outstandingAmount, creditLimit, availableLimitDisplay, creditUtilizationDisplay, creditUtilizationBasisPoints, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onOutstandingAmount, onCreditLimit, days }: CreditCardForm) {
+export function CreditCardFields({ name, outstandingAmount, creditLimit, availableLimitDisplay, creditUtilizationDisplay, creditUtilizationBasisPoints, currencySymbol, currencyCode, moneyInputKey, currencyChoices, onAddCurrency, disabled, onName, onOutstandingAmount, onCreditLimit, days }: CreditCardForm) {
   const { colors, fontStyle, financialFontStyle } = useAppTheme();
   const currency = { currencySymbol, currencyCode, moneyInputKey, disabled };
   return <>
       <AccountNameField label="Name" value={name} disabled={disabled} onChange={onName} />
       <AccountMoneyField label="Outstanding Amount" value={outstandingAmount} onChange={onOutstandingAmount} {...currency} />
-      <AccountMoneyField label="Total Credit Limit" value={creditLimit} onChange={onCreditLimit} {...currency} currencyChoices={currencyChoices} />
+      <AccountMoneyField label="Total Credit Limit" value={creditLimit} onChange={onCreditLimit} {...currency} currencyChoices={currencyChoices} onAddCurrency={onAddCurrency} />
       {days.map(({ field, label, value, expanded, disabled: dayDisabled, onOpen }) =>
         <Pressable key={field} accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: value + ' of every month' }}
           accessibilityState={{ expanded, disabled: dayDisabled }} disabled={dayDisabled} onPress={onOpen}

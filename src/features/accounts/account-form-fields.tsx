@@ -26,6 +26,7 @@ type MoneyFieldProps = TextFieldProps & {
   currencyCode: CurrencyCode;
   moneyInputKey: string;
   currencyChoices?: readonly CurrencyChoice[];
+  onAddCurrency?: () => void;
   allowNegative?: boolean;
 };
 
@@ -67,9 +68,9 @@ export function AccountNameField({ label, value, disabled, onChange }: TextField
   </AccountFieldRow>;
 }
 
-export function AccountMoneyField({ label, value, disabled, onChange, currencySymbol, currencyCode, moneyInputKey, currencyChoices = [], allowNegative = false }: MoneyFieldProps) {
+export function AccountMoneyField({ label, value, disabled, onChange, currencySymbol, currencyCode, moneyInputKey, currencyChoices = [], onAddCurrency, allowNegative = false }: MoneyFieldProps) {
   const hint = accountAmountHint(currencyCode, allowNegative);
-  const choices = currencyChoices.length > 0 ? <CurrencySelector choices={currencyChoices} disabled={disabled} /> : null;
+  const choices = currencyChoices.length > 0 ? <CurrencySelector choices={currencyChoices} disabled={disabled} onAddCurrency={onAddCurrency} /> : null;
   return <AccountFieldRow label={label} leading={{ symbol: currencySymbol }}>
     <View style={[styles.amountInput, currencyChoices.length > 0 && styles.amountInputWithChoices]}>
       <InputField key={moneyInputKey} accessibilityLabel={label + ', ' + currencyCode} disabled={disabled}

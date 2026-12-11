@@ -309,7 +309,7 @@ test('toolbar Close and sheet dismissal use separate actions even before the ini
   assert.match(view, /onDismissSheet=\{onDismissSheet\}/);
   assert.match(picker, /onDismiss=\{onDismissSheet\}/);
   assert.match(controller, /onDismissSheet: dismissSheet,\s*onPressDismissSheet: pressDismissSheet,\s*onClose: close/);
-  assert.match(controller, /function close\(\) \{\s*if \(!navigation.isFocused\(\) \|\| closing.current \|\| saveEditor.isRunning\(\)\) return;\s*if \(integrated\?.isSceneCurrent && !integrated.isSceneCurrent\(\)\) return;\s*exitToAccount.current = saveEditor.blocksEdits\(\);\s*requestAccountEditorClose\(closing, \(\) =>/);
+  assert.match(controller, /function close\(\) \{\s*if \(!navigation.isFocused\(\) \|\| closing.current \|\| saveEditor.isRunning\(\)\) return;\s*if \(subCurrencyPending\.current\) return;\s*if \(integrated\?.isSceneCurrent && !integrated.isSceneCurrent\(\)\) return;\s*exitToAccount.current = saveEditor.blocksEdits\(\);\s*requestAccountEditorClose\(closing, \(\) =>/);
   assert.match(controller, /useEffect\(\(\) => \{\s*if \(!exitRequested\) return;\s*return scheduleAccountEditorClose\(closing, \{/);
   assert.match(controller, /back: \(\) => exitRoute.current.navigation.goBack\(\)/);
   assert.match(controller, /requestAnimationFrame, cancelAnimationFrame, \(\) => setExitRequested\(false\)\);\s*\}, \[exitRequested\]\)/);
