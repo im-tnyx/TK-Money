@@ -6,7 +6,7 @@ const read = (path) => readFileSync(path, 'utf8');
 
 test('editor owns exactly one residual keyboard inset and focus-aware scroll viewport', () => {
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
-  assert.match(scaffold, /<EditorViewport scrollEnabled=\{props\.scrollEnabled\} keyboardEnabled=\{props\.keyboardEnabled\} reduceMotion=\{props\.reduceMotion\}>/);
+  assert.match(scaffold, /<EditorViewport scrollEnabled=\{props\.scrollEnabled\} keyboardEnabled=\{props\.keyboardEnabled\} reduceMotion=\{props\.reduceMotion\} keyboardDock=\{props\.keyboardDock\}>/);
   assert.match(scaffold, /paddingBottom: keyboard\.keyboardInset \?\? insets\.bottom/);
   assert.match(scaffold, /automaticallyAdjustContentInsets=\{false\} automaticallyAdjustKeyboardInsets=\{false\}/);
   assert.match(scaffold, /scrollsChildToFocus=\{false\} removeClippedSubviews=\{false\}/);
@@ -56,11 +56,11 @@ test('focus reveal measures the real host and current input after keyboard and l
   assert.match(input, /onChangeText\(text\);\s*const input = nativeInput.current;\s*if \(input\?\.isFocused\(\)\) editor\?\.change\(input\)/);
   const change = hook.slice(hook.indexOf('const change = useCallback'), hook.indexOf('const blur = useCallback'));
   assert.match(change, /!active.current \|\| !config.current.enabled \|\| focused.current !== input \|\| !input.isFocused\(\)/);
-  assert.match(change, /if \(!keyboardFrame.current\) return;\s*typingInput.current = input;[\s\S]*?schedule\(\)/);
+  assert.match(change, /if \(!keyboardFrame.current && !config.current.customDockActive\) return;\s*typingInput.current = input;[\s\S]*?schedule\(\)/);
   assert.match(hook, /const inputFocus = useMemo\(\(\) => \(\{ focus, change, blur \}\), \[focus, change, blur\]\)/);
   assert.match(hook, /const moved = Math.abs\(next - offset.current\) >= 1;\s*offset.current = next/);
-  assert.match(hook, /if \(moved && input && focused.current === input && input.isFocused\(\) && keyboardFrame.current\) schedule\(\)/);
-  assert.match(hook, /const hide = \(\) => \{ keyboardFrame.current = undefined; typingInput.current = null; schedule\(\); \}/);
+  assert.match(hook, /if \(moved && input && focused.current === input && input.isFocused\(\) && \(keyboardFrame.current \|\| config.current.customDockActive\)\) schedule\(\)/);
+  assert.match(hook, /const hide = \(\) => \{ keyboardFrame.current = undefined; typingInput.current = null; setNativeKeyboardVisible\(false\); schedule\(\); \}/);
   assert.match(hook, /focused.current = null;\s*typingInput.current = null/);
 });
 

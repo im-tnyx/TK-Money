@@ -684,7 +684,7 @@ test('shared display name limit is wired through native input, draft and write a
   assert.match(row, /accessibilityLabel=\{accessibilityLabel \?\? \[label, subtitle, value\]/);
 });
 
-test('amount field rejects whole invalid edits in controller and exposes signed Bank keyboard without native paste truncation', () => {
+test('amount field rejects whole invalid edits and retains signed Bank policy without native paste truncation', () => {
   const field = read('src/features/accounts/account-form-fields.tsx');
   const session = read('src/features/accounts/account-setup-session.ts');
   const controller = read('src/features/accounts/use-add-account.ts');
@@ -694,7 +694,7 @@ test('amount field rejects whole invalid edits in controller and exposes signed 
   assert.match(policy, /ACCOUNT_AMOUNT_INTEGER_DIGITS = 7/);
   assert.match(money, /accountAmountHint\(currencyCode, allowNegative\)/);
   assert.match(read('src/features/accounts/account-form-presentation.ts'), /const \{ precision \} = accountAmountLimits\(currency\);/);
-  assert.match(money, /keyboardType=\{allowNegative \? Platform.OS === 'ios' \? 'numbers-and-punctuation' : 'numeric' : 'decimal-pad'\}/);
+  assert.match(money, /keyboardType=\{keypad.control \? 'default' : allowNegative \? Platform.OS === 'ios' \? 'numbers-and-punctuation' : 'numeric' : 'decimal-pad'\}/);
   assert.doesNotMatch(money, /maxLength=/);
   assert.match(session, /isAccountAmountDraft\(action.currency, action.value, target === 'bank'\)/);
   assert.match(session, /if \(!accepted\) return current;/);

@@ -6,6 +6,7 @@ import { useAppTheme } from '../../shared/theme/theme-provider';
 import { accountFormTokens, inputTokens, typographyTokens } from '../../shared/theme/tokens';
 import { CurrencySelector, type CurrencyChoice } from '../../shared/ui/currency-selector';
 import { InputField } from '../../shared/ui/input-field';
+import { useAmountField } from '../../shared/ui/use-amount-keypad';
 import { MaterialSymbol, type MaterialSymbolName } from '../../shared/ui/material-symbol';
 
 const fieldSymbols = {
@@ -70,12 +71,14 @@ export function AccountNameField({ label, value, disabled, onChange }: TextField
 
 export function AccountMoneyField({ label, value, disabled, onChange, currencySymbol, currencyCode, moneyInputKey, currencyChoices = [], onAddCurrency, allowNegative = false }: MoneyFieldProps) {
   const hint = accountAmountHint(currencyCode, allowNegative);
+  const keypad = useAmountField({ fieldKey: moneyInputKey + ':' + label, label, currency: currencyCode, value, allowNegative, disabled, onChange });
   const choices = currencyChoices.length > 0 ? <CurrencySelector choices={currencyChoices} disabled={disabled} onAddCurrency={onAddCurrency} /> : null;
   return <AccountFieldRow label={label} leading={{ symbol: currencySymbol }}>
     <View style={[styles.amountInput, currencyChoices.length > 0 && styles.amountInputWithChoices]}>
       <InputField key={moneyInputKey} accessibilityLabel={label + ', ' + currencyCode} disabled={disabled}
-        value={value} onChangeText={onChange} placeholder="0" accessibilityHint={hint}
-        keyboardType={allowNegative ? Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'numeric' : 'decimal-pad'}
+        value={keypad.value} onChangeText={keypad.onChange} placeholder="0" accessibilityHint={hint}
+        keyboardType={keypad.control ? 'default' : allowNegative ? Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'numeric' : 'decimal-pad'}
+        keyboardControl={keypad.control} autoCorrect={keypad.control ? false : undefined}
         textRole="display-amount" grow />
     </View>
     {choices}

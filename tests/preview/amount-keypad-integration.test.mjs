@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+const read = path => readFileSync(path, 'utf8');
+
+test('one Amount Field hosts the expression and only monetary inputs opt into the dock', () => {
+  const fields = read('src/features/accounts/account-form-fields.tsx');
+  const input = read('src/shared/ui/input-field.tsx');
+  const screen = read('src/features/accounts/add-account-screen.tsx');
+  const hook = read('src/shared/ui/use-amount-keypad.ts');
+  const keypad = read('src/shared/ui/amount-keypad.tsx');
+  const money = fields.slice(fields.indexOf('export function AccountMoneyField'), fields.indexOf('const styles'));
+  assert.equal((money.match(/<InputField\b/g) ?? []).length, 1);
+  assert.match(money, /useAmountField\(\{ fieldKey: moneyInputKey \+ ':' \+ label, label, currency: currencyCode, value, allowNegative, disabled, onChange \}\)/);
+  assert.match(money, /value=\{keypad.value\} onChangeText=\{keypad.onChange\}/);
+  assert.match(money, /keyboardControl=\{keypad.control\}/);
+  assert.doesNotMatch(fields.slice(fields.indexOf('export function AccountNameField'), fields.indexOf('export function AccountMoneyField')), /keyboardControl|useAmountField/);
+  assert.doesNotMatch(read('src/features/accounts/loan-fields.tsx') + read('src/features/accounts/investment-fields.tsx'), /keyboardControl|useAmountField/);
+  assert.match(input, /showSoftInputOnFocus=\{keyboardControl \? false : undefined\}/);
+  assert.equal((input.match(/<TextInput\b/g) ?? []).length, 1);
+  assert.match(hook, /value: active\?\.draft.text \?\? options.value/);
+  assert.match(hook, /: options.onChange/);
+  assert.match(screen, /<AmountKeypadContext.Provider value=\{keypad\}>/);
+  assert.equal((screen.match(/<AmountKeypad\b/g) ?? []).length, 1);
+  assert.doesNotMatch(keypad, /<TextInput|<InputField|<BottomSheet|<Modal|AsyncStorage|expo-sqlite/);
+});
+test('one dock shares the measured editor viewport and never coexists with a visible native IME or sheet', () => {
+  const screen = read('src/features/accounts/add-account-screen.tsx');
+  const scaffold = read('src/shared/ui/screen-scaffold.tsx');
+  const hook = read('src/shared/ui/use-editor-keyboard.ts');
+  const controller = read('src/shared/ui/use-amount-keypad.ts');
+  assert.match(screen, /keypadEnabled = !sheetVisible && paymentMenu === null && !!activeForm && !activeForm.disabled/);
+  assert.match(screen, /keyboardDock=\{keypadEnabled && session \? <AmountKeypad/);
+  assert.match(scaffold, /<\/ScrollView>\s*\{keyboardEnabled && scrollEnabled && !keyboard.nativeKeyboardVisible && keyboard.keyboardInset === null && keyboardDock\}/);
+  assert.match(scaffold, /customDockActive: keyboardDock != null/);
+  assert.match(scaffold, /paddingBottom: keyboard.keyboardInset \?\? insets.bottom/);
+  assert.match(hook, /setNativeKeyboardVisible\(true\)/);
+  assert.match(hook, /setNativeKeyboardVisible\(false\)/);
+  assert.match(controller, /if \(!input.isFocused\(\) && Keyboard.isVisible\(\)\) Keyboard.dismiss\(\)/);
+  assert.match(controller, /BackHandler.addEventListener\('hardwareBackPress', \(\) => controller.dismiss\(\)\)/);
+  assert.match(controller, /editor\?\.change\(active.target.input\)/);
+  assert.match(screen, /disabled: accountSaveAction.disabled \|\| session !== null/);
+  assert.match(screen, /if \(!keypad.controller.blocksSave\(\)\) accountSaveAction.onPress\(\)/);
+});
+test('keypad uses governed theme roles and the approved 5 by 4 key arrangement', () => {
+  const keypad = read('src/shared/ui/amount-keypad.tsx');
+  const tokens = read('src/shared/theme/tokens/components/amount-keypad.ts');
+  const facade = read('src/shared/theme/tokens.ts');
+  assert.match(keypad, /\['\+', '-', '×', '÷'\],\s*\['7', '8', '9', '='\],\s*\['4', '5', '6', '\.'\],\s*\['1', '2', '3', '⌫'\],\s*\['00', '0', '000', 'OK'\]/);
+  assert.match(keypad, /<SurfaceBackground variant="sheet" borderEdge="top" \/>/);
+  assert.match(keypad, /resolveButtonAppearance\(colors, isDark, 'filled', 'accent'\)/);
+  assert.match(keypad, /resolvedSurfaceStyle === 'glass' \? colors.surfaceGlassCard : colors.surface/);
+  assert.match(keypad, /minHeight: amountKeypadTokens.keyHeight, borderRadius: amountKeypadTokens.keyRadius/);
+  assert.match(keypad, /onLongPress=\{key === '⌫' \? \(\) => onKey\('Clear'\) : undefined\}/);
+  assert.match(tokens, /keyHeight: size.dp48/);
+  assert.match(tokens, /headerHeight: size.dp44/);
+  assert.match(facade, /export \{ amountKeypadTokens \} from '\.\/tokens\/components\/amount-keypad'/);
+});

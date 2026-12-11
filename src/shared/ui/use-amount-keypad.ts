@@ -1,0 +1,89 @@
+import { createContext, useCallback, useContext, useId, useLayoutEffect, useRef, useState } from 'react';
+import { BackHandler, Keyboard } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { createAmountKeypadSession, type AmountKeypadSession, type AmountKeypadTarget } from './amount-keypad-session';
+import { EditorInputFocusContext, type EditorInputHandle } from './editor-input-focus';
+import type { InputFieldKeyboardControl } from './input-field';
+
+type AmountKeypadContextValue = {
+  session: AmountKeypadSession | null;
+  controller: ReturnType<typeof createAmountKeypadSession>;
+};
+export const AmountKeypadContext = createContext<AmountKeypadContextValue | null>(null);
+
+export function useAmountKeypad(enabled: boolean): AmountKeypadContextValue {
+  const [session, setSession] = useState<AmountKeypadSession | null>(null);
+  const [controller] = useState(() => createAmountKeypadSession(setSession));
+  useLayoutEffect(() => { controller.setEnabled(enabled); }, [controller, enabled]);
+  useLayoutEffect(() => { controller.rendered(session); }, [controller, session]);
+  useFocusEffect(useCallback(() => {
+    controller.setFocused(true);
+    const back = BackHandler.addEventListener('hardwareBackPress', () => controller.dismiss());
+    return () => { back.remove(); controller.setFocused(false); };
+  }, [controller]));
+  return { controller, session };
+}
+
+type AmountFieldOptions = {
+  fieldKey: string;
+  label: string;
+  currency: string;
+  value: string;
+  allowNegative: boolean;
+  disabled: boolean;
+  onChange: (value: string) => void;
+};
+
+/** The existing native input is still the only visible amount/expression.
+ * Without a route keypad host, preserve the original native input behavior. */
+export function useAmountField(options: AmountFieldOptions) {
+  const context = useContext(AmountKeypadContext);
+  const editor = useContext(EditorInputFocusContext);
+  const instance = useId();
+  const id = instance + ':' + options.fieldKey;
+  const controller = context?.controller;
+  const latest = useRef({ ...options, id });
+  const active = context?.session?.target.id === id ? context.session : null;
+  const target = active?.target;
+  useLayoutEffect(() => {
+    latest.current = { ...options, id };
+    if (target && !target.isCurrent()) controller?.cancel(target);
+  });
+  useLayoutEffect(() => {
+    if (options.disabled) controller?.invalidate(id);
+    return () => { controller?.invalidate(id); };
+  }, [controller, id, options.disabled]);
+  useLayoutEffect(() => {
+    if (active?.target.input.isFocused()) editor?.change(active.target.input);
+  }, [active, editor]);
+
+  function open(input: EditorInputHandle) {
+    const origin = latest.current;
+    if (!controller || origin.id !== id || origin.disabled) return;
+    const ticket: AmountKeypadTarget = {
+      id, label: origin.label, value: origin.value, input,
+      policy: { currency: origin.currency, allowNegative: origin.allowNegative },
+      isCurrent: () => latest.current.id === id && !latest.current.disabled &&
+        latest.current.currency === origin.currency && latest.current.allowNegative === origin.allowNegative &&
+        latest.current.value === origin.value,
+      apply: (amount) => latest.current.onChange(amount),
+    };
+    controller.open(ticket);
+  }
+  const control: InputFieldKeyboardControl | undefined = controller ? {
+    beforeFocus: (input) => {
+      // Dismiss the previous ordinary IME before this native input receives
+      // focus. Do not dismiss (and blur) the new amount input after focus.
+      if (!input.isFocused() && Keyboard.isVisible()) Keyboard.dismiss();
+      if (input.isFocused()) open(input);
+    },
+    onFocus: open,
+    onBlur: input => { if (!input.isFocused()) controller.blur(id, input); },
+    onSubmit: () => { if (target) controller.press(target, 'OK'); },
+  } : undefined;
+  return {
+    control,
+    value: active?.draft.text ?? options.value,
+    onChange: controller ? (text: string) => { if (target) controller.replace(target, text); } : options.onChange,
+  };
+}

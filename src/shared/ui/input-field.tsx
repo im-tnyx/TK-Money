@@ -1,4 +1,4 @@
-import { useCallback, useContext, useRef } from 'react';
+import { useCallback, useContext, useLayoutEffect, useRef } from 'react';
 import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
 
 import { useAppTheme } from '../theme/theme-provider';
@@ -8,6 +8,14 @@ import { EditorInputFocusContext, type EditorInputHandle } from './editor-input-
 export type InputFieldVariant = 'plain' | 'outline';
 export type InputFieldTextRole = 'body' | 'amount' | 'display-name' | 'display-amount';
 
+/** Optional input lifecycle supplied by a route-owned alternate keyboard.
+ * Ordinary text and numeric fields retain their native keyboard. */
+export type InputFieldKeyboardControl = {
+  beforeFocus: (input: EditorInputHandle) => void;
+  onFocus: (input: EditorInputHandle) => void;
+  onBlur: (input: EditorInputHandle) => void;
+  onSubmit: () => void;
+};
 export type InputFieldProps = Pick<TextInputProps, 'keyboardType' | 'maxLength' | 'autoCapitalize' | 'autoCorrect' | 'multiline'> & {
   accessibilityLabel: string;
   accessibilityHint?: string;
@@ -19,28 +27,47 @@ export type InputFieldProps = Pick<TextInputProps, 'keyboardType' | 'maxLength' 
   padding?: keyof typeof inputTokens.padding;
   textRole?: InputFieldTextRole;
   grow?: boolean;
+  keyboardControl?: InputFieldKeyboardControl;
 };
 
 /** Controlled native input; feature controllers own drafts, validation and admission. */
 export function InputField({
   accessibilityLabel, accessibilityHint, value, onChangeText, disabled = false, placeholder,
   variant = 'plain', padding = 'none', textRole = 'body', grow = false,
-  keyboardType, maxLength, autoCapitalize, autoCorrect, multiline,
+  keyboardType, maxLength, autoCapitalize, autoCorrect, multiline, keyboardControl,
 }: InputFieldProps) {
   const { colors, fontStyle, financialFontStyle } = useAppTheme();
   const numeric = textRole === 'amount' || textRole === 'display-amount';
   const editor = useContext(EditorInputFocusContext);
   const nativeInput = useRef<EditorInputHandle | null>(null);
+  const controlRef = useRef<InputFieldKeyboardControl | undefined>(keyboardControl);
+  useLayoutEffect(() => { controlRef.current = keyboardControl; });
   const attachInput = useCallback((input: EditorInputHandle | null) => {
     const previous = nativeInput.current;
     if (previous && previous !== input) editor?.blur(previous);
+    if (previous && previous !== input) controlRef.current?.onBlur(previous);
     nativeInput.current = input;
   }, [editor]);
 
   return <TextInput
-    ref={editor ? attachInput : undefined}
-    onFocus={editor ? () => { if (!disabled && nativeInput.current) editor.focus(nativeInput.current); } : undefined}
-    onBlur={editor ? () => { if (nativeInput.current) editor.blur(nativeInput.current); } : undefined}
+    ref={editor || keyboardControl ? attachInput : undefined}
+    onPressIn={keyboardControl ? () => { if (!disabled && nativeInput.current) keyboardControl.beforeFocus(nativeInput.current); } : undefined}
+    onFocus={editor || keyboardControl ? () => {
+      if (!disabled && nativeInput.current) {
+        if (editor) editor.focus(nativeInput.current);
+        keyboardControl?.onFocus(nativeInput.current);
+      }
+    } : undefined}
+    onBlur={editor || keyboardControl ? () => {
+      if (nativeInput.current) {
+        if (editor) editor.blur(nativeInput.current);
+        keyboardControl?.onBlur(nativeInput.current);
+      }
+    } : undefined}
+    showSoftInputOnFocus={keyboardControl ? false : undefined}
+    submitBehavior={keyboardControl ? 'submit' : undefined}
+    onSubmitEditing={keyboardControl ? keyboardControl.onSubmit : undefined}
+    selectTextOnFocus={keyboardControl ? true : undefined}
     accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}
     accessibilityState={{ disabled }} editable={!disabled}
     value={value} onChangeText={(text) => {

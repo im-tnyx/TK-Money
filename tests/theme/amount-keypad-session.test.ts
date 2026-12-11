@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createAmountKeypadSession, type AmountKeypadSession, type AmountKeypadTarget } from '../../src/shared/ui/amount-keypad-session';
+import type { EditorInputHandle } from '../../src/shared/ui/editor-input-focus';
+
+function fixture() {
+  let view: AmountKeypadSession | null = null;
+  const controller = createAmountKeypadSession(next => { view = next; });
+  const applied: string[] = [];
+  function target(id: string, value = '') {
+    let focused = true, current = true;
+    const input = { isFocused: () => focused, blur: () => { focused = false; } } as unknown as EditorInputHandle;
+    const ticket: AmountKeypadTarget = {
+      id, label: id, value, policy: { currency: 'INR', allowNegative: id === 'bank' }, input,
+      isCurrent: () => current,
+      apply: amount => { assert.equal(controller.blocksSave(), true); applied.push(id + ':' + amount); },
+    };
+    return { ticket, input, detach: () => { current = false; }, refocus: () => { focused = true; } };
+  }
+  return { controller, target, applied, view: () => view,
+    ready: () => { controller.setEnabled(true); controller.setFocused(true); },
+    rendered: () => controller.rendered(view) };
+}
+
+test('only OK applies the current field once and Save waits for the closed render', () => {
+  const f = fixture(), field = f.target('cash');
+  f.controller.open(field.ticket); assert.equal(f.view(), null);
+  f.ready(); f.controller.open(field.ticket);
+  assert.equal(f.controller.blocksSave(), true);
+  f.controller.replace(field.ticket, '250×4');
+  f.controller.press(field.ticket, '=');
+  assert.equal(f.view()?.draft.text, '1000.00'); assert.deepEqual(f.applied, []);
+  f.controller.press(field.ticket, 'OK');
+  assert.deepEqual(f.applied, ['cash:1000.00']); assert.equal(f.view(), null);
+  assert.equal(field.input.isFocused(), false); assert.equal(f.controller.blocksSave(), true);
+  f.controller.press(field.ticket, 'OK'); assert.equal(f.applied.length, 1);
+  f.rendered(); assert.equal(f.controller.blocksSave(), false);
+});
+
+test('switching fields, cancelling, revision and overlay loss reject stale key callbacks', () => {
+  const f = fixture(), old = f.target('cash', '10'), next = f.target('bank', '20');
+  f.ready(); f.controller.open(old.ticket); f.controller.replace(old.ticket, '100+5');
+  f.controller.open(next.ticket);
+  assert.equal(old.input.isFocused(), false); assert.equal(f.view()?.target, next.ticket);
+  f.controller.press(old.ticket, 'OK'); f.controller.cancel(old.ticket); f.controller.blur(old.ticket.id, old.input);
+  assert.equal(f.view()?.target, next.ticket); assert.deepEqual(f.applied, []);
+  f.controller.replace(next.ticket, '-5'); next.detach();
+  f.controller.press(next.ticket, 'OK'); assert.equal(f.view(), null); assert.deepEqual(f.applied, []);
+  f.rendered(); assert.equal(f.controller.blocksSave(), false);
+  const current = f.target('cash:USD:2'); f.controller.open(current.ticket);
+  f.controller.setEnabled(false); assert.equal(f.view(), null);
+  f.controller.press(current.ticket, 'OK'); assert.deepEqual(f.applied, []);
+  f.rendered(); f.ready(); current.refocus(); f.controller.open(current.ticket);
+  assert.equal(f.controller.dismiss(), true); assert.equal(f.controller.dismiss(), false);
+  f.rendered(); assert.equal(f.controller.blocksSave(), false);
+});
+
+test('invalid input and native blur cannot silently apply a previous valid amount', () => {
+  const f = fixture(), field = f.target('loan-principal', '100');
+  f.ready(); f.controller.open(field.ticket);
+  f.controller.replace(field.ticket, '100÷0');
+  f.controller.press(field.ticket, 'OK'); assert.ok(f.view()?.draft.error);
+  assert.deepEqual(f.applied, []); assert.equal(f.controller.blocksSave(), true);
+  f.controller.replace(field.ticket, '10000000'); f.controller.press(field.ticket, 'OK');
+  assert.equal(f.view()?.draft.rejected, true); assert.deepEqual(f.applied, []);
+  f.controller.blur(field.ticket.id, field.input); f.rendered();
+  assert.equal(f.view(), null); assert.equal(f.controller.blocksSave(), false);
+  f.controller.press(field.ticket, 'OK'); assert.deepEqual(f.applied, []);
+  const fresh = f.target('loan-emi'); f.controller.open(fresh.ticket);
+  f.controller.setFocused(false); assert.equal(f.view(), null);
+  f.controller.press(fresh.ticket, 'OK'); assert.deepEqual(f.applied, []);
+});

@@ -15,3 +15,5 @@ export { accountFormTokens, currencySelectorTokens } from './tokens/components/a
 export { disclosureTokens, settingsLayoutTokens } from './tokens/components/settings';
 export { transactionHistoryTokens } from './tokens/components/transaction-history';
 export { accountListTokens } from './tokens/components/account-list';
+
+export { amountKeypadTokens } from './tokens/components/amount-keypad';

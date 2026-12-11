@@ -4,6 +4,8 @@ import { useAppTheme } from '../../shared/theme/theme-provider';
 import { accountFormTokens, typographyTokens } from '../../shared/theme/tokens';
 import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
 import { Button } from '../../shared/ui/button';
+import { AmountKeypad } from '../../shared/ui/amount-keypad';
+import { AmountKeypadContext, useAmountKeypad } from '../../shared/ui/use-amount-keypad';
 import { AccountSetupSheet } from './account-group-picker';
 import { BankPaymentModes, BankPaymentModeMenu } from './bank-payment-modes';
 import { AccountMoneyField, AccountNameField } from './account-form-fields';
@@ -23,12 +25,22 @@ function AccountFields({ name, openingAmount, currencySymbol, currencyCode, mone
   </>;
 }
 
-export function AddAccountScreen({ groupLabel, groupDisabled, pickerOpen, sheetVisible, onSceneLayout, modeEditor, dayPicker, calendarPicker, currencyChange, subCurrencyAdd, loanReview, investmentReview, currencyNotice, bankModes, paymentMenu, choices, reduceMotion, status, onRetry, cashMessage, amountError, onCashRetryRefresh, onOpenPicker, onDismissSheet, onPressDismissSheet, onClose, saveAction, form, creditCardForm, loanForm, investmentForm }: AddAccountProps) {
+export function AddAccountScreen({ groupLabel, groupDisabled, pickerOpen, sheetVisible, onSceneLayout, modeEditor, dayPicker, calendarPicker, currencyChange, subCurrencyAdd, loanReview, investmentReview, currencyNotice, bankModes, paymentMenu, choices, reduceMotion, status, onRetry, cashMessage, amountError, onCashRetryRefresh, onOpenPicker, onDismissSheet, onPressDismissSheet, onClose, saveAction: accountSaveAction, form, creditCardForm, loanForm, investmentForm }: AddAccountProps) {
   const { colors, fontStyle } = useAppTheme();
-  return <ScreenScaffold profile="editor" onSceneLayout={onSceneLayout}
+  const activeForm = form ?? creditCardForm ?? loanForm ?? investmentForm;
+  const keypadEnabled = !sheetVisible && paymentMenu === null && !!activeForm && !activeForm.disabled;
+  const keypad = useAmountKeypad(keypadEnabled);
+  const session = keypad.session;
+  const saveAction = { ...accountSaveAction, disabled: accountSaveAction.disabled || session !== null,
+    onPress: () => { if (!keypad.controller.blocksSave()) accountSaveAction.onPress(); } };
+  const close = () => { keypad.controller.dismiss(); onClose(); };
+  return <AmountKeypadContext.Provider value={keypad}>
+  <ScreenScaffold profile="editor" onSceneLayout={onSceneLayout}
     contentAccessibilityHidden={paymentMenu !== null} scrollEnabled={paymentMenu === null}
     keyboardEnabled={!sheetVisible} reduceMotion={reduceMotion}
-    toolbar={{ title: 'Add Account', onBack: onClose, backIcon: 'close', backAccessibilityLabel: 'Close Add Account', rightAction: saveAction }}
+    keyboardDock={keypadEnabled && session ? <AmountKeypad label={session.target.label} error={session.draft.error}
+      onKey={key => keypad.controller.press(session.target, key)} onClose={() => keypad.controller.cancel(session.target)} /> : undefined}
+    toolbar={{ title: 'Add Account', onBack: close, backIcon: 'close', backAccessibilityLabel: 'Close Add Account', rightAction: saveAction }}
     overlay={<>
       {paymentMenu && <BankPaymentModeMenu {...paymentMenu} />}
       <AccountSetupSheet sheetVisible={sheetVisible} choices={choices} modeEditor={modeEditor} dayPicker={dayPicker} calendarPicker={calendarPicker} currencyChange={currencyChange} subCurrencyAdd={subCurrencyAdd} loanReview={loanReview} investmentReview={investmentReview} reduceMotion={reduceMotion} status={status} onRetry={onRetry} onDismissSheet={onDismissSheet} onPressDismissSheet={onPressDismissSheet} />
@@ -54,7 +66,8 @@ export function AddAccountScreen({ groupLabel, groupDisabled, pickerOpen, sheetV
     {amountError && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[typographyTokens.caption, fontStyle('400'), { color: colors.destructive }]}>{amountError}</Text>}
     {cashMessage && <Text accessibilityLiveRegion="polite" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>{cashMessage}</Text>}
     {onCashRetryRefresh && <Button label="Retry account refresh" variant="outline" onPress={onCashRetryRefresh} />}
-  </ScreenScaffold>;
+  </ScreenScaffold>
+  </AmountKeypadContext.Provider>;
 }
 
 const styles = StyleSheet.create({

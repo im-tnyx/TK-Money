@@ -11,6 +11,7 @@ type EditorKeyboardOptions = {
   topClearance: number;
   bottomClearance: number;
   bottomSafeArea: number;
+  customDockActive?: boolean;
 };
 
 type AndroidViewportBaseline = {
@@ -43,6 +44,7 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
   const config = useRef(options);
   const appliedInset = useRef<number | null>(null);
   const [keyboardInset, setKeyboardInset] = useState<number | null>(null);
+  const [nativeKeyboardVisible, setNativeKeyboardVisible] = useState(false);
 
   const cancel = useCallback(() => {
     workGate.invalidate();
@@ -128,11 +130,11 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
     });
   }, [cancel, workGate]);
 
-  const { enabled, reduceMotion, topClearance, bottomClearance, bottomSafeArea } = options;
+  const { enabled, reduceMotion, topClearance, bottomClearance, bottomSafeArea, customDockActive } = options;
   useLayoutEffect(() => {
-    config.current = { enabled, reduceMotion, topClearance, bottomClearance, bottomSafeArea };
+    config.current = { enabled, reduceMotion, topClearance, bottomClearance, bottomSafeArea, customDockActive };
     schedule();
-  }, [enabled, reduceMotion, topClearance, bottomClearance, bottomSafeArea, keyboardInset, schedule]);
+  }, [enabled, reduceMotion, topClearance, bottomClearance, bottomSafeArea, customDockActive, keyboardInset, schedule]);
 
   useFocusEffect(useCallback(() => {
     if (!enabled) return;
@@ -141,11 +143,13 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
     appliedInset.current = null;
     setKeyboardInset(null);
     keyboardFrame.current = Keyboard.metrics() ?? undefined;
+    setNativeKeyboardVisible(keyboardFrame.current !== undefined);
     const update = (event: KeyboardEvent) => {
       keyboardFrame.current = event.endCoordinates;
+      setNativeKeyboardVisible(true);
       schedule();
     };
-    const hide = () => { keyboardFrame.current = undefined; typingInput.current = null; schedule(); };
+    const hide = () => { keyboardFrame.current = undefined; typingInput.current = null; setNativeKeyboardVisible(false); schedule(); };
     const subscriptions = Platform.OS === 'ios'
       ? [Keyboard.addListener('keyboardWillShow', update), Keyboard.addListener('keyboardWillChangeFrame', update),
           Keyboard.addListener('keyboardDidShow', update), Keyboard.addListener('keyboardDidChangeFrame', update),
@@ -153,6 +157,7 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
       : [Keyboard.addListener('keyboardDidShow', update), Keyboard.addListener('keyboardDidHide', hide)];
     const dimensions = Dimensions.addEventListener('change', () => {
       keyboardFrame.current = Keyboard.metrics() ?? undefined;
+      setNativeKeyboardVisible(keyboardFrame.current !== undefined);
       schedule();
     });
     schedule();
@@ -175,14 +180,14 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
     focused.current = input;
     // Also handle switching inputs while the same keyboard stays open.
     const metrics = Keyboard.metrics();
-    if (metrics) keyboardFrame.current = metrics;
+    if (metrics) { keyboardFrame.current = metrics; setNativeKeyboardVisible(true); }
     schedule();
   }, [schedule]);
   const change = useCallback((input: EditorInputHandle) => {
     if (!active.current || !config.current.enabled || focused.current !== input || !input.isFocused()) return;
     const metrics = Keyboard.metrics();
-    if (metrics) keyboardFrame.current = metrics;
-    if (!keyboardFrame.current) return;
+    if (metrics) { keyboardFrame.current = metrics; setNativeKeyboardVisible(true); }
+    if (!keyboardFrame.current && !config.current.customDockActive) return;
     typingInput.current = input;
     // Coalesce the native text event with the controlled value/layout update.
     schedule();
@@ -209,7 +214,7 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
     const input = typingInput.current;
     // Native scroll adjustments can arrive after the text/layout frame.
     // Recheck the actual position, but a visible field never scrolls again.
-    if (moved && input && focused.current === input && input.isFocused() && keyboardFrame.current) schedule();
+    if (moved && input && focused.current === input && input.isFocused() && (keyboardFrame.current || config.current.customDockActive)) schedule();
   }, [schedule]);
   // Do not cancel queued IME show/hide measurement here. Only reveal work
   // yields to manual scrolling, including callbacks that return after drag end.
@@ -219,6 +224,7 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
 
   return {
     hostRef, contentRef, scrollRef, inputFocus, keyboardInset: enabled ? keyboardInset : null,
+    nativeKeyboardVisible: enabled && nativeKeyboardVisible,
     onHostLayout: schedule, onViewportLayout, onContentSizeChange, onScroll, onScrollBeginDrag, onScrollEndDrag,
   };
 }
