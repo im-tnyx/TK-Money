@@ -91,7 +91,9 @@ test('Account and Manage Accounts group headings use one screen gutter and the s
   }
   assert.match(manage, /archived.length > 0 && <ArchivedAccountsCard rows=\{archived\} dividerColor=\{dividerColor\} expanded=\{archivedExpanded\} onToggle=\{onToggleArchived\} \/>/);
   assert.match(rows, /row: \{[^}]*paddingHorizontal: layout.cardHorizontalPadding/);
-  assert.equal((manage.match(/<AccountGroupIcon\b/g) ?? []).length, 2);
+  // Two lifecycle sections plus the shared read-only group section.
+  assert.equal((manage.match(/<AccountGroupIcon\b/g) ?? []).length, 3);
+  assert.match(manage, /\{readOnlyGroups.map\(group => <View key=\{group.id\}>\s*<View style=\{styles.header\}>\s*<AccountGroupIcon group=\{group.id\} tone="secondary" \/>\s*<Text accessibilityRole="header" style=\{heading\}>\{group.label\}<\/Text>/);
   assert.match(manage, /<MaterialTabIcon name="more_horiz" weight=\{200\}/);
 });
 

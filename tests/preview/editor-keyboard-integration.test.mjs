@@ -25,11 +25,12 @@ test('focus reveal measures the real host and current input after keyboard and l
   const hook = read('src/shared/ui/use-editor-keyboard.ts');
   const input = read('src/shared/ui/input-field.tsx');
   assert.match(hook, /host\.measureInWindow/);
-  assert.match(hook, /let keyboardTop = ownsFocus\(\) \? reportedTop : null/);
+  assert.match(hook, /let keyboardTop = reportedTop/);
+  assert.doesNotMatch(hook, /keyboardTop = ownsFocus\(\)/);
   assert.match(hook, /resolveEditorKeyboardInset\(y, height, keyboardTop\)/);
   assert.match(hook, /input\.measureLayout\(content,/);
   assert.match(hook, /resolveFocusedScrollOffset\(\{/);
-  assert.match(hook, /scroll\.scrollTo\(\{ y: target, animated: !reduceMotion \}\)/);
+  assert.match(hook, /scroll\.scrollTo\(\{ y: target, animated: !reduceMotion && typingInput.current !== input \}\)/);
   assert.match(hook, /Keyboard\.addListener\('keyboardDidShow', update\)/);
   assert.match(hook, /Keyboard\.addListener\('keyboardDidHide', hide\)/);
   assert.match(hook, /Keyboard\.addListener\('keyboardWillChangeFrame', update\)/);
@@ -40,7 +41,7 @@ test('focus reveal measures the real host and current input after keyboard and l
   assert.match(hook, /focused\.current === input && input\.isFocused\(\)/);
   assert.match(hook, /cancelAnimationFrame\(pendingFrame\.current\)/);
   assert.match(hook, /subscriptions\.forEach\(subscription => subscription\.remove\(\)\)/);
-  assert.match(hook, /onScrollBeginDrag = useCallback\(\(\) => \{ workGate\.beginDrag\(\); \}, \[workGate\]\)/);
+  assert.match(hook, /onScrollBeginDrag = useCallback\(\(\) => \{ typingInput.current = null; workGate\.beginDrag\(\); \}, \[workGate\]\)/);
   assert.match(hook, /onScrollEndDrag = useCallback\(\(\) => \{ workGate\.endDrag\(\); \}, \[workGate\]\)/);
   // Inset reconciliation precedes both focus-only gates; dragging must not
   // short-circuit keyboard show/hide or restart a stale focus measurement.
@@ -52,6 +53,15 @@ test('focus reveal measures the real host and current input after keyboard and l
   assert.match(input, /if \(previous && previous !== input\) editor\?\.blur\(previous\)/);
   assert.match(input, /editor\.focus\(nativeInput\.current\)/);
   assert.match(input, /editor\.blur\(nativeInput\.current\)/);
+  assert.match(input, /onChangeText\(text\);\s*const input = nativeInput.current;\s*if \(input\?\.isFocused\(\)\) editor\?\.change\(input\)/);
+  const change = hook.slice(hook.indexOf('const change = useCallback'), hook.indexOf('const blur = useCallback'));
+  assert.match(change, /!active.current \|\| !config.current.enabled \|\| focused.current !== input \|\| !input.isFocused\(\)/);
+  assert.match(change, /if \(!keyboardFrame.current\) return;\s*typingInput.current = input;[\s\S]*?schedule\(\)/);
+  assert.match(hook, /const inputFocus = useMemo\(\(\) => \(\{ focus, change, blur \}\), \[focus, change, blur\]\)/);
+  assert.match(hook, /const moved = Math.abs\(next - offset.current\) >= 1;\s*offset.current = next/);
+  assert.match(hook, /if \(moved && input && focused.current === input && input.isFocused\(\) && keyboardFrame.current\) schedule\(\)/);
+  assert.match(hook, /const hide = \(\) => \{ keyboardFrame.current = undefined; typingInput.current = null; schedule\(\); \}/);
+  assert.match(hook, /focused.current = null;\s*typingInput.current = null/);
 });
 
 test('editor keyboard tracking is suspended while a sheet or popup owns interaction', () => {

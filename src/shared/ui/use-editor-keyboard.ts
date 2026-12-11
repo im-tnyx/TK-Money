@@ -27,6 +27,9 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
   const contentRef = useRef<ComponentRef<typeof View>>(null);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const focused = useRef<EditorInputHandle | null>(null);
+  // A native text/layout update can change the scroll offset without a new
+  // focus event. Repair only during the current input's typing session.
+  const typingInput = useRef<EditorInputHandle | null>(null);
   const keyboardFrame = useRef<KeyboardEvent['endCoordinates'] | undefined>(undefined);
   const closedAndroidViewport = useRef<AndroidViewportBaseline | null>(null);
   const active = useRef(false);
@@ -65,7 +68,9 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
         const screen = Dimensions.get('screen');
         const frame = keyboardFrame.current;
         const reportedTop = resolveEditorKeyboardTop(Platform.OS, screen, frame);
-        let keyboardTop = ownsFocus() ? reportedTop : null;
+        // IME visibility owns the inset, not a transient native focus query.
+        // Keep the viewport stable while the keyboard is still on screen.
+        let keyboardTop = reportedTop;
 
         if (Platform.OS === 'android') {
           let baseline = closedAndroidViewport.current;
@@ -115,7 +120,9 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
             offset: offset.current, viewportHeight: visibleHeight,
             contentHeight: contentHeight.current, fieldTop, fieldHeight, topClearance, bottomClearance,
           });
-          if (target !== null) scroll.scrollTo({ y: target, animated: !reduceMotion });
+          // Initial focus may animate; a typing repair must not restart an
+          // animation on every character or chase an intermediate offset.
+          if (target !== null) scroll.scrollTo({ y: target, animated: !reduceMotion && typingInput.current !== input });
         }, () => { /* A detached/replaced native input cannot scroll this editor. */ });
       });
     });
@@ -138,7 +145,7 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
       keyboardFrame.current = event.endCoordinates;
       schedule();
     };
-    const hide = () => { keyboardFrame.current = undefined; schedule(); };
+    const hide = () => { keyboardFrame.current = undefined; typingInput.current = null; schedule(); };
     const subscriptions = Platform.OS === 'ios'
       ? [Keyboard.addListener('keyboardWillShow', update), Keyboard.addListener('keyboardWillChangeFrame', update),
           Keyboard.addListener('keyboardDidShow', update), Keyboard.addListener('keyboardDidChangeFrame', update),
@@ -152,6 +159,7 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
     return () => {
       active.current = false;
       focused.current = null;
+      typingInput.current = null;
       keyboardFrame.current = undefined;
       closedAndroidViewport.current = null;
       workGate.endDrag();
@@ -163,18 +171,29 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
 
   const focus = useCallback((input: EditorInputHandle) => {
     if (!active.current || !config.current.enabled) return;
+    if (focused.current !== input) typingInput.current = null;
     focused.current = input;
     // Also handle switching inputs while the same keyboard stays open.
     const metrics = Keyboard.metrics();
     if (metrics) keyboardFrame.current = metrics;
     schedule();
   }, [schedule]);
+  const change = useCallback((input: EditorInputHandle) => {
+    if (!active.current || !config.current.enabled || focused.current !== input || !input.isFocused()) return;
+    const metrics = Keyboard.metrics();
+    if (metrics) keyboardFrame.current = metrics;
+    if (!keyboardFrame.current) return;
+    typingInput.current = input;
+    // Coalesce the native text event with the controlled value/layout update.
+    schedule();
+  }, [schedule]);
   const blur = useCallback((input: EditorInputHandle) => {
     if (focused.current !== input) return;
     focused.current = null;
+    typingInput.current = null;
     schedule();
   }, [schedule]);
-  const inputFocus = useMemo(() => ({ focus, blur }), [focus, blur]);
+  const inputFocus = useMemo(() => ({ focus, change, blur }), [focus, change, blur]);
   const onViewportLayout = useCallback((event: LayoutChangeEvent) => {
     viewportHeight.current = event.nativeEvent.layout.height;
     schedule();
@@ -184,11 +203,18 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
     schedule();
   }, [schedule]);
   const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    offset.current = event.nativeEvent.contentOffset.y;
-  }, []);
+    const next = event.nativeEvent.contentOffset.y;
+    const moved = Math.abs(next - offset.current) >= 1;
+    offset.current = next;
+    const input = typingInput.current;
+    // Native scroll adjustments can arrive after the text/layout frame.
+    // Recheck the actual position, but a visible field never scrolls again.
+    if (moved && input && focused.current === input && input.isFocused() && keyboardFrame.current) schedule();
+  }, [schedule]);
   // Do not cancel queued IME show/hide measurement here. Only reveal work
   // yields to manual scrolling, including callbacks that return after drag end.
-  const onScrollBeginDrag = useCallback(() => { workGate.beginDrag(); }, [workGate]);
+  // A user's drag (and its momentum) ends typing repair until another edit.
+  const onScrollBeginDrag = useCallback(() => { typingInput.current = null; workGate.beginDrag(); }, [workGate]);
   const onScrollEndDrag = useCallback(() => { workGate.endDrag(); }, [workGate]);
 
   return {

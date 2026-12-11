@@ -35,6 +35,14 @@ test('focused scrolling moves only an obscured field and leaves a visible field 
   assert.equal(resolveFocusedScrollOffset(base), null);
   assert.equal(resolveFocusedScrollOffset({ ...base, fieldTop: 580 }), 222);
   assert.equal(resolveFocusedScrollOffset({ ...base, fieldTop: 580, offset: 222 }), null);
+  // A native offset reset after the first character must reveal the same
+  // focused field again; subsequent characters at the repaired offset do not jump.
+  let offset = resolveFocusedScrollOffset({ ...base, fieldTop: 580, offset: 0 });
+  assert.equal(offset, 222);
+  assert.equal(resolveFocusedScrollOffset({ ...base, fieldTop: 580, offset: offset! }), null);
+  offset = resolveFocusedScrollOffset({ ...base, fieldTop: 580, offset: 25 });
+  assert.equal(offset, 222);
+  assert.equal(resolveFocusedScrollOffset({ ...base, fieldTop: 580, offset: offset! }), null);
   assert.equal(resolveFocusedScrollOffset({ ...base, fieldTop: 120, offset: 222 }), 40);
   assert.equal(resolveFocusedScrollOffset({ ...base, fieldTop: 740, fieldHeight: 46 }), 360);
 });

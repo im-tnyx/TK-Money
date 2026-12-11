@@ -43,7 +43,12 @@ export function InputField({
     onBlur={editor ? () => { if (nativeInput.current) editor.blur(nativeInput.current); } : undefined}
     accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}
     accessibilityState={{ disabled }} editable={!disabled}
-    value={value} onChangeText={(text) => { if (!disabled) onChangeText(text); }}
+    value={value} onChangeText={(text) => {
+      if (disabled) return;
+      onChangeText(text);
+      const input = nativeInput.current;
+      if (input?.isFocused()) editor?.change(input);
+    }}
     placeholder={placeholder} placeholderTextColor={colors.textSecondary}
     keyboardType={keyboardType} maxLength={maxLength}
     autoCapitalize={autoCapitalize} autoCorrect={autoCorrect} multiline={multiline}

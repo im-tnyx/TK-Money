@@ -9,14 +9,14 @@ This is the compact live resume index for TK-Money Account work on Draft PR #31,
 | Repository / branch | im-tnyx/TK-Money / `feat/finance-domain-foundation` |
 | PR / tracking | [Draft #31](https://github.com/im-tnyx/TK-Money/pull/31) / [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9) (open) |
 | Coordinator / implementation owner | Repository owner / ChatGPT bounded V10 development activation; owner physical testing at consolidated milestone |
-| Last tested implementation SHA | `1543003a00a925daa7dc79edc496be68e663321d` locked TypeScript FAIL (Step 04 row inference, corrected in Step 06); tests/bundles skipped. Last full green `5ce9e28` 2006/2006. |
+| Last tested implementation SHA | `7c452ce515f34a1039bff5ec98796c0427fe9910` TypeScript/theme/finance/data PASS, preview 550/551 (stale Manage icon count), 2005/2006 tests; bundles skipped. Fresh keyboard repair CI pending. |
 | Last observed main | `6c855788e280bc59ebf131509cd1788fc3393d8c` |
-| Current active slice | [Step 06 integrated Account development acceptance](tasks/2026-12-11-v10-development-activation.md#step-06--integrated-account-development-acceptance-2026-12-11-ist): test typing correction, exact-head CI pending; consolidated device walkthrough NOT RUN. |
-| Current product state | Sole V10 development selection, all six supported groups connected; obsolete V3 UI removed; retained data untouched. Device acceptance and production/retained migration pending. |
+| Current active slice | [Step 06](tasks/2026-12-11-v10-development-activation.md#step-06--owner-createsave-receipt-and-keyboard-visibility-repair-2026-12-11-ist): owner-reported six-group Save PASS; shared lower-field keyboard visibility repair, device confirmation pending. |
+| Current product state | Single V10 development runtime; owner reports all six Save successful. Keyboard typing visibility issue found and source repair candidate; Detail/Manage/persistence and platform metadata pending. Retained data untouched; production/retained migration blocked. |
 | Last completed evidence | [Stock close receipt](tasks/2026-12-11-account-native-close-failure-review.md#stock-close-physical-android-owner-receipt-2026-12-11-ist): hosted generated-project/build PASS, owner reports SQLITE_BUSY(5), terminal guard, recovery balance 10000/schema 1/one seed receipt/integrity ok/witness verified/both closed PASS. Physical evidence gaps pending; no duplicate emulator. |
-| Next safe action | Verify fresh exact-head CI; owner-local Pull Latest PR #31 and full Expo Go restart, one ordinary six-group Save/Detail/Manage/persistence walkthrough; report outcome, then Step 07. |
-| Project #3 | PENDING_SYNC: canonical item unavailable; overall Blocked for integrity/production, development In Progress; observed 2026-12-11T06:00:51.608Z; preserve metadata. |
-| Approval | Owner explicitly requested Step 06 integrated feature acceptance; scoped regression typing correction only; no retained migration/deletion, production, APK rerun, publication, merge or protection change. |
+| Next safe action | Verify fresh CI and sync existing Expo Go source. Owner rechecks only affected lower field typing, no duplicate six-group Save; complete ordinary Detail/Manage/persistence acceptance, then Step 07. |
+| Project #3 | PENDING_SYNC: canonical item unavailable; overall Blocked for integrity/production, development In Progress; observed 2026-12-11T07:11:45.685Z; preserve metadata. |
+| Approval | Owner requested Step 06 and reported keyboard UX defect; bounded shared keyboard repair, no retained migration/deletion, production, APK rerun, publication, merge or protection change. |
 
 ## Owner-directed sole V10 development sequence (2026-12-11 IST)
 
