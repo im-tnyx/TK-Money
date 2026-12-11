@@ -114,7 +114,7 @@ test('pure patch transformation is deterministic and rejects missing/repeated an
   assert.match(p.helper,/val rc = connection\.ref\.sqlite3_exec\("COMMIT;"\)/);
   assert.match(p.helper,/rc == NativeDatabaseBinding\.SQLITE_OK && connection\.ref\.sqlite3_get_autocommit\(\) == 1/);
   assert.match(p.helper,/Os\.link\(temp\.path, dst\.path\)/);
-  assert.match(p.helper,/output\.fd\.sync\(\)/);
+  assert.match(p.helper,/Os\.fsync\(fd\)/);
   assert.doesNotMatch(p.helper,/__NRL_[A-Z_]+__/);
   assert.throws(()=>patchNativeSources(db+'\n'+db,mod,template,manifest));
   assert.throws(()=>patchNativeSources(db,mod.replace('override fun onDestroy()','override fun other()'),template,manifest));
@@ -124,4 +124,25 @@ test('pure patch transformation is deterministic and rejects missing/repeated an
 test('stock generator, stock entry and protected build workflow do not select NRL',()=>{
   for(const path of ['scripts/native/prepare-storage-diagnostic.mjs','scripts/native/storage-diagnostic-entry.tsx.txt','.github/workflows/storage-diagnostic-apk.yml'])
     assert.doesNotMatch(source(path).toString('utf8'),/prepare-native-response-loss|apply-native-response-loss|nrlStatusSync|NrlDiagnostic/);
+});
+
+test('NRL native witness source explicitly owns and closes each raw descriptor',()=>{
+  const helper=source(paths[2]).toString('utf8');
+  const publish=helper.slice(helper.indexOf('private fun publish('),helper.indexOf('private fun readExact('));
+  const read=helper.slice(helper.indexOf('private fun readExact('),helper.indexOf('fun invalidate()'));
+  assert.doesNotMatch(helper,/File(?:Input|Output)Stream/);
+  assert.match(publish,/Os\.open\(temp\.path,[\s\S]*?try \{[\s\S]*?Os\.write\(fd,[\s\S]*?Os\.fsync\(fd\)\s*\} finally \{ Os\.close\(fd\) \}[\s\S]*?Os\.link\(temp\.path, dst\.path\)/);
+  assert.match(read,/Os\.open\(file\.path,[\s\S]*?try \{[\s\S]*?Os\.fstat\(fd\)[\s\S]*?Os\.read\(fd,[\s\S]*?check\(Os\.read\(fd, ByteArray\(1\), 0, 1\) == 0\)[\s\S]*?\} finally \{ Os\.close\(fd\) \}/);
+  assert.match(helper,/private fun syncDirectory[\s\S]*?try \{ Os\.fsync\(fd\) \} finally \{ Os\.close\(fd\) \}/);
+});
+test('NRL source serializes native witness and observation publication against terminal revocation',()=>{
+  const helper=source(paths[2]).toString('utf8');
+  const invalidate=helper.slice(helper.indexOf('fun invalidate()'),helper.indexOf('fun reserve('));
+  const commit=helper.slice(helper.indexOf('fun commitAndWitness('),helper.indexOf('fun confirmObserved('));
+  const confirm=helper.slice(helper.indexOf('fun confirmObserved('),helper.indexOf('fun beginClose('));
+  assert.match(invalidate,/invalidated = true\s*phase = "blocked"[\s\S]*?synchronized\(publicationLock\) \{[\s\S]*?publish\(dir, INVALID, "blocked"\)[\s\S]*?Os\.unlink\(File\(dir, OBSERVED\)\.path\)/);
+  assert.match(commit,/synchronized\(publicationLock\) \{\s*synchronized\(this\) \{ check\(phase == "committing" && !invalidated\) \}\s*publish\(dir, WITNESS, text\)\s*synchronized\(this\) \{ check\(phase == "committing" && !invalidated\); marker = text; phase = "held" \}/);
+  assert.match(confirm,/synchronized\(publicationLock\) \{\s*synchronized\(this\) \{ check\(phase == "held" && !invalidated\) \}[\s\S]*?publish\(dir, OBSERVED, text\)\s*synchronized\(this\) \{ check\(phase == "held" && !invalidated\); phase = "observed" \}/);
+  // Source-contract assertions only; Android filesystem and coroutine behavior
+  // still require generated-project compilation and native acceptance.
 });

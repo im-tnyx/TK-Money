@@ -7,8 +7,6 @@ import android.os.Process
 import android.system.Os
 import android.system.OsConstants
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.util.UUID
 import org.json.JSONObject
 
@@ -31,6 +29,9 @@ internal object NrlDiagnostic {
   private var recovery = false
   private var confirming = false
   private var invalidated = false
+  // Serialize durable publication and revocation, never hold this lock while
+  // the original native Promise is suspended or while serving JS status.
+  private val publicationLock = Any()
 
   private fun requireApp(context: Context) {
     check(context.packageName == APP_ID &&
@@ -85,11 +86,17 @@ internal object NrlDiagnostic {
     val temp = File(dir, name + ".tmp")
     val dst = File(dir, name)
     val fd = Os.open(temp.path, OsConstants.O_WRONLY or OsConstants.O_CREAT or OsConstants.O_EXCL or OsConstants.O_NOFOLLOW, 384)
-    FileOutputStream(fd).use { output ->
-      output.write(data)
-      output.flush()
-      output.fd.sync()
-    }
+    // Os.open owns the descriptor. Android streams wrapping a caller-supplied
+    // descriptor do not close it; close explicitly once before publication.
+    try {
+      var offset = 0
+      while (offset < data.size) {
+        val count = Os.write(fd, data, offset, data.size - offset)
+        check(count in 1..(data.size - offset))
+        offset += count
+      }
+      Os.fsync(fd)
+    } finally { Os.close(fd) }
     Os.link(temp.path, dst.path) // atomic no-replace publication on the same filesystem
     Os.unlink(temp.path)
     syncDirectory(dir)
@@ -98,19 +105,19 @@ internal object NrlDiagnostic {
   private fun readExact(file: File): String {
     requireRegular(file)
     val fd = Os.open(file.path, OsConstants.O_RDONLY or OsConstants.O_NOFOLLOW, 0)
-    return FileInputStream(fd).use { input ->
-      val stat = Os.fstat(input.fd)
+    try {
+      val stat = Os.fstat(fd)
       check(OsConstants.S_ISREG(stat.st_mode) && stat.st_nlink == 1L && stat.st_size in 1L..4096L)
       val bytes = ByteArray(stat.st_size.toInt())
       var offset = 0
       while (offset < bytes.size) {
-        val count = input.read(bytes, offset, bytes.size - offset)
-        check(count > 0)
+        val count = Os.read(fd, bytes, offset, bytes.size - offset)
+        check(count in 1..(bytes.size - offset))
         offset += count
       }
-      check(input.read() == -1)
-      String(bytes, Charsets.UTF_8)
-    }
+      check(Os.read(fd, ByteArray(1), 0, 1) == 0)
+      return String(bytes, Charsets.UTF_8)
+    } finally { Os.close(fd) }
   }
 
   /** Terminal for this process. The durable invalidation is best-effort on an
@@ -122,12 +129,17 @@ internal object NrlDiagnostic {
       phase = "blocked"
       folder
     } ?: return
-    try {
-      publish(dir, INVALID, "blocked")
-    } catch (_: Throwable) {
-      // Never turn an uncertain invalidation into a pass. Try to remove ONLY
-      // the readiness marker, leaving the original native witness and DB intact.
-      try { Os.unlink(File(dir, OBSERVED).path); syncDirectory(dir) } catch (_: Throwable) {}
+    // Mark blocked before acquiring the publication lock. A concurrent
+    // confirmation must finish or fail before fallback removal can run.
+    synchronized(publicationLock) {
+      try {
+        publish(dir, INVALID, "blocked")
+      } catch (_: Throwable) {
+        // Never turn an uncertain invalidation into a pass. Remove ONLY the
+        // readiness marker, leaving the original native witness and DB intact.
+        // If revocation I/O itself fails, operator evidence remains mandatory.
+        try { Os.unlink(File(dir, OBSERVED).path); syncDirectory(dir) } catch (_: Throwable) {}
+      }
     }
   }
 
@@ -249,8 +261,11 @@ internal object NrlDiagnostic {
     check(rc == NativeDatabaseBinding.SQLITE_OK && connection.ref.sqlite3_get_autocommit() == 1)
     check(dir.list()?.toSet() == setOf(DATABASE))
     val text = witnessText()
-    publish(dir, WITNESS, text)
-    synchronized(this) { check(phase == "committing"); marker = text; phase = "held" }
+    synchronized(publicationLock) {
+      synchronized(this) { check(phase == "committing" && !invalidated) }
+      publish(dir, WITNESS, text)
+      synchronized(this) { check(phase == "committing" && !invalidated); marker = text; phase = "held" }
+    }
   }
 
   /** This second native file records that JS requested confirmation while the
@@ -263,9 +278,12 @@ internal object NrlDiagnostic {
       Pair(checkNotNull(folder), checkNotNull(marker))
     }
     try {
-      check(readExact(File(dir, WITNESS)) == text)
-      publish(dir, OBSERVED, text)
-      synchronized(this) { check(phase == "held"); phase = "observed" }
+      synchronized(publicationLock) {
+        synchronized(this) { check(phase == "held" && !invalidated) }
+        check(readExact(File(dir, WITNESS)) == text)
+        publish(dir, OBSERVED, text)
+        synchronized(this) { check(phase == "held" && !invalidated); phase = "observed" }
+      }
     } catch (error: Throwable) { invalidate(); throw error }
   }
 
