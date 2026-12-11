@@ -53,7 +53,9 @@ test('headerless keypad follows the mobile appearance with contrast-safe accent 
   assert.match(keypad, /const appearance = amountKeypadTokens.appearance\[scheme\]/);
   assert.match(keypad, /resolveButtonAppearance\(resolveThemeColors\(scheme, accentColor\), scheme === 'dark', 'filled', 'accent'\)/);
   assert.match(keypad, /operators.has\(key\) \? appearance.operator : appearance.key/);
-  assert.match(keypad, /<MaterialSymbol name="backspace" size=\{amountKeypadTokens.iconSize\} color=\{appearance.foreground\}/);
+  assert.match(keypad, /<MaterialSymbol name="keyboard_backspace" size=\{amountKeypadTokens.iconSize\} color=\{appearance.foreground\}/);
+  assert.doesNotMatch(keypad, /name="backspace"|name="delete"/);
+  assert.match(keypad, /onPress=\{\(\) => onKey\(key\)\}/);
   assert.match(keypad, /borderTopLeftRadius: amountKeypadTokens.dockRadius,\s*borderTopRightRadius: amountKeypadTokens.dockRadius/);
   assert.match(keypad, /paddingBottom: insets.bottom/);
   assert.match(keypad, /<View onAccessibilityEscape=\{onDismiss\}/);
@@ -88,6 +90,6 @@ test('outside form taps dismiss only their original amount session without takin
   assert.match(hook, /onTouchEnd: event => outsideTap.finish\(event.nativeEvent.touches.length === 0 \? touchPoint\(event\) : null\)/);
   assert.match(hook, /onTouchCancel: outsideTap.reset/);
   assert.doesNotMatch(hook, /onStartShouldSetResponder|onMoveShouldSetResponder/);
-  assert.match(glyph, /backspace: \{\s*weight: 300, viewBox: '0 -960 960 960'/);
+  assert.match(glyph, /keyboard_backspace: \{\s*weight: 300, viewBox: '0 -960 960 960'/);
   assert.doesNotMatch(keypad, /onTouchStart|onTouchEnd|keyboardDockTouches/);
 });

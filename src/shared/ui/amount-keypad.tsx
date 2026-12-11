@@ -44,7 +44,7 @@ export function AmountKeypad({ error, onKey, onDismiss }: {
           accessibilityHint={key === '⌫' ? 'Long press to clear' : undefined}
           onPress={() => onKey(key)} onLongPress={key === '⌫' ? () => onKey('Clear') : undefined}
           style={({ pressed }) => [styles.key, { backgroundColor: key === 'OK' ? action.backgroundColor : operators.has(key) ? appearance.operator : appearance.key }, pressed && styles.muted]}>
-          {key === '⌫' ? <MaterialSymbol name="backspace" size={amountKeypadTokens.iconSize} color={appearance.foreground} />
+          {key === '⌫' ? <MaterialSymbol name="keyboard_backspace" size={amountKeypadTokens.iconSize} color={appearance.foreground} />
             : <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={buttonTokens.toolbar.minimumFontScale}
               style={[styles.keyLabel, { color: key === 'OK' ? action.foreground : appearance.foreground }]}>{key === '-' ? '−' : key}</Text>}
         </Pressable>)}
