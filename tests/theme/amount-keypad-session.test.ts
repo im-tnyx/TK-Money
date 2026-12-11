@@ -212,3 +212,57 @@ test('a synchronous reentrant key during OK cannot apply twice', () => {
   assert.equal(writes, 1); assert.equal(f.view(), null);
   f.rendered(); assert.equal(f.controller.blocksSave(), false);
 });
+
+
+test('OK applies and closes for direct amounts and exact calculations, with or without equals', () => {
+  for (const [id, keys, expected] of [
+    ['cash', ['1', '000'], '1000.00'],
+    ['bank', ['-', '5', '0'], '-50.00'],
+    ['wallet', ['2', '.', '5'], '2.50'],
+    ['credit-card', ['2', '5', '0', '×', '4'], '1000.00'],
+    ['loan-principal', ['2', '5', '0', '×', '4', '='], '1000.00'],
+    ['investment', ['1', '000', '+', '1', '0', '%'], '1100.00'],
+    ['loan-emi', ['Clear'], ''],
+  ] as const) {
+    const f = fixture(), field = f.target(id);
+    f.ready(); f.controller.open(field.ticket);
+    for (const key of keys) {
+      f.controller.press(field.ticket, key);
+      assert.equal(f.view()?.target, field.ticket);
+      assert.deepEqual(f.applied, []);
+    }
+    assert.equal(field.input.isFocused(), true);
+    f.controller.press(field.ticket, 'OK');
+    assert.deepEqual(f.applied, [id + ':' + expected]);
+    assert.equal(f.view(), null);
+    assert.equal(field.input.isFocused(), false);
+    assert.equal(f.controller.blocksSave(), true);
+    f.controller.press(field.ticket, 'OK');
+    assert.deepEqual(f.applied, [id + ':' + expected]);
+    f.rendered();
+    assert.equal(f.controller.blocksSave(), false);
+  }
+});
+
+test('invalid OK keeps the field and keypad open; valid correction applies and dismisses once', () => {
+  for (const invalid of ['100÷0', '10÷3', '100+', '10000000']) {
+    const f = fixture(), field = f.target('cash', '100');
+    f.ready(); f.controller.open(field.ticket);
+    f.controller.replace(field.ticket, invalid);
+    f.controller.press(field.ticket, 'OK');
+    assert.equal(f.view()?.target, field.ticket);
+    assert.ok(f.view()?.draft.error);
+    assert.equal(field.input.isFocused(), true);
+    assert.deepEqual(f.applied, []);
+    assert.equal(f.controller.blocksSave(), true);
+    f.controller.press(field.ticket, 'Clear');
+    f.controller.press(field.ticket, '2');
+    f.controller.press(field.ticket, '00');
+    f.controller.press(field.ticket, 'OK');
+    assert.equal(f.view(), null);
+    assert.equal(field.input.isFocused(), false);
+    assert.deepEqual(f.applied, ['cash:200.00']);
+    f.rendered();
+    assert.equal(f.controller.blocksSave(), false);
+  }
+});
