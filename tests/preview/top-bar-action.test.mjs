@@ -57,12 +57,21 @@ test('TopBar delegates rendering and touch guards to Button but retains semantic
   assert.doesNotMatch(button, /useHapticFeedback/);
 });
 
-test('Add Account keeps the disabled circular Save symbol visible without enabling saving or feedback', () => {
+test('Add Account keeps the disabled circular Save symbol visible and guards current synthetic or isolated editor admission', () => {
   const bar = read('src/shared/ui/top-bar.tsx');
   const button = read('src/shared/ui/button.tsx');
   const screen = read('src/features/accounts/add-account-screen.tsx');
   const controller = read('src/features/accounts/use-add-account.ts');
-  assert.match(controller, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: true, onPress: \(\) => \{\} \}/);
+  const shared = read('src/features/accounts/use-v9-account-editor.ts');
+  const form = read('src/features/accounts/application/shared-account-form.ts');
+  assert.match(controller, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !saveEditor.canSave \|\| exitRequested \|\| sheetRequested \|\| activeMenu !== null \|\| !entryCurrent\(\),\s*onPress: \(\) => \{ if \(!closing.current && !sheetRequested && !subCurrencyOrigin.current && !subCurrencyPending.current && activeMenu === null && navigation.isFocused\(\) && entryCurrent\(\)\) \{ Keyboard.dismiss\(\); saveEditor.save\(\); \} \} \}/);
+  assert.match(controller, /const saveEditor = v9Editor/);
+  assert.doesNotMatch(controller, /legacySaveEditor|allowLegacy|useSyntheticSharedEditor/);
+  assert.match(shared, /const canSave = \(!admission \|\| admission.isCurrent\(\)\) && !!runtime && state\?\.status === 'ready' && !state.busy && !state.recovery && !state.bankRecovery/);
+  assert.match(shared, /if \(!readyNow\(\) \|\| hasActiveReview\(\) \|\| !runtime\) return/);
+  assert.match(shared, /if \(expected === null \|\| expected !== fresh\) return/);
+  assert.match(controller, /const entryCurrent = \(\) => !integrated \|\| integrated.isCurrent\(\);/);
+  assert.match(form, /return validateBalanceForm\(context, \['cash', 'bank'\] as const\);/);
   assert.match(screen, /toolbar=\{\{ title: 'Add Account'[^\n]*rightAction: saveAction/);
   assert.match(bar, /const disabledSave = rightAction\?\.icon === 'save' && rightAction\.disabled === true/);
   assert.match(bar, /disabled=\{rightAction\.disabled\}\s*keepDisabledVisible=\{disabledSave\}\s*accessibilityHint=\{disabledSave \? 'Saving is not available yet' : undefined\}/);
@@ -92,7 +101,7 @@ test('navigation material has a single theme-driven layer and route-local scroll
   assert.match(navigation, /tabBarBackground: \(\) => <SurfaceBackground variant="bar" borderEdge="top" \/>/);
   assert.match(top, /<SurfaceBackground variant="bar" borderEdge="bottom" \/>/);
   assert.match(tabs, /<BackdropTargetProvider>/);
-  assert.match(route, /<BackdropTargetProvider><AddAccountScreen \{\.\.\.model\} \/><\/BackdropTargetProvider>/);
+  assert.match(route, /<BackdropTargetProvider><NativeV10AccountEntryRoute kind="add" \/><\/BackdropTargetProvider>/);
   assert.match(targets, /export function useFocusedBackdrop\(\)/);
   assert.match(targets, /Platform\.OS === 'android' && glassEffect === 'native'/);
   assert.match(targets, /if \(nativeTarget\) setTarget\(backdropRef\)/);
@@ -105,7 +114,8 @@ test('navigation material has a single theme-driven layer and route-local scroll
   assert.match(scaffold, /const \{ backdropRef, nativeTarget \} = useFocusedBackdrop\(\)/);
   assert.match(scaffold, /const ScrollBackdrop = nativeTarget \? BlurTargetView : View/);
   assert.match(scaffold, /<ScrollBackdrop ref=\{backdropRef\} style=\{styles\.screen\}>/);
-  assert.match(scaffold, /<\/ScrollBackdrop>\s*<View style=\{styles\.topBar\}><TopBar/);
+  assert.match(scaffold, /<\/ScrollBackdrop>\s*\{!usesTabToolbar && <View style=\{styles\.topBar\}><TopBar/);
+  assert.match(read('src/shared/ui/tab-toolbar-provider.tsx'), /\{children\}\s*<PersistentTabTopBar store=\{store\} \/>/);
   assert.match(scaffold, /topBar: \{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 \}/);
   assert.match(scaffold, /const topClearance = topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
   assert.match(scaffold, /paddingTop: topClearance/);
@@ -124,7 +134,7 @@ test('popup uses the same overlay profile as the sheet; only bars sample the foc
   const sheet = read('src/shared/ui/bottom-sheet.tsx');
   const material = read('src/shared/theme/surface-material.ts');
   assert.match(surface, /const contentTarget = variant === 'bar' && borderEdge \? target : null/);
-  assert.match(material, /const profile = variant === 'popup' \? 'sheet' : variant/);
+  assert.match(material, /const profile = variant === 'popup' \|\| variant === 'sticky' \? 'sheet' : variant/);
   assert.match(material, /!chrome\.glass \? \(profile === 'sheet' \? 'canvas' : 'surface'\)/);
   assert.match(sheet, /backgroundColor: glass \? 'transparent' : colors\.canvas/);
   assert.match(material, /platform === 'android' && hasContentTarget && profile === 'bar'/);
@@ -145,8 +155,8 @@ test('all shared toolbar icons inherit the same larger size', () => {
   const nav = read('src/shared/theme/tokens/components/navigation.ts');
   const accountEntry = read('src/features/accounts/account-entry-navigation.ts');
   const manage = read('src/features/accounts/manage-accounts-screen.tsx');
-  assert.match(account, /rightAction: accountAddAction\(onAdd\)/);
-  assert.match(manage, /rightAction=\{accountAddAction\(onAdd\)\}/);
+  assert.match(account, /rightAction: \{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}/);
+  assert.match(manage, /rightAction=\{\{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}\}/);
   assert.match(accountEntry, /icon: 'add', accessibilityLabel: 'Add Account'/);
   assert.match(bar, /function toolbarIcon\(icon: TopBarIcon\)/);
   assert.match(bar, /name="add" size=\{size\}/);
@@ -169,3 +179,19 @@ test('Back/Add and compact Close/Save share the optical size policy', () => {
   assert.match(bar, /name="delete" size=\{size\} color=\{color\} \/>/);
   assert.match(tokens, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp28,\s*visibleIconSize: size\.dp18,\s*compactVisibleIconSize: size\.dp16/);
 });
+
+test('toolbar text selection uses a trailing official disclosure glyph and symmetric wider slots without another button', () => {
+  const bar = read('src/shared/ui/top-bar.tsx');
+  const button = read('src/shared/ui/button.tsx');
+  const tokens = read('src/shared/theme/tokens/components/navigation.ts');
+  assert.match(bar, /trailingIcon\?: 'arrow_drop_down'/);
+  assert.match(bar, /const hasTrailingIcon = hasTextAction && rightAction\?\.trailingIcon === 'arrow_drop_down'/);
+  assert.equal((bar.match(/hasTrailingIcon && styles.sideWithTrailingIcon/g) ?? []).length, 2);
+  assert.match(bar, /sideWithTrailingIcon: \{ width: topBar.trailingIconActionSideWidth \}/);
+  assert.match(bar, /label=\{rightAction.label\} iconPosition="end"\s*icon=\{hasTrailingIcon \? \(\{ color, size \}\) => <MaterialSymbol name="arrow_drop_down" size=\{size\} color=\{color\}/);
+  assert.match(tokens, /trailingIconActionSideWidth: size.dp88 \+ size.dp16/);
+  assert.match(button, /toolbar && props.icon && styles.toolbarLabelWithIcon/);
+  assert.match(button, /toolbarLabelWithIcon: \{ flexShrink: 1 \}/);
+  assert.equal((bar.match(/<Button\b/g) ?? []).length, 3);
+});
+

@@ -9,16 +9,18 @@ import type { useAddAccount } from './use-add-account';
 
 type LoanForm = NonNullable<ReturnType<typeof useAddAccount>['loanForm']>;
 
-export function LoanFields({ name, principal, emiAmount, fees, interestRate, firstEmiDate, firstEmiDateDisplay, dateExpanded, dateDisabled, moreDetailsOpen, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onPrincipal, onEmiAmount, onFees, onInterestRate, onOpenDate, onToggleDetails }: LoanForm) {
+export function LoanFields({ name, principal, emiAmount, fees, otherCharges, interestRate, startDate, startDateDisplay, startDateExpanded, firstEmiDate, firstEmiDateDisplay, dateExpanded, dateDisabled, moreDetailsOpen, currencySymbol, currencyCode, moneyInputKey, currencyChoices, onAddCurrency, disabled, onName, onPrincipal, onEmiAmount, onFees, onOtherCharges, onInterestRate, onOpenStartDate, onOpenDate, onToggleDetails }: LoanForm) {
   const { colors, fontStyle } = useAppTheme();
   const currency = { currencySymbol, currencyCode, moneyInputKey, disabled };
   return <>
     <AccountNameField label="Name" value={name} disabled={disabled} onChange={onName} />
-    <AccountMoneyField label="Loan Amount" value={principal} onChange={onPrincipal} {...currency} currencyChoices={currencyChoices} />
+    <AccountMoneyField label="Loan Amount" value={principal} onChange={onPrincipal} {...currency} currencyChoices={currencyChoices} onAddCurrency={onAddCurrency} />
     <AccountMoneyField label="EMI Amount (Optional)" value={emiAmount} onChange={onEmiAmount} {...currency} />
+    <CalendarDateField label="Loan Start Date" value={startDate} expanded={startDateExpanded} disabled={dateDisabled} onOpen={onOpenStartDate}
+      display={startDateDisplay} showChevron={false} />
     <CalendarDateField label="First EMI Date" value={firstEmiDate} expanded={dateExpanded} disabled={dateDisabled} onOpen={onOpenDate}
       display={firstEmiDateDisplay} showChevron={false} />
-    <Pressable accessibilityRole="button" accessibilityLabel="More Details" accessibilityState={{ expanded: moreDetailsOpen, disabled }}
+    <Pressable accessibilityRole="button" accessibilityLabel="More Details" accessibilityHint="Annual interest rate needed for Basic Loan calculation, plus optional fees and charges" accessibilityState={{ expanded: moreDetailsOpen, disabled }}
       disabled={disabled} onPress={onToggleDetails} style={({ pressed }) => (pressed || disabled) && styles.muted}>
       <AccountFieldRow leading={{ icon: 'details' }}>
         <Text style={[styles.label, typographyTokens.body, fontStyle('600'), { color: colors.textPrimary }]}>More Details</Text>
@@ -27,6 +29,7 @@ export function LoanFields({ name, principal, emiAmount, fees, interestRate, fir
     </Pressable>
     {moreDetailsOpen && <>
       <AccountMoneyField label="Processing Fees (Optional)" value={fees} onChange={onFees} {...currency} />
+      <AccountMoneyField label="Other Charges (Optional)" value={otherCharges} onChange={onOtherCharges} {...currency} />
       <AccountFieldRow label="Interest Rate (%) (Optional)" leading={{ icon: 'rate' }}>
         <InputField accessibilityLabel="Interest Rate (%), optional" disabled={disabled}
           value={interestRate} onChangeText={onInterestRate} keyboardType="decimal-pad" placeholder="0"

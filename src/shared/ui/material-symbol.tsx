@@ -1,10 +1,11 @@
 import type { ColorValue } from 'react-native';
 import { MaterialGlyph } from './material-glyph';
+import { resolveDisclosureOpticalGeometry, type TightDisclosureSymbolName } from './disclosure-optical-geometry';
 import { resolveToolbarOpticalViewBox, type ToolbarOpticalSymbolName } from './toolbar-optical-geometry';
 
-// Google Material Symbols Outlined, FILL=0, GRAD=0, optical size 24.
-// Glyphs use original 24px SVG paths from Google's pinned repository, except the documented arrows-only currency_exchange adaptation.
-// Default actions, Bank Payment Mode and navigation glyphs use wght 200; account fields and sheet radio controls use 300.
+// Google Material Symbols Outlined, FILL=0, GRAD=0, optical size 24 unless documented.
+// Glyphs use original SVG paths from Google's pinned repository, except the documented arrows-only currency_exchange adaptation.
+// Default actions, Bank Payment Modes, account groups and sheet controls use wght 200; account field glyphs use 300.
 // Source revisions and verification limitations: ../assets/material-symbols/README.md.
 const symbols = {
   save: {
@@ -75,6 +76,11 @@ const symbols = {
     weight: 200, viewBox: '0 -960 960 960',
     d: 'M480-371.69 267.69-584 296-612.31l184 184 184-184L692.31-584 480-371.69Z',
   },
+  // Amount keypad: owner-selected FILL=0, wght=400, GRAD=0, opsz=20.
+  backspace: {
+    weight: 400, viewBox: '0 -960 960 960',
+    d: 'M371-240q-16.73 0-31.36-7Q325-254 314-267L144-480l170-213q11-13 25.64-20 14.63-7 31.36-7h325q29.7 0 50.85 21.15Q768-677.7 768-648v336q0 29.7-21.15 50.85Q725.7-240 696-240H371Zm325-72v-336 336Zm-325 0h325v-336H371L236-480l135 168Zm61-24 96-96 96 96 48-48-96-96 96-96-48-48-96 96-96-96-48 48 96 96-96 96 48 48Z',
+  },
   close: {
     weight: 200, viewBox: '0 -960 960 960',
     d: 'M256-227.69 227.69-256l224-224-224-224L256-732.31l224 224 224-224L732.31-704l-224 224 224 224L704-227.69l-224-224-224 224Z',
@@ -104,6 +110,20 @@ const symbols = {
     weight: 300, viewBox: '0 -960 960 960',
     d: 'M140-254.62v-59.99h440v59.99H140ZM140-450v-60h680v60H140Zm0-195.39v-59.99h680v59.99H140Z',
   },
+  // Saved Bank detail action: original wght 200, opsz 20.
+  edit_line: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'm392.85-184 57-56H776v56H392.85ZM216-216h37.92l411.93-411.92-37.93-37.93L216-253.92V-216Zm-32 32v-83.77l497.23-498.77q4.85-4.84 10.89-7.15 6.04-2.31 12.48-2.31 5.48 0 11.68 1.67 6.19 1.66 11.57 7.02l38.69 37.93q5.48 5.37 7.47 11.62 1.99 6.24 1.99 12.3 0 6.46-2.71 13.01-2.72 6.54-6.75 10.45L267.77-184H184Zm560.77-521.31-39.46-39.46 39.46 39.46Zm-98.22 58.76-18.63-19.3 37.93 37.93-19.3-18.63Z',
+  },
+  // Original wght 200, opsz 20 disclosure glyphs for the saved Bank list.
+  arrow_right: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M404-335.69v-288.62L548.31-480 404-335.69Z',
+  },
+  arrow_drop_down: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M480-411.69 335.69-556h288.62L480-411.69Z',
+  },
   edit: {
     weight: 200, viewBox: '0 -960 960 960',
     d: 'M200-200h43.92l427.93-427.92-43.93-43.93L200-243.92V-200Zm-40 40v-100.77l527.23-527.77q6.15-5.48 13.57-8.47 7.43-2.99 15.49-2.99t15.62 2.54q7.55 2.54 13.94 9.15l42.69 42.93q6.61 6.38 9.04 14 2.42 7.63 2.42 15.25 0 8.13-2.74 15.56-2.74 7.42-8.72 13.57L260.77-160H160Zm600.77-556.31-44.46-44.46 44.46 44.46ZM649.5-649.5l-21.58-22.35 43.93 43.93-22.35-21.58Z',
@@ -129,7 +149,7 @@ const mediumChevronSymbols = {
   keyboard_arrow_down: { weight: 300, viewBox: '0 -960 960 960', d: 'M480-357.85 253.85-584 296-626.15l184 184 184-184L706.15-584 480-357.85Z' },
 } as const;
 
-// Sheet radios opt into medium outlines while the default variants stay light.
+// Retained original medium radio variants; shared sheet controls use the light variants.
 const mediumRadioSymbols = {
   radio_button_checked: { weight: 300, viewBox: '0 -960 960 960', d: 'M480-300q74.92 0 127.46-52.54Q660-405.08 660-480q0-74.92-52.54-127.46Q554.92-660 480-660q-74.92 0-127.46 52.54Q300-554.92 300-480q0 74.92 52.54 127.46Q405.08-300 480-300Zm.07 200q-78.84 0-148.21-29.92t-120.68-81.21q-51.31-51.29-81.25-120.63Q100-401.1 100-479.93q0-78.84 29.92-148.21t81.21-120.68q51.29-51.31 120.63-81.25Q401.1-860 479.93-860q78.84 0 148.21 29.92t120.68 81.21q51.31 51.29 81.25 120.63Q860-558.9 860-480.07q0 78.84-29.92 148.21t-81.21 120.68q-51.29 51.31-120.63 81.25Q558.9-100 480.07-100Zm-.07-60q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z' },
   radio_button_unchecked: { weight: 300, viewBox: '0 -960 960 960', d: 'M480.07-100q-78.84 0-148.21-29.92t-120.68-81.21q-51.31-51.29-81.25-120.63Q100-401.1 100-479.93q0-78.84 29.92-148.21t81.21-120.68q51.29-51.31 120.63-81.25Q401.1-860 479.93-860q78.84 0 148.21 29.92t120.68 81.21q51.31 51.29 81.25 120.63Q860-558.9 860-480.07q0 78.84-29.92 148.21t-81.21 120.68q-51.29 51.31-120.63 81.25Q558.9-100 480.07-100Zm-.07-60q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z' },
@@ -145,6 +165,46 @@ const lightCalendarSymbols = {
   calendar_month: { weight: 200, viewBox: '0 -960 960 960', d: 'M224.62-120q-27.62 0-46.12-18.5Q160-157 160-184.62v-510.76q0-27.62 18.5-46.12Q197-760 224.62-760h70.76v-89.23h43.08V-760h286.16v-89.23h40V-760h70.76q27.62 0 46.12 18.5Q800-723 800-695.38v510.76q0 27.62-18.5 46.12Q763-120 735.38-120H224.62Zm0-40h510.76q9.24 0 16.93-7.69 7.69-7.69 7.69-16.93v-350.76H200v350.76q0 9.24 7.69 16.93 7.69 7.69 16.93 7.69ZM200-575.39h560v-119.99q0-9.24-7.69-16.93-7.69-7.69-16.93-7.69H224.62q-9.24 0-16.93 7.69-7.69 7.69-7.69 16.93v119.99Zm0 0V-720-575.39Zm280 181.54q-12.38 0-21.58-9.19-9.19-9.19-9.19-21.58 0-12.38 9.19-21.57 9.2-9.19 21.58-9.19 12.38 0 21.58 9.19 9.19 9.19 9.19 21.57 0 12.39-9.19 21.58-9.2 9.19-21.58 9.19Zm-160 0q-12.38 0-21.58-9.19-9.19-9.19-9.19-21.58 0-12.38 9.19-21.57 9.2-9.19 21.58-9.19 12.38 0 21.58 9.19 9.19 9.19 9.19 21.57 0 12.39-9.19 21.58-9.2 9.19-21.58 9.19Zm320 0q-12.38 0-21.58-9.19-9.19-9.19-9.19-21.58 0-12.38 9.19-21.57 9.2-9.19 21.58-9.19 12.38 0 21.58 9.19 9.19 9.19 9.19 21.57 0 12.39-9.19 21.58-9.2 9.19-21.58 9.19ZM480-240q-12.38 0-21.58-9.19-9.19-9.19-9.19-21.58 0-12.38 9.19-21.58 9.2-9.19 21.58-9.19 12.38 0 21.58 9.19 9.19 9.2 9.19 21.58 0 12.39-9.19 21.58Q492.38-240 480-240Zm-160 0q-12.38 0-21.58-9.19-9.19-9.19-9.19-21.58 0-12.38 9.19-21.58 9.2-9.19 21.58-9.19 12.38 0 21.58 9.19 9.19 9.2 9.19 21.58 0 12.39-9.19 21.58Q332.38-240 320-240Zm320 0q-12.38 0-21.58-9.19-9.19-9.19-9.19-21.58 0-12.38 9.19-21.58 9.2-9.19 21.58-9.19 12.38 0 21.58 9.19 9.19 9.2 9.19 21.58 0 12.39-9.19 21.58Q652.38-240 640-240Z' },
 } as const;
 
+// Account groups use original weight-200 optical-size-20 SVGs.
+// Keep the distinct 24px credit_card payment mode and tab wallet paths unchanged.
+const light20Symbols = {
+  money: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M590.77-356h94.46q11.9 0 19.95-8.05 8.05-8.05 8.05-19.95v-192q0-11.9-8.05-19.95-8.05-8.05-19.95-8.05h-94.46q-11.9 0-19.95 8.05-8.05 8.05-8.05 19.95v192q0 11.9 8.05 19.95 8.05 8.05 19.95 8.05Zm4-32v-184h86.46v184h-86.46Zm-221.23 32H468q11.9 0 19.95-8.05Q496-372.1 496-384v-192q0-11.9-8.05-19.95Q479.9-604 468-604h-94.46q-11.9 0-19.95 8.05-8.05 8.05-8.05 19.95v192q0 11.9 8.05 19.95 8.05 8.05 19.95 8.05Zm4-32v-184H464v184h-86.46Zm-130.77 32h32v-248h-32v248ZM136-232v-496h688v496H136Zm32-464v432-432Zm0 432h624v-432H168v432Z',
+  },
+  account_balance: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M252-264v-352h32v352h-32Zm212 0v-352h32v352h-32Zm-306.46 80v-32h644.92v32H157.54ZM676-264v-352h32v352h-32ZM157.54-664v-49.85L480-867.38l322.46 153.53V-664H157.54Zm40.69-32h563.54-563.54Zm0 0h563.54L480-831 198.23-696Z',
+  },
+  account_balance_wallet: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M216-303v87-528 441Zm24.62 119q-23.55 0-40.09-16.53Q184-217.07 184-240.62v-478.76q0-23.55 16.53-40.09Q217.07-776 240.62-776h478.76q23.55 0 40.09 16.53Q776-742.93 776-719.38v115.69h-32v-115.69q0-10.77-6.92-17.7-6.93-6.92-17.7-6.92H240.62q-10.77 0-17.7 6.92-6.92 6.93-6.92 17.7v478.76q0 10.77 6.92 17.7 6.93 6.92 17.7 6.92h478.76q10.77 0 17.7-6.92 6.92-6.93 6.92-17.7v-116.69h32v116.69q0 23.55-16.53 40.09Q742.93-184 719.38-184H240.62Zm288-144q-23.55 0-40.09-16.53Q472-361.07 472-384.62v-190.76q0-23.55 16.53-40.09Q505.07-632 528.62-632h238.76q23.55 0 40.09 16.53Q824-598.93 824-575.38v190.76q0 23.55-16.53 40.09Q790.93-328 767.38-328H528.62Zm238.76-32q10.77 0 17.7-6.92 6.92-6.93 6.92-17.7v-190.76q0-10.77-6.92-17.7-6.93-6.92-17.7-6.92H528.62q-10.77 0-17.7 6.92-6.92 6.93-6.92 17.7v190.76q0 10.77 6.92 17.7 6.93 6.92 17.7 6.92h238.76ZM648-420q25 0 42.5-17.5T708-480q0-25-17.5-42.5T648-540q-25 0-42.5 17.5T588-480q0 25 17.5 42.5T648-420Z',
+  },
+  credit_card: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M824-671.38v382.76q0 23.62-16.15 40.12Q791.7-232 767.38-232H192.62q-23.62 0-40.12-16.5Q136-265 136-288.62v-382.76q0-23.62 16.5-40.12Q169-728 192.62-728h574.76q24.32 0 40.47 16.5T824-671.38Zm-656 79.69h624v-79.69q0-9.24-7.69-16.93-7.69-7.69-16.93-7.69H192.62q-9.24 0-16.93 7.69-7.69 7.69-7.69 16.93v79.69Zm0 79.38v223.69q0 9.24 7.69 16.93 7.69 7.69 16.93 7.69h574.76q9.24 0 16.93-7.69 7.69-7.69 7.69-16.93v-223.69H168ZM168-264v-432 432Z',
+  },
+  money_bag: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M358.23-184q-71.15 0-122.69-51.54Q184-287.08 184-358.23q0-29.62 9.58-57.23 9.57-27.62 27.5-50.77l128.46-162.69L291.38-776h377.24l-59.16 147.08 129.46 162.69q17.93 23.15 27.5 50.77 9.58 27.61 9.58 57.23 0 71.15-51.15 122.69Q673.69-184 601.77-184H358.23ZM480-344.77q-28.85 0-48.73-19.88-19.89-19.89-19.89-48.73 0-28.85 19.89-48.74Q451.15-482 480-482q28.85 0 48.73 19.88 19.89 19.89 19.89 48.74 0 28.84-19.89 48.73-19.88 19.88-48.73 19.88ZM379.38-642h202L626-744H334l45.38 102Zm-21.15 426h243.54q58.85 0 100.54-42.08Q744-300.15 744-358.23q0-24.54-7.5-47.08t-23.04-42.07L585.31-610H374.69L247.31-446.62q-15.54 19.54-23.43 41.7-7.88 22.15-7.88 46.69 0 58.08 42.08 100.15Q300.15-216 358.23-216Z',
+  },
+  savings: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M635.79-537.23q10.59 0 18.79-7.98 8.19-7.98 8.19-18.58 0-10.59-7.98-18.79-7.98-8.19-18.58-8.19-10.59 0-18.79 7.98-8.19 7.98-8.19 18.58 0 10.59 7.98 18.79 7.98 8.19 18.58 8.19ZM336-620h192v-32H336v32ZM222-184q-27.38-114.77-56.69-207.38Q136-484 136-576q0-73.4 51.3-124.7T312-752h219q26.92-31.15 62.77-51.58Q629.62-824 672-824q3.08 0 5.54 2.46T680-816q0 4.15-1.23 8.31-1.23 4.15-3.69 9.07-8.08 16.93-13.35 33.74-5.27 16.8-8.81 34.73L775.08-608H824v194.77l-100.31 21.69L666-184H520v-72H368v72H222Zm24-32h90v-72h216v72h89l57-205 94-21v-134h-30L624-714q0-19.21 2.5-36.98 2.5-17.77 9.04-35.25-26 8-47.73 24.77Q566.08-744.69 547-720H312q-59.66 0-101.83 42.17T168-576q0 83 26.5 171.5T246-216Zm234-264Z',
+  },
+} as const;
+
+export type Light20MaterialSymbolName = keyof typeof light20Symbols;
+
+const lightSymbols = {
+  ...lightCalendarSymbols,
+  ...light20Symbols,
+  chevron_left: symbols.chevron_left,
+  chevron_right: symbols.chevron_right,
+  keyboard_arrow_down: symbols.keyboard_arrow_down,
+  radio_button_checked: symbols.radio_button_checked,
+  radio_button_unchecked: symbols.radio_button_unchecked,
+} as const;
 export type MaterialSymbolName = keyof typeof symbols;
 export type MediumChevronSymbolName = keyof typeof mediumChevronSymbols;
 type MediumSymbolName = keyof typeof mediumSymbols;
@@ -155,14 +215,19 @@ export type LightMaterialSymbolName = {
 type MaterialSymbolProps = { size: number; color: ColorValue } & (
   | { name: MaterialSymbolName; weight?: never; presentation?: never }
   | { name: MediumSymbolName; weight: 300; presentation?: never }
-  | { name: keyof typeof lightCalendarSymbols; weight: 200; presentation?: never }
+  | { name: keyof typeof lightSymbols; weight: 200; presentation?: never }
   | { name: ToolbarOpticalSymbolName; weight?: never; presentation: 'toolbar' }
+  | { name: TightDisclosureSymbolName; weight?: never; presentation: 'tight-disclosure' }
 );
 
 /** Draw a pinned outline; only supported names expose explicit weight variants. */
 export function MaterialSymbol(props: MaterialSymbolProps) {
-  const { name, size, color } = props;
-  const symbol = props.weight === 200 ? lightCalendarSymbols[props.name] : props.weight === 300 ? mediumSymbols[props.name] : symbols[name];
+  const { size, color } = props;
+  const symbol = props.weight === 200 ? lightSymbols[props.name] : props.weight === 300 ? mediumSymbols[props.name] : symbols[props.name];
+  if (props.presentation === 'tight-disclosure') {
+    const { canvasWidth, viewBox } = resolveDisclosureOpticalGeometry(props.name, size);
+    return <MaterialGlyph size={size} color={color} viewBox={viewBox} d={symbol.d} canvasWidth={canvasWidth} />;
+  }
   const viewBox = props.presentation === 'toolbar'
     ? resolveToolbarOpticalViewBox(props.name, size) : symbol.viewBox;
   return <MaterialGlyph size={size} color={color} viewBox={viewBox} d={symbol.d} />;

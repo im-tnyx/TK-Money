@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultCurrencyPreferences } from '../../src/shared/currency/currency-preference';
+import { defaultCurrencyPreferences, getAccountCurrencyCodes, getAvailableSubCurrencies } from '../../src/shared/currency/currency-preference';
+import { createCurrencyController } from '../../src/shared/currency/currency-controller';
 import { createAccountSetupSession, updateAccountSetup, reconcileAccountSetup, type AccountSetupAction, type AccountSetupSession } from '../../src/features/accounts/account-setup-session';
 
 const prefs = { ...defaultCurrencyPreferences(), subCodes: ['USD'] as const };
@@ -72,4 +73,29 @@ test('preference removal invalidates pending confirmation and communicates force
   assert.equal(reset.drafts.cash!.currency, 'INR');
   assert.equal(reset.drafts.cash!.openingAmount, '');
   assert.deepEqual(reset.currencyNotices.cash, { from: 'USD', to: 'INR' });
+});
+
+test('adding display currencies keeps the populated account draft and selected unit unchanged, enforces the cap and rejects stale writes', async () => {
+  let writes = 0;
+  const controller = createCurrencyController({ read: async () => null, write: async () => { writes++; } });
+  await controller.hydrate();
+  const initial = controller.getSnapshot().preferences;
+  assert.deepEqual(getAccountCurrencyCodes(initial), ['INR']);
+  assert.ok(getAvailableSubCurrencies(initial).some(item => item.code === 'USD'));
+  let draft = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group: 'cash' }, initial);
+  draft = updateAccountSetup(draft, { type: 'name', group: 'cash', value: 'Cash Test', formRevision: draft.formRevision }, initial);
+  draft = updateAccountSetup(draft, money(draft, '100'), initial);
+  assert.equal(draft.drafts.cash?.openingAmount, '100');
+  assert.equal(draft.drafts.cash?.name, 'Cash Test');
+  assert.equal(await controller.commit({ type: 'add', code: 'USD' }, initial), true);
+  const first = controller.getSnapshot().preferences;
+  assert.deepEqual(getAccountCurrencyCodes(first), ['INR', 'USD']);
+  assert.equal(reconcileAccountSetup(draft, first), draft);
+  assert.equal(await controller.commit({ type: 'add', code: 'EUR' }, initial), false);
+  assert.equal(await controller.commit({ type: 'add', code: 'EUR' }, first), true);
+  const second = controller.getSnapshot().preferences;
+  assert.deepEqual(getAccountCurrencyCodes(second), ['INR', 'USD', 'EUR']);
+  assert.deepEqual(getAvailableSubCurrencies(second), []);
+  assert.equal(reconcileAccountSetup(draft, second), draft);
+  assert.equal(writes, 2);
 });

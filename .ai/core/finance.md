@@ -9,6 +9,8 @@ These requirements apply when implementing the planned ledger, budgets, reports,
 
 The [future transaction FX policy](../../docs/architecture/CURRENCY-PREFERENCES.md#future-transaction-fx-policy-owner-approved-direction-not-implemented) records the owner's automatic, on-demand rate-update requirement for saved Sub Currency Income/Expense. It is design direction only: the current display reference adapter is not a financial conversion engine. The mixed-currency restriction above remains in force until the dedicated conversion, rounding, offline recovery and posting contract is approved and implemented.
 
+The [account amount policy v1](../../docs/architecture/ACCOUNT-AMOUNT-POLICY.md) governs new account monetary inputs and basic-account opening admission. Separate new-write product caps from technical arithmetic limits and exact legacy recovery; a signed Bank opening is an existing position, never new expense or authority to initiate overdraft.
+
 ## Ledger
 
 - Keep posted entries immutable. Correct mistakes through explicit reversals or adjustments that retain the original record.

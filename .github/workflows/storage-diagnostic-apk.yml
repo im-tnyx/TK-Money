@@ -1,0 +1,213 @@
+name: TK Storage Diagnostic APK
+
+# Diagnostic only; owner-label trigger permits testing the existing draft PR
+# without merging. workflow_dispatch becomes available when this file is on main.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Build isolated Android diagnostic APK (arm64 + x86_64)
+    if: >-
+      github.repository == 'im-tnyx/TK-Money' &&
+      github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' &&
+      (
+        (github.event_name == 'workflow_dispatch' &&
+          (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/finance-domain-foundation')) ||
+        (github.event_name == 'pull_request' &&
+          github.event.action == 'labeled' &&
+          github.event.label.name == 'storage-diagnostic-apk' &&
+          github.event.pull_request.number == 31 &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.head.ref == 'feat/finance-domain-foundation' &&
+          github.event.pull_request.base.ref == 'main')
+      )
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+
+      - name: Set up verified Node toolchain
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+
+      - name: Prepare native Android tools (no emulator)
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(node -v)" = v24.22.3
+          test "$(npm -v)" = 11.19.1
+          export JAVA_HOME="${JAVA_HOME_17_X64:?JDK 17 unavailable}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          export ANDROID_HOME="${ANDROID_HOME:?Android SDK unavailable}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdk"
+          java -version
+          # Use the hosted runner's accepted SDK licenses. Do not silently accept new ones.
+          "$sdk" --sdk_root="$ANDROID_HOME" --channel=0 --install \
+            "platforms;android-37.0" \
+            "build-tools;37.0.0" \
+            "build-tools;36.0.0" \
+            "ndk;27.1.12297006" \
+            "cmake;3.22.1" </dev/null
+          test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+          test -x "$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt"
+          test -f "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
+          test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
+          printf 'JAVA_HOME=%s\nANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' \
+            "$JAVA_HOME" "$ANDROID_HOME" "$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          printf '%s\n' "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          "$sdk" --sdk_root="$ANDROID_HOME" --list_installed
+
+      - name: Prepare isolated source and audit resolved dependencies
+        run: |
+          set -euo pipefail
+          export TMPDIR="$RUNNER_TEMP"
+          diag="$(node scripts/native/prepare-storage-diagnostic.mjs "$SOURCE_SHA")"
+          [[ "$diag" == "$RUNNER_TEMP"/tk-money-storage-diagnostic-* ]]
+          cd "$diag"
+          test "$(node -p "require('./package.json').name")" = tk-money-storage-diagnostic
+          grep -Fxq "export const SOURCE_SHA = \"$SOURCE_SHA\";" build-source.ts
+          id="com.tanik.tkstoragediagnostic.s${SOURCE_SHA:0:12}"
+          grep -Fxq "export const DIAGNOSTIC_ID = \"$id\";" build-source.ts
+          # The previously verified scoped remediation changes only this scratch manifest.
+          npm pkg set 'overrides.@expo/fingerprint.minimatch=11.0.11'
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          npm ls expo @expo/fingerprint minimatch expo-sqlite expo-secure-store expo-application expo-file-system
+          npm audit --omit=dev
+          npm audit
+          npx --no-install expo install --check
+          npm run typecheck
+          printf 'DIAG_DIR=%s\nDIAGNOSTIC_ID=%s\n' "$diag" "$id" >> "$GITHUB_ENV"
+
+      - name: Generate Android and embed development JS for offline testing
+        run: |
+          set -euo pipefail
+          cd "$DIAG_DIR"
+          npx --no-install expo prebuild --platform android --no-install
+          grep -Fxq 'expo.sqlite.useSQLCipher=true' android/gradle.properties
+          grep -Fq "applicationId '$DIAGNOSTIC_ID'" android/app/build.gradle
+          # Keep the fixture's JS __DEV__ guard. Disable packager support only
+          # in the disposable Android host, so the debug binary uses its embedded bundle.
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          factory = Path("node_modules/expo/android/src/main/java/expo/modules/ExpoReactHostFactory.kt")
+          if "useDevSupport: Boolean" not in factory.read_text():
+              raise SystemExit("Unsupported Expo host API")
+          path = Path("android/app/src/main/java") / Path(*os.environ["DIAGNOSTIC_ID"].split(".")) / "MainApplication.kt"
+          text = path.read_text()
+          anchor = "ExpoReactHostFactory.getDefaultReactHost("
+          if text.count(anchor) != 1 or "useDevSupport =" in text:
+              raise SystemExit("Unsupported generated Android host")
+          path.write_text(text.replace(anchor, anchor + "\n        useDevSupport = false,", 1))
+          PY
+          bundle=android/app/src/main/assets/index.android.bundle
+          mkdir -p "$(dirname "$bundle")"
+          npx --no-install expo export:embed --platform android --entry-file index.tsx \
+            --dev true --minify false --max-workers 2 --skip-server \
+            --bundle-output "$bundle" --assets-dest android/app/src/main/res
+          test -s "$bundle"
+          grep -Fq "$SOURCE_SHA" "$bundle"
+          grep -Eq '__DEV__[[:space:]]*=[[:space:]]*true' "$bundle"
+
+      - name: Compile universal debug APK for ARM64 devices and x86_64 emulators
+        run: |
+          set -euo pipefail
+          cd "$DIAG_DIR/android"
+          ./gradlew :app:assembleDebug --no-daemon --max-workers=2 \
+            -Pandroid.builder.sdkDownload=false \
+            -PreactNativeArchitectures=arm64-v8a,x86_64 --console=plain
+
+      - name: Verify APK identity, signature and embedded bundle
+        run: |
+          set -euo pipefail
+          cd "$DIAG_DIR"
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          out="$RUNNER_TEMP/tk-storage-apk"
+          mkdir "$out"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$out/apk-signature.txt"
+          "$tools/aapt" dump badging "$apk" > "$out/apk-badging.txt"
+          grep -Fq "package: name='$DIAGNOSTIC_ID'" "$out/apk-badging.txt"
+          grep -Fxq 'application-debuggable' "$out/apk-badging.txt"
+          python3 - "$apk" "$out/apk-badging.txt" <<'PY'
+          import hashlib
+          import shlex
+          import sys
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          expected = {"arm64-v8a", "x86_64"}
+          required_libraries = {"libreactnative.so", "libhermesvm.so", "libexpo-sqlite.so"}
+
+          def digest(data):
+              return hashlib.sha256(data).hexdigest()
+
+          badging = Path(sys.argv[2]).read_text().splitlines()
+          abi_lines = [line for line in badging if line.startswith("native-code:")]
+          if len(abi_lines) != 1:
+              raise SystemExit("Missing or duplicate APK native-code badging")
+          reported = shlex.split(abi_lines[0].split(":", 1)[1])
+          if len(reported) != len(expected) or set(reported) != expected:
+              raise SystemExit("Unexpected APK badging ABIs")
+          source = Path("android/app/src/main/assets/index.android.bundle").read_bytes()
+          with ZipFile(sys.argv[1]) as apk:
+              names = apk.namelist()
+              if len(names) != len(set(names)) or apk.testzip() is not None:
+                  raise SystemExit("Corrupt or duplicate APK entries")
+              libraries = {name for name in names if name.startswith("lib/") and name.endswith(".so")}
+              if any(len(name.split("/")) != 3 for name in libraries):
+                  raise SystemExit("Unexpected APK native library path")
+              abis = {name.split("/")[1] for name in libraries}
+              if abis != expected:
+                  raise SystemExit("Unexpected APK ABIs")
+              for abi in sorted(expected):
+                  for library in sorted(required_libraries):
+                      entry = f"lib/{abi}/{library}"
+                      if entry not in libraries or apk.getinfo(entry).file_size == 0:
+                          raise SystemExit("Missing required native library: " + entry)
+              if digest(apk.read("assets/index.android.bundle")) != digest(source):
+                  raise SystemExit("Embedded JS bundle mismatch")
+          PY
+          cp "$apk" "$out/tk-storage-diagnostic.apk"
+          cp package-lock.json build-source.ts "$out/"
+          (
+            cd "$out"
+            sha256sum tk-storage-diagnostic.apk package-lock.json > SHA256SUMS
+            printf 'Source SHA: %s\nApplication ID: %s\nABI: arm64-v8a,x86_64\nNode: %s\nnpm: %s\nDiagnostic debug build; native device acceptance pending.\n' \
+              "$SOURCE_SHA" "$DIAGNOSTIC_ID" "$(node -v)" "$(npm -v)" > build-info.txt
+            cat build-info.txt SHA256SUMS
+          )
+          cat "$out/build-info.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload verified diagnostic APK and build evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tk-storage-diagnostic-apk-${{ env.SOURCE_SHA }}
+          path: ${{ runner.temp }}/tk-storage-apk
+          if-no-files-found: error
+          retention-days: 7

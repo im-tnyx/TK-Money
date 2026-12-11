@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import test from 'node:test';
+import type { NotificationChannelInput, NotificationPermissionsRequest, NotificationRequestInput,
+  SchedulableNotificationTriggerInput } from 'expo-notifications';
+import { createLocalExpoReminderApi, createSyntheticNativePaymentReminderScheduler,
+  type LocalExpoNotificationSdk } from '../../src/platform/reminders/native-payment-reminder-scheduler';
+import { PAYMENT_REMINDER_CHANNEL, PAYMENT_REMINDER_DATA_KEY, type ExpoReminderTrigger } from '../../src/platform/reminders/expo-payment-reminder-port';
+
+const root = process.cwd();
+const date: ExpoReminderTrigger = { type: 'date', date: Date.parse('2027-01-08T09:00:00.000Z'),
+  channelId: PAYMENT_REMINDER_CHANNEL, delivery: 'bestEffort' };
+const calendar: ExpoReminderTrigger = { type: 'calendar', timezone: 'UTC', repeats: false,
+  year: 2027, month: 1, day: 8, hour: 9, minute: 0, second: 0 };
+const content = { title: 'Payment reminder', body: 'Check your payment schedule in TK Money.', data: {
+  [PAYMENT_REMINDER_DATA_KEY]: { owner: 'payment-reminder-v1' as const, accountId: 'card-a',
+    occurrenceKey: '["payment-reminder-v1","card-a","2027-01-08",0,540]', triggerAt: '2027-01-08T09:00:00.000Z' },
+} };
+
+function fixture() {
+  const state = { loads: 0, failLoad: false, calls: [] as string[],
+    permissions: [] as (NotificationPermissionsRequest | undefined)[],
+    channels: [] as NotificationChannelInput[], triggers: [] as SchedulableNotificationTriggerInput[],
+    requests: [] as NotificationRequestInput[], inventory: [{ identifier: 'observed-native' }] };
+  const sdk: LocalExpoNotificationSdk = {
+    // Synthetic enum members only; the real loader uses the installed enum exports.
+    dateType: 'date' as LocalExpoNotificationSdk['dateType'],
+    calendarType: 'calendar' as LocalExpoNotificationSdk['calendarType'],
+    defaultImportance: 5,
+    async getPermissionsAsync() { state.calls.push('permissions'); return { status: 'granted' }; },
+    async requestPermissionsAsync(options) { state.calls.push('prompt'); state.permissions.push(options); return {}; },
+    async getNotificationChannelAsync(id) { state.calls.push('channel:' + id); return null; },
+    async setNotificationChannelAsync(id, channel) { state.calls.push('set:' + id); state.channels.push(channel); return {}; },
+    async getAllScheduledNotificationsAsync() { state.calls.push('inventory'); return state.inventory; },
+    async getNextTriggerDateAsync(trigger) { state.triggers.push(trigger); return Date.parse(content.data[PAYMENT_REMINDER_DATA_KEY].triggerAt); },
+    async scheduleNotificationAsync(input) { state.requests.push(input); return 'scheduled-native'; },
+    async cancelScheduledNotificationAsync(id) { state.calls.push('cancel:' + id); },
+  };
+  const api = createLocalExpoReminderApi(async () => {
+    state.loads++;
+    if (state.failLoad) throw new Error('synthetic import failure');
+    return sdk;
+  });
+  return { state, api };
+}
+
+test('local SDK construction is side-effect free; concurrent first reads share a single module load', async () => {
+  const { state, api } = fixture();
+  assert.equal(state.loads, 0);
+  assert.deepEqual(state.calls, []);
+  const [permission, inventory] = await Promise.all([api.getPermissionsAsync(), api.getAllScheduledNotificationsAsync()]);
+  assert.deepEqual(permission, { status: 'granted' });
+  assert.equal(inventory, state.inventory);
+  assert.equal(state.loads, 1);
+  assert.deepEqual(state.calls, ['permissions', 'inventory']);
+});
+
+test('failed SDK import never fabricates results; explicit next operation may load again', async () => {
+  const { state, api } = fixture();
+  state.failLoad = true;
+  const results = await Promise.allSettled([api.getPermissionsAsync(), api.getAllScheduledNotificationsAsync()]);
+  assert.deepEqual(results.map(row => row.status), ['rejected', 'rejected']);
+  assert.equal(state.loads, 1);
+  assert.deepEqual(state.calls, []);
+  state.failLoad = false;
+  assert.equal(await api.getAllScheduledNotificationsAsync(), state.inventory);
+  assert.equal(state.loads, 2);
+});
+
+test('typed trigger mapping preserves Android one-shot bestEffort and iOS UTC calendar inputs', async () => {
+  const { state, api } = fixture();
+  for (const trigger of [date, calendar]) {
+    assert.equal(await api.getNextTriggerDateAsync(trigger), Date.parse(content.data[PAYMENT_REMINDER_DATA_KEY].triggerAt));
+    assert.equal(await api.scheduleNotificationAsync({ content, trigger }), 'scheduled-native');
+  }
+  assert.deepEqual(state.triggers, [date, calendar]);
+  assert.deepEqual(state.requests, [{ content, trigger: date }, { content, trigger: calendar }]);
+  assert.equal(state.loads, 1);
+});
+
+test('permissions map explicit Android and iOS scopes without requesting push tokens or exact alarms', async () => {
+  const { state, api } = fixture();
+  const ios = { ios: { allowAlert: true, allowBadge: false, allowSound: false } } as const;
+  await api.requestPermissionsAsync();
+  await api.requestPermissionsAsync(ios);
+  assert.deepEqual(state.permissions, [{ android: {} }, ios]);
+  assert.deepEqual(state.calls, ['prompt', 'prompt']);
+});
+
+test('channel creation is restricted to the reminder channel and exact SDK default importance; cancel stays single-ID', async () => {
+  const { state, api } = fixture();
+  await assert.rejects(api.setNotificationChannelAsync('foreign', { name: 'Other', importance: 5 }));
+  await assert.rejects(api.setNotificationChannelAsync(PAYMENT_REMINDER_CHANNEL, { name: 'Payment reminders', importance: 7 }));
+  assert.equal(state.loads, 0);
+  await api.getNotificationChannelAsync(PAYMENT_REMINDER_CHANNEL);
+  await api.setNotificationChannelAsync(PAYMENT_REMINDER_CHANNEL, { name: 'Payment reminders', importance: 5 });
+  await api.cancelScheduledNotificationAsync('scheduled-native');
+  assert.deepEqual(state.channels, [{ name: 'Payment reminders', importance: 5 }]);
+  assert.deepEqual(state.calls, ['channel:' + PAYMENT_REMINDER_CHANNEL, 'set:' + PAYMENT_REMINDER_CHANNEL, 'cancel:scheduled-native']);
+});
+
+test('actual native factory refuses non-development Node runtime without loading native modules', () => {
+  assert.throws(() => createSyntheticNativePaymentReminderScheduler('android', async () => {
+    throw new Error('must not read owner context');
+  }, () => '2026-12-31T00:00:00.000Z', 30), /development only/);
+});
+
+test('locked SDK release and local module entry points are explicit; no runtime notification barrel import', () => {
+  const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
+  const requireFromRoot = createRequire(join(root, 'package.json'));
+  const packagePath = requireFromRoot.resolve('expo-notifications/package.json');
+  const installed = JSON.parse(readFileSync(packagePath, 'utf8'));
+  assert.equal(installed.version, '58.1.11', 'Review the internal local module boundary before upgrading Expo Notifications');
+  assert.equal(lock.packages['node_modules/expo-notifications'].version, installed.version);
+  const source = readFileSync(join(root, 'src/platform/reminders/native-payment-reminder-scheduler.ts'), 'utf8');
+  const imports = [...source.matchAll(/import\('([^']+)'\)/g)].map(match => match[1]);
+  assert.deepEqual(imports, [
+    'expo-notifications/build/NotificationPermissions',
+    'expo-notifications/build/getNotificationChannelAsync',
+    'expo-notifications/build/setNotificationChannelAsync',
+    'expo-notifications/build/getAllScheduledNotificationsAsync',
+    'expo-notifications/build/getNextTriggerDateAsync',
+    'expo-notifications/build/scheduleNotificationAsync',
+    'expo-notifications/build/cancelScheduledNotificationAsync',
+    'expo-notifications/build/Notifications.types',
+    'expo-notifications/build/NotificationChannelManager.types',
+    'react-native',
+  ]);
+  for (const entry of imports.filter(name => name.startsWith('expo-notifications/'))) {
+    assert.ok(requireFromRoot.resolve(entry).length > 0);
+  }
+  assert.doesNotMatch(source, /import\s+(?!type\b)[^;\n]+from\s+['"]expo-notifications['"]/);
+});

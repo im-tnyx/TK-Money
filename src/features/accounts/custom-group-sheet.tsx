@@ -18,7 +18,7 @@ export function CustomGroupSheet({ sheet }: { sheet: Sheet }) {
 
   return <BottomSheet visible={sheet !== null} contentMounted={sheet !== null}
     title={sheet?.title ?? ''} backdropLabel="Dismiss account group editor"
-    dismissLabel="Cancel" dismissDisabled={disabled} onDismiss={sheet?.onDismiss}
+    dismissLabel="Cancel" dismissDisabled={disabled} onDismiss={sheet?.onDismiss} onPressDismiss={sheet?.onPressDismiss}
     reduceMotion={reduceMotion} keyboardAvoiding headerGap="compact" contentGap="roomy" actionPresentation="ghost"
     footer={sheet && <Button label={deleting ? 'Delete' : 'Save'}
             accessibilityLabel={deleting ? 'Confirm delete custom group' : 'Save custom group'}

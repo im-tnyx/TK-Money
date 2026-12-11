@@ -58,3 +58,10 @@ export const surfacePalette = {
   silverAlpha18: 'rgba(160, 175, 190, 0.18)',
   moonlightAlpha14: 'rgba(240, 246, 252, 0.14)',
 } as const;
+
+/** Native-keyboard-inspired key colors. The system appearance selects them
+ * even with an app theme override; the dock material uses SurfaceBackground. */
+export const amountKeypadPalette = {
+  light: { key: '#FFFFFF', operator: '#BBC0C9', foreground: '#17191C' },
+  dark: { key: '#424345', operator: '#343537', foreground: '#FFFFFF' },
+} as const;

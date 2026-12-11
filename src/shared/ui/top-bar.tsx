@@ -11,6 +11,7 @@ import { SurfaceBackground } from './surface-background';
 export type TopBarAction = {
   label: string;
   icon?: 'add' | 'delete' | 'save';
+  trailingIcon?: 'arrow_drop_down';
   accessibilityLabel?: string;
   disabled?: boolean;
   onPress: () => void;
@@ -39,13 +40,14 @@ export function TopBar({ title, onBack, backIcon = 'back', backAccessibilityLabe
   const { tap } = useHapticFeedback();
   const isIconAction = rightAction?.icon === 'add' || rightAction?.icon === 'delete' || rightAction?.icon === 'save';
   const hasTextAction = rightAction !== undefined && !isIconAction;
+  const hasTrailingIcon = hasTextAction && rightAction?.trailingIcon === 'arrow_drop_down';
   const disabledSave = rightAction?.icon === 'save' && rightAction.disabled === true;
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']}>
       <SurfaceBackground variant="bar" borderEdge="bottom" />
       <View style={styles.bar}>
-        <View style={[styles.side, hasTextAction && styles.sideWithAction]}>
+        <View style={[styles.side, hasTextAction && styles.sideWithAction, hasTrailingIcon && styles.sideWithTrailingIcon]}>
           {onBack && (
             <View style={styles.leadingAction}>
               <Button presentation="toolbar" variant="outline" tone="neutral" iconOnly
@@ -61,7 +63,7 @@ export function TopBar({ title, onBack, backIcon = 'back', backAccessibilityLabe
         >
           {title}
         </Text>
-        <View style={[styles.side, hasTextAction && styles.sideWithAction]}>
+        <View style={[styles.side, hasTextAction && styles.sideWithAction, hasTrailingIcon && styles.sideWithTrailingIcon]}>
           {rightAction && (rightAction.icon ? (
             <Button presentation="toolbar" variant="outline" iconOnly
               tone={rightAction.icon === 'delete' ? 'destructive' : 'neutral'}
@@ -72,7 +74,9 @@ export function TopBar({ title, onBack, backIcon = 'back', backAccessibilityLabe
               onPress={() => { if (rightAction.disabled) return; tap(); rightAction.onPress(); }} />
           ) : (
             <Button presentation="toolbar" variant="outline" tone="accent"
-              label={rightAction.label} accessibilityLabel={rightAction.accessibilityLabel ?? rightAction.label}
+              label={rightAction.label} iconPosition="end"
+              icon={hasTrailingIcon ? ({ color, size }) => <MaterialSymbol name="arrow_drop_down" size={size} color={color} /> : undefined}
+              accessibilityLabel={rightAction.accessibilityLabel ?? rightAction.label}
               disabled={rightAction.disabled}
               onPress={() => { if (rightAction.disabled) return; tap(); rightAction.onPress(); }} />
           ))}
@@ -86,6 +90,7 @@ const styles = StyleSheet.create({
   bar: { height: topBar.height, flexDirection: 'row', alignItems: 'center' },
   side: { width: topBar.backButtonSize + topBar.sidePadding * 2, alignSelf: 'stretch' },
   sideWithAction: { width: topBar.textActionSideWidth },
+  sideWithTrailingIcon: { width: topBar.trailingIconActionSideWidth },
   leadingAction: { width: topBar.backButtonSize + topBar.sidePadding * 2, height: '100%' },
   title: {
     flex: 1,

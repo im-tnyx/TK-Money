@@ -12,7 +12,7 @@ const edits: readonly { group: AccountGroup; actions: readonly MoneyEdit[] }[] =
   { group: 'bank', actions: [{ type: 'amount', group: 'bank', currency: 'INR', moneyRevision: 0, formRevision: 1, value: '102' }] },
   { group: 'wallet', actions: [{ type: 'amount', group: 'wallet', currency: 'INR', moneyRevision: 0, formRevision: 1, value: '103' }] },
   { group: 'credit-card', actions: [
-    { type: 'card.money', field: 'availableLimit', currency: 'INR', moneyRevision: 0, formRevision: 1, value: '104' },
+    { type: 'card.money', field: 'outstandingAmount', currency: 'INR', moneyRevision: 0, formRevision: 1, value: '104' },
     { type: 'card.money', field: 'creditLimit', currency: 'INR', moneyRevision: 0, formRevision: 1, value: '105' },
   ] },
   { group: 'loan', actions: [
@@ -46,7 +46,7 @@ function select(state: AccountSetupSession, group: AccountGroup, preferences = p
 function initial(group: AccountGroup) {
   let state = select(createAccountSetupSession(), group);
   if (group === 'loan') state = updateAccountSetup(state, { type: 'loan.details.toggle' }, prefs);
-  return updateAccountSetup(state, { type: 'name', group, value: 'Retained draft' }, prefs);
+  return updateAccountSetup(state, { type: 'name', group, formRevision: state.formRevision, value: 'Retained draft' }, prefs);
 }
 
 function fill(state: AccountSetupSession, group: AccountGroup, actions: readonly MoneyEdit[], preferences = prefs) {

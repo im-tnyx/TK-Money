@@ -47,6 +47,12 @@ jobs:
       - name: Test theme behavior
         run: npm run test:theme
 
+      - name: Test finance domain
+        run: npm run test:domain
+
+      - name: Test data persistence
+        run: npm run test:data
+
       - name: Test preview lifecycle and selection
         run: npm run preview:test
 
