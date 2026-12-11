@@ -25,7 +25,7 @@ test('token families depend on lower-level owners rather than the public barrels
   for (const file of ['tokens/primitive/values.ts', 'tokens/foundation/palette.ts',
     'tokens/foundation/geometry.ts', 'tokens/semantic/colors.ts', 'tokens/typography/scales.ts',
     'tokens/typography/roles.ts', 'tokens/components/button.ts', 'tokens/components/input.ts', 'tokens/components/toggle.ts', 'tokens/components/surface.ts',
-    'tokens/components/navigation.ts', 'tokens/components/settings.ts', 'tokens/components/sheet.ts', 'tokens/components/account-form.ts']) {
+    'tokens/components/navigation.ts', 'tokens/components/settings.ts', 'tokens/components/sheet.ts', 'tokens/components/account-form.ts', 'tokens/components/amount-keypad.ts']) {
     const source = read(file);
     assert.doesNotMatch(source, /from ['"](?:[^'"]*theme-provider|\.\.\/\.\.\/(?:tokens|primitives|palette)|\.\.\/(?:tokens|primitives|palette))['"]/m,
       file + ' must not depend on runtime or root barrel');

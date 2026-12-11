@@ -2,15 +2,17 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { CurrencyCode } from '../currency/currency-catalog';
 import { useAppTheme } from '../theme/theme-provider';
 import { currencySelectorTokens, selectionRowTokens, typographyTokens } from '../theme/tokens';
+import { MaterialSymbol } from './material-symbol';
 
 export type CurrencyChoice = Readonly<{ code: CurrencyCode; symbol: string; selected: boolean; onSelect: () => void }>;
 
 /** Controlled trailing currency radios; scroll excess choices without wrapping the amount row. */
-export function CurrencySelector({ choices, disabled }: { choices: readonly CurrencyChoice[]; disabled: boolean }) {
+export function CurrencySelector({ choices, disabled, onAddCurrency }: { choices: readonly CurrencyChoice[]; disabled: boolean; onAddCurrency?: () => void }) {
   const { colors, fontStyle } = useAppTheme();
   if (choices.length === 0) return null;
-  const preferredWidth = choices.length * currencySelectorTokens.touchSize +
-    (choices.length - 1) * currencySelectorTokens.gap;
+  const itemCount = choices.length + (onAddCurrency ? 1 : 0);
+  const preferredWidth = itemCount * currencySelectorTokens.touchSize +
+    (itemCount - 1) * currencySelectorTokens.gap;
   return <ScrollView horizontal keyboardShouldPersistTaps="handled" nestedScrollEnabled
     style={[styles.viewport, { width: preferredWidth }]} contentContainerStyle={styles.choices}>
     {choices.map(({ code, symbol, selected, onSelect }) =>
@@ -24,6 +26,14 @@ export function CurrencySelector({ choices, disabled }: { choices: readonly Curr
         </View>
         <Text numberOfLines={1} style={[styles.code, typographyTokens.caption, fontStyle(selected ? '600' : '400'), { color: selected ? colors.accent : colors.textSecondary }]}>{code}</Text>
       </Pressable>)}
+    {onAddCurrency && <Pressable accessibilityRole="button" accessibilityLabel="Add Sub Currency"
+      accessibilityState={{ disabled }} disabled={disabled} onPress={onAddCurrency}
+      style={({ pressed }) => [styles.choice, (pressed || disabled) && styles.muted]}>
+      <View style={[styles.icon, { borderColor: colors.surfaceBorder, borderWidth: currencySelectorTokens.borderWidth }]}>
+        <MaterialSymbol name="add" size={typographyTokens.currencyChoiceSymbol.fontSize} color={colors.textPrimary} />
+      </View>
+      <Text accessible={false} numberOfLines={1} style={[styles.code, typographyTokens.caption, fontStyle('400')]}>{' '}</Text>
+    </Pressable>}
   </ScrollView>;
 }
 

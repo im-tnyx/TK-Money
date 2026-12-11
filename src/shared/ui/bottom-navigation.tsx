@@ -16,7 +16,7 @@ type BottomNavigationProps = Pick<JSTabsProps, 'children'> & {
 const tabIcons: Partial<Record<string, MaterialTabIconName>> = {
   transactions: 'book_2',
   stats: 'finance',
-  account: 'account_balance_wallet',
+  account: 'database',
   more: 'more_horiz',
 };
 

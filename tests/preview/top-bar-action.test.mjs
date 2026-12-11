@@ -105,7 +105,8 @@ test('navigation material has a single theme-driven layer and route-local scroll
   assert.match(scaffold, /const \{ backdropRef, nativeTarget \} = useFocusedBackdrop\(\)/);
   assert.match(scaffold, /const ScrollBackdrop = nativeTarget \? BlurTargetView : View/);
   assert.match(scaffold, /<ScrollBackdrop ref=\{backdropRef\} style=\{styles\.screen\}>/);
-  assert.match(scaffold, /<\/ScrollBackdrop>\s*<View style=\{styles\.topBar\}><TopBar/);
+  assert.match(scaffold, /const usesTabToolbar = useTabToolbar\(toolbar, props\.profile === 'tab' \|\| props\.profile === 'settings'\);/);
+  assert.match(scaffold, /<\/ScrollBackdrop>\s*\{!usesTabToolbar && <View style=\{styles\.topBar\}><TopBar/);
   assert.match(scaffold, /topBar: \{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 \}/);
   assert.match(scaffold, /const topClearance = topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
   assert.match(scaffold, /paddingTop: topClearance/);
@@ -124,7 +125,7 @@ test('popup uses the same overlay profile as the sheet; only bars sample the foc
   const sheet = read('src/shared/ui/bottom-sheet.tsx');
   const material = read('src/shared/theme/surface-material.ts');
   assert.match(surface, /const contentTarget = variant === 'bar' && borderEdge \? target : null/);
-  assert.match(material, /const profile = variant === 'popup' \? 'sheet' : variant/);
+  assert.match(material, /const profile = variant === 'popup' \|\| variant === 'sticky' \? 'sheet' : variant/);
   assert.match(material, /!chrome\.glass \? \(profile === 'sheet' \? 'canvas' : 'surface'\)/);
   assert.match(sheet, /backgroundColor: glass \? 'transparent' : colors\.canvas/);
   assert.match(material, /platform === 'android' && hasContentTarget && profile === 'bar'/);

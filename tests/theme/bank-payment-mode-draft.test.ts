@@ -67,3 +67,23 @@ test('Per-type limits and total capacity apply on edit, add and reassignment', (
   assert.equal(state.items.length, 8);
   assert.equal(state.items.at(-1)?.id, 9);
 });
+
+test('payment mode add and edit share the 30-character limit and validate Apply', () => {
+  assert.equal(BANK_MODE_NAME_MAX_LENGTH, 30);
+  const max = 'm'.repeat(30);
+  let state = updateBankModes(createBankModeState(), { type: 'open' });
+  const key = state.editor!.key;
+  state = updateBankModes(state, { type: 'name', key, value: max });
+  assert.equal(bankModeAvailability(state).canApply, true);
+  assert.equal(updateBankModes(state, { type: 'name', key, value: max + 'x' }), state);
+  state = updateBankModes(state, { type: 'apply', key });
+  assert.equal(state.items[0].name, max);
+  state = updateBankModes(state, { type: 'open', id: 1 });
+  const edit = state.editor!;
+  const invalid = { ...state, editor: { ...edit, name: max + 'x' } };
+  assert.equal(bankModeAvailability(invalid).canApply, false);
+  assert.equal(updateBankModes(invalid, { type: 'apply', key: edit.key }), invalid);
+  state = updateBankModes(state, { type: 'name', key: edit.key, value: '  UPI  ' });
+  state = updateBankModes(state, { type: 'apply', key: edit.key });
+  assert.equal(state.items[0].name, 'UPI');
+});
