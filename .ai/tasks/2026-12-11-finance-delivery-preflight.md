@@ -1,0 +1,115 @@
+# Phase 2.3: First finance delivery dependency and build-closure preflight
+
+Date: 2026-12-11 IST.
+
+| Field | Value |
+| --- | --- |
+| Status | Static preflight PASS; proposed tree prepared; actual locked build and delivery ref creation pending |
+| Objective | Isolate the 90 original Finance Domain Core paths from the frozen integrated source without activating UI, storage or reminders |
+| Implementation owner | ChatGPT (planning/preflight only) |
+| Coordinating owner | Repository owner |
+| Approval evidence | Owner requests Phase 2.3 following Step 08g and Phase 2.2; no branch creation or merge instruction yet |
+| Proposed branch / base | `feat/finance-domain-core` / `6c855788e280bc59ebf131509cd1788fc3393d8c` |
+| Frozen implementation | `20428930fd8c8161a150db8ca1838a23587fa453` |
+| Integration planning parent | `a64b5deb52c41a987c5ae69c562a1892b77c927d` |
+| Proposed candidate Git tree | `5950c46a062fc6fbff39c2642034123e46f09b18` (unreferenced tree; not a tested commit or published branch) |
+| Tracking | [Draft PR #31](https://github.com/im-tnyx/TK-Money/pull/31), [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9) open |
+| Project #3 | PENDING_SYNC; canonical item unavailable through connector, no metadata write; delivery validation pending, overall integrity/production/merge blockers preserved |
+
+## 1. Required context and exact ref verification
+
+Follow [AGENTS.md](../../AGENTS.md), [Phase 2.2 file ownership manifest](2026-12-11-account-delivery-manifest.md), [finance policy](../core/finance.md) and [protected-file policy](../../docs/commit-attribution-guard.md). Verified live PR #31 remains open draft, integration HEAD `a64b5deb52c41a987c5ae69c562a1892b77c927d`, 294 commits before this planning update, main `6c855788e280bc59ebf131509cd1788fc3393d8c`. Compare original frozen implementation with main: merge base exactly main, ahead 293 and behind 0. Complete base/frozen trees and all 90 original owner-01 blob fingerprints verified; no mismatch. No nested AGENTS. Proposed delivery branch did not exist when checked. Existing main current-task pointer retains previously delivered work and awaiting-approval scope; do not copy the integration tracker over it.
+
+[Main baseline Mobile CI](https://github.com/im-tnyx/TK-Money/actions/runs/48589015032/job/149303396470) passed 211 theme + 446 preview = 657 tests and both JS bundles. [Integration documentation checkpoint Mobile CI](https://github.com/im-tnyx/TK-Money/actions/runs/48779881128/job/149965226119) passed 287 theme + 287 finance + 902 data + 570 preview = 2046 tests, both JS bundles; no fail/cancel/skip test bodies. Frozen source already has its exact 2046 PASS evidence in the manifest. These are historical exact-head results, not a run against the extracted tree. Existing separate main Android QA APK failure and EAS selector failure are not attributed to the proposed tree; no native build claim. Six moderate npm vulnerabilities reported on both main and integration; advisory identities and applicability not independently established. Required attribution PASS and required integrity FAIL on integration; active rulesets 28285552 and 28328823 require checks from App 5032971. No independent approval available; prior PR review COMMENTED only.
+
+## 2. Static extraction verification
+
+- Scope: 47 `src/domain/` modules (all non-reminder), 29 `tests/domain/` files, 14 policy/history documents. 88 additions, two modifications, no deletion. All source/test files (76) and two modified documents use exact frozen blobs; 12 added documents adapted only for delivery status context and links.
+- Inspected all 47 source and 29 test files using exact source refs and blob verification. Literal relative imports resolve within owner 01; test external imports are Node built-ins (`node:test`, `node:assert/strict`). No observed dependency on React/React Native, Expo, SQLite, platform, application/controller, reminder or later owner modules. No detected computed import/require or dynamic evaluation in the inspected source files. Static source scan, not a TypeScript compiler or runtime module graph proof.
+- Main has no existing `src/domain/` or `tests/domain/` files. Both modified documents match their recorded original base. Main strict tsconfig extends Expo config; declared Node ^24.3.0, TypeScript ~6.0.3, tsx ^4.23.15. No package, lockfile or toolchain change needed for this slice. Existing preview design-system and dumb-screen guards scan UI/feature roots, not the new pure domain path. Existing test files and callers remain unchanged.
+- Prepared proposed tree `5950c46a062fc6fbff39c2642034123e46f09b18` by applying only owner-01 entries to original main tree `9f55ae53da19f1d4bd734418cc7f49f27a874ce9`. Compared complete trees by path, mode and blob SHA: exactly 90 changed paths and 465 resulting leaf paths; all 173 pre-existing application paths unchanged; package.json, package-lock.json, tsconfig.json unchanged; no protected path, deferred reminder module or native activation present. No branch ref/PR/merge or source baseline change. This is an unreferenced Git tree, subject to object retention; reconstruct from the pinned manifest if necessary.
+
+## 3. Documentation adaptations and link verification
+
+The original 14 docs contain 60 distinct per-document missing relative targets at this partial delivery stage (65 link occurrences across 9 documents). All target files exist at the frozen source. Adapt 12 newly added historical docs with one delivery scope note after H1; preserve original policy, decisions and history, and replace only missing relative link occurrences with the corresponding pinned GitHub blob URL at `20428930fd8c8161a150db8ca1838a23587fa453`, retaining fragments. Do not promote historical statuses or later-stage storage/UI outcomes to branch acceptance. Keep the two modified docs unchanged from frozen source. Re-read all 14 candidate blobs: 103 remaining relative link occurrences resolve to a candidate path; 65 rewritten pinned link occurrences resolve to a frozen source path; zero missing path targets. Fragment anchors and arbitrary external URL availability are not independently verified. Existing main docs are not rewritten.
+
+| Adapted original path | Candidate blob SHA | Rewritten links |
+| --- | --- | ---: |
+| `.ai/tasks/2026-12-07-finance-domain-foundation.md` | `eb4896303588592a31a4164fc7bee3aafcb3e624` | 4 |
+| `.ai/tasks/2026-12-09-credit-card-domain.md` | `b55c68ec3af63f0c5e080c69ed13c3399f46eb68` | 2 |
+| `.ai/tasks/2026-12-09-investment-domain.md` | `eef8730ae80dd2a9bc681f86acc3185126d07b03` | 1 |
+| `.ai/tasks/2026-12-09-loan-domain.md` | `d9c32e7a403923bd657722903368128771074338` | 0 |
+| `.ai/tasks/2026-12-09-wallet-domain.md` | `1f3472d95b45b4d8c9e99567198bb0827d5a094c` | 0 |
+| `docs/architecture/ACCOUNT-AMOUNT-POLICY.md` | `257d529b7c64d62c1ec6dbb99fc535f6b07b245d` | 3 |
+| `docs/architecture/CREDIT-CARD-DOMAIN.md` | `19107376b1bac2690f207500328631870672fa12` | 31 |
+| `docs/architecture/FINANCE-DOMAIN.md` | `927c4e9c2b71c92bbf9cbfdfa8224ce7f3f235b1` | 2 |
+| `docs/architecture/INVESTMENT-DOMAIN.md` | `cea676e271d898b44eaee56bc25360f0927eefd5` | 11 |
+| `docs/architecture/LOAN-ADVANCED-ROADMAP.md` | `48a6d47f2ec33f18a0023c97735bb20c927417f1` | 0 |
+| `docs/architecture/LOAN-DOMAIN.md` | `74739179c24e0b87c5a0c78072b97d5dec7ffca3` | 4 |
+| `docs/architecture/WALLET-DOMAIN.md` | `11c0e12b9d03be7b8dad2a1db0137b9776fc2563` | 7 |
+
+Reconstruction: take the 90 owner-01 rows and apply the 12 candidate blob overrides above; if Git objects are no longer available, reapply the following scope note after H1 in those 12 added documents and replace absent relative file links using the frozen source path (preserve existing relative paths in candidate and fragments). Revalidate live main and resulting tree; do not overwrite subsequent main changes.
+
+> **Delivery scope note (proposed Branch 01):** This document preserves the approved domain policy and historical PR #31 design/implementation evidence. Branch 01 delivers only pure finance domain code and its tests. References to storage, application/UI integration, native activation and later-stage results are historical or future-scope evidence, not capabilities delivered or acceptance verified by this branch. References to files not yet delivered point to the frozen source for traceability. Production and further financial behavior remain separately gated.
+
+## 4. Exact expected test scope
+
+Static counts of test declarations in the 29 exact domain test files:
+
+| Test file under tests/domain | Expected tests |
+| --- | ---: |
+| `account.test.ts` | 12 |
+| `amount-calculator.test.ts` | 5 |
+| `balance.test.ts` | 10 |
+| `bank-create-codec.test.ts` | 6 |
+| `bank-create.test.ts` | 8 |
+| `bank-lifecycle-codec.test.ts` | 3 |
+| `bank-lifecycle.test.ts` | 9 |
+| `basic-investment-create-codec.test.ts` | 12 |
+| `basic-investment-opening.test.ts` | 11 |
+| `basic-loan-amortization.test.ts` | 13 |
+| `basic-loan-create-codec.test.ts` | 13 |
+| `basic-loan-opening.test.ts` | 12 |
+| `basic-loan-statement.test.ts` | 12 |
+| `card-opening-history.test.ts` | 8 |
+| `credit-card-billing-cycle.test.ts` | 3 |
+| `credit-card-create-codec.test.ts` | 9 |
+| `credit-card-create.test.ts` | 11 |
+| `credit-card-limit-usage.test.ts` | 3 |
+| `credit-card-outstanding-codec.test.ts` | 9 |
+| `integration.test.ts` | 6 |
+| `investment-entered-terms.test.ts` | 6 |
+| `investment-opening-history.test.ts` | 5 |
+| `ledger.test.ts` | 13 |
+| `loan-entered-terms.test.ts` | 7 |
+| `money.test.ts` | 12 |
+| `opening.test.ts` | 9 |
+| `reversal.test.ts` | 15 |
+| `transfer.test.ts` | 13 |
+| `wallet-create-codec.test.ts` | 8 |
+| Total | 263 |
+
+Two deferred reminder test files contain 12 declarations each (24 total); 263 + 24 reconciles to the frozen 287 executed domain tests. Expected stage total 920 (211 existing theme + 446 existing preview + 263 domain), subject to actual runner discovery. No data suite introduced by this scope. Do not delete or skip existing tests. Main Mobile CI does not invoke domain tests; it currently lacks the test:domain npm script. Run the installed tsx directly, not a package download or protected CI edit. Full frozen CI is supporting evidence, not extracted-candidate acceptance.
+
+## 5. Required execution gates before delivery
+
+Actual checkout/build is NOT RUN: current container has no repository working tree, GitHub DNS resolution failed for read-only git ls-remote, Node v22.16.0 and TypeScript 5.8.3 do not satisfy declared project versions; no approved remote shell/runner available through current connector. Do not substitute a simulated runner or claim 920/920 PASS. Independent review unavailable. Literal git diff --check, exact candidate locked npm install, Expo compatibility, typecheck, 263-domain test suite, existing theme/preview suites and Android/iOS JS bundles all pending on an approved exact candidate checkout.
+
+After re-verifying live base and owner approval, use an isolated worktree with the exact candidate tree and declared toolchain. Required commands:
+
+```sh
+git diff --check
+npm ci
+npx --no-install expo install --check
+npm run typecheck
+npx --no-install tsx --test tests/domain/*.test.ts
+npm run test:theme
+npm run preview:test
+npx --no-install expo export --platform android --platform ios
+```
+
+Assess existing moderate advisories and record disposition; no force audit fix. Verify protected-file integrity and attribution results for the exact delivery head (both required App-owned checks must PASS for this non-protected scope). A clean protected-path inventory is not an actual guard result. Use an approved Codespace or owner-local checkout for the missing validation; no credentials or protection workaround. If only hosted draft-PR validation is available, obtain explicit owner authorization for that bounded publication/validation path without changing protected workflows or claiming a pre-publication build. No merge until applicable checks, independent review and action-specific owner approval. No physical repeat of Account Saves required for pure domain extraction; actual app behavior remains unchanged by source scope, and any later relevant device verification remains in the owning branch.
+
+## 6. Handoff
+
+Owner-01 original scope remains 90 paths, no reassignment. Freeze source `20428930fd8c8161a150db8ca1838a23587fa453` unchanged. Planning changes allowed only in this new brief, manifest receipt and integration checkpoint trackers. No changes to application, domain, storage, UI, dependencies, protected workflows, retained data, production or native APK. Issue #9 stays open; Project #3 PENDING_SYNC (connector has no canonical item capability). Next: owner authorization and approved exact-candidate validation environment for the first Finance Domain Core delivery branch; create no branch until the applicable pre-publication gate is met or an explicit bounded draft-validation path is authorized. Do not merge the full integration PR.

@@ -574,3 +574,7 @@ A	tests/preview/native-response-loss-build.test.mjs	-	0e8ae1218c8ce6e5ac26283bd9
 A	tests/preview/native-response-loss-prep.test.mjs	-	e6da0b3bfb9d1baf53a0a4ad5b4c4ea8f06f3ae1
 A	tests/preview/storage-diagnostic-prep.test.mjs	-	c2b6007c732023dc30ddfa274646e17589e75977
 ```
+
+## 5. Phase 2.3 first delivery preflight receipt (2026-12-11 IST)
+
+See [focused Finance Domain Core preflight](2026-12-11-finance-delivery-preflight.md). All 90 original 01 fingerprints verified against pinned source/main; 47 source modules and 29 test files inspected, no missing literal import dependencies. Proposed unreferenced tree `5950c46a062fc6fbff39c2642034123e46f09b18` contains exactly 90 changed paths, 76 exact frozen source/test blobs, two exact modified policy docs, 12 added historical docs adapted with scope notes and 65 pinned evidence links. Candidate and frozen link paths verified, no missing path targets in the 14 docs. Main package/lockfile, 173 application paths and all protected files unchanged. Expected 263 new domain tests, 211 existing theme and 446 preview = 920 total; actual candidate build NOT RUN (no approved repository checkout, GitHub DNS unavailable in local container, declared toolchain unavailable). No branch created. Inventory and immutable source SHA unchanged; proposed tree can be reconstructed from the manifest and documented overrides. Next owner authorization and approved execution environment or explicit bounded draft-validation path before delivery publication; all merge gates remain.
