@@ -12,7 +12,9 @@ test('account currency selector has circular token-owned icons, visible ISO iden
   assert.match(selector, /borderRadius: currencySelectorTokens\.radius/);
   assert.match(selector, /<ScrollView horizontal keyboardShouldPersistTaps="handled" nestedScrollEnabled/);
   assert.match(selector, /viewport: \{ flexGrow: 0, flexShrink: 1, minWidth: currencySelectorTokens\.touchSize \}/);
-  assert.match(selector, /choices\.length \* currencySelectorTokens\.touchSize/);
+  assert.match(selector, /const itemCount = choices\.length \+ \(onAddCurrency \? 1 : 0\)/);
+  assert.match(selector, /itemCount \* currencySelectorTokens\.touchSize \+\s*\(itemCount - 1\) \* currencySelectorTokens\.gap/);
+  assert.match(selector, /\{onAddCurrency && <Pressable accessibilityRole="button" accessibilityLabel="Add Sub Currency"/);
   assert.match(selector, /justifyContent: 'flex-end'/);
   assert.doesNotMatch(selector, /flexWrap:/);
   assert.match(fields, /<AccountFieldRow label=\{label\} leading=\{\{ symbol: currencySymbol \}\}>[\s\S]*?<InputField key=\{moneyInputKey\}[\s\S]*?grow \/>\s*<\/View>\s*\{choices\}\s*<\/AccountFieldRow>/);
@@ -100,7 +102,8 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
   for (const name of ['qr_code_2', 'public', 'credit_card', 'add_link', 'grid_view', 'delete', 'settings', 'checkbook', 'chevron_left', 'chevron_right', 'keyboard_arrow_down', 'close', 'add', 'edit']) {
     assert.ok(icons.includes(name + ": {\n    weight: 200, viewBox: '0 -960 960 960',"));
   }
-  assert.match(read('src/shared/ui/material-glyph.tsx'), /<Svg accessible=\{false\} width=\{size\} height=\{size\} viewBox=\{viewBox\}>/);
+  assert.match(read('src/shared/ui/material-glyph.tsx'), /canvasWidth = size/);
+  assert.match(read('src/shared/ui/material-glyph.tsx'), /<Svg accessible=\{false\} width=\{canvasWidth\} height=\{size\} viewBox=\{viewBox\}>/);
   assert.match(icons, /<MaterialGlyph size=\{size\} color=\{color\} viewBox=\{viewBox\} d=\{symbol\.d\} \/>/);
   assert.match(read('src/shared/ui/material-glyph.tsx'), /<Path d=\{d\} fill=\{color\} \/>/);
   assert.doesNotMatch(icons, /<Text\b|<Image\b|strokeWidth=|https?:\/\/|fetch\(/);
@@ -223,7 +226,7 @@ test('form leading uses 20dp and calendar arrows use 24dp medium outlines withou
   assert.match(tokens, /rowMinHeight: size\.dp46, touchSize: size\.dp44/);
   assert.match(fields, /leading: \{ width: accountFormTokens\.leading\.slotWidth/);
   assert.match(icons, /const mediumChevronSymbols = \{[\s\S]*?chevron_left: \{ weight: 300[\s\S]*?chevron_right: \{ weight: 300[\s\S]*?keyboard_arrow_down: \{ weight: 300/);
-  assert.match(icons, /props\.weight === 300 \? mediumSymbols\[props\.name\] : symbols\[name\]/);
+  assert.match(icons, /props\.weight === 200 \? lightSymbols\[props\.name\] : props\.weight === 300 \? mediumSymbols\[props\.name\] : symbols\[props\.name\]/);
   assert.equal((calendar.match(/weight=\{300\} size=\{accountFormTokens\.date\.arrowIconSize\}/g) ?? []).length, 2);
   assert.match(disclosure, /presentation === 'form'[\s\S]*?weight=\{300\} size=\{accountFormTokens\.leading\.iconSize\}/);
   assert.match(disclosure, /return <MaterialSymbol name=\{name\} size=\{size\}/);
@@ -336,7 +339,7 @@ test('four text-only payment pills use fitted labels with roomier editor spacing
   assert.match(bank, /accessibilityLabel=\{label \+ ', maximum ' \+ limit\}/);
   assert.match(bank, /numberOfLines=\{1\} adjustsFontSizeToFit minimumFontScale=\{accountFormTokens\.paymentMode\.choiceLabelMinimumFontScale\}/);
   assert.match(bank, /editor: \{ gap: accountFormTokens\.paymentMode\.editorGap/);
-  assert.match(tokens, /paymentMode: \{ editorGap: spacing\.lg, choiceGap: size\.dp4, choiceVisualHeight: size\.dp32/);
+  assert.match(tokens, /paymentMode: \{ disclosureIconSize: size\.dp32, disclosureGap: size\.dp6, editorGap: spacing\.lg, choiceGap: size\.dp4, choiceVisualHeight: size\.dp32/);
   assert.doesNotMatch(bank, /ScrollView|flexWrap:/);
 });
 
@@ -431,7 +434,7 @@ test('compact currency circles, thin unselected calendar borders and title-free 
   assert.doesNotMatch(menu + popup, /accessibilityRole="header"|>\{name\}<\/Text>|menuTitle/);
   assert.match(popup, /accessibilityLabel=\{action\.accessibilityLabel\}/);
   assert.match(popup, /onAccessibilityEscape=\{onDismiss\}/);
-  assert.match(popup, /onPress=\{onDismiss\}/);
+  assert.match(popup, /onPress=\{onPressDismiss \?\? onDismiss\}/);
 });
 
 test('payment popup delegates its full material shell, action rows and placement to shared PopupMenu', () => {
@@ -501,8 +504,12 @@ test('icon policy preserves weight-200 payment modes and weight-300 account fiel
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const tabs = read('src/shared/ui/bottom-navigation.tsx');
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
-  assert.doesNotMatch(icons, /weight: 400/);
-  assert.match(more, /name="account_balance_wallet" weight=\{200\}/);
+  const accountIcons = icons.replace(/  backspace: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: '[^']+',\s*\},/, '');
+  assert.match(icons, /backspace: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
+  assert.equal((icons.match(/weight: 400/g) ?? []).length, 1);
+  assert.doesNotMatch(accountIcons, /weight: 400/);
+  assert.match(more, /name="database" weight=\{200\} size=\{iconTokens\.settingsRow\}/);
+  assert.match(tabs, /account: 'database'/);
   assert.match(tabs, /weight=\{focused \? 300 : 200\}/);
   for (const name of ['qr_code_2', 'credit_card', 'public', 'checkbook', 'check', 'radio_button_checked', 'radio_button_unchecked']) {
     assert.ok(icons.includes(name + ": {\n    weight: 200, viewBox: '0 -960 960 960',"));
@@ -511,13 +518,17 @@ test('icon policy preserves weight-200 payment modes and weight-300 account fiel
   assert.match(tokens, /sectionGap: spacing\.sm/);
 });
 
-test('bottom sheet radios use real medium variants without changing default payment glyphs', () => {
+test('bottom sheet radios use pinned light variants and retain supported medium variants', () => {
   const icons = read('src/shared/ui/material-symbol.tsx');
   const control = read('src/shared/ui/selection-control.tsx');
   assert.match(icons, /const mediumRadioSymbols = \{[\s\S]*?radio_button_checked: \{ weight: 300[\s\S]*?radio_button_unchecked: \{ weight: 300/);
   assert.match(icons, /const mediumSymbols = \{ \.\.\.mediumChevronSymbols, \.\.\.mediumRadioSymbols, \.\.\.mediumCheckSymbols \}/);
-  assert.match(control, /name=\{selected \? 'radio_button_checked' : 'radio_button_unchecked'\} weight=\{300\} size=\{iconTokens\.sheetRadio\}/);
-  assert.doesNotMatch(icons, /weight: 400/);
+  assert.match(icons, /const lightSymbols = \{[\s\S]*?radio_button_checked: symbols\.radio_button_checked,[\s\S]*?radio_button_unchecked: symbols\.radio_button_unchecked,/);
+  assert.match(control, /name=\{selected \? 'radio_button_checked' : 'radio_button_unchecked'\} weight=\{200\} size=\{iconTokens\.sheetRadio\}/);
+  const accountIcons = icons.replace(/  backspace: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: '[^']+',\s*\},/, '');
+  assert.match(icons, /backspace: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
+  assert.equal((icons.match(/weight: 400/g) ?? []).length, 1);
+  assert.doesNotMatch(accountIcons, /weight: 400/);
 });
 
 test('linked rows, group typography, credit card icons and investment date share compact form metrics', () => {
@@ -558,7 +569,7 @@ test('shared glyph rendering and selectable outline policies avoid feature-local
   assert.match(symbols, /<MaterialGlyph/);
   assert.match(tabs, /<MaterialGlyph/);
   assert.doesNotMatch(symbols + tabs, /react-native-svg|<Svg\b|<Path\b/);
-  assert.match(radio, /weight=\{300\} size=\{iconTokens\.sheetRadio\}/);
+  assert.match(radio, /weight=\{200\} size=\{iconTokens\.sheetRadio\}/);
   const options = read('src/shared/ui/option-row.tsx');
   for (const source of [appearance, picker, currency]) {
     assert.match(source, /<OptionRow\b/);
@@ -582,8 +593,8 @@ test('civil Calendar has leading Date action, equal Month/Year mode targets and 
   const materialSymbols = read('src/shared/ui/material-symbol.tsx');
   assert.match(materialSymbols, /calendar_month: \{\s*weight: 300,/);
   assert.match(materialSymbols, /const lightCalendarSymbols = \{\s*calendar_month: \{ weight: 200, viewBox: '0 -960 960 960', d: 'M224\.62-120/);
-  assert.match(materialSymbols, /name: keyof typeof lightCalendarSymbols; weight: 200; presentation\?: never/);
-  assert.match(materialSymbols, /props\.weight === 200 \? lightCalendarSymbols\[props\.name\]/);
+  assert.match(materialSymbols, /name: keyof typeof lightSymbols; weight: 200; presentation\?: never/);
+  assert.match(materialSymbols, /props\.weight === 200 \? lightSymbols\[props\.name\]/);
   assert.match(read('src/features/accounts/account-form-fields.tsx'), /<MaterialSymbol name=\{fieldSymbols\[icon\]\} size=\{accountFormTokens\.leading\.iconSize\} color=\{color\}/);
   assert.match(calendar, /accessibilityLabel=\{'Choose ' \+ part \+ ', ' \+ accessibilityLabel\}/);
   assert.match(calendar, /accessibilityHint=\{part === 'year' && yearRange \? 'Visible years ' \+ yearRange : undefined\}/);

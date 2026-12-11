@@ -20,7 +20,7 @@ test('Investment has independent raw draft, optional three-digit tenure and no c
   assert.deepEqual(state.drafts.investment, { name: '', currency: 'USD', amount: '', startDate: today, tenure: '' });
   assert.equal(updateAccountSetup(state, { type: 'loan.money', field: 'principal', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: 'stale' }, prefs), state);
   assert.equal(updateAccountSetup(state, { type: 'mode', action: { type: 'open' } }, prefs), state);
-  state = updateAccountSetup(state, { type: 'name', group: 'investment', value: 'Example investment' }, prefs);
+  state = updateAccountSetup(state, { type: 'name', group: 'investment', formRevision: state.formRevision, value: 'Example investment' }, prefs);
   state = updateAccountSetup(state, { type: 'investment.amount', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: '1234.50' }, prefs);
   assert.equal(INVESTMENT_TENURE_MAX_LENGTH, 3);
   for (const value of ['', '0', '001', '999']) assert.equal(isInvestmentTenure(value), true);

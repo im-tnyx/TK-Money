@@ -1,3 +1,5 @@
+import { isAccountAmountDraft } from '../../domain/money/amount-policy';
+import { isAccountNameDraft } from '../../domain/accounts/account-validation';
 import type { CurrencyCode } from '../../shared/currency/currency-catalog';
 import { getAccountCurrencyCodes, type CurrencyPreferences } from '../../shared/currency/currency-preference';
 import { createBankModeState, updateBankModes, type BankModeAction, type BankModeState } from './bank-payment-mode-draft';
@@ -5,7 +7,7 @@ import { changeCreditCardCurrency, createCreditCardDraft, isCardDayField, isCard
 
 import { createLoanDraft, changeLoanCurrency, isLoanMoneyField, type LoanDraft, type LoanMoneyField } from './loan-draft';
 import { createInvestmentDraft, changeInvestmentCurrency, isInvestmentTenure, type InvestmentDraft } from './investment-draft';
-import { parseCalendarDate, type CalendarAccountGroup, type CalendarDatePicker } from './calendar-date-draft';
+import { parseCalendarDate, type CalendarAccountGroup, type CalendarDatePicker, type LoanDateField } from './calendar-date-draft';
 import { calendarYearPageStart, navigateCalendarPicker, type CalendarNavigationIntent } from './calendar-picker-navigation';
 
 export const ACCOUNT_GROUPS = [
@@ -25,6 +27,8 @@ export type AccountSetupSession = Readonly<{
   pickerOpen: boolean;
   group: AccountGroup | null;
   drafts: AccountDrafts;
+  /** Rejected edits retain prior accepted text but must not silently become Save. */
+  moneyInputErrors: Readonly<Partial<Record<AccountGroup, readonly string[]>>>;
   /** Transient monetary origin for each retained group draft. */
   moneyRevisions: Readonly<Record<AccountGroup, number>>;
   /** Rotates when a form is re-entered or its input lifetime is invalidated. */
@@ -48,7 +52,7 @@ export type AccountSetupAction =
   | { type: 'picker.open' }
   | { type: 'picker.close' }
   | { type: 'group.select'; group: string; today?: string }
-  | { type: 'name'; group: AccountGroup; value: string }
+  | { type: 'name'; group: AccountGroup; formRevision: number; value: string }
   | ({ type: 'amount'; group: BalanceAccountGroup; value: string } & MoneyOrigin)
   | ({ type: 'currency'; group: AccountGroup; value: CurrencyCode } & MoneyOrigin)
   | { type: 'currency.confirm'; key: number }
@@ -57,7 +61,7 @@ export type AccountSetupAction =
   | { type: 'mode.menu.open'; id: number; formRevision: number; key: number }
   | { type: 'mode.menu.close'; key: number }
   | { type: 'mode.menu.action'; key: number; intent: 'edit' | 'remove' }
-  | ({ type: 'card.money'; field: 'availableLimit' | 'creditLimit'; value: string } & MoneyOrigin)
+  | ({ type: 'card.money'; field: 'outstandingAmount' | 'creditLimit'; value: string } & MoneyOrigin)
   | { type: 'card.day.open'; field: CardDayField }
   | { type: 'card.day.select'; key: number; value: number }
   | { type: 'card.day.close'; key: number }
@@ -66,13 +70,13 @@ export type AccountSetupAction =
   | { type: 'loan.details.toggle' }
   | ({ type: 'investment.amount'; value: string } & MoneyOrigin)
   | { type: 'investment.tenure'; value: string }
-  | { type: 'calendar.open'; group: CalendarAccountGroup }
+  | { type: 'calendar.open'; group: CalendarAccountGroup; loanField?: LoanDateField }
   | { type: 'calendar.navigate'; key: number; revision: number; intent: CalendarNavigationIntent }
   | { type: 'calendar.select'; key: number; revision: number; value: string }
   | { type: 'calendar.close'; key: number };
 
 export function createAccountSetupSession(): AccountSetupSession {
-  return { pickerOpen: true, group: null, drafts: {}, formRevision: 0, currencyChange: null, nextCurrencyKey: 1, currencyNotices: {},
+  return { pickerOpen: true, group: null, drafts: {}, moneyInputErrors: {}, formRevision: 0, currencyChange: null, nextCurrencyKey: 1, currencyNotices: {},
     moneyRevisions: { cash: 0, bank: 0, 'credit-card': 0, wallet: 0, loan: 0, investment: 0 }, bankModes: createBankModeState(), modeMenu: null, nextModeMenuKey: 1, cardDayPicker: null, nextCardDayKey: 1, calendarDatePicker: null, nextCalendarDateKey: 1 };
 }
 
@@ -87,8 +91,8 @@ function supportedGroup(group: string): group is AccountGroup {
 function hasDraftMoney(draft: AccountDrafts[AccountGroup]): boolean {
   if (!draft) return false;
   if ('openingAmount' in draft) return draft.openingAmount !== '';
-  if ('creditLimit' in draft) return draft.availableLimit !== '' || draft.creditLimit !== '';
-  if ('principal' in draft) return draft.principal !== '' || draft.emiAmount !== '' || draft.fees !== '';
+  if ('creditLimit' in draft) return draft.outstandingAmount !== '' || draft.creditLimit !== '';
+  if ('principal' in draft) return draft.principal !== '' || draft.emiAmount !== '' || draft.fees !== '' || draft.otherCharges !== '';
   return draft.amount !== '';
 }
 
@@ -114,6 +118,7 @@ function replaceDraftCurrency(session: AccountSetupSession, group: AccountGroup,
   }
   return drafts === session.drafts ? session : {
     ...session, drafts,
+    moneyInputErrors: { ...session.moneyInputErrors, [group]: undefined },
     currencyNotices: { ...session.currencyNotices, [group]: hasDraftMoney(previous) ? { from: previous.currency, to: currency } : undefined },
     moneyRevisions: { ...session.moneyRevisions, [group]: session.moneyRevisions[group] + 1 },
   };
@@ -141,7 +146,9 @@ function matchesMoneyOrigin(session: AccountSetupSession, group: AccountGroup, o
 }
 
 export function updateAccountSetup(session: AccountSetupSession, action: AccountSetupAction, preferences: CurrencyPreferences | null): AccountSetupSession {
-  const current = preferences ? reconcileAccountSetup(session, preferences) : session;
+  let current = preferences ? reconcileAccountSetup(session, preferences) : session;
+  // Reject delayed names from an earlier form lifetime, even after returning to the same group.
+  if (action.type === 'name' && (action.formRevision !== current.formRevision || !isAccountNameDraft(action.value))) return current;
   const menu = current.modeMenu;
   if (menu) {
     if (action.type === 'mode.menu.close' && action.key === menu.key) return { ...current, modeMenu: null };
@@ -210,7 +217,9 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
     if (picker.group === 'loan') {
       const loan = current.drafts.loan;
       if (!loan) return current;
-      return { ...current, calendarDatePicker: null, drafts: action.value === loan.firstEmiDate ? current.drafts : { ...current.drafts, loan: { ...loan, firstEmiDate: action.value } } };
+      const field = picker.loanField ?? 'firstEmiDate';
+      if (field !== 'startDate' && field !== 'firstEmiDate') return current;
+      return { ...current, calendarDatePicker: null, drafts: action.value === loan[field] ? current.drafts : { ...current.drafts, loan: { ...loan, [field]: action.value } } };
     }
     const investment = current.drafts.investment;
     if (!investment) return current;
@@ -239,28 +248,47 @@ export function updateAccountSetup(session: AccountSetupSession, action: Account
   if (current.pickerOpen) return current;
   if (action.type === 'calendar.open') {
     if (current.group !== action.group) return current;
-    const value = action.group === 'loan' ? current.drafts.loan?.firstEmiDate
+    if (action.loanField !== undefined && (action.group !== 'loan' ||
+      (action.loanField !== 'startDate' && action.loanField !== 'firstEmiDate'))) return current;
+    const value = action.group === 'loan' ? current.drafts.loan?.[action.loanField ?? 'firstEmiDate']
       : action.group === 'investment' ? current.drafts.investment?.startDate : undefined;
     const date = value ? parseCalendarDate(value) : null;
     if (!date) return current;
     return { ...current, nextCalendarDateKey: current.nextCalendarDateKey + 1,
       calendarDatePicker: { key: current.nextCalendarDateKey, group: action.group, year: date.year, month: date.month,
+        ...(action.loanField === undefined ? {} : { loanField: action.loanField }),
         mode: 'date', revision: 0, yearPageStart: calendarYearPageStart(date.year) } };
   }
   if (action.type === 'card.day.open') {
     if (current.group !== 'credit-card' || !current.drafts['credit-card'] || !isCardDayField(action.field)) return current;
     return { ...current, nextCardDayKey: current.nextCardDayKey + 1, cardDayPicker: { key: current.nextCardDayKey, field: action.field } };
   }
+  // Admit every live monetary edit before any group-specific mutation.
+  // Invalid paste/typing rejects the whole value and records the affected field.
+  if (action.type === 'amount' || action.type === 'card.money' || action.type === 'loan.money' || action.type === 'investment.amount') {
+    const target: AccountGroup = action.type === 'amount' ? action.group : action.type === 'card.money' ? 'credit-card' :
+      action.type === 'loan.money' ? 'loan' : 'investment';
+    if (current.group !== target || !matchesMoneyOrigin(current, target, action)) return current;
+    if (action.type === 'amount' && target !== 'cash' && target !== 'bank' && target !== 'wallet') return current;
+    if (action.type === 'card.money' && action.field !== 'outstandingAmount' && action.field !== 'creditLimit') return current;
+    if (action.type === 'loan.money' && (!isLoanMoneyField(action.field) || ((action.field === 'fees' || action.field === 'otherCharges') && !current.drafts.loan?.moreDetailsOpen))) return current;
+    const field = action.type === 'amount' ? 'openingAmount' : action.type === 'investment.amount' ? 'amount' : action.field;
+    const errors = current.moneyInputErrors[target] ?? [];
+    const accepted = isAccountAmountDraft(action.currency, action.value, target === 'bank');
+    const nextErrors = accepted ? errors.filter(item => item !== field) : errors.includes(field) ? errors : [...errors, field];
+    if (nextErrors.length !== errors.length) current = { ...current, moneyInputErrors: { ...current.moneyInputErrors, [target]: nextErrors } };
+    if (!accepted) return current;
+  }
   if (action.type === 'card.money') {
     const card = current.drafts['credit-card'];
-    if (current.group !== 'credit-card' || !card || !matchesMoneyOrigin(current, 'credit-card', action) || (action.field !== 'availableLimit' && action.field !== 'creditLimit') || card[action.field] === action.value) return current;
+    if (current.group !== 'credit-card' || !card || !matchesMoneyOrigin(current, 'credit-card', action) || (action.field !== 'outstandingAmount' && action.field !== 'creditLimit') || card[action.field] === action.value) return current;
     return { ...current, drafts: { ...current.drafts, 'credit-card': { ...card, [action.field]: action.value } } };
   }
   if (action.type === 'loan.money' || action.type === 'loan.rate' || action.type === 'loan.details.toggle') {
     const loan = current.drafts.loan;
     if (current.group !== 'loan' || !loan) return current;
     let next = loan;
-    if (action.type === 'loan.money' && matchesMoneyOrigin(current, 'loan', action) && isLoanMoneyField(action.field) && loan[action.field] !== action.value && (action.field !== 'fees' || loan.moreDetailsOpen)) {
+    if (action.type === 'loan.money' && matchesMoneyOrigin(current, 'loan', action) && isLoanMoneyField(action.field) && loan[action.field] !== action.value && ((action.field !== 'fees' && action.field !== 'otherCharges') || loan.moreDetailsOpen)) {
       next = { ...loan, [action.field]: action.value };
     }
     if (action.type === 'loan.rate' && loan.moreDetailsOpen && loan.interestRate !== action.value) next = { ...loan, interestRate: action.value };

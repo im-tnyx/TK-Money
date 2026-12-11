@@ -1,6 +1,9 @@
 import { accountFormTokens } from '../../shared/theme/tokens';
 import { CALENDAR_MONTHS, moveCalendarMonth, type CalendarDatePicker, type CalendarMode, type CalendarPart, type CalendarStep } from './calendar-date-draft';
 
+/** Shared transient calendar coordinates, independent of the owning editor or read surface. */
+export type CalendarNavigationState = Pick<CalendarDatePicker, 'year' | 'month' | 'mode' | 'revision' | 'yearPageStart'>;
+
 const { yearPageSize } = accountFormTokens.date;
 const minYear = 1;
 const maxYear = 9999;
@@ -20,7 +23,7 @@ export function calendarPagePart(mode: CalendarMode): CalendarPart {
 
 /** Monotonic presentation page identity; choosing a date/period retains the
  * existing navigation contract and never commits a financial draft here. */
-export function calendarPageIndex(picker: CalendarDatePicker): number {
+export function calendarPageIndex(picker: CalendarNavigationState): number {
   if (picker.mode === 'year') return (picker.yearPageStart - minYear) / yearPageSize;
   if (picker.mode === 'month') return picker.year - minYear;
   return (picker.year - minYear) * 12 + picker.month - 1;
@@ -29,7 +32,7 @@ export function calendarPageIndex(picker: CalendarDatePicker): number {
 /** Header motion follows value changes, not every grid page. A Date-mode
  * year occupies all twelve months; a selected value independent of paging
  * has no animated span (Year mode, or Month label in Month mode). */
-export function calendarHeaderPageSpan(picker: CalendarDatePicker, part: CalendarPart): readonly [number, number] | null {
+export function calendarHeaderPageSpan(picker: CalendarNavigationState, part: CalendarPart): readonly [number, number] | null {
   if (picker.mode === 'year' || (picker.mode === 'month' && part === 'month')) return null;
   const page = calendarPageIndex(picker);
   if (picker.mode === 'date' && part === 'year') {
@@ -49,7 +52,7 @@ export function calendarYearRange(start: number): string {
   return years.length ? String(years[0]).padStart(4, '0') + ' – ' + String(years[years.length - 1]).padStart(4, '0') : '';
 }
 
-export function calendarPeriodChoices(picker: CalendarDatePicker) {
+export function calendarPeriodChoices(picker: CalendarNavigationState) {
   if (picker.mode === 'date') return [];
   const part = picker.mode;
   const values = part === 'month' ? Array.from({ length: 12 }, (_, index) => index + 1) : calendarYearPageYears(picker.yearPageStart);
@@ -62,8 +65,8 @@ export function calendarPeriodChoices(picker: CalendarDatePicker) {
 /** All accepted navigation changes advance the transient origin. Only a day
  * selection in Date mode may update the actual civil-date draft.
  */
-export function navigateCalendarPicker(picker: CalendarDatePicker, intent: CalendarNavigationIntent): CalendarDatePicker | null {
-  const next = (patch: Partial<CalendarDatePicker>): CalendarDatePicker => ({ ...picker, ...patch, revision: picker.revision + 1 });
+export function navigateCalendarPicker<T extends CalendarNavigationState>(picker: T, intent: CalendarNavigationIntent): T | null {
+  const next = (patch: Partial<CalendarNavigationState>): T => ({ ...picker, ...patch, revision: picker.revision + 1 });
   if (intent.type === 'mode') {
     if ((intent.mode !== 'date' && intent.mode !== 'month' && intent.mode !== 'year') || intent.mode === picker.mode) return null;
     return next({ mode: intent.mode, yearPageStart: calendarYearPageStart(picker.year) });

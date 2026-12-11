@@ -9,12 +9,12 @@ import type { useAddAccount } from './use-add-account';
 type CreditCardForm = NonNullable<ReturnType<typeof useAddAccount>['creditCardForm']>;
 type DayPicker = NonNullable<ReturnType<typeof useAddAccount>['dayPicker']>;
 
-export function CreditCardFields({ name, availableLimit, creditLimit, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onAvailableLimit, onCreditLimit, days }: CreditCardForm) {
+export function CreditCardFields({ name, outstandingAmount, creditLimit, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onOutstandingAmount, onCreditLimit, days }: CreditCardForm) {
   const { colors, fontStyle } = useAppTheme();
   const currency = { currencySymbol, currencyCode, moneyInputKey, disabled };
   return <>
       <AccountNameField label="Name" value={name} disabled={disabled} onChange={onName} />
-      <AccountMoneyField label="Current Available Limit" value={availableLimit} onChange={onAvailableLimit} {...currency} />
+      <AccountMoneyField label="Outstanding Amount" value={outstandingAmount} onChange={onOutstandingAmount} {...currency} />
       <AccountMoneyField label="Total Credit Limit" value={creditLimit} onChange={onCreditLimit} {...currency} currencyChoices={currencyChoices} />
       {days.map(({ field, label, value, expanded, disabled: dayDisabled, onOpen }) =>
         <Pressable key={field} accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: value + ' of every month' }}

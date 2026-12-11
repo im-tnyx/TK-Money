@@ -18,10 +18,10 @@ test('popup and sheet resolve the same approved overlay material regardless of A
 });
 
 test('Solid, Reduce Transparency and existing card, toolbar and navigation roles stay governed', () => {
-  for (const variant of ['bar', 'card', 'sheet', 'toolbar', 'popup'] as SurfaceVariant[]) {
+  for (const variant of ['bar', 'card', 'sheet', 'toolbar', 'popup', 'sticky'] as SurfaceVariant[]) {
     for (const [style, effect] of [['solid', 'native'], ['glass', 'disabled']] as const) {
       const material = resolveSurfaceMaterial(variant, style, effect, 'ios', true);
-      assert.deepEqual(material, { glass: false, borderRole: 'surfaceBorder', backdropRole: 'sheetBackdropSolid', nativeBlur: false, fillRole: variant === 'sheet' || variant === 'popup' ? 'canvas' : 'surface' });
+      assert.deepEqual(material, { glass: false, borderRole: 'surfaceBorder', backdropRole: 'sheetBackdropSolid', nativeBlur: false, fillRole: variant === 'sheet' || variant === 'popup' || variant === 'sticky' ? 'canvas' : 'surface' });
     }
   }
   assert.equal(resolveSurfaceMaterial('card', 'glass', 'native', 'ios', false).fillRole, 'surfaceGlassCard');
@@ -52,7 +52,7 @@ test('Solid and Reduce Transparency overlays use the approved canvas role, not t
   for (const platform of ['ios', 'android', 'web']) {
     for (const hasTarget of [false, true]) {
       for (const [style, effect] of [['solid', 'native'], ['solid', 'translucent'], ['glass', 'disabled']] as const) {
-        for (const variant of ['sheet', 'popup'] as const) {
+        for (const variant of ['sheet', 'popup', 'sticky'] as const) {
           assert.equal(resolveSurfaceMaterial(variant, style, effect, platform, hasTarget).fillRole, 'canvas');
         }
         for (const variant of ['card', 'bar', 'toolbar'] as const) {
@@ -61,4 +61,19 @@ test('Solid and Reduce Transparency overlays use the approved canvas role, not t
       }
     }
   }
+});
+
+test('docked summary shares existing flat overlay material without recursive Android blur', () => {
+  for (const platform of ['android', 'ios', 'web']) {
+    for (const style of ['solid', 'glass'] as const) {
+      for (const effect of ['native', 'translucent', 'disabled'] as const) {
+        for (const hasTarget of [false, true]) {
+          assert.deepEqual(resolveSurfaceMaterial('sticky', style, effect, platform, hasTarget),
+            resolveSurfaceMaterial('sheet', style, effect, platform, false));
+        }
+      }
+    }
+  }
+  assert.equal(resolveSurfaceMaterial('sticky', 'glass', 'native', 'android', true).nativeBlur, false);
+  assert.equal(resolveSurfaceMaterial('sticky', 'glass', 'native', 'ios', false).nativeBlur, true);
 });

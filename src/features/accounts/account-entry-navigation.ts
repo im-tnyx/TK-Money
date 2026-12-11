@@ -1,6 +1,7 @@
 import type { TopBarAction } from '../../shared/ui/top-bar';
 import { createSettingsNavigationGate } from '../settings/settings-navigation';
 import { scheduleAfterSceneLayout } from '../../shared/ui/scene-presentation-policy';
+import type { AccountDetailTarget } from './application/account-history';
 
 type AccountEntryRouter = {
   push: (href: '/add-account') => void;
@@ -9,12 +10,17 @@ type AccountEntryRouter = {
   replace: (href: '/(tabs)/more') => void;
 };
 
-/** One focus-scoped gate per entry screen; Add and Manage Back cannot race. */
+type AccountDetailRouter = {
+  push: (href: { pathname: '/account-detail'; params: AccountDetailTarget }) => void;
+};
+
+/** One focus-scoped gate per entry screen; Add, Account Detail and Manage Back cannot race. */
 export function createAccountEntryNavigation() {
   const gate = createSettingsNavigationGate();
   return {
     reset: gate.reset,
     add: (router: AccountEntryRouter) => gate.open(() => router.push('/add-account'), () => {}),
+    openDetail: (router: AccountDetailRouter, target: AccountDetailTarget, tap: () => void) => gate.open(() => router.push({ pathname: '/account-detail', params: target }), tap),
     backFromManage: (router: AccountEntryRouter) => gate.open(() => {
       if (router.canGoBack()) router.back();
       else router.replace('/(tabs)/more');
@@ -25,6 +31,18 @@ export function createAccountEntryNavigation() {
 /** Same toolbar action and accessible label on Account and Manage Accounts. */
 export function accountAddAction(onPress: () => void): TopBarAction {
   return { label: '+', icon: 'add', accessibilityLabel: 'Add Account', onPress };
+}
+
+/** One automatic exit attempt per settled successful editor. Failed or ignored
+ * navigation leaves the toolbar Close available rather than retrying in a loop. */
+export function requestSavedAccountEditorClose(
+  attempted: { current: string | null }, editorId: string | null,
+  isEligible: (id: string) => boolean, close: () => void,
+): boolean {
+  if (editorId === null || attempted.current === editorId || !isEligible(editorId)) return false;
+  attempted.current = editorId;
+  close();
+  return true;
 }
 
 type AccountEditorRouter = {

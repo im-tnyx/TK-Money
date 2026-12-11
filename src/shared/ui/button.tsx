@@ -46,7 +46,7 @@ export function Button(props: ButtonProps) {
     {props.iconPosition !== 'end' && icon}
     {!props.iconOnly && <Text numberOfLines={toolbar ? 1 : undefined} adjustsFontSizeToFit={toolbar ? true : undefined}
       minimumFontScale={toolbar ? buttonTokens.toolbar.minimumFontScale : undefined}
-      style={[toolbar ? styles.toolbarLabel : styles.label, typographyTokens.button, size === 'xs' && typographyTokens.secondary, fontStyle('600'), { color: appearance.foreground }]}>
+      style={[toolbar ? styles.toolbarLabel : styles.label, toolbar && props.icon && styles.toolbarLabelWithIcon, typographyTokens.button, size === 'xs' && typographyTokens.secondary, fontStyle('600'), { color: appearance.foreground }]}>
       {loading ? props.loadingLabel ?? props.label : props.label}
     </Text>}
     {props.iconPosition === 'end' && icon}
@@ -100,5 +100,6 @@ const styles = StyleSheet.create({
   toolbarCircle: { width: buttonTokens.toolbar.visualSize },
   toolbarTextVisual: { width: '100%', paddingHorizontal: buttonTokens.toolbar.textHorizontalPadding },
   toolbarLabel: { maxWidth: '100%', textAlign: 'center' },
+  toolbarLabelWithIcon: { flexShrink: 1 },
   muted: { opacity: buttonTokens.mutedOpacity },
 });
