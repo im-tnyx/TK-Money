@@ -49,7 +49,7 @@ test('headerless keypad follows the mobile appearance with contrast-safe accent 
   const tokens = read('src/shared/theme/tokens/components/amount-keypad.ts');
   const facade = read('src/shared/theme/tokens.ts');
   assert.match(keypad, /\['\+', '-', '×', '÷'\],\s*\['7', '8', '9', '%'\],\s*\['4', '5', '6', '\.'\],\s*\['1', '2', '3', '⌫'\],\s*\['00', '0', '=', 'OK'\]/);
-  assert.doesNotMatch(keypad, /<SurfaceBackground|styles\.header|styles\.close|Cancel amount entry|name="close"|financialFontStyle|fontStyle\(/);
+  assert.doesNotMatch(keypad, /styles\.header|styles\.close|Cancel amount entry|name="close"|financialFontStyle|fontStyle\(/);
   assert.match(keypad, /const scheme = useColorScheme\(\) \?\? \(isDark \? 'dark' : 'light'\)/);
   assert.match(keypad, /const appearance = amountKeypadTokens.appearance\[scheme\]/);
   assert.match(keypad, /resolveButtonAppearance\(resolveThemeColors\(scheme, accentColor\), scheme === 'dark', 'filled', 'accent'\)/);
@@ -58,6 +58,7 @@ test('headerless keypad follows the mobile appearance with contrast-safe accent 
   assert.doesNotMatch(keypad, /name="keyboard_backspace"|name="delete"/);
   assert.match(keypad, /onPress=\{\(\) => onKey\(key\)\}/);
   assert.match(keypad, /borderTopLeftRadius: amountKeypadTokens.dockRadius,\s*borderTopRightRadius: amountKeypadTokens.dockRadius/);
+  assert.match(keypad, /dock: \{ flexShrink: 0, overflow: 'hidden'/);
   assert.match(keypad, /paddingBottom: insets.bottom/);
   assert.match(keypad, /<View onAccessibilityEscape=\{onDismiss\}/);
   assert.match(keypad, /<Text numberOfLines=\{1\} adjustsFontSizeToFit/);
@@ -165,4 +166,24 @@ test('only the account controller owns keypad admission, Save and Close while sc
   assert.match(hook, /controller.rendered\(publication\); \}, \[controller, publication\]/);
   assert.match(session, /onChange\(\{ session: next, revision: \+\+revision \}\)/);
   assert.match(session, /publication.revision === revision && publication.session === null && active === null/);
+});
+
+
+test('the keypad panel uses the existing theme surface material, never an opaque keyboard palette or duplicate blur', () => {
+  const keypad = read('src/shared/ui/amount-keypad.tsx');
+  const background = read('src/shared/ui/surface-background.tsx');
+  const palette = read('src/shared/theme/tokens/foundation/palette.ts');
+  const material = read('src/shared/theme/surface-material.ts');
+  assert.match(keypad, /import \{ SurfaceBackground \} from '\.\/surface-background'/);
+  assert.match(keypad, /<SurfaceBackground variant="sheet" borderEdge="top" \/>\s*<ScrollView/);
+  assert.equal((keypad.match(/<SurfaceBackground\b/g) ?? []).length, 1);
+  assert.doesNotMatch(keypad, /appearance\.(dock|border)|borderTopWidth|<BlurView|expo-blur/);
+  assert.match(keypad, /backgroundColor: key === 'OK' \? action.backgroundColor : operators.has\(key\) \? appearance.operator : appearance.key/);
+  assert.doesNotMatch(palette.slice(palette.indexOf('export const amountKeypadPalette')), /\bdock:|\bborder:/);
+  assert.match(background, /const \{ colors, isDark, resolvedSurfaceStyle, glassEffect \} = useAppTheme\(\)/);
+  assert.match(background, /<View pointerEvents="none" style=\{\[StyleSheet.absoluteFill, styles.clip, card && styles.card\]\}>/);
+  assert.match(background, /const material = resolveSurfaceMaterial\(variant, resolvedSurfaceStyle, glassEffect, Platform.OS, contentTarget\?\.current != null\)/);
+  assert.match(background, /const contentTarget = variant === 'bar' && borderEdge \? target : null/);
+  assert.match(material, /platform === 'ios' \|\| \(platform === 'android' && hasContentTarget && profile === 'bar'\)/);
+  assert.match(material, /profile === 'sheet' \? 'surfaceLiquidSheet'/);
 });

@@ -59,9 +59,9 @@ export const surfacePalette = {
   moonlightAlpha14: 'rgba(240, 246, 252, 0.14)',
 } as const;
 
-/** Native-keyboard-inspired neutral palette, isolated from app canvas colors.
- * The system appearance selects this family even with an app theme override. */
+/** Native-keyboard-inspired key colors. The system appearance selects them
+ * even with an app theme override; the dock material uses SurfaceBackground. */
 export const amountKeypadPalette = {
-  light: { dock: '#D1D3D9', key: '#FFFFFF', operator: '#BBC0C9', foreground: '#17191C', border: '#B7BBC4' },
-  dark: { dock: '#1F2022', key: '#424345', operator: '#343537', foreground: '#FFFFFF', border: '#37383B' },
+  light: { key: '#FFFFFF', operator: '#BBC0C9', foreground: '#17191C' },
+  dark: { key: '#424345', operator: '#343537', foreground: '#FFFFFF' },
 } as const;

@@ -5,6 +5,7 @@ import { useAppTheme } from '../theme/theme-provider';
 import { amountKeypadTokens, buttonTokens, resolveThemeColors } from '../theme/tokens';
 import { resolveButtonAppearance } from './button-appearance';
 import { MaterialSymbol } from './material-symbol';
+import { SurfaceBackground } from './surface-background';
 
 const rows: readonly (readonly CalculatorKey[])[] = [
   ['+', '-', '×', '÷'],
@@ -20,8 +21,8 @@ const labels: Partial<Record<CalculatorKey, string>> = {
 };
 const operators = new Set<CalculatorKey>(['+', '-', '×', '÷', '%', '=', '.', '⌫']);
 
-/** Headerless dock, independent of app canvas/font preferences. There is still
- * only one visible amount field. Ordinary input geometry is untouched. */
+/** Headerless dock with app-governed material and native-like system keys.
+ * The material is clipped by the existing dock shape; input geometry is unchanged. */
 export function AmountKeypad({ onKey, onDismiss }: {
   onKey: (key: CalculatorKey) => void; onDismiss: () => void;
 }) {
@@ -32,9 +33,9 @@ export function AmountKeypad({ onKey, onDismiss }: {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   return <View onAccessibilityEscape={onDismiss} style={[styles.dock, {
-    backgroundColor: appearance.dock, borderColor: appearance.border,
     maxHeight: height * amountKeypadTokens.maxViewportFraction, paddingBottom: insets.bottom,
   }]}>
+    <SurfaceBackground variant="sheet" borderEdge="top" />
     <ScrollView style={styles.keysViewport} contentContainerStyle={styles.keys}
       keyboardShouldPersistTaps="always" nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false}>
       {rows.map((row, index) => <View key={index} style={styles.row}>
@@ -56,7 +57,7 @@ export function AmountKeypad({ onKey, onDismiss }: {
 
 const styles = StyleSheet.create({
   dock: { flexShrink: 0, overflow: 'hidden', borderTopLeftRadius: amountKeypadTokens.dockRadius,
-    borderTopRightRadius: amountKeypadTokens.dockRadius, borderTopWidth: StyleSheet.hairlineWidth },
+    borderTopRightRadius: amountKeypadTokens.dockRadius },
   keysViewport: { flexGrow: 0, flexShrink: 1 },
   keys: { paddingHorizontal: amountKeypadTokens.horizontalPadding, paddingTop: amountKeypadTokens.topPadding,
     paddingBottom: amountKeypadTokens.bottomPadding, gap: amountKeypadTokens.gap },
