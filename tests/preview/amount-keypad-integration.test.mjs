@@ -100,3 +100,21 @@ test('outside form taps dismiss only their original amount session without takin
   assert.match(glyph, /d: 'M371-240q-16.73 0-31.36-7/);
   assert.doesNotMatch(keypad, /onTouchStart|onTouchEnd|keyboardDockTouches/);
 });
+
+
+test('amount keypad feedback reuses the preference-gated provider once after session admission', () => {
+  const hook = read('src/shared/ui/use-amount-keypad.ts');
+  const session = read('src/shared/ui/amount-keypad-session.ts');
+  const keypad = read('src/shared/ui/amount-keypad.tsx');
+  const preference = read('src/platform/haptic-feedback-controller.ts');
+  assert.match(hook, /import \{ useHapticFeedback \} from '\.\.\/\.\.\/platform\/haptic-feedback'/);
+  assert.match(hook, /const \{ tap \} = useHapticFeedback\(\)/);
+  assert.match(hook, /createAmountKeypadSession\(setSession, tap\)/);
+  assert.match(session, /press\(target: AmountKeypadTarget, key: CalculatorKey\) \{\s*const session = current\(target\);\s*if \(!session\) return;[\s\S]*?try \{ onKeyAdmitted\(\); \} catch \{[^}]*\}\s*const step = pressCalculatorKey\(session.draft, key, target.policy\)/);
+  assert.equal((session.match(/\bonKeyAdmitted\(\);/g) ?? []).length, 1);
+  assert.match(preference, /if \(state.isReady && !state.hasReadError && state.enabled\) playTap\(\)/);
+  assert.doesNotMatch(keypad + hook + session, /expo-haptics|Vibration\.vibrate|onPressIn=.*tap/);
+  assert.match(keypad, /onPress=\{\(\) => onKey\(key\)\}/);
+  assert.match(keypad, /onLongPress=\{key === '⌫' \? \(\) => onKey\('Clear'\) : key === '00' \? \(\) => onKey\('000'\) : undefined\}/);
+  assert.match(keypad, /actionName === 'tripleZero'\) onKey\('000'\)/);
+});

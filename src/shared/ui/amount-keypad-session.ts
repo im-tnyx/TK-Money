@@ -14,7 +14,7 @@ export type AmountKeypadSession = Readonly<{ target: AmountKeypadTarget; draft: 
 
 /** A single route-local ticket. Delayed keypad/native events cannot write to a
  * newly focused field, changed currency, detached editor or previous route. */
-export function createAmountKeypadSession(onChange: (session: AmountKeypadSession | null) => void) {
+export function createAmountKeypadSession(onChange: (session: AmountKeypadSession | null) => void, onKeyAdmitted: () => void = () => {}) {
   let active: AmountKeypadSession | null = null;
   let enabled = false;
   let focused = false;
@@ -55,6 +55,9 @@ export function createAmountKeypadSession(onChange: (session: AmountKeypadSessio
     press(target: AmountKeypadTarget, key: CalculatorKey) {
       const session = current(target);
       if (!session) return;
+      // One feedback event per admitted key, including a key that produces a
+      // validation error. Stale events and passive lifecycle cleanup are silent.
+      try { onKeyAdmitted(); } catch { /* Haptics must not block amount entry. */ }
       const step = pressCalculatorKey(session.draft, key, target.policy);
       if (step.accepted === undefined) { publish({ target, draft: step.draft }); return; }
       // Keep Save blocked synchronously until the amount dispatch and the

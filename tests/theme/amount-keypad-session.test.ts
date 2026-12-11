@@ -3,9 +3,9 @@ import test from 'node:test';
 import { createAmountKeypadOutsideTap, createAmountKeypadSession, type AmountKeypadSession, type AmountKeypadTarget } from '../../src/shared/ui/amount-keypad-session';
 import type { EditorInputHandle } from '../../src/shared/ui/editor-input-focus';
 
-function fixture() {
+function fixture(onKeyAdmitted = () => {}) {
   let view: AmountKeypadSession | null = null;
-  const controller = createAmountKeypadSession(next => { view = next; });
+  const controller = createAmountKeypadSession(next => { view = next; }, onKeyAdmitted);
   const applied: string[] = [];
   function target(id: string, value = '') {
     let focused = true, current = true;
@@ -97,4 +97,58 @@ test('outside tap cancels only uncommitted entry; drag, cancellation and later f
   f.controller.replace(next.ticket, '25'); f.controller.press(next.ticket, 'OK');
   assert.deepEqual(f.applied, ['bank:25.00']); assert.equal(f.controller.activeTarget(), null);
   tap.finish(point(1, 1)); assert.deepEqual(f.applied, ['bank:25.00']);
+});
+
+
+test('key feedback occurs exactly once after current-session admission, with silent cleanup and stale events', () => {
+  let taps = 0;
+  const f = fixture(() => { taps += 1; }), field = f.target('cash'), next = f.target('bank');
+  f.controller.open(field.ticket);
+  f.controller.press(field.ticket, '1');
+  assert.equal(taps, 0);
+  f.ready(); f.controller.open(field.ticket);
+  assert.equal(taps, 0);
+  f.controller.replace(field.ticket, '1000');
+  assert.equal(taps, 0);
+  f.controller.press(field.ticket, '+');
+  f.controller.press(field.ticket, '1');
+  f.controller.press(field.ticket, '0');
+  f.controller.press(field.ticket, '%');
+  assert.equal(taps, 4);
+  f.controller.press(field.ticket, '=');
+  assert.equal(f.view()?.draft.text, '1100.00');
+  assert.equal(taps, 5);
+  f.controller.press(field.ticket, 'OK');
+  assert.deepEqual(f.applied, ['cash:1100.00']);
+  assert.equal(taps, 6);
+  f.controller.press(field.ticket, 'OK');
+  f.rendered(); f.controller.open(next.ticket);
+  f.controller.press(field.ticket, '000');
+  assert.equal(taps, 6);
+  f.controller.press(next.ticket, '2');
+  f.controller.press(next.ticket, '00');
+  f.controller.press(next.ticket, '000');
+  assert.equal(f.view()?.draft.text, '200000');
+  f.controller.press(next.ticket, '⌫');
+  f.controller.press(next.ticket, 'Clear');
+  assert.equal(taps, 11);
+  f.controller.press(next.ticket, '%');
+  assert.ok(f.view()?.draft.error);
+  assert.equal(taps, 12);
+  f.controller.cancel(next.ticket);
+  f.controller.press(next.ticket, '1');
+  f.rendered();
+  assert.equal(taps, 12);
+  assert.deepEqual(f.applied, ['cash:1100.00']);
+});
+
+test('a feedback failure cannot prevent calculation or applying the amount', () => {
+  const f = fixture(() => { throw Error('No haptic motor'); }), field = f.target('cash');
+  f.ready(); f.controller.open(field.ticket);
+  f.controller.press(field.ticket, '2');
+  f.controller.press(field.ticket, '000');
+  f.controller.press(field.ticket, 'OK');
+  assert.deepEqual(f.applied, ['cash:2000.00']);
+  f.rendered();
+  assert.equal(f.controller.blocksSave(), false);
 });

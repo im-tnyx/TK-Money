@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useId, useLayoutEffect, useRef, useState } from 'react';
 import { BackHandler, Keyboard, findNodeHandle, type GestureResponderEvent, type ViewProps } from 'react-native';
 import { useFocusEffect } from 'expo-router';
+import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { amountKeypadTokens } from '../theme/tokens';
 import { createAmountKeypadOutsideTap, createAmountKeypadSession, type AmountKeypadSession, type AmountKeypadTarget } from './amount-keypad-session';
 import { EditorInputFocusContext, type EditorInputHandle } from './editor-input-focus';
@@ -20,8 +21,9 @@ function touchPoint(event: GestureResponderEvent) {
 }
 
 export function useAmountKeypad(enabled: boolean): KeypadHost {
+  const { tap } = useHapticFeedback();
   const [session, setSession] = useState<AmountKeypadSession | null>(null);
-  const [controller] = useState(() => createAmountKeypadSession(setSession));
+  const [controller] = useState(() => createAmountKeypadSession(setSession, tap));
   const [outsideTap] = useState(() => createAmountKeypadOutsideTap(amountKeypadTokens.touchSlop, controller.cancel));
   useLayoutEffect(() => { controller.setEnabled(enabled); if (!enabled) outsideTap.reset(); }, [controller, enabled, outsideTap]);
   useLayoutEffect(() => { controller.rendered(session); }, [controller, session]);
