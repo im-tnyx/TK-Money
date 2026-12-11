@@ -55,7 +55,7 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
       message={message} notice={notice} onRetry={onRetry} /> : model?.accountType === 'investment' ?
       <InvestmentDetailSection key={model.accountId} model={model} reduceMotion={reduceMotion} message={message} notice={notice} onRetry={onRetry} /> : <>
     <Card border="outline">
-      <View style={styles.balanceCard}>
+      <View style={[styles.balanceCard, isCreditCard && styles.creditBalanceCard]}>
         {isCreditCard && model && <CreditCardBillingSelector key={model.accountId} cycles={model.cardBillingCycles}
           selected={cycle} onSelect={selectCycle} reduceMotion={reduceMotion} />}
         <View style={styles.summaryRow}>
@@ -138,6 +138,7 @@ const styles = StyleSheet.create({
   paymentHeading: { flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.disclosureGap },
   paymentHeadingLabel: { flexShrink: 1 },
   balanceCard: { paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.lg },
+  creditBalanceCard: { gap: spacing.sm },
   summaryRow: { flexDirection: 'row', alignItems: 'stretch' },
   summaryGap: { flexGrow: 1, flexShrink: 0, flexBasis: 0, minWidth: transactionHistoryTokens.accountCard.columnGap, alignItems: 'center' },
   summaryDivider: { flex: 1, width: StyleSheet.hairlineWidth },

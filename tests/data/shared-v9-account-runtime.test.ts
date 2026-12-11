@@ -438,7 +438,11 @@ test('Verified Loan read terms show the attested statement, separate charges and
     assert.equal(december.scheduled.length, 1);
     assert.equal(december.posted.length, 1);
     assert.equal(december.posted[0]?.amount, fmt(-4926999));
-    assert.deepEqual(previewLoanMonthlyCards(monthlyCards).map(month => month.month), ['2026-12', '2027-01', '2027-02', '2027-03']);
+    const inlineHistory = previewLoanMonthlyCards(monthlyCards);
+    assert.deepEqual(inlineHistory.map(month => month.month), ['2026-12']);
+    assert.deepEqual(inlineHistory[0]?.scheduled, []);
+    assert.deepEqual(inlineHistory[0]?.posted, december.posted);
+    assert.deepEqual(monthlyCards.flatMap(month => month.scheduled), loan.schedule);
     assert.equal(detail.monthly.total, fmt(0));
     const group = runtime.getOverview(prefs)?.groups.find(item => item.id === 'loan'); assert.ok(group);
     assert.equal(group.rows[0].amount, fmt(-4926999));

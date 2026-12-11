@@ -44,30 +44,36 @@ export function CreditCardDetailSection({ card, reduceMotion }: { card: CreditCa
   const color = utilisation?.status === 'On Track' ? colors.creditUtilisationOnTrack :
     utilisation?.status === 'Utilised' ? colors.creditUtilisationUtilised : colors.destructive;
   const close = () => setSheet(null);
+  const outstandingContent = <>
+    <Text style={caption}>Outstanding</Text>
+    <View style={styles.inline}>
+      <Text style={amount}>{card.outstanding ?? '\u2014'}</Text>
+      {utilisation && <View style={styles.info}>
+        <Text style={[caption, { color }]}>{utilisation.status}</Text>
+        <DetailIcon name="info" color={color} size={accountFormTokens.leading.iconSize} />
+      </View>}
+    </View>
+  </>;
   return <>
     <View style={[styles.divider, { backgroundColor: borderColor }]} />
-    <View style={styles.row}>
-      <View style={styles.flex}>
-        <Text style={caption}>Outstanding</Text>
-        <View style={styles.inline}>
-          <Text style={amount}>{card.outstanding ?? '\u2014'}</Text>
-          {utilisation && <Pressable accessibilityRole="button" accessibilityLabel={'Credit utilisation: ' + utilisation.status + ', ' + utilisation.percentage}
-            onPress={() => setSheet('utilisation')} style={styles.info}>
-            <Text style={[caption, { color }]}>{utilisation.status}</Text>
-            <DetailIcon name="info" color={color} size={accountFormTokens.leading.iconSize} />
-          </Pressable>}
+    <View style={styles.utilisationGroup}>
+      <View style={styles.limitRow}>
+        {utilisation ? <Pressable accessibilityRole="button"
+          accessibilityLabel={'Outstanding: ' + (card.outstanding ?? 'Unavailable') + '. Credit utilisation: ' + utilisation.status + ', ' + utilisation.percentage}
+          onPress={() => setSheet('utilisation')} style={[styles.flex, styles.limitValue, styles.infoTouch]}>
+          {outstandingContent}
+        </Pressable> : <View style={[styles.flex, styles.limitValue]}>{outstandingContent}</View>}
+        <View style={[styles.end, styles.limitValue]}>
+          <Text style={caption}>Total Limit</Text>
+          <Text style={amount}>{card.totalLimit ?? '\u2014'}</Text>
         </View>
       </View>
-      <View style={styles.end}>
-        <Text style={caption}>Total Limit</Text>
-        <Text style={amount}>{card.totalLimit ?? '\u2014'}</Text>
-      </View>
+      {utilisation && <View accessible accessibilityRole="progressbar" accessibilityLabel={'Credit utilisation ' + utilisation.percentage}
+        accessibilityValue={{ min: 0, max: 100, now: utilisation.progress * 100, text: utilisation.percentage }}
+        style={[styles.track, { backgroundColor: colors.surfaceBorder }]}>
+        <View style={[styles.fill, { width: `${utilisation.progress * 100}%` as const, backgroundColor: color }]} />
+      </View>}
     </View>
-    {utilisation && <View accessible accessibilityRole="progressbar" accessibilityLabel={'Credit utilisation ' + utilisation.percentage}
-      accessibilityValue={{ min: 0, max: 100, now: utilisation.progress * 100, text: utilisation.percentage }}
-      style={[styles.track, { backgroundColor: colors.surfaceBorder }]}>
-      <View style={[styles.fill, { width: `${utilisation.progress * 100}%` as const, backgroundColor: color }]} />
-    </View>}
     <View style={styles.row}>
       <View style={styles.flex}>
         <Text style={caption}>Amount Due</Text>
@@ -172,7 +178,11 @@ const styles = StyleSheet.create({
   inline: { flexDirection: 'row', alignItems: 'center', gap: transactionHistoryTokens.accountCard.columnGap, flexWrap: 'wrap' },
   flex: { flex: 1, minWidth: 0 },
   end: { alignItems: 'flex-end' },
-  info: { flexDirection: 'row', gap: transactionHistoryTokens.accountCard.columnGap, alignItems: 'center', minHeight: accountFormTokens.touchSize },
+  utilisationGroup: { gap: transactionHistoryTokens.accountCard.columnGap },
+  limitRow: { flexDirection: 'row', alignItems: 'flex-end', gap: transactionHistoryTokens.accountCard.columnGap },
+  limitValue: { minWidth: 0, flexShrink: 1, gap: transactionHistoryTokens.summary.labelGap },
+  infoTouch: { minHeight: accountFormTokens.touchSize, justifyContent: 'flex-end' },
+  info: { flexDirection: 'row', gap: transactionHistoryTokens.accountCard.columnGap, alignItems: 'center' },
   divider: { height: StyleSheet.hairlineWidth },
   track: { height: transactionHistoryTokens.accountCard.trackHeight, borderRadius: radius.full, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.full },

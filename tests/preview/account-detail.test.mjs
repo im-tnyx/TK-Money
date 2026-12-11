@@ -416,3 +416,24 @@ test('Loan renders a single next scheduled EMI directly after the summary and be
   assert.match(loan, /historyMonths.slice\(currentPage \* monthPageSize, \(currentPage \+ 1\) \* monthPageSize\)/);
   assert.match(loan, /Confirmed through \{loan.confirmedAsOf\}.*not payment history/);
 });
+
+
+test('Credit Card summary groups bottom-aligned balances directly above the limit bar using compact tokens without shrinking the info touch target', () => {
+  const detail = read('src/features/accounts/account-detail-screen.tsx');
+  const section = read('src/features/accounts/credit-card-detail-section.tsx');
+  assert.match(detail, /<View style=\{\[styles.balanceCard, isCreditCard && styles.creditBalanceCard\]\}>/);
+  assert.match(detail, /balanceCard: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.lg \}/);
+  assert.match(detail, /creditBalanceCard: \{ gap: spacing.sm \}/);
+  assert.match(section, /<View style=\{styles.utilisationGroup\}>\s*<View style=\{styles.limitRow\}>[\s\S]*?Total Limit[\s\S]*?<\/View>\s*<\/View>\s*\{utilisation && <View accessible accessibilityRole="progressbar"/);
+  assert.match(section, /utilisationGroup: \{ gap: transactionHistoryTokens.accountCard.columnGap \}/);
+  assert.match(section, /limitRow: \{ flexDirection: 'row', alignItems: 'flex-end', gap: transactionHistoryTokens.accountCard.columnGap \}/);
+  assert.match(section, /limitValue: \{ minWidth: 0, flexShrink: 1, gap: transactionHistoryTokens.summary.labelGap \}/);
+  assert.match(section, /infoTouch: \{ minHeight: accountFormTokens.touchSize, justifyContent: 'flex-end' \}/);
+  assert.match(section, /<Pressable accessibilityRole="button"\s*accessibilityLabel=\{'Outstanding: ' \+ [^\n]+Credit utilisation:[^\n]+\}\s*onPress=\{\(\) => setSheet\('utilisation'\)\} style=\{\[styles.flex, styles.limitValue, styles.infoTouch\]\}>/);
+  assert.match(section, /<View style=\{styles.info\}>\s*<Text style=\{\[caption, \{ color \}\]\}>\{utilisation.status\}<\/Text>/);
+  assert.doesNotMatch(section, /info: \{[^}]*minHeight/);
+  assert.match(section, /<\/Pressable> : <View style=\{\[styles.flex, styles.limitValue\]\}>\{outstandingContent\}<\/View>/);
+  assert.match(section, /track: \{ height: transactionHistoryTokens.accountCard.trackHeight, borderRadius: radius.full, overflow: 'hidden' \}/);
+  assert.match(section, /<Button label="Pay" size="sm" disabled/);
+  assert.match(section, /<BottomSheet visible=\{sheet !== null\} contentMounted=\{sheet !== null\}/);
+});
