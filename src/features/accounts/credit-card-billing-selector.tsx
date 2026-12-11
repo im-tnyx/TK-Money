@@ -8,22 +8,12 @@ import { Card } from '../../shared/ui/card';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { SelectionRow } from '../../shared/ui/selection-row';
 import { CALENDAR_MONTHS } from './calendar-date-draft';
-import type { AccountDetailModel, CreditCardCycleActivity } from './account-detail-model';
+import type { CreditCardCycleActivity } from './account-detail-model';
 
 function cycleLabel(cycle: CreditCardCycleActivity): string {
   const label = (date: string) => String(Number(date.slice(8))) + ' ' + CALENDAR_MONTHS[Number(date.slice(5, 7)) - 1].slice(0, 3);
   return label(cycle.start) + (cycle.start.slice(0, 4) === cycle.end.slice(0, 4) ? '' : ' ' + cycle.start.slice(0, 4)) +
     ' – ' + label(cycle.end) + ' ' + cycle.end.slice(0, 4);
-}
-
-/** Local read-only selection, scoped by stable account and admitted cycle end. */
-export function useCardBillingSelection(model: AccountDetailModel | null) {
-  const [selection, setSelection] = useState<{ accountId: string; end: string } | null>(null);
-  const cycles = model?.cardBillingCycles;
-  const cycle = (selection && selection.accountId === model?.accountId ? cycles?.find(item => item.end === selection.end) : undefined) ?? cycles?.[0];
-  return { cycle, select: (end: string) => {
-    if (model && cycles?.some(item => item.end === end)) setSelection({ accountId: model.accountId, end });
-  } };
 }
 
 export function CreditCardBillingSelector({ cycles, selected, onSelect, reduceMotion }: {

@@ -368,17 +368,18 @@ test('Detail month pill uses one shared calendar sheet and verified monthly proj
 test('Credit card uses a configured cycle inside the existing summary, not a calendar month or statement', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const picker = read('src/features/accounts/credit-card-billing-selector.tsx');
+  const projection = read('src/features/accounts/account-detail-model.ts');
   const section = read('src/features/accounts/credit-card-detail-section.tsx');
   assert.match(detail, /usesCalendarMonth = !usesMonthlyCards && !isCreditCard/);
-  assert.match(detail, /activity = isCreditCard \? cycle : model\?\.monthly/);
-  assert.match(detail, /model\?\.days.filter\(day => day.date >= cycle.start && day.date <= cycle.end\)/);
+  assert.match(projection, /activity = isCreditCard \? cycle : model\?\.monthly/);
+  assert.match(projection, /model\?\.days.filter\(day => day.date >= cycle.start && day.date <= cycle.end\)/);
   assert.match(detail, /<CreditCardBillingSelector key=\{model.accountId\} cycles=\{model.cardBillingCycles\}/);
   assert.match(detail, /!isCreditCard && <>[\s\S]*?>Balance<\/Text>/);
   assert.match(section, /<Text style=\{caption\}>Outstanding<\/Text>\s*<View style=\{styles.inline\}>\s*<Text style=\{amount\}>\{card.outstanding/);
   assert.match(picker, /title="Billing Cycle"/);
   assert.match(picker, /Configured date ranges for recorded activity, not verified issuer statements/);
-  assert.match(picker, /selection.accountId === model\?\.accountId/);
-  assert.match(picker, /cycles\?\.find\(item => item.end === selection.end\)/);
+  assert.match(projection, /selection.accountId === model\?\.accountId/);
+  assert.match(projection, /cycles\?\.find\(item => item.end === selection.end\)/);
   assert.match(picker, /Billing cycle unavailable. Showing all recorded movements/);
   assert.doesNotMatch(picker, /expo-sqlite|\.commit\(|\.stage\(|label="Pay"/);
 });
@@ -386,12 +387,13 @@ test('Credit card uses a configured cycle inside the existing summary, not a cal
 
 test('empty transaction sections omit placeholders and preserve actual Investment movements and Loan schedules', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
+  const projection = read('src/features/accounts/account-detail-model.ts');
   const investment = read('src/features/accounts/investment-detail-section.tsx');
   const loan = read('src/features/accounts/loan-detail-section.tsx');
   assert.doesNotMatch(detail + investment + loan, /No transactions|Posted movements for this account will appear here|No remaining scheduled installments or recorded movements to preview/);
   assert.match(detail, /\{visibleDays\?\.map\(day => <Card key=\{day.date\} border="outline">/);
   assert.match(detail, /\{!model && <Card border="outline">/);
-  assert.match(detail, /model\?\.days.filter\(day => day.date >= cycle.start && day.date <= cycle.end\)/);
+  assert.match(projection, /model\?\.days.filter\(day => day.date >= cycle.start && day.date <= cycle.end\)/);
   assert.match(investment, /const months = \[\.\.\.buildPostedMovementMonths\(model.days\)\]\.reverse\(\)/);
   assert.match(investment, /\{months.length > 0 && <View style=\{styles.row\}>[\s\S]*?Investment &amp; Transactions[\s\S]*?open\('history'\)[\s\S]*?<\/View>\}\s*\{preview.map\(month => <MonthlyCard[^>]*\/>\)\}/);
   assert.match(loan, /const months = buildLoanMonthlyCards\(loan\?\.schedule \?\? \[\], model.days\)/);

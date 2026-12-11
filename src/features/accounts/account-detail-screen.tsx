@@ -14,18 +14,15 @@ import { SelectionRow } from '../../shared/ui/selection-row';
 import { InvestmentDetailSection } from './investment-detail-section';
 import { LoanDetailSection } from './loan-detail-section';
 import { CreditCardDetailSection } from './credit-card-detail-section';
-import { CreditCardBillingSelector, useCardBillingSelection } from './credit-card-billing-selector';
+import { CreditCardBillingSelector } from './credit-card-billing-selector';
 import type { useIntegratedAccountDetail } from './use-integrated-account-detail';
 
-export function AccountDetailScreen({ model, monthAction, monthPicker, paymentModes, paymentSheet, canAddPaymentMode, modeEditor, savedModeActions, deleteConfirmation, modeWritesAvailable, isSubmitting, notice, reduceMotion, onOpenPaymentModes, onAddPaymentMode, onDismissPaymentSheet, onPressDismissPaymentSheet, message, onRetry, onBack }: ReturnType<typeof useIntegratedAccountDetail>) {
+export function AccountDetailScreen({ model, cycle, selectCycle, activity, visibleDays, monthAction, monthPicker, paymentModes, paymentSheet, canAddPaymentMode, modeEditor, savedModeActions, deleteConfirmation, modeWritesAvailable, isSubmitting, notice, reduceMotion, onOpenPaymentModes, onAddPaymentMode, onDismissPaymentSheet, onPressDismissPaymentSheet, message, onRetry, onBack }: ReturnType<typeof useIntegratedAccountDetail>) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const paymentModesExpanded = paymentSheet === 'list';
   const isCreditCard = model?.accountType === 'credit-card';
   const usesMonthlyCards = model?.accountType === 'loan' || model?.accountType === 'investment';
   const usesCalendarMonth = !usesMonthlyCards && !isCreditCard;
-  const { cycle, select: selectCycle } = useCardBillingSelection(model);
-  const activity = isCreditCard ? cycle : model?.monthly;
-  const visibleDays = isCreditCard && cycle ? model?.days.filter(day => day.date >= cycle.start && day.date <= cycle.end) : model?.days;
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
   const heading = [typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }];

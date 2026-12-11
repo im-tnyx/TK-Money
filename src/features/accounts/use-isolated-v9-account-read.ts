@@ -6,6 +6,7 @@ import type { buildIntegratedAccountOverviewPresentation } from './integrated-ac
 import type { useIntegratedAccountDetail } from './use-integrated-account-detail';
 import { buildAccountDetail, type AccountDetailModel } from './account-detail-model';
 import { useAccountDetailMonth } from './use-account-detail-month';
+import { useAccountDetailBilling } from './use-account-detail-billing';
 import { formatAccountAmount, type AccountOverview } from './account-overview';
 import type { SharedAccountHistory } from './application/account-history';
 import type { V9Runtime } from './application/loan-confirmation-interaction';
@@ -46,10 +47,10 @@ export function useIsolatedV9AccountRead(runtime: ReadRuntime): ReadPresentation
     return () => { active = false; };
   }, [runtime, selection, view]);
 
+  let message = 'Loading verified history...';
+  const current = selection !== null && selection.view === view && runtime.getSnapshot() === view;
+  let retryable = false;
   if (selection) {
-    let message = 'Loading verified history...';
-    const current = selection.view === view && runtime.getSnapshot() === view;
-    let retryable = false;
     if (!current) message = 'Account changed. Return to Account and select it again.';
     else if (!currencyReady) message = 'Currency preferences unavailable.';
     else if (read?.selection === selection) {
@@ -61,14 +62,17 @@ export function useIsolatedV9AccountRead(runtime: ReadRuntime): ReadPresentation
         } else message = 'Account not found or inactive.';
       } catch { message = 'Account history could not be verified.'; retryable = true; }
     }
-    return { kind: 'detail', props: { model, monthPicker: model ? month.picker : null,
+  }
+  const { presentation: billing, resetSelection: resetBillingSelection } = useAccountDetailBilling(model);
+  if (selection) {
+    return { kind: 'detail', props: { model, ...billing, monthPicker: model ? month.picker : null,
       monthAction: { label: month.label, accessibilityLabel: 'Choose summary month, ' + month.fullLabel,
         disabled: !model || month.picker !== null, onPress: month.open }, paymentModes: null, paymentSheet: null, canAddPaymentMode: false,
       modeEditor: null, savedModeActions: null, deleteConfirmation: null, modeWritesAvailable: false, isSubmitting: false,
       notice: null, reduceMotion, onOpenPaymentModes: noop, onAddPaymentMode: noop,
       onDismissPaymentSheet: noop, onPressDismissPaymentSheet: noop, message: warning + ' ' + message,
       onRetry: retryable && current ? () => { if (runtime.getSnapshot() === view) { tap(); setSelection({ ...selection }); } } : undefined,
-      onBack: () => { if (month.isOpen()) { month.close(); return; } tap(); setSelection(null); },
+      onBack: () => { if (month.isOpen()) { month.close(); return; } tap(); resetBillingSelection(); setSelection(null); },
     } };
 
   }

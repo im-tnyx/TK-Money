@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildAccountDetail } from '../../src/features/accounts/account-detail-model';
+import { buildAccountDetail, projectAccountDetailBilling } from '../../src/features/accounts/account-detail-model';
 import type { AccountHistory, AccountMovement } from '../../src/features/accounts/application/account-history';
 import { createMoney, type Money } from '../../src/domain/money/money';
 
@@ -118,6 +118,17 @@ test('Billing cycle uses configured day, excludes opening activity and keeps cur
   assert.equal(model.creditCard?.outstanding, 'INR 15000');
   assert.equal(model.creditCard?.amountDue, null);
   assert.equal(model.days.length, 5);
+  const initial = projectAccountDetailBilling(model, null);
+  assert.equal(initial.cycle, model.cardBillingCycles?.[0]);
+  assert.equal(initial.activity, initial.cycle);
+  assert.deepEqual(initial.visibleDays?.map(day => day.date), ['2026-12-15', '2026-11-16']);
+  const previous = projectAccountDetailBilling(model, { accountId: model.accountId, end: '2026-11-15' });
+  assert.equal(previous.cycle, model.cardBillingCycles?.[2]);
+  assert.equal(previous.activity, previous.cycle);
+  assert.deepEqual(previous.visibleDays?.map(day => day.date), ['2026-11-15', '2026-10-16']);
+  assert.equal(projectAccountDetailBilling(model, { accountId: 'other', end: '2026-11-15' }).cycle, initial.cycle);
+  assert.equal(projectAccountDetailBilling(model, { accountId: model.accountId, end: '2025-01-01' }).cycle, initial.cycle);
+  assert.equal(model.creditCard?.outstanding, 'INR 15000');
   const next = buildAccountDetail(account.id, h, format, '2026-11', '2026-12-16');
   assert.equal(next.cardBillingCycles?.[0]?.end, '2027-01-15');
   assert.deepEqual(next.creditCard, model.creditCard);
@@ -147,4 +158,20 @@ test('latest effective date is first and latest recorded instant wins over lexic
     ['a-evening', 'INR 250'], ['z-morning', 'INR 300'], ['old-date', 'INR 200'],
   ]);
   assert.deepEqual(buildAccountDetail(account.id, history([...rows].reverse(), 250), format), model);
+});
+
+test('Detail billing presentation preserves non-card monthly activity and unavailable-cycle history', () => {
+  const rows = [movement('old', '2026-11-30', 100), movement('recent', '2026-12-01', 200)];
+  const cash = buildAccountDetail(account.id, history(rows, 300), format, '2026-12');
+  const ordinary = projectAccountDetailBilling(cash, null);
+  assert.equal(ordinary.cycle, undefined);
+  assert.equal(ordinary.activity, cash.monthly);
+  assert.equal(ordinary.visibleDays, cash.days);
+  const unavailable = buildAccountDetail(account.id, { ...history([movement('debt', '2026-12-01', -100)], -100),
+    account: { ...account, type: 'credit-card' as const }, cardTerms: { creditLimit: createMoney('INR', 100000), dueDay: 8 } }, format, '2026-12');
+  const fallback = projectAccountDetailBilling(unavailable, null);
+  assert.equal(fallback.cycle, undefined);
+  assert.equal(fallback.activity, undefined);
+  assert.equal(fallback.visibleDays, unavailable.days);
+  assert.deepEqual(projectAccountDetailBilling(null, null), { cycle: undefined, activity: undefined, visibleDays: undefined });
 });

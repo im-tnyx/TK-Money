@@ -42,6 +42,18 @@ export type AccountDetailModel = Readonly<{
   days: readonly Readonly<{ date: string; dayOfMonth: string; weekday: string; monthYear: string; deposit: string; withdraw: string;
     rows: readonly Readonly<{ id: string; label: string; subtitle: string; amount: string; runningBalance: string; time: string; direction: 'deposit' | 'withdraw' }>[] }>[];
 }>;
+export type AccountDetailBillingSelection = Readonly<{ accountId: string; end: string }>;
+
+/** Read-only presentation of already verified activity; never recomputes money. */
+export function projectAccountDetailBilling(model: AccountDetailModel | null, selection: AccountDetailBillingSelection | null) {
+  const cycles = model?.cardBillingCycles;
+  const cycle = (selection && selection.accountId === model?.accountId ? cycles?.find(item => item.end === selection.end) : undefined) ?? cycles?.[0];
+  const isCreditCard = model?.accountType === 'credit-card';
+  const activity = isCreditCard ? cycle : model?.monthly;
+  const visibleDays = isCreditCard && cycle ? model?.days.filter(day => day.date >= cycle.start && day.date <= cycle.end) : model?.days;
+  return { cycle, activity, visibleDays };
+}
+
 type Formatter = (money: Money) => string;
 
 /** Route values are untrusted. Never accept array params, amounts, or display names as identity. */

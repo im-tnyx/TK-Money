@@ -12,6 +12,7 @@ import { BANK_MODE_TYPES, bankModeAvailability, createBankModeState, updateBankM
   type BankModeAction, type BankModeState } from './bank-payment-mode-draft';
 import type { SavedModeAction } from './saved-bank-mode-intent';
 import { useAccountDetailMonth } from './use-account-detail-month';
+import { useAccountDetailBilling } from './use-account-detail-billing';
 
 type Adapter = ReturnType<typeof createIntegratedAccountScreenAdapter>;
 type Selection = Readonly<{ ticket: IntegratedAccountEntry; focus: object; retry: number }>;
@@ -109,6 +110,7 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
     }
   }
   const model = projection?.model ?? null, paymentModes = projection?.paymentModes ?? null;
+  const { presentation: billing } = useAccountDetailBilling(model);
   const bankItems = paymentModes !== null && verified ? verified.history.paymentModes : [];
   const writableTarget = verified && projection ? binding?.modeTarget(verified) ?? null : null;
   const initialDraft: BankModeState = { ...createBankModeState(),
@@ -247,7 +249,7 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
     onDelete: (id: string) => openModeAction(paymentSheet, 'delete', id),
   } : null;
   if (isSubmitting) message = 'Saving payment mode change. Keep this screen open.';
-  return { model, monthPicker: model ? month.picker : null,
+  return { model, ...billing, monthPicker: model ? month.picker : null,
     monthAction: { label: month.label, accessibilityLabel: 'Choose summary month, ' + month.fullLabel,
       disabled: !model || isSubmitting || paymentSheet !== null || month.picker !== null, onPress: month.open },
     paymentModes, paymentSheet: paymentSheet?.kind ?? null, canAddPaymentMode, modeEditor, reduceMotion,
