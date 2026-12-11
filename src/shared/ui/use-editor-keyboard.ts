@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type Component
 import { useFocusEffect } from 'expo-router';
 import { Dimensions, Keyboard, Platform, type KeyboardEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView, type View, type LayoutChangeEvent } from 'react-native';
 
-import type { EditorInputHandle } from './editor-input-focus';
+import type { EditorInputHandle, EditorRevealHandle } from './editor-input-focus';
 import { createEditorKeyboardWorkGate, resolveAndroidEditorKeyboardTop, resolveAndroidEditorViewportHeight, resolveEditorKeyboardInset, resolveEditorKeyboardTop, resolveFocusedScrollOffset } from './keyboard-viewport-policy';
 
 type EditorKeyboardOptions = {
@@ -28,6 +28,7 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
   const contentRef = useRef<ComponentRef<typeof View>>(null);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const focused = useRef<EditorInputHandle | null>(null);
+  const revealTarget = useRef<EditorRevealHandle | null>(null);
   // A native text/layout update can change the scroll offset without a new
   // focus event. Repair only during the current input's typing session.
   const typingInput = useRef<EditorInputHandle | null>(null);
@@ -111,9 +112,13 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
         const content = contentRef.current;
         const scroll = scrollRef.current;
         if (!input || !ownsFocus() || !content || !scroll || !request.canReveal()) return;
-        input.measureLayout(content, (_left, fieldTop, _fieldWidth, fieldHeight) => {
+        // Measure the active field and its error together when requested.
+        // The native TextInput still owns focus and all reveal admission.
+        const region = revealTarget.current ?? input;
+        region.measureLayout(content, (_left, fieldTop, _fieldWidth, fieldHeight) => {
           if (!current() || !ownsFocus() || !request.canReveal() ||
-              contentRef.current !== content || scrollRef.current !== scroll) return;
+              contentRef.current !== content || scrollRef.current !== scroll ||
+              (revealTarget.current ?? input) !== region) return;
           const { topClearance, bottomClearance, bottomSafeArea, reduceMotion } = config.current;
           const visibleHeight = Platform.OS === 'android'
             ? resolveAndroidEditorViewportHeight(viewportHeight.current, height, nextInset ?? bottomSafeArea)
@@ -165,6 +170,7 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
       active.current = false;
       focused.current = null;
       typingInput.current = null;
+      revealTarget.current = null;
       keyboardFrame.current = undefined;
       closedAndroidViewport.current = null;
       workGate.endDrag();
@@ -176,18 +182,19 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
 
   const focus = useCallback((input: EditorInputHandle) => {
     if (!active.current || !config.current.enabled) return;
-    if (focused.current !== input) typingInput.current = null;
+    if (focused.current !== input) { typingInput.current = null; revealTarget.current = null; }
     focused.current = input;
     // Also handle switching inputs while the same keyboard stays open.
     const metrics = Keyboard.metrics();
     if (metrics) { keyboardFrame.current = metrics; setNativeKeyboardVisible(true); }
     schedule();
   }, [schedule]);
-  const change = useCallback((input: EditorInputHandle) => {
+  const change = useCallback((input: EditorInputHandle, region?: EditorRevealHandle | null) => {
     if (!active.current || !config.current.enabled || focused.current !== input || !input.isFocused()) return;
     const metrics = Keyboard.metrics();
     if (metrics) { keyboardFrame.current = metrics; setNativeKeyboardVisible(true); }
     if (!keyboardFrame.current && !config.current.customDockActive) return;
+    if (region !== undefined) revealTarget.current = region;
     typingInput.current = input;
     // Coalesce the native text event with the controlled value/layout update.
     schedule();
@@ -196,6 +203,7 @@ export function useEditorKeyboard(options: EditorKeyboardOptions) {
     if (focused.current !== input) return;
     focused.current = null;
     typingInput.current = null;
+    revealTarget.current = null;
     schedule();
   }, [schedule]);
   const inputFocus = useMemo(() => ({ focus, change, blur }), [focus, change, blur]);

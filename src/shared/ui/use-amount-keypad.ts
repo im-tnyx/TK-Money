@@ -3,8 +3,8 @@ import { BackHandler, Keyboard, findNodeHandle, type GestureResponderEvent, type
 import { useFocusEffect } from 'expo-router';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { amountKeypadTokens } from '../theme/tokens';
-import { createAmountKeypadOutsideTap, createAmountKeypadSession, type AmountKeypadSession, type AmountKeypadTarget } from './amount-keypad-session';
-import { EditorInputFocusContext, type EditorInputHandle } from './editor-input-focus';
+import { createAmountKeypadOutsideTap, createAmountKeypadSession, type AmountKeypadPublication, type AmountKeypadSession, type AmountKeypadTarget } from './amount-keypad-session';
+import { EditorInputFocusContext, type EditorInputHandle, type EditorRevealHandle } from './editor-input-focus';
 import type { InputFieldKeyboardControl } from './input-field';
 
 type AmountKeypadContextValue = {
@@ -22,11 +22,12 @@ function touchPoint(event: GestureResponderEvent) {
 
 export function useAmountKeypad(enabled: boolean): KeypadHost {
   const { tap } = useHapticFeedback();
-  const [session, setSession] = useState<AmountKeypadSession | null>(null);
-  const [controller] = useState(() => createAmountKeypadSession(setSession, tap));
+  const [publication, setPublication] = useState<AmountKeypadPublication>({ session: null, revision: 0 });
+  const { session } = publication;
+  const [controller] = useState(() => createAmountKeypadSession(setPublication, tap));
   const [outsideTap] = useState(() => createAmountKeypadOutsideTap(amountKeypadTokens.touchSlop, controller.cancel));
   useLayoutEffect(() => { controller.setEnabled(enabled); if (!enabled) outsideTap.reset(); }, [controller, enabled, outsideTap]);
-  useLayoutEffect(() => { controller.rendered(session); }, [controller, session]);
+  useLayoutEffect(() => { controller.rendered(publication); }, [controller, publication]);
   useFocusEffect(useCallback(() => {
     controller.setFocused(true);
     const back = BackHandler.addEventListener('hardwareBackPress', () => controller.dismiss());
@@ -68,6 +69,7 @@ export function useAmountField(options: AmountFieldOptions) {
   const id = instance + ':' + options.fieldKey;
   const controller = context?.controller;
   const latest = useRef({ ...options, id });
+  const revealRef = useRef<EditorRevealHandle | null>(null);
   const active = context?.session?.target.id === id ? context.session : null;
   const target = active?.target;
   useLayoutEffect(() => {
@@ -79,7 +81,7 @@ export function useAmountField(options: AmountFieldOptions) {
     return () => { controller?.invalidate(id); };
   }, [controller, id, options.disabled]);
   useLayoutEffect(() => {
-    if (active?.target.input.isFocused()) editor?.change(active.target.input);
+    if (active?.target.input.isFocused()) editor?.change(active.target.input, active.draft.error ? revealRef.current : null);
   }, [active, editor]);
 
   function open(input: EditorInputHandle) {
@@ -110,6 +112,7 @@ export function useAmountField(options: AmountFieldOptions) {
     control,
     value: active?.draft.text ?? options.value,
     error: active?.draft.error ?? null,
+    revealRef,
     onChange: controller ? (text: string) => { if (target) controller.replace(target, text); } : options.onChange,
   };
 }

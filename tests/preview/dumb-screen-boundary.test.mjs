@@ -14,7 +14,7 @@ function walk(directory) {
 
 const statefulCalls = new Set([
   'useState', 'useReducer', 'useEffect', 'useLayoutEffect', 'useFocusEffect',
-  'usePreventRemove', 'useRouter', 'useNavigation', 'useRef', 'setTimeout', 'setInterval', 'fetch',
+  'usePreventRemove', 'useRouter', 'useNavigation', 'useRef', 'setTimeout', 'setInterval', 'fetch', 'useAmountKeypad',
 ]);
 const presentationalFiles = new Set([
   'appearance-options.tsx', 'appearance-sheet.tsx', 'account-group-picker.tsx', 'bank-payment-modes.tsx', 'account-form-fields.tsx', 'account-disclosure-chevron.tsx', 'credit-card-fields.tsx', 'loan-fields.tsx', 'calendar-date-choices.tsx', 'date-choice-grid.tsx', 'investment-fields.tsx',
@@ -45,4 +45,15 @@ test('feature screen views avoid direct state, lifecycle, navigation and persist
     visit(source);
     assert.deepEqual(findings, [], path.relative(process.cwd(), file));
   }
+});
+
+
+test('AddAccountScreen renders keypad props without feature orchestration or direct controller calls', () => {
+  const file = path.join(root, 'accounts/add-account-screen.tsx');
+  const screen = readFileSync(file, 'utf8');
+  assert.doesNotMatch(screen, /\buseAmountKeypad\b|\.controller\b|\bblocksSave\b|\bkeypadEnabled\b|\bkeypadSession\b/);
+  assert.match(screen, /<AmountKeypadContext.Provider value=\{amountKeypadContext\}>/);
+  assert.match(screen, /keyboardDock=\{amountKeypad \? <AmountKeypad \{\.\.\.amountKeypad\} \/> : undefined\}/);
+  assert.match(screen, /onBack: onClose, backIcon: 'close'/);
+  assert.match(screen, /rightAction: saveAction/);
 });

@@ -28,7 +28,9 @@ test('focus reveal measures the real host and current input after keyboard and l
   assert.match(hook, /let keyboardTop = reportedTop/);
   assert.doesNotMatch(hook, /keyboardTop = ownsFocus\(\)/);
   assert.match(hook, /resolveEditorKeyboardInset\(y, height, keyboardTop\)/);
-  assert.match(hook, /input\.measureLayout\(content,/);
+  assert.match(hook, /const region = revealTarget.current \?\? input/);
+  assert.match(hook, /region\.measureLayout\(content,/);
+  assert.match(hook, /\(revealTarget.current \?\? input\) !== region/);
   assert.match(hook, /resolveFocusedScrollOffset\(\{/);
   assert.match(hook, /scroll\.scrollTo\(\{ y: target, animated: !reduceMotion && typingInput.current !== input \}\)/);
   assert.match(hook, /Keyboard\.addListener\('keyboardDidShow', update\)/);
@@ -56,7 +58,7 @@ test('focus reveal measures the real host and current input after keyboard and l
   assert.match(input, /onChangeText\(text\);\s*const input = nativeInput.current;\s*if \(input\?\.isFocused\(\)\) editor\?\.change\(input\)/);
   const change = hook.slice(hook.indexOf('const change = useCallback'), hook.indexOf('const blur = useCallback'));
   assert.match(change, /!active.current \|\| !config.current.enabled \|\| focused.current !== input \|\| !input.isFocused\(\)/);
-  assert.match(change, /if \(!keyboardFrame.current && !config.current.customDockActive\) return;\s*typingInput.current = input;[\s\S]*?schedule\(\)/);
+  assert.match(change, /if \(!keyboardFrame.current && !config.current.customDockActive\) return;\s*if \(region !== undefined\) revealTarget.current = region;\s*typingInput.current = input;[\s\S]*?schedule\(\)/);
   assert.match(hook, /const inputFocus = useMemo\(\(\) => \(\{ focus, change, blur \}\), \[focus, change, blur\]\)/);
   assert.match(hook, /const moved = Math.abs\(next - offset.current\) >= 1;\s*offset.current = next/);
   assert.match(hook, /if \(moved && input && focused.current === input && input.isFocused\(\) && \(keyboardFrame.current \|\| config.current.customDockActive\)\) schedule\(\)/);
@@ -90,4 +92,19 @@ test('Android normalizes the keyboard boundary before the shared 16dp focus reve
   assert.match(hook, /useRef<ComponentRef<typeof View>>\(null\)/);
   assert.match(hook, /useRef<ComponentRef<typeof ScrollView>>\(null\)/);
   assert.match(hook, /Keyboard\.metrics\(\) \?\? undefined/);
+});
+
+
+test('a field-local error expands the reveal region without changing native focus ownership', () => {
+  const hook = read('src/shared/ui/use-editor-keyboard.ts');
+  const focus = read('src/shared/ui/editor-input-focus.ts');
+  const amount = read('src/shared/ui/use-amount-keypad.ts');
+  assert.match(focus, /change: \(input: EditorInputHandle, revealTarget\?: EditorRevealHandle \| null\) => void/);
+  assert.match(hook, /const revealTarget = useRef<EditorRevealHandle \| null>\(null\)/);
+  assert.match(hook, /const region = revealTarget.current \?\? input/);
+  assert.match(hook, /if \(focused.current !== input\) \{ typingInput.current = null; revealTarget.current = null; \}/);
+  assert.match(hook, /focused.current = null;\s*typingInput.current = null;\s*revealTarget.current = null;/);
+  assert.match(hook, /if \(region !== undefined\) revealTarget.current = region/);
+  assert.match(hook, /contentRef.current !== content \|\| scrollRef.current !== scroll \|\|\s*\(revealTarget.current \?\? input\) !== region/);
+  assert.match(amount, /editor\?\.change\(active.target.input, active.draft.error \? revealRef.current : null\)/);
 });

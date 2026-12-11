@@ -11,16 +11,23 @@ export type AmountKeypadTarget = Readonly<{
   apply: (amount: string) => void;
 }>;
 export type AmountKeypadSession = Readonly<{ target: AmountKeypadTarget; draft: CalculatorDraft }>;
+export type AmountKeypadPublication = Readonly<{ session: AmountKeypadSession | null; revision: number }>;
 
 /** A single route-local ticket. Delayed keypad/native events cannot write to a
  * newly focused field, changed currency, detached editor or previous route. */
-export function createAmountKeypadSession(onChange: (session: AmountKeypadSession | null) => void, onKeyAdmitted: () => void = () => {}) {
+export function createAmountKeypadSession(onChange: (publication: AmountKeypadPublication) => void, onKeyAdmitted: () => void = () => {}) {
   let active: AmountKeypadSession | null = null;
   let enabled = false;
   let focused = false;
   let settling = false;
   let applying = false;
-  function publish(next: AmountKeypadSession | null) { active = next; onChange(next); }
+  let revision = 0;
+  // Publish a new identity even when React batches open and close into a
+  // null-to-null render. Only the exact closed revision can settle Save.
+  function publish(next: AmountKeypadSession | null) {
+    active = next;
+    onChange({ session: next, revision: ++revision });
+  }
   function dismiss(blur = true): boolean {
     const previous = active;
     if (!previous) return false;
@@ -30,7 +37,7 @@ export function createAmountKeypadSession(onChange: (session: AmountKeypadSessio
     return true;
   }
   function current(target: AmountKeypadTarget): AmountKeypadSession | null {
-    if (!active || active.target !== target) return null;
+    if (applying || !active || active.target !== target) return null;
     if (!enabled || !focused || !target.isCurrent() || !target.input.isFocused()) {
       dismiss();
       return null;
@@ -81,8 +88,10 @@ export function createAmountKeypadSession(onChange: (session: AmountKeypadSessio
     dismiss,
     activeTarget() { return active?.target ?? null; },
     blocksSave() { return active !== null || settling; },
-    rendered(session: AmountKeypadSession | null) {
-      if (active === session && session === null) { settling = false; applying = false; }
+    rendered(publication: AmountKeypadPublication) {
+      if (publication.revision === revision && publication.session === null && active === null) {
+        settling = false; applying = false;
+      }
     },
   };
 }

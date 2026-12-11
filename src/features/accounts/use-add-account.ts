@@ -3,6 +3,8 @@ import { useFocusEffect, useNavigation, usePreventRemove, useRouter } from 'expo
 import { Keyboard } from 'react-native';
 import type { NativePopupAnchor } from '../../shared/ui/use-anchored-popup';
 import { useScenePresentationReady } from '../../shared/ui/use-scene-presentation-ready';
+import { useAmountKeypad } from '../../shared/ui/use-amount-keypad';
+import type { CalculatorKey } from '../../domain/money/calculator';
 import { accountEditorInteraction, requestAccountEditorClose, requestSavedAccountEditorClose, scheduleAccountEditorClose } from './account-entry-navigation';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
@@ -455,7 +457,7 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null, integrat
     },
   } : null;
 
-  return {
+  const view = {
     currencyChange,
     subCurrencyAdd: !v9Editor.reviewActive && presentedSubCurrencyPicker ? {
       options: getAvailableSubCurrencies(presentedSubCurrencyPicker.expected).map(item => ({
@@ -596,5 +598,24 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null, integrat
         onOpen: () => openCardDay(field),
       })),
     } : null,
+  };
+
+  // Route-owned interaction policy belongs here, not in AddAccountScreen.
+  const activeForm = view.form ?? view.creditCardForm ?? view.loanForm ?? view.investmentForm;
+  const keypadEnabled = !view.sheetVisible && view.paymentMenu === null && !!activeForm && !activeForm.disabled;
+  const keypad = useAmountKeypad(keypadEnabled);
+  const keypadSession = keypad.session;
+  return {
+    ...view,
+    amountKeypadContext: { controller: keypad.controller, session: keypadSession },
+    amountKeypad: keypadEnabled && keypadSession ? {
+      onKey: (key: CalculatorKey) => keypad.controller.press(keypadSession.target, key),
+      onDismiss: () => keypad.controller.cancel(keypadSession.target),
+    } : null,
+    keyboardDockTouches: keypad.outsideTouches,
+    onKeyboardDockDrag: keypad.cancelOutsideTap,
+    saveAction: { ...view.saveAction, disabled: view.saveAction.disabled || keypadSession !== null,
+      onPress: () => { if (!keypad.controller.blocksSave()) view.saveAction.onPress(); } },
+    onClose: () => { keypad.controller.dismiss(); view.onClose(); },
   };
 }

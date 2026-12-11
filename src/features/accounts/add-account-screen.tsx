@@ -5,7 +5,7 @@ import { accountFormTokens, typographyTokens } from '../../shared/theme/tokens';
 import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
 import { Button } from '../../shared/ui/button';
 import { AmountKeypad } from '../../shared/ui/amount-keypad';
-import { AmountKeypadContext, useAmountKeypad } from '../../shared/ui/use-amount-keypad';
+import { AmountKeypadContext } from '../../shared/ui/use-amount-keypad';
 import { AccountSetupSheet } from './account-group-picker';
 import { BankPaymentModes, BankPaymentModeMenu } from './bank-payment-modes';
 import { AccountMoneyField, AccountNameField } from './account-form-fields';
@@ -25,23 +25,15 @@ function AccountFields({ name, openingAmount, currencySymbol, currencyCode, mone
   </>;
 }
 
-export function AddAccountScreen({ groupLabel, groupDisabled, pickerOpen, sheetVisible, onSceneLayout, modeEditor, dayPicker, calendarPicker, currencyChange, subCurrencyAdd, loanReview, investmentReview, currencyNotice, bankModes, paymentMenu, choices, reduceMotion, status, onRetry, cashMessage, amountError, onCashRetryRefresh, onOpenPicker, onDismissSheet, onPressDismissSheet, onClose, saveAction: accountSaveAction, form, creditCardForm, loanForm, investmentForm }: AddAccountProps) {
+export function AddAccountScreen({ groupLabel, groupDisabled, pickerOpen, sheetVisible, onSceneLayout, modeEditor, dayPicker, calendarPicker, currencyChange, subCurrencyAdd, loanReview, investmentReview, currencyNotice, bankModes, paymentMenu, choices, reduceMotion, status, onRetry, cashMessage, amountError, onCashRetryRefresh, onOpenPicker, onDismissSheet, onPressDismissSheet, onClose, saveAction, form, creditCardForm, loanForm, investmentForm, amountKeypadContext, amountKeypad, keyboardDockTouches, onKeyboardDockDrag }: AddAccountProps) {
   const { colors, fontStyle } = useAppTheme();
-  const activeForm = form ?? creditCardForm ?? loanForm ?? investmentForm;
-  const keypadEnabled = !sheetVisible && paymentMenu === null && !!activeForm && !activeForm.disabled;
-  const keypad = useAmountKeypad(keypadEnabled);
-  const session = keypad.session;
-  const saveAction = { ...accountSaveAction, disabled: accountSaveAction.disabled || session !== null,
-    onPress: () => { if (!keypad.controller.blocksSave()) accountSaveAction.onPress(); } };
-  const close = () => { keypad.controller.dismiss(); onClose(); };
-  return <AmountKeypadContext.Provider value={keypad}>
+  return <AmountKeypadContext.Provider value={amountKeypadContext}>
   <ScreenScaffold profile="editor" onSceneLayout={onSceneLayout}
     contentAccessibilityHidden={paymentMenu !== null} scrollEnabled={paymentMenu === null}
     keyboardEnabled={!sheetVisible} reduceMotion={reduceMotion}
-    keyboardDock={keypadEnabled && session ? <AmountKeypad
-      onKey={key => keypad.controller.press(session.target, key)} onDismiss={() => keypad.controller.cancel(session.target)} /> : undefined}
-    keyboardDockTouches={keypad.outsideTouches} onKeyboardDockDrag={keypad.cancelOutsideTap}
-    toolbar={{ title: 'Add Account', onBack: close, backIcon: 'close', backAccessibilityLabel: 'Close Add Account', rightAction: saveAction }}
+    keyboardDock={amountKeypad ? <AmountKeypad {...amountKeypad} /> : undefined}
+    keyboardDockTouches={keyboardDockTouches} onKeyboardDockDrag={onKeyboardDockDrag}
+    toolbar={{ title: 'Add Account', onBack: onClose, backIcon: 'close', backAccessibilityLabel: 'Close Add Account', rightAction: saveAction }}
     overlay={<>
       {paymentMenu && <BankPaymentModeMenu {...paymentMenu} />}
       <AccountSetupSheet sheetVisible={sheetVisible} choices={choices} modeEditor={modeEditor} dayPicker={dayPicker} calendarPicker={calendarPicker} currencyChange={currencyChange} subCurrencyAdd={subCurrencyAdd} loanReview={loanReview} investmentReview={investmentReview} reduceMotion={reduceMotion} status={status} onRetry={onRetry} onDismissSheet={onDismissSheet} onPressDismissSheet={onPressDismissSheet} />

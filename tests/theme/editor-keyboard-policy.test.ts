@@ -136,3 +136,17 @@ test('work requested during a drag never reveals focus, and superseded or route-
   assert.equal(next.isCurrent(), false);
   assert.equal(next.canReveal(), false);
 });
+
+
+test('revealing the measured amount row also reveals its multiline error below the input', () => {
+  const visibleInput = { offset: 100, viewportHeight: 400, contentHeight: 900,
+    fieldTop: 400, fieldHeight: 56, topClearance: 80, bottomClearance: 16 };
+  assert.equal(resolveFocusedScrollOffset(visibleInput), null);
+  const errorRegion = { ...visibleInput, fieldTop: 380, fieldHeight: 128 };
+  assert.equal(resolveFocusedScrollOffset(errorRegion), 124);
+  assert.equal(resolveFocusedScrollOffset({ ...errorRegion, offset: 124 }), null);
+  // An error taller than the available viewport keeps the start of the row
+  // accessible; ordinary scrolling can reveal the rest.
+  assert.equal(resolveFocusedScrollOffset({ ...errorRegion, fieldHeight: 500 }), 300);
+  assert.equal(resolveFocusedScrollOffset({ ...visibleInput, offset: 124 }), null);
+});

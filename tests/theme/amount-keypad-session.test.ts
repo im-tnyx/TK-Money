@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createAmountKeypadOutsideTap, createAmountKeypadSession, type AmountKeypadSession, type AmountKeypadTarget } from '../../src/shared/ui/amount-keypad-session';
+import { createAmountKeypadOutsideTap, createAmountKeypadSession, type AmountKeypadPublication, type AmountKeypadTarget } from '../../src/shared/ui/amount-keypad-session';
 import type { EditorInputHandle } from '../../src/shared/ui/editor-input-focus';
 
 function fixture(onKeyAdmitted = () => {}) {
-  let view: AmountKeypadSession | null = null;
-  const controller = createAmountKeypadSession(next => { view = next; }, onKeyAdmitted);
+  let publication: AmountKeypadPublication = { session: null, revision: 0 };
+  const controller = createAmountKeypadSession(next => { publication = next; }, onKeyAdmitted);
   const applied: string[] = [];
   function target(id: string, value = '') {
     let focused = true, current = true;
@@ -17,9 +17,9 @@ function fixture(onKeyAdmitted = () => {}) {
     };
     return { ticket, input, detach: () => { current = false; }, refocus: () => { focused = true; } };
   }
-  return { controller, target, applied, view: () => view,
+  return { controller, target, applied, view: () => publication.session, publication: () => publication,
     ready: () => { controller.setEnabled(true); controller.setFocused(true); },
-    rendered: () => controller.rendered(view) };
+    rendered: () => controller.rendered(publication) };
 }
 
 test('only OK applies the current field once and Save waits for the closed render', () => {
@@ -177,4 +177,38 @@ test('calculator errors remain attached to their field session and clear on corr
   f.controller.cancel(emi.ticket); f.rendered();
   assert.equal(f.view(), null); assert.equal(f.controller.blocksSave(), false);
   assert.deepEqual(f.applied, []);
+});
+
+
+test('batched open and close publish a new closed revision and stale acknowledgments cannot unblock Save', () => {
+  const f = fixture(), field = f.target('cash', '100');
+  f.ready();
+  const initial = f.publication(); f.rendered();
+  f.controller.open(field.ticket); const opened = f.publication();
+  f.controller.dismiss(); const closed = f.publication();
+  assert.equal(initial.session, null); assert.equal(closed.session, null);
+  assert.notEqual(initial, closed); assert.ok(closed.revision > opened.revision);
+  assert.equal(f.controller.blocksSave(), true);
+  f.controller.rendered(initial); f.controller.rendered(opened);
+  assert.equal(f.controller.blocksSave(), true);
+  f.controller.rendered(closed); assert.equal(f.controller.blocksSave(), false);
+  field.refocus(); f.controller.open(field.ticket);
+  f.controller.press(field.ticket, 'OK'); const applied = f.publication();
+  assert.deepEqual(f.applied, ['cash:100.00']);
+  f.controller.rendered(closed); assert.equal(f.controller.blocksSave(), true);
+  f.controller.rendered(applied); assert.equal(f.controller.blocksSave(), false);
+});
+
+test('a synchronous reentrant key during OK cannot apply twice', () => {
+  const f = fixture(), field = f.target('cash', '100');
+  let writes = 0;
+  const ticket = { ...field.ticket, apply: () => {
+    writes += 1;
+    assert.equal(f.controller.blocksSave(), true);
+    f.controller.press(ticket, 'OK');
+    f.controller.replace(ticket, '999');
+  } };
+  f.ready(); f.controller.open(ticket); f.controller.press(ticket, 'OK');
+  assert.equal(writes, 1); assert.equal(f.view(), null);
+  f.rendered(); assert.equal(f.controller.blocksSave(), false);
 });

@@ -20,7 +20,7 @@ test('one Amount Field hosts the expression and only monetary inputs opt into th
   assert.equal((input.match(/<TextInput\b/g) ?? []).length, 1);
   assert.match(hook, /value: active\?\.draft.text \?\? options.value/);
   assert.match(hook, /: options.onChange/);
-  assert.match(screen, /<AmountKeypadContext.Provider value=\{keypad\}>/);
+  assert.match(screen, /<AmountKeypadContext.Provider value=\{amountKeypadContext\}>/);
   assert.equal((screen.match(/<AmountKeypad\b/g) ?? []).length, 1);
   assert.doesNotMatch(keypad, /<TextInput|<InputField|<BottomSheet|<Modal|AsyncStorage|expo-sqlite/);
 });
@@ -29,8 +29,9 @@ test('one dock shares the measured editor viewport and never coexists with a vis
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
   const hook = read('src/shared/ui/use-editor-keyboard.ts');
   const controller = read('src/shared/ui/use-amount-keypad.ts');
-  assert.match(screen, /keypadEnabled = !sheetVisible && paymentMenu === null && !!activeForm && !activeForm.disabled/);
-  assert.match(screen, /keyboardDock=\{keypadEnabled && session \? <AmountKeypad/);
+  const accountController = read('src/features/accounts/use-add-account.ts');
+  assert.match(accountController, /keypadEnabled = !view.sheetVisible && view.paymentMenu === null && !!activeForm && !activeForm.disabled/);
+  assert.match(screen, /keyboardDock=\{amountKeypad \? <AmountKeypad \{...amountKeypad\} \/> : undefined\}/);
   assert.match(scaffold, /const showDock = keyboardEnabled && scrollEnabled && !keyboard.nativeKeyboardVisible && keyboard.keyboardInset === null && keyboardDock != null;/);
   assert.match(scaffold, /<\/ScrollView>\s*\{showDock && keyboardDock\}/);
   assert.match(scaffold, /customDockActive: keyboardDock != null/);
@@ -39,9 +40,9 @@ test('one dock shares the measured editor viewport and never coexists with a vis
   assert.match(hook, /setNativeKeyboardVisible\(false\)/);
   assert.match(controller, /if \(!input.isFocused\(\) && Keyboard.isVisible\(\)\) Keyboard.dismiss\(\)/);
   assert.match(controller, /BackHandler.addEventListener\('hardwareBackPress', \(\) => controller.dismiss\(\)\)/);
-  assert.match(controller, /editor\?\.change\(active.target.input\)/);
-  assert.match(screen, /disabled: accountSaveAction.disabled \|\| session !== null/);
-  assert.match(screen, /if \(!keypad.controller.blocksSave\(\)\) accountSaveAction.onPress\(\)/);
+  assert.match(controller, /editor\?\.change\(active.target.input, active.draft.error \? revealRef.current : null\)/);
+  assert.match(accountController, /disabled: view.saveAction.disabled \|\| keypadSession !== null/);
+  assert.match(accountController, /if \(!keypad.controller.blocksSave\(\)\) view.saveAction.onPress\(\)/);
 });
 test('headerless keypad follows the mobile appearance with contrast-safe accent and approved 5 by 4 arrangement', () => {
   const keypad = read('src/shared/ui/amount-keypad.tsx');
@@ -82,7 +83,9 @@ test('outside form taps dismiss only their original amount session without takin
   const hook = read('src/shared/ui/use-amount-keypad.ts');
   const keypad = read('src/shared/ui/amount-keypad.tsx');
   const glyph = read('src/shared/ui/material-symbol.tsx');
-  assert.match(screen, /keyboardDockTouches=\{keypad.outsideTouches\} onKeyboardDockDrag=\{keypad.cancelOutsideTap\}/);
+  const accountController = read('src/features/accounts/use-add-account.ts');
+  assert.match(screen, /keyboardDockTouches=\{keyboardDockTouches\} onKeyboardDockDrag=\{onKeyboardDockDrag\}/);
+  assert.match(accountController, /keyboardDockTouches: keypad.outsideTouches,\s*onKeyboardDockDrag: keypad.cancelOutsideTap/);
   assert.match(scaffold, /<View ref=\{keyboard.contentRef\} collapsable=\{false\} \{\.\.\.\(showDock \? keyboardDockTouches : undefined\)\}/);
   assert.match(scaffold, /onScrollBeginDrag=\{\(\) => \{ onKeyboardDockDrag\?\.\(\); keyboard.onScrollBeginDrag\(\); \}\}/);
   assert.match(hook, /createAmountKeypadOutsideTap\(amountKeypadTokens.touchSlop, controller.cancel\)/);
@@ -109,7 +112,7 @@ test('amount keypad feedback reuses the preference-gated provider once after ses
   const preference = read('src/platform/haptic-feedback-controller.ts');
   assert.match(hook, /import \{ useHapticFeedback \} from '\.\.\/\.\.\/platform\/haptic-feedback'/);
   assert.match(hook, /const \{ tap \} = useHapticFeedback\(\)/);
-  assert.match(hook, /createAmountKeypadSession\(setSession, tap\)/);
+  assert.match(hook, /createAmountKeypadSession\(setPublication, tap\)/);
   assert.match(session, /press\(target: AmountKeypadTarget, key: CalculatorKey\) \{\s*const session = current\(target\);\s*if \(!session\) return;[\s\S]*?try \{ onKeyAdmitted\(\); \} catch \{[^}]*\}\s*const step = pressCalculatorKey\(session.draft, key, target.policy\)/);
   assert.equal((session.match(/\bonKeyAdmitted\(\);/g) ?? []).length, 1);
   assert.match(preference, /if \(state.isReady && !state.hasReadError && state.enabled\) playTap\(\)/);
@@ -130,13 +133,36 @@ test('calculator errors appear below the active money row and never alter keyboa
   const name = fields.slice(fields.indexOf('export function AccountNameField'), fields.indexOf('export function AccountMoneyField'));
   assert.match(hook, /const active = context\?\.session\?\.target.id === id \? context.session : null/);
   assert.match(hook, /error: active\?\.draft.error \?\? null/);
-  assert.match(money, /<AccountFieldRow label=\{label\} leading=\{\{ symbol: currencySymbol \}\} error=\{keypad.error\}>/);
+  assert.match(money, /<AccountFieldRow label=\{label\} leading=\{\{ symbol: currencySymbol \}\} error=\{keypad.error\} revealRef=\{keypad.revealRef\}>/);
   assert.match(row, /\{children\}\s*<\/View>\s*\{error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite"/);
   assert.match(row, /styles.fieldError, typographyTokens.caption, fontStyle\('400'\), \{ color: colors.destructive \}\]\}>\{error\}<\/Text>/);
   assert.match(fields, /fieldError: \{ marginStart: accountFormTokens.leading.labelInset, includeFontPadding: false \}/);
   assert.doesNotMatch(name, /error=\{keypad|useAmountField/);
   assert.doesNotMatch(keypad, /\berror\b|accessibilityLiveRegion|accessibilityRole="alert"/);
-  assert.match(screen, /<AmountKeypad\s+onKey=\{/);
+  assert.match(screen, /<AmountKeypad \{\.\.\.amountKeypad\} \/>/);
   assert.doesNotMatch(screen, /<AmountKeypad\s+error=|session.draft.error/);
-  assert.match(screen, /disabled: accountSaveAction.disabled \|\| session !== null/);
+  assert.match(read('src/features/accounts/use-add-account.ts'), /disabled: view.saveAction.disabled \|\| keypadSession !== null/);
+  assert.match(row, /<View ref=\{revealRef\} collapsable=\{revealRef \? false : undefined\} style=\{styles.field\}>/);
+  assert.match(hook, /editor\?\.change\(active.target.input, active.draft.error \? revealRef.current : null\)/);
+});
+
+
+test('only the account controller owns keypad admission, Save and Close while screen forwards the prepared view model', () => {
+  const screen = read('src/features/accounts/add-account-screen.tsx');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  const hook = read('src/shared/ui/use-amount-keypad.ts');
+  const session = read('src/shared/ui/amount-keypad-session.ts');
+  assert.doesNotMatch(screen, /\buseAmountKeypad\b|\.controller\b|blocksSave|keypadEnabled|keypadSession/);
+  assert.match(screen, /<AmountKeypadContext.Provider value=\{amountKeypadContext\}>/);
+  assert.match(screen, /onBack: onClose, backIcon: 'close'/);
+  assert.match(screen, /rightAction: saveAction/);
+  assert.match(controller, /const keypad = useAmountKeypad\(keypadEnabled\)/);
+  assert.match(controller, /amountKeypadContext: \{ controller: keypad.controller, session: keypadSession \}/);
+  assert.match(controller, /onKey: \(key: CalculatorKey\) => keypad.controller.press\(keypadSession.target, key\)/);
+  assert.match(controller, /onDismiss: \(\) => keypad.controller.cancel\(keypadSession.target\)/);
+  assert.match(controller, /onClose: \(\) => \{ keypad.controller.dismiss\(\); view.onClose\(\); \}/);
+  assert.match(hook, /useState<AmountKeypadPublication>\(\{ session: null, revision: 0 \}\)/);
+  assert.match(hook, /controller.rendered\(publication\); \}, \[controller, publication\]/);
+  assert.match(session, /onChange\(\{ session: next, revision: \+\+revision \}\)/);
+  assert.match(session, /publication.revision === revision && publication.session === null && active === null/);
 });
