@@ -1,0 +1,80 @@
+import { useEffect, useState } from 'react';
+import { Button, Platform, ScrollView, Text } from 'react-native';
+import { registerRootComponent, requireNativeModule } from 'expo';
+import * as Application from 'expo-application';
+import { openDatabaseAsync } from 'expo-sqlite';
+import { SOURCE_SHA, DIAGNOSTIC_ID, PATCH_DIGEST } from './build-source';
+import { createNativeResponseLossSession } from './tests/native/account-native-response-loss-fixture';
+
+type NativeBridge = {
+  nrlStatusSync(): string;
+  nrlReserveAsync(): Promise<string>;
+  nrlArmAsync(): Promise<void>;
+  nrlConfirmObservedAsync(): Promise<void>;
+  nrlInvalidateAsync(): Promise<void>;
+  nrlLocateAsync(): Promise<string>;
+};
+const allowed = __DEV__ && Platform.OS === 'android' && Application.applicationId === DIAGNOSTIC_ID;
+const bridge = () => requireNativeModule<NativeBridge>('ExpoSQLite');
+const session = createNativeResponseLossSession({
+  provenance: { source: SOURCE_SHA, appId: DIAGNOSTIC_ID, patch: PATCH_DIGEST },
+  nativeStatus: () => bridge().nrlStatusSync(),
+  reserveFresh: () => bridge().nrlReserveAsync(),
+  armNative: () => bridge().nrlArmAsync(),
+  confirmObserved: () => bridge().nrlConfirmObservedAsync(),
+  invalidateObservation: () => bridge().nrlInvalidateAsync(),
+  locateExisting: () => bridge().nrlLocateAsync(),
+  open: (name, options, directory) => openDatabaseAsync(name, options, directory),
+  wait: () => new Promise(resolve => setTimeout(resolve, 50)),
+});
+type Result = Awaited<ReturnType<typeof session.arm>>;
+let used = false;
+let last: Result | null = null;
+function App() {
+  const [busy, setBusy] = useState(used);
+  const [result, setResult] = useState(last);
+  const [nativeReady, setNativeReady] = useState(() => {
+    try { return allowed && JSON.parse(bridge().nrlStatusSync()).phase === 'idle'; }
+    catch { return false; }
+  });
+  useEffect(() => {
+    if (result?.status !== 'ready') return;
+    const timer = setInterval(() => {
+      if (!session.stillReady()) {
+        last = { status: 'blocked', stage: 'response' };
+        setResult(last);
+        setNativeReady(false);
+      }
+    }, 100);
+    return () => clearInterval(timer);
+  }, [result]);
+  async function run(kind: 'arm' | 'inspect') {
+    if (!allowed || used || !nativeReady) return;
+    used = true; setBusy(true);
+    try { last = await session[kind](); }
+    catch { last = { status: 'blocked', stage: 'process' }; }
+    setResult(last);
+  }
+  const disabled = !allowed || !nativeReady || busy || used;
+  return <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 16 }}>
+    <Text style={{ fontSize: 22, fontWeight: '600' }}>TK Native Response Loss Diagnostic</Text>
+    <Text>Source: {SOURCE_SHA}</Text><Text>Application: {DIAGNOSTIC_ID}</Text><Text>Patch: {PATCH_DIGEST}</Text>
+    <Text>{allowed && nativeReady ? 'Dedicated instrumented Android debug app. Synthetic data only.' : 'Blocked: incompatible or already consumed native session.'}</Text>
+    <Button title="Arm actual native response loss (fresh scratch only)" disabled={disabled} onPress={() => { void run('arm'); }} />
+    <Button title="Inspect response loss after external process termination" disabled={disabled} onPress={() => { void run('inspect'); }} />
+    {result?.status === 'ready' && <>
+      <Text>Native response loss arm: ready / native-reply-withheld</Text>
+      <Text>commit=SQLITE_OK(0); autocommit=1; native executions=1; original JS Promise=pending; native witness=published; observation=confirmed</Text>
+      <Text>Native PID: {result.witness.identity.pid} / nonce: {result.witness.identity.nonce}</Text>
+      <Text>Capture the result, then externally Force Stop this diagnostic app only. Relaunch and inspect only. Do not retry, close, reset or clear data.</Text>
+    </>}
+    {result?.status === 'pass' && <>
+      <Text>Native response loss recovery: pass</Text><Text>{result.assertions}</Text>
+      <Text>Previous PID: {result.previous.pid} / nonce: {result.previous.nonce}</Text>
+      <Text>Current PID: {result.current.pid} / nonce: {result.current.nonce}</Text>
+      <Text>Recovery assertions only. External termination and exact artifact evidence must be recorded separately.</Text>
+    </>}
+    {result?.status === 'blocked' && <Text>Blocked / {result.stage}. Preserve evidence; no retry or reset.</Text>}
+  </ScrollView>;
+}
+registerRootComponent(App);

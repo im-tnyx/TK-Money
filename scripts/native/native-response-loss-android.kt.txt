@@ -1,0 +1,288 @@
+// Diagnostic-only source template; never copied into the stock or product app.
+package expo.modules.sqlite
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.os.Process
+import android.system.Os
+import android.system.OsConstants
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.util.UUID
+import org.json.JSONObject
+
+internal object NrlDiagnostic {
+  private const val SOURCE = "__NRL_SOURCE__"
+  private const val APP_ID = "__NRL_APP_ID__"
+  private const val PATCH = "__NRL_PATCH__"
+  private const val MODE = "android-native-response-loss-v1"
+  private const val DIRECTORY = "tk-money-account-native-response-loss-v1"
+  private const val DATABASE = "native-response-loss.db"
+  private const val WITNESS = "native-response-loss-witness-v1"
+  private const val OBSERVED = "native-response-loss-observed-v1"
+  private const val INVALID = "native-response-loss-invalid-v1"
+  private val pid = Process.myPid()
+  private val nonce = UUID.randomUUID().toString()
+  private var phase = "idle"
+  private var folder: File? = null
+  private var target: DatabaseConnection? = null
+  private var marker: String? = null
+  private var recovery = false
+  private var confirming = false
+  private var invalidated = false
+
+  private fun requireApp(context: Context) {
+    check(context.packageName == APP_ID &&
+      (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) { "NRL app admission blocked" }
+  }
+
+  private fun processIdentity(processId: Int = pid, processNonce: String = nonce): JSONObject =
+    JSONObject().put("mode", MODE).put("source", SOURCE).put("appId", APP_ID)
+      .put("patch", PATCH).put("pid", processId).put("nonce", processNonce)
+
+  private fun witnessText(processId: Int = pid, processNonce: String = nonce): String =
+    JSONObject().put("identity", processIdentity(processId, processNonce))
+      .put("phase", "native-committed-reply-withheld").put("operation", "synthetic-op-v1")
+      .put("rc", 0).put("autocommit", 1).put("executions", 1).toString()
+
+  @Synchronized
+  fun status(context: Context): String {
+    requireApp(context)
+    return JSONObject().put("identity", processIdentity()).put("phase", phase)
+      .put("witness", marker?.let { JSONObject(it) } ?: JSONObject.NULL).toString()
+  }
+
+  private fun fixedFolder(context: Context): File {
+    requireApp(context)
+    val root = context.filesDir.canonicalFile
+    check(root.isDirectory)
+    val dir = File(root, DIRECTORY)
+    check(dir.canonicalPath == dir.absolutePath)
+    return dir
+  }
+
+  private fun requireDirectory(dir: File) {
+    check(dir.canonicalPath == dir.absolutePath && OsConstants.S_ISDIR(Os.lstat(dir.path).st_mode))
+  }
+
+  private fun requireRegular(file: File) {
+    val stat = Os.lstat(file.path)
+    check(file.canonicalPath == file.absolutePath && OsConstants.S_ISREG(stat.st_mode) && stat.st_nlink == 1L)
+  }
+
+  private fun syncDirectory(dir: File) {
+    val fd = Os.open(dir.path, OsConstants.O_RDONLY or OsConstants.O_DIRECTORY or OsConstants.O_NOFOLLOW, 0)
+    try { Os.fsync(fd) } finally { Os.close(fd) }
+  }
+
+  /** Native exclusive publication: no replacement, no JS-written witness.
+   * Any partial temp file or extra entry blocks recovery; do not remove ambiguity. */
+  private fun publish(dir: File, name: String, text: String) {
+    requireDirectory(dir)
+    val data = text.toByteArray(Charsets.UTF_8)
+    check(data.isNotEmpty() && data.size <= 4096)
+    val temp = File(dir, name + ".tmp")
+    val dst = File(dir, name)
+    val fd = Os.open(temp.path, OsConstants.O_WRONLY or OsConstants.O_CREAT or OsConstants.O_EXCL or OsConstants.O_NOFOLLOW, 384)
+    FileOutputStream(fd).use { output ->
+      output.write(data)
+      output.flush()
+      output.fd.sync()
+    }
+    Os.link(temp.path, dst.path) // atomic no-replace publication on the same filesystem
+    Os.unlink(temp.path)
+    syncDirectory(dir)
+  }
+
+  private fun readExact(file: File): String {
+    requireRegular(file)
+    val fd = Os.open(file.path, OsConstants.O_RDONLY or OsConstants.O_NOFOLLOW, 0)
+    return FileInputStream(fd).use { input ->
+      val stat = Os.fstat(input.fd)
+      check(OsConstants.S_ISREG(stat.st_mode) && stat.st_nlink == 1L && stat.st_size in 1L..4096L)
+      val bytes = ByteArray(stat.st_size.toInt())
+      var offset = 0
+      while (offset < bytes.size) {
+        val count = input.read(bytes, offset, bytes.size - offset)
+        check(count > 0)
+        offset += count
+      }
+      check(input.read() == -1)
+      String(bytes, Charsets.UTF_8)
+    }
+  }
+
+  /** Terminal for this process. The durable invalidation is best-effort on an
+   * I/O failure: any observed cancellation/failure must remain BLOCKED. */
+  fun invalidate() {
+    val dir = synchronized(this) {
+      if (phase == "idle" || phase == "closed" || invalidated) return
+      invalidated = true
+      phase = "blocked"
+      folder
+    } ?: return
+    try {
+      publish(dir, INVALID, "blocked")
+    } catch (_: Throwable) {
+      // Never turn an uncertain invalidation into a pass. Try to remove ONLY
+      // the readiness marker, leaving the original native witness and DB intact.
+      try { Os.unlink(File(dir, OBSERVED).path); syncDirectory(dir) } catch (_: Throwable) {}
+    }
+  }
+
+  fun reserve(context: Context): String {
+    requireApp(context)
+    synchronized(this) { check(phase == "idle"); phase = "opening" }
+    try {
+      val dir = fixedFolder(context)
+      Os.mkdir(dir.path, 448) // exclusive directory, owner only
+      requireDirectory(dir)
+      check(dir.list()?.isEmpty() == true)
+      syncDirectory(checkNotNull(dir.parentFile))
+      synchronized(this) { check(phase == "opening"); folder = dir; phase = "reserved" }
+      return dir.path
+    } catch (error: Throwable) { invalidate(); throw error }
+  }
+
+  fun locate(context: Context): String {
+    requireApp(context)
+    synchronized(this) { check(phase == "idle"); phase = "opening" }
+    try {
+      val dir = fixedFolder(context)
+      requireDirectory(dir)
+      check(dir.list()?.toSet() == setOf(DATABASE, WITNESS, OBSERVED))
+      requireRegular(File(dir, DATABASE))
+      val original = readExact(File(dir, WITNESS))
+      check(readExact(File(dir, OBSERVED)) == original)
+      val old = JSONObject(original).getJSONObject("identity")
+      val oldPid = old.getInt("pid")
+      val oldNonce = old.getString("nonce")
+      check(oldPid > 0 && oldPid != pid && oldNonce != nonce &&
+        Regex("[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}").matches(oldNonce))
+      check(original == witnessText(oldPid, oldNonce))
+      synchronized(this) {
+        check(phase == "opening")
+        folder = dir; marker = original; recovery = true; phase = "located"
+      }
+      return JSONObject().put("directory", dir.path).put("witness", JSONObject(original)).toString()
+    } catch (error: Throwable) { invalidate(); throw error }
+  }
+
+  /** This instrumented APK has only the NRL fixture, not the stock test menu.
+   * All native database opens are limited to the single fixed target. */
+  @Synchronized
+  fun ensurePath(context: Context, path: String) {
+    requireApp(context)
+    val dir = checkNotNull(folder)
+    check(dir == fixedFolder(context))
+    requireDirectory(dir)
+    val file = File(dir, DATABASE)
+    check(path == file.path && file.canonicalPath == file.absolutePath &&
+      (phase == "reserved" || phase == "located" || phase == "opening"))
+  }
+
+  @Synchronized
+  fun beforeOpen(context: Context, path: String, options: OpenDatabaseOptions, serialized: ByteArray?) {
+    ensurePath(context, path)
+    check(target == null && (phase == "reserved" || phase == "located"))
+    check(serialized == null && options.useNewConnection && !options.enableChangeListener && options.finalizeUnusedStatementsBeforeClosing)
+    val dir = checkNotNull(folder)
+    if (recovery) {
+      check(dir.list()?.toSet() == setOf(DATABASE, WITNESS, OBSERVED))
+      requireRegular(File(dir, DATABASE))
+    } else check(dir.list()?.isEmpty() == true)
+    phase = "opening"
+  }
+
+  @Synchronized
+  fun afterOpen(connection: DatabaseConnection) {
+    check(phase == "opening" && target == null)
+    target = connection // retain even if path validation fails
+    try {
+      requireTarget(connection)
+      requireRegular(File(checkNotNull(folder), DATABASE))
+      if (recovery) check(connection.ref.sqlite3_exec("PRAGMA query_only=ON;") == NativeDatabaseBinding.SQLITE_OK)
+      phase = if (recovery) "inspecting" else "writer"
+    } catch (error: Throwable) { phase = "blocked"; throw error }
+  }
+
+  private fun requireTarget(connection: DatabaseConnection) {
+    val path = File(checkNotNull(folder), DATABASE).path
+    check(target === connection && !connection.isClosed && connection.databasePath == path &&
+      connection.ref.sqlite3_db_filename("main") == path)
+  }
+
+  @Synchronized
+  fun normalOperation(connection: DatabaseConnection) {
+    check(target === connection && (phase == "writer" || phase == "inspecting"))
+  }
+
+  @Synchronized
+  fun arm(context: Context) {
+    requireApp(context)
+    check(phase == "writer" && !recovery)
+    val connection = checkNotNull(target)
+    requireTarget(connection)
+    check(connection.ref.sqlite3_get_autocommit() == 0)
+    synchronized(connection.statementLifecycleLock) { check(connection.statements.isEmpty()) }
+    // An exact standalone final COMMIT, never a substring or a row-change hook.
+    check(checkNotNull(folder).list()?.toSet() == setOf(DATABASE, DATABASE + "-journal"))
+    phase = "armed"
+  }
+
+  @Synchronized
+  fun claimCommit(connection: DatabaseConnection, source: String): Boolean {
+    check(target === connection)
+    if (phase != "armed") { normalOperation(connection); return false }
+    check(source == "COMMIT;")
+    phase = "committing"
+    return true
+  }
+
+  /** Only invoked by the original suspend execAsync. No JS response is sent
+   * by this helper, and the outer async method must never return after it. */
+  fun commitAndWitness(connection: DatabaseConnection) {
+    val dir = synchronized(this) { check(phase == "committing"); requireTarget(connection); checkNotNull(folder) }
+    check(connection.ref.sqlite3_get_autocommit() == 0)
+    val rc = connection.ref.sqlite3_exec("COMMIT;")
+    check(rc == NativeDatabaseBinding.SQLITE_OK && connection.ref.sqlite3_get_autocommit() == 1)
+    check(dir.list()?.toSet() == setOf(DATABASE))
+    val text = witnessText()
+    publish(dir, WITNESS, text)
+    synchronized(this) { check(phase == "committing"); marker = text; phase = "held" }
+  }
+
+  /** This second native file records that JS requested confirmation while the
+   * original async member is held; it is not independent proof of JS settlement. */
+  fun confirmObserved(context: Context) {
+    requireApp(context)
+    val (dir, text) = synchronized(this) {
+      check(phase == "held" && !confirming)
+      confirming = true
+      Pair(checkNotNull(folder), checkNotNull(marker))
+    }
+    try {
+      check(readExact(File(dir, WITNESS)) == text)
+      publish(dir, OBSERVED, text)
+      synchronized(this) { check(phase == "held"); phase = "observed" }
+    } catch (error: Throwable) { invalidate(); throw error }
+  }
+
+  @Synchronized
+  fun beginClose(connection: DatabaseConnection) {
+    check(target === connection && phase == "inspecting" && recovery)
+    phase = "closing"
+  }
+
+  @Synchronized
+  fun endClose(connection: DatabaseConnection) {
+    check(target === connection && phase == "closing" && connection.isClosed)
+    phase = "closed"
+  }
+
+  @Synchronized
+  fun holdOnDestroy(connection: DatabaseConnection): Boolean = target === connection && !connection.isClosed
+
+  fun forbidDestructiveOperation() { error("NRL destructive operation blocked") }
+}
