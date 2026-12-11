@@ -1,5 +1,39 @@
 # Codespaces SSH login context recovery
 
+## MANDATORY OWNER SCOPE LOCK — ACTIVE (2026-12-11)
+
+**STOP SCOPE EXPANSION.** The repository owner has explicitly narrowed PR #26 to fixing the existing Codespaces Live Preview behavior. This section is the controlling task-specific instruction for all agents resuming PR #26. It supersedes earlier implementation roadmaps, phase labels, next-action instructions, proposed architecture and permissions in this brief, the relay README, PR/Issue handoffs and historical review comments wherever they conflict. Historical material is retained as evidence, not as authority to continue. Follow the applicable AGENTS.md instructions; do not treat prior implementation, a passing test, a tracker status or an agent recommendation as new owner authorization.
+
+### Owner's required outcome (only)
+
+1. Fix the actual existing SSH login-context error in the manually initiated Live Preview, without fabricating provider identity or weakening authentication and source admission.
+2. Start Live only through the existing manual GitHub Actions operation; use the existing dedicated preview Codespace and selected eligible PR.
+3. Refresh the running, active selected PR upon a new eligible commit push so the phone receives the updated application in Expo Go. Reuse the existing compatible tunnel and Metro behavior. Ignore unchanged, duplicate, stale, unrelated or inactive events; coalesce superseded commits safely.
+4. Remove the 90-second periodic GitHub metadata polling/automatic refresh timer from the delivered solution. With no new commit, perform no unnecessary refresh, build, periodic metadata check or lifecycle operation. Do not replace it with another polling interval, scheduled workflow or hidden refresh loop.
+5. If the Codespace is stopped or the Live session is inactive, ignore the event without starting, waking, reconnecting to or re-arming it. Preserve manual Stop, selected-PR close/merge terminal behavior and the existing exact-source and generation checks. No automatic activation or lifecycle changes on push.
+6. Preserve existing Expo account/login, Expo Go on Android/iOS, existing tunnel and development setup, Merge, Draft Preview, EAS OTA, native APK/AAB/IPA build setup, and unrelated application/finance work. Preserve all existing security protections.
+
+### Mandatory execution rules — no autonomous expansion
+
+- **Current authorized action is this documentation-only scope lock. After this commit, STOP.** The next possible step is a separately requested, read-only simplification audit comparing the original SSH correction (4745508, e957c40) and current candidate against main. No implementation, new prototype, runtime experiment, terminal instruction, additional diagnostic, or source mutation is authorized by this section.
+- Before any implementation slice, present the precise problem, smallest supported solution, alternatives (including doing nothing), exact proposed files, security implications, focused acceptance checks and stop condition. Obtain explicit owner authorization for that bounded slice before writing. Make only the approved changes. At its end, report exact changed paths, commit/check evidence, blockers and the next proposed action, then stop.
+- A generic "go", "next", "continue", a review result or an old handoff must not be used to authorize a different or expanded scope. A continuation may only refer to the single clearly identified, bounded action the owner just approved. When unclear, ask for a specific decision rather than inventing work.
+- Reuse the existing implementation first. Do not independently add abstractions, refactors, optimizations, generalized reliability systems, additional phases, repeated research/test iterations, unrelated fixes, or extra commits. Tests must directly verify an approved change or an explicitly approved safety prerequisite. Do not continue just because more work is technically possible.
+- No new Cloudflare Worker/Durable Object/relay service, Ed25519 ticket or custom signing architecture, privileged helper, separate identity/runtime infrastructure, Metro supervisor redesign, new workflow/service/runner/dependency, token/credential/permission, listener, provider configuration change, or paid infrastructure may be implemented, expanded, enabled or deployed without a separate explicit owner decision. The existing candidate code is historical work to evaluate, not permission to advance it. Do not delete, revert, force-push, split, merge or rewrite existing commits without separate authorization.
+- If a minimal supported event transport cannot guarantee No Wake or required security, report the exact technical blocker and bounded options. STOP rather than silently relax a requirement, invent another infrastructure solution or initiate a new phase. An architectural impossibility or unresolved prerequisite is a valid blocked outcome, not a reason for autonomous implementation.
+- Keep existing security blockers visible: P1-01 startup/provider provenance, P1-03 credential isolation and P1-02 protected workflow integrity. Owner-reported Steps 13–17 identified a writable provider startup input and writable ancestry (shared directory 0777, restore file 0646) and coupled Expo authentication/signing/Metro code paths. Archive payload match (1322/1322) is not runtime isolation proof. No credential disclosure, provider-file edits, security bypass, real opener activation, production dispatch or risk acceptance is authorized. Do not treat simplification as permission to ignore a blocker.
+- No changes to main, PR #31, other PRs, shared task pointer, project board, Issue closure, or GitHub rulesets. Separate action-specific owner approval is mandatory for implementation beyond this document, protected delivery, merge and production/device validation.
+
+### Completion and handoff
+
+The goal is to repair the existing Live Preview, not build a new platform. A successful candidate must satisfy the owner outcome above with the smallest necessary reviewable diff, focused tests, verified exact-head checks, independent review and the applicable actual runtime/device evidence before separately authorized delivery. Do not claim production readiness from synthetic tests. Keep Issue #7 open/Blocked and Project #3 PENDING_SYNC until its status can be verified; no board write. Preserve published history and current fail-closed behavior. Existing 43 commits at 1308b809082267d568dfcc40177245879e55705e (base 6c855788e280bc59ebf131509cd1788fc3393d8c) remain intact; no functional change in this scope-lock commit. Local worktree and git diff --check unavailable in connector-only session; perform remote path/readback checks and record fresh CI separately.
+
+**Next decision belongs to the repository owner. Do not automatically advance E4A, E4B or any previous roadmap.**
+
+---
+
+## Historical task brief and implementation evidence (not active scope authorization)
+
 | Field | Value |
 | --- | --- |
 | Status | BLOCKED for production Live; latest main reconciliation only; runtime/security and protected-delivery gates remain open |
