@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DisclosureIndicator } from './disclosure-indicator';
 import { useAppTheme } from '../theme/theme-provider';
-import { layout, selectionRowTokens, settingsRow, typographyTokens } from '../theme/tokens';
+import { accountListTokens, layout, selectionRowTokens, settingsRow, transactionHistoryTokens, typographyTokens } from '../theme/tokens';
 
 export type SelectionRowProps = {
   label: string;
@@ -21,6 +21,7 @@ export type SelectionRowProps = {
   separator?: boolean;
   financialLabel?: boolean;
   compact?: boolean;
+  density?: 'default' | 'history' | 'account-list';
   feedback?: 'dimmed' | 'subtle';
   accessibilityLabel?: string;
   accessibilityHint?: string;
@@ -36,15 +37,17 @@ export type SelectionRowProps = {
 export function SelectionRow({
   label, subtitle, value, leading, symbol, valueLeading, trailing, onPress,
   disabled = false, expanded, dropdown = false, showChevron = true, separator = false,
-  financialLabel = false, compact = false, feedback = 'dimmed', accessibilityLabel,
+  financialLabel = false, compact = false, density = 'default', feedback = 'dimmed', accessibilityLabel,
   accessibilityHint, accessibilityRole = 'button', checked, onDelete, deleteLabel,
 }: SelectionRowProps) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
+  const history = density === 'history';
+  const accountList = density === 'account-list';
   const content = <>
     {leading}
     {symbol !== undefined && <Text style={[styles.symbol, fontStyle('600'), { color: colors.textPrimary }]}>{symbol}</Text>}
-    <View style={[styles.labelGroup, compact && styles.compactLabelGroup]}>
-      <Text style={[styles.label, financialLabel ? typographyTokens.body : undefined, financialLabel ? financialFontStyle('400') : fontStyle('600'), { color: colors.textPrimary }]}>{label}</Text>
+    <View style={[styles.labelGroup, (compact || history) && styles.compactLabelGroup]}>
+      <Text numberOfLines={accountList ? 1 : undefined} ellipsizeMode={accountList ? 'tail' : undefined} style={[styles.label, financialLabel ? typographyTokens.body : undefined, financialLabel ? financialFontStyle('400') : fontStyle('600'), { color: colors.textPrimary }]}>{label}</Text>
       {subtitle && <Text style={[styles.value, fontStyle('400'), { color: colors.textSecondary }]}>{subtitle}</Text>}
     </View>
     {valueLeading}
@@ -62,16 +65,18 @@ export function SelectionRow({
       accessibilityActions={onDelete && !disabled ? [{ name: 'delete', label: deleteLabel }] : undefined}
       onAccessibilityAction={onDelete && !disabled ? (event) => { if (event.nativeEvent.actionName === 'delete') onDelete(); } : undefined}
       accessibilityState={{ disabled, expanded, checked }} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [styles.row, compact && styles.compactRow,
+      style={({ pressed }) => [styles.row, compact && styles.compactRow, history && styles.historyRow, accountList && styles.accountListRow,
         feedback === 'subtle' ? pressed && styles.pressed : (pressed || disabled) && styles.dim]}>{content}</Pressable>
-      : <View style={[styles.row, compact && styles.compactRow]}>{content}</View>}
+      : <View style={[styles.row, compact && styles.compactRow, history && styles.historyRow, accountList && styles.accountListRow]}>{content}</View>}
   </>;
 }
 
 const styles = StyleSheet.create({
   row: { minHeight: settingsRow.minHeight, paddingVertical: settingsRow.paddingVertical, paddingHorizontal: layout.cardHorizontalPadding, flexDirection: 'row', alignItems: 'center', columnGap: settingsRow.columnGap },
   compactRow: { paddingVertical: settingsRow.compactPaddingVertical },
-  labelGroup: { flex: 1, gap: settingsRow.labelGap },
+  historyRow: { ...transactionHistoryTokens.row },
+  accountListRow: { ...accountListTokens.row },
+  labelGroup: { flex: 1, minWidth: 0, gap: settingsRow.labelGap },
   compactLabelGroup: { gap: settingsRow.compactLabelGap },
   label: { ...typographyTokens.bodyEmphasis },
   value: { flexShrink: 1, ...typographyTokens.secondary },

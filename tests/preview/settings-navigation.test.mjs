@@ -82,17 +82,20 @@ test('Only Sub Currency list cards use compact rows without reducing the shared 
   assert.match(ui, /compact = false/);
   assert.match(ui, /row: \{ minHeight: settingsRow\.minHeight, paddingVertical: settingsRow\.paddingVertical, paddingHorizontal: layout\.cardHorizontalPadding/);
   assert.match(ui, /compactRow: \{ paddingVertical: settingsRow\.compactPaddingVertical \}/);
-  assert.match(ui, /labelGroup: \{ flex: 1, gap: settingsRow\.labelGap \}/);
+  assert.match(ui, /labelGroup: \{ flex: 1, minWidth: 0, gap: settingsRow\.labelGap \}/);
   assert.match(ui, /compactLabelGroup: \{ gap: settingsRow\.compactLabelGap \}/);
   const sharedCard = readFileSync(path.join(process.cwd(), 'src/shared/ui/card.tsx'), 'utf8');
   assert.match(sharedCard, /card: \{ borderRadius: cardTokens\.radius, overflow: 'hidden' \}/);
   assert.match(currencyUi, /export \{ Card as CurrencyCard \} from '\.\.\/\.\.\/shared\/ui\/card'/);
-  assert.match(ui, /<View style=\{\[styles\.labelGroup, compact && styles\.compactLabelGroup\]\}>/);
+  assert.match(ui, /density = 'default'/);
+  assert.match(ui, /const history = density === 'history'/);
+  assert.match(ui, /<View style=\{\[styles\.labelGroup, \(compact \|\| history\) && styles\.compactLabelGroup\]\}>/);
   assert.equal((ui.match(/styles\.row, compact && styles\.compactRow/g) ?? []).length, 2);
   assert.match(sub, /<SelectionRow compact symbol=\{currentMain\.symbol\}/);
   assert.match(sub, /financialLabel compact onPress=\{onPress\}/);
   assert.doesNotMatch(more, /<SelectionRow[^>]*\bcompact\b/);
   assert.doesNotMatch(display, /<SelectionRow[^>]*\bcompact\b/);
+  assert.doesNotMatch(more + display, /<SelectionRow[^>]*\bdensity=/);
 });
 
 test('More and Currency rows consume named settings layout tokens; TopBar consumes the action-width token', () => {
@@ -126,7 +129,7 @@ test('Manage Accounts shares the Add Account route and remains a non-persistent 
   const editor = read('src/features/accounts/use-add-account.ts');
 
   assert.match(more, /accessibilityLabel="Manage Accounts"[\s\S]*?onPress=\{onOpenManageAccounts\}/);
-  assert.match(more, /<MaterialTabIcon name="account_balance_wallet"/);
+  assert.match(more, /<MaterialTabIcon name="database" weight=\{200\} size=\{iconTokens\.settingsRow\} color=\{colors\.textPrimary\}/);
   assert.match(controller, /onOpenManageAccounts: \(\) => \{ navigationGate\.current\.open\(\(\) => router\.push\('\/\(tabs\)\/more\/manage-accounts'\), tap\)/);
   assert.match(layout, /<Stack.Screen name="manage-accounts" options=\{\{ title: 'Manage Accounts', gestureEnabled: true, animation: settingsStackAnimation\(reduceMotion\) \}\}/);
   assert.match(route, /<ManageAccountsScreen \{\.\.\.useManageAccounts\(\)\} \/>/);

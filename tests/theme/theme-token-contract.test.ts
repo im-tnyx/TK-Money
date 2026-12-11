@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { size, opacity } from '../../src/shared/theme/primitives';
 import { palette, accentPalette } from '../../src/shared/theme/palette';
-import { themeColors, resolveThemeColors, spacing, radius, layout, selectionBorder, iconTokens, resolveSheetHorizontalPadding, buttonTokens, inputTokens, toggleTokens, sheetTokens, accountFormTokens, currencySelectorTokens, surfaceShape, cardTokens, popupTokens, surfaceMaterialTokens, topBar, bottomNavigation, settingsRow, selectionRowTokens, swipeAction, typographyTokens } from '../../src/shared/theme/tokens';
+import { themeColors, resolveThemeColors, spacing, radius, layout, selectionBorder, iconTokens, resolveSheetHorizontalPadding, buttonTokens, inputTokens, toggleTokens, sheetTokens, accountFormTokens, currencySelectorTokens, surfaceShape, cardTokens, popupTokens, surfaceMaterialTokens, topBar, bottomNavigation, settingsRow, selectionRowTokens, swipeAction, typographyTokens, transactionHistoryTokens, accountListTokens } from '../../src/shared/theme/tokens';
 import * as physical from '../../src/shared/theme/tokens/primitive/values';
 import * as foundationPalette from '../../src/shared/theme/tokens/foundation/palette';
 import * as geometry from '../../src/shared/theme/tokens/foundation/geometry';
@@ -16,6 +16,8 @@ import * as accountForm from '../../src/shared/theme/tokens/components/account-f
 import * as surface from '../../src/shared/theme/tokens/components/surface';
 import * as navigation from '../../src/shared/theme/tokens/components/navigation';
 import * as settings from '../../src/shared/theme/tokens/components/settings';
+import { accountListTokens as accountListGeometry } from '../../src/shared/theme/tokens/components/account-list';
+import { transactionHistoryTokens as historyTokens } from '../../src/shared/theme/tokens/components/transaction-history';
 import * as typography from '../../src/shared/theme/tokens/typography/roles';
 
 test('public theme entry points expose the same canonical declarations', () => {
@@ -51,7 +53,7 @@ test('public theme entry points expose the same canonical declarations', () => {
   assert.equal(typographyTokens, typography.typographyTokens);
 });
 
-test('light and dark semantic color values are unchanged by token extraction', () => {
+test('light and dark semantic color contract preserves existing values, deposit and utilisation roles', () => {
   assert.deepEqual(themeColors.light, {
     canvas: '#F5FAF7', surface: '#E7F0EA', surfaceGlass: 'rgba(224, 241, 250, 0.06)',
     surfaceGlassFallback: 'rgba(240, 247, 250, 0.54)', surfaceLiquidSheet: 'rgba(240, 247, 250, 0.88)',
@@ -59,6 +61,7 @@ test('light and dark semantic color values are unchanged by token extraction', (
     sheetBackdropSolid: 'rgba(0, 0, 0, 0.4)', sheetBackdropLiquid: 'rgba(0, 0, 0, 0.22)',
     toggleThumbOn: '#FFFFFF', toggleThumbOff: '#14362A', surfaceBorder: '#96AC9F',
     backButtonBorder: 'rgba(20, 54, 42, 0.12)', textPrimary: '#14362A', textSecondary: '#456155',
+    transactionDeposit: '#174F89', loanPrincipalProgress: '#1B553C', creditUtilisationOnTrack: '#1B553C', creditUtilisationUtilised: '#8A5300',
     destructive: '#C62828', onDestructive: '#FFFFFF',
   });
   assert.deepEqual(themeColors.dark, {
@@ -68,6 +71,7 @@ test('light and dark semantic color values are unchanged by token extraction', (
     sheetBackdropSolid: 'rgba(0, 0, 0, 0.4)', sheetBackdropLiquid: 'rgba(0, 0, 0, 0.22)',
     toggleThumbOn: '#0D1117', toggleThumbOff: '#FFFFFF', surfaceBorder: '#53687A',
     backButtonBorder: 'rgba(240, 246, 252, 0.14)', textPrimary: '#F0F6FC', textSecondary: '#ABB9C8',
+    transactionDeposit: '#AACFFF', loanPrincipalProgress: '#9CDBBC', creditUtilisationOnTrack: '#9CDBBC', creditUtilisationUtilised: '#FFCA72',
     destructive: '#FF5C5C', onDestructive: '#FFFFFF',
   });
   const accents = {
@@ -87,10 +91,11 @@ test('existing component and typography metrics retain their exact values', () =
   assert.deepEqual(layout, { screenHorizontalPadding: 16, sheetHorizontalPadding: 16, cardHorizontalPadding: 16 });
   assert.deepEqual(surfaceShape, { cornerRadius: 24 });
   assert.deepEqual(bottomNavigation, { height: 50, iconSize: 24, labelMinimumFontScale: 0.75 });
-  assert.deepEqual(topBar, { height: 50, backButtonSize: 36, backIconSize: 28, textActionSideWidth: 88, sidePadding: 16 });
+  assert.deepEqual(topBar, { height: 50, backButtonSize: 36, backIconSize: 28, textActionSideWidth: 88, trailingIconActionSideWidth: 104, sidePadding: 16 });
   assert.deepEqual(swipeAction, { circleSize: 36, iconSize: 20, labelGap: 2, labelLineHeight: 14, cardGap: 8 });
   assert.deepEqual(typographyTokens.brandTitle, { fontSize: 32, fontWeight: '700', textAlign: 'center' });
   assert.deepEqual(typographyTokens.displayBalance, { fontSize: 32, fontWeight: '700', fontVariant: ['tabular-nums'] });
+  assert.deepEqual(typographyTokens.compactBalance, { fontSize: 24, fontWeight: '700', fontVariant: ['tabular-nums'] });
   assert.deepEqual(typographyTokens.financialAmount, { fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] });
   assert.deepEqual(typographyTokens.sheetTitle, { fontSize: 18, fontWeight: '600' });
   assert.deepEqual(typographyTokens.sectionHeading, { fontSize: 14, fontWeight: '700' });
@@ -114,6 +119,8 @@ test('inline account currency choices preserve the amount editing width and circ
   assert.equal(currencySelectorTokens.touchSize - currencySelectorTokens.iconSize + currencySelectorTokens.gap, 12);
   assert.equal(3 * currencySelectorTokens.touchSize + 2 * currencySelectorTokens.gap, 132);
   assert.equal(accountFormTokens.paymentMode.listGap, 4);
+  assert.equal(accountFormTokens.paymentMode.disclosureIconSize, size.dp32);
+  assert.equal(accountFormTokens.paymentMode.disclosureGap, size.dp6);
 });
 
 test('account field icon, inset, height and display roles use the canonical scale', () => {
@@ -155,6 +162,7 @@ test('account field icon, inset, height and display roles use the canonical scal
   assert.equal(accountFormTokens.topPadding, 8);
   assert.equal(accountFormTokens.verticalPadding, 16);
   assert.equal(accountFormTokens.sectionGap, 8);
+  assert.deepEqual(accountFormTokens.calculatedValues, { rowGap: spacing.lg, trackHeight: size.dp3, trackRadius: radius.full });
   assert.ok(accountFormTokens.fieldValueMinHeight >= currencySelectorTokens.iconSize + currencySelectorTokens.labelGap + accountFormTokens.captionMinHeight);
   assert.equal(accountFormTokens.paymentMode.addButtonWidth, 68);
   assert.equal(accountFormTokens.paymentMode.menuVisualSize, 28);
@@ -170,4 +178,38 @@ test('account field icon, inset, height and display roles use the canonical scal
   assert.equal(accountFormTokens.touchSize, 44);
   assert.equal(inputTokens.displayName.fontSize, 24);
   assert.equal(inputTokens.displayAmount.fontSize, inputTokens.displayName.fontSize);
+});
+
+test('history density is token-owned and keeps settings geometry unchanged', () => {
+  assert.equal(transactionHistoryTokens, historyTokens);
+  assert.deepEqual(transactionHistoryTokens, {
+    summary: { minHeight: 48, paddingVertical: 6, labelGap: 2 },
+    accountCard: { columnGap: 4, trackHeight: 6, reminderMinHeight: 46 },
+    header: { minHeight: 40, paddingVertical: 6, paddingHorizontal: 16, gap: 4 },
+    cardBottomPadding: 4,
+    leading: { size: 36, iconSize: 20, radius: 999 },
+    row: { minHeight: 48, paddingVertical: 4, paddingHorizontal: 16 },
+  });
+  assert.equal(transactionHistoryTokens.header.paddingHorizontal, layout.cardHorizontalPadding);
+  assert.equal(transactionHistoryTokens.row.paddingHorizontal, transactionHistoryTokens.header.paddingHorizontal);
+  assert.equal(transactionHistoryTokens.row.paddingVertical + transactionHistoryTokens.cardBottomPadding, 8);
+  assert.equal(transactionHistoryTokens.leading.radius, radius.full);
+  assert.ok(transactionHistoryTokens.leading.radius >= transactionHistoryTokens.leading.size / 2);
+  assert.ok(transactionHistoryTokens.leading.size + 2 * transactionHistoryTokens.row.paddingVertical <= transactionHistoryTokens.row.minHeight);
+  assert.ok(transactionHistoryTokens.leading.iconSize < transactionHistoryTokens.leading.size);
+  assert.ok(transactionHistoryTokens.accountCard.reminderMinHeight >= accountFormTokens.touchSize);
+  assert.equal(settingsRow.minHeight, 56);
+  assert.equal(settingsRow.paddingVertical, 14);
+  assert.equal(settingsRow.compactPaddingVertical, 10);
+  assert.equal(settingsRow.compactLabelGap, 2);
+});
+
+test('account list compact metrics have their own token owner', () => {
+  assert.equal(accountListTokens, accountListGeometry);
+  assert.deepEqual(accountListTokens, {
+    header: { minHeight: 40, paddingVertical: 6 },
+    row: { minHeight: 48, paddingVertical: 6 },
+  });
+  assert.equal(settingsRow.minHeight, 56);
+  assert.equal(transactionHistoryTokens.row.paddingVertical, 4);
 });

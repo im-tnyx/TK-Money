@@ -8,6 +8,8 @@ test('every primary tab uses the shared scaffold instead of navigator or feature
   const tabs = read('src/app/(tabs)/_layout.tsx');
   assert.match(tabs, /screenOptions=\{\{ headerShown: false \}\}/);
   assert.equal((tabs.match(/<BottomNavigation\b/g) ?? []).length, 1);
+  assert.equal((tabs.match(/<TabToolbarProvider\b/g) ?? []).length, 1);
+  assert.match(tabs, /<BackdropTargetProvider>\s*<TabToolbarProvider>\s*<BottomNavigation/);
   assert.doesNotMatch(tabs, /<TopBar\b|headerTransparent|header:\s*\(/);
   const transactions = read('src/app/(tabs)/transactions.tsx');
   const stats = read('src/app/(tabs)/stats.tsx');
@@ -23,12 +25,12 @@ test('every primary tab uses the shared scaffold instead of navigator or feature
 
 test('static tabs keep a real full-width themed backdrop and one safe-area owner for each surface', () => {
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
-  assert.match(scaffold, /type TabProfile = \{ profile: 'tab' \}/);
+  assert.match(scaffold, /type TabProfile = \{ profile: 'tab'; scroll\?: \{ refresh\?: \{ refreshing: boolean; onRefresh: \(\) => void \} \} \}/);
   assert.match(scaffold, /props\.profile === 'tab' \? \(\s*<View style=\{\[styles\.tabContent, \{ paddingTop: topBar\.height \+ insets\.top,\s*paddingBottom: glass \? bottomNavigation\.height \+ insets\.bottom : 0 \}\]\}>/);
   assert.match(scaffold, /tabContent: \{ flex: 1, paddingHorizontal: layout\.screenHorizontalPadding \}/);
   assert.match(scaffold, /<ScrollBackdrop ref=\{backdropRef\} style=\{styles\.screen\}>[\s\S]*?<View pointerEvents="none" style=\{\[StyleSheet\.absoluteFill, \{ backgroundColor: colors\.canvas \}\]\} \/>/);
   assert.match(scaffold, /props\.profile === 'editor' \? content : \(\s*<SafeAreaView edges=\{\['left', 'right'\]\} style=\{styles\.screen\}>\{content\}<\/SafeAreaView>/);
-  assert.match(scaffold, /<\/ScrollBackdrop>\s*<View style=\{styles\.topBar\}><TopBar \{\.\.\.toolbar\} \/><\/View>/);
+  assert.match(scaffold, /<\/ScrollBackdrop>\s*\{!usesTabToolbar && <View style=\{styles\.topBar\}><TopBar \{\.\.\.toolbar\} \/><\/View>\}/);
   assert.equal((scaffold.match(/<TopBar\b/g) ?? []).length, 1);
   assert.match(read('src/shared/ui/top-bar.tsx'), /<SafeAreaView edges=\{\['top', 'left', 'right'\]\}>/);
   assert.match(read('src/shared/ui/backdrop-target.tsx'), /if \(nativeTarget\) setTarget\(backdropRef\)/);
@@ -47,4 +49,27 @@ test('tab bar keeps one material, full bottom inset and no competing item backgr
   const root = read('src/app/_layout.tsx');
   assert.match(root, /background: colors\.canvas,\s*card: colors\.surface/);
   assert.match(root, /SystemUI\.setBackgroundColorAsync\(colors\.canvas\)/);
+});
+
+test('persistent TopBar is outside animated scenes and standalone profiles retain their own toolbar', () => {
+  const shell = read('src/shared/ui/tab-toolbar-provider.tsx');
+  const scaffold = read('src/shared/ui/screen-scaffold.tsx');
+  const root = read('src/app/_layout.tsx');
+  const nav = read('src/shared/ui/bottom-navigation.tsx');
+  assert.equal((shell.match(/<TopBar\b/g) ?? []).length, 1);
+  assert.match(shell, /\{children\}\s*<PersistentTabTopBar store=\{store\} \/>/);
+  assert.match(shell, /topBar: \{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 \}/);
+  assert.doesNotMatch(shell, /key=|<Animated\.|animation=/);
+  assert.match(shell, /useSyncExternalStore\(store.subscribe, store.getSnapshot, store.getSnapshot\)/);
+  assert.match(shell, /useLayoutEffect\(\(\) => \{\s*latest.current = toolbar;\s*store\?\.publish\(owner, toolbar, isFocused\)/);
+  assert.match(shell, /navigation.addListener\('focus', publish\)/);
+  assert.match(shell, /navigation.addListener\('blur', release\)/);
+  assert.match(shell, /unsubscribeFocus\(\); unsubscribeBlur\(\); release\(\)/);
+  assert.match(shell, /store.invoke\(entry, onBack\)/);
+  assert.match(shell, /store.invoke\(entry, \(\) => \{ if \(!rightAction.disabled\) rightAction.onPress\(\); \}\)/);
+  assert.match(scaffold, /useTabToolbar\(toolbar, props.profile === 'tab' \|\| props.profile === 'settings'\)/);
+  assert.match(scaffold, /\{!usesTabToolbar && <View style=\{styles.topBar\}><TopBar/);
+  assert.doesNotMatch(root, /TabToolbarProvider/);
+  assert.match(root, /<Stack.Screen name="add-account"/);
+  assert.match(nav, /animation: reduceMotion \? 'none' : 'fade'/);
 });

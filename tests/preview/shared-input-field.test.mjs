@@ -13,7 +13,7 @@ test('shared InputField is one controlled native input with governed styles and 
   assert.doesNotMatch(input, /soft-outline|softOutline|hairlineWidth|borderWidth:/);
   assert.match(input, /InputFieldTextRole = 'body' \| 'amount' \| 'display-name' \| 'display-amount'/);
   assert.match(input, /accessibilityState=\{\{ disabled \}\} editable=\{!disabled\}/);
-  assert.match(input, /value=\{value\} onChangeText=\{\(text\) => \{ if \(!disabled\) onChangeText\(text\); \}\}/);
+  assert.match(input, /value=\{value\} onChangeText=\{\(text\) => \{\s*if \(disabled\) return;\s*onChangeText\(text\);\s*const input = nativeInput.current;\s*if \(input\?\.isFocused\(\)\) editor\?\.change\(input\);\s*\}\}/);
   assert.match(input, /placeholder=\{placeholder\} placeholderTextColor=\{colors\.textSecondary\}/);
   assert.match(input, /keyboardType=\{keyboardType\} maxLength=\{maxLength\}/);
   assert.match(input, /autoCapitalize=\{autoCapitalize\} autoCorrect=\{autoCorrect\} multiline=\{multiline\}/);

@@ -25,7 +25,9 @@ test('Account editor renders safe-area gutters, controlled picker, keyboard view
   assert.match(view, /<ScreenScaffold profile="editor"/);
   assert.match(scaffold, /accountFormTokens\.horizontalPadding/);
   assert.match(scaffold, /<EditorViewport scrollEnabled=\{props\.scrollEnabled\}/);
-  assert.match(scaffold, /paddingBottom: keyboard\.keyboardInset \?\? insets\.bottom/);
+  assert.match(scaffold, /paddingBottom: showDock \? 0 : \(keyboard\.keyboardInset \?\? insets\.bottom\)/);
+  assert.match(scaffold, /const showDock = keyboardEnabled && scrollEnabled && !keyboard\.nativeKeyboardVisible && keyboard\.keyboardInset === null && keyboardDock != null/);
+  assert.doesNotMatch(view, /keyboardDock=/);
   assert.match(view, /rightAction: saveAction/);
   assert.match(controller, /icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: true/);
   assert.match(controller, /accountEditorInteraction\(sheetRequested, activeMenu !== null, exitRequested\)/);
@@ -224,7 +226,9 @@ test('Account disclosure chevrons track only their own active picker or expanded
 
   assert.match(chevron, /const name = expanded \? 'keyboard_arrow_down' : I18nManager\.isRTL \? 'chevron_left' : 'chevron_right'/);
   assert.match(chevron, /presentation === 'form'[\s\S]*?weight=\{300\} size=\{accountFormTokens\.leading\.iconSize\}/);
-  assert.match(read('src/shared/ui/material-glyph.tsx'), /<Svg accessible=\{false\} width=\{size\} height=\{size\}/);
+  const glyph = read('src/shared/ui/material-glyph.tsx');
+  assert.match(glyph, /canvasWidth = size/);
+  assert.match(glyph, /<Svg accessible=\{false\} width=\{canvasWidth\} height=\{size\}/);
   assert.match(view, /accessibilityState=\{\{ expanded: pickerOpen \}\}/);
   assert.match(view, /<AccountDisclosureChevron expanded=\{pickerOpen\} \/>/);
   assert.match(controller, /pickerOpen: current\.pickerOpen && sheetVisible/);
