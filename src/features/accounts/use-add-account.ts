@@ -3,30 +3,55 @@ import { useFocusEffect, useNavigation, usePreventRemove, useRouter } from 'expo
 import { Keyboard } from 'react-native';
 import type { NativePopupAnchor } from '../../shared/ui/use-anchored-popup';
 import { useScenePresentationReady } from '../../shared/ui/use-scene-presentation-ready';
-import { accountEditorInteraction, requestAccountEditorClose, scheduleAccountEditorClose } from './account-entry-navigation';
+import { useAmountKeypad } from '../../shared/ui/use-amount-keypad';
+import type { CalculatorKey } from '../../domain/money/calculator';
+import { accountEditorInteraction, requestAccountEditorClose, requestSavedAccountEditorClose, scheduleAccountEditorClose } from './account-entry-navigation';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
-import { currencyInfo } from '../../shared/currency/currency-catalog';
+import { ACCOUNT_AMOUNT_INTEGER_DIGITS, accountAmountLimits } from '../../domain/money/amount-policy';
+import { currencyInfo, type CurrencyCode } from '../../shared/currency/currency-catalog';
+import { getAvailableSubCurrencies, resolveNumberGrouping, subCurrencyDisplay, type CurrencyPreferences } from '../../shared/currency/currency-preference';
+import { formatAccountAmount, formatExactAccountAmount } from './account-overview';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { BANK_MODE_TYPES, bankModeAvailability, type BankModeAction, type BankModeEditorDraft } from './bank-payment-mode-draft';
-import { CARD_DAY_LABELS, CARD_MONTH_DAYS, formatCardMonthDay, type CardDayField, type CardDayPicker } from './credit-card-draft';
-import { daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, formatCalendarDateDisplay, formatCalendarNavigationLabel, localCalendarToday, type CalendarAccountGroup, type CalendarDatePicker, type CalendarMode, type CalendarStep } from './calendar-date-draft';
+import { CARD_DAY_LABELS, CARD_MONTH_DAYS, formatCardMonthDay, creditCardDraftMetrics, type CardDayField, type CardDayPicker } from './credit-card-draft';
+import { daysInCalendarMonth, encodeCalendarDate, formatCalendarDate, formatCalendarDateDisplay, formatCalendarNavigationLabel, localCalendarToday, type CalendarAccountGroup, type CalendarDatePicker, type CalendarMode, type CalendarStep, type LoanDateField } from './calendar-date-draft';
 import { calendarHeaderPageSpan, calendarPageIndex, calendarPagePart, calendarPeriodChoices, calendarYearRange, navigateCalendarPicker, type CalendarNavigationIntent } from './calendar-picker-navigation';
-import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction, type CurrencyChange } from './account-setup-session';
+import { ACCOUNT_GROUPS, accountCurrencies, createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction, type AccountSetupSession, type CurrencyChange } from './account-setup-session';
+import { useV9AccountEditor } from './use-v9-account-editor';
+import { sharedV9FormContext } from './application/shared-v9-account-runtime';
+import type { V9Runtime } from './application/loan-confirmation-interaction';
+import type { V10Runtime } from './application/investment-confirmation-interaction';
+import { sharedV10FormContext } from './application/shared-v10-account-runtime';
+import type { IntegratedAddOptions } from './integrated-add-account-binding';
 
-export function useAddAccount() {
+/** The live route supplies its admitted V10 runtime; explicit isolated V9/V10
+ * fixtures may inject their owner. No default or legacy Save path. */
+export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null, integrated?: IntegratedAddOptions) {
+  const initialV9 = useRef(v9Runtime);
+  const isolated = integrated !== undefined;
+  const initialIsolated = useRef(isolated);
+  if (initialIsolated.current !== isolated) throw new Error('Account editor composition changed');
+  const entryCurrent = () => !integrated || integrated.isCurrent();
+  if (initialV9.current !== v9Runtime) throw new Error('Account editor owner changed');
   const router = useRouter();
   const navigation = useNavigation();
   const { tap } = useHapticFeedback();
   const reduceMotion = useReduceMotion();
   const { ready: sceneReady, onSceneLayout } = useScenePresentationReady();
-  const { preferences, isReady, hasReadError, retryRead, getSnapshot } = useCurrencyPreferences();
+  const { preferences, isReady, hasReadError, retryRead, getSnapshot, isSaving, commit: commitCurrencyPreference } = useCurrencyPreferences();
   const available = isReady && !hasReadError;
-  const [session, setSession] = useState(createAccountSetupSession);
+  const [draftState, setDraftState] = useState(() => ({ session: createAccountSetupSession(), editRevision: 0 }));
+  const { session, editRevision } = draftState;
+  // Native events can queue a reducer update before React commits the new draft.
+  // A Save callback must not submit the previous render in that interval.
+  const latestEdit = useRef(0);
   const closing = useRef(false);
+  const autoCloseAttempt = useRef<string | null>(null);
+  const exitToAccount = useRef(false);
   const [exitRequested, setExitRequested] = useState(false);
-  const exitRoute = useRef({ navigation, router });
-  useLayoutEffect(() => { exitRoute.current = { navigation, router }; });
+  const exitRoute = useRef({ navigation, router, integrated });
+  useLayoutEffect(() => { exitRoute.current = { navigation, router, integrated }; });
   useFocusEffect(useCallback(() => {
     if (closing.current) {
       closing.current = false;
@@ -37,17 +62,34 @@ export function useAddAccount() {
   const [lastCardDayPicker, setLastCardDayPicker] = useState<CardDayPicker | null>(null);
   const [lastCalendarDatePicker, setLastCalendarDatePicker] = useState<CalendarDatePicker | null>(null);
   const [lastCurrencyChange, setLastCurrencyChange] = useState<CurrencyChange | null>(null);
+  // Form-local picker identity rejects delayed native callbacks.
+  type SubCurrencyOrigin = Readonly<{ expected: CurrencyPreferences }>;
+  const [activeSubCurrencyPicker, setActiveSubCurrencyPicker] = useState<SubCurrencyOrigin | null>(null);
+  const [lastSubCurrencyPicker, setLastSubCurrencyPicker] = useState<SubCurrencyOrigin | null>(null);
+  const subCurrencyOrigin = useRef<SubCurrencyOrigin | null>(null);
+  const subCurrencyPending = useRef(false);
+  const [subCurrencySaving, setSubCurrencySaving] = useState(false);
+  const [subCurrencyError, setSubCurrencyError] = useState<string | null>(null);
+  useFocusEffect(useCallback(() => {
+    setActiveSubCurrencyPicker(null); setLastSubCurrencyPicker(null);
+    setSubCurrencySaving(false); setSubCurrencyError(null);
+    return () => { subCurrencyOrigin.current = null; };
+  }, []));
 
   // Persist the reconciled transient draft immediately, so re-adding a removed unit cannot restore stale amounts.
   const current = available ? reconcileAccountSetup(session, preferences) : session;
-  if (current !== session) setSession(current);
+  if (current !== session) setDraftState({ ...draftState, session: current });
 
   function dispatch(action: AccountSetupAction) {
-    if (closing.current) return;
+    if (closing.current || saveEditor.blocksEdits()) return;
+    if (!entryCurrent()) return;
+    if (subCurrencyOrigin.current || subCurrencyPending.current) return;
+    if (v9Editor.hasActiveReview()) return;
     // Old native callbacks must not reconcile with their render's obsolete preferences.
     const latest = getSnapshot();
     const activePreferences = latest.isReady && !latest.hasReadError ? latest.preferences : null;
-    setSession((previous) => updateAccountSetup(previous, action, activePreferences));
+    const revision = ++latestEdit.current;
+    setDraftState(({ session: previous }) => ({ session: updateAccountSetup(previous, action, activePreferences), editRevision: revision }));
   }
 
   const activeModeEditor = current.bankModes.editor;
@@ -57,27 +99,51 @@ export function useAddAccount() {
   useLayoutEffect(() => { calendarMoveOrigin.current = activeCalendarDatePicker; }, [activeCalendarDatePicker]);
   const activeCurrencyChange = current.currencyChange;
   // Keep the last sheet body visually stable during native dismissal, with all interactions disabled.
-  const presentedModeEditor = current.pickerOpen || activeCardDayPicker || activeCalendarDatePicker || activeCurrencyChange ? null : activeModeEditor ?? lastModeEditor;
-  const presentedCardDayPicker = current.pickerOpen || activeModeEditor || activeCalendarDatePicker || activeCurrencyChange ? null : activeCardDayPicker ?? lastCardDayPicker;
-  const presentedCalendarDatePicker = current.pickerOpen || activeModeEditor || activeCardDayPicker || activeCurrencyChange ? null : activeCalendarDatePicker ?? lastCalendarDatePicker;
-  const presentedCurrencyChange = current.pickerOpen || activeModeEditor || activeCardDayPicker || activeCalendarDatePicker ? null : activeCurrencyChange ?? lastCurrencyChange;
+  const presentedModeEditor = current.pickerOpen || activeCardDayPicker || activeCalendarDatePicker || activeCurrencyChange || activeSubCurrencyPicker ? null : activeModeEditor ?? lastModeEditor;
+  const presentedCardDayPicker = current.pickerOpen || activeModeEditor || activeCalendarDatePicker || activeCurrencyChange || activeSubCurrencyPicker ? null : activeCardDayPicker ?? lastCardDayPicker;
+  const presentedCalendarDatePicker = current.pickerOpen || activeModeEditor || activeCardDayPicker || activeCurrencyChange || activeSubCurrencyPicker ? null : activeCalendarDatePicker ?? lastCalendarDatePicker;
+  const presentedCurrencyChange = current.pickerOpen || activeModeEditor || activeCardDayPicker || activeCalendarDatePicker || activeSubCurrencyPicker ? null : activeCurrencyChange ?? lastCurrencyChange;
+  const presentedSubCurrencyPicker = current.pickerOpen || activeModeEditor || activeCardDayPicker || activeCalendarDatePicker || activeCurrencyChange ? null : activeSubCurrencyPicker ?? lastSubCurrencyPicker;
+  if (presentedSubCurrencyPicker !== lastSubCurrencyPicker) setLastSubCurrencyPicker(presentedSubCurrencyPicker);
   if (presentedCurrencyChange !== lastCurrencyChange) setLastCurrencyChange(presentedCurrencyChange);
   if (presentedCalendarDatePicker !== lastCalendarDatePicker) setLastCalendarDatePicker(presentedCalendarDatePicker);
   if (presentedModeEditor !== lastModeEditor) setLastModeEditor(presentedModeEditor);
   if (presentedCardDayPicker !== lastCardDayPicker) setLastCardDayPicker(presentedCardDayPicker);
   // A requested sheet blocks the underlying editor even before the first Android layout settles.
-  const sheetRequested = current.pickerOpen || activeModeEditor !== null || activeCardDayPicker !== null || activeCalendarDatePicker !== null || activeCurrencyChange !== null;
-  const sheetVisible = sceneReady && sheetRequested && !exitRequested;
+  const baseSheetRequested = current.pickerOpen || activeModeEditor !== null || activeCardDayPicker !== null || activeCalendarDatePicker !== null || activeCurrencyChange !== null || activeSubCurrencyPicker !== null;
   const activeMenu = current.modeMenu;
   const menuItem = activeMenu ? current.bankModes.items.find(({ id }) => id === activeMenu.id) : undefined;
   const menuOrigin = useRef<typeof activeMenu>(null);
   const menuAnchors = useRef(new Map<number, NativePopupAnchor>());
   useLayoutEffect(() => { menuOrigin.current = activeMenu; }, [activeMenu]);
-  const { interactionBlocked, preventRemove } = accountEditorInteraction(sheetRequested, activeMenu !== null, exitRequested);
+  const formOverlayBlocked = baseSheetRequested || activeMenu !== null || exitRequested;
+  // The review sheet blocks native edits, but must not block its own live
+  // origin validation. All other overlays still block financial admission.
+  const isolatedFormContext = v9Runtime && 'version' in v9Runtime ? sharedV10FormContext : sharedV9FormContext;
+  const v9Editor = useV9AccountEditor(v9Runtime,
+    isolatedFormContext(current, available ? accountCurrencies(preferences) : [], editRevision, available && sceneReady && !formOverlayBlocked && entryCurrent()),
+    () => {
+      const latest = getSnapshot();
+      const ready = latest.isReady && !latest.hasReadError;
+      return isolatedFormContext(ready ? reconcileAccountSetup(current, latest.preferences) : current,
+        ready ? accountCurrencies(latest.preferences) : [], editRevision,
+        ready && sceneReady && !formOverlayBlocked && !subCurrencyOrigin.current && !subCurrencyPending.current && entryCurrent() && navigation.isFocused() && !closing.current && latestEdit.current === editRevision);
+    }, () => navigation.isFocused() && !closing.current && !exitRequested, integrated);
+  const saveEditor = v9Editor;
+  if (v9Editor.reviewActive && !activeSubCurrencyPicker && lastSubCurrencyPicker !== null) setLastSubCurrencyPicker(null);
+  const sheetRequested = current.pickerOpen || activeModeEditor !== null || activeCardDayPicker !== null || activeCalendarDatePicker !== null || activeCurrencyChange !== null || activeSubCurrencyPicker !== null || v9Editor.reviewActive;
+  const sheetVisible = sceneReady && sheetRequested && !exitRequested;
+  const { interactionBlocked: overlayBlocked, preventRemove } = accountEditorInteraction(sheetRequested, activeMenu !== null, exitRequested);
+  const interactionBlocked = overlayBlocked || saveEditor.locked || !entryCurrent();
   function dismissModeMenu() {
     if (closing.current || !activeMenu || menuOrigin.current?.key !== activeMenu.key) return;
     menuOrigin.current = null;
     dispatch({ type: 'mode.menu.close', key: activeMenu.key });
+  }
+  function pressDismissModeMenu() {
+    if (closing.current || !navigation.isFocused() || !activeMenu || menuOrigin.current?.key !== activeMenu.key) return;
+    tap();
+    dismissModeMenu();
   }
   function chooseModeMenu(intent: 'edit' | 'remove') {
     const latest = getSnapshot();
@@ -90,7 +156,23 @@ export function useAddAccount() {
   function dismissPicker() { dispatch({ type: 'picker.close' }); }
   function dismissSheet() {
     if (closing.current) return;
+    if (activeSubCurrencyPicker) {
+      if (subCurrencyOrigin.current !== activeSubCurrencyPicker || subCurrencyPending.current) return;
+      subCurrencyOrigin.current = null;
+      setActiveSubCurrencyPicker(null);
+      return;
+    }
+    if (subCurrencyOrigin.current || subCurrencyPending.current) return;
     Keyboard.dismiss();
+    // A dismissal from an old review body cannot close a replacement picker.
+    if (v9Editor.investmentReview?.active) {
+      v9Editor.dismissReview(v9Editor.investmentReview.state);
+      return;
+    }
+    if (v9Editor.loanReview?.active || v9Editor.hasActiveReview()) {
+      if (v9Editor.loanReview?.active) v9Editor.dismissReview(v9Editor.loanReview.state);
+      return;
+    }
     if (activeModeEditor) modeAction({ type: 'cancel', key: activeModeEditor.key });
     else if (activeCardDayPicker) dispatch({ type: 'card.day.close', key: activeCardDayPicker.key });
     else if (activeCalendarDatePicker) {
@@ -100,9 +182,15 @@ export function useAddAccount() {
     else if (activeCurrencyChange) dispatch({ type: 'currency.cancel', key: activeCurrencyChange.key });
     else dismissPicker();
   }
-  usePreventRemove(preventRemove, () => {
-    if (closing.current) return;
-    if (activeMenu) dismissModeMenu();
+  function pressDismissSheet() {
+    if (closing.current || !sheetVisible || !navigation.isFocused() || saveEditor.blocksEdits()) return;
+    tap();
+    dismissSheet();
+  }
+  usePreventRemove(preventRemove || (!exitRequested && saveEditor.locked), () => {
+    if (closing.current || saveEditor.isRunning()) return;
+    if (saveEditor.blocksEdits()) close();
+    else if (activeMenu) dismissModeMenu();
     else dismissSheet();
   });
 
@@ -111,29 +199,60 @@ export function useAddAccount() {
   useEffect(() => {
     if (!exitRequested) return;
     return scheduleAccountEditorClose(closing, {
-      isFocused: () => exitRoute.current.navigation.isFocused(),
-      canGoBack: () => exitRoute.current.navigation.canGoBack(),
+      isFocused: () => exitRoute.current.navigation.isFocused() && (exitRoute.current.integrated?.isSceneCurrent?.() ?? true),
+      canGoBack: () => !exitToAccount.current && exitRoute.current.navigation.canGoBack(),
       back: () => exitRoute.current.navigation.goBack(),
       replace: (href) => exitRoute.current.router.replace(href),
+      ...(exitRoute.current.integrated ? {
+        canGoBack: () => true,
+        back: () => exitRoute.current.integrated?.onExit(exitToAccount.current),
+        replace: () => exitRoute.current.integrated?.onExit(exitToAccount.current),
+      } : {}),
     }, requestAnimationFrame, cancelAnimationFrame, () => setExitRequested(false));
   }, [exitRequested]);
 
   function close() {
-    if (!navigation.isFocused()) return;
+    if (!navigation.isFocused() || closing.current || saveEditor.isRunning()) return;
+    if (subCurrencyPending.current) return;
+    if (integrated?.isSceneCurrent && !integrated.isSceneCurrent()) return;
+    exitToAccount.current = saveEditor.blocksEdits();
     requestAccountEditorClose(closing, () => {
       Keyboard.dismiss();
       setExitRequested(true);
     });
   }
 
+  // A settled Save may dismiss only its own focused route. Keep the lease
+  // until actual unmount and use the same two-phase Close as manual recovery.
+  useFocusEffect(useCallback(() => {
+    requestSavedAccountEditorClose(autoCloseAttempt, saveEditor.savedEditorId,
+      id => !closing.current && navigation.isFocused() && saveEditor.isSavedEditor(id), close);
+  }, [saveEditor.savedEditorId, saveEditor.isSavedEditor, navigation, close]));
+
   const group = current.group;
   const draft = group === null ? undefined : current.drafts[group];
   const balanceDraft = group !== null && group !== 'credit-card' && group !== 'loan' && group !== 'investment' ? current.drafts[group] : undefined;
   const cardDraft = group === 'credit-card' ? current.drafts[group] : undefined;
+  const cardMetrics = available && cardDraft
+    ? creditCardDraftMetrics(cardDraft, !!current.moneyInputErrors['credit-card']?.length) : null;
+  let availableLimitDisplay: string | null = null;
+  if (cardMetrics) {
+    const currency = cardMetrics.availableLimit.currency;
+    const display = currency === preferences.mainCode ? preferences.mainDisplay : subCurrencyDisplay(preferences, currency);
+    availableLimitDisplay = formatExactAccountAmount(cardMetrics.availableLimit, {
+      grouping: resolveNumberGrouping(currency, display.grouping), position: display.position,
+      symbol: currencyInfo(currency).symbol,
+    });
+  }
+  const creditUtilizationDisplay = cardMetrics ? (cardMetrics.utilizationBasisPoints / 100).toFixed(2) + '%' : null;
   const loanDraft = group === 'loan' ? current.drafts.loan : undefined;
   const investmentDraft = group === 'investment' ? current.drafts.investment : undefined;
   const codes = available ? accountCurrencies(preferences) : [];
   const status = hasReadError ? 'Currency settings unavailable.' : !isReady ? 'Loading currency settings…' : null;
+  const amountError = group !== null && draft && current.moneyInputErrors[group]?.length
+    ? 'Amount rejected. Use up to ' + ACCOUNT_AMOUNT_INTEGER_DIGITS + ' whole-number digits and ' + accountAmountLimits(draft.currency).precision +
+      ' decimal digits' + (group === 'bank' ? '. Negative opening is allowed.' : '. Negative amounts are not allowed.') + ' Correct the amount before saving.'
+    : null;
   const availability = bankModeAvailability(current.bankModes);
   const modeControlsDisabled = !available || interactionBlocked;
   function openMode() {
@@ -168,20 +287,66 @@ export function useAddAccount() {
     },
   } : null;
 
+  const canAddSubCurrency = available && getAvailableSubCurrencies(preferences).length > 0;
+  function openSubCurrency() {
+    if (!canAddSubCurrency || !sceneReady || interactionBlocked || group === null || !draft ||
+      closing.current || !navigation.isFocused() || !entryCurrent() || saveEditor.blocksEdits() || v9Editor.hasActiveReview() ||
+      subCurrencyOrigin.current || subCurrencyPending.current || latestEdit.current !== editRevision) return;
+    const latest = getSnapshot();
+    if (!latest.isReady || latest.hasReadError || latest.isSaving || latest.preferences !== preferences ||
+      getAvailableSubCurrencies(latest.preferences).length === 0) return;
+    const origin: SubCurrencyOrigin = { expected: latest.preferences };
+    subCurrencyOrigin.current = origin;
+    setSubCurrencyError(null);
+    Keyboard.dismiss(); tap();
+    setActiveSubCurrencyPicker(origin);
+  }
+
+  async function addSubCurrency(origin: SubCurrencyOrigin, code: CurrencyCode) {
+    if (subCurrencyOrigin.current !== origin || subCurrencyPending.current || closing.current ||
+      !navigation.isFocused() || !entryCurrent() || saveEditor.blocksEdits() || v9Editor.hasActiveReview()) return;
+    const latest = getSnapshot();
+    if (!latest.isReady || latest.hasReadError || latest.isSaving || latest.preferences !== origin.expected ||
+      !getAvailableSubCurrencies(latest.preferences).some(item => item.code === code)) {
+      setSubCurrencyError('Currency settings changed. Close and reopen the options.');
+      return;
+    }
+    subCurrencyPending.current = true;
+    setSubCurrencySaving(true);
+    setSubCurrencyError(null);
+    tap();
+    let saved = false;
+    let error = 'Couldn’t save this selection. Your previous settings are unchanged. Try again.';
+    try {
+      saved = await commitCurrencyPreference({ type: 'add', code }, origin.expected);
+    } catch {
+      error = 'This selection is no longer available. Close and reopen the options.';
+    } finally {
+      subCurrencyPending.current = false;
+    }
+    if (subCurrencyOrigin.current !== origin || !navigation.isFocused()) return;
+    setSubCurrencySaving(false);
+    if (saved) {
+      subCurrencyOrigin.current = null;
+      setActiveSubCurrencyPicker(null);
+    } else setSubCurrencyError(error);
+  }
+
   const commonForm = group !== null && draft ? {
     name: draft.name,
     currencySymbol: currencyInfo(draft.currency).symbol,
     currencyCode: draft.currency,
     moneyInputKey: group + ':' + draft.currency + ':' + current.moneyRevisions[group] + ':' + current.formRevision,
     disabled: !available || interactionBlocked,
-    currencyChoices: codes.length > 1 ? codes.map((code) => ({
+    currencyChoices: codes.map((code) => ({
       code, symbol: currencyInfo(code).symbol, selected: code === draft.currency,
       onSelect: () => {
         if (code !== draft.currency) { Keyboard.dismiss(); tap(); }
         dispatch({ type: 'currency', group, value: code, currency: draft.currency,
           moneyRevision: current.moneyRevisions[group], formRevision: current.formRevision });
       },
-    })) : [],
+    })),
+    onAddCurrency: canAddSubCurrency ? openSubCurrency : undefined,
     onName: (value: string) => dispatch({ type: 'name', group, formRevision: current.formRevision, value }),
   } : null;
   const dayEnabled = available && activeCardDayPicker !== null;
@@ -219,7 +384,7 @@ export function useAddAccount() {
     tap(); dispatch({ type: 'calendar.navigate', key: origin.key, revision: origin.revision, intent });
     return true;
   }
-  const selectedCalendarDate = presentedCalendarDatePicker?.group === 'loan' ? loanDraft?.firstEmiDate
+  const selectedCalendarDate = presentedCalendarDatePicker?.group === 'loan' ? loanDraft?.[presentedCalendarDatePicker.loanField ?? 'firstEmiDate']
     : presentedCalendarDatePicker?.group === 'investment' ? investmentDraft?.startDate : undefined;
   const pagePart = calendarPagePart(presentedCalendarDatePicker?.mode ?? 'date');
   const previousPage = presentedCalendarDatePicker && navigateCalendarPicker(presentedCalendarDatePicker, { type: 'step', part: pagePart, step: -1 });
@@ -245,7 +410,7 @@ export function useAddAccount() {
     });
   }
   const calendarPicker = presentedCalendarDatePicker && selectedCalendarDate ? {
-    title: presentedCalendarDatePicker.group === 'loan' ? 'First EMI Date' : 'Start Date',
+    title: presentedCalendarDatePicker.group === 'loan' ? (presentedCalendarDatePicker.loanField === 'startDate' ? 'Loan Start Date' : 'First EMI Date') : 'Start Date',
     mode: presentedCalendarDatePicker.mode,
     yearRange: presentedCalendarDatePicker.mode === 'year' ? calendarYearRange(presentedCalendarDatePicker.yearPageStart) : null,
     pagePart,
@@ -277,9 +442,9 @@ export function useAddAccount() {
     choices: calendarChoices(presentedCalendarDatePicker, true),
   } : null;
 
-  function openCalendarDate(target: CalendarAccountGroup) {
+  function openCalendarDate(target: CalendarAccountGroup, loanField?: LoanDateField) {
     if (!available || sheetRequested || group !== target) return;
-    Keyboard.dismiss(); tap(); dispatch({ type: 'calendar.open', group: target });
+    Keyboard.dismiss(); tap(); dispatch({ type: 'calendar.open', group: target, ...(loanField === undefined ? {} : { loanField }) });
   }
 
   const reset = group === null ? undefined : current.currencyNotices[group];
@@ -292,8 +457,28 @@ export function useAddAccount() {
     },
   } : null;
 
-  return {
+  const view = {
     currencyChange,
+    subCurrencyAdd: !v9Editor.reviewActive && presentedSubCurrencyPicker ? {
+      options: getAvailableSubCurrencies(presentedSubCurrencyPicker.expected).map(item => ({
+        code: item.code, label: item.code + ' · ' + item.name,
+        onSelect: () => { void addSubCurrency(presentedSubCurrencyPicker, item.code); },
+      })),
+      disabled: !sheetVisible || activeSubCurrencyPicker !== presentedSubCurrencyPicker || !available || isSaving || subCurrencySaving || preferences !== presentedSubCurrencyPicker.expected,
+      isSaving: subCurrencySaving && activeSubCurrencyPicker !== null,
+      error: subCurrencyError ?? (activeSubCurrencyPicker && !subCurrencySaving && preferences !== activeSubCurrencyPicker.expected ? 'Currency settings changed. Close and reopen the options.' : null),
+    } : null,
+    investmentReview: !baseSheetRequested && v9Editor.investmentReview && v9Runtime && 'version' in v9Runtime ? {
+      ...v9Editor.investmentReview, disabled: !sheetVisible || !v9Editor.investmentReview.active || !available || saveEditor.locked || !entryCurrent(),
+      format: (money: Parameters<typeof formatExactAccountAmount>[0]) => {
+        const display = money.currency === preferences.mainCode ? preferences.mainDisplay : subCurrencyDisplay(preferences, money.currency);
+        return formatExactAccountAmount(money, { grouping: resolveNumberGrouping(money.currency, display.grouping), position: 'none', symbol: '' });
+      },
+    } : null,
+    loanReview: !baseSheetRequested && v9Editor.loanReview && v9Runtime ? {
+      ...v9Editor.loanReview, disabled: !sheetVisible || !v9Editor.loanReview.active || !available || saveEditor.locked || !entryCurrent(),
+      format: (money: Parameters<typeof formatAccountAmount>[0]) => formatAccountAmount(money, preferences),
+    } : null,
     currencyNotice: reset ? 'Amounts cleared when currency changed from ' + reset.from + ' to ' + reset.to + '.' : null,
     groupLabel: ACCOUNT_GROUPS.find((choice) => choice.id === group)?.label ?? 'Choose Account Group',
     pickerOpen: current.pickerOpen && sheetVisible,
@@ -303,7 +488,7 @@ export function useAddAccount() {
     paymentMenu: !exitRequested && activeMenu && menuItem ? {
       name: menuItem.name, disabled: !available,
       anchor: menuAnchors.current.get(activeMenu.id) ?? null,
-      onDismiss: dismissModeMenu, onEdit: () => chooseModeMenu('edit'), onRemove: () => chooseModeMenu('remove'),
+      onDismiss: dismissModeMenu, onPressDismiss: pressDismissModeMenu, onEdit: () => chooseModeMenu('edit'), onRemove: () => chooseModeMenu('remove'),
     } : null,
     dayPicker,
     calendarPicker,
@@ -321,11 +506,24 @@ export function useAddAccount() {
     } : null,
     reduceMotion,
     status,
-    onRetry: hasReadError ? () => { void retryRead(); } : undefined,
-    onOpenPicker: () => { if (!closing.current && !interactionBlocked) { Keyboard.dismiss(); tap(); dispatch({ type: 'picker.open' }); } },
+    onRetry: hasReadError ? () => {
+      if (closing.current || !navigation.isFocused() || !getSnapshot().hasReadError) return;
+      tap();
+      void retryRead();
+    } : undefined,
+    groupDisabled: saveEditor.locked || exitRequested || !entryCurrent(),
+    onOpenPicker: () => { if (!closing.current && !interactionBlocked && !saveEditor.blocksEdits()) { Keyboard.dismiss(); tap(); dispatch({ type: 'picker.open' }); } },
     onDismissSheet: dismissSheet,
+    onPressDismissSheet: pressDismissSheet,
     onClose: close,
-    saveAction: { label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: true, onPress: () => {} },
+    cashMessage: isolated && !entryCurrent() && !saveEditor.running
+      ? 'Synthetic test storage only. Account entry unavailable. Return to Account and select Add again.' : saveEditor.message,
+    amountError,
+    onCashRetryRefresh: !exitRequested && saveEditor.onRetryRefresh ? () => {
+      if (!closing.current && navigation.isFocused() && entryCurrent()) saveEditor.onRetryRefresh?.();
+    } : undefined,
+    saveAction: { label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !saveEditor.canSave || exitRequested || sheetRequested || activeMenu !== null || !entryCurrent(),
+      onPress: () => { if (!closing.current && !sheetRequested && !subCurrencyOrigin.current && !subCurrencyPending.current && activeMenu === null && navigation.isFocused() && entryCurrent()) { Keyboard.dismiss(); saveEditor.save(); } } },
     choices: ACCOUNT_GROUPS.map((choice) => ({
       id: choice.id,
       label: choice.label,
@@ -342,6 +540,7 @@ export function useAddAccount() {
     form: group !== null && group !== 'credit-card' && group !== 'loan' && group !== 'investment' && balanceDraft && commonForm ? {
       ...commonForm,
       openingAmount: balanceDraft.openingAmount,
+      allowNegativeOpening: group === 'bank',
       onAmount: (value: string) => dispatch({ type: 'amount', group, currency: balanceDraft.currency, moneyRevision: current.moneyRevisions[group], value, formRevision: current.formRevision }),
     } : null,
     loanForm: loanDraft && commonForm ? {
@@ -349,16 +548,22 @@ export function useAddAccount() {
       principal: loanDraft.principal,
       emiAmount: loanDraft.emiAmount,
       fees: loanDraft.fees,
+      otherCharges: loanDraft.otherCharges,
       interestRate: loanDraft.interestRate,
+      startDate: formatCalendarDate(loanDraft.startDate),
+      startDateDisplay: formatCalendarDateDisplay(loanDraft.startDate),
+      startDateExpanded: activeCalendarDatePicker?.group === 'loan' && activeCalendarDatePicker.loanField === 'startDate',
       firstEmiDate: formatCalendarDate(loanDraft.firstEmiDate),
       firstEmiDateDisplay: formatCalendarDateDisplay(loanDraft.firstEmiDate),
-      dateExpanded: activeCalendarDatePicker?.group === 'loan',
+      dateExpanded: activeCalendarDatePicker?.group === 'loan' && activeCalendarDatePicker.loanField !== 'startDate',
       dateDisabled: !available || sheetRequested,
       moreDetailsOpen: loanDraft.moreDetailsOpen,
       onPrincipal: (value: string) => dispatch({ type: 'loan.money', field: 'principal', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value, formRevision: current.formRevision }),
       onEmiAmount: (value: string) => dispatch({ type: 'loan.money', field: 'emiAmount', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value, formRevision: current.formRevision }),
       onFees: (value: string) => dispatch({ type: 'loan.money', field: 'fees', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value, formRevision: current.formRevision }),
+      onOtherCharges: (value: string) => dispatch({ type: 'loan.money', field: 'otherCharges', currency: loanDraft.currency, moneyRevision: current.moneyRevisions.loan, value, formRevision: current.formRevision }),
       onInterestRate: (value: string) => dispatch({ type: 'loan.rate', value }),
+      onOpenStartDate: () => openCalendarDate('loan', 'startDate'),
       onOpenDate: () => openCalendarDate('loan'),
       onToggleDetails: () => {
         if (!available || sheetRequested) return;
@@ -381,6 +586,9 @@ export function useAddAccount() {
       ...commonForm,
       outstandingAmount: cardDraft.outstandingAmount,
       creditLimit: cardDraft.creditLimit,
+      availableLimitDisplay,
+      creditUtilizationDisplay,
+      creditUtilizationBasisPoints: cardMetrics?.utilizationBasisPoints ?? null,
       onOutstandingAmount: (value: string) => dispatch({ type: 'card.money', field: 'outstandingAmount', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value, formRevision: current.formRevision }),
       onCreditLimit: (value: string) => dispatch({ type: 'card.money', field: 'creditLimit', currency: cardDraft.currency, moneyRevision: current.moneyRevisions['credit-card'], value, formRevision: current.formRevision }),
       days: (['billingDay', 'dueDay'] as const).map((field) => ({
@@ -390,5 +598,24 @@ export function useAddAccount() {
         onOpen: () => openCardDay(field),
       })),
     } : null,
+  };
+
+  // Route-owned interaction policy belongs here, not in AddAccountScreen.
+  const activeForm = view.form ?? view.creditCardForm ?? view.loanForm ?? view.investmentForm;
+  const keypadEnabled = !view.sheetVisible && view.paymentMenu === null && !!activeForm && !activeForm.disabled;
+  const keypad = useAmountKeypad(keypadEnabled);
+  const keypadSession = keypad.session;
+  return {
+    ...view,
+    amountKeypadContext: { controller: keypad.controller, session: keypadSession },
+    amountKeypad: keypadEnabled && keypadSession ? {
+      onKey: (key: CalculatorKey) => keypad.controller.press(keypadSession.target, key),
+      onDismiss: () => keypad.controller.cancel(keypadSession.target),
+    } : null,
+    keyboardDockTouches: keypad.outsideTouches,
+    onKeyboardDockDrag: keypad.cancelOutsideTap,
+    saveAction: { ...view.saveAction, disabled: view.saveAction.disabled || keypadSession !== null,
+      onPress: () => { if (!keypad.controller.blocksSave()) view.saveAction.onPress(); } },
+    onClose: () => { keypad.controller.dismiss(); view.onClose(); },
   };
 }

@@ -5,6 +5,7 @@ import * as SystemUI from 'expo-system-ui';
 import * as NativeSplashScreen from 'expo-splash-screen';
 
 import { CurrencyProvider } from '../shared/currency/currency-provider';
+import { AccountsProvider } from '../platform/accounts/accounts-provider';
 import { HapticFeedbackProvider } from '../platform/haptic-feedback';
 import { SystemStatusBar } from '../platform/system-status-bar';
 import { useReduceMotion } from '../platform/use-reduce-motion';
@@ -51,6 +52,7 @@ function AppStack() {
           name="(tabs)"
           options={{ animation: reduceMotion ? 'none' : 'fade', animationTypeForReplace: 'push' }}
         />
+        <Stack.Screen name="account-detail" options={{ animation: reduceMotion ? 'none' : 'default' }} />
         <Stack.Screen name="add-account" options={{ animation: addAccountAnimation }}
           listeners={({ route }) => ({
             transitionEnd: ({ data }) => {
@@ -65,5 +67,5 @@ function AppStack() {
 }
 
 export default function RootLayout() {
-  return <ThemeProvider><HapticFeedbackProvider><CurrencyProvider><AppStack /></CurrencyProvider></HapticFeedbackProvider></ThemeProvider>;
+  return <ThemeProvider><HapticFeedbackProvider><CurrencyProvider><AccountsProvider><AppStack /></AccountsProvider></CurrencyProvider></HapticFeedbackProvider></ThemeProvider>;
 }

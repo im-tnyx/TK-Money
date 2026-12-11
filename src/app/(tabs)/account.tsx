@@ -1,6 +1,27 @@
+import { useNavigation, useRouter } from 'expo-router';
+import { openNativeV10AccountEntry } from '../../features/accounts/native-v10-account-navigation';
 import { AccountScreen } from '../../features/accounts/account-screen';
-import { useAccountTab } from '../../features/accounts/use-account-tab';
+import { useIntegratedAccountOverview } from '../../features/accounts/use-integrated-account-overview';
+import type { IntegratedOverviewAdapter } from '../../features/accounts/integrated-account-overview-presentation';
+import { useV10AccountsSelection } from '../../platform/accounts/accounts-provider';
+
+const ignoreEntry = () => {};
+function V10DevelopmentOverview({ adapter }: { adapter: IntegratedOverviewAdapter }) {
+  const navigation = useNavigation(), router = useRouter();
+  const model = useIntegratedAccountOverview(adapter, entry => {
+    openNativeV10AccountEntry(adapter, entry, () => navigation.isFocused(), router);
+  });
+  return <AccountScreen {...model} />;
+}
 
 export default function AccountRoute() {
-  return <AccountScreen {...useAccountTab()} />;
+  const selection = useV10AccountsSelection();
+  if (selection.status === 'selected') return <V10DevelopmentOverview adapter={selection.adapter} />;
+  return <AccountScreen onAdd={ignoreEntry} addDisabled overview={null}
+    message={selection.status === 'restart-required'
+      ? 'Account storage is unavailable. Fully restart the app; do not reset storage.'
+      : 'Account storage is not active. Saved balances are unavailable.'}
+    footerNotice={null} refreshLabel="Initialize synthetic account storage"
+    onRefresh={undefined} onPullRefresh={undefined} recovery={undefined}
+    refreshing={false} entryRoutesReady={false} onOpenAccount={ignoreEntry} />;
 }

@@ -72,14 +72,15 @@ test('Sub Currency Add uses the shared toolbar Button, circular geometry and dis
   assert.match(button, /disabled=\{blocked\}/);
 });
 
-test('Only Sub Currency list cards use compact rows without reducing the shared touch target or gutters', () => {
+test('Sub Currency list cards retain compact settings rows alongside explicit history density', () => {
   const root = process.cwd();
   const ui = readFileSync(path.join(root, 'src/shared/ui/selection-row.tsx'), 'utf8');
   const currencyUi = readFileSync(path.join(root, 'src/features/currency/currency-ui.tsx'), 'utf8');
   const sub = readFileSync(path.join(root, 'src/features/currency/sub-currency-screen.tsx'), 'utf8');
   const more = readFileSync(path.join(root, 'src/features/settings/more-screen.tsx'), 'utf8');
   const display = readFileSync(path.join(root, 'src/features/currency/currency-display-settings.tsx'), 'utf8');
-  assert.match(ui, /compact = false/);
+  assert.match(ui, /compact = false, density = 'default'/);
+  assert.match(ui, /const history = density === 'history'/);
   assert.match(ui, /row: \{ minHeight: settingsRow\.minHeight, paddingVertical: settingsRow\.paddingVertical, paddingHorizontal: layout\.cardHorizontalPadding/);
   assert.match(ui, /compactRow: \{ paddingVertical: settingsRow\.compactPaddingVertical \}/);
   assert.match(ui, /labelGroup: \{ flex: 1, minWidth: 0, gap: settingsRow\.labelGap \}/);
@@ -87,8 +88,6 @@ test('Only Sub Currency list cards use compact rows without reducing the shared 
   const sharedCard = readFileSync(path.join(process.cwd(), 'src/shared/ui/card.tsx'), 'utf8');
   assert.match(sharedCard, /card: \{ borderRadius: cardTokens\.radius, overflow: 'hidden' \}/);
   assert.match(currencyUi, /export \{ Card as CurrencyCard \} from '\.\.\/\.\.\/shared\/ui\/card'/);
-  assert.match(ui, /density = 'default'/);
-  assert.match(ui, /const history = density === 'history'/);
   assert.match(ui, /<View style=\{\[styles\.labelGroup, \(compact \|\| history\) && styles\.compactLabelGroup\]\}>/);
   assert.equal((ui.match(/styles\.row, compact && styles\.compactRow/g) ?? []).length, 2);
   assert.match(sub, /<SelectionRow compact symbol=\{currentMain\.symbol\}/);
@@ -115,33 +114,30 @@ test('More and Currency rows consume named settings layout tokens; TopBar consum
   assert.match(bar, /sideWithAction: \{ width: topBar\.textActionSideWidth \}/);
 });
 
-test('Manage Accounts shares the Add Account route and remains a non-persistent preview', () => {
+test('Manage Accounts shares the Add Account route and admits synthetic Cash and capability-gated Bank management', () => {
   const read = (file) => readFileSync(path.join(process.cwd(), file), 'utf8');
   const more = read('src/features/settings/more-screen.tsx');
   const controller = read('src/features/settings/use-more-screen.ts');
   const layout = read('src/app/(tabs)/more/_layout.tsx');
   const route = read('src/app/(tabs)/more/manage-accounts.tsx');
   const view = read('src/features/accounts/manage-accounts-screen.tsx');
-  const back = read('src/features/accounts/use-manage-accounts.ts');
+  const back = read('src/features/accounts/use-integrated-manage-accounts.ts');
   const entry = read('src/features/accounts/account-entry-navigation.ts');
-  const hook = read('src/features/accounts/use-account-entry-navigation.ts');
+  const hook = read('src/features/accounts/native-v10-account-navigation.ts');
   const account = read('src/features/accounts/account-screen.tsx');
   const editor = read('src/features/accounts/use-add-account.ts');
 
   assert.match(more, /accessibilityLabel="Manage Accounts"[\s\S]*?onPress=\{onOpenManageAccounts\}/);
-  assert.match(more, /<MaterialTabIcon name="database" weight=\{200\} size=\{iconTokens\.settingsRow\} color=\{colors\.textPrimary\}/);
-  assert.match(controller, /onOpenManageAccounts: \(\) => \{ navigationGate\.current\.open\(\(\) => router\.push\('\/\(tabs\)\/more\/manage-accounts'\), tap\)/);
+  assert.match(more, /<MaterialTabIcon name="database" weight=\{200\} size=\{iconTokens.settingsRow\} color=\{colors.textPrimary\}/);
+  assert.doesNotMatch(more, /<MaterialTabIcon name="account_balance_wallet"/);
+  assert.match(controller, /onOpenManageAccounts: \(\) => \{\s*if \(!navigation.isFocused\(\)\) return;\s*navigationGate.current.open\(\(\) => \{[\s\S]*?adapter.captureEntry\(adapter.getSnapshot\(\), \{ kind: 'manage' \}, focused\)[\s\S]*?openNativeV10AccountEntry\(adapter, entry, focused, router\)[\s\S]*?router.push\('\/\(tabs\)\/more\/manage-accounts'\);/);
   assert.match(layout, /<Stack.Screen name="manage-accounts" options=\{\{ title: 'Manage Accounts', gestureEnabled: true, animation: settingsStackAnimation\(reduceMotion\) \}\}/);
-  assert.match(route, /<ManageAccountsScreen \{\.\.\.useManageAccounts\(\)\} \/>/);
-  assert.match(view, /<SettingsScaffold title="Manage Accounts" onBack=\{onBack\} rightAction=\{accountAddAction\(onAdd\)\} \/>/);
-  assert.match(account, /rightAction: accountAddAction\(onAdd\)/);
-  assert.doesNotMatch(view, /<Text\b|Account management is not available yet|Account setup is currently a preview|Saved account management will be available/);
-  assert.match(view, /\/\/ Account setup remains a transient preview; saved-account management needs its own approved contract\./);
-  assert.doesNotMatch(view, /<Pressable|<TextInput|<FlatList|onDelete|onSave|onEdit|Default Cash/);
-  assert.match(back, /return useAccountEntryNavigation\(\)/);
-  assert.match(hook, /useFocusEffect\(useCallback\(\(\) => \{ entry\.current\.reset\(\); \}/);
-  assert.match(hook, /entry\.current\.add\(router\)/);
-  assert.match(hook, /entry\.current\.backFromManage\(router\)/);
+  assert.match(route, /<NativeV10AccountEntryRoute kind="manage" \/>/);
+  assert.match(view, /<SettingsScaffold title="Manage Accounts" onBack=\{onBack\} rightAction=\{\{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}\}/);
+  assert.match(account, /rightAction: \{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}/);
+  assert.match(view, /<AccountManagementSheet sheet=\{sheet\} \/>/);
+  assert.equal((view.match(/<BottomSheet\b/g) ?? []).length, 1);
+  assert.doesNotMatch(view, /<Pressable|<TextInput|<FlatList|onDelete|Default Cash/);
   assert.match(entry, /const gate = createSettingsNavigationGate\(\)/);
   assert.match(entry, /add: \(router: AccountEntryRouter\) => gate\.open\(\(\) => router\.push\('\/add-account'\)/);
   assert.match(entry, /backFromManage: \(router: AccountEntryRouter\) => gate\.open/);
@@ -149,8 +145,17 @@ test('Manage Accounts shares the Add Account route and remains a non-persistent 
   assert.match(editor, /requestAccountEditorClose\(closing, \(\) => \{/);
   assert.match(editor, /return scheduleAccountEditorClose\(closing, \{/);
   assert.match(entry, /export function scheduleAccountEditorClose\([\s\S]*?if \(router\.canGoBack\(\)\) router\.back\(\);\s*else router\.replace\('\/\(tabs\)\/account'\);/);
-  assert.match(editor, /saveAction: \{[^}]*disabled: true/);
-  assert.doesNotMatch(hook + entry, /useHapticFeedback|expo-haptics/);
+  assert.match(editor, /saveAction: \{[^}]*disabled: !saveEditor.canSave/);
+  assert.doesNotMatch(hook + entry, /expo-haptics/);
+  assert.match(entry, /add: \(router: AccountEntryRouter\) => gate\.open\(\(\) => router\.push\('\/add-account'\), \(\) => \{\}\)/);
+  assert.match(entry, /backFromManage: \(router: AccountEntryRouter\) => gate\.open\(\(\) => \{[\s\S]*?\}, \(\) => \{\}\)/);
+  assert.match(entry, /openDetail: [^\n]+, tap\)/);
+  assert.match(back, /binding.captureAdd\(list, focused\)/);
+  assert.match(back, /adapter.isEntryCurrent\(ticket, focused\) && currencyCurrent\(\)/);
+  assert.match(back, /gate.current.open\(\(\) => live.current.onExit\(initial.entry\), \(\) => \{\}\)/);
+  assert.match(hook, /entry.target.kind === 'add' \? '\/add-account'/);
+  assert.match(hook, /params: \{ accountEntry: token \}/);
+  assert.doesNotMatch(hook, /\btap\(\)/);
   assert.doesNotMatch([view, back, hook, entry].join('\n'), /AsyncStorage|expo-sqlite|fetch\(|currencyPreferenceStore/);
 });
 
@@ -170,7 +175,7 @@ test('Account Groups is a nested name-only More catalogue with a custom-label pr
   assert.match(route, /<AccountGroupsScreen \{\.\.\.useAccountGroups\(\)\} \/>/);
   assert.match(view, /<SettingsScaffold title="Account Groups" onBack=\{onBack\}/);
   assert.doesNotMatch(view + controller + store, /Show Descriptions|showDescriptions|onToggleDescriptions|accountGroupDisplayStore|ACCOUNT_GROUP_DESCRIPTIONS_KEY/);
-  assert.match(view, /<SelectionRow key=\{id\} label=\{label\} separator=\{index > 0\}/);
+  assert.match(view, /<SelectionRow key=\{id\} label=\{label\} separator=\{index > 0\} leading=\{<AccountGroupIcon group=\{id\} \/>\}/);
   assert.match(controller, /rows: ACCOUNT_GROUPS\.map\(\(\{ id, label \}\) => \(\{ id, label \}\)\)/);
   assert.match(controller, /else router\.replace\('\/\(tabs\)\/more'\)/);
   assert.match(store, /CUSTOM_ACCOUNT_GROUPS_KEY = 'account-group-custom-labels-v1'/);
@@ -185,7 +190,7 @@ test('Only custom group labels get add, rename, shared swipe deletion and a conf
   const store = read('src/data/preferences/account-group-display.ts');
   const setup = read('src/features/accounts/use-add-account.ts');
   assert.match(view, /icon: 'add', accessibilityLabel: 'Add Account Group', disabled: !canAdd/);
-  assert.match(view, /\{rows\.map\(\(\{ id, label \}, index\) =>\s*<SelectionRow key=\{id\} label=\{label\} separator=\{index > 0\} \/>\)\}/);
+  assert.match(view, /\{rows\.map\(\(\{ id, label \}, index\) =>\s*<SelectionRow key=\{id\} label=\{label\} separator=\{index > 0\} leading=\{<AccountGroupIcon group=\{id\} \/>\} \/>\)\}/);
   assert.match(view, /customRows\.map\([\s\S]*?<SwipeDeleteRow key=\{id\}/);
   assert.match(view, /onDelete=\{onDelete\} deleteLabel=\{deleteLabel\}/);
   assert.match(view, /onContentTouchStart=\{onOutsideTouch\} onScrollBeginDrag=\{onScrollBeginDrag\}/);

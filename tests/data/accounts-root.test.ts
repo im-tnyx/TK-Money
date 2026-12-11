@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -22,41 +22,21 @@ function ready(root: ReturnType<typeof createAccountsRoot>) {
   const state = root.getSnapshot(); assert.equal(state.status, 'ready'); assert.ok(state.runtime); return state.runtime;
 }
 
-// Delivery 03: storage exists only as an unselected runtime. Restore the
-// original provider-mount contract from frozen PR #31 at Delivery 04, when
-// that provider is delivered, and reconcile this transitional assertion.
-test('Delivery 03 root leaves Account storage unregistered and preview Save disabled', () => {
+test('actual root provider mounts once, blocks production and selects only inert V10 development', () => {
   const layout = readFileSync('src/app/_layout.tsx', 'utf8');
-  assert.equal(existsSync('src/platform/accounts/accounts-provider.tsx'), false);
-  assert.equal(existsSync('src/app/account-detail.tsx'), false);
-  assert.equal((layout.match(/<AccountsProvider\b/g) ?? []).length, 0);
-  assert.match(layout, /<CurrencyProvider><AppStack \/><\/CurrencyProvider>/);
-
-  // Active Account routes still compose only the existing preview consumers.
-  const entrypoints = [
-    ['src/app/(tabs)/account.tsx', /<AccountScreen \{\.\.\.useAccountTab\(\)\} \/>/],
-    ['src/app/(tabs)/more/manage-accounts.tsx', /<ManageAccountsScreen \{\.\.\.useManageAccounts\(\)\} \/>/],
-    ['src/app/add-account.tsx', /<AddAccountScreen \{\.\.\.model\} \/>/],
-  ] as const;
-  for (const [path, expected] of entrypoints) assert.match(readFileSync(path, 'utf8'), expected, path);
-
-  const previewFiles = [
-    'src/app/_layout.tsx', ...entrypoints.map(([path]) => path),
-    'src/features/accounts/use-account-tab.ts',
-    'src/features/accounts/use-manage-accounts.ts',
-    'src/features/accounts/use-add-account.ts',
-    'src/features/accounts/account-screen.tsx',
-    'src/features/accounts/manage-accounts-screen.tsx',
-    'src/features/accounts/add-account-screen.tsx',
-  ];
-  const storageActivation = /\b(?:AccountsProvider|AccountsContext|useAccountsRoot|useSyntheticAccountsRoot|createAccountsRoot|createNativeAccountsOwner|createNativeSqliteDatabase|getNativeSyntheticAccountsOwner|getNativeV10AccountCandidate|getNativeV10DevelopmentOwner|createIntegratedAccountScreenAdapter|openSyntheticAccountsConnection|openDatabaseAsync)\b|platform\/accounts\/|data\/(?:accounts|sqlite)\/|expo-sqlite/;
-  for (const path of previewFiles) assert.doesNotMatch(readFileSync(path, 'utf8'), storageActivation, path);
-
-  const controller = readFileSync('src/features/accounts/use-add-account.ts', 'utf8');
-  assert.match(controller, /saveAction: \{ label: 'Save', icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: true, onPress: \(\) => \{\} \}/);
-  // The isolated factory and its independent development-only/no-open tests
-  // remain delivered; the application must not import or select it yet.
-  assert.equal(existsSync('src/platform/accounts/native-v10-account-candidate.ts'), true);
+  const provider = readFileSync('src/platform/accounts/accounts-provider.tsx', 'utf8');
+  assert.equal((layout.match(/<AccountsProvider>/g) ?? []).length, 1);
+  assert.match(layout, /<CurrencyProvider><AccountsProvider><AppStack \/><\/AccountsProvider><\/CurrencyProvider>/);
+  assert.doesNotMatch(provider, /createNativeAccountsOwner|createNativeSqliteDatabase|useAccountsRoot|useSyntheticAccountsRoot|blockedLegacy/);
+  assert.match(provider, /typeof __DEV__ === 'undefined' \|\| !__DEV__ \|\| \(Platform.OS !== 'android' && Platform.OS !== 'ios'\)/);
+  assert.match(provider, /return Object.freeze\(\{ status: 'blocked', adapter: null \}\)/);
+  assert.equal((provider.match(/\bgetNativeV10DevelopmentOwner\(/g) ?? []).length, 1);
+  assert.match(provider, /createIntegratedAccountScreenAdapter\(getNativeV10DevelopmentOwner\(\)\)/);
+  assert.match(provider, /return Object.freeze\(\{ status: 'restart-required', adapter: null \}\)/);
+  assert.match(provider, /const selection = selectV10Development\(\)/);
+  assert.match(provider, /<AccountsContext.Provider value=\{selection\}>/);
+  assert.doesNotMatch(provider, /getNativeSyntheticAccountsOwner\(|getNativeV10AccountCandidate\(/);
+  assert.doesNotMatch(provider, /useEffect\(|\.initialize\(|\.close\(|\bopenSyntheticAccountsConnection\(/);
 });
 
 test('blocked root cannot initialize or expose a runtime', async () => {
