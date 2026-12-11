@@ -14,12 +14,12 @@ test('Borrowed-only Loan draft has no direction, initializes from explicit local
   assert.equal(updateAccountSetup(initial, { type: 'group.select', group: 'loan', today: '2027-02-29' }, prefs), initial);
   let state = updateAccountSetup(initial, { type: 'group.select', group: 'loan', today }, prefs);
   assert.deepEqual(state.drafts.loan, {
-    name: '', currency: 'USD', principal: '', emiAmount: '', fees: '', interestRate: '', firstEmiDate: today, moreDetailsOpen: false,
+    name: '', currency: 'USD', principal: '', emiAmount: '', fees: '', otherCharges: '', interestRate: '', startDate: today, firstEmiDate: today, moreDetailsOpen: false,
   });
   assert.equal(updateAccountSetup(state, { type: 'mode', action: { type: 'open' } }, prefs), state);
   assert.equal(updateAccountSetup(state, { type: 'loan.money', field: 'fees', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: 'hidden' }, prefs), state);
   assert.equal(updateAccountSetup(state, { type: 'loan.rate', value: 'hidden' }, prefs), state);
-  state = updateAccountSetup(state, { type: 'name', group: 'loan', value: 'Example loan' }, prefs);
+  state = updateAccountSetup(state, { type: 'name', group: 'loan', formRevision: state.formRevision, value: 'Example loan' }, prefs);
   state = updateAccountSetup(state, { type: 'loan.money', field: 'principal', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: '9000' }, prefs);
   state = updateAccountSetup(state, { type: 'loan.money', field: 'emiAmount', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: '120.25' }, prefs);
   state = updateAccountSetup(state, { type: 'loan.details.toggle' }, prefs);
@@ -40,14 +40,14 @@ test('Borrowed-only Loan draft has no direction, initializes from explicit local
   state = updateAccountSetup(state, { type: 'group.select', group: 'loan', today: '2028-02-01' }, prefs);
   assert.equal(state.drafts.loan, loan);
   state = switchCurrency(state, 'loan', 'EUR', prefs);
-  assert.deepEqual(state.drafts.loan, { name: 'Example loan', currency: 'EUR', principal: '', emiAmount: '', fees: '', interestRate: '8.5', firstEmiDate: today, moreDetailsOpen: true });
+  assert.deepEqual(state.drafts.loan, { name: 'Example loan', currency: 'EUR', principal: '', emiAmount: '', fees: '', otherCharges: '', interestRate: '8.5', startDate: today, firstEmiDate: today, moreDetailsOpen: true });
   state = updateAccountSetup(state, { type: 'loan.money', field: 'principal', currency: 'EUR', moneyRevision: 1, formRevision: state.formRevision, value: '11' }, prefs);
   state = updateAccountSetup(state, { type: 'loan.money', field: 'emiAmount', currency: 'EUR', moneyRevision: 1, formRevision: state.formRevision, value: '2' }, prefs);
   state = updateAccountSetup(state, { type: 'loan.money', field: 'fees', currency: 'EUR', moneyRevision: 1, formRevision: state.formRevision, value: '1' }, prefs);
   state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
   state = updateAccountSetup(state, { type: 'group.select', group: 'wallet' }, prefs);
   state = reconcileAccountSetup(state, { ...prefs, subCodes: ['INR'] });
-  assert.deepEqual(state.drafts.loan, { name: 'Example loan', currency: 'USD', principal: '', emiAmount: '', fees: '', interestRate: '8.5', firstEmiDate: today, moreDetailsOpen: true });
+  assert.deepEqual(state.drafts.loan, { name: 'Example loan', currency: 'USD', principal: '', emiAmount: '', fees: '', otherCharges: '', interestRate: '8.5', startDate: today, firstEmiDate: today, moreDetailsOpen: true });
   assert.equal(state.drafts.wallet, wallet);
   assert.equal(reconcileAccountSetup(state, prefs), state);
   assert.equal(createAccountSetupSession().drafts.loan, undefined);
@@ -116,4 +116,51 @@ test('calendar header abbreviates all months without changing full date or acces
   assert.deepEqual(formatCalendarNavigationLabel({ year: 2026, month: 12 }, 'year'), { label: '2026', accessibilityLabel: '2026' });
   assert.deepEqual(formatCalendarNavigationLabel({ year: 1, month: 1 }, 'year'), { label: '0001', accessibilityLabel: '0001' });
   assert.deepEqual(formatCalendarNavigationLabel({ year: 2026, month: 13 }, 'month'), { label: '', accessibilityLabel: '' });
+});
+
+test('Loan Start Date uses a separate calendar target and rejects stale first-field callbacks', () => {
+  let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group: 'loan', today }, prefs);
+  state = updateAccountSetup(state, { type: 'calendar.open', group: 'loan', loanField: 'startDate' }, prefs);
+  const start = state.calendarDatePicker; assert.ok(start);
+  assert.equal(start.loanField, 'startDate');
+  state = updateAccountSetup(state, { type: 'calendar.navigate', key: start.key, revision: start.revision,
+    intent: { type: 'step', part: 'month', step: -1 } }, prefs);
+  const moved = state.calendarDatePicker; assert.ok(moved);
+  assert.equal(moved.loanField, 'startDate');
+  assert.equal(updateAccountSetup(state, { type: 'calendar.select', key: start.key, revision: start.revision, value: '2027-12-10' }, prefs), state);
+  state = updateAccountSetup(state, { type: 'calendar.select', key: moved.key, revision: moved.revision, value: '2027-12-10' }, prefs);
+  assert.equal(state.drafts.loan?.startDate, '2027-12-10');
+  assert.equal(state.drafts.loan?.firstEmiDate, today);
+  state = updateAccountSetup(state, { type: 'calendar.open', group: 'loan' }, prefs);
+  const emi = state.calendarDatePicker; assert.ok(emi);
+  assert.notEqual(emi.key, moved.key);
+  assert.equal(updateAccountSetup(state, { type: 'calendar.select', key: moved.key, revision: moved.revision, value: '2028-01-20' }, prefs), state);
+  state = updateAccountSetup(state, { type: 'calendar.select', key: emi.key, revision: emi.revision, value: '2028-01-20' }, prefs);
+  assert.equal(state.drafts.loan?.firstEmiDate, '2028-01-20');
+  assert.equal(state.drafts.loan?.startDate, '2027-12-10');
+  state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
+  state = updateAccountSetup(state, { type: 'group.select', group: 'investment', today }, prefs);
+  assert.equal(updateAccountSetup(state, { type: 'calendar.open', group: 'investment', loanField: 'startDate' }, prefs), state);
+});
+
+test('Other Charges require More Details and reset with currency even when no other amount is entered', () => {
+  let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group: 'loan', today }, prefs);
+  const edit = (value: string) => ({ type: 'loan.money' as const, field: 'otherCharges' as const, value,
+    currency: state.drafts.loan!.currency, moneyRevision: state.moneyRevisions.loan, formRevision: state.formRevision });
+  assert.equal(updateAccountSetup(state, edit('25'), prefs), state);
+  state = updateAccountSetup(state, { type: 'loan.details.toggle' }, prefs);
+  state = updateAccountSetup(state, edit('25.50'), prefs);
+  const stale = edit('50');
+  state = updateAccountSetup(state, edit('10000000'), prefs);
+  assert.equal(state.drafts.loan?.otherCharges, '25.50');
+  assert.deepEqual(state.moneyInputErrors.loan, ['otherCharges']);
+  state = updateAccountSetup(state, edit('25.50'), prefs);
+  assert.equal(state.moneyInputErrors.loan?.length, 0);
+  state = updateAccountSetup(state, { type: 'loan.details.toggle' }, prefs);
+  assert.equal(state.drafts.loan?.otherCharges, '25.50');
+  state = switchCurrency(state, 'loan', 'EUR', prefs);
+  assert.equal(state.drafts.loan?.otherCharges, '');
+  assert.equal(state.drafts.loan?.startDate, today);
+  state = updateAccountSetup(state, { type: 'loan.details.toggle' }, prefs);
+  assert.equal(updateAccountSetup(state, stale, prefs), state);
 });

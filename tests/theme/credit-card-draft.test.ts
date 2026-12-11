@@ -3,23 +3,23 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultCurrencyPreferences, type CurrencyPreferences } from '../../src/shared/currency/currency-preference';
 import { createAccountSetupSession, reconcileAccountSetup, updateAccountSetup, type AccountSetupAction } from '../../src/features/accounts/account-setup-session';
-import { CARD_MONTH_DAYS, formatCardMonthDay, isCardMonthDay } from '../../src/features/accounts/credit-card-draft';
+import { CARD_MONTH_DAYS, formatCardMonthDay, isCardMonthDay, creditCardDraftMetrics, createCreditCardDraft } from '../../src/features/accounts/credit-card-draft';
 
 const prefs: CurrencyPreferences = { ...defaultCurrencyPreferences(), mainCode: 'USD', subCodes: ['INR', 'EUR'] };
 
 test('Credit Card has independent name, two monetary inputs and day-only defaults', () => {
   let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group: 'credit-card' }, prefs);
   assert.deepEqual(state.drafts['credit-card'], {
-    name: '', currency: 'USD', availableLimit: '', creditLimit: '', billingDay: 1, dueDay: 15,
+    name: '', currency: 'USD', outstandingAmount: '', creditLimit: '', billingDay: 1, dueDay: 15,
   });
   assert.equal(updateAccountSetup(state, { type: 'mode', action: { type: 'open' } }, prefs), state);
   assert.equal(updateAccountSetup(state, { type: 'amount', group: 'wallet', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: 'stale' }, prefs), state);
-  state = updateAccountSetup(state, { type: 'name', group: 'credit-card', value: 'Everyday card' }, prefs);
-  state = updateAccountSetup(state, { type: 'card.money', field: 'availableLimit', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: '50.20' }, prefs);
+  state = updateAccountSetup(state, { type: 'name', group: 'credit-card', formRevision: state.formRevision, value: 'Everyday card' }, prefs);
+  state = updateAccountSetup(state, { type: 'card.money', field: 'outstandingAmount', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: '50.20' }, prefs);
   state = updateAccountSetup(state, { type: 'card.money', field: 'creditLimit', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: '1200' }, prefs);
-  assert.equal(state.drafts['credit-card']?.availableLimit, '50.20');
+  assert.equal(state.drafts['credit-card']?.outstandingAmount, '50.20');
   assert.equal(state.drafts['credit-card']?.creditLimit, '1200');
-  const superseded = { type: 'card.money', field: 'outstanding', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: '999' } as unknown as AccountSetupAction;
+  const superseded = { type: 'card.money', field: 'availableLimit', currency: 'USD', moneyRevision: 0, formRevision: state.formRevision, value: '999' } as unknown as AccountSetupAction;
   assert.equal(updateAccountSetup(state, superseded, prefs), state);
   state = updateAccountSetup(state, { type: 'card.day.open', field: 'billingDay' }, prefs);
   state = updateAccountSetup(state, { type: 'card.day.select', key: state.cardDayPicker!.key, value: 31 }, prefs);
@@ -38,15 +38,15 @@ test('Credit Card has independent name, two monetary inputs and day-only default
   assert.equal(state.drafts['credit-card'], card);
   state = switchCurrency(state, 'credit-card', 'EUR', prefs);
   assert.deepEqual(state.drafts['credit-card'], {
-    name: 'Everyday card', currency: 'EUR', availableLimit: '', creditLimit: '', billingDay: 31, dueDay: 15,
+    name: 'Everyday card', currency: 'EUR', outstandingAmount: '', creditLimit: '', billingDay: 31, dueDay: 15,
   });
-  state = updateAccountSetup(state, { type: 'card.money', field: 'availableLimit', currency: 'EUR', moneyRevision: 1, formRevision: state.formRevision, value: '17.10' }, prefs);
+  state = updateAccountSetup(state, { type: 'card.money', field: 'outstandingAmount', currency: 'EUR', moneyRevision: 1, formRevision: state.formRevision, value: '17.10' }, prefs);
   state = updateAccountSetup(state, { type: 'card.money', field: 'creditLimit', currency: 'EUR', moneyRevision: 1, formRevision: state.formRevision, value: '500' }, prefs);
   state = updateAccountSetup(state, { type: 'picker.open' }, prefs);
   state = updateAccountSetup(state, { type: 'group.select', group: 'wallet' }, prefs);
   state = reconcileAccountSetup(state, { ...prefs, subCodes: ['INR'] });
   assert.deepEqual(state.drafts['credit-card'], {
-    name: 'Everyday card', currency: 'USD', availableLimit: '', creditLimit: '', billingDay: 31, dueDay: 15,
+    name: 'Everyday card', currency: 'USD', outstandingAmount: '', creditLimit: '', billingDay: 31, dueDay: 15,
   });
   assert.equal(state.drafts.bank, bank);
   assert.equal(state.bankModes, modes);
@@ -88,4 +88,45 @@ test('Day picker accepts only integer days 01–31, guards stale keys and cancel
   state = updateAccountSetup(state, { type: 'card.day.select', key: state.cardDayPicker!.key, value: 31 }, prefs);
   assert.equal(state.cardDayPicker, null);
   assert.equal(state.drafts['credit-card'], selected);
+});
+
+test('Outstanding-first draft calculates exact available limit and utilization, including explicit zero and full limit', () => {
+  for (const currency of ['INR','USD','EUR','GBP'] as const) {
+    const draft = { ...createCreditCardDraft(currency), creditLimit: '50000', outstandingAmount: '7500' };
+    assert.deepEqual(creditCardDraftMetrics(draft, false), {
+      availableLimit: { currency, minorUnits: 4250000 }, utilizationBasisPoints: 1500,
+    });
+    assert.deepEqual(creditCardDraftMetrics({ ...draft, outstandingAmount: '0' }, false), {
+      availableLimit: { currency, minorUnits: 5000000 }, utilizationBasisPoints: 0,
+    });
+    assert.deepEqual(creditCardDraftMetrics({ ...draft, outstandingAmount: '50000.00' }, false), {
+      availableLimit: { currency, minorUnits: 0 }, utilizationBasisPoints: 10000,
+    });
+  }
+});
+test('Calculated Card values stay unavailable on blank, incomplete, overlimit, unsupported or rejected edits', () => {
+  const draft = { ...createCreditCardDraft('INR'), creditLimit: '1000', outstandingAmount: '25.67' };
+  for (const outstandingAmount of ['', '0.', '.5', '-1', '1000.01', '1.001', '10000000', ' 0']) {
+    assert.equal(creditCardDraftMetrics({ ...draft, outstandingAmount }, false), null);
+  }
+  for (const creditLimit of ['', '0', '0.00', '-1', '1.001', '25.66', '10000000']) {
+    assert.equal(creditCardDraftMetrics({ ...draft, creditLimit }, false), null);
+  }
+  assert.equal(creditCardDraftMetrics(draft, true), null);
+  assert.equal(creditCardDraftMetrics({ ...draft, currency: 'JPY' as typeof draft.currency }, false), null);
+  let state = updateAccountSetup(createAccountSetupSession(), { type: 'group.select', group: 'credit-card' }, prefs);
+  const origin = { currency: 'USD' as const, formRevision: state.formRevision, moneyRevision: state.moneyRevisions['credit-card'] };
+  state = updateAccountSetup(state, { type: 'card.money', field: 'creditLimit', value: '1000', ...origin }, prefs);
+  state = updateAccountSetup(state, { type: 'card.money', field: 'outstandingAmount', value: '50', ...origin }, prefs);
+  const metrics = () => creditCardDraftMetrics(state.drafts['credit-card']!, !!state.moneyInputErrors['credit-card']?.length);
+  assert.equal(metrics()?.availableLimit.minorUnits, 95000);
+  state = updateAccountSetup(state, { type: 'card.money', field: 'outstandingAmount', value: '10000000', ...origin }, prefs);
+  assert.equal(state.drafts['credit-card']?.outstandingAmount, '50');
+  assert.equal(metrics(), null);
+  state = updateAccountSetup(state, { type: 'card.money', field: 'outstandingAmount', value: '50', ...origin }, prefs);
+  assert.equal(metrics()?.availableLimit.minorUnits, 95000);
+  state = switchCurrency(state, 'credit-card', 'EUR', prefs);
+  assert.equal(metrics(), null);
+  assert.equal(state.drafts['credit-card']?.outstandingAmount, '');
+  assert.equal(state.drafts['credit-card']?.creditLimit, '');
 });
