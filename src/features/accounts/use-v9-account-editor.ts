@@ -199,7 +199,7 @@ export function useV9AccountEditor(runtime: EditorRuntime | null, rendered: Shar
       tap(); void b.lease.retryRefresh();
     }
   }
-  let detail = rendered.kind === 'loan' ? 'Review the Basic Loan schedule before saving. EMI and interest rate are needed for calculation.' :
+  let detail = rendered.kind === 'loan' ? 'Basic Loan requires EMI Amount and an annual Interest Rate (%). Find the rate under More Details; enter 0 only for a zero-interest loan. Review before saving.' :
     rendered.kind === 'investment' ? 'Review the recorded Investment position before saving.' : 'Review the current account details.';
   switch (owned?.status) {
     case 'preparing': case 'saving': detail = 'Saving synthetic account. Keep this screen open.'; break;

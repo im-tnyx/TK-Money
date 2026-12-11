@@ -20,7 +20,7 @@ export function LoanFields({ name, principal, emiAmount, fees, otherCharges, int
       display={startDateDisplay} showChevron={false} />
     <CalendarDateField label="First EMI Date" value={firstEmiDate} expanded={dateExpanded} disabled={dateDisabled} onOpen={onOpenDate}
       display={firstEmiDateDisplay} showChevron={false} />
-    <Pressable accessibilityRole="button" accessibilityLabel="More Details" accessibilityState={{ expanded: moreDetailsOpen, disabled }}
+    <Pressable accessibilityRole="button" accessibilityLabel="More Details" accessibilityHint="Annual interest rate needed for Basic Loan calculation, plus optional fees and charges" accessibilityState={{ expanded: moreDetailsOpen, disabled }}
       disabled={disabled} onPress={onToggleDetails} style={({ pressed }) => (pressed || disabled) && styles.muted}>
       <AccountFieldRow leading={{ icon: 'details' }}>
         <Text style={[styles.label, typographyTokens.body, fontStyle('600'), { color: colors.textPrimary }]}>More Details</Text>

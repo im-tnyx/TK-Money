@@ -9,14 +9,14 @@ This is the compact live resume index for TK-Money Account work on Draft PR #31,
 | Repository / branch | im-tnyx/TK-Money / `feat/finance-domain-foundation` |
 | PR / tracking | [Draft #31](https://github.com/im-tnyx/TK-Money/pull/31) / [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9) (open) |
 | Coordinator / implementation owner | Repository owner / ChatGPT bounded V10 development activation; owner physical testing at consolidated milestone |
-| Last tested implementation SHA | `7c452ce515f34a1039bff5ec98796c0427fe9910` TypeScript/theme/finance/data PASS, preview 550/551 (stale Manage icon count), 2005/2006 tests; bundles skipped. Fresh keyboard repair CI pending. |
+| Last tested implementation SHA | `b0386bc42c0913451d398536f224d2c3c57ce973` locked CI 2006/2006 PASS, TypeScript and both JS bundles; owner-reported keyboard repair PASS. Step 07 copy clarification fresh CI pending. |
 | Last observed main | `6c855788e280bc59ebf131509cd1788fc3393d8c` |
-| Current active slice | [Step 06](tasks/2026-12-11-v10-development-activation.md#step-06--owner-createsave-receipt-and-keyboard-visibility-repair-2026-12-11-ist): owner-reported six-group Save PASS; shared lower-field keyboard visibility repair, device confirmation pending. |
-| Current product state | Single V10 development runtime; owner reports all six Save successful. Keyboard typing visibility issue found and source repair candidate; Detail/Manage/persistence and platform metadata pending. Retained data untouched; production/retained migration blocked. |
+| Current active slice | [Step 07 Account development scope freeze](tasks/2026-12-11-v10-development-activation.md#step-07--account-module-development-completion-and-scope-freeze-2026-12-11-ist): bounded source completion review and Basic Loan guidance clarification; review candidate pending fresh CI. |
+| Current product state | Single V10 development runtime; all six Create/Save/Overview/Detail connected, Manage all six visible with Cash/Bank lifecycle only. Owner reports six-group Save and keyboard PASS; remaining Detail/Manage/persistence and device metadata unverified. No parallel V3 runtime; retained data untouched, production blocked. |
 | Last completed evidence | [Stock close receipt](tasks/2026-12-11-account-native-close-failure-review.md#stock-close-physical-android-owner-receipt-2026-12-11-ist): hosted generated-project/build PASS, owner reports SQLITE_BUSY(5), terminal guard, recovery balance 10000/schema 1/one seed receipt/integrity ok/witness verified/both closed PASS. Physical evidence gaps pending; no duplicate emulator. |
-| Next safe action | Verify fresh CI and sync existing Expo Go source. Owner rechecks only affected lower field typing, no duplicate six-group Save; complete ordinary Detail/Manage/persistence acceptance, then Step 07. |
-| Project #3 | PENDING_SYNC: canonical item unavailable; overall Blocked for integrity/production, development In Progress; observed 2026-12-11T07:11:45.685Z; preserve metadata. |
-| Approval | Owner requested Step 06 and reported keyboard UX defect; bounded shared keyboard repair, no retained migration/deletion, production, APK rerun, publication, merge or protection change. |
+| Next safe action | Verify Step 07 exact-head CI; prepare dependency-based delivery map against live main (read-only planning). Record outstanding ordinary device observations without duplicate Saves. Separate owner approval for branch creation, protected workflow disposition and merge. |
+| Project #3 | PENDING_SYNC: canonical item unavailable; overall Blocked for integrity/production/merge, development review candidate pending CI; observed 2026-12-11T07:20:27.377Z; preserve metadata. |
+| Approval | Owner confirmed keyboard repair and explicitly requested Step 07 development completion; bounded UX copy clarification and scope freeze only. No expanded financial rules, retained migration/deletion, production, APK rerun, publication, branch split, merge or protection change. |
 
 ## Owner-directed sole V10 development sequence (2026-12-11 IST)
 

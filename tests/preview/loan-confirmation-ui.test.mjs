@@ -8,6 +8,13 @@ test('Loan confirmation uses the single existing sheet and shared Button, with f
   const screen = read(feature + 'add-account-screen.tsx');
   const sheet = read(feature + 'account-group-picker.tsx');
   const content = read(feature + 'loan-confirmation-content.tsx');
+  const fields = read(feature + 'loan-fields.tsx');
+  const editor = read(feature + 'use-v9-account-editor.ts');
+  assert.match(editor, /Basic Loan requires EMI Amount and an annual Interest Rate \(%\)\. Find the rate under More Details; enter 0 only for a zero-interest loan\. Review before saving\./);
+  assert.match(fields, /accessibilityLabel="More Details" accessibilityHint="Annual interest rate needed for Basic Loan calculation, plus optional fees and charges"/);
+  assert.match(fields, /label="EMI Amount \(Optional\)"/);
+  assert.match(fields, /\{moreDetailsOpen && <>[\s\S]*?label="Interest Rate \(%\) \(Optional\)"/);
+  assert.match(content, /'missing-terms': 'Enter the EMI amount and annual interest rate\. Use zero only if the rate is actually zero\.'/);
   assert.match(screen, /loanReview=\{loanReview\}/);
   assert.equal((sheet.match(/<BottomSheet\b/g) ?? []).length, 1);
   assert.match(sheet, /loanReview \? <LoanConfirmationContent \{\.\.\.loanReview\} \/>/);
