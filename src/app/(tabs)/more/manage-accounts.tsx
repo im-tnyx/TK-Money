@@ -1,6 +1,5 @@
-import { ManageAccountsScreen } from '../../../features/accounts/manage-accounts-screen';
-import { useManageAccounts } from '../../../features/accounts/use-manage-accounts';
+import { AccountEntryUnavailable } from '../../../features/accounts/account-entry-unavailable';
 
 export default function ManageAccountsRoute() {
-  return <ManageAccountsScreen {...useManageAccounts()} />;
+  return <AccountEntryUnavailable kind="manage" />;
 }

@@ -108,7 +108,7 @@ test('navigation material has a single theme-driven layer and route-local scroll
   assert.match(navigation, /tabBarBackground: \(\) => <SurfaceBackground variant="bar" borderEdge="top" \/>/);
   assert.match(top, /<SurfaceBackground variant="bar" borderEdge="bottom" \/>/);
   assert.match(tabs, /<BackdropTargetProvider>/);
-  assert.match(route, /<BackdropTargetProvider><AddAccountScreen \{\.\.\.model\} \/><\/BackdropTargetProvider>/);
+  assert.match(route, /<BackdropTargetProvider><AccountEntryUnavailable kind="add" \/><\/BackdropTargetProvider>/);
   assert.match(targets, /export function useFocusedBackdrop\(\)/);
   assert.match(targets, /Platform\.OS === 'android' && glassEffect === 'native'/);
   assert.match(targets, /if \(nativeTarget\) setTarget\(backdropRef\)/);

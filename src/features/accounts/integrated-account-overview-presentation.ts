@@ -16,6 +16,7 @@ type Options = Readonly<{
   tap: () => void;
   refreshing: boolean;
   onPullRefresh: () => void;
+  entryRoutesReady?: boolean;
 }>;
 const warning = 'Synthetic test storage only. Do not enter real financial data. ';
 
@@ -48,7 +49,7 @@ export function buildIntegratedAccountOverviewPresentation(adapter: IntegratedOv
         ? 'Account totals could not be verified.' : 'Currency preferences unavailable.');
     } catch { message = warning + 'Account totals could not be verified.'; }
   }
-  const addDisabled = !status.entryAllowed || overview === null;
+  const addDisabled = options.entryRoutesReady === false || !status.entryAllowed || overview === null;
   function enter(target: IntegratedAccountScreenTarget) {
     if (addDisabled || !options.isCurrencyCurrent()) return;
     if (target.kind === 'detail' && !overview?.groups.some(group => group.rows.some(row => row.id === target.accountId))) return;

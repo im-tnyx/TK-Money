@@ -131,7 +131,7 @@ test('Manage Accounts shares the Add Account route and admits synthetic Cash and
   assert.doesNotMatch(more, /<MaterialTabIcon name="account_balance_wallet"/);
   assert.match(controller, /onOpenManageAccounts: \(\) => \{ navigationGate\.current\.open\(\(\) => router\.push\('\/\(tabs\)\/more\/manage-accounts'\), tap\)/);
   assert.match(layout, /<Stack.Screen name="manage-accounts" options=\{\{ title: 'Manage Accounts', gestureEnabled: true, animation: settingsStackAnimation\(reduceMotion\) \}\}/);
-  assert.match(route, /<ManageAccountsScreen \{\.\.\.useManageAccounts\(\)\} \/>/);
+  assert.match(route, /<AccountEntryUnavailable kind="manage" \/>/);
   assert.match(view, /<SettingsScaffold title="Manage Accounts" onBack=\{onBack\} rightAction=\{\{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}\}/);
   assert.match(account, /rightAction: \{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}/);
   assert.match(back, /const enabled = __DEV__ && synthetic/);

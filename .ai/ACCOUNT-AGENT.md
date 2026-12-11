@@ -9,14 +9,14 @@ This is the compact live resume index for TK-Money Account work on Draft PR #31,
 | Repository / branch | im-tnyx/TK-Money / `feat/finance-domain-foundation` |
 | PR / tracking | [Draft #31](https://github.com/im-tnyx/TK-Money/pull/31) / [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9) (open) |
 | Coordinator / implementation owner | Repository owner / ChatGPT bounded V10 development activation; owner physical testing at consolidated milestone |
-| Last tested implementation SHA | `5a91337bc264ce7c1eecd6da11f64cc6409c055a` locked CI 1999/1999 PASS; NRL hosted Kotlin compile FAIL, no artifact. Step 01 fresh CI pending. |
+| Last tested implementation SHA | `1d1975ace325049debc9c5f1656072061cae01b7` locked CI 2001/2001 PASS; Step 02 candidate CI pending; prior NRL compile FAIL, no artifact. |
 | Last observed main | `6c855788e280bc59ebf131509cd1788fc3393d8c` |
-| Current active slice | [V10 development activation, step 01](tasks/2026-12-11-v10-development-activation.md): separate guarded database foundation, provider/routes inactive; old NRL diagnostic unresolved. |
-| Current product state | V3 Cash/Bank synthetic selection until cutover; sole fresh-file V10 development owner implemented but unselected; retained migration and production blocked. |
+| Current active slice | [V10 development activation, step 02](tasks/2026-12-11-v10-development-activation.md#step-02--sole-v10-provider-selection-2026-12-11-ist): provider selects one fresh V10 adapter; overview initialization/recovery only, entry routes guarded until Step 03. |
+| Current product state | V10 sole development selection in candidate source; V3 live selection removed, retained file untouched; Add/Detail/Manage temporarily blocked, production/retained migration blocked. |
 | Last completed evidence | [Stock close receipt](tasks/2026-12-11-account-native-close-failure-review.md#stock-close-physical-android-owner-receipt-2026-12-11-ist): hosted generated-project/build PASS, owner reports SQLITE_BUSY(5), terminal guard, recovery balance 10000/schema 1/one seed receipt/integrity ok/witness verified/both closed PASS. Physical evidence gaps pending; no duplicate emulator. |
-| Next safe action | Verify exact candidate locked CI, then sole V10 provider/route integration and full process restart; no parallel V3 runtime/fallback or retained file migration. Consolidated Expo Go testing after integration. |
-| Project #3 | PENDING_SYNC: intended overall Blocked (required integrity and production gates), development slice In Progress; direct canonical item unavailable, preserve metadata; observed 2026-12-11T05:24:08.512Z |
-| Approval | Owner requested sole V10 development runtime (V3 retirement without deleting its database), approved roadmap Step 01 via start kare; no retained migration, production activation, APK rerun, merge or protection change. |
+| Next safe action | Verify exact Step 02 CI, then wire existing native Add/Detail/Manage routes to one V10 adapter and remove temporary entry guards. Consolidated Expo Go acceptance only after integration, full process restart. |
+| Project #3 | PENDING_SYNC: canonical item unavailable; overall Blocked for required integrity/production gates, development In Progress; observed 2026-12-11T05:28:57.791Z; preserve metadata. |
+| Approval | Owner explicitly approved Step 02 after Step 01; no retained migration, production, APK rerun, merge or protection change. |
 
 ## Owner-directed sole V10 development sequence (2026-12-11 IST)
 

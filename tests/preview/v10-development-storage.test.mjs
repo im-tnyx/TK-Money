@@ -4,7 +4,7 @@ import test from 'node:test';
 
 const read = path => readFileSync(path, 'utf8');
 
-test('V10 development uses a fixed separate reserved filename and the existing exclusive owner, without activating routes', () => {
+test('V10 development uses a fixed separate reserved filename and the existing exclusive owner', () => {
   const native = read('src/data/sqlite/native-database.ts');
   const candidate = read('src/platform/accounts/native-v10-account-candidate.ts');
   const provider = read('src/platform/accounts/accounts-provider.tsx');
@@ -27,6 +27,7 @@ test('V10 development uses a fixed separate reserved filename and the existing e
   assert.match(fresh, /createReservedSyntheticConnectionOpener\(candidate, 'v10-development'\)/);
   assert.doesNotMatch(fresh, /\.initialize\(|getNativeV10AccountCandidate\(|getNativeSyntheticAccountsOwner\(/);
   assert.match(provider, /const owner = createNativeAccountsOwner\(null\)/);
-  assert.doesNotMatch(provider + routes, /getNativeV10DevelopmentOwner|SYNTHETIC_V10_DEVELOPMENT_DATABASE_NAME/);
+  assert.match(provider, /createIntegratedAccountScreenAdapter\(getNativeV10DevelopmentOwner\(\)\)/);
+  assert.doesNotMatch(routes, /getNativeV10DevelopmentOwner|SYNTHETIC_V10_DEVELOPMENT_DATABASE_NAME/);
   assert.doesNotMatch(native, /deleteDatabase|DROP TABLE/);
 });

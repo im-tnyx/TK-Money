@@ -10,9 +10,10 @@ test('production stays blocked and synthetic native storage requires explicit de
   const screen = read('src/features/accounts/account-screen.tsx');
   const editor = read('src/features/accounts/use-add-account.ts');
   assert.match(provider, /const owner = createNativeAccountsOwner\(null\)/);
-  assert.match(provider, /const syntheticOwner = __DEV__ && \(Platform.OS === 'android' \|\| Platform.OS === 'ios'\)\s*\? getNativeSyntheticAccountsOwner\(\) : null/);
-  assert.match(provider, /useState<typeof syntheticOwner>\(\(\) => selectedOwner\)/);
-  assert.match(provider, /selectedOwner = syntheticOwner;\s*setRoot\(syntheticOwner\)/);
+  assert.match(provider, /typeof __DEV__ === 'undefined' \|\| !__DEV__ \|\| \(Platform.OS !== 'android' && Platform.OS !== 'ios'\)/);
+  assert.match(provider, /createIntegratedAccountScreenAdapter\(getNativeV10DevelopmentOwner\(\)\)/);
+  assert.match(provider, /const selection = selectV10Development\(\)/);
+  assert.doesNotMatch(provider, /getNativeSyntheticAccountsOwner\(|getNativeV10AccountCandidate\(/);
   assert.doesNotMatch(provider, /useEffect\(|\.initialize\(\)|\.close\(\)/);
   assert.match(native, /SYNTHETIC_CASH_DATABASE_NAME = 'tk-money-c1i-synthetic-cash-v2.db'/);
   assert.match(native, /typeof __DEV__ === 'undefined' \|\| !__DEV__/);
@@ -83,7 +84,8 @@ test('Add Cash and Bank Save bind one current synthetic runtime and lock the sub
   const view = read('src/features/accounts/add-account-screen.tsx');
   const provider = read('src/platform/accounts/accounts-provider.tsx');
   const runtime = read('src/features/accounts/application/shared-account-runtime.ts');
-  assert.match(provider, /useSyncExternalStore\(root\?\.subscribe/);
+  assert.match(provider, /root: null, snapshot: null, synthetic: false, enableSynthetic: undefined/);
+  assert.match(provider, /return blockedLegacy/);
   assert.match(hook, /const enabled = __DEV__ && synthetic/);
   assert.match(hook, /enabled && snapshot\?\.status === 'shared' \? snapshot.runtime : null/);
   assert.match(hook, /now.runtime !== runtime \|\|\s*now.value.status !== 'ready' \|\| now.value.busy \|\| now.value.recovery \|\| now.value.bankRecovery \|\| blocksEdits\(\)/);

@@ -11,7 +11,7 @@ import { accountAddAction } from './account-entry-navigation';
 import type { AccountAmount, BalanceTone } from './account-overview';
 import type { useAccountTab } from './use-account-tab';
 
-export function AccountScreen({ onAdd, addDisabled, overview, message, footerNotice, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, recovery, onEnableSynthetic, onTogglePreview, onOpenAccount }: ReturnType<typeof useAccountTab>) {
+export function AccountScreen({ onAdd, addDisabled, overview, message, footerNotice, preview, onRefresh, refreshLabel, onPullRefresh, refreshing, recovery, onEnableSynthetic, onTogglePreview, onOpenAccount, entryRoutesReady = true }: ReturnType<typeof useAccountTab> & { entryRoutesReady?: boolean }) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
@@ -81,7 +81,7 @@ export function AccountScreen({ onAdd, addDisabled, overview, message, footerNot
               accessibilityLabel={row.name + ', ' + (group.id !== 'credit-card' ? (row.loanOutstanding ? 'Recorded outstanding principal: ' + row.loanOutstanding.amount : row.investmentRecorded ? 'Recorded position: ' + row.amount : row.amount) : row.creditColumns
                 ? 'Balance Payable: ' + (row.creditColumns.payable?.amount ?? 'Not calculated') + ', Outstanding Balance: ' + row.creditColumns.outstanding.amount
                 : 'Balance Payable unavailable, Outstanding Balance unavailable, Net: ' + row.amount)}
-              onPress={() => onOpenAccount(row.id)} />
+              disabled={!entryRoutesReady} onPress={() => onOpenAccount(row.id)} />
           </View>)}
         </Card>
       </View>)}

@@ -9,7 +9,8 @@ import type { IntegratedAccountEntry } from './integrated-account-screen-adapter
 
 type Pull = Readonly<{ runtime: NonNullable<ReturnType<IntegratedOverviewAdapter['getRuntime']>> }>;
 
-export function useIntegratedAccountOverview(adapter: IntegratedOverviewAdapter, onEntry: (entry: IntegratedAccountEntry) => void, isSceneCurrent: () => boolean = () => true) {
+export function useIntegratedAccountOverview(adapter: IntegratedOverviewAdapter, onEntry: (entry: IntegratedAccountEntry) => void,
+    isSceneCurrent: () => boolean = () => true, entryRoutesReady = true) {
   const shown = useSyncExternalStore(adapter.subscribe, adapter.getSnapshot, adapter.getSnapshot);
   const navigation = useNavigation(), { tap } = useHapticFeedback();
   const currency = useCurrencyPreferences();
@@ -59,7 +60,7 @@ export function useIntegratedAccountOverview(adapter: IntegratedOverviewAdapter,
     });
   }
   return buildIntegratedAccountOverviewPresentation(adapter, shown, {
-    preferences, isCurrencyCurrent, isFocused, gate, tap, refreshing, onPullRefresh: pull,
+    preferences, isCurrencyCurrent, isFocused, gate, tap, refreshing, onPullRefresh: pull, entryRoutesReady,
     onEntry: entry => live.current.onEntry(entry),
   });
 }
