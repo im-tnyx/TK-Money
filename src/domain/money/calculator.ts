@@ -1,7 +1,7 @@
 import { accountAmountLimits, isAccountAmountDraft } from './amount-policy';
 import { parseMoney } from './parser';
 
-export type CalculatorKey = '+' | '-' | '×' | '÷' | '=' | '.' | '⌫' | 'Clear' | 'OK' | '0' | '00' | '000' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
+export type CalculatorKey = '+' | '-' | '×' | '÷' | '%' | '=' | '.' | '⌫' | 'Clear' | 'OK' | '0' | '00' | '000' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
 export type CalculatorPolicy = Readonly<{ currency: string; allowNegative: boolean }>;
 export type CalculatorDraft = Readonly<{ text: string; error: string | null; rejected: boolean; replaceOnDigit: boolean }>;
 export type CalculatorStep = Readonly<{ draft: CalculatorDraft; accepted?: string }>;
@@ -20,8 +20,10 @@ function assertDraft(text: string, policy: CalculatorPolicy): void {
   const terms = (negative ? text.slice(1) : text).split(operators);
   if (terms.length > MAX_TERMS) throw new Error('Too many calculation terms.');
   for (const [index, term] of terms.entries()) {
-    if (!isAccountAmountDraft(policy.currency, term) ||
-        (index < terms.length - 1 && !completeDecimal.test(term))) {
+    const percent = term.endsWith('%');
+    const amount = percent ? term.slice(0, -1) : term;
+    if (!isAccountAmountDraft(policy.currency, amount) ||
+        ((percent || index < terms.length - 1) && !completeDecimal.test(amount))) {
       throw new Error('Use valid amounts within the currency precision and digit limit.');
     }
   }
@@ -38,9 +40,11 @@ function fraction(numerator: bigint, denominator: bigint): Fraction {
   return { numerator: numerator / divisor, denominator: denominator / divisor };
 }
 function decimal(text: string): Fraction {
-  if (!completeDecimal.test(text)) throw new Error('Complete the amount or expression.');
-  const [whole, part = ''] = text.split('.');
-  return fraction(BigInt(whole + part), 10n ** BigInt(part.length));
+  const percent = text.endsWith('%');
+  const amount = percent ? text.slice(0, -1) : text;
+  if (!completeDecimal.test(amount)) throw new Error('Complete the amount or expression.');
+  const [whole, part = ''] = amount.split('.');
+  return fraction(BigInt(whole + part), 10n ** BigInt(part.length + (percent ? 2 : 0)));
 }
 function operate(left: Fraction, right: Fraction, operator: string): Fraction {
   const { numerator: a, denominator: b } = left;
@@ -53,8 +57,10 @@ function operate(left: Fraction, right: Fraction, operator: string): Fraction {
     default: throw new Error('Invalid operator.');
   }
 }
-/** Exact rational intermediates and normal precedence. Never execute code,
- * round, clamp or write money. */
+/** Exact rational intermediates and normal precedence. A postfix percent is
+ * its operand / 100. Immediately after + or -, it is relative to the
+ * accumulated left-hand subtotal (1000 + 10% = 1100). Multiplication and
+ * division continue to use ordinary ratios. Never execute code or round. */
 export function evaluateAmountExpression(input: string, policy: CalculatorPolicy): string {
   const text = normalize(input);
   assertDraft(text, policy);
@@ -65,9 +71,14 @@ export function evaluateAmountExpression(input: string, policy: CalculatorPolicy
   let sum = fraction(0n, 1n);
   let pending = '+';
   for (let index = 1; index < parts.length; index += 2) {
-    const operator = parts[index], next = decimal(parts[index + 1] ?? '');
+    const operator = parts[index], operand = parts[index + 1] ?? '';
+    const next = decimal(operand);
     if (operator === '×' || operator === '÷') term = operate(term, next, operator);
-    else { sum = operate(sum, term, pending); pending = operator; term = next; }
+    else {
+      sum = operate(sum, term, pending);
+      pending = operator;
+      term = operand.endsWith('%') ? operate(sum, next, '×') : next;
+    }
   }
   const result = operate(sum, term, pending);
   const { precision, openingMagnitude } = accountAmountLimits(policy.currency);
@@ -117,6 +128,12 @@ export function pressCalculatorKey(draft: CalculatorDraft, key: CalculatorKey, p
     }
   }
   let next = draft.text;
+  if (key === '%') {
+    // Percentage is a postfix operator, not a new digit or implicit amount.
+    // A rejected prior edit must be corrected before adding a percentage.
+    if (draft.rejected) return { draft };
+    return { draft: replaceCalculatorDraft(draft, next + '%', policy) };
+  }
   if (operators.test(key)) {
     if (next === '' || next === '-') {
       if (key !== '-' || !policy.allowNegative) return { draft: { ...draft, rejected: true, error: 'Enter an amount first.' } };

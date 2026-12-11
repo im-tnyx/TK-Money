@@ -511,7 +511,10 @@ test('icon policy preserves weight-200 linked payment modes and weight-300 accou
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const tabs = read('src/shared/ui/bottom-navigation.tsx');
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
-  assert.doesNotMatch(icons, /weight: 400, viewBox:|weight: 400;/);
+  // The owner-approved keypad Backspace is the sole weight-400 exception.
+  const accountIcons = icons.replace(/  backspace: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: '[^']+',\s*\},/, '');
+  assert.match(icons, /backspace: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
+  assert.doesNotMatch(accountIcons, /weight: 400, viewBox:|weight: 400;/);
   assert.match(more, /name="database" weight=\{200\} size=\{iconTokens.settingsRow\}/);
   assert.match(tabs, /weight=\{focused \? 300 : 200\}/);
   for (const name of ['qr_code_2', 'credit_card', 'public', 'checkbook', 'add_link', 'add', 'edit', 'delete', 'edit_line', 'arrow_right', 'arrow_drop_down', 'check', 'radio_button_checked', 'radio_button_unchecked']) {
@@ -528,7 +531,10 @@ test('bottom sheet radios use real light variants without changing default payme
   const control = read('src/shared/ui/selection-control.tsx');
   assert.match(icons, /const lightSymbols = \{[\s\S]*?radio_button_checked: symbols\.radio_button_checked,[\s\S]*?radio_button_unchecked: symbols\.radio_button_unchecked,/);
   assert.match(control, /name=\{selected \? 'radio_button_checked' : 'radio_button_unchecked'\} weight=\{200\} size=\{iconTokens\.sheetRadio\}/);
-  assert.doesNotMatch(icons, /weight: 400, viewBox:|weight: 400;/);
+  // The owner-approved keypad Backspace is the sole weight-400 exception.
+  const accountIcons = icons.replace(/  backspace: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: '[^']+',\s*\},/, '');
+  assert.match(icons, /backspace: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
+  assert.doesNotMatch(accountIcons, /weight: 400, viewBox:|weight: 400;/);
 });
 
 test('linked rows, group typography, credit card icons and investment date share compact form metrics', () => {

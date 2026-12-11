@@ -63,3 +63,49 @@ test('rejected edits never accept retained values; incomplete, signed and option
   assert.equal(pressCalculatorKey(denied.draft, 'OK', unsigned).accepted, undefined);
   assert.equal(pressCalculatorKey(createCalculatorDraft('0', unsigned), 'OK', unsigned).accepted, '0.00');
 });
+
+
+test('percentage is exact, relative after addition/subtraction and a ratio for multiplication/division', () => {
+  for (const currency of ['INR', 'USD', 'EUR', 'GBP']) {
+    const policy = { currency, allowNegative: false };
+    for (const [expression, result] of [
+      ['1000×10%', '100.00'], ['1000+10%', '1100.00'], ['1000-10%', '900.00'],
+      ['2500×18%', '450.00'], ['2500+18%', '2950.00'], ['1000÷10%', '10000.00'],
+      ['1000+12.5%', '1125.00'], ['10%', '0.10'], ['1000+0%', '1000.00'],
+      ['1000+10%+10%', '1210.00'], ['1000-10%-10%', '810.00'],
+      ['100+10%×2', '120.00'], ['100+2×10%', '100.20'], ['100×2+10%', '220.00'],
+      ['0.01×50%×2', '0.01'], ['9999999.99×100%', '9999999.99'],
+    ]) assert.equal(evaluateAmountExpression(expression, policy), result);
+    assert.throws(() => evaluateAmountExpression('100÷0%', policy), /zero/);
+    assert.throws(() => evaluateAmountExpression('0.01×50%', policy), /precision/);
+    assert.throws(() => evaluateAmountExpression('9999999+1%', policy), /limit/);
+    assert.throws(() => evaluateAmountExpression('100-150%', policy), /Negative/);
+  }
+  assert.equal(evaluateAmountExpression('100-150%', signed), '-50.00');
+  assert.equal(evaluateAmountExpression('-100+10%', signed), '-110.00');
+  assert.equal(evaluateAmountExpression('-50%', signed), '-0.50');
+  for (const text of ['%', '2+%', '2%%', '2%3', '2.%', '2%+', '2%+%', '2×%', '%2', '2%×', '2.001%', '10000000%', '2%\n']) {
+    assert.throws(() => evaluateAmountExpression(text, unsigned));
+  }
+});
+
+test('percentage key remains in the same draft, validates before OK and supports double/triple zero', () => {
+  let draft = createCalculatorDraft('', unsigned);
+  const press = (key: CalculatorKey) => { const next = pressCalculatorKey(draft, key, unsigned); draft = next.draft; return next; };
+  for (const key of ['1', '000', '+', '1', '0', '%'] as const) assert.equal(press(key).accepted, undefined);
+  assert.equal(draft.text, '1000+10%');
+  assert.equal(press('=').accepted, undefined);
+  assert.equal(draft.text, '1100.00');
+  assert.equal(press('OK').accepted, '1100.00');
+  press('2'); press('00'); assert.equal(draft.text, '200');
+  press('%'); assert.equal(draft.text, '200%');
+  press('⌫'); assert.equal(draft.text, '200');
+  press('×'); press('5'); press('0'); press('%'); assert.equal(press('OK').accepted, '100.00');
+  press('Clear'); press('%'); assert.equal(draft.rejected, true); assert.equal(press('OK').accepted, undefined);
+  press('Clear'); press('2'); press('%'); press('%'); assert.equal(draft.rejected, true); assert.equal(press('OK').accepted, undefined);
+  press('⌫'); assert.equal(draft.text, '2'); assert.equal(press('OK').accepted, '2.00');
+  const invalid = replaceCalculatorDraft(createCalculatorDraft('200', unsigned), '200%%', unsigned);
+  assert.equal(invalid.rejected, true);
+  assert.equal(pressCalculatorKey(invalid, '%', unsigned).draft, invalid);
+  assert.equal(pressCalculatorKey(invalid, 'OK', unsigned).accepted, undefined);
+});

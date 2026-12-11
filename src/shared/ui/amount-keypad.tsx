@@ -8,17 +8,17 @@ import { MaterialSymbol } from './material-symbol';
 
 const rows: readonly (readonly CalculatorKey[])[] = [
   ['+', '-', '×', '÷'],
-  ['7', '8', '9', '='],
+  ['7', '8', '9', '%'],
   ['4', '5', '6', '.'],
   ['1', '2', '3', '⌫'],
-  ['00', '0', '000', 'OK'],
+  ['00', '0', '=', 'OK'],
 ];
 const labels: Partial<Record<CalculatorKey, string>> = {
   '+': 'Add', '-': 'Subtract or negative sign', '×': 'Multiply', '÷': 'Divide',
-  '=': 'Calculate result', '.': 'Decimal point', '⌫': 'Backspace', 'OK': 'Apply amount',
+  '=': 'Calculate result', '%': 'Percentage', '.': 'Decimal point', '⌫': 'Backspace', 'OK': 'Apply amount',
   '00': 'Double zero', '000': 'Triple zero',
 };
-const operators = new Set<CalculatorKey>(['+', '-', '×', '÷', '=', '.', '⌫']);
+const operators = new Set<CalculatorKey>(['+', '-', '×', '÷', '%', '=', '.', '⌫']);
 
 /** Headerless dock, independent of app canvas/font preferences. There is still
  * only one visible amount field. Ordinary input geometry is untouched. */
@@ -41,8 +41,11 @@ export function AmountKeypad({ error, onKey, onDismiss }: {
       keyboardShouldPersistTaps="always" nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false}>
       {rows.map((row, index) => <View key={index} style={styles.row}>
         {row.map(key => <Pressable key={key} accessibilityRole="button" accessibilityLabel={labels[key] ?? key}
-          accessibilityHint={key === '⌫' ? 'Long press to clear' : undefined}
-          onPress={() => onKey(key)} onLongPress={key === '⌫' ? () => onKey('Clear') : undefined}
+          accessibilityHint={key === '⌫' ? 'Long press to clear' : key === '00' ? 'Long press for triple zero' : undefined}
+          accessibilityActions={key === '00' ? [{ name: 'tripleZero', label: 'Triple zero' }] : undefined}
+          onAccessibilityAction={key === '00' ? event => { if (event.nativeEvent.actionName === 'tripleZero') onKey('000'); } : undefined}
+          onPress={() => onKey(key)}
+          onLongPress={key === '⌫' ? () => onKey('Clear') : key === '00' ? () => onKey('000') : undefined}
           style={({ pressed }) => [styles.key, { backgroundColor: key === 'OK' ? action.backgroundColor : operators.has(key) ? appearance.operator : appearance.key }, pressed && styles.muted]}>
           {key === '⌫' ? <MaterialSymbol name="backspace" size={amountKeypadTokens.iconSize} color={appearance.foreground} />
             : <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={buttonTokens.toolbar.minimumFontScale}

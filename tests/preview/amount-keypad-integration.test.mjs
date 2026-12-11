@@ -47,7 +47,7 @@ test('headerless keypad follows the mobile appearance with contrast-safe accent 
   const keypad = read('src/shared/ui/amount-keypad.tsx');
   const tokens = read('src/shared/theme/tokens/components/amount-keypad.ts');
   const facade = read('src/shared/theme/tokens.ts');
-  assert.match(keypad, /\['\+', '-', '×', '÷'\],\s*\['7', '8', '9', '='\],\s*\['4', '5', '6', '\.'\],\s*\['1', '2', '3', '⌫'\],\s*\['00', '0', '000', 'OK'\]/);
+  assert.match(keypad, /\['\+', '-', '×', '÷'\],\s*\['7', '8', '9', '%'\],\s*\['4', '5', '6', '\.'\],\s*\['1', '2', '3', '⌫'\],\s*\['00', '0', '=', 'OK'\]/);
   assert.doesNotMatch(keypad, /<SurfaceBackground|styles\.header|styles\.close|Cancel amount entry|name="close"|financialFontStyle|fontStyle\(/);
   assert.match(keypad, /const scheme = useColorScheme\(\) \?\? \(isDark \? 'dark' : 'light'\)/);
   assert.match(keypad, /const appearance = amountKeypadTokens.appearance\[scheme\]/);
@@ -61,7 +61,12 @@ test('headerless keypad follows the mobile appearance with contrast-safe accent 
   assert.match(keypad, /<View onAccessibilityEscape=\{onDismiss\}/);
   assert.match(keypad, /<Text numberOfLines=\{1\} adjustsFontSizeToFit/);
   assert.match(keypad, /minHeight: amountKeypadTokens.keyHeight, borderRadius: amountKeypadTokens.keyRadius/);
-  assert.match(keypad, /onLongPress=\{key === '⌫' \? \(\) => onKey\('Clear'\) : undefined\}/);
+  assert.match(keypad, /onLongPress=\{key === '⌫' \? \(\) => onKey\('Clear'\) : key === '00' \? \(\) => onKey\('000'\) : undefined\}/);
+  assert.match(keypad, /'%': 'Percentage'/);
+  assert.match(keypad, /accessibilityHint=\{key === '⌫' \? 'Long press to clear' : key === '00' \? 'Long press for triple zero' : undefined\}/);
+  assert.match(keypad, /name: 'tripleZero', label: 'Triple zero'/);
+  assert.match(keypad, /actionName === 'tripleZero'\) onKey\('000'\)/);
+  assert.match(keypad, /new Set<CalculatorKey>\(\['\+', '-', '×', '÷', '%', '=', '\.', '⌫'\]\)/);
   assert.match(tokens, /keyHeight: size.dp48/);
   assert.doesNotMatch(tokens, /headerHeight|headerPadding/);
   assert.match(tokens, /appearance: amountKeypadPalette/);
