@@ -66,6 +66,10 @@ Exact source `d07d4eacf6f50acabaa1614a5c95cd8d6767d3a4`, [universal build](https
 
 Exact source `d07d4eacf6f50acabaa1614a5c95cd8d6767d3a4`. Same installed verified universal APK; previous single-viewport blocker resolved by full scrolling. Codex report and supplied screenshots corroborate ten buttons and one switch, fresh state, exact ready/committed-unacknowledged, all disabled, and recovery PASS. Operator-reported external force-stop PID 5293 absent, relaunch PID 18379 and fresh state, exactly one inspect. Full app assertion output matches balance 12500, schema 2, synthetic-op-v1, one operation, two receipts including one operation receipt, integrity ok, both closed. Accept named x86_64 emulator scenario only; raw continuation PID/log/XML files referenced but not supplied, no independent field query or production retry/native reply-loss/close-failure proof. Preserve sandboxes. Physical evidence gaps and iOS remain pending. [Detailed receipt](../../.ai/tasks/2026-12-11-account-postcommit-interruption.md#c8d3c-postcommit-emulator-continuation-acceptance-2026-12-11-ist). Retained V3/V10 cases unchanged.
 
+## Stock actual native close physical Android owner report (2026-12-11 IST)
+
+Hosted source `8f080177ce16a45a018721748e1718447c158953`, [build](https://github.com/im-tnyx/TK-Money/actions/runs/48660242476) PASS. Owner reports exact arm and recovery assertions PASS (SQLITE_BUSY(5), terminal guard, balance 10000, schema 1, one seed receipt, integrity ok, witness verified, both recovery connections closed). Physical provenance/termination pending, no duplicate emulator or repeat arm. [Detailed receipt](../../.ai/tasks/2026-12-11-account-native-close-failure-review.md#stock-close-physical-android-owner-receipt-2026-12-11-ist). V3/V10 rows unchanged; remaining native gates open.
+
 ## Android physical checklist
 
 - Exact served SHA: **PENDING**

@@ -96,3 +96,35 @@ Documentation-only owner scheduling checkpoint on observed parent `e319ff9267e0b
 ## Expo Go-first baseline preflight handoff (2026-12-11 IST)
 
 Live parent `db30b106a81ae5f7b825a30ee3ce874cbe70ede9` includes owner scheduling decision; verified latest [Mobile CI](https://github.com/im-tnyx/TK-Money/actions/runs/48654338460) 1971/1971 PASS (273/282/882/534), attribution fixture/commit check PASS, required Integrity Guard FAIL. All changes since tested close candidate 4b059fb are Markdown. Next action is [retained V3 evidence handoff](2026-12-11-account-retained-v3-baseline.md), not native instrumentation execution. Existing aggregate owner report retained; no new physical observations or device case status changes. Project #3 PENDING_SYNC; no build or activation.
+
+## Stock close physical Android owner receipt (2026-12-11 IST)
+
+Exact hosted source `8f080177ce16a45a018721748e1718447c158953`, [successful build 48660242476](https://github.com/im-tnyx/TK-Money/actions/runs/48660242476/job/149558894756), [artifact 16461649771](https://github.com/im-tnyx/TK-Money/actions/runs/48660242476/artifacts/16461649771). All hosted generated-project/install/audit/SDK/typecheck/prebuild/bundle/compile/verification/upload steps PASS. Both diagnostic audits zero vulnerabilities. Stock pinned expo-sqlite 58.0.18, SQLCipher-enabled disposable debug APK, ARM64+x86_64, ID `com.tanik.tkstoragediagnostic.s8f080177ce16`. Hosted APK SHA-256 `b63a82b804e9866dc796fb7611a1693b35bdbdb4fd996f0275b51f0cc730acf0`; ZIP 36,573,436 bytes, ZIP digest `sha256:b61998a7112ad993f63b090ecab5750457abc6daa03674b87ae50018cf365f84`, expiry 2026-12-17T22:22:09Z. Previous run 48659406874 failed Gradle foojay plugin 1.0.0 resolution; later same HEAD success without code change, cause not established.
+
+Owner reports both stock native close arm and recovery PASS after confirming installation of the linked diagnostic. Exact submitted strings match the fixture source at the reviewed hosted SHA. Physical-first/no duplicate emulator direction [PR #31](https://github.com/im-tnyx/TK-Money/pull/31#issuecomment-7602084454) supersedes emulator-first order; prior distinct emulator results preserved, this artifact x86_64 runtime NOT RUN.
+
+```text
+Close failure arm: ready / sqlite-busy-terminal
+native=SQLITE_BUSY(5)
+open=1
+close=1
+prepared=1
+operations=12
+guard=terminal
+retry/reopen/read/write=denied
+witness=closed
+
+Close failure recovery: pass
+balance=10000
+schema=1
+receipts=1 (seed=10000)
+integrity=ok
+witness=verified
+closed=both
+```
+
+PASS (owner report) for these two named assertions only. Full displayed source SHA, actual installed package/local APK checksum, device model/OS/API/runtime ABI, UTC test time, screenshots/logs, exact tap count, disabled controls and explicit Force Stop / old-new PID confirmation are not supplied. No independently verified device execution, process death, byte-identical installed APK or separate internal DB field query. Failed arm target is held terminal, not successfully closed; closed=both refers to recovery connections. Preserve sandbox and existing evidence; no repeat arm/reinstall/reset for missing metadata.
+
+Parent [Mobile CI](https://github.com/im-tnyx/TK-Money/actions/runs/48657915131/job/149550632179) PASS 1971/1971, attribution PASS; six moderate main-tree npm advisories distinct from isolated diagnostic zero audit. Required [Integrity Guard](https://github.com/im-tnyx/TK-Money/actions/runs/48659040665) FAIL; active ruleset 28328823. Canonical Issue #9 open; Project #3 item unavailable, PENDING_SYNC intended Blocked. Remote-only, local checkout and git diff --check unavailable; scoped documentation diff/blob verification, fresh CI pending. ChatGPT evidence recorder, owner physical operator; independent review unavailable.
+
+Next bounded actual native response-loss design/review and separate owner decision before diagnostic-only instrumentation or build. Stock deterministic post-COMMIT/pre-native-reply hook not established; prior post-commit fixture awaited native reply. Remaining D04/D05 native fault/identity/alias and file evidence, V3 exact source metadata, dependency advisories, R8/local-network findings, Integrity Guard and independent review remain open. iPhone standalone deferred/NOT RUN; nondeferrable iOS prerequisites still require disposition. V3 selected, V10/production blocked; no new build, provider selection, merge or bypass.
