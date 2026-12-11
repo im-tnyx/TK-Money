@@ -76,9 +76,31 @@ export function createAmountKeypadSession(onChange: (session: AmountKeypadSessio
     invalidate(id: string) { if (active?.target.id === id) dismiss(); },
     cancel(target: AmountKeypadTarget) { if (active?.target === target) dismiss(); },
     dismiss,
+    activeTarget() { return active?.target ?? null; },
     blocksSave() { return active !== null || settling; },
     rendered(session: AmountKeypadSession | null) {
       if (active === session && session === null) { settling = false; applying = false; }
     },
+  };
+}
+
+export type AmountKeypadTapPoint = Readonly<{ id: string; x: number; y: number }>;
+
+/** Observe a single outside tap without taking the native responder.
+ * Capture its starting ticket; a later focus change cannot cancel a new one. */
+export function createAmountKeypadOutsideTap(slop: number, cancel: (target: AmountKeypadTarget) => void) {
+  let start: { target: AmountKeypadTarget; point: AmountKeypadTapPoint } | null = null;
+  const reset = () => { start = null; };
+  const sameTap = (point: AmountKeypadTapPoint | null) => start !== null && point !== null &&
+    start.point.id === point.id && Math.hypot(point.x - start.point.x, point.y - start.point.y) <= slop;
+  return {
+    begin(target: AmountKeypadTarget, point: AmountKeypadTapPoint) { start = { target, point }; },
+    move(point: AmountKeypadTapPoint | null) { if (!sameTap(point)) reset(); },
+    finish(point: AmountKeypadTapPoint | null) {
+      const ticket = start && sameTap(point) ? start.target : null;
+      reset();
+      if (ticket) cancel(ticket);
+    },
+    reset,
   };
 }

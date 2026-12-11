@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createAmountKeypadSession, type AmountKeypadSession, type AmountKeypadTarget } from '../../src/shared/ui/amount-keypad-session';
+import { createAmountKeypadOutsideTap, createAmountKeypadSession, type AmountKeypadSession, type AmountKeypadTarget } from '../../src/shared/ui/amount-keypad-session';
 import type { EditorInputHandle } from '../../src/shared/ui/editor-input-focus';
 
 function fixture() {
@@ -69,4 +69,32 @@ test('invalid input and native blur cannot silently apply a previous valid amoun
   const fresh = f.target('loan-emi'); f.controller.open(fresh.ticket);
   f.controller.setFocused(false); assert.equal(f.view(), null);
   f.controller.press(fresh.ticket, 'OK'); assert.deepEqual(f.applied, []);
+});
+
+test('outside tap cancels only uncommitted entry; drag, cancellation and later field sessions stay protected', () => {
+  const f = fixture(), old = f.target('cash', '10'), next = f.target('bank', '20');
+  const tap = createAmountKeypadOutsideTap(8, f.controller.cancel);
+  const point = (x: number, y: number, id = '1') => ({ id, x, y });
+  f.ready(); f.controller.open(old.ticket); f.controller.replace(old.ticket, '10+5');
+  assert.equal(f.controller.activeTarget(), old.ticket);
+  // A moved touch cannot be mistaken for a tap even when it returns to origin.
+  tap.begin(old.ticket, point(10, 20)); tap.move(point(30, 20)); tap.finish(point(10, 20));
+  assert.equal(f.controller.activeTarget(), old.ticket);
+  tap.begin(old.ticket, point(10, 20)); tap.move(null); tap.finish(point(10, 20));
+  assert.equal(f.controller.activeTarget(), old.ticket);
+  tap.begin(old.ticket, point(10, 20)); tap.finish(point(10, 20, '2'));
+  assert.equal(f.controller.activeTarget(), old.ticket);
+  tap.begin(old.ticket, point(10, 20)); tap.reset(); tap.finish(point(10, 20));
+  assert.equal(f.controller.activeTarget(), old.ticket);
+  tap.begin(old.ticket, point(10, 20)); tap.finish(point(14, 22));
+  assert.equal(f.controller.activeTarget(), null); assert.equal(f.view(), null);
+  assert.deepEqual(f.applied, []); assert.equal(old.input.isFocused(), false);
+  assert.equal(f.controller.blocksSave(), true); f.rendered(); assert.equal(f.controller.blocksSave(), false);
+  old.refocus(); f.controller.open(old.ticket);
+  tap.begin(old.ticket, point(1, 1)); f.controller.open(next.ticket);
+  tap.finish(point(1, 1));
+  assert.equal(f.controller.activeTarget(), next.ticket); assert.equal(next.input.isFocused(), true);
+  f.controller.replace(next.ticket, '25'); f.controller.press(next.ticket, 'OK');
+  assert.deepEqual(f.applied, ['bank:25.00']); assert.equal(f.controller.activeTarget(), null);
+  tap.finish(point(1, 1)); assert.deepEqual(f.applied, ['bank:25.00']);
 });

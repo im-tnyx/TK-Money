@@ -38,8 +38,9 @@ export function AddAccountScreen({ groupLabel, groupDisabled, pickerOpen, sheetV
   <ScreenScaffold profile="editor" onSceneLayout={onSceneLayout}
     contentAccessibilityHidden={paymentMenu !== null} scrollEnabled={paymentMenu === null}
     keyboardEnabled={!sheetVisible} reduceMotion={reduceMotion}
-    keyboardDock={keypadEnabled && session ? <AmountKeypad label={session.target.label} error={session.draft.error}
-      onKey={key => keypad.controller.press(session.target, key)} onClose={() => keypad.controller.cancel(session.target)} /> : undefined}
+    keyboardDock={keypadEnabled && session ? <AmountKeypad error={session.draft.error}
+      onKey={key => keypad.controller.press(session.target, key)} onDismiss={() => keypad.controller.cancel(session.target)} /> : undefined}
+    keyboardDockTouches={keypad.outsideTouches} onKeyboardDockDrag={keypad.cancelOutsideTap}
     toolbar={{ title: 'Add Account', onBack: close, backIcon: 'close', backAccessibilityLabel: 'Close Add Account', rightAction: saveAction }}
     overlay={<>
       {paymentMenu && <BankPaymentModeMenu {...paymentMenu} />}

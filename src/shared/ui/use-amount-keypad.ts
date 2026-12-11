@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useId, useLayoutEffect, useRef, useState } from 'react';
-import { BackHandler, Keyboard } from 'react-native';
+import { BackHandler, Keyboard, findNodeHandle, type GestureResponderEvent, type ViewProps } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { createAmountKeypadSession, type AmountKeypadSession, type AmountKeypadTarget } from './amount-keypad-session';
+import { amountKeypadTokens } from '../theme/tokens';
+import { createAmountKeypadOutsideTap, createAmountKeypadSession, type AmountKeypadSession, type AmountKeypadTarget } from './amount-keypad-session';
 import { EditorInputFocusContext, type EditorInputHandle } from './editor-input-focus';
 import type { InputFieldKeyboardControl } from './input-field';
 
@@ -11,17 +12,39 @@ type AmountKeypadContextValue = {
 };
 export const AmountKeypadContext = createContext<AmountKeypadContextValue | null>(null);
 
-export function useAmountKeypad(enabled: boolean): AmountKeypadContextValue {
+export type AmountKeypadTouchHandlers = Pick<ViewProps, 'onTouchStart' | 'onTouchMove' | 'onTouchEnd' | 'onTouchCancel'>;
+type KeypadHost = AmountKeypadContextValue & { outsideTouches: AmountKeypadTouchHandlers; cancelOutsideTap: () => void };
+
+function touchPoint(event: GestureResponderEvent) {
+  return { id: String(event.nativeEvent.identifier), x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
+}
+
+export function useAmountKeypad(enabled: boolean): KeypadHost {
   const [session, setSession] = useState<AmountKeypadSession | null>(null);
   const [controller] = useState(() => createAmountKeypadSession(setSession));
-  useLayoutEffect(() => { controller.setEnabled(enabled); }, [controller, enabled]);
+  const [outsideTap] = useState(() => createAmountKeypadOutsideTap(amountKeypadTokens.touchSlop, controller.cancel));
+  useLayoutEffect(() => { controller.setEnabled(enabled); if (!enabled) outsideTap.reset(); }, [controller, enabled, outsideTap]);
   useLayoutEffect(() => { controller.rendered(session); }, [controller, session]);
   useFocusEffect(useCallback(() => {
     controller.setFocused(true);
     const back = BackHandler.addEventListener('hardwareBackPress', () => controller.dismiss());
-    return () => { back.remove(); controller.setFocused(false); };
-  }, [controller]));
-  return { controller, session };
+    return () => { back.remove(); outsideTap.reset(); controller.setFocused(false); };
+  }, [controller, outsideTap]));
+  const outsideTouches: AmountKeypadTouchHandlers = {
+    onTouchStart: event => {
+      outsideTap.reset();
+      const target = controller.activeTarget();
+      if (!target || !target.input.isFocused() || event.nativeEvent.touches.length !== 1) return;
+      // Do not dismiss on touches inside the native amount input itself.
+      const handle = findNodeHandle(target.input);
+      if (handle === null || String(event.nativeEvent.target) === String(handle)) return;
+      outsideTap.begin(target, touchPoint(event));
+    },
+    onTouchMove: event => outsideTap.move(event.nativeEvent.touches.length === 1 ? touchPoint(event) : null),
+    onTouchEnd: event => outsideTap.finish(event.nativeEvent.touches.length === 0 ? touchPoint(event) : null),
+    onTouchCancel: outsideTap.reset,
+  };
+  return { controller, session, outsideTouches, cancelOutsideTap: outsideTap.reset };
 }
 
 type AmountFieldOptions = {

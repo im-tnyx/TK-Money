@@ -28,6 +28,8 @@ type EditorProfile = {
   keyboardEnabled: boolean;
   reduceMotion: boolean;
   keyboardDock?: ReactNode;
+  keyboardDockTouches?: Pick<ViewProps, 'onTouchStart' | 'onTouchMove' | 'onTouchEnd' | 'onTouchCancel'>;
+  onKeyboardDockDrag?: () => void;
 };
 type TabProfile = { profile: 'tab'; scroll?: { refresh?: { refreshing: boolean; onRefresh: () => void } } };
 type DetailProfile = {
@@ -45,7 +47,7 @@ export type ScreenScaffoldProps = PropsWithChildren<{
 
 /** The native host stays full height; only its scroll viewport is shortened.
  * The focus context is deliberately inside the editor content, not its overlays. */
-function EditorViewport({ children, scrollEnabled, keyboardEnabled, reduceMotion, keyboardDock }: PropsWithChildren<Pick<EditorProfile, 'scrollEnabled' | 'keyboardEnabled' | 'reduceMotion' | 'keyboardDock'>>) {
+function EditorViewport({ children, scrollEnabled, keyboardEnabled, reduceMotion, keyboardDock, keyboardDockTouches, onKeyboardDockDrag }: PropsWithChildren<Pick<EditorProfile, 'scrollEnabled' | 'keyboardEnabled' | 'reduceMotion' | 'keyboardDock' | 'keyboardDockTouches' | 'onKeyboardDockDrag'>>) {
   const insets = useSafeAreaInsets();
   const topClearance = topBar.height + insets.top + accountFormTokens.topPadding;
   const keyboard = useEditorKeyboard({
@@ -53,23 +55,24 @@ function EditorViewport({ children, scrollEnabled, keyboardEnabled, reduceMotion
     topClearance, bottomClearance: accountFormTokens.verticalPadding,
     bottomSafeArea: insets.bottom, customDockActive: keyboardDock != null,
   });
+  const showDock = keyboardEnabled && scrollEnabled && !keyboard.nativeKeyboardVisible && keyboard.keyboardInset === null && keyboardDock != null;
   return <SafeAreaView edges={['left', 'right']} style={styles.screen}>
     <View ref={keyboard.hostRef} collapsable={false} onLayout={keyboard.onHostLayout}
-      style={[styles.screen, { paddingBottom: keyboard.keyboardInset ?? insets.bottom }]}>
+      style={[styles.screen, { paddingBottom: showDock ? 0 : (keyboard.keyboardInset ?? insets.bottom) }]}>
       <ScrollView ref={keyboard.scrollRef} style={styles.screen} keyboardShouldPersistTaps="handled"
         scrollEnabled={scrollEnabled} contentInsetAdjustmentBehavior="never"
         automaticallyAdjustContentInsets={false} automaticallyAdjustKeyboardInsets={false}
         scrollsChildToFocus={false} removeClippedSubviews={false}
         onLayout={keyboard.onViewportLayout} onContentSizeChange={keyboard.onContentSizeChange}
         onScroll={keyboard.onScroll} scrollEventThrottle={16}
-        onScrollBeginDrag={keyboard.onScrollBeginDrag} onScrollEndDrag={keyboard.onScrollEndDrag}
+        onScrollBeginDrag={() => { onKeyboardDockDrag?.(); keyboard.onScrollBeginDrag(); }} onScrollEndDrag={keyboard.onScrollEndDrag}
         contentContainerStyle={styles.scrollContent}>
-        <View ref={keyboard.contentRef} collapsable={false}
+        <View ref={keyboard.contentRef} collapsable={false} {...(showDock ? keyboardDockTouches : undefined)}
           style={[styles.editorContent, { paddingTop: topClearance }]}>
           <EditorInputFocusContext.Provider value={keyboard.inputFocus}>{children}</EditorInputFocusContext.Provider>
         </View>
       </ScrollView>
-      {keyboardEnabled && scrollEnabled && !keyboard.nativeKeyboardVisible && keyboard.keyboardInset === null && keyboardDock}
+      {showDock && keyboardDock}
     </View>
   </SafeAreaView>;
 }
@@ -93,7 +96,8 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
   const DetailScrollView = detailSticky ? Animated.ScrollView : ScrollView;
 
   const content = props.profile === 'editor' ? (
-    <EditorViewport scrollEnabled={props.scrollEnabled} keyboardEnabled={props.keyboardEnabled} reduceMotion={props.reduceMotion} keyboardDock={props.keyboardDock}>
+    <EditorViewport scrollEnabled={props.scrollEnabled} keyboardEnabled={props.keyboardEnabled} reduceMotion={props.reduceMotion} keyboardDock={props.keyboardDock}
+      keyboardDockTouches={props.keyboardDockTouches} onKeyboardDockDrag={props.onKeyboardDockDrag}>
       {children}
     </EditorViewport>
   ) : props.profile === 'tab' && props.scroll ? (

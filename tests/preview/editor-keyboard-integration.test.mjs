@@ -6,8 +6,8 @@ const read = (path) => readFileSync(path, 'utf8');
 
 test('editor owns exactly one residual keyboard inset and focus-aware scroll viewport', () => {
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
-  assert.match(scaffold, /<EditorViewport scrollEnabled=\{props\.scrollEnabled\} keyboardEnabled=\{props\.keyboardEnabled\} reduceMotion=\{props\.reduceMotion\} keyboardDock=\{props\.keyboardDock\}>/);
-  assert.match(scaffold, /paddingBottom: keyboard\.keyboardInset \?\? insets\.bottom/);
+  assert.match(scaffold, /<EditorViewport scrollEnabled=\{props\.scrollEnabled\} keyboardEnabled=\{props\.keyboardEnabled\} reduceMotion=\{props\.reduceMotion\} keyboardDock=\{props\.keyboardDock\}\s*keyboardDockTouches=\{props\.keyboardDockTouches\} onKeyboardDockDrag=\{props\.onKeyboardDockDrag\}>/);
+  assert.match(scaffold, /paddingBottom: showDock \? 0 : \(keyboard\.keyboardInset \?\? insets\.bottom\)/);
   assert.match(scaffold, /automaticallyAdjustContentInsets=\{false\} automaticallyAdjustKeyboardInsets=\{false\}/);
   assert.match(scaffold, /scrollsChildToFocus=\{false\} removeClippedSubviews=\{false\}/);
   assert.match(scaffold, /onLayout=\{keyboard\.onViewportLayout\} onContentSizeChange=\{keyboard\.onContentSizeChange\}/);

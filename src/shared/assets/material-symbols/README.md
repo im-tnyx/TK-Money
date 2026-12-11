@@ -79,3 +79,5 @@ The Account screen group headings, Manage Accounts headers, Account Groups built
 - Account navigation `database`, weight 300: [original Google SVG](https://github.com/google/material-design-icons/blob/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/symbols/web/database/materialsymbolsoutlined/database_wght300_24px.svg), blob `b5e3d29dca6581d03624bf942c0c8ae477614d06`; FILL=0, GRAD=0, opsz=24, native viewBox `0 -960 960 960`, shared 24dp canvas.
 
 These six optical-size-20 group variants use the same light weight as other account presentation surfaces. Existing optical sizes, canvas sizes, other paths and license are preserved. No new dependency, font, network fetch at runtime or asset duplication. Native appearance and large text remain to be verified.
+
+- Amount Keypad `backspace`: original [Google weight-300 SVG](https://github.com/google/material-design-icons/blob/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/symbols/web/backspace/materialsymbolsoutlined/backspace_wght300_24px.svg), blob `a356bf288a1d9b216200eac3a77eeb0bcc544db2`. Render through the shared MaterialSymbol at the 28dp keypad icon token, replacing the font-dependent Unicode glyph.

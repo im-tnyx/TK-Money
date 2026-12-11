@@ -27,7 +27,7 @@ test('Account editor renders safe-area gutters, controlled picker, keyboard view
   assert.match(view, /<ScreenScaffold profile="editor"/);
   assert.match(scaffold, /accountFormTokens\.horizontalPadding/);
   assert.match(scaffold, /<EditorViewport scrollEnabled=\{props\.scrollEnabled\}/);
-  assert.match(scaffold, /paddingBottom: keyboard\.keyboardInset \?\? insets\.bottom/);
+  assert.match(scaffold, /paddingBottom: showDock \? 0 : \(keyboard\.keyboardInset \?\? insets\.bottom\)/);
   assert.match(view, /rightAction: saveAction/);
   assert.match(controller, /icon: 'save' as const, accessibilityLabel: 'Save Account', disabled: !saveEditor.canSave/);
   assert.match(controller, /accountEditorInteraction\(sheetRequested, activeMenu !== null, exitRequested\)/);
