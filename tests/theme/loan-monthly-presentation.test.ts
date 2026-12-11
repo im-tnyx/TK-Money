@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AccountDetailModel, LoanDetailModel } from '../../src/features/accounts/account-detail-model';
-import { buildLoanMonthlyCards, previewLoanMonthlyCards } from '../../src/features/accounts/loan-monthly-presentation';
+import { buildLoanMonthlyCards, orderLoanMonthlyCardsForDisplay, previewLoanMonthlyCards } from '../../src/features/accounts/loan-monthly-presentation';
 
 type ScheduleItem = LoanDetailModel['schedule'][number];
 type Day = AccountDetailModel['days'][number];
@@ -49,4 +49,20 @@ test('Loan month preview preserves latest recorded month and three upcoming mont
   assert.deepEqual(previewLoanMonthlyCards(buildLoanMonthlyCards([], days)).map(card => card.month), ['2027-01']);
   assert.deepEqual(previewLoanMonthlyCards(buildLoanMonthlyCards(schedule.slice(0, 2), [])), []);
   assert.deepEqual(buildLoanMonthlyCards([], []), []);
+});
+
+test('Loan display orders recorded months newest first while schedule-only months remain chronological', () => {
+  const schedule = [scheduled('2026-11-10', 1, true), scheduled('2026-12-10', 2, true),
+    scheduled('2027-01-10', 3), scheduled('2027-02-10', 4), scheduled('2027-03-10', 5), scheduled('2027-04-10', 6)];
+  const days = [day('2027-02-12', movement('newer', 'Other Charge', '-100'), movement('earlier', 'Other Charge', '-200')),
+    day('2026-12-10', movement('opening', 'Opening Balance', '-10000'))];
+  const months = buildLoanMonthlyCards(schedule, days);
+  const display = orderLoanMonthlyCardsForDisplay(months);
+  assert.deepEqual(display.map(card => card.month), ['2027-02', '2026-12', '2026-11', '2027-01', '2027-03', '2027-04']);
+  assert.deepEqual(display[0]?.posted.map(row => row.id), ['newer', 'earlier']);
+  assert.deepEqual(months.flatMap(card => card.scheduled), schedule);
+  assert.equal(display[0], months.find(card => card.month === '2027-02'));
+  assert.deepEqual(orderLoanMonthlyCardsForDisplay(previewLoanMonthlyCards(months)).map(card => card.month), ['2027-02', '2027-01', '2027-03']);
+  assert.deepEqual(orderLoanMonthlyCardsForDisplay(buildLoanMonthlyCards(schedule, [])).map(card => card.month), schedule.map(row => row.date.slice(0, 7)));
+  assert.deepEqual(orderLoanMonthlyCardsForDisplay([]), []);
 });

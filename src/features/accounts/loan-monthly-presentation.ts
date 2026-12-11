@@ -27,6 +27,15 @@ export function buildLoanMonthlyCards(schedule: LoanDetailModel['schedule'], day
   })));
 }
 
+/** Recorded transaction months are newest first. Schedule-only months keep
+ * their due-date order. Never reorder rows or change the chronological model
+ * used to choose the nearest upcoming installments. */
+export function orderLoanMonthlyCardsForDisplay(months: readonly LoanMonthCard[]): readonly LoanMonthCard[] {
+  const recorded = months.filter(month => month.posted.length > 0).sort((a, b) => b.month.localeCompare(a.month));
+  const scheduled = months.filter(month => month.posted.length === 0).sort((a, b) => a.month.localeCompare(b.month));
+  return Object.freeze([...recorded, ...scheduled]);
+}
+
 /** Keep the most recent recorded month plus up to three upcoming schedule months.
  * View All exposes the full set, including months with only recorded movements. */
 export function previewLoanMonthlyCards(months: readonly LoanMonthCard[]): readonly LoanMonthCard[] {

@@ -134,3 +134,17 @@ test('Zero credit card position exposes empty current cycle without invented sta
   assert.deepEqual(model.days, []);
   assert.equal(model.creditCard?.amountDue, null);
 });
+
+test('latest effective date is first and latest recorded instant wins over lexical ID within a day', () => {
+  const rows = [
+    movement('z-morning', '2026-12-11', 100, '2026-12-11T09:00:00.000Z'),
+    movement('a-evening', '2026-12-11', -50, '2026-12-11T20:00:00.000Z'),
+    movement('old-date', '2026-12-10', 200, '2026-12-12T10:00:00.000Z'),
+  ];
+  const model = buildAccountDetail(account.id, history(rows, 250), format);
+  assert.deepEqual(model.days.map(day => day.date), ['2026-12-11', '2026-12-10']);
+  assert.deepEqual(model.days.flatMap(day => day.rows.map(row => [row.id, row.runningBalance])), [
+    ['a-evening', 'INR 250'], ['z-morning', 'INR 300'], ['old-date', 'INR 200'],
+  ]);
+  assert.deepEqual(buildAccountDetail(account.id, history([...rows].reverse(), 250), format), model);
+});

@@ -398,7 +398,7 @@ test('empty transaction sections omit placeholders and preserve actual Investmen
   assert.match(loan, /\{months.length > 0 && <View style=\{styles.row\}>[\s\S]*?EMI &amp; Transactions[\s\S]*?open\('schedule'\)[\s\S]*?<\/View>\}\s*\{preview.map\(month => <MonthlyCard[^>]*\/>\)\}/);
   for (const section of [investment, loan]) {
     assert.doesNotMatch(section, /preview.length \?/);
-    assert.match(section, /months.slice\(currentPage \* monthPageSize, \(currentPage \+ 1\) \* monthPageSize\)/);
+    assert.match(section, /(?:months|historyMonths).slice\(currentPage \* monthPageSize, \(currentPage \+ 1\) \* monthPageSize\)/);
     assert.match(section, /<BottomSheet visible=\{sheet !== null\} contentMounted=\{sheet !== null\}/);
   }
 });

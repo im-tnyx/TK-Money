@@ -11,7 +11,7 @@ import { MaterialTabIcon } from '../../shared/ui/material-tab-icon';
 import { SelectionRow } from '../../shared/ui/selection-row';
 import type { AccountDetailModel, LoanDetailModel } from './account-detail-model';
 import { formatCalendarDate } from './calendar-date-draft';
-import { buildLoanMonthlyCards, previewLoanMonthlyCards, type LoanMonthCard, type LoanMonthMovement } from './loan-monthly-presentation';
+import { buildLoanMonthlyCards, orderLoanMonthlyCardsForDisplay, previewLoanMonthlyCards, type LoanMonthCard, type LoanMonthMovement } from './loan-monthly-presentation';
 
 type DetailGroup = 'information' | 'statement' | 'charges';
 type ScheduleItem = LoanDetailModel['schedule'][number];
@@ -123,7 +123,8 @@ export function LoanDetailSection({ model, reduceMotion, message, notice, onRetr
   const heading = [typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
   const months = buildLoanMonthlyCards(loan?.schedule ?? [], model.days);
-  const preview = previewLoanMonthlyCards(months);
+  const preview = orderLoanMonthlyCardsForDisplay(previewLoanMonthlyCards(months));
+  const historyMonths = orderLoanMonthlyCardsForDisplay(months);
   const pageCount = Math.max(1, Math.ceil(months.length / monthPageSize));
   const currentPage = Math.min(page, pageCount - 1);
   const total = loan?.totalInstallments ?? '';
@@ -213,7 +214,7 @@ export function LoanDetailSection({ model, reduceMotion, message, notice, onRetr
         </>}
         {sheet === 'schedule' && <>
           <Text style={caption}>Calculated installments and recorded movements share a month, not a payment total. Through confirmation is an attested schedule assumption, not a posted payment.</Text>
-          {months.slice(currentPage * monthPageSize, (currentPage + 1) * monthPageSize).map(month =>
+          {historyMonths.slice(currentPage * monthPageSize, (currentPage + 1) * monthPageSize).map(month =>
             <MonthlyCard key={month.month} month={month} total={total} />)}
           {pageCount > 1 && <View style={styles.row}>
             <Button label="Previous" size="sm" variant="outline" disabled={currentPage === 0} onPress={() => setPage(currentPage - 1)} />

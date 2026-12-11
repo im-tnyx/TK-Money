@@ -92,7 +92,9 @@ test('Verified Loan read integration uses existing list and detail surfaces with
   assert.match(section, /paddingHorizontal: layout.cardHorizontalPadding/);
   assert.match(section, /buildLoanMonthlyCards\(loan\?\.schedule \?\? \[\], model.days\)/);
   assert.match(section, /previewLoanMonthlyCards\(months\)/);
-  assert.match(section, /months.slice\(currentPage \* monthPageSize, \(currentPage \+ 1\) \* monthPageSize\)/);
+  assert.match(section, /const preview = orderLoanMonthlyCardsForDisplay\(previewLoanMonthlyCards\(months\)\)/);
+  assert.match(section, /const historyMonths = orderLoanMonthlyCardsForDisplay\(months\)/);
+  assert.match(section, /historyMonths.slice\(currentPage \* monthPageSize, \(currentPage \+ 1\) \* monthPageSize\)/);
   assert.match(section, /label="View All"[\s\S]*?open\('schedule'\)/);
   assert.match(section, /EMI &amp; Transactions/);
   assert.match(section, /month.scheduled.map\(\(item, index\) => <ScheduleRow/);
