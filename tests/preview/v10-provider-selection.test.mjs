@@ -19,7 +19,8 @@ test('sole V10 provider selects one inert development adapter and fails closed w
   assert.match(provider, /root: null, snapshot: null, synthetic: false, enableSynthetic: undefined/);
   assert.doesNotMatch(provider, /getNativeSyntheticAccountsOwner\(|getNativeV10AccountCandidate\(|\.initialize\(\)|\.close\(\)/);
   assert.match(overview, /selection.status === 'selected'\) return <V10DevelopmentOverview adapter=\{selection.adapter\}/);
-  assert.match(overview, /useIntegratedAccountOverview\(adapter, ignoreEntry, undefined, false\)/);
+  assert.match(overview, /const model = useIntegratedAccountOverview\(adapter, entry => \{\s*openNativeV10AccountEntry\(adapter, entry, \(\) => navigation.isFocused\(\), router\)/);
+  assert.match(overview, /return <AccountScreen \{\.\.\.model\} \/>/);
   assert.match(overview, /entryRoutesReady=\{false\}/);
   assert.match(overview, /selection.status === 'restart-required'[\s\S]*?Fully restart the app; do not reset storage/);
   assert.match(overview, /onEnableSynthetic=\{undefined\} onTogglePreview=\{undefined\}/);
@@ -32,9 +33,31 @@ test('sole V10 provider selects one inert development adapter and fails closed w
     ['src/app/(tabs)/more/manage-accounts.tsx', 'manage'],
   ]) {
     const source = read(route);
-    assert.match(source, new RegExp('<AccountEntryUnavailable kind="' + kind + '"'));
+    assert.match(source, new RegExp('<NativeV10AccountEntryRoute kind="' + kind + '"'));
     assert.doesNotMatch(source, /useAddAccount\(|useAccountDetail\(|useManageAccounts\(|useSyntheticAccountsRoot\(/);
   }
+  const host = read('src/features/accounts/native-v10-account-entry-route.tsx');
+  const registry = read('src/features/accounts/native-v10-account-navigation.ts');
+  const more = read('src/features/settings/use-more-screen.ts');
+  assert.match(host, /const selection = useV10AccountsSelection\(\)/);
+  assert.match(host, /const \{ accountEntry \} = useLocalSearchParams\(\)/);
+  assert.match(host, /const token = typeof accountEntry === 'string' \? accountEntry : null/);
+  assert.match(host, /const \[initial\] = useState\(\(\) => \(\{ adapter, token, kind \}\)\)/);
+  assert.match(host, /if \(!same\) \{ retired.current = true; retained.current\?\.suspend\(\); return; \}/);
+  assert.match(host, /return \(\) => \{ mounted.current = false; retained.current\?\.suspend\(\); \}/);
+  assert.match(host, /useFocusEffect\(useCallback\(\(\) => \{[\s\S]*?getNativeV10AccountNavigation\(initial.adapter\).claim\(initial.token, initial.kind/);
+  assert.match(host, /if \(!adapter \|\| !lease \|\| !isSceneCurrent\(\)\) return <AccountEntryUnavailable kind=\{kind\}/);
+  for (const name of ['IsolatedV10IntegratedAddAccountScreen', 'IsolatedV10IntegratedAccountDetailScreen', 'IsolatedV10IntegratedManageAccountsScreen']) {
+    assert.match(host, new RegExp('<' + name + ' adapter=\\{adapter\\} entry=\\{entry\\}'));
+  }
+  assert.match(host, /if \(expected !== entry \|\| !focused\(\) \|\| entry.snapshot.runtime.getSnapshot\(\).busy\) return/);
+  assert.match(host, /exitNativeV10AccountEntry\(kind, toAccount, router\)/);
+  assert.match(host, /kind !== 'manage' \|\| next.target.kind !== 'add' \|\| !focused\(\)/);
+  assert.match(more, /adapter.captureEntry\(adapter.getSnapshot\(\), \{ kind: 'manage' \}, focused\)/);
+  assert.match(registry, /token => router.push\(\{ pathname, params: \{ accountEntry: token \} \}\)/);
+  assert.match(registry, /pending = null;\s*if \(!adapter.isEntryCurrent\(request.entry, focused\)\) return null/);
+  assert.match(registry, /new WeakMap<Adapter, ReturnType<typeof createNativeV10AccountNavigation>>/);
+  assert.doesNotMatch(host + registry, /getNativeSyntheticAccountsOwner|useSyntheticAccountsRoot|createIntegratedAccountScreenAdapter\(|expo-sqlite|sampleAccountHistory|JSON.stringify\(/);
   assert.match(guard, /if \(!navigation.isFocused\(\)\) return/);
   assert.doesNotMatch(guard, /expo-sqlite|useSyntheticAccountsRoot|sampleAccountHistory|\.initialize\(|\.save\(/);
 });

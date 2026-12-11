@@ -192,8 +192,8 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null = null, i
       replace: (href) => exitRoute.current.router.replace(href),
       ...(exitRoute.current.integrated ? {
         canGoBack: () => true,
-        back: () => exitRoute.current.integrated?.onExit(),
-        replace: () => exitRoute.current.integrated?.onExit(),
+        back: () => exitRoute.current.integrated?.onExit(exitToAccount.current),
+        replace: () => exitRoute.current.integrated?.onExit(exitToAccount.current),
       } : {}),
     }, requestAnimationFrame, cancelAnimationFrame, () => setExitRequested(false));
   }, [exitRequested]);

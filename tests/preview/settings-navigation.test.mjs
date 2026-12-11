@@ -129,9 +129,9 @@ test('Manage Accounts shares the Add Account route and admits synthetic Cash and
   assert.match(more, /accessibilityLabel="Manage Accounts"[\s\S]*?onPress=\{onOpenManageAccounts\}/);
   assert.match(more, /<MaterialTabIcon name="database" weight=\{200\} size=\{iconTokens.settingsRow\} color=\{colors.textPrimary\}/);
   assert.doesNotMatch(more, /<MaterialTabIcon name="account_balance_wallet"/);
-  assert.match(controller, /onOpenManageAccounts: \(\) => \{ navigationGate\.current\.open\(\(\) => router\.push\('\/\(tabs\)\/more\/manage-accounts'\), tap\)/);
+  assert.match(controller, /onOpenManageAccounts: \(\) => \{\s*if \(!navigation.isFocused\(\)\) return;\s*navigationGate.current.open\(\(\) => \{[\s\S]*?adapter.captureEntry\(adapter.getSnapshot\(\), \{ kind: 'manage' \}, focused\)[\s\S]*?openNativeV10AccountEntry\(adapter, entry, focused, router\)[\s\S]*?router.push\('\/\(tabs\)\/more\/manage-accounts'\);/);
   assert.match(layout, /<Stack.Screen name="manage-accounts" options=\{\{ title: 'Manage Accounts', gestureEnabled: true, animation: settingsStackAnimation\(reduceMotion\) \}\}/);
-  assert.match(route, /<AccountEntryUnavailable kind="manage" \/>/);
+  assert.match(route, /<NativeV10AccountEntryRoute kind="manage" \/>/);
   assert.match(view, /<SettingsScaffold title="Manage Accounts" onBack=\{onBack\} rightAction=\{\{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}\}/);
   assert.match(account, /rightAction: \{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}/);
   assert.match(back, /const enabled = __DEV__ && synthetic/);

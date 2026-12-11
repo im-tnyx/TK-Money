@@ -1,5 +1,5 @@
-import { AccountEntryUnavailable } from '../../../features/accounts/account-entry-unavailable';
+import { NativeV10AccountEntryRoute } from '../../../features/accounts/native-v10-account-entry-route';
 
 export default function ManageAccountsRoute() {
-  return <AccountEntryUnavailable kind="manage" />;
+  return <NativeV10AccountEntryRoute kind="manage" />;
 }

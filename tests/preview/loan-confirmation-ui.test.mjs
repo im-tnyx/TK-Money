@@ -133,8 +133,8 @@ test('integrated Add uses the existing two-phase close and guards saved exit and
   assert.match(binding, /after.value.revision === before.value.revision/);
   assert.match(binding, /held = null; retired = true/);
   assert.match(add, /return scheduleAccountEditorClose\(closing, \{/);
-  assert.match(add, /exitRoute.current.integrated \? \{\s*canGoBack: \(\) => true,\s*back: \(\) => exitRoute.current.integrated\?\.onExit\(\),\s*replace: \(\) => exitRoute.current.integrated\?\.onExit\(\)/);
-  assert.match(hook, /onExit: \(\) => \{ if \(isSceneCurrent\(\)\) live.current.onExit\(initial.entry\); \}/);
+  assert.match(add, /exitRoute.current.integrated \? \{\s*canGoBack: \(\) => true,\s*back: \(\) => exitRoute.current.integrated\?\.onExit\(exitToAccount.current\),\s*replace: \(\) => exitRoute.current.integrated\?\.onExit\(exitToAccount.current\)/);
+  assert.match(hook, /onExit: toAccount => \{ if \(isSceneCurrent\(\)\) live.current.onExit\(initial.entry, toAccount\); \}/);
   assert.match(editor, /function isSavedEditor[\s\S]*?\(!admission \|\| admission.isCurrent\(\)\)/);
   assert.match(editor, /function retryRefresh\(\) \{\s*if \(admission && \(!admission.isCurrent\(\) \|\| !focus.current\(\)\)\) return;/);
   assert.match(editor, /void b.lease.retryRefresh\(\)/);

@@ -5,7 +5,7 @@ import type { IntegratedAccountEntry, createIntegratedAccountScreenAdapter } fro
 export function IsolatedV10IntegratedAddAccountScreen({ adapter, entry, onExit, isSceneCurrent }: {
   adapter: ReturnType<typeof createIntegratedAccountScreenAdapter>;
   entry: IntegratedAccountEntry;
-  onExit: (entry: IntegratedAccountEntry) => void;
+  onExit: (entry: IntegratedAccountEntry, toAccount: boolean) => void;
   isSceneCurrent?: () => boolean;
 }) {
   return <AddAccountScreen {...useIntegratedAddAccount(adapter, entry, onExit, isSceneCurrent)} />;

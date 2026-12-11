@@ -58,7 +58,7 @@ test('C8c4 U02 U03 scene retirement guards each screen, Add close and confirmati
   const manageBinding = read(feature + 'integrated-manage-accounts-binding.ts');
   for (const hook of [overview, detail, manage]) assert.match(hook, /navigation.isFocused\(\) && isSceneCurrent\(\)/);
   assert.match(add, /isSceneCurrent\(\) && initial.binding\?\.isCurrent\(\) === true/);
-  assert.match(add, /onExit: \(\) => \{ if \(isSceneCurrent\(\)\) live.current.onExit\(initial.entry\); \}/);
+  assert.match(add, /onExit: toAccount => \{ if \(isSceneCurrent\(\)\) live.current.onExit\(initial.entry, toAccount\); \}/);
   assert.match(addBinding, /if \(!isSceneCurrent\(\) \|\| retired/);
   assert.match(addBinding, /if \(!isSceneCurrent\(\)\) throw new Error\('Account editor scene retired'\)/);
   for (const action of ['save', 'confirmLoan', 'confirmInvestment']) {

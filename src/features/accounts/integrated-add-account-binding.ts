@@ -69,5 +69,5 @@ export type IntegratedAddOptions = Readonly<{
   binding: IntegratedAddBinding | null;
   isCurrent: () => boolean;
   isSceneCurrent?: () => boolean;
-  onExit: () => void;
+  onExit: (toAccount: boolean) => void;
 }>;

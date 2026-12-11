@@ -307,7 +307,8 @@ test('integrated Manage reuses existing UI and one admitted runtime with verifie
   assert.match(hook, /binding.captureAdd\(list, focused\)/);
   assert.match(hook, /adapter.isEntryCurrent\(ticket, focused\) && currencyCurrent\(\)/);
   assert.doesNotMatch(host + hook + binding, /useSyntheticAccountsRoot\(|createIsolatedV10AccountComposition\(|createIntegratedAccountScreenAdapter\(|expo-sqlite|\/data\//);
-  assert.doesNotMatch(route, /IsolatedV10IntegratedManageAccountsScreen|useIntegratedManageAccounts/);
+  assert.match(route, /<NativeV10AccountEntryRoute kind="manage"/);
+  assert.doesNotMatch(route, /useManageAccounts\(|useSyntheticAccountsRoot\(/);
 });
 
 test('integrated Manage requires exact issued row and one claim, current sheet, focus and zero-balance archive', () => {

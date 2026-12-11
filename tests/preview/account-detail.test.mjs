@@ -13,7 +13,7 @@ test('account rows open standalone detail by stable ID through existing navigati
   assert.match(hook, /onOpenAccount\(\{ accountId, source: preview \? 'sample' : 'saved' \}\)/);
   assert.match(entry, /openDetail: [\s\S]*?gate.open\(\(\) => router.push\(\{ pathname: '\/account-detail', params: target \}\), tap\)/);
   assert.match(root, /<Stack.Screen name="account-detail" options=\{\{ animation: reduceMotion \? 'none' : 'default' \}\}/);
-  assert.match(route, /<BackdropTargetProvider><AccountEntryUnavailable kind="detail" \/><\/BackdropTargetProvider>/);
+  assert.match(route, /<BackdropTargetProvider><NativeV10AccountEntryRoute kind="detail" \/><\/BackdropTargetProvider>/);
 });
 
 test('detail uses centered shared toolbar, daily card with date, deposit, withdraw and rows', () => {
@@ -296,7 +296,8 @@ test('integrated Detail reuses the existing screen with a pinned saved entry and
   assert.match(hook, /read.selection.ticket.snapshot === shown/);
   assert.match(hook, /focusRef.current === focus && navigation.isFocused\(\) && isSceneCurrent\(\)/);
   assert.doesNotMatch(host + hook + binding, /useSyntheticAccountsRoot\(|sampleAccountHistory\(|createIsolatedV10AccountComposition\(|createIntegratedAccountScreenAdapter\(|expo-sqlite|\/data\//);
-  assert.doesNotMatch(provider + route, /IsolatedV10IntegratedAccountDetailScreen|useIntegratedAccountDetail/);
+  assert.doesNotMatch(provider, /IsolatedV10IntegratedAccountDetailScreen|useIntegratedAccountDetail/);
+  assert.match(route, /<NativeV10AccountEntryRoute kind="detail"/);
 });
 
 test('integrated Bank mode actions use verified row and revision, one claim and stale sheet rejection', () => {

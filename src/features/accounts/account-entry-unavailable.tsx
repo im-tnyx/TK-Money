@@ -10,7 +10,7 @@ import { createSettingsNavigationGate } from '../settings/settings-navigation';
 type EntryKind = 'add' | 'detail' | 'manage';
 const title = { add: 'Add Account', detail: 'Account', manage: 'Manage Accounts' } as const;
 
-/** Temporary route guard during the provider cutover. No old controller,
+/** Missing, stale, unsupported or replayed native entry. No old controller,
  * sample account, editor, data access or native owner is mounted here. */
 export function AccountEntryUnavailable({ kind }: { kind: EntryKind }) {
   const navigation = useNavigation(), router = useRouter();
@@ -27,7 +27,7 @@ export function AccountEntryUnavailable({ kind }: { kind: EntryKind }) {
   }
   const message = <Text accessibilityLiveRegion="polite"
     style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>
-    Account entry is unavailable. Return to Account; V10 entry navigation is not connected.
+    Account entry is unavailable. Return to Account, initialize or resolve storage if needed, and select again.
   </Text>;
   if (kind === 'manage') return <SettingsScaffold title={title[kind]} onBack={onBack}>{message}</SettingsScaffold>;
   return <ScreenScaffold profile="detail" toolbar={{ title: title[kind], onBack,

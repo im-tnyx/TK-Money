@@ -1,17 +1,17 @@
+import { useNavigation, useRouter } from 'expo-router';
+import { openNativeV10AccountEntry } from '../../features/accounts/native-v10-account-navigation';
 import { AccountScreen } from '../../features/accounts/account-screen';
 import { useIntegratedAccountOverview } from '../../features/accounts/use-integrated-account-overview';
 import type { IntegratedOverviewAdapter } from '../../features/accounts/integrated-account-overview-presentation';
 import { useV10AccountsSelection } from '../../platform/accounts/accounts-provider';
 
 const ignoreEntry = () => {};
-const entryNotice = 'V10 development storage only. Account entry navigation is not connected yet.';
-
-// Step 02 deliberately exposes initialization, verified balances and
-// recovery only. Step 03 will supply actual native entry navigation.
 function V10DevelopmentOverview({ adapter }: { adapter: IntegratedOverviewAdapter }) {
-  const model = useIntegratedAccountOverview(adapter, ignoreEntry, undefined, false);
-  return <AccountScreen {...model} entryRoutesReady={false}
-    footerNotice={model.footerNotice === null ? entryNotice : model.footerNotice + ' ' + entryNotice} />;
+  const navigation = useNavigation(), router = useRouter();
+  const model = useIntegratedAccountOverview(adapter, entry => {
+    openNativeV10AccountEntry(adapter, entry, () => navigation.isFocused(), router);
+  });
+  return <AccountScreen {...model} />;
 }
 
 export default function AccountRoute() {
