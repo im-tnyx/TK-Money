@@ -73,7 +73,7 @@ test('Verified Loan read integration uses existing list and detail surfaces with
   assert.match(isolated, /<AccountScreen \{\.\.\.presentation\.props\} \/>/);
   assert.match(isolated, /<AccountDetailScreen \{\.\.\.presentation\.props\} \/>/);
   assert.match(readHook, /kind: 'list', props: \{ onAdd: noop, addDisabled: true, overview/);
-  assert.match(readHook, /kind: 'detail', props: \{ model, monthPicker: model \? month.picker : null,[\s\S]*?paymentModes: null, paymentSheet: null, canAddPaymentMode: false/);
+  assert.match(readHook, /kind: 'detail', props: \{ model, \.\.\.billing, monthPicker: model \? month.picker : null,[\s\S]*?paymentModes: null, paymentSheet: null, canAddPaymentMode: false/);
   assert.match(readHook, /runtime\.readHistory\(selection\.id, view\.revision\)/);
   assert.match(readHook, /selection\.view === view && runtime\.getSnapshot\(\) === view/);
   assert.doesNotMatch(isolated, /\b(?:useState|useRef|useEffect|useSyncExternalStore|try|await)\b/);
