@@ -1,0 +1,321 @@
+name: TK Native Response Loss Diagnostic APK
+
+# Instrumented synthetic Android fixture only. The stock APK workflow is
+# separate. No manual dispatch, push trigger, production signing or deployment.
+on:
+  pull_request:
+    types: [labeled]
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: tk-native-response-loss-pr31
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Build and verify instrumented NRL APK (arm64 + x86_64)
+    if: >-
+      github.repository == 'im-tnyx/TK-Money' &&
+      github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' &&
+      github.event_name == 'pull_request' &&
+      github.event.action == 'labeled' &&
+      github.event.sender.login == 'im-tnyx' &&
+      github.event.label.name == 'storage-diagnostic-response-loss-apk' &&
+      github.event.pull_request.number == 31 &&
+      github.event.pull_request.state == 'open' &&
+      github.event.pull_request.draft == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'feat/finance-domain-foundation' &&
+      github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+
+      - name: Set up verified Node toolchain
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+
+      - name: Verify owner-labeled live PR and exact reviewed source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" = "$SOURCE_SHA"
+          git -C "$GITHUB_WORKSPACE" diff --quiet HEAD --
+          gh api --method GET repos/im-tnyx/TK-Money/pulls/31 > "$RUNNER_TEMP/nrl-live-pr.json"
+          unset GH_TOKEN
+          node "$GITHUB_WORKSPACE/scripts/native/verify-native-response-loss-build.mjs" live \
+            "$RUNNER_TEMP/nrl-live-pr.json" "$SOURCE_SHA" "$BASE_SHA"
+
+      - name: Prepare native Android tools (no emulator)
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ && "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(node -v)" = v24.22.3
+          test "$(npm -v)" = 11.19.1
+          export JAVA_HOME="${JAVA_HOME_17_X64:?JDK 17 unavailable}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          export ANDROID_HOME="${ANDROID_HOME:?Android SDK unavailable}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdk"
+          java -version
+          # Use the hosted runner's accepted SDK licenses. Do not silently accept new ones.
+          "$sdk" --sdk_root="$ANDROID_HOME" --channel=0 --install \
+            "platforms;android-37.0" \
+            "build-tools;37.0.0" \
+            "build-tools;36.0.0" \
+            "ndk;27.1.12297006" \
+            "cmake;3.22.1" </dev/null
+          test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+          test -x "$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          test -x "$ANDROID_HOME/build-tools/37.0.0/aapt"
+          test -x "$ANDROID_HOME/build-tools/37.0.0/dexdump"
+          test -f "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
+          test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake"
+          printf 'JAVA_HOME=%s\nANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' \
+            "$JAVA_HOME" "$ANDROID_HOME" "$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          printf '%s\n' "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          "$sdk" --sdk_root="$ANDROID_HOME" --list_installed
+
+      - name: Generate isolated NRL source, lock dependencies and apply exact native patch
+        run: |
+          set -euo pipefail
+          export TMPDIR="$RUNNER_TEMP"
+          diag="$(node scripts/native/prepare-native-response-loss-diagnostic.mjs "$SOURCE_SHA")"
+          [[ "$diag" == "$RUNNER_TEMP"/tk-money-native-response-loss-* ]]
+          test "$(realpath "$diag")" = "$diag"
+          cd "$diag"
+          test "$(node -p "require('./package.json').name")" = tk-money-native-response-loss-diagnostic
+          id="com.tanik.tkstoragediagnostic.r${SOURCE_SHA:0:12}"
+          grep -Fxq "export const SOURCE_SHA = \"$SOURCE_SHA\";" build-source.ts
+          grep -Fxq "export const DIAGNOSTIC_ID = \"$id\";" build-source.ts
+          patch="$(node -p "require('./native-response-loss-manifest.json').patchDigest")"
+          [[ "$patch" =~ ^[0-9a-f]{64}$ ]]
+          grep -Fxq "export const PATCH_DIGEST = \"$patch\";" build-source.ts
+          # Reuse only the previously reviewed stock diagnostic scratch override.
+          # No product manifest/lock changes and no automatic npm audit fix.
+          npm pkg set 'overrides.@expo/fingerprint.minimatch=11.0.11'
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          verifier="$GITHUB_WORKSPACE/scripts/native/verify-native-response-loss-build.mjs"
+          node "$verifier" pins "$GITHUB_WORKSPACE/package-lock.json" package-lock.json > "$RUNNER_TEMP/nrl-resolved-pins.json"
+          npm ci --no-audit --no-fund
+          npm ls expo @expo/fingerprint minimatch expo-sqlite expo-modules-core expo-modules-jsi expo-modules-macros expo-application
+          npm audit --omit=dev
+          npm audit
+          npx --no-install expo install --check
+          npm run typecheck
+          node apply-native-response-loss-patch.mjs
+          node apply-native-response-loss-patch.mjs --verify
+          printf 'DIAG_DIR=%s\nDIAGNOSTIC_ID=%s\nPATCH_DIGEST=%s\n' "$diag" "$id" "$patch" >> "$GITHUB_ENV"
+
+      - name: Generate Android and embed the development JS bundle
+        run: |
+          set -euo pipefail
+          cd "$DIAG_DIR"
+          npx --no-install expo prebuild --platform android --no-install
+          node apply-native-response-loss-patch.mjs --verify
+          grep -Fxq 'expo.sqlite.useSQLCipher=true' android/gradle.properties
+          grep -Fq "applicationId '$DIAGNOSTIC_ID'" android/app/build.gradle
+          # Only the disposable generated host is changed. No production
+          # app config, stock diagnostic or committed native SDK is modified.
+          python3 - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          factory = Path("node_modules/expo/android/src/main/java/expo/modules/ExpoReactHostFactory.kt")
+          if "useDevSupport: Boolean" not in factory.read_text():
+              raise SystemExit("Unsupported Expo host API")
+          path = Path("android/app/src/main/java") / Path(*os.environ["DIAGNOSTIC_ID"].split(".")) / "MainApplication.kt"
+          text = path.read_text()
+          anchor = "ExpoReactHostFactory.getDefaultReactHost("
+          if text.count(anchor) != 1 or "useDevSupport =" in text:
+              raise SystemExit("Unsupported generated Android host")
+          path.write_text(text.replace(anchor, anchor + "\n        useDevSupport = false,", 1))
+
+          # Disable Android backup for the fresh synthetic diagnostic sandbox.
+          # This is not a production backup/restore acceptance result.
+          ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", ns)
+          ET.register_namespace("tools", "http://schemas.android.com/tools")
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          tree = ET.parse(manifest)
+          apps = tree.getroot().findall("application")
+          if len(apps) != 1 or "{" + ns + "}backupAgent" in apps[0].attrib:
+              raise SystemExit("Unexpected generated manifest application")
+          apps[0].set("{" + ns + "}allowBackup", "false")
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          PY
+          bundle=android/app/src/main/assets/index.android.bundle
+          mkdir -p "$(dirname "$bundle")"
+          npx --no-install expo export:embed --platform android --entry-file index.tsx \
+            --dev true --minify false --max-workers 2 --skip-server \
+            --bundle-output "$bundle" --assets-dest android/app/src/main/res
+          test -s "$bundle"
+          grep -Fq "$SOURCE_SHA" "$bundle"
+          grep -Fq "$PATCH_DIGEST" "$bundle"
+          grep -Eq '__DEV__[[:space:]]*=[[:space:]]*true' "$bundle"
+
+      - name: Compile instrumented SQLite source and universal debug APK
+        run: |
+          set -euo pipefail
+          cd "$DIAG_DIR/android"
+          ./gradlew :app:assembleDebug --no-daemon --no-build-cache --max-workers=2 \
+            -Pandroid.builder.sdkDownload=false \
+            -PreactNativeArchitectures=arm64-v8a,x86_64 --console=plain \
+            2>&1 | tee "$RUNNER_TEMP/nrl-gradle.log"
+          node "$GITHUB_WORKSPACE/scripts/native/verify-native-response-loss-build.mjs" compile \
+            "$RUNNER_TEMP/nrl-gradle.log" > "$RUNNER_TEMP/nrl-compile-proof.json"
+          cd "$DIAG_DIR"
+          node apply-native-response-loss-patch.mjs --verify
+          node "$GITHUB_WORKSPACE/scripts/native/verify-native-response-loss-build.mjs" pins \
+            "$GITHUB_WORKSPACE/package-lock.json" package-lock.json > "$RUNNER_TEMP/nrl-resolved-pins-after.json"
+          cmp "$RUNNER_TEMP/nrl-resolved-pins.json" "$RUNNER_TEMP/nrl-resolved-pins-after.json"
+
+      - name: Verify signature, package, ABI, embedded bundle and actual compiled DEX
+        run: |
+          set -euo pipefail
+          cd "$DIAG_DIR"
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          out="$RUNNER_TEMP/tk-native-response-loss-apk"
+          mkdir "$out"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$out/apk-signature.txt"
+          "$tools/aapt" dump badging "$apk" > "$out/apk-badging.txt"
+          "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > "$out/apk-manifest.txt"
+          grep -Fq "package: name='$DIAGNOSTIC_ID'" "$out/apk-badging.txt"
+          grep -Fxq 'application-debuggable' "$out/apk-badging.txt"
+          python3 - "$apk" "$out" "$RUNNER_TEMP/nrl-dex" <<'PY'
+          import hashlib
+          import json
+          import re
+          import shlex
+          import sys
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          expected = {"arm64-v8a", "x86_64"}
+          required = {"libreactnative.so", "libhermesvm.so", "libexpo-sqlite.so"}
+          out = Path(sys.argv[2])
+          dex_dir = Path(sys.argv[3])
+          dex_dir.mkdir()
+          def digest(data):
+              return hashlib.sha256(data).hexdigest()
+
+          badging = (out / "apk-badging.txt").read_text().splitlines()
+          abi_lines = [line for line in badging if line.startswith("native-code:")]
+          if len(abi_lines) != 1:
+              raise SystemExit("Missing or duplicate APK native-code badging")
+          abis = shlex.split(abi_lines[0].split(":", 1)[1])
+          if len(abis) != len(expected) or set(abis) != expected:
+              raise SystemExit("Unexpected APK badging ABIs")
+
+          xml = (out / "apk-manifest.txt").read_text()
+          backup = re.findall(r"(?m)^\s*A: android:allowBackup\([^)]*\)=\(type 0x12\)(0x[0-9a-f]+)\s*$", xml)
+          if len(backup) != 1 or int(backup[0], 16) != 0 or "android:backupAgent(" in xml:
+              raise SystemExit("Compiled APK backup policy is not the reviewed diagnostic policy")
+
+          source = Path("android/app/src/main/assets/index.android.bundle").read_bytes()
+          with ZipFile(sys.argv[1]) as archive:
+              names = archive.namelist()
+              if len(names) != len(set(names)) or archive.testzip() is not None:
+                  raise SystemExit("Corrupt or duplicate APK entries")
+              libs = {name for name in names if name.startswith("lib/") and name.endswith(".so")}
+              if any(len(name.split("/")) != 3 for name in libs):
+                  raise SystemExit("Unexpected APK native library path")
+              if {name.split("/")[1] for name in libs} != expected:
+                  raise SystemExit("Unexpected APK ABIs")
+              for abi in sorted(expected):
+                  for library in sorted(required):
+                      entry = f"lib/{abi}/{library}"
+                      if entry not in libs or archive.getinfo(entry).file_size == 0:
+                          raise SystemExit("Missing required native library: " + entry)
+              if digest(archive.read("assets/index.android.bundle")) != digest(source):
+                  raise SystemExit("Embedded JS bundle mismatch")
+              # Read all DEX entries, not just classes.dex, and reject gaps or
+              # aliases. Extract only strictly validated flat filenames.
+              dex = {}
+              for name in names:
+                  if not name.endswith(".dex"):
+                      continue
+                  match = re.fullmatch(r"classes(?:([2-9]|[1-9][0-9]+))?\.dex", name)
+                  if not match:
+                      raise SystemExit("Unexpected DEX entry: " + name)
+                  idx = int(match.group(1) or "1")
+                  if idx in dex:
+                      raise SystemExit("Duplicate DEX index")
+                  dex[idx] = name
+              if not dex or sorted(dex) != list(range(1, len(dex) + 1)):
+                  raise SystemExit("Missing or noncontiguous DEX entries")
+              inventory = []
+              for idx in sorted(dex):
+                  name = dex[idx]
+                  data = archive.read(name)
+                  if not data.startswith(b"dex\n"):
+                      raise SystemExit("Invalid DEX header")
+                  (dex_dir / name).write_bytes(data)
+                  inventory.append({"name": name, "size": len(data), "sha256": digest(data)})
+          (out / "dex-inventory.json").write_text(json.dumps(inventory, indent=2) + "\n")
+          PY
+          # dexdump verifies DEX structure/checksum and exposes class-scoped
+          # instructions. Do not use a ZIP/string search or JS marker as proof.
+          "$tools/dexdump" -d "$RUNNER_TEMP/nrl-dex"/classes*.dex | \
+            node "$GITHUB_WORKSPACE/scripts/native/verify-native-response-loss-build.mjs" dex \
+              native-response-loss-manifest.json > "$out/native-dex-proof.json"
+          cp "$apk" "$out/tk-native-response-loss-diagnostic.apk"
+          cp package-lock.json build-source.ts native-response-loss-manifest.json native-response-loss-patch-receipt.json "$out/"
+          cp "$RUNNER_TEMP/nrl-compile-proof.json" "$out/native-compile-proof.json"
+          cp "$RUNNER_TEMP/nrl-resolved-pins.json" "$out/resolved-pins.json"
+          (
+            cd "$out"
+            printf 'Source SHA: %s\nBase SHA: %s\nApplication ID: %s\nPatch digest: %s\nABI: arm64-v8a,x86_64\nNode: %s\nnpm: %s\nInstrumented synthetic debug APK; native runtime acceptance pending.\n' \
+              "$SOURCE_SHA" "$BASE_SHA" "$DIAGNOSTIC_ID" "$PATCH_DIGEST" "$(node -v)" "$(npm -v)" > build-info.txt
+            sha256sum tk-native-response-loss-diagnostic.apk package-lock.json build-source.ts \
+              native-response-loss-manifest.json native-response-loss-patch-receipt.json \
+              native-compile-proof.json native-dex-proof.json dex-inventory.json resolved-pins.json \
+              apk-signature.txt apk-badging.txt apk-manifest.txt build-info.txt > SHA256SUMS
+            sha256sum -c SHA256SUMS
+            cat build-info.txt SHA256SUMS
+          )
+          cat "$out/build-info.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Recheck live owner-labeled source before publishing evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" = "$SOURCE_SHA"
+          git -C "$GITHUB_WORKSPACE" diff --quiet HEAD --
+          gh api --method GET repos/im-tnyx/TK-Money/pulls/31 > "$RUNNER_TEMP/nrl-live-pr.json"
+          unset GH_TOKEN
+          node "$GITHUB_WORKSPACE/scripts/native/verify-native-response-loss-build.mjs" live \
+            "$RUNNER_TEMP/nrl-live-pr.json" "$SOURCE_SHA" "$BASE_SHA"
+
+      - name: Upload verified instrumented diagnostic APK and evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tk-native-response-loss-apk-${{ env.SOURCE_SHA }}
+          path: ${{ runner.temp }}/tk-native-response-loss-apk
+          if-no-files-found: error
+          retention-days: 7
