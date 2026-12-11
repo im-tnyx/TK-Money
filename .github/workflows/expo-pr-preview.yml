@@ -3,7 +3,7 @@ name: TANIK EAS PREVIEW
 # All five production operations are explicitly owner-dispatched from trusted main.
 # All live Codespaces operations use the existing trusted main-only worker.
 # No PR event can automatically select or wake the dedicated preview Codespace.
-# A manually activated, running-only local observer refreshes only that PR.
+# Manual Live serves the selected PR; periodic refresh has been removed.
 on:
   workflow_dispatch:
     inputs:
@@ -370,7 +370,7 @@ jobs:
             bash -s -- "$TARGET_SHA" "$TARGET_PR" "$remote_bundle" "$bundle_sha256" "$mode" "$PR_BASE_SHA" "$MERGE_BASE" \
             < "$RUNNER_TEMP/trusted-metro-sync.sh"
 
-      - name: Verify served Metro source and activate running-only PR observer
+      - name: Verify served Metro source
         if: steps.pr.outputs.approved == 'true'
         env:
           GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
@@ -397,7 +397,6 @@ jobs:
             node --input-type=module - -- "$TARGET_SHA" "$TARGET_PLATFORM" "$MERGE_BASE" \
             < "$RUNNER_TEMP/trusted-metro-source-probe.mjs"
           env -u PR_READ_TOKEN GH_TOKEN="$PR_READ_TOKEN" bash .github/scripts/codespaces/recheck-codespaces-preview.sh
-          node .github/scripts/codespaces/run-active-preview-login.mjs activate
 
   codespaces_stop:
     if: >-

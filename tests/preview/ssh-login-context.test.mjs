@@ -46,8 +46,11 @@ function fixture(responses) {
   } };
 }
 
-test('exact runner dispatch and full tuple are validated before transport', async () => {
-  assert.deepEqual(requireLoginDispatch('activate', env), { name, id, args });
+test('exact disarm dispatch is validated; retired activation is denied before transport', async () => {
+  assert.throws(() => requireLoginDispatch('activate', env), /ACTIVE_LOGIN_INPUT_DENIED/);
+  const retired = fixture([]);
+  await assert.rejects(runLoginController('activate', env, retired.options), /ACTIVE_LOGIN_INPUT_DENIED/);
+  assert.equal(retired.calls.length, 0);
   assert.deepEqual(requireLoginDispatch('disarm', env).args, ['disarm', name, id]);
   for (const patch of [
     { GITHUB_REPOSITORY: 'foreign/repo' }, { GITHUB_REF: 'refs/heads/other' },
@@ -55,24 +58,23 @@ test('exact runner dispatch and full tuple are validated before transport', asyn
     { GITHUB_ACTOR: 'foreign' }, { TRIGGERING_ACTOR: 'foreign' },
     { PREVIEW_OPERATION: 'codespaces_stop' }, { GH_TOKEN: '' },
     { CODESPACE_NAME: 'automatic-orbit-jjxwq55wqr5gcj7gj' }, { CODESPACE_NAME: 'bad;name' },
-    { CODESPACE_ID: '9007199254740992' }, { TARGET_PR: '0' },
-    { TARGET_SHA: 'bad' }, { PR_BASE_SHA: '' }, { MERGE_BASE: 'not-a-sha' },
-    { TARGET_PLATFORM: 'all;command' },
+    { CODESPACE_ID: '9007199254740992' },
   ]) {
     const f = fixture([]);
-    await assert.rejects(() => runLoginController('activate', { ...env, ...patch }, f.options), /^Error: ACTIVE_LOGIN_/);
+    await assert.rejects(() => runLoginController('disarm', { ...env, ...patch }, f.options), /^Error: ACTIVE_LOGIN_/);
     assert.equal(f.calls.length, 0);
   }
   assert.throws(() => requireLoginDispatch('arbitrary', env), /ACTIVE_LOGIN_INPUT_DENIED/);
 });
 
 test('remote command contains only fixed login program and validated words, never injected identity', () => {
-  const command = buildLoginCommand(args);
+  const command = buildLoginCommand(['disarm', name, id]);
+  assert.throws(() => buildLoginCommand(args), /ACTIVE_LOGIN_INPUT_DENIED/);
   assert.ok(command.startsWith('command unset BASH_ENV ENV GH_TOKEN '));
   assert.ok(command.includes("LD_LIBRARY_PATH LD_AUDIT || exit 1; exec /usr/bin/env -u BASH_ENV -u ENV /bin/bash --login -c '"));
   assert.ok(command.includes('builtin unset BASH_ENV ENV GH_TOKEN'));
   assert.ok(command.includes('LD_LIBRARY_PATH LD_AUDIT || exit 1; exec node --input-type=module - "$@" <&3 3<&-'));
-  assert.ok(command.endsWith('tk-money-login ' + args.join(' ') + ' 3<&0 </dev/null'));
+  assert.ok(command.endsWith('tk-money-login ' + ['disarm', name, id].join(' ') + ' 3<&0 </dev/null'));
   assert.doesNotMatch(command, /CODESPACE_NAME=|GITHUB_TOKEN=|synthetic-management|synthetic-pr-read/);
   for (const invalid of [[], [';command'], ['disarm', name, '01'],
     ['disarm', 'bad\nname', id], [...args.slice(0, 7), 'all;command'],
@@ -112,7 +114,7 @@ test('login report requires real name, local token format, workspace and current
 test('only exact controller status and completion are accepted; raw output never returned', () => {
   assert.deepEqual(requireControlResult('disarm', 'synthetic secret\n' + RECOVERED + '\n' +
     DISARMED + '\n' + ACK(c), c), [RECOVERED, DISARMED]);
-  assert.deepEqual(requireControlResult('activate', ARMED + '\n' + ACK(c), c), [ARMED]);
+  assert.throws(() => requireControlResult('activate', ARMED + '\n' + ACK(c), c), /ACTIVE_LOGIN_INPUT_DENIED/);
   for (const output of [DISARMED, DISARMED + '\n' + ACK(p),
     ACK(c) + '\n' + DISARMED, DISARMED + '\n' + DISARMED + '\n' + ACK(c),
     ARMED + '\n' + DISARMED + '\n' + ACK(c), DISARMED + '\nACTIVE_CONTROL_FAILED: ACTIVE_TEST\n' + ACK(c)]) {
@@ -120,8 +122,8 @@ test('only exact controller status and completion are accepted; raw output never
   }
 });
 
-test('both controller operations use bounded login probe, three dedicated API gates and isolated credential env', async () => {
-  for (const mode of ['disarm', 'activate']) {
+test('disarm uses bounded login probe, three dedicated API gates and isolated credential env', async () => {
+  for (const mode of ['disarm']) {
     const f = fixture([api, ok(probeOutput()), api, success(mode), api]);
     assert.deepEqual(await runLoginController(mode, env, f.options), [mode === 'disarm' ? DISARMED : ARMED]);
     assert.equal(f.calls.length, 5);
@@ -251,14 +253,14 @@ test('real Bash fails closed before Node when sanitization cannot unset a readon
   }
 });
 
-test('only live disarm and activation call the login runner after eligibility and served-source gates', () => {
+test('only live disarm calls the login runner; manual served-source verification remains', () => {
   const workflow = createRequire(import.meta.url)('js-yaml').load(
     readFileSync(new URL('../../.github/workflows/expo-pr-preview.yml', import.meta.url), 'utf8'));
   const steps = workflow.jobs.codespaces_live.steps;
   const selected = steps.filter(step => step.run?.includes('run-active-preview-login.mjs'));
-  assert.equal(selected.length, 2);
+  assert.equal(selected.length, 1);
   assert.ok(selected[0].run.includes('run-active-preview-login.mjs disarm'));
-  assert.ok(selected[1].run.includes('run-active-preview-login.mjs activate'));
+  assert.ok(steps.every(step => !step.run?.includes('run-active-preview-login.mjs activate')));
   for (const step of selected) {
     assert.equal(step.env.TRIGGERING_ACTOR, '${{ github.triggering_actor }}');
     assert.equal(step.env.PREVIEW_OPERATION, '${{ inputs.operation }}');
@@ -266,7 +268,8 @@ test('only live disarm and activation call the login runner after eligibility an
     assert.ok(step.run.indexOf('recheck-codespaces-preview.sh') < step.run.indexOf('run-active-preview-login.mjs'));
   }
   assert.ok(steps.indexOf(selected[0]) < steps.findIndex(s => s.run?.includes('gh codespace cp')));
-  assert.ok(selected[1].run.indexOf('trusted-metro-source-probe.mjs') < selected[1].run.indexOf('run-active-preview-login.mjs'));
+  assert.ok(steps.findIndex(s => s.run?.includes('< "$RUNNER_TEMP/trusted-metro-source-probe.mjs"')) >
+    steps.indexOf(selected[0]));
   assert.doesNotMatch(JSON.stringify(workflow.jobs.codespaces_stop), /run-active-preview-login|codespace ssh|\/start/);
   assert.doesNotMatch(JSON.stringify(workflow.jobs.eas_preview), /run-active-preview-login/);
 });

@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import {
   eligibleActivePR, publicApiUrl, workerEnvironment, publicGitEnvironment,
-  validSession, readSession, writeSession, refreshActiveRevision, runSessionCycle, requireWorkerReady, POLL_MS,
+  validSession, readSession, writeSession, refreshActiveRevision, runSessionCycle, requireWorkerReady, runWorker,
   createMetadataReader, takeLocalMetadataToken, activeDiagnostic,
   readPendingRefresh, recoverInterruptedRefresh, beginPendingRefresh, finishPendingRefresh, retargetPendingRefresh,
   prepareSource, prepareEventSource, refreshRetryDelay, requireIdleGit, createEventCycleCallbacks, createEventReceiverBinding,
@@ -129,7 +129,6 @@ test('observer has fixed public endpoint and strips credentials and Git config i
   }
   assert.equal(publicGitEnvironment(env).GIT_CONFIG_GLOBAL, '/dev/null');
   assert.equal(publicGitEnvironment(env).GIT_TERMINAL_PROMPT, '0');
-  assert.ok(POLL_MS >= 90_000);
 });
 
 test('private active state is generation-bound and rejects unsafe state files', { skip: process.platform !== 'linux' }, () => {
@@ -171,7 +170,9 @@ test('trusted packed worker is built from infrastructure files and never starts 
   const disarm = 'run-active-preview-login.mjs disarm';
   const activate = 'run-active-preview-login.mjs activate';
   assert.ok(live.includes(disarm) && live.indexOf(disarm) < live.indexOf('codespace cp'));
-  assert.ok(live.includes(activate) && live.indexOf('trusted-metro-source-probe.mjs"\n') < live.lastIndexOf(activate));
+  assert.ok(!live.includes(activate));
+  assert.match(live, /trusted-metro-source-probe\.mjs/);
+  assert.doesNotMatch(worker, /POLL_MS|active-preview-worker\.mjs|for\s*\(\s*;;\s*\)/);
   assert.match(live, /build-active-preview-program\.mjs/);
   const stop = workflow.jobs.codespaces_stop;
   assert.doesNotMatch(JSON.stringify(stop), /codespace ssh|codespace cp|\/start/);
@@ -234,6 +235,11 @@ test('packed controller executes its full import graph and disarms under real Li
     ]) {
       assertDenied(execute(name, id, env), code);
     }
+    assertDenied(spawnSync(process.execPath, ['--input-type=module', '-', 'activate',
+      'fixture-preview', '42', '22', head, base, mergeBase, 'all'], {
+      input: program, cwd: project, env: context, encoding: 'utf8', timeout: 15000,
+      maxBuffer: 4 * 1024 * 1024,
+    }), 'ACTIVE_POLLING_DISABLED');
     const alias = join(dir, 'alias');
     symlinkSync(project, alias, 'dir');
     const aliasedProgram = buildActivePreviewProgram(path =>
@@ -302,46 +308,9 @@ test('authenticated metadata respects exhausted quota and distinguishes denied a
     error.message === 'ACTIVE_METADATA_NETWORK_FAILED' && !String(error).includes(token));
 });
 
-test('packed detached worker accepts a synthetic credential only by IPC and exits when no generation exists',
-  { skip: process.platform !== 'linux', timeout: 20000 }, async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'tk-active-ipc-'));
-    const project = join(dir, 'project'), home = join(dir, 'home');
-    let child;
-    try {
-      mkdirSync(join(project, 'config'), { recursive: true });
-      mkdirSync(home, { mode: 0o700 });
-      writeFileSync(join(project, 'config/expo-project.json'), '{"owner":"tnyx-23"}');
-      const root = new URL('../../', import.meta.url);
-      const program = buildActivePreviewProgram(path =>
-        readFileSync(new URL(path, root), 'utf8').replaceAll('/workspaces/TK-Money', project)
-          .replace('export const POLL_MS = 90_000;', 'export const POLL_MS = 20;'));
-      const moduleUrl = JSON.parse(program.split('\n')[0].split(' from ')[1].slice(0, -1));
-      const source = 'import { runWorker } from ' + JSON.stringify(moduleUrl) +
-        ';\nif (process.env.GITHUB_TOKEN || process.env.GH_TOKEN) process.exit(9);\nawait runWorker(process.argv.slice(2));\n';
-      const file = join(dir, 'worker.mjs');
-      writeFileSync(file, source, { mode: 0o600 });
-      child = spawn(process.execPath, [file, generation], { cwd: project, detached: true,
-        env: workerEnvironment({ HOME: home, PATH: process.env.PATH, GITHUB_TOKEN: 'synthetic' }),
-        stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
-      const exited = once(child, 'exit', { signal: AbortSignal.timeout(15000) });
-      // Attach rejection handler even if an earlier assertion fails.
-      exited.catch(() => {});
-      const [ack] = await Promise.all([
-        once(child, 'message', { signal: AbortSignal.timeout(10000) }),
-        new Promise((resolve, reject) => child.send({ generation, metadataToken: 'ghu_' + 'c'.repeat(36) },
-          error => error ? reject(error) : resolve())),
-      ]).then(([message]) => message);
-      assert.equal(ack.generation, generation);
-      assert.equal(ack.pid, child.pid);
-      assert.equal(Object.hasOwn(ack, 'metadataToken'), false);
-      child.disconnect();
-      assert.deepEqual(await exited, [0, null]);
-    } finally {
-      if (child?.connected) child.disconnect();
-      if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
+test('retired periodic worker fails closed without launching or waiting', async () => {
+  await assert.rejects(runWorker([generation]), /ACTIVE_POLLING_DISABLED/);
+});
 
 test('base-only movement must validate the actual new base before updating the active session', async () => {
   const movedBase = 'd'.repeat(40);

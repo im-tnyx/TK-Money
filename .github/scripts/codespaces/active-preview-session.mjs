@@ -1,9 +1,8 @@
 // This program is packed from the reviewed infrastructure revision, never
 // loaded from the selected PR. It has no Codespaces lifecycle API or SSH.
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
-import { constants, closeSync, fstatSync, ftruncateSync, lstatSync, mkdtempSync,
+import { constants, closeSync, fstatSync, lstatSync, mkdtempSync,
   openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
@@ -25,8 +24,6 @@ const PUBLIC_REMOTE = 'https://github.com/' + REPO;
 const STATE = join(homedir(), '.cache', 'tk-money-expo-preview');
 const RECORD = join(STATE, 'active-preview.json');
 const PENDING = join(STATE, ACTIVE_REFRESH_PENDING_FILE);
-const PROGRAM = join(STATE, 'active-preview-worker.mjs');
-const LOG = join(STATE, 'active-refresh.log');
 const SHA = /^[0-9a-f]{40}$/;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const POSITIVE = /^[1-9][0-9]*$/;
@@ -35,7 +32,6 @@ const OWNER = 'im-tnyx';
 const OWNER_ID = 271889561;
 const REPO_ID = 1475367706;
 const EDITING = 'automatic-orbit-jjxwq55wqr5gcj7gj';
-export const POLL_MS = 90_000;
 const MAX_READ_FAILURES = 4;
 class MetadataReadError extends Error {
   constructor(code, retryMs = 0) {
@@ -896,112 +892,16 @@ export function refreshRetryDelay(error, pending, failures) {
   return null;
 }
 
-export async function runWorker(args) {
-  const [generation] = args;
-  if (args.length !== 1 || !UUID.test(generation ?? '') ||
-      typeof process.send !== 'function' || !process.connected) deny('ACTIVE_WORKER_INPUT_DENIED');
-  const identity = { pid: process.pid, ticks: processStat(process.pid)?.startTicks, boot: bootIdentity() };
-  // One-time parent/child IPC; the detached program and environment
-  // contain no credential and cannot authenticate independently.
-  const [message] = await once(process, 'message', { signal: AbortSignal.timeout(15_000) });
-  if (message?.generation !== generation) deny('ACTIVE_WORKER_INPUT_DENIED');
-  const read = createMetadataReader(message.metadataToken);
-  const ops = operations(read);
-  const released = once(process, 'disconnect', { signal: AbortSignal.timeout(20_000) });
-  process.send({ generation, ...identity });
-  await released;
-  const io = { read: readSession, write: value => writeSession(RECORD, value), revoke,
-    begin: (active, selected) => beginPendingRefresh(PENDING, active, selected),
-    finish: pending => finishPendingRefresh(PENDING, pending) };
-  let failures = 0, retryMs = 0;
-  for (;;) {
-    // Respect server reset/retry-after; do not retry before the deadline.
-    await wait(Math.max(POLL_MS * Math.min(2 ** failures, 8), retryMs));
-    const result = await withStartupLock(STATE, async () => {
-      try {
-        return await runSessionCycle(generation, identity, io, ops);
-      } catch (error) {
-        const current = readSession();
-        if (!current || current.generation !== generation) return 'inactive';
-        const delay = refreshRetryDelay(error, readPendingRefresh(), failures);
-        if (delay !== null) {
-          retryMs = delay;
-          console.error(activeDiagnostic(error));
-          return error instanceof PublicFetchError ? 'fetch-retry' : 'read-retry';
-        }
-        revoke();
-        console.error('ACTIVE_REFRESH_REVOKED: ' + activeDiagnostic(error) + '; manually activate again.');
-        return 'revoked';
-      }
-    }, 240);
-    if (result === 'inactive' || result === 'revoked') return;
-    if (result === 'read-retry' || result === 'fetch-retry') {
-      failures++;
-      console.error(result === 'fetch-retry'
-        ? 'ACTIVE_PUBLIC_FETCH_RETRY: retaining existing verified preview; bounded backoff.'
-        : 'ACTIVE_METADATA_READ_RETRY: retaining existing verified preview; bounded backoff.');
-      continue;
-    }
-    failures = 0;
-    retryMs = 0;
-    if (result === 'refreshed') console.log('ACTIVE_REFRESH_PASS: exact selected PR source and platform maps verified.');
-    if (result === 'superseded') console.log('ACTIVE_REFRESH_SUPERSEDED: locally verified source was superseded; next poll reselects the latest PR.');
-  }
-}
-
-async function activate(name, id, number, head, base, mergeBase, platform, token) {
-  if (!positive(number) || !validSha(head) || !validSha(base) || !validSha(mergeBase) ||
-      !validPlatform(platform)) deny('ACTIVE_INPUT_DENIED');
-  assertContext(name, id);
-  const read = createMetadataReader(token);
-  await withStartupLock(STATE, async () => {
-    requireNoInterruptedRefresh();
-    revoke();
-    exactCheckout(head);
-    requireGitLfs(ROOT);
-    const metro = await requirePreviewListener();
-    const pr = await read('pulls/' + number);
-    if (!eligibleActivePR(pr, number) || !sameTuple(pr, { head, base })) deny('ACTIVE_PR_MOVED');
-    checkLiveSourceTree(ROOT, base, head, mergeBase);
-    const generation = randomUUID();
-    const boot = bootIdentity();
-    // The packed module URL contains only reviewed source. The spawned
-    // program never imports code through the selected worktree.
-    writePrivate(PROGRAM, 'import { runWorker, activeDiagnostic } from ' + JSON.stringify(import.meta.url) +
-      ';\nawait runWorker(process.argv.slice(2)).catch(error => { console.error("ACTIVE_WORKER_FAILED: " + activeDiagnostic(error)); process.exitCode = 1; });\n');
-    const fd = openSync(LOG, constants.O_WRONLY | constants.O_CREAT | constants.O_NOFOLLOW |
-      constants.O_NONBLOCK, 0o600);
-    let child;
-    try {
-      privateFile(fstatSync(fd));
-      ftruncateSync(fd, 0);
-      child = spawn(process.execPath, [PROGRAM, generation], {
-        cwd: ROOT, detached: true, env: workerEnvironment(), stdio: ['ignore', fd, fd, 'ipc'],
-      });
-      const [[ack]] = await Promise.all([
-        once(child, 'message', { signal: AbortSignal.timeout(15_000) }),
-        new Promise((resolve, reject) => child.send({ generation, metadataToken: token },
-          error => error ? reject(Error('ACTIVE_WORKER_IPC_FAILED')) : resolve())),
-      ]).catch(() => deny('ACTIVE_WORKER_READY_FAILED'));
-      const workerTicks = requireWorkerReady(ack, generation, boot, child.pid, processStat(child.pid));
-      const session = { generation, boot, name, id, pr: Number(number), branch: pr.head.ref,
-        head, base, mergeBase, platform, metro, workerPid: child.pid, workerTicks };
-      writeSession(RECORD, session);
-      console.log('ACTIVE_SESSION_ARMED: running-only authenticated PR metadata observer; no wake capability.');
-    } finally {
-      // If launch fails, no generation was published; the orphan observer
-      // sees inactive state and exits. Do not signal an unverified PID.
-      if (child?.connected) child.disconnect();
-      child?.unref();
-      closeSync(fd);
-    }
-  }, 240);
+// The old periodic refresh entrypoint is deliberately retired. No worker,
+// timer, credential reader or automatic retry is started by this entrypoint.
+export async function runWorker() {
+  deny('ACTIVE_POLLING_DISABLED');
 }
 
 export async function control(args) {
   if (process.argv[1] !== '-' || !import.meta.url.startsWith('data:')) deny('ACTIVE_TRUSTED_STREAM_REQUIRED');
   const [mode, name, id, ...rest] = args;
-  const token = takeLocalMetadataToken();
+  takeLocalMetadataToken();
   assertContext(name, id);
   if (mode === 'disarm' && rest.length === 0) {
     await withStartupLock(STATE, async () => {
@@ -1011,6 +911,6 @@ export async function control(args) {
       }
     }, 240);
     console.log('ACTIVE_SESSION_DISARMED');
-  } else if (mode === 'activate' && rest.length === 5) await activate(name, id, ...rest, token);
+  } else if (mode === 'activate') deny('ACTIVE_POLLING_DISABLED');
   else deny('ACTIVE_CONTROL_DENIED');
 }

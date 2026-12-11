@@ -14,7 +14,6 @@ const PROBE_TIMEOUT = 90_000;
 const CONTROL_TIMEOUT = 360_000;
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const POSITIVE = /^[1-9][0-9]*$/u;
-const SHA = /^[a-f0-9]{40}$/u;
 const NONCE = /^[a-f0-9]{32}$/u;
 const ACK = 'ACTIVE_LOGIN_COMPLETION ';
 const DISARMED = 'ACTIVE_SESSION_DISARMED';
@@ -36,7 +35,6 @@ const positive = value => typeof value === 'string' && POSITIVE.test(value) &&
   Number.isSafeInteger(Number(value));
 const validName = value => typeof value === 'string' && value.length <= 128 &&
   NAME.test(value) && value !== 'automatic-orbit-jjxwq55wqr5gcj7gj';
-const validSha = value => typeof value === 'string' && SHA.test(value);
 
 export function requireLoginDispatch(mode, env) {
   if (env.PREVIEW_OPERATION !== 'codespaces_live') deny('ACTIVE_LOGIN_DISPATCH_DENIED');
@@ -51,12 +49,8 @@ export function requireLoginDispatch(mode, env) {
     deny('ACTIVE_LOGIN_DISPATCH_DENIED');
   }
   const { name, id } = target;
-  if (mode === 'disarm') return { name, id, args: [mode, name, id] };
-  if (mode !== 'activate' || !positive(env.TARGET_PR) ||
-      ![env.TARGET_SHA, env.PR_BASE_SHA, env.MERGE_BASE].every(validSha) ||
-      !['android', 'ios', 'all'].includes(env.TARGET_PLATFORM)) deny('ACTIVE_LOGIN_INPUT_DENIED');
-  return { name, id, args: [mode, name, id, env.TARGET_PR, env.TARGET_SHA,
-    env.PR_BASE_SHA, env.MERGE_BASE, env.TARGET_PLATFORM] };
+  if (mode !== 'disarm') deny('ACTIVE_LOGIN_INPUT_DENIED');
+  return { name, id, args: [mode, name, id] };
 }
 
 // OpenSSH runs a remote command string through the remote user's shell.
@@ -66,10 +60,7 @@ export function buildLoginCommand(args) {
   const probe = args.length === 1 && validName(args[0]);
   const disarm = args.length === 3 && args[0] === 'disarm' &&
     validName(args[1]) && positive(args[2]);
-  const activate = args.length === 8 && args[0] === 'activate' &&
-    validName(args[1]) && positive(args[2]) && positive(args[3]) &&
-    args.slice(4, 7).every(validSha) && ['android', 'ios', 'all'].includes(args[7]);
-  if (!probe && !disarm && !activate) deny('ACTIVE_LOGIN_INPUT_DENIED');
+  if (!probe && !disarm) deny('ACTIVE_LOGIN_INPUT_DENIED');
   // Preserve the trusted stdin stream on fd 3 and give login startup /dev/null.
   // This prevents ordinary startup reads from consuming program bytes. It is
   // not protection from malicious same-UID startup code, which could read fd 3.
@@ -123,11 +114,11 @@ export function requireLoginReport(stdout, nonce) {
 }
 
 export function requireControlResult(mode, stdout, nonce) {
-  if (!['disarm', 'activate'].includes(mode)) deny('ACTIVE_LOGIN_INPUT_DENIED');
+  if (mode !== 'disarm') deny('ACTIVE_LOGIN_INPUT_DENIED');
   const prior = requireCompletion(stdout, nonce);
   const lines = stdout.split(/\r?\n/u);
-  const expected = mode === 'disarm' ? DISARMED : ARMED;
-  const opposite = mode === 'disarm' ? ARMED : DISARMED;
+  const expected = DISARMED;
+  const opposite = ARMED;
   const count = value => lines.filter(line => line === value).length;
   if (!prior.includes(expected) || count(expected) !== 1 || count(opposite) !== 0 ||
       lines.some(line => line.startsWith('ACTIVE_CONTROL_FAILED:')) ||
