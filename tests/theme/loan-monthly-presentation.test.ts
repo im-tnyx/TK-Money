@@ -37,14 +37,24 @@ test('Loan month cards keep schedules and movements distinct and group by civil 
   assert.equal(cards.flatMap(card => card.posted).length, 4);
 });
 
-test('Loan month preview preserves latest recorded month and three upcoming months without duplicates', () => {
+test('Loan inline history previews only the latest recorded month, without scheduled rows', () => {
   const schedule = [scheduled('2026-11-10', 1, true), scheduled('2026-12-10', 2, true),
     scheduled('2027-01-10', 3), scheduled('2027-02-10', 4), scheduled('2027-03-10', 5), scheduled('2027-04-10', 6)];
   const days = [day('2026-12-10', movement('opening', 'Opening Balance', '-10000')),
     day('2027-01-11', movement('fee', 'Other Charge', '-100'))];
   const cards = buildLoanMonthlyCards(schedule, days);
   assert.equal(cards.length, 6);
-  assert.deepEqual(previewLoanMonthlyCards(cards).map(card => card.month), ['2027-01', '2027-02', '2027-03']);
+  const preview = previewLoanMonthlyCards(cards);
+  assert.deepEqual(preview.map(card => card.month), ['2027-01']);
+  assert.deepEqual(preview[0]?.scheduled, []);
+  assert.deepEqual(preview[0]?.posted.map(row => row.id), ['fee']);
+  assert.equal(preview[0]?.posted, cards.find(card => card.month === '2027-01')?.posted);
+  assert.equal(cards.find(card => card.month === '2027-01')?.scheduled.length, 1);
+  assert.deepEqual(cards.flatMap(card => card.scheduled), schedule);
+  assert.deepEqual(previewLoanMonthlyCards(buildLoanMonthlyCards(schedule, [])), []);
+  assert.deepEqual(previewLoanMonthlyCards([...cards].reverse()), preview);
+  assert.equal(Object.isFrozen(preview), true);
+  assert.equal(Object.isFrozen(preview[0]?.scheduled), true);
   assert.equal(cards.find(card => card.month === '2026-12')?.posted[0]?.id, 'opening');
   assert.deepEqual(previewLoanMonthlyCards(buildLoanMonthlyCards([], days)).map(card => card.month), ['2027-01']);
   assert.deepEqual(previewLoanMonthlyCards(buildLoanMonthlyCards(schedule.slice(0, 2), [])), []);
@@ -62,7 +72,8 @@ test('Loan display orders recorded months newest first while schedule-only month
   assert.deepEqual(display[0]?.posted.map(row => row.id), ['newer', 'earlier']);
   assert.deepEqual(months.flatMap(card => card.scheduled), schedule);
   assert.equal(display[0], months.find(card => card.month === '2027-02'));
-  assert.deepEqual(orderLoanMonthlyCardsForDisplay(previewLoanMonthlyCards(months)).map(card => card.month), ['2027-02', '2027-01', '2027-03']);
+  assert.deepEqual(previewLoanMonthlyCards(months).map(card => card.month), ['2027-02']);
+  assert.deepEqual(previewLoanMonthlyCards(months)[0]?.scheduled, []);
   assert.deepEqual(orderLoanMonthlyCardsForDisplay(buildLoanMonthlyCards(schedule, [])).map(card => card.month), schedule.map(row => row.date.slice(0, 7)));
   assert.deepEqual(orderLoanMonthlyCardsForDisplay([]), []);
 });

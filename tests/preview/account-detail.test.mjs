@@ -402,3 +402,17 @@ test('empty transaction sections omit placeholders and preserve actual Investmen
     assert.match(section, /<BottomSheet visible=\{sheet !== null\} contentMounted=\{sheet !== null\}/);
   }
 });
+
+
+test('Loan renders a single next scheduled EMI directly after the summary and before recorded history, with full schedule available', () => {
+  const loan = read('src/features/accounts/loan-detail-section.tsx');
+  const projection = read('src/features/accounts/loan-monthly-presentation.ts');
+  const preview = projection.slice(projection.indexOf('export function previewLoanMonthlyCards'));
+  assert.match(preview, /orderLoanMonthlyCardsForDisplay\(months\)\.find\(month => month.posted.length > 0\)/);
+  assert.match(preview, /latestPosted \? \[Object.freeze\(\{ \.\.\.latestPosted, scheduled: Object.freeze\(\[\]\) \}\)\] : \[\]/);
+  assert.doesNotMatch(preview, /slice\(0, 3\)|throughConfirmation/);
+  assert.match(loan, /<\/Card>\s*\{loan.nextScheduled && <Card border="outline">[\s\S]*?<Metric label="Next Scheduled EMI" value=\{loan.nextScheduled.payment\}[\s\S]*?<\/Card>\}[\s\S]*?preview.map\(month => <MonthlyCard/);
+  assert.match(loan, /const historyMonths = orderLoanMonthlyCardsForDisplay\(months\)/);
+  assert.match(loan, /historyMonths.slice\(currentPage \* monthPageSize, \(currentPage \+ 1\) \* monthPageSize\)/);
+  assert.match(loan, /Confirmed through \{loan.confirmedAsOf\}.*not payment history/);
+});

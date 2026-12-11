@@ -115,7 +115,7 @@ function MonthlyCard({ month, total }: { month: LoanMonthCard; total: string }) 
 export function LoanDetailSection({ model, reduceMotion, message, notice, onRetry }: {
   model: AccountDetailModel; reduceMotion: boolean; message: string; notice?: string | null; onRetry?: () => void;
 }) {
-  const { colors, fontStyle, financialFontStyle } = useAppTheme();
+  const { colors, fontStyle } = useAppTheme();
   const [sheet, setSheet] = useState<'details' | 'schedule' | null>(null);
   const [expanded, setExpanded] = useState<DetailGroup | null>(null);
   const [page, setPage] = useState(0);
@@ -123,7 +123,7 @@ export function LoanDetailSection({ model, reduceMotion, message, notice, onRetr
   const heading = [typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
   const months = buildLoanMonthlyCards(loan?.schedule ?? [], model.days);
-  const preview = orderLoanMonthlyCardsForDisplay(previewLoanMonthlyCards(months));
+  const preview = previewLoanMonthlyCards(months);
   const historyMonths = orderLoanMonthlyCardsForDisplay(months);
   const pageCount = Math.max(1, Math.ceil(months.length / monthPageSize));
   const currentPage = Math.min(page, pageCount - 1);
@@ -155,18 +155,19 @@ export function LoanDetailSection({ model, reduceMotion, message, notice, onRetr
             <Metric label="Interest" value={loan.annualRate} align="center" />
             <Metric label="Remaining EMIs" value={loan.remainingInstallments + ' / ' + loan.totalInstallments} align="end" />
           </View>
-          <View style={styles.row}>
-            <View style={styles.nextEmi}>
-              <Text style={caption} accessibilityLabel="Next scheduled EMI at confirmation">Next Scheduled EMI</Text>
-              <Text style={[typographyTokens.secondary, fontStyle('600'), { color: colors.textPrimary }]}>{loan.nextScheduled ? formatCalendarDate(loan.nextScheduled.date) : 'None'}</Text>
-              {loan.nextScheduled?.paymentDiffersFromEmi && <Text style={[typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }]}>{loan.nextScheduled.payment}</Text>}
-            </View>
+          <View style={styles.end}>
             <Button label="Loan Details" variant="ghost" size="xs" iconPosition="end"
               icon={({ color, size }) => <MaterialSymbol name={I18nManager.isRTL ? 'chevron_left' : 'chevron_right'} color={color} size={size} />}
               onPress={() => open('details')} />
           </View>
         </View>
       </Card>
+      {loan.nextScheduled && <Card border="outline">
+        <View style={[styles.summaryContent, styles.metricRow]}>
+          <Metric label="Next Scheduled EMI" value={loan.nextScheduled.payment} />
+          <Metric label="Due Date" value={formatCalendarDate(loan.nextScheduled.date)} align="end" />
+        </View>
+      </Card>}
       <Text style={caption}>Confirmed through {loan.confirmedAsOf}. Schedule assumes installments through that date were paid as agreed; it is not payment history or a lender payoff quote.</Text>
 
     </> : <Card border="outline">
@@ -237,7 +238,6 @@ const styles = StyleSheet.create({
   metricStartText: { textAlign: I18nManager.isRTL ? 'right' : 'left' },
   metricEndText: { textAlign: I18nManager.isRTL ? 'left' : 'right' },
   end: { alignItems: 'flex-end' },
-  nextEmi: { flex: 1, minWidth: 0, gap: transactionHistoryTokens.summary.labelGap },
   label: { flex: 1, minWidth: 0 },
   value: { flexShrink: 1, textAlign: 'right' },
   right: { textAlign: 'right' },

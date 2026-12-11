@@ -36,12 +36,10 @@ export function orderLoanMonthlyCardsForDisplay(months: readonly LoanMonthCard[]
   return Object.freeze([...recorded, ...scheduled]);
 }
 
-/** Keep the most recent recorded month plus up to three upcoming schedule months.
- * View All exposes the full set, including months with only recorded movements. */
+/** Only the latest month containing recorded movements belongs in the inline
+ * history preview. Keep all scheduled installments in the full View All model,
+ * including schedules sharing a month with a posted movement. */
 export function previewLoanMonthlyCards(months: readonly LoanMonthCard[]): readonly LoanMonthCard[] {
-  const latestPosted = months.filter(month => month.posted.length > 0).at(-1);
-  const upcoming = months.filter(month => month.scheduled.some(item => !item.throughConfirmation)).slice(0, 3);
-  const selected = new Set(upcoming.map(month => month.month));
-  if (latestPosted) selected.add(latestPosted.month);
-  return months.filter(month => selected.has(month.month));
+  const latestPosted = orderLoanMonthlyCardsForDisplay(months).find(month => month.posted.length > 0);
+  return Object.freeze(latestPosted ? [Object.freeze({ ...latestPosted, scheduled: Object.freeze([]) })] : []);
 }

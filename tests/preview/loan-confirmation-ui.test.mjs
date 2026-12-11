@@ -92,7 +92,7 @@ test('Verified Loan read integration uses existing list and detail surfaces with
   assert.match(section, /paddingHorizontal: layout.cardHorizontalPadding/);
   assert.match(section, /buildLoanMonthlyCards\(loan\?\.schedule \?\? \[\], model.days\)/);
   assert.match(section, /previewLoanMonthlyCards\(months\)/);
-  assert.match(section, /const preview = orderLoanMonthlyCardsForDisplay\(previewLoanMonthlyCards\(months\)\)/);
+  assert.match(section, /const preview = previewLoanMonthlyCards\(months\)/);
   assert.match(section, /const historyMonths = orderLoanMonthlyCardsForDisplay\(months\)/);
   assert.match(section, /historyMonths.slice\(currentPage \* monthPageSize, \(currentPage \+ 1\) \* monthPageSize\)/);
   assert.match(section, /label="View All"[\s\S]*?open\('schedule'\)/);
@@ -150,7 +150,8 @@ test('integrated Add uses the existing two-phase close and guards saved exit and
 test('Loan summary uses compact financial typography, one divider, aligned metrics and a shared inline details action', () => {
   const section = read(feature + 'loan-detail-section.tsx');
   const model = read(feature + 'account-detail-model.ts');
-  const summary = section.slice(section.indexOf('    {loan ? <>'), section.indexOf('      <Text style={caption}>Confirmed through'));
+  const summary = section.slice(section.indexOf('    {loan ? <>'), section.indexOf('      {loan.nextScheduled && <Card'));
+  const upcoming = section.slice(section.indexOf('      {loan.nextScheduled && <Card'), section.indexOf('      <Text style={caption}>Confirmed through'));
   assert.equal((summary.match(/<Rule \/>/g) ?? []).length, 1);
   assert.match(summary, /<Metric label="Outstanding" value=\{loan.outstandingPrincipal\} large \/>/);
   assert.match(summary, /<Metric label="Loan Amount" value=\{loan.originalPrincipal\} align="end" \/>/);
@@ -160,8 +161,13 @@ test('Loan summary uses compact financial typography, one divider, aligned metri
   assert.match(section, /summaryContent: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.sm \}/);
   assert.match(section, /metricRow: \{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm \}/);
   assert.match(section, /metric: \{ flex: 1, minWidth: 0, gap: transactionHistoryTokens.summary.labelGap \}/);
-  assert.match(summary, /loan.nextScheduled \? formatCalendarDate\(loan.nextScheduled.date\) : 'None'/);
-  assert.match(summary, /loan.nextScheduled\?\.paymentDiffersFromEmi && <Text[^>]*>\{loan.nextScheduled.payment\}<\/Text>/);
+  assert.doesNotMatch(summary, /loan\.nextScheduled|Next Scheduled EMI/);
+  assert.equal((upcoming.match(/<Card\b/g) ?? []).length, 1);
+  assert.match(upcoming, /\{loan.nextScheduled && <Card border="outline">\s*<View style=\{\[styles.summaryContent, styles.metricRow\]\}>/);
+  assert.match(upcoming, /<Metric label="Next Scheduled EMI" value=\{loan.nextScheduled.payment\} \/>/);
+  assert.match(upcoming, /<Metric label="Due Date" value=\{formatCalendarDate\(loan.nextScheduled.date\)\} align="end" \/>/);
+  assert.match(section, /<\/Card>\s*\{loan.nextScheduled && <Card[\s\S]*?<\/Card>\}[\s\S]*?\{preview.map\(month => <MonthlyCard/);
+  assert.equal((section.match(/label="Next Scheduled EMI"/g) ?? []).length, 1);
   assert.match(summary, /<Button label="Loan Details" variant="ghost" size="xs" iconPosition="end"[\s\S]*?onPress=\{\(\) => open\('details'\)\}/);
   assert.doesNotMatch(summary, /<SelectionRow label="Loan Details"|Next Scheduled EMI at Confirmation<\/Text>/);
   assert.match(model, /paymentDiffersFromEmi: next.scheduledPayment.minorUnits !== statement.emiAmount.minorUnits/);
