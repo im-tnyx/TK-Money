@@ -9,14 +9,14 @@ This is the compact live resume index for TK-Money Account work on Draft PR #31,
 | Repository / branch | im-tnyx/TK-Money / `feat/finance-domain-foundation` |
 | PR / tracking | [Draft #31](https://github.com/im-tnyx/TK-Money/pull/31) / [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9) (open) |
 | Coordinator / implementation owner | Repository owner / ChatGPT bounded V10 development activation; owner physical testing at consolidated milestone |
-| Last tested implementation SHA | `656fa2c7ec8d71d7d8abaedaf7bf4c8b4a955066` locked TypeScript FAIL (two Step 04 test inference errors, corrected in Step 05); subsequent tests/bundles skipped. Last full green `5ce9e28` 2006/2006. |
+| Last tested implementation SHA | `1543003a00a925daa7dc79edc496be68e663321d` locked TypeScript FAIL (Step 04 row inference, corrected in Step 06); tests/bundles skipped. Last full green `5ce9e28` 2006/2006. |
 | Last observed main | `6c855788e280bc59ebf131509cd1788fc3393d8c` |
-| Current active slice | [Step 05 V3 legacy runtime cleanup](tasks/2026-12-11-v10-development-activation.md#step-05--v3-legacy-runtime-cleanup-2026-12-11-ist): remove six obsolete UI hooks and provider compatibility, preserve historical storage; fresh CI pending. |
-| Current product state | Single V10 development selection and versioned Save editor; all six supported groups bound, old V2/V3 UI paths retired; retained file untouched, production/retained migration blocked; physical acceptance pending. |
+| Current active slice | [Step 06 integrated Account development acceptance](tasks/2026-12-11-v10-development-activation.md#step-06--integrated-account-development-acceptance-2026-12-11-ist): test typing correction, exact-head CI pending; consolidated device walkthrough NOT RUN. |
+| Current product state | Sole V10 development selection, all six supported groups connected; obsolete V3 UI removed; retained data untouched. Device acceptance and production/retained migration pending. |
 | Last completed evidence | [Stock close receipt](tasks/2026-12-11-account-native-close-failure-review.md#stock-close-physical-android-owner-receipt-2026-12-11-ist): hosted generated-project/build PASS, owner reports SQLITE_BUSY(5), terminal guard, recovery balance 10000/schema 1/one seed receipt/integrity ok/witness verified/both closed PASS. Physical evidence gaps pending; no duplicate emulator. |
-| Next safe action | Verify Step 05 exact-head CI, then Step 06 one consolidated Expo Go feature acceptance after full app restart; no duplicate diagnostic cycle. |
-| Project #3 | PENDING_SYNC: canonical item unavailable; overall Blocked for integrity/production, development In Progress; observed 2026-12-11T05:53:17.239Z; preserve metadata. |
-| Approval | Owner explicitly approved Step 05 V3 legacy UI cleanup; historical storage contracts preserved, no retained migration/deletion, production, APK rerun, merge or protection change. |
+| Next safe action | Verify fresh exact-head CI; owner-local Pull Latest PR #31 and full Expo Go restart, one ordinary six-group Save/Detail/Manage/persistence walkthrough; report outcome, then Step 07. |
+| Project #3 | PENDING_SYNC: canonical item unavailable; overall Blocked for integrity/production, development In Progress; observed 2026-12-11T06:00:51.608Z; preserve metadata. |
+| Approval | Owner explicitly requested Step 06 integrated feature acceptance; scoped regression typing correction only; no retained migration/deletion, production, APK rerun, publication, merge or protection change. |
 
 ## Owner-directed sole V10 development sequence (2026-12-11 IST)
 
