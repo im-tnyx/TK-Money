@@ -19,6 +19,7 @@ test('native factory validates explicit location before any native open', () => 
   }
   assert.throws(() => createNativeSqliteDatabase({ name: 'fixture.db', directory: '' }), /Invalid SQLite location/);
   assert.throws(() => createNativeSqliteDatabase({ name: 'tk-money-c1i-synthetic-cash-v2.db', directory: '/fixture' }), unusable);
+  assert.throws(() => createNativeSqliteDatabase({ name: 'tk-money-development-accounts-v10.db', directory: '/fixture' }), unusable);
 });
 
 const unusable = (error: unknown) => error instanceof SqliteFoundationError && error.code === 'unusable';
@@ -332,4 +333,46 @@ test('inactive native V10 candidate is process stable and opens no database duri
     assert.throws(() => getNativeSyntheticAccountsOwner(), /development only/);
     assert.equal(candidate.getSnapshot().status, 'idle');
   } finally { dev.__DEV__ = prior; }
+});
+
+test('fresh V10 development admission is inert, exclusive, development-only and never falls back to retained modes', () => {
+  const execute = (body: string) => execFileSync(process.execPath, ['--import', 'tsx', '-e',
+    `(async () => { globalThis.__DEV__ = true; const assert = (await import('node:assert/strict')).default; ${body} })().catch(error => { console.error(error); process.exitCode = 1; });`],
+  { cwd: process.cwd(), encoding: 'utf8' });
+  execute(`
+    const first = await import('./src/platform/accounts/native-v10-account-candidate.ts?development-first');
+    const next = await import('./src/platform/accounts/native-v10-account-candidate.ts?development-next');
+    const native = await import('./src/data/sqlite/native-database.ts');
+    const v3 = await import('./src/platform/accounts/synthetic-accounts-owner.ts');
+    const unusable = error => error.code === 'unusable';
+    assert.notStrictEqual(first, next);
+    assert.notEqual(native.SYNTHETIC_V10_DEVELOPMENT_DATABASE_NAME, native.SYNTHETIC_CASH_DATABASE_NAME);
+    assert.equal(native.SYNTHETIC_V10_DEVELOPMENT_DATABASE_NAME, 'tk-money-development-accounts-v10.db');
+    globalThis.__DEV__ = false;
+    assert.throws(() => first.getNativeV10DevelopmentOwner(), /development only/);
+    assert.throws(() => native.createReservedSyntheticConnectionOpener({}, 'v10-development'), /development only/);
+    globalThis.__DEV__ = true;
+    assert.throws(() => native.createReservedSyntheticConnectionOpener({}, 'unknown'), unusable);
+    const owner = first.getNativeV10DevelopmentOwner();
+    assert.strictEqual(next.getNativeV10DevelopmentOwner(), owner);
+    assert.equal(owner.getSnapshot().status, 'idle');
+    assert.throws(() => v3.getNativeSyntheticAccountsOwner(), unusable);
+    assert.throws(() => first.getNativeV10AccountCandidate(), unusable);
+    assert.throws(() => native.createReservedSyntheticConnectionOpener({}, 'v10-development'), unusable);
+    assert.equal(await owner.close(), true);
+    assert.equal(owner.getSnapshot().status, 'closed');
+    assert.strictEqual(next.getNativeV10DevelopmentOwner(), owner);
+    assert.throws(() => v3.getNativeSyntheticAccountsOwner(), unusable);
+    assert.throws(() => first.getNativeV10AccountCandidate(), unusable);
+    globalThis.__DEV__ = false;
+    assert.throws(() => next.getNativeV10DevelopmentOwner(), /development only/);
+  `);
+  for (const retained of ['v3', 'v10']) execute(`
+    const v10 = await import('./src/platform/accounts/native-v10-account-candidate.ts');
+    const v3 = await import('./src/platform/accounts/synthetic-accounts-owner.ts');
+    const owner = '${retained}' === 'v3' ? v3.getNativeSyntheticAccountsOwner() : v10.getNativeV10AccountCandidate();
+    assert.equal(owner.getSnapshot().status, 'idle');
+    assert.throws(() => v10.getNativeV10DevelopmentOwner(), error => error.code === 'unusable');
+    assert.equal(owner.getSnapshot().status, 'idle');
+  `);
 });

@@ -13,15 +13,19 @@ const openNativeDatabase: ExpoSqliteOpen = async (name, options, directory) => {
  * location, backup policy, encryption or production activation is implied here.
  */
 export function createNativeSqliteDatabase(location: ExpoSqliteLocation) {
-  if (location.name === SYNTHETIC_CASH_DATABASE_NAME) throw new SqliteFoundationError('unusable');
+  if (location.name === SYNTHETIC_CASH_DATABASE_NAME || location.name === SYNTHETIC_V10_DEVELOPMENT_DATABASE_NAME) {
+    throw new SqliteFoundationError('unusable');
+  }
   return createSqliteDatabase(createExpoSqliteOpener(openNativeDatabase, location));
 }
 
 /** Reserved, unencrypted development-only fixture. Never accept a production location. */
 export const SYNTHETIC_CASH_DATABASE_NAME = 'tk-money-c1i-synthetic-cash-v2.db';
+/** New synthetic development file; never a retained V3 migration target or production location. */
+export const SYNTHETIC_V10_DEVELOPMENT_DATABASE_NAME = 'tk-money-development-accounts-v10.db';
 
 const REGISTRY_KEY = Symbol.for('tk-money.synthetic-cash.native-owner');
-type OwnerVersion = 'v3' | 'v10';
+type OwnerVersion = 'v3' | 'v10' | 'v10-development';
 type Lease = object;
 type Registry = Readonly<{
   version: 2;
@@ -192,9 +196,25 @@ async function openReservedSyntheticRaw(): Promise<SqliteDriver> {
   return createExpoSqliteOpener(openNativeDatabase, { name: SYNTHETIC_CASH_DATABASE_NAME, directory: defaultDatabaseDirectory })();
 }
 
+/** Fixed independent filename, same private SDK directory and canonical runtime lease.
+ * No retained-file read, copy, reset, fallback or production location is selected. */
+async function openV10DevelopmentSyntheticRaw(): Promise<SqliteDriver> {
+  const { defaultDatabaseDirectory } = await import('expo-sqlite');
+  if (typeof defaultDatabaseDirectory !== 'string' || !defaultDatabaseDirectory.trim()) throw new Error('Synthetic directory unavailable');
+  return createExpoSqliteOpener(openNativeDatabase, { name: SYNTHETIC_V10_DEVELOPMENT_DATABASE_NAME, directory: defaultDatabaseDirectory })();
+}
+
 export function createReservedSyntheticConnectionOpener(owner: object, version: OwnerVersion) {
   if (typeof __DEV__ === 'undefined' || !__DEV__) throw new Error('Synthetic storage is development only');
-  return createProcessExclusiveConnectionOpener(openReservedSyntheticRaw, { owner, version });
+  switch (version) {
+    case 'v3':
+    case 'v10':
+      return createProcessExclusiveConnectionOpener(openReservedSyntheticRaw, { owner, version });
+    case 'v10-development':
+      return createProcessExclusiveConnectionOpener(openV10DevelopmentSyntheticRaw, { owner, version });
+    default:
+      throw new SqliteFoundationError('unusable');
+  }
 }
 
 /** Legacy fixture manager requires an already owned opener; it cannot mint an

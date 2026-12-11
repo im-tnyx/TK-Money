@@ -8,15 +8,19 @@ This is the compact live resume index for TK-Money Account work on Draft PR #31,
 | --- | --- |
 | Repository / branch | im-tnyx/TK-Money / `feat/finance-domain-foundation` |
 | PR / tracking | [Draft #31](https://github.com/im-tnyx/TK-Money/pull/31) / [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9) (open) |
-| Coordinator / implementation owner | Repository owner / ChatGPT bounded Android NRL implementation; owner physical-first operator, Codex only distinct emulator/debug need |
-| Last tested implementation SHA | `78213b2a9559ee15940dadf6734cefdb3466a736` locked CI 1991/1991 PASS (all 20 NRL cases); actual NRL native build/runtime NOT RUN. Earlier stock-close hosted 8f08017 and physical owner-reported PASS remain distinct. |
+| Coordinator / implementation owner | Repository owner / ChatGPT bounded V10 development activation; owner physical testing at consolidated milestone |
+| Last tested implementation SHA | `5a91337bc264ce7c1eecd6da11f64cc6409c055a` locked CI 1999/1999 PASS; NRL hosted Kotlin compile FAIL, no artifact. Step 01 fresh CI pending. |
 | Last observed main | `6c855788e280bc59ebf131509cd1788fc3393d8c` |
-| Current active slice | C8d.3c [NRL instrumented Android workflow candidate](tasks/2026-12-11-account-native-response-loss-build.md); new separate protected workflow and compiled evidence gate, fresh CI/review pending, no label/build trigger; C8d.4 activation BLOCKED |
-| Current product state | V3 Cash/Bank synthetic selection; V10 unselected; production storage blocked |
+| Current active slice | [V10 development activation, step 01](tasks/2026-12-11-v10-development-activation.md): separate guarded database foundation, provider/routes inactive; old NRL diagnostic unresolved. |
+| Current product state | V3 Cash/Bank synthetic selection until cutover; sole fresh-file V10 development owner implemented but unselected; retained migration and production blocked. |
 | Last completed evidence | [Stock close receipt](tasks/2026-12-11-account-native-close-failure-review.md#stock-close-physical-android-owner-receipt-2026-12-11-ist): hosted generated-project/build PASS, owner reports SQLITE_BUSY(5), terminal guard, recovery balance 10000/schema 1/one seed receipt/integrity ok/witness verified/both closed PASS. Physical evidence gaps pending; no duplicate emulator. |
-| Next safe action | Verify candidate exact-head locked CI and scoped protected-path report, review [NRL build candidate](tasks/2026-12-11-account-native-response-loss-build.md), then owner separately applies dedicated storage-diagnostic-response-loss-apk label for hosted compile/DEX acceptance. No duplicate emulator, stock label, production/provider activation or merge. |
-| Project #3 | PENDING_SYNC: intended Blocked for native activation, direct item access unavailable; no metadata mutation. Observed 2026-12-10T18:11:35.043Z |
-| Approval | Owner go next after explicit NRL instrumented workflow creation handoff approves new bounded workflow/verifier/tests/docs; separate owner label/build and any merge/protection decision not authorized. |
+| Next safe action | Verify exact candidate locked CI, then sole V10 provider/route integration and full process restart; no parallel V3 runtime/fallback or retained file migration. Consolidated Expo Go testing after integration. |
+| Project #3 | PENDING_SYNC: intended overall Blocked (required integrity and production gates), development slice In Progress; direct canonical item unavailable, preserve metadata; observed 2026-12-11T05:24:08.512Z |
+| Approval | Owner requested sole V10 development runtime (V3 retirement without deleting its database), approved roadmap Step 01 via start kare; no retained migration, production activation, APK rerun, merge or protection change. |
+
+## Owner-directed sole V10 development sequence (2026-12-11 IST)
+
+The new [Step 01 brief](tasks/2026-12-11-v10-development-activation.md) supersedes older same-file activation scheduling for fresh synthetic development only. V3 remains selected only until provider cutover; preserve the old database without opening/migrating/copying it in V10 development. Do not maintain a parallel V3 UI. Earlier acceptance records below are historical; their applicable retained-migration and production safety requirements are not waived. The NRL build reached real Kotlin compilation and failed; do not claim a native PASS or rerun automatically. Existing Expo Go setup, CI and one consolidated feature acceptance session are preferred.
 
 ## Owner-directed Expo Go-first / consolidated iPhone native acceptance (2026-12-11 IST)
 
