@@ -32,8 +32,8 @@ type MoneyFieldProps = TextFieldProps & {
 };
 
 /** One leading slot, label inset and row geometry across the six account forms. */
-export function AccountFieldRow({ leading, label, reserveCaption = true, children }: {
-  leading: FieldLeading; label?: string; reserveCaption?: boolean; children: ReactNode;
+export function AccountFieldRow({ leading, label, reserveCaption = true, error, children }: {
+  leading: FieldLeading; label?: string; reserveCaption?: boolean; error?: string | null; children: ReactNode;
 }) {
   const { colors, fontStyle } = useAppTheme();
   const color = colors.textPrimary;
@@ -50,6 +50,8 @@ export function AccountFieldRow({ leading, label, reserveCaption = true, childre
       </View>
       {children}
     </View>
+    {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
+      style={[styles.fieldError, typographyTokens.caption, fontStyle('400'), { color: colors.destructive }]}>{error}</Text>}
   </View>;
 }
 
@@ -73,7 +75,7 @@ export function AccountMoneyField({ label, value, disabled, onChange, currencySy
   const hint = accountAmountHint(currencyCode, allowNegative);
   const keypad = useAmountField({ fieldKey: moneyInputKey + ':' + label, label, currency: currencyCode, value, allowNegative, disabled, onChange });
   const choices = currencyChoices.length > 0 ? <CurrencySelector choices={currencyChoices} disabled={disabled} onAddCurrency={onAddCurrency} /> : null;
-  return <AccountFieldRow label={label} leading={{ symbol: currencySymbol }}>
+  return <AccountFieldRow label={label} leading={{ symbol: currencySymbol }} error={keypad.error}>
     <View style={[styles.amountInput, currencyChoices.length > 0 && styles.amountInputWithChoices]}>
       <InputField key={moneyInputKey} accessibilityLabel={label + ', ' + currencyCode} disabled={disabled}
         value={keypad.value} onChangeText={keypad.onChange} placeholder="0" accessibilityHint={hint}
@@ -89,6 +91,7 @@ const styles = StyleSheet.create({
   field: { gap: accountFormTokens.leading.fieldGap },
   captionSlot: { minHeight: accountFormTokens.captionMinHeight, justifyContent: 'flex-end' },
   label: { marginStart: accountFormTokens.leading.labelInset, includeFontPadding: false },
+  fieldError: { marginStart: accountFormTokens.leading.labelInset, includeFontPadding: false },
   row: { minHeight: accountFormTokens.fieldValueMinHeight, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.leading.columnGap },
   leading: { width: accountFormTokens.leading.slotWidth, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   symbol: { width: '100%', textAlign: 'center', includeFontPadding: false },

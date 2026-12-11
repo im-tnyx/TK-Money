@@ -2,7 +2,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useColorScheme, useWindo
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CalculatorKey } from '../../domain/money/calculator';
 import { useAppTheme } from '../theme/theme-provider';
-import { amountKeypadTokens, buttonTokens, resolveThemeColors, typographyTokens } from '../theme/tokens';
+import { amountKeypadTokens, buttonTokens, resolveThemeColors } from '../theme/tokens';
 import { resolveButtonAppearance } from './button-appearance';
 import { MaterialSymbol } from './material-symbol';
 
@@ -22,8 +22,8 @@ const operators = new Set<CalculatorKey>(['+', '-', '×', '÷', '%', '=', '.', '
 
 /** Headerless dock, independent of app canvas/font preferences. There is still
  * only one visible amount field. Ordinary input geometry is untouched. */
-export function AmountKeypad({ error, onKey, onDismiss }: {
-  error: string | null; onKey: (key: CalculatorKey) => void; onDismiss: () => void;
+export function AmountKeypad({ onKey, onDismiss }: {
+  onKey: (key: CalculatorKey) => void; onDismiss: () => void;
 }) {
   const { accentColor, isDark } = useAppTheme();
   const scheme = useColorScheme() ?? (isDark ? 'dark' : 'light');
@@ -35,8 +35,6 @@ export function AmountKeypad({ error, onKey, onDismiss }: {
     backgroundColor: appearance.dock, borderColor: appearance.border,
     maxHeight: height * amountKeypadTokens.maxViewportFraction, paddingBottom: insets.bottom,
   }]}>
-    {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
-      style={[styles.error, typographyTokens.caption, { color: appearance.error }]}>{error}</Text>}
     <ScrollView style={styles.keysViewport} contentContainerStyle={styles.keys}
       keyboardShouldPersistTaps="always" nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false}>
       {rows.map((row, index) => <View key={index} style={styles.row}>
@@ -59,7 +57,6 @@ export function AmountKeypad({ error, onKey, onDismiss }: {
 const styles = StyleSheet.create({
   dock: { flexShrink: 0, overflow: 'hidden', borderTopLeftRadius: amountKeypadTokens.dockRadius,
     borderTopRightRadius: amountKeypadTokens.dockRadius, borderTopWidth: StyleSheet.hairlineWidth },
-  error: { paddingHorizontal: amountKeypadTokens.horizontalPadding, paddingTop: amountKeypadTokens.bottomPadding },
   keysViewport: { flexGrow: 0, flexShrink: 1 },
   keys: { paddingHorizontal: amountKeypadTokens.horizontalPadding, paddingTop: amountKeypadTokens.topPadding,
     paddingBottom: amountKeypadTokens.bottomPadding, gap: amountKeypadTokens.gap },

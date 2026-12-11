@@ -118,3 +118,25 @@ test('amount keypad feedback reuses the preference-gated provider once after ses
   assert.match(keypad, /onLongPress=\{key === '⌫' \? \(\) => onKey\('Clear'\) : key === '00' \? \(\) => onKey\('000'\) : undefined\}/);
   assert.match(keypad, /actionName === 'tripleZero'\) onKey\('000'\)/);
 });
+
+
+test('calculator errors appear below the active money row and never alter keyboard content or geometry', () => {
+  const fields = read('src/features/accounts/account-form-fields.tsx');
+  const hook = read('src/shared/ui/use-amount-keypad.ts');
+  const screen = read('src/features/accounts/add-account-screen.tsx');
+  const keypad = read('src/shared/ui/amount-keypad.tsx');
+  const row = fields.slice(fields.indexOf('export function AccountFieldRow'), fields.indexOf('export function AccountDateValue'));
+  const money = fields.slice(fields.indexOf('export function AccountMoneyField'), fields.indexOf('const styles'));
+  const name = fields.slice(fields.indexOf('export function AccountNameField'), fields.indexOf('export function AccountMoneyField'));
+  assert.match(hook, /const active = context\?\.session\?\.target.id === id \? context.session : null/);
+  assert.match(hook, /error: active\?\.draft.error \?\? null/);
+  assert.match(money, /<AccountFieldRow label=\{label\} leading=\{\{ symbol: currencySymbol \}\} error=\{keypad.error\}>/);
+  assert.match(row, /\{children\}\s*<\/View>\s*\{error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite"/);
+  assert.match(row, /styles.fieldError, typographyTokens.caption, fontStyle\('400'\), \{ color: colors.destructive \}\]\}>\{error\}<\/Text>/);
+  assert.match(fields, /fieldError: \{ marginStart: accountFormTokens.leading.labelInset, includeFontPadding: false \}/);
+  assert.doesNotMatch(name, /error=\{keypad|useAmountField/);
+  assert.doesNotMatch(keypad, /\berror\b|accessibilityLiveRegion|accessibilityRole="alert"/);
+  assert.match(screen, /<AmountKeypad\s+onKey=\{/);
+  assert.doesNotMatch(screen, /<AmountKeypad\s+error=|session.draft.error/);
+  assert.match(screen, /disabled: accountSaveAction.disabled \|\| session !== null/);
+});

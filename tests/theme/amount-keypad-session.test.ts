@@ -152,3 +152,29 @@ test('a feedback failure cannot prevent calculation or applying the amount', () 
   f.rendered();
   assert.equal(f.controller.blocksSave(), false);
 });
+
+
+test('calculator errors remain attached to their field session and clear on correction or cancellation', () => {
+  const f = fixture(), principal = f.target('loan-principal', '100'), emi = f.target('loan-emi', '50');
+  f.ready(); f.controller.open(principal.ticket);
+  f.controller.replace(principal.ticket, '100÷0'); f.controller.press(principal.ticket, '=');
+  assert.equal(f.view()?.target, principal.ticket);
+  assert.match(f.view()?.draft.error ?? '', /zero/);
+  assert.equal(f.controller.blocksSave(), true);
+  f.controller.press(principal.ticket, 'OK'); assert.deepEqual(f.applied, []);
+  f.controller.press(principal.ticket, '⌫'); f.controller.press(principal.ticket, '2');
+  assert.equal(f.view()?.draft.error, null);
+  f.controller.press(principal.ticket, '=');
+  assert.equal(f.view()?.draft.text, '50.00');
+  f.controller.replace(principal.ticket, '10000000');
+  assert.ok(f.view()?.draft.error);
+  f.controller.open(emi.ticket);
+  assert.equal(f.view()?.target, emi.ticket); assert.equal(f.view()?.draft.error, null);
+  f.controller.press(principal.ticket, 'OK');
+  assert.deepEqual(f.applied, []);
+  f.controller.replace(emi.ticket, '50÷0'); f.controller.press(emi.ticket, 'OK');
+  assert.ok(f.view()?.draft.error);
+  f.controller.cancel(emi.ticket); f.rendered();
+  assert.equal(f.view(), null); assert.equal(f.controller.blocksSave(), false);
+  assert.deepEqual(f.applied, []);
+});

@@ -15,7 +15,7 @@ test('account currency selector has circular token-owned icons, visible ISO iden
   assert.match(selector, /itemCount \* currencySelectorTokens\.touchSize/);
   assert.match(selector, /justifyContent: 'flex-end'/);
   assert.doesNotMatch(selector, /flexWrap:/);
-  assert.match(fields, /<AccountFieldRow label=\{label\} leading=\{\{ symbol: currencySymbol \}\}>[\s\S]*?<InputField key=\{moneyInputKey\}[\s\S]*?grow \/>\s*<\/View>\s*\{choices\}\s*<\/AccountFieldRow>/);
+  assert.match(fields, /<AccountFieldRow label=\{label\} leading=\{\{ symbol: currencySymbol \}\} error=\{keypad.error\}>[\s\S]*?<InputField key=\{moneyInputKey\}[\s\S]*?grow \/>\s*<\/View>\s*\{choices\}\s*<\/AccountFieldRow>/);
   assert.match(fields, /amountInputWithChoices: \{ minWidth: accountFormTokens\.amountInputMinWidth \}/);
   assert.match(tokens, /amountInputMinWidth: size\.dp88/);
   assert.match(selector, />\{code\}<\/Text>/);

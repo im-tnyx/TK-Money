@@ -62,6 +62,6 @@ export const surfacePalette = {
 /** Native-keyboard-inspired neutral palette, isolated from app canvas colors.
  * The system appearance selects this family even with an app theme override. */
 export const amountKeypadPalette = {
-  light: { dock: '#D1D3D9', key: '#FFFFFF', operator: '#BBC0C9', foreground: '#17191C', border: '#B7BBC4', error: '#8E1B1B' },
-  dark: { dock: '#1F2022', key: '#424345', operator: '#343537', foreground: '#FFFFFF', border: '#37383B', error: '#FF8D8D' },
+  light: { dock: '#D1D3D9', key: '#FFFFFF', operator: '#BBC0C9', foreground: '#17191C', border: '#B7BBC4' },
+  dark: { dock: '#1F2022', key: '#424345', operator: '#343537', foreground: '#FFFFFF', border: '#37383B' },
 } as const;

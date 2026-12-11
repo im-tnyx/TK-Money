@@ -109,6 +109,7 @@ export function useAmountField(options: AmountFieldOptions) {
   return {
     control,
     value: active?.draft.text ?? options.value,
+    error: active?.draft.error ?? null,
     onChange: controller ? (text: string) => { if (target) controller.replace(target, text); } : options.onChange,
   };
 }
