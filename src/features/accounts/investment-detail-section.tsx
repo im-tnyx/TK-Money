@@ -135,13 +135,11 @@ export function InvestmentDetailSection({ model, reduceMotion, message, notice, 
     </Card>}
     <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
     {notice && <Text accessibilityLiveRegion="polite" style={caption}>{notice}</Text>}
-    <View style={styles.row}>
+    {months.length > 0 && <View style={styles.row}>
       <Text accessibilityRole="header" style={[heading, styles.label]}>Investment &amp; Transactions</Text>
       <Button label="View All" variant="ghost" size="xs" disabled={!months.length} onPress={() => open('history')} />
-    </View>
-    {preview.length ? preview.map(month => <MonthlyCard key={month.month} month={month} verified={investment !== undefined} />)
-      : <Card border="outline"><View style={styles.accordionBody}><Text style={heading}>No transactions</Text>
-        <Text style={caption}>Posted movements for this account will appear here.</Text></View></Card>}
+    </View>}
+    {preview.map(month => <MonthlyCard key={month.month} month={month} verified={investment !== undefined} />)}
     <BottomSheet visible={sheet !== null} contentMounted={sheet !== null}
       title={sheet === 'history' ? 'Investment & Transactions' : 'Investment Details'} backdropLabel="Close investment details"
       dismissAccessibilityLabel="Close" onDismiss={close} reduceMotion={reduceMotion}>

@@ -93,7 +93,7 @@ test('credit detail has limit gauge, one-row payment actions and gated reminder 
 test('daily history has compact date, semantic directional amounts and recorded time', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   const colors = read('src/shared/theme/tokens/semantic/colors.ts');
-  const daily = detail.slice(detail.indexOf('visibleDays?.map'), detail.indexOf('{(!model ||'));
+  const daily = detail.slice(detail.indexOf('visibleDays?.map'), detail.indexOf('{!model &&'));
   assert.match(daily, /accessibilityLabel=\{day.date\}[\s\S]*?day.dayOfMonth\}[\s\S]*?day.weekday\}[\s\S]*?day.monthYear\}[\s\S]*?day.deposit\}[\s\S]*?day.withdraw\}/);
   assert.match(daily, /color: colors.transactionDeposit/);
   assert.match(daily, /color: colors.destructive/);
@@ -117,7 +117,7 @@ test('date header has the only full-width themed divider in the daily card', () 
   assert.match(detail, /visibleDays\?\.map\(day => <Card key=\{day.date\} border="outline">\s*<View style=\{\[styles.columns, styles.dayHeader, \{ borderBottomColor: dividerColor \}\]\}>/);
   assert.match(detail, /dayHeader: \{ \.\.\.transactionHistoryTokens.header, alignItems: 'center', alignSelf: 'stretch', borderBottomWidth: StyleSheet.hairlineWidth \}/);
   assert.match(detail, /day.rows.map\(row => <SelectionRow[^>]*separator=\{false\}/);
-  const daily = detail.slice(detail.indexOf('visibleDays?.map'), detail.indexOf('{(!model ||'));
+  const daily = detail.slice(detail.indexOf('visibleDays?.map'), detail.indexOf('{!model &&'));
   assert.equal((daily.match(/borderBottomColor:/g) ?? []).length, 1);
   assert.match(daily, /\/>\)\}\s*<View accessible=\{false\} pointerEvents="none" style=\{styles.dayCardBottomSpace\} \/>\s*<\/Card>\)\}/);
   assert.equal((detail.match(/style=\{styles.dayCardBottomSpace\}/g) ?? []).length, 1);
@@ -226,14 +226,16 @@ test('saved Bank actions use the selected edit_line and smaller shared circles w
   assert.doesNotMatch(form, /edit_line|<Button iconOnly/);
 });
 
-test('shared account detail omits the history heading for all groups without dropping history cards or empty states', () => {
+test('shared account detail hides verified empty history while preserving recorded cards and unavailable history', () => {
   const detail = read('src/features/accounts/account-detail-screen.tsx');
   assert.doesNotMatch(detail, />Transaction History</);
   assert.match(detail, /visibleDays\?\.map\(day => <Card key=\{day.date\}/);
   assert.match(detail, /day.rows.map\(row => <SelectionRow/);
   assert.match(detail, /row.time/);
   assert.doesNotMatch(detail, /row.runningBalance/);
-  assert.match(detail, /model \? 'No transactions' : 'History unavailable'/);
+  assert.doesNotMatch(detail, /No transactions|Posted movements for this account will appear here|visibleDays\?\.length === 0/);
+  assert.match(detail, /\{!model && <Card border="outline">[\s\S]*?>History unavailable<\/Text>[\s\S]*?>Verified account history is required\.<\/Text>/);
+  assert.match(detail, /\{onRetry && <Button label="Retry history"/);
 });
 
 test('linked payment mode disclosure uses stable compact SVG geometry with a 6dp gap and follows the actual list sheet', () => {
@@ -379,4 +381,24 @@ test('Credit card uses a configured cycle inside the existing summary, not a cal
   assert.match(picker, /cycles\?\.find\(item => item.end === selection.end\)/);
   assert.match(picker, /Billing cycle unavailable. Showing all recorded movements/);
   assert.doesNotMatch(picker, /expo-sqlite|\.commit\(|\.stage\(|label="Pay"/);
+});
+
+
+test('empty transaction sections omit placeholders and preserve actual Investment movements and Loan schedules', () => {
+  const detail = read('src/features/accounts/account-detail-screen.tsx');
+  const investment = read('src/features/accounts/investment-detail-section.tsx');
+  const loan = read('src/features/accounts/loan-detail-section.tsx');
+  assert.doesNotMatch(detail + investment + loan, /No transactions|Posted movements for this account will appear here|No remaining scheduled installments or recorded movements to preview/);
+  assert.match(detail, /\{visibleDays\?\.map\(day => <Card key=\{day.date\} border="outline">/);
+  assert.match(detail, /\{!model && <Card border="outline">/);
+  assert.match(detail, /model\?\.days.filter\(day => day.date >= cycle.start && day.date <= cycle.end\)/);
+  assert.match(investment, /const months = \[\.\.\.buildPostedMovementMonths\(model.days\)\]\.reverse\(\)/);
+  assert.match(investment, /\{months.length > 0 && <View style=\{styles.row\}>[\s\S]*?Investment &amp; Transactions[\s\S]*?open\('history'\)[\s\S]*?<\/View>\}\s*\{preview.map\(month => <MonthlyCard[^>]*\/>\)\}/);
+  assert.match(loan, /const months = buildLoanMonthlyCards\(loan\?\.schedule \?\? \[\], model.days\)/);
+  assert.match(loan, /\{months.length > 0 && <View style=\{styles.row\}>[\s\S]*?EMI &amp; Transactions[\s\S]*?open\('schedule'\)[\s\S]*?<\/View>\}\s*\{preview.map\(month => <MonthlyCard[^>]*\/>\)\}/);
+  for (const section of [investment, loan]) {
+    assert.doesNotMatch(section, /preview.length \?/);
+    assert.match(section, /months.slice\(currentPage \* monthPageSize, \(currentPage \+ 1\) \* monthPageSize\)/);
+    assert.match(section, /<BottomSheet visible=\{sheet !== null\} contentMounted=\{sheet !== null\}/);
+  }
 });

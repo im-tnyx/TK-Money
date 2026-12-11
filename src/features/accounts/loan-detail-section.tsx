@@ -175,12 +175,11 @@ export function LoanDetailSection({ model, reduceMotion, message, notice, onRetr
     </Card>}
     <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
     {notice && <Text accessibilityLiveRegion="polite" style={caption}>{notice}</Text>}
-    <View style={styles.row}>
+    {months.length > 0 && <View style={styles.row}>
       <Text accessibilityRole="header" style={[heading, styles.label]}>EMI &amp; Transactions</Text>
       <Button label="View All" size="xs" variant="ghost" disabled={!months.length} onPress={() => open('schedule')} />
-    </View>
-    {preview.length ? preview.map(month => <MonthlyCard key={month.month} month={month} total={total} />)
-      : <Card border="outline"><View style={styles.accordionBody}><Text style={caption}>No remaining scheduled installments or recorded movements to preview.</Text></View></Card>}
+    </View>}
+    {preview.map(month => <MonthlyCard key={month.month} month={month} total={total} />)}
       <BottomSheet visible={sheet !== null} contentMounted={sheet !== null}
         title={sheet === 'schedule' ? 'EMI & Transactions' : 'Loan Details'} backdropLabel="Close loan details"
         dismissAccessibilityLabel="Close" onDismiss={close} reduceMotion={reduceMotion}>

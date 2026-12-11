@@ -123,7 +123,8 @@ test('Investment detail uses compact verified position, monthly posted cards and
   assert.match(section, /preview.map\(month => <MonthlyCard key=\{month.month\}/);
   assert.match(section, /months.slice\(currentPage \* monthPageSize, \(currentPage \+ 1\) \* monthPageSize\)/);
   assert.match(section, /Investment details unavailable/);
-  assert.match(section, /No transactions/);
+  assert.doesNotMatch(section, /No transactions|Posted movements for this account will appear here/);
+  assert.match(section, /\{months.length > 0 && <View style=\{styles.row\}>[\s\S]*?Investment &amp; Transactions/);
   assert.match(section, /verified=\{investment !== undefined\}/);
   assert.match(section, /summaryContent: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingVertical: spacing.md, gap: spacing.sm \}/);
   assert.match(section, /monthHeader: \{ \.\.\.transactionHistoryTokens.header \}/);

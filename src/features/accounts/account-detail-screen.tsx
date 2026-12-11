@@ -121,10 +121,10 @@ export function AccountDetailScreen({ model, monthAction, monthPicker, paymentMo
           </View>} />)}
         <View accessible={false} pointerEvents="none" style={styles.dayCardBottomSpace} />
       </Card>)}
-      {(!model || visibleDays?.length === 0) && <Card border="outline">
+      {!model && <Card border="outline">
         <View style={styles.summary}>
-          <Text style={heading}>{model ? 'No transactions' : 'History unavailable'}</Text>
-          <Text style={caption}>{model ? 'Posted movements for this account will appear here.' : 'Verified account history is required.'}</Text>
+          <Text style={heading}>History unavailable</Text>
+          <Text style={caption}>Verified account history is required.</Text>
         </View>
       </Card>}
       {onRetry && <Button label="Retry history" variant="outline" onPress={onRetry} />}
