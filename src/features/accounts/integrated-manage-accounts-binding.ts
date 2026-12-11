@@ -1,3 +1,5 @@
+import type { CurrencyPreferences } from '../../shared/currency/currency-preference';
+import type { AccountOverview } from './account-overview';
 import type { IntegratedV10Snapshot } from '../../platform/accounts/isolated-account-upgrade-orchestrator';
 import type { IntegratedAccountEntry, createIntegratedAccountScreenAdapter } from './integrated-account-screen-adapter';
 import { createSharedCashManagementView } from './application/shared-cash-management-view';
@@ -17,6 +19,12 @@ export type IntegratedManagementList = Readonly<{
 export type IntegratedManagementTarget = Readonly<{ list: IntegratedManagementList }> &
   (Readonly<{ lane: 'cash'; target: CashManagementTarget }> | Readonly<{ lane: 'bank'; target: BankManagementTarget }>);
 type Kind = 'rename' | 'archive';
+
+export type ReadOnlyManagementGroup = Readonly<{
+  id: Exclude<AccountOverview['groups'][number]['id'], 'cash' | 'bank'>;
+  label: string;
+  rows: readonly Readonly<{ id: string; name: string; amount: string; description: string }>[];
+}>;
 
 /** Pin the exact saved Manage entry once. New list revisions may only be
  * observed from the original V10 runtime. Cash is a projection, not another
@@ -51,6 +59,29 @@ export function bindIntegratedManageAccounts(adapter: Adapter, entry: Integrated
   }
   function currentList(displayed: IntegratedManagementList) {
     return displayed === cached && ready(displayed.snapshot) && cash.list.getSnapshot() === displayed.cash;
+  }
+  // Reuse the exact verified Overview projection, including debt/principal
+  // semantics and currency formatting. No management target, command or
+  // write action is created for the other four groups.
+  function readOnlyGroups(displayed: IntegratedManagementList, preferences: CurrencyPreferences): readonly ReadOnlyManagementGroup[] | null {
+    if (!currentList(displayed)) return null;
+    const overview = adapter.getOverview(displayed.snapshot, preferences);
+    if (!overview || !currentList(displayed)) return null;
+    const groups: ReadOnlyManagementGroup[] = [];
+    for (const group of overview.groups) {
+      const id = group.id;
+      if (id === 'cash' || id === 'bank') continue;
+      const rows = group.rows.map(row => Object.freeze({
+        id: row.id, name: row.name,
+        amount: id === 'credit-card' ? row.creditColumns?.outstanding.amount ?? row.amount
+          : id === 'loan' ? row.loanOutstanding?.amount ?? row.amount : row.amount,
+        description: id === 'credit-card' ? row.creditColumns ? 'Outstanding balance' : 'Net balance'
+          : id === 'loan' ? row.loanOutstanding ? 'Outstanding principal' : 'Net balance'
+          : id === 'investment' ? 'Recorded position' : 'Balance',
+      }));
+      groups.push(Object.freeze({ id, label: group.label, rows: Object.freeze(rows) }));
+    }
+    return currentList(displayed) ? Object.freeze(groups) : null;
   }
   function capture(displayed: IntegratedManagementList, lane: 'cash' | 'bank', id: string,
       focused: () => boolean): IntegratedManagementTarget | null {
@@ -112,7 +143,7 @@ export function bindIntegratedManageAccounts(adapter: Adapter, entry: Integrated
   function captureAdd(displayed: IntegratedManagementList, focused: () => boolean) {
     return currentList(displayed) ? adapter.captureEntry(displayed.snapshot, { kind: 'add' }, focused) : null;
   }
-  return Object.freeze({ list, ready, ownerCurrent, currentList, capture, currentTarget, intent, dispatch, refresh, captureAdd,
+  return Object.freeze({ list, ready, ownerCurrent, currentList, readOnlyGroups, capture, currentTarget, intent, dispatch, refresh, captureAdd,
     outcome(lane: IntegratedManagementTarget['lane'], kind: Kind) {
       const now = runtime.getSnapshot();
       if (!ownerCurrent() || now.busy || now.editor) return 'The outcome could not be verified. Check recovery on Account before trying again.';

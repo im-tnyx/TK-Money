@@ -287,11 +287,12 @@ test('Account entry and every editor respect the same pending and busy lane; sta
   assert.doesNotMatch(detail, /expo-haptics|Vibration\.vibrate|expo-sqlite/);
 });
 
-test('integrated Manage reuses existing UI and one admitted runtime with verified Cash and Bank projection', () => {
+test('integrated Manage reuses one verified runtime for six groups, with Cash and Bank lifecycle only', () => {
   const host = read('src/features/accounts/isolated-v10-integrated-manage-accounts-screen.tsx');
   const hook = read('src/features/accounts/use-integrated-manage-accounts.ts');
   const binding = read('src/features/accounts/integrated-manage-accounts-binding.ts');
   const projection = read('src/features/accounts/application/shared-cash-management-view.ts');
+  const screen = read('src/features/accounts/manage-accounts-screen.tsx');
   const route = read('src/app/(tabs)/more/manage-accounts.tsx');
   assert.match(host, /<ManageAccountsScreen \{\.\.\.useIntegratedManageAccounts\(adapter, entry, onEntry, onExit, isSceneCurrent\)\} \/>/);
   assert.match(hook, /useState\(\(\) => \(\{ adapter, entry, binding: bindIntegratedManageAccounts\(adapter, entry, isSceneCurrent\) \}\)\)/);
@@ -303,6 +304,20 @@ test('integrated Manage reuses existing UI and one admitted runtime with verifie
   assert.match(binding, /displayed === cached && ready\(displayed.snapshot\) && cash.list.getSnapshot\(\) === displayed.cash/);
   assert.match(projection, /const next = now.rows \? buildCashListModel[\s\S]*?model = next;\s*previousRows = now.rows;/);
   assert.match(hook, /showRows: list !== null/);
+  const readOnly = binding.slice(binding.indexOf('function readOnlyGroups('), binding.indexOf('function capture('));
+  assert.match(readOnly, /if \(!currentList\(displayed\)\) return null/);
+  assert.match(readOnly, /adapter.getOverview\(displayed.snapshot, preferences\)/);
+  assert.match(readOnly, /if \(id === 'cash' \|\| id === 'bank'\) continue/);
+  assert.match(readOnly, /row.creditColumns\?\.outstanding.amount \?\? row.amount/);
+  assert.match(readOnly, /row.loanOutstanding\?\.amount \?\? row.amount/);
+  assert.match(readOnly, /return currentList\(displayed\) \? Object.freeze\(groups\) : null/);
+  assert.doesNotMatch(readOnly, /captureEntry\(|manageCash\(|manageBank|\.stage\(|\.commit\(/);
+  assert.match(hook, /binding.readOnlyGroups\(verified, preferences\)/);
+  assert.match(hook, /if \(verified && groups !== null\) \{ list = verified; readOnlyGroups = groups; \}/);
+  const sections = screen.slice(screen.indexOf('{readOnlyGroups.map('), screen.indexOf('{archived.length > 0 && <ArchivedAccountsCard'));
+  assert.match(sections, /<AccountGroupIcon group=\{group.id\}/);
+  assert.match(sections, /<SelectionRow label=\{row.name\} subtitle=\{row.description \+ '[^']*Read-only'\} value=\{row.amount\}/);
+  assert.doesNotMatch(sections, /onPress=|onDelete=|more_horiz|onRename|onArchive/);
   assert.match(hook, /\[\.\.\.list.model.archived, \.\.\.list.bankArchived\].map/);
   assert.match(hook, /binding.captureAdd\(list, focused\)/);
   assert.match(hook, /adapter.isEntryCurrent\(ticket, focused\) && currencyCurrent\(\)/);

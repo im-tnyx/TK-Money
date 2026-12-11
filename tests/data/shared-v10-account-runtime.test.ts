@@ -855,6 +855,7 @@ test('C8c4 U01 U03 one scene host and adapter connect six-group Add, Overview, D
     const manage = current('manage'), manageFocus = () => focused && host.isCurrent(manage);
     const management = bindIntegratedManageAccounts(adapter, manage.entry, manageFocus); assert.ok(management);
     const empty = management.list(adapter.getSnapshot()); assert.ok(empty);
+    assert.deepEqual(management.readOnlyGroups(empty, prefs), []);
     const unsavedTicket = management.captureAdd(empty, manageFocus); assert.ok(unsavedTicket);
     assert.equal(host.enter(manage, unsavedTicket, manageFocus), true);
     const unsaved = current('add'), unsavedFocus = () => focused && host.isCurrent(unsaved);
@@ -865,6 +866,7 @@ test('C8c4 U01 U03 one scene host and adapter connect six-group Add, Overview, D
     assert.notEqual(restored, manage); assert.notEqual(restored.entry, manage.entry);
     assert.equal(restored.entry.snapshot.runtime, runtime);
     assert.equal(management.captureAdd(empty, manageFocus), null);
+    assert.equal(management.readOnlyGroups(empty, prefs), null);
     assert.equal(discarded.attachEditor(() => unused), null);
     assert.equal(host.enter(restored, unsavedTicket, () => true), false);
     assert.equal(host.exit(manage, manage.entry, () => true), false);
@@ -945,16 +947,38 @@ test('C8c4 U01 U03 one scene host and adapter connect six-group Add, Overview, D
     const finalManage = current('manage'), finalFocus = () => focused && host.isCurrent(finalManage);
     const binding = bindIntegratedManageAccounts(adapter, finalManage.entry, finalFocus); assert.ok(binding);
     let list = binding.list(adapter.getSnapshot()); assert.ok(list);
+    const readOnly = binding.readOnlyGroups(list, prefs); assert.ok(readOnly);
+    assert.deepEqual(readOnly.map(group => group.id), ['wallet', 'credit-card', 'loan', 'investment']);
+    const verifiedOverview = adapter.getOverview(list.snapshot, prefs); assert.ok(verifiedOverview);
+    for (const group of readOnly) {
+      const source = verifiedOverview.groups.find(item => item.id === group.id); assert.ok(source);
+      assert.equal(group.label, source.label);
+      assert.equal(group.rows.length, source.rows.length);
+      for (const row of group.rows) {
+        const shown = source.rows.find(item => item.id === row.id); assert.ok(shown);
+        assert.equal(row.name, shown.name);
+        assert.equal(row.amount, group.id === 'credit-card' ? shown.creditColumns?.outstanding.amount ?? shown.amount
+          : group.id === 'loan' ? shown.loanOutstanding?.amount ?? shown.amount : shown.amount);
+        assert.equal(row.description, group.id === 'credit-card' ? 'Outstanding balance'
+          : group.id === 'loan' ? 'Outstanding principal' : group.id === 'investment' ? 'Recorded position' : 'Balance');
+        assert.equal(binding.capture(list, 'cash', row.id, finalFocus), null);
+        assert.equal(binding.capture(list, 'bank', row.id, finalFocus), null);
+        assert.deepEqual(Object.keys(row).sort(), ['amount', 'description', 'id', 'name']);
+      }
+    }
     const negative = binding.capture(list, 'bank', bank.account.id, finalFocus); assert.ok(negative);
     assert.equal(binding.intent(negative, 'archive', ''), null);
     for (const kind of ['rename', 'archive'] as const) {
       const target = binding.capture(list, 'cash', cash.account.id, finalFocus); assert.ok(target);
       const operation: Promise<boolean> | null = binding.dispatch(target, kind, 'Archived synthetic Cash', finalFocus, tap); assert.ok(operation);
       assert.equal(await operation, true);
+      assert.equal(binding.readOnlyGroups(list, prefs), null);
       list = binding.list(adapter.getSnapshot()); assert.ok(list);
+      assert.deepEqual(binding.readOnlyGroups(list, prefs), readOnly);
     }
     assert.equal(list.model.archived[0].account.id, cash.account.id);
     assert.equal(host.exit(finalManage, finalManage.entry, finalFocus), true);
+    assert.equal(binding.readOnlyGroups(list, prefs), null);
     home = overview();
     assert.equal(home.view.overview?.groups.some(group => group.rows.some(row => row.id === cash.account.id)), false);
     assert.equal(adapter.getRuntime(adapter.getSnapshot()), runtime);

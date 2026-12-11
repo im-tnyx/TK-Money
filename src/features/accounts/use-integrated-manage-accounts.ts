@@ -7,7 +7,7 @@ import { useCurrencyPreferences } from '../../shared/currency/currency-provider'
 import type { CurrencyPreferences } from '../../shared/currency/currency-preference';
 import { createSettingsNavigationGate } from '../settings/settings-navigation';
 import { formatAccountAmount } from './account-overview';
-import { bindIntegratedManageAccounts, type IntegratedManagementList, type IntegratedManagementTarget } from './integrated-manage-accounts-binding';
+import { bindIntegratedManageAccounts, type IntegratedManagementList, type IntegratedManagementTarget, type ReadOnlyManagementGroup } from './integrated-manage-accounts-binding';
 import type { IntegratedAccountEntry, createIntegratedAccountScreenAdapter } from './integrated-account-screen-adapter';
 import type { useManageAccounts } from './use-manage-accounts';
 
@@ -18,7 +18,7 @@ const staleMessage = 'The account list or storage changed. Close this sheet and 
 
 export function useIntegratedManageAccounts(adapter: Adapter, entry: IntegratedAccountEntry,
     onEntry: (entry: IntegratedAccountEntry) => void,
-    onExit: (entry: IntegratedAccountEntry) => void, isSceneCurrent: () => boolean = () => true): ReturnType<typeof useManageAccounts> {
+    onExit: (entry: IntegratedAccountEntry) => void, isSceneCurrent: () => boolean = () => true): ReturnType<typeof useManageAccounts> & { readOnlyGroups: readonly ReadOnlyManagementGroup[] } {
   const [initial] = useState(() => ({ adapter, entry, binding: bindIntegratedManageAccounts(adapter, entry, isSceneCurrent) }));
   const binding = initial.binding;
   const shown = useSyncExternalStore(initial.adapter.subscribe, initial.adapter.getSnapshot, initial.adapter.getSnapshot);
@@ -62,15 +62,21 @@ export function useIntegratedManageAccounts(adapter: Adapter, entry: IntegratedA
     return now.isReady && !now.hasReadError && now.preferences === preferences;
   };
   let list: IntegratedManagementList | null = null;
+  let readOnlyGroups: readonly ReadOnlyManagementGroup[] = [];
   let projectionFailed = false;
   let message = !binding || !sameHost ? 'Account entry unavailable. Return to Account and select again.'
     : 'Verified account management unavailable. Check storage or recovery on Account.';
   if (binding && sameHost && isSceneCurrent() && binding.ready(shown)) {
     if (!currency.isReady || currency.hasReadError) message = 'Currency preferences unavailable.';
     else {
-      try { list = binding.list(shown); } catch { /* Invalid rows cannot become an empty or stale list. */ }
+      try {
+        const verified = binding.list(shown);
+        const groups = verified && binding.readOnlyGroups(verified, preferences);
+        if (verified && groups !== null) { list = verified; readOnlyGroups = groups; }
+      } catch { /* Invalid rows cannot become an empty or stale list. */ }
       projectionFailed = list === null;
-      message = list ? 'Cash and Bank management are available.' : 'Accounts could not be verified. Retry account refresh to continue.';
+      message = list ? 'Cash and Bank management are available. Other account groups are read-only here.'
+        : 'Accounts could not be verified. Retry account refresh to continue.';
     }
   }
   const editor = requestedEditor && list && requestedEditor.target.list === list &&
@@ -190,7 +196,7 @@ export function useIntegratedManageAccounts(adapter: Adapter, entry: IntegratedA
   } : null;
   if (isSubmitting) message = 'Saving account change. Keep this screen open.';
   return {
-    active, bankRows, archived, showRows: list !== null, archivedExpanded: hasArchived && archivedExpanded,
+    active, bankRows, readOnlyGroups, archived, showRows: list !== null, archivedExpanded: hasArchived && archivedExpanded,
     onToggleArchived: () => {
       if (!list || !hasArchived || editorRef.current || submitting.current || !liveList(list)) return;
       setArchivedExpanded(value => !value);
@@ -200,7 +206,10 @@ export function useIntegratedManageAccounts(adapter: Adapter, entry: IntegratedA
     addDisabled: !list || editor !== null || isSubmitting,
     onRefresh: projectionFailed && !editor && !isSubmitting ? () => {
       if (!binding || !focused() || !currencyCurrent() || editorRef.current || submitting.current || !binding.ready(shown)) return;
-      try { if (binding.list(shown)) return; } catch { /* A read-only refresh may re-verify the projection. */ }
+      try {
+        const verified = binding.list(shown);
+        if (verified && binding.readOnlyGroups(verified, preferences) !== null) return;
+      } catch { /* A read-only refresh may re-verify the projection. */ }
       void binding.refresh(shown, focused, tap)?.catch(() => false);
     } : undefined,
     onBack: () => {

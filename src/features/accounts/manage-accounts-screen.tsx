@@ -15,8 +15,9 @@ import { SettingsScaffold } from '../settings/settings-scaffold';
 import { AccountGroupIcon } from './account-group-icon';
 import { accountAddAction } from './account-entry-navigation';
 import type { useManageAccounts } from './use-manage-accounts';
+import type { ReadOnlyManagementGroup } from './integrated-manage-accounts-binding';
 
-type Model = ReturnType<typeof useManageAccounts>;
+type Model = ReturnType<typeof useManageAccounts> & { readOnlyGroups?: readonly ReadOnlyManagementGroup[] };
 function AccountManagementSheet({ sheet }: { sheet: Model['sheet'] }) {
   const { colors, fontStyle } = useAppTheme();
   const reduceMotion = useReduceMotion();
@@ -60,7 +61,7 @@ function ArchivedAccountsCard({ rows, dividerColor, expanded, onToggle }: { rows
   </Card></View>;
 }
 
-export function ManageAccountsScreen({ onBack, onAdd, active, archived, archivedExpanded, onToggleArchived, bankRows, showRows, message, notice, sheet, addDisabled, onRefresh }: Model) {
+export function ManageAccountsScreen({ onBack, onAdd, active, archived, archivedExpanded, onToggleArchived, bankRows, readOnlyGroups = [], showRows, message, notice, sheet, addDisabled, onRefresh }: Model) {
   const { colors, fontStyle, resolvedSurfaceStyle } = useAppTheme();
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }];
@@ -100,6 +101,18 @@ export function ManageAccountsScreen({ onBack, onAdd, active, archived, archived
           </View>)}
         </Card>
       </View>}
+      {readOnlyGroups.map(group => <View key={group.id}>
+        <View style={styles.header}>
+          <AccountGroupIcon group={group.id} tone="secondary" />
+          <Text accessibilityRole="header" style={heading}>{group.label}</Text>
+        </View>
+        <Card border="outline">
+          {group.rows.map((row, index) => <View key={row.id} style={index > 0 ? [styles.divider, { borderTopColor: dividerColor }] : undefined}>
+            <SelectionRow label={row.name} subtitle={row.description + ' · Read-only'} value={row.amount}
+              density="account-list" separator={false} showChevron={false} />
+          </View>)}
+        </Card>
+      </View>)}
       {archived.length > 0 && <ArchivedAccountsCard rows={archived} dividerColor={dividerColor} expanded={archivedExpanded} onToggle={onToggleArchived} />}
     </>}
     {onRefresh && <Button label="Retry account refresh" variant="outline" onPress={onRefresh} />}
