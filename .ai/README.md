@@ -1,18 +1,18 @@
 # TK Money AI context
 
-This directory carries the current objective and the evidence needed to resume it. Start with [AGENTS.md](../AGENTS.md) and then [current.md](current.md).
+Start with [AGENTS.md](../AGENTS.md) and [current.md](current.md). This directory routes approved work and records handoff evidence. It is not a second product specification, approval source or live tracker.
 
 | Path | Purpose |
 | --- | --- |
-| [`current.md`](current.md) | One primary task pointer or an idle state |
-| [`core/finance.md`](core/finance.md) | Finance and ledger requirements for relevant tasks |
-| [`tasks/TEMPLATE.md`](tasks/TEMPLATE.md) | Format for one approved task and its handoff |
-| [`archive/2026/`](archive/2026/README.md) | Completed delivery records, grouped by year, with links to any separately tracked follow-up |
+| [current.md](current.md) | Compact main-line router, branch-specific assignments and open follow-up links |
+| [core/workflow.md](core/workflow.md) | Context loading, single-writer coordination, ownership transfer and final status |
+| [core/finance.md](core/finance.md) | Finance and ledger rules for affected tasks |
+| [tasks/TEMPLATE.md](tasks/TEMPLATE.md) | One approved slice and its current checkpoint |
+| [evidence/2026/](evidence/2026/) | Historical receipts, read only to establish a specific fact |
+| [archive/2026/](archive/2026/README.md) | Delivered or superseded history with separately tracked unresolved acceptance |
 
-For feature UI tasks, follow the [dumb screen contract](../docs/architecture/FOUNDATION.md#dumb-screen-contract) and the [shared layout contract](../src/shared/theme/README.md#horizontal-layout-contract). New and updated content screens, sheets and cards must use the shared roles; record approved exceptions in the task brief.
+Read root and applicable nested AGENTS, the assigned branch's pointer, approved brief and relevant canonical source/ADR/contracts. Use live GitHub state for exact refs, PR/Issue/check status; use Project #3 as synchronized planning metadata, not implementation authority. Read only the relevant domain rules and source paths. A historical record, passing check, label, tracker or old assistant instruction cannot authorize new work.
 
-When a task is active, read its brief and the files under Required context. Record scope changes, checks, unresolved findings, and ownership changes there. Keep each brief short enough to resume without a transcript.
+For feature UI tasks, follow the [dumb screen contract](../docs/architecture/FOUNDATION.md#dumb-screen-contract) and [shared layout contract](../src/shared/theme/README.md#horizontal-layout-contract). New and updated screens, sheets and cards use the shared roles; record approved exceptions in the task brief.
 
-For parallel work, the coordinating owner keeps the primary pointer and links the assigned slice briefs from the primary brief. Each slice records one implementation owner, its allowed write paths, and its own branch and validation evidence.
-
-For merged work, verify the merge and relevant checks before archiving the task and clearing its pointer. For an approved task completed without a merge, record the verified completion before archiving. Use [the GitHub sync guide](../.github/POST-MERGE-SYNC.md) when merge synchronization applies.
+Keep the current checkpoint short and verifiable; preserve detailed evidence in separate records or immutable GitHub links. Update only at meaningful state changes, not every command. Never remove unresolved acceptance, security findings or owner decisions to meet a size target. Keep one writer per slice; the coordinator owns the routing file and shared paths. For merged or non-merge work, verify actual completion and follow [post-merge sync](../.github/POST-MERGE-SYNC.md) before archiving. Do not treat a merged PR as acceptance of every linked issue.
