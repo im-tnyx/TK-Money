@@ -2,14 +2,14 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Combined D04.10a/b/c candidate implemented and locally validated; Draft publication pending |
+| Status | Combined D04.10a/b/c candidate implemented and locally validated; Draft PR #42 published, hosted checks pending readback |
 | Objective | Provision exactly one canonical zero-balance Cash account atomically per verified empty V0 synthetic database lifecycle and enable the controlled Expo Go Projects-card V10 runtime, preserving existing V10 and recovery behavior |
 | Implementation owner | Codex for this focused slice; repository owner retains admission and risk decisions |
 | Coordinating owner | Repository owner for installation identity and admission disposition |
 | Approval evidence | Owner's D04.10 instruction, subsequent same-branch Expo Go runtime scope extension, and explicit verified-empty-V0 lifecycle admission decision |
 | Branch / base SHA | `feat/default-cash-account` from main `00b8759f504f28a3d9063368fa3ff31d30ae1ddf`, tree `e2dc8c8107f129ec4fa0c917d89f9caf7449c9ab` |
 | Last implementation commit | `d3353edea7ea90dcc80a87297b2112c612a50ebb` after provisioning commit `cd3d05364aef4e33d56442bb9f273810dfaa759a` |
-| PR | Draft publication pending; record published exact HEAD/tree and hosted checks in PR handoff |
+| PR | [Draft PR #42](https://github.com/im-tnyx/TK-Money/pull/42); live PR metadata and description carry the final published HEAD/tree and hosted checks |
 | Tracking Issue / Project item | [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9); Project #3 canonical item `PVTI_lAHOEDS0mc4BuGYZzhNcJdY` |
 | Project status / metadata | Issue Open; canonical item Blocked at 2026-12-12 11:52 UTC; no metadata changed |
 | Project sync | VERIFIED read-only; keep Blocked pending combined implementation, independent review, security disposition and Android/iOS production acceptance |
@@ -49,4 +49,4 @@ The existing fresh V0-to-V10 transaction verifies every financial table empty in
 
 ## Handoff
 
-Previous delivery: PR #40 merged and D04.9 verified on exact main above. D04.10a provisioning and D04.10b scoped preview admission were committed separately; D04.10c local validation is recorded above. Next: publish this branch and open one focused Draft PR, verify exact hosted checks, then seek independent financial/security review and a separate owner security disposition before any merge. Keep Issue #9 Open and Project #3 Blocked; retain outstanding Android/iOS acceptance and production restrictions.
+Previous delivery: PR #40 merged and D04.9 verified on exact main above. D04.10a provisioning and D04.10b scoped preview admission were committed separately; D04.10c local validation is recorded above. Draft PR #42 targets main. Next: verify final exact-head hosted checks, then seek independent financial/security review and a separate owner security disposition before any merge. Keep Issue #9 Open and Project #3 Blocked; retain outstanding Android/iOS acceptance and production restrictions.
