@@ -1,5 +1,9 @@
 # D04.5c / D04.5d — SDK compatibility and Account presentation continuity
 
+> **Historical evidence relocation (2026-12-13 IST).** This is mixed-scope Account evidence, not an active task or a claim of full acceptance. Current coordination: [Account handoff](../../tasks/active/account-persistence.md) and [Finance/Account acceptance](../../tasks/2026-12-12-finance-account-delivery-acceptance.md). The previous task path is preserved in the [exact pre-relocation revision](https://github.com/im-tnyx/TK-Money/blob/b804056b2ed5dc1dc105f67caf52103e8a169025/.ai/tasks/2026-12-12-account-continuity.md); earlier path-retention statements refer to their original checkpoint. Preserve unresolved gates and all original evidence; only documentation link destinations are rebased. Project/local sync remains PENDING_SYNC where recorded in the active follow-up.
+
+> **HISTORICAL EVIDENCE — 2026-12-13 IST classification.** D04.5c/D04.5d SDK and Account continuity candidate evidence. The D04 delivery checkpoint is recorded through PR #40; do not infer that each local candidate was independently delivered byte-for-byte or that native continuity was accepted. Start with the [compact Account handoff](../../tasks/active/account-persistence.md) and [canonical delivery acceptance](../../tasks/2026-12-12-finance-account-delivery-acceptance.md). All original status rows, assignments, instructions, headings and test results below are retained as evidence at their recorded revisions, not current authority or acceptance. [Immutable original](https://github.com/im-tnyx/TK-Money/blob/ef9cc789bc49069760f47baac423a28107658209/.ai/tasks/2026-12-12-account-continuity.md).
+
 | Field | Value |
 | --- | --- |
 | Status | Local correction; validation/publication review, native acceptance pending |

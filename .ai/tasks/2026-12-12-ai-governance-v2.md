@@ -2,25 +2,68 @@
 
 | Field | Value |
 | --- | --- |
-| Task phase | Phase 7.6 final documentation correction; owner accepts instruction-based access model; required integrity gate remains BLOCKED |
-| Objective | Deliver complete AI Governance v2 through existing PR #44 as exactly one main squash commit. Preserve #36 on hold and #45 open for separately authorized future automation. |
-| Task / assignment ID | AI-GOV-36 (retained task identity) / ChatGPT current #44 owner-directed access-policy documentation correction, no merge |
-| Current implementation agent / coordinator | ChatGPT, access-policy and checkpoint documentation correction on #44 / repository owner |
-| Previous agent / handoff state | ChatGPT prior integration and review session; historical workspace UNKNOWN; GOV36-R7 remains released |
-| Previous agent work | Synchronized #44 to main, verified publication, exact-head 609/609 candidate tests and independent Codex code/security review on `c3f3feadf6188888d369187485de1dbb0b0c42b0`. |
-| Current agent work | Record the owner's instruction-based governance decision and residual shared-Admin risk; align only the guard guide and existing checkpoints; preserve all executable guards, rulesets and access settings. |
-| Pending work / next action | Verify new exact-head CI and independent review of the documentation correction. Existing shared Admin risk is owner-accepted for this setup, not technical separation PASS. Required integrity-only exception eligibility and separate human owner merge decision remain; no merge requested. |
-| Last commit agent / SHA | ChatGPT / `c3f3feadf6188888d369187485de1dbb0b0c42b0` (verified previous synchronized HEAD); verify actual correction HEAD after publication. |
-| Context / Development / Publication / Security | Prior exact-head tests and Codex review verified; current documentation candidate pending publication/read-back and fresh validation. Technical access separation NOT ESTABLISHED, OWNER_ACCEPTED_LIMITATION; required integrity gate remains BLOCKED, no bypass authorized. |
-| Approval evidence | Owner explicitly rejected separate repository/account/Agent identity, directed instruction-based governance with existing connection, and instructed Sahi kare after the proposed documentation correction. Scope: document that residual risk is accepted for the existing setup; retain existing technical controls and human-only bypass. No merge, permissions, credentials, rulesets, new PR/branch or source PR changes authorized. |
-| Branch / base / prior observed HEAD | `security/ai-governance-integrity` / `ffa15b0a213920bb1d1ffdf58f14f40ea7912b81` / `c3f3feadf6188888d369187485de1dbb0b0c42b0` |
+| Task phase | Phase 8.1–8.3 complete; physical archive/evidence relocation published; focused audit corrections prepared; operational acceptance remains open |
+| Objective | Record the verified AI Governance v2 delivery by #44; use existing #36 only for meaningful post-merge reconciliation, preserve #45 for future separately authorized automation. |
+| Task / assignment ID | AI-GOV-36 / GOV36-POSTMERGE-1; owner-directed #36 synchronization and documentation checkpoint reconciliation |
+| Current implementation agent / coordinator | ChatGPT, owner-approved #36 focused audit correction / repository owner |
+| Previous agent / handoff state | ChatGPT prior #36 relocation; GOV36-R7 remains released; historical workspace UNKNOWN; no independent Agent transfer claimed |
+| Previous agent work | #36 relocation published at `7fd1619ed7c032eae82ffca2e2160b12f0d8137e`; 24 historical records relocated, 609/609 hosted fixtures and both required App checks PASS; Codex code/security review completed on that head. Those results are historical for the new correction. |
+| Current agent work | Correct P2-01 historical checker handoff labeling and P3-01/P3-02 archive index table and relocation wording; preserve all original headings, evidence, outstanding acceptance and other branch assignments. |
+| Pending work / next action | Verify exact correction publication, fresh CI and technical review. Actual Agent switching/parallel coordination remain NOT_RUN until real work; local/Project sync PENDING_SYNC. No merge without separate owner decision. |
+| Last commit agent / SHA | ChatGPT / `7fd1619ed7c032eae82ffca2e2160b12f0d8137e` (verified preceding relocation); read back the correction candidate head after publication. |
+| Context / Development / Publication / Security | Context and prior #36 publication verified; bounded documentation correction prepared, read-back and fresh checks pending in this snapshot. Shared Admin risk remains OWNER_ACCEPTED_LIMITATION, not technical isolation PASS. |
+| Approval evidence | Owner requested the three audit corrections in existing #36 (Go thik kre, 2026-12-13 IST). Scope: checker task brief, archive README and this canonical checkpoint only. Preserve all unresolved acceptance and other branches; no application, guard, workflow, permission, Project mutation, new PR/branch, close/delete, bypass or merge. |
+| Branch / base / prior observed HEAD | `docs/task-lifecycle-reconciliation` / `ef9cc789bc49069760f47baac423a28107658209` / `7fd1619ed7c032eae82ffca2e2160b12f0d8137e` |
 | Historical prior implementation commit | `30b8c794ecbb81fb5b97eb42314fd7cd943bc653` (GOV36-R6) |
-| PR / canonical tracker | [Primary delivery PR #44](https://github.com/im-tnyx/TK-Money/pull/44); this brief at its live head |
-| PR creation decision | Existing #44 only; #36 on hold and #45 preserved for future authorized scope. No new PR, branch, close/delete, retarget, ruleset or access mutation. |
-| Checkpoint publication sync | PENDING_SYNC until exact branch/PR read-back; earlier receipts are historical. |
-| Project / local sync | PENDING_SYNC: direct Project and full repository worktree unavailable |
+| PR / canonical tracker | [Existing post-merge reconciliation PR #36](https://github.com/im-tnyx/TK-Money/pull/36); [delivered implementation PR #44](https://github.com/im-tnyx/TK-Money/pull/44). |
+| PR creation decision | Reuse existing open #36; #45 remains preserved for separately authorized automation. No new PR or branch, close/delete, retarget, ruleset or access mutation. |
+| Checkpoint publication sync | PENDING_SYNC in this preparation snapshot until verified exact branch/PR read-back; live PR receipt records published revision. |
+| Project / local sync | PENDING_SYNC: connector-only access; direct canonical GitHub Project item and local worktree unavailable. Reconcile applicable status/evidence when available; no inferred Done, issue closure or local fast-forward. |
 
-## Current checkpoint — owner-directed instruction-based access model
+## Current checkpoint — physical task archive and evidence reconciliation
+
+> Historical relocation preparation checkpoint; publication at `7fd1619ed7c032eae82ffca2e2160b12f0d8137e` is verified, and the current audit-correction disposition is recorded in the table above. Original heading and evidence retained.
+
+Owner approved physical relocation after the prior classification correction. The pre-relocation tree at `b804056b2ed5dc1dc105f67caf52103e8a169025` contained 35 Markdown files under tasks/. Two implementation records have verified signed delivery receipts in current main ancestry: PR #41 native baseline preflight (squash `1aa38a3973aeec83cc4290544ed85317ea568288`) and PR #43 D04.10 Default Cash (squash `aabb7d4816c165476673d498b1aad77c4d67bd3d`, reviewed tree identical). Move these to the [archive index](../archive/2026/README.md) while preserving the distinct native, financial, security, version/upgrade and release follow-ups. Other 22 classified files retain historical candidate or mixed-scope evidence, not verified terminal task acceptance; relocate to the [evidence index](../evidence/2026/README.md). The resulting candidate retains 11 files under tasks/ (10 current coordination/acceptance records and one template), 26 archived delivery records excluding index, and 23 historical evidence records excluding index. No task is marked Done, no issue or PR closed, no evidence discarded.
+
+All 103 tracked Markdown documents at the prior tree were scanned for supported repository-relative inline links, reference definitions and HTML href/src references; links to moved files and outgoing links in moved records rebased. All 337 original headings in the 24 moved documents preserved, with exact pinned pre-relocation originals. Existing protected Markdown contains no direct references to these moved files and remains unchanged. Search of indexed non-Markdown references to .ai/tasks/ found no named moved file dependency; not an exhaustive non-Markdown/source or historical external-link audit. Preserve pinned branch/commit URLs and historical literal paths as evidence; when independently owned branches synchronize later, reconcile their references within their separately authorized scopes. Verify actual candidate path inventory and link destinations before publication; no new required gate.
+
+The prior [Codex review summary](https://github.com/im-tnyx/TK-Money/pull/36#issuecomment-7659526417) and [required attribution](https://github.com/im-tnyx/TK-Money/runs/150795559552) / [required integrity](https://github.com/im-tnyx/TK-Money/runs/150795566422) PASS applied to `b804056b2ed5dc1dc105f67caf52103e8a169025`. Fresh exact-head checks and independent review are needed after relocation. Actual Agent continuity and parallel coordination remain NOT_RUN until real work; local worktree and Project #3 direct read-back remain PENDING_SYNC. No device/production acceptance, technical separation PASS or merge authority inferred. No changes to #45, other PRs, main, application code, workflows, protected policy or permissions.
+
+## Current checkpoint — pre-merge task-folder audit and lifecycle correction
+
+> Historical classification checkpoint at the pre-relocation revision; the current folder inventory and path disposition are superseded by the relocation checkpoint above. Original heading retained.
+
+The owner requested a read-only task-folder audit before #36 merge, then approved this bounded correction. At `89b9b426f39c35f308ae3f20ef5f29835756dd26` all 35 task Markdown files were inspected; supported inline relative paths 150/150 and heading anchors 20/20 resolved against the exact tree. Sixteen legacy task files already had historical notices; eight additional records carried superseded local/unpublished/candidate handoffs. This correction adds explicit historical notices with pinned originals and current handoff references, retains every original heading and record, and indexes all 24 classified legacy task files in the [existing evidence index](../evidence/2026/README.md). No archive/delete/relocation or new registry. Ten current coordination/acceptance records and one template remain; none of the unresolved task-level native, finance, recovery, release or security gates is marked PASS or Done.
+
+The [compact Account handoff](active/account-persistence.md) now routes to the existing D1 assignment as recorded in the main router and its brief, not a new assignment or a fresh inspection of that PR. D04.10 remains delivered through #43; prior local candidate instructions and #42 history are preserved as historical. PR #41 infrastructure and #40 synthetic V10 delivery references come from the existing canonical [Finance and Account acceptance brief](2026-12-12-finance-account-delivery-acceptance.md), not a claim of exact local candidate identity or new native acceptance. Existing security dispositions remain scoped and do not transfer.
+
+Prior exact-head #36 evidence: [Codex review summary](https://github.com/im-tnyx/TK-Money/pull/36#issuecomment-7659526417), 609/609 fixtures, mobile CI, required attribution and integrity PASS; no protected guard changes. These results apply to `89b9b426f39c35f308ae3f20ef5f29835756dd26`, not the new candidate. Only documentation paths are authorized; verify the actual net diff, relative links, anchors and whitespace, then fresh hosted checks and independent review. Project/local synchronization PENDING_SYNC and historical workspace UNKNOWN; no exclusive writer or complete task-acceptance claim. Phase 8.4/8.5 remain NOT_RUN until real work. #45 remains on hold. No merge authorized.
+
+## Current checkpoint — verified #44 delivery and #36 post-merge reconciliation
+
+> Historical synchronization checkpoint (superseded for current routing by the task-folder audit above; heading retained for inbound links).
+
+| Delivery evidence | Verified observation |
+| --- | --- |
+| Sole implementation delivery | [PR #44](https://github.com/im-tnyx/TK-Money/pull/44), merged 2026-12-12 20:36:02 UTC (2026-12-13 02:06:02 IST) |
+| Reviewed HEAD | `75f3d44490e2b16db116e282664d808293eda61a` |
+| Actual main squash | `ef9cc789bc49069760f47baac423a28107658209` |
+| Exactly one parent | `ffa15b0a213920bb1d1ffdf58f14f40ea7912b81` |
+| Tree | `5f5b783f1cd08ac034152874f7946b7ed5598bd4`, identical to the reviewed head; signed commit verified |
+| Main validation | 60/60 governance + 501/501 attribution + 48/48 integrity fixtures = 609/609 PASS; mobile CI and main attribution audit PASS |
+| Main Expo Go card | SUCCESS at observation; separate publication result, not physical device or GitHub Project #3 acceptance |
+| Security | Exact-head Codex code/security review completed, no reported issues; prior attribution PASS and protected-path integrity FAIL. Human Owner performed merge. Existing controls unchanged; shared Admin access remains OWNER_ACCEPTED_LIMITATION, not technical isolation PASS. |
+
+Main evidence: [Governance checker fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/49023219598/job/150789548481), [Commit attribution fixture tests](https://github.com/im-tnyx/TK-Money/actions/runs/49023219599/job/150789548415), [TypeScript and mobile bundles](https://github.com/im-tnyx/TK-Money/actions/runs/49023219536/job/150789548584), [Main commit attribution audit](https://github.com/im-tnyx/TK-Money/actions/runs/49023219578/job/150789548419). [Code review](https://github.com/im-tnyx/TK-Money/pull/44#issuecomment-7659355019), [security review](https://github.com/im-tnyx/TK-Money/pull/44#issuecomment-7659359230).
+
+Phase 8.1: previous #36 HEAD `6a9dab79db18d054dc69dc6c8478a21e08578af9` has 70 original changed tree paths; 65 are identical on delivered main and five are superseded by later reviewed documentation corrections. Preserve all 49 additional main-side path changes, all original branch commits and prior evidence. The synchronization candidate uses the exact delivered main tree plus the four existing checkpoint documents, with both prior #36 and current main as parents. No duplicate governance implementation, protected file edits, new task registry or force push. Publication is subject to expected-HEAD verification and exact read-back.
+
+Phase 8.2–8.3: record the verified squash and reconcile current pointers, canonical governance, integrity and checker receipts; previous pre-merge checkpoints remain historical. Actual Agent switching (7.2 / 8.4) and parallel coordination (7.3 / 8.5) remain POST_MERGE / NOT_RUN until applicable real work. Do not fabricate a handoff, test PR or live inventory. Full task acceptance and local/Project reconciliation (8.6) remain open, no archive/Done/issue closure. Fresh #36 checks and review (8.7) apply to the actual candidate. No merge authorized. #45 original checker implementation is already delivered through #44; reserve #45 for meaningful separately authorized automation only.
+
+Historical workspace UNKNOWN is preserved; the owner assigned this bounded reconciliation on #36. Exact remote source/base/target refs are verified, and this candidate preserves both committed histories. Connector-only observation cannot establish another local workspace's cleanliness or an exclusive cross-workspace lock. No competing remote ref movement observed at preparation; recheck the expected head immediately before publication. Shared router changes are limited to the governance section; preserve the independent main task checkpoint and all other branches.
+
+## Historical checkpoint — owner-directed instruction-based access model
 
 The owner elected to retain the existing TK-Money repository, GitHub identity and Agent connections instead of requiring a separate repository or account. The owner directed this documentation correction after the residual risk and distinction between instructions and technical permissions were explained. This disposition applies to the existing TK-Money shared-Admin setup; it does not authorize new or expanded permissions, bypass, or merge.
 

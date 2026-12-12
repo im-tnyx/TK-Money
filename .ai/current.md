@@ -2,16 +2,16 @@
 
 Routing only; not authority or live state. Follow [startup discovery](core/workflow.md#startup-discovery-and-checkpoint-sync); verify existing task/branch, refs, ownership and checks before trusting any router.
 
-## Current coordination checkpoint (2026-12-12 IST)
+## Current coordination checkpoint (2026-12-13 IST)
 
 | Field | Value |
 | --- | --- |
-| Observed main | `ffa15b0a213920bb1d1ffdf58f14f40ea7912b81` (verified synchronization candidate base, not a live ref or merge receipt) |
-| Primary new feature on main | Preserve the latest main active-task checkpoint below; its existing assignment and acceptance gates are independent of #44. |
-| Maintenance | [Draft PR #44](https://github.com/im-tnyx/TK-Money/pull/44), `security/ai-governance-integrity`: [AI Governance v2 single-delivery checkpoint](tasks/2026-12-12-ai-governance-v2.md). #36 is on hold, preserved unchanged; #45 remains open for future separately authorized automation work. |
-| Coordinator / writer | Repository owner / ChatGPT, #44 final review and checkpoint correction only; prior GOV36-R7 released; historical workspace UNKNOWN |
-| Next action | Verify exact-head review and CI after the owner-directed access-policy documentation correction; shared Admin access is an owner-accepted known limitation, not technical separation PASS. Required integrity gate and human-only exception prerequisites remain; no merge without separate owner decision. Live Agent switching and parallel coordination: post-merge / NOT_RUN. |
-| Boundary | Owner-approved access-policy documentation and checkpoint correction on #44 only; existing account and instructions retained; no #36/#45 changes, new PR/branch, closure/deletion, ruleset/permission change, bypass or merge. Main delivery: one squash commit via #44; do not merge now. |
+| Observed main | `ef9cc789bc49069760f47baac423a28107658209` (verified signed #44 squash; reviewed tree identical) |
+| Primary new feature on main | Preserve the independent main active-task checkpoint below; no reassignment or change to its gates. |
+| Maintenance | [PR #36](https://github.com/im-tnyx/TK-Money/pull/36), `docs/task-lifecycle-reconciliation`: [post-merge governance reconciliation](tasks/2026-12-12-ai-governance-v2.md). #44 implementation delivered; #45 stays on hold for separately authorized future automation. |
+| Coordinator / writer | Repository owner / ChatGPT, owner-authorized #36 lifecycle audit, archive/evidence relocation and documentation reconciliation only; historical workspace UNKNOWN. |
+| Next action | Verify #36 task archive/evidence relocation, fresh exact-head CI and review. Phase 7.2 actual Agent continuity and 7.3 parallel coordination remain NOT_RUN until real applicable work; no artificial tasks. Local/Project sync PENDING_SYNC. |
+| Boundary | Preserve existing branches and PRs. No application, guard, workflow, ruleset, permission, other-branch or main writes; no merge, bypass, close/delete or new PR. |
 
 ## Main active-task checkpoint (preserved from observed main)
 
@@ -35,7 +35,7 @@ Preserve branch-owned checkpoints. Shared paths reconcile only on authorized int
 
 ## Latest delivered baseline
 
-[PR #41](https://github.com/im-tnyx/TK-Money/pull/41): trusted QA/Expo compatibility; [PR #40](https://github.com/im-tnyx/TK-Money/pull/40): synthetic V10. [PR #43](https://github.com/im-tnyx/TK-Money/pull/43) delivered D04.10 by squash; PR #42's removed normal merge is historical. See [delivered task](tasks/2026-12-12-default-cash-account-provisioning.md) and [Account handoff](tasks/active/account-persistence.md). Do not repeat D04.10. Next: D1 Payment Reminder System → D2 Native and Storage Diagnostics → D05 Mobile QA Delivery Reconciliation → PR #31 manifest reconciliation, each separately authorized. Issue #9 open; fresh Project read pending. No production/real/retained-data activation.
+[PR #41](https://github.com/im-tnyx/TK-Money/pull/41): trusted QA/Expo compatibility; [PR #40](https://github.com/im-tnyx/TK-Money/pull/40): synthetic V10. [PR #43](https://github.com/im-tnyx/TK-Money/pull/43) delivered D04.10 by squash; PR #42's removed normal merge is historical. See [delivered task](archive/2026/2026-12-12-default-cash-account-provisioning.md) and [Account handoff](tasks/active/account-persistence.md). Do not repeat D04.10. Next: D1 Payment Reminder System → D2 Native and Storage Diagnostics → D05 Mobile QA Delivery Reconciliation → PR #31 manifest reconciliation, each separately authorized. Issue #9 open; fresh Project read pending. No production/real/retained-data activation.
 
 ## Retained acceptance follow-ups
 

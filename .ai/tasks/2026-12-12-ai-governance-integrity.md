@@ -1,6 +1,10 @@
 # AI governance integrity expansion
 
-## Current checkpoint — owner-accepted access limitation
+## Current checkpoint — integrity expansion delivered
+
+[PR #44](https://github.com/im-tnyx/TK-Money/pull/44) delivered the reviewed governance and integrity expansion through the signed squash `ef9cc789bc49069760f47baac423a28107658209` (reviewed head `75f3d44490e2b16db116e282664d808293eda61a`; identical tree). Main's 501/501 attribution and 48/48 integrity fixtures and attribution audit PASS. The pre-merge integrity failure on six protected paths remains historical FAIL evidence, not a rewritten PASS. The human owner performed the merge; no Agent bypass or protection/permission change. Shared Admin access remains OWNER_ACCEPTED_LIMITATION, technical separation NOT ESTABLISHED. The expanded matcher is now present on main; verify trusted enforcement on fresh actual PR checks before claiming live post-activation acceptance. See the [canonical governance brief](2026-12-12-ai-governance-v2.md). Existing #36 is post-merge documentation reconciliation only; no changes to protected contracts or executable guard, no new PR, no merge authorization.
+
+## Historical checkpoint — owner-accepted access limitation
 
 The Owner elected instruction-based governance with the existing repository, GitHub account and Agent connection. Technical access separation remains NOT ESTABLISHED: authenticated principal im-tnyx has Admin access and PR-only integrity bypass capability. The residual risk is OWNER_ACCEPTED_LIMITATION for the current TK-Money setup; no mandatory new identity, repository or account. Instructions do not technically restrict credential privileges. See the [guard contract](../../docs/commit-attribution-guard.md#agent-and-human-owner-access-separation) and [canonical governance brief](2026-12-12-ai-governance-v2.md). Do not treat this as a technical PASS or permission to bypass, change access or merge. Both App required checks, independent exact-head review and all other security conditions remain. Prior `c3f3feadf6188888d369187485de1dbb0b0c42b0` review and CI are historical after this docs-only correction; verify the new revision. No Agent bypass, no ruleset or credential changes, no merge.
 
