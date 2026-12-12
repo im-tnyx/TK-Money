@@ -1,5 +1,23 @@
 # AI governance integrity expansion
 
+## Current checkpoint — integrity expansion delivered
+
+[PR #44](https://github.com/im-tnyx/TK-Money/pull/44) delivered the reviewed governance and integrity expansion through the signed squash `ef9cc789bc49069760f47baac423a28107658209` (reviewed head `75f3d44490e2b16db116e282664d808293eda61a`; identical tree). Main's 501/501 attribution and 48/48 integrity fixtures and attribution audit PASS. The pre-merge integrity failure on six protected paths remains historical FAIL evidence, not a rewritten PASS. The human owner performed the merge; no Agent bypass or protection/permission change. Shared Admin access remains OWNER_ACCEPTED_LIMITATION, technical separation NOT ESTABLISHED. The expanded matcher is now present on main; verify trusted enforcement on fresh actual PR checks before claiming live post-activation acceptance. See the [canonical governance brief](2026-12-12-ai-governance-v2.md). Existing #36 is post-merge documentation reconciliation only; no changes to protected contracts or executable guard, no new PR, no merge authorization.
+
+## Historical checkpoint — owner-accepted access limitation
+
+The Owner elected instruction-based governance with the existing repository, GitHub account and Agent connection. Technical access separation remains NOT ESTABLISHED: authenticated principal im-tnyx has Admin access and PR-only integrity bypass capability. The residual risk is OWNER_ACCEPTED_LIMITATION for the current TK-Money setup; no mandatory new identity, repository or account. Instructions do not technically restrict credential privileges. See the [guard contract](../../docs/commit-attribution-guard.md#agent-and-human-owner-access-separation) and [canonical governance brief](2026-12-12-ai-governance-v2.md). Do not treat this as a technical PASS or permission to bypass, change access or merge. Both App required checks, independent exact-head review and all other security conditions remain. Prior `c3f3feadf6188888d369187485de1dbb0b0c42b0` review and CI are historical after this docs-only correction; verify the new revision. No Agent bypass, no ruleset or credential changes, no merge.
+
+## Historical checkpoint — security review before delivery
+
+The Owner directed merge-ready preparation only, no merge. Real Phase 7.2 Agent switching and Phase 7.3 parallel coordination are post-merge operational follow-ups (NOT_RUN); see the [canonical governance brief](2026-12-12-ai-governance-v2.md). They are not pre-merge blockers for this delivery. This does not defer or waive the independent exact-head security review, required App checks, access-separation blocker or human-only exception prerequisites. Prior integrated head `535cb1be6cac2a38ae927d326210621d1ced1e9c`: candidate integrity 48/48 and attribution 501/501 PASS; trusted integrity FAIL on six protected paths. Implementer self-review observed no weakening of the existing path matcher; independent review and fresh current-head evidence remain required. No change to code, protection or access; do not merge.
+
+## Historical checkpoint — primary AI Governance v2 delivery
+
+[PR #44](https://github.com/im-tnyx/TK-Money/pull/44) is now the sole delivery PR for the complete governance implementation. The current task router and [canonical governance brief](2026-12-12-ai-governance-v2.md) govern the owner-directed transfer and outstanding acceptance. Source #36 `6a9dab79db18d054dc69dc6c8478a21e08578af9` stays on hold; #45 `ba7f11bf438ce2f5d74866805c49b52b3062fcc2` stays open for future separately authorized work. Prior #44 head `8fd51ca9dafb7101e03f93ff4760e4fae17085db` and all integrity implementation and fixture blobs are preserved. Current Agent: ChatGPT, transfer only; previous Agent work: GOV5-R2 guard expansion and consolidated #36 implementation. Verify new HEAD and fresh CI before review. One squash commit to main is planned through #44 only, subject to separate Owner approval and applicable security gates. No new PR, source branch mutation, closure, deletion, force push or bypass. The original security task checkpoint below is historical evidence and does not supersede this allocation.
+
+## Historical integrity implementation record
+
 | Field | Value |
 | --- | --- |
 | Task / assignment | AI-GOV-INTEGRITY / GOV5-R2 |
@@ -11,7 +29,7 @@
 | Related governance | [Draft PR #36](https://github.com/im-tnyx/TK-Money/pull/36), observed head `daac87e33a8b9e4df56a349c740ca2f3a6cb0d00`; documentation-only branch is not modified here |
 | Project / local sync | PENDING_SYNC: no direct Project #3 field access and no repository checkout; synthetic local fixture repositories only. No inferred Done or new duplicate tracker. |
 
-## Current checkpoint — Phase 7.1 GOV-02
+## Historical checkpoint — Phase 7.1 GOV-02
 
 Prior implementation HEAD `e2317a691a790c257039ae31032a3b35f1cf1025`, observed base `aabb7d4816c165476673d498b1aad77c4d67bd3d`. Existing protection candidate only; no new delivery scope. This correction changes only the guard guide and this brief. Preserve all prior scripts and tests byte-for-byte. Live acceptance using distinct PRs requires prior explicit owner approval of each creation plan; use existing authorized evidence where possible, otherwise NOT_RUN/BLOCKED. No new test PR or branch was requested; no existing PR/branch may be closed/deleted. Old Phase 5 scope and evidence below remain historical and do not authorize new actions. [Immutable prior brief](https://github.com/im-tnyx/TK-Money/blob/e2317a691a790c257039ae31032a3b35f1cf1025/.ai/tasks/2026-12-12-ai-governance-integrity.md).
 

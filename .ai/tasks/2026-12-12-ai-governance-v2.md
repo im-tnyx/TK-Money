@@ -2,25 +2,103 @@
 
 | Field | Value |
 | --- | --- |
-| Task phase | Phase 7.6 integration candidate; Phase 7.2–7.5 acceptance remains separate and pending where not verified |
-| Objective | Deliver complete AI Governance v2 through PR #36 as exactly one main squash commit, preserving all three existing PRs and Agent continuity. |
-| Task / assignment ID | AI-GOV-36 / current owner-directed ChatGPT integration session; only #36 candidate scope |
-| Current implementation agent / coordinator | ChatGPT, bounded consolidation of #44/#45 into #36 / repository owner |
-| Previous agent / handoff state | ChatGPT prior Phase 7.2 correction; GOV36-R7 remains released; historical workspace UNKNOWN; no exclusive writer claim |
-| Previous agent work | Tio-World-style Agent contribution tracking, task continuity and separate context/development/publication/security evidence; published and read back in #36 and #45 |
-| Current agent work | Verify the three exact source heads and checks; integrate all nine source paths from #44/#45 without modifying their blobs or modes; reconcile #36 router and task brief. |
-| Pending work / next action | Verify integrated tree and exact-head CI; complete independent Agent resumption, live coordination and security acceptance; obtain separate final owner merge approval for #36 only. |
-| Last commit agent / SHA | ChatGPT / `b7f6de339a47615af23ff2a5d4b3f7489c53e7a7` (last verified before this integration candidate); verify actual published head from Git and PR receipt. |
-| Context / Development / Publication / Security | Context reconstructed; source documentation and hosted fixture evidence verified; consolidated candidate preparation; publication not yet verified at this checkpoint; integrity failures remain open. |
-| Approval evidence | Owner explicitly requested one main commit for all three PRs, #36 as primary delivery, integration of #44/#45, and instructed Start kar after reviewing the final roadmap. No authority for merge, closure, deletion, bypass or access changes. |
-| Branch / base / prior observed HEAD | `docs/task-lifecycle-reconciliation` / `aabb7d4816c165476673d498b1aad77c4d67bd3d` / `b7f6de339a47615af23ff2a5d4b3f7489c53e7a7` |
+| Task phase | Phase 8.1–8.3 post-merge branch synchronization and existing checkpoint reconciliation; operational acceptance remains open |
+| Objective | Record the verified AI Governance v2 delivery by #44; use existing #36 only for meaningful post-merge reconciliation, preserve #45 for future separately authorized automation. |
+| Task / assignment ID | AI-GOV-36 / GOV36-POSTMERGE-1; owner-directed #36 synchronization and documentation checkpoint reconciliation |
+| Current implementation agent / coordinator | ChatGPT, current bounded #36 post-merge reconciliation / repository owner |
+| Previous agent / handoff state | ChatGPT prior #44 delivery session; GOV36-R7 remains released; historical workspace UNKNOWN; no independent Agent transfer claimed |
+| Previous agent work | Integrated original #36 and #45 scope into #44; completed owner access-policy correction, 609/609 regression and independent Codex reviews at `75f3d44490e2b16db116e282664d808293eda61a`; Human Owner delivered #44. |
+| Current agent work | Reconcile the old #36 branch with verified main, preserving both parent histories and all newer main content; update only the existing router and governance task checkpoints. |
+| Pending work / next action | Verify exact branch/PR read-back, fresh checks and review. Retain live Phase 7.2/7.3 acceptance for actual Agent switching/parallel work; local and Project synchronization PENDING_SYNC. Do not merge without separate Owner authorization. |
+| Last commit agent / SHA | ChatGPT / `6a9dab79db18d054dc69dc6c8478a21e08578af9` (verified previous #36 HEAD); main delivery `ef9cc789bc49069760f47baac423a28107658209` by Human Owner; new candidate HEAD must be read back. |
+| Context / Development / Publication / Security | Main delivery verified; synchronization candidate prepared, publication/read-back pending in this committed snapshot. Prior reviews and main checks verified; fresh #36 checks pending. Shared Admin risk OWNER_ACCEPTED_LIMITATION, technical separation NOT ESTABLISHED. |
+| Approval evidence | Owner reported #44 merged and requested #36/#45 roadmap, then said Go next to the existing #36 synchronization plan. Scope: #36 branch-only reconciliation and necessary existing checkpoint updates; no merge, new PR, access or protection changes, or #45 mutation. |
+| Branch / base / prior observed HEAD | `docs/task-lifecycle-reconciliation` / `ef9cc789bc49069760f47baac423a28107658209` / `6a9dab79db18d054dc69dc6c8478a21e08578af9` |
 | Historical prior implementation commit | `30b8c794ecbb81fb5b97eb42314fd7cd943bc653` (GOV36-R6) |
-| PR / canonical tracker | [Existing governance delivery](https://github.com/im-tnyx/TK-Money/pull/36); this brief at its live head |
-| PR creation decision | Existing #36 single-delivery candidate; existing #44/#45 preserved as source snapshots, not separately merged. No new PR/branch or close/delete/retarget; no ruleset or access mutation. |
-| Checkpoint publication sync | PENDING_SYNC until exact candidate branch and PR read-back. Prior receipts are historical. |
-| Project / local sync | PENDING_SYNC: direct Project and full repository worktree unavailable |
+| PR / canonical tracker | [Existing post-merge reconciliation PR #36](https://github.com/im-tnyx/TK-Money/pull/36); [delivered implementation PR #44](https://github.com/im-tnyx/TK-Money/pull/44). |
+| PR creation decision | Reuse existing Draft #36. #45 is preserved for future separate authorized automation. No new PR or branch, close/delete, retarget, ruleset or access mutation. |
+| Checkpoint publication sync | PENDING_SYNC in this preparation snapshot until verified exact branch/PR read-back; live PR receipt records published revision. |
+| Project / local sync | PENDING_SYNC: connector-only access; direct canonical GitHub Project item and local worktree unavailable. Reconcile applicable status/evidence when available; no inferred Done, issue closure or local fast-forward. |
 
-## Current checkpoint — single-delivery integration
+## Current checkpoint — verified #44 delivery and #36 post-merge reconciliation
+
+| Delivery evidence | Verified observation |
+| --- | --- |
+| Sole implementation delivery | [PR #44](https://github.com/im-tnyx/TK-Money/pull/44), merged 2026-12-12 20:36:02 UTC (2026-12-13 02:06:02 IST) |
+| Reviewed HEAD | `75f3d44490e2b16db116e282664d808293eda61a` |
+| Actual main squash | `ef9cc789bc49069760f47baac423a28107658209` |
+| Exactly one parent | `ffa15b0a213920bb1d1ffdf58f14f40ea7912b81` |
+| Tree | `5f5b783f1cd08ac034152874f7946b7ed5598bd4`, identical to the reviewed head; signed commit verified |
+| Main validation | 60/60 governance + 501/501 attribution + 48/48 integrity fixtures = 609/609 PASS; mobile CI and main attribution audit PASS |
+| Main Expo Go card | SUCCESS at observation; separate publication result, not physical device or GitHub Project #3 acceptance |
+| Security | Exact-head Codex code/security review completed, no reported issues; prior attribution PASS and protected-path integrity FAIL. Human Owner performed merge. Existing controls unchanged; shared Admin access remains OWNER_ACCEPTED_LIMITATION, not technical isolation PASS. |
+
+Main evidence: [Governance checker fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/49023219598/job/150789548481), [Commit attribution fixture tests](https://github.com/im-tnyx/TK-Money/actions/runs/49023219599/job/150789548415), [TypeScript and mobile bundles](https://github.com/im-tnyx/TK-Money/actions/runs/49023219536/job/150789548584), [Main commit attribution audit](https://github.com/im-tnyx/TK-Money/actions/runs/49023219578/job/150789548419). [Code review](https://github.com/im-tnyx/TK-Money/pull/44#issuecomment-7659355019), [security review](https://github.com/im-tnyx/TK-Money/pull/44#issuecomment-7659359230).
+
+Phase 8.1: previous #36 HEAD `6a9dab79db18d054dc69dc6c8478a21e08578af9` has 70 original changed tree paths; 65 are identical on delivered main and five are superseded by later reviewed documentation corrections. Preserve all 49 additional main-side path changes, all original branch commits and prior evidence. The synchronization candidate uses the exact delivered main tree plus the four existing checkpoint documents, with both prior #36 and current main as parents. No duplicate governance implementation, protected file edits, new task registry or force push. Publication is subject to expected-HEAD verification and exact read-back.
+
+Phase 8.2–8.3: record the verified squash and reconcile current pointers, canonical governance, integrity and checker receipts; previous pre-merge checkpoints remain historical. Actual Agent switching (7.2 / 8.4) and parallel coordination (7.3 / 8.5) remain POST_MERGE / NOT_RUN until applicable real work. Do not fabricate a handoff, test PR or live inventory. Full task acceptance and local/Project reconciliation (8.6) remain open, no archive/Done/issue closure. Fresh #36 checks and review (8.7) apply to the actual candidate. No merge authorized. #45 original checker implementation is already delivered through #44; reserve #45 for meaningful separately authorized automation only.
+
+Historical workspace UNKNOWN is preserved; the owner assigned this bounded reconciliation on #36. Exact remote source/base/target refs are verified, and this candidate preserves both committed histories. Connector-only observation cannot establish another local workspace's cleanliness or an exclusive cross-workspace lock. No competing remote ref movement observed at preparation; recheck the expected head immediately before publication. Shared router changes are limited to the governance section; preserve the independent main task checkpoint and all other branches.
+
+## Historical checkpoint — owner-directed instruction-based access model
+
+The owner elected to retain the existing TK-Money repository, GitHub identity and Agent connections instead of requiring a separate repository or account. The owner directed this documentation correction after the residual risk and distinction between instructions and technical permissions were explained. This disposition applies to the existing TK-Money shared-Admin setup; it does not authorize new or expanded permissions, bypass, or merge.
+
+| Security item | Verified state / disposition |
+| --- | --- |
+| Authenticated principal | `im-tnyx`; repository admin and push permission observed |
+| Main protection | Ruleset 28285552 active; no bypass |
+| Integrity protection | Ruleset 28328823 active; repository admin role PR-only bypass; connection reports `pull_requests_only` |
+| Technical access separation | NOT ESTABLISHED; OWNER_ACCEPTED_LIMITATION, not a technical PASS. A separate identity is not mandatory for this recorded setup. |
+| Residual risk | Shared Admin credentials technically permit privileged actions beyond the Agent's authorized scope; instructions and audit evidence are procedural controls, not permission isolation. |
+| Agent authorization | Owner-approved bounded tasks only; never perform/automate a bypass or alter permissions/protections without separate applicable authority. Human Owner personally performs any eligible integrity exception. |
+| Required integrity check | Prior exact-head FAIL on six protected paths, as intended. Retain both App 5032971 required checks and existing exception prerequisites. |
+| Review / validation | Prior HEAD `c3f3feadf6188888d369187485de1dbb0b0c42b0`: 609/609 candidate fixtures, mobile CI and attribution PASS; [independent Codex review](https://github.com/im-tnyx/TK-Money/pull/44#issuecomment-7659072685) completed with no reported corrections. Fresh current-head evidence required after documentation changes. |
+
+No executable code, workflow, attribution matcher, ruleset, credential or access configuration is changed. The owner-accepted lack of technical access separation alone is not a pre-merge blocker for this scope. All other applicable security gates, independent exact-head review, and separate owner merge authorization remain. Do not treat this decision as approval to merge or bypass. Phase 7.2/7.3 live operational acceptance remains POST_MERGE / NOT_RUN. One planned squash commit through #44; no change to #36/#45.
+
+## Historical checkpoint — pre-merge review and deferred operational acceptance
+
+Owner directed live use of the governance system on main after delivery as the appropriate test environment for actual cross-Agent handoff and parallel implementation. This changes only the timing of the two operational tests for this delivery, not the runtime rules for any actual task, checker behavior, security policy, or required check.
+
+| Phase | Pre-merge evidence | Remaining acceptance |
+| --- | --- | --- |
+| 7.2 Agent Continuity | Context reconstruction by implementer, prior scoped publication, template and contribution history verified | POST_MERGE / NOT_RUN: at the first actual switch, a different Agent reads repository instructions and the active task, recovers previous work and pending action, resumes authorized work and records its contribution and applicable publication evidence. No artificial handoff or new test PR. |
+| 7.3 Parallel Coordination | Snapshot v2 and 60 deterministic fixtures verified on prior integrated head | POST_MERGE / NOT_RUN: at the first actual concurrent assignments, verify distinct scopes, shared-path coordination, preservation of work and safe publication. No fabricated live snapshot or synthetic exclusive lock. |
+| 7.4 Security | App attribution success; integrity matcher/fixtures self-reviewed; live trusted integrity failure identifies six protected paths | PRE_MERGE / BLOCKED: independent exact-head review, access-separation evidence and all applicable required security gates/eligible human-only exception prerequisites. |
+| 7.5 Automated validation | 60 checker + 48 candidate integrity + 501 attribution = 609/609 PASS; mobile CI PASS on `535cb1be6cac2a38ae927d326210621d1ced1e9c` | Fresh exact-head CI after this documentation correction. |
+| 7.6 Final review | Implementer self-review of six protected changes; 59 patch files, 411 added relative links and 73 added heading links inspected; no missing file targets or added trailing whitespace; one stale heading target identified | Correct that single archive anchor in this checkpoint; independent technical review remains pending. |
+| 7.7 Delivery | One squash commit planned via #44; #36 and #45 remain open and unchanged | NOT_RUN; separate Owner approval, no merge requested in this session. |
+
+The post-merge tasks are non-blocking operational follow-ups for this delivery, not a PASS or a waiver of actual per-task writer/ownership controls. Preserve the historical UNKNOWN workspace evidence; do not claim live multi-writer acceptance. Keep this brief active after merge until applicable post-merge acceptance is recorded; no automatic archive or Done status.
+
+Security review of protected changes: root and PR template strengthen owner authority and preservation rules; fixture workflow is read-only (contents: read, persist-credentials: false), no trusted required-check substitution; expanded matcher retains existing protected patterns and adds governance contracts, preserves NUL-delimited paths, rename endpoint coverage and failure semantics; fixture additions exercise positive/negative, deletion/rename and mode cases; guard contract preserves the two App checks and Human Owner-only exception route. No security protection changed by this checkpoint correction. This is implementer self-review, not independent approval or a complete security certification.
+
+Exact prior-head evidence: [checker fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/49017604205), [attribution/integrity fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/49017604211), [mobile checks](https://github.com/im-tnyx/TK-Money/actions/runs/49017604203), [trusted guard log](https://github.com/im-tnyx/TK-Money/actions/runs/49018042110). Current connection still has repository admin and integrity PR-only bypass capability, so technical access separation is not established. No agent bypass, credential or ruleset mutation. The required integrity failure is not PASS.
+
+Next action: verify new revision and checks, then obtain independent exact-head review and resolve outstanding pre-merge security conditions. Preserve all older checkpoints as history. No merge, new PR, branch deletion or source PR change.
+
+## Historical checkpoint — primary delivery transfer to PR #44
+
+The latest Owner decision supersedes the prior #36 delivery allocation. #44 is the sole delivery PR for complete AI Governance v2, with one squash commit to main after applicable acceptance and separate Owner merge authorization. #36 stays open and on hold without modification; #45 stays open and unchanged for separately authorized future automation. No PR is closed or deleted.
+
+| Source / target | Exact observed revision | Role |
+| --- | --- | --- |
+| [PR #36](https://github.com/im-tnyx/TK-Money/pull/36) | `6a9dab79db18d054dc69dc6c8478a21e08578af9` | Complete consolidated implementation; read-only source |
+| [PR #44](https://github.com/im-tnyx/TK-Money/pull/44) | `8fd51ca9dafb7101e03f93ff4760e4fae17085db` | Existing destination and integrity baseline |
+| [PR #45](https://github.com/im-tnyx/TK-Money/pull/45) | `ba7f11bf438ce2f5d74866805c49b52b3062fcc2` | Existing checker source; already included in consolidated tree |
+
+Preflight: common base `aabb7d4816c165476673d498b1aad77c4d67bd3d`; all 4 existing #44 changed paths and all 5 #45 changed paths match the consolidated source blobs and modes. Preserve the complete consolidated tree except .ai/current.md and these two existing governance task briefs. Preserve historical evidence below; its delivery allocation is no longer current. The checker task brief remains historical implementation evidence, not an active separate assignment for this delivery. No new implementation, dependencies, schema, or protection changes.
+
+| Agent / session | Actual work | Evidence |
+| --- | --- | --- |
+| ChatGPT previous consolidation | Integrated security and checker into governance | `6a9dab79db18d054dc69dc6c8478a21e08578af9` |
+| ChatGPT current transfer | Verified exact source trees and prepared transfer to #44 | Candidate; live publication requires read-back |
+
+Next: verify transfer and fresh #44 CI, then complete outstanding acceptance and final independent review. No Agent bypass; historical workspace UNKNOWN and technical access separation remain open. Do not mark independent Agent resumption or live coordination PASS based on this transfer. No merge authorized here.
+
+## Historical checkpoint — consolidation in PR #36
 
 The Human Owner directed #36 as the sole delivery to main, with exactly one squash commit for AI Governance v2. #44 and #45 remain intact source PRs; their implementation is included in #36, not separately delivered. Do not resume or mutate source branches for this integrated task. Source task briefs below are historical implementation checkpoints in this delivery; their original assignment statements do not establish new active writers or authority.
 

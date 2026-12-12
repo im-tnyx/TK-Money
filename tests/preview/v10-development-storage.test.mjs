@@ -23,8 +23,8 @@ test('V10 development uses a fixed separate reserved filename and the existing e
   const fresh = candidate.slice(candidate.indexOf('export function getNativeV10DevelopmentOwner'));
   assert.match(fresh, /!dev && \(!isIssuedV10RuntimeAdmission\(admission\) \|\| admission.kind !== 'expo-go-preview'\)/);
   assert.match(fresh, /getOrCreateSyntheticComposition\('v10-development',/);
-  assert.match(fresh, /createV10DevelopmentAccountComposition\(\(\) => open\(\), withVerifiedInitialMainCurrency\)/);
-  assert.match(fresh, /owner.startupPolicy !== V10_DEFAULT_CASH_STARTUP_POLICY/);
+  assert.match(fresh, /createV11DevelopmentAccountComposition\(\(\) => open\(\), withVerifiedInitialMainCurrency, repository =>/);
+  assert.match(fresh, /owner.startupPolicy !== V11_REMINDER_STARTUP_POLICY/);
   const orchestrator = read('src/platform/accounts/isolated-account-upgrade-orchestrator.ts');
   assert.match(orchestrator, /V10_DEFAULT_CASH_STARTUP_POLICY = 'atomic-default-cash-v1-or-exact-v10'/);
   assert.match(orchestrator, /startupPolicy: V10_DEFAULT_CASH_STARTUP_POLICY/);

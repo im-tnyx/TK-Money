@@ -3,16 +3,22 @@
 | Field | Value |
 | --- | --- |
 | Task / assignment | AI-GOV-CHECKER / GOV6-R3 |
-| Status | Phase 7.3 PC-01/02/03 checker corrections; live coordination acceptance and fresh hosted review pending |
+| Status | Original checker delivered via #44; future #45 automation on hold, live coordination acceptance NOT_RUN |
 | Objective | Verify actual committed path scope, shared reservations and safe writer transfer evidence, retaining existing read-only checks |
 | Implementation owner / coordinator | ChatGPT GOV6-R3 bounded checker correction / repository owner |
 | Approval evidence | Owner explicitly requested resolution of PC-01 through PC-03 after the Phase 7.3 audit. Existing checker scope only; no new PR/branch, other assignment takeover, close/delete, consolidation, merge, bypass, access or Project change. |
 | Branch / base / prior head | `ci/ai-governance-validation` / `aabb7d4816c165476673d498b1aad77c4d67bd3d` / `712dff2555657a4fbeaae77b930b9734671fcd79` |
 | Last prior implementation | `712dff2555657a4fbeaae77b930b9734671fcd79` (GOV6-R2); verify published head by read-back |
-| Checkpoint publication sync | PENDING_SYNC until exact-head existing receipt read-back |
+| Checkpoint publication sync | Original implementation delivered; #36 post-merge receipt publication pending exact read-back |
 | Project / local sync | PENDING_SYNC: direct Project read-back and full repo checkout unavailable; isolated Git fixtures only |
 
-## Current checkpoint — Phase 7.3
+## Current checkpoint — checker delivered; future automation on hold
+
+The original five-path #45 checker scope (source, fixtures, README, read-only fixture workflow, existing task brief) was delivered through [PR #44](https://github.com/im-tnyx/TK-Money/pull/44) in signed main squash `ef9cc789bc49069760f47baac423a28107658209`; all five original source path contents were verified identical on that main revision before this documentation reconciliation. Main [60/60 checker fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/49023219598/job/150789548481) PASS. No duplicate implementation is needed. Snapshot v2 remains supplemental, not a required merge gate, startup gate or proof of real concurrent ownership.
+
+Actual Phase 7.3 coordination acceptance remains NOT_RUN until the first real applicable parallel assignments. Existing [Draft #45](https://github.com/im-tnyx/TK-Money/pull/45) is reserved unchanged for a separately authorized, evidence-based automation improvement; no new assignment or implementation is authorized now. Existing #36 records this delivery and checkpoint only. See the [canonical governance brief](2026-12-12-ai-governance-v2.md). No change to checker code, workflow, schema, required checks, access or protections. Local/Project synchronization PENDING_SYNC.
+
+## Historical checkpoint — Phase 7.3
 
 PC-01: [checker](../../scripts/governance/check.mjs) now reads NUL-delimited committed Git diff paths, comparing cumulative delivery (base to head) and current assignment (assignmentBase to head) against their separately approved literal scopes. Checks deletion, rename endpoints, mode changes, component prefixes, invalid path bytes, baseline ancestry and unavailable evidence. Older approved changes can be outside a narrower current assignment; they still must be in the delivery scope. No net-tree check can prove absence of transient reverted edits or semantic authorization.
 
