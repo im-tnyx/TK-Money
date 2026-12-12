@@ -1,5 +1,31 @@
 # Codespaces source-policy and pre-import recovery hardening
 
+## Verified delivery archive checkpoint (2026-12-10 IST)
+
+**Delivery: MERGED / CI PASS. Production acceptance: BLOCKED / OPEN.** This is the completed implementation slice, not closure of the canonical runtime task. The repository owner requested this delivery archive in Draft [PR #36](https://github.com/im-tnyx/TK-Money/pull/36).
+
+| Receipt | Verified value |
+| --- | --- |
+| Delivery PR | [#27](https://github.com/im-tnyx/TK-Money/pull/27) |
+| Source head | `e298869d5aaa7765ebf8b1d760bfaebed8f6b6bf` |
+| Main squash SHA | [`9a34d336fbf59c0288818b547cdae9ff22de3bc7`](https://github.com/im-tnyx/TK-Money/commit/9a34d336fbf59c0288818b547cdae9ff22de3bc7) |
+| Merge time (UTC) | 2026-12-06T11:16:03Z |
+| Changed paths | [7](https://github.com/im-tnyx/TK-Money/pull/27/files) |
+| Post-merge mobile CI | [47642885748](https://github.com/im-tnyx/TK-Money/actions/runs/47642885748) PASS |
+| Post-merge fixtures | [47642885698](https://github.com/im-tnyx/TK-Money/actions/runs/47642885698) PASS |
+| Post-merge attribution audit | [47642885714](https://github.com/im-tnyx/TK-Money/actions/runs/47642885714) PASS |
+| Canonical ongoing runtime tracker | [Issue #7](https://github.com/im-tnyx/TK-Money/issues/7), open; [PR #26](https://github.com/im-tnyx/TK-Money/pull/26), separate blocked implementation |
+| Project #3 sync | PENDING_SYNC for fresh direct board read; preserve last recorded Blocked and all other fields; no card mutation or duplicate |
+| Local sync | PENDING_SYNC; connector-only, no local checkout or private Codespace terminal |
+
+The shared nested-config source predicate and verified pre-import size-denial checkpoint cleanup were delivered. Exact-head executable CI 754/754 and both genuine App checks passed as recorded in PR #27; owner supplied scoped technical review and ordinary squash authorization. This is not a formal independent GitHub approval or actual exploitation test. Preserve residual P1-03: filename/source grammar is not same-UID process/credential isolation. Actual startup provenance P1-01, observer/Expo authenticated state, supported no-wake transport and full production/device acceptance remain unresolved. The 128 MiB inventory cap is post-fetch and does not bound network/temp-disk usage. No broader finding closure or production approval is inferred.
+
+Retain open production and device acceptance in the [Expo/Codespaces validation follow-up](../../tasks/2026-11-29-expo-validation-follow-up.md), with the active PR #26 brief at [inspected HEAD 3c275f1](https://github.com/im-tnyx/TK-Money/blob/3c275f10e82850e1ffd33cca7ba6e2dfaf45f614/.ai/tasks/2026-12-06-codespaces-ssh-login-context.md). No new implementation, provider operation, Environment/credential change, protection change, merge, issue closure or Project write is authorized by this relocation. Review the actual latest PR #26 and Issue #7 before resuming that work. Historical original task at [pre-archive main](https://github.com/im-tnyx/TK-Money/blob/6c855788e280bc59ebf131509cd1788fc3393d8c/.ai/tasks/2026-12-06-codespaces-preview-source-hardening.md).
+
+## Historical task brief and implementation checkpoints
+
+**Preserved history.** The original status table, pending CI/review statements, old branch refs, approval limits, commands and handoffs below describe their then-current checkpoints, not instructions to reopen or repeat the merged delivery. The verified archive checkpoint and active follow-up above supersede stale delivery status; all unverified acceptance and residual risks remain open unless separately evidenced. Relative documentation links have been rebased for the new directory.
+
 | Field | Value |
 | --- | --- |
 | Status | In progress; production Live Preview remains blocked |
@@ -16,7 +42,7 @@
 
 ## Required context
 
-- [AGENTS.md](../../AGENTS.md), [task template](TEMPLATE.md), [Project guide](../../.github/PROJECTS.md), [review guide](../../.github/REVIEW_GUIDE.md), [preview runbook](../../docs/EXPO-PREVIEW.md).
+- [AGENTS.md](../../../AGENTS.md), [task template](../../tasks/TEMPLATE.md), [Project guide](../../../.github/PROJECTS.md), [review guide](../../../.github/REVIEW_GUIDE.md), [preview runbook](../../../docs/EXPO-PREVIEW.md).
 - Main `acdfa77d974f0cf9126f1eb931db1072cb840eaf` is the PR #25 squash; 744/744 prior main tests/fixtures, both platform exports and main Projects card PASS. PR #26 is a distinct login slice; P2-01 remediation candidate `ced4295bbe3c781449cae85ba8aa002706df4dfb`, P1-01 startup provenance and P1-02 workflow integrity gate open. Preserve PR #22 Draft `c6e23bcdeed677726f89651e37f433050d63cbe4`; no integration until actual merge decisions.
 - Owner-provided Defense Factory scan 683b98ac on acdfa77: nested Babel configuration finding acf_6095424186246bf26d06fa8e05ab89bc / csf_ff3aeed8669dff96869f83d1 (High, medium confidence); oversize checkpoint csf_eeb455ea9429020e25f73bc4 (Medium, high confidence). Exact-head source review confirmed both path predicates accept nested config and size denial occurs before local import but after marker creation. No production exploitation, token permission or collaborator authorization verified. Locked Babel 7.29.16 and Expo Metro config 58.0.25.
 

@@ -1,5 +1,35 @@
 # Navigation foundation and visual regression
 
+## Verified delivery archive checkpoint (2026-12-10 IST)
+
+**Delivery: MERGED / CI PASS. Detailed device acceptance: OPEN.** The owner requested archival of the delivered navigation and keyboard correction in Draft [PR #36](https://github.com/im-tnyx/TK-Money/pull/36). This is not closure of Account Setup or broader Accounts Management.
+
+| Receipt | Verified value |
+| --- | --- |
+| Delivery PR | [#32](https://github.com/im-tnyx/TK-Money/pull/32), owner-authorized squash |
+| Reviewed source HEAD | 9bcf151645a6cdf62a1ff9a0f106da7785e79c4f |
+| Prior main / sole parent | 0d8052f5e7d133af1ffa0c32f56a2cefd9e9d7ab |
+| Actual main squash | [b9a1f93084ae2d4ccf72f4b10e6c78650a2e35a3](https://github.com/im-tnyx/TK-Money/commit/b9a1f93084ae2d4ccf72f4b10e6c78650a2e35a3) |
+| Merge time (UTC) | 2026-12-07T17:33:37Z |
+| Delivery scope | Four development commits squashed into one; [25 changed paths](https://github.com/im-tnyx/TK-Money/pull/32/files) |
+| Source / delivered Git tree | Identical 6016be6a2cc050e187c182b93402c80cc2d0e075 |
+| Exact-head executable checks | [Mobile](https://github.com/im-tnyx/TK-Money/actions/runs/47876155338/job/146828258994) and [fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/47876154975/job/146828257927) PASS, 1022 tests/fixtures combined |
+| Required App checks before merge | App 5032971 [attribution](https://github.com/im-tnyx/TK-Money/runs/146834539200) PASS and [integrity](https://github.com/im-tnyx/TK-Money/runs/146834558833) PASS; [trusted runner](https://github.com/im-tnyx/TK-Money/actions/runs/47877708379) PASS |
+| Main mobile | [47880235592 / 146842679089](https://github.com/im-tnyx/TK-Money/actions/runs/47880235592/job/146842679089) PASS, 211 theme + 292 preview, TypeScript and both platform bundles |
+| Main fixtures | [47880235675 / 146842679284](https://github.com/im-tnyx/TK-Money/actions/runs/47880235675/job/146842679284) PASS, 501 attribution + 18 integrity; total 1022/1022 with mobile |
+| Main attribution | [47880235613](https://github.com/im-tnyx/TK-Money/actions/runs/47880235613) PASS |
+| Main Expo Go Projects card | [146843669488](https://github.com/im-tnyx/TK-Money/actions/runs/47880235592/job/146843669488) PASS; not device or native OTA acceptance |
+
+A later old-head [guard runner 47880192217](https://github.com/im-tnyx/TK-Money/actions/runs/47880192217/job/146842519262) failed after the merge because its event base remained 0d8052f5 while main had advanced to b9a1f930. Its actual log at 2026-12-07T17:34:17Z reports stale event base; the 501+18 fixtures passed. This fail-closed post-merge event is retained, not relabeled as a successful run, and does not invalidate the observed pre-merge required App successes or main checks. Metadata-only skipped mobile runs are not executable evidence.
+
+Delivery includes the single shared navigation surface and primary-tab ScreenScaffold ownership, actual scene backdrop, shared keyboard viewport and focus lifecycle correction, and existing 16dp editor clearance. The exact native cause of the initial visual patch and Android coordinate discrepancy was not independently proven. The final P2 drag/IME scheduling defect was corrected in source and regression tests; the owner supplied a separate seven-file source delta review reporting no actionable finding. That review did not execute local tests or devices and was not a formal GitHub approval. The owner explicitly authorized the exact reviewed squash; no new approval or bypass is inferred. The earlier owner UI confirmation concerns the preceding candidate, not a separately observed final-head VR02/VR06 pass. Preserve this distinction.
+
+Retain all remaining Account Setup device acceptance under the [existing Issue #28 follow-up](../../tasks/2026-12-06-account-setup-foundation.md) and [VR01-VR11 matrix](../../../docs/architecture/ACCOUNT-SETUP-VISUAL-REGRESSION.md). Issue #28 remains open; broader Issue #10, Finance PR #31 and Codespaces PR #26 stay separate. Project #3: last recorded authenticated board readback after PR #32 merge in [Issue #28](https://github.com/im-tnyx/TK-Money/issues/28) was In Review; this session cannot directly re-read the card. PENDING_SYNC, intended retain In Review and existing fields, no duplicate or Done. Local checkout PENDING_SYNC. No app, workflow, protection, signing, finance, issue or Project mutation is part of this archive.
+
+## Historical task brief and implementation checkpoints
+
+**Preserved history.** The original status table, candidate handoffs, pending review/CI and no-merge statements below describe their original checkpoints. The verified delivery receipt above supersedes stale delivery status; the active Account follow-up retains all unverified acceptance. Relative documentation links are rebased for this archive. The [original brief at pre-archive main](https://github.com/im-tnyx/TK-Money/blob/6c855788e280bc59ebf131509cd1788fc3393d8c/.ai/tasks/2026-12-07-navigation-visual-regression.md) remains available at its immutable SHA.
+
 | Field | Value |
 | --- | --- |
 | Status | Owner-reported UI correct on prior candidate; final lifecycle correction and exact-head validation pending |
@@ -15,7 +45,7 @@
 
 ## Required context
 
-- [AGENTS.md](../../AGENTS.md), [theme contract](../../src/shared/theme/README.md#shared-navigation-material), [Account Setup post-merge follow-up](2026-12-06-account-setup-foundation.md), [VR02 matrix](../../docs/architecture/ACCOUNT-SETUP-VISUAL-REGRESSION.md), [Project tracking guide](../../.github/PROJECTS.md).
+- [AGENTS.md](../../../AGENTS.md), [theme contract](../../../src/shared/theme/README.md#shared-navigation-material), [Account Setup post-merge follow-up](../../tasks/2026-12-06-account-setup-foundation.md), [VR02 matrix](../../../docs/architecture/ACCOUNT-SETUP-VISUAL-REGRESSION.md), [Project tracking guide](../../../.github/PROJECTS.md).
 - Verified main at the base above. PR #29 is merged. Finance design PR #31 and Codespaces PR #26 remain separate; leave their branches and primary task pointer unchanged. No change to Account Setup follow-up ownership, its broader acceptance, or issue status.
 
 ## Scope and decisions

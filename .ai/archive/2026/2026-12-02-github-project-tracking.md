@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Delivery and Project reconciliation verified; archive prepared in PR #18 |
+| Status | COMPLETE: PR #17 delivered, Issue #16 closed completed with all acceptance criteria checked, Project reconciliation VERIFIED on 2026-12-05; PR #18 archive merged and post-merge CI PASS |
 | Objective | Reverify and correct delivery board gaps; document evidence-driven agent updates |
 | Implementation owner | ChatGPT (final reconciliation), after Codex; handoffs recorded below |
 | Approval evidence | Owner authorized the exact-head PR #17 squash merge and only the owner-executed PR-only integrity exception on 2026-12-05; separately authorized post-merge reconciliation. On 2026-12-05 the owner authorized the Status-only correction, documentation reconciliation and archival preparation. The owner had already closed Issue #16; no additional closure, branch deletion, merge or protection change was authorized. |
@@ -11,8 +11,30 @@
 | Tracking Issue | [#16](https://github.com/im-tnyx/TK-Money/issues/16) |
 | Project | [TK Money · Development #3](https://github.com/users/im-tnyx/projects/3) |
 | Project sync | **VERIFIED** 2026-12-05 at 09:50 UTC: [canonical Issue #16 card](https://github.com/users/im-tnyx/projects/3/views/1?pane=issue&itemId=325142734&issue=im-tnyx%7CTK-Money%7C16), item `PVTI_lAHOEDS0mc4BuGYZzhNhSM4`: In Progress → Done (Status only), confirmed after authenticated UI reload. P1 / Foundation / Documentation preserved; no Sprint or milestone. Earlier integration denial resolved via authenticated UI, not by granting a token or changing permissions. |
-| PR | [Merged PR #17](https://github.com/im-tnyx/TK-Money/pull/17); [reconciliation and archive PR #18](https://github.com/im-tnyx/TK-Money/pull/18) |
-| Merge authorization | Owner granted and executed for PR #17's reviewed head. PR #18 requires separate exact-head review and merge authorization. |
+| PR | [Merged PR #17](https://github.com/im-tnyx/TK-Money/pull/17); [merged reconciliation and archive PR #18](https://github.com/im-tnyx/TK-Money/pull/18) |
+| Merge authorization | Owner authorized the reviewed PR #17 delivery; separately authorized normal squash of PR #18 exact head 9f75c31d77c04138d0f4f9f7fc2314328491f807 after delegated independent automated assessment, recorded in PR #18. Both merges verified. |
+
+## Verified archive delivery (reconciled 2026-12-11 IST)
+
+The previously prepared archive was delivered by [PR #18](https://github.com/im-tnyx/TK-Money/pull/18) on 2026-12-05T10:18:03Z. The current GitHub record confirms the merge, not merely a candidate. [Issue #16](https://github.com/im-tnyx/TK-Money/issues/16) remains closed as completed (closed 2026-12-05T09:20:37Z), with all five acceptance criteria checked.
+
+| Receipt | Verified value |
+| --- | --- |
+| Reviewed source HEAD | 9f75c31d77c04138d0f4f9f7fc2314328491f807 |
+| Delivered squash SHA | [346aecf4b43a9733c82196abff0d7011400d2d55](https://github.com/im-tnyx/TK-Money/commit/346aecf4b43a9733c82196abff0d7011400d2d55) |
+| Sole parent | 61f16a9148629db84360eb049f39903e928592eb (PR #17) |
+| Reviewed source / delivered tree | Identical cf2afa0f4dc985e358d31ce61c64f6b8515ce7d7; archive relocation and index only |
+| Exact-head executable checks | [Mobile 47506510115](https://github.com/im-tnyx/TK-Money/actions/runs/47506510115) PASS; [fixtures 47506510129](https://github.com/im-tnyx/TK-Money/actions/runs/47506510129) PASS |
+| Exact-head required App checks | App 5032971 [attribution 145638435440](https://github.com/im-tnyx/TK-Money/runs/145638435440) PASS; [integrity 145638440456](https://github.com/im-tnyx/TK-Money/runs/145638440456) PASS; [trusted runner 47508531615](https://github.com/im-tnyx/TK-Money/actions/runs/47508531615) PASS |
+| Post-merge mobile / main Projects card | [47508657693](https://github.com/im-tnyx/TK-Money/actions/runs/47508657693) PASS, both jobs |
+| Post-merge fixtures | [47508657869](https://github.com/im-tnyx/TK-Money/actions/runs/47508657869) PASS |
+| Post-merge attribution audit | [47508657739](https://github.com/im-tnyx/TK-Money/actions/runs/47508657739) PASS |
+
+PR #18 records a separate delegated independent automated review of the exact diff, accepted by the owner, and explicit normal squash authorization. This is not formal human review or a new independent security audit. The original protected PR #17 integrity result and limits on its per-rule bypass evidence are unchanged. Configuration screenshots and six visible enabled Project workflows were evidence for the recorded checkpoint, not tests of each workflow's runtime transitions.
+
+The existing canonical Issue #16 card was verified Done after the authorized Status-only correction and authenticated UI reload on 2026-12-05 at approximately 09:50 UTC. That recorded VERIFIED result remains the historical completion evidence; the earlier integration-denied attempt remains historical. Direct live Project #3 access is unavailable in this 2026-12-11 session, so a fresh observation is PENDING_SYNC; no field write, duplicate card or new issue. Local sync for this reconciliation is PENDING_SYNC, preserving earlier local evidence. No new action on Issue #16 is needed from the verified delivery evidence. This maintenance slice does not authorize other Project edits, visibility changes, workflow changes, release or feature implementation. The [guard delivery archive](2026-11-28-commit-attribution-guard.md) and [open device-validation follow-up](../../tasks/2026-11-29-expo-validation-follow-up.md) have their own acceptance scopes.
+
+The following dated implementation, review and archive-preparation records are retained as historical evidence. Pending PR #18 merge/archival instructions no longer apply; do not reopen the completed Issue or re-run the delivered task.
 
 ## Required context
 
@@ -48,13 +70,13 @@
 - The canonical Issue #16 Project item was re-read immediately before the authorized write attempt. Its Status was In Progress with P1 / Foundation / Documentation and no Sprint or milestone. An attempt to set only Status to Done failed with `GraphQL: Resource not accessible by integration (updateProjectV2ItemFieldValue)`. Read-back confirmed Status and metadata unchanged. No duplicate PR #17 card was created. At that time `PENDING_SYNC` required an authorized Status-only retry and verified read-back; this historical blocker is resolved by the final checkpoint below.
 - At 09:04 UTC, Issue #16's final acceptance criterion was unchecked and the issue remained open. The [Issue checkpoint](https://github.com/im-tnyx/TK-Money/issues/16) recorded the blocker. GitHub subsequently records the owner closing it as completed at 09:20:37 UTC; the final acceptance checkbox and live Project status were still stale at the next inspection. No agent reopened or closed the Issue during final reconciliation.
 
-## Final reconciliation and archive preparation — 2026-12-05
+## Historical final reconciliation and archive preparation — 2026-12-05
 
 - The owner's explicit go-ahead authorized the remaining Status-only correction, documentation reconciliation and archive preparation. Immediately before writing, the authenticated UI showed the exact canonical [Issue #16 card](https://github.com/users/im-tnyx/projects/3/views/1?pane=issue&itemId=325142734&issue=im-tnyx%7CTK-Money%7C16) as In Progress with P1 / Foundation / Documentation. The Issue itself was closed as completed. The agent set only Project Status to Done and reloaded the page; at approximately 09:50 UTC the persisted field read Done, the Issue timeline recorded In Progress → Done, metadata was unchanged, and the board showed Backlog 9, Ready 0, In Progress 0, In Review 0, Done 3 and Blocked 0. No duplicate item was created. Six enabled workflows were visible; this later UI read-back confirms the count, not each workflow's settings or an independent runtime transition test. The earlier integration denial is superseded by this verified UI success. Project synchronization is VERIFIED.
 - Remote main at `61f16a9148629db84360eb049f39903e928592eb` and the existing draft PR #18 head `8f094deab04f2934b41e91f6ae8202f21299c7df` were verified before archival edits. The branch was one commit ahead and zero behind main; its only changed path was this task brief. The incoming agent read the root instructions and checked the target directories for nested instructions; none were present. This was GitHub-only work; the current environment had no local repository checkout, so no new local main fast-forward or worktree sync is claimed. Prior local evidence remains historical.
 - Acceptance of PR #17 delivery and the canonical Project reconciliation is verified. Prepare the completed delivery record at `.ai/archive/2026/2026-12-02-github-project-tracking.md` and update the [archive index](README.md) through the existing PR #18, rather than create overlapping PRs. Archive preparation is not a merge or release. The archive relocation and index are pending PR #18 review, exact-head checks and separate owner merge authorization; do not claim they are on main until merged. The active [guard task](2026-11-28-commit-attribution-guard.md) and [device-validation follow-up](../../tasks/2026-11-29-expo-validation-follow-up.md) remain unchanged and pending; `.ai/current.md` stays unchanged. No security controls, application code, dependencies, configuration, visibility or credentials were changed.
 
-## Handoff
+## Historical handoff
 
 - On 2026-12-05, the previous implementation owner ChatGPT handed this documentation slice to Codex under the owner's focused reconciliation instruction. Previous implementation head: `4c0220e88e7b81c8b350cc53a7cfc45ab87d9ada`. Codex verified the live PR and main refs, seven allowed paths, open Issue #16, Project card, pending guard activation and device follow-up before writing. Open findings: stale public/private and PR states, ambiguous Project write authority, unverified workflow settings and intentional protected-path integrity failure. No unpublished work or conflicting writer was observed in the clean worktree.
 - PR #17 referenced #16 without a closing keyword and is now merged. Final reconciliation ownership returned from Codex to ChatGPT after the owner requested the remaining fixes. Published predecessor: `8f094deab04f2934b41e91f6ae8202f21299c7df` (Codex). The previous `PENDING_SYNC` finding is resolved; keep PR #18 limited to the task relocation and archive index. Confirm exact-head validations and owner merge authorization before publication to main. Preserve the already closed Issue state and do not delete branches.

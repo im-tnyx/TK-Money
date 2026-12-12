@@ -1,5 +1,7 @@
 # Persistent tab shell (2026-12-10 IST)
 
+> **HISTORICAL EVIDENCE — 2026-12-12 IST classification.** For current coordination and remaining acceptance start with the [compact active handoff](active/account-persistence.md). This legacy path and all original headings/text are retained to preserve existing links, decisions and receipts. Historical status, assignments, commands, next steps and test results below apply only to their recorded revisions; they are not authorization or current acceptance. [Immutable pre-classification record](https://github.com/im-tnyx/TK-Money/blob/36aa9ff9488e1f596d8fc463d359bad91284455f/.ai/tasks/2026-12-10-persistent-tab-shell.md); [evidence index](../evidence/2026/README.md).
+
 > **Delivery 02 scope note:** This document preserves the frozen design policy and historical PR #31 evidence. Delivery 02 stages the shared UI, theme, toolbar and keyboard primitives plus the approved Manage Accounts icon alignment. References to later Account-specific consumers, saved-account detail/history, native activation, and prior integration/device validation are historical or future-scope, not capabilities or acceptance delivered by this slice. Existing preview consumers remain active; no storage or production activation is included.
 
 - Status: Review candidate; exact-head Mobile CI and physical Android/iOS acceptance pending.

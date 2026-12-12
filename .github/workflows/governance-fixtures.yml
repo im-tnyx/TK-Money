@@ -1,0 +1,36 @@
+name: Governance checker fixtures
+
+# Candidate-code regression signal only. This is not a trusted required guard.
+# No Project writes, privileged environment or installation token.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    name: Governance checker fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact tested revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Use repository Node version
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Run deterministic governance fixtures
+        run: node --test scripts/governance/check.test.mjs
+      - name: Inspect committed checker documentation
+        run: |
+          node scripts/governance/check.mjs --docs-only --ref HEAD \
+            --path scripts/governance/README.md \
+            --path .ai/tasks/2026-12-12-ai-governance-checker.md

@@ -1,6 +1,6 @@
 ## Purpose and scope
 
-<!-- Link the approved task or owner instruction. State the objective, changed areas, and any exclusions. -->
+<!-- Link the approved task or owner instruction. State the objective, changed areas, and any exclusions. Record the prior explicit owner confirmation of this new PR plan (source/target, reason, existing-PR alternative); creating a draft or completing this template cannot substitute for advance approval. Preserve existing PRs and branches. -->
 
 ## GitHub Project tracking
 
