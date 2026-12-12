@@ -1,10 +1,14 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { accountNameInput, accountAmountHint } from './account-form-presentation';
 import type { CurrencyCode } from '../../shared/currency/currency-catalog';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { accountFormTokens, inputTokens, typographyTokens } from '../../shared/theme/tokens';
 import { CurrencySelector, type CurrencyChoice } from '../../shared/ui/currency-selector';
 import { InputField } from '../../shared/ui/input-field';
+import { useAmountField } from '../../shared/ui/use-amount-keypad';
+import type { AccountAmountField } from './account-amount-save';
+import type { EditorRevealHandle } from '../../shared/ui/editor-input-focus';
 import { MaterialSymbol, type MaterialSymbolName } from '../../shared/ui/material-symbol';
 
 const fieldSymbols = {
@@ -21,19 +25,22 @@ function AccountFieldIcon({ icon, color }: { icon: AccountFieldIconName; color: 
 
 type TextFieldProps = { label: string; value: string; disabled: boolean; onChange: (value: string) => void };
 type MoneyFieldProps = TextFieldProps & {
+  amountField: AccountAmountField;
   currencySymbol: string;
   currencyCode: CurrencyCode;
   moneyInputKey: string;
   currencyChoices?: readonly CurrencyChoice[];
+  onAddCurrency?: () => void;
+  allowNegative?: boolean;
 };
 
 /** One leading slot, label inset and row geometry across the six account forms. */
-export function AccountFieldRow({ leading, label, reserveCaption = true, children }: {
-  leading: FieldLeading; label?: string; reserveCaption?: boolean; children: ReactNode;
+export function AccountFieldRow({ leading, label, reserveCaption = true, error, revealRef, children }: {
+  leading: FieldLeading; label?: string; reserveCaption?: boolean; error?: string | null; revealRef?: Ref<EditorRevealHandle>; children: ReactNode;
 }) {
   const { colors, fontStyle } = useAppTheme();
   const color = colors.textPrimary;
-  return <View style={styles.field}>
+  return <View ref={revealRef} collapsable={revealRef ? false : undefined} style={styles.field}>
     {(label || reserveCaption) && <View style={styles.captionSlot}>
       {label && <Text style={[styles.label, typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }]}>{label}</Text>}
     </View>}
@@ -46,6 +53,8 @@ export function AccountFieldRow({ leading, label, reserveCaption = true, childre
       </View>
       {children}
     </View>
+    {error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
+      style={[styles.fieldError, typographyTokens.caption, fontStyle('400'), { color: colors.destructive }]}>{error}</Text>}
   </View>;
 }
 
@@ -61,17 +70,20 @@ export function AccountDateValue({ value, suffix }: { value: string; suffix?: st
 export function AccountNameField({ label, value, disabled, onChange }: TextFieldProps) {
   return <AccountFieldRow leading={{ icon: 'text_fields_alt' }} reserveCaption={false}>
     <InputField accessibilityLabel={label} disabled={disabled}
-      value={value} onChangeText={onChange} placeholder={label}
-      textRole="display-name" grow />
+      value={value} onChangeText={onChange} placeholder={label} {...accountNameInput} textRole="display-name" grow />
   </AccountFieldRow>;
 }
 
-export function AccountMoneyField({ label, value, disabled, onChange, currencySymbol, currencyCode, moneyInputKey, currencyChoices = [] }: MoneyFieldProps) {
-  const choices = currencyChoices.length > 0 ? <CurrencySelector choices={currencyChoices} disabled={disabled} /> : null;
-  return <AccountFieldRow label={label} leading={{ symbol: currencySymbol }}>
+export function AccountMoneyField({ label, value, disabled, onChange, currencySymbol, currencyCode, moneyInputKey, currencyChoices = [], onAddCurrency, allowNegative = false, amountField }: MoneyFieldProps) {
+  const hint = accountAmountHint(currencyCode, allowNegative);
+  const keypad = useAmountField({ fieldKey: moneyInputKey + ':' + label, field: amountField, formKey: moneyInputKey, label, currency: currencyCode, value, allowNegative, disabled, onChange });
+  const choices = currencyChoices.length > 0 ? <CurrencySelector choices={currencyChoices} disabled={disabled} onAddCurrency={onAddCurrency} /> : null;
+  return <AccountFieldRow label={label} leading={{ symbol: currencySymbol }} error={keypad.error} revealRef={keypad.revealRef}>
     <View style={[styles.amountInput, currencyChoices.length > 0 && styles.amountInputWithChoices]}>
       <InputField key={moneyInputKey} accessibilityLabel={label + ', ' + currencyCode} disabled={disabled}
-        value={value} onChangeText={onChange} placeholder="0" keyboardType="decimal-pad"
+        value={keypad.value} onChangeText={keypad.onChange} placeholder="0" accessibilityHint={hint}
+        keyboardType={keypad.control ? 'default' : allowNegative ? Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'numeric' : 'decimal-pad'}
+        keyboardControl={keypad.control} autoCorrect={keypad.control ? false : undefined}
         textRole="display-amount" grow />
     </View>
     {choices}
@@ -82,6 +94,7 @@ const styles = StyleSheet.create({
   field: { gap: accountFormTokens.leading.fieldGap },
   captionSlot: { minHeight: accountFormTokens.captionMinHeight, justifyContent: 'flex-end' },
   label: { marginStart: accountFormTokens.leading.labelInset, includeFontPadding: false },
+  fieldError: { marginStart: accountFormTokens.leading.labelInset, includeFontPadding: false },
   row: { minHeight: accountFormTokens.fieldValueMinHeight, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.leading.columnGap },
   leading: { width: accountFormTokens.leading.slotWidth, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   symbol: { width: '100%', textAlign: 'center', includeFontPadding: false },

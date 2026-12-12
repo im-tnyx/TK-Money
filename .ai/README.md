@@ -4,7 +4,8 @@ This directory carries the current objective and the evidence needed to resume i
 
 | Path | Purpose |
 | --- | --- |
-| [`current.md`](current.md) | One primary task pointer or an idle state |
+| [`current.md`](current.md) | Primary resume pointer or idle state; older entries are historical |
+| [`ACCOUNT-AGENT.md`](ACCOUNT-AGENT.md) | Historical Account integration tracker; use the separately approved focused delivery brief for current scope, evidence and handoff |
 | [`core/finance.md`](core/finance.md) | Finance and ledger requirements for relevant tasks |
 | [`tasks/TEMPLATE.md`](tasks/TEMPLATE.md) | Format for one approved task and its handoff |
 | [`archive/2026/`](archive/2026/README.md) | Completed delivery records, grouped by year, with links to any separately tracked follow-up |

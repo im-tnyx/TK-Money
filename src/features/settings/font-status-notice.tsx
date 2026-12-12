@@ -1,10 +1,14 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { useAppTheme } from '../../shared/theme/theme-provider';
+import { FontRecoveryTypography, useAppTheme } from '../../shared/theme/theme-provider';
 import { typographyTokens } from '../../shared/theme/tokens';
 import { useFontStatusNotice } from './use-font-status-notice';
 
 export function FontStatusNotice() {
+  return <FontRecoveryTypography><FontStatusBody /></FontRecoveryTypography>;
+}
+
+function FontStatusBody() {
   const { colors, fontStyle } = useAppTheme();
   const notice = useFontStatusNotice();
   if (!notice) return null;

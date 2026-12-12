@@ -3,6 +3,9 @@ import { AccountDisclosureChevron } from './account-disclosure-chevron';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { accountFormTokens, typographyTokens } from '../../shared/theme/tokens';
 import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
+import { Button } from '../../shared/ui/button';
+import { AmountKeypad } from '../../shared/ui/amount-keypad';
+import { AmountKeypadContext } from '../../shared/ui/use-amount-keypad';
 import { AccountSetupSheet } from './account-group-picker';
 import { BankPaymentModes, BankPaymentModeMenu } from './bank-payment-modes';
 import { AccountMoneyField, AccountNameField } from './account-form-fields';
@@ -14,26 +17,29 @@ import type { useAddAccount } from './use-add-account';
 type AddAccountProps = ReturnType<typeof useAddAccount>;
 type AccountForm = NonNullable<AddAccountProps['form']>;
 
-function AccountFields({ name, openingAmount, currencySymbol, currencyCode, moneyInputKey, currencyChoices, disabled, onName, onAmount }: AccountForm) {
+function AccountFields({ name, openingAmount, currencySymbol, currencyCode, moneyInputKey, currencyChoices, onAddCurrency, allowNegativeOpening, disabled, onName, onAmount }: AccountForm) {
   return <>
     <AccountNameField label="Name" value={name} disabled={disabled} onChange={onName} />
     <AccountMoneyField label="Opening Amount" value={openingAmount} disabled={disabled} onChange={onAmount}
-      currencySymbol={currencySymbol} currencyCode={currencyCode} moneyInputKey={moneyInputKey} currencyChoices={currencyChoices} />
+      currencySymbol={currencySymbol} currencyCode={currencyCode} moneyInputKey={moneyInputKey} currencyChoices={currencyChoices} onAddCurrency={onAddCurrency} allowNegative={allowNegativeOpening} amountField="openingAmount" />
   </>;
 }
 
-export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, onSceneLayout, modeEditor, dayPicker, calendarPicker, currencyChange, currencyNotice, bankModes, paymentMenu, choices, reduceMotion, status, onRetry, onOpenPicker, onDismissSheet, onClose, saveAction, form, creditCardForm, loanForm, investmentForm }: AddAccountProps) {
+export function AddAccountScreen({ groupLabel, groupDisabled, pickerOpen, sheetVisible, onSceneLayout, modeEditor, dayPicker, calendarPicker, currencyChange, subCurrencyAdd, loanReview, investmentReview, currencyNotice, bankModes, paymentMenu, choices, reduceMotion, status, onRetry, cashMessage, amountError, onCashRetryRefresh, onOpenPicker, onDismissSheet, onPressDismissSheet, onClose, saveAction, form, creditCardForm, loanForm, investmentForm, amountKeypadContext, amountKeypad, keyboardDockTouches, onKeyboardDockDrag }: AddAccountProps) {
   const { colors, fontStyle } = useAppTheme();
-  return <ScreenScaffold profile="editor" onSceneLayout={onSceneLayout}
+  return <AmountKeypadContext.Provider value={amountKeypadContext}>
+  <ScreenScaffold profile="editor" onSceneLayout={onSceneLayout}
     contentAccessibilityHidden={paymentMenu !== null} scrollEnabled={paymentMenu === null}
     keyboardEnabled={!sheetVisible} reduceMotion={reduceMotion}
+    keyboardDock={amountKeypad ? <AmountKeypad {...amountKeypad} /> : undefined}
+    keyboardDockTouches={keyboardDockTouches} onKeyboardDockDrag={onKeyboardDockDrag}
     toolbar={{ title: 'Add Account', onBack: onClose, backIcon: 'close', backAccessibilityLabel: 'Close Add Account', rightAction: saveAction }}
     overlay={<>
       {paymentMenu && <BankPaymentModeMenu {...paymentMenu} />}
-      <AccountSetupSheet sheetVisible={sheetVisible} choices={choices} modeEditor={modeEditor} dayPicker={dayPicker} calendarPicker={calendarPicker} currencyChange={currencyChange} reduceMotion={reduceMotion} status={status} onRetry={onRetry} onDismissSheet={onDismissSheet} />
+      <AccountSetupSheet sheetVisible={sheetVisible} choices={choices} modeEditor={modeEditor} dayPicker={dayPicker} calendarPicker={calendarPicker} currencyChange={currencyChange} subCurrencyAdd={subCurrencyAdd} loanReview={loanReview} investmentReview={investmentReview} reduceMotion={reduceMotion} status={status} onRetry={onRetry} onDismissSheet={onDismissSheet} onPressDismissSheet={onPressDismissSheet} />
     </>}>
     <Pressable accessibilityRole="button" accessibilityLabel="Account Group" accessibilityValue={{ text: groupLabel }}
-      accessibilityState={{ expanded: pickerOpen }} onPress={onOpenPicker} style={styles.group}>
+      accessibilityState={{ expanded: pickerOpen, disabled: groupDisabled }} disabled={groupDisabled} onPress={onOpenPicker} style={styles.group}>
       <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textSecondary }]}>Group</Text>
       <View style={styles.groupValue}>
         <Text style={[styles.groupLabel, typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>{groupLabel}</Text>
@@ -50,7 +56,11 @@ export function AddAccountScreen({ groupLabel, pickerOpen, sheetVisible, onScene
     {loanForm && <LoanFields {...loanForm} />}
     {investmentForm && <InvestmentFields {...investmentForm} />}
     {bankModes && <BankPaymentModes {...bankModes} />}
-  </ScreenScaffold>;
+    {amountError && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[typographyTokens.caption, fontStyle('400'), { color: colors.destructive }]}>{amountError}</Text>}
+    {cashMessage && <Text accessibilityLiveRegion="polite" style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>{cashMessage}</Text>}
+    {onCashRetryRefresh && <Button label="Retry account refresh" variant="outline" onPress={onCashRetryRefresh} />}
+  </ScreenScaffold>
+  </AmountKeypadContext.Provider>;
 }
 
 const styles = StyleSheet.create({

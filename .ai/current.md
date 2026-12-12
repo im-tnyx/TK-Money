@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | No new primary feature implementation authorized; PR #22 and #29 delivered, archive reconciliation and acceptance follow-ups recorded. |
-| Active Task | None (await separate approved next foundation scope). |
-| Next action | Verify the delivered archive on main and its post-merge checks; record pending local and Project #3 synchronization. Reconcile PR #26 with verified main only when separately authorized. Keep the open acceptance follow-ups below; collect remaining evidence or explicit owner disposition. Obtain approval of the next foundation contract and assign its existing canonical issue before any financial implementation. |
+| Status | PR #41 merged as `1aa38a3973aeec83cc4290544ed85317ea568288`; main Mobile CI, attribution audit, fixtures and Expo Go Projects-card publication passed. Existing Draft PR #40 is synchronized with that main for continued review. |
+| Active Task | [Account V10 integration](tasks/2026-12-11-account-v10-integration-preflight.md) in Draft PR #40, including [direct amount Save](tasks/2026-12-12-direct-amount-save.md), [native typography](tasks/2026-12-12-native-font-rendering.md), [Account continuity](tasks/2026-12-12-account-continuity.md), and the [trusted native baseline](tasks/2026-12-12-native-baseline-preflight.md). |
+| Next action | Review synchronized exact-head checks, resolve remaining security and native device acceptance, then separately authorize any APK dispatch or PR merge. Project #3 Issue #9 remains Blocked while those gates are open; do not activate production use. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 
