@@ -2,18 +2,18 @@
 
 | Field | Value |
 | --- | --- |
-| Task phase | Phase 8.1–8.3 complete; task-folder classification corrected and physical archive/evidence relocation prepared; operational acceptance remains open |
+| Task phase | Phase 8.1–8.3 complete; physical archive/evidence relocation published; focused audit corrections prepared; operational acceptance remains open |
 | Objective | Record the verified AI Governance v2 delivery by #44; use existing #36 only for meaningful post-merge reconciliation, preserve #45 for future separately authorized automation. |
 | Task / assignment ID | AI-GOV-36 / GOV36-POSTMERGE-1; owner-directed #36 synchronization and documentation checkpoint reconciliation |
-| Current implementation agent / coordinator | ChatGPT, owner-approved #36 archive/evidence relocation and link reconciliation / repository owner |
-| Previous agent / handoff state | ChatGPT prior #36 lifecycle correction; GOV36-R7 remains released; historical workspace UNKNOWN; no independent Agent transfer claimed |
-| Previous agent work | #36 classification correction published at `b804056b2ed5dc1dc105f67caf52103e8a169025`; all applicable CI and both App checks PASS, independent Codex code/security review completed with no reported findings. Prior read-only audit of 35/35 task files. |
-| Current agent work | Move two verified implementation records to archive and 22 mixed-scope legacy records to evidence; preserve ten current coordination/acceptance briefs and template, original headings, immutable references, existing index and all outstanding gates. |
-| Pending work / next action | Verify exact relocation publication, fresh CI and independent review. Actual Agent switching/parallel coordination remain NOT_RUN until real work; local/Project sync PENDING_SYNC. No merge without separate owner decision. |
-| Last commit agent / SHA | ChatGPT / `b804056b2ed5dc1dc105f67caf52103e8a169025` (verified preceding lifecycle correction); read back the relocation candidate head after publication. |
-| Context / Development / Publication / Security | Context and prior #36 publication verified; relocation candidate prepared, read-back and fresh checks pending in this snapshot. Shared Admin risk remains OWNER_ACCEPTED_LIMITATION, not technical isolation PASS. |
-| Approval evidence | Owner requested completed-task archival and approved the proposed physical archive/evidence relocation in existing #36 with Go. Scope: existing historical documents and affected links/index/checkpoints; retain unresolved acceptance and all other branches; no application, guard, workflow, permission, Project mutation, new PR/branch, close/delete, bypass or merge. |
-| Branch / base / prior observed HEAD | `docs/task-lifecycle-reconciliation` / `ef9cc789bc49069760f47baac423a28107658209` / `b804056b2ed5dc1dc105f67caf52103e8a169025` |
+| Current implementation agent / coordinator | ChatGPT, owner-approved #36 focused audit correction / repository owner |
+| Previous agent / handoff state | ChatGPT prior #36 relocation; GOV36-R7 remains released; historical workspace UNKNOWN; no independent Agent transfer claimed |
+| Previous agent work | #36 relocation published at `7fd1619ed7c032eae82ffca2e2160b12f0d8137e`; 24 historical records relocated, 609/609 hosted fixtures and both required App checks PASS; Codex code/security review completed on that head. Those results are historical for the new correction. |
+| Current agent work | Correct P2-01 historical checker handoff labeling and P3-01/P3-02 archive index table and relocation wording; preserve all original headings, evidence, outstanding acceptance and other branch assignments. |
+| Pending work / next action | Verify exact correction publication, fresh CI and technical review. Actual Agent switching/parallel coordination remain NOT_RUN until real work; local/Project sync PENDING_SYNC. No merge without separate owner decision. |
+| Last commit agent / SHA | ChatGPT / `7fd1619ed7c032eae82ffca2e2160b12f0d8137e` (verified preceding relocation); read back the correction candidate head after publication. |
+| Context / Development / Publication / Security | Context and prior #36 publication verified; bounded documentation correction prepared, read-back and fresh checks pending in this snapshot. Shared Admin risk remains OWNER_ACCEPTED_LIMITATION, not technical isolation PASS. |
+| Approval evidence | Owner requested the three audit corrections in existing #36 (Go thik kre, 2026-12-13 IST). Scope: checker task brief, archive README and this canonical checkpoint only. Preserve all unresolved acceptance and other branches; no application, guard, workflow, permission, Project mutation, new PR/branch, close/delete, bypass or merge. |
+| Branch / base / prior observed HEAD | `docs/task-lifecycle-reconciliation` / `ef9cc789bc49069760f47baac423a28107658209` / `7fd1619ed7c032eae82ffca2e2160b12f0d8137e` |
 | Historical prior implementation commit | `30b8c794ecbb81fb5b97eb42314fd7cd943bc653` (GOV36-R6) |
 | PR / canonical tracker | [Existing post-merge reconciliation PR #36](https://github.com/im-tnyx/TK-Money/pull/36); [delivered implementation PR #44](https://github.com/im-tnyx/TK-Money/pull/44). |
 | PR creation decision | Reuse existing open #36; #45 remains preserved for separately authorized automation. No new PR or branch, close/delete, retarget, ruleset or access mutation. |
@@ -21,6 +21,8 @@
 | Project / local sync | PENDING_SYNC: connector-only access; direct canonical GitHub Project item and local worktree unavailable. Reconcile applicable status/evidence when available; no inferred Done, issue closure or local fast-forward. |
 
 ## Current checkpoint — physical task archive and evidence reconciliation
+
+> Historical relocation preparation checkpoint; publication at `7fd1619ed7c032eae82ffca2e2160b12f0d8137e` is verified, and the current audit-correction disposition is recorded in the table above. Original heading and evidence retained.
 
 Owner approved physical relocation after the prior classification correction. The pre-relocation tree at `b804056b2ed5dc1dc105f67caf52103e8a169025` contained 35 Markdown files under tasks/. Two implementation records have verified signed delivery receipts in current main ancestry: PR #41 native baseline preflight (squash `1aa38a3973aeec83cc4290544ed85317ea568288`) and PR #43 D04.10 Default Cash (squash `aabb7d4816c165476673d498b1aad77c4d67bd3d`, reviewed tree identical). Move these to the [archive index](../archive/2026/README.md) while preserving the distinct native, financial, security, version/upgrade and release follow-ups. Other 22 classified files retain historical candidate or mixed-scope evidence, not verified terminal task acceptance; relocate to the [evidence index](../evidence/2026/README.md). The resulting candidate retains 11 files under tasks/ (10 current coordination/acceptance records and one template), 26 archived delivery records excluding index, and 23 historical evidence records excluding index. No task is marked Done, no issue or PR closed, no evidence discarded.
 

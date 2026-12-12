@@ -2,14 +2,14 @@
 
 | Field | Value |
 | --- | --- |
-| Task / assignment | AI-GOV-CHECKER / GOV6-R3 |
+| Task / historical implementation assignment | AI-GOV-CHECKER / GOV6-R3 |
 | Status | Original checker delivered via #44; future #45 automation on hold, live coordination acceptance NOT_RUN |
 | Objective | Verify actual committed path scope, shared reservations and safe writer transfer evidence, retaining existing read-only checks |
-| Implementation owner / coordinator | ChatGPT GOV6-R3 bounded checker correction / repository owner |
-| Approval evidence | Owner explicitly requested resolution of PC-01 through PC-03 after the Phase 7.3 audit. Existing checker scope only; no new PR/branch, other assignment takeover, close/delete, consolidation, merge, bypass, access or Project change. |
-| Branch / base / prior head | `ci/ai-governance-validation` / `aabb7d4816c165476673d498b1aad77c4d67bd3d` / `712dff2555657a4fbeaae77b930b9734671fcd79` |
-| Last prior implementation | `712dff2555657a4fbeaae77b930b9734671fcd79` (GOV6-R2); verify published head by read-back |
-| Checkpoint publication sync | Original implementation delivered; #36 post-merge receipt publication pending exact read-back |
+| Historical implementation owner / coordinator | ChatGPT GOV6-R3 bounded checker correction / repository owner |
+| Historical implementation approval evidence | Owner explicitly requested resolution of PC-01 through PC-03 after the Phase 7.3 audit. Existing checker scope only; no new PR/branch, other assignment takeover, close/delete, consolidation, merge, bypass, access or Project change. |
+| Historical branch / base / prior head | `ci/ai-governance-validation` / `aabb7d4816c165476673d498b1aad77c4d67bd3d` / `712dff2555657a4fbeaae77b930b9734671fcd79` |
+| Historical prior implementation | `712dff2555657a4fbeaae77b930b9734671fcd79` (GOV6-R2); verify published head by read-back |
+| Checkpoint publication sync | Original implementation delivered in #44; #36 relocation receipt verified at `7fd1619ed7c032eae82ffca2e2160b12f0d8137e`; follow the current canonical #36 brief and live PR for this documentation correction |
 | Project / local sync | PENDING_SYNC: direct Project read-back and full repo checkout unavailable; isolated Git fixtures only |
 
 ## Current checkpoint — checker delivered; future automation on hold
@@ -18,7 +18,11 @@ The original five-path #45 checker scope (source, fixtures, README, read-only fi
 
 Actual Phase 7.3 coordination acceptance remains NOT_RUN until the first real applicable parallel assignments. Existing [Draft #45](https://github.com/im-tnyx/TK-Money/pull/45) is reserved unchanged for a separately authorized, evidence-based automation improvement; no new assignment or implementation is authorized now. Existing #36 records this delivery and checkpoint only. See the [canonical governance brief](2026-12-12-ai-governance-v2.md). No change to checker code, workflow, schema, required checks, access or protections. Local/Project synchronization PENDING_SYNC.
 
+**Current next action:** Keep #45 on hold; no candidate publication, checker reimplementation, transfer or automation work under GOV6-R3. Continue only separately owner-authorized future improvements; collect actual Phase 7.3 evidence during applicable real work. For the current #36 documentation reconciliation, follow the canonical governance brief and verify its fresh exact-head checks and review. No merge or new assignment is implied.
+
 ## Historical checkpoint — Phase 7.3
+
+> **HISTORICAL — not current instructions.** All implementation, assignment, scope, validation and next-action statements below describe the earlier checker candidate, including the retained Phase 7.2 and validation headings. They do not reactivate GOV6-R3 or authorize changes to #45. Original evidence remains available at the [exact #45 revision](https://github.com/im-tnyx/TK-Money/blob/ba7f11bf438ce2f5d74866805c49b52b3062fcc2/.ai/tasks/2026-12-12-ai-governance-checker.md).
 
 PC-01: [checker](../../scripts/governance/check.mjs) now reads NUL-delimited committed Git diff paths, comparing cumulative delivery (base to head) and current assignment (assignmentBase to head) against their separately approved literal scopes. Checks deletion, rename endpoints, mode changes, component prefixes, invalid path bytes, baseline ancestry and unavailable evidence. Older approved changes can be outside a narrower current assignment; they still must be in the delivery scope. No net-tree check can prove absence of transient reverted edits or semantic authorization.
 
@@ -48,9 +52,11 @@ Allowed paths: [checker](../../scripts/governance/check.mjs), [fixtures](../../s
 
 ## Validation — current revision
 
-Exact local prior source blobs verified: checker `1ac7f52ec20ab3789206b90da1147acc5e29154e`, tests `ffd74be574bd71096a1b6648ec0a39a31b3e9dcc`. Baseline 45/45 PASS. Expanded Node v22.16.0 / Git 2.47.3 fixture suite 60/60 PASS (15 additional cases), using disposable repositories with actual Git operations. Exact tested candidate blobs: checker `3a3870c03ec1d31ff92e8655265bf528979c109e`, tests `0f6b0486b9ee82ca17a71bd5859abd99e119ae0f`. Tests include unauthorized additions, deletion/mode/rename, invalid and non-UTF8 paths, unavailable evidence, historical scope baseline, baseline hiding attempts, malformed writer evidence, required shared reservations, orphan/conflicting reservations, exact/prefix delivery collisions, unknown workspace, previous assignment presence and stale expected-old-ref rejection. Local synthetic fixture operations do not modify the real repository; no independent review, full live snapshot, live simultaneous Agent run or complete Project verification. Fresh hosted exact-head checks pending.
+> **HISTORICAL validation checkpoint.** Heading retained for existing links; the results and pending checks below refer only to the original candidate revision, not the current #36 or #45 state. Refer to the current checkpoint above for the delivered checker and follow-up disposition.
 
-Next: verify candidate publication and fresh hosted fixtures, then coordinator reconciles actual shared-file reservations/overlapping delivery evidence and owner-operated actual transfer. Do not mark PC-02/03 live acceptance PASS from fixtures. Human/agent technical separation remains open for Phase 7.4; no change to access controls. Full integrated validation remains Phase 7.5. Preserve all existing branches and PRs. Prior scope and tests are immutable historical evidence, not current authorization.
+Exact local prior source blobs verified: checker `1ac7f52ec20ab3789206b90da1147acc5e29154e`, tests `ffd74be574bd71096a1b6648ec0a39a31b3e9dcc`. Baseline 45/45 PASS. Expanded Node v22.16.0 / Git 2.47.3 fixture suite 60/60 PASS (15 additional cases), using disposable repositories with actual Git operations. Exact tested candidate blobs: checker `3a3870c03ec1d31ff92e8655265bf528979c109e`, tests `0f6b0486b9ee82ca17a71bd5859abd99e119ae0f`. Tests include unauthorized additions, deletion/mode/rename, invalid and non-UTF8 paths, unavailable evidence, historical scope baseline, baseline hiding attempts, malformed writer evidence, required shared reservations, orphan/conflicting reservations, exact/prefix delivery collisions, unknown workspace, previous assignment presence and stale expected-old-ref rejection. Local synthetic fixture operations do not modify the real repository; no independent review, full live snapshot, live simultaneous Agent run or complete Project verification. Fresh hosted exact-head checks were pending at that historical observation.
+
+Historical next action (superseded, not current authority): verify candidate publication and fresh hosted fixtures, then coordinator reconciles actual shared-file reservations/overlapping delivery evidence and owner-operated actual transfer. Do not mark PC-02/03 live acceptance PASS from fixtures. Human/agent technical separation remains open for Phase 7.4; no change to access controls. Full integrated validation remains Phase 7.5. Preserve all existing branches and PRs. Prior scope and tests are immutable historical evidence, not current authorization.
 
 ## Current checkpoint — Phase 7.1 GOV-06
 
