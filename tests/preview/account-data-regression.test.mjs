@@ -69,7 +69,7 @@ const requiredFiles = Object.freeze([
   "sqlite.test.ts",
   "synthetic-accounts-owner.test.ts"
 ]);
-const expectedCases = 879; // 864 D04.5b.1 baseline + 15 D04.5d regressions
+const expectedCases = 891; // 879 D04.5d baseline + 12 D04.6b.3 direct-Save SQLite regressions
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {

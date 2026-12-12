@@ -89,7 +89,7 @@ test('Credit Card retains flat fields, one day-picker modal and final calculated
   assert.match(session, /id: 'credit-card', label: 'Credit Card', enabled: true/);
   assert.match(view, /\{creditCardForm && <CreditCardFields \{\.\.\.creditCardForm\} \/>\}/);
   assert.match(fields, /<AccountNameField label="Name"/);
-  assert.match(fields, /<AccountMoneyField label="Outstanding Amount" value=\{outstandingAmount\} onChange=\{onOutstandingAmount\} \{\.\.\.currency\} \/>/);
+  assert.match(fields, /<AccountMoneyField label="Outstanding Amount" value=\{outstandingAmount\} onChange=\{onOutstandingAmount\} \{\.\.\.currency\} amountField="outstandingAmount" \/>/);
   assert.match(fields, /<AccountMoneyField label="Total Credit Limit"[^\n]*currencyChoices=\{currencyChoices\}/);
   assert.equal((fields.match(/<Card\b/g) ?? []).length, 1);
   assert.match(fields, /<Card layout="content" border="outline">/);
@@ -313,7 +313,7 @@ test('toolbar Close and sheet dismissal use separate actions even before the ini
   const picker = read('src/features/accounts/account-group-picker.tsx');
   const controller = read('src/features/accounts/use-add-account.ts');
   const navigation = read('src/features/accounts/account-entry-navigation.ts');
-  assert.match(controller, /onClose: \(\) => \{ keypad.controller.dismiss\(\); view.onClose\(\); \}/);
+  assert.match(controller, /onClose: \(\) => \{ cancelAmountSave\(\); keypad.controller.dismiss\(\); view.onClose\(\); \}/);
   assert.match(view, /onBack: onClose, backIcon: 'close', backAccessibilityLabel: 'Close Add Account'/);
   assert.match(view, /onDismissSheet=\{onDismissSheet\}/);
   assert.match(picker, /onDismiss=\{onDismissSheet\}/);
@@ -326,7 +326,8 @@ test('toolbar Close and sheet dismissal use separate actions even before the ini
   assert.match(controller, /const sheetVisible = sceneReady && sheetRequested && !exitRequested/);
   assert.match(controller, /paymentMenu: !exitRequested && activeMenu && menuItem/);
   assert.match(controller, /function dismissSheet\(\) \{\s*if \(closing.current\) return;/);
-  assert.match(controller, /function dispatch\(action: AccountSetupAction\) \{\s*if \(closing.current \|\| saveEditor.blocksEdits\(\)\) return;/);
+  const dispatch = controller.slice(controller.indexOf('function dispatch(action:'), controller.indexOf('const activeModeEditor'));
+  assert.match(dispatch, /if \(amountSave.current\) cancelAmountSave\(\);\s*if \(closing.current \|\| saveEditor.blocksEdits\(\)\) return;/);
   assert.match(navigation, /if \(closing.current\) return false;\s*closing.current = true;\s*try \{\s*prepare\(\);/);
   assert.match(navigation, /if \(router.canGoBack\(\)\) router.back\(\);\s*else router.replace\('\/\(tabs\)\/account'\);/);
   assert.match(navigation, /interactionBlocked: exitRequested \|\| overlayRequested,\s*preventRemove: !exitRequested && overlayRequested/);

@@ -6,7 +6,7 @@ const read = path => readFileSync(path, 'utf8');
 test('Owner-approved Card form preserves existing inputs and adds only two calculated read-only values', () => {
   const fields = read('src/features/accounts/credit-card-fields.tsx');
   const controller = read('src/features/accounts/use-add-account.ts');
-  assert.match(fields, /<AccountMoneyField label="Outstanding Amount" value=\{outstandingAmount\} onChange=\{onOutstandingAmount\} \{\.\.\.currency\} \/>/);
+  assert.match(fields, /<AccountMoneyField label="Outstanding Amount" value=\{outstandingAmount\} onChange=\{onOutstandingAmount\} \{\.\.\.currency\} amountField="outstandingAmount" \/>/);
   assert.equal((fields.match(/<AccountMoneyField\b/g) ?? []).length, 2);
   assert.match(fields, /<AccountMoneyField label="Total Credit Limit"[^]*?currencyChoices=\{currencyChoices\}/);
   assert.match(fields, /Calculated Available Limit: /);

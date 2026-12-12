@@ -74,7 +74,7 @@ test('Add Account keeps the disabled circular Save symbol visible and guards cur
   assert.match(form, /return validateBalanceForm\(context, \['cash', 'bank'\] as const\);/);
   assert.match(screen, /toolbar=\{\{ title: 'Add Account'[^\n]*rightAction: saveAction/);
   assert.match(bar, /const disabledSave = rightAction\?\.icon === 'save' && rightAction\.disabled === true/);
-  assert.match(bar, /disabled=\{rightAction\.disabled\}\s*keepDisabledVisible=\{disabledSave\}\s*accessibilityHint=\{disabledSave \? 'Saving is not available yet' : undefined\}/);
+  assert.match(bar, /disabled=\{rightAction\.disabled\}\s*keepDisabledVisible=\{disabledSave\}\s*onPressIn=\{rightAction.onPressIn\}\s*accessibilityHint=\{disabledSave \? 'Saving is not available yet' : undefined\}/);
   assert.match(bar, /if \(icon === 'save'\) return \(\{ color, size \}\) => <MaterialSymbol name="save" size=\{size\} color=\{color\} presentation="toolbar" \/>/);
   assert.doesNotMatch(bar, /M3 10 L8 15 L17 5/);
   assert.match(button, /const visibleDisabled = toolbar && props\.keepDisabledVisible === true && disabled && !loading/);

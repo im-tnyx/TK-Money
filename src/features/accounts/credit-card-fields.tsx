@@ -14,8 +14,8 @@ export function CreditCardFields({ name, outstandingAmount, creditLimit, availab
   const currency = { currencySymbol, currencyCode, moneyInputKey, disabled };
   return <>
       <AccountNameField label="Name" value={name} disabled={disabled} onChange={onName} />
-      <AccountMoneyField label="Outstanding Amount" value={outstandingAmount} onChange={onOutstandingAmount} {...currency} />
-      <AccountMoneyField label="Total Credit Limit" value={creditLimit} onChange={onCreditLimit} {...currency} currencyChoices={currencyChoices} onAddCurrency={onAddCurrency} />
+      <AccountMoneyField label="Outstanding Amount" value={outstandingAmount} onChange={onOutstandingAmount} {...currency} amountField="outstandingAmount" />
+      <AccountMoneyField label="Total Credit Limit" value={creditLimit} onChange={onCreditLimit} {...currency} currencyChoices={currencyChoices} onAddCurrency={onAddCurrency} amountField="creditLimit" />
       {days.map(({ field, label, value, expanded, disabled: dayDisabled, onOpen }) =>
         <Pressable key={field} accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: value + ' of every month' }}
           accessibilityState={{ expanded, disabled: dayDisabled }} disabled={dayDisabled} onPress={onOpen}

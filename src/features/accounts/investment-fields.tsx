@@ -10,7 +10,7 @@ export function InvestmentFields({ name, amount, startDate, startDateDisplay, da
   return <>
     <AccountNameField label="Name" value={name} disabled={disabled} onChange={onName} />
     <AccountMoneyField label="Amount" value={amount} disabled={disabled} onChange={onAmount}
-      currencySymbol={currencySymbol} currencyCode={currencyCode} moneyInputKey={moneyInputKey} currencyChoices={currencyChoices} onAddCurrency={onAddCurrency} />
+      currencySymbol={currencySymbol} currencyCode={currencyCode} moneyInputKey={moneyInputKey} currencyChoices={currencyChoices} onAddCurrency={onAddCurrency} amountField="amount" />
     <CalendarDateField label="Start Date" value={startDate} expanded={dateExpanded} disabled={dateDisabled} onOpen={onOpenDate}
       display={startDateDisplay} showChevron={false} />
     <AccountFieldRow label="Tenure (Months, Optional)" leading={{ icon: 'tenure' }}>

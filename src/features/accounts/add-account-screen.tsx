@@ -21,7 +21,7 @@ function AccountFields({ name, openingAmount, currencySymbol, currencyCode, mone
   return <>
     <AccountNameField label="Name" value={name} disabled={disabled} onChange={onName} />
     <AccountMoneyField label="Opening Amount" value={openingAmount} disabled={disabled} onChange={onAmount}
-      currencySymbol={currencySymbol} currencyCode={currencyCode} moneyInputKey={moneyInputKey} currencyChoices={currencyChoices} onAddCurrency={onAddCurrency} allowNegative={allowNegativeOpening} />
+      currencySymbol={currencySymbol} currencyCode={currencyCode} moneyInputKey={moneyInputKey} currencyChoices={currencyChoices} onAddCurrency={onAddCurrency} allowNegative={allowNegativeOpening} amountField="openingAmount" />
   </>;
 }
 

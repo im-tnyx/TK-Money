@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | D04.6b.1 native custom-font regression: local candidate under validation; exact native cause/device acceptance blocking. D04.5c/d was published at 9ba339493de219c314d0477d0f9e9bc983b3423b. |
-| Active Task | [Native font rendering](tasks/2026-12-12-native-font-rendering.md), existing Draft PR #40. Previous [Account lifecycle continuity](tasks/2026-12-12-account-continuity.md) evidence remains historical. |
-| Next action | Validate the bounded native typography candidate and return patch/tree without publication. Verify failing device served commit, Expo Go build and all native font scenarios before acceptance. Preserve Account storage, security gates and Project #3 PENDING_SYNC; no push, merge or APK dispatch. |
+| Status | D04.6b.3 direct Amount Save locally validated; publication review and native acceptance pending. Typography candidate published at a9f753b1c9e1d1075ff43af449804f97e4fc9b98; its native root cause/acceptance remain open. |
+| Active Task | [Direct amount Save](tasks/2026-12-12-direct-amount-save.md), existing Draft PR #40. [Typography investigation](tasks/2026-12-12-native-font-rendering.md) and earlier [Account continuity](tasks/2026-12-12-account-continuity.md) evidence retained. |
+| Next action | Review the validated local direct Amount Save tree/patch in /workspace/d046b3-review; device verification remains pending and publication requires separate authorization. Preserve explicit Loan/Investment confirmation, storage/recovery, typography/device/security gates and Project #3 PENDING_SYNC; no push, merge or APK dispatch. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 

@@ -14,8 +14,8 @@ export function LoanFields({ name, principal, emiAmount, fees, otherCharges, int
   const currency = { currencySymbol, currencyCode, moneyInputKey, disabled };
   return <>
     <AccountNameField label="Name" value={name} disabled={disabled} onChange={onName} />
-    <AccountMoneyField label="Loan Amount" value={principal} onChange={onPrincipal} {...currency} currencyChoices={currencyChoices} onAddCurrency={onAddCurrency} />
-    <AccountMoneyField label="EMI Amount (Optional)" value={emiAmount} onChange={onEmiAmount} {...currency} />
+    <AccountMoneyField label="Loan Amount" value={principal} onChange={onPrincipal} {...currency} currencyChoices={currencyChoices} onAddCurrency={onAddCurrency} amountField="principal" />
+    <AccountMoneyField label="EMI Amount (Optional)" value={emiAmount} onChange={onEmiAmount} {...currency} amountField="emiAmount" />
     <CalendarDateField label="Loan Start Date" value={startDate} expanded={startDateExpanded} disabled={dateDisabled} onOpen={onOpenStartDate}
       display={startDateDisplay} showChevron={false} />
     <CalendarDateField label="First EMI Date" value={firstEmiDate} expanded={dateExpanded} disabled={dateDisabled} onOpen={onOpenDate}
@@ -28,8 +28,8 @@ export function LoanFields({ name, principal, emiAmount, fees, otherCharges, int
       </AccountFieldRow>
     </Pressable>
     {moreDetailsOpen && <>
-      <AccountMoneyField label="Processing Fees (Optional)" value={fees} onChange={onFees} {...currency} />
-      <AccountMoneyField label="Other Charges (Optional)" value={otherCharges} onChange={onOtherCharges} {...currency} />
+      <AccountMoneyField label="Processing Fees (Optional)" value={fees} onChange={onFees} {...currency} amountField="fees" />
+      <AccountMoneyField label="Other Charges (Optional)" value={otherCharges} onChange={onOtherCharges} {...currency} amountField="otherCharges" />
       <AccountFieldRow label="Interest Rate (%) (Optional)" leading={{ icon: 'rate' }}>
         <InputField accessibilityLabel="Interest Rate (%), optional" disabled={disabled}
           value={interestRate} onChangeText={onInterestRate} keyboardType="decimal-pad" placeholder="0"

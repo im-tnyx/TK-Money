@@ -1,10 +1,13 @@
-import { createCalculatorDraft, pressCalculatorKey, replaceCalculatorDraft, type CalculatorDraft, type CalculatorKey, type CalculatorPolicy } from '../../domain/money/calculator';
+import { classifyCalculatorDraft, createCalculatorDraft, pressCalculatorKey, replaceCalculatorDraft, type CalculatorDraft, type CalculatorKey, type CalculatorPolicy } from '../../domain/money/calculator';
 import type { EditorInputHandle } from './editor-input-focus';
 
 export type AmountKeypadTarget = Readonly<{
   id: string;
   label: string;
   value: string;
+  /** Opaque destination metadata. The owning form validates these before Save. */
+  field?: string;
+  formKey?: string;
   policy: CalculatorPolicy;
   input: EditorInputHandle;
   isCurrent: () => boolean;
@@ -12,6 +15,8 @@ export type AmountKeypadTarget = Readonly<{
 }>;
 export type AmountKeypadSession = Readonly<{ target: AmountKeypadTarget; draft: CalculatorDraft }>;
 export type AmountKeypadPublication = Readonly<{ session: AmountKeypadSession | null; revision: number }>;
+export type AmountKeypadSaveProposal = Readonly<{ session: AmountKeypadSession; revision: number; amount: string }>;
+export type AmountKeypadSaveApplication = Readonly<{ proposal: AmountKeypadSaveProposal; closedRevision: number }>;
 
 /** A single route-local ticket. Delayed keypad/native events cannot write to a
  * newly focused field, changed currency, detached editor or previous route. */
@@ -22,13 +27,15 @@ export function createAmountKeypadSession(onChange: (publication: AmountKeypadPu
   let settling = false;
   let applying = false;
   let revision = 0;
+  let renderedRevision = -1;
+  let saveApplication: AmountKeypadSaveApplication | null = null;
   // Publish a new identity even when React batches open and close into a
   // null-to-null render. Only the exact closed revision can settle Save.
   function publish(next: AmountKeypadSession | null) {
     active = next;
     onChange({ session: next, revision: ++revision });
   }
-  function dismiss(blur = true): boolean {
+  function close(blur = true): boolean {
     const previous = active;
     if (!previous) return false;
     settling = true;
@@ -36,18 +43,30 @@ export function createAmountKeypadSession(onChange: (publication: AmountKeypadPu
     if (blur && previous.target.input.isFocused()) previous.target.input.blur();
     return true;
   }
+  function dismiss(blur = true): boolean {
+    // An outside tap must not discard a ticket already claimed by Save.
+    return saveApplication ? false : close(blur);
+  }
   function current(target: AmountKeypadTarget): AmountKeypadSession | null {
-    if (applying || !active || active.target !== target) return null;
+    if (applying || saveApplication || !active || active.target !== target) return null;
     if (!enabled || !focused || !target.isCurrent() || !target.input.isFocused()) {
       dismiss();
       return null;
     }
     return active;
   }
+  function proposeSave(shown: AmountKeypadSession): AmountKeypadSaveProposal | null {
+    if (active !== shown || applying || saveApplication || !enabled || !focused ||
+        !shown.target.isCurrent() || !shown.target.input.isFocused()) return null;
+    const classified = classifyCalculatorDraft(shown.draft, shown.target.policy);
+    return 'amount' in classified ? Object.freeze({ session: shown, revision, amount: classified.amount }) : null;
+  }
+  function cancelSave() { saveApplication = null; }
   return {
-    setEnabled(value: boolean) { enabled = value; if (!value) dismiss(); },
-    setFocused(value: boolean) { focused = value; if (!value) dismiss(); },
+    setEnabled(value: boolean) { enabled = value; if (!value) { cancelSave(); dismiss(); } },
+    setFocused(value: boolean) { focused = value; if (!value) { cancelSave(); dismiss(); } },
     open(target: AmountKeypadTarget) {
+      if (saveApplication) { cancelSave(); if (applying) return; }
       if (!enabled || !focused || applying || !target.isCurrent() || !target.input.isFocused()) return;
       if (active?.target.id === target.id && active.target.input === target.input) return;
       const previous = active;
@@ -83,14 +102,45 @@ export function createAmountKeypadSession(onChange: (publication: AmountKeypadPu
     blur(id: string, input: EditorInputHandle) {
       if (active?.target.id === id && active.target.input === input) dismiss(false);
     },
-    invalidate(id: string) { if (active?.target.id === id) dismiss(); },
+    invalidate(id: string) {
+      if (saveApplication?.proposal.session.target.id === id) cancelSave();
+      if (active?.target.id === id) dismiss();
+    },
     cancel(target: AmountKeypadTarget) { if (active?.target === target) dismiss(); },
     dismiss,
     activeTarget() { return active?.target ?? null; },
-    blocksSave() { return active !== null || settling; },
+    blocksSave() { return active !== null || settling || saveApplication !== null; },
+    proposeSave, cancelSave,
+    hasSave(application: AmountKeypadSaveApplication) { return saveApplication === application; },
+    applyForSave(proposal: AmountKeypadSaveProposal,
+        apply: (amount: string, application: AmountKeypadSaveApplication) => boolean): AmountKeypadSaveApplication | null {
+      const fresh = proposeSave(proposal.session);
+      if (!fresh || fresh.revision !== proposal.revision || fresh.amount !== proposal.amount) return null;
+      const application = Object.freeze({ proposal, closedRevision: revision + 1 });
+      saveApplication = application;
+      settling = true; applying = true;
+      try {
+        if (!apply(proposal.amount, application) || saveApplication !== application) throw Error('Invalidated amount application');
+      } catch {
+        cancelSave(); applying = false;
+        if (active === proposal.session) publish({ ...active, draft: { ...active.draft, error: 'Amount could not be applied.' } });
+        return null;
+      }
+      close();
+      return application;
+    },
+    finishSave(application: AmountKeypadSaveApplication, verified: boolean, saveLatest: () => void): boolean {
+      if (saveApplication !== application) return false;
+      if (!verified || !enabled || !focused) { cancelSave(); return false; }
+      if (active !== null || applying || settling || revision !== application.closedRevision || renderedRevision !== revision) return false;
+      // Consume before calling the current render's Save/review admission.
+      cancelSave();
+      saveLatest();
+      return true;
+    },
     rendered(publication: AmountKeypadPublication) {
       if (publication.revision === revision && publication.session === null && active === null) {
-        settling = false; applying = false;
+        settling = false; applying = false; renderedRevision = revision;
       }
     },
   };

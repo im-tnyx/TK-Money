@@ -98,6 +98,12 @@ export function useV9AccountEditor(runtime: EditorRuntime | null, rendered: Shar
   }
   const canSave = (!admission || admission.isCurrent()) && !!runtime && state?.status === 'ready' && !state.busy && !state.recovery && !state.bankRecovery &&
     !!state.rows && (!state.editor || !!owned) && !locked && !presentation?.active && !investmentPresentation?.active && admitted(rendered) !== null;
+  // Prospective amount application uses the same form/review origin validators,
+  // without attaching an editor, allocating IDs or writing financial records.
+  function saveAvailable() { return readyNow() && !hasActiveReview() && !locked; }
+  function saveOrigin(form: SharedV10FormContext): string | null {
+    return saveAvailable() ? admitted(form) : null;
+  }
   function save() {
     if (!readyNow() || hasActiveReview() || !runtime) return;
     const expected = admitted(rendered), fresh = admitted(live.current());
@@ -213,7 +219,7 @@ export function useV9AccountEditor(runtime: EditorRuntime | null, rendered: Shar
       else if (state?.status !== 'ready') detail = 'Initialize isolated account storage first.';
       else if (state.editor && !owned) detail = 'Another editor owns this runtime.';
   }
-  return { canSave, save, locked, running, isRunning, blocksEdits, savedEditorId, isSavedEditor,
+  return { canSave, saveAvailable, saveOrigin, save, locked, running, isRunning, blocksEdits, savedEditorId, isSavedEditor,
     message: runtime ? 'Synthetic test storage only. Do not enter real financial data. ' + (notice ?? detail) : null,
     onRetryRefresh: owned?.status === 'saved-refresh-failed' && !running ? retryRefresh : undefined,
     hasActiveReview, dismissReview, reviewActive: presentation?.active === true || investmentPresentation?.active === true,

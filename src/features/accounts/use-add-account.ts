@@ -4,6 +4,8 @@ import { Keyboard } from 'react-native';
 import type { NativePopupAnchor } from '../../shared/ui/use-anchored-popup';
 import { useScenePresentationReady } from '../../shared/ui/use-scene-presentation-ready';
 import { useAmountKeypad } from '../../shared/ui/use-amount-keypad';
+import type { AmountKeypadSaveApplication } from '../../shared/ui/amount-keypad-session';
+import { prepareAccountKeypadAmount, isAccountAmountSaveRender } from './account-amount-save';
 import type { CalculatorKey } from '../../domain/money/calculator';
 import { accountEditorInteraction, requestAccountEditorClose, requestSavedAccountEditorClose, scheduleAccountEditorClose } from './account-entry-navigation';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
@@ -46,6 +48,23 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null, integrat
   // Native events can queue a reducer update before React commits the new draft.
   // A Save callback must not submit the previous render in that interval.
   const latestEdit = useRef(0);
+  type PendingAmountSave = Readonly<{ application: AmountKeypadSaveApplication; session: AccountSetupSession;
+    before: AccountSetupSession; beforeRevision: number; editRevision: number; preferences: CurrencyPreferences;
+    origin: string; focus: object; owner: typeof v9Runtime }>;
+  const amountSave = useRef<PendingAmountSave | null>(null);
+  const amountFocus = useRef<object | null>(null);
+  const amountController = useRef<ReturnType<typeof useAmountKeypad>['controller'] | null>(null);
+  const amountMounted = useRef(false);
+  const [amountSavePending, setAmountSavePending] = useState(false);
+  function cancelAmountSave() {
+    amountSave.current = null;
+    amountController.current?.cancelSave();
+    if (amountMounted.current) setAmountSavePending(false);
+  }
+  useLayoutEffect(() => {
+    amountMounted.current = true;
+    return () => { amountMounted.current = false; cancelAmountSave(); };
+  }, []);
   const closing = useRef(false);
   const autoCloseAttempt = useRef<string | null>(null);
   const exitToAccount = useRef(false);
@@ -53,10 +72,12 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null, integrat
   const exitRoute = useRef({ navigation, router, integrated });
   useLayoutEffect(() => { exitRoute.current = { navigation, router, integrated }; });
   useFocusEffect(useCallback(() => {
+    amountFocus.current = {};
     if (closing.current) {
       closing.current = false;
       setExitRequested(false);
     }
+    return () => { amountFocus.current = null; cancelAmountSave(); };
   }, []));
   const [lastModeEditor, setLastModeEditor] = useState<BankModeEditorDraft | null>(null);
   const [lastCardDayPicker, setLastCardDayPicker] = useState<CardDayPicker | null>(null);
@@ -81,6 +102,8 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null, integrat
   if (current !== session) setDraftState({ ...draftState, session: current });
 
   function dispatch(action: AccountSetupAction) {
+    // Any intervening native/form edit retires an admitted Save continuation.
+    if (amountSave.current) cancelAmountSave();
     if (closing.current || saveEditor.blocksEdits()) return;
     if (!entryCurrent()) return;
     if (subCurrencyOrigin.current || subCurrencyPending.current) return;
@@ -605,6 +628,67 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null, integrat
   const keypadEnabled = !view.sheetVisible && view.paymentMenu === null && !!activeForm && !activeForm.disabled;
   const keypad = useAmountKeypad(keypadEnabled);
   const keypadSession = keypad.session;
+  useLayoutEffect(() => { amountController.current = keypad.controller; }, [keypad.controller]);
+  const routeSaveReady = available && sceneReady && !isSaving && !exitRequested && !closing.current && !sheetRequested &&
+    activeMenu === null && !subCurrencyOrigin.current && !subCurrencyPending.current && entryCurrent() &&
+    navigation.isFocused() && amountFocus.current !== null && latestEdit.current === editRevision;
+  const amountProposal = keypadSession ? keypad.controller.proposeSave(keypadSession) : null;
+  const prospectiveSession = amountProposal ? prepareAccountKeypadAmount(current, preferences,
+    amountProposal.session.target, amountProposal.amount) : null;
+  const prospectiveOrigin = routeSaveReady && prospectiveSession ? v9Editor.saveOrigin(isolatedFormContext(
+    prospectiveSession, accountCurrencies(preferences), editRevision + 1, true)) : null;
+
+  function saveWithAmount() {
+    if (!routeSaveReady || amountSave.current || amountSavePending) return;
+    keypad.cancelOutsideTap();
+    if (!keypadSession) {
+      if (!keypad.controller.blocksSave()) view.saveAction.onPress();
+      return;
+    }
+    if (!amountProposal || !prospectiveSession || !prospectiveOrigin || !amountFocus.current) return;
+    const latest = getSnapshot();
+    if (!latest.isReady || latest.hasReadError || latest.isSaving || latest.preferences !== preferences) return;
+    const focus = amountFocus.current;
+    const application = keypad.controller.applyForSave(amountProposal, (_amount, claimed) => {
+      if (amountSave.current || amountFocus.current !== focus || closing.current || !navigation.isFocused() ||
+          !entryCurrent() || latestEdit.current !== editRevision || getSnapshot().preferences !== preferences ||
+          v9Editor.saveOrigin(isolatedFormContext(prospectiveSession, accountCurrencies(preferences), editRevision + 1, true)) !== prospectiveOrigin) return false;
+      const revision = editRevision + 1;
+      amountSave.current = { application: claimed, session: prospectiveSession, before: current, beforeRevision: editRevision,
+        editRevision: revision, preferences, origin: prospectiveOrigin, focus, owner: v9Runtime };
+      latestEdit.current = revision;
+      setAmountSavePending(true);
+      setDraftState({ session: prospectiveSession, editRevision: revision });
+      return true;
+    });
+    if (!application) cancelAmountSave();
+  }
+
+  // useAmountKeypad acknowledges the exact closed publication in its earlier
+  // layout effect. The editor's live context is also updated before this effect.
+  // Never retain or invoke the pre-application render's Save callback.
+  useLayoutEffect(() => {
+    const pending = amountSave.current;
+    if (!pending) return;
+    const latest = getSnapshot();
+    if (!keypad.controller.hasSave(pending.application) || !amountMounted.current || amountFocus.current !== pending.focus ||
+        v9Runtime !== pending.owner || !entryCurrent() || !navigation.isFocused() || closing.current || exitRequested ||
+        sheetRequested || activeMenu !== null || subCurrencyOrigin.current || subCurrencyPending.current ||
+        !available || !sceneReady || !v9Editor.saveAvailable() || !latest.isReady || latest.hasReadError || latest.isSaving ||
+        latest.preferences !== pending.preferences || preferences !== pending.preferences) { cancelAmountSave(); return; }
+    // React may publish keypad closure before the form update. Only that exact
+    // old render may wait; an unrelated edit/revision must cancel immediately.
+    if (current === pending.before && editRevision === pending.beforeRevision && latestEdit.current === pending.editRevision) return;
+    const verified = isAccountAmountSaveRender(pending, { session: current, preferences, editRevision,
+      owner: v9Runtime, focus: amountFocus.current, mounted: amountMounted.current, focused: navigation.isFocused(),
+      latestEdit: latestEdit.current, origin: v9Editor.saveOrigin(isolatedFormContext(current, accountCurrencies(preferences), editRevision, true)) });
+    if (!verified) { cancelAmountSave(); return; }
+    keypad.controller.finishSave(pending.application, true, () => {
+      amountSave.current = null;
+      setAmountSavePending(false);
+      view.saveAction.onPress();
+    });
+  });
   return {
     ...view,
     amountKeypadContext: { controller: keypad.controller, session: keypadSession },
@@ -614,8 +698,8 @@ export function useAddAccount(v9Runtime: V9Runtime | V10Runtime | null, integrat
     } : null,
     keyboardDockTouches: keypad.outsideTouches,
     onKeyboardDockDrag: keypad.cancelOutsideTap,
-    saveAction: { ...view.saveAction, disabled: view.saveAction.disabled || keypadSession !== null,
-      onPress: () => { if (!keypad.controller.blocksSave()) view.saveAction.onPress(); } },
-    onClose: () => { keypad.controller.dismiss(); view.onClose(); },
+    saveAction: { ...view.saveAction, disabled: amountSavePending || (keypadSession ? prospectiveOrigin === null : view.saveAction.disabled),
+      onPressIn: keypad.cancelOutsideTap, onPress: saveWithAmount },
+    onClose: () => { cancelAmountSave(); keypad.controller.dismiss(); view.onClose(); },
   };
 }

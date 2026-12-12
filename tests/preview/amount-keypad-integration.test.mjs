@@ -2,6 +2,35 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 const read = path => readFileSync(path, 'utf8');
+test('direct Save uses prospective admission and resumes the current render only after exact form and keypad acknowledgements', () => {
+  const hook = read('src/features/accounts/use-add-account.ts'), editor = read('src/features/accounts/use-v9-account-editor.ts');
+  assert.match(hook, /prepareAccountKeypadAmount\(current, preferences,/);
+  assert.match(hook, /const prospectiveOrigin = routeSaveReady && prospectiveSession \? v9Editor.saveOrigin/);
+  assert.match(hook, /keypad.controller.applyForSave\(amountProposal,/);
+  assert.match(hook, /latestEdit.current = revision;\s*setAmountSavePending\(true\);\s*setDraftState\(\{ session: prospectiveSession, editRevision: revision \}\);\s*return true/);
+  assert.match(hook, /useLayoutEffect\(\(\) => \{\s*const pending = amountSave.current/);
+  assert.match(hook, /isAccountAmountSaveRender\(pending,/);
+  assert.match(hook, /keypad.controller.finishSave\(pending.application, true, \(\) => \{\s*amountSave.current = null;\s*setAmountSavePending\(false\);\s*view.saveAction.onPress\(\)/);
+  assert.match(hook, /amountFocus.current = null; cancelAmountSave\(\)/);
+  assert.match(hook, /v9Runtime !== pending.owner/);
+  assert.match(hook, /latest.preferences !== pending.preferences/);
+  assert.match(editor, /saveAvailable\(\) \? admitted\(form\) : null/);
+  assert.match(editor, /rendered.kind === 'investment'/);
+  assert.match(editor, /createLoanConfirmationInteraction\(b.lease, rendered/);
+  assert.doesNotMatch(hook.slice(hook.indexOf('function saveWithAmount()'), hook.indexOf('// useAmountKeypad acknowledges')), /\.save\(|setTimeout|requestAnimationFrame/);
+});
+test('field identity and passive Save press-in protection preserve existing layout and outside-tap semantics', () => {
+  const hook = read('src/features/accounts/use-add-account.ts'), fields = read('src/features/accounts/account-form-fields.tsx');
+  assert.match(fields, /field: amountField, formKey: moneyInputKey/);
+  assert.match(hook, /onPressIn: keypad.cancelOutsideTap, onPress: saveWithAmount/);
+  assert.match(read('src/shared/ui/top-bar.tsx'), /onPressIn=\{rightAction.onPressIn\}/);
+  const button = read('src/shared/ui/button.tsx');
+  assert.match(button, /onPressIn=\{\(\) => \{ if \(!blocked\) props.onPressIn\?\.\(\); \}\}/);
+  const session = read('src/shared/ui/amount-keypad-session.ts');
+  assert.match(session, /return saveApplication \? false : close\(blur\)/);
+  assert.match(session, /cancelSave\(\);\s*saveLatest\(\)/);
+  assert.match(session, /renderedRevision !== revision/);
+});
 
 test('one Amount Field hosts the expression and only monetary inputs opt into the dock', () => {
   const fields = read('src/features/accounts/account-form-fields.tsx');
@@ -11,7 +40,7 @@ test('one Amount Field hosts the expression and only monetary inputs opt into th
   const keypad = read('src/shared/ui/amount-keypad.tsx');
   const money = fields.slice(fields.indexOf('export function AccountMoneyField'), fields.indexOf('const styles'));
   assert.equal((money.match(/<InputField\b/g) ?? []).length, 1);
-  assert.match(money, /useAmountField\(\{ fieldKey: moneyInputKey \+ ':' \+ label, label, currency: currencyCode, value, allowNegative, disabled, onChange \}\)/);
+  assert.match(money, /useAmountField\(\{ fieldKey: moneyInputKey \+ ':' \+ label, field: amountField, formKey: moneyInputKey, label, currency: currencyCode, value, allowNegative, disabled, onChange \}\)/);
   assert.match(money, /value=\{keypad.value\} onChangeText=\{keypad.onChange\}/);
   assert.match(money, /keyboardControl=\{keypad.control\}/);
   assert.doesNotMatch(fields.slice(fields.indexOf('export function AccountNameField'), fields.indexOf('export function AccountMoneyField')), /keyboardControl|useAmountField/);
@@ -41,7 +70,7 @@ test('one dock shares the measured editor viewport and never coexists with a vis
   assert.match(controller, /if \(!input.isFocused\(\) && Keyboard.isVisible\(\)\) Keyboard.dismiss\(\)/);
   assert.match(controller, /BackHandler.addEventListener\('hardwareBackPress', \(\) => controller.dismiss\(\)\)/);
   assert.match(controller, /editor\?\.change\(active.target.input, active.draft.error \? revealRef.current : null\)/);
-  assert.match(accountController, /disabled: view.saveAction.disabled \|\| keypadSession !== null/);
+  assert.match(accountController, /disabled: amountSavePending \|\| \(keypadSession \? prospectiveOrigin === null : view.saveAction.disabled\)/);
   assert.match(accountController, /if \(!keypad.controller.blocksSave\(\)\) view.saveAction.onPress\(\)/);
 });
 test('headerless keypad follows the mobile appearance with contrast-safe accent and approved 5 by 4 arrangement', () => {
@@ -142,7 +171,7 @@ test('calculator errors appear below the active money row and never alter keyboa
   assert.doesNotMatch(keypad, /\berror\b|accessibilityLiveRegion|accessibilityRole="alert"/);
   assert.match(screen, /<AmountKeypad \{\.\.\.amountKeypad\} \/>/);
   assert.doesNotMatch(screen, /<AmountKeypad\s+error=|session.draft.error/);
-  assert.match(read('src/features/accounts/use-add-account.ts'), /disabled: view.saveAction.disabled \|\| keypadSession !== null/);
+  assert.match(read('src/features/accounts/use-add-account.ts'), /disabled: amountSavePending \|\| \(keypadSession \? prospectiveOrigin === null : view.saveAction.disabled\)/);
   assert.match(row, /<View ref=\{revealRef\} collapsable=\{revealRef \? false : undefined\} style=\{styles.field\}>/);
   assert.match(hook, /editor\?\.change\(active.target.input, active.draft.error \? revealRef.current : null\)/);
 });
@@ -161,7 +190,7 @@ test('only the account controller owns keypad admission, Save and Close while sc
   assert.match(controller, /amountKeypadContext: \{ controller: keypad.controller, session: keypadSession \}/);
   assert.match(controller, /onKey: \(key: CalculatorKey\) => keypad.controller.press\(keypadSession.target, key\)/);
   assert.match(controller, /onDismiss: \(\) => keypad.controller.cancel\(keypadSession.target\)/);
-  assert.match(controller, /onClose: \(\) => \{ keypad.controller.dismiss\(\); view.onClose\(\); \}/);
+  assert.match(controller, /onClose: \(\) => \{ cancelAmountSave\(\); keypad.controller.dismiss\(\); view.onClose\(\); \}/);
   assert.match(hook, /useState<AmountKeypadPublication>\(\{ session: null, revision: 0 \}\)/);
   assert.match(hook, /controller.rendered\(publication\); \}, \[controller, publication\]/);
   assert.match(session, /onChange\(\{ session: next, revision: \+\+revision \}\)/);

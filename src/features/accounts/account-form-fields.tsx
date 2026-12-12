@@ -7,6 +7,7 @@ import { accountFormTokens, inputTokens, typographyTokens } from '../../shared/t
 import { CurrencySelector, type CurrencyChoice } from '../../shared/ui/currency-selector';
 import { InputField } from '../../shared/ui/input-field';
 import { useAmountField } from '../../shared/ui/use-amount-keypad';
+import type { AccountAmountField } from './account-amount-save';
 import type { EditorRevealHandle } from '../../shared/ui/editor-input-focus';
 import { MaterialSymbol, type MaterialSymbolName } from '../../shared/ui/material-symbol';
 
@@ -24,6 +25,7 @@ function AccountFieldIcon({ icon, color }: { icon: AccountFieldIconName; color: 
 
 type TextFieldProps = { label: string; value: string; disabled: boolean; onChange: (value: string) => void };
 type MoneyFieldProps = TextFieldProps & {
+  amountField: AccountAmountField;
   currencySymbol: string;
   currencyCode: CurrencyCode;
   moneyInputKey: string;
@@ -72,9 +74,9 @@ export function AccountNameField({ label, value, disabled, onChange }: TextField
   </AccountFieldRow>;
 }
 
-export function AccountMoneyField({ label, value, disabled, onChange, currencySymbol, currencyCode, moneyInputKey, currencyChoices = [], onAddCurrency, allowNegative = false }: MoneyFieldProps) {
+export function AccountMoneyField({ label, value, disabled, onChange, currencySymbol, currencyCode, moneyInputKey, currencyChoices = [], onAddCurrency, allowNegative = false, amountField }: MoneyFieldProps) {
   const hint = accountAmountHint(currencyCode, allowNegative);
-  const keypad = useAmountField({ fieldKey: moneyInputKey + ':' + label, label, currency: currencyCode, value, allowNegative, disabled, onChange });
+  const keypad = useAmountField({ fieldKey: moneyInputKey + ':' + label, field: amountField, formKey: moneyInputKey, label, currency: currencyCode, value, allowNegative, disabled, onChange });
   const choices = currencyChoices.length > 0 ? <CurrencySelector choices={currencyChoices} disabled={disabled} onAddCurrency={onAddCurrency} /> : null;
   return <AccountFieldRow label={label} leading={{ symbol: currencySymbol }} error={keypad.error} revealRef={keypad.revealRef}>
     <View style={[styles.amountInput, currencyChoices.length > 0 && styles.amountInputWithChoices]}>
