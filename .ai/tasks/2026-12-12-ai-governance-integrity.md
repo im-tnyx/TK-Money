@@ -1,0 +1,47 @@
+# AI governance integrity expansion
+
+| Field | Value |
+| --- | --- |
+| Task / assignment | AI-GOV-INTEGRITY / GOV5-R1 |
+| Status | Candidate; hosted validation, independent review, access separation and owner decision open |
+| Objective | Extend the existing trusted path-integrity matcher without weakening current protections or blocking routine handoffs |
+| Implementation owner / coordinator | ChatGPT GOV5-R1 / repository owner |
+| Approval evidence | Owner replied `Go` after the Phase 5 protection scope was presented. Separate security candidate only; not permission to merge, bypass, change credentials/permissions or implement Phase 6. |
+| Branch / observed base | `security/ai-governance-integrity` / `aabb7d4816c165476673d498b1aad77c4d67bd3d` |
+| Related governance | [Draft PR #36](https://github.com/im-tnyx/TK-Money/pull/36), observed head `daac87e33a8b9e4df56a349c740ca2f3a6cb0d00`; documentation-only branch is not modified here |
+| Project / local sync | PENDING_SYNC: no direct Project #3 field access and no repository checkout; synthetic local fixture repositories only. No inferred Done or new duplicate tracker. |
+
+## Scope and decision
+
+Allowed paths: [integrity matcher](../../scripts/attribution-guard/check_guard_integrity.sh), [fixtures](../../scripts/attribution-guard/check_guard_integrity_test.sh), [guard contract](../../docs/commit-attribution-guard.md), and this task brief. The permanent governance rules, existing checks, workflow, attribution scanner, App credentials, signing, branch protections and PR #36 remain unchanged. Do not modify application code, dependencies, another branch, rulesets or access settings. No merge, bypass, release, issue closure or Phase 6 checker.
+
+Protect the canonical case-sensitive AGENTS.md basename at any directory depth and the four exact paths .ai/core/workflow.md, .ai/tasks/TEMPLATE.md, .github/REVIEW_GUIDE.md and .github/POST-MERGE-SYNC.md, retaining every previously protected path. Protect creation, modification, deletion, both sides of renames and file mode changes. Keep .ai/current.md, ordinary tasks/handoffs, evidence and archive records outside the new blanket protection so routine coordination can continue. Other canonical contracts are outside this explicit slice; do not silently broaden the matcher. This is path integrity, not semantic or runtime agent enforcement.
+
+## Verified preflight and access blocker
+
+Live ruleset 28285552 (Main protect) requires signed commits, squash-only PR delivery and strict App 5032971 attribution; no bypass actors. Ruleset 28328823 requires strict App 5032971 integrity with repository admin-role ID 5, PR-only bypass. Current connector reports authenticated principal im-tnyx, repository admin permission, and current_user_can_bypass=pull_requests_only for integrity. **Technical human/agent access separation is NOT established.** The connected agent must never use that capability. No attempt was made to bypass or change any role, credential, workflow, protection or installation. Complete membership and other connectors were not verified. Owner must separately decide and establish least-privilege agent access without bypass/administration, preserve human-only exception control and verify actual principal/permissions/ruleset evidence. Fixed independent reviewer identity is not required. No secrets are read or recorded.
+
+The current trusted workflow executes main/base code, fetches PR head as data and publishes exact-head checks. Its existing read-only PR fixture workflow tests the candidate scripts. Passing candidate fixtures does not activate new protection or authorize a merge. Current main retains its original matcher until an independently reviewed security PR is separately authorized and landed. On the observed PR #36 comparison, the expanded matcher would classify eight existing changed paths (root and three nested AGENTS files and the four stable contracts); this is a path-list prediction, not an App result on a future base.
+
+## Validation
+
+Local source copies were verified against main Git blob SHAs before editing; candidate scripts were tested in disposable Git repositories (Bash 5.2.37, Git 2.47.3). No real repository reset or cleanup occurred. Direct GitHub clone was unavailable due to DNS; local full-repository diff/test/checkout was not run.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Original integrity fixtures on original matcher | PASS 18/18 | Verified base scripts |
+| Expanded fixtures on proposed matcher | PASS 48/48 | 30 additional cases; includes old-path protection, exact governance additions, ordinary mutable records, special paths, renames, deletes, mode changes, exact diagnostic counts |
+| Negative control: expanded fixtures on original matcher | 30 passed, 18 expected failures | Confirms new tests discriminate old behavior |
+| Bash syntax, two scripts | PASS | bash -n |
+| Published blob identity | Verified candidate SHA | matcher `736f92587a37a23bdcbfaa0b1f9020047366f6dc`; fixtures `5142bfe6c2142f8da4b4857206959cd8a87aba90` |
+| Attribution fixtures / trusted App / mobile on candidate | PENDING | Fresh exact-head hosted results required |
+| Review | Self-review only | Independent exact-head technical review pending |
+| Access separation | BLOCKED | Admin connection has PR-only bypass capability |
+
+The existing guard must still report integrity failure for this protected-path proposal; verify actual trusted runner evidence and App attribution, integrity and all applicable gates, not an assumed result. Proposed matcher code must not run in a privileged trusted-base workflow before separately authorized delivery.
+
+## Handoff and activation
+
+Publish only the separate draft security PR with the verified four-path diff and no force push. Record actual head/PR/checks in the PR receipt. Keep Draft, no merge or bypass authorization. Recommended delivery order is to review the security PR first, resolve access-separation evidence and obtain separate owner decision; if delivered, verify signed squash parent/tree and main checks, then separately synchronize PR #36 to the new trusted base and verify the expanded integrity classification. If the owner instead delivers PR #36 first, re-evaluate security PR base and scope before review. Post-activation App checks on fresh PRs remain required. No automated checker or changes to actual access controls are implied by this candidate. Preserve all outstanding finance/native/device/security gates on PR #36 and its related tasks.
+
+Next: check exact-head hosted fixtures, actual protected-path failure and independent review; obtain explicit owner decision about access separation. Follow the [guard contract](../../docs/commit-attribution-guard.md#changes-to-protected-files) and [review guide](../../.github/REVIEW_GUIDE.md). No action on main or protected-rule exceptions from this brief.
