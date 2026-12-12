@@ -2,25 +2,49 @@
 
 | Field | Value |
 | --- | --- |
-| Task phase | Phase 7.2: Agent context continuity and task resumption; candidate correction prepared, independent development/publication acceptance pending |
-| Objective | Resume approved work from repository evidence without prior chat |
-| Task / assignment ID | AI-GOV-36 / current ChatGPT documentation preparation; no new remote writer activated |
-| Current implementation agent / coordinator | ChatGPT, bounded candidate preparation / repository owner |
-| Previous agent / handoff state | ChatGPT GOV36-R7 released; historical workspace UNKNOWN; GOV36-R8 not activated |
-| Previous agent work | R7: startup discovery, receipt synchronization and bounded handoff |
-| Current agent work | Focused context continuity and Agent contribution-history documentation correction |
-| Pending work / next action | Safely deliver this candidate, then demonstrate independent Agent resumption and separate publication acceptance |
-| Last commit agent / SHA | ChatGPT GOV36-R7 / observed `5cc695b37489113eab71977406a969cb2cdc82c5` before this correction; verify live HEAD before publication |
-| Context / Development / Publication / Security | Repository context verified via connector; docs candidate prepared; publication NOT_RUN (applicable writer safety pending); security acceptance open |
-| Approval evidence | Current owner requested focused correction using Tio-World-style agent work history and continuation, then instructed Go for safe publication and validation. Historical MA-01/02/03 authorization remains in the R7 checkpoint, not new authority. No new PR, merge, access change or inferred publication clearance. |
-| Branch / base / prior observed HEAD | `docs/task-lifecycle-reconciliation` / `aabb7d4816c165476673d498b1aad77c4d67bd3d` / `5cc695b37489113eab71977406a969cb2cdc82c5` |
+| Task phase | Phase 7.6 integration candidate; Phase 7.2–7.5 acceptance remains separate and pending where not verified |
+| Objective | Deliver complete AI Governance v2 through PR #36 as exactly one main squash commit, preserving all three existing PRs and Agent continuity. |
+| Task / assignment ID | AI-GOV-36 / current owner-directed ChatGPT integration session; only #36 candidate scope |
+| Current implementation agent / coordinator | ChatGPT, bounded consolidation of #44/#45 into #36 / repository owner |
+| Previous agent / handoff state | ChatGPT prior Phase 7.2 correction; GOV36-R7 remains released; historical workspace UNKNOWN; no exclusive writer claim |
+| Previous agent work | Tio-World-style Agent contribution tracking, task continuity and separate context/development/publication/security evidence; published and read back in #36 and #45 |
+| Current agent work | Verify the three exact source heads and checks; integrate all nine source paths from #44/#45 without modifying their blobs or modes; reconcile #36 router and task brief. |
+| Pending work / next action | Verify integrated tree and exact-head CI; complete independent Agent resumption, live coordination and security acceptance; obtain separate final owner merge approval for #36 only. |
+| Last commit agent / SHA | ChatGPT / `b7f6de339a47615af23ff2a5d4b3f7489c53e7a7` (last verified before this integration candidate); verify actual published head from Git and PR receipt. |
+| Context / Development / Publication / Security | Context reconstructed; source documentation and hosted fixture evidence verified; consolidated candidate preparation; publication not yet verified at this checkpoint; integrity failures remain open. |
+| Approval evidence | Owner explicitly requested one main commit for all three PRs, #36 as primary delivery, integration of #44/#45, and instructed Start kar after reviewing the final roadmap. No authority for merge, closure, deletion, bypass or access changes. |
+| Branch / base / prior observed HEAD | `docs/task-lifecycle-reconciliation` / `aabb7d4816c165476673d498b1aad77c4d67bd3d` / `b7f6de339a47615af23ff2a5d4b3f7489c53e7a7` |
 | Historical prior implementation commit | `30b8c794ecbb81fb5b97eb42314fd7cd943bc653` (GOV36-R6) |
 | PR / canonical tracker | [Existing governance delivery](https://github.com/im-tnyx/TK-Money/pull/36); this brief at its live head |
-| PR creation decision | Existing assignments only; no new PR/branch, close/delete, consolidation, retarget, merge, bypass, Project or access changes |
-| Checkpoint publication sync | Pending until actual live head and existing receipt read-back; previous receipts are historical |
+| PR creation decision | Existing #36 single-delivery candidate; existing #44/#45 preserved as source snapshots, not separately merged. No new PR/branch or close/delete/retarget; no ruleset or access mutation. |
+| Checkpoint publication sync | PENDING_SYNC until exact candidate branch and PR read-back. Prior receipts are historical. |
 | Project / local sync | PENDING_SYNC: direct Project and full repository worktree unavailable |
 
-## Current checkpoint — context continuity correction
+## Current checkpoint — single-delivery integration
+
+The Human Owner directed #36 as the sole delivery to main, with exactly one squash commit for AI Governance v2. #44 and #45 remain intact source PRs; their implementation is included in #36, not separately delivered. Do not resume or mutate source branches for this integrated task. Source task briefs below are historical implementation checkpoints in this delivery; their original assignment statements do not establish new active writers or authority.
+
+| Source | Verified source revision | Included work |
+| --- | --- | --- |
+| [PR #36](https://github.com/im-tnyx/TK-Money/pull/36) | `b7f6de339a47615af23ff2a5d4b3f7489c53e7a7` | Governance docs, routing, task lifecycle, Agent continuity |
+| [PR #44](https://github.com/im-tnyx/TK-Money/pull/44) | `8fd51ca9dafb7101e03f93ff4760e4fae17085db` | [Integrity implementation checkpoint](2026-12-12-ai-governance-integrity.md), matcher, fixtures and guard contract; four original paths |
+| [PR #45](https://github.com/im-tnyx/TK-Money/pull/45) | `ba7f11bf438ce2f5d74866805c49b52b3062fcc2` | [Checker implementation checkpoint](2026-12-12-ai-governance-checker.md), Snapshot v2, tests and fixture workflow; five original paths |
+
+Preflight verified all three common base revisions and disjoint changed path sets. All nine imported path blobs and modes match their source heads; each corresponding #36 pre-integration entry matched the base, including absent paths. Preserve the other #36 tree entries except this brief and .ai/current.md. No new dependency, schema, task registry or protection bypass. The existing checker workflow is imported as already implemented, not a new trusted required check.
+
+| Agent / session | Actual contribution | State / evidence |
+| --- | --- | --- |
+| ChatGPT GOV36-R7 | Startup discovery and handoff | Historical, released; `5cc695b37489113eab71977406a969cb2cdc82c5` |
+| ChatGPT prior Phase 7.2 | Agent work tracking, continuity corrections | Published; `b7f6de339a47615af23ff2a5d4b3f7489c53e7a7`, `ba7f11bf438ce2f5d74866805c49b52b3062fcc2` |
+| ChatGPT GOV5-R2 | Guard expansion and fixture evidence | Source #44, `8fd51ca9dafb7101e03f93ff4760e4fae17085db` |
+| ChatGPT GOV6-R3 | Diff/scope and coordination checker | Source #45, `8b14c73f995a909f922e39c51428c19138e53a27` |
+| ChatGPT current session | Three-PR validation and single-delivery consolidation | Candidate preparation; verify actual publication and fresh checks separately |
+
+Validation at source heads: mobile checks, attribution fixtures and App 5032971 commit attribution passed on all three; governance checker fixtures passed on #45. App 5032971 integrity failed on all three; runner logs identify #36 AGENTS.md and .github/PULL_REQUEST_TEMPLATE.md; #44 docs/commit-attribution-guard.md and the two integrity scripts; #45 .github/workflows/governance-fixtures.yml. This is not a clean required-check result. These are source-head observations, not integrated-head results. Fresh integrated checks and review required; no Agent bypass, no weakening protections. Technical human/agent access separation remains open. Independent Agent resumption and actual live multi-writer acceptance not independently demonstrated; retain historical UNKNOWN and do not mark those gates PASS. The imported snapshot checker is not a prerequisite for routine context reading or isolated preparation.
+
+Next: verify exact integrated tree, candidate publication and fresh CI, independently validate task resumption and applicable coordination/security, review all integrated changes. Only after separate owner merge authorization and applicable gates may #36 deliver one squash commit to main. Human-only exception route, if applicable, remains separate. Preserve #44/#45 without separate merge, closure or deletion. No change to other PRs or tasks.
+
+## Historical checkpoint — context continuity correction
 
 | Agent / session | Actual contribution | State | Evidence |
 | --- | --- | --- | --- |
