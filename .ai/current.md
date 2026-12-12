@@ -3,8 +3,8 @@
 | Field | Value |
 | --- | --- |
 | Status | D04.10 delivered on verified main `aabb7d4816c165476673d498b1aad77c4d67bd3d`; combined D1 delivery is in progress. Physical Android/iOS acceptance, independent review and PR-specific security disposition remain open. |
-| Active Task | [D1 Combined Payment Reminders and Expo Go correction](tasks/2026-12-12-payment-reminders.md), owner-authorized V11 migration and guarded live integration on `feat/payment-reminders`. PR #31 remains integration reference. |
-| Next action | Complete runtime correction first, then reminder integration and full validation; one combined PR, stop at explicit owner merge checkpoint. Physical Android/iOS acceptance, production gates and Issue #9 remain open. |
+| Active Task | [D1 Combined Payment Reminders and Expo Go correction](tasks/2026-12-12-payment-reminders.md), owner-authorized V11 migration and guarded live integration on `feat/payment-reminders`. [Draft PR #46](https://github.com/im-tnyx/TK-Money/pull/46); PR #31 remains integration reference. |
+| Next action | Verify exact-head hosted checks for combined PR #46, then stop at explicit owner merge checkpoint; runtime correction, V11 integration and local validation are complete. Physical Android/iOS acceptance, production gates and Issue #9 remain open. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 

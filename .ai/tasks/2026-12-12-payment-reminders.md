@@ -9,7 +9,8 @@
 | Approval evidence | Owner's combined D1 instruction in this session, including explicit V11 migration and guarded live integration authorization |
 | Branch / base SHA | `feat/payment-reminders` / `aabb7d4816c165476673d498b1aad77c4d67bd3d`, remote verified 2026-12-12 UTC |
 | Source | `20428930fd8c8161a150db8ca1838a23587fa453`; 19 D1 paths from frozen PR #31 ownership manifest |
-| PR | Pending, exactly one combined PR; PR #31 remains integration reference |
+| PR | [Draft PR #46](https://github.com/im-tnyx/TK-Money/pull/46), exactly one combined PR; PR #31 remains integration reference |
+| Last implementation commit | `7fa53b1492704593ad0ef01032e3a720412b29d3`, Codex implementation; subsequent receipt-only commit changes no application/tests |
 | Tracking Issue / Project item | [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9), `PVTI_lAHOEDS0mc4BuGYZzhNcJdY` |
 | Project status / metadata | Open / Blocked; P0, Transactions, Task, Sprint 1 preserved |
 | Project sync | VERIFIED read-only 2026-12-12 UTC; maintain Blocked for acceptance/security gates, no duplicate item |
@@ -61,3 +62,7 @@ Full Preview run executed Data 1014/1014 and Domain 291/291, but reported three 
 Next: finalize exact-head hosted evidence and open only the combined PR; stop at owner merge checkpoint. Preserve Issue #9 Open/Blocked and Project metadata. Native physical acceptance, unsupported notifications, independent review, PR-specific risk disposition and owner merge authorization remain pending.
 
 Final self-review also corrected scheduling-only feedback so unconfigured preferences are never described as saved, and guarded retained uncertain commands against stale row-edit callbacks. TypeScript and normal/preview exports were rerun after that hook refinement. Both normal and SDK-preview Android/iOS exports passed on the final application tree, as did the final 23/23 focused Detail/provider source checks and publication preflight. Hosted online compatibility/checks remain pending. Local full Preview covers the final storage/platform contracts; exact-head hosted CI must validate the final complete tree. No protected files changed.
+
+## Published owner checkpoint
+
+[Draft PR #46](https://github.com/im-tnyx/TK-Money/pull/46) was opened with the exact requested title on the only delivery branch. Implementation head `7fa53b1492704593ad0ef01032e3a720412b29d3`, base `aabb7d4816c165476673d498b1aad77c4d67bd3d`, 48 changed paths. Local commit attribution and protected-path integrity passed against that exact range (the integrity checker requires full SHA arguments). Main was reverified unchanged before publication. Project #3 reread at 2026-12-12 18:27 UTC: canonical Issue #9 remains Blocked, P0/Transactions/Task/Sprint 1 unchanged; VERIFIED read-only, no duplicate item or field mutation. PR is attached to the chat. Required App guards and executable hosted checks are pending; final PR metadata will record their exact head/run evidence. Keep Draft and do not merge. Owner security/review/merge gates and physical acceptance remain open.
