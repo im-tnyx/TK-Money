@@ -20,6 +20,22 @@ PC-02: version 2 temporary snapshot adds coordinator provenance and explicit exc
 
 PC-03: require revision-bound assignment baseline, current writer and workspace evidence, and prior release/owner replacement with distinct superseded assignment ID for transfer. Unknown/conflicting workspace evidence requires Blocked/BLOCKED. Preserve competing work, recheck expected head before non-force publication and verify read-back. Actual independent incoming transfer in AI-GOV-36 remains pending; released GOV36-R7 is not reclaimed here. No technical lock or permission separation is claimed.
 
+Context continuity and publication acceptance are independent. An incoming agent may recover repository context and perform authorized isolated preparation/testing without representing unknown workspace evidence as CLEAR or activating a remote writer. Preserve Snapshot v2, PC-01/02/03 and all existing fixture and security gates. The prior independent transfer blocker applies to affected publication, not to context discovery or unrelated authorized development.
+
+### Phase 7.2 — continuity documentation checkpoint
+
+| Field | Value |
+| --- | --- |
+| Previous agent | ChatGPT GOV6-R3 |
+| Previous agent work | PC-01/02/03 actual Git diff, shared reservations and writer-state validation |
+| Last commit agent / SHA before correction | ChatGPT GOV6-R3 / `8b14c73f995a909f922e39c51428c19138e53a27` |
+| Current agent | ChatGPT, current bounded documentation correction |
+| Current agent work | Clarify checker boundary for routine Agent switching; no executable or schema changes |
+| Next action | Verify published revision and fresh hosted checks; integrated acceptance remains open |
+| Publication / security | Candidate preparation; prior unknown workspace and actual live coordination/security acceptance remain unresolved, not claimed PASS |
+
+The 60-test evidence below belongs to the prior tested blobs. This documentation correction does not reactivate GOV36-R7 or GOV6-R3, waive a security gate, or claim fresh CI. The live branch HEAD and existing PR receipt must be read back after any authorized publication.
+
 Snapshot contract version 2 intentionally rejects version 1; regenerate from verified evidence rather than only changing the version. See [usage and schema](../../scripts/governance/README.md#assignment-snapshot-version-2) and [coordination contract](../../scripts/governance/README.md#actual-committed-diff-and-coordination). No external dependency, workflow or new required check.
 
 Allowed paths: [checker](../../scripts/governance/check.mjs), [fixtures](../../scripts/governance/check.test.mjs), [usage contract](../../scripts/governance/README.md), this brief. No root policy, application, dependency, fixture workflow, access, ruleset, other branch or Project mutation. Existing governance policy candidate at `5cc695b37489113eab71977406a969cb2cdc82c5` is design evidence only; do not write under its released assignment.
