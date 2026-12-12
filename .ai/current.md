@@ -6,12 +6,22 @@ Routing only; not authority or live state. Follow [startup discovery](core/workf
 
 | Field | Value |
 | --- | --- |
-| Observed main | `aabb7d4816c165476673d498b1aad77c4d67bd3d` (checkpoint, not live ref) |
-| Primary new feature on main | D04.10 delivered for synthetic development; D1 separately authorized only |
+| Observed main | `ffa15b0a213920bb1d1ffdf58f14f40ea7912b81` (verified synchronization candidate base, not a live ref or merge receipt) |
+| Primary new feature on main | Preserve the latest main active-task checkpoint below; its existing assignment and acceptance gates are independent of #44. |
 | Maintenance | [Draft PR #44](https://github.com/im-tnyx/TK-Money/pull/44), `security/ai-governance-integrity`: [AI Governance v2 single-delivery checkpoint](tasks/2026-12-12-ai-governance-v2.md). #36 is on hold, preserved unchanged; #45 remains open for future separately authorized automation work. |
 | Coordinator / writer | Repository owner / ChatGPT, #44 final review and checkpoint correction only; prior GOV36-R7 released; historical workspace UNKNOWN |
 | Next action | Complete independent exact-head security/technical review and resolve security acceptance/access-separation evidence before a separately authorized single squash. Validate real Agent switching and parallel coordination during first applicable post-merge work; NOT_RUN, not PASS. |
 | Boundary | Owner-approved final review and existing checkpoint corrections on #44 only; no #36/#45 changes, new PR/branch, closure/deletion, ruleset/permission change, bypass or merge. Main delivery: one squash commit via #44; do not merge now. |
+
+## Main active-task checkpoint (preserved from observed main)
+
+Source: [exact main router](https://github.com/im-tnyx/TK-Money/blob/ffa15b0a213920bb1d1ffdf58f14f40ea7912b81/.ai/current.md). These are the existing independent task's recorded state and next action, not authority to take over that work from #44.
+
+| Field | Value |
+| --- | --- |
+| Status | D04.10 delivered on verified main `aabb7d4816c165476673d498b1aad77c4d67bd3d`; combined D1 delivery is receiving owner-requested continued review. Physical Android/iOS acceptance, independent review and PR-specific security disposition remain open. |
+| Active Task | [D1 Combined Payment Reminders and Expo Go correction](tasks/2026-12-12-payment-reminders.md), owner-authorized V11 migration and guarded live integration on `feat/payment-reminders`. [Draft PR #46](https://github.com/im-tnyx/TK-Money/pull/46); PR #31 remains integration reference. |
+| Next action | Focused review corrections and local validation passed; verify the revised exact-head hosted checks in existing PR #46. The owner explicitly selected continued review with PR #46 kept unmerged; merge/security acceptance is not authorized. Physical Android/iOS acceptance, production gates and Issue #9 remain open. |
 
 ## Separate active implementation branches
 

@@ -1,3 +1,4 @@
+import { isPaymentReminderSession } from '../sqlite/payment-reminder-session';
 import { planAccountOpening } from '../../domain/ledger/opening';
 import type { CashCreatePlanInput } from '../../domain/accounts/cash/create-command';
 import { validateAccount } from '../../domain/accounts/account';
@@ -309,7 +310,7 @@ export async function loadVerifiedV9SharedHistory(session: ReadSession) {
 /** V10 committed evidence only; exact schema and both recovery slots are
  * separate transaction-owner gates. Never infer an Investment position. */
 export function loadVerifiedV10SharedHistory(session: ReadSession) {
-  return loadVerifiedCreationHistory(session, 10, true, true);
+  return loadVerifiedCreationHistory(session, 10, true, true, isPaymentReminderSession(session) ? 11 : 10);
 }
 export type VerifiedV10SharedHistory = Awaited<ReturnType<typeof loadVerifiedV10SharedHistory>>;
 export type VerifiedV9SharedHistory = Awaited<ReturnType<typeof loadVerifiedV9SharedHistory>>;

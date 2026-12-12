@@ -16,7 +16,8 @@ test('production stays blocked and only the fresh V10 development owner is selec
   assert.match(provider, /createIntegratedAccountScreenAdapter\(owner, \{ automaticStartup: true \}\)/);
   assert.match(provider, /const selection = selectV10Development\(\)/);
   assert.doesNotMatch(provider.slice(provider.indexOf('function selectV10Development'), provider.indexOf('const selection =')), /\.start\(|\.initialize\(/);
-  assert.match(provider, /useEffect\(\(\) => \{\s*if \(selection.status === 'selected'\) void selection.startup.start\(\);/);
+  assert.match(provider, /useEffect\(\(\) => \{\s*if \(selection.status !== 'selected'\) return;/);
+  assert.match(provider, /void selected.startup.start\(\);/);
   assert.doesNotMatch(provider, /getNativeSyntheticAccountsOwner\(|getNativeV10AccountCandidate\(/);
   assert.doesNotMatch(provider, /\.initialize\(\)|\.close\(\)/);
   assert.match(native, /SYNTHETIC_CASH_DATABASE_NAME = 'tk-money-c1i-synthetic-cash-v2.db'/);
