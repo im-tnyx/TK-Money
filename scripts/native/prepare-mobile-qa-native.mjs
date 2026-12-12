@@ -83,7 +83,7 @@ export function patchAppGradle(text){
   return text.replace('react {','react {\n    // QA-only: debug consumes the manually embedded development bundle.\n    debuggableVariants = ["debug"]');
 }
 
-// Scope this normalization to the reviewed Expo 58.1.2 dependency in the
+// Scope this normalization to the reviewed Expo 58.1.3 dependency in the
 // disposable Android QA workspace. React Native's debug library declares
 // ACCESS_LOCAL_NETWORK for Metro; Expo otherwise requests it at app startup.
 export const QA_LOCAL_NETWORK_PATH="node_modules/expo/android/src/main/java/expo/modules/LocalNetworkPermission.kt";
@@ -290,7 +290,7 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
   writeFileSync(host,patchMainApplication(readFileSync(host,'utf8'),readFileSync(factory,'utf8')));
   // Exact reviewed dependency source only; never modify the checked-out app,
   // lockfile, Expo Go or EAS input. The compiler and final verifier remeasure it.
-  for(const [name,version] of [['expo','58.1.2'],['react-native','0.88.2']]){
+  for(const [name,version] of [['expo','58.1.3'],['react-native','0.88.2']]){
     if(lock.packages['node_modules/'+name]?.version!==version||
       json(regular(join(root,'node_modules',name,'package.json'),root)).version!==version)
       throw Error('Unreviewed local-network dependency baseline: '+name);

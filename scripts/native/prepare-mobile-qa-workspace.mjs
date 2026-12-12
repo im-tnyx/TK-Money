@@ -17,7 +17,7 @@ export const TOOLCHAIN = Object.freeze({
   "ndk": "27.1.12297006",
   "cmake": "3.22.1",
   "expectedGradle": "9.4.1",
-  "expo": "58.1.2",
+  "expo": "58.1.3",
   "reactNative": "0.88.2",
   "gradlePlugin": "0.88.2",
   "configPlugins": "58.0.14",

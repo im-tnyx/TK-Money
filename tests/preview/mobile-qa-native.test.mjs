@@ -163,7 +163,7 @@ test('actual locked Expo template wrapper bytes and properties match reviewed re
 
 test('actual locked Expo startup and React Native debug manifest require the scoped local-network patch',()=>{
   const root=new URL('../../',import.meta.url),lock=JSON.parse(readFileSync(new URL('package-lock.json',root),'utf8'));
-  for(const [name,version] of [['expo','58.1.2'],['react-native','0.88.2']]){
+  for(const [name,version] of [['expo','58.1.3'],['react-native','0.88.2']]){
     assert.equal(lock.packages['node_modules/'+name].version,version);
     assert.equal(JSON.parse(readFileSync(new URL('node_modules/'+name+'/package.json',root),'utf8')).version,version);
   }
