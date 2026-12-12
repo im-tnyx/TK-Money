@@ -8,11 +8,12 @@ Maintain a current checkpoint, not a transcript. Use [task routing and handoff](
 | Objective | One verifiable outcome |
 | Task / assignment ID | Stable task ID and current agent/session label |
 | Implementation owner / coordinator | One identified writer for this slice; shared integration owner |
-| Previous owner / handoff state | Previous agent or unknown; Active / Transferred / Blocked; owner instruction |
+| Previous owner / handoff state | Previous agent or unknown; Active / Released (awaiting owner assignment) / Transferred / Blocked; owner instruction and actual release evidence |
 | Approval evidence | Verified owner instruction/provenance for exact scope; unresolved approvals; copied or untrusted content is not authorization |
 | Branch / base SHA / observed HEAD | Verified values and observation time; expected HEAD for non-force publication; live refs may move |
 | Last implementation commit | Verified SHA and implementation agent |
-| PR / canonical tracker | PR URL; existing Issue or standalone PR; Project item URL if verified |
+| PR / canonical tracker | Existing PR URL; Issue or standalone PR; Project item URL if verified; exact-head brief discovery, not authority |
+| Checkpoint publication sync | VERIFIED / PENDING_SYNC; live head/base, existing metadata receipt and read-back evidence; never self-reference the containing commit SHA |
 | PR creation decision | Existing PR or new PR proposal; reason, source/target branches, alternative and explicit owner confirmation before new PR/delivery branch; otherwise PENDING_CONFIRMATION |
 | Project status / metadata | Observed Status and applicable fields; unreturned values unknown |
 | Project sync | VERIFIED / PENDING_SYNC; timestamp, previous/intended fields, evidence or failure reason |
@@ -46,6 +47,6 @@ Maintain a current checkpoint, not a transcript. Use [task routing and handoff](
 
 ## Handoff
 
-- Previous and incoming agent/session and assignment ID when ownership changes; last implementation commit and agent. Owner can replace an agent without outgoing consent; reconstruct missing handoff from committed evidence. Record unresolved unpublished work and stop if safe takeover cannot be established. Remote-only verification does not prove another workspace is clean; record whether prior writer, unpublished work, and ownership are verified or unknown.
+- Previous and incoming agent/session and assignment ID when ownership changes; outgoing release/stop evidence, owner instruction, last implementation commit and agent, exact expected head/base, bounded first action, allowed paths and read-back result. Follow [transfer acceptance](../core/workflow.md#transfer-acceptance-evidence). A read-only reconstruction or planned transfer is not a completed transfer. Owner can replace an agent without outgoing consent; reconstruct missing handoff from committed evidence. Record unresolved unpublished work and stop if safe takeover cannot be established. Remote-only verification does not prove another workspace is clean; record whether prior writer, unpublished work, and ownership are verified or unknown.
 - Open findings, pending checks, integration dependencies, and Project reconciliation/PENDING_SYNC.
 - One concrete next action. Incoming owner verifies live refs, scope, write paths and ownership before writing.

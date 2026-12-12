@@ -1,6 +1,6 @@
 # TK Money AI context
 
-Start with [AGENTS.md](../AGENTS.md) and [current.md](current.md). This directory routes approved work and records handoff evidence. It is not a second product specification, approval source or live tracker.
+Start with [AGENTS.md](../AGENTS.md), [startup discovery](core/workflow.md#startup-discovery-and-checkpoint-sync) and the verified assignment branch's [current.md](current.md). A default-branch router may be stale; reconcile live refs and existing task identity before resuming. This directory routes approved work and records handoff evidence. It is not a second product specification, approval source or live tracker.
 
 | Path | Purpose |
 | --- | --- |
