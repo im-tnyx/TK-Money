@@ -141,7 +141,7 @@ const v11 = (path: string) => createSharedV11ReminderOwner(async () => driver(pa
 
 
 import { captureV11Snapshot } from '../../src/data/backup/snapshot';
-import { makeBackupPayload, openBackup, sealBackup, BACKUP_ITERATIONS, validateBackupPayload, type BackupPayload } from '../../src/data/backup/container';
+import { verifyBackupCryptoCapabilities, makeBackupPayload, openBackup, sealBackup, BACKUP_ITERATIONS, validateBackupPayload, type BackupPayload } from '../../src/data/backup/container';
 import { BACKUP_PREFERENCE_KEYS } from '../../src/data/backup/preference-keys';
 import { createPreferenceAdmission } from '../../src/data/preferences/preference-admission';
 import { createBackupArtifacts, type BackupFiles } from '../../src/data/backup/artifacts';
@@ -167,15 +167,17 @@ function memoryFiles(failAt = '') {
     async list() { return []; },
     async create(id, value) { if (failAt === 'write') throw new Error('ENOSPC'); temporary.set(id, value); },
     async finalize(id) { if (failAt === 'finalize') throw new Error('lost rename response'); saved.set(id, temporary.get(id)!); temporary.delete(id); },
-    async read(id) { if (failAt === 'read') throw new Error('read failed'); return saved.get(id)!; },
+    async read(id, stage) { if (failAt === 'read') throw new Error('read failed'); return (stage === 'incomplete' ? temporary : saved).get(id)!; },
   };
   return { files, saved, temporary };
 }
 
-test('independent AES-256-GCM and PBKDF2 SHA256 known-answer vectors', () => {
+test('independent AES-256-GCM and PBKDF2 SHA256 known-answer vectors', async () => {
   assert.equal(bytesToHex(gcm(new Uint8Array(32), new Uint8Array(12)).encrypt(new Uint8Array())), '530f8afbc74536b9a963b4f1c4cb738b');
   assert.equal(bytesToHex(pbkdf2(sha256, 'password', 'salt', { c: 1, dkLen: 32 })), '120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b');
   assert.equal(BACKUP_ITERATIONS, 600000);
+  await verifyBackupCryptoCapabilities(random);
+  await assert.rejects(verifyBackupCryptoCapabilities(async size => new Uint8Array(size === 32 ? 1 : size)));
 });
 
 test('complete six-group encrypted V11 logical round trip preserves exact SQL types, archived records, receipts and seven raw preferences', async () => fixture(async path => {
@@ -269,7 +271,8 @@ test('duplicate artifact request does not capture twice; history stays unverifie
   await assert.rejects(artifacts.create(async () => source, pass, () => {}));
   release(); const receipt = await task;
   assert.equal(captures, 1); assert.ok(receipt.bytes > 0); assert.equal(store.saved.get('older'), 'preserve');
-  const session = createBackupSession({ capture: async () => source, create: async () => receipt, history: async () => [] });
+  const session = createBackupSession({ unavailableReason: () => null, verifyCapabilities: async () => {}, capture: async () => source, create: async () => receipt, history: async () => [] });
+  await session.inspect();
   assert.equal(await session.create(pass, pass), true); assert.ok(session.getSnapshot().receipt);
   await session.inspect(); assert.equal(session.getSnapshot().receipt, null);
 }));
@@ -341,3 +344,85 @@ for (const platform of ['android', 'ios'] as const) test('backup directory requi
   assert.throws(() => verifyBackupDirectory(admission, base.replace('scope-key', 'foreign') + '/SQLite', 'file://' + base.replace('scope-key', 'foreign') + '/'));
   assert.throws(() => verifyBackupDirectory({ ...admission }, base + '/SQLite', 'file://' + base + '/'));
 });
+
+for (const unavailable of ['storage', 'admission', 'financial recovery', 'native filesystem', 'cryptography']) test('backup availability refuses ' + unavailable + ' without starting creation', async () => {
+  let creations = 0;
+  const financial = ['storage', 'admission', 'financial recovery'].includes(unavailable);
+  const session = createBackupSession({
+    unavailableReason: () => financial ? unavailable + ' unavailable; resolve Account recovery and retry' : null,
+    verifyCapabilities: async () => { if (!financial) throw Error(unavailable + ' unsupported'); },
+    capture: async () => { throw Error('must not capture'); }, history: async () => [],
+    create: async () => { creations++; throw Error('must not create'); },
+  });
+  assert.equal(session.getSnapshot().availability.status, 'unchecked');
+  await session.inspect(); assert.equal(session.getSnapshot().availability.status, 'unavailable');
+  assert.equal(await session.create(pass, pass), false); assert.equal(creations, 0);
+  assert.match(session.getSnapshot().availability.message, /retry|Retry/);
+});
+
+test('stale readiness rechecks owner admission, async native capability loss and recovery before capture', async () => fixture(async path => {
+  const source = await payload(path); let reason: string | null = null, native = true, creations = 0, captures = 0;
+  const session = createBackupSession({ unavailableReason: () => reason,
+    verifyCapabilities: async () => { if (!native) throw Error('crypto disappeared'); },
+    capture: async () => { captures++; return source; }, history: async () => [],
+    create: async () => { creations++; throw Error('must not create'); },
+  });
+  await session.inspect(); assert.equal(session.getSnapshot().availability.status, 'ready');
+  reason = 'New financial recovery requires resolution';
+  assert.equal(await session.create(pass, pass), false); assert.equal(creations, 0);
+  reason = null; await session.inspect(); native = false;
+  const before = captures;
+  assert.equal(await session.create(pass, pass), false); assert.equal(creations, 0); assert.equal(captures, before);
+  native = true; await session.inspect(); reason = 'Editor acquired'; session.invalidateAdmission();
+  assert.equal(session.getSnapshot().availability.status, 'unavailable');
+  reason = null; session.invalidateAdmission(); assert.equal(session.getSnapshot().availability.status, 'unavailable');
+  await session.inspect(); assert.equal(session.getSnapshot().availability.status, 'ready');
+}));
+
+test('admission changing during capability await cannot start a snapshot or artifact', async () => fixture(async path => {
+  const source = await payload(path); let reason: string | null = null, creating = false, creations = 0;
+  const session = createBackupSession({ unavailableReason: () => reason,
+    verifyCapabilities: async () => { if (creating) { await Promise.resolve(); reason = 'Pending recovery'; } },
+    capture: async () => source, history: async () => [], create: async () => { creations++; throw Error('must not create'); },
+  });
+  await session.inspect(); creating = true;
+  assert.equal(await session.create(pass, pass), false); assert.equal(creations, 0);
+}));
+
+test('failed incomplete verification never attempts finalization and preserves previous backup', async () => fixture(async path => {
+  const source = await payload(path), store = memoryFiles(); let finalizations = 0;
+  const artifacts = createBackupArtifacts({ ...store.files,
+    async read(id, stage) { return stage === 'incomplete' ? '{truncated' : store.files.read(id, stage); },
+    async finalize(id) { finalizations++; await store.files.finalize(id); },
+  }, random);
+  await assert.rejects(artifacts.create(async () => source, pass, () => {}));
+  assert.equal(finalizations, 0); assert.equal(store.temporary.size, 1); assert.equal(store.saved.size, 1);
+  assert.equal(store.saved.get('older'), 'preserve');
+}));
+
+test('temporary authentication precedes single finalization and independent final authentication', async () => fixture(async path => {
+  const source = await payload(path), store = memoryFiles(), order: string[] = [];
+  const artifacts = createBackupArtifacts({ ...store.files,
+    async create(id, bytes) { order.push('write'); await store.files.create(id, bytes); },
+    async read(id, stage) { order.push('read:' + stage); return store.files.read(id, stage); },
+    async finalize(id) { order.push('finalize'); await store.files.finalize(id); },
+  }, random);
+  await artifacts.create(async () => source, pass, () => {});
+  assert.deepEqual(order, ['write', 'read:incomplete', 'finalize', 'read:final']);
+}));
+
+for (const failAt of ['finalize', 'final-read']) test('uncertain ' + failAt + ' produces no receipt or blind retry', async () => fixture(async path => {
+  const source = await payload(path), store = memoryFiles(); let moves = 0, creates = 0;
+  const artifacts = createBackupArtifacts({ ...store.files,
+    async finalize(id) { moves++; await store.files.finalize(id); if (failAt === 'finalize') throw Error('lost move response'); },
+    async read(id, stage) { if (stage === 'final' && failAt === 'final-read') throw Error('lost final read response'); return store.files.read(id, stage); },
+  }, random);
+  const session = createBackupSession({ unavailableReason: () => null, verifyCapabilities: async () => {},
+    capture: async () => source, history: async () => [],
+    create: async (...args) => { creates++; return artifacts.create(...args); },
+  });
+  await session.inspect(); assert.equal(await session.create(pass, pass), false);
+  assert.equal(session.getSnapshot().receipt, null); assert.equal(session.getSnapshot().availability.status, 'unavailable');
+  assert.equal(await session.create(pass, pass), false); assert.equal(creates, 1); assert.equal(moves, 1);
+  assert.equal(store.saved.get('older'), 'preserve');
+}));

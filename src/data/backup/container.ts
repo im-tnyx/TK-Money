@@ -108,3 +108,17 @@ export function makeBackupPayload(database: DatabaseSnapshot, preferences: Prefe
   return { format: 'tk-money-local-v1', application: 'tk-money', appVersion: packageInfo.version,
     schemaDigest: backupDigest(JSON.stringify(database.schema)), createdAt, database, preferences };
 }
+
+/** Non-financial native capability probe. No password, file or financial payload. */
+export async function verifyBackupCryptoCapabilities(random: (size: number) => Promise<Uint8Array>): Promise<void> {
+  if (typeof TextEncoder !== 'function' || typeof TextDecoder !== 'function') throw new Error('Backup encoding unsupported');
+  const key = await random(32);
+  try {
+    const nonce = await random(12);
+    if (!(key instanceof Uint8Array) || key.length !== 32 || !(nonce instanceof Uint8Array) || nonce.length !== 12) fail();
+    const test = utf8ToBytes('TK Money backup capability v1');
+    const encrypted = gcm(key, nonce).encrypt(test);
+    const decoded = gcm(key, nonce).decrypt(encrypted);
+    if (decoded.length !== test.length || decoded.some((v, i) => v !== test[i])) fail();
+  } finally { key.fill(0); }
+}

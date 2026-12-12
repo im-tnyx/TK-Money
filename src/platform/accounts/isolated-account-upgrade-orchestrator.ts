@@ -188,7 +188,7 @@ export function createV10DevelopmentAccountComposition(open: Open, withCurrency:
 
 /** Live additive V11 owner; V10 financial semantics and fresh Cash bootstrap
  * are retained, then idle V10 migrates atomically before runtime selection. */
-export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-backup-v3' as const;
+export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-backup-admission-v4' as const;
 export function createV11DevelopmentAccountComposition(open: Open, withCurrency: VerifiedCurrencyAdmission,
     scheduler: ReminderSchedulerFactory, clock: () => Date = () => new Date()) {
   return Object.freeze({ ...createUpgradeOwner(open, clock, true, withCurrency, scheduler), startupPolicy: V11_REMINDER_STARTUP_POLICY });
@@ -416,15 +416,21 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
     catch (error) { return await failed(error); }
     finally { working = false; }
   }
+  function backupUnavailableReason(): string | null {
+    const state = runtime?.getSnapshot();
+    if (backupBusy || reminderBusy || working || terminal || !ownsCapability || !owner?.captureBackup ||
+        snapshot.status !== 'runtime' || !state || state.status !== 'ready' || state.busy || state.editor ||
+        state.recovery || state.bankRecovery || reads || state.management.status === 'pending' ||
+        state.bankManagement?.status === 'pending') return 'Account storage unavailable or busy. Close editors, resolve Account recovery, then retry Storage information.';
+    return null;
+  }
   return Object.freeze({
+    backupUnavailableReason,
     async captureBackup<T>(withPreferences: (work: () => Promise<DatabaseSnapshot>) => Promise<T>): Promise<T> {
-      const state = runtime?.getSnapshot();
-      if (backupBusy || reminderBusy || working || terminal || !ownsCapability || !owner?.captureBackup ||
-          snapshot.status !== 'runtime' || !state || state.status !== 'ready' || state.busy || state.editor ||
-          state.recovery || state.bankRecovery || reads || state.management.status === 'pending' ||
-          state.bankManagement?.status === 'pending') throw new Error('Account storage busy or recovery required');
+      const reason = backupUnavailableReason();
+      if (reason) throw new Error(reason);
       backupBusy = true;
-      const current = owner;
+      const current = owner!;
       try { return await withPreferences(() => current.captureBackup!()); }
       finally { backupBusy = false; }
     },

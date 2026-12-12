@@ -17,6 +17,10 @@ export async function openLocalBackupFiles(admission: V10RuntimeAdmission): Prom
   const { defaultDatabaseDirectory } = await import('expo-sqlite');
   verifyBackupDirectory(admission, defaultDatabaseDirectory, Paths.document.uri);
   const directory = new Directory(Paths.document, 'tk-money-local-backups-v1');
+  const capabilityFile = new File(directory, 'capability-probe-not-created');
+  for (const method of ['create', 'write', 'move', 'text'] as const) {
+    if (typeof capabilityFile[method] !== 'function') throw new Error('Native backup file capability unavailable');
+  }
   directory.create({ idempotent: true });
   const file = (id: string, temporary = false) => {
     if (!/^[a-f0-9]{32}$/.test(id)) throw new Error('Invalid backup identity');
@@ -47,6 +51,6 @@ export async function openLocalBackupFiles(admission: V10RuntimeAdmission): Prom
       if (target.exists) throw new Error('Backup already exists');
       temporary.move(target, { overwrite: false });
     },
-    async read(id) { const target = file(id); checked(target); return target.text(); },
+    async read(id, stage) { const target = file(id, stage === 'incomplete'); checked(target); return target.text(); },
   });
 }

@@ -3,7 +3,7 @@ import { useFocusEffect, useNavigation, usePreventRemove, useRouter } from 'expo
 import { useV10AccountsSelection } from '../../platform/accounts/accounts-provider';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import type { BackupStatus } from '../../data/backup/session';
-const unavailable: BackupStatus = Object.freeze({ busy: false, phase: 'Account storage is unavailable. Fully restart or resolve Account recovery.',
+const unavailable: BackupStatus = Object.freeze({ availability: { status: 'unavailable' as const, message: 'Account storage unavailable. Resolve Account recovery or fully restart, then retry.' }, busy: false, phase: 'Account storage is unavailable. Fully restart or resolve Account recovery.',
   error: null, receipt: null, history: [], storage: null });
 const idle = () => unavailable;
 const noSubscribe = () => () => {};
@@ -29,7 +29,7 @@ export function useDataBackup() {
   usePreventRemove(state.busy || visible, () => { if (!state.busy) clear(); });
   function dismiss() { if (!state.busy) clear(); }
   function submit() {
-    if (!focused.current || !navigation.isFocused() || submitted.current || !session || state.busy) return;
+    if (!focused.current || !navigation.isFocused() || submitted.current || !session || state.busy || state.availability.status !== 'ready') return;
     submitted.current = true;
     const { password: pass, confirmation: confirmed } = secrets.current;
     clear();
@@ -37,10 +37,10 @@ export function useDataBackup() {
   }
   return {
     state, visible, password, confirmation, reduceMotion: useReduceMotion(),
-    canCreate: !!session && !state.busy,
-    canSubmit: !!session && !state.busy && password.length >= 12 && password === confirmation,
+    canCreate: !!session && !state.busy && state.availability.status === 'ready',
+    canSubmit: !!session && !state.busy && state.availability.status === 'ready' && password.length >= 12 && password === confirmation,
     setPassword, setConfirmation, submit, dismiss,
-    open: () => { if (focused.current && !state.busy && session) setVisible(true); },
+    open: () => { if (focused.current && !state.busy && session && state.availability.status === 'ready') setVisible(true); },
     inspect: () => { if (focused.current && session) void session.inspect(); },
     back: () => { if (state.busy) return; if (visible) clear(); else router.back(); },
   };

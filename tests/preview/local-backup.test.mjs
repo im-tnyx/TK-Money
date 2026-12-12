@@ -13,6 +13,7 @@ test('Data & Backup is a sibling below App settings and unavailable actions have
   }
   assert.match(screen, /secureTextEntry autoCapitalize="none" autoCorrect=\{false\}/);
   const controller = read('src/features/settings/use-data-backup.ts');
+  assert.match(controller, /canCreate: .*state.availability.status === 'ready'/);
   assert.match(controller, /const \{ password: pass, confirmation: confirmed \} = secrets.current/);
   assert.match(controller, /secrets.current = \{ password: '', confirmation: '' \}/);
   assert.match(screen, /lost password cannot be recovered/);
@@ -28,4 +29,7 @@ test('native backup is scoped and uses only asynchronous native secure randomnes
   assert.doesNotMatch(files, /\.delete\(|shareAsync|fetch\(/);
   assert.match(files, /overwrite: false/);
   assert.match(files, /\.incomplete/);
+  assert.match(files, /stage === 'incomplete'/);
+  assert.match(native, /verifyBackupCryptoCapabilities\(random\)/);
+  assert.match(native, /owner.subscribe\(session.invalidateAdmission\)/);
 });

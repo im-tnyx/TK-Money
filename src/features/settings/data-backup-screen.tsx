@@ -40,6 +40,7 @@ export function DataBackupScreen(props: Props) {
     </Card>
     <Text accessibilityRole="header" style={[styles.heading, fontStyle('700'), { color: colors.textSecondary }]}>Backup status</Text>
     <Text accessibilityLiveRegion="polite" style={[styles.body, fontStyle('400'), { color: colors.textPrimary }]}>{props.state.phase}</Text>
+    <Text accessibilityLiveRegion="polite" style={[styles.body, fontStyle('400'), { color: colors.textSecondary }]}>{props.state.availability.message}</Text>
     {props.state.error && <Text accessibilityRole="alert" style={[styles.body, fontStyle('400'), { color: colors.destructive }]}>{props.state.error}</Text>}
     {props.state.receipt && <Card>
       <SelectionRow label="Verified at creation" value={props.state.receipt.createdAt} showChevron={false} />
