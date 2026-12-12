@@ -16,14 +16,21 @@ const validPath = v => text(v) && !/[\\\x00-\x1f\x7f]/.test(v) &&
 const validScope = p => validPath(p) && !/[*?]/.test(p);
 const scope = p => p.replace(/\/$/, '');
 const overlaps = (a, b) => a === b || a.startsWith(b + '/') || b.startsWith(a + '/');
+const covers = (paths, p) => paths.some(q => p === q || p.startsWith(q + '/'));
+const pathList = v => Array.isArray(v) && v.length > 0 && v.every(validScope) && new Set(v.map(scope)).size === v.length;
+const SHARED_PATHS = ['.ai/current.md', 'package.json', 'package-lock.json', '.github/workflows'];
+const validOwnership = o => object(o) && ['initial', 'transfer'].includes(o.kind) && text(o.evidence) &&
+  ['clear', 'preserved', 'unknown', 'conflict'].includes(o.workspace) && text(o.workspaceEvidence) &&
+  (o.kind === 'initial' ? o.previous === undefined : object(o.previous) && text(o.previous.assignmentId) &&
+    text(o.previous.owner) && ['Released', 'Replaced'].includes(o.previous.disposition) && text(o.previous.evidence));
 const validBranch = v => text(v) && !/[\s~^:?*\[\\\x00-\x1f\x7f]/.test(v) &&
   v !== 'HEAD' && v !== '@' && !v.startsWith('-') && !v.endsWith('.') && !v.includes('..') && !v.includes('@{') &&
   v.split('/').every(p => p && !p.startsWith('.') && !p.endsWith('.lock'));
 
 // Inspect committed Git objects only. No checkout, mutation, network or shell.
 export function gitReader(cwd = process.cwd()) {
-  const run = args => execFileSync('git', args, {
-    cwd, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
+  const run = (args, encoding = 'utf8') => execFileSync('git', args, {
+    cwd, encoding, maxBuffer: 32 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_NO_REPLACE_OBJECTS: '1', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' },
   });
   const trees = new Map();
@@ -61,7 +68,16 @@ export function gitReader(cwd = process.cwd()) {
     try { run(['merge-base', '--is-ancestor', base, head]); return true; }
     catch (e) { if (e.status === 1) return false; throw e; }
   };
-  return { resolve, tree, read, ancestor };
+  const changedPaths = (base, head) => {
+    if (!sha(base) || !sha(head)) throw new Error('Expected full commit SHAs');
+    const raw = run(['diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', '--no-textconv',
+      '--no-relative', '--ignore-submodules=none', base, head, '--'], 'buffer');
+    // Decode losslessly or fail closed; never treat malformed filenames as an authorized path.
+    const decoded = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(raw);
+    if (decoded && !decoded.endsWith('\0')) throw new Error('Invalid diff record');
+    return decoded ? decoded.slice(0, -1).split('\0') : [];
+  };
+  return { resolve, tree, read, ancestor, changedPaths };
 }
 
 // A deliberately limited inline Markdown scanner, not a full Markdown parser.
@@ -137,9 +153,11 @@ export function checkDocs(git, ref, requested = []) {
 // Verify local Git facts; do not treat assertions as authorization or live evidence.
 export function checkSnapshot(git, snapshot) {
   const issues = [];
-  const add = (code, at) => issues.push({ code, at });
-  if (!object(snapshot) || snapshot.version !== 1 || !sha(snapshot.main) || !text(snapshot.source) ||
-      typeof snapshot.inventoryComplete !== 'boolean' || !Array.isArray(snapshot.assignments) || !Array.isArray(snapshot.transitions)) {
+  const add = (code, at, path) => issues.push(path === undefined ? { code, at } : { code, at, path });
+  if (!object(snapshot) || snapshot.version !== 2 || !sha(snapshot.main) || !text(snapshot.source) ||
+      typeof snapshot.inventoryComplete !== 'boolean' || !Array.isArray(snapshot.assignments) || !Array.isArray(snapshot.transitions) ||
+      !object(snapshot.coordination) || !text(snapshot.coordination.coordinator) || !text(snapshot.coordination.evidence) ||
+      !Array.isArray(snapshot.coordination.shared)) {
     return { assignments: 0, transitions: 0, incomplete: true, issues: [{ code: 'INVALID_SNAPSHOT', at: 'snapshot' }] };
   }
   const observations = new Map();
@@ -152,7 +170,17 @@ export function checkSnapshot(git, snapshot) {
   let main;
   try { main = observe('refs/remotes/origin/main', 'snapshot.main'); } catch { add('MAIN_REF_UNAVAILABLE', 'snapshot.main'); }
   if (main && snapshot.main !== main) add('STALE_MAIN', 'snapshot.main');
-  const ids = new Set(), tasks = new Map(), writers = [];
+  const ids = new Set(), tasks = new Map(), writers = [], deliveries = new Map();
+  const reservations = [];
+  for (const [i, r] of snapshot.coordination.shared.entries()) {
+    const at = `coordination.shared[${i}]`;
+    if (!object(r) || !validScope(r.path) || !text(r.assignmentId) || !text(r.evidence)) {
+      add('INVALID_SHARED_RESERVATION', at); continue;
+    }
+    const path = scope(r.path);
+    if (reservations.some(q => overlaps(q.path, path))) add('OVERLAPPING_SHARED_RESERVATION', at, path);
+    reservations.push({ at, path, assignmentId: r.assignmentId });
+  }
   for (const [i, a] of snapshot.assignments.entries()) {
     const at = `assignments[${i}]`;
     if (!object(a) || !text(a.taskId) || !text(a.assignmentId) || !text(a.owner) || !validBranch(a.branch) ||
@@ -177,7 +205,36 @@ export function checkSnapshot(git, snapshot) {
         if (a.branch === w.branch) add('MULTIPLE_BRANCH_WRITERS', `${w.at},${at}`);
         if (paths.some(p => w.paths.some(q => overlaps(p, q)))) add('OVERLAPPING_WRITE_SCOPE', `${w.at},${at}`);
       }
-      writers.push({ at, branch: a.branch, paths });
+      const writer = { at, branch: a.branch, paths, assignmentId: a.assignmentId, ownership: a.ownership };
+      writers.push(writer);
+      if (!sha(a.assignmentBase) || !text(a.assignmentBaseEvidence) || !pathList(a.deliveryPaths) || !validOwnership(a.ownership)) {
+        add('INVALID_WRITER_EVIDENCE', at);
+      } else {
+        const deliveryPaths = a.deliveryPaths.map(scope);
+        if (!paths.every(p => covers(deliveryPaths, p))) add('WRITE_SCOPE_OUTSIDE_DELIVERY', at);
+        if (['unknown', 'conflict'].includes(a.ownership.workspace) && (a.state !== 'Blocked' || a.outcome !== 'BLOCKED')) {
+          add('UNRESOLVED_WRITER_STATE', at);
+        }
+        if (a.ownership.kind === 'transfer' && a.ownership.previous.assignmentId === a.assignmentId) add('INVALID_TRANSFER', at);
+        try {
+          if (!git.ancestor(a.base, a.assignmentBase) || !git.ancestor(a.assignmentBase, a.head)) {
+            add('INVALID_ASSIGNMENT_BASE', at);
+          } else {
+            const inspect = (base, allowed, code, collect = false) => {
+              for (const p of git.changedPaths(base, a.head)) {
+                if (!validPath(p) || p.endsWith('/')) { add('INVALID_CHANGED_PATH', at); continue; }
+                if (!covers(allowed, p)) add(code, at, p);
+                if (collect) {
+                  if (deliveries.has(p)) add('DELIVERY_PATH_OVERLAP', `${deliveries.get(p)},${at}`, p);
+                  else deliveries.set(p, at);
+                }
+              }
+            };
+            inspect(a.base, deliveryPaths, 'OUTSIDE_DELIVERY_SCOPE', true);
+            inspect(a.assignmentBase, paths, 'OUTSIDE_ASSIGNMENT_SCOPE');
+          }
+        } catch { add('DIFF_EVIDENCE_UNAVAILABLE', at); }
+      }
     }
     try { if (observe(`refs/remotes/origin/${a.branch}`, at) !== a.head) add('STALE_HEAD', at); }
     catch { add('BRANCH_REF_UNAVAILABLE', at); }
@@ -206,6 +263,31 @@ export function checkSnapshot(git, snapshot) {
     if (a.outcome === 'PARTIAL' && required.some(c => !c || c.result !== 'PASS')) add('MISLEADING_OUTCOME', at);
     if (a.outcome === 'PASS' && (!a.acceptanceVerified || a.base !== main || required.some(c => !c || c.result !== 'PASS'))) {
       add('UNSUPPORTED_PASS', at);
+    }
+  }
+  // A file at one delivery path may conflict with a directory in another delivery.
+  for (const [path, at] of deliveries) {
+    let end = path.lastIndexOf('/');
+    while (end !== -1) {
+      const parent = path.slice(0, end), other = deliveries.get(parent);
+      if (other && other !== at) add('DELIVERY_PREFIX_CONFLICT', `${other},${at}`, path);
+      end = parent.lastIndexOf('/');
+    }
+  }
+  for (const w of writers) {
+    for (const path of SHARED_PATHS.filter(p => w.paths.some(q => overlaps(p, q)))) {
+      if (!reservations.some(r => r.path === path && r.assignmentId === w.assignmentId)) add('MISSING_SHARED_RESERVATION', w.at, path);
+    }
+    for (const r of reservations.filter(r => w.paths.some(p => overlaps(p, r.path)))) {
+      if (r.assignmentId !== w.assignmentId) add('SHARED_WRITER_CONFLICT', w.at, r.path);
+    }
+    if (validOwnership(w.ownership) && w.ownership.kind === 'transfer' && ids.has(w.ownership.previous.assignmentId)) {
+      add('PREVIOUS_ASSIGNMENT_STILL_PRESENT', w.at);
+    }
+  }
+  for (const r of reservations) {
+    if (!writers.some(w => w.assignmentId === r.assignmentId && w.paths.some(p => overlaps(p, r.path)))) {
+      add('ORPHAN_SHARED_RESERVATION', r.at, r.path);
     }
   }
   const transitions = new Set();
@@ -251,7 +333,7 @@ export function audit(git, { ref = 'HEAD', paths = [], docsOnly = false, snapsho
   const issues = [...docs.issues, ...list(evidence?.issues)];
   const status = issues.length ? 'FAIL' : evidence?.incomplete ? 'INCOMPLETE' : 'PASS';
   return { mode: docsOnly ? 'docs-only' : 'snapshot', ref: commit, status,
-    coverage: 'Local Git objects and supplied assertions only; no live authority, inventory or Project verification',
+    coverage: 'Local Git objects, net committed path diffs and supplied assertions only; no live authority, inventory, exclusive lock or Project verification',
     docs: docs.docs, links: docs.links, anchors: docs.anchors, assignments: evidence?.assignments ?? null,
     transitions: evidence?.transitions ?? null, issues };
 }

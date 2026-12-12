@@ -19,18 +19,23 @@ Choose exactly one mode. `--ref` accepts HEAD or a full 40-character lowercase c
 
 Docs-only mode checks supported single-line inline relative links and image targets against the exact Git tree, and simple Markdown heading/explicit HTML anchors. Relative path escape, missing regular files/directories and symlink targets are reported. Fenced and inline code examples and external URLs are excluded. This is a limited scanner, not a complete CommonMark/GitHub parser: reference-style links, nested or complex link syntax, setext headings and external/pinned URL destinations are not exhaustively checked. Inspect unsupported constructs manually. A docs-only PASS does not include ownership, lifecycle or validation coverage.
 
-## Assignment snapshot (version 1)
+## Assignment snapshot (version 2)
 
-The coordinator supplies a temporary, redacted JSON snapshot, collected from approved task briefs, exact Git refs, current rules/check evidence and canonical Project evidence. Do not commit secrets, credentials or private data. Verify repository identity and fetch/observe the appropriate origin refs separately before running. The checker compares against local refs/remotes/origin/main and refs/remotes/origin/<branch>; those refs are not proof of current remote state. Missing observations, conflicting evidence or incomplete inventory must remain explicit.
+The coordinator supplies a temporary, redacted version 2 JSON snapshot, collected from approved task briefs, exact Git refs, current rules/check evidence, writer assignments, shared-file reservations and canonical Project evidence. Version 1 is deliberately rejected with INVALID_SNAPSHOT: it lacks the approved baseline, delivery scope and ownership evidence needed for actual diff validation. Reconstruct those fields from verified evidence; do not just change the version number. No persisted second registry or package dependency is introduced. Do not commit secrets, credentials or private data. Verify repository identity and fetch/observe the appropriate origin refs separately before running. The checker compares against local refs/remotes/origin/main and refs/remotes/origin/<branch>; those refs are not proof of current remote state. Missing observations, conflicting evidence or incomplete inventory must remain explicit.
 
 The following is a synthetic shape example only; replace placeholder hashes, labels, paths and evidence with verified values. It is not a task assignment, an approval or a claim about a real PR.
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "main": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "source": "coordinator inventory receipt",
   "inventoryComplete": false,
+  "coordination": {
+    "coordinator": "identified coordinating owner",
+    "evidence": "verified coordinator assignment inventory",
+    "shared": []
+  },
   "assignments": [
     {
       "taskId": "example-task",
@@ -45,6 +50,15 @@ The following is a synthetic shape example only; replace placeholder hashes, lab
       "briefBlob": "cccccccccccccccccccccccccccccccccccccccc",
       "approvalEvidence": "verified owner scope receipt",
       "allowedPaths": ["src/features/example/", ".ai/tasks/example.md"],
+      "deliveryPaths": ["src/features/example/", ".ai/tasks/example.md"],
+      "assignmentBase": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "assignmentBaseEvidence": "verified assignment-start head and scope receipt",
+      "ownership": {
+        "kind": "initial",
+        "evidence": "verified current writer assignment",
+        "workspace": "clear",
+        "workspaceEvidence": "verified workspace/competing-writer observations"
+      },
       "outcome": "REVIEW",
       "acceptanceVerified": false,
       "validationPolicyEvidence": "current required-check policy receipt",
@@ -68,6 +82,26 @@ The following is a synthetic shape example only; replace placeholder hashes, lab
 - Each brief must be a regular Markdown file under .ai/tasks/ (not the template), present at the assignment head and matching its exact Git blob SHA. Branch/base/head and base ancestry are checked using local Git. The checker re-observes refs at the end; this is not an atomic snapshot.
 - Outcomes follow the proposed governance workflow (PASS, REVIEW, PARTIAL, BLOCKED). Required-check names come from the actual applicable policy receipt; if none apply, supply a nonempty noRequiredChecksReason. Include current check rows only, with exact head/base and evidence; result values are PASS, FAIL, PENDING, UNAVAILABLE, NOT_RUN, SKIPPED or N/A. Historical results belong in historical evidence, not the current rows. Required FAIL, UNAVAILABLE, NOT_RUN, SKIPPED or N/A and blocked assignments require BLOCKED. PENDING is a known queued/running required check and may support REVIEW, not PASS or PARTIAL; the caller must verify the supplied check evidence. Missing required-check rows are findings, not assumed pending results. PARTIAL requires all required checks to pass, with only non-blocking evidence incomplete. Supplemental NOT_RUN remains explicit and does not automatically block required-check success. PASS requires accepted criteria, the observed main base and current required PASS rows. Task phase, handoff outcome, individual check result and Project status are separate; checker consistency PASS is not task acceptance.
 - inventoryComplete is an explicit coordinator assertion; use false when any current assignment or evidence is missing. The checker cannot discover omitted assignments, prove that the supplied owner approval is authentic, authenticate App-owned check results, inspect other agents' unpublished work, or independently validate a live Project board. The caller must do those checks. A supplied assertion is not authorization.
+
+## Actual committed diff and coordination
+
+For every write assignment, supply both scopes and their verified Git baselines:
+
+| Field | Meaning |
+| --- | --- |
+| base | Approved delivery base (ancestor of candidate and observed main) |
+| deliveryPaths | Cumulative approved delivery scope, including previous approved slices on this candidate |
+| assignmentBase | Actual verified head at the beginning of the current writer assignment, after any separately approved base reconciliation |
+| assignmentBaseEvidence | Receipt tying that head to the approved assignment and scope; never reset it to hide later changes |
+| allowedPaths | Current writer's narrower literal paths, including its brief; must be contained within deliveryPaths |
+
+The checker verifies base -> assignmentBase -> head ancestry, then compares base-to-head net committed changes to deliveryPaths and assignmentBase-to-head net committed changes to allowedPaths. Earlier approved changes can remain outside a later narrower assignment; they must still be inside deliveryPaths. NUL-delimited Git diff, rename detection disabled, checks additions, deletions, modifications, mode-only changes and both rename endpoints. Spaces and literal brackets are supported; control characters, invalid UTF-8 and unavailable diff evidence fail closed. The check is a net-tree comparison, not a per-commit audit of transient/reverted edits, semantic/hunk authorization, uncommitted changes or history provenance. A synchronized base or scope change requires explicit evidence and a new verified checkpoint, not a silently moved baseline.
+
+The ephemeral coordination object names the coordinator and provenance. Every current writer or blocked reservation touching .ai/current.md, package.json, package-lock.json or .github/workflows needs a matching exact shared-path reservation in coordination.shared: each row has path, assignmentId and nonempty evidence of the coordinator's decision. Add other common files/directories (generated paths, shared contracts, lockfiles, tests) as reservations when applicable. No overlapping reservations, orphan reservations or conflicting writer claims. The coordinator assigns one writer at a time; another writer may investigate read-only. Before publication/integration, re-observe the exact heads and reconcile shared changes without overwriting branch-owned checkpoints. Sequence overlapping deliveries; never silently copy a stale shared router or lockfile from a frozen source. The checker reports net delivery path/prefix collisions among current write assignments separately from current allowed-path overlap; these are conservative integration findings, not proof of actual simultaneous edits. Read-only frozen references do not reserve paths or participate as writers. Do not disguise an active writer as a reference to clear a finding.
+
+Every writer supplies ownership.kind (initial or transfer), ownership.evidence (verified assignment), ownership.workspace (clear, preserved, unknown, conflict) and ownership.workspaceEvidence. Clear means verified no competing unpublished changes; preserved means the preserved work has been reconciled and safe takeover established, not merely saved somewhere. Unknown/conflict requires Blocked/BLOCKED. A transfer also needs ownership.previous containing assignmentId, owner, disposition (Released or Replaced by owner), and evidence. The previous assignment ID must be distinct and absent from the current assignment inventory. The coordinator verifies real release/replacement, authority, current worktree, prior unpublished changes and exact refs outside this checker. A transfer receipt or matching expected head is not an atomic cross-workspace lock. Recheck the assignment and expected head immediately before a non-force compare-and-swap publication and read back the result; if they move or ownership becomes uncertain, stop writes and preserve both workspaces. No force push, cleanup, new PR or branch creation follows from this protocol.
+
+Important finding codes: OUTSIDE_DELIVERY_SCOPE, OUTSIDE_ASSIGNMENT_SCOPE, INVALID_ASSIGNMENT_BASE, DIFF_EVIDENCE_UNAVAILABLE, INVALID_CHANGED_PATH, DELIVERY_PATH_OVERLAP, DELIVERY_PREFIX_CONFLICT, MISSING_SHARED_RESERVATION, SHARED_WRITER_CONFLICT, OVERLAPPING_SHARED_RESERVATION, ORPHAN_SHARED_RESERVATION, INVALID_WRITER_EVIDENCE, INVALID_TRANSFER, PREVIOUS_ASSIGNMENT_STILL_PRESENT and UNRESOLVED_WRITER_STATE. All findings require evidence-based reconciliation; none can be waived by changing the snapshot to omit a writer. An internally consistent blocked assignment is not permission to write or a task PASS. Actual ownership, completeness and authority remain externally verified assertions.
 
 ## Lifecycle transition evidence
 

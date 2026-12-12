@@ -1,7 +1,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, chmodSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +33,8 @@ before(() => {
   put('AGENTS.md', '# Rules\n[Router](.ai/current.md)\n');
   put('docs/space name.md', '# Same\n## Same\n<a id="custom"></a>\n');
   put('src/[id].ts', '// fixture\n');
+  put('src/a/item.txt', 'a0\n'); put('src/ab/item.txt', 'ab0\n');
+  put('package-lock.json', '{}\n');
   symlinkSync('/outside-repository', join(dir, 'docs', 'symbolic.md'));
   main = commit('fixture base');
   run('update-ref', 'refs/remotes/origin/main', main);
@@ -44,11 +46,15 @@ before(() => {
   const assignment = (suffix, head, branch, writePath) => ({ taskId: `task-${suffix}`, assignmentId: `session-${suffix}`, owner: `writer-${suffix}`,
     mode: 'write', state: 'Active', branch, head, base: main, brief: `.ai/tasks/${suffix}.md`,
     briefBlob: git.tree(head).get(`.ai/tasks/${suffix}.md`).sha, approvalEvidence: 'synthetic scope receipt',
-    allowedPaths: [writePath, `.ai/tasks/${suffix}.md`], outcome: 'REVIEW', acceptanceVerified: false,
+    allowedPaths: [writePath, `.ai/tasks/${suffix}.md`], deliveryPaths: ['src/', `.ai/tasks/${suffix}.md`],
+    assignmentBase: main, assignmentBaseEvidence: 'synthetic initial head',
+    ownership: { kind: 'initial', evidence: 'synthetic assignment', workspace: 'clear', workspaceEvidence: 'isolated fixture' },
+    outcome: 'REVIEW', acceptanceVerified: false,
     validationPolicyEvidence: 'synthetic policy receipt', requiredChecks: ['fixture'], checks: [{ name: 'fixture', result: 'PASS', head, base: main, evidence: 'synthetic check receipt' }] });
-  baseSnapshot = { version: 1, main, source: 'synthetic coordinator inventory', inventoryComplete: true,
+  baseSnapshot = { version: 2, main, source: 'synthetic coordinator inventory', inventoryComplete: true,
+    coordination: { coordinator: 'fixture coordinator', evidence: 'synthetic complete inventory', shared: [] },
     assignments: [assignment('a', headA, 'slice-a', 'src/a/'), assignment('b', headB, 'slice-b', 'src/b/')], transitions: [] };
-  input = join(dir, 'snapshot.json'); writeFileSync(input, JSON.stringify(baseSnapshot));
+  input = join(dir, '.git', 'snapshot.json'); writeFileSync(input, JSON.stringify(baseSnapshot));
 });
 after(() => { if (dir) rmSync(dir, { recursive: true, force: true }); });
 
@@ -66,7 +72,7 @@ test('incomplete inventory cannot produce full PASS', () => {
 });
 test('missing or malformed snapshot fails', () => {
   assert.ok(codes(checkSnapshot(git, undefined)).includes('INVALID_SNAPSHOT'));
-  finding(s => { s.version = 2; }, 'INVALID_SNAPSHOT');
+  finding(s => { s.version = 1; }, 'INVALID_SNAPSHOT');
 });
 test('missing task record at assignment HEAD', () => finding(s => {
   s.assignments[0].brief = '.ai/tasks/missing.md'; s.assignments[0].allowedPaths.push(s.assignments[0].brief);
@@ -96,6 +102,118 @@ test('write paths are literal repository paths, not traversal or glob', () => {
 test('writer scope must include its brief and cannot target main', () => {
   finding(s => { s.assignments[0].allowedPaths.pop(); }, 'INVALID_WRITE_SCOPE');
   finding(s => { s.assignments[0].branch = 'main'; }, 'INVALID_WRITE_SCOPE');
+});
+// Candidate commits exist only in this disposable repository. Restore the tracking ref after each check.
+function candidate(parent, edit) {
+  run('switch', '-q', '--detach', parent);
+  try { edit(); return commit('synthetic scope candidate'); }
+  finally { run('switch', '-q', 'main'); }
+}
+function inspectCandidate(head, edit = () => {}) {
+  const s = structuredClone(baseSnapshot), a = s.assignments[0];
+  a.head = head; a.briefBlob = git.tree(head).get(a.brief).sha; a.checks[0].head = head;
+  edit(s, a);
+  run('update-ref', 'refs/remotes/origin/slice-a', head, headA);
+  try { return checkSnapshot(gitReader(dir), s); }
+  finally { run('update-ref', 'refs/remotes/origin/slice-a', headA, head); }
+}
+const pathsFor = (report, code) => report.issues.filter(x => x.code === code).map(x => x.path).sort();
+test('actual net committed additions and component-prefix escapes are detected', () => {
+  const h = candidate(headA, () => { put('outside.txt', 'x'); put('src/ab/escape.txt', 'x'); put('src/a/inside space.txt', 'x'); });
+  const r = inspectCandidate(h);
+  assert.deepEqual(pathsFor(r, 'OUTSIDE_DELIVERY_SCOPE'), ['outside.txt']);
+  assert.deepEqual(pathsFor(r, 'OUTSIDE_ASSIGNMENT_SCOPE'), ['outside.txt', 'src/ab/escape.txt']);
+});
+test('actual deletion, mode change and both rename endpoints are checked', () => {
+  const h = candidate(headA, () => { renameSync(join(dir, 'src/a/item.txt'), join(dir, 'src/a/renamed.txt')); rmSync(join(dir, 'src/ab/item.txt')); chmodSync(join(dir, 'src/[id].ts'), 0o755); });
+  const r = inspectCandidate(h, (s, a) => { a.allowedPaths = ['src/a/renamed.txt', a.brief]; });
+  assert.deepEqual(pathsFor(r, 'OUTSIDE_ASSIGNMENT_SCOPE'), ['src/[id].ts', 'src/a/item.txt', 'src/ab/item.txt']);
+  assert.deepEqual(git.changedPaths(main, h).sort(), ['.ai/tasks/a.md', 'src/[id].ts', 'src/a/item.txt', 'src/a/renamed.txt', 'src/ab/item.txt']);
+});
+test('invalid changed path is rejected even under an allowed directory', () => {
+  const h = candidate(headA, () => put('src/a/line\nbreak.txt', 'x'));
+  assert.ok(codes(inspectCandidate(h)).includes('INVALID_CHANGED_PATH'));
+});
+test('non-UTF8 Git paths fail closed rather than matching replacement characters', () => {
+  const h = candidate(headA, () => writeFileSync(Buffer.concat([Buffer.from(join(dir, 'src/a') + '/'), Buffer.from([0xff])]), 'x'));
+  assert.ok(codes(inspectCandidate(h)).includes('DIFF_EVIDENCE_UNAVAILABLE'));
+});
+test('unavailable diff evidence fails closed', () => {
+  assert.ok(codes(checkSnapshot({ ...git, changedPaths: () => { throw new Error('missing object'); } }, baseSnapshot)).includes('DIFF_EVIDENCE_UNAVAILABLE'));
+});
+test('current assignment baseline permits earlier authorized delivery changes', () => {
+  const earlier = candidate(headA, () => put('src/ab/older.txt', 'prior authorized work'));
+  const h = candidate(earlier, () => put('src/a/new.txt', 'current work'));
+  const r = inspectCandidate(h, (s, a) => { a.assignmentBase = earlier; a.assignmentBaseEvidence = 'prior reviewed checkpoint'; });
+  assert.deepEqual(r.issues, []);
+  assert.ok(codes(inspectCandidate(h)).includes('OUTSIDE_ASSIGNMENT_SCOPE'));
+});
+test('assignment baseline cannot hide an out-of-delivery path', () => {
+  const h = candidate(headA, () => put('outside.txt', 'x'));
+  const r = inspectCandidate(h, (s, a) => { a.assignmentBase = h; });
+  assert.deepEqual(pathsFor(r, 'OUTSIDE_DELIVERY_SCOPE'), ['outside.txt']);
+  assert.deepEqual(pathsFor(r, 'OUTSIDE_ASSIGNMENT_SCOPE'), []);
+});
+test('writer needs a revision-bound baseline, delivery scope and ownership evidence', () => {
+  for (const key of ['assignmentBase', 'assignmentBaseEvidence', 'deliveryPaths', 'ownership']) {
+    finding(s => { delete s.assignments[0][key]; }, 'INVALID_WRITER_EVIDENCE');
+  }
+  finding(s => { s.assignments[0].assignmentBase = headB; }, 'INVALID_ASSIGNMENT_BASE');
+  finding(s => { s.assignments[0].deliveryPaths = ['src/a/']; }, 'WRITE_SCOPE_OUTSIDE_DELIVERY');
+});
+test('shared router, package files and CI require designated coordinator reservations', () => {
+  for (const path of ['.ai/current.md', 'package.json', 'package-lock.json', '.github/workflows']) {
+    const change = s => { const a = s.assignments[0]; a.allowedPaths.push(path); a.deliveryPaths.push(path); };
+    finding(change, 'MISSING_SHARED_RESERVATION');
+    assert.deepEqual(mutated(s => { change(s); s.coordination.shared.push({ path, assignmentId: 'session-a', evidence: 'fixture coordinator decision' }); }).issues, []);
+  }
+});
+test('shared reservations must be exclusive and match a current writer', () => {
+  const row = { path: 'src/a', assignmentId: 'session-a', evidence: 'fixture' };
+  finding(s => { s.coordination.shared.push(row, row); }, 'OVERLAPPING_SHARED_RESERVATION');
+  finding(s => { s.coordination.shared.push({ ...row, assignmentId: 'absent' }); }, 'ORPHAN_SHARED_RESERVATION');
+  finding(s => { s.coordination.shared.push({ ...row, assignmentId: 'session-b' }); }, 'SHARED_WRITER_CONFLICT');
+});
+test('overlapping cumulative delivery diffs are distinct from current writer overlap', () => {
+  const h = candidate(headA, () => put('.ai/tasks/b.md', '# Task B\nEarlier branch-local update\n'));
+  const r = inspectCandidate(h, (s, a) => { a.assignmentBase = h; a.deliveryPaths.push('.ai/tasks/b.md'); });
+  assert.deepEqual(pathsFor(r, 'DELIVERY_PATH_OVERLAP'), ['.ai/tasks/b.md']);
+  assert.ok(!codes(r).includes('OVERLAPPING_WRITE_SCOPE'));
+});
+test('cumulative file-directory collisions are reported across delivery trees', () => {
+  const a = candidate(headA, () => put('src/new/child.txt', 'directory side'));
+  const b = candidate(headB, () => put('src/new', 'file side'));
+  run('update-ref', 'refs/remotes/origin/slice-b', b, headB);
+  try {
+    const r = inspectCandidate(a, (s, x) => {
+      x.assignmentBase = a;
+      const y = s.assignments[1]; y.head = b; y.assignmentBase = b;
+      y.briefBlob = git.tree(b).get(y.brief).sha; y.checks[0].head = b;
+    });
+    assert.deepEqual(pathsFor(r, 'DELIVERY_PREFIX_CONFLICT'), ['src/new/child.txt']);
+    assert.ok(!codes(r).includes('OVERLAPPING_WRITE_SCOPE'));
+  } finally { run('update-ref', 'refs/remotes/origin/slice-b', headB, b); }
+});
+test('unreconciled workspace cannot claim an active writer', () => {
+  for (const workspace of ['unknown', 'conflict']) {
+    finding(s => { s.assignments[0].ownership.workspace = workspace; }, 'UNRESOLVED_WRITER_STATE');
+    assert.deepEqual(mutated(s => { const a = s.assignments[0]; a.ownership.workspace = workspace; a.state = 'Blocked'; a.outcome = 'BLOCKED'; }).issues, []);
+  }
+});
+test('transfer requires prior release or owner replacement and no current old assignment', () => {
+  const transfer = s => { const a = s.assignments[0]; a.ownership.kind = 'transfer'; a.ownership.previous = { assignmentId: 'old-session', owner: 'old writer', disposition: 'Replaced', evidence: 'fixture owner decision' }; };
+  assert.deepEqual(mutated(transfer).issues, []);
+  finding(s => { transfer(s); s.assignments[0].ownership.previous.disposition = 'Unknown'; }, 'INVALID_WRITER_EVIDENCE');
+  finding(s => { transfer(s); s.assignments[0].ownership.previous.assignmentId = 'session-b'; }, 'PREVIOUS_ASSIGNMENT_STILL_PRESENT');
+  finding(s => { transfer(s); s.assignments[0].ownership.previous.assignmentId = 'session-a'; }, 'INVALID_TRANSFER');
+});
+test('stale expected-head non-force compare and swap preserves the winner', () => {
+  const h = candidate(headA, () => put('src/a/item.txt', 'winner'));
+  run('update-ref', 'refs/remotes/origin/slice-a', h, headA);
+  try {
+    assert.throws(() => run('update-ref', 'refs/remotes/origin/slice-a', headA, headA));
+    assert.equal(run('rev-parse', 'refs/remotes/origin/slice-a'), h);
+  } finally { run('update-ref', 'refs/remotes/origin/slice-a', headA, h); }
 });
 test('stale HEAD and missing local tracking ref are distinct', () => {
   finding(s => { s.assignments[0].head = main; }, 'STALE_HEAD');
