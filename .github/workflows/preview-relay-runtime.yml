@@ -1,0 +1,72 @@
+name: Preview relay runtime checks
+
+# Disposable PR validation only. No deployment, protected Environment,
+# real secrets, Codespace access, Expo credential, or production trigger.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+    paths:
+      - '.github/scripts/codespaces/event-relay/**'
+      - 'tests/preview-relay/**'
+      - '.github/workflows/preview-relay-runtime.yml'
+      - '.nvmrc'
+
+permissions:
+  contents: read
+
+jobs:
+  workerd:
+    name: Cloudflare workerd integration (isolated)
+    if: >-
+      ${{ github.repository == 'im-tnyx/TK-Money' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'im-tnyx' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+      MINIFLARE_VERSION: '5.20261207.1'
+    steps:
+      - name: Check out PR merge candidate without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Set up repository Node version
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Resolve isolated test runtime (no lifecycle scripts)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          node -e 'if (process.versions.node.split(".")[0] !== "24") process.exit(1)'
+          toolchain="$(mktemp -d "$RUNNER_TEMP/tanik-relay-tools.XXXXXXXX")"
+          printf '{"name":"tanik-relay-runtime-test","private":true}\n' > "$toolchain/package.json"
+          (
+            cd "$toolchain"
+            npm install --ignore-scripts --no-audit --no-fund --save-exact --registry=https://registry.npmjs.org/ --userconfig=/dev/null "miniflare@$MINIFLARE_VERSION"
+          )
+          printf 'RELAY_TEST_TOOLCHAIN=%s\n' "$toolchain" >> "$GITHUB_ENV"
+          sha256sum "$toolchain/package-lock.json"
+          npm ls --prefix "$toolchain" miniflare workerd
+      - name: Run actual Worker and SQLite Durable Object integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Use the installed, matching optional Linux binary, without running
+          # the workerd npm install hook or fetching an unpinned executable.
+          binary="$(node -e '
+            const {createRequire}=require("node:module");
+            const r=createRequire(process.env.RELAY_TEST_TOOLCHAIN+"/package.json");
+            const m=createRequire(r.resolve("miniflare"));
+            const w=createRequire(m.resolve("workerd"));
+            process.stdout.write(w.resolve("@cloudflare/workerd-linux-64/bin/workerd"));
+          ')"
+          test -x "$binary"
+          export MINIFLARE_WORKERD_PATH="$binary"
+          "$binary" --version
+          node --test tests/preview-relay/workerd.test.mjs

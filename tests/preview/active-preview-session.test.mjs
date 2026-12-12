@@ -8,21 +8,26 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import {
   eligibleActivePR, publicApiUrl, workerEnvironment, publicGitEnvironment,
-  validSession, readSession, writeSession, refreshActiveRevision, runSessionCycle, requireWorkerReady, POLL_MS,
+  validSession, readSession, writeSession, refreshActiveRevision, runSessionCycle, requireWorkerReady, runWorker,
   createMetadataReader, takeLocalMetadataToken, activeDiagnostic,
-  readPendingRefresh, recoverInterruptedRefresh, beginPendingRefresh, finishPendingRefresh,
-  prepareSource, refreshRetryDelay, requireIdleGit,
+  readPendingRefresh, recoverInterruptedRefresh, beginPendingRefresh, finishPendingRefresh, retargetPendingRefresh,
+  prepareSource, prepareEventSource, refreshRetryDelay, requireIdleGit, createEventCycleCallbacks, createEventReceiverBinding,
 } from '../../.github/scripts/codespaces/active-preview-session.mjs';
 import { buildActivePreviewProgram } from '../../.github/scripts/codespaces/build-active-preview-program.mjs';
+import { openActiveEventLifecycle, openControllerEventLifecycle } from '../../.github/scripts/codespaces/event-relay/lifecycle.mjs';
+import { createManualIssuer } from '../../.github/scripts/codespaces/event-relay/issuer.mjs';
+import { base64url } from '../../.github/scripts/codespaces/event-relay/protocol.mjs';
+import { webcrypto } from 'node:crypto';
 import { requireSourceDiff } from '../../.github/scripts/codespaces/verify-preview-source-tree.mjs';
 import { ACTIVE_REFRESH_PENDING_FILE, installLockedDependencies,
   requireCompleteDependencies, requireNoInterruptedRefresh, withStartupLock } from '../../scripts/codespaces/start-codespace-expo.mjs';
 
 const head = 'a'.repeat(40), base = 'b'.repeat(40), next = 'c'.repeat(40);
-const generation = '11111111-1111-1111-1111-111111111111';
+const generation = '11111111-1111-4111-8111-111111111111';
 const boot = '22222222-2222-2222-2222-222222222222:10';
 const repo = { id: 1475367706, full_name: 'im-tnyx/TK-Money' };
-const metro = { pid: 1234, startTicks: '42', bootId: boot.split(':')[0], port: 8081 };
+const metro = { pid: 1234, startTicks: '42', bootId: boot.split(':')[0], port: 8081,
+  custodyId: '66666666-6666-4666-8666-666666666666' };
 const session = { generation, boot, name: 'fixture-preview', id: '42', pr: 22,
   branch: 'feat/source', platform: 'all', head, base, mergeBase: base,
   workerPid: 1235, workerTicks: '43', metro };
@@ -35,6 +40,8 @@ function fixture(overrides = {}) {
   const events = [];
   return { events, ops: {
     requireLocal: async () => { events.push('local'); },
+    requireEventAdmission: () => true,
+    requirePublicationCustody: () => { events.push('publication-custody'); return true; },
     read: async path => { assert.equal(path, 'pulls/22'); events.push('read'); return pr(); },
     select: async () => { events.push('select'); return selected; },
     prepare: async () => { events.push('prepare'); },
@@ -122,7 +129,6 @@ test('observer has fixed public endpoint and strips credentials and Git config i
   }
   assert.equal(publicGitEnvironment(env).GIT_CONFIG_GLOBAL, '/dev/null');
   assert.equal(publicGitEnvironment(env).GIT_TERMINAL_PROMPT, '0');
-  assert.ok(POLL_MS >= 90_000);
 });
 
 test('private active state is generation-bound and rejects unsafe state files', { skip: process.platform !== 'linux' }, () => {
@@ -155,12 +161,18 @@ test('trusted packed worker is built from infrastructure files and never starts 
   assert.doesNotMatch(worker, /gh codespace|\/user\/codespaces\/|StartCodespace|--start|EXPO_TOKEN:/);
   assert.match(worker, /withStartupLock\(STATE/);
   assert.match(worker, /syncSelected\(before, target, false, true\)/);
+  assert.match(worker, /syncSelected\(before, target, false, true, event\.checkpoint, event\.signal\)/);
   assert.match(worker, /verifyServedSource\(selected.head, platform, selected.mergeBase\)/);
+  assert.match(worker, /verifyServedSource\(selected.head, platform, selected.mergeBase, event\.signal, event\.checkpoint\)/);
   const workflow = createRequire(import.meta.url)('js-yaml').load(read('.github/workflows/expo-pr-preview.yml'));
   assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
   const live = workflow.jobs.codespaces_live.steps.map(step => step.run ?? '').join('\n');
-  assert.ok(live.indexOf(' - disarm ') < live.indexOf('codespace cp') && live.includes(' - disarm '));
-  assert.ok(live.indexOf('trusted-metro-source-probe.mjs"\n') < live.lastIndexOf(' - activate '));
+  const disarm = 'run-active-preview-login.mjs disarm';
+  const activate = 'run-active-preview-login.mjs activate';
+  assert.ok(live.includes(disarm) && live.indexOf(disarm) < live.indexOf('codespace cp'));
+  assert.ok(!live.includes(activate));
+  assert.match(live, /trusted-metro-source-probe\.mjs/);
+  assert.doesNotMatch(worker, /POLL_MS|active-preview-worker\.mjs|for\s*\(\s*;;\s*\)/);
   assert.match(live, /build-active-preview-program\.mjs/);
   const stop = workflow.jobs.codespaces_stop;
   assert.doesNotMatch(JSON.stringify(stop), /codespace ssh|codespace cp|\/start/);
@@ -223,6 +235,11 @@ test('packed controller executes its full import graph and disarms under real Li
     ]) {
       assertDenied(execute(name, id, env), code);
     }
+    assertDenied(spawnSync(process.execPath, ['--input-type=module', '-', 'activate',
+      'fixture-preview', '42', '22', head, base, session.mergeBase, 'all'], {
+      input: program, cwd: project, env: context, encoding: 'utf8', timeout: 15000,
+      maxBuffer: 4 * 1024 * 1024,
+    }), 'ACTIVE_POLLING_DISABLED');
     const alias = join(dir, 'alias');
     symlinkSync(project, alias, 'dir');
     const aliasedProgram = buildActivePreviewProgram(path =>
@@ -291,46 +308,9 @@ test('authenticated metadata respects exhausted quota and distinguishes denied a
     error.message === 'ACTIVE_METADATA_NETWORK_FAILED' && !String(error).includes(token));
 });
 
-test('packed detached worker accepts a synthetic credential only by IPC and exits when no generation exists',
-  { skip: process.platform !== 'linux', timeout: 20000 }, async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'tk-active-ipc-'));
-    const project = join(dir, 'project'), home = join(dir, 'home');
-    let child;
-    try {
-      mkdirSync(join(project, 'config'), { recursive: true });
-      mkdirSync(home, { mode: 0o700 });
-      writeFileSync(join(project, 'config/expo-project.json'), '{"owner":"tnyx-23"}');
-      const root = new URL('../../', import.meta.url);
-      const program = buildActivePreviewProgram(path =>
-        readFileSync(new URL(path, root), 'utf8').replaceAll('/workspaces/TK-Money', project)
-          .replace('export const POLL_MS = 90_000;', 'export const POLL_MS = 20;'));
-      const moduleUrl = JSON.parse(program.split('\n')[0].split(' from ')[1].slice(0, -1));
-      const source = 'import { runWorker } from ' + JSON.stringify(moduleUrl) +
-        ';\nif (process.env.GITHUB_TOKEN || process.env.GH_TOKEN) process.exit(9);\nawait runWorker(process.argv.slice(2));\n';
-      const file = join(dir, 'worker.mjs');
-      writeFileSync(file, source, { mode: 0o600 });
-      child = spawn(process.execPath, [file, generation], { cwd: project, detached: true,
-        env: workerEnvironment({ HOME: home, PATH: process.env.PATH, GITHUB_TOKEN: 'synthetic' }),
-        stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
-      const exited = once(child, 'exit', { signal: AbortSignal.timeout(15000) });
-      // Attach rejection handler even if an earlier assertion fails.
-      exited.catch(() => {});
-      const [ack] = await Promise.all([
-        once(child, 'message', { signal: AbortSignal.timeout(10000) }),
-        new Promise((resolve, reject) => child.send({ generation, metadataToken: 'ghu_' + 'c'.repeat(36) },
-          error => error ? reject(error) : resolve())),
-      ]).then(([message]) => message);
-      assert.equal(ack.generation, generation);
-      assert.equal(ack.pid, child.pid);
-      assert.equal(Object.hasOwn(ack, 'metadataToken'), false);
-      child.disconnect();
-      assert.deepEqual(await exited, [0, null]);
-    } finally {
-      if (child?.connected) child.disconnect();
-      if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
+test('retired periodic worker fails closed without launching or waiting', async () => {
+  await assert.rejects(runWorker([generation]), /ACTIVE_POLLING_DISABLED/);
+});
 
 test('base-only movement must validate the actual new base before updating the active session', async () => {
   const movedBase = 'd'.repeat(40);
@@ -610,6 +590,9 @@ test('hard interruption under real flock leaves a durable recovery checkpoint; o
     // The legacy PID marker may need its existing five-second stale grace.
     await withStartupLock(state, () => {
       assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, boot), /ACTIVE_RECOVERY_REQUIRES_NEW_BOOT/);
+      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, boot.split(':')[0] + ':11'), /ACTIVE_RECOVERY_REQUIRES_NEW_BOOT/);
+      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, 'invalid:11'), /ACTIVE_BOOT_DENIED/);
+      assert.equal(existsSync(path), true);
       assert.throws(() => recoverInterruptedRefresh(path, 'other-preview', session.id, root, newBoot), /ACTIVE_RECOVERY_IDENTITY_DENIED/);
       writeFileSync(join(root, 'source.txt'), 'unsaved owner work\n');
       assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), /ACTIVE_RECOVERY_OWNER_REQUIRED/);
@@ -623,7 +606,14 @@ test('hard interruption under real flock leaves a durable recovery checkpoint; o
       assert.equal(readFileSync(lock, 'utf8'), 'fixture lock');
       rmSync(lock); // fixture owner, never production recovery
       assert.doesNotThrow(() => requireIdleGit(root));
+      const journalPath = join(state, 'metro-custody.jsonl');
+      const reservation = { version: 1, id: metro.custodyId, bootId: newBoot.split(':')[0], initTicks: '10', port: 8084 };
+      writeFileSync(journalPath, JSON.stringify(reservation) + '\n', { mode: 0o600 });
+      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), /ACTIVE_RECOVERY_CUSTODY_DENIED/);
+      assert.equal(existsSync(path), true);
+      writeFileSync(journalPath, JSON.stringify({ ...reservation, bootId: boot.split(':')[0] }) + '\n');
       assert.equal(recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), true);
+      assert.equal(existsSync(journalPath), true, 'source recovery must not remove Metro evidence');
       assert.doesNotThrow(() => requireNoInterruptedRefresh(state));
       assert.equal(git('rev-parse', 'HEAD'), target);
       assert.equal(git('status', '--porcelain=v1'), '');
@@ -657,4 +647,576 @@ test('dependency success stamp is invalidated before installation and incomplete
     assert.throws(() => installLockedDependencies(unsafe, stamp, dir, () => assert.fail('unsafe marker must not install')), /DEPENDENCY_STAMP_UNSAFE/);
     assert.equal(readFileSync(marker, 'utf8'), stamp + '\n');
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+const eventIdentity = { pid: session.workerPid, ticks: session.workerTicks, boot };
+function eventFixture(overrides = {}, lock = async task => task()) {
+  const controller = new AbortController();
+  const { ops, events } = fixture(overrides);
+  let record = structuredClone(session), pending = null, writes = 0, finishes = 0, revokes = 0;
+  const io = {
+    read: () => record,
+    pending: () => pending,
+    begin: (_, target) => { assert.equal(pending, null); pending = { target: target.head }; return pending; },
+    retarget: (expected, target) => {
+      assert.equal(expected, pending);
+      assert.equal(pending.target, session.head);
+      pending = { target: target.head };
+      return pending;
+    },
+    finish: value => { assert.equal(value, pending); pending = null; finishes++; },
+    write: value => { record = value; writes++; },
+    revoke: () => { record = null; revokes++; },
+  };
+  const callbacks = createEventCycleCallbacks(generation, session.pr, eventIdentity, io, ops, lock);
+  return { controller, ops, events, io, callbacks,
+    ctx: { generation, pr: session.pr, trigger: 'commit', signal: controller.signal },
+    snapshot: () => ({ record, pending, writes, finishes, revokes }),
+    replace: value => { record = value; },
+  };
+}
+
+test('event controller requires exact PR, trigger and cancellation signal', async () => {
+  const f = eventFixture();
+  for (const bad of [{ pr: 99 }, { generation: 'other' }, { trigger: 'timer' }, { signal: null }]) {
+    await assert.rejects(f.callbacks.reconcile({ ...f.ctx, ...bad }), /ACTIVE_EVENT_INPUT_DENIED/);
+  }
+  f.controller.abort(Error('fixture private abort reason'));
+  await assert.rejects(f.callbacks.reconcile(f.ctx), /^Error: ACTIVE_REFRESH_ABORTED$/);
+  assert.equal(f.events.length, 0);
+  assert.equal(f.snapshot().pending, null);
+});
+
+test('event controller passes signal and checkpoints to actual cycle stages and publishes once', async () => {
+  const f = eventFixture();
+  for (const name of ['requireLocal', 'read', 'select', 'prepare', 'sync', 'verify']) {
+    const original = f.ops[name];
+    f.ops[name] = async (...args) => {
+      const ctx = args.pop();
+      assert.equal(ctx.signal, f.ctx.signal);
+      assert.equal(typeof ctx.checkpoint, 'function');
+      await ctx.checkpoint();
+      return original(...args);
+    };
+  }
+  assert.equal(await f.callbacks.reconcile(f.ctx), 'refreshed');
+  assert.equal(f.snapshot().record.head, next);
+  assert.equal(f.snapshot().writes, 1);
+  assert.equal(f.snapshot().finishes, 1);
+  assert.equal(f.snapshot().pending, null);
+});
+
+test('event abort at every stage stops later work and retains uncertain mutation checkpoint', async () => {
+  for (const stopAt of ['local', 'read', 'select', 'prepare', 'sync', 'verify', 'last-read']) {
+    const f = eventFixture();
+    let reads = 0, reached = false, callsAfterAbort = 0;
+    for (const [name, label] of [['requireLocal','local'], ['read','read'], ['select','select'],
+      ['prepare','prepare'], ['sync','sync'], ['verify','verify']]) {
+      const original = f.ops[name];
+      f.ops[name] = async (...args) => {
+        if (f.controller.signal.aborted) callsAfterAbort++;
+        const result = await original(...args);
+        if (name === 'read') reads++;
+        if (label === stopAt || (stopAt === 'last-read' && name === 'read' && reads === 3)) {
+          reached = true; f.controller.abort();
+        }
+        return result;
+      };
+    }
+    await assert.rejects(f.callbacks.reconcile(f.ctx), /ACTIVE_REFRESH_ABORTED/);
+    assert.equal(reached, true, stopAt);
+    assert.equal(callsAfterAbort, 0, stopAt);
+    assert.equal(f.snapshot().writes, 0, stopAt);
+    assert.equal(f.snapshot().finishes, 0, stopAt);
+    assert.equal(f.snapshot().pending.target, ['prepare','sync','verify','last-read'].includes(stopAt) ? next : head, stopAt);
+    await f.callbacks.revoke({ generation, pr: session.pr, reason: 'stop' });
+    assert.equal(f.snapshot().revokes, 1);
+    assert.equal(f.snapshot().pending.target, ['prepare','sync','verify','last-read'].includes(stopAt) ? next : head, stopAt);
+  }
+});
+
+test('event generation replacement after sync prevents stale publication and stale cleanup', async () => {
+  const f = eventFixture();
+  const replacement = { ...session, generation: '33333333-3333-3333-3333-333333333333' };
+  f.ops.verify = async () => { f.replace(replacement); return metro; };
+  await assert.rejects(f.callbacks.reconcile(f.ctx), /ACTIVE_GENERATION_CHANGED/);
+  assert.equal(f.snapshot().writes, 0);
+  assert.equal(f.snapshot().finishes, 0);
+  assert.equal(f.snapshot().pending.target, next);
+  await f.callbacks.revoke({ generation, pr: session.pr });
+  assert.equal(f.snapshot().revokes, 0);
+  assert.deepEqual(f.snapshot().record, replacement);
+});
+
+test('event mode does not import base-only drift or mutate unchanged head', async () => {
+  const unchanged = eventFixture({ read: async () => pr(head) });
+  assert.equal(await unchanged.callbacks.reconcile(unchanged.ctx), 'unchanged');
+  assert.equal(unchanged.snapshot().writes, 0);
+  const drift = eventFixture({ read: async () => pr(head, { base: { ...pr().base, sha: next } }),
+    prepare: () => assert.fail('base-only event cannot import') });
+  assert.equal(await drift.callbacks.reconcile(drift.ctx), 'revoked');
+  assert.equal(drift.snapshot().revokes, 1);
+  assert.equal(drift.snapshot().pending, null);
+});
+
+test('event abort while waiting for lifecycle lock never enters reconciliation', async () => {
+  let release, entered = false;
+  const held = new Promise(resolve => { release = resolve; });
+  const f = eventFixture({}, async task => { entered = true; await held; return task(); });
+  const running = f.callbacks.reconcile(f.ctx);
+  assert.equal(entered, true);
+  f.controller.abort();
+  release();
+  await assert.rejects(running, /ACTIVE_REFRESH_ABORTED/);
+  assert.equal(f.events.length, 0);
+  assert.equal(f.snapshot().pending, null);
+});
+
+test('event callback holds real Linux flock until in-flight stage settles and cleanup preserves marker',
+  { skip: process.platform !== 'linux', timeout: 15000 }, async () => {
+  const state = mkdtempSync(join(tmpdir(), 'tk-event-fence-'));
+  let release, started;
+  const gate = new Promise(resolve => { release = resolve; });
+  const waiting = new Promise(resolve => { started = resolve; });
+  try {
+    const f = eventFixture({ sync: async () => { started(); await gate; } },
+      (task, signal) => withStartupLock(state, task, 5, signal));
+    const cycle = f.callbacks.reconcile(f.ctx);
+    const failed = assert.rejects(cycle, /ACTIVE_REFRESH_ABORTED/);
+    await waiting;
+    assert.equal(existsSync(join(state, 'startup.lock')), true);
+    const contender = spawnSync('/usr/bin/flock', ['-n', '-E', '75', join(state, 'startup.flock'), '/bin/true']);
+    assert.equal(contender.status, 75);
+    f.controller.abort();
+    assert.equal(existsSync(join(state, 'startup.lock')), true);
+    release();
+    await failed;
+    await f.callbacks.revoke({ generation, pr: session.pr });
+    assert.equal(f.snapshot().pending.target, next);
+    assert.equal(f.snapshot().writes, 0);
+    assert.equal(f.snapshot().revokes, 1);
+    assert.equal(existsSync(join(state, 'startup.lock')), false);
+  } finally { release(); rmSync(state, { recursive: true, force: true }); }
+});
+
+
+test('actual flock waiter cancels before owner release and cannot enter or delete the owner marker',
+  { skip: process.platform !== 'linux', timeout: 15000 }, async () => {
+    const state = mkdtempSync(join(tmpdir(), 'tk-event-waiter-'));
+    const marker = join(state, 'startup.lock');
+    let release, entered;
+    const held = new Promise(resolve => { release = resolve; });
+    const ready = new Promise(resolve => { entered = resolve; });
+    const owner = withStartupLock(state, async () => { entered(); await held; }, 5);
+    const controller = new AbortController();
+    try {
+      await ready;
+      const original = readFileSync(marker, 'utf8');
+      const f = eventFixture({}, (task, signal) => withStartupLock(state, task, 10, signal));
+      const waiter = f.callbacks.reconcile({ ...f.ctx, signal: controller.signal });
+      const failed = assert.rejects(waiter, /^Error: ACTIVE_REFRESH_ABORTED$/);
+      controller.abort(Error('private abort reason'));
+      await failed;
+      assert.deepEqual(f.events, []);
+      assert.equal(f.snapshot().pending, null);
+      assert.equal(readFileSync(marker, 'utf8'), original);
+      assert.equal(spawnSync('/usr/bin/flock', ['-n', '-E', '75', join(state, 'startup.flock'), '/bin/true']).status, 75);
+    } finally {
+      release();
+      await owner;
+      rmSync(state, { recursive: true, force: true });
+    }
+  });
+
+test('event uncertainty before selection or after prepare preserves a recovery checkpoint',
+  async () => {
+    for (const failAt of [1, 2]) {
+      const f = eventFixture();
+      let checks = 0;
+      f.ops.requireLocal = async () => {
+        if (++checks === failAt) throw Error('ACTIVE_COMMAND_UNSETTLED');
+      };
+      await assert.rejects(f.callbacks.reconcile(f.ctx), /^Error: ACTIVE_COMMAND_UNSETTLED$/);
+      assert.equal(f.snapshot().pending.target, failAt === 1 ? session.head : next);
+      assert.equal(f.snapshot().finishes, 0);
+      assert.equal(f.snapshot().writes, 0);
+      assert.equal(f.events.includes('sync'), false);
+      await f.callbacks.revoke({ generation, pr: session.pr });
+      assert.equal(f.snapshot().revokes, 1);
+      assert.equal(f.snapshot().pending.target, failAt === 1 ? session.head : next);
+    }
+  });
+
+test('event recovery is durable before the first command and retarget is exact-record fenced',
+  { skip: process.platform !== 'linux' }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tk-event-custody-'));
+    const path = join(dir, 'pending.json');
+    try {
+      const f = eventFixture();
+      f.io.begin = (active, selected) => beginPendingRefresh(path, active, selected);
+      f.io.retarget = (expected, selected) => retargetPendingRefresh(path, expected, selected);
+      f.io.finish = expected => finishPendingRefresh(path, expected);
+      f.ops.requireLocal = async () => {
+        const pending = readPendingRefresh(path);
+        assert.equal(pending.before, head);
+        assert.equal(pending.target, head);
+        assert.equal(pending.generation, generation);
+        assert.throws(() => retargetPendingRefresh(path, { ...pending, generation: 'other' }, selected), /ACTIVE_STATE_CHANGED/);
+        f.controller.abort();
+      };
+      await assert.rejects(f.callbacks.reconcile(f.ctx), /^Error: ACTIVE_REFRESH_ABORTED$/);
+      const pending = readPendingRefresh(path);
+      assert.equal(pending.target, head);
+      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, dir, boot), /ACTIVE_RECOVERY_REQUIRES_NEW_BOOT/);
+      const promoted = retargetPendingRefresh(path, pending, selected);
+      assert.equal(promoted.before, head);
+      assert.equal(promoted.target, next);
+      assert.throws(() => retargetPendingRefresh(path, pending, selected), /ACTIVE_STATE_CHANGED/);
+      assert.deepEqual(readPendingRefresh(path), promoted);
+      await f.callbacks.revoke({ generation, pr: session.pr });
+      assert.deepEqual(readPendingRefresh(path), promoted);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+
+const finalCandidateMetro = { ...metro, pid: 2345, startTicks: '55',
+  custodyId: '44444444-4444-4444-4444-444444444444' };
+
+// Model the metadata race explicitly, after the earlier successful
+// verification. The final local proof must use the actual local candidate
+// rather than the pre-refresh session or the superseding remote SHA.
+function publicationFixture(kind) {
+  const f = eventFixture();
+  let reads = 0;
+  const finalRead = kind === 'unchanged' ? 1 : 3;
+  f.ops.read = async () => {
+    reads++;
+    f.events.push('read');
+    return pr(kind === 'unchanged' ? head : kind === 'superseded' && reads === finalRead ? 'd'.repeat(40) : next);
+  };
+  f.ops.verify = async () => {
+    f.events.push('verify');
+    return finalCandidateMetro;
+  };
+  return { ...f, finalMetadataRead: () => reads === finalRead,
+    expected: kind === 'unchanged' ? session : { ...session, head: next, metro: finalCandidateMetro } };
+}
+
+test('event final publication rechecks exact local candidate after final metadata for unchanged/refreshed/superseded', async () => {
+  for (const kind of ['unchanged', 'refreshed', 'superseded']) {
+    const f = publicationFixture(kind);
+    let finalLocal = 0, finalCustody = 0;
+    f.ops.requireLocal = async (candidate, ctx) => {
+      if (!f.finalMetadataRead()) return;
+      await ctx.checkpoint();
+      assert.deepEqual(candidate, f.expected);
+      assert.equal(f.snapshot().writes, 0);
+      assert.equal(f.snapshot().finishes, 0);
+      finalLocal++;
+      f.events.push('final-local');
+    };
+    f.ops.requirePublicationCustody = candidate => {
+      assert.deepEqual(candidate, f.expected);
+      assert.equal(finalLocal, 1);
+      assert.equal(f.snapshot().writes, 0);
+      assert.equal(f.snapshot().finishes, 0);
+      finalCustody++;
+      f.events.push('publication-custody');
+      return true;
+    };
+    assert.equal(await f.callbacks.reconcile(f.ctx), kind);
+    assert.deepEqual(f.events.slice(-3), ['read', 'final-local', 'publication-custody']);
+    assert.equal(finalCustody, 1);
+    assert.deepEqual(f.snapshot().record, f.expected);
+    assert.equal(f.snapshot().writes, kind === 'unchanged' ? 0 : 1);
+    assert.equal(f.snapshot().finishes, 1);
+    assert.equal(f.snapshot().pending, null);
+  }
+});
+
+test('event final source or supervisor loss retains recovery checkpoint and denies every publication disposition', async () => {
+  for (const kind of ['unchanged', 'refreshed', 'superseded']) {
+    for (const denial of ['ACTIVE_WORKTREE_DENIED', 'ACTIVE_METRO_CUSTODY_LOST']) {
+      const f = publicationFixture(kind);
+      f.ops.requireLocal = async candidate => {
+        if (!f.finalMetadataRead()) return;
+        assert.deepEqual(candidate, f.expected);
+        if (denial === 'ACTIVE_WORKTREE_DENIED') throw Error(denial);
+      };
+      f.ops.requirePublicationCustody = candidate => {
+        assert.equal(denial, 'ACTIVE_METRO_CUSTODY_LOST');
+        assert.deepEqual(candidate.metro, f.expected.metro);
+        throw Error(denial);
+      };
+      await assert.rejects(f.callbacks.reconcile(f.ctx), { message: denial });
+      assert.deepEqual(f.snapshot().record, session);
+      assert.equal(f.snapshot().writes, 0);
+      assert.equal(f.snapshot().finishes, 0);
+      assert.equal(f.snapshot().pending.target, f.expected.head);
+      await f.callbacks.revoke({ generation, pr: session.pr });
+      assert.equal(f.snapshot().revokes, 1);
+      assert.equal(f.snapshot().pending.target, f.expected.head);
+    }
+  }
+});
+
+test('Stop or generation replacement during final local or synchronous custody check cannot publish', async () => {
+  const replacement = { ...session, generation: '55555555-5555-4555-8555-555555555555' };
+  for (const stage of ['local', 'custody']) {
+    for (const reason of ['stop', 'replace']) {
+      const f = publicationFixture('refreshed');
+      const interrupt = () => reason === 'stop' ? f.controller.abort() : f.replace(replacement);
+      f.ops.requireLocal = async () => {
+        if (stage === 'local' && f.finalMetadataRead()) interrupt();
+      };
+      f.ops.requirePublicationCustody = () => {
+        assert.equal(stage, 'custody');
+        interrupt();
+        return true;
+      };
+      await assert.rejects(f.callbacks.reconcile(f.ctx), {
+        message: reason === 'stop' ? 'ACTIVE_REFRESH_ABORTED' : 'ACTIVE_GENERATION_CHANGED',
+      });
+      assert.equal(f.snapshot().writes, 0);
+      assert.equal(f.snapshot().finishes, 0);
+      assert.equal(f.snapshot().pending.target, next);
+      await f.callbacks.revoke({ generation, pr: session.pr });
+      assert.equal(f.snapshot().revokes, reason === 'stop' ? 1 : 0);
+      if (reason === 'replace') assert.deepEqual(f.snapshot().record, replacement);
+      assert.equal(f.snapshot().pending.target, next);
+    }
+  }
+});
+
+test('event publication requires an explicit synchronous custody result', async () => {
+  for (const guard of [undefined, () => false, async () => true]) {
+    const f = publicationFixture('refreshed');
+    f.ops.requirePublicationCustody = guard;
+    await assert.rejects(f.callbacks.reconcile(f.ctx), /^Error: ACTIVE_PUBLICATION_DENIED$/);
+    assert.equal(f.snapshot().writes, 0);
+    assert.equal(f.snapshot().finishes, 0);
+    assert.equal(f.snapshot().pending.target, next);
+  }
+});
+
+
+test('event admission refuses legacy or unproven persistent Metro before checkpoint or work', async () => {
+  const { custodyId, ...legacy } = metro;
+  for (const [candidate, guard] of [[legacy, () => assert.fail('legacy must not be inspected as supervised')],
+    [metro, undefined], [metro, () => false], [metro, async () => true],
+    [metro, () => { throw Error('ACTIVE_METRO_CUSTODY_LOST'); }]]) {
+    const f = eventFixture();
+    f.replace({ ...session, metro: candidate });
+    f.ops.requireEventAdmission = guard;
+    await assert.rejects(f.callbacks.reconcile(f.ctx), /ACTIVE_SUPERVISED_METRO_REQUIRED|ACTIVE_METRO_CUSTODY_LOST/);
+    assert.deepEqual(f.events, []);
+    assert.equal(f.snapshot().pending, null);
+    assert.equal(f.snapshot().writes, 0);
+    assert.equal(f.snapshot().finishes, 0);
+  }
+});
+
+test('event terminal metadata after mutation revokes only generation and retains exact recovery evidence', async () => {
+  for (const last of [null, pr(next, { state: 'closed' }), pr(next, { changed_files: 2 })]) {
+    const f = eventFixture();
+    let reads = 0;
+    f.ops.read = async () => ++reads === 3 ? last : pr();
+    f.ops.requirePublicationCustody = () => assert.fail('terminal mutation cannot publish');
+    assert.equal(await f.callbacks.reconcile(f.ctx), 'revoked');
+    assert.equal(f.events.includes('sync'), true);
+    assert.equal(f.snapshot().record, null);
+    assert.equal(f.snapshot().revokes, 1);
+    assert.equal(f.snapshot().writes, 0);
+    assert.equal(f.snapshot().finishes, 0);
+    assert.equal(f.snapshot().pending.target, next);
+    await f.callbacks.revoke({ generation, pr: session.pr });
+    assert.equal(f.snapshot().revokes, 1);
+    assert.equal(f.snapshot().pending.target, next);
+  }
+});
+
+test('event pre-mutation terminal or retry clears only after fresh local custody proof', async () => {
+  for (const kind of ['revoke', 'retry']) {
+    for (const verified of [true, false]) {
+      const f = eventFixture();
+      let reads = 0, samples = 0;
+      f.ops.read = async () => {
+        reads++;
+        return kind === 'revoke' ? null : pr(reads === 1 ? next : 'd'.repeat(40));
+      };
+      f.ops.requirePublicationCustody = candidate => {
+        assert.deepEqual(candidate, session);
+        samples++;
+        return verified;
+      };
+      if (verified) {
+        assert.equal(await f.callbacks.reconcile(f.ctx), kind === 'revoke' ? 'revoked' : 'retry');
+        assert.equal(f.snapshot().pending, null);
+        assert.equal(f.snapshot().finishes, 1);
+      } else {
+        await assert.rejects(f.callbacks.reconcile(f.ctx), /ACTIVE_PUBLICATION_DENIED/);
+        assert.ok(f.snapshot().pending);
+        assert.equal(f.snapshot().finishes, 0);
+      }
+      assert.equal(samples, 1);
+      assert.equal(f.events.includes('sync'), false);
+      assert.equal(f.snapshot().writes, 0);
+    }
+  }
+});
+
+
+test('event source movement during real prepare adapter retains checkpoint and denies retry', async () => {
+  const f = eventFixture();
+  let temporaryPath;
+  f.ops.prepare = (active, target, event) => prepareEventSource(active, target, event, async (cwd, args) => {
+    temporaryPath = cwd;
+    if (args[0] === 'rev-parse') return 'd'.repeat(40) + '\n';
+    return '';
+  }, () => assert.fail('moved source must not reach tree verification'));
+  try {
+    await assert.rejects(f.callbacks.reconcile(f.ctx), /ACTIVE_REFRESH_RECOVERY_REQUIRED/);
+    assert.equal(f.snapshot().pending.target, next);
+    assert.equal(f.snapshot().finishes, 0);
+    assert.equal(f.snapshot().writes, 0);
+    assert.equal(f.events.includes('sync'), false);
+    assert.ok(temporaryPath && existsSync(temporaryPath));
+  } finally {
+    // Fixture-only cleanup of the disposable temporary directory.
+    if (temporaryPath) rmSync(temporaryPath, { recursive: true, force: true });
+  }
+});
+
+
+class LifecycleSocket extends EventTarget {
+  readyState = 0;
+  open() { this.readyState = 1; this.dispatchEvent(new Event('open')); }
+  close() { this.readyState = 3; this.dispatchEvent(new Event('close')); }
+}
+async function lifecycleTicket(overrides = {}) {
+  const { publicKey, privateKey } = await webcrypto.subtle.generateKey('Ed25519', true, ['sign','verify']);
+  const issuer = createManualIssuer({ privateKey, dispatch: {
+    GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_REF: 'refs/heads/main',
+    GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
+    GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx',
+    GITHUB_WORKFLOW_REF: 'im-tnyx/TK-Money/.github/workflows/expo-pr-preview.yml@refs/heads/main',
+    GITHUB_SHA: head, PREVIEW_OPERATION: 'codespaces_live',
+  } });
+  const proposal = await issuer.reserve(0, {
+    pr: session.pr, branch: session.branch, head, base, mergeBase: base,
+    codespace: session.name, codespaceId: Number(session.id), ...overrides,
+  }, { generation });
+  // Synthetic reservation receipt only; actual relay reservation is
+  // exercised separately in the hosted workerd integration.
+  const admission = await proposal.release({ revision: 1, generation,
+    state: 'reserved', highWater: proposal.claims.iat });
+  return { admission, publicKey: base64url(new Uint8Array(await webcrypto.subtle.exportKey('raw', publicKey))) };
+}
+const bindingArgs = f => ({
+  session, identity: eventIdentity, io: f.io, ops: f.ops,
+  lock: async task => task(), signal: f.ctx.signal, relayOrigin: 'https://relay.invalid',
+});
+
+test('receiver binding admits only one exact supervised provisional session without pending recovery', async () => {
+  const f = eventFixture();
+  const binding = createEventReceiverBinding(session, eventIdentity, f.io, f.ops, async task => task());
+  assert.deepEqual(binding.expected, { generation, pr: session.pr, branch: session.branch, head, base,
+    mergeBase: base, codespace: session.name, codespaceId: Number(session.id) });
+  assert.equal(await binding.admit(f.ctx.signal), true);
+  await assert.rejects(binding.admit(f.ctx.signal), /ACTIVE_EVENT_INPUT_DENIED/);
+  assert.equal(f.snapshot().pending, null);
+  for (const reason of ['pending', 'replacement', 'custody']) {
+    const fixture = eventFixture();
+    const options = createEventReceiverBinding(session, eventIdentity, fixture.io, fixture.ops, async task => task());
+    if (reason === 'pending') fixture.io.begin(session, session);
+    if (reason === 'replacement') fixture.replace({ ...session, generation: '55555555-5555-4555-8555-555555555555' });
+    if (reason === 'custody') fixture.ops.requireEventAdmission = () => false;
+    await assert.rejects(options.admit(fixture.ctx.signal), /ACTIVE_INTERRUPTED_REFRESH|ACTIVE_GENERATION_CHANGED|ACTIVE_SUPERVISED_METRO_REQUIRED/);
+    assert.deepEqual(fixture.events, []);
+    assert.equal(fixture.snapshot().writes, 0);
+    assert.equal(fixture.snapshot().revokes, 0);
+  }
+});
+
+test('signed receiver composition uses local tuple and revokes only admitted generation on connection failure', async () => {
+  for (const reason of ['wrong-ticket', 'socket-failure', 'replacement']) {
+    const f = eventFixture();
+    const credentials = await lifecycleTicket(reason === 'wrong-ticket' ? { codespaceId: 99 } : {});
+    const replacement = { ...session, generation: '55555555-5555-4555-8555-555555555555' };
+    let sockets = 0;
+    await assert.rejects(openControllerEventLifecycle({ ...bindingArgs(f), ...credentials,
+      expected: { ...session, codespaceId: 99 }, reconcile: () => assert.fail('override must be ignored'),
+    }, () => {
+      sockets++;
+      if (reason === 'replacement') f.replace(replacement);
+      throw Error('synthetic private transport error');
+    }), /^Error: ACTIVE_EVENT_CONNECT_FAILED$/);
+    assert.equal(sockets, reason === 'wrong-ticket' ? 0 : 1);
+    assert.deepEqual(f.events, []);
+    assert.equal(f.snapshot().revokes, reason === 'replacement' ? 0 : 1);
+    assert.deepEqual(f.snapshot().record, reason === 'replacement' ? replacement : null);
+    assert.equal(f.snapshot().pending, null);
+  }
+});
+
+test('receiver activation requires exact provisional record and never opens work after replacement', async () => {
+  const f = eventFixture();
+  const socket = new LifecycleSocket(), credentials = await lifecycleTicket();
+  const receiver = await openControllerEventLifecycle({ ...bindingArgs(f), ...credentials }, () => socket);
+  const replacement = { ...session, generation: '55555555-5555-4555-8555-555555555555' };
+  f.replace(replacement);
+  socket.open();
+  assert.deepEqual(await receiver.ready, { status: 'stopped', reason: 'controller-revoked' });
+  assert.deepEqual(await receiver.done, { reason: 'controller-revoked', cleanup: 'complete' });
+  assert.deepEqual(f.snapshot().record, replacement);
+  assert.equal(f.snapshot().revokes, 0);
+  assert.equal(f.snapshot().pending, null);
+  assert.deepEqual(f.events, []);
+});
+
+test('connection admission cancellation or interrupted checkpoint opens no socket and performs no cleanup', async () => {
+  const credentials = await lifecycleTicket();
+  for (const reason of ['abort', 'pending', 'lost-custody']) {
+    const f = eventFixture();
+    if (reason === 'abort') f.controller.abort();
+    if (reason === 'pending') f.io.begin(session, session);
+    if (reason === 'lost-custody') f.ops.requireEventAdmission = () => { throw Error('ACTIVE_METRO_CUSTODY_LOST'); };
+    await assert.rejects(openControllerEventLifecycle({ ...bindingArgs(f), ...credentials },
+      () => assert.fail('no socket before admission')), /ACTIVE_REFRESH_ABORTED|ACTIVE_INTERRUPTED_REFRESH|ACTIVE_METRO_CUSTODY_LOST/);
+    assert.equal(f.snapshot().revokes, 0);
+    assert.deepEqual(f.snapshot().record, session);
+    assert.equal(Boolean(f.snapshot().pending), reason === 'pending');
+    assert.deepEqual(f.events, []);
+  }
+});
+
+
+test('receiver binding rejects non-v4 and wrong-variant local generations before admission', () => {
+  const f = eventFixture();
+  for (const invalid of [
+    '11111111-1111-1111-1111-111111111111',
+    '11111111-1111-4111-1111-111111111111',
+    '11111111-1111-5111-8111-111111111111',
+  ]) {
+    assert.throws(() => createEventReceiverBinding({ ...session, generation: invalid },
+      eventIdentity, f.io, f.ops, () => assert.fail('must not acquire lock')),
+    /^Error: ACTIVE_EVENT_INPUT_DENIED$/);
+  }
+  assert.equal(f.snapshot().pending, null);
+  assert.deepEqual(f.events, []);
+  assert.equal(f.snapshot().writes, 0);
+  assert.equal(f.snapshot().revokes, 0);
+});
+
+test('real receiver entrypoint denies activation before inspecting input while runtime trust is unverified', async () => {
+  const unreadable = new Proxy({}, {
+    get() { assert.fail('unreviewed runtime opener must not inspect arguments'); },
+    ownKeys() { assert.fail('unreviewed runtime opener must not inspect arguments'); },
+  });
+  await assert.rejects(openActiveEventLifecycle(), /^Error: ACTIVE_RUNTIME_TRUST_UNVERIFIED$/);
+  await assert.rejects(openActiveEventLifecycle(unreadable), /^Error: ACTIVE_RUNTIME_TRUST_UNVERIFIED$/);
+  await assert.rejects(openActiveEventLifecycle({
+    approved: true, isolated: true, trustVerified: true,
+    read: () => assert.fail('must not read metadata'),
+  }), /^Error: ACTIVE_RUNTIME_TRUST_UNVERIFIED$/);
 });
