@@ -1,6 +1,6 @@
 # Post-merge sync
 
-1. Confirm that GitHub shows the PR as merged into `main`. Record the merge commit SHA and changed paths. Use the GitHub merge SHA for a squash merge.
+1. Confirm that GitHub shows the PR as merged into `main` by the authorized Squash Merge. Verify the actual squash SHA, exactly one parent equal to the verified pre-merge main, and the expected reviewed delivery tree. Record those identities and changed paths; verify that the squash is in live main ancestry. If the parent, tree, method or ancestry differs, or the evidence is unavailable, stop and report before sync or completion; do not rewrite main or initiate recovery without separate owner authorization.
 2. Inspect the local branch and worktree with `git status --short --branch --untracked-files=all` and `git worktree list`. Preserve local changes and use the worktree where `main` is checked out.
 3. Where a clean local checkout is available, fast-forward `main` from the intended `origin`.
 
