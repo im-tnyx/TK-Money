@@ -22,7 +22,7 @@ test('shared Card owns clipped material, layout presets and optional non-interac
   assert.match(surface, /pointerEvents="none"/);
 });
 
-test('existing row containers reuse Card; Credit Card form is flat', () => {
+test('existing row containers reuse Card; only the final Credit Card calculated section is wrapped', () => {
   const more = read('src/features/settings/more-screen.tsx');
   const settings = read('src/features/settings/app-settings-screen.tsx');
   const credit = read('src/features/accounts/credit-card-fields.tsx');
@@ -37,7 +37,11 @@ test('existing row containers reuse Card; Credit Card form is flat', () => {
   assert.equal((more.match(/<Card>/g) ?? []).length, 3);
   assert.match(settings, /<Card key=\{cardIndex\}>/);
   assert.match(settings, /<Card>\s*<SelectionRow label="Haptic feedback" accessibilityRole="switch"/);
-  assert.doesNotMatch(credit, /<Card\b|<SurfaceBackground\b|styles\.referenceCard/);
+  assert.match(credit, /import \{ Card \} from '\.\.\/\.\.\/shared\/ui\/card'/);
+  assert.equal((credit.match(/<Card\b/g) ?? []).length, 1);
+  assert.match(credit, /<Card layout="content" border="outline">/);
+  assert.match(credit, /<\/Card>\s*<\/>;\s*\}/);
+  assert.doesNotMatch(credit, /<SurfaceBackground\b|styles\.referenceCard/);
   assert.match(credit, /<AccountNameField label="Name" value=/);
   for (const source of [groups, sub]) {
     assert.match(source, /<SwipeDeleteRow[\s\S]*?<Card><SelectionRow[\s\S]*?<\/Card>\s*<\/SwipeDeleteRow>/);

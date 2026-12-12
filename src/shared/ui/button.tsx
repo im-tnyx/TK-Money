@@ -22,6 +22,7 @@ export type ButtonProps = ButtonContent & ButtonPresentation & {
   loading?: boolean;
   accessibilityHint?: string;
   onPress: () => void;
+  onPressIn?: () => void;
 };
 
 /** One action primitive: visual geometry is independent of the pressable slot.
@@ -58,6 +59,7 @@ export function Button(props: ButtonProps) {
     accessibilityHint={accessibilityHint}
     accessibilityState={{ disabled: blocked, busy: loading }}
     disabled={blocked}
+    onPressIn={() => { if (!blocked) props.onPressIn?.(); }}
     onPress={() => { if (!blocked) onPress(); }}
     style={({ pressed }) => [
       toolbar ? styles.toolbarSlot : [styles.standardSlot, {

@@ -7,7 +7,9 @@ import test from 'node:test';
 import { createAccountSetupSession, updateAccountSetup, type AccountSetupSession } from '../../src/features/accounts/account-setup-session';
 import { defaultCurrencyPreferences, type CurrencyPreferences } from '../../src/shared/currency/currency-preference';
 import { createSharedV10AccountRuntime, sharedV10FormContext, verifySharedV10Rows, verifySharedV10Result, type SharedV10FormContext } from '../../src/features/accounts/application/shared-v10-account-runtime';
-import { createInvestmentConfirmationInteraction } from '../../src/features/accounts/application/investment-confirmation-interaction';
+import { createInvestmentConfirmationInteraction, investmentReviewOrigin as investmentReviewOriginForTest } from '../../src/features/accounts/application/investment-confirmation-interaction';
+import { validateSharedV8Form as validateSharedV8FormForTest } from '../../src/features/accounts/application/shared-v8-account-runtime';
+import { parseMoney } from '../../src/domain/money/parser';
 import { buildAccountDetail } from '../../src/features/accounts/account-detail-model';
 import { buildPostedMovementMonths } from '../../src/features/accounts/account-monthly-history';
 import { buildAccountOverview, formatAccountAmount, type AccountOverview } from '../../src/features/accounts/account-overview';
@@ -28,8 +30,11 @@ import { bindIntegratedAccountDetail } from '../../src/features/accounts/integra
 import { bindIntegratedManageAccounts, type IntegratedManagementList, type IntegratedManagementTarget, type ReadOnlyManagementGroup } from '../../src/features/accounts/integrated-manage-accounts-binding';
 import { createSettingsNavigationGate } from '../../src/features/settings/settings-navigation';
 import { bindIntegratedAddAccount } from '../../src/features/accounts/integrated-add-account-binding';
-import { createLoanConfirmationInteraction } from '../../src/features/accounts/application/loan-confirmation-interaction';
+import { createLoanConfirmationInteraction, loanReviewOrigin as loanReviewOriginForTest } from '../../src/features/accounts/application/loan-confirmation-interaction';
 import type { SqliteDriver, SqliteValue } from '../../src/data/sqlite/database';
+import { createAmountKeypadSession, type AmountKeypadPublication, type AmountKeypadTarget } from '../../src/shared/ui/amount-keypad-session';
+import type { EditorInputHandle } from '../../src/shared/ui/editor-input-focus';
+import { prepareAccountKeypadAmount, isAccountAmountSaveRender, type AccountAmountField } from '../../src/features/accounts/account-amount-save';
 
 const prefs: CurrencyPreferences = { ...defaultCurrencyPreferences(), subCodes: ['USD'] };
 const clock = () => new Date(2026, 11, 9, 12);
@@ -139,6 +144,86 @@ async function saveInvestment(runtime: Runtime, value = form()) {
   assert.equal(runtime.getSnapshot().editor?.status, 'saved');
   assert.equal(editor.release(), true);
 }
+
+for (const [group, field, input, evaluated] of [
+  ['cash', 'openingAmount', '5000', false], ['cash', 'openingAmount', '5000.50', false],
+  ['cash', 'openingAmount', '5000+200', true], ['bank', 'openingAmount', '-500', false],
+  ['wallet', 'openingAmount', '5000.50', false], ['credit-card', 'outstandingAmount', '250.50', false],
+  ['credit-card', 'creditLimit', '5000.50', false], ['loan', 'principal', '150000', false],
+  ['loan', 'emiAmount', '6000', false], ['loan', 'fees', '50', false],
+  ['loan', 'otherCharges', '25', false], ['investment', 'amount', '2500.50', false],
+] as const) test('D04.6b.3 verified direct Save ' + group + ':' + field + ':' + input, async () => fixture(async path => {
+  const persistence = owner(path), runtime = createSharedV10AccountRuntime(persistence, clock);
+  try {
+    await runtime.initialize();
+    let before = group === 'loan' ? loanSession() : group === 'investment' ? investmentSession() : setup(group);
+    if (group === 'loan' && (field === 'fees' || field === 'otherCharges')) before = updateAccountSetup(before, { type: 'loan.details.toggle' }, prefs);
+    const draft = before.drafts[group]!;
+    let publication: AmountKeypadPublication = { session: null, revision: 0 }, focused = true;
+    const keypad = createAmountKeypadSession(next => { publication = next; });
+    const target: AmountKeypadTarget = { id: 'synthetic-native-input', field: field as AccountAmountField,
+      formKey: group + ':' + draft.currency + ':' + before.moneyRevisions[group] + ':' + before.formRevision,
+      value: (draft as unknown as Record<string, string>)[field], label: 'Synthetic amount',
+      policy: { currency: draft.currency, allowNegative: group === 'bank' },
+      input: { isFocused: () => focused, blur: () => { focused = false; } } as unknown as EditorInputHandle,
+      isCurrent: () => true, apply: () => { throw Error('Use the verified prospective form application'); } };
+    keypad.setEnabled(true); keypad.setFocused(true); keypad.open(target); keypad.replace(target, input);
+    if (evaluated) keypad.press(target, '=');
+    const proposal = keypad.proposeSave(publication.session!); assert.ok(proposal);
+    const next = prepareAccountKeypadAmount(before, prefs, target, proposal.amount); assert.ok(next);
+    let applied = before;
+    const application = keypad.applyForSave(proposal, () => { applied = next; return true; }); assert.ok(application);
+    assert.equal(applied, next); assert.equal(publication.session, null);
+    assert.equal(keypad.applyForSave(proposal, () => { throw Error('Duplicate application'); }), null);
+    let admitted = 0, write: Promise<boolean> | null = null;
+    const duplicates: Promise<boolean>[] = [];
+    const nextForm = form(next, 2);
+    const expectedOrigin = nextForm.kind === 'loan' ? loanReviewOriginForTest(nextForm) : nextForm.kind === 'investment'
+      ? investmentReviewOriginForTest(nextForm) : validateSharedV8FormForTest(nextForm)?.origin ?? null;
+    assert.ok(expectedOrigin);
+    const expected = { session: next, preferences: prefs, editRevision: 2, origin: expectedOrigin, owner: runtime, focus: {} };
+    assert.equal(isAccountAmountSaveRender(expected, { ...expected, session: before, editRevision: 1, latestEdit: 2, origin: null, mounted: true, focused: true }), false);
+    const saveLatest = () => {
+      admitted++;
+      const editor = lease(runtime, () => nextForm);
+      if (nextForm.kind === 'loan') {
+        const interaction = createLoanConfirmationInteraction(editor, nextForm, () => nextForm, () => true); assert.ok(interaction);
+        const initial = interaction.getSnapshot(); assert.ok(initial); assert.equal(initial.phase, 'model');
+        assert.equal(counts(path)[0], 0); assert.equal(interaction.chooseModel(initial), true);
+        const review = interaction.getSnapshot(); assert.ok(review); assert.equal(review.phase, 'review'); assert.equal(counts(path)[0], 0);
+        write = interaction.confirm(review); duplicates.push(interaction.confirm(review));
+      } else if (nextForm.kind === 'investment') {
+        const interaction = createInvestmentConfirmationInteraction(editor, nextForm, () => nextForm, () => true); assert.ok(interaction);
+        const review = interaction.getSnapshot(); assert.ok(review); assert.equal(review.phase, 'investment-review');
+        assert.equal(counts(path)[0], 0);
+        write = interaction.confirm(review); duplicates.push(interaction.confirm(review));
+      } else {
+        write = editor.save(nextForm); duplicates.push(editor.save(nextForm));
+      }
+    };
+    assert.equal(keypad.finishSave(application, true, saveLatest), false); assert.equal(counts(path)[0], 0);
+    keypad.rendered({ session: null, revision: 0 }); assert.equal(keypad.finishSave(application, true, saveLatest), false);
+    keypad.rendered(publication);
+    const verified = isAccountAmountSaveRender(expected, { ...expected, latestEdit: 2, mounted: true, focused: true }); assert.equal(verified, true);
+    assert.equal(keypad.finishSave(application, verified, saveLatest), true);
+    assert.equal(keypad.finishSave(application, verified, saveLatest), false); assert.equal(admitted, 1); assert.ok(write);
+    assert.equal(await write, true); assert.equal(runtime.getSnapshot().editor?.status, 'saved');
+    assert.deepEqual(await Promise.all(duplicates), [false]);
+    const after = counts(path); assert.equal(after[0], 1); assert.equal(after[3], 1);
+    assert.equal((next.drafts[group] as unknown as Record<string, string>)[field], proposal.amount);
+    assert.equal(runtime.getSnapshot().rows?.length, 1);
+    if (field === 'openingAmount' || field === 'amount' || field === 'outstandingAmount') {
+      const units = parseMoney('INR', proposal.amount, group === 'bank').minorUnits;
+      assert.equal(runtime.getSnapshot().rows?.[0].balance.minorUnits, group === 'credit-card' ? -units : units);
+    }
+    // Loan balance is its attested remaining principal, not the entered original
+    // amount. Verify new entered terms without changing amortization semantics.
+    if (group === 'loan' && (field === 'principal' || field === 'emiAmount' || field === 'fees' || field === 'otherCharges'))
+      assert.equal(runtime.getSnapshot().rows?.[0].loanTerms?.terms[field]?.minorUnits, parseMoney('INR', proposal.amount).minorUnits);
+    if (group === 'credit-card' && field === 'creditLimit')
+      assert.equal(runtime.getSnapshot().rows?.[0].outstandingCardMetadata?.creditLimit.minorUnits, parseMoney('INR', proposal.amount).minorUnits);
+  } finally { await persistence.close(); }
+}));
 
 test('V10 uses one shared editor across all six groups and preserves existing Loan confirmation', async () => fixture(async path => {
   const journal = owner(path), runtime = createSharedV10AccountRuntime(journal, clock);

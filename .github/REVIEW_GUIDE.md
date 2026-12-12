@@ -7,6 +7,10 @@
 
 5. Check the [GitHub Project tracking guide](PROJECTS.md): canonical item, exact-head review evidence, actual status, open blockers and pending sync. Review approval alone must not mark the task Done or authorize a merge.
 
+## Review responsibility
+
+Owner review or technical review by any Agent/Subagent is permitted; no fixed reviewer GitHub account or AI provider is required. Record who reviewed, their implementation relationship, exact reviewed SHA, findings and dispositions. An implementer's assessment is self-review even using another account; independent technical assessment requires a non-implementer. Technical review is not formal GitHub approval. Satisfy applicable live ruleset/CODEOWNERS requirements and the existing independent exact-head review prerequisite for protected-path integrity exceptions. Owner separately authorizes merge; only the human owner performs an eligible bypass.
+
 The templates document review evidence. Verify required reviews and checks against the rules GitHub currently enforces on the target branch.
 
 ## Pre-merge owner confirmation

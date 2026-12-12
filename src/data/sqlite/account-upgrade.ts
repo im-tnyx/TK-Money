@@ -436,6 +436,34 @@ export function createGuardedInvestmentFixtureDatabase(open: () => Promise<Sqlit
     readPriorHistory: () => database.write(readReadyInvestmentFoundation), close: database.close });
 }
 
+/** Selected development bootstrap only. The manager checks empty V0 and runs
+ * every original migration in one BEGIN IMMEDIATE transaction. No existing
+ * checkpoint (or even V10) is admitted here; populated V10 uses its exact owner.
+ * Expose no financial write or read session from this initialization capability. */
+export function createFreshV10DevelopmentDatabase(open: () => Promise<SqliteDriver>) {
+  const database = createSqliteDatabase(open, INVESTMENT_MIGRATIONS, {
+    async beforeMigrations(session, version) {
+      requireConsistent(version === 0);
+      // Repeat the manager's empty-schema precondition at this narrow policy
+      // boundary, inside the same write transaction as all migration bytes.
+      requireConsistent(await session.first("SELECT name FROM sqlite_schema WHERE substr(name,1,7) <> 'sqlite_' LIMIT 1", []) === null);
+    },
+    async afterMigrations(session, version) {
+      requireConsistent(version === 10);
+      await readReadyInvestmentFoundation(session); // Exact schema, quick check, FK and verified prior foundation.
+      requireConsistent((await session.first<{ foreign_keys: number }>('PRAGMA foreign_keys', []))?.foreign_keys === 1);
+      const integrity = await session.all<{ integrity_check: string }>('PRAGMA integrity_check', []);
+      requireConsistent(integrity.length === 1 && integrity[0].integrity_check === 'ok');
+      // Trusted schema names come only from the unchanged migration plan.
+      // Bootstrap admits no financial rows, identities, receipts or recovery.
+      for (const table of expectedSchema(10).values()) {
+        if (table.type === 'table') requireConsistent(await session.first(`SELECT 1 FROM ${table.name} LIMIT 1`, []) === null);
+      }
+    },
+  });
+  return Object.freeze({ initialize: database.initialize, close: database.close });
+}
+
 /** C8b: exact old-version recovery manager. Unlike the existing migration
  * fixtures, this cannot initialize a different version or migrate an empty
  * file. The exclusive orchestrator exposes recovery, never its write API. */

@@ -4,12 +4,12 @@ import test from 'node:test';
 
 const read = (file) => readFileSync(file, 'utf8');
 
-test('Auto Pay uses only the shared SVG arrows, independent of draft currency and font', () => {
+test('Deferred Auto Pay stays out of Credit Card form; shared SVG arrows remain independent of draft currency and font', () => {
   const credit = read('src/features/accounts/credit-card-fields.tsx');
   const row = read('src/features/accounts/account-form-fields.tsx');
   const roles = read('src/shared/theme/tokens/typography/roles.ts');
-  assert.match(credit, /<AccountFieldRow leading=\{\{ icon: 'autoPay' \}\} reserveCaption=\{false\}>/);
-  assert.match(credit, /<Toggle value=\{false\} disabled accessibilityLabel="Auto Pay" accessibilityHint="Not available yet" \/>/);
+  assert.doesNotMatch(credit, /Auto Pay|Payment From|icon: 'autoPay'|<Toggle\b/);
+  assert.match(credit, /<Card layout="content" border="outline">/);
   assert.match(row, /autoPay: 'currency_exchange_arrows'/);
   assert.match(row, /<MaterialSymbol name=\{fieldSymbols\[icon\]\} size=\{accountFormTokens\.leading\.iconSize\} color=\{color\}/);
   assert.doesNotMatch(credit + row + roles, /CurrencyExchangeIcon|currencyExchange:|currencyExchangeSymbol/);

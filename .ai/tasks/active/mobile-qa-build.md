@@ -29,7 +29,7 @@ The verified artifacts are one com.tanik / Tanik debug APK, arm64-v8a and x86_64
 | QA5c detailed Android and preview regressions | OPEN: exact binary/device/OS/ABI, navigation/offline/cold launch, actual 16 KiB device, EAS/Expo Go/Codespaces regression. Candidate and main runtime receipts differ; do not promote general owner acceptance to full matrix. |
 | PS3 | OPEN: separately authorize and implement monotonic QA versionCode, preserve EAS/Expo Go/production. |
 | PS4 | NOT RUN: actual higher-version in-place update with verified same persistent certificate; never uninstall/reset to simulate upgrade. Preserve synthetic baseline while available. |
-| Financial persistence | DEFERRED until approved finance integration and synthetic activation; prior Android APK predates D03. No real-data test or passing persistence claim. See [Account handoff](account-persistence.md). |
+| Financial persistence | OPEN: D04.9 synthetic integration delivered (PR #40); D04.10 recovery pending; prior QA artifact predates D03. Detailed persistence, upgrade, Expo Go and native QA acceptance remain separate. No real-data test or passing persistence claim. See [Account handoff](account-persistence.md). |
 | QA6/QA7/QA8 | iOS, all-platform orchestration, release: planned, separately approved. |
 | QA9/QA10 | Integrated acceptance and secure finance/native activation remain separate. |
 | QA8d/PS5 | Documentation reconciliation in PR #36; exact-head review and checks remain open. |

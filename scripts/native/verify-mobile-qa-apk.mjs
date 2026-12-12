@@ -1,3 +1,4 @@
+import { verifyInstalledNativeBaseline } from './mobile-qa-native-baseline.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash, X509Certificate } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
@@ -180,6 +181,7 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
   if(JSON.stringify(changed)!==JSON.stringify(['app.config.js','app.json']))throw Error('Unexpected tracked scratch changes.');
   const config=validateMobileQaConfig(json(regular(root,'app.json')).expo);
   const prep=json(regular(root,'android/tanik-qa-native-evidence.json')),build=json(regular(root,'android/tanik-qa-apk-evidence.json'));
+  verifyInstalledNativeBaseline(json(regular(root,'package-lock.json')),path=>readFileSync(regular(root,path)));
   const output='android/app/build/outputs/apk/debug/';
   const apk=regular(root,output+'app-debug.apk'),nativeFiles=collectPreparedNativeFiles(root),bundle=nativeFiles.bundleSha256;
   // Fresh measurements use the same canonical layout as the compiler, and

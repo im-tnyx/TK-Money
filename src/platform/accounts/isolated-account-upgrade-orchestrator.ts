@@ -4,7 +4,7 @@ import { createSharedAccountJournal, createSharedV4AccountJournal, createSharedV
 import { createBankLifecycleJournal } from '../../data/accounts/bank-lifecycle-journal';
 import { createIsolatedSharedV6AccountOwner, createIsolatedSharedV7AccountOwner, createIsolatedSharedV8AccountOwner,
   createIsolatedSharedV9AccountOwner, createIsolatedSharedV10AccountOwner } from '../../data/accounts/shared-v6-account-journal';
-import { createGuardedLegacyRecoveryDatabase, createExactSharedRecoveryDatabase, createGuardedAccountCheckpointDatabase,
+import { createGuardedLegacyRecoveryDatabase, createExactSharedRecoveryDatabase, createGuardedAccountCheckpointDatabase, createFreshV10DevelopmentDatabase,
   type AccountUpgradeSourceVersion } from '../../data/sqlite/account-upgrade';
 import { SqliteFoundationError, type SqliteDriver } from '../../data/sqlite/database';
 import { createSharedV10AccountRuntime, verifySharedV10Rows, verifySharedV10Result } from '../../features/accounts/application/shared-v10-account-runtime';
@@ -162,7 +162,13 @@ export function createIsolatedV10AccountComposition(open: Open, clock: () => Dat
   return createUpgradeOwner(open, clock);
 }
 
-function createUpgradeOwner(open: Open, clock?: () => Date) {
+/** Selected development file only: admit empty storage or exact V10, never
+ * authorize migration of a retained checkpoint (including an interrupted bootstrap). */
+export function createV10DevelopmentAccountComposition(open: Open, clock: () => Date = () => new Date()) {
+  return Object.freeze({ ...createUpgradeOwner(open, clock, true), startupPolicy: 'atomic-empty-or-exact-v10' as const });
+}
+
+function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = false) {
   let snapshot: IntegratedV10Snapshot = Object.freeze({ status: 'idle', version: null });
   let working = false, terminal = false, ownsCapability = false, connected = false;
   let owner: RecoveryOwner | undefined;
@@ -292,6 +298,17 @@ function createUpgradeOwner(open: Open, clock?: () => Date) {
   async function advance(migrate: boolean): Promise<boolean> {
     publish({ status: 'probing', version: null });
     let version = await probe();
+    if (developmentOnly) requireUpgrade(version === 0 || version === 10);
+    if (developmentOnly && version === 0) {
+      const database = createFreshV10DevelopmentDatabase(permit());
+      try {
+        publish({ status: 'migrating', version: 0, target: 10 });
+        await database.initialize();
+      } finally { retire(); await database.close(); }
+      requireUpgrade(!connected && !terminal);
+      version = await probe();
+      requireUpgrade(version === 10);
+    }
     for (;;) {
       if (version !== 0) {
         publish({ status: 'validating', version });
@@ -337,12 +354,14 @@ function createUpgradeOwner(open: Open, clock?: () => Date) {
       return run(true);
     },
     continueUpgrade(expected: IntegratedV10Snapshot): Promise<boolean> {
-      if (working || terminal || !ownsCapability || snapshot !== expected || snapshot.status !== 'continue-required') return Promise.resolve(false);
+      if (developmentOnly || working || terminal || !ownsCapability || snapshot !== expected || snapshot.status !== 'continue-required') return Promise.resolve(false);
       return run(true);
     },
     inspect(expected: IntegratedV10Snapshot): Promise<boolean> {
       if (working || terminal || !ownsCapability || snapshot !== expected || snapshot.status !== 'inspection-required') return Promise.resolve(false);
-      return run(false); // Reconciliation is not permission to migrate.
+      // Development inspection may retry empty-file bootstrap or exact V10 only;
+      // advance() rejects every retained checkpoint before any migration.
+      return run(developmentOnly); // Other reconciliation never permits migration.
     },
     async recover(action: RecoveryAction, expected: IntegratedV10Snapshot): Promise<boolean> {
       if (working || terminal || snapshot !== expected || snapshot.status !== 'recovery' || !owner || !allowed(action, snapshot.pending)) return false;

@@ -1,7 +1,7 @@
 import { createReservedSyntheticConnectionOpener, getOrCreateSyntheticComposition,
   retireSyntheticV3ForRestart } from '../../data/sqlite/native-database';
 import type { SqliteDriver } from '../../data/sqlite/database';
-import { createIsolatedV10AccountComposition } from './isolated-account-upgrade-orchestrator';
+import { createIsolatedV10AccountComposition, createV10DevelopmentAccountComposition } from './isolated-account-upgrade-orchestrator';
 
 // Retained-file candidate and V3 retirement are historical, unselected paths.
 // Their versioned reserved capability is separate from the active fresh-file
@@ -18,15 +18,19 @@ export function getNativeV10AccountCandidate() {
 }
 
 /** Sole owner selected by the native development AccountsProvider. It does not
- * use the retained V3/V10 migration capability. Construction is inert until explicit
+ * use the retained V3/V10 migration capability. Construction is inert until application startup
  * initialization. The canonical registry rejects both retained modes, including
  * after a close. Switching from a previously selected V3 runtime requires a full restart. */
 export function getNativeV10DevelopmentOwner() {
   if (typeof __DEV__ === 'undefined' || !__DEV__) throw new Error('Synthetic storage is development only');
-  return getOrCreateSyntheticComposition('v10-development', () => {
+  const owner = getOrCreateSyntheticComposition('v10-development', () => {
     let open!: () => Promise<SqliteDriver>;
-    const candidate = createIsolatedV10AccountComposition(() => open());
+    const candidate = createV10DevelopmentAccountComposition(() => open());
     open = createReservedSyntheticConnectionOpener(candidate, 'v10-development');
     return candidate;
   });
+  // Manual and pre-atomic bootstrap owners may retain checkpoint migration
+  // authority. Fast Refresh cannot upgrade their initialization contract.
+  if (owner.startupPolicy !== 'atomic-empty-or-exact-v10') throw new Error('Fully restart the app for safe startup');
+  return owner;
 }

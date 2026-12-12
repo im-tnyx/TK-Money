@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { verifyInstalledNativeBaseline } from '../../scripts/native/mobile-qa-native-baseline.mjs';
 import { createMobileQaConfig } from '../../scripts/native/mobile-qa-identity.mjs';
 import { GRADLE, pinGradleWrapper, patchMainApplication, patchAppGradle, verifyNativeManifest, backupRules, verifyDevelopmentBundle, verifyResolvedConfig, planGradleWrapperRepair, downloadPinnedGradleWrapper, QA_LOCAL_NETWORK_PATH, QA_LOCAL_NETWORK_SOURCE, patchQaLocalNetworkRequest, verifyQaLocalNetworkRequest, blockQaLocalNetwork, verifyQaLocalNetworkManifest } from '../../scripts/native/prepare-mobile-qa-native.mjs';
 
@@ -163,10 +164,7 @@ test('actual locked Expo template wrapper bytes and properties match reviewed re
 
 test('actual locked Expo startup and React Native debug manifest require the scoped local-network patch',()=>{
   const root=new URL('../../',import.meta.url),lock=JSON.parse(readFileSync(new URL('package-lock.json',root),'utf8'));
-  for(const [name,version] of [['expo','58.1.2'],['react-native','0.88.2']]){
-    assert.equal(lock.packages['node_modules/'+name].version,version);
-    assert.equal(JSON.parse(readFileSync(new URL('node_modules/'+name+'/package.json',root),'utf8')).version,version);
-  }
+  verifyInstalledNativeBaseline(lock,path=>readFileSync(new URL(path,root)));
   const original=readFileSync(new URL(QA_LOCAL_NETWORK_PATH,root),'utf8');
   const debugManifest=readFileSync(new URL('node_modules/react-native/ReactAndroid/src/debug/AndroidManifest.xml',root),'utf8');
   assert.match(debugManifest,/android:name="android\.permission\.ACCESS_LOCAL_NETWORK"/);

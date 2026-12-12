@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 import * as Font from 'expo-font';
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 
 import { themePreference } from '../../data/preferences/theme-preference';
 import { useSurfaceBlur } from '../../platform/use-surface-blur';
@@ -8,6 +8,7 @@ import { defaultAccentColor, type AccentColor } from './accent-color';
 import { resolveFinancialFontStyle, resolveFontStyle, type AppFont, type AppFontWeight } from './app-font';
 import { createFontLoadManager, initialFontLoadState, withStartupTimeout, type FontLoadState } from './font-load-state';
 import { fontFamilySources } from './font-sources';
+import { fontRegistration } from './native-font-registration';
 import { fontLicenseNotices } from './font-license-notices';
 import { resolveSurfaceStyle, type GlassEffect, type SurfaceStyle } from './surface-style';
 import { resolveThemeMode, type ThemeMode } from './theme-mode';
@@ -41,6 +42,13 @@ type ThemeContextValue = {
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
+const FontPurposeContext = createContext<'app' | 'recovery'>('app');
+
+/** Font selection and retry must remain readable even if native rendering
+ * fails after a successful load. This scope changes no preference or tokens. */
+export function FontRecoveryTypography({ children, active = true }: PropsWithChildren<{ active?: boolean }>) {
+  return <FontPurposeContext.Provider value={active ? 'recovery' : 'app'}>{children}</FontPurposeContext.Provider>;
+}
 
 export function ThemeProvider({ children }: PropsWithChildren) {
   const systemScheme = useColorScheme();
@@ -68,7 +76,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   const fontLoader = useRef<ReturnType<typeof createFontLoadManager> | null>(null);
   if (!fontLoader.current) {
     fontLoader.current = createFontLoadManager(
-      async (family) => { await Font.loadAsync(fontFamilySources[family]); },
+      async (family) => { await Font.loadAsync(fontRegistration(family, fontFamilySources[family], Platform.OS)); },
       async (font) => {
         const saved = await persistPreference(() => themePreference.writeFont(font));
         if (!saved) throw Error('Another preference write is pending');
@@ -120,8 +128,8 @@ export function ThemeProvider({ children }: PropsWithChildren) {
       loadedFonts,
       fontLoadFailure: failure,
       preloadFonts,
-      fontStyle: (weight) => resolveFontStyle(resolvedFont, weight, true),
-      financialFontStyle: (weight) => resolveFinancialFontStyle(resolvedFont, weight, true),
+      fontStyle: (weight) => resolveFontStyle(resolvedFont, weight, true, Platform.OS),
+      financialFontStyle: (weight) => resolveFinancialFontStyle(resolvedFont, weight, true, Platform.OS),
       retryFontLoad: () => {
         if (isReady && !writePending.current) void fontLoader.current?.retry();
       },
@@ -166,6 +174,12 @@ export function ThemeProvider({ children }: PropsWithChildren) {
 
 export function useAppTheme(): ThemeContextValue {
   const theme = useContext(ThemeContext);
+  const fontPurpose = useContext(FontPurposeContext);
+  const value = useMemo(() => theme && fontPurpose === 'recovery' ? {
+    ...theme,
+    fontStyle: (weight: AppFontWeight) => resolveFontStyle('system', weight, true),
+    financialFontStyle: (weight: AppFontWeight) => resolveFinancialFontStyle('system', weight, true),
+  } : theme, [theme, fontPurpose]);
   if (!theme) throw new Error('useAppTheme must be used inside ThemeProvider');
-  return theme;
+  return value!;
 }

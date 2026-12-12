@@ -5,6 +5,7 @@ Start with [AGENTS.md](../AGENTS.md) and [current.md](current.md). This director
 | Path | Purpose |
 | --- | --- |
 | [current.md](current.md) | Compact main-line router, branch-specific assignments and open follow-up links |
+| [ACCOUNT-AGENT.md](ACCOUNT-AGENT.md) | Historical PR #31 tracker; use the canonical Account handoff, not the old queue |
 | [core/workflow.md](core/workflow.md) | Context loading, single-writer coordination, ownership transfer and final status |
 | [core/finance.md](core/finance.md) | Finance and ledger rules for affected tasks |
 | [tasks/TEMPLATE.md](tasks/TEMPLATE.md) | One approved slice and its current checkpoint |

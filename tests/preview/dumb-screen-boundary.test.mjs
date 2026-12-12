@@ -14,7 +14,8 @@ function walk(directory) {
 
 const statefulCalls = new Set([
   'useState', 'useReducer', 'useEffect', 'useLayoutEffect', 'useFocusEffect',
-  'usePreventRemove', 'useRouter', 'useNavigation', 'useRef', 'setTimeout', 'setInterval', 'fetch',
+  'usePreventRemove', 'useRouter', 'useNavigation', 'useRef', 'setTimeout', 'setInterval', 'fetch', 'useAmountKeypad',
+  'useCardBillingSelection', 'useAccountDetailBilling',
 ]);
 const presentationalFiles = new Set([
   'appearance-options.tsx', 'appearance-sheet.tsx', 'account-group-picker.tsx', 'bank-payment-modes.tsx', 'account-form-fields.tsx', 'account-disclosure-chevron.tsx', 'credit-card-fields.tsx', 'loan-fields.tsx', 'calendar-date-choices.tsx', 'date-choice-grid.tsx', 'investment-fields.tsx',
@@ -45,4 +46,38 @@ test('feature screen views avoid direct state, lifecycle, navigation and persist
     visit(source);
     assert.deepEqual(findings, [], path.relative(process.cwd(), file));
   }
+});
+
+
+test('AddAccountScreen renders keypad props without feature orchestration or direct controller calls', () => {
+  const file = path.join(root, 'accounts/add-account-screen.tsx');
+  const screen = readFileSync(file, 'utf8');
+  assert.doesNotMatch(screen, /\buseAmountKeypad\b|\.controller\b|\bblocksSave\b|\bkeypadEnabled\b|\bkeypadSession\b/);
+  assert.match(screen, /<AmountKeypadContext.Provider value=\{amountKeypadContext\}>/);
+  assert.match(screen, /keyboardDock=\{amountKeypad \? <AmountKeypad \{\.\.\.amountKeypad\} \/> : undefined\}/);
+  assert.match(screen, /onBack: onClose, backIcon: 'close'/);
+  assert.match(screen, /rightAction: saveAction/);
+});
+
+test('AccountDetailScreen renders controller-owned billing selection, activity and history', () => {
+  const screen = readFileSync(path.join(root, 'accounts/account-detail-screen.tsx'), 'utf8');
+  const selector = readFileSync(path.join(root, 'accounts/credit-card-billing-selector.tsx'), 'utf8');
+  const hook = readFileSync(path.join(root, 'accounts/use-account-detail-billing.ts'), 'utf8');
+  const live = readFileSync(path.join(root, 'accounts/use-integrated-account-detail.ts'), 'utf8');
+  const fixture = readFileSync(path.join(root, 'accounts/use-isolated-v9-account-read.ts'), 'utf8');
+  assert.doesNotMatch(screen, /\buse(?:CardBillingSelection|AccountDetailBilling)\b|model\?\.days\.filter\(|\bconst (?:activity|visibleDays)\s*=/);
+  assert.match(screen, /AccountDetailScreen\(\{ model, cycle, selectCycle, activity, visibleDays,/);
+  assert.match(screen, /selected=\{cycle\} onSelect=\{selectCycle\}/);
+  assert.match(screen, /activity\?\.deposit[\s\S]*?activity\?\.withdraw[\s\S]*?activity\?\.total/);
+  assert.match(screen, /visibleDays\?\.map/);
+  assert.doesNotMatch(selector, /useCardBillingSelection|useAccountDetailBilling|AccountDetailModel/);
+  assert.match(hook, /useState<AccountDetailBillingSelection \| null>\(null\)/);
+  assert.match(hook, /projectAccountDetailBilling\(model, selection\)/);
+  assert.match(hook, /model\.cardBillingCycles\?\.some\(item => item.end === end\)/);
+  assert.match(hook, /setSelection\(\{ accountId: model.accountId, end \}\)/);
+  for (const controller of [live, fixture]) {
+    assert.match(controller, /useAccountDetailBilling\(model\)/);
+    assert.match(controller, /model, \.\.\.billing, monthPicker/);
+  }
+  assert.match(fixture, /resetBillingSelection\(\); setSelection\(null\)/);
 });

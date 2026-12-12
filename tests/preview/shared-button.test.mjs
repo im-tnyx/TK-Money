@@ -80,3 +80,15 @@ test('compact leading icon buttons reduce only start padding and retain zero ico
   assert.match(button, /paddingStart: size === 'xs' && !circle && variant !== 'ghost' && props\.icon && props\.iconPosition !== 'end'\s*\? buttonTokens\.compactLeadingPadding : undefined/);
   assert.match(button, /gap: size === 'xs' \? buttonTokens\.compactContentGap : buttonTokens\.contentGap/);
 });
+
+test('Bank Payment Mode and Custom Group primary sheet actions share compact medium geometry', ()=>{
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const group = read('src/features/accounts/custom-group-sheet.tsx');
+  const tokens = read('src/shared/theme/tokens/components/button.ts');
+  const footer = bank.slice(bank.indexOf('export function BankModeFooter'), bank.indexOf('export function SavedBankPaymentModes'));
+  assert.ok(footer.length > 0);
+  assert.match(group, /variant="filled" tone=\{deleting \? 'destructive' : 'accent'\} size="md" width="full"/);
+  assert.match(footer, /<Button label="Apply" accessibilityLabel="Apply Payment Mode" variant="filled" size="md" width="full" disabled=\{!canApply\} onPress=\{onApply\} \/>/);
+  assert.match(tokens, /md: \{ visualHeight: size\.dp40, touchHeight: size\.dp44, horizontalPadding: spacing\.md/);
+  assert.equal((footer.match(/<Button\b/g) ?? []).length, 1);
+});

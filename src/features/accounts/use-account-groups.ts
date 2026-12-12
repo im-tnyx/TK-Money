@@ -113,6 +113,11 @@ export function useAccountGroups() {
       updateEditor({ ...current, name, error: null });
     },
     onDismiss: () => { if (editorRef.current?.key === editor.key) dismissEditor(); },
+    onPressDismiss: () => {
+      if (editorRef.current?.key !== editor.key || customController.getSnapshot().isSaving) return;
+      tap();
+      dismissEditor();
+    },
     onSave: () => { void saveEditor(editor.key); },
   } : null;
 
@@ -149,7 +154,11 @@ export function useAccountGroups() {
     canAdd,
     sheet,
     customMessage,
-    onRetryCustom: custom.hasReadError ? () => { void customController.hydrate(); } : undefined,
+    onRetryCustom: custom.hasReadError ? () => {
+      if (!customController.getSnapshot().hasReadError) return;
+      tap();
+      void customController.hydrate();
+    } : undefined,
     // TopBar supplies haptic feedback for Add and Back.
     onAdd: () => { if (canAdd) openEditor('add', undefined, false); },
     onOutsideTouch: (event: GestureResponderEvent) => {

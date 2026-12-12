@@ -6,22 +6,28 @@ Routing only: not authorization, product truth, a backlog or a live CI/Project s
 
 | Field | Value |
 | --- | --- |
-| Observed main | `933575c8d042f4158f301c0ae948f58e2ea8d7cc` (checkpoint, not a live ref) |
-| Primary new feature on main | None authorized |
+| Observed main | `00b8759f504f28a3d9063368fa3ff31d30ae1ddf` (checkpoint, not a live ref) |
+| Primary new feature on main | D04.10 recovery pending separate owner authorization; D1 follows only after verified delivery |
 | Maintenance | [Draft PR #36](https://github.com/im-tnyx/TK-Money/pull/36), `docs/task-lifecycle-reconciliation`: [AI governance v2 / lifecycle reconciliation](tasks/2026-12-12-ai-governance-v2.md) |
-| Coordinator / writer | Repository owner coordinates; assigned documentation implementation session owns this bounded slice only |
-| Next action | Audit governance consistency and exact-head CI after scoped domain guidance. Expo compatibility failed before tests; dependency repair is separate owner scope. Root-only integrity failure verified on the prior HEAD. |
+| Coordinator / writer | Repository owner / ChatGPT, assignment GOV36-R2, owner-directed PR #42 isolation only |
+| Next action | Verify cleaned documentation-only PR #36, fresh exact-HEAD/base CI, and technical review. Keep PR #42 recovery separate. |
 | Boundary | No source, dependency, CI workflow, signing, native activation, release, cross-branch write or merge authorized by this pointer. Owner separately approved the bounded AGENTS.md upgrade in the maintenance brief. Bypass is human-owner-only; no merge permission exists. |
 
 ## Separate active implementation branches
 
 | Assignment | Resume here |
 | --- | --- |
-| [PR #26](https://github.com/im-tnyx/TK-Money/pull/26) / [Issue #7](https://github.com/im-tnyx/TK-Money/issues/7) | Codespaces Live: verify branch-owned brief and live PR. Production/security gates remain open at the previous checkpoint; no reassignment. |
-| [Draft PR #31](https://github.com/im-tnyx/TK-Money/pull/31) / [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9) | Frozen finance integration: read its branch-specific pointer, ownership manifest and [delivery acceptance](tasks/2026-12-12-finance-account-delivery-acceptance.md). D01–D03 delivered; remaining delivery, activation and acceptance separately gated. |
+| [PR #26](https://github.com/im-tnyx/TK-Money/pull/26) / [Issue #7](https://github.com/im-tnyx/TK-Money/issues/7) | Codespaces Live: verify branch-owned brief and live PR (last observed `d05e15b391f5f308670dbb79e1badf59487231c7`); production/security gates open, no reassignment. |
+| [Draft PR #31](https://github.com/im-tnyx/TK-Money/pull/31) / [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9) | Frozen finance integration: read its branch-specific pointer, ownership manifest and [delivery acceptance](tasks/2026-12-12-finance-account-delivery-acceptance.md). D01–D04.9 development delivered; D04.10 recovery pending; remaining delivery, native/production acceptance separately gated. |
 | [Issues #8](https://github.com/im-tnyx/TK-Money/issues/8) / [#10](https://github.com/im-tnyx/TK-Money/issues/10) | Persistence and Accounts retain their existing assignments and trackers; no new scope inferred. |
 
 The main-line pointer does not replace branch-owned assignments. PR #31 owns its Account checkpoint; PR #26 owns its Live brief. Reconcile shared paths only on separately authorized integration.
+
+## Latest delivered baseline
+
+[PR #41](https://github.com/im-tnyx/TK-Money/pull/41) delivered trusted QA baseline/Expo compatibility/locked CI policy at `1aa38a3973aeec83cc4290544ed85317ea568288`; [PR #40](https://github.com/im-tnyx/TK-Money/pull/40) delivered synthetic development V10 at `00b8759f504f28a3d9063368fa3ff31d30ae1ddf`. No production/real-data/retained-file migration authority.
+
+PR #42's historic normal merge is no longer in main; the owner requires squash-only recovery separately. Next planned: D04.10 separately authorized recovery → D1 Payment Reminder System → D2 Native and Storage Diagnostics → D05 Mobile QA Delivery Reconciliation → final PR #31 delivery manifest reconciliation. See [Account handoff](tasks/active/account-persistence.md) and [acceptance](tasks/2026-12-12-finance-account-delivery-acceptance.md). Issue #9 remains open per prior receipt; fresh Project read pending.
 
 ## Retained acceptance follow-ups
 
@@ -45,7 +51,7 @@ See [archive index](archive/2026/README.md) for delivered history and the [histo
 
 [Earlier exact-revision review evidence](evidence/2026/2026-12-12-task-lifecycle-checkpoint.md#final-integrated-review-handoff) is historical; fresh exact-head checks, review and owner merge decision remain separate.
 
-## Delivery 01–03 lifecycle reconciliation (2026-12-12 IST)
+## Delivery 01–04.9 lifecycle reconciliation (2026-12-12 IST)
 
 [Preserved delivery receipt](evidence/2026/2026-12-12-task-lifecycle-checkpoint.md#delivery-0103-lifecycle-reconciliation-2026-12-12-ist) and [acceptance brief](tasks/2026-12-12-finance-account-delivery-acceptance.md). No remaining acceptance waived.
 

@@ -23,7 +23,7 @@ export function CalendarDateField({ label, value, expanded, disabled, onOpen, di
   </Pressable>;
 }
 
-type CalendarPicker = NonNullable<ReturnType<typeof useAddAccount>['calendarPicker']>;
+type CalendarPicker = NonNullable<ReturnType<typeof useAddAccount>['calendarPicker']> & { periodOnly?: boolean };
 type CalendarTrack = ReturnType<typeof useCalendarPageSwipe>;
 
 /** Stable grid slots share the native position with the header. A neighbor
@@ -85,7 +85,7 @@ export function CalendarDateChoices(props: CalendarPicker) {
   return <CalendarDatePages key={props.swipe.trackKey} {...props} />;
 }
 
-function CalendarDatePages({ mode, yearRange, pagePart, onMode, navigation, choices, previousChoices, nextChoices, swipe }: CalendarPicker) {
+function CalendarDatePages({ mode, yearRange, pagePart, onMode, navigation, choices, previousChoices, nextChoices, swipe, periodOnly = false }: CalendarPicker) {
   const { colors } = useAppTheme();
   const track = useCalendarPageSwipe(swipe);
   const { panHandlers, onViewportLayout, width, busy, navigatePage } = track;
@@ -93,18 +93,18 @@ function CalendarDatePages({ mode, yearRange, pagePart, onMode, navigation, choi
   const period = mode !== 'date';
   return <View style={styles.content}>
     <View style={styles.navigationRow}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Show dates" accessibilityState={{ selected: mode === 'date', disabled: modeDisabled }}
+      {!periodOnly && <Pressable accessibilityRole="button" accessibilityLabel="Show dates" accessibilityState={{ selected: mode === 'date', disabled: modeDisabled }}
         disabled={modeDisabled} onPress={() => onMode('date')} style={({ pressed }) => [styles.arrow, pressed && styles.muted]}>
         <SelectionModeSurface shape="circle" selected={mode === 'date'}>
           <MaterialSymbol name="calendar_month" weight={200} size={accountFormTokens.date.iconSize} color={mode === 'date' ? colors.accent : colors.textPrimary} />
         </SelectionModeSurface>
-      </Pressable>
+      </Pressable>}
       {navigation.map(({ part, label, labelSpan, previousLabel, nextLabel, accessibilityLabel, previousDisabled, nextDisabled, onPrevious, onNext }) =>
       <View key={part} style={styles.navigation}>
         <Pressable accessibilityRole="button" accessibilityLabel={'Previous ' + (mode === 'year' && part === 'year' ? 'year page' : part)}
           accessibilityState={{ disabled: previousDisabled || busy }} disabled={previousDisabled || busy} onPress={part === pagePart ? () => navigatePage(-1) : onPrevious}
           style={({ pressed }) => [styles.arrow, styles.previousArrow, (pressed || previousDisabled) && styles.muted]}>
-          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_right' : 'chevron_left'} weight={300} size={accountFormTokens.date.arrowIconSize} color={colors.textPrimary} />
+          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_right' : 'chevron_left'} weight={200} size={accountFormTokens.date.arrowIconSize} color={colors.textPrimary} />
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={'Choose ' + part + ', ' + accessibilityLabel}
           accessibilityHint={part === 'year' && yearRange ? 'Visible years ' + yearRange : undefined}
@@ -117,7 +117,7 @@ function CalendarDatePages({ mode, yearRange, pagePart, onMode, navigation, choi
         <Pressable accessibilityRole="button" accessibilityLabel={'Next ' + (mode === 'year' && part === 'year' ? 'year page' : part)}
           accessibilityState={{ disabled: nextDisabled || busy }} disabled={nextDisabled || busy} onPress={part === pagePart ? () => navigatePage(1) : onNext}
           style={({ pressed }) => [styles.arrow, styles.nextArrow, (pressed || nextDisabled) && styles.muted]}>
-          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_left' : 'chevron_right'} weight={300} size={accountFormTokens.date.arrowIconSize} color={colors.textPrimary} />
+          <MaterialSymbol name={I18nManager.isRTL ? 'chevron_left' : 'chevron_right'} weight={200} size={accountFormTokens.date.arrowIconSize} color={colors.textPrimary} />
         </Pressable>
       </View>)}
     </View>

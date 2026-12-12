@@ -22,7 +22,86 @@ function fixture(onKeyAdmitted = () => {}) {
     rendered: () => controller.rendered(publication) };
 }
 
-test('only OK applies the current field once and Save waits for the closed render', () => {
+test('direct Save claims complete literals and evaluated results without another OK, then resumes only once after render', () => {
+  for (const [id, text, equals, expected] of [
+    ['cash', '5000', false, '5000.00'], ['wallet', '5000.50', false, '5000.50'],
+    ['bank', '-500', false, '-500.00'], ['cash', '5000+200', true, '5200.00'],
+  ] as const) {
+    const f = fixture(), field = f.target(id, '100'); f.ready(); f.controller.open(field.ticket);
+    f.controller.replace(field.ticket, text); if (equals) f.controller.press(field.ticket, '=');
+    const proposal = f.controller.proposeSave(f.view()!); assert.ok(proposal);
+    assert.equal(proposal.amount, expected);
+    let saves = 0;
+    const application = f.controller.applyForSave(proposal, amount => { field.ticket.apply(amount); return true; });
+    assert.ok(application); assert.equal(f.view(), null); assert.deepEqual(f.applied, [id + ':' + expected]);
+    assert.equal(f.controller.applyForSave(proposal, () => { throw Error('duplicate'); }), null);
+    assert.equal(f.controller.finishSave(application, true, () => { saves++; }), false);
+    f.rendered();
+    assert.equal(f.controller.finishSave(application, true, () => { saves++; assert.equal(f.controller.blocksSave(), false); }), true);
+    assert.equal(f.controller.finishSave(application, true, () => { saves++; }), false); assert.equal(saves, 1);
+  }
+});
+
+test('unresolved calculations and rejected edits cannot save a retained old amount', () => {
+  for (const text of ['5000+200', '5000-200', '5000+10%', '5000÷0', '5000+', '5.001', '10000000', '-500']) {
+    const f = fixture(), field = f.target('cash', '100'); f.ready(); f.controller.open(field.ticket);
+    f.controller.replace(field.ticket, text);
+    assert.equal(f.controller.proposeSave(f.view()!), null, text); assert.deepEqual(f.applied, []);
+  }
+});
+
+test('direct Save waits for the exact closed publication; initial/open/previous acknowledgements cannot resume it', () => {
+  const f = fixture(), field = f.target('cash', '100'); f.ready(); const initial = f.publication();
+  f.controller.open(field.ticket); const opened = f.publication(); const proposal = f.controller.proposeSave(f.view()!); assert.ok(proposal);
+  const application = f.controller.applyForSave(proposal, () => true); assert.ok(application); const closed = f.publication();
+  let saves = 0;
+  for (const stale of [initial, opened, { session: null, revision: closed.revision - 1 }]) {
+    f.controller.rendered(stale); assert.equal(f.controller.finishSave(application, true, () => { saves++; }), false);
+  }
+  assert.equal(saves, 0); f.controller.rendered(closed);
+  assert.equal(f.controller.finishSave(application, true, () => { saves++; }), true); assert.equal(saves, 1);
+});
+
+test('admitted Save protects amount application from outside cancellation, blur and reentrant key callbacks', () => {
+  const f = fixture(), field = f.target('cash', '100'); f.ready(); f.controller.open(field.ticket);
+  const proposal = f.controller.proposeSave(f.view()!); assert.ok(proposal);
+  const tap = createAmountKeypadOutsideTap(8, f.controller.cancel);
+  const point = { id: '1', x: 2, y: 2 }; tap.begin(field.ticket, point);
+  const application = f.controller.applyForSave(proposal, amount => {
+    tap.finish(point); f.controller.cancel(field.ticket); f.controller.blur(field.ticket.id, field.input);
+    assert.equal(f.controller.dismiss(), false); f.controller.press(field.ticket, 'OK'); f.controller.replace(field.ticket, '999');
+    field.ticket.apply(amount); return true;
+  });
+  assert.ok(application); assert.deepEqual(f.applied, ['cash:100.00']); f.rendered();
+  let saves = 0; assert.equal(f.controller.finishSave(application, true, () => { saves++; }), true); assert.equal(saves, 1);
+});
+
+test('disabled, detached, blurred, replaced and explicitly invalidated Save applications never resume', () => {
+  for (const cancel of ['disable', 'blur', 'field', 'replace', 'explicit', 'verification'] as const) {
+    const f = fixture(), field = f.target('cash', '100'); f.ready(); f.controller.open(field.ticket);
+    const proposal = f.controller.proposeSave(f.view()!); assert.ok(proposal);
+    const application = f.controller.applyForSave(proposal, () => true); assert.ok(application);
+    if (cancel === 'disable') f.controller.setEnabled(false);
+    if (cancel === 'blur') f.controller.setFocused(false);
+    if (cancel === 'field') f.controller.invalidate(field.ticket.id);
+    if (cancel === 'replace') f.controller.open(f.target('wallet').ticket);
+    if (cancel === 'explicit') f.controller.cancelSave();
+    f.rendered(); let saves = 0;
+    assert.equal(f.controller.finishSave(application, cancel !== 'verification', () => { saves++; }), false);
+    assert.equal(saves, 0);
+  }
+});
+
+test('stale proposals and failed apply callbacks cannot close or save a different revision', () => {
+  const f = fixture(), field = f.target('cash', '100'); f.ready(); f.controller.open(field.ticket);
+  const stale = f.controller.proposeSave(f.view()!); assert.ok(stale); f.controller.replace(field.ticket, '500');
+  assert.equal(f.controller.applyForSave(stale, () => { throw Error('stale application'); }), null);
+  const fresh = f.controller.proposeSave(f.view()!); assert.ok(fresh);
+  assert.equal(f.controller.applyForSave(fresh, () => false), null); assert.ok(f.view()?.draft.error);
+  assert.equal(f.controller.proposeSave(f.view()!), null); assert.deepEqual(f.applied, []);
+});
+
+test('optional OK applies the current field once and Save waits for the closed render', () => {
   const f = fixture(), field = f.target('cash');
   f.controller.open(field.ticket); assert.equal(f.view(), null);
   f.ready(); f.controller.open(field.ticket);

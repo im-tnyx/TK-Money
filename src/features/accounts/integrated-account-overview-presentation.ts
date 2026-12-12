@@ -1,3 +1,4 @@
+import { createAccountPresentationContinuity, accountPresentationPending } from './account-presentation-continuity';
 import type { IntegratedV10Snapshot } from '../../platform/accounts/isolated-account-upgrade-orchestrator';
 import type { CurrencyPreferences } from '../../shared/currency/currency-preference';
 import type { createSettingsNavigationGate } from '../settings/settings-navigation';
@@ -11,6 +12,7 @@ export type IntegratedOverviewAdapter = ReturnType<typeof createIntegratedAccoun
  * Callers may use asynchronous dispatch, but the view owns only void actions. */
 export type AccountOverviewScreenModel = Readonly<{
   overview: AccountOverview | null;
+  processing?: boolean;
   message: string | null;
   addDisabled: boolean;
   footerNotice: string | null;
@@ -37,6 +39,8 @@ type Options = Readonly<{
   refreshing: boolean;
   onPullRefresh: () => void;
   entryRoutesReady?: boolean;
+  continuity?: ReturnType<typeof createAccountPresentationContinuity<AccountOverview>>;
+  scope?: object | null;
 }>;
 const warning = 'Synthetic test storage only. Do not enter real financial data. ';
 
@@ -69,6 +73,12 @@ export function buildIntegratedAccountOverviewPresentation(adapter: IntegratedOv
         ? 'Account totals could not be verified.' : 'Currency preferences unavailable.');
     } catch { message = warning + 'Account totals could not be verified.'; }
   }
+  const retained = options.continuity?.select(
+    options.scope && options.isFocused() && options.preferences && options.isCurrencyCurrent() && adapter.getRuntime(shown)
+      ? [adapter, adapter.getRuntime(shown), options.scope, options.preferences] : null,
+    overview, accountPresentationPending(shown));
+  if (retained) { overview = retained.value; message = null; }
+  const processing = retained?.retained === true;
   const addDisabled = options.entryRoutesReady === false || !status.entryAllowed || overview === null;
   function enter(target: IntegratedAccountScreenTarget) {
     if (addDisabled || !options.isCurrencyCurrent()) return;
@@ -97,7 +107,7 @@ export function buildIntegratedAccountOverviewPresentation(adapter: IntegratedOv
   } : undefined;
   const rootAction = status.rootAction;
   return {
-    overview, message, addDisabled,
+    overview, message, addDisabled, processing,
     footerNotice: message === null ? warning.trim() : null,
     onAdd: () => enter({ kind: 'add' }),
     onOpenAccount: (accountId: string) => enter({ kind: 'detail', source: 'saved', accountId }),

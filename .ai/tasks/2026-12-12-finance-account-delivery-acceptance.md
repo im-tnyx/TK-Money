@@ -1,15 +1,15 @@
-# Finance and Account delivery acceptance — D01/D02/D03
+# Finance and Account delivery acceptance — D01–D04.9
 
 | Field | Value |
 | --- | --- |
-| Status | D01/D02/D03 DELIVERED; broader Account integration, security, activation and acceptance remain open |
+| Status | D01–D04.9 delivered for synthetic development; D04.10 recovery and later delivery/security/native/production acceptance open |
 | Objective | Preserve the outstanding scope after verified delivery archival; no new feature implementation |
 | Implementation owner | Unassigned for new implementation; existing branch owners retain their assigned scope |
 | Coordinating owner | Repository owner |
 | Approval evidence | Owner-directed PR #36 lifecycle audit and subsequent Go next on 2026-12-12 IST; documentation-only archive reconciliation |
-| Observed main | `933575c8d042f4158f301c0ae948f58e2ea8d7cc` |
+| Observed main | `00b8759f504f28a3d9063368fa3ff31d30ae1ddf` |
 | Trackers | [Issue #8](https://github.com/im-tnyx/TK-Money/issues/8), [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9), [Issue #10](https://github.com/im-tnyx/TK-Money/issues/10); [integration PR #31](https://github.com/im-tnyx/TK-Money/pull/31) remains open Draft |
-| Project #3 | OWNER_CLI_VERIFIED for historical 17-item snapshot: #8 and #10 In Progress, #9 Blocked. Fresh direct read PENDING_SYNC; preserve fields; no writes or Done |
+| Project #3 | OWNER_CLI_VERIFIED for historical 17-item snapshot: #8 and #10 In Progress, #9 Blocked. historical PR #42 receipt also records #9 Blocked; fresh direct read PENDING_SYNC; preserve fields; no writes or Done |
 | Local sync | PENDING_SYNC; connector-only, no local worktree inspected |
 
 ## Verified delivered scope
@@ -26,9 +26,19 @@ Each listed PR is merged; reviewed and delivered Git trees match and the squash 
 - D02: shared design primitives, persistent tab toolbar, keyboard and keypad foundation, selected compatibility consumers; remaining Account-specific consumers and device acceptance are separate.
 - D03: inactive SQLite V1–V10 runtime, pure adapters, repositories and recovery contracts. No active AccountsProvider, persistent UI Save, real/retained migration or production data writes. The prior Android QA artifact predates D03; its acceptance does not establish SQLite behavior.
 
+## Current D04 delivery and historical D04.10 recovery (2026-12-12 IST)
+
+[PR #41](https://github.com/im-tnyx/TK-Money/pull/41) delivered trusted QA baseline/Expo compatibility/locked CI policy at `1aa38a3973aeec83cc4290544ed85317ea568288`; [PR #40](https://github.com/im-tnyx/TK-Money/pull/40) delivered synthetic development V10 at `00b8759f504f28a3d9063368fa3ff31d30ae1ddf`. No production/real-data/retained-file migration authority.
+
+[PR #42](https://github.com/im-tnyx/TK-Money/pull/42) is historically marked merged at `8a5bef3a4dd2b6e694f50c0b880885f0df9162bd`, but the owner intentionally restored main to `00b8759f504f28a3d9063368fa3ff31d30ae1ddf` because the merge was a two-parent merge rather than the authorized squash. D04.10 is NOT delivered on the observed main. Preserve the reviewed candidate `f141ad987e2c41b7b7da34755f328c173f8fe4c2` and historical evidence without importing its source, commits, task file, or risk disposition into PR #36. Any recovery delivery must be separately authorized and squash-only; no automatic recovery, bypass, or duplicate implementation.
+
+- PR #40 exact main [mobile](https://github.com/im-tnyx/TK-Money/actions/runs/48969478102), [fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/48969478042), [audit](https://github.com/im-tnyx/TK-Money/actions/runs/48969478417) PASS. Its receipt records local synchronization at that revision, not fresh local verification. Preserve [D04 preflight](https://github.com/im-tnyx/TK-Money/blob/00b8759f504f28a3d9063368fa3ff31d30ae1ddf/.ai/tasks/2026-12-11-account-v10-integration-preflight.md) and linked historical evidence.
+- Historical only: PR #42 reviewed `f141ad987e2c41b7b7da34755f328c173f8fe4c2` had [mobile](https://github.com/im-tnyx/TK-Money/actions/runs/48976767289), [fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/48976767288), App [attribution](https://github.com/im-tnyx/TK-Money/runs/150640889223) and [integrity](https://github.com/im-tnyx/TK-Money/runs/150640895170) PASS. Owner accepted the targeted independent assessment at that revision. The former merge tree matched the reviewed tree, but its commit had two parents; owner restored main. Former-main [fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/48988184966), [audit](https://github.com/im-tnyx/TK-Money/actions/runs/48988184990) and [mobile](https://github.com/im-tnyx/TK-Money/actions/runs/48988184989) are historical and do not prove current delivery or recovery readiness. [Immutable D04.10 record](https://github.com/im-tnyx/TK-Money/blob/f141ad987e2c41b7b7da34755f328c173f8fe4c2/.ai/tasks/2026-12-12-default-cash-account-provisioning.md).
+- Historical PR #42 temporary security disposition (not current recovery approval): 31 moderate affected entries, five inherited advisories, zero high/critical, synthetic public preview only. Expires 2026-12-26 23:59:59 UTC or earlier material change; PR #40's separate five-advisory/six-entry disposition also does not transfer. Remediation remains required, no production/real/retained activation. Physical acceptance pending. Issue #9 open; existing canonical item `PVTI_lAHOEDS0mc4BuGYZzhNcJdY` Blocked per PR #42 receipt, no fresh direct board read or writes.
+
 ## Remaining acceptance and future scopes (not authorized here)
 
-- Preserve the [frozen ownership manifest](https://github.com/im-tnyx/TK-Money/blob/a54cb16ba10af48a6aa83e93e71250463505e463/.ai/tasks/2026-12-11-account-delivery-manifest.md). PR #31 is a frozen integration source, not the merge source; D04 Account UI integration/development-only V10 selection, D05 protected validation lane, D1 Payment Reminders and D2 Native Diagnostics remain separately gated. Do not repeat D01–D03 or merge the integration PR.
+- Preserve the [frozen ownership manifest](https://github.com/im-tnyx/TK-Money/blob/a54cb16ba10af48a6aa83e93e71250463505e463/.ai/tasks/2026-12-11-account-delivery-manifest.md). PR #31 is a frozen integration source, not the merge source; D04.10 separately authorized recovery → D1 Payment Reminder System → D2 Native and Storage Diagnostics → D05 Mobile QA Delivery Reconciliation → final PR #31 delivery manifest reconciliation remain separately gated. Do not repeat delivered D01–D04.9 or merge frozen PR #31.
 - Preserve original financial policies and pending group-specific acceptance: [Finance domain](../archive/2026/2026-12-07-finance-domain-foundation.md), [Credit Card](../archive/2026/2026-12-09-credit-card-domain.md), [Wallet](../archive/2026/2026-12-09-wallet-domain.md), [Loan](../archive/2026/2026-12-09-loan-domain.md), [Investment](../archive/2026/2026-12-09-investment-domain.md). Pure delivery does not approve advanced Loan, investment movements, new posting, financial conversions or production functionality. Retain the original group-level gates and owner decisions.
 - [Account persistence](2026-12-07-account-persistence.md), [Bank lifecycle](2026-12-09-bank-lifecycle.md), [icon weight](2026-12-09-icon-weight-policy.md) and [persistent tab shell](2026-12-10-persistent-tab-shell.md) are classified historical mixed-scope evidence, with original text and stable anchors retained. Start with the [compact Account handoff](active/account-persistence.md) for current coordination. Keep all implementation and device acceptance evidence intact.
 - [Preactivation gate review](2026-12-11-account-preactivation-gate-review.md) and [retained V3 baseline](2026-12-11-account-retained-v3-baseline.md) are historical acceptance evidence linked from the compact handoff; retain exact source/device identity, physical Android/iOS, retained data, recovery/response-loss, alias and native failure proof limits. Owner reports are not independent device acceptance.

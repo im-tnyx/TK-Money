@@ -1,9 +1,38 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createCalculatorDraft, evaluateAmountExpression, pressCalculatorKey, replaceCalculatorDraft, type CalculatorKey } from '../../src/domain/money/calculator';
+import { classifyCalculatorDraft, createCalculatorDraft, evaluateAmountExpression, pressCalculatorKey, replaceCalculatorDraft, type CalculatorKey } from '../../src/domain/money/calculator';
 
 const unsigned = { currency: 'INR', allowNegative: false };
 const signed = { currency: 'INR', allowNegative: true };
+test('Save classification accepts complete literals, treating unary minus only as a sign', () => {
+  for (const currency of ['INR', 'USD', 'EUR', 'GBP']) {
+    const policy = { currency, allowNegative: true };
+    for (const [text, amount] of [['5000', '5000.00'], ['5000.50', '5000.50'], ['-500', '-500.00'], ['0', '0.00'], ['9999999.99', '9999999.99']]) {
+      assert.deepEqual(classifyCalculatorDraft(createCalculatorDraft(text, policy), policy), { kind: 'amount', amount });
+    }
+    assert.deepEqual(classifyCalculatorDraft(createCalculatorDraft('-', policy), policy), { kind: 'invalid' });
+  }
+});
+test('Save classification requires explicit calculation for binary operators and percentages; equals resolves it', () => {
+  for (const expression of ['5000+200', '5000-200', '5000+10%', '5000×2', '5000÷2', '10%']) {
+    const draft = replaceCalculatorDraft(createCalculatorDraft('100', unsigned), expression, unsigned);
+    assert.deepEqual(classifyCalculatorDraft(draft, unsigned), { kind: 'expression' });
+    const result = pressCalculatorKey(draft, '=', unsigned);
+    assert.equal(result.accepted, undefined);
+    assert.equal(classifyCalculatorDraft(result.draft, unsigned).kind, 'amount');
+  }
+});
+test('Save classification rejects incomplete, division-by-zero, precision, overflow and retained rejected text', () => {
+  for (const input of ['.', '5000.', '5000+', '-500', '5000÷0', '10÷3', '9999999.99+1', '10000000', '5.001', '1,000']) {
+    const draft = replaceCalculatorDraft(createCalculatorDraft('100', unsigned), input, unsigned);
+    assert.deepEqual(classifyCalculatorDraft(draft, unsigned), { kind: 'invalid' }, input);
+  }
+});
+test('blank classification preserves form-owned required and optional semantics', () => {
+  assert.deepEqual(classifyCalculatorDraft(createCalculatorDraft('', unsigned), unsigned), { kind: 'blank', amount: '' });
+  const bad = replaceCalculatorDraft(createCalculatorDraft('', unsigned), 'bad', unsigned);
+  assert.deepEqual(classifyCalculatorDraft(bad, unsigned), { kind: 'invalid' });
+});
 test('exact calculator respects precedence, currency precision and rational intermediates', () => {
   for (const currency of ['INR', 'USD', 'EUR', 'GBP']) {
     const policy = { currency, allowNegative: false };
@@ -24,7 +53,7 @@ test('exact calculator respects precedence, currency precision and rational inte
     assert.throws(() => evaluateAmountExpression(expression, unsigned));
   }
 });
-test('calculator keys share one display and only OK accepts a canonical amount', () => {
+test('calculator keys share one display and OK remains an explicit apply action', () => {
   let draft = createCalculatorDraft('', unsigned);
   const press = (key: CalculatorKey) => { const next = pressCalculatorKey(draft, key, unsigned); draft = next.draft; return next; };
   for (const key of ['2', '×', '2'] as const) assert.equal(press(key).accepted, undefined);

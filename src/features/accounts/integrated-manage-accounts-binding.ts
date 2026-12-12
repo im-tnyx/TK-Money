@@ -1,3 +1,4 @@
+import { createAccountPresentationContinuity, accountPresentationPending } from './account-presentation-continuity';
 import type { CurrencyPreferences } from '../../shared/currency/currency-preference';
 import type { AccountOverview } from './account-overview';
 import type { IntegratedV10Snapshot } from '../../platform/accounts/isolated-account-upgrade-orchestrator';
@@ -37,6 +38,9 @@ export function bindIntegratedManageAccounts(adapter: Adapter, entry: Integrated
   const cash = createSharedCashManagementView(runtime);
   let cached: IntegratedManagementList | null = null;
   const issued = new WeakSet<IntegratedManagementTarget>();
+  const presentation = createAccountPresentationContinuity<Readonly<{
+    list: IntegratedManagementList; groups: readonly ReadOnlyManagementGroup[];
+  }>>();
   const ownerCurrent = () => isSceneCurrent() && adapter.getRuntime(adapter.getSnapshot()) === runtime;
   function ready(shown: IntegratedV10Snapshot): shown is Snapshot {
     return isSceneCurrent() && shown.status === 'runtime' && adapter.getRuntime(shown) === runtime &&
@@ -143,7 +147,15 @@ export function bindIntegratedManageAccounts(adapter: Adapter, entry: Integrated
   function captureAdd(displayed: IntegratedManagementList, focused: () => boolean) {
     return currentList(displayed) ? adapter.captureEntry(displayed.snapshot, { kind: 'add' }, focused) : null;
   }
-  return Object.freeze({ list, ready, ownerCurrent, currentList, readOnlyGroups, capture, currentTarget, intent, dispatch, refresh, captureAdd,
+  function display(shown: IntegratedV10Snapshot, preferences: CurrencyPreferences, scope: object | null) {
+    if (!scope || adapter.getSnapshot() !== shown || !ownerCurrent()) { presentation.clear(); return null; }
+    try {
+      const verified = list(shown), groups = verified && readOnlyGroups(verified, preferences);
+      return presentation.select([scope, preferences], verified && groups ? { list: verified, groups } : null,
+        accountPresentationPending(shown));
+    } catch { presentation.clear(); return null; }
+  }
+  return Object.freeze({ display, clearDisplay: presentation.clear, list, ready, ownerCurrent, currentList, readOnlyGroups, capture, currentTarget, intent, dispatch, refresh, captureAdd,
     outcome(lane: IntegratedManagementTarget['lane'], kind: Kind) {
       const now = runtime.getSnapshot();
       if (!ownerCurrent() || now.busy || now.editor) return 'The outcome could not be verified. Check recovery on Account before trying again.';

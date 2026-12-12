@@ -15,6 +15,7 @@ export type TopBarAction = {
   accessibilityLabel?: string;
   disabled?: boolean;
   onPress: () => void;
+  onPressIn?: () => void;
 };
 
 type TopBarProps = {
@@ -70,6 +71,7 @@ export function TopBar({ title, onBack, backIcon = 'back', backAccessibilityLabe
               icon={toolbarIcon(rightAction.icon)} accessibilityLabel={rightAction.accessibilityLabel ?? rightAction.label}
               disabled={rightAction.disabled}
               keepDisabledVisible={disabledSave}
+              onPressIn={rightAction.onPressIn}
               accessibilityHint={disabledSave ? 'Saving is not available yet' : undefined}
               onPress={() => { if (rightAction.disabled) return; tap(); rightAction.onPress(); }} />
           ) : (

@@ -20,7 +20,9 @@ const requiredFiles = Object.freeze([
   "account-native-response-loss-fixture.test.ts",
   "account-overview.test.ts",
   "account-postcommit-fixture.test.ts",
+  "account-presentation-continuity.test.ts",
   "account-safety-fixture.test.ts",
+  "account-storage-startup.test.ts",
   "account-upgrade.test.ts",
   "accounts-journal-root.test.ts",
   "accounts-root.test.ts",
@@ -67,7 +69,7 @@ const requiredFiles = Object.freeze([
   "sqlite.test.ts",
   "synthetic-accounts-owner.test.ts"
 ]);
-const expectedCases = 821; // frozen CI 902 minus 72 D1-only and 9 mixed-file D1 cases
+const expectedCases = 891; // 879 D04.5d baseline + 12 D04.6b.3 direct-Save SQLite regressions
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {

@@ -1,6 +1,5 @@
-import { ManageAccountsScreen } from '../../../features/accounts/manage-accounts-screen';
-import { useManageAccounts } from '../../../features/accounts/use-manage-accounts';
+import { NativeV10AccountEntryRoute } from '../../../features/accounts/native-v10-account-entry-route';
 
 export default function ManageAccountsRoute() {
-  return <ManageAccountsScreen {...useManageAccounts()} />;
+  return <NativeV10AccountEntryRoute kind="manage" />;
 }

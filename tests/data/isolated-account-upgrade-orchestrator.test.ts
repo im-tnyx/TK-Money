@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict';
+import { createAccountPresentationContinuity, accountPresentationPending } from '../../src/features/accounts/account-presentation-continuity';
+import type { AccountOverview } from '../../src/features/accounts/account-overview';
+import { createAccountStorageStartup } from '../../src/platform/accounts/account-storage-startup';
+import { spawnSync } from 'node:child_process';
+import { INVESTMENT_MIGRATIONS } from '../../src/data/sqlite/investment-migrations';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { defaultCurrencyPreferences } from '../../src/shared/currency/currency-preference';
-import { createSqliteDatabase, type SqliteDriver, type SqliteValue } from '../../src/data/sqlite/database';
+import { createSqliteDatabase, SqliteFoundationError, type SqliteDriver, type SqliteValue } from '../../src/data/sqlite/database';
 import { createProcessExclusiveConnectionOpener } from '../../src/data/sqlite/native-database';
 import { CASH_JOURNAL_MIGRATIONS } from '../../src/data/sqlite/cash-journal-migrations';
 import { INITIAL_MIGRATIONS } from '../../src/data/sqlite/schema';
 import { createGuardedSharedAccountDatabase, createGuardedSharedV4AccountDatabase, createGuardedSharedV5AccountDatabase,
   createGuardedCreditCardFixtureDatabase, createGuardedOutstandingCardFixtureDatabase, createGuardedWalletFixtureDatabase,
-  createGuardedLoanFixtureDatabase, createGuardedInvestmentFixtureDatabase } from '../../src/data/sqlite/account-upgrade';
+  createGuardedLoanFixtureDatabase, createGuardedInvestmentFixtureDatabase, createFreshV10DevelopmentDatabase } from '../../src/data/sqlite/account-upgrade';
 import { createCashJournal } from '../../src/data/accounts/cash-journal';
 import { createCashRepository } from '../../src/data/accounts/cash-repository';
 import { captureBasicSharedCreateSnapshot } from '../../src/data/accounts/shared-account-journal';
@@ -30,7 +35,7 @@ import { formatAccountAmount } from '../../src/features/accounts/account-overvie
 import type { V10Runtime } from '../../src/features/accounts/application/investment-confirmation-interaction';
 import { buildIntegratedAccountOverviewPresentation, requestIntegratedOverviewRefresh, type IntegratedOverviewAdapter } from '../../src/features/accounts/integrated-account-overview-presentation';
 import { createSettingsNavigationGate } from '../../src/features/settings/settings-navigation';
-import { createIsolatedAccountUpgradeOrchestrator, createIsolatedV10AccountComposition, type IntegratedV10Snapshot } from '../../src/platform/accounts/isolated-account-upgrade-orchestrator';
+import { createIsolatedAccountUpgradeOrchestrator, createIsolatedV10AccountComposition, createV10DevelopmentAccountComposition, type IntegratedV10Snapshot } from '../../src/platform/accounts/isolated-account-upgrade-orchestrator';
 import type { SharedV10CreateCommand, CreateJournalState, CreateStageResult } from '../../src/features/accounts/application/shared-v6-account-repository';
 import type { BankLifecycleJournal } from '../../src/features/accounts/application/bank-lifecycle-journal';
 import type { CashCreateCommand } from '../../src/domain/accounts/cash/create-command';
@@ -1639,3 +1644,506 @@ for (const version of [3, 10] as const) {
     assert.deepEqual(physical(path).records.pending_bank_lifecycle, []);
   }));
 }
+
+
+// D04.5b: the selected automatic owner cannot inherit retained migration authority.
+test('D04.5b fresh bootstrap is inert, exclusive and reopens saved V10 rows on cold start', async () => fixture(async (path, open, stats) => {
+  const root = createV10DevelopmentAccountComposition(open);
+  assert.equal(stats.opens, 0);
+  const initial = root.initialize();
+  assert.equal(await root.initialize(), false);
+  assert.equal(await initial, true);
+  const empty = integrated(root);
+  assert.deepEqual(empty.value.rows, []);
+  assert.equal(empty.value.status, 'ready');
+  assert.equal(await root.close(), true);
+  const journal = createIsolatedSharedV10AccountOwner(open);
+  try { await journal.initialize(); await seed(journal, cash(), 'acknowledged'); }
+  finally { await journal.close(); }
+  const before = physical(path), cold = createV10DevelopmentAccountComposition(open);
+  assert.equal(await cold.initialize(), true);
+  assert.equal(integrated(cold).value.rows?.[0].account.name, 'cash');
+  assert.equal(await cold.initialize(), false);
+  assert.equal(await cold.close(), true);
+  assert.deepEqual(physical(path), before);
+  assert.equal(stats.peak, 1);
+}));
+for (const version of [2, 3, 4, 5, 6, 7, 8, 9] as const) {
+  test('D04.5b refuses retained V' + version + ' without migration or recovery writes', async () => fixture(async (path, open, stats) => {
+    await prepare(open, version, 'prepared');
+    const before = physical(path), root = createV10DevelopmentAccountComposition(open), opens = stats.opens;
+    assert.equal(await root.initialize(), false);
+    assert.equal(root.getSnapshot().status, 'blocked');
+    assert.equal(stats.opens, opens + 1);
+    assert.equal(await root.continueUpgrade(root.getSnapshot()), false);
+    assert.equal(await root.recover('resume', root.getSnapshot()), false);
+    assert.equal(await root.initialize(), false);
+    assert.deepEqual(physical(path), before);
+    assert.equal(await root.close(), true);
+    assert.equal(stats.peak, 1);
+  }));
+}
+for (const phase of ['prepared', 'committed'] as const) {
+  for (const lane of ['create', 'bank-lifecycle'] as const) {
+    test('D04.5b pending V10 ' + lane + ' ' + phase + ' requires explicit recovery without replay', async () => fixture(async (path, open) => {
+      await prepare(open, 10, phase, lane);
+      const before = physical(path), root = createV10DevelopmentAccountComposition(open);
+      assert.equal(await root.initialize(), true);
+      const view = integrated(root), adapter = createIntegratedAccountScreenAdapter(root, { automaticStartup: true });
+      assert.equal(view.value.status, 'recovering');
+      assert.equal(adapter.getStatus(view).entryAllowed, false);
+      assert.ok(adapter.getStatus(view).recovery);
+      assert.equal(adapter.captureEntry(view, { kind: 'add' }, alwaysFocused), null);
+      assert.deepEqual(physical(path), before);
+      const inspect = adapter.dispatchRecovery(view, 'inspect', alwaysFocused, () => {});
+      assert.ok(inspect); assert.equal(await inspect, true);
+      assert.deepEqual(physical(path), before);
+      assert.equal(await root.close(), true);
+    }));
+  }
+}
+test('D04.5b unknown schema and occupied version zero fail closed without writes', async () => {
+  for (const version of [0, 1, 11]) await fixture(async (path, open) => {
+    raw(path, db => { db.exec("CREATE TABLE unexpected(value TEXT); INSERT INTO unexpected VALUES ('synthetic'); PRAGMA user_version=" + version); });
+    const before = physical(path), root = createV10DevelopmentAccountComposition(open);
+    assert.equal(await root.initialize(), false);
+    assert.equal(root.getSnapshot().status, 'blocked');
+    assert.deepEqual(physical(path), before);
+    assert.equal(await root.close(), true);
+  });
+});
+
+test('D04.5b timeout does not close SQLite, authorize duplicate startup or enable unverified entry', async () => fixture(async (path, open, stats, faults) => {
+  await prepare(open, 10, 'acknowledged');
+  const before = physical(path), root = createV10DevelopmentAccountComposition(open);
+  const adapter = createIntegratedAccountScreenAdapter(root, { automaticStartup: true });
+  assert.equal(adapter.getStatus(root.getSnapshot()).rootAction, null);
+  assert.equal(adapter.dispatchRecovery(root.getSnapshot(), 'initialize', alwaysFocused, () => assert.fail()), null);
+  let release!: () => void, entered!: () => void, expire!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  const active = new Promise<void>(resolve => { entered = resolve; });
+  let first = true;
+  faults.awaitAll = async () => { if (first) { first = false; entered(); await wait; } };
+  const startup = createAccountStorageStartup(root, 8, callback => { expire = callback; return () => {}; });
+  const task = startup.start();
+  await active;
+  const opens = stats.opens;
+  expire(); await task;
+  assert.equal(startup.getSnapshot(), 'timed-out');
+  assert.equal(startup.start(), task);
+  assert.equal(await root.initialize(), false);
+  assert.equal(await root.close(), false);
+  assert.equal(stats.opens, opens); assert.equal(stats.active, 1);
+  assert.equal(adapter.getStatus(root.getSnapshot()).entryAllowed, false);
+  assert.equal(adapter.captureEntry(root.getSnapshot(), { kind: 'add' }, alwaysFocused), null);
+  release();
+  // Observe completion without polling or issuing another owner operation.
+  await new Promise<void>(resolve => {
+    if (startup.getSnapshot() === 'settled') { resolve(); return; }
+    const unsubscribe = startup.subscribe(() => { if (startup.getSnapshot() === 'settled') { unsubscribe(); resolve(); } });
+  });
+  assert.equal(adapter.getStatus(root.getSnapshot()).entryAllowed, true);
+  assert.equal(integrated(root).value.rows?.length, 3);
+  assert.equal(await root.close(), true);
+  assert.equal(stats.peak, 1);
+  assert.deepEqual(physical(path), before);
+}));
+
+test('D04.5b failed V10 verification preserves explicit inspection retry and rejects corrupt schema', async () => fixture(async (path, open, stats, faults) => {
+  await prepare(open, 10, 'acknowledged');
+  const before = physical(path), root = createV10DevelopmentAccountComposition(open);
+  let fail = true;
+  faults.beforeAll = () => { if (fail) { fail = false; throw new SqliteFoundationError('statement'); } };
+  assert.equal(await root.initialize(), false);
+  assert.equal(root.getSnapshot().status, 'inspection-required');
+  const adapter = createIntegratedAccountScreenAdapter(root, { automaticStartup: true });
+  const shown = root.getSnapshot();
+  assert.equal(adapter.getStatus(shown).entryAllowed, false);
+  assert.equal(adapter.getStatus(shown).rootAction?.action, 'inspect-storage');
+  assert.equal(await root.initialize(), false);
+  const retry = adapter.dispatchRecovery(shown, 'inspect-storage', alwaysFocused, () => {});
+  assert.ok(retry); assert.equal(await retry, true);
+  assert.equal(adapter.getStatus(root.getSnapshot()).entryAllowed, true);
+  assert.equal(await root.close(), true);
+  assert.deepEqual(physical(path), before);
+  raw(path, db => db.exec('CREATE TABLE unexpected(value TEXT)'));
+  const corrupt = physical(path), cold = createV10DevelopmentAccountComposition(open);
+  assert.equal(await cold.initialize(), false);
+  assert.equal(cold.getSnapshot().status, 'blocked');
+  assert.deepEqual(physical(path), corrupt);
+  assert.equal(await cold.close(), true); assert.equal(stats.peak, 1);
+}));
+
+test('D04.5b explicit inspection can retry empty bootstrap but cannot migrate an interrupted checkpoint', async () => fixture(async (path, open, stats, faults) => {
+  const root = createV10DevelopmentAccountComposition(open);
+  let first = true;
+  faults.beforeExec = sql => { if (first && sql === 'COMMIT') { first = false; throw new SqliteFoundationError('statement'); } };
+  assert.equal(await root.initialize(), false);
+  assert.equal(root.getSnapshot().status, 'inspection-required');
+  assert.equal(physical(path).version, 0);
+  assert.equal(await root.inspect(root.getSnapshot()), true);
+  assert.equal(integrated(root).value.status, 'ready');
+  assert.equal(await root.close(), true);
+  // A retained checkpoint, even if from an earlier interrupted fresh bootstrap,
+  // has no migration authority on the next process startup.
+  raw(path, db => db.exec('PRAGMA user_version=9'));
+  const before = physical(path), cold = createV10DevelopmentAccountComposition(open);
+  assert.equal(await cold.initialize(), false);
+  assert.equal(cold.getSnapshot().status, 'blocked');
+  assert.equal(await cold.continueUpgrade(cold.getSnapshot()), false);
+  assert.deepEqual(physical(path), before);
+  assert.equal(await cold.close(), true); assert.equal(stats.peak, 1);
+}));
+
+// D04.5b.1: a fresh development file has one durable bootstrap commit.
+for (const boundary of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 'commit'] as const) {
+  test('D04.5b.1 failure at ' + boundary + ' rolls back every fresh migration and permits cold retry', async () => fixture(async (path, open, stats, faults) => {
+    raw(path, () => {});
+    const before = physical(path), root = createV10DevelopmentAccountComposition(open);
+    let version = 0, injected = false;
+    faults.afterExec = sql => {
+      const match = /^PRAGMA user_version = (\d+)$/.exec(sql);
+      if (!match) return;
+      version = Number(match[1]);
+      // Another connection must still see the original empty file at every boundary.
+      assert.deepEqual(physical(path), before);
+      if (boundary === version) { injected = true; throw new Error('Synthetic migration interruption'); }
+    };
+    faults.beforeExec = sql => {
+      if (boundary === 'commit' && version === 10 && sql === 'COMMIT') {
+        injected = true; assert.deepEqual(physical(path), before);
+        throw new Error('Synthetic precommit interruption');
+      }
+    };
+    assert.equal(await root.initialize(), false);
+    assert.equal(injected, true);
+    assert.equal(root.getSnapshot().status, 'inspection-required');
+    assert.deepEqual(physical(path), before);
+    assert.equal(stats.active, 0);
+    assert.equal(await root.close(), true);
+    faults.beforeExec = undefined; faults.afterExec = undefined;
+    const cold = createV10DevelopmentAccountComposition(open);
+    assert.equal(await cold.initialize(), true);
+    assert.deepEqual(integrated(cold).value.rows, []);
+    assert.equal(await cold.close(), true);
+    assert.equal(physical(path).version, 10); assert.equal(stats.peak, 1);
+  }));
+}
+
+for (const boundary of ['6', 'commit', 'committed']) {
+  test('D04.5b.1 process termination at ' + boundary + ' leaves SQLite recoverable as V0 or committed V10', async () => fixture(async (path, open) => {
+    raw(path, () => {}); const before = physical(path);
+    const moduleUrl = new URL('../../src/platform/accounts/isolated-account-upgrade-orchestrator.ts', import.meta.url).href;
+    const script = `
+      import { DatabaseSync } from 'node:sqlite';
+      import { createV10DevelopmentAccountComposition } from ${JSON.stringify(moduleUrl)};
+      let version = 0;
+      const owner = createV10DevelopmentAccountComposition(async () => {
+        const db = new DatabaseSync(process.argv[1]);
+        return {
+          exec: async sql => {
+            if (${JSON.stringify(boundary)} === 'commit' && version === 10 && sql === 'COMMIT') process.kill(process.pid, 'SIGKILL');
+            db.exec(sql);
+            if (${JSON.stringify(boundary)} === 'committed' && version === 10 && sql === 'COMMIT') process.kill(process.pid, 'SIGKILL');
+            const match = /^PRAGMA user_version = (\\d+)$/.exec(sql);
+            if (match) version = Number(match[1]);
+            if (${JSON.stringify(boundary)} === '6' && version === 6) process.kill(process.pid, 'SIGKILL');
+          },
+          first: async (sql, params) => db.prepare(sql).get(...params) ?? null,
+          all: async (sql, params) => db.prepare(sql).all(...params),
+          run: async (sql, params) => ({ changes: Number(db.prepare(sql).run(...params).changes) }),
+          close: async () => db.close(),
+        };
+      });
+      await owner.initialize(); process.exit(74);
+    `;
+    const child = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script, path], {
+      encoding: 'utf8', timeout: 20000,
+    });
+    assert.ifError(child.error); assert.equal(child.signal, 'SIGKILL', child.stderr);
+    // Let SQLite itself recover its hot journal through an ordinary writable open.
+    raw(path, db => { assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, boundary === 'committed' ? 10 : 0); });
+    if (boundary !== 'committed') assert.deepEqual(physical(path), before);
+    const cold = createV10DevelopmentAccountComposition(open);
+    assert.equal(await cold.initialize(), true);
+    assert.deepEqual(integrated(cold).value.rows, []);
+    assert.equal(await cold.close(), true); assert.equal(physical(path).version, 10);
+  }));
+}
+
+for (const race of ['occupied-v0', 'retained-v9']) {
+  test('D04.5b.1 bootstrap transaction rejects ' + race + ' appearing after discovery', async () => fixture(async (path, open, stats, faults) => {
+    let injected = false;
+    faults.open = (db, ordinal) => {
+      if (ordinal !== 2) return;
+      injected = true;
+      db.exec(race === 'occupied-v0' ? 'CREATE TABLE unexpected(value TEXT)' : 'PRAGMA user_version=9');
+    };
+    const root = createV10DevelopmentAccountComposition(open);
+    assert.equal(await root.initialize(), false); assert.equal(injected, true);
+    assert.equal(root.getSnapshot().status, 'blocked');
+    const actual = physical(path);
+    assert.equal(actual.version, race === 'occupied-v0' ? 0 : 9);
+    assert.deepEqual(actual.objects.map(row => row.name), race === 'occupied-v0' ? ['unexpected'] : []);
+    assert.equal(await root.close(), true); assert.equal(stats.peak, 1);
+  }));
+}
+
+test('D04.5b.1 fresh capability rejects every existing V2-V10 file without a permissive fixture', async () => {
+  for (const version of [2, 3, 4, 5, 6, 7, 8, 9, 10] as const) await fixture(async (path, open) => {
+    await prepare(open, version, 'prepared'); const before = physical(path);
+    const bootstrap = createFreshV10DevelopmentDatabase(open);
+    await assert.rejects(bootstrap.initialize(), (error: unknown) => error instanceof SqliteFoundationError && error.code === 'unsupported-schema');
+    await bootstrap.close(); assert.deepEqual(physical(path), before);
+  });
+});
+
+for (const fault of ['integrity', 'foreign-keys', 'nonempty-foundation'] as const) {
+  test('D04.5b.1 final ' + fault + ' verification fails before fresh commit', async () => fixture(async (path, open) => {
+    raw(path, () => {}); const before = physical(path);
+    let ordinal = 0, injected = false;
+    const wrapped = async (): Promise<SqliteDriver> => {
+      const driver = await open(), bootstrap = ++ordinal === 2;
+      let foreignKeyReads = 0;
+      return { ...driver,
+        first: async <T>(sql: string, params: readonly SqliteValue[]) => {
+          if (bootstrap && fault === 'foreign-keys' && sql === 'PRAGMA foreign_keys' && ++foreignKeyReads === 2) {
+            injected = true; return { foreign_keys: 0 } as T;
+          }
+          if (bootstrap && fault === 'nonempty-foundation' && sql === 'SELECT 1 FROM accounts LIMIT 1') {
+            injected = true; return { value: 1 } as T;
+          }
+          return driver.first<T>(sql, params);
+        },
+        all: async <T>(sql: string, params: readonly SqliteValue[]) => {
+          if (bootstrap && fault === 'integrity' && sql === 'PRAGMA integrity_check') {
+            injected = true; return [{ integrity_check: 'synthetic corruption' }] as T[];
+          }
+          return driver.all<T>(sql, params);
+        },
+      };
+    };
+    const root = createV10DevelopmentAccountComposition(wrapped);
+    assert.equal(await root.initialize(), false); assert.equal(injected, true);
+    assert.equal(root.getSnapshot().status, fault === 'foreign-keys' ? 'inspection-required' : 'blocked');
+    assert.deepEqual(physical(path), before); assert.equal(await root.close(), true);
+  }));
+}
+
+test('D04.5b.1 fresh timeout retains one uncommitted bootstrap without retry or unverified writes', async () => fixture(async (path, open, stats, faults) => {
+  raw(path, () => {}); const before = physical(path), root = createV10DevelopmentAccountComposition(open);
+  const adapter = createIntegratedAccountScreenAdapter(root, { automaticStartup: true });
+  let release!: () => void, entered!: () => void, expire!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; }), active = new Promise<void>(resolve => { entered = resolve; });
+  faults.awaitAll = async sql => { if (sql === 'PRAGMA integrity_check') { entered(); await wait; } };
+  const startup = createAccountStorageStartup(root, 8, callback => { expire = callback; return () => {}; });
+  const task = startup.start(); await active;
+  try {
+    const opens = stats.opens;
+    expire(); await task;
+    assert.equal(startup.getSnapshot(), 'timed-out'); assert.equal(startup.start(), task);
+    assert.equal(await root.initialize(), false); assert.equal(await root.inspect(root.getSnapshot()), false);
+    assert.equal(await root.close(), false); assert.equal(stats.opens, opens); assert.equal(stats.active, 1);
+    assert.equal(adapter.captureEntry(root.getSnapshot(), { kind: 'add' }, alwaysFocused), null);
+    assert.deepEqual(physical(path), before);
+  } finally { release(); }
+  await new Promise<void>(resolve => {
+    if (startup.getSnapshot() === 'settled') { resolve(); return; }
+    const unsubscribe = startup.subscribe(() => { if (startup.getSnapshot() === 'settled') { unsubscribe(); resolve(); } });
+  });
+  assert.equal(adapter.getStatus(root.getSnapshot()).entryAllowed, true);
+  assert.deepEqual(integrated(root).value.rows, []);
+  assert.equal(await root.close(), true); assert.equal(physical(path).version, 10); assert.equal(stats.peak, 1);
+}));
+
+test('D04.5b.1 fresh bootstrap executes the unchanged ordered V1-V10 bytes in one write transaction', async () => fixture(async (path, open, stats, faults) => {
+  let bootstrap = false; const statements: string[] = [];
+  faults.open = (_db, ordinal) => { bootstrap = ordinal === 2; };
+  faults.afterExec = sql => { if (bootstrap) statements.push(sql); };
+  const root = createV10DevelopmentAccountComposition(open);
+  assert.equal(await root.initialize(), true);
+  assert.deepEqual(statements.filter(sql => INVESTMENT_MIGRATIONS.some(migration => migration.sql === sql)), INVESTMENT_MIGRATIONS.map(migration => migration.sql));
+  assert.equal(statements.filter(sql => sql === 'BEGIN IMMEDIATE').length, 1);
+  assert.equal(statements.filter(sql => sql === 'COMMIT').length, 1);
+  assert.equal(statements.filter(sql => sql === 'ROLLBACK').length, 0);
+  assert.deepEqual(statements.filter(sql => /^PRAGMA user_version = /.test(sql)), INVESTMENT_MIGRATIONS.map(migration => 'PRAGMA user_version = ' + migration.version));
+  assert.equal(await root.close(), true); assert.equal(physical(path).version, 10); assert.equal(stats.peak, 1);
+}));
+
+// D04.5d: display continuity is never an admission capability.
+for (const lane of ['cash', 'bank'] as const) for (const kind of ['rename', 'archive'] as const) {
+  test('D04.5d ' + lane + ' ' + kind + ' retains list/archived/group identity through delayed operation and verified readback', async () => fixture(async (path, open, stats, faults) => {
+    await prepare(open, 10, 'acknowledged');
+    const journal = createIsolatedSharedV10AccountOwner(open);
+    try {
+      await journal.initialize();
+      await seed(journal, { ...common('zero-cash', '0'), kind: 'cash', openingAmount: '0' }, 'acknowledged');
+      await seed(journal, { ...common('zero-bank', '0'), kind: 'bank', openingAmount: '0', paymentModes: [] }, 'acknowledged');
+      await seed(journal, { ...common('prior-archived', '0'), kind: 'cash', openingAmount: '0' }, 'acknowledged');
+    } finally { await journal.close(); }
+    const root = createV10DevelopmentAccountComposition(open); assert.equal(await root.initialize(), true);
+    const runtime = integrated(root).runtime;
+    assert.equal(await runtime.manageCash({ kind: 'cash.archive', accountId: 'prior-archived', expectedName: 'prior-archived' }, integrated(root).value.revision), true);
+    const { binding } = managementBinding(root), preferences = defaultCurrencyPreferences(), scope = {};
+    const initial = binding.display(root.getSnapshot(), preferences, scope); assert.ok(initial);
+    const target = binding.capture(initial.value.list, lane, lane === 'cash' ? 'zero-cash' : 'zero-bank', alwaysFocused); assert.ok(target);
+    let releaseFirst!: () => void, enterFirst!: () => void, releaseReadback!: () => void, enterReadback!: () => void;
+    const firstWait = new Promise<void>(resolve => { releaseFirst = resolve; }), firstEntered = new Promise<void>(resolve => { enterFirst = resolve; });
+    const readbackWait = new Promise<void>(resolve => { releaseReadback = resolve; }), readbackEntered = new Promise<void>(resolve => { enterReadback = resolve; });
+    let first = true, changed = false, committed = false, readback = true, writes = 0;
+    faults.afterRun = sql => { if (sql.includes('UPDATE accounts')) { changed = true; writes++; } };
+    faults.afterExec = sql => { if (changed && sql === 'COMMIT') committed = true; };
+    faults.awaitAll = async () => {
+      if (first) { first = false; enterFirst(); await firstWait; }
+      else if (committed && readback) { readback = false; enterReadback(); await readbackWait; }
+    };
+    const displays: Array<ReturnType<typeof binding.display>> = [];
+    const unsubscribe = root.subscribe(() => displays.push(binding.display(root.getSnapshot(), preferences, scope)));
+    const operation = binding.dispatch(target, kind, 'Renamed Synthetic', alwaysFocused, () => {}); assert.ok(operation);
+    try {
+      await firstEntered;
+      const held = binding.display(root.getSnapshot(), preferences, scope); assert.ok(held?.retained);
+      assert.equal(held.value, initial.value);
+      assert.equal(held.value.list.model.archived.length, 1);
+      assert.equal(binding.list(root.getSnapshot()), null);
+      assert.equal(binding.currentTarget(target), false);
+      assert.equal(binding.captureAdd(held.value.list, alwaysFocused), null);
+      assert.equal(binding.dispatch(target, kind, 'Duplicate', alwaysFocused, () => assert.fail()), null);
+      releaseFirst(); await readbackEntered;
+      assert.equal(binding.display(root.getSnapshot(), preferences, scope)?.value, initial.value);
+      assert.equal(binding.currentList(initial.value.list), false);
+      releaseReadback(); assert.equal(await operation, true);
+      const fresh = binding.display(root.getSnapshot(), preferences, scope); assert.ok(fresh && !fresh.retained);
+      assert.notEqual(fresh.value.list, initial.value.list);
+      assert.equal(displays.every(display => display !== null), true);
+      assert.equal(writes, 1);
+      assert.equal(fresh.value.list.model.archived.length + fresh.value.list.bankArchived.length, kind === 'archive' ? 2 : 1);
+      assert.equal(binding.dispatch(target, kind, 'Duplicate', alwaysFocused, () => assert.fail()), null);
+      assert.equal(stats.peak, 1);
+    } finally { releaseFirst(); releaseReadback(); unsubscribe(); faults.awaitAll = undefined; faults.afterRun = undefined; faults.afterExec = undefined; }
+    assert.equal(await root.close(), true);
+  }));
+}
+
+for (const actionKind of ['add', 'edit', 'delete'] as const) {
+  test('D04.5d Bank mode ' + actionKind + ' retains Detail until fresh history is verified and never reuses stale actions', async () => fixture(async (path, open, stats, faults) => {
+    await prepare(open, 10, 'acknowledged'); const root = createV10DevelopmentAccountComposition(open); assert.equal(await root.initialize(), true);
+    const { binding } = detailBinding(root, 'bank'), verified = await detailRead(binding, root), preferences = defaultCurrencyPreferences(), scope = {};
+    const initial = binding.display(root.getSnapshot(), verified, preferences, scope, false); assert.ok(initial);
+    const modeId = verified.history.paymentModes[0].id;
+    const action = actionKind === 'add' ? { kind: 'add' as const, name: 'Synthetic Cheque', modeKind: 'cheque' as const }
+      : actionKind === 'edit' ? { kind: 'edit' as const, modeId, name: 'Renamed Mode', modeKind: 'upi' as const } : { kind: 'delete' as const, modeId };
+    let release!: () => void, enter!: () => void;
+    const wait = new Promise<void>(resolve => { release = resolve; }), entered = new Promise<void>(resolve => { enter = resolve; });
+    let first = true, writes = 0;
+    faults.awaitAll = async () => { if (first) { first = false; enter(); await wait; } };
+    faults.afterRun = sql => { if (/^(INSERT INTO|UPDATE|DELETE FROM) bank_payment_modes/.test(sql.trim())) writes++; };
+    const seen: Array<ReturnType<typeof binding.display>> = [];
+    const unsubscribe = root.subscribe(() => seen.push(binding.display(root.getSnapshot(), null, preferences, scope, binding.eligible(root.getSnapshot()))));
+    const operation = binding.dispatchMode(verified, action, alwaysFocused, () => {}); assert.ok(operation);
+    try {
+      await entered;
+      assert.equal(binding.display(root.getSnapshot(), null, preferences, scope, false)?.value, initial.value);
+      assert.equal(binding.modeTarget(verified), null);
+      assert.equal(binding.dispatchMode(verified, action, alwaysFocused, () => assert.fail()), null);
+    } finally { release(); }
+    assert.equal(await operation, true); unsubscribe();
+    // The controller starts the follow-up history read in the same render turn.
+    assert.equal(binding.display(root.getSnapshot(), null, preferences, scope, true)?.value, initial.value);
+    const ticket = binding.capture(root.getSnapshot(), alwaysFocused); assert.ok(ticket);
+    let releaseHistory!: () => void, enterHistory!: () => void;
+    const historyWait = new Promise<void>(resolve => { releaseHistory = resolve; }), historyEntered = new Promise<void>(resolve => { enterHistory = resolve; });
+    first = true;
+    faults.awaitAll = async () => { if (first) { first = false; enterHistory(); await historyWait; } };
+    const read = binding.read(ticket, alwaysFocused, alwaysFocused);
+    try {
+      await historyEntered;
+      assert.equal(binding.display(root.getSnapshot(), null, preferences, scope, true)?.value, initial.value);
+      assert.equal(binding.modeIntent(verified, action), null);
+    } finally { releaseHistory(); }
+    const freshRead = await read; assert.ok(freshRead);
+    const fresh = binding.display(root.getSnapshot(), freshRead, preferences, scope, false); assert.ok(fresh && !fresh.retained);
+    assert.notEqual(fresh.value, initial.value);
+    assert.equal(fresh.value.paymentModes?.length, actionKind === 'add' ? 2 : actionKind === 'delete' ? 0 : 1);
+    assert.equal(writes, 1); assert.equal(stats.peak, 1);
+    // All in-flight publications stay visible; final idle requires an explicit read phase.
+    assert.equal(seen.every(display => display !== null), true);
+    faults.awaitAll = undefined; faults.afterRun = undefined; assert.equal(await root.close(), true);
+  }));
+}
+
+test('D04.5d uncertain Bank acknowledgement clears retained display and requires explicit recovery without replay', async () => fixture(async (path, open, _stats, faults) => {
+  await prepare(open, 10, 'acknowledged'); const root = createV10DevelopmentAccountComposition(open); assert.equal(await root.initialize(), true);
+  const { adapter, binding } = managementBinding(root), preferences = defaultCurrencyPreferences(), scope = {};
+  const initial = binding.display(root.getSnapshot(), preferences, scope); assert.ok(initial);
+  const target = binding.capture(initial.value.list, 'bank', 'bank', alwaysFocused); assert.ok(target);
+  let prior = root.getSnapshot();
+  const unsubscribe = root.subscribe(() => { if (accountPresentationPending(root.getSnapshot())) prior = root.getSnapshot(); });
+  faults.afterRun = sql => { if (sql.startsWith('DELETE FROM pending_bank_lifecycle')) throw new Error('Synthetic acknowledgement uncertainty'); };
+  const result = binding.dispatch(target, 'rename', 'Renamed Once', alwaysFocused, () => {}); assert.ok(result); assert.equal(await result, true);
+  assert.equal(binding.display(root.getSnapshot(), preferences, scope), null);
+  assert.equal(binding.display(prior, preferences, scope), null);
+  unsubscribe();
+  assert.equal(binding.currentTarget(target), false);
+  assert.equal(binding.dispatch(target, 'rename', 'Do not replay', alwaysFocused, () => assert.fail()), null);
+  faults.afterRun = undefined;
+  const inspect = adapter.dispatchRecovery(root.getSnapshot(), 'inspect', alwaysFocused, () => {}); assert.ok(inspect); assert.equal(await inspect, true);
+  assert.equal(binding.display(root.getSnapshot(), preferences, scope), null);
+  const acknowledge = adapter.dispatchRecovery(root.getSnapshot(), 'acknowledge', alwaysFocused, () => {}); assert.ok(acknowledge); assert.equal(await acknowledge, true);
+  const fresh = binding.display(root.getSnapshot(), preferences, scope); assert.ok(fresh && !fresh.retained);
+  assert.equal(fresh.value.list.bankActive.find(row => row.account.id === 'bank')?.account.name, 'Renamed Once');
+  assert.equal(await root.close(), true);
+}));
+
+test('D04.5d currency, scene/focus invalidation and closed owners clear display during a delayed operation', async () => fixture(async (_path, open, _stats, faults) => {
+  await prepare(open, 10, 'acknowledged'); const root = createV10DevelopmentAccountComposition(open); assert.equal(await root.initialize(), true);
+  let scene = true;
+  const adapter = createIntegratedAccountScreenAdapter(root), entry = adapter.captureEntry(root.getSnapshot(), { kind: 'manage' }, alwaysFocused); assert.ok(entry);
+  const binding = bindIntegratedManageAccounts(adapter, entry, () => scene); assert.ok(binding);
+  const preferences = defaultCurrencyPreferences(), scope = {}, initial = binding.display(root.getSnapshot(), preferences, scope); assert.ok(initial);
+  const target = binding.capture(initial.value.list, 'cash', 'preserved', alwaysFocused); assert.ok(target);
+  let release!: () => void, enter!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; }), entered = new Promise<void>(resolve => { enter = resolve; });
+  let first = true;
+  faults.awaitAll = async () => { if (first) { first = false; enter(); await wait; } };
+  const operation = binding.dispatch(target, 'rename', 'Synthetic Scoped', alwaysFocused, () => {}); assert.ok(operation);
+  try {
+    await entered;
+    assert.equal(binding.display(root.getSnapshot(), { ...preferences }, scope), null);
+    assert.equal(binding.display(root.getSnapshot(), preferences, scope), null);
+    scene = false; assert.equal(binding.display(root.getSnapshot(), preferences, scope), null);
+    scene = true; assert.equal(binding.display(root.getSnapshot(), preferences, null), null);
+    assert.equal(binding.dispatch(target, 'rename', 'Stale', alwaysFocused, () => assert.fail()), null);
+  } finally { release(); }
+  assert.equal(await operation, true);
+  assert.ok(binding.display(root.getSnapshot(), preferences, scope));
+  faults.awaitAll = undefined; assert.equal(await root.close(), true);
+  assert.equal(binding.display(root.getSnapshot(), preferences, scope), null);
+}));
+
+test('D04.5d Overview preserves verified groups through delayed refresh and blocks both retained and stale entry callbacks', async () => fixture(async (_path, open, _stats, faults) => {
+  await prepare(open, 10, 'acknowledged'); const root = createV10DevelopmentAccountComposition(open); assert.equal(await root.initialize(), true);
+  const adapter = createIntegratedAccountScreenAdapter(root), preferences = defaultCurrencyPreferences(), scope = {};
+  const continuity = createAccountPresentationContinuity<AccountOverview>(); let entries = 0;
+  const options = { preferences, scope, continuity, isCurrencyCurrent: alwaysFocused, isFocused: alwaysFocused,
+    gate: createSettingsNavigationGate(), tap: () => {}, refreshing: false, onPullRefresh: () => {}, onEntry: () => { entries++; } };
+  const before = buildIntegratedAccountOverviewPresentation(adapter, root.getSnapshot(), options); assert.ok(before.overview);
+  let release!: () => void, enter!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; }), entered = new Promise<void>(resolve => { enter = resolve; });
+  let first = true;
+  faults.awaitAll = async () => { if (first) { first = false; enter(); await wait; } };
+  const operation = integrated(root).runtime.refresh();
+  try {
+    await entered;
+    const held = buildIntegratedAccountOverviewPresentation(adapter, root.getSnapshot(), options);
+    assert.equal(held.overview, before.overview); assert.equal(held.processing, true); assert.equal(held.message, null);
+    assert.equal(held.addDisabled, true); held.onAdd(); before.onAdd(); held.onOpenAccount('preserved');
+    assert.equal(entries, 0);
+    const changedCurrency = buildIntegratedAccountOverviewPresentation(adapter, root.getSnapshot(), { ...options, preferences: { ...preferences } });
+    assert.equal(changedCurrency.overview, null);
+  } finally { release(); }
+  assert.equal(await operation, true);
+  const fresh = buildIntegratedAccountOverviewPresentation(adapter, root.getSnapshot(), options);
+  assert.ok(fresh.overview); assert.equal(fresh.processing, false); assert.equal(fresh.addDisabled, false);
+  faults.awaitAll = undefined; assert.equal(await root.close(), true);
+}));

@@ -2,14 +2,26 @@
 
 | Field | Value |
 | --- | --- |
-| Status | In progress — context/routing foundation; root policy, compact handoffs and scoped domain guidance; final audit/review open |
+| Status | In progress — GOV36-R2 owner-directed PR #42 isolation; fresh validation/review open |
 | Objective | Enable safe multi-agent resume with compact routing, explicit ownership and preserved evidence |
-| Implementation owner | Current documentation implementation session; agent ownership recorded here only |
+| Implementation owner | ChatGPT / GOV36-R2; owner-directed cleanup, prior assignment GOV36-R1 |
 | Coordinator | Repository owner |
-| Approval evidence | Owner authorized continuation ("Go to next work") after the proposal to extend existing Draft PR #36 to AI governance v2, documentation-only. No merge or protected-path exception authorized. |
-| Branch / base / prior observed HEAD | `docs/task-lifecycle-reconciliation` / `933575c8d042f4158f301c0ae948f58e2ea8d7cc` / `f6f8b7add755f23f23374137de839ea894f00c3b` |
+| Approval evidence | Owner previously authorized documentation governance and portable handoff. On 2026-12-12 owner explained intentional main rollback after incorrect normal merge of PR #42, requested removal of PR #42 from PR #36, and required careful verification. Authorization is limited to cleaning existing Draft PR #36, including a lease-checked rewrite of this branch only. No main, PR #42, settings, other branch, merge, or bypass mutation. |
+| Branch / base / prior observed HEAD | `docs/task-lifecycle-reconciliation` / `00b8759f504f28a3d9063368fa3ff31d30ae1ddf` / `a4be7a9f960f20363297fba9ef04fc8f2e658740` |
 | PR | [Draft PR #36](https://github.com/im-tnyx/TK-Money/pull/36) |
 | Project sync | PENDING_SYNC — connector lacks direct Project field access; preserve canonical items, do not create duplicate or infer Done. Historical [owner CLI receipt](../evidence/2026/2026-12-12-task-lifecycle-checkpoint.md#project-3-reconciliation-checkpoint). Local worktree unavailable. |
+
+## GOV36-R2 current checkpoint
+
+Owner coordinates; ChatGPT/GOV36-R2 owns this bounded recovery of the governance branch. Prior published head `a4be7a9f960f20363297fba9ef04fc8f2e658740` remains an immutable recovery reference; original governance head `1da09fbe24a73beb5c5b708ef6d7f3cbd5c277cf` and current main `00b8759f504f28a3d9063368fa3ff31d30ae1ddf` are the intended parents of the cleaned branch synchronization commit. Owner intentionally removed PR #42's normal merge `8a5bef3a4dd2b6e694f50c0b880885f0df9162bd` from main. At start PR #36 was 26 ahead, zero behind, 70 changed files. Complete trees show precisely 22 non-Markdown differences, all identical to PR #42; PR #42 also adds the D04.10 task and changes current.md. Restore all 22 paths to main, remove the D04.10 file absent from main, reconcile ten affected Markdown records, preserve every other blob/mode including all portable handoff/review rules and original 18 governance commits. No PR #42 ancestry or source admitted; no work lost from PR #42 itself. Use expected-old-head force-with-lease ONLY on `docs/task-lifecycle-reconciliation`; stop if refs or scope move. No main or other branch rewrite, merge, settings, guard, CI or Project changes. Current live main ruleset permits squash only; do not change it.
+
+[PR #41](https://github.com/im-tnyx/TK-Money/pull/41) delivered trusted QA baseline/Expo compatibility/locked CI policy at `1aa38a3973aeec83cc4290544ed85317ea568288`; [PR #40](https://github.com/im-tnyx/TK-Money/pull/40) delivered synthetic development V10 at `00b8759f504f28a3d9063368fa3ff31d30ae1ddf`. No production/real-data/retained-file migration authority.
+
+[PR #42](https://github.com/im-tnyx/TK-Money/pull/42) is historically marked merged at `8a5bef3a4dd2b6e694f50c0b880885f0df9162bd`, but the owner intentionally restored main to `00b8759f504f28a3d9063368fa3ff31d30ae1ddf` because the merge was a two-parent merge rather than the authorized squash. D04.10 is NOT delivered on the observed main. Preserve the reviewed candidate `f141ad987e2c41b7b7da34755f328c173f8fe4c2` and historical evidence without importing its source, commits, task file, or risk disposition into PR #36. Any recovery delivery must be separately authorized and squash-only; no automatic recovery, bypass, or duplicate implementation.
+
+Owner/Agent/Subagent technical review without fixed reviewer account; independent means not implementing the reviewed change. Preserve applicable GitHub rules and independent exact-head guard review, owner-only bypass and separate merge permission. All GOV36-R1 workflow, template, review guide and nested instructions stay intact. Verify new tree against current main and prior head, exact ancestry excludes PR #42, and read back branch and fresh exact-HEAD/base CI. Previous checks on `a4be7a9f960f20363297fba9ef04fc8f2e658740` and base `8a5bef3a4dd2b6e694f50c0b880885f0df9162bd` are historical. Context optimization/final consistency review remain open, guard coverage and automated checker separately authorized. Project/local sync PENDING_SYNC; local worktree, direct board read and literal git diff --check unavailable. No formal review, recovery of PR #42, or merge authorized.
+
+## Historical implementation checkpoints (not current authority)
 
 ## Context and approved scope
 

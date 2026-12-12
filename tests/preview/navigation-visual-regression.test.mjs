@@ -4,7 +4,7 @@ import test from 'node:test';
 
 const read = (path) => readFileSync(path, 'utf8');
 
-test('every primary tab uses the shared scaffold instead of navigator or feature-local headers', () => {
+test('all primary tabs share one persistent chrome owner instead of navigator or feature-local headers', () => {
   const tabs = read('src/app/(tabs)/_layout.tsx');
   assert.match(tabs, /screenOptions=\{\{ headerShown: false \}\}/);
   assert.equal((tabs.match(/<BottomNavigation\b/g) ?? []).length, 1);
@@ -16,7 +16,7 @@ test('every primary tab uses the shared scaffold instead of navigator or feature
   const account = read('src/features/accounts/account-screen.tsx');
   assert.match(transactions, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Trans\.' \}\}/);
   assert.match(stats, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Stats' \}\}/);
-  assert.match(account, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Account', rightAction: accountAddAction\(onAdd\) \}\}/);
+  assert.match(account, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Account', rightAction: \{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \} \}\}/);
   assert.doesNotMatch(transactions + stats + account, /<TopBar\b|<BlurTargetView\b|useFocusedBackdrop/);
   assert.match(read('src/features/settings/more-screen.tsx'), /<SettingsScaffold title="More">/);
   assert.match(read('src/features/settings/settings-scaffold.tsx'), /<ScreenScaffold profile="settings"/);
@@ -51,6 +51,36 @@ test('tab bar keeps one material, full bottom inset and no competing item backgr
   assert.match(root, /SystemUI\.setBackgroundColorAsync\(colors\.canvas\)/);
 });
 
+test('Account scrolls inside the shared full-height backdrop with More geometry and shared Liquid materials', () => {
+  const account = read('src/features/accounts/account-screen.tsx');
+  const scaffold = read('src/shared/ui/screen-scaffold.tsx');
+  const settings = read('src/shared/theme/tokens/components/settings.ts');
+  const geometry = read('src/shared/theme/tokens/foundation/geometry.ts');
+  const card = read('src/shared/ui/card.tsx');
+  const detail = read('src/features/accounts/account-detail-screen.tsx');
+  const manage = read('src/features/accounts/manage-accounts-screen.tsx');
+  const more = read('src/features/settings/more-screen.tsx');
+  const top = read('src/shared/ui/top-bar.tsx');
+  const bottom = read('src/shared/ui/bottom-navigation.tsx');
+  assert.match(account, /<ScreenScaffold profile="tab" toolbar=\{\{ title: 'Account', rightAction: \{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \} \}\}\s*scroll=\{\{/);
+  assert.doesNotMatch(account, /<ScrollView|<SurfaceBackground|<BlurView|<TopBar|<BottomNavigation/);
+  const branch = scaffold.split("props.profile === 'tab' && props.scroll ? (")[1].split(") : props.profile === 'tab' ? (")[0];
+  assert.match(branch, /<ScrollView style=\{styles.screen\} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets=\{false\}/);
+  assert.match(branch, /contentContainerStyle=\{\[styles.scrollTabContent, \{ paddingTop: topBar.height \+ insets.top \+ settingsLayoutTokens.screenTopGap,\s*paddingBottom: glass \? bottomNavigation.height \+ insets.bottom \+ settingsLayoutTokens.screenBottomGap : settingsLayoutTokens.screenBottomGap \}\]\}/);
+  assert.match(scaffold, /scrollTabContent: \{ flexGrow: 1, paddingHorizontal: layout.screenHorizontalPadding \}/);
+  assert.match(settings, /screenTopGap: spacing.lg/);
+  assert.match(geometry, /lg: size.dp16/);
+  assert.match(geometry, /screenHorizontalPadding: spacing.lg/);
+  for (const screen of [account, detail, manage, more]) {
+    assert.match(screen, /import \{ Card \} from/);
+    assert.match(screen, /<Card\b/);
+    assert.doesNotMatch(screen, /<SurfaceBackground|<BlurView/);
+  }
+  assert.match(card, /<SurfaceBackground \/>/);
+  assert.match(top, /<SurfaceBackground variant="bar" borderEdge="bottom" \/>/);
+  assert.match(bottom, /<SurfaceBackground variant="bar" borderEdge="top" \/>/);
+});
+
 test('persistent TopBar is outside animated scenes and standalone profiles retain their own toolbar', () => {
   const shell = read('src/shared/ui/tab-toolbar-provider.tsx');
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
@@ -70,6 +100,7 @@ test('persistent TopBar is outside animated scenes and standalone profiles retai
   assert.match(scaffold, /useTabToolbar\(toolbar, props.profile === 'tab' \|\| props.profile === 'settings'\)/);
   assert.match(scaffold, /\{!usesTabToolbar && <View style=\{styles.topBar\}><TopBar/);
   assert.doesNotMatch(root, /TabToolbarProvider/);
+  assert.match(root, /<Stack.Screen name="account-detail"/);
   assert.match(root, /<Stack.Screen name="add-account"/);
   assert.match(nav, /animation: reduceMotion \? 'none' : 'fade'/);
 });

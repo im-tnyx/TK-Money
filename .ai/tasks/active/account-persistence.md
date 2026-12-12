@@ -2,15 +2,15 @@
 
 | Field | Value |
 | --- | --- |
-| Status | D01–D03 delivered; integration, production/native activation and remaining acceptance OPEN/BLOCKED |
+| Status | D01–D04.9 delivered for synthetic development; D04.10 recovery and remaining acceptance OPEN/BLOCKED |
 | Objective | Resume only the approved next Account delivery slice; retain all original finance, storage, UI and recovery gates |
 | Implementation owner | No new implementation assignment here; existing branch/slice owners retain their scope |
 | Coordinating owner | Repository owner |
-| Approval | Owner-directed documentation separation in Draft PR #36; not permission to implement D04/D05/D1/D2 |
-| Observed main | `933575c8d042f4158f301c0ae948f58e2ea8d7cc` |
+| Approval | Owner-directed documentation separation in Draft PR #36; not permission to implement D1/D2/D05 or activate production |
+| Observed main | `00b8759f504f28a3d9063368fa3ff31d30ae1ddf` |
 | Frozen integration | [Draft PR #31](https://github.com/im-tnyx/TK-Money/pull/31), `feat/finance-domain-foundation`, observed HEAD `a54cb16ba10af48a6aa83e93e71250463505e463` |
 | Canonical tracking | [#8](https://github.com/im-tnyx/TK-Money/issues/8), [#9](https://github.com/im-tnyx/TK-Money/issues/9), [#10](https://github.com/im-tnyx/TK-Money/issues/10); preserve [Project #3](https://github.com/users/im-tnyx/projects/3) items |
-| Sync | Historical owner CLI: #8/#10 In Progress, #9 Blocked; fresh direct read and local sync PENDING_SYNC |
+| Sync | Historical owner CLI: #8/#10 In Progress, #9 Blocked; historical PR #42 receipt records #9 Blocked; fresh direct read and local sync PENDING_SYNC |
 
 ## Required context
 
@@ -19,8 +19,8 @@ Read [root instructions](../../../AGENTS.md), [task routing](../../core/workflow
 ## Delivered and not delivered
 
 - [PR #37](https://github.com/im-tnyx/TK-Money/pull/37) D01 pure finance/domain; [PR #38](https://github.com/im-tnyx/TK-Money/pull/38) D02 shared UI/toolbar/keyboard; [PR #39](https://github.com/im-tnyx/TK-Money/pull/39) D03 inactive SQLite/runtime. Exact reviewed/delivered trees and CI receipts are in the [delivery acceptance brief](../2026-12-12-finance-account-delivery-acceptance.md).
-- No selected Account database owner in D03, no active persistent Save, retained/real migration, live financial posting or production data writes. A past integrated Cash/Bank/six-group Save report or synthetic V3/V10 selection applies only to its recorded PR #31 revision.
-- D04 Account UI integration and development-only V10 selection, D05 protected validation lane, D1 Payment Reminders and D2 Native Diagnostics need their separate scope/approval. Do not repeat D01–D03 or merge the frozen PR #31 directly.
+- D03 itself was inactive. [PR #41](https://github.com/im-tnyx/TK-Money/pull/41) delivered trusted QA baseline/Expo compatibility/locked CI policy at `1aa38a3973aeec83cc4290544ed85317ea568288`; [PR #40](https://github.com/im-tnyx/TK-Money/pull/40) delivered synthetic development V10 at `00b8759f504f28a3d9063368fa3ff31d30ae1ddf`. No production/real-data/retained-file migration authority. A past integrated Cash/Bank/six-group Save report or synthetic V3/V10 selection applies only to its recorded PR #31 revision.
+- [PR #42](https://github.com/im-tnyx/TK-Money/pull/42) is historically marked merged at `8a5bef3a4dd2b6e694f50c0b880885f0df9162bd`, but the owner intentionally restored main to `00b8759f504f28a3d9063368fa3ff31d30ae1ddf` because the merge was a two-parent merge rather than the authorized squash. D04.10 is NOT delivered on the observed main. Preserve the reviewed candidate `f141ad987e2c41b7b7da34755f328c173f8fe4c2` and historical evidence without importing its source, commits, task file, or risk disposition into PR #36. Any recovery delivery must be separately authorized and squash-only; no automatic recovery, bypass, or duplicate implementation. Next sequence: D04.10 separately authorized recovery → D1 Payment Reminder System → D2 Native and Storage Diagnostics → D05 Mobile QA Delivery Reconciliation → final PR #31 delivery manifest reconciliation. Each scope needs separate owner approval; do not repeat delivered D01–D04.9 or merge frozen PR #31.
 
 ## Pending acceptance and non-goals
 
@@ -30,7 +30,7 @@ Read [root instructions](../../../AGENTS.md), [task routing](../../core/workflow
 | Bank | Preserve immutable creation/ledger evidence, exact-zero archive restrictions, metadata-only operation/revision guards, no unauthorized deletion/restore, no optimistic saved state, and recovery admission. Bank lifecycle write/UI/device gates remain separate; [Bank evidence](../2026-12-09-bank-lifecycle.md). |
 | UI and shell | D02 shared foundations delivered; retain Account consumer/icon, persistent tab toolbar, focus/action invalidation and Android/iOS visual/material/accessibility acceptance. [Icon evidence](../2026-12-09-icon-weight-policy.md) and [tab-shell evidence](../2026-12-10-persistent-tab-shell.md). |
 | Native recovery | Keep retained V3 source/device metadata and conditional recovery gap, alias/file and native close/response-loss proof, unresolved instrumented Kotlin compilation, applicable iOS prerequisites and deferred standalone tests. Preserve data without opening, upgrading, resetting, deleting or copying it. [Preactivation evidence](../2026-12-11-account-preactivation-gate-review.md) and [V3 baseline](../2026-12-11-account-retained-v3-baseline.md). |
-| Security | Five distinct advisories/six moderate package entries, minimatch/css-what and esbuild install-script policy; full script-disabled suite and compatible remediation remain separate. No blanket waiver, patched-dependency claim or production clearance. [D03 preflight receipt](../../archive/2026/2026-12-11-account-storage-runtime-preflight.md). |
+| Security | Five distinct advisories/six moderate package entries, minimatch/css-what and esbuild install-script policy; full script-disabled suite and compatible remediation remain separate. PR #40 has a scoped owner disposition; the historical PR #42 disposition applies only to its original reviewed delivery, expiring 2026-12-26 23:59:59 UTC or earlier material change. PR #42: 31 moderate affected package entries, five inherited advisories, zero high/critical. Neither disposition transfers to this PR or future PRs. No blanket waiver, patched-dependency claim or production clearance. [D03 preflight receipt](../../archive/2026/2026-12-11-account-storage-runtime-preflight.md). |
 | Related UI acceptance | Issue #28 VR01–VR11 including VR02/VR06 remains open; use [Account Setup acceptance](../2026-12-06-account-setup-foundation.md), not a new tracking card. |
 
 Do not activate native/real data, run device fault injection, build APK/IPA, change signing/dependencies/workflows/rulesets, assign overlapping paths or close issues under this maintenance authorization.
@@ -39,4 +39,4 @@ Do not activate native/real data, run device fault injection, build APK/IPA, cha
 
 Prior PASS results belong only to the pinned revisions; no new app tests or independent device evidence from this documentation split. The frozen integration is not an executable acceptance of main. Historical 22/22 V3 cases are owner-reported; exact source, model/OS, time and conditional recovery evidence remain missing. No repeat fault just to populate metadata.
 
-Next: owner/coordinator confirms the next separately gated delivery scope, owner and allowed paths from the manifest, after live ref and gate reconciliation. Keep all open acceptance in the canonical [delivery acceptance brief](../2026-12-12-finance-account-delivery-acceptance.md). Use the [evidence index](../../evidence/2026/README.md) for specific historical questions; do not load every old task. Project/local sync PENDING_SYNC; no write/merge authorization.
+Next: owner/coordinator separately decides D04.10 recovery scope and squash-only delivery; D1 follows only after actual main ancestry and gates are verified. Historical PR #42 physical Expo Go admission and scoped SQLite isolation, fresh V0/exact V10, Save/Rename/Archive, offline restart, input/font/Fast Refresh, interruption/recovery and standalone Android/iOS acceptance remain PENDING; PR #40 APK evidence does not transfer. Keep gates in the [delivery acceptance brief](../2026-12-12-finance-account-delivery-acceptance.md). Use the [evidence index](../../evidence/2026/README.md) selectively. Project/local sync PENDING_SYNC; no recovery or merge authorization.

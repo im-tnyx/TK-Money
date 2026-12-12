@@ -1,0 +1,74 @@
+[
+  {
+    "path": "node_modules/@expo-google-fonts/inter/200ExtraLight/Inter_200ExtraLight.ttf",
+    "sha256": "e5783a67fb77268810cd6a8474d802a0b0011409fd11dd50e218d94f19edadee",
+    "postScriptName": "Inter-ExtraLight",
+    "weight": 250
+  },
+  {
+    "path": "node_modules/@expo-google-fonts/inter/300Light/Inter_300Light.ttf",
+    "sha256": "b5d77067f596f8869f856ce593975c870af67421c8ed3854e88a861a47f3f422",
+    "postScriptName": "Inter-Light",
+    "weight": 300
+  },
+  {
+    "path": "node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
+    "sha256": "a414b48aa577ef2c62ebb135341ddeef33ee26a4f5dc9f787f93c1aab08ebb50",
+    "postScriptName": "Inter-Regular",
+    "weight": 400
+  },
+  {
+    "path": "node_modules/@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf",
+    "sha256": "f1738576525e86db1d5cf63a6c1b56e0a7e2a2898b499ac93db95f2e7a9f9cd5",
+    "postScriptName": "Inter-Medium",
+    "weight": 500
+  },
+  {
+    "path": "node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf",
+    "sha256": "f30e9d2574c3bec5144347ff965f9841c8f06857f0b7383000f8c9489a161841",
+    "postScriptName": "Inter-SemiBold",
+    "weight": 600
+  },
+  {
+    "path": "node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf",
+    "sha256": "fbe825cbfc749317f57a1433d3905aa9d3f388732fd29b8e8a36f34845e3bc3e",
+    "postScriptName": "Inter-Bold",
+    "weight": 700
+  },
+  {
+    "path": "src/shared/assets/fonts/nunito/Nunito_200ExtraLight.ttf",
+    "sha256": "286a6adf87b43d6c6c9de813f066a1b6c057c6c65573937ef6c8cf8205e5809d",
+    "postScriptName": "Nunito-ExtraLight",
+    "weight": 250
+  },
+  {
+    "path": "src/shared/assets/fonts/nunito/Nunito_300Light.ttf",
+    "sha256": "97d1c8adced812257bfd2d785db401cce004daa2da54e1e4dcd8d8600934d264",
+    "postScriptName": "Nunito-Light",
+    "weight": 300
+  },
+  {
+    "path": "src/shared/assets/fonts/nunito/Nunito_400Regular.ttf",
+    "sha256": "b0885056b60511b29aa9f69198055fe3bad13e76ec8a9b9e37cd61da7b4ee1e5",
+    "postScriptName": "Nunito-Regular",
+    "weight": 400
+  },
+  {
+    "path": "src/shared/assets/fonts/nunito/Nunito_500Medium.ttf",
+    "sha256": "2590799f71eef8d473a63bf86f8f37729395faa3ac8552b7b93b2c03ccab110c",
+    "postScriptName": "Nunito-Medium",
+    "weight": 500
+  },
+  {
+    "path": "src/shared/assets/fonts/nunito/Nunito_600SemiBold.ttf",
+    "sha256": "c7fd194467c320db02afd5ebf09262ff900ab6065c61fc2eaa300f0236a48a74",
+    "postScriptName": "Nunito-SemiBold",
+    "weight": 600
+  },
+  {
+    "path": "src/shared/assets/fonts/nunito/Nunito_700Bold.ttf",
+    "sha256": "ad443e47990c5fc4b263693b3018b7807868263b8c42ccb1115e030158931960",
+    "postScriptName": "Nunito-Bold",
+    "weight": 700
+  }
+]

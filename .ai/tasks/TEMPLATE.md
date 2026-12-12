@@ -6,9 +6,11 @@ Maintain a current checkpoint, not a transcript. Use [task routing and handoff](
 | --- | --- |
 | Status | In progress / Blocked / Ready for review / Complete |
 | Objective | One verifiable outcome |
-| Implementation owner / coordinator | One writer for this slice; shared integration owner |
+| Task / assignment ID | Stable task ID and current agent/session label |
+| Implementation owner / coordinator | One identified writer for this slice; shared integration owner |
+| Previous owner / handoff state | Previous agent or unknown; Active / Transferred / Blocked; owner instruction |
 | Approval evidence | Owner instruction/link for exact scope; unresolved approvals |
-| Branch / base SHA / observed HEAD | Verified values and observation time; live refs may move |
+| Branch / base SHA / observed HEAD | Verified values and observation time; expected HEAD for non-force publication; live refs may move |
 | Last implementation commit | Verified SHA and implementation agent |
 | PR / canonical tracker | PR URL; existing Issue or standalone PR; Project item URL if verified |
 | Project status / metadata | Observed Status and applicable fields; unreturned values unknown |
@@ -37,12 +39,12 @@ Maintain a current checkpoint, not a transcript. Use [task routing and handoff](
 | Applicable acceptance or required check | PASS / FAIL / NOT RUN / N/A | Exact revision | Link, reason, remaining risk |
 
 - Required vs supplemental checks from live rules; distinguish concrete security findings from infrastructure failures. Record skipped/unavailable checks and why.
-- Independent review: Performed / Skipped / Unavailable / Deferred. Record reviewer relationship, review type, exact reviewed SHA, findings and dispositions; never infer formal GitHub approval.
+- Technical review: Owner / Agent / Subagent; independent / self-review / automated; Performed / Skipped / Unavailable / Deferred. Record implementation relationship, reviewed SHA, findings and dispositions. No fixed reviewer account; never infer formal GitHub approval or waive applicable review/guard prerequisites.
 - Handoff outcome: PASS / REVIEW / PARTIAL / BLOCKED (see workflow); owner merge authorization is distinct.
 - Pre-merge confirmation: [report](../../.github/REVIEW_GUIDE.md#pre-merge-owner-confirmation), PR/HEAD/base, actual work, tests, review, remaining gates, normal vs human-owner-only bypass route and proposed method. Record explicit owner permission only after the report for that revision. Agents never execute bypass.
 
 ## Handoff
 
-- Previous and incoming implementation owner when ownership changes; last implementation commit and agent.
+- Previous and incoming agent/session and assignment ID when ownership changes; last implementation commit and agent. Owner can replace an agent without outgoing consent; reconstruct missing handoff from committed evidence. Record unresolved unpublished work and stop if safe takeover cannot be established.
 - Open findings, pending checks, integration dependencies, and Project reconciliation/PENDING_SYNC.
 - One concrete next action. Incoming owner verifies live refs, scope, write paths and ownership before writing.

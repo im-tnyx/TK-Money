@@ -16,6 +16,9 @@ test('shared InputField is one controlled native input with governed styles and 
   assert.match(input, /value=\{value\} onChangeText=\{\(text\) => \{\s*if \(disabled\) return;\s*onChangeText\(text\);\s*const input = nativeInput.current;\s*if \(input\?\.isFocused\(\)\) editor\?\.change\(input\);\s*\}\}/);
   assert.match(input, /placeholder=\{placeholder\} placeholderTextColor=\{colors\.textSecondary\}/);
   assert.match(input, /keyboardType=\{keyboardType\} maxLength=\{maxLength\}/);
+  assert.match(input, /showSoftInputOnFocus=\{keyboardControl \? false : undefined\}/);
+  assert.match(input, /submitBehavior=\{keyboardControl \? 'submit' : undefined\}/);
+  assert.match(input, /onSubmitEditing=\{keyboardControl \? keyboardControl.onSubmit : undefined\}/);
   assert.match(input, /autoCapitalize=\{autoCapitalize\} autoCorrect=\{autoCorrect\} multiline=\{multiline\}/);
   assert.match(input, /numeric \? typographyTokens\.financialAmount : typographyTokens\.body/);
   assert.match(input, /textRole === 'display-name' && \[styles\.display, inputTokens\.displayName, fontStyle\('600'\)\]/);
@@ -40,11 +43,11 @@ test('shared InputField is one controlled native input with governed styles and 
   assert.doesNotMatch(input, /useState\(|useEffect\(|useRef\(|useRouter|useHapticFeedback|AsyncStorage|fetch\(|parseFloat\(|parseInt\(|maxHeight:/);
 });
 
-test('account name and money wrappers keep raw values, native currency remount and uniform display styling', () => {
+test('account name and money wrappers retain one input, currency remount and uniform display styling', () => {
   const fields = account('account-form-fields.tsx');
   assert.match(fields, /<InputField accessibilityLabel=\{label\} disabled=\{disabled\}\s*value=\{value\} onChangeText=\{onChange\} placeholder=\{label\}/);
   assert.match(fields, /textRole="display-name" grow/);
-  assert.match(fields, /<InputField key=\{moneyInputKey\} accessibilityLabel=\{label \+ ', ' \+ currencyCode\} disabled=\{disabled\}\s*value=\{value\} onChangeText=\{onChange\} placeholder="0" keyboardType="decimal-pad"/);
+  assert.match(fields, /<InputField key=\{moneyInputKey\} accessibilityLabel=\{label \+ ', ' \+ currencyCode\} disabled=\{disabled\}\s*value=\{keypad.value\} onChangeText=\{keypad.onChange\} placeholder="0" accessibilityHint=\{hint\}\s*keyboardType=\{keypad.control \? 'default' : allowNegative \? Platform.OS === 'ios' \? 'numbers-and-punctuation' : 'numeric' : 'decimal-pad'\}\s*keyboardControl=\{keypad.control\}/);
   assert.match(fields, /textRole="display-amount" grow/);
   assert.match(read('src/shared/ui/currency-selector.tsx'), /accessibilityRole="radio"/);
   assert.match(fields, /<CurrencySelector choices=\{currencyChoices\} disabled=\{disabled\}/);

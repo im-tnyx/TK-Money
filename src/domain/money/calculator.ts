@@ -5,6 +5,8 @@ export type CalculatorKey = '+' | '-' | '×' | '÷' | '%' | '=' | '.' | '⌫' | 
 export type CalculatorPolicy = Readonly<{ currency: string; allowNegative: boolean }>;
 export type CalculatorDraft = Readonly<{ text: string; error: string | null; rejected: boolean; replaceOnDigit: boolean }>;
 export type CalculatorStep = Readonly<{ draft: CalculatorDraft; accepted?: string }>;
+export type CalculatorClassification = Readonly<{ kind: 'amount' | 'blank'; amount: string }> |
+  Readonly<{ kind: 'expression' | 'invalid' }>;
 type Fraction = Readonly<{ numerator: bigint; denominator: bigint }>;
 const MAX_EXPRESSION_LENGTH = 128;
 const MAX_TERMS = 16;
@@ -102,6 +104,24 @@ function message(error: unknown): string { return error instanceof Error ? error
 export function createCalculatorDraft(value: string, policy: CalculatorPolicy): CalculatorDraft {
   assertDraft(value, policy);
   return valid(value, value !== '');
+}
+/** Save may accept a complete literal, never implicitly evaluate an expression.
+ * A leading unary minus belongs to the literal. Blank meaning stays with the
+ * destination form's required/optional policy. Rejected retained text is unsafe. */
+export function classifyCalculatorDraft(draft: CalculatorDraft, policy: CalculatorPolicy): CalculatorClassification {
+  if (draft.rejected || draft.error !== null) return { kind: 'invalid' };
+  if (draft.text === '') return { kind: 'blank', amount: '' };
+  const text = normalize(draft.text);
+  try {
+    assertDraft(text, policy);
+    if (/^-?[0-9]+(?:\.[0-9]+)?$/.test(text)) {
+      return { kind: 'amount', amount: evaluateAmountExpression(text, policy) };
+    }
+    // Evaluation here is a validity check only: even a complete, exact
+    // expression must first receive an explicit '=' or OK from the user.
+    evaluateAmountExpression(text, policy);
+    return { kind: 'expression' };
+  } catch { return { kind: 'invalid' }; }
 }
 /** Reject whole invalid edits. OK remains blocked until a valid correction. */
 export function replaceCalculatorDraft(draft: CalculatorDraft, input: string, policy: CalculatorPolicy): CalculatorDraft {
