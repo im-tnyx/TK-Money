@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | D04.6c.0 local trusted native baseline compatibility preflight; no publication or APK dispatch authorized. |
-| Active Task | [Trusted native baseline preflight](tasks/2026-12-12-native-baseline-preflight.md), isolated from PR40 Account work. |
-| Next action | Validate both exact native baselines and negative fixtures; return local candidate/patch and proposed separate infrastructure PR scope. Preserve trusted-main orchestration, signing/security/device gates, PR40 and Expo Go; no commit/push/merge/dispatch. Project3 PENDING_SYNC. |
+| Status | PR #41 is published and Ready for review. Native baseline compatibility, Expo SDK dependency alignment and the Mobile CI install-script correction are complete; no merge or APK acceptance is claimed. |
+| Active Task | [Trusted native baseline preflight](tasks/2026-12-12-native-baseline-preflight.md) and [PR #41](https://github.com/im-tnyx/TK-Money/pull/41) review, isolated from PR #40 Account work. |
+| Next action | Exact-head Mobile CI and App attribution guard PASS; App integrity guard expected FAIL solely for the reviewed `.github/workflows/mobile.yml` change. Independent security sign-off, explicit owner risk acceptance, integrity-only PR bypass authorization and separate merge approval remain pending. PR #40 synchronization and APK/device acceptance remain pending. Project #3 `PENDING_SYNC`. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 
