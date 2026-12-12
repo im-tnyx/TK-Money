@@ -1,5 +1,15 @@
 # Delivery 03 Account Storage Runtime preflight and reconciliation
 
+## Verified delivery archive checkpoint (2026-12-12 IST)
+
+[PR #39](https://github.com/im-tnyx/TK-Money/pull/39) is merged into main. Reviewed head `f3979ec7f346c247272df48b54c225e148452586`; delivered squash [`933575c8d042f4158f301c0ae948f58e2ea8d7cc`](https://github.com/im-tnyx/TK-Money/commit/933575c8d042f4158f301c0ae948f58e2ea8d7cc). The source and delivered Git trees are identical; one parent confirmed. Required App 5032971 [attribution](https://github.com/im-tnyx/TK-Money/runs/150169952571) and [integrity](https://github.com/im-tnyx/TK-Money/runs/150169966183) PASS at the reviewed head. Post-merge [mobile](https://github.com/im-tnyx/TK-Money/actions/runs/48841024831), [fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/48841025113) and [attribution audit](https://github.com/im-tnyx/TK-Money/actions/runs/48841024836) PASS.
+
+Inactive Account Storage Runtime only, including SQLite V1–V10, pure adapter contracts and bounded preview compatibility. No active native provider, retained database migration, persistent UI Save or real-data writes are established by D03. Historical candidate/security-pending statements below retain their original evidence and do not direct new execution. Preserve all security advisories, device/recovery limits and deferred financial scope; delivery is not canonical task completion or a security waiver. [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9) and [integration PR #31](https://github.com/im-tnyx/TK-Money/pull/31) remain open. Current pending scope is tracked in the [finance and Account delivery acceptance follow-up](../../tasks/2026-12-12-finance-account-delivery-acceptance.md); Project and local sync remain PENDING_SYNC for a fresh observation. No board write, issue closure, activation, new implementation or release is authorized by this archive relocation.
+
+The original [pre-relocation record](https://github.com/im-tnyx/TK-Money/blob/8e1bd2a5a3e17fc3e1a0dce847555d1dbc3e9a24/.ai/tasks/2026-12-11-account-storage-runtime-preflight.md) is immutable. The original scope notes and historical checkpoints below are preserved except relative link rebasing. Their old status and next-action instructions are not current implementation authority.
+
+## Historical task brief and evidence
+
 | Field | Value |
 | --- | --- |
 | Status | Step 03.1 unpublished source/test staging; full closure and execution pending |
@@ -14,7 +24,7 @@
 
 ## Required context
 
-Follow [AGENTS.md](../../AGENTS.md), the [immutable ownership manifest](https://github.com/im-tnyx/TK-Money/blob/a54cb16ba10af48a6aa83e93e71250463505e463/.ai/tasks/2026-12-11-account-delivery-manifest.md), [Delivery 03.0 receipt](https://github.com/im-tnyx/TK-Money/pull/31#issuecomment-7624378732), and [Delivery 02 closure](https://github.com/im-tnyx/TK-Money/pull/38#issuecomment-7624377510). All 180 owner-03 base and frozen blob fingerprints rechecked against complete trees; no mismatch.
+Follow [AGENTS.md](../../../AGENTS.md), the [immutable ownership manifest](https://github.com/im-tnyx/TK-Money/blob/a54cb16ba10af48a6aa83e93e71250463505e463/.ai/tasks/2026-12-11-account-delivery-manifest.md), [Delivery 03.0 receipt](https://github.com/im-tnyx/TK-Money/pull/31#issuecomment-7624378732), and [Delivery 02 closure](https://github.com/im-tnyx/TK-Money/pull/38#issuecomment-7624377510). All 180 owner-03 base and frozen blob fingerprints rechecked against complete trees; no mismatch.
 
 ## Scope and decisions
 

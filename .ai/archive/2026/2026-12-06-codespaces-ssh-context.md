@@ -1,5 +1,31 @@
 # Codespaces SSH context diagnosis
 
+## Verified delivery archive checkpoint (2026-12-10 IST)
+
+**Delivery: MERGED / CI PASS. Production acceptance: BLOCKED / OPEN.** This is the completed implementation slice, not closure of the canonical runtime task. The repository owner requested this delivery archive in Draft [PR #36](https://github.com/im-tnyx/TK-Money/pull/36).
+
+| Receipt | Verified value |
+| --- | --- |
+| Delivery PR | [#25](https://github.com/im-tnyx/TK-Money/pull/25) |
+| Source head | `1fe69b8b20aa168e3883b5d0a2ce2412e5748bf2` |
+| Main squash SHA | [`acdfa77d974f0cf9126f1eb931db1072cb840eaf`](https://github.com/im-tnyx/TK-Money/commit/acdfa77d974f0cf9126f1eb931db1072cb840eaf) |
+| Merge time (UTC) | 2026-12-06T09:19:52Z |
+| Changed paths | [6](https://github.com/im-tnyx/TK-Money/pull/25/files) |
+| Post-merge mobile CI | [47632528177](https://github.com/im-tnyx/TK-Money/actions/runs/47632528177) PASS |
+| Post-merge fixtures | [47632528078](https://github.com/im-tnyx/TK-Money/actions/runs/47632528078) PASS |
+| Post-merge attribution audit | [47632528297](https://github.com/im-tnyx/TK-Money/actions/runs/47632528297) PASS |
+| Canonical ongoing runtime tracker | [Issue #7](https://github.com/im-tnyx/TK-Money/issues/7), open; [PR #26](https://github.com/im-tnyx/TK-Money/pull/26), separate blocked implementation |
+| Project #3 sync | PENDING_SYNC for fresh direct board read; preserve last recorded Blocked and all other fields; no card mutation or duplicate |
+| Local sync | PENDING_SYNC; connector-only, no local checkout or private Codespace terminal |
+
+Bounded manual main-only diagnostic, canonical report validation, local process-group cleanup and queue authorization were delivered. PR #25 records explicit owner authorization for the exact reviewed head and existing integrity-only exception; the genuine pre-merge attribution PASS/integrity FAIL remains recorded, with no independently retrieved per-rule exception audit. Diagnostic receipt/boolean metadata is not trusted identity provenance, effective token scope or a complete production repair. The later login-context candidate in PR #26 is separate and not delivered. Actual provider startup provenance, credential isolation, supported no-wake transport and complete Live acceptance remain open.
+
+Retain open production and device acceptance in the [Expo/Codespaces validation follow-up](../../tasks/2026-11-29-expo-validation-follow-up.md), with the active PR #26 brief at [inspected HEAD 3c275f1](https://github.com/im-tnyx/TK-Money/blob/3c275f10e82850e1ffd33cca7ba6e2dfaf45f614/.ai/tasks/2026-12-06-codespaces-ssh-login-context.md). No new implementation, provider operation, Environment/credential change, protection change, merge, issue closure or Project write is authorized by this relocation. Review the actual latest PR #26 and Issue #7 before resuming that work. Historical original task at [pre-archive main](https://github.com/im-tnyx/TK-Money/blob/6c855788e280bc59ebf131509cd1788fc3393d8c/.ai/tasks/2026-12-06-codespaces-ssh-context.md).
+
+## Historical task brief and implementation checkpoints
+
+**Preserved history.** The original status table, pending CI/review statements, old branch refs, approval limits, commands and handoffs below describe their then-current checkpoints, not instructions to reopen or repeat the merged delivery. The verified archive checkpoint and active follow-up above supersede stale delivery status; all unverified acceptance and residual risks remain open unless separately evidenced. Relative documentation links have been rebased for the new directory.
+
 | Field | Value |
 | --- | --- |
 | Status | In progress — diagnostic implementation authorized; production Live Preview blocked |
@@ -16,9 +42,9 @@
 
 ## Required context
 
-- [AGENTS.md](../../AGENTS.md), [.ai/current.md](../current.md), [.ai/README.md](../README.md), [task template](TEMPLATE.md), [Project guide](../../.github/PROJECTS.md), [review guide](../../.github/REVIEW_GUIDE.md), [preview runbook](../../docs/EXPO-PREVIEW.md).
+- [AGENTS.md](../../../AGENTS.md), [.ai/current.md](../../current.md), [.ai/README.md](../../README.md), [task template](../../tasks/TEMPLATE.md), [Project guide](../../../.github/PROJECTS.md), [review guide](../../../.github/REVIEW_GUIDE.md), [preview runbook](../../../docs/EXPO-PREVIEW.md).
 - [Merged PR #24 recovery brief](2026-12-06-production-preview-runtime.md) and [preview reliability brief](2026-12-05-codespaces-preview-reliability.md). The main current pointer has historical PR #19 text; live refs supersede it. Preserve the shared pointer and Currency branch, which has its own active brief.
-- Trusted main [preview workflow](../../.github/workflows/expo-pr-preview.yml), [dedicated identity verifier](../../.github/scripts/codespaces/verify-pr-preview-codespace.mjs), [active controller](../../.github/scripts/codespaces/active-preview-session.mjs), [devcontainer](../../.devcontainer/devcontainer.json), [guard integrity rules](../../scripts/attribution-guard/check_guard_integrity.sh). Only root AGENTS.md exists in the complete verified tree.
+- Trusted main [preview workflow](../../../.github/workflows/expo-pr-preview.yml), [dedicated identity verifier](../../../.github/scripts/codespaces/verify-pr-preview-codespace.mjs), [active controller](../../../.github/scripts/codespaces/active-preview-session.mjs), [devcontainer](../../../.devcontainer/devcontainer.json), [guard integrity rules](../../../scripts/attribution-guard/check_guard_integrity.sh). Only root AGENTS.md exists in the complete verified tree.
 
 ## Verified evidence
 

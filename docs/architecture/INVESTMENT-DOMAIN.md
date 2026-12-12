@@ -20,7 +20,7 @@ The pure [entered-terms capture](../../src/domain/accounts/investment/entered-te
 
 Before creating a financial command or migration, decide what Amount means (recorded existing investment position versus contribution/cost versus observed market value); choose the effective opening date, explicit-zero eligibility, and future-date admission. The optional tenure does not define maturity, interest, yield, redemption, FX, revaluation, units, holdings or security identity. Do not infer a transfer, expense, income, return or actual asset balance from these entered facts. A possible Basic Investment contract is one explicitly confirmed existing same-currency recorded asset position, with no funding-side or return event; this is a proposal only. No claim that entered capital equals current market value. Preserve optional metadata and signed ledger semantics. Review owner approval before C7b/C7c and future persistence/atomic recovery/Runtime V10, read integration and all-six-group acceptance.
 
-See [C7 task brief](../../.ai/tasks/2026-12-09-investment-domain.md), [finance rules](../../.ai/core/finance.md) and [Loan task](../../.ai/tasks/2026-12-09-loan-domain.md). Native activation is separate.
+See [C7 task brief](../../.ai/archive/2026/2026-12-09-investment-domain.md), [finance rules](../../.ai/core/finance.md) and [Loan task](../../.ai/archive/2026/2026-12-09-loan-domain.md). Native activation is separate.
 
 ## C7b: proposed Basic Investment opening position candidate (2026-12-09 IST)
 

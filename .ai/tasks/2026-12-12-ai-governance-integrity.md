@@ -1,5 +1,11 @@
 # AI governance integrity expansion
 
+## Current checkpoint — primary AI Governance v2 delivery
+
+[PR #44](https://github.com/im-tnyx/TK-Money/pull/44) is now the sole delivery PR for the complete governance implementation. The current task router and [canonical governance brief](2026-12-12-ai-governance-v2.md) govern the owner-directed transfer and outstanding acceptance. Source #36 `6a9dab79db18d054dc69dc6c8478a21e08578af9` stays on hold; #45 `ba7f11bf438ce2f5d74866805c49b52b3062fcc2` stays open for future separately authorized work. Prior #44 head `8fd51ca9dafb7101e03f93ff4760e4fae17085db` and all integrity implementation and fixture blobs are preserved. Current Agent: ChatGPT, transfer only; previous Agent work: GOV5-R2 guard expansion and consolidated #36 implementation. Verify new HEAD and fresh CI before review. One squash commit to main is planned through #44 only, subject to separate Owner approval and applicable security gates. No new PR, source branch mutation, closure, deletion, force push or bypass. The original security task checkpoint below is historical evidence and does not supersede this allocation.
+
+## Historical integrity implementation record
+
 | Field | Value |
 | --- | --- |
 | Task / assignment | AI-GOV-INTEGRITY / GOV5-R2 |
@@ -11,7 +17,7 @@
 | Related governance | [Draft PR #36](https://github.com/im-tnyx/TK-Money/pull/36), observed head `daac87e33a8b9e4df56a349c740ca2f3a6cb0d00`; documentation-only branch is not modified here |
 | Project / local sync | PENDING_SYNC: no direct Project #3 field access and no repository checkout; synthetic local fixture repositories only. No inferred Done or new duplicate tracker. |
 
-## Current checkpoint — Phase 7.1 GOV-02
+## Historical checkpoint — Phase 7.1 GOV-02
 
 Prior implementation HEAD `e2317a691a790c257039ae31032a3b35f1cf1025`, observed base `aabb7d4816c165476673d498b1aad77c4d67bd3d`. Existing protection candidate only; no new delivery scope. This correction changes only the guard guide and this brief. Preserve all prior scripts and tests byte-for-byte. Live acceptance using distinct PRs requires prior explicit owner approval of each creation plan; use existing authorized evidence where possible, otherwise NOT_RUN/BLOCKED. No new test PR or branch was requested; no existing PR/branch may be closed/deleted. Old Phase 5 scope and evidence below remain historical and do not authorize new actions. [Immutable prior brief](https://github.com/im-tnyx/TK-Money/blob/e2317a691a790c257039ae31032a3b35f1cf1025/.ai/tasks/2026-12-12-ai-governance-integrity.md).
 
