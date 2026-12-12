@@ -15,6 +15,12 @@ Owner review or technical review by any Agent/Subagent is permitted; no fixed re
 
 The templates document review evidence. Verify required reviews and checks against the rules GitHub currently enforces on the target branch.
 
+## Pre-PR owner confirmation
+
+Before starting a newly proposed delivery scope, tell the owner whether it will continue in the already authorized existing PR or requires a new PR. If recommending a new PR, present a concise plan identifying the existing PR (or none), proposed scope and reason, source and target branches, and the alternative of using the existing PR. Wait for explicit owner confirmation of that specific new PR plan before creating the PR or its new delivery branch. Drafts, split/stacked PRs, follow-ups, tools, automation and subagents are not exceptions. Record the decision and its provenance in the existing task brief. A generic continuation or approval of implementation alone is not sufficient. If the plan changes, ask again.
+
+Preserve existing PRs and their branches. Agents must not close or delete PRs or delete branches, including redundant or mistaken PRs. No cleanup or consolidation authority is implied by this review or by a prior approval. Follow the [root publication policy](../AGENTS.md#git-and-publication); any future change to this preservation rule is an explicit owner decision.
+
 ## Pre-merge owner confirmation
 
 Before asking for permission, send the owner an evidence-backed report:

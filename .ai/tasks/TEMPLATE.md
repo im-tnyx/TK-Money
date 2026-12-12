@@ -13,6 +13,7 @@ Maintain a current checkpoint, not a transcript. Use [task routing and handoff](
 | Branch / base SHA / observed HEAD | Verified values and observation time; expected HEAD for non-force publication; live refs may move |
 | Last implementation commit | Verified SHA and implementation agent |
 | PR / canonical tracker | PR URL; existing Issue or standalone PR; Project item URL if verified |
+| PR creation decision | Existing PR or new PR proposal; reason, source/target branches, alternative and explicit owner confirmation before new PR/delivery branch; otherwise PENDING_CONFIRMATION |
 | Project status / metadata | Observed Status and applicable fields; unreturned values unknown |
 | Project sync | VERIFIED / PENDING_SYNC; timestamp, previous/intended fields, evidence or failure reason |
 
@@ -23,7 +24,7 @@ Maintain a current checkpoint, not a transcript. Use [task routing and handoff](
 ## Scope and decisions
 
 - Allowed write paths, shared paths and their owners; explicit non-goals. Record overlap/conflicts (including parent directories and generated paths), resolution, and affected Git state; do not claim a task record is an atomic lock.
-- Dependencies, related slices and integration order; separate owner decisions if scope expands.
+- Dependencies, related slices and integration order; separate owner decisions if scope expands. Follow [pre-PR confirmation](../../.github/REVIEW_GUIDE.md#pre-pr-owner-confirmation); implementation approval does not authorize new PR creation. Preserve existing PRs and branches; no close/delete or implied consolidation.
 - Acceptance criteria, including failure/recovery and affected platforms; for UI, shared layout tokens, safe areas and approved full-bleed exceptions.
 
 ## Current checkpoint

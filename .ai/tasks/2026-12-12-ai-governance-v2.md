@@ -2,18 +2,28 @@
 
 | Field | Value |
 | --- | --- |
-| Status | GOV36-R4 — Phase 4 documentation candidate; fresh CI, review and owner decision open |
+| Status | GOV36-R5 — mandatory pre-PR confirmation and preservation policy; fresh validation and review open |
 | Objective | Provider-independent resume, scoped ownership, concise routing and verifiable publication |
-| Task / assignment ID | AI-GOV-36 / GOV36-R4 (ChatGPT session) |
+| Task / assignment ID | AI-GOV-36 / GOV36-R5 (ChatGPT session) |
 | Implementation owner / coordinator | ChatGPT / repository owner |
-| Previous owner / handoff state | ChatGPT GOV36-R3 / superseded; owner-directed continuation |
-| Approval evidence | Owner said `next go` after the Phase 4 checklist and scope explanation, authorizing remaining documentation consistency, squash-only and untrusted input rules, scenario review and PR checkpoint reconciliation. Not permission for Phase 5/6 implementation, merge or bypass. |
-| Branch / base / prior observed HEAD | `docs/task-lifecycle-reconciliation` / `aabb7d4816c165476673d498b1aad77c4d67bd3d` / `4a1ad681f57f69d6d9237ce64989b614a5c3051a` |
-| Last prior implementation commit | `4a1ad681f57f69d6d9237ce64989b614a5c3051a` (GOV36-R3); verify actual live head before any write |
+| Previous owner / handoff state | ChatGPT GOV36-R4 / superseded for this documentation slice; owner-directed correction |
+| Approval evidence | Owner explicitly requested mandatory advance confirmation before any new PR, and preservation of existing PRs without closing/deletion. This authorizes the policy update in existing PR #36 only; no new PR/branch, consolidation, close, delete, merge, bypass or access changes. |
+| Branch / base / prior observed HEAD | `docs/task-lifecycle-reconciliation` / `aabb7d4816c165476673d498b1aad77c4d67bd3d` / `daac87e33a8b9e4df56a349c740ca2f3a6cb0d00` |
+| Last prior implementation commit | `daac87e33a8b9e4df56a349c740ca2f3a6cb0d00` (GOV36-R4); verify actual live head before any write |
 | PR / tracker | [Draft PR #36](https://github.com/im-tnyx/TK-Money/pull/36); existing Project items only |
 | Project / local sync | PENDING_SYNC; direct Project fields and local worktree unavailable; no duplicate item, inferred Done or issue closure |
 
+## GOV36-R5 current checkpoint
+
+The owner clarified that implementation approval is not permission to create a PR. PR #44 (`e2317a691a790c257039ae31032a3b35f1cf1025`) and PR #45 (`a81d592adc86400a97f0e19a1350e75405b82b5d`) were opened without separately confirmed PR creation plans. Preserve both existing Draft PRs, their branches, and their content. Do not close, delete, consolidate, retarget or merge them as a corrective action. Their disposition is not authorized by this assignment.
+
+The [root publication policy](../../AGENTS.md#git-and-publication), [workflow](../core/workflow.md), [pre-PR confirmation](../../.github/REVIEW_GUIDE.md#pre-pr-owner-confirmation) and [task template](TEMPLATE.md) now require disclosure of the existing-versus-new PR decision before new delivery scope, explicit PR-specific owner confirmation before creating any proposed new PR or its delivery branch, and preservation of existing PRs and branches. Generic continuation and implementation approvals are not PR creation approval. This applies to every agent, tool, automation and subagent. A future exception to preservation requires an explicit change of the owner's policy, not inferred permission.
+
+Allowed writes: six existing Markdown documents only (root, workflow, review guide, template, current router, this brief) and a checkpoint in existing PR #36 metadata. No new PR, branch, code, CI, ruleset, Project, permission or other-branch change. Fresh exact-head/base verification and independent review remain open. Technical access separation remains unresolved. No merge/bypass authority. Next: verify this documentation-only update and report; preserve all existing PRs pending the owner's next decision.
+
 ## GOV36-R4 current checkpoint
+
+Historical R4 receipt; its scope, next actions and validation references are superseded by R5 for current routing. Immutable [R4 source](https://github.com/im-tnyx/TK-Money/blob/daac87e33a8b9e4df56a349c740ca2f3a6cb0d00/.ai/tasks/2026-12-12-ai-governance-v2.md#gov36-r4-current-checkpoint).
 
 Read [root policy](../../AGENTS.md), [workflow](../core/workflow.md), [task template](TEMPLATE.md), [review guide](../../.github/REVIEW_GUIDE.md) and [post-merge sync](../../.github/POST-MERGE-SYNC.md). Verify live refs and assignment before publication. At preflight PR #36 is 20 ahead, zero behind; 47 Markdown files. PR #43 delivered D04.10 for synthetic development on observed main; do not repeat it or reassign PR #26/#31. The [Account acceptance record](2026-12-12-finance-account-delivery-acceptance.md) preserves remaining security, native, physical and production gates; PR #43-specific risk disposition does not transfer. D1 needs separate authorization.
 

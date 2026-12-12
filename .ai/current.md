@@ -9,9 +9,9 @@ Routing only; not authorization, product truth, backlog or live CI/Project state
 | Observed main | `aabb7d4816c165476673d498b1aad77c4d67bd3d` (checkpoint, not live ref) |
 | Primary new feature on main | D04.10 delivered for synthetic development; D1 separately authorized only |
 | Maintenance | [Draft PR #36](https://github.com/im-tnyx/TK-Money/pull/36), `docs/task-lifecycle-reconciliation`: [AI governance v2](tasks/2026-12-12-ai-governance-v2.md) |
-| Coordinator / writer | Repository owner / ChatGPT, GOV36-R4, final governance documentation consistency |
-| Next action | Verify fresh exact-HEAD/base checks, review findings and owner decision; Phase 5/6 require separate scope |
-| Boundary | Documentation only; no source, dependency, CI, signing, activation, release, other-branch write or merge authorization. Main delivery squash-only; bypass human-owner-only. No new guard/checker implementation. |
+| Coordinator / writer | Repository owner / ChatGPT, GOV36-R5, PR creation and preservation policy |
+| Next action | Verify fresh checks/review; [PR #44](https://github.com/im-tnyx/TK-Money/pull/44) and [PR #45](https://github.com/im-tnyx/TK-Money/pull/45) remain open; no consolidation or other action inferred |
+| Boundary | Documentation only; no source, dependency, CI, signing, activation, release, other-branch write or merge authorization. Main delivery squash-only; bypass human-owner-only. [Pre-PR confirmation](../.github/REVIEW_GUIDE.md#pre-pr-owner-confirmation) mandatory; no PR close/delete or branch deletion. |
 
 ## Separate active implementation branches
 
