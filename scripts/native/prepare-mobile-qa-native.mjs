@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { verifyInstalledNativeBaseline, verifyNativeTemplate } from './mobile-qa-native-baseline.mjs';
 import { QA_IDENTITY, QA_NATIVE_HOST_PATH, createMobileQaConfig, validateMobileQaConfig, requireProductionProject, isQaProviderAuthority } from './mobile-qa-identity.mjs';
 
 export const GRADLE = Object.freeze({
@@ -83,7 +84,7 @@ export function patchAppGradle(text){
   return text.replace('react {','react {\n    // QA-only: debug consumes the manually embedded development bundle.\n    debuggableVariants = ["debug"]');
 }
 
-// Scope this normalization to the reviewed Expo 58.1.3 dependency in the
+// Scope this normalization to the two exact reviewed Expo baselines in the
 // disposable Android QA workspace. React Native's debug library declares
 // ACCESS_LOCAL_NETWORK for Metro; Expo otherwise requests it at app startup.
 export const QA_LOCAL_NETWORK_PATH="node_modules/expo/android/src/main/java/expo/modules/LocalNetworkPermission.kt";
@@ -249,6 +250,7 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
   requireReviewedConfig(app,project,readFileSync(configPath,'utf8'),readFileSync(join(trusted,'app.config.js'),'utf8'));
   const lock=json(join(root,'package-lock.json'));
   if(Object.keys(lock.packages).some(path=>/(?:^|\/)node_modules\/expo-(?:dev-client|dev-launcher)$/.test(path)))throw Error('Dev-client host override is outside QA scope.');
+  const baseline=verifyInstalledNativeBaseline(lock,path=>readFileSync(regular(join(root,path),root)));
   const req=createRequire(join(root,'package.json'));
   // Evaluate reviewed config only in this credential-free process.
   const original=req(configPath)({config:app});
@@ -258,6 +260,7 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
   verifyResolvedConfig(root,req,qa);
   const template=regular(join(root,'node_modules/expo/template.tgz'),root);
   const cli=regular(realpathSync(join(root,'node_modules/.bin/expo')),root);
+  verifyNativeTemplate(baseline,readFileSync(template));
   const templateSha=sha256(template);
   run(root,process.execPath,[cli,'install','--check']);
   // Explicit bundled template from the integrity-checked locked Expo package;
@@ -290,11 +293,6 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
   writeFileSync(host,patchMainApplication(readFileSync(host,'utf8'),readFileSync(factory,'utf8')));
   // Exact reviewed dependency source only; never modify the checked-out app,
   // lockfile, Expo Go or EAS input. The compiler and final verifier remeasure it.
-  for(const [name,version] of [['expo','58.1.3'],['react-native','0.88.2']]){
-    if(lock.packages['node_modules/'+name]?.version!==version||
-      json(regular(join(root,'node_modules',name,'package.json'),root)).version!==version)
-      throw Error('Unreviewed local-network dependency baseline: '+name);
-  }
   const localNetworkPolicy=regular(join(root,QA_LOCAL_NETWORK_PATH),root);
   if(realpathSync(localNetworkPolicy)!==localNetworkPolicy)throw Error('Expected exact Expo policy file.');
   writeFileSync(localNetworkPolicy,patchQaLocalNetworkRequest(readFileSync(localNetworkPolicy,'utf8')));

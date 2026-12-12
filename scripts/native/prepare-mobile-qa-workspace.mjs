@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, closeSync, existsSync, lstatSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { selectNativeBaseline } from './mobile-qa-native-baseline.mjs';
 import { selectMobileQaSource, selectMobileQaCandidateSource, githubApi } from './select-mobile-qa-source.mjs';
 
 export const TOOLCHAIN = Object.freeze({
@@ -16,12 +17,7 @@ export const TOOLCHAIN = Object.freeze({
   ],
   "ndk": "27.1.12297006",
   "cmake": "3.22.1",
-  "expectedGradle": "9.4.1",
-  "expo": "58.1.3",
-  "reactNative": "0.88.2",
-  "gradlePlugin": "0.88.2",
-  "configPlugins": "58.0.14",
-  "prebuildConfig": "58.0.21"
+  "expectedGradle": "9.4.1"
 });
 
 export function validateTree(raw) {
@@ -53,15 +49,15 @@ export function validateLock(manifest,lock) {
     return JSON.stringify(left)===JSON.stringify(right);
   }
   for(const field of ['dependencies','devDependencies','optionalDependencies','peerDependencies'])if(!equalMaps(manifest[field],lock.packages[''][field]))throw Error('Manifest and lock dependency maps differ.');
-  const versions={'expo':TOOLCHAIN.expo,'react-native':TOOLCHAIN.reactNative,'@react-native/gradle-plugin':TOOLCHAIN.gradlePlugin,'@expo/config-plugins':TOOLCHAIN.configPlugins,'@expo/prebuild-config':TOOLCHAIN.prebuildConfig};
-  for(const [name,version] of Object.entries(versions))if(lock.packages['node_modules/'+name]?.version!==version)throw Error('Unsupported locked native baseline: '+name);
+  const baseline=selectNativeBaseline(lock);
   for(const [path,entry] of Object.entries(lock.packages)){
     if(path==='')continue;
     if(!path.startsWith('node_modules/')||path.split('/').some(p=>!p||p==='.'||p==='..'||p.includes('\\'))||!entry||entry.link||
        typeof entry.resolved!=='string'||!/^https:\/\/registry\.npmjs\.org\/[^\s?#]+\.tgz$/.test(entry.resolved)||
        typeof entry.integrity!=='string'||!/^sha(?:512|384|256|1)-[A-Za-z0-9+/]+={0,2}$/.test(entry.integrity))throw Error('Unsupported lock package or missing registry integrity.');
   }
-  return versions;
+  return Object.fromEntries(['expo','react-native','@react-native/gradle-plugin','@expo/config-plugins','@expo/prebuild-config']
+    .map(name=>[name,baseline.packages['node_modules/'+name].version]));
 }
 
 export function requireSelection(selected,admitted) {
