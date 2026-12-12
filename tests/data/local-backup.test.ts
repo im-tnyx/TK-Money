@@ -1,0 +1,343 @@
+import { createLocalExpoReminderApi, type LocalExpoNotificationSdk } from '../../src/platform/reminders/native-payment-reminder-scheduler';
+import { createExpoPaymentReminderPort } from '../../src/platform/reminders/expo-payment-reminder-port';
+import { createPaymentReminderScheduler } from '../../src/platform/reminders/payment-reminder-scheduler';
+import { createDeviceReminderContextReader } from '../../src/platform/reminders/device-reminder-context';
+import { createSharedV11ReminderOwner } from '../../src/data/accounts/shared-v11-reminder-owner';
+import { createV11DevelopmentAccountComposition, type ReminderSchedulerFactory } from '../../src/platform/accounts/isolated-account-upgrade-orchestrator';
+import { DEFAULT_REMINDER_RULES } from '../../src/domain/reminders/payment-reminder';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { type SqliteDriver, type SqliteValue } from '../../src/data/sqlite/database';
+import { createGuardedCreditCardFixtureDatabase, createGuardedOutstandingCardFixtureDatabase,
+  createGuardedWalletFixtureDatabase, createGuardedLoanFixtureDatabase, createGuardedInvestmentFixtureDatabase } from '../../src/data/sqlite/account-upgrade';
+import { createIsolatedSharedV6AccountOwner, createIsolatedSharedV9AccountOwner, createIsolatedSharedV10AccountOwner,
+  type SharedV10CreateCommand } from '../../src/data/accounts/shared-v6-account-journal';
+import type { CashCreateCommand } from '../../src/domain/accounts/cash/create-command';
+import type { BankCreateCommand } from '../../src/domain/accounts/bank/create-command';
+import type { BankLifecycleCommand } from '../../src/domain/accounts/bank/lifecycle-command';
+import type { CreditCardCreateCommand } from '../../src/domain/accounts/credit-card/create-command';
+import type { CreditCardOutstandingCreateCommand } from '../../src/domain/accounts/credit-card/outstanding-create-codec';
+import type { WalletCreateCommand } from '../../src/domain/accounts/wallet/create-codec';
+import { BASIC_LOAN_CALCULATION_MODEL } from '../../src/domain/accounts/loan/basic-amortization';
+import { BASIC_LOAN_OPENING_ATTESTATION, prepareBasicLoanOpening } from '../../src/domain/accounts/loan/basic-opening';
+import { captureNewBasicLoanCreate, type BasicLoanCreateCommand } from '../../src/domain/accounts/loan/create-codec';
+import { BASIC_INVESTMENT_OPENING_MODEL, BASIC_INVESTMENT_OPENING_ATTESTATION, prepareBasicInvestmentOpening } from '../../src/domain/accounts/investment/basic-opening';
+import { captureNewBasicInvestmentCreate, captureBasicInvestmentCreateSnapshot, type BasicInvestmentCreateCommand } from '../../src/domain/accounts/investment/create-codec';
+import { captureRetainedInvestmentEnteredTerms } from '../../src/domain/accounts/investment/entered-terms';
+
+const date = '2026-12-09', at = '2026-12-09T00:00:00.000Z';
+type Faults = { afterExec?: (sql: string) => void; afterRun?: (sql: string) => void };
+function driver(path: string, faults: Faults = {}): SqliteDriver {
+  const db = new DatabaseSync(path);
+  return { exec: async sql => { db.exec(sql); faults.afterExec?.(sql); },
+    first: async <T>(sql: string, params: readonly SqliteValue[]) => (db.prepare(sql).get(...params) ?? null) as T | null,
+    all: async <T>(sql: string, params: readonly SqliteValue[]) => db.prepare(sql).all(...params) as T[],
+    run: async (sql, params) => { const changes = Number(db.prepare(sql).run(...params).changes); faults.afterRun?.(sql); return { changes }; },
+    close: async () => { db.close(); } };
+}
+const priorOwner = (path: string) => createIsolatedSharedV9AccountOwner(async () => driver(path));
+const owner = (path: string, faults: Faults = {}) => createIsolatedSharedV10AccountOwner(async () => driver(path, faults));
+const loanFoundation = (path: string) => createGuardedLoanFixtureDatabase(async () => driver(path));
+const investmentFoundation = (path: string) => createGuardedInvestmentFixtureDatabase(async () => driver(path));
+type Owner = ReturnType<typeof owner>;
+
+async function migrateV8(path: string) {
+  const db = createGuardedWalletFixtureDatabase(async () => driver(path));
+  try { await db.initialize(); } finally { await db.close(); }
+}
+async function migrateV9(path: string) {
+  const db = loanFoundation(path);
+  try { await db.initialize(); } finally { await db.close(); }
+}
+async function migrateV10(path: string) {
+  const db = investmentFoundation(path);
+  try { await db.initialize(); } finally { await db.close(); }
+}
+async function fixture(work: (path: string) => Promise<void>, freshV10 = true) {
+  const dir = mkdtempSync(join(tmpdir(), 'tk-investment-v10-'));
+  try { const path = join(dir, 'synthetic.db'); if (freshV10) await migrateV10(path); await work(path); }
+  finally { rmSync(dir, { recursive: true, force: true }); }
+}
+const oldTables = ['accounts', 'ledger_events', 'ledger_entries', 'account_create_operations',
+  'bank_payment_modes', 'bank_create_evidence', 'bank_lifecycle_operations', 'bank_mode_identities',
+  'credit_card_metadata', 'credit_card_create_evidence', 'credit_card_outstanding_metadata',
+  'credit_card_outstanding_create_evidence', 'wallet_create_evidence', 'loan_create_evidence', 'investment_create_evidence', 'pending_account_create', 'pending_bank_lifecycle'];
+function rows(path: string, tables: readonly string[] = oldTables) {
+  const db = new DatabaseSync(path);
+  try { return tables.map(table => db.prepare('SELECT * FROM ' + table + ' ORDER BY 1').all()); }
+  finally { db.close(); }
+}
+function schema(path: string) {
+  const db = new DatabaseSync(path);
+  try { return { version: db.prepare('PRAGMA user_version').get()?.user_version,
+    objects: db.prepare("SELECT name,type,sql FROM sqlite_schema WHERE substr(name,1,7)<>'sqlite_' ORDER BY name").all() }; }
+  finally { db.close(); }
+}
+function raw(path: string, work: (db: DatabaseSync) => void) {
+  const db = new DatabaseSync(path);
+  try { db.exec('PRAGMA foreign_keys=ON'); work(db); } finally { db.close(); }
+}
+const common = (id: string, amount: string) => ({ accountId: id, name: id, currency: 'INR' as const,
+  effectiveDate: date, operationKey: 'create:' + id, opening: amount === '0' ? null :
+    { eventId: 'event:' + id, entryId: 'entry:' + id, operationKey: 'opening:' + id, recordedAt: at } });
+const cash = (): CashCreateCommand => ({ ...common('cash', '100'), kind: 'cash', openingAmount: '100' });
+const bank = (): BankCreateCommand => ({ ...common('bank', '-12.34'), kind: 'bank', openingAmount: '-12.34',
+  paymentModes: [{ id: 'bank:upi', kind: 'upi', name: 'Daily' }] });
+const card = (): CreditCardOutstandingCreateCommand => ({ ...common('card', '7500'), kind: 'credit-card',
+  payloadVersion: 4, creditLimit: '50000', outstandingAmount: '7500', billingDay: 1, dueDay: 15 });
+const legacy = (): CreditCardCreateCommand => ({ ...common('legacy', '25.67'), kind: 'credit-card', creditLimit: '1000',
+  availableLimit: { amount: '900', observedAt: at, source: 'manual-confirmed' },
+  confirmedOpeningDebt: '25.67', billingDay: 31, dueDay: 15 });
+const wallet = (id = 'wallet', amount = '25.67'): WalletCreateCommand => ({ ...common(id, amount), kind: 'wallet',
+  payloadVersion: 5, openingAmount: amount });
+const rename: BankLifecycleCommand = { kind: 'bank.rename', accountId: 'bank', expectedRevision: 0,
+  operationKey: 'rename:bank', name: 'Renamed' };
+async function save(journal: Owner, command: SharedV10CreateCommand) {
+  try { assert.equal((await journal.stage(command)).status, 'prepared'); } catch (error) { throw new Error('stage ' + command.kind + ' ' + command.accountId, { cause: error }); }
+  try { assert.equal((await journal.commit(command)).status, 'committed'); } catch (error) { throw new Error('commit ' + command.kind + ' ' + command.accountId, { cause: error }); }
+  await journal.list(); await journal.acknowledge(command);
+}
+function loan(id = 'loan', currency = 'INR', zero = false): BasicLoanCreateCommand {
+  const terms = { name: id, currency, principal: '100000', emiAmount: '5000',
+    fees: '1000', otherCharges: '500', interestRate: '12', startDate: '2025-12-09', firstEmiDate: '2026-01-09' };
+  const model = BASIC_LOAN_CALCULATION_MODEL;
+  const effectiveDate = zero ? '2027-11-09' : date;
+  const preview = prepareBasicLoanOpening({ model, terms, asOf: effectiveDate });
+  assert.equal(preview.status, 'confirmation-required');
+  return captureNewBasicLoanCreate({ ...terms, kind: 'loan', payloadVersion: 6, accountId: id, model,
+    effectiveDate, confirmation: { attestation: BASIC_LOAN_OPENING_ATTESTATION, confirmationKey: preview.confirmationKey },
+    operationKey: 'create:' + id, opening: zero ? null : { eventId: 'event:' + id, entryId: 'entry:' + id, operationKey: 'opening:' + id, recordedAt: at } }).command;
+}
+
+function counts(path: string) {
+  return rows(path, ['accounts', 'ledger_events', 'ledger_entries', 'account_create_operations',
+    'investment_create_evidence', 'pending_account_create', 'pending_bank_lifecycle']).map(table => table.length);
+}
+
+
+function investment(id = 'investment', currency = 'INR', zero = false): BasicInvestmentCreateCommand {
+  const terms = { name: id, currency, amount: zero ? '0' : '100000.25',
+    startDate: '2025-12-09', tenure: zero ? '' : '36' };
+  const model = BASIC_INVESTMENT_OPENING_MODEL;
+  const preview = prepareBasicInvestmentOpening({ model, terms, asOf: date });
+  assert.equal(preview.status, 'confirmation-required');
+  return captureNewBasicInvestmentCreate({ ...terms, kind: 'investment', payloadVersion: 7, accountId: id, model,
+    effectiveDate: date, confirmation: { attestation: BASIC_INVESTMENT_OPENING_ATTESTATION, confirmationKey: preview.confirmationKey },
+    operationKey: 'create:' + id, opening: zero ? null : { eventId: 'event:' + id, entryId: 'entry:' + id, operationKey: 'opening:' + id, recordedAt: at } }).command;
+}
+
+
+const noNative: ReminderSchedulerFactory = () => ({
+  async reconcile(accountId) { return { status: 'retry-required', accountId, reason: 'observation', scheduled: 0, cancelled: 0 }; },
+  async requestPermission() { return { status: 'retry-required' }; },
+});
+const composition = (path: string, factory: ReminderSchedulerFactory = noNative) => createV11DevelopmentAccountComposition(
+  async () => driver(path), work => work('INR'), factory, () => new Date(at));
+const v11 = (path: string) => createSharedV11ReminderOwner(async () => driver(path));
+
+
+import { captureV11Snapshot } from '../../src/data/backup/snapshot';
+import { makeBackupPayload, openBackup, sealBackup, BACKUP_ITERATIONS, validateBackupPayload, type BackupPayload } from '../../src/data/backup/container';
+import { BACKUP_PREFERENCE_KEYS } from '../../src/data/backup/preference-keys';
+import { createPreferenceAdmission } from '../../src/data/preferences/preference-admission';
+import { createBackupArtifacts, type BackupFiles } from '../../src/data/backup/artifacts';
+import { createBackupSession } from '../../src/data/backup/session';
+import { randomBytes, createDecipheriv, pbkdf2Sync } from 'node:crypto';
+import { gcm } from '@noble/ciphers/aes.js';
+import { pbkdf2 } from '@noble/hashes/pbkdf2.js';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
+
+const pass = 'several unrelated backup words';
+const random = async (size: number) => new Uint8Array(randomBytes(size));
+const preferences = BACKUP_PREFERENCE_KEYS.map((key, i) => [key, i === 0 ? '{  "raw": "unaltered" }' : i % 2 ? null : 'legacy-value'] as const);
+async function payload(path: string): Promise<BackupPayload> {
+  const current = v11(path);
+  try { await current.initialize(); return makeBackupPayload(await current.captureBackup(), preferences, at); }
+  finally { await current.close(); }
+}
+function memoryFiles(failAt = '') {
+  const saved = new Map<string, string>([['older', 'preserve']]);
+  const temporary = new Map<string, string>();
+  const files: BackupFiles = {
+    async list() { return []; },
+    async create(id, value) { if (failAt === 'write') throw new Error('ENOSPC'); temporary.set(id, value); },
+    async finalize(id) { if (failAt === 'finalize') throw new Error('lost rename response'); saved.set(id, temporary.get(id)!); temporary.delete(id); },
+    async read(id) { if (failAt === 'read') throw new Error('read failed'); return saved.get(id)!; },
+  };
+  return { files, saved, temporary };
+}
+
+test('independent AES-256-GCM and PBKDF2 SHA256 known-answer vectors', () => {
+  assert.equal(bytesToHex(gcm(new Uint8Array(32), new Uint8Array(12)).encrypt(new Uint8Array())), '530f8afbc74536b9a963b4f1c4cb738b');
+  assert.equal(bytesToHex(pbkdf2(sha256, 'password', 'salt', { c: 1, dkLen: 32 })), '120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b');
+  assert.equal(BACKUP_ITERATIONS, 600000);
+});
+
+test('complete six-group encrypted V11 logical round trip preserves exact SQL types, archived records, receipts and seven raw preferences', async () => fixture(async path => {
+  const prior = owner(path);
+  try {
+    for (const command of [cash(), bank(), card(), wallet(), loan(), investment(), { ...cash(), ...common('archived', '0'), openingAmount: '0', opening: null }]) await save(prior, command as SharedV10CreateCommand);
+    await prior.manageCash({ kind: 'cash.archive', accountId: 'archived', expectedName: 'archived' });
+  } finally { await prior.close(); }
+  const current = v11(path);
+  await current.reminders.save({ payloadVersion: 1, accountId: 'card', operationKey: 'backup:reminder', expectedRevision: 0, expectedDueDay: 15, rules: DEFAULT_REMINDER_RULES });
+  await current.close();
+  const original = await payload(path), before = rows(path), encrypted = await sealBackup(original, pass, random);
+  assert.ok(!encrypted.includes('unrelated')); assert.ok(!encrypted.includes('canonical_payload'));
+  const decrypted = await openBackup(encrypted, pass);
+  assert.deepEqual(decrypted, original);
+  assert.deepEqual(decrypted.preferences, preferences);
+  // Independent Node crypto implementation decrypts exact authenticated payload.
+  const envelope = JSON.parse(encrypted), meta = envelope.metadata, ciphertext = Buffer.from(envelope.ciphertext, 'hex');
+  const key = pbkdf2Sync(pass, Buffer.from(meta.salt, 'hex'), 600000, 32, 'sha256');
+  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(meta.nonce, 'hex'));
+  decipher.setAAD(Buffer.from(JSON.stringify(meta))); decipher.setAuthTag(ciphertext.subarray(-16));
+  assert.deepEqual(JSON.parse(Buffer.concat([decipher.update(ciphertext.subarray(0, -16)), decipher.final()]).toString()), original); key.fill(0);
+  const copyPath = path + '.roundtrip', db = new DatabaseSync(copyPath, { enableForeignKeyConstraints: false });
+  try {
+    // Test-only reconstruction, never an application Restore capability.
+    db.exec('BEGIN');
+    for (const object of decrypted.database.schema.filter(r => r.type === 'table')) db.exec(object.sql);
+    for (const table of decrypted.database.tables) {
+      const insert = db.prepare('INSERT INTO ' + table.name + ' VALUES (' + table.columns.map(() => '?').join(',') + ')');
+      for (const row of table.rows) insert.run(...row.map(c => c.type === 'integer' ? BigInt(c.value!) : c.value));
+    }
+    for (const object of decrypted.database.schema.filter(r => r.type !== 'table')) db.exec(object.sql);
+    db.exec('PRAGMA user_version=11; COMMIT; PRAGMA foreign_keys=ON');
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+  } finally { db.close(); }
+  const reconstructed = await payload(copyPath);
+  assert.deepEqual(reconstructed.database.tables, original.database.tables);
+  assert.deepEqual(reconstructed.database.schema, original.database.schema);
+  assert.deepEqual(rows(path), before);
+  assert.equal(new Set(original.database.tables.find(t => t.name === 'accounts')!.rows.map(r => r[2].value)).size, 6);
+  await assert.rejects(openBackup(encrypted, 'a different long password'));
+  const bad = JSON.parse(encrypted); bad.ciphertext = (bad.ciphertext[0] === 'a' ? 'b' : 'a') + bad.ciphertext.slice(1);
+  await assert.rejects(openBackup(JSON.stringify(bad), pass));
+  bad.metadata.iterations = 1; await assert.rejects(openBackup(JSON.stringify(bad), pass));
+  await assert.rejects(openBackup(encrypted.slice(0, -5), pass));
+}));
+
+for (const committed of [false, true]) test('pending recovery refuses backup without changing ' + (committed ? 'committed' : 'prepared') + ' evidence', async () => fixture(async path => {
+  const current = v11(path); await current.initialize(); await current.stage(wallet()); if (committed) await current.commit(wallet());
+  const before = rows(path);
+  try { await assert.rejects(current.captureBackup()); assert.deepEqual(rows(path), before); }
+  finally { await current.close(); }
+}));
+
+test('owner claim blocks financial editor/reminder/close and duplicate snapshots until preferences release', async () => fixture(async path => {
+  const current = composition(path); await current.initialize();
+  const view = current.getSnapshot(); assert.equal(view.status, 'runtime'); if (view.status !== 'runtime') return;
+  let release!: () => void, entered!: () => void;
+  const held = new Promise<void>(r => { release = r; }), ready = new Promise<void>(r => { entered = r; });
+  try {
+    const task = current.captureBackup(async capture => { entered(); await held; return capture(); }); await ready;
+    assert.equal(view.runtime.attachEditor(() => { throw Error('not entered'); }), null);
+    assert.equal(await view.runtime.refresh(), false); assert.equal(await current.close(), false);
+    await assert.rejects(current.captureBackup(capture => capture()));
+    release(); assert.equal((await task).schemaVersion, 11);
+    assert.equal(await view.runtime.refresh(), true);
+  } finally { release(); await current.close(); }
+}, false));
+
+test('preference snapshot waits admitted writes, rejects new writes and always releases', async () => {
+  const lane = createPreferenceAdmission(); let release!: () => void;
+  const task = lane.write(() => new Promise<void>(r => { release = r; }));
+  await Promise.resolve(); let observed = false;
+  const capture = lane.snapshot(async () => { observed = true; });
+  await assert.rejects(lane.write(async () => {})); assert.equal(observed, false);
+  release(); await task; await capture; assert.equal(observed, true);
+  await assert.rejects(lane.snapshot(async () => { throw Error('read failed'); }));
+  await lane.write(async () => {});
+});
+
+for (const failure of ['write', 'finalize', 'read']) test('artifact ' + failure + ' failure preserves all earlier backups', async () => fixture(async path => {
+  const source = await payload(path), store = memoryFiles(failure), artifacts = createBackupArtifacts(store.files, random);
+  await assert.rejects(artifacts.create(async () => source, pass, () => {}));
+  assert.equal(store.saved.get('older'), 'preserve');
+}));
+
+test('duplicate artifact request does not capture twice; history stays unverified; complete readback required', async () => fixture(async path => {
+  const source = await payload(path), store = memoryFiles(), artifacts = createBackupArtifacts(store.files, random);
+  let release!: () => void, captures = 0;
+  const task = artifacts.create(async () => { captures++; await new Promise<void>(r => { release = r; }); return source; }, pass, () => {});
+  await assert.rejects(artifacts.create(async () => source, pass, () => {}));
+  release(); const receipt = await task;
+  assert.equal(captures, 1); assert.ok(receipt.bytes > 0); assert.equal(store.saved.get('older'), 'preserve');
+  const session = createBackupSession({ capture: async () => source, create: async () => receipt, history: async () => [] });
+  assert.equal(await session.create(pass, pass), true); assert.ok(session.getSnapshot().receipt);
+  await session.inspect(); assert.equal(session.getSnapshot().receipt, null);
+}));
+
+test('payload rejects unknown tables, numeric JSON integers, changed schema and missing preferences', async () => fixture(async path => {
+  const original = await payload(path);
+  for (const mutate of [
+    (v: BackupPayload) => { (v.database.tables as unknown[]).pop(); },
+    (v: BackupPayload) => { (v.database.schema as unknown[]).pop(); },
+    (v: BackupPayload) => { (v.preferences as unknown[]).pop(); },
+  ]) { const changed = structuredClone(original); mutate(changed); assert.throws(() => validateBackupPayload(changed)); }
+}));
+
+test('SQLite read transaction keeps one snapshot while an external fixture connection commits in WAL mode', async () => fixture(async path => {
+  const prior = owner(path); await save(prior, cash()); await prior.close();
+  const migrated = v11(path); await migrated.initialize(); await migrated.close();
+  raw(path, db => { db.exec('PRAGMA journal_mode=WAL'); });
+  let changed = false;
+  const current = createSharedV11ReminderOwner(async () => {
+    const base = driver(path);
+    return { ...base, async all<T>(sql: string, params: readonly SqliteValue[]) {
+      if (!changed && sql.startsWith('PRAGMA table_info')) {
+        changed = true;
+        raw(path, db => { db.exec("UPDATE accounts SET name='After snapshot' WHERE id='cash'"); });
+      }
+      return base.all<T>(sql, params);
+    } };
+  });
+  try {
+    await current.initialize(); const captured = await current.captureBackup();
+    assert.equal(changed, true);
+    assert.equal(captured.tables.find(t => t.name === 'accounts')!.rows[0][1].value, 'cash');
+    assert.equal((await current.list())[0].account.name, 'After snapshot');
+  } finally { await current.close(); }
+}));
+
+test('lost finalization response survives session restart as unverified artifact without destroying old backups', async () => fixture(async path => {
+  const source = await payload(path), store = memoryFiles();
+  const files: BackupFiles = { ...store.files, async finalize(id) { await store.files.finalize(id); throw Error('response lost after move'); },
+    async list() { return [...store.saved.keys()].filter(id => id !== 'older').map(id => ({ id, bytes: store.saved.get(id)!.length, status: 'not-rechecked' as const })); } };
+  await assert.rejects(createBackupArtifacts(files, random).create(async () => source, pass, () => {}));
+  const restarted = createBackupArtifacts(files, random);
+  assert.equal((await restarted.history())[0].status, 'not-rechecked');
+  assert.equal(store.saved.get('older'), 'preserve');
+  assert.equal(store.saved.size, 2);
+}));
+
+test('tagged integer values reject numeric JSON and malformed or out-of-range decimal text', async () => fixture(async path => {
+  const source = await payload(path);
+  const table = source.database.tables.find(t => t.name === 'account_create_operations');
+  // Empty fixture: inject a structurally shaped receipt to exercise lossless cell decoder only.
+  for (const value of [123, '01', '-0', '9223372036854775808']) {
+    const candidate = structuredClone(source);
+    const receipts = candidate.database.tables.find(t => t.name === 'account_create_operations')!;
+    (receipts.rows as unknown[]).push([{ type: 'text', value: 'key' }, { type: 'integer', value }, { type: 'text', value: 'payload' }, { type: 'text', value: 'id' }]);
+    assert.throws(() => validateBackupPayload(candidate));
+  }
+}));
+
+import { verifyBackupDirectory } from '../../src/platform/backup/local-backup-files';
+import { resolveV10RuntimeAdmission } from '../../src/platform/accounts/v10-runtime-admission';
+for (const platform of ['android', 'ios'] as const) test('backup directory requires same admitted native root: ' + platform, () => {
+  const admission = resolveV10RuntimeAdmission({ platform, dev: true, executionEnvironment: 'storeClient', appOwnership: 'expo',
+    expoVersion: '58', manifestRuntimeVersion: '', owner: '', slug: '', projectId: '', previewMarker: '', scopeKey: 'scope-key' });
+  assert.ok(admission);
+  const base = platform === 'android' ? '/data/ExperienceData/scope-key' : '/data/ExponentExperienceData/scope-key';
+  verifyBackupDirectory(admission, base + '/SQLite', 'file://' + base + '/');
+  assert.throws(() => verifyBackupDirectory(admission, base + '/SQLite', 'file:///unrelated/'));
+  assert.throws(() => verifyBackupDirectory(admission, base.replace('scope-key', 'foreign') + '/SQLite', 'file://' + base.replace('scope-key', 'foreign') + '/'));
+  assert.throws(() => verifyBackupDirectory({ ...admission }, base + '/SQLite', 'file://' + base + '/'));
+});

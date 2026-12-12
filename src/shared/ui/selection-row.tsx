@@ -7,6 +7,7 @@ import { accountListTokens, layout, selectionRowTokens, settingsRow, transaction
 
 export type SelectionRowProps = {
   label: string;
+  tone?: 'neutral' | 'destructive';
   subtitle?: string;
   value?: string;
   leading?: ReactNode;
@@ -35,7 +36,7 @@ export type SelectionRowProps = {
  * Use a decorative ToggleIndicator for a switch row, or a passive row for an independently interactive shared Toggle.
  */
 export function SelectionRow({
-  label, subtitle, value, leading, symbol, valueLeading, trailing, onPress,
+  label, tone = 'neutral', subtitle, value, leading, symbol, valueLeading, trailing, onPress,
   disabled = false, expanded, dropdown = false, showChevron = true, separator = false,
   financialLabel = false, compact = false, density = 'default', feedback = 'dimmed', accessibilityLabel,
   accessibilityHint, accessibilityRole = 'button', checked, onDelete, deleteLabel,
@@ -47,7 +48,7 @@ export function SelectionRow({
     {leading}
     {symbol !== undefined && <Text style={[styles.symbol, fontStyle('600'), { color: colors.textPrimary }]}>{symbol}</Text>}
     <View style={[styles.labelGroup, (compact || history) && styles.compactLabelGroup]}>
-      <Text numberOfLines={accountList ? 1 : undefined} ellipsizeMode={accountList ? 'tail' : undefined} style={[styles.label, financialLabel ? typographyTokens.body : undefined, financialLabel ? financialFontStyle('400') : fontStyle('600'), { color: colors.textPrimary }]}>{label}</Text>
+      <Text numberOfLines={accountList ? 1 : undefined} ellipsizeMode={accountList ? 'tail' : undefined} style={[styles.label, financialLabel ? typographyTokens.body : undefined, financialLabel ? financialFontStyle('400') : fontStyle('600'), { color: tone === 'destructive' ? colors.destructive : colors.textPrimary }]}>{label}</Text>
       {subtitle && <Text style={[styles.value, fontStyle('400'), { color: colors.textSecondary }]}>{subtitle}</Text>}
     </View>
     {valueLeading}

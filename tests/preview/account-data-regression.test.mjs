@@ -48,6 +48,7 @@ const requiredFiles = Object.freeze([
   "investment-migrations.test.ts",
   "isolated-account-upgrade-orchestrator.test.ts",
   "loan-migrations.test.ts",
+  "local-backup.test.ts",
   "native-database.test.ts",
   "native-payment-reminder-scheduler.test.ts",
   "native-v10-account-navigation.test.ts",
@@ -80,7 +81,7 @@ const requiredFiles = Object.freeze([
   "synthetic-accounts-owner.test.ts",
   "v10-runtime-admission.test.ts"
 ]);
-const expectedCases = 1027; // 1014 D1 baseline + 4 native deadlines + 2 V11 isolation + 6 editor admission + 1 retained owner
+const expectedCases = 1043; // 1027 D1 cases + 16 local backup cases
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {

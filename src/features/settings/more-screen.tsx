@@ -10,7 +10,7 @@ import { CurrencyHeading } from '../currency/currency-ui';
 import { SettingsScaffold } from './settings-scaffold';
 import type { useMoreScreen } from './use-more-screen';
 
-export function MoreScreen({ onOpenAccountGroups, onOpenManageAccounts, onOpenSettings, onOpenMainCurrency, onOpenSubCurrency, mainCurrencyValue, subCurrencyValue }: ReturnType<typeof useMoreScreen>) {
+export function MoreScreen({ onOpenAccountGroups, onOpenManageAccounts, onOpenSettings, onOpenDataBackup, onOpenMainCurrency, onOpenSubCurrency, mainCurrencyValue, subCurrencyValue }: ReturnType<typeof useMoreScreen>) {
   const { colors } = useAppTheme();
 
   return (
@@ -36,6 +36,9 @@ export function MoreScreen({ onOpenAccountGroups, onOpenManageAccounts, onOpenSe
         <SelectionRow label="App settings" accessibilityLabel="App settings"
           accessibilityHint="Opens application settings" feedback="subtle" onPress={onOpenSettings}
           leading={<SettingsIcon color={colors.textPrimary} />} />
+        <SelectionRow label="Data & Backup" accessibilityLabel="Data & Backup" separator
+          accessibilityHint="Opens local backups and storage information" feedback="subtle" onPress={onOpenDataBackup}
+          leading={<MaterialSymbol name="grid_view" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
       </Card>
     </SettingsScaffold>
   );

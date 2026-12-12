@@ -1,3 +1,4 @@
+import type { DatabaseSnapshot } from '../../data/backup/snapshot';
 import { createSharedV11ReminderOwner } from '../../data/accounts/shared-v11-reminder-owner';
 import { createPaymentReminderService, type ReminderPreferencePort, type ReminderSchedulingPort } from '../../features/accounts/application/payment-reminder-service';
 import { createCashJournal } from '../../data/accounts/cash-journal';
@@ -55,6 +56,7 @@ type RecoveryOwner = Readonly<{
   apply(action: Exclude<RecoveryAction, 'inspect'>, expected: Pending): Promise<boolean>;
   list(): Promise<readonly SharedV10AccountRow[]>;
   reminders?: ReminderPreferencePort;
+  captureBackup?: () => Promise<DatabaseSnapshot>;
   createRuntime?: (clock: () => Date) => Runtime;
 }>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -140,7 +142,7 @@ function exactOwner(version: StoredVersion, open: Open): RecoveryOwner {
     case 9: { const j = createIsolatedSharedV9AccountOwner(open); return bind(j, j, j.inspect, j.bankLifecycle); }
     case 11: {
       const j = createSharedV11ReminderOwner(open);
-      return Object.freeze({ ...bind(j, j, j.inspect, j.bankLifecycle), reminders: j.reminders,
+      return Object.freeze({ ...bind(j, j, j.inspect, j.bankLifecycle), reminders: j.reminders, captureBackup: j.captureBackup,
         createRuntime: (clock: () => Date) => createSharedV10AccountRuntime(j, clock) });
     }
     case 10: {
@@ -186,7 +188,7 @@ export function createV10DevelopmentAccountComposition(open: Open, withCurrency:
 
 /** Live additive V11 owner; V10 financial semantics and fresh Cash bootstrap
  * are retained, then idle V10 migrates atomically before runtime selection. */
-export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-reminders-bounded-v2' as const;
+export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-backup-v3' as const;
 export function createV11DevelopmentAccountComposition(open: Open, withCurrency: VerifiedCurrencyAdmission,
     scheduler: ReminderSchedulerFactory, clock: () => Date = () => new Date()) {
   return Object.freeze({ ...createUpgradeOwner(open, clock, true, withCurrency, scheduler), startupPolicy: V11_REMINDER_STARTUP_POLICY });
@@ -195,6 +197,7 @@ export function createV11DevelopmentAccountComposition(open: Open, withCurrency:
 function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = false, withCurrency?: VerifiedCurrencyAdmission,
     reminderScheduler?: ReminderSchedulerFactory) {
   let snapshot: IntegratedV10Snapshot = Object.freeze({ status: 'idle', version: null });
+  let backupBusy = false;
   let reminderBusy = false, reminderService: ReminderService | null = null;
   let working = false, terminal = false, ownsCapability = false, connected = false;
   let owner: RecoveryOwner | undefined;
@@ -291,7 +294,7 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
     requireUpgrade(await next.initialize());
     requireUpgrade(!terminal && !next.getSnapshot().busy);
     const live = () => !terminal && runtime === next && snapshot.status === 'runtime';
-    const financialAccess = () => live() && !reminderBusy;
+    const financialAccess = () => live() && !reminderBusy && !backupBusy;
     if (current.reminders && reminderScheduler) {
       let scheduler: ReminderSchedulingPort;
       try { scheduler = reminderScheduler(current.reminders); }
@@ -414,6 +417,17 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
     finally { working = false; }
   }
   return Object.freeze({
+    async captureBackup<T>(withPreferences: (work: () => Promise<DatabaseSnapshot>) => Promise<T>): Promise<T> {
+      const state = runtime?.getSnapshot();
+      if (backupBusy || reminderBusy || working || terminal || !ownsCapability || !owner?.captureBackup ||
+          snapshot.status !== 'runtime' || !state || state.status !== 'ready' || state.busy || state.editor ||
+          state.recovery || state.bankRecovery || reads || state.management.status === 'pending' ||
+          state.bankManagement?.status === 'pending') throw new Error('Account storage busy or recovery required');
+      backupBusy = true;
+      const current = owner;
+      try { return await withPreferences(() => current.captureBackup!()); }
+      finally { backupBusy = false; }
+    },
     async reconcileReminders(): Promise<void> {
       if (!reminderService || snapshot.status !== 'runtime' || !snapshot.value.rows) return;
       const ids = snapshot.value.rows.filter(row => row.account.type === 'credit-card' && row.account.status === 'active').map(row => row.account.id);
@@ -437,7 +451,7 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
       return run(true);
     },
     inspect(expected: IntegratedV10Snapshot): Promise<boolean> {
-      if (reminderBusy || working || terminal || !ownsCapability || snapshot !== expected || snapshot.status !== 'inspection-required') return Promise.resolve(false);
+      if (backupBusy || reminderBusy || working || terminal || !ownsCapability || snapshot !== expected || snapshot.status !== 'inspection-required') return Promise.resolve(false);
       // Development inspection may retry empty-file bootstrap or exact V10 only;
       // advance() rejects every retained checkpoint before any migration.
       return run(developmentOnly); // Other reconciliation never permits migration.
@@ -458,7 +472,7 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
       finally { working = false; }
     },
     async close(): Promise<boolean> {
-      if (reminderBusy || working || terminal || reads || snapshot.status === 'closed' ||
+      if (backupBusy || reminderBusy || working || terminal || reads || snapshot.status === 'closed' ||
           (runtime && (runtime.getSnapshot().busy || runtime.getSnapshot().editor))) return false;
       working = true;
       try {

@@ -16,7 +16,7 @@ export type InputFieldKeyboardControl = {
   onBlur: (input: EditorInputHandle) => void;
   onSubmit: () => void;
 };
-export type InputFieldProps = Pick<TextInputProps, 'keyboardType' | 'maxLength' | 'autoCapitalize' | 'autoCorrect' | 'multiline'> & {
+export type InputFieldProps = Pick<TextInputProps, 'keyboardType' | 'maxLength' | 'autoCapitalize' | 'autoCorrect' | 'multiline' | 'secureTextEntry'> & {
   accessibilityLabel: string;
   accessibilityHint?: string;
   value: string;
@@ -34,7 +34,7 @@ export type InputFieldProps = Pick<TextInputProps, 'keyboardType' | 'maxLength' 
 export function InputField({
   accessibilityLabel, accessibilityHint, value, onChangeText, disabled = false, placeholder,
   variant = 'plain', padding = 'none', textRole = 'body', grow = false,
-  keyboardType, maxLength, autoCapitalize, autoCorrect, multiline, keyboardControl,
+  keyboardType, maxLength, autoCapitalize, autoCorrect, multiline, secureTextEntry, keyboardControl,
 }: InputFieldProps) {
   const { colors, fontStyle, financialFontStyle } = useAppTheme();
   const numeric = textRole === 'amount' || textRole === 'display-amount';
@@ -78,7 +78,7 @@ export function InputField({
     }}
     placeholder={placeholder} placeholderTextColor={colors.textSecondary}
     keyboardType={keyboardType} maxLength={maxLength}
-    autoCapitalize={autoCapitalize} autoCorrect={autoCorrect} multiline={multiline}
+    secureTextEntry={secureTextEntry} autoCapitalize={autoCapitalize} autoCorrect={autoCorrect} multiline={multiline}
     style={[
       styles[variant], inputTokens.padding[padding], grow && styles.grow,
       numeric ? typographyTokens.financialAmount : typographyTokens.body,

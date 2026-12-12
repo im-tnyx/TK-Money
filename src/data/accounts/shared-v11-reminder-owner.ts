@@ -1,3 +1,4 @@
+import { captureV11Snapshot } from '../backup/snapshot';
 import { createSqliteDatabase, SqliteFoundationError, type SqliteDriver, type ReadSession, type WriteSession } from '../sqlite/database';
 import { PAYMENT_REMINDER_MIGRATIONS } from '../sqlite/payment-reminder-migrations';
 import { verifyInvestmentV10Schema, verifyPaymentRemindersV11Schema } from '../sqlite/account-upgrade';
@@ -21,10 +22,11 @@ export function createSharedV11ReminderOwner(open: () => Promise<SqliteDriver>) 
     },
     async afterMigrations(session) { await scope(session, async scoped => { await inspectSharedV10AccountJournalInSession(scoped); }); },
   });
-  const database = Object.freeze({ initialize: raw.initialize, close: raw.close,
+  const database = Object.freeze({ snapshot: raw.snapshot, initialize: raw.initialize, close: raw.close,
     read: <T>(work: (session: ReadSession) => Promise<T>) => raw.read(session => scope(session, work)),
     write: <T>(work: (session: WriteSession) => Promise<T>) => raw.write(session => scope(session, work)),
   });
   const reminders = createPaymentReminderRepository(database, createV10HistoryReminderTargetVerifier(verifyPaymentRemindersV11Schema));
-  return Object.freeze({ ...createSharedV10AccountJournal(database), initialize: database.initialize, close: database.close, reminders });
+  return Object.freeze({ ...createSharedV10AccountJournal(database), initialize: database.initialize, close: database.close, reminders,
+    captureBackup: () => raw.snapshot(captureV11Snapshot) });
 }
