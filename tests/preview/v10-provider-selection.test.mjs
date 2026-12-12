@@ -14,7 +14,7 @@ test('sole V10 provider selects one inert development adapter and fails closed w
   assert.doesNotMatch(provider, /createNativeAccountsOwner|createNativeSqliteDatabase|useAccountsRoot|useSyntheticAccountsRoot|blockedLegacy/);
   assert.match(provider, /resolveV10RuntimeAdmission\(/);
   assert.match(provider, /if \(!admission\) \{\s*return Object.freeze\(\{ status: 'blocked', adapter: null \}\)/);
-  assert.match(provider, /try \{\s*const owner = getNativeV10DevelopmentOwner\(admission\);\s*return Object.freeze\(\{ status: 'selected', adapter: createIntegratedAccountScreenAdapter\(owner, \{ automaticStartup: true \}\),\s*startup: getAccountStorageStartup\(owner\) \}\);\s*\} catch \{\s*return Object.freeze\(\{ status: 'restart-required', adapter: null \}\)/);
+  assert.match(provider, /try \{\s*const owner = getNativeV10DevelopmentOwner\(admission\);\s*return Object.freeze\(\{ status: 'selected', adapter: createIntegratedAccountScreenAdapter\(owner, \{ automaticStartup: true \}\),\s*startup: getAccountStorageStartup\(owner\), getReminders: owner.getReminders, reconcileReminders: owner.reconcileReminders \}\);\s*\} catch \{\s*return Object.freeze\(\{ status: 'restart-required', adapter: null \}\)/);
   assert.match(provider, /const selection = selectV10Development\(\)/);
   assert.match(provider, /<AccountsContext.Provider value=\{selection\}>/);
   assert.doesNotMatch(provider, /getNativeSyntheticAccountsOwner\(|getNativeV10AccountCandidate\(|\.initialize\(\)|\.close\(\)/);

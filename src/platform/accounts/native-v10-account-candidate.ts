@@ -1,8 +1,10 @@
+import { createSyntheticNativePaymentReminderScheduler } from '../reminders/native-payment-reminder-scheduler';
+import { createDeviceReminderContextReader, readDeviceReminderNow } from '../reminders/device-reminder-context';
 import { createReservedSyntheticConnectionOpener, getOrCreateSyntheticComposition,
   retireSyntheticV3ForRestart } from '../../data/sqlite/native-database';
 import type { SqliteDriver } from '../../data/sqlite/database';
-import { createIsolatedV10AccountComposition, createV10DevelopmentAccountComposition,
-  V10_DEFAULT_CASH_STARTUP_POLICY } from './isolated-account-upgrade-orchestrator';
+import { createIsolatedV10AccountComposition,
+  createV11DevelopmentAccountComposition, V11_REMINDER_STARTUP_POLICY } from './isolated-account-upgrade-orchestrator';
 import { withVerifiedInitialMainCurrency } from '../../data/preferences/currency-preference';
 import { isIssuedV10RuntimeAdmission, type V10RuntimeAdmission } from './v10-runtime-admission';
 
@@ -30,12 +32,16 @@ export function getNativeV10DevelopmentOwner(admission?: V10RuntimeAdmission) {
       (admission && !isIssuedV10RuntimeAdmission(admission))) throw new Error('Synthetic storage is development only');
   const owner = getOrCreateSyntheticComposition('v10-development', () => {
     let open!: () => Promise<SqliteDriver>;
-    const candidate = createV10DevelopmentAccountComposition(() => open(), withVerifiedInitialMainCurrency);
+    const candidate = createV11DevelopmentAccountComposition(() => open(), withVerifiedInitialMainCurrency, repository => {
+      if (!admission) throw new Error('Reminder admission unavailable');
+      return createSyntheticNativePaymentReminderScheduler(admission.platform,
+        createDeviceReminderContextReader(repository.read, 3), readDeviceReminderNow, 60, admission);
+    });
     open = createReservedSyntheticConnectionOpener(candidate, 'v10-development', admission);
     return candidate;
   });
   // A PR #40 owner can survive Fast Refresh before or during its empty V0
   // bootstrap. Never start or expose it under the default-Cash contract.
-  if (owner.startupPolicy !== V10_DEFAULT_CASH_STARTUP_POLICY) throw new Error('Fully restart the app for safe startup');
+  if (owner.startupPolicy !== V11_REMINDER_STARTUP_POLICY) throw new Error('Fully restart the app for safe startup');
   return owner;
 }

@@ -110,7 +110,7 @@ export function AccountDetailScreen({ model, cycle, selectCycle, activity, visib
             </Pressable>
             <BankPaymentModeAddButton canAdd={canAddPaymentMode} onAdd={onAddPaymentMode} label="Link" />
           </View>}
-        {model?.creditCard && <CreditCardDetailSection key={model.accountId} card={model.creditCard} reduceMotion={reduceMotion} />}
+        {model?.creditCard && <CreditCardDetailSection key={model.accountId} card={model.creditCard} reduceMotion={reduceMotion} accountId={model.accountId} interactive={!processing && !isSubmitting && paymentSheet === null && monthPicker === null} />}
       </View>
     </Card>
     <View style={styles.historyContent}>

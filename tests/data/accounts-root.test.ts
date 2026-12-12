@@ -29,6 +29,8 @@ test('actual root provider mounts once, blocks production and selects only inert
   assert.match(layout, /<CurrencyProvider><AccountsProvider><AppStack \/><\/AccountsProvider><\/CurrencyProvider>/);
   assert.doesNotMatch(provider, /createNativeAccountsOwner|createNativeSqliteDatabase|useAccountsRoot|useSyntheticAccountsRoot|blockedLegacy/);
   assert.match(provider, /resolveV10RuntimeAdmission\(\{/);
+  assert.match(provider, /manifestRuntimeVersion: Constants.manifest2\?\.runtimeVersion/);
+  assert.doesNotMatch(provider, /Constants\.expoRuntimeVersion/);
   assert.match(provider, /if \(!admission\) \{\s*return Object.freeze\(\{ status: 'blocked', adapter: null \}\)/);
   assert.match(provider, /return Object.freeze\(\{ status: 'blocked', adapter: null \}\)/);
   assert.equal((provider.match(/\bgetNativeV10DevelopmentOwner\(/g) ?? []).length, 1);
@@ -36,7 +38,8 @@ test('actual root provider mounts once, blocks production and selects only inert
   assert.match(provider, /return Object.freeze\(\{ status: 'restart-required', adapter: null \}\)/);
   assert.match(provider, /const selection = selectV10Development\(\)/);
   assert.doesNotMatch(provider.slice(provider.indexOf('function selectV10Development'), provider.indexOf('const selection =')), /\.start\(|\.initialize\(/);
-  assert.match(provider, /useEffect\(\(\) => \{\s*if \(selection.status === 'selected'\) void selection.startup.start\(\);/);
+  assert.match(provider, /useEffect\(\(\) => \{\s*if \(selection.status !== 'selected'\) return;/);
+  assert.match(provider, /void selected.startup.start\(\);/);
   assert.match(provider, /<AccountsContext.Provider value=\{selection\}>/);
   assert.doesNotMatch(provider, /getNativeSyntheticAccountsOwner\(|getNativeV10AccountCandidate\(/);
   assert.doesNotMatch(provider, /\.initialize\(|\.close\(|\bopenSyntheticAccountsConnection\(/);

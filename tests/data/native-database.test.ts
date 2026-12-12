@@ -384,7 +384,7 @@ test('fresh V10 development admission is inert, exclusive, development-only and 
     globalThis.__DEV__ = true;
     assert.throws(() => native.createReservedSyntheticConnectionOpener({}, 'unknown'), unusable);
     const owner = first.getNativeV10DevelopmentOwner();
-    const policy = require('./src/platform/accounts/isolated-account-upgrade-orchestrator.ts').V10_DEFAULT_CASH_STARTUP_POLICY;
+    const policy = require('./src/platform/accounts/isolated-account-upgrade-orchestrator.ts').V11_REMINDER_STARTUP_POLICY;
     assert.equal(owner.startupPolicy, policy);
     assert.strictEqual(next.getNativeV10DevelopmentOwner(), owner);
     const coordinator = require('./src/platform/accounts/account-storage-startup.ts').getAccountStorageStartup(owner);

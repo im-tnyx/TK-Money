@@ -43,7 +43,7 @@ export function isIssuedV10RuntimeAdmission(value: V10RuntimeAdmission | undefin
 }
 
 function validScopeKey(value: unknown): value is string {
-  return typeof value === 'string' && value.isWellFormed() && value.length > 0 && value.length <= 255 &&
+  return typeof value === 'string' && !/[\uD800-\uDFFF]/u.test(value) && value.length > 0 && value.length <= 255 &&
     !/(^\/|\/\/|(?:^|\/)\.\.?(?:\/|$)|[\\\u0000-\u001f\u007f\s])/u.test(value);
 }
 
