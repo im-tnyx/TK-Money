@@ -26,7 +26,7 @@ test('sole V10 provider selects one inert development adapter and fails closed w
   assert.match(controller, /onPullRefresh: pull, entryRoutesReady/);
   assert.match(presentation, /const addDisabled = options.entryRoutesReady === false \|\| !status.entryAllowed \|\| overview === null/);
   assert.match(presentation, /function enter\(target: IntegratedAccountScreenTarget\) \{\s*if \(addDisabled \|\| !options.isCurrencyCurrent\(\)\) return/);
-  assert.match(screen, /disabled=\{!entryRoutesReady\} onPress=\{\(\) => onOpenAccount\(row.id\)\}/);
+  assert.match(screen, /disabled=\{!entryRoutesReady \|\| addDisabled\} onPress=\{\(\) => onOpenAccount\(row.id\)\}/);
   for (const [route, kind] of [
     ['src/app/add-account.tsx', 'add'], ['src/app/account-detail.tsx', 'detail'],
     ['src/app/(tabs)/more/manage-accounts.tsx', 'manage'],

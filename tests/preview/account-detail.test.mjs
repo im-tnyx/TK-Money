@@ -164,7 +164,7 @@ test('Bank detail reads persisted ordered metadata and writes only through the v
   assert.match(history, /version === 4 \? await inspectSharedV4AccountJournalInSession\(session\) : await inspectSharedAccountJournalInSession\(session\)/);
   assert.match(history, /if \(pending.status !== 'empty'\) throw new Error\('Account recovery required'\)/);
   assert.match(history, /\.\.\.\(lifecycle \? \{ bankRevision: lifecycle.revision \} : \{\}\)/);
-  assert.match(detail, /<SavedBankPaymentModes rows=\{paymentModes\} actions=\{savedModeActions\} \/>/);
+  assert.match(detail, /<SavedBankPaymentModes rows=\{paymentModes\} actions=\{visible \? savedModeActions : null\} \/>/);
   assert.doesNotMatch(detail, /expo-sqlite|cardNumber|pinCode/);
   const binding = read('src/features/accounts/integrated-account-detail-binding.ts');
   assert.match(binding, /verified.history.account.type === 'bank' \? verified.history.paymentModes.map/);
@@ -182,7 +182,8 @@ test('saved Bank detail puts verified linked mode count and shared Link action i
   assert.match(content, /accessibilityValue=\{\{ text: String\(paymentModes.length\) \}\}/);
   assert.match(bank, /accessibilityLabel=\{label \+ ' Payment Mode'\}/);
   assert.doesNotMatch(content, /paymentModes\.map|No linked payment modes|<SavedBankPaymentModes/);
-  assert.match(detail, /overlay=\{usesCalendarMonth && \(monthPicker !== null \|\| paymentModes !== null\) && <BottomSheet[\s\S]*?<BankModeEditor \{\.\.\.modeEditor\} \/>[\s\S]*?<SavedBankPaymentModes rows=\{paymentModes\} actions=\{savedModeActions\} \/>/);
+  assert.match(detail, /overlay=\{<AccountDetailSheet monthPicker=\{monthPicker\} paymentModes=\{paymentModes\} paymentSheet=\{paymentSheet\}/);
+  assert.match(detail, /<BottomSheet visible=\{visible\} contentMounted[\s\S]*?<BankModeEditor \{\.\.\.modeEditor\} disabled=\{!visible \|\| modeEditor.disabled\}[\s\S]*?<SavedBankPaymentModes rows=\{paymentModes\} actions=\{visible \? savedModeActions : null\} \/>/);
   assert.match(bank, /export function BankPaymentModeAddButton\(\{ canAdd, onAdd, label = 'Add' \}[\s\S]*?<Button label=\{label\}[\s\S]*?variant="outline" size="xs" width=\{accountFormTokens.paymentMode.addButtonWidth\}/);
   assert.match(bank, /<BankPaymentModeAddButton canAdd=\{canAdd\} onAdd=\{onAdd\}/);
   assert.match(detail, /!modeWritesAvailable && <Text style=\{caption\}>Adding payment modes/);
@@ -245,7 +246,7 @@ test('linked payment mode disclosure uses stable compact SVG geometry with a 6dp
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
   const trigger = detail.slice(detail.indexOf('<Pressable accessibilityRole="button" accessibilityLabel="Linked Payment Modes"'), detail.indexOf('<BankPaymentModeAddButton canAdd='));
   assert.match(detail, /const paymentModesExpanded = paymentSheet === 'list';/);
-  assert.match(trigger, /accessibilityState=\{\{ expanded: paymentModesExpanded \}\} onPress=\{onOpenPaymentModes\}/);
+  assert.match(trigger, /accessibilityState=\{\{ expanded: paymentModesExpanded, disabled: processing \}\} disabled=\{processing\} onPress=\{onOpenPaymentModes\}/);
   assert.match(trigger, /<MaterialSymbol name=\{paymentModesExpanded \? 'arrow_drop_down' : 'arrow_right'\}\s*size=\{accountFormTokens.paymentMode.disclosureIconSize\} color=\{colors.textPrimary\} presentation="tight-disclosure" \/>\s*<Text style=\{\[heading, styles.paymentHeadingLabel\]\}>\{paymentModes\.length === 0 \? 'Linked Payment Modes' : `\$\{paymentModes\.length\} Linked Payment \$\{paymentModes\.length === 1 \? 'Mode' : 'Modes'\}`\}<\/Text>/);
   assert.doesNotMatch(trigger, /<Button|<View|border|background|radius|iconOnly/);
   assert.match(detail, /paymentHeading: \{ flex: 1, minWidth: 0, minHeight: accountFormTokens.touchSize, flexDirection: 'row', alignItems: 'center', gap: accountFormTokens.paymentMode.disclosureGap \}/);
@@ -266,7 +267,7 @@ test('linked payment mode disclosure uses stable compact SVG geometry with a 6dp
 test('saved mode confirmation binds exact sheet, runtime and stable IDs; no draft Apply or direct storage access', () => {
   const hook = read('src/features/accounts/use-integrated-account-detail.ts');
   const detail = read('src/features/accounts/account-detail-screen.tsx');
-  assert.match(detail, /dismissDisabled=\{isSubmitting\}/);
+  assert.match(detail, /dismissDisabled=\{!visible \|\| isSubmitting\}/);
   assert.match(detail, /accessibilityLabel="Confirm delete payment mode"[^]*?onPress=\{deleteConfirmation.onConfirm\}/);
   assert.match(detail, /Only the linked payment mode is removed. Financial history is retained/);
   assert.equal((detail.match(/<BottomSheet\b/g) ?? []).length, 1);
@@ -329,7 +330,8 @@ test('Detail month pill uses one shared calendar sheet and verified monthly proj
   const binding = read('src/features/accounts/integrated-account-detail-binding.ts');
   assert.match(detail, /rightAction: usesCalendarMonth \? monthAction : undefined/);
   assert.doesNotMatch(detail, /Monthly summary:/);
-  assert.match(detail, /overlay=\{usesCalendarMonth && \(monthPicker !== null \|\| paymentModes !== null\) && <BottomSheet visible=\{monthPicker !== null \|\| paymentSheet !== null\}[\s\S]*?\{monthPicker \? <CalendarDateChoices \{\.\.\.monthPicker\} periodOnly \/> : modeEditor \?/);
+  assert.match(detail, /overlay=\{<AccountDetailSheet monthPicker=\{monthPicker\} paymentModes=\{paymentModes\} paymentSheet=\{paymentSheet\}/);
+  assert.match(detail, /<BottomSheet visible=\{visible\} contentMounted[\s\S]*?\{monthPicker \? <CalendarDateChoices \{\.\.\.monthPicker\} periodOnly \/> : modeEditor \?/);
   const calendar = read('src/features/accounts/calendar-date-choices.tsx');
   const older = read('src/features/accounts/use-isolated-v9-account-read.ts');
   assert.match(calendar, /\{!periodOnly && <Pressable accessibilityRole="button" accessibilityLabel="Show dates"/);
@@ -359,7 +361,7 @@ test('Detail month pill uses one shared calendar sheet and verified monthly proj
   assert.match(binding, /buildAccountDetail\(target.accountId, verified.history, money => formatAccountAmount\(money, preferences\), month\)/);
   for (const controller of [integrated]) {
     assert.match(controller, /if \(month.isOpen\(\) \|\|/);
-    assert.match(controller, /disabled: !model \|\| isSubmitting \|\| paymentSheet !== null \|\| month.picker !== null, onPress: month.open/);
+    assert.match(controller, /disabled: !model \|\| !verified \|\| processing \|\| paymentSheet !== null \|\| month.picker !== null, onPress: month.open/);
     assert.match(controller, /if \(month.isOpen\(\)\) \{ month.close\(\); return; \}/);
   }
   assert.doesNotMatch(month, /expo-sqlite|\/data\/|manageBank|readHistory\(|create.*Owner|setTimeout|setInterval/);

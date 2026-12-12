@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { createAccountPresentationContinuity, accountPresentationPending } from '../../src/features/accounts/account-presentation-continuity';
+import type { AccountOverview } from '../../src/features/accounts/account-overview';
 import { createAccountStorageStartup } from '../../src/platform/accounts/account-storage-startup';
 import { spawnSync } from 'node:child_process';
 import { INVESTMENT_MIGRATIONS } from '../../src/data/sqlite/investment-migrations';
@@ -1966,4 +1968,182 @@ test('D04.5b.1 fresh bootstrap executes the unchanged ordered V1-V10 bytes in on
   assert.equal(statements.filter(sql => sql === 'ROLLBACK').length, 0);
   assert.deepEqual(statements.filter(sql => /^PRAGMA user_version = /.test(sql)), INVESTMENT_MIGRATIONS.map(migration => 'PRAGMA user_version = ' + migration.version));
   assert.equal(await root.close(), true); assert.equal(physical(path).version, 10); assert.equal(stats.peak, 1);
+}));
+
+// D04.5d: display continuity is never an admission capability.
+for (const lane of ['cash', 'bank'] as const) for (const kind of ['rename', 'archive'] as const) {
+  test('D04.5d ' + lane + ' ' + kind + ' retains list/archived/group identity through delayed operation and verified readback', async () => fixture(async (path, open, stats, faults) => {
+    await prepare(open, 10, 'acknowledged');
+    const journal = createIsolatedSharedV10AccountOwner(open);
+    try {
+      await journal.initialize();
+      await seed(journal, { ...common('zero-cash', '0'), kind: 'cash', openingAmount: '0' }, 'acknowledged');
+      await seed(journal, { ...common('zero-bank', '0'), kind: 'bank', openingAmount: '0', paymentModes: [] }, 'acknowledged');
+      await seed(journal, { ...common('prior-archived', '0'), kind: 'cash', openingAmount: '0' }, 'acknowledged');
+    } finally { await journal.close(); }
+    const root = createV10DevelopmentAccountComposition(open); assert.equal(await root.initialize(), true);
+    const runtime = integrated(root).runtime;
+    assert.equal(await runtime.manageCash({ kind: 'cash.archive', accountId: 'prior-archived', expectedName: 'prior-archived' }, integrated(root).value.revision), true);
+    const { binding } = managementBinding(root), preferences = defaultCurrencyPreferences(), scope = {};
+    const initial = binding.display(root.getSnapshot(), preferences, scope); assert.ok(initial);
+    const target = binding.capture(initial.value.list, lane, lane === 'cash' ? 'zero-cash' : 'zero-bank', alwaysFocused); assert.ok(target);
+    let releaseFirst!: () => void, enterFirst!: () => void, releaseReadback!: () => void, enterReadback!: () => void;
+    const firstWait = new Promise<void>(resolve => { releaseFirst = resolve; }), firstEntered = new Promise<void>(resolve => { enterFirst = resolve; });
+    const readbackWait = new Promise<void>(resolve => { releaseReadback = resolve; }), readbackEntered = new Promise<void>(resolve => { enterReadback = resolve; });
+    let first = true, changed = false, committed = false, readback = true, writes = 0;
+    faults.afterRun = sql => { if (sql.includes('UPDATE accounts')) { changed = true; writes++; } };
+    faults.afterExec = sql => { if (changed && sql === 'COMMIT') committed = true; };
+    faults.awaitAll = async () => {
+      if (first) { first = false; enterFirst(); await firstWait; }
+      else if (committed && readback) { readback = false; enterReadback(); await readbackWait; }
+    };
+    const displays: Array<ReturnType<typeof binding.display>> = [];
+    const unsubscribe = root.subscribe(() => displays.push(binding.display(root.getSnapshot(), preferences, scope)));
+    const operation = binding.dispatch(target, kind, 'Renamed Synthetic', alwaysFocused, () => {}); assert.ok(operation);
+    try {
+      await firstEntered;
+      const held = binding.display(root.getSnapshot(), preferences, scope); assert.ok(held?.retained);
+      assert.equal(held.value, initial.value);
+      assert.equal(held.value.list.model.archived.length, 1);
+      assert.equal(binding.list(root.getSnapshot()), null);
+      assert.equal(binding.currentTarget(target), false);
+      assert.equal(binding.captureAdd(held.value.list, alwaysFocused), null);
+      assert.equal(binding.dispatch(target, kind, 'Duplicate', alwaysFocused, () => assert.fail()), null);
+      releaseFirst(); await readbackEntered;
+      assert.equal(binding.display(root.getSnapshot(), preferences, scope)?.value, initial.value);
+      assert.equal(binding.currentList(initial.value.list), false);
+      releaseReadback(); assert.equal(await operation, true);
+      const fresh = binding.display(root.getSnapshot(), preferences, scope); assert.ok(fresh && !fresh.retained);
+      assert.notEqual(fresh.value.list, initial.value.list);
+      assert.equal(displays.every(display => display !== null), true);
+      assert.equal(writes, 1);
+      assert.equal(fresh.value.list.model.archived.length + fresh.value.list.bankArchived.length, kind === 'archive' ? 2 : 1);
+      assert.equal(binding.dispatch(target, kind, 'Duplicate', alwaysFocused, () => assert.fail()), null);
+      assert.equal(stats.peak, 1);
+    } finally { releaseFirst(); releaseReadback(); unsubscribe(); faults.awaitAll = undefined; faults.afterRun = undefined; faults.afterExec = undefined; }
+    assert.equal(await root.close(), true);
+  }));
+}
+
+for (const actionKind of ['add', 'edit', 'delete'] as const) {
+  test('D04.5d Bank mode ' + actionKind + ' retains Detail until fresh history is verified and never reuses stale actions', async () => fixture(async (path, open, stats, faults) => {
+    await prepare(open, 10, 'acknowledged'); const root = createV10DevelopmentAccountComposition(open); assert.equal(await root.initialize(), true);
+    const { binding } = detailBinding(root, 'bank'), verified = await detailRead(binding, root), preferences = defaultCurrencyPreferences(), scope = {};
+    const initial = binding.display(root.getSnapshot(), verified, preferences, scope, false); assert.ok(initial);
+    const modeId = verified.history.paymentModes[0].id;
+    const action = actionKind === 'add' ? { kind: 'add' as const, name: 'Synthetic Cheque', modeKind: 'cheque' as const }
+      : actionKind === 'edit' ? { kind: 'edit' as const, modeId, name: 'Renamed Mode', modeKind: 'upi' as const } : { kind: 'delete' as const, modeId };
+    let release!: () => void, enter!: () => void;
+    const wait = new Promise<void>(resolve => { release = resolve; }), entered = new Promise<void>(resolve => { enter = resolve; });
+    let first = true, writes = 0;
+    faults.awaitAll = async () => { if (first) { first = false; enter(); await wait; } };
+    faults.afterRun = sql => { if (/^(INSERT INTO|UPDATE|DELETE FROM) bank_payment_modes/.test(sql.trim())) writes++; };
+    const seen: Array<ReturnType<typeof binding.display>> = [];
+    const unsubscribe = root.subscribe(() => seen.push(binding.display(root.getSnapshot(), null, preferences, scope, binding.eligible(root.getSnapshot()))));
+    const operation = binding.dispatchMode(verified, action, alwaysFocused, () => {}); assert.ok(operation);
+    try {
+      await entered;
+      assert.equal(binding.display(root.getSnapshot(), null, preferences, scope, false)?.value, initial.value);
+      assert.equal(binding.modeTarget(verified), null);
+      assert.equal(binding.dispatchMode(verified, action, alwaysFocused, () => assert.fail()), null);
+    } finally { release(); }
+    assert.equal(await operation, true); unsubscribe();
+    // The controller starts the follow-up history read in the same render turn.
+    assert.equal(binding.display(root.getSnapshot(), null, preferences, scope, true)?.value, initial.value);
+    const ticket = binding.capture(root.getSnapshot(), alwaysFocused); assert.ok(ticket);
+    let releaseHistory!: () => void, enterHistory!: () => void;
+    const historyWait = new Promise<void>(resolve => { releaseHistory = resolve; }), historyEntered = new Promise<void>(resolve => { enterHistory = resolve; });
+    first = true;
+    faults.awaitAll = async () => { if (first) { first = false; enterHistory(); await historyWait; } };
+    const read = binding.read(ticket, alwaysFocused, alwaysFocused);
+    try {
+      await historyEntered;
+      assert.equal(binding.display(root.getSnapshot(), null, preferences, scope, true)?.value, initial.value);
+      assert.equal(binding.modeIntent(verified, action), null);
+    } finally { releaseHistory(); }
+    const freshRead = await read; assert.ok(freshRead);
+    const fresh = binding.display(root.getSnapshot(), freshRead, preferences, scope, false); assert.ok(fresh && !fresh.retained);
+    assert.notEqual(fresh.value, initial.value);
+    assert.equal(fresh.value.paymentModes?.length, actionKind === 'add' ? 2 : actionKind === 'delete' ? 0 : 1);
+    assert.equal(writes, 1); assert.equal(stats.peak, 1);
+    // All in-flight publications stay visible; final idle requires an explicit read phase.
+    assert.equal(seen.every(display => display !== null), true);
+    faults.awaitAll = undefined; faults.afterRun = undefined; assert.equal(await root.close(), true);
+  }));
+}
+
+test('D04.5d uncertain Bank acknowledgement clears retained display and requires explicit recovery without replay', async () => fixture(async (path, open, _stats, faults) => {
+  await prepare(open, 10, 'acknowledged'); const root = createV10DevelopmentAccountComposition(open); assert.equal(await root.initialize(), true);
+  const { adapter, binding } = managementBinding(root), preferences = defaultCurrencyPreferences(), scope = {};
+  const initial = binding.display(root.getSnapshot(), preferences, scope); assert.ok(initial);
+  const target = binding.capture(initial.value.list, 'bank', 'bank', alwaysFocused); assert.ok(target);
+  let prior = root.getSnapshot();
+  const unsubscribe = root.subscribe(() => { if (accountPresentationPending(root.getSnapshot())) prior = root.getSnapshot(); });
+  faults.afterRun = sql => { if (sql.startsWith('DELETE FROM pending_bank_lifecycle')) throw new Error('Synthetic acknowledgement uncertainty'); };
+  const result = binding.dispatch(target, 'rename', 'Renamed Once', alwaysFocused, () => {}); assert.ok(result); assert.equal(await result, true);
+  assert.equal(binding.display(root.getSnapshot(), preferences, scope), null);
+  assert.equal(binding.display(prior, preferences, scope), null);
+  unsubscribe();
+  assert.equal(binding.currentTarget(target), false);
+  assert.equal(binding.dispatch(target, 'rename', 'Do not replay', alwaysFocused, () => assert.fail()), null);
+  faults.afterRun = undefined;
+  const inspect = adapter.dispatchRecovery(root.getSnapshot(), 'inspect', alwaysFocused, () => {}); assert.ok(inspect); assert.equal(await inspect, true);
+  assert.equal(binding.display(root.getSnapshot(), preferences, scope), null);
+  const acknowledge = adapter.dispatchRecovery(root.getSnapshot(), 'acknowledge', alwaysFocused, () => {}); assert.ok(acknowledge); assert.equal(await acknowledge, true);
+  const fresh = binding.display(root.getSnapshot(), preferences, scope); assert.ok(fresh && !fresh.retained);
+  assert.equal(fresh.value.list.bankActive.find(row => row.account.id === 'bank')?.account.name, 'Renamed Once');
+  assert.equal(await root.close(), true);
+}));
+
+test('D04.5d currency, scene/focus invalidation and closed owners clear display during a delayed operation', async () => fixture(async (_path, open, _stats, faults) => {
+  await prepare(open, 10, 'acknowledged'); const root = createV10DevelopmentAccountComposition(open); assert.equal(await root.initialize(), true);
+  let scene = true;
+  const adapter = createIntegratedAccountScreenAdapter(root), entry = adapter.captureEntry(root.getSnapshot(), { kind: 'manage' }, alwaysFocused); assert.ok(entry);
+  const binding = bindIntegratedManageAccounts(adapter, entry, () => scene); assert.ok(binding);
+  const preferences = defaultCurrencyPreferences(), scope = {}, initial = binding.display(root.getSnapshot(), preferences, scope); assert.ok(initial);
+  const target = binding.capture(initial.value.list, 'cash', 'preserved', alwaysFocused); assert.ok(target);
+  let release!: () => void, enter!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; }), entered = new Promise<void>(resolve => { enter = resolve; });
+  let first = true;
+  faults.awaitAll = async () => { if (first) { first = false; enter(); await wait; } };
+  const operation = binding.dispatch(target, 'rename', 'Synthetic Scoped', alwaysFocused, () => {}); assert.ok(operation);
+  try {
+    await entered;
+    assert.equal(binding.display(root.getSnapshot(), { ...preferences }, scope), null);
+    assert.equal(binding.display(root.getSnapshot(), preferences, scope), null);
+    scene = false; assert.equal(binding.display(root.getSnapshot(), preferences, scope), null);
+    scene = true; assert.equal(binding.display(root.getSnapshot(), preferences, null), null);
+    assert.equal(binding.dispatch(target, 'rename', 'Stale', alwaysFocused, () => assert.fail()), null);
+  } finally { release(); }
+  assert.equal(await operation, true);
+  assert.ok(binding.display(root.getSnapshot(), preferences, scope));
+  faults.awaitAll = undefined; assert.equal(await root.close(), true);
+  assert.equal(binding.display(root.getSnapshot(), preferences, scope), null);
+}));
+
+test('D04.5d Overview preserves verified groups through delayed refresh and blocks both retained and stale entry callbacks', async () => fixture(async (_path, open, _stats, faults) => {
+  await prepare(open, 10, 'acknowledged'); const root = createV10DevelopmentAccountComposition(open); assert.equal(await root.initialize(), true);
+  const adapter = createIntegratedAccountScreenAdapter(root), preferences = defaultCurrencyPreferences(), scope = {};
+  const continuity = createAccountPresentationContinuity<AccountOverview>(); let entries = 0;
+  const options = { preferences, scope, continuity, isCurrencyCurrent: alwaysFocused, isFocused: alwaysFocused,
+    gate: createSettingsNavigationGate(), tap: () => {}, refreshing: false, onPullRefresh: () => {}, onEntry: () => { entries++; } };
+  const before = buildIntegratedAccountOverviewPresentation(adapter, root.getSnapshot(), options); assert.ok(before.overview);
+  let release!: () => void, enter!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; }), entered = new Promise<void>(resolve => { enter = resolve; });
+  let first = true;
+  faults.awaitAll = async () => { if (first) { first = false; enter(); await wait; } };
+  const operation = integrated(root).runtime.refresh();
+  try {
+    await entered;
+    const held = buildIntegratedAccountOverviewPresentation(adapter, root.getSnapshot(), options);
+    assert.equal(held.overview, before.overview); assert.equal(held.processing, true); assert.equal(held.message, null);
+    assert.equal(held.addDisabled, true); held.onAdd(); before.onAdd(); held.onOpenAccount('preserved');
+    assert.equal(entries, 0);
+    const changedCurrency = buildIntegratedAccountOverviewPresentation(adapter, root.getSnapshot(), { ...options, preferences: { ...preferences } });
+    assert.equal(changedCurrency.overview, null);
+  } finally { release(); }
+  assert.equal(await operation, true);
+  const fresh = buildIntegratedAccountOverviewPresentation(adapter, root.getSnapshot(), options);
+  assert.ok(fresh.overview); assert.equal(fresh.processing, false); assert.equal(fresh.addDisabled, false);
+  faults.awaitAll = undefined; assert.equal(await root.close(), true);
 }));

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | D04.5b.1 atomic fresh bootstrap correction authorized; publication review and native acceptance pending. |
-| Active Task | [Atomic Account storage bootstrap](tasks/2026-12-11-account-storage-startup.md), existing Draft PR #40. |
-| Next action | Review the exact locally validated correction for feat/account-v10-integration; publication requires a separate review decision. Do not merge, create another PR or dispatch APK builds. Preserve native/security acceptance gaps and Project #3 PENDING_SYNC. |
+| Status | D04.5c/D04.5d SDK compatibility and non-disruptive lifecycle correction authorized; local validation and publication review pending. |
+| Active Task | [Account lifecycle continuity](tasks/2026-12-12-account-continuity.md), existing Draft PR #40. |
+| Next action | Validate the controlled SDK and display-continuity corrections on feat/account-v10-integration; return separate patches and exact tree for publication review. Do not merge, create another PR or dispatch APK builds. Preserve native/security acceptance gaps and Project #3 PENDING_SYNC. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 

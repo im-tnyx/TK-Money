@@ -46,6 +46,7 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
   const submitting = useRef<object | null>(null);
   const [isSubmitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => { setNotice(null); }, [preferences]);
   const updateSheet = useCallback((value: Sheet | null) => {
     sheetRef.current = value;
     setRequestedSheet(value);
@@ -61,6 +62,7 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
       activeRead.current = null;
       updateSheet(null);
       Keyboard.dismiss();
+      binding?.clearDisplay();
     };
   }, [updateSheet]));
   const focused = () => mounted.current && hostCurrent() && focus !== null && focusRef.current === focus && navigation.isFocused() && isSceneCurrent();
@@ -109,7 +111,12 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
       }
     }
   }
-  const model = projection?.model ?? null, paymentModes = projection?.paymentModes ?? null;
+  const scope = sameHost && focused() && currency.isReady && !currency.hasReadError && currencyCurrent() ? focus : null;
+  const reading = !!binding?.eligible(shown) && (!current || current.status === 'loading');
+  const display = binding?.display(shown, verified, preferences, scope, reading, month.month) ?? null;
+  const model = display?.value.model ?? null, paymentModes = display?.value.paymentModes ?? null;
+  if (display) message = 'All posted movements, including opening balances, transfers and reversals.';
+  const processing = isSubmitting || display?.retained === true;
   const { presentation: billing } = useAccountDetailBilling(model);
   const bankItems = paymentModes !== null && verified ? verified.history.paymentModes : [];
   const writableTarget = verified && projection ? binding?.modeTarget(verified) ?? null : null;
@@ -193,7 +200,8 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
     submitting.current = token;
     setSubmitting(true);
     const completionCurrent = () => mounted.current && hostCurrent() && focusRef.current === epoch &&
-      navigation.isFocused() && isSceneCurrent() && admittedBinding.ownerCurrent();
+      navigation.isFocused() && isSceneCurrent() && admittedBinding.ownerCurrent() &&
+      currencyCurrent() && currency.getSnapshot().preferences === displayed.preferences;
     try {
       const operation = binding.dispatchMode(displayed.verified, action, selected, tap);
       if (!operation) {
@@ -248,10 +256,12 @@ export function useIntegratedAccountDetail(adapter: Adapter, entry: IntegratedAc
     onEdit: (id: string) => openModeAction(paymentSheet, 'edit', id),
     onDelete: (id: string) => openModeAction(paymentSheet, 'delete', id),
   } : null;
-  if (isSubmitting) message = 'Saving payment mode change. Keep this screen open.';
+
   return { model, ...billing, monthPicker: model ? month.picker : null,
     monthAction: { label: month.label, accessibilityLabel: 'Choose summary month, ' + month.fullLabel,
-      disabled: !model || isSubmitting || paymentSheet !== null || month.picker !== null, onPress: month.open },
+      disabled: !model || !verified || processing || paymentSheet !== null || month.picker !== null, onPress: month.open },
+    selectCycle: (value: Parameters<typeof billing.selectCycle>[0]) => { if (liveRead() && !submitting.current) billing.selectCycle(value); },
+    processing, sheetScope: scope && display && binding?.ownerCurrent() ? [binding, scope, preferences] : null,
     paymentModes, paymentSheet: paymentSheet?.kind ?? null, canAddPaymentMode, modeEditor, reduceMotion,
     savedModeActions, deleteConfirmation, modeWritesAvailable: writableTarget !== null, isSubmitting, notice,
     onOpenPaymentModes: () => openPaymentSheet('list'), onAddPaymentMode: () => openPaymentSheet('add'),

@@ -139,11 +139,11 @@ test('Manage Accounts observes Cash runtime admission and confirms only current 
   const intent = read('src/features/accounts/cash-management-intent.ts');
   assert.match(intent, /current.revision === target.revision &&\s*current.read.model.active.includes\(target.row\)/);
   assert.match(intent, /kind === 'archive' && balance.minorUnits !== 0/);
-  assert.match(view, /<BottomSheet visible=\{sheet !== null\}/);
+  assert.match(view, /<BottomSheet visible=\{visible\}/);
   assert.equal((view.match(/<BottomSheet\b/g) ?? []).length, 1);
   assert.match(view, /dismissDisabled=\{!sheet \|\| sheet.busy\}/);
   assert.match(view, /<InputField key=\{sheet.key\}/);
-  assert.match(view, /label="Archive"[^>]*disabled=\{!sheet.canArchive\}/);
+  assert.match(view, /label="Archive"[^>]*disabled=\{!visible \|\| !sheet.canArchive\}/);
   assert.match(view, /Archive "\{sheet.accountName\}"\?/);
   assert.match(view, /<View style=\{styles.header\}>\s*<AccountGroupIcon group="cash" tone="secondary" \/>\s*<Text accessibilityRole="header" style=\{heading\}>Cash<\/Text>\s*<\/View>\s*<Card border="outline">/);
   assert.match(view, /function ArchivedAccountsCard[\s\S]*?<Card border="outline">\s*<SelectionRow label="Archived Accounts" density="account-list" dropdown expanded=\{expanded\}/);
@@ -218,7 +218,7 @@ test('Bank Manage Accounts shares confirmation sheet and haptics with exact V10 
   assert.match(intent, /hasBankManagementRevision\(target.row\) && target.row.account.status === 'active'/);
   assert.match(intent, /current.rows\?\.includes\(target.row\) === true/);
   assert.match(intent, /kind === 'archive' && balance.minorUnits !== 0/);
-  assert.match(view, /overlay=\{<AccountManagementSheet sheet=\{sheet\} \/>\}/);
+  assert.match(view, /overlay=\{<AccountManagementSheet sheet=\{sheet\} scope=\{sheetScope\} \/>\}/);
   assert.equal((view.match(/<BottomSheet\b/g) ?? []).length, 1);
   assert.match(runtime, /async manageBankMetadata[^]*?if \(!bankJournal \|\| snapshot.status !== 'ready' \|\| snapshot.busy \|\| snapshot.recovery \|\| snapshot.bankRecovery \|\| editor \|\| displayedRevision !== snapshot.revision\) return false;/);
   assert.match(runtime, /before.bankRevision !== intent.expectedRevision/);
@@ -278,7 +278,7 @@ test('Account entry and every editor respect the same pending and busy lane; sta
   assert.match(detail, /const canAddPaymentMode = !isSubmitting && writableTarget !== null/);
   assert.match(detail, /if \(!displayed \|\| submitting.current \|\| sheetRef.current\?\.key !== displayed.key \|\| !focused\(\)\) return/);
   assert.match(detail, /onDismissPaymentSheet: \(\) => closePaymentSheet\(paymentSheet\)/);
-  assert.match(detail, /if \(isSubmitting\) message = 'Saving payment mode change. Keep this screen open.'/);
+  assert.match(detail, /const processing = isSubmitting \|\| display\?\.retained === true/);
 });
 
 test('integrated Manage reuses one verified runtime for six groups, with Cash and Bank lifecycle only', () => {
@@ -297,7 +297,7 @@ test('integrated Manage reuses one verified runtime for six groups, with Cash an
   assert.match(binding, /if \(shown.value.bankManagement === undefined \|\| !bankRows.every\(hasBankManagementRevision\)\) return null;/);
   assert.match(binding, /displayed === cached && ready\(displayed.snapshot\) && cash.list.getSnapshot\(\) === displayed.cash/);
   assert.match(projection, /const next = now.rows \? buildCashListModel[\s\S]*?model = next;\s*previousRows = now.rows;/);
-  assert.match(hook, /showRows: list !== null/);
+  assert.match(hook, /showRows: display !== null/);
   const readOnly = binding.slice(binding.indexOf('function readOnlyGroups('), binding.indexOf('function capture('));
   assert.match(readOnly, /if \(!currentList\(displayed\)\) return null/);
   assert.match(readOnly, /adapter.getOverview\(displayed.snapshot, preferences\)/);
@@ -306,13 +306,13 @@ test('integrated Manage reuses one verified runtime for six groups, with Cash an
   assert.match(readOnly, /row.loanOutstanding\?\.amount \?\? row.amount/);
   assert.match(readOnly, /return currentList\(displayed\) \? Object.freeze\(groups\) : null/);
   assert.doesNotMatch(readOnly, /captureEntry\(|manageCash\(|manageBank|\.stage\(|\.commit\(/);
-  assert.match(hook, /binding.readOnlyGroups\(verified, preferences\)/);
-  assert.match(hook, /if \(verified && groups !== null\) \{ list = verified; readOnlyGroups = groups; \}/);
+  assert.match(binding, /verified && readOnlyGroups\(verified, preferences\)/);
+  assert.match(binding, /verified && groups \? \{ list: verified, groups \} : null/);
   const sections = screen.slice(screen.indexOf('{readOnlyGroups.map('), screen.indexOf('{archived.length > 0 && <ArchivedAccountsCard'));
   assert.match(sections, /<AccountGroupIcon group=\{group.id\}/);
   assert.match(sections, /<SelectionRow label=\{row.name\} subtitle=\{row.description \+ '[^']*Read-only'\} value=\{row.amount\}/);
   assert.doesNotMatch(sections, /onPress=|onDelete=|more_horiz|onRename|onArchive/);
-  assert.match(hook, /\[\.\.\.list.model.archived, \.\.\.list.bankArchived\].map/);
+  assert.match(hook, /\[\.\.\.displayedList.model.archived, \.\.\.displayedList.bankArchived\].map/);
   assert.match(hook, /binding.captureAdd\(list, focused\)/);
   assert.match(hook, /adapter.isEntryCurrent\(ticket, focused\) && currencyCurrent\(\)/);
   assert.doesNotMatch(host + hook + binding, /useSyntheticAccountsRoot\(|createIsolatedV10AccountComposition\(|createIntegratedAccountScreenAdapter\(|expo-sqlite|\/data\//);
@@ -337,7 +337,7 @@ test('integrated Manage requires exact issued row and one claim, current sheet, 
   assert.match(hook, /usePreventRemove\(editor !== null \|\| isSubmitting/);
   assert.match(hook, /if \(!completionCurrent\(\)\) return;/);
   assert.match(hook, /if \(submitting.current === token\)/);
-  assert.match(hook, /if \(!hasArchived\) setArchivedExpanded\(false\)/);
+  assert.match(hook, /if \(list && !hasArchived\) setArchivedExpanded\(false\)/);
   assert.match(hook, /gate.current.open\(\(\) => live.current.onExit\(initial.entry\), \(\) => \{\}\)/);
   assert.doesNotMatch(hook + binding, /\.stage\(|\.commit\(|\.manageBank\(|\.manageBankPaymentMode\(|router\.replace\(/);
 });

@@ -112,7 +112,7 @@ test('Archived Accounts is a collapsed-by-default single card disclosure with re
   const toggle = hook.slice(hook.indexOf('onToggleArchived: () => {'), hook.indexOf("message: 'Synthetic test storage only."));
   assert.match(hook, /const \[archivedExpanded, setArchivedExpanded\] = useState\(false\)/);
   assert.match(hook, /const hasArchived = archived.length > 0;/);
-  assert.match(hook, /useEffect\(\(\) => \{\s*if \(!hasArchived\) setArchivedExpanded\(false\);\s*\}, \[hasArchived\]\)/);
+  assert.match(hook, /useEffect\(\(\) => \{\s*if \(list && !hasArchived\) setArchivedExpanded\(false\);\s*\}, \[list, hasArchived\]\)/);
   assert.match(hook, /archivedExpanded: hasArchived && archivedExpanded,\s*onToggleArchived: \(\) => \{/);
   assert.match(hook, /\{ tap \} = useHapticFeedback\(\)/);
   assert.match(toggle, /if \(!list \|\| !hasArchived \|\| editorRef.current \|\| submitting.current \|\| !liveList\(list\)\) return;\s*setArchivedExpanded\(value => !value\);\s*tap\(\);/);

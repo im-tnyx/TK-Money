@@ -1,5 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useFocusEffect, useNavigation } from 'expo-router';
+import { createAccountPresentationContinuity } from './account-presentation-continuity';
+import type { AccountOverview } from './account-overview';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { createSettingsNavigationGate } from '../settings/settings-navigation';
@@ -15,6 +17,7 @@ export function useIntegratedAccountOverview(adapter: IntegratedOverviewAdapter,
   const navigation = useNavigation(), { tap } = useHapticFeedback();
   const currency = useCurrencyPreferences();
   const gate = useMemo(createSettingsNavigationGate, [adapter]);
+  const continuity = useMemo(() => createAccountPresentationContinuity<AccountOverview>(), [adapter]);
   const live = useRef({ adapter, onEntry });
   useLayoutEffect(() => { live.current = { adapter, onEntry }; }, [adapter, onEntry]);
   const focusRef = useRef<object | null>(null);
@@ -31,6 +34,7 @@ export function useIntegratedAccountOverview(adapter: IntegratedOverviewAdapter,
       gate.reset();
       activePull.current = null;
       setPulling(null);
+      continuity.clear();
     };
   }, [gate]));
   const isFocused = () => focus !== null && focusRef.current === focus &&
@@ -60,7 +64,7 @@ export function useIntegratedAccountOverview(adapter: IntegratedOverviewAdapter,
     });
   }
   return buildIntegratedAccountOverviewPresentation(adapter, shown, {
-    preferences, isCurrencyCurrent, isFocused, gate, tap, refreshing, onPullRefresh: pull, entryRoutesReady,
+    continuity, scope: focus, preferences, isCurrencyCurrent, isFocused, gate, tap, refreshing, onPullRefresh: pull, entryRoutesReady,
     onEntry: entry => live.current.onEntry(entry),
   });
 }

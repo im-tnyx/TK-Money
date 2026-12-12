@@ -11,7 +11,7 @@ import { accountAddAction } from './account-entry-navigation';
 import type { AccountAmount, BalanceTone } from './account-overview';
 import type { buildIntegratedAccountOverviewPresentation } from './integrated-account-overview-presentation';
 
-export function AccountScreen({ onAdd, addDisabled, overview, message, footerNotice, onRefresh, refreshLabel, onPullRefresh, refreshing, recovery, onOpenAccount, entryRoutesReady = true }: ReturnType<typeof buildIntegratedAccountOverviewPresentation> & { entryRoutesReady?: boolean }) {
+export function AccountScreen({ onAdd, addDisabled, overview, message, footerNotice, onRefresh, refreshLabel, onPullRefresh, refreshing, recovery, onOpenAccount, processing = false, entryRoutesReady = true }: ReturnType<typeof buildIntegratedAccountOverviewPresentation> & { entryRoutesReady?: boolean }) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const dividerColor = colors[resolveSurfaceChrome(resolvedSurfaceStyle).borderRole];
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
@@ -82,7 +82,7 @@ export function AccountScreen({ onAdd, addDisabled, overview, message, footerNot
               accessibilityLabel={row.name + ', ' + (group.id !== 'credit-card' ? (row.loanOutstanding ? 'Recorded outstanding principal: ' + row.loanOutstanding.amount : row.investmentRecorded ? 'Recorded position: ' + row.amount : row.amount) : row.creditColumns
                 ? 'Balance Payable: ' + (row.creditColumns.payable?.amount ?? 'Not calculated') + ', Outstanding Balance: ' + row.creditColumns.outstanding.amount
                 : 'Balance Payable unavailable, Outstanding Balance unavailable, Net: ' + row.amount)}
-              disabled={!entryRoutesReady} onPress={() => onOpenAccount(row.id)} />
+              disabled={!entryRoutesReady || addDisabled} onPress={() => onOpenAccount(row.id)} />
           </View>)}
         </Card>
       </View>)}
@@ -99,7 +99,7 @@ export function AccountScreen({ onAdd, addDisabled, overview, message, footerNot
           {recovery.onAcknowledge && <Button label={recovery.acknowledgeLabel} variant="outline" disabled={recovery.blocked} onPress={recovery.onAcknowledge} />}
         </View>
       </Card>}
-      {footerNotice !== null && <Text style={caption}>{footerNotice}</Text>}
+      {footerNotice !== null && <Text accessibilityState={{ busy: processing }} style={caption}>{footerNotice}</Text>}
     </View>
   </ScreenScaffold>;
 }

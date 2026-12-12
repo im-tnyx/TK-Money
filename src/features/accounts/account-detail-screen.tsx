@@ -1,8 +1,9 @@
 import { I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { resolveSurfaceChrome } from '../../shared/theme/surface-material';
-import { accountFormTokens, layout, radius, settingsLayoutTokens, settingsRow, spacing, transactionHistoryTokens, typographyTokens } from '../../shared/theme/tokens';
+import { accountFormTokens, layout, radius, settingsLayoutTokens, settingsRow, sheetTokens, spacing, transactionHistoryTokens, typographyTokens } from '../../shared/theme/tokens';
 import { Button } from '../../shared/ui/button';
+import { useRetainedSheetBody } from '../../shared/ui/use-retained-sheet-body';
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
 import { BankModeEditor, BankModeFooter, BankPaymentModeAddButton, SavedBankPaymentModes } from './bank-payment-modes';
 import { Card } from '../../shared/ui/card';
@@ -17,7 +18,39 @@ import { CreditCardDetailSection } from './credit-card-detail-section';
 import { CreditCardBillingSelector } from './credit-card-billing-selector';
 import type { useIntegratedAccountDetail } from './use-integrated-account-detail';
 
-export function AccountDetailScreen({ model, cycle, selectCycle, activity, visibleDays, monthAction, monthPicker, paymentModes, paymentSheet, canAddPaymentMode, modeEditor, savedModeActions, deleteConfirmation, modeWritesAvailable, isSubmitting, notice, reduceMotion, onOpenPaymentModes, onAddPaymentMode, onDismissPaymentSheet, onPressDismissPaymentSheet, message, onRetry, onBack }: ReturnType<typeof useIntegratedAccountDetail>) {
+type DetailModel = ReturnType<typeof useIntegratedAccountDetail>;
+type SheetModel = Pick<DetailModel, 'monthPicker' | 'paymentModes' | 'paymentSheet' | 'modeEditor' | 'savedModeActions' |
+  'deleteConfirmation' | 'modeWritesAvailable' | 'isSubmitting' | 'reduceMotion' | 'onDismissPaymentSheet' |
+  'onPressDismissPaymentSheet' | 'sheetScope'>;
+function AccountDetailSheet(props: SheetModel) {
+  const visible = props.monthPicker !== null || props.paymentSheet !== null;
+  const body = useRetainedSheetBody(visible, props, props.sheetScope);
+  const { colors, fontStyle } = useAppTheme();
+  if (!body) return null;
+  const { monthPicker, paymentModes, modeEditor, savedModeActions, deleteConfirmation,
+    modeWritesAvailable, isSubmitting, reduceMotion, onDismissPaymentSheet, onPressDismissPaymentSheet } = body;
+  const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
+  return <BottomSheet visible={visible} contentMounted title={monthPicker ? 'Select Month' : deleteConfirmation ? 'Delete Payment Mode?' : modeEditor?.title ?? 'Linked Payment Modes'}
+    backdropLabel={monthPicker ? 'Close month selector' : 'Close payment modes'}
+    dismissLabel={monthPicker ? 'Done' : modeEditor || deleteConfirmation ? 'Cancel' : 'Done'}
+    dismissAccessibilityLabel={monthPicker ? 'Dismiss month selector' : 'Dismiss payment modes'} dismissDisabled={!visible || isSubmitting}
+    onDismiss={monthPicker ? monthPicker.onDismiss : onDismissPaymentSheet}
+    onPressDismiss={monthPicker ? monthPicker.onPressDismiss : onPressDismissPaymentSheet} reduceMotion={props.reduceMotion} keyboardAvoiding={!monthPicker && modeEditor !== null}
+    headerGap="compact" actionPresentation="center" footerSpacing={!monthPicker && modeEditor ? 'roomy' : 'standard'}
+    footer={monthPicker ? undefined : modeEditor ? <BankModeFooter canApply={visible && modeEditor.canApply} onApply={modeEditor.onApply} /> : deleteConfirmation ?
+      <Button label="Delete" accessibilityLabel="Confirm delete payment mode" variant="filled" tone="destructive" size="md" width="full"
+        disabled={!visible || !deleteConfirmation.canConfirm} onPress={deleteConfirmation.onConfirm} /> : undefined}>
+    <View style={{ gap: sheetTokens.contentGaps.standard }} pointerEvents={visible ? 'auto' : 'none'} accessibilityElementsHidden={!visible} importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}>
+      {monthPicker ? <CalendarDateChoices {...monthPicker} periodOnly /> : modeEditor ? <>
+        <BankModeEditor {...modeEditor} disabled={!visible || modeEditor.disabled} />
+        {!modeWritesAvailable && <Text style={caption}>Adding payment modes to a saved bank account is not available yet.</Text>}
+      </> : deleteConfirmation ? <Text style={caption}>Delete "{deleteConfirmation.name}"? Only the linked payment mode is removed. Financial history is retained.</Text>
+        : paymentModes !== null && <SavedBankPaymentModes rows={paymentModes} actions={visible ? savedModeActions : null} />}
+    </View>
+  </BottomSheet>;
+}
+
+export function AccountDetailScreen({ model, cycle, selectCycle, activity, visibleDays, monthAction, monthPicker, paymentModes, paymentSheet, canAddPaymentMode, modeEditor, savedModeActions, deleteConfirmation, modeWritesAvailable, isSubmitting, notice, reduceMotion, onOpenPaymentModes, onAddPaymentMode, onDismissPaymentSheet, onPressDismissPaymentSheet, message, onRetry, onBack, sheetScope, processing }: ReturnType<typeof useIntegratedAccountDetail>) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const paymentModesExpanded = paymentSheet === 'list';
   const isCreditCard = model?.accountType === 'credit-card';
@@ -30,24 +63,11 @@ export function AccountDetailScreen({ model, cycle, selectCycle, activity, visib
   const balance = [typographyTokens.financialAmount, financialFontStyle('700'), { color: colors.textPrimary }];
   // The single summary card and history scroll together behind the shared toolbar.
   return <ScreenScaffold profile="detail" toolbar={{ title: model?.name ?? 'Account', onBack, rightAction: usesCalendarMonth ? monthAction : undefined }}
-    overlay={usesCalendarMonth && (monthPicker !== null || paymentModes !== null) && <BottomSheet visible={monthPicker !== null || paymentSheet !== null}
-      contentMounted={monthPicker !== null || paymentSheet !== null}
-      title={monthPicker ? 'Select Month' : deleteConfirmation ? 'Delete Payment Mode?' : modeEditor?.title ?? 'Linked Payment Modes'}
-      backdropLabel={monthPicker ? 'Close month selector' : 'Close payment modes'}
-      dismissLabel={monthPicker ? 'Done' : modeEditor || deleteConfirmation ? 'Cancel' : 'Done'}
-      dismissAccessibilityLabel={monthPicker ? 'Dismiss month selector' : 'Dismiss payment modes'} dismissDisabled={isSubmitting}
-      onDismiss={monthPicker ? monthPicker.onDismiss : onDismissPaymentSheet}
-      onPressDismiss={monthPicker ? monthPicker.onPressDismiss : onPressDismissPaymentSheet} reduceMotion={reduceMotion} keyboardAvoiding={!monthPicker && modeEditor !== null}
-      headerGap="compact" actionPresentation="center" footerSpacing={!monthPicker && modeEditor ? 'roomy' : 'standard'}
-      footer={monthPicker ? undefined : modeEditor ? <BankModeFooter canApply={modeEditor.canApply} onApply={modeEditor.onApply} /> : deleteConfirmation ?
-        <Button label="Delete" accessibilityLabel="Confirm delete payment mode" variant="filled" tone="destructive" size="md" width="full"
-          disabled={!deleteConfirmation.canConfirm} onPress={deleteConfirmation.onConfirm} /> : undefined}>
-      {monthPicker ? <CalendarDateChoices {...monthPicker} periodOnly /> : modeEditor ? <>
-        <BankModeEditor {...modeEditor} />
-        {!modeWritesAvailable && <Text style={caption}>Adding payment modes to a saved bank account is not available yet.</Text>}
-      </> : deleteConfirmation ? <Text style={caption}>Delete "{deleteConfirmation.name}"? Only the linked payment mode is removed. Financial history is retained.</Text>
-        : paymentModes !== null && <SavedBankPaymentModes rows={paymentModes} actions={savedModeActions} />}
-    </BottomSheet>}>
+    overlay={<AccountDetailSheet monthPicker={monthPicker} paymentModes={paymentModes} paymentSheet={paymentSheet}
+      modeEditor={modeEditor} savedModeActions={savedModeActions} deleteConfirmation={deleteConfirmation}
+      modeWritesAvailable={modeWritesAvailable} isSubmitting={isSubmitting} reduceMotion={reduceMotion}
+      onDismissPaymentSheet={onDismissPaymentSheet} onPressDismissPaymentSheet={onPressDismissPaymentSheet}
+      sheetScope={sheetScope} />}>
     {model?.accountType === 'loan' ? <LoanDetailSection key={model.accountId} model={model} reduceMotion={reduceMotion}
       message={message} notice={notice} onRetry={onRetry} /> : model?.accountType === 'investment' ?
       <InvestmentDetailSection key={model.accountId} model={model} reduceMotion={reduceMotion} message={message} notice={notice} onRetry={onRetry} /> : <>
@@ -83,7 +103,7 @@ export function AccountDetailScreen({ model, cycle, selectCycle, activity, visib
         {paymentModes !== null && <View style={[styles.cardDivider, { backgroundColor: dividerColor }]} />}
           {paymentModes !== null && <View style={styles.paymentHeader}>
             <Pressable accessibilityRole="button" accessibilityLabel="Linked Payment Modes" accessibilityValue={{ text: String(paymentModes.length) }}
-              accessibilityState={{ expanded: paymentModesExpanded }} onPress={onOpenPaymentModes} style={styles.paymentHeading}>
+              accessibilityState={{ expanded: paymentModesExpanded, disabled: processing }} disabled={processing} onPress={onOpenPaymentModes} style={styles.paymentHeading}>
               <MaterialSymbol name={paymentModesExpanded ? 'arrow_drop_down' : 'arrow_right'}
                 size={accountFormTokens.paymentMode.disclosureIconSize} color={colors.textPrimary} presentation="tight-disclosure" />
               <Text style={[heading, styles.paymentHeadingLabel]}>{paymentModes.length === 0 ? 'Linked Payment Modes' : `${paymentModes.length} Linked Payment ${paymentModes.length === 1 ? 'Mode' : 'Modes'}`}</Text>
@@ -95,7 +115,9 @@ export function AccountDetailScreen({ model, cycle, selectCycle, activity, visib
     </Card>
     <View style={styles.historyContent}>
       <Text accessibilityLiveRegion="polite" style={caption}>{message}</Text>
-      {notice && <Text accessibilityLiveRegion="polite" style={caption}>{notice}</Text>}
+      <Text numberOfLines={1} accessibilityLiveRegion="polite" accessibilityState={{ busy: processing }} style={caption}>
+        {notice ?? (processing ? 'Updating account…' : '\u00a0')}
+      </Text>
       {visibleDays?.map(day => <Card key={day.date} border="outline">
         <View style={[styles.columns, styles.dayHeader, { borderBottomColor: dividerColor }]}>
           <View accessible accessibilityRole="header" accessibilityLabel={day.date} style={styles.dateGroup}>

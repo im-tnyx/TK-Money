@@ -126,7 +126,7 @@ test('healthy Account begins with the summary and retains the synthetic warning 
   const screen = read('src/features/accounts/account-screen.tsx');
   assert.doesNotMatch(hook, /Cash only\. Other account groups are not connected\./);
   assert.match(screen, /\{message !== null && <Text accessibilityLiveRegion="polite" style=\{caption\}>\{message\}<\/Text>\}\s*\{summaries.map/);
-  assert.match(screen, /overview\?\.groups.map[\s\S]*?\{footerNotice !== null && <Text style=\{caption\}>\{footerNotice\}<\/Text>\}\s*<\/View>/);
+  assert.match(screen, /overview\?\.groups.map[\s\S]*?\{footerNotice !== null && <Text accessibilityState=\{\{ busy: processing \}\} style=\{caption\}>\{footerNotice\}<\/Text>\}\s*<\/View>/);
   assert.match(screen, /<Button label="Check recovery"/);
   assert.match(hook, /Synthetic test storage only\. Do not enter real financial data\./);
   assert.match(hook, /footerNotice: message === null \? warning.trim\(\) : null/);

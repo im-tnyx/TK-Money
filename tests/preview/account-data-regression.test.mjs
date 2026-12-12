@@ -20,6 +20,7 @@ const requiredFiles = Object.freeze([
   "account-native-response-loss-fixture.test.ts",
   "account-overview.test.ts",
   "account-postcommit-fixture.test.ts",
+  "account-presentation-continuity.test.ts",
   "account-safety-fixture.test.ts",
   "account-storage-startup.test.ts",
   "account-upgrade.test.ts",
@@ -68,7 +69,7 @@ const requiredFiles = Object.freeze([
   "sqlite.test.ts",
   "synthetic-accounts-owner.test.ts"
 ]);
-const expectedCases = 864; // 821 owned baseline + 21 D04.5b + 22 D04.5b.1 regressions
+const expectedCases = 879; // 864 D04.5b.1 baseline + 15 D04.5d regressions
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {

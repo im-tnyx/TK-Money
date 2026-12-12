@@ -135,7 +135,7 @@ test('Manage Accounts shares the Add Account route and admits synthetic Cash and
   assert.match(route, /<NativeV10AccountEntryRoute kind="manage" \/>/);
   assert.match(view, /<SettingsScaffold title="Manage Accounts" onBack=\{onBack\} rightAction=\{\{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}\}/);
   assert.match(account, /rightAction: \{ \.\.\.accountAddAction\(onAdd\), disabled: addDisabled \}/);
-  assert.match(view, /<AccountManagementSheet sheet=\{sheet\} \/>/);
+  assert.match(view, /<AccountManagementSheet sheet=\{sheet\} scope=\{sheetScope\} \/>/);
   assert.equal((view.match(/<BottomSheet\b/g) ?? []).length, 1);
   assert.doesNotMatch(view, /<Pressable|<TextInput|<FlatList|onDelete|Default Cash/);
   assert.match(entry, /const gate = createSettingsNavigationGate\(\)/);

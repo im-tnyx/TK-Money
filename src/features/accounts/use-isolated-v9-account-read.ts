@@ -66,6 +66,7 @@ export function useIsolatedV9AccountRead(runtime: ReadRuntime): ReadPresentation
   const { presentation: billing, resetSelection: resetBillingSelection } = useAccountDetailBilling(model);
   if (selection) {
     return { kind: 'detail', props: { model, ...billing, monthPicker: model ? month.picker : null,
+      processing: false, sheetScope: model && current && currencyReady ? [runtime, selection, preferences] : null,
       monthAction: { label: month.label, accessibilityLabel: 'Choose summary month, ' + month.fullLabel,
         disabled: !model || month.picker !== null, onPress: month.open }, paymentModes: null, paymentSheet: null, canAddPaymentMode: false,
       modeEditor: null, savedModeActions: null, deleteConfirmation: null, modeWritesAvailable: false, isSubmitting: false,

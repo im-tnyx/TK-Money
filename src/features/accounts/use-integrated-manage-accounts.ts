@@ -38,6 +38,7 @@ export function useIntegratedManageAccounts(adapter: Adapter, entry: IntegratedA
   const submitting = useRef<object | null>(null);
   const [isSubmitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => { setNotice(null); }, [preferences]);
   const [archivedExpanded, setArchivedExpanded] = useState(false);
   const updateEditor = useCallback((next: Editor | null) => {
     editorRef.current = next;
@@ -51,6 +52,7 @@ export function useIntegratedManageAccounts(adapter: Adapter, entry: IntegratedA
     setNotice(null);
     return () => {
       focusRef.current = null;
+      binding?.clearDisplay();
       updateEditor(null);
       Keyboard.dismiss();
     };
@@ -60,24 +62,16 @@ export function useIntegratedManageAccounts(adapter: Adapter, entry: IntegratedA
     const now = currency.getSnapshot();
     return now.isReady && !now.hasReadError && now.preferences === preferences;
   };
-  let list: IntegratedManagementList | null = null;
-  let readOnlyGroups: readonly ReadOnlyManagementGroup[] = [];
-  let projectionFailed = false;
-  let message = !binding || !sameHost ? 'Account entry unavailable. Return to Account and select again.'
-    : 'Verified account management unavailable. Check storage or recovery on Account.';
-  if (binding && sameHost && isSceneCurrent() && binding.ready(shown)) {
-    if (!currency.isReady || currency.hasReadError) message = 'Currency preferences unavailable.';
-    else {
-      try {
-        const verified = binding.list(shown);
-        const groups = verified && binding.readOnlyGroups(verified, preferences);
-        if (verified && groups !== null) { list = verified; readOnlyGroups = groups; }
-      } catch { /* Invalid rows cannot become an empty or stale list. */ }
-      projectionFailed = list === null;
-      message = list ? 'Cash and Bank management are available. Other account groups are read-only here.'
-        : 'Accounts could not be verified. Retry account refresh to continue.';
-    }
-  }
+  const scope = sameHost && focused() && currency.isReady && !currency.hasReadError && currencyCurrent() ? focus : null;
+  const display = binding?.display(shown, preferences, scope) ?? null;
+  // The retained list is display-only. All action paths still require list/currentList.
+  const list: IntegratedManagementList | null = display && !display.retained ? display.value.list : null;
+  const readOnlyGroups: readonly ReadOnlyManagementGroup[] = display?.value.groups ?? [];
+  const projectionFailed = !!binding && !!scope && binding.ready(shown) && !display;
+  let message = display ? 'Cash and Bank management are available. Other account groups are read-only here.'
+    : !currency.isReady || currency.hasReadError ? 'Currency preferences unavailable.'
+    : !binding || !sameHost ? 'Account entry unavailable. Return to Account and select again.'
+    : 'Accounts could not be verified. Check storage or recovery on Account before another change.';
   const editor = requestedEditor && list && requestedEditor.target.list === list &&
     requestedEditor.preferences === preferences ? requestedEditor : null;
   useEffect(() => {
@@ -137,7 +131,8 @@ export function useIntegratedManageAccounts(adapter: Adapter, entry: IntegratedA
     const selected = () => editorRef.current === displayed && submitting.current === token &&
       displayed.preferences === preferences && liveList(displayed.target.list);
     const completionCurrent = () => mounted.current && hostCurrent() && focusRef.current === epoch &&
-      navigation.isFocused() && isSceneCurrent() && admittedBinding.ownerCurrent();
+      navigation.isFocused() && isSceneCurrent() && admittedBinding.ownerCurrent() &&
+      currencyCurrent() && currency.getSnapshot().preferences === displayed.preferences;
     try {
       const operation = admittedBinding.dispatch(displayed.target, kind, displayed.name, selected, tap);
       if (!operation) {
@@ -162,20 +157,20 @@ export function useIntegratedManageAccounts(adapter: Adapter, entry: IntegratedA
     }
   }
   const amount = (row: IntegratedManagementTarget['target']['row']) => formatAccountAmount(row.balance, preferences);
-  const displayedList = list;
+  const displayedList = display?.value.list ?? null;
   const active = displayedList ? displayedList.model.active.map(row => ({
     id: row.account.id, name: row.account.name, amount: amount(row),
-    disabled: editor !== null || isSubmitting, onPress: () => openActions(displayedList, 'cash', row.account.id),
+    disabled: !list || editor !== null || isSubmitting, onPress: () => openActions(displayedList, 'cash', row.account.id),
   })) : [];
   const bankRows = displayedList ? displayedList.bankActive.map(row => ({
     id: row.account.id, name: row.account.name, amount: amount(row),
-    disabled: editor !== null || isSubmitting, onPress: () => openActions(displayedList, 'bank', row.account.id),
+    disabled: !list || editor !== null || isSubmitting, onPress: () => openActions(displayedList, 'bank', row.account.id),
   })) : [];
-  const archived = list ? [...list.model.archived, ...list.bankArchived].map(row => ({
+  const archived = displayedList ? [...displayedList.model.archived, ...displayedList.bankArchived].map(row => ({
     id: row.account.id, name: row.account.name, amount: amount(row),
   })) : [];
   const hasArchived = archived.length > 0;
-  useEffect(() => { if (!hasArchived) setArchivedExpanded(false); }, [hasArchived]);
+  useEffect(() => { if (list && !hasArchived) setArchivedExpanded(false); }, [list, hasArchived]);
   const sheetCurrent = !!(editor && binding?.currentTarget(editor.target));
   const sheet = editor ? {
     key: editor.key, kind: editor.kind, lane: editor.target.lane, name: editor.name,
@@ -193,9 +188,10 @@ export function useIntegratedManageAccounts(adapter: Adapter, entry: IntegratedA
       tap();
     },
   } : null;
-  if (isSubmitting) message = 'Saving account change. Keep this screen open.';
+  const processing = isSubmitting || display?.retained === true;
   return {
-    active, bankRows, readOnlyGroups, archived, showRows: list !== null, archivedExpanded: hasArchived && archivedExpanded,
+    active, bankRows, readOnlyGroups, archived, showRows: display !== null, processing,
+    sheetScope: scope && display && binding?.ownerCurrent() ? [binding, scope, preferences] : null, archivedExpanded: hasArchived && archivedExpanded,
     onToggleArchived: () => {
       if (!list || !hasArchived || editorRef.current || submitting.current || !liveList(list)) return;
       setArchivedExpanded(value => !value);
