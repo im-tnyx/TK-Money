@@ -1,24 +1,68 @@
 # Current task
 
+Routing only; not authority or live state. Follow [startup discovery](core/workflow.md#startup-discovery-and-checkpoint-sync); verify existing task/branch, refs, ownership and checks before trusting any router.
+
+## Current coordination checkpoint (2026-12-13 IST)
+
 | Field | Value |
 | --- | --- |
-| Status | PR #40 merged as `00b8759f504f28a3d9063368fa3ff31d30ae1ddf` with reviewed tree `e2dc8c8107f129ec4fa0c917d89f9caf7449c9ab`; D04.9 verified main CI, attribution fixtures/audit and exact-main Expo Go Projects-card publication. Android/iOS native acceptance and dependency remediation remain open; its temporary security risk acceptance is PR #40-specific. |
-| Active Task | [D04.10 Default Cash Account Provisioning and Expo Go preview runtime](tasks/2026-12-12-default-cash-account-provisioning.md) on `feat/default-cash-account`, published as [Draft PR #42](https://github.com/im-tnyx/TK-Money/pull/42). The owner authorized exactly-once provisioning per verified empty V0 database lifecycle, including indistinguishable recreated empty V0 synthetic storage. The completed [Account V10 integration](tasks/2026-12-11-account-v10-integration-preflight.md) and its unresolved acceptance records remain intact. |
-| Next action | Complete D04.10d.1 exact-head hosted checks and targeted independent re-review of the two corrected P2 findings. A separate PR #42 security disposition and owner merge authorization remain required. Issue #9 and its canonical Project #3 item remain Open/Blocked. Then D1, D2, D05 and final PR #31 reconciliation; no production activation. |
+| Observed main | `ef9cc789bc49069760f47baac423a28107658209` (verified signed #44 squash; reviewed tree identical) |
+| Primary new feature on main | Preserve the independent main active-task checkpoint below; no reassignment or change to its gates. |
+| Maintenance | [PR #36](https://github.com/im-tnyx/TK-Money/pull/36), `docs/task-lifecycle-reconciliation`: [post-merge governance reconciliation](tasks/2026-12-12-ai-governance-v2.md). #44 implementation delivered; #45 stays on hold for separately authorized future automation. |
+| Coordinator / writer | Repository owner / ChatGPT, owner-authorized #36 lifecycle audit, archive/evidence relocation and documentation reconciliation only; historical workspace UNKNOWN. |
+| Next action | Verify #36 task archive/evidence relocation, fresh exact-head CI and review. Phase 7.2 actual Agent continuity and 7.3 parallel coordination remain NOT_RUN until real applicable work; no artificial tasks. Local/Project sync PENDING_SYNC. |
+| Boundary | Preserve existing branches and PRs. No application, guard, workflow, ruleset, permission, other-branch or main writes; no merge, bypass, close/delete or new PR. |
 
-## Verified delivery and remaining acceptance (2026-12-07 IST)
+## Main active-task checkpoint (preserved from observed main)
 
-- [Currency Settings archive](archive/2026/2026-12-05-currency-settings.md) — PR #22 delivered `f2c4247441f05cd25581ffbcb60a9053c6930391`, main CI/audit/Expo Go card passed. [Issue #21 follow-up](tasks/2026-12-05-currency-settings.md) remains open; detailed device evidence and Project #3 PENDING_SYNC.
-- [Account Setup Foundation archive](archive/2026/2026-12-06-account-setup-foundation.md) — PR #29 delivered `02557f7405c7634c2f8c5c3b72a9f4479374ca89`, main 487 mobile + 519 fixture tests, both bundles, audit and Expo Go card passed. [Issue #28 follow-up](tasks/2026-12-06-account-setup-foundation.md) remains open; owner acceptance is not independent full device matrix evidence. Financial Save is still disabled. Project #3 PENDING_SYNC.
-- Local checkout synchronization unavailable in connector-only session. Do not mark tasks Done or close issues based on delivery alone.
-- PR #26 is separately owned Codespaces Live recovery, [canonical Issue #7](https://github.com/im-tnyx/TK-Money/issues/7), open/Blocked; its prior reconciliation head `32783f0c41b1bdcf96b4829b874d7c5522158bd5` and protected workflow/security blockers are unaffected.
-- Existing [Issue #8 SQLite](https://github.com/im-tnyx/TK-Money/issues/8), [Issue #9 domain models](https://github.com/im-tnyx/TK-Money/issues/9) and [Issue #10 accounts management](https://github.com/im-tnyx/TK-Money/issues/10) are candidates for the separately approved next design. No implementation, dependency, data schema, finance or ledger decision inferred.
-- [Archive index](archive/2026/README.md). Historical pre-merge handoff: [prior pointer at merged SHA](https://github.com/im-tnyx/TK-Money/blob/02557f7405c7634c2f8c5c3b72a9f4479374ca89/.ai/current.md); detailed account and Currency histories retained in full.
+Source: [exact main router](https://github.com/im-tnyx/TK-Money/blob/ffa15b0a213920bb1d1ffdf58f14f40ea7912b81/.ai/current.md). These are the existing independent task's recorded state and next action, not authority to take over that work from #44.
 
-## Preserved follow-ups and delivery evidence
+| Field | Value |
+| --- | --- |
+| Status | D04.10 delivered on verified main `aabb7d4816c165476673d498b1aad77c4d67bd3d`; combined D1 delivery is receiving owner-requested continued review. Physical Android/iOS acceptance, independent review and PR-specific security disposition remain open. |
+| Active Task | [D1 Combined Payment Reminders and Expo Go correction](tasks/2026-12-12-payment-reminders.md), owner-authorized V11 migration and guarded live integration on `feat/payment-reminders`. [Draft PR #46](https://github.com/im-tnyx/TK-Money/pull/46); PR #31 remains integration reference. |
+| Next action | Focused review corrections and local validation passed; verify the revised exact-head hosted checks in existing PR #46. The owner explicitly selected continued review with PR #46 kept unmerged; merge/security acceptance is not authorized. Physical Android/iOS acceptance, production gates and Issue #9 remain open. |
 
-- [Expo device validation follow-up](tasks/2026-11-29-expo-validation-follow-up.md) remains blocked/pending detailed device evidence; no acceptance or owner assignment changes.
-- [Expo foundation](archive/2026/2026-11-29-expo-foundation.md), PR #3 merged as `8af594934c0763e379583828a8dc086f35730c3a`.
-- PR #4 delivered [Expo preview and main Projects card](archive/2026/2026-11-29-main-project-card.md) in `bf83ecf`; phone refresh acceptance remains pending.
-- PR #6 delivered [bottom navigation](archive/2026/2026-11-29-bottom-navigation-appearance.md), [appearance sheets](archive/2026/2026-12-02-more-appearance-sheets.md) and [App settings](archive/2026/2026-12-05-app-settings-navigation.md) as `d27836d2b26fbaa3dd930221b1f8596273f568b5`. Owner-reported visual acceptance is separate from deferred scenario-level runtime checks and P3 risks.
-- PR #19 [guard acceptance archive](archive/2026/2026-11-28-commit-attribution-guard.md) merged at `d913fd0a07476af38700cc7f7dafe1dee9e8002e` on 2026-12-05, verified via GitHub. Post-merge attribution, fixtures and mobile runs succeeded. Project #3 reconciliation remains PENDING_SYNC; no board completion claim.
+## Separate active implementation branches
+
+| Assignment | Resume here |
+| --- | --- |
+| [PR #26](https://github.com/im-tnyx/TK-Money/pull/26) / [Issue #7](https://github.com/im-tnyx/TK-Money/issues/7) | Codespaces Live; branch-owned brief and live PR, production/security gates open |
+| [Draft PR #31](https://github.com/im-tnyx/TK-Money/pull/31) / [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9) | Frozen integration; branch-owned manifest and [delivery acceptance](tasks/2026-12-12-finance-account-delivery-acceptance.md) |
+| [Issues #8](https://github.com/im-tnyx/TK-Money/issues/8) / [#10](https://github.com/im-tnyx/TK-Money/issues/10) | Existing persistence and Accounts assignments; no new scope |
+
+Preserve branch-owned checkpoints. Shared paths reconcile only on authorized integration; no reassignment.
+
+## Latest delivered baseline
+
+[PR #41](https://github.com/im-tnyx/TK-Money/pull/41): trusted QA/Expo compatibility; [PR #40](https://github.com/im-tnyx/TK-Money/pull/40): synthetic V10. [PR #43](https://github.com/im-tnyx/TK-Money/pull/43) delivered D04.10 by squash; PR #42's removed normal merge is historical. See [delivered task](archive/2026/2026-12-12-default-cash-account-provisioning.md) and [Account handoff](tasks/active/account-persistence.md). Do not repeat D04.10. Next: D1 Payment Reminder System → D2 Native and Storage Diagnostics → D05 Mobile QA Delivery Reconciliation → PR #31 manifest reconciliation, each separately authorized. Issue #9 open; fresh Project read pending. No production/real/retained-data activation.
+
+## Retained acceptance follow-ups
+
+| Brief | Open gate |
+| --- | --- |
+| [Expo/Codespaces](tasks/2026-11-29-expo-validation-follow-up.md) | Live security/runtime and device/Expo acceptance |
+| [Currency](tasks/2026-12-05-currency-settings.md) | Issue #21 device/recovery |
+| [Account Setup](tasks/2026-12-06-account-setup-foundation.md) | Issue #28 VR01–VR11 incl. VR02/VR06; no new Save activation |
+| [Mobile QA](tasks/active/mobile-qa-build.md) | Signing reset PENDING_CONFIRMATION, versionCode, same-certificate upgrade, device/platform/release |
+| [Finance/Account](tasks/2026-12-12-finance-account-delivery-acceptance.md) | Integration, recovery, security, native activation |
+
+## Delivered history and synchronization
+
+[Archive](archive/2026/README.md) and [evidence](evidence/2026/README.md) are historical; delivery is not acceptance. Local sync and fresh Project read-back PENDING_SYNC. No inferred Done, issue closure, release or merge authority.
+
+## Project #3 reconciliation checkpoint
+
+[Historical owner CLI receipt](evidence/2026/2026-12-12-task-lifecycle-checkpoint.md#project-3-reconciliation-checkpoint): PR #33 Blocked → In Review owner-reported; read-back pending. Preserve canonical items/fields; follow [PROJECTS.md](../.github/PROJECTS.md). No repeat write.
+
+## Final integrated review handoff
+
+[Earlier review](evidence/2026/2026-12-12-task-lifecycle-checkpoint.md#final-integrated-review-handoff) historical; fresh checks, review and owner decision separate.
+
+## Delivery 01–04.9 lifecycle reconciliation (2026-12-12 IST)
+
+[Historical receipt](evidence/2026/2026-12-12-task-lifecycle-checkpoint.md#delivery-0103-lifecycle-reconciliation-2026-12-12-ist); current D04.10 [acceptance](tasks/2026-12-12-finance-account-delivery-acceptance.md). No gates waived.
+
+## Resume protocol
+
+Follow [workflow](core/workflow.md), [review](../.github/REVIEW_GUIDE.md), [completion](../.github/POST-MERGE-SYNC.md). Read history selectively. No previous conversation is required. Preserve historical UNKNOWN and verify scope/baseline; block only affected conflicting writes or unsafe publication, not authorized isolated development.

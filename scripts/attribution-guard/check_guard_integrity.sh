@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Guard source/workflow integrity — trusted-base execution only.
+# Guard source/workflow/governance integrity — trusted-base execution only.
 # Usage: check_guard_integrity.sh <base-sha> <head-sha>
 # Exit 0 clean, 1 protected change, 2 technical or invalid input.
 # GitHub records owner exceptions on individual PR merges.
@@ -39,8 +39,12 @@ fi
 protected_count=0
 while IFS= read -r -d '' path; do
   # Attributes can change checked-out scripts even when their blobs stay the same.
+  # Protect the canonical AGENTS.md basename at any depth and stable governance
+  # contracts, without matching mutable routing, active briefs or evidence.
   case "$path" in
-    AGENTS.md|.gitattributes|scripts/.gitattributes|\
+    AGENTS.md|*/AGENTS.md|.gitattributes|scripts/.gitattributes|\
+    .ai/core/workflow.md|.ai/tasks/TEMPLATE.md|\
+    .github/REVIEW_GUIDE.md|.github/POST-MERGE-SYNC.md|\
     .github/workflows/*|.github/PULL_REQUEST_TEMPLATE.md|docs/commit-attribution-guard.md|\
     scripts/attribution-guard/*)
       protected_count=$((protected_count + 1))
