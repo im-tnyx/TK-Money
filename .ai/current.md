@@ -9,9 +9,9 @@ Routing only; not authority or live state. Follow [startup discovery](core/workf
 | Observed main | `aabb7d4816c165476673d498b1aad77c4d67bd3d` (checkpoint, not live ref) |
 | Primary new feature on main | D04.10 delivered for synthetic development; D1 separately authorized only |
 | Maintenance | [Draft PR #44](https://github.com/im-tnyx/TK-Money/pull/44), `security/ai-governance-integrity`: [AI Governance v2 single-delivery checkpoint](tasks/2026-12-12-ai-governance-v2.md). #36 is on hold, preserved unchanged; #45 remains open for future separately authorized automation work. |
-| Coordinator / writer | Repository owner / ChatGPT, owner-directed implementation transfer to #44 only; prior GOV36-R7 released; historical workspace UNKNOWN |
-| Next action | Verify #44 transfer publication and integrated exact-head checks; independent Agent resumption, live coordination, security and final review remain open before separately authorized single squash delivery. |
-| Boundary | Owner-approved transfer of the consolidated #36 implementation into existing #44 only. No #36/#45 modification, new PR/branch, closure/deletion, force push, ruleset change, bypass or merge. Main delivery: one squash commit via #44. |
+| Coordinator / writer | Repository owner / ChatGPT, #44 final review and checkpoint correction only; prior GOV36-R7 released; historical workspace UNKNOWN |
+| Next action | Complete independent exact-head security/technical review and resolve security acceptance/access-separation evidence before a separately authorized single squash. Validate real Agent switching and parallel coordination during first applicable post-merge work; NOT_RUN, not PASS. |
+| Boundary | Owner-approved final review and existing checkpoint corrections on #44 only; no #36/#45 changes, new PR/branch, closure/deletion, ruleset/permission change, bypass or merge. Main delivery: one squash commit via #44; do not merge now. |
 
 ## Separate active implementation branches
 

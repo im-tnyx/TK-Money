@@ -1,6 +1,10 @@
 # AI governance integrity expansion
 
-## Current checkpoint — primary AI Governance v2 delivery
+## Current checkpoint — security review before delivery
+
+The Owner directed merge-ready preparation only, no merge. Real Phase 7.2 Agent switching and Phase 7.3 parallel coordination are post-merge operational follow-ups (NOT_RUN); see the [canonical governance brief](2026-12-12-ai-governance-v2.md). They are not pre-merge blockers for this delivery. This does not defer or waive the independent exact-head security review, required App checks, access-separation blocker or human-only exception prerequisites. Prior integrated head `535cb1be6cac2a38ae927d326210621d1ced1e9c`: candidate integrity 48/48 and attribution 501/501 PASS; trusted integrity FAIL on six protected paths. Implementer self-review observed no weakening of the existing path matcher; independent review and fresh current-head evidence remain required. No change to code, protection or access; do not merge.
+
+## Historical checkpoint — primary AI Governance v2 delivery
 
 [PR #44](https://github.com/im-tnyx/TK-Money/pull/44) is now the sole delivery PR for the complete governance implementation. The current task router and [canonical governance brief](2026-12-12-ai-governance-v2.md) govern the owner-directed transfer and outstanding acceptance. Source #36 `6a9dab79db18d054dc69dc6c8478a21e08578af9` stays on hold; #45 `ba7f11bf438ce2f5d74866805c49b52b3062fcc2` stays open for future separately authorized work. Prior #44 head `8fd51ca9dafb7101e03f93ff4760e4fae17085db` and all integrity implementation and fixture blobs are preserved. Current Agent: ChatGPT, transfer only; previous Agent work: GOV5-R2 guard expansion and consolidated #36 implementation. Verify new HEAD and fresh CI before review. One squash commit to main is planned through #44 only, subject to separate Owner approval and applicable security gates. No new PR, source branch mutation, closure, deletion, force push or bypass. The original security task checkpoint below is historical evidence and does not supersede this allocation.
 
