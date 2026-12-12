@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | PR #40 merged as `00b8759f504f28a3d9063368fa3ff31d30ae1ddf` with reviewed tree `e2dc8c8107f129ec4fa0c917d89f9caf7449c9ab`; D04.9 verified main CI, attribution fixtures/audit and exact-main Expo Go Projects-card publication. Android/iOS native acceptance and dependency remediation remain open; its temporary security risk acceptance is PR #40-specific. |
 | Active Task | [D04.10 Default Cash Account Provisioning and Expo Go preview runtime](tasks/2026-12-12-default-cash-account-provisioning.md) on `feat/default-cash-account`, published as [Draft PR #42](https://github.com/im-tnyx/TK-Money/pull/42). The owner authorized exactly-once provisioning per verified empty V0 database lifecycle, including indistinguishable recreated empty V0 synthetic storage. The completed [Account V10 integration](tasks/2026-12-11-account-v10-integration-preflight.md) and its unresolved acceptance records remain intact. |
-| Next action | Verify PR #42 exact-head hosted checks, then obtain independent review and a separate security disposition before any merge. Issue #9 and its canonical Project #3 item remain Open/Blocked. Then D1, D2, D05 and final PR #31 reconciliation; no production activation. |
+| Next action | Complete D04.10d.1 exact-head hosted checks and targeted independent re-review of the two corrected P2 findings. A separate PR #42 security disposition and owner merge authorization remain required. Issue #9 and its canonical Project #3 item remain Open/Blocked. Then D1, D2, D05 and final PR #31 reconciliation; no production activation. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 

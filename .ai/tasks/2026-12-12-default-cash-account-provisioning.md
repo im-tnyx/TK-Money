@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Combined D04.10a/b/c candidate implemented and locally validated; Draft PR #42 published, hosted checks pending readback |
+| Status | Combined D04.10a/b/c published in Draft PR #42; D04.10d identified two P2 blockers, now receiving targeted D04.10d.1 correction and exact-head re-review |
 | Objective | Provision exactly one canonical zero-balance Cash account atomically per verified empty V0 synthetic database lifecycle and enable the controlled Expo Go Projects-card V10 runtime, preserving existing V10 and recovery behavior |
 | Implementation owner | Codex for this focused slice; repository owner retains admission and risk decisions |
 | Coordinating owner | Repository owner for installation identity and admission disposition |
@@ -50,3 +50,11 @@ The existing fresh V0-to-V10 transaction verifies every financial table empty in
 ## Handoff
 
 Previous delivery: PR #40 merged and D04.9 verified on exact main above. D04.10a provisioning and D04.10b scoped preview admission were committed separately; D04.10c local validation is recorded above. Draft PR #42 targets main. Next: verify final exact-head hosted checks, then seek independent financial/security review and a separate owner security disposition before any merge. Keep Issue #9 Open and Project #3 Blocked; retain outstanding Android/iOS acceptance and production restrictions.
+
+## D04.10d independent review and D04.10d.1 correction
+
+The independent D04.10d review inspected Draft PR #42 at `9f41d019cd1b9883212e9103866badb4315f64ab`, tree `7c0d6c78efaf273c7a97834ab06d3e61276f20fc`. Its 2579-case record is historical for that head. It confirmed two P2 merge blockers: default Cash used a UTC date slice instead of the device-local civil date, and a PR #40 `atomic-empty-or-exact-v10` owner retained by Fast Refresh could be selected by the new provider. The prior review reconciled 31 affected moderate package entries to five inherited advisories, zero high/critical, with unchanged dependency files. Its JDK 17 fixture was separately verified. These records supersede the earlier prospective independent-review status above; they do not approve the corrected head.
+
+The authorized correction derives and validates the local civil date from the injected clock before the fresh bootstrap write transaction and preserves it in the canonical Cash creation receipt. The new `atomic-default-cash-v1-or-exact-v10` contract is shared by the owner factory and native admission check. An incompatible retained owner yields the provider's existing restart-required path before startup or runtime exposure. The owner registry and any in-flight original transaction remain intact; full process restart selects the new contract. If the old bootstrap committed empty exact V10, it stays empty. No schema, migration, database filename, financial replay, dependency, workflow or production admission change was made.
+
+Targeted host SQLite tests verify three time-zone cases against persisted receipt payloads, invalid clock before financial writes, and retained idle/in-flight PR #40 ownership and coordinator behavior. Existing V0 and exact V10 cold-start tests remain applicable. Seven selected tests passed (six new cases plus the existing compatible-owner test). Data 917/917, Preview 566/566 on verified OpenJDK 17 with zero skips, TypeScript, Expo SDK dependency compatibility and Android/iOS JS export passed. The Preview bridge re-executed Data 917/917 and Domain 267/267. Exact-head hosted checks and final publication readback are recorded in the PR receipt. Physical Android/iOS Expo Go acceptance and the PR #42-specific security disposition remain pending. Issue #9 stays Open and Project #3 stays Blocked.
