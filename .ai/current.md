@@ -10,7 +10,7 @@ Routing only: not authorization, product truth, a backlog or a live CI/Project s
 | Primary new feature on main | None authorized |
 | Maintenance | [Draft PR #36](https://github.com/im-tnyx/TK-Money/pull/36), `docs/task-lifecycle-reconciliation`: [AI governance v2 / lifecycle reconciliation](tasks/2026-12-12-ai-governance-v2.md) |
 | Coordinator / writer | Repository owner coordinates; assigned documentation implementation session owns this bounded slice only |
-| Next action | Verify compact handoffs and exact-head CI; review unique domain-specific instructions next. Prior mobile CI failed Expo compatibility before tests; dependency repair is separate owner scope. |
+| Next action | Audit governance consistency and exact-head CI after scoped domain guidance. Expo compatibility failed before tests; dependency repair is separate owner scope. Root-only integrity failure verified on the prior HEAD. |
 | Boundary | No source, dependency, CI workflow, signing, native activation, release, cross-branch write or merge authorized by this pointer. Owner separately approved the bounded AGENTS.md upgrade in the maintenance brief. Bypass is human-owner-only; no merge permission exists. |
 
 ## Separate active implementation branches
