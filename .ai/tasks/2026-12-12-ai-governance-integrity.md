@@ -2,14 +2,18 @@
 
 | Field | Value |
 | --- | --- |
-| Task / assignment | AI-GOV-INTEGRITY / GOV5-R1 |
-| Status | Candidate; hosted validation, independent review, access separation and owner decision open |
+| Task / assignment | AI-GOV-INTEGRITY / GOV5-R2 |
+| Status | Phase 7.1 authorization-policy correction; fresh exact-head validation, independent review and access separation open |
 | Objective | Extend the existing trusted path-integrity matcher without weakening current protections or blocking routine handoffs |
-| Implementation owner / coordinator | ChatGPT GOV5-R1 / repository owner |
-| Approval evidence | Owner replied `Go` after the Phase 5 protection scope was presented. Separate security candidate only; not permission to merge, bypass, change credentials/permissions or implement Phase 6. |
+| Implementation owner / coordinator | ChatGPT GOV5-R2 / repository owner |
+| Approval evidence | Owner said `Sahi kr` after the Phase 7.1 seven-finding audit: correct the existing guard guide's pre-PR confirmation and preservation rules only. Prior implementation approval did not confirm creating a new PR. No new PR/branch, close/delete, consolidation, merge, bypass, access or ruleset changes. |
 | Branch / observed base | `security/ai-governance-integrity` / `aabb7d4816c165476673d498b1aad77c4d67bd3d` |
 | Related governance | [Draft PR #36](https://github.com/im-tnyx/TK-Money/pull/36), observed head `daac87e33a8b9e4df56a349c740ca2f3a6cb0d00`; documentation-only branch is not modified here |
 | Project / local sync | PENDING_SYNC: no direct Project #3 field access and no repository checkout; synthetic local fixture repositories only. No inferred Done or new duplicate tracker. |
+
+## Current checkpoint — Phase 7.1 GOV-02
+
+Prior implementation HEAD `e2317a691a790c257039ae31032a3b35f1cf1025`, observed base `aabb7d4816c165476673d498b1aad77c4d67bd3d`. Existing protection candidate only; no new delivery scope. This correction changes only the guard guide and this brief. Preserve all prior scripts and tests byte-for-byte. Live acceptance using distinct PRs requires prior explicit owner approval of each creation plan; use existing authorized evidence where possible, otherwise NOT_RUN/BLOCKED. No new test PR or branch was requested; no existing PR/branch may be closed/deleted. Old Phase 5 scope and evidence below remain historical and do not authorize new actions. [Immutable prior brief](https://github.com/im-tnyx/TK-Money/blob/e2317a691a790c257039ae31032a3b35f1cf1025/.ai/tasks/2026-12-12-ai-governance-integrity.md).
 
 ## Scope and decision
 
@@ -42,6 +46,6 @@ The existing guard must still report integrity failure for this protected-path p
 
 ## Handoff and activation
 
-Publish only the separate draft security PR with the verified four-path diff and no force push. Record actual head/PR/checks in the PR receipt. Keep Draft, no merge or bypass authorization. Recommended delivery order is to review the security PR first, resolve access-separation evidence and obtain separate owner decision; if delivered, verify signed squash parent/tree and main checks, then separately synchronize PR #36 to the new trusted base and verify the expanded integrity classification. If the owner instead delivers PR #36 first, re-evaluate security PR base and scope before review. Post-activation App checks on fresh PRs remain required. No automated checker or changes to actual access controls are implied by this candidate. Preserve all outstanding finance/native/device/security gates on PR #36 and its related tasks.
+The earlier publication is historical; do not create another PR. Verify the current documentation-only correction in the existing branch, with exact read-back and no force push. Prior four-path implementation evidence remains pinned to its original revision. Keep Draft, no merge or bypass authorization. Recommended delivery order is to review the security PR first, resolve access-separation evidence and obtain separate owner decision; if delivered, verify signed squash parent/tree and main checks, then separately synchronize PR #36 to the new trusted base and verify the expanded integrity classification. If the owner instead delivers PR #36 first, re-evaluate security PR base and scope before review. Post-activation App checks on fresh PRs remain required. No automated checker or changes to actual access controls are implied by this candidate. Preserve all outstanding finance/native/device/security gates on PR #36 and its related tasks.
 
 Next: check exact-head hosted fixtures, actual protected-path failure and independent review; obtain explicit owner decision about access separation. Follow the [guard contract](../../docs/commit-attribution-guard.md#changes-to-protected-files) and [review guide](../../.github/REVIEW_GUIDE.md). No action on main or protected-rule exceptions from this brief.
