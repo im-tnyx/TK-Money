@@ -12,12 +12,10 @@ test('account currency selector has circular token-owned icons, visible ISO iden
   assert.match(selector, /borderRadius: currencySelectorTokens\.radius/);
   assert.match(selector, /<ScrollView horizontal keyboardShouldPersistTaps="handled" nestedScrollEnabled/);
   assert.match(selector, /viewport: \{ flexGrow: 0, flexShrink: 1, minWidth: currencySelectorTokens\.touchSize \}/);
-  assert.match(selector, /const itemCount = choices\.length \+ \(onAddCurrency \? 1 : 0\)/);
   assert.match(selector, /itemCount \* currencySelectorTokens\.touchSize \+\s*\(itemCount - 1\) \* currencySelectorTokens\.gap/);
-  assert.match(selector, /\{onAddCurrency && <Pressable accessibilityRole="button" accessibilityLabel="Add Sub Currency"/);
   assert.match(selector, /justifyContent: 'flex-end'/);
   assert.doesNotMatch(selector, /flexWrap:/);
-  assert.match(fields, /<AccountFieldRow label=\{label\} leading=\{\{ symbol: currencySymbol \}\}>[\s\S]*?<InputField key=\{moneyInputKey\}[\s\S]*?grow \/>\s*<\/View>\s*\{choices\}\s*<\/AccountFieldRow>/);
+  assert.match(fields, /<AccountFieldRow label=\{label\} leading=\{\{ symbol: currencySymbol \}\} error=\{keypad.error\} revealRef=\{keypad.revealRef\}>[\s\S]*?<InputField key=\{moneyInputKey\}[\s\S]*?grow \/>\s*<\/View>\s*\{choices\}\s*<\/AccountFieldRow>/);
   assert.match(fields, /amountInputWithChoices: \{ minWidth: accountFormTokens\.amountInputMinWidth \}/);
   assert.match(tokens, /amountInputMinWidth: size\.dp88/);
   assert.match(selector, />\{code\}<\/Text>/);
@@ -25,13 +23,14 @@ test('account currency selector has circular token-owned icons, visible ISO iden
   assert.doesNotMatch(fields, /maxWidth: '56%'|currencyChoice:|referenceCurrency|<ScrollView/);
 });
 
-test('flat Credit Card, filled sheet actions and Bank action primitives', () => {
+test('Credit Card calculated section only, filled sheet actions and Bank action primitives', () => {
   const credit = read('src/features/accounts/credit-card-fields.tsx');
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const custom = read('src/features/accounts/custom-group-sheet.tsx');
-  assert.doesNotMatch(credit, /<Card\b/);
+  assert.equal((credit.match(/<Card\b/g) ?? []).length, 1);
+  assert.match(credit, /<Card layout="content" border="outline">/);
   assert.match(bank, /<MaterialTabIcon name="more_horiz" weight=\{200\} size=\{accountFormTokens\.paymentMode\.menuIconSize\}/);
-  assert.match(bank, /<Button label="Add" icon=\{\(\{ color, size \}\) => <MaterialSymbol name="add" size=\{size\} color=\{color\}/);
+  assert.match(bank, /<Button label=\{label\} icon=\{\(\{ color, size \}\) => <MaterialSymbol name="add" size=\{size\} color=\{color\}/);
   assert.match(bank, /label="Apply"[^\n]*variant="filled"/);
   assert.match(custom, /variant="filled" tone=\{deleting/);
 });
@@ -110,7 +109,7 @@ test('specified Material Symbols use local SVG outlines and token sizes', () => 
   assert.match(toolbar, /<MaterialSymbol name="save" size=\{size\} color=\{color\}/);
   assert.match(button, /toolbar: \{\s*visualSize: size\.dp36,\s*iconSize: size\.dp28/);
   assert.match(fields, /<MaterialSymbol name=\{fieldSymbols\[icon\]\} size=\{accountFormTokens\.leading\.iconSize\} color=\{color\}/);
-  assert.match(credit, /leading=\{\{ icon: 'payments' \}\}/);
+  assert.doesNotMatch(credit, /leading=\{\{ icon: 'payments' \}\}/);
   assert.match(credit, /leading=\{\{ icon: 'calendar_month' \}\}/);
   assert.match(calendar, /leading=\{\{ icon: 'calendar_month' \}\}/);
   assert.match(fields, /leading=\{\{ icon: 'text_fields_alt' \}\}/);
@@ -215,7 +214,7 @@ test('currency symbol typography is larger while raw amounts, ISO text and leadi
   assert.match(row, /symbol: \{ \.\.\.typographyTokens\.currencySymbol/);
 });
 
-test('form leading uses 20dp and calendar arrows use 24dp medium outlines without shrinking the currency column or touch targets', () => {
+test('form leading uses 20dp and calendar arrows use 24dp light outlines without shrinking the currency column or touch targets', () => {
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
   const fields = read('src/features/accounts/account-form-fields.tsx');
   const icons = read('src/shared/ui/material-symbol.tsx');
@@ -227,14 +226,14 @@ test('form leading uses 20dp and calendar arrows use 24dp medium outlines withou
   assert.match(fields, /leading: \{ width: accountFormTokens\.leading\.slotWidth/);
   assert.match(icons, /const mediumChevronSymbols = \{[\s\S]*?chevron_left: \{ weight: 300[\s\S]*?chevron_right: \{ weight: 300[\s\S]*?keyboard_arrow_down: \{ weight: 300/);
   assert.match(icons, /props\.weight === 200 \? lightSymbols\[props\.name\] : props\.weight === 300 \? mediumSymbols\[props\.name\] : symbols\[props\.name\]/);
-  assert.equal((calendar.match(/weight=\{300\} size=\{accountFormTokens\.date\.arrowIconSize\}/g) ?? []).length, 2);
+  assert.equal((calendar.match(/weight=\{200\} size=\{accountFormTokens\.date\.arrowIconSize\}/g) ?? []).length, 2);
   assert.match(disclosure, /presentation === 'form'[\s\S]*?weight=\{300\} size=\{accountFormTokens\.leading\.iconSize\}/);
   assert.match(disclosure, /return <MaterialSymbol name=\{name\} size=\{size\}/);
   assert.match(bank, /size = accountFormTokens\.leading\.iconSize/);
   assert.match(bank, /satisfies Record<BankModeKind, LightMaterialSymbolName>/);
 });
 
-test('Credit Card dates omit trailing chevrons, Payment placeholder shares the display value alignment and Loan rate keeps only its leading unit', () => {
+test('Credit Card dates omit trailing chevrons, calculated values align right and Loan rate keeps only its leading unit', () => {
   const credit = read('src/features/accounts/credit-card-fields.tsx');
   const loan = read('src/features/accounts/loan-fields.tsx');
   const fields = read('src/features/accounts/account-form-fields.tsx');
@@ -244,7 +243,8 @@ test('Credit Card dates omit trailing chevrons, Payment placeholder shares the d
   assert.match(credit, /<AccountDateValue value=\{value\} suffix="of every month" \/>\s*<\/AccountFieldRow>/);
   assert.doesNotMatch(credit, /AccountDisclosureChevron/);
   assert.match(credit, /accessibilityState=\{\{ expanded, disabled: dayDisabled \}\} disabled=\{dayDisabled\} onPress=\{onOpen\}/);
-  assert.match(credit, /<AccountFieldRow label="From" leading=\{\{ icon: 'payments' \}\}>\s*<Text style=\{\[styles\.rowLabel, inputTokens\.displayName, fontStyle\('600'\), \{ color: colors\.textSecondary \}\]\}>Payment<\/Text>/);
+  assert.match(credit, /calculatedValue: \{ flexShrink: 1, textAlign: 'right' \}/);
+  assert.doesNotMatch(credit, /Payment From|label="From"|Auto Pay/);
   assert.match(fields, /row: \{ minHeight: accountFormTokens\.fieldValueMinHeight, flexDirection: 'row', alignItems: 'center'/);
   assert.match(loan, /label="Interest Rate \(%\) \(Optional\)" leading=\{\{ icon: 'rate' \}\}/);
   assert.doesNotMatch(loan, />%<\/Text>/);
@@ -256,7 +256,9 @@ test('Credit Card dates omit trailing chevrons, Payment placeholder shares the d
 test('compact bank Add and payment choices preserve access and single-row navigation', () => {
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const nav = read('src/shared/ui/bottom-navigation.tsx');
-  assert.match(bank, /accessibilityLabel="Add Payment Mode" variant="outline" size="xs" width=\{accountFormTokens\.paymentMode\.addButtonWidth\} disabled=\{!canAdd\} onPress=\{onAdd\}/);
+  assert.match(bank, /export function BankPaymentModeAddButton\(\{ canAdd, onAdd, label = 'Add' \}[\s\S]*?label\?: 'Add' \| 'Link'/);
+  assert.match(bank, /accessibilityLabel=\{label \+ ' Payment Mode'\} variant="outline" size="xs" width=\{accountFormTokens\.paymentMode\.addButtonWidth\} disabled=\{!canAdd\} onPress=\{onAdd\}/);
+  assert.match(bank, /<BankPaymentModeAddButton canAdd=\{canAdd\} onAdd=\{onAdd\} \/>/);
   assert.match(bank, /<View style=\{styles\.choices\}>/);
   assert.doesNotMatch(bank, /ScrollView/);
   assert.match(bank, /choices: \{ flexDirection: 'row', alignItems: 'stretch'/);
@@ -340,6 +342,11 @@ test('four text-only payment pills use fitted labels with roomier editor spacing
   assert.match(bank, /numberOfLines=\{1\} adjustsFontSizeToFit minimumFontScale=\{accountFormTokens\.paymentMode\.choiceLabelMinimumFontScale\}/);
   assert.match(bank, /editor: \{ gap: accountFormTokens\.paymentMode\.editorGap/);
   assert.match(tokens, /paymentMode: \{ disclosureIconSize: size\.dp32, disclosureGap: size\.dp6, editorGap: spacing\.lg, choiceGap: size\.dp4, choiceVisualHeight: size\.dp32/);
+  const paymentMode = tokens.slice(tokens.indexOf('  paymentMode: {'), tokens.indexOf('  date: {'));
+  assert.ok(paymentMode.length > 0);
+  assert.match(paymentMode, /\beditorGap:\s*spacing\.lg\b/);
+  assert.match(paymentMode, /\bchoiceGap:\s*size\.dp4\b/);
+  assert.match(paymentMode, /\bchoiceVisualHeight:\s*size\.dp32\b/);
   assert.doesNotMatch(bank, /ScrollView|flexWrap:/);
 });
 
@@ -364,10 +371,12 @@ test('added payment modes show only their icon and nickname on one line, preserv
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const list = bank.slice(bank.indexOf('export function BankPaymentModes'), bank.indexOf('export function BankModeEditor'));
   assert.ok(list.length > 0);
-  assert.match(list, /accessibilityLabel=\{name \+ ', ' \+ label\}/);
-  assert.match(list, /<ModeIcon name=\{kind\} color=\{colors\.textPrimary\} \/>/);
-  assert.match(list, /<Text numberOfLines=\{1\} ellipsizeMode="tail"\s*style=\{\[styles\.rowText, typographyTokens\.body, fontStyle\('400'\), \{ color: colors\.textPrimary \}\]\}>\{name\}<\/Text>/);
-  assert.doesNotMatch(list, />\{label\}<\/Text>/);
+  const identity = bank.slice(bank.indexOf('function BankPaymentModeIdentity'), bank.indexOf('export function BankPaymentModes'));
+  assert.match(list, /<BankPaymentModeIdentity name=\{name\} kind=\{kind\} label=\{label\} \/>/);
+  assert.match(identity, /accessibilityLabel=\{name \+ ', ' \+ label\}/);
+  assert.match(identity, /<ModeIcon name=\{kind\} color=\{colors\.textPrimary\} \/>/);
+  assert.match(identity, /<Text numberOfLines=\{1\} ellipsizeMode="tail"\s*style=\{\[styles\.rowText, typographyTokens\.body, fontStyle\('400'\), \{ color: colors\.textPrimary \}\]\}>\{name\}<\/Text>/);
+  assert.doesNotMatch(identity + list, />\{label\}<\/Text>/);
   assert.match(bank, /rowIdentity: \{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center'/);
   assert.match(bank, /rowText: \{ flex: 1, minWidth: 0 \}/);
   assert.match(list, /accessibilityState=\{\{ expanded: menuExpanded, disabled \}\} disabled=\{disabled\} onPress=\{onOpenMenu\}/);
@@ -410,7 +419,7 @@ test('payment overflow has compact shape, accessible overlay, and guarded contro
   assert.match(read('src/shared/ui/screen-scaffold.tsx'), /accessibilityElementsHidden=\{contentAccessibilityHidden\}/);
   assert.match(screen, /\{paymentMenu && <BankPaymentModeMenu \{\.\.\.paymentMenu\} \/>\}/);
   assert.match(controller, /accountEditorInteraction\(sheetRequested, activeMenu !== null, exitRequested\)/);
-  assert.match(controller, /usePreventRemove\(preventRemove, \(\) => \{\s*if \(closing.current\) return;\s*if \(activeMenu\) dismissModeMenu\(\);\s*else dismissSheet\(\);/);
+  assert.match(controller, /usePreventRemove\(preventRemove \|\| \(!exitRequested && saveEditor.locked\), \(\) => \{\s*if \(closing.current \|\| saveEditor.isRunning\(\)\) return;\s*if \(saveEditor.blocksEdits\(\)\) close\(\);\s*else if \(activeMenu\) dismissModeMenu\(\);\s*else dismissSheet\(\);/);
   assert.doesNotMatch(controller, /usePreventRemove\(interactionBlocked|navigation\.dispatch\(data\.action\)|resumedExit/);
   assert.match(controller, /menuOrigin\.current\?\.key !== activeMenu\.key/);
   assert.match(tabIcon, /size = bottomNavigation\.iconSize/);
@@ -422,7 +431,7 @@ test('compact currency circles, thin unselected calendar borders and title-free 
   const grid = read('src/features/accounts/date-choice-grid.tsx');
   const selector = read('src/shared/ui/currency-selector.tsx');
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
-  const menu = bank.slice(bank.indexOf('export function BankPaymentModeMenu'), bank.indexOf('export function BankPaymentModes'));
+  const menu = bank.slice(bank.indexOf('export function BankPaymentModeMenu'), bank.indexOf('export function BankPaymentModeAddButton'));
   assert.match(tokens, /iconSize: size\.dp32, touchSize: size\.dp44, radius: radius\.full/);
   assert.match(selector, /width: currencySelectorTokens\.iconSize, height: currencySelectorTokens\.iconSize/);
   assert.match(tokens, /dayBorderWidth: selectionBorder\.unselected, selectedDayBorderWidth: selectionBorder\.selected/);
@@ -440,7 +449,7 @@ test('compact currency circles, thin unselected calendar borders and title-free 
 test('payment popup delegates its full material shell, action rows and placement to shared PopupMenu', () => {
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const popup = read('src/shared/ui/popup-menu.tsx');
-  const menu = bank.slice(bank.indexOf('export function BankPaymentModeMenu'), bank.indexOf('export function BankPaymentModes'));
+  const menu = bank.slice(bank.indexOf('export function BankPaymentModeMenu'), bank.indexOf('export function BankPaymentModeAddButton'));
   assert.match(menu, /<PopupMenu anchor=\{anchor\} disabled=\{disabled\}/);
   assert.doesNotMatch(menu, /SurfaceBackground|useAppTheme|borderColor|useAnchoredPopup|StyleSheet/);
   assert.match(popup, /resolveSurfaceChrome\(resolvedSurfaceStyle\)/);
@@ -473,7 +482,7 @@ test('payment popup anchors to the selected visual circle rather than centering'
   assert.match(placement, /Keyboard\.addListener\('keyboardDidHide'/);
 });
 
-test('compact account gutters, Auto Pay spacing and investment tenure unit preserve field behavior', () => {
+test('compact account gutters, calculated Card spacing and investment tenure unit preserve field behavior', () => {
   const screen = read('src/features/accounts/add-account-screen.tsx');
   const credit = read('src/features/accounts/credit-card-fields.tsx');
   const investment = read('src/features/accounts/investment-fields.tsx');
@@ -486,8 +495,8 @@ test('compact account gutters, Auto Pay spacing and investment tenure unit prese
   assert.match(scaffold, /paddingHorizontal: accountFormTokens\.horizontalPadding, paddingBottom: accountFormTokens\.verticalPadding/);
   assert.match(scaffold, /const topClearance = topBar\.height \+ insets\.top \+ accountFormTokens\.topPadding/);
   assert.match(scaffold, /paddingTop: topClearance/);
-  assert.match(credit, /<AccountFieldRow leading=\{\{ icon: 'autoPay' \}\} reserveCaption=\{false\}>/);
-  assert.match(credit, /<Toggle value=\{false\} disabled accessibilityLabel="Auto Pay"/);
+  assert.match(credit, /calculatedContent: \{ gap: accountFormTokens\.calculatedValues\.rowGap \}/);
+  assert.match(tokens, /calculatedValues: \{ rowGap: spacing\.lg, trackHeight: size\.dp3, trackRadius: radius\.full \}/);
   assert.match(investment, /<CalendarDateField label="Start Date" value=\{startDate\} expanded=\{dateExpanded\} disabled=\{dateDisabled\} onOpen=\{onOpenDate\}\s*display=\{startDateDisplay\} showChevron=\{false\} \/>/);
   assert.match(investment, /label="Tenure \(Months, Optional\)"/);
   assert.doesNotMatch(investment, />Months<\/Text>/);
@@ -498,33 +507,35 @@ test('compact account gutters, Auto Pay spacing and investment tenure unit prese
   assert.match(controller, /anchorRef: \(view: NativePopupAnchor \| null\)/);
 });
 
-test('icon policy preserves weight-200 payment modes and weight-300 account field exceptions', () => {
+test('icon policy preserves weight-200 linked payment modes and weight-300 account fields', () => {
   const icons = read('src/shared/ui/material-symbol.tsx');
   const more = read('src/features/settings/more-screen.tsx');
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const tabs = read('src/shared/ui/bottom-navigation.tsx');
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
+  // The owner-approved keypad Backspace is the sole weight-400 exception.
   const accountIcons = icons.replace(/  backspace: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: '[^']+',\s*\},/, '');
   assert.match(icons, /backspace: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
   assert.equal((icons.match(/weight: 400/g) ?? []).length, 1);
   assert.doesNotMatch(accountIcons, /weight: 400/);
-  assert.match(more, /name="database" weight=\{200\} size=\{iconTokens\.settingsRow\}/);
+  assert.match(more, /name="database" weight=\{200\} size=\{iconTokens.settingsRow\}/);
   assert.match(tabs, /account: 'database'/);
   assert.match(tabs, /weight=\{focused \? 300 : 200\}/);
-  for (const name of ['qr_code_2', 'credit_card', 'public', 'checkbook', 'check', 'radio_button_checked', 'radio_button_unchecked']) {
+  for (const name of ['qr_code_2', 'credit_card', 'public', 'checkbook', 'add_link', 'add', 'edit', 'delete', 'edit_line', 'arrow_right', 'arrow_drop_down', 'check', 'radio_button_checked', 'radio_button_unchecked']) {
     assert.ok(icons.includes(name + ": {\n    weight: 200, viewBox: '0 -960 960 960',"));
   }
   assert.match(bank, /satisfies Record<BankModeKind, LightMaterialSymbolName>/);
+  assert.doesNotMatch(bank, /weight=\{(?:300|400)\}/);
+  assert.match(bank, /<MaterialTabIcon name="more_horiz" weight=\{200\}/);
   assert.match(tokens, /sectionGap: spacing\.sm/);
 });
 
-test('bottom sheet radios use pinned light variants and retain supported medium variants', () => {
+test('bottom sheet radios use real light variants without changing default payment glyphs', () => {
   const icons = read('src/shared/ui/material-symbol.tsx');
   const control = read('src/shared/ui/selection-control.tsx');
-  assert.match(icons, /const mediumRadioSymbols = \{[\s\S]*?radio_button_checked: \{ weight: 300[\s\S]*?radio_button_unchecked: \{ weight: 300/);
-  assert.match(icons, /const mediumSymbols = \{ \.\.\.mediumChevronSymbols, \.\.\.mediumRadioSymbols, \.\.\.mediumCheckSymbols \}/);
   assert.match(icons, /const lightSymbols = \{[\s\S]*?radio_button_checked: symbols\.radio_button_checked,[\s\S]*?radio_button_unchecked: symbols\.radio_button_unchecked,/);
   assert.match(control, /name=\{selected \? 'radio_button_checked' : 'radio_button_unchecked'\} weight=\{200\} size=\{iconTokens\.sheetRadio\}/);
+  // The owner-approved keypad Backspace is the sole weight-400 exception.
   const accountIcons = icons.replace(/  backspace: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: '[^']+',\s*\},/, '');
   assert.match(icons, /backspace: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
   assert.equal((icons.match(/weight: 400/g) ?? []).length, 1);
@@ -546,11 +557,9 @@ test('linked rows, group typography, credit card icons and investment date share
   assert.match(screen, /styles\.groupLabel, typographyTokens\.body, fontStyle\('400'\)/);
   assert.match(fields, /const color = colors\.textPrimary/);
   assert.match(fields, /<AccountFieldIcon icon=\{leading\.icon\} color=\{color\}/);
-  assert.match(credit, /<AccountFieldRow label="From" leading=\{\{ icon: 'payments' \}\}>/);
-  assert.match(credit, /<AccountFieldRow leading=\{\{ icon: 'autoPay' \}\} reserveCaption=\{false\}>/);
-  assert.match(credit, /<Toggle value=\{false\} disabled accessibilityLabel="Auto Pay" accessibilityHint="Not available yet" \/>/);
-  assert.match(credit, /color: colors\.textSecondary \}\]\}>Payment<\/Text>/);
-  assert.match(credit, /color: colors\.textSecondary \}\]\}>Auto Pay<\/Text>/);
+  assert.doesNotMatch(credit, /label="From"|Payment From|Auto Pay|icon: '(?:payments|autoPay)'|<Toggle\b/);
+  assert.match(credit, /color: colors\.textSecondary \}\]\}>Available Limit<\/Text>/);
+  assert.match(credit, /color: colors\.textSecondary \}\]\}>Credit Utilization<\/Text>/);
   assert.match(tokens, /selectedBorderWidth: selectionBorder\.selected, gap: 0, labelGap: size\.dp2/);
   assert.match(controller, /startDateDisplay: formatCalendarDateDisplay\(investmentDraft\.startDate\)/);
   assert.match(investment, /display=\{startDateDisplay\} showChevron=\{false\}/);
@@ -587,7 +596,7 @@ test('civil Calendar has leading Date action, equal Month/Year mode targets and 
   const controller = read('src/features/accounts/use-add-account.ts');
   const reducer = read('src/features/accounts/account-setup-session.ts');
   const nav = read('src/features/accounts/calendar-picker-navigation.ts');
-  assert.match(calendar, /<View style=\{styles\.navigationRow\}>\s*<Pressable accessibilityRole="button" accessibilityLabel="Show dates"/);
+  assert.match(calendar, /<View style=\{styles\.navigationRow\}>\s*\{!periodOnly && <Pressable accessibilityRole="button" accessibilityLabel="Show dates"/);
   assert.match(calendar, /onPress=\{\(\) => onMode\('date'\)\}/);
   assert.match(calendar, /<MaterialSymbol name="calendar_month" weight=\{200\} size=\{accountFormTokens\.date\.iconSize\} color=\{mode === 'date' \? colors\.accent : colors\.textPrimary\}/);
   const materialSymbols = read('src/shared/ui/material-symbol.tsx');
@@ -617,7 +626,7 @@ test('civil Calendar has leading Date action, equal Month/Year mode targets and 
   assert.match(calendar, /nextArrow: \{ alignItems: 'flex-start', paddingStart: accountFormTokens\.date\.arrowInset \}/);
   assert.match(calendar, /\[styles\.arrow, styles\.previousArrow, \(pressed \|\| previousDisabled\)/);
   assert.match(calendar, /\[styles\.arrow, styles\.nextArrow, \(pressed \|\| nextDisabled\)/);
-  assert.equal((calendar.match(/weight=\{300\} size=\{accountFormTokens\.date\.arrowIconSize\}/g) ?? []).length, 2);
+  assert.equal((calendar.match(/weight=\{200\} size=\{accountFormTokens\.date\.arrowIconSize\}/g) ?? []).length, 2);
   assert.match(calendar, /accessibilityState=\{\{ selected: mode === part, disabled: modeDisabled \}\}/);
   assert.match(calendar, /disabled=\{modeDisabled\} onPress=\{\(\) => onMode\(part\)\}/);
   assert.match(calendar, /const modeDisabled = busy \|\| !swipe\.enabled/);
@@ -662,4 +671,109 @@ test('calendar changing header values and grids share one normalized track with 
   assert.match(swipe, /Animated\.multiply\(position, width\)/);
   assert.doesNotMatch(calendar, /useState|dispatch\(|useHapticFeedback/);
   assert.doesNotMatch(swipe, /position\.setValue\(0\)/);
+});
+
+test('shared display name limit is wired through native input, draft and write admission; list clipping is presentation-only', () => {
+  const policy = read('src/domain/accounts/account-validation.ts');
+  const fields = read('src/features/accounts/account-form-fields.tsx');
+  const bank = read('src/features/accounts/bank-payment-modes.tsx');
+  const rename = read('src/features/accounts/manage-accounts-screen.tsx');
+  const row = read('src/shared/ui/selection-row.tsx');
+  assert.match(policy, /export const ACCOUNT_NAME_MAX_LENGTH = 30;/);
+  const presentation = read('src/features/accounts/account-form-presentation.ts');
+  assert.match(presentation, /maxLength: ACCOUNT_NAME_MAX_LENGTH,/);
+  assert.match(presentation, /accessibilityHint: 'Maximum ' \+ ACCOUNT_NAME_MAX_LENGTH \+ ' characters'/);
+  assert.match(fields, /\{\.\.\.accountNameInput\}/);
+  assert.match(rename, /\{\.\.\.accountNameInput\}/);
+  assert.doesNotMatch(fields + rename, /from '[^']*domain\//);
+  assert.match(bank, /maxLength=\{BANK_MODE_NAME_MAX_LENGTH\}/);
+  assert.match(read('src/features/accounts/bank-payment-mode-draft.ts'), /BANK_MODE_NAME_MAX_LENGTH = ACCOUNT_NAME_MAX_LENGTH/);
+  assert.match(read('src/features/accounts/account-setup-session.ts'), /isAccountNameDraft\(action.value\)/);
+  assert.match(read('src/features/accounts/use-integrated-manage-accounts.ts'), /!currentEditor\(current\) \|\| !isAccountNameDraft\(name\)\) return;/);
+  assert.match(read('src/features/accounts/groups/cash/cash-form.ts'), /normalizeNewAccountName\(name\)/);
+  assert.match(row, /numberOfLines=\{accountList \? 1 : undefined\} ellipsizeMode=\{accountList \? 'tail' : undefined\}/);
+  assert.match(row, /accessibilityLabel=\{accessibilityLabel \?\? \[label, subtitle, value\]/);
+});
+
+test('amount field rejects whole invalid edits and retains signed Bank policy without native paste truncation', () => {
+  const field = read('src/features/accounts/account-form-fields.tsx');
+  const session = read('src/features/accounts/account-setup-session.ts');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  const screen = read('src/features/accounts/add-account-screen.tsx');
+  const policy = read('src/domain/money/amount-policy.ts');
+  const money = field.slice(field.indexOf('export function AccountMoneyField'), field.indexOf('const styles'));
+  assert.match(policy, /ACCOUNT_AMOUNT_INTEGER_DIGITS = 7/);
+  assert.match(money, /accountAmountHint\(currencyCode, allowNegative\)/);
+  assert.match(read('src/features/accounts/account-form-presentation.ts'), /const \{ precision \} = accountAmountLimits\(currency\);/);
+  assert.match(money, /keyboardType=\{keypad.control \? 'default' : allowNegative \? Platform.OS === 'ios' \? 'numbers-and-punctuation' : 'numeric' : 'decimal-pad'\}/);
+  assert.doesNotMatch(money, /maxLength=/);
+  assert.match(session, /isAccountAmountDraft\(action.currency, action.value, target === 'bank'\)/);
+  assert.match(session, /if \(!accepted\) return current;/);
+  assert.match(read('src/features/accounts/application/shared-account-form.ts'), /!session.moneyInputErrors\[group\]\?\.length/);
+  assert.match(controller, /allowNegativeOpening: group === 'bank'/);
+  assert.match(screen, /allowNegative=\{allowNegativeOpening\}/);
+  assert.match(screen, /amountError && <Text accessibilityRole="alert"/);
+  assert.match(read('src/features/accounts/groups/cash/cash-form.ts'), /parseNewOpeningAmount\('cash', currency, commandOpeningAmount\)/);
+});
+
+test('Account Name callback carries its rendered form revision and checks it before group-specific draft writes', () => {
+  const hook = read('src/features/accounts/use-add-account.ts');
+  const reducer = read('src/features/accounts/account-setup-session.ts');
+  assert.match(hook, /onName: \(value: string\) => dispatch\(\{ type: 'name', group, formRevision: current.formRevision, value \}\)/);
+  assert.match(reducer, /if \(action.type === 'name' && \(action.formRevision !== current.formRevision \|\| !isAccountNameDraft\(action.value\)\)\) return current;/);
+});
+
+test('Add Account always presents the main currency and an eligible trailing add action in the same token geometry', () => {
+  const selector = read('src/shared/ui/currency-selector.tsx');
+  const controller = read('src/features/accounts/use-add-account.ts');
+  assert.match(controller, /currencyChoices: codes\.map\(\(code\)/);
+  assert.doesNotMatch(controller, /codes\.length > 1/);
+  assert.match(controller, /const canAddSubCurrency = available && getAvailableSubCurrencies\(preferences\)\.length > 0/);
+  assert.match(controller, /onAddCurrency: canAddSubCurrency \? openSubCurrency : undefined/);
+  assert.match(selector, /const itemCount = choices\.length \+ \(onAddCurrency \? 1 : 0\)/);
+  assert.match(selector, /\{onAddCurrency && <Pressable accessibilityRole="button" accessibilityLabel="Add Sub Currency"/);
+  assert.match(selector, /<View style=\{\[styles\.icon, \{ borderColor: colors\.surfaceBorder, borderWidth: currencySelectorTokens\.borderWidth/);
+  assert.match(selector, /<MaterialSymbol name="add" size=\{typographyTokens\.currencyChoiceSymbol\.fontSize\}/);
+});
+
+test('Add Sub Currency is routed only through the primary monetary field of each account form', () => {
+  const root = 'src/features/accounts/';
+  const fields = read(root + 'account-form-fields.tsx');
+  assert.match(fields, /<CurrencySelector choices=\{currencyChoices\} disabled=\{disabled\} onAddCurrency=\{onAddCurrency\}/);
+  for (const [file, label] of [['add-account-screen.tsx', 'Opening Amount'], ['credit-card-fields.tsx', 'Total Credit Limit'], ['loan-fields.tsx', 'Loan Amount'], ['investment-fields.tsx', 'Amount']]) {
+    const source = read(root + file);
+    const controls = source.match(/<AccountMoneyField\b[^]*?\/>/g) ?? [];
+    const withAdd = controls.filter(field => field.includes('onAddCurrency={onAddCurrency}'));
+    assert.equal(withAdd.length, 1);
+    assert.ok(withAdd[0].includes('label="' + label + '"'));
+  }
+});
+
+test('Add Sub Currency reuses the AccountSetupSheet host and existing option-row presentation', () => {
+  const picker = read('src/features/accounts/account-group-picker.tsx');
+  const view = read('src/features/accounts/add-account-screen.tsx');
+  assert.equal((picker.match(/<BottomSheet\b/g) ?? []).length, 1);
+  assert.equal((view.match(/<AccountSetupSheet\b/g) ?? []).length, 1);
+  assert.match(view, /subCurrencyAdd=\{subCurrencyAdd\}/);
+  assert.match(picker, /subCurrencyAdd \? 'Add Sub Currency'/);
+  assert.match(picker, /headerGap="compact" actionPresentation="center" footerSpacing=\{modeEditor \? "roomy" : "standard"\}/);
+  assert.match(picker, /<OptionRow key=\{code\} profile="emphasis" label=\{label\} selected=\{false\}/);
+  assert.match(picker, /dismissDisabled=\{subCurrencyAdd\?\.isSaving === true\}/);
+  assert.doesNotMatch(view + picker, /<CurrencyOptionSheet\b|<Modal\b/);
+});
+
+test('Add Sub Currency commits only current eligible display preferences and blocks competing form actions', () => {
+  const controller = read('src/features/accounts/use-add-account.ts');
+  assert.match(controller, /subCurrencyOrigin\.current = origin;[\s\S]*?setActiveSubCurrencyPicker\(origin\)/);
+  assert.match(controller, /if \(subCurrencyOrigin\.current !== origin \|\| subCurrencyPending\.current/);
+  assert.match(controller, /latest\.preferences !== origin\.expected[\s\S]*?!getAvailableSubCurrencies\(latest\.preferences\)\.some/);
+  assert.match(controller, /subCurrencyPending\.current = true;[\s\S]*?await commitCurrencyPreference\(\{ type: 'add', code \}, origin\.expected\)/);
+  assert.match(controller, /if \(saved\) \{\s*subCurrencyOrigin\.current = null;\s*setActiveSubCurrencyPicker\(null\);/);
+  assert.match(controller, /if \(subCurrencyOrigin\.current \|\| subCurrencyPending\.current\) return;/);
+  assert.match(controller, /const baseSheetRequested = [^\n]+activeSubCurrencyPicker !== null/);
+  assert.match(controller, /const sheetRequested = [^\n]+activeSubCurrencyPicker !== null/);
+  assert.match(controller, /!sheetRequested && !subCurrencyOrigin\.current && !subCurrencyPending\.current/);
+  assert.match(controller, /if \(subCurrencyOrigin\.current !== activeSubCurrencyPicker \|\| subCurrencyPending\.current\) return;/);
+  const add = controller.slice(controller.indexOf('async function addSubCurrency('), controller.indexOf('  const commonForm'));
+  assert.doesNotMatch(add, /dispatch\(|setDraftState\(|type: 'currency'/);
 });

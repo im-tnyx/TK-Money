@@ -1,3 +1,4 @@
+import { createAccountPresentationContinuity, accountPresentationPending } from './account-presentation-continuity';
 import type { IntegratedV10Snapshot } from '../../platform/accounts/isolated-account-upgrade-orchestrator';
 import type { CurrencyPreferences } from '../../shared/currency/currency-preference';
 import type { SharedAccountHistory } from './application/account-history';
@@ -73,17 +74,29 @@ export function bindIntegratedAccountDetail(adapter: Adapter, entry: IntegratedA
     try { onAdmitted(); } catch { /* Feedback cannot undo an admitted change. */ }
     return result;
   }
+  function project(verified: IntegratedDetailRead, preferences: CurrencyPreferences, month?: string) {
+    if (!currentRead(verified)) return null;
+    const model = buildAccountDetail(target.accountId, verified.history, money => formatAccountAmount(money, preferences), month);
+    const paymentModes = verified.history.account.type === 'bank' ? verified.history.paymentModes.map(mode => ({
+      ...mode, label: BANK_MODE_TYPES.find(choice => choice.kind === mode.kind)!.label,
+    })) : null;
+    return currentRead(verified) ? { model, paymentModes } : null;
+  }
+  const presentation = createAccountPresentationContinuity<NonNullable<ReturnType<typeof project>>>();
+  function display(shown: IntegratedV10Snapshot, verified: IntegratedDetailRead | null,
+      preferences: CurrencyPreferences, scope: object | null, reading: boolean, month?: string) {
+    const active = shown.status === 'runtime' && shown.value.rows?.some(row => row.account.id === target.accountId && row.account.status === 'active');
+    if (!scope || adapter.getSnapshot() !== shown || !ownerCurrent() || !active) { presentation.clear(); return null; }
+    try {
+      return presentation.select([scope, preferences, month], verified ? project(verified, preferences, month) : null,
+        accountPresentationPending(shown) || (reading && eligible(shown)));
+    } catch { presentation.clear(); return null; }
+  }
   return Object.freeze({
+    display, clearDisplay: presentation.clear,
     capture, eligible, isCurrent, read, ownerCurrent, currentRead, modeTarget, modeIntent, dispatchMode,
     getSnapshot: runtime.getSnapshot,
-    project(verified: IntegratedDetailRead, preferences: CurrencyPreferences, month?: string) {
-      if (!currentRead(verified)) return null;
-      const model = buildAccountDetail(target.accountId, verified.history, money => formatAccountAmount(money, preferences), month);
-      const paymentModes = verified.history.account.type === 'bank' ? verified.history.paymentModes.map(mode => ({
-        ...mode, label: BANK_MODE_TYPES.find(choice => choice.kind === mode.kind)!.label,
-      })) : null;
-      return currentRead(verified) ? { model, paymentModes } : null;
-    },
+    project,
   });
 }
 export type IntegratedDetailBinding = NonNullable<ReturnType<typeof bindIntegratedAccountDetail>>;

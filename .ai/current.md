@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #41 is published and Ready for review. Native baseline compatibility, Expo SDK dependency alignment and the Mobile CI install-script correction are complete; no merge or APK acceptance is claimed. |
-| Active Task | [Trusted native baseline preflight](tasks/2026-12-12-native-baseline-preflight.md) and [PR #41](https://github.com/im-tnyx/TK-Money/pull/41) review, isolated from PR #40 Account work. |
-| Next action | Exact-head Mobile CI and App attribution guard PASS; App integrity guard expected FAIL solely for the reviewed `.github/workflows/mobile.yml` change. Independent security sign-off, explicit owner risk acceptance, integrity-only PR bypass authorization and separate merge approval remain pending. PR #40 synchronization and APK/device acceptance remain pending. Project #3 `PENDING_SYNC`. |
+| Status | PR #41 merged as `1aa38a3973aeec83cc4290544ed85317ea568288`; main Mobile CI, attribution audit, fixtures and Expo Go Projects-card publication passed. Existing Draft PR #40 is synchronized with that main for continued review. |
+| Active Task | [Account V10 integration](tasks/2026-12-11-account-v10-integration-preflight.md) in Draft PR #40, including [direct amount Save](tasks/2026-12-12-direct-amount-save.md), [native typography](tasks/2026-12-12-native-font-rendering.md), [Account continuity](tasks/2026-12-12-account-continuity.md), and the [trusted native baseline](tasks/2026-12-12-native-baseline-preflight.md). |
+| Next action | Review synchronized exact-head checks, resolve remaining security and native device acceptance, then separately authorize any APK dispatch or PR merge. Project #3 Issue #9 remains Blocked while those gates are open; do not activate production use. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 

@@ -14,7 +14,7 @@ type AmountKeypadContextValue = {
 export const AmountKeypadContext = createContext<AmountKeypadContextValue | null>(null);
 
 export type AmountKeypadTouchHandlers = Pick<ViewProps, 'onTouchStart' | 'onTouchMove' | 'onTouchEnd' | 'onTouchCancel'>;
-type KeypadHost = AmountKeypadContextValue & { outsideTouches: AmountKeypadTouchHandlers; cancelOutsideTap: () => void };
+type KeypadHost = AmountKeypadContextValue & { publication: AmountKeypadPublication; outsideTouches: AmountKeypadTouchHandlers; cancelOutsideTap: () => void };
 
 function touchPoint(event: GestureResponderEvent) {
   return { id: String(event.nativeEvent.identifier), x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
@@ -47,11 +47,13 @@ export function useAmountKeypad(enabled: boolean): KeypadHost {
     onTouchEnd: event => outsideTap.finish(event.nativeEvent.touches.length === 0 ? touchPoint(event) : null),
     onTouchCancel: outsideTap.reset,
   };
-  return { controller, session, outsideTouches, cancelOutsideTap: outsideTap.reset };
+  return { controller, session, publication, outsideTouches, cancelOutsideTap: outsideTap.reset };
 }
 
 type AmountFieldOptions = {
   fieldKey: string;
+  field?: string;
+  formKey?: string;
   label: string;
   currency: string;
   value: string;
@@ -88,9 +90,10 @@ export function useAmountField(options: AmountFieldOptions) {
     const origin = latest.current;
     if (!controller || origin.id !== id || origin.disabled) return;
     const ticket: AmountKeypadTarget = {
-      id, label: origin.label, value: origin.value, input,
+      id, label: origin.label, value: origin.value, input, field: origin.field, formKey: origin.formKey,
       policy: { currency: origin.currency, allowNegative: origin.allowNegative },
       isCurrent: () => latest.current.id === id && !latest.current.disabled &&
+        latest.current.field === origin.field && latest.current.formKey === origin.formKey &&
         latest.current.currency === origin.currency && latest.current.allowNegative === origin.allowNegative &&
         latest.current.value === origin.value,
       apply: (amount) => latest.current.onChange(amount),

@@ -18,13 +18,14 @@ const validManifest = {
     "node": "^24.3.0"
   },
   "dependencies": {
-    ...NATIVE_BASELINES["58.1.2"].direct
+    ...NATIVE_BASELINES["58.1.3"].direct
   }
 };
 
-function lockFixture(){
+function lockFixture(version='58.1.3'){
   const packages={'':{name:'tk-money',version:'0.1.0',dependencies:{...validManifest.dependencies}},
-    ...structuredClone(NATIVE_BASELINES['58.1.2'].packages)};
+    ...structuredClone(NATIVE_BASELINES[version].packages)};
+  packages[''].dependencies={...NATIVE_BASELINES[version].direct};
   return {name:'tk-money',version:'0.1.0',lockfileVersion:3,packages};
 }
 
@@ -50,9 +51,14 @@ test("tree rejects missing files/assets, native directories, local config and un
 
 test("tree rejects symlinks, gitlinks and duplicate paths", function(){for(const mode of ['120000 blob','160000 commit'])assert.throws(()=>validateTree(rawTree(validPaths)+mode+' '+'a'.repeat(40)+'\tbad\0'));assert.throws(()=>validateTree(rawTree([...validPaths,validPaths[0]])));});
 
-test("lock verifies known Expo and React Native native baseline", function(){assert.equal(validateLock(validManifest,lockFixture()).expo,'58.1.2');});
+test("lock verifies both reviewed Expo and React Native native baselines", function(){
+  for(const version of ['58.1.2','58.1.3']){
+    const manifest={...validManifest,dependencies:{...NATIVE_BASELINES[version].direct}};
+    assert.equal(validateLock(manifest,lockFixture(version)).expo,version);
+  }
+});
 
-test("lock rejects incompatible versions, registry sources, links and missing integrity", function(){for(const edit of [l=>{l.packages['node_modules/expo'].version='58.1.3';},l=>{l.packages['node_modules/expo'].resolved='https://other.example/package.tgz';},l=>{l.packages['node_modules/expo'].link=true;},l=>{delete l.packages['node_modules/expo'].integrity;},l=>{l.packages[''].dependencies.expo='*';},l=>{l.lockfileVersion=2;}]){const l=lockFixture();edit(l);assert.throws(()=>validateLock(validManifest,l));}assert.throws(()=>validateLock({...validManifest,workspaces:['packages/*']},lockFixture()));});
+test("lock rejects incompatible versions, registry sources, links and missing integrity", function(){for(const edit of [l=>{l.packages['node_modules/expo'].version='58.1.4';},l=>{l.packages['node_modules/expo'].resolved='https://other.example/package.tgz';},l=>{l.packages['node_modules/expo'].link=true;},l=>{delete l.packages['node_modules/expo'].integrity;},l=>{l.packages[''].dependencies.expo='*';},l=>{l.lockfileVersion=2;}]){const l=lockFixture();edit(l);assert.throws(()=>validateLock(validManifest,l));}assert.throws(()=>validateLock({...validManifest,workspaces:['packages/*']},lockFixture()));});
 
 test("admission requires every immutable field to remain equal", function(){const selection={source:'pr',platform:'android',mode:'build',signing:'ephemeral',head:'b'.repeat(40),base:'a'.repeat(40),prNumber:'31'};assert.deepEqual(requireSelection(selection,{...selection}),selection);for(const key of Object.keys(selection))assert.throws(()=>requireSelection(selection,{...selection,[key]:'changed'}));const missing={...selection};delete missing.mode;assert.throws(()=>requireSelection(missing,missing));const missingSigning={...selection};delete missingSigning.signing;assert.throws(()=>requireSelection(missingSigning,missingSigning));});
 
