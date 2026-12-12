@@ -1,5 +1,7 @@
 # Tanik Mobile QA Build
 
+> **HISTORICAL EVIDENCE — 2026-12-12 IST classification.** For current coordination and remaining acceptance start with the [compact active handoff](active/mobile-qa-build.md). This legacy path and all original headings/text are retained to preserve existing links, decisions and receipts. Historical status, assignments, commands, next steps and test results below apply only to their recorded revisions; they are not authorization or current acceptance. [Immutable pre-classification record](https://github.com/im-tnyx/TK-Money/blob/36aa9ff9488e1f596d8fc463d359bad91284455f/.ai/tasks/2026-12-09-mobile-qa-build.md); [evidence index](../evidence/2026/README.md).
+
 | Field | Value |
 | --- | --- |
 | Status | Android ephemeral and persistent dual-ABI build/signing foundations DELIVERED and verified on main; owner-local static/signature verification PASS; basic runtime owner-reported on mobile/emulator; versionCode and cross-build upgrade follow-up open; financial persistence DEFERRED to PR #31 integration; broader platform/release gates open |

@@ -10,7 +10,7 @@ Routing only: not authorization, product truth, a backlog or a live CI/Project s
 | Primary new feature on main | None authorized |
 | Maintenance | [Draft PR #36](https://github.com/im-tnyx/TK-Money/pull/36), `docs/task-lifecycle-reconciliation`: [AI governance v2 / lifecycle reconciliation](tasks/2026-12-12-ai-governance-v2.md) |
 | Coordinator / writer | Repository owner coordinates; assigned documentation implementation session owns this bounded slice only |
-| Next action | Verify the new documentation head and exact-head checks; classify remaining mixed-scope records and separate live handoffs from evidence within the approved PR #36 scope. |
+| Next action | Verify compact handoffs and exact-head CI; review unique domain-specific instructions next. Prior mobile CI failed Expo compatibility before tests; dependency repair is separate owner scope. |
 | Boundary | No source, dependency, CI workflow, signing, native activation, release, cross-branch write or merge authorized by this pointer. Owner separately approved the bounded AGENTS.md upgrade in the maintenance brief. Bypass is human-owner-only; no merge permission exists. |
 
 ## Separate active implementation branches
@@ -30,12 +30,12 @@ The main-line pointer does not replace branch-owned assignments. PR #31 owns its
 | [Expo/Codespaces](tasks/2026-11-29-expo-validation-follow-up.md) | Live security/runtime and detailed device/Expo acceptance |
 | [Currency](tasks/2026-12-05-currency-settings.md) | Issue #21 device/recovery evidence |
 | [Account Setup](tasks/2026-12-06-account-setup-foundation.md) | Issue #28 VR01–VR11, including VR02/VR06; no Save activation |
-| [Mobile QA](tasks/2026-12-09-mobile-qa-build.md) | Signing-switch reset PENDING_CONFIRMATION, QA versionCode, same-certificate upgrade and remaining device/platform/release evidence |
-| [Finance/Account](tasks/2026-12-12-finance-account-delivery-acceptance.md) | Integration, recovery, security and native activation gates; see linked mixed-scope/evidence records |
+| [Mobile QA](tasks/active/mobile-qa-build.md) | Signing-switch reset PENDING_CONFIRMATION, QA versionCode, same-certificate upgrade and remaining device/platform/release evidence |
+| [Finance/Account](tasks/2026-12-12-finance-account-delivery-acceptance.md) / [Account handoff](tasks/active/account-persistence.md) | Integration, recovery, security and native activation gates; historical receipts indexed separately |
 
 ## Delivered history and synchronization
 
-See [archive index](archive/2026/README.md) for delivered history and retained mixed-scope records. Delivery does not establish full task acceptance. Local sync and fresh Project read-back remain PENDING_SYNC. Do not infer Done, release, issue closure or authority to merge.
+See [archive index](archive/2026/README.md) for delivered history and the [historical evidence index](evidence/2026/README.md). Delivery does not establish full task acceptance. Local sync and fresh Project read-back remain PENDING_SYNC. Do not infer Done, release, issue closure or authority to merge.
 
 ## Project #3 reconciliation checkpoint
 

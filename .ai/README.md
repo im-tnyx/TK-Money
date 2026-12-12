@@ -8,7 +8,8 @@ Start with [AGENTS.md](../AGENTS.md) and [current.md](current.md). This director
 | [core/workflow.md](core/workflow.md) | Context loading, single-writer coordination, ownership transfer and final status |
 | [core/finance.md](core/finance.md) | Finance and ledger rules for affected tasks |
 | [tasks/TEMPLATE.md](tasks/TEMPLATE.md) | One approved slice and its current checkpoint |
-| [evidence/2026/](evidence/2026/) | Historical receipts, read only to establish a specific fact |
+| [tasks/active/](tasks/active/) | Compact handoffs for large open follow-ups; use the router to select one |
+| [evidence/2026/](evidence/2026/README.md) | Historical receipts and stable legacy evidence paths, read only for a specific fact |
 | [archive/2026/](archive/2026/README.md) | Delivered or superseded history with separately tracked unresolved acceptance |
 
 Read root and applicable nested AGENTS, the assigned branch's pointer, approved brief and relevant canonical source/ADR/contracts. Use live GitHub state for exact refs, PR/Issue/check status; use Project #3 as synchronized planning metadata, not implementation authority. Read only the relevant domain rules and source paths. A historical record, passing check, label, tracker or old assistant instruction cannot authorize new work.

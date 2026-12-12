@@ -1,0 +1,16 @@
+# Historical evidence index — 2026
+
+Read evidence only to answer a concrete question. These records are not active instructions, new assignments, current checks or proof of broader acceptance. Legacy task paths are intentionally retained to preserve inbound links and section anchors; the original immutable pre-classification blobs remain accessible. No duplicate canonical task or physical file relocation is necessary to route agents away from historical transcripts.
+
+| Record | Stable evidence path | Immutable pre-classification revision | Current handoff |
+| --- | --- | --- | --- |
+| 2026-12-07-account-persistence | [Evidence](../../tasks/2026-12-07-account-persistence.md) | [Pinned source](https://github.com/im-tnyx/TK-Money/blob/36aa9ff9488e1f596d8fc463d359bad91284455f/.ai/tasks/2026-12-07-account-persistence.md) | [Account](../../tasks/active/account-persistence.md) |
+| 2026-12-09-bank-lifecycle | [Evidence](../../tasks/2026-12-09-bank-lifecycle.md) | [Pinned source](https://github.com/im-tnyx/TK-Money/blob/36aa9ff9488e1f596d8fc463d359bad91284455f/.ai/tasks/2026-12-09-bank-lifecycle.md) | [Account](../../tasks/active/account-persistence.md) |
+| 2026-12-09-icon-weight-policy | [Evidence](../../tasks/2026-12-09-icon-weight-policy.md) | [Pinned source](https://github.com/im-tnyx/TK-Money/blob/36aa9ff9488e1f596d8fc463d359bad91284455f/.ai/tasks/2026-12-09-icon-weight-policy.md) | [Account](../../tasks/active/account-persistence.md) |
+| 2026-12-10-persistent-tab-shell | [Evidence](../../tasks/2026-12-10-persistent-tab-shell.md) | [Pinned source](https://github.com/im-tnyx/TK-Money/blob/36aa9ff9488e1f596d8fc463d359bad91284455f/.ai/tasks/2026-12-10-persistent-tab-shell.md) | [Account](../../tasks/active/account-persistence.md) |
+| 2026-12-11-account-preactivation-gate-review | [Evidence](../../tasks/2026-12-11-account-preactivation-gate-review.md) | [Pinned source](https://github.com/im-tnyx/TK-Money/blob/36aa9ff9488e1f596d8fc463d359bad91284455f/.ai/tasks/2026-12-11-account-preactivation-gate-review.md) | [Account](../../tasks/active/account-persistence.md) |
+| 2026-12-11-account-retained-v3-baseline | [Evidence](../../tasks/2026-12-11-account-retained-v3-baseline.md) | [Pinned source](https://github.com/im-tnyx/TK-Money/blob/36aa9ff9488e1f596d8fc463d359bad91284455f/.ai/tasks/2026-12-11-account-retained-v3-baseline.md) | [Account](../../tasks/active/account-persistence.md) |
+| 2026-12-09-mobile-qa-build | [Evidence](../../tasks/2026-12-09-mobile-qa-build.md) | [Pinned source](https://github.com/im-tnyx/TK-Money/blob/36aa9ff9488e1f596d8fc463d359bad91284455f/.ai/tasks/2026-12-09-mobile-qa-build.md) | [Mobile QA](../../tasks/active/mobile-qa-build.md) |
+| Project and lifecycle checkpoint | [Evidence](2026-12-12-task-lifecycle-checkpoint.md) | Prior source SHA recorded in receipt | [Current router](../../current.md) |
+
+Archive delivery records remain in the [archive index](../../archive/2026/README.md); open acceptance belongs in the [current task router](../../current.md) and its assigned brief. Preserve exact historical hashes, scope limits, findings, owner reports and all unresolved acceptance. A legacy heading/link does not make its old next-action instructions current.
