@@ -2,16 +2,26 @@
 
 | Field | Value |
 | --- | --- |
-| Status | In progress — GOV36-R2 owner-directed PR #42 isolation; fresh validation/review open |
+| Status | In progress — GOV36-R3 main reconciliation and documentation consistency; fresh CI/review open |
 | Objective | Enable safe multi-agent resume with compact routing, explicit ownership and preserved evidence |
-| Implementation owner | ChatGPT / GOV36-R2; owner-directed cleanup, prior assignment GOV36-R1 |
+| Implementation owner | ChatGPT / GOV36-R3; GOV36-R2 superseded for this slice |
 | Coordinator | Repository owner |
-| Approval evidence | Owner previously authorized documentation governance and portable handoff. On 2026-12-12 owner explained intentional main rollback after incorrect normal merge of PR #42, requested removal of PR #42 from PR #36, and required careful verification. Authorization is limited to cleaning existing Draft PR #36, including a lease-checked rewrite of this branch only. No main, PR #42, settings, other branch, merge, or bypass mutation. |
-| Branch / base / prior observed HEAD | `docs/task-lifecycle-reconciliation` / `00b8759f504f28a3d9063368fa3ff31d30ae1ddf` / `a4be7a9f960f20363297fba9ef04fc8f2e658740` |
+| Approval evidence | Owner's `Go first` and subsequent `Go` after PR #36 audit and roadmap confirmation authorize latest-main synchronization and documentation consistency/context optimization on existing Draft PR #36. No guard/CI implementation, other-branch write, history rewrite, merge or bypass. |
+| Branch / base / prior observed HEAD | `docs/task-lifecycle-reconciliation` / `aabb7d4816c165476673d498b1aad77c4d67bd3d` / `0730c50a161df8ba5a02dac3dae5b84424c74fb7` |
 | PR | [Draft PR #36](https://github.com/im-tnyx/TK-Money/pull/36) |
 | Project sync | PENDING_SYNC — connector lacks direct Project field access; preserve canonical items, do not create duplicate or infer Done. Historical [owner CLI receipt](../evidence/2026/2026-12-12-task-lifecycle-checkpoint.md#project-3-reconciliation-checkpoint). Local worktree unavailable. |
 
+## GOV36-R3 current checkpoint
+
+Owner coordinates; ChatGPT/GOV36-R3 owns this bounded slice. [PR #43](https://github.com/im-tnyx/TK-Money/pull/43) delivered D04.10 Default Cash provisioning and approved synthetic Expo Go preview persistence by signed squash `aabb7d4816c165476673d498b1aad77c4d67bd3d` (sole parent `00b8759f504f28a3d9063368fa3ff31d30ae1ddf`; reviewed and delivered tree `c322da3cdf830c53f007e5a1114aca57228f6131`). PR #42's removed normal merge remains historical. No production, real or retained-data activation. Issue #9 directly observed open; PR #43 records its Project item Blocked, fresh direct Project read/local inspection PENDING_SYNC. Main post-merge [mobile and Expo Go card](https://github.com/im-tnyx/TK-Money/actions/runs/48995541257), [fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/48995541218), [attribution audit](https://github.com/im-tnyx/TK-Money/actions/runs/48995541271) PASS. PR #43 has a separate scoped owner risk disposition: 31 moderate affected entries, five inherited advisories, zero high/critical, synthetic development/public preview only, expiry 2026-12-26 23:59:59 UTC or earlier material change. Physical acceptance deferred, not PASS. No disposition transfers to PR #36 or future PRs.
+
+Preflight: prior base `00b8759f504f28a3d9063368fa3ff31d30ae1ddf`, governance HEAD `0730c50a161df8ba5a02dac3dae5b84424c74fb7`, latest main `aabb7d4816c165476673d498b1aad77c4d67bd3d`. 24 main-side changes including 22 non-Markdown paths, new D04.10 brief and shared router. Only overlap is .ai/current.md. Keep main-delivered blobs/modes except reconciled router; preserve all governance commits. Synchronize existing feature branch with prior HEAD and latest main as parents; non-force expected-head publication only. Allowed write paths: ten existing Markdown routing/acceptance records (router, this brief, Account/QA handoffs, finance acceptance, archive/evidence indexes, historical Account tracker, two Account architecture notes); no source/config/CI/signing/guard/settings changes relative to main. Preserve historical sections and anchors. Router 2–5 KB target. Fresh exact-head/base checks and independent review required; agent switching contract review is not runtime concurrency proof. No new feature, Project write, issue closure, release, merge or bypass.
+
+Next: validate full candidate tree, links and changed paths, recheck refs, publish and record exact SHA/checks in PR. Resolve remaining documentation consistency, including squash method and untrusted input boundaries, within approved scope. Guard expansion/checker require separate authorization.
+
 ## GOV36-R2 current checkpoint
+
+> **HISTORICAL — superseded by GOV36-R3.** Old main, recovery state and rewrite instructions below apply only to completed R2; no current authority.
 
 Owner coordinates; ChatGPT/GOV36-R2 owns this bounded recovery of the governance branch. Prior published head `a4be7a9f960f20363297fba9ef04fc8f2e658740` remains an immutable recovery reference; original governance head `1da09fbe24a73beb5c5b708ef6d7f3cbd5c277cf` and current main `00b8759f504f28a3d9063368fa3ff31d30ae1ddf` are the intended parents of the cleaned branch synchronization commit. Owner intentionally removed PR #42's normal merge `8a5bef3a4dd2b6e694f50c0b880885f0df9162bd` from main. At start PR #36 was 26 ahead, zero behind, 70 changed files. Complete trees show precisely 22 non-Markdown differences, all identical to PR #42; PR #42 also adds the D04.10 task and changes current.md. Restore all 22 paths to main, remove the D04.10 file absent from main, reconcile ten affected Markdown records, preserve every other blob/mode including all portable handoff/review rules and original 18 governance commits. No PR #42 ancestry or source admitted; no work lost from PR #42 itself. Use expected-old-head force-with-lease ONLY on `docs/task-lifecycle-reconciliation`; stop if refs or scope move. No main or other branch rewrite, merge, settings, guard, CI or Project changes. Current live main ruleset permits squash only; do not change it.
 
