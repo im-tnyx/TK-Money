@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #40 merged as `00b8759f504f28a3d9063368fa3ff31d30ae1ddf` with reviewed tree `e2dc8c8107f129ec4fa0c917d89f9caf7449c9ab`; D04.9 verified main CI, attribution fixtures/audit and exact-main Expo Go Projects-card publication. Android/iOS native acceptance and dependency remediation remain open; its temporary security risk acceptance is PR #40-specific. |
-| Active Task | [D04.10 Default Cash Account Provisioning and Expo Go preview runtime](tasks/2026-12-12-default-cash-account-provisioning.md) on `feat/default-cash-account`, published as [Draft PR #42](https://github.com/im-tnyx/TK-Money/pull/42). The owner authorized exactly-once provisioning per verified empty V0 database lifecycle, including indistinguishable recreated empty V0 synthetic storage. The completed [Account V10 integration](tasks/2026-12-11-account-v10-integration-preflight.md) and its unresolved acceptance records remain intact. |
-| Next action | Complete D04.10d.1 exact-head hosted checks and targeted independent re-review of the two corrected P2 findings. A separate PR #42 security disposition and owner merge authorization remain required. Issue #9 and its canonical Project #3 item remain Open/Blocked. Then D1, D2, D05 and final PR #31 reconciliation; no production activation. |
+| Status | D04.10 delivered on verified main `aabb7d4816c165476673d498b1aad77c4d67bd3d`; combined D1 delivery is receiving owner-requested continued review. Physical Android/iOS acceptance, independent review and PR-specific security disposition remain open. |
+| Active Task | [D1 Combined Payment Reminders and Expo Go correction](tasks/2026-12-12-payment-reminders.md), owner-authorized V11 migration and guarded live integration on `feat/payment-reminders`. [Draft PR #46](https://github.com/im-tnyx/TK-Money/pull/46); PR #31 remains integration reference. |
+| Next action | Focused review corrections and local validation passed; verify the revised exact-head hosted checks in existing PR #46. The owner explicitly selected continued review with PR #46 kept unmerged; merge/security acceptance is not authorized. Physical Android/iOS acceptance, production gates and Issue #9 remain open. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 

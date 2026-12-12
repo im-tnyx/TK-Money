@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useSyncExternalStore, type PropsWithChildren } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { createIntegratedAccountScreenAdapter } from '../../features/accounts/integrated-account-screen-adapter';
 import { getAccountStorageStartup } from './account-storage-startup';
@@ -12,14 +12,14 @@ import { resolveV10RuntimeAdmission } from './v10-runtime-admission';
 type Adapter = ReturnType<typeof createIntegratedAccountScreenAdapter>;
 export type V10AccountsSelection =
   Readonly<{ status: 'blocked' | 'restart-required'; adapter: null }> |
-  Readonly<{ status: 'selected'; adapter: Adapter; startup: ReturnType<typeof getAccountStorageStartup> }>;
+  Readonly<{ status: 'selected'; adapter: Adapter; startup: ReturnType<typeof getAccountStorageStartup>; getReminders: ReturnType<typeof getNativeV10DevelopmentOwner>['getReminders']; reconcileReminders: () => Promise<void> }>;
 
 function selectV10Development(): V10AccountsSelection {
   const config = Constants.expoConfig;
   const admission = resolveV10RuntimeAdmission({
     platform: Platform.OS, dev: typeof __DEV__ === 'boolean' ? __DEV__ : undefined,
     executionEnvironment: Constants.executionEnvironment, appOwnership: Constants.appOwnership,
-    expoVersion: Constants.expoVersion, expoRuntimeVersion: Constants.expoRuntimeVersion,
+    expoVersion: Constants.expoVersion, manifestRuntimeVersion: Constants.manifest2?.runtimeVersion,
     owner: config?.owner, slug: config?.slug, projectId: config?.extra?.eas?.projectId,
     previewMarker: config?.extra?.syntheticV10Preview, scopeKey: Constants.manifest2?.extra?.scopeKey,
   });
@@ -29,7 +29,7 @@ function selectV10Development(): V10AccountsSelection {
   try {
     const owner = getNativeV10DevelopmentOwner(admission);
     return Object.freeze({ status: 'selected', adapter: createIntegratedAccountScreenAdapter(owner, { automaticStartup: true }),
-      startup: getAccountStorageStartup(owner) });
+      startup: getAccountStorageStartup(owner), getReminders: owner.getReminders, reconcileReminders: owner.reconcileReminders });
   } catch {
     return Object.freeze({ status: 'restart-required', adapter: null });
   }
@@ -40,7 +40,18 @@ const AccountsContext = createContext<V10AccountsSelection | null>(null);
 
 export function AccountsProvider({ children }: PropsWithChildren) {
   useEffect(() => {
-    if (selection.status === 'selected') void selection.startup.start();
+    if (selection.status !== 'selected') return;
+    const selected = selection;
+    const reconcile = () => { void selected.reconcileReminders().catch(() => {}); };
+    const unsubscribe = selected.startup.subscribe(() => {
+      if (selected.startup.getSnapshot() === 'settled') reconcile();
+    });
+    if (selected.startup.getSnapshot() === 'settled') reconcile();
+    void selected.startup.start();
+    const listener = AppState.addEventListener('change', state => {
+      if (state === 'active') void selected.reconcileReminders().catch(() => {});
+    });
+    return () => { listener.remove(); unsubscribe(); };
     // Cleanup never closes process-owned storage or cancels in-flight SQLite.
   }, []);
   return <AccountsContext.Provider value={selection}>{children}</AccountsContext.Provider>;

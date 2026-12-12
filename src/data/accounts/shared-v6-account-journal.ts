@@ -416,3 +416,10 @@ export function createIsolatedSharedV10AccountOwner(open: () => Promise<SqliteDr
   });
   return Object.freeze({ ...createSharedV10AccountJournal(database), initialize: database.initialize, close: database.close });
 }
+
+/** Same-session full V10 financial evidence and both recovery lanes. V11
+ * invokes this only under its exact transaction-scoped schema capability. */
+export async function inspectSharedV10AccountJournalInSession(session: ReadSession) {
+  const slot = await readSlot(session, 10, captureV10);
+  return Object.freeze({ create: slot.state, bankLifecycle: slot.bankLifecycle });
+}

@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { usePaymentReminderEditor, type ReminderEditorRow } from './use-payment-reminder-editor';
+import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useAppTheme } from '../../shared/theme/theme-provider';
@@ -32,10 +33,11 @@ export function CreditUtilisationGauge({ utilisation, color }: { utilisation: Cr
   </View>;
 }
 
-/** Read-only detail. No billed payable or repayment action until statement and posting contracts exist. */
-export function CreditCardDetailSection({ card, reduceMotion }: { card: CreditCardDetailModel; reduceMotion: boolean }) {
+/** Financial detail remains read-only; reminders have a separate preference/OS boundary. */
+export function CreditCardDetailSection({ card, reduceMotion, accountId, interactive = true }: { card: CreditCardDetailModel; reduceMotion: boolean; accountId?: string; interactive?: boolean }) {
   const { colors, fontStyle, financialFontStyle, resolvedSurfaceStyle } = useAppTheme();
   const [sheet, setSheet] = useState<'utilisation' | 'reminders' | null>(null);
+  const reminders = usePaymentReminderEditor(accountId, sheet === 'reminders', interactive);
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
   const body = [typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }];
   const amount = [typographyTokens.financialAmount, financialFontStyle('600'), { color: colors.textPrimary }];
@@ -43,7 +45,7 @@ export function CreditCardDetailSection({ card, reduceMotion }: { card: CreditCa
   const utilisation = card.utilisation;
   const color = utilisation?.status === 'On Track' ? colors.creditUtilisationOnTrack :
     utilisation?.status === 'Utilised' ? colors.creditUtilisationUtilised : colors.destructive;
-  const close = () => setSheet(null);
+  const close = () => { if (!reminders.busy) setSheet(null); };
   const outstandingContent = <>
     <Text style={caption}>Outstanding</Text>
     <View style={styles.inline}>
@@ -80,13 +82,13 @@ export function CreditCardDetailSection({ card, reduceMotion }: { card: CreditCa
         <Text accessibilityLabel="Amount due: statement not available" style={amount}>{'\u2014'}</Text>
       </View>
       <Button label="Pay" size="sm" disabled accessibilityHint="Requires verified billing and repayment support" onPress={() => {}} />
-      <Button iconOnly variant="outline" tone="neutral" size="sm" accessibilityLabel="Manage Reminders"
+      <Button iconOnly variant="outline" tone="neutral" size="sm" accessibilityLabel="Manage Reminders" disabled={!interactive || !accountId}
         onPress={() => setSheet('reminders')} icon={({ color: iconColor, size }) => <DetailIcon name="bell" color={iconColor} size={size} />} />
     </View>
     <BottomSheet visible={sheet !== null} contentMounted={sheet !== null}
       title={sheet === 'utilisation' ? 'Your Credit Utilisation' : 'Manage Reminders'}
-      backdropLabel="Close credit card details" dismissAccessibilityLabel="Close" onDismiss={close} reduceMotion={reduceMotion}
-      footer={sheet === 'reminders' ? <Button label="Save" variant="filled" size="md" width="full" disabled onPress={() => {}} /> : undefined}>
+      backdropLabel="Close credit card details" dismissAccessibilityLabel="Close" onDismiss={close} dismissDisabled={reminders.busy} reduceMotion={reduceMotion}
+      footer={sheet === 'reminders' ? <Button label="Save" variant="filled" size="md" width="full" disabled={!reminders.canSave} onPress={reminders.save} /> : undefined}>
       {sheet === 'utilisation' && utilisation ? <>
         <CreditUtilisationGauge utilisation={utilisation} color={color} />
         <Text style={[body, { color, textAlign: 'center' }]}>{utilisation.status}</Text>
@@ -97,12 +99,21 @@ export function CreditCardDetailSection({ card, reduceMotion }: { card: CreditCa
         </View>
         <Text style={body}>Credit utilisation is the percentage of your credit limit used, estimated from your recorded outstanding balance.</Text>
         <Text style={body}>High utilisation may affect your credit score. The status is an app indicator, not a credit bureau score or issuer-reported availability.</Text>
-      </> : sheet === 'reminders' ? <ReminderDraft dueDay={card.dueDay} /> : null}
+      </> : sheet === 'reminders' ? <>
+        <ReminderDraft dueDay={card.dueDay} rows={reminders.rows} setRows={reminders.setRows} disabled={reminders.locked} />
+        <Text accessibilityLiveRegion="polite" style={caption}>{reminders.message}</Text>
+        <View style={styles.choices}>
+          <Button label="Reload Preferences" size="xs" variant="outline" disabled={reminders.busy} onPress={reminders.reload} />
+          <Button label="Allow Notifications" size="xs" variant="outline" disabled={reminders.locked} onPress={reminders.permission} />
+          <Button label="Check Scheduling" size="xs" variant="outline" disabled={reminders.locked} onPress={reminders.reconcile} />
+        </View>
+        <Text style={caption}>Local reminders use your device time and saved monthly due-day preference, not an issuer statement. Delete all rows and Save to disable. Notification text contains no financial amounts or account names.</Text>
+      </> : null}
     </BottomSheet>
   </>;
 }
 
-type Reminder = { id: number; days: number; minutes: number };
+type Reminder = ReminderEditorRow;
 const dayChoices = [0, 1, 3, 7, 15] as const;
 const timeChoices = [480, 540, 600, 720, 1080, 1260] as const;
 function formatTime(minutes: number) {
@@ -111,18 +122,16 @@ function formatTime(minutes: number) {
 }
 function formatDays(days: number) { return days === 0 ? 'On the Due Date' : days + (days === 1 ? ' Day Before' : ' Days Before'); }
 
-/** Local editor preview only. Never claim that a reminder is persisted or scheduled. */
-function ReminderDraft({ dueDay }: { dueDay: number | null }) {
+/** Controlled editor using the existing shared sheet/card geometry. */
+function ReminderDraft({ dueDay, rows, setRows, disabled }: { dueDay: number | null; rows: Reminder[];
+    setRows: Dispatch<SetStateAction<Reminder[]>>; disabled: boolean }) {
   const { colors, fontStyle } = useAppTheme();
-  const [rows, setRows] = useState<Reminder[]>(() => dueDay === null ? [] : [
-    { id: 1, days: 7, minutes: 540 }, { id: 2, days: 0, minutes: 540 },
-  ]);
-  const nextId = useRef(3);
+  const nextId = useRef(1000);
   const [editing, setEditing] = useState<{ id: number; field: 'days' | 'minutes' } | null>(null);
   const caption = [typographyTokens.caption, fontStyle('400'), { color: colors.textSecondary }];
   const body = [typographyTokens.secondary, fontStyle('400'), { color: colors.textPrimary }];
   function add() {
-    if (dueDay === null) return;
+    if (disabled || dueDay === null) return;
     const id = nextId.current++;
     setRows(old => {
       const candidate = dayChoices.flatMap(days => timeChoices.map(minutes => ({ days, minutes }))).find(x => !old.some(r => r.days === x.days && r.minutes === x.minutes));
@@ -130,7 +139,7 @@ function ReminderDraft({ dueDay }: { dueDay: number | null }) {
     });
   }
   function choose(value: number) {
-    if (!editing) return;
+    if (disabled || !editing) return;
     const item = rows.find(row => row.id === editing.id);
     if (!item) return;
     const changed = { ...item, [editing.field]: value };
@@ -145,31 +154,30 @@ function ReminderDraft({ dueDay }: { dueDay: number | null }) {
           <Text style={caption}>Due Date</Text>
           <Text style={body}>{dueDay === null ? '\u2014' : dueDay + ' of every month'}</Text>
         </View>
-        <Button label="Add Reminder" size="xs" variant="outline" disabled={dueDay === null || rows.length >= dayChoices.length * timeChoices.length} onPress={add} />
+        <Button label="Add Reminder" size="xs" variant="outline" disabled={disabled || dueDay === null || rows.length >= dayChoices.length * timeChoices.length} onPress={add} />
       </View>
     </Card>
     {rows.map(row => <Card key={row.id} border="outline">
       <View style={[styles.reminderContent, styles.row]}>
         <MaterialSymbol name="schedule" color={colors.textSecondary} size={accountFormTokens.leading.iconSize} />
         <View style={[styles.inline, styles.flex]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={'Edit days: ' + formatDays(row.days)} onPress={() => setEditing({ id: row.id, field: 'days' })}>
+          <Pressable accessibilityRole="button" accessibilityLabel={'Edit days: ' + formatDays(row.days)} disabled={disabled} onPress={() => setEditing({ id: row.id, field: 'days' })}>
             <Text style={[body, styles.editable]}>{formatDays(row.days)}</Text>
           </Pressable>
           <Text style={body}>at</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={'Edit time: ' + formatTime(row.minutes)} onPress={() => setEditing({ id: row.id, field: 'minutes' })}>
+          <Pressable accessibilityRole="button" accessibilityLabel={'Edit time: ' + formatTime(row.minutes)} disabled={disabled} onPress={() => setEditing({ id: row.id, field: 'minutes' })}>
             <Text style={[body, styles.editable]}>{formatTime(row.minutes)}</Text>
           </Pressable>
         </View>
-        <Button iconOnly size="xs" variant="outline" tone="neutral" accessibilityLabel="Delete reminder" onPress={() => {
+        <Button iconOnly size="xs" variant="outline" tone="neutral" accessibilityLabel="Delete reminder" disabled={disabled} onPress={() => {
           setRows(old => old.filter(item => item.id !== row.id)); if (editing?.id === row.id) setEditing(null);
         }} icon={({ color, size }) => <MaterialSymbol name="delete" color={color} size={size} />} />
       </View>
     </Card>)}
     {editing && <View style={styles.choices}>
-      {(editing.field === 'days' ? dayChoices : timeChoices).map(value => <Button key={value} size="xs" variant="outline"
+      {(editing.field === 'days' ? dayChoices : timeChoices).map(value => <Button key={value} size="xs" variant="outline" disabled={disabled}
         label={editing.field === 'days' ? formatDays(value) : formatTime(value)} onPress={() => choose(value)} />)}
     </View>}
-    <Text style={caption}>Reminder editor preview. Suggested reminders are not saved or scheduled.</Text>
   </>;
 }
 
