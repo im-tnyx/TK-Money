@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | D04.5c/D04.5d SDK compatibility and non-disruptive lifecycle correction authorized; local validation and publication review pending. |
-| Active Task | [Account lifecycle continuity](tasks/2026-12-12-account-continuity.md), existing Draft PR #40. |
-| Next action | Validate the controlled SDK and display-continuity corrections on feat/account-v10-integration; return separate patches and exact tree for publication review. Do not merge, create another PR or dispatch APK builds. Preserve native/security acceptance gaps and Project #3 PENDING_SYNC. |
+| Status | D04.6b.1 native custom-font regression: local candidate under validation; exact native cause/device acceptance blocking. D04.5c/d was published at 9ba339493de219c314d0477d0f9e9bc983b3423b. |
+| Active Task | [Native font rendering](tasks/2026-12-12-native-font-rendering.md), existing Draft PR #40. Previous [Account lifecycle continuity](tasks/2026-12-12-account-continuity.md) evidence remains historical. |
+| Next action | Validate the bounded native typography candidate and return patch/tree without publication. Verify failing device served commit, Expo Go build and all native font scenarios before acceptance. Preserve Account storage, security gates and Project #3 PENDING_SYNC; no push, merge or APK dispatch. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 

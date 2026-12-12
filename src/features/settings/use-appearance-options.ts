@@ -3,7 +3,7 @@ import type { TextStyle } from 'react-native';
 
 import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { accentOptions } from '../../shared/theme/accent-color';
-import { appFonts, resolveFontStyle } from '../../shared/theme/app-font';
+import { appFonts } from '../../shared/theme/app-font';
 import { surfaceStyles } from '../../shared/theme/surface-style';
 import { themeModes } from '../../shared/theme/theme-mode';
 import { useAppTheme } from '../../shared/theme/theme-provider';
@@ -24,11 +24,10 @@ export type AppearanceOptionRow = {
 export function useAppearanceOptions(group: PreferenceGroupName) {
   const {
     colors, isDark, isReady, isSaving, mode, setMode, surfaceStyle, resolvedSurfaceStyle, setSurfaceStyle,
-    accentColor, setAccentColor, requestedFont, resolvedFont, fontLoadStatus, loadedFonts, setFont, preloadFonts,
+    accentColor, setAccentColor, requestedFont, resolvedFont, fontLoadStatus, setFont, preloadFonts, fontStyle,
   } = useAppTheme();
   const [saveError, setSaveError] = useState<PreferenceGroupName | null>(null);
-  // Freeze font previews for this mounted sheet; preloading must not reflow its labels.
-  const [previewFonts] = useState(() => loadedFonts);
+  // Names are recovery controls, not render probes for the font being selected.
   useEffect(() => {
     if (group === 'font' && isReady) preloadFonts();
   }, [group, isReady, preloadFonts]);
@@ -62,7 +61,7 @@ export function useAppearanceOptions(group: PreferenceGroupName) {
     : group === 'font' ? appFonts.map((option): AppearanceOptionRow => ({
       key: option, label: appFontLabels[option], selected: isReady && resolvedFont === option,
       busy: requestedFont === option && fontLoadStatus === 'loading',
-      optionStyle: resolveFontStyle(option, '600', previewFonts.includes(option)),
+      optionStyle: fontStyle('600'),
       // The applied radio may also cancel another pending request; the manager deduplicates same requests and retries failures.
       onPress: () => { if (!disabled) { tap(); void setFont(option); } },
     }))
