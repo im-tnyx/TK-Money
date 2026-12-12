@@ -1,4 +1,7 @@
 import { verifyCashHistory } from '../accounts/cash-storage-evidence';
+import { writeCashCreateInSession } from '../accounts/cash-repository';
+import { prepareCashCreate } from '../../domain/accounts/cash/create-command';
+import type { CurrencyCode } from '../../shared/currency/currency-catalog';
 import { inspectCashJournalInSession, inspectSharedCashJournalInSession } from '../accounts/cash-journal';
 import { inspectSharedAccountJournalInSession, inspectSharedV4AccountJournalInSession, inspectSharedV5AccountJournalInSession } from '../accounts/shared-account-journal';
 import { CASH_JOURNAL_MIGRATIONS } from './cash-journal-migrations';
@@ -12,8 +15,8 @@ import { LOAN_MIGRATIONS } from './loan-migrations';
 import { INVESTMENT_MIGRATIONS } from './investment-migrations';
 import { inspectSharedV6AccountJournalInSession, inspectSharedV7AccountJournalInSession } from '../accounts/shared-v6-account-journal';
 import { inspectBankLifecycleInSession } from '../accounts/bank-lifecycle-journal';
-import { loadVerifiedBankLifecycleHistory, verifyPristineBankLifecycleHistory, verifyPristineCreditCardV6History, loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory, loadVerifiedV8SharedHistory, loadVerifiedV8SharedHistoryUnderOwnerSchema, loadVerifiedV9SharedHistory, loadVerifiedV9SharedHistoryUnderOwnerSchema } from '../accounts/shared-storage-evidence';
-import { createSqliteDatabase, SqliteFoundationError, type ReadSession, type SqliteDriver } from './database';
+import { loadVerifiedBankLifecycleHistory, verifyPristineBankLifecycleHistory, verifyPristineCreditCardV6History, loadVerifiedV6SharedHistory, loadVerifiedV7SharedHistory, loadVerifiedV8SharedHistory, loadVerifiedV8SharedHistoryUnderOwnerSchema, loadVerifiedV9SharedHistory, loadVerifiedV9SharedHistoryUnderOwnerSchema, loadVerifiedV10SharedHistory } from '../accounts/shared-storage-evidence';
+import { createFreshBootstrapSqliteDatabase, createSqliteDatabase, SqliteFoundationError, type ReadSession, type SqliteDriver } from './database';
 
 type SchemaRow = { name: string; type: string; sql: string };
 
@@ -440,8 +443,10 @@ export function createGuardedInvestmentFixtureDatabase(open: () => Promise<Sqlit
  * every original migration in one BEGIN IMMEDIATE transaction. No existing
  * checkpoint (or even V10) is admitted here; populated V10 uses its exact owner.
  * Expose no financial write or read session from this initialization capability. */
-export function createFreshV10DevelopmentDatabase(open: () => Promise<SqliteDriver>) {
-  const database = createSqliteDatabase(open, INVESTMENT_MIGRATIONS, {
+export function createFreshV10DevelopmentDatabase(open: () => Promise<SqliteDriver>, currency: CurrencyCode, effectiveDate: string) {
+  const command = prepareCashCreate({ kind: 'cash', name: 'Cash', currency, openingAmount: '0', effectiveDate,
+    operationKey: 'create:default-cash:v1', accountId: 'account:default-cash:v1', opening: null });
+  const database = createFreshBootstrapSqliteDatabase(open, INVESTMENT_MIGRATIONS, {
     async beforeMigrations(session, version) {
       requireConsistent(version === 0);
       // Repeat the manager's empty-schema precondition at this narrow policy
@@ -455,9 +460,35 @@ export function createFreshV10DevelopmentDatabase(open: () => Promise<SqliteDriv
       const integrity = await session.all<{ integrity_check: string }>('PRAGMA integrity_check', []);
       requireConsistent(integrity.length === 1 && integrity[0].integrity_check === 'ok');
       // Trusted schema names come only from the unchanged migration plan.
-      // Bootstrap admits no financial rows, identities, receipts or recovery.
+      // This real pre-provisioning invariant must precede the trusted write.
       for (const table of expectedSchema(10).values()) {
         if (table.type === 'table') requireConsistent(await session.first(`SELECT 1 FROM ${table.name} LIMIT 1`, []) === null);
+      }
+    },
+  }, {
+    async write(session) {
+      const result = await writeCashCreateInSession(session, command,
+        { kind: 'new-or-replay', rawName: 'Cash', rawOpeningAmount: '0' });
+      requireConsistent(result.status === 'created' && result.accountId === command.account.id);
+    },
+    async verify(session) {
+      await verifySchema(session, 10);
+      requireConsistent((await session.first<{ foreign_keys: number }>('PRAGMA foreign_keys', []))?.foreign_keys === 1);
+      const integrity = await session.all<{ integrity_check: string }>('PRAGMA integrity_check', []);
+      requireConsistent(integrity.length === 1 && integrity[0].integrity_check === 'ok');
+      const verified = await loadVerifiedV10SharedHistory(session);
+      requireConsistent(verified.history.accounts.length === 1 && verified.history.events.length === 0 &&
+        verified.receipts.length === 1 && verified.projection.accounts.length === 1);
+      const account = verified.history.accounts[0], receipt = verified.receipts[0], balance = verified.projection.accounts[0];
+      requireConsistent(account.id === command.account.id && account.name === 'Cash' && account.type === 'cash' &&
+        account.status === 'active' && account.currency === currency && balance.accountId === account.id &&
+        balance.balance.currency === currency && balance.balance.minorUnits === 0 &&
+        receipt.operation_key === command.operationKey && receipt.result_account_id === account.id &&
+        receipt.canonical_payload === command.canonicalPayload);
+      for (const table of expectedSchema(10).values()) {
+        if (table.type === 'table' && table.name !== 'accounts' && table.name !== 'account_create_operations') {
+          requireConsistent(await session.first(`SELECT 1 FROM ${table.name} LIMIT 1`, []) === null);
+        }
       }
     },
   });

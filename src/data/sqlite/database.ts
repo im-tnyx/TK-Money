@@ -15,6 +15,12 @@ export type SqliteInitializationPolicy = Readonly<{
   beforeMigrations(session: ReadSession, fromVersion: number): Promise<void>;
   afterMigrations(session: ReadSession, toVersion: number): Promise<void>;
 }>;
+/** Only the trusted fresh-V0 factory may supply a write between its verified
+ * empty post-migration foundation and the final read-only postcondition. */
+type FreshBootstrapPolicy = Readonly<{
+  write(session: WriteSession): Promise<void>;
+  verify(session: ReadSession): Promise<void>;
+}>;
 export type SqliteErrorCode = 'initialization' | 'invalid-migrations' | 'unsupported-schema' | 'migration-pending' |
   'foreign-keys' | 'statement' | 'transaction' | 'rollback' | 'closed-session' | 'unusable';
 
@@ -41,7 +47,8 @@ async function atomic<T>(driver: SqliteDriver, work: () => Promise<T>): Promise<
   }
 }
 
-async function initialize(driver: SqliteDriver, migrations: readonly Migration[], policy?: SqliteInitializationPolicy): Promise<void> {
+async function initialize(driver: SqliteDriver, migrations: readonly Migration[], policy?: SqliteInitializationPolicy,
+    freshBootstrap?: FreshBootstrapPolicy): Promise<void> {
   if (migrations.some((migration, index) => migration.version !== index + 1 || !migration.sql.trim())) {
     throw new SqliteFoundationError('invalid-migrations');
   }
@@ -64,6 +71,10 @@ async function initialize(driver: SqliteDriver, migrations: readonly Migration[]
     }
     if (await driver.first('PRAGMA foreign_key_check', [])) throw new SqliteFoundationError('foreign-keys');
     if (policy) await scoped(driver, ({ first, all }) => policy.afterMigrations(Object.freeze({ first, all }), migrations.length));
+    if (freshBootstrap && version === 0) {
+      await scoped(driver, freshBootstrap.write);
+      await scoped(driver, ({ first, all }) => freshBootstrap.verify(Object.freeze({ first, all })));
+    }
   });
 }
 
@@ -103,7 +114,8 @@ async function scoped<T>(driver: SqliteDriver, work: (session: WriteSession) => 
  * Only trusted repository SQL is accepted; callbacks must not re-enter this manager.
  * Native opening, privacy policy and adapter wiring are separate activation gates.
  */
-export function createSqliteDatabase(open: () => Promise<SqliteDriver>, migrations = INITIAL_MIGRATIONS, initializationPolicy?: SqliteInitializationPolicy) {
+function createDatabase(open: () => Promise<SqliteDriver>, migrations: readonly Migration[],
+    initializationPolicy?: SqliteInitializationPolicy, freshBootstrap?: FreshBootstrapPolicy) {
   const plan = migrations.map(({ version, sql }) => ({ version, sql }));
   let connection: SqliteDriver | undefined;
   let unusable = false;
@@ -131,7 +143,7 @@ export function createSqliteDatabase(open: () => Promise<SqliteDriver>, migratio
       throw new SqliteFoundationError('initialization');
     }
     try {
-      await initialize(driver, plan, initializationPolicy);
+      await initialize(driver, plan, initializationPolicy, freshBootstrap);
       connection = driver;
       return driver;
     } catch (error) {
@@ -158,4 +170,16 @@ export function createSqliteDatabase(open: () => Promise<SqliteDriver>, migratio
     }),
     close: () => enqueue(async () => { if (connection) await discard(connection); }),
   });
+}
+
+export function createSqliteDatabase(open: () => Promise<SqliteDriver>, migrations = INITIAL_MIGRATIONS,
+    initializationPolicy?: SqliteInitializationPolicy) {
+  return createDatabase(open, migrations, initializationPolicy);
+}
+
+/** Separate capability; ordinary initialization policies remain read-only. The
+ * fresh factory must independently reject every non-V0 schema in its policy. */
+export function createFreshBootstrapSqliteDatabase(open: () => Promise<SqliteDriver>, migrations: readonly Migration[],
+    initializationPolicy: SqliteInitializationPolicy, freshBootstrap: FreshBootstrapPolicy) {
+  return createDatabase(open, migrations, initializationPolicy, freshBootstrap);
 }

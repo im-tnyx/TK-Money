@@ -28,7 +28,8 @@ test('actual root provider mounts once, blocks production and selects only inert
   assert.equal((layout.match(/<AccountsProvider>/g) ?? []).length, 1);
   assert.match(layout, /<CurrencyProvider><AccountsProvider><AppStack \/><\/AccountsProvider><\/CurrencyProvider>/);
   assert.doesNotMatch(provider, /createNativeAccountsOwner|createNativeSqliteDatabase|useAccountsRoot|useSyntheticAccountsRoot|blockedLegacy/);
-  assert.match(provider, /typeof __DEV__ === 'undefined' \|\| !__DEV__ \|\| \(Platform.OS !== 'android' && Platform.OS !== 'ios'\)/);
+  assert.match(provider, /resolveV10RuntimeAdmission\(\{/);
+  assert.match(provider, /if \(!admission\) \{\s*return Object.freeze\(\{ status: 'blocked', adapter: null \}\)/);
   assert.match(provider, /return Object.freeze\(\{ status: 'blocked', adapter: null \}\)/);
   assert.equal((provider.match(/\bgetNativeV10DevelopmentOwner\(/g) ?? []).length, 1);
   assert.match(provider, /createIntegratedAccountScreenAdapter\(owner, \{ automaticStartup: true \}\)/);
