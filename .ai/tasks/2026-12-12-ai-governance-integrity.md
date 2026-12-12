@@ -1,6 +1,10 @@
 # AI governance integrity expansion
 
-## Current checkpoint — security review before delivery
+## Current checkpoint — owner-accepted access limitation
+
+The Owner elected instruction-based governance with the existing repository, GitHub account and Agent connection. Technical access separation remains NOT ESTABLISHED: authenticated principal im-tnyx has Admin access and PR-only integrity bypass capability. The residual risk is OWNER_ACCEPTED_LIMITATION for the current TK-Money setup; no mandatory new identity, repository or account. Instructions do not technically restrict credential privileges. See the [guard contract](../../docs/commit-attribution-guard.md#agent-and-human-owner-access-separation) and [canonical governance brief](2026-12-12-ai-governance-v2.md). Do not treat this as a technical PASS or permission to bypass, change access or merge. Both App required checks, independent exact-head review and all other security conditions remain. Prior `c3f3feadf6188888d369187485de1dbb0b0c42b0` review and CI are historical after this docs-only correction; verify the new revision. No Agent bypass, no ruleset or credential changes, no merge.
+
+## Historical checkpoint — security review before delivery
 
 The Owner directed merge-ready preparation only, no merge. Real Phase 7.2 Agent switching and Phase 7.3 parallel coordination are post-merge operational follow-ups (NOT_RUN); see the [canonical governance brief](2026-12-12-ai-governance-v2.md). They are not pre-merge blockers for this delivery. This does not defer or waive the independent exact-head security review, required App checks, access-separation blocker or human-only exception prerequisites. Prior integrated head `535cb1be6cac2a38ae927d326210621d1ced1e9c`: candidate integrity 48/48 and attribution 501/501 PASS; trusted integrity FAIL on six protected paths. Implementer self-review observed no weakening of the existing path matcher; independent review and fresh current-head evidence remain required. No change to code, protection or access; do not merge.
 
