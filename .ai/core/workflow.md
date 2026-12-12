@@ -35,3 +35,7 @@ Record actual tested SHA/environment, required-vs-supplemental status from live 
 | BLOCKED | Failed/unavailable required gate, unresolved blocker, ownership ambiguity or missing required authorization prevents safe progress or merge. |
 
 Use the most restrictive applicable result: BLOCKED > PARTIAL > REVIEW > PASS. Never use PARTIAL to conceal a failed required gate. Reconcile the existing canonical Project item using [PROJECTS.md](../../.github/PROJECTS.md); record PENDING_SYNC if capability, authorization or verification is missing. Follow [post-merge sync](../../.github/POST-MERGE-SYNC.md). No automatic merge, issue closure, release, signing activation or protection bypass.
+
+## Merge authorization
+
+Follow [root Git and publication rules](../../AGENTS.md#git-and-publication) and [pre-merge confirmation](../../.github/REVIEW_GUIDE.md#pre-merge-owner-confirmation). Present the exact PR/revision, scope, validation, review, remaining gates and merge route, then obtain separate owner permission. Only an authorized normal non-bypass merge with all gates satisfied may be executed by an agent. Material changes invalidate confirmation. Eligible integrity-only bypass is performed personally by the human owner in GitHub's UI under existing guard policy; agents never perform or automate any bypass, even using owner credentials. No auto-merge or alternative route to evade checks.

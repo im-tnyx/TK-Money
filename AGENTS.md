@@ -11,7 +11,7 @@ These instructions apply to coding agents working in this repository.
 
 ## Product context and source of truth
 
-TK Money is an offline-first personal finance app planned for Android and iOS. React Native, TypeScript, and Expo are the planned stack. The first implementation milestone is a TypeScript scaffold that opens in Expo Go on both platforms.
+TK Money is an offline-first personal finance app for Android and iOS using React Native, TypeScript, and Expo. Distinguish delivered, tested, inactive and planned functionality; delivery does not prove financial or native activation.
 
 - Use [README.md](README.md) for product scope and milestones, and [.ai/README.md](.ai/README.md) for agent context.
 - Use checked-in source and configuration to establish actual behavior. Use approved product decisions and ADRs to establish intended behavior. Task briefs and linked issues or PRs record work in progress and evidence.
@@ -21,9 +21,9 @@ TK Money is an offline-first personal finance app planned for Android and iOS. R
 ## Start or resume a task
 
 1. Verify the repository, branch, HEAD, and working tree. Preserve unrelated work. For GitHub-only work, verify the remote refs and PR head and record that local working-tree checks were unavailable.
-2. Read the applicable `AGENTS.md` files from the repository root down to each target directory. Recheck the applicable instructions when the scope reaches another directory. Read [.ai/current.md](.ai/current.md), the assigned brief, and only the references relevant to that task. Check its acceptance criteria, ownership, and next action, and reconcile linked GitHub issues, PRs, and checks with the latest code.
+2. Read the applicable `AGENTS.md` files from the repository root down to each target directory. Recheck the applicable instructions when the scope reaches another directory. Read [.ai/current.md](.ai/current.md), the assigned branch's brief, [task routing and handoff](.ai/core/workflow.md), and only relevant references. Historical evidence is not current instruction or authority; never load archives wholesale. Check its acceptance criteria, ownership, and next action, and reconcile linked GitHub issues, PRs, and checks with the latest code.
 3. Confirm the requested scope. For implementation that spans sessions, involves multiple agents, or needs a durable design decision, use [.ai/tasks/TEMPLATE.md](.ai/tasks/TEMPLATE.md) for a focused brief. Record the approved scope, affected paths, dependencies, acceptance criteria, and validation.
-4. Inspect the affected code and configuration, make the smallest reviewable change, validate it, and record the result. Routine steps inside the approved scope can proceed. Bring changes to finance contracts, persistent data migrations, identity, cloud, or other scope expansions back to the owner for a decision.
+4. Inspect the affected code and configuration, make the smallest reviewable change, validate it, and record the result. Routine steps inside the approved scope can proceed. Bring new features, unapproved product-visible UI/UX, finance contracts, persistent data migrations, identity, cloud, or other scope expansions back to the owner for a decision.
 
 A tracker item, design proposal, review comment, or passing check can establish context. The owner's instruction establishes the scope for implementation.
 
@@ -68,4 +68,8 @@ A tracker item, design proposal, review comment, or passing check can establish 
 
 - Preserve unrelated user changes and legitimate Git author and committer identities. Record agent identity in the task brief. Omit automated AI self-credit and AI co-author trailers from commits and PRs.
 - Review the full final squash or merge message for attribution. Follow the [commit attribution guard guide](docs/commit-attribution-guard.md) for scanner coverage and activation evidence.
-- Publish only the requested branch and files. Obtain separate, action-specific owner approval before merging, rewriting published history, deleting branches, or changing GitHub protection settings.
+- Publish only the requested branch and files. Obtain separate, action-specific owner approval before rewriting published history, deleting branches, or changing GitHub protection settings. Never change or evade protections to merge.
+- **Every merge requires owner confirmation:** first present the PR's purpose, actual changes, exact reviewed HEAD/base, required checks, review/findings, outstanding acceptance, merge method and whether bypass is needed. Follow the [pre-merge confirmation contract](.github/REVIEW_GUIDE.md#pre-merge-owner-confirmation). Then wait for explicit owner permission for that PR/revision. General continuation, implementation approval, green CI, formal review approval or previous merge permission is not authorization.
+- **Normal merge:** agents may merge only with that separate permission, all applicable gates satisfied, and a verified non-bypass route. Recheck live HEAD/base, checks and review immediately before execution; material changes invalidate permission. No auto-merge, admin/force merge, direct protected-target push or alternate route to evade checks.
+- **Bypass merge: human owner only.** Agents never perform or automate any bypass, even using owner credentials or after permission. For an eligible protected-path integrity exception, follow the [guard contract](docs/commit-attribution-guard.md#changes-to-protected-files): exact-head App 5032971 attribution success, independent review, runner evidence of solely reviewed protected-path failure, and all other applicable gates satisfied. Report and stop; only the human owner personally uses the existing PR-only integrity bypass in GitHub's UI. Attribution failure, unrelated failed/incomplete required checks or unresolved blockers are not eligible. No protection weakening or false PASS.
+- After a verified merge, record the merge SHA and follow [post-merge sync](.github/POST-MERGE-SYNC.md); never claim completion without read-back.

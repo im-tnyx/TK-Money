@@ -38,7 +38,8 @@ Maintain a current checkpoint, not a transcript. Use [task routing and handoff](
 
 - Required vs supplemental checks from live rules; distinguish concrete security findings from infrastructure failures. Record skipped/unavailable checks and why.
 - Independent review: Performed / Skipped / Unavailable / Deferred. Record reviewer relationship, review type, exact reviewed SHA, findings and dispositions; never infer formal GitHub approval.
-- Handoff outcome: PASS / REVIEW / PARTIAL / BLOCKED (see workflow); owner merge authorization, if separately obtained, is distinct.
+- Handoff outcome: PASS / REVIEW / PARTIAL / BLOCKED (see workflow); owner merge authorization is distinct.
+- Pre-merge confirmation: [report](../../.github/REVIEW_GUIDE.md#pre-merge-owner-confirmation), PR/HEAD/base, actual work, tests, review, remaining gates, normal vs human-owner-only bypass route and proposed method. Record explicit owner permission only after the report for that revision. Agents never execute bypass.
 
 ## Handoff
 

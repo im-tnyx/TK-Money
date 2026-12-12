@@ -8,3 +8,20 @@
 5. Check the [GitHub Project tracking guide](PROJECTS.md): canonical item, exact-head review evidence, actual status, open blockers and pending sync. Review approval alone must not mark the task Done or authorize a merge.
 
 The templates document review evidence. Verify required reviews and checks against the rules GitHub currently enforces on the target branch.
+
+## Pre-merge owner confirmation
+
+Before asking for permission, send the owner an evidence-backed report:
+
+| Field | Required evidence |
+| --- | --- |
+| Identity | Repository, PR URL/number, source and target branches, exact reviewed HEAD and observed base |
+| Work | Purpose, actual changes, affected paths/areas, approved scope and exclusions |
+| Validation | Exact-head tests, required checks and results, App-owned attribution/integrity, skipped/unavailable evidence and remaining acceptance |
+| Review | Reviewer, independence, reviewed SHA, formal review state, findings and blockers |
+| Route | Normal non-bypass, human-owner-only eligible integrity exception, or blocked; proposed method and post-merge sync |
+| Decision | Explicit permission for this PR and reviewed revision, requested after this report |
+
+Normal merge: wait for the owner's response, verify live refs/checks/reviews and confirmed non-bypass route immediately before execution. All applicable gates must pass. Material changes to HEAD, base, scope, checks, review or route require fresh confirmation. General continuation, implementation authorization, green CI or review approval is not permission to merge.
+
+Bypass: follow the [guard contract](../docs/commit-attribution-guard.md#changes-to-protected-files). Eligible integrity-only exception requires exact-head App 5032971 attribution success, independent review, runner evidence of solely reviewed protected paths and all other applicable gates. Only the human owner personally performs the existing PR-only bypass in GitHub's UI. Agents never perform or automate any bypass even using owner credentials. Attribution failure, unrelated required failures, incomplete gates and unresolved blockers are not eligible. No auto-merge, protection weakening or alternate publication routes. Record actual merge SHA and post-merge sync only after verified events.

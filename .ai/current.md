@@ -11,7 +11,7 @@ Routing only: not authorization, product truth, a backlog or a live CI/Project s
 | Maintenance | [Draft PR #36](https://github.com/im-tnyx/TK-Money/pull/36), `docs/task-lifecycle-reconciliation`: [AI governance v2 / lifecycle reconciliation](tasks/2026-12-12-ai-governance-v2.md) |
 | Coordinator / writer | Repository owner coordinates; assigned documentation implementation session owns this bounded slice only |
 | Next action | Verify the new documentation head and exact-head checks; classify remaining mixed-scope records and separate live handoffs from evidence within the approved PR #36 scope. |
-| Boundary | No source, dependency, workflow, signing, native activation, protected-path edit, release, cross-branch write or merge authorized by this pointer. |
+| Boundary | No source, dependency, CI workflow, signing, native activation, release, cross-branch write or merge authorized by this pointer. Owner separately approved the bounded AGENTS.md upgrade in the maintenance brief. Bypass is human-owner-only; no merge permission exists. |
 
 ## Separate active implementation branches
 
