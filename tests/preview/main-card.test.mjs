@@ -62,7 +62,8 @@ test('same-run SDK artifacts bind both platform bundles to main commit and publi
       cliExists: () => true, verifySource: () => head,
       execute: bin => JSON.stringify(bin === process.execPath ? {
         owner: 'tnyx-23', slug: 'tanik', sdkVersion: '58.0.0', runtimeVersion: { policy: 'sdkVersion' },
-        extra: { eas: { projectId: '2c9820da-ab05-4bd0-9cf5-f6c646667cc5' } },
+        extra: { eas: { projectId: '2c9820da-ab05-4bd0-9cf5-f6c646667cc5' },
+          syntheticV10Preview: 'tk-money-synthetic-v10-expo-go-v1' },
         updates: { url: 'https://u.expo.dev/2c9820da-ab05-4bd0-9cf5-f6c646667cc5' },
       } : [{ name: branch, updates: ++lists === 1 ? [] : ['android', 'ios'].map(platform => ({
         platform, id: platform === 'ios' ? '11111111-1111-1111-1111-111111111111' : '22222222-2222-2222-2222-222222222222',

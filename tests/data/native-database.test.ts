@@ -384,7 +384,11 @@ test('fresh V10 development admission is inert, exclusive, development-only and 
     globalThis.__DEV__ = true;
     assert.throws(() => native.createReservedSyntheticConnectionOpener({}, 'unknown'), unusable);
     const owner = first.getNativeV10DevelopmentOwner();
+    const policy = require('./src/platform/accounts/isolated-account-upgrade-orchestrator.ts').V10_DEFAULT_CASH_STARTUP_POLICY;
+    assert.equal(owner.startupPolicy, policy);
     assert.strictEqual(next.getNativeV10DevelopmentOwner(), owner);
+    const coordinator = require('./src/platform/accounts/account-storage-startup.ts').getAccountStorageStartup(owner);
+    assert.strictEqual(reevaluate('./src/platform/accounts/account-storage-startup.ts').getAccountStorageStartup(owner), coordinator);
     assert.equal(owner.getSnapshot().status, 'idle');
     assert.throws(() => v3.getNativeSyntheticAccountsOwner(), unusable);
     assert.throws(() => first.getNativeV10AccountCandidate(), unusable);
@@ -404,5 +408,85 @@ test('fresh V10 development admission is inert, exclusive, development-only and 
     assert.equal(owner.getSnapshot().status, 'idle');
     assert.throws(() => v10.getNativeV10DevelopmentOwner(), error => error.code === 'unusable');
     assert.equal(owner.getSnapshot().status, 'idle');
+  `);
+});
+
+test('D04.10d.1 retained PR40 idle owner and coordinator require restart without starting or replacing storage', () => {
+  executeOwnershipFixture(`
+    const native = require('./src/data/sqlite/native-database.ts');
+    const startupModule = require('./src/platform/accounts/account-storage-startup.ts');
+    const candidate = require('./src/platform/accounts/native-v10-account-candidate.ts');
+    let opens = 0, starts = 0, closes = 0;
+    const old = Object.freeze({ startupPolicy: 'atomic-empty-or-exact-v10',
+      getSnapshot: () => ({ status: 'idle' }), initialize: async () => { starts++; return true; },
+      close: async () => { closes++; return true; } });
+    native.createProcessExclusiveConnectionOpener(async () => { opens++; throw new Error('unexpected open'); },
+      { owner: old, version: 'v10-development' });
+    const coordinator = startupModule.getAccountStorageStartup(old);
+    assert.equal(coordinator.getSnapshot(), 'idle');
+    assert.throws(() => candidate.getNativeV10DevelopmentOwner(), /Fully restart/);
+    assert.throws(() => reevaluate('./src/platform/accounts/native-v10-account-candidate.ts').getNativeV10DevelopmentOwner(), /Fully restart/);
+    assert.strictEqual(reevaluate('./src/platform/accounts/account-storage-startup.ts').getAccountStorageStartup(old), coordinator);
+    assert.equal(coordinator.getSnapshot(), 'idle');
+    assert.equal(starts, 0); assert.equal(opens, 0); assert.equal(closes, 0);
+    assert.strictEqual(native.getOrCreateSyntheticComposition('v10-development', () => { throw new Error('replacement'); }), old);
+  `);
+});
+
+test('D04.10d.1 retained PR40 in-flight empty bootstrap finishes under its original owner and blocks new admission', () => {
+  executeOwnershipFixture(`
+    const { DatabaseSync } = require('node:sqlite');
+    const { mkdtempSync, rmSync } = require('node:fs');
+    const { tmpdir } = require('node:os');
+    const { join } = require('node:path');
+    const native = require('./src/data/sqlite/native-database.ts');
+    const { createSqliteDatabase } = require('./src/data/sqlite/database.ts');
+    const { INVESTMENT_MIGRATIONS } = require('./src/data/sqlite/investment-migrations.ts');
+    const { getAccountStorageStartup } = require('./src/platform/accounts/account-storage-startup.ts');
+    const candidate = require('./src/platform/accounts/native-v10-account-candidate.ts');
+    const dir = mkdtempSync(join(tmpdir(), 'tk-retained-owner-'));
+    const path = join(dir, 'old.db');
+    let entered, release, active = 0, opens = 0, closes = 0, commits = 0;
+    const atBegin = new Promise(resolve => { entered = resolve; });
+    const gate = new Promise(resolve => { release = resolve; });
+    let database;
+    const old = Object.freeze({ startupPolicy: 'atomic-empty-or-exact-v10',
+      initialize: () => database.initialize(), close: () => database.close(),
+      getSnapshot: () => ({ status: 'migrating' }) });
+    const open = native.createProcessExclusiveConnectionOpener(async () => {
+      opens++; active++;
+      const db = new DatabaseSync(path);
+      return {
+        exec: async sql => { db.exec(sql); if (sql === 'BEGIN IMMEDIATE') { entered(); await gate; } if (sql === 'COMMIT') commits++; },
+        first: async (sql, params) => db.prepare(sql).get(...params) ?? null,
+        all: async (sql, params) => db.prepare(sql).all(...params),
+        run: async (sql, params) => ({ changes: Number(db.prepare(sql).run(...params).changes) }),
+        close: async () => { db.close(); active--; closes++; },
+      };
+    }, { owner: old, version: 'v10-development' });
+    database = createSqliteDatabase(open, INVESTMENT_MIGRATIONS);
+    try {
+      const startup = getAccountStorageStartup(old);
+      const pending = startup.start();
+      await atBegin;
+      assert.equal(startup.getSnapshot(), 'running');
+      assert.equal(opens, 1); assert.equal(active, 1); assert.equal(commits, 0);
+      assert.throws(() => candidate.getNativeV10DevelopmentOwner(), /Fully restart/);
+      assert.strictEqual(getAccountStorageStartup(old), startup);
+      assert.strictEqual(reevaluate('./src/platform/accounts/account-storage-startup.ts').getAccountStorageStartup(old), startup);
+      assert.equal(startup.getSnapshot(), 'running');
+      assert.equal(opens, 1); assert.equal(active, 1); assert.equal(closes, 0);
+      release(); await pending;
+      assert.equal(startup.getSnapshot(), 'settled');
+      assert.equal(commits, 1);
+      await database.close();
+      assert.equal(active, 0); assert.equal(closes, 1);
+      const disk = new DatabaseSync(path, { readOnly: true });
+      try {
+        assert.equal(disk.prepare('PRAGMA user_version').get().user_version, 10);
+        assert.equal(disk.prepare('SELECT COUNT(*) AS n FROM accounts').get().n, 0);
+      } finally { disk.close(); }
+      assert.throws(() => candidate.getNativeV10DevelopmentOwner(), /Fully restart/);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   `);
 });
