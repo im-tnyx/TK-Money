@@ -17,7 +17,7 @@ const brokenCard = () => [{ name: 'tk-preview', updates: [] },
   { name: 'expo-go-preview', updates: [update('ios')] }];
 const configFixture = () => ({
   owner: 'tnyx-23', slug: 'tanik', sdkVersion: '58.0.0',
-  extra: { eas: { projectId: '2c9820da-ab05-4bd0-9cf5-f6c646667cc5' } },
+  extra: { eas: { projectId: '2c9820da-ab05-4bd0-9cf5-f6c646667cc5' }, syntheticV10Preview: 'tk-money-synthetic-v10-expo-go-v1' },
   updates: { url: 'https://u.expo.dev/2c9820da-ab05-4bd0-9cf5-f6c646667cc5' },
   runtimeVersion: { policy: 'sdkVersion' },
 });
@@ -120,12 +120,15 @@ test('Expo Go publication uses an SDK runtime while normal EAS config retains fi
   const previous = process.env.TANIK_EXPO_GO_PREVIEW;
   try {
     delete process.env.TANIK_EXPO_GO_PREVIEW;
-    assert.deepEqual(configure({ config: {} }).runtimeVersion, { policy: 'fingerprint' });
+    const normal = configure({ config: { extra: { syntheticV10Preview: 'untrusted' } } });
+    assert.deepEqual(normal.runtimeVersion, { policy: 'fingerprint' });
+    assert.equal(normal.extra.syntheticV10Preview, undefined);
     process.env.TANIK_EXPO_GO_PREVIEW = '1';
     const config = configure({ config: { sdkVersion: '58.0.0' } });
     assert.deepEqual(config.runtimeVersion, { policy: 'sdkVersion' });
     assert.equal(await getRuntimeVersionAsync('.', config, 'ios'), 'exposdk:58.0.0');
     assert.equal(config.extra.eas.projectId, '2c9820da-ab05-4bd0-9cf5-f6c646667cc5');
+    assert.equal(config.extra.syntheticV10Preview, 'tk-money-synthetic-v10-expo-go-v1');
   } finally {
     if (previous === undefined) delete process.env.TANIK_EXPO_GO_PREVIEW;
     else process.env.TANIK_EXPO_GO_PREVIEW = previous;
