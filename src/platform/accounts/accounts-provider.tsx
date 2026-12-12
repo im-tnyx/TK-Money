@@ -19,7 +19,7 @@ function selectV10Development(): V10AccountsSelection {
   const admission = resolveV10RuntimeAdmission({
     platform: Platform.OS, dev: typeof __DEV__ === 'boolean' ? __DEV__ : undefined,
     executionEnvironment: Constants.executionEnvironment, appOwnership: Constants.appOwnership,
-    expoVersion: Constants.expoVersion, expoRuntimeVersion: Constants.expoRuntimeVersion,
+    expoVersion: Constants.expoVersion, manifestRuntimeVersion: Constants.manifest2?.runtimeVersion,
     owner: config?.owner, slug: config?.slug, projectId: config?.extra?.eas?.projectId,
     previewMarker: config?.extra?.syntheticV10Preview, scopeKey: Constants.manifest2?.extra?.scopeKey,
   });
