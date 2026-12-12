@@ -1,33 +1,23 @@
 import { createContext, useContext, useEffect, useSyncExternalStore, type PropsWithChildren } from 'react';
 import { Platform } from 'react-native';
-import Constants from 'expo-constants';
 import { createIntegratedAccountScreenAdapter } from '../../features/accounts/integrated-account-screen-adapter';
 import { getAccountStorageStartup } from './account-storage-startup';
 import { getNativeV10DevelopmentOwner } from './native-v10-account-candidate';
-import { resolveV10RuntimeAdmission } from './v10-runtime-admission';
 
 // Production remains blocked. Select only the new-file V10 owner; selection
-// is inert and does not initialize storage. An incompatible retained owner
-// rejects admission during Fast Refresh. Fail closed until a full restart.
+// is inert and does not initialize storage. A stale V3 runtime may reject the
+// canonical admission during Fast Refresh. Fail closed until a full restart.
 type Adapter = ReturnType<typeof createIntegratedAccountScreenAdapter>;
 export type V10AccountsSelection =
   Readonly<{ status: 'blocked' | 'restart-required'; adapter: null }> |
   Readonly<{ status: 'selected'; adapter: Adapter; startup: ReturnType<typeof getAccountStorageStartup> }>;
 
 function selectV10Development(): V10AccountsSelection {
-  const config = Constants.expoConfig;
-  const admission = resolveV10RuntimeAdmission({
-    platform: Platform.OS, dev: typeof __DEV__ === 'boolean' ? __DEV__ : undefined,
-    executionEnvironment: Constants.executionEnvironment, appOwnership: Constants.appOwnership,
-    expoVersion: Constants.expoVersion, expoRuntimeVersion: Constants.expoRuntimeVersion,
-    owner: config?.owner, slug: config?.slug, projectId: config?.extra?.eas?.projectId,
-    previewMarker: config?.extra?.syntheticV10Preview, scopeKey: Constants.manifest2?.extra?.scopeKey,
-  });
-  if (!admission) {
+  if (typeof __DEV__ === 'undefined' || !__DEV__ || (Platform.OS !== 'android' && Platform.OS !== 'ios')) {
     return Object.freeze({ status: 'blocked', adapter: null });
   }
   try {
-    const owner = getNativeV10DevelopmentOwner(admission);
+    const owner = getNativeV10DevelopmentOwner();
     return Object.freeze({ status: 'selected', adapter: createIntegratedAccountScreenAdapter(owner, { automaticStartup: true }),
       startup: getAccountStorageStartup(owner) });
   } catch {
