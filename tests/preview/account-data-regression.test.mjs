@@ -41,6 +41,7 @@ const requiredFiles = Object.freeze([
   "credit-card-opening-editor.test.ts",
   "credit-card-repository.test.ts",
   "credit-card-storage-evidence.test.ts",
+  "currency-readiness.test.ts",
   "expo-driver.test.ts",
   "investment-migrations.test.ts",
   "isolated-account-upgrade-orchestrator.test.ts",
@@ -67,9 +68,10 @@ const requiredFiles = Object.freeze([
   "sqlcipher-file-fixture.test.ts",
   "sqlite-smoke.test.ts",
   "sqlite.test.ts",
-  "synthetic-accounts-owner.test.ts"
+  "synthetic-accounts-owner.test.ts",
+  "v10-runtime-admission.test.ts"
 ]);
-const expectedCases = 891; // 879 D04.5d baseline + 12 D04.6b.3 direct-Save SQLite regressions
+const expectedCases = 911; // 891 D04.6b.3 baseline + 20 D04.10 currency, admission and bootstrap regressions
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {

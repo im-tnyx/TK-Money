@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | PR #41 merged as `1aa38a3973aeec83cc4290544ed85317ea568288`; main Mobile CI, attribution audit, fixtures and Expo Go Projects-card publication passed. Existing Draft PR #40 is synchronized with that main for continued review. |
-| Active Task | [Account V10 integration](tasks/2026-12-11-account-v10-integration-preflight.md) in Draft PR #40, including [direct amount Save](tasks/2026-12-12-direct-amount-save.md), [native typography](tasks/2026-12-12-native-font-rendering.md), [Account continuity](tasks/2026-12-12-account-continuity.md), and the [trusted native baseline](tasks/2026-12-12-native-baseline-preflight.md). |
-| Next action | Review synchronized exact-head checks, resolve remaining security and native device acceptance, then separately authorize any APK dispatch or PR merge. Project #3 Issue #9 remains Blocked while those gates are open; do not activate production use. |
+| Status | PR #40 merged as `00b8759f504f28a3d9063368fa3ff31d30ae1ddf` with reviewed tree `e2dc8c8107f129ec4fa0c917d89f9caf7449c9ab`; D04.9 verified main CI, attribution fixtures/audit and exact-main Expo Go Projects-card publication. Android/iOS native acceptance and dependency remediation remain open; its temporary security risk acceptance is PR #40-specific. |
+| Active Task | [D04.10 Default Cash Account Provisioning and Expo Go preview runtime](tasks/2026-12-12-default-cash-account-provisioning.md) on `feat/default-cash-account`, in implementation and validation. The owner authorized exactly-once provisioning per verified empty V0 database lifecycle, including indistinguishable recreated empty V0 synthetic storage. The completed [Account V10 integration](tasks/2026-12-11-account-v10-integration-preflight.md) and its unresolved acceptance records remain intact. |
+| Next action | Complete D04.10a/b/c validation and open one focused Draft PR; obtain separate independent review and security disposition before any merge. Issue #9 and its canonical Project #3 item remain Open/Blocked. Then D1, D2, D05 and final PR #31 reconciliation; no production activation. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 

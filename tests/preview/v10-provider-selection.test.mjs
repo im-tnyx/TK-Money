@@ -12,8 +12,9 @@ test('sole V10 provider selects one inert development adapter and fails closed w
   const screen = read('src/features/accounts/account-screen.tsx');
   const guard = read('src/features/accounts/account-entry-unavailable.tsx');
   assert.doesNotMatch(provider, /createNativeAccountsOwner|createNativeSqliteDatabase|useAccountsRoot|useSyntheticAccountsRoot|blockedLegacy/);
-  assert.match(provider, /if \(typeof __DEV__ === 'undefined' \|\| !__DEV__ \|\| \(Platform.OS !== 'android' && Platform.OS !== 'ios'\)\) \{\s*return Object.freeze\(\{ status: 'blocked', adapter: null \}\)/);
-  assert.match(provider, /try \{\s*const owner = getNativeV10DevelopmentOwner\(\);\s*return Object.freeze\(\{ status: 'selected', adapter: createIntegratedAccountScreenAdapter\(owner, \{ automaticStartup: true \}\),\s*startup: getAccountStorageStartup\(owner\) \}\);\s*\} catch \{\s*return Object.freeze\(\{ status: 'restart-required', adapter: null \}\)/);
+  assert.match(provider, /resolveV10RuntimeAdmission\(/);
+  assert.match(provider, /if \(!admission\) \{\s*return Object.freeze\(\{ status: 'blocked', adapter: null \}\)/);
+  assert.match(provider, /try \{\s*const owner = getNativeV10DevelopmentOwner\(admission\);\s*return Object.freeze\(\{ status: 'selected', adapter: createIntegratedAccountScreenAdapter\(owner, \{ automaticStartup: true \}\),\s*startup: getAccountStorageStartup\(owner\) \}\);\s*\} catch \{\s*return Object.freeze\(\{ status: 'restart-required', adapter: null \}\)/);
   assert.match(provider, /const selection = selectV10Development\(\)/);
   assert.match(provider, /<AccountsContext.Provider value=\{selection\}>/);
   assert.doesNotMatch(provider, /getNativeSyntheticAccountsOwner\(|getNativeV10AccountCandidate\(|\.initialize\(\)|\.close\(\)/);

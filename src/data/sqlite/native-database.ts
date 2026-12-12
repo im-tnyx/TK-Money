@@ -1,6 +1,8 @@
 import { CASH_JOURNAL_MIGRATIONS } from './cash-journal-migrations';
 import { createSqliteDatabase, SqliteFoundationError, type SqliteDriver } from './database';
 import { createExpoSqliteOpener, type ExpoSqliteLocation, type ExpoSqliteOpen } from './expo-driver';
+import { isExpoGoScopedDatabaseDirectory, isIssuedV10RuntimeAdmission,
+  type V10RuntimeAdmission } from '../../platform/accounts/v10-runtime-admission';
 
 /** Actual package binding. The locked SDK declaration must satisfy our adapter contract. */
 const openNativeDatabase: ExpoSqliteOpen = async (name, options, directory) => {
@@ -198,20 +200,30 @@ async function openReservedSyntheticRaw(): Promise<SqliteDriver> {
 
 /** Fixed independent filename, same private SDK directory and canonical runtime lease.
  * No retained-file read, copy, reset, fallback or production location is selected. */
-async function openV10DevelopmentSyntheticRaw(): Promise<SqliteDriver> {
+async function openV10DevelopmentSyntheticRaw(admission?: V10RuntimeAdmission): Promise<SqliteDriver> {
   const { defaultDatabaseDirectory } = await import('expo-sqlite');
   if (typeof defaultDatabaseDirectory !== 'string' || !defaultDatabaseDirectory.trim()) throw new Error('Synthetic directory unavailable');
+  if (admission?.kind === 'expo-go-preview' && (!admission.scopeKey ||
+      !isExpoGoScopedDatabaseDirectory(admission.platform, admission.scopeKey, defaultDatabaseDirectory))) {
+    throw new SqliteFoundationError('unusable');
+  }
   return createExpoSqliteOpener(openNativeDatabase, { name: SYNTHETIC_V10_DEVELOPMENT_DATABASE_NAME, directory: defaultDatabaseDirectory })();
 }
 
-export function createReservedSyntheticConnectionOpener(owner: object, version: OwnerVersion) {
-  if (typeof __DEV__ === 'undefined' || !__DEV__) throw new Error('Synthetic storage is development only');
+export function createReservedSyntheticConnectionOpener(owner: object, version: OwnerVersion, admission?: V10RuntimeAdmission) {
+  const dev = typeof __DEV__ !== 'undefined' && __DEV__;
+  if (version !== 'v10-development' && admission) throw new SqliteFoundationError('unusable');
+  if ((!dev && (version !== 'v10-development' || !isIssuedV10RuntimeAdmission(admission) ||
+      admission.kind !== 'expo-go-preview')) || (admission && !isIssuedV10RuntimeAdmission(admission))) {
+    throw new Error('Synthetic storage is development only');
+  }
   switch (version) {
     case 'v3':
     case 'v10':
+      if (!dev || admission) throw new SqliteFoundationError('unusable');
       return createProcessExclusiveConnectionOpener(openReservedSyntheticRaw, { owner, version });
     case 'v10-development':
-      return createProcessExclusiveConnectionOpener(openV10DevelopmentSyntheticRaw, { owner, version });
+      return createProcessExclusiveConnectionOpener(() => openV10DevelopmentSyntheticRaw(admission), { owner, version });
     default:
       throw new SqliteFoundationError('unusable');
   }

@@ -66,6 +66,7 @@ export function publishPreview({ platform = 'all', check = false, inputDir, expe
     { cwd: root, env, encoding: 'utf8', timeout: 30_000 }));
   if (config.owner !== project.owner || config.slug !== project.slug ||
       config.extra?.eas?.projectId !== project.projectId ||
+      config.extra?.syntheticV10Preview !== 'tk-money-synthetic-v10-expo-go-v1' ||
       config.updates?.url !== `https://u.expo.dev/${project.projectId}` ||
       config.runtimeVersion?.policy !== 'sdkVersion' || !config.sdkVersion ||
       config.ios?.runtimeVersion || config.android?.runtimeVersion) {

@@ -3,6 +3,7 @@ import { createReservedSyntheticConnectionOpener, getOrCreateSyntheticCompositio
 import type { SqliteDriver } from '../../data/sqlite/database';
 import { createIsolatedV10AccountComposition, createV10DevelopmentAccountComposition } from './isolated-account-upgrade-orchestrator';
 import { withVerifiedInitialMainCurrency } from '../../data/preferences/currency-preference';
+import { isIssuedV10RuntimeAdmission, type V10RuntimeAdmission } from './v10-runtime-admission';
 
 // Retained-file candidate and V3 retirement are historical, unselected paths.
 // Their versioned reserved capability is separate from the active fresh-file
@@ -22,12 +23,14 @@ export function getNativeV10AccountCandidate() {
  * use the retained V3/V10 migration capability. Construction is inert until application startup
  * initialization. The canonical registry rejects both retained modes, including
  * after a close. Switching from a previously selected V3 runtime requires a full restart. */
-export function getNativeV10DevelopmentOwner() {
-  if (typeof __DEV__ === 'undefined' || !__DEV__) throw new Error('Synthetic storage is development only');
+export function getNativeV10DevelopmentOwner(admission?: V10RuntimeAdmission) {
+  const dev = typeof __DEV__ !== 'undefined' && __DEV__;
+  if ((!dev && (!isIssuedV10RuntimeAdmission(admission) || admission.kind !== 'expo-go-preview')) ||
+      (admission && !isIssuedV10RuntimeAdmission(admission))) throw new Error('Synthetic storage is development only');
   const owner = getOrCreateSyntheticComposition('v10-development', () => {
     let open!: () => Promise<SqliteDriver>;
     const candidate = createV10DevelopmentAccountComposition(() => open(), withVerifiedInitialMainCurrency);
-    open = createReservedSyntheticConnectionOpener(candidate, 'v10-development');
+    open = createReservedSyntheticConnectionOpener(candidate, 'v10-development', admission);
     return candidate;
   });
   // Manual and pre-atomic bootstrap owners may retain checkpoint migration
