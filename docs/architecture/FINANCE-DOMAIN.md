@@ -179,7 +179,7 @@ A2–A8 must run pure Node TypeScript tests. A2 adds `npm run test:domain` (`tsx
 
 ## 9. Approval and next action
 
-Review the A8 corrected candidate and exact-head checks. FD-01/02 and bounded FD-03–09 are adopted under owner scope. A8 integrated self-review has resolved the reproduced opening overflow defect, but independent review and exact-head declared-toolchain domain execution remain merge gates. The narrow `npm run test:domain` step in `.github/workflows/mobile.yml` is now authorized and included; no guard/protection/publishing changes authorized. Retain pending admission, product, durable replay and storage policies before affected implementation. Issue #9 acceptance remains open. Draft PR only, no merge authorization, no changes to Issues #8/#10/#11/#12 or PR #26. See the [active task](../../.ai/tasks/2026-12-07-finance-domain-foundation.md).
+Review the A8 corrected candidate and exact-head checks. FD-01/02 and bounded FD-03–09 are adopted under owner scope. A8 integrated self-review has resolved the reproduced opening overflow defect, but independent review and exact-head declared-toolchain domain execution remain merge gates. The narrow `npm run test:domain` step in `.github/workflows/mobile.yml` is now authorized and included; no guard/protection/publishing changes authorized. Retain pending admission, product, durable replay and storage policies before affected implementation. Issue #9 acceptance remains open. Draft PR only, no merge authorization, no changes to Issues #8/#10/#11/#12 or PR #26. See the [active task](../../.ai/archive/2026/2026-12-07-finance-domain-foundation.md).
 
 ## 10. A9 account persistence continuation
 

@@ -1,5 +1,15 @@
 # Finance domain foundation — A8 integrated audit candidate
 
+## Verified delivery archive checkpoint (2026-12-12 IST)
+
+[PR #37](https://github.com/im-tnyx/TK-Money/pull/37) is merged into main. Reviewed head `321b28524db9da75b600cb56a171cdf44f545fe1`; delivered squash [`ddb9f27523738620edf45d01fa0f0bff96c23301`](https://github.com/im-tnyx/TK-Money/commit/ddb9f27523738620edf45d01fa0f0bff96c23301). The source and delivered Git trees are identical; one parent confirmed. Required App 5032971 [attribution](https://github.com/im-tnyx/TK-Money/runs/150000783985) and [integrity](https://github.com/im-tnyx/TK-Money/runs/150000795067) PASS at the reviewed head. Post-merge [mobile](https://github.com/im-tnyx/TK-Money/actions/runs/48790958124), [fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/48790958189) and [attribution audit](https://github.com/im-tnyx/TK-Money/actions/runs/48790958080) PASS.
+
+Pure finance domain contracts and deterministic tests only. No live posting, Account UI integration, storage activation or production acceptance is established by D01. Historical UI, storage and device results below belong to their original PR #31 revisions. Preserve all security advisories, device/recovery limits and deferred financial scope; delivery is not canonical task completion or a security waiver. [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9) and [integration PR #31](https://github.com/im-tnyx/TK-Money/pull/31) remain open. Current pending scope is tracked in the [finance and Account delivery acceptance follow-up](../../tasks/2026-12-12-finance-account-delivery-acceptance.md); Project and local sync remain PENDING_SYNC for a fresh observation. No board write, issue closure, activation, new implementation or release is authorized by this archive relocation.
+
+The original [pre-relocation record](https://github.com/im-tnyx/TK-Money/blob/8e1bd2a5a3e17fc3e1a0dce847555d1dbc3e9a24/.ai/tasks/2026-12-07-finance-domain-foundation.md) is immutable. The original scope notes and historical checkpoints below are preserved except relative link rebasing. Their old status and next-action instructions are not current implementation authority.
+
+## Historical task brief and evidence
+
 > **Delivery scope note (proposed Branch 01):** This document preserves the approved domain policy and historical PR #31 design/implementation evidence. Branch 01 delivers only pure finance domain code and its tests. References to storage, application/UI integration, native activation and later-stage results are historical or future-scope evidence, not capabilities delivered or acceptance verified by this branch. References to files not yet delivered point to the frozen source for traceability. Production and further financial behavior remain separately gated.
 
 | Field | Value |
@@ -18,10 +28,10 @@
 
 ## Required context
 
-- [AGENTS.md](../../AGENTS.md), [finance rules](../core/finance.md), [foundation boundaries](../../docs/architecture/FOUNDATION.md), [currency policy](../../docs/architecture/CURRENCY-PREFERENCES.md), [Project tracking](../../.github/PROJECTS.md), [review guide](../../.github/REVIEW_GUIDE.md).
-- [Proposed Finance Domain contract](../../docs/architecture/FINANCE-DOMAIN.md), canonical #9; related [#8 SQLite](https://github.com/im-tnyx/TK-Money/issues/8), [#10 Accounts](https://github.com/im-tnyx/TK-Money/issues/10), [#11 Transactions](https://github.com/im-tnyx/TK-Money/issues/11) and [#12 Transfers](https://github.com/im-tnyx/TK-Money/issues/12).
+- [AGENTS.md](../../../AGENTS.md), [finance rules](../../core/finance.md), [foundation boundaries](../../../docs/architecture/FOUNDATION.md), [currency policy](../../../docs/architecture/CURRENCY-PREFERENCES.md), [Project tracking](../../../.github/PROJECTS.md), [review guide](../../../.github/REVIEW_GUIDE.md).
+- [Proposed Finance Domain contract](../../../docs/architecture/FINANCE-DOMAIN.md), canonical #9; related [#8 SQLite](https://github.com/im-tnyx/TK-Money/issues/8), [#10 Accounts](https://github.com/im-tnyx/TK-Money/issues/10), [#11 Transactions](https://github.com/im-tnyx/TK-Money/issues/11) and [#12 Transfers](https://github.com/im-tnyx/TK-Money/issues/12).
 - Current main includes PR #30 archive reconciliation with all exact-main checks passed (mobile 487, attribution fixtures 519, Android/iOS bundles, audit and Projects-card publication). Main has no finance domain or SQLite implementation; existing display catalog and Account Setup drafts are presentation-only; Save stays disabled on main and A8. Existing source is authoritative for delivered UI.
-- PR #26 is separate, open/Blocked at `96b0c70ba19606b860fb6c61c09563ab11ef367b`, integrated with this base. No takeover, protected workflow change or production dispatch. Preserve [Currency acceptance](2026-12-05-currency-settings.md), [Account Setup acceptance](2026-12-06-account-setup-foundation.md) and [Expo follow-up](2026-11-29-expo-validation-follow-up.md).
+- PR #26 is separate, open/Blocked at `96b0c70ba19606b860fb6c61c09563ab11ef367b`, integrated with this base. No takeover, protected workflow change or production dispatch. Preserve [Currency acceptance](../../tasks/2026-12-05-currency-settings.md), [Account Setup acceptance](../../tasks/2026-12-06-account-setup-foundation.md) and [Expo follow-up](../../tasks/2026-11-29-expo-validation-follow-up.md).
 
 ## Scope and decisions
 

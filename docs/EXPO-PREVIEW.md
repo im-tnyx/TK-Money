@@ -161,7 +161,7 @@ For an existing verified dedicated preview Codespace with a missing executable, 
 
 ## Pre-merge preview reliability acceptance
 
-The temporary repair-branch job and owner-local helper have been removed after the pre-merge validation checkpoint. Historical exact-SHA CI, manual replacement, source-map and active-refresh evidence, and the remaining acceptance limits are recorded in the [preview reliability task](../.ai/tasks/2026-12-05-codespaces-preview-reliability.md) and [PR #23](https://github.com/im-tnyx/TK-Money/pull/23). This is not a production wake/stop or physical-device acceptance record. Use ordinary regression and mobile CI for the cleaned candidate; no privileged or temporary feature-branch dispatch route remains. Production live and EAS operations run only from reviewed, authorized main.
+The temporary repair-branch job and owner-local helper have been removed after the pre-merge validation checkpoint. Historical exact-SHA CI, manual replacement, source-map and active-refresh evidence, and the remaining acceptance limits are recorded in the [preview reliability task](../.ai/archive/2026/2026-12-05-codespaces-preview-reliability.md) and [PR #23](https://github.com/im-tnyx/TK-Money/pull/23). This is not a production wake/stop or physical-device acceptance record. Use ordinary regression and mobile CI for the cleaned candidate; no privileged or temporary feature-branch dispatch route remains. Production live and EAS operations run only from reviewed, authorized main.
 
 ### Production Actions acceptance (after separate authorized merge)
 
