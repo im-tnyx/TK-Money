@@ -4,20 +4,30 @@ import { Platform } from 'react-native';
 import * as SystemUI from 'expo-system-ui';
 import * as NativeSplashScreen from 'expo-splash-screen';
 
-import { CurrencyProvider } from '../shared/currency/currency-provider';
-import { AccountsProvider } from '../platform/accounts/accounts-provider';
+import { CurrencyProvider, useCurrencyPreferences } from '../shared/currency/currency-provider';
+import { AccountsProvider, useAccountStorageStartupReady } from '../platform/accounts/accounts-provider';
 import { HapticFeedbackProvider } from '../platform/haptic-feedback';
 import { SystemStatusBar } from '../platform/system-status-bar';
 import { useReduceMotion } from '../platform/use-reduce-motion';
 import { ThemeProvider, useAppTheme } from '../shared/theme/theme-provider';
 import { shouldDismissNativeSplash } from '../shared/theme/font-load-state';
+import { AppStartupReadyContext, appStartupReady } from '../platform/startup/app-startup-readiness';
 import { SceneOpeningContext } from '../shared/ui/use-scene-presentation-ready';
 import { accountEntryAnimation, recordSceneOpeningEnd } from '../shared/ui/scene-presentation-policy';
 
 void NativeSplashScreen.preventAutoHideAsync();
 
 function AppStack() {
-  const { colors, isReady, isDark } = useAppTheme();
+  const { colors, isReady, isDark, fontLoadStatus } = useAppTheme();
+  const currency = useCurrencyPreferences();
+  const accountsReady = useAccountStorageStartupReady();
+  const [startupElapsed, setStartupElapsed] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setStartupElapsed(true), 12000);
+    return () => clearTimeout(timer);
+  }, []);
+  const startupReady = appStartupReady(isReady, fontLoadStatus !== 'loading',
+    currency.isReady || currency.hasReadError, accountsReady, startupElapsed);
   const reduceMotion = useReduceMotion();
   const addAccountAnimation = accountEntryAnimation(Platform.OS, reduceMotion);
   const [completedKey, setCompletedKey] = useState<string | null>(null);
@@ -41,9 +51,10 @@ function AppStack() {
   }, [colors.canvas]);
 
   useEffect(() => {
-    if (shouldDismissNativeSplash(isReady)) void NativeSplashScreen.hideAsync();
-  }, [isReady]);
+    if (shouldDismissNativeSplash(startupReady)) void NativeSplashScreen.hideAsync().catch(() => {});
+  }, [startupReady]);
   return (
+    <AppStartupReadyContext.Provider value={startupReady}>
     <NavigationThemeProvider value={navigationTheme}>
       <SystemStatusBar />
       <SceneOpeningContext.Provider value={{ animation: addAccountAnimation, completedKey }}>
@@ -63,6 +74,7 @@ function AppStack() {
       </Stack>
       </SceneOpeningContext.Provider>
     </NavigationThemeProvider>
+    </AppStartupReadyContext.Provider>
   );
 }
 

@@ -12,10 +12,12 @@ test('production stays blocked and only the fresh V10 development owner is selec
   assert.match(provider, /return Object.freeze\(\{ status: 'blocked', adapter: null \}\)/);
   assert.doesNotMatch(provider, /createNativeAccountsOwner|createNativeSqliteDatabase|useAccountsRoot|useSyntheticAccountsRoot|blockedLegacy/);
   assert.match(provider, /typeof __DEV__ === 'undefined' \|\| !__DEV__ \|\| \(Platform.OS !== 'android' && Platform.OS !== 'ios'\)/);
-  assert.match(provider, /createIntegratedAccountScreenAdapter\(getNativeV10DevelopmentOwner\(\)\)/);
+  assert.match(provider, /createIntegratedAccountScreenAdapter\(owner, \{ automaticStartup: true \}\)/);
   assert.match(provider, /const selection = selectV10Development\(\)/);
+  assert.doesNotMatch(provider.slice(provider.indexOf('function selectV10Development'), provider.indexOf('const selection =')), /\.start\(|\.initialize\(/);
+  assert.match(provider, /useEffect\(\(\) => \{\s*if \(selection.status === 'selected'\) void selection.startup.start\(\);/);
   assert.doesNotMatch(provider, /getNativeSyntheticAccountsOwner\(|getNativeV10AccountCandidate\(/);
-  assert.doesNotMatch(provider, /useEffect\(|\.initialize\(\)|\.close\(\)/);
+  assert.doesNotMatch(provider, /\.initialize\(\)|\.close\(\)/);
   assert.match(native, /SYNTHETIC_CASH_DATABASE_NAME = 'tk-money-c1i-synthetic-cash-v2.db'/);
   assert.match(native, /typeof __DEV__ === 'undefined' \|\| !__DEV__/);
   assert.match(native, /createExpoSqliteOpener\(openNativeDatabase, \{ name: SYNTHETIC_CASH_DATABASE_NAME, directory: defaultDatabaseDirectory \}\)\(\)/);

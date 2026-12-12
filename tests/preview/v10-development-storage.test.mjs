@@ -23,11 +23,12 @@ test('V10 development uses a fixed separate reserved filename and the existing e
   const fresh = candidate.slice(candidate.indexOf('export function getNativeV10DevelopmentOwner'));
   assert.match(fresh, /typeof __DEV__ === 'undefined' \|\| !__DEV__/);
   assert.match(fresh, /getOrCreateSyntheticComposition\('v10-development',/);
-  assert.match(fresh, /createIsolatedV10AccountComposition\(\(\) => open\(\)\)/);
+  assert.match(fresh, /createV10DevelopmentAccountComposition\(\(\) => open\(\)\)/);
+  assert.match(fresh, /owner.startupPolicy !== 'atomic-empty-or-exact-v10'/);
   assert.match(fresh, /createReservedSyntheticConnectionOpener\(candidate, 'v10-development'\)/);
   assert.doesNotMatch(fresh, /\.initialize\(|getNativeV10AccountCandidate\(|getNativeSyntheticAccountsOwner\(/);
   assert.doesNotMatch(provider, /createNativeAccountsOwner|createNativeSqliteDatabase|useAccountsRoot|useSyntheticAccountsRoot|blockedLegacy/);
-  assert.match(provider, /createIntegratedAccountScreenAdapter\(getNativeV10DevelopmentOwner\(\)\)/);
+  assert.match(provider, /createIntegratedAccountScreenAdapter\(owner, \{ automaticStartup: true \}\)/);
   assert.doesNotMatch(routes, /getNativeV10DevelopmentOwner|SYNTHETIC_V10_DEVELOPMENT_DATABASE_NAME/);
   assert.doesNotMatch(native, /deleteDatabase|DROP TABLE/);
 });

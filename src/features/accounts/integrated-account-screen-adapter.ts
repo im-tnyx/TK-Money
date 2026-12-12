@@ -14,7 +14,7 @@ export type IntegratedAccountEntry = Readonly<{ snapshot: RuntimeSnapshot; targe
  * new owner, raw storage, navigation side effect, or fallback runtime.
  * Entry tickets are transient in-memory capabilities, not route parameters.
  * Existing focus-scoped navigation and editor lease gates still own dispatch. */
-export function createIntegratedAccountScreenAdapter(owner: ScreenOwner) {
+export function createIntegratedAccountScreenAdapter(owner: ScreenOwner, options: Readonly<{ automaticStartup?: boolean }> = {}) {
   const issued = new WeakSet<IntegratedAccountEntry>();
   function getRuntime(shown: IntegratedV10Snapshot): IntegratedV10Runtime | null {
     if (owner.getSnapshot() !== shown || shown.status !== 'runtime' ||
@@ -47,6 +47,10 @@ export function createIntegratedAccountScreenAdapter(owner: ScreenOwner) {
     // publications. Runtime presence alone never grants new screen entry.
     getRuntime,
     getStatus(shown: IntegratedV10Snapshot) {
+      if (options.automaticStartup && shown.status === 'idle' && owner.getSnapshot() === shown) {
+        return Object.freeze({ message: 'Synthetic test storage only. Account storage is starting automatically.',
+          entryAllowed: false, recovery: null, rootAction: null });
+      }
       return getIntegratedAccountStatus(owner.getSnapshot() === shown ? shown : null);
     },
     getOverview(shown: IntegratedV10Snapshot, preferences: CurrencyPreferences) {
@@ -71,6 +75,7 @@ export function createIntegratedAccountScreenAdapter(owner: ScreenOwner) {
     },
     dispatchRecovery(shown: IntegratedV10Snapshot, action: IntegratedAccountAction,
         isFocused: () => boolean, onAdmitted: () => void) {
+      if (options.automaticStartup && (action === 'initialize' || action === 'continue-upgrade')) return null;
       return dispatchIntegratedAccountAction(owner, shown, action, isFocused, onAdmitted);
     },
   });

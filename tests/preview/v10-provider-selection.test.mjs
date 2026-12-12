@@ -13,13 +13,13 @@ test('sole V10 provider selects one inert development adapter and fails closed w
   const guard = read('src/features/accounts/account-entry-unavailable.tsx');
   assert.doesNotMatch(provider, /createNativeAccountsOwner|createNativeSqliteDatabase|useAccountsRoot|useSyntheticAccountsRoot|blockedLegacy/);
   assert.match(provider, /if \(typeof __DEV__ === 'undefined' \|\| !__DEV__ \|\| \(Platform.OS !== 'android' && Platform.OS !== 'ios'\)\) \{\s*return Object.freeze\(\{ status: 'blocked', adapter: null \}\)/);
-  assert.match(provider, /try \{\s*return Object.freeze\(\{ status: 'selected', adapter: createIntegratedAccountScreenAdapter\(getNativeV10DevelopmentOwner\(\)\) \}\);\s*\} catch \{\s*return Object.freeze\(\{ status: 'restart-required', adapter: null \}\)/);
+  assert.match(provider, /try \{\s*const owner = getNativeV10DevelopmentOwner\(\);\s*return Object.freeze\(\{ status: 'selected', adapter: createIntegratedAccountScreenAdapter\(owner, \{ automaticStartup: true \}\),\s*startup: getAccountStorageStartup\(owner\) \}\);\s*\} catch \{\s*return Object.freeze\(\{ status: 'restart-required', adapter: null \}\)/);
   assert.match(provider, /const selection = selectV10Development\(\)/);
   assert.match(provider, /<AccountsContext.Provider value=\{selection\}>/);
   assert.doesNotMatch(provider, /getNativeSyntheticAccountsOwner\(|getNativeV10AccountCandidate\(|\.initialize\(\)|\.close\(\)/);
   assert.match(overview, /selection.status === 'selected'\) return <V10DevelopmentOverview adapter=\{selection.adapter\}/);
   assert.match(overview, /const model = useIntegratedAccountOverview\(adapter, entry => \{\s*openNativeV10AccountEntry\(adapter, entry, \(\) => navigation.isFocused\(\), router\)/);
-  assert.match(overview, /return <AccountScreen \{\.\.\.model\} \/>/);
+  assert.match(overview, /return <AccountScreen \{\.\.\.model\} message=\{message\} \/>/);
   assert.match(overview, /entryRoutesReady=\{false\}/);
   assert.match(overview, /selection.status === 'restart-required'[\s\S]*?Fully restart the app; do not reset storage/);
   assert.doesNotMatch(overview + presentation + screen, /onEnableSynthetic|onTogglePreview|buildSampleAccountOverview/);

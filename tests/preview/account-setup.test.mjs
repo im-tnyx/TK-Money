@@ -8,7 +8,7 @@ const read = (file) => readFileSync(path.join(process.cwd(), file), 'utf8');
 test('Account route composes the view and controller; Add editor is outside the tab group', () => {
   const route = read('src/app/(tabs)/account.tsx');
   assert.match(route, /const model = useIntegratedAccountOverview\(adapter, entry => \{\s*openNativeV10AccountEntry\(adapter, entry, \(\) => navigation.isFocused\(\), router\)/);
-  assert.match(route, /return <AccountScreen \{\.\.\.model\} \/>/);
+  assert.match(route, /return <AccountScreen \{\.\.\.model\} message=\{message\} \/>/);
   assert.doesNotMatch(route, /useAccountTab\(/);
   assert.match(read('src/app/(tabs)/_layout.tsx'), /screenOptions=\{\{ headerShown: false \}\}/);
   assert.match(read('src/app/(tabs)/_layout.tsx'), /name="account" options=\{\{ title: 'Account' \}\}/);

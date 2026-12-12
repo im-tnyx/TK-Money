@@ -31,12 +31,14 @@ test('actual root provider mounts once, blocks production and selects only inert
   assert.match(provider, /typeof __DEV__ === 'undefined' \|\| !__DEV__ \|\| \(Platform.OS !== 'android' && Platform.OS !== 'ios'\)/);
   assert.match(provider, /return Object.freeze\(\{ status: 'blocked', adapter: null \}\)/);
   assert.equal((provider.match(/\bgetNativeV10DevelopmentOwner\(/g) ?? []).length, 1);
-  assert.match(provider, /createIntegratedAccountScreenAdapter\(getNativeV10DevelopmentOwner\(\)\)/);
+  assert.match(provider, /createIntegratedAccountScreenAdapter\(owner, \{ automaticStartup: true \}\)/);
   assert.match(provider, /return Object.freeze\(\{ status: 'restart-required', adapter: null \}\)/);
   assert.match(provider, /const selection = selectV10Development\(\)/);
+  assert.doesNotMatch(provider.slice(provider.indexOf('function selectV10Development'), provider.indexOf('const selection =')), /\.start\(|\.initialize\(/);
+  assert.match(provider, /useEffect\(\(\) => \{\s*if \(selection.status === 'selected'\) void selection.startup.start\(\);/);
   assert.match(provider, /<AccountsContext.Provider value=\{selection\}>/);
   assert.doesNotMatch(provider, /getNativeSyntheticAccountsOwner\(|getNativeV10AccountCandidate\(/);
-  assert.doesNotMatch(provider, /useEffect\(|\.initialize\(|\.close\(|\bopenSyntheticAccountsConnection\(/);
+  assert.doesNotMatch(provider, /\.initialize\(|\.close\(|\bopenSyntheticAccountsConnection\(/);
 });
 
 test('blocked root cannot initialize or expose a runtime', async () => {
