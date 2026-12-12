@@ -1,3 +1,4 @@
+import { verifyInstalledNativeBaseline } from './mobile-qa-native-baseline.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes, X509Certificate } from 'node:crypto';
 import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -321,6 +322,7 @@ export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,r
   if(!home.startsWith(temp+sep+'tanik-mobile-qa-build-home.')||home===root||home.startsWith(root+sep))throw Error('Fresh private build home required.');
   if(!/^[a-f0-9]{40}$/.test(sourceSha))throw Error('Exact source SHA required.');
   checkSource(root,sourceSha,manifestDigest,lockDigest);
+  verifyInstalledNativeBaseline(json(regular(root,'package-lock.json')),path=>readFileSync(regular(root,path)));
   const nativeFiles=collectPreparedNativeFiles(root);
   const appConfig=nativeFiles.appConfigSha256,config=json(appConfig).expo;
   validateMobileQaConfig(config);

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | No new primary feature implementation authorized; PR #22 and #29 delivered, archive reconciliation and acceptance follow-ups recorded. |
-| Active Task | None (await separate approved next foundation scope). |
-| Next action | Verify the delivered archive on main and its post-merge checks; record pending local and Project #3 synchronization. Reconcile PR #26 with verified main only when separately authorized. Keep the open acceptance follow-ups below; collect remaining evidence or explicit owner disposition. Obtain approval of the next foundation contract and assign its existing canonical issue before any financial implementation. |
+| Status | D04.6c.0 local trusted native baseline compatibility preflight; no publication or APK dispatch authorized. |
+| Active Task | [Trusted native baseline preflight](tasks/2026-12-12-native-baseline-preflight.md), isolated from PR40 Account work. |
+| Next action | Validate both exact native baselines and negative fixtures; return local candidate/patch and proposed separate infrastructure PR scope. Preserve trusted-main orchestration, signing/security/device gates, PR40 and Expo Go; no commit/push/merge/dispatch. Project3 PENDING_SYNC. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 
