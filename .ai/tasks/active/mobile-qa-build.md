@@ -13,7 +13,7 @@
 
 ## Required context
 
-Read [root instructions](../../../AGENTS.md), [workflow](../../core/workflow.md), [operator contract](../../../docs/MOBILE-QA-BUILD.md), and this handoff. Read the [full historical QA record](../2026-12-09-mobile-qa-build.md) only for specific receipt or policy evidence. The old repair checkpoints are not current tasks.
+Read [root instructions](../../../AGENTS.md), [workflow](../../core/workflow.md), [operator contract](../../../docs/MOBILE-QA-BUILD.md), and this handoff. Read the [full historical QA record](../../evidence/2026/2026-12-09-mobile-qa-build.md) only for specific receipt or policy evidence. The old repair checkpoints are not current tasks.
 
 ## Verified delivery at recorded revisions
 

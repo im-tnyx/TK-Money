@@ -9,8 +9,8 @@ Routing only; not authority or live state. Follow [startup discovery](core/workf
 | Observed main | `ef9cc789bc49069760f47baac423a28107658209` (verified signed #44 squash; reviewed tree identical) |
 | Primary new feature on main | Preserve the independent main active-task checkpoint below; no reassignment or change to its gates. |
 | Maintenance | [PR #36](https://github.com/im-tnyx/TK-Money/pull/36), `docs/task-lifecycle-reconciliation`: [post-merge governance reconciliation](tasks/2026-12-12-ai-governance-v2.md). #44 implementation delivered; #45 stays on hold for separately authorized future automation. |
-| Coordinator / writer | Repository owner / ChatGPT, owner-authorized #36 synchronization, lifecycle audit and documentation reconciliation only; historical workspace UNKNOWN. |
-| Next action | Verify #36 task-lifecycle audit corrections, fresh exact-head CI and review. Phase 7.2 actual Agent continuity and 7.3 parallel coordination remain NOT_RUN until real applicable work; no artificial tasks. Local/Project sync PENDING_SYNC. |
+| Coordinator / writer | Repository owner / ChatGPT, owner-authorized #36 lifecycle audit, archive/evidence relocation and documentation reconciliation only; historical workspace UNKNOWN. |
+| Next action | Verify #36 task archive/evidence relocation, fresh exact-head CI and review. Phase 7.2 actual Agent continuity and 7.3 parallel coordination remain NOT_RUN until real applicable work; no artificial tasks. Local/Project sync PENDING_SYNC. |
 | Boundary | Preserve existing branches and PRs. No application, guard, workflow, ruleset, permission, other-branch or main writes; no merge, bypass, close/delete or new PR. |
 
 ## Main active-task checkpoint (preserved from observed main)
@@ -35,7 +35,7 @@ Preserve branch-owned checkpoints. Shared paths reconcile only on authorized int
 
 ## Latest delivered baseline
 
-[PR #41](https://github.com/im-tnyx/TK-Money/pull/41): trusted QA/Expo compatibility; [PR #40](https://github.com/im-tnyx/TK-Money/pull/40): synthetic V10. [PR #43](https://github.com/im-tnyx/TK-Money/pull/43) delivered D04.10 by squash; PR #42's removed normal merge is historical. See [delivered task](tasks/2026-12-12-default-cash-account-provisioning.md) and [Account handoff](tasks/active/account-persistence.md). Do not repeat D04.10. Next: D1 Payment Reminder System → D2 Native and Storage Diagnostics → D05 Mobile QA Delivery Reconciliation → PR #31 manifest reconciliation, each separately authorized. Issue #9 open; fresh Project read pending. No production/real/retained-data activation.
+[PR #41](https://github.com/im-tnyx/TK-Money/pull/41): trusted QA/Expo compatibility; [PR #40](https://github.com/im-tnyx/TK-Money/pull/40): synthetic V10. [PR #43](https://github.com/im-tnyx/TK-Money/pull/43) delivered D04.10 by squash; PR #42's removed normal merge is historical. See [delivered task](archive/2026/2026-12-12-default-cash-account-provisioning.md) and [Account handoff](tasks/active/account-persistence.md). Do not repeat D04.10. Next: D1 Payment Reminder System → D2 Native and Storage Diagnostics → D05 Mobile QA Delivery Reconciliation → PR #31 manifest reconciliation, each separately authorized. Issue #9 open; fresh Project read pending. No production/real/retained-data activation.
 
 ## Retained acceptance follow-ups
 
