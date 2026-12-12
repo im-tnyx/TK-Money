@@ -46,11 +46,25 @@ Record actual tested SHA/environment, required-vs-supplemental status from live 
 | Outcome | Meaning |
 | --- | --- |
 | PASS | All applicable acceptance and required gates verified; blocking findings resolved or validly dispositioned. No false independent review or authorization claim. |
-| REVIEW | Candidate awaits review or a pending required check/decision without a failed gate. Not merge-ready. |
-| PARTIAL | A documented subset is verified; applicable non-blocking evidence remains incomplete. |
+| REVIEW | Candidate awaits review or a known queued/running required check or non-blocking decision; no blocking gate. Not merge-ready. |
+| PARTIAL | Required checks passed; a documented subset is verified but applicable non-blocking evidence remains incomplete. |
 | BLOCKED | Failed/unavailable required gate, unresolved blocker, ownership ambiguity or missing required authorization prevents safe progress or merge. |
 
-Use the most restrictive applicable result: BLOCKED > PARTIAL > REVIEW > PASS. Never use PARTIAL to conceal a failed required gate. Reconcile the existing canonical Project item using [PROJECTS.md](../../.github/PROJECTS.md); record PENDING_SYNC if capability, authorization or verification is missing. Follow [post-merge sync](../../.github/POST-MERGE-SYNC.md). No automatic merge, issue closure, release, signing activation or protection bypass.
+### Status and required-check mapping
+
+Task phase, handoff outcome, individual check result, formal review, and Project status are separate fields; one cannot authorize or automatically set another.
+
+| Task phase | Handoff / Project interpretation |
+| --- | --- |
+| Planning (Backlog / Ready) | No implementation implied; use actual Project prerequisites and owner authorization |
+| In progress | Verified assigned work started; Project In Progress only with corresponding evidence |
+| Ready for review | Reviewable candidate, exact HEAD and no blocking outcome; Project In Review only with required evidence |
+| Blocked | BLOCKED with reason, responsible owner and next action; Project Blocked when verified/authorized |
+| Complete | Applicable terminal acceptance verified, including merge receipt if required, or non-merge terminal evidence; Project Done only with canonical acceptance and authorized reconciliation |
+
+Individual check results: PASS, FAIL, PENDING, UNAVAILABLE, NOT_RUN, SKIPPED, N/A. PENDING requires evidence of a known queued/running check; it may support REVIEW (never PASS or PARTIAL for a required check) if no other blocker. NOT_RUN means no execution evidence; required NOT_RUN, FAIL, UNAVAILABLE, SKIPPED or N/A is BLOCKED. Missing required-check rows are evidence gaps and block readiness; do not relabel them PENDING. Non-required NOT_RUN/SKIPPED may remain documented non-blocking evidence, never fabricated PASS. N/A needs a rationale and cannot satisfy a check that actually applies as required. PASS needs all applicable acceptance and current required PASS evidence. A checker consistency PASS is not a task PASS.
+
+First classify required gates; BLOCKED takes precedence. If a required check is genuinely pending with no blocker, use REVIEW. With required gates satisfied, report PARTIAL for incomplete non-blocking acceptance, REVIEW for remaining review/decision, or PASS only for verified acceptance. Keep other open evidence explicit. Reconcile the existing canonical Project item using [PROJECTS.md](../../.github/PROJECTS.md); record PENDING_SYNC if capability, authorization or verification is missing. Follow [post-merge sync](../../.github/POST-MERGE-SYNC.md) for merged work or [non-merge completion](../../.github/POST-MERGE-SYNC.md#non-merge-completion) otherwise. No automatic merge, issue closure, release, signing activation or protection bypass.
 
 ## Merge authorization
 

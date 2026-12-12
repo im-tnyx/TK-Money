@@ -62,7 +62,7 @@ A tracker item, design proposal, review comment, or passing check can establish 
 - For documentation, verify changed paths and relative links, parse Issue Forms when touched, and run `git diff --check`. For app changes, use the scaffold's documented scripts and focused tests for the changed behavior.
 - For persistence, identity, credentials, imports or exports, and external data flows, verify the affected privacy, access, and recovery behavior. Record whether each relevant GitHub check is required and whether it passed, reported a concrete finding, or failed before completing analysis. Check requiredness against the active ruleset.
 - Record what ran, the exact tested SHA and environment, and why any check was skipped or unavailable. Identify pending device validation and any findings. When the PR head moves, validate the changed areas again.
-- Follow the [PR template](.github/PULL_REQUEST_TEMPLATE.md) and [review guide](.github/REVIEW_GUIDE.md) for evidence. After GitHub confirms a merge, follow the [post-merge sync guide](.github/POST-MERGE-SYNC.md) before archiving the completed brief or advancing its pointer.
+- Follow the [PR template](.github/PULL_REQUEST_TEMPLATE.md) and [review guide](.github/REVIEW_GUIDE.md) for evidence. After verified delivery, follow [post-merge sync](.github/POST-MERGE-SYNC.md) for merged work or [non-merge completion](.github/POST-MERGE-SYNC.md#non-merge-completion) for tasks that need no merge. Use the [status mapping](.ai/core/workflow.md#status-and-required-check-mapping); archive only after applicable acceptance and authorized reconciliation.
 
 ## Git and publication
 

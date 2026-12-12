@@ -4,7 +4,7 @@ Maintain a current checkpoint, not a transcript. Use [task routing and handoff](
 
 | Field | Value |
 | --- | --- |
-| Status | In progress / Blocked / Ready for review / Complete |
+| Task phase | Planning / In progress / Blocked / Ready for review / Complete; separate from Project status and check results |
 | Objective | One verifiable outcome |
 | Task / assignment ID | Stable task ID and current agent/session label |
 | Implementation owner / coordinator | One identified writer for this slice; shared integration owner |
@@ -37,11 +37,11 @@ Maintain a current checkpoint, not a transcript. Use [task routing and handoff](
 
 | Criterion / check | Actual outcome | Tested SHA / environment | Evidence or gap |
 | --- | --- | --- | --- |
-| Applicable acceptance or required check | PASS / FAIL / NOT RUN / N/A | Exact revision | Link, reason, remaining risk |
+| Applicable acceptance or required check | PASS / FAIL / PENDING / UNAVAILABLE / NOT_RUN / SKIPPED / N/A | Exact revision | Link, reason, remaining risk |
 
 - Required vs supplemental checks from live rules; distinguish concrete security findings from infrastructure failures. Record skipped/unavailable checks and why.
 - Technical review: Owner / Agent / Subagent; independent / self-review / automated; Performed / Skipped / Unavailable / Deferred. Record implementation relationship, reviewed SHA, findings and dispositions. No fixed reviewer account; never infer formal GitHub approval or waive applicable review/guard prerequisites.
-- Handoff outcome: PASS / REVIEW / PARTIAL / BLOCKED (see workflow); owner merge authorization is distinct.
+- Handoff outcome: PASS / REVIEW / PARTIAL / BLOCKED; apply [status and required-check mapping](../core/workflow.md#status-and-required-check-mapping). Required NOT_RUN is BLOCKED, not PENDING. Owner merge authorization is distinct. For tasks not requiring merge, record [non-merge terminal evidence](../../.github/POST-MERGE-SYNC.md#non-merge-completion).
 - Pre-merge confirmation: [report](../../.github/REVIEW_GUIDE.md#pre-merge-owner-confirmation), PR/HEAD/base, actual work, tests, review, remaining gates, normal vs human-owner-only bypass route, Squash Merge for main, expected prior main and reviewed delivery tree. Record explicit owner permission only after the report for that revision. Agents never execute bypass.
 
 ## Handoff
