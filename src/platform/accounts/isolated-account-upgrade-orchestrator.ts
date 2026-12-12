@@ -186,7 +186,7 @@ export function createV10DevelopmentAccountComposition(open: Open, withCurrency:
 
 /** Live additive V11 owner; V10 financial semantics and fresh Cash bootstrap
  * are retained, then idle V10 migrates atomically before runtime selection. */
-export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-reminders' as const;
+export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-reminders-bounded-v2' as const;
 export function createV11DevelopmentAccountComposition(open: Open, withCurrency: VerifiedCurrencyAdmission,
     scheduler: ReminderSchedulerFactory, clock: () => Date = () => new Date()) {
   return Object.freeze({ ...createUpgradeOwner(open, clock, true, withCurrency, scheduler), startupPolicy: V11_REMINDER_STARTUP_POLICY });

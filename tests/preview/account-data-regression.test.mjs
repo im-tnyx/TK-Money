@@ -52,6 +52,7 @@ const requiredFiles = Object.freeze([
   "native-payment-reminder-scheduler.test.ts",
   "native-v10-account-navigation.test.ts",
   "outstanding-card-migrations.test.ts",
+  "payment-reminder-editor-admission.test.ts",
   "payment-reminder-repository.test.ts",
   "payment-reminder-scheduler.test.ts",
   "payment-reminder-service.test.ts",
@@ -79,7 +80,7 @@ const requiredFiles = Object.freeze([
   "synthetic-accounts-owner.test.ts",
   "v10-runtime-admission.test.ts"
 ]);
-const expectedCases = 1014; // 917 baseline + 2 admission + 81 frozen D1 + 12 V11 + 2 native admission
+const expectedCases = 1027; // 1014 D1 baseline + 4 native deadlines + 2 V11 isolation + 6 editor admission + 1 retained owner
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {

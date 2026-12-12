@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Combined review candidate locally validated; exact-head hosted checks and owner merge checkpoint pending |
+| Status | Owner-requested continued self-review corrected and locally validated; revised-head hosted checks pending; keep Draft and unmerged |
 | Objective | Correct SDK 58 admission before integrating the frozen reminder modules with additive V11 and guarded live integration |
 | Implementation owner | Codex, single writer |
 | Coordinating owner | Repository owner |
@@ -10,7 +10,7 @@
 | Branch / base SHA | `feat/payment-reminders` / `aabb7d4816c165476673d498b1aad77c4d67bd3d`, remote verified 2026-12-12 UTC |
 | Source | `20428930fd8c8161a150db8ca1838a23587fa453`; 19 D1 paths from frozen PR #31 ownership manifest |
 | PR | [Draft PR #46](https://github.com/im-tnyx/TK-Money/pull/46), exactly one combined PR; PR #31 remains integration reference |
-| Last implementation commit | `7fa53b1492704593ad0ef01032e3a720412b29d3`, Codex implementation; subsequent receipt-only commit changes no application/tests |
+| Last implementation commit | Initial `7fa53b1492704593ad0ef01032e3a720412b29d3`; continued review corrections follow baseline `b903afee9e810d4eececf141b76a85261eecc804` on the same branch. Exact revised head/checks are in PR #46 metadata. |
 | Tracking Issue / Project item | [Issue #9](https://github.com/im-tnyx/TK-Money/issues/9), `PVTI_lAHOEDS0mc4BuGYZzhNcJdY` |
 | Project status / metadata | Open / Blocked; P0, Transactions, Task, Sprint 1 preserved |
 | Project sync | VERIFIED read-only 2026-12-12 UTC; maintain Blocked for acceptance/security gates, no duplicate item |
@@ -66,3 +66,20 @@ Final self-review also corrected scheduling-only feedback so unconfigured prefer
 ## Published owner checkpoint
 
 [Draft PR #46](https://github.com/im-tnyx/TK-Money/pull/46) was opened with the exact requested title on the only delivery branch. Implementation head `7fa53b1492704593ad0ef01032e3a720412b29d3`, base `aabb7d4816c165476673d498b1aad77c4d67bd3d`, 48 changed paths. Local commit attribution and protected-path integrity passed against that exact range (the integrity checker requires full SHA arguments). Main was reverified unchanged before publication. Project #3 reread at 2026-12-12 18:27 UTC: canonical Issue #9 remains Blocked, P0/Transactions/Task/Sprint 1 unchanged; VERIFIED read-only, no duplicate item or field mutation. PR is attached to the chat. Required App guards and executable hosted checks are pending; final PR metadata will record their exact head/run evidence. Keep Draft and do not merge. Owner security/review/merge gates and physical acceptance remain open.
+
+
+## Owner-requested continued review (2026-12-12 UTC)
+
+The owner explicitly chose “Continue review; keep PR #46 unmerged.” This grants no merge authorization, advisory acceptance or independent/formal approval. Reviewed baseline `b903afee9e810d4eececf141b76a85261eecc804`; main remains `aabb7d4816c165476673d498b1aad77c4d67bd3d`; local branch/tree initially clean. GitHub reviews, inline threads and comments were empty. Required guards and executable mobile checks were passing on that baseline. Project canonical Issue #9 reread Open/Blocked with metadata preserved.
+
+Continued self-review confirmed an availability defect: an unsettled local notification load/call kept `reminderBusy` held indefinitely, preventing Account refresh/editor admission. Three deterministic native regressions failed against the baseline (no deadline). Correction bounds native crossings to 15 seconds, or 60 seconds for an explicit OS permission prompt. On timeout the API remains unavailable until a full restart, because an in-flight effect may still commit; it cannot start late effects after a delayed import or replay on a late acknowledgment. Normal import failures still allow later explicit retry. No fabricated permission denial or empty inventory. Two same-owner SQLite integration cases exercise both reconciliation and confirmed preference Save: expiration returns a scheduling retry result, retains the correct stored revision, releases Account refresh/editor actions, and prevents all further native effects without resetting data.
+
+Editor review also confirmed that callbacks from an earlier render could submit old rules under an unchanged preference revision, and refocus during a pending read could drop the replacement load. A narrow focus/display admission gate now invalidates old actions synchronously on edit/claim/completion, retains exclusive pending work across focus changes, and loads only the latest still-active selection afterward. Six behavioral gate regressions cover stale Save, edit-before-render, refocus, blur, rapid replacement and foreign release. UI feedback distinguishes disabled preferences from verified notification cancellation. No financial command, schema, dependency, project identity, platform scope or production admission contract is changed.
+
+Focused validation: 33/33 tests (13 native binding, 14 V11, 6 editor admission), zero skips; TypeScript passed. Full regression/export validation is in progress; final exact tested head and hosted evidence will be recorded in the same PR. Independent review remains unavailable; these findings and corrections are self-review plus executed regressions. Keep the existing PR Draft and unmerged.
+
+
+The review also reproduced a retained-owner admission defect: an original V11 owner could survive Fast Refresh with its old unbounded scheduler because the startup policy token was unchanged. A new retained-owner regression failed before the correction. The startup policy now distinguishes the bounded implementation (`atomic-default-cash-v1-v11-reminders-bounded-v2`), requires full restart for the old owner and does not open, close, replace, reset or migrate that retained capability. The SQLite filename/schema and public Expo preview marker are unchanged. Final Data inventory is 67 files / 1027 cases (1014 baseline + 4 native deadlines + 2 V11 timeout isolation + 6 editor admission + 1 retained-owner admission).
+
+
+Final continued-review local results: Data **1027/1027** in 67 files, zero failures/cancellations/skips/todo; focused current native/owner/editor cases **55/55**; Theme **316/316**; Preview **566/566**, zero skips (its Data bridge ran 1026 cases before the final retained-owner case; the final standalone Data run includes all 1027); embedded Domain **291/291**. TypeScript, normal and SDK-preview Android/iOS exports, publication `--check` and `git diff --check` passed after the startup-policy correction. Final application/test changes are limited to these review fixes. No dependency/lockfile, migration SQL, financial storage or protected workflow changed. Earlier advisory/installation evidence remains applicable. Revised-head hosted full CI and required App guards must pass before handoff; exact links/results will be updated in the existing PR body without another source commit. Owner explicitly requires PR #46 remain unmerged, and has not accepted the six advisory findings. No independent/formal review or physical native acceptance is claimed.

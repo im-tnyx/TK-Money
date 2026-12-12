@@ -490,3 +490,21 @@ test('D04.10d.1 retained PR40 in-flight empty bootstrap finishes under its origi
     } finally { rmSync(dir, { recursive: true, force: true }); }
   `);
 });
+
+test('D1 review requires restart for a retained V11 owner with unbounded native reminders', () => {
+  executeOwnershipFixture(`
+    globalThis.__DEV__ = true;
+    const native = require('./src/data/sqlite/native-database.ts');
+    const candidate = require('./src/platform/accounts/native-v10-account-candidate.ts');
+    let opens = 0, starts = 0, closes = 0;
+    const old = Object.freeze({ startupPolicy: 'atomic-default-cash-v1-v11-reminders',
+      getSnapshot: () => ({ status: 'runtime' }),
+      initialize: async () => { starts++; return true; }, close: async () => { closes++; return true; } });
+    native.createProcessExclusiveConnectionOpener(async () => { opens++; throw new Error('unexpected open'); },
+      { owner: old, version: 'v10-development' });
+    assert.throws(() => candidate.getNativeV10DevelopmentOwner(), /Fully restart/);
+    assert.throws(() => reevaluate('./src/platform/accounts/native-v10-account-candidate.ts').getNativeV10DevelopmentOwner(), /Fully restart/);
+    assert.strictEqual(native.getOrCreateSyntheticComposition('v10-development', () => { throw new Error('replacement'); }), old);
+    assert.equal(opens, 0); assert.equal(starts, 0); assert.equal(closes, 0);
+  `);
+});

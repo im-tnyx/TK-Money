@@ -6,7 +6,7 @@ The owner authorized one combined delivery from frozen PR #31 source `20428930fd
 
 Android and iOS non-development Expo Go admission validates the loaded update's `Constants.manifest2.runtimeVersion === 'exposdk:58.0.0'`, actual `storeClient` / `expo` ownership, Expo client version, existing project identity, preview marker and experience scope. Native binary `expoRuntimeVersion` is not the loaded update's SDK contract. Android SQLite scope encoding follows Java URLEncoder; iOS uses the raw manifest scope key. Malformed Unicode and unscoped storage fail closed. Public preview metadata is a consistency check, not authentication.
 
-The process registry, reserved synthetic filename `tk-money-development-accounts-v10.db` and scoped native opener remain unchanged. A different startup-policy owner retained across Fast Refresh requires a full restart. Existing exact V10 financial schema/history and both recovery lanes are verified before upgrade. Occupied V10 recovery stays accessible in the V10 runtime; reminders remain unavailable until recovery is explicitly resolved and the app is cold restarted.
+The process registry, reserved synthetic filename `tk-money-development-accounts-v10.db` and scoped native opener remain unchanged. A different startup-policy owner retained across Fast Refresh requires a full restart. The bounded-reminder policy is versioned separately from the original unbounded V11 owner, which is neither replaced nor exposed after a code refresh. Existing exact V10 financial schema/history and both recovery lanes are verified before upgrade. Occupied V10 recovery stays accessible in the V10 runtime; reminders remain unavailable until recovery is explicitly resolved and the app is cold restarted.
 
 V11 adds only `payment_reminder_preferences` in a serialized SQLite migration transaction. Historical V1–V10 SQL is unchanged. Financial commands retain the V10 contract on the actual V11 physical schema through a transaction-scoped capability: every object and the actual `user_version=11` are verified; no schema filtering, version spoofing, second manager or connection. Ordinary V10 owners still reject V11. Preference corruption blocks reminder operations independently of valid financial history. Unexpected schema objects, foreign-key/integrity failures and invalid financial evidence remain fail-closed Account errors.
 
@@ -15,6 +15,8 @@ Fresh eligible empty V0 first executes the unchanged atomic V10 Default Cash boo
 ## User actions and reconciliation
 
 The existing Credit Card detail bell opens the existing reminder sheet. Loaded suggestions are not saved or scheduled until explicit Save. Choices remain 0/1/3/7/15 days before the monthly due-day preference and 08:00/09:00/10:00/12:00/18:00/21:00 device-local time. Delete every row and Save to disable. Cash, Bank, Wallet, Loan and Investment have no reminder target.
+
+Editor actions require the current focus and displayed draft. A row edit invalidates queued Save callbacks before the next render; old completions cannot update a new selection. Refocusing during a pending read waits for it to settle, then reloads the latest active selection. Disabled preferences are reported separately from verified OS cancellation.
 
 Preferences use one account-local compare-and-set revision and exact latest-command replay. Unknown Save retains the exact command for explicit retry or reload. SQLite and native notification effects are separate: confirmed persistence never becomes a failed financial Save because scheduling is unavailable. Permission is requested only by the separate Allow Notifications action. Granting permission does not save or schedule; Check Scheduling applies current saved preferences.
 
@@ -26,7 +28,9 @@ The horizon is three due months and the conservative pending budget is 60. Due d
 
 ## Native capabilities and privacy
 
-Locked `expo-notifications` 58.1.11 is loaded lazily through individual local SDK entry points. Before loading, verify matching platform and scheduler/permission methods, plus channel methods on Android. Missing or partial native capability returns reminder unavailability without blocking Account startup. Existing APKs can lack these modules; no new APK or protected workflow change is included.
+Locked `expo-notifications` 58.1.11 is loaded lazily through individual local SDK entry points. Before loading, verify matching platform and scheduler/permission methods, plus channel methods on Android. Missing or partial native capability returns reminder unavailability without blocking Account startup. Native calls, including module loading, have a 15-second deadline; an explicit permission prompt has 60 seconds. Timeout reports unavailability and releases the Account operation gate. It does not cancel an in-flight OS call or prove whether an effect committed. The reminder API refuses further native operations until a full app restart; late imports cannot start effects, and late acknowledgments cannot trigger retries. After restart, reconcile actual inventory before changing notifications. Do not reset storage.
+
+Existing APKs can lack these modules; no new APK or protected workflow change is included.
 
 No runtime notification barrel import, push registration, push token, remote notification, server request, listener registration or background task is used. Local entry points and their transitive native seams were inspected against the lock. Android's remote-push limitation in Expo Go is not evidence that every local capability exists. Foreground presentation is not overridden; actual OS delivery/presentation requires device acceptance.
 

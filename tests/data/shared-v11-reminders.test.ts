@@ -1,3 +1,7 @@
+import { createLocalExpoReminderApi, type LocalExpoNotificationSdk } from '../../src/platform/reminders/native-payment-reminder-scheduler';
+import { createExpoPaymentReminderPort } from '../../src/platform/reminders/expo-payment-reminder-port';
+import { createPaymentReminderScheduler } from '../../src/platform/reminders/payment-reminder-scheduler';
+import { createDeviceReminderContextReader } from '../../src/platform/reminders/device-reminder-context';
 import { createSharedV11ReminderOwner } from '../../src/data/accounts/shared-v11-reminder-owner';
 import { createV11DevelopmentAccountComposition, type ReminderSchedulerFactory } from '../../src/platform/accounts/isolated-account-upgrade-orchestrator';
 import { DEFAULT_REMINDER_RULES } from '../../src/domain/reminders/payment-reminder';
@@ -303,4 +307,48 @@ test('V11 pending financial work survives reopen and blocks preferences until ex
     await reopened.cancel(wallet('pending-wallet'));
     assert.equal((await reopened.reminders.read('card')).revision, 0);
   } finally { await reopened.close(); }
+}));
+
+
+for (const action of ['reconcile', 'save'] as const) test('stalled native inventory releases Account after timeout without late effects: ' + action, async () => fixture(async path => {
+  const prior = owner(path); await save(prior, card()); await prior.close();
+  let expire: (() => void) | undefined, observed!: () => void, resolveInventory!: (value: unknown) => void;
+  const entered = new Promise<void>(resolve => { observed = resolve; });
+  const inventory = new Promise<unknown>(resolve => { resolveInventory = resolve; });
+  let nativeReads = 0, nativeEffects = 0;
+  const unavailable = async () => { nativeEffects++; throw new Error('Must not reach another native operation'); };
+  const sdk: LocalExpoNotificationSdk = {
+    dateType: 'date' as LocalExpoNotificationSdk['dateType'], calendarType: 'calendar' as LocalExpoNotificationSdk['calendarType'], defaultImportance: 5,
+    getPermissionsAsync: unavailable, requestPermissionsAsync: unavailable,
+    getNotificationChannelAsync: unavailable, setNotificationChannelAsync: unavailable, getNextTriggerDateAsync: unavailable,
+    scheduleNotificationAsync: unavailable, cancelScheduledNotificationAsync: unavailable,
+    async getAllScheduledNotificationsAsync() { nativeReads++; observed(); return inventory; },
+  };
+  const current = composition(path, repository => {
+    const api = createLocalExpoReminderApi(async () => sdk, callback => { expire = callback; return () => {}; });
+    return createPaymentReminderScheduler(createExpoPaymentReminderPort(api, 'android',
+      createDeviceReminderContextReader(repository.read, 3, () => at), () => at), 60);
+  });
+  try {
+    assert.equal(await current.initialize(), true);
+    const service = current.getReminders(); assert.ok(service);
+    const running = action === 'save' ? service.save({ payloadVersion: 1, accountId: 'card', operationKey: 'timeout:save',
+      expectedRevision: 0, expectedDueDay: 15, rules: DEFAULT_REMINDER_RULES }) : service.reconcile('card'); await entered;
+    const state = current.getSnapshot(); assert.equal(state.status, 'runtime');
+    if (state.status !== 'runtime') throw new Error('Missing runtime');
+    assert.equal(await state.runtime.refresh(), false);
+    assert.ok(expire, 'Stalled native work must have a bounded deadline'); expire();
+    const result = await running;
+    assert.equal(result.status, action === 'save' ? 'confirmed' : 'observed');
+    if (result.status === 'observed' || result.status === 'confirmed') assert.equal(result.scheduling.status, 'retry-required');
+    const loaded = await service.load('card'); assert.equal(loaded.status, 'loaded');
+    if (loaded.status === 'loaded') assert.equal(loaded.preferences.revision, action === 'save' ? 1 : 0);
+    assert.equal(await state.runtime.refresh(), true);
+    const lease = state.runtime.attachEditor(() => { throw new Error('Not needed until actual form Save'); });
+    assert.ok(lease); assert.equal(lease.release(), true);
+    resolveInventory([]); await new Promise<void>(resolve => setImmediate(resolve));
+    await service.reconcile('card');
+    assert.equal(nativeReads, 1); assert.equal(nativeEffects, 0);
+    assert.equal(await state.runtime.refresh(), true);
+  } finally { resolveInventory([]); await current.close(); }
 }));

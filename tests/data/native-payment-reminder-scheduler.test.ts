@@ -44,7 +44,7 @@ function fixture() {
     if (state.failLoad) throw new Error('synthetic import failure');
     return sdk;
   });
-  return { state, api };
+  return { state, api, sdk };
 }
 
 test('local SDK construction is side-effect free; concurrent first reads share a single module load', async () => {
@@ -165,4 +165,73 @@ test('non-development Expo Go scheduler construction requires a matching issued 
     assert.throws(() => createSyntheticNativePaymentReminderScheduler(platform, never, () => '2026-12-12T00:00:00.000Z', 60,
       { kind: 'expo-go-preview', platform, scopeKey: '@tnyx-23/tanik' }));
   }
+});
+
+function manualDeadline() {
+  const rows: { expire: () => void; milliseconds: number; cancelled: boolean }[] = [];
+  return { rows, schedule(expire: () => void, milliseconds: number) {
+    const row = { expire, milliseconds, cancelled: false }; rows.push(row);
+    return () => { row.cancelled = true; };
+  } };
+}
+const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+
+test('a timed-out SDK load cannot initiate a late notification or admit another native operation', async () => {
+  const { state, sdk } = fixture();
+  let resolveLoad!: (value: LocalExpoNotificationSdk) => void;
+  const loading = new Promise<LocalExpoNotificationSdk>(resolve => { resolveLoad = resolve; });
+  const deadline = manualDeadline();
+  const api = createLocalExpoReminderApi(() => loading, deadline.schedule);
+  const pending = api.scheduleNotificationAsync({ content, trigger: date });
+  const failed = assert.rejects(pending, /unavailable/);
+  await flush();
+  assert.equal(deadline.rows.length, 1, 'Native operations require a bounded deadline');
+  assert.equal(deadline.rows[0].milliseconds, 15_000);
+  deadline.rows[0].expire(); await failed;
+  resolveLoad(sdk); await flush();
+  assert.deepEqual(state.requests, []);
+  await assert.rejects(api.getAllScheduledNotificationsAsync(), /unavailable/);
+  assert.deepEqual(state.calls, []);
+  assert.equal(deadline.rows[0].cancelled, true);
+});
+
+test('unknown native schedule outcome quarantines reminders even after a late acknowledgment', async () => {
+  const { state, sdk } = fixture();
+  let acknowledge!: (id: string) => void;
+  const pendingNative = new Promise<string>(resolve => { acknowledge = resolve; });
+  const deadline = manualDeadline();
+  const api = createLocalExpoReminderApi(async () => ({ ...sdk, async scheduleNotificationAsync(input) {
+    state.requests.push(input); return pendingNative;
+  } }), deadline.schedule);
+  const pending = api.scheduleNotificationAsync({ content, trigger: date });
+  const failed = assert.rejects(pending, /unavailable/);
+  await flush(); assert.equal(state.requests.length, 1);
+  assert.equal(deadline.rows.length, 1, 'Native scheduling requires a bounded deadline');
+  deadline.rows[0].expire(); await failed;
+  acknowledge('late-native-id'); await flush();
+  await assert.rejects(api.scheduleNotificationAsync({ content, trigger: date }), /unavailable/);
+  await assert.rejects(api.getAllScheduledNotificationsAsync(), /unavailable/);
+  assert.equal(state.requests.length, 1, 'Never replay an uncertain native effect');
+});
+
+test('an explicit permission prompt has its own bounded deadline without fabricating denial', async () => {
+  const { sdk } = fixture();
+  const deadline = manualDeadline();
+  const api = createLocalExpoReminderApi(async () => ({ ...sdk, requestPermissionsAsync: () => new Promise(() => {}) }), deadline.schedule);
+  const pending = api.requestPermissionsAsync();
+  const failed = assert.rejects(pending, /unavailable/);
+  await flush(); assert.equal(deadline.rows.length, 1);
+  assert.equal(deadline.rows[0].milliseconds, 60_000);
+  deadline.rows[0].expire(); await failed;
+  await assert.rejects(api.getPermissionsAsync(), /unavailable/);
+});
+
+
+test('a cancelled deadline cannot quarantine a completed native read', async () => {
+  const { sdk } = fixture(); const deadline = manualDeadline();
+  const api = createLocalExpoReminderApi(async () => sdk, deadline.schedule);
+  assert.deepEqual(await api.getPermissionsAsync(), { status: 'granted' });
+  assert.equal(deadline.rows[0].cancelled, true);
+  deadline.rows[0].expire();
+  assert.deepEqual(await api.getPermissionsAsync(), { status: 'granted' });
 });

@@ -21,6 +21,11 @@ export type LocalExpoNotificationSdk = Readonly<{
   cancelScheduledNotificationAsync(id: string): Promise<void>;
 }>;
 export type LoadLocalExpoNotificationSdk = () => Promise<LocalExpoNotificationSdk>;
+export type ScheduleReminderDeadline = (expire: () => void, milliseconds: number) => () => void;
+const scheduleDeadline: ScheduleReminderDeadline = (expire, milliseconds) => {
+  const timer = setTimeout(expire, milliseconds);
+  return () => clearTimeout(timer);
+};
 
 function sdkTrigger(sdk: LocalExpoNotificationSdk, trigger: ExpoReminderTrigger): SchedulableNotificationTriggerInput {
   return trigger.type === 'date'
@@ -63,8 +68,9 @@ const loadLocalExpoNotificationSdk: LoadLocalExpoNotificationSdk = async () => {
 /** Lazily bind one module set, including during concurrent observations.
  * An import rejection is not a successful permission or empty inventory.
  * Only a subsequent explicit operation may retry loading the module set. */
-export function createLocalExpoReminderApi(load: LoadLocalExpoNotificationSdk): ExpoReminderApi {
+export function createLocalExpoReminderApi(load: LoadLocalExpoNotificationSdk, deadline: ScheduleReminderDeadline = scheduleDeadline): ExpoReminderApi {
   let loaded: Promise<LocalExpoNotificationSdk> | undefined;
+  let quarantined = false;
   function sdk(): Promise<LocalExpoNotificationSdk> {
     if (!loaded) {
       loaded = Promise.resolve().then(load).catch(error => {
@@ -74,25 +80,46 @@ export function createLocalExpoReminderApi(load: LoadLocalExpoNotificationSdk): 
     }
     return loaded;
   }
+  // A missing response is neither denial nor an empty inventory. Bound each
+  // native crossing so it cannot retain the Account mutation gate forever.
+  // An in-flight effect may still commit after timeout: quarantine this API
+  // for its lifetime, never retry it or chain a late load into a new effect.
+  // Full restart creates a new API and reconciles actual OS inventory.
+  function perform<T>(work: (native: LocalExpoNotificationSdk) => Promise<T>, milliseconds = 15_000): Promise<T> {
+    if (quarantined) return Promise.reject(new Error('Local reminders unavailable'));
+    return new Promise<T>((resolve, reject) => {
+      let finished = false, cancel = () => {};
+      const finish = (complete: () => void) => {
+        if (finished) return;
+        finished = true; cancel(); complete();
+      };
+      cancel = deadline(() => {
+        if (finished) return;
+        quarantined = true;
+        finish(() => reject(new Error('Local reminders unavailable')));
+      }, milliseconds);
+      if (finished) { cancel(); return; }
+      void Promise.resolve().then(async () => {
+        if (quarantined) throw new Error('Local reminders unavailable');
+        const native = await sdk();
+        if (quarantined) throw new Error('Local reminders unavailable');
+        return work(native);
+      }).then(value => finish(() => quarantined ? reject(new Error('Local reminders unavailable')) : resolve(value)),
+        error => finish(() => reject(error)));
+    });
+  }
   return Object.freeze({
-    getPermissionsAsync: async () => (await sdk()).getPermissionsAsync(),
-    requestPermissionsAsync: async options => (await sdk()).requestPermissionsAsync(options ?? { android: {} }),
-    getNotificationChannelAsync: async id => (await sdk()).getNotificationChannelAsync(id),
+    getPermissionsAsync: () => perform(native => native.getPermissionsAsync()),
+    requestPermissionsAsync: options => perform(native => native.requestPermissionsAsync(options ?? { android: {} }), 60_000),
+    getNotificationChannelAsync: id => perform(native => native.getNotificationChannelAsync(id)),
     setNotificationChannelAsync: async (id, channel) => {
       if (id !== PAYMENT_REMINDER_CHANNEL || channel.importance !== 5) throw new Error('Unsupported reminder channel configuration');
-      const native = await sdk();
-      return native.setNotificationChannelAsync(id, { name: channel.name, importance: native.defaultImportance });
+      return perform(native => native.setNotificationChannelAsync(id, { name: channel.name, importance: native.defaultImportance }));
     },
-    getAllScheduledNotificationsAsync: async () => (await sdk()).getAllScheduledNotificationsAsync(),
-    getNextTriggerDateAsync: async trigger => {
-      const native = await sdk();
-      return native.getNextTriggerDateAsync(sdkTrigger(native, trigger));
-    },
-    scheduleNotificationAsync: async input => {
-      const native = await sdk();
-      return native.scheduleNotificationAsync({ content: input.content, trigger: sdkTrigger(native, input.trigger) });
-    },
-    cancelScheduledNotificationAsync: async id => (await sdk()).cancelScheduledNotificationAsync(id),
+    getAllScheduledNotificationsAsync: () => perform(native => native.getAllScheduledNotificationsAsync()),
+    getNextTriggerDateAsync: trigger => perform(native => native.getNextTriggerDateAsync(sdkTrigger(native, trigger))),
+    scheduleNotificationAsync: input => perform(native => native.scheduleNotificationAsync({ content: input.content, trigger: sdkTrigger(native, input.trigger) })),
+    cancelScheduledNotificationAsync: id => perform(native => native.cancelScheduledNotificationAsync(id)),
   });
 }
 

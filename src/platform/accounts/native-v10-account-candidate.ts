@@ -40,8 +40,8 @@ export function getNativeV10DevelopmentOwner(admission?: V10RuntimeAdmission) {
     open = createReservedSyntheticConnectionOpener(candidate, 'v10-development', admission);
     return candidate;
   });
-  // A PR #40 owner can survive Fast Refresh before or during its empty V0
-  // bootstrap. Never start or expose it under the default-Cash contract.
+  // A prior owner, including unbounded V11 reminders, can survive Fast Refresh.
+  // Never expose or replace it under the bounded-reminder startup contract.
   if (owner.startupPolicy !== V11_REMINDER_STARTUP_POLICY) throw new Error('Fully restart the app for safe startup');
   return owner;
 }
