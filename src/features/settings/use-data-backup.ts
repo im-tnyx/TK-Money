@@ -12,9 +12,15 @@ export function useDataBackup() {
   const selected = useV10AccountsSelection();
   const session = selected.status === 'selected' ? selected.backup : null;
   const state = useSyncExternalStore(session?.subscribe ?? noSubscribe, session?.getSnapshot ?? idle, session?.getSnapshot ?? idle);
-  const [visible, setVisible] = useState(false), [password, setPassword] = useState(''), [confirmation, setConfirmation] = useState('');
+  const [visible, setVisible] = useState(false), [password, updatePassword] = useState(''), [confirmation, updateConfirmation] = useState('');
+  const secrets = useRef({ password: '', confirmation: '' });
+  const setPassword = (value: string) => { secrets.current.password = value; updatePassword(value); };
+  const setConfirmation = (value: string) => { secrets.current.confirmation = value; updateConfirmation(value); };
   const focused = useRef(false), submitted = useRef(false);
-  const clear = useCallback(() => { setPassword(''); setConfirmation(''); setVisible(false); }, []);
+  const clear = useCallback(() => {
+    secrets.current = { password: '', confirmation: '' };
+    updatePassword(''); updateConfirmation(''); setVisible(false);
+  }, []);
   useFocusEffect(useCallback(() => {
     focused.current = true; submitted.current = false;
     if (session) void session.inspect();
@@ -25,7 +31,7 @@ export function useDataBackup() {
   function submit() {
     if (!focused.current || !navigation.isFocused() || submitted.current || !session || state.busy) return;
     submitted.current = true;
-    const pass = password, confirmed = confirmation;
+    const { password: pass, confirmation: confirmed } = secrets.current;
     clear();
     void session.create(pass, confirmed).finally(() => { submitted.current = false; });
   }

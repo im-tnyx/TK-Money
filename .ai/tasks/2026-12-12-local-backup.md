@@ -13,9 +13,10 @@
 | PR creation decision | AUTHORIZED new single Draft PR; feat(settings): add verified local financial backups. Existing #46 merged; #31 frozen integration is not the delivery source. Alternative was defer; existing PRs/branches preserved |
 | Canonical tracker | Refs #9; no closure. No separate issue/card created |
 | Project status / sync | Existing #9 last recorded Blocked; fresh Project capability unavailable, PENDING_SYNC. Preserve all fields; no writes |
+| Last commit agent / SHA | Codex current root / 1fb2b2dddfd7f56752c5e5c6ff6edc7aefea6864; first implementation, Draft PR #47 created and attached |
 | Current work | Snapshot/admission, seven-key barrier, encrypted format/files/status, More route/UI, regression and format documentation implemented |
-| Pending / next action | Commit/push authorized branch, create one Draft PR and attach exact-head evidence; stop before merge |
-| Context / Development / Publication / Security | Baseline/instructions verified / implementation testing / Prepared for authorized publication / inherited audit findings and physical gate open |
+| Pending / next action | Finish current-password callback guard in existing Draft PR #47, verify new exact-head checks and stop before merge |
+| Context / Development / Publication / Security | Baseline/instructions verified / implementation testing / First implementation published in Draft #47 / inherited audit findings and physical gate open |
 
 ## Required context and scope
 
@@ -46,3 +47,5 @@ Self-review corrected a V11 session-identity integration error (original WeakSet
 | Codex current root | Approved plan, sole implementation, synthetic tests and self-review | Prepared | Local authorized branch; exact committed SHA pending |
 
 Required live guards: Commit attribution guard and Attribution guard integrity, App 5032971, to be freshly verified on candidate. Automated checks are not physical or independent review. Merge requires separate exact-head owner permission, non-bypass squash only and one GitHub-signed Verified main commit. Preserve Issue #9, PR #31 and Project metadata. No Done claim.
+
+Final self-review follow-up: keep password/confirmation refs synchronously current so retained submit callbacks cannot encrypt with an earlier rendered password. Clear both refs and React fields before awaiting work and on blur. Same PR only; focused UI/TypeScript and platform exports rerun for this correction.

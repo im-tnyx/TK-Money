@@ -12,6 +12,9 @@ test('Data & Backup is a sibling below App settings and unavailable actions have
     assert.match(row, /[Uu]navailable/); assert.doesNotMatch(row, /onPress/);
   }
   assert.match(screen, /secureTextEntry autoCapitalize="none" autoCorrect=\{false\}/);
+  const controller = read('src/features/settings/use-data-backup.ts');
+  assert.match(controller, /const \{ password: pass, confirmation: confirmed \} = secrets.current/);
+  assert.match(controller, /secrets.current = \{ password: '', confirmation: '' \}/);
   assert.match(screen, /lost password cannot be recovered/);
   assert.match(screen, /uninstall or device loss/);
   assert.match(screen, /tone="destructive"/);
