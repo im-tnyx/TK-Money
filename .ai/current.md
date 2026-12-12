@@ -8,9 +8,9 @@ Routing only; not authority or live state. Follow [startup discovery](core/workf
 | --- | --- |
 | Observed main | `ef9cc789bc49069760f47baac423a28107658209` (verified signed #44 squash; reviewed tree identical) |
 | Primary new feature on main | Preserve the independent main active-task checkpoint below; no reassignment or change to its gates. |
-| Maintenance | [Draft PR #36](https://github.com/im-tnyx/TK-Money/pull/36), `docs/task-lifecycle-reconciliation`: [post-merge governance reconciliation](tasks/2026-12-12-ai-governance-v2.md). #44 implementation delivered; #45 stays on hold for separately authorized future automation. |
-| Coordinator / writer | Repository owner / ChatGPT, owner-authorized #36 synchronization and existing checkpoint reconciliation only; historical workspace UNKNOWN. |
-| Next action | Verify #36 synchronization read-back and fresh CI/review. Phase 7.2 actual Agent continuity and 7.3 parallel coordination remain NOT_RUN until real applicable work; no artificial tasks. Local/Project sync PENDING_SYNC. |
+| Maintenance | [PR #36](https://github.com/im-tnyx/TK-Money/pull/36), `docs/task-lifecycle-reconciliation`: [post-merge governance reconciliation](tasks/2026-12-12-ai-governance-v2.md). #44 implementation delivered; #45 stays on hold for separately authorized future automation. |
+| Coordinator / writer | Repository owner / ChatGPT, owner-authorized #36 synchronization, lifecycle audit and documentation reconciliation only; historical workspace UNKNOWN. |
+| Next action | Verify #36 task-lifecycle audit corrections, fresh exact-head CI and review. Phase 7.2 actual Agent continuity and 7.3 parallel coordination remain NOT_RUN until real applicable work; no artificial tasks. Local/Project sync PENDING_SYNC. |
 | Boundary | Preserve existing branches and PRs. No application, guard, workflow, ruleset, permission, other-branch or main writes; no merge, bypass, close/delete or new PR. |
 
 ## Main active-task checkpoint (preserved from observed main)

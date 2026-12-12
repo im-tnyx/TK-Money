@@ -2,25 +2,35 @@
 
 | Field | Value |
 | --- | --- |
-| Task phase | Phase 8.1–8.3 post-merge branch synchronization and existing checkpoint reconciliation; operational acceptance remains open |
+| Task phase | Phase 8.1–8.3 complete; task-lifecycle audit correction prepared; operational acceptance remains open |
 | Objective | Record the verified AI Governance v2 delivery by #44; use existing #36 only for meaningful post-merge reconciliation, preserve #45 for future separately authorized automation. |
 | Task / assignment ID | AI-GOV-36 / GOV36-POSTMERGE-1; owner-directed #36 synchronization and documentation checkpoint reconciliation |
-| Current implementation agent / coordinator | ChatGPT, current bounded #36 post-merge reconciliation / repository owner |
-| Previous agent / handoff state | ChatGPT prior #44 delivery session; GOV36-R7 remains released; historical workspace UNKNOWN; no independent Agent transfer claimed |
-| Previous agent work | Integrated original #36 and #45 scope into #44; completed owner access-policy correction, 609/609 regression and independent Codex reviews at `75f3d44490e2b16db116e282664d808293eda61a`; Human Owner delivered #44. |
-| Current agent work | Reconcile the old #36 branch with verified main, preserving both parent histories and all newer main content; update only the existing router and governance task checkpoints. |
-| Pending work / next action | Verify exact branch/PR read-back, fresh checks and review. Retain live Phase 7.2/7.3 acceptance for actual Agent switching/parallel work; local and Project synchronization PENDING_SYNC. Do not merge without separate Owner authorization. |
-| Last commit agent / SHA | ChatGPT / `6a9dab79db18d054dc69dc6c8478a21e08578af9` (verified previous #36 HEAD); main delivery `ef9cc789bc49069760f47baac423a28107658209` by Human Owner; new candidate HEAD must be read back. |
-| Context / Development / Publication / Security | Main delivery verified; synchronization candidate prepared, publication/read-back pending in this committed snapshot. Prior reviews and main checks verified; fresh #36 checks pending. Shared Admin risk OWNER_ACCEPTED_LIMITATION, technical separation NOT ESTABLISHED. |
-| Approval evidence | Owner reported #44 merged and requested #36/#45 roadmap, then said Go next to the existing #36 synchronization plan. Scope: #36 branch-only reconciliation and necessary existing checkpoint updates; no merge, new PR, access or protection changes, or #45 mutation. |
-| Branch / base / prior observed HEAD | `docs/task-lifecycle-reconciliation` / `ef9cc789bc49069760f47baac423a28107658209` / `6a9dab79db18d054dc69dc6c8478a21e08578af9` |
+| Current implementation agent / coordinator | ChatGPT, bounded #36 task-lifecycle documentation correction / repository owner |
+| Previous agent / handoff state | ChatGPT prior #36 synchronization/review preparation; GOV36-R7 remains released; historical workspace UNKNOWN; no independent Agent transfer claimed |
+| Previous agent work | #44 delivery verified; #36 synchronization and four checkpoint changes published at `89b9b426f39c35f308ae3f20ef5f29835756dd26`; 609/609 fixtures, mobile CI and both App checks PASS; independent Codex code/security review completed, no reported findings. Read-only audit of 35/35 task files. |
+| Current agent work | Classify eight legacy candidate records, reconcile existing Account handoff and evidence index, update governance checkpoint and router. Preserve exact historical text, all pending acceptance and independent branch scope. |
+| Pending work / next action | Verify publication and fresh exact-head CI and independent review of the lifecycle correction. Actual Agent switching/parallel coordination remain NOT_RUN until real applicable work; local/Project sync PENDING_SYNC. No merge without separate owner decision. |
+| Last commit agent / SHA | ChatGPT / `89b9b426f39c35f308ae3f20ef5f29835756dd26` (verified preceding #36 synchronization); read back the correction head after publication. |
+| Context / Development / Publication / Security | Context and prior #36 publication verified; current docs-only candidate prepared, publication and fresh checks pending in this snapshot. Shared Admin access remains OWNER_ACCEPTED_LIMITATION, technical separation NOT ESTABLISHED. |
+| Approval evidence | Owner requested pre-merge task-folder audit and then Go after the eight-record classification, active handoff and evidence-index correction plan. Existing #36 documentation only; no other assignment, application, guard, workflow, permission, Project write, merge, close/delete, or #45 mutation. |
+| Branch / base / prior observed HEAD | `docs/task-lifecycle-reconciliation` / `ef9cc789bc49069760f47baac423a28107658209` / `89b9b426f39c35f308ae3f20ef5f29835756dd26` |
 | Historical prior implementation commit | `30b8c794ecbb81fb5b97eb42314fd7cd943bc653` (GOV36-R6) |
 | PR / canonical tracker | [Existing post-merge reconciliation PR #36](https://github.com/im-tnyx/TK-Money/pull/36); [delivered implementation PR #44](https://github.com/im-tnyx/TK-Money/pull/44). |
-| PR creation decision | Reuse existing Draft #36. #45 is preserved for future separate authorized automation. No new PR or branch, close/delete, retarget, ruleset or access mutation. |
+| PR creation decision | Reuse existing open #36; #45 remains preserved for separately authorized automation. No new PR or branch, close/delete, retarget, ruleset or access mutation. |
 | Checkpoint publication sync | PENDING_SYNC in this preparation snapshot until verified exact branch/PR read-back; live PR receipt records published revision. |
 | Project / local sync | PENDING_SYNC: connector-only access; direct canonical GitHub Project item and local worktree unavailable. Reconcile applicable status/evidence when available; no inferred Done, issue closure or local fast-forward. |
 
+## Current checkpoint — pre-merge task-folder audit and lifecycle correction
+
+The owner requested a read-only task-folder audit before #36 merge, then approved this bounded correction. At `89b9b426f39c35f308ae3f20ef5f29835756dd26` all 35 task Markdown files were inspected; supported inline relative paths 150/150 and heading anchors 20/20 resolved against the exact tree. Sixteen legacy task files already had historical notices; eight additional records carried superseded local/unpublished/candidate handoffs. This correction adds explicit historical notices with pinned originals and current handoff references, retains every original heading and record, and indexes all 24 classified legacy task files in the [existing evidence index](../evidence/2026/README.md). No archive/delete/relocation or new registry. Ten current coordination/acceptance records and one template remain; none of the unresolved task-level native, finance, recovery, release or security gates is marked PASS or Done.
+
+The [compact Account handoff](active/account-persistence.md) now routes to the existing D1 assignment as recorded in the main router and its brief, not a new assignment or a fresh inspection of that PR. D04.10 remains delivered through #43; prior local candidate instructions and #42 history are preserved as historical. PR #41 infrastructure and #40 synthetic V10 delivery references come from the existing canonical [Finance and Account acceptance brief](2026-12-12-finance-account-delivery-acceptance.md), not a claim of exact local candidate identity or new native acceptance. Existing security dispositions remain scoped and do not transfer.
+
+Prior exact-head #36 evidence: [Codex review summary](https://github.com/im-tnyx/TK-Money/pull/36#issuecomment-7659526417), 609/609 fixtures, mobile CI, required attribution and integrity PASS; no protected guard changes. These results apply to `89b9b426f39c35f308ae3f20ef5f29835756dd26`, not the new candidate. Only documentation paths are authorized; verify the actual net diff, relative links, anchors and whitespace, then fresh hosted checks and independent review. Project/local synchronization PENDING_SYNC and historical workspace UNKNOWN; no exclusive writer or complete task-acceptance claim. Phase 8.4/8.5 remain NOT_RUN until real work. #45 remains on hold. No merge authorized.
+
 ## Current checkpoint — verified #44 delivery and #36 post-merge reconciliation
+
+> Historical synchronization checkpoint (superseded for current routing by the task-folder audit above; heading retained for inbound links).
 
 | Delivery evidence | Verified observation |
 | --- | --- |

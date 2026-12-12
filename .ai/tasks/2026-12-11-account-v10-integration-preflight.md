@@ -1,5 +1,7 @@
 # Delivery 04 — Account V10 integration preflight and scoped extraction
 
+> **HISTORICAL EVIDENCE — 2026-12-13 IST classification.** D04 extraction/preflight evidence. PR #40 delivered synthetic development V10; the earlier unpublished candidate and proposed PR status below are historical. Native, storage, security and production acceptance remain separate. Start with the [compact Account handoff](active/account-persistence.md) and [canonical delivery acceptance](2026-12-12-finance-account-delivery-acceptance.md). All original status rows, assignments, instructions, headings and test results below are retained as evidence at their recorded revisions, not current authority or acceptance. [Immutable original](https://github.com/im-tnyx/TK-Money/blob/ef9cc789bc49069760f47baac423a28107658209/.ai/tasks/2026-12-11-account-v10-integration-preflight.md).
+
 | Field | Value |
 | --- | --- |
 | Status | Unpublished extraction prepared; exact candidate build and full acceptance pending |

@@ -1,5 +1,7 @@
 # D04.5b — Automatic Storage Bootstrap and Splash Readiness
 
+> **HISTORICAL EVIDENCE — 2026-12-13 IST classification.** D04.5b storage startup/bootstrap candidate evidence. D04 synthetic V10 development was delivered through PR #40; this local receipt is not independent proof of exact native startup, recovery, retained-data or production acceptance. Start with the [compact Account handoff](active/account-persistence.md) and [canonical delivery acceptance](2026-12-12-finance-account-delivery-acceptance.md). All original status rows, assignments, instructions, headings and test results below are retained as evidence at their recorded revisions, not current authority or acceptance. [Immutable original](https://github.com/im-tnyx/TK-Money/blob/ef9cc789bc49069760f47baac423a28107658209/.ai/tasks/2026-12-11-account-storage-startup.md).
+
 | Field | Value |
 | --- | --- |
 | Status | Local correction for publication review; native acceptance pending |

@@ -1,5 +1,7 @@
 # D04.6c.3 — Account Groups PR #40 main synchronization
 
+> **HISTORICAL EVIDENCE — 2026-12-13 IST classification.** D04.6c.3 branch synchronization evidence. PR #41 delivered the reviewed infrastructure baseline and PR #40 delivered synthetic development V10. The old local merge/hosted-check status below is historical; preserve its exact revisions and outstanding native and security evidence. Start with the [compact Account handoff](active/account-persistence.md) and [canonical delivery acceptance](2026-12-12-finance-account-delivery-acceptance.md). All original status rows, assignments, instructions, headings and test results below are retained as evidence at their recorded revisions, not current authority or acceptance. [Immutable original](https://github.com/im-tnyx/TK-Money/blob/ef9cc789bc49069760f47baac423a28107658209/.ai/tasks/2026-12-12-account-groups-main-sync.md).
+
 | Field | Value |
 | --- | --- |
 | Status | Local merge validated; exact-head hosted checks pending publication |

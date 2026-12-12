@@ -1,5 +1,7 @@
 # D04.6b.3 — direct amount entry and Calculator Save admission
 
+> **HISTORICAL EVIDENCE — 2026-12-13 IST classification.** D04.6b.3 local Calculator Save correction evidence. PR #40 is the recorded synthetic V10 delivery; this historical local receipt does not prove native touch/blur/press ordering, device acceptance, or acceptance of all monetary-field interactions. Start with the [compact Account handoff](active/account-persistence.md) and [canonical delivery acceptance](2026-12-12-finance-account-delivery-acceptance.md). All original status rows, assignments, instructions, headings and test results below are retained as evidence at their recorded revisions, not current authority or acceptance. [Immutable original](https://github.com/im-tnyx/TK-Money/blob/ef9cc789bc49069760f47baac423a28107658209/.ai/tasks/2026-12-12-direct-amount-save.md).
+
 | Field | Value |
 | --- | --- |
 | Status | Locally validated correction; publication review pending; native interaction acceptance open |

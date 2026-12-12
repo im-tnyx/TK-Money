@@ -1,5 +1,7 @@
 # D04.5c / D04.5d — SDK compatibility and Account presentation continuity
 
+> **HISTORICAL EVIDENCE — 2026-12-13 IST classification.** D04.5c/D04.5d SDK and Account continuity candidate evidence. The D04 delivery checkpoint is recorded through PR #40; do not infer that each local candidate was independently delivered byte-for-byte or that native continuity was accepted. Start with the [compact Account handoff](active/account-persistence.md) and [canonical delivery acceptance](2026-12-12-finance-account-delivery-acceptance.md). All original status rows, assignments, instructions, headings and test results below are retained as evidence at their recorded revisions, not current authority or acceptance. [Immutable original](https://github.com/im-tnyx/TK-Money/blob/ef9cc789bc49069760f47baac423a28107658209/.ai/tasks/2026-12-12-account-continuity.md).
+
 | Field | Value |
 | --- | --- |
 | Status | Local correction; validation/publication review, native acceptance pending |

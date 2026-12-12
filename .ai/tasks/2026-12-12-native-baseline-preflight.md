@@ -1,5 +1,7 @@
 # D04.6c.0 — Trusted native baseline compatibility preflight
 
+> **HISTORICAL EVIDENCE — 2026-12-13 IST classification.** D04.6c.0 local trusted native-baseline preflight evidence. The canonical delivery receipt records PR #41 at `1aa38a3973aeec83cc4290544ed85317ea568288` for trusted QA baseline/Expo compatibility/locked CI policy. No new infrastructure PR or repeated preflight is authorized by the old handoff. Native-device and release gates remain separate. Start with the [compact Account handoff](active/account-persistence.md) and [canonical delivery acceptance](2026-12-12-finance-account-delivery-acceptance.md). See also the [Mobile QA handoff](active/mobile-qa-build.md) for outstanding QA/platform gates. All original status rows, assignments, instructions, headings and test results below are retained as evidence at their recorded revisions, not current authority or acceptance. [Immutable original](https://github.com/im-tnyx/TK-Money/blob/ef9cc789bc49069760f47baac423a28107658209/.ai/tasks/2026-12-12-native-baseline-preflight.md).
+
 | Field | Value |
 | --- | --- |
 | Status | Locally validated correction; separate infrastructure publication review required |

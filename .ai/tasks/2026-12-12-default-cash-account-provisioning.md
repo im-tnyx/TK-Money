@@ -1,5 +1,7 @@
 # D04.10 — Default Cash Account Provisioning
 
+> **HISTORICAL EVIDENCE — 2026-12-13 IST classification.** D04.10 delivery reconciled: the historical PR #42 two-parent merge was removed by the owner; PR #43 delivered D04.10 by signed squash `aabb7d4816c165476673d498b1aad77c4d67bd3d`, matching the reviewed PR #42 tree `c322da3cdf830c53f007e5a1114aca57228f6131`. Do not repeat D04.10 or resume the old Draft #42 instructions. Physical acceptance, remediation and the scoped PR #43 risk disposition remain exactly as recorded in the canonical acceptance brief; no production or real/retained-data activation. Start with the [compact Account handoff](active/account-persistence.md) and [canonical delivery acceptance](2026-12-12-finance-account-delivery-acceptance.md). All original status rows, assignments, instructions, headings and test results below are retained as evidence at their recorded revisions, not current authority or acceptance. [Immutable original](https://github.com/im-tnyx/TK-Money/blob/ef9cc789bc49069760f47baac423a28107658209/.ai/tasks/2026-12-12-default-cash-account-provisioning.md).
+
 | Field | Value |
 | --- | --- |
 | Status | Combined D04.10a/b/c published in Draft PR #42; D04.10d identified two P2 blockers, now receiving targeted D04.10d.1 correction and exact-head re-review |

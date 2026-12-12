@@ -1,5 +1,7 @@
 # D04.6b.1 — native custom-font rendering
 
+> **HISTORICAL EVIDENCE — 2026-12-13 IST classification.** D04.6b.1 local font-rendering evidence. PR #40 is the recorded synthetic V10 delivery. The exact native font root cause, device metadata, six-weight comparison and Android/iOS acceptance remain open as applicable; do not repeat the old local candidate instructions or mark them PASS. Start with the [compact Account handoff](active/account-persistence.md) and [canonical delivery acceptance](2026-12-12-finance-account-delivery-acceptance.md). See also the [Mobile QA handoff](active/mobile-qa-build.md) for outstanding QA/platform gates. All original status rows, assignments, instructions, headings and test results below are retained as evidence at their recorded revisions, not current authority or acceptance. [Immutable original](https://github.com/im-tnyx/TK-Money/blob/ef9cc789bc49069760f47baac423a28107658209/.ai/tasks/2026-12-12-native-font-rendering.md).
+
 | Field | Value |
 | --- | --- |
 | Status | Local candidate; blocking native rendering acceptance and exact device root cause remain open |
