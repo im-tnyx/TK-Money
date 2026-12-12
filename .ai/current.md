@@ -9,8 +9,8 @@ Routing only; not authority or live state. Follow [startup discovery](core/workf
 | Observed main | `aabb7d4816c165476673d498b1aad77c4d67bd3d` (checkpoint, not live ref) |
 | Primary new feature on main | D04.10 delivered for synthetic development; D1 separately authorized only |
 | Maintenance | [Draft PR #36](https://github.com/im-tnyx/TK-Money/pull/36), `docs/task-lifecycle-reconciliation`: [AI governance v2](tasks/2026-12-12-ai-governance-v2.md) |
-| Coordinator / writer | Repository owner / GOV36-R7 outgoing release after publication; incoming writer not assigned |
-| Next action | Phase 7.2: verify synchronized receipts; owner assigns incoming Agent for bounded [transfer acceptance](core/workflow.md#transfer-acceptance-evidence) |
+| Coordinator / writer | Repository owner / GOV36-R7 (ChatGPT) released; current ChatGPT correction preparation, no new remote writer activated |
+| Next action | Phase 7.2: finish context continuity correction; recover previous/current agent work from the brief, continue authorized isolated development, and verify publication separately under [transfer acceptance](core/workflow.md#transfer-acceptance-evidence) |
 | Boundary | This branch documentation only; no source, dependency, CI, signing, activation, release or merge authorization. Main delivery squash-only; bypass human-owner-only. [Pre-PR confirmation](../.github/REVIEW_GUIDE.md#pre-pr-owner-confirmation) mandatory; no PR close/delete or branch deletion. |
 
 ## Separate active implementation branches
@@ -55,4 +55,4 @@ Preserve branch-owned checkpoints. Shared paths reconcile only on authorized int
 
 ## Resume protocol
 
-Follow [workflow](core/workflow.md), [review](../.github/REVIEW_GUIDE.md), [completion](../.github/POST-MERGE-SYNC.md). Read history selectively. No writer takeover until owner-authorized transfer and live ref verification.
+Follow [workflow](core/workflow.md), [review](../.github/REVIEW_GUIDE.md), [completion](../.github/POST-MERGE-SYNC.md). Read history selectively. No previous conversation is required. Preserve historical UNKNOWN and verify scope/baseline; block only affected conflicting writes or unsafe publication, not authorized isolated development.

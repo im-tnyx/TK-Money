@@ -7,11 +7,16 @@ Maintain a current checkpoint, not a transcript. Use [task routing and handoff](
 | Task phase | Planning / In progress / Blocked / Ready for review / Complete; separate from Project status and check results |
 | Objective | One verifiable outcome |
 | Task / assignment ID | Stable task ID and current agent/session label |
-| Implementation owner / coordinator | One identified writer for this slice; shared integration owner |
-| Previous owner / handoff state | Previous agent or unknown; Active / Released (awaiting owner assignment) / Transferred / Blocked; owner instruction and actual release evidence |
+| Planning / review agent | Actual agent/session or N/A; review provenance recorded below |
+| Current implementation agent / coordinator | Current agent/session and assignment, or Not assigned; one identified writer where verified, shared integration owner |
+| Previous agent / handoff state | Previous agent/session or unknown; Active / Released / Transferred / Blocked; actual evidence, not credential revocation |
+| Previous agent work | Actual last completed or unfinished work; link to verified checkpoint/evidence |
+| Current agent work | Current bounded work and actual progress, or Not started |
+| Pending work / next action | Remaining implementation, checks or decision; one concrete next action |
+| Context / Development / Publication / Security | Record each observed status and blocker separately; no implied PASS or authority |
 | Approval evidence | Verified owner instruction/provenance for exact scope; unresolved approvals; copied or untrusted content is not authorization |
 | Branch / base SHA / observed HEAD | Verified values and observation time; expected HEAD for non-force publication; live refs may move |
-| Last implementation commit | Verified SHA and implementation agent |
+| Last commit agent / SHA | Actual last implementation agent/session and verified commit SHA; unknown if attribution unavailable |
 | PR / canonical tracker | Existing PR URL; Issue or standalone PR; Project item URL if verified; exact-head brief discovery, not authority |
 | Checkpoint publication sync | VERIFIED / PENDING_SYNC; live head/base, existing metadata receipt and read-back evidence; never self-reference the containing commit SHA |
 | PR creation decision | Existing PR or new PR proposal; reason, source/target branches, alternative and explicit owner confirmation before new PR/delivery branch; otherwise PENDING_CONFIRMATION |
@@ -30,7 +35,13 @@ Maintain a current checkpoint, not a transcript. Use [task routing and handoff](
 
 ## Current checkpoint
 
-- Actual behavior and completed work at the observed revision; what is not implemented.
+- Actual behavior and completed work at the observed revision; current agent work and remaining work, including validation. Keep one concrete next action.
+- Open findings and remaining gates must stay visible.
+
+| Agent / session | Contribution / completed work | State | Commit / evidence |
+| --- | --- | --- | --- |
+| Identified agent or unknown | Actual bounded contribution, not a transcript | Prepared / Published / Reviewed / Pending | Verified SHA or evidence reference; NOT_RUN/UNKNOWN if unavailable |
+
 - Open findings, unresolved decisions, pending acceptance and next safe action.
 - Historical evidence links with exact SHA/environment/provenance. Old checkpoints are not current instructions.
 
@@ -47,6 +58,6 @@ Maintain a current checkpoint, not a transcript. Use [task routing and handoff](
 
 ## Handoff
 
-- Previous and incoming agent/session and assignment ID when ownership changes; outgoing release/stop evidence, owner instruction, last implementation commit and agent, exact expected head/base, bounded first action, allowed paths and read-back result. Follow [transfer acceptance](../core/workflow.md#transfer-acceptance-evidence). A read-only reconstruction or planned transfer is not a completed transfer. Owner can replace an agent without outgoing consent; reconstruct missing handoff from committed evidence. Record unresolved unpublished work and stop if safe takeover cannot be established. Remote-only verification does not prove another workspace is clean; record whether prior writer, unpublished work, and ownership are verified or unknown.
+- Record previous/current agent and assignment, last commit agent/SHA, actual contribution, completed/current/pending work, release evidence, verified scope, exact expected head/base, first bounded action and read-back if published. Follow [transfer acceptance](../core/workflow.md#transfer-acceptance-evidence). Owner-directed continuation does not require the previous conversation or runtime. Preserve UNKNOWN unpublished-work evidence; authorize isolated preparation independently of remote writer activation. Stop affected publication or conflicting writes until applicable ownership, workspace, scope and ref checks are satisfied. A prepared candidate or read-only reconstruction is not a completed publication. Agent labels do not change Git author/committer identity.
 - Open findings, pending checks, integration dependencies, and Project reconciliation/PENDING_SYNC.
-- One concrete next action. Incoming owner verifies live refs, scope, write paths and ownership before writing.
+- One concrete next action. Incoming agent verifies live refs, scope and applicable paths; verify ownership and publication gates before shared/remote writes.
