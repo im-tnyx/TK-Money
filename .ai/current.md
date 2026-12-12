@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | No new primary feature implementation authorized; PR #22 and #29 delivered, archive reconciliation and acceptance follow-ups recorded. |
-| Active Task | None (await separate approved next foundation scope). |
-| Next action | Verify the delivered archive on main and its post-merge checks; record pending local and Project #3 synchronization. Reconcile PR #26 with verified main only when separately authorized. Keep the open acceptance follow-ups below; collect remaining evidence or explicit owner disposition. Obtain approval of the next foundation contract and assign its existing canonical issue before any financial implementation. |
+| Status | PR #41 is published and Ready for review. Native baseline compatibility, Expo SDK dependency alignment and the Mobile CI install-script correction are complete; no merge or APK acceptance is claimed. |
+| Active Task | [Trusted native baseline preflight](tasks/2026-12-12-native-baseline-preflight.md) and [PR #41](https://github.com/im-tnyx/TK-Money/pull/41) review, isolated from PR #40 Account work. |
+| Next action | Exact-head Mobile CI and App attribution guard PASS; App integrity guard expected FAIL solely for the reviewed `.github/workflows/mobile.yml` change. Independent security sign-off, explicit owner risk acceptance, integrity-only PR bypass authorization and separate merge approval remain pending. PR #40 synchronization and APK/device acceptance remain pending. Project #3 `PENDING_SYNC`. |
 
 ## Verified delivery and remaining acceptance (2026-12-07 IST)
 

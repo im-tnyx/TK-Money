@@ -36,7 +36,11 @@ jobs:
           package-manager-cache: false
 
       - name: Install locked dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
+
+      - name: Verify locked esbuild platform binary without postinstall
+        run: |
+          node -e "const e = require('esbuild'); if (e.transformSync('const n: number = 1', { loader: 'ts' }).code.trim() !== 'const n = 1;') throw Error('esbuild binary failed')"
 
       - name: Check Expo SDK dependency versions
         run: npx --no-install expo install --check

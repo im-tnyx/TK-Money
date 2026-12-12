@@ -4,6 +4,7 @@ import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { NATIVE_BASELINES } from '../../scripts/native/mobile-qa-native-baseline.mjs';
 import { TOOLCHAIN, validateTree, validateLock, requireSelection } from '../../scripts/native/prepare-mobile-qa-workspace.mjs';
 
 const validPaths = ["package.json","package-lock.json","app.json","app.config.js",".nvmrc","config/expo-project.json","src/app/_layout.tsx","src/shared/assets/fonts/nunito/Nunito_400Regular.ttf"];
@@ -17,16 +18,13 @@ const validManifest = {
     "node": "^24.3.0"
   },
   "dependencies": {
-    "expo": "~58.1.2",
-    "react-native": "0.88.2"
+    ...NATIVE_BASELINES["58.1.2"].direct
   }
 };
 
 function lockFixture(){
-  const packages={'':{name:'tk-money',version:'0.1.0',dependencies:{expo:'~58.1.2','react-native':'0.88.2'}}};
-  for(const [name,version] of Object.entries({'expo':TOOLCHAIN.expo,'react-native':TOOLCHAIN.reactNative,'@react-native/gradle-plugin':TOOLCHAIN.gradlePlugin,'@expo/config-plugins':TOOLCHAIN.configPlugins,'@expo/prebuild-config':TOOLCHAIN.prebuildConfig})){
-    packages['node_modules/'+name]={version,resolved:'https://registry.npmjs.org/'+name+'/-/package.tgz',integrity:'sha512-YWJjZA=='};
-  }
+  const packages={'':{name:'tk-money',version:'0.1.0',dependencies:{...validManifest.dependencies}},
+    ...structuredClone(NATIVE_BASELINES['58.1.2'].packages)};
   return {name:'tk-money',version:'0.1.0',lockfileVersion:3,packages};
 }
 
@@ -37,7 +35,7 @@ test("actual checked-out repository tree and dependency lock satisfy native admi
   assert.ok(paths.includes('src/shared/assets/fonts/nunito/Nunito_400Regular.ttf'));
   assert.ok(paths.includes('src/app/_layout.tsx'));
   const manifest=JSON.parse(readFileSync('package.json','utf8')),lock=JSON.parse(readFileSync('package-lock.json','utf8'));
-  assert.equal(validateLock(manifest,lock).expo,TOOLCHAIN.expo);
+  assert.equal(validateLock(manifest,lock).expo,lock.packages['node_modules/expo'].version);
 });
 test("template-root assets or README alone cannot substitute for shared app assets",function(){
   for(const path of ['assets/icon.png','src/shared/assets/README.md']){
