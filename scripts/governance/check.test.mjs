@@ -1,0 +1,227 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { audit, checkDocs, checkSnapshot, gitReader } from './check.mjs';
+
+const cli = fileURLToPath(new URL('./check.mjs', import.meta.url));
+const A = 'a'.repeat(40), B = 'b'.repeat(40), D = 'd'.repeat(40);
+let dir, git, main, headA, headB, input, baseSnapshot;
+const run = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+function put(path, content) {
+  const file = join(dir, path);
+  mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, content);
+}
+function commit(message) { run('add', '.'); run('commit', '-qm', message); return run('rev-parse', 'HEAD'); }
+const codes = report => report.issues.map(x => x.code);
+const mutated = fn => { const s = structuredClone(baseSnapshot); fn(s); return checkSnapshot(git, s); };
+const finding = (fn, code) => assert.ok(codes(mutated(fn)).includes(code), `expected ${code}`);
+const cliRun = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd: dir, encoding: 'utf8' });
+const transition = (to, evidence = {}, extra = {}) => ({ taskId: 'task-a', from: 'In Progress', to,
+  projectSync: 'PENDING_SYNC', applied: false, evidence: { source: 'synthetic receipt', disposition: 'open', ...evidence }, ...extra });
+const ready = { scopeApproved: true, prerequisitesChecked: true, acceptanceDefined: true, implementationStarted: true };
+
+before(() => {
+  dir = mkdtempSync(join(tmpdir(), 'governance-fixture-'));
+  run('init', '-q', '-b', 'main'); run('config', 'user.name', 'Fixture Runner');
+  run('config', 'user.email', 'fixture@example.invalid'); run('config', 'commit.gpgsign', 'false');
+  put('.ai/current.md', '# Current\n[A](tasks/a.md#task-a) [B](tasks/b.md)\n');
+  put('.ai/tasks/a.md', '# Task A\n'); put('.ai/tasks/b.md', '# Task B\n');
+  put('AGENTS.md', '# Rules\n[Router](.ai/current.md)\n');
+  put('docs/space name.md', '# Same\n## Same\n<a id="custom"></a>\n');
+  put('src/[id].ts', '// fixture\n');
+  symlinkSync('/outside-repository', join(dir, 'docs', 'symbolic.md'));
+  main = commit('fixture base');
+  run('update-ref', 'refs/remotes/origin/main', main);
+  run('switch', '-qc', 'slice-a'); put('.ai/tasks/a.md', '# Task A\nCheckpoint A\n'); headA = commit('fixture a');
+  run('update-ref', 'refs/remotes/origin/slice-a', headA);
+  run('switch', '-q', 'main'); run('switch', '-qc', 'slice-b'); put('.ai/tasks/b.md', '# Task B\nCheckpoint B\n'); headB = commit('fixture b');
+  run('update-ref', 'refs/remotes/origin/slice-b', headB); run('switch', '-q', 'main');
+  git = gitReader(dir);
+  const assignment = (suffix, head, branch, writePath) => ({ taskId: `task-${suffix}`, assignmentId: `session-${suffix}`, owner: `writer-${suffix}`,
+    mode: 'write', state: 'Active', branch, head, base: main, brief: `.ai/tasks/${suffix}.md`,
+    briefBlob: git.tree(head).get(`.ai/tasks/${suffix}.md`).sha, approvalEvidence: 'synthetic scope receipt',
+    allowedPaths: [writePath, `.ai/tasks/${suffix}.md`], outcome: 'REVIEW', acceptanceVerified: false,
+    validationPolicyEvidence: 'synthetic policy receipt', requiredChecks: ['fixture'], checks: [{ name: 'fixture', result: 'PASS', head, base: main, evidence: 'synthetic check receipt' }] });
+  baseSnapshot = { version: 1, main, source: 'synthetic coordinator inventory', inventoryComplete: true,
+    assignments: [assignment('a', headA, 'slice-a', 'src/a/'), assignment('b', headB, 'slice-b', 'src/b/')], transitions: [] };
+  input = join(dir, 'snapshot.json'); writeFileSync(input, JSON.stringify(baseSnapshot));
+});
+after(() => { if (dir) rmSync(dir, { recursive: true, force: true }); });
+
+test('clean local objects and complete supplied snapshot', () => {
+  const r = audit(git, { ref: main, snapshot: baseSnapshot });
+  assert.equal(r.status, 'PASS'); assert.equal(r.assignments, 2); assert.equal(r.docs, 4);
+  assert.equal(r.links, 3); assert.equal(r.anchors, 1); assert.deepEqual(r.issues, []);
+});
+test('docs-only explicitly omits snapshot validation', () => {
+  const r = audit(git, { ref: main, docsOnly: true }); assert.equal(r.status, 'PASS'); assert.equal(r.assignments, null);
+});
+test('incomplete inventory cannot produce full PASS', () => {
+  const s = structuredClone(baseSnapshot); s.inventoryComplete = false;
+  assert.equal(audit(git, { ref: main, snapshot: s }).status, 'INCOMPLETE');
+});
+test('missing or malformed snapshot fails', () => {
+  assert.ok(codes(checkSnapshot(git, undefined)).includes('INVALID_SNAPSHOT'));
+  finding(s => { s.version = 2; }, 'INVALID_SNAPSHOT');
+});
+test('missing task record at assignment HEAD', () => finding(s => {
+  s.assignments[0].brief = '.ai/tasks/missing.md'; s.assignments[0].allowedPaths.push(s.assignments[0].brief);
+}, 'MISSING_TASK_RECORD'));
+test('stale task blob detected independently from HEAD', () => finding(s => { s.assignments[0].briefBlob = A; }, 'BRIEF_BLOB_MISMATCH'));
+test('duplicate task and assignment identities', () => {
+  const r = mutated(s => { s.assignments[1].taskId = s.assignments[0].taskId; s.assignments[1].assignmentId = s.assignments[0].assignmentId; });
+  assert.ok(codes(r).includes('DUPLICATE_TASK')); assert.ok(codes(r).includes('DUPLICATE_ASSIGNMENT'));
+});
+test('same branch has multiple writers even with disjoint paths', () => finding(s => { s.assignments[1].branch = 'slice-a'; }, 'MULTIPLE_BRANCH_WRITERS'));
+test('parent and child scopes overlap, including blocked reservations', () => finding(s => {
+  s.assignments[0].allowedPaths[0] = 'src/'; s.assignments[0].state = 'Blocked'; s.assignments[0].outcome = 'BLOCKED';
+}, 'OVERLAPPING_WRITE_SCOPE'));
+test('similarly prefixed directory names do not overlap', () => {
+  assert.deepEqual(mutated(s => { s.assignments[1].allowedPaths[0] = 'src/ab/'; }).issues, []);
+});
+test('read-only assignment may not claim write scope', () => {
+  finding(s => { s.assignments[1].mode = 'read-only'; }, 'INVALID_WRITE_SCOPE');
+  assert.deepEqual(mutated(s => { s.assignments[1].mode = 'read-only'; s.assignments[1].allowedPaths = []; }).issues, []);
+});
+test('write paths are literal repository paths, not traversal or glob', () => {
+  for (const p of ['../outside', '/tmp/x', 'src//a', 'src/../a', 'src/*', 'src/?.ts', 'src\\x']) {
+    finding(s => { s.assignments[0].allowedPaths[0] = p; }, 'INVALID_ASSIGNMENT');
+  }
+  assert.deepEqual(mutated(s => { s.assignments[0].allowedPaths[0] = 'src/[id].ts'; }).issues, []);
+});
+test('writer scope must include its brief and cannot target main', () => {
+  finding(s => { s.assignments[0].allowedPaths.pop(); }, 'INVALID_WRITE_SCOPE');
+  finding(s => { s.assignments[0].branch = 'main'; }, 'INVALID_WRITE_SCOPE');
+});
+test('stale HEAD and missing local tracking ref are distinct', () => {
+  finding(s => { s.assignments[0].head = main; }, 'STALE_HEAD');
+  finding(s => { s.assignments[0].branch = 'absent'; }, 'BRANCH_REF_UNAVAILABLE');
+});
+test('ref movement during the audit is detected', () => {
+  let reads = 0;
+  const changing = { ...git, resolve: ref => ref === 'refs/remotes/origin/slice-a' && ++reads > 1 ? main : git.resolve(ref) };
+  assert.ok(codes(checkSnapshot(changing, baseSnapshot)).includes('REF_MOVED'));
+});
+test('stale main and invalid branch ancestry', () => {
+  finding(s => { s.main = headA; }, 'STALE_MAIN');
+  finding(s => { s.assignments[0].base = headB; }, 'INVALID_BASE_ANCESTRY');
+});
+test('check head and base must match current assignment', () => {
+  finding(s => { s.assignments[0].checks[0].head = main; }, 'STALE_VALIDATION');
+  finding(s => { s.assignments[0].checks[0].base = headB; }, 'STALE_VALIDATION');
+});
+test('required check must be represented and unique', () => {
+  finding(s => { s.assignments[0].checks = []; }, 'MISSING_REQUIRED_CHECK');
+  finding(s => { s.assignments[0].checks.push(s.assignments[0].checks[0]); }, 'DUPLICATE_CHECK');
+  finding(s => { s.assignments[0].requiredChecks.push('fixture'); }, 'DUPLICATE_REQUIRED_CHECK');
+});
+test('empty required-check inventory needs explicit rationale', () => {
+  finding(s => { s.assignments[0].requiredChecks = []; }, 'INVALID_ASSIGNMENT');
+  assert.deepEqual(mutated(s => { s.assignments[0].requiredChecks = []; s.assignments[0].noRequiredChecksReason = 'synthetic non-merge inspection'; }).issues, []);
+});
+test('failed or unavailable required gates cannot be REVIEW or PARTIAL', () => {
+  for (const result of ['FAIL', 'UNAVAILABLE', 'SKIPPED', 'N/A']) finding(s => { s.assignments[0].checks[0].result = result; }, 'MISLEADING_OUTCOME');
+  finding(s => { s.assignments[0].outcome = 'PARTIAL'; s.assignments[0].checks[0].result = 'PENDING'; }, 'MISLEADING_OUTCOME');
+  assert.deepEqual(mutated(s => { s.assignments[0].outcome = 'BLOCKED'; s.assignments[0].checks[0].result = 'FAIL'; }).issues, []);
+});
+test('PASS needs acceptance and required checks', () => {
+  finding(s => { s.assignments[0].outcome = 'PASS'; }, 'UNSUPPORTED_PASS');
+  finding(s => { s.assignments[0].outcome = 'PASS'; s.assignments[0].acceptanceVerified = true; s.assignments[0].checks[0].result = 'PENDING'; }, 'UNSUPPORTED_PASS');
+  assert.deepEqual(mutated(s => { s.assignments[0].outcome = 'PASS'; s.assignments[0].acceptanceVerified = true; }).issues, []);
+});
+test('lifecycle status and duplicate transition validation', () => {
+  finding(s => { s.transitions.push(transition('Unknown')); }, 'INVALID_TRANSITION');
+  finding(s => { s.transitions.push(transition('Backlog'), transition('Backlog')); }, 'DUPLICATE_TRANSITION');
+});
+test('reopened work must route to Backlog', () => {
+  finding(s => { s.transitions.push(transition('Ready', { ...ready, disposition: 'reopened' })); }, 'REOPEN_NOT_BACKLOG');
+  assert.deepEqual(mutated(s => { s.transitions.push(transition('Backlog', { disposition: 'reopened' })); }).issues, []);
+});
+test('closed-unmerged, canceled and deferred work stays Backlog or Blocked', () => {
+  for (const disposition of ['closed-unmerged', 'canceled', 'deferred']) {
+    finding(s => { s.transitions.push(transition('In Progress', { ...ready, disposition })); }, 'INVALID_CLOSED_TRANSITION');
+    assert.deepEqual(mutated(s => { s.transitions.push(transition('Backlog', { disposition })); }).issues, []);
+  }
+});
+test('Ready and In Progress require scoped evidence', () => {
+  finding(s => { s.transitions.push(transition('Ready')); }, 'MISSING_SCOPE_EVIDENCE');
+  finding(s => { s.transitions.push(transition('In Progress', { ...ready, implementationStarted: false })); }, 'MISSING_IMPLEMENTATION_EVIDENCE');
+  assert.deepEqual(mutated(s => { s.transitions.push(transition('In Progress', ready)); }).issues, []);
+});
+test('In Review needs exact reviewed HEAD and no blocking outcome', () => {
+  finding(s => { s.transitions.push(transition('In Review', { ...ready, reviewableCandidate: true, reviewedHead: main, reviewDispositionRecorded: true })); }, 'INVALID_REVIEW_TRANSITION');
+  assert.deepEqual(mutated(s => { s.transitions.push(transition('In Review', { ...ready, reviewableCandidate: true, reviewedHead: headA, reviewDispositionRecorded: true })); }).issues, []);
+});
+test('Blocked requires reason, responsible owner and next action', () => {
+  finding(s => { s.transitions.push(transition('Blocked')); }, 'MISSING_BLOCKER_EVIDENCE');
+  assert.deepEqual(mutated(s => { s.transitions.push(transition('Blocked', { blockerReason: 'fixture', responsibleOwner: 'owner', nextAction: 'recheck' })); }).issues, []);
+});
+test('Done must not infer acceptance from merge or cancellation', () => {
+  finding(s => { s.transitions.push(transition('Done', { disposition: 'canceled', mergeRequired: true, mergeAuthorized: true, mergedSha: main })); }, 'INVALID_DONE_TRANSITION');
+  finding(s => { s.transitions.push(transition('Done', { acceptanceVerified: true, outstandingAcceptance: false, mergeRequired: false, terminalEvidence: 'fixture' })); }, 'INVALID_DONE_TRANSITION');
+});
+test('Done requires terminal or delivered merge evidence', () => {
+  const complete = { acceptanceVerified: true, outstandingAcceptance: false, disposition: 'completed' };
+  finding(s => { s.transitions.push(transition('Done', { ...complete, mergeRequired: false }, { taskId: 'finished' })); }, 'MISSING_TERMINAL_EVIDENCE');
+  finding(s => { s.transitions.push(transition('Done', { ...complete, mergeRequired: true, mergeAuthorized: true, mergedSha: headA }, { taskId: 'finished' })); }, 'UNDELIVERED_MERGE');
+  assert.deepEqual(mutated(s => { s.transitions.push(transition('Done', { ...complete, mergeRequired: true, mergeAuthorized: true, mergedSha: main }, { taskId: 'finished' })); }).issues, []);
+  assert.deepEqual(mutated(s => { s.transitions.push(transition('Done', { ...complete, mergeRequired: false, terminalEvidence: 'synthetic terminal receipt' }, { taskId: 'finished' })); }).issues, []);
+});
+test('claimed applied Project transition requires verified read-back', () => finding(s => { s.transitions.push(transition('Backlog', {}, { applied: true })); }, 'UNVERIFIED_PROJECT_WRITE'));
+
+function docFixture(content, path = '.ai/current.md') {
+  const tree = new Map(git.tree(main));
+  tree.set(path, { mode: '100644', type: 'blob', sha: D });
+  return checkDocs({ tree: () => tree, read: (ref, p) => p === path ? content : git.read(main, p) }, main, [path]);
+}
+test('relative links, encoded names, bracket names and duplicate anchors', () => {
+  const r = docFixture('[x](../docs/space%20name.md#same-1) [y](<../docs/space name.md#custom>) [z](../src/[id].ts)');
+  assert.deepEqual(r.issues, []); assert.equal(r.links, 3); assert.equal(r.anchors, 2);
+});
+test('a relative link to the repository root is a directory link', () => {
+  assert.deepEqual(docFixture('[root](../)').issues, []);
+});
+test('missing files and missing supported heading anchors', () => {
+  const r = docFixture('[x](tasks/missing.md) [y](tasks/a.md#absent)');
+  assert.deepEqual(codes(r), ['BROKEN_LINK', 'BROKEN_ANCHOR']);
+});
+test('invalid relative escape and invalid URL encoding', () => {
+  const r = docFixture('[x](../../outside) [y](%zz) [z](/absolute)');
+  assert.deepEqual(codes(r), ['INVALID_LINK', 'INVALID_LINK', 'INVALID_LINK']);
+});
+test('symlink targets are not followed', () => assert.deepEqual(codes(docFixture('[x](../docs/symbolic.md)')), ['BROKEN_LINK']));
+test('external and code example links are excluded', () => {
+  const r = docFixture('`[sample](missing.md)` [web](https://example.invalid/x)\n~~~md\n[x](missing.md)\n~~~\n[real](tasks/a.md)');
+  assert.deepEqual(r.issues, []); assert.equal(r.links, 1);
+});
+test('default scan requires root policy and router records', () => {
+  const tree = new Map(git.tree(main)); tree.delete('AGENTS.md');
+  const r = checkDocs({ tree: () => tree, read: (ref, path) => git.read(main, path) }, main);
+  assert.ok(codes(r).includes('MISSING_DOC'));
+});
+test('missing explicit Markdown input is reported', () => assert.deepEqual(codes(checkDocs(git, main, ['.ai/missing.md'])), ['MISSING_DOC']));
+test('actual Git object reader ignores dirty worktree and preserves refs', () => {
+  put('.ai/current.md', '[dirty](missing.md)\n');
+  const before = run('status', '--porcelain');
+  assert.equal(audit(gitReader(dir), { docsOnly: true }).status, 'PASS');
+  assert.equal(run('status', '--porcelain'), before); assert.equal(run('rev-parse', 'HEAD'), main);
+  run('restore', '--', '.ai/current.md');
+});
+test('CLI docs-only and snapshot modes return structured reports', () => {
+  const d = cliRun('--docs-only', '--ref', main); assert.equal(d.status, 0); assert.equal(JSON.parse(d.stdout).mode, 'docs-only');
+  const s = cliRun('--snapshot', input, '--ref', main); assert.equal(s.status, 0); assert.equal(JSON.parse(s.stdout).assignments, 2);
+});
+test('CLI findings return exit 1; missing mode or invalid ref returns exit 2', () => {
+  const f = cliRun('--docs-only', '--path', '.ai/missing.md'); assert.equal(f.status, 1); assert.equal(JSON.parse(f.stdout).status, 'FAIL');
+  for (const args of [[], ['--docs-only', '--snapshot', input], ['--docs-only', '--ref', '--evil'], ['--docs-only', '--ref', B]]) {
+    const r = cliRun(...args); assert.equal(r.status, 2); assert.equal(JSON.parse(r.stdout).status, 'INCOMPLETE');
+  }
+});
+test('CLI partial inventory returns exit 2, with no claim of full verification', () => {
+  const path = join(dir, 'incomplete.json'); writeFileSync(path, JSON.stringify({ ...baseSnapshot, inventoryComplete: false }));
+  const r = cliRun('--snapshot', path); assert.equal(r.status, 2); assert.equal(JSON.parse(r.stdout).status, 'INCOMPLETE');
+});
