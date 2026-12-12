@@ -128,6 +128,24 @@ test('failed or unavailable required gates cannot be REVIEW or PARTIAL', () => {
   finding(s => { s.assignments[0].outcome = 'PARTIAL'; s.assignments[0].checks[0].result = 'PENDING'; }, 'MISLEADING_OUTCOME');
   assert.deepEqual(mutated(s => { s.assignments[0].outcome = 'BLOCKED'; s.assignments[0].checks[0].result = 'FAIL'; }).issues, []);
 });
+test('required NOT_RUN is BLOCKED, not pending review', () => {
+  for (const outcome of ['REVIEW', 'PARTIAL', 'PASS']) {
+    finding(s => { s.assignments[0].outcome = outcome; s.assignments[0].checks[0].result = 'NOT_RUN'; }, 'MISLEADING_OUTCOME');
+  }
+  assert.deepEqual(mutated(s => { s.assignments[0].outcome = 'BLOCKED'; s.assignments[0].checks[0].result = 'NOT_RUN'; }).issues, []);
+});
+test('known pending required check can await review but cannot be partial or pass', () => {
+  assert.deepEqual(mutated(s => { s.assignments[0].checks[0].result = 'PENDING'; }).issues, []);
+  for (const outcome of ['PARTIAL', 'PASS']) {
+    finding(s => { s.assignments[0].outcome = outcome; s.assignments[0].acceptanceVerified = true; s.assignments[0].checks[0].result = 'PENDING'; }, outcome === 'PASS' ? 'UNSUPPORTED_PASS' : 'MISLEADING_OUTCOME');
+  }
+});
+test('supplemental NOT_RUN remains explicit without blocking required-check success', () => {
+  assert.deepEqual(mutated(s => {
+    const a = s.assignments[0]; a.outcome = 'PARTIAL';
+    a.checks.push({ ...a.checks[0], name: 'optional', result: 'NOT_RUN' });
+  }).issues, []);
+});
 test('PASS needs acceptance and required checks', () => {
   finding(s => { s.assignments[0].outcome = 'PASS'; }, 'UNSUPPORTED_PASS');
   finding(s => { s.assignments[0].outcome = 'PASS'; s.assignments[0].acceptanceVerified = true; s.assignments[0].checks[0].result = 'PENDING'; }, 'UNSUPPORTED_PASS');

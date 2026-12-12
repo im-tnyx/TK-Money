@@ -200,7 +200,8 @@ export function checkSnapshot(git, snapshot) {
     if (new Set(a.requiredChecks).size !== a.requiredChecks.length) add('DUPLICATE_REQUIRED_CHECK', at);
     const required = a.requiredChecks.map(name => checks.get(name));
     if (required.some(c => !c)) add('MISSING_REQUIRED_CHECK', at);
-    const failed = required.some(c => c && ['FAIL', 'UNAVAILABLE', 'SKIPPED', 'N/A'].includes(c.result));
+    // PENDING means a known queued/running check; NOT_RUN has no execution evidence.
+    const failed = required.some(c => c && ['FAIL', 'UNAVAILABLE', 'NOT_RUN', 'SKIPPED', 'N/A'].includes(c.result));
     if ((failed || a.state === 'Blocked') && a.outcome !== 'BLOCKED') add('MISLEADING_OUTCOME', at);
     if (a.outcome === 'PARTIAL' && required.some(c => !c || c.result !== 'PASS')) add('MISLEADING_OUTCOME', at);
     if (a.outcome === 'PASS' && (!a.acceptanceVerified || a.base !== main || required.some(c => !c || c.result !== 'PASS'))) {

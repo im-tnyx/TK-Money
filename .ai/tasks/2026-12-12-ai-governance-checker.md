@@ -2,14 +2,18 @@
 
 | Field | Value |
 | --- | --- |
-| Task / assignment | AI-GOV-CHECKER / GOV6-R1 |
-| Status | Candidate; fresh hosted checks, live evidence collection and independent review open |
+| Task / assignment | AI-GOV-CHECKER / GOV6-R2 |
+| Status | Phase 7.1 GOV-06 classification correction; fresh hosted checks and independent review open |
 | Objective | Deterministic read-only checks for documentation, current assignment scopes, lifecycle evidence and exact revision validation |
-| Implementation owner / coordinator | ChatGPT GOV6-R1 / repository owner |
-| Approval evidence | Owner said `Go next` after the Phase 5 candidate report and next Phase 6 scope. Authorizes a separate checker candidate; not permission to merge, bypass, change credentials/permissions, introduce a required gate or mutate Project data. |
+| Implementation owner / coordinator | ChatGPT GOV6-R2 / repository owner |
+| Approval evidence | Owner said `Sahi kr` after the seven-finding Phase 7.1 audit. Correct required NOT_RUN/PENDING classification in the existing checker assignment only. Earlier implementation approval did not separately confirm PR creation. Preserve all PRs/branches; no new PR, branch, merge, bypass, credential, ruleset, Project or workflow change. |
 | Branch / observed base | `ci/ai-governance-validation` / `aabb7d4816c165476673d498b1aad77c4d67bd3d` |
 | Related work | [PR #36](https://github.com/im-tnyx/TK-Money/pull/36) documentation at `daac87e33a8b9e4df56a349c740ca2f3a6cb0d00`; [PR #44](https://github.com/im-tnyx/TK-Money/pull/44) protection at `e2317a691a790c257039ae31032a3b35f1cf1025`; both still Draft and unmerged |
 | Project / local sync | PENDING_SYNC; direct Project read-back and full local checkout not established; synthetic Git fixture tests only |
+
+## Current checkpoint — Phase 7.1 GOV-06
+
+Prior implementation HEAD `a81d592adc86400a97f0e19a1350e75405b82b5d`; unchanged base `aabb7d4816c165476673d498b1aad77c4d67bd3d`. This slice changes the checker, tests, usage contract and this brief only. Required NOT_RUN now requires BLOCKED; PENDING supports REVIEW only if no blocking gate (BLOCKED remains valid with another blocker). Supplemental NOT_RUN stays explicit. Local Node 22.16.0 / Git 2.47.3, disposable repositories: 45/45 PASS; negative control old checker with expanded tests 44 PASS / 1 expected failure. Tested Git blobs: checker `1ac7f52ec20ab3789206b90da1147acc5e29154e`, tests `ffd74be574bd71096a1b6648ec0a39a31b3e9dcc`. Fresh hosted results and independent review pending. No change to existing fixture workflow or required gates. Prior scope/evidence below is historical and cannot authorize publication of another PR. [Immutable prior brief](https://github.com/im-tnyx/TK-Money/blob/a81d592adc86400a97f0e19a1350e75405b82b5d/.ai/tasks/2026-12-12-ai-governance-checker.md).
 
 ## Scope
 
@@ -25,6 +29,6 @@ PR #44 prior exact head: hosted [fixture suite](https://github.com/im-tnyx/TK-Mo
 
 ## Handoff
 
-Publish one separate draft PR with exact tested blobs and five authorized paths; verify candidate tree, single parent, links, added-line whitespace and live refs before publication, then read back. The new workflow path is guarded by the existing trusted matcher; verify actual App and runner evidence for the published revision. The fixture workflow is read-only and supplemental, not trusted enforcement. No execution with write credentials and no new required CI gate. Keep all three PRs separate until their independent reviews, fresh checks and owner decisions are recorded.
+The original publication is historical; do not create another PR. Verify the current four-path correction, exact tested blobs, single parent, links, whitespace and live refs before updating the existing branch, then read back. The new workflow path is guarded by the existing trusted matcher; verify actual App and runner evidence for the published revision. The fixture workflow is read-only and supplemental, not trusted enforcement. No execution with write credentials and no new required CI gate. Keep all three PRs separate until their independent reviews, fresh checks and owner decisions are recorded.
 
 Next: verify fresh exact-head governance fixtures, mobile and both App checks, review checker limitations and actual evidence collection requirements; resolve access separation in a separately authorized scope. Recommended integration order remains PR #44 protection, PR #36 governance docs, then checker delivery, each with fresh base reconciliation and separate explicit owner authorization. A future automatic snapshot collector or trusted enforcement integration is a separate design/security decision. Do not infer Project Done, merge or bypass from any result.
