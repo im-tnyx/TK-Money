@@ -2,6 +2,7 @@ import { createReservedSyntheticConnectionOpener, getOrCreateSyntheticCompositio
   retireSyntheticV3ForRestart } from '../../data/sqlite/native-database';
 import type { SqliteDriver } from '../../data/sqlite/database';
 import { createIsolatedV10AccountComposition, createV10DevelopmentAccountComposition } from './isolated-account-upgrade-orchestrator';
+import { withVerifiedInitialMainCurrency } from '../../data/preferences/currency-preference';
 
 // Retained-file candidate and V3 retirement are historical, unselected paths.
 // Their versioned reserved capability is separate from the active fresh-file
@@ -25,7 +26,7 @@ export function getNativeV10DevelopmentOwner() {
   if (typeof __DEV__ === 'undefined' || !__DEV__) throw new Error('Synthetic storage is development only');
   const owner = getOrCreateSyntheticComposition('v10-development', () => {
     let open!: () => Promise<SqliteDriver>;
-    const candidate = createV10DevelopmentAccountComposition(() => open());
+    const candidate = createV10DevelopmentAccountComposition(() => open(), withVerifiedInitialMainCurrency);
     open = createReservedSyntheticConnectionOpener(candidate, 'v10-development');
     return candidate;
   });

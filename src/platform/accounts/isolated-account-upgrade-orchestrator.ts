@@ -10,6 +10,7 @@ import { SqliteFoundationError, type SqliteDriver } from '../../data/sqlite/data
 import { createSharedV10AccountRuntime, verifySharedV10Rows, verifySharedV10Result } from '../../features/accounts/application/shared-v10-account-runtime';
 import type { CreateJournalState, SharedV10AccountRow, SharedV10CreateCommand } from '../../features/accounts/application/shared-v6-account-repository';
 import type { BankLifecycleJournal, BankLifecycleJournalState } from '../../features/accounts/application/bank-lifecycle-journal';
+import type { CurrencyCode } from '../../shared/currency/currency-catalog';
 
 type StoredVersion = Exclude<AccountUpgradeSourceVersion, 0> | 10;
 type Version = AccountUpgradeSourceVersion | 10;
@@ -26,6 +27,7 @@ export type UpgradeSnapshot =
   Readonly<{ status: 'ready'; version: 10; rows: readonly SharedV10AccountRow[] }> |
   Readonly<{ status: 'inspection-required' | 'blocked' | 'terminal'; version: Version | null }>;
 type Open = () => Promise<SqliteDriver>;
+export type VerifiedCurrencyAdmission = <T>(work: (currency: CurrencyCode) => Promise<T>) => Promise<T>;
 type Runtime = ReturnType<typeof createSharedV10AccountRuntime>;
 // Lifecycle and raw command admission stay private to the composition owner.
 export type IntegratedV10Runtime = Omit<Runtime, 'initialize' | 'close' | 'manageBank'>;
@@ -164,11 +166,12 @@ export function createIsolatedV10AccountComposition(open: Open, clock: () => Dat
 
 /** Selected development file only: admit empty storage or exact V10, never
  * authorize migration of a retained checkpoint (including an interrupted bootstrap). */
-export function createV10DevelopmentAccountComposition(open: Open, clock: () => Date = () => new Date()) {
-  return Object.freeze({ ...createUpgradeOwner(open, clock, true), startupPolicy: 'atomic-empty-or-exact-v10' as const });
+export function createV10DevelopmentAccountComposition(open: Open, withCurrency: VerifiedCurrencyAdmission,
+    clock: () => Date = () => new Date()) {
+  return Object.freeze({ ...createUpgradeOwner(open, clock, true, withCurrency), startupPolicy: 'atomic-empty-or-exact-v10' as const });
 }
 
-function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = false) {
+function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = false, withCurrency?: VerifiedCurrencyAdmission) {
   let snapshot: IntegratedV10Snapshot = Object.freeze({ status: 'idle', version: null });
   let working = false, terminal = false, ownsCapability = false, connected = false;
   let owner: RecoveryOwner | undefined;
@@ -300,11 +303,14 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
     let version = await probe();
     if (developmentOnly) requireUpgrade(version === 0 || version === 10);
     if (developmentOnly && version === 0) {
-      const database = createFreshV10DevelopmentDatabase(permit());
-      try {
-        publish({ status: 'migrating', version: 0, target: 10 });
-        await database.initialize();
-      } finally { retire(); await database.close(); }
+      requireUpgrade(withCurrency && clock);
+      await withCurrency(async currency => {
+        const database = createFreshV10DevelopmentDatabase(permit(), currency, clock().toISOString().slice(0, 10));
+        try {
+          publish({ status: 'migrating', version: 0, target: 10 });
+          await database.initialize();
+        } finally { retire(); await database.close(); }
+      });
       requireUpgrade(!connected && !terminal);
       version = await probe();
       requireUpgrade(version === 10);
