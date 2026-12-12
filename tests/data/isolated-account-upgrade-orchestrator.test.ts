@@ -2006,6 +2006,57 @@ for (const currency of ['INR', 'USD', 'EUR', 'GBP'] as const) {
   }));
 }
 
+for (const scenario of [
+  { label: 'positive offset crosses local midnight', zone: 'Pacific/Kiritimati', instant: '2026-12-09T11:00:00.000Z', expected: '2026-12-10' },
+  { label: 'negative offset crosses UTC midnight', zone: 'America/Los_Angeles', instant: '2026-12-10T02:00:00.000Z', expected: '2026-12-09' },
+  { label: 'same UTC and local day', zone: 'UTC', instant: '2026-12-09T12:00:00.000Z', expected: '2026-12-09' },
+] as const) {
+  test('D04.10d.1 persisted Cash receipt uses local civil date when ' + scenario.label, async () => fixture(async (path) => {
+    const child = spawnSync(process.execPath, ['--require', 'tsx/cjs', '--input-type=commonjs', '-e', `
+      const { DatabaseSync } = require('node:sqlite');
+      const assert = require('node:assert/strict');
+      const { createV10DevelopmentAccountComposition } = require('./src/platform/accounts/isolated-account-upgrade-orchestrator.ts');
+      const path = ${JSON.stringify(path)};
+      const open = async () => {
+        const db = new DatabaseSync(path);
+        return {
+          exec: async sql => { db.exec(sql); },
+          first: async (sql, params) => db.prepare(sql).get(...params) ?? null,
+          all: async (sql, params) => db.prepare(sql).all(...params),
+          run: async (sql, params) => ({ changes: Number(db.prepare(sql).run(...params).changes) }),
+          close: async () => { db.close(); },
+        };
+      };
+      (async () => {
+        const owner = createV10DevelopmentAccountComposition(open, async work => work('INR'), () => new Date(${JSON.stringify(scenario.instant)}));
+        assert.equal(await owner.initialize(), true);
+        assert.equal(await owner.close(), true);
+      })().catch(error => { console.error(error); process.exitCode = 1; });
+    `], { cwd: process.cwd(), env: { ...process.env, TZ: scenario.zone }, encoding: 'utf8' });
+    assert.ifError(child.error);
+    assert.equal(child.status, 0, child.stderr);
+    const state = physical(path);
+    assert.equal(state.version, 10);
+    assert.equal(state.records.accounts.length, 1);
+    assert.equal(state.records.account_create_operations.length, 1);
+    assert.equal(JSON.parse(String(state.records.account_create_operations[0].canonical_payload)).effectiveDate, scenario.expected);
+    for (const [table, records] of Object.entries(state.records)) {
+      if (table !== 'accounts' && table !== 'account_create_operations') assert.equal(records.length, 0, table);
+    }
+  }));
+}
+
+test('D04.10d.1 invalid injected local clock rejects before financial writes', async () => fixture(async (path, open, _stats, faults) => {
+  raw(path, () => {});
+  const before = physical(path), statements: string[] = [];
+  faults.afterExec = sql => { statements.push(sql); };
+  const owner = createV10DevelopmentAccountComposition(open, verifiedCurrency, () => new Date(Number.NaN));
+  assert.equal(await owner.initialize(), false);
+  assert.equal(statements.some(sql => sql === 'BEGIN IMMEDIATE' || /^PRAGMA user_version = /.test(sql)), false);
+  assert.deepEqual(physical(path), before);
+  assert.equal(await owner.close(), true);
+}));
+
 test('D04.10a existing empty V10 remains empty and indistinguishable recreated V0 gets one new lifecycle default', async () => fixture(async (path, open) => {
   const old = createSqliteDatabase(open, INVESTMENT_MIGRATIONS);
   await old.initialize(); await old.close();

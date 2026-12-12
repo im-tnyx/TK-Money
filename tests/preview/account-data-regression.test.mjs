@@ -71,7 +71,7 @@ const requiredFiles = Object.freeze([
   "synthetic-accounts-owner.test.ts",
   "v10-runtime-admission.test.ts"
 ]);
-const expectedCases = 911; // 891 D04.6b.3 baseline + 20 D04.10 currency, admission and bootstrap regressions
+const expectedCases = 917; // 911 D04.10 baseline + 6 D04.10d.1 civil-date and retained-owner regressions
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {

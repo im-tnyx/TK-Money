@@ -8,6 +8,7 @@ import { createGuardedLegacyRecoveryDatabase, createExactSharedRecoveryDatabase,
   type AccountUpgradeSourceVersion } from '../../data/sqlite/account-upgrade';
 import { SqliteFoundationError, type SqliteDriver } from '../../data/sqlite/database';
 import { createSharedV10AccountRuntime, verifySharedV10Rows, verifySharedV10Result } from '../../features/accounts/application/shared-v10-account-runtime';
+import { localCalendarToday } from '../../features/accounts/calendar-date-draft';
 import type { CreateJournalState, SharedV10AccountRow, SharedV10CreateCommand } from '../../features/accounts/application/shared-v6-account-repository';
 import type { BankLifecycleJournal, BankLifecycleJournalState } from '../../features/accounts/application/bank-lifecycle-journal';
 import type { CurrencyCode } from '../../shared/currency/currency-catalog';
@@ -28,6 +29,7 @@ export type UpgradeSnapshot =
   Readonly<{ status: 'inspection-required' | 'blocked' | 'terminal'; version: Version | null }>;
 type Open = () => Promise<SqliteDriver>;
 export type VerifiedCurrencyAdmission = <T>(work: (currency: CurrencyCode) => Promise<T>) => Promise<T>;
+export const V10_DEFAULT_CASH_STARTUP_POLICY = 'atomic-default-cash-v1-or-exact-v10' as const;
 type Runtime = ReturnType<typeof createSharedV10AccountRuntime>;
 // Lifecycle and raw command admission stay private to the composition owner.
 export type IntegratedV10Runtime = Omit<Runtime, 'initialize' | 'close' | 'manageBank'>;
@@ -168,7 +170,7 @@ export function createIsolatedV10AccountComposition(open: Open, clock: () => Dat
  * authorize migration of a retained checkpoint (including an interrupted bootstrap). */
 export function createV10DevelopmentAccountComposition(open: Open, withCurrency: VerifiedCurrencyAdmission,
     clock: () => Date = () => new Date()) {
-  return Object.freeze({ ...createUpgradeOwner(open, clock, true, withCurrency), startupPolicy: 'atomic-empty-or-exact-v10' as const });
+  return Object.freeze({ ...createUpgradeOwner(open, clock, true, withCurrency), startupPolicy: V10_DEFAULT_CASH_STARTUP_POLICY });
 }
 
 function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = false, withCurrency?: VerifiedCurrencyAdmission) {
@@ -305,7 +307,9 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
     if (developmentOnly && version === 0) {
       requireUpgrade(withCurrency && clock);
       await withCurrency(async currency => {
-        const database = createFreshV10DevelopmentDatabase(permit(), currency, clock().toISOString().slice(0, 10));
+        const effectiveDate = localCalendarToday(clock());
+        requireUpgrade(effectiveDate);
+        const database = createFreshV10DevelopmentDatabase(permit(), currency, effectiveDate);
         try {
           publish({ status: 'migrating', version: 0, target: 10 });
           await database.initialize();

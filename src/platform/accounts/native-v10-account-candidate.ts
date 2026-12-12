@@ -1,7 +1,8 @@
 import { createReservedSyntheticConnectionOpener, getOrCreateSyntheticComposition,
   retireSyntheticV3ForRestart } from '../../data/sqlite/native-database';
 import type { SqliteDriver } from '../../data/sqlite/database';
-import { createIsolatedV10AccountComposition, createV10DevelopmentAccountComposition } from './isolated-account-upgrade-orchestrator';
+import { createIsolatedV10AccountComposition, createV10DevelopmentAccountComposition,
+  V10_DEFAULT_CASH_STARTUP_POLICY } from './isolated-account-upgrade-orchestrator';
 import { withVerifiedInitialMainCurrency } from '../../data/preferences/currency-preference';
 import { isIssuedV10RuntimeAdmission, type V10RuntimeAdmission } from './v10-runtime-admission';
 
@@ -33,8 +34,8 @@ export function getNativeV10DevelopmentOwner(admission?: V10RuntimeAdmission) {
     open = createReservedSyntheticConnectionOpener(candidate, 'v10-development', admission);
     return candidate;
   });
-  // Manual and pre-atomic bootstrap owners may retain checkpoint migration
-  // authority. Fast Refresh cannot upgrade their initialization contract.
-  if (owner.startupPolicy !== 'atomic-empty-or-exact-v10') throw new Error('Fully restart the app for safe startup');
+  // A PR #40 owner can survive Fast Refresh before or during its empty V0
+  // bootstrap. Never start or expose it under the default-Cash contract.
+  if (owner.startupPolicy !== V10_DEFAULT_CASH_STARTUP_POLICY) throw new Error('Fully restart the app for safe startup');
   return owner;
 }

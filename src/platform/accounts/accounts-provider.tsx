@@ -7,8 +7,8 @@ import { getNativeV10DevelopmentOwner } from './native-v10-account-candidate';
 import { resolveV10RuntimeAdmission } from './v10-runtime-admission';
 
 // Production remains blocked. Select only the new-file V10 owner; selection
-// is inert and does not initialize storage. A stale V3 runtime may reject the
-// canonical admission during Fast Refresh. Fail closed until a full restart.
+// is inert and does not initialize storage. An incompatible retained owner
+// rejects admission during Fast Refresh. Fail closed until a full restart.
 type Adapter = ReturnType<typeof createIntegratedAccountScreenAdapter>;
 export type V10AccountsSelection =
   Readonly<{ status: 'blocked' | 'restart-required'; adapter: null }> |
