@@ -204,3 +204,7 @@ Prior HEAD `38e06fe612bf081ec450fd2d474cf7d17ee53f12`. Scope all Backup/Data & B
 
 ### More Data & Backup icon (owner requested)
 Prior HEAD `7fb8ce2b11afe629640ab03be6f60b2ddad09fd1`. Replace only Data & Backup's generic grid_view glyph in More with original pinned Google Material Symbols Outlined home_storage, FILL 0 / wght 200 / GRAD 0 / opsz 20, existing 24dp settings-row canvas and primary tint. Account Groups keeps grid_view. Navigation, row geometry, haptics and backup behavior unchanged. Provenance and focused assertions recorded. Source verification pending exact-head CI and device acceptance.
+
+
+### Matching Export and Import file icons (owner approved)
+Prior HEAD `a554f4ff85ef6a712d247028be00d9de136bad12`; prior Expo mobile checks 49095545497 passed. Replace only Export data notes and Import data checkbook glyphs with upload_file and local download_file companion, both 24dp/weight 200/opsz 20. Original pinned upload_file SVG used for Export; Import mirrors only its interior arrow vertically about y=-405.54, preserving the identical document silhouette. Upstream file_download is a tray icon, not the matching file outline. Original provenance and adaptation recorded. No changes to navigation, import/export execution, or safety gates. Focused source checks passed; exact-head CI and device visuals pending.

@@ -23,9 +23,9 @@ export function DataBackupScreen(props: Props) {
     <Text accessibilityRole="header" style={[styles.heading, fontStyle('700'), { color: colors.textSecondary }]}>Data Management</Text>
     <Card>
       <SelectionRow label="Export data" onPress={props.management.openExport} disabled={!props.management.canOpen || props.visible}
-        leading={<MaterialSymbol name="notes" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
+        leading={<MaterialSymbol name="upload_file" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
       <SelectionRow label="Import data" onPress={props.management.openImport} disabled={!props.management.canOpen || props.visible} separator
-        leading={<MaterialSymbol name="checkbook" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
+        leading={<MaterialSymbol name="download_file" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
       <SelectionRow label="Storage information" onPress={props.openStorage} disabled={props.state.busy || props.management.state.busy} separator
         leading={<MaterialTabIcon name="database" weight={200} size={iconTokens.settingsRow} color={colors.textPrimary} />} />
     </Card>

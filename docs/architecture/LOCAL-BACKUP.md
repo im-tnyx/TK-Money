@@ -234,3 +234,6 @@ All Backup and Data & Backup sheets reuse the existing BottomSheet shell and sha
 
 
 More > Data & Backup uses the pinned original home_storage weight-200 optical-size-20 glyph on the existing 24dp settings-row canvas, with the same primary theme tint as sibling More rows.
+
+
+Data Management Export and Import rows use paired 24dp weight-200 file outline icons: original pinned upload_file with upward arrow and documented local download_file with the same outline and a vertically reflected downward arrow. Existing row tint, callbacks and admission remain unchanged.

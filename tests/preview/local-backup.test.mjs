@@ -383,3 +383,20 @@ test('More Data & Backup uses the owner-selected light home storage glyph at the
   assert.match(symbols, /home_storage: \{\s*weight: 200, viewBox: '0 -960 960 960'/);
   assert.match(assets, /afb011b40a385a622193892616a3f25305c566d3/);
 });
+
+
+test('Export and Import use matching weight-200 file glyphs with opposite interior arrows', () => {
+  const screen = read('src/features/settings/data-backup-screen.tsx');
+  const icons = read('src/shared/ui/material-symbol.tsx');
+  const assets = read('src/shared/assets/material-symbols/README.md');
+  assert.match(screen, /label="Export data" onPress=\{props.management.openExport\} disabled=\{!props.management.canOpen \|\| props.visible\}\s+leading=\{<MaterialSymbol name="upload_file" size=\{iconTokens.settingsRow\} color=\{colors.textPrimary\}/);
+  assert.match(screen, /label="Import data" onPress=\{props.management.openImport\} disabled=\{!props.management.canOpen \|\| props.visible\} separator\s+leading=\{<MaterialSymbol name="download_file" size=\{iconTokens.settingsRow\} color=\{colors.textPrimary\}/);
+  const glyph = name => icons.match(new RegExp('  ' + name + ": \\{\\s*weight: 200, viewBox: '0 -960 960 960',\\s*d: '([^']+)'"))?.[1];
+  const up = glyph('upload_file');
+  const down = glyph('download_file');
+  assert.ok(up && down);
+  assert.ok(up.startsWith('M464-289.23h32V-460'));
+  assert.ok(down.startsWith('M464-521.85h32V-351.08'));
+  assert.equal(up.slice(up.indexOf('Z') + 1), down.slice(down.indexOf('Z') + 1));
+  assert.match(assets, /e71d5344af20cb7ae9f89bc0f43c0bee7be3d970/);
+});

@@ -4,10 +4,21 @@ import { resolveDisclosureOpticalGeometry, type TightDisclosureSymbolName } from
 import { resolveToolbarOpticalViewBox, type ToolbarOpticalSymbolName } from './toolbar-optical-geometry';
 
 // Google Material Symbols Outlined, FILL=0, GRAD=0, optical size 24 unless documented.
-// Glyphs use original SVG paths from Google's pinned repository, except the documented arrows-only currency_exchange adaptation.
+// Glyphs use original SVG paths from Google's pinned repository, except the documented currency_exchange and download_file arrow adaptations.
 // Default actions, Bank Payment Modes, account groups and sheet controls use wght 200; account field glyphs use 300.
 // Source revisions and verification limitations: ../assets/material-symbols/README.md.
 const symbols = {
+  // Original Google FILL=0, wght=200, GRAD=0, opsz=20.
+  upload_file: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M464-289.23h32V-460l77 77 23.31-22.54L480-521.85 363.69-405.54l22.54 23.31L464-460v170.77ZM288.33-136Q264-136 248-152.15t-16-40.47v-574.76q0-24.32 16.15-40.47T288.62-824H596l132 132v499.38q0 24.32-16.16 40.47T671.34-136H288.33ZM568-664v-128H288.62q-9.24 0-16.93 7.69-7.69 7.69-7.69 16.93v574.76q0 9.24 7.69 16.93 7.69 7.69 16.93 7.69h382.76q9.24 0 16.93-7.69 7.69-7.69 7.69-16.93V-664H568ZM264-792v149-149 624-624Z',
+  },
+  // Local companion: reflect only upload_file's interior arrow about y=-405.54.
+  // Keep the original document outline, canvas, stroke geometry and weight.
+  download_file: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M464-521.85h32V-351.08l77-77 23.31 22.54L480-289.23 363.69-405.54l22.54-23.31L464-351.08v-170.77ZM288.33-136Q264-136 248-152.15t-16-40.47v-574.76q0-24.32 16.15-40.47T288.62-824H596l132 132v499.38q0 24.32-16.16 40.47T671.34-136H288.33ZM568-664v-128H288.62q-9.24 0-16.93 7.69-7.69 7.69-7.69 16.93v574.76q0 9.24 7.69 16.93 7.69 7.69 16.93 7.69h382.76q9.24 0 16.93-7.69 7.69-7.69 7.69-16.93V-664H568ZM264-792v149-149 624-624Z',
+  },
   // Owner-selected original FILL=0, wght=200, GRAD=0, opsz=20.
   home_storage: {
     weight: 200, viewBox: '0 -960 960 960',
