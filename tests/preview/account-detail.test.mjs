@@ -77,12 +77,12 @@ test('detail renders one non-sticky monthly summary card with account balance an
   assert.match(scaffold, /topBar: \{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 \}/);
 });
 
-test('credit detail has limit gauge, one-row payment actions and gated reminder preview', () => {
+test('credit detail has limit gauge, one-row payment actions and guarded live reminders', () => {
   const section = read('src/features/accounts/credit-card-detail-section.tsx');
   assert.match(section, /Outstanding[\s\S]*?utilisation.status[\s\S]*?Total Limit[\s\S]*?styles.track[\s\S]*?Amount Due[\s\S]*?label="Pay"[\s\S]*?Manage Reminders/);
   assert.match(section, /CreditUtilisationGauge/);
   assert.match(section, /label="Pay" size="sm" disabled/);
-  assert.match(section, /footer=\{sheet === 'reminders' \? <Button label="Save" variant="filled" size="md" width="full" disabled/);
+  assert.match(section, /footer=\{sheet === 'reminders' \? <Button label="Save" variant="filled" size="md" width="full" disabled=\{!reminders.canSave\} onPress=\{reminders.save\}/);
   assert.equal((section.match(/<Button label="Save"/g) ?? []).length, 1);
   assert.doesNotMatch(section.slice(section.indexOf("function ReminderDraft")), /<Button label="Save"/);
   assert.doesNotMatch(section, /StyleSheet\.absoluteFillObject/);

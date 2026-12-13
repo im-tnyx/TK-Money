@@ -41,19 +41,28 @@ const requiredFiles = Object.freeze([
   "credit-card-opening-editor.test.ts",
   "credit-card-repository.test.ts",
   "credit-card-storage-evidence.test.ts",
+  "currency-readiness.test.ts",
+  "device-reminder-context.test.ts",
   "expo-driver.test.ts",
+  "expo-payment-reminder-port.test.ts",
   "investment-migrations.test.ts",
   "isolated-account-upgrade-orchestrator.test.ts",
   "loan-migrations.test.ts",
   "native-database.test.ts",
+  "native-payment-reminder-scheduler.test.ts",
   "native-v10-account-navigation.test.ts",
   "outstanding-card-migrations.test.ts",
+  "payment-reminder-editor-admission.test.ts",
+  "payment-reminder-repository.test.ts",
+  "payment-reminder-scheduler.test.ts",
+  "payment-reminder-service.test.ts",
   "secure-store-fixture.test.ts",
   "shared-account-journal.test.ts",
   "shared-account-runtime.test.ts",
   "shared-cash-journal.test.ts",
   "shared-v10-account-runtime.test.ts",
   "shared-v10-investment-journal.test.ts",
+  "shared-v11-reminders.test.ts",
   "shared-v4-account-journal.test.ts",
   "shared-v6-account-journal.test.ts",
   "shared-v6-account-runtime.test.ts",
@@ -61,15 +70,17 @@ const requiredFiles = Object.freeze([
   "shared-v7-account-runtime.test.ts",
   "shared-v8-account-runtime.test.ts",
   "shared-v8-wallet-journal.test.ts",
+  "shared-v8-wallet-reminders.test.ts",
   "shared-v9-account-runtime.test.ts",
   "shared-v9-loan-journal.test.ts",
   "sqlcipher-capability.test.ts",
   "sqlcipher-file-fixture.test.ts",
   "sqlite-smoke.test.ts",
   "sqlite.test.ts",
-  "synthetic-accounts-owner.test.ts"
+  "synthetic-accounts-owner.test.ts",
+  "v10-runtime-admission.test.ts"
 ]);
-const expectedCases = 891; // 879 D04.5d baseline + 12 D04.6b.3 direct-Save SQLite regressions
+const expectedCases = 1027; // 1014 D1 baseline + 4 native deadlines + 2 V11 isolation + 6 editor admission + 1 retained owner
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {
@@ -94,7 +105,7 @@ function verifyResult(result, expected = expectedCases) {
   return totals;
 }
 
-test('Account Data: execute the full owned TypeScript data suite', { timeout: 210_000 }, () => {
+test('Account Data: execute the full owned TypeScript data suite', { timeout: 330_000 }, () => {
   const entries = readdirSync(dataDir, { withFileTypes: true }).filter(entry => entry.name.endsWith('.test.ts'));
   for (const entry of entries) assert.ok(entry.isFile(), 'Data test must be a regular file: ' + entry.name);
   const names = entries.map(entry => entry.name).sort();
@@ -104,7 +115,7 @@ test('Account Data: execute the full owned TypeScript data suite', { timeout: 21
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
   const result = spawnSync(process.execPath, ['--import', 'tsx', '--test', '--test-reporter=tap', ...files], {
-    cwd: root, env, encoding: 'utf8', timeout: 180_000, killSignal: 'SIGKILL', maxBuffer: 16 * 1024 * 1024,
+    cwd: root, env, encoding: 'utf8', timeout: 300_000, killSignal: 'SIGKILL', maxBuffer: 16 * 1024 * 1024,
   });
   const totals = verifyResult(result);
   console.log('Account Data suite: files=' + files.length + ' ' + totalKeys.map(key => key + '=' + totals[key]).join(' '));
