@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
-import { initialRestoreFlow, reduceRestoreFlow, type RestoreSource } from './restore-flow';
+import { initialRestoreFlow, reduceRestoreFlow, requiresRestorePassword, canStartSampleRestore, type RestoreEncryption } from './restore-flow';
 import { AppState } from 'react-native';
 import { createResetPreview } from './reset-preview';
 import { useFocusEffect, useNavigation } from 'expo-router';
@@ -62,7 +62,8 @@ export function useDataManagement(backupBusy: boolean) {
   }, [dialog, restoreFlow.stage, restoreFlow.complete, navigation, session, clear, backupBusy]);
   const admitted = () => focused.current && navigation.isFocused() && !!session && !backupBusy && !state.busy && !submitted.current;
   const open = (kind: Exclude<Dialog, null>) => { if (admitted() && dialog === null) { tap(); session?.clearPreview(); setTyped(''); setDialog(kind); } };
-  const passwordActive = (dialog === 'copy' || (dialog === 'restore' && restoreFlow.stage === 'details' && restoreFlow.source !== 'sample')) && !state.busy && !backupBusy && !copyConfirmed && !state.preview;
+  const restorePasswordRequired = requiresRestorePassword(restoreFlow);
+  const passwordActive = (dialog === 'copy' || (dialog === 'restore' && restorePasswordRequired)) && !state.busy && !backupBusy && !copyConfirmed && !state.preview;
   const dismiss = () => { if (state.busy || submitted.current) return false; clear(); session?.clearPreview(); return true; };
   const backRestore = () => {
     if (state.busy || submitted.current) return;
@@ -72,16 +73,24 @@ export function useDataManagement(backupBusy: boolean) {
     setArtifactId(null); dispatchRestore({ type: 'reset' });
   };
   return {
-    restoreFlow,
-    chooseRestoreSource: (source: RestoreSource) => {
+    restoreFlow, restorePasswordRequired,
+    chooseRestoreSource: (source: 'local') => {
       if (!admitted() || dialog !== 'restore' || restoreFlow.stage !== 'source') return;
       tap(); session?.clearPreview(); setArtifactId(null);
-      dispatchRestore(source === 'sample' ? { type: 'details', source } : { type: 'source', source });
+      dispatchRestore({ type: 'source', source });
     },
+    chooseSampleRestore: (encryption: RestoreEncryption) => {
+      if (!admitted() || dialog !== 'restore' || restoreFlow.stage !== 'source') return;
+      tap(); session?.clearPreview(); setArtifactId(null);
+      secret.current = ''; updatePassword(''); dispatchPasswordVisibility({ type: 'reset' });
+      dispatchRestore({ type: 'sample-details', encryption });
+    },
+    canContinueSampleRestore: admitted() && dialog === 'restore' && canStartSampleRestore(restoreFlow, password),
     continueSampleRestore: () => {
-      if (admitted() && dialog === 'restore' && restoreFlow.stage === 'details' && restoreFlow.source === 'sample' && AppState.currentState === 'active') {
-        tap(); dispatchRestore({ type: 'start-sample' });
-      }
+      if (!admitted() || dialog !== 'restore' || AppState.currentState !== 'active' || !canStartSampleRestore(restoreFlow, secret.current)) return;
+      tap(); const samplePassword = secret.current; secret.current = ''; updatePassword('');
+      dispatchPasswordVisibility({ type: 'reset' });
+      dispatchRestore({ type: 'start-sample', password: samplePassword });
     },
     state, dialog, artifactId, password, typed, setTyped, setPassword, copyConfirmed,
     resetState, resetDialog,
@@ -123,7 +132,7 @@ export function useDataManagement(backupBusy: boolean) {
     dismiss,
     pressDismiss: () => { if (focused.current && navigation.isFocused() && dialog !== null && !state.busy && !submitted.current) { tap(); if (dialog === 'restore') backRestore(); else dismiss(); } },
     authenticate: () => {
-      if (!admitted() || !session || !artifactId || dialog !== 'restore' || restoreFlow.stage !== 'details' || restoreFlow.source === 'sample' || secret.current.length < 12 || secret.current.length > 256) return;
+      if (!admitted() || !session || !artifactId || dialog !== 'restore' || restoreFlow.stage !== 'details' || restoreFlow.source === 'sample' || !restorePasswordRequired || secret.current.length < 12 || secret.current.length > 256) return;
       tap(); dispatchPasswordVisibility({ type: 'reset' }); submitted.current = true; const pass = secret.current; secret.current = ''; updatePassword('');
       const issued = generation.current;
       void session.previewRestore(artifactId, pass).then(ok => {

@@ -252,3 +252,6 @@ Restore UI uses four main stages in the existing shared sheet: source, details/u
 
 
 Owner decision: full-backup-only restore supersedes selective restore UI above. Three stages in the same sheet: source, backup details/unlock with full replacement disclosure and Restore Data, then preview progress/Done. A future admitted full restore replaces financial snapshot and saved owned preferences together. No account list, selection or settings checkbox; no per-account metadata retained. Current encrypted files still require successful authentication and isolated reconstruction, and sample path remains explicitly UI-only. Cloud and destructive execution remain unavailable.
+
+
+Restore password visibility is determined by the selected backup contract, not the current encryption preference. The existing local/system-picker format is always encrypted and must authenticate. Explicit synthetic Encryption On/Off restore examples exercise the same three stages: Off omits password/eye/validation; On uses test-only `preview-only`. Neither enables real unencrypted files, cloud access or restore writes.

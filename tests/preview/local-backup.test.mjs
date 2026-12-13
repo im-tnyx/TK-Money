@@ -482,3 +482,22 @@ test('restore uses three stages, full backup, real authentication and disabled c
   assert.doesNotMatch(session, /projectRestoreAccounts|restoreAccounts/);
   assert.doesNotMatch(content, /useState|useEffect|setTimeout|<BottomSheet/);
 });
+
+
+test('restore password field follows selected backup encryption and only samples can skip it', () => {
+  const content = read('src/features/settings/restore-flow-content.tsx');
+  const hook = read('src/features/settings/use-data-management.ts');
+  const sheet = read('src/features/settings/data-management-sheet.tsx');
+  const flow = read('src/features/settings/restore-flow.ts');
+  assert.match(content, /m.chooseSampleRestore\('off'\)/);
+  assert.match(content, /m.chooseSampleRestore\('on'\)/);
+  assert.match(content, /m.restorePasswordRequired \? <>[\s\S]*?<PasswordField accessibilityLabel="Restore backup password"[\s\S]*?<\/> : <Text style=\{caption\}>This sample backup is unencrypted/);
+  assert.match(content, /Do not enter a real password/);
+  assert.match(sheet, /disabled=\{restore.source === 'sample' \? !m.canContinueSampleRestore : !m.canPreview\}/);
+  assert.match(hook, /restorePasswordRequired = requiresRestorePassword\(restoreFlow\)/);
+  assert.match(hook, /!canStartSampleRestore\(restoreFlow, secret.current\)/);
+  assert.match(hook, /restoreFlow.source === 'sample' \|\| !restorePasswordRequired \|\| secret.current.length < 12/);
+  assert.match(hook, /session.previewRestore\(artifactId, pass\)/);
+  assert.match(flow, /case 'details':[\s\S]*?encryption: 'on'/);
+  assert.match(flow, /state.source === 'sample'/);
+});

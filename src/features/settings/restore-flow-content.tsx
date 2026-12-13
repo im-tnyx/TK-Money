@@ -34,26 +34,30 @@ export function RestoreFlowContent({ management: m, state, providerOptions }: Pr
         : <Text style={caption}>No finalized local backup observed. Choose a file or refresh Storage information.</Text>}
     </>}
     <Text style={caption}>Cloud account connection is unavailable in this build. Existing backups are encrypted.</Text>
-    <Card><SelectionRow label="Try restore preview" subtitle="Full backup UI preview. No file required." onPress={() => m.chooseRestoreSource('sample')} disabled={!m.canOpen} /></Card>
+    <Text style={caption}>Restore UI previews (no real file required)</Text>
+    <Card>
+      <SelectionRow label="Encryption Off" subtitle="Sample backup without password" onPress={() => m.chooseSampleRestore('off')} disabled={!m.canOpen} />
+      <SelectionRow label="Encryption On" subtitle="Sample backup with test password" separator onPress={() => m.chooseSampleRestore('on')} disabled={!m.canOpen} />
+    </Card>
   </>;
   if (flow.stage === 'details') return <>
     <View style={styles.center}>
-      <MaterialSymbol name={sample ? 'cloud' : 'cloud_lock'} size={iconTokens.backupSummary} color={colors.textPrimary} />
-      <Text style={body}>{sample ? 'Sample backup' : 'Unlock backup'}</Text>
+      <MaterialSymbol name={m.restorePasswordRequired ? 'cloud_lock' : 'cloud'} size={iconTokens.backupSummary} color={colors.textPrimary} />
+      <Text style={body}>{sample ? 'Sample backup' : m.restorePasswordRequired ? 'Unlock backup' : 'Backup found'}</Text>
     </View>
     <Card>
       <SelectionRow label="Location" value={sample ? 'UI preview' : flow.source === 'file' ? 'Selected file' : 'Local Storage'} showChevron={false} />
       <SelectionRow label="Last backup" value={sample ? 'Sample only' : m.state.verifiedArtifacts?.[m.artifactId ?? '']?.createdAt ?? '—'} separator showChevron={false} />
       <SelectionRow label="Backup size" value={file ? humanBytes(file.bytes) : '—'} separator showChevron={false} />
-      <SelectionRow label="Encryption" value={sample ? 'Not applicable' : 'On'} separator showChevron={false} />
+      <SelectionRow label="Encryption" value={flow.encryption === 'on' ? 'On' : 'Off'} separator showChevron={false} />
     </Card>
-    {sample ? <Text style={caption}>This is a UI-only example. No password or real file is needed.</Text> : <>
-      <Text style={caption}>Enter the original backup password. The complete backup is authenticated and reconstructed in isolation.</Text>
+    {m.restorePasswordRequired ? <>
+      <Text style={caption}>{sample ? 'Use the test password preview-only. Do not enter a real password.' : 'Enter the original backup password. The complete backup is authenticated and reconstructed in isolation.'}</Text>
       <PasswordField accessibilityLabel="Restore backup password" placeholder="Backup password" secureTextEntry={!m.showPassword}
         disabled={!m.canOpen} maxLength={256} value={m.password} onChangeText={m.setPassword}
         visibilityToggleDisabled={!m.passwordFocused} onFocus={m.focusPassword} onBlur={m.blurPassword}
         onToggleVisibility={m.togglePasswordVisibility} />
-    </>}
+    </> : <Text style={caption}>This sample backup is unencrypted. No password is required.</Text>}
     <Text style={[body, { color: colors.destructive }]}>Full restore replaces current financial data and restores the saved app preferences when execution is enabled.</Text>
     <Text style={caption}>Review the backup before continuing. UI preview only. No data or settings will be changed.</Text>
   </>;

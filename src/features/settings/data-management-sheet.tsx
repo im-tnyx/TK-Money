@@ -29,7 +29,7 @@ export function DataManagementSheet({ management: m, state, providerOptions, red
       ? <Button label="Choose folder & export" onPress={m.exportRecords} disabled={!m.canOpen} width="full" />
       : m.dialog === 'restore'
         ? restore.stage === 'details' ? <Button label="Restore Data" onPress={restore.source === 'sample' ? m.continueSampleRestore : m.authenticate}
-            disabled={restore.source === 'sample' ? !m.canOpen : !m.canPreview} loading={m.state.busy} width="full" />
+            disabled={restore.source === 'sample' ? !m.canContinueSampleRestore : !m.canPreview} loading={m.state.busy} width="full" />
           : restore.stage === 'result' ? <Button label={restore.complete ? 'Done' : 'Cancel'} onPress={m.pressDismiss} width="full" /> : undefined
         : m.resetDialog ? <Button label={resetLabel}
           tone={m.resetState.stage === 'complete' ? 'neutral' : 'destructive'}
