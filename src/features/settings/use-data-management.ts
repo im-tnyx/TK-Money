@@ -1,7 +1,9 @@
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { useFocusEffect, useNavigation } from 'expo-router';
 import { useV10AccountsSelection } from '../../platform/accounts/accounts-provider';
 import { maintenanceDisclosure, type ManagementState } from '../../data/maintenance/management-session';
+import { useHapticFeedback } from '../../platform/haptic-feedback';
+import { initialPasswordVisibility, reducePasswordVisibility } from './backup-password-visibility';
 import { nativeMaintenanceUnavailable } from '../../data/maintenance/availability';
 import type { RecordFileFormat } from '../../data/records/formats';
 import type { MaintenanceKind } from '../../data/maintenance/preference-policy';
@@ -14,49 +16,60 @@ export function useDataManagement(backupBusy: boolean) {
   const session = selected.status === 'selected' ? selected.management : null;
   const state = useSyncExternalStore(session?.subscribe ?? noSubscribe, session?.getSnapshot ?? idle, session?.getSnapshot ?? idle);
   const [dialog, setDialog] = useState<Dialog>(null), [artifactId, setArtifactId] = useState<string | null>(null);
-  const [format, setFormat] = useState<RecordFileFormat>('json');
+  const { tap } = useHapticFeedback();
+  const [passwordVisibility, dispatchPasswordVisibility] = useReducer(reducePasswordVisibility, initialPasswordVisibility);
+  const [format, updateFormat] = useState<RecordFileFormat>('json');
   const [password, updatePassword] = useState(''), [typed, setTyped] = useState('');
   const [copyConfirmed, setCopyConfirmed] = useState(false);
   const secret = useRef(''), focused = useRef(false), submitted = useRef(false), generation = useRef(0);
   const setPassword = (value: string) => { secret.current = value; updatePassword(value); };
-  const clear = useCallback(() => { generation.current++; setCopyConfirmed(false); secret.current = ''; updatePassword(''); setTyped(''); setArtifactId(null); setDialog(null); }, []);
+  const clear = useCallback(() => { dispatchPasswordVisibility({ type: 'reset' }); generation.current++; setCopyConfirmed(false); secret.current = ''; updatePassword(''); setTyped(''); setArtifactId(null); setDialog(null); }, []);
   useFocusEffect(useCallback(() => { focused.current = true; return () => { focused.current = false; clear(); session?.clearPreview(); }; }, [clear, session]));
   const admitted = () => focused.current && navigation.isFocused() && !!session && !backupBusy && !state.busy && !submitted.current;
-  const open = (kind: Exclude<Dialog, null>) => { if (admitted()) { session?.clearPreview(); setTyped(''); setDialog(kind); } };
+  const open = (kind: Exclude<Dialog, null>) => { if (admitted() && dialog === null) { tap(); session?.clearPreview(); setTyped(''); setDialog(kind); } };
+  const passwordActive = (dialog === 'copy' || dialog === 'restore') && !state.busy && !backupBusy && !copyConfirmed && !state.preview;
+  const dismiss = () => { if (state.busy || submitted.current) return false; clear(); session?.clearPreview(); return true; };
   return {
     state, dialog, artifactId, password, typed, setTyped, setPassword, copyConfirmed,
-    format, setFormat, visible: dialog !== null, canOpen: !!session && !backupBusy && !state.busy,
+    format, setFormat: (value: RecordFileFormat) => { if (admitted() && dialog === 'export' && value !== format) { tap(); updateFormat(value); } },
+    passwordFocused: passwordActive && passwordVisibility.active === 'password',
+    showPassword: passwordActive && passwordVisibility.active === 'password' && passwordVisibility.revealed,
+    focusPassword: () => { if (admitted() && passwordActive) dispatchPasswordVisibility({ type: 'focus', field: 'password' }); },
+    blurPassword: () => dispatchPasswordVisibility({ type: 'blur', field: 'password' }),
+    togglePasswordVisibility: () => { if (admitted() && passwordActive && passwordVisibility.active === 'password') { tap(); dispatchPasswordVisibility({ type: 'toggle', field: 'password' }); } },
+    visible: dialog !== null, canOpen: !!session && !backupBusy && !state.busy,
     canPreview: !!session && !backupBusy && !state.busy && !!artifactId && password.length >= 12,
     // No native destructive capability is issued. A UI string/checkbox cannot override this.
     canExecute: false, canBackUpReset: false,
     disclosure: dialog && dialog !== 'export' && dialog !== 'import' && dialog !== 'copy' ? maintenanceDisclosure(dialog) : '',
-    openImport: () => { if (admitted() && session) { open('import'); submitted.current = true; void session.prepareImport().finally(() => { submitted.current = false; }); } },
-    pickBackup: () => { if (admitted() && session) { submitted.current = true; void session.pickBackup().then(id => { if (focused.current) setArtifactId(id); }).catch(() => {}).finally(() => { submitted.current = false; }); } },
+    openImport: () => { if (admitted() && session && dialog === null) { open('import'); submitted.current = true; void session.prepareImport().finally(() => { submitted.current = false; }); } },
+    pickBackup: () => { if (admitted() && session && dialog === 'restore') { tap(); dispatchPasswordVisibility({ type: 'reset' }); submitted.current = true; void session.pickBackup().then(id => { if (focused.current) setArtifactId(id); }).catch(() => {}).finally(() => { submitted.current = false; }); } },
     openCopy: (filename: string) => {
       if (!admitted() || dialog !== null || !/^[a-f0-9]{32}\.tkmoneybackup$/.test(filename)) return false;
-      clear(); session?.clearPreview(); setArtifactId(filename.slice(0, 32)); setDialog('copy'); return true;
+      tap(); clear(); session?.clearPreview(); setArtifactId(filename.slice(0, 32)); setDialog('copy'); return true;
     },
     copyBackup: () => {
       if (!admitted() || !session || !artifactId || (dialog !== 'copy' && dialog !== 'restore') || secret.current.length < 12 || secret.current.length > 256 || copyConfirmed) return;
-      submitted.current = true; const issued = generation.current;
+      tap(); dispatchPasswordVisibility({ type: 'reset' }); submitted.current = true; const issued = generation.current;
       const pass = secret.current; secret.current = ''; updatePassword('');
       void session.copyBackup(artifactId, pass).then(ok => {
         if (dialog === 'copy' && focused.current && generation.current === issued) setCopyConfirmed(ok);
       }).finally(() => { submitted.current = false; });
     },
-    confirmImport: () => { if (admitted() && dialog === 'import' && session && state.importPreview) { submitted.current = true; void session.confirmImport(true, state.importPreview).finally(() => { submitted.current = false; }); } },
+    confirmImport: () => { if (admitted() && dialog === 'import' && session && state.importPreview) { tap(); submitted.current = true; void session.confirmImport(true, state.importPreview).finally(() => { submitted.current = false; }); } },
     openRestore: () => open('restore'), openExport: () => open('export'),
     openFinancialReset: () => open('reset-financial'), openAppReset: () => open('reset-app'),
-    selectArtifact: (filename: string) => { if (admitted() && /^[a-f0-9]{32}\.tkmoneybackup$/.test(filename)) { session?.clearPreview(); setArtifactId(filename.slice(0, 32)); } },
-    dismiss: () => { if (!state.busy) { clear(); session?.clearPreview(); } },
+    selectArtifact: (filename: string) => { if (admitted() && dialog === 'restore' && /^[a-f0-9]{32}\.tkmoneybackup$/.test(filename)) { tap(); dispatchPasswordVisibility({ type: 'reset' }); session?.clearPreview(); setArtifactId(filename.slice(0, 32)); } },
+    dismiss,
+    pressDismiss: () => { if (focused.current && navigation.isFocused() && dialog !== null && !state.busy && !submitted.current) { tap(); dismiss(); } },
     authenticate: () => {
       if (!admitted() || !session || !artifactId || dialog !== 'restore') return;
-      submitted.current = true; const pass = secret.current; secret.current = ''; updatePassword('');
+      tap(); dispatchPasswordVisibility({ type: 'reset' }); submitted.current = true; const pass = secret.current; secret.current = ''; updatePassword('');
       void session.previewRestore(artifactId, pass).finally(() => { submitted.current = false; });
     },
     exportRecords: () => {
       if (!admitted() || !session || dialog !== 'export') return;
-      submitted.current = true; clear();
+      tap(); submitted.current = true; clear();
       void session.exportRecords(true, format).finally(() => { submitted.current = false; });
     },
   };

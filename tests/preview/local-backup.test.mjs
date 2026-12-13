@@ -24,7 +24,7 @@ test('Data & Backup preserves sibling navigation and explicit native maintenance
   assert.match(read('src/platform/backup/portable-files.ts'), /overwrite: false/);
   assert.doesNotMatch(nativeManagement, /applyOnce|replaceV11FinancialImage|AsyncStorage.clear|cancelAll/);
   const backup = read('src/features/settings/automatic-backup-screen.tsx');
-  assert.match(backup, /secureTextEntry autoCapitalize="none" autoCorrect=\{false\}/);
+  assert.match(backup, /<PasswordField accessibilityLabel="Original backup password"/);
   const controller = read('src/features/settings/use-data-backup.ts');
   assert.match(controller, /const canPreviewBackup = .*state.availability.status === 'ready'/);
   assert.doesNotMatch(controller, /session\.create\(/);
@@ -102,7 +102,7 @@ test('Cloud backup location is independent of the existing local backup action',
   assert.match(screen, />Local backup<\/Text>/);
   const controller = read('src/features/settings/use-data-backup.ts');
   const choose = controller.slice(controller.indexOf('chooseNoCloud: () =>'), controller.indexOf('startBackupPreview: () =>'));
-  assert.match(choose, /sheet === 'cloud-destination'\) setSheet\(null\)/);
+  assert.match(choose, /sheet === 'cloud-destination'\) \{ tap\(\); setSheet\(null\)/);
   assert.doesNotMatch(choose, /setVisible\(true\)|session\.create/);
   assert.match(controller, /cloudLocation: 'None'/);
   assert.match(controller, /startBackupPreview: \(\) => \{/);
@@ -127,7 +127,7 @@ test('Backup groups settings and opens Manage backups inside its shared sheet', 
   const controller = read('src/features/settings/use-data-backup.ts');
   assert.doesNotMatch(controller, /'automatic-destination'|chooseProvider:|\/more\/backup-history/);
   assert.match(controller, /cloudLocation: 'None'/);
-  assert.match(controller, /sheet === 'retention'\) \{ automatic.retention\(value\); setSheet\('manage'\)/);
+  assert.match(controller, /sheet === 'retention'\) \{ tap\(\); automatic.retention\(value\); setSheet\('manage'\)/);
   assert.match(controller, /inventoryReady = !!state.storage && !state.error/);
   assert.match(controller, /managedFiles.some\(file => file.id === filename && file.canCopy\)/);
   assert.match(controller, /if \(management.openCopy\(filename\)\) setSheet\('copy'\)/);
@@ -137,7 +137,7 @@ test('Backup groups settings and opens Manage backups inside its shared sheet', 
   assert.match(management, /session.copyBackup\(artifactId, pass\)/);
   assert.match(management, /generation.current === issued/);
   assert.match(screen, /accessibilityLabel="Original backup password"[\s\S]*?secureTextEntry/);
-  assert.match(screen, /p.management.copyConfirmed \? p.returnToManage : p.management.copyBackup/);
+  assert.match(screen, /p.management.copyConfirmed \? p.pressDismiss : p.management.copyBackup/);
   assert.doesNotMatch(read('src/app/(tabs)/more/_layout.tsx'), /name="backup-history"/);
 });
 
@@ -160,7 +160,7 @@ test('Backup encryption preview is opt-in and does not execute a backup or store
   assert.match(screen, /const sheetTitle = p.sheet === 'security' \? 'Backup encryption'/);
   assert.match(screen, /footer=\{p.sheet === 'security' \? <Button/);
   assert.match(screen, /label=\{p.encryptionSuccess \? 'Done' : p.isEncryptionSetup \? 'Turn on' : p.previewEncryptionOn \? 'Turn off' : 'Create password'\}/);
-  assert.match(screen, /onPress=\{p.encryptionSuccess \? p.dismiss : p.isEncryptionSetup \? p.confirmEncryptionPreview : p.previewEncryptionOn \? p.turnOffEncryptionPreview : p.startSecurityPassword\}/);
+  assert.match(screen, /onPress=\{p.encryptionSuccess \? p.pressDismiss : p.isEncryptionSetup \? p.confirmEncryptionPreview : p.previewEncryptionOn \? p.turnOffEncryptionPreview : p.startSecurityPassword\}/);
   assert.match(screen, /disabled=\{p.encryptionSuccess \? p.controlsBusy : p.isEncryptionSetup \? !p.canConfirmEncryption : !p.canStartEncryption\}/);
   assert.match(screen, /p.sheet === 'security' && p.encryptionSuccess/);
   assert.match(screen, /Encryption is on/);
@@ -174,7 +174,7 @@ test('Backup encryption preview is opt-in and does not execute a backup or store
   assert.match(screen, /UI preview only/);
   assert.match(controller, /\[previewEncryptionOn, setPreviewEncryptionOn\] = useState\(false\)/);
   assert.match(controller, /const encryptionPreview = selected.status === 'selected'/);
-  assert.match(controller, /sheet === 'security' && !previewEncryptionOn\) setVisible\(true\)/);
+  assert.match(controller, /sheet === 'security' && !previewEncryptionOn\) \{ tap\(\); setVisible\(true\)/);
   assert.match(controller, /dispatchPasswordVisibility\(\{ type: 'reset' \}\); setVisible\(false\)/);
   assert.match(controller, /if \(returnToSecurity\) setSheet\('security'\)/);
   const confirm = controller.slice(controller.indexOf('confirmEncryptionPreview: () =>'), controller.indexOf('turnOffEncryptionPreview: () =>'));
@@ -208,7 +208,7 @@ test('Backup navigation defers initial inspection and keeps sheet host and contr
   assert.match(controller, /navigationGate.current.reset\(\)/);
   assert.match(controller, /navigationGate.current.open\(navigate,/);
   assert.match(controller, /openStorage: \(\) => openDestination/);
-  assert.match(screen, /dismissDisabled=\{p.controlsBusy\} keyboardAvoiding\s+footer=/);
+  assert.match(screen, /dismissDisabled=\{p.controlsBusy\} keyboardAvoiding headerGap="compact"/);
   assert.doesNotMatch(screen, /keyboardAvoiding=\{/);
   assert.ok(screen.lastIndexOf('{p.state.busy ?') > screen.lastIndexOf('label="Manage backups"'));
   assert.ok(screen.lastIndexOf('{p.automatic.error &&') > screen.lastIndexOf('label="Manage backups"'));
@@ -282,8 +282,8 @@ test('Backup summary uses the owner-selected cloud outline and one centered prog
   assert.match(screen, /p.backupPreviewRunning && <View pointerEvents="none" style=\{\[StyleSheet.absoluteFill, styles.cloudSpinner\]\}/);
   assert.match(screen, /cloudSpinner: \{ alignItems: 'center', justifyContent: 'center' \}/);
   assert.equal((screen.match(/<ActivityIndicator\b/g) ?? []).length, 1);
-  assert.match(symbols, /cloud: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
-  assert.match(assets, /6a35e85d3fdaeccce2ba49ab0f67e2ccdac0ff16/);
+  assert.match(symbols, /cloud: \{\s*weight: 300, viewBox: '0 -960 960 960'/);
+  assert.match(assets, /ce16522e16b96591d5d9eb37ae9244ec43692a4b/);
 });
 
 
@@ -298,10 +298,10 @@ test('Cloud summary prioritizes progress, then opt-in encryption preview, then p
   assert.match(controller, /Preview complete. No backup created./);
   assert.match(screen, /name=\{p.backupSummaryIcon\} size=\{iconTokens.backupSummary\}/);
   assert.doesNotMatch(screen, /absoluteFillObject/);
-  assert.match(symbols, /cloud_done: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
-  assert.match(symbols, /cloud_lock: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
-  assert.match(assets, /a168aef4a6ad443f8060475260c2cf6b22d3d311/);
-  assert.match(assets, /9f834140d287aec209a4788f9e1a0084c11971d7/);
+  assert.match(symbols, /cloud_done: \{\s*weight: 300, viewBox: '0 -960 960 960'/);
+  assert.match(symbols, /cloud_lock: \{\s*weight: 300, viewBox: '0 -960 960 960'/);
+  assert.match(assets, /d435e556ef3394e00d9a8e34df2ab77c31442821/);
+  assert.match(assets, /3e7ef4da1c2e638e2c37952b336acfc0e6f591df/);
   assert.doesNotMatch(controller, /session\.create\(/);
 });
 
@@ -311,12 +311,12 @@ test('Backup location uses the owner-selected Google Drive and iCloud glyphs wit
   const symbols = read('src/shared/ui/material-symbol.tsx');
   const assets = read('src/shared/assets/material-symbols/README.md');
   assert.match(screen, /p\.providerOptions\.map\(option => <SelectionRow key=\{option\.value\} label=\{option\.label\} accessibilityLabel=\{option\.label \+ ', unavailable'\}\s+disabled onPress=\{\(\) => \{\}\} leading=\{<MaterialSymbol name=\{option\.value === 'google-drive' \? 'add_to_drive' : 'cloud_upload'\} size=\{iconTokens\.settingsRow\} color=\{colors\.textSecondary\}/);
-  assert.match(symbols, /add_to_drive: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
-  assert.match(assets, /66ba6b301fcbb162196888d8e44378fca0716508/);
-  assert.match(symbols, /cloud_upload: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
-  assert.match(assets, /b34f3c5990288be39fc206117e1c7f68bab44343/);
-  assert.match(symbols, /cloud_off: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
-  assert.match(assets, /fb0e0421810923f2a530100434ff29b59ffac0de/);
+  assert.match(symbols, /add_to_drive: \{\s*weight: 200, viewBox: '0 -960 960 960'/);
+  assert.match(assets, /5acef6b87488d522f8089f9059f7392ec40d8c16/);
+  assert.match(symbols, /cloud_upload: \{\s*weight: 200, viewBox: '0 -960 960 960'/);
+  assert.match(assets, /f0450ed74287a85561f41cc3ff34fc197af160f0/);
+  assert.match(symbols, /cloud_off: \{\s*weight: 200, viewBox: '0 -960 960 960'/);
+  assert.match(assets, /62faad0f221e7673d86831854207f27e98b2dcfc/);
   const location = screen.slice(screen.indexOf("p.sheet === 'cloud-destination' ? <>"), screen.indexOf("p.sheet === 'frequency' ? <>"));
   assert.match(location, /label="None"[\s\S]*?name="cloud_off"/);
   assert.doesNotMatch(location, /value="Selected"|value="Unavailable"|showChevron=\{false\}/);
@@ -339,4 +339,36 @@ test('Backup summary cloud uses the dedicated 64dp role and truthful empty value
   assert.match(controller, /backupSize: receipt && Number.isSafeInteger\(receipt.bytes\) && receipt.bytes >= 0 \? humanBytes\(receipt.bytes\) : '—'/);
   assert.doesNotMatch(controller, /backupSize: humanBytes\(receipt\?\.bytes\)/);
   assert.match(controller, /Preview complete. No backup created./);
+});
+
+
+test('Backup sheets use existing selector, editor, password and dismissal contracts', () => {
+  const backup = read('src/features/settings/automatic-backup-screen.tsx');
+  const maintenance = read('src/features/settings/data-management-sheet.tsx');
+  const hook = read('src/features/settings/use-data-backup.ts');
+  const manager = read('src/features/settings/use-data-management.ts');
+  for (const view of [backup, maintenance]) {
+    assert.equal((view.match(/<BottomSheet\b/g) ?? []).length, 1);
+    assert.match(view, /keyboardAvoiding headerGap="compact"/);
+    assert.match(view, /actionPresentation=\{[^}]+ \? 'ghost' : 'end'\}/);
+    assert.match(view, /footerSpacing=\{[^}]+ \? 'roomy' : 'standard'\}/);
+    assert.doesNotMatch(view, /<Modal\b|useState\(|useHapticFeedback\(/);
+  }
+  assert.match(backup, /<OptionRow profile="emphasis" label="Off" selected/);
+  assert.match(backup, /selected=\{p.automatic.ready && p.automatic.settings.schedule === option.value\}/);
+  assert.match(backup, /selected=\{p.automatic.ready && p.automatic.settings.retention === value\}/);
+  assert.match(backup, /<PasswordField accessibilityLabel="Original backup password"[\s\S]*?secureTextEntry=\{!p.management.showPassword\}/);
+  for (const label of ['CSV', 'JSON', 'Excel (.xlsx)']) assert.ok(maintenance.includes('<OptionRow profile="emphasis" label="' + label + '"'));
+  assert.match(maintenance, /<OptionRow profile="plain" key=\{file.id\}/);
+  assert.match(maintenance, /<PasswordField accessibilityLabel="Restore backup password"[\s\S]*?secureTextEntry=\{!m.showPassword\}/);
+  assert.match(maintenance, /onDismiss=\{m.dismiss\} onPressDismiss=\{m.pressDismiss\}/);
+  assert.match(backup, /onDismiss=\{p.dismiss\} onPressDismiss=\{p.pressDismiss\}/);
+  assert.match(hook, /if \(sheet === 'copy' \|\| sheet === 'retention'\) \{[\s\S]*?setSheet\('manage'\); return;/);
+  assert.match(manager, /useReducer\(reducePasswordVisibility, initialPasswordVisibility\)/);
+  assert.match(manager, /showPassword: passwordActive && passwordVisibility.active === 'password' && passwordVisibility.revealed/);
+  assert.match(manager, /dispatchPasswordVisibility\(\{ type: 'reset' \}\); generation.current\+\+/);
+  assert.match(manager, /canExecute: false, canBackUpReset: false/);
+  assert.match(hook, /useHapticFeedback\(\)/);
+  assert.match(manager, /useHapticFeedback\(\)/);
+  assert.doesNotMatch(hook, /session\.create\(/);
 });

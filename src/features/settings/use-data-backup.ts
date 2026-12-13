@@ -7,6 +7,7 @@ import { useDataManagement } from './use-data-management';
 import { useCallback, useContext, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { useFocusEffect, useNavigation, usePreventRemove, useRoute, useRouter } from 'expo-router';
 import { useV10AccountsSelection } from '../../platform/accounts/accounts-provider';
+import { useHapticFeedback } from '../../platform/haptic-feedback';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import type { BackupStatus } from '../../data/backup/session';
 import { BackupNavigationContext } from './backup-navigation-context';
@@ -27,6 +28,7 @@ export function useDataBackup() {
   const session = selected.status === 'selected' ? selected.backup : null;
   const state = useSyncExternalStore(session?.subscribe ?? noSubscribe, session?.getSnapshot ?? idle, session?.getSnapshot ?? idle);
   const automatic = useAutomaticBackup();
+  const { tap } = useHapticFeedback();
   const [backupPreviewStage, setBackupPreviewStage] = useState<'idle' | 'preparing' | 'complete'>('idle');
   const backupPreviewRunning = backupPreviewStage === 'preparing';
   const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -67,18 +69,26 @@ export function useDataBackup() {
       if (!current.busy && current.availability.status !== 'ready') void session.inspect();
     });
   }, [session, managementSession, openingReady, navigation]));
-  usePreventRemove(state.busy || visible || sheet !== null || automatic.busy || management.visible || management.state.busy, () => { if (!state.busy && !management.state.busy && !automatic.busy) { clear(); management.dismiss(); } });
+  usePreventRemove(state.busy || visible || sheet !== null || automatic.busy || management.visible || management.state.busy, () => { if (!state.busy && !management.state.busy && !automatic.busy) { if (visible || sheet !== null) dismiss(); else management.dismiss(); } });
   function dismiss() {
     if (state.busy || management.state.busy || automatic.busy) return;
+    if (sheet === 'copy' || sheet === 'retention') {
+      if (management.visible && !management.dismiss()) return;
+      setSheet('manage'); return;
+    }
     const returnToSecurity = visible && sheet === 'security';
     clear(); if (management.visible) management.dismiss();
     if (returnToSecurity) setSheet('security');
+  }
+  function pressDismiss() {
+    if (!focused.current || !navigation.isFocused() || controlsBusy || (!visible && sheet === null)) return;
+    tap(); dismiss();
   }
   const realBusy = state.busy || management.state.busy || automatic.busy;
   const controlsBusy = realBusy || backupPreviewRunning;
   const canUseSheet = () => focused.current && navigation.isFocused() && !controlsBusy && previewTimer.current === null && !management.visible;
   const openDestination = (navigate: () => void) => {
-    if (canUseSheet() && !visible && sheet === null) navigationGate.current.open(navigate, () => {});
+    if (canUseSheet() && !visible && sheet === null) navigationGate.current.open(navigate, tap);
   };
   const canChoosePreferences = automatic.ready && !controlsBusy;
   const isEncryptionSetup = visible && sheet === 'security';
@@ -108,11 +118,6 @@ export function useDataBackup() {
       if (!canUseSheet() || sheet !== 'manage' || !managedFiles.some(file => file.id === filename && file.canCopy)) return;
       if (management.openCopy(filename)) setSheet('copy');
     },
-    returnToManage: () => {
-      if (!focused.current || !navigation.isFocused() || controlsBusy || (sheet !== 'copy' && sheet !== 'retention')) return;
-      if (management.visible) management.dismiss();
-      setSheet('manage');
-    },
     sheet, controlsBusy, canChoosePreferences, providerOptions, scheduleOptions,
     activePasswordField: visible && !controlsBusy ? passwordVisibility.active : null,
     showPassword: visible && !controlsBusy && passwordVisibility.active === 'password' && passwordVisibility.revealed,
@@ -125,18 +130,18 @@ export function useDataBackup() {
     backupSize: receipt && Number.isSafeInteger(receipt.bytes) && receipt.bytes >= 0 ? humanBytes(receipt.bytes) : '—',
     cloudLocation: 'None',
     openSheet: (value: Exclude<BackupSheet, null>) => {
-      if (canUseSheet() && !visible) setSheet(value);
+      if (canUseSheet() && !visible) { tap(); setSheet(value); }
     },
     chooseNoCloud: () => {
       // Cloud is not connected. Closing this selector never starts a local backup.
-      if (canUseSheet() && sheet === 'cloud-destination') setSheet(null);
+      if (canUseSheet() && sheet === 'cloud-destination') { tap(); setSheet(null); }
     },
     startBackupPreview: () => {
       // Presentation only until direct backup has an approved key/credential policy.
       if (!encryptionPreview || !canUseSheet() || visible || sheet !== null || !session) return;
       const current = session.getSnapshot();
       if (current.busy || current.availability.status !== 'ready' || managementSession?.getSnapshot().busy) return;
-      setBackupPreviewStage('preparing');
+      tap(); setBackupPreviewStage('preparing');
       // Deliberate short UI-test animation, not a native backup or a completion receipt.
       previewTimer.current = setTimeout(() => {
         previewTimer.current = null;
@@ -144,13 +149,14 @@ export function useDataBackup() {
       }, 1500);
     },
     startSecurityPassword: () => {
-      if (encryptionPreview && canUseSheet() && !visible && sheet === 'security' && !previewEncryptionOn) setVisible(true);
+      if (encryptionPreview && canUseSheet() && !visible && sheet === 'security' && !previewEncryptionOn) { tap(); setVisible(true); }
     },
     confirmEncryptionPreview: () => {
       if (!encryptionPreview || !canUseSheet() || !isEncryptionSetup || previewEncryptionOn) return;
       const { password: draft, confirmation: confirmed } = secrets.current;
       try { requireBackupPassword(draft); } catch { return; }
       if (draft !== confirmed) return;
+      tap();
       // Keep the same modal open; discard the draft before showing success.
       secrets.current = { password: '', confirmation: '' };
       updatePassword(''); updateConfirmation(''); dispatchPasswordVisibility({ type: 'reset' }); setVisible(false);
@@ -158,7 +164,7 @@ export function useDataBackup() {
     },
     turnOffEncryptionPreview: () => {
       if (!encryptionPreview || !canUseSheet() || visible || encryptionSuccess || !previewEncryptionOn || sheet !== 'security') return;
-      clear();
+      tap(); clear();
       setPreviewEncryptionOn(false);
     },
     focusPasswordField: (field: BackupPasswordField) => {
@@ -168,16 +174,16 @@ export function useDataBackup() {
       dispatchPasswordVisibility({ type: 'blur', field });
     },
     togglePasswordVisibility: () => {
-      if (canUseSheet() && visible) dispatchPasswordVisibility({ type: 'toggle', field: 'password' });
+      if (canUseSheet() && visible && passwordVisibility.active === 'password') { tap(); dispatchPasswordVisibility({ type: 'toggle', field: 'password' }); }
     },
     toggleConfirmationVisibility: () => {
-      if (canUseSheet() && visible) dispatchPasswordVisibility({ type: 'toggle', field: 'confirmation' });
+      if (canUseSheet() && visible && passwordVisibility.active === 'confirmation') { tap(); dispatchPasswordVisibility({ type: 'toggle', field: 'confirmation' }); }
     },
     chooseSchedule: (value: AutomaticSettings['schedule']) => {
-      if (canUseSheet() && canChoosePreferences && sheet === 'frequency') { automatic.schedule(value); setSheet(null); }
+      if (canUseSheet() && canChoosePreferences && sheet === 'frequency') { tap(); automatic.schedule(value); setSheet(null); }
     },
     chooseRetention: (value: AutomaticSettings['retention']) => {
-      if (canUseSheet() && canChoosePreferences && sheet === 'retention') { automatic.retention(value); setSheet('manage'); }
+      if (canUseSheet() && canChoosePreferences && sheet === 'retention') { tap(); automatic.retention(value); setSheet('manage'); }
     },
     openManageBackup: () => openDestination(() => router.push('/(tabs)/more/automatic-backup')),
     openStorage: () => openDestination(() => router.push('/(tabs)/more/storage-information')),
@@ -187,8 +193,8 @@ export function useDataBackup() {
       : encryptionPreview && previewEncryptionOn ? 'cloud_lock' as const
       : backupPreviewStage === 'complete' ? 'cloud_done' as const : 'cloud' as const,
     backupPreviewStatus: backupPreviewRunning ? 'Preparing... (UI preview)' : backupPreviewStage === 'complete' ? 'Preview complete. No backup created.' : 'UI preview only. No backup is created.',
-    setPassword, setConfirmation, dismiss,
-    inspect: () => { if (canUseSheet() && sheet === 'manage' && session && !session.getSnapshot().busy && !managementSession?.getSnapshot().busy) void session.inspect(); },
-    back: () => { if (realBusy) return; if (visible || sheet !== null) dismiss(); else if (management.visible) management.dismiss(); else router.back(); },
+    setPassword, setConfirmation, dismiss, pressDismiss,
+    inspect: () => { if (canUseSheet() && sheet === 'manage' && session && !session.getSnapshot().busy && !managementSession?.getSnapshot().busy) { tap(); void session.inspect(); } },
+    back: () => { if (realBusy) return; if (visible || sheet !== null) pressDismiss(); else if (management.visible) management.pressDismiss(); else { tap(); router.back(); } },
   };
 }
