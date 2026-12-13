@@ -598,7 +598,23 @@ test('Storage information uses consistent missing-value placeholders on first lo
   assert.match(screen, /p.statusLabel/);
   assert.match(screen, /refresh=\{\{ refreshing: p.busy, onRefresh: p.refresh \}\}/);
   assert.match(session, /async inspectStorage\(\) \{\s*if \(state.busy\) return; update\(\{ busy: true, storageReport: null \}\)/);
-  assert.match(hook, /refresh: \(\) => \{ if \(session\) void session.inspectStorage\(\); \}/);
+  assert.match(hook, /const refresh = \(\) => \{[\s\S]*?void session.inspectStorage\(\);/);
+});
+
+test('storage refresh follows Account haptic admission without feedback on focus or duplicate pulls', () => {
+  const hook = read('src/features/settings/use-storage-information.ts');
+  const screen = read('src/features/settings/storage-information-screen.tsx');
+  const account = read('src/features/accounts/integrated-account-overview-presentation.ts');
+  const session = read('src/data/maintenance/management-session.ts');
+  assert.match(hook, /const \{ tap \} = useHapticFeedback\(\)/);
+  assert.match(hook, /useFocusEffect\(useCallback\(\(\) => \{ if \(session\) void session.inspectStorage\(\); \}, \[session\]\)\)/);
+  assert.match(hook, /const refresh = \(\) => \{\s*if \(!session\) return;\s*const shown = session.getSnapshot\(\);\s*if \(shown.busy\) return;\s*void session.inspectStorage\(\);[\s\S]*?if \(session.getSnapshot\(\) === shown\) return;\s*try \{ tap\(\); \} catch/);
+  assert.equal((hook.match(/\btap\(\)/g) ?? []).length, 1);
+  assert.match(account, /if \(adapter.getSnapshot\(\) === shown\) return null;\s*try \{ tap\(\); \} catch/);
+  assert.match(session, /async inspectStorage\(\) \{\s*if \(state.busy\) return; update\(\{ busy: true, storageReport: null \}\)/);
+  assert.match(screen, /onRefresh: p.refresh/);
+  assert.match(screen, /nativeEvent.actionName === 'refresh' && !p.busy\) p.refresh\(\)/);
+  assert.doesNotMatch(screen, /useHapticFeedback|Vibration|expo-haptics/);
 });
 
 test('storage opts into native pull-to-refresh without changing other settings gestures or adding a visible action row', () => {
@@ -611,7 +627,10 @@ test('storage opts into native pull-to-refresh without changing other settings g
   assert.match(settings, /refresh\?: \{ refreshing: boolean; onRefresh: \(\) => void \}/);
   assert.match(settings, /<ScreenScaffold profile="settings"[^>]*refresh=\{refresh\}/);
   assert.match(branch, /alwaysBounceVertical=\{props.refresh \? true : undefined\}/);
-  assert.match(branch, /refreshControl=\{props.refresh \? <RefreshControl \{\.\.\.props.refresh\}[\s\S]*?progressViewOffset=\{topBar.height \+ insets.top\} tintColor=\{colors.accent\}[\s\S]*?colors=\{\[colors.accent\]\} progressBackgroundColor=\{colors.surface\} \/> : undefined\}/);
+  assert.match(scaffold, /const refresh = props.profile === 'settings' \? props.refresh : props.profile === 'tab' \? props.scroll\?\.refresh : undefined;/);
+  assert.match(scaffold, /const refreshControl = refresh \? <RefreshControl \{\.\.\.refresh\}\s*progressViewOffset=\{topBar.height \+ insets.top\} tintColor=\{colors.accent\}\s*colors=\{\[colors.accent\]\} progressBackgroundColor=\{colors.surface\} \/> : undefined;/);
+  assert.equal((scaffold.match(/<RefreshControl\b/g) ?? []).length, 1);
+  assert.match(branch, /refreshControl=\{refreshControl\}/);
   assert.match(branch, /\{\.\.\.\(props.refresh \? undefined : props.panHandlers\)\}/);
   assert.match(branch, /translateY: props.refresh \|\| props.reduceMotion \? 0 : props.pullOffset/);
   assert.match(screen, /accessibilityActions=\{p.busy \? \[\] : \[\{ name: 'refresh', label: 'Refresh information' \}\]\}/);

@@ -95,6 +95,10 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
   // summary compensates for toolbar clearance with a native-driven transform.
   const detailSticky = props.profile === 'detail' && props.stickySummary === true;
   const DetailScrollView = detailSticky ? Animated.ScrollView : ScrollView;
+  const refresh = props.profile === 'settings' ? props.refresh : props.profile === 'tab' ? props.scroll?.refresh : undefined;
+  const refreshControl = refresh ? <RefreshControl {...refresh}
+    progressViewOffset={topBar.height + insets.top} tintColor={colors.accent}
+    colors={[colors.accent]} progressBackgroundColor={colors.surface} /> : undefined;
 
   const content = props.profile === 'editor' ? (
     <EditorViewport scrollEnabled={props.scrollEnabled} keyboardEnabled={props.keyboardEnabled} reduceMotion={props.reduceMotion} keyboardDock={props.keyboardDock}
@@ -104,9 +108,7 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
   ) : props.profile === 'tab' && props.scroll ? (
     <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
       showsVerticalScrollIndicator={false} alwaysBounceVertical={!!props.scroll.refresh}
-      refreshControl={props.scroll.refresh ? <RefreshControl {...props.scroll.refresh}
-        progressViewOffset={topBar.height + insets.top} tintColor={colors.accent}
-        colors={[colors.accent]} progressBackgroundColor={colors.surface} /> : undefined}
+      refreshControl={refreshControl}
       contentContainerStyle={[styles.scrollTabContent, { paddingTop: topBar.height + insets.top + settingsLayoutTokens.screenTopGap,
         paddingBottom: glass ? bottomNavigation.height + insets.bottom + settingsLayoutTokens.screenBottomGap : settingsLayoutTokens.screenBottomGap }]}>
       {children}
@@ -130,9 +132,7 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
     <ScrollView overScrollMode="never" onScroll={props.onScroll} onScrollBeginDrag={props.onScrollBeginDrag}
       scrollEventThrottle={16} contentContainerStyle={styles.scrollContent}
       alwaysBounceVertical={props.refresh ? true : undefined}
-      refreshControl={props.refresh ? <RefreshControl {...props.refresh}
-        progressViewOffset={topBar.height + insets.top} tintColor={colors.accent}
-        colors={[colors.accent]} progressBackgroundColor={colors.surface} /> : undefined}>
+      refreshControl={refreshControl}>
       {/* Native refresh owns the pull gesture on opted-in settings screens. */}
       <Animated.View {...(props.refresh ? undefined : props.panHandlers)} onTouchStart={props.onContentTouchStart}
         style={[styles.settingsContent, { transform: [{ translateY: props.refresh || props.reduceMotion ? 0 : props.pullOffset }] },
