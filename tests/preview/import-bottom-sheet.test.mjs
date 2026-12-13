@@ -33,9 +33,19 @@ test('import preparation follows the reference hierarchy inside the original sti
 test('import file panel keeps a clearly visible inset dashed outline and centered neutral action', () => {
   const sheet = read('src/features/settings/data-management-sheet.tsx');
   const content = read('src/features/settings/import-flow-content.tsx');
-  assert.match(content, /panelOuter: \{ padding: spacing.lg \}/);
+  assert.match(content, /panelOuter: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingTop: spacing.lg \}/);
   assert.match(content, /filePanel: \{ alignSelf: 'stretch', borderWidth: size.dp2, borderStyle: 'dashed', borderRadius: radius.xl/);
   assert.match(content, /filePrompt: \{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center'/);
   assert.match(content, /borderColor: colors.surfaceBorder/);
   assert.match(sheet, /<ImportFilePanel><Button label="Select File" tone="neutral" size="lg"[\s\S]*?width="auto" \/><\/ImportFilePanel>/);
+});
+
+test('only import preparation uses the flush bottom material with an inset dashed box', () => {
+  const sheet = read('src/features/settings/data-management-sheet.tsx');
+  const content = read('src/features/settings/import-flow-content.tsx');
+  assert.match(sheet, /const importPreparation = m.dialog === 'import' && !m.importCommitting && !m.importResult && !m.state.importPreview/);
+  assert.match(sheet, /footerPresentation=\{importPreparation \? 'edge-to-edge' : 'inset'\}/);
+  const panel = content.slice(content.indexOf('export function ImportFilePanel'), content.indexOf('const styles ='));
+  assert.match(panel, /return <View style=\{styles.panelOuter\}>/);
+  assert.doesNotMatch(panel, /<Card\b|useSafeAreaInsets/);
 });

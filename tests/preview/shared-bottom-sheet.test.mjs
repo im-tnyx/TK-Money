@@ -71,7 +71,8 @@ test('keyboard-aware sheet owns docked underlay and a non-scrolling footer withi
   assert.match(shell, /useBottomSheetKeyboard\(visible && keyboardAvoiding, reduceMotion\)/);
   assert.match(shell, /Platform\.OS === 'ios' && keyboardOpen && <View pointerEvents="none"/);
   assert.match(shell, /height: keyboardOverlap, backgroundColor: colors\.canvas/);
-  assert.match(shell, /<\/ScrollView>\s*\{footer && <View style=\{\[styles\.footer, footerSpacing === 'roomy' && styles\.roomyFooter\]\}>/);
+  assert.match(shell, /<\/ScrollView>\s*\{edgeFooter \? <Animated.View/);
+  assert.match(shell, /: footer && <View style=\{\[styles\.footer, footerSpacing === 'roomy' && styles\.roomyFooter\]\}>/);
   assert.match(shell, /paddingBottom: footer \|\| keyboardOpen \? 0/);
   assert.match(keyboard, /keyboardWillChangeFrame/);
   assert.match(keyboard, /subscription\.remove\(\)/);
@@ -130,4 +131,19 @@ test('keyboard-aware sheets use animated residual overlap on Android and preserv
   assert.match(payment, /<InputField accessibilityLabel="Payment Mode Name"/);
   assert.match(custom, /keyboardAvoiding headerGap="compact"/);
   assert.match(custom, /footer=\{sheet && <Button label=/);
+});
+
+test('edge-to-edge footer moves the existing safe-area and keyboard gutter inside the material without changing inset sheets', () => {
+  const shell = read('src/shared/ui/bottom-sheet.tsx');
+  const material = read('src/shared/ui/surface-background.tsx');
+  assert.match(shell, /footerPresentation = 'inset'/);
+  assert.match(shell, /const edgeFooter = footerPresentation === 'edge-to-edge' && !!footer/);
+  assert.match(shell, /edgeSheet: \{ paddingLeft: 0, paddingRight: 0, paddingBottom: 0 \}/);
+  assert.match(shell, /edgeContentGutter = \{ marginLeft: contentInsets.paddingLeft, marginRight: contentInsets.paddingRight \}/);
+  assert.match(shell, /!edgeFooter && androidKeyboardAware && \{ paddingBottom: androidBottomPadding \}/);
+  assert.match(shell, /paddingLeft: insets.left, paddingRight: insets.right,\s*paddingBottom: androidKeyboardAware \? androidBottomPadding : contentInsets.paddingBottom/);
+  assert.match(shell, /<SurfaceBackground variant="card" cardCorners="top" \/>/);
+  assert.match(shell, /edgeFooter: \{ flexShrink: 0, borderTopLeftRadius: sheetTokens.radius, borderTopRightRadius: sheetTokens.radius, overflow: 'hidden' \}/);
+  assert.match(material, /cardCorners = 'all'/);
+  assert.match(material, /topCard: \{ borderTopLeftRadius: surfaceShape.cornerRadius, borderTopRightRadius: surfaceShape.cornerRadius \}/);
 });

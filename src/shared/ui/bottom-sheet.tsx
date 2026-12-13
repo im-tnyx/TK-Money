@@ -25,8 +25,9 @@ export type BottomSheetProps = PropsWithChildren<{
   onPressDismiss?: () => void;
   reduceMotion: boolean;
   keyboardAvoiding?: boolean;
-  /** Primary actions stay outside the scroll body, within the existing sheet gutter. */
+  /** Primary actions stay outside the scroll body. Edge-to-edge extends only the footer material. */
   footer?: ReactNode;
+  footerPresentation?: 'inset' | 'edge-to-edge';
   headerGap?: keyof typeof sheetTokens.headerGaps;
   contentGap?: keyof typeof sheetTokens.contentGaps;
   footerSpacing?: 'standard' | 'roomy';
@@ -38,13 +39,16 @@ export function BottomSheet({
   visible, contentMounted = true, title, titleLeading, backdropLabel, dismissLabel = 'Done',
   dismissAccessibilityLabel, dismissDisabled = false, onDismiss, onPressDismiss,
   reduceMotion, keyboardAvoiding = false, headerGap = 'standard', contentGap = 'standard',
-  actionPresentation = 'end', footerSpacing = 'standard', footer, children,
+  actionPresentation = 'end', footerSpacing = 'standard', footerPresentation = 'inset', footer, children,
 }: BottomSheetProps) {
   const { colors, resolvedSurfaceStyle, fontStyle } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { glass, backdropRole } = resolveSurfaceChrome(resolvedSurfaceStyle);
   const { overlap: keyboardOverlap, androidOffset, androidKeyboardProgress, onAndroidHostLayout } = useBottomSheetKeyboard(visible && keyboardAvoiding, reduceMotion);
   const keyboardOpen = keyboardOverlap > 0;
+  const edgeFooter = footerPresentation === 'edge-to-edge' && !!footer;
+  const contentInsets = resolveBottomSheetInsets(insets, keyboardOpen);
+  const edgeContentGutter = { marginLeft: contentInsets.paddingLeft, marginRight: contentInsets.paddingRight };
   const androidKeyboardAware = Platform.OS === 'android' && keyboardAvoiding;
   const androidBottomPadding = androidKeyboardProgress.interpolate({ inputRange: [0, 1],
     outputRange: [resolveBottomSheetInsets(insets, false).paddingBottom, resolveBottomSheetInsets(insets, true).paddingBottom] });
@@ -57,9 +61,9 @@ export function BottomSheet({
       accessibilityState={{ disabled: blocked }} disabled={blocked} onPress={pressDismiss} style={StyleSheet.absoluteFill} />
     <Animated.View accessibilityViewIsModal onAccessibilityEscape={requestDismiss} style={[styles.sheet, {
       backgroundColor: glass ? 'transparent' : colors.canvas, ...resolveBottomSheetInsets(insets, keyboardOpen),
-    }, androidKeyboardAware && { paddingBottom: androidBottomPadding }]}>
+    }, !edgeFooter && androidKeyboardAware && { paddingBottom: androidBottomPadding }, edgeFooter && styles.edgeSheet]}>
       {glass && <SurfaceBackground variant="sheet" />}
-      <View style={[styles.header, { gap: sheetTokens.headerGaps[headerGap] }]}>
+      <View style={[styles.header, { gap: sheetTokens.headerGaps[headerGap] }, edgeFooter && edgeContentGutter]}>
         {titleLeading}
         <Text accessibilityRole="header" style={[styles.title, fontStyle('600'), { color: colors.textPrimary }]}>{title}</Text>
         {actionPresentation === 'ghost'
@@ -73,11 +77,18 @@ export function BottomSheet({
           </Pressable>}
       </View>
       <ScrollView bounces={false} keyboardShouldPersistTaps={keyboardAvoiding ? 'handled' : undefined}
-        style={styles.scroll} contentContainerStyle={{ gap: sheetTokens.contentGaps[contentGap],
+        style={[styles.scroll, edgeFooter && edgeContentGutter]} contentContainerStyle={{ gap: sheetTokens.contentGaps[contentGap],
           paddingBottom: footer || keyboardOpen ? 0 : sheetTokens.contentBottomPadding }}>
         {children}
       </ScrollView>
-      {footer && <View style={[styles.footer, footerSpacing === 'roomy' && styles.roomyFooter]}>{footer}</View>}
+      {edgeFooter ? <Animated.View style={[styles.edgeFooter, {
+        marginTop: footerSpacing === 'roomy' ? sheetTokens.roomyFooterGap : sheetTokens.footerGap,
+        paddingLeft: insets.left, paddingRight: insets.right,
+        paddingBottom: androidKeyboardAware ? androidBottomPadding : contentInsets.paddingBottom,
+      }]}>
+        <SurfaceBackground variant="card" cardCorners="top" />
+        {footer}
+      </Animated.View> : footer && <View style={[styles.footer, footerSpacing === 'roomy' && styles.roomyFooter]}>{footer}</View>}
     </Animated.View>
   </>;
 
@@ -108,6 +119,8 @@ const styles = StyleSheet.create({
   rightText: { textAlign: 'right' },
   pressed: { opacity: sheetTokens.pressedOpacity },
   scroll: { flexShrink: 1 },
+  edgeSheet: { paddingLeft: 0, paddingRight: 0, paddingBottom: 0 },
+  edgeFooter: { flexShrink: 0, borderTopLeftRadius: sheetTokens.radius, borderTopRightRadius: sheetTokens.radius, overflow: 'hidden' },
   footer: { flexShrink: 0, paddingTop: sheetTokens.footerGap },
   roomyFooter: { paddingTop: sheetTokens.roomyFooterGap },
   keyboardHost: { flex: 1, justifyContent: 'flex-end' },

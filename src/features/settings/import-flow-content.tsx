@@ -102,8 +102,7 @@ function ImportHero() {
 /** Sticky preparation footer. The button is supplied by the existing sheet. */
 export function ImportFilePanel({ children }: PropsWithChildren) {
   const { colors, fontStyle } = useAppTheme();
-  return <Card>
-    <View style={styles.panelOuter}>
+  return <View style={styles.panelOuter}>
       <View style={[styles.filePanel, { borderColor: colors.surfaceBorder }]}>
         <View style={styles.filePrompt}>
           <MaterialSymbol name="download_file" size={size.dp36} color={colors.textSecondary} />
@@ -114,8 +113,7 @@ export function ImportFilePanel({ children }: PropsWithChildren) {
         </View>
         {children}
       </View>
-    </View>
-  </Card>;
+    </View>;
 }
 
 const styles = StyleSheet.create({
@@ -129,7 +127,7 @@ const styles = StyleSheet.create({
   underline: { textDecorationLine: 'underline' },
   dim: { opacity: opacity.opacity65 },
   requirements: { gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: layout.cardHorizontalPadding },
-  panelOuter: { padding: spacing.lg },
+  panelOuter: { paddingHorizontal: layout.cardHorizontalPadding, paddingTop: spacing.lg },
   filePanel: { alignSelf: 'stretch', borderWidth: size.dp2, borderStyle: 'dashed', borderRadius: radius.xl, padding: spacing.lg, gap: spacing.lg, alignItems: 'center' },
   filePrompt: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
   fileCopy: { flexShrink: 1, minWidth: 0, gap: size.dp4 },

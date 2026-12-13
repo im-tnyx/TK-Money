@@ -14,6 +14,7 @@ export function DataManagementSheet({ management: m, state, providerOptions, red
   const caption = [typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }];
   const form = m.dialog === 'restore' || m.resetDialog;
   const restore = m.restoreFlow;
+  const importPreparation = m.dialog === 'import' && !m.importCommitting && !m.importResult && !m.state.importPreview;
   const importTitle = m.importResult ? 'Import result' : m.importCommitting ? 'Importing data' : m.state.importPreview ? 'Import preview' : 'Import data';
   const restoreTitle = restore.stage === 'result' ? 'Restore preview' : 'Restore backup';
   const resetTitle = m.resetState.stage === 'countdown' ? 'Reset countdown'
@@ -22,7 +23,7 @@ export function DataManagementSheet({ management: m, state, providerOptions, red
   const resetLabel = m.resetState.stage === 'countdown' ? 'Cancel'
     : m.resetState.stage === 'complete' ? 'Done' : m.dialog === 'reset-app' ? 'Reset App' : 'Reset Data';
   return <BottomSheet visible={m.visible} reduceMotion={reduceMotion} keyboardAvoiding headerGap="compact" contentGap={form ? 'roomy' : 'standard'}
-    actionPresentation={form ? 'ghost' : 'end'} footerSpacing={form ? 'roomy' : 'standard'} dismissLabel={m.dialog === 'restore' ? (restore.stage === 'result' && restore.complete ? 'Done' : restore.stage === 'source' && !restore.source || restore.stage === 'result' ? 'Cancel' : 'Back') : (m.dialog === 'import' && m.importResult) || (m.resetDialog && m.resetState.stage === 'complete') ? 'Done' : 'Cancel'} onDismiss={m.dismiss} onPressDismiss={m.pressDismiss}
+    actionPresentation={form ? 'ghost' : 'end'} footerSpacing={form ? 'roomy' : 'standard'} footerPresentation={importPreparation ? 'edge-to-edge' : 'inset'} dismissLabel={m.dialog === 'restore' ? (restore.stage === 'result' && restore.complete ? 'Done' : restore.stage === 'source' && !restore.source || restore.stage === 'result' ? 'Cancel' : 'Back') : (m.dialog === 'import' && m.importResult) || (m.resetDialog && m.resetState.stage === 'complete') ? 'Done' : 'Cancel'} onDismiss={m.dismiss} onPressDismiss={m.pressDismiss}
     dismissDisabled={m.state.busy} backdropLabel="Cancel data management"
     title={m.dialog === 'restore' ? restoreTitle : m.dialog === 'export' ? 'Export data' : m.dialog === 'import' ? importTitle : resetTitle}
     footer={m.dialog === 'import' ? m.importCommitting ? undefined : m.importResult
