@@ -174,13 +174,13 @@ test('Backup encryption preview is opt-in and does not execute a backup or store
   assert.match(controller, /\[previewEncryptionOn, setPreviewEncryptionOn\] = useState\(false\)/);
   assert.match(controller, /const encryptionPreview = selected.status === 'selected'/);
   assert.match(controller, /sheet === 'security' && !previewEncryptionOn\) setVisible\(true\)/);
-  assert.match(controller, /setShowPassword\(false\); setShowConfirmation\(false\); setVisible\(false\)/);
+  assert.match(controller, /dispatchPasswordVisibility\(\{ type: 'reset' \}\); setVisible\(false\)/);
   assert.match(controller, /if \(returnToSecurity\) setSheet\('security'\)/);
   const confirm = controller.slice(controller.indexOf('confirmEncryptionPreview: () =>'), controller.indexOf('turnOffEncryptionPreview: () =>'));
   assert.match(confirm, /requireBackupPassword\(draft\)/);
   assert.match(confirm, /if \(draft !== confirmed\) return/);
   assert.match(confirm, /secrets.current = \{ password: '', confirmation: '' \}/);
-  assert.match(confirm, /setShowPassword\(false\); setShowConfirmation\(false\); setVisible\(false\)/);
+  assert.match(confirm, /dispatchPasswordVisibility\(\{ type: 'reset' \}\); setVisible\(false\)/);
   assert.match(confirm, /setPreviewEncryptionOn\(true\); setEncryptionSuccess\(true\)/);
   assert.doesNotMatch(confirm, /clear\(\)|setSheet\(/);
   assert.match(controller, /setEncryptionSuccess\(false\); setSheet\(null\)/);
@@ -219,19 +219,33 @@ test('Backup navigation defers initial inspection and keeps sheet host and contr
 });
 
 
-test('Backup password eye controls are independently controlled inside shared outlined fields', () => {
+test('Backup password eye controls reveal only the focused field inside shared outlined fields', () => {
   const field = read('src/shared/ui/password-field.tsx');
   const controller = read('src/features/settings/use-data-backup.ts');
   assert.match(field, /field: \{ \.\.\.inputTokens.outline, flexDirection: 'row', alignItems: 'center' \}/);
   assert.match(field, /<InputField \{\.\.\.props\} secureTextEntry=\{secureTextEntry\} autoCapitalize="none" autoCorrect=\{false\}/);
   assert.match(field, /variant="plain" padding="inset" grow/);
-  assert.match(field, /<Button iconOnly variant="ghost" tone="neutral" size="md" disabled=\{props.disabled\}/);
+  assert.match(field, /<Button iconOnly variant="ghost" tone="neutral" size="md" disabled=\{props.disabled \|\| visibilityToggleDisabled\}/);
   assert.match(field, /name=\{secureTextEntry \? 'visibility' : 'visibility_off'\}/);
   assert.match(field, /onPress=\{onToggleVisibility\}/);
   assert.doesNotMatch(field, /useState|AsyncStorage|SecureStore/);
-  assert.match(controller, /\[showPassword, setShowPassword\] = useState\(false\)/);
-  assert.match(controller, /\[showConfirmation, setShowConfirmation\] = useState\(false\)/);
-  assert.match(controller, /if \(canUseSheet\(\) && visible\) setShowPassword\(value => !value\)/);
-  assert.match(controller, /if \(canUseSheet\(\) && visible\) setShowConfirmation\(value => !value\)/);
-  assert.match(controller, /setShowPassword\(false\); setShowConfirmation\(false\); setVisible\(false\)/);
+  const input = read('src/shared/ui/input-field.tsx');
+  const screen = read('src/features/settings/automatic-backup-screen.tsx');
+  assert.match(input, /onFocus\?\.\(\)/);
+  assert.match(input, /onBlur\?\.\(\)/);
+  assert.match(input, /keyboardControl\?\.onFocus\(nativeInput.current\)/);
+  assert.match(input, /keyboardControl\?\.onBlur\(nativeInput.current\)/);
+  assert.match(controller, /useReducer\(reducePasswordVisibility, initialPasswordVisibility\)/);
+  assert.match(controller, /showPassword: visible && !controlsBusy && passwordVisibility.active === 'password' && passwordVisibility.revealed/);
+  assert.match(controller, /showConfirmation: visible && !controlsBusy && passwordVisibility.active === 'confirmation' && passwordVisibility.revealed/);
+  assert.match(controller, /dispatchPasswordVisibility\(\{ type: 'focus', field \}\)/);
+  assert.match(controller, /dispatchPasswordVisibility\(\{ type: 'blur', field \}\)/);
+  assert.match(controller, /dispatchPasswordVisibility\(\{ type: 'toggle', field: 'password' \}\)/);
+  assert.match(controller, /dispatchPasswordVisibility\(\{ type: 'toggle', field: 'confirmation' \}\)/);
+  assert.match(controller, /dispatchPasswordVisibility\(\{ type: 'reset' \}\); setVisible\(false\)/);
+  for (const field of ['password', 'confirmation']) {
+    assert.ok(screen.includes("visibilityToggleDisabled={p.activePasswordField !== '" + field + "'}"));
+    assert.ok(screen.includes("onFocus={() => p.focusPasswordField('" + field + "')}"));
+    assert.ok(screen.includes("onBlur={() => p.blurPasswordField('" + field + "')}"));
+  }
 });

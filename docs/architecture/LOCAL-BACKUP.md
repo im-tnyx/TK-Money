@@ -204,3 +204,6 @@ Owner approved cloud-only Backup location: None by default, Google Drive and iCl
 
 
 Password creation UI uses the shared controlled PasswordField for both password and confirmation. Each has an independent trailing eye action inside its existing outline; no separate reveal row. Both start masked and reset on dismissal, focus loss and confirmation. No new credential storage or security enrollment; existing one-sheet primary footer remains unchanged.
+
+
+Focus-scoped password reveal: both fields start masked. Only the currently focused field's eye is enabled; explicit tap reveals that field only. Changing focus or blurring masks it, and switching fields never automatically reveals the next password. Controller owns a single active/reveal state, not two independent booleans. Reset on dismiss, route focus loss or confirmation. This is UI behavior only; no credential custody changes.

@@ -50,10 +50,12 @@ export function ManageBackupScreen(p: Props) {
         <Text style={primary}>{p.isEncryptionSetup ? 'Create and confirm a test password to enable encryption in this UI preview. Do not use a real password.' : 'Create a password for this backup. You will need the same password to restore it. Prefer several unrelated words and never reuse an important account password.'}</Text>
         <Text style={primary}>Password</Text>
         <PasswordField accessibilityLabel="Backup password" placeholder="Enter password" secureTextEntry={!p.showPassword}
-          maxLength={256} disabled={p.controlsBusy} value={p.password} onChangeText={p.setPassword} onToggleVisibility={p.togglePasswordVisibility} />
+          maxLength={256} disabled={p.controlsBusy} value={p.password} onChangeText={p.setPassword} onToggleVisibility={p.togglePasswordVisibility}
+          visibilityToggleDisabled={p.activePasswordField !== 'password'} onFocus={() => p.focusPasswordField('password')} onBlur={() => p.blurPasswordField('password')} />
         <Text style={primary}>Confirm password</Text>
         <PasswordField accessibilityLabel="Confirm backup password" placeholder="Confirm password" secureTextEntry={!p.showConfirmation}
-          maxLength={256} disabled={p.controlsBusy} value={p.confirmation} onChangeText={p.setConfirmation} onToggleVisibility={p.toggleConfirmationVisibility} />
+          maxLength={256} disabled={p.controlsBusy} value={p.confirmation} onChangeText={p.setConfirmation} onToggleVisibility={p.toggleConfirmationVisibility}
+          visibilityToggleDisabled={p.activePasswordField !== 'confirmation'} onFocus={() => p.focusPasswordField('confirmation')} onBlur={() => p.blurPasswordField('confirmation')} />
         <Text accessibilityLiveRegion="polite" style={body}>{p.passwordHint}</Text>
         <Text style={body}>{p.isEncryptionSetup ? 'UI preview only. The test password is discarded on confirmation or dismissal. No backup or encryption key is created.' : 'A lost password cannot be recovered. Your password is not saved; you will enter a password for each backup. Private backups may be lost on uninstall or device loss. Keep an encrypted portable copy and its password separately.'}</Text>
       </> : p.sheet === 'cloud-destination' ? <>

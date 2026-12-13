@@ -4,7 +4,7 @@ import { humanBytes } from '../../shared/format/bytes';
 import type { AutomaticSettings } from '../../data/automatic-backup/policy';
 import { useAutomaticBackup } from './use-automatic-backup';
 import { useDataManagement } from './use-data-management';
-import { useCallback, useContext, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useContext, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { useFocusEffect, useNavigation, usePreventRemove, useRoute, useRouter } from 'expo-router';
 import { useV10AccountsSelection } from '../../platform/accounts/accounts-provider';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
@@ -12,6 +12,7 @@ import type { BackupStatus } from '../../data/backup/session';
 import { BackupNavigationContext } from './backup-navigation-context';
 import { createSettingsNavigationGate } from './settings-navigation';
 import { scheduleAfterSceneLayout } from '../../shared/ui/scene-presentation-policy';
+import { initialPasswordVisibility, reducePasswordVisibility, type BackupPasswordField } from './backup-password-visibility';
 const unavailable: BackupStatus = Object.freeze({ availability: { status: 'unavailable' as const, message: 'Account storage unavailable. Resolve Account recovery or fully restart, then retry.' }, busy: false, phase: 'Account storage is unavailable. Fully restart or resolve Account recovery.',
   error: null, receipt: null, history: [], storage: null });
 type BackupSheet = 'cloud-destination' | 'frequency' | 'retention' | 'manage' | 'copy' | 'security' | null;
@@ -33,8 +34,7 @@ export function useDataBackup() {
   const encryptionPreview = selected.status === 'selected';
   const [previewEncryptionOn, setPreviewEncryptionOn] = useState(false);
   const [encryptionSuccess, setEncryptionSuccess] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmation, setShowConfirmation] = useState(false);
+  const [passwordVisibility, dispatchPasswordVisibility] = useReducer(reducePasswordVisibility, initialPasswordVisibility);
   const [sheet, setSheet] = useState<BackupSheet>(null);
   const secrets = useRef({ password: '', confirmation: '' });
   const setPassword = (value: string) => { secrets.current.password = value; updatePassword(value); };
@@ -42,7 +42,7 @@ export function useDataBackup() {
   const focused = useRef(false), submitted = useRef(false);
   const clear = useCallback(() => {
     secrets.current = { password: '', confirmation: '' };
-    updatePassword(''); updateConfirmation(''); setShowPassword(false); setShowConfirmation(false); setVisible(false); setEncryptionSuccess(false); setSheet(null);
+    updatePassword(''); updateConfirmation(''); dispatchPasswordVisibility({ type: 'reset' }); setVisible(false); setEncryptionSuccess(false); setSheet(null);
   }, []);
   useFocusEffect(useCallback(() => {
     focused.current = true; submitted.current = false; navigationGate.current.reset();
@@ -114,7 +114,10 @@ export function useDataBackup() {
       setSheet('manage');
     },
     sheet, controlsBusy, canChoosePreferences, providerOptions, scheduleOptions,
-    showPassword, showConfirmation, passwordHint, isEncryptionSetup, encryptionSuccess,
+    activePasswordField: visible && !controlsBusy ? passwordVisibility.active : null,
+    showPassword: visible && !controlsBusy && passwordVisibility.active === 'password' && passwordVisibility.revealed,
+    showConfirmation: visible && !controlsBusy && passwordVisibility.active === 'confirmation' && passwordVisibility.revealed,
+    passwordHint, isEncryptionSetup, encryptionSuccess,
     encryptionPreview, previewEncryptionOn: encryptionPreview && previewEncryptionOn,
     canStartEncryption: encryptionPreview && !controlsBusy,
     canConfirmEncryption: encryptionPreview && !controlsBusy && isEncryptionSetup && validPassword && password === confirmation,
@@ -141,7 +144,7 @@ export function useDataBackup() {
       if (draft !== confirmed) return;
       // Keep the same modal open; discard the draft before showing success.
       secrets.current = { password: '', confirmation: '' };
-      updatePassword(''); updateConfirmation(''); setShowPassword(false); setShowConfirmation(false); setVisible(false);
+      updatePassword(''); updateConfirmation(''); dispatchPasswordVisibility({ type: 'reset' }); setVisible(false);
       setPreviewEncryptionOn(true); setEncryptionSuccess(true);
     },
     turnOffEncryptionPreview: () => {
@@ -149,11 +152,17 @@ export function useDataBackup() {
       clear();
       setPreviewEncryptionOn(false);
     },
+    focusPasswordField: (field: BackupPasswordField) => {
+      if (canUseSheet() && visible) dispatchPasswordVisibility({ type: 'focus', field });
+    },
+    blurPasswordField: (field: BackupPasswordField) => {
+      dispatchPasswordVisibility({ type: 'blur', field });
+    },
     togglePasswordVisibility: () => {
-      if (canUseSheet() && visible) setShowPassword(value => !value);
+      if (canUseSheet() && visible) dispatchPasswordVisibility({ type: 'toggle', field: 'password' });
     },
     toggleConfirmationVisibility: () => {
-      if (canUseSheet() && visible) setShowConfirmation(value => !value);
+      if (canUseSheet() && visible) dispatchPasswordVisibility({ type: 'toggle', field: 'confirmation' });
     },
     chooseSchedule: (value: AutomaticSettings['schedule']) => {
       if (canUseSheet() && canChoosePreferences && sheet === 'frequency') { automatic.schedule(value); setSheet(null); }
