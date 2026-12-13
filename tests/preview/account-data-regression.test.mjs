@@ -36,6 +36,7 @@ const requiredFiles = Object.freeze([
   "cash-process-recovery.test.ts",
   "cash-runtime.test.ts",
   "cash-save-controller.test.ts",
+  "cloud-backup-coordinator.test.ts",
   "credit-card-journal.test.ts",
   "credit-card-migrations.test.ts",
   "credit-card-opening-editor.test.ts",
@@ -83,9 +84,10 @@ const requiredFiles = Object.freeze([
   "sqlite-smoke.test.ts",
   "sqlite.test.ts",
   "synthetic-accounts-owner.test.ts",
-  "v10-runtime-admission.test.ts"
+  "v10-runtime-admission.test.ts",
+  "v2-backup-contract.test.ts"
 ]);
-const expectedCases = 1134; // Prior 1131 plus transient manual and two cloud coordinator cases.
+const expectedCases = 1144; // Prior 1134: replace two coordinator cases with eight; add four v2 contract cases.
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {
