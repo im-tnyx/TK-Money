@@ -522,23 +522,41 @@ test('restore details account row is conditional on cloud identity, not financia
 });
 
 
-test('storage information shows measured database and backup categories without inventing a full app total', () => {
+test('storage information presents only the measured local summary, financial counts and backup sections', () => {
   const screen = read('src/features/settings/storage-information-screen.tsx');
   const hook = read('src/features/settings/use-storage-information.ts');
   const session = read('src/data/maintenance/management-session.ts');
   const model = read('src/features/settings/storage-information-model.ts');
   const report = read('src/data/maintenance/storage-report.ts');
-  assert.match(screen, /Database information/);
-  assert.match(screen, /label="Database size" value=\{p.databaseSize\}/);
-  assert.match(screen, /label="Schema version" value=\{p.schemaVersion\}/);
+  const headings = [...screen.matchAll(/accessibilityRole="header" style=\{heading\}>([^<]+)<\/Text>/g)].map(match => match[1]);
+  assert.deepEqual(headings, ['Storage usage', 'Financial data', 'Backups', 'Cloud backups']);
+  for (const [label, value] of [
+    ['Financial data', 'databaseSize'], ['Local backups', 'localBytes'], ['Total accounts', 'accounts'],
+    ['Active accounts', 'active'], ['Archived accounts', 'archived'], ['Transactions', 'transactions'],
+    ['Saved backups', 'backups'], ['Local backup storage', 'localBytes'],
+  ]) assert.ok(screen.includes(`label="${label}" value={p.${value}}`), label);
   assert.match(screen, /p.statusLabel/);
-  assert.match(screen, /label="Local backup storage" value=\{p.localBytes\}/);
-  assert.doesNotMatch(screen, /Total local data size|Other local data|Cloud storage used|useState|useEffect/);
+  assert.match(screen, /Includes financial data storage and local backup files\. Other app files and cloud storage are not included\./);
+  assert.doesNotMatch(screen, /Database information|Database size|Schema version|schemaVersion|SQLite|database page allocation|database journal files|diagnostics|Total local data size|Other local data|useState|useEffect/i);
+  assert.equal([...screen.matchAll(/onPress=/g)].length, 1); // Refresh is the only action row.
+  assert.match(screen, /label="Refresh information" onPress=\{p.refresh\} disabled=\{p.busy\}/);
   assert.match(hook, /storageInformationModel\(report\)/);
   assert.match(session, /projectStorageReport\(payload.database, files\)/);
   assert.match(report, /databaseBytes: database.databaseBytes/);
+  assert.match(report, /schemaVersion: database.schemaVersion/); // Internal validation metadata remains.
   assert.match(report, /backupBytes: inventoryMeasured \? bytes! : null/);
-  assert.match(model, /report && report.backupBytes !== null/);
+  assert.match(model, /report.databaseBytes \+ report.backupBytes/);
+});
+
+test('storage cloud rows are render-only, conditional on verified cloud projection, never on settings or simulated state', () => {
+  const screen = read('src/features/settings/storage-information-screen.tsx');
+  const model = read('src/features/settings/storage-information-model.ts');
+  const session = read('src/data/maintenance/management-session.ts');
+  assert.match(screen, /\{p.cloud !== null && <>[\s\S]*?>Cloud backups<\/Text>[\s\S]*?label="Backup location" value=\{p.cloud.location\}[\s\S]*?label="Saved backups" value=\{p.cloud.backups\}[\s\S]*?label="Cloud storage used" value=\{p.cloud.bytes\}[\s\S]*?<\/>\}/);
+  assert.match(model, /cloud\?\.connectionVerified === true && cloud.inventoryVerified === true/);
+  assert.match(model, /cloud: verifiedCloud \?/);
+  assert.doesNotMatch(model, /AutomaticSettings|previewEncryption|cloudLocation/);
+  assert.match(session, /projectStorageReport\(payload.database, files\)/);
 });
 
 

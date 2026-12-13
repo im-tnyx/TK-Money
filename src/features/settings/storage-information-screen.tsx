@@ -18,23 +18,34 @@ export function StorageInformationScreen(p: ReturnType<typeof useStorageInformat
         <Text style={[typographyTokens.sheetTitle, fontStyle('600'), { color: colors.textPrimary }]}>{p.measuredTotal}</Text>
         <Text accessibilityLiveRegion="polite" style={caption}>{p.statusLabel}</Text>
       </View>
-      <Text style={caption}>Database page allocation and local backup files only. Other app files, database journal files and cloud storage are not included.</Text>
     </Card>
-    <Text accessibilityRole="header" style={heading}>Database information</Text>
+    <Text accessibilityRole="header" style={heading}>Storage usage</Text>
     <Card>
-      <SelectionRow label="Database size" value={p.databaseSize} showChevron={false} />
-      <SelectionRow label="Schema version" value={p.schemaVersion} separator showChevron={false} />
-      <SelectionRow label="Accounts" value={p.accounts} separator showChevron={false} />
+      <SelectionRow label="Financial data" value={p.databaseSize} showChevron={false} />
+      <SelectionRow label="Local backups" value={p.localBytes} separator showChevron={false} />
+    </Card>
+    <Text accessibilityRole="header" style={heading}>Financial data</Text>
+    <Card>
+      <SelectionRow label="Total accounts" value={p.accounts} showChevron={false} />
+      <SelectionRow label="Active accounts" value={p.active} separator showChevron={false} />
       <SelectionRow label="Archived accounts" value={p.archived} separator showChevron={false} />
       <SelectionRow label="Transactions" value={p.transactions} separator showChevron={false} />
     </Card>
-    <Text accessibilityRole="header" style={heading}>Backup information</Text>
+    <Text accessibilityRole="header" style={heading}>Backups</Text>
     <Card>
-      <SelectionRow label="Local backup storage" value={p.localBytes} showChevron={false} />
-      <SelectionRow label="Saved backups" value={p.backups} separator showChevron={false} />
+      <SelectionRow label="Saved backups" value={p.backups} showChevron={false} />
+      <SelectionRow label="Local backup storage" value={p.localBytes} separator showChevron={false} />
     </Card>
-    <Text style={caption}>Backup storage includes incomplete local files. Saved backup counts exclude incomplete files; integrity is checked before use.</Text>
+    {p.cloud !== null && <>
+      <Text accessibilityRole="header" style={heading}>Cloud backups</Text>
+      <Card>
+        <SelectionRow label="Backup location" value={p.cloud.location} showChevron={false} />
+        <SelectionRow label="Saved backups" value={p.cloud.backups} separator showChevron={false} />
+        <SelectionRow label="Cloud storage used" value={p.cloud.bytes} separator showChevron={false} />
+      </Card>
+    </>}
     <Card><SelectionRow label="Refresh information" onPress={p.refresh} disabled={p.busy} /></Card>
+    <Text style={caption}>Includes financial data storage and local backup files. Other app files and cloud storage are not included.</Text>
   </SettingsScaffold>;
 }
 const styles = StyleSheet.create({

@@ -148,7 +148,15 @@ test('stale import selection and confirmation cannot execute after cancellation 
 test('read-only storage inspection preserves verified counts when filesystem measurement is unavailable', () => fixture(async path => {
   await seedSix(path); const payload = await capture(path);
   const session = createDataManagementSession({ unavailableReason: () => null, readArtifact: async () => '', validateImage: async () => {}, capture: async () => payload, exportFile: async () => {}, listFiles: async () => { throw Error('filesystem unavailable'); } });
-  await session.inspectStorage(); assert.equal(session.getSnapshot().storageReport?.accounts, 7); assert.equal(session.getSnapshot().storageReport?.archived, 1); assert.equal(session.getSnapshot().storageReport?.backupBytes, null);
+  await session.inspectStorage(); const report = session.getSnapshot().storageReport;
+  assert.ok(report);
+  assert.equal(report.accounts, 7);
+  assert.equal(report.active, 6);
+  assert.equal(report.archived, 1);
+  assert.equal(report.accounts, report.active + report.archived);
+  assert.equal(report.backupBytes, null);
+  assert.equal(report.backups, null);
+  assert.equal(report.cloud, undefined);
 }));
 
 test('import claim blocks concurrent Save, backup, reminder and close requests until existing journal commits settle', () => fixture(async path => {
