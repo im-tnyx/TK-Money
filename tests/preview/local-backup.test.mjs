@@ -82,7 +82,7 @@ test('Manage Backup uses a single passive summary card with a large decorative i
   const summaryStart = screen.lastIndexOf('<Card layout="content">', screen.indexOf('<View style={styles.summaryRow}>'));
   const summary = screen.slice(summaryStart, screen.indexOf('Keep an encrypted backup of your financial data'));
   assert.match(summary, /<View style=\{styles.summaryRow\}>/);
-  assert.match(summary, /size=\{iconTokens.emptyState\}/);
+  assert.match(summary, /size=\{iconTokens.backupSummary\}/);
   assert.match(summary, /Last backup: \{p.lastBackup\}/);
   assert.match(summary, /Backup size: \{p.backupSize\}/);
   assert.doesNotMatch(summary, /Location:|backupLocation|manualLocation/);
@@ -278,7 +278,7 @@ test('Backup summary uses the owner-selected cloud outline and one centered prog
   const screen = read('src/features/settings/automatic-backup-screen.tsx');
   const symbols = read('src/shared/ui/material-symbol.tsx');
   const assets = read('src/shared/assets/material-symbols/README.md');
-  assert.match(screen, /<MaterialSymbol name=\{p.backupSummaryIcon\} size=\{iconTokens.emptyState\}/);
+  assert.match(screen, /<MaterialSymbol name=\{p.backupSummaryIcon\} size=\{iconTokens.backupSummary\}/);
   assert.match(screen, /p.backupPreviewRunning && <View pointerEvents="none" style=\{\[StyleSheet.absoluteFill, styles.cloudSpinner\]\}/);
   assert.match(screen, /cloudSpinner: \{ alignItems: 'center', justifyContent: 'center' \}/);
   assert.equal((screen.match(/<ActivityIndicator\b/g) ?? []).length, 1);
@@ -296,7 +296,7 @@ test('Cloud summary prioritizes progress, then opt-in encryption preview, then p
   assert.match(controller, /setBackupPreviewStage\('preparing'\)/);
   assert.match(controller, /setBackupPreviewStage\('idle'\)/);
   assert.match(controller, /Preview complete. No backup created./);
-  assert.match(screen, /name=\{p.backupSummaryIcon\} size=\{iconTokens.emptyState\}/);
+  assert.match(screen, /name=\{p.backupSummaryIcon\} size=\{iconTokens.backupSummary\}/);
   assert.doesNotMatch(screen, /absoluteFillObject/);
   assert.match(symbols, /cloud_done: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
   assert.match(symbols, /cloud_lock: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
@@ -321,4 +321,22 @@ test('Backup location uses the owner-selected Google Drive and iCloud glyphs wit
   assert.match(location, /label="None"[\s\S]*?name="cloud_off"/);
   assert.doesNotMatch(location, /value="Selected"|value="Unavailable"|showChevron=\{false\}/);
   assert.match(read('src/shared/ui/selection-row.tsx'), /onPress && showChevron && <DisclosureIndicator/);
+});
+
+
+test('Backup summary cloud uses the dedicated 64dp role and truthful empty values', () => {
+  const screen = read('src/features/settings/automatic-backup-screen.tsx');
+  const controller = read('src/features/settings/use-data-backup.ts');
+  const geometry = read('src/shared/theme/tokens/foundation/geometry.ts');
+  const primitives = read('src/shared/theme/tokens/primitive/values.ts');
+  assert.match(primitives, /dp64: 64,/);
+  assert.match(geometry, /emptyState: size\.dp48,/);
+  assert.match(geometry, /backupSummary: size\.dp64,/);
+  assert.match(geometry, /settingsRow: size\.dp24,/);
+  assert.match(screen, /name=\{p.backupSummaryIcon\} size=\{iconTokens.backupSummary\}/);
+  assert.match(screen, /<ActivityIndicator color=\{colors.textPrimary\} size="small"/);
+  assert.match(controller, /lastBackup: receipt \? new Date\(receipt.createdAt\).toLocaleString\(\) : inventoryReady && !state.busy && state.availability.status === 'ready' && state.history.length === 0 \? 'Never' : '—'/);
+  assert.match(controller, /backupSize: receipt && Number.isSafeInteger\(receipt.bytes\) && receipt.bytes >= 0 \? humanBytes\(receipt.bytes\) : '—'/);
+  assert.doesNotMatch(controller, /backupSize: humanBytes\(receipt\?\.bytes\)/);
+  assert.match(controller, /Preview complete. No backup created./);
 });

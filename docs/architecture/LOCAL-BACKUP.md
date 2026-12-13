@@ -225,3 +225,6 @@ Backup location uses the owner-selected pinned Google Material Symbols Outlined 
 
 
 Backup location None uses the pinned cloud_off glyph. None, Google Drive and iCloud use the existing RTL-aware disclosure chevron, without visible Selected/Unavailable values; accessibility labels and unavailable explanatory text preserve state. Providers remain disabled and iCloud remains iOS-only. The current location is displayed on the main Backup screen. No cloud connection behavior changes.
+
+
+Backup summary cloud, cloud_done and cloud_lock use the owner-approved 64dp backupSummary icon role (previously 48dp), retaining the small centered native spinner and 24dp destination icons. Last backup and Backup size remain receipt-derived; confirmed empty ready inventory displays Never and a neutral size dash, while unknown/unverified history displays neutral dashes. Simulated completion never manufactures receipt data. Error/availability details remain separately visible below the controls.

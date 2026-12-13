@@ -121,8 +121,8 @@ export function useDataBackup() {
     encryptionPreview, previewEncryptionOn: encryptionPreview && previewEncryptionOn,
     canStartEncryption: encryptionPreview && !controlsBusy,
     canConfirmEncryption: encryptionPreview && !controlsBusy && isEncryptionSetup && validPassword && password === confirmation,
-    lastBackup: receipt ? new Date(receipt.createdAt).toLocaleString() : state.storage && !state.error && state.history.length === 0 ? 'No saved backups' : 'Not verified',
-    backupSize: humanBytes(receipt?.bytes),
+    lastBackup: receipt ? new Date(receipt.createdAt).toLocaleString() : inventoryReady && !state.busy && state.availability.status === 'ready' && state.history.length === 0 ? 'Never' : '—',
+    backupSize: receipt && Number.isSafeInteger(receipt.bytes) && receipt.bytes >= 0 ? humanBytes(receipt.bytes) : '—',
     cloudLocation: 'None',
     openSheet: (value: Exclude<BackupSheet, null>) => {
       if (canUseSheet() && !visible) setSheet(value);

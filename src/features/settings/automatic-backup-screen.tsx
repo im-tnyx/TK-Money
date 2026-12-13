@@ -124,7 +124,7 @@ export function ManageBackupScreen(p: Props) {
     <Card layout="content">
       <View style={styles.summaryRow}>
         <View style={styles.summaryIcon} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <MaterialSymbol name={p.backupSummaryIcon} size={iconTokens.emptyState} color={colors.textPrimary} />
+          <MaterialSymbol name={p.backupSummaryIcon} size={iconTokens.backupSummary} color={colors.textPrimary} />
           {p.backupPreviewRunning && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.cloudSpinner]}>
             <ActivityIndicator color={colors.textPrimary} size="small" />
           </View>}
