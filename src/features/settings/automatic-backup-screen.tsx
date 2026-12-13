@@ -31,7 +31,7 @@ export function ManageBackupScreen(p: Props) {
         : <Button label="Create encrypted backup" onPress={p.submit} disabled={!p.canSubmit} width="full" />)
         : p.sheet === 'security' ? (p.previewEncryptionOn
           ? <Button label="Turn off" tone="destructive" onPress={p.turnOffEncryptionPreview} disabled={!p.canStartEncryption} width="full" />
-          : <Button label="Turn on" onPress={p.startSecurityPassword} disabled={!p.canStartEncryption} width="full" />)
+          : <Button label="Create password" onPress={p.startSecurityPassword} disabled={!p.canStartEncryption} width="full" />)
         : p.sheet === 'copy' ? <Button label={p.management.copyConfirmed ? 'Done' : 'Choose folder & save copy'}
           onPress={p.management.copyConfirmed ? p.returnToManage : p.management.copyBackup}
           disabled={p.controlsBusy || (!p.management.copyConfirmed && !p.management.canPreview)} width="full" /> : undefined}>
@@ -64,7 +64,7 @@ export function ManageBackupScreen(p: Props) {
             <MaterialSymbol name="check" size={iconTokens.emptyState} color={colors.textPrimary} />
           </View>
           <Text accessibilityRole="header" style={[typographyTokens.sheetTitle, fontStyle('600'), styles.centered, { color: colors.textPrimary }]}>{p.previewEncryptionOn ? 'Backup encryption is on' : 'Protect your backups'}</Text>
-          <Text style={[typographyTokens.body, fontStyle('400'), styles.centered, { color: colors.textPrimary }]}>{p.previewEncryptionOn ? 'Password setup completed in the UI preview.' : 'Turn on backup encryption and create a password. You will need it to restore your data.'}</Text>
+          <Text style={[typographyTokens.body, fontStyle('400'), styles.centered, { color: colors.textPrimary }]}>{p.previewEncryptionOn ? 'Password setup completed in the UI preview.' : 'Create a password to turn on backup encryption. You will need it to restore your data.'}</Text>
         </View>
         <Card layout="content">
           <View style={styles.encryptionIntro}>

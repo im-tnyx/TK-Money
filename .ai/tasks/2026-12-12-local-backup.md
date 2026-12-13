@@ -144,3 +144,7 @@ Owner clarification before publication: WhatsApp-style saved-password opt-in def
 
 ### Explicit encryption opt-in preview (owner clarification, 2026-12-13)
 Prior HEAD `e30becdb273e25fdc28b4ea2b5bf2531b41080cf`. UI-only testing: default Off, explicit Turn on, matching test password, confirm Turn on, return to Backup displaying On, and optional Turn off. Preview status is labelled UI preview, in-memory per controller mount only and admitted development/Expo Go selection only. Never call backup creation from security setup; test passwords cleared, no credential persistence or real security state. Existing manual backup password/cipher path and automatic/cloud gates unchanged. Actual product opt-in encryption default Off (including password-free backup format/policy) requires a separate security design/approval and implementation; deferred in LOCAL-BACKUP.md. Existing draft #47; source checks and CI/physical acceptance separate, no merge or preview publication.
+
+
+### Encryption preview CTA wording (owner requested, 2026-12-13)
+Prior HEAD `d10331bca80a2467d849f1eeef4309b0dbccc6b3`. Information sheet primary action is Create password, not Turn on. Password form retains Turn on, enabled only after valid matching passwords. No controller, security, persistence or backup execution change; preview remains temporary. Focused source check updated; CI and device acceptance pending.

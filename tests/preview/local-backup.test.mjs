@@ -153,7 +153,7 @@ test('Backup encryption preview is opt-in and does not execute a backup or store
   const screen = read('src/features/settings/automatic-backup-screen.tsx');
   const controller = read('src/features/settings/use-data-backup.ts');
   assert.match(screen, /p.visible \? 'Create password'/);
-  assert.match(screen, /label="Turn on" onPress=\{p.startSecurityPassword\}/);
+  assert.match(screen, /label="Create password" onPress=\{p.startSecurityPassword\}/);
   assert.match(screen, /label="Turn on" onPress=\{p.confirmEncryptionPreview\} disabled=\{!p.canConfirmEncryption\}/);
   assert.match(screen, /label="Turn off" tone="destructive"/);
   assert.match(screen, /Protect your backups/);
