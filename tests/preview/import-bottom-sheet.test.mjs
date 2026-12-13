@@ -80,3 +80,13 @@ test('import footer halves prompt and action gaps without changing panel padding
   assert.match(content, /filePanel: \{ alignSelf: 'stretch', borderWidth: size.dp1, borderStyle: 'dashed', borderRadius: radius.xl, padding: spacing.lg, gap: spacing.sm, alignItems: 'center' \}/);
   assert.match(content, /filePrompt: \{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: size.dp6 \}/);
 });
+
+test('collapsed details button has a scrollable 8dp bottom inset without reintroducing a fixed footer spacer', () => {
+  const content = read('src/features/settings/import-flow-content.tsx');
+  const shell = read('src/shared/ui/bottom-sheet.tsx');
+  assert.match(content, /<View style=\{\[styles.guide, !m.importRequirements && styles.collapsedGuide\]\}>/);
+  assert.match(content, /collapsedGuide: \{ paddingBottom: spacing.sm \}/);
+  assert.match(content, /guide: \{ gap: spacing.md, paddingTop: spacing.sm \}/);
+  const edge = shell.slice(shell.indexOf('{edgeFooter ? <Animated.View'), shell.indexOf(': footer && <View style={[styles.footer'));
+  assert.doesNotMatch(edge, /marginTop|paddingTop|footerGap|roomyFooterGap/);
+});
