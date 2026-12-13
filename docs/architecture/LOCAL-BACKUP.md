@@ -213,3 +213,6 @@ Inline backup UI test supersedes the previous per-backup password entry in this 
 
 
 Backup summary visual: owner-selected pinned Material Symbols cloud outline stays fixed, with one centered native spinner inside it while the inline backup preview runs. Existing summary dimensions and verified receipt data remain stable. The button switches text only; no second spinner or sheet.
+
+
+Cloud summary icon preview state: plain cloud for idle, plain cloud with spinner while preparing, cloud_done when the simulated backup completes with encryption Off, cloud_lock whenever simulated encryption is On and preview is not running. Turning encryption Off restores the corresponding idle/completion icon. This is not evidence of a real backup or encryption; existing explicit UI-preview disclosures and actual receipt data stay unchanged. Use original pinned Google outlined glyphs (weight 400, optical size 20), same summary canvas.

@@ -8,6 +8,16 @@ import { resolveToolbarOpticalViewBox, type ToolbarOpticalSymbolName } from './t
 // Default actions, Bank Payment Modes, account groups and sheet controls use wght 200; account field glyphs use 300.
 // Source revisions and verification limitations: ../assets/material-symbols/README.md.
 const symbols = {
+  // Owner-selected original FILL=0, wght=400, GRAD=0, opsz=20.
+  cloud_done: {
+    weight: 400, viewBox: '0 -960 960 960',
+    d: 'm429-314 204-204-51-51-153 153-68-68-51 51 119 119ZM240-192q-80 0-136-56T48-384q0-76 52-131.5T227-576q23-85 92.5-138.5T480-768q103 0 179 69.5T744-528q70 0 119 49t49 119q0 70-49 119t-119 49H240Zm0-72h504q40 0 68-28t28-68q0-40-28-68t-68-28h-66l-6-65q-7-74-62-124.5T480-696q-64 0-114.5 38.5T297-556l-14 49-51 3q-48 3-80 37.5T120-384q0 50 35 85t85 35Zm240-216Z',
+  },
+  // Owner-selected original FILL=0, wght=400, GRAD=0, opsz=20.
+  cloud_lock: {
+    weight: 400, viewBox: '0 -960 960 960',
+    d: 'M480-384Zm72 192H240q-80 0-136-56.5T48-385q0-76 51.5-131.5T227-576q23.43-85.75 93.7-138.87Q390.98-768 480-768q94 0 167 53.5T739-576q-19 1-36.5 4.5T668-561q-14-60-67-97.5T480-696q-78 0-132 56.5T283-504h-43q-49.71 0-84.86 35.2-35.14 35.2-35.14 85t35.14 84.8q35.15 35 84.86 35h312v72Zm96 0q-10.2 0-17.1-6.9-6.9-6.9-6.9-17.1v-144q0-10 7-17.5t17-6.5h24v-48q0-29.7 21.21-50.85 21.21-21.15 51-21.15T795-482.85q21 21.15 21 50.85v48h24q10.2 0 17.1 6.9 6.9 6.9 6.9 17.1v144q0 10.2-6.9 17.1-6.9 6.9-17.1 6.9H648Zm60-192h72v-48q0-15.3-10.29-25.65Q759.42-468 744.21-468t-25.71 10.35Q708-447.3 708-432v48Z',
+  },
   // Owner-selected original FILL=0, wght=400, GRAD=0, opsz=20 cloud outline.
   cloud: {
     weight: 400, viewBox: '0 -960 960 960',

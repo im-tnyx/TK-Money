@@ -278,10 +278,29 @@ test('Backup summary uses the owner-selected cloud outline and one centered prog
   const screen = read('src/features/settings/automatic-backup-screen.tsx');
   const symbols = read('src/shared/ui/material-symbol.tsx');
   const assets = read('src/shared/assets/material-symbols/README.md');
-  assert.match(screen, /<MaterialSymbol name="cloud" size=\{iconTokens.emptyState\}/);
-  assert.match(screen, /p.backupPreviewRunning && <View pointerEvents="none" style=\{styles.cloudSpinner\}/);
-  assert.match(screen, /cloudSpinner: \{ \.\.\.StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' \}/);
+  assert.match(screen, /<MaterialSymbol name=\{p.backupSummaryIcon\} size=\{iconTokens.emptyState\}/);
+  assert.match(screen, /p.backupPreviewRunning && <View pointerEvents="none" style=\{\[StyleSheet.absoluteFill, styles.cloudSpinner\]\}/);
+  assert.match(screen, /cloudSpinner: \{ alignItems: 'center', justifyContent: 'center' \}/);
   assert.equal((screen.match(/<ActivityIndicator\b/g) ?? []).length, 1);
   assert.match(symbols, /cloud: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
   assert.match(assets, /6a35e85d3fdaeccce2ba49ab0f67e2ccdac0ff16/);
+});
+
+
+test('Cloud summary prioritizes progress, then opt-in encryption preview, then preview completion', () => {
+  const controller = read('src/features/settings/use-data-backup.ts');
+  const screen = read('src/features/settings/automatic-backup-screen.tsx');
+  const symbols = read('src/shared/ui/material-symbol.tsx');
+  const assets = read('src/shared/assets/material-symbols/README.md');
+  assert.match(controller, /backupSummaryIcon: backupPreviewRunning \? 'cloud' as const\s*: encryptionPreview && previewEncryptionOn \? 'cloud_lock' as const\s*: backupPreviewStage === 'complete' \? 'cloud_done' as const : 'cloud' as const/);
+  assert.match(controller, /setBackupPreviewStage\('preparing'\)/);
+  assert.match(controller, /setBackupPreviewStage\('idle'\)/);
+  assert.match(controller, /Preview complete. No backup created./);
+  assert.match(screen, /name=\{p.backupSummaryIcon\} size=\{iconTokens.emptyState\}/);
+  assert.doesNotMatch(screen, /absoluteFillObject/);
+  assert.match(symbols, /cloud_done: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
+  assert.match(symbols, /cloud_lock: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
+  assert.match(assets, /a168aef4a6ad443f8060475260c2cf6b22d3d311/);
+  assert.match(assets, /9f834140d287aec209a4788f9e1a0084c11971d7/);
+  assert.doesNotMatch(controller, /session\.create\(/);
 });

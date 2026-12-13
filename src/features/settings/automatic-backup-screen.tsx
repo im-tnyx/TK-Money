@@ -124,8 +124,8 @@ export function ManageBackupScreen(p: Props) {
     <Card layout="content">
       <View style={styles.summaryRow}>
         <View style={styles.summaryIcon} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <MaterialSymbol name="cloud" size={iconTokens.emptyState} color={colors.textPrimary} />
-          {p.backupPreviewRunning && <View pointerEvents="none" style={styles.cloudSpinner}>
+          <MaterialSymbol name={p.backupSummaryIcon} size={iconTokens.emptyState} color={colors.textPrimary} />
+          {p.backupPreviewRunning && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.cloudSpinner]}>
             <ActivityIndicator color={colors.textPrimary} size="small" />
           </View>}
         </View>
@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
   fileActions: { flexDirection: 'row', alignItems: 'center' },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   summaryIcon: { alignItems: 'center', justifyContent: 'center' },
-  cloudSpinner: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  cloudSpinner: { alignItems: 'center', justifyContent: 'center' },
   summaryDetails: { flex: 1, minWidth: 0, gap: settingsLayoutTokens.messageGap },
   heading: { ...typographyTokens.sectionHeading, paddingHorizontal: settingsLayoutTokens.sectionHeadingInset },
   body: { ...typographyTokens.secondary, paddingHorizontal: settingsLayoutTokens.sectionHeadingInset },

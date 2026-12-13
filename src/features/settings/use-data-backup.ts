@@ -183,6 +183,9 @@ export function useDataBackup() {
     openStorage: () => openDestination(() => router.push('/(tabs)/more/storage-information')),
     state, automatic, management, visible, password, confirmation, reduceMotion: useReduceMotion(),
     canPreviewBackup, backupPreviewRunning,
+    backupSummaryIcon: backupPreviewRunning ? 'cloud' as const
+      : encryptionPreview && previewEncryptionOn ? 'cloud_lock' as const
+      : backupPreviewStage === 'complete' ? 'cloud_done' as const : 'cloud' as const,
     backupPreviewStatus: backupPreviewRunning ? 'Preparing... (UI preview)' : backupPreviewStage === 'complete' ? 'Preview complete. No backup created.' : 'UI preview only. No backup is created.',
     setPassword, setConfirmation, dismiss,
     inspect: () => { if (canUseSheet() && sheet === 'manage' && session && !session.getSnapshot().busy && !managementSession?.getSnapshot().busy) void session.inspect(); },

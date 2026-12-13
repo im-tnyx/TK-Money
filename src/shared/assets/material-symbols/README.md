@@ -94,3 +94,6 @@ These six optical-size-20 group variants use the same light weight as other acco
 ## Backup summary cloud
 
 - `cloud`: original [Google Material Symbols Outlined cloud, weight 400, optical size 20](https://github.com/google/material-design-icons/blob/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/symbols/web/cloud/materialsymbolsoutlined/cloud_20px.svg), blob `6a35e85d3fdaeccce2ba49ab0f67e2ccdac0ff16`, FILL=0, GRAD=0. Render at existing 48dp empty-state icon token; a separate centered native ActivityIndicator occupies the interior while the UI preview runs. The cloud itself does not rotate.
+
+- `cloud_done`: original [Google Material Symbols Outlined cloud_done, weight 400, optical size 20](https://github.com/google/material-design-icons/blob/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/symbols/web/cloud_done/materialsymbolsoutlined/cloud_done_20px.svg), blob `a168aef4a6ad443f8060475260c2cf6b22d3d311`, FILL=0, GRAD=0. Same 48dp summary canvas.
+- `cloud_lock`: original [Google Material Symbols Outlined cloud_lock, weight 400, optical size 20](https://github.com/google/material-design-icons/blob/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/symbols/web/cloud_lock/materialsymbolsoutlined/cloud_lock_20px.svg), blob `9f834140d287aec209a4788f9e1a0084c11971d7`, FILL=0, GRAD=0. Same 48dp summary canvas.
