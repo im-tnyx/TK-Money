@@ -219,3 +219,6 @@ Cloud summary icon preview state: plain cloud for idle, plain cloud with spinner
 
 
 Backup location uses the owner-selected pinned Google Material Symbols Outlined add_to_drive glyph for Google Drive only (weight 400, optical size 20, existing settings-row size and secondary tint). Other destination rows and unavailable provider behavior are unchanged.
+
+
+Backup location uses the owner-selected pinned Google Material Symbols Outlined cloud_upload glyph for iCloud (weight 400, optical size 20), matching Google Drive's existing settings-row size and secondary tint. Both providers retain unavailable behavior; iCloud remains iOS-only.

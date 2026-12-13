@@ -184,3 +184,7 @@ Prior HEAD `8efa7066827c9dddd46a1f2effb9043abe16dc29`. Add exact pinned Google c
 
 ### Google Drive location glyph (owner requested, 2026-12-13)
 Prior HEAD `6e0d2297a5949e1157f3d11f82f18eb616863262`. Replace the generic public glyph only for the Google Drive row with the owner-selected original pinned Material Symbols Outlined add_to_drive (FILL 0, weight 400, GRAD 0, opsz 20). Existing settings-row size and secondary tint preserved. iCloud, provider admission, selection, disabled state and backup behavior unchanged. Provenance and regression assertions recorded. Source checks passed; exact-head CI and native visual acceptance pending.
+
+
+### iCloud location glyph (owner requested, 2026-12-13)
+Prior HEAD `380af391638631fdf03a8f91e3a8f9b30eace272`. Replace the generic public glyph for iCloud with the owner-selected original pinned Material Symbols Outlined cloud_upload (FILL 0, weight 400, GRAD 0, opsz 20). Google Drive retains add_to_drive. Existing settings-row size and secondary tint, platform availability, provider admission, selection and disabled state unchanged. Provenance and regression assertions recorded. Source checks passed; exact-head CI and native visual acceptance pending.
