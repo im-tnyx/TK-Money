@@ -304,3 +304,13 @@ test('Cloud summary prioritizes progress, then opt-in encryption preview, then p
   assert.match(assets, /9f834140d287aec209a4788f9e1a0084c11971d7/);
   assert.doesNotMatch(controller, /session\.create\(/);
 });
+
+
+test('Backup location uses the owner-selected Google Drive glyph without enabling the provider', () => {
+  const screen = read('src/features/settings/automatic-backup-screen.tsx');
+  const symbols = read('src/shared/ui/material-symbol.tsx');
+  const assets = read('src/shared/assets/material-symbols/README.md');
+  assert.match(screen, /p\.providerOptions\.map\(option => <SelectionRow key=\{option\.value\} label=\{option\.label\} value="Unavailable"\s+disabled showChevron=\{false\} leading=\{<MaterialSymbol name=\{option\.value === 'google-drive' \? 'add_to_drive' : 'public'\} size=\{iconTokens\.settingsRow\} color=\{colors\.textSecondary\}/);
+  assert.match(symbols, /add_to_drive: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
+  assert.match(assets, /66ba6b301fcbb162196888d8e44378fca0716508/);
+});

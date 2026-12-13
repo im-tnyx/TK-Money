@@ -180,3 +180,7 @@ Owner follow-up: use the exact Google Material Symbols Outlined cloud (FILL 0, w
 
 ### Cloud completion and encryption icons (owner requested, 2026-12-13)
 Prior HEAD `8efa7066827c9dddd46a1f2effb9043abe16dc29`. Add exact pinned Google cloud_done and cloud_lock, FILL 0 / wght 400 / GRAD 0 / opsz 20, same summary size. Priority: preparing = plain cloud with spinner; otherwise admitted simulated encryption On = cloud_lock; otherwise completed UI preview = cloud_done; otherwise cloud. Turn off returns to done if preview completed, otherwise plain cloud. No real backup, key, cloud connection, receipt, or encryption state changes. Correct React Native TS2551 from previous run 49091878749 by composing supported StyleSheet.absoluteFill with centered overlay styles. Source assertions and asset provenance updated; fresh CI and device testing pending.
+
+
+### Google Drive location glyph (owner requested, 2026-12-13)
+Prior HEAD `6e0d2297a5949e1157f3d11f82f18eb616863262`. Replace the generic public glyph only for the Google Drive row with the owner-selected original pinned Material Symbols Outlined add_to_drive (FILL 0, weight 400, GRAD 0, opsz 20). Existing settings-row size and secondary tint preserved. iCloud, provider admission, selection, disabled state and backup behavior unchanged. Provenance and regression assertions recorded. Source checks passed; exact-head CI and native visual acceptance pending.

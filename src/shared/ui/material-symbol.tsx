@@ -9,6 +9,11 @@ import { resolveToolbarOpticalViewBox, type ToolbarOpticalSymbolName } from './t
 // Source revisions and verification limitations: ../assets/material-symbols/README.md.
 const symbols = {
   // Owner-selected original FILL=0, wght=400, GRAD=0, opsz=20.
+  add_to_drive: {
+    weight: 400, viewBox: '0 -960 960 960',
+    d: 'M232-120q-17 0-31.5-8.5t-22.29-22.09L80.79-320.41Q73-334 73-351t8-31l248-427q8-14 22.5-22.5t31.06-8.5h194.88q16.56 0 31.06 8.5t22.42 22.37L811-500q-21-5-42-4.5t-42 4.5L571-768H389L146-351l92 159h337q11 21.17 25.5 39.59Q615-134 634-120H232Zm68-171-27-48 172.95-302H514l110 192q-14.32 13-26.53 28.5T576-388l-96-168-111 194h196q-6 17-9.5 34.7-3.5 17.71-3.5 36.3H300Zm432 147v-108H624v-72h108v-108h72v108h108v72H804v108h-72Z',
+  },
+  // Owner-selected original FILL=0, wght=400, GRAD=0, opsz=20.
   cloud_done: {
     weight: 400, viewBox: '0 -960 960 960',
     d: 'm429-314 204-204-51-51-153 153-68-68-51 51 119 119ZM240-192q-80 0-136-56T48-384q0-76 52-131.5T227-576q23-85 92.5-138.5T480-768q103 0 179 69.5T744-528q70 0 119 49t49 119q0 70-49 119t-119 49H240Zm0-72h504q40 0 68-28t28-68q0-40-28-68t-68-28h-66l-6-65q-7-74-62-124.5T480-696q-64 0-114.5 38.5T297-556l-14 49-51 3q-48 3-80 37.5T120-384q0 50 35 85t85 35Zm240-216Z',

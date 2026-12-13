@@ -216,3 +216,6 @@ Backup summary visual: owner-selected pinned Material Symbols cloud outline stay
 
 
 Cloud summary icon preview state: plain cloud for idle, plain cloud with spinner while preparing, cloud_done when the simulated backup completes with encryption Off, cloud_lock whenever simulated encryption is On and preview is not running. Turning encryption Off restores the corresponding idle/completion icon. This is not evidence of a real backup or encryption; existing explicit UI-preview disclosures and actual receipt data stay unchanged. Use original pinned Google outlined glyphs (weight 400, optical size 20), same summary canvas.
+
+
+Backup location uses the owner-selected pinned Google Material Symbols Outlined add_to_drive glyph for Google Drive only (weight 400, optical size 20, existing settings-row size and secondary tint). Other destination rows and unavailable provider behavior are unchanged.
