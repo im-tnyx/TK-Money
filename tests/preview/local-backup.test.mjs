@@ -135,3 +135,15 @@ test('Backup groups settings and opens Manage backups inside its shared sheet', 
   assert.match(screen, /p.management.copyConfirmed \? p.returnToManage : p.management.copyBackup/);
   assert.doesNotMatch(read('src/app/(tabs)/more/_layout.tsx'), /name="backup-history"/);
 });
+
+
+test('Backup toolbar has no redundant options action', () => {
+  const screen = read('src/features/settings/automatic-backup-screen.tsx');
+  assert.match(screen, /<SettingsScaffold title="Backup" onBack=\{p.back\}/);
+  assert.doesNotMatch(screen, /rightAction=|p\.sheet === 'options'|openStorageFromSheet/);
+  assert.match(screen, /label="Manage backups" onPress=\{\(\) => p.openSheet\('manage'\)\}/);
+  assert.match(screen, /label="Backup encryption" value="Required" onPress=\{\(\) => p.openSheet\('security'\)\}/);
+  const controller = read('src/features/settings/use-data-backup.ts');
+  assert.doesNotMatch(controller, /'options'|openStorageFromSheet/);
+  assert.match(read('src/features/settings/data-backup-screen.tsx'), /label="Storage information" onPress=\{props.openStorage\}/);
+});

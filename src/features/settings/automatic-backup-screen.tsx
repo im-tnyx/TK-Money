@@ -20,10 +20,9 @@ export function ManageBackupScreen(p: Props) {
   const primary = [styles.body, fontStyle('400'), { color: colors.textPrimary }];
   const sheetTitle = p.visible ? 'Back up' : p.sheet === 'manual-destination' ? 'Backup data to...'
     : p.sheet === 'frequency' ? 'Auto backup' : p.sheet === 'security' ? 'Backup encryption'
-    : p.sheet === 'manage' ? 'Manage backups' : p.sheet === 'copy' ? 'Save encrypted copy' : p.sheet === 'retention' ? 'Keep last backups' : 'Backup options';
+    : p.sheet === 'manage' ? 'Manage backups' : p.sheet === 'copy' ? 'Save encrypted copy' : p.sheet === 'retention' ? 'Keep last backups' : 'Backup';
   return <SettingsScaffold title="Backup" onBack={p.back}
-    rightAction={{ label: 'Options', onPress: () => p.openSheet('options'), disabled: p.controlsBusy }}
-    overlay={<BottomSheet visible={p.visible || p.sheet !== null} title={sheetTitle} backdropLabel="Close backup options"
+    overlay={<BottomSheet visible={p.visible || p.sheet !== null} title={sheetTitle} backdropLabel="Close backup sheet"
       dismissLabel={p.visible ? 'Cancel' : p.sheet === 'copy' || p.sheet === 'retention' ? 'Back' : 'Close'}
       onDismiss={p.sheet === 'copy' || p.sheet === 'retention' ? p.returnToManage : p.dismiss} reduceMotion={p.reduceMotion}
       dismissDisabled={p.controlsBusy} keyboardAvoiding={p.visible || p.sheet === 'copy'}
@@ -89,10 +88,6 @@ export function ManageBackupScreen(p: Props) {
         {p.management.state.busy && <Text accessibilityLiveRegion="polite" style={body}>{p.management.state.phase}</Text>}
         {p.management.copyConfirmed && <Text accessibilityLiveRegion="polite" style={body}>Encrypted backup copy verified. Keep the password separately.</Text>}
         {p.management.state.error && <Text accessibilityRole="alert" style={[body, { color: colors.destructive }]}>{p.management.state.error}</Text>}
-      </> : p.sheet === 'options' ? <>
-        <SelectionRow label="Manage backups" onPress={() => p.openSheet('manage')} />
-        <SelectionRow label="Backup encryption" onPress={() => p.openSheet('security')} separator />
-        <SelectionRow label="Storage information" onPress={p.openStorageFromSheet} separator />
       </> : null}
     </BottomSheet>}>
     <Card layout="content">

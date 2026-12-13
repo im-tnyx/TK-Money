@@ -10,7 +10,7 @@ import { useReduceMotion } from '../../platform/use-reduce-motion';
 import type { BackupStatus } from '../../data/backup/session';
 const unavailable: BackupStatus = Object.freeze({ availability: { status: 'unavailable' as const, message: 'Account storage unavailable. Resolve Account recovery or fully restart, then retry.' }, busy: false, phase: 'Account storage is unavailable. Fully restart or resolve Account recovery.',
   error: null, receipt: null, history: [], storage: null });
-type BackupSheet = 'manual-destination' | 'frequency' | 'retention' | 'manage' | 'copy' | 'security' | 'options' | null;
+type BackupSheet = 'manual-destination' | 'frequency' | 'retention' | 'manage' | 'copy' | 'security' | null;
 const idle = () => unavailable;
 const noSubscribe = () => () => {};
 export function useDataBackup() {
@@ -94,7 +94,6 @@ export function useDataBackup() {
     chooseRetention: (value: AutomaticSettings['retention']) => {
       if (canUseSheet() && canChoosePreferences && sheet === 'retention') { automatic.retention(value); setSheet('manage'); }
     },
-    openStorageFromSheet: () => { if (canUseSheet()) { setSheet(null); router.push('/(tabs)/more/storage-information'); } },
     openManageBackup: () => router.push('/(tabs)/more/automatic-backup'),
     openStorage: () => router.push('/(tabs)/more/storage-information'),
     state, automatic, management, visible, password, confirmation, reduceMotion: useReduceMotion(),
