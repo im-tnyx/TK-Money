@@ -594,3 +594,11 @@ test('restore loads its own inventory and reports picker failure without menu in
   assert.match(session, /Could not open the selected backup/);
   assert.match(hook, /session.getSnapshot\(\).restoreInventory\?\.some/);
 });
+
+test('confirmed import fingerprint is checked before the first financial command', () => {
+  const owner = read('src/platform/accounts/isolated-account-upgrade-orchestrator.ts');
+  const session = read('src/data/maintenance/management-session.ts');
+  assert.match(owner, /if \(plan.fingerprint !== expectedFingerprint\) throw new ImportPlanChangedError\(\);\s*for \(const command of plan.commands\)/);
+  assert.match(session, /ports.importRecords\(records, fingerprint\)/);
+  assert.match(owner, /atomic-default-cash-v1-v11-record-import-v6/);
+});

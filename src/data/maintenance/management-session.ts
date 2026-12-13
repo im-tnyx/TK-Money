@@ -1,7 +1,7 @@
 import { backupDigest, inspectBackupEncryption, openBackup, type BackupPayload } from '../backup/container';
 import { publicFinancialRecords, type FinancialRecord } from '../records/mapping';
 import { encodeRecords, type RecordFileFormat } from '../records/formats';
-import { planCashImport } from '../records/import-plan';
+import { ImportPlanChangedError, planCashImport } from '../records/import-plan';
 import type { BackupFileInfo } from '../backup/artifacts';
 import { createImportSample } from '../records/import-sample';
 import { nativeMaintenanceUnavailable } from './availability';
@@ -33,11 +33,11 @@ export function createDataManagementSession(ports: {
   listLocalBackups?(): Promise<readonly BackupFileInfo[]>;
   pickBackup?(): Promise<string>;
   pickImport?(): Promise<{ bytes: Uint8Array; format: RecordFileFormat }>;
-  importRecords?(records: FinancialRecord[]): Promise<{ created: number; duplicates: number }>;
+  importRecords?(records: FinancialRecord[], expectedFingerprint: string): Promise<{ created: number; duplicates: number }>;
 }) {
   let state: ManagementState = Object.freeze({ busy: false, phase: 'No restore preview verified.', error: null, preview: null,
     maintenanceUnavailable: nativeMaintenanceUnavailable() });
-  let pendingImport: FinancialRecord[] | null = null; let generation = 0;
+  let pendingImport: { records: FinancialRecord[]; fingerprint: string } | null = null; let generation = 0;
   const listeners = new Set<() => void>();
   const update = (patch: Partial<ManagementState>) => { state = Object.freeze({ ...state, ...patch }); for (const fn of [...listeners]) { try { fn(); } catch { /* observer isolation */ } } };
   const admit = () => { if (ports.unavailableReason()) throw new Error('Account storage unavailable'); };
@@ -133,7 +133,7 @@ export function createDataManagementSession(ports: {
         update({ phase: 'Validating selected file…' });
         const { parseRecords } = await import('../records/formats'); const records = parseRecords(file.bytes, file.format), source = await ports.capture();
         const plan = planCashImport(records, source.database, source.preferences, new Date().toISOString()); admit();
-        if (issued !== generation) return false; pendingImport = records; update({ importPreview: { accounts: plan.commands.length, duplicates: plan.duplicates, items: plan.commands.map(c => ({ name: c.name, currency: c.currency, amount: c.openingAmount })), format: file.format }, phase: 'Import preview verified. No records added yet.' }); return true;
+        if (issued !== generation) return false; pendingImport = { records, fingerprint: plan.fingerprint }; update({ importPreview: { accounts: plan.commands.length, duplicates: plan.duplicates, items: plan.commands.map(c => ({ name: c.name, currency: c.currency, amount: c.openingAmount })), format: file.format }, phase: 'Import preview verified. No records added yet.' }); return true;
       } catch (error) {
         if (issued === generation) {
           if (error instanceof Error && error.message === 'File selection cancelled') {
@@ -148,9 +148,13 @@ export function createDataManagementSession(ports: {
     },
     async confirmImport(confirmed: boolean, expected: ImportPreview) {
       if (!confirmed || expected !== state.importPreview || state.busy || !pendingImport || !ports.importRecords) return false;
-      const records = pendingImport; pendingImport = null; update({ busy: true, importPreview: null, error: null, phase: 'Importing verified accounts…' });
-      try { admit(); const result = await ports.importRecords(records); update({ phase: 'Import verified: ' + result.created + ' accounts added; ' + result.duplicates + ' duplicates skipped.' }); return true; }
-      catch { update({ error: 'Import not fully confirmed. Some accounts may have been added. Check Account recovery before retrying; no automatic replay occurs.' }); return false; }
+      const { records, fingerprint } = pendingImport; pendingImport = null; update({ busy: true, importPreview: null, error: null, phase: 'Importing verified accounts…' });
+      try { admit(); const result = await ports.importRecords(records, fingerprint); update({ phase: 'Import verified: ' + result.created + ' accounts added; ' + result.duplicates + ' duplicates skipped.' }); return true; }
+      catch (error) {
+        if (error instanceof ImportPlanChangedError) update({ phase: 'Import preview changed.', error: 'The import preview is no longer current. Select the file again. No records were added.' });
+        else update({ error: 'Import not fully confirmed. Some accounts may have been added. Check Account recovery before retrying; no automatic replay occurs.' });
+        return false;
+      }
       finally { update({ busy: false }); }
     },
     async previewRestore(id: string, password: string, expectedDigest?: string): Promise<boolean> {

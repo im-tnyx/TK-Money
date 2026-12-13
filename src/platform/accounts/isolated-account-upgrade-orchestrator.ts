@@ -1,4 +1,4 @@
-import { planCashImport } from '../../data/records/import-plan';
+import { ImportPlanChangedError, planCashImport } from '../../data/records/import-plan';
 import type { FinancialRecord } from '../../data/records/mapping';
 import type { PreferenceSnapshot } from '../../data/backup/preference-keys';
 import type { CashCreateCommand } from '../../domain/accounts/cash/create-command';
@@ -193,7 +193,7 @@ export function createV10DevelopmentAccountComposition(open: Open, withCurrency:
 
 /** Live additive V11 owner; V10 financial semantics and fresh Cash bootstrap
  * are retained, then idle V10 migrates atomically before runtime selection. */
-export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-record-import-v5' as const;
+export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-record-import-v6' as const;
 export function createV11DevelopmentAccountComposition(open: Open, withCurrency: VerifiedCurrencyAdmission,
     scheduler: ReminderSchedulerFactory, clock: () => Date = () => new Date()) {
   return Object.freeze({ ...createUpgradeOwner(open, clock, true, withCurrency, scheduler), startupPolicy: V11_REMINDER_STARTUP_POLICY });
@@ -431,15 +431,16 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
   }
   return Object.freeze({
     backupUnavailableReason,
-    async importCashRecords(records: FinancialRecord[], preferences: PreferenceSnapshot) {
+    async importCashRecords(records: FinancialRecord[], preferences: PreferenceSnapshot, expectedFingerprint: string) {
       const reason = backupUnavailableReason(); if (reason || !owner?.importCash) throw Error('Import admission unavailable');
       backupBusy = true; let attempted = false; const current = owner, importing = owner.importCash;
       try {
         const plan = planCashImport(records, await current.captureBackup!(), preferences, (clock ?? (() => new Date()))().toISOString());
+        if (plan.fingerprint !== expectedFingerprint) throw new ImportPlanChangedError();
         for (const command of plan.commands) { attempted = true; await importing(command); }
         if (!await runtime!.refresh()) throw Error('Import projection unverified');
         return { created: plan.commands.length, duplicates: plan.duplicates };
-      } catch (error) { if (attempted) await failed(error); throw Error(attempted ? 'Import result uncertain. Inspect Account recovery before retrying.' : 'Import validation changed. Refresh the preview.'); }
+      } catch (error) { if (!attempted) throw new ImportPlanChangedError(); await failed(error); throw Error('Import result uncertain. Inspect Account recovery before retrying.'); }
       finally { backupBusy = false; }
     },
     async captureBackup<T>(withPreferences: (work: () => Promise<DatabaseSnapshot>) => Promise<T>): Promise<T> {

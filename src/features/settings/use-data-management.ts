@@ -160,7 +160,7 @@ export function useDataManagement(backupBusy: boolean) {
       tap(); submitted.current = true; setImportCommitting(true);
       const issued = generation.current;
       void session.confirmImport(true, state.importPreview).then(ok => {
-        if (focused.current && navigation.isFocused() && generation.current === issued) setImportResult(ok ? 'success' : 'failure');
+        if (focused.current && navigation.isFocused() && generation.current === issued && session.getSnapshot().phase !== 'Import preview changed.') setImportResult(ok ? 'success' : 'failure');
       }).finally(() => {
         if (generation.current === issued) setImportCommitting(false);
         submitted.current = false;

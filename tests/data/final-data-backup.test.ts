@@ -17,6 +17,7 @@ import { humanBytes } from '../../src/shared/format/bytes';
 import { createDataManagementSession } from '../../src/data/maintenance/management-session';
 const prefs = BACKUP_PREFERENCE_KEYS.map(k => [k, k === 'currency-preferences-v1' ? JSON.stringify(defaultCurrencyPreferences()) : null] as const);
 async function capture(path: string) { const owner = createSharedV11ReminderOwner(async () => driver(path)); try { await owner.initialize(); return makeBackupPayload(await owner.captureBackup(), prefs, at); } finally { await owner.close(); } }
+const fingerprintFor = async (target: ReturnType<typeof createV11DevelopmentAccountComposition>, rows: Parameters<typeof planCashImport>[0]) => planCashImport(rows, await target.captureBackup(c => c()), prefs, at).fingerprint;
 const syntheticScheduler = () => ({ async reconcile(accountId: string) { return { status: 'retry-required' as const, accountId, reason: 'observation' as const, scheduled: 0, cancelled: 0 }; }, async requestPermission() { return { status: 'retry-required' as const }; } });
 for (const format of ['csv', 'json', 'xlsx'] as const) test(format + ' six-group public financial round trip preserves decimal strings/relationships without security metadata', () => fixture(async path => {
   await seedSix(path); const payload = await capture(path), rows = publicFinancialRecords(payload), encoded = encodeRecords(rows, format);
@@ -55,8 +56,8 @@ test('Cash import uses existing exclusive V11 owner and immutable command receip
   const target = createV11DevelopmentAccountComposition(async () => driver(path + '.import'), work => work('INR'), syntheticScheduler, () => new Date(at));
   try {
     assert.equal(await target.initialize(), true);
-    const first = await target.importCashRecords(rows, prefs); assert.deepEqual(first, { created: 1, duplicates: 0 });
-    const second = await target.importCashRecords(parseRecords(encodeRecords(rows, 'xlsx'), 'xlsx'), prefs); assert.deepEqual(second, { created: 0, duplicates: 1 });
+    const first = await target.importCashRecords(rows, prefs, await fingerprintFor(target, rows)); assert.deepEqual(first, { created: 1, duplicates: 0 });
+    const second = await target.importCashRecords(parseRecords(encodeRecords(rows, 'xlsx'), 'xlsx'), prefs, await fingerprintFor(target, rows)); assert.deepEqual(second, { created: 0, duplicates: 1 });
     const result = await target.captureBackup(c => c()); assert.equal(result.accountCount, 2);
     const view = target.getSnapshot(); assert.equal(view.status, 'runtime');
   } finally { await target.close(); }
@@ -70,7 +71,7 @@ test('unsupported import semantics or invalid later records never post any accou
   const target = createV11DevelopmentAccountComposition(async () => driver(path + '.invalid'), work => work('INR'), syntheticScheduler, () => new Date(at));
   await target.initialize();
   const bad = cash.map(r => ({ ...r, account_id: 'new-' + r.account_id, record_id: 'new-' + r.record_id, name: r.record_type === 'account' ? 'x'.repeat(31) : r.name }));
-  await assert.rejects(target.importCashRecords(bad, prefs)); await target.close();
+  await assert.rejects(target.importCashRecords(bad, prefs, 'invalid')); await target.close();
   const verified = await capture(path + '.invalid'); assert.equal(verified.database.accountCount, 1);
 }));
 
@@ -155,7 +156,7 @@ test('import claim blocks concurrent Save, backup, reminder and close requests u
   const waiting = new Promise<void>(r => { release = r; }), ready = new Promise<void>(r => { entered = r; });
   const target = createV11DevelopmentAccountComposition(async () => { const raw = driver(path + '.concurrent'); return { ...raw, async run(sql, params) { if (hold && /INSERT INTO pending_account_create/iu.test(sql)) { hold = false; entered(); await waiting; } return raw.run(sql, params); } }; }, work => work('INR'), syntheticScheduler, () => new Date(at));
   try { await target.initialize(); const view = target.getSnapshot(); assert.equal(view.status, 'runtime'); if (view.status !== 'runtime') return;
-    const importing = target.importCashRecords(rows, prefs); await ready;
+    const importing = target.importCashRecords(rows, prefs, await fingerprintFor(target, rows)); await ready;
     assert.equal(view.runtime.attachEditor(() => { throw Error('must not enter'); }), null); assert.equal(await target.close(), false); await assert.rejects(target.captureBackup(c => c()));
     await assert.rejects(target.getReminders()!.load('card')); release(); assert.equal((await importing).created, 1);
   } finally { release(); await target.close(); }
@@ -165,7 +166,7 @@ test('lost import commit response preserves the original committed journal/recei
   const { DatabaseSync } = await import('node:sqlite'); await seedSix(path); const records = publicFinancialRecords(await capture(path)).filter(r => r.account_id === 'cash'); let injected = false;
   const target = createV11DevelopmentAccountComposition(async () => driver(path + '.lost', { afterExec(sql) { if (sql !== 'COMMIT' || injected) return;
     const read = new DatabaseSync(path + '.lost'); try { if (read.prepare("SELECT name FROM sqlite_schema WHERE name='pending_account_create'").get() && read.prepare("SELECT 1 FROM pending_account_create WHERE phase='committed'").get()) { injected = true; throw Error('lost import commit response'); } } finally { read.close(); } } }), work => work('INR'), syntheticScheduler, () => new Date(at));
-  await target.initialize(); await assert.rejects(target.importCashRecords(records, prefs)); assert.equal(injected, true);
+  await target.initialize(); await assert.rejects(target.importCashRecords(records, prefs, await fingerprintFor(target, records))); assert.equal(injected, true);
   const reopened = createSharedV11ReminderOwner(async () => driver(path + '.lost')); try { const observed = await reopened.inspect(); assert.equal(observed.create.status, 'committed'); assert.equal((await reopened.list()).length, 2); } finally { await reopened.close(); }
 }));
 
@@ -220,3 +221,19 @@ test('restore inventory is independent of financial capture and picker cancellat
   assert.equal(session.getSnapshot().busy, false);
   session.clearPreview(); assert.equal(session.getSnapshot().restoreInventory, undefined);
 });
+
+test('changed source identity conflicts and stale confirmation writes nothing under exclusive owner', () => fixture(async path => {
+  await seedSix(path);
+  const rows = publicFinancialRecords(await capture(path)).filter(r => r.account_id === 'cash');
+  const target = createV11DevelopmentAccountComposition(async () => driver(path + '.identity'), work => work('INR'), syntheticScheduler, () => new Date(at));
+  try {
+    await target.initialize();
+    const fingerprint = await fingerprintFor(target, rows);
+    assert.equal((await target.importCashRecords(rows, prefs, fingerprint)).created, 1);
+    await assert.rejects(target.importCashRecords(rows, prefs, fingerprint), /Import preview changed/);
+    const changed = rows.map(r => r.record_type === 'account' ? { ...r, name: 'Changed Cash' } : r);
+    await assert.rejects(target.importCashRecords(changed, prefs, fingerprint), /Import preview changed/);
+    assert.equal((await target.captureBackup(c => c())).accountCount, 2);
+    assert.equal((await target.importCashRecords(rows, prefs, await fingerprintFor(target, rows))).duplicates, 1);
+  } finally { await target.close(); }
+}));

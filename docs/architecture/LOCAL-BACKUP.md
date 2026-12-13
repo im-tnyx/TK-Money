@@ -267,3 +267,5 @@ Storage information uses the existing admitted snapshot's SQLite page_count × p
 
 ### Post-audit stabilization
 Restore Local Storage loads its own scoped read-only inventory on explicit selection, not on Data & Backup menu focus. Only observed finalized files can be selected; failed listing is not an empty inventory. Picker cancellation is distinct from failure. Storage status distinguishes unmeasured/partial reports from measured totals.
+
+Cash import v2 account identities derive only from source account ID; old content-derived identities remain immutable and exact legacy replay is accepted. Because legacy receipts do not retain the original source ID, unmatched imports in a database containing legacy import IDs fail closed pending explicit reconciliation, rather than guessing. The confirmed plan fingerprint includes command semantics and duplicate identities; execution-only recordedAt is excluded. Exclusive owner compares the freshly planned fingerprint before the first command and requires a new preview on change. Runtime contract v6 requires full restart for older retained owners. No native destructive capability is enabled.

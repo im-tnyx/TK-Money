@@ -12,7 +12,7 @@ import { validateRestoreImage } from '../../data/maintenance/financial-image';
 import { createDataManagementSession } from '../../data/maintenance/management-session';
 import { openLocalBackupFiles } from './local-backup-files';
 import { isIssuedV10RuntimeAdmission, type V10RuntimeAdmission } from '../accounts/v10-runtime-admission';
-type Owner = Readonly<{ captureBackup<T>(work: (capture: () => Promise<DatabaseSnapshot>) => Promise<T>): Promise<T>; backupUnavailableReason(): string | null; importCashRecords(records: FinancialRecord[], preferences: PreferenceSnapshot): Promise<{ created: number; duplicates: number }> }>;
+type Owner = Readonly<{ captureBackup<T>(work: (capture: () => Promise<DatabaseSnapshot>) => Promise<T>): Promise<T>; backupUnavailableReason(): string | null; importCashRecords(records: FinancialRecord[], preferences: PreferenceSnapshot, expectedFingerprint: string): Promise<{ created: number; duplicates: number }> }>;
 const key = Symbol.for('tk-money.data-management.sessions-v2');
 const registry = globalThis as typeof globalThis & { [key]?: WeakMap<Owner, ReturnType<typeof createDataManagementSession>> };
 if (!registry[key]) Object.defineProperty(registry, key, { value: new WeakMap(), writable: false, configurable: false });
@@ -43,7 +43,7 @@ export function getNativeDataManagement(owner: Owner, admission: V10RuntimeAdmis
       const format = file.name.split('.').pop()?.toLowerCase(); if (!['json', 'csv', 'xlsx'].includes(format ?? '')) throw Error('Unsupported import');
       return { bytes: await readBoundedFile(file, MAX_RECORD_BYTES), format: format as RecordFileFormat };
     },
-    importRecords: records => withBackupPreferences(preferences => owner.importCashRecords(records, preferences)),
+    importRecords: (records, expectedFingerprint) => withBackupPreferences(preferences => owner.importCashRecords(records, preferences, expectedFingerprint)),
     saveFile: async (bytes, extension) => { if (unavailableReason()) throw Error('File unavailable'); return savePortableFile(bytes, extension); },
     unavailableReason,
     listLocalBackups: async () => (await openLocalBackupFiles(admission, { createDirectory: false })).list(),
