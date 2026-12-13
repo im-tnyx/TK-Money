@@ -26,13 +26,17 @@ export function ManageBackupScreen(p: Props) {
       dismissLabel={p.visible ? (p.sheet === 'security' ? 'Back' : 'Cancel') : p.sheet === 'copy' || p.sheet === 'retention' ? 'Back' : 'Close'}
       onDismiss={p.sheet === 'copy' || p.sheet === 'retention' ? p.returnToManage : p.dismiss} reduceMotion={p.reduceMotion}
       dismissDisabled={p.controlsBusy} keyboardAvoiding={p.visible || p.sheet === 'copy'}
-      footer={p.visible ? <Button label="Create encrypted backup" onPress={p.submit} disabled={!p.canSubmit} width="full" />
-        : p.sheet === 'security' ? <Button label="Create password" onPress={p.startSecurityPassword} disabled={!p.canCreate} width="full" />
+      footer={p.visible ? (p.isEncryptionSetup
+        ? <Button label="Turn on" onPress={p.confirmEncryptionPreview} disabled={!p.canConfirmEncryption} width="full" />
+        : <Button label="Create encrypted backup" onPress={p.submit} disabled={!p.canSubmit} width="full" />)
+        : p.sheet === 'security' ? (p.previewEncryptionOn
+          ? <Button label="Turn off" tone="destructive" onPress={p.turnOffEncryptionPreview} disabled={!p.canStartEncryption} width="full" />
+          : <Button label="Turn on" onPress={p.startSecurityPassword} disabled={!p.canStartEncryption} width="full" />)
         : p.sheet === 'copy' ? <Button label={p.management.copyConfirmed ? 'Done' : 'Choose folder & save copy'}
           onPress={p.management.copyConfirmed ? p.returnToManage : p.management.copyBackup}
           disabled={p.controlsBusy || (!p.management.copyConfirmed && !p.management.canPreview)} width="full" /> : undefined}>
       {p.visible ? <>
-        <Text style={primary}>Create a password for this backup. You will need the same password to restore it. Prefer several unrelated words and never reuse an important account password.</Text>
+        <Text style={primary}>{p.isEncryptionSetup ? 'Create and confirm a test password to enable encryption in this UI preview. Do not use a real password.' : 'Create a password for this backup. You will need the same password to restore it. Prefer several unrelated words and never reuse an important account password.'}</Text>
         <Text style={primary}>Password</Text>
         <InputField accessibilityLabel="Backup password" placeholder="Enter password" secureTextEntry={!p.showPassword} autoCapitalize="none" autoCorrect={false}
           maxLength={256} disabled={p.controlsBusy} value={p.password} onChangeText={p.setPassword} variant="outline" padding="inset" />
@@ -41,7 +45,7 @@ export function ManageBackupScreen(p: Props) {
           maxLength={256} disabled={p.controlsBusy} value={p.confirmation} onChangeText={p.setConfirmation} variant="outline" padding="inset" />
         <Button label={p.showPassword ? 'Hide passwords' : 'Show passwords'} variant="ghost" tone="neutral" onPress={p.togglePasswordVisibility} disabled={p.controlsBusy} />
         <Text accessibilityLiveRegion="polite" style={body}>{p.passwordHint}</Text>
-        <Text style={body}>A lost password cannot be recovered. Your password is not saved; you will enter a password for each backup. Private backups may be lost on uninstall or device loss. Keep an encrypted portable copy and its password separately.</Text>
+        <Text style={body}>{p.isEncryptionSetup ? 'UI preview only. The test password is discarded on confirmation or dismissal. No backup or encryption key is created.' : 'A lost password cannot be recovered. Your password is not saved; you will enter a password for each backup. Private backups may be lost on uninstall or device loss. Keep an encrypted portable copy and its password separately.'}</Text>
       </> : p.sheet === 'manual-destination' ? <>
         <SelectionRow label="Local Storage" subtitle="This device" value="Selected" onPress={p.chooseLocal} disabled={p.controlsBusy}
           leading={<MaterialSymbol name="save" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
@@ -59,8 +63,8 @@ export function ManageBackupScreen(p: Props) {
           <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <MaterialSymbol name="check" size={iconTokens.emptyState} color={colors.textPrimary} />
           </View>
-          <Text accessibilityRole="header" style={[typographyTokens.sheetTitle, fontStyle('600'), styles.centered, { color: colors.textPrimary }]}>Protect your backups</Text>
-          <Text style={[typographyTokens.body, fontStyle('400'), styles.centered, { color: colors.textPrimary }]}>Set a password to protect your financial backup. You will need it to restore your data.</Text>
+          <Text accessibilityRole="header" style={[typographyTokens.sheetTitle, fontStyle('600'), styles.centered, { color: colors.textPrimary }]}>{p.previewEncryptionOn ? 'Backup encryption is on' : 'Protect your backups'}</Text>
+          <Text style={[typographyTokens.body, fontStyle('400'), styles.centered, { color: colors.textPrimary }]}>{p.previewEncryptionOn ? 'Password setup completed in the UI preview.' : 'Turn on backup encryption and create a password. You will need it to restore your data.'}</Text>
         </View>
         <Card layout="content">
           <View style={styles.encryptionIntro}>
@@ -68,8 +72,8 @@ export function ManageBackupScreen(p: Props) {
             <Text style={[typographyTokens.body, fontStyle('400'), styles.centered, { color: colors.textPrimary }]}>If you forget your password, TK Money cannot recover your encrypted backup.</Text>
           </View>
         </Card>
-        <Text style={body}>Saved password protection is Off. Manual backup encryption cannot be turned off. You can create a password for a single backup now; reusable password setup is not available yet.</Text>
-        {!p.canCreate && <Text style={body}>Backup creation is unavailable. Open Storage information to check availability.</Text>}
+        <Text style={body}>UI preview only. No real encryption setting or password is saved. Manual backup encryption cannot be turned off in this build.</Text>
+        {!p.encryptionPreview && <Text style={body}>Password setup is not available outside the admitted test runtime.</Text>}
       </> : p.sheet === 'manage' ? <>
         <Text style={body}>{p.inventorySummary}</Text>
         {p.managedFiles.map(file => <Card key={file.id}>
@@ -133,9 +137,9 @@ export function ManageBackupScreen(p: Props) {
       <SelectionRow label="Backup location" value={p.manualLocation} onPress={() => p.openSheet('manual-destination')} disabled={p.controlsBusy} />
       <SelectionRow label="Auto backup" value={p.automatic.status}
         onPress={() => p.openSheet('frequency')} disabled={!p.canChoosePreferences} separator />
-      <SelectionRow label="Backup encryption" value="Off" subtitle="Saved password setup" onPress={() => p.openSheet('security')} disabled={p.controlsBusy} separator />
+      <SelectionRow label="Backup encryption" value={p.previewEncryptionOn ? "On" : "Off"} subtitle={p.encryptionPreview ? "UI preview" : undefined} onPress={() => p.openSheet('security')} disabled={p.controlsBusy} separator />
     </Card>
-    <Text style={body}>Manual backups are always encrypted. Saved password protection is Off; automatic backup requires secure setup.</Text>
+    <Text style={body}>Manual backups are always encrypted in this build. Password setup is a UI preview; automatic backup requires secure setup.</Text>
     {p.automatic.error && <Text accessibilityRole="alert" style={[body, { color: colors.destructive }]}>{p.automatic.error}</Text>}
 
     <Card>

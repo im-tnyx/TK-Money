@@ -142,42 +142,40 @@ test('Backup toolbar has no redundant options action', () => {
   assert.match(screen, /<SettingsScaffold title="Backup" onBack=\{p.back\}/);
   assert.doesNotMatch(screen, /rightAction=|p\.sheet === 'options'|openStorageFromSheet/);
   assert.match(screen, /label="Manage backups" onPress=\{\(\) => p.openSheet\('manage'\)\}/);
-  assert.match(screen, /label="Backup encryption" value="Off" subtitle="Saved password setup" onPress=\{\(\) => p.openSheet\('security'\)\}/);
+  assert.match(screen, /label="Backup encryption" value=\{p.previewEncryptionOn \? "On" : "Off"\}/);
   const controller = read('src/features/settings/use-data-backup.ts');
   assert.doesNotMatch(controller, /'options'|openStorageFromSheet/);
   assert.match(read('src/features/settings/data-backup-screen.tsx'), /label="Storage information" onPress=\{props.openStorage\}/);
 });
 
 
-test('Backup encryption offers a recovery warning and transient password creation without new custody', () => {
+test('Backup encryption preview is opt-in and does not execute a backup or store a password', () => {
   const screen = read('src/features/settings/automatic-backup-screen.tsx');
   const controller = read('src/features/settings/use-data-backup.ts');
   assert.match(screen, /p.visible \? 'Create password'/);
-  assert.match(screen, /label="Create password" onPress=\{p.startSecurityPassword\} disabled=\{!p.canCreate\}/);
+  assert.match(screen, /label="Turn on" onPress=\{p.startSecurityPassword\}/);
+  assert.match(screen, /label="Turn on" onPress=\{p.confirmEncryptionPreview\} disabled=\{!p.canConfirmEncryption\}/);
+  assert.match(screen, /label="Turn off" tone="destructive"/);
   assert.match(screen, /Protect your backups/);
   assert.match(screen, /TK Money cannot recover your encrypted backup/);
-  assert.match(screen, /You can create a password for a single backup now/);
   assert.equal((screen.match(/secureTextEntry=\{!p.showPassword\}/g) ?? []).length, 2);
   assert.match(screen, /onPress=\{p.togglePasswordVisibility\}/);
   assert.match(screen, /p.passwordHint/);
-  assert.match(controller, /sheet === 'security' && canCreate\) setVisible\(true\)/);
+  assert.match(screen, /label="Backup encryption" value=\{p.previewEncryptionOn \? "On" : "Off"\}/);
+  assert.match(screen, /UI preview only/);
+  assert.match(controller, /\[previewEncryptionOn, setPreviewEncryptionOn\] = useState\(false\)/);
+  assert.match(controller, /const encryptionPreview = selected.status === 'selected'/);
+  assert.match(controller, /sheet === 'security' && !previewEncryptionOn\) setVisible\(true\)/);
   assert.match(controller, /setShowPassword\(false\); setVisible\(false\)/);
   assert.match(controller, /if \(returnToSecurity\) setSheet\('security'\)/);
-  assert.match(controller, /requireBackupPassword\(pass\)/);
-  assert.match(controller, /if \(pass !== confirmed\) return/);
-  assert.match(controller, /canSubmit: canCreate && visible && validPassword && password === confirmation/);
+  const confirm = controller.slice(controller.indexOf('confirmEncryptionPreview: () =>'), controller.indexOf('turnOffEncryptionPreview: () =>'));
+  assert.match(confirm, /requireBackupPassword\(draft\)/);
+  assert.match(confirm, /if \(draft !== confirmed\) return/);
+  assert.match(confirm, /clear\(\);\s*setPreviewEncryptionOn\(true\)/);
+  assert.doesNotMatch(confirm, /session\.create|AsyncStorage|SecureStore/);
+  assert.match(controller, /setPreviewEncryptionOn\(false\)/);
+  assert.match(controller, /canSubmit: canCreate && visible && sheet === null && validPassword && password === confirmation/);
+  assert.match(controller, /submitted.current \|\| !visible \|\| sheet !== null \|\| !session/);
+  assert.match(controller, /session.create\(pass, confirmed\)/);
   assert.doesNotMatch(controller, /AsyncStorage|SecureStore|Keychain|Keystore/);
-});
-
-
-test('Reusable backup password setup defaults Off without enabling plaintext backup or claiming activation', () => {
-  const screen = read('src/features/settings/automatic-backup-screen.tsx');
-  assert.match(screen, /label="Backup encryption" value="Off" subtitle="Saved password setup"/);
-  assert.match(screen, /Saved password protection is Off\. Manual backup encryption cannot be turned off/);
-  assert.match(screen, /reusable password setup is not available yet/);
-  assert.match(screen, /Manual backups are always encrypted/);
-  assert.doesNotMatch(screen, /label="Backup encryption" value="On"/);
-  const controller = read('src/features/settings/use-data-backup.ts');
-  assert.match(controller, /requireBackupPassword\(pass\)/);
-  assert.match(controller, /session\.create\(pass, confirmed\)/);
 });

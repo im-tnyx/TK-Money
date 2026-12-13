@@ -22,6 +22,10 @@ export function useDataBackup() {
   const automatic = useAutomaticBackup();
   const management = useDataManagement(state.busy);
   const [visible, setVisible] = useState(false), [password, updatePassword] = useState(''), [confirmation, updateConfirmation] = useState('');
+  // The account provider only admits development and synthetic Expo Go preview runtimes.
+  // This demonstration never enables a real cryptographic capability.
+  const encryptionPreview = selected.status === 'selected';
+  const [previewEncryptionOn, setPreviewEncryptionOn] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [sheet, setSheet] = useState<BackupSheet>(null);
   const secrets = useRef({ password: '', confirmation: '' });
@@ -45,7 +49,7 @@ export function useDataBackup() {
     if (returnToSecurity) setSheet('security');
   }
   function submit() {
-    if (!focused.current || !navigation.isFocused() || submitted.current || !visible || !session || state.busy || management.state.busy || automatic.busy || state.availability.status !== 'ready') return;
+    if (!focused.current || !navigation.isFocused() || submitted.current || !visible || sheet !== null || !session || state.busy || management.state.busy || automatic.busy || state.availability.status !== 'ready') return;
     const { password: pass, confirmation: confirmed } = secrets.current;
     try { requireBackupPassword(pass); } catch { return; }
     if (pass !== confirmed) return;
@@ -56,6 +60,7 @@ export function useDataBackup() {
   const controlsBusy = state.busy || management.state.busy || automatic.busy;
   const canUseSheet = () => focused.current && navigation.isFocused() && !controlsBusy && !submitted.current && !management.visible;
   const canChoosePreferences = automatic.ready && !controlsBusy;
+  const isEncryptionSetup = visible && sheet === 'security';
   const canCreate = !!session && !controlsBusy && state.availability.status === 'ready';
   let validPassword = false;
   try { requireBackupPassword(password); validPassword = true; } catch { /* draft is not valid yet */ }
@@ -88,7 +93,10 @@ export function useDataBackup() {
       setSheet('manage');
     },
     sheet, controlsBusy, canChoosePreferences, providerOptions, scheduleOptions,
-    showPassword, passwordHint,
+    showPassword, passwordHint, isEncryptionSetup,
+    encryptionPreview, previewEncryptionOn: encryptionPreview && previewEncryptionOn,
+    canStartEncryption: encryptionPreview && !controlsBusy,
+    canConfirmEncryption: encryptionPreview && !controlsBusy && isEncryptionSetup && validPassword && password === confirmation,
     lastBackup: receipt ? new Date(receipt.createdAt).toLocaleString() : state.storage && !state.error && state.history.length === 0 ? 'No saved backups' : 'Not verified',
     backupSize: humanBytes(receipt?.bytes),
     manualLocation: 'Local Storage',
@@ -103,7 +111,20 @@ export function useDataBackup() {
       if (canUseSheet() && !visible && sheet === null && session && state.availability.status === 'ready') setVisible(true);
     },
     startSecurityPassword: () => {
-      if (canUseSheet() && !visible && sheet === 'security' && canCreate) setVisible(true);
+      if (encryptionPreview && canUseSheet() && !visible && sheet === 'security' && !previewEncryptionOn) setVisible(true);
+    },
+    confirmEncryptionPreview: () => {
+      if (!encryptionPreview || !canUseSheet() || !isEncryptionSetup || previewEncryptionOn) return;
+      const { password: draft, confirmation: confirmed } = secrets.current;
+      try { requireBackupPassword(draft); } catch { return; }
+      if (draft !== confirmed) return;
+      clear();
+      setPreviewEncryptionOn(true);
+    },
+    turnOffEncryptionPreview: () => {
+      if (!encryptionPreview || !canUseSheet() || visible || sheet !== 'security') return;
+      clear();
+      setPreviewEncryptionOn(false);
     },
     togglePasswordVisibility: () => {
       if (canUseSheet() && visible) setShowPassword(value => !value);
@@ -118,7 +139,7 @@ export function useDataBackup() {
     openStorage: () => router.push('/(tabs)/more/storage-information'),
     state, automatic, management, visible, password, confirmation, reduceMotion: useReduceMotion(),
     canCreate,
-    canSubmit: canCreate && visible && validPassword && password === confirmation,
+    canSubmit: canCreate && visible && sheet === null && validPassword && password === confirmation,
     setPassword, setConfirmation, submit, dismiss,
     inspect: () => { if (focused.current && !management.state.busy && session) void session.inspect(); },
     back: () => { if (controlsBusy) return; if (visible || sheet !== null) dismiss(); else if (management.visible) management.dismiss(); else router.back(); },
