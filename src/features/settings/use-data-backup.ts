@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { requireBackupPassword } from '../../data/backup/container';
 import { humanBytes } from '../../shared/format/bytes';
 import type { AutomaticSettings } from '../../data/automatic-backup/policy';
 import { useAutomaticBackup } from './use-automatic-backup';
@@ -21,6 +22,7 @@ export function useDataBackup() {
   const automatic = useAutomaticBackup();
   const management = useDataManagement(state.busy);
   const [visible, setVisible] = useState(false), [password, updatePassword] = useState(''), [confirmation, updateConfirmation] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [sheet, setSheet] = useState<BackupSheet>(null);
   const secrets = useRef({ password: '', confirmation: '' });
   const setPassword = (value: string) => { secrets.current.password = value; updatePassword(value); };
@@ -28,7 +30,7 @@ export function useDataBackup() {
   const focused = useRef(false), submitted = useRef(false);
   const clear = useCallback(() => {
     secrets.current = { password: '', confirmation: '' };
-    updatePassword(''); updateConfirmation(''); setVisible(false); setSheet(null);
+    updatePassword(''); updateConfirmation(''); setShowPassword(false); setVisible(false); setSheet(null);
   }, []);
   useFocusEffect(useCallback(() => {
     focused.current = true; submitted.current = false;
@@ -36,17 +38,28 @@ export function useDataBackup() {
     return () => { focused.current = false; clear(); };
   }, [session, clear]));
   usePreventRemove(state.busy || visible || sheet !== null || automatic.busy || management.visible || management.state.busy, () => { if (!state.busy && !management.state.busy && !automatic.busy) { clear(); management.dismiss(); } });
-  function dismiss() { if (!state.busy && !management.state.busy && !automatic.busy) { clear(); if (management.visible) management.dismiss(); } }
+  function dismiss() {
+    if (state.busy || management.state.busy || automatic.busy) return;
+    const returnToSecurity = visible && sheet === 'security';
+    clear(); if (management.visible) management.dismiss();
+    if (returnToSecurity) setSheet('security');
+  }
   function submit() {
     if (!focused.current || !navigation.isFocused() || submitted.current || !visible || !session || state.busy || management.state.busy || automatic.busy || state.availability.status !== 'ready') return;
-    submitted.current = true;
     const { password: pass, confirmation: confirmed } = secrets.current;
+    try { requireBackupPassword(pass); } catch { return; }
+    if (pass !== confirmed) return;
+    submitted.current = true;
     clear();
     void session.create(pass, confirmed).finally(() => { submitted.current = false; });
   }
   const controlsBusy = state.busy || management.state.busy || automatic.busy;
   const canUseSheet = () => focused.current && navigation.isFocused() && !controlsBusy && !submitted.current && !management.visible;
   const canChoosePreferences = automatic.ready && !controlsBusy;
+  const canCreate = !!session && !controlsBusy && state.availability.status === 'ready';
+  let validPassword = false;
+  try { requireBackupPassword(password); validPassword = true; } catch { /* draft is not valid yet */ }
+  const passwordHint = password.length === 0 ? 'Use 12–256 characters.' : !validPassword ? 'Use a valid password of 12–256 characters.' : confirmation.length === 0 ? 'Confirm your password.' : password !== confirmation ? 'Passwords do not match.' : 'Passwords match.';
   const ios = Platform.OS === 'ios';
   const providerOptions: ReadonlyArray<{ value: AutomaticSettings['destination']; label: string }> = ios
     ? [{ value: 'icloud', label: 'iCloud' }, { value: 'google-drive', label: 'Google Drive' }]
@@ -75,6 +88,7 @@ export function useDataBackup() {
       setSheet('manage');
     },
     sheet, controlsBusy, canChoosePreferences, providerOptions, scheduleOptions,
+    showPassword, passwordHint,
     lastBackup: receipt ? new Date(receipt.createdAt).toLocaleString() : state.storage && !state.error && state.history.length === 0 ? 'No saved backups' : 'Not verified',
     backupSize: humanBytes(receipt?.bytes),
     manualLocation: 'Local Storage',
@@ -88,6 +102,12 @@ export function useDataBackup() {
     openPassword: () => {
       if (canUseSheet() && !visible && sheet === null && session && state.availability.status === 'ready') setVisible(true);
     },
+    startSecurityPassword: () => {
+      if (canUseSheet() && !visible && sheet === 'security' && canCreate) setVisible(true);
+    },
+    togglePasswordVisibility: () => {
+      if (canUseSheet() && visible) setShowPassword(value => !value);
+    },
     chooseSchedule: (value: AutomaticSettings['schedule']) => {
       if (canUseSheet() && canChoosePreferences && sheet === 'frequency') { automatic.schedule(value); setSheet(null); }
     },
@@ -97,8 +117,8 @@ export function useDataBackup() {
     openManageBackup: () => router.push('/(tabs)/more/automatic-backup'),
     openStorage: () => router.push('/(tabs)/more/storage-information'),
     state, automatic, management, visible, password, confirmation, reduceMotion: useReduceMotion(),
-    canCreate: !!session && !controlsBusy && state.availability.status === 'ready',
-    canSubmit: !!session && !controlsBusy && state.availability.status === 'ready' && password.length >= 12 && password === confirmation,
+    canCreate,
+    canSubmit: canCreate && visible && validPassword && password === confirmation,
     setPassword, setConfirmation, submit, dismiss,
     inspect: () => { if (focused.current && !management.state.busy && session) void session.inspect(); },
     back: () => { if (controlsBusy) return; if (visible || sheet !== null) dismiss(); else if (management.visible) management.dismiss(); else router.back(); },
