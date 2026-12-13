@@ -58,10 +58,10 @@ export function ManageBackupScreen(p: Props) {
         <Text accessibilityLiveRegion="polite" style={body}>{p.passwordHint}</Text>
         <Text style={body}>UI preview only. The test password is discarded on confirmation or dismissal. No backup or encryption key is created.</Text>
       </> : p.sheet === 'cloud-destination' ? <>
-        <SelectionRow label="None" value="Selected" showChevron={false} onPress={p.chooseNoCloud} disabled={p.controlsBusy}
-          leading={<MaterialSymbol name="check" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
-        {p.providerOptions.map(option => <SelectionRow key={option.value} label={option.label} value="Unavailable"
-          disabled showChevron={false} leading={<MaterialSymbol name={option.value === 'google-drive' ? 'add_to_drive' : 'cloud_upload'} size={iconTokens.settingsRow} color={colors.textSecondary} />} separator />)}
+        <SelectionRow label="None" onPress={p.chooseNoCloud} disabled={p.controlsBusy} accessibilityLabel="None, selected"
+          leading={<MaterialSymbol name="cloud_off" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
+        {p.providerOptions.map(option => <SelectionRow key={option.value} label={option.label} accessibilityLabel={option.label + ', unavailable'}
+          disabled onPress={() => {}} leading={<MaterialSymbol name={option.value === 'google-drive' ? 'add_to_drive' : 'cloud_upload'} size={iconTokens.settingsRow} color={colors.textSecondary} />} separator />)}
         <Text style={body}>Choose where to store your cloud backups. Cloud connection is not available in this build. Local backups are managed separately.</Text>
       </> : p.sheet === 'frequency' ? <>
         <SelectionRow label="Off" value="Current status" showChevron={false} onPress={p.dismiss} />

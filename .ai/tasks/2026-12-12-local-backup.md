@@ -188,3 +188,7 @@ Prior HEAD `6e0d2297a5949e1157f3d11f82f18eb616863262`. Replace the generic publi
 
 ### iCloud location glyph (owner requested, 2026-12-13)
 Prior HEAD `380af391638631fdf03a8f91e3a8f9b30eace272`. Replace the generic public glyph for iCloud with the owner-selected original pinned Material Symbols Outlined cloud_upload (FILL 0, weight 400, GRAD 0, opsz 20). Google Drive retains add_to_drive. Existing settings-row size and secondary tint, platform availability, provider admission, selection and disabled state unchanged. Provenance and regression assertions recorded. Source checks passed; exact-head CI and native visual acceptance pending.
+
+
+### Backup location cloud-off and disclosure (owner approved, 2026-12-13)
+Prior HEAD `ece5d07b2322e0f6d636bf80d6089ea7706bdc71`. Replace None check glyph with owner-selected original pinned cloud_off (FILL 0, wght 400, GRAD 0, opsz 20). All three rows use existing SelectionRow chevron; remove visible Selected/Unavailable values per approved mock, retain selected/unavailable accessibility labels and explanatory cloud-unavailable copy. Provider rows remain disabled, no-op, no connection; None remains the only selection and closes sheet. Prior CI 49092407947 failed two global icon policy assertions that only allowed Backspace weight 400; update exact allowlist for six owner-selected Backup glyphs plus Backspace, retaining rejection of all other weight-400 glyphs. No account icon changes. Provenance and source assertions recorded; exact-head CI and device testing pending.

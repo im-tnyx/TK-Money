@@ -64,7 +64,7 @@ test('Manage Backup consolidates navigation, destination and automatic preferenc
   assert.match(screen, /title="Backup"/);
   assert.match(screen, /p.sheet === 'cloud-destination' \? 'Backup location'/);
   assert.match(screen, /label="None"[^\n]*onPress=\{p.chooseNoCloud\}/);
-  assert.match(screen, /value="Unavailable"\s+disabled showChevron=\{false\}/);
+  assert.match(screen, /accessibilityLabel=\{option.label \+ ', unavailable'\}\s+disabled onPress=\{\(\) => \{\}\}/);
   assert.match(screen, /Existing encrypted backup files are unchanged/);
   assert.match(screen, /no upload or scheduling is active/);
   const controller = read('src/features/settings/use-data-backup.ts');
@@ -96,7 +96,7 @@ test('Cloud backup location is independent of the existing local backup action',
   assert.match(screen, /label="Backup location" value=\{p.cloudLocation\} onPress=\{\(\) => p.openSheet\('cloud-destination'\)\}/);
   assert.match(screen, /label="Back up now" loadingLabel="Backing up\.\.\." loading=\{p.backupPreviewRunning\}/);
   assert.match(screen, /onPress=\{p.startBackupPreview\} disabled=\{!p.canPreviewBackup\}/);
-  assert.match(screen, /label="None" value="Selected"/);
+  assert.match(screen, /label="None" onPress=\{p.chooseNoCloud\} disabled=\{p.controlsBusy\} accessibilityLabel="None, selected"/);
   assert.doesNotMatch(screen, /label="Local Storage"|label="Create local backup"/);
   assert.match(screen, /p.backupPreviewStatus/);
   assert.match(screen, />Local backup<\/Text>/);
@@ -310,9 +310,15 @@ test('Backup location uses the owner-selected Google Drive and iCloud glyphs wit
   const screen = read('src/features/settings/automatic-backup-screen.tsx');
   const symbols = read('src/shared/ui/material-symbol.tsx');
   const assets = read('src/shared/assets/material-symbols/README.md');
-  assert.match(screen, /p\.providerOptions\.map\(option => <SelectionRow key=\{option\.value\} label=\{option\.label\} value="Unavailable"\s+disabled showChevron=\{false\} leading=\{<MaterialSymbol name=\{option\.value === 'google-drive' \? 'add_to_drive' : 'cloud_upload'\} size=\{iconTokens\.settingsRow\} color=\{colors\.textSecondary\}/);
+  assert.match(screen, /p\.providerOptions\.map\(option => <SelectionRow key=\{option\.value\} label=\{option\.label\} accessibilityLabel=\{option\.label \+ ', unavailable'\}\s+disabled onPress=\{\(\) => \{\}\} leading=\{<MaterialSymbol name=\{option\.value === 'google-drive' \? 'add_to_drive' : 'cloud_upload'\} size=\{iconTokens\.settingsRow\} color=\{colors\.textSecondary\}/);
   assert.match(symbols, /add_to_drive: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
   assert.match(assets, /66ba6b301fcbb162196888d8e44378fca0716508/);
   assert.match(symbols, /cloud_upload: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
   assert.match(assets, /b34f3c5990288be39fc206117e1c7f68bab44343/);
+  assert.match(symbols, /cloud_off: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
+  assert.match(assets, /fb0e0421810923f2a530100434ff29b59ffac0de/);
+  const location = screen.slice(screen.indexOf("p.sheet === 'cloud-destination' ? <>"), screen.indexOf("p.sheet === 'frequency' ? <>"));
+  assert.match(location, /label="None"[\s\S]*?name="cloud_off"/);
+  assert.doesNotMatch(location, /value="Selected"|value="Unavailable"|showChevron=\{false\}/);
+  assert.match(read('src/shared/ui/selection-row.tsx'), /onPress && showChevron && <DisclosureIndicator/);
 });

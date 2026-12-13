@@ -222,3 +222,6 @@ Backup location uses the owner-selected pinned Google Material Symbols Outlined 
 
 
 Backup location uses the owner-selected pinned Google Material Symbols Outlined cloud_upload glyph for iCloud (weight 400, optical size 20), matching Google Drive's existing settings-row size and secondary tint. Both providers retain unavailable behavior; iCloud remains iOS-only.
+
+
+Backup location None uses the pinned cloud_off glyph. None, Google Drive and iCloud use the existing RTL-aware disclosure chevron, without visible Selected/Unavailable values; accessibility labels and unavailable explanatory text preserve state. Providers remain disabled and iCloud remains iOS-only. The current location is displayed on the main Backup screen. No cloud connection behavior changes.

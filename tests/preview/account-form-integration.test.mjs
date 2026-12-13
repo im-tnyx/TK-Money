@@ -513,11 +513,10 @@ test('icon policy preserves weight-200 linked payment modes and weight-300 accou
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const tabs = read('src/shared/ui/bottom-navigation.tsx');
   const tokens = read('src/shared/theme/tokens/components/account-form.ts');
-  // The owner-approved keypad Backspace is the sole weight-400 exception.
-  const accountIcons = icons.replace(/  backspace: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: '[^']+',\s*\},/, '');
-  assert.match(icons, /backspace: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
-  assert.equal((icons.match(/weight: 400/g) ?? []).length, 1);
-  assert.doesNotMatch(accountIcons, /weight: 400/);
+  // Only owner-approved keypad and Backup glyphs may use weight 400.
+  const weight400 = [...icons.matchAll(/^\s*(\w+): \{\s*weight: 400, viewBox: '0 -960 960 960'/gm)].map(match => match[1]).sort();
+  assert.deepEqual(weight400, ['add_to_drive', 'backspace', 'cloud', 'cloud_done', 'cloud_lock', 'cloud_off', 'cloud_upload']);
+  assert.equal((icons.match(/weight: 400/g) ?? []).length, weight400.length);
   assert.match(more, /name="database" weight=\{200\} size=\{iconTokens.settingsRow\}/);
   assert.match(tabs, /account: 'database'/);
   assert.match(tabs, /weight=\{focused \? 300 : 200\}/);
@@ -535,11 +534,10 @@ test('bottom sheet radios use real light variants without changing default payme
   const control = read('src/shared/ui/selection-control.tsx');
   assert.match(icons, /const lightSymbols = \{[\s\S]*?radio_button_checked: symbols\.radio_button_checked,[\s\S]*?radio_button_unchecked: symbols\.radio_button_unchecked,/);
   assert.match(control, /name=\{selected \? 'radio_button_checked' : 'radio_button_unchecked'\} weight=\{200\} size=\{iconTokens\.sheetRadio\}/);
-  // The owner-approved keypad Backspace is the sole weight-400 exception.
-  const accountIcons = icons.replace(/  backspace: \{\s*weight: 400, viewBox: '0 -960 960 960',\s*d: '[^']+',\s*\},/, '');
-  assert.match(icons, /backspace: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
-  assert.equal((icons.match(/weight: 400/g) ?? []).length, 1);
-  assert.doesNotMatch(accountIcons, /weight: 400/);
+  // Only owner-approved keypad and Backup glyphs may use weight 400.
+  const weight400 = [...icons.matchAll(/^\s*(\w+): \{\s*weight: 400, viewBox: '0 -960 960 960'/gm)].map(match => match[1]).sort();
+  assert.deepEqual(weight400, ['add_to_drive', 'backspace', 'cloud', 'cloud_done', 'cloud_lock', 'cloud_off', 'cloud_upload']);
+  assert.equal((icons.match(/weight: 400/g) ?? []).length, weight400.length);
 });
 
 test('linked rows, group typography, credit card icons and investment date share compact form metrics', () => {
