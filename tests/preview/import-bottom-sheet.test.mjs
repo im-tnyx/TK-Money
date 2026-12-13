@@ -74,3 +74,9 @@ test('expanded import requirements end without an extra trailing content gutter'
   assert.match(content, /panelOuter: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingTop: spacing.lg \}/);
   assert.match(content, /filePanel: \{ alignSelf: 'stretch', borderWidth: size.dp1, borderStyle: 'dashed', borderRadius: radius.xl, padding: spacing.lg/);
 });
+
+test('import footer halves prompt and action gaps without changing panel padding', () => {
+  const content = read('src/features/settings/import-flow-content.tsx');
+  assert.match(content, /filePanel: \{ alignSelf: 'stretch', borderWidth: size.dp1, borderStyle: 'dashed', borderRadius: radius.xl, padding: spacing.lg, gap: spacing.sm, alignItems: 'center' \}/);
+  assert.match(content, /filePrompt: \{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: size.dp6 \}/);
+});

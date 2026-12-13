@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   dim: { opacity: opacity.opacity65 },
   requirements: { gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: layout.cardHorizontalPadding },
   panelOuter: { paddingHorizontal: layout.cardHorizontalPadding, paddingTop: spacing.lg },
-  filePanel: { alignSelf: 'stretch', borderWidth: size.dp1, borderStyle: 'dashed', borderRadius: radius.xl, padding: spacing.lg, gap: spacing.lg, alignItems: 'center' },
-  filePrompt: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
+  filePanel: { alignSelf: 'stretch', borderWidth: size.dp1, borderStyle: 'dashed', borderRadius: radius.xl, padding: spacing.lg, gap: spacing.sm, alignItems: 'center' },
+  filePrompt: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: size.dp6 },
   fileCopy: { flexShrink: 1, minWidth: 0, gap: size.dp4 },
 });
