@@ -25,7 +25,7 @@ function fail(): never { throw new Error('V2 backup authentication failed'); }
 async function randomBytes(random: (size: number) => Promise<Uint8Array>, size: number) {
   const value = await random(size);
   if (!(value instanceof Uint8Array) || value.length !== size) fail();
-  return value.slice();
+  try { return value.slice(); } finally { value.fill(0); }
 }
 function validateRoots(mode: V2Mode, roots: V2Roots) {
   if (!roots || !(roots.device?.root instanceof Uint8Array) || roots.device.root.length !== 32 ||
@@ -39,13 +39,41 @@ function validateRoots(mode: V2Mode, roots: V2Roots) {
 export async function deriveV2PasswordRoot(password: string, salt: Uint8Array): Promise<Uint8Array> {
   requireBackupPassword(password);
   if (!(salt instanceof Uint8Array) || salt.length !== 16) fail();
-  return pbkdf2Async(sha256, password, salt, { c: V2_PASSWORD_ITERATIONS, dkLen: 32, asyncTick: 10 });
+  const encoded = utf8ToBytes(password);
+  try { return await pbkdf2Async(sha256, encoded, salt, { c: V2_PASSWORD_ITERATIONS, dkLen: 32, asyncTick: 10 }); }
+  finally { encoded.fill(0); }
+}
+function requireBoundedPayload(value: unknown) {
+  let bytes = 0;
+  function count(v: unknown, depth: number) {
+    if (depth > 20 || bytes > MAX_BACKUP_BYTES) fail();
+    if (typeof v === 'string') {
+      bytes += 2;
+      for (let i = 0; i < v.length; i++) {
+        const c = v.charCodeAt(i);
+        if (c < 32 || c >= 0xd800 && c <= 0xdfff) {
+          if (c >= 0xd800 && c <= 0xdbff && i + 1 < v.length && v.charCodeAt(i + 1) >= 0xdc00 && v.charCodeAt(i + 1) <= 0xdfff) { bytes += 4; i++; }
+          else bytes += c === 8 || c === 9 || c === 10 || c === 12 || c === 13 ? 2 : 6;
+        } else bytes += c === 34 || c === 92 ? 2 : c < 128 ? 1 : c < 2048 ? 2 : 3;
+        if (bytes > MAX_BACKUP_BYTES) fail();
+      }
+    } else if (v === null) bytes += 4;
+    else if (typeof v === 'number' || typeof v === 'boolean') bytes += String(v).length;
+    else if (Array.isArray(v)) { bytes += 2 + Math.max(0, v.length - 1); for (const entry of v) count(entry, depth + 1); }
+    else if (v && typeof v === 'object') {
+      const entries = Object.entries(v); bytes += 2 + Math.max(0, entries.length - 1);
+      for (const [key, entry] of entries) { count(key, depth + 1); bytes++; count(entry, depth + 1); }
+    } else fail();
+    if (bytes > MAX_BACKUP_BYTES) fail();
+  }
+  count(value, 0);
 }
 export async function sealV2Backup(payload: BackupPayload, mode: V2Mode, roots: V2Roots,
   random: (size: number) => Promise<Uint8Array>): Promise<string> {
   if (mode !== 'off' && mode !== 'on') fail();
   validateRoots(mode, roots);
   validateBackupPayload(payload);
+  requireBoundedPayload(payload); // Count UTF-8 JSON bytes without allocating the serialized payload.
   const plaintext = utf8ToBytes(JSON.stringify(payload));
   if (plaintext.length > MAX_BACKUP_BYTES) { plaintext.fill(0); fail(); }
   let dek: Uint8Array | undefined, backupId: Uint8Array | undefined, payloadNonce: Uint8Array | undefined;

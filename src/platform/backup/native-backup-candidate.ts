@@ -1,0 +1,76 @@
+import { admitBackupDevelopment, requireBackupDevelopment, type BackupDevelopmentAdmission } from '../../data/backup/development-admission';
+import { createProtectedCustody, CustodyError } from '../../data/backup/protected-custody';
+import { createDurableCloudJournal } from '../../data/backup/durable-cloud-journal';
+import { createDevelopmentV2Artifacts, captureDevelopmentBackupPayload } from '../../data/backup/v2-artifacts';
+import { withBackupPreferences } from '../../data/backup/preference-snapshot';
+import type { DatabaseSnapshot } from '../../data/backup/snapshot';
+import { isIssuedV10RuntimeAdmission, type V10RuntimeAdmission } from '../accounts/v10-runtime-admission';
+import { openLocalBackupFiles, verifyBackupDirectory } from './local-backup-files';
+import { createNativeProtectedStore } from './native-protected-store';
+import { createNativeBackupMetadata } from './native-backup-metadata';
+
+/** Explicit harness entry only. Never called by startup, the Backup UI, providers, or TaskManager. */
+export async function openNativeBackupCandidate(input: {
+  syntheticData: true; androidBackupExclusionVerified: boolean; admission: V10RuntimeAdmission;
+  owner: { captureBackup<T>(work: (capture: () => Promise<DatabaseSnapshot>) => Promise<T>): Promise<T>;
+    backupUnavailableReason(): string | null };
+}) {
+  const { AppState, Platform } = await import('react-native');
+  const { default: Constants } = await import('expo-constants');
+  if (!__DEV__ || input.syntheticData !== true || !isIssuedV10RuntimeAdmission(input.admission) ||
+    input.admission.kind !== 'development' || input.admission.platform !== Platform.OS || !['android', 'ios'].includes(Platform.OS) ||
+    Constants.executionEnvironment === 'storeClient' ||
+    Platform.OS === 'android' && input.androidBackupExclusionVerified !== true) throw new CustodyError('unavailable');
+  // Expo Go bundles remain compatible, but native custody acceptance requires an isolated authorized development binary.
+  const secure = await import('expo-secure-store');
+  const { getRandomBytesAsync } = await import('expo-crypto');
+  const { openDatabaseAsync, defaultDatabaseDirectory } = await import('expo-sqlite');
+  const { Paths } = await import('expo-file-system');
+  verifyBackupDirectory(input.admission, defaultDatabaseDirectory, Paths.document.uri);
+  let closed = false;
+  function assertWindow() {
+    if (closed || AppState.currentState !== 'active') throw new CustodyError('locked');
+    if (input.owner.backupUnavailableReason()) throw new CustodyError('unavailable');
+  }
+  assertWindow();
+  const runtimeBytes = await getRandomBytesAsync(16);
+  let admission: BackupDevelopmentAdmission;
+  try { admission = admitBackupDevelopment({ development: __DEV__, dataset: 'synthetic',
+    runtimeId: Array.from(runtimeBytes, b => b.toString(16).padStart(2, '0')).join('') }); }
+  finally { runtimeBytes.fill(0); }
+  // Separate files from the canonical financial DB. Cross-runtime SQL locks protect SecureStore's multi-record protocol.
+  const lock = await openDatabaseAsync('tk-money-backup-custody-candidate-v1.db', { useNewConnection: true });
+  let metadata: Awaited<ReturnType<typeof openDatabaseAsync>> | undefined;
+  try {
+    metadata = await openDatabaseAsync('tk-money-backup-journal-candidate-v1.db', { useNewConnection: true });
+    const journalDatabase = metadata;
+    await lock.execAsync('PRAGMA busy_timeout = 5000; PRAGMA synchronous = FULL; CREATE TABLE IF NOT EXISTS custody_lock (id INTEGER PRIMARY KEY CHECK (id = 1), revision INTEGER NOT NULL); INSERT OR IGNORE INTO custody_lock VALUES (1, 0)');
+    const store = createNativeProtectedStore(secure, { assertWindow,
+      async exclusive<T>(work: () => Promise<T>) {
+        let result: T;
+        await lock.withExclusiveTransactionAsync(async transaction => {
+          await transaction.execAsync('PRAGMA busy_timeout = 5000');
+          const durability = await transaction.getFirstAsync<{ synchronous: number }>('PRAGMA synchronous');
+          if (!durability || durability.synchronous < 2) throw new CustodyError('unavailable');
+          await transaction.runAsync('UPDATE custody_lock SET revision = revision WHERE id = 1');
+          assertWindow(); result = await work(); assertWindow();
+        });
+        return result!;
+      },
+    });
+    const custody = createProtectedCustody(admission, store, getRandomBytesAsync);
+    const files = await openLocalBackupFiles(input.admission, { candidate: admission });
+    const artifacts = createDevelopmentV2Artifacts(admission, files, work => custody.withKeys(roots => work(roots)), getRandomBytesAsync);
+    const journal = createDurableCloudJournal(admission, await createNativeBackupMetadata(metadata),
+      work => custody.withKeys((_roots, integrity) => work(integrity)));
+    const subscription = AppState.addEventListener('change', state => { if (state !== 'active') custody.invalidate(); });
+    return Object.freeze({ admission, custody, journal,
+      async createArtifact(operationId: string) {
+        requireBackupDevelopment(admission); assertWindow();
+        const payload = await captureDevelopmentBackupPayload(input.owner, withBackupPreferences, assertWindow, () => new Date().toISOString());
+        return artifacts.create(operationId, async () => payload);
+      },
+      async close() { closed = true; custody.invalidate(); subscription.remove(); await Promise.allSettled([journalDatabase.closeAsync(), lock.closeAsync()]); },
+    });
+  } catch (error) { await Promise.allSettled([metadata?.closeAsync(), lock.closeAsync()]); throw error; }
+}

@@ -10,13 +10,13 @@ export type NativeBackupFileOperations = Readonly<{
   entries(): readonly NativeBackupFile[];
   move(source: string, target: string, options: Parameters<File['move']>[1]): ReturnType<File['move']>;
 }>;
-export function createNativeBackupFileAdapter(native: NativeBackupFileOperations): BackupFiles {
+export function createNativeBackupFileAdapter(native: NativeBackupFileOperations, maximumBytes = MAX_CONTAINER_BYTES): BackupFiles {
   const name = (id: string, temporary = false) => {
     if (!/^[a-f0-9]{32}$/.test(id)) throw new Error('Invalid backup identity');
     return id + (temporary ? '.incomplete' : '.tkmoneybackup');
   };
   const checked = (entry: NativeBackupFile) => {
-    if (!entry.exists || !Number.isSafeInteger(entry.size) || entry.size < 0 || entry.size > MAX_CONTAINER_BYTES) throw new Error('Backup size unavailable or too large');
+    if (!entry.exists || !Number.isSafeInteger(entry.size) || entry.size < 0 || entry.size > maximumBytes) throw new Error('Backup size unavailable or too large');
     return entry.size;
   };
   return Object.freeze({
@@ -30,7 +30,7 @@ export function createNativeBackupFileAdapter(native: NativeBackupFileOperations
       return result.sort((a, b) => a.id.localeCompare(b.id));
     },
     async create(id, content) {
-      if (content.length > MAX_CONTAINER_BYTES || native.file(name(id)).exists) throw new Error('Backup file unavailable');
+      if (content.length > maximumBytes || native.file(name(id)).exists) throw new Error('Backup file unavailable');
       const temporary = native.file(name(id, true));
       temporary.create({ overwrite: false }); // Synchronous in the pinned SDK; throws are propagated.
       await temporary.write(content); // Promise<void>; verification must not race this write.

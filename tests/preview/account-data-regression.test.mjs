@@ -86,9 +86,12 @@ const requiredFiles = Object.freeze([
   "synthetic-accounts-owner.test.ts",
   "v10-runtime-admission.test.ts",
   "v2-backup-contract.test.ts",
-  "v2-recovery.test.ts"
+  "v2-recovery.test.ts",
+  "protected-backup-custody.test.ts",
+  "durable-cloud-journal.test.ts",
+  "v2-native-artifacts.test.ts"
 ]);
-const expectedCases = 1151; // DBR.01C: three coordinator, one six-group codec and three recovery cases.
+const expectedCases = 1171; // DBR.01D: ten custody, six durable journal and four native-artifact host cases added.
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {
