@@ -237,3 +237,6 @@ More > Data & Backup uses the pinned original home_storage weight-200 optical-si
 
 
 Data Management Export and Import rows use paired 24dp weight-200 file outline icons: original pinned upload_file with upward arrow and documented local download_file with the same outline and a vertically reflected downward arrow. Existing row tint, callbacks and admission remain unchanged.
+
+
+Backup and Restore rows use paired local original storage_backup and storage_restore icons, same rounded storage drive with two indicator dots and opposite arrows. Both use the existing 24dp settings-row size and weight-200 outline geometry, primary theme tint; no changes to backup/restore admission or execution.

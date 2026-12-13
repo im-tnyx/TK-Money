@@ -400,3 +400,20 @@ test('Export and Import use matching weight-200 file glyphs with opposite interi
   assert.equal(up.slice(up.indexOf('Z') + 1), down.slice(down.indexOf('Z') + 1));
   assert.match(assets, /e71d5344af20cb7ae9f89bc0f43c0bee7be3d970/);
 });
+
+
+test('Backup and Restore use the approved matching light storage drive icons', () => {
+  const screen = read('src/features/settings/data-backup-screen.tsx');
+  const icons = read('src/shared/ui/material-symbol.tsx');
+  const assets = read('src/shared/assets/material-symbols/README.md');
+  assert.match(screen, /label="Backup" onPress=\{props.openManageBackup\} disabled=\{props.state.busy \|\| props.management.state.busy\}\s+leading=\{<MaterialSymbol name="storage_backup" size=\{iconTokens.settingsRow\} color=\{colors.textPrimary\}/);
+  assert.match(screen, /label="Restore" onPress=\{props.management.openRestore\} disabled=\{!props.management.canOpen \|\| props.visible\} separator\s+leading=\{<MaterialSymbol name="storage_restore" size=\{iconTokens.settingsRow\} color=\{colors.textPrimary\}/);
+  const glyph = name => icons.match(new RegExp('  ' + name + ": \\{\\s*weight: 200, viewBox: '0 -960 960 960',\\s*d: '([^']+)'"))?.[1];
+  const up = glyph('storage_backup');
+  const down = glyph('storage_restore');
+  assert.ok(up && down);
+  assert.ok(up.startsWith('M464-520v-290'));
+  assert.ok(down.startsWith('M464-872v290'));
+  assert.equal(up.slice(up.indexOf('Z') + 1), down.slice(down.indexOf('Z') + 1));
+  assert.match(assets, /local original vector glyphs based on the owner-approved storage-drive\/up-down-arrow visual reference/);
+});

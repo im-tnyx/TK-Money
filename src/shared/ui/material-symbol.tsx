@@ -4,10 +4,20 @@ import { resolveDisclosureOpticalGeometry, type TightDisclosureSymbolName } from
 import { resolveToolbarOpticalViewBox, type ToolbarOpticalSymbolName } from './toolbar-optical-geometry';
 
 // Google Material Symbols Outlined, FILL=0, GRAD=0, optical size 24 unless documented.
-// Glyphs use original SVG paths from Google's pinned repository, except the documented currency_exchange and download_file arrow adaptations.
+// Glyphs use pinned Google SVG paths, documented arrow adaptations, and the local storage backup/restore pair.
 // Default actions, Bank Payment Modes, account groups and sheet controls use wght 200; account field glyphs use 300.
 // Source revisions and verification limitations: ../assets/material-symbols/README.md.
 const symbols = {
+  // Local owner-approved storage drive pair, 32-unit outline on the 960-unit canvas (weight 200).
+  // Only the arrow is reflected; both use the same drive outline and indicator dots.
+  storage_backup: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M464-520v-290L352-698l-23-23 151-151 151 151-23 23-112-112v290ZM172-380h616Q860-380 860-308v136Q860-100 788-100H172Q100-100 100-172v-136Q100-380 172-380ZM172-348Q132-348 132-308v136Q132-132 172-132h616Q828-132 828-172v-136Q828-348 788-348H172ZM240-260a20 20 0 1 0 0 40a20 20 0 1 0 0-40ZM400-260a20 20 0 1 0 0 40a20 20 0 1 0 0-40Z',
+  },
+  storage_restore: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M464-872v290L352-694l-23 23 151 151 151-151-23-23-112 112v-290ZM172-380h616Q860-380 860-308v136Q860-100 788-100H172Q100-100 100-172v-136Q100-380 172-380ZM172-348Q132-348 132-308v136Q132-132 172-132h616Q828-132 828-172v-136Q828-348 788-348H172ZM240-260a20 20 0 1 0 0 40a20 20 0 1 0 0-40ZM400-260a20 20 0 1 0 0 40a20 20 0 1 0 0-40Z',
+  },
   // Original Google FILL=0, wght=200, GRAD=0, opsz=20.
   upload_file: {
     weight: 200, viewBox: '0 -960 960 960',

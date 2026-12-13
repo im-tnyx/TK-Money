@@ -208,3 +208,7 @@ Prior HEAD `7fb8ce2b11afe629640ab03be6f60b2ddad09fd1`. Replace only Data & Backu
 
 ### Matching Export and Import file icons (owner approved)
 Prior HEAD `a554f4ff85ef6a712d247028be00d9de136bad12`; prior Expo mobile checks 49095545497 passed. Replace only Export data notes and Import data checkbook glyphs with upload_file and local download_file companion, both 24dp/weight 200/opsz 20. Original pinned upload_file SVG used for Export; Import mirrors only its interior arrow vertically about y=-405.54, preserving the identical document silhouette. Upstream file_download is a tray icon, not the matching file outline. Original provenance and adaptation recorded. No changes to navigation, import/export execution, or safety gates. Focused source checks passed; exact-head CI and device visuals pending.
+
+
+### Matching Backup and Restore storage icons (owner approved)
+Prior HEAD `a756c35eeacba369f686f09ed6650b8a8d04c00e`; exact-head Expo mobile checks 49096423828 passed. Replace only Backup save and Restore autorenew glyphs with original local storage_backup/storage_restore vectors based on approved visual reference. Both use 24dp settingsRow canvas, weight-200 geometry (32-unit main outline), same rounded drive and dots, reflected arrow. No external asset or runtime dependency. Existing callbacks, availability, theme and row geometry unchanged. Source checks and provenance recorded; exact-head CI and device visual acceptance pending.
