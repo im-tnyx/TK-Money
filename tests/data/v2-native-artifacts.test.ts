@@ -53,6 +53,13 @@ test('protected Off/On enrollment integrates the existing verified artifact life
     assert.deepEqual(await openV2Backup(on.content, { kind: 'password', password: first }), payload);
     assert.deepEqual(await openV2Backup(on.content, { kind: 'recovery-code', code: recoveryCode }), payload);
     await old.verifyRemote(old.content); await on.verifyRemote(on.content);
+    const restart = createProtectedCustody(candidateAdmission(), f.store, f.random); assert.equal(await restart.inspect(), 'ready');
+    const reloaded = createDevelopmentV2Artifacts(candidateAdmission(), artifacts.port, work => restart.withKeys(roots => work(roots)), candidateRandom);
+    const retained = await reloaded.load(old.id); assert.equal(retained.content, old.content); await retained.verifyRemote(old.content);
+    const corrupt = artifacts.final.get(old.id)!; artifacts.final.set(old.id, corrupt.slice(0, -1));
+    await assert.rejects(reloaded.load(old.id)); artifacts.final.set(old.id, corrupt);
+    assert.equal(await restart.inspect(), 'ready');
+    artifacts.final.set('f'.repeat(32), old.content); await assert.rejects(reloaded.load('f'.repeat(32)));
     await assert.rejects(openV2Backup(on.content, { kind: 'password', password: second }));
     assert.deepEqual(rows(path), prior); assert.deepEqual(payload.preferences, preferences);
     assert.equal(payload.database.accountCount, 7);

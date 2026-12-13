@@ -22,7 +22,26 @@ assertAdmission: () => void, now: () => string): Promise<BackupPayload> {
 export function createDevelopmentV2Artifacts(admission: BackupDevelopmentAdmission, files: BackupFiles,
   withRoots: <T>(work: (roots: V2Roots) => Promise<T>) => Promise<T>, random: (size: number) => Promise<Uint8Array>) {
   requireBackupDevelopment(admission);
+  function verified(saved: { id: string; createdAt: string; content: string; digest: string }): VerifiedLocalArtifact {
+    return Object.freeze({ ...saved, async verifyRemote(raw: string) {
+      requireBackupDevelopment(admission);
+      if (raw !== saved.content) throw new Error('Remote bytes differ');
+      await withRoots(async current => { await openV2Backup(raw, { kind: 'device', ...current.device }); });
+    } });
+  }
   return Object.freeze({
+    async load(artifactId: string): Promise<VerifiedLocalArtifact> {
+      requireBackupDevelopment(admission);
+      if (!/^[a-f0-9]{32}$/.test(artifactId)) throw new Error('Invalid artifact identity');
+      const saved = await withRoots(async roots => {
+        const content = await files.read(artifactId, 'final');
+        const envelope = inspectV2StructureForReview(content);
+        if (envelope.header.backupId !== artifactId) throw new Error('Artifact identity mismatch');
+        const payload = await openV2Backup(content, { kind: 'device', ...roots.device });
+        return { id: artifactId, createdAt: payload.createdAt, content, digest: backupDigest(content) };
+      });
+      return verified(saved); // Coordinator also compares the durable pending tuple/digest before reconciliation.
+    },
     async create(operationId: string, capture: () => Promise<BackupPayload>): Promise<VerifiedLocalArtifact> {
       requireBackupDevelopment(admission);
       if (!/^[a-f0-9]{32}$/.test(operationId)) throw new Error('Invalid operation identity');
@@ -42,11 +61,7 @@ export function createDevelopmentV2Artifacts(admission: BackupDevelopmentAdmissi
         // Remote reconciliation must retain that tuple and digest. No secret is captured by the returned verifier.
         return { id: receipt.id, createdAt: receipt.createdAt, content, digest: receipt.digest };
       });
-      return Object.freeze({ ...saved, async verifyRemote(raw: string) {
-        requireBackupDevelopment(admission);
-        if (raw !== saved.content) throw new Error('Remote bytes differ');
-        await withRoots(async current => { await openV2Backup(raw, { kind: 'device', ...current.device }); });
-      } });
+      return verified(saved);
     },
   });
 }

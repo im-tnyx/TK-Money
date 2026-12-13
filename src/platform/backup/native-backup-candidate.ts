@@ -65,6 +65,7 @@ export async function openNativeBackupCandidate(input: {
       work => custody.withKeys((_roots, integrity) => work(integrity)));
     const subscription = AppState.addEventListener('change', state => { if (state !== 'active') custody.invalidate(); });
     return Object.freeze({ admission, custody, journal,
+      async loadArtifact(artifactId: string) { assertWindow(); return artifacts.load(artifactId); },
       async createArtifact(operationId: string) {
         requireBackupDevelopment(admission); assertWindow();
         const payload = await captureDevelopmentBackupPayload(input.owner, withBackupPreferences, assertWindow, () => new Date().toISOString());
