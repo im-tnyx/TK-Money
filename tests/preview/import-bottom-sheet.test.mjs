@@ -57,3 +57,12 @@ test('import footer uses a two-line prompt that matches current account-only cap
   assert.doesNotMatch(panel, /CSV, Excel|import transactions/);
   assert.match(content, /CSV, JSON and compatible TK Money v2 Excel/);
 });
+
+test('import footer uses the owner-selected original 20dp Material Symbols download glyph', () => {
+  const content = read('src/features/settings/import-flow-content.tsx');
+  const symbols = read('src/shared/ui/material-symbol.tsx');
+  const panel = content.slice(content.indexOf('export function ImportFilePanel'), content.indexOf('const styles ='));
+  assert.match(panel, /<MaterialSymbol name="download" size=\{size.dp20\} color=\{colors.textSecondary\} \/>/);
+  assert.doesNotMatch(panel, /name="download_file"/);
+  assert.match(symbols, /download: \{\s*weight: 400, viewBox: '0 -960 960 960',/);
+});

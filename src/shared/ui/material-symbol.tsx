@@ -32,6 +32,11 @@ const symbols = {
     weight: 200, viewBox: '0 -960 960 960',
     d: 'M464-289.23h32V-460l77 77 23.31-22.54L480-521.85 363.69-405.54l22.54 23.31L464-460v170.77ZM288.33-136Q264-136 248-152.15t-16-40.47v-574.76q0-24.32 16.15-40.47T288.62-824H596l132 132v499.38q0 24.32-16.16 40.47T671.34-136H288.33ZM568-664v-128H288.62q-9.24 0-16.93 7.69-7.69 7.69-7.69 16.93v574.76q0 9.24 7.69 16.93 7.69 7.69 16.93 7.69h382.76q9.24 0 16.93-7.69 7.69-7.69 7.69-16.93V-664H568ZM264-792v149-149 624-624Z',
   },
+  // Original Google download: FILL=0, wght=400, GRAD=0, opsz=20.
+  download: {
+    weight: 400, viewBox: '0 -960 960 960',
+    d: 'M480-336 288-528l51-51 105 105v-342h72v342l105-105 51 51-192 192ZM263.72-192Q234-192 213-213.15T192-264v-72h72v72h432v-72h72v72q0 29.7-21.16 50.85Q725.68-192 695.96-192H263.72Z',
+  },
   // Local companion: reflect only upload_file's interior arrow about y=-405.54.
   // Keep the original document outline, canvas, stroke geometry and weight.
   download_file: {
