@@ -16,7 +16,7 @@ export function StorageInformationScreen(p: ReturnType<typeof useStorageInformat
       <View style={styles.summary}>
         <MaterialTabIcon name="database" weight={300} size={iconTokens.backupSummary} color={colors.textPrimary} />
         <Text style={[typographyTokens.sheetTitle, fontStyle('600'), { color: colors.textPrimary }]}>{p.measuredTotal}</Text>
-        <Text accessibilityLiveRegion="polite" style={caption}>{p.busy ? 'Reading storage information…' : 'Measured local storage'}</Text>
+        <Text accessibilityLiveRegion="polite" style={caption}>{p.statusLabel}</Text>
       </View>
       <Text style={caption}>Database page allocation and local backup files only. Other app files, database journal files and cloud storage are not included.</Text>
     </Card>

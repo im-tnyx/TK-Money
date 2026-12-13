@@ -87,9 +87,11 @@ export function useDataManagement(backupBusy: boolean) {
     restoreFlow, restorePasswordRequired,
     restoreLocationRows: restoreLocationRows(restoreFlow.source),
     chooseRestoreSource: (source: 'local') => {
-      if (!admitted() || dialog !== 'restore' || restoreFlow.stage !== 'source') return;
-      tap(); session?.clearPreview(); setArtifactId(null);
+      if (!admitted() || !session || dialog !== 'restore' || restoreFlow.stage !== 'source') return;
+      tap(); session.clearPreview(); setArtifactId(null);
       dispatchRestore({ type: 'source', source });
+      submitted.current = true;
+      void session.inspectLocalBackups().finally(() => { submitted.current = false; });
     },
     state, dialog, artifactId, password, typed, setTyped, setPassword, copyConfirmed,
     resetState, resetDialog,
@@ -139,7 +141,7 @@ export function useDataManagement(backupBusy: boolean) {
     pickBackup: () => {
       if (!admitted() || !session || dialog !== 'restore' || restoreFlow.stage !== 'source') return;
       tap(); dispatchPasswordVisibility({ type: 'reset' }); submitted.current = true; const issued = generation.current;
-      void session.pickBackup().then(id => inspectSelectedBackup(id, 'file', issued)).catch(() => {}).finally(() => { submitted.current = false; });
+      void session.pickBackup().then(id => { if (id) return inspectSelectedBackup(id, 'file', issued); }).finally(() => { submitted.current = false; });
     },
     openCopy: (filename: string) => {
       if (!admitted() || dialog !== null || !/^[a-f0-9]{32}\.tkmoneybackup$/.test(filename)) return false;
@@ -167,7 +169,7 @@ export function useDataManagement(backupBusy: boolean) {
     openRestore: () => open('restore'), openExport: () => open('export'),
     openFinancialReset: () => open('reset-financial'), openAppReset: () => open('reset-app'),
     selectArtifact: (filename: string) => {
-      if (!admitted() || !session || dialog !== 'restore' || restoreFlow.stage !== 'source' || !/^[a-f0-9]{32}\.tkmoneybackup$/.test(filename)) return;
+      if (!admitted() || !session || dialog !== 'restore' || restoreFlow.stage !== 'source' || !/^[a-f0-9]{32}\.tkmoneybackup$/.test(filename) || !session.getSnapshot().restoreInventory?.some(file => file.id === filename)) return;
       tap(); dispatchPasswordVisibility({ type: 'reset' }); session.clearPreview(); submitted.current = true; const issued = generation.current;
       void inspectSelectedBackup(filename.slice(0, 32), 'local', issued).finally(() => { submitted.current = false; });
     },

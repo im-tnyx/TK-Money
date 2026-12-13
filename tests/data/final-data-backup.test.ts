@@ -201,3 +201,22 @@ test('cancelled import picker releases busy state without a preview or financial
   assert.equal(session.getSnapshot().importPreview, null);
   assert.equal(captures, 0);
 });
+
+test('restore inventory is independent of financial capture and picker cancellation differs from failure', async () => {
+  let captures = 0, mode = 'cancel';
+  const id = 'a'.repeat(32);
+  const session = createDataManagementSession({
+    unavailableReason: () => null, readArtifact: async () => '', validateImage: async () => {},
+    capture: async () => { captures++; throw Error('must not capture'); }, exportFile: async () => {},
+    listLocalBackups: async () => [{ id: id + '.tkmoneybackup', bytes: 10, status: 'not-rechecked' }, { id: id + '.incomplete', bytes: 10, status: 'incomplete' }],
+    pickBackup: async () => { throw Error(mode === 'cancel' ? 'File selection cancelled' : 'Permission denied'); },
+  });
+  await session.inspectLocalBackups();
+  assert.equal(session.getSnapshot().restoreInventory?.length, 1);
+  assert.equal(captures, 0);
+  assert.equal(await session.pickBackup(), null); assert.equal(session.getSnapshot().error, null);
+  mode = 'failure';
+  assert.equal(await session.pickBackup(), null); assert.match(session.getSnapshot().error ?? '', /Could not open/);
+  assert.equal(session.getSnapshot().busy, false);
+  session.clearPreview(); assert.equal(session.getSnapshot().restoreInventory, undefined);
+});

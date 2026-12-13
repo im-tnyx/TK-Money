@@ -46,6 +46,7 @@ export function getNativeDataManagement(owner: Owner, admission: V10RuntimeAdmis
     importRecords: records => withBackupPreferences(preferences => owner.importCashRecords(records, preferences)),
     saveFile: async (bytes, extension) => { if (unavailableReason()) throw Error('File unavailable'); return savePortableFile(bytes, extension); },
     unavailableReason,
+    listLocalBackups: async () => (await openLocalBackupFiles(admission, { createDirectory: false })).list(),
     listFiles: async () => (await openLocalBackupFiles(admission, { createDirectory: false })).list(),
     readArtifact: async id => external.has(id) ? new TextDecoder('utf-8', { fatal: true }).decode(external.get(id)!) : (await openLocalBackupFiles(admission)).read(id, 'final'),
     validateImage: payload => validateRestoreImage(payload, openMemoryValidation),

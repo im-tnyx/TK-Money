@@ -85,7 +85,7 @@ const requiredFiles = Object.freeze([
   "synthetic-accounts-owner.test.ts",
   "v10-runtime-admission.test.ts"
 ]);
-const expectedCases = 1129; // 1127 prior cases + 2 import sample/cancellation cases
+const expectedCases = 1130; // 1129 prior cases + restore inventory/picker case
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {

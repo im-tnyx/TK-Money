@@ -531,7 +531,7 @@ test('storage information shows measured database and backup categories without 
   assert.match(screen, /Database information/);
   assert.match(screen, /label="Database size" value=\{p.databaseSize\}/);
   assert.match(screen, /label="Schema version" value=\{p.schemaVersion\}/);
-  assert.match(screen, /Measured local storage/);
+  assert.match(screen, /p.statusLabel/);
   assert.match(screen, /label="Local backup storage" value=\{p.localBytes\}/);
   assert.doesNotMatch(screen, /Total local data size|Other local data|Cloud storage used|useState|useEffect/);
   assert.match(hook, /storageInformationModel\(report\)/);
@@ -577,8 +577,20 @@ test('Storage information uses consistent missing-value placeholders on first lo
   assert.match(model, /const missingValue = '-'/);
   assert.doesNotMatch(model, /'Unavailable'/);
   assert.match(screen, /\{p.measuredTotal\}<\/Text>/);
-  assert.match(screen, /p.busy \? 'Reading storage information…' : 'Measured local storage'/);
+  assert.match(screen, /p.statusLabel/);
   assert.match(screen, /label="Refresh information" onPress=\{p.refresh\} disabled=\{p.busy\}/);
   assert.match(session, /async inspectStorage\(\) \{\s*if \(state.busy\) return; update\(\{ busy: true, storageReport: null \}\)/);
   assert.match(hook, /refresh: \(\) => \{ if \(session\) void session.inspectStorage\(\); \}/);
+});
+
+test('restore loads its own inventory and reports picker failure without menu inspection', () => {
+  const hook = read('src/features/settings/use-data-management.ts');
+  const view = read('src/features/settings/restore-flow-content.tsx');
+  const session = read('src/data/maintenance/management-session.ts');
+  assert.match(hook, /void session.inspectLocalBackups\(\)/);
+  assert.match(view, /m.state.restoreInventory/);
+  assert.doesNotMatch(view, /state.history/);
+  assert.match(session, /async pickBackup\(\): Promise<string \| null>/);
+  assert.match(session, /Could not open the selected backup/);
+  assert.match(hook, /session.getSnapshot\(\).restoreInventory\?\.some/);
 });

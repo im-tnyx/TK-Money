@@ -8,7 +8,7 @@ import { RestoreFlowContent } from './restore-flow-content';
 import { ResetPreviewContent } from './reset-preview-content';
 import { ImportFilePanel, ImportFlowContent } from './import-flow-content';
 import type { useDataBackup } from './use-data-backup';
-export function DataManagementSheet({ management: m, state, providerOptions, reduceMotion }: ReturnType<typeof useDataBackup>) {
+export function DataManagementSheet({ management: m, providerOptions, reduceMotion }: ReturnType<typeof useDataBackup>) {
   const { colors, fontStyle } = useAppTheme();
   const body = [typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }];
   const caption = [typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }];
@@ -44,7 +44,7 @@ export function DataManagementSheet({ management: m, state, providerOptions, red
           onPress={m.resetState.stage === 'confirm' ? m.startResetPreview : m.pressDismiss} width="full" /> : undefined}>
     {m.resetDialog ? <ResetPreviewContent completeApp={m.dialog === 'reset-app'} state={m.resetState} disclosure={m.disclosure} /> : m.dialog === 'import' ? <ImportFlowContent management={m} /> : m.dialog === 'export' ? <><OptionRow profile="emphasis" label="CSV" selected={m.format === 'csv'} disabled={!m.canOpen} onPress={() => m.setFormat('csv')} />
       <OptionRow profile="emphasis" label="JSON" selected={m.format === 'json'} disabled={!m.canOpen} onPress={() => m.setFormat('json')} />
-      <OptionRow profile="emphasis" label="Excel (.xlsx)" selected={m.format === 'xlsx'} disabled={!m.canOpen} onPress={() => m.setFormat('xlsx')} /><Text style={caption}>Export contains unencrypted, sensitive financial records, including accounts, ledger history and financial evidence. Anyone with access to the selected folder may read them. Choose a trusted location. Export is not an encrypted backup and cannot be restored by this app. The app does not upload or sync automatically. Your chosen OS provider may transfer the file.</Text></> : m.dialog === 'restore' ? <RestoreFlowContent management={m} state={state} providerOptions={providerOptions} /> : null}
+      <OptionRow profile="emphasis" label="Excel (.xlsx)" selected={m.format === 'xlsx'} disabled={!m.canOpen} onPress={() => m.setFormat('xlsx')} /><Text style={caption}>Export contains unencrypted, sensitive financial records, including accounts, ledger history and financial evidence. Anyone with access to the selected folder may read them. Choose a trusted location. Export is not an encrypted backup and cannot be restored by this app. The app does not upload or sync automatically. Your chosen OS provider may transfer the file.</Text></> : m.dialog === 'restore' ? <RestoreFlowContent management={m} providerOptions={providerOptions} /> : null}
     {m.state.busy && <Text accessibilityLiveRegion="polite" style={caption}>{m.state.phase}</Text>}
     {m.state.error && <Text accessibilityRole="alert" style={[body, { color: colors.destructive }]}>{m.state.error}</Text>}
   </BottomSheet>;

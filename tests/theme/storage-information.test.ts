@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { DatabaseSnapshot, Cell } from '../../src/data/backup/snapshot';
 import { projectStorageReport } from '../../src/data/maintenance/storage-report';
-import { storageInformationModel } from '../../src/features/settings/storage-information-model';
+import { storageInformationModel, storageStatusLabel } from '../../src/features/settings/storage-information-model';
 
 const cell = (value: string): Cell => ({ type: 'text', value });
 const database = {
@@ -57,4 +57,12 @@ test('first load and refresh placeholders cover every metric while preserving me
     measuredTotal: '0 B', databaseSize: '0 B', localBytes: '0 B', schemaVersion: '11',
     accounts: '0', archived: '0', transactions: '0', backups: '0',
   });
+});
+
+test('storage status never claims an unmeasured total was measured', () => {
+  assert.match(storageStatusLabel(null, true), /Reading/);
+  assert.match(storageStatusLabel(null, false), /Refresh to retry/);
+  const report = projectStorageReport(database, null);
+  assert.match(storageStatusLabel(report, false), /Local backup storage not measured/);
+  assert.equal(storageStatusLabel(projectStorageReport(database, []), false), 'Measured local storage');
 });

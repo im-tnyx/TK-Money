@@ -8,13 +8,13 @@ import { iconTokens, spacing, typographyTokens } from '../../shared/theme/tokens
 import { humanBytes } from '../../shared/format/bytes';
 import type { useDataBackup } from './use-data-backup';
 
-type Props = Pick<ReturnType<typeof useDataBackup>, 'management' | 'state' | 'providerOptions'>;
-export function RestoreFlowContent({ management: m, state, providerOptions }: Props) {
+type Props = Pick<ReturnType<typeof useDataBackup>, 'management' | 'providerOptions'>;
+export function RestoreFlowContent({ management: m, providerOptions }: Props) {
   const { colors, fontStyle } = useAppTheme();
   const caption = [typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }];
   const body = [typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }];
   const flow = m.restoreFlow;
-  const files = state.history.filter(file => file.status !== 'incomplete');
+  const files = m.state.restoreInventory;
   if (flow.stage === 'source') return <>
     <Card>
       <SelectionRow label="Local Storage" onPress={() => m.chooseRestoreSource('local')} disabled={!m.canOpen}
@@ -27,9 +27,9 @@ export function RestoreFlowContent({ management: m, state, providerOptions }: Pr
     </Card>
     {flow.source === 'local' && <>
       <Text style={caption}>Local backups</Text>
-      {files.length > 0 ? <Card>{files.map((item, index) => <SelectionRow key={item.id} label={m.state.verifiedArtifacts?.[item.id.slice(0, 32)]?.createdAt ?? item.id}
+      {files && files.length > 0 ? <Card>{files.map((item, index) => <SelectionRow key={item.id} label={m.state.verifiedArtifacts?.[item.id.slice(0, 32)]?.createdAt ?? item.id}
         subtitle={humanBytes(item.bytes)} separator={index > 0} onPress={() => m.selectArtifact(item.id)} disabled={!m.canOpen} />)}</Card>
-        : <Text style={caption}>No finalized local backup observed. Choose a file or refresh Storage information.</Text>}
+        : <Text style={caption}>{files === undefined ? 'Checking local backups…' : files === null ? 'Local backup inventory could not be read. Retry Local Storage.' : 'No finalized local backups found. Choose a backup file.'}</Text>}
     </>}
     <Text style={caption}>Cloud account connection is unavailable in this build.</Text>
   </>;

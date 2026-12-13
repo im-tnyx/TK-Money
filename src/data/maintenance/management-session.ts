@@ -2,6 +2,7 @@ import { backupDigest, inspectBackupEncryption, openBackup, type BackupPayload }
 import { publicFinancialRecords, type FinancialRecord } from '../records/mapping';
 import { encodeRecords, type RecordFileFormat } from '../records/formats';
 import { planCashImport } from '../records/import-plan';
+import type { BackupFileInfo } from '../backup/artifacts';
 import { createImportSample } from '../records/import-sample';
 import { nativeMaintenanceUnavailable } from './availability';
 import type { MaintenanceKind } from './preference-policy';
@@ -10,7 +11,7 @@ export type { StorageReport } from './storage-report';
 export type RestoreCandidate = Readonly<{ artifactId: string; digest: string; encryption: 'on'; bytes: number }>;
 export type RestorePreview = Readonly<{ artifactId: string; digest: string; createdAt: string; schemaVersion: 11; accountCount: number; recordCount: number; bytes: number }>;
 export type ImportPreview = Readonly<{ accounts: number; duplicates: number; items: readonly { name: string; currency: string; amount: string }[]; format: RecordFileFormat }>;
-export type ManagementState = Readonly<{ storageReport?: StorageReport | null; verifiedArtifacts?: Readonly<Record<string, RestorePreview>>; importPreview?: ImportPreview | null; busy: boolean; phase: string; error: string | null; preview: RestorePreview | null; maintenanceUnavailable: string }>;
+export type ManagementState = Readonly<{ storageReport?: StorageReport | null; restoreInventory?: readonly BackupFileInfo[] | null; verifiedArtifacts?: Readonly<Record<string, RestorePreview>>; importPreview?: ImportPreview | null; busy: boolean; phase: string; error: string | null; preview: RestorePreview | null; maintenanceUnavailable: string }>;
 export function maintenanceDisclosure(kind: MaintenanceKind): string {
   const deleted = 'Replaces all six Account Groups’ accounts, transactions, ledger history, archived financial records, metadata and Payment Reminders. Existing encrypted backup files, installation, Expo identity, OS permissions and unrelated data remain.';
   if (kind === 'restore') return deleted + ' All seven preferences are replaced with the verified backup values. Replacement cannot be undone without another valid backup.';
@@ -29,6 +30,7 @@ export function createDataManagementSession(ports: {
   exportFile(content: string): Promise<void>;
   saveFile?(content: Uint8Array, extension: string): Promise<Uint8Array>;
   listFiles?(): Promise<readonly { bytes: number; status: string }[]>;
+  listLocalBackups?(): Promise<readonly BackupFileInfo[]>;
   pickBackup?(): Promise<string>;
   pickImport?(): Promise<{ bytes: Uint8Array; format: RecordFileFormat }>;
   importRecords?(records: FinancialRecord[]): Promise<{ created: number; duplicates: number }>;
@@ -42,7 +44,7 @@ export function createDataManagementSession(ports: {
   return Object.freeze({
     getSnapshot: () => state,
     subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
-    clearPreview() { generation++; pendingImport = null; update({ preview: null, importPreview: null, error: null }); },
+    clearPreview() { generation++; pendingImport = null; update({ preview: null, importPreview: null, restoreInventory: undefined, error: null }); },
     async inspectStorage() {
       if (state.busy) return; update({ busy: true, storageReport: null });
       try { admit(); const payload = await ports.capture(); let files: readonly { bytes: number; status: string }[] | null = null;
@@ -50,7 +52,34 @@ export function createDataManagementSession(ports: {
         update({ storageReport: projectStorageReport(payload.database, files) });
       } catch { update({ storageReport: null }); } finally { update({ busy: false }); }
     },
-    async pickBackup() { admit(); if (state.busy || !ports.pickBackup) throw Error('Backup selection unavailable'); update({ busy: true, error: null, phase: 'Choose an encrypted backup file…' }); try { return await ports.pickBackup(); } finally { update({ busy: false }); } },
+    async inspectLocalBackups() {
+      if (state.busy) return;
+      const issued = generation;
+      update({ busy: true, restoreInventory: undefined, error: null, phase: 'Checking local backups…' });
+      try {
+        admit(); if (!ports.listLocalBackups) throw Error('Backup inventory unavailable');
+        const files = await ports.listLocalBackups(); admit();
+        if (issued === generation) update({ restoreInventory: files.filter(file => file.status === 'not-rechecked' && /^[a-f0-9]{32}\.tkmoneybackup$/.test(file.id)), phase: 'Local backup inventory observed.' });
+      } catch {
+        if (issued === generation) update({ restoreInventory: null, error: 'Could not read local backups. Retry Local Storage or choose a backup file.' });
+      } finally { update({ busy: false }); }
+    },
+    async pickBackup(): Promise<string | null> {
+      if (state.busy) return null;
+      const issued = generation;
+      update({ busy: true, error: null, phase: 'Choose an encrypted backup file…' });
+      try {
+        admit(); if (!ports.pickBackup) throw Error('Backup selection unavailable');
+        const id = await ports.pickBackup(); admit();
+        return issued === generation ? id : null;
+      } catch (error) {
+        if (issued === generation) {
+          if (error instanceof Error && error.message === 'File selection cancelled') update({ phase: 'File selection cancelled.', error: null });
+          else update({ phase: 'Backup selection failed.', error: 'Could not open the selected backup. Check its format, size and file permissions, then try again.' });
+        }
+        return null;
+      } finally { update({ busy: false }); }
+    },
     async inspectRestore(id: string): Promise<RestoreCandidate | null> {
       if (state.busy) return null;
       const issued = generation;

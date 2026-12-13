@@ -19,3 +19,10 @@ export function storageInformationModel(report: StorageReport | null | undefined
     backups: report?.backups != null ? String(report.backups) : missingValue,
   };
 }
+
+export function storageStatusLabel(report: StorageReport | null | undefined, busy: boolean): string {
+  if (busy) return 'Reading storage information…';
+  if (report == null) return 'Storage not measured. Refresh to retry.';
+  if (report.backupBytes === null) return 'Local backup storage not measured. Refresh to retry.';
+  return 'Measured local storage';
+}
