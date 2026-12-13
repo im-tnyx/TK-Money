@@ -77,8 +77,10 @@ export function BottomSheet({
           </Pressable>}
       </View>
       <ScrollView bounces={false} keyboardShouldPersistTaps={keyboardAvoiding ? 'handled' : undefined}
-        style={[styles.scroll, edgeFooter && edgeContentGutter]} contentContainerStyle={{ gap: sheetTokens.contentGaps[contentGap],
-          paddingBottom: footer || keyboardOpen ? 0 : sheetTokens.contentBottomPadding }}>
+        style={[styles.scroll, edgeFooter && edgeContentGutter]} contentContainerStyle={[{
+          gap: sheetTokens.contentGaps[contentGap],
+          paddingBottom: footer || keyboardOpen ? 0 : sheetTokens.contentBottomPadding,
+        }, edgeFooter && styles.edgeScrollContent]}>
         {children}
       </ScrollView>
       {edgeFooter ? <Animated.View style={[styles.edgeFooter, {
@@ -118,6 +120,7 @@ const styles = StyleSheet.create({
   rightText: { textAlign: 'right' },
   pressed: { opacity: sheetTokens.pressedOpacity },
   scroll: { flexShrink: 1 },
+  edgeScrollContent: { paddingBottom: sheetTokens.bottomContentGap },
   edgeSheet: { paddingLeft: 0, paddingRight: 0, paddingBottom: 0 },
   edgeFooter: { flexShrink: 0, borderTopLeftRadius: sheetTokens.radius, borderTopRightRadius: sheetTokens.radius, overflow: 'hidden' },
   footer: { flexShrink: 0, paddingTop: sheetTokens.footerGap },

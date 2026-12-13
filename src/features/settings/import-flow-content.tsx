@@ -48,7 +48,7 @@ export function ImportFlowContent({ management: m }: Props) {
 
   return <>
     <ImportHero />
-    <View style={[styles.guide, !m.importRequirements && styles.collapsedGuide]}>
+    <View style={styles.guide}>
       <Text accessibilityRole="header" style={[typographyTokens.sheetTitle, fontStyle('600'), { color: colors.textPrimary }]}>Preparing your file for import</Text>
       <Text style={[body, { color: colors.textSecondary }]}>Before importing, make sure your file follows the TK Money v2 format and contains supported Cash accounts and opening balances.</Text>
       <Text style={caption}>CSV, JSON and compatible TK Money v2 Excel (.xlsx) files are accepted. Ordinary transaction history is not supported yet.</Text>
@@ -119,7 +119,6 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', gap: spacing.md },
   centerText: { textAlign: 'center' },
   guide: { gap: spacing.md, paddingTop: spacing.sm },
-  collapsedGuide: { paddingBottom: spacing.lg },
   hero: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg, paddingHorizontal: layout.cardHorizontalPadding },
   illustration: { width: '46%', aspectRatio: 1.4, minHeight: size.dp88 },
   heroCopy: { flex: 1, minWidth: 0, gap: spacing.sm },

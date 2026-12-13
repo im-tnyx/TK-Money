@@ -67,7 +67,7 @@ test('import footer uses the owner-selected Material Symbols download glyph on t
   assert.match(symbols, /download: \{\s*weight: 400, viewBox: '0 -960 960 960',/);
 });
 
-test('expanded import requirements end without an extra trailing content gutter', () => {
+test('expanded import requirements rely on shared scroll content spacing', () => {
   const content = read('src/features/settings/import-flow-content.tsx');
   assert.match(content, /guide: \{ gap: spacing.md, paddingTop: spacing.sm \}/);
   assert.match(content, /\{m.importRequirements && <Card>/);
@@ -81,12 +81,14 @@ test('import footer halves prompt and action gaps without changing panel padding
   assert.match(content, /filePrompt: \{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: size.dp6 \}/);
 });
 
-test('collapsed details button has a scrollable 16dp bottom inset without reintroducing a fixed footer spacer', () => {
+test('both details states use one shared scrollable 16dp trailing inset after all content', () => {
   const content = read('src/features/settings/import-flow-content.tsx');
   const shell = read('src/shared/ui/bottom-sheet.tsx');
-  assert.match(content, /<View style=\{\[styles.guide, !m.importRequirements && styles.collapsedGuide\]\}>/);
-  assert.match(content, /collapsedGuide: \{ paddingBottom: spacing.lg \}/);
+  assert.match(content, /<View style=\{styles.guide\}>/);
+  assert.doesNotMatch(content, /collapsedGuide/);
   assert.match(content, /guide: \{ gap: spacing.md, paddingTop: spacing.sm \}/);
+  assert.match(shell, /edgeFooter && styles.edgeScrollContent/);
+  assert.match(shell, /edgeScrollContent: \{ paddingBottom: sheetTokens.bottomContentGap \}/);
   const edge = shell.slice(shell.indexOf('{edgeFooter ? <Animated.View'), shell.indexOf(': footer && <View style={[styles.footer'));
   assert.doesNotMatch(edge, /marginTop|paddingTop|footerGap|roomyFooterGap/);
 });

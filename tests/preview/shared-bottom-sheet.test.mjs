@@ -159,3 +159,11 @@ test('edge-to-edge footer abuts the scroll viewport without a fixed spacer', () 
   assert.match(shell, /footer: \{ flexShrink: 0, paddingTop: sheetTokens.footerGap \}/);
   assert.match(shell, /roomyFooter: \{ paddingTop: sheetTokens.roomyFooterGap \}/);
 });
+
+test('edge-to-edge footer gives the entire scroll body a trailing 16dp gutter without a fixed spacer', () => {
+  const shell = read('src/shared/ui/bottom-sheet.tsx');
+  assert.match(shell, /contentContainerStyle=\{\[\{[\s\S]*?paddingBottom: footer \|\| keyboardOpen \? 0 : sheetTokens.contentBottomPadding,\s*\}, edgeFooter && styles.edgeScrollContent\]\}/);
+  assert.match(shell, /edgeScrollContent: \{ paddingBottom: sheetTokens.bottomContentGap \}/);
+  const edge = shell.slice(shell.indexOf('{edgeFooter ? <Animated.View'), shell.indexOf(': footer && <View style={[styles.footer'));
+  assert.doesNotMatch(edge, /marginTop|paddingTop|footerGap|roomyFooterGap/);
+});
