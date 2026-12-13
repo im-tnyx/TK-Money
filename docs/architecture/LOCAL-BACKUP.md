@@ -201,3 +201,6 @@ Data & Backup and Backup defer initial or non-ready inspection until their nativ
 
 ### Cloud destination versus device-only backup (2026-12-13)
 Owner approved cloud-only Backup location: None by default, Google Drive and iCloud (where platform-appropriate) unavailable until secure provider implementation. Local Storage is not a cloud destination. The existing Back up now action remains the only manual local creation button and retains current mandatory encryption; explicitly disclose that it creates a device-local copy and does not activate cloud backup. Manage backups is in the Local backup group, including existing portable-copy action. No duplicate Create local backup action. Private app storage may be removed by uninstall or device loss; portable copies outside app storage have separate recovery characteristics. Cloud selection, account connection, persistence, scheduling and real encryption enrollment are future work; no activation or data deletion in this UI-only checkpoint.
+
+
+Password creation UI uses the shared controlled PasswordField for both password and confirmation. Each has an independent trailing eye action inside its existing outline; no separate reveal row. Both start masked and reset on dismissal, focus loss and confirmation. No new credential storage or security enrollment; existing one-sheet primary footer remains unchanged.

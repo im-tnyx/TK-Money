@@ -34,6 +34,7 @@ export function useDataBackup() {
   const [previewEncryptionOn, setPreviewEncryptionOn] = useState(false);
   const [encryptionSuccess, setEncryptionSuccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
   const [sheet, setSheet] = useState<BackupSheet>(null);
   const secrets = useRef({ password: '', confirmation: '' });
   const setPassword = (value: string) => { secrets.current.password = value; updatePassword(value); };
@@ -41,7 +42,7 @@ export function useDataBackup() {
   const focused = useRef(false), submitted = useRef(false);
   const clear = useCallback(() => {
     secrets.current = { password: '', confirmation: '' };
-    updatePassword(''); updateConfirmation(''); setShowPassword(false); setVisible(false); setEncryptionSuccess(false); setSheet(null);
+    updatePassword(''); updateConfirmation(''); setShowPassword(false); setShowConfirmation(false); setVisible(false); setEncryptionSuccess(false); setSheet(null);
   }, []);
   useFocusEffect(useCallback(() => {
     focused.current = true; submitted.current = false; navigationGate.current.reset();
@@ -113,7 +114,7 @@ export function useDataBackup() {
       setSheet('manage');
     },
     sheet, controlsBusy, canChoosePreferences, providerOptions, scheduleOptions,
-    showPassword, passwordHint, isEncryptionSetup, encryptionSuccess,
+    showPassword, showConfirmation, passwordHint, isEncryptionSetup, encryptionSuccess,
     encryptionPreview, previewEncryptionOn: encryptionPreview && previewEncryptionOn,
     canStartEncryption: encryptionPreview && !controlsBusy,
     canConfirmEncryption: encryptionPreview && !controlsBusy && isEncryptionSetup && validPassword && password === confirmation,
@@ -140,7 +141,7 @@ export function useDataBackup() {
       if (draft !== confirmed) return;
       // Keep the same modal open; discard the draft before showing success.
       secrets.current = { password: '', confirmation: '' };
-      updatePassword(''); updateConfirmation(''); setShowPassword(false); setVisible(false);
+      updatePassword(''); updateConfirmation(''); setShowPassword(false); setShowConfirmation(false); setVisible(false);
       setPreviewEncryptionOn(true); setEncryptionSuccess(true);
     },
     turnOffEncryptionPreview: () => {
@@ -150,6 +151,9 @@ export function useDataBackup() {
     },
     togglePasswordVisibility: () => {
       if (canUseSheet() && visible) setShowPassword(value => !value);
+    },
+    toggleConfirmationVisibility: () => {
+      if (canUseSheet() && visible) setShowConfirmation(value => !value);
     },
     chooseSchedule: (value: AutomaticSettings['schedule']) => {
       if (canUseSheet() && canChoosePreferences && sheet === 'frequency') { automatic.schedule(value); setSheet(null); }

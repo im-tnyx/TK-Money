@@ -163,24 +163,24 @@ test('Backup encryption preview is opt-in and does not execute a backup or store
   assert.match(screen, /disabled=\{p.encryptionSuccess \? p.controlsBusy : p.isEncryptionSetup \? !p.canConfirmEncryption : !p.canStartEncryption\}/);
   assert.match(screen, /p.sheet === 'security' && p.encryptionSuccess/);
   assert.match(screen, /Encryption is on/);
-  assert.match(screen, /label="Show passwords" accessibilityRole="switch"/);
+  assert.doesNotMatch(screen, /label="Show passwords"|ToggleIndicator/);
   assert.match(screen, /Protect your backups/);
   assert.match(screen, /TK Money cannot recover your encrypted backup/);
-  assert.equal((screen.match(/secureTextEntry=\{!p.showPassword\}/g) ?? []).length, 2);
-  assert.match(screen, /onPress=\{p.togglePasswordVisibility\}/);
+  assert.match(screen, /<PasswordField accessibilityLabel="Backup password"[\s\S]*?secureTextEntry=\{!p.showPassword\}[\s\S]*?onToggleVisibility=\{p.togglePasswordVisibility\}/);
+  assert.match(screen, /<PasswordField accessibilityLabel="Confirm backup password"[\s\S]*?secureTextEntry=\{!p.showConfirmation\}[\s\S]*?onToggleVisibility=\{p.toggleConfirmationVisibility\}/);
   assert.match(screen, /p.passwordHint/);
   assert.match(screen, /label="Backup encryption" value=\{p.previewEncryptionOn \? "On" : "Off"\}/);
   assert.match(screen, /UI preview only/);
   assert.match(controller, /\[previewEncryptionOn, setPreviewEncryptionOn\] = useState\(false\)/);
   assert.match(controller, /const encryptionPreview = selected.status === 'selected'/);
   assert.match(controller, /sheet === 'security' && !previewEncryptionOn\) setVisible\(true\)/);
-  assert.match(controller, /setShowPassword\(false\); setVisible\(false\)/);
+  assert.match(controller, /setShowPassword\(false\); setShowConfirmation\(false\); setVisible\(false\)/);
   assert.match(controller, /if \(returnToSecurity\) setSheet\('security'\)/);
   const confirm = controller.slice(controller.indexOf('confirmEncryptionPreview: () =>'), controller.indexOf('turnOffEncryptionPreview: () =>'));
   assert.match(confirm, /requireBackupPassword\(draft\)/);
   assert.match(confirm, /if \(draft !== confirmed\) return/);
   assert.match(confirm, /secrets.current = \{ password: '', confirmation: '' \}/);
-  assert.match(confirm, /setShowPassword\(false\); setVisible\(false\)/);
+  assert.match(confirm, /setShowPassword\(false\); setShowConfirmation\(false\); setVisible\(false\)/);
   assert.match(confirm, /setPreviewEncryptionOn\(true\); setEncryptionSuccess\(true\)/);
   assert.doesNotMatch(confirm, /clear\(\)|setSheet\(/);
   assert.match(controller, /setEncryptionSuccess\(false\); setSheet\(null\)/);
@@ -216,4 +216,22 @@ test('Backup navigation defers initial inspection and keeps sheet host and contr
   assert.match(controller, /inventoryReady = !!state.storage && !state.error/);
   assert.match(controller, /canCopy: finalized && management.canOpen && !controlsBusy/);
   assert.match(controller, /session.create\(pass, confirmed\)/);
+});
+
+
+test('Backup password eye controls are independently controlled inside shared outlined fields', () => {
+  const field = read('src/shared/ui/password-field.tsx');
+  const controller = read('src/features/settings/use-data-backup.ts');
+  assert.match(field, /field: \{ \.\.\.inputTokens.outline, flexDirection: 'row', alignItems: 'center' \}/);
+  assert.match(field, /<InputField \{\.\.\.props\} secureTextEntry=\{secureTextEntry\} autoCapitalize="none" autoCorrect=\{false\}/);
+  assert.match(field, /variant="plain" padding="inset" grow/);
+  assert.match(field, /<Button iconOnly variant="ghost" tone="neutral" size="md" disabled=\{props.disabled\}/);
+  assert.match(field, /name=\{secureTextEntry \? 'visibility' : 'visibility_off'\}/);
+  assert.match(field, /onPress=\{onToggleVisibility\}/);
+  assert.doesNotMatch(field, /useState|AsyncStorage|SecureStore/);
+  assert.match(controller, /\[showPassword, setShowPassword\] = useState\(false\)/);
+  assert.match(controller, /\[showConfirmation, setShowConfirmation\] = useState\(false\)/);
+  assert.match(controller, /if \(canUseSheet\(\) && visible\) setShowPassword\(value => !value\)/);
+  assert.match(controller, /if \(canUseSheet\(\) && visible\) setShowConfirmation\(value => !value\)/);
+  assert.match(controller, /setShowPassword\(false\); setShowConfirmation\(false\); setVisible\(false\)/);
 });

@@ -83,3 +83,9 @@ The Account screen group headings, Manage Accounts headers, Account Groups built
 These six optical-size-20 group variants use the same light weight as other account presentation surfaces. Existing optical sizes, canvas sizes, other paths and license are preserved. No new dependency, font, network fetch at runtime or asset duplication. Native appearance and large text remain to be verified.
 
 - Amount Keypad `backspace`: owner-selected [Google Material Symbols Outlined](https://fonts.google.com/icons?icon.size=20&icon.color=%23e3e3e3&preview.layout=grid&icon.query=back&selected=Material+Symbols+Outlined:backspace:FILL@0;wght@400;GRAD@0;opsz@20), original [default weight-400 optical-size-20 SVG](https://github.com/google/material-design-icons/blob/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/symbols/web/backspace/materialsymbolsoutlined/backspace_20px.svg), blob `05c695d9b05200ee8d45255af62a7288c855ac52`. FILL=0, GRAD=0, opsz=20, wght=400; preserve the existing 28dp render canvas and theme tint. No navigation arrow or font-dependent glyph.
+
+
+## Password field visibility controls
+
+- `visibility`: original [Google weight-200 SVG](https://github.com/google/material-design-icons/blob/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/symbols/web/visibility/materialsymbolsoutlined/visibility_wght200_24px.svg), blob `95979d93a59a9ea50f78a8891f630190d6aca1bf`. Render at the existing Button md icon token inside the shared PasswordField.
+- `visibility_off`: original [Google weight-200 SVG](https://github.com/google/material-design-icons/blob/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/symbols/web/visibility_off/materialsymbolsoutlined/visibility_off_wght200_24px.svg), blob `a8701d25b784b00e3a2155da098a73af0042ba5d`. Render at the existing Button md icon token inside the shared PasswordField.

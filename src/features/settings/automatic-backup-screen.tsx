@@ -5,7 +5,7 @@ import { SelectionRow } from '../../shared/ui/selection-row';
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
 import { Button } from '../../shared/ui/button';
 import { InputField } from '../../shared/ui/input-field';
-import { ToggleIndicator } from '../../shared/ui/toggle';
+import { PasswordField } from '../../shared/ui/password-field';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { iconTokens, typographyTokens, settingsLayoutTokens, spacing } from '../../shared/theme/tokens';
@@ -49,13 +49,11 @@ export function ManageBackupScreen(p: Props) {
         {p.isEncryptionSetup && <Text accessibilityRole="header" style={[typographyTokens.sheetTitle, fontStyle('600'), styles.centered, { color: colors.textPrimary }]}>Create password</Text>}
         <Text style={primary}>{p.isEncryptionSetup ? 'Create and confirm a test password to enable encryption in this UI preview. Do not use a real password.' : 'Create a password for this backup. You will need the same password to restore it. Prefer several unrelated words and never reuse an important account password.'}</Text>
         <Text style={primary}>Password</Text>
-        <InputField accessibilityLabel="Backup password" placeholder="Enter password" secureTextEntry={!p.showPassword} autoCapitalize="none" autoCorrect={false}
-          maxLength={256} disabled={p.controlsBusy} value={p.password} onChangeText={p.setPassword} variant="outline" padding="inset" />
+        <PasswordField accessibilityLabel="Backup password" placeholder="Enter password" secureTextEntry={!p.showPassword}
+          maxLength={256} disabled={p.controlsBusy} value={p.password} onChangeText={p.setPassword} onToggleVisibility={p.togglePasswordVisibility} />
         <Text style={primary}>Confirm password</Text>
-        <InputField accessibilityLabel="Confirm backup password" placeholder="Confirm password" secureTextEntry={!p.showPassword} autoCapitalize="none" autoCorrect={false}
-          maxLength={256} disabled={p.controlsBusy} value={p.confirmation} onChangeText={p.setConfirmation} variant="outline" padding="inset" />
-        <SelectionRow label="Show passwords" accessibilityRole="switch" checked={p.showPassword}
-          trailing={<ToggleIndicator value={p.showPassword} />} showChevron={false} onPress={p.togglePasswordVisibility} disabled={p.controlsBusy} />
+        <PasswordField accessibilityLabel="Confirm backup password" placeholder="Confirm password" secureTextEntry={!p.showConfirmation}
+          maxLength={256} disabled={p.controlsBusy} value={p.confirmation} onChangeText={p.setConfirmation} onToggleVisibility={p.toggleConfirmationVisibility} />
         <Text accessibilityLiveRegion="polite" style={body}>{p.passwordHint}</Text>
         <Text style={body}>{p.isEncryptionSetup ? 'UI preview only. The test password is discarded on confirmation or dismissal. No backup or encryption key is created.' : 'A lost password cannot be recovered. Your password is not saved; you will enter a password for each backup. Private backups may be lost on uninstall or device loss. Keep an encrypted portable copy and its password separately.'}</Text>
       </> : p.sheet === 'cloud-destination' ? <>
