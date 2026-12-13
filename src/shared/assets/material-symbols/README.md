@@ -89,3 +89,8 @@ These six optical-size-20 group variants use the same light weight as other acco
 
 - `visibility`: original [Google weight-200 SVG](https://github.com/google/material-design-icons/blob/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/symbols/web/visibility/materialsymbolsoutlined/visibility_wght200_24px.svg), blob `95979d93a59a9ea50f78a8891f630190d6aca1bf`. Render at the existing Button md icon token inside the shared PasswordField.
 - `visibility_off`: original [Google weight-200 SVG](https://github.com/google/material-design-icons/blob/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/symbols/web/visibility_off/materialsymbolsoutlined/visibility_off_wght200_24px.svg), blob `a8701d25b784b00e3a2155da098a73af0042ba5d`. Render at the existing Button md icon token inside the shared PasswordField.
+
+
+## Backup summary cloud
+
+- `cloud`: original [Google Material Symbols Outlined cloud, weight 400, optical size 20](https://github.com/google/material-design-icons/blob/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/symbols/web/cloud/materialsymbolsoutlined/cloud_20px.svg), blob `6a35e85d3fdaeccce2ba49ab0f67e2ccdac0ff16`, FILL=0, GRAD=0. Render at existing 48dp empty-state icon token; a separate centered native ActivityIndicator occupies the interior while the UI preview runs. The cloud itself does not rotate.

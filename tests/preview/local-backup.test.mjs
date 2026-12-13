@@ -26,10 +26,10 @@ test('Data & Backup preserves sibling navigation and explicit native maintenance
   const backup = read('src/features/settings/automatic-backup-screen.tsx');
   assert.match(backup, /secureTextEntry autoCapitalize="none" autoCorrect=\{false\}/);
   const controller = read('src/features/settings/use-data-backup.ts');
-  assert.match(controller, /const canCreate = .*state.availability.status === 'ready'/);
-  assert.match(controller, /const \{ password: pass, confirmation: confirmed \} = secrets.current/);
+  assert.match(controller, /const canPreviewBackup = .*state.availability.status === 'ready'/);
+  assert.doesNotMatch(controller, /session\.create\(/);
   assert.match(controller, /secrets.current = \{ password: '', confirmation: '' \}/);
-  assert.match(backup, /lost password cannot be recovered/);
+  assert.match(backup, /TK Money cannot recover your encrypted backup/);
   assert.match(backup, /uninstall or device loss/);
   assert.match(screen, /tone="destructive"/);
   assert.match(read('src/shared/ui/input-field.tsx'), /secureTextEntry=\{secureTextEntry\}/);
@@ -65,11 +65,11 @@ test('Manage Backup consolidates navigation, destination and automatic preferenc
   assert.match(screen, /p.sheet === 'cloud-destination' \? 'Backup location'/);
   assert.match(screen, /label="None"[^\n]*onPress=\{p.chooseNoCloud\}/);
   assert.match(screen, /value="Unavailable"\s+disabled showChevron=\{false\}/);
-  assert.match(screen, /Manual backup encryption cannot be turned off/);
+  assert.match(screen, /Existing encrypted backup files are unchanged/);
   assert.match(screen, /no upload or scheduling is active/);
   const controller = read('src/features/settings/use-data-backup.ts');
   assert.match(controller, /openManageBackup: \(\) => openDestination\(\(\) => router.push\('\/\(tabs\)\/more\/automatic-backup'\)\)/);
-  assert.match(controller, /sheet === null && session && state.availability.status === 'ready'/);
+  assert.match(controller, /current.availability.status !== 'ready'/);
   assert.match(controller, /Platform.OS === 'ios'/);
   assert.match(controller, /usePreventRemove\(state.busy \|\| visible \|\| sheet !== null \|\| automatic.busy/);
   assert.match(controller, /receipt \? new Date\(receipt.createdAt\)/);
@@ -94,23 +94,24 @@ test('Manage Backup uses a single passive summary card with a large decorative i
 test('Cloud backup location is independent of the existing local backup action', () => {
   const screen = read('src/features/settings/automatic-backup-screen.tsx');
   assert.match(screen, /label="Backup location" value=\{p.cloudLocation\} onPress=\{\(\) => p.openSheet\('cloud-destination'\)\}/);
-  assert.match(screen, /label="Back up now" onPress=\{p.openPassword\} disabled=\{!p.canCreate\}/);
+  assert.match(screen, /label="Back up now" loadingLabel="Backing up\.\.\." loading=\{p.backupPreviewRunning\}/);
+  assert.match(screen, /onPress=\{p.startBackupPreview\} disabled=\{!p.canPreviewBackup\}/);
   assert.match(screen, /label="None" value="Selected"/);
   assert.doesNotMatch(screen, /label="Local Storage"|label="Create local backup"/);
-  assert.match(screen, /Back up now creates a local copy only/);
+  assert.match(screen, /p.backupPreviewStatus/);
   assert.match(screen, />Local backup<\/Text>/);
   const controller = read('src/features/settings/use-data-backup.ts');
-  const choose = controller.slice(controller.indexOf('chooseNoCloud: () =>'), controller.indexOf('openPassword: () =>'));
+  const choose = controller.slice(controller.indexOf('chooseNoCloud: () =>'), controller.indexOf('startBackupPreview: () =>'));
   assert.match(choose, /sheet === 'cloud-destination'\) setSheet\(null\)/);
   assert.doesNotMatch(choose, /setVisible\(true\)|session\.create/);
   assert.match(controller, /cloudLocation: 'None'/);
-  assert.match(controller, /openPassword: \(\) => \{\s*if \(canUseSheet\(\) && !visible && sheet === null && session && state.availability.status === 'ready'\) setVisible\(true\)/);
+  assert.match(controller, /startBackupPreview: \(\) => \{/);
 });
 
 
 test('Backup groups settings and opens Manage backups inside its shared sheet', () => {
   const screen = read('src/features/settings/automatic-backup-screen.tsx');
-  const settings = screen.slice(screen.indexOf('>Backup settings</Text>'), screen.indexOf('Manual backups are always encrypted in this build.'));
+  const settings = screen.slice(screen.indexOf('>Backup settings</Text>'), screen.indexOf('Existing manual backups are encrypted.'));
   assert.match(settings, /<Card>[\s\S]*label="Backup location"[\s\S]*label="Auto backup"[\s\S]*label="Backup encryption"[\s\S]*<\/Card>/);
   assert.equal((settings.match(/<Card>/g) ?? []).length, 1);
   assert.doesNotMatch(screen, /label="(?:Backup destination|Wi-Fi only|Backup history)"/);
@@ -186,9 +187,7 @@ test('Backup encryption preview is opt-in and does not execute a backup or store
   assert.match(controller, /setEncryptionSuccess\(false\); setSheet\(null\)/);
   assert.doesNotMatch(confirm, /session\.create|AsyncStorage|SecureStore/);
   assert.match(controller, /setPreviewEncryptionOn\(false\)/);
-  assert.match(controller, /canSubmit: canCreate && visible && sheet === null && validPassword && password === confirmation/);
-  assert.match(controller, /submitted.current \|\| !visible \|\| sheet !== null \|\| !session/);
-  assert.match(controller, /session.create\(pass, confirmed\)/);
+  assert.doesNotMatch(controller, /session\.create\(/);
   assert.doesNotMatch(controller, /AsyncStorage|SecureStore|Keychain|Keystore/);
 });
 
@@ -204,7 +203,7 @@ test('Backup navigation defers initial inspection and keeps sheet host and contr
   assert.match(controller, /openingReady = stackReduceMotion \|\| completedKeys.has\(route.key\) \|\| navigation.getState\(\)\?\.routes\[0\]\?\.key === route.key/);
   assert.match(controller, /if \(!session \|\| !openingReady\) return/);
   assert.match(controller, /return scheduleAfterSceneLayout\(requestAnimationFrame, cancelAnimationFrame,/);
-  assert.match(controller, /!focused.current \|\| !navigation.isFocused\(\) \|\| submitted.current \|\| managementSession\?\.getSnapshot\(\).busy/);
+  assert.match(controller, /!focused.current \|\| !navigation.isFocused\(\) \|\| previewTimer.current !== null \|\| managementSession\?\.getSnapshot\(\).busy/);
   assert.match(controller, /if \(!current.busy && current.availability.status !== 'ready'\) void session.inspect\(\)/);
   assert.match(controller, /navigationGate.current.reset\(\)/);
   assert.match(controller, /navigationGate.current.open\(navigate,/);
@@ -215,7 +214,7 @@ test('Backup navigation defers initial inspection and keeps sheet host and contr
   assert.ok(screen.lastIndexOf('{p.automatic.error &&') > screen.lastIndexOf('label="Manage backups"'));
   assert.match(controller, /inventoryReady = !!state.storage && !state.error/);
   assert.match(controller, /canCopy: finalized && management.canOpen && !controlsBusy/);
-  assert.match(controller, /session.create\(pass, confirmed\)/);
+  assert.doesNotMatch(controller, /session\.create\(/);
 });
 
 
@@ -248,4 +247,41 @@ test('Backup password eye controls reveal only the focused field inside shared o
     assert.ok(screen.includes("onFocus={() => p.focusPasswordField('" + field + "')}"));
     assert.ok(screen.includes("onBlur={() => p.blurPasswordField('" + field + "')}"));
   }
+});
+
+
+test('Back up now runs only an inline admitted UI preview with no modal or file write', () => {
+  const screen = read('src/features/settings/automatic-backup-screen.tsx');
+  const controller = read('src/features/settings/use-data-backup.ts');
+  const start = controller.slice(controller.indexOf('startBackupPreview: () =>'), controller.indexOf('startSecurityPassword: () =>'));
+  assert.match(screen, /loadingLabel="Backing up\.\.\." loading=\{p.backupPreviewRunning\}/);
+  assert.match(screen, /onPress=\{p.startBackupPreview\}/);
+  assert.match(screen, /<ActivityIndicator color=\{colors.textPrimary\} size="small"/);
+  assert.match(screen, /<Text accessibilityLiveRegion="polite" style=\{body\}>\{p.backupPreviewStatus\}<\/Text>/);
+  assert.doesNotMatch(screen, /Create encrypted backup|p\.openPassword|p\.submit/);
+  assert.match(start, /!encryptionPreview \|\| !canUseSheet\(\) \|\| visible \|\| sheet !== null \|\| !session/);
+  assert.match(start, /current.busy \|\| current.availability.status !== 'ready'/);
+  assert.match(start, /setBackupPreviewStage\('preparing'\)/);
+  assert.match(start, /previewTimer.current = setTimeout/);
+  assert.match(start, /focused.current && navigation.isFocused\(\)/);
+  assert.doesNotMatch(start, /setSheet\(|setVisible\(|session\.create|setPreviewEncryptionOn/);
+  assert.match(controller, /clearTimeout\(previewTimer.current\)/);
+  assert.match(controller, /focused.current = false; cancelBackupPreview\(\); clear\(\)/);
+  assert.match(controller, /previewTimer.current === null && !management.visible/);
+  assert.match(controller, /Preview complete. No backup created./);
+  assert.match(controller, /UI preview only. No backup is created./);
+  assert.doesNotMatch(controller, /session\.create\(|openPassword:|canSubmit:/);
+});
+
+
+test('Backup summary uses the owner-selected cloud outline and one centered progress spinner', () => {
+  const screen = read('src/features/settings/automatic-backup-screen.tsx');
+  const symbols = read('src/shared/ui/material-symbol.tsx');
+  const assets = read('src/shared/assets/material-symbols/README.md');
+  assert.match(screen, /<MaterialSymbol name="cloud" size=\{iconTokens.emptyState\}/);
+  assert.match(screen, /p.backupPreviewRunning && <View pointerEvents="none" style=\{styles.cloudSpinner\}/);
+  assert.match(screen, /cloudSpinner: \{ \.\.\.StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' \}/);
+  assert.equal((screen.match(/<ActivityIndicator\b/g) ?? []).length, 1);
+  assert.match(symbols, /cloud: \{\s*weight: 400, viewBox: '0 -960 960 960'/);
+  assert.match(assets, /6a35e85d3fdaeccce2ba49ab0f67e2ccdac0ff16/);
 });

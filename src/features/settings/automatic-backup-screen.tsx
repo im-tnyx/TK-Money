@@ -1,4 +1,4 @@
-import { Text, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Text, StyleSheet, View } from 'react-native';
 import { SettingsScaffold } from './settings-scaffold';
 import { Card } from '../../shared/ui/card';
 import { SelectionRow } from '../../shared/ui/selection-row';
@@ -19,12 +19,12 @@ export function ManageBackupScreen(p: Props) {
   const heading = [styles.heading, fontStyle('700'), { color: colors.textSecondary }];
   const body = [styles.body, fontStyle('400'), { color: colors.textSecondary }];
   const primary = [styles.body, fontStyle('400'), { color: colors.textPrimary }];
-  const sheetTitle = p.sheet === 'security' ? 'Backup encryption' : p.visible ? 'Create password' : p.sheet === 'cloud-destination' ? 'Backup location'
+  const sheetTitle = p.sheet === 'security' ? 'Backup encryption' : p.sheet === 'cloud-destination' ? 'Backup location'
     : p.sheet === 'frequency' ? 'Auto backup'
     : p.sheet === 'manage' ? 'Manage backups' : p.sheet === 'copy' ? 'Save encrypted copy' : p.sheet === 'retention' ? 'Keep last backups' : 'Backup';
   return <SettingsScaffold title="Backup" onBack={p.back}
     overlay={<BottomSheet visible={p.visible || p.sheet !== null} title={sheetTitle} backdropLabel="Close backup sheet"
-      dismissLabel={p.visible ? (p.sheet === 'security' ? 'Back' : 'Cancel') : p.sheet === 'copy' || p.sheet === 'retention' ? 'Back' : 'Close'}
+      dismissLabel={p.visible ? 'Back' : p.sheet === 'copy' || p.sheet === 'retention' ? 'Back' : 'Close'}
       onDismiss={p.sheet === 'copy' || p.sheet === 'retention' ? p.returnToManage : p.dismiss} reduceMotion={p.reduceMotion}
       dismissDisabled={p.controlsBusy} keyboardAvoiding
       footer={p.sheet === 'security' ? <Button
@@ -32,7 +32,6 @@ export function ManageBackupScreen(p: Props) {
         onPress={p.encryptionSuccess ? p.dismiss : p.isEncryptionSetup ? p.confirmEncryptionPreview : p.previewEncryptionOn ? p.turnOffEncryptionPreview : p.startSecurityPassword}
         tone={!p.encryptionSuccess && !p.isEncryptionSetup && p.previewEncryptionOn ? 'destructive' : 'accent'}
         disabled={p.encryptionSuccess ? p.controlsBusy : p.isEncryptionSetup ? !p.canConfirmEncryption : !p.canStartEncryption} width="full" />
-        : p.visible ? <Button label="Create encrypted backup" onPress={p.submit} disabled={!p.canSubmit} width="full" />
         : p.sheet === 'copy' ? <Button label={p.management.copyConfirmed ? 'Done' : 'Choose folder & save copy'}
           onPress={p.management.copyConfirmed ? p.returnToManage : p.management.copyBackup}
           disabled={p.controlsBusy || (!p.management.copyConfirmed && !p.management.canPreview)} width="full" /> : undefined}>
@@ -45,9 +44,9 @@ export function ManageBackupScreen(p: Props) {
           <Text accessibilityLiveRegion="polite" style={[typographyTokens.body, fontStyle('400'), styles.centered, { color: colors.textPrimary }]}>Password setup completed in the UI preview.</Text>
           <Text style={body}>No real encryption setting or password is saved.</Text>
         </View>
-      </> : p.visible ? <>
-        {p.isEncryptionSetup && <Text accessibilityRole="header" style={[typographyTokens.sheetTitle, fontStyle('600'), styles.centered, { color: colors.textPrimary }]}>Create password</Text>}
-        <Text style={primary}>{p.isEncryptionSetup ? 'Create and confirm a test password to enable encryption in this UI preview. Do not use a real password.' : 'Create a password for this backup. You will need the same password to restore it. Prefer several unrelated words and never reuse an important account password.'}</Text>
+      </> : p.isEncryptionSetup ? <>
+        <Text accessibilityRole="header" style={[typographyTokens.sheetTitle, fontStyle('600'), styles.centered, { color: colors.textPrimary }]}>Create password</Text>
+        <Text style={primary}>Create and confirm a test password to enable encryption in this UI preview. Do not use a real password.</Text>
         <Text style={primary}>Password</Text>
         <PasswordField accessibilityLabel="Backup password" placeholder="Enter password" secureTextEntry={!p.showPassword}
           maxLength={256} disabled={p.controlsBusy} value={p.password} onChangeText={p.setPassword} onToggleVisibility={p.togglePasswordVisibility}
@@ -57,7 +56,7 @@ export function ManageBackupScreen(p: Props) {
           maxLength={256} disabled={p.controlsBusy} value={p.confirmation} onChangeText={p.setConfirmation} onToggleVisibility={p.toggleConfirmationVisibility}
           visibilityToggleDisabled={p.activePasswordField !== 'confirmation'} onFocus={() => p.focusPasswordField('confirmation')} onBlur={() => p.blurPasswordField('confirmation')} />
         <Text accessibilityLiveRegion="polite" style={body}>{p.passwordHint}</Text>
-        <Text style={body}>{p.isEncryptionSetup ? 'UI preview only. The test password is discarded on confirmation or dismissal. No backup or encryption key is created.' : 'A lost password cannot be recovered. Your password is not saved; you will enter a password for each backup. Private backups may be lost on uninstall or device loss. Keep an encrypted portable copy and its password separately.'}</Text>
+        <Text style={body}>UI preview only. The test password is discarded on confirmation or dismissal. No backup or encryption key is created.</Text>
       </> : p.sheet === 'cloud-destination' ? <>
         <SelectionRow label="None" value="Selected" showChevron={false} onPress={p.chooseNoCloud} disabled={p.controlsBusy}
           leading={<MaterialSymbol name="check" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
@@ -84,7 +83,7 @@ export function ManageBackupScreen(p: Props) {
             <Text style={[typographyTokens.body, fontStyle('400'), styles.centered, { color: colors.textPrimary }]}>If you forget your password, TK Money cannot recover your encrypted backup.</Text>
           </View>
         </Card>
-        <Text style={body}>UI preview only. No real encryption setting or password is saved. Manual backup encryption cannot be turned off in this build.</Text>
+        <Text style={body}>UI preview only. No real encryption setting or password is saved. Existing encrypted backup files are unchanged.</Text>
         {!p.encryptionPreview && <Text style={body}>Password setup is not available outside the admitted test runtime.</Text>}
       </> : p.sheet === 'manage' ? <>
         <Text style={body}>{p.inventorySummary}</Text>
@@ -124,8 +123,11 @@ export function ManageBackupScreen(p: Props) {
     </BottomSheet>}>
     <Card layout="content">
       <View style={styles.summaryRow}>
-        <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <MaterialSymbol name="autorenew" size={iconTokens.emptyState} color={colors.textPrimary} />
+        <View style={styles.summaryIcon} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <MaterialSymbol name="cloud" size={iconTokens.emptyState} color={colors.textPrimary} />
+          {p.backupPreviewRunning && <View pointerEvents="none" style={styles.cloudSpinner}>
+            <ActivityIndicator color={colors.textPrimary} size="small" />
+          </View>}
         </View>
         <View style={styles.summaryDetails}>
           <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>Last backup: {p.lastBackup}</Text>
@@ -133,11 +135,12 @@ export function ManageBackupScreen(p: Props) {
         </View>
       </View>
     </Card>
-    <Text style={body}>Keep an encrypted backup of your financial data and supported app settings on this device. Private backups may be lost if you uninstall the app or lose your device.</Text>
+    <Text style={body}>Keep an encrypted backup of your financial data and supported app settings on this device. Private backups may be lost on uninstall or device loss.</Text>
     <Card>
-      <Button label="Back up now" onPress={p.openPassword} disabled={!p.canCreate} width="full" variant="ghost" />
+      <Button label="Back up now" loadingLabel="Backing up..." loading={p.backupPreviewRunning}
+        onPress={p.startBackupPreview} disabled={!p.canPreviewBackup} width="full" variant="ghost" />
     </Card>
-    <Text style={body}>Back up now creates a local copy only. It does not enable cloud backup.</Text>
+    <Text accessibilityLiveRegion="polite" style={body}>{p.backupPreviewStatus}</Text>
 
     <Text accessibilityRole="header" style={heading}>Backup settings</Text>
     <Card>
@@ -146,7 +149,7 @@ export function ManageBackupScreen(p: Props) {
         onPress={() => p.openSheet('frequency')} disabled={!p.canChoosePreferences} separator />
       <SelectionRow label="Backup encryption" value={p.previewEncryptionOn ? "On" : "Off"} subtitle={p.encryptionPreview ? "UI preview" : undefined} onPress={() => p.openSheet('security')} disabled={p.controlsBusy} separator />
     </Card>
-    <Text style={body}>Manual backups are always encrypted in this build. Password setup is a UI preview; automatic backup requires secure setup.</Text>
+    <Text style={body}>Existing manual backups are encrypted. Backup creation and password setup are UI previews; automatic backup requires secure setup.</Text>
 
     <Text accessibilityRole="header" style={heading}>Local backup</Text>
     <Card>
@@ -168,6 +171,8 @@ const styles = StyleSheet.create({
   centered: { textAlign: 'center' },
   fileActions: { flexDirection: 'row', alignItems: 'center' },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  summaryIcon: { alignItems: 'center', justifyContent: 'center' },
+  cloudSpinner: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   summaryDetails: { flex: 1, minWidth: 0, gap: settingsLayoutTokens.messageGap },
   heading: { ...typographyTokens.sectionHeading, paddingHorizontal: settingsLayoutTokens.sectionHeadingInset },
   body: { ...typographyTokens.secondary, paddingHorizontal: settingsLayoutTokens.sectionHeadingInset },

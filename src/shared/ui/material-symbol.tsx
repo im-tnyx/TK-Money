@@ -8,6 +8,11 @@ import { resolveToolbarOpticalViewBox, type ToolbarOpticalSymbolName } from './t
 // Default actions, Bank Payment Modes, account groups and sheet controls use wght 200; account field glyphs use 300.
 // Source revisions and verification limitations: ../assets/material-symbols/README.md.
 const symbols = {
+  // Owner-selected original FILL=0, wght=400, GRAD=0, opsz=20 cloud outline.
+  cloud: {
+    weight: 400, viewBox: '0 -960 960 960',
+    d: 'M240-192q-80 0-136-56T48-384q0-76 52-131.5T227-576q23-85 92.5-138.5T480-768q103 0 179 69.5T744-528q70 0 119 49t49 119q0 70-49 119t-119 49H240Zm0-72h504q40 0 68-28t28-68q0-40-28-68t-68-28h-66l-6-65q-7-74-62-124.5T480-696q-64 0-115 38.5T297-556l-14 49-51 3q-48 3-80 37.5T120-384q0 50 35 85t85 35Zm240-216Z',
+  },
   visibility: {
     weight: 200, viewBox: '0 -960 960 960',
     d: 'M480.18-353.85q60.97 0 103.47-42.68t42.5-103.65q0-60.97-42.68-103.47t-103.65-42.5q-60.97 0-103.47 42.68t-42.5 103.65q0 60.97 42.68 103.47t103.65 42.5ZM480-392q-45 0-76.5-31.5T372-500q0-45 31.5-76.5T480-608q45 0 76.5 31.5T588-500q0 45-31.5 76.5T480-392Zm.11 152q-129.96 0-236.88-70.73Q136.31-381.46 83.08-500q53.23-118.54 160.04-189.27T479.89-760q129.96 0 236.88 70.73Q823.69-618.54 876.92-500q-53.23 118.54-160.04 189.27T480.11-240ZM480-500Zm0 220q113 0 207.5-59.5T832-500q-50-101-144.5-160.5T480-720q-113 0-207.5 59.5T128-500q50 101 144.5 160.5T480-280Z',

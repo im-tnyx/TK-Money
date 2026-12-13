@@ -207,3 +207,9 @@ Password creation UI uses the shared controlled PasswordField for both password 
 
 
 Focus-scoped password reveal: both fields start masked. Only the currently focused field's eye is enabled; explicit tap reveals that field only. Changing focus or blurring masks it, and switching fields never automatically reveals the next password. Controller owns a single active/reveal state, not two independent booleans. Reset on dismiss, route focus loss or confirmation. This is UI behavior only; no credential custody changes.
+
+
+Inline backup UI test supersedes the previous per-backup password entry in this preview screen: Back up now remains on the same screen, shows Backing up... and inline Preparing... (UI preview), and returns to idle action with explicit no-file completion. No actual backup is created; Last backup and Backup size remain sourced from actual receipt/inventory. The native encrypted create implementation is retained, but UI creation is temporarily disconnected until secure direct-backup enrollment and the separately approved optional-encryption design are implemented. Do not invent a password/key or silently write plaintext. Remove the short cancellable UI-only timer when wiring the real operation; use real operation progress then. Existing saved-copy authentication and management remain unchanged.
+
+
+Backup summary visual: owner-selected pinned Material Symbols cloud outline stays fixed, with one centered native spinner inside it while the inline backup preview runs. Existing summary dimensions and verified receipt data remain stable. The button switches text only; no second spinner or sheet.

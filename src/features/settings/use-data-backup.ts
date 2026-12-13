@@ -27,7 +27,10 @@ export function useDataBackup() {
   const session = selected.status === 'selected' ? selected.backup : null;
   const state = useSyncExternalStore(session?.subscribe ?? noSubscribe, session?.getSnapshot ?? idle, session?.getSnapshot ?? idle);
   const automatic = useAutomaticBackup();
-  const management = useDataManagement(state.busy);
+  const [backupPreviewStage, setBackupPreviewStage] = useState<'idle' | 'preparing' | 'complete'>('idle');
+  const backupPreviewRunning = backupPreviewStage === 'preparing';
+  const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const management = useDataManagement(state.busy || backupPreviewRunning);
   const [visible, setVisible] = useState(false), [password, updatePassword] = useState(''), [confirmation, updateConfirmation] = useState('');
   // The account provider only admits development and synthetic Expo Go preview runtimes.
   // This demonstration never enables a real cryptographic capability.
@@ -39,22 +42,27 @@ export function useDataBackup() {
   const secrets = useRef({ password: '', confirmation: '' });
   const setPassword = (value: string) => { secrets.current.password = value; updatePassword(value); };
   const setConfirmation = (value: string) => { secrets.current.confirmation = value; updateConfirmation(value); };
-  const focused = useRef(false), submitted = useRef(false);
+  const focused = useRef(false);
+  const cancelBackupPreview = useCallback(() => {
+    if (previewTimer.current !== null) clearTimeout(previewTimer.current);
+    previewTimer.current = null;
+    setBackupPreviewStage('idle');
+  }, []);
   const clear = useCallback(() => {
     secrets.current = { password: '', confirmation: '' };
     updatePassword(''); updateConfirmation(''); dispatchPasswordVisibility({ type: 'reset' }); setVisible(false); setEncryptionSuccess(false); setSheet(null);
   }, []);
   useFocusEffect(useCallback(() => {
-    focused.current = true; submitted.current = false; navigationGate.current.reset();
-    return () => { focused.current = false; clear(); };
-  }, [session, clear]));
+    focused.current = true; navigationGate.current.reset();
+    return () => { focused.current = false; cancelBackupPreview(); clear(); };
+  }, [session, clear, cancelBackupPreview]));
   const managementSession = selected.status === 'selected' ? selected.management : null;
   useFocusEffect(useCallback(() => {
     if (!session || !openingReady) return;
     // A successfully inspected shared session already contains the observed inventory.
     // Native create still verifies admission and capabilities again before any write.
     return scheduleAfterSceneLayout(requestAnimationFrame, cancelAnimationFrame, () => {
-      if (!focused.current || !navigation.isFocused() || submitted.current || managementSession?.getSnapshot().busy) return;
+      if (!focused.current || !navigation.isFocused() || previewTimer.current !== null || managementSession?.getSnapshot().busy) return;
       const current = session.getSnapshot();
       if (!current.busy && current.availability.status !== 'ready') void session.inspect();
     });
@@ -66,23 +74,15 @@ export function useDataBackup() {
     clear(); if (management.visible) management.dismiss();
     if (returnToSecurity) setSheet('security');
   }
-  function submit() {
-    if (!focused.current || !navigation.isFocused() || submitted.current || !visible || sheet !== null || !session || state.busy || management.state.busy || automatic.busy || state.availability.status !== 'ready') return;
-    const { password: pass, confirmation: confirmed } = secrets.current;
-    try { requireBackupPassword(pass); } catch { return; }
-    if (pass !== confirmed) return;
-    submitted.current = true;
-    clear();
-    void session.create(pass, confirmed).finally(() => { submitted.current = false; });
-  }
-  const controlsBusy = state.busy || management.state.busy || automatic.busy;
-  const canUseSheet = () => focused.current && navigation.isFocused() && !controlsBusy && !submitted.current && !management.visible;
+  const realBusy = state.busy || management.state.busy || automatic.busy;
+  const controlsBusy = realBusy || backupPreviewRunning;
+  const canUseSheet = () => focused.current && navigation.isFocused() && !controlsBusy && previewTimer.current === null && !management.visible;
   const openDestination = (navigate: () => void) => {
     if (canUseSheet() && !visible && sheet === null) navigationGate.current.open(navigate, () => {});
   };
   const canChoosePreferences = automatic.ready && !controlsBusy;
   const isEncryptionSetup = visible && sheet === 'security';
-  const canCreate = !!session && !controlsBusy && state.availability.status === 'ready';
+  const canPreviewBackup = encryptionPreview && !!session && !controlsBusy && state.availability.status === 'ready';
   let validPassword = false;
   try { requireBackupPassword(password); validPassword = true; } catch { /* draft is not valid yet */ }
   const passwordHint = password.length === 0 ? 'Use 12–256 characters.' : !validPassword ? 'Use a valid password of 12–256 characters.' : confirmation.length === 0 ? 'Confirm your password.' : password !== confirmation ? 'Passwords do not match.' : 'Passwords match.';
@@ -131,8 +131,17 @@ export function useDataBackup() {
       // Cloud is not connected. Closing this selector never starts a local backup.
       if (canUseSheet() && sheet === 'cloud-destination') setSheet(null);
     },
-    openPassword: () => {
-      if (canUseSheet() && !visible && sheet === null && session && state.availability.status === 'ready') setVisible(true);
+    startBackupPreview: () => {
+      // Presentation only until direct backup has an approved key/credential policy.
+      if (!encryptionPreview || !canUseSheet() || visible || sheet !== null || !session) return;
+      const current = session.getSnapshot();
+      if (current.busy || current.availability.status !== 'ready' || managementSession?.getSnapshot().busy) return;
+      setBackupPreviewStage('preparing');
+      // Deliberate short UI-test animation, not a native backup or a completion receipt.
+      previewTimer.current = setTimeout(() => {
+        previewTimer.current = null;
+        if (focused.current && navigation.isFocused()) setBackupPreviewStage('complete');
+      }, 1500);
     },
     startSecurityPassword: () => {
       if (encryptionPreview && canUseSheet() && !visible && sheet === 'security' && !previewEncryptionOn) setVisible(true);
@@ -173,10 +182,10 @@ export function useDataBackup() {
     openManageBackup: () => openDestination(() => router.push('/(tabs)/more/automatic-backup')),
     openStorage: () => openDestination(() => router.push('/(tabs)/more/storage-information')),
     state, automatic, management, visible, password, confirmation, reduceMotion: useReduceMotion(),
-    canCreate,
-    canSubmit: canCreate && visible && sheet === null && validPassword && password === confirmation,
-    setPassword, setConfirmation, submit, dismiss,
+    canPreviewBackup, backupPreviewRunning,
+    backupPreviewStatus: backupPreviewRunning ? 'Preparing... (UI preview)' : backupPreviewStage === 'complete' ? 'Preview complete. No backup created.' : 'UI preview only. No backup is created.',
+    setPassword, setConfirmation, dismiss,
     inspect: () => { if (canUseSheet() && sheet === 'manage' && session && !session.getSnapshot().busy && !managementSession?.getSnapshot().busy) void session.inspect(); },
-    back: () => { if (controlsBusy) return; if (visible || sheet !== null) dismiss(); else if (management.visible) management.dismiss(); else router.back(); },
+    back: () => { if (realBusy) return; if (visible || sheet !== null) dismiss(); else if (management.visible) management.dismiss(); else router.back(); },
   };
 }
