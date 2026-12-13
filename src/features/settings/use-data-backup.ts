@@ -1,3 +1,4 @@
+import { useDataManagement } from './use-data-management';
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { useFocusEffect, useNavigation, usePreventRemove, useRouter } from 'expo-router';
 import { useV10AccountsSelection } from '../../platform/accounts/accounts-provider';
@@ -12,6 +13,7 @@ export function useDataBackup() {
   const selected = useV10AccountsSelection();
   const session = selected.status === 'selected' ? selected.backup : null;
   const state = useSyncExternalStore(session?.subscribe ?? noSubscribe, session?.getSnapshot ?? idle, session?.getSnapshot ?? idle);
+  const management = useDataManagement(state.busy);
   const [visible, setVisible] = useState(false), [password, updatePassword] = useState(''), [confirmation, updateConfirmation] = useState('');
   const secrets = useRef({ password: '', confirmation: '' });
   const setPassword = (value: string) => { secrets.current.password = value; updatePassword(value); };
@@ -26,22 +28,22 @@ export function useDataBackup() {
     if (session) void session.inspect();
     return () => { focused.current = false; clear(); };
   }, [session, clear]));
-  usePreventRemove(state.busy || visible, () => { if (!state.busy) clear(); });
+  usePreventRemove(state.busy || visible || management.visible || management.state.busy, () => { if (!state.busy && !management.state.busy) { clear(); management.dismiss(); } });
   function dismiss() { if (!state.busy) clear(); }
   function submit() {
-    if (!focused.current || !navigation.isFocused() || submitted.current || !session || state.busy || state.availability.status !== 'ready') return;
+    if (!focused.current || !navigation.isFocused() || submitted.current || !session || state.busy || management.state.busy || state.availability.status !== 'ready') return;
     submitted.current = true;
     const { password: pass, confirmation: confirmed } = secrets.current;
     clear();
     void session.create(pass, confirmed).finally(() => { submitted.current = false; });
   }
   return {
-    state, visible, password, confirmation, reduceMotion: useReduceMotion(),
-    canCreate: !!session && !state.busy && state.availability.status === 'ready',
-    canSubmit: !!session && !state.busy && state.availability.status === 'ready' && password.length >= 12 && password === confirmation,
+    state, management, visible, password, confirmation, reduceMotion: useReduceMotion(),
+    canCreate: !!session && !management.state.busy && !state.busy && state.availability.status === 'ready',
+    canSubmit: !!session && !management.state.busy && !state.busy && state.availability.status === 'ready' && password.length >= 12 && password === confirmation,
     setPassword, setConfirmation, submit, dismiss,
-    open: () => { if (focused.current && !state.busy && session && state.availability.status === 'ready') setVisible(true); },
-    inspect: () => { if (focused.current && session) void session.inspect(); },
-    back: () => { if (state.busy) return; if (visible) clear(); else router.back(); },
+    open: () => { if (focused.current && !management.state.busy && !state.busy && session && state.availability.status === 'ready') setVisible(true); },
+    inspect: () => { if (focused.current && !management.state.busy && session) void session.inspect(); },
+    back: () => { if (state.busy || management.state.busy) return; if (visible) clear(); else if (management.visible) management.dismiss(); else router.back(); },
   };
 }

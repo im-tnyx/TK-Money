@@ -2,15 +2,27 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
-test('Data & Backup is a sibling below App settings and unavailable actions have no callbacks', () => {
+test('Data & Backup preserves sibling navigation and explicit native maintenance safety gates', () => {
   const more = read('src/features/settings/more-screen.tsx');
   assert.ok(more.indexOf('label="Data & Backup"') > more.indexOf('label="App settings"'));
   assert.match(read('src/features/settings/use-more-screen.ts'), /router.push\('\/\(tabs\)\/more\/data-backup'\)/);
   const screen = read('src/features/settings/data-backup-screen.tsx');
   for (const label of ['Restore backup', 'Export data', 'Reset financial data', 'Reset entire app']) {
-    const row = screen.slice(screen.indexOf('<SelectionRow label="' + label + '"')).split('/>')[0];
-    assert.match(row, /[Uu]navailable/); assert.doesNotMatch(row, /onPress/);
+    assert.ok(screen.includes('label="' + label + '"'));
   }
+  assert.match(screen, /replacement unavailable/);
+  assert.match(screen, /Execution unavailable/);
+  const sheet = read('src/features/settings/data-management-sheet.tsx');
+  assert.match(sheet, /Type RESET/); assert.match(sheet, /Type RESTORE/);
+  assert.match(sheet, /Back up & reset/); assert.match(sheet, /Reset without backup/);
+  assert.match(sheet, /unencrypted, sensitive financial records/);
+  const management = read('src/features/settings/use-data-management.ts');
+  assert.match(management, /canExecute: false, canBackUpReset: false/);
+  const nativeManagement = read('src/platform/backup/native-data-management.ts');
+  assert.match(nativeManagement, /openDatabaseAsync\(':memory:'/);
+  assert.match(nativeManagement, /Directory.pickDirectoryAsync\(\)/);
+  assert.match(nativeManagement, /overwrite: false/);
+  assert.doesNotMatch(nativeManagement, /applyOnce|replaceV11FinancialImage|AsyncStorage.clear|cancelAll/);
   assert.match(screen, /secureTextEntry autoCapitalize="none" autoCorrect=\{false\}/);
   const controller = read('src/features/settings/use-data-backup.ts');
   assert.match(controller, /canCreate: .*state.availability.status === 'ready'/);

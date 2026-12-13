@@ -1,0 +1,45 @@
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
+import { useFocusEffect, useNavigation } from 'expo-router';
+import { useV10AccountsSelection } from '../../platform/accounts/accounts-provider';
+import { maintenanceDisclosure, type ManagementState } from '../../data/maintenance/management-session';
+import { nativeMaintenanceUnavailable } from '../../data/maintenance/availability';
+import type { MaintenanceKind } from '../../data/maintenance/preference-policy';
+const unavailable: ManagementState = Object.freeze({ busy: false, phase: 'Account storage unavailable.', error: null, preview: null, maintenanceUnavailable: nativeMaintenanceUnavailable() });
+const noSubscribe = () => () => {};
+const idle = () => unavailable;
+type Dialog = MaintenanceKind | 'export' | null;
+export function useDataManagement(backupBusy: boolean) {
+  const selected = useV10AccountsSelection(), navigation = useNavigation();
+  const session = selected.status === 'selected' ? selected.management : null;
+  const state = useSyncExternalStore(session?.subscribe ?? noSubscribe, session?.getSnapshot ?? idle, session?.getSnapshot ?? idle);
+  const [dialog, setDialog] = useState<Dialog>(null), [artifactId, setArtifactId] = useState<string | null>(null);
+  const [password, updatePassword] = useState(''), [typed, setTyped] = useState('');
+  const secret = useRef(''), focused = useRef(false), submitted = useRef(false);
+  const setPassword = (value: string) => { secret.current = value; updatePassword(value); };
+  const clear = useCallback(() => { secret.current = ''; updatePassword(''); setTyped(''); setArtifactId(null); setDialog(null); }, []);
+  useFocusEffect(useCallback(() => { focused.current = true; return () => { focused.current = false; clear(); session?.clearPreview(); }; }, [clear, session]));
+  const admitted = () => focused.current && navigation.isFocused() && !!session && !backupBusy && !state.busy && !submitted.current;
+  const open = (kind: Exclude<Dialog, null>) => { if (admitted()) { session?.clearPreview(); setTyped(''); setDialog(kind); } };
+  return {
+    state, dialog, artifactId, password, typed, setTyped, setPassword,
+    visible: dialog !== null, canOpen: !!session && !backupBusy && !state.busy,
+    canPreview: !!session && !backupBusy && !state.busy && !!artifactId && password.length >= 12,
+    // No native destructive capability is issued. A UI string/checkbox cannot override this.
+    canExecute: false, canBackUpReset: false,
+    disclosure: dialog && dialog !== 'export' ? maintenanceDisclosure(dialog) : '',
+    openRestore: () => open('restore'), openExport: () => open('export'),
+    openFinancialReset: () => open('reset-financial'), openAppReset: () => open('reset-app'),
+    selectArtifact: (filename: string) => { if (admitted() && /^[a-f0-9]{32}\.tkmoneybackup$/.test(filename)) { session?.clearPreview(); setArtifactId(filename.slice(0, 32)); } },
+    dismiss: () => { if (!state.busy) { clear(); session?.clearPreview(); } },
+    authenticate: () => {
+      if (!admitted() || !session || !artifactId || dialog !== 'restore') return;
+      submitted.current = true; const pass = secret.current; secret.current = ''; updatePassword('');
+      void session.previewRestore(artifactId, pass).finally(() => { submitted.current = false; });
+    },
+    exportRecords: () => {
+      if (!admitted() || !session || dialog !== 'export') return;
+      submitted.current = true; clear();
+      void session.exportRecords(true).finally(() => { submitted.current = false; });
+    },
+  };
+}

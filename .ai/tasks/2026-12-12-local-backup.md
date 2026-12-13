@@ -1,22 +1,22 @@
-# Verified private local backup delivery
+# Data & Backup delivery — existing Draft PR #47
 
 | Field | Value |
 | --- | --- |
-| Task phase / outcome | Ready for Draft PR / BLOCKED for merge pending hosted gates, owner review, security disposition and physical acceptance decision |
+| Task phase / outcome | BLOCKED for native Restore/Reset and module acceptance; safely implemented preparation/export candidate undergoing validation/review |
 | Task / assignment ID | DBR-local-backup / Codex current root session |
-| Objective | One focused Draft PR delivering encrypted verified private local financial backups |
+| Objective | Expand existing Draft PR #47 with Restore preparation, portable Export and safely gated recoverable Reset/Restore infrastructure |
 | Planning / review agent | Codex; planning and implementation self-review, not independent review |
 | Implementation agent / coordinator | Codex current root session / repository owner; one writer for all scoped shared paths |
 | Previous agent / work | Same conversation's read-only planning; no prior implementation assignment; historical other workspaces UNKNOWN |
-| Approval evidence | Owner message “Authorized Local Backup Implementation”: explicitly authorizes this exact branch, implementation and exactly one Draft PR with the title below |
+| Approval evidence | Owner messages “Authorized Local Backup Implementation” and “Complete Data & Backup Module”: same branch/PR only, expanded scope with destructive actions unavailable where safety prerequisites remain unresolved |
 | Branch / base | feat/data-backup-local → main / 328586169dee2ea37a8a074dfae9861e7c614ba3 |
-| PR creation decision | AUTHORIZED new single Draft PR; feat(settings): add verified local financial backups. Existing #46 merged; #31 frozen integration is not the delivery source. Alternative was defer; existing PRs/branches preserved |
-| Canonical tracker | Refs #9; no closure. No separate issue/card created |
+| PR creation decision | Continue existing Draft #47 exclusively; owner-requested title feat(settings): implement data backup, restore and safe reset. No new branch/PR or merge authorized; existing history preserved |
+| Canonical tracker | Standalone Draft PR #47; refs #9 preserved, no closure or metadata edits; no duplicate card |
 | Project status / sync | Existing #9 last recorded Blocked; fresh Project capability unavailable, PENDING_SYNC. Preserve all fields; no writes |
-| Last commit agent / SHA | Codex current root / 1fb2b2dddfd7f56752c5e5c6ff6edc7aefea6864; first implementation, Draft PR #47 created and attached |
-| Current work | Snapshot/admission, seven-key barrier, encrypted format/files/status, More route/UI, regression and format documentation implemented |
-| Pending / next action | Finish current-password callback guard in existing Draft PR #47, verify new exact-head checks and stop before merge |
-| Context / Development / Publication / Security | Baseline/instructions verified / implementation testing / First implementation published in Draft #47 / inherited audit findings and physical gate open |
+| Last commit agent / SHA | Codex current root / f4587eaa0cd08f07f968dd332743dc6373c128b4, last published/reviewed backup-only baseline before this expansion. Next exact candidate SHA/tree and reviews recorded in PR #47 |
+| Current work | Retained backup plus scoped artifact authentication/full isolated reconstruction/preview, versioned portable export, reset policies/confirmation, durable maintenance protocol and synthetic failure coverage |
+| Pending / next action | Finish exact-candidate CI/reviews; report receipt/isolation/notification/runtime blockers and stop for owner decision. No native destructive activation or merge |
+| Context / Development / Publication / Security | Live f4587ea/main and instructions verified / expanded safe paths tested / same Draft PR title updated, new candidate pending / six inherited moderate package records and physical/native gates open |
 
 ## Required context and scope
 
@@ -73,3 +73,19 @@ Pinned expo-file-system 58.0.18 declares write/move Promise<void> and text Promi
 Five new native-adapter tests cover delayed completion/order, rejected writes/moves through the production artifact/session path, async text/synchronous create errors and target collision. Focused 32/32, TypeScript PASS; full Preview 568/568 (Data 1059 and Domain 291 bridges), normal and SDK-preview Android/iOS exports PASS. Theme 316/316 PASS. Exact candidate attribution/integrity/governance/hosted checks are recorded at publication in existing PR #47. No encryption, KDF, dependency, schema or feature change. Retained full/production advisory comparison above remains unchanged-source evidence.
 
 Next: publish one non-force correction commit with im-tnyx attribution; record exact candidate HEAD/tree and required CI; reply to the finding with evidence and obtain fresh Codex code/security review results for that HEAD. Stop at owner security/physical acceptance disposition and exact-head merge authorization. Comprehensive D1.6 DEFERRED; focused physical acceptance NOT_RUN. Project #3 PENDING_SYNC remains unchanged (read unavailable, no metadata writes). No additional branch/PR, protection changes, APK, publication, merge, D2 or Restore/Reset.
+
+## Owner-authorized complete module expansion (2026-12-13 UTC)
+
+Current sole implementation/coordinating agent: Codex root, continuing existing PR #47 and feat/data-backup-local; no other writer or branch. Verified clean baseline f4587eaa0cd08f07f968dd332743dc6373c128b4 / tree 0b1fd815904d8807b0280599e5aae1929a6fd0db; live main/base 328586169dee2ea37a8a074dfae9861e7c614ba3. Owner's explicit “Complete Data & Backup Module” instruction supersedes earlier feature exclusions for Restore, portable Export and both Reset modes. Existing commits/review history stay intact; old validation/reviews are historical, not approval of expanded code. PR title updated as requested and kept Draft.
+
+Allowed paths expand to data maintenance/restore/export modules, isolated synthetic financial replacement/preference/notification coordination tests, native read-only preparation/export adapters, existing owner admission and Data & Backup controller/screen, and associated documentation/bridge inventories. No migration, production activation, financial data operations in this workspace, D2/D05/#31 reconciliation, protection/workflow edits, new branch/PR, APK, Expo publication or merge.
+
+Implement safe artifact selection/authentication/full isolated V11 reconstruction and metadata preview; versioned explicit portable export; reset policy/confirmation; one durable maintenance state machine with synthetic execution/recovery coverage. Native destructive operations must stay unavailable where scoped storage isolation, native notification ownership/uncertain effects, atomic receipt identity or runtime-generation replacement lacks authoritative evidence. Do not represent fixture ports as delivered native guarantees. No backup is restore-ready merely because it authenticates. Pending recovery remains a refusal, never implicitly acknowledged.
+
+Project #3: canonical standalone PR https://github.com/im-tnyx/TK-Money/pull/47; live item/status UNKNOWN, PENDING_SYNC (no available Project read capability). Preserve all metadata. Intended lifecycle In Progress during implementation, Blocked at handoff if required safety/physical prerequisites remain unresolved; no write or inferred transition. Comprehensive D1.6 remains DEFERRED and focused physical acceptance NOT_RUN. Next: implement and validate safe paths; record genuine blockers, exact candidate and new code/security review in existing PR; stop for owner decision without merge.
+
+Expanded candidate evidence: 77 combined focused tests PASS (32 retained backup/native-adapter + 14 data-management + 31 maintenance). Data bridge 1104/1104 and Domain 291/291 PASS; Theme 316/316, TypeScript, normal and SDK-preview Android/iOS exports PASS. A provider source-shape assertion initially rejected the new inert management field; reconciled its exact expected binding without weakening fail-closed owner selection. Full Preview rerun PASS 568/568, zero failures/skips/cancellations; final SHA checks recorded in PR #47 after publication. Source/host tests do not prove native rendering; Android/iOS, accessibility, keyboard, theme/material and folder-provider physical acceptance NOT_RUN.
+
+Fresh full and production-only audit reports both SHA256 b7254023b82d7943c149e039538b052d8d938ede4b0acf23fa4081a397153d14; vulnerability objects still equal retained exact-main report a51ec05aab1b0a98b38975451de01a24e4816ef8b9909884e948ebf90faee5dd. Six moderate package records/five advisories; zero high/critical; no dependency or lockfile delta in expansion. Local online Expo check failed before analysis with HTTP Proxy Forbidden; offline bundled compatibility PASS with reliability caveat; final hosted check remains separate.
+
+Handoff must remain BLOCKED for complete module/native destructive acceptance: exact-V11 atomic receipt strategy, verified native scoped notification inventory/uncertain effects, physical isolation/interruption evidence and whole-runtime generation replacement are unresolved. Native maintenance coordinator, preference application and SQL replacement are not wired to the selected active owner. Native Restore authentication/full memory reconstruction/preview and explicit portable Export are safely wired; both reset policies and durable coordination are synthetic tested infrastructure. Do not label this complete native Restore/Reset delivery or D2 completion. Owner next action is resolution of these specific prerequisites and physical/security disposition; no merge authorization is inferred.
