@@ -50,6 +50,7 @@ const requiredFiles = Object.freeze([
   "loan-migrations.test.ts",
   "local-backup.test.ts",
   "data-management.test.ts",
+  "final-data-backup.test.ts",
   "maintenance-coordinator.test.ts",
   "native-backup-file-adapter.test.ts",
   "native-database.test.ts",
@@ -84,7 +85,7 @@ const requiredFiles = Object.freeze([
   "synthetic-accounts-owner.test.ts",
   "v10-runtime-admission.test.ts"
 ]);
-const expectedCases = 1104; // 1059 prior cases + 14 data-management + 31 maintenance cases
+const expectedCases = 1126; // 1104 prior cases + 22 final module cases
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {

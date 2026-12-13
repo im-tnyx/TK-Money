@@ -7,10 +7,10 @@ test('Data & Backup preserves sibling navigation and explicit native maintenance
   assert.ok(more.indexOf('label="Data & Backup"') > more.indexOf('label="App settings"'));
   assert.match(read('src/features/settings/use-more-screen.ts'), /router.push\('\/\(tabs\)\/more\/data-backup'\)/);
   const screen = read('src/features/settings/data-backup-screen.tsx');
-  for (const label of ['Restore backup', 'Export data', 'Reset financial data', 'Reset entire app']) {
+  for (const label of ['Back up', 'Restore', 'Backup history', 'Automatic backup', 'Export data', 'Import data', 'Storage information', 'Reset contents only', 'Complete reset']) {
     assert.ok(screen.includes('label="' + label + '"'));
   }
-  assert.match(screen, /replacement unavailable/);
+  assert.match(screen, /Restore replacement and reset remain unavailable/);
   assert.match(screen, /Execution unavailable/);
   const sheet = read('src/features/settings/data-management-sheet.tsx');
   assert.match(sheet, /Type RESET/); assert.match(sheet, /Type RESTORE/);
@@ -20,8 +20,8 @@ test('Data & Backup preserves sibling navigation and explicit native maintenance
   assert.match(management, /canExecute: false, canBackUpReset: false/);
   const nativeManagement = read('src/platform/backup/native-data-management.ts');
   assert.match(nativeManagement, /openDatabaseAsync\(':memory:'/);
-  assert.match(nativeManagement, /Directory.pickDirectoryAsync\(\)/);
-  assert.match(nativeManagement, /overwrite: false/);
+  assert.match(read('src/platform/backup/portable-files.ts'), /Directory.pickDirectoryAsync\(\)/);
+  assert.match(read('src/platform/backup/portable-files.ts'), /overwrite: false/);
   assert.doesNotMatch(nativeManagement, /applyOnce|replaceV11FinancialImage|AsyncStorage.clear|cancelAll/);
   assert.match(screen, /secureTextEntry autoCapitalize="none" autoCorrect=\{false\}/);
   const controller = read('src/features/settings/use-data-backup.ts');

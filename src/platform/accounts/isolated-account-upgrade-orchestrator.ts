@@ -1,3 +1,7 @@
+import { planCashImport } from '../../data/records/import-plan';
+import type { FinancialRecord } from '../../data/records/mapping';
+import type { PreferenceSnapshot } from '../../data/backup/preference-keys';
+import type { CashCreateCommand } from '../../domain/accounts/cash/create-command';
 import type { DatabaseSnapshot } from '../../data/backup/snapshot';
 import { createSharedV11ReminderOwner } from '../../data/accounts/shared-v11-reminder-owner';
 import { createPaymentReminderService, type ReminderPreferencePort, type ReminderSchedulingPort } from '../../features/accounts/application/payment-reminder-service';
@@ -57,6 +61,7 @@ type RecoveryOwner = Readonly<{
   list(): Promise<readonly SharedV10AccountRow[]>;
   reminders?: ReminderPreferencePort;
   captureBackup?: () => Promise<DatabaseSnapshot>;
+  importCash?: (command: CashCreateCommand) => Promise<void>;
   createRuntime?: (clock: () => Date) => Runtime;
 }>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -142,7 +147,7 @@ function exactOwner(version: StoredVersion, open: Open): RecoveryOwner {
     case 9: { const j = createIsolatedSharedV9AccountOwner(open); return bind(j, j, j.inspect, j.bankLifecycle); }
     case 11: {
       const j = createSharedV11ReminderOwner(open);
-      return Object.freeze({ ...bind(j, j, j.inspect, j.bankLifecycle), reminders: j.reminders, captureBackup: j.captureBackup,
+      return Object.freeze({ ...bind(j, j, j.inspect, j.bankLifecycle), reminders: j.reminders, captureBackup: j.captureBackup, importCash: j.importCash,
         createRuntime: (clock: () => Date) => createSharedV10AccountRuntime(j, clock) });
     }
     case 10: {
@@ -188,7 +193,7 @@ export function createV10DevelopmentAccountComposition(open: Open, withCurrency:
 
 /** Live additive V11 owner; V10 financial semantics and fresh Cash bootstrap
  * are retained, then idle V10 migrates atomically before runtime selection. */
-export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-backup-admission-v4' as const;
+export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-record-import-v5' as const;
 export function createV11DevelopmentAccountComposition(open: Open, withCurrency: VerifiedCurrencyAdmission,
     scheduler: ReminderSchedulerFactory, clock: () => Date = () => new Date()) {
   return Object.freeze({ ...createUpgradeOwner(open, clock, true, withCurrency, scheduler), startupPolicy: V11_REMINDER_STARTUP_POLICY });
@@ -319,7 +324,7 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
       version: next.version, getSnapshot: next.getSnapshot, subscribe: next.subscribe,
       getOverview: preferences => live() ? next.getOverview(preferences) : null,
       async readHistory(id, revision) {
-        if (!live()) return null;
+        if (!financialAccess()) return null;
         reads++;
         try {
           const history = await next.readHistory(id, revision);
@@ -426,6 +431,17 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
   }
   return Object.freeze({
     backupUnavailableReason,
+    async importCashRecords(records: FinancialRecord[], preferences: PreferenceSnapshot) {
+      const reason = backupUnavailableReason(); if (reason || !owner?.importCash) throw Error('Import admission unavailable');
+      backupBusy = true; let attempted = false; const current = owner, importing = owner.importCash;
+      try {
+        const plan = planCashImport(records, await current.captureBackup!(), preferences, (clock ?? (() => new Date()))().toISOString());
+        for (const command of plan.commands) { attempted = true; await importing(command); }
+        if (!await runtime!.refresh()) throw Error('Import projection unverified');
+        return { created: plan.commands.length, duplicates: plan.duplicates };
+      } catch (error) { if (attempted) await failed(error); throw Error(attempted ? 'Import result uncertain. Inspect Account recovery before retrying.' : 'Import validation changed. Refresh the preview.'); }
+      finally { backupBusy = false; }
+    },
     async captureBackup<T>(withPreferences: (work: () => Promise<DatabaseSnapshot>) => Promise<T>): Promise<T> {
       const reason = backupUnavailableReason();
       if (reason) throw new Error(reason);

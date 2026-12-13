@@ -1,3 +1,4 @@
+import { useAutomaticBackup } from './use-automatic-backup';
 import { useDataManagement } from './use-data-management';
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { useFocusEffect, useNavigation, usePreventRemove, useRouter } from 'expo-router';
@@ -13,6 +14,7 @@ export function useDataBackup() {
   const selected = useV10AccountsSelection();
   const session = selected.status === 'selected' ? selected.backup : null;
   const state = useSyncExternalStore(session?.subscribe ?? noSubscribe, session?.getSnapshot ?? idle, session?.getSnapshot ?? idle);
+  const automatic = useAutomaticBackup();
   const management = useDataManagement(state.busy);
   const [visible, setVisible] = useState(false), [password, updatePassword] = useState(''), [confirmation, updateConfirmation] = useState('');
   const secrets = useRef({ password: '', confirmation: '' });
@@ -38,7 +40,10 @@ export function useDataBackup() {
     void session.create(pass, confirmed).finally(() => { submitted.current = false; });
   }
   return {
-    state, management, visible, password, confirmation, reduceMotion: useReduceMotion(),
+    openHistory: () => router.push('/(tabs)/more/backup-history'),
+    openAutomatic: () => router.push('/(tabs)/more/automatic-backup'),
+    openStorage: () => router.push('/(tabs)/more/storage-information'),
+    state, automatic, management, visible, password, confirmation, reduceMotion: useReduceMotion(),
     canCreate: !!session && !management.state.busy && !state.busy && state.availability.status === 'ready',
     canSubmit: !!session && !management.state.busy && !state.busy && state.availability.status === 'ready' && password.length >= 12 && password === confirmation,
     setPassword, setConfirmation, submit, dismiss,

@@ -1,11 +1,10 @@
+import { parseHapticFeedback } from '../../shared/preferences/haptic-feedback';
+export { parseHapticFeedback } from '../../shared/preferences/haptic-feedback';
 import { preferenceAdmission } from './preference-admission';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const HAPTIC_FEEDBACK_KEY = 'haptic-feedback-v1';
 
-export function parseHapticFeedback(value: string | null): boolean {
-  return value === null || value === 'on';
-}
 
 export const hapticFeedbackPreference = {
   async read(): Promise<boolean> {

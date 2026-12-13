@@ -1,3 +1,9 @@
+import { parseThemeMode } from '../../shared/theme/theme-mode';
+import { parseSurfaceStyle } from '../../shared/theme/surface-style';
+import { parseAccentColor } from '../../shared/theme/accent-color';
+import { parseAppFont } from '../../shared/theme/app-font';
+import { parseHapticFeedback } from '../../shared/preferences/haptic-feedback';
+import { defaultCustomGroups } from '../../shared/account-groups/custom-account-groups';
 import { BACKUP_PREFERENCE_KEYS, type PreferenceSnapshot } from '../backup/preference-keys';
 import { defaultCurrencyPreferences, parseCurrencyPreferences } from '../../shared/currency/currency-preference';
 import type { CurrencyCode } from '../../shared/currency/currency-catalog';
@@ -16,8 +22,8 @@ export function verifiedMainCurrency(preferences: PreferenceSnapshot): CurrencyC
 export function resetPreferencePolicy(kind: Exclude<MaintenanceKind, 'restore'>, current: PreferenceSnapshot): PreferenceSnapshot {
   verifyPreferenceSnapshot(current);
   if (kind === 'reset-financial') { verifiedMainCurrency(current); return current.map(([key, value]) => [key, value] as const); }
-  const defaults = [JSON.stringify(defaultCurrencyPreferences()), 'system', 'solid', 'green', 'system', 'on',
-    JSON.stringify({ version: 1, nextId: 1, groups: [] })];
+  const defaults = [JSON.stringify(defaultCurrencyPreferences()), parseThemeMode(null), parseSurfaceStyle(null), parseAccentColor(null), parseAppFont(null), parseHapticFeedback(null) ? 'on' : 'off',
+    JSON.stringify(defaultCustomGroups())];
   return BACKUP_PREFERENCE_KEYS.map((key, i) => [key, defaults[i]] as const);
 }
 export type PreferencePort = Readonly<{ read(): Promise<PreferenceSnapshot>; set(key: string, value: string): Promise<void>; remove(key: string): Promise<void> }>;

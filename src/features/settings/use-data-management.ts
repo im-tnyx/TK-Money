@@ -3,16 +3,18 @@ import { useFocusEffect, useNavigation } from 'expo-router';
 import { useV10AccountsSelection } from '../../platform/accounts/accounts-provider';
 import { maintenanceDisclosure, type ManagementState } from '../../data/maintenance/management-session';
 import { nativeMaintenanceUnavailable } from '../../data/maintenance/availability';
+import type { RecordFileFormat } from '../../data/records/formats';
 import type { MaintenanceKind } from '../../data/maintenance/preference-policy';
 const unavailable: ManagementState = Object.freeze({ busy: false, phase: 'Account storage unavailable.', error: null, preview: null, maintenanceUnavailable: nativeMaintenanceUnavailable() });
 const noSubscribe = () => () => {};
 const idle = () => unavailable;
-type Dialog = MaintenanceKind | 'export' | null;
+type Dialog = MaintenanceKind | 'export' | 'import' | null;
 export function useDataManagement(backupBusy: boolean) {
   const selected = useV10AccountsSelection(), navigation = useNavigation();
   const session = selected.status === 'selected' ? selected.management : null;
   const state = useSyncExternalStore(session?.subscribe ?? noSubscribe, session?.getSnapshot ?? idle, session?.getSnapshot ?? idle);
   const [dialog, setDialog] = useState<Dialog>(null), [artifactId, setArtifactId] = useState<string | null>(null);
+  const [format, setFormat] = useState<RecordFileFormat>('json');
   const [password, updatePassword] = useState(''), [typed, setTyped] = useState('');
   const secret = useRef(''), focused = useRef(false), submitted = useRef(false);
   const setPassword = (value: string) => { secret.current = value; updatePassword(value); };
@@ -22,11 +24,15 @@ export function useDataManagement(backupBusy: boolean) {
   const open = (kind: Exclude<Dialog, null>) => { if (admitted()) { session?.clearPreview(); setTyped(''); setDialog(kind); } };
   return {
     state, dialog, artifactId, password, typed, setTyped, setPassword,
-    visible: dialog !== null, canOpen: !!session && !backupBusy && !state.busy,
+    format, setFormat, visible: dialog !== null, canOpen: !!session && !backupBusy && !state.busy,
     canPreview: !!session && !backupBusy && !state.busy && !!artifactId && password.length >= 12,
     // No native destructive capability is issued. A UI string/checkbox cannot override this.
     canExecute: false, canBackUpReset: false,
-    disclosure: dialog && dialog !== 'export' ? maintenanceDisclosure(dialog) : '',
+    disclosure: dialog && dialog !== 'export' && dialog !== 'import' ? maintenanceDisclosure(dialog) : '',
+    openImport: () => { if (admitted() && session) { open('import'); submitted.current = true; void session.prepareImport().finally(() => { submitted.current = false; }); } },
+    pickBackup: () => { if (admitted() && session) { submitted.current = true; void session.pickBackup().then(id => { if (focused.current) setArtifactId(id); }).catch(() => {}).finally(() => { submitted.current = false; }); } },
+    copyBackup: () => { if (admitted() && session && artifactId) { submitted.current = true; const pass = secret.current; secret.current = ''; updatePassword(''); void session.copyBackup(artifactId, pass).finally(() => { submitted.current = false; }); } },
+    confirmImport: () => { if (admitted() && dialog === 'import' && session && state.importPreview) { submitted.current = true; void session.confirmImport(true, state.importPreview).finally(() => { submitted.current = false; }); } },
     openRestore: () => open('restore'), openExport: () => open('export'),
     openFinancialReset: () => open('reset-financial'), openAppReset: () => open('reset-app'),
     selectArtifact: (filename: string) => { if (admitted() && /^[a-f0-9]{32}\.tkmoneybackup$/.test(filename)) { session?.clearPreview(); setArtifactId(filename.slice(0, 32)); } },
@@ -39,7 +45,7 @@ export function useDataManagement(backupBusy: boolean) {
     exportRecords: () => {
       if (!admitted() || !session || dialog !== 'export') return;
       submitted.current = true; clear();
-      void session.exportRecords(true).finally(() => { submitted.current = false; });
+      void session.exportRecords(true, format).finally(() => { submitted.current = false; });
     },
   };
 }

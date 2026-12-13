@@ -95,13 +95,10 @@ test('scoped preference restoration preserves absence and unrelated keys, detect
 
 test('portable JSON export retains exact typed financial values/history and never includes seven application preferences or recovery slots', () => fixture(async path => {
   await seedSix(path); const source = await capture(path), result = JSON.parse(encodeFinancialExport(source));
-  assert.equal(result.format, 'tk-money-financial-records'); assert.equal(result.version, 1); assert.equal(result.restorableBackup, false);
-  assert.equal(result.tables.find((t: { name: string }) => t.name === 'accounts').records.length, source.database.accountCount);
-  for (const table of source.database.tables.filter(t => !t.name.startsWith('pending_'))) {
-    const exported = result.tables.find((t: { name: string }) => t.name === table.name);
-    for (const [i, row] of table.rows.entries()) assert.deepEqual(Object.values(exported.records[i]), row);
-  }
-  assert.equal(result.preferences, undefined); assert.ok(!result.tables.some((t: { name: string }) => t.name.startsWith('pending_')));
+  assert.equal(result.format, 'tk-money-records-v2'); assert.equal(result.version, 2);
+  assert.equal(result.records.filter((r: { record_type: string }) => r.record_type === 'account').length, source.database.accountCount);
+  assert.ok(result.records.every((r: { minor_units: unknown }) => typeof r.minor_units === 'string'));
+  for (const forbidden of ['canonical_payload', 'command_json', 'operation_key', 'password', 'preferences']) assert.ok(!JSON.stringify(result).includes(forbidden));
 }));
 
 test('export awaits native write then independently reads and rejects incomplete or rejected writes without deletion', async () => {

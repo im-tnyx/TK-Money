@@ -27,7 +27,7 @@ test('Expo Router keeps Account Groups, Manage Accounts, App and Currency settin
   assert.deepEqual(tabs.children.map((route) => route.route).sort(), ['account', 'more', 'stats', 'transactions']);
   const more = tabs.children.find((route) => route.route === 'more');
   assert.equal(more.type, 'layout');
-  assert.deepEqual(more.children.map((route) => route.route).sort(), ['account-groups', 'currency-detail', 'currency-main', 'currency-sub', 'data-backup', 'index', 'manage-accounts', 'settings']);
+  assert.deepEqual(more.children.map((route) => route.route).sort(), ['account-groups', 'automatic-backup', 'backup-history', 'currency-detail', 'currency-main', 'currency-sub', 'data-backup', 'index', 'manage-accounts', 'settings', 'storage-information']);
 });
 
 test('More shows Accounts, Currency and Settings headings in order, with existing rows preserved', () => {

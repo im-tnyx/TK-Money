@@ -10,7 +10,7 @@ export function verifyBackupDirectory(admission: V10RuntimeAdmission, databaseDi
   if (admission.scopeKey !== null && !isExpoGoScopedDatabaseDirectory(admission.platform, admission.scopeKey, databaseDirectory)) throw new Error('Backup experience mismatch');
 }
 /** Lazy native capability. Cannot choose a location supplied by a screen. */
-export async function openLocalBackupFiles(admission: V10RuntimeAdmission): Promise<BackupFiles> {
+export async function openLocalBackupFiles(admission: V10RuntimeAdmission, options: { createDirectory?: boolean } = {}): Promise<BackupFiles> {
   const { default: Constants } = await import('expo-constants');
   if (Constants.executionEnvironment === 'storeClient' && admission.scopeKey === null) throw new Error('Expo Go backup scope unavailable');
   const { Directory, File, Paths } = await import('expo-file-system');
@@ -21,7 +21,7 @@ export async function openLocalBackupFiles(admission: V10RuntimeAdmission): Prom
   for (const method of ['create', 'write', 'move', 'text'] as const) {
     if (typeof capabilityFile[method] !== 'function') throw new Error('Native backup file capability unavailable');
   }
-  directory.create({ idempotent: true });
+  if (options.createDirectory !== false) directory.create({ idempotent: true });
   return createNativeBackupFileAdapter({
     file: name => new File(directory, name),
     entries: () => directory.list().filter((entry): entry is InstanceType<typeof File> => entry instanceof File),

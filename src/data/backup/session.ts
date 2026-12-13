@@ -4,7 +4,7 @@ import { requireBackupPassword } from './container';
 export type BackupReceipt = Readonly<{ id: string; createdAt: string; bytes: number; digest: string }>;
 export type BackupAvailability = Readonly<{ status: 'unchecked' | 'checking' | 'ready' | 'unavailable'; message: string }>;
 export type BackupStatus = Readonly<{ busy: boolean; phase: string; error: string | null; availability: BackupAvailability;
-  receipt: BackupReceipt | null; history: readonly BackupFileInfo[]; storage: Readonly<{ schemaVersion: number; accountCount: number; databaseBytes: number }> | null }>;
+  receipt: BackupReceipt | null; history: readonly BackupFileInfo[]; storage: Readonly<{ schemaVersion: number; accountCount: number; databaseBytes: number; archivedCount?: number; transactionCount?: number }> | null }>;
 const retryMessage = 'Storage or native filesystem/cryptographic capabilities could not be verified. Fully restart with a compatible Expo runtime, resolve Account recovery, then retry Storage information.';
 export function createBackupSession(ports: {
   unavailableReason(): string | null;
@@ -44,7 +44,7 @@ export function createBackupSession(ports: {
         const history = await ports.history();
         requireAdmission();
         update({ storage: { schemaVersion: captured.database.schemaVersion, accountCount: captured.database.accountCount,
-          databaseBytes: captured.database.databaseBytes }, history, availability: { status: 'ready', message: 'Backup prerequisites verified. Rechecked when you create a backup.' },
+          databaseBytes: captured.database.databaseBytes, archivedCount: captured.database.tables.find(t => t.name === 'accounts')!.rows.filter(r => r[4].value === 'archived').length, transactionCount: captured.database.tables.find(t => t.name === 'ledger_events')!.rows.filter(r => r[1].value !== 'opening').length }, history, availability: { status: 'ready', message: 'Backup prerequisites verified. Rechecked when you create a backup.' },
           phase: 'Saved backups have not been rechecked.' });
       } catch { const message = ports.unavailableReason() ?? retryMessage;
         update({ storage: null, availability: { status: 'unavailable', message }, error: message }); }
