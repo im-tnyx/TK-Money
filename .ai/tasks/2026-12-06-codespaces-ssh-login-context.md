@@ -1,6 +1,54 @@
 # Codespaces SSH login context recovery
 
-## MANDATORY OWNER SCOPE LOCK — ACTIVE (2026-12-11)
+## CURRENT OWNER DIRECTION — MINIMAL SECURE LIVE RECOVERY (2026-12-13 IST)
+
+**Status: BLOCKED for production; planning only.** Owner requested the task update first after comparing the existing Tio-Money and TK-Money Live Preview designs, with the explicit preference for simplicity and security together. This section is the single current execution checkpoint and supersedes earlier sequencing, phase labels and proposed implementation roadmaps below and in the PR/Issue history. Earlier scope limits and security requirements remain binding. The historical lock and evidence are retained, not new authorization.
+
+| Field | Current checkpoint |
+| --- | --- |
+| Task / coordinator | Existing [PR #26](https://github.com/im-tnyx/TK-Money/pull/26), [Issue #7](https://github.com/im-tnyx/TK-Money/issues/7); repository owner coordinates |
+| Branch / prior exact HEAD | `fix/codespaces-ssh-login-context` / `94538f78c840152d44852d7e18eec035bf4d802a` |
+| Observed main / base | `328586169dee2ea37a8a074dfae9861e7c614ba3`; 50 ahead / 0 behind before this documentation commit |
+| Assignment / writer | ChatGPT, current owner-directed documentation-only checkpoint; previous alignment writer ChatGPT; no implementation assignment or authority granted by this update |
+| Authorized write paths | This existing task brief only; reconcile existing PR description as secondary handoff, no new task/PR/branch |
+| Project / workspace | [Project #3](https://github.com/users/im-tnyx/projects/3) last observed Blocked; live board and local worktree unavailable, PENDING_SYNC; unpublished workspace status UNKNOWN; Issue #7 remains open |
+
+### Required end state (non-negotiable)
+
+- Existing manual GitHub Actions Live operation is the sole activation/selection authority: owner selects eligible PR and platform, uses the existing dedicated preview Codespace, never the editing Codespace; no PR label.
+- Expo Go on Android and iOS serves the exact selected revision. Preserve the existing Expo account/login, Metro, compatible tunnel, source sync and development setup.
+- A new eligible commit on the currently active selected PR refreshes automatically; unchanged, duplicate, stale, unrelated and inactive events do nothing; safely handle superseded commits. Reuse compatible Metro/tunnel, avoid unnecessary rebuilds.
+- Zero periodic PR metadata polling, scheduled refresh or hidden timer/retry replacement. No new commit means no unnecessary refresh/build/metadata or lifecycle operation. Bounded manual startup/readiness checks are distinct from periodic refresh.
+- Manual Stop shuts down the dedicated Codespace. Push must never start, wake, reconnect to or re-arm stopped/inactive Codespaces; close/merge ends the selected session. Only a new manual Live may activate again.
+- Preserve owner/repository/target identity, immutable SHA/base/source admission, generation and interrupted-refresh safety, credential isolation, trusted startup, existing Merge/Draft/EAS OTA/native APK/AAB/IPA, unrelated app/finance and repository protections.
+
+### Design direction and current facts
+
+Reuse the small existing Tio-Money execution flow (authorization, trusted source sync, Metro/tunnel) where compatible; retain TK-Money's stricter security and manual selection without a label. Do not copy Tio-Money's automatic wake behavior or weaken admission. Its [authorization](https://github.com/im-tnyx/Tio-Money/blob/main/.github/scripts/authorize-codespaces-preview.mjs) uses a label and basic path allowlist; its [workflow](https://github.com/im-tnyx/Tio-Money/blob/main/.github/workflows/tio-money-eas-pr-preview.yml) handles push via workflow_run and can issue POST /start when not Available. Source comparison, not a new runtime/security acceptance test.
+
+- Today's [failed manual Live run](https://github.com/im-tnyx/TK-Money/actions/runs/49074568379/job/150955481912) on main `328586169dee2ea37a8a074dfae9861e7c614ba3` failed at codespaces_eligibility with `Disallowed preview path.` from authorize-codespaces-preview.mjs:74. No SSH/Metro/tunnel job ran. Selected PR input is not visible in retrieved logs; do not assert which PR was selected. At audit time #26 has 16 disallowed tooling/workflow paths, #47 changes package.json/package-lock.json, #31 also includes protected/native paths. The source-only policy is intentional; infrastructure PRs cannot validate their own trusted controller through ordinary Live. Diagnose eligibility first; consider separate safe candidate verification or approved dependency delivery, never blanket allowlisting or bypass. Rejected-path diagnostics are a proposal, not an approved code change.
+- The retired periodic worker and activate path deny ACTIVE_POLLING_DISABLED in this candidate; actual main is unchanged. Manual disarm still requires observer-local token format in run-active-preview-login.mjs despite no metadata read in disarm. Review whether this dependency is obsolete, without removing required authentication or startup checks by assumption.
+- Push delivery remains BLOCKED/not implemented. Tio-Money-style push SSH/SCP, even with an Available precheck, cannot guarantee No Wake during a Stop race. A running-only authenticated event channel is a target, not a verified transport. The existing real relay opener denies ACTIVE_RUNTIME_TRUST_UNVERIFIED. No enable/deploy, new infrastructure or transport implementation is approved.
+- Existing relay/Worker/Durable Object/signed protocol and extra supervision are experimental candidates, not presumed necessities. Propose minimal keep/change/remove decisions with security rationale; no removal, rewrite, refactor or deployment in this slice. Simplicity must not weaken security; security must not justify unrelated redesign.
+
+### Ordered next actions and stop conditions
+
+1. **Next: focused read-only reconciliation.** Use the already collected comparison and fresh exact-head evidence; inspect only unresolved differences in source eligibility, manual SSH/disarm, source sync, Metro/tunnel and lifecycle/transport. Identify the exact failing selected PR only from reliable input if available. Produce a minimal file-by-file keep/change/remove proposal, alternatives including no change, security implications, focused acceptance checks, exact proposed paths and stop condition. Distinguish application/source-only testing from trusted infrastructure/dependency changes. Stop for explicit owner approval. No implementation, runtime dispatch or repeated generic research in this step.
+2. **Proposed, not authorized:** smallest manual Live correction, only after the owner approves the bounded file scope and necessary P1 security dispositions. Verify dedicated identity, real SSH startup provenance, credential separation, immutable source and Stop. Do not claim manual operation works from synthetic tests; applicable authorized Android/iOS runtime checks required.
+3. **Proposed, not authorized:** automatic refresh via an existing supported running-only event transport if proven. Evaluate no new infrastructure first; reject lifecycle-capable auto SSH and polling. If a safe transport cannot satisfy all constraints, report the exact incompatibility and bounded options and STOP for owner decision. No fallback that violates No Wake or automatic refresh.
+4. **Proposed, not authorized:** minimal approved cleanup and exact-head regression/security review, actual Android/iOS Live/refresh/Stop/no-wake/close-merge acceptance with owner-authorized delivery sequencing. Independent review, protected workflow disposition and separate exact-revision merge approval remain mandatory; no production activation or merge now.
+
+### Evidence and remaining gates
+
+Prior exact HEAD `94538f78c840152d44852d7e18eec035bf4d802a`: fresh CI logs verified 316 theme + 660 preview + 501 attribution fixtures + 48 integrity fixtures + 12 isolated workerd + 60 governance = 1,597/1,597 tests; TypeScript and both exports PASS. [Mobile](https://github.com/im-tnyx/TK-Money/actions/runs/49073974334/job/150953670953), [fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/49073974266/job/150953670696), [workerd](https://github.com/im-tnyx/TK-Money/actions/runs/49073974286/job/150953670880), [governance](https://github.com/im-tnyx/TK-Money/actions/runs/49073974280/job/150953670621). CI candidate tree matched prior HEAD. Genuine App 5032971 [attribution PASS](https://github.com/im-tnyx/TK-Money/runs/150954032780), [integrity FAIL](https://github.com/im-tnyx/TK-Money/runs/150954037500), [runner](https://github.com/im-tnyx/TK-Money/actions/runs/49074005923/job/150953838125) named exactly .github/workflows/expo-pr-preview.yml and .github/workflows/preview-relay-runtime.yml. This is prior-head evidence, not PASS on the new documentation commit. Fresh checks and read-back required.
+
+Open: P1-01 startup/provider provenance (owner-reported writable restore input/ancestry; no tampering proven), P1-03 credential isolation (same UID and sanitized env are not isolation; archive payload match is not provenance), P1-02 protected workflow integrity; automatic delivery/No Wake, independent review and actual device/runtime acceptance unresolved. No integrity bypass eligibility, no risk acceptance, no merge. Existing protected rulesets remain unchanged.
+
+Documentation-only update; no new workflow, dependency, credentials, service, runner, listener, relay, permission, provider operation, product changes, main/other-branch writes, history rewrite or issue closure. Preserve historical evidence and all code. Local git diff --check and direct board inspection unavailable; verify remote exact-path/tree and links, record new head/checks in PR handoff. Do not advance implementation on a generic continuation or earlier roadmap.
+
+---
+
+## HISTORICAL OWNER SCOPE LOCK — 2026-12-11 (retained evidence; current direction above controls sequencing)
 
 **STOP SCOPE EXPANSION.** The repository owner has explicitly narrowed PR #26 to fixing the existing Codespaces Live Preview behavior. This section is the controlling task-specific instruction for all agents resuming PR #26. It supersedes earlier implementation roadmaps, phase labels, next-action instructions, proposed architecture and permissions in this brief, the relay README, PR/Issue handoffs and historical review comments wherever they conflict. Historical material is retained as evidence, not as authority to continue. Follow the applicable AGENTS.md instructions; do not treat prior implementation, a passing test, a tracker status or an agent recommendation as new owner authorization.
 
