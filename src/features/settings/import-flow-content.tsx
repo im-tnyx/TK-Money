@@ -107,7 +107,7 @@ export function ImportFilePanel({ children }: PropsWithChildren) {
         <View style={styles.filePrompt}>
           <MaterialSymbol name="download_file" size={size.dp36} color={colors.textSecondary} />
           <View style={styles.fileCopy}>
-            <Text style={[typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textSecondary }]}>{'Select a file\nto import accounts'}</Text>
+            <Text style={[typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textSecondary }]}>{'Select a file\nImport accounts'}</Text>
           </View>
         </View>
         {children}

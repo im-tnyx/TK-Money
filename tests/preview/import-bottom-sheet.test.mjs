@@ -53,7 +53,7 @@ test('only import preparation uses the flush bottom material with an inset dashe
 test('import footer uses a two-line prompt that matches current account-only capability', () => {
   const content = read('src/features/settings/import-flow-content.tsx');
   const panel = content.slice(content.indexOf('export function ImportFilePanel'), content.indexOf('const styles ='));
-  assert.match(panel, /typographyTokens.bodyEmphasis[\s\S]*?\{'Select a file\\nto import accounts'\}/);
+  assert.match(panel, /typographyTokens.bodyEmphasis[\s\S]*?\{'Select a file\\nImport accounts'\}/);
   assert.doesNotMatch(panel, /CSV, Excel|import transactions/);
   assert.match(content, /CSV, JSON and compatible TK Money v2 Excel/);
 });
