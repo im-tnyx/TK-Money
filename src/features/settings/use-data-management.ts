@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
-import { initialRestoreFlow, reduceRestoreFlow, sampleRestoreAccounts, type RestoreSource } from './restore-flow';
+import { initialRestoreFlow, reduceRestoreFlow, type RestoreSource } from './restore-flow';
 import { AppState } from 'react-native';
 import { createResetPreview } from './reset-preview';
 import { useFocusEffect, useNavigation } from 'expo-router';
@@ -30,8 +30,6 @@ export function useDataManagement(backupBusy: boolean) {
   const resetState = useSyncExternalStore(resetPreview.subscribe, resetPreview.getSnapshot, resetPreview.getSnapshot);
   const resetDialog = dialog === 'reset-financial' || dialog === 'reset-app';
   const [restoreFlow, dispatchRestore] = useReducer(reduceRestoreFlow, initialRestoreFlow);
-  const restoreAccounts = restoreFlow.source === 'sample' ? sampleRestoreAccounts : state.preview?.artifactId === artifactId ? state.restoreAccounts ?? [] : [];
-  const restoreIds = restoreAccounts.map(account => account.id);
   const [passwordVisibility, dispatchPasswordVisibility] = useReducer(reducePasswordVisibility, initialPasswordVisibility);
   const [format, updateFormat] = useState<RecordFileFormat>('json');
   const [password, updatePassword] = useState(''), [typed, setTyped] = useState('');
@@ -71,26 +69,19 @@ export function useDataManagement(backupBusy: boolean) {
     if (restoreFlow.stage === 'result' || (restoreFlow.stage === 'source' && !restoreFlow.source)) { dismiss(); return; }
     secret.current = ''; updatePassword(''); dispatchPasswordVisibility({ type: 'reset' });
     session?.clearPreview();
-    if (restoreFlow.stage === 'accounts') dispatchRestore({ type: 'back' });
-    else { setArtifactId(null); dispatchRestore({ type: 'reset' }); }
+    setArtifactId(null); dispatchRestore({ type: 'reset' });
   };
   return {
-    restoreFlow, restoreAccounts,
+    restoreFlow,
     chooseRestoreSource: (source: RestoreSource) => {
       if (!admitted() || dialog !== 'restore' || restoreFlow.stage !== 'source') return;
       tap(); session?.clearPreview(); setArtifactId(null);
       dispatchRestore(source === 'sample' ? { type: 'details', source } : { type: 'source', source });
     },
     continueSampleRestore: () => {
-      if (admitted() && dialog === 'restore' && restoreFlow.stage === 'details' && restoreFlow.source === 'sample') { tap(); dispatchRestore({ type: 'accounts', ids: restoreIds }); }
-    },
-    toggleRestoreAccount: (id: string) => { if (admitted() && dialog === 'restore' && restoreFlow.stage === 'accounts' && restoreIds.includes(id)) { tap(); dispatchRestore({ type: 'toggle', id, ids: restoreIds }); } },
-    toggleAllRestoreAccounts: () => { if (admitted() && dialog === 'restore' && restoreFlow.stage === 'accounts' && restoreIds.length) { tap(); dispatchRestore({ type: 'toggle-all', ids: restoreIds }); } },
-    toggleRestoreSettings: () => { if (admitted() && dialog === 'restore' && restoreFlow.stage === 'accounts') { tap(); dispatchRestore({ type: 'toggle-settings' }); } },
-    canStartRestorePreview: dialog === 'restore' && restoreFlow.stage === 'accounts' && restoreFlow.selectedIds.length > 0 && restoreFlow.selectedIds.every(id => restoreIds.includes(id)) && admitted(),
-    startRestorePreview: () => {
-      if (!admitted() || dialog !== 'restore' || restoreFlow.stage !== 'accounts' || !restoreFlow.selectedIds.length || !restoreFlow.selectedIds.every(id => restoreIds.includes(id)) || AppState.currentState !== 'active') return;
-      tap(); dispatchRestore({ type: 'start' });
+      if (admitted() && dialog === 'restore' && restoreFlow.stage === 'details' && restoreFlow.source === 'sample' && AppState.currentState === 'active') {
+        tap(); dispatchRestore({ type: 'start-sample' });
+      }
     },
     state, dialog, artifactId, password, typed, setTyped, setPassword, copyConfirmed,
     resetState, resetDialog,
@@ -136,9 +127,9 @@ export function useDataManagement(backupBusy: boolean) {
       tap(); dispatchPasswordVisibility({ type: 'reset' }); submitted.current = true; const pass = secret.current; secret.current = ''; updatePassword('');
       const issued = generation.current;
       void session.previewRestore(artifactId, pass).then(ok => {
-        if (ok && focused.current && generation.current === issued) {
+        if (ok && focused.current && generation.current === issued && navigation.isFocused() && AppState.currentState === 'active') {
           const verified = session.getSnapshot();
-          if (verified.preview?.artifactId === artifactId && verified.restoreAccounts) dispatchRestore({ type: 'accounts', ids: verified.restoreAccounts.map(account => account.id) });
+          if (verified.preview?.artifactId === artifactId && !verified.busy) dispatchRestore({ type: 'verified' });
         }
       }).finally(() => { submitted.current = false; });
     },

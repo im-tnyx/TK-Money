@@ -15,7 +15,7 @@ export function DataManagementSheet({ management: m, state, providerOptions, red
   const caption = [typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }];
   const form = m.dialog === 'restore' || m.resetDialog;
   const restore = m.restoreFlow;
-  const restoreTitle = restore.stage === 'accounts' ? 'Select accounts' : restore.stage === 'result' ? 'Restore preview' : 'Restore backup';
+  const restoreTitle = restore.stage === 'result' ? 'Restore preview' : 'Restore backup';
   const resetTitle = m.resetState.stage === 'countdown' ? 'Reset countdown'
     : m.resetState.stage === 'complete' ? 'Reset preview'
       : m.dialog === 'reset-app' ? 'Reset Your App' : 'Reset Your Data';
@@ -28,10 +28,9 @@ export function DataManagementSheet({ management: m, state, providerOptions, red
     footer={m.dialog === 'import' ? <Button label="Import verified records" disabled={!m.state.importPreview || !m.canOpen} onPress={m.confirmImport} width="full" /> : m.dialog === 'export'
       ? <Button label="Choose folder & export" onPress={m.exportRecords} disabled={!m.canOpen} width="full" />
       : m.dialog === 'restore'
-        ? restore.stage === 'details' ? <Button label="Continue" onPress={restore.source === 'sample' ? m.continueSampleRestore : m.authenticate}
+        ? restore.stage === 'details' ? <Button label="Restore Data" onPress={restore.source === 'sample' ? m.continueSampleRestore : m.authenticate}
             disabled={restore.source === 'sample' ? !m.canOpen : !m.canPreview} loading={m.state.busy} width="full" />
-          : restore.stage === 'accounts' ? <Button label="Restore Data" onPress={m.startRestorePreview} disabled={!m.canStartRestorePreview} width="full" />
-            : restore.stage === 'result' ? <Button label={restore.complete ? 'Done' : 'Cancel'} onPress={m.pressDismiss} width="full" /> : undefined
+          : restore.stage === 'result' ? <Button label={restore.complete ? 'Done' : 'Cancel'} onPress={m.pressDismiss} width="full" /> : undefined
         : m.resetDialog ? <Button label={resetLabel}
           tone={m.resetState.stage === 'complete' ? 'neutral' : 'destructive'}
           variant={m.resetState.stage === 'countdown' ? 'outline' : 'filled'}

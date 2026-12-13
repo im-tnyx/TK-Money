@@ -249,3 +249,6 @@ Reset contents only and Complete reset share one confirmation/countdown/completi
 
 
 Restore UI uses four main stages in the existing shared sheet: source, details/unlock, account selection, preview result. Local files/system picker retain authentication and isolated verification; verified account metadata is transient, never cached with artifact receipts. All accounts selected initially; app settings unchecked. Explicit sample flow is available without a real file. Cloud providers remain disabled and current encrypted format always requires original password, irrespective of preview encryption preference. Restore progress is UI-only; no conflict resolution, data replacement, preference writes or actual cloud authorization. Done closes the sheet.
+
+
+Owner decision: full-backup-only restore supersedes selective restore UI above. Three stages in the same sheet: source, backup details/unlock with full replacement disclosure and Restore Data, then preview progress/Done. A future admitted full restore replaces financial snapshot and saved owned preferences together. No account list, selection or settings checkbox; no per-account metadata retained. Current encrypted files still require successful authentication and isolated reconstruction, and sample path remains explicitly UI-only. Cloud and destructive execution remain unavailable.

@@ -1,35 +1,30 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { initialRestoreFlow, reduceRestoreFlow, sampleRestoreAccounts } from '../../src/features/settings/restore-flow';
+import { initialRestoreFlow, reduceRestoreFlow } from '../../src/features/settings/restore-flow';
 
-test('four stage sample preview selects all, rejects unknown accounts and cannot start empty', () => {
-  const ids = sampleRestoreAccounts.map(account => account.id);
+test('sample full backup preview goes directly from details to result and resets cleanly', () => {
   let state = reduceRestoreFlow(initialRestoreFlow, { type: 'details', source: 'sample' });
-  state = reduceRestoreFlow(state, { type: 'accounts', ids });
-  assert.deepEqual(state.selectedIds, ids);
-  assert.equal(state.settings, false);
-  assert.equal(reduceRestoreFlow(state, { type: 'toggle', id: 'unknown', ids }), state);
-  state = reduceRestoreFlow(state, { type: 'toggle-all', ids });
-  assert.equal(reduceRestoreFlow(state, { type: 'start' }), state);
-  state = reduceRestoreFlow(state, { type: 'toggle', id: ids[0], ids });
-  state = reduceRestoreFlow(state, { type: 'toggle-settings' });
-  state = reduceRestoreFlow(state, { type: 'start' });
-  assert.equal(state.stage, 'result');
-  assert.equal(state.complete, false);
+  assert.equal(state.stage, 'details');
+  assert.equal(reduceRestoreFlow(state, { type: 'verified' }), state);
+  state = reduceRestoreFlow(state, { type: 'start-sample' });
+  assert.deepEqual(state, { stage: 'result', source: 'sample', complete: false });
   state = reduceRestoreFlow(state, { type: 'finish' });
   assert.equal(state.complete, true);
   assert.equal(reduceRestoreFlow(state, { type: 'reset' }), initialRestoreFlow);
 });
-test('invalid stage transitions cannot bypass details or complete early', () => {
-  assert.equal(reduceRestoreFlow(initialRestoreFlow, { type: 'accounts', ids: ['x'] }), initialRestoreFlow);
-  assert.equal(reduceRestoreFlow(initialRestoreFlow, { type: 'finish' }), initialRestoreFlow);
-  assert.equal(reduceRestoreFlow(initialRestoreFlow, { type: 'start' }), initialRestoreFlow);
+test('real encrypted backup requires verified transition; sample action cannot bypass it', () => {
+  for (const source of ['local', 'file'] as const) {
+    const details = reduceRestoreFlow(initialRestoreFlow, { type: 'details', source });
+    assert.equal(reduceRestoreFlow(details, { type: 'start-sample' }), details);
+    assert.equal(reduceRestoreFlow(details, { type: 'finish' }), details);
+    const result = reduceRestoreFlow(details, { type: 'verified' });
+    assert.deepEqual(result, { stage: 'result', source, complete: false });
+    assert.equal(reduceRestoreFlow(result, { type: 'verified' }), result);
+    assert.equal(reduceRestoreFlow(result, { type: 'reset' }), initialRestoreFlow);
+  }
 });
-
-test('back from account selection clears selection and settings before unlock again', () => {
-  let state = reduceRestoreFlow(initialRestoreFlow, { type: 'details', source: 'local' });
-  state = reduceRestoreFlow(state, { type: 'accounts', ids: ['verified'] });
-  state = reduceRestoreFlow(state, { type: 'toggle-settings' });
-  state = reduceRestoreFlow(state, { type: 'back' });
-  assert.deepEqual(state, { stage: 'details', source: 'local', selectedIds: [], settings: false, complete: false });
+test('no direct completion or verification from source', () => {
+  assert.equal(reduceRestoreFlow(initialRestoreFlow, { type: 'finish' }), initialRestoreFlow);
+  assert.equal(reduceRestoreFlow(initialRestoreFlow, { type: 'verified' }), initialRestoreFlow);
+  assert.equal(reduceRestoreFlow(initialRestoreFlow, { type: 'start-sample' }), initialRestoreFlow);
 });

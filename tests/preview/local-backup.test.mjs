@@ -459,7 +459,7 @@ test('Reset preview reuses one shared sheet and never admits native deletion', (
 });
 
 
-test('restore uses four stages, real authentication, sample-only completion and disabled cloud', () => {
+test('restore uses three stages, full backup, real authentication and disabled cloud', () => {
   const sheet = read('src/features/settings/data-management-sheet.tsx');
   const content = read('src/features/settings/restore-flow-content.tsx');
   const hook = read('src/features/settings/use-data-management.ts');
@@ -467,14 +467,18 @@ test('restore uses four stages, real authentication, sample-only completion and 
   assert.equal((sheet.match(/<BottomSheet\b/g) ?? []).length, 1);
   assert.match(sheet, /<RestoreFlowContent/);
   assert.match(sheet, /restore.source === 'sample' \? m.continueSampleRestore : m.authenticate/);
-  assert.match(sheet, /onPress=\{m.startRestorePreview\}/);
+  assert.match(sheet, /restore.stage === 'details' \? <Button label="Restore Data"/);
+  assert.doesNotMatch(sheet, /Select accounts|startRestorePreview/);
   assert.match(content, /providerOptions.map/);
   assert.match(content, /accessibilityLabel=\{option.label \+ ', unavailable'\}/);
-  assert.match(content, /accessibilityRole="checkbox"/);
+  assert.doesNotMatch(content, /Select all accounts|Restore app settings|CheckboxIndicator|restoreAccounts/);
+  assert.match(content, /Full restore replaces current financial data and restores the saved app preferences/);
   assert.match(content, /No data restored/);
   assert.match(hook, /session.previewRestore\(artifactId, pass\)/);
-  assert.match(hook, /verified.preview\?\.artifactId === artifactId && verified.restoreAccounts/);
+  assert.match(hook, /verified.preview\?\.artifactId === artifactId && !verified.busy\) dispatchRestore\(\{ type: 'verified' \}\)/);
+  assert.doesNotMatch(hook, /restoreAccounts|selectedIds|toggleRestoreAccount|toggleRestoreSettings/);
   assert.match(hook, /canExecute: false, canBackUpReset: false/);
-  assert.match(session, /await ports.validateImage\(payload\); admit\(\);\s*if \(issued !== generation\) return false;\s*const restoreAccounts = projectRestoreAccounts/);
+  assert.match(session, /await ports.validateImage\(payload\); admit\(\);\s*if \(issued !== generation\) return false;\s*const preview: RestorePreview/);
+  assert.doesNotMatch(session, /projectRestoreAccounts|restoreAccounts/);
   assert.doesNotMatch(content, /useState|useEffect|setTimeout|<BottomSheet/);
 });
