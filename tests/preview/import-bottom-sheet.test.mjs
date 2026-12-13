@@ -66,3 +66,11 @@ test('import footer uses the owner-selected Material Symbols download glyph on t
   assert.doesNotMatch(panel, /name="download_file"/);
   assert.match(symbols, /download: \{\s*weight: 400, viewBox: '0 -960 960 960',/);
 });
+
+test('expanded import requirements end without an extra trailing content gutter', () => {
+  const content = read('src/features/settings/import-flow-content.tsx');
+  assert.match(content, /guide: \{ gap: spacing.md, paddingTop: spacing.sm \}/);
+  assert.match(content, /\{m.importRequirements && <Card>/);
+  assert.match(content, /panelOuter: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingTop: spacing.lg \}/);
+  assert.match(content, /filePanel: \{ alignSelf: 'stretch', borderWidth: size.dp1, borderStyle: 'dashed', borderRadius: radius.xl, padding: spacing.lg/);
+});

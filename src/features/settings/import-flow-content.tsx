@@ -118,7 +118,7 @@ export function ImportFilePanel({ children }: PropsWithChildren) {
 const styles = StyleSheet.create({
   center: { alignItems: 'center', gap: spacing.md },
   centerText: { textAlign: 'center' },
-  guide: { gap: spacing.md, paddingVertical: spacing.sm },
+  guide: { gap: spacing.md, paddingTop: spacing.sm },
   hero: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg, paddingHorizontal: layout.cardHorizontalPadding },
   illustration: { width: '46%', aspectRatio: 1.4, minHeight: size.dp88 },
   heroCopy: { flex: 1, minWidth: 0, gap: spacing.sm },

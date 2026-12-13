@@ -25,7 +25,7 @@ export type BottomSheetProps = PropsWithChildren<{
   onPressDismiss?: () => void;
   reduceMotion: boolean;
   keyboardAvoiding?: boolean;
-  /** Primary actions stay outside the scroll body. Edge-to-edge extends only the footer material. */
+  /** Primary actions stay outside the scroll body. Edge-to-edge material abuts the scroll viewport without an external gap. */
   footer?: ReactNode;
   footerPresentation?: 'inset' | 'edge-to-edge';
   headerGap?: keyof typeof sheetTokens.headerGaps;
@@ -82,7 +82,6 @@ export function BottomSheet({
         {children}
       </ScrollView>
       {edgeFooter ? <Animated.View style={[styles.edgeFooter, {
-        marginTop: footerSpacing === 'roomy' ? sheetTokens.roomyFooterGap : sheetTokens.footerGap,
         paddingLeft: insets.left, paddingRight: insets.right,
         paddingBottom: androidKeyboardAware ? androidBottomPadding : contentInsets.paddingBottom,
       }]}>

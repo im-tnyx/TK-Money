@@ -147,3 +147,15 @@ test('edge-to-edge footer moves the existing safe-area and keyboard gutter insid
   assert.match(material, /cardCorners = 'all'/);
   assert.match(material, /topCard: \{ borderTopLeftRadius: surfaceShape.cornerRadius, borderTopRightRadius: surfaceShape.cornerRadius \}/);
 });
+
+test('edge-to-edge footer abuts the scroll viewport without a fixed spacer', () => {
+  const shell = read('src/shared/ui/bottom-sheet.tsx');
+  const edge = shell.slice(shell.indexOf('{edgeFooter ? <Animated.View'), shell.indexOf(': footer && <View style={[styles.footer'));
+  assert.match(shell, /<\/ScrollView>\s*\{edgeFooter \? <Animated.View/);
+  assert.match(edge, /<Animated.View style=\{\[styles.edgeFooter, \{/);
+  assert.doesNotMatch(edge, /marginTop|paddingTop|footerGap|roomyFooterGap/);
+  assert.match(shell, /edgeFooter: \{ flexShrink: 0, borderTopLeftRadius: sheetTokens.radius, borderTopRightRadius: sheetTokens.radius, overflow: 'hidden' \}/);
+  assert.match(shell, /paddingBottom: footer \|\| keyboardOpen \? 0 : sheetTokens.contentBottomPadding/);
+  assert.match(shell, /footer: \{ flexShrink: 0, paddingTop: sheetTokens.footerGap \}/);
+  assert.match(shell, /roomyFooter: \{ paddingTop: sheetTokens.roomyFooterGap \}/);
+});
