@@ -58,7 +58,7 @@ test('Manage Backup consolidates navigation, destination and automatic preferenc
   const route = read('src/app/(tabs)/more/automatic-backup.tsx');
   assert.match(route, /<ManageBackupScreen \{\.\.\.useDataBackup\(\)\}/);
   const screen = read('src/features/settings/automatic-backup-screen.tsx');
-  for (const label of ['Last backup', 'Backup size', 'Location', 'Back up now', 'Backup destination', 'Auto backup', 'Wi-Fi only', 'Keep last backups', 'Backup encryption', 'Backup history']) {
+  for (const label of ['Back up now', 'Backup destination', 'Auto backup', 'Wi-Fi only', 'Keep last backups', 'Backup encryption', 'Backup history']) {
     assert.ok(screen.includes('label="' + label + '"'), label);
   }
   assert.match(screen, /title="Manage Backup"/);
@@ -74,4 +74,17 @@ test('Manage Backup consolidates navigation, destination and automatic preferenc
   assert.match(controller, /usePreventRemove\(state.busy \|\| visible \|\| sheet !== null \|\| automatic.busy/);
   assert.match(controller, /receipt \? new Date\(receipt.createdAt\)/);
   assert.match(read('src/features/settings/use-automatic-backup.ts'), /enabled: false as const/);
+});
+
+
+test('Manage Backup uses a single passive summary card with a large decorative icon and stacked values', () => {
+  const screen = read('src/features/settings/automatic-backup-screen.tsx');
+  const summary = screen.slice(screen.indexOf('<Card layout="content">'), screen.indexOf('Keep an encrypted backup of your financial data'));
+  assert.match(summary, /<View style=\{styles.summaryRow\}>/);
+  assert.match(summary, /size=\{iconTokens.emptyState\}/);
+  assert.match(summary, /Last backup: \{p.lastBackup\}/);
+  assert.match(summary, /Backup size: \{p.backupSize\}/);
+  assert.match(summary, /Location: \{p.backupLocation\}/);
+  assert.doesNotMatch(summary, /<SelectionRow|separator|onPress=/);
+  assert.match(screen, /summaryDetails: \{ flex: 1, minWidth: 0/);
 });

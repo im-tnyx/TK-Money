@@ -1,4 +1,4 @@
-import { Text, StyleSheet } from 'react-native';
+import { Text, StyleSheet, View } from 'react-native';
 import { SettingsScaffold } from './settings-scaffold';
 import { Card } from '../../shared/ui/card';
 import { SelectionRow } from '../../shared/ui/selection-row';
@@ -8,7 +8,7 @@ import { InputField } from '../../shared/ui/input-field';
 import { ToggleIndicator } from '../../shared/ui/toggle';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { iconTokens, typographyTokens, settingsLayoutTokens } from '../../shared/theme/tokens';
+import { iconTokens, typographyTokens, settingsLayoutTokens, spacing } from '../../shared/theme/tokens';
 import type { useDataBackup } from './use-data-backup';
 
 type Props = ReturnType<typeof useDataBackup>;
@@ -69,11 +69,17 @@ export function ManageBackupScreen(p: Props) {
         <SelectionRow label="Storage information" onPress={p.openStorageFromSheet} separator />
       </> : null}
     </BottomSheet>}>
-    <Card>
-      <SelectionRow label="Last backup" value={p.lastBackup} showChevron={false}
-        leading={<MaterialSymbol name="autorenew" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
-      <SelectionRow label="Backup size" value={p.backupSize} showChevron={false} separator />
-      <SelectionRow label="Location" value={p.backupLocation} showChevron={false} separator />
+    <Card layout="content">
+      <View style={styles.summaryRow}>
+        <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <MaterialSymbol name="autorenew" size={iconTokens.emptyState} color={colors.textPrimary} />
+        </View>
+        <View style={styles.summaryDetails}>
+          <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>Last backup: {p.lastBackup}</Text>
+          <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>Backup size: {p.backupSize}</Text>
+          <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>Location: {p.backupLocation}</Text>
+        </View>
+      </View>
     </Card>
     <Text style={body}>Keep an encrypted backup of your financial data and supported app settings. Private backups may be lost if you uninstall the app or lose your device.</Text>
     <Card>
@@ -113,6 +119,8 @@ export function ManageBackupScreen(p: Props) {
   </SettingsScaffold>;
 }
 const styles = StyleSheet.create({
+  summaryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  summaryDetails: { flex: 1, minWidth: 0, gap: settingsLayoutTokens.messageGap },
   heading: { ...typographyTokens.sectionHeading, paddingHorizontal: settingsLayoutTokens.sectionHeadingInset },
   body: { ...typographyTokens.secondary, paddingHorizontal: settingsLayoutTokens.sectionHeadingInset },
 });
