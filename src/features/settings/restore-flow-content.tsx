@@ -39,7 +39,7 @@ export function RestoreFlowContent({ management: m, state, providerOptions }: Pr
       <Text style={body}>{m.restorePasswordRequired ? 'Unlock backup' : 'Backup found'}</Text>
     </View>
     <Card>
-      <SelectionRow label="Location" value={flow.source === 'file' ? 'Selected file' : 'Local Storage'} showChevron={false} />
+      {m.restoreLocationRows.map((row, index) => <SelectionRow key={row.label} label={row.label} value={row.value} separator={index > 0} showChevron={false} />)}
       <SelectionRow label="Last backup" value={m.state.verifiedArtifacts?.[m.artifactId ?? '']?.digest === flow.candidate?.digest ? m.state.verifiedArtifacts?.[m.artifactId ?? '']?.createdAt ?? '—' : '—'} separator showChevron={false} />
       <SelectionRow label="Backup size" value={flow.candidate ? humanBytes(flow.candidate.bytes) : '—'} separator showChevron={false} />
     </Card>

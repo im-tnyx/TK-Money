@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
-import { initialRestoreFlow, reduceRestoreFlow, requiresRestorePassword, type RestoreSource } from './restore-flow';
+import { initialRestoreFlow, reduceRestoreFlow, requiresRestorePassword, restoreLocationRows, type RestoreSource } from './restore-flow';
 import { AppState } from 'react-native';
 import { createResetPreview } from './reset-preview';
 import { useFocusEffect, useNavigation } from 'expo-router';
@@ -81,6 +81,7 @@ export function useDataManagement(backupBusy: boolean) {
   };
   return {
     restoreFlow, restorePasswordRequired,
+    restoreLocationRows: restoreLocationRows(restoreFlow.source),
     chooseRestoreSource: (source: 'local') => {
       if (!admitted() || dialog !== 'restore' || restoreFlow.stage !== 'source') return;
       tap(); session?.clearPreview(); setArtifactId(null);

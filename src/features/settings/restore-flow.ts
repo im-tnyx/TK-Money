@@ -32,3 +32,21 @@ export function reduceRestoreFlow(state: RestoreFlow, action: RestoreAction): Re
     case 'finish': return state.stage === 'result' && !state.complete ? { ...state, complete: true } : state;
   }
 }
+
+/** Display-only identity from a future authorized cloud adapter. A system-picked
+ * file has no authenticated cloud account context, even if the OS provider is cloud-backed.
+ * This type does not admit cloud sources to the restore execution state machine. */
+export type RestoreCloudIdentity = Readonly<{
+  provider: 'google-drive' | 'icloud';
+  accountLabel: string | null;
+}>;
+export type RestoreLocationRow = Readonly<{ label: 'Location' | 'Account'; value: string }>;
+export function restoreLocationRows(source: RestoreSource | RestoreCloudIdentity | null): readonly RestoreLocationRow[] {
+  if (source === null) return [];
+  if (source === 'local') return [{ label: 'Location', value: 'Local Storage' }];
+  if (source === 'file') return [{ label: 'Location', value: 'Selected file' }];
+  return [
+    { label: 'Location', value: source.provider === 'google-drive' ? 'Google Drive' : 'iCloud' },
+    { label: 'Account', value: source.accountLabel?.trim() || 'Unavailable' },
+  ];
+}

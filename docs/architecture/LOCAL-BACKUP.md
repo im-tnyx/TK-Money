@@ -258,3 +258,6 @@ Restore password visibility is determined by the selected backup contract, not t
 
 
 Restore now auto-detects the selected supported envelope before details; no encryption status row, manual choices or user-facing sample credentials. Structural detection and decryption share one strict parser. Detection binds selected bytes by digest, and authentication rechecks that digest before decrypting. Invalid or unsupported files fail closed. Only v1 AES-256-GCM is currently supported; unencrypted files remain unsupported. The off render state is an internal test fixture, not a real restore path. No destructive execution or cloud authorization.
+
+
+Restore location details use a display-only projection. Local Storage and system-picked file omit Account. Future authorized Google Drive/iCloud details include Account immediately after Location using provider-supplied display identity (Unavailable if absent; never infer an email). Cloud remains disabled and is not a real restore source. No change to encryption detection, validation or execution admission.

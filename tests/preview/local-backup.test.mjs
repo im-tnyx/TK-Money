@@ -505,3 +505,18 @@ test('restore detects the selected envelope automatically and never offers manua
   assert.match(container, /function inspectBackupEncryption[\s\S]*?parseEncryptedEnvelope\(container\);[\s\S]*?return 'on'/);
   assert.match(container, /const envelope = parseEncryptedEnvelope\(container\)/);
 });
+
+
+test('restore details account row is conditional on cloud identity, not financial accounts', () => {
+  const content = read('src/features/settings/restore-flow-content.tsx');
+  const hook = read('src/features/settings/use-data-management.ts');
+  const flow = read('src/features/settings/restore-flow.ts');
+  assert.match(content, /m.restoreLocationRows.map\(\(row, index\) => <SelectionRow key=\{row.label\} label=\{row.label\} value=\{row.value\}/);
+  assert.match(hook, /restoreLocationRows: restoreLocationRows\(restoreFlow.source\)/);
+  assert.match(flow, /if \(source === 'local'\) return \[\{ label: 'Location', value: 'Local Storage' \}\]/);
+  assert.match(flow, /if \(source === 'file'\) return \[\{ label: 'Location', value: 'Selected file' \}\]/);
+  assert.match(flow, /label: 'Account', value: source.accountLabel\?\.trim\(\) \|\| 'Unavailable'/);
+  assert.match(flow, /export type RestoreSource = 'local' \| 'file';/);
+  assert.match(content, /providerOptions.map\(option => <SelectionRow[\s\S]*?separator disabled/);
+  assert.doesNotMatch(content, /@gmail\.com|@icloud\.com|sample@example\.invalid/);
+});
