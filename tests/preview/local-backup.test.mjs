@@ -27,9 +27,13 @@ test('native backup is scoped and uses only asynchronous native secure randomnes
   const files = read('src/platform/backup/local-backup-files.ts');
   assert.match(files, /verifyBackupDirectory\(admission, defaultDatabaseDirectory, Paths.document.uri\)/);
   assert.doesNotMatch(files, /\.delete\(|shareAsync|fetch\(/);
-  assert.match(files, /overwrite: false/);
-  assert.match(files, /\.incomplete/);
-  assert.match(files, /stage === 'incomplete'/);
+  const adapter = read('src/platform/backup/native-backup-file-adapter.ts');
+  assert.match(adapter, /overwrite: false/);
+  assert.match(adapter, /\.incomplete/);
+  assert.match(adapter, /stage === 'incomplete'/);
+  assert.match(adapter, /await temporary.write\(content\)/);
+  assert.match(adapter, /await native.move\(source, target/);
+  assert.match(files, /await new File\(directory, source\).move/);
   assert.match(native, /verifyBackupCryptoCapabilities\(random\)/);
   assert.match(native, /owner.subscribe\(session.invalidateAdmission\)/);
 });
