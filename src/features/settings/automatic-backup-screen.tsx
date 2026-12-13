@@ -19,7 +19,7 @@ export function ManageBackupScreen(p: Props) {
   const heading = [styles.heading, fontStyle('700'), { color: colors.textSecondary }];
   const body = [styles.body, fontStyle('400'), { color: colors.textSecondary }];
   const primary = [styles.body, fontStyle('400'), { color: colors.textPrimary }];
-  const sheetTitle = p.sheet === 'security' ? 'Backup encryption' : p.visible ? 'Create password' : p.sheet === 'manual-destination' ? 'Backup data to...'
+  const sheetTitle = p.sheet === 'security' ? 'Backup encryption' : p.visible ? 'Create password' : p.sheet === 'cloud-destination' ? 'Backup location'
     : p.sheet === 'frequency' ? 'Auto backup'
     : p.sheet === 'manage' ? 'Manage backups' : p.sheet === 'copy' ? 'Save encrypted copy' : p.sheet === 'retention' ? 'Keep last backups' : 'Backup';
   return <SettingsScaffold title="Backup" onBack={p.back}
@@ -58,12 +58,12 @@ export function ManageBackupScreen(p: Props) {
           trailing={<ToggleIndicator value={p.showPassword} />} showChevron={false} onPress={p.togglePasswordVisibility} disabled={p.controlsBusy} />
         <Text accessibilityLiveRegion="polite" style={body}>{p.passwordHint}</Text>
         <Text style={body}>{p.isEncryptionSetup ? 'UI preview only. The test password is discarded on confirmation or dismissal. No backup or encryption key is created.' : 'A lost password cannot be recovered. Your password is not saved; you will enter a password for each backup. Private backups may be lost on uninstall or device loss. Keep an encrypted portable copy and its password separately.'}</Text>
-      </> : p.sheet === 'manual-destination' ? <>
-        <SelectionRow label="Local Storage" subtitle="This device" value="Selected" onPress={p.chooseLocal} disabled={p.controlsBusy}
-          leading={<MaterialSymbol name="save" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
+      </> : p.sheet === 'cloud-destination' ? <>
+        <SelectionRow label="None" value="Selected" showChevron={false} onPress={p.chooseNoCloud} disabled={p.controlsBusy}
+          leading={<MaterialSymbol name="check" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
         {p.providerOptions.map(option => <SelectionRow key={option.value} label={option.label} value="Unavailable"
           disabled showChevron={false} leading={<MaterialSymbol name="public" size={iconTokens.settingsRow} color={colors.textSecondary} />} separator />)}
-        <Text style={body}>Direct cloud backup is unavailable. Create a local encrypted backup first; use Manage backups to save a portable copy.</Text>
+        <Text style={body}>Choose where to store your cloud backups. Cloud connection is not available in this build. Local backups are managed separately.</Text>
       </> : p.sheet === 'frequency' ? <>
         <SelectionRow label="Off" value="Current status" showChevron={false} onPress={p.dismiss} />
         {p.scheduleOptions.map(option => <SelectionRow key={option.value} label={option.label} separator
@@ -133,21 +133,22 @@ export function ManageBackupScreen(p: Props) {
         </View>
       </View>
     </Card>
-    <Text style={body}>Keep an encrypted backup of your financial data and supported app settings. Private backups may be lost if you uninstall the app or lose your device.</Text>
+    <Text style={body}>Keep an encrypted backup of your financial data and supported app settings on this device. Private backups may be lost if you uninstall the app or lose your device.</Text>
     <Card>
       <Button label="Back up now" onPress={p.openPassword} disabled={!p.canCreate} width="full" variant="ghost" />
     </Card>
-
+    <Text style={body}>Back up now creates a local copy only. It does not enable cloud backup.</Text>
 
     <Text accessibilityRole="header" style={heading}>Backup settings</Text>
     <Card>
-      <SelectionRow label="Backup location" value={p.manualLocation} onPress={() => p.openSheet('manual-destination')} disabled={p.controlsBusy} />
+      <SelectionRow label="Backup location" value={p.cloudLocation} onPress={() => p.openSheet('cloud-destination')} disabled={p.controlsBusy} />
       <SelectionRow label="Auto backup" value={p.automatic.status}
         onPress={() => p.openSheet('frequency')} disabled={!p.canChoosePreferences} separator />
       <SelectionRow label="Backup encryption" value={p.previewEncryptionOn ? "On" : "Off"} subtitle={p.encryptionPreview ? "UI preview" : undefined} onPress={() => p.openSheet('security')} disabled={p.controlsBusy} separator />
     </Card>
     <Text style={body}>Manual backups are always encrypted in this build. Password setup is a UI preview; automatic backup requires secure setup.</Text>
 
+    <Text accessibilityRole="header" style={heading}>Local backup</Text>
     <Card>
       <SelectionRow label="Manage backups" onPress={() => p.openSheet('manage')} disabled={p.controlsBusy}
         leading={<MaterialSymbol name="schedule" size={iconTokens.settingsRow} color={colors.textPrimary} />} />

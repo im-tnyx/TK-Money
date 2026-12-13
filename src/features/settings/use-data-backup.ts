@@ -14,13 +14,13 @@ import { createSettingsNavigationGate } from './settings-navigation';
 import { scheduleAfterSceneLayout } from '../../shared/ui/scene-presentation-policy';
 const unavailable: BackupStatus = Object.freeze({ availability: { status: 'unavailable' as const, message: 'Account storage unavailable. Resolve Account recovery or fully restart, then retry.' }, busy: false, phase: 'Account storage is unavailable. Fully restart or resolve Account recovery.',
   error: null, receipt: null, history: [], storage: null });
-type BackupSheet = 'manual-destination' | 'frequency' | 'retention' | 'manage' | 'copy' | 'security' | null;
+type BackupSheet = 'cloud-destination' | 'frequency' | 'retention' | 'manage' | 'copy' | 'security' | null;
 const idle = () => unavailable;
 const noSubscribe = () => () => {};
 export function useDataBackup() {
   const router = useRouter(), navigation = useNavigation(), route = useRoute();
   const { reduceMotion: stackReduceMotion, completedKeys } = useContext(BackupNavigationContext);
-  const openingReady = stackReduceMotion || completedKeys.has(route.key) || navigation.getState().routes[0]?.key === route.key;
+  const openingReady = stackReduceMotion || completedKeys.has(route.key) || navigation.getState()?.routes[0]?.key === route.key;
   const navigationGate = useRef(createSettingsNavigationGate());
   const selected = useV10AccountsSelection();
   const session = selected.status === 'selected' ? selected.backup : null;
@@ -119,13 +119,13 @@ export function useDataBackup() {
     canConfirmEncryption: encryptionPreview && !controlsBusy && isEncryptionSetup && validPassword && password === confirmation,
     lastBackup: receipt ? new Date(receipt.createdAt).toLocaleString() : state.storage && !state.error && state.history.length === 0 ? 'No saved backups' : 'Not verified',
     backupSize: humanBytes(receipt?.bytes),
-    manualLocation: 'Local Storage',
+    cloudLocation: 'None',
     openSheet: (value: Exclude<BackupSheet, null>) => {
       if (canUseSheet() && !visible) setSheet(value);
     },
-    chooseLocal: () => {
-      // Local Storage is the only supported manual destination. Selecting it never starts a backup.
-      if (canUseSheet() && sheet === 'manual-destination') setSheet(null);
+    chooseNoCloud: () => {
+      // Cloud is not connected. Closing this selector never starts a local backup.
+      if (canUseSheet() && sheet === 'cloud-destination') setSheet(null);
     },
     openPassword: () => {
       if (canUseSheet() && !visible && sheet === null && session && state.availability.status === 'ready') setVisible(true);

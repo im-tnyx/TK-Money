@@ -62,8 +62,8 @@ test('Manage Backup consolidates navigation, destination and automatic preferenc
     assert.ok(screen.includes('label="' + label + '"'), label);
   }
   assert.match(screen, /title="Backup"/);
-  assert.match(screen, /'Backup data to\.\.\.'/);
-  assert.match(screen, /label="Local Storage"[^\n]*onPress=\{p.chooseLocal\}/);
+  assert.match(screen, /p.sheet === 'cloud-destination' \? 'Backup location'/);
+  assert.match(screen, /label="None"[^\n]*onPress=\{p.chooseNoCloud\}/);
   assert.match(screen, /value="Unavailable"\s+disabled showChevron=\{false\}/);
   assert.match(screen, /Manual backup encryption cannot be turned off/);
   assert.match(screen, /no upload or scheduling is active/);
@@ -91,16 +91,19 @@ test('Manage Backup uses a single passive summary card with a large decorative i
 });
 
 
-test('Manual backup location selection is separate from the explicit create action', () => {
+test('Cloud backup location is independent of the existing local backup action', () => {
   const screen = read('src/features/settings/automatic-backup-screen.tsx');
-  assert.match(screen, /label="Backup location" value=\{p.manualLocation\} onPress=\{\(\) => p.openSheet\('manual-destination'\)\}/);
+  assert.match(screen, /label="Backup location" value=\{p.cloudLocation\} onPress=\{\(\) => p.openSheet\('cloud-destination'\)\}/);
   assert.match(screen, /label="Back up now" onPress=\{p.openPassword\} disabled=\{!p.canCreate\}/);
-  assert.match(screen, /label="Local Storage" subtitle="This device" value="Selected"/);
+  assert.match(screen, /label="None" value="Selected"/);
+  assert.doesNotMatch(screen, /label="Local Storage"|label="Create local backup"/);
+  assert.match(screen, /Back up now creates a local copy only/);
+  assert.match(screen, />Local backup<\/Text>/);
   const controller = read('src/features/settings/use-data-backup.ts');
-  const choose = controller.slice(controller.indexOf('chooseLocal: () =>'), controller.indexOf('openPassword: () =>'));
-  assert.match(choose, /sheet === 'manual-destination'\) setSheet\(null\)/);
+  const choose = controller.slice(controller.indexOf('chooseNoCloud: () =>'), controller.indexOf('openPassword: () =>'));
+  assert.match(choose, /sheet === 'cloud-destination'\) setSheet\(null\)/);
   assert.doesNotMatch(choose, /setVisible\(true\)|session\.create/);
-  assert.match(controller, /manualLocation: 'Local Storage'/);
+  assert.match(controller, /cloudLocation: 'None'/);
   assert.match(controller, /openPassword: \(\) => \{\s*if \(canUseSheet\(\) && !visible && sheet === null && session && state.availability.status === 'ready'\) setVisible\(true\)/);
 });
 
@@ -122,7 +125,7 @@ test('Backup groups settings and opens Manage backups inside its shared sheet', 
   assert.match(screen, /tone="destructive" accessibilityLabel=\{'Delete backup unavailable:[\s\S]*?disabled onPress=\{\(\) => \{\}\}/);
   const controller = read('src/features/settings/use-data-backup.ts');
   assert.doesNotMatch(controller, /'automatic-destination'|chooseProvider:|\/more\/backup-history/);
-  assert.match(controller, /manualLocation: 'Local Storage'/);
+  assert.match(controller, /cloudLocation: 'None'/);
   assert.match(controller, /sheet === 'retention'\) \{ automatic.retention\(value\); setSheet\('manage'\)/);
   assert.match(controller, /inventoryReady = !!state.storage && !state.error/);
   assert.match(controller, /managedFiles.some\(file => file.id === filename && file.canCopy\)/);
@@ -198,7 +201,7 @@ test('Backup navigation defers initial inspection and keeps sheet host and contr
   assert.equal((layout.match(/transitionEnd: \(\{ data \}\) => completeOpening\(route.key, data.closing\)/g) ?? []).length, 2);
   assert.match(layout, /if \(!closing\) setCompletedKeys/);
   assert.match(layout, /removed: \(\) => removeOpening\(route.key\)/);
-  assert.match(controller, /openingReady = stackReduceMotion \|\| completedKeys.has\(route.key\) \|\| navigation.getState\(\).routes\[0\]\?\.key === route.key/);
+  assert.match(controller, /openingReady = stackReduceMotion \|\| completedKeys.has\(route.key\) \|\| navigation.getState\(\)\?\.routes\[0\]\?\.key === route.key/);
   assert.match(controller, /if \(!session \|\| !openingReady\) return/);
   assert.match(controller, /return scheduleAfterSceneLayout\(requestAnimationFrame, cancelAnimationFrame,/);
   assert.match(controller, /!focused.current \|\| !navigation.isFocused\(\) \|\| submitted.current \|\| managementSession\?\.getSnapshot\(\).busy/);
