@@ -5,7 +5,6 @@ import { SelectionRow } from '../../shared/ui/selection-row';
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
 import { Button } from '../../shared/ui/button';
 import { InputField } from '../../shared/ui/input-field';
-import { ToggleIndicator } from '../../shared/ui/toggle';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { iconTokens, typographyTokens, settingsLayoutTokens, spacing } from '../../shared/theme/tokens';
@@ -20,8 +19,7 @@ export function ManageBackupScreen(p: Props) {
   const body = [styles.body, fontStyle('400'), { color: colors.textSecondary }];
   const primary = [styles.body, fontStyle('400'), { color: colors.textPrimary }];
   const sheetTitle = p.visible ? 'Back up' : p.sheet === 'manual-destination' ? 'Backup data to...'
-    : p.sheet === 'automatic-destination' ? 'Backup destination' : p.sheet === 'frequency' ? 'Auto backup'
-    : p.sheet === 'retention' ? 'Keep last backups' : p.sheet === 'security' ? 'Backup encryption' : 'Backup options';
+    : p.sheet === 'frequency' ? 'Auto backup' : p.sheet === 'security' ? 'Backup encryption' : 'Backup options';
   return <SettingsScaffold title="Manage Backup" onBack={p.back}
     rightAction={{ label: 'Options', onPress: () => p.openSheet('options'), disabled: p.controlsBusy }}
     overlay={<BottomSheet visible={p.visible || p.sheet !== null} title={sheetTitle} backdropLabel="Close backup options"
@@ -41,23 +39,12 @@ export function ManageBackupScreen(p: Props) {
         {p.providerOptions.map(option => <SelectionRow key={option.value} label={option.label} value="Unavailable"
           disabled showChevron={false} leading={<MaterialSymbol name="public" size={iconTokens.settingsRow} color={colors.textSecondary} />} separator />)}
         <Text style={body}>Direct cloud backup is unavailable. Create a local encrypted backup first; use Backup history to save a portable copy.</Text>
-      </> : p.sheet === 'automatic-destination' ? <>
-        {p.providerOptions.map((option, index) => <SelectionRow key={option.value} label={option.label} subtitle="Not connected"
-          value={p.automatic.settings.destination === option.value ? 'Preferred' : undefined} separator={index > 0}
-          disabled={!p.canChoosePreferences} onPress={() => p.chooseProvider(option.value)}
-          leading={<MaterialSymbol name="public" size={iconTokens.settingsRow} color={colors.textPrimary} />} />)}
-        <Text style={body}>Select a preferred provider only. No account is connected or upload enabled.</Text>
       </> : p.sheet === 'frequency' ? <>
         <SelectionRow label="Off" value="Current status" showChevron={false} onPress={p.dismiss} />
         {p.scheduleOptions.map(option => <SelectionRow key={option.value} label={option.label} separator
           value={p.automatic.settings.schedule === option.value ? 'Preferred' : undefined}
           disabled={!p.canChoosePreferences} onPress={() => p.chooseSchedule(option.value)} />)}
-        <Text style={body}>Frequency is a saved preference. Automatic backup remains Off until secure cloud setup is verified.</Text>
-      </> : p.sheet === 'retention' ? <>
-        {([7, 15, 30] as const).map((value, index) => <SelectionRow key={value} label={value + ' backups'} separator={index > 0}
-          value={p.automatic.settings.retention === value ? 'Preferred' : undefined}
-          disabled={!p.canChoosePreferences} onPress={() => p.chooseRetention(value)} />)}
-        <Text style={body}>Retention is a preference only. Existing backups will not be deleted.</Text>
+        <Text style={body}>Frequency is a saved preference. Automatic backup remains Off until secure cloud setup is verified; no upload or scheduling is active.</Text>
       </> : p.sheet === 'security' ? <>
         <SelectionRow label="Backup encryption" value="Required" showChevron={false}
           leading={<MaterialSymbol name="check" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
@@ -82,9 +69,6 @@ export function ManageBackupScreen(p: Props) {
     </Card>
     <Text style={body}>Keep an encrypted backup of your financial data and supported app settings. Private backups may be lost if you uninstall the app or lose your device.</Text>
     <Card>
-      <SelectionRow label="Backup location" value={p.manualLocation} onPress={() => p.openSheet('manual-destination')} disabled={p.controlsBusy} />
-    </Card>
-    <Card>
       <Button label="Back up now" onPress={p.openPassword} disabled={!p.canCreate} width="full" variant="ghost" />
     </Card>
     {p.state.busy ? <Text accessibilityLiveRegion="polite" style={body}>{p.state.phase}</Text>
@@ -94,26 +78,16 @@ export function ManageBackupScreen(p: Props) {
       : p.state.receipt ? <Text accessibilityLiveRegion="polite" style={body}>Backup created and verified at creation.</Text>
       : p.state.availability.status !== 'ready' ? <Text style={body}>Backup unavailable. Open Storage information to check availability.</Text> : null}
 
-    <Text accessibilityRole="header" style={heading}>Automatic Backup</Text>
+    <Text accessibilityRole="header" style={heading}>Backup settings</Text>
     <Card>
-      <SelectionRow label="Backup destination" value={p.destinationLabel} accessibilityHint="Preferred automatic backup provider" onPress={() => p.openSheet('automatic-destination')} disabled={!p.canChoosePreferences} />
-      <SelectionRow label="Auto backup" value={p.automatic.status} subtitle={p.automatic.ready ? 'Preferred frequency: ' + p.preferredSchedule : undefined}
+      <SelectionRow label="Backup location" value={p.manualLocation} onPress={() => p.openSheet('manual-destination')} disabled={p.controlsBusy} />
+      <SelectionRow label="Auto backup" value={p.automatic.status}
         onPress={() => p.openSheet('frequency')} disabled={!p.canChoosePreferences} separator />
-      <SelectionRow label="Wi-Fi only" accessibilityRole="switch" checked={p.automatic.settings.wifiOnly}
-        trailing={<ToggleIndicator value={p.automatic.settings.wifiOnly} />} disabled={!p.canChoosePreferences} onPress={p.automatic.wifi} separator />
-      <SelectionRow label="Keep last backups" value={p.automatic.ready ? String(p.automatic.settings.retention) : 'Unavailable'}
-        onPress={() => p.openSheet('retention')} disabled={!p.canChoosePreferences} separator />
+      <SelectionRow label="Backup encryption" value="Required" onPress={() => p.openSheet('security')} disabled={p.controlsBusy} separator />
     </Card>
-    <Text style={body}>Cloud backup is not connected. Preferences can be saved while Off; no upload, scheduling or automatic deletion is active.</Text>
+    <Text style={body}>Your backups are always encrypted. Automatic backup is unavailable until secure cloud setup is verified.</Text>
     {p.automatic.error && <Text accessibilityRole="alert" style={[body, { color: colors.destructive }]}>{p.automatic.error}</Text>}
 
-    <Text accessibilityRole="header" style={heading}>Security</Text>
-    <Card>
-      <SelectionRow label="Backup encryption" value="Required" onPress={() => p.openSheet('security')} disabled={p.controlsBusy}
-        leading={<MaterialSymbol name="check" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
-    </Card>
-    <Text style={body}>Your manual backups are always encrypted. Keep your password safe.</Text>
-    <Text accessibilityRole="header" style={heading}>Manage</Text>
     <Card>
       <SelectionRow label="Backup history" onPress={p.openHistory} disabled={p.controlsBusy}
         leading={<MaterialSymbol name="schedule" size={iconTokens.settingsRow} color={colors.textPrimary} />} />

@@ -10,7 +10,7 @@ import { useReduceMotion } from '../../platform/use-reduce-motion';
 import type { BackupStatus } from '../../data/backup/session';
 const unavailable: BackupStatus = Object.freeze({ availability: { status: 'unavailable' as const, message: 'Account storage unavailable. Resolve Account recovery or fully restart, then retry.' }, busy: false, phase: 'Account storage is unavailable. Fully restart or resolve Account recovery.',
   error: null, receipt: null, history: [], storage: null });
-type BackupSheet = 'manual-destination' | 'automatic-destination' | 'frequency' | 'retention' | 'security' | 'options' | null;
+type BackupSheet = 'manual-destination' | 'frequency' | 'retention' | 'security' | 'options' | null;
 const idle = () => unavailable;
 const noSubscribe = () => () => {};
 export function useDataBackup() {
@@ -51,12 +51,10 @@ export function useDataBackup() {
   const providerOptions: ReadonlyArray<{ value: AutomaticSettings['destination']; label: string }> = ios
     ? [{ value: 'icloud', label: 'iCloud' }, { value: 'google-drive', label: 'Google Drive' }]
     : [{ value: 'google-drive', label: 'Google Drive' }];
-  const destinationLabel = automatic.ready ? providerOptions.find(option => option.value === automatic.settings.destination)?.label ?? 'Not selected' : 'Unavailable';
   const scheduleOptions = [{ value: 'daily', label: 'Daily' }, { value: 'weekly', label: 'Weekly' }, { value: 'monthly', label: 'Monthly' }] as const;
   const receipt = state.receipt;
   return {
-    sheet, controlsBusy, canChoosePreferences, providerOptions, destinationLabel, scheduleOptions,
-    preferredSchedule: scheduleOptions.find(option => option.value === automatic.settings.schedule)?.label ?? 'Unavailable',
+    sheet, controlsBusy, canChoosePreferences, providerOptions, scheduleOptions,
     lastBackup: receipt ? new Date(receipt.createdAt).toLocaleString() : state.storage && !state.error && state.history.length === 0 ? 'No saved backups' : 'Not verified',
     backupSize: humanBytes(receipt?.bytes),
     manualLocation: 'Local Storage',
@@ -69,11 +67,6 @@ export function useDataBackup() {
     },
     openPassword: () => {
       if (canUseSheet() && !visible && sheet === null && session && state.availability.status === 'ready') setVisible(true);
-    },
-    chooseProvider: (value: AutomaticSettings['destination']) => {
-      if (canUseSheet() && canChoosePreferences && sheet === 'automatic-destination' && providerOptions.some(option => option.value === value)) {
-        automatic.destination(value); setSheet(null);
-      }
     },
     chooseSchedule: (value: AutomaticSettings['schedule']) => {
       if (canUseSheet() && canChoosePreferences && sheet === 'frequency') { automatic.schedule(value); setSheet(null); }
