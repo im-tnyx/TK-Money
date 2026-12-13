@@ -255,3 +255,6 @@ Owner decision: full-backup-only restore supersedes selective restore UI above. 
 
 
 Restore password visibility is determined by the selected backup contract, not the current encryption preference. The existing local/system-picker format is always encrypted and must authenticate. Explicit synthetic Encryption On/Off restore examples exercise the same three stages: Off omits password/eye/validation; On uses test-only `preview-only`. Neither enables real unencrypted files, cloud access or restore writes.
+
+
+Restore now auto-detects the selected supported envelope before details; no encryption status row, manual choices or user-facing sample credentials. Structural detection and decryption share one strict parser. Detection binds selected bytes by digest, and authentication rechecks that digest before decrypting. Invalid or unsupported files fail closed. Only v1 AES-256-GCM is currently supported; unencrypted files remain unsupported. The off render state is an internal test fixture, not a real restore path. No destructive execution or cloud authorization.

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
-import { initialRestoreFlow, reduceRestoreFlow, requiresRestorePassword, canStartSampleRestore, type RestoreEncryption } from './restore-flow';
+import { initialRestoreFlow, reduceRestoreFlow, requiresRestorePassword, type RestoreSource } from './restore-flow';
 import { AppState } from 'react-native';
 import { createResetPreview } from './reset-preview';
 import { useFocusEffect, useNavigation } from 'expo-router';
@@ -72,25 +72,19 @@ export function useDataManagement(backupBusy: boolean) {
     session?.clearPreview();
     setArtifactId(null); dispatchRestore({ type: 'reset' });
   };
+  const inspectSelectedBackup = async (id: string, source: RestoreSource, issued: number) => {
+    if (!session || !focused.current || !navigation.isFocused() || generation.current !== issued) return;
+    const candidate = await session.inspectRestore(id);
+    if (candidate && focused.current && navigation.isFocused() && generation.current === issued) {
+      setArtifactId(candidate.artifactId); dispatchRestore({ type: 'details', source, candidate });
+    }
+  };
   return {
     restoreFlow, restorePasswordRequired,
     chooseRestoreSource: (source: 'local') => {
       if (!admitted() || dialog !== 'restore' || restoreFlow.stage !== 'source') return;
       tap(); session?.clearPreview(); setArtifactId(null);
       dispatchRestore({ type: 'source', source });
-    },
-    chooseSampleRestore: (encryption: RestoreEncryption) => {
-      if (!admitted() || dialog !== 'restore' || restoreFlow.stage !== 'source') return;
-      tap(); session?.clearPreview(); setArtifactId(null);
-      secret.current = ''; updatePassword(''); dispatchPasswordVisibility({ type: 'reset' });
-      dispatchRestore({ type: 'sample-details', encryption });
-    },
-    canContinueSampleRestore: admitted() && dialog === 'restore' && canStartSampleRestore(restoreFlow, password),
-    continueSampleRestore: () => {
-      if (!admitted() || dialog !== 'restore' || AppState.currentState !== 'active' || !canStartSampleRestore(restoreFlow, secret.current)) return;
-      tap(); const samplePassword = secret.current; secret.current = ''; updatePassword('');
-      dispatchPasswordVisibility({ type: 'reset' });
-      dispatchRestore({ type: 'start-sample', password: samplePassword });
     },
     state, dialog, artifactId, password, typed, setTyped, setPassword, copyConfirmed,
     resetState, resetDialog,
@@ -108,11 +102,16 @@ export function useDataManagement(backupBusy: boolean) {
     togglePasswordVisibility: () => { if (admitted() && passwordActive && passwordVisibility.active === 'password') { tap(); dispatchPasswordVisibility({ type: 'toggle', field: 'password' }); } },
     visible: dialog !== null, canOpen: !!session && !backupBusy && !state.busy,
     canPreview: !!session && !backupBusy && !state.busy && !!artifactId && password.length >= 12 && password.length <= 256,
+    canRestorePreview: !!session && !backupBusy && !state.busy && !!artifactId && restoreFlow.candidate?.artifactId === artifactId && restorePasswordRequired && password.length >= 12 && password.length <= 256,
     // No native destructive capability is issued. A UI string/checkbox cannot override this.
     canExecute: false, canBackUpReset: false,
     disclosure: dialog && dialog !== 'export' && dialog !== 'import' && dialog !== 'copy' ? maintenanceDisclosure(dialog) : '',
     openImport: () => { if (admitted() && session && dialog === null) { open('import'); submitted.current = true; void session.prepareImport().finally(() => { submitted.current = false; }); } },
-    pickBackup: () => { if (admitted() && session && dialog === 'restore' && restoreFlow.stage === 'source') { tap(); dispatchPasswordVisibility({ type: 'reset' }); submitted.current = true; const issued = generation.current; void session.pickBackup().then(id => { if (focused.current && generation.current === issued && /^[a-f0-9]{32}$/.test(id)) { setArtifactId(id); dispatchRestore({ type: 'details', source: 'file' }); } }).catch(() => {}).finally(() => { submitted.current = false; }); } },
+    pickBackup: () => {
+      if (!admitted() || !session || dialog !== 'restore' || restoreFlow.stage !== 'source') return;
+      tap(); dispatchPasswordVisibility({ type: 'reset' }); submitted.current = true; const issued = generation.current;
+      void session.pickBackup().then(id => inspectSelectedBackup(id, 'file', issued)).catch(() => {}).finally(() => { submitted.current = false; });
+    },
     openCopy: (filename: string) => {
       if (!admitted() || dialog !== null || !/^[a-f0-9]{32}\.tkmoneybackup$/.test(filename)) return false;
       tap(); clear(); session?.clearPreview(); setArtifactId(filename.slice(0, 32)); setDialog('copy'); return true;
@@ -128,17 +127,21 @@ export function useDataManagement(backupBusy: boolean) {
     confirmImport: () => { if (admitted() && dialog === 'import' && session && state.importPreview) { tap(); submitted.current = true; void session.confirmImport(true, state.importPreview).finally(() => { submitted.current = false; }); } },
     openRestore: () => open('restore'), openExport: () => open('export'),
     openFinancialReset: () => open('reset-financial'), openAppReset: () => open('reset-app'),
-    selectArtifact: (filename: string) => { if (admitted() && dialog === 'restore' && restoreFlow.stage === 'source' && /^[a-f0-9]{32}\.tkmoneybackup$/.test(filename)) { tap(); dispatchPasswordVisibility({ type: 'reset' }); session?.clearPreview(); setArtifactId(filename.slice(0, 32)); dispatchRestore({ type: 'details', source: 'local' }); } },
+    selectArtifact: (filename: string) => {
+      if (!admitted() || !session || dialog !== 'restore' || restoreFlow.stage !== 'source' || !/^[a-f0-9]{32}\.tkmoneybackup$/.test(filename)) return;
+      tap(); dispatchPasswordVisibility({ type: 'reset' }); session.clearPreview(); submitted.current = true; const issued = generation.current;
+      void inspectSelectedBackup(filename.slice(0, 32), 'local', issued).finally(() => { submitted.current = false; });
+    },
     dismiss,
     pressDismiss: () => { if (focused.current && navigation.isFocused() && dialog !== null && !state.busy && !submitted.current) { tap(); if (dialog === 'restore') backRestore(); else dismiss(); } },
     authenticate: () => {
-      if (!admitted() || !session || !artifactId || dialog !== 'restore' || restoreFlow.stage !== 'details' || restoreFlow.source === 'sample' || !restorePasswordRequired || secret.current.length < 12 || secret.current.length > 256) return;
+      if (!admitted() || !session || !artifactId || dialog !== 'restore' || restoreFlow.stage !== 'details' || restoreFlow.candidate?.artifactId !== artifactId || !restorePasswordRequired || secret.current.length < 12 || secret.current.length > 256) return;
       tap(); dispatchPasswordVisibility({ type: 'reset' }); submitted.current = true; const pass = secret.current; secret.current = ''; updatePassword('');
       const issued = generation.current;
-      void session.previewRestore(artifactId, pass).then(ok => {
+      void session.previewRestore(artifactId, pass, restoreFlow.candidate.digest).then(ok => {
         if (ok && focused.current && generation.current === issued && navigation.isFocused() && AppState.currentState === 'active') {
           const verified = session.getSnapshot();
-          if (verified.preview?.artifactId === artifactId && !verified.busy) dispatchRestore({ type: 'verified' });
+          if (verified.preview?.artifactId === artifactId && verified.preview.digest === restoreFlow.candidate?.digest && !verified.busy) dispatchRestore({ type: 'verified' });
         }
       }).finally(() => { submitted.current = false; });
     },

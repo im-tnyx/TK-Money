@@ -466,7 +466,7 @@ test('restore uses three stages, full backup, real authentication and disabled c
   const session = read('src/data/maintenance/management-session.ts');
   assert.equal((sheet.match(/<BottomSheet\b/g) ?? []).length, 1);
   assert.match(sheet, /<RestoreFlowContent/);
-  assert.match(sheet, /restore.source === 'sample' \? m.continueSampleRestore : m.authenticate/);
+  assert.match(sheet, /onPress=\{m.authenticate\}/);
   assert.match(sheet, /restore.stage === 'details' \? <Button label="Restore Data"/);
   assert.doesNotMatch(sheet, /Select accounts|startRestorePreview/);
   assert.match(content, /providerOptions.map/);
@@ -474,8 +474,8 @@ test('restore uses three stages, full backup, real authentication and disabled c
   assert.doesNotMatch(content, /Select all accounts|Restore app settings|CheckboxIndicator|restoreAccounts/);
   assert.match(content, /Full restore replaces current financial data and restores the saved app preferences/);
   assert.match(content, /No data restored/);
-  assert.match(hook, /session.previewRestore\(artifactId, pass\)/);
-  assert.match(hook, /verified.preview\?\.artifactId === artifactId && !verified.busy\) dispatchRestore\(\{ type: 'verified' \}\)/);
+  assert.match(hook, /session.previewRestore\(artifactId, pass, restoreFlow.candidate.digest\)/);
+  assert.match(hook, /verified.preview\?\.artifactId === artifactId && verified.preview.digest === restoreFlow.candidate\?\.digest && !verified.busy\) dispatchRestore\(\{ type: 'verified' \}\)/);
   assert.doesNotMatch(hook, /restoreAccounts|selectedIds|toggleRestoreAccount|toggleRestoreSettings/);
   assert.match(hook, /canExecute: false, canBackUpReset: false/);
   assert.match(session, /await ports.validateImage\(payload\); admit\(\);\s*if \(issued !== generation\) return false;\s*const preview: RestorePreview/);
@@ -484,20 +484,24 @@ test('restore uses three stages, full backup, real authentication and disabled c
 });
 
 
-test('restore password field follows selected backup encryption and only samples can skip it', () => {
+test('restore detects the selected envelope automatically and never offers manual encryption choices', () => {
   const content = read('src/features/settings/restore-flow-content.tsx');
   const hook = read('src/features/settings/use-data-management.ts');
   const sheet = read('src/features/settings/data-management-sheet.tsx');
   const flow = read('src/features/settings/restore-flow.ts');
-  assert.match(content, /m.chooseSampleRestore\('off'\)/);
-  assert.match(content, /m.chooseSampleRestore\('on'\)/);
-  assert.match(content, /m.restorePasswordRequired \? <>[\s\S]*?<PasswordField accessibilityLabel="Restore backup password"[\s\S]*?<\/> : <Text style=\{caption\}>This sample backup is unencrypted/);
-  assert.match(content, /Do not enter a real password/);
-  assert.match(sheet, /disabled=\{restore.source === 'sample' \? !m.canContinueSampleRestore : !m.canPreview\}/);
+  const session = read('src/data/maintenance/management-session.ts');
+  const container = read('src/data/backup/container.ts');
+  assert.doesNotMatch(content, /Encryption On|Encryption Off|label="Encryption"|chooseSampleRestore|preview-only/);
+  assert.match(content, /m.restorePasswordRequired \? <>[\s\S]*?<PasswordField accessibilityLabel="Restore backup password"[\s\S]*?<\/> : null/);
+  assert.match(sheet, /disabled=\{!m.canRestorePreview\}/);
   assert.match(hook, /restorePasswordRequired = requiresRestorePassword\(restoreFlow\)/);
-  assert.match(hook, /!canStartSampleRestore\(restoreFlow, secret.current\)/);
-  assert.match(hook, /restoreFlow.source === 'sample' \|\| !restorePasswordRequired \|\| secret.current.length < 12/);
-  assert.match(hook, /session.previewRestore\(artifactId, pass\)/);
-  assert.match(flow, /case 'details':[\s\S]*?encryption: 'on'/);
-  assert.match(flow, /state.source === 'sample'/);
+  assert.match(hook, /session.inspectRestore\(id\)/);
+  assert.match(hook, /inspectSelectedBackup\(id, 'file', issued\)/);
+  assert.match(hook, /inspectSelectedBackup\(filename.slice\(0, 32\), 'local', issued\)/);
+  assert.match(hook, /session.previewRestore\(artifactId, pass, restoreFlow.candidate.digest\)/);
+  assert.match(flow, /encryption: action.candidate.encryption/);
+  assert.match(session, /const encryption = inspectBackupEncryption\(content\)/);
+  assert.match(session, /expectedDigest !== undefined && backupDigest\(content\) !== expectedDigest/);
+  assert.match(container, /function inspectBackupEncryption[\s\S]*?parseEncryptedEnvelope\(container\);[\s\S]*?return 'on'/);
+  assert.match(container, /const envelope = parseEncryptedEnvelope\(container\)/);
 });

@@ -79,8 +79,7 @@ export async function sealBackup(payload: BackupPayload, password: string, rando
     return JSON.stringify({ metadata, ciphertext: bytesToHex(ciphertext) });
   } finally { key?.fill(0); plaintext.fill(0); }
 }
-export async function openBackup(container: string, password: string): Promise<BackupPayload> {
-  requireBackupPassword(password);
+function parseEncryptedEnvelope(container: string) {
   if (typeof container !== 'string' || container.length > MAX_CONTAINER_BYTES) fail();
   let envelope: unknown;
   try { envelope = JSON.parse(container); } catch { fail(); }
@@ -89,10 +88,20 @@ export async function openBackup(container: string, password: string): Promise<B
   if (typeof meta.salt !== 'string' || !/^[a-f0-9]{32}$/.test(meta.salt) || typeof meta.nonce !== 'string' || !/^[a-f0-9]{24}$/.test(meta.nonce) ||
       !equal(meta, header(meta.salt, meta.nonce)) || typeof envelope.ciphertext !== 'string' ||
       envelope.ciphertext.length < 32 || envelope.ciphertext.length % 2 || !/^[a-f0-9]+$/.test(envelope.ciphertext)) fail();
-  const key = await pbkdf2Async(sha256, password, hexToBytes(meta.salt), { c: BACKUP_ITERATIONS, dkLen: 32, asyncTick: 10 });
+  return { metadata: meta, salt: meta.salt, nonce: meta.nonce, ciphertext: envelope.ciphertext };
+}
+/** Detect only the exact supported envelope. This is structural inspection, not authentication. */
+export function inspectBackupEncryption(container: string): 'on' {
+  parseEncryptedEnvelope(container);
+  return 'on';
+}
+export async function openBackup(container: string, password: string): Promise<BackupPayload> {
+  requireBackupPassword(password);
+  const envelope = parseEncryptedEnvelope(container);
+  const key = await pbkdf2Async(sha256, password, hexToBytes(envelope.salt), { c: BACKUP_ITERATIONS, dkLen: 32, asyncTick: 10 });
   let plaintext: Uint8Array | undefined;
   try {
-    plaintext = gcm(key, hexToBytes(meta.nonce), utf8ToBytes(JSON.stringify(meta))).decrypt(hexToBytes(envelope.ciphertext));
+    plaintext = gcm(key, hexToBytes(envelope.nonce), utf8ToBytes(JSON.stringify(envelope.metadata))).decrypt(hexToBytes(envelope.ciphertext));
     if (plaintext.length > MAX_BACKUP_BYTES) fail();
     const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(plaintext));
     validateBackupPayload(value);

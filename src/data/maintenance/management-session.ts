@@ -1,9 +1,10 @@
-import { backupDigest, openBackup, type BackupPayload } from '../backup/container';
+import { backupDigest, inspectBackupEncryption, openBackup, type BackupPayload } from '../backup/container';
 import { publicFinancialRecords, type FinancialRecord } from '../records/mapping';
 import { encodeRecords, type RecordFileFormat } from '../records/formats';
 import { planCashImport } from '../records/import-plan';
 import { nativeMaintenanceUnavailable } from './availability';
 import type { MaintenanceKind } from './preference-policy';
+export type RestoreCandidate = Readonly<{ artifactId: string; digest: string; encryption: 'on'; bytes: number }>;
 export type RestorePreview = Readonly<{ artifactId: string; digest: string; createdAt: string; schemaVersion: 11; accountCount: number; recordCount: number; bytes: number }>;
 export type ImportPreview = Readonly<{ accounts: number; duplicates: number; items: readonly { name: string; currency: string; amount: string }[]; format: RecordFileFormat }>;
 export type StorageReport = Readonly<{ accounts: number; archived: number; transactions: number; backupBytes: number | null; backups: number | null }>;
@@ -50,6 +51,23 @@ export function createDataManagementSession(ports: {
       } catch { update({ storageReport: null }); } finally { update({ busy: false }); }
     },
     async pickBackup() { admit(); if (state.busy || !ports.pickBackup) throw Error('Backup selection unavailable'); update({ busy: true, error: null, phase: 'Choose an encrypted backup file…' }); try { return await ports.pickBackup(); } finally { update({ busy: false }); } },
+    async inspectRestore(id: string): Promise<RestoreCandidate | null> {
+      if (state.busy) return null;
+      const issued = generation;
+      update({ busy: true, preview: null, error: null, phase: 'Checking backup format…' });
+      try {
+        admit(); if (!/^[a-f0-9]{32}$/.test(id)) throw Error('Invalid backup identity');
+        const content = await ports.readArtifact(id);
+        const encryption = inspectBackupEncryption(content);
+        admit(); if (issued !== generation) return null;
+        const candidate: RestoreCandidate = Object.freeze({ artifactId: id, digest: backupDigest(content), encryption, bytes: content.length });
+        update({ phase: 'Backup format detected. Authentication required.' });
+        return candidate;
+      } catch {
+        if (issued === generation) update({ phase: 'Backup format unavailable.', error: 'Could not read a supported backup file. Choose a valid TK Money backup. Active data is unchanged.' });
+        return null;
+      } finally { update({ busy: false }); }
+    },
     async copyBackup(id: string, password: string) {
       if (state.busy || !ports.saveFile) return false; update({ busy: true, error: null, phase: 'Verifying encrypted backup before copying…' });
       try { admit(); const content = await ports.readArtifact(id), payload = await openBackup(content, password); await ports.validateImage(payload);
@@ -78,13 +96,14 @@ export function createDataManagementSession(ports: {
       catch { update({ error: 'Import not fully confirmed. Some accounts may have been added. Check Account recovery before retrying; no automatic replay occurs.' }); return false; }
       finally { update({ busy: false }); }
     },
-    async previewRestore(id: string, password: string): Promise<boolean> {
+    async previewRestore(id: string, password: string, expectedDigest?: string): Promise<boolean> {
       if (state.busy) return false;
       const issued = generation;
       update({ busy: true, preview: null, error: null, phase: 'Authenticating backup…' });
       try {
         admit(); if (!/^[a-f0-9]{32}$/.test(id)) throw new Error('Invalid backup identity');
         const content = await ports.readArtifact(id);
+        if (expectedDigest !== undefined && backupDigest(content) !== expectedDigest) throw Error('Selected backup changed');
         const payload = await openBackup(content, password);
         update({ phase: 'Reconstructing and verifying isolated financial data…' });
         await ports.validateImage(payload); admit();
