@@ -56,7 +56,7 @@ test('Manage Backup consolidates navigation, destination and automatic preferenc
   assert.match(entry, /label="Backup" onPress=\{props.openManageBackup\}/);
   assert.doesNotMatch(entry, /label="(?:Back up|Backup history|Automatic backup)"/);
   const route = read('src/app/(tabs)/more/automatic-backup.tsx');
-  assert.match(route, /<ManageBackupScreen \{\.\.\.useDataBackup\(\)\}/);
+  assert.match(route, /<ManageBackupScreen \{\.\.\.useDataBackup\('manage'\)\}/);
   const screen = read('src/features/settings/automatic-backup-screen.tsx');
   for (const label of ['Back up now', 'Backup location', 'Auto backup', 'Backup encryption', 'Manage backups']) {
     assert.ok(screen.includes('label="' + label + '"'), label);
@@ -201,7 +201,7 @@ test('Backup navigation defers initial inspection and keeps sheet host and contr
   assert.match(layout, /if \(!closing\) setCompletedKeys/);
   assert.match(layout, /removed: \(\) => removeOpening\(route.key\)/);
   assert.match(controller, /openingReady = stackReduceMotion \|\| completedKeys.has\(route.key\) \|\| navigation.getState\(\)\?\.routes\[0\]\?\.key === route.key/);
-  assert.match(controller, /if \(!session \|\| !openingReady\) return/);
+  assert.match(controller, /if \(screen !== 'manage' \|\| !session \|\| !openingReady\) return/);
   assert.match(controller, /return scheduleAfterSceneLayout\(requestAnimationFrame, cancelAnimationFrame,/);
   assert.match(controller, /!focused.current \|\| !navigation.isFocused\(\) \|\| previewTimer.current !== null \|\| managementSession\?\.getSnapshot\(\).busy/);
   assert.match(controller, /if \(!current.busy && current.availability.status !== 'ready'\) void session.inspect\(\)/);
@@ -551,4 +551,20 @@ test('Storage information uses the approved original light donut_small row icon 
   assert.match(symbols, /donut_small: \{\s*weight: 200, viewBox: '0 -960 960 960'/);
   assert.match(assets, /613fe9d5d72d106750efddbce6ec5da47589b38e/);
   assert.match(storage, /<MaterialTabIcon name="database" weight=\{300\} size=\{iconTokens.backupSummary\}/);
+});
+
+test('Data & Backup menu does not start the expensive backup inventory inspection on focus', () => {
+  const menu = read('src/app/(tabs)/more/data-backup.tsx');
+  const manage = read('src/app/(tabs)/more/automatic-backup.tsx');
+  const controller = read('src/features/settings/use-data-backup.ts');
+  const management = read('src/features/settings/use-data-management.ts');
+  const storage = read('src/features/settings/use-storage-information.ts');
+  assert.match(menu, /<DataBackupScreen \{\.\.\.useDataBackup\('menu'\)\}/);
+  assert.match(manage, /<ManageBackupScreen \{\.\.\.useDataBackup\('manage'\)\}/);
+  assert.match(controller, /if \(screen !== 'manage' \|\| !session \|\| !openingReady\) return;[\s\S]*?scheduleAfterSceneLayout[\s\S]*?void session.inspect\(\)/);
+  assert.match(controller, /\[screen, session, managementSession, openingReady, navigation\]/);
+  assert.match(controller, /useDataManagement\(state.busy \|\| backupPreviewRunning\)/);
+  assert.match(management, /canOpen: !!session && !backupBusy && !state.busy/);
+  assert.match(management, /!session.getSnapshot\(\).busy && !submitted.current/);
+  assert.match(storage, /if \(session\) void session.inspectStorage\(\)/);
 });

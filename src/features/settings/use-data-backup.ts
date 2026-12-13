@@ -19,7 +19,7 @@ const unavailable: BackupStatus = Object.freeze({ availability: { status: 'unava
 type BackupSheet = 'cloud-destination' | 'frequency' | 'retention' | 'manage' | 'copy' | 'security' | null;
 const idle = () => unavailable;
 const noSubscribe = () => () => {};
-export function useDataBackup() {
+export function useDataBackup(screen: 'menu' | 'manage') {
   const router = useRouter(), navigation = useNavigation(), route = useRoute();
   const { reduceMotion: stackReduceMotion, completedKeys } = useContext(BackupNavigationContext);
   const openingReady = stackReduceMotion || completedKeys.has(route.key) || navigation.getState()?.routes[0]?.key === route.key;
@@ -60,7 +60,8 @@ export function useDataBackup() {
   }, [session, clear, cancelBackupPreview]));
   const managementSession = selected.status === 'selected' ? selected.management : null;
   useFocusEffect(useCallback(() => {
-    if (!session || !openingReady) return;
+    // The menu only presents navigation and management dialogs; it does not consume backup inventory.
+    if (screen !== 'manage' || !session || !openingReady) return;
     // A successfully inspected shared session already contains the observed inventory.
     // Native create still verifies admission and capabilities again before any write.
     return scheduleAfterSceneLayout(requestAnimationFrame, cancelAnimationFrame, () => {
@@ -68,7 +69,7 @@ export function useDataBackup() {
       const current = session.getSnapshot();
       if (!current.busy && current.availability.status !== 'ready') void session.inspect();
     });
-  }, [session, managementSession, openingReady, navigation]));
+  }, [screen, session, managementSession, openingReady, navigation]));
   usePreventRemove(state.busy || visible || sheet !== null || automatic.busy || management.visible || management.state.busy, () => { if (!state.busy && !management.state.busy && !automatic.busy) { if (visible || sheet !== null) dismiss(); else management.dismiss(); } });
   function dismiss() {
     if (state.busy || management.state.busy || automatic.busy) return;
