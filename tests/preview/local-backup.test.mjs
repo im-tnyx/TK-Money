@@ -538,8 +538,8 @@ test('storage information presents only the measured local summary, financial co
   assert.match(screen, /p.statusLabel/);
   assert.match(screen, /Includes financial data storage and local backup files\. Other app files and cloud storage are not included\./);
   assert.doesNotMatch(screen, /Database information|Database size|Schema version|schemaVersion|SQLite|database page allocation|database journal files|diagnostics|Total local data size|Other local data|useState|useEffect/i);
-  assert.equal([...screen.matchAll(/onPress=/g)].length, 1); // Refresh is the only action row.
-  assert.match(screen, /label="Refresh information" onPress=\{p.refresh\} disabled=\{p.busy\}/);
+  assert.doesNotMatch(screen, /onPress=|<SelectionRow label="Refresh information"/);
+  assert.match(screen, /refresh=\{\{ refreshing: p.busy, onRefresh: p.refresh \}\}/);
   assert.match(hook, /storageInformationModel\(report\)/);
   assert.match(session, /projectStorageReport\(payload.database, files\)/);
   assert.match(report, /databaseBytes: database.databaseBytes/);
@@ -596,9 +596,26 @@ test('Storage information uses consistent missing-value placeholders on first lo
   assert.doesNotMatch(model, /'Unavailable'/);
   assert.match(screen, /\{p.measuredTotal\}<\/Text>/);
   assert.match(screen, /p.statusLabel/);
-  assert.match(screen, /label="Refresh information" onPress=\{p.refresh\} disabled=\{p.busy\}/);
+  assert.match(screen, /refresh=\{\{ refreshing: p.busy, onRefresh: p.refresh \}\}/);
   assert.match(session, /async inspectStorage\(\) \{\s*if \(state.busy\) return; update\(\{ busy: true, storageReport: null \}\)/);
   assert.match(hook, /refresh: \(\) => \{ if \(session\) void session.inspectStorage\(\); \}/);
+});
+
+test('storage opts into native pull-to-refresh without changing other settings gestures or adding a visible action row', () => {
+  const screen = read('src/features/settings/storage-information-screen.tsx');
+  const settings = read('src/features/settings/settings-scaffold.tsx');
+  const scaffold = read('src/shared/ui/screen-scaffold.tsx');
+  const branch = scaffold.split('<ScrollView overScrollMode="never"')[1].split('</ScrollView>')[0];
+  assert.doesNotMatch(screen, /<SelectionRow label="Refresh information"|<RefreshControl|<ScrollView/);
+  assert.match(screen, /refresh=\{\{ refreshing: p.busy, onRefresh: p.refresh \}\}/);
+  assert.match(settings, /refresh\?: \{ refreshing: boolean; onRefresh: \(\) => void \}/);
+  assert.match(settings, /<ScreenScaffold profile="settings"[^>]*refresh=\{refresh\}/);
+  assert.match(branch, /alwaysBounceVertical=\{props.refresh \? true : undefined\}/);
+  assert.match(branch, /refreshControl=\{props.refresh \? <RefreshControl \{\.\.\.props.refresh\}[\s\S]*?progressViewOffset=\{topBar.height \+ insets.top\} tintColor=\{colors.accent\}[\s\S]*?colors=\{\[colors.accent\]\} progressBackgroundColor=\{colors.surface\} \/> : undefined\}/);
+  assert.match(branch, /\{\.\.\.\(props.refresh \? undefined : props.panHandlers\)\}/);
+  assert.match(branch, /translateY: props.refresh \|\| props.reduceMotion \? 0 : props.pullOffset/);
+  assert.match(screen, /accessibilityActions=\{p.busy \? \[\] : \[\{ name: 'refresh', label: 'Refresh information' \}\]\}/);
+  assert.match(screen, /nativeEvent.actionName === 'refresh' && !p.busy\) p.refresh\(\)/);
 });
 
 test('restore loads its own inventory and reports picker failure without menu inspection', () => {

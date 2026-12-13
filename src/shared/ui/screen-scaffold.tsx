@@ -13,6 +13,7 @@ import { useEditorKeyboard } from './use-editor-keyboard';
 
 type SettingsProfile = {
   profile: 'settings';
+  refresh?: { refreshing: boolean; onRefresh: () => void };
   pullOffset: Animated.Value;
   reduceMotion: boolean;
   panHandlers: PanResponderInstance['panHandlers'];
@@ -127,9 +128,14 @@ export function ScreenScaffold(props: ScreenScaffoldProps) {
     </DetailScrollView>
   ) : (
     <ScrollView overScrollMode="never" onScroll={props.onScroll} onScrollBeginDrag={props.onScrollBeginDrag}
-      scrollEventThrottle={16} contentContainerStyle={styles.scrollContent}>
-      <Animated.View {...props.panHandlers} onTouchStart={props.onContentTouchStart}
-        style={[styles.settingsContent, { transform: [{ translateY: props.reduceMotion ? 0 : props.pullOffset }] },
+      scrollEventThrottle={16} contentContainerStyle={styles.scrollContent}
+      alwaysBounceVertical={props.refresh ? true : undefined}
+      refreshControl={props.refresh ? <RefreshControl {...props.refresh}
+        progressViewOffset={topBar.height + insets.top} tintColor={colors.accent}
+        colors={[colors.accent]} progressBackgroundColor={colors.surface} /> : undefined}>
+      {/* Native refresh owns the pull gesture on opted-in settings screens. */}
+      <Animated.View {...(props.refresh ? undefined : props.panHandlers)} onTouchStart={props.onContentTouchStart}
+        style={[styles.settingsContent, { transform: [{ translateY: props.refresh || props.reduceMotion ? 0 : props.pullOffset }] },
           { paddingTop: topBar.height + insets.top + settingsLayoutTokens.screenTopGap,
             paddingBottom: glass ? bottomNavigation.height + insets.bottom + settingsLayoutTokens.screenBottomGap : settingsLayoutTokens.screenBottomGap }]}>
         {children}

@@ -11,11 +11,14 @@ export function StorageInformationScreen(p: ReturnType<typeof useStorageInformat
   const { colors, fontStyle } = useAppTheme();
   const heading = [styles.heading, fontStyle('700'), { color: colors.textSecondary }];
   const caption = [typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }];
-  return <SettingsScaffold title="Storage information" onBack={p.back}>
+  return <SettingsScaffold title="Storage information" onBack={p.back} refresh={{ refreshing: p.busy, onRefresh: p.refresh }}>
     <Card layout="content">
       <View style={styles.summary}>
         <MaterialTabIcon name="database" weight={300} size={iconTokens.backupSummary} color={colors.textPrimary} />
-        <Text style={[typographyTokens.sheetTitle, fontStyle('600'), { color: colors.textPrimary }]}>{p.measuredTotal}</Text>
+        <Text accessible accessibilityHint="Use the refresh action to update storage information."
+          accessibilityActions={p.busy ? [] : [{ name: 'refresh', label: 'Refresh information' }]}
+          onAccessibilityAction={({ nativeEvent }) => { if (nativeEvent.actionName === 'refresh' && !p.busy) p.refresh(); }}
+          style={[typographyTokens.sheetTitle, fontStyle('600'), { color: colors.textPrimary }]}>{p.measuredTotal}</Text>
         <Text accessibilityLiveRegion="polite" style={caption}>{p.statusLabel}</Text>
       </View>
     </Card>
@@ -44,7 +47,6 @@ export function StorageInformationScreen(p: ReturnType<typeof useStorageInformat
         <SelectionRow label="Cloud storage used" value={p.cloud.bytes} separator showChevron={false} />
       </Card>
     </>}
-    <Card><SelectionRow label="Refresh information" onPress={p.refresh} disabled={p.busy} /></Card>
     <Text style={caption}>Includes financial data storage and local backup files. Other app files and cloud storage are not included.</Text>
   </SettingsScaffold>;
 }
