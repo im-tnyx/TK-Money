@@ -248,3 +248,8 @@ Prior HEAD `5249b3f6ffa9ea8e94c00cbc5be34959c0fe46e2`; exact Expo 49103502288, g
 
 ### Storage information row icon (owner approved)
 Prior HEAD `ca2bcfcfb5f0a8fbbedb7ece1874ca50fc15c0d2`; exact Expo 49105297096, governance and attribution passed. Replace only Data & Backup / Storage information row's database glyph with original Google `donut_small`, wght200 opsz20 FILL0 GRAD0, existing 24dp settingsRow token. Upstream pinned blob `613fe9d5d72d106750efddbce6ec5da47589b38e`, path unchanged and documented. Database tab and Storage information summary unchanged. No storage, navigation, cloud or maintenance behavior changes. Exact-head CI/device pending; Project PENDING_SYNC.
+
+
+## Import bottom sheet correction — 2026-12-13
+
+Owner requested the guided Import UI to remain a bottom sheet and the hang on open to be fixed; explicitly requested GitHub retry. Existing PR #47 / feat/data-backup-local only; observed prior HEAD `94489d3aa2324f8e95293e6bdd2ba4a0e9d64afd`. Single existing modal, manual Select File instead of simultaneous native picker at open, supported-format guidance, synthetic INR zero-balance sample via existing portable save, preview/reselection/result states, cancellation and stale-preview guards. No change to financial command admission, supported Cash-only mapping, restore/reset/cloud activation, dependencies, or main. Concurrent unrelated edits preserved by expected-head fast-forward. Project #3 capability unavailable: PENDING_SYNC. Connector-only implementation; local working-tree/toolchain and physical Android/iOS unavailable; focused tests added, hosted exact-head checks and actual device hang reproduction/verification pending. No merge or new PR authorized.

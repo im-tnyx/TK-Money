@@ -7,6 +7,7 @@ import { createV11DevelopmentAccountComposition } from '../../src/platform/accou
 import { publicFinancialRecords, RECORD_FORMAT, RECORD_FIELDS } from '../../src/data/records/mapping';
 import { encodeRecords, parseRecords } from '../../src/data/records/formats';
 import { planCashImport } from '../../src/data/records/import-plan';
+import { createImportSample } from '../../src/data/records/import-sample';
 import { makeBackupPayload, sealBackup } from '../../src/data/backup/container';
 import { BACKUP_PREFERENCE_KEYS } from '../../src/data/backup/preference-keys';
 import { defaultCurrencyPreferences } from '../../src/shared/currency/currency-preference';
@@ -175,3 +176,28 @@ test('malformed XLSX XML rejection stays bounded for repeated tag starts without
   assert.throws(() => parseRecords(malicious, 'xlsx'));
   assert.ok(performance.now() - start < 2000, '80 KiB malformed XML must reject without quadratic rescanning');
 }));
+
+test('import sample is a supported synthetic zero-balance CSV and never captures personal data', () => fixture(async path => {
+  const payload = await capture(path);
+  const rows = parseRecords(createImportSample(), 'csv');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].name, 'Sample Cash');
+  assert.equal(rows[0].minor_units, '0');
+  assert.equal(planCashImport(rows, payload.database, prefs, at).commands.length, 1);
+  let captures = 0, saves = 0;
+  const session = createDataManagementSession({ unavailableReason: () => null, readArtifact: async () => '', validateImage: async () => {}, capture: async () => { captures++; return payload; }, exportFile: async () => {},
+    saveFile: async (bytes, extension) => { assert.equal(extension, 'csv'); assert.deepEqual(parseRecords(bytes, 'csv'), rows); saves++; return bytes; } });
+  assert.equal(await session.saveImportSample(), true);
+  assert.equal(captures, 0); assert.equal(saves, 1); assert.equal(session.getSnapshot().busy, false);
+}));
+
+test('cancelled import picker releases busy state without a preview or financial write', async () => {
+  let captures = 0;
+  const session = createDataManagementSession({ unavailableReason: () => null, readArtifact: async () => '', validateImage: async () => {}, capture: async () => { captures++; throw Error('Unexpected capture'); }, exportFile: async () => {},
+    pickImport: async () => { throw Error('File selection cancelled'); } });
+  assert.equal(await session.prepareImport(), false);
+  assert.equal(session.getSnapshot().busy, false);
+  assert.equal(session.getSnapshot().error, null);
+  assert.equal(session.getSnapshot().importPreview, null);
+  assert.equal(captures, 0);
+});

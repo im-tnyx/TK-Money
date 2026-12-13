@@ -2,6 +2,7 @@ import { backupDigest, inspectBackupEncryption, openBackup, type BackupPayload }
 import { publicFinancialRecords, type FinancialRecord } from '../records/mapping';
 import { encodeRecords, type RecordFileFormat } from '../records/formats';
 import { planCashImport } from '../records/import-plan';
+import { createImportSample } from '../records/import-sample';
 import { nativeMaintenanceUnavailable } from './availability';
 import type { MaintenanceKind } from './preference-policy';
 import { projectStorageReport, type StorageReport } from './storage-report';
@@ -79,18 +80,46 @@ export function createDataManagementSession(ports: {
       } catch { update({ error: 'Backup copy not confirmed. Earlier backups are preserved. A partial encrypted copy may remain at the chosen destination.' }); return false; }
       finally { update({ busy: false }); }
     },
+    async saveImportSample() {
+      if (state.busy || !ports.saveFile) return false;
+      const issued = generation;
+      update({ busy: true, error: null, phase: 'Choose a folder for the sample CSV…' });
+      try {
+        admit();
+        const bytes = createImportSample();
+        const written = await ports.saveFile(bytes, 'csv');
+        if (written.length !== bytes.length || written.some((value, i) => value !== bytes[i])) throw Error('Sample file not verified');
+        if (issued !== generation) return false;
+        update({ phase: 'Sample CSV saved. No financial data exported.' });
+        return true;
+      } catch {
+        if (issued === generation) update({ phase: 'Sample not saved.', error: 'Sample download was cancelled or could not be verified. Financial records are unchanged.' });
+        return false;
+      } finally { update({ busy: false }); }
+    },
     async prepareImport() {
-      if (state.busy || !ports.pickImport) return false; const issued = generation; pendingImport = null; update({ busy: true, importPreview: null, error: null });
+      if (state.busy || !ports.pickImport) return false; const issued = generation; pendingImport = null; update({ busy: true, importPreview: null, error: null, phase: 'Choose a file to import…' });
       try { admit(); const file = await ports.pickImport();
+        if (issued !== generation) return false;
+        update({ phase: 'Validating selected file…' });
         const { parseRecords } = await import('../records/formats'); const records = parseRecords(file.bytes, file.format), source = await ports.capture();
         const plan = planCashImport(records, source.database, source.preferences, new Date().toISOString()); admit();
         if (issued !== generation) return false; pendingImport = records; update({ importPreview: { accounts: plan.commands.length, duplicates: plan.duplicates, items: plan.commands.map(c => ({ name: c.name, currency: c.currency, amount: c.openingAmount })), format: file.format }, phase: 'Import preview verified. No records added yet.' }); return true;
-      } catch { update({ error: 'Import unavailable or file unsupported. Only TK Money v2 active Cash accounts with zero or single-opening history are supported, in enabled currencies. Check the format, size and account data; existing records are unchanged.' }); return false; }
+      } catch (error) {
+        if (issued === generation) {
+          if (error instanceof Error && error.message === 'File selection cancelled') {
+            update({ phase: 'File selection cancelled.', error: null });
+          } else {
+            update({ phase: 'Import preview not verified.', error: 'Import unavailable or file unsupported. Only TK Money v2 active Cash accounts with zero or single-opening history are supported, in enabled currencies. Check the format, size and account data; existing records are unchanged.' });
+          }
+        }
+        return false;
+      }
       finally { update({ busy: false }); }
     },
     async confirmImport(confirmed: boolean, expected: ImportPreview) {
       if (!confirmed || expected !== state.importPreview || state.busy || !pendingImport || !ports.importRecords) return false;
-      const records = pendingImport; pendingImport = null; update({ busy: true, importPreview: null, error: null });
+      const records = pendingImport; pendingImport = null; update({ busy: true, importPreview: null, error: null, phase: 'Importing verified accounts…' });
       try { admit(); const result = await ports.importRecords(records); update({ phase: 'Import verified: ' + result.created + ' accounts added; ' + result.duplicates + ' duplicates skipped.' }); return true; }
       catch { update({ error: 'Import not fully confirmed. Some accounts may have been added. Check Account recovery before retrying; no automatic replay occurs.' }); return false; }
       finally { update({ busy: false }); }

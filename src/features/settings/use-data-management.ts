@@ -31,12 +31,16 @@ export function useDataManagement(backupBusy: boolean) {
   const resetDialog = dialog === 'reset-financial' || dialog === 'reset-app';
   const [restoreFlow, dispatchRestore] = useReducer(reduceRestoreFlow, initialRestoreFlow);
   const [passwordVisibility, dispatchPasswordVisibility] = useReducer(reducePasswordVisibility, initialPasswordVisibility);
+  const [importResult, setImportResult] = useState<'success' | 'failure' | null>(null);
+  const [importCommitting, setImportCommitting] = useState(false);
+  const [importRequirements, setImportRequirements] = useState(false);
+  const [importSampleSaved, setImportSampleSaved] = useState(false);
   const [format, updateFormat] = useState<RecordFileFormat>('json');
   const [password, updatePassword] = useState(''), [typed, setTyped] = useState('');
   const [copyConfirmed, setCopyConfirmed] = useState(false);
   const secret = useRef(''), focused = useRef(false), submitted = useRef(false), generation = useRef(0);
   const setPassword = (value: string) => { secret.current = value; updatePassword(value); };
-  const clear = useCallback(() => { dispatchPasswordVisibility({ type: 'reset' }); generation.current++; resetPreview.cancel(); dispatchRestore({ type: 'reset' }); setCopyConfirmed(false); secret.current = ''; updatePassword(''); setTyped(''); setArtifactId(null); setDialog(null); }, [resetPreview]);
+  const clear = useCallback(() => { dispatchPasswordVisibility({ type: 'reset' }); generation.current++; setImportResult(null); setImportCommitting(false); setImportRequirements(false); setImportSampleSaved(false); resetPreview.cancel(); dispatchRestore({ type: 'reset' }); setCopyConfirmed(false); secret.current = ''; updatePassword(''); setTyped(''); setArtifactId(null); setDialog(null); }, [resetPreview]);
   useFocusEffect(useCallback(() => { focused.current = true; return () => { focused.current = false; clear(); session?.clearPreview(); }; }, [clear, session]));
   useEffect(() => {
     const subscription = AppState.addEventListener('change', next => {
@@ -60,7 +64,7 @@ export function useDataManagement(backupBusy: boolean) {
     }, 1500);
     return () => clearTimeout(timer);
   }, [dialog, restoreFlow.stage, restoreFlow.complete, navigation, session, clear, backupBusy]);
-  const admitted = () => focused.current && navigation.isFocused() && !!session && !backupBusy && !state.busy && !submitted.current;
+  const admitted = () => focused.current && navigation.isFocused() && !!session && !backupBusy && !state.busy && !session.getSnapshot().busy && !submitted.current;
   const open = (kind: Exclude<Dialog, null>) => { if (admitted() && dialog === null) { tap(); session?.clearPreview(); setTyped(''); setDialog(kind); } };
   const restorePasswordRequired = requiresRestorePassword(restoreFlow);
   const passwordActive = (dialog === 'copy' || (dialog === 'restore' && restorePasswordRequired)) && !state.busy && !backupBusy && !copyConfirmed && !state.preview;
@@ -107,7 +111,31 @@ export function useDataManagement(backupBusy: boolean) {
     // No native destructive capability is issued. A UI string/checkbox cannot override this.
     canExecute: false, canBackUpReset: false,
     disclosure: dialog && dialog !== 'export' && dialog !== 'import' && dialog !== 'copy' ? maintenanceDisclosure(dialog) : '',
-    openImport: () => { if (admitted() && session && dialog === null) { open('import'); submitted.current = true; void session.prepareImport().finally(() => { submitted.current = false; }); } },
+    importResult, importCommitting, importRequirements, importSampleSaved,
+    // Present the sheet before initiating any native file picker.
+    openImport: () => open('import'),
+    toggleImportRequirements: () => {
+      if (admitted() && dialog === 'import' && !state.importPreview && !importResult) {
+        tap(); setImportRequirements(value => !value);
+      }
+    },
+    downloadImportSample: () => {
+      if (!admitted() || !session || dialog !== 'import' || state.importPreview || importResult) return;
+      tap(); setImportSampleSaved(false); submitted.current = true;
+      const issued = generation.current;
+      void session.saveImportSample().then(ok => {
+        if (focused.current && navigation.isFocused() && generation.current === issued) setImportSampleSaved(ok);
+      }).finally(() => { submitted.current = false; });
+    },
+    pickImportFile: () => {
+      if (!admitted() || !session || dialog !== 'import' || state.importPreview || importResult) return;
+      tap(); submitted.current = true;
+      void session.prepareImport().finally(() => { submitted.current = false; });
+    },
+    backImport: () => {
+      if (!admitted() || dialog !== 'import' || !state.importPreview || importResult) return;
+      tap(); session?.clearPreview(); setImportSampleSaved(false);
+    },
     pickBackup: () => {
       if (!admitted() || !session || dialog !== 'restore' || restoreFlow.stage !== 'source') return;
       tap(); dispatchPasswordVisibility({ type: 'reset' }); submitted.current = true; const issued = generation.current;
@@ -125,7 +153,17 @@ export function useDataManagement(backupBusy: boolean) {
         if (dialog === 'copy' && focused.current && generation.current === issued) setCopyConfirmed(ok);
       }).finally(() => { submitted.current = false; });
     },
-    confirmImport: () => { if (admitted() && dialog === 'import' && session && state.importPreview) { tap(); submitted.current = true; void session.confirmImport(true, state.importPreview).finally(() => { submitted.current = false; }); } },
+    confirmImport: () => {
+      if (!admitted() || dialog !== 'import' || !session || !state.importPreview || importResult) return;
+      tap(); submitted.current = true; setImportCommitting(true);
+      const issued = generation.current;
+      void session.confirmImport(true, state.importPreview).then(ok => {
+        if (focused.current && navigation.isFocused() && generation.current === issued) setImportResult(ok ? 'success' : 'failure');
+      }).finally(() => {
+        if (generation.current === issued) setImportCommitting(false);
+        submitted.current = false;
+      });
+    },
     openRestore: () => open('restore'), openExport: () => open('export'),
     openFinancialReset: () => open('reset-financial'), openAppReset: () => open('reset-app'),
     selectArtifact: (filename: string) => {
