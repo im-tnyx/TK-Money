@@ -4,7 +4,6 @@ import { SettingsScaffold } from './settings-scaffold';
 import { Card } from '../../shared/ui/card';
 import { SelectionRow } from '../../shared/ui/selection-row';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
-import { MaterialTabIcon } from '../../shared/ui/material-tab-icon';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { iconTokens, typographyTokens, settingsLayoutTokens } from '../../shared/theme/tokens';
 import type { useDataBackup } from './use-data-backup';
@@ -27,7 +26,7 @@ export function DataBackupScreen(props: Props) {
       <SelectionRow label="Import data" onPress={props.management.openImport} disabled={!props.management.canOpen || props.visible} separator
         leading={<MaterialSymbol name="download_file" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
       <SelectionRow label="Storage information" onPress={props.openStorage} disabled={props.state.busy || props.management.state.busy} separator
-        leading={<MaterialTabIcon name="database" weight={200} size={iconTokens.settingsRow} color={colors.textPrimary} />} />
+        leading={<MaterialSymbol name="donut_small" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
     </Card>
     {props.management.state.error ? <Text accessibilityRole="alert" style={[styles.body, fontStyle('400'), { color: colors.destructive }]}>{props.management.state.error}</Text>
       : (props.management.state.busy || props.management.state.phase.startsWith('Import verified:') ||

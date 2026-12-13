@@ -540,3 +540,15 @@ test('storage information shows measured database and backup categories without 
   assert.match(report, /backupBytes: inventoryMeasured \? bytes! : null/);
   assert.match(model, /report && report.backupBytes !== null/);
 });
+
+
+test('Storage information uses the approved original light donut_small row icon only', () => {
+  const screen = read('src/features/settings/data-backup-screen.tsx');
+  const symbols = read('src/shared/ui/material-symbol.tsx');
+  const assets = read('src/shared/assets/material-symbols/README.md');
+  const storage = read('src/features/settings/storage-information-screen.tsx');
+  assert.match(screen, /label="Storage information" onPress=\{props.openStorage\} disabled=\{props.state.busy \|\| props.management.state.busy\} separator\s+leading=\{<MaterialSymbol name="donut_small" size=\{iconTokens.settingsRow\} color=\{colors.textPrimary\}/);
+  assert.match(symbols, /donut_small: \{\s*weight: 200, viewBox: '0 -960 960 960'/);
+  assert.match(assets, /613fe9d5d72d106750efddbce6ec5da47589b38e/);
+  assert.match(storage, /<MaterialTabIcon name="database" weight=\{300\} size=\{iconTokens.backupSummary\}/);
+});
