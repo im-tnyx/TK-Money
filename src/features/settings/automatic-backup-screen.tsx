@@ -26,7 +26,7 @@ export function ManageBackupScreen(p: Props) {
     overlay={<BottomSheet visible={p.visible || p.sheet !== null} title={sheetTitle} backdropLabel="Close backup sheet"
       dismissLabel={p.visible ? (p.sheet === 'security' ? 'Back' : 'Cancel') : p.sheet === 'copy' || p.sheet === 'retention' ? 'Back' : 'Close'}
       onDismiss={p.sheet === 'copy' || p.sheet === 'retention' ? p.returnToManage : p.dismiss} reduceMotion={p.reduceMotion}
-      dismissDisabled={p.controlsBusy} keyboardAvoiding={p.visible || p.sheet === 'copy'}
+      dismissDisabled={p.controlsBusy} keyboardAvoiding
       footer={p.sheet === 'security' ? <Button
         label={p.encryptionSuccess ? 'Done' : p.isEncryptionSetup ? 'Turn on' : p.previewEncryptionOn ? 'Turn off' : 'Create password'}
         onPress={p.encryptionSuccess ? p.dismiss : p.isEncryptionSetup ? p.confirmEncryptionPreview : p.previewEncryptionOn ? p.turnOffEncryptionPreview : p.startSecurityPassword}
@@ -137,12 +137,7 @@ export function ManageBackupScreen(p: Props) {
     <Card>
       <Button label="Back up now" onPress={p.openPassword} disabled={!p.canCreate} width="full" variant="ghost" />
     </Card>
-    {p.state.busy ? <Text accessibilityLiveRegion="polite" style={body}>{p.state.phase}</Text>
-      : p.state.error ? <Text accessibilityRole="alert" style={[body, { color: colors.destructive }]}>{p.state.receipt
-        ? 'Backup verified at creation. History could not be refreshed. Open Storage information to retry.'
-        : 'Backup unavailable or not confirmed. Close account editors, finish pending recovery and refresh Storage information to retry.'}</Text>
-      : p.state.receipt ? <Text accessibilityLiveRegion="polite" style={body}>Backup created and verified at creation.</Text>
-      : p.state.availability.status !== 'ready' ? <Text style={body}>Backup unavailable. Open Storage information to check availability.</Text> : null}
+
 
     <Text accessibilityRole="header" style={heading}>Backup settings</Text>
     <Card>
@@ -152,12 +147,19 @@ export function ManageBackupScreen(p: Props) {
       <SelectionRow label="Backup encryption" value={p.previewEncryptionOn ? "On" : "Off"} subtitle={p.encryptionPreview ? "UI preview" : undefined} onPress={() => p.openSheet('security')} disabled={p.controlsBusy} separator />
     </Card>
     <Text style={body}>Manual backups are always encrypted in this build. Password setup is a UI preview; automatic backup requires secure setup.</Text>
-    {p.automatic.error && <Text accessibilityRole="alert" style={[body, { color: colors.destructive }]}>{p.automatic.error}</Text>}
 
     <Card>
       <SelectionRow label="Manage backups" onPress={() => p.openSheet('manage')} disabled={p.controlsBusy}
         leading={<MaterialSymbol name="schedule" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
     </Card>
+    {/** Status updates stay below the primary controls so their positions do not jump. */}
+    {p.state.busy ? <Text accessibilityLiveRegion="polite" style={body}>{p.state.phase}</Text>
+      : p.state.error ? <Text accessibilityRole="alert" style={[body, { color: colors.destructive }]}>{p.state.receipt
+        ? 'Backup verified at creation. History could not be refreshed. Open Storage information to retry.'
+        : 'Backup unavailable or not confirmed. Close account editors, finish pending recovery and refresh Storage information to retry.'}</Text>
+      : p.state.receipt ? <Text accessibilityLiveRegion="polite" style={body}>Backup created and verified at creation.</Text>
+      : p.state.availability.status !== 'ready' ? <Text style={body}>Backup unavailable. Open Storage information to check availability.</Text> : null}
+    {p.automatic.error && <Text accessibilityRole="alert" style={[body, { color: colors.destructive }]}>{p.automatic.error}</Text>}
   </SettingsScaffold>;
 }
 const styles = StyleSheet.create({

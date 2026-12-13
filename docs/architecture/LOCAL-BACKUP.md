@@ -193,3 +193,7 @@ UI wording refinement: the encryption information sheet uses **Create password**
 
 
 Encryption UI testing refinement: one BottomSheet remains visible across introduction, password entry, and simulated success. Title is always Backup encryption; the same footer Button changes Create password → Turn on → Done. Successful confirmation clears the test password before displaying success, and Done dismisses. Reopening the On state exposes Turn off. Password reveal is a switch row. Actual security enrollment remains deferred; replace temporary UI state/callbacks with verified real state during implementation.
+
+
+### Backup presentation pacing (2026-12-13)
+Data & Backup and Backup defer initial or non-ready inspection until their native opening transition completes and two cancellable frames pass; direct first routes and Reduce Motion bypass the native event requirement. A ready shared session is reused across the two screens; its inventory is last observed, not a proof that files are unchanged. Explicit Refresh backups re-inspects; actual create rechecks native admission/capabilities independently. Keep the shared keyboard-aware BottomSheet host stable for the complete Backup screen, position dynamic status after primary controls, and guard child navigation against repeated taps. Existing native and cryptographic gates are unchanged. Physical transition smoothness and keyboard timing require Android/iOS acceptance.

@@ -68,7 +68,7 @@ test('Manage Backup consolidates navigation, destination and automatic preferenc
   assert.match(screen, /Manual backup encryption cannot be turned off/);
   assert.match(screen, /no upload or scheduling is active/);
   const controller = read('src/features/settings/use-data-backup.ts');
-  assert.match(controller, /openManageBackup: \(\) => router.push\('\/\(tabs\)\/more\/automatic-backup'\)/);
+  assert.match(controller, /openManageBackup: \(\) => openDestination\(\(\) => router.push\('\/\(tabs\)\/more\/automatic-backup'\)\)/);
   assert.match(controller, /sheet === null && session && state.availability.status === 'ready'/);
   assert.match(controller, /Platform.OS === 'ios'/);
   assert.match(controller, /usePreventRemove\(state.busy \|\| visible \|\| sheet !== null \|\| automatic.busy/);
@@ -79,7 +79,8 @@ test('Manage Backup consolidates navigation, destination and automatic preferenc
 
 test('Manage Backup uses a single passive summary card with a large decorative icon and stacked values', () => {
   const screen = read('src/features/settings/automatic-backup-screen.tsx');
-  const summary = screen.slice(screen.indexOf('<Card layout="content">'), screen.indexOf('Keep an encrypted backup of your financial data'));
+  const summaryStart = screen.lastIndexOf('<Card layout="content">', screen.indexOf('<View style={styles.summaryRow}>'));
+  const summary = screen.slice(summaryStart, screen.indexOf('Keep an encrypted backup of your financial data'));
   assert.match(summary, /<View style=\{styles.summaryRow\}>/);
   assert.match(summary, /size=\{iconTokens.emptyState\}/);
   assert.match(summary, /Last backup: \{p.lastBackup\}/);
@@ -106,7 +107,7 @@ test('Manual backup location selection is separate from the explicit create acti
 
 test('Backup groups settings and opens Manage backups inside its shared sheet', () => {
   const screen = read('src/features/settings/automatic-backup-screen.tsx');
-  const settings = screen.slice(screen.indexOf('>Backup settings</Text>'), screen.indexOf('Manual backups are always encrypted.'));
+  const settings = screen.slice(screen.indexOf('>Backup settings</Text>'), screen.indexOf('Manual backups are always encrypted in this build.'));
   assert.match(settings, /<Card>[\s\S]*label="Backup location"[\s\S]*label="Auto backup"[\s\S]*label="Backup encryption"[\s\S]*<\/Card>/);
   assert.equal((settings.match(/<Card>/g) ?? []).length, 1);
   assert.doesNotMatch(screen, /label="(?:Backup destination|Wi-Fi only|Backup history)"/);
@@ -123,7 +124,7 @@ test('Backup groups settings and opens Manage backups inside its shared sheet', 
   assert.doesNotMatch(controller, /'automatic-destination'|chooseProvider:|\/more\/backup-history/);
   assert.match(controller, /manualLocation: 'Local Storage'/);
   assert.match(controller, /sheet === 'retention'\) \{ automatic.retention\(value\); setSheet\('manage'\)/);
-  assert.match(controller, /inventoryReady = !!state.storage && !state.error && !state.busy/);
+  assert.match(controller, /inventoryReady = !!state.storage && !state.error/);
   assert.match(controller, /managedFiles.some\(file => file.id === filename && file.canCopy\)/);
   assert.match(controller, /if \(management.openCopy\(filename\)\) setSheet\('copy'\)/);
   const management = read('src/features/settings/use-data-management.ts');
@@ -186,4 +187,30 @@ test('Backup encryption preview is opt-in and does not execute a backup or store
   assert.match(controller, /submitted.current \|\| !visible \|\| sheet !== null \|\| !session/);
   assert.match(controller, /session.create\(pass, confirmed\)/);
   assert.doesNotMatch(controller, /AsyncStorage|SecureStore|Keychain|Keystore/);
+});
+
+
+test('Backup navigation defers initial inspection and keeps sheet host and controls stable', () => {
+  const layout = read('src/app/(tabs)/more/_layout.tsx');
+  const controller = read('src/features/settings/use-data-backup.ts');
+  const screen = read('src/features/settings/automatic-backup-screen.tsx');
+  assert.match(layout, /<BackupNavigationContext.Provider/);
+  assert.equal((layout.match(/transitionEnd: \(\{ data \}\) => completeOpening\(route.key, data.closing\)/g) ?? []).length, 2);
+  assert.match(layout, /if \(!closing\) setCompletedKeys/);
+  assert.match(layout, /removed: \(\) => removeOpening\(route.key\)/);
+  assert.match(controller, /openingReady = stackReduceMotion \|\| completedKeys.has\(route.key\) \|\| navigation.getState\(\).routes\[0\]\?\.key === route.key/);
+  assert.match(controller, /if \(!session \|\| !openingReady\) return/);
+  assert.match(controller, /return scheduleAfterSceneLayout\(requestAnimationFrame, cancelAnimationFrame,/);
+  assert.match(controller, /!focused.current \|\| !navigation.isFocused\(\) \|\| submitted.current \|\| managementSession\?\.getSnapshot\(\).busy/);
+  assert.match(controller, /if \(!current.busy && current.availability.status !== 'ready'\) void session.inspect\(\)/);
+  assert.match(controller, /navigationGate.current.reset\(\)/);
+  assert.match(controller, /navigationGate.current.open\(navigate,/);
+  assert.match(controller, /openStorage: \(\) => openDestination/);
+  assert.match(screen, /dismissDisabled=\{p.controlsBusy\} keyboardAvoiding\s+footer=/);
+  assert.doesNotMatch(screen, /keyboardAvoiding=\{/);
+  assert.ok(screen.lastIndexOf('{p.state.busy ?') > screen.lastIndexOf('label="Manage backups"'));
+  assert.ok(screen.lastIndexOf('{p.automatic.error &&') > screen.lastIndexOf('label="Manage backups"'));
+  assert.match(controller, /inventoryReady = !!state.storage && !state.error/);
+  assert.match(controller, /canCopy: finalized && management.canOpen && !controlsBusy/);
+  assert.match(controller, /session.create\(pass, confirmed\)/);
 });

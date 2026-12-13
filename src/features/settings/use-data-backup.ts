@@ -4,18 +4,24 @@ import { humanBytes } from '../../shared/format/bytes';
 import type { AutomaticSettings } from '../../data/automatic-backup/policy';
 import { useAutomaticBackup } from './use-automatic-backup';
 import { useDataManagement } from './use-data-management';
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
-import { useFocusEffect, useNavigation, usePreventRemove, useRouter } from 'expo-router';
+import { useCallback, useContext, useRef, useState, useSyncExternalStore } from 'react';
+import { useFocusEffect, useNavigation, usePreventRemove, useRoute, useRouter } from 'expo-router';
 import { useV10AccountsSelection } from '../../platform/accounts/accounts-provider';
 import { useReduceMotion } from '../../platform/use-reduce-motion';
 import type { BackupStatus } from '../../data/backup/session';
+import { BackupNavigationContext } from './backup-navigation-context';
+import { createSettingsNavigationGate } from './settings-navigation';
+import { scheduleAfterSceneLayout } from '../../shared/ui/scene-presentation-policy';
 const unavailable: BackupStatus = Object.freeze({ availability: { status: 'unavailable' as const, message: 'Account storage unavailable. Resolve Account recovery or fully restart, then retry.' }, busy: false, phase: 'Account storage is unavailable. Fully restart or resolve Account recovery.',
   error: null, receipt: null, history: [], storage: null });
 type BackupSheet = 'manual-destination' | 'frequency' | 'retention' | 'manage' | 'copy' | 'security' | null;
 const idle = () => unavailable;
 const noSubscribe = () => () => {};
 export function useDataBackup() {
-  const router = useRouter(), navigation = useNavigation();
+  const router = useRouter(), navigation = useNavigation(), route = useRoute();
+  const { reduceMotion: stackReduceMotion, completedKeys } = useContext(BackupNavigationContext);
+  const openingReady = stackReduceMotion || completedKeys.has(route.key) || navigation.getState().routes[0]?.key === route.key;
+  const navigationGate = useRef(createSettingsNavigationGate());
   const selected = useV10AccountsSelection();
   const session = selected.status === 'selected' ? selected.backup : null;
   const state = useSyncExternalStore(session?.subscribe ?? noSubscribe, session?.getSnapshot ?? idle, session?.getSnapshot ?? idle);
@@ -38,10 +44,20 @@ export function useDataBackup() {
     updatePassword(''); updateConfirmation(''); setShowPassword(false); setVisible(false); setEncryptionSuccess(false); setSheet(null);
   }, []);
   useFocusEffect(useCallback(() => {
-    focused.current = true; submitted.current = false;
-    if (session) void session.inspect();
+    focused.current = true; submitted.current = false; navigationGate.current.reset();
     return () => { focused.current = false; clear(); };
   }, [session, clear]));
+  const managementSession = selected.status === 'selected' ? selected.management : null;
+  useFocusEffect(useCallback(() => {
+    if (!session || !openingReady) return;
+    // A successfully inspected shared session already contains the observed inventory.
+    // Native create still verifies admission and capabilities again before any write.
+    return scheduleAfterSceneLayout(requestAnimationFrame, cancelAnimationFrame, () => {
+      if (!focused.current || !navigation.isFocused() || submitted.current || managementSession?.getSnapshot().busy) return;
+      const current = session.getSnapshot();
+      if (!current.busy && current.availability.status !== 'ready') void session.inspect();
+    });
+  }, [session, managementSession, openingReady, navigation]));
   usePreventRemove(state.busy || visible || sheet !== null || automatic.busy || management.visible || management.state.busy, () => { if (!state.busy && !management.state.busy && !automatic.busy) { clear(); management.dismiss(); } });
   function dismiss() {
     if (state.busy || management.state.busy || automatic.busy) return;
@@ -60,6 +76,9 @@ export function useDataBackup() {
   }
   const controlsBusy = state.busy || management.state.busy || automatic.busy;
   const canUseSheet = () => focused.current && navigation.isFocused() && !controlsBusy && !submitted.current && !management.visible;
+  const openDestination = (navigate: () => void) => {
+    if (canUseSheet() && !visible && sheet === null) navigationGate.current.open(navigate, () => {});
+  };
   const canChoosePreferences = automatic.ready && !controlsBusy;
   const isEncryptionSetup = visible && sheet === 'security';
   const canCreate = !!session && !controlsBusy && state.availability.status === 'ready';
@@ -72,7 +91,7 @@ export function useDataBackup() {
     : [{ value: 'google-drive', label: 'Google Drive' }];
   const scheduleOptions = [{ value: 'daily', label: 'Daily' }, { value: 'weekly', label: 'Weekly' }, { value: 'monthly', label: 'Monthly' }] as const;
   const receipt = state.receipt;
-  const inventoryReady = !!state.storage && !state.error && !state.busy;
+  const inventoryReady = !!state.storage && !state.error;
   const managedFiles = inventoryReady ? state.history.map(file => {
     const finalized = file.status !== 'incomplete' && /^[a-f0-9]{32}\.tkmoneybackup$/.test(file.id);
     const createdAt = finalized ? (receipt && receipt.id + '.tkmoneybackup' === file.id ? receipt.createdAt
@@ -81,7 +100,7 @@ export function useDataBackup() {
     return { id: file.id, title: createdAt ? new Date(createdAt).toLocaleString() : file.id,
       subtitle: humanBytes(file.bytes) + ' · Local Storage · ' + status, canCopy: finalized && management.canOpen && !controlsBusy };
   }) : [];
-  const inventorySummary = inventoryReady ? String(managedFiles.length) + ' local backup files · ' + humanBytes(state.history.reduce((sum, file) => sum + file.bytes, 0)) : state.busy ? 'Checking backup files…' : 'Backup inventory unavailable';
+  const inventorySummary = inventoryReady ? String(managedFiles.length) + ' local backup files · ' + humanBytes(state.history.reduce((sum, file) => sum + file.bytes, 0)) + (state.busy ? ' · Refreshing' : '') : state.busy ? 'Checking backup files…' : 'Backup inventory unavailable';
   return {
     managedFiles, inventorySummary,
     openCopy: (filename: string) => {
@@ -138,13 +157,13 @@ export function useDataBackup() {
     chooseRetention: (value: AutomaticSettings['retention']) => {
       if (canUseSheet() && canChoosePreferences && sheet === 'retention') { automatic.retention(value); setSheet('manage'); }
     },
-    openManageBackup: () => router.push('/(tabs)/more/automatic-backup'),
-    openStorage: () => router.push('/(tabs)/more/storage-information'),
+    openManageBackup: () => openDestination(() => router.push('/(tabs)/more/automatic-backup')),
+    openStorage: () => openDestination(() => router.push('/(tabs)/more/storage-information')),
     state, automatic, management, visible, password, confirmation, reduceMotion: useReduceMotion(),
     canCreate,
     canSubmit: canCreate && visible && sheet === null && validPassword && password === confirmation,
     setPassword, setConfirmation, submit, dismiss,
-    inspect: () => { if (focused.current && !management.state.busy && session) void session.inspect(); },
+    inspect: () => { if (canUseSheet() && sheet === 'manage' && session && !session.getSnapshot().busy && !managementSession?.getSnapshot().busy) void session.inspect(); },
     back: () => { if (controlsBusy) return; if (visible || sheet !== null) dismiss(); else if (management.visible) management.dismiss(); else router.back(); },
   };
 }
