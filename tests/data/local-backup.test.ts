@@ -141,7 +141,8 @@ const v11 = (path: string) => createSharedV11ReminderOwner(async () => driver(pa
 
 
 import { captureV11Snapshot } from '../../src/data/backup/snapshot';
-import { verifyBackupCryptoCapabilities, makeBackupPayload, openBackup, sealBackup, BACKUP_ITERATIONS, validateBackupPayload, type BackupPayload } from '../../src/data/backup/container';
+import { verifyBackupCryptoCapabilities, makeBackupPayload, openBackup, sealBackup, backupDigest, BACKUP_ITERATIONS, validateBackupPayload, type BackupPayload } from '../../src/data/backup/container';
+import { createCloudBackupCoordinator } from '../../src/data/backup/cloud-coordinator';
 import { BACKUP_PREFERENCE_KEYS } from '../../src/data/backup/preference-keys';
 import { createPreferenceAdmission } from '../../src/data/preferences/preference-admission';
 import { createBackupArtifacts, type BackupFiles } from '../../src/data/backup/artifacts';
@@ -275,6 +276,38 @@ test('duplicate artifact request does not capture twice; history stays unverifie
   await session.inspect();
   assert.equal(await session.create(pass, pass), true); assert.ok(session.getSnapshot().receipt);
   await session.inspect(); assert.equal(session.getSnapshot().receipt, null);
+}));
+
+test('manual session admits only matching transient credentials and completes through authenticated artifact receipt', async () => fixture(async path => {
+  const source = await payload(path), store = memoryFiles();
+  const phases: string[] = [];
+  let captures = 0, writes = 0;
+  const artifacts = createBackupArtifacts({ ...store.files,
+    async create(id, content) { writes++; await store.files.create(id, content); },
+  }, random);
+  const session = createBackupSession({ unavailableReason: () => null, verifyCapabilities: async () => {},
+    capture: async () => { captures++; return source; },
+    create: (capture, password, progress) => artifacts.create(capture, password, progress),
+    history: () => artifacts.history(),
+  });
+  session.subscribe(() => { if (session.getSnapshot().busy) phases.push(session.getSnapshot().phase); });
+  await session.inspect();
+  const inspectedCaptures = captures;
+  assert.equal(await session.create('short', 'short'), false);
+  assert.equal(await session.create(pass, pass + ' mismatch'), false);
+  assert.equal(captures, inspectedCaptures); assert.equal(writes, 0);
+  assert.equal(await session.create(pass, pass), true);
+  const receipt = session.getSnapshot().receipt;
+  assert.ok(receipt); assert.equal(writes, 1); assert.equal(captures, inspectedCaptures + 1);
+  assert.equal(store.saved.get('older'), 'preserve');
+  const saved = store.saved.get(receipt.id);
+  assert.ok(saved); assert.equal(receipt.bytes, saved.length);
+  assert.equal((await openBackup(saved, pass)).database.schemaVersion, 11);
+  assert.ok(phases.some(phase => phase.includes('Capturing consistent snapshot')));
+  assert.ok(phases.some(phase => phase.includes('Encrypting backup')));
+  assert.ok(phases.some(phase => phase.includes('Writing encrypted backup')));
+  assert.ok(phases.some(phase => phase.includes('Verifying incomplete backup')));
+  assert.ok(phases.some(phase => phase.includes('Verifying saved backup')));
 }));
 
 test('payload rejects unknown tables, numeric JSON integers, changed schema and missing preferences', async () => fixture(async path => {
@@ -425,4 +458,54 @@ for (const failAt of ['finalize', 'final-read']) test('uncertain ' + failAt + ' 
   assert.equal(session.getSnapshot().receipt, null); assert.equal(session.getSnapshot().availability.status, 'unavailable');
   assert.equal(await session.create(pass, pass), false); assert.equal(creates, 1); assert.equal(moves, 1);
   assert.equal(store.saved.get('older'), 'preserve');
+}));
+
+test('cloud coordinator admits immediate manual backup with schedule Off but receipts only authenticated remote readback', async () => fixture(async path => {
+  const source = await payload(path), content = await sealBackup(source, pass, random);
+  let connection = true, dueCalls = 0, creations = 0, uploads = 0, remote = content;
+  const artifact = { id: '1'.repeat(32), createdAt: at, content, digest: backupDigest(content),
+    async verifyRemote(value: string) { assert.deepEqual(await openBackup(value, pass), source); } };
+  const coordinator = createCloudBackupCoordinator({ platform: 'android',
+    scheduledDue: async () => { dueCalls++; return false; },
+    admit: async () => connection ? { provider: 'google-drive', accountId: 'synthetic', connectionId: 'verified-1' } : null,
+    createEncrypted: async () => { creations++; return artifact; },
+    uploadOnce: async () => { uploads++; return 'remote-1'; },
+    readRemote: async () => remote, now: () => at,
+  });
+  assert.equal(await coordinator.scheduled(), false); assert.equal(creations, 0);
+  connection = false; assert.equal(await coordinator.manual(), false); assert.equal(creations, 0);
+  connection = true;
+  assert.equal(await coordinator.manual(), true);
+  remote = content + 'tampered';
+  assert.equal(await coordinator.manual(), false);
+  assert.equal(coordinator.getSnapshot().phase, 'uncertain');
+  assert.equal(await coordinator.manual(), false); // Explicit reconciliation required; no blind retry.
+  assert.equal(dueCalls, 1); assert.equal(creations, 2); assert.equal(uploads, 2);
+  assert.equal(coordinator.getSnapshot().receipt?.digest, artifact.digest);
+  assert.equal(coordinator.getSnapshot().receipt?.bytes, content.length);
+}));
+
+test('cloud coordinator rejects unsupported provider and concurrent request without duplicate upload', async () => fixture(async path => {
+  const source = await payload(path), content = await sealBackup(source, pass, random);
+  let release!: () => void, creations = 0, uploads = 0;
+  const artifact = { id: '2'.repeat(32), createdAt: at, content, digest: backupDigest(content),
+    async verifyRemote(value: string) { assert.deepEqual(await openBackup(value, pass), source); } };
+  const coordinator = createCloudBackupCoordinator({ platform: 'android', scheduledDue: async () => true,
+    admit: async () => ({ provider: 'icloud', accountId: 'synthetic', connectionId: 'verified-1' }),
+    createEncrypted: async () => { creations++; return artifact; },
+    uploadOnce: async () => { uploads++; await new Promise<void>(resolve => { release = resolve; }); return 'remote-2'; },
+    readRemote: async () => content, now: () => at,
+  });
+  assert.equal(await coordinator.manual(), false); assert.equal(creations, 0);
+  const ios = createCloudBackupCoordinator({ platform: 'ios', scheduledDue: async () => true,
+    admit: async () => ({ provider: 'icloud', accountId: 'synthetic', connectionId: 'verified-1' }),
+    createEncrypted: async () => { creations++; return artifact; },
+    uploadOnce: async () => { uploads++; await new Promise<void>(resolve => { release = resolve; }); return 'remote-2'; },
+    readRemote: async () => content, now: () => at,
+  });
+  const running = ios.manual();
+  while (uploads === 0) await Promise.resolve();
+  assert.equal(await ios.scheduled(), false);
+  assert.equal(creations, 1); assert.equal(uploads, 1);
+  release(); assert.equal(await running, true);
 }));
