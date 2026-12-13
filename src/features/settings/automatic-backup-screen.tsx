@@ -36,7 +36,7 @@ export function ManageBackupScreen(p: Props) {
           maxLength={256} value={p.confirmation} onChangeText={p.setConfirmation} variant="outline" padding="inset" />
         <Text style={body}>Private backups may be lost on uninstall or device loss. Keep an encrypted portable copy and its password separately.</Text>
       </> : p.sheet === 'manual-destination' ? <>
-        <SelectionRow label="Local Storage" subtitle="This device" onPress={p.chooseLocal} disabled={!p.canCreate}
+        <SelectionRow label="Local Storage" subtitle="This device" value="Selected" onPress={p.chooseLocal} disabled={p.controlsBusy}
           leading={<MaterialSymbol name="save" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
         {p.providerOptions.map(option => <SelectionRow key={option.value} label={option.label} value="Unavailable"
           disabled showChevron={false} leading={<MaterialSymbol name="public" size={iconTokens.settingsRow} color={colors.textSecondary} />} separator />)}
@@ -77,13 +77,15 @@ export function ManageBackupScreen(p: Props) {
         <View style={styles.summaryDetails}>
           <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>Last backup: {p.lastBackup}</Text>
           <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>Backup size: {p.backupSize}</Text>
-          <Text style={[typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }]}>Location: {p.backupLocation}</Text>
         </View>
       </View>
     </Card>
     <Text style={body}>Keep an encrypted backup of your financial data and supported app settings. Private backups may be lost if you uninstall the app or lose your device.</Text>
     <Card>
-      <Button label="Back up now" onPress={() => p.openSheet('manual-destination')} disabled={!p.canCreate} width="full" variant="ghost" />
+      <SelectionRow label="Backup location" value={p.manualLocation} onPress={() => p.openSheet('manual-destination')} disabled={p.controlsBusy} />
+    </Card>
+    <Card>
+      <Button label="Back up now" onPress={p.openPassword} disabled={!p.canCreate} width="full" variant="ghost" />
     </Card>
     {p.state.busy ? <Text accessibilityLiveRegion="polite" style={body}>{p.state.phase}</Text>
       : p.state.error ? <Text accessibilityRole="alert" style={[body, { color: colors.destructive }]}>{p.state.receipt
@@ -94,7 +96,7 @@ export function ManageBackupScreen(p: Props) {
 
     <Text accessibilityRole="header" style={heading}>Automatic Backup</Text>
     <Card>
-      <SelectionRow label="Backup destination" value={p.destinationLabel} onPress={() => p.openSheet('automatic-destination')} disabled={!p.canChoosePreferences} />
+      <SelectionRow label="Backup destination" value={p.destinationLabel} accessibilityHint="Preferred automatic backup provider" onPress={() => p.openSheet('automatic-destination')} disabled={!p.canChoosePreferences} />
       <SelectionRow label="Auto backup" value={p.automatic.status} subtitle={p.automatic.ready ? 'Preferred frequency: ' + p.preferredSchedule : undefined}
         onPress={() => p.openSheet('frequency')} disabled={!p.canChoosePreferences} separator />
       <SelectionRow label="Wi-Fi only" accessibilityRole="switch" checked={p.automatic.settings.wifiOnly}

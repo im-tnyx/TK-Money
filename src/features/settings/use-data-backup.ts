@@ -38,7 +38,7 @@ export function useDataBackup() {
   usePreventRemove(state.busy || visible || sheet !== null || automatic.busy || management.visible || management.state.busy, () => { if (!state.busy && !management.state.busy && !automatic.busy) { clear(); management.dismiss(); } });
   function dismiss() { if (!state.busy && !management.state.busy && !automatic.busy) clear(); }
   function submit() {
-    if (!focused.current || !navigation.isFocused() || submitted.current || !session || state.busy || management.state.busy || automatic.busy || state.availability.status !== 'ready') return;
+    if (!focused.current || !navigation.isFocused() || submitted.current || !visible || !session || state.busy || management.state.busy || automatic.busy || state.availability.status !== 'ready') return;
     submitted.current = true;
     const { password: pass, confirmation: confirmed } = secrets.current;
     clear();
@@ -59,14 +59,16 @@ export function useDataBackup() {
     preferredSchedule: scheduleOptions.find(option => option.value === automatic.settings.schedule)?.label ?? 'Unavailable',
     lastBackup: receipt ? new Date(receipt.createdAt).toLocaleString() : state.storage && !state.error && state.history.length === 0 ? 'No saved backups' : 'Not verified',
     backupSize: humanBytes(receipt?.bytes),
-    backupLocation: receipt ? 'This device' : 'Unavailable',
+    manualLocation: 'Local Storage',
     openSheet: (value: Exclude<BackupSheet, null>) => {
-      if (canUseSheet() && !visible && (value !== 'manual-destination' || (!!session && state.availability.status === 'ready'))) setSheet(value);
+      if (canUseSheet() && !visible) setSheet(value);
     },
     chooseLocal: () => {
-      if (canUseSheet() && sheet === 'manual-destination' && session && state.availability.status === 'ready') {
-        setSheet(null); setVisible(true);
-      }
+      // Local Storage is the only supported manual destination. Selecting it never starts a backup.
+      if (canUseSheet() && sheet === 'manual-destination') setSheet(null);
+    },
+    openPassword: () => {
+      if (canUseSheet() && !visible && sheet === null && session && state.availability.status === 'ready') setVisible(true);
     },
     chooseProvider: (value: AutomaticSettings['destination']) => {
       if (canUseSheet() && canChoosePreferences && sheet === 'automatic-destination' && providerOptions.some(option => option.value === value)) {

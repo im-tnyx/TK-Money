@@ -58,7 +58,7 @@ test('Manage Backup consolidates navigation, destination and automatic preferenc
   const route = read('src/app/(tabs)/more/automatic-backup.tsx');
   assert.match(route, /<ManageBackupScreen \{\.\.\.useDataBackup\(\)\}/);
   const screen = read('src/features/settings/automatic-backup-screen.tsx');
-  for (const label of ['Back up now', 'Backup destination', 'Auto backup', 'Wi-Fi only', 'Keep last backups', 'Backup encryption', 'Backup history']) {
+  for (const label of ['Back up now', 'Backup location', 'Backup destination', 'Auto backup', 'Wi-Fi only', 'Keep last backups', 'Backup encryption', 'Backup history']) {
     assert.ok(screen.includes('label="' + label + '"'), label);
   }
   assert.match(screen, /title="Manage Backup"/);
@@ -69,7 +69,7 @@ test('Manage Backup consolidates navigation, destination and automatic preferenc
   assert.match(screen, /no upload, scheduling or automatic deletion is active/);
   const controller = read('src/features/settings/use-data-backup.ts');
   assert.match(controller, /openManageBackup: \(\) => router.push\('\/\(tabs\)\/more\/automatic-backup'\)/);
-  assert.match(controller, /sheet === 'manual-destination' && session && state.availability.status === 'ready'/);
+  assert.match(controller, /sheet === null && session && state.availability.status === 'ready'/);
   assert.match(controller, /Platform.OS === 'ios'/);
   assert.match(controller, /usePreventRemove\(state.busy \|\| visible \|\| sheet !== null \|\| automatic.busy/);
   assert.match(controller, /receipt \? new Date\(receipt.createdAt\)/);
@@ -84,7 +84,21 @@ test('Manage Backup uses a single passive summary card with a large decorative i
   assert.match(summary, /size=\{iconTokens.emptyState\}/);
   assert.match(summary, /Last backup: \{p.lastBackup\}/);
   assert.match(summary, /Backup size: \{p.backupSize\}/);
-  assert.match(summary, /Location: \{p.backupLocation\}/);
+  assert.doesNotMatch(summary, /Location:|backupLocation|manualLocation/);
   assert.doesNotMatch(summary, /<SelectionRow|separator|onPress=/);
   assert.match(screen, /summaryDetails: \{ flex: 1, minWidth: 0/);
+});
+
+
+test('Manual backup location selection is separate from the explicit create action', () => {
+  const screen = read('src/features/settings/automatic-backup-screen.tsx');
+  assert.match(screen, /label="Backup location" value=\{p.manualLocation\} onPress=\{\(\) => p.openSheet\('manual-destination'\)\}/);
+  assert.match(screen, /label="Back up now" onPress=\{p.openPassword\} disabled=\{!p.canCreate\}/);
+  assert.match(screen, /label="Local Storage" subtitle="This device" value="Selected"/);
+  const controller = read('src/features/settings/use-data-backup.ts');
+  const choose = controller.slice(controller.indexOf('chooseLocal: () =>'), controller.indexOf('openPassword: () =>'));
+  assert.match(choose, /sheet === 'manual-destination'\) setSheet\(null\)/);
+  assert.doesNotMatch(choose, /setVisible\(true\)|session\.create/);
+  assert.match(controller, /manualLocation: 'Local Storage'/);
+  assert.match(controller, /openPassword: \(\) => \{\s*if \(canUseSheet\(\) && !visible && sheet === null && session && state.availability.status === 'ready'\) setVisible\(true\)/);
 });
