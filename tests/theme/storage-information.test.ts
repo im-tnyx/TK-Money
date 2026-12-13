@@ -29,9 +29,9 @@ test('unobserved or invalid backup storage does not become zero or a complete me
     assert.equal(report.backups, null);
     const model = storageInformationModel(report);
     assert.equal(model.databaseSize, '2 KiB');
-    assert.equal(model.measuredTotal, 'Unavailable');
-    assert.equal(model.localBytes, 'Unavailable');
-    assert.equal(model.backups, 'Unavailable');
+    assert.equal(model.measuredTotal, '-');
+    assert.equal(model.localBytes, '-');
+    assert.equal(model.backups, '-');
   }
 });
 test('observed empty inventory is zero; absent report is unavailable', () => {
@@ -39,6 +39,22 @@ test('observed empty inventory is zero; absent report is unavailable', () => {
   assert.equal(model.measuredTotal, '2 KiB');
   assert.equal(model.localBytes, '0 B');
   assert.equal(model.backups, '0');
-  assert.equal(storageInformationModel(null).databaseSize, 'Unavailable');
-  assert.equal(storageInformationModel(null).measuredTotal, 'Unavailable');
+  assert.equal(storageInformationModel(null).databaseSize, '-');
+  assert.equal(storageInformationModel(null).measuredTotal, '-');
+});
+
+test('first load and refresh placeholders cover every metric while preserving measured zero', () => {
+  const placeholder = {
+    measuredTotal: '-', databaseSize: '-', localBytes: '-', schemaVersion: '-',
+    accounts: '-', archived: '-', transactions: '-', backups: '-',
+  };
+  assert.deepEqual(storageInformationModel(undefined), placeholder);
+  assert.deepEqual(storageInformationModel(null), placeholder);
+  assert.deepEqual(storageInformationModel({
+    databaseBytes: 0, schemaVersion: 11, accounts: 0, archived: 0, transactions: 0,
+    backupBytes: 0, backups: 0,
+  }), {
+    measuredTotal: '0 B', databaseSize: '0 B', localBytes: '0 B', schemaVersion: '11',
+    accounts: '0', archived: '0', transactions: '0', backups: '0',
+  });
 });

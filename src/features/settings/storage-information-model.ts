@@ -1,17 +1,21 @@
 import { humanBytes } from '../../shared/format/bytes';
 import type { StorageReport } from '../../data/maintenance/storage-report';
 
+const missingValue = '-';
+const displayBytes = (value: number | null | undefined) =>
+  value != null && Number.isSafeInteger(value) && value >= 0 ? humanBytes(value) : missingValue;
+
 export function storageInformationModel(report: StorageReport | null | undefined) {
   const measuredBytes = report && report.backupBytes !== null
     ? report.databaseBytes + report.backupBytes : null;
   return {
-    measuredTotal: humanBytes(measuredBytes),
-    databaseSize: humanBytes(report?.databaseBytes),
-    localBytes: humanBytes(report?.backupBytes),
-    schemaVersion: report ? String(report.schemaVersion) : 'Unavailable',
-    accounts: report ? String(report.accounts) : 'Unavailable',
-    archived: report ? String(report.archived) : 'Unavailable',
-    transactions: report ? String(report.transactions) : 'Unavailable',
-    backups: report?.backups != null ? String(report.backups) : 'Unavailable',
+    measuredTotal: displayBytes(measuredBytes),
+    databaseSize: displayBytes(report?.databaseBytes),
+    localBytes: displayBytes(report?.backupBytes),
+    schemaVersion: report ? String(report.schemaVersion) : missingValue,
+    accounts: report ? String(report.accounts) : missingValue,
+    archived: report ? String(report.archived) : missingValue,
+    transactions: report ? String(report.transactions) : missingValue,
+    backups: report?.backups != null ? String(report.backups) : missingValue,
   };
 }

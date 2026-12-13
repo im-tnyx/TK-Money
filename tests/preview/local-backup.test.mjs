@@ -568,3 +568,17 @@ test('Data & Backup menu does not start the expensive backup inventory inspectio
   assert.match(management, /!session.getSnapshot\(\).busy && !submitted.current/);
   assert.match(storage, /if \(session\) void session.inspectStorage\(\)/);
 });
+
+test('Storage information uses consistent missing-value placeholders on first load and refresh', () => {
+  const screen = read('src/features/settings/storage-information-screen.tsx');
+  const model = read('src/features/settings/storage-information-model.ts');
+  const session = read('src/data/maintenance/management-session.ts');
+  const hook = read('src/features/settings/use-storage-information.ts');
+  assert.match(model, /const missingValue = '-'/);
+  assert.doesNotMatch(model, /'Unavailable'/);
+  assert.match(screen, /\{p.measuredTotal\}<\/Text>/);
+  assert.match(screen, /p.busy \? 'Reading storage information…' : 'Measured local storage'/);
+  assert.match(screen, /label="Refresh information" onPress=\{p.refresh\} disabled=\{p.busy\}/);
+  assert.match(session, /async inspectStorage\(\) \{\s*if \(state.busy\) return; update\(\{ busy: true, storageReport: null \}\)/);
+  assert.match(hook, /refresh: \(\) => \{ if \(session\) void session.inspectStorage\(\); \}/);
+});

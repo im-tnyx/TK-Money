@@ -1,4 +1,4 @@
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SettingsScaffold } from './settings-scaffold';
 import { Card } from '../../shared/ui/card';
 import { SelectionRow } from '../../shared/ui/selection-row';
@@ -15,7 +15,7 @@ export function StorageInformationScreen(p: ReturnType<typeof useStorageInformat
     <Card layout="content">
       <View style={styles.summary}>
         <MaterialTabIcon name="database" weight={300} size={iconTokens.backupSummary} color={colors.textPrimary} />
-        {p.busy ? <ActivityIndicator color={colors.accent} /> : <Text style={[typographyTokens.sheetTitle, fontStyle('600'), { color: colors.textPrimary }]}>{p.measuredTotal}</Text>}
+        <Text style={[typographyTokens.sheetTitle, fontStyle('600'), { color: colors.textPrimary }]}>{p.measuredTotal}</Text>
         <Text accessibilityLiveRegion="polite" style={caption}>{p.busy ? 'Reading storage information…' : 'Measured local storage'}</Text>
       </View>
       <Text style={caption}>Database page allocation and local backup files only. Other app files, database journal files and cloud storage are not included.</Text>
