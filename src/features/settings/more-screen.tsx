@@ -38,7 +38,7 @@ export function MoreScreen({ onOpenAccountGroups, onOpenManageAccounts, onOpenSe
           leading={<SettingsIcon color={colors.textPrimary} />} />
         <SelectionRow label="Data & Backup" accessibilityLabel="Data & Backup" separator
           accessibilityHint="Opens local backups and storage information" feedback="subtle" onPress={onOpenDataBackup}
-          leading={<MaterialSymbol name="grid_view" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
+          leading={<MaterialSymbol name="home_storage" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
       </Card>
     </SettingsScaffold>
   );

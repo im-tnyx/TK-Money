@@ -231,3 +231,6 @@ Backup summary cloud, cloud_done and cloud_lock use the owner-approved 64dp back
 
 
 All Backup and Data & Backup sheets reuse the existing BottomSheet shell and shared selection/form components. Selectors use OptionRow radios for preferences and format/artifact choices; cloud location remains a grouped Chevron action list with disabled providers. Forms use compact header/ghost action and roomy content/footer; password eye controls reveal only the focused field and reset on lifecycle/operation transitions. Nested copy and retention Back return to Manage backups; explicit taps use the preference-controlled haptic provider. Reset/restore replacement remain blocked; direct backup and encryption remain preview only. Summary cloud icons use original weight 300, 64dp; location icons use original weight 200, 24dp. Previous weight-400 Backup exceptions are superseded; existing keypad Backspace exception unchanged.
+
+
+More > Data & Backup uses the pinned original home_storage weight-200 optical-size-20 glyph on the existing 24dp settings-row canvas, with the same primary theme tint as sibling More rows.

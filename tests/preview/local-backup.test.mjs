@@ -372,3 +372,14 @@ test('Backup sheets use existing selector, editor, password and dismissal contra
   assert.match(manager, /useHapticFeedback\(\)/);
   assert.doesNotMatch(hook, /session\.create\(/);
 });
+
+
+test('More Data & Backup uses the owner-selected light home storage glyph at the existing row size', () => {
+  const more = read('src/features/settings/more-screen.tsx');
+  const symbols = read('src/shared/ui/material-symbol.tsx');
+  const assets = read('src/shared/assets/material-symbols/README.md');
+  assert.match(more, /label="Data & Backup"[\s\S]*?onPress=\{onOpenDataBackup\}\s+leading=\{<MaterialSymbol name="home_storage" size=\{iconTokens.settingsRow\} color=\{colors.textPrimary\}/);
+  assert.match(more, /label="Account Groups"[\s\S]*?leading=\{<MaterialSymbol name="grid_view" size=\{iconTokens.settingsRow\}/);
+  assert.match(symbols, /home_storage: \{\s*weight: 200, viewBox: '0 -960 960 960'/);
+  assert.match(assets, /afb011b40a385a622193892616a3f25305c566d3/);
+});
