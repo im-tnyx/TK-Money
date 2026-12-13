@@ -246,3 +246,6 @@ Reset contents only uses original pinned ink_eraser and Complete reset uses the 
 
 
 Reset contents only and Complete reset share one confirmation/countdown/completion UI preview in DataManagementSheet. The single footer changes from Reset Data/Reset App to Cancel to Done; no typed RESET field. The 5-second countdown is cancellable on dismissal, focus loss, background or busy state and has no destructive port. Scope disclosure comes from maintenanceDisclosure; actual deletion, cloud disconnection, preference reset and post-reset navigation are not enabled. Completion explicitly states no data deleted; Done closes the sheet. Restore confirmation remains unchanged.
+
+
+Restore UI uses four main stages in the existing shared sheet: source, details/unlock, account selection, preview result. Local files/system picker retain authentication and isolated verification; verified account metadata is transient, never cached with artifact receipts. All accounts selected initially; app settings unchecked. Explicit sample flow is available without a real file. Cloud providers remain disabled and current encrypted format always requires original password, irrespective of preview encryption preference. Restore progress is UI-only; no conflict resolution, data replacement, preference writes or actual cloud authorization. Done closes the sheet.

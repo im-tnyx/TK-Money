@@ -1,3 +1,4 @@
+import { projectRestoreAccounts, type RestoreAccountPreview } from './restore-account-preview';
 import { backupDigest, openBackup, type BackupPayload } from '../backup/container';
 import { publicFinancialRecords, type FinancialRecord } from '../records/mapping';
 import { encodeRecords, type RecordFileFormat } from '../records/formats';
@@ -7,7 +8,7 @@ import type { MaintenanceKind } from './preference-policy';
 export type RestorePreview = Readonly<{ artifactId: string; digest: string; createdAt: string; schemaVersion: 11; accountCount: number; recordCount: number; bytes: number }>;
 export type ImportPreview = Readonly<{ accounts: number; duplicates: number; items: readonly { name: string; currency: string; amount: string }[]; format: RecordFileFormat }>;
 export type StorageReport = Readonly<{ accounts: number; archived: number; transactions: number; backupBytes: number | null; backups: number | null }>;
-export type ManagementState = Readonly<{ storageReport?: StorageReport | null; verifiedArtifacts?: Readonly<Record<string, RestorePreview>>; importPreview?: ImportPreview | null; busy: boolean; phase: string; error: string | null; preview: RestorePreview | null; maintenanceUnavailable: string }>;
+export type ManagementState = Readonly<{ restoreAccounts?: readonly RestoreAccountPreview[]; storageReport?: StorageReport | null; verifiedArtifacts?: Readonly<Record<string, RestorePreview>>; importPreview?: ImportPreview | null; busy: boolean; phase: string; error: string | null; preview: RestorePreview | null; maintenanceUnavailable: string }>;
 export function maintenanceDisclosure(kind: MaintenanceKind): string {
   const deleted = 'Replaces all six Account Groups’ accounts, transactions, ledger history, archived financial records, metadata and Payment Reminders. Existing encrypted backup files, installation, Expo identity, OS permissions and unrelated data remain.';
   if (kind === 'restore') return deleted + ' All seven preferences are replaced with the verified backup values. Replacement cannot be undone without another valid backup.';
@@ -39,7 +40,7 @@ export function createDataManagementSession(ports: {
   return Object.freeze({
     getSnapshot: () => state,
     subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
-    clearPreview() { generation++; pendingImport = null; update({ preview: null, importPreview: null, error: null }); },
+    clearPreview() { generation++; pendingImport = null; update({ preview: null, restoreAccounts: undefined, importPreview: null, error: null }); },
     async inspectStorage() {
       if (state.busy) return; update({ busy: true, storageReport: null });
       try { admit(); const payload = await ports.capture(); let files: readonly { bytes: number; status: string }[] | null = null;
@@ -80,19 +81,22 @@ export function createDataManagementSession(ports: {
     },
     async previewRestore(id: string, password: string): Promise<boolean> {
       if (state.busy) return false;
-      update({ busy: true, preview: null, error: null, phase: 'Authenticating backup…' });
+      const issued = generation;
+      update({ busy: true, preview: null, restoreAccounts: undefined, error: null, phase: 'Authenticating backup…' });
       try {
         admit(); if (!/^[a-f0-9]{32}$/.test(id)) throw new Error('Invalid backup identity');
         const content = await ports.readArtifact(id);
         const payload = await openBackup(content, password);
         update({ phase: 'Reconstructing and verifying isolated financial data…' });
         await ports.validateImage(payload); admit();
+        if (issued !== generation) return false;
+        const restoreAccounts = projectRestoreAccounts(payload.database);
         const preview: RestorePreview = Object.freeze({ artifactId: id, digest: backupDigest(content), createdAt: payload.createdAt, schemaVersion: 11,
           accountCount: payload.database.accountCount, recordCount: payload.database.tables.reduce((n, t) => n + t.rows.length, 0), bytes: content.length });
-        update({ preview, verifiedArtifacts: Object.fromEntries([...Object.entries(state.verifiedArtifacts ?? {}).filter(([key]) => key !== id).slice(-99), [id, preview]]),
+        update({ preview, restoreAccounts, verifiedArtifacts: Object.fromEntries([...Object.entries(state.verifiedArtifacts ?? {}).filter(([key]) => key !== id).slice(-99), [id, preview]]),
           phase: 'Backup authenticated and financial reconstruction verified. Active data has not been replaced.' });
         return true;
-      } catch { update({ preview: null, phase: 'Restore preview not verified.', error: 'Could not authenticate or validate this backup. Check the password and file, close Account editors and resolve recovery, then retry. Active financial data is unchanged.' }); return false; }
+      } catch { if (issued === generation) update({ preview: null, restoreAccounts: undefined, phase: 'Restore preview not verified.', error: 'Could not authenticate or validate this backup. Check the password and file, close Account editors and resolve recovery, then retry. Active financial data is unchanged.' }); return false; }
       finally { update({ busy: false }); }
     },
     async exportRecords(confirmed: boolean, format: RecordFileFormat = 'json'): Promise<boolean> {

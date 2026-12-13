@@ -26,7 +26,7 @@ export type SelectionRowProps = {
   feedback?: 'dimmed' | 'subtle';
   accessibilityLabel?: string;
   accessibilityHint?: string;
-  accessibilityRole?: 'button' | 'switch';
+  accessibilityRole?: 'button' | 'switch' | 'checkbox';
   checked?: boolean;
   onDelete?: () => void;
   deleteLabel?: string;
