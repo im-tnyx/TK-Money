@@ -44,6 +44,7 @@ test('XLSX rejects oversized declared expansion, DTD, formulas, macros and exter
     const entries = unzipSync(base); entries['xl/worksheets/sheet1.xml'] = strToU8(strFromU8(entries['xl/worksheets/sheet1.xml']).replace('<sheetData>', '<sheetData>' + injection));
     assert.throws(() => parseRecords(zipSync(entries), 'xlsx'));
   }
+  const invalidUtf8 = unzipSync(base); invalidUtf8['xl/worksheets/sheet1.xml'] = new Uint8Array([0xc0, 0xaf]); assert.throws(() => parseRecords(zipSync(invalidUtf8), 'xlsx'));
   const extra = unzipSync(base); extra['xl/vbaProject.bin'] = new Uint8Array([1]); assert.throws(() => parseRecords(zipSync(extra), 'xlsx'));
   const bomb = base.slice(), v = new DataView(bomb.buffer), start = v.getUint32(bomb.length - 6, true); v.setUint32(start + 24, 100 * 1024 * 1024, true); assert.throws(() => parseRecords(bomb, 'xlsx'));
 }));
@@ -165,4 +166,12 @@ test('lost import commit response preserves the original committed journal/recei
     const read = new DatabaseSync(path + '.lost'); try { if (read.prepare("SELECT name FROM sqlite_schema WHERE name='pending_account_create'").get() && read.prepare("SELECT 1 FROM pending_account_create WHERE phase='committed'").get()) { injected = true; throw Error('lost import commit response'); } } finally { read.close(); } } }), work => work('INR'), syntheticScheduler, () => new Date(at));
   await target.initialize(); await assert.rejects(target.importCashRecords(records, prefs)); assert.equal(injected, true);
   const reopened = createSharedV11ReminderOwner(async () => driver(path + '.lost')); try { const observed = await reopened.inspect(); assert.equal(observed.create.status, 'committed'); assert.equal((await reopened.list()).length, 2); } finally { await reopened.close(); }
+}));
+
+test('malformed XLSX XML rejection stays bounded for repeated tag starts without a closing bracket', () => fixture(async path => {
+  const entries = unzipSync(encodeRecords(publicFinancialRecords(await capture(path)), 'xlsx'));
+  entries['xl/worksheets/sheet1.xml'] = strToU8('<a'.repeat(40000));
+  const malicious = zipSync(entries), start = performance.now();
+  assert.throws(() => parseRecords(malicious, 'xlsx'));
+  assert.ok(performance.now() - start < 2000, '80 KiB malformed XML must reject without quadratic rescanning');
 }));

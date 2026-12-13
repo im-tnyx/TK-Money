@@ -27,7 +27,8 @@ function inspectZip(bytes: Uint8Array) {
   return entries;
 }
 function xml(text: string) {
-  if (/<!|<\?|<[^>]*\bTargetMode\s*=|<(?:[A-Za-z_][\w.-]*:)?f[\s>]|<formula/iu.test(text) || text.length > 8 * 1024 * 1024 || (text.match(/</g)?.length ?? 0) > 400000 || XMLValidator.validate(text, { allowBooleanAttributes: false }) !== true) throw Error('Unsupported spreadsheet XML');
+  // A tag scan must stop at either angle bracket; malformed repeated starts stay linear.
+  if (/<!|<\?|<[^<>]*\bTargetMode\s*=|<(?:[A-Za-z_][\w.-]*:)?f[\s>]|<formula/iu.test(text) || text.length > 8 * 1024 * 1024 || (text.match(/</g)?.length ?? 0) > 400000 || XMLValidator.validate(text, { allowBooleanAttributes: false }) !== true) throw Error('Unsupported spreadsheet XML');
   return new XMLParser({ ignoreAttributes: false, parseTagValue: false, parseAttributeValue: false, trimValues: false, processEntities: false, maxNestedTags: 12 }).parse(text);
 }
 const list = <T>(v: T | T[] | undefined): T[] => v === undefined ? [] : Array.isArray(v) ? v : [v];
@@ -44,8 +45,9 @@ function fromXlsx(bytes: Uint8Array): FinancialRecord[] {
   }
   // Entities emitted by this writer are decoded only as the five XML predefined entities.
   const decode = (s: string) => s.replace(/&(?:lt|gt|quot|apos|amp);/g, e => ({ '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'", '&amp;': '&' })[e]!);
-  for (const name of parts) xml(strFromU8(entries[name]));
-  const sheet = xml(strFromU8(entries[parts[4]]));
+  const decodeXml = (bytes: Uint8Array) => new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  for (const name of parts) xml(decodeXml(entries[name]));
+  const sheet = xml(decodeXml(entries[parts[4]]));
   const rows = list<any>(sheet.worksheet?.sheetData?.row); if (!rows.length || rows.length > MAX_RECORDS + 1) throw Error('Spreadsheet row limit');
   const matrix = rows.map((r, i) => {
     if (r['@_r'] !== String(i + 1)) throw Error('Ambiguous spreadsheet row');
