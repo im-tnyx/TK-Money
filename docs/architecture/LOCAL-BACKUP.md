@@ -240,3 +240,6 @@ Data Management Export and Import rows use paired 24dp weight-200 file outline i
 
 
 Backup and Restore rows use paired local original storage_backup and storage_restore icons, same rounded storage drive with two indicator dots and opposite arrows. Both use the existing 24dp settings-row size and weight-200 outline geometry, primary theme tint; no changes to backup/restore admission or execution.
+
+
+Reset contents only uses original pinned ink_eraser and Complete reset uses the original pinned optical-20 delete variant, both weight 200 and 24dp settings-row size with destructive tint. Default delete remains unchanged on other screens. Reset execution remains unavailable.

@@ -38,10 +38,10 @@ export function DataBackupScreen(props: Props) {
     <Card>
       <SelectionRow label="Reset contents only" tone="destructive" onPress={props.management.openFinancialReset} disabled={!props.management.canOpen || props.visible}
         accessibilityHint="Execution unavailable. Opens reset information."
-        leading={<MaterialSymbol name="backspace" size={iconTokens.settingsRow} color={colors.destructive} />} />
+        leading={<MaterialSymbol name="ink_eraser" size={iconTokens.settingsRow} color={colors.destructive} />} />
       <SelectionRow label="Complete reset" tone="destructive" onPress={props.management.openAppReset} disabled={!props.management.canOpen || props.visible} separator
         accessibilityHint="Execution unavailable. Opens reset information."
-        leading={<MaterialSymbol name="delete" size={iconTokens.settingsRow} color={colors.destructive} />} />
+        leading={<MaterialSymbol name="delete" weight={200} size={iconTokens.settingsRow} color={colors.destructive} />} />
     </Card>
     <Text style={[styles.body, fontStyle('400'), { color: colors.textSecondary }]}>Restore replacement and reset remain unavailable.</Text>
   </SettingsScaffold>;

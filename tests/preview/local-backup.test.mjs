@@ -417,3 +417,18 @@ test('Backup and Restore use the approved matching light storage drive icons', (
   assert.equal(up.slice(up.indexOf('Z') + 1), down.slice(down.indexOf('Z') + 1));
   assert.match(assets, /local original vector glyphs based on the owner-approved storage-drive\/up-down-arrow visual reference/);
 });
+
+
+test('Reset rows use selected light eraser and optical-20 delete without changing safety gates', () => {
+  const screen = read('src/features/settings/data-backup-screen.tsx');
+  const icons = read('src/shared/ui/material-symbol.tsx');
+  const assets = read('src/shared/assets/material-symbols/README.md');
+  const management = read('src/features/settings/use-data-management.ts');
+  assert.match(screen, /label="Reset contents only" tone="destructive" onPress=\{props.management.openFinancialReset\} disabled=\{!props.management.canOpen \|\| props.visible\}\s+accessibilityHint="Execution unavailable. Opens reset information."\s+leading=\{<MaterialSymbol name="ink_eraser" size=\{iconTokens.settingsRow\} color=\{colors.destructive\}/);
+  assert.match(screen, /label="Complete reset" tone="destructive" onPress=\{props.management.openAppReset\} disabled=\{!props.management.canOpen \|\| props.visible\} separator\s+accessibilityHint="Execution unavailable. Opens reset information."\s+leading=\{<MaterialSymbol name="delete" weight=\{200\} size=\{iconTokens.settingsRow\} color=\{colors.destructive\}/);
+  assert.match(icons, /ink_eraser: \{\s*weight: 200, viewBox: '0 -960 960 960'/);
+  assert.match(icons, /const light20Symbols = \{[\s\S]*?delete: \{\s*weight: 200, viewBox: '0 -960 960 960'/);
+  assert.match(assets, /61c00ac1d17064fea865d34195fe7b5380b0d2a9/);
+  assert.match(assets, /89a8684c01638d95d9c269720460237d83ec94e9/);
+  assert.match(management, /canExecute: false, canBackUpReset: false/);
+});

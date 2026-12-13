@@ -8,6 +8,11 @@ import { resolveToolbarOpticalViewBox, type ToolbarOpticalSymbolName } from './t
 // Default actions, Bank Payment Modes, account groups and sheet controls use wght 200; account field glyphs use 300.
 // Source revisions and verification limitations: ../assets/material-symbols/README.md.
 const symbols = {
+  // Owner-selected original FILL=0, wght=200, GRAD=0, opsz=20.
+  ink_eraser: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M650.46-264h188.92v32H618.46l32-32Zm-423.15 32-89.54-89.54q-17.15-17.15-17.65-38.96-.5-21.81 17.65-39.96l397.15-397.16q18.16-18.15 39.85-17.76 21.69.38 40.12 18.81l157.34 157.34q17.16 17.15 18.04 39.35.88 22.19-17.27 40.34L445.46-232H227.31Zm205.07-32 317.31-317.31q6.16-6.15 6.16-17.69 0-11.54-6.16-17.69L591.31-775.08q-6.16-6.15-17.31-6.15-11.15 0-17.31 6.92L161.08-378.69q-6.16 6.92-6.16 18.07 0 11.16 6.16 17.31l79.3 79.31h192ZM480-480Z',
+  },
   // Local owner-approved storage drive pair, 32-unit outline on the 960-unit canvas (weight 200).
   // Only the arrow is reflected; both use the same drive outline and indicator dots.
   storage_backup: {
@@ -232,6 +237,11 @@ const lightCalendarSymbols = {
 // Account groups use original weight-200 optical-size-20 SVGs.
 // Keep the distinct 24px credit_card payment mode and tab wallet paths unchanged.
 const light20Symbols = {
+  // Reset action uses the original 20px optical variant; default delete remains unchanged.
+  delete: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M336.62-184q-23.55 0-40.09-16.53Q280-217.07 280-240.62V-696h-48v-32h152v-38.77h192V-728h152v32h-48v454.95Q680-216 663.85-200q-16.15 16-40.47 16H336.62ZM648-696H312v455.38q0 10.77 6.92 17.7 6.93 6.92 17.7 6.92h286.76q9.24 0 16.93-7.69 7.69-7.69 7.69-16.93V-696ZM416.31-288h32v-336h-32v336Zm95.38 0h32v-336h-32v336ZM312-696v480-480Z',
+  },
   money: {
     weight: 200, viewBox: '0 -960 960 960',
     d: 'M590.77-356h94.46q11.9 0 19.95-8.05 8.05-8.05 8.05-19.95v-192q0-11.9-8.05-19.95-8.05-8.05-19.95-8.05h-94.46q-11.9 0-19.95 8.05-8.05 8.05-8.05 19.95v192q0 11.9 8.05 19.95 8.05 8.05 19.95 8.05Zm4-32v-184h86.46v184h-86.46Zm-221.23 32H468q11.9 0 19.95-8.05Q496-372.1 496-384v-192q0-11.9-8.05-19.95Q479.9-604 468-604h-94.46q-11.9 0-19.95 8.05-8.05 8.05-8.05 19.95v192q0 11.9 8.05 19.95 8.05 8.05 19.95 8.05Zm4-32v-184H464v184h-86.46Zm-130.77 32h32v-248h-32v248ZM136-232v-496h688v496H136Zm32-464v432-432Zm0 432h624v-432H168v432Z',

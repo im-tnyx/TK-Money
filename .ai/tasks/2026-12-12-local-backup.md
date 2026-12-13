@@ -212,3 +212,7 @@ Prior HEAD `a554f4ff85ef6a712d247028be00d9de136bad12`; prior Expo mobile checks 
 
 ### Matching Backup and Restore storage icons (owner approved)
 Prior HEAD `a756c35eeacba369f686f09ed6650b8a8d04c00e`; exact-head Expo mobile checks 49096423828 passed. Replace only Backup save and Restore autorenew glyphs with original local storage_backup/storage_restore vectors based on approved visual reference. Both use 24dp settingsRow canvas, weight-200 geometry (32-unit main outline), same rounded drive and dots, reflected arrow. No external asset or runtime dependency. Existing callbacks, availability, theme and row geometry unchanged. Source checks and provenance recorded; exact-head CI and device visual acceptance pending.
+
+
+### Reset eraser and delete icons (owner selected)
+Prior HEAD `ad2b32dfc02e304b40598d0d59ebdd1f3d434a9e`; exact-head Expo mobile checks 49096720216 passed. Reset contents only uses pinned Google ink_eraser w200/opsz20; Complete reset uses pinned delete w200/opsz20 via light20Symbols. Existing 24dp row size, destructive tint, secondary chevron and disabled execution gates preserved. Default delete optical-24 path and previous keypad Backspace exception unchanged. Provenance and source regression assertions recorded; exact-head CI and device verification pending.
