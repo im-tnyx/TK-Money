@@ -21,7 +21,7 @@ export default function MoreLayout() {
       <Stack.Screen name="account-groups" options={{ title: 'Account Groups', gestureEnabled: true, animation: settingsStackAnimation(reduceMotion) }} />
       <Stack.Screen name="manage-accounts" options={{ title: 'Manage Accounts', gestureEnabled: true, animation: settingsStackAnimation(reduceMotion) }} />
       <Stack.Screen name="backup-history" options={{ title: "Backup history", gestureEnabled: true, animation: settingsStackAnimation(reduceMotion) }} />
-      <Stack.Screen name="automatic-backup" options={{ title: "Automatic backup", gestureEnabled: true, animation: settingsStackAnimation(reduceMotion) }} />
+      <Stack.Screen name="automatic-backup" options={{ title: "Manage Backup", gestureEnabled: true, animation: settingsStackAnimation(reduceMotion) }} />
       <Stack.Screen name="storage-information" options={{ title: "Storage information", gestureEnabled: true, animation: settingsStackAnimation(reduceMotion) }} />
       <Stack.Screen name="data-backup" options={{ title: 'Data & Backup', gestureEnabled: true, animation: settingsStackAnimation(reduceMotion) }} />
       <Stack.Screen name="settings" options={{ title: 'App settings', gestureEnabled: true, animation: settingsStackAnimation(reduceMotion) }} />

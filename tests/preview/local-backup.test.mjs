@@ -7,7 +7,7 @@ test('Data & Backup preserves sibling navigation and explicit native maintenance
   assert.ok(more.indexOf('label="Data & Backup"') > more.indexOf('label="App settings"'));
   assert.match(read('src/features/settings/use-more-screen.ts'), /router.push\('\/\(tabs\)\/more\/data-backup'\)/);
   const screen = read('src/features/settings/data-backup-screen.tsx');
-  for (const label of ['Back up', 'Restore', 'Backup history', 'Automatic backup', 'Export data', 'Import data', 'Storage information', 'Reset contents only', 'Complete reset']) {
+  for (const label of ['Manage Backup', 'Restore', 'Export data', 'Import data', 'Storage information', 'Reset contents only', 'Complete reset']) {
     assert.ok(screen.includes('label="' + label + '"'));
   }
   assert.match(screen, /Restore replacement and reset remain unavailable/);
@@ -23,13 +23,14 @@ test('Data & Backup preserves sibling navigation and explicit native maintenance
   assert.match(read('src/platform/backup/portable-files.ts'), /Directory.pickDirectoryAsync\(\)/);
   assert.match(read('src/platform/backup/portable-files.ts'), /overwrite: false/);
   assert.doesNotMatch(nativeManagement, /applyOnce|replaceV11FinancialImage|AsyncStorage.clear|cancelAll/);
-  assert.match(screen, /secureTextEntry autoCapitalize="none" autoCorrect=\{false\}/);
+  const backup = read('src/features/settings/automatic-backup-screen.tsx');
+  assert.match(backup, /secureTextEntry autoCapitalize="none" autoCorrect=\{false\}/);
   const controller = read('src/features/settings/use-data-backup.ts');
   assert.match(controller, /canCreate: .*state.availability.status === 'ready'/);
   assert.match(controller, /const \{ password: pass, confirmation: confirmed \} = secrets.current/);
   assert.match(controller, /secrets.current = \{ password: '', confirmation: '' \}/);
-  assert.match(screen, /lost password cannot be recovered/);
-  assert.match(screen, /uninstall or device loss/);
+  assert.match(backup, /lost password cannot be recovered/);
+  assert.match(backup, /uninstall or device loss/);
   assert.match(screen, /tone="destructive"/);
   assert.match(read('src/shared/ui/input-field.tsx'), /secureTextEntry=\{secureTextEntry\}/);
 });
@@ -48,4 +49,29 @@ test('native backup is scoped and uses only asynchronous native secure randomnes
   assert.match(files, /await new File\(directory, source\).move/);
   assert.match(native, /verifyBackupCryptoCapabilities\(random\)/);
   assert.match(native, /owner.subscribe\(session.invalidateAdmission\)/);
+});
+
+test('Manage Backup consolidates navigation, destination and automatic preferences without activating cloud', () => {
+  const entry = read('src/features/settings/data-backup-screen.tsx');
+  assert.match(entry, /label="Manage Backup" onPress=\{props.openManageBackup\}/);
+  assert.doesNotMatch(entry, /label="(?:Back up|Backup history|Automatic backup)"/);
+  const route = read('src/app/(tabs)/more/automatic-backup.tsx');
+  assert.match(route, /<ManageBackupScreen \{\.\.\.useDataBackup\(\)\}/);
+  const screen = read('src/features/settings/automatic-backup-screen.tsx');
+  for (const label of ['Last backup', 'Backup size', 'Location', 'Back up now', 'Backup destination', 'Auto backup', 'Wi-Fi only', 'Keep last backups', 'Backup encryption', 'Backup history']) {
+    assert.ok(screen.includes('label="' + label + '"'), label);
+  }
+  assert.match(screen, /title="Manage Backup"/);
+  assert.match(screen, /'Backup data to\.\.\.'/);
+  assert.match(screen, /label="Local Storage"[^\n]*onPress=\{p.chooseLocal\}/);
+  assert.match(screen, /value="Unavailable"\s+disabled showChevron=\{false\}/);
+  assert.match(screen, /Encryption cannot be turned off/);
+  assert.match(screen, /no upload, scheduling or automatic deletion is active/);
+  const controller = read('src/features/settings/use-data-backup.ts');
+  assert.match(controller, /openManageBackup: \(\) => router.push\('\/\(tabs\)\/more\/automatic-backup'\)/);
+  assert.match(controller, /sheet === 'manual-destination' && session && state.availability.status === 'ready'/);
+  assert.match(controller, /Platform.OS === 'ios'/);
+  assert.match(controller, /usePreventRemove\(state.busy \|\| visible \|\| sheet !== null \|\| automatic.busy/);
+  assert.match(controller, /receipt \? new Date\(receipt.createdAt\)/);
+  assert.match(read('src/features/settings/use-automatic-backup.ts'), /enabled: false as const/);
 });

@@ -1,3 +1,3 @@
-import { AutomaticBackupScreen } from '../../../features/settings/automatic-backup-screen';
-import { useAutomaticBackup } from '../../../features/settings/use-automatic-backup';
-export default function Route() { return <AutomaticBackupScreen {...useAutomaticBackup()} />; }
+import { ManageBackupScreen } from '../../../features/settings/automatic-backup-screen';
+import { useDataBackup } from '../../../features/settings/use-data-backup';
+export default function Route() { return <ManageBackupScreen {...useDataBackup()} />; }
