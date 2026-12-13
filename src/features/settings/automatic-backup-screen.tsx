@@ -62,8 +62,8 @@ export function ManageBackupScreen(p: Props) {
         </View>
         <Card layout="content">
           <View style={styles.encryptionIntro}>
-            <Text accessibilityRole="header" style={[typographyTokens.bodyEmphasis, fontStyle('600'), styles.centered, { color: colors.destructive }]}>Keep your password safe</Text>
-            <Text style={[typographyTokens.body, fontStyle('400'), styles.centered, { color: colors.textPrimary }]}>If you forget your password, TK Money cannot recover your encrypted backup.</Text>
+            <Text accessibilityRole="header" style={[typographyTokens.bodyEmphasis, fontStyle('600'), styles.centered, { color: colors.destructive }]}>Keep your recovery details safe</Text>
+            <Text style={[typographyTokens.body, fontStyle('400'), styles.centered, { color: colors.textPrimary }]}>Existing v1 backups need their original password. Future backups will need a verified recovery path.</Text>
           </View>
         </Card>
         <Text style={sheetBody}>Encryption enrollment is unavailable. Existing encrypted backup files are unchanged.</Text>
@@ -119,7 +119,7 @@ export function ManageBackupScreen(p: Props) {
         </View>
       </View>
     </Card>
-    <Text style={body}>Keep an encrypted backup of your financial data and supported app settings on this device. Private backups may be lost on uninstall or device loss.</Text>
+    <Text style={body}>Keep an encrypted backup of your financial data and supported app settings in a verified cloud account. Private local files may be lost on uninstall or device loss.</Text>
     <Card>
       <Button label="Back up now" loadingLabel="Backing up..." loading={p.cloudBackupBusy}
         onPress={p.startBackup} disabled={!p.canBackUpNow} width="full" variant="ghost" />

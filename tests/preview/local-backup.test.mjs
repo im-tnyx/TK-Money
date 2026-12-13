@@ -29,7 +29,7 @@ test('Data & Backup preserves sibling navigation and explicit native maintenance
   assert.match(controller, /const canBackUpNow = false/);
   assert.doesNotMatch(controller, /session\.create\(/);
   assert.doesNotMatch(controller, /secrets.current|setPreviewEncryptionOn/);
-  assert.match(backup, /TK Money cannot recover your encrypted backup/);
+  assert.match(backup, /Existing v1 backups need their original password/);
   assert.match(backup, /uninstall or device loss/);
   assert.match(screen, /tone="destructive"/);
   assert.match(read('src/shared/ui/input-field.tsx'), /secureTextEntry=\{secureTextEntry\}/);
@@ -99,7 +99,7 @@ test('None and unverified cloud providers cannot admit Back up now', () => {
   assert.match(screen, /label="None" onPress=\{p.chooseNoCloud\}/);
   assert.match(controller, /const canBackUpNow = false/);
   assert.match(controller, /cloudLocation: 'None'/);
-  assert.match(controller, /Connect and verify a supported cloud account/);
+  assert.match(controller, /Backup unavailable until cloud and recovery are verified/);
   assert.doesNotMatch(controller, /session\.create\(|setTimeout\(|previewTimer|startBackupPreview/);
   assert.doesNotMatch(screen, /label="Local Storage"|label="Create local backup"/);
 });
@@ -156,7 +156,7 @@ test('Encryption stays Off until protected enrollment and portable recovery are 
   assert.match(screen, /label="Backup encryption" value=\{p.encryptionOn \? "On" : "Off"\} subtitle="Unavailable"/);
   assert.match(screen, /footer=\{p.sheet === 'security' \? <Button label="Create password" onPress=\{\(\) => \{\}\} disabled/);
   assert.match(screen, /protected key custody and portable recovery/);
-  assert.match(screen, /TK Money cannot recover your encrypted backup/);
+  assert.match(screen, /Existing v1 backups need their original password/);
   assert.doesNotMatch(controller, /setPreviewEncryptionOn|setEncryptionSuccess|confirmEncryptionPreview|turnOffEncryptionPreview/);
   assert.doesNotMatch(screen, /Encryption is on|Password setup completed in the UI preview/);
   assert.doesNotMatch(controller, /AsyncStorage|SecureStore|Keychain|Keystore/);

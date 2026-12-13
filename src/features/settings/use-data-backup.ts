@@ -117,7 +117,7 @@ export function useDataBackup(screen: 'menu' | 'manage') {
     canBackUpNow,
     cloudBackupBusy: false,
     backupSummaryIcon: 'cloud' as const,
-    backupStatus: 'Connect and verify a supported cloud account before backing up. Encryption and portable recovery setup are also required.',
+    backupStatus: 'Backup unavailable until cloud and recovery are verified.',
     dismiss, pressDismiss,
     inspect: () => { if (canUseSheet() && sheet === 'manage' && session && !session.getSnapshot().busy && !managementSession?.getSnapshot().busy) { tap(); void session.inspect(); } },
     back: () => { if (realBusy) return; if (sheet !== null) pressDismiss(); else if (management.visible) management.pressDismiss(); else { tap(); router.back(); } },
