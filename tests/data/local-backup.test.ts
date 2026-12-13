@@ -142,15 +142,18 @@ const v11 = (path: string) => createSharedV11ReminderOwner(async () => driver(pa
 
 import { captureV11Snapshot } from '../../src/data/backup/snapshot';
 import { verifyBackupCryptoCapabilities, makeBackupPayload, openBackup, sealBackup, backupDigest, BACKUP_ITERATIONS, validateBackupPayload, type BackupPayload } from '../../src/data/backup/container';
+import { deriveV2PasswordRoot, inspectBackupVersionForReview, openV2Backup, sealV2Backup } from '../../src/data/backup/v2-container';
+import { encodeRecoveryCode, recoveryKeyId } from '../../src/data/backup/v2-recovery';
 import { BACKUP_PREFERENCE_KEYS } from '../../src/data/backup/preference-keys';
 import { createPreferenceAdmission } from '../../src/data/preferences/preference-admission';
 import { createBackupArtifacts, type BackupFiles } from '../../src/data/backup/artifacts';
 import { createBackupSession } from '../../src/data/backup/session';
-import { randomBytes, createDecipheriv, pbkdf2Sync } from 'node:crypto';
+import { randomBytes, createDecipheriv, pbkdf2Sync, hkdfSync } from 'node:crypto';
 import { gcm } from '@noble/ciphers/aes.js';
 import { pbkdf2 } from '@noble/hashes/pbkdf2.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
+import { MAX_V2_CONTAINER_BYTES, v2PayloadAAD, v2WrapAAD } from '../../src/data/backup/v2-contract';
 
 const pass = 'several unrelated backup words';
 const random = async (size: number) => new Uint8Array(randomBytes(size));
@@ -223,6 +226,90 @@ test('complete six-group encrypted V11 logical round trip preserves exact SQL ty
   await assert.rejects(openBackup(JSON.stringify(bad), pass));
   bad.metadata.iterations = 1; await assert.rejects(openBackup(JSON.stringify(bad), pass));
   await assert.rejects(openBackup(encrypted.slice(0, -5), pass));
+}));
+
+test('inactive v2 Off/On codec restores a six-group V11 image on an independent device without original device custody', async () => fixture(async path => {
+  const prior = owner(path);
+  try {
+    for (const command of [cash(), bank(), card(), wallet(), loan(), investment(),
+      { ...cash(), ...common('archived', '0'), openingAmount: '0', opening: null }])
+      await save(prior, command as SharedV10CreateCommand);
+    await prior.manageCash({ kind: 'cash.archive', accountId: 'archived', expectedName: 'archived' });
+  } finally { await prior.close(); }
+  const original = await payload(path), before = rows(path);
+  const device = new Uint8Array(randomBytes(32)), recovery = new Uint8Array(randomBytes(32));
+  const salt = new Uint8Array(randomBytes(16)), passwordRoot = await deriveV2PasswordRoot(pass, salt);
+  const code = encodeRecoveryCode(recovery);
+  try {
+    for (const mode of ['off', 'on'] as const) {
+      const raw = await sealV2Backup(original, mode, { device: { keyId: '1'.repeat(32), root: device },
+        recovery: { root: recovery }, ...(mode === 'on' ? { password: { keyId: '2'.repeat(32), root: passwordRoot, salt } } : {}) }, random);
+      assert.equal(inspectBackupVersionForReview(raw), 2);
+      assert.ok(!raw.includes('archived') && !raw.includes('legacy-value'));
+      assert.deepEqual(await openV2Backup(raw, { kind: 'device', keyId: '1'.repeat(32), root: device }), original);
+      // A separate process/device needs only the exported bytes and independently retained code.
+      assert.deepEqual(await openV2Backup(raw, { kind: 'recovery-code', code }), original);
+      await assert.rejects(openV2Backup(raw, { kind: 'recovery-code', code: encodeRecoveryCode(new Uint8Array(32).fill(7)) }));
+      await assert.rejects(openV2Backup(raw, { kind: 'device', keyId: '1'.repeat(32), root: new Uint8Array(32) }));
+      if (mode === 'on') {
+        assert.deepEqual(await openV2Backup(raw, { kind: 'password', password: pass }), original);
+        await assert.rejects(openV2Backup(raw, { kind: 'password', password: 'different long password words' }));
+      } else await assert.rejects(openV2Backup(raw, { kind: 'password', password: pass }));
+      const parsed = JSON.parse(raw), header = parsed.metadata, recipients = parsed.recipients;
+      assert.equal(header.recoveryKeyId, recoveryKeyId(recovery));
+      // Node's independent HKDF/AES implementation authenticates the candidate Noble writer.
+      const recipient = recipients[1];
+      const { wrappedKey: _wrappedKey, ...descriptor } = recipient;
+      const nodeKey = Buffer.from(hkdfSync('sha256', recovery, Buffer.from(header.backupId, 'hex'),
+        Buffer.from(v2WrapAAD(header, descriptor)), 32));
+      const wrapped = Buffer.from(recipient.wrappedKey, 'hex');
+      const unwrap = createDecipheriv('aes-256-gcm', nodeKey, Buffer.from(recipient.wrapNonce, 'hex'));
+      unwrap.setAAD(Buffer.from(v2WrapAAD(header, descriptor)));
+      unwrap.setAuthTag(wrapped.subarray(-16));
+      const dek = Buffer.concat([unwrap.update(wrapped.subarray(0, -16)), unwrap.final()]);
+      const encrypted = Buffer.from(parsed.ciphertext, 'hex');
+      const decipher = createDecipheriv('aes-256-gcm', dek, Buffer.from(header.payloadNonce, 'hex'));
+      decipher.setAAD(Buffer.from(v2PayloadAAD(header, recipients)));
+      decipher.setAuthTag(encrypted.subarray(-16));
+      assert.deepEqual(JSON.parse(Buffer.concat([decipher.update(encrypted.subarray(0, -16)), decipher.final()]).toString()), original);
+      nodeKey.fill(0); dek.fill(0);
+      const altered = { ...parsed, metadata: { ...header, version: 1 } };
+      assert.throws(() => inspectBackupVersionForReview(JSON.stringify(altered)));
+      await assert.rejects(openBackup(raw, pass)); // No v2-to-v1 fallback.
+      const removed = { ...parsed, recipients: recipients.slice(0, 1) };
+      await assert.rejects(openV2Backup(JSON.stringify(removed), { kind: 'recovery-code', code }));
+      const inserted = { ...parsed, recipients: [...recipients, recipients[0]] };
+      await assert.rejects(openV2Backup(JSON.stringify(inserted), { kind: 'recovery-code', code }));
+      const replaced = { ...parsed, recipients: recipients.map((recipient: { wrappedKey: string }, index: number) =>
+        index === 1 ? { ...recipient, wrappedKey: '0'.repeat(96) } : recipient) };
+      await assert.rejects(openV2Backup(JSON.stringify(replaced), { kind: 'recovery-code', code }));
+      const downgraded = { ...parsed, metadata: { ...header, mode: mode === 'on' ? 'off' : 'on' } };
+      await assert.rejects(openV2Backup(JSON.stringify(downgraded), { kind: 'recovery-code', code }));
+      const other = JSON.parse(await sealV2Backup(original, mode, { device: { keyId: '1'.repeat(32), root: device },
+        recovery: { root: recovery }, ...(mode === 'on' ? { password: { keyId: '2'.repeat(32), root: passwordRoot, salt } } : {}) }, random));
+      const transplanted = { ...parsed, recipients: recipients.map((recipient: unknown, index: number) =>
+        index === 1 ? other.recipients[1] : recipient) };
+      await assert.rejects(openV2Backup(JSON.stringify(transplanted), { kind: 'device', keyId: '1'.repeat(32), root: device }));
+      const unsupported = { ...parsed, metadata: { ...header, suite: 'AES-ECB' } };
+      await assert.rejects(openV2Backup(JSON.stringify(unsupported), { kind: 'recovery-code', code }));
+      if (mode === 'on') {
+        const excessive = { ...parsed, recipients: recipients.map((recipient: unknown, index: number) =>
+          index === 2 ? { ...recipient as object, iterations: 2_000_000 } : recipient) };
+        await assert.rejects(openV2Backup(JSON.stringify(excessive), { kind: 'password', password: pass }));
+      }
+    }
+    await assert.rejects(openV2Backup('x'.repeat(MAX_V2_CONTAINER_BYTES + 1), { kind: 'recovery-code', code }));
+    const v1 = await sealBackup(original, pass, random);
+    assert.equal(inspectBackupVersionForReview(v1), 1);
+    assert.deepEqual(await openBackup(v1, pass), original);
+    await assert.rejects(sealV2Backup(original, 'off', { device: { keyId: '1'.repeat(32), root: device },
+      recovery: { root: recovery } }, async size => new Uint8Array(size - 1)));
+    await assert.rejects(sealV2Backup(original, 'off', { device: { keyId: '1'.repeat(32), root: device },
+      recovery: { root: recovery } }, async size => new Uint8Array(size))); // Reused payload/wrap nonce.
+    assert.deepEqual(rows(path), before);
+    assert.deepEqual(original.preferences, preferences);
+    assert.equal(new Set(original.database.tables.find(t => t.name === 'accounts')!.rows.map(r => r[2].value)).size, 6);
+  } finally { device.fill(0); recovery.fill(0); salt.fill(0); passwordRoot.fill(0); }
 }));
 
 for (const committed of [false, true]) test('pending recovery refuses backup without changing ' + (committed ? 'committed' : 'prepared') + ' evidence', async () => fixture(async path => {

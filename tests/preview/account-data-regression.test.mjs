@@ -85,9 +85,10 @@ const requiredFiles = Object.freeze([
   "sqlite.test.ts",
   "synthetic-accounts-owner.test.ts",
   "v10-runtime-admission.test.ts",
-  "v2-backup-contract.test.ts"
+  "v2-backup-contract.test.ts",
+  "v2-recovery.test.ts"
 ]);
-const expectedCases = 1144; // Prior 1134: replace two coordinator cases with eight; add four v2 contract cases.
+const expectedCases = 1151; // DBR.01C: three coordinator, one six-group codec and three recovery cases.
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {

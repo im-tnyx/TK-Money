@@ -13,13 +13,18 @@ export type CloudPendingPhase = 'claimed' | 'prepared' | 'uploading' | 'uncertai
 export type CloudPending = Readonly<{ version: 1; operationId: string; provider: CloudProvider; accountId: string;
   connectionId: string; phase: CloudPendingPhase; artifactId: string | null; digest: string | null;
   createdAt: string | null; remoteId: string | null }>;
-/** A production port requires durable atomic compare-and-swap and readback across all foreground/background entry points.
- * AsyncStorage read-then-write is insufficient. No production port is bound yet. */
+/** A production port requires authenticated records, durable atomic compare-and-swap, fenced owner liveness,
+ * and atomic schedule admission across foreground/background entry points. AsyncStorage read-then-write is
+ * insufficient. No production port is bound yet. */
 export type CloudJournal = Readonly<{
   pending(): Promise<CloudPending | null>;
   claim(record: CloudPending): Promise<boolean>;
   advance(expected: CloudPending, next: CloudPending): Promise<void>;
+  /** Atomic CAS and (for scheduled work) current due/admission check in the same durable authority. */
+  beginUpload(expected: CloudPending, kind: 'manual' | 'scheduled'): Promise<CloudPending | null>;
   abandonBeforeUpload(expected: CloudPending): Promise<void>;
+  /** Atomic fenced release only after proving the original owner is inactive. */
+  recoverInactiveBeforeUpload(expected: CloudPending): Promise<boolean>;
   complete(expected: CloudPending, receipt: CloudReceipt): Promise<void>;
   latest(admission: CloudAdmission): Promise<CloudReceipt | null>;
 }>;
@@ -49,6 +54,7 @@ export function createCloudBackupCoordinator(ports: {
   now(): string;
 }) {
   let state: CloudBackupState = Object.freeze({ busy: false, phase: 'idle', receipt: null });
+  let connectionGeneration = 0;
   const listeners = new Set<() => void>();
   function update(patch: Partial<CloudBackupState>) {
     state = Object.freeze({ ...state, ...patch });
@@ -61,10 +67,34 @@ export function createCloudBackupCoordinator(ports: {
   function sameAccount(left: CloudAdmission, right: Pick<CloudAdmission, 'provider' | 'accountId'>) {
     return left.provider === right.provider && left.accountId === right.accountId;
   }
-  async function sameConnection(expected: CloudAdmission) {
+  async function sameConnection(expected: CloudAdmission, generation: number) {
+    if (connectionGeneration !== generation) throw new Error('Cloud presentation invalidated');
     const current = await ports.admit();
     if (!supported(current) || !sameAccount(current, expected) || current.connectionId !== expected.connectionId)
       throw new Error('Cloud admission changed');
+    if (connectionGeneration !== generation) throw new Error('Cloud presentation invalidated');
+  }
+  function validReceipt(value: CloudReceipt | null, admission: CloudAdmission): value is CloudReceipt {
+    return !!value && sameAccount(admission, value) && validId(value.operationId) &&
+      validId(value.artifactId) && /^[a-f0-9]{64}$/.test(value.digest) &&
+      validTime(value.createdAt) && validTime(value.verifiedAt) &&
+      Number.isSafeInteger(value.bytes) && value.bytes > 0 && value.bytes <= MAX_V2_CONTAINER_BYTES &&
+      typeof value.remoteId === 'string' && value.remoteId.length > 0 && value.remoteId.length <= 512;
+  }
+  function validPending(value: CloudPending): boolean {
+    return value?.version === 1 && validId(value.operationId) && !!value.accountId && !!value.connectionId &&
+      (value.provider === 'google-drive' || value.provider === 'icloud') &&
+      ['claimed', 'prepared', 'uploading', 'uncertain', 'observed'].includes(value.phase) &&
+      (value.artifactId === null || validId(value.artifactId)) &&
+      (value.digest === null || /^[a-f0-9]{64}$/.test(value.digest)) &&
+      (value.createdAt === null || validTime(value.createdAt)) &&
+      (value.remoteId === null || (typeof value.remoteId === 'string' && value.remoteId.length > 0 && value.remoteId.length <= 512)) &&
+      (value.phase === 'claimed' ? value.artifactId === null && value.digest === null &&
+        value.createdAt === null && value.remoteId === null :
+        value.phase === 'uncertain' ? (value.artifactId === null ? value.digest === null && value.createdAt === null :
+          value.digest !== null && value.createdAt !== null) :
+          value.artifactId !== null && value.digest !== null && value.createdAt !== null &&
+          (value.phase === 'observed' ? value.remoteId !== null : value.remoteId === null));
   }
   function checkedArtifact(artifact: VerifiedLocalArtifact, expected?: CloudPending) {
     if (!validId(artifact.id) || !validTime(artifact.createdAt) || !artifact.content ||
@@ -73,15 +103,16 @@ export function createCloudBackupCoordinator(ports: {
       (expected && (artifact.id !== expected.artifactId || artifact.digest !== expected.digest || artifact.createdAt !== expected.createdAt)))
       throw new Error('Encrypted artifact invalid');
   }
-  async function verifiedReceipt(admission: CloudAdmission, pending: CloudPending, artifact: VerifiedLocalArtifact,
+  async function verifiedReceipt(admission: CloudAdmission, generation: number, pending: CloudPending, artifact: VerifiedLocalArtifact,
     remoteId: string): Promise<CloudReceipt> {
-    if (!remoteId) throw new Error('Remote identity missing');
-    await sameConnection(admission);
+    if (typeof remoteId !== 'string' || remoteId.length < 1 || remoteId.length > 512)
+      throw new Error('Remote identity missing');
+    await sameConnection(admission, generation);
     update({ phase: 'verifying' });
     const downloaded = await ports.readRemote(admission, remoteId);
     if (downloaded !== artifact.content || backupDigest(downloaded) !== artifact.digest) throw new Error('Remote bytes differ');
     await artifact.verifyRemote(downloaded);
-    await sameConnection(admission);
+    await sameConnection(admission, generation);
     const verifiedAt = ports.now();
     if (!validTime(verifiedAt)) throw new Error('Receipt time unavailable');
     return Object.freeze({ provider: admission.provider, accountId: admission.accountId, remoteId,
@@ -90,6 +121,7 @@ export function createCloudBackupCoordinator(ports: {
   }
   async function run(kind: 'manual' | 'scheduled'): Promise<boolean> {
     if (state.busy) return false;
+    const generation = connectionGeneration;
     update({ busy: true, phase: 'checking', receipt: null });
     let pending: CloudPending | null = null;
     try {
@@ -109,20 +141,26 @@ export function createCloudBackupCoordinator(ports: {
       const prepared: CloudPending = Object.freeze({ ...pending, phase: 'prepared', artifactId: artifact.id,
         digest: artifact.digest, createdAt: artifact.createdAt });
       await ports.journal.advance(pending, prepared); pending = prepared;
-      await sameConnection(admission);
-      // If Off arrives before external effects, release this operation. After upload begins, finish verification.
-      if (kind === 'scheduled' && !await ports.scheduledDue()) {
+      await sameConnection(admission, generation);
+      // The journal owns the atomic schedule/phase boundary; a separate due read would race with Off.
+      const uploading = await ports.journal.beginUpload(pending, kind);
+      if (!uploading) {
         await ports.journal.abandonBeforeUpload(pending); pending = null; update({ phase: 'idle' }); return false;
       }
-      await sameConnection(admission);
-      const uploading: CloudPending = Object.freeze({ ...pending, phase: 'uploading' });
-      await ports.journal.advance(pending, uploading); pending = uploading; // Durable before external upload.
+      if (!validPending(uploading) || uploading.phase !== 'uploading' ||
+        uploading.operationId !== pending.operationId || uploading.provider !== pending.provider ||
+        uploading.accountId !== pending.accountId || uploading.connectionId !== pending.connectionId ||
+        uploading.artifactId !== pending.artifactId || uploading.digest !== pending.digest ||
+        uploading.createdAt !== pending.createdAt) throw new Error('Invalid upload admission');
+      pending = uploading;
+      await sameConnection(admission, generation);
       update({ phase: 'uploading' });
       const remoteId = await ports.uploadOnce(admission, operationId, artifact);
       const observed: CloudPending = Object.freeze({ ...pending, phase: 'observed', remoteId });
       await ports.journal.advance(pending, observed); pending = observed;
-      const receipt = await verifiedReceipt(admission, pending, artifact, remoteId);
+      const receipt = await verifiedReceipt(admission, generation, pending, artifact, remoteId);
       await ports.journal.complete(pending, receipt); pending = null;
+      await sameConnection(admission, generation);
       update({ phase: 'verified', receipt });
       return true;
     } catch {
@@ -136,30 +174,36 @@ export function createCloudBackupCoordinator(ports: {
   }
   async function inspect() {
     if (state.busy) return;
+    const generation = connectionGeneration;
     update({ busy: true, phase: 'checking', receipt: null });
     try {
       const admission = await ports.admit();
       if (!supported(admission)) { update({ phase: 'unavailable' }); return; }
       const pending = await ports.journal.pending();
       const latest = await ports.journal.latest(admission);
-      await sameConnection(admission);
-      const receipt = latest && sameAccount(admission, latest) ? latest : null;
+      await sameConnection(admission, generation);
+      if (pending && !validPending(pending)) throw new Error('Cloud journal invalid');
+      if (latest && !validReceipt(latest, admission)) throw new Error('Cloud receipt invalid');
+      const receipt = latest;
       update({ receipt, phase: pending ? 'uncertain' : receipt ? 'verified' : 'idle' });
     } catch { update({ receipt: null, phase: 'unavailable' }); }
     finally { update({ busy: false }); }
   }
   async function reconcile(): Promise<boolean> {
     if (state.busy) return false;
+    const generation = connectionGeneration;
     update({ busy: true, phase: 'checking', receipt: null });
     let pending: CloudPending | null = null;
     try {
       pending = await ports.journal.pending();
       if (!pending) { update({ phase: 'idle' }); return false; }
+      if (!validPending(pending)) throw new Error('Cloud journal invalid');
       const admission = await ports.admit();
       if (!supported(admission) || !sameAccount(admission, pending)) { update({ phase: 'uncertain' }); return false; }
       if (pending.phase === 'claimed' || pending.phase === 'prepared' || !pending.artifactId) {
-        await ports.journal.abandonBeforeUpload(pending); pending = null;
-        update({ phase: 'idle' }); return false;
+        const released = await ports.journal.recoverInactiveBeforeUpload(pending);
+        if (released) { pending = null; update({ phase: 'idle' }); return false; }
+        update({ phase: 'uncertain' }); return false;
       }
       // Read-only exact-ID reconciliation. An absent object remains uncertain; no blind retry.
       const remoteId = await ports.findRemote(admission, pending.operationId);
@@ -170,14 +214,15 @@ export function createCloudBackupCoordinator(ports: {
       if (pending.phase !== 'observed' || pending.remoteId !== remoteId) {
         await ports.journal.advance(pending, observed); pending = observed;
       }
-      const receipt = await verifiedReceipt(admission, pending, artifact, remoteId);
+      const receipt = await verifiedReceipt(admission, generation, pending, artifact, remoteId);
       await ports.journal.complete(pending, receipt); pending = null;
+      await sameConnection(admission, generation);
       update({ phase: 'verified', receipt });
       return true;
     } catch { update({ phase: 'uncertain', receipt: null }); return false; }
     finally { update({ busy: false }); }
   }
   return Object.freeze({ getSnapshot: () => state, subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
-    invalidateConnection: () => update({ receipt: null, phase: 'unavailable' }), inspect, reconcile,
+    invalidateConnection: () => { connectionGeneration++; update({ receipt: null, phase: 'unavailable' }); }, inspect, reconcile,
     manual: () => run('manual'), scheduled: () => run('scheduled') });
 }
