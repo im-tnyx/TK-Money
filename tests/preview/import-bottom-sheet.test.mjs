@@ -19,3 +19,13 @@ test('import opens the shared sheet without launching the native picker until a 
   assert.match(content, /Ordinary transaction history, bank statements and other account types are not supported yet/);
   assert.doesNotMatch(content, /useState\(|useEffect\(|prepareImport\(|confirmImport\(/);
 });
+
+test('import preparation follows the reference hierarchy inside the original sticky sheet footer', () => {
+  const sheet = read('src/features/settings/data-management-sheet.tsx');
+  const content = read('src/features/settings/import-flow-content.tsx');
+  assert.match(content, /<ImportHero \/>[\s\S]*?Preparing your file for import[\s\S]*?Download a sample CSV file\.[\s\S]*?See more details/);
+  assert.match(content, /textDecorationLine: 'underline'/);
+  assert.match(content, /borderStyle: 'dashed'/);
+  assert.match(sheet, /footer=\{m.dialog === 'import'[\s\S]*?<ImportFilePanel><Button label="Select File" tone="neutral"[\s\S]*?onPress=\{m.pickImportFile\}[\s\S]*?<\/ImportFilePanel>/);
+  assert.match(content, /<Svg width="100%" height="100%"/);
+});

@@ -6,7 +6,7 @@ import { useAppTheme } from '../../shared/theme/theme-provider';
 import { typographyTokens } from '../../shared/theme/tokens';
 import { RestoreFlowContent } from './restore-flow-content';
 import { ResetPreviewContent } from './reset-preview-content';
-import { ImportFlowContent } from './import-flow-content';
+import { ImportFilePanel, ImportFlowContent } from './import-flow-content';
 import type { useDataBackup } from './use-data-backup';
 export function DataManagementSheet({ management: m, state, providerOptions, reduceMotion }: ReturnType<typeof useDataBackup>) {
   const { colors, fontStyle } = useAppTheme();
@@ -29,7 +29,7 @@ export function DataManagementSheet({ management: m, state, providerOptions, red
       ? <Button label="Done" onPress={m.pressDismiss} width="full" />
       : m.state.importPreview
         ? <Button label="Import verified records" disabled={!m.canOpen} onPress={m.confirmImport} width="full" />
-        : <Button label="Select File" disabled={!m.canOpen} loading={m.state.busy} loadingLabel="Please wait…" onPress={m.pickImportFile} width="full" />
+        : <ImportFilePanel><Button label="Select File" tone="neutral" disabled={!m.canOpen} loading={m.state.busy} loadingLabel="Please wait…" onPress={m.pickImportFile} width="auto" /></ImportFilePanel>
       : m.dialog === 'export'
       ? <Button label="Choose folder & export" onPress={m.exportRecords} disabled={!m.canOpen} width="full" />
       : m.dialog === 'restore'
