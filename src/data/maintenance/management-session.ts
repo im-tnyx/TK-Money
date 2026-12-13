@@ -4,10 +4,11 @@ import { encodeRecords, type RecordFileFormat } from '../records/formats';
 import { planCashImport } from '../records/import-plan';
 import { nativeMaintenanceUnavailable } from './availability';
 import type { MaintenanceKind } from './preference-policy';
+import { projectStorageReport, type StorageReport } from './storage-report';
+export type { StorageReport } from './storage-report';
 export type RestoreCandidate = Readonly<{ artifactId: string; digest: string; encryption: 'on'; bytes: number }>;
 export type RestorePreview = Readonly<{ artifactId: string; digest: string; createdAt: string; schemaVersion: 11; accountCount: number; recordCount: number; bytes: number }>;
 export type ImportPreview = Readonly<{ accounts: number; duplicates: number; items: readonly { name: string; currency: string; amount: string }[]; format: RecordFileFormat }>;
-export type StorageReport = Readonly<{ accounts: number; archived: number; transactions: number; backupBytes: number | null; backups: number | null }>;
 export type ManagementState = Readonly<{ storageReport?: StorageReport | null; verifiedArtifacts?: Readonly<Record<string, RestorePreview>>; importPreview?: ImportPreview | null; busy: boolean; phase: string; error: string | null; preview: RestorePreview | null; maintenanceUnavailable: string }>;
 export function maintenanceDisclosure(kind: MaintenanceKind): string {
   const deleted = 'Replaces all six Account Groups’ accounts, transactions, ledger history, archived financial records, metadata and Payment Reminders. Existing encrypted backup files, installation, Expo identity, OS permissions and unrelated data remain.';
@@ -45,9 +46,7 @@ export function createDataManagementSession(ports: {
       if (state.busy) return; update({ busy: true, storageReport: null });
       try { admit(); const payload = await ports.capture(); let files: readonly { bytes: number; status: string }[] | null = null;
         try { files = ports.listFiles ? await ports.listFiles() : null; } catch { /* Unmeasured category, never substitute zero. */ }
-        update({ storageReport: { accounts: payload.database.accountCount, archived: payload.database.tables.find(t => t.name === 'accounts')!.rows.filter(r => r[4].value === 'archived').length,
-          transactions: payload.database.tables.find(t => t.name === 'ledger_events')!.rows.filter(r => r[1].value !== 'opening').length,
-          backupBytes: files ? files.reduce((n, f) => n + f.bytes, 0) : null, backups: files ? files.filter(f => f.status !== 'incomplete').length : null } });
+        update({ storageReport: projectStorageReport(payload.database, files) });
       } catch { update({ storageReport: null }); } finally { update({ busy: false }); }
     },
     async pickBackup() { admit(); if (state.busy || !ports.pickBackup) throw Error('Backup selection unavailable'); update({ busy: true, error: null, phase: 'Choose an encrypted backup file…' }); try { return await ports.pickBackup(); } finally { update({ busy: false }); } },

@@ -261,3 +261,6 @@ Restore now auto-detects the selected supported envelope before details; no encr
 
 
 Restore location details use a display-only projection. Local Storage and system-picked file omit Account. Future authorized Google Drive/iCloud details include Account immediately after Location using provider-supplied display identity (Unavailable if absent; never infer an email). Cloud remains disabled and is not a real restore source. No change to encryption detection, validation or execution admission.
+
+
+Storage information uses the existing admitted snapshot's SQLite page_count × page_size and schemaVersion. The measured local summary combines that logical allocation and observed scoped backup file bytes only when both measured; it excludes WAL/SHM, other app files and cloud, and is not total device/app storage. Incomplete local files contribute bytes but not saved backup count. Unknown inventory stays unavailable, observed empty inventory is zero. Existing route retained; no new storage write or maintenance authority.

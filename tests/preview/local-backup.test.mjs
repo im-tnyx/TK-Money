@@ -520,3 +520,23 @@ test('restore details account row is conditional on cloud identity, not financia
   assert.match(content, /providerOptions.map\(option => <SelectionRow[\s\S]*?separator disabled/);
   assert.doesNotMatch(content, /@gmail\.com|@icloud\.com|sample@example\.invalid/);
 });
+
+
+test('storage information shows measured database and backup categories without inventing a full app total', () => {
+  const screen = read('src/features/settings/storage-information-screen.tsx');
+  const hook = read('src/features/settings/use-storage-information.ts');
+  const session = read('src/data/maintenance/management-session.ts');
+  const model = read('src/features/settings/storage-information-model.ts');
+  const report = read('src/data/maintenance/storage-report.ts');
+  assert.match(screen, /Database information/);
+  assert.match(screen, /label="Database size" value=\{p.databaseSize\}/);
+  assert.match(screen, /label="Schema version" value=\{p.schemaVersion\}/);
+  assert.match(screen, /Measured local storage/);
+  assert.match(screen, /label="Local backup storage" value=\{p.localBytes\}/);
+  assert.doesNotMatch(screen, /Total local data size|Other local data|Cloud storage used|useState|useEffect/);
+  assert.match(hook, /storageInformationModel\(report\)/);
+  assert.match(session, /projectStorageReport\(payload.database, files\)/);
+  assert.match(report, /databaseBytes: database.databaseBytes/);
+  assert.match(report, /backupBytes: inventoryMeasured \? bytes! : null/);
+  assert.match(model, /report && report.backupBytes !== null/);
+});
