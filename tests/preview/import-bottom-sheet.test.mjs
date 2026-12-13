@@ -36,7 +36,7 @@ test('import file panel keeps a clearly visible inset dashed outline and centere
   assert.match(content, /panelOuter: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingTop: spacing.lg \}/);
   assert.match(content, /filePanel: \{ alignSelf: 'stretch', borderWidth: size.dp2, borderStyle: 'dashed', borderRadius: radius.xl/);
   assert.match(content, /filePrompt: \{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center'/);
-  assert.match(content, /borderColor: colors.surfaceBorder/);
+  assert.match(content, /\[styles.filePanel, \{ borderColor: colors.surfaceLiquidBorder \}\]/);
   assert.match(sheet, /<ImportFilePanel><Button label="Select File" tone="neutral" size="lg"[\s\S]*?width="auto" \/><\/ImportFilePanel>/);
 });
 

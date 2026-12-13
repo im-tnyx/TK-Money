@@ -103,7 +103,7 @@ function ImportHero() {
 export function ImportFilePanel({ children }: PropsWithChildren) {
   const { colors, fontStyle } = useAppTheme();
   return <View style={styles.panelOuter}>
-      <View style={[styles.filePanel, { borderColor: colors.surfaceBorder }]}>
+      <View style={[styles.filePanel, { borderColor: colors.surfaceLiquidBorder }]}>
         <View style={styles.filePrompt}>
           <MaterialSymbol name="download" size={size.dp20} color={colors.textSecondary} />
           <View style={styles.fileCopy}>
