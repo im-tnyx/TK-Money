@@ -19,13 +19,18 @@ export function ManageBackupScreen(p: Props) {
   const body = [styles.body, fontStyle('400'), { color: colors.textSecondary }];
   const primary = [styles.body, fontStyle('400'), { color: colors.textPrimary }];
   const sheetTitle = p.visible ? 'Back up' : p.sheet === 'manual-destination' ? 'Backup data to...'
-    : p.sheet === 'frequency' ? 'Auto backup' : p.sheet === 'security' ? 'Backup encryption' : 'Backup options';
-  return <SettingsScaffold title="Manage Backup" onBack={p.back}
+    : p.sheet === 'frequency' ? 'Auto backup' : p.sheet === 'security' ? 'Backup encryption'
+    : p.sheet === 'manage' ? 'Manage backups' : p.sheet === 'copy' ? 'Save encrypted copy' : p.sheet === 'retention' ? 'Keep last backups' : 'Backup options';
+  return <SettingsScaffold title="Backup" onBack={p.back}
     rightAction={{ label: 'Options', onPress: () => p.openSheet('options'), disabled: p.controlsBusy }}
     overlay={<BottomSheet visible={p.visible || p.sheet !== null} title={sheetTitle} backdropLabel="Close backup options"
-      dismissLabel={p.visible ? 'Cancel' : 'Close'} onDismiss={p.dismiss} reduceMotion={p.reduceMotion}
-      dismissDisabled={p.controlsBusy} keyboardAvoiding={p.visible}
-      footer={p.visible ? <Button label="Create encrypted backup" onPress={p.submit} disabled={!p.canSubmit} width="full" /> : undefined}>
+      dismissLabel={p.visible ? 'Cancel' : p.sheet === 'copy' || p.sheet === 'retention' ? 'Back' : 'Close'}
+      onDismiss={p.sheet === 'copy' || p.sheet === 'retention' ? p.returnToManage : p.dismiss} reduceMotion={p.reduceMotion}
+      dismissDisabled={p.controlsBusy} keyboardAvoiding={p.visible || p.sheet === 'copy'}
+      footer={p.visible ? <Button label="Create encrypted backup" onPress={p.submit} disabled={!p.canSubmit} width="full" />
+        : p.sheet === 'copy' ? <Button label={p.management.copyConfirmed ? 'Done' : 'Choose folder & save copy'}
+          onPress={p.management.copyConfirmed ? p.returnToManage : p.management.copyBackup}
+          disabled={p.controlsBusy || (!p.management.copyConfirmed && !p.management.canPreview)} width="full" /> : undefined}>
       {p.visible ? <>
         <Text style={primary}>Use 12–256 characters. Prefer several unrelated words. A lost password cannot be recovered. Never reuse an important account password.</Text>
         <InputField accessibilityLabel="Backup password" placeholder="Backup password" secureTextEntry autoCapitalize="none" autoCorrect={false}
@@ -38,7 +43,7 @@ export function ManageBackupScreen(p: Props) {
           leading={<MaterialSymbol name="save" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
         {p.providerOptions.map(option => <SelectionRow key={option.value} label={option.label} value="Unavailable"
           disabled showChevron={false} leading={<MaterialSymbol name="public" size={iconTokens.settingsRow} color={colors.textSecondary} />} separator />)}
-        <Text style={body}>Direct cloud backup is unavailable. Create a local encrypted backup first; use Backup history to save a portable copy.</Text>
+        <Text style={body}>Direct cloud backup is unavailable. Create a local encrypted backup first; use Manage backups to save a portable copy.</Text>
       </> : p.sheet === 'frequency' ? <>
         <SelectionRow label="Off" value="Current status" showChevron={false} onPress={p.dismiss} />
         {p.scheduleOptions.map(option => <SelectionRow key={option.value} label={option.label} separator
@@ -50,8 +55,42 @@ export function ManageBackupScreen(p: Props) {
           leading={<MaterialSymbol name="check" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
         <Text style={primary}>Manual backups are password-protected and encrypted. Encryption cannot be turned off. Keep the password separately; a lost password cannot be recovered.</Text>
         <Text style={body}>Automatic backup requires separate protected, recoverable encryption. Your manual backup password is never stored or reused.</Text>
+      </> : p.sheet === 'manage' ? <>
+        <Text style={body}>{p.inventorySummary}</Text>
+        {p.managedFiles.map(file => <Card key={file.id}>
+          <SelectionRow label={file.title} subtitle={file.subtitle} showChevron={false}
+            trailing={<View style={styles.fileActions}>
+              <Button iconOnly variant="ghost" tone="neutral" accessibilityLabel={'Save encrypted copy of ' + file.title}
+                icon={({ color, size }) => <MaterialSymbol name="save" size={size} color={color} />}
+                disabled={!file.canCopy} onPress={() => p.openCopy(file.id)} />
+              <Button iconOnly variant="ghost" tone="destructive" accessibilityLabel={'Delete backup unavailable: ' + file.title}
+                icon={({ color, size }) => <MaterialSymbol name="delete" size={size} color={color} />}
+                disabled onPress={() => {}} />
+            </View>} />
+        </Card>)}
+        <Text style={body}>Saved files are not trusted until authenticated. Deletion is unavailable; existing backups are preserved.</Text>
+        <Card>
+          <SelectionRow label="Keep last backups" value={p.automatic.ready ? String(p.automatic.settings.retention) : 'Unavailable'}
+            onPress={() => p.openSheet('retention')} disabled={!p.canChoosePreferences} />
+        </Card>
+        <Text style={body}>Retention is a preference only. Existing backups will not be deleted automatically.</Text>
+        {p.automatic.error && <Text accessibilityRole="alert" style={[body, { color: colors.destructive }]}>{p.automatic.error}</Text>}
+        <SelectionRow label="Refresh backups" onPress={p.inspect} disabled={p.controlsBusy} />
+      </> : p.sheet === 'retention' ? <>
+        {([7, 15, 30] as const).map((value, index) => <SelectionRow key={value} label={value + ' backups'} separator={index > 0}
+          value={p.automatic.settings.retention === value ? 'Preferred' : undefined}
+          disabled={!p.canChoosePreferences} onPress={() => p.chooseRetention(value)} />)}
+        <Text style={body}>Retention is a preference only. Existing backups will not be deleted automatically.</Text>
+      </> : p.sheet === 'copy' ? <>
+        <Text style={primary}>Enter the original password to authenticate this backup before saving an encrypted portable copy. The original file is preserved.</Text>
+        {!p.management.copyConfirmed && <InputField accessibilityLabel="Original backup password" placeholder="Backup password"
+          secureTextEntry autoCapitalize="none" autoCorrect={false} disabled={p.controlsBusy} maxLength={256}
+          value={p.management.password} onChangeText={p.management.setPassword} variant="outline" padding="inset" />}
+        {p.management.state.busy && <Text accessibilityLiveRegion="polite" style={body}>{p.management.state.phase}</Text>}
+        {p.management.copyConfirmed && <Text accessibilityLiveRegion="polite" style={body}>Encrypted backup copy verified. Keep the password separately.</Text>}
+        {p.management.state.error && <Text accessibilityRole="alert" style={[body, { color: colors.destructive }]}>{p.management.state.error}</Text>}
       </> : p.sheet === 'options' ? <>
-        <SelectionRow label="Backup history" onPress={p.openHistoryFromSheet} />
+        <SelectionRow label="Manage backups" onPress={() => p.openSheet('manage')} />
         <SelectionRow label="Backup encryption" onPress={() => p.openSheet('security')} separator />
         <SelectionRow label="Storage information" onPress={p.openStorageFromSheet} separator />
       </> : null}
@@ -89,12 +128,13 @@ export function ManageBackupScreen(p: Props) {
     {p.automatic.error && <Text accessibilityRole="alert" style={[body, { color: colors.destructive }]}>{p.automatic.error}</Text>}
 
     <Card>
-      <SelectionRow label="Backup history" onPress={p.openHistory} disabled={p.controlsBusy}
+      <SelectionRow label="Manage backups" onPress={() => p.openSheet('manage')} disabled={p.controlsBusy}
         leading={<MaterialSymbol name="schedule" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
     </Card>
   </SettingsScaffold>;
 }
 const styles = StyleSheet.create({
+  fileActions: { flexDirection: 'row', alignItems: 'center' },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   summaryDetails: { flex: 1, minWidth: 0, gap: settingsLayoutTokens.messageGap },
   heading: { ...typographyTokens.sectionHeading, paddingHorizontal: settingsLayoutTokens.sectionHeadingInset },

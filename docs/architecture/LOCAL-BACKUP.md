@@ -170,3 +170,7 @@ Data & Backup now contains Manage Backup and Restore under Backup & Restore; Dat
 
 ### Grouped backup settings presentation (2026-12-13)
 Manage Backup uses a passive Last backup/Backup size card, standalone Back up now action, grouped Backup settings (one Backup location, Auto backup, Backup encryption), and a separate Backup history entry. Local Storage is the only active destination. Direct cloud options are disabled; Wi-Fi-only is hidden while no cloud location is selectable. No new destination persistence or automatic activation is introduced. The existing stored provider and Wi-Fi preferences remain unchanged. Retention preference (7/15/30) now lives in Backup history with its own shared sheet; no automatic deletion is enabled. Previous presentation descriptions are historical where superseded.
+
+
+### Manage backups sheet (2026-12-13)
+The Backup screen replaces the dedicated history screen with a controlled Manage backups sheet. Local inventory lists observed files only after successful inspection, uses authenticated creation times where available and filenames otherwise, identifies incomplete/unrechecked files, and preserves all artifacts. Save encrypted copy reuses the existing password-authenticated, bounded native portable-copy operation; its result is shown only after verified readback. Delete is disabled. Retention remains a saved preference, accessible from the sheet with no automatic cleanup. Restore preview remains on Data & Backup. The prior history route description is superseded; all native/cloud/security gates are unchanged.

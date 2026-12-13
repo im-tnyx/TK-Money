@@ -14,7 +14,7 @@ export function DataBackupScreen(props: Props) {
   return <SettingsScaffold title="Data & Backup" onBack={props.back} overlay={<DataManagementSheet {...props} />}>
     <Text accessibilityRole="header" style={[styles.heading, fontStyle('700'), { color: colors.textSecondary }]}>Backup & Restore</Text>
     <Card>
-      <SelectionRow label="Manage Backup" onPress={props.openManageBackup} disabled={props.state.busy || props.management.state.busy}
+      <SelectionRow label="Backup" onPress={props.openManageBackup} disabled={props.state.busy || props.management.state.busy}
         leading={<MaterialSymbol name="save" size={iconTokens.settingsRow} color={colors.textPrimary} />} />
       <SelectionRow label="Restore" onPress={props.management.openRestore} disabled={!props.management.canOpen || props.visible} separator
         leading={<MaterialSymbol name="autorenew" size={iconTokens.settingsRow} color={colors.textPrimary} />} />

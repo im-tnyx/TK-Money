@@ -7,7 +7,7 @@ test('Data & Backup preserves sibling navigation and explicit native maintenance
   assert.ok(more.indexOf('label="Data & Backup"') > more.indexOf('label="App settings"'));
   assert.match(read('src/features/settings/use-more-screen.ts'), /router.push\('\/\(tabs\)\/more\/data-backup'\)/);
   const screen = read('src/features/settings/data-backup-screen.tsx');
-  for (const label of ['Manage Backup', 'Restore', 'Export data', 'Import data', 'Storage information', 'Reset contents only', 'Complete reset']) {
+  for (const label of ['Backup', 'Restore', 'Export data', 'Import data', 'Storage information', 'Reset contents only', 'Complete reset']) {
     assert.ok(screen.includes('label="' + label + '"'));
   }
   assert.match(screen, /Restore replacement and reset remain unavailable/);
@@ -53,15 +53,15 @@ test('native backup is scoped and uses only asynchronous native secure randomnes
 
 test('Manage Backup consolidates navigation, destination and automatic preferences without activating cloud', () => {
   const entry = read('src/features/settings/data-backup-screen.tsx');
-  assert.match(entry, /label="Manage Backup" onPress=\{props.openManageBackup\}/);
+  assert.match(entry, /label="Backup" onPress=\{props.openManageBackup\}/);
   assert.doesNotMatch(entry, /label="(?:Back up|Backup history|Automatic backup)"/);
   const route = read('src/app/(tabs)/more/automatic-backup.tsx');
   assert.match(route, /<ManageBackupScreen \{\.\.\.useDataBackup\(\)\}/);
   const screen = read('src/features/settings/automatic-backup-screen.tsx');
-  for (const label of ['Back up now', 'Backup location', 'Auto backup', 'Backup encryption', 'Backup history']) {
+  for (const label of ['Back up now', 'Backup location', 'Auto backup', 'Backup encryption', 'Manage backups']) {
     assert.ok(screen.includes('label="' + label + '"'), label);
   }
-  assert.match(screen, /title="Manage Backup"/);
+  assert.match(screen, /title="Backup"/);
   assert.match(screen, /'Backup data to\.\.\.'/);
   assert.match(screen, /label="Local Storage"[^\n]*onPress=\{p.chooseLocal\}/);
   assert.match(screen, /value="Unavailable"\s+disabled showChevron=\{false\}/);
@@ -104,23 +104,34 @@ test('Manual backup location selection is separate from the explicit create acti
 });
 
 
-test('Manage Backup groups related settings, with retention only in history', () => {
+test('Backup groups settings and opens Manage backups inside its shared sheet', () => {
   const screen = read('src/features/settings/automatic-backup-screen.tsx');
   const settings = screen.slice(screen.indexOf('>Backup settings</Text>'), screen.indexOf('Your backups are always encrypted.'));
   assert.match(settings, /<Card>[\s\S]*label="Backup location"[\s\S]*label="Auto backup"[\s\S]*label="Backup encryption"[\s\S]*<\/Card>/);
   assert.equal((settings.match(/<Card>/g) ?? []).length, 1);
-  assert.doesNotMatch(screen, /label="(?:Backup destination|Keep last backups|Wi-Fi only)"/);
-  assert.doesNotMatch(screen, /'automatic-destination'|'retention'/);
+  assert.doesNotMatch(screen, /label="(?:Backup destination|Wi-Fi only|Backup history)"/);
   assert.match(screen, /<Card>\s*<Button label="Back up now"[\s\S]*?<\/Card>/);
-  assert.ok(screen.indexOf('label="Back up now"') < screen.indexOf('>Backup settings</Text>'));
-  const history = read('src/features/settings/backup-history-screen.tsx');
-  assert.match(history, /label="Keep last backups"[\s\S]*?p.openSheet\('retention'\)/);
-  assert.match(history, /visible=\{p.sheet === 'retention'\}/);
-  assert.match(history, /\(\[7, 15, 30\] as const\)/);
-  assert.match(history, /p.chooseRetention\(value\)/);
-  assert.match(history, /Existing backups will not be deleted automatically/);
+  assert.match(screen, /label="Manage backups" onPress=\{\(\) => p.openSheet\('manage'\)\}/);
+  assert.match(screen, /p.sheet === 'manage' \? 'Manage backups'/);
+  assert.match(screen, /p.managedFiles.map/);
+  assert.match(screen, /label="Keep last backups"[\s\S]*?p.openSheet\('retention'\)/);
+  assert.match(screen, /\(\[7, 15, 30\] as const\)/);
+  assert.match(screen, /p.chooseRetention\(value\)/);
+  assert.match(screen, /Existing backups will not be deleted automatically/);
+  assert.match(screen, /tone="destructive" accessibilityLabel=\{'Delete backup unavailable:[\s\S]*?disabled onPress=\{\(\) => \{\}\}/);
   const controller = read('src/features/settings/use-data-backup.ts');
-  assert.doesNotMatch(controller, /'automatic-destination'|chooseProvider:/);
+  assert.doesNotMatch(controller, /'automatic-destination'|chooseProvider:|\/more\/backup-history/);
   assert.match(controller, /manualLocation: 'Local Storage'/);
-  assert.match(controller, /sheet === 'retention'\) \{ automatic.retention\(value\)/);
+  assert.match(controller, /sheet === 'retention'\) \{ automatic.retention\(value\); setSheet\('manage'\)/);
+  assert.match(controller, /inventoryReady = !!state.storage && !state.error && !state.busy/);
+  assert.match(controller, /managedFiles.some\(file => file.id === filename && file.canCopy\)/);
+  assert.match(controller, /if \(management.openCopy\(filename\)\) setSheet\('copy'\)/);
+  const management = read('src/features/settings/use-data-management.ts');
+  assert.match(management, /openCopy: \(filename: string\)/);
+  assert.match(management, /setArtifactId\(filename.slice\(0, 32\)\); setDialog\('copy'\)/);
+  assert.match(management, /session.copyBackup\(artifactId, pass\)/);
+  assert.match(management, /generation.current === issued/);
+  assert.match(screen, /accessibilityLabel="Original backup password"[\s\S]*?secureTextEntry/);
+  assert.match(screen, /p.management.copyConfirmed \? p.returnToManage : p.management.copyBackup/);
+  assert.doesNotMatch(read('src/app/(tabs)/more/_layout.tsx'), /name="backup-history"/);
 });

@@ -8,7 +8,7 @@ import type { MaintenanceKind } from '../../data/maintenance/preference-policy';
 const unavailable: ManagementState = Object.freeze({ busy: false, phase: 'Account storage unavailable.', error: null, preview: null, maintenanceUnavailable: nativeMaintenanceUnavailable() });
 const noSubscribe = () => () => {};
 const idle = () => unavailable;
-type Dialog = MaintenanceKind | 'export' | 'import' | null;
+type Dialog = MaintenanceKind | 'export' | 'import' | 'copy' | null;
 export function useDataManagement(backupBusy: boolean) {
   const selected = useV10AccountsSelection(), navigation = useNavigation();
   const session = selected.status === 'selected' ? selected.management : null;
@@ -16,22 +16,34 @@ export function useDataManagement(backupBusy: boolean) {
   const [dialog, setDialog] = useState<Dialog>(null), [artifactId, setArtifactId] = useState<string | null>(null);
   const [format, setFormat] = useState<RecordFileFormat>('json');
   const [password, updatePassword] = useState(''), [typed, setTyped] = useState('');
-  const secret = useRef(''), focused = useRef(false), submitted = useRef(false);
+  const [copyConfirmed, setCopyConfirmed] = useState(false);
+  const secret = useRef(''), focused = useRef(false), submitted = useRef(false), generation = useRef(0);
   const setPassword = (value: string) => { secret.current = value; updatePassword(value); };
-  const clear = useCallback(() => { secret.current = ''; updatePassword(''); setTyped(''); setArtifactId(null); setDialog(null); }, []);
+  const clear = useCallback(() => { generation.current++; setCopyConfirmed(false); secret.current = ''; updatePassword(''); setTyped(''); setArtifactId(null); setDialog(null); }, []);
   useFocusEffect(useCallback(() => { focused.current = true; return () => { focused.current = false; clear(); session?.clearPreview(); }; }, [clear, session]));
   const admitted = () => focused.current && navigation.isFocused() && !!session && !backupBusy && !state.busy && !submitted.current;
   const open = (kind: Exclude<Dialog, null>) => { if (admitted()) { session?.clearPreview(); setTyped(''); setDialog(kind); } };
   return {
-    state, dialog, artifactId, password, typed, setTyped, setPassword,
+    state, dialog, artifactId, password, typed, setTyped, setPassword, copyConfirmed,
     format, setFormat, visible: dialog !== null, canOpen: !!session && !backupBusy && !state.busy,
     canPreview: !!session && !backupBusy && !state.busy && !!artifactId && password.length >= 12,
     // No native destructive capability is issued. A UI string/checkbox cannot override this.
     canExecute: false, canBackUpReset: false,
-    disclosure: dialog && dialog !== 'export' && dialog !== 'import' ? maintenanceDisclosure(dialog) : '',
+    disclosure: dialog && dialog !== 'export' && dialog !== 'import' && dialog !== 'copy' ? maintenanceDisclosure(dialog) : '',
     openImport: () => { if (admitted() && session) { open('import'); submitted.current = true; void session.prepareImport().finally(() => { submitted.current = false; }); } },
     pickBackup: () => { if (admitted() && session) { submitted.current = true; void session.pickBackup().then(id => { if (focused.current) setArtifactId(id); }).catch(() => {}).finally(() => { submitted.current = false; }); } },
-    copyBackup: () => { if (admitted() && session && artifactId) { submitted.current = true; const pass = secret.current; secret.current = ''; updatePassword(''); void session.copyBackup(artifactId, pass).finally(() => { submitted.current = false; }); } },
+    openCopy: (filename: string) => {
+      if (!admitted() || dialog !== null || !/^[a-f0-9]{32}\.tkmoneybackup$/.test(filename)) return false;
+      clear(); session?.clearPreview(); setArtifactId(filename.slice(0, 32)); setDialog('copy'); return true;
+    },
+    copyBackup: () => {
+      if (!admitted() || !session || !artifactId || (dialog !== 'copy' && dialog !== 'restore') || secret.current.length < 12 || secret.current.length > 256 || copyConfirmed) return;
+      submitted.current = true; const issued = generation.current;
+      const pass = secret.current; secret.current = ''; updatePassword('');
+      void session.copyBackup(artifactId, pass).then(ok => {
+        if (dialog === 'copy' && focused.current && generation.current === issued) setCopyConfirmed(ok);
+      }).finally(() => { submitted.current = false; });
+    },
     confirmImport: () => { if (admitted() && dialog === 'import' && session && state.importPreview) { submitted.current = true; void session.confirmImport(true, state.importPreview).finally(() => { submitted.current = false; }); } },
     openRestore: () => open('restore'), openExport: () => open('export'),
     openFinancialReset: () => open('reset-financial'), openAppReset: () => open('reset-app'),
