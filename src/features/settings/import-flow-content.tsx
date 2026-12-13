@@ -106,14 +106,13 @@ export function ImportFilePanel({ children }: PropsWithChildren) {
     <View style={styles.panelOuter}>
       <View style={[styles.filePanel, { borderColor: colors.surfaceBorder }]}>
         <View style={styles.filePrompt}>
-          <MaterialSymbol name="download_file" size={iconTokens.emptyState} color={colors.textSecondary} />
+          <MaterialSymbol name="download_file" size={size.dp36} color={colors.textSecondary} />
           <View style={styles.fileCopy}>
-            <Text style={[typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textPrimary }]}>Select a file to import</Text>
+            <Text style={[typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textSecondary }]}>Select a file to import</Text>
             <Text style={[typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }]}>CSV, Excel (.xlsx), JSON</Text>
           </View>
         </View>
         {children}
-        <Text style={[typographyTokens.caption, fontStyle('400'), styles.centerText, { color: colors.textSecondary }]}>Review your records before importing.</Text>
       </View>
     </View>
   </Card>;
@@ -130,8 +129,8 @@ const styles = StyleSheet.create({
   underline: { textDecorationLine: 'underline' },
   dim: { opacity: opacity.opacity65 },
   requirements: { gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: layout.cardHorizontalPadding },
-  panelOuter: { padding: spacing.sm },
-  filePanel: { borderWidth: StyleSheet.hairlineWidth, borderStyle: 'dashed', borderRadius: radius.xl, padding: spacing.md, gap: spacing.md, alignItems: 'center' },
-  filePrompt: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  fileCopy: { flexShrink: 1, minWidth: 0, gap: spacing.sm },
+  panelOuter: { padding: spacing.lg },
+  filePanel: { alignSelf: 'stretch', borderWidth: size.dp2, borderStyle: 'dashed', borderRadius: radius.xl, padding: spacing.lg, gap: spacing.lg, alignItems: 'center' },
+  filePrompt: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
+  fileCopy: { flexShrink: 1, minWidth: 0, gap: size.dp4 },
 });

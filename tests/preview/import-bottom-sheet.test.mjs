@@ -29,3 +29,13 @@ test('import preparation follows the reference hierarchy inside the original sti
   assert.match(sheet, /footer=\{m.dialog === 'import'[\s\S]*?<ImportFilePanel><Button label="Select File" tone="neutral"[\s\S]*?onPress=\{m.pickImportFile\}[\s\S]*?<\/ImportFilePanel>/);
   assert.match(content, /<Svg width="100%" height="100%"/);
 });
+
+test('import file panel keeps a clearly visible inset dashed outline and centered neutral action', () => {
+  const sheet = read('src/features/settings/data-management-sheet.tsx');
+  const content = read('src/features/settings/import-flow-content.tsx');
+  assert.match(content, /panelOuter: \{ padding: spacing.lg \}/);
+  assert.match(content, /filePanel: \{ alignSelf: 'stretch', borderWidth: size.dp2, borderStyle: 'dashed', borderRadius: radius.xl/);
+  assert.match(content, /filePrompt: \{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center'/);
+  assert.match(content, /borderColor: colors.surfaceBorder/);
+  assert.match(sheet, /<ImportFilePanel><Button label="Select File" tone="neutral" size="lg"[\s\S]*?width="auto" \/><\/ImportFilePanel>/);
+});

@@ -29,7 +29,7 @@ export function DataManagementSheet({ management: m, state, providerOptions, red
       ? <Button label="Done" onPress={m.pressDismiss} width="full" />
       : m.state.importPreview
         ? <Button label="Import verified records" disabled={!m.canOpen} onPress={m.confirmImport} width="full" />
-        : <ImportFilePanel><Button label="Select File" tone="neutral" disabled={!m.canOpen} loading={m.state.busy} loadingLabel="Please wait…" onPress={m.pickImportFile} width="auto" /></ImportFilePanel>
+        : <ImportFilePanel><Button label="Select File" tone="neutral" size="lg" disabled={!m.canOpen} loading={m.state.busy} loadingLabel="Please wait…" onPress={m.pickImportFile} width="auto" /></ImportFilePanel>
       : m.dialog === 'export'
       ? <Button label="Choose folder & export" onPress={m.exportRecords} disabled={!m.canOpen} width="full" />
       : m.dialog === 'restore'
