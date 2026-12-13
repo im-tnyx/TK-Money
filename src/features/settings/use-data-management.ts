@@ -1,4 +1,6 @@
-import { useCallback, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
+import { createResetPreview } from './reset-preview';
 import { useFocusEffect, useNavigation } from 'expo-router';
 import { useV10AccountsSelection } from '../../platform/accounts/accounts-provider';
 import { maintenanceDisclosure, type ManagementState } from '../../data/maintenance/management-session';
@@ -17,20 +19,45 @@ export function useDataManagement(backupBusy: boolean) {
   const state = useSyncExternalStore(session?.subscribe ?? noSubscribe, session?.getSnapshot ?? idle, session?.getSnapshot ?? idle);
   const [dialog, setDialog] = useState<Dialog>(null), [artifactId, setArtifactId] = useState<string | null>(null);
   const { tap } = useHapticFeedback();
+  const resetPreview = useMemo(() => createResetPreview({
+    now: () => performance.now(),
+    schedule: (callback, delayMs) => {
+      const timer = setTimeout(callback, delayMs);
+      return () => clearTimeout(timer);
+    },
+  }), []);
+  const resetState = useSyncExternalStore(resetPreview.subscribe, resetPreview.getSnapshot, resetPreview.getSnapshot);
+  const resetDialog = dialog === 'reset-financial' || dialog === 'reset-app';
   const [passwordVisibility, dispatchPasswordVisibility] = useReducer(reducePasswordVisibility, initialPasswordVisibility);
   const [format, updateFormat] = useState<RecordFileFormat>('json');
   const [password, updatePassword] = useState(''), [typed, setTyped] = useState('');
   const [copyConfirmed, setCopyConfirmed] = useState(false);
   const secret = useRef(''), focused = useRef(false), submitted = useRef(false), generation = useRef(0);
   const setPassword = (value: string) => { secret.current = value; updatePassword(value); };
-  const clear = useCallback(() => { dispatchPasswordVisibility({ type: 'reset' }); generation.current++; setCopyConfirmed(false); secret.current = ''; updatePassword(''); setTyped(''); setArtifactId(null); setDialog(null); }, []);
+  const clear = useCallback(() => { dispatchPasswordVisibility({ type: 'reset' }); generation.current++; resetPreview.cancel(); setCopyConfirmed(false); secret.current = ''; updatePassword(''); setTyped(''); setArtifactId(null); setDialog(null); }, [resetPreview]);
   useFocusEffect(useCallback(() => { focused.current = true; return () => { focused.current = false; clear(); session?.clearPreview(); }; }, [clear, session]));
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', next => {
+      if (next !== 'active') resetPreview.cancel();
+    });
+    return () => { subscription.remove(); resetPreview.cancel(); };
+  }, [resetPreview]);
+  useEffect(() => {
+    if (backupBusy || state.busy || !resetDialog) resetPreview.cancel();
+  }, [backupBusy, state.busy, resetDialog, resetPreview]);
   const admitted = () => focused.current && navigation.isFocused() && !!session && !backupBusy && !state.busy && !submitted.current;
   const open = (kind: Exclude<Dialog, null>) => { if (admitted() && dialog === null) { tap(); session?.clearPreview(); setTyped(''); setDialog(kind); } };
   const passwordActive = (dialog === 'copy' || dialog === 'restore') && !state.busy && !backupBusy && !copyConfirmed && !state.preview;
   const dismiss = () => { if (state.busy || submitted.current) return false; clear(); session?.clearPreview(); return true; };
   return {
     state, dialog, artifactId, password, typed, setTyped, setPassword, copyConfirmed,
+    resetState, resetDialog,
+    canStartResetPreview: resetDialog && resetState.stage === 'confirm' && admitted(),
+    startResetPreview: () => {
+      if (!resetDialog || !admitted() || !session || AppState.currentState !== 'active') return;
+      if (resetPreview.start(() => focused.current && navigation.isFocused() && AppState.currentState === 'active'
+        && !session.getSnapshot().busy && !submitted.current)) tap();
+    },
     format, setFormat: (value: RecordFileFormat) => { if (admitted() && dialog === 'export' && value !== format) { tap(); updateFormat(value); } },
     passwordFocused: passwordActive && passwordVisibility.active === 'password',
     showPassword: passwordActive && passwordVisibility.active === 'password' && passwordVisibility.revealed,

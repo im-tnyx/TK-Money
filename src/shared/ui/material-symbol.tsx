@@ -237,11 +237,6 @@ const lightCalendarSymbols = {
 // Account groups use original weight-200 optical-size-20 SVGs.
 // Keep the distinct 24px credit_card payment mode and tab wallet paths unchanged.
 const light20Symbols = {
-  // Reset action uses the original 20px optical variant; default delete remains unchanged.
-  delete: {
-    weight: 200, viewBox: '0 -960 960 960',
-    d: 'M336.62-184q-23.55 0-40.09-16.53Q280-217.07 280-240.62V-696h-48v-32h152v-38.77h192V-728h152v32h-48v454.95Q680-216 663.85-200q-16.15 16-40.47 16H336.62ZM648-696H312v455.38q0 10.77 6.92 17.7 6.93 6.92 17.7 6.92h286.76q9.24 0 16.93-7.69 7.69-7.69 7.69-16.93V-696ZM416.31-288h32v-336h-32v336Zm95.38 0h32v-336h-32v336ZM312-696v480-480Z',
-  },
   money: {
     weight: 200, viewBox: '0 -960 960 960',
     d: 'M590.77-356h94.46q11.9 0 19.95-8.05 8.05-8.05 8.05-19.95v-192q0-11.9-8.05-19.95-8.05-8.05-19.95-8.05h-94.46q-11.9 0-19.95 8.05-8.05 8.05-8.05 19.95v192q0 11.9 8.05 19.95 8.05 8.05 19.95 8.05Zm4-32v-184h86.46v184h-86.46Zm-221.23 32H468q11.9 0 19.95-8.05Q496-372.1 496-384v-192q0-11.9-8.05-19.95Q479.9-604 468-604h-94.46q-11.9 0-19.95 8.05-8.05 8.05-8.05 19.95v192q0 11.9 8.05 19.95 8.05 8.05 19.95 8.05Zm4-32v-184H464v184h-86.46Zm-130.77 32h32v-248h-32v248ZM136-232v-496h688v496H136Zm32-464v432-432Zm0 432h624v-432H168v432Z',
@@ -271,6 +266,11 @@ const light20Symbols = {
 export type Light20MaterialSymbolName = keyof typeof light20Symbols;
 
 const lightSymbols = {
+  // Reset action uses the original 20px optical variant; default delete remains unchanged.
+  delete: {
+    weight: 200, viewBox: '0 -960 960 960',
+    d: 'M336.62-184q-23.55 0-40.09-16.53Q280-217.07 280-240.62V-696h-48v-32h152v-38.77h192V-728h152v32h-48v454.95Q680-216 663.85-200q-16.15 16-40.47 16H336.62ZM648-696H312v455.38q0 10.77 6.92 17.7 6.93 6.92 17.7 6.92h286.76q9.24 0 16.93-7.69 7.69-7.69 7.69-16.93V-696ZM416.31-288h32v-336h-32v336Zm95.38 0h32v-336h-32v336ZM312-696v480-480Z',
+  },
   ...lightCalendarSymbols,
   ...light20Symbols,
   chevron_left: symbols.chevron_left,

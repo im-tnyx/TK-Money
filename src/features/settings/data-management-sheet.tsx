@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
 import { InputField } from '../../shared/ui/input-field';
 import { Button } from '../../shared/ui/button';
@@ -7,28 +7,35 @@ import { OptionRow } from '../../shared/ui/option-row';
 import { PasswordField } from '../../shared/ui/password-field';
 import { SelectionRow } from '../../shared/ui/selection-row';
 import { useAppTheme } from '../../shared/theme/theme-provider';
-import { spacing, typographyTokens } from '../../shared/theme/tokens';
+import { typographyTokens } from '../../shared/theme/tokens';
+import { ResetPreviewContent } from './reset-preview-content';
 import type { useDataBackup } from './use-data-backup';
 export function DataManagementSheet({ management: m, state, reduceMotion }: ReturnType<typeof useDataBackup>) {
   const { colors, fontStyle } = useAppTheme();
   const body = [typographyTokens.body, fontStyle('400'), { color: colors.textPrimary }];
   const caption = [typographyTokens.secondary, fontStyle('400'), { color: colors.textSecondary }];
-  const form = m.dialog === 'restore' || m.dialog === 'reset-financial' || m.dialog === 'reset-app';
+  const form = m.dialog === 'restore' || m.resetDialog;
+  const resetTitle = m.resetState.stage === 'countdown' ? 'Reset countdown'
+    : m.resetState.stage === 'complete' ? 'Reset preview'
+      : m.dialog === 'reset-app' ? 'Reset Your App' : 'Reset Your Data';
+  const resetLabel = m.resetState.stage === 'countdown' ? 'Cancel'
+    : m.resetState.stage === 'complete' ? 'Done' : m.dialog === 'reset-app' ? 'Reset App' : 'Reset Data';
   return <BottomSheet visible={m.visible} reduceMotion={reduceMotion} keyboardAvoiding headerGap="compact" contentGap={form ? 'roomy' : 'standard'}
-    actionPresentation={form ? 'ghost' : 'end'} footerSpacing={form ? 'roomy' : 'standard'} dismissLabel="Cancel" onDismiss={m.dismiss} onPressDismiss={m.pressDismiss}
+    actionPresentation={form ? 'ghost' : 'end'} footerSpacing={form ? 'roomy' : 'standard'} dismissLabel={m.resetDialog && m.resetState.stage === 'complete' ? 'Done' : 'Cancel'} onDismiss={m.dismiss} onPressDismiss={m.pressDismiss}
     dismissDisabled={m.state.busy} backdropLabel="Cancel data management"
-    title={m.dialog === 'restore' ? 'Restore' : m.dialog === 'export' ? 'Export data' : m.dialog === 'import' ? 'Import data' : m.dialog === 'reset-financial' ? 'Reset contents only' : 'Complete reset'}
+    title={m.dialog === 'restore' ? 'Restore' : m.dialog === 'export' ? 'Export data' : m.dialog === 'import' ? 'Import data' : resetTitle}
     footer={m.dialog === 'import' ? <Button label="Import verified records" disabled={!m.state.importPreview || !m.canOpen} onPress={m.confirmImport} width="full" /> : m.dialog === 'export'
       ? <Button label="Choose folder & export" onPress={m.exportRecords} disabled={!m.canOpen} width="full" />
       : m.dialog === 'restore'
         ? m.state.preview
           ? <Button label="Replace data with backup" tone="destructive" disabled={!m.canExecute || m.typed !== 'RESTORE'} onPress={() => {}} width="full" />
           : <Button label="Authenticate & preview backup" onPress={m.authenticate} disabled={!m.canPreview} width="full" />
-        : <View style={styles.footerActions}>
-          <Button label="Back up & reset" disabled={!m.canBackUpReset || m.typed !== 'RESET'} onPress={() => {}} width="full" />
-          <Button label="Reset without backup" tone="destructive" disabled={!m.canExecute || m.typed !== 'RESET'} onPress={() => {}} width="full" />
-        </View>}>
-    {m.dialog === 'import' ? <>
+        : m.resetDialog ? <Button label={resetLabel}
+          tone={m.resetState.stage === 'complete' ? 'neutral' : 'destructive'}
+          variant={m.resetState.stage === 'countdown' ? 'outline' : 'filled'}
+          disabled={m.resetState.stage === 'confirm' ? !m.canStartResetPreview : m.state.busy}
+          onPress={m.resetState.stage === 'confirm' ? m.startResetPreview : m.pressDismiss} width="full" /> : undefined}>
+    {m.resetDialog ? <ResetPreviewContent completeApp={m.dialog === 'reset-app'} state={m.resetState} disclosure={m.disclosure} /> : m.dialog === 'import' ? <>
       <Text style={body}>Only TK Money v2 active Cash accounts with zero or one opening entry are supported. Unsupported records are rejected. Import adds accounts through existing financial commands; it never replaces existing accounts. Review duplicates and confirm explicitly.</Text>
       <Card>
       <SelectionRow label="Accounts to add" value={m.state.importPreview ? String(m.state.importPreview.accounts) : 'Unavailable'} showChevron={false} />
@@ -63,11 +70,6 @@ export function DataManagementSheet({ management: m, state, reduceMotion }: Retu
         <Text style={body}>Type RESTORE to confirm replacement when execution prerequisites are available.</Text>
         <InputField accessibilityLabel="Type RESTORE to confirm replacement" autoCapitalize="characters" autoCorrect={false} maxLength={7} disabled={m.state.busy} value={m.typed} onChangeText={m.setTyped} variant="outline" padding="inset" />
       </>}
-      {m.dialog !== 'restore' && <>
-        <Text style={body}>Direct backup creation is a UI preview in this build. Back up & reset remains unavailable until restoration readiness and maintenance safety are verified. No deletion can run from this sheet.</Text>
-        <Text style={body}>Type RESET to confirm deletion when execution prerequisites are available.</Text>
-        <InputField accessibilityLabel="Type RESET to confirm deletion" autoCapitalize="characters" autoCorrect={false} maxLength={5} disabled={m.state.busy} value={m.typed} onChangeText={m.setTyped} variant="outline" padding="inset" />
-      </>}
       <Text accessibilityRole="alert" style={[body, { color: colors.destructive }]}>Execution unavailable: {m.state.maintenanceUnavailable}</Text>
     </>}
     {m.state.busy && <Text accessibilityLiveRegion="polite" style={caption}>{m.state.phase}</Text>}
@@ -75,4 +77,3 @@ export function DataManagementSheet({ management: m, state, reduceMotion }: Retu
   </BottomSheet>;
 }
 
-const styles = StyleSheet.create({ footerActions: { gap: spacing.sm } });

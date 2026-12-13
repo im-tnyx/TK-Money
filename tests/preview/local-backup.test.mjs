@@ -13,8 +13,8 @@ test('Data & Backup preserves sibling navigation and explicit native maintenance
   assert.match(screen, /Restore replacement and reset remain unavailable/);
   assert.match(screen, /Execution unavailable/);
   const sheet = read('src/features/settings/data-management-sheet.tsx');
-  assert.match(sheet, /Type RESET/); assert.match(sheet, /Type RESTORE/);
-  assert.match(sheet, /Back up & reset/); assert.match(sheet, /Reset without backup/);
+  assert.match(sheet, /Type RESTORE/); assert.doesNotMatch(sheet, /Type RESET/);
+  assert.doesNotMatch(sheet, /Back up & reset|Reset without backup/);
   assert.match(sheet, /unencrypted, sensitive financial records/);
   const management = read('src/features/settings/use-data-management.ts');
   assert.match(management, /canExecute: false, canBackUpReset: false/);
@@ -427,8 +427,33 @@ test('Reset rows use selected light eraser and optical-20 delete without changin
   assert.match(screen, /label="Reset contents only" tone="destructive" onPress=\{props.management.openFinancialReset\} disabled=\{!props.management.canOpen \|\| props.visible\}\s+accessibilityHint="Execution unavailable. Opens reset information."\s+leading=\{<MaterialSymbol name="ink_eraser" size=\{iconTokens.settingsRow\} color=\{colors.destructive\}/);
   assert.match(screen, /label="Complete reset" tone="destructive" onPress=\{props.management.openAppReset\} disabled=\{!props.management.canOpen \|\| props.visible\} separator\s+accessibilityHint="Execution unavailable. Opens reset information."\s+leading=\{<MaterialSymbol name="delete" weight=\{200\} size=\{iconTokens.settingsRow\} color=\{colors.destructive\}/);
   assert.match(icons, /ink_eraser: \{\s*weight: 200, viewBox: '0 -960 960 960'/);
-  assert.match(icons, /const light20Symbols = \{[\s\S]*?delete: \{\s*weight: 200, viewBox: '0 -960 960 960'/);
+  assert.match(icons, /const lightSymbols = \{[\s\S]*?delete: \{\s*weight: 200, viewBox: '0 -960 960 960'/);
   assert.match(assets, /61c00ac1d17064fea865d34195fe7b5380b0d2a9/);
   assert.match(assets, /89a8684c01638d95d9c269720460237d83ec94e9/);
   assert.match(management, /canExecute: false, canBackUpReset: false/);
+});
+
+
+test('Reset preview reuses one shared sheet and never admits native deletion', () => {
+  const sheet = read('src/features/settings/data-management-sheet.tsx');
+  const content = read('src/features/settings/reset-preview-content.tsx');
+  const hook = read('src/features/settings/use-data-management.ts');
+  const timer = read('src/features/settings/reset-preview.ts');
+  assert.equal((sheet.match(/<BottomSheet\b/g) ?? []).length, 1);
+  assert.match(sheet, /m.resetDialog \? <ResetPreviewContent/);
+  assert.match(sheet, /m.resetDialog \? <Button label=\{resetLabel\}/);
+  assert.match(sheet, /onPress=\{m.resetState.stage === 'confirm' \? m.startResetPreview : m.pressDismiss\}/);
+  assert.match(sheet, /m.resetState.stage === 'countdown' \? 'outline' : 'filled'/);
+  assert.doesNotMatch(sheet, /Type RESET|Back up & reset|Reset without backup/);
+  assert.match(content, /No data deleted/);
+  assert.match(content, /UI preview only/);
+  assert.match(content, /<MaterialSymbol name="delete" weight=\{200\}/);
+  assert.match(content, /<MaterialSymbol name="ink_eraser"/);
+  assert.doesNotMatch(content, /useState|useEffect|setTimeout|<BottomSheet/);
+  assert.match(hook, /AppState.addEventListener\('change', next =>/);
+  assert.match(hook, /if \(next !== 'active'\) resetPreview.cancel\(\)/);
+  assert.match(hook, /generation.current\+\+; resetPreview.cancel\(\)/);
+  assert.match(hook, /canExecute: false, canBackUpReset: false/);
+  assert.match(timer, /RESET_PREVIEW_SECONDS = 5/);
+  assert.doesNotMatch(timer, /AsyncStorage|sqlite|session\.|fetch\(/);
 });

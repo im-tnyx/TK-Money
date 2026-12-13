@@ -243,3 +243,6 @@ Backup and Restore rows use paired local original storage_backup and storage_res
 
 
 Reset contents only uses original pinned ink_eraser and Complete reset uses the original pinned optical-20 delete variant, both weight 200 and 24dp settings-row size with destructive tint. Default delete remains unchanged on other screens. Reset execution remains unavailable.
+
+
+Reset contents only and Complete reset share one confirmation/countdown/completion UI preview in DataManagementSheet. The single footer changes from Reset Data/Reset App to Cancel to Done; no typed RESET field. The 5-second countdown is cancellable on dismissal, focus loss, background or busy state and has no destructive port. Scope disclosure comes from maintenanceDisclosure; actual deletion, cloud disconnection, preference reset and post-reset navigation are not enabled. Completion explicitly states no data deleted; Done closes the sheet. Restore confirmation remains unchanged.
