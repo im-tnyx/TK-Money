@@ -40,7 +40,7 @@ export function useDataManagement(backupBusy: boolean) {
   const [copyConfirmed, setCopyConfirmed] = useState(false);
   const secret = useRef(''), focused = useRef(false), submitted = useRef(false), generation = useRef(0);
   const setPassword = (value: string) => { secret.current = value; updatePassword(value); };
-  const clear = useCallback(() => { dispatchPasswordVisibility({ type: 'reset' }); generation.current++; setImportResult(null); setImportCommitting(false); setImportRequirements(false); setImportSampleSaved(false); resetPreview.cancel(); dispatchRestore({ type: 'reset' }); setCopyConfirmed(false); secret.current = ''; updatePassword(''); setTyped(''); setArtifactId(null); setDialog(null); }, [resetPreview]);
+  const clear = useCallback(() => { dispatchPasswordVisibility({ type: 'reset' }); generation.current++; resetPreview.cancel(); setImportResult(null); setImportCommitting(false); setImportRequirements(false); setImportSampleSaved(false); dispatchRestore({ type: 'reset' }); setCopyConfirmed(false); secret.current = ''; updatePassword(''); setTyped(''); setArtifactId(null); setDialog(null); }, [resetPreview]);
   useFocusEffect(useCallback(() => { focused.current = true; return () => { focused.current = false; clear(); session?.clearPreview(); }; }, [clear, session]));
   useEffect(() => {
     const subscription = AppState.addEventListener('change', next => {
