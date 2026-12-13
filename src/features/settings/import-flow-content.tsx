@@ -105,7 +105,7 @@ export function ImportFilePanel({ children }: PropsWithChildren) {
   return <View style={styles.panelOuter}>
       <View style={[styles.filePanel, { borderColor: colors.surfaceLiquidBorder }]}>
         <View style={styles.filePrompt}>
-          <MaterialSymbol name="download" size={size.dp20} color={colors.textSecondary} />
+          <MaterialSymbol name="download" size={iconTokens.emptyState} color={colors.textSecondary} />
           <View style={styles.fileCopy}>
             <Text style={[typographyTokens.bodyEmphasis, fontStyle('600'), { color: colors.textSecondary }]}>{'Select a file\nImport accounts'}</Text>
           </View>
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   dim: { opacity: opacity.opacity65 },
   requirements: { gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: layout.cardHorizontalPadding },
   panelOuter: { paddingHorizontal: layout.cardHorizontalPadding, paddingTop: spacing.lg },
-  filePanel: { alignSelf: 'stretch', borderWidth: size.dp2, borderStyle: 'dashed', borderRadius: radius.xl, padding: spacing.lg, gap: spacing.lg, alignItems: 'center' },
+  filePanel: { alignSelf: 'stretch', borderWidth: size.dp1, borderStyle: 'dashed', borderRadius: radius.xl, padding: spacing.lg, gap: spacing.lg, alignItems: 'center' },
   filePrompt: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
   fileCopy: { flexShrink: 1, minWidth: 0, gap: size.dp4 },
 });

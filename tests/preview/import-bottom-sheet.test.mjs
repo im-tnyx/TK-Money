@@ -34,7 +34,7 @@ test('import file panel keeps a clearly visible inset dashed outline and centere
   const sheet = read('src/features/settings/data-management-sheet.tsx');
   const content = read('src/features/settings/import-flow-content.tsx');
   assert.match(content, /panelOuter: \{ paddingHorizontal: layout.cardHorizontalPadding, paddingTop: spacing.lg \}/);
-  assert.match(content, /filePanel: \{ alignSelf: 'stretch', borderWidth: size.dp2, borderStyle: 'dashed', borderRadius: radius.xl/);
+  assert.match(content, /filePanel: \{ alignSelf: 'stretch', borderWidth: size.dp1, borderStyle: 'dashed', borderRadius: radius.xl/);
   assert.match(content, /filePrompt: \{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center'/);
   assert.match(content, /\[styles.filePanel, \{ borderColor: colors.surfaceLiquidBorder \}\]/);
   assert.match(sheet, /<ImportFilePanel><Button label="Select File" tone="neutral" size="lg"[\s\S]*?width="auto" \/><\/ImportFilePanel>/);
@@ -58,11 +58,11 @@ test('import footer uses a two-line prompt that matches current account-only cap
   assert.match(content, /CSV, JSON and compatible TK Money v2 Excel/);
 });
 
-test('import footer uses the owner-selected original 20dp Material Symbols download glyph', () => {
+test('import footer uses the owner-selected Material Symbols download glyph on the 48dp canvas', () => {
   const content = read('src/features/settings/import-flow-content.tsx');
   const symbols = read('src/shared/ui/material-symbol.tsx');
   const panel = content.slice(content.indexOf('export function ImportFilePanel'), content.indexOf('const styles ='));
-  assert.match(panel, /<MaterialSymbol name="download" size=\{size.dp20\} color=\{colors.textSecondary\} \/>/);
+  assert.match(panel, /<MaterialSymbol name="download" size=\{iconTokens.emptyState\} color=\{colors.textSecondary\} \/>/);
   assert.doesNotMatch(panel, /name="download_file"/);
   assert.match(symbols, /download: \{\s*weight: 400, viewBox: '0 -960 960 960',/);
 });
