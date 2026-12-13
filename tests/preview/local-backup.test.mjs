@@ -152,10 +152,14 @@ test('Backup toolbar has no redundant options action', () => {
 test('Backup encryption preview is opt-in and does not execute a backup or store a password', () => {
   const screen = read('src/features/settings/automatic-backup-screen.tsx');
   const controller = read('src/features/settings/use-data-backup.ts');
-  assert.match(screen, /p.visible \? 'Create password'/);
-  assert.match(screen, /label="Create password" onPress=\{p.startSecurityPassword\}/);
-  assert.match(screen, /label="Turn on" onPress=\{p.confirmEncryptionPreview\} disabled=\{!p.canConfirmEncryption\}/);
-  assert.match(screen, /label="Turn off" tone="destructive"/);
+  assert.match(screen, /const sheetTitle = p.sheet === 'security' \? 'Backup encryption'/);
+  assert.match(screen, /footer=\{p.sheet === 'security' \? <Button/);
+  assert.match(screen, /label=\{p.encryptionSuccess \? 'Done' : p.isEncryptionSetup \? 'Turn on' : p.previewEncryptionOn \? 'Turn off' : 'Create password'\}/);
+  assert.match(screen, /onPress=\{p.encryptionSuccess \? p.dismiss : p.isEncryptionSetup \? p.confirmEncryptionPreview : p.previewEncryptionOn \? p.turnOffEncryptionPreview : p.startSecurityPassword\}/);
+  assert.match(screen, /disabled=\{p.encryptionSuccess \? p.controlsBusy : p.isEncryptionSetup \? !p.canConfirmEncryption : !p.canStartEncryption\}/);
+  assert.match(screen, /p.sheet === 'security' && p.encryptionSuccess/);
+  assert.match(screen, /Encryption is on/);
+  assert.match(screen, /label="Show passwords" accessibilityRole="switch"/);
   assert.match(screen, /Protect your backups/);
   assert.match(screen, /TK Money cannot recover your encrypted backup/);
   assert.equal((screen.match(/secureTextEntry=\{!p.showPassword\}/g) ?? []).length, 2);
@@ -171,7 +175,11 @@ test('Backup encryption preview is opt-in and does not execute a backup or store
   const confirm = controller.slice(controller.indexOf('confirmEncryptionPreview: () =>'), controller.indexOf('turnOffEncryptionPreview: () =>'));
   assert.match(confirm, /requireBackupPassword\(draft\)/);
   assert.match(confirm, /if \(draft !== confirmed\) return/);
-  assert.match(confirm, /clear\(\);\s*setPreviewEncryptionOn\(true\)/);
+  assert.match(confirm, /secrets.current = \{ password: '', confirmation: '' \}/);
+  assert.match(confirm, /setShowPassword\(false\); setVisible\(false\)/);
+  assert.match(confirm, /setPreviewEncryptionOn\(true\); setEncryptionSuccess\(true\)/);
+  assert.doesNotMatch(confirm, /clear\(\)|setSheet\(/);
+  assert.match(controller, /setEncryptionSuccess\(false\); setSheet\(null\)/);
   assert.doesNotMatch(confirm, /session\.create|AsyncStorage|SecureStore/);
   assert.match(controller, /setPreviewEncryptionOn\(false\)/);
   assert.match(controller, /canSubmit: canCreate && visible && sheet === null && validPassword && password === confirmation/);

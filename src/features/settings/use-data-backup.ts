@@ -26,6 +26,7 @@ export function useDataBackup() {
   // This demonstration never enables a real cryptographic capability.
   const encryptionPreview = selected.status === 'selected';
   const [previewEncryptionOn, setPreviewEncryptionOn] = useState(false);
+  const [encryptionSuccess, setEncryptionSuccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [sheet, setSheet] = useState<BackupSheet>(null);
   const secrets = useRef({ password: '', confirmation: '' });
@@ -34,7 +35,7 @@ export function useDataBackup() {
   const focused = useRef(false), submitted = useRef(false);
   const clear = useCallback(() => {
     secrets.current = { password: '', confirmation: '' };
-    updatePassword(''); updateConfirmation(''); setShowPassword(false); setVisible(false); setSheet(null);
+    updatePassword(''); updateConfirmation(''); setShowPassword(false); setVisible(false); setEncryptionSuccess(false); setSheet(null);
   }, []);
   useFocusEffect(useCallback(() => {
     focused.current = true; submitted.current = false;
@@ -93,7 +94,7 @@ export function useDataBackup() {
       setSheet('manage');
     },
     sheet, controlsBusy, canChoosePreferences, providerOptions, scheduleOptions,
-    showPassword, passwordHint, isEncryptionSetup,
+    showPassword, passwordHint, isEncryptionSetup, encryptionSuccess,
     encryptionPreview, previewEncryptionOn: encryptionPreview && previewEncryptionOn,
     canStartEncryption: encryptionPreview && !controlsBusy,
     canConfirmEncryption: encryptionPreview && !controlsBusy && isEncryptionSetup && validPassword && password === confirmation,
@@ -118,11 +119,13 @@ export function useDataBackup() {
       const { password: draft, confirmation: confirmed } = secrets.current;
       try { requireBackupPassword(draft); } catch { return; }
       if (draft !== confirmed) return;
-      clear();
-      setPreviewEncryptionOn(true);
+      // Keep the same modal open; discard the draft before showing success.
+      secrets.current = { password: '', confirmation: '' };
+      updatePassword(''); updateConfirmation(''); setShowPassword(false); setVisible(false);
+      setPreviewEncryptionOn(true); setEncryptionSuccess(true);
     },
     turnOffEncryptionPreview: () => {
-      if (!encryptionPreview || !canUseSheet() || visible || sheet !== 'security') return;
+      if (!encryptionPreview || !canUseSheet() || visible || encryptionSuccess || !previewEncryptionOn || sheet !== 'security') return;
       clear();
       setPreviewEncryptionOn(false);
     },

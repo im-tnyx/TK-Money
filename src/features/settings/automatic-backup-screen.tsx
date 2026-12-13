@@ -5,6 +5,7 @@ import { SelectionRow } from '../../shared/ui/selection-row';
 import { BottomSheet } from '../../shared/ui/bottom-sheet';
 import { Button } from '../../shared/ui/button';
 import { InputField } from '../../shared/ui/input-field';
+import { ToggleIndicator } from '../../shared/ui/toggle';
 import { MaterialSymbol } from '../../shared/ui/material-symbol';
 import { useAppTheme } from '../../shared/theme/theme-provider';
 import { iconTokens, typographyTokens, settingsLayoutTokens, spacing } from '../../shared/theme/tokens';
@@ -18,24 +19,34 @@ export function ManageBackupScreen(p: Props) {
   const heading = [styles.heading, fontStyle('700'), { color: colors.textSecondary }];
   const body = [styles.body, fontStyle('400'), { color: colors.textSecondary }];
   const primary = [styles.body, fontStyle('400'), { color: colors.textPrimary }];
-  const sheetTitle = p.visible ? 'Create password' : p.sheet === 'manual-destination' ? 'Backup data to...'
-    : p.sheet === 'frequency' ? 'Auto backup' : p.sheet === 'security' ? 'Backup encryption'
+  const sheetTitle = p.sheet === 'security' ? 'Backup encryption' : p.visible ? 'Create password' : p.sheet === 'manual-destination' ? 'Backup data to...'
+    : p.sheet === 'frequency' ? 'Auto backup'
     : p.sheet === 'manage' ? 'Manage backups' : p.sheet === 'copy' ? 'Save encrypted copy' : p.sheet === 'retention' ? 'Keep last backups' : 'Backup';
   return <SettingsScaffold title="Backup" onBack={p.back}
     overlay={<BottomSheet visible={p.visible || p.sheet !== null} title={sheetTitle} backdropLabel="Close backup sheet"
       dismissLabel={p.visible ? (p.sheet === 'security' ? 'Back' : 'Cancel') : p.sheet === 'copy' || p.sheet === 'retention' ? 'Back' : 'Close'}
       onDismiss={p.sheet === 'copy' || p.sheet === 'retention' ? p.returnToManage : p.dismiss} reduceMotion={p.reduceMotion}
       dismissDisabled={p.controlsBusy} keyboardAvoiding={p.visible || p.sheet === 'copy'}
-      footer={p.visible ? (p.isEncryptionSetup
-        ? <Button label="Turn on" onPress={p.confirmEncryptionPreview} disabled={!p.canConfirmEncryption} width="full" />
-        : <Button label="Create encrypted backup" onPress={p.submit} disabled={!p.canSubmit} width="full" />)
-        : p.sheet === 'security' ? (p.previewEncryptionOn
-          ? <Button label="Turn off" tone="destructive" onPress={p.turnOffEncryptionPreview} disabled={!p.canStartEncryption} width="full" />
-          : <Button label="Create password" onPress={p.startSecurityPassword} disabled={!p.canStartEncryption} width="full" />)
+      footer={p.sheet === 'security' ? <Button
+        label={p.encryptionSuccess ? 'Done' : p.isEncryptionSetup ? 'Turn on' : p.previewEncryptionOn ? 'Turn off' : 'Create password'}
+        onPress={p.encryptionSuccess ? p.dismiss : p.isEncryptionSetup ? p.confirmEncryptionPreview : p.previewEncryptionOn ? p.turnOffEncryptionPreview : p.startSecurityPassword}
+        tone={!p.encryptionSuccess && !p.isEncryptionSetup && p.previewEncryptionOn ? 'destructive' : 'accent'}
+        disabled={p.encryptionSuccess ? p.controlsBusy : p.isEncryptionSetup ? !p.canConfirmEncryption : !p.canStartEncryption} width="full" />
+        : p.visible ? <Button label="Create encrypted backup" onPress={p.submit} disabled={!p.canSubmit} width="full" />
         : p.sheet === 'copy' ? <Button label={p.management.copyConfirmed ? 'Done' : 'Choose folder & save copy'}
           onPress={p.management.copyConfirmed ? p.returnToManage : p.management.copyBackup}
           disabled={p.controlsBusy || (!p.management.copyConfirmed && !p.management.canPreview)} width="full" /> : undefined}>
-      {p.visible ? <>
+      {p.sheet === 'security' && p.encryptionSuccess ? <>
+        <View style={styles.encryptionIntro}>
+          <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <MaterialSymbol name="check" size={iconTokens.emptyState} color={colors.accent} />
+          </View>
+          <Text accessibilityRole="header" style={[typographyTokens.sheetTitle, fontStyle('600'), styles.centered, { color: colors.textPrimary }]}>Encryption is on</Text>
+          <Text accessibilityLiveRegion="polite" style={[typographyTokens.body, fontStyle('400'), styles.centered, { color: colors.textPrimary }]}>Password setup completed in the UI preview.</Text>
+          <Text style={body}>No real encryption setting or password is saved.</Text>
+        </View>
+      </> : p.visible ? <>
+        {p.isEncryptionSetup && <Text accessibilityRole="header" style={[typographyTokens.sheetTitle, fontStyle('600'), styles.centered, { color: colors.textPrimary }]}>Create password</Text>}
         <Text style={primary}>{p.isEncryptionSetup ? 'Create and confirm a test password to enable encryption in this UI preview. Do not use a real password.' : 'Create a password for this backup. You will need the same password to restore it. Prefer several unrelated words and never reuse an important account password.'}</Text>
         <Text style={primary}>Password</Text>
         <InputField accessibilityLabel="Backup password" placeholder="Enter password" secureTextEntry={!p.showPassword} autoCapitalize="none" autoCorrect={false}
@@ -43,7 +54,8 @@ export function ManageBackupScreen(p: Props) {
         <Text style={primary}>Confirm password</Text>
         <InputField accessibilityLabel="Confirm backup password" placeholder="Confirm password" secureTextEntry={!p.showPassword} autoCapitalize="none" autoCorrect={false}
           maxLength={256} disabled={p.controlsBusy} value={p.confirmation} onChangeText={p.setConfirmation} variant="outline" padding="inset" />
-        <Button label={p.showPassword ? 'Hide passwords' : 'Show passwords'} variant="ghost" tone="neutral" onPress={p.togglePasswordVisibility} disabled={p.controlsBusy} />
+        <SelectionRow label="Show passwords" accessibilityRole="switch" checked={p.showPassword}
+          trailing={<ToggleIndicator value={p.showPassword} />} showChevron={false} onPress={p.togglePasswordVisibility} disabled={p.controlsBusy} />
         <Text accessibilityLiveRegion="polite" style={body}>{p.passwordHint}</Text>
         <Text style={body}>{p.isEncryptionSetup ? 'UI preview only. The test password is discarded on confirmation or dismissal. No backup or encryption key is created.' : 'A lost password cannot be recovered. Your password is not saved; you will enter a password for each backup. Private backups may be lost on uninstall or device loss. Keep an encrypted portable copy and its password separately.'}</Text>
       </> : p.sheet === 'manual-destination' ? <>

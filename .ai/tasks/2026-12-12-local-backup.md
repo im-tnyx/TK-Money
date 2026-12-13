@@ -148,3 +148,7 @@ Prior HEAD `e30becdb273e25fdc28b4ea2b5bf2531b41080cf`. UI-only testing: default 
 
 ### Encryption preview CTA wording (owner requested, 2026-12-13)
 Prior HEAD `d10331bca80a2467d849f1eeef4309b0dbccc6b3`. Information sheet primary action is Create password, not Turn on. Password form retains Turn on, enabled only after valid matching passwords. No controller, security, persistence or backup execution change; preview remains temporary. Focused source check updated; CI and device acceptance pending.
+
+
+### Encryption single-sheet UI refinement (owner approved, 2026-12-13)
+Prior HEAD `0dbfc173317d557151baf4354820cf6ff3f2da6b`. Keep one mounted BottomSheet with stable Backup encryption title and one security footer Button (Create password → Turn on → Done). Valid confirmation discards draft/reveal state, retains security sheet, and shows dedicated success content; Done dismisses, reopening On exposes Turn off. Password reveal is a controlled switch row rather than a second Button. Default Off and test-only simulated status unchanged. No native/storage/cipher change; actual enrollment deferred. Source regression updated; CI and device visual verification pending.

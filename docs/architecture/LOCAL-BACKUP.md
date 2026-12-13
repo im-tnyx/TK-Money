@@ -190,3 +190,6 @@ Owner clarified desired product behavior: Backup encryption defaults Off, user m
 
 
 UI wording refinement: the encryption information sheet uses **Create password** to enter the password form. Only the form's final **Turn on** action confirms activation (simulated for UI testing until secure enrollment is implemented).
+
+
+Encryption UI testing refinement: one BottomSheet remains visible across introduction, password entry, and simulated success. Title is always Backup encryption; the same footer Button changes Create password → Turn on → Done. Successful confirmation clears the test password before displaying success, and Done dismisses. Reopening the On state exposes Turn off. Password reveal is a switch row. Actual security enrollment remains deferred; replace temporary UI state/callbacks with verified real state during implementation.
