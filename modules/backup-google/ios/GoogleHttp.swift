@@ -31,7 +31,7 @@ final class BackupGoogleHttp {
     if let type = input.contentType { request.setValue(type, forHTTPHeaderField: "Content-Type") }
     if let size = input.uploadLength { request.setValue("application/octet-stream", forHTTPHeaderField: "X-Upload-Content-Type"); request.setValue(String(Int(size)), forHTTPHeaderField: "X-Upload-Content-Length") }
     if let body = input.body { let data = Data(body.utf8); request.httpBodyStream = InputStream(data: data); request.setValue(String(data.count), forHTTPHeaderField: "Content-Length") }
-    let exchange = BackupGoogleExchange(maximum: input.maximumBytes, current: current) { [weak self] response in
+    let exchange = BackupGoogleExchange(maximum: input.maximumBytes, initialBody: request.httpBodyStream, current: current) { [weak self] response in
       self?.lock.lock(); self?.pending.removeValue(forKey: input.id); self?.lock.unlock(); completion(response)
     }
     lock.lock(); guard pending[input.id] == nil else { lock.unlock(); completion(nil); return }; pending[input.id] = exchange; lock.unlock()
@@ -44,54 +44,5 @@ final class BackupGoogleHttp {
       let attrs = SecKeyCopyAttributes(key) as? [CFString: Any], let bits = attrs[kSecAttrKeySizeInBits] as? Int, (2048...8192).contains(bits),
       SecKeyIsAlgorithmSupported(key, .verify, .rsaSignatureMessagePKCS1v15SHA256) else { return false }
     return SecKeyVerifySignature(key, .rsaSignatureMessagePKCS1v15SHA256, message as CFData, sig as CFData, nil)
-  }
-}
-
-private final class BackupGoogleExchange: NSObject, URLSessionDataDelegate, URLSessionTaskDelegate, @unchecked Sendable {
-  private let maximum: Int
-  private let current: () -> Bool
-  private let completion: ([String: Any]?) -> Void
-  private let lock = NSRecursiveLock()
-  private var finished = false
-  private var bytes = Data()
-  private var response: HTTPURLResponse?
-  private var session: URLSession?
-  init(maximum: Int, current: @escaping () -> Bool, completion: @escaping ([String: Any]?) -> Void) { self.maximum = maximum; self.current = current; self.completion = completion }
-  func start(_ request: URLRequest) {
-    lock.lock(); defer { lock.unlock() }
-    guard !finished && current() else { finish(nil); return }
-    let config = URLSessionConfiguration.ephemeral
-    config.urlCache = nil; config.httpCookieStorage = nil; config.urlCredentialStorage = nil; config.httpShouldSetCookies = false
-    config.timeoutIntervalForRequest = 30; config.timeoutIntervalForResource = 60; config.waitsForConnectivity = false
-    session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
-    let task: URLSessionTask = request.httpBodyStream == nil ? session!.dataTask(with: request) : session!.uploadTask(withStreamedRequest: request)
-    task.resume()
-  }
-  func cancel() { lock.lock(); defer { lock.unlock() }; finish(nil) }
-  private func finish(_ result: [String: Any]?) {
-    guard !finished else { return }; finished = true; bytes.removeAll(); session?.invalidateAndCancel(); session = nil; completion(result)
-  }
-  func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
-    lock.lock(); defer { lock.unlock() }
-    guard !finished, current(), let http = response as? HTTPURLResponse, response.expectedContentLength <= Int64(maximum) else { completionHandler(.cancel); finish(nil); return }
-    self.response = http; completionHandler(.allow)
-  }
-  func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-    lock.lock(); defer { lock.unlock() }
-    guard !finished, current(), data.count <= maximum - bytes.count else { finish(nil); return }; bytes.append(data)
-  }
-  func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-    lock.lock(); defer { lock.unlock() }
-    guard !finished else { return }
-    guard error == nil, current(), let response = response, let body = String(data: bytes, encoding: .utf8) else { finish(nil); return }
-    var result: [String: Any] = ["status": response.statusCode, "body": body]
-    if let location = response.value(forHTTPHeaderField: "Location") { result["location"] = location }
-    if let retryAfter = response.value(forHTTPHeaderField: "Retry-After") { result["retryAfter"] = retryAfter }; finish(result)
-  }
-  func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
-  // No replayable upload stream is supplied for a redirect, challenge or retry.
-  func urlSession(_ session: URLSession, task: URLSessionTask, needNewBodyStream completionHandler: @escaping (InputStream?) -> Void) { completionHandler(nil) }
-  func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
-    completionHandler(challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust ? .performDefaultHandling : .cancelAuthenticationChallenge, nil)
   }
 }
