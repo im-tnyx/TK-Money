@@ -94,7 +94,7 @@ const requiredFiles = Object.freeze([
   "google-drive-provider.test.ts",
   "v2-native-artifacts.test.ts"
 ]);
-const expectedCases = 1200; // DBR.01D/DBR.07: 1171 retained + ten hardening + seven authorization + twelve provider cases.
+const expectedCases = 1204; // DBR.01D/DBR.07: 1200 retained plus four review/lost-key regressions.
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {

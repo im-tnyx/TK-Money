@@ -98,3 +98,17 @@ test('Google JWT identity is signature/issuer/audience/nonce/time verified using
   await assert.rejects(verify(issue(claims).slice(0, -10) + 'x'.repeat(10), expected));
   await assert.rejects(createGoogleIdentityVerifier({ subtle: null, now: () => 1_100_000, keys: async () => [jwk] })(issue(claims), expected));
 });
+
+test('revocation during post-grant verification persists local disconnect but reports remote result unverified', async () => {
+  const f = fixture(); let entered!: () => void, release!: () => void, revocations = 0;
+  const waiting = new Promise<void>(r => { release = r; }), started = new Promise<void>(r => { entered = r; });
+  const native = { ...f.sdk, revokeAccess: async () => { revocations++; } };
+  const auth = createGoogleDriveAuthorization(candidateAdmission(), f.store.store, { ...f.options, native,
+    verifyDrive: async () => { entered(); await waiting; return { permissionId: 'synthetic-permission' }; } });
+  const connecting = auth.connect(true); await started;
+  assert.equal(await auth.disconnect(true), false); // No committed/verified account is available for exact-account revocation.
+  release(); assert.equal(await connecting, false); assert.equal(revocations, 0); assert.equal(await auth.admit(), null);
+  assert.equal(auth.getSnapshot().status, 'disconnected');
+  const restarted = createGoogleDriveAuthorization(candidateAdmission(), f.store.store, { ...f.options, native });
+  assert.equal(await restarted.admit(), null);
+});

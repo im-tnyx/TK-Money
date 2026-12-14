@@ -259,18 +259,19 @@ export function createProtectedCustody(admission: BackupDevelopmentAdmission, st
     const operation = serial;
     return store.exclusive(async () => {
       const current = () => { check(); if (operation !== serial || phase !== 'ready') throw new CustodyError('invalidated'); };
-      current(); const commit = await head(); if (!commit || phase !== 'ready') throw new CustodyError('missing');
-      const keys = await load(commit);
-      let salt: Uint8Array | undefined;
+      current();
+      let salt: Uint8Array | undefined, keys: Map<Kind, Uint8Array> | undefined;
       try {
+        const commit = await head(); if (!commit || phase !== 'ready') throw new CustodyError('missing');
+        keys = await load(commit);
         current(); const device = commit.keys.find(k => k.kind === 'device')!, password = commit.keys.find(k => k.kind === 'password');
         if (password) salt = hexToBytes(password.salt!);
         const roots: V2Roots = { device: { keyId: device.keyId, root: keys.get('device')! },
           recovery: { root: keys.get('recovery')! }, ...(password ? { password: { keyId: password.keyId,
             root: keys.get('password')!, salt: salt! } } : {}) };
         const result = await work(roots, keys.get('integrity')!, commit.generation); current(); return result;
-      } catch (e) { failed(e); throw e; }
-      finally { salt?.fill(0); for (const key of keys.values()) key.fill(0); }
+      } catch (e) { if (operation === serial) failed(e); throw e; }
+      finally { salt?.fill(0); if (keys) for (const key of keys.values()) key.fill(0); }
     });
   }
   return Object.freeze({ inspect, begin, changeMode, withKeys, getSnapshot: () => Object.freeze({ phase, failure }),

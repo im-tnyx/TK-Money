@@ -45,6 +45,7 @@ export function createGoogleDriveAuthorization(admission: BackupDevelopmentAdmis
     verifyDrive(accessToken: string): Promise<{ permissionId: string }>;
   }) {
   requireBackupDevelopment(admission);
+  input = { ...input, client: Object.freeze({ ...input.client }) };
   if (!['android', 'ios'].includes(input.client.platform) || !/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(input.client.audience) ||
     !/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(input.client.nativeClientId)) fail();
   let disabled = false;
@@ -52,6 +53,13 @@ export function createGoogleDriveAuthorization(admission: BackupDevelopmentAdmis
   let status: 'unavailable' | 'disconnected' | 'connecting' | 'connected' | 'deferred' = input.native ? 'disconnected' : 'unavailable';
   const native = () => { if (!input.native) fail(); return input.native; };
   const check = (operation: number) => { requireBackupDevelopment(admission); store.assertWindow(); if (operation !== generation) fail(); };
+  function checkConfiguration() {
+    const configuration = native().configuration();
+    if (configuration.platform !== input.client.platform || configuration.audience !== input.client.audience ||
+      configuration.nativeClientId !== input.client.nativeClientId || configuration.applicationId !==
+      (input.client.platform === 'android' ? projectIdentity.androidPackage : projectIdentity.iosBundleIdentifier)) fail();
+  }
+
   async function randomId(size = 16) {
     const bytes = await input.random(size);
     try { if (!(bytes instanceof Uint8Array) || bytes.length !== size) fail(); return bytesToHex(bytes); } finally { bytes.fill(0); }
@@ -89,32 +97,37 @@ export function createGoogleDriveAuthorization(admission: BackupDevelopmentAdmis
     return !!current && current.status === 'connected' && expected.provider === 'google-drive' &&
       current.accountId === expected.accountId && current.connectionId === expected.connectionId;
   }
-  async function withAccessToken<T>(expected: CloudAdmission, work: (token: string, permissionId: string) => Promise<T>): Promise<T> {
+  async function withAccessToken<T>(expected: CloudAdmission, work: (token: string, permissionId: string, assertCurrent: () => void) => Promise<T>): Promise<T> {
     const operation = generation;
     if (disabled) fail();
     try {
       return await store.exclusive(async () => {
-        check(operation); const sdk = native(), current = await head(); check(operation);
+        check(operation); checkConfiguration(); const sdk = native(), current = await head(); check(operation);
         if (!matches(expected, current) || sdk.currentAccount() !== current.accountId) fail();
-        const raw = await store.read(prefix + 'token.' + current.tokenId); if (!raw) fail();
+        const assertSession = () => { check(operation); checkConfiguration(); if (sdk.currentAccount() !== current.accountId) fail(); };
+        assertSession(); const raw = await store.read(prefix + 'token.' + current.tokenId); if (!raw) fail();
         const value = parse(raw, ['version', 'accountId', 'connectionId', 'permissionId', 'leaseUntil', 'accessToken']);
         if (value.version !== 1 || value.accountId !== current.accountId || value.connectionId !== current.connectionId ||
           value.permissionId !== current.permissionId || !Number.isSafeInteger(value.leaseUntil) || (value.leaseUntil as number) > input.now() + 60_000 || !secret(value.accessToken)) fail();
         let token = value as unknown as Token;
         if (token.leaseUntil <= input.now()) {
           if (!sdk.refreshSilently) { status = 'deferred'; fail(); }
-          const fresh = await sdk.refreshSilently(current.accountId); check(operation);
+          const fresh = await sdk.refreshSilently(current.accountId); assertSession();
           if (!validGrant(fresh, current.accountId) || sdk.currentAccount() !== current.accountId) fail();
-          const proof = await input.verifyDrive(fresh.accessToken); check(operation);
+          const proof = await input.verifyDrive(fresh.accessToken); assertSession();
           if (proof.permissionId !== current.permissionId) fail();
           const { tokenId: _old, ...fields } = current; token = await persistToken(fresh, fields, operation);
         }
-        check(operation); if (sdk.currentAccount() !== current.accountId) fail();
-        const result = await work(token.accessToken, current.permissionId); check(operation);
+        const assertCurrent = () => {
+          assertSession(); if (token.leaseUntil <= input.now()) { status = 'deferred'; fail(); }
+        };
+        assertCurrent();
+        const result = await work(token.accessToken, current.permissionId, assertCurrent); assertSession();
         if (!matches(expected, await head()) || sdk.currentAccount() !== current.accountId) fail();
-        check(operation); status = 'connected'; return result;
+        assertSession(); status = 'connected'; return result;
       });
     } catch (error) {
+      if (operation !== generation) fail(); // A stale failure must not invalidate/publish over a newer connection.
       if (error instanceof DriveProviderError) throw error;
       if (status !== 'deferred') status = 'unavailable'; connection = null; fail();
     }
@@ -125,10 +138,7 @@ export function createGoogleDriveAuthorization(admission: BackupDevelopmentAdmis
       if (explicitConsent !== true || busy || !input.native) return false;
       busy = true; disabled = false; const operation = ++generation; connection = null; status = 'connecting';
       try {
-        const configuration = native().configuration();
-        if (configuration.platform !== input.client.platform || configuration.audience !== input.client.audience ||
-          configuration.nativeClientId !== input.client.nativeClientId || configuration.applicationId !==
-          (input.client.platform === 'android' ? projectIdentity.androidPackage : projectIdentity.iosBundleIdentifier)) fail();
+        checkConfiguration();
         const attemptId = await randomId(); check(operation);
         await store.exclusive(() => write('connection', { version: 1, status: 'connecting', attemptId }, operation));
         const nonce = await randomId(32); check(operation);
@@ -142,11 +152,11 @@ export function createGoogleDriveAuthorization(admission: BackupDevelopmentAdmis
         const proof = await input.verifyDrive(grant.accessToken); check(operation); if (!subject(proof.permissionId)) fail();
         const connectionId = await randomId(); check(operation);
         await store.exclusive(async () => {
-          check(operation); const pending = await head();
+          check(operation); checkConfiguration(); const pending = await head();
           if (pending?.status !== 'connecting' || pending.attemptId !== attemptId) fail();
           await persistToken(grant, { version: 1, status: 'connected', accountId: verified.accountId, connectionId, permissionId: proof.permissionId }, operation);
         });
-        check(operation); connection = Object.freeze({ provider: 'google-drive', accountId: verified.accountId, connectionId }); status = 'connected'; return true;
+        check(operation); checkConfiguration(); connection = Object.freeze({ provider: 'google-drive', accountId: verified.accountId, connectionId }); status = 'connected'; return true;
       } catch { if (operation === generation) { connection = null; status = 'unavailable'; } return false; }
       finally { busy = false; }
     },
@@ -167,7 +177,7 @@ export function createGoogleDriveAuthorization(admission: BackupDevelopmentAdmis
           await write('connection', { version: 1, status: 'disconnected' }, operation); });
         if (accountId && input.native && input.native.currentAccount() === accountId) {
           if (revoke) await input.native.revokeAccess(accountId); else await input.native.signOut(accountId);
-        } else if (revoke && accountId) return false;
+        } else if (revoke) return false; // Connecting/unknown account is local disconnect only, never verified revocation.
         return operation === generation;
       } catch { return false; } // Local invalidation remains effective; no unverified remote revocation claim.
     },

@@ -16,6 +16,7 @@ import { driveImage, fakeDrive } from '../fixtures/google-drive-candidate';
 import type { VerifiedLocalArtifact } from '../../src/data/backup/cloud-coordinator';
 const now = '2026-12-14T00:00:00.000Z';
 async function setup(artifact: VerifiedLocalArtifact) {
+  let currentAccount = 'synthetic-subject', badConfiguration = false;
   const drive = fakeDrive(), f = protectedFixture(), database = hostSqlite(':memory:');
   const manager = createDurableCloudJournal(candidateAdmission(), await createNativeBackupMetadata(database), work => work(new Uint8Array(32).fill(20)));
   await manager.initializeVerifiedEmpty(); const runtime = await manager.fenceRuntime();
@@ -23,7 +24,7 @@ async function setup(artifact: VerifiedLocalArtifact) {
     client: { platform: 'android', audience: 'synthetic-audience.apps.googleusercontent.com', nativeClientId: 'synthetic-native.apps.googleusercontent.com' },
     random: candidateRandom, now: () => Date.parse(now), verifyIdentity: async () => ({ accountId: 'synthetic-subject' }),
     verifyDrive: token => verifyGoogleDriveAccess(drive.http, token),
-    native: { configuration: () => ({ platform: 'android', audience: 'synthetic-audience.apps.googleusercontent.com', nativeClientId: 'synthetic-native.apps.googleusercontent.com', applicationId: 'com.tanik' }), currentAccount: () => 'synthetic-subject', authenticate: async () => ({ status: 'authenticated', idToken: 'synthetic-id-token' }),
+    native: { configuration: () => ({ platform: 'android', audience: 'synthetic-audience.apps.googleusercontent.com', nativeClientId: 'synthetic-native.apps.googleusercontent.com', applicationId: badConfiguration ? 'different.app' : 'com.tanik' }), currentAccount: () => currentAccount, authenticate: async () => ({ status: 'authenticated', idToken: 'synthetic-id-token' }),
       authorizeDrive: async () => ({ accountId: 'synthetic-subject', accessToken: 'synthetic-token', grantedScopes: [GOOGLE_DRIVE_APPDATA_SCOPE], expiresAt: Date.parse(now) + 3_600_000 }),
       signOut: async () => {}, revokeAccess: async () => {} },
   });
@@ -33,7 +34,7 @@ async function setup(artifact: VerifiedLocalArtifact) {
     platform: 'android', http: drive.http, authorization, journal, createEncrypted: create ?? (async () => artifact), loadEncrypted: async () => artifact,
     operationId: async () => (++operation).toString(16).padStart(32, '0'), recoverableCustody: async () => true, scheduledDue: async () => false, now: () => now,
   });
-  return { drive, manager, runtime, authorization, factory, database, f };
+  return { drive, manager, runtime, authorization, factory, database, f, setAccount(value: string) { currentAccount = value; }, setBadConfiguration() { badConfiguration = true; } };
 }
 
 test('real v2 encrypted artifact + durable coordinator reserves remote ID before effect and authenticates remote bytes before account receipt', async () => driveImage(async ({ artifact, payload, code }) => {
@@ -193,4 +194,40 @@ test('large encrypted artifact uses one bounded resumable session and one media 
     const latest = await h.runtime.journal.latest((await h.authorization.admit())!); assert.ok(latest);
     assert.ok(!JSON.stringify(latest).includes('upload_id') && !JSON.stringify(latest).includes('synthetic-token'));
   } finally { await h.database.closeAsync(); }
+}));
+
+
+for (const effect of ['POST', 'PUT'] as const) test(`delayed principal probe blocks ${effect} after disconnect, account switch or native reconfiguration`, async () => driveImage(async ({ artifact: original, payload, code }) => {
+  let artifact = original;
+  if (effect === 'PUT') {
+    const image = { ...payload, preferences: payload.preferences.map(([key, value], index) => [key, index ? value : 'x'.repeat(3 * 1024 * 1024)] as const) };
+    const root = decodeRecoveryCode(code), device = await candidateRandom(32); let content: string;
+    try { content = await sealV2Backup(image, 'off', { device: { keyId: '1'.repeat(32), root: device }, recovery: { root } }, candidateRandom); }
+    finally { root.fill(0); device.fill(0); }
+    artifact = { id: inspectV2StructureForReview(content).header.backupId, createdAt: image.createdAt, content, digest: backupDigest(content),
+      verifyRemote: async (raw: string) => { assert.deepEqual(await openV2Backup(raw, { kind: 'recovery-code', code }), image); } };
+  }
+  for (const invalidation of ['disconnect', 'account', 'configuration'] as const) {
+    const h = await setup(artifact);
+    try {
+      const transport = h.drive.http.request; let entered!: () => void, release!: () => void, paused = false;
+      const signal = new Promise<void>(r => { entered = r; }), waiting = new Promise<void>(r => { release = r; });
+      (h.drive.http as { request: typeof transport }).request = async request => {
+        const response = await transport(request);
+        if (!paused && new URL(request.url).pathname.endsWith('/about') &&
+          (await h.runtime.journal.pending())?.phase === 'uploading' && (effect === 'POST' || h.drive.requests.some(r => r.url.includes('uploadType=resumable')))) {
+          paused = true; entered(); await waiting;
+        }
+        return response;
+      };
+      const candidate = h.factory(), running = candidate.coordinator.manual(); await signal;
+      let disconnected: Promise<boolean> | undefined;
+      if (invalidation === 'disconnect') { disconnected = h.authorization.disconnect(); assert.equal(h.authorization.getSnapshot().connection, null); }
+      else if (invalidation === 'account') h.setAccount('different-subject'); else h.setBadConfiguration();
+      release(); assert.equal(await running, false); if (disconnected) assert.equal(await disconnected, true);
+      assert.equal(h.drive.counts().uploads, 0); assert.equal(h.drive.requests.filter(r => r.method === effect).length, 0);
+      assert.equal(candidate.coordinator.getSnapshot().receipt, null);
+      assert.equal((await h.runtime.journal.pending())?.phase, 'uncertain'); // Durable boundary stays conservative; no new media write.
+    } finally { await h.database.closeAsync(); }
+  }
 }));

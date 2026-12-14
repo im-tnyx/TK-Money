@@ -129,3 +129,12 @@ test('invalidation during an admitted asynchronous key operation suppresses the 
   await assert.rejects(custody.withKeys(async keys => { roots = keys.device.root; custody.invalidate(); await Promise.resolve(); return 'must not publish'; }));
   assert.ok(roots?.every(v => v === 0)); assert.equal(custody.getSnapshot().phase, 'invalidated');
 });
+
+test('key loss during an admitted operation retires stale Ready and preserves enrollment history', async () => {
+  for (const complete of [false, true]) {
+    const f = protectedFixture(), custody = make(f), draft = await custody.begin('off'); await draft.confirm(draft.code);
+    if (complete) f.records.clear(); else f.records.delete([...f.records.keys()].find(k => k.endsWith('.device'))!);
+    await assert.rejects(custody.withKeys(async () => {})); assert.equal(custody.getSnapshot().phase, 'recovery-required');
+    await assert.rejects(make(f).begin('off'));
+  }
+});

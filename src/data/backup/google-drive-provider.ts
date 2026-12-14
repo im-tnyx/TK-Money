@@ -7,7 +7,7 @@ import { fitsUtf8 } from './byte-bounds';
 import type { CloudAdmission, CloudPending, VerifiedLocalArtifact } from './cloud-coordinator';
 import type { DriveHttp, DriveResponse } from '../../platform/backup/google-drive-http';
 export type GoogleDriveCredentials = Readonly<{
-  withAccessToken<T>(admission: CloudAdmission, work: (token: string, permissionId: string) => Promise<T>): Promise<T>;
+  withAccessToken<T>(admission: CloudAdmission, work: (token: string, permissionId: string, assertCurrent: () => void) => Promise<T>): Promise<T>;
   invalidate(): void;
 }>;
 export { DriveProviderError } from './google-drive-errors';
@@ -52,10 +52,11 @@ export function createGoogleDriveProvider(admission: BackupDevelopmentAdmission,
   async function request(account: CloudAdmission, method: 'GET' | 'POST' | 'PUT', url: string, maximumBytes = 256 * 1024, body?: string, contentType?: string, uploadLength?: number): Promise<DriveResponse> {
     requireBackupDevelopment(admission); if (account.provider !== 'google-drive') invalid();
     try {
-      return await input.credentials.withAccessToken(account, async (token, permissionId) => {
+      return await input.credentials.withAccessToken(account, async (token, permissionId, assertCurrent) => {
         // Bind every operation to the verified Drive principal as well as the signed Google subject/session.
-        const proof = await input.http.request({ method: 'GET', url: base + 'about?fields=user(permissionId)', token, maximumBytes: 16 * 1024 }); status(proof);
+        const proof = await input.http.request({ method: 'GET', url: base + 'about?fields=user(permissionId)', token, maximumBytes: 16 * 1024 }); assertCurrent(); status(proof);
         if ((json(proof).user as { permissionId?: unknown })?.permissionId !== permissionId) invalid();
+        assertCurrent(); // No new POST/PUT/read after an awaited principal probe loses admission.
         const result = await input.http.request({ method, url, token, maximumBytes, body, contentType, uploadLength }); status(result, method === 'GET'); return result;
       });
     } catch (error) {
