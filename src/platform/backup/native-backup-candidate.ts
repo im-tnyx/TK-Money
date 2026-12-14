@@ -1,5 +1,8 @@
+import { createGoogleDriveBackupCandidate } from '../../data/backup/google-drive-candidate';
+import type { DriveHttp } from './google-drive-http';
+import { createGoogleDriveAuthorization } from '../../data/backup/google-drive-authorization';
 import { openNativeEnrollmentHistory } from './native-enrollment-history';
-import type { GenesisEvidence, EnrollmentInventory } from '../../data/backup/enrollment-history';
+import type { GenesisEvidence, RemoteEnrollmentEvidence } from '../../data/backup/enrollment-history';
 import { admitBackupDevelopment, requireBackupDevelopment, type BackupDevelopmentAdmission } from '../../data/backup/development-admission';
 import { createProtectedCustody, CustodyError } from '../../data/backup/protected-custody';
 import { createDurableCloudJournal } from '../../data/backup/durable-cloud-journal';
@@ -13,7 +16,7 @@ import { createNativeBackupMetadata } from './native-backup-metadata';
 
 /** Explicit harness entry only. Never called by startup, the Backup UI, providers, or TaskManager. */
 export async function openNativeBackupCandidate(input: {
-  genesis?: { installation: GenesisEvidence['installation']; remoteInventory(): Promise<EnrollmentInventory> };
+  genesis?: { installation: GenesisEvidence['installation']; remoteInventory(): Promise<RemoteEnrollmentEvidence> };
   syntheticData: true; androidBackupExclusionVerified: boolean; admission: V10RuntimeAdmission;
   owner: { captureBackup<T>(work: (capture: () => Promise<DatabaseSnapshot>) => Promise<T>): Promise<T>;
     backupUnavailableReason(): string | null };
@@ -51,7 +54,7 @@ export async function openNativeBackupCandidate(input: {
     const metadataPort = await createNativeBackupMetadata(metadata);
     const history = await openNativeEnrollmentHistory(metadata, {
       installation: input.genesis?.installation ?? 'unknown',
-      remoteInventory: input.genesis?.remoteInventory ?? (async () => 'unavailable'),
+      remoteInventory: input.genesis?.remoteInventory ?? (async () => ({ inventory: 'unavailable', isCurrent: () => false })),
       async localInventory() {
         try {
           const { Directory } = await import('expo-file-system');
@@ -81,13 +84,32 @@ export async function openNativeBackupCandidate(input: {
     const artifacts = createDevelopmentV2Artifacts(admission, files, work => custody.withKeys(roots => work(roots)), getRandomBytesAsync);
     const journal = createDurableCloudJournal(admission, metadataPort,
       work => custody.withKeys((_roots, integrity) => work(integrity)));
+    async function createArtifact(operationId: string) {
+      requireBackupDevelopment(admission); assertWindow();
+      const payload = await captureDevelopmentBackupPayload(input.owner, withBackupPreferences, assertWindow, () => new Date().toISOString());
+      return artifacts.create(operationId, async () => payload);
+    }
     const subscription = AppState.addEventListener('change', state => { if (state !== 'active') custody.invalidate(); });
     return Object.freeze({ admission, custody, journal,
+      createGoogleAuthorization(options: Parameters<typeof createGoogleDriveAuthorization>[2]) {
+        assertWindow(); return createGoogleDriveAuthorization(admission, store, options);
+      },
       async loadArtifact(artifactId: string) { assertWindow(); return artifacts.load(artifactId); },
-      async createArtifact(operationId: string) {
-        requireBackupDevelopment(admission); assertWindow();
-        const payload = await captureDevelopmentBackupPayload(input.owner, withBackupPreferences, assertWindow, () => new Date().toISOString());
-        return artifacts.create(operationId, async () => payload);
+      createArtifact,
+      async createGoogleDriveCandidate(authorization: ReturnType<typeof createGoogleDriveAuthorization>, http: DriveHttp) {
+        assertWindow(); const runtime = await journal.fenceRuntime();
+        return createGoogleDriveBackupCandidate(admission, {
+          platform: input.admission.platform, journal: runtime.journal, authorization, http,
+          createEncrypted: createArtifact, loadEncrypted: artifacts.load,
+          recoverableCustody: async () => await custody.inspect() === 'ready',
+          scheduledDue: async () => false, // No OS scheduler admission is issued by a development harness.
+          now: () => new Date().toISOString(),
+          async operationId() {
+            const bytes = await getRandomBytesAsync(16);
+            try { if (bytes.length !== 16) throw new CustodyError('unavailable'); return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(''); }
+            finally { bytes.fill(0); }
+          },
+        });
       },
       async close() { closed = true; custody.invalidate(); subscription.remove(); await Promise.allSettled([journalDatabase.closeAsync(), lock.closeAsync()]); },
     });

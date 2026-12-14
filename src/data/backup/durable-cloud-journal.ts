@@ -32,7 +32,9 @@ function validPending(v: unknown): v is CloudPending {
   const empty = v.artifactId === null && v.digest === null && v.createdAt === null;
   const image = id(v.artifactId) && digest(v.digest) && time(v.createdAt);
   if (v.phase === 'claimed') return empty && v.remoteId === null;
-  if (v.phase === 'prepared' || v.phase === 'uploading') return image && v.remoteId === null;
+  if (v.phase === 'prepared') return image && v.remoteId === null;
+  if (v.phase === 'reserved') return image && text(v.remoteId);
+  if (v.phase === 'uploading') return image && (v.remoteId === null || text(v.remoteId));
   if (v.phase === 'observed') return image && text(v.remoteId);
   if (v.phase === 'uncertain') return (empty || image) && (v.remoteId === null || image && text(v.remoteId));
   return false;
@@ -59,7 +61,7 @@ function mac(key: Uint8Array, body: string) {
   return bytesToHex(hmac(sha256, key, utf8ToBytes('tkmoney-backup-journal-v1\n' + body)));
 }
 function encode(state: State, key: Uint8Array) {
-  validate(state); const body = JSON.stringify(state);
+  validate(state); const body = JSON.stringify(state); if (!fitsUtf8(body, limit)) reject();
   const raw = JSON.stringify({ version: 1, body, tag: mac(key, body) }); if (!fitsUtf8(raw, limit)) reject(); return raw;
 }
 function decode(raw: string | null, key: Uint8Array): State {
@@ -111,6 +113,8 @@ export function createDurableCloudJournal(admission: BackupDevelopmentAdmission,
           if (!same(a, next)) reject();
           const own = s.pendingGeneration === generation;
           const allowed = own && before.phase === 'claimed' && next.phase === 'prepared' ||
+            own && before.phase === 'prepared' && next.phase === 'reserved' && before.artifactId === next.artifactId &&
+              before.digest === next.digest && before.createdAt === next.createdAt ||
             own && ['uploading', 'observed'].includes(before.phase) && next.phase === 'uncertain' && same({ ...before, phase: 'uncertain' }, next) ||
             ['uploading', 'uncertain', 'observed'].includes(before.phase) && !!before.artifactId && next.phase === 'observed' &&
               before.artifactId === next.artifactId && before.digest === next.digest && before.createdAt === next.createdAt &&
@@ -119,7 +123,7 @@ export function createDurableCloudJournal(admission: BackupDevelopmentAdmission,
           s.pending = next; // Reconciliation may observe a fenced operation, never re-upload it.
         }, generation),
         beginUpload: (before, kind) => transaction(s => {
-          owned(s, before); if (before.phase !== 'prepared' || !['manual', 'scheduled'].includes(kind)) reject();
+          owned(s, before); if (!['prepared', 'reserved'].includes(before.phase) || !['manual', 'scheduled'].includes(kind)) reject();
           if (kind === 'scheduled') {
             const schedule = s.schedule;
             if (!schedule || !schedule.enabled || !schedule.due || !schedule.maintenance ||
@@ -129,11 +133,12 @@ export function createDurableCloudJournal(admission: BackupDevelopmentAdmission,
           s.pending = { ...before, phase: 'uploading' }; return s.pending;
         }, generation),
         abandonBeforeUpload: before => transaction(s => {
-          owned(s, before); if (!['claimed', 'prepared'].includes(before.phase)) reject(); s.pending = null; s.pendingGeneration = null;
+          owned(s, before); if (!['claimed', 'prepared', 'reserved'].includes(before.phase)) reject(); s.pending = null; s.pendingGeneration = null;
         }, generation),
         recoverInactiveBeforeUpload: before => transaction(s => {
           expected(s, before);
-          if (s.pendingGeneration === generation || !['claimed', 'prepared'].includes(before.phase)) return false;
+          if (s.pendingGeneration === generation || !(['claimed', 'prepared', 'reserved'].includes(before.phase) ||
+            before.phase === 'uncertain' && before.artifactId === null && before.remoteId === null)) return false;
           s.pending = null; s.pendingGeneration = null; return true;
         }, generation),
         complete: (before, receipt) => transaction(s => {

@@ -103,10 +103,12 @@ export function createProtectedCustody(admission: BackupDevelopmentAdmission, st
   }
   async function inspect(): Promise<EnrollmentPhase> {
     const operation = serial;
+    let proof: Awaited<ReturnType<EnrollmentHistory['prepare']>>;
+    try { proof = await store.history.prepare(); } catch { if (operation === serial) failed(new CustodyError('missing')); return phase; }
     const current = () => { check(); if (operation !== serial) throw new CustodyError('invalidated'); };
     return store.exclusive(async () => {
       try {
-        const active = await head(), raw = await read('intent'); current();
+        current(); const active = await head(), raw = await read('intent'); current();
         if (raw !== null) {
           const pending = parse(raw);
           if (!object(pending, ['version', 'generation', 'phase', 'commit', 'previousGeneration']) || pending.version !== 1 || !hexId(pending.generation) ||
@@ -136,19 +138,20 @@ export function createProtectedCustody(admission: BackupDevelopmentAdmission, st
           }
         }
         if (!active) {
-          if (await store.history.inspect() !== 'first-enrollment') throw new CustodyError('missing'); current();
+          if (await store.history.inspect(proof) !== 'first-enrollment') throw new CustodyError('missing'); current();
           phase = 'unconfigured'; return phase;
         }
         const keys = await load(active); for (const key of keys.values()) key.fill(0); current();
         await store.history.recordExisting(); current();
         failure = null; phase = 'ready'; return phase;
-      } catch (e) { failed(e); return phase; }
+      } catch (e) { if (operation === serial) failed(e); return phase; }
     });
   }
   async function begin(mode: 'off' | 'on', password?: string) {
     if (mode !== 'off' && mode !== 'on' || (mode === 'on') !== (typeof password === 'string')) throw new CustodyError('unavailable');
     const operation = ++serial;
     cancelDraft?.(); cancelDraft = undefined;
+    const proof = await store.history.prepare();
     return store.exclusive(async () => {
       let draft: Awaited<ReturnType<typeof prepareRecoveryEnrollment>> | undefined;
       const keys = new Map<Kind, Uint8Array>();
@@ -156,8 +159,8 @@ export function createProtectedCustody(admission: BackupDevelopmentAdmission, st
       try {
         // A durable intent, even without a key, blocks silent replacement after interruption.
         if (await head() || await read('intent') !== null) throw new CustodyError('unavailable');
-        if (await store.history.inspect() !== 'first-enrollment') throw new CustodyError('missing');
-        await store.history.reserve(); current(); // Durable nonsecret marker commits BEFORE key entropy. No cross-store atomicity assumed.
+        if (await store.history.inspect(proof) !== 'first-enrollment') throw new CustodyError('missing');
+        await store.history.reserve(proof); current(); // Durable nonsecret marker commits BEFORE key entropy. No cross-store atomicity assumed.
         const generated = await random(16);
         let generation: string;
         try { if (generated.length !== 16) throw new CustodyError('unavailable'); generation = bytesToHex(generated); }

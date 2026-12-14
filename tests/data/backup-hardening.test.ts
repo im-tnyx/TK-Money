@@ -1,3 +1,6 @@
+import { hmac } from '@noble/hashes/hmac.js';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createProtectedCustody } from '../../src/data/backup/protected-custody';
@@ -31,13 +34,17 @@ test('first genesis requires verified local/journal/remote inventory and confirm
   }
 });
 
-test('native-shaped durable genesis guard survives all protected loss, interrupted first entropy and retained unauthenticated journal', async () => {
+test('native-shaped durable genesis guard survives all protected loss, interrupted first entropy and retained unauthenticated journal', { timeout: 5000 }, async () => {
   const db = hostSqlite(':memory:');
   try {
     const metadata = await createNativeBackupMetadata(db);
-    const history = await openNativeEnrollmentHistory(db, { installation: 'confirmed-new-synthetic', localInventory: async () => 'verified-empty', remoteInventory: async () => 'verified-empty' });
+    const f = protectedFixture();
+    const history = await openNativeEnrollmentHistory(db, { installation: 'confirmed-new-synthetic', localInventory: async () => 'verified-empty',
+      remoteInventory: () => f.store.exclusive(async () => ({ inventory: 'verified-empty', isCurrent: () => true })) });
     assert.equal(await history.inspect(), 'first-enrollment');
-    const f = protectedFixture(); const store = { ...f.store, history };
+    let current = true; const scoped = await openNativeEnrollmentHistory(db, { installation: 'confirmed-new-synthetic', localInventory: async () => 'verified-empty', remoteInventory: async () => ({ inventory: 'verified-empty', isCurrent: () => current }) });
+    const proof = await scoped.prepare(); current = false; await assert.rejects(scoped.reserve(proof));
+    const store = { ...f.store, history };
     const c = createProtectedCustody(candidateAdmission(), store, async () => { throw new Error('crash before entropy'); });
     await assert.rejects(c.begin('off')); assert.equal(await history.inspect(), 'previous-enrollment');
     assert.equal(await createProtectedCustody(candidateAdmission(), store, candidateRandom).inspect(), 'recovery-required');
@@ -45,7 +52,7 @@ test('native-shaped durable genesis guard survives all protected loss, interrupt
     const other = hostSqlite(':memory:');
     try {
       const port = await createNativeBackupMetadata(other); await port.transact(() => ({ next: 'retained signed journal, no replacement integrity root', result: null }));
-      const prior = await openNativeEnrollmentHistory(other, { installation: 'confirmed-new-synthetic', localInventory: async () => 'verified-empty', remoteInventory: async () => 'verified-empty' });
+      const prior = await openNativeEnrollmentHistory(other, { installation: 'confirmed-new-synthetic', localInventory: async () => 'verified-empty', remoteInventory: async () => ({ inventory: 'verified-empty', isCurrent: () => true }) });
       assert.equal(await prior.inspect(), 'recovery-required'); await assert.rejects(prior.reserve());
     } finally { await other.closeAsync(); }
     // Marker itself contains no secrets; metadata has no automatic journal genesis side effect.
@@ -73,7 +80,8 @@ for (const fault of ['filesystem', 'encryption', 'advance-before', 'advance-afte
   test(`actual durable journal preserves pre/post upload authority after ${fault} failure and fenced restart`, async () => {
     const db = hostSqlite(':memory:');
     try {
-      const m = createDurableCloudJournal(candidateAdmission(), await createNativeBackupMetadata(db), work => work(new Uint8Array(32).fill(20)));
+      const metadata = await createNativeBackupMetadata(db);
+      const m = createDurableCloudJournal(candidateAdmission(), metadata, work => work(new Uint8Array(32).fill(20)));
       await m.initializeVerifiedEmpty(); const owner = await m.fenceRuntime(); let uploaded = 0;
       const journal: CloudJournal = { ...owner.journal,
         async advance(before, next) {
@@ -90,8 +98,15 @@ for (const fault of ['filesystem', 'encryption', 'advance-before', 'advance-afte
         operationId: async () => '1'.repeat(32), createEncrypted: async () => { if (['filesystem', 'encryption'].includes(fault)) throw new Error('synthetic'); return image; },
         loadEncrypted: async () => image, uploadOnce: async () => { uploaded++; return 'remote'; }, findRemote: async () => null, readRemote: async () => content, now: () => at });
       assert.equal(await coordinator.manual(), false); assert.equal(uploaded, 0);
-      const pending = (await owner.journal.pending())!;
+      let pending = (await owner.journal.pending())!;
       assert.equal(pending.phase, fault === 'begin-after' ? 'uncertain' : ['filesystem', 'encryption', 'advance-before'].includes(fault) ? 'claimed' : 'prepared');
+      if (fault === 'filesystem') {
+        // Emulate the authenticated legacy catch-handler record from the reviewed defect, without weakening new transitions.
+        await metadata.transact(raw => { const envelope = JSON.parse(raw!), state = JSON.parse(envelope.body); state.pending.phase = 'uncertain';
+          const body = JSON.stringify(state), tag = bytesToHex(hmac(sha256, new Uint8Array(32).fill(20), utf8ToBytes('tkmoney-backup-journal-v1\n' + body)));
+          return { next: JSON.stringify({ version: 1, body, tag }), result: null }; });
+        pending = (await owner.journal.pending())!; assert.equal(pending.artifactId, null);
+      }
       const next = await m.fenceRuntime(); const released = await next.journal.recoverInactiveBeforeUpload(pending);
       assert.equal(released, fault !== 'begin-after');
       if (released) assert.equal(await next.journal.claim({ ...pending, operationId: '3'.repeat(32), phase: 'claimed', artifactId: null, digest: null, createdAt: null, remoteId: null }), true);

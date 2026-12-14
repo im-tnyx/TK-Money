@@ -2,6 +2,10 @@
 
 Status: inactive synthetic/development candidate. No production enrollment, provider, scheduler, destructive operation, APK build or publication is authorized. Physical Android/iOS acceptance and physical KDF approval are **NOT_RUN**. Host SQLite/Node/Noble tests and Metro bundles cannot satisfy those gates. DBR.01 is incomplete; next milestone is DBR.07 Google Drive Integration after custody/recovery/provider prerequisites.
 
+## Corrective history and provider checkpoint
+
+The original candidate's shared-invalidating protected intent/commit alone could not distinguish total custody loss. [Corrective hardening and Google Drive candidate](GOOGLE-DRIVE-BACKUP.md) supersedes that genesis assumption: a separate nonsecret durable marker, verified local/journal/remote inventory and explicit first-install provenance now precede key entropy. Default unknown/remote-unavailable state requires recovery. Reinstall/new-device empty local storage never proves remote absence. Actual provider/native acceptance remains NOT_RUN; existing UI and all activation gates remain closed.
+
 ## Executable entry and prerequisites
 
 `src/platform/backup/native-backup-candidate.ts` exports `openNativeBackupCandidate()`. It is never imported by app startup, the approved Data & Backup UI or TaskManager. Call it only in a separately authorized isolated development binary with synthetic financial data, the existing issued development runtime admission, the canonical V11 owner, an active foreground window and `syntheticData: true`. It refuses Expo Go custody admission, production, web, forged admissions and unsupported runtime/owner states. Public development facts and WeakSet capabilities are application admission controls, not a sandbox against arbitrary code execution inside the app.
@@ -16,6 +20,7 @@ import { validateNativeBackupCandidate } from '../../src/platform/backup/native-
 
 const candidate = await openNativeBackupCandidate({
   syntheticData: true,
+  genesis: { installation: 'confirmed-new-synthetic', remoteInventory: verifiedRemoteInventory },
   androidBackupExclusionVerified: verifiedAndroidBinaryBackupRules,
   admission: existingIssuedDevelopmentAdmission,
   owner: existingSyntheticV11Owner,
@@ -28,7 +33,7 @@ try {
 }
 ```
 
-The executable harness creates a fresh Off enrollment, confirms its synthetic recovery code once, creates an authenticated v2 artifact through the canonical snapshot/preference barrier, opens it using only the code, authenticates the artifact with custody, initializes an explicitly empty journal and times the candidate KDF. It never returns/logs the recovery code/password/roots. Automatic self-confirmation is a synthetic integration check, **not** approved enrollment UX or evidence of independently retained recovery material. `peakMemory` remains NOT_MEASURED; `physicalCrossDevice` remains NOT_RUN. Run on a fresh disposable synthetic installation; an existing intent/commit refuses new first enrollment. Do not delete retained custody to repeat it.
+The injected verifiedRemoteInventory returns `{ inventory, isCurrent }`, where inventory is verified-empty/retained/unavailable and isCurrent is a synchronous account/session validity check. Network/token acquisition occurs before the custody lock; the resulting proof is single-use and time-bounded. It must establish complete account-scoped remote inventory (or an explicitly synthetic test authority for a labeled fixture), never infer empty from missing local data. The executable harness creates a fresh Off enrollment, confirms its synthetic recovery code once, creates an authenticated v2 artifact through the canonical snapshot/preference barrier, opens it using only the code, authenticates the artifact with custody, initializes an explicitly empty journal and times the candidate KDF. It never returns/logs the recovery code/password/roots. Automatic self-confirmation is a synthetic integration check, **not** approved enrollment UX or evidence of independently retained recovery material. `peakMemory` remains NOT_MEASURED; `physicalCrossDevice` remains NOT_RUN. Run on a fresh disposable synthetic installation; an existing intent/commit refuses new first enrollment. Do not delete retained custody to repeat it.
 
 For host regressions:
 
