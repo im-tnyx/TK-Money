@@ -1,6 +1,8 @@
 import { createGoogleDriveBackupCandidate } from '../../data/backup/google-drive-candidate';
 import type { DriveHttp } from './google-drive-http';
 import { createGoogleDriveAuthorization } from '../../data/backup/google-drive-authorization';
+import type { createGoogleDriveProvider } from '../../data/backup/google-drive-provider';
+import type { CloudJournal } from '../../data/backup/cloud-coordinator';
 import { openNativeEnrollmentHistory } from './native-enrollment-history';
 import type { GenesisEvidence, RemoteEnrollmentEvidence } from '../../data/backup/enrollment-history';
 import { admitBackupDevelopment, requireBackupDevelopment, type BackupDevelopmentAdmission } from '../../data/backup/development-admission';
@@ -90,28 +92,42 @@ export async function openNativeBackupCandidate(input: {
       return artifacts.create(operationId, async () => payload);
     }
     const subscription = AppState.addEventListener('change', state => { if (state !== 'active') custody.invalidate(); });
+    async function createGoogleDriveCandidate(authorization: ReturnType<typeof createGoogleDriveAuthorization>, http: DriveHttp,
+      provider?: (journal: CloudJournal) => ReturnType<typeof createGoogleDriveProvider>) {
+      assertWindow(); const runtime = await journal.fenceRuntime();
+      return createGoogleDriveBackupCandidate(admission, {
+        platform: input.admission.platform, journal: runtime.journal, authorization, http, provider: provider?.(runtime.journal),
+        createEncrypted: createArtifact, loadEncrypted: artifacts.load,
+        recoverableCustody: async () => await custody.inspect() === 'ready', scheduledDue: async () => false,
+        now: () => new Date().toISOString(),
+        async operationId() {
+          const bytes = await getRandomBytesAsync(16);
+          try { if (bytes.length !== 16) throw new CustodyError('unavailable'); return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(''); }
+          finally { bytes.fill(0); }
+        },
+      });
+    }
+    const nativeGoogle = new Set<{ close(): void }>();
+    let nativeGoogleOpening = false;
     return Object.freeze({ admission, custody, journal,
       createGoogleAuthorization(options: Parameters<typeof createGoogleDriveAuthorization>[2]) {
         assertWindow(); return createGoogleDriveAuthorization(admission, store, options);
       },
       async loadArtifact(artifactId: string) { assertWindow(); return artifacts.load(artifactId); },
       createArtifact,
-      async createGoogleDriveCandidate(authorization: ReturnType<typeof createGoogleDriveAuthorization>, http: DriveHttp) {
-        assertWindow(); const runtime = await journal.fenceRuntime();
-        return createGoogleDriveBackupCandidate(admission, {
-          platform: input.admission.platform, journal: runtime.journal, authorization, http,
-          createEncrypted: createArtifact, loadEncrypted: artifacts.load,
-          recoverableCustody: async () => await custody.inspect() === 'ready',
-          scheduledDue: async () => false, // No OS scheduler admission is issued by a development harness.
-          now: () => new Date().toISOString(),
-          async operationId() {
-            const bytes = await getRandomBytesAsync(16);
-            try { if (bytes.length !== 16) throw new CustodyError('unavailable'); return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(''); }
-            finally { bytes.fill(0); }
-          },
-        });
+      createGoogleDriveCandidate,
+      async createNativeGoogleDrive() {
+        assertWindow(); if (nativeGoogleOpening || nativeGoogle.size) throw new CustodyError('unavailable');
+        nativeGoogleOpening = true;
+        try {
+          const { openNativeGoogleDriveDevelopment } = await import('./native-google-development');
+          const binding = await openNativeGoogleDriveDevelopment({ admission, assertWindow, createCloud: createGoogleDriveCandidate,
+            createAuthorization: options => createGoogleDriveAuthorization(admission, store, options) });
+          try { assertWindow(); } catch (error) { binding.close(); throw error; }
+          nativeGoogle.add(binding); return binding;
+        } finally { nativeGoogleOpening = false; }
       },
-      async close() { closed = true; custody.invalidate(); subscription.remove(); await Promise.allSettled([journalDatabase.closeAsync(), lock.closeAsync()]); },
+      async close() { closed = true; for (const binding of nativeGoogle) binding.close(); nativeGoogle.clear(); custody.invalidate(); subscription.remove(); await Promise.allSettled([journalDatabase.closeAsync(), lock.closeAsync()]); },
     });
   } catch (error) { await Promise.allSettled([metadata?.closeAsync(), lock.closeAsync()]); throw error; }
 }

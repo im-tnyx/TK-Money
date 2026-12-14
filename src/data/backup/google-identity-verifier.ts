@@ -1,6 +1,8 @@
 /** Standard WebCrypto only. Native Hermes capability must be reviewed; no insecure JWT-decoding fallback. */
 export function createGoogleIdentityVerifier(input: { subtle: SubtleCrypto | null; now(): number;
-  keys(): Promise<readonly JsonWebKey[]> }) {
+  keys(): Promise<readonly JsonWebKey[]>;
+  /** Standard native RSA implementation only; the same strict claims/JWKS checks still run here. */
+  verifyNative?: (jwk: JsonWebKey, data: Uint8Array, signature: Uint8Array) => Promise<boolean> }) {
   function fail(): never { throw new Error('Google identity verification unavailable'); }
   function decode(value: string) {
     if (!/^[A-Za-z0-9_-]+$/.test(value) || value.length > 16_384) fail();
@@ -10,7 +12,7 @@ export function createGoogleIdentityVerifier(input: { subtle: SubtleCrypto | nul
     } catch { fail(); }
   }
   return async (token: string, expected: { audience: string; nonce: string; authorizedParty?: string }): Promise<{ accountId: string }> => {
-    if (!input.subtle || typeof token !== 'string' || token.length > 16_384) fail();
+    if ((!input.subtle && !input.verifyNative) || typeof token !== 'string' || token.length > 16_384) fail();
     const parts = token.split('.'); if (parts.length !== 3) fail();
     let header: Record<string, unknown>, claims: Record<string, unknown>;
     try {
@@ -31,8 +33,13 @@ export function createGoogleIdentityVerifier(input: { subtle: SubtleCrypto | nul
     const jwk = matching[0];
     if (jwk.kty !== 'RSA' || jwk.alg !== 'RS256' || jwk.use !== 'sig' || jwk.d || !jwk.n || !jwk.e || jwk.n.length < 342 || jwk.n.length > 1400) fail();
     try {
-      const key = await input.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
-      if (!await input.subtle.verify('RSASSA-PKCS1-v1_5', key, decode(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]))) fail();
+      const data = new TextEncoder().encode(parts[0] + '.' + parts[1]), signature = decode(parts[2]);
+      if (input.verifyNative) {
+        if (!await input.verifyNative(jwk, data, signature)) fail();
+      } else {
+        const key = await input.subtle!.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+        if (!await input.subtle!.verify('RSASSA-PKCS1-v1_5', key, signature, data)) fail();
+      }
     } catch { fail(); }
     if ((claims.exp as number) <= Math.floor(input.now() / 1000)) fail();
     return Object.freeze({ accountId: claims.sub as string });

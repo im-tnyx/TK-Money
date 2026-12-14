@@ -18,7 +18,7 @@ const registry = globalThis as typeof globalThis & { [key]?: WeakMap<Owner, Retu
 if (!registry[key]) Object.defineProperty(registry, key, { value: new WeakMap(), writable: false, configurable: false });
 /** Fixed memory-only scratch connection, NOT a second opener for the active DB.
  * The pinned SDK explicitly special-cases :memory: before path resolution. */
-async function openMemoryValidation(): Promise<SqliteDriver> {
+export async function openMemoryValidation(): Promise<SqliteDriver> {
   const { openDatabaseAsync } = await import('expo-sqlite');
   const db = await openDatabaseAsync(':memory:', { useNewConnection: true, enableChangeListener: false });
   if (db.databasePath !== ':memory:') { await db.closeAsync(); throw new Error('Isolated validation unavailable'); }

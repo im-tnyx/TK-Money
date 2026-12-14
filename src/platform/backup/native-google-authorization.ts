@@ -1,6 +1,6 @@
 import type { NativeGoogleAuthorization } from '../../data/backup/google-drive-authorization';
 /** Lazy native boundary: no auth package import in Expo Go or startup. A reviewed SDK bridge is supplied explicitly.
- * Modern SDK selection/configuration and its no-resolution refresh shim require owner approval before installation. */
+ * The DBR.07B local SDK binding lives in native-google-sdk; native configuration/physical acceptance gates still apply. */
 export async function loadNativeGoogleAuthorization(input: {
   development: boolean; executionEnvironment: unknown; platform: string;
   load?: () => Promise<NativeGoogleAuthorization | null>;

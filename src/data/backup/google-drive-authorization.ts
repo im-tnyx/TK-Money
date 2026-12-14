@@ -9,7 +9,7 @@ export type GoogleAuthorizationGrant = Readonly<{ accountId: string; accessToken
   /** Native/provider attestation only. Null means unknown provider expiry; the local lease is NOT an expiry guarantee. */
   expiresAt: number | null }>;
 /** Native bridge must use Credential Manager + AuthorizationClient (Android), GIDSignIn/addScopes (iOS).
- * Identity authentication alone is insufficient. No browser redirect, embedded secret or server auth-code exchange. */
+ * Identity authentication alone is insufficient. No app-managed browser OAuth, embedded secret or server auth-code exchange. */
 export type NativeGoogleAuthorization = Readonly<{
   configuration(): { platform: 'android' | 'ios'; audience: string; nativeClientId: string; applicationId: string };
   authenticate(input: { nonce: string; audience: string; explicitConsent: true }): Promise<{ status: 'cancelled' } | { status: 'authenticated'; idToken: string }>;
@@ -113,6 +113,7 @@ export function createGoogleDriveAuthorization(admission: BackupDevelopmentAdmis
         if (token.leaseUntil <= input.now()) {
           if (!sdk.refreshSilently) { status = 'deferred'; fail(); }
           const fresh = await sdk.refreshSilently(current.accountId); assertSession();
+          if (fresh === null) { status = 'deferred'; fail(); } // Native resolution/reauthorization required; never prompt during backup.
           if (!validGrant(fresh, current.accountId) || sdk.currentAccount() !== current.accountId) fail();
           const proof = await input.verifyDrive(fresh.accessToken); assertSession();
           if (proof.permissionId !== current.permissionId) fail();
