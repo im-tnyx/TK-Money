@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -10,6 +10,7 @@ const args = process.argv.slice(2);
 if (args.length !== 2 || args[0] !== '--classpath-file') throw new Error('Usage: node scripts/native/check-backup-google-android.mjs --classpath-file <prepared API/compilation classpath>');
 const paths = readFileSync(args[1], 'utf8').trim().split(delimiter).map(path => realpathSync(path));
 if (!paths.length || paths.some(path => !path.endsWith('.jar'))) throw new Error('Prepared Kotlin/SDK jar classpath required');
+mkdirSync(join(root, 'work'), { recursive: true });
 const directory = mkdtempSync(join(root, 'work', 'google-sdk-api-'));
 const source = 'modules/backup-google/android/src/debug/java/com/tanik/backup/google/';
 const sources = ['GoogleSession.kt', 'GoogleHttp.kt'].map(name => join(root, source, name));

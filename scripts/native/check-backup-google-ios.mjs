@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -10,6 +10,7 @@ if (process.platform !== 'darwin') {
   console.error('NOT_RUN: macOS Foundation and Xcode Command Line Tools are required; no iOS compilation or physical PASS claimed');
   process.exit(2);
 }
+mkdirSync(join(root, 'work'), { recursive: true });
 const directory = mkdtempSync(join(root, 'work', 'google-ios-exchange-'));
 const sources = ['modules/backup-google/ios/GoogleExchange.swift', 'tests/native/backup-google-exchange.swift'];
 const executable = join(directory, 'exchange-regression');
