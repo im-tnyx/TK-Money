@@ -15,6 +15,7 @@ import { isIssuedV10RuntimeAdmission, type V10RuntimeAdmission } from '../accoun
 import { openLocalBackupFiles, verifyBackupDirectory } from './local-backup-files';
 import { createNativeProtectedStore } from './native-protected-store';
 import { createNativeBackupMetadata } from './native-backup-metadata';
+import { withNativeBackupKeys } from './native-backup-keys';
 
 /** Explicit harness entry only. Never called by startup, the Backup UI, providers, or TaskManager. */
 export async function openNativeBackupCandidate(input: {
@@ -83,9 +84,9 @@ export async function openNativeBackupCandidate(input: {
     });
     const custody = createProtectedCustody(admission, store, getRandomBytesAsync);
     const files = await openLocalBackupFiles(input.admission, { candidate: admission });
-    const artifacts = createDevelopmentV2Artifacts(admission, files, work => custody.withKeys(roots => work(roots)), getRandomBytesAsync);
+    const artifacts = createDevelopmentV2Artifacts(admission, files, work => withNativeBackupKeys(custody, assertWindow, roots => work(roots)), getRandomBytesAsync);
     const journal = createDurableCloudJournal(admission, metadataPort,
-      work => custody.withKeys((_roots, integrity) => work(integrity)));
+      work => withNativeBackupKeys(custody, assertWindow, (_roots, integrity) => work(integrity)));
     async function createArtifact(operationId: string) {
       requireBackupDevelopment(admission); assertWindow();
       const payload = await captureDevelopmentBackupPayload(input.owner, withBackupPreferences, assertWindow, () => new Date().toISOString());

@@ -93,9 +93,10 @@ const requiredFiles = Object.freeze([
   "google-drive-authorization.test.ts",
   "google-drive-provider.test.ts",
   "native-google-sdk.test.ts",
+  "native-backup-restart.test.ts",
   "v2-native-artifacts.test.ts"
 ]);
-const expectedCases = 1216; // DBR.07B retains 1204 cases and adds twelve native-binding contract regressions.
+const expectedCases = 1219; // DBR.07B: twelve native-binding and three retained-custody restart regressions preserve prior 1204 cases.
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {
