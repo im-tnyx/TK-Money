@@ -27,7 +27,7 @@ const base64 = (bytes: Uint8Array) => { let raw = ''; for (const b of bytes) raw
 
 /** Uses actual native bounded I/O and RSA rather than relying on unverified Hermes fetch/WebCrypto support. */
 export function createNativeGoogleSdkBinding(admission: BackupDevelopmentAdmission, sdk: NativeGoogleSdk, input: {
-  platform: 'android' | 'ios'; assertWindow(): void;
+  platform: 'android' | 'ios'; assertWindow(): void; waitForForeground?(): Promise<void>;
 }) {
   requireBackupDevelopment(admission);
   const initial = sdk.facts();
@@ -62,7 +62,7 @@ export function createNativeGoogleSdkBinding(admission: BackupDevelopmentAdmissi
     if (sdk.currentAccount() !== accountId) fail();
     if (explicit) interactive++;
     let value: GoogleAuthorizationGrant | null;
-    try { value = await sdk.authorize(accountId, explicit); }
+    try { value = await sdk.authorize(accountId, explicit); if (explicit) await input.waitForForeground?.(); }
     finally { if (explicit) interactive--; }
     check(); if (operation !== serial || sdk.currentAccount() !== accountId) fail();
     if (!value) return null; // Resolution needed during refresh, refused scope, cancellation or missing grant.
@@ -81,7 +81,7 @@ export function createNativeGoogleSdkBinding(admission: BackupDevelopmentAdmissi
     async authenticate(options) {
       check(true); if (options.explicitConsent !== true || options.audience !== facts.audience || !/^[a-f0-9]{64}$/.test(options.nonce)) fail();
       const operation = ++serial; interactive++; challenge = options.nonce;
-      try { const result = await sdk.authenticate(options.nonce, options.audience); check(true); if (operation !== serial || result.epoch !== sdk.epoch()) fail();
+      try { const result = await sdk.authenticate(options.nonce, options.audience); await input.waitForForeground?.(); check(true); if (operation !== serial || result.epoch !== sdk.epoch()) fail();
         observedEpoch = result.epoch; return result.status === 'authenticated' ? { status: result.status, idToken: result.idToken } : { status: result.status }; }
       finally { interactive--; }
     },
@@ -126,7 +126,14 @@ export async function loadNativeGoogleSdkBinding(admission: BackupDevelopmentAdm
   try {
     const { requireOptionalNativeModule } = await import('expo-modules-core');
     const sdk = requireOptionalNativeModule<NativeGoogleSdk>('TanikBackupGoogle'); if (!sdk) return null;
-    const binding = createNativeGoogleSdkBinding(admission, sdk, { platform: Platform.OS as 'android' | 'ios', assertWindow });
+    const binding = createNativeGoogleSdkBinding(admission, sdk, { platform: Platform.OS as 'android' | 'ios', assertWindow,
+      async waitForForeground() {
+        if (AppState.currentState === 'active') return;
+        await new Promise<void>((resolve, reject) => {
+          const timeout = setTimeout(() => { listener.remove(); reject(new Error('Native consent foreground resume unavailable')); }, 10_000);
+          const listener = AppState.addEventListener('change', state => { if (state === 'active') { clearTimeout(timeout); listener.remove(); resolve(); } });
+        });
+      } });
     const listener = AppState.addEventListener('change', state => { if (state !== 'active') binding.suspend(); });
     return Object.freeze({ ...binding, close() { listener.remove(); binding.close(); } });
   } catch { return null; }

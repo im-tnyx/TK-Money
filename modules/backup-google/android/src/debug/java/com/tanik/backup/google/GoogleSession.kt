@@ -25,6 +25,8 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
 /** Process-wide SDK state: no token/JWT/email persistence in app preferences, no automatic session restoration. */
@@ -73,7 +75,10 @@ internal object GoogleSession {
     check(accountId == expected) { "Native Google unavailable" }
     return email ?: error("Native Google unavailable")
   }
-  suspend fun authenticate(activity: Activity, nonce: String, audience: String, owner: String): Map<String, Any> {
+  private suspend fun foreground(context: Context, operation: Long, active: () -> Boolean) {
+    withTimeout(10000) { while (!active()) { check(context, operation); delay(16) } }; check(context, operation)
+  }
+  suspend fun authenticate(activity: Activity, nonce: String, audience: String, owner: String, active: () -> Boolean): Map<String, Any> {
     check(facts(activity)?.get("audience") == audience && Regex("^[a-f0-9]{64}$").matches(nonce))
     check(busy.compareAndSet(false, true))
     var operation = -1L
@@ -84,6 +89,7 @@ internal object GoogleSession {
       val option = GetSignInWithGoogleOption.Builder(audience).setNonce(nonce).build()
       val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
       val response = CredentialManager.create(activity).getCredential(activity, request)
+      foreground(activity, operation, active)
       check(activity, operation)
       check(response.credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)
       val credential = GoogleIdTokenCredential.createFrom(response.credential.data)
@@ -96,10 +102,10 @@ internal object GoogleSession {
       synchronized(this) { check(activity, operation); accountId = subject; email = credential.id }
       return mapOf("status" to "authenticated", "idToken" to token, "epoch" to operation.toDouble())
     } catch (cancelled: GetCredentialCancellationException) {
-      check(activity, operation); return mapOf("status" to "cancelled", "epoch" to operation.toDouble())
+      foreground(activity, operation, active); return mapOf("status" to "cancelled", "epoch" to operation.toDouble())
     } finally { busy.set(false) }
   }
-  suspend fun authorize(activity: Activity, expected: String, interactive: Boolean): Map<String, Any?>? {
+  suspend fun authorize(activity: Activity, expected: String, interactive: Boolean, active: () -> Boolean): Map<String, Any?>? {
     val operation = generation.get(); check(activity, operation); val selected = account(expected)
     check(busy.compareAndSet(false, true))
     try {
@@ -108,9 +114,10 @@ internal object GoogleSession {
         .setRequestedScopes(listOf(Scope(driveScope), Scope("openid"))).build()
       var result = client.authorize(request).await()
       check(activity, operation); account(expected)
+      if (interactive) foreground(activity, operation, active) else if (!active()) return null
       if (result.hasResolution()) {
         if (!interactive) return null // Absolutely no Activity/Intent launch during refresh.
-        val intent = resolve(activity, result, operation) ?: return null
+        val intent = resolve(activity, result, operation, active) ?: return null
         check(activity, operation); result = client.getAuthorizationResultFromIntent(intent)
       }
       check(activity, operation); account(expected)
@@ -121,16 +128,16 @@ internal object GoogleSession {
       return mapOf("accountId" to expected, "accessToken" to token, "grantedScopes" to scopes, "expiresAt" to null)
     } finally { busy.set(false) }
   }
-  private suspend fun resolve(activity: Activity, result: AuthorizationResult, operation: Long): Intent? {
+  private suspend fun resolve(activity: Activity, result: AuthorizationResult, operation: Long, active: () -> Boolean): Intent? {
     val deferred = CompletableDeferred<Intent?>()
     val code = synchronized(this) {
       check(resolution == null); requestCode = if (requestCode >= 32600) 32400 else requestCode + 1
       resolution = requestCode to deferred; requestCode
     }
     try {
-      check(activity, operation)
+      foreground(activity, operation, active)
       activity.startIntentSenderForResult(result.pendingIntent!!.intentSender, code, null, 0, 0, 0)
-      return deferred.await()
+      val intent = deferred.await(); foreground(activity, operation, active); return intent
     } finally { synchronized(this) { if (resolution?.second === deferred) resolution = null } }
   }
   fun onActivityResult(code: Int, result: Int, data: Intent?) {

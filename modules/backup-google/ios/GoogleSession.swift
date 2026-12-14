@@ -88,6 +88,17 @@ final class BackupGoogleSession {
     guard let operation = operation else { throw BackupGoogleUnavailable() }
     BackupGoogleHttp.shared.cancelAll(); return operation
   }
+  @MainActor private func afterConsent(_ operation: UInt64, expected: String? = nil, attempt: Int = 0,
+    ready: @escaping () -> Void, unavailable: @escaping () -> Void) {
+    guard epoch == operation, facts() != nil, attempt < 625 else { unavailable(); return }
+    guard UIApplication.shared.applicationState == .active else {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) {
+        self.afterConsent(operation, expected: expected, attempt: attempt + 1, ready: ready, unavailable: unavailable)
+      }
+      return
+    }
+    do { try check(operation, expected); ready() } catch { unavailable() }
+  }
   @MainActor func handles(_ url: URL) -> Bool {
     guard let client = facts()?["nativeClientId"] as? String, url.absoluteString.utf8.count <= 16384,
       locked({ busy && callbackEpoch != nil }), url.scheme == client.components(separatedBy: ".").reversed().joined(separator: "."),
@@ -113,6 +124,7 @@ final class BackupGoogleSession {
       locked { callbackEpoch = operation }
       GIDSignIn.sharedInstance.signIn(withPresenting: presenter, hint: nil, additionalScopes: [], nonce: nonce) { result, error in
         DispatchQueue.main.async {
+          self.afterConsent(operation, ready: {
           defer { self.end() }
           do {
             try self.check(operation)
@@ -121,9 +133,11 @@ final class BackupGoogleSession {
             }
             guard error == nil, let user = result?.user, let id = user.userID, let token = user.idToken?.tokenString,
               token.utf8.count <= 16384, GIDSignIn.sharedInstance.currentUser?.userID == id else { throw BackupGoogleUnavailable() }
-            self.locked { self.subject = id }
+            let bound = self.locked { () -> Bool in guard self.generation == operation else { return false }; self.subject = id; return true }
+            guard bound else { throw BackupGoogleUnavailable() }
             completion(.success(["status": "authenticated", "idToken": token, "epoch": Double(operation)]))
           } catch { completion(.failure(BackupGoogleUnavailable())) }
+          }, unavailable: { self.end(); completion(.failure(BackupGoogleUnavailable())) })
         }
       }
     } catch { completion(.failure(BackupGoogleUnavailable())) }
@@ -144,9 +158,11 @@ final class BackupGoogleSession {
         locked { callbackEpoch = operation }
         user.addScopes([Self.driveScope, "openid"], presenting: presenter) { result, error in
           DispatchQueue.main.async {
+            self.afterConsent(operation, expected: expected, ready: {
             defer { self.end() }
             guard error == nil, (try? self.check(operation, expected)) != nil, let result = result, result.user.userID == expected else { completion(nil); return }
             completion(self.grant(result.user))
+            }, unavailable: { self.end(); completion(nil) })
           }
         }
       } else if let value = grant(user) { end(); completion(value) }

@@ -31,6 +31,7 @@ class TanikBackupGoogleModule : Module() {
     try { return work() } catch (_: Exception) { throw IllegalStateException("Native Google unavailable or uncertain") }
   }
   private fun context() = appContext.reactContext ?: error("Native Google unavailable")
+  private fun active() = foreground && (appContext.currentActivity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true
   private fun window(): Activity {
     val activity = appContext.currentActivity ?: error("Native Google unavailable")
     check(GoogleSession.facts(context()) != null && !activity.isFinishing && !activity.isDestroyed &&
@@ -46,10 +47,10 @@ class TanikBackupGoogleModule : Module() {
     Function("invalidate") { epoch: Double -> epoch.isFinite() && epoch >= 0 && epoch < 9007199254740992.0 && epoch % 1.0 == 0.0 && GoogleSession.invalidate(epoch.toLong()) }
     Function("cancel") { id: String -> GoogleHttp.cancel(id) }
     AsyncFunction("authenticate") Coroutine { nonce: String, audience: String ->
-      safe { withContext(Dispatchers.Main) { GoogleSession.authenticate(window(), nonce, audience, owner) } }
+      safe { withContext(Dispatchers.Main) { GoogleSession.authenticate(window(), nonce, audience, owner, ::active) } }
     }
     AsyncFunction("authorize") Coroutine { accountId: String, interactive: Boolean ->
-      safe { withContext(Dispatchers.Main) { GoogleSession.authorize(window(), accountId, interactive) } }
+      safe { withContext(Dispatchers.Main) { GoogleSession.authorize(window(), accountId, interactive, ::active) } }
     }
     AsyncFunction("signOut") Coroutine { accountId: String ->
       safe { withContext(Dispatchers.Main) { window(); GoogleSession.signOut(context(), accountId) } }

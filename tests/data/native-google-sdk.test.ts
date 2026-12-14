@@ -15,6 +15,7 @@ function fixture(platform: 'android' | 'ios' = 'android') {
   const admission = candidateAdmission(), store = protectedFixture();
   let now = 1_000_000, epoch = 0, account: string | null = null, scopes = [GOOGLE_DRIVE_APPDATA_SCOPE, 'openid'], principal = 'synthetic-subject';
   let active = true, noRefresh = false, badNonce = false, corruptSignature = false, invalidations = 0, factsPatch = {};
+  const foregroundWaiters: (() => void)[] = [];
   let waitAuth: Promise<void> | undefined, waitRequest: Promise<void> | undefined;
   const requests: Parameters<NativeGoogleSdk['request']>[0][] = [], cancellations: string[] = [], authorizationCalls: boolean[] = [];
   const facts: NativeGoogleFacts = { version: 1, development: true, platform, applicationId: 'com.tanik',
@@ -46,7 +47,8 @@ function fixture(platform: 'android' | 'ios' = 'android') {
       return verify('sha256', Buffer.from(data, 'base64'), createPublicKey({ key: Buffer.from(key, 'base64'), format: 'der', type: platform === 'android' ? 'spki' : 'pkcs1' }), Buffer.from(signature, 'base64'));
     },
   };
-  const binding = createNativeGoogleSdkBinding(admission, sdk, { platform, assertWindow() { if (!active) throw new Error('Synthetic inactive native window'); } });
+  const binding = createNativeGoogleSdkBinding(admission, sdk, { platform, assertWindow() { if (!active) throw new Error('Synthetic inactive native window'); },
+    async waitForForeground() { if (!active) await new Promise<void>(resolve => { foregroundWaiters.push(resolve); }); } });
   const auth = createGoogleDriveAuthorization(admission, store.store, { client: binding.client, native: binding.native, random: candidateRandom, now: () => now,
     verifyIdentity: createGoogleIdentityVerifier({ subtle: null, now: () => now, keys: binding.keys, verifyNative: binding.verifySignature }),
     verifyDrive: token => verifyGoogleDriveAccess(binding.http, token) });
@@ -54,7 +56,7 @@ function fixture(platform: 'android' | 'ios' = 'android') {
     setFacts(value: object) { factsPatch = value; }, advance() { now += 61_000; }, setNoRefresh() { noRefresh = true; },
     setScopes(value: string[]) { scopes = value; }, setPrincipal(value: string) { principal = value; },
     setBadNonce() { badNonce = true; }, setBadSignature() { corruptSignature = true; },
-    setActive(value: boolean) { active = value; }, bumpSameAccountEpoch() { epoch++; },
+    setActive(value: boolean) { active = value; if (active) foregroundWaiters.splice(0).forEach(resolve => resolve()); }, bumpSameAccountEpoch() { epoch++; },
     waitAuth(value: Promise<void>) { waitAuth = value; }, waitRequest(value: Promise<void>) { waitRequest = value; } };
 }
 
@@ -131,7 +133,9 @@ test('explicit system consent may finish after foreground resumes while ordinary
   const authenticating = f.binding.native.authenticate({ audience: f.binding.client.audience, nonce: '1'.repeat(64), explicitConsent: true });
   f.setActive(false); f.binding.suspend(); assert.equal(f.invalidations(), 0);
   await assert.rejects(f.binding.http.request({ method: 'GET', url: 'https://www.googleapis.com/drive/v3/files', token: 'synthetic', maximumBytes: 100 }));
-  f.setActive(true); release(); assert.equal((await authenticating).status, 'authenticated'); f.binding.close();
+  let finished = false; void authenticating.then(() => { finished = true; }, () => { finished = true; });
+  release(); await new Promise<void>(resolve => setImmediate(resolve)); assert.equal(finished, false);
+  f.setActive(true); assert.equal((await authenticating).status, 'authenticated'); f.binding.close();
   await assert.rejects(f.binding.native.authenticate({ audience: f.binding.client.audience, nonce: '2'.repeat(64), explicitConsent: true }));
 });
 
