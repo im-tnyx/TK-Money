@@ -91,7 +91,7 @@ test('native adapter awaits availability/write/read, fixes strongest iOS policy,
     getItemAsync: async (name, policy) => { if (error) throw error; calls.push(policy); return data.get(name) ?? null; },
     setItemAsync: async (name, value, policy) => { if (error) throw error; await Promise.resolve(); calls.push(policy); data.set(name, value); },
   };
-  const store = createNativeProtectedStore(sdk, { exclusive: work => work(), assertWindow() { if (locked) throw new CustodyError('locked'); } });
+  const store = createNativeProtectedStore(sdk, { history: protectedFixture().history, exclusive: work => work(), assertWindow() { if (locked) throw new CustodyError('locked'); } });
   await store.write('test', 'synthetic'); assert.equal(await store.read('test'), 'synthetic');
   assert.deepEqual(calls[0], { keychainService: 'tkmoney.backup.candidate.v1', keychainAccessible: 7, requireAuthentication: false });
   for (const [code, state] of [['ERR_SECURESTORE_LOCKED', 'locked'], ['ERR_SECURESTORE_INVALIDATED', 'invalidated'], ['ERR_UNKNOWN', 'unavailable']]) {

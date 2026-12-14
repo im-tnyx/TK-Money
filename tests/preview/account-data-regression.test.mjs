@@ -89,9 +89,10 @@ const requiredFiles = Object.freeze([
   "v2-recovery.test.ts",
   "protected-backup-custody.test.ts",
   "durable-cloud-journal.test.ts",
+  "backup-hardening.test.ts",
   "v2-native-artifacts.test.ts"
 ]);
-const expectedCases = 1171; // DBR.01D: ten custody, six durable journal and four native-artifact host cases added.
+const expectedCases = 1181; // DBR.01D: existing 1171 plus ten corrective hardening cases.
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {

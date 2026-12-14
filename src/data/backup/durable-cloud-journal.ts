@@ -1,3 +1,4 @@
+import { fitsUtf8, MAX_BACKUP_METADATA_BYTES } from './byte-bounds';
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
@@ -11,7 +12,7 @@ export type AtomicBackupMetadata = Readonly<{
 }>;
 type State = { version: 1; generation: number; pendingGeneration: number | null; pending: CloudPending | null;
   receipts: CloudReceipt[]; operations: string[]; schedule: { admission: CloudAdmission; enabled: boolean; due: boolean; maintenance: boolean } | null };
-const limit = 128 * 1024;
+const limit = MAX_BACKUP_METADATA_BYTES;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const exact = (v: unknown, keys: string[]): v is Record<string, unknown> => !!v && typeof v === 'object' &&
   !Array.isArray(v) && same(Object.keys(v).sort(), keys.sort());
@@ -59,10 +60,10 @@ function mac(key: Uint8Array, body: string) {
 }
 function encode(state: State, key: Uint8Array) {
   validate(state); const body = JSON.stringify(state);
-  const raw = JSON.stringify({ version: 1, body, tag: mac(key, body) }); if (raw.length > limit) reject(); return raw;
+  const raw = JSON.stringify({ version: 1, body, tag: mac(key, body) }); if (!fitsUtf8(raw, limit)) reject(); return raw;
 }
 function decode(raw: string | null, key: Uint8Array): State {
-  if (raw === null || raw.length > limit) reject();
+  if (raw === null || !fitsUtf8(raw, limit)) reject();
   let envelope: unknown;
   try { envelope = JSON.parse(raw); } catch { reject(); }
   if (!exact(envelope, ['version', 'body', 'tag']) || envelope.version !== 1 || typeof envelope.body !== 'string' || !digest(envelope.tag)) reject();
@@ -110,7 +111,7 @@ export function createDurableCloudJournal(admission: BackupDevelopmentAdmission,
           if (!same(a, next)) reject();
           const own = s.pendingGeneration === generation;
           const allowed = own && before.phase === 'claimed' && next.phase === 'prepared' ||
-            own && before.phase !== 'uncertain' && next.phase === 'uncertain' && same({ ...before, phase: 'uncertain' }, next) ||
+            own && ['uploading', 'observed'].includes(before.phase) && next.phase === 'uncertain' && same({ ...before, phase: 'uncertain' }, next) ||
             ['uploading', 'uncertain', 'observed'].includes(before.phase) && !!before.artifactId && next.phase === 'observed' &&
               before.artifactId === next.artifactId && before.digest === next.digest && before.createdAt === next.createdAt &&
               (before.remoteId === null || before.remoteId === next.remoteId);

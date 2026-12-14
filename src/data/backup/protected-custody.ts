@@ -1,3 +1,4 @@
+import type { EnrollmentHistory } from './enrollment-history';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, hexToBytes, utf8ToBytes } from '@noble/hashes/utils.js';
 import { deriveV2PasswordRoot, type V2Roots } from './v2-container';
@@ -14,6 +15,7 @@ export type ProtectedStore = Readonly<{
   write(name: string, value: string): Promise<void>;
   exclusive<T>(work: () => Promise<T>): Promise<T>;
   assertWindow(): void;
+  history: EnrollmentHistory;
 }>;
 export type EnrollmentPhase = 'unconfigured' | 'preparing-keys' | 'recovery-confirmation-pending' |
   'protected-persistence-pending' | 'readback-verification-pending' | 'ready' | 'interrupted' |
@@ -121,6 +123,7 @@ export function createProtectedCustody(admission: BackupDevelopmentAdmission, st
               const keys = await load(commit); for (const key of keys.values()) key.fill(0); current();
               await manifest(commit); current();
               if (!same(active, commit)) await write('commit', commit); current();
+              await store.history.recordExisting(); current();
               failure = null; phase = 'ready'; return phase;
             }
             throw new CustodyError('corrupt');
@@ -132,8 +135,12 @@ export function createProtectedCustody(admission: BackupDevelopmentAdmission, st
             await intent(active.generation, 'readback-verification-pending', active); current();
           }
         }
-        if (!active) { phase = 'unconfigured'; return phase; }
+        if (!active) {
+          if (await store.history.inspect() !== 'first-enrollment') throw new CustodyError('missing'); current();
+          phase = 'unconfigured'; return phase;
+        }
         const keys = await load(active); for (const key of keys.values()) key.fill(0); current();
+        await store.history.recordExisting(); current();
         failure = null; phase = 'ready'; return phase;
       } catch (e) { failed(e); return phase; }
     });
@@ -149,6 +156,8 @@ export function createProtectedCustody(admission: BackupDevelopmentAdmission, st
       try {
         // A durable intent, even without a key, blocks silent replacement after interruption.
         if (await head() || await read('intent') !== null) throw new CustodyError('unavailable');
+        if (await store.history.inspect() !== 'first-enrollment') throw new CustodyError('missing');
+        await store.history.reserve(); current(); // Durable nonsecret marker commits BEFORE key entropy. No cross-store atomicity assumed.
         const generated = await random(16);
         let generation: string;
         try { if (generated.length !== 16) throw new CustodyError('unavailable'); generation = bytesToHex(generated); }

@@ -4,7 +4,7 @@ import { CustodyError, type ProtectedStore } from '../../data/backup/protected-c
 export type NativeSecureStore = Pick<typeof SecureStore, 'getItemAsync' | 'setItemAsync' | 'isAvailableAsync' | 'WHEN_PASSCODE_SET_THIS_DEVICE_ONLY'>;
 /** Native-shaped adapter is host-testable without importing React Native. No sync APIs or insecure fallback. */
 export function createNativeProtectedStore(sdk: NativeSecureStore, options: {
-  exclusive: ProtectedStore['exclusive']; assertWindow(): void;
+  exclusive: ProtectedStore['exclusive']; assertWindow(): void; history: ProtectedStore['history'];
 }): ProtectedStore {
   const policy: SecureStore.SecureStoreOptions = Object.freeze({
     keychainService: 'tkmoney.backup.candidate.v1',
@@ -26,7 +26,7 @@ export function createNativeProtectedStore(sdk: NativeSecureStore, options: {
       throw new CustodyError('unavailable');
     }
   }
-  return Object.freeze({ exclusive: options.exclusive, assertWindow: options.assertWindow,
+  return Object.freeze({ history: options.history, exclusive: options.exclusive, assertWindow: options.assertWindow,
     read: name => call(() => sdk.getItemAsync(name, policy)),
     write: (name, value) => call(() => sdk.setItemAsync(name, value, policy)),
   });

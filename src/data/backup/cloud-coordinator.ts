@@ -165,8 +165,20 @@ export function createCloudBackupCoordinator(ports: {
       return true;
     } catch {
       if (pending) {
-        // The durable phase may have advanced despite a lost response. Never release or upload again here.
-        try { await ports.journal.advance(pending, Object.freeze({ ...pending, phase: 'uncertain' })); } catch { /* preserve durable record */ }
+        // A lost transition/beginUpload response cannot be classified from the caller's stale local phase.
+        // The authoritative journal may be claimed/prepared (safe fenced recovery) or post-boundary (never release).
+        try {
+          const durable = await ports.journal.pending();
+          if (durable && validPending(durable) && durable.operationId === pending.operationId &&
+            durable.provider === pending.provider && durable.accountId === pending.accountId) {
+            pending = durable;
+            if (durable.phase === 'uploading' || durable.phase === 'observed') {
+              const uncertain: CloudPending = Object.freeze({ ...durable, phase: 'uncertain' });
+              await ports.journal.advance(durable, uncertain); pending = uncertain;
+            }
+          }
+          // Pre-upload authority stays claimed/prepared; post-boundary authority remains non-releasable.
+        } catch { /* Unknown authority remains blocked; never release/retry using stale caller state. */ }
       }
       update({ phase: pending ? 'uncertain' : 'unavailable', receipt: null });
       return false;

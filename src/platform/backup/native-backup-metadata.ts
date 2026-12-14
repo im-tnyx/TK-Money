@@ -1,3 +1,4 @@
+import { fitsUtf8, MAX_BACKUP_METADATA_BYTES } from '../../data/backup/byte-bounds';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { AtomicBackupMetadata } from '../../data/backup/durable-cloud-journal';
 
@@ -14,11 +15,11 @@ export async function createNativeBackupMetadata(database: SQLiteDatabase): Prom
         // Expo begins a deferred transaction. Acquire its cross-connection write reservation BEFORE the read.
         await transaction.runAsync('UPDATE backup_candidate_state SET value = value WHERE id = 1');
         const size = await transaction.getFirstAsync<{ bytes: number }>('SELECT length(CAST(value AS BLOB)) AS bytes FROM backup_candidate_state WHERE id = 1');
-        if (size && (!Number.isSafeInteger(size.bytes) || size.bytes > 128 * 1024)) throw new Error('Backup metadata invalid');
+        if (size && (!Number.isSafeInteger(size.bytes) || size.bytes > MAX_BACKUP_METADATA_BYTES)) throw new Error('Backup metadata invalid');
         const row = await transaction.getFirstAsync<{ value: string }>('SELECT value FROM backup_candidate_state WHERE id = 1');
-        if (row && (typeof row.value !== 'string' || row.value.length > 128 * 1024)) throw new Error('Backup metadata invalid');
+        if (row && (typeof row.value !== 'string' || !fitsUtf8(row.value, MAX_BACKUP_METADATA_BYTES))) throw new Error('Backup metadata invalid');
         const change = work(row?.value ?? null);
-        if (typeof change.next !== 'string' || change.next.length > 128 * 1024) throw new Error('Backup metadata invalid');
+        if (typeof change.next !== 'string' || !fitsUtf8(change.next, MAX_BACKUP_METADATA_BYTES)) throw new Error('Backup metadata invalid');
         if (row) {
           const update = await transaction.runAsync('UPDATE backup_candidate_state SET value = ? WHERE id = 1 AND value = ?', change.next, row.value);
           if (update.changes !== 1) throw new Error('Backup metadata conflict');
