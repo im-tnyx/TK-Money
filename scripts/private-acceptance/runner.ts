@@ -1,0 +1,73 @@
+import Constants from 'expo-constants';
+import { AppState, Platform } from 'react-native';
+import { requireNativeModule } from 'expo-modules-core';
+import { resolveV10RuntimeAdmission } from '../../src/platform/accounts/v10-runtime-admission';
+import { getNativeV10DevelopmentOwner } from '../../src/platform/accounts/native-v10-account-candidate';
+import { getAccountStorageStartup } from '../../src/platform/accounts/account-storage-startup';
+import { openGoogleDriveAcceptance } from '../../src/platform/backup/native-google-acceptance';
+import type { V2Credential } from '../../src/data/backup/v2-container';
+
+const MARKER = 'TK_DBR07C_PRIVATE_RUNNER_V1';
+const APK = 'feb8953f2be407637a87919bf6ba49a223cf18c95fc019a0b8ac0157a5c40dcd';
+type Request = { syntheticData: true; providerAcceptanceAuthorized: true; verifiedApkSha256: string;
+  androidBackupExclusionVerified: true; installation: 'confirmed-new-synthetic' | 'reinstall-or-new-device' | 'unknown' };
+type ExternalCredential = Extract<V2Credential, { kind: 'password' | 'recovery-code' }>;
+function windowAdmission() {
+  if (!__DEV__ || process.env.EXPO_PUBLIC_TANIK_DBR07C_PRIVATE !== '1' || Platform.OS !== 'android' ||
+      Constants.executionEnvironment === 'storeClient' || AppState.currentState !== 'active') throw Error('DBR07C_UNAVAILABLE');
+}
+export function registerPrivateAcceptance() {
+  if (!__DEV__ || process.env.EXPO_PUBLIC_TANIK_DBR07C_PRIVATE !== '1' || Platform.OS !== 'android' || Constants.executionEnvironment === 'storeClient') return;
+  const target = globalThis as typeof globalThis & { __TK_DBR07C_PRIVATE__?: unknown };
+  // Full reload required. Never replace an existing session during Fast Refresh.
+  if (Object.hasOwn(target, '__TK_DBR07C_PRIVATE__')) throw Error('DBR07C_RELOAD_REQUIRED');
+  let opened = false;
+  Object.defineProperty(target, '__TK_DBR07C_PRIVATE__', { configurable: false, enumerable: false, writable: false,
+    value: Object.freeze({ marker: MARKER, async open(request: Request) {
+      windowAdmission();
+      if (opened || request?.syntheticData !== true || request.providerAcceptanceAuthorized !== true ||
+          request.verifiedApkSha256 !== APK || request.androidBackupExclusionVerified !== true ||
+          !['confirmed-new-synthetic', 'reinstall-or-new-device', 'unknown'].includes(request.installation)) throw Error('DBR07C_ADMISSION_DENIED');
+      opened = true;
+      try {
+        const facts = requireNativeModule<{ facts(): unknown }>('TanikBackupGoogle').facts() as Record<string, unknown> | null;
+        if (!facts || facts.version !== 1 || facts.development !== true || facts.applicationId !== 'com.tanik' ||
+            facts.platform !== 'android' || facts.nativeClientId !== '335172208695-7n63krdhf85vrqlml9pogkt03naea6l1.apps.googleusercontent.com' ||
+            facts.audience !== '335172208695-0uvkeflqk4g8rc9mrfsi41vdrt5rj45q.apps.googleusercontent.com') throw Error('DBR07C_BINARY_DENIED');
+        const config = Constants.expoConfig;
+        const admission = resolveV10RuntimeAdmission({ platform: Platform.OS, dev: __DEV__, executionEnvironment: Constants.executionEnvironment,
+          appOwnership: Constants.appOwnership, expoVersion: Constants.expoVersion, manifestRuntimeVersion: Constants.manifest2?.runtimeVersion,
+          owner: config?.owner, slug: config?.slug, projectId: config?.extra?.eas?.projectId,
+          previewMarker: config?.extra?.syntheticV10Preview, scopeKey: Constants.manifest2?.extra?.scopeKey });
+        if (!admission || admission.kind !== 'development') throw Error('DBR07C_RUNTIME_DENIED');
+        const owner = getNativeV10DevelopmentOwner(admission);
+        // Reuse UI-owned startup; do not initialize, seed or replace its database here.
+        if (getAccountStorageStartup(owner).getSnapshot() !== 'settled' || owner.backupUnavailableReason()) throw Error('DBR07C_OWNER_NOT_READY');
+        const controller = await openGoogleDriveAcceptance({ ...request, admission, owner });
+        let busy = false, closed = false;
+        async function step<T>(work: () => Promise<T>): Promise<T> {
+          windowAdmission();
+          if (busy || closed) throw Error('DBR07C_SESSION_UNAVAILABLE');
+          busy = true;
+          try { const value = await work(); windowAdmission(); return value; }
+          catch { throw Error('DBR07C_OPERATION_UNVERIFIED'); }
+          finally { busy = false; }
+        }
+        return Object.freeze({
+          connect: () => step(async () => ({ verified: !!await controller.connect(true) })),
+          inventory: () => step(async () => ({ count: (await controller.inventory()).length })),
+          enrollOff: (confirmPrivately: (code: string) => Promise<string>) => step(async () => {
+            const began = performance.now();
+            const value = await controller.enroll('off', confirmPrivately);
+            return { ready: value.custody === 'ready', elapsedMs: performance.now() - began };
+          }),
+          manual: () => step(() => controller.manual()),
+          reconcile: () => step(async () => { await controller.reconcile(); return { invoked: true }; }),
+          localPayloadDigest: (artifactId: string, credential: ExternalCredential) => step(() => controller.localPayloadDigest(artifactId, credential)),
+          recover: (remoteId: string, credential: ExternalCredential, digest: string) => step(() => controller.recover(remoteId, credential, digest)),
+          assertLostCustodyRefusesEnrollment: () => step(() => controller.assertLostCustodyRefusesEnrollment()),
+          close: () => step(async () => { closed = true; await controller.close(); return { closed: true }; }),
+        });
+      } catch { throw Error('DBR07C_OPEN_UNVERIFIED'); }
+    } }) });
+}
