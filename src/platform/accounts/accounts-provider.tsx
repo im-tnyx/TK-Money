@@ -1,3 +1,5 @@
+import { getNativeDataManagement } from '../backup/native-data-management';
+import { getLocalBackupSession } from '../backup/native-local-backup';
 import { createContext, useContext, useEffect, useSyncExternalStore, type PropsWithChildren } from 'react';
 import { AppState, Platform } from 'react-native';
 import Constants from 'expo-constants';
@@ -12,7 +14,7 @@ import { resolveV10RuntimeAdmission } from './v10-runtime-admission';
 type Adapter = ReturnType<typeof createIntegratedAccountScreenAdapter>;
 export type V10AccountsSelection =
   Readonly<{ status: 'blocked' | 'restart-required'; adapter: null }> |
-  Readonly<{ status: 'selected'; adapter: Adapter; startup: ReturnType<typeof getAccountStorageStartup>; getReminders: ReturnType<typeof getNativeV10DevelopmentOwner>['getReminders']; reconcileReminders: () => Promise<void> }>;
+  Readonly<{ status: 'selected'; management: ReturnType<typeof getNativeDataManagement>; backup: ReturnType<typeof getLocalBackupSession>; adapter: Adapter; startup: ReturnType<typeof getAccountStorageStartup>; getReminders: ReturnType<typeof getNativeV10DevelopmentOwner>['getReminders']; reconcileReminders: () => Promise<void> }>;
 
 function selectV10Development(): V10AccountsSelection {
   const config = Constants.expoConfig;
@@ -28,7 +30,7 @@ function selectV10Development(): V10AccountsSelection {
   }
   try {
     const owner = getNativeV10DevelopmentOwner(admission);
-    return Object.freeze({ status: 'selected', adapter: createIntegratedAccountScreenAdapter(owner, { automaticStartup: true }),
+    return Object.freeze({ status: 'selected', management: getNativeDataManagement(owner, admission), backup: getLocalBackupSession(owner, admission), adapter: createIntegratedAccountScreenAdapter(owner, { automaticStartup: true }),
       startup: getAccountStorageStartup(owner), getReminders: owner.getReminders, reconcileReminders: owner.reconcileReminders });
   } catch {
     return Object.freeze({ status: 'restart-required', adapter: null });

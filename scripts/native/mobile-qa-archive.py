@@ -22,7 +22,7 @@ MAX_EXPANDED_APK = 1536 * MIB
 # Independently enforce the same two-ABI inventory at protected intake.
 QA_ABIS = ("arm64-v8a", "x86_64")
 NATIVE_LIBRARY = re.compile(r"lib/(?:arm64-v8a|x86_64)/[A-Za-z0-9_.+-]+\.so", re.ASCII)
-# Exact public Expo SDK 58.0.23 root CA, never an arbitrary PEM exception.
+# Exact public Expo root CA, never an arbitrary PEM exception.
 EXPO_ROOT_PATH = "assets/expo-root.pem"
 EXPO_ROOT_BYTES = 1310
 EXPO_ROOT_SHA256 = "901e7b0da287ca154fc09d982d37769b09ee291255b239265b5b0a8b75165baa"

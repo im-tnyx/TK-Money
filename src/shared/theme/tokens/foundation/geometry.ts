@@ -19,6 +19,7 @@ export const iconTokens = {
   sheetRadio: size.dp22,
   swatchCheck: size.dp16,
   emptyState: size.dp48,
+  backupSummary: size.dp64,
 } as const;
 
 /** Semantic radius roles alias governed physical values, not feature-local geometry. */

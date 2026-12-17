@@ -1,3 +1,4 @@
+import { preferenceAdmission } from './preference-admission';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CustomGroupStore } from '../../shared/account-groups/custom-account-groups';
 
@@ -5,5 +6,5 @@ import type { CustomGroupStore } from '../../shared/account-groups/custom-accoun
 export const CUSTOM_ACCOUNT_GROUPS_KEY = 'account-group-custom-labels-v1';
 export const customAccountGroupStore: CustomGroupStore = {
   read: () => AsyncStorage.getItem(CUSTOM_ACCOUNT_GROUPS_KEY),
-  write: (preferences) => AsyncStorage.setItem(CUSTOM_ACCOUNT_GROUPS_KEY, JSON.stringify(preferences)),
+  write: (preferences) => preferenceAdmission.write(() => AsyncStorage.setItem(CUSTOM_ACCOUNT_GROUPS_KEY, JSON.stringify(preferences))),
 };

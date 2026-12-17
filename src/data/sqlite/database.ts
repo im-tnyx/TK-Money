@@ -157,6 +157,20 @@ function createDatabase(open: () => Promise<SqliteDriver>, migrations: readonly 
     initialize: () => enqueue(async () => { await ready(); }),
     read: <T>(work: (session: ReadSession) => Promise<T>) => enqueue(async () => scoped(await ready(),
       ({ first, all }) => work(Object.freeze({ first, all })))),
+    /** Consistent multi-query read on the same queue/connection; no write session escapes. */
+    snapshot: <T>(work: (session: ReadSession) => Promise<T>) => enqueue(async () => {
+      const driver = await ready();
+      await driver.exec('BEGIN');
+      try {
+        const result = await scoped(driver, ({ first, all }) => work(Object.freeze({ first, all })));
+        await driver.exec('COMMIT');
+        return result;
+      } catch (error) {
+        try { await driver.exec('ROLLBACK'); }
+        catch { unusable = true; await discard(driver); throw new SqliteFoundationError('rollback'); }
+        throw error;
+      }
+    }),
     write: <T>(work: (session: WriteSession) => Promise<T>) => enqueue(async () => {
       const driver = await ready();
       try { return await atomic(driver, () => scoped(driver, work)); }

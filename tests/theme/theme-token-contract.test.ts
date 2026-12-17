@@ -35,7 +35,7 @@ test('public theme entry points expose the same canonical declarations', () => {
   assert.equal(selectionBorder, geometry.selectionBorder);
   assert.equal(iconTokens, geometry.iconTokens);
   assert.deepEqual(selectionBorder, { unselected: 0.5, selected: 1 });
-  assert.deepEqual(iconTokens, { settingsRow: 24, sheetRadio: 22, swatchCheck: 16, emptyState: 48 });
+  assert.deepEqual(iconTokens, { settingsRow: 24, sheetRadio: 22, swatchCheck: 16, emptyState: 48, backupSummary: 64 });
   assert.equal(resolveSheetHorizontalPadding, geometry.resolveSheetHorizontalPadding);
   assert.equal(buttonTokens, button.buttonTokens);
   assert.equal(inputTokens, input.inputTokens);

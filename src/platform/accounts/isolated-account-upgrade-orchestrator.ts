@@ -1,3 +1,8 @@
+import { ImportPlanChangedError, planCashImport } from '../../data/records/import-plan';
+import type { FinancialRecord } from '../../data/records/mapping';
+import type { PreferenceSnapshot } from '../../data/backup/preference-keys';
+import type { CashCreateCommand } from '../../domain/accounts/cash/create-command';
+import type { DatabaseSnapshot } from '../../data/backup/snapshot';
 import { createSharedV11ReminderOwner } from '../../data/accounts/shared-v11-reminder-owner';
 import { createPaymentReminderService, type ReminderPreferencePort, type ReminderSchedulingPort } from '../../features/accounts/application/payment-reminder-service';
 import { createCashJournal } from '../../data/accounts/cash-journal';
@@ -55,6 +60,8 @@ type RecoveryOwner = Readonly<{
   apply(action: Exclude<RecoveryAction, 'inspect'>, expected: Pending): Promise<boolean>;
   list(): Promise<readonly SharedV10AccountRow[]>;
   reminders?: ReminderPreferencePort;
+  captureBackup?: () => Promise<DatabaseSnapshot>;
+  importCash?: (command: CashCreateCommand) => Promise<void>;
   createRuntime?: (clock: () => Date) => Runtime;
 }>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -140,7 +147,7 @@ function exactOwner(version: StoredVersion, open: Open): RecoveryOwner {
     case 9: { const j = createIsolatedSharedV9AccountOwner(open); return bind(j, j, j.inspect, j.bankLifecycle); }
     case 11: {
       const j = createSharedV11ReminderOwner(open);
-      return Object.freeze({ ...bind(j, j, j.inspect, j.bankLifecycle), reminders: j.reminders,
+      return Object.freeze({ ...bind(j, j, j.inspect, j.bankLifecycle), reminders: j.reminders, captureBackup: j.captureBackup, importCash: j.importCash,
         createRuntime: (clock: () => Date) => createSharedV10AccountRuntime(j, clock) });
     }
     case 10: {
@@ -186,7 +193,7 @@ export function createV10DevelopmentAccountComposition(open: Open, withCurrency:
 
 /** Live additive V11 owner; V10 financial semantics and fresh Cash bootstrap
  * are retained, then idle V10 migrates atomically before runtime selection. */
-export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-reminders-bounded-v2' as const;
+export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-record-import-v6' as const;
 export function createV11DevelopmentAccountComposition(open: Open, withCurrency: VerifiedCurrencyAdmission,
     scheduler: ReminderSchedulerFactory, clock: () => Date = () => new Date()) {
   return Object.freeze({ ...createUpgradeOwner(open, clock, true, withCurrency, scheduler), startupPolicy: V11_REMINDER_STARTUP_POLICY });
@@ -195,6 +202,7 @@ export function createV11DevelopmentAccountComposition(open: Open, withCurrency:
 function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = false, withCurrency?: VerifiedCurrencyAdmission,
     reminderScheduler?: ReminderSchedulerFactory) {
   let snapshot: IntegratedV10Snapshot = Object.freeze({ status: 'idle', version: null });
+  let backupBusy = false;
   let reminderBusy = false, reminderService: ReminderService | null = null;
   let working = false, terminal = false, ownsCapability = false, connected = false;
   let owner: RecoveryOwner | undefined;
@@ -291,7 +299,7 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
     requireUpgrade(await next.initialize());
     requireUpgrade(!terminal && !next.getSnapshot().busy);
     const live = () => !terminal && runtime === next && snapshot.status === 'runtime';
-    const financialAccess = () => live() && !reminderBusy;
+    const financialAccess = () => live() && !reminderBusy && !backupBusy;
     if (current.reminders && reminderScheduler) {
       let scheduler: ReminderSchedulingPort;
       try { scheduler = reminderScheduler(current.reminders); }
@@ -316,7 +324,7 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
       version: next.version, getSnapshot: next.getSnapshot, subscribe: next.subscribe,
       getOverview: preferences => live() ? next.getOverview(preferences) : null,
       async readHistory(id, revision) {
-        if (!live()) return null;
+        if (!financialAccess()) return null;
         reads++;
         try {
           const history = await next.readHistory(id, revision);
@@ -413,7 +421,36 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
     catch (error) { return await failed(error); }
     finally { working = false; }
   }
+  function backupUnavailableReason(): string | null {
+    const state = runtime?.getSnapshot();
+    if (backupBusy || reminderBusy || working || terminal || !ownsCapability || !owner?.captureBackup ||
+        snapshot.status !== 'runtime' || !state || state.status !== 'ready' || state.busy || state.editor ||
+        state.recovery || state.bankRecovery || reads || state.management.status === 'pending' ||
+        state.bankManagement?.status === 'pending') return 'Account storage unavailable or busy. Close editors, resolve Account recovery, then retry Storage information.';
+    return null;
+  }
   return Object.freeze({
+    backupUnavailableReason,
+    async importCashRecords(records: FinancialRecord[], preferences: PreferenceSnapshot, expectedFingerprint: string) {
+      const reason = backupUnavailableReason(); if (reason || !owner?.importCash) throw Error('Import admission unavailable');
+      backupBusy = true; let attempted = false; const current = owner, importing = owner.importCash;
+      try {
+        const plan = planCashImport(records, await current.captureBackup!(), preferences, (clock ?? (() => new Date()))().toISOString());
+        if (plan.fingerprint !== expectedFingerprint) throw new ImportPlanChangedError();
+        for (const command of plan.commands) { attempted = true; await importing(command); }
+        if (!await runtime!.refresh()) throw Error('Import projection unverified');
+        return { created: plan.commands.length, duplicates: plan.duplicates };
+      } catch (error) { if (!attempted) throw new ImportPlanChangedError(); await failed(error); throw Error('Import result uncertain. Inspect Account recovery before retrying.'); }
+      finally { backupBusy = false; }
+    },
+    async captureBackup<T>(withPreferences: (work: () => Promise<DatabaseSnapshot>) => Promise<T>): Promise<T> {
+      const reason = backupUnavailableReason();
+      if (reason) throw new Error(reason);
+      backupBusy = true;
+      const current = owner!;
+      try { return await withPreferences(() => current.captureBackup!()); }
+      finally { backupBusy = false; }
+    },
     async reconcileReminders(): Promise<void> {
       if (!reminderService || snapshot.status !== 'runtime' || !snapshot.value.rows) return;
       const ids = snapshot.value.rows.filter(row => row.account.type === 'credit-card' && row.account.status === 'active').map(row => row.account.id);
@@ -437,7 +474,7 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
       return run(true);
     },
     inspect(expected: IntegratedV10Snapshot): Promise<boolean> {
-      if (reminderBusy || working || terminal || !ownsCapability || snapshot !== expected || snapshot.status !== 'inspection-required') return Promise.resolve(false);
+      if (backupBusy || reminderBusy || working || terminal || !ownsCapability || snapshot !== expected || snapshot.status !== 'inspection-required') return Promise.resolve(false);
       // Development inspection may retry empty-file bootstrap or exact V10 only;
       // advance() rejects every retained checkpoint before any migration.
       return run(developmentOnly); // Other reconciliation never permits migration.
@@ -458,7 +495,7 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
       finally { working = false; }
     },
     async close(): Promise<boolean> {
-      if (reminderBusy || working || terminal || reads || snapshot.status === 'closed' ||
+      if (backupBusy || reminderBusy || working || terminal || reads || snapshot.status === 'closed' ||
           (runtime && (runtime.getSnapshot().busy || runtime.getSnapshot().editor))) return false;
       working = true;
       try {

@@ -95,7 +95,7 @@ export function trustedSigningNotifications(orchestration,runnerTemp,c){
   readTrusted(orchestration,'package.json',c.manifestDigest);
   const lock=JSON.parse(readTrusted(orchestration,'package-lock.json',c.lockDigest).toString('utf8'));
   const n=lock.packages?.['node_modules/expo-notifications'];
-  if(n&&n.version!=='58.1.11')throw Error('Unreviewed notifications baseline.');
+  if(n&&n.version!=='58.1.12')throw Error('Unreviewed notifications baseline.');
   return Boolean(n);
 }
 

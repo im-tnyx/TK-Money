@@ -1,0 +1,11 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "debugOnly": true,
+    "modules": ["TanikBackupGoogleModule"],
+    "appDelegateSubscribers": ["TanikBackupGoogleAppDelegate"]
+  },
+  "android": {
+    "modules": ["com.tanik.backup.google.TanikBackupGoogleModule"]
+  }
+}

@@ -1,3 +1,6 @@
+import type { CashCreateCommand } from '../../domain/accounts/cash/create-command';
+import { verifySharedV10Result } from '../../features/accounts/application/shared-v10-account-runtime';
+import { captureV11Snapshot } from '../backup/snapshot';
 import { createSqliteDatabase, SqliteFoundationError, type SqliteDriver, type ReadSession, type WriteSession } from '../sqlite/database';
 import { PAYMENT_REMINDER_MIGRATIONS } from '../sqlite/payment-reminder-migrations';
 import { verifyInvestmentV10Schema, verifyPaymentRemindersV11Schema } from '../sqlite/account-upgrade';
@@ -21,10 +24,21 @@ export function createSharedV11ReminderOwner(open: () => Promise<SqliteDriver>) 
     },
     async afterMigrations(session) { await scope(session, async scoped => { await inspectSharedV10AccountJournalInSession(scoped); }); },
   });
-  const database = Object.freeze({ initialize: raw.initialize, close: raw.close,
+  const database = Object.freeze({ snapshot: raw.snapshot, initialize: raw.initialize, close: raw.close,
     read: <T>(work: (session: ReadSession) => Promise<T>) => raw.read(session => scope(session, work)),
     write: <T>(work: (session: WriteSession) => Promise<T>) => raw.write(session => scope(session, work)),
   });
   const reminders = createPaymentReminderRepository(database, createV10HistoryReminderTargetVerifier(verifyPaymentRemindersV11Schema));
-  return Object.freeze({ ...createSharedV10AccountJournal(database), initialize: database.initialize, close: database.close, reminders });
+  const journal = createSharedV10AccountJournal(database);
+  return Object.freeze({ ...journal,
+    async importCash(command: CashCreateCommand) {
+      const pending = await journal.inspect();
+      if (pending.create.status !== 'empty' || pending.bankLifecycle.status !== 'empty') throw Error('Resolve financial recovery first');
+      await journal.stage(command);
+      const result = await journal.commit(command);
+      if (result.status !== 'committed') throw Error('Import commit unverified');
+      verifySharedV10Result(await journal.list(), command, command.accountId);
+      await journal.acknowledge(command);
+    }, initialize: database.initialize, close: database.close, reminders,
+    captureBackup: () => raw.snapshot(captureV11Snapshot) });
 }

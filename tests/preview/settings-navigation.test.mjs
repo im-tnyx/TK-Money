@@ -27,7 +27,7 @@ test('Expo Router keeps Account Groups, Manage Accounts, App and Currency settin
   assert.deepEqual(tabs.children.map((route) => route.route).sort(), ['account', 'more', 'stats', 'transactions']);
   const more = tabs.children.find((route) => route.route === 'more');
   assert.equal(more.type, 'layout');
-  assert.deepEqual(more.children.map((route) => route.route).sort(), ['account-groups', 'currency-detail', 'currency-main', 'currency-sub', 'index', 'manage-accounts', 'settings']);
+  assert.deepEqual(more.children.map((route) => route.route).sort(), ['account-groups', 'automatic-backup', 'currency-detail', 'currency-main', 'currency-sub', 'data-backup', 'index', 'manage-accounts', 'settings', 'storage-information']);
 });
 
 test('More shows Accounts, Currency and Settings headings in order, with existing rows preserved', () => {
@@ -217,5 +217,5 @@ test('More currency navigation rows share the existing light 24dp leading glyph 
   assert.match(more, /<SelectionRow label="Sub Currency" value=\{subCurrencyValue\} onPress=\{onOpenSubCurrency\} separator\s*leading=\{<MaterialSymbol name="toll" size=\{iconTokens\.settingsRow\} color=\{colors\.textPrimary\} \/>}/);
   assert.match(icons, /universal_currency_alt: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M612\.31-332\.31/);
   assert.match(icons, /toll: \{\s*weight: 200, viewBox: '0 -960 960 960',\s*d: 'M600\.12-200/);
-  assert.equal((more.match(/leading=\{/g) ?? []).length, 5);
+  assert.equal((more.match(/leading=\{/g) ?? []).length, 6);
 });

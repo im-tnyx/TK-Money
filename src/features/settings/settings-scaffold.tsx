@@ -5,7 +5,7 @@ import { ScreenScaffold } from '../../shared/ui/screen-scaffold';
 import type { TopBarAction } from '../../shared/ui/top-bar';
 import { useSettingsScaffold } from './use-settings-scaffold';
 
-export function SettingsScaffold({ title, onBack, overlay, rightAction, elasticPullCaptureDistance, onContentTouchStart, onScrollBeginDrag, children }: PropsWithChildren<{
+export function SettingsScaffold({ title, onBack, overlay, rightAction, elasticPullCaptureDistance, onContentTouchStart, onScrollBeginDrag, refresh, children }: PropsWithChildren<{
   title: string;
   onBack?: () => void;
   overlay?: ReactNode;
@@ -14,9 +14,10 @@ export function SettingsScaffold({ title, onBack, overlay, rightAction, elasticP
   elasticPullCaptureDistance?: number;
   onContentTouchStart?: (event: GestureResponderEvent) => void;
   onScrollBeginDrag?: () => void;
+  refresh?: { refreshing: boolean; onRefresh: () => void };
 }>) {
   const { reduceMotion, pullOffset, pullResponder, onScroll } = useSettingsScaffold(elasticPullCaptureDistance);
-  return <ScreenScaffold profile="settings" toolbar={{ title, onBack, rightAction }} overlay={overlay}
+  return <ScreenScaffold profile="settings" toolbar={{ title, onBack, rightAction }} overlay={overlay} refresh={refresh}
     reduceMotion={reduceMotion} pullOffset={pullOffset} panHandlers={pullResponder.panHandlers}
     onScroll={onScroll} onScrollBeginDrag={onScrollBeginDrag} onContentTouchStart={onContentTouchStart}>
     {children}
