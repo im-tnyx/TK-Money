@@ -26,7 +26,7 @@ const FIXED_ERRORS = new Set([
   'ACTIVE_LOGIN_IDENTITY_DENIED', 'ACTIVE_LOGIN_NOT_AVAILABLE',
   'ACTIVE_LOGIN_PROBE_FAILED', 'ACTIVE_LOGIN_REPORT_DENIED',
   'ACTIVE_LOGIN_CONTEXT_DENIED', 'ACTIVE_LOGIN_NAME_MISSING',
-  'ACTIVE_LOGIN_NAME_MISMATCH', 'ACTIVE_LOGIN_LOCAL_AUTH_REQUIRED',
+  'ACTIVE_LOGIN_NAME_MISMATCH',
   'ACTIVE_LOGIN_WORKSPACE_DENIED', 'ACTIVE_LOGIN_CONTROL_FAILED',
   'ACTIVE_LOGIN_COMPLETION_DENIED',
 ]);
@@ -107,7 +107,8 @@ export function requireLoginReport(stdout, nonce) {
   if (!report.linux || !report.codespacesContext) deny('ACTIVE_LOGIN_CONTEXT_DENIED');
   if (!report.namePresent) deny('ACTIVE_LOGIN_NAME_MISSING');
   if (!report.nameMatches) deny('ACTIVE_LOGIN_NAME_MISMATCH');
-  if (!report.localAuthPresent || !report.localAuthFormatMatches) deny('ACTIVE_LOGIN_LOCAL_AUTH_REQUIRED');
+  // Disarm never reads PR metadata. The retired observer's local token format
+  // is diagnostic information, not an authorization prerequisite for disarm.
   if (!report.workspaceMatches) deny('ACTIVE_LOGIN_WORKSPACE_DENIED');
   // Stat-only metadata observations are not identity or credential provenance.
   return report;
@@ -184,7 +185,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     if (process.argv.length !== 3) deny('ACTIVE_LOGIN_INPUT_DENIED');
     const messages = await runLoginController(process.argv[2]);
-    console.log('ACTIVE_LOGIN_CONTEXT_VERIFIED: provider name, token format and workspace matched.');
+    console.log('ACTIVE_LOGIN_CONTEXT_VERIFIED: provider name and workspace matched.');
     for (const message of messages) console.log(message);
   } catch (error) {
     console.error(FIXED_ERRORS.has(error?.message) ? error.message : 'ACTIVE_LOGIN_CONTROL_FAILED');

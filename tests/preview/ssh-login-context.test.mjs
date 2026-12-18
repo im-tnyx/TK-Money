@@ -93,14 +93,17 @@ test('bounded acknowledgement preserves original program prefix and denies inval
   assert.throws(() => appendCompletion(original, 'bad'), /ACTIVE_LOGIN_PROGRAM_DENIED/);
 });
 
-test('login report requires real name, local token format, workspace and current nonce', () => {
+test('disarm login report requires real name, workspace and current nonce without observer token', () => {
   assert.deepEqual(requireLoginReport('synthetic banner\n' + probeOutput(), p), report);
+  for (const tokenFlags of [
+    { localAuthPresent: false, localAuthFormatMatches: false },
+    { localAuthFormatMatches: false },
+  ]) assert.deepEqual(requireLoginReport(probeOutput({ ...report, ...tokenFlags }), p),
+    { ...report, ...tokenFlags });
   for (const [patch, code] of [
     [{ linux: false }, 'CONTEXT_DENIED'], [{ codespacesContext: false }, 'CONTEXT_DENIED'],
     [{ namePresent: false, nameMatches: false }, 'NAME_MISSING'],
     [{ nameMatches: false }, 'NAME_MISMATCH'],
-    [{ localAuthPresent: false, localAuthFormatMatches: false }, 'LOCAL_AUTH_REQUIRED'],
-    [{ localAuthFormatMatches: false }, 'LOCAL_AUTH_REQUIRED'],
     [{ workspaceMatches: false }, 'WORKSPACE_DENIED'],
   ]) assert.throws(() => requireLoginReport(probeOutput({ ...report, ...patch }), p),
     { message: 'ACTIVE_LOGIN_' + code });
@@ -142,6 +145,17 @@ test('disarm uses bounded login probe, three dedicated API gates and isolated cr
     }
     assert.equal(f.calls[1][2].input, appendCompletion('trusted probe bytes', p));
     assert.equal(f.calls[3][2].input, appendCompletion('trusted controller bytes', c));
+  }
+});
+
+test('disarm proceeds without retired observer token and never forwards runner credentials', async () => {
+  const f = fixture([api, ok(probeOutput({ ...report,
+    localAuthPresent: false, localAuthFormatMatches: false })), api, success('disarm'), api]);
+  assert.deepEqual(await runLoginController('disarm', env, f.options), [DISARMED]);
+  for (const call of f.calls) {
+    assert.equal(call[2].env.GITHUB_TOKEN, undefined);
+    assert.equal(call[2].env.PR_READ_TOKEN, undefined);
+    assert.equal(call[2].env.EXPO_TOKEN, undefined);
   }
 });
 
