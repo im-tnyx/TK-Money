@@ -372,7 +372,7 @@ export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,r
     // Run the same policy on AGP's actual packaged debug manifest before the
     // expensive assembly. This cannot substitute for decoding the final APK.
     const lock=json(regular(root,'package-lock.json'));
-    const notifications=lock.packages['node_modules/expo-notifications']?.version==='58.1.11';
+    const notifications=lock.packages['node_modules/expo-notifications']?.version==='58.1.12';
     if(lock.packages['node_modules/expo-notifications']&&!notifications)throw Error('Unreviewed notifications baseline.');
     const packagedManifest=regular(root,'android/app/build/intermediates/packaged_manifests/debug/processDebugManifestForPackage/AndroidManifest.xml');
     verifyManifest(decodeApkXml(readFileSync(packagedManifest,'utf8')),notifications);
