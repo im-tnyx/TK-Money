@@ -71,6 +71,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 105
     env:
+      EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+      EXPO_SLUG: ${{ vars.EXPO_SLUG }}
+      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
       CI: 'true'
       EXPO_NO_TELEMETRY: '1'
       EXPO_NO_DOTENV: '1'
@@ -186,6 +189,7 @@ jobs:
           env -i PATH="$PATH" HOME="$home" TMPDIR="$home" LANG=C.UTF-8 \
             JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
             CI=true EXPO_NO_TELEMETRY=1 EXPO_NO_DOTENV=1 EXPO_OFFLINE=1 TANIK_EXPO_GO_PREVIEW=0 \
+            EXPO_OWNER="$EXPO_OWNER" EXPO_SLUG="$EXPO_SLUG" EAS_PROJECT_ID="$EAS_PROJECT_ID" \
             node "$GITHUB_WORKSPACE/scripts/native/prepare-mobile-qa-native.mjs" \
               "$QA_WORKSPACE" "$SOURCE_SHA" "$MANIFEST_DIGEST" "$LOCK_DIGEST" "$RUNNER_TEMP" "$GITHUB_WORKSPACE"
           printf '\nQA native preparation and embedded JS completed. No APK or device acceptance.\n' >> "$GITHUB_STEP_SUMMARY"
@@ -203,6 +207,7 @@ jobs:
           env -i PATH="$PATH" HOME="$home" TMPDIR="$home" LANG=C.UTF-8 \
             JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
             CI=true EXPO_NO_TELEMETRY=1 EXPO_NO_DOTENV=1 TANIK_EXPO_GO_PREVIEW=0 \
+            EXPO_OWNER="$EXPO_OWNER" EXPO_SLUG="$EXPO_SLUG" EAS_PROJECT_ID="$EAS_PROJECT_ID" \
             node "$GITHUB_WORKSPACE/scripts/native/compile-mobile-qa-apk.mjs" \
               "$QA_WORKSPACE" "$SOURCE_SHA" "$MANIFEST_DIGEST" "$LOCK_DIGEST" "$RUNNER_TEMP" "$GITHUB_WORKSPACE"
           printf '\nDual-ABI QA debug APK compiled and basic inspection completed. Final verification and staging must pass before upload; device acceptance is pending.\n' >> "$GITHUB_STEP_SUMMARY"

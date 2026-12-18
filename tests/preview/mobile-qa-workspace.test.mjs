@@ -29,6 +29,13 @@ function lockFixture(version='58.1.3'){
   return {name:'tk-money',version:'0.1.0',lockfileVersion:3,packages};
 }
 
+test('tree permits only the root public environment template and rejects loaded env files', () => {
+  assert.ok(validateTree(rawTree([...validPaths,'.env.example'])).includes('.env.example'));
+  for (const path of ['.env','.env.local','.env.production','src/.env.example']) {
+    assert.throws(()=>validateTree(rawTree([...validPaths,path])));
+  }
+});
+
 test("tree admits full regular app sources and assets", function(){assert.deepEqual(validateTree(rawTree(validPaths)),validPaths);});
 test("actual checked-out repository tree and dependency lock satisfy native admission",function(){
   const tree=execFileSync('git',['ls-tree','-r','-z','--full-tree','HEAD'],{encoding:'utf8',timeout:30000,maxBuffer:32*1024*1024});

@@ -100,6 +100,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: tk-money-codespaces-trusted
+    env:
+      EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+      EXPO_SLUG: ${{ vars.EXPO_SLUG }}
+      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
     permissions:
       contents: read
       pull-requests: read
@@ -164,11 +168,10 @@ jobs:
         if: steps.pr.outputs.approved == 'true'
         run: |
           set -euo pipefail
-          ownership="$(base64 -w0 .github/scripts/codespaces/preflight-pr-codespaces-preview.mjs)"
-          sed "s|../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs|data:text/javascript;base64,$ownership|" \
-            scripts/codespaces/start-codespace-expo.mjs > "$RUNNER_TEMP/trusted-metro-starter.mjs"
-          sed "s|\./preflight-pr-codespaces-preview.mjs|data:text/javascript;base64,$ownership|" \
-            .github/scripts/codespaces/verify-codespace-served-source.mjs > "$RUNNER_TEMP/trusted-metro-source-probe.mjs"
+          node .github/scripts/codespaces/build-active-preview-program.mjs scripts/codespaces/start-codespace-expo.mjs \
+            > "$RUNNER_TEMP/trusted-metro-starter.mjs"
+          node .github/scripts/codespaces/build-active-preview-program.mjs .github/scripts/codespaces/verify-codespace-served-source.mjs \
+            > "$RUNNER_TEMP/trusted-metro-source-probe.mjs"
           {
             printf "%s\n" 'run_trusted_metro_sync() {' \
               "  node --input-type=module - --sync-selected \"\$1\" \"\$2\" \"\$3\" <<'TRUSTED_METRO_STARTER'"

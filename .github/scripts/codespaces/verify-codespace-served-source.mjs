@@ -1,14 +1,14 @@
+import expoProject from '../../../config/expo-project.cjs';
+const { resolveExpoProject } = expoProject;
 // Trusted main-only source probe streamed into the verified Codespace.
 // A successful Metro /status alone does not prove the current JS bundle.
 import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { requirePreviewListener, runSettledPreviewCommand } from './preflight-pr-codespaces-preview.mjs';
 
 const ROOT = '/workspaces/TK-Money';
 const LIMIT = 96 * 1024 * 1024;
 const MODULE = /^src\/(?:[^/\x00-\x1f]+\/)*[^/\x00-\x1f]+\.(?:[cm]?js|jsx|ts|tsx|json)$/u;
-const PROJECT_ID = '2c9820da-ab05-4bd0-9cf5-f6c646667cc5';
 
 const MAP_LIMITS = Object.freeze({ depth: 8, sections: 32768, sources: 250000 });
 
@@ -224,6 +224,16 @@ export async function readEventGitSourceEvidence(root, sha, mergeBase, checkpoin
   return { tracked, affected };
 }
 
+export function requireServedExpoProject(manifest, expected = resolveExpoProject()) {
+  const expo = manifest?.extra?.expoClient;
+  if (expo?.owner !== expected.owner || expo?.slug !== expected.slug ||
+      expo?.extra?.eas?.projectId !== expected.projectId ||
+      manifest?.extra?.eas?.projectId !== expected.projectId ||
+      expo?.updates?.url !== `https://u.expo.dev/${expected.projectId}`) {
+    throw Error('Served Expo project identity changed.');
+  }
+}
+
 export async function verifyServedSource(sha, platform, mergeBase, signal, checkpoint) {
   requireProbeActive(signal);
   if (!/^[0-9a-f]{40}$/.test(sha) || !/^[0-9a-f]{40}$/.test(mergeBase) || !['android', 'ios', 'all'].includes(platform)) {
@@ -236,11 +246,7 @@ export async function verifyServedSource(sha, platform, mergeBase, signal, check
       (await git('status', '--porcelain=v1', '--untracked-files=normal')).trim()) {
     throw Error('Codespace source moved or became dirty.');
   }
-  const expo = JSON.parse(readFileSync(ROOT + '/config/expo-project.json', 'utf8'));
-  if (expo.owner !== 'tnyx-23' || expo.slug !== 'tanik' ||
-      expo.projectId !== PROJECT_ID) {
-    throw Error('Expo project identity changed.');
-  }
+  const expectedProject = resolveExpoProject();
   const { tracked, affected } = checkpoint
     ? await readEventGitSourceEvidence(ROOT, sha, mergeBase, checkpoint)
     : readGitSourceEvidence(ROOT, sha, mergeBase);
@@ -255,6 +261,7 @@ export async function verifyServedSource(sha, platform, mergeBase, signal, check
       const { port } = listener;
       stage = 'MANIFEST';
       const manifest = await readBounded(`http://127.0.0.1:${port}/`, 65536, { 'expo-platform': p }, port, signal);
+      requireServedExpoProject(manifest, expectedProject);
       stage = 'LISTENER_AFTER_MANIFEST';
       await requirePreviewListener(listener);
       requireProbeActive(signal);

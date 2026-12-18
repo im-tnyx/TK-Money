@@ -1,4 +1,4 @@
-import project from '../../../config/expo-project.json';
+import project from '../../../config/expo-go-storage-identity.json';
 
 export const V10_EXPO_GO_PREVIEW_MARKER = 'tk-money-synthetic-v10-expo-go-v1';
 type Platform = 'android' | 'ios' | 'web' | string;

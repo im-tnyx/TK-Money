@@ -1,5 +1,113 @@
 # Codespaces SSH login context recovery
 
+## CURRENT CHECKPOINT — REPOSITORY-VARIABLE EXPO SETUP (2026-12-18 UTC)
+
+This bounded configuration slice is authorized by the owner's current chat request:
+implement the pasted environment-driven setup using the three Repository variables
+already added, **in existing PR #26**. It supersedes the earlier planning-only
+write limit only for this setup. R1–R6 Live recovery, production activation and
+all unresolved security/transport gates below remain separate and blocked.
+
+| Field | Current evidence |
+| --- | --- |
+| Task / writer | PR #26 / Issue #7; Codex Cloud `/root`, sole writer for this requested configuration slice; no delegation |
+| Previous writer / workspace | ChatGPT documentation checkpoint at `f754140700fed26ebacded676b358846c68d7d8f`; previous private/unpublished workspace UNKNOWN |
+| Branch / prior HEAD | `fix/codespaces-ssh-login-context` / `f754140700fed26ebacded676b358846c68d7d8f`, verified live and fetched before writing; local initial checkout clean |
+| Base | `328586169dee2ea37a8a074dfae9861e7c614ba3` (`main`), verified unchanged before publication preparation |
+| Scope | Dynamic Expo config; trusted Live/EAS/CI/native-QA public-variable propagation and identity comparisons; matching focused tests; local/EAS setup docs and this brief |
+| PR decision | Continue existing [PR #26](https://github.com/im-tnyx/TK-Money/pull/26), no new delivery branch/PR; existing source/target retained |
+| Project | Canonical Issue #7, item `PVTI_lAHOEDS0mc4BuGYZzhNcJc0`, [Project #3](https://github.com/users/im-tnyx/projects/3); live Status **Blocked** at 2026-12-18T05:35:24Z, intended Blocked → Blocked, VERIFIED unchanged; no field write, issue closure or duplicate card |
+| Context / development | Verified checkout and current owner authorization; configuration candidate implemented and self-reviewed locally |
+| Publication / security | Publish only this additive commit to the existing PR branch after expected-HEAD recheck; exact-head hosted checks and independent review still required; no merge, production dispatch, secret/environment/protection change or security waiver |
+
+### Implementation and acceptance
+
+- All three deployment identifiers come from `EXPO_OWNER`, `EXPO_SLUG`,
+  `EAS_PROJECT_ID`; required/format validation and derived Updates URL, no fallback.
+  Keep `app.config.js` for compatibility with existing trusted/native tooling;
+  no unnecessary TypeScript config migration or dependency change.
+- `config/expo-project.json` now contains only native package/bundle identifiers.
+  The old JSON is preserved byte-for-byte in `config/expo-go-storage-identity.json`
+  and only the financial-runtime import points there. This keeps its independently
+  approved storage admission behavior unchanged. Native QA's production pins also
+  remain unchanged; a project migration does not implicitly authorize storage or QA.
+- Existing protected Environments and credential boundaries retained. Workflow
+  variables supply config/export/publisher jobs and the credential-free native
+  projection. Trusted streaming packs public identity from runner variables, never
+  selected-PR code; actual served manifest is checked against that identity. Runtime
+  fingerprint includes the deployment identity to prevent stale Metro reuse.
+- EAS selectors/build results/card artifacts/dashboard links use trusted public
+  environment identity. Keep existing source-only/exact-revision, OTA channel,
+  manual-only activation, Stop, No Wake, credential and startup checks.
+- `.env.example` is an empty public template, explicitly tracked. Only this exact
+  root template is admitted by native workspace validation; loaded/local env files
+  remain rejected/ignored. No extra preview mode, Environment, service or workflow.
+- [Expo configuration guide](../../docs/EXPO-CONFIGURATION.md) documents local Expo
+  dotenv, explicit Node env-file use, existing EAS `preview` environment selection,
+  and native project-migration limitations. EAS Cloud needs the same public values
+  configured separately; no claim that GitHub variables propagate to EAS Cloud.
+
+Authorized changed paths are the existing app/config files, `.gitignore`,
+`README.md`, `docs/EXPO-CONFIGURATION.md`, `config/expo-project.cjs`,
+`config/expo-go-storage-identity.json`, the one unchanged-behavior runtime import,
+existing Codespaces/EAS/Expo-Go/native helper files and their relevant preview
+fixtures/tests, plus the five affected existing workflow files. No dependency or
+lockfile edits, finance algorithm/data changes, new runtime infrastructure, shared
+router write, main/other-branch writes or R1–R6 advancement.
+
+### Validation and limits
+
+Tested local candidate over prior HEAD `f754140700fed26ebacded676b358846c68d7d8f`
+on Cloud Linux, Node 24.22.3; implementation tree identifies the candidate until
+its publication SHA is recorded in the PR receipt.
+
+- PASS: TypeScript; Android and iOS Hermes exports; 101 focused preview/EAS/native
+  tests; subsequent 59 lifecycle/config/native-workspace tests; final 68 tests for
+  config, served identity, changed-identity Metro reuse and packed controller imports.
+  Counts overlap and must not be summed. No failures/skips in these focused runs.
+- Broad preview run: 660 cases, 654 PASS / 4 FAIL / 2 SKIPPED; nested full Data
+  1,027/1,027 and Domain 291/291 PASS. One failure was an isolated copied-starter
+  fixture missing the new resolver; fixed fixture then actual manual recovery test
+  PASS. Three APK archive failures were inherited credential-key refusal, not APK
+  findings; clean-environment rerun passed those checks. Corrected subset run was
+  45/46 before that missing-helper fixture fix; the remaining fixture then passed
+  separately. Do not report the original full run as green. Two pre-existing
+  fixtures skipped: synthetic JKS verification requires OpenJDK 17, and F1 cross-UID
+  isolation requires disposable GitHub-hosted CI; fresh hosted execution remains
+  necessary. No guards suppressed or tests removed.
+- PASS: changed workflows parse and embedded Bash syntax; `git diff --check`;
+  unchanged storage snapshot byte comparison. Expo compatibility check initially
+  failed before analysis trying to create the inaccessible user telemetry directory;
+  telemetry-disabled rerun then hit the same inaccessible home via the API cache.
+  With telemetry/API cache disabled (`EXPO_NO_TELEMETRY=1 EXPO_NO_CACHE=1`),
+  analysis completed and returned **FAIL**: upstream now expects Expo ~58.1.4,
+  expo-blur ~58.0.7, expo-notifications ~58.1.12, expo-router ~58.1.1 and
+  expo-updates ~58.0.24; the unchanged lock has 58.1.3 / 58.0.6 / 58.1.11 /
+  58.1.0 / 58.0.23. This is an existing dependency-baseline finding, not a config
+  validation failure. Package/lock/native-baseline upgrades are outside this
+  configuration slice; do not suppress the check or claim a green mobile lane.
+  No user-home writes or global settings.
+- GitHub variable values: Actions variables API returns **403 Resource not
+  accessible by integration**. Owner's screenshot is the evidence that the three
+  variables were added; tested public identity matches existing reviewed baseline.
+  No variables/secrets were read via a workaround or mutated.
+- NOT_RUN: real EAS Cloud build/OTA, authenticated Codespaces/Metro, Android/iOS
+  devices, production migration, independent review or merge. No runtime dispatch.
+- Required live rules remain App `5032971` **Commit attribution guard** and
+  **Attribution guard integrity** with strict up-to-date checks. New-head results
+  require read-back; workflow changes remain subject to the existing protected-path
+  gate. Existing P1-01/P1-02/P1-03, automatic-refresh/No Wake and device gates remain
+  open; this setup does not resolve them. Self-review only; no independent approval.
+
+Handoff outcome: **BLOCKED for protected delivery/production**, with the requested
+configuration candidate prepared on PR #26. Next bounded action: verify fresh
+published-head CI/review, then owner completes any missing EAS/local public-variable
+setup before separately authorized runtime acceptance. No automatic merge/dispatch.
+
+---
+
+## HISTORICAL LIVE RECOVERY CHECKPOINT (previous direction retained below)
+
 ## CURRENT OWNER DIRECTION — MINIMAL SECURE LIVE RECOVERY (2026-12-13 IST)
 
 **Status: BLOCKED for production; planning only.** Owner requested the task update first after comparing the existing Tio-Money and TK-Money Live Preview designs, with the explicit preference for simplicity and security together. This section is the single current execution checkpoint and supersedes earlier sequencing, phase labels and proposed implementation roadmaps below and in the PR/Issue history. Earlier scope limits and security requirements remain binding. The historical lock and evidence are retained, not new authorization.

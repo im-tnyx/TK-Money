@@ -25,6 +25,9 @@ permissions:
   pull-requests: read
 
 env:
+  EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+  EXPO_SLUG: ${{ vars.EXPO_SLUG }}
+  EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
   PR_NUMBER: ${{ inputs.pr_number }}
   OPERATION: ${{ inputs.operation }}
   PLATFORM: ${{ inputs.platform }}
@@ -299,7 +302,7 @@ jobs:
             if ! env -u GH_TOKEN "$eas" build --profile preview --platform "$PLATFORM" \
               --non-interactive --freeze-credentials --no-wait --json > "$result"; then
               echo '::error::Build submission failed or was partial. Inspect existing Tanik EAS builds before retrying.'
-              echo '[Inspect Tanik builds](https://expo.dev/accounts/tnyx-23/projects/tanik/builds) before retrying a failed/partial request.' >> "$GITHUB_STEP_SUMMARY"
+              node -e 'const {owner,slug}=require("./config/expo-project.cjs").resolveExpoProject(); console.log(`[Inspect builds](https://expo.dev/accounts/${owner}/projects/${slug}/builds) before retrying a failed/partial request.`)' >> "$GITHUB_STEP_SUMMARY"
               exit 1
             fi
             env -u EXPO_TOKEN -u GH_TOKEN node "$GITHUB_WORKSPACE/.github/scripts/eas/build-preview-summary.mjs" \

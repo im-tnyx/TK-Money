@@ -458,6 +458,7 @@ test('missing Git LFS preserves healthy Metro; restored runtime allows manual re
     write(join(root, '.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs'),
       readFileSync(new URL('../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs', import.meta.url)));
     write(join(root, 'config/expo-project.json'), JSON.stringify({ owner: 'tnyx-23' }));
+    write(join(root, 'config/expo-project.cjs'), readFileSync(new URL('../../config/expo-project.cjs', import.meta.url)));
     write(join(root, 'package.json'), JSON.stringify({ type: 'module', scripts: { mobile: 'expo start --tunnel --go' } }));
     write(join(root, '.gitignore'), 'node_modules/\n');
     write(join(root, 'node_modules/.bin/expo'), `#!${process.execPath}\nconsole.log('tnyx-23');\n`, 0o700);
