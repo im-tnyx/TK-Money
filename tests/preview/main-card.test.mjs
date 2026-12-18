@@ -8,6 +8,20 @@ import { recordPreparedCard, requirePreparedCard, verifyMainSource } from '../..
 import { publishPreview } from '../../scripts/expo-go/publish-preview.mjs';
 
 const head = 'a'.repeat(40);
+const productionIdentity = { EXPO_OWNER: 'tnyx-23', EXPO_SLUG: 'tanik',
+  EAS_PROJECT_ID: '2c9820da-ab05-4bd0-9cf5-f6c646667cc5' };
+function withProductionIdentity(run) {
+  const before = Object.fromEntries(Object.keys(productionIdentity).map(key => [key, process.env[key]]));
+  try {
+    Object.assign(process.env, productionIdentity);
+    return run();
+  } finally {
+    for (const key of Object.keys(productionIdentity)) {
+      if (before[key] === undefined) delete process.env[key];
+      else process.env[key] = before[key];
+    }
+  }
+}
 const context = () => ({ GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'im-tnyx/TK-Money',
   GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main', GITHUB_SHA: head,
   EXPO_TOKEN: 'synthetic-expo-secret', GH_TOKEN: 'synthetic-github-secret' });
@@ -42,7 +56,7 @@ test('obsolete source and malformed main refs cannot publish', () => {
   }
 });
 
-test('same-run SDK artifacts bind both platform bundles to main commit and publish without rebundling', () => {
+test('same-run SDK artifacts bind both platform bundles to main commit and publish without rebundling', () => withProductionIdentity(() => {
   const dir = mkdtempSync(join(tmpdir(), 'tanik-main-artifact-'));
   try {
     for (const platform of ['android', 'ios']) writeFileSync(join(dir, `${platform}.hbc`), 'synthetic');
@@ -79,7 +93,7 @@ test('same-run SDK artifacts bind both platform bundles to main commit and publi
     assert.equal(report.head, head);
     assert.equal(report.updates.length, 2);
   } finally { rmSync(dir, { recursive: true, force: true }); }
-});
+}));
 
 test('main card workflow publishes only after validation, isolates the token and uses same-run artifacts', () => {
   const require = createRequire(import.meta.url);

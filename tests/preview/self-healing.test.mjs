@@ -530,7 +530,10 @@ process.exit(result.status ?? 1);
             if (existsSync(path)) await stopManaged(read(), true);
           }
         });
-      `], { cwd: root, env: { ...process.env, PATH: bin + ':' + process.env.PATH }, encoding: 'utf8', timeout: 25000 });
+      `], { cwd: root, env: { ...process.env, PATH: bin + ':' + process.env.PATH,
+        EXPO_OWNER: 'tnyx-23', EXPO_SLUG: 'tanik',
+        EAS_PROJECT_ID: '2c9820da-ab05-4bd0-9cf5-f6c646667cc5' },
+      encoding: 'utf8', timeout: 25000 });
       assert.equal(result.status, 0, result.stderr + result.stdout);
       assert.match(result.stdout, /MANUAL_REFRESH/);
       assert.match(result.stdout, /STALE_RECORD_CLEARED/);
