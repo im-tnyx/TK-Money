@@ -1,5 +1,36 @@
 # Codespaces SSH login context recovery
 
+## CURRENT CHECKPOINT — NOTIFICATIONS GUARD FOLLOW-UP (2026-12-18 UTC)
+
+The native QA pin correction was published as additive commit
+`03b8277e121bf5308527b0278981f17d1d40e3a7` on existing PR #26. Fresh
+[hosted mobile CI](https://github.com/im-tnyx/TK-Money/actions/runs/50279517481/job/155081933902)
+passed Expo compatibility, TypeScript and theme, but its nested Data suite
+failed one version assertion in `tests/data/native-payment-reminder-scheduler.test.ts`:
+the test still expected `expo-notifications` 58.1.11 after the approved 58.1.12
+upgrade. Other Data cases: 1,026 PASS / 1 FAIL. Hosted exports were skipped.
+
+Both public Notifications tarballs match their locked SHA-512 SRI. Of the exact
+internal modules imported by the app, runtime JavaScript files are unchanged;
+the `Notifications.types` declaration/source changed. Local focused reminder
+tests 13/13 and TypeScript PASS on this follow-up candidate. The follow-up
+changes only this version assertion, retaining the explicit local import list,
+runtime-barrel exclusion and all capability gates. The synthetic `expoVersion`
+values in other tests are fixture data, not installed-package pins. This is a
+dependency-linked correction within the same owner-approved CI baseline.
+
+No new feature, finance behavior, notifications registration, permission,
+credential, workflow, native signing or production activation. Fresh exact-head
+checks and independent review remain required. P1-01 startup provenance,
+P1-03 credential isolation, P1-02 protected workflow integrity and real
+Android/iPhone manual Live remain BLOCKED. Issue #7 open; Project #3 last
+observed Blocked, live read unavailable (`PENDING_SYNC`); no field write.
+No Live dispatch or main merge. Next: publish an additive correction on existing
+PR #26 after validation and exact-head recheck, inspect hosted CI, then report
+the remaining findings and stop.
+
+---
+
 ## CURRENT CHECKPOINT — NATIVE PIN FOLLOW-UP (2026-12-18 UTC)
 
 The owner-approved Expo patch baseline and SSH/disarm change was published to
