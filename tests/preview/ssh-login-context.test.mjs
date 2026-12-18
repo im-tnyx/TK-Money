@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { REPORT_KEYS, REPORT_PREFIX } from '../../.github/scripts/codespaces/ssh-context-probe.mjs';
+import { INTERRUPTED_REFRESH_RECOVERED } from '../../.github/scripts/codespaces/active-preview-session.mjs';
 import { appendCompletion, buildLoginCommand, requireLoginDispatch, requireLoginReport,
   requireControlResult, runLoginController } from '../../.github/scripts/codespaces/run-active-preview-login.mjs';
 
@@ -123,6 +124,12 @@ test('only exact controller status and completion are accepted; raw output never
     ARMED + '\n' + DISARMED + '\n' + ACK(c), DISARMED + '\nACTIVE_CONTROL_FAILED: ACTIVE_TEST\n' + ACK(c)]) {
     assert.throws(() => requireControlResult('disarm', output, c), /ACTIVE_LOGIN_(CONTROL_FAILED|COMPLETION_DENIED)/);
   }
+});
+
+test('controller recovery output survives the login result parser', () => {
+  assert.equal(INTERRUPTED_REFRESH_RECOVERED, RECOVERED);
+  const output = INTERRUPTED_REFRESH_RECOVERED + '\n' + DISARMED + '\n' + ACK(c);
+  assert.deepEqual(requireControlResult('disarm', output, c), [RECOVERED, DISARMED]);
 });
 
 test('disarm uses bounded login probe, three dedicated API gates and isolated credential env', async () => {

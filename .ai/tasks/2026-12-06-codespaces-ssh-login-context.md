@@ -1,5 +1,93 @@
 # Codespaces SSH login context recovery
 
+## CURRENT CHECKPOINT — BOUNDED P2 REVIEW REMEDIATION (2026-12-18 UTC)
+
+Owner approved sole-writer changes on existing PR #26 at starting HEAD
+`83fbe143be69c278e710d6816f7ced19c7948165`, base/main
+`328586169dee2ea37a8a074dfae9861e7c614ba3`. Codex is the current and
+previous implementation agent; its prior assessment was self-review.
+Antigravity independently reviewed the starting SHA and requested changes.
+PR #47 stays in its clean, separate worktree. The new isolated detached
+`/tmp/tk-money-pr26-p2` worktree starts at that exact SHA; no alternate PR or
+delivery branch is authorized.
+
+Allowed write paths: `.github/scripts/codespaces/active-preview-session.mjs`,
+`tests/preview/ssh-login-context.test.mjs`,
+`tests/preview/build-preview-summary.test.mjs`,
+`tests/preview/mobile-qa-identity.test.mjs`,
+`tests/preview/mobile-qa-native.test.mjs`, and this brief. The two P2 targets
+are the interrupted-refresh recovery message and Expo identity fixture
+isolation. Keep the native QA production pins, workflow security constraints,
+completion nonce, credential filtering and all Live gates unchanged.
+
+Current implementation: the controller emits the exact recovery message
+accepted by the login parser, and a test passes that actual exported message
+through `requireControlResult`. Build-summary tests use the configured
+deployment tuple and separately exercise a different valid tuple in a child
+process. The two native QA tests temporarily scope the fixed production tuple
+to their actual-config assertions, restoring every modified environment key
+even on failure; per-file test processes avoid cross-file contamination.
+No production or workflow files were changed for the QA behavior mismatch.
+
+Read-only private inspection proposal, **not executed or authorized**:
+
+1. R1: confirm an already-Available dedicated Codespace identity by provider
+   metadata; record no wake or login attempt. Collect stat/ACL/mount facts for
+   `/workspaces/.codespaces/shared/environment-variables.json`, its ancestors,
+   and every relevant system/user login profile, without reading contents.
+2. R2: map outer SSH shell, nested login, `env`, Node, Git, npm and `gh`
+   resolution and transitive startup inputs. Record real paths, ownership,
+   writable ancestry and executable hashes without exposing environment data.
+3. R3: record only credential presence/scope and file/process access boundaries
+   for provider token, Expo auth, manifest signing, Metro, trusted state and
+   lifecycle/tunnel control. Never collect values, keys or `/proc/*/environ`.
+4. R4: evaluate whether actual selected-PR execution under the same UID can
+   alter a trusted startup input, read credentials, modify process/state, or
+   command lifecycle controls. Use only metadata and synthetic fixtures;
+   treat same UID as shared authority unless a real boundary is proven.
+5. R5: record PASS/FAIL/UNKNOWN for every input and boundary. Any writable or
+   unverified startup dependency, credential reachability or mutable trusted
+   state keeps P1-01/P1-03 and Live activation blocked. An isolation design
+   (separate UID/container/home and narrowly validated source/protocol
+   crossing, or an owner-approved immutable-revision trust policy) requires
+   a separate decision and file scope before implementation.
+
+**Remaining policy decision:** the native QA workflows currently pass the
+deployment `EXPO_*`/`EAS_PROJECT_ID` variables into preparation, while native
+QA admission intentionally requires the fixed production project. A valid
+alternate deployment identity can therefore pass the preview suite but is
+not an accepted native QA build. Decide whether native QA remains restricted
+to the production project or must support another project in a separately
+approved scope; do not weaken the existing pin to make this slice green.
+
+Project #3 canonical Issue #7 item `PVTI_lAHOEDS0mc4BuGYZzhNcJc0` was last
+observed Blocked; live board read is unavailable here. Intended status remains
+Blocked -> Blocked, `PENDING_SYNC`, no field write. P1-01 actual startup
+provenance, P1-03 same-UID credential isolation, P1-02 protected workflow
+integrity, independent re-review of the resulting exact head and physical
+Android/iPhone manual Live acceptance remain BLOCKED. No Codespace access,
+Live dispatch, protected delivery, automatic refresh, merge or bypass.
+
+Local validation on Node 24.22.3/npm 11.19.1 in the isolated Linux worktree:
+`npm ci --ignore-scripts --offline` PASS; 42/42 affected tests PASS under each
+of the exact production and alternate Expo identity commands; `npm run
+typecheck` PASS; `git diff --check` PASS. Full `npm run preview:test` under the
+production identity: 665 pass, 6 fail, 1 skip of 672. The six failures are
+two Java/keytool-unavailable tests, three credential-free APK-inspection tests
+blocked by inherited local credential variables, and one native npm private
+config fixture in this workspace. The full alternate-identity suite also
+failed in out-of-scope pinned fixtures (`codespace-expo`, Expo Go publisher,
+main-card and manual recovery) in addition to local tool/environment failures.
+Do not call either full local suite green. The approved test files' alternate
+identity cases passed. The resulting commit and hosted check results are
+recorded at handoff; local output is not device/Live evidence.
+
+Next safe action: expected-HEAD additive publication to PR #26, fresh CI
+read-back, and exact-head independent re-review. Preserve the unresolved QA
+policy decision and all P1 gates.
+
+---
+
 ## CURRENT CHECKPOINT — NOTIFICATIONS GUARD FOLLOW-UP (2026-12-18 UTC)
 
 The native QA pin correction was published as additive commit
