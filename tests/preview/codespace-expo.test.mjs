@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, join } from 'node:path';
 import { test } from 'node:test';
@@ -123,14 +124,36 @@ test('closed port is not Metro or tunnel-ready', async () => {
 });
 
 
-test('Expo config binds only the owner-provided Tanik project', async () => {
-  const { default: configure } = await import('../../app.config.js');
-  const base = JSON.parse(readFileSync(new URL('../../app.json', import.meta.url), 'utf8')).expo;
-  const expo = configure({ config: base });
+function resolvedFixture(identity) {
+  const script = `const configure = require('./app.config.js');
+    console.log(JSON.stringify(configure({ config: require('./app.json').expo })));`;
+  const result = spawnSync(process.execPath, ['-e', script], {
+    cwd: new URL('../../', import.meta.url), encoding: 'utf8', timeout: 15000,
+    env: { PATH: process.env.PATH, EXPO_OWNER: identity.owner, EXPO_SLUG: identity.slug,
+      EAS_PROJECT_ID: identity.projectId },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+test('Expo config binds the explicit production fixture identity', () => {
+  const expo = resolvedFixture({ owner: 'tnyx-23', slug: 'tanik',
+    projectId: '2c9820da-ab05-4bd0-9cf5-f6c646667cc5' });
   assert.equal(expo.name, 'Tanik');
   assert.equal(expo.slug, 'tanik');
   assert.equal(expo.owner, 'tnyx-23');
   assert.equal(expo.extra.eas.projectId, '2c9820da-ab05-4bd0-9cf5-f6c646667cc5');
   assert.equal(expo.updates.url, 'https://u.expo.dev/2c9820da-ab05-4bd0-9cf5-f6c646667cc5');
+  assert.deepEqual(expo.runtimeVersion, { policy: 'fingerprint' });
+});
+
+test('Expo config independently accepts another valid deployment identity', () => {
+  const identity = { owner: 'other-owner', slug: 'other-slug',
+    projectId: '11111111-1111-4111-8111-111111111111' };
+  const expo = resolvedFixture(identity);
+  assert.equal(expo.owner, identity.owner);
+  assert.equal(expo.slug, identity.slug);
+  assert.equal(expo.extra.eas.projectId, identity.projectId);
+  assert.equal(expo.updates.url, `https://u.expo.dev/${identity.projectId}`);
   assert.deepEqual(expo.runtimeVersion, { policy: 'fingerprint' });
 });

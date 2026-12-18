@@ -1,5 +1,79 @@
 # Codespaces SSH login context recovery
 
+## CURRENT CHECKPOINT — REMAINING EXPO FIXTURES AND CONTROLLED ASSESSMENT (2026-12-18 UTC)
+
+Owner authorized sole-writer continuation on existing PR #26 from
+`3b8f0cdfede2029470d8216c6827f6682861da97` against main/base
+`328586169dee2ea37a8a074dfae9861e7c614ba3`. Codex remains the
+implementation writer; Antigravity independently reviewed the prior head and
+confirmed the recovery-message finding fixed. The original four approved
+paths are `tests/preview/codespace-expo.test.mjs`,
+`tests/preview/expo-go-preview.test.mjs`, `tests/preview/main-card.test.mjs`
+and `tests/preview/self-healing.test.mjs`. The owner explicitly added
+`tests/preview/draft-eas-update.test.mjs` after its remaining hardcoded
+deployment URL failed the alternate-identity full suite. This brief is the
+sixth allowed write path. No production, workflow, QA pin or allowlist edit.
+
+The first three suites now use fixed production identity only within bounded
+tests or isolated child processes, restoring every changed environment key.
+The Linux self-healing subprocess receives its own fixed synthetic identity.
+The EAS summary assertion derives its expected URL from the configured test
+identity; negative URL, project and runtime checks stay intact. An alternate
+valid Expo identity has its own config regression. Two identities' focused
+four-file suites passed 53/53 each, and the newly approved EAS test passed
+15/15 under the alternate identity. The final child-process environment
+restriction was retested separately under both identities.
+
+**Local validation, Linux Node 24.22.3/npm 11.19.1, isolated detached
+worktree:** locked offline `npm ci --ignore-scripts` PASS; `expo install
+--check` PASS; TypeScript PASS; Android and iOS Hermes bundle export PASS;
+`git diff --check` PASS. Portable Temurin JDK 17.0.21.1+2 was unpacked only
+under `/tmp` after its published SHA-256
+`0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4`
+matched; Java/keytool focused tests passed 21/21. Complete preview suite
+under **each** production and alternate Expo identity: 673 tests, 671 PASS,
+1 FAIL, 1 SKIP. The sole failure is unchanged
+`tests/preview/mobile-qa-workspace.test.mjs:89`: this editing Codespace's
+`/etc/bash.bashrc:7` references unset `PS1` under the strict synthetic npm
+shell fixture. The local hosted-Linux-only cross-UID fixture is skipped.
+Do not label either local full suite green; verify the exact-head hosted
+mobile run and its native npm fixture after publication. None of these
+tests proves dedicated runtime startup, isolation or physical Live.
+
+**Phase D identity stop:** the owner's existing terminal reports Codespace
+`studious-system-q7wgpqqg9rwp3rqp`, repo `im-tnyx/TK-Money`, UID/GID
+1000/1000, cwd `/workspaces/TK-Money`, branch `feat/data-backup-local`.
+This is the editing Codespace, not a verified dedicated TK Money PR Preview
+Only Codespace. No new SSH/login, wake, credential inspection or dedicated
+runtime R1–R5 inspection occurred. Existing terminal access is not startup
+provenance. P1-01 and P1-03 remain UNKNOWN/BLOCKED; P1-02 protected workflow
+integrity remains BLOCKED. Do not activate Live, automatic refresh, protected
+delivery, merge or bypass.
+
+**Architecture decision still required:** static source shows the current
+preview installs and runs selected PR dependencies/Metro under the same UID
+as trusted state and Expo authentication. Credential filtering is not an OS
+boundary. Preferred separate trusted controller and untrusted PR execution
+needs an independently proven UID/container/home, filesystem/process/IPC,
+Expo signing and tunnel protocol design; no P1 changes are approved here.
+Candidate future write scope, subject to a separate owner decision, is
+`.devcontainer/Dockerfile`, `.devcontainer/devcontainer.json`,
+`.github/workflows/expo-pr-preview.yml`, the Codespace login/controller,
+preflight and served-source scripts, `scripts/codespaces/start-codespace-expo.mjs`
+and focused isolation/Metro/Stop tests. Prove supported Expo Go manifest
+signing and existing tunnel compatibility with synthetic credentials before
+touching production runtime. Separate HOME alone is insufficient.
+The task stays Blocked. Canonical Issue #7 remains open; Project #3 item
+`PVTI_lAHOEDS0mc4BuGYZzhNcJc0` was last observed Blocked. Live board read
+is unavailable, intended Blocked -> Blocked, `PENDING_SYNC`; no field write.
+
+Next safe action: publish only the approved additive commit after expected-HEAD
+verification; read back hosted CI and genuine App 5032971 checks; request
+independent exact-head re-review. The dedicated Codespace requires a separate
+safe access method and is not inspected from this editing Codespace.
+
+---
+
 ## CURRENT CHECKPOINT — BOUNDED P2 REVIEW REMEDIATION (2026-12-18 UTC)
 
 Owner approved sole-writer changes on existing PR #26 at starting HEAD

@@ -6,11 +6,14 @@ import { readFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import expoProject from '../../config/expo-project.cjs';
 
 import {
   assertUnmapped, draftBranch, draftSummary, requireDraftBundle, requireDraftSnapshot,
   requireIsolation, requireRuntimeFingerprints, resolveRuntimeFingerprints,
 } from '../../.github/scripts/eas/draft-eas-update.mjs';
+
+const { resolveExpoProject } = expoProject;
 
 const head = 'a'.repeat(40);
 const base = 'b'.repeat(40);
@@ -114,6 +117,7 @@ test('prebuilt artifact enforces platform and rejects traversal and symlink asse
 });
 
 test('summary records only verified platform, SHA, runtime and update/group metadata', () => {
+  const { owner, slug } = resolveExpoProject();
   const update = { id: updateId, group: groupId, gitCommitHash: head, branch: 'pr-draft-23',
     platform: 'android', runtimeVersion: base, manifestPermalink: 'https://ignored.example/signed' };
   const ios = { ...update, platform: 'ios', runtimeVersion: head };
@@ -122,7 +126,7 @@ test('summary records only verified platform, SHA, runtime and update/group meta
     const summary = draftSummary(updates, '23', head, platform, expected);
     assert.match(summary, /PR #23.*pr-draft-23/);
     assert.ok(summary.includes(head) && summary.includes(updateId) && Object.values(expected).every((hash) => summary.includes(hash)));
-    assert.ok(summary.includes(`https://expo.dev/accounts/tnyx-23/projects/tanik/updates/${groupId}`));
+    assert.ok(summary.includes(`https://expo.dev/accounts/${owner}/projects/${slug}/updates/${groupId}`));
     assert.doesNotMatch(summary, /ignored\.example/);
   }
   for (const candidate of [{ ...update, branch: 'production' }, { ...update, gitCommitHash: base },
