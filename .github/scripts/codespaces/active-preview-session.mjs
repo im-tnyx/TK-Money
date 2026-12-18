@@ -33,6 +33,8 @@ const OWNER_ID = 271889561;
 const REPO_ID = 1475367706;
 const EDITING = 'automatic-orbit-jjxwq55wqr5gcj7gj';
 const MAX_READ_FAILURES = 4;
+export const INTERRUPTED_REFRESH_RECOVERED =
+  'ACTIVE_INTERRUPTED_REFRESH_RECOVERED: verified clean detached checkout after boot change.';
 class MetadataReadError extends Error {
   constructor(code, retryMs = 0) {
     super(code);
@@ -907,7 +909,7 @@ export async function control(args) {
     await withStartupLock(STATE, async () => {
       revoke();
       if (recoverInterruptedRefresh(PENDING, name, id)) {
-        console.log('ACTIVE_INTERRUPTED_REFRESH_RECOVERED: verified clean detached checkout after kernel boot change.');
+        console.log(INTERRUPTED_REFRESH_RECOVERED);
       }
     }, 240);
     console.log('ACTIVE_SESSION_DISARMED');
