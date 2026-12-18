@@ -1,3 +1,5 @@
+import expoProject from '../../config/expo-project.cjs';
+const { resolveExpoProject } = expoProject;
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { constants, closeSync, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,7 +21,6 @@ export { isMobileCommand };
 const packed = import.meta.url.startsWith('data:');
 const streamed = process.argv[1] === '-' || packed;
 const ROOT = streamed ? '/workspaces/TK-Money' : resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const CONFIGURED_EXPO_OWNER = JSON.parse(readFileSync(join(ROOT, 'config/expo-project.json'), 'utf8')).owner;
 const STATE = join(homedir(), '.cache', 'tk-money-expo-preview');
 const PID_FILE = join(STATE, 'metro.json');
 const DEPENDENCY_MARKER = join(STATE, 'preview-dependency-manifests.sha256');
@@ -65,7 +66,7 @@ export function metroChildEnvironment(parentEnv = process.env) {
   return { ...previewProcessEnvironment(parentEnv), EXPO_NO_TELEMETRY: '1', CI: 'false' };
 }
 
-export function validWhoami(result, expectedOwner = CONFIGURED_EXPO_OWNER) {
+export function validWhoami(result, expectedOwner = resolveExpoProject().owner) {
   if (result.status !== 0 || result.error || typeof expectedOwner !== 'string') return false;
   if (!/^[a-z0-9][a-z0-9_.-]{0,63}$/i.test(expectedOwner)) return false;
   // Exact-account equality is required: do not connect TK Money under Tio-TNYX.
@@ -95,7 +96,7 @@ export function recordMatches(record, proc, projectRoot = ROOT) {
   return ownedMetro(record, proc, projectRoot);
 }
 
-const RUNTIME_INPUT = /^(?:(?:package(?:-lock)?|npm-shrinkwrap|app|tsconfig(?:\.[^/]+)?|jsconfig)\.json|\.(?:npmrc|nvmrc|node-version|babelrc(?:\.[^/]+)?)|(?:app|metro|babel)\.config\.[^/]+|(?:\.devcontainer|patches|plugins)\/.+|scripts\/codespaces\/start-codespace-expo\.mjs|config\/expo-project\.json)$/u;
+const RUNTIME_INPUT = /^(?:(?:package(?:-lock)?|npm-shrinkwrap|app|tsconfig(?:\.[^/]+)?|jsconfig)\.json|\.(?:npmrc|nvmrc|node-version|babelrc(?:\.[^/]+)?)|(?:app|metro|babel)\.config\.[^/]+|(?:\.devcontainer|patches|plugins)\/.+|scripts\/codespaces\/start-codespace-expo\.mjs|config\/expo-project\.(?:json|cjs))$/u;
 
 const GIT_OPERATIONS = new Set(['HEAD', 'FETCH_HEAD', 'WORKTREE', 'BRANCH', 'RUNTIME_TREE', 'DEPENDENCY_TREE', 'FAST_FORWARD', 'DETACH']);
 
@@ -197,7 +198,8 @@ export function runtimeFingerprint(revision, root = ROOT) {
 function fingerprintTree(tree, root) {
   const runtimeEntries = tree.split('\0').filter((entry) =>
     RUNTIME_INPUT.test(entry.slice(entry.indexOf('\t') + 1)));
-  const hash = createHash('sha256').update(process.version).update('\0').update(JSON.stringify(runtimeEntries));
+  const hash = createHash('sha256').update(process.version).update('\0').update(JSON.stringify(runtimeEntries))
+    .update(JSON.stringify(resolveExpoProject()));
   // Local Expo env files may influence Metro without appearing in Git. Never log their contents or digest.
   for (const name of ['.env', '.env.local', '.env.development', '.env.development.local']) {
     try {
@@ -596,7 +598,7 @@ function requireExpoAccount() {
     env: { ...previewProcessEnvironment(), EXPO_NO_TELEMETRY: '1' },
   });
   if (!validWhoami(result)) {
-    throw new Error('Expo CLI must be signed in as the owner configured in config/expo-project.json. Run npx expo login --no-browser in this Codespace, then retry. Never share credentials.');
+    throw new Error('Expo CLI must be signed in as the EXPO_OWNER account configured in the environment. Run npx expo login --no-browser in this Codespace, then retry. Never share credentials.');
   }
 }
 

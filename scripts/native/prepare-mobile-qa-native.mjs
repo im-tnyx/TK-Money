@@ -1,3 +1,5 @@
+import expoProject from '../../config/expo-project.cjs';
+const { resolveExpoProject } = expoProject;
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -207,7 +209,7 @@ function verifyChangedPaths(root) {
 function requireReviewedConfig(app, project, original, trusted) {
   requireProductionProject(project);
   if(original!==trusted||!app||typeof app!=='object'||Array.isArray(app)||app.name!=='Tanik'||
-    app.slug!=='tk-money'||!Array.isArray(app.plugins)||app.plugins.length!==2||
+    Object.hasOwn(app,'slug')||!Array.isArray(app.plugins)||app.plugins.length!==2||
     app.plugins[0]!=='expo-router'||!Array.isArray(app.plugins[1])||app.plugins[1][0]!=='expo-splash-screen'||
     Object.keys(app).some(key=>!['name','slug','version','platforms','userInterfaceStyle','plugins','icon','splash','description','orientation'].includes(key)))throw Error('Source Expo config drift requires QA review.');
 }
@@ -246,13 +248,14 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
   if(run(root,'git',['status','--porcelain=v1','--untracked-files=all'],true)!=='')throw Error('Scratch source must be clean before projection.');
   for(const name of ['app.config.ts','app.config.mts','app.config.cts','app.config.mjs','app.config.cjs','app.config.json'])if(existsSync(join(root,name)))throw Error('Unsupported alternate Expo config.');
   const appPath=regular(join(root,'app.json'),root),configPath=regular(join(root,'app.config.js'),root);
-  const project=json(regular(join(root,'config/expo-project.json'),root)),app=json(appPath).expo;
+  const project={...json(regular(join(root,'config/expo-project.json'),root)),...resolveExpoProject()},app=json(appPath).expo;
   requireReviewedConfig(app,project,readFileSync(configPath,'utf8'),readFileSync(join(trusted,'app.config.js'),'utf8'));
   const lock=json(join(root,'package-lock.json'));
   if(Object.keys(lock.packages).some(path=>/(?:^|\/)node_modules\/expo-(?:dev-client|dev-launcher)$/.test(path)))throw Error('Dev-client host override is outside QA scope.');
   const baseline=verifyInstalledNativeBaseline(lock,path=>readFileSync(regular(join(root,path),root)));
   const req=createRequire(join(root,'package.json'));
   // Evaluate reviewed config only in this credential-free process.
+  if(readFileSync(regular(join(root,'config/expo-project.cjs'),root),'utf8')!==readFileSync(join(trusted,'config/expo-project.cjs'),'utf8'))throw Error('Source identity resolver drift requires QA review.');
   const original=req(configPath)({config:app});
   const qa=createMobileQaConfig(original,project);
   writeFileSync(appPath,JSON.stringify({expo:qa},null,2)+'\n');

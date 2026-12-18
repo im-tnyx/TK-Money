@@ -1,3 +1,5 @@
+import expoProject from '../../config/expo-project.cjs';
+const { resolveExpoProject } = expoProject;
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync, mkdtempSync, writeFileSync, rmSync, realpathSync, symlinkSync, copyFileSync } from 'node:fs';
@@ -66,7 +68,7 @@ function configFixture(t) {
   const root=mkdtempSync(join(realpathSync(tmpdir()),'tanik-qa-config-'));
   t.after(()=>rmSync(root,{recursive:true,force:true}));
   const app=JSON.parse(readFileSync(join(repoRoot,'app.json'),'utf8')).expo;
-  const project=JSON.parse(readFileSync(join(repoRoot,'config/expo-project.json'),'utf8'));
+  const project={...JSON.parse(readFileSync(join(repoRoot,'config/expo-project.json'),'utf8')),...resolveExpoProject()};
   const qa=createMobileQaConfig(require('../../app.config.js')({config:app}),project);
   const write=(exp)=>writeFileSync(join(root,'app.json'),JSON.stringify({expo:exp},null,2)+'\n');
   write(qa);

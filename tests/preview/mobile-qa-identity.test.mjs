@@ -1,3 +1,5 @@
+import expoProject from '../../config/expo-project.cjs';
+const { resolveExpoProject } = expoProject;
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -93,7 +95,7 @@ test("ephemeral signing only admits fresh install or measured same-certificate u
 
 test('actual repository Expo Go and native config stay unchanged after QA projection', () => {
   const app = JSON.parse(readFileSync(new URL('../../app.json', import.meta.url), 'utf8')).expo;
-  const actualProject = JSON.parse(readFileSync(new URL('../../config/expo-project.json', import.meta.url), 'utf8'));
+  const actualProject = { ...JSON.parse(readFileSync(new URL('../../config/expo-project.json', import.meta.url), 'utf8')), ...resolveExpoProject() };
   const resolveConfig = require('../../app.config.js');
   const before = process.env.TANIK_EXPO_GO_PREVIEW;
   try {
