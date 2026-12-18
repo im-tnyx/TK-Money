@@ -1,5 +1,63 @@
 # Codespaces SSH login context recovery
 
+## CURRENT CHECKPOINT — DEPENDENCY BASELINE AND DISARM (2026-12-18 UTC)
+
+Owner authorized this bounded implementation in existing PR #26: align the five
+Expo patch versions reported by hosted CI and correct manual SSH/disarm. No main
+merge or production dispatch. This supersedes the prior configuration slice as
+the next implementation task; the Live security and runtime gates remain open.
+
+| Field | Current evidence |
+| --- | --- |
+| Assignment / writer | Existing PR #26 / Issue #7; Codex current session sole writer, isolated `/tmp/tk-money-pr26` worktree; previous writer Codex Cloud at `29f7d56b3591a1757242f55da7e28282a000772a` |
+| Verified starting refs | PR head `29f7d56b3591a1757242f55da7e28282a000772a`, base/main `328586169dee2ea37a8a074dfae9861e7c614ba3`; local PR branch fast-forwarded cleanly to that head; unrelated PR #47 checkout untouched |
+| Approved paths | `package.json`, `package-lock.json`, `.github/scripts/codespaces/run-active-preview-login.mjs`, `tests/preview/ssh-login-context.test.mjs`, and this task brief |
+| Project | Canonical Issue #7 / Project #3 item `PVTI_lAHOEDS0mc4BuGYZzhNcJc0`; last verified Blocked 2026-12-18T05:35:24Z in prior checkpoint. Live board API unavailable here, intended Blocked → Blocked; `PENDING_SYNC`, no field write |
+| Outcome | Candidate prepared and self-reviewed locally; startup provenance, credential isolation, protected delivery, independent review and real device/runtime acceptance BLOCKED |
+
+Hosted [mobile dependency failure](https://github.com/im-tnyx/TK-Money/actions/runs/50234895860/job/154933420293)
+at the starting head reported `expo` 58.1.3 → 58.1.4, `expo-blur` 58.0.6 →
+58.0.7, `expo-notifications` 58.1.11 → 58.1.12, `expo-router` 58.1.0 →
+58.1.1 and `expo-updates` 58.0.23 → 58.0.24. The five `~` ranges and lockfile
+now resolve to those exact patches. `npm install --package-lock-only` also
+re-resolved permitted transitive dependencies; no dependency gate was suppressed.
+
+Manual `disarm` never reads observer PR metadata, yet the login report required
+the retired observer's `ghu_` token format. That token-format admission is removed
+only from the disarm login report. The provider/Codespace identity, trusted owner
+dispatch, Available rechecks, login shell, name/workspace report, fixed command,
+nonce completion, credential stripping, lifecycle lock and Stop remain. The probe
+still reports token flags for diagnostic evidence. No activation/refresh path was
+enabled or changed.
+
+Local candidate validation on Linux Node 24.22.3/npm 11.19.1, using synthetic
+public Expo identity: `npm ci --ignore-scripts` PASS; `expo install --check` PASS;
+focused SSH/session/recovery 67/67 PASS; `npm run typecheck` PASS; Android and iOS
+Hermes exports PASS. The initial focused test invocation without required public
+identity had 2 configuration failures; the rerun with synthetic identity passed
+all 67. Focused Expo config/eligibility tests 37/37 PASS; local `git diff --check`
+PASS. Final exact commit/hosted checks are pending at this checkpoint. These
+checks do not prove a real Codespaces startup chain,
+credential isolation or Android/iPhone Live.
+
+The [failed manual run](https://github.com/im-tnyx/TK-Money/actions/runs/49074568379)
+stopped at `Disallowed preview path.` before SSH; its dispatch `pr_number` is not
+available from retrieved run metadata/logs, so its selected PR is UNKNOWN. At
+that time PR #26 had 16 rejected paths; the current candidate contains trusted
+workflow/controller paths and remains ineligible as ordinary source-only Live.
+Do not loosen the allowlist to self-test it.
+
+**Security stop:** P1-01 startup/provider provenance and P1-03 same-UID credential
+isolation remain unresolved. P1-02 protected workflow integrity and independent
+review also remain open. Do not activate Live, dispatch a provider operation,
+claim manual success, merge or bypass. Next: inspect exact-head hosted checks
+after authorized branch publication, obtain independent review and privately
+resolve startup/credential trust before separately approved protected delivery
+and Android/iPhone runtime acceptance. Automatic refresh/No Wake transport stays
+separately blocked.
+
+---
+
 ## CURRENT CHECKPOINT — REPOSITORY-VARIABLE EXPO SETUP (2026-12-18 UTC)
 
 This bounded configuration slice is authorized by the owner's current chat request:
