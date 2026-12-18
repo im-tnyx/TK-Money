@@ -1,5 +1,55 @@
 # Codespaces SSH login context recovery
 
+## CURRENT CHECKPOINT — NATIVE PIN FOLLOW-UP (2026-12-18 UTC)
+
+The owner-approved Expo patch baseline and SSH/disarm change was published to
+existing PR #26 as `be0f0fc9654913d1f703c9f402b7aebd01092321`, base/main
+`328586169dee2ea37a8a074dfae9861e7c614ba3`. [Hosted mobile run](https://github.com/im-tnyx/TK-Money/actions/runs/50240607953/job/154952029723)
+passed locked install, Expo dependency compatibility, TypeScript and theme, then
+failed preview tests at the exact native QA pins. Android/iOS hosted exports were
+skipped. This is a concrete dependency-linked failure, not a green CI claim.
+
+The bounded follow-up keeps the existing exact native admission policy and
+updates only its reviewed Expo 58.1.4 tuple and affected version expectations.
+Additional write paths for this dependency baseline are
+`scripts/native/mobile-qa-native-baseline.mjs`, `scripts/native/compile-mobile-qa-apk.mjs`,
+`scripts/native/verify-mobile-qa-apk.mjs`, `scripts/native/finalize-mobile-qa-test-apk.mjs`,
+`scripts/native/mobile-qa-archive.py`, the three affected `tests/preview/mobile-qa-*`
+fixtures, and this brief. The owner-authorized goal remains the same; no new
+feature, signing flow, credential, workflow, release or production activation.
+
+`npm ci --ignore-scripts` installed the exact new lock. The previous Expo
+58.1.3 tarball matched its locked SHA-512 SRI. Comparing both native template
+archives found 60 members in each and only `package/package.json` changed:
+template version 58.0.39 → 58.0.40 and Expo range ~58.1.3 → ~58.1.4.
+The new template SHA-256 is pinned; the Expo native host file SHA-256 is unchanged.
+The Expo Updates 58.0.24 public root CA has exactly the prior 1310 bytes,
+SHA-256 and certificate identity; only the admitted package version changes.
+Seven changed native baseline package tuples keep exact version, tarball URL and
+SRI pins. Notification version checks move from 58.1.11 to 58.1.12 without
+changing permission or receiver policy. The npm-isolation fixture now parses
+the existing `--cache <path>` workflow syntax; the workflow itself is unchanged.
+
+Local Linux Node 24.22.3/npm 11.19.1: native QA focused suites 64 PASS / 1 FAIL.
+The sole failure is the existing isolation fixture's strict 0600 assertion:
+this environment created a synthetic npm config file as mode 0646 despite
+`umask 077`. The assertion remains strict; hosted Linux must verify it. The
+earlier 67 SSH/session tests, 37 config/eligibility tests, Expo compatibility,
+TypeScript and both platform exports passed on the previous commit. Fresh
+exact-head hosted checks for this follow-up are pending; prior results do not
+transfer to a new head.
+
+**BLOCKED:** P1-01 startup provenance, P1-03 credential isolation, P1-02
+protected workflow integrity, independent review and actual Android/iPhone
+manual Live remain unresolved. No Live activation, production dispatch, merge,
+bypass or automatic refresh work. Canonical Issue #7 remains open; Project #3
+last observed Blocked, live board read unavailable, `PENDING_SYNC` with no
+field write. Next safe action: publish this additive native-pin correction to
+the same PR after expected-HEAD check, inspect hosted checks, then report
+remaining trust findings and stop.
+
+---
+
 ## CURRENT CHECKPOINT — DEPENDENCY BASELINE AND DISARM (2026-12-18 UTC)
 
 Owner authorized this bounded implementation in existing PR #26: align the five
