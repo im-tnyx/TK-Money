@@ -6,7 +6,9 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { setTimeout as wait } from 'node:timers/promises';
 import { runSettledPreviewCommand } from '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
-import { installEventDependencies, switchEventPreviewCheckout } from '../../scripts/codespaces/start-codespace-expo.mjs';
+import {
+  installEventDependencies, persistentMetroLaunchCommand, requireEventExpoAccount, switchEventPreviewCheckout,
+} from '../../scripts/codespaces/start-codespace-expo.mjs';
 import { checkLiveSourceTree, checkLiveSourceTreeAsync } from '../../.github/scripts/codespaces/verify-preview-source-tree.mjs';
 import { readGitSourceEvidence, readEventGitSourceEvidence } from '../../.github/scripts/codespaces/verify-codespace-served-source.mjs';
 
@@ -276,3 +278,53 @@ test('finite supervisor loss never accepts a missing settlement receipt',
       assert.equal(existsSync(done), false);
     } finally { writeFileSync(release,'release'); await untilFile(done); }
   });
+
+test('streamed event mode routes dependency install, whoami and Metro through restricted launcher only', async t => {
+  const root = temporary(t), marker = join(root, 'dependencies.sha256');
+  const stamp = 'd'.repeat(64);
+  writeFileSync(marker, 'e'.repeat(64) + '\n', { mode: 0o600 });
+  const prev = { GITHUB_TOKEN: process.env.GITHUB_TOKEN, EXPO_TOKEN: process.env.EXPO_TOKEN,
+    CODESPACES_TOKEN: process.env.CODESPACES_TOKEN };
+  process.env.GITHUB_TOKEN = 'ghu_synthetic_strip';
+  process.env.EXPO_TOKEN = 'expo_synthetic_strip';
+  process.env.CODESPACES_TOKEN = 'cs_synthetic_strip';
+  try {
+    let seenInstall;
+    await installEventDependencies(marker, stamp, root, guarded(), async (file, args, options) => {
+      seenInstall = { file, args, env: options.env };
+    }, true);
+    assert.equal(seenInstall.file, '/usr/local/libexec/tk-money-preview/restricted-preview');
+    assert.equal(seenInstall.args[0], 'install');
+    assert.equal(seenInstall.env.GITHUB_TOKEN, undefined);
+    assert.equal(seenInstall.env.EXPO_TOKEN, undefined);
+    assert.equal(seenInstall.env.CODESPACES_TOKEN, undefined);
+
+    let seenWhoami;
+    await requireEventExpoAccount(guarded(), async (file, args, options) => {
+      seenWhoami = { file, args, env: options.env };
+      return Buffer.from(process.env.EXPO_OWNER + '\n');
+    }, true);
+    assert.equal(seenWhoami.file, '/usr/local/libexec/tk-money-preview/restricted-preview');
+    assert.equal(seenWhoami.args[0], 'whoami');
+    assert.equal(seenWhoami.env.GITHUB_TOKEN, undefined);
+    assert.equal(seenWhoami.env.EXPO_TOKEN, undefined);
+
+    await assert.rejects(requireEventExpoAccount(guarded(), async () => Buffer.from('wrong-owner\n'), true),
+      /EXPO_WORKER_AUTH_UNAVAILABLE/);
+    await assert.rejects(installEventDependencies(marker, stamp, root, guarded(), async () => {
+      throw Error('ACTIVE_COMMAND_EXIT_FAILED');
+    }, true), /ACTIVE_COMMAND_EXIT_FAILED/);
+    assert.equal(readFileSync(marker, 'utf8').trim(), 'INCOMPLETE');
+
+    const cmd = persistentMetroLaunchCommand(8083, true, {
+      owner: 'tnyx-23', slug: 'tanik', projectId: '2c9820da-ab05-4bd0-9cf5-f6c646667cc5',
+    });
+    assert.deepEqual(cmd, ['/usr/local/libexec/tk-money-preview/restricted-preview',
+      'metro', 'tnyx-23', 'tanik', '2c9820da-ab05-4bd0-9cf5-f6c646667cc5', '8083']);
+    assert.throws(() => persistentMetroLaunchCommand(8086, true), /OPERATION_DENIED/);
+  } finally {
+    for (const [k, v] of Object.entries(prev)) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  }
+});

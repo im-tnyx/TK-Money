@@ -1,6 +1,6 @@
 // This program is packed from the reviewed infrastructure revision, never
 // loaded from the selected PR. It has no Codespaces lifecycle API or SSH.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { constants, closeSync, fstatSync, lstatSync, mkdtempSync,
   openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,10 +13,12 @@ import { currentBootId, kernelBootChanged, listeners, processStat, readManagedRe
   requireSupervisedMetroIdentity, requireSupervisedPreviewListenerNow,
   runSettledPreviewCommand } from './preflight-pr-codespaces-preview.mjs';
 import { ACTIVE_REFRESH_PENDING_FILE, requireGitLfs, requireNoInterruptedRefresh,
-  requireCompleteDependencies, syncSelected, syncStateDirectory, withStartupLock, requireEventGitLfs } from '../../../scripts/codespaces/start-codespace-expo.mjs';
+  requireCompleteDependencies, requireRuntimeBoundary, syncSelected, syncStateDirectory,
+  withStartupLock, requireEventGitLfs } from '../../../scripts/codespaces/start-codespace-expo.mjs';
 import { selectOwnerPreview } from './authorize-codespaces-preview.mjs';
 import { verifyServedSource } from './verify-codespace-served-source.mjs';
 import { checkLiveSourceTree, checkLiveSourceTreeAsync } from './verify-preview-source-tree.mjs';
+import { verifyAdmission } from './event-relay/protocol.mjs';
 
 const ROOT = '/var/lib/tk-money-preview/checkout';
 const REPO = 'im-tnyx/TK-Money';
@@ -55,6 +57,16 @@ export function activeDiagnostic(error) {
 // A format check does not prove its effective permissions.
 function requireLocalMetadataToken(token) {
   if (typeof token !== 'string' || !/^ghu_[A-Za-z0-9]{20,252}$/.test(token)) {
+    deny('ACTIVE_LOCAL_AUTH_REQUIRED');
+  }
+  return token;
+}
+
+// Repository-scoped read-only metadata credential interface (contents:read and
+// pull_requests:read only). Never accepts ghu_/gho_/ghp_/CODESPACES_TOKEN/EXPO_TOKEN.
+export function requireScopedMetadataToken(token) {
+  if (typeof token !== 'string' ||
+      (!/^ghs_[A-Za-z0-9]{20,252}$/.test(token) && !/^github_pat_[A-Za-z0-9_]{22,255}$/.test(token))) {
     deny('ACTIVE_LOCAL_AUTH_REQUIRED');
   }
   return token;
@@ -115,12 +127,8 @@ export function publicApiUrl(path) {
   return 'https://api.github.com/repos/' + REPO + '/' + path;
 }
 
-// Existing session-scoped Codespaces credential, held in trusted memory.
-// No token on disk, in argv, or in worker/Metro child environments.
-// It may have repository write scope: this client permits only fixed GET
-// routes, not a permission reduction or isolation from arbitrary same-UID code.
-export function createMetadataReader(token, request = fetch, clock = Date.now) {
-  requireLocalMetadataToken(token);
+// Fixed-route GET reader kept in trusted controller memory only.
+function metadataRequest(token, request = fetch, clock = Date.now) {
   return async function metadataGet(path, signal) {
     requireActiveSignal(signal);
     const url = publicApiUrl(path);
@@ -178,6 +186,17 @@ export function createMetadataReader(token, request = fetch, clock = Date.now) {
     try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
     catch { deny('ACTIVE_METADATA_JSON_DENIED'); }
   };
+}
+
+export function createMetadataReader(token, request = fetch, clock = Date.now) {
+  requireLocalMetadataToken(token);
+  return metadataRequest(token, request, clock);
+}
+
+export function createScopedMetadataReader(token, request = fetch, clock = Date.now) {
+  takeLocalMetadataToken();
+  requireScopedMetadataToken(token);
+  return metadataRequest(token, request, clock);
 }
 
 async function selectSnapshot(captured, session, read) {
@@ -311,13 +330,17 @@ export async function prepareEventSource(session, selected, event, runGit = even
 
 function assertContext(name, id) {
   // Preserve all fail-closed predicates on disarm, activation and refresh.
-  // Emit fixed codes only; never print arguments, paths or environment values.
+  // trusted-ssh-shell clears unauthenticated provider env vars; enforce format
+  // and workspace checks and reject any mismatched env override if present.
   if (process.platform !== 'linux') deny('ACTIVE_PLATFORM_DENIED');
   if (!validName(name)) deny('ACTIVE_CODESPACE_NAME_DENIED');
   if (!positive(id)) deny('ACTIVE_CODESPACE_ID_DENIED');
-  if (process.env.CODESPACES !== 'true') deny('ACTIVE_CODESPACES_ENV_DENIED');
-  if (!process.env.CODESPACE_NAME) deny('ACTIVE_CODESPACE_NAME_MISSING');
-  if (process.env.CODESPACE_NAME !== name) deny('ACTIVE_CODESPACE_NAME_MISMATCH');
+  if (process.env.CODESPACES !== undefined && process.env.CODESPACES !== 'true') {
+    deny('ACTIVE_CODESPACES_ENV_DENIED');
+  }
+  if (process.env.CODESPACE_NAME !== undefined && process.env.CODESPACE_NAME !== name) {
+    deny('ACTIVE_CODESPACE_NAME_MISMATCH');
+  }
   let realRoot;
   try { realRoot = realpathSync(ROOT); }
   catch { deny('ACTIVE_WORKSPACE_DENIED'); }
@@ -916,19 +939,266 @@ export async function runWorker() {
   deny('ACTIVE_POLLING_DISABLED');
 }
 
-export async function control(args) {
+const ACTIVATION_KEYS = ['admission', 'relayOrigin', 'publicKey', 'metadataToken', 'expected'];
+const EXPECTED_KEYS = ['generation', 'pr', 'branch', 'head', 'base', 'mergeBase', 'codespace', 'codespaceId', 'platform'];
+
+function verifyRuntimeBoundaryStrict(fn) {
+  if (typeof fn === 'function') {
+    try { fn(); return; }
+    catch { deny('ACTIVE_RUNTIME_TRUST_UNVERIFIED'); }
+  }
+  if (process.argv[1] !== '-' || !import.meta.url.startsWith('data:')) {
+    deny('ACTIVE_RUNTIME_TRUST_UNVERIFIED');
+  }
+  try { requireRuntimeBoundary(); }
+  catch { deny('ACTIVE_RUNTIME_TRUST_UNVERIFIED'); }
+}
+
+function readActivationPayloadFd(fd = 3) {
+  try {
+    const raw = readFileSync(fd, 'utf8');
+    if (Buffer.byteLength(raw) > 16384) deny('ACTIVE_EVENT_INPUT_DENIED');
+    return raw;
+  } catch { deny('ACTIVE_EVENT_INPUT_DENIED'); }
+  finally { try { closeSync(fd); } catch { /* ignore */ } }
+}
+
+export async function parseEventActivationPayload(raw, expectedName, expectedId,
+  { now = Date.now, allowLoopback = false } = {}) {
+  if (typeof raw !== 'string' || !raw || Buffer.byteLength(raw) > 16384) deny('ACTIVE_EVENT_INPUT_DENIED');
+  let payload;
+  try { payload = JSON.parse(raw); }
+  catch { deny('ACTIVE_EVENT_INPUT_DENIED'); }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
+      ACTIVATION_KEYS.some(key => !Object.hasOwn(payload, key)) ||
+      Object.keys(payload).length !== ACTIVATION_KEYS.length) {
+    deny('ACTIVE_EVENT_INPUT_DENIED');
+  }
+  const { admission, relayOrigin, publicKey, metadataToken, expected } = payload;
+  if (typeof relayOrigin !== 'string' || relayOrigin.length > 512 ||
+      typeof publicKey !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(publicKey) ||
+      typeof admission !== 'string') deny('ACTIVE_EVENT_INPUT_DENIED');
+  let originUrl;
+  try { originUrl = new URL(relayOrigin); }
+  catch { deny('ACTIVE_EVENT_INPUT_DENIED'); }
+  const loopback = ['127.0.0.1', '[::1]', 'localhost'].includes(originUrl.hostname);
+  const allowedProto = originUrl.protocol === 'https:' || (allowLoopback && loopback && originUrl.protocol === 'http:');
+  if (!allowedProto || (!allowLoopback && loopback) || originUrl.origin !== relayOrigin ||
+      originUrl.username || originUrl.password || originUrl.search || originUrl.hash) {
+    deny('ACTIVE_EVENT_INPUT_DENIED');
+  }
+  requireScopedMetadataToken(metadataToken);
+  if (!expected || typeof expected !== 'object' || Array.isArray(expected) ||
+      EXPECTED_KEYS.some(key => !Object.hasOwn(expected, key)) ||
+      Object.keys(expected).length !== EXPECTED_KEYS.length) {
+    deny('ACTIVE_EVENT_INPUT_DENIED');
+  }
+  if (!validName(expectedName) || !positive(expectedId) ||
+      expected.codespace !== expectedName || String(expected.codespaceId) !== expectedId ||
+      !validPlatform(expected.platform)) {
+    deny('ACTIVE_EVENT_INPUT_DENIED');
+  }
+  const claims = await verifyAdmission(admission, publicKey, now());
+  if (!claims || claims.generation !== expected.generation || claims.pr !== expected.pr ||
+      claims.branch !== expected.branch || claims.head !== expected.head ||
+      claims.base !== expected.base || claims.mergeBase !== expected.mergeBase ||
+      claims.codespace !== expected.codespace || claims.codespaceId !== expected.codespaceId) {
+    deny('ACTIVE_EVENT_INPUT_DENIED');
+  }
+  return { admission, relayOrigin, publicKey, metadataToken, expected: Object.freeze({ ...expected }) };
+}
+
+export async function settlePriorEventController(session, {
+  readStat = processStat,
+  readOwner = pid => lstatSync('/proc/' + pid).uid,
+  signalProcess = (pid, sig) => process.kill(pid, sig),
+  pause = wait,
+  boot = bootIdentity,
+  timeoutMs = 5000,
+} = {}) {
+  if (!session || typeof session !== 'object') return false;
+  if (!validPid(session.workerPid) || !validTicks(session.workerTicks) ||
+      session.workerPid === process.pid || session.boot !== boot()) return false;
+  let owner;
+  try { owner = readOwner(session.workerPid); }
+  catch { return false; }
+  if (owner !== process.getuid()) return false;
+  const initial = readStat(session.workerPid);
+  if (!initial || ['Z', 'X'].includes(initial.state) ||
+      initial.startTicks !== session.workerTicks ||
+      initial.group !== session.workerPid || initial.session !== session.workerPid) {
+    return false;
+  }
+  try { signalProcess(session.workerPid, 'SIGTERM'); }
+  catch (error) {
+    if (error?.code === 'ESRCH') return true;
+    deny('ACTIVE_WORKER_STOP_FAILED');
+  }
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const current = readStat(session.workerPid);
+    if (!current || ['Z', 'X'].includes(current.state) || current.startTicks !== session.workerTicks) {
+      return true;
+    }
+    await pause(100);
+  }
+  deny('ACTIVE_WORKER_STOP_FAILED');
+}
+
+function spawnDetachedEventDaemon({ workerUrl, lifecycleUrl, name, id, payloadRaw }) {
+  return new Promise((resolveReady, rejectReady) => {
+    const entry = 'import { control, activeDiagnostic } from ' + JSON.stringify(workerUrl) +
+      ';\nimport { openTrustedEventLifecycle } from ' + JSON.stringify(lifecycleUrl) +
+      ';\nawait control(process.argv.slice(2), { openLifecycle: openTrustedEventLifecycle }).catch(error => { console.error("ACTIVE_CONTROL_FAILED: " + activeDiagnostic(error)); process.exitCode = 1; });\n';
+    const child = spawn(process.execPath, ['--input-type=module', '-', 'daemon-event', name, id], {
+      cwd: ROOT, detached: true, shell: false,
+      env: workerEnvironment(),
+      stdio: ['pipe', 'ignore', 'ignore', 'pipe', 'pipe'],
+    });
+    let output = '', settled = false;
+    const finish = fn => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn();
+    };
+    const timer = setTimeout(() => finish(() => {
+      try { child.kill('SIGTERM'); } catch { /* ignore */ }
+      rejectReady(Error('ACTIVE_WORKER_START_FAILED'));
+    }), 45_000);
+    child.once('error', () => finish(() => rejectReady(Error('ACTIVE_WORKER_START_FAILED'))));
+    child.stdio[4].on('data', chunk => {
+      output += chunk.toString('utf8');
+      if (output.length > 256) {
+        finish(() => rejectReady(Error('ACTIVE_WORKER_START_FAILED')));
+        return;
+      }
+      const line = output.split('\n')[0];
+      if (!output.includes('\n')) return;
+      if (line.startsWith('ACTIVE_EVENT_READY ')) {
+        finish(() => {
+          child.stdio[4].destroy();
+          child.unref();
+          resolveReady(line.slice('ACTIVE_EVENT_READY '.length).trim());
+        });
+      } else {
+        finish(() => rejectReady(Error('ACTIVE_WORKER_START_FAILED')));
+      }
+    });
+    child.once('exit', () => finish(() => rejectReady(Error('ACTIVE_WORKER_START_FAILED'))));
+    child.stdin.on('error', () => {});
+    child.stdio[3].on('error', () => {});
+    child.stdio[4].on('error', () => {});
+    child.stdio[3].end(payloadRaw);
+    child.stdin.end(entry);
+  });
+}
+
+export async function activateEventSession(name, id, payloadRaw, hooks = {}) {
+  takeLocalMetadataToken();
+  verifyRuntimeBoundaryStrict(hooks.verifyBoundary);
+  requireManualDisarmContext(name, id);
+  assertContext(name, id);
+  const parsed = await parseEventActivationPayload(payloadRaw, name, id,
+    { now: hooks.now, allowLoopback: hooks.allowLoopback });
+  const { workerUrl, lifecycleUrl } = hooks;
+  if (!hooks.spawnDaemon && (typeof workerUrl !== 'string' || !workerUrl.startsWith('data:') ||
+      typeof lifecycleUrl !== 'string' || !lifecycleUrl.startsWith('data:'))) {
+    deny('ACTIVE_EVENT_INPUT_DENIED');
+  }
+  const generation = await (hooks.spawnDaemon
+    ? hooks.spawnDaemon({ workerUrl, lifecycleUrl, name, id, payloadRaw, expected: parsed.expected })
+    : spawnDetachedEventDaemon({ workerUrl, lifecycleUrl, name, id, payloadRaw }));
+  if (generation !== parsed.expected.generation) deny('ACTIVE_WORKER_START_FAILED');
+  console.log(`ACTIVE_EVENT_ACTIVATED: generation=${generation} pr=${parsed.expected.pr}`);
+  return generation;
+}
+
+export async function runEventDaemon(name, id, payloadRaw, hooks = {}) {
+  takeLocalMetadataToken();
+  verifyRuntimeBoundaryStrict(hooks.verifyBoundary);
+  assertContext(name, id);
+  const proc = (hooks.readStat ?? processStat)(process.pid);
+  if (!proc || proc.group !== process.pid || proc.session !== process.pid || ['Z', 'X'].includes(proc.state)) {
+    deny('ACTIVE_WORKER_START_FAILED');
+  }
+  const parsed = await parseEventActivationPayload(payloadRaw, name, id,
+    { now: hooks.now, allowLoopback: hooks.allowLoopback });
+  const { admission, relayOrigin, publicKey, expected } = parsed;
+  let token = parsed.metadataToken;
+  parsed.metadataToken = '';
+  const read = (hooks.createReader ?? createScopedMetadataReader)(token);
+  token = '';
+  const lock = hooks.lock ?? eventLifecycleLock;
+  await lock(async () => {
+    if ((hooks.pending ?? readPendingRefresh)()) deny('ACTIVE_INTERRUPTED_REFRESH');
+    if ((hooks.readSession ?? readSession)()) deny('ACTIVE_GENERATION_CHANGED');
+    (hooks.verifyCheckout ?? (() => {
+      exactCheckout(expected.head);
+      requireCompleteDependencies();
+    }))();
+    const metro = (hooks.verifyMetro ?? (() => {
+      const snapshot = readManagedRecordSnapshot(join(STATE, 'metro.json'));
+      if (!snapshot) deny('ACTIVE_SUPERVISED_METRO_REQUIRED');
+      return requireSupervisedPreviewListenerNow(snapshot.record);
+    }))();
+    const sessionRecord = {
+      generation: expected.generation, boot: (hooks.boot ?? bootIdentity)(),
+      name, id, pr: expected.pr, branch: expected.branch, platform: expected.platform,
+      head: expected.head, base: expected.base, mergeBase: expected.mergeBase,
+      workerPid: process.pid, workerTicks: proc.startTicks, metro,
+    };
+    (hooks.writeSession ?? (value => writeSession(RECORD, value)))(sessionRecord);
+  }, hooks.startupSignal);
+  const binding = (hooks.createBinding ?? createActiveEventReceiverBinding)(read);
+  const openLifecycle = hooks.openLifecycle;
+  if (typeof openLifecycle !== 'function') deny('ACTIVE_EVENT_INPUT_DENIED');
+  const shutdown = new AbortController();
+  const stop = () => shutdown.abort();
+  process.on('SIGTERM', stop);
+  process.on('SIGINT', stop);
+  const notify = hooks.notify ?? (msg => {
+    try { writeFileSync(4, msg); closeSync(4); } catch { /* ignore */ }
+  });
+  try {
+    const receiver = await openLifecycle(binding, {
+      relayOrigin, admission, publicKey, signal: shutdown.signal,
+      ...(hooks.handshakeSignal ? { handshakeSignal: hooks.handshakeSignal } : {}),
+    });
+    const readyState = await receiver.ready;
+    if (readyState?.status !== 'ready') {
+      notify('ACTIVE_EVENT_FAILED ' + (readyState?.reason ?? 'rejected') + '\n');
+      await receiver.done;
+      deny('ACTIVE_WORKER_START_FAILED');
+    }
+    notify('ACTIVE_EVENT_READY ' + expected.generation + '\n');
+    await receiver.done;
+  } finally {
+    process.off('SIGTERM', stop);
+    process.off('SIGINT', stop);
+  }
+}
+
+export async function control(args, hooks = {}) {
   if (process.argv[1] !== '-' || !import.meta.url.startsWith('data:')) deny('ACTIVE_TRUSTED_STREAM_REQUIRED');
   const [mode, name, id, ...rest] = args;
   if (mode === 'disarm' && rest.length === 0) {
     takeLocalMetadataToken();
     requireManualDisarmContext(name, id);
+    let prior = null;
     await withStartupLock(STATE, async () => {
+      prior = readSession();
       revoke();
       if (recoverInterruptedRefresh(PENDING, name, id)) {
         console.log(INTERRUPTED_REFRESH_RECOVERED);
       }
     }, 240);
+    await settlePriorEventController(prior);
     console.log('ACTIVE_SESSION_DISARMED');
   } else if (mode === 'activate') deny('ACTIVE_POLLING_DISABLED');
-  else deny('ACTIVE_CONTROL_DENIED');
+  else if (mode === 'activate-event' && rest.length === 0) {
+    await activateEventSession(name, id, hooks.readPayload ? hooks.readPayload() : readActivationPayloadFd(), hooks);
+  } else if (mode === 'daemon-event' && rest.length === 0) {
+    await runEventDaemon(name, id, hooks.readPayload ? hooks.readPayload() : readActivationPayloadFd(), hooks);
+  } else deny('ACTIVE_CONTROL_DENIED');
 }

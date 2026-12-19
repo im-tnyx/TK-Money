@@ -5,6 +5,7 @@ import { AUDIENCE, REPO, REPO_ID, MAX_BODY, MAX_HINTS, base64url, canonicalClaim
   verifyAdmission, verifyWebhook, parseHint, nextHint } from '../../.github/scripts/codespaces/event-relay/protocol.mjs';
 import { relayFetch, entryFetch, socketEnded } from '../../.github/scripts/codespaces/event-relay/relay.mjs';
 import { createManualIssuer } from '../../.github/scripts/codespaces/event-relay/issuer.mjs';
+import { fenceRelayStop, reserveRelayAdmission } from '../../.github/scripts/codespaces/event-relay/control-client.mjs';
 
 const now = Date.parse('2026-12-10T12:00:00Z');
 const first = '11111111-1111-4111-8111-111111111111';
@@ -369,4 +370,34 @@ test('control accepts zero bytes, rejects nonempty bodies without mutating fence
   assert.equal((await inspect(f)).revision, 0);
   assert.equal((await f.fetch(req(new Uint8Array(0)))).status, 200);
   assert.equal((await inspect(f)).revision, 1);
+});
+
+test('relay control client reserves and fences merged PR webhook revocation cleanly', async () => {
+  const f = fixture();
+  const res = await reserveRelayAdmission({
+    relayOrigin: 'https://relay.invalid',
+    privateKey,
+    dispatch,
+    tuple: { pr: claims.pr, branch: claims.branch, head: claims.head, base: claims.base,
+      mergeBase: claims.mergeBase, codespace: claims.codespace, codespaceId: claims.codespaceId },
+    now: () => now,
+    request: async (url, opts) => f.fetch(new Request(url, opts)),
+  });
+  assert.equal(res.revision, 1);
+  assert.equal((await f.fetch(connect(res.admission))).status, 101);
+  const ws = f.sockets[0];
+  // Merged PR arrives as pull_request closed with merged: true.
+  const mergedBody = event({ action: 'closed', head: b });
+  mergedBody.pull_request.merged = true;
+  assert.equal((await f.fetch(webhook(mergedBody))).status, 204);
+  assert.deepEqual(ws.sent, [{ v: 1, kind: 'revoke', generation: res.claims.generation, pr: 31, reason: 'closed' }]);
+  assert.equal(ws.readyState, 3);
+  const stopResult = await fenceRelayStop({
+    relayOrigin: 'https://relay.invalid',
+    privateKey,
+    dispatch: { ...dispatch, PREVIEW_OPERATION: 'codespaces_stop' },
+    now: () => now,
+    request: async (url, opts) => f.fetch(new Request(url, opts)),
+  });
+  assert.deepEqual(stopResult, { fenced: true, revision: 3, state: 'idle' });
 });

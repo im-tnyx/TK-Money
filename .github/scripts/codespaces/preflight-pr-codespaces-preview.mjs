@@ -750,7 +750,7 @@ export function requireSupervisedPreviewListenerNow(expected, managedPath = reco
 
 async function main() {
   runtimeMetroUid();
-  const manual = process.argv.includes('--manual');
+  const manual = process.argv.includes('--manual') || process.argv.includes('--manual-supervised');
   const record = readManagedRecord(recordPath);
   if (!record) {
     if (streamed) requireWorkerQuiescent();

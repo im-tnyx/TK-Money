@@ -338,6 +338,7 @@ jobs:
           PR_READ_TOKEN: ${{ github.token }}
           PR_SHA: ${{ steps.pr.outputs.head_sha }}
           PR_BASE_SHA: ${{ steps.pr.outputs.base_sha }}
+          TK_MONEY_PREVIEW_RELAY_ENABLED: ${{ vars.TK_MONEY_PREVIEW_RELAY_ENABLED }}
         run: |
           set -euo pipefail
           # The Codespaces credential only establishes SSH, never fetches Git
@@ -384,6 +385,9 @@ jobs:
           # Recheck immediately before the worktree mutation. The remote sync
           # script stays on trusted main and independently checks the worktree.
           mode="--manual"
+          if [[ "${TK_MONEY_PREVIEW_RELAY_ENABLED:-false}" == "true" ]]; then
+            mode="--manual-supervised"
+          fi
           gh codespace ssh --codespace "$CODESPACE_NAME" -- \
             node --input-type=module - "$mode" \
             < .github/scripts/codespaces/preflight-pr-codespaces-preview.mjs
@@ -422,6 +426,34 @@ jobs:
             < "$RUNNER_TEMP/trusted-metro-source-probe.mjs"
           env -u PR_READ_TOKEN GH_TOKEN="$PR_READ_TOKEN" bash .github/scripts/codespaces/recheck-codespaces-preview.sh
 
+      - name: Activate automatic PR commit refresh (when relay enabled)
+        if: steps.pr.outputs.approved == 'true' && vars.TK_MONEY_PREVIEW_RELAY_ENABLED == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
+          CODESPACE_NAME: ${{ steps.codespace.outputs.name }}
+          CODESPACE_ID: ${{ vars.TK_MONEY_PREVIEW_CODESPACE_ID }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          PREVIEW_OPERATION: ${{ inputs.operation }}
+          TARGET_SHA: ${{ steps.pr.outputs.head_sha }}
+          PR_READ_TOKEN: ${{ github.token }}
+          PR_SHA: ${{ steps.pr.outputs.head_sha }}
+          PR_BASE_SHA: ${{ steps.pr.outputs.base_sha }}
+          TARGET_PR: ${{ steps.pr.outputs.pr_number }}
+          PR_NUMBER: ${{ steps.pr.outputs.pr_number }}
+          MERGE_BASE: ${{ steps.pr.outputs.merge_base }}
+          TARGET_PLATFORM: ${{ inputs.platform }}
+          RELAY_ORIGIN: ${{ vars.TK_MONEY_PREVIEW_RELAY_ORIGIN }}
+          ADMISSION_PUBLIC_KEY: ${{ vars.TK_MONEY_PREVIEW_RELAY_PUBLIC_KEY }}
+          RELAY_ADMISSION_PRIVATE_KEY: ${{ secrets.PREVIEW_RELAY_ADMISSION_PRIVATE_KEY }}
+          PREVIEW_METADATA_TOKEN: ${{ secrets.PREVIEW_METADATA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          env -u PR_READ_TOKEN -u RELAY_ADMISSION_PRIVATE_KEY -u PREVIEW_METADATA_TOKEN \
+            GH_TOKEN="$PR_READ_TOKEN" bash .github/scripts/codespaces/recheck-codespaces-preview.sh
+          node .github/scripts/codespaces/activate-pr-preview-event.mjs
+          env -u PR_READ_TOKEN -u RELAY_ADMISSION_PRIVATE_KEY -u PREVIEW_METADATA_TOKEN \
+            GH_TOKEN="$PR_READ_TOKEN" bash .github/scripts/codespaces/recheck-codespaces-preview.sh
+
   codespaces_stop:
     if: >-
       github.repository == 'im-tnyx/TK-Money' && github.ref == 'refs/heads/main' &&
@@ -448,4 +480,7 @@ jobs:
           PREFERRED_CODESPACE_ID: ${{ vars.TK_MONEY_PREVIEW_CODESPACE_ID }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
           PREVIEW_OPERATION: ${{ inputs.operation }}
+          RELAY_ENABLED: ${{ vars.TK_MONEY_PREVIEW_RELAY_ENABLED }}
+          RELAY_ORIGIN: ${{ vars.TK_MONEY_PREVIEW_RELAY_ORIGIN }}
+          RELAY_ADMISSION_PRIVATE_KEY: ${{ secrets.PREVIEW_RELAY_ADMISSION_PRIVATE_KEY }}
         run: node .github/scripts/codespaces/stop-dedicated-preview.mjs

@@ -41,6 +41,8 @@ export function buildActivePreviewProgram(read) {
     './verify-pr-preview-pr-snapshot.mjs', snapshot), './verify-preview-source-tree.mjs', sourceTree));
   const starter = asData(buildMetroProgram('scripts/codespaces/start-codespace-expo.mjs', read));
   const probe = asData(buildMetroProgram(dir + 'verify-codespace-served-source.mjs', read));
+  const protocol = asData(read(dir + 'event-relay/protocol.mjs'));
+  const receiver = asData(replaceImport(read(dir + 'event-relay/receiver.mjs'), './protocol.mjs', protocol));
   let worker = read(dir + 'active-preview-session.mjs');
   for (const [specifier, url] of [
     ['./preflight-pr-codespaces-preview.mjs', ownership],
@@ -48,9 +50,16 @@ export function buildActivePreviewProgram(read) {
     ['./authorize-codespaces-preview.mjs', selector],
     ['./verify-codespace-served-source.mjs', probe],
     ['./verify-preview-source-tree.mjs', sourceTree],
+    ['./event-relay/protocol.mjs', protocol],
   ]) worker = replaceImport(worker, specifier, url);
-  return 'import { control, activeDiagnostic } from ' + JSON.stringify(asData(worker)) +
-    ';\nawait control(process.argv.slice(2)).catch(error => { console.error("ACTIVE_CONTROL_FAILED: " + activeDiagnostic(error)); process.exitCode = 1; });\n';
+  const workerUrl = asData(worker);
+  const lifecycle = asData(replaceImport(replaceImport(read(dir + 'event-relay/lifecycle.mjs'),
+    '../active-preview-session.mjs', workerUrl), './receiver.mjs', receiver));
+  return 'import { control, activeDiagnostic } from ' + JSON.stringify(workerUrl) +
+    ';\nimport { openTrustedEventLifecycle } from ' + JSON.stringify(lifecycle) +
+    ';\nawait control(process.argv.slice(2), { openLifecycle: openTrustedEventLifecycle, workerUrl: ' +
+    JSON.stringify(workerUrl) + ', lifecycleUrl: ' + JSON.stringify(lifecycle) +
+    ' }).catch(error => { console.error("ACTIVE_CONTROL_FAILED: " + activeDiagnostic(error)); process.exitCode = 1; });\n';
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -35,13 +35,17 @@ export function openControllerEventLifecycle({ session, identity, io, ops, lock,
   return connectBinding(createEventReceiverBinding(session, identity, io, ops, lock), options, makeSocket);
 }
 
-// Reserved real-runtime entrypoint. The actual-controller binding remains
-// available for review, but there is no approved production caller or
-// established credential-isolation boundary. Reject before touching
-// state, input, keys, or network. No flag, environment value, caller
-// assertion or signed admission can authorize this entrypoint.
-// Replacing this denial requires the reviewed runtime trust/bootstrap
-// implementation, not simply a configuration switch.
+// Closed streamed controller entrypoint. Accepts only an already-bound
+// supervised receiver binding created by active-preview-session under the
+// verified runtime boundary; never substitutes session or callback inputs.
+export function openTrustedEventLifecycle(binding, options, makeSocket) {
+  if (!binding?.expected || !binding?.callbacks || typeof binding?.admit !== 'function') {
+    throw Error('ACTIVE_EVENT_INPUT_DENIED');
+  }
+  return connectBinding(binding, options, makeSocket);
+}
+
+// Legacy unverified entrypoint stays fail-closed even if runtime flags are passed.
 export async function openActiveEventLifecycle() {
   throw Error('ACTIVE_RUNTIME_TRUST_UNVERIFIED');
 }

@@ -17,7 +17,7 @@ readonly merge_base="${7:-}"
 if [[ ! "$target_sha" =~ ^[0-9a-f]{40}$ || ! "$pr_number" =~ ^[1-9][0-9]*$ ||
       ! "$expected_bundle_sha256" =~ ^[0-9a-f]{64}$ ||
       ! "$base_sha" =~ ^[0-9a-f]{40}$ || ! "$merge_base" =~ ^[0-9a-f]{40}$ ||
-      ( -n "$mode" && "$mode" != '--manual' ) ]]; then
+      ( -n "$mode" && "$mode" != '--manual' && "$mode" != '--manual-supervised' ) ]]; then
   echo "Refusing preview: exact SHA, numeric PR and trusted SHA-256 are required." >&2
   exit 1
 fi

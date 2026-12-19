@@ -43,7 +43,7 @@ export function restrictedRuntimeCommand(mode, project = resolveExpoProject(), p
     ...(mode === 'metro' ? [String(port)] : [])]];
 }
 
-function requireRuntimeBoundary() {
+export function requireRuntimeBoundary() {
   if (!streamed) return;
   const launcher = lstatSync(RESTRICTED_LAUNCHER, { throwIfNoEntry: false });
   const shell = lstatSync(TRUSTED_SSH_SHELL, { throwIfNoEntry: false });
@@ -92,7 +92,7 @@ export function metroChildEnvironment(parentEnv = process.env) {
 
 export function validWhoami(result, expectedOwner = resolveExpoProject().owner) {
   if (result.status !== 0 || result.error || typeof expectedOwner !== 'string') return false;
-  if (!/^[a-z0-9][a-z0-9_.-]{0,63}$/i.test(expectedOwner)) return false;
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/.test(expectedOwner)) return false;
   // Exact-account equality is required: do not connect TK Money under Tio-TNYX.
   return String(result.stdout || '').trim() === expectedOwner;
 }
@@ -320,14 +320,16 @@ export function installLockedDependencies(marker, stamp, root = ROOT, run = spaw
 }
 
 export async function installEventDependencies(marker, stamp, root, checkpoint,
-  run = runSettledPreviewCommand) {
+  run = runSettledPreviewCommand, useRestricted = streamed) {
   if (!/^[0-9a-f]{64}$/.test(stamp) || typeof checkpoint !== 'function') throw Error('DEPENDENCY_STAMP_INVALID');
   await checkpoint();
   writeDependencyStamp(marker, INCOMPLETE_DEPENDENCIES);
   // Do not release the lock merely because Stop arrived during npm. The
   // command adapter awaits settlement; its final fence prevents a success
   // stamp after cancellation. Preserve lifecycle scripts and existing args.
-  await run('npm', ['ci', '--no-audit', '--no-fund'], {
+  const [file, args] = useRestricted ? restrictedRuntimeCommand('install')
+    : ['npm', ['ci', '--no-audit', '--no-fund']];
+  await run(file, args, {
     cwd: root, timeout: INSTALL_TIMEOUT_MS, env: previewProcessEnvironment(), checkpoint, capture: false,
   });
   await checkpoint();
@@ -632,15 +634,19 @@ function requireExpoAccount() {
   }
 }
 
-async function requireEventExpoAccount(checkpoint) {
+export async function requireEventExpoAccount(checkpoint, run = runSettledPreviewCommand,
+  useRestricted = streamed) {
   const bin = join(ROOT, 'node_modules', '.bin', 'expo');
-  if (!existsSync(bin)) throw Error('Expo CLI is missing.');
-  const stdout = await runSettledPreviewCommand(bin, ['whoami'], {
+  if (!useRestricted && !existsSync(bin)) throw Error('Expo CLI is missing.');
+  const [file, args] = useRestricted ? restrictedRuntimeCommand('whoami') : [bin, ['whoami']];
+  const stdout = await run(file, args, {
     cwd: ROOT, timeout: 20_000, maxBuffer: 64 * 1024,
     env: { ...previewProcessEnvironment(), EXPO_NO_TELEMETRY: '1' }, checkpoint,
   });
   if (!validWhoami({ status: 0, stdout: stdout.toString('utf8') })) {
-    throw Error('Expo CLI must be signed in as the configured owner.');
+    throw Error(useRestricted
+      ? 'EXPO_WORKER_AUTH_UNAVAILABLE: The isolated preview worker could not verify the configured Expo owner. Preserve the existing node login; isolated session access needs a separate owner decision.'
+      : 'Expo CLI must be signed in as the configured owner.');
   }
 }
 
@@ -871,12 +877,15 @@ async function selectPort(manual, preferredPort) {
   throw Error('No free managed preview port in the approved range.');
 }
 
-// Event-only persistent subreaper. The journal FD is opened and fsynced
-// before spawn; the child receives no journal/environment-channel FD.
+// Persistent subreaper. The journal FD is opened and fsynced before spawn;
+// the child receives no journal/environment-channel FD. When streamed, launch
+// executes exclusively through the root-installed restricted launcher.
 // No lifecycle API, privilege change, automatic restart or signal handler.
 const PERSISTENT_METRO_SUPERVISOR = String.raw`
 import ctypes, json, os, subprocess, sys
 
+if len(sys.argv) < 3:
+    sys.exit(1)
 libc = ctypes.CDLL(None, use_errno=True)
 value = ctypes.c_int()
 if (libc.prctl(36, 1, 0, 0, 0) != 0 or
@@ -905,7 +914,7 @@ def receipt(data):
     os.fsync(3)
 
 identity = {"id": sys.argv[1], "supervisorPid": os.getpid(), "supervisorTicks": ticks(os.getpid())}
-child = subprocess.Popen(["npm", "run", "mobile", "--", "--port", sys.argv[2]],
+child = subprocess.Popen(sys.argv[2:],
                          env=env, close_fds=True, start_new_session=True)
 del env
 identity.update(pid=child.pid, startTicks=ticks(child.pid))
@@ -928,22 +937,35 @@ receipt(dict(identity, kind="settled", status=status, adopted=adopted))
 os.close(3)
 `;
 
-function launchPersistentMetro(port, logFd) {
+export function persistentMetroLaunchCommand(port, useRestricted = streamed, project = resolveExpoProject()) {
+  if (!Number.isInteger(port) || port < 8081 || port > 8085) throw Error('PREVIEW_WORKER_OPERATION_DENIED');
+  const [file, args] = useRestricted ? restrictedRuntimeCommand('metro', project, port)
+    : ['npm', ['run', 'mobile', '--', '--port', String(port)]];
+  return [file, ...args];
+}
+
+export function launchPersistentMetro(port, logFd, {
+  cwd = ROOT, stateDir = STATE, envSource = metroChildEnvironment(),
+  command = persistentMetroLaunchCommand(port),
+} = {}) {
+  if (!Array.isArray(command) || command.length < 2 || command.some(part => typeof part !== 'string' || !part)) {
+    throw Error('PREVIEW_WORKER_OPERATION_DENIED');
+  }
   const header = { version: 1, id: randomUUID(), bootId: currentBootId(),
     initTicks: processStat(1)?.startTicks, port };
   if (!/^[0-9]+$/.test(header.initTicks ?? '')) throw Error('ACTIVE_METRO_CUSTODY_LOST');
-  const env = Buffer.from(JSON.stringify(Object.fromEntries(Object.entries(metroChildEnvironment())
+  const env = Buffer.from(JSON.stringify(Object.fromEntries(Object.entries(envSource)
     .filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)]))));
   if (env.length > 1048576) throw Error('ACTIVE_METRO_CUSTODY_INVALID');
-  const fd = openSync(join(STATE, METRO_CUSTODY_FILE),
+  const fd = openSync(join(stateDir, METRO_CUSTODY_FILE),
     constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_APPEND | constants.O_NOFOLLOW, 0o600);
   try {
     writeFileSync(fd, JSON.stringify(header) + '\n');
     fsyncSync(fd);
-    syncStateDirectory(STATE);
+    syncStateDirectory(stateDir);
     const child = spawn('/usr/bin/python3', ['-I', '-S', '-c', PERSISTENT_METRO_SUPERVISOR,
-      header.id, String(port)], {
-      cwd: ROOT, detached: true, shell: false,
+      header.id, ...command], {
+      cwd, detached: true, shell: false,
       env: { PATH: '/usr/bin:/bin', LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' },
       stdio: ['ignore', logFd, logFd, fd, 'pipe'],
     });
@@ -979,23 +1001,25 @@ async function awaitPersistentLaunch(supervisor, checkpoint) {
   throw Error('ACTIVE_METRO_CUSTODY_LOST');
 }
 
-export async function startAttempt(fingerprint, manual, preferredPort, checkpoint, signal) {
-  if ((checkpoint !== undefined && (typeof checkpoint !== 'function' || manual)) ||
+export async function startAttempt(fingerprint, manual, preferredPort, checkpoint, signal,
+  supervised = Boolean(checkpoint)) {
+  if (typeof supervised !== 'boolean' ||
+      (checkpoint !== undefined && (typeof checkpoint !== 'function' || manual || !supervised)) ||
       (signal !== undefined && (!(signal instanceof AbortSignal) || !checkpoint))) {
     throw Error('ACTIVE_EVENT_INPUT_DENIED');
   }
   if (checkpoint) await checkpoint();
   if (readMetroCustodySnapshot(PID_FILE)) throw Error('ACTIVE_METRO_CUSTODY_PENDING');
-  if (checkpoint && readManagedRecordSnapshot(PID_FILE)) throw Error('ACTIVE_METRO_CUSTODY_PENDING');
+  if (supervised && readManagedRecordSnapshot(PID_FILE)) throw Error('ACTIVE_METRO_CUSTODY_PENDING');
   const port = await selectPort(manual, preferredPort);
   if (streamed) requireWorkerQuiescent();
   if (checkpoint) await checkpoint();
   if (readMetroCustodySnapshot(PID_FILE)) throw Error('ACTIVE_METRO_CUSTODY_PENDING');
-  if (checkpoint && readManagedRecordSnapshot(PID_FILE)) throw Error('ACTIVE_METRO_CUSTODY_PENDING');
+  if (supervised && readManagedRecordSnapshot(PID_FILE)) throw Error('ACTIVE_METRO_CUSTODY_PENDING');
   const logFd = openSync(LOG_FILE, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW, 0o600);
   let child, supervisor;
   try {
-    if (checkpoint) { supervisor = launchPersistentMetro(port, logFd); child = supervisor.child; }
+    if (supervised) { supervisor = launchPersistentMetro(port, logFd); child = supervisor.child; }
     else {
       const [file, args] = streamed ? restrictedRuntimeCommand('metro', resolveExpoProject(), port)
         : ['npm', ['run', 'mobile', '--', '--port', String(port)]];
@@ -1011,7 +1035,7 @@ export async function startAttempt(fingerprint, manual, preferredPort, checkpoin
   child.once('exit', () => { exited = true; });
   child.once('error', () => { exited = true; });
   if (!child.pid) throw Error('START_FAILED: Unable to launch Metro; inspect the private Codespace log.');
-  const launch = supervisor ? await awaitPersistentLaunch(supervisor, checkpoint) : null;
+  const launch = supervisor ? await awaitPersistentLaunch(supervisor, checkpoint ?? (async () => {})) : null;
   const metroPid = launch?.pid ?? child.pid;
   const started = processStat(metroPid);
   if (launch && (!started || started.startTicks !== launch.startTicks)) throw Error('ACTIVE_METRO_CUSTODY_LOST');
@@ -1088,16 +1112,20 @@ export async function retryStartup(start, manual, pause = wait, log = console.lo
   throw Error(`${first.reason} (${first.category}): Metro did not become ready. Inspect the private Codespace log.`);
 }
 
-async function startManaged(fingerprint, manual = false, preferredPort = PORT, checkpoint, signal) {
-  if (checkpoint) await retryStartup(() => startAttempt(fingerprint, manual, preferredPort, checkpoint, signal),
+async function startManaged(fingerprint, manual = false, preferredPort = PORT, checkpoint, signal,
+  supervised = Boolean(checkpoint)) {
+  if (checkpoint) await retryStartup(() => startAttempt(fingerprint, manual, preferredPort, checkpoint, signal, supervised),
     manual, wait, console.log, checkpoint);
+  else if (supervised) await retryStartup(() => startAttempt(fingerprint, manual, preferredPort, undefined, undefined, true), manual);
   else await retryStartup(() => startAttempt(fingerprint, manual, preferredPort), manual);
 }
 
-export async function syncSelected(before, target, manual = false, activeOnly = false, checkpoint, signal) {
+export async function syncSelected(before, target, manual = false, activeOnly = false, checkpoint, signal,
+  supervised = Boolean(checkpoint)) {
   // Event-controller checkpoints are only valid for an already-active,
   // non-manual preview. Never alter manual startup/recovery semantics.
-  if ((checkpoint !== undefined && (typeof checkpoint !== 'function' || manual || !activeOnly)) ||
+  if (typeof supervised !== 'boolean' ||
+      (checkpoint !== undefined && (typeof checkpoint !== 'function' || manual || !activeOnly || !supervised)) ||
       (signal !== undefined && (!(signal instanceof AbortSignal) || !checkpoint))) {
     throw Error('ACTIVE_EVENT_INPUT_DENIED');
   }
@@ -1140,6 +1168,10 @@ export async function syncSelected(before, target, manual = false, activeOnly = 
       : 'RUNTIME_CHANGED: Replacing an incompatible managed Metro.');
     if (checkpoint) await stopManaged(current, manual, checkpoint);
     else await stopManaged(current, manual);
+    managed = null;
+  } else if (current && supervised && !current.custodyId) {
+    console.log('SUPERVISED_BOOTSTRAP: Replacing legacy unsupervised Metro.');
+    await stopManaged(current, manual);
     managed = null;
   }
   if (checkpoint) await checkpoint();
@@ -1188,7 +1220,8 @@ export async function syncSelected(before, target, manual = false, activeOnly = 
     else await stopManaged(managed, manual);
   }
   if (checkpoint) await checkpoint();
-  if (checkpoint) await startManaged(fingerprint, manual, recoveryPort, checkpoint, signal);
+  if (checkpoint) await startManaged(fingerprint, manual, recoveryPort, checkpoint, signal, true);
+  else if (supervised) await startManaged(fingerprint, manual, recoveryPort, undefined, undefined, true);
   else await startManaged(fingerprint, manual, recoveryPort);
   if (checkpoint) await checkpoint();
   requireSyncSnapshot(target, (await git('HEAD', 'rev-parse', 'HEAD')).trim(),
@@ -1204,8 +1237,11 @@ async function main() {
   const flags = process.argv.slice(2);
   if ((flags.length === 3 || flags.length === 4) && flags[0] === '--sync-selected') {
     const [, before, target, mode] = flags;
-    if (mode !== undefined && mode !== '' && mode !== '--manual') throw Error('Invalid sync mode.');
-    await withLock(() => syncSelected(before, target, mode === '--manual'));
+    if (mode !== undefined && mode !== '' && mode !== '--manual' && mode !== '--manual-supervised') {
+      throw Error('Invalid sync mode.');
+    }
+    const manual = mode === '--manual' || mode === '--manual-supervised';
+    await withLock(() => syncSelected(before, target, manual, false, undefined, undefined, mode === '--manual-supervised'));
     return;
   }
   if (flags.length > 1 || flags.some((x) => !['--start', '--stop', '--status', '--restart', '--check-account', '--preflight'].includes(x))) {

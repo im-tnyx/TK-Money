@@ -10,9 +10,10 @@ import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import projectConfig from '../../config/expo-project.cjs';
-import { restrictedRuntimeCommand } from '../../scripts/codespaces/start-codespace-expo.mjs';
+import { launchPersistentMetro, restrictedRuntimeCommand } from '../../scripts/codespaces/start-codespace-expo.mjs';
 import { classifyRecord, currentBootId, kernelGroupListener, listenerDetails, metroGroup,
-  processStat, processUid, readLaunchAttestation, validateLaunchAttestation, workerGroupExclusive } from
+  processStat, processUid, readLaunchAttestation, readMetroCustodySnapshot, requireRunningMetroCustody,
+  requireSettledMetroCustody, validateLaunchAttestation, workerGroupExclusive } from
   '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
 
 const { resolveExpoProject } = projectConfig;
@@ -549,6 +550,84 @@ test('atomic attestation publication never exposes partial JSON, preserves no-re
       assert.match(badStage.stderr, /attestation filename unsafe/);
     } finally {
       spawnSync('/usr/bin/sudo', ['-n', '--', '/bin/rm', '-rf', '--', dir], { stdio: 'ignore', timeout: 5000 });
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+test('persistent Metro subreaper retains cross-UID custody and reaps orphaned descendant on shutdown',
+  { skip: process.platform !== 'linux' || process.env.TK_PREVIEW_SYNTHETIC !== '1', timeout: 15000 }, async (t) => {
+    const base = mkdtempSync('/tmp/tk-preview-persist-');
+    const logPath = join(base, 'metro.log');
+    const ready = join(base, 'ready');
+    const release = join(base, 'release');
+    const childDone = join(base, 'done');
+    const { openSync, closeSync } = await import('node:fs');
+    const logFd = openSync(logPath, 'w', 0o600);
+    let supervisorPid, childPid;
+    try {
+      chmodSync(base, 0o777);
+      const grandchildScript = join(base, 'grandchild.py');
+      const parentScript = join(base, 'parent.py');
+      writeFileSync(grandchildScript, [
+        'import os, sys, time',
+        'os.setsid()',
+        'open(sys.argv[1], "w").close()',
+        'deadline = time.monotonic() + 10',
+        'while not os.path.exists(sys.argv[2]) and time.monotonic() < deadline:',
+        '    time.sleep(0.02)',
+        'open(sys.argv[3], "w").close()',
+      ].join('\n'), { mode: 0o644 });
+      writeFileSync(parentScript, [
+        'import ctypes, subprocess, sys, time',
+        'child_py, ready_p, release_p, done_p = sys.argv[1:]',
+        'ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)',
+        'subprocess.Popen([sys.executable, "-I", "-S", child_py, ready_p, release_p, done_p], close_fds=True)',
+        'time.sleep(15)',
+      ].join('\n'), { mode: 0o644 });
+      const command = ['/usr/bin/sudo', '-n', '--', '/usr/bin/setpriv',
+        '--reuid=65534', '--regid=65534', '--clear-groups', '--no-new-privs',
+        '/usr/bin/python3', '-I', '-S', parentScript, grandchildScript, ready, release, childDone];
+      const { header } = launchPersistentMetro(8085, logFd, {
+        cwd: base, stateDir: base, envSource: { PATH: '/usr/bin:/bin' }, command,
+      });
+      closeSync(logFd);
+      const recordPath = join(base, 'metro.json');
+      let launch;
+      for (let i = 0; i < 60; i++) {
+        const snap = readMetroCustodySnapshot(recordPath);
+        if (snap?.launch) { launch = snap.launch; break; }
+        await new Promise(r => setTimeout(r, 50));
+      }
+      assert.ok(launch);
+      supervisorPid = launch.supervisorPid;
+      childPid = launch.pid;
+      assert.equal(launch.id, header.id);
+      for (let i = 0; i < 60 && !existsSync(ready); i++) await new Promise(r => setTimeout(r, 50));
+      assert.equal(existsSync(ready), true);
+      const runningRecord = { pid: childPid, startTicks: launch.startTicks,
+        bootId: header.bootId, port: 8085, custodyId: header.id };
+      assert.ok(requireRunningMetroCustody(runningRecord, recordPath));
+      spawnSync('/usr/bin/sudo', ['-n', '--', '/bin/kill', '-TERM', String(childPid)], { stdio: 'ignore', timeout: 5000 });
+      await new Promise(r => setTimeout(r, 150));
+      assert.throws(() => requireSettledMetroCustody(runningRecord, recordPath, false),
+        /ACTIVE_METRO_CUSTODY_UNSETTLED|OWNERSHIP_RACE|ACTIVE_METRO_CUSTODY_LOST/);
+      writeFileSync(release, 'go');
+      let settled;
+      for (let i = 0; i < 60; i++) {
+        try { settled = requireSettledMetroCustody(runningRecord, recordPath, false); break; }
+        catch (err) {
+          if (!['OWNERSHIP_RACE', 'ACTIVE_METRO_CUSTODY_UNSETTLED', 'ACTIVE_METRO_CUSTODY_LOST'].includes(err?.code || err?.message)) throw err;
+        }
+        await new Promise(r => setTimeout(r, 50));
+      }
+      assert.ok(settled?.settled);
+      assert.equal(settled.settled.adopted, true);
+      assert.equal(existsSync(childDone), true);
+      void t;
+    } finally {
+      writeFileSync(release, 'go');
+      if (childPid) spawnSync('/usr/bin/sudo', ['-n', '--', '/bin/kill', '-KILL', String(childPid)], { stdio: 'ignore', timeout: 5000 });
+      if (supervisorPid) spawnSync('/usr/bin/sudo', ['-n', '--', '/bin/kill', '-KILL', String(supervisorPid)], { stdio: 'ignore', timeout: 5000 });
       rmSync(base, { recursive: true, force: true });
     }
   });

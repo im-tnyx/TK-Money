@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { AUDIENCE, REPO_ID, REPO, base64url, canonicalClaims } from '../../.github/scripts/codespaces/event-relay/protocol.mjs';
 
 import { createManualIssuer } from '../../.github/scripts/codespaces/event-relay/issuer.mjs';
+import { fenceRelayStop, reserveRelayAdmission } from '../../.github/scripts/codespaces/event-relay/control-client.mjs';
 import { bindEventReceiver } from '../../.github/scripts/codespaces/event-relay/receiver.mjs';
 import { openControllerEventLifecycle } from '../../.github/scripts/codespaces/event-relay/lifecycle.mjs';
 import { readSession, writeSession, readPendingRefresh, beginPendingRefresh, retargetPendingRefresh,
@@ -558,3 +559,39 @@ test('workerd: integrated controller reselects authoritative source and preserve
       await rm(state, { recursive: true, force: true });
     }
   });
+
+test('actual workerd verifies control-client reservation, merged-PR revocation and relay stop fence', async () => {
+  const mf = await runtime();
+  try {
+    const res = await reserveRelayAdmission({
+      relayOrigin: 'http://localhost',
+      privateKey,
+      dispatch,
+      tuple: { pr: 31, branch, head: a, base: b, mergeBase: c, codespace: 'fixture-preview', codespaceId: 123 },
+      request: (url, opts) => mf.dispatchFetch(url, opts),
+      allowLoopback: true,
+    });
+    assert.equal(res.revision, 1);
+    const ws = new WebSocket((await mf.ready).href.replace('http', 'ws') + 'connect', {
+      headers: { authorization: res.admission },
+    });
+    const closed = new Promise(resolve => ws.addEventListener('close', resolve, { once: true }));
+    const msg = new Promise(resolve => ws.addEventListener('message', e => resolve(JSON.parse(e.data)), { once: true }));
+    await new Promise(resolve => ws.addEventListener('open', resolve, { once: true }));
+    const merged = event({ action: 'closed', head: b });
+    merged.pull_request.merged = true;
+    assert.equal(await webhook(mf, merged), 204);
+    assert.deepEqual(await msg, { v: 1, kind: 'revoke', generation: res.claims.generation, pr: 31, reason: 'closed' });
+    await closed;
+    const fenced = await fenceRelayStop({
+      relayOrigin: 'http://localhost',
+      privateKey,
+      dispatch: { ...dispatch, PREVIEW_OPERATION: 'codespaces_stop' },
+      request: (url, opts) => mf.dispatchFetch(url, opts),
+      allowLoopback: true,
+    });
+    assert.deepEqual(fenced, { fenced: true, revision: 3, state: 'idle' });
+  } finally {
+    await mf.dispose();
+  }
+});

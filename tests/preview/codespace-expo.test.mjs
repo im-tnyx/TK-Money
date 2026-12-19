@@ -62,7 +62,10 @@ test('validates Expo Go tunnel instead of trusting an arbitrary deep link', () =
 
 test('only the existing TK Money owner account can start a signed Expo tunnel', () => {
   assert.equal(validWhoami({ status: 0, stdout: 'tnyx-23\n' }, 'tnyx-23'), true);
-  assert.equal(validWhoami({ status: 0, stdout: 'tnyx-23\n' }, 'tnyx-23'), true);
+  assert.equal(validWhoami({ status: 0, stdout: 'a'.repeat(100) + '\n' }, 'a'.repeat(100)), true);
+  assert.equal(validWhoami({ status: 0, stdout: 'a'.repeat(101) + '\n' }, 'a'.repeat(101)), false);
+  assert.equal(validWhoami({ status: 0, stdout: 'owner.dot\n' }, 'owner.dot'), false);
+  assert.equal(validWhoami({ status: 0, stdout: '-leading\n' }, '-leading'), false);
   assert.equal(validWhoami({ status: 0, stdout: 'tnyx' }), false);
   assert.equal(validWhoami({ status: 0, stdout: 'another-account' }), false);
   assert.equal(validWhoami({ status: 0, stdout: 'Not logged in\n' }), false);

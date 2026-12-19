@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import { fenceRelayStop, importPrivateEd25519Key } from './event-relay/control-client.mjs';
 import { KNOWN_EDITING_CODESPACE, requireDedicatedPreviewCodespace } from './verify-pr-preview-codespace.mjs';
 
 export function requireStopDispatch(env) {
@@ -10,6 +11,38 @@ export function requireStopDispatch(env) {
       env.GITHUB_EVENT_NAME !== 'workflow_dispatch' || env.GITHUB_ACTOR !== 'im-tnyx' ||
       env.TRIGGERING_ACTOR !== 'im-tnyx' || env.GITHUB_RUN_ATTEMPT !== '1' ||
       env.PREVIEW_OPERATION !== 'codespaces_stop') throw Error('STOP_DISPATCH_DENIED');
+}
+
+export async function fenceRelayStopForShutdown(env, {
+  request = fetch,
+  timeoutMs = 10_000,
+  now = Date.now,
+  log = console.log,
+  allowLoopback = false,
+} = {}) {
+  if (!env.RELAY_ORIGIN && !env.RELAY_ADMISSION_PRIVATE_KEY) return { skipped: true };
+  if (!env.RELAY_ORIGIN || !env.RELAY_ADMISSION_PRIVATE_KEY) {
+    log('::warning::RELAY_STOP_UNAVAILABLE: incomplete relay configuration; proceeding with unconditional Codespace shutdown.');
+    return { fenced: false, reason: 'RELAY_UNCONFIGURED' };
+  }
+  try {
+    const privateKey = await importPrivateEd25519Key(env.RELAY_ADMISSION_PRIVATE_KEY);
+    const result = await fenceRelayStop({
+      relayOrigin: env.RELAY_ORIGIN,
+      privateKey,
+      dispatch: env,
+      now,
+      request,
+      timeoutMs,
+      allowLoopback,
+    });
+    if (result.fenced) log(`RELAY_STOP_FENCED: generation fenced (state=${result.state ?? 'idle'}).`);
+    else log('::warning::RELAY_STOP_UNAVAILABLE: proceeding with unconditional Codespace shutdown.');
+    return result;
+  } catch {
+    log('::warning::RELAY_STOP_UNAVAILABLE: proceeding with unconditional Codespace shutdown.');
+    return { fenced: false, reason: 'RELAY_UNAVAILABLE' };
+  }
 }
 
 export async function stopDedicatedPreview(name, id, api, pause = wait, attempts = 24) {
@@ -48,6 +81,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         return method === 'GET' ? JSON.parse(output) : null;
       } catch { throw Error('STOP_API_FAILED'); }
     };
+    await fenceRelayStopForShutdown(process.env);
     const result = await stopDedicatedPreview(process.env.PREFERRED_CODESPACE, process.env.PREFERRED_CODESPACE_ID, api);
     console.log('CODESPACES_' + result + ': Dedicated preview Codespace shutdown verified.');
   } catch (error) {

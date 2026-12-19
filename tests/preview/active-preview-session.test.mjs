@@ -9,14 +9,16 @@ import { test } from 'node:test';
 import {
   eligibleActivePR, publicApiUrl, workerEnvironment, publicGitEnvironment,
   validSession, readSession, writeSession, refreshActiveRevision, runSessionCycle, requireWorkerReady, runWorker,
-  createMetadataReader, takeLocalMetadataToken, activeDiagnostic, requireManualDisarmContext,
+  createMetadataReader, createScopedMetadataReader, requireScopedMetadataToken, takeLocalMetadataToken, activeDiagnostic, requireManualDisarmContext,
   readPendingRefresh, recoverInterruptedRefresh, beginPendingRefresh, finishPendingRefresh, retargetPendingRefresh,
   prepareSource, prepareEventSource, refreshRetryDelay, requireIdleGit, createEventCycleCallbacks, createEventReceiverBinding,
+  parseEventActivationPayload, activateEventSession, runEventDaemon, settlePriorEventController,
 } from '../../.github/scripts/codespaces/active-preview-session.mjs';
 import { buildActivePreviewProgram } from '../../.github/scripts/codespaces/build-active-preview-program.mjs';
-import { openActiveEventLifecycle, openControllerEventLifecycle } from '../../.github/scripts/codespaces/event-relay/lifecycle.mjs';
+import { openActiveEventLifecycle, openControllerEventLifecycle, openTrustedEventLifecycle } from '../../.github/scripts/codespaces/event-relay/lifecycle.mjs';
 import { createManualIssuer } from '../../.github/scripts/codespaces/event-relay/issuer.mjs';
 import { base64url } from '../../.github/scripts/codespaces/event-relay/protocol.mjs';
+import { activatePreviewEvent, buildFramedActivationInput } from '../../.github/scripts/codespaces/activate-pr-preview-event.mjs';
 import { webcrypto } from 'node:crypto';
 import { requireSourceDiff } from '../../.github/scripts/codespaces/verify-preview-source-tree.mjs';
 import { ACTIVE_REFRESH_PENDING_FILE, installLockedDependencies,
@@ -1231,4 +1233,237 @@ test('real receiver entrypoint denies activation before inspecting input while r
     approved: true, isolated: true, trustVerified: true,
     read: () => assert.fail('must not read metadata'),
   }), /^Error: ACTIVE_RUNTIME_TRUST_UNVERIFIED$/);
+});
+
+test('scoped read-only metadata credential interface rejects broad tokens and handles expiry safely', async () => {
+  const scoped = 'ghs_' + 'r'.repeat(36);
+  const pat = 'github_pat_' + 'p'.repeat(30);
+  assert.equal(requireScopedMetadataToken(scoped), scoped);
+  assert.equal(requireScopedMetadataToken(pat), pat);
+  for (const rejected of [undefined, '', 'ghu_' + 'a'.repeat(36), 'gho_' + 'a'.repeat(36),
+    'ghp_' + 'a'.repeat(36), scoped + ' extra']) {
+    assert.throws(() => requireScopedMetadataToken(rejected), /ACTIVE_LOCAL_AUTH_REQUIRED/);
+    assert.throws(() => createScopedMetadataReader(rejected), /ACTIVE_LOCAL_AUTH_REQUIRED/);
+  }
+  const envBefore = { CODESPACES_TOKEN: 'secret-cs', EXPO_TOKEN: 'secret-expo', GITHUB_TOKEN: 'ghu_' + 'x'.repeat(36) };
+  Object.assign(process.env, envBefore);
+  try {
+    const expired = createScopedMetadataReader(scoped, async (url, opts) => {
+      assert.equal(url, publicApiUrl('pulls/26'));
+      assert.equal(opts.headers.authorization, 'Bearer ' + scoped);
+      return new Response('{}', { status: 401 });
+    });
+    assert.equal(process.env.CODESPACES_TOKEN, undefined);
+    assert.equal(process.env.EXPO_TOKEN, undefined);
+    assert.equal(process.env.GITHUB_TOKEN, undefined);
+    await assert.rejects(expired('pulls/26'), error =>
+      error.message === 'ACTIVE_LOCAL_AUTH_EXPIRED' && !String(error).includes(scoped));
+    await assert.rejects(createScopedMetadataReader(pat, async () => new Response('{}', { status: 403 }))('pulls/26'),
+      /ACTIVE_LOCAL_AUTH_DENIED/);
+  } finally {
+    delete process.env.CODESPACES_TOKEN;
+    delete process.env.EXPO_TOKEN;
+    delete process.env.GITHUB_TOKEN;
+  }
+});
+
+test('detached event payload validation, runtime boundary gate and controller settlement',
+  { skip: process.platform !== 'linux' }, async (t) => {
+    const ticket = await lifecycleTicket();
+    const metadataToken = 'ghs_' + 'm'.repeat(36);
+    const validObj = {
+      admission: ticket.admission,
+      relayOrigin: 'https://relay.invalid',
+      publicKey: ticket.publicKey,
+      metadataToken,
+      expected: {
+        generation, pr: session.pr, branch: session.branch, head, base, mergeBase: base,
+        codespace: session.name, codespaceId: Number(session.id), platform: session.platform,
+      },
+    };
+    const dir = mkdtempSync(join(tmpdir(), 'tk-event-ctrl-'));
+    const project = join(dir, 'project');
+    mkdirSync(project, { recursive: true });
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const parsed = await parseEventActivationPayload(JSON.stringify(validObj), session.name, session.id);
+    assert.equal(parsed.metadataToken, metadataToken);
+    await assert.rejects(parseEventActivationPayload(JSON.stringify({
+      ...validObj, metadataToken: 'ghu_' + 'b'.repeat(36),
+    }), session.name, session.id), /ACTIVE_LOCAL_AUTH_REQUIRED/);
+    await assert.rejects(parseEventActivationPayload(JSON.stringify({
+      ...validObj, relayOrigin: 'http://127.0.0.1:8787',
+    }), session.name, session.id), /ACTIVE_EVENT_INPUT_DENIED/);
+    await assert.rejects(parseEventActivationPayload(JSON.stringify({
+      ...validObj, expected: { ...validObj.expected, codespaceId: 999 },
+    }), session.name, session.id), /ACTIVE_EVENT_INPUT_DENIED/);
+
+    // Without verified rebuilt boundary, activate-event and runEventDaemon fail closed.
+    await assert.rejects(activateEventSession(session.name, session.id, JSON.stringify(validObj), {
+      spawnDaemon: () => assert.fail('must not spawn without boundary'),
+    }), /ACTIVE_RUNTIME_TRUST_UNVERIFIED/);
+    await assert.rejects(runEventDaemon(session.name, session.id, JSON.stringify(validObj), {
+      openLifecycle: () => assert.fail('must not open without boundary'),
+    }), /ACTIVE_RUNTIME_TRUST_UNVERIFIED/);
+
+    // Real detached child lifecycle + prior controller settlement.
+    const sleeper = spawn(process.execPath, ['-e', 'process.on("SIGTERM", ()=>process.exit(0)); setInterval(()=>{},1000);'], {
+      detached: true, stdio: 'ignore',
+    });
+    const closed = once(sleeper, 'exit');
+    const stat = readFileSync('/proc/' + sleeper.pid + '/stat', 'utf8');
+    const ticks = stat.slice(stat.lastIndexOf(')') + 1).trim().split(/\s+/)[19];
+    const currentBoot = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim() + ':' +
+      readFileSync('/proc/1/stat', 'utf8').slice(readFileSync('/proc/1/stat', 'utf8').lastIndexOf(')') + 1).trim().split(/\s+/)[19];
+    // Wrong boot must never signal.
+    assert.equal(await settlePriorEventController({
+      workerPid: sleeper.pid, workerTicks: ticks, boot: '00000000-0000-0000-0000-000000000000:1',
+    }, { boot: () => currentBoot, signalProcess: () => assert.fail('wrong boot') }), false);
+    // Matching boot/PID/ticks/group/session cleanly terminates and settles.
+    assert.equal(await settlePriorEventController({
+      workerPid: sleeper.pid, workerTicks: ticks, boot: currentBoot,
+    }, { boot: () => currentBoot }), true);
+    await closed;
+  });
+
+test('closed event lifecycle handles missed activation commit, duplicate/unrelated PRs, merge/close and disconnect', async () => {
+  const f = eventFixture();
+  const socket = new LifecycleSocket();
+  const credentials = await lifecycleTicket();
+  // Missed commit occurred before WS open: metadata returns newer commit `next`.
+  let remote = { ...pr(), head: { ...pr().head, sha: next } };
+  f.ops.read = async () => remote;
+  f.ops.select = async captured => ({ number: session.pr, head: captured.head.sha, base, mergeBase: base });
+  const receiver = await openTrustedEventLifecycle(
+    createEventReceiverBinding(session, eventIdentity, f.io, f.ops, async task => task()),
+    { ...credentials, relayOrigin: 'https://relay.invalid', signal: f.ctx.signal },
+    () => socket,
+  );
+  socket.open();
+  assert.deepEqual(await receiver.ready, { status: 'ready' });
+  assert.equal(f.snapshot().record.head, next);
+  assert.deepEqual(f.events.filter(e => e === 'sync'), ['sync']);
+
+  // Duplicate SHA on the receiver socket must not trigger extra sync work.
+  socket.dispatchEvent(new MessageEvent('message', {
+    data: JSON.stringify({ v: 1, kind: 'refresh', generation, pr: session.pr, head }),
+  }));
+  assert.deepEqual(f.events.filter(e => e === 'sync'), ['sync']);
+
+  // Signed close/merge terminal revocation clears local session.
+  socket.dispatchEvent(new MessageEvent('message', {
+    data: JSON.stringify({ v: 1, kind: 'revoke', generation, pr: session.pr, reason: 'closed' }),
+  }));
+  assert.deepEqual(await receiver.done, { reason: 'closed', cleanup: 'complete' });
+  assert.equal(f.snapshot().record, null);
+  assert.equal(f.snapshot().revokes, 1);
+
+  // Wrong-PR frame on the socket fails closed (protocol-error) and revokes cleanly.
+  const fWrong = eventFixture();
+  const sockWrong = new LifecycleSocket();
+  const rWrong = await openTrustedEventLifecycle(
+    createEventReceiverBinding(session, eventIdentity, fWrong.io, fWrong.ops, async task => task()),
+    { ...credentials, relayOrigin: 'https://relay.invalid', signal: fWrong.ctx.signal },
+    () => sockWrong,
+  );
+  sockWrong.open();
+  assert.deepEqual(await rWrong.ready, { status: 'ready' });
+  sockWrong.dispatchEvent(new MessageEvent('message', {
+    data: JSON.stringify({ v: 1, kind: 'refresh', generation, pr: 999, head: 'd'.repeat(40) }),
+  }));
+  assert.deepEqual(await rWrong.done, { reason: 'protocol-error', cleanup: 'complete' });
+  assert.equal(fWrong.snapshot().record, null);
+
+  // Socket disconnect also revokes cleanly with zero reconnect attempts.
+  const f2 = eventFixture();
+  const sock2 = new LifecycleSocket();
+  let sockCount = 0;
+  const r2 = await openTrustedEventLifecycle(
+    createEventReceiverBinding(session, eventIdentity, f2.io, f2.ops, async task => task()),
+    { ...credentials, relayOrigin: 'https://relay.invalid', signal: f2.ctx.signal },
+    () => { sockCount++; return sock2; },
+  );
+  sock2.open();
+  assert.deepEqual(await r2.ready, { status: 'ready' });
+  sock2.close();
+  assert.deepEqual(await r2.done, { reason: 'disconnected', cleanup: 'complete' });
+  assert.equal(sockCount, 1);
+  assert.equal(f2.snapshot().record, null);
+});
+
+test('runner event activation enforces scoped metadata token, frames stdio securely and fences relay on SSH failure', async () => {
+  const { publicKey, privateKey } = await webcrypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']);
+  const pub = base64url(new Uint8Array(await webcrypto.subtle.exportKey('raw', publicKey)));
+  const pkcs8 = await webcrypto.subtle.exportKey('pkcs8', privateKey);
+  const pem = '-----BEGIN PRIVATE KEY-----\n' +
+    Buffer.from(pkcs8).toString('base64').match(/.{1,64}/g).join('\n') +
+    '\n-----END PRIVATE KEY-----\n';
+  const env = {
+    GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_REF: 'refs/heads/main',
+    GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
+    GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx',
+    GITHUB_WORKFLOW_REF: 'im-tnyx/TK-Money/.github/workflows/expo-pr-preview.yml@refs/heads/main',
+    GITHUB_SHA: head, PREVIEW_OPERATION: 'codespaces_live',
+    GH_TOKEN: 'cs_runner_only', RELAY_ORIGIN: 'https://relay.invalid',
+    ADMISSION_PUBLIC_KEY: pub, RELAY_ADMISSION_PRIVATE_KEY: pem,
+    PREVIEW_METADATA_TOKEN: 'ghs_' + 't'.repeat(36),
+    CODESPACE_NAME: session.name, CODESPACE_ID: session.id,
+    PR_NUMBER: String(session.pr), TARGET_SHA: head, PR_BASE_SHA: base,
+    MERGE_BASE: base, TARGET_PLATFORM: 'all',
+  };
+  const capturedPr = { number: session.pr, state: 'open', head: { sha: head, ref: session.branch }, base: { sha: base } };
+  await assert.rejects(activatePreviewEvent({
+    env: { ...env, PREVIEW_METADATA_TOKEN: 'ghu_' + 'b'.repeat(36) }, program: 'console.log(1);', capturedPr,
+  }), /ACTIVE_LOCAL_AUTH_REQUIRED/);
+
+  let controlCalls = 0, framedCaptured;
+  const requests = [];
+  const res = await activatePreviewEvent({
+    env,
+    program: '/* packed-program */',
+    capturedPr,
+    verifyCodespace: () => ({}),
+    request: async (_url, opts) => {
+      requests.push(opts.headers.authorization);
+      controlCalls++;
+      if (controlCalls === 1) return new Response(JSON.stringify({ revision: 0, state: 'idle' }), { status: 200 });
+      const ctl = JSON.parse(Buffer.from(opts.headers.authorization.split('.')[1], 'base64url').toString('utf8'));
+      return new Response(JSON.stringify({
+        revision: 1, highWater: ctl.admission.iat, generation: ctl.admission.generation, state: 'reserved',
+      }), { status: 200 });
+    },
+    runSsh: (_name, _id, framed) => {
+      framedCaptured = framed;
+      const text = framed.toString('utf8');
+      const nl = text.indexOf('\n');
+      const [plen, slen] = text.slice(0, nl).split(' ').map(Number);
+      const body = text.slice(nl + 1);
+      const sec = JSON.parse(body.slice(plen, plen + slen));
+      return `ACTIVE_EVENT_ACTIVATED: generation=${sec.expected.generation} pr=${session.pr}\n`;
+    },
+  });
+  assert.equal(res.pr, session.pr);
+  assert.equal(requests.length, 2);
+  assert.ok(framedCaptured.toString('utf8').includes('/* packed-program */'));
+
+  // Failed SSH must invoke bounded relay stop fence to clear unused reservation.
+  let stopFenced = false;
+  let calls = 0;
+  await assert.rejects(activatePreviewEvent({
+    env, program: '/* packed-program */', capturedPr, verifyCodespace: () => ({}),
+    request: async (_url, opts) => {
+      calls++;
+      if (calls === 1) return new Response(JSON.stringify({ revision: 0, state: 'idle' }), { status: 200 });
+      if (calls === 2) {
+        const ctl = JSON.parse(Buffer.from(opts.headers.authorization.split('.')[1], 'base64url').toString('utf8'));
+        return new Response(JSON.stringify({
+          revision: 1, highWater: ctl.admission.iat, generation: ctl.admission.generation, state: 'reserved',
+        }), { status: 200 });
+      }
+      if (calls === 3) return new Response(JSON.stringify({ revision: 1, state: 'reserved' }), { status: 200 });
+      stopFenced = true;
+      return new Response(JSON.stringify({ revision: 2, state: 'idle' }), { status: 200 });
+    },
+    runSsh: () => { throw Error('ssh failed'); },
+  }), /ssh failed/);
+  assert.equal(stopFenced, true);
 });

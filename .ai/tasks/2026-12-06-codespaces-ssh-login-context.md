@@ -1,5 +1,78 @@
 # Codespaces SSH login context recovery
 
+## CURRENT CHECKPOINT — AUTOMATIC CODESPACES LIVE REFRESH INTEGRATION, LOCAL CANDIDATE (2026-12-19 UTC)
+
+Approved reviewed candidate `3f5112ebe1b1c28457c112e038c1dd30cef37f3f` was
+pushed via normal fast-forward to existing PR #26 (`fix/codespaces-ssh-login-context`,
+confirmed by `ls-remote` against base `328586169dee2ea37a8a074dfae9861e7c614ba3`).
+Primary worktree `/workspaces/TK-Money` remains untouched on PR #47 (`060e28dddd9eb1a239b3913653719030b0368907`).
+This checkpoint adds the pre-merge automatic Codespaces Live refresh
+integration as a separate unpushed local candidate in `/tmp/tk-money-pr26-p2`
+for independent exact-SHA review before push.
+
+### Implemented scope (PR #26 pre-merge)
+
+1. **Restricted event execution (`scripts/codespaces/start-codespace-expo.mjs`):**
+   - Routed streamed `installEventDependencies`, `requireEventExpoAccount`, and
+     `PERSISTENT_METRO_SUPERVISOR` (`launchPersistentMetro` via `persistentMetroLaunchCommand`)
+     through `restrictedRuntimeCommand` (`tkpreview` UID + Landlock + root-owned
+     attestation in `/run/tk-money-preview`), preserving `PR_SET_CHILD_SUBREAPER`
+     descendant reaping and `signal-owned-metro.py` PIDFD shutdown.
+   - Aligned `validWhoami` with `config/expo-project.cjs` (`/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/`).
+   - Added `--manual-supervised` bootstrap support (`syncSelected` / `startAttempt` /
+     `preflight-pr-codespaces-preview.mjs` / `sync-pr-codespaces-preview.sh`) so
+     relay-enabled `codespaces_live` establishes persistent subreaper custody
+     (`custodyId` + `metro-custody.jsonl`) cleanly without changing manual recovery.
+2. **Closed packed program, detached controller & scoped metadata auth:**
+   - Extended `.github/scripts/codespaces/build-active-preview-program.mjs` to pack
+     `event-relay/{protocol,receiver,lifecycle}.mjs` into the closed `data:` bundle.
+   - Kept `openActiveEventLifecycle()` failing closed (`ACTIVE_RUNTIME_TRUST_UNVERIFIED`);
+     added `openTrustedEventLifecycle(binding, options)` accepting only a verified
+     `createActiveEventReceiverBinding` inside streamed execution.
+   - Added `requireScopedMetadataToken` / `createScopedMetadataReader` (accepting
+     only repository-scoped read-only `ghs_` / `github_pat_` tokens; rejecting
+     `ghu_` / `gho_` / `ghp_` / `CODESPACES_TOKEN` / `EXPO_TOKEN`), plus safe
+     `401`/`403`/`429` handling.
+   - Implemented `activate-event` / `daemon-event` in `.github/scripts/codespaces/active-preview-session.mjs`
+     receiving the single-use `v1` admission ticket, relay origin/public key, and
+     metadata token solely over anonymous fd 3 (no disk/argv/env), launching a
+     detached `setsid` controller daemon, verifying supervised Metro + clean
+     checkout under `flock`, emitting `ACTIVE_EVENT_READY <generation>`, and
+     cleanly terminating/settling prior `workerPid` controllers on `disarm`.
+3. **Relay wiring & unconditional Stop fencing:**
+   - Added `.github/scripts/codespaces/event-relay/control-client.mjs` (`reserveRelayAdmission`,
+     `fenceRelayStop`, key/origin validation) and runner script `.github/scripts/codespaces/activate-pr-preview-event.mjs`.
+   - Updated `.github/scripts/codespaces/stop-dedicated-preview.mjs` (`fenceRelayStopForShutdown`)
+     and `.github/workflows/expo-pr-preview.yml` so `codespaces_live` activates
+     event refresh only when `vars.TK_MONEY_PREVIEW_RELAY_ENABLED == 'true'`
+     (fencing `/control stop` on SSH failure), and `codespaces_stop` performs a
+     bounded relay Stop fence without ever delaying or blocking unconditional
+     API-only `Shutdown`. Production relay remains disabled by default (`RELAY_ENABLED: "false"` in `wrangler.json`).
+
+Changed paths in this slice:
+- `.github/scripts/codespaces/{active-preview-session.mjs,activate-pr-preview-event.mjs,build-active-preview-program.mjs,preflight-pr-codespaces-preview.mjs,stop-dedicated-preview.mjs,sync-pr-codespaces-preview.sh}`
+- `.github/scripts/codespaces/event-relay/{control-client.mjs,lifecycle.mjs}`
+- `.github/workflows/expo-pr-preview.yml`
+- `scripts/codespaces/start-codespace-expo.mjs`
+- `tests/preview/{active-preview-session.test.mjs,codespace-expo.test.mjs,event-command-settlement.test.mjs,event-relay.test.mjs,manual-recovery.test.mjs,restricted-preview.test.mjs}`
+- `tests/preview-relay/workerd.test.mjs`
+- `.ai/tasks/2026-12-06-codespaces-ssh-login-context.md`
+
+### Remaining owner decisions & post-merge infrastructure (not provisioned here)
+
+1. Approve and provision the dedicated read-only `PREVIEW_METADATA_READ_TOKEN`
+   (`contents: read`, `pull_requests: read` on `im-tnyx/TK-Money` only — never
+   reusing Attribution App `5032971`, `CODESPACES_TOKEN`, or `EXPO_TOKEN`).
+2. Provision Cloudflare Worker/DO (`RELAY_ENABLED="true"`, TLS `TK_MONEY_PREVIEW_RELAY_ORIGIN`,
+   `WEBHOOK_SECRET`, Ed25519 `TK_MONEY_PREVIEW_RELAY_PUBLIC_KEY` / `PREVIEW_RELAY_ADMISSION_PRIVATE_KEY`,
+   and GitHub repo `pull_request` webhook) after reviewing DO duration cost.
+3. Complete protected workflow review/delivery, Codespace (`54599444`) rebuild,
+   private R1–R5 verification (including scoped `tnyx-23` Expo auth for `tkpreview`
+   and R5 residual-risk disposition), and live Android/iPhone manual + commit-refresh +
+   API Stop + no-wake + close/merge revocation acceptance before marking Issue #7 / Project #3 Done.
+
+---
+
 ## CURRENT CHECKPOINT — EXACT-HEAD COPILOT CORRECTIONS & AUTO-REFRESH SCOPE (2026-12-19 UTC)
 
 Bounded local candidate created from published PR #26 HEAD
