@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
+#include <sys/stat.h>
 #include <linux/landlock.h>
 #include <pwd.h>
 #include <stdbool.h>
@@ -22,6 +23,9 @@
 #define PREVIEW_ROOT "/var/lib/tk-money-preview/checkout"
 #define SCRATCH "/var/lib/tk-money-preview/runtime"
 #define EXPO_HOME "/home/node/.expo"
+#ifndef TK_PREVIEW_ATTEST_DIR
+#define TK_PREVIEW_ATTEST_DIR "/run/tk-money-preview"
+#endif
 
 static const __u64 read_rights = LANDLOCK_ACCESS_FS_EXECUTE |
   LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_READ_DIR;
@@ -33,7 +37,7 @@ static const __u64 write_rights = LANDLOCK_ACCESS_FS_WRITE_FILE |
   LANDLOCK_ACCESS_FS_MAKE_SYM | LANDLOCK_ACCESS_FS_REFER |
   LANDLOCK_ACCESS_FS_TRUNCATE;
 
-static void deny(const char *message) {
+__attribute__((noreturn)) static void deny(const char *message) {
   fprintf(stderr, "PREVIEW_BOUNDARY_DENIED: %s\n", message);
   _exit(1);
 }
@@ -91,6 +95,53 @@ static void environment(const char *scratch, const char *home, bool auth,
 static void close_fds(void) {
   if (syscall(SYS_close_range, 3U, ~0U, 0U)) deny("descriptor closure failed");
 }
+
+#ifndef TK_PREVIEW_FIXTURE
+static bool uuid_ok(const char *text);
+static void attest_metro(const char *port, uid_t uid) {
+  char statbuf[4096], boot[64], ticks[32], filename[96], record[384];
+  int fd = open("/proc/self/stat", O_RDONLY | O_CLOEXEC);
+  if (fd < 0) deny("process identity unavailable");
+  ssize_t n = read(fd, statbuf, sizeof(statbuf) - 1);
+  close(fd);
+  if (n <= 0 || n >= (ssize_t)sizeof(statbuf) - 1) deny("process identity invalid");
+  statbuf[n] = 0;
+  char *fields = strrchr(statbuf, ')');
+  if (!fields) deny("process identity invalid");
+  char *save, *token = strtok_r(fields + 1, " \t\n", &save);
+  for (int i = 0; i < 19 && token; i++) token = strtok_r(NULL, " \t\n", &save);
+  if (!token || strlen(token) >= sizeof(ticks)) deny("process ticks invalid");
+  strcpy(ticks, token);
+  for (char *p = ticks; *p; p++) if (*p < '0' || *p > '9') deny("process ticks invalid");
+  fd = open("/proc/sys/kernel/random/boot_id", O_RDONLY | O_CLOEXEC);
+  if (fd < 0) deny("boot identity unavailable");
+  n = read(fd, boot, sizeof(boot) - 1);
+  close(fd);
+  if (n < 36 || n >= (ssize_t)sizeof(boot)) deny("boot identity invalid");
+  boot[n] = 0;
+  boot[36] = 0;
+  if (!uuid_ok(boot)) deny("boot identity invalid");
+  int dir = open(TK_PREVIEW_ATTEST_DIR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  if (dir < 0) deny("attestation directory unavailable");
+  struct stat st;
+  if (fstat(dir, &st) || st.st_uid != 0 || (st.st_mode & 0022))
+    deny("attestation directory unsafe");
+  if (snprintf(filename, sizeof(filename), "%ld-%s.json", (long)getpid(), ticks) >= (int)sizeof(filename))
+    deny("attestation filename invalid");
+  if (snprintf(record, sizeof(record),
+      "{\"pid\":%ld,\"startTicks\":\"%s\",\"bootId\":\"%s\",\"uid\":%lu,\"port\":%s,\"root\":\"%s\"}\n",
+      (long)getpid(), ticks, boot, (unsigned long)uid, port, PREVIEW_ROOT) >= (int)sizeof(record))
+    deny("attestation record invalid");
+  fd = openat(dir, filename, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
+  if (fd < 0) deny("attestation collision");
+  size_t length = strlen(record);
+  if (write(fd, record, length) != (ssize_t)length || fchmod(fd, 0644) || fsync(fd))
+    deny("attestation write failed");
+  close(fd);
+  if (fsync(dir)) deny("attestation sync failed");
+  close(dir);
+}
+#endif
 
 #ifndef TK_PREVIEW_FIXTURE
 static bool name_ok(const char *text) {
@@ -178,6 +229,7 @@ int main(int argc, char **argv) {
   uid_t uid = worker->pw_uid;
   gid_t gid = worker->pw_gid;
   if (chdir(PREVIEW_ROOT)) deny("managed checkout unavailable");
+  if (metro) attest_metro(argv[5], uid);
   confine(PREVIEW_ROOT, SCRATCH, worker->pw_dir, EXPO_HOME, !install);
   drop(uid, gid);
   environment(SCRATCH, worker->pw_dir, !install, "/home/node", argv[2], argv[3], argv[4]);

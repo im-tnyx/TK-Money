@@ -31,6 +31,7 @@ RUN useradd --system --user-group --create-home --home-dir /home/tkpreview \
     && printf '%s\n' /usr/local/libexec/tk-money-preview/trusted-ssh-shell >> /etc/shells \
     && rm -f /etc/sudoers.d/node \
     && install -d -o root -g root -m 0711 /var/lib/tk-money-preview \
+    && install -d -o root -g root -m 0755 /run/tk-money-preview \
     && install -d -o node -g tkpreview -m 3770 /var/lib/tk-money-preview/checkout \
     && chmod 3770 /var/lib/tk-money-preview/checkout \
     && install -d -o tkpreview -g tkpreview -m 0700 /var/lib/tk-money-preview/runtime \
