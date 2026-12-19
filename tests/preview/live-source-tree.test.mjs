@@ -95,7 +95,12 @@ test('shared Live source validation precedes privileged steps, source execution,
   assert.ok(sync.indexOf('run_trusted_source_scope "$base_sha"') < sync.indexOf('run_trusted_metro_sync "$before_sha"'));
   const worker = read('.github/scripts/codespaces/active-preview-session.mjs');
   assert.match(worker, /checkLiveSourceTree\(ROOT, selected.base, selected.head, selected.mergeBase, session.head\)/);
-  assert.match(worker, /checkLiveSourceTree\(ROOT, base, head, mergeBase\)/);
+  // The removed periodic activation must not replace the manual source gate.
+  // Preserve the isolated event candidate's exact base/head/previous-head gate.
+  assert.match(worker, /verify = checkLiveSourceTreeAsync/);
+  assert.match(worker, /await verify\(ROOT, selected.base, selected.head, selected.mergeBase, session.head,/);
+  assert.match(worker, /mode === 'activate'\) deny\('ACTIVE_POLLING_DISABLED'\)/);
+  assert.doesNotMatch(worker, /checkLiveSourceTree\(ROOT, base, head, mergeBase\)/);
 });
 
 test('stdin parent imports source policy without running its file CLI or changing the parent exit status', () => {

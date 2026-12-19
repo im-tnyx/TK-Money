@@ -61,11 +61,11 @@ export function resourcePath(table,ref,name){
   return file[1];
 }
 
-// Expo SDK 58.0.23 packages this exact public root CA, not a signing key.
+// Expo Updates 58.0.24 packages this exact public root CA, not a signing key.
 // Pin the original reviewed upstream PEM bytes, not just a filename or a
 // generic X.509 type. This must not enable OTA or admit any other PEM.
 export const EXPO_ROOT_CERTIFICATE=Object.freeze({
-  path:'assets/expo-root.pem',version:'58.0.23',bytes:1310,
+  path:'assets/expo-root.pem',version:'58.0.24',bytes:1310,
   sha256:'901e7b0da287ca154fc09d982d37769b09ee291255b239265b5b0a8b75165baa',
   certificateSha256:'bfbb7f615d4cdfbeeb82e7077ab414c5a7dbc525a2e3c016d7bca44f14a719f0'
 });
@@ -222,7 +222,7 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
   }
   const embedded=run(root,'unzip',['-p',apk,'assets/index.android.bundle'],true);
   if(embedded.length!==actual.bundleBytes||hash(embedded)!==actual.bundleSha256)throw Error('Final packaged bundle mismatch.');
-  const notifications=lock.packages['node_modules/expo-notifications']?.version==='58.1.11';
+  const notifications=lock.packages['node_modules/expo-notifications']?.version==='58.1.12';
   if(lock.packages['node_modules/expo-notifications']&&!notifications)throw Error('Unreviewed notifications baseline.');
   const decoded=decodeApkXml(run(root,analyzer,['manifest','print',apk]));
   const manifest=verifyManifest(decoded,notifications);

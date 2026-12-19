@@ -3,7 +3,7 @@ name: TANIK EAS PREVIEW
 # All five production operations are explicitly owner-dispatched from trusted main.
 # All live Codespaces operations use the existing trusted main-only worker.
 # No PR event can automatically select or wake the dedicated preview Codespace.
-# A manually activated, running-only local observer refreshes only that PR.
+# Manual Live serves the selected PR; periodic refresh has been removed.
 on:
   workflow_dispatch:
     inputs:
@@ -100,6 +100,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: tk-money-codespaces-trusted
+    env:
+      EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+      EXPO_SLUG: ${{ vars.EXPO_SLUG }}
+      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
     permissions:
       contents: read
       pull-requests: read
@@ -164,11 +168,10 @@ jobs:
         if: steps.pr.outputs.approved == 'true'
         run: |
           set -euo pipefail
-          ownership="$(base64 -w0 .github/scripts/codespaces/preflight-pr-codespaces-preview.mjs)"
-          sed "s|../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs|data:text/javascript;base64,$ownership|" \
-            scripts/codespaces/start-codespace-expo.mjs > "$RUNNER_TEMP/trusted-metro-starter.mjs"
-          sed "s|\./preflight-pr-codespaces-preview.mjs|data:text/javascript;base64,$ownership|" \
-            .github/scripts/codespaces/verify-codespace-served-source.mjs > "$RUNNER_TEMP/trusted-metro-source-probe.mjs"
+          node .github/scripts/codespaces/build-active-preview-program.mjs scripts/codespaces/start-codespace-expo.mjs \
+            > "$RUNNER_TEMP/trusted-metro-starter.mjs"
+          node .github/scripts/codespaces/build-active-preview-program.mjs .github/scripts/codespaces/verify-codespace-served-source.mjs \
+            > "$RUNNER_TEMP/trusted-metro-source-probe.mjs"
           {
             printf "%s\n" 'run_trusted_metro_sync() {' \
               "  node --input-type=module - --sync-selected \"\$1\" \"\$2\" \"\$3\" <<'TRUSTED_METRO_STARTER'"
@@ -209,7 +212,7 @@ jobs:
             exit 1
           fi
           if [[ -z "$PREFERRED_CODESPACE" ]]; then
-            echo "::error::Configure TK_MONEY_PREVIEW_CODESPACE to the name of a separate preview-only Codespace."
+            echo "::error::Configure TK_MONEY_PREVIEW_CODESPACE to the dedicated Live preview Codespace name."
             exit 1
           fi
           if [[ ! "$PREFERRED_CODESPACE" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ || ${#PREFERRED_CODESPACE} -gt 128 ]]; then
@@ -273,12 +276,23 @@ jobs:
           done
           echo "::error title=START_TIMEOUT::Dedicated preview Codespace not available after 10 minutes of verified polling."
           exit 1
+      - name: Prepare separate managed preview checkout
+        if: steps.pr.outputs.approved == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
+          CODESPACE_NAME: ${{ steps.codespace.outputs.name }}
+        run: |
+          set -euo pipefail
+          gh codespace ssh --codespace "$CODESPACE_NAME" -- \
+            bash -s < .github/scripts/codespaces/prepare-managed-checkout.sh
       - name: Disarm old generation and preflight selected checkout and managed Metro
         if: steps.pr.outputs.approved == 'true'
         env:
           GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
           CODESPACE_NAME: ${{ steps.codespace.outputs.name }}
           CODESPACE_ID: ${{ vars.TK_MONEY_PREVIEW_CODESPACE_ID }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          PREVIEW_OPERATION: ${{ inputs.operation }}
           TARGET_SHA: ${{ steps.pr.outputs.head_sha }}
           PR_READ_TOKEN: ${{ github.token }}
           PR_SHA: ${{ steps.pr.outputs.head_sha }}
@@ -289,9 +303,19 @@ jobs:
           # Revoke the previous observer under the lifecycle lock before
           # importing another source. A sleeping old generation cannot sync.
           env -u PR_READ_TOKEN GH_TOKEN="$PR_READ_TOKEN" bash .github/scripts/codespaces/recheck-codespaces-preview.sh
+          # Already verified by the provider API. The remote controller has no
+          # GitHub token and runs under the root-owned, no-profile SSH shell.
+          selected_json="$RUNNER_TEMP/disarm-codespace-before.json"
+          gh api "/user/codespaces/${CODESPACE_NAME}" > "$selected_json"
+          node .github/scripts/codespaces/verify-pr-preview-codespace.mjs \
+            "$selected_json" "$CODESPACE_NAME" "$CODESPACE_ID"
           gh codespace ssh --codespace "$CODESPACE_NAME" -- \
             node --input-type=module - disarm "$CODESPACE_NAME" "$CODESPACE_ID" \
             < "$RUNNER_TEMP/trusted-active-preview.mjs"
+          selected_json="$RUNNER_TEMP/disarm-codespace-after.json"
+          gh api "/user/codespaces/${CODESPACE_NAME}" > "$selected_json"
+          node .github/scripts/codespaces/verify-pr-preview-codespace.mjs \
+            "$selected_json" "$CODESPACE_NAME" "$CODESPACE_ID"
           mode="--manual"
           gh codespace ssh --codespace "$CODESPACE_NAME" -- \
             node --input-type=module - "$mode" \
@@ -370,12 +394,14 @@ jobs:
             bash -s -- "$TARGET_SHA" "$TARGET_PR" "$remote_bundle" "$bundle_sha256" "$mode" "$PR_BASE_SHA" "$MERGE_BASE" \
             < "$RUNNER_TEMP/trusted-metro-sync.sh"
 
-      - name: Verify served Metro source and activate running-only PR observer
+      - name: Verify served Metro source
         if: steps.pr.outputs.approved == 'true'
         env:
           GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
           CODESPACE_NAME: ${{ steps.codespace.outputs.name }}
           CODESPACE_ID: ${{ vars.TK_MONEY_PREVIEW_CODESPACE_ID }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          PREVIEW_OPERATION: ${{ inputs.operation }}
           TARGET_SHA: ${{ steps.pr.outputs.head_sha }}
           TARGET_PLATFORM: ${{ inputs.platform }}
           PR_READ_TOKEN: ${{ github.token }}
@@ -395,10 +421,6 @@ jobs:
             node --input-type=module - -- "$TARGET_SHA" "$TARGET_PLATFORM" "$MERGE_BASE" \
             < "$RUNNER_TEMP/trusted-metro-source-probe.mjs"
           env -u PR_READ_TOKEN GH_TOKEN="$PR_READ_TOKEN" bash .github/scripts/codespaces/recheck-codespaces-preview.sh
-          gh codespace ssh --codespace "$CODESPACE_NAME" -- \
-            node --input-type=module - activate "$CODESPACE_NAME" "$CODESPACE_ID" \
-            "$TARGET_PR" "$TARGET_SHA" "$PR_BASE_SHA" "$MERGE_BASE" "$TARGET_PLATFORM" \
-            < "$RUNNER_TEMP/trusted-active-preview.mjs"
 
   codespaces_stop:
     if: >-

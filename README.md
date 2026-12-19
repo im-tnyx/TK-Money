@@ -71,6 +71,8 @@ Follow the [Design System Contract](src/shared/theme/README.md#design-system-con
 
 Use Node.js 24 (24.3.0 or newer in the 24.x line), npm, and an Expo Go release compatible with Expo SDK 58. Use [Expo Go's download page](https://expo.dev/go) to check availability for your platform.
 
+Configure the three public Expo identity variables in `.env.local` before starting; see [Expo configuration](docs/EXPO-CONFIGURATION.md) for GitHub, Codespaces and EAS setup.
+
 ```bash
 npm ci
 npm start

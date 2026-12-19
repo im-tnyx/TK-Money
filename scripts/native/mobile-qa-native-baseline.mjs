@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
-// Trusted policy data: exact main 933575c and reviewed PR40 bc648bb locks.
+// Trusted policy data: exact main 933575c, reviewed PR40 bc648bb, and
+// the PR26 Expo 58.1.4 lock. Keep each tuple exact.
 // Never obtain compatibility decisions from the selected app's scripts.
 const COMMON = {
   "node_modules/react-native": {
@@ -327,6 +328,44 @@ const REVIEWED = {
     },
     "templateSha256": "aa850cf5a21855637e8c5c4ca33d517c841b8f1664a5888e8dd0e1ec02369c32"
   }
+};
+
+// The 58.1.4 native template has the same 60 members as 58.1.3; only its
+// package.json changes (template 58.0.39 -> 58.0.40, Expo ~58.1.4).
+// Pin the new archive bytes and every changed package tuple explicitly.
+REVIEWED['58.1.4'] = {
+  direct: { ...REVIEWED['58.1.3'].direct, expo: '~58.1.4', 'expo-router': '~58.1.1' },
+  packages: { ...REVIEWED['58.1.3'].packages,
+    'node_modules/@expo/metro-config': {
+      version: '58.0.28', resolved: 'https://registry.npmjs.org/@expo/metro-config/-/metro-config-58.0.28.tgz',
+      integrity: 'sha512-Ge8bMF3E0whyX3m7xZ5m25ttM2VR0joGrbeQgVD7C+cQPZkNSHz7bu85Hk0SNWcVNSLu0Xs2OUxQrHGjND4BkA=='
+    },
+    'node_modules/babel-preset-expo': {
+      version: '58.0.31', resolved: 'https://registry.npmjs.org/babel-preset-expo/-/babel-preset-expo-58.0.31.tgz',
+      integrity: 'sha512-4xcK1Byef61xORm1dpEWQeK4OyVUEO5eu56Rl2BfZe/lE5R2D7GSQCpH6J5icWvdfWP0o19Yrs3Mg9qmTjjtJg=='
+    },
+    'node_modules/expo': {
+      version: '58.1.4', resolved: 'https://registry.npmjs.org/expo/-/expo-58.1.4.tgz',
+      integrity: 'sha512-I0Ou4jhkz/8w/wrhFnJgyHLSjiAXOrkGnE8d37FuOKLl2BgZXjLYBOxD3h2XEwGvFgaasUeJXdKGS3vjyuMACQ=='
+    },
+    'node_modules/expo-modules-core': {
+      version: '58.2.3', resolved: 'https://registry.npmjs.org/expo-modules-core/-/expo-modules-core-58.2.3.tgz',
+      integrity: 'sha512-RJj5y/2KRWsJyW0wrNOpk1lTiiEvPs6TvyR9M5kocODpvW415H9pH2plH0ceTXxMQtRurQoAFxIQEvRngF1k5g=='
+    },
+    'node_modules/expo-router': {
+      version: '58.1.1', resolved: 'https://registry.npmjs.org/expo-router/-/expo-router-58.1.1.tgz',
+      integrity: 'sha512-qYfvk1XHFqcMFcSXg7WrAKTowuJAhjptG7PfTdda+Xn5HbzF0UWocCOrDXhxyi+wg4aVhZFpFzolwwblS7Czeg=='
+    },
+    'node_modules/expo/node_modules/@expo/cli': {
+      version: '58.1.26', resolved: 'https://registry.npmjs.org/@expo/cli/-/cli-58.1.26.tgz',
+      integrity: 'sha512-RjJS4DdZyaZUYOuukWvIYM4eJxZoRwjpBk+L7yGex70VBuOeaCMKz4aGaUF5VcNKi9X8ePksRMcMbt7HmolkQg=='
+    },
+    'node_modules/expo/node_modules/@expo/cli/node_modules/@expo/router-server': {
+      version: '58.0.28', resolved: 'https://registry.npmjs.org/@expo/router-server/-/router-server-58.0.28.tgz',
+      integrity: 'sha512-KdXO7HE7LGKeiMgssfI//WnbfqVaPkQtREt+5oI5JodlhG74gvqPZ7Jv22LAJkBndLVK+mdQnf2ebDtusLZirg=='
+    }
+  },
+  templateSha256: 'ae6ee819dd6d59016ff37668b2f393603691959b5063184e76a82883a84e0d56'
 };
 
 export const EXPO_HOST_FACTORY_PATH = 'node_modules/expo/android/src/main/java/expo/modules/ExpoReactHostFactory.kt';
