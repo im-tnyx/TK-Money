@@ -33,7 +33,7 @@ async function readBoundedText(response, limit, signal) {
   const declared = response.headers?.get?.('content-length');
   if (declared !== null && declared !== undefined) {
     if (!/^\d+$/.test(declared) || Number(declared) > limit) {
-      try { await response.body?.cancel?.(); } catch { /* ignore */ }
+      response.body?.cancel?.().catch(() => {});
       throw Error('RELAY_RESPONSE_TOO_LARGE');
     }
   }
@@ -66,7 +66,7 @@ async function readBoundedText(response, limit, signal) {
       const chunk = next.value instanceof Uint8Array ? next.value : Buffer.from(next.value);
       total += chunk.byteLength;
       if (total > limit) {
-        try { await reader.cancel(); } catch { /* ignore */ }
+        reader.cancel().catch(() => {});
         throw Error('RELAY_RESPONSE_TOO_LARGE');
       }
       chunks.push(chunk);

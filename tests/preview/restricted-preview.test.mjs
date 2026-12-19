@@ -665,7 +665,52 @@ test('streamed event Metro TERM and cross-UID command custody route through rest
   assert.match(starter, /const file = useRestricted \? RESTRICTED_LAUNCHER : '\/usr\/bin\/python3'/);
   assert.match(starter, /const args = useRestricted \? \['signal', String\(pid\), name\]/);
   const preflight = readFileSync(resolve(source, '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs'), 'utf8');
+  assert.match(preflight, /def deliver_term\(\):/);
+  assert.match(preflight, /if requested and not delivered:\s+deliver_term\(\)/);
   assert.match(preflight, /except PermissionError:/);
   assert.match(preflight, /\[RESTRICTED_LAUNCHER, "signal", str\(child_pid\), "SIGTERM"\]/);
   assert.match(preflight, /input=json\.dumps\(\[\[child_pid, child_ticks\]\]\)\.encode\("ascii"\)/);
+  const sigHandler = preflight.slice(preflight.indexOf('def request_term'), preflight.indexOf('def deliver_term'));
+  assert.equal(sigHandler.includes('subprocess.run'), false, 'signal handler must stay async-signal-safe');
 });
+
+test('real cross-UID signal-owned-metro helper terminates verified nobody session leader and rejects wrong ticks',
+  { skip: process.platform !== 'linux' || process.env.TK_PREVIEW_SYNTHETIC !== '1' }, async () => {
+    const code = 'import os, time; os.setsid(); print(os.getpid(), flush=True); time.sleep(30)';
+    const child = spawn('/usr/bin/sudo', ['-n', '--', '/usr/bin/setpriv',
+      '--reuid=65534', '--regid=65534', '--clear-groups', '--no-new-privs',
+      '/usr/bin/python3', '-I', '-S', '-c', code], {
+      env: { PATH: '/usr/bin:/bin' }, stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const closed = once(child, 'close');
+    let pid;
+    try {
+      const [raw] = await once(child.stdout, 'data');
+      pid = Number(raw.toString().trim());
+      assert.equal(processUid(pid), 65534);
+      const stat = processStat(pid);
+      assert.ok(stat && stat.group === pid && stat.session === pid);
+      const runHelper = (targetTicks) => spawnSync('/usr/bin/sudo', ['-n', '--',
+        '/usr/bin/python3', '-I', '-S', '-c', [
+          'import importlib.util, pwd, sys',
+          `spec = importlib.util.spec_from_file_location("sig", ${JSON.stringify(join(source, 'signal-owned-metro.py'))})`,
+          'mod = importlib.util.module_from_spec(spec)',
+          'spec.loader.exec_module(mod)',
+          'orig = pwd.getpwnam',
+          'pwd.getpwnam = lambda name: orig("nobody") if name == "tkpreview" else orig(name)',
+          'mod.main()',
+        ].join('\n'), String(pid), 'SIGTERM'], {
+        input: JSON.stringify([[pid, targetTicks]]),
+        encoding: 'utf8', timeout: 5000,
+      });
+      // Wrong ticks denied with exit 3; child remains alive.
+      assert.equal(runHelper('999999999999').status, 3);
+      assert.ok(processStat(pid) && !['Z', 'X'].includes(processStat(pid).state));
+      // Matching ticks terminates cross-UID session leader cleanly via pidfd.
+      assert.equal(runHelper(stat.startTicks).status, 0);
+      await closed;
+    } finally {
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+      await closed.catch(() => {});
+    }
+  });

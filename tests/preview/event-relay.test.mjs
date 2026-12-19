@@ -539,4 +539,21 @@ test('postRelayControl enforces streaming MAX_RESPONSE limit, timeout, and malfo
   });
   assert.deepEqual(fenced, { fenced: false, reason: 'RELAY_UNAVAILABLE' });
   assert.equal(oversized.state().cancelled, true);
+
+  // Hanging cancel() on oversized declared/chunked bodies must never delay Stop.
+  for (const [chunks, headerLen] of [[['small'], '4097'], [['z'.repeat(5000)], undefined]]) {
+    let cancelCalled = false;
+    const body = new ReadableStream({
+      pull(controller) { controller.enqueue(encUtf8.encode(chunks[0])); },
+      cancel() { cancelCalled = true; return new Promise(() => {}); },
+    }, { highWaterMark: 0 });
+    const headers = headerLen ? { 'content-length': headerLen } : {};
+    const started = Date.now();
+    await assert.rejects(postRelayControl('https://relay.invalid', 'Bearer tok', {
+      timeoutMs: 2000,
+      request: async () => new Response(body, { status: 200, headers }),
+    }), /RELAY_RESPONSE_TOO_LARGE/);
+    assert.equal(cancelCalled, true);
+    assert.ok(Date.now() - started < 500, 'hanging cancel() must not block RELAY_RESPONSE_TOO_LARGE');
+  }
 });

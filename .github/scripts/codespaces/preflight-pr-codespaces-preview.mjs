@@ -193,7 +193,7 @@ export function commandSessionHasLiveMember(session) {
 // FD 3 is a private result channel; FD 4 carries the existing command env.
 // Neither descriptor is inherited by the command.
 const COMMAND_CUSTODY = String.raw`
-import ctypes, json, os, signal, subprocess, sys
+import ctypes, json, os, select, signal, subprocess, sys
 
 libc = ctypes.CDLL(None, use_errno=True)
 value = ctypes.c_int()
@@ -206,6 +206,11 @@ if not hasattr(signal, "pidfd_send_signal"):
     sys.exit(1)
 os.set_inheritable(3, False)
 os.set_inheritable(4, False)
+wake_r, wake_w = os.pipe()
+os.set_inheritable(wake_r, False)
+os.set_inheritable(wake_w, False)
+os.set_blocking(wake_r, False)
+os.set_blocking(wake_w, False)
 requested = False
 delivered = False
 signal_failed = False
@@ -215,36 +220,45 @@ child_ticks = None
 RESTRICTED_LAUNCHER = "/usr/local/libexec/tk-money-preview/restricted-preview"
 
 def request_term(*_):
-    global requested, delivered, signal_failed
+    global requested
     requested = True
-    if pidfd is not None and not delivered:
-        delivered = True
-        try:
-            signal.pidfd_send_signal(pidfd, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
-        except PermissionError:
-            # Streamed commands drop UID to tkpreview inside restricted-preview.
-            # Route cross-UID SIGTERM through the root-installed identity-verified helper.
-            if (child_pid is not None and isinstance(child_ticks, str) and
-                child_ticks.isascii() and child_ticks.isdecimal() and
-                os.path.exists(RESTRICTED_LAUNCHER)):
-                try:
-                    res = subprocess.run(
-                        [RESTRICTED_LAUNCHER, "signal", str(child_pid), "SIGTERM"],
-                        input=json.dumps([[child_pid, child_ticks]]).encode("ascii"),
-                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                        env={"PATH": "/usr/bin:/bin", "HOME": "/nonexistent"},
-                        timeout=5, check=False,
-                    )
-                    if res.returncode != 0:
-                        signal_failed = True
-                except (OSError, subprocess.SubprocessError):
+    try:
+        os.write(wake_w, b"1")
+    except OSError:
+        pass
+
+def deliver_term():
+    global delivered, signal_failed
+    if pidfd is None or delivered:
+        return
+    delivered = True
+    try:
+        signal.pidfd_send_signal(pidfd, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    except PermissionError:
+        # Streamed commands drop UID to tkpreview inside restricted-preview.
+        # Route cross-UID SIGTERM through the root-installed identity-verified helper
+        # from the main custody loop (never inside the signal handler).
+        if (child_pid is not None and isinstance(child_ticks, str) and
+            child_ticks.isascii() and child_ticks.isdecimal() and
+            os.path.exists(RESTRICTED_LAUNCHER)):
+            try:
+                res = subprocess.run(
+                    [RESTRICTED_LAUNCHER, "signal", str(child_pid), "SIGTERM"],
+                    input=json.dumps([[child_pid, child_ticks]]).encode("ascii"),
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    env={"PATH": "/usr/bin:/bin", "HOME": "/nonexistent"},
+                    timeout=5, check=False,
+                )
+                if res.returncode != 0:
                     signal_failed = True
-            else:
+            except (OSError, subprocess.SubprocessError):
                 signal_failed = True
-        except OSError:
+        else:
             signal_failed = True
+    except OSError:
+        signal_failed = True
 
 signal.signal(signal.SIGTERM, request_term)
 with os.fdopen(4, "rb") as channel:
@@ -283,24 +297,41 @@ try:
 except OSError:
     pass
 if requested:
-    request_term()
+    deliver_term()
 # Hold custody until all children (including reparented descendants) are
 # reaped. ECHILD, not the direct child's exit, is the settlement barrier.
 adopted = False
 status = None
-while True:
-    try:
-        pid, raw_status = os.waitpid(-1, 0)
-    except ChildProcessError:
-        break
-    if pid == child.pid:
-        status = os.waitstatus_to_exitcode(raw_status)
-        child.returncode = status
-        oldfd, pidfd = pidfd, None
-        if oldfd is not None:
-            os.close(oldfd)
-    else:
-        adopted = True
+try:
+    while True:
+        if requested and not delivered:
+            deliver_term()
+        try:
+            pid, raw_status = os.waitpid(-1, os.WNOHANG)
+        except ChildProcessError:
+            break
+        if pid == 0:
+            try:
+                ready, _, _ = select.select([wake_r], [], [], 0.05)
+                if ready:
+                    try:
+                        os.read(wake_r, 64)
+                    except BlockingIOError:
+                        pass
+            except InterruptedError:
+                pass
+            continue
+        if pid == child.pid:
+            status = os.waitstatus_to_exitcode(raw_status)
+            child.returncode = status
+            oldfd, pidfd = pidfd, None
+            if oldfd is not None:
+                os.close(oldfd)
+        else:
+            adopted = True
+finally:
+    os.close(wake_r)
+    os.close(wake_w)
 if status is None or signal_failed:
     sys.exit(1)
 report("SETTLED %d %d %d\n" % (child.pid, status, adopted))
