@@ -9,15 +9,21 @@ import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import projectConfig from '../../config/expo-project.cjs';
+import { restrictedRuntimeCommand } from '../../scripts/codespaces/start-codespace-expo.mjs';
 import { classifyRecord, currentBootId, kernelGroupListener, listenerDetails, metroGroup,
   processStat, processUid, readLaunchAttestation, validateLaunchAttestation, workerGroupExclusive } from
   '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
 
+const { resolveExpoProject } = projectConfig;
 const exec = promisify(execFile);
 const source = resolve(fileURLToPath(import.meta.url), '../../../scripts/codespaces');
 
-test('root-owned SSH shell candidate ignores writable Bash hooks and inherited token', async () => {
-  if (process.platform !== 'linux' || process.getuid() !== 1000) return;
+test('root-owned SSH shell candidate ignores writable Bash hooks and inherited token', async (t) => {
+  if (process.platform !== 'linux' || process.getuid() !== 1000) {
+    t.skip('Requires Linux running under UID 1000');
+    return;
+  }
   const base = mkdtempSync('/tmp/tk-preview-shell-');
   try {
     const binary = join(base, 'shell');
@@ -178,9 +184,14 @@ test('PIDFD sender rejects a stale tuple before signaling the disposable worker'
   });
 
 test('kernel UID plus exclusive group verifies a non-dumpable cross-UID listener',
-  { skip: process.platform !== 'linux' || process.env.TK_PREVIEW_SYNTHETIC !== '1' }, async () => {
-    const port = [8085, 8084, 8083, 8082, 8081].find(candidate => listenerDetails(candidate).size === 0);
-    if (!port) return;
+  { skip: process.platform !== 'linux' || process.env.TK_PREVIEW_SYNTHETIC !== '1' }, async (t) => {
+    const freePorts = [8085, 8084, 8083, 8082, 8081]
+      .filter(candidate => listenerDetails(candidate).size === 0);
+    const [port, foreignPort] = freePorts;
+    if (!port || !foreignPort) {
+      t.skip('Requires two free candidate Metro ports in 8081-8085');
+      return;
+    }
     const code = `import ctypes,os,socket,time\n`
       + `s=socket.socket(); s.bind(('127.0.0.1',${port})); s.listen(1)\n`
       + `os.setsid(); ctypes.CDLL(None).prctl(4,0,0,0,0)\n`
@@ -221,14 +232,11 @@ test('kernel UID plus exclusive group verifies a non-dumpable cross-UID listener
       await foreignClosed;
       foreignPid = undefined;
       const foreign = createServer();
-      const foreignPort = [8085, 8084, 8083, 8082, 8081]
-        .find(candidate => candidate !== port && listenerDetails(candidate).size === 0);
-      if (foreignPort) {
-        await new Promise((ok, fail) => foreign.once('error', fail)
-          .listen(foreignPort, '127.0.0.1', ok));
-        try { assert.equal(kernelGroupListener(foreignPort, group, pid, 65534), 'FOREIGN'); }
-        finally { await new Promise(done => foreign.close(done)); }
-      }
+      assert.equal(listenerDetails(foreignPort).size, 0);
+      await new Promise((ok, fail) => foreign.once('error', fail)
+        .listen(foreignPort, '127.0.0.1', ok));
+      try { assert.equal(kernelGroupListener(foreignPort, group, pid, 65534), 'FOREIGN'); }
+      finally { await new Promise(done => foreign.close(done)); }
       const bootId = currentBootId();
       const attested = { pid, startTicks: stat.startTicks, bootId, uid: 65534,
         port, root: '/synthetic/checkout' };
@@ -363,6 +371,182 @@ test('root attestation cleanup stops at its bounded scan limit',
       assert.equal(run.status, 1);
       assert.match(run.stderr, /attestation cleanup bound exceeded/);
       assert.equal(readdirSync(dir).some(name => name.startsWith(`${process.pid}-`)), false);
+    } finally {
+      spawnSync('/usr/bin/sudo', ['-n', '--', '/bin/rm', '-rf', '--', dir], { stdio: 'ignore', timeout: 5000 });
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+test('restricted Expo slug and owner validators match shared 100-char resolver boundaries',
+  { skip: process.platform !== 'linux' }, async () => {
+    const base = mkdtempSync('/tmp/tk-preview-ident-');
+    const fixture = join(base, 'ident.c');
+    const binary = join(base, 'ident');
+    try {
+      writeFileSync(fixture, `#define main restricted_preview_main\n`
+        + `#include ${JSON.stringify(join(source, 'restricted-preview.c'))}\n`
+        + `#undef main\n`
+        + `int main(int argc, char **argv) {\n`
+        + `  if (argc != 3) return 2;\n`
+        + `  return (owner_ok(argv[1]) && slug_ok(argv[2])) ? 0 : 1;\n`
+        + `}\n`);
+      await exec('/usr/bin/cc', ['-O2', '-Wall', '-Wextra', '-Werror', '-o', binary, fixture]);
+      const projectId = '11111111-1111-4111-8111-111111111111';
+      for (const length of [64, 65, 100]) {
+        const slug = `${'-_'}${'a'.repeat(length - 2)}`;
+        const owner = `o${'b'.repeat(length - 1)}`;
+        assert.equal(slug.length, length);
+        assert.equal(owner.length, length);
+        const resolved = resolveExpoProject({ EXPO_OWNER: owner, EXPO_SLUG: slug, EAS_PROJECT_ID: projectId });
+        assert.equal(resolved.slug, slug);
+        assert.equal(resolved.owner, owner);
+        assert.deepEqual(restrictedRuntimeCommand('metro', resolved, 8081),
+          ['/usr/local/libexec/tk-money-preview/restricted-preview', ['metro', owner, slug, projectId, '8081']]);
+        const ok = spawnSync(binary, [owner, slug], { encoding: 'utf8', timeout: 5000 });
+        assert.equal(ok.status, 0, `expected ${length}-char slug and owner to pass`);
+      }
+      const slug101 = 'a'.repeat(101);
+      const owner101 = 'o'.repeat(101);
+      assert.throws(() => resolveExpoProject({ EXPO_OWNER: 'tnyx-23', EXPO_SLUG: slug101, EAS_PROJECT_ID: projectId }), /EXPO_SLUG/);
+      assert.throws(() => resolveExpoProject({ EXPO_OWNER: owner101, EXPO_SLUG: 'tanik', EAS_PROJECT_ID: projectId }), /EXPO_OWNER/);
+      assert.equal(spawnSync(binary, ['tnyx-23', slug101], { timeout: 5000 }).status, 1);
+      assert.equal(spawnSync(binary, [owner101, 'tanik'], { timeout: 5000 }).status, 1);
+      for (const [owner, slug] of [
+        ['tnyx-23', ''],
+        ['tnyx-23', 'slug.dot'],
+        ['tnyx-23', 'slug/slash'],
+        ['tnyx-23', 'slug?query'],
+        ['-leading-dash', 'tanik'],
+        ['owner.dot', 'tanik'],
+      ]) {
+        assert.throws(() => resolveExpoProject({ EXPO_OWNER: owner, EXPO_SLUG: slug, EAS_PROJECT_ID: projectId }), /EXPO_/);
+        assert.equal(spawnSync(binary, [owner, slug], { timeout: 5000 }).status, 1);
+      }
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+test('atomic attestation publication never exposes partial JSON, preserves no-replacement, and cleans staging',
+  { skip: process.platform !== 'linux' || process.env.TK_PREVIEW_SYNTHETIC !== '1' }, async () => {
+    const base = mkdtempSync('/tmp/tk-preview-attest-atomic-');
+    const dir = join(base, 'root-owned');
+    const raceSource = join(base, 'race.c');
+    const raceBinary = join(base, 'race');
+    const collisionSource = join(base, 'collision.c');
+    const collisionBinary = join(base, 'collision');
+    const cleanupSource = join(base, 'cleanup.c');
+    const cleanupBinary = join(base, 'cleanup');
+    const sudo = args => {
+      const result = spawnSync('/usr/bin/sudo', ['-n', '--', ...args], { encoding: 'utf8', timeout: 5000 });
+      assert.equal(result.status, 0, result.stderr);
+      return result;
+    };
+    try {
+      sudo(['/usr/bin/install', '-d', '-o', 'root', '-m', '0755', dir]);
+      writeFileSync(raceSource, `#define _GNU_SOURCE\n`
+        + `#define TK_PREVIEW_ATTEST_DIR ${JSON.stringify(dir)}\n`
+        + `#define main restricted_preview_main\n`
+        + `#include ${JSON.stringify(join(source, 'restricted-preview.c'))}\n`
+        + `#undef main\n`
+        + `#include <sys/wait.h>\n`
+        + `int main(void) {\n`
+        + `  int dirfd = open(TK_PREVIEW_ATTEST_DIR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);\n`
+        + `  if (dirfd < 0) return 2;\n`
+        + `  pid_t last_pid = 0; char last_ticks[32] = {0}; int observed = 0;\n`
+        + `  for (int i = 0; i < 30; i++) {\n`
+        + `    int go[2]; if (pipe(go)) return 3;\n`
+        + `    pid_t child = fork(); if (child < 0) return 4;\n`
+        + `    if (child == 0) {\n`
+        + `      close(go[1]); char b; if (read(go[0], &b, 1) != 1) _exit(5);\n`
+        + `      close(go[0]); attest_metro("8085", (uid_t)${process.getuid()}); _exit(0);\n`
+        + `    }\n`
+        + `    close(go[0]);\n`
+        + `    char ticks[32], state, name[96];\n`
+        + `    if (!proc_ticks(child, ticks, sizeof(ticks), &state)) return 6;\n`
+        + `    snprintf(name, sizeof(name), "%ld-%s.json", (long)child, ticks);\n`
+        + `    if (write(go[1], "1", 1) != 1) return 7;\n`
+        + `    close(go[1]);\n`
+        + `    int done = 0, st_code = 0, saw_complete = 0;\n`
+        + `    for (;;) {\n`
+        + `      int fd = openat(dirfd, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);\n`
+        + `      if (fd >= 0) {\n`
+        + `        struct stat fst; char buf[512]; ssize_t n;\n`
+        + `        if (fstat(fd, &fst) || !S_ISREG(fst.st_mode) || fst.st_uid != 0 || (fst.st_mode & 0777) != 0644 || fst.st_size <= 0) { close(fd); return 8; }\n`
+        + `        n = read(fd, buf, sizeof(buf) - 1); close(fd);\n`
+        + `        if (n <= 0 || n != fst.st_size || buf[0] != '{' || buf[n - 1] != '\\n' || buf[n - 2] != '}') return 9;\n`
+        + `        buf[n] = 0;\n`
+        + `        if (!strstr(buf, "\\"root\\":\\"/var/lib/tk-money-preview/checkout\\"")) return 10;\n`
+        + `        saw_complete = 1;\n`
+        + `      } else if (errno != ENOENT) { return 11; }\n`
+        + `      if (!done) {\n`
+        + `        pid_t w = waitpid(child, &st_code, WNOHANG);\n`
+        + `        if (w == child) { done = 1; if (!WIFEXITED(st_code) || WEXITSTATUS(st_code) != 0) return 12; }\n`
+        + `        else if (w < 0) return 13;\n`
+        + `      } else if (saw_complete) { break; }\n`
+        + `    }\n`
+        + `    observed++; last_pid = child; strcpy(last_ticks, ticks);\n`
+        + `  }\n`
+        + `  printf("%ld %s %d\\n", (long)last_pid, last_ticks, observed);\n`
+        + `  close(dirfd); return 0;\n`
+        + `}\n`);
+      await exec('/usr/bin/cc', ['-O2', '-Wall', '-Wextra', '-Werror', '-o', raceBinary, raceSource]);
+      const raceRun = sudo([raceBinary]);
+      const [lastPidText, lastTicks, observedCount] = raceRun.stdout.trim().split(' ');
+      assert.equal(observedCount, '30');
+      const finalRecord = readLaunchAttestation(Number(lastPidText), lastTicks, dir);
+      assert.equal(finalRecord.port, 8085);
+      assert.equal(readdirSync(dir).some(name => name.startsWith('.tmp-')), false);
+
+      writeFileSync(collisionSource, `#define TK_PREVIEW_ATTEST_DIR ${JSON.stringify(dir)}\n`
+        + `#define main restricted_preview_main\n`
+        + `#include ${JSON.stringify(join(source, 'restricted-preview.c'))}\n`
+        + `#undef main\n`
+        + `int main(void) {\n`
+        + `  char ticks[32], state, file[96];\n`
+        + `  if (!proc_ticks(getpid(), ticks, sizeof(ticks), &state)) return 2;\n`
+        + `  snprintf(file, sizeof(file), "%ld-%s.json", (long)getpid(), ticks);\n`
+        + `  int dirfd = open(TK_PREVIEW_ATTEST_DIR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);\n`
+        + `  if (dirfd < 0) return 3;\n`
+        + `  int fd = openat(dirfd, file, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);\n`
+        + `  if (fd < 0) return 4;\n`
+        + `  const char *sentinel = "{\\"sentinel\\":true}\\n";\n`
+        + `  if (write(fd, sentinel, strlen(sentinel)) != (ssize_t)strlen(sentinel) || close(fd)) return 5;\n`
+        + `  close(dirfd);\n`
+        + `  printf("%s\\n", file); fflush(stdout);\n`
+        + `  attest_metro("8085", (uid_t)${process.getuid()});\n`
+        + `  return 0;\n`
+        + `}\n`);
+      await exec('/usr/bin/cc', ['-O2', '-Wall', '-Wextra', '-Werror', '-o', collisionBinary, collisionSource]);
+      const collision = spawnSync('/usr/bin/sudo', ['-n', '--', collisionBinary], { encoding: 'utf8', timeout: 5000 });
+      assert.equal(collision.status, 1);
+      assert.match(collision.stderr, /attestation collision/);
+      const sentinelName = collision.stdout.trim();
+      assert.equal(readFileSync(join(dir, sentinelName), 'utf8'), '{"sentinel":true}\n');
+      assert.equal(readdirSync(dir).some(name => name.startsWith('.tmp-')), false);
+
+      writeFileSync(cleanupSource, `#define TK_PREVIEW_ATTEST_DIR ${JSON.stringify(dir)}\n`
+        + `#define main restricted_preview_main\n`
+        + `#include ${JSON.stringify(join(source, 'restricted-preview.c'))}\n`
+        + `#undef main\n`
+        + `int main(void) { attest_metro("8085", (uid_t)${process.getuid()}); return 0; }\n`);
+      await exec('/usr/bin/cc', ['-O2', '-Wall', '-Wextra', '-Werror', '-o', cleanupBinary, cleanupSource]);
+      const activeTicks = readFileSync(`/proc/${process.pid}/stat`, 'utf8').split(') ').at(-1).split(' ')[19];
+      const liveStage = `.tmp-${process.pid}-${activeTicks}.json`;
+      const deadStage = '.tmp-2147000999-1.json';
+      const srcStage = join(base, 'stage.json');
+      writeFileSync(srcStage, '{"stage":true}\n');
+      sudo(['/usr/bin/install', '-o', 'root', '-m', '0600', srcStage, join(dir, liveStage)]);
+      sudo(['/usr/bin/install', '-o', 'root', '-m', '0600', srcStage, join(dir, deadStage)]);
+      sudo([cleanupBinary]);
+      const afterStage = readdirSync(dir);
+      assert.equal(afterStage.includes(deadStage), false, 'stale staging file must be cleaned');
+      assert.equal(afterStage.includes(liveStage), true, 'live staging file must be preserved');
+
+      sudo(['/usr/bin/install', '-o', 'root', '-m', '0600', srcStage, join(dir, '.tmp-bad')]);
+      const badStage = spawnSync('/usr/bin/sudo', ['-n', '--', cleanupBinary], { encoding: 'utf8', timeout: 5000 });
+      assert.equal(badStage.status, 1);
+      assert.match(badStage.stderr, /attestation filename unsafe/);
     } finally {
       spawnSync('/usr/bin/sudo', ['-n', '--', '/bin/rm', '-rf', '--', dir], { stdio: 'ignore', timeout: 5000 });
       rmSync(base, { recursive: true, force: true });

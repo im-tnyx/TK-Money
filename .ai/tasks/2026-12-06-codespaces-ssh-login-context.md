@@ -1,5 +1,79 @@
 # Codespaces SSH login context recovery
 
+## CURRENT CHECKPOINT — EXACT-HEAD COPILOT CORRECTIONS & AUTO-REFRESH SCOPE (2026-12-19 UTC)
+
+Bounded local candidate created from published PR #26 HEAD
+`0ba4b72578b70798131b598094e2cf0064814453`, base/main
+`328586169dee2ea37a8a074dfae9861e7c614ba3`, in isolated worktree
+`/tmp/tk-money-pr26-p2` (do not push until independent exact-head review).
+Primary worktree `/workspaces/TK-Money` remains clean on PR #47
+(`feat/data-backup-local` at `060e28dddd9eb1a239b3913653719030b0368907`).
+Dedicated preview Codespace remains `studious-system-q7wgpqqg9rwp3rqp` / ID
+`54599444` (`TK Money PR Preview Only`); untouched in this step.
+Canonical Issue #7 and Project #3 remain `BLOCKED` (`PENDING_SYNC`, no live
+board write capability).
+
+### Four new Copilot findings — dispositions
+
+1. **Atomic Metro attestation publication (`scripts/codespaces/restricted-preview.c`):**
+   **FIXED (local candidate).** `attest_metro` now checks for existing
+   `<pid>-<ticks>.json` up front, writes the complete record to a private
+   `0600` `.tmp-<pid>-<ticks>.json` file created with `O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC`,
+   applies `fchmod(0644)` and `fsync(fd)`, closes cleanly, atomically publishes
+   via `renameat2(..., RENAME_NOREPLACE)` (unlinking the staging file and
+   denying `attestation collision` on `EEXIST` without replacing any existing
+   record), and calls `fsync(dir)`. `cleanup_stale_attestations` validates
+   canonical formatting on both `<pid>-<ticks>.json` and `.tmp-<pid>-<ticks>.json`,
+   preserving live-process entries and cleaning dead stale entries within the
+   256-entry cap. Added concurrent-reader (30 forked tight-loop iterations),
+   collision/no-replacement, and stale/live/malformed `.tmp-*` cleanup tests
+   in `tests/preview/restricted-preview.test.mjs`.
+2. **Restricted Expo slug/owner validator (`scripts/codespaces/restricted-preview.c`):**
+   **FIXED (local candidate).** Replaced the 64-char `name_ok` validator with
+   `owner_ok` (`/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/`) and `slug_ok`
+   (`/^[a-zA-Z0-9_-]{1,100}$/`) matching `config/expo-project.cjs` exactly, and
+   `digits_ok` for numeric PID groups on `signal`. Added compiled C + shared
+   `resolveExpoProject`/`restrictedRuntimeCommand` parity and 64-, 65-, 100-,
+   and 101-character boundary + invalid-grammar tests in
+   `tests/preview/restricted-preview.test.mjs`.
+3. **SSH startup security test skip (`tests/preview/restricted-preview.test.mjs`):**
+   **FIXED (local candidate).** Changed the `process.platform !== 'linux' || process.getuid() !== 1000`
+   guard from silent `return` to `t.skip('Requires Linux running under UID 1000')`.
+4. **Cross-UID listener fixture port availability (`tests/preview/restricted-preview.test.mjs`):**
+   **FIXED (local candidate).** Selects both `port` and `foreignPort` from free
+   ports in `8081..8085` up front and calls `t.skip('Requires two free candidate Metro ports in 8081-8085')`
+   when unavailable rather than returning silently or skipping `foreignPort`.
+
+Prior Copilot findings `#4973484371` (`INTERRUPTED_REFRESH_RECOVERED` parser
+match) and `#4973484346` (isolated test-fixture Expo identities with
+`PRODUCTION`/`QA_IDENTITY` pins intact in `scripts/native/mobile-qa-identity.mjs`)
+remain fixed and passing.
+
+### Mandatory PR #26 scope update — automatic refresh
+
+Owner confirmed both manual Codespaces Live and automatic selected-PR commit
+refresh must be completed within existing PR #26 (not deferred). `openActiveEventLifecycle()`
+remains fail-closed (`ACTIVE_RUNTIME_TRUST_UNVERIFIED`) and dormant relay
+remains disabled (`RELAY_ENABLED="false"`) until P1-01/P1-03 rebuild +
+verification, event-controller integration (`E4B`), trusted issuer/workflow
+wiring (`E5`), and real relay provisioning/device acceptance are completed.
+
+Changed paths in this commit:
+- `scripts/codespaces/restricted-preview.c`
+- `tests/preview/restricted-preview.test.mjs`
+- `.ai/tasks/2026-12-06-codespaces-ssh-login-context.md`
+
+**Validation (before brief-only commit check):**
+- C compile (`cc -O2 -Wall -Wextra -Werror` production + `-DTK_PREVIEW_FIXTURE` + `trusted-ssh-shell.c`): PASS.
+- `npm run typecheck`: PASS.
+- Syntax (`python3 -B -m py_compile`, `bash -n`, `node --check`): PASS.
+- Attribution & integrity local guards (`check_commit_attribution_test.sh`: 501 PASS / 0 FAIL; `check_guard_integrity_test.sh`: 48 PASS / 0 FAIL; `check_commit_attribution.sh origin/main HEAD`): PASS.
+- Opt-in synthetic cross-UID tests (`setsid -w env -u GITHUB_TOKEN TK_PREVIEW_SYNTHETIC=1 ... node --test tests/preview/restricted-preview.test.mjs </dev/null`): **9 total, 9 PASS, 0 FAIL, 0 SKIP** (`setsid -w` avoids PTY `use_pty` `PGID==PID` `os.setsid()` EPERM in container PTYs); unavailability-skip check verified explicit `1 SKIP` when `8081..8085` occupied.
+- Focused preview suite: **184 total, 177 PASS, 0 FAIL, 7 SKIP** (`TK_PREVIEW_SYNTHETIC=1` opt-in cases).
+- Complete preview suite (`env -u GITHUB_TOKEN EXPO_OWNER=tnyx-23 EXPO_SLUG=tanik EAS_PROJECT_ID=2c9820da-ab05-4bd0-9cf5-f6c646667cc5 npm run preview:test`): **686 total, 675 PASS, 3 FAIL, 8 SKIP, 0 cancelled** (1027/1027 Account Data TS cases PASS). The 3 FAIL remain container-environment-only (`keytool ENOENT`, `which java`, `/tmp` POSIX default ACL strict mode check in `mobile-qa-workspace.test.mjs:89`); the 8 SKIP are 7 opt-in synthetic cross-UID tests plus 1 hosted-CI-only F1 boundary test.
+
+---
+
 ## CURRENT CHECKPOINT — ANTIGRAVITY REVIEW CORRECTIONS, LOCAL ONLY (2026-12-19 UTC)
 
 Owner authorized bounded corrections on existing PR #26 from local
