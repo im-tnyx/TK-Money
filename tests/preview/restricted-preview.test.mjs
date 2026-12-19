@@ -99,6 +99,26 @@ test('restricted UID candidate denies synthetic provider, controller, process an
         source_write: true, expo_read: true, no_new_privs: true,
         no_caps: true, sudo_denied: true,
       });
+      const readonlyProbe = join(root, 'readonly.py');
+      mkdirSync(join(root, 'node_modules'), { mode: 0o777 });
+      chmodSync(join(root, 'node_modules'), 0o777);
+      writeFileSync(readonlyProbe, `import json,os\nroot=${JSON.stringify(root)}\n`
+        + `scratch=${JSON.stringify(scratch)}\n`
+        + `def denied(path):\n  try:\n    open(path,'w').write('x')\n    return False\n`
+        + `  except OSError:\n    return True\n`
+        + `open(scratch+'/allowed','w').write('x')\n`
+        + `print(json.dumps(dict(source_denied=denied(root+'/denied'),`
+        + `deps_denied=denied(root+'/node_modules/tampered'),`
+        + `scratch_write=os.path.exists(scratch+'/allowed'),`
+        + `home=os.environ.get('HOME'),tmp=os.environ.get('TMPDIR'),`
+        + `npm_cache=os.environ.get('npm_config_cache'),xdg=os.environ.get('XDG_CACHE_HOME'))))\n`);
+      const readonly = await exec('/usr/bin/sudo', ['-n', '--', binary, 'fixture-readonly',
+        '65534', '65534', root, scratch, join(root, 'missing-expo-session'), readonlyProbe], {
+        env: { PATH: '/usr/bin:/bin' }, timeout: 15000, maxBuffer: 8192,
+      });
+      assert.deepEqual(JSON.parse(readonly.stdout), { source_denied: true, deps_denied: true,
+        scratch_write: true,
+        home: scratch, tmp: scratch, npm_cache: scratch, xdg: scratch });
     } finally {
       if (child) {
         child.stdin.on('error', () => {});
@@ -149,6 +169,7 @@ test('PIDFD sender rejects a stale tuple before signaling the disposable worker'
       assert.equal(unauthorized.status, 3);
       assert.equal(run(ticks).status, 0);
       await closed;
+      assert.equal(run(ticks).status, 0);
     } finally {
       if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
       if (closed) await closed.catch(() => {});
@@ -293,6 +314,55 @@ test('compiled trusted launcher writes an actual root-owned synthetic process at
       const record = readLaunchAttestation(Number(match[1]), match[2], dir);
       assert.equal(record.root, '/var/lib/tk-money-preview/checkout');
       assert.equal(record.port, 8085);
+      const activeTicks = readFileSync(`/proc/${process.pid}/stat`, 'utf8').split(') ').at(-1).split(' ')[19];
+      const activeName = `${process.pid}-${activeTicks}.json`;
+      const activeSource = join(base, 'active.json');
+      writeFileSync(activeSource, JSON.stringify({ active: true }));
+      assert.equal(spawnSync('/usr/bin/sudo', ['-n', '--', '/usr/bin/install', '-o', 'root',
+        '-m', '0644', activeSource, join(dir, activeName)], { stdio: 'ignore', timeout: 5000 }).status, 0);
+      assert.equal(spawnSync('/usr/bin/sudo', ['-n', '--', binary],
+        { stdio: 'ignore', timeout: 5000 }).status, 0);
+      const after = readdirSync(dir);
+      assert.equal(after.includes(names[0]), false, 'exited launcher attestation must be removed');
+      assert.equal(after.includes(activeName), true, 'live process evidence must be preserved');
+      assert.equal(after.length, 2);
+    } finally {
+      spawnSync('/usr/bin/sudo', ['-n', '--', '/bin/rm', '-rf', '--', dir], { stdio: 'ignore', timeout: 5000 });
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+test('root attestation cleanup stops at its bounded scan limit',
+  { skip: process.platform !== 'linux' || process.env.TK_PREVIEW_SYNTHETIC !== '1' }, async () => {
+    const base = mkdtempSync('/tmp/tk-preview-attest-limit-');
+    const dir = join(base, 'root-owned');
+    const staging = join(base, 'staging');
+    const fixture = join(base, 'fixture.c');
+    const binary = join(base, 'fixture');
+    try {
+      mkdirSync(staging);
+      for (let i = 0; i < 257; i++) writeFileSync(join(staging, `${2147000000 + i}-1.json`), '{}');
+      assert.equal(spawnSync('/usr/bin/sudo', ['-n', '--', '/usr/bin/install', '-d',
+        '-o', 'root', '-m', '0755', dir], { stdio: 'ignore', timeout: 5000 }).status, 0);
+      assert.equal(spawnSync('/usr/bin/sudo', ['-n', '--', '/bin/cp', '-a', `${staging}/.`, dir],
+        { stdio: 'ignore', timeout: 5000 }).status, 0);
+      assert.equal(spawnSync('/usr/bin/sudo', ['-n', '--', '/bin/chown', '-R', 'root:root', dir],
+        { stdio: 'ignore', timeout: 5000 }).status, 0);
+      assert.equal(spawnSync('/usr/bin/sudo', ['-n', '--', '/bin/chmod', '0755', dir],
+        { stdio: 'ignore', timeout: 5000 }).status, 0);
+      assert.equal(spawnSync('/usr/bin/sudo', ['-n', '--', '/bin/chmod', '-R', 'go-w', dir],
+        { stdio: 'ignore', timeout: 5000 }).status, 0);
+      writeFileSync(fixture, `#define TK_PREVIEW_ATTEST_DIR ${JSON.stringify(dir)}\n`
+        + `#define main restricted_preview_main\n`
+        + `#include ${JSON.stringify(join(source, 'restricted-preview.c'))}\n`
+        + `#undef main\n`
+        + `int main(void) { attest_metro("8085", (uid_t)${process.getuid()}); return 0; }\n`);
+      await exec('/usr/bin/cc', ['-O2', '-Wall', '-Wextra', '-Werror', '-o', binary, fixture]);
+      const run = spawnSync('/usr/bin/sudo', ['-n', '--', binary],
+        { encoding: 'utf8', timeout: 5000 });
+      assert.equal(run.status, 1);
+      assert.match(run.stderr, /attestation cleanup bound exceeded/);
+      assert.equal(readdirSync(dir).some(name => name.startsWith(`${process.pid}-`)), false);
     } finally {
       spawnSync('/usr/bin/sudo', ['-n', '--', '/bin/rm', '-rf', '--', dir], { stdio: 'ignore', timeout: 5000 });
       rmSync(base, { recursive: true, force: true });

@@ -1,5 +1,80 @@
 # Codespaces SSH login context recovery
 
+## CURRENT CHECKPOINT — ANTIGRAVITY REVIEW CORRECTIONS, LOCAL ONLY (2026-12-19 UTC)
+
+Owner authorized bounded corrections on existing PR #26 from local
+`323322fbaa2290ca0bb60790f7e5c7b25d0dc482`. Remote PR #26 stayed at
+`27373fb777cd0437b0ee3cc985d0723637097755`, base/main at
+`328586169dee2ea37a8a074dfae9861e7c614ba3`. The single Codespace
+`studious-system-q7wgpqqg9rwp3rqp` / ID `54599444` / display name
+`TK Money PR Preview Only` is dedicated Live preview. PR #47 checkout is a
+temporary mobile-preview workaround, not a separate editing Codespace;
+its primary worktree remains clean at `060e28dddd9eb1a239b3913653719030b0368907`.
+Codex remains the sole implementation writer. This checkpoint records
+self-review and test evidence; focused independent re-review is still required.
+
+Review findings disposition:
+
+1. Manual disarm no longer embeds the Codespace name/ID. The trusted runner
+   checks the configured tuple against authenticated provider metadata both
+   immediately before and after the SSH disarm; the remote half validates
+   syntax and managed root. No provider token crosses into the remote worker.
+2. The restricted launcher grants checkout writes only to `install`. `whoami`
+   and Metro get read-only checkout and dependencies. Worker-owned scratch
+   holds npm cache, temporary files and ignored Expo project metadata via a
+   node-owned `.expo` symlink. A synthetic worker cannot modify source or
+   `node_modules` in read-only mode. Install must settle before Metro starts.
+3. Worker `HOME=/home/tkpreview`; npm and XDG caches/TMPDIR use worker scratch.
+   The node controller keeps its private log. The worker does not assume or
+   read `/home/node/.expo/state.json`. Owner confirms existing node-account
+   `npx expo whoami` reports `tnyx-23`; no credential file content was read,
+   permission changed or migrated. **Isolated worker Expo authentication is
+   not yet established** and now fails with a fixed explicit diagnostic.
+4. Mixed UIDs receive bounded retries only for the newly launched process;
+   reuse and Stop still deny a UID transition without retry.
+5. `ssh-login-context.test.mjs` asserts the new provider rechecks and streamed
+   no-profile disarm while preserving API-only Stop and source-probe ordering.
+6. PIDFD sender skips a member that already exited; a live member still needs
+   exact UID, group/session and start ticks. Foreign or reused targets deny.
+7. Root launcher removes only positively stale root-owned attestation records
+   before creating a new one, preserving live PID/start-tick evidence. It
+   fails closed after 256 entries or an unsafe filename/mode/owner.
+
+Changed paths in this slice: `.devcontainer/Dockerfile`,
+`.github/scripts/codespaces/{active-preview-session.mjs,preflight-pr-codespaces-preview.mjs,prepare-managed-checkout.sh}`,
+`.github/workflows/expo-pr-preview.yml`,
+`scripts/codespaces/{restricted-preview.c,signal-owned-metro.py,start-codespace-expo.mjs}`,
+`tests/preview/{active-preview-session.test.mjs,pr-and-eas.test.mjs,restricted-preview.test.mjs,self-healing.test.mjs,ssh-login-context.test.mjs}`,
+and this brief. The indexed Metro source-map fixture now supplies an explicit
+synthetic checkout root; its security assertions are unchanged. No automatic
+refresh activation, OTA/native QA pin, Projects Card or Stop-flow edit.
+
+**Validation:** complete production-identity preview suite executed after
+corrections: **684 tests, 671 PASS, 6 FAIL, 7 SKIP, 0 cancelled**. Five FAIL
+are credential-free Java/keytool/APK fixture tests because this Codespace has
+no `java` or `keytool`; the sixth is the unchanged
+`mobile-qa-workspace.test.mjs:89` strict synthetic Bash/npm fixture, whose
+`/etc/bash.bashrc` references unset `PS1`. Supplying `PS1=fixture` did not
+resolve it. The 7 SKIP are six opt-in local synthetic cases plus one
+GitHub-hosted-only F1 boundary case. All six opt-in cases plus the new bounded
+cleanup case ran separately: **7 PASS, 0 FAIL, 0 SKIP**. Focused
+disarm/startup/recovery tests: **99 PASS, 0 FAIL, 0 SKIP** before the final
+fixture-only addition; managed-checkout fixture 1 PASS. TypeScript,
+warning-free C compile, shell/Node/Python syntax and `git diff --check` PASS.
+The complete suite is **not green**; these six failures remain explicit.
+
+Runtime-only gates remain: independent exact-candidate review; actual
+root-controlled image/rebuild and startup provenance; isolated worker Expo
+account access without exposing node credentials; real Expo signing/tunnel,
+physical Android/iPhone and API-only Stop/restart/no-wake acceptance. No
+rebuild, privilege persistence, credential migration, Live/Stop dispatch,
+push, merge or bypass occurred. P1-01, P1-02, P1-03 and Issue #7 / Project #3
+remain BLOCKED; Project field sync `PENDING_SYNC` pending an authorized live
+board capability and read-back. Return this local candidate for focused
+independent re-review before any publication.
+
+---
+
 ## CURRENT CHECKPOINT — KERNEL-BACKED RESTRICTED METRO CUSTODY CANDIDATE (2026-12-19 UTC)
 
 Owner authorized resolving the concrete cross-UID `/proc` custody blocker on

@@ -34,6 +34,22 @@ fi
    "$(stat -c '%u:%a' -- "$private_git")" == "$(id -u):700" ]] || {
   echo 'PREVIEW_GIT_STATE_DENIED' >&2; exit 1;
 }
+# Expo writes project-local development metadata. Keep the checkout inode
+# read-only for the worker and route only this ignored path to worker scratch.
+readonly expo_scratch=/var/lib/tk-money-preview/runtime/expo-project
+[[ "$(stat -c '%u:%a' -- "${expo_scratch%/*}")" == "$(id -u tkpreview):711" &&
+   -d "$expo_scratch" && ! -L "$expo_scratch" &&
+   "$(stat -c '%u:%a' -- "$expo_scratch")" == "$(id -u tkpreview):700" ]] || {
+  echo 'PREVIEW_SCRATCH_DENIED' >&2; exit 1;
+}
+if [[ ! -e "$root/.expo" && ! -L "$root/.expo" ]]; then
+  ln -s -- "$expo_scratch" "$root/.expo"
+fi
+[[ -L "$root/.expo" && "$(readlink -- "$root/.expo")" == "$expo_scratch" &&
+   "$(stat -c '%u' -- "$root/.expo")" == "$(id -u)" ]] || {
+  echo 'PREVIEW_EXPO_SCRATCH_DENIED' >&2; exit 1;
+}
+grep -Fxq .expo "$private_git/info/exclude" || printf '%s\n' .expo >> "$private_git/info/exclude"
 [[ "$(git -C "$root" rev-parse --path-format=absolute --git-dir)" == "$private_git" &&
    "$(git -C "$root" remote get-url origin)" == "$remote" &&
    "$(git -C "$root" config --local core.hooksPath)" == /dev/null ]] || {

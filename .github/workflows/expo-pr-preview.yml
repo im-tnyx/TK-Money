@@ -212,7 +212,7 @@ jobs:
             exit 1
           fi
           if [[ -z "$PREFERRED_CODESPACE" ]]; then
-            echo "::error::Configure TK_MONEY_PREVIEW_CODESPACE to the name of a separate preview-only Codespace."
+            echo "::error::Configure TK_MONEY_PREVIEW_CODESPACE to the dedicated Live preview Codespace name."
             exit 1
           fi
           if [[ ! "$PREFERRED_CODESPACE" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ || ${#PREFERRED_CODESPACE} -gt 128 ]]; then
@@ -305,9 +305,17 @@ jobs:
           env -u PR_READ_TOKEN GH_TOKEN="$PR_READ_TOKEN" bash .github/scripts/codespaces/recheck-codespaces-preview.sh
           # Already verified by the provider API. The remote controller has no
           # GitHub token and runs under the root-owned, no-profile SSH shell.
+          selected_json="$RUNNER_TEMP/disarm-codespace-before.json"
+          gh api "/user/codespaces/${CODESPACE_NAME}" > "$selected_json"
+          node .github/scripts/codespaces/verify-pr-preview-codespace.mjs \
+            "$selected_json" "$CODESPACE_NAME" "$CODESPACE_ID"
           gh codespace ssh --codespace "$CODESPACE_NAME" -- \
             node --input-type=module - disarm "$CODESPACE_NAME" "$CODESPACE_ID" \
             < "$RUNNER_TEMP/trusted-active-preview.mjs"
+          selected_json="$RUNNER_TEMP/disarm-codespace-after.json"
+          gh api "/user/codespaces/${CODESPACE_NAME}" > "$selected_json"
+          node .github/scripts/codespaces/verify-pr-preview-codespace.mjs \
+            "$selected_json" "$CODESPACE_NAME" "$CODESPACE_ID"
           mode="--manual"
           gh codespace ssh --codespace "$CODESPACE_NAME" -- \
             node --input-type=module - "$mode" \
