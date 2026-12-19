@@ -1332,3 +1332,19 @@ Prior local candidate `0fe4a4729520b0c28c5f10bd94f11511001b80a0` (built on publi
    - Expiry, revocation (`401`/`403` -> `ACTIVE_LOCAL_AUTH_DENIED`), and bounded unrecoverable rate limits (`ACTIVE_METADATA_RATE_LIMIT_REACTIVATE`) fail closed without automatic token renewal or fallback to broad credentials. Owner rotation procedure: revoke/replace the configured metadata credential at rest and re-run manual `codespaces_live` dispatch to activate a fresh generation with the updated credential.
 
 This remains a local unpushed candidate awaiting independent exact-SHA review; no push, merge, rebuild, relay deployment, webhook creation, or production Live dispatch performed. Hosted `workerd` runtime and rebuilt Codespace / physical device validations remain pending.
+
+
+## Hosted workerd blocker fix & unresolved Copilot thread evidence (follow-up to 3fa913e1)
+
+Published PR #26 candidate `62065a8bc85ddc9d497fc7a2c8b6b4dd42bee73b` (replayed with identical trees to `3fa913e105f68a209a0b569a83d0e03271b810fd` after updating commit `29f7d56b` / `30021193` identity to `im-tnyx`) passed `Expo mobile checks` (`50496982926`: `686` PASS / `0` FAIL / `9` SKIP, `1027/1027` Account Data, `F1` PASS, Android/iOS bundles exported), `Commit attribution fixture tests` (`50496982933`: `501`+`48` PASS), `Governance checker fixtures` (`50496982934`), and App `5032971` `Commit attribution guard` (`155812029674`), while `Preview relay runtime checks` (`50496982930`, job `155811735851`) failed 1/13:
+
+- **Root cause & fix (`tests/preview-relay/workerd.test.mjs:563-597`):**
+  The 13th test (`actual workerd verifies control-client reservation, merged-PR revocation and relay stop fence`) called an undefined `runtime()` helper instead of `setup(t)` and bypassed `acceptWire` / `waitEvent`. Updated the test to accept `t`, use `setup(t)` (preserving `t.after` disposal and `outboundAttempts === 0`), connect with `acceptWire(mf, res.admission)`, and assert clean `code: 1008` / `wasClean: true` / `WebSocket.CLOSED` alongside `reserveRelayAdmission`, `res.revision === 1`, merged-PR `revoke` hint, and `fenceRelayStop` `{ fenced: true, revision: 3, state: 'idle' }`.
+
+- **Unresolved Copilot review threads evidence map (do not resolve without owner authorization):**
+  1. `4973484346` (`isResolved: false`, `.github/workflows/mobile.yml:16` — Expo identity fixture coupling): Fixed in `1a08ce82b3a0dbaffd701e69cc22ed282a7544dc` and `8d0b6adfc3a1be39c685aeda1d4d7089ec50382b`; verified by `tests/preview/build-preview-summary.test.mjs`, `codespace-expo.test.mjs`, `expo-go-preview.test.mjs`, `main-card.test.mjs`, `self-healing.test.mjs`, `draft-eas-update.test.mjs`, `mobile-qa-identity.test.mjs`, and `mobile-qa-native.test.mjs`.
+  2. `4973484371` (`isResolved: false`, `active-preview-session.mjs` — `INTERRUPTED_REFRESH_RECOVERED` message parity): Fixed in `1a08ce82b3a0dbaffd701e69cc22ed282a7544dc`; verified by `tests/preview/ssh-login-context.test.mjs` (`controller recovery output survives the login result parser`).
+  3. `4987952542` (`isResolved: false`, `scripts/codespaces/restricted-preview.c:184` — atomic root attestation publish): Fixed in `7cfc3fa521c85fd447bb894deff0f7f461f06005`; verified by `tests/preview/restricted-preview.test.mjs:431` (`atomic attestation publication never exposes partial JSON, preserves no-replacement, and cleans staging`).
+  4. `4987952574` (`isResolved: false`, `tests/preview/restricted-preview.test.mjs:22` — explicit skip when non-Linux or non-UID-1000): Fixed in `7cfc3fa521c85fd447bb894deff0f7f461f06005` (`t.skip(...)`).
+  5. `4987952594` (`isResolved: false`, `tests/preview/restricted-preview.test.mjs:187` — explicit skip when candidate ports occupied): Fixed in `7cfc3fa521c85fd447bb894deff0f7f461f06005` (`t.skip(...)`).
+  *(Thread `4987952552` for the 100-char slug limit was also fixed in `7cfc3fa5` and is already `isResolved: true`.)*
