@@ -220,14 +220,15 @@ test('OTA metadata rejects a platform bundle outside the prepared export', async
 });
 
 test('indexed Metro maps verify every section, with globally unique current app modules', () => {
+  const root = '/tmp/synthetic-preview-root';
   const tracked = new Map([['src/ui.ts', 'current'], ['src/other.ts', 'other']]);
   const affected = new Set(['src/ui.ts']);
   const flat = (path, content) => ({ version: 3, sources: [path], sourcesContent: [content] });
   const indexed = (...maps) => ({ version: 3, sections: maps.map((map, line) => ({ offset: { line, column: 0 }, map })) });
-  const good = indexed(flat('/workspaces/TK-Money/src/ui.ts', 'current'),
-    indexed(flat('file:///workspaces/TK-Money/src/other.ts', 'other')));
+  const good = indexed(flat(`${root}/src/ui.ts`, 'current'),
+    indexed(flat(`file://${root}/src/other.ts`, 'other')));
   assert.equal(sourceMapShape(good), 'INDEXED');
-  assert.deepEqual(verifyPreviewSourceMap(good, tracked, affected, 'android'), { count: 2, affectedCount: 1 });
+  assert.deepEqual(verifyPreviewSourceMap(good, tracked, affected, 'android', root), { count: 2, affectedCount: 1 });
   assert.throws(() => verifyPreviewSourceMap(indexed(flat('src/ui.ts', 'stale')), tracked, affected), { code: 'MAP_SOURCE_MISMATCH' });
   assert.throws(() => verifyPreviewSourceMap(indexed(flat('src/ui.ts', 'current'), flat('src/ui.ts', 'current')), tracked, affected), { code: 'MAP_SOURCE_DUPLICATE' });
   assert.throws(() => verifyPreviewSourceMap(indexed(flat('src/deleted.ts', 'old')), tracked, affected), { code: 'MAP_SOURCE_UNTRACKED' });

@@ -34,6 +34,7 @@ RUN useradd --system --user-group --create-home --home-dir /home/tkpreview \
     && install -d -o root -g root -m 0755 /run/tk-money-preview \
     && install -d -o node -g tkpreview -m 3770 /var/lib/tk-money-preview/checkout \
     && chmod 3770 /var/lib/tk-money-preview/checkout \
-    && install -d -o tkpreview -g tkpreview -m 0700 /var/lib/tk-money-preview/runtime \
+    && install -d -o tkpreview -g tkpreview -m 0711 /var/lib/tk-money-preview/runtime \
+    && install -d -o tkpreview -g tkpreview -m 0700 /var/lib/tk-money-preview/runtime/expo-project \
     && chmod 0700 /home/tkpreview \
     && rm -rf /tmp/tk-preview-build

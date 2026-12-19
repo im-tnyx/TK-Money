@@ -63,16 +63,20 @@ def main():
             try:
                 handle = os.pidfd_open(pid)
             except ProcessLookupError:
-                deny()
-            handles.append(handle)
+                continue  # The previously verified member already exited.
             path = f"/proc/{pid}"
-            if actual_uid(pid) != worker_uid:
-                deny()
-            with open(path + "/stat", encoding="ascii") as stat:
-                fields = stat.read().rsplit(")", 1)[1].split()
+            try:
+                if actual_uid(pid) != worker_uid:
+                    deny()
+                with open(path + "/stat", encoding="ascii") as stat:
+                    fields = stat.read().rsplit(")", 1)[1].split()
+            except FileNotFoundError:
+                os.close(handle)
+                continue
             if (len(fields) <= 19 or int(fields[2]) != group or
                     int(fields[3]) != group or int(fields[19]) != expected_ticks):
                 deny()
+            handles.append(handle)
         for handle in handles:
             try:
                 signal.pidfd_send_signal(handle, getattr(signal, sys.argv[2]))

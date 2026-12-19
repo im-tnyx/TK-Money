@@ -2,6 +2,7 @@
 // The fixture build is disposable and must never be installed.
 #define _GNU_SOURCE
 #include <errno.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <grp.h>
 #include <sys/stat.h>
@@ -22,7 +23,6 @@
 #endif
 #define PREVIEW_ROOT "/var/lib/tk-money-preview/checkout"
 #define SCRATCH "/var/lib/tk-money-preview/runtime"
-#define EXPO_HOME "/home/node/.expo"
 #ifndef TK_PREVIEW_ATTEST_DIR
 #define TK_PREVIEW_ATTEST_DIR "/run/tk-money-preview"
 #endif
@@ -52,7 +52,7 @@ static void allow(int ruleset, const char *path, __u64 rights) {
 }
 
 static void confine(const char *root, const char *scratch, const char *home,
-                    const char *expo, bool auth) {
+                    const char *expo, bool auth, bool writable_source) {
   int abi = syscall(SYS_landlock_create_ruleset, NULL, 0, LANDLOCK_CREATE_RULESET_VERSION);
   if (abi < 3) deny("Landlock ABI 3 required");
   struct landlock_ruleset_attr policy = { .handled_access_fs = read_rights | write_rights };
@@ -63,7 +63,7 @@ static void confine(const char *root, const char *scratch, const char *home,
   allow(ruleset, "/proc", LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_READ_DIR);
   allow(ruleset, "/dev/null", LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_WRITE_FILE);
   allow(ruleset, "/dev/urandom", LANDLOCK_ACCESS_FS_READ_FILE);
-  allow(ruleset, root, read_rights | write_rights);
+  allow(ruleset, root, read_rights | (writable_source ? write_rights : 0));
   allow(ruleset, scratch, read_rights | write_rights);
   allow(ruleset, home, read_rights | write_rights);
   if (auth) allow(ruleset, expo, read_rights | write_rights);
@@ -80,12 +80,13 @@ static void drop(uid_t uid, gid_t gid) {
     deny("identity changed");
 }
 
-static void environment(const char *scratch, const char *home, bool auth,
-                        const char *account_home, const char *owner,
+static void environment(const char *scratch, const char *home, const char *owner,
                         const char *slug, const char *project) {
   if (clearenv() || setenv("PATH", "/usr/local/bin:/usr/bin:/bin", 1) ||
-      setenv("HOME", auth ? account_home : home, 1) ||
+      setenv("HOME", home, 1) ||
       setenv("TMPDIR", scratch, 1) ||
+      setenv("npm_config_cache", scratch, 1) ||
+      setenv("XDG_CACHE_HOME", scratch, 1) ||
       setenv("LANG", "C.UTF-8", 1) || setenv("CI", "false", 1) ||
       setenv("EXPO_NO_TELEMETRY", "1", 1)) deny("environment reset failed");
   if (owner && (setenv("EXPO_OWNER", owner, 1) || setenv("EXPO_SLUG", slug, 1) ||
@@ -98,22 +99,64 @@ static void close_fds(void) {
 
 #ifndef TK_PREVIEW_FIXTURE
 static bool uuid_ok(const char *text);
-static void attest_metro(const char *port, uid_t uid) {
-  char statbuf[4096], boot[64], ticks[32], filename[96], record[384];
-  int fd = open("/proc/self/stat", O_RDONLY | O_CLOEXEC);
-  if (fd < 0) deny("process identity unavailable");
-  ssize_t n = read(fd, statbuf, sizeof(statbuf) - 1);
+static bool proc_ticks(pid_t pid, char *ticks, size_t capacity, char *state) {
+  char path[64], buffer[4096];
+  if (snprintf(path, sizeof(path), "/proc/%ld/stat", (long)pid) >= (int)sizeof(path))
+    deny("process path invalid");
+  int fd = open(path, O_RDONLY | O_CLOEXEC);
+  if (fd < 0) {
+    if (errno == ENOENT || errno == ESRCH) return false;
+    deny("process identity unavailable");
+  }
+  ssize_t n = read(fd, buffer, sizeof(buffer) - 1);
   close(fd);
-  if (n <= 0 || n >= (ssize_t)sizeof(statbuf) - 1) deny("process identity invalid");
-  statbuf[n] = 0;
-  char *fields = strrchr(statbuf, ')');
+  if (n <= 0 || n >= (ssize_t)sizeof(buffer) - 1) deny("process identity invalid");
+  buffer[n] = 0;
+  char *fields = strrchr(buffer, ')');
   if (!fields) deny("process identity invalid");
   char *save, *token = strtok_r(fields + 1, " \t\n", &save);
+  if (!token) deny("process identity invalid");
+  *state = token[0];
   for (int i = 0; i < 19 && token; i++) token = strtok_r(NULL, " \t\n", &save);
-  if (!token || strlen(token) >= sizeof(ticks)) deny("process ticks invalid");
+  if (!token || strlen(token) >= capacity) deny("process ticks invalid");
   strcpy(ticks, token);
   for (char *p = ticks; *p; p++) if (*p < '0' || *p > '9') deny("process ticks invalid");
-  fd = open("/proc/sys/kernel/random/boot_id", O_RDONLY | O_CLOEXEC);
+  return true;
+}
+
+static void cleanup_stale_attestations(int dir) {
+  DIR *entries = fdopendir(dup(dir));
+  if (!entries) deny("attestation scan unavailable");
+  struct dirent *entry;
+  unsigned count = 0;
+  while ((entry = readdir(entries))) {
+    if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
+    if (++count > 256) deny("attestation cleanup bound exceeded");
+    unsigned long pid;
+    char expected[32], suffix;
+    if (sscanf(entry->d_name, "%lu-%31[0-9].json%c", &pid, expected, &suffix) != 2 ||
+        pid < 2 || pid > 2147483647UL) deny("attestation filename unsafe");
+    char canonical[96];
+    if (snprintf(canonical, sizeof(canonical), "%lu-%s.json", pid, expected) >= (int)sizeof(canonical) ||
+        strcmp(canonical, entry->d_name)) deny("attestation filename unsafe");
+    struct stat st;
+    if (fstatat(dir, entry->d_name, &st, AT_SYMLINK_NOFOLLOW) ||
+        !S_ISREG(st.st_mode) || st.st_uid != 0 || (st.st_mode & 0022))
+      deny("attestation entry unsafe");
+    char actual[32], state;
+    bool alive = proc_ticks((pid_t)pid, actual, sizeof(actual), &state);
+    if (alive && state != 'Z' && state != 'X' && !strcmp(actual, expected)) continue;
+    if (unlinkat(dir, entry->d_name, 0)) deny("attestation cleanup failed");
+  }
+  closedir(entries);
+}
+
+static void attest_metro(const char *port, uid_t uid) {
+  char boot[64], ticks[32], filename[96], record[384], state;
+  if (!proc_ticks(getpid(), ticks, sizeof(ticks), &state) || state == 'Z' || state == 'X')
+    deny("process identity invalid");
+  int fd = open("/proc/sys/kernel/random/boot_id", O_RDONLY | O_CLOEXEC);
+  ssize_t n;
   if (fd < 0) deny("boot identity unavailable");
   n = read(fd, boot, sizeof(boot) - 1);
   close(fd);
@@ -126,6 +169,7 @@ static void attest_metro(const char *port, uid_t uid) {
   struct stat st;
   if (fstat(dir, &st) || st.st_uid != 0 || (st.st_mode & 0022))
     deny("attestation directory unsafe");
+  cleanup_stale_attestations(dir);
   if (snprintf(filename, sizeof(filename), "%ld-%s.json", (long)getpid(), ticks) >= (int)sizeof(filename))
     deny("attestation filename invalid");
   if (snprintf(record, sizeof(record),
@@ -179,7 +223,8 @@ static unsigned long numeric(const char *text) {
 int main(int argc, char **argv) {
   if (geteuid() != 0) deny("root-installed caller required");
 #ifdef TK_PREVIEW_FIXTURE
-  if (getuid() != 0 || argc != 8 || strcmp(argv[1], "fixture"))
+  if (getuid() != 0 || argc != 8 ||
+      (strcmp(argv[1], "fixture") && strcmp(argv[1], "fixture-readonly")))
     deny("fixture arguments invalid");
   uid_t uid = numeric(argv[2]);
   gid_t gid = numeric(argv[3]);
@@ -188,9 +233,10 @@ int main(int argc, char **argv) {
       strncmp(expo, root, strlen(root)) || argv[7][0] != '/')
     deny("fixture paths invalid");
   if (chdir(root)) deny("fixture root unavailable");
-  confine(root, scratch, scratch, expo, true);
+  bool writable_fixture = !strcmp(argv[1], "fixture");
+  confine(root, scratch, scratch, expo, writable_fixture, writable_fixture);
   drop(uid, gid);
-  environment(scratch, scratch, true, scratch, NULL, NULL, NULL);
+  environment(scratch, scratch, NULL, NULL, NULL);
   close_fds();
   char *const command[] = { "/usr/bin/python3", "-I", "-S", argv[7], NULL };
   execve(command[0], command, environ);
@@ -230,9 +276,9 @@ int main(int argc, char **argv) {
   gid_t gid = worker->pw_gid;
   if (chdir(PREVIEW_ROOT)) deny("managed checkout unavailable");
   if (metro) attest_metro(argv[5], uid);
-  confine(PREVIEW_ROOT, SCRATCH, worker->pw_dir, EXPO_HOME, !install);
+  confine(PREVIEW_ROOT, SCRATCH, worker->pw_dir, worker->pw_dir, false, install);
   drop(uid, gid);
-  environment(SCRATCH, worker->pw_dir, !install, "/home/node", argv[2], argv[3], argv[4]);
+  environment(SCRATCH, worker->pw_dir, argv[2], argv[3], argv[4]);
   close_fds();
   if (install) {
     char *const command[] = { "/usr/local/bin/npm", "ci", "--no-audit", "--no-fund", NULL };

@@ -425,8 +425,10 @@ export async function retryStartupOwnership(check, options) {
   return retryOwnership(async () => {
     try { return await check(); }
     catch (error) {
-      if (error?.code !== 'OWNERSHIP_COMMAND_UNKNOWN') throw error;
-      throw Object.assign(Error('START_COMMAND_UNVERIFIED: Newly spawned Metro command could not be verified.'), {
+      if (!['OWNERSHIP_COMMAND_UNKNOWN', 'PROCESS_UID_TRANSITION'].includes(error?.code)) throw error;
+      const code = error.code === 'PROCESS_UID_TRANSITION' ? 'START_UID_TRANSITION_PENDING' :
+        'START_COMMAND_UNVERIFIED';
+      throw Object.assign(Error(`${code}: Newly spawned Metro identity is still transitioning.`), {
         code: 'OWNERSHIP_RACE',
       });
     }
@@ -626,7 +628,7 @@ function requireExpoAccount() {
     env: { ...previewProcessEnvironment(), EXPO_NO_TELEMETRY: '1' },
   });
   if (!validWhoami(result)) {
-    throw new Error('Expo CLI must be signed in as the EXPO_OWNER account configured in the environment. Run npx expo login --no-browser in this Codespace, then retry. Never share credentials.');
+    throw new Error('EXPO_WORKER_AUTH_UNAVAILABLE: The isolated preview worker could not verify the configured Expo owner. Preserve the existing node login; isolated session access needs a separate owner decision.');
   }
 }
 
@@ -1016,7 +1018,7 @@ export async function startAttempt(fingerprint, manual, preferredPort, checkpoin
   let verified = false;
   const idDeadline = Date.now() + 5000;
   while (started && Date.now() < idDeadline && !exited) {
-    verified = await retryOwnership(() => checkStartupIdentity(metroPid, started.startTicks, processIdentity(metroPid)), { checkpoint });
+    verified = await retryStartupOwnership(() => checkStartupIdentity(metroPid, started.startTicks, processIdentity(metroPid)), { checkpoint });
     if (verified) break;
     await wait(100);
   }

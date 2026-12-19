@@ -329,7 +329,10 @@ function assertContext(name, id) {
 // API before SSH. The remote half requires no provider-local GitHub token.
 export function requireManualDisarmContext(name, id, realpath = realpathSync) {
   if (process.platform !== 'linux') deny('ACTIVE_PLATFORM_DENIED');
-  if (name !== 'studious-system-q7wgpqqg9rwp3rqp' || id !== '54599444')
+  // The trusted Actions runner authenticates this configured tuple against
+  // GitHub's provider record immediately before and after the SSH command.
+  // No repository constant can substitute for that live provider check.
+  if (!validName(name) || !positive(id))
     deny('ACTIVE_MANUAL_IDENTITY_DENIED');
   let observed;
   try { observed = realpath(ROOT); }

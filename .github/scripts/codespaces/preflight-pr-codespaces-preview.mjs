@@ -90,7 +90,8 @@ export function processUids(pid) {
 export function processUid(pid) {
   const values = processUids(pid);
   if (!values) return null;
-  if (values.some(value => value !== values[0])) throw Error('PROCESS_UID_TRANSITION');
+  if (values.some(value => value !== values[0]))
+    throw Object.assign(Error('PROCESS_UID_TRANSITION'), { code: 'PROCESS_UID_TRANSITION' });
   return values[0];
 }
 
@@ -138,7 +139,7 @@ export function processIdentity(pid) {
     return proc;
   } catch (error) {
     if (gone(error)) throw race();
-    if (['OWNERSHIP_RACE', 'PID_REUSED'].includes(error.code)) throw error;
+    if (['OWNERSHIP_RACE', 'PID_REUSED', 'PROCESS_UID_TRANSITION'].includes(error.code)) throw error;
     throw Error('PROCESS_UNREADABLE: Cannot inspect managed Metro command, directory or user.');
   }
 }

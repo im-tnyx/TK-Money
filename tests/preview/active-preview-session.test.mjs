@@ -36,12 +36,13 @@ const pr = (sha = next, extra = {}) => ({ number: 22, state: 'open', changed_fil
   head: { repo, ref: session.branch, sha }, base: { repo, ref: 'main', sha: base }, ...extra });
 const selected = { number: 22, head: next, base, mergeBase: base };
 
-test('manual disarm verifies pinned Codespace identity and checkout without a local token', () => {
+test('manual disarm validates runner-supplied identity syntax and managed checkout without a local token', () => {
   const root = '/var/lib/tk-money-preview/checkout';
   const accept = () => root;
   assert.doesNotThrow(() => requireManualDisarmContext('studious-system-q7wgpqqg9rwp3rqp', '54599444', accept));
-  assert.throws(() => requireManualDisarmContext('another-codespace', '54599444', accept), /IDENTITY_DENIED/);
-  assert.throws(() => requireManualDisarmContext('studious-system-q7wgpqqg9rwp3rqp', '1', accept), /IDENTITY_DENIED/);
+  assert.doesNotThrow(() => requireManualDisarmContext('another-dedicated-preview', '123', accept));
+  assert.throws(() => requireManualDisarmContext('bad;name', '54599444', accept), /IDENTITY_DENIED/);
+  assert.throws(() => requireManualDisarmContext('studious-system-q7wgpqqg9rwp3rqp', '01', accept), /IDENTITY_DENIED/);
   assert.throws(() => requireManualDisarmContext('studious-system-q7wgpqqg9rwp3rqp', '54599444', () => '/tmp'),
     /WORKSPACE_DENIED/);
 });
@@ -236,7 +237,6 @@ test('packed controller executes its full import graph and disarms under real Li
       return env;
     };
     for (const [name, id, env, code] of [
-      ['different-preview', '42', context, 'ACTIVE_MANUAL_IDENTITY_DENIED'],
       ['invalid/name', '42', context, 'ACTIVE_MANUAL_IDENTITY_DENIED'],
       ['automatic-orbit-jjxwq55wqr5gcj7gj', '42',
         context, 'ACTIVE_MANUAL_IDENTITY_DENIED'],

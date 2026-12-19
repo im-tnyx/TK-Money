@@ -274,19 +274,24 @@ test('real Bash fails closed before Node when sanitization cannot unset a readon
   }
 });
 
-test('only live disarm calls the login runner; manual served-source verification remains', () => {
+test('live disarm uses provider rechecks around no-profile SSH; Stop stays API-only', () => {
   const workflow = createRequire(import.meta.url)('js-yaml').load(
     readFileSync(new URL('../../.github/workflows/expo-pr-preview.yml', import.meta.url), 'utf8'));
   const steps = workflow.jobs.codespaces_live.steps;
-  const selected = steps.filter(step => step.run?.includes('run-active-preview-login.mjs'));
+  const selected = steps.filter(step => step.run?.includes('node --input-type=module - disarm'));
   assert.equal(selected.length, 1);
-  assert.ok(selected[0].run.includes('run-active-preview-login.mjs disarm'));
-  assert.ok(steps.every(step => !step.run?.includes('run-active-preview-login.mjs activate')));
+  assert.ok(steps.every(step => !step.run?.includes('run-active-preview-login.mjs')));
+  assert.ok(steps.every(step => !step.run?.includes('node --input-type=module - activate')));
   for (const step of selected) {
     assert.equal(step.env.TRIGGERING_ACTOR, '${{ github.triggering_actor }}');
     assert.equal(step.env.PREVIEW_OPERATION, '${{ inputs.operation }}');
     assert.equal(step.env.GH_TOKEN, '${{ secrets.CODESPACES_TOKEN }}');
-    assert.ok(step.run.indexOf('recheck-codespaces-preview.sh') < step.run.indexOf('run-active-preview-login.mjs'));
+    const run = step.run;
+    assert.ok(run.indexOf('recheck-codespaces-preview.sh') < run.indexOf('disarm-codespace-before.json'));
+    assert.ok(run.indexOf('disarm-codespace-before.json') < run.indexOf('node --input-type=module - disarm'));
+    assert.ok(run.indexOf('node --input-type=module - disarm') < run.indexOf('disarm-codespace-after.json'));
+    assert.equal((run.match(/verify-pr-preview-codespace\.mjs/g) ?? []).length, 2);
+    assert.equal((run.match(/gh api "\/user\/codespaces\/\$\{CODESPACE_NAME\}"/g) ?? []).length, 2);
   }
   assert.ok(steps.indexOf(selected[0]) < steps.findIndex(s => s.run?.includes('gh codespace cp')));
   assert.ok(steps.findIndex(s => s.run?.includes('< "$RUNNER_TEMP/trusted-metro-source-probe.mjs"')) >

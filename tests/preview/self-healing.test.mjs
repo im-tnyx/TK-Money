@@ -172,6 +172,26 @@ test('only newly spawned Metro readiness resamples command-only ownership denial
   assert.deepEqual(delays, [100, 200, 400, 500]);
 });
 
+test('new child UID transition retries only within bounded startup custody', async () => {
+  const transient = Object.assign(Error('PROCESS_UID_TRANSITION'), { code: 'PROCESS_UID_TRANSITION' });
+  const delays = [];
+  const pause = async ms => { delays.push(ms); };
+  let reads = 0;
+  assert.equal(await retryStartupOwnership(() => {
+    if (++reads < 3) throw transient;
+    return 'OWNED_METRO';
+  }, { pause }), 'OWNED_METRO');
+  assert.equal(reads, 3);
+  assert.deepEqual(delays, [100, 200]);
+  reads = 0;
+  await assert.rejects(retryOwnership(() => { reads += 1; throw transient; }, { pause }), transient);
+  assert.equal(reads, 1, 'reuse and Stop cannot adopt a transitioning UID');
+  reads = 0;
+  await assert.rejects(retryStartupOwnership(() => { reads += 1; throw transient; },
+    { attempts: 3, pause }), /START_UID_TRANSITION_PENDING/);
+  assert.equal(reads, 3);
+});
+
 test('startup-only command resampling never retries a hard identity mismatch or foreign listener', async () => {
   for (const [proc, listener, denial] of [
     [{ ...leader, command: 'npm', startTicks: '9999' }, 'EMPTY', /PID_REUSED/],
