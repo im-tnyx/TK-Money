@@ -1,0 +1,179 @@
+// Root-installed, fail-closed launcher for untrusted npm and Expo work.
+// The fixture build is disposable and must never be installed.
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <grp.h>
+#include <linux/landlock.h>
+#include <pwd.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/prctl.h>
+#include <sys/syscall.h>
+#include <sys/types.h>
+#include <unistd.h>
+
+#ifndef LANDLOCK_ACCESS_FS_TRUNCATE
+#define LANDLOCK_ACCESS_FS_TRUNCATE (1ULL << 14)
+#endif
+#define PREVIEW_ROOT "/var/lib/tk-money-preview/checkout"
+#define SCRATCH "/var/lib/tk-money-preview/runtime"
+#define EXPO_HOME "/home/node/.expo"
+
+static const __u64 read_rights = LANDLOCK_ACCESS_FS_EXECUTE |
+  LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_READ_DIR;
+static const __u64 write_rights = LANDLOCK_ACCESS_FS_WRITE_FILE |
+  LANDLOCK_ACCESS_FS_REMOVE_DIR | LANDLOCK_ACCESS_FS_REMOVE_FILE |
+  LANDLOCK_ACCESS_FS_MAKE_CHAR | LANDLOCK_ACCESS_FS_MAKE_DIR |
+  LANDLOCK_ACCESS_FS_MAKE_REG | LANDLOCK_ACCESS_FS_MAKE_SOCK |
+  LANDLOCK_ACCESS_FS_MAKE_FIFO | LANDLOCK_ACCESS_FS_MAKE_BLOCK |
+  LANDLOCK_ACCESS_FS_MAKE_SYM | LANDLOCK_ACCESS_FS_REFER |
+  LANDLOCK_ACCESS_FS_TRUNCATE;
+
+static void deny(const char *message) {
+  fprintf(stderr, "PREVIEW_BOUNDARY_DENIED: %s\n", message);
+  _exit(1);
+}
+
+static void allow(int ruleset, const char *path, __u64 rights) {
+  int fd = open(path, O_PATH | O_CLOEXEC);
+  if (fd < 0) deny("policy path unavailable");
+  struct landlock_path_beneath_attr rule = { .allowed_access = rights, .parent_fd = fd };
+  if (syscall(SYS_landlock_add_rule, ruleset, LANDLOCK_RULE_PATH_BENEATH, &rule, 0))
+    deny("policy rule rejected");
+  close(fd);
+}
+
+static void confine(const char *root, const char *scratch, const char *expo, bool auth) {
+  int abi = syscall(SYS_landlock_create_ruleset, NULL, 0, LANDLOCK_CREATE_RULESET_VERSION);
+  if (abi < 3) deny("Landlock ABI 3 required");
+  struct landlock_ruleset_attr policy = { .handled_access_fs = read_rights | write_rights };
+  int ruleset = syscall(SYS_landlock_create_ruleset, &policy, sizeof(policy), 0);
+  if (ruleset < 0) deny("Landlock unavailable");
+  allow(ruleset, "/usr", read_rights);
+  allow(ruleset, "/etc", LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_READ_DIR);
+  allow(ruleset, "/proc", LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_READ_DIR);
+  allow(ruleset, "/dev/null", LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_WRITE_FILE);
+  allow(ruleset, "/dev/urandom", LANDLOCK_ACCESS_FS_READ_FILE);
+  allow(ruleset, root, read_rights | write_rights);
+  allow(ruleset, scratch, read_rights | write_rights);
+  if (auth) allow(ruleset, expo, read_rights | write_rights);
+  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) ||
+      syscall(SYS_landlock_restrict_self, ruleset, 0))
+    deny("confinement failed");
+  close(ruleset);
+}
+
+static void drop(uid_t uid, gid_t gid) {
+  if (setgroups(0, NULL) || setresgid(gid, gid, gid) || setresuid(uid, uid, uid) ||
+      prctl(PR_SET_DUMPABLE, 0, 0, 0, 0)) deny("identity drop failed");
+  if (getuid() != uid || geteuid() != uid || getgid() != gid || getegid() != gid)
+    deny("identity changed");
+}
+
+static void environment(const char *scratch, const char *home, bool auth,
+                        const char *expo, const char *owner,
+                        const char *slug, const char *project) {
+  if (clearenv() || setenv("PATH", "/usr/local/bin:/usr/bin:/bin", 1) ||
+      setenv("HOME", home, 1) || setenv("TMPDIR", scratch, 1) ||
+      setenv("LANG", "C.UTF-8", 1) || setenv("CI", "false", 1) ||
+      setenv("EXPO_NO_TELEMETRY", "1", 1)) deny("environment reset failed");
+  if (auth && setenv("__UNSAFE_EXPO_HOME_DIRECTORY", expo, 1)) deny("Expo home denied");
+  if (owner && (setenv("EXPO_OWNER", owner, 1) || setenv("EXPO_SLUG", slug, 1) ||
+                setenv("EAS_PROJECT_ID", project, 1))) deny("Expo identity denied");
+}
+
+static void close_fds(void) {
+  if (syscall(SYS_close_range, 3U, ~0U, 0U)) deny("descriptor closure failed");
+}
+
+#ifndef TK_PREVIEW_FIXTURE
+static bool name_ok(const char *text) {
+  size_t len = strlen(text);
+  if (!len || len > 64) return false;
+  for (size_t i = 0; i < len; i++) {
+    char c = text[i];
+    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+          (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.')) return false;
+  }
+  return true;
+}
+static bool uuid_ok(const char *text) {
+  if (strlen(text) != 36) return false;
+  for (size_t i = 0; i < 36; i++) {
+    char c = text[i];
+    if (i == 8 || i == 13 || i == 18 || i == 23) {
+      if (c != '-') return false;
+    } else if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') ||
+                 (c >= 'A' && c <= 'F'))) return false;
+  }
+  return true;
+}
+#else
+static unsigned long numeric(const char *text) {
+  char *end = NULL;
+  errno = 0;
+  unsigned long value = strtoul(text, &end, 10);
+  if (errno || end == text || *end || value == 0 || value > 65535)
+    deny("fixture identity invalid");
+  return value;
+}
+#endif
+
+int main(int argc, char **argv) {
+  if (geteuid() != 0) deny("root-installed caller required");
+#ifdef TK_PREVIEW_FIXTURE
+  if (getuid() != 0 || argc != 8 || strcmp(argv[1], "fixture"))
+    deny("fixture arguments invalid");
+  uid_t uid = numeric(argv[2]);
+  gid_t gid = numeric(argv[3]);
+  const char *root = argv[4], *scratch = argv[5], *expo = argv[6];
+  if (strncmp(root, "/tmp/", 5) || strncmp(scratch, root, strlen(root)) ||
+      strncmp(expo, root, strlen(root)) || argv[7][0] != '/')
+    deny("fixture paths invalid");
+  if (chdir(root)) deny("fixture root unavailable");
+  confine(root, scratch, expo, true);
+  drop(uid, gid);
+  environment(scratch, "/nonexistent", true, expo, NULL, NULL, NULL);
+  close_fds();
+  char *const command[] = { "/usr/bin/python3", "-I", "-S", argv[7], NULL };
+  execve(command[0], command, environ);
+#else
+  struct passwd *controller = getpwnam("node");
+  if (!controller || getuid() != controller->pw_uid || !getuid())
+    deny("trusted controller identity required");
+  if (argc < 5 || argc > 6 || !name_ok(argv[2]) || !name_ok(argv[3]) ||
+      !uuid_ok(argv[4])) deny("preview arguments invalid");
+  bool install = !strcmp(argv[1], "install");
+  bool whoami = !strcmp(argv[1], "whoami");
+  bool metro = !strcmp(argv[1], "metro");
+  if ((!install && !whoami && !metro) || (metro != (argc == 6)))
+    deny("preview operation denied");
+  if (metro && strcmp(argv[5], "8081") && strcmp(argv[5], "8082") &&
+      strcmp(argv[5], "8083") && strcmp(argv[5], "8084") &&
+      strcmp(argv[5], "8085")) deny("preview port denied");
+  struct passwd *worker = getpwnam("tkpreview");
+  if (!worker || !worker->pw_uid || !worker->pw_gid) deny("preview UID unavailable");
+  uid_t uid = worker->pw_uid;
+  gid_t gid = worker->pw_gid;
+  if (chdir(PREVIEW_ROOT)) deny("managed checkout unavailable");
+  confine(PREVIEW_ROOT, SCRATCH, EXPO_HOME, !install);
+  drop(uid, gid);
+  environment(SCRATCH, worker->pw_dir, !install, EXPO_HOME, argv[2], argv[3], argv[4]);
+  close_fds();
+  if (install) {
+    char *const command[] = { "/usr/local/bin/npm", "ci", "--no-audit", "--no-fund", NULL };
+    execve(command[0], command, environ);
+  } else if (whoami) {
+    char *const command[] = { PREVIEW_ROOT "/node_modules/.bin/expo", "whoami", NULL };
+    execve(command[0], command, environ);
+  } else {
+    char *const command[] = { "/usr/local/bin/npm", "run", "mobile", "--", "--port", argv[5], NULL };
+    execve(command[0], command, environ);
+  }
+#endif
+  deny("preview executable unavailable");
+}
