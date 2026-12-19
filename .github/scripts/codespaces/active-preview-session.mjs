@@ -18,7 +18,7 @@ import { selectOwnerPreview } from './authorize-codespaces-preview.mjs';
 import { verifyServedSource } from './verify-codespace-served-source.mjs';
 import { checkLiveSourceTree, checkLiveSourceTreeAsync } from './verify-preview-source-tree.mjs';
 
-const ROOT = '/workspaces/TK-Money';
+const ROOT = '/var/lib/tk-money-preview/checkout';
 const REPO = 'im-tnyx/TK-Money';
 const PUBLIC_REMOTE = 'https://github.com/' + REPO;
 const STATE = join(homedir(), '.cache', 'tk-money-expo-preview');
@@ -322,6 +322,19 @@ function assertContext(name, id) {
   try { realRoot = realpathSync(ROOT); }
   catch { deny('ACTIVE_WORKSPACE_DENIED'); }
   if (realRoot !== ROOT) deny('ACTIVE_WORKSPACE_DENIED');
+}
+
+// Manual disarm performs no PR metadata read. The trusted runner verifies
+// name, immutable ID, display name, owner and repository through the provider
+// API before SSH. The remote half requires no provider-local GitHub token.
+export function requireManualDisarmContext(name, id, realpath = realpathSync) {
+  if (process.platform !== 'linux') deny('ACTIVE_PLATFORM_DENIED');
+  if (name !== 'studious-system-q7wgpqqg9rwp3rqp' || id !== '54599444')
+    deny('ACTIVE_MANUAL_IDENTITY_DENIED');
+  let observed;
+  try { observed = realpath(ROOT); }
+  catch { deny('ACTIVE_WORKSPACE_DENIED'); }
+  if (observed !== ROOT) deny('ACTIVE_WORKSPACE_DENIED');
 }
 
 function bootIdentity() {
@@ -903,9 +916,9 @@ export async function runWorker() {
 export async function control(args) {
   if (process.argv[1] !== '-' || !import.meta.url.startsWith('data:')) deny('ACTIVE_TRUSTED_STREAM_REQUIRED');
   const [mode, name, id, ...rest] = args;
-  takeLocalMetadataToken();
-  assertContext(name, id);
   if (mode === 'disarm' && rest.length === 0) {
+    takeLocalMetadataToken();
+    requireManualDisarmContext(name, id);
     await withStartupLock(STATE, async () => {
       revoke();
       if (recoverInterruptedRefresh(PENDING, name, id)) {

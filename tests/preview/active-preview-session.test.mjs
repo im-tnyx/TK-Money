@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import {
   eligibleActivePR, publicApiUrl, workerEnvironment, publicGitEnvironment,
   validSession, readSession, writeSession, refreshActiveRevision, runSessionCycle, requireWorkerReady, runWorker,
-  createMetadataReader, takeLocalMetadataToken, activeDiagnostic,
+  createMetadataReader, takeLocalMetadataToken, activeDiagnostic, requireManualDisarmContext,
   readPendingRefresh, recoverInterruptedRefresh, beginPendingRefresh, finishPendingRefresh, retargetPendingRefresh,
   prepareSource, prepareEventSource, refreshRetryDelay, requireIdleGit, createEventCycleCallbacks, createEventReceiverBinding,
 } from '../../.github/scripts/codespaces/active-preview-session.mjs';
@@ -35,6 +35,16 @@ const pr = (sha = next, extra = {}) => ({ number: 22, state: 'open', changed_fil
   user: { id: 271889561, login: 'im-tnyx' },
   head: { repo, ref: session.branch, sha }, base: { repo, ref: 'main', sha: base }, ...extra });
 const selected = { number: 22, head: next, base, mergeBase: base };
+
+test('manual disarm verifies pinned Codespace identity and checkout without a local token', () => {
+  const root = '/var/lib/tk-money-preview/checkout';
+  const accept = () => root;
+  assert.doesNotThrow(() => requireManualDisarmContext('studious-system-q7wgpqqg9rwp3rqp', '54599444', accept));
+  assert.throws(() => requireManualDisarmContext('another-codespace', '54599444', accept), /IDENTITY_DENIED/);
+  assert.throws(() => requireManualDisarmContext('studious-system-q7wgpqqg9rwp3rqp', '1', accept), /IDENTITY_DENIED/);
+  assert.throws(() => requireManualDisarmContext('studious-system-q7wgpqqg9rwp3rqp', '54599444', () => '/tmp'),
+    /WORKSPACE_DENIED/);
+});
 
 function fixture(overrides = {}) {
   const events = [];
@@ -167,9 +177,10 @@ test('trusted packed worker is built from infrastructure files and never starts 
   const workflow = createRequire(import.meta.url)('js-yaml').load(read('.github/workflows/expo-pr-preview.yml'));
   assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
   const live = workflow.jobs.codespaces_live.steps.map(step => step.run ?? '').join('\n');
-  const disarm = 'run-active-preview-login.mjs disarm';
-  const activate = 'run-active-preview-login.mjs activate';
+  const disarm = 'node --input-type=module - disarm "$CODESPACE_NAME" "$CODESPACE_ID"';
+  const activate = 'node --input-type=module - activate';
   assert.ok(live.includes(disarm) && live.indexOf(disarm) < live.indexOf('codespace cp'));
+  assert.doesNotMatch(live, /run-active-preview-login\.mjs disarm/);
   assert.ok(!live.includes(activate));
   assert.match(live, /trusted-metro-source-probe\.mjs/);
   assert.doesNotMatch(worker, /POLL_MS|active-preview-worker\.mjs|for\s*\(\s*;;\s*\)/);
@@ -202,8 +213,11 @@ test('packed controller executes its full import graph and disarms under real Li
     const root = new URL('../../', import.meta.url);
     // The production program uses a fixed Codespace path. Only this fixture
     // replaces it in the packed graph with an isolated synthetic workspace.
-    const program = buildActivePreviewProgram(path =>
-      readFileSync(new URL(path, root), 'utf8').replaceAll('/workspaces/TK-Money', project));
+    const fixtureCode = path => readFileSync(new URL(path, root), 'utf8')
+      .replaceAll('/var/lib/tk-money-preview/checkout', project)
+      .replaceAll('studious-system-q7wgpqqg9rwp3rqp', 'fixture-preview')
+      .replaceAll('54599444', '42');
+    const program = buildActivePreviewProgram(fixtureCode);
     const context = { HOME: home, PATH: process.env.PATH, CODESPACES: 'true',
       CODESPACE_NAME: 'fixture-preview' };
     const execute = (name, id, env, input = program) =>
@@ -222,16 +236,12 @@ test('packed controller executes its full import graph and disarms under real Li
       return env;
     };
     for (const [name, id, env, code] of [
-      ['fixture-preview', '42', without('CODESPACES'), 'ACTIVE_CODESPACES_ENV_DENIED'],
-      ['fixture-preview', '42', { ...context, CODESPACES: 'false' }, 'ACTIVE_CODESPACES_ENV_DENIED'],
-      ['fixture-preview', '42', without('CODESPACE_NAME'), 'ACTIVE_CODESPACE_NAME_MISSING'],
-      ['fixture-preview', '42', { ...context, CODESPACE_NAME: 'untrusted-fixture-value' }, 'ACTIVE_CODESPACE_NAME_MISMATCH'],
-      ['different-preview', '42', context, 'ACTIVE_CODESPACE_NAME_MISMATCH'],
-      ['invalid/name', '42', context, 'ACTIVE_CODESPACE_NAME_DENIED'],
+      ['different-preview', '42', context, 'ACTIVE_MANUAL_IDENTITY_DENIED'],
+      ['invalid/name', '42', context, 'ACTIVE_MANUAL_IDENTITY_DENIED'],
       ['automatic-orbit-jjxwq55wqr5gcj7gj', '42',
-        { ...context, CODESPACE_NAME: 'automatic-orbit-jjxwq55wqr5gcj7gj' }, 'ACTIVE_CODESPACE_NAME_DENIED'],
-      ['fixture-preview', '0', context, 'ACTIVE_CODESPACE_ID_DENIED'],
-      ['fixture-preview', '9007199254740992', context, 'ACTIVE_CODESPACE_ID_DENIED'],
+        context, 'ACTIVE_MANUAL_IDENTITY_DENIED'],
+      ['fixture-preview', '0', context, 'ACTIVE_MANUAL_IDENTITY_DENIED'],
+      ['fixture-preview', '9007199254740992', context, 'ACTIVE_MANUAL_IDENTITY_DENIED'],
     ]) {
       assertDenied(execute(name, id, env), code);
     }
@@ -242,16 +252,14 @@ test('packed controller executes its full import graph and disarms under real Li
     }), 'ACTIVE_POLLING_DISABLED');
     const alias = join(dir, 'alias');
     symlinkSync(project, alias, 'dir');
-    const aliasedProgram = buildActivePreviewProgram(path =>
-      readFileSync(new URL(path, root), 'utf8').replaceAll('/workspaces/TK-Money', alias));
+    const aliasedProgram = buildActivePreviewProgram(path => fixtureCode(path).replaceAll(project, alias));
     assertDenied(execute('fixture-preview', '42', context, aliasedProgram), 'ACTIVE_WORKSPACE_DENIED');
     // Only the controller's root is absent. Its packed dependencies still load
     // from the valid fixture so the realpath exception reaches assertContext.
     const missing = join(dir, 'missing-workspace');
     assert.equal(existsSync(missing), false);
-    const missingProgram = buildActivePreviewProgram(path =>
-      readFileSync(new URL(path, root), 'utf8').replaceAll('/workspaces/TK-Money',
-        path === '.github/scripts/codespaces/active-preview-session.mjs' ? missing : project));
+    const missingProgram = buildActivePreviewProgram(path => fixtureCode(path).replaceAll(project,
+      path === '.github/scripts/codespaces/active-preview-session.mjs' ? missing : project));
     assertDenied(execute('fixture-preview', '42', context, missingProgram), 'ACTIVE_WORKSPACE_DENIED');
     assert.equal(existsSync(missing), false);
     // Override the platform only in the isolated test child, before control().
@@ -261,6 +269,10 @@ test('packed controller executes its full import graph and disarms under real Li
     const result = execute('fixture-preview', '42', context);
     assert.equal(result.status, 0, 'trusted packed controller failed to load/disarm');
     assert.match(result.stdout, /ACTIVE_SESSION_DISARMED/);
+    const withoutCodespacesContext = { ...without('CODESPACES') };
+    delete withoutCodespacesContext.CODESPACE_NAME;
+    assert.equal(execute('fixture-preview', '42', withoutCodespacesContext).status, 0,
+      'manual disarm must not depend on provider-local token or environment flags');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

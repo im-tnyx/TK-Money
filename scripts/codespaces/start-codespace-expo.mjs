@@ -13,25 +13,49 @@ import {
   commandSessionHasLiveMember, currentBootId, groupListener, inspectManagedMetro, isMobileCommand, listeners, metroGroup,
   ownedMetro, processIdentity, processStat, readManagedRecordSnapshot, retryOwnership, runSettledPreviewCommand,
   METRO_CUSTODY_FILE, readMetroCustodySnapshot, requireRunningMetroCustody, requireSettledMetroCustody,
-  requireSupervisedMetroIdentity,
+  requireSupervisedMetroIdentity, runtimeMetroUid,
 } from '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
 
 export { isMobileCommand };
 
 const packed = import.meta.url.startsWith('data:');
 const streamed = process.argv[1] === '-' || packed;
-const ROOT = streamed ? '/workspaces/TK-Money' : resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const ROOT = streamed ? '/var/lib/tk-money-preview/checkout' : resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const STATE = join(homedir(), '.cache', 'tk-money-expo-preview');
 const PID_FILE = join(STATE, 'metro.json');
 const DEPENDENCY_MARKER = join(STATE, 'preview-dependency-manifests.sha256');
 export const ACTIVE_REFRESH_PENDING_FILE = 'active-refresh-pending.json';
 const LOG_FILE = join(STATE, 'metro.log');
 const PORT = 8081;
+const RESTRICTED_LAUNCHER = '/usr/local/libexec/tk-money-preview/restricted-preview';
+const TRUSTED_SSH_SHELL = '/usr/local/libexec/tk-money-preview/trusted-ssh-shell';
 const START_TIMEOUT_MS = 180_000;
 const MANUAL_START_TIMEOUT_MS = 90_000;
 const TERM_TIMEOUT_MS = 10_000;
 const KILL_TIMEOUT_MS = 5_000;
 export const INSTALL_TIMEOUT_MS = 10 * 60_000;
+
+export function restrictedRuntimeCommand(mode, project = resolveExpoProject(), port) {
+  if (!['install', 'whoami', 'metro'].includes(mode) ||
+      (mode === 'metro' && (!Number.isInteger(port) || port < 8081 || port > 8085)) ||
+      (mode !== 'metro' && port !== undefined)) throw Error('PREVIEW_WORKER_OPERATION_DENIED');
+  return [RESTRICTED_LAUNCHER, [mode, project.owner, project.slug, project.projectId,
+    ...(mode === 'metro' ? [String(port)] : [])]];
+}
+
+function requireRuntimeBoundary() {
+  if (!streamed) return;
+  const launcher = lstatSync(RESTRICTED_LAUNCHER, { throwIfNoEntry: false });
+  const shell = lstatSync(TRUSTED_SSH_SHELL, { throwIfNoEntry: false });
+  const node = readFileSync('/etc/passwd', 'utf8').split('\n')
+    .filter(line => line.startsWith('node:'));
+  if (!launcher?.isFile() || launcher.uid !== 0 || (launcher.mode & 0o7777) !== 0o4755 ||
+      !shell?.isFile() || shell.uid !== 0 || (shell.mode & 0o7777) !== 0o755 ||
+      node.length !== 1 || node[0].split(':')[6] !== TRUSTED_SSH_SHELL) {
+    throw Error('PREVIEW_BOUNDARY_NOT_INSTALLED');
+  }
+  runtimeMetroUid();
+}
 
 export function parseStartTicks(stat) {
   const marker = stat.lastIndexOf(')');
@@ -75,7 +99,7 @@ export function validWhoami(result, expectedOwner = resolveExpoProject().owner) 
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
-export function checkStartupIdentity(pid, startTicks, proc, projectRoot = ROOT, uid = process.getuid()) {
+export function checkStartupIdentity(pid, startTicks, proc, projectRoot = ROOT, uid = runtimeMetroUid()) {
   if (!proc) return false;
   if (proc.pid !== pid || proc.startTicks !== startTicks) {
     throw Error('PID_REUSED: Metro startup PID no longer identifies the spawned process.');
@@ -284,8 +308,11 @@ export function requireCompleteDependencies(marker = DEPENDENCY_MARKER) {
 export function installLockedDependencies(marker, stamp, root = ROOT, run = spawnSync) {
   if (!/^[0-9a-f]{64}$/.test(stamp)) throw Error('DEPENDENCY_STAMP_INVALID');
   writeDependencyStamp(marker, INCOMPLETE_DEPENDENCIES);
-  const install = run('npm', ['ci', '--no-audit', '--no-fund'], {
-    cwd: root, stdio: 'inherit', timeout: INSTALL_TIMEOUT_MS, env: previewProcessEnvironment(),
+  const [file, args] = streamed ? restrictedRuntimeCommand('install')
+    : ['npm', ['ci', '--no-audit', '--no-fund']];
+  const install = run(file, args, {
+    cwd: root, stdio: streamed ? ['ignore', 'inherit', 'inherit'] : 'inherit',
+    timeout: INSTALL_TIMEOUT_MS, env: previewProcessEnvironment(),
   });
   if (install.error?.code === 'ETIMEDOUT') throw Error('DEPENDENCY_TIMEOUT: Locked dependency installation exceeded 10 minutes; retry after checking the install.');
   if (install.status !== 0 || install.error) throw Error('Unable to install locked preview dependencies.');
@@ -592,7 +619,8 @@ function requireExpoAccount() {
   if (!existsSync(bin)) {
     throw new Error('Expo CLI is missing. Run npm ci --no-audit --no-fund in this Codespace.');
   }
-  const result = spawnSync(bin, ['whoami'], {
+  const [file, args] = streamed ? restrictedRuntimeCommand('whoami') : [bin, ['whoami']];
+  const result = spawnSync(file, args, {
     cwd: ROOT, timeout: 20_000, encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...previewProcessEnvironment(), EXPO_NO_TELEMETRY: '1' },
@@ -649,7 +677,10 @@ finally:
 `;
 
 export function signalMetroGroup(pid, group, name) {
-  const result = spawnSync('/usr/bin/python3', ['-I', '-c', PIDFD_SIGNAL, String(pid), name], {
+  const file = streamed ? RESTRICTED_LAUNCHER : '/usr/bin/python3';
+  const args = streamed ? ['signal', String(pid), name]
+    : ['-I', '-c', PIDFD_SIGNAL, String(pid), name];
+  const result = spawnSync(file, args, {
     input: JSON.stringify([...group]), stdio: ['pipe', 'ignore', 'ignore'], timeout: 5000,
   });
   if (result.status === 3) throw Error('SIGNAL_IDENTITY_CHANGED: Managed process identity changed before signaling.');
@@ -962,10 +993,14 @@ export async function startAttempt(fingerprint, manual, preferredPort, checkpoin
   let child, supervisor;
   try {
     if (checkpoint) { supervisor = launchPersistentMetro(port, logFd); child = supervisor.child; }
-    else child = spawn('npm', ['run', 'mobile', '--', '--port', String(port)], {
+    else {
+      const [file, args] = streamed ? restrictedRuntimeCommand('metro', resolveExpoProject(), port)
+        : ['npm', ['run', 'mobile', '--', '--port', String(port)]];
+      child = spawn(file, args, {
       cwd: ROOT, detached: true, stdio: ['ignore', logFd, logFd],
       env: metroChildEnvironment(),
-    });
+      });
+    }
   } finally {
     closeSync(logFd);
   }
@@ -1162,6 +1197,7 @@ async function main() {
   if (process.platform !== 'linux' || !existsSync('/proc')) {
     throw new Error('This managed starter supports Linux Codespaces only.');
   }
+  requireRuntimeBoundary();
   const flags = process.argv.slice(2);
   if ((flags.length === 3 || flags.length === 4) && flags[0] === '--sync-selected') {
     const [, before, target, mode] = flags;

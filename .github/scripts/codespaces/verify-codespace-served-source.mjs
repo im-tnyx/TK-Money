@@ -6,7 +6,7 @@ import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { requirePreviewListener, runSettledPreviewCommand } from './preflight-pr-codespaces-preview.mjs';
 
-const ROOT = '/workspaces/TK-Money';
+const ROOT = '/var/lib/tk-money-preview/checkout';
 const LIMIT = 96 * 1024 * 1024;
 const MODULE = /^src\/(?:[^/\x00-\x1f]+\/)*[^/\x00-\x1f]+\.(?:[cm]?js|jsx|ts|tsx|json)$/u;
 

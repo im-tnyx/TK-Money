@@ -3,7 +3,7 @@
 set -euo pipefail
 readonly expected_sha="${1:-}"
 readonly expected_remote="https://github.com/im-tnyx/TK-Money"
-readonly root="/workspaces/TK-Money"
+readonly root="/var/lib/tk-money-preview/checkout"
 [[ "$expected_sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
 cd "$root"
 origin="$(git remote get-url origin)"
@@ -20,7 +20,11 @@ fi
   echo 'Refusing preview: Codespace has unsaved work.' >&2
   exit 1
 }
-current_sha="$(git rev-parse HEAD)"
+current_sha="$(git rev-parse --verify 'HEAD^{commit}' 2>/dev/null || true)"
+if [[ -z "$current_sha" ]]; then
+  echo 'REFRESH_REQUIRED'
+  exit 0
+fi
 if [[ "$current_sha" == "$expected_sha" ]]; then
   echo 'EXACT_SHA'
 else

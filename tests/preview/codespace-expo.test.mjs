@@ -7,8 +7,25 @@ import { dirname, resolve, join } from 'node:path';
 import { test } from 'node:test';
 import {
   isMobileCommand, metroChildEnvironment, metroReady, parseStartTicks, recordMatches, previewAction,
-  tunnelReady, validExpoGoTunnel, validWhoami,
+  tunnelReady, validExpoGoTunnel, validWhoami, restrictedRuntimeCommand,
 } from '../../scripts/codespaces/start-codespace-expo.mjs';
+import { runtimeMetroUid } from '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
+
+test('manual worker launcher accepts only fixed Expo operations and a restricted UID', () => {
+  const identity = { owner: 'synthetic-owner', slug: 'synthetic-app',
+    projectId: '11111111-1111-4111-8111-111111111111' };
+  const launcher = '/usr/local/libexec/tk-money-preview/restricted-preview';
+  assert.deepEqual(restrictedRuntimeCommand('install', identity),
+    [launcher, ['install', identity.owner, identity.slug, identity.projectId]]);
+  assert.deepEqual(restrictedRuntimeCommand('metro', identity, 8083),
+    [launcher, ['metro', identity.owner, identity.slug, identity.projectId, '8083']]);
+  assert.throws(() => restrictedRuntimeCommand('metro', identity, 8086), /OPERATION_DENIED/);
+  assert.throws(() => restrictedRuntimeCommand('exec', identity), /OPERATION_DENIED/);
+  assert.equal(runtimeMetroUid(() => 'tkpreview:x:2001:2001::/home/tkpreview:/usr/sbin/nologin\n', true), 2001);
+  assert.throws(() => runtimeMetroUid(() => '', true), /WORKER_IDENTITY_DENIED/);
+  assert.throws(() => runtimeMetroUid(() => `tkpreview:x:${process.getuid()}:2001::/home/tkpreview:/usr/sbin/nologin\n`, true),
+    /WORKER_IDENTITY_DENIED/);
+});
 
 async function withServer(handler, check) {
   const server = createServer(handler);
