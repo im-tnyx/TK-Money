@@ -12,12 +12,12 @@ const PUBKEY = /^[A-Za-z0-9_-]{43}$/;
 const READONLY_TOKEN = /^(?:ghs_[A-Za-z0-9]{20,252}|github_pat_[A-Za-z0-9_]{22,255})$/;
 const CODESPACE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-const SSH_DEMUX = [
+export const SSH_DEMUX = [
   'import os, subprocess, sys',
   'hdr = sys.stdin.buffer.readline().decode("ascii").split()',
   'if len(hdr) != 2: sys.exit(2)',
   'plen, slen = int(hdr[0]), int(hdr[1])',
-  'if plen < 1 or plen > 2097152 or slen < 1 or slen > 16384: sys.exit(2)',
+  'if plen < 1 or plen > 8388608 or slen < 1 or slen > 16384: sys.exit(2)',
   'prog = sys.stdin.buffer.read(plen)',
   'sec = sys.stdin.buffer.read(slen)',
   'if len(prog) != plen or len(sec) != slen: sys.exit(2)',
@@ -30,10 +30,20 @@ const SSH_DEMUX = [
   'sys.exit(p.returncode)',
 ].join('\n');
 
+const GH_CHILD_ALLOWLIST = ['GH_TOKEN', 'PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'RUNNER_TEMP'];
+
+export function ghChildEnv(env = process.env) {
+  const clean = {};
+  for (const key of GH_CHILD_ALLOWLIST) {
+    if (typeof env[key] === 'string' && env[key].length > 0) clean[key] = env[key];
+  }
+  return clean;
+}
+
 export function buildFramedActivationInput(program, payloadJson) {
   const progBuf = Buffer.from(program, 'utf8');
   const secBuf = Buffer.from(payloadJson, 'utf8');
-  if (!progBuf.length || progBuf.length > 2 * 1024 * 1024 ||
+  if (!progBuf.length || progBuf.length > 8 * 1024 * 1024 ||
       !secBuf.length || secBuf.length > 16384) {
     throw Error('ACTIVE_EVENT_INPUT_DENIED');
   }
@@ -71,21 +81,22 @@ export async function activatePreviewEvent({
   env,
   program,
   capturedPr,
+  runGh = execFileSync,
   verifyCodespace = (name, id) => {
-    const metadata = JSON.parse(execFileSync('gh', ['api', `/user/codespaces/${name}`], {
+    const metadata = JSON.parse(runGh('gh', ['api', `/user/codespaces/${name}`], {
       encoding: 'utf8', timeout: 20_000, maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
-      env,
+      env: ghChildEnv(env),
     }));
     requireDedicatedPreviewCodespace(metadata, name, id);
     return metadata;
   },
-  runSsh = (name, id, framedInput) => execFileSync('gh', [
+  runSsh = (name, id, framedInput) => runGh('gh', [
     'codespace', 'ssh', '--codespace', name, '--',
     '/usr/bin/python3', '-I', '-S', '-c', SSH_DEMUX, name, id,
   ], {
     input: framedInput, encoding: 'utf8', timeout: 90_000, maxBuffer: 1024 * 1024,
     stdio: ['pipe', 'pipe', 'pipe'],
-    env,
+    env: ghChildEnv(env),
   }),
   request = fetch,
   now = Date.now,

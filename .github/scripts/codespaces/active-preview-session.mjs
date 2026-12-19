@@ -62,8 +62,15 @@ function requireLocalMetadataToken(token) {
   return token;
 }
 
-// Repository-scoped read-only metadata credential interface (contents:read and
-// pull_requests:read only). Never accepts ghu_/gho_/ghp_/CODESPACES_TOKEN/EXPO_TOKEN.
+// Dedicated repository-scoped read-only metadata credential interface.
+// Preferred: fine-grained PAT restricted solely to im-tnyx/TK-Money with
+// Contents (Read-only) and Pull Requests (Read-only). Alternative: short-lived
+// GitHub App installation token (ghs_, 1h TTL) with the same minimal scope.
+// Token prefixes check syntax only, not authorization or repo scope.
+// Expiry (401) / denial (403) fails closed, revokes the session and exits
+// without renewal or polling; rotation requires updating the environment secret
+// and re-running manual workflow_dispatch codespaces_live. Never accepts
+// ghu_/gho_/ghp_/CODESPACES_TOKEN/EXPO_TOKEN or Attribution App 5032971.
 export function requireScopedMetadataToken(token) {
   if (typeof token !== 'string' ||
       (!/^ghs_[A-Za-z0-9]{20,252}$/.test(token) && !/^github_pat_[A-Za-z0-9_]{22,255}$/.test(token))) {

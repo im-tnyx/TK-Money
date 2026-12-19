@@ -210,4 +210,29 @@ test('relay stop fence never blocks unconditional Codespace shutdown on outage o
   assert.deepEqual(ok, { fenced: true, revision: 4, state: 'idle' });
   assert.match(logs.join('\n'), /RELAY_STOP_UNAVAILABLE/);
   assert.match(logs.join('\n'), /RELAY_STOP_FENCED/);
+
+  const { createStopCodespacesApi } = await import('../../.github/scripts/codespaces/stop-dedicated-preview.mjs');
+  let capturedStopEnv;
+  const stopApi = createStopCodespacesApi({
+    GH_TOKEN: 'sentinel-gh-stop',
+    PATH: '/usr/bin',
+    HOME: '/home/runner',
+    LANG: 'C.UTF-8',
+    LC_ALL: 'C.UTF-8',
+    TMPDIR: '/tmp',
+    RUNNER_TEMP: '/tmp/runner',
+    RELAY_ADMISSION_PRIVATE_KEY: 'SENTINEL_PRIVATE_KEY',
+    PREVIEW_METADATA_TOKEN: 'SENTINEL_META_TOKEN',
+    PR_READ_TOKEN: 'SENTINEL_PR_TOKEN',
+    EXPO_TOKEN: 'SENTINEL_EXPO_TOKEN',
+    HTTP_PROXY: 'http://proxy.invalid:8080',
+  }, (_bin, _args, opts) => {
+    capturedStopEnv = opts.env;
+    return JSON.stringify({ state: 'Shutdown' });
+  });
+  assert.deepEqual(stopApi('GET', '/user/codespaces/fixture'), { state: 'Shutdown' });
+  assert.deepEqual(capturedStopEnv, {
+    GH_TOKEN: 'sentinel-gh-stop', PATH: '/usr/bin', HOME: '/home/runner',
+    LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', TMPDIR: '/tmp', RUNNER_TEMP: '/tmp/runner',
+  });
 });

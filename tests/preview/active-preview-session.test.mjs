@@ -18,8 +18,9 @@ import { buildActivePreviewProgram } from '../../.github/scripts/codespaces/buil
 import { openActiveEventLifecycle, openControllerEventLifecycle, openTrustedEventLifecycle } from '../../.github/scripts/codespaces/event-relay/lifecycle.mjs';
 import { createManualIssuer } from '../../.github/scripts/codespaces/event-relay/issuer.mjs';
 import { base64url } from '../../.github/scripts/codespaces/event-relay/protocol.mjs';
-import { activatePreviewEvent, buildFramedActivationInput } from '../../.github/scripts/codespaces/activate-pr-preview-event.mjs';
-import { webcrypto } from 'node:crypto';
+import { createHash, webcrypto } from 'node:crypto';
+import { createServer } from 'node:http';
+import { activatePreviewEvent, buildFramedActivationInput, ghChildEnv, SSH_DEMUX } from '../../.github/scripts/codespaces/activate-pr-preview-event.mjs';
 import { requireSourceDiff } from '../../.github/scripts/codespaces/verify-preview-source-tree.mjs';
 import { ACTIVE_REFRESH_PENDING_FILE, installLockedDependencies,
   requireCompleteDependencies, requireNoInterruptedRefresh, withStartupLock } from '../../scripts/codespaces/start-codespace-expo.mjs';
@@ -1466,4 +1467,296 @@ test('runner event activation enforces scoped metadata token, frames stdio secur
     runSsh: () => { throw Error('ssh failed'); },
   }), /ssh failed/);
   assert.equal(stopFenced, true);
+
+  // Default verifyCodespace and runSsh wrappers must isolate gh child env to strict allowlist.
+  const fullEnv = {
+    ...env,
+    PATH: '/usr/bin:/bin', HOME: '/home/runner', LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8',
+    TMPDIR: '/tmp', RUNNER_TEMP: '/tmp/runner',
+    PR_READ_TOKEN: 'SENTINEL_PR_READ_TOKEN',
+    EXPO_TOKEN: 'SENTINEL_EXPO_TOKEN',
+    HTTP_PROXY: 'http://proxy.invalid:8080',
+    HTTPS_PROXY: 'https://proxy.invalid:8443',
+    ALL_PROXY: 'socks5://proxy.invalid:1080',
+    NODE_OPTIONS: '--require=/tmp/evil.cjs',
+    GITHUB_TOKEN: 'SENTINEL_GITHUB_TOKEN',
+  };
+  assert.deepEqual(ghChildEnv(fullEnv), {
+    GH_TOKEN: 'cs_runner_only', PATH: '/usr/bin:/bin', HOME: '/home/runner',
+    LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', TMPDIR: '/tmp', RUNNER_TEMP: '/tmp/runner',
+  });
+  const observedChildEnvs = [];
+  let ghCall = 0;
+  await activatePreviewEvent({
+    env: fullEnv,
+    program: '/* packed-program */',
+    capturedPr,
+    request: async (_url, opts) => {
+      ghCall++;
+      if (ghCall === 1) return new Response(JSON.stringify({ revision: 0, state: 'idle' }), { status: 200 });
+      const ctl = JSON.parse(Buffer.from(opts.headers.authorization.split('.')[1], 'base64url').toString('utf8'));
+      return new Response(JSON.stringify({
+        revision: 1, highWater: ctl.admission.iat, generation: ctl.admission.generation, state: 'reserved',
+      }), { status: 200 });
+    },
+    runGh: (bin, args, opts) => {
+      assert.equal(bin, 'gh');
+      observedChildEnvs.push({ sub: args[0], env: opts.env });
+      if (args[0] === 'api') {
+        return JSON.stringify({
+          name: session.name, id: Number(session.id), display_name: 'TK Money PR Preview Only',
+          repository: { full_name: 'im-tnyx/TK-Money' }, owner: { login: 'im-tnyx' }, state: 'Available',
+        });
+      }
+      const text = opts.input.toString('utf8');
+      const nl = text.indexOf('\n');
+      const [plen, slen] = text.slice(0, nl).split(' ').map(Number);
+      const sec = JSON.parse(text.slice(nl + 1).slice(plen, plen + slen));
+      return `ACTIVE_EVENT_ACTIVATED: generation=${sec.expected.generation} pr=${session.pr}\n`;
+    },
+  });
+  assert.deepEqual(observedChildEnvs.map(c => c.sub), ['api', 'api', 'codespace', 'api']);
+  for (const { env: childEnv } of observedChildEnvs) {
+    assert.deepEqual(childEnv, ghChildEnv(fullEnv));
+    for (const forbidden of [
+      'RELAY_ADMISSION_PRIVATE_KEY', 'PREVIEW_METADATA_TOKEN', 'PR_READ_TOKEN',
+      'EXPO_TOKEN', 'ADMISSION_PUBLIC_KEY', 'HTTP_PROXY', 'HTTPS_PROXY',
+      'ALL_PROXY', 'NODE_OPTIONS', 'GITHUB_TOKEN',
+    ]) assert.equal(Object.hasOwn(childEnv, forbidden), false);
+  }
 });
+
+test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isolation, lock interruption and disarm',
+  { skip: process.platform !== 'linux', timeout: 30000 }, async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'tk-real-detached-'));
+    const project = join(dir, 'project');
+    const home = join(dir, 'home');
+    const state = join(home, '.cache', 'tk-money-expo-preview');
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    mkdirSync(join(project, 'config'), { recursive: true });
+    mkdirSync(join(project, 'src'), { recursive: true });
+    mkdirSync(join(project, 'node_modules'), { recursive: true });
+    mkdirSync(state, { recursive: true, mode: 0o700 });
+    chmodSync(home, 0o700);
+    const git = (...args) => execFileSync('git', args, { cwd: project, encoding: 'utf8' }).trim();
+    git('init', '--template=', '-b', 'main');
+    git('remote', 'add', 'origin', 'https://github.com/im-tnyx/TK-Money.git');
+    git('config', 'user.email', 'fixture@example.invalid');
+    git('config', 'user.name', 'Fixture');
+    writeFileSync(join(project, 'config/expo-project.json'), JSON.stringify({ owner: 'tnyx-23', slug: 'tanik' }));
+    writeFileSync(join(project, 'package-lock.json'), '{"lockfileVersion":3}\n');
+    writeFileSync(join(project, 'node_modules/.package-lock.json'), '{"lockfileVersion":3}\n');
+    writeFileSync(join(project, 'src/index.ts'), 'export const x = 1;\n');
+    git('add', '.');
+    git('commit', '-m', 'base');
+    const baseSha = git('rev-parse', 'HEAD');
+    writeFileSync(join(project, 'src/index.ts'), 'export const x = 2;\n');
+    git('add', '.');
+    git('commit', '-m', 'pr head');
+    const headSha = git('rev-parse', 'HEAD');
+    git('switch', '--detach', headSha);
+    const depStamp = createHash('sha256')
+      .update(execFileSync('git', ['show', `${headSha}:package-lock.json`], { cwd: project })).digest('hex');
+    writeFileSync(join(state, 'preview-dependency-manifests.sha256'), depStamp + '\n', { mode: 0o600 });
+    const custodyId = '77777777-7777-4777-8777-777777777777';
+    const metroBoot = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim();
+    const metroStat = readFileSync('/proc/' + process.pid + '/stat', 'utf8');
+    const metroTicks = metroStat.slice(metroStat.lastIndexOf(')') + 1).trim().split(/\s+/)[19];
+    writeFileSync(join(state, 'metro.json'), JSON.stringify({
+      pid: 999997, startTicks: metroTicks, bootId: metroBoot, port: 8084, custodyId,
+    }), { mode: 0o600 });
+    writeFileSync(join(state, 'metro-custody.jsonl'),
+      JSON.stringify({ version: 1, id: custodyId, bootId: metroBoot, initTicks: '10', port: 8084 }) + '\n' +
+      JSON.stringify({ version: 1, kind: 'launch', id: custodyId, supervisorPid: 999998, supervisorTicks: '10', pid: 999997, startTicks: metroTicks }) + '\n' +
+      JSON.stringify({ version: 1, kind: 'settled', id: custodyId, supervisorPid: 999998, supervisorTicks: '10', pid: 999997, startTicks: metroTicks, adopted: false, status: 0 }) + '\n',
+      { mode: 0o600 });
+
+    let holdNextPull = false, heldPullEntered, releaseHeldPull;
+    const apiServer = createServer(async (req, res) => {
+      if (req.url === '/repos/im-tnyx/TK-Money/pulls/22') {
+        if (holdNextPull) {
+          holdNextPull = false;
+          heldPullEntered();
+          await new Promise(resolve => { releaseHeldPull = resolve; });
+        }
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({
+          number: 22, state: 'open', changed_files: 1,
+          user: { id: 271889561, login: 'im-tnyx' },
+          head: { ref: 'feat/detached', sha: headSha, repo: { id: 1475367706, full_name: 'im-tnyx/TK-Money' } },
+          base: { ref: 'main', sha: baseSha, repo: { id: 1475367706, full_name: 'im-tnyx/TK-Money' } },
+        }));
+        return;
+      }
+      res.writeHead(404); res.end();
+    });
+    const sockets = [];
+    const wsServer = createServer();
+    wsServer.on('upgrade', (req, sock) => {
+      if (req.url !== '/connect') { sock.destroy(); return; }
+      const accept = createHash('sha1')
+        .update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
+        .digest('base64');
+      sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
+      sock.on('data', buf => { if (buf.length >= 2 && (buf[0] & 0x0f) === 0x08) sock.end(Buffer.from([0x88, 0x02, 0x03, 0xe8])); });
+      sockets.push(sock);
+    });
+    await new Promise(ok => apiServer.listen(0, '127.0.0.1', ok));
+    await new Promise(ok => wsServer.listen(0, '127.0.0.1', ok));
+    const apiPort = apiServer.address().port;
+    const wsPort = wsServer.address().port;
+    t.after(() => {
+      if (releaseHeldPull) releaseHeldPull();
+      for (const s of sockets) s.destroy();
+      wsServer.close();
+      apiServer.close();
+    });
+
+    const { publicKey, privateKey } = await webcrypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']);
+    const pub = base64url(new Uint8Array(await webcrypto.subtle.exportKey('raw', publicKey)));
+    const issuer = createManualIssuer({ privateKey, dispatch: {
+      GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_REF: 'refs/heads/main',
+      GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
+      GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx',
+      GITHUB_WORKFLOW_REF: 'im-tnyx/TK-Money/.github/workflows/expo-pr-preview.yml@refs/heads/main',
+      GITHUB_SHA: headSha, PREVIEW_OPERATION: 'codespaces_live',
+    } });
+    const rootUrl = new URL('../../', import.meta.url);
+    // Synthetic workspace, loopback HTTP/WS and boundary harness only inside this test's packed bundle.
+    const fixtureCode = path => readFileSync(new URL(path, rootUrl), 'utf8')
+      .replaceAll('/var/lib/tk-money-preview/checkout', project)
+      .replaceAll('studious-system-q7wgpqqg9rwp3rqp', 'fixture-preview')
+      .replaceAll('54599444', '42')
+      .replaceAll('https://api.github.com/repos/', `http://127.0.0.1:${apiPort}/repos/`)
+      .replace("const allowedProto = originUrl.protocol === 'https:' || (allowLoopback && loopback && originUrl.protocol === 'http:');",
+        "const allowedProto = originUrl.protocol === 'https:' || originUrl.protocol === 'http:';")
+      .replace("if (!allowedProto || (!allowLoopback && loopback)", "if (!allowedProto || false")
+      .replace("url.protocol !== 'https:' || url.origin !== origin",
+        "!['https:', 'http:'].includes(url.protocol) || url.origin !== origin")
+      .replace("url.protocol = 'wss:';", "url.protocol = url.protocol === 'http:' ? 'ws:' : 'wss:';")
+      .replace('try { requireRuntimeBoundary(); }', 'try { /* synthetic boundary fixture */ }')
+      .replace('return requireSupervisedPreviewListenerNow(snapshot.record);',
+        `return { pid: 999997, startTicks: ${JSON.stringify(metroTicks)}, bootId: ${JSON.stringify(metroBoot)}, port: 8084, custodyId: ${JSON.stringify(custodyId)} };`)
+      .replace('function requireEventMetroFence(candidate) {',
+        'function requireEventMetroFence(candidate) {\n  return true;')
+      .replace('if (event) await requirePreviewListener(session.metro, event.checkpoint);\n  else await requirePreviewListener(session.metro);', '');
+    const program = buildActivePreviewProgram(fixtureCode);
+    const sentinelMetaToken = 'ghs_SentinelMeta' + 'q'.repeat(24);
+    const launchCycle = async gen => {
+      const proposal = await issuer.reserve(0, {
+        pr: 22, branch: 'feat/detached', head: headSha, base: baseSha, mergeBase: baseSha,
+        codespace: 'fixture-preview', codespaceId: 42,
+      }, { generation: gen });
+      const admission = await proposal.release({
+        revision: 1, generation: gen, state: 'reserved', highWater: proposal.claims.iat,
+      });
+      const payload = JSON.stringify({
+        admission,
+        relayOrigin: `http://127.0.0.1:${wsPort}`,
+        publicKey: pub,
+        metadataToken: sentinelMetaToken,
+        expected: {
+          generation: gen, pr: 22, branch: 'feat/detached',
+          head: headSha, base: baseSha, mergeBase: baseSha,
+          codespace: 'fixture-preview', codespaceId: 42, platform: 'all',
+        },
+      });
+      const framed = buildFramedActivationInput(program, payload);
+      const res = await new Promise((resolve, reject) => {
+        const child = spawn('/usr/bin/python3', ['-I', '-S', '-c', SSH_DEMUX, 'fixture-preview', '42'], {
+          env: { PATH: process.env.PATH, HOME: home, LANG: 'C.UTF-8', TMPDIR: tmpdir() },
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+        let stdout = '', stderr = '';
+        const timer = setTimeout(() => { child.kill('SIGKILL'); reject(Error('SSH_DEMUX timeout')); }, 15000);
+        child.stdout.on('data', d => { stdout += d.toString('utf8'); });
+        child.stderr.on('data', d => { stderr += d.toString('utf8'); });
+        child.once('error', e => { clearTimeout(timer); reject(e); });
+        child.once('close', status => { clearTimeout(timer); resolve({ status, stdout, stderr }); });
+        child.stdin.end(framed);
+      });
+      assert.equal(res.status, 0, res.stderr.slice(-800));
+      assert.match(res.stdout, new RegExp(`ACTIVE_EVENT_ACTIVATED: generation=${gen} pr=22`));
+      assert.equal(res.stdout.includes(sentinelMetaToken), false);
+      assert.equal(res.stderr.includes(sentinelMetaToken), false);
+      assert.equal(res.stdout.includes(admission), false);
+    };
+
+    const gen1 = '11111111-1111-4111-8111-111111111111';
+    await launchCycle(gen1);
+    const session1 = JSON.parse(readFileSync(join(state, 'active-preview.json'), 'utf8'));
+    assert.equal(session1.generation, gen1);
+    assert.ok(Number.isSafeInteger(session1.workerPid) && session1.workerPid > 1);
+    assert.match(session1.workerTicks, /^[0-9]+$/);
+    const procEnv = readFileSync(`/proc/${session1.workerPid}/environ`, 'utf8');
+    const procCmd = readFileSync(`/proc/${session1.workerPid}/cmdline`, 'utf8');
+    assert.equal(procEnv.includes(sentinelMetaToken), false);
+    assert.equal(procEnv.includes('SENTINEL'), false);
+    assert.equal(procCmd.includes(sentinelMetaToken), false);
+    // Secret FD 3 and readiness FD 4 must be closed (fd 3 may only be reused as the live WebSocket socket).
+    const fsMod = await import('node:fs');
+    const fds = fsMod.readdirSync(`/proc/${session1.workerPid}/fd`);
+    assert.equal(fds.includes('4'), false);
+    if (fds.includes('3')) {
+      assert.match(fsMod.readlinkSync(`/proc/${session1.workerPid}/fd/3`), /^socket:\[/);
+    }
+
+    // Trigger in-flight commit refresh that holds eventLifecycleLock during HTTP metadata GET.
+    const heldPromise = new Promise(resolve => { heldPullEntered = resolve; });
+    holdNextPull = true;
+    const hint = Buffer.from(JSON.stringify({ v: 1, kind: 'refresh', generation: gen1, pr: 22, head: 'd'.repeat(40) }), 'utf8');
+    const hdr = hint.length < 126
+      ? Buffer.from([0x81, hint.length])
+      : Buffer.from([0x81, 126, (hint.length >> 8) & 0xff, hint.length & 0xff]);
+    sockets[0].write(Buffer.concat([hdr, hint]));
+    await heldPromise;
+    assert.equal(existsSync(join(state, 'active-refresh-pending.json')), true);
+    assert.equal(readFileSync(join(state, 'startup.lock'), 'utf8'), String(session1.workerPid));
+    const flockCheck = spawnSync('/usr/bin/flock', ['-n', '-E', '75', join(state, 'startup.flock'), '/bin/true']);
+    assert.equal(flockCheck.status, 75, 'daemon must hold startup.flock during in-flight reconciliation');
+
+    // Attempt concurrent disarm while daemon holds startup.flock, then interrupt daemon with SIGTERM.
+    const runDisarm = () => new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, ['--input-type=module', '-', 'disarm', 'fixture-preview', '42'], {
+        env: { PATH: process.env.PATH, HOME: home, LANG: 'C.UTF-8', TMPDIR: tmpdir() },
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      let stdout = '', stderr = '';
+      const timer = setTimeout(() => { child.kill('SIGKILL'); reject(Error('disarm timeout')); }, 15000);
+      child.stdout.on('data', d => { stdout += d.toString('utf8'); });
+      child.stderr.on('data', d => { stderr += d.toString('utf8'); });
+      child.once('error', e => { clearTimeout(timer); reject(e); });
+      child.once('close', status => { clearTimeout(timer); resolve({ status, stdout, stderr }); });
+      child.stdin.end(program);
+    });
+    const inFlightDisarm = runDisarm();
+    await new Promise(r => setTimeout(r, 150));
+    process.kill(session1.workerPid, 'SIGTERM');
+    releaseHeldPull();
+    const interruptedDisarm = await inFlightDisarm;
+    assert.equal(interruptedDisarm.status, 1);
+    assert.match(interruptedDisarm.stderr, /ACTIVE_RECOVERY_REQUIRES_NEW_BOOT/);
+    for (let i = 0; i < 60 && existsSync(`/proc/${session1.workerPid}`); i++) await new Promise(r => setTimeout(r, 50));
+    assert.equal(existsSync(`/proc/${session1.workerPid}`), false);
+    assert.equal(existsSync(join(state, 'active-preview.json')), false);
+    assert.equal(existsSync(join(state, 'active-refresh-pending.json')), true);
+
+    // Same-boot disarm refuses clearing interrupted recovery; simulated new-boot recovers cleanly.
+    const pendingPath = join(state, 'active-refresh-pending.json');
+    assert.throws(() => recoverInterruptedRefresh(pendingPath, 'fixture-preview', '42', project),
+      /ACTIVE_RECOVERY_REQUIRES_NEW_BOOT/);
+    assert.equal(recoverInterruptedRefresh(pendingPath, 'fixture-preview', '42', project,
+      '99999999-9999-4999-8999-999999999999:1'), true);
+    assert.equal(existsSync(pendingPath), false);
+
+    // Second launch + generation-scoped disarm terminates detached workerPid cleanly.
+    const gen2 = '22222222-2222-4222-8222-222222222222';
+    await launchCycle(gen2);
+    const session2 = JSON.parse(readFileSync(join(state, 'active-preview.json'), 'utf8'));
+    assert.equal(session2.generation, gen2);
+    const disarm = await runDisarm();
+    assert.equal(disarm.status, 0, disarm.stderr);
+    assert.match(disarm.stdout, /ACTIVE_SESSION_DISARMED/);
+    assert.equal(existsSync(`/proc/${session2.workerPid}`), false);
+    assert.equal(existsSync(join(state, 'active-preview.json')), false);
+  });
