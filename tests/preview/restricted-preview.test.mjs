@@ -4,10 +4,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { classifyRecord, currentBootId, kernelGroupListener, listenerDetails, metroGroup,
+  processStat, processUid, readLaunchAttestation, validateLaunchAttestation, workerGroupExclusive } from
+  '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
 
 const exec = promisify(execFile);
 const source = resolve(fileURLToPath(import.meta.url), '../../../scripts/codespaces');
@@ -136,11 +140,161 @@ test('PIDFD sender rejects a stale tuple before signaling the disposable worker'
       });
       assert.equal(run(String(Number(ticks) + 1)).status, 3);
       assert.equal(existsSync(`/proc/${pid}`), true);
+      const controllerTicks = readFileSync(`/proc/${process.pid}/stat`, 'utf8').split(') ').at(-1).split(' ')[19];
+      const unauthorized = spawnSync('/usr/bin/sudo', ['-n', '--', '/usr/bin/python3',
+        '-I', '-S', script, String(pid), 'SIGTERM'], {
+        env: { PATH: '/usr/bin:/bin' }, input: JSON.stringify([[process.pid, controllerTicks]]),
+        timeout: 5000, encoding: 'utf8',
+      });
+      assert.equal(unauthorized.status, 3);
       assert.equal(run(ticks).status, 0);
       await closed;
     } finally {
       if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
       if (closed) await closed.catch(() => {});
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+test('kernel UID plus exclusive group verifies a non-dumpable cross-UID listener',
+  { skip: process.platform !== 'linux' || process.env.TK_PREVIEW_SYNTHETIC !== '1' }, async () => {
+    const port = [8085, 8084, 8083, 8082, 8081].find(candidate => listenerDetails(candidate).size === 0);
+    if (!port) return;
+    const code = `import ctypes,os,socket,time\n`
+      + `s=socket.socket(); s.bind(('127.0.0.1',${port})); s.listen(1)\n`
+      + `os.setsid(); ctypes.CDLL(None).prctl(4,0,0,0,0)\n`
+      + `print(os.getpid(),flush=True); time.sleep(30)\n`;
+    let child, closed, pid, foreignWorker, foreignClosed, foreignPid;
+    try {
+      child = spawn('/usr/bin/sudo', ['-n', '--', '/usr/bin/setpriv',
+        '--reuid=65534', '--regid=65534', '--clear-groups', '--no-new-privs',
+        '/usr/bin/python3', '-I', '-S', '-c', code], {
+        env: { PATH: '/usr/bin:/bin' }, stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      closed = once(child, 'close');
+      const [raw] = await once(child.stdout, 'data');
+      pid = Number(raw.toString().trim());
+      assert.equal(processUid(pid), 65534);
+      const stat = processStat(pid);
+      assert.equal(stat.group, pid);
+      assert.equal(stat.session, pid);
+      const group = metroGroup(pid);
+      assert.equal(group.get(pid), stat.startTicks);
+      assert.equal(workerGroupExclusive(group, pid, 65534), true);
+      assert.equal([...listenerDetails(port).values()][0], 65534);
+      assert.equal(kernelGroupListener(port, group, pid, 65534), 'OWNED');
+      assert.equal(kernelGroupListener(port, new Map([[pid, String(Number(stat.startTicks) + 1)]]), pid, 65534), 'FOREIGN');
+      foreignWorker = spawn('/usr/bin/sudo', ['-n', '--', '/usr/bin/setpriv',
+        '--reuid=65534', '--regid=65534', '--clear-groups', '--no-new-privs',
+        '/usr/bin/python3', '-I', '-S', '-c',
+        'import ctypes,os,time; os.setsid(); ctypes.CDLL(None).prctl(4,0,0,0,0); print(os.getpid(),flush=True); time.sleep(30)'], {
+        env: { PATH: '/usr/bin:/bin' }, stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      foreignClosed = once(foreignWorker, 'close');
+      const [foreignRaw] = await once(foreignWorker.stdout, 'data');
+      foreignPid = Number(foreignRaw.toString().trim());
+      assert.equal(workerGroupExclusive(group, pid, 65534), false);
+      assert.equal(kernelGroupListener(port, group, pid, 65534), 'FOREIGN');
+      spawnSync('/usr/bin/sudo', ['-n', '--', '/bin/kill', '-KILL', String(foreignPid)],
+        { stdio: 'ignore', timeout: 5000 });
+      await foreignClosed;
+      foreignPid = undefined;
+      const foreign = createServer();
+      const foreignPort = [8085, 8084, 8083, 8082, 8081]
+        .find(candidate => candidate !== port && listenerDetails(candidate).size === 0);
+      if (foreignPort) {
+        await new Promise((ok, fail) => foreign.once('error', fail)
+          .listen(foreignPort, '127.0.0.1', ok));
+        try { assert.equal(kernelGroupListener(foreignPort, group, pid, 65534), 'FOREIGN'); }
+        finally { await new Promise(done => foreign.close(done)); }
+      }
+      const bootId = currentBootId();
+      const attested = { pid, startTicks: stat.startTicks, bootId, uid: 65534,
+        port, root: '/synthetic/checkout' };
+      assert.deepEqual(validateLaunchAttestation(attested, pid, stat.startTicks,
+        65534, bootId, '/synthetic/checkout'), attested);
+      for (const forged of [
+        { ...attested, startTicks: String(Number(stat.startTicks) + 1) },
+        { ...attested, uid: 1000 }, { ...attested, root: '/wrong' },
+        { ...attested, port: 8080 }, { ...attested, bootId: 'wrong' },
+      ]) assert.throws(() => validateLaunchAttestation(forged, pid, stat.startTicks,
+        65534, bootId, '/synthetic/checkout'), /ATTESTATION_MISMATCH/);
+      assert.throws(() => classifyRecord({ pid, startTicks: '1', port },
+        { ...stat, pid, uid: 65534, cwd: '/synthetic/checkout', command: 'npm run mobile' },
+        group, 'OWNED', '/synthetic/checkout', 65534), /PID_REUSED/);
+    } finally {
+      if (foreignPid) spawnSync('/usr/bin/sudo', ['-n', '--', '/bin/kill', '-KILL', String(foreignPid)],
+        { stdio: 'ignore', timeout: 5000 });
+      if (foreignWorker && foreignWorker.exitCode === null && foreignWorker.signalCode === null)
+        foreignWorker.kill('SIGKILL');
+      if (foreignClosed) await foreignClosed.catch(() => {});
+      if (pid) spawnSync('/usr/bin/sudo', ['-n', '--', '/bin/kill', '-KILL', String(pid)],
+        { stdio: 'ignore', timeout: 5000 });
+      if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+      if (closed) await closed.catch(() => {});
+    }
+    assert.equal(listenerDetails(port).size, 0);
+  });
+
+test('root-owned synthetic launcher attestation is required and rejects forged records',
+  { skip: process.platform !== 'linux' || process.env.TK_PREVIEW_SYNTHETIC !== '1' }, () => {
+    const base = mkdtempSync('/tmp/tk-preview-attest-');
+    const dir = join(base, 'root-owned');
+    const sourceFile = join(base, 'record.json');
+    const pid = 34567, ticks = '987654321', bootId = currentBootId();
+    const record = { pid, startTicks: ticks, bootId, uid: process.getuid(),
+      port: 8085, root: '/var/lib/tk-money-preview/checkout' };
+    const file = join(dir, `${pid}-${ticks}.json`);
+    const sudo = args => {
+      const result = spawnSync('/usr/bin/sudo', ['-n', '--', ...args], { stdio: 'ignore', timeout: 5000 });
+      assert.equal(result.status, 0);
+    };
+    try {
+      sudo(['/usr/bin/install', '-d', '-o', 'root', '-m', '0755', dir]);
+      writeFileSync(sourceFile, JSON.stringify(record));
+      sudo(['/usr/bin/install', '-o', 'root', '-m', '0644', sourceFile, file]);
+      assert.deepEqual(readLaunchAttestation(pid, ticks, dir), record);
+      for (const forged of [{ ...record, uid: 65534 }, { ...record, root: '/wrong' },
+        { ...record, bootId: 'wrong' }]) {
+        writeFileSync(sourceFile, JSON.stringify(forged));
+        sudo(['/usr/bin/install', '-o', 'root', '-m', '0644', sourceFile, file]);
+        assert.throws(() => readLaunchAttestation(pid, ticks, dir), /ATTESTATION_MISMATCH/);
+      }
+      sudo(['/usr/bin/chmod', '0666', file]);
+      assert.throws(() => readLaunchAttestation(pid, ticks, dir), /ATTESTATION_UNSAFE/);
+    } finally {
+      spawnSync('/usr/bin/sudo', ['-n', '--', '/bin/rm', '-rf', '--', dir], { stdio: 'ignore', timeout: 5000 });
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+test('compiled trusted launcher writes an actual root-owned synthetic process attestation',
+  { skip: process.platform !== 'linux' || process.env.TK_PREVIEW_SYNTHETIC !== '1' }, async () => {
+    const base = mkdtempSync('/tmp/tk-preview-attest-c-');
+    const dir = join(base, 'root-owned');
+    const fixture = join(base, 'fixture.c');
+    const binary = join(base, 'fixture');
+    try {
+      const install = spawnSync('/usr/bin/sudo', ['-n', '--', '/usr/bin/install',
+        '-d', '-o', 'root', '-m', '0755', dir], { stdio: 'ignore', timeout: 5000 });
+      assert.equal(install.status, 0);
+      writeFileSync(fixture, `#define TK_PREVIEW_ATTEST_DIR ${JSON.stringify(dir)}\n`
+        + `#define main restricted_preview_main\n`
+        + `#include ${JSON.stringify(join(source, 'restricted-preview.c'))}\n`
+        + `#undef main\n`
+        + `int main(void) { attest_metro("8085", (uid_t)${process.getuid()}); return 0; }\n`);
+      await exec('/usr/bin/cc', ['-O2', '-Wall', '-Wextra', '-Werror', '-o', binary, fixture]);
+      const run = spawnSync('/usr/bin/sudo', ['-n', '--', binary], { stdio: 'ignore', timeout: 5000 });
+      assert.equal(run.status, 0);
+      const names = readdirSync(dir);
+      assert.equal(names.length, 1);
+      const match = /^([1-9][0-9]*)-([0-9]+)\.json$/.exec(names[0]);
+      assert.ok(match);
+      const record = readLaunchAttestation(Number(match[1]), match[2], dir);
+      assert.equal(record.root, '/var/lib/tk-money-preview/checkout');
+      assert.equal(record.port, 8085);
+    } finally {
+      spawnSync('/usr/bin/sudo', ['-n', '--', '/bin/rm', '-rf', '--', dir], { stdio: 'ignore', timeout: 5000 });
       rmSync(base, { recursive: true, force: true });
     }
   });

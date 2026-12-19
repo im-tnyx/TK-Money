@@ -8,12 +8,14 @@ import { spawn } from 'node:child_process';
 
 const root = '/var/lib/tk-money-preview/checkout';
 const recordPath = join(homedir(), '.cache', 'tk-money-expo-preview', 'metro.json');
+const streamed = process.argv[1] === '-' || import.meta.url.startsWith('data:');
+const attestDir = '/run/tk-money-preview';
 
 // The controller owns private records; Metro belongs to a distinct local UID.
 // Direct file imports keep their old fixture default. Streamed Live requires
 // the installed worker account and never falls back to the controller UID.
 export function runtimeMetroUid(passwd = () => readFileSync('/etc/passwd', 'utf8'),
-  streaming = process.argv[1] === '-' || import.meta.url.startsWith('data:')) {
+  streaming = streamed) {
   if (!streaming) return process.getuid();
   const entries = passwd().split('\n').filter(line => line.startsWith('tkpreview:'));
   const fields = entries.length === 1 ? entries[0].split(':') : [];
@@ -72,27 +74,94 @@ export function processStat(pid) {
   }
 }
 
+export function processUids(pid) {
+  try {
+    const line = readFileSync(`/proc/${pid}/status`, 'utf8').split('\n').find(value => value.startsWith('Uid:'));
+    const values = line?.split(/\s+/).slice(1).map(Number);
+    if (!values || values.length !== 4 || values.some(value => !Number.isSafeInteger(value) || value < 0))
+      throw Error('UID_UNVERIFIABLE');
+    return values;
+  } catch (error) {
+    if (gone(error)) return null;
+    throw Error('PROCESS_UNREADABLE: Cannot inspect Linux process user.');
+  }
+}
+
+export function processUid(pid) {
+  const values = processUids(pid);
+  if (!values) return null;
+  if (values.some(value => value !== values[0])) throw Error('PROCESS_UID_TRANSITION');
+  return values[0];
+}
+
+export function readLaunchAttestation(pid, ticks, directory = attestDir) {
+  if (!Number.isSafeInteger(pid) || pid <= 1 || !/^[0-9]+$/.test(ticks)) throw Error('ATTESTATION_DENIED');
+  const dir = lstatSync(directory);
+  if (!dir.isDirectory() || dir.uid !== 0 || (dir.mode & 0o022)) throw Error('ATTESTATION_UNSAFE');
+  const path = join(directory, `${pid}-${ticks}.json`);
+  const stat = lstatSync(path);
+  if (!stat.isFile() || stat.uid !== 0 || (stat.mode & 0o022) || stat.size > 512)
+    throw Error('ATTESTATION_UNSAFE');
+  const data = JSON.parse(readFileSync(path, 'utf8'));
+  return validateLaunchAttestation(data, pid, ticks);
+}
+
+export function validateLaunchAttestation(data, pid, ticks,
+  uid = runtimeMetroUid(), bootId = currentBootId(), projectRoot = root) {
+  if (data?.pid !== pid || data.startTicks !== ticks || data.bootId !== bootId ||
+      data.uid !== uid || data.root !== projectRoot ||
+      !Number.isSafeInteger(data.port) || data.port < 8081 || data.port > 8085) {
+    throw Error('ATTESTATION_MISMATCH');
+  }
+  return data;
+}
+
 export function processIdentity(pid) {
   const before = processStat(pid);
   if (!live(before)) return null;
   try {
+    const attestation = streamed ? readLaunchAttestation(pid, before.startTicks) : null;
     const proc = {
       ...before,
       pid,
-      cwd: resolve(readlinkSync(`/proc/${pid}/cwd`)),
+      cwd: attestation ? attestation.root : resolve(readlinkSync(`/proc/${pid}/cwd`)),
       command: readFileSync(`/proc/${pid}/cmdline`, 'utf8').replaceAll('\0', ' ').trim(),
-      uid: lstatSync(`/proc/${pid}`).uid,
+      uid: streamed ? processUid(pid) : lstatSync(`/proc/${pid}`).uid,
+      ...(attestation ? { attestedPort: attestation.port } : {}),
     };
     const after = processStat(pid);
     if (after && after.startTicks !== before.startTicks) {
       throw Object.assign(Error('PID_REUSED: PID changed while reading Metro identity.'), { code: 'PID_REUSED' });
     }
-    if (!live(after) || after.group !== before.group || after.session !== before.session) throw race();
+    if (!live(after) || after.group !== before.group || after.session !== before.session ||
+        (streamed && processUid(pid) !== proc.uid)) throw race();
     return proc;
   } catch (error) {
     if (gone(error)) throw race();
     if (['OWNERSHIP_RACE', 'PID_REUSED'].includes(error.code)) throw error;
     throw Error('PROCESS_UNREADABLE: Cannot inspect managed Metro command, directory or user.');
+  }
+}
+
+export function workerGroupExclusive(group, groupId, uid = runtimeMetroUid()) {
+  for (const entry of readdirSync('/proc')) {
+    if (!/^[1-9][0-9]*$/.test(entry)) continue;
+    const stat = processStat(entry);
+    if (!live(stat)) continue;
+    const uids = processUids(entry);
+    if (uids?.includes(uid) && (uids.some(value => value !== uid) ||
+        stat.group !== groupId || stat.session !== groupId ||
+        group.get(Number(entry)) !== stat.startTicks)) return false;
+    if (group.has(Number(entry)) && (!uids || uids.some(value => value !== uid))) return false;
+  }
+  return group.size > 0;
+}
+
+export function requireWorkerQuiescent(uid = runtimeMetroUid()) {
+  for (const entry of readdirSync('/proc')) {
+    if (!/^[1-9][0-9]*$/.test(entry)) continue;
+    const stat = processStat(entry);
+    if (live(stat) && processUids(entry)?.includes(uid)) throw Error('WORKER_ALREADY_ACTIVE');
   }
 }
 
@@ -320,24 +389,29 @@ export function listenerState(inodes, ownedInodes) {
   return 'FOREIGN';
 }
 
-export function listeners(port = 8081) {
+export function listenerDetails(port = 8081) {
   if (!Number.isSafeInteger(port) || port < 8081 || port > 8085) throw Error('Unsupported Metro port.');
   const suffix = ':' + port.toString(16).toUpperCase().padStart(4, '0');
-  const inodes = new Set();
+  const inodes = new Map();
   for (const name of ['tcp', 'tcp6']) {
     const rows = readFileSync(`/proc/net/${name}`, 'utf8').trim().split('\n').slice(1);
     for (const row of rows) {
       const fields = row.trim().split(/\s+/);
       if (fields[1]?.endsWith(suffix) && fields[3] === '0A') {
         if (!/^[1-9][0-9]*$/.test(fields[9])) throw Error('Unverifiable Metro listener.');
-        inodes.add(fields[9]);
+        const uid = Number(fields[7]);
+        if (!Number.isSafeInteger(uid) || uid < 0) throw Error('Unverifiable Metro listener user.');
+        inodes.set(fields[9], uid);
       }
     }
   }
   return inodes;
 }
 
+export function listeners(port = 8081) { return new Set(listenerDetails(port).keys()); }
+
 export function groupListener(port, group, groupId) {
+  if (streamed) return kernelGroupListener(port, group, groupId);
   const before = listeners(port);
   const owned = new Set();
   if (before.size) {
@@ -367,6 +441,18 @@ export function groupListener(port, group, groupId) {
   return listenerState(current, owned);
 }
 
+export function kernelGroupListener(port, group, groupId, uid = runtimeMetroUid()) {
+  const before = listenerDetails(port);
+  const exclusive = workerGroupExclusive(group, groupId, uid);
+  const after = listenerDetails(port);
+  const exclusiveAfter = workerGroupExclusive(group, groupId, uid);
+  if (before.size !== after.size || [...before].some(([inode, owner]) => after.get(inode) !== owner) ||
+      exclusive !== exclusiveAfter) throw race();
+  if (!before.size) return 'EMPTY';
+  return before.size === 1 && exclusive && [...before.values()][0] === uid
+    ? 'OWNED' : 'FOREIGN';
+}
+
 export function classifyRecord(record, leader, group, listener, projectRoot = root, uid = runtimeMetroUid()) {
   if (leader && leader.startTicks !== record.startTicks) {
     throw Error('PID_REUSED: Managed Metro PID now identifies another process. Inspect the private preview state.');
@@ -379,7 +465,8 @@ export function classifyRecord(record, leader, group, listener, projectRoot = ro
   }
   if (!live(leader)) throw Error('PID_PRESENT: Managed Metro PID has not exited from the process table.');
   if (!ownedProcessIdentity(record, leader, projectRoot) || leader.group !== record.pid ||
-      leader.session !== record.pid || leader.uid !== uid) {
+      leader.session !== record.pid || leader.uid !== uid ||
+      (streamed && leader.attestedPort !== (record.port ?? 8081))) {
     throw Error('OWNERSHIP_UNKNOWN: Managed Metro user, directory, group or session could not be verified.');
   }
   if (listener === 'FOREIGN') {
@@ -665,6 +752,7 @@ async function main() {
   const manual = process.argv.includes('--manual');
   const record = readManagedRecord(recordPath);
   if (!record) {
+    if (streamed) requireWorkerQuiescent();
     const journal = readMetroCustodySnapshot(recordPath);
     if (journal) {
       if (!manual) throw Error('ACTIVE_METRO_CUSTODY_PENDING');

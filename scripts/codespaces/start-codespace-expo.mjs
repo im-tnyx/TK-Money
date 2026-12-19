@@ -13,7 +13,7 @@ import {
   commandSessionHasLiveMember, currentBootId, groupListener, inspectManagedMetro, isMobileCommand, listeners, metroGroup,
   ownedMetro, processIdentity, processStat, readManagedRecordSnapshot, retryOwnership, runSettledPreviewCommand,
   METRO_CUSTODY_FILE, readMetroCustodySnapshot, requireRunningMetroCustody, requireSettledMetroCustody,
-  requireSupervisedMetroIdentity, runtimeMetroUid,
+  requireSupervisedMetroIdentity, runtimeMetroUid, requireWorkerQuiescent,
 } from '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
 
 export { isMobileCommand };
@@ -986,6 +986,7 @@ export async function startAttempt(fingerprint, manual, preferredPort, checkpoin
   if (readMetroCustodySnapshot(PID_FILE)) throw Error('ACTIVE_METRO_CUSTODY_PENDING');
   if (checkpoint && readManagedRecordSnapshot(PID_FILE)) throw Error('ACTIVE_METRO_CUSTODY_PENDING');
   const port = await selectPort(manual, preferredPort);
+  if (streamed) requireWorkerQuiescent();
   if (checkpoint) await checkpoint();
   if (readMetroCustodySnapshot(PID_FILE)) throw Error('ACTIVE_METRO_CUSTODY_PENDING');
   if (checkpoint && readManagedRecordSnapshot(PID_FILE)) throw Error('ACTIVE_METRO_CUSTODY_PENDING');

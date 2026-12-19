@@ -1,5 +1,68 @@
 # Codespaces SSH login context recovery
 
+## CURRENT CHECKPOINT — KERNEL-BACKED RESTRICTED METRO CUSTODY CANDIDATE (2026-12-19 UTC)
+
+Owner authorized resolving the concrete cross-UID `/proc` custody blocker on
+existing PR #26 without dumpability, `CAP_SYS_PTRACE`, broad sudo, a gateway,
+new infrastructure or activation. Starting local candidate
+`c219567777728d8aa279e3829c7f2c395da635e0`; remote PR HEAD stayed
+`27373fb777cd0437b0ee3cc985d0723637097755`, main/base
+`328586169dee2ea37a8a074dfae9861e7c614ba3`. PR #47's primary worktree
+remained clean at `060e28dddd9eb1a239b3913653719030b0368907`.
+Codex is the sole implementation writer; review to date is self-review only.
+
+The smallest candidate uses the existing root-owned fixed launcher to write
+a root-owned, no-follow, exclusive attestation under `/run/tk-money-preview`
+before dropping to `tkpreview`. It records kernel PID/start ticks/boot ID,
+fixed managed checkout, restricted UID and selected port. Trusted controller
+requires that attestation and independently reads kernel process start ticks,
+session/group, real/effective/saved/fs UIDs and command. It does not rely on
+the worker's PID file, current `/proc/<pid>/cwd` or FD links. Linux
+`/proc/net/tcp{,6}` supplies listener inode and socket UID; the controller
+requires exactly one listener owned by the dedicated worker UID, and scans
+all live worker-UID processes twice to require exclusive membership in the
+attested Metro group/session. No-record startup requires worker quiescence.
+The existing pidfd sender still validates every exact PID/start tick,
+group/session and worker UID before signaling. Manual tunnel reuse remains
+behind the same pre/post listener and Expo URL checks. A changed process,
+foreign listener, extra worker group or incomplete attestation fails closed.
+
+**Actual disposable Linux evidence:** a non-dumpable `nobody` process exposed
+kernel `/proc/<pid>/{stat,status,cmdline}` and TCP socket UID/inode while
+`cwd` remained `EACCES`, matching the intended fallback. Opt-in synthetic
+suite: 6/6 PASS, including root C attestation written into a disposable
+root-owned directory, forged attestation modes/values, stale tick, a foreign
+listener, a second same-UID process outside the managed group, worker exit,
+and unauthorized/foreign PIDFD target denial. Focused preview lifecycle,
+manual recovery and managed checkout: 97/97 PASS; TypeScript, C warning-free
+compile and `git diff --check` PASS. No actual Codespace rebuild, installed
+`tkpreview` account, Expo login, Metro, tunnel, mobile device or provider
+dispatch test occurred.
+
+**Review boundary:** kernel socket UID plus exclusive worker process group is
+the candidate ownership proof. Independent review must assess process/socket
+FD transfer and sampling races against the precise threat model; there is no
+live image verification yet. Root attestation proves the launch checkout,
+while Landlock confines later file access. If a review requires live current
+cwd or FD-link inspection, this candidate is insufficient under existing
+kernel capabilities and must remain blocked. The prior Expo-session/Metro
+shared-process risk, absent current node HOME `.expo/state.json` metadata,
+post-rebuild credential/DAC checks, startup provenance, actual Expo Go device
+acceptance and protected workflow review remain separate blockers. P1-01,
+P1-02, P1-03 and Issue #7 / Project #3 remain BLOCKED. Project board last
+observed Blocked; no field write, fresh reconciliation `PENDING_SYNC`.
+
+Changed in this slice: `.devcontainer/Dockerfile`,
+`.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs`,
+`scripts/codespaces/restricted-preview.c`,
+`scripts/codespaces/start-codespace-expo.mjs`,
+`tests/preview/restricted-preview.test.mjs`, and this brief. Do not push or
+rebuild until independent exact-candidate review. Preserve remote PR #26 and
+PR #47. Next step after review is a separately approved image/rebuild plan,
+then post-rebuild synthetic boundary and real-account/device acceptance.
+
+---
+
 ## CURRENT CHECKPOINT — RESTRICTED MANUAL LIVE CANDIDATE BLOCKED (2026-12-19 UTC)
 
 The owner approved bounded implementation in existing PR #26 only, with a
