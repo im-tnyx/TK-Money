@@ -49,19 +49,24 @@ and this brief. The indexed Metro source-map fixture now supplies an explicit
 synthetic checkout root; its security assertions are unchanged. No automatic
 refresh activation, OTA/native QA pin, Projects Card or Stop-flow edit.
 
-**Validation:** complete production-identity preview suite executed after
-corrections: **684 tests, 671 PASS, 6 FAIL, 7 SKIP, 0 cancelled**. Five FAIL
-are credential-free Java/keytool/APK fixture tests because this Codespace has
-no `java` or `keytool`; the sixth is the unchanged
+**Validation:** complete production-identity preview suite ran twice after
+corrections. First, with this terminal's inherited `GITHUB_TOKEN` present:
+**684 tests, 671 PASS, 6 FAIL, 7 SKIP, 0 cancelled**. Three APK fixtures
+correctly denied the credential-bearing environment; the token value was
+never read. With only `GITHUB_TOKEN` removed from the test process, the
+complete suite reported **684 tests, 674 PASS, 3 FAIL, 7 SKIP, 0 cancelled**.
+Two FAIL are the Java/keytool synthetic certificate/JKS tests because neither
+tool is available in this Codespace. The third is the unchanged
 `mobile-qa-workspace.test.mjs:89` strict synthetic Bash/npm fixture, whose
-`/etc/bash.bashrc` references unset `PS1`. Supplying `PS1=fixture` did not
+`/etc/bash.bashrc` references unset `PS1`; supplying `PS1=fixture` did not
 resolve it. The 7 SKIP are six opt-in local synthetic cases plus one
 GitHub-hosted-only F1 boundary case. All six opt-in cases plus the new bounded
 cleanup case ran separately: **7 PASS, 0 FAIL, 0 SKIP**. Focused
 disarm/startup/recovery tests: **99 PASS, 0 FAIL, 0 SKIP** before the final
 fixture-only addition; managed-checkout fixture 1 PASS. TypeScript,
 warning-free C compile, shell/Node/Python syntax and `git diff --check` PASS.
-The complete suite is **not green**; these six failures remain explicit.
+The complete suite is **not green**; the three sanitized-run failures remain
+explicit and no test was omitted.
 
 Runtime-only gates remain: independent exact-candidate review; actual
 root-controlled image/rebuild and startup provenance; isolated worker Expo
