@@ -33,12 +33,15 @@ test('devcontainer provisions Git LFS at build time without changing the preview
   assert.equal(config.image, undefined);
   assert.equal(config.build.dockerfile, 'Dockerfile');
   assert.equal(config.remoteUser, 'node');
-  assert.equal(config.postCreateCommand, 'npm ci --no-audit --no-fund');
-  assert.equal(config.postStartCommand, 'node scripts/codespaces/start-codespace-expo.mjs --start');
+  assert.equal(config.postCreateCommand, 'true');
+  assert.equal(config.postStartCommand, 'true');
+  assert.equal(config.build.context, '..');
   const dockerfile = read('.devcontainer/Dockerfile');
   assert.match(dockerfile, /^FROM mcr\.microsoft\.com\/devcontainers\/javascript-node:24-bookworm$/m);
   assert.match(dockerfile, /apt-get install -y --no-install-recommends git-lfs/);
   assert.match(dockerfile, /git lfs version/);
+  assert.match(dockerfile, /trusted-ssh-shell/);
+  assert.match(dockerfile, /restricted-preview/);
 });
 
 test('manual dispatch forces sync and owned restart; no automatic PR wake', () => {
@@ -101,7 +104,7 @@ test('only production jobs exist and all preview operations remain strictly main
   assert.deepEqual(live.concurrency, { group: 'tk-money-codespaces-pr-preview', 'cancel-in-progress': false });
   assert.doesNotMatch(raw, /TK_MONEY_CANDIDATE_LIVE_SHA|CANDIDATE_CODESPACES_TOKEN|tk-money-codespaces-candidate|candidate_validation|prepare-candidate-validation|run-candidate-metro-ci|fix\/codespaces-preview-reliability|tk-money-preview-candidate-/);
   const credentialSteps = live.steps.filter(step => step.env?.GH_TOKEN?.includes('secrets'));
-  assert.equal(credentialSteps.length, 4);
+  assert.equal(credentialSteps.length, 5);
   for (const step of credentialSteps) {
     assert.equal(step.env.GH_TOKEN, '${{ secrets.CODESPACES_TOKEN }}');
   }

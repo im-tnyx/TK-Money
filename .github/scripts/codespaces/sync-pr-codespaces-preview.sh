@@ -2,8 +2,9 @@
 # Trusted script sent over SSH from the default-branch Actions checkout.
 # This file is never loaded from a feature PR by the Actions runner.
 set -euo pipefail
+umask 002
 
-readonly project_root="/workspaces/TK-Money"
+readonly project_root="/var/lib/tk-money-preview/checkout"
 readonly expected_remote="https://github.com/im-tnyx/TK-Money"
 readonly target_sha="${1:-}"
 readonly pr_number="${2:-}"
@@ -90,7 +91,7 @@ validate_preview_bundle() {
 validate_preview_bundle "$bundle_path" "$target_sha" "$expected_bundle_sha256"
 readonly bundle_dir="${bundle_path%/*}"
 trap 'rm -f -- "$bundle_path"; rmdir -- "$bundle_dir" 2>/dev/null || true' EXIT
-before_sha="$(git rev-parse HEAD)"
+before_sha="$(git rev-parse --verify 'HEAD^{commit}' 2>/dev/null || true)"
 echo "Importing selected PR #${pr_number} immutable commit ${target_sha} from trusted runner."
 git bundle verify "$bundle_path" >/dev/null
 git fetch --no-tags --no-recurse-submodules "$bundle_path" "refs/tk-preview/base"
@@ -105,6 +106,15 @@ fi
 # Validate the imported approved base and head again, before the starter
 # can stop the healthy managed Metro or switch the checkout.
 run_trusted_source_scope "$base_sha" "$target_sha" "$merge_base"
+
+# A new managed checkout begins without HEAD. Materialize only the verified
+# trusted base before the existing locked selected-SHA sync.
+if [[ -z "$before_sha" ]]; then
+  git -c core.hooksPath=/dev/null switch --detach "$base_sha" >/dev/null
+  test "$(git rev-parse 'HEAD^{commit}')" = "$base_sha"
+  test -z "$(git status --porcelain=v1 --untracked-files=normal)"
+  before_sha="$base_sha"
+fi
 
 # Only the trusted streamed starter may mutate the checkout or managed Metro.
 # It rechecks FETCH_HEAD, HEAD, worktree and listener under its startup lock.

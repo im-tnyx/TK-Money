@@ -47,7 +47,8 @@ static void allow(int ruleset, const char *path, __u64 rights) {
   close(fd);
 }
 
-static void confine(const char *root, const char *scratch, const char *expo, bool auth) {
+static void confine(const char *root, const char *scratch, const char *home,
+                    const char *expo, bool auth) {
   int abi = syscall(SYS_landlock_create_ruleset, NULL, 0, LANDLOCK_CREATE_RULESET_VERSION);
   if (abi < 3) deny("Landlock ABI 3 required");
   struct landlock_ruleset_attr policy = { .handled_access_fs = read_rights | write_rights };
@@ -60,6 +61,7 @@ static void confine(const char *root, const char *scratch, const char *expo, boo
   allow(ruleset, "/dev/urandom", LANDLOCK_ACCESS_FS_READ_FILE);
   allow(ruleset, root, read_rights | write_rights);
   allow(ruleset, scratch, read_rights | write_rights);
+  allow(ruleset, home, read_rights | write_rights);
   if (auth) allow(ruleset, expo, read_rights | write_rights);
   if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) ||
       syscall(SYS_landlock_restrict_self, ruleset, 0))
@@ -75,13 +77,13 @@ static void drop(uid_t uid, gid_t gid) {
 }
 
 static void environment(const char *scratch, const char *home, bool auth,
-                        const char *expo, const char *owner,
+                        const char *account_home, const char *owner,
                         const char *slug, const char *project) {
   if (clearenv() || setenv("PATH", "/usr/local/bin:/usr/bin:/bin", 1) ||
-      setenv("HOME", home, 1) || setenv("TMPDIR", scratch, 1) ||
+      setenv("HOME", auth ? account_home : home, 1) ||
+      setenv("TMPDIR", scratch, 1) ||
       setenv("LANG", "C.UTF-8", 1) || setenv("CI", "false", 1) ||
       setenv("EXPO_NO_TELEMETRY", "1", 1)) deny("environment reset failed");
-  if (auth && setenv("__UNSAFE_EXPO_HOME_DIRECTORY", expo, 1)) deny("Expo home denied");
   if (owner && (setenv("EXPO_OWNER", owner, 1) || setenv("EXPO_SLUG", slug, 1) ||
                 setenv("EAS_PROJECT_ID", project, 1))) deny("Expo identity denied");
 }
@@ -135,9 +137,9 @@ int main(int argc, char **argv) {
       strncmp(expo, root, strlen(root)) || argv[7][0] != '/')
     deny("fixture paths invalid");
   if (chdir(root)) deny("fixture root unavailable");
-  confine(root, scratch, expo, true);
+  confine(root, scratch, scratch, expo, true);
   drop(uid, gid);
-  environment(scratch, "/nonexistent", true, expo, NULL, NULL, NULL);
+  environment(scratch, scratch, true, scratch, NULL, NULL, NULL);
   close_fds();
   char *const command[] = { "/usr/bin/python3", "-I", "-S", argv[7], NULL };
   execve(command[0], command, environ);
@@ -145,6 +147,22 @@ int main(int argc, char **argv) {
   struct passwd *controller = getpwnam("node");
   if (!controller || getuid() != controller->pw_uid || !getuid())
     deny("trusted controller identity required");
+  if (clearenv()) deny("inherited environment reset failed");
+  if (argc >= 2 && !strcmp(argv[1], "signal")) {
+    if (argc != 4 || !name_ok(argv[2]) ||
+        (strcmp(argv[3], "SIGTERM") && strcmp(argv[3], "SIGKILL")))
+      deny("signal input denied");
+    // The fixed root-owned helper acquires every pidfd and rechecks all
+    // worker tuples before sending any signal. It never loads PR source.
+    if (setenv("PATH", "/usr/bin:/bin", 1) ||
+        setenv("HOME", "/nonexistent", 1)) deny("signal environment denied");
+    close_fds();
+    char *const command[] = { "/usr/bin/python3", "-I", "-S",
+      "/usr/local/libexec/tk-money-preview/signal-owned-metro.py",
+      argv[2], argv[3], NULL };
+    execve(command[0], command, environ);
+    deny("signal helper unavailable");
+  }
   if (argc < 5 || argc > 6 || !name_ok(argv[2]) || !name_ok(argv[3]) ||
       !uuid_ok(argv[4])) deny("preview arguments invalid");
   bool install = !strcmp(argv[1], "install");
@@ -160,9 +178,9 @@ int main(int argc, char **argv) {
   uid_t uid = worker->pw_uid;
   gid_t gid = worker->pw_gid;
   if (chdir(PREVIEW_ROOT)) deny("managed checkout unavailable");
-  confine(PREVIEW_ROOT, SCRATCH, EXPO_HOME, !install);
+  confine(PREVIEW_ROOT, SCRATCH, worker->pw_dir, EXPO_HOME, !install);
   drop(uid, gid);
-  environment(SCRATCH, worker->pw_dir, !install, EXPO_HOME, argv[2], argv[3], argv[4]);
+  environment(SCRATCH, worker->pw_dir, !install, "/home/node", argv[2], argv[3], argv[4]);
   close_fds();
   if (install) {
     char *const command[] = { "/usr/local/bin/npm", "ci", "--no-audit", "--no-fund", NULL };

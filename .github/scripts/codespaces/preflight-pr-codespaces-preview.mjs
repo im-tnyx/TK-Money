@@ -6,8 +6,23 @@ import { dirname, join, resolve } from 'node:path';
 import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
 
-const root = '/workspaces/TK-Money';
+const root = '/var/lib/tk-money-preview/checkout';
 const recordPath = join(homedir(), '.cache', 'tk-money-expo-preview', 'metro.json');
+
+// The controller owns private records; Metro belongs to a distinct local UID.
+// Direct file imports keep their old fixture default. Streamed Live requires
+// the installed worker account and never falls back to the controller UID.
+export function runtimeMetroUid(passwd = () => readFileSync('/etc/passwd', 'utf8'),
+  streaming = process.argv[1] === '-' || import.meta.url.startsWith('data:')) {
+  if (!streaming) return process.getuid();
+  const entries = passwd().split('\n').filter(line => line.startsWith('tkpreview:'));
+  const fields = entries.length === 1 ? entries[0].split(':') : [];
+  const uid = Number(fields[2]);
+  if (fields.length !== 7 || !Number.isSafeInteger(uid) || uid <= 0 || uid === process.getuid()) {
+    throw Error('PREVIEW_WORKER_IDENTITY_DENIED');
+  }
+  return uid;
+}
 
 export function isMobileCommand(command) {
   return /(?:^|[\s/])npm(?:-cli)?(?:\.js)?\s+run\s+mobile(?:\s|$)/.test(command);
@@ -352,7 +367,7 @@ export function groupListener(port, group, groupId) {
   return listenerState(current, owned);
 }
 
-export function classifyRecord(record, leader, group, listener, projectRoot = root, uid = process.getuid()) {
+export function classifyRecord(record, leader, group, listener, projectRoot = root, uid = runtimeMetroUid()) {
   if (leader && leader.startTicks !== record.startTicks) {
     throw Error('PID_REUSED: Managed Metro PID now identifies another process. Inspect the private preview state.');
   }
@@ -646,6 +661,7 @@ export function requireSupervisedPreviewListenerNow(expected, managedPath = reco
 }
 
 async function main() {
+  runtimeMetroUid();
   const manual = process.argv.includes('--manual');
   const record = readManagedRecord(recordPath);
   if (!record) {

@@ -276,6 +276,15 @@ jobs:
           done
           echo "::error title=START_TIMEOUT::Dedicated preview Codespace not available after 10 minutes of verified polling."
           exit 1
+      - name: Prepare separate managed preview checkout
+        if: steps.pr.outputs.approved == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
+          CODESPACE_NAME: ${{ steps.codespace.outputs.name }}
+        run: |
+          set -euo pipefail
+          gh codespace ssh --codespace "$CODESPACE_NAME" -- \
+            bash -s < .github/scripts/codespaces/prepare-managed-checkout.sh
       - name: Disarm old generation and preflight selected checkout and managed Metro
         if: steps.pr.outputs.approved == 'true'
         env:
@@ -294,7 +303,11 @@ jobs:
           # Revoke the previous observer under the lifecycle lock before
           # importing another source. A sleeping old generation cannot sync.
           env -u PR_READ_TOKEN GH_TOKEN="$PR_READ_TOKEN" bash .github/scripts/codespaces/recheck-codespaces-preview.sh
-          node .github/scripts/codespaces/run-active-preview-login.mjs disarm
+          # Already verified by the provider API. The remote controller has no
+          # GitHub token and runs under the root-owned, no-profile SSH shell.
+          gh codespace ssh --codespace "$CODESPACE_NAME" -- \
+            node --input-type=module - disarm "$CODESPACE_NAME" "$CODESPACE_ID" \
+            < "$RUNNER_TEMP/trusted-active-preview.mjs"
           mode="--manual"
           gh codespace ssh --codespace "$CODESPACE_NAME" -- \
             node --input-type=module - "$mode" \

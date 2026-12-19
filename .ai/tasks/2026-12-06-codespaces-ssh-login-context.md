@@ -1,5 +1,87 @@
 # Codespaces SSH login context recovery
 
+## CURRENT CHECKPOINT — RESTRICTED MANUAL LIVE CANDIDATE BLOCKED (2026-12-19 UTC)
+
+The owner approved bounded implementation in existing PR #26 only, with a
+separate stop before an actual rebuild or persistent privilege change. Remote
+PR branch `fix/codespaces-ssh-login-context` remains
+`27373fb777cd0437b0ee3cc985d0723637097755`; remote main/base remains
+`328586169dee2ea37a8a074dfae9861e7c614ba3` (read back by `ls-remote`).
+Implementation owner is Codex, continuing the prior ChatGPT work; this is
+self-review, not independent review. Root checkout remains clean PR #47
+`feat/data-backup-local` at `060e28dddd9eb1a239b3913653719030b0368907`.
+The isolated detached PR #26 worktree is `/tmp/tk-money-pr26-p2`; its local
+boundary-fixture commit is `bc4c0c8b95fc6253d4bfb3cba3bff16955cc68a6`.
+Further candidate edits are local and unpublished at this checkpoint.
+
+Candidate paths: `.devcontainer/{Dockerfile,devcontainer.json}`;
+`.github/workflows/expo-pr-preview.yml`;
+`.github/scripts/codespaces/{active-preview-session.mjs,check-pr-codespaces-preview.sh,preflight-pr-codespaces-preview.mjs,prepare-managed-checkout.sh,sync-pr-codespaces-preview.sh,verify-codespace-served-source.mjs}`;
+`scripts/codespaces/{trusted-ssh-shell.c,restricted-preview.c,signal-owned-metro.py,start-codespace-expo.mjs}`;
+`tests/preview/{active-preview-session.test.mjs,codespace-expo.test.mjs,managed-checkout.test.mjs,manual-recovery.test.mjs,restricted-preview.test.mjs}`;
+and this brief. The image candidate removes login-profile execution for SSH,
+removes the node sudoers entry, creates a distinct `tkpreview` UID and a
+root-owned launcher, and creates a separate managed checkout. The streamed
+manual path removes the local GitHub token requirement for disarm, retains
+runner-side Codespaces API identity verification, prepares an exact-bundle
+managed checkout, and invokes fixed restricted npm/Expo commands. Native QA,
+OTA, Projects Card, Stop job and automatic refresh activation are untouched.
+
+**Concrete blocker:** the trusted controller's existing Metro custody code
+reads `/proc/<worker-pid>/cwd` and `/proc/<worker-pid>/fd` to prove exact
+process and listener ownership. With the worker under a distinct UID and
+non-dumpable, those paths cannot be read by controller UID. A disposable
+synthetic worker and a fixed root-owned inspector also failed with `EACCES`;
+this container's capability bounding set excludes `CAP_SYS_PTRACE`. The
+inspector experiment was removed from the candidate. Automatic approval
+review rejected making the worker dumpable because it weakens the process
+boundary; that security relaxation was not applied. Current candidate will
+fail closed on real Metro ownership checks, so **manual Live is not working
+or ready for protected delivery**. A bounded, independently reviewed custody
+method that preserves the process boundary is required before publication or
+rebuild. Do not bypass the ownership check or grant broad ptrace capability.
+
+Other unresolved gates: the current node HOME was identified as the expected
+Expo account location, but `/home/node/.expo/state.json` metadata path is
+absent in this session. Existing login may need recheck later. Giving the
+worker access to any reusable Expo session would need the owner's explicit
+residual-risk disposition; no ACL, credential migration or real login was
+performed. Provider environment and GitHub/Codespaces credentials were not
+read. Separate UID, Landlock and clean environment passed synthetic denial
+fixtures only; actual after-rebuild DAC, socket, privilege and startup-chain
+verification remains required. P1-01, P1-02, P1-03 and Issue #7 / Project #3
+stay BLOCKED. Board last observed Blocked; no field write; `PENDING_SYNC` for
+a fresh canonical Project read/write capability and status reconciliation.
+
+**Validation on this local candidate, Linux node UID 1000:** offline
+`npm ci --ignore-scripts --offline --no-audit --no-fund` PASS;
+`npm run typecheck` PASS; focused preview suites 68 PASS/0 FAIL/2 opt-in
+synthetic SKIP; opt-in disposable boundary suite 3 PASS; managed-checkout
+bundle fixture 1 PASS; C `-Wall -Wextra -Werror` compilation, shell/Node
+syntax and `git diff --check` PASS. No actual Expo account, device, tunnel,
+Metro, Live dispatch or Stop dispatch test occurred. These results establish
+neither Expo Go compatibility nor a working cross-UID custody path.
+
+**Before any rebuild:** reviewed PR #26 image/config must be the actual
+devcontainer build input. The current primary checkout is PR #47, whose
+existing lifecycle config cannot attest this candidate's trusted startup;
+rebuild source selection must be proven without modifying PR #47. Rebuild may
+replace the container and remove `/tmp` worktree and unpublished files; save
+the exact candidate commit and inventory both worktrees first. Preserve the
+current node HOME Expo state without inspecting or migrating credentials;
+verify after rebuild whether that state persists and whether account login is
+available. Roll back by restoring the prior image/config and original
+worktrees if the root-owned shell, restricted UID, managed checkout, DAC,
+Landlock, no-sudo/no-socket, provider file and Expo verification fail. A
+rebuild or an equivalent persistent root install is genuinely required to
+establish root-owned startup and separate UID; neither is authorized yet.
+The next executable step is to solve cross-UID Metro custody in disposable
+fixtures without weakening the boundary, then request independent review and
+owner approval for the concrete rebuild/persistent setup and Expo-session
+risk. No automatic refresh or protected delivery until manual Live is proved.
+
+---
+
 ## CURRENT CHECKPOINT — REMAINING EXPO FIXTURES AND CONTROLLED ASSESSMENT (2026-12-18 UTC)
 
 Owner authorized sole-writer continuation on existing PR #26 from

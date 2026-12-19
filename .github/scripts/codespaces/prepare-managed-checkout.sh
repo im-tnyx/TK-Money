@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Stream from trusted main after the root-owned SSH entry is installed.
+# This creates no worktree under /workspaces and never changes PR #47.
+set -euo pipefail
+umask 002
+
+readonly root=/var/lib/tk-money-preview/checkout
+readonly parent=/var/lib/tk-money-preview
+readonly private_git=/home/node/.cache/tk-money-expo-preview/source.git
+readonly remote=https://github.com/im-tnyx/TK-Money
+
+[[ "$(id -un)" == node ]] || { echo 'PREVIEW_CHECKOUT_USER_DENIED' >&2; exit 1; }
+getent passwd tkpreview >/dev/null || { echo 'PREVIEW_WORKER_MISSING' >&2; exit 1; }
+[[ -d "$parent" && ! -L "$parent" && "$(stat -c '%u:%a' -- "$parent")" == '0:711' ]] || {
+  echo 'PREVIEW_PARENT_DENIED' >&2; exit 1;
+}
+[[ -d "$root" && ! -L "$root" &&
+   "$(stat -c '%u:%g:%a' -- "$root")" == "$(id -u):$(id -g tkpreview):3770" ]] || {
+  echo 'PREVIEW_CHECKOUT_OWNER_DENIED' >&2; exit 1;
+}
+
+if [[ ! -e "$root/.git" && ! -L "$root/.git" && ! -e "$private_git" && ! -L "$private_git" ]]; then
+  mkdir -p -m 700 -- "${private_git%/*}"
+  git -c init.defaultBranch=main init --template= --separate-git-dir="$private_git" "$root" >/dev/null
+  chmod 700 -- "$private_git"
+  chmod 600 -- "$root/.git"
+  git -C "$root" remote add origin "$remote"
+  git -C "$root" config core.hooksPath /dev/null
+fi
+
+[[ -f "$root/.git" && ! -L "$root/.git" &&
+   "$(stat -c '%u:%a' -- "$root/.git")" == "$(id -u):600" &&
+   -d "$private_git" && ! -L "$private_git" &&
+   "$(stat -c '%u:%a' -- "$private_git")" == "$(id -u):700" ]] || {
+  echo 'PREVIEW_GIT_STATE_DENIED' >&2; exit 1;
+}
+[[ "$(git -C "$root" rev-parse --path-format=absolute --git-dir)" == "$private_git" &&
+   "$(git -C "$root" remote get-url origin)" == "$remote" &&
+   "$(git -C "$root" config --local core.hooksPath)" == /dev/null ]] || {
+  echo 'PREVIEW_GIT_IDENTITY_DENIED' >&2; exit 1;
+}
+[[ -z "$(git -C "$root" status --porcelain=v1 --untracked-files=normal)" ]] || {
+  echo 'PREVIEW_CHECKOUT_DIRTY' >&2; exit 1;
+}
+echo PREVIEW_MANAGED_CHECKOUT_READY

@@ -2,9 +2,9 @@
 // No actual provider file, account session, Codespace lifecycle or Live action.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile, spawn } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -102,6 +102,45 @@ test('restricted UID candidate denies synthetic provider, controller, process an
         if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
         await closed.catch(() => {});
       }
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+test('PIDFD sender rejects a stale tuple before signaling the disposable worker',
+  { skip: process.platform !== 'linux' || process.env.TK_PREVIEW_SYNTHETIC !== '1' }, async () => {
+    const base = mkdtempSync('/tmp/tk-preview-signal-');
+    let child;
+    let closed;
+    try {
+      const script = join(base, 'signal.py');
+      const original = readFileSync(join(source, 'signal-owned-metro.py'), 'utf8');
+      assert.equal(original.split('"tkpreview"').length, 2);
+      writeFileSync(script, original.replace('"tkpreview"', '"nobody"'));
+      child = spawn('/usr/bin/sudo', ['-n', '--', '/usr/bin/setpriv',
+        '--reuid=65534', '--regid=65534', '--clear-groups', '--no-new-privs',
+        '/usr/bin/python3', '-I', '-S', '-c',
+        'import os,time; os.setsid(); print(os.getpid(),flush=True); time.sleep(30)'], {
+        env: { PATH: '/usr/bin:/bin' }, stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      closed = once(child, 'close');
+      const [output] = await once(child.stdout, 'data');
+      const pid = Number(output.toString().trim());
+      assert.ok(Number.isSafeInteger(pid) && pid > 1);
+      const stat = readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ').at(-1).split(' ');
+      assert.equal(Number(stat[2]), pid);
+      assert.equal(Number(stat[3]), pid);
+      const ticks = stat[19];
+      const run = expected => spawnSync('/usr/bin/sudo', ['-n', '--', '/usr/bin/python3',
+        '-I', '-S', script, String(pid), 'SIGTERM'], {
+        env: { PATH: '/usr/bin:/bin' }, input: JSON.stringify([[pid, expected]]),
+        timeout: 5000, encoding: 'utf8',
+      });
+      assert.equal(run(String(Number(ticks) + 1)).status, 3);
+      assert.equal(existsSync(`/proc/${pid}`), true);
+      assert.equal(run(ticks).status, 0);
+      await closed;
+    } finally {
+      if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+      if (closed) await closed.catch(() => {});
       rmSync(base, { recursive: true, force: true });
     }
   });
