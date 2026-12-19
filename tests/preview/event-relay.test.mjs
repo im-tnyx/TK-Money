@@ -26,14 +26,20 @@ async function ticket(overrides = {}, signingKey = privateKey) {
   return 'Bearer ' + text + '.' + base64url(new Uint8Array(signature));
 }
 const repository = { id: REPO_ID, full_name: REPO };
-function event({ head = b, action = 'synchronize', number = 31, ...rest } = {}) {
-  return { action, number, repository, before: a, after: head, pull_request: {
+function event({ head = b, before = a, action = 'synchronize', number = 31, ...rest } = {}) {
+  return { action, number, repository, before, after: head, pull_request: {
     number, state: action === 'closed' ? 'closed' : 'open', merged: false,
     user: { login: 'im-tnyx' }, base: { ref: 'main', repo: repository },
     head: { ref: claims.branch, sha: head, repo: repository },
     updated_at: new Date(now).toISOString().replace('.000',''),
     closed_at: action === 'closed' ? new Date(now).toISOString().replace('.000','') : null,
   }, ...rest };
+}
+function retarget(number = 31, from = 'main', to = 'release') {
+  const body = event({ action: 'edited', number });
+  body.changes = { base: { ref: { from } } };
+  body.pull_request.base.ref = to;
+  return body;
 }
 function webhook(body = event(), overrides = {}) {
   const raw = JSON.stringify(body);
@@ -147,7 +153,7 @@ test('admission is serialized, single-use and does not replace a running generat
   assert.equal((await f.fetch(connect(await ticket({ generation: first, iat: now - 500 })))).status, 409);
 });
 
-test('only matching signed synchronize hints are sent; same SHA and old hints ignored', async () => {
+test('signed hints reconcile repeated SHA, rollbacks and reordered deliveries; invalid scope is ignored', async () => {
   const f = fixture();
   await f.fetch(connect(await prepare(f)));
   const e = event();
@@ -166,8 +172,78 @@ test('only matching signed synchronize hints are sent; same SHA and old hints ig
   assert.equal((await f.fetch(webhook(e))).status, 204);
   assert.deepEqual(f.sockets[0].sent, [
     { v: 1, kind: 'refresh', generation: first, pr: 31, head: b },
+    { v: 1, kind: 'refresh', generation: first, pr: 31, head: b },
     { v: 1, kind: 'refresh', generation: first, pr: 31, head: c },
+    { v: 1, kind: 'refresh', generation: first, pr: 31, head: b },
   ]);
+});
+
+test('A -> B -> A -> B rollbacks remain actionable, including delayed signed hints', async () => {
+  const f = fixture();
+  await f.fetch(connect(await prepare(f)));
+  const transitions = [event(), event({ head: a, before: b }), event({ head: b, before: a })];
+  for (const change of transitions) assert.equal((await f.fetch(webhook(change))).status, 204);
+  assert.equal((await f.fetch(webhook(transitions[0]))).status, 204);
+  assert.deepEqual(f.sockets[0].sent.map(x => x.head), [b, a, b, b]);
+  assert.deepEqual(f.existing.get('admission-v1').active.seen, [a, b]);
+});
+
+test('signed base retarget is terminal; unrelated, malformed and unsigned edits cannot revoke', async () => {
+  const f = fixture(), t = await prepare(f);
+  await f.fetch(connect(t));
+  const invalid = [retarget(99), retarget(31, 'release', 'main'),
+    retarget(31, 'release', 'other'), retarget(31, 'main', 'main')];
+  const mismatched = retarget(); mismatched.pull_request.base.repo = { id: 1, full_name: REPO };
+  invalid.push(mismatched);
+  for (const edit of invalid) assert.equal((await f.fetch(webhook(edit))).status, 204);
+  assert.equal((await f.fetch(webhook(retarget(), {
+    'x-hub-signature-256': 'sha256=' + '0'.repeat(64) }))).status, 403);
+  assert.equal(f.sockets[0].readyState, 1);
+  assert.equal((await f.fetch(webhook(retarget()))).status, 204);
+  assert.deepEqual(f.sockets[0].sent, [{ v: 1, kind: 'revoke', generation: first,
+    pr: 31, reason: 'base-retarget' }]);
+  assert.equal(f.sockets[0].readyState, 3);
+  const revision = (await inspect(f)).revision;
+  assert.equal((await f.fetch(webhook(event()))).status, 204);
+  assert.equal((await f.fetch(webhook(retarget(31, 'release', 'main')))).status, 204);
+  assert.equal((await inspect(f)).revision, revision);
+  assert.equal((await f.fetch(connect(t))).status, 409);
+});
+
+test('retarget and close fence pending reservation; stale events cannot undo Stop', async () => {
+  for (const terminal of [retarget(), event({ action: 'closed' })]) {
+    const f = fixture(), t = await prepare(f);
+    assert.equal((await f.fetch(webhook(terminal))).status, 204);
+    assert.equal((await inspect(f)).state, 'idle');
+    assert.equal((await f.fetch(connect(t))).status, 409);
+  }
+  const f = fixture();
+  await f.fetch(connect(await prepare(f)));
+  assert.equal((await stop(f)).status, 200);
+  const revision = (await inspect(f)).revision;
+  for (const change of [event(), retarget(), event({ action: 'closed' })])
+    assert.equal((await f.fetch(webhook(change))).status, 204);
+  assert.equal((await inspect(f)).revision, revision);
+  assert.equal(f.sockets[0].sent.at(-1).reason, 'stop');
+});
+
+test('Stop and signed base edit or closure serialize to one terminal generation', async () => {
+  for (const terminal of [retarget(), event({ action: 'closed' })]) {
+    for (const stopFirst of [true, false]) {
+      const f = fixture(), t = await prepare(f);
+      await f.fetch(connect(t));
+      const stopped = control(await stopIssuer.stop((await inspect(f)).revision));
+      const requests = stopFirst ? [stopped, webhook(terminal)] : [webhook(terminal), stopped];
+      const results = await Promise.all(requests.map(request => f.fetch(request)));
+      assert.equal(results[stopFirst ? 1 : 0].status, 204);
+      assert.ok([200, 409].includes(results[stopFirst ? 0 : 1].status));
+      assert.equal((await inspect(f)).state, 'idle');
+      assert.equal(f.sockets[0].readyState, 3);
+      assert.equal((await f.fetch(connect(t))).status, 409);
+      assert.equal((await f.fetch(webhook(event()))).status, 204);
+      assert.equal(f.sockets[0].sent.filter(x => x.kind === 'refresh').length, 0);
+    }
+  }
 });
 
 test('terminal closure revokes even without a head repository, late hints cannot rearm', async () => {
@@ -182,13 +258,13 @@ test('terminal closure revokes even without a head repository, late hints cannot
   assert.equal((await f.fetch(connect(t))).status, 409);
 });
 
-test('state and dedup survive adapter reconstruction; old close cannot kill new session', async () => {
+test('state survives adapter reconstruction; old close cannot kill new session', async () => {
   const f = fixture();
   await f.fetch(connect(await prepare(f)));
   await f.fetch(webhook());
   const restarted = fixture(f.existing, f.sockets);
   await restarted.fetch(webhook());
-  assert.equal(f.sockets[0].sent.length, 1);
+  assert.equal(f.sockets[0].sent.length, 2);
   await socketEnded(restarted.ctx, f.sockets[0]);
   assert.equal((await restarted.fetch(connect(await prepare(restarted, { generation: second, iat: now - 500 })))).status, 101);
   await socketEnded(restarted.ctx, f.sockets[0]);

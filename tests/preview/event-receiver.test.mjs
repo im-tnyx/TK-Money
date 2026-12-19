@@ -39,7 +39,7 @@ function fixture(reconcile = async () => 'unchanged', revoke = async () => {}) {
   return { socket, signal, deadline, cycles, ends, receiver };
 }
 
-test('receiver performs one activation check, then only distinct push hints trigger work', async () => {
+test('receiver reconciles repeated SHA hints; the controller makes duplicate deliveries idempotent', async () => {
   const f = fixture();
   f.socket.open();
   assert.deepEqual(await f.receiver.ready, { status: 'ready' });
@@ -48,12 +48,12 @@ test('receiver performs one activation check, then only distinct push hints trig
   f.deadline.abort(); // handshake deadline cannot refresh or stop an open socket
   f.socket.message(refresh(a));
   await tick();
-  assert.equal(f.cycles.length, 1);
+  assert.equal(f.cycles.length, 2);
   f.socket.message(refresh(b));
   f.socket.message(refresh(b));
   await tick();
-  assert.deepEqual(f.cycles.map(x => x.trigger), ['activation', 'commit']);
-  assert.deepEqual(Object.keys(f.cycles[1]).sort(), ['generation','pr','signal','trigger']);
+  assert.deepEqual(f.cycles.map(x => x.trigger), ['activation', 'commit', 'commit', 'commit']);
+  assert.deepEqual(Object.keys(f.cycles[2]).sort(), ['generation','pr','signal','trigger']);
   f.receiver.stop();
   assert.deepEqual(await f.receiver.done, { reason: 'local-stop', cleanup: 'complete' });
   assert.equal(f.ends.length, 1);
@@ -74,6 +74,34 @@ test('receiver serializes cycles and coalesces distinct hints during in-flight w
   assert.equal(count, 2);
   gate.resolve(); await tick();
   assert.equal(count, 3); assert.equal(maximum, 1);
+  f.receiver.stop(); await f.receiver.done;
+});
+
+test('receiver handles A -> B -> A -> B and cancels an in-flight rollback on base retarget', async () => {
+  const gate = defer();
+  const f = fixture(async ctx => {
+    if (ctx.trigger === 'commit' && f.cycles.length === 3) await gate.promise;
+    return 'updated';
+  });
+  f.socket.open(); await f.receiver.ready;
+  f.socket.message(refresh(b)); await tick();
+  f.socket.message(refresh(a)); await tick();
+  assert.deepEqual(f.cycles.map(x => x.trigger), ['activation', 'commit', 'commit']);
+  f.socket.message(refresh(b));
+  f.socket.message(terminal('base-retarget'));
+  assert.equal(f.cycles[2].signal.aborted, true);
+  gate.resolve();
+  assert.deepEqual(await f.receiver.done, { reason: 'base-retarget', cleanup: 'complete' });
+  assert.equal(f.cycles.length, 3);
+  assert.deepEqual(f.ends, [{ generation: target.generation, pr: 31, reason: 'base-retarget' }]);
+});
+
+test('receiver accepts repeated rollbacks without a new socket or timer', async () => {
+  const f = fixture();
+  f.socket.open(); await f.receiver.ready;
+  for (const head of [b, a, b, a]) { f.socket.message(refresh(head)); await tick(); }
+  assert.equal(f.cycles.length, 5);
+  assert.equal(f.socket.closed, 0);
   f.receiver.stop(); await f.receiver.done;
 });
 

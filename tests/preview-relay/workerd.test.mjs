@@ -84,14 +84,20 @@ async function ticket(overrides = {}) {
   const signature = await webcrypto.subtle.sign('Ed25519', privateKey, enc.encode(text));
   return { claims, header: 'Bearer ' + text + '.' + base64url(new Uint8Array(signature)) };
 }
-function event({ head = b, action = 'synchronize', number = 31 } = {}) {
+function event({ head = b, before = a, action = 'synchronize', number = 31 } = {}) {
   const at = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
-  return { action, number, repository: repo, before: a, after: head, pull_request: {
+  return { action, number, repository: repo, before, after: head, pull_request: {
     number, state: action === 'closed' ? 'closed' : 'open', merged: false,
     user: { login: 'im-tnyx' }, base: { ref: 'main', repo },
     head: { ref: branch, sha: head, repo }, updated_at: at,
     closed_at: action === 'closed' ? at : null,
   } };
+}
+function retarget(number = 31, from = 'main', to = 'release') {
+  const body = event({ action: 'edited', number });
+  body.changes = { base: { ref: { from } } };
+  body.pull_request.base.ref = to;
+  return body;
 }
 async function webhook(mf, body, overrides = {}) {
   const raw = JSON.stringify(body);
@@ -168,7 +174,7 @@ test('workerd: default-disabled relay denies signed requests', { timeout: 45_000
   assert.equal(await webhook(mf, event()), 404);
 });
 
-test('workerd: authenticated upgrade, exact signed hints, no offline replay or duplicate SHA, terminal revoke', { timeout: 45_000 }, async t => {
+test('workerd: authenticated upgrade, signed hints, no offline replay and terminal revoke', { timeout: 45_000 }, async t => {
   const mf = await setup(t);
   assert.equal(await webhook(mf, event()), 204);
   assert.equal((await connect(mf, 'Bearer invalid')).status, 403);
@@ -182,7 +188,10 @@ test('workerd: authenticated upgrade, exact signed hints, no offline replay or d
   assert.equal(await webhook(mf, event()), 204);
   await first;
   assert.deepEqual(messages, [{ v: 1, kind: 'refresh', generation: admission.claims.generation, pr: 31, head: b }]);
+  const duplicate = waitEvent(ws, 'message');
   assert.equal(await webhook(mf, event(), { 'x-github-delivery': 'different-unsigned-header' }), 204);
+  await duplicate;
+  assert.equal(messages.length, 2);
   const second = waitEvent(ws, 'message');
   assert.equal(await webhook(mf, event({ head: c })), 204);
   await second;
@@ -203,12 +212,36 @@ test('workerd: authenticated upgrade, exact signed hints, no offline replay or d
   assert.equal(closeEvent.wasClean, true);
   assert.deepEqual(messages, [
     { v: 1, kind: 'refresh', generation: admission.claims.generation, pr: 31, head: b },
+    { v: 1, kind: 'refresh', generation: admission.claims.generation, pr: 31, head: b },
     { v: 1, kind: 'refresh', generation: admission.claims.generation, pr: 31, head: c },
     { v: 1, kind: 'revoke', generation: admission.claims.generation, pr: 31, reason: 'closed' },
   ]);
   assert.equal(await webhook(mf, event()), 204);
   assert.equal((await connect(mf, admission.header)).status, 409);
 });
+
+test('workerd: signed base retarget durably revokes selected generation and blocks reactivation',
+  { timeout: 45_000 }, async t => {
+    const mf = await setup(t), admission = await prepare(mf);
+    const { ws, messages } = await acceptWire(mf, admission.header);
+    assert.equal(await webhook(mf, retarget(99)), 204);
+    assert.equal(await webhook(mf, retarget(), {
+      'x-hub-signature-256': 'sha256=' + '0'.repeat(64) }), 403);
+    const terminal = waitEvent(ws, 'message'), closed = waitEvent(ws, 'close');
+    assert.equal(await webhook(mf, retarget()), 204);
+    assert.deepEqual(JSON.parse((await terminal).data), { v: 1, kind: 'revoke',
+      generation: admission.claims.generation, pr: 31, reason: 'base-retarget' });
+    const peer = await closed;
+    assert.equal(peer.code, 1008);
+    assert.equal(peer.wasClean, true);
+    assert.equal(ws.readyState, WebSocket.CLOSED);
+    assert.equal((await inspect(mf)).state, 'idle');
+    assert.equal(await webhook(mf, event()), 204);
+    assert.equal(await webhook(mf, retarget(31, 'release', 'main')), 204);
+    assert.equal((await connect(mf, admission.header)).status, 409);
+    assert.deepEqual(messages, [{ v: 1, kind: 'revoke',
+      generation: admission.claims.generation, pr: 31, reason: 'base-retarget' }]);
+  });
 
 test('workerd: concurrent admission cannot replace a connected generation', { timeout: 45_000 }, async t => {
   const mf = await setup(t);
@@ -535,6 +568,23 @@ test('workerd: integrated controller reselects authoritative source and preserve
       assert.equal(await webhook(mf, event({ head: b })), 204);
       await waitFor(() => io.read()?.head === c && io.pending() === null);
       assert.deepEqual(syncs, [c]); assert.equal(writes, 1);
+      let beforeRead = reads;
+      assert.equal(await webhook(mf, event({ head: b })), 204);
+      await waitFor(() => reads > beforeRead);
+      assert.deepEqual(syncs, [c]); assert.equal(writes, 1);
+      // Historical SHA values remain actionable; each cycle reselects
+      // current GitHub metadata. A delayed old hint causes no sync.
+      authoritative = a;
+      assert.equal(await webhook(mf, event({ head: a, before: c })), 204);
+      await waitFor(() => io.read()?.head === a && io.pending() === null);
+      beforeRead = reads;
+      assert.equal(await webhook(mf, event({ head: c, before: a })), 204);
+      await waitFor(() => reads > beforeRead);
+      assert.deepEqual(syncs, [c, a]); assert.equal(writes, 2);
+      authoritative = c;
+      assert.equal(await webhook(mf, event({ head: c, before: a })), 204);
+      await waitFor(() => io.read()?.head === c && io.pending() === null);
+      assert.deepEqual(syncs, [c, a, c]); assert.equal(writes, 3);
       blocked = true; authoritative = 'e'.repeat(40);
       assert.equal(await webhook(mf, event({ head: 'd'.repeat(40) })), 204);
       const ctx = await entered;
@@ -550,7 +600,7 @@ test('workerd: integrated controller reselects authoritative source and preserve
       assert.equal(io.read(), null);
       assert.equal(io.pending().before, c);
       assert.equal(io.pending().target, authoritative);
-      assert.deepEqual(syncs, [c, authoritative]); assert.equal(writes, 1);
+      assert.deepEqual(syncs, [c, a, c, authoritative]); assert.equal(writes, 3);
       assert.equal(sockets, 1);
       assert.equal((await connect(mf, admission.header)).status, 409);
     } finally {

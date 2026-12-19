@@ -135,6 +135,17 @@ export function parseHint(raw) {
       // depend on the old head repository still existing or base staying main.
       return { kind: 'closed', pr: body.number, at };
     }
+    // A base edit is terminal only when the signed PR snapshot and change
+    // agree that the selected PR moved away from main. A later edit back to
+    // main cannot reactivate a consumed admission.
+    if (body.action === 'edited' && p.state === 'open' && p.merged === false &&
+        p.user?.login === 'im-tnyx' && repo(p.base?.repo) && repo(p.head?.repo) &&
+        p.base.ref !== 'main' && branch(p.base.ref) && branch(p.head?.ref) &&
+        sha(p.head?.sha) && body.changes?.base?.ref?.from === 'main') {
+      const at = timestamp(p.updated_at);
+      if (!Number.isFinite(at)) return null;
+      return { kind: 'base-retarget', pr: body.number, at };
+    }
     if (body.action !== 'synchronize' || p.state !== 'open' || p.merged !== false ||
         p.user?.login !== 'im-tnyx' || p.base?.ref !== 'main' || !repo(p.base?.repo) ||
         !repo(p.head?.repo) || !branch(p.head.ref) || !sha(p.head.sha) ||
@@ -150,9 +161,13 @@ export function nextHint(active, hint) {
       hint.at < Math.floor(active.iat / 1000) * 1000) return { kind: 'ignore' };
   // A signed timestamp is only a stale-event filter, not a delivery ordering
   // guarantee. The existing controller must verify current GitHub state.
-  if (hint.kind === 'closed') return { kind: 'revoke' };
-  if (hint.kind !== 'synchronize' || hint.branch !== active.branch ||
-      active.seen.includes(hint.head)) return { kind: 'ignore' };
-  if (active.seen.length >= MAX_HINTS) return { kind: 'capacity' };
-  return { kind: 'notify', active: { ...active, seen: [...active.seen, hint.head] } };
+  if (hint.kind === 'closed' || hint.kind === 'base-retarget')
+    return { kind: 'revoke', reason: hint.kind };
+  if (hint.kind !== 'synchronize' || hint.branch !== active.branch) return { kind: 'ignore' };
+  // Historical SHA membership is not duplicate-delivery proof: A -> B -> A
+  // and repeated rollbacks must each reconcile against current GitHub state.
+  const known = active.seen.includes(hint.head);
+  if (!known && active.seen.length >= MAX_HINTS) return { kind: 'capacity' };
+  return { kind: 'notify', active: known ? active :
+    { ...active, seen: [...active.seen, hint.head] } };
 }

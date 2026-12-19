@@ -163,9 +163,10 @@ export async function relayFetch(ctx, env, request, { now = Date.now, makeUpgrad
   if (!hint) return reply(204);
   return serialized(ctx, async () => {
     const r = await readRecord(ctx);
-    // Signed closure also invalidates an unconsumed reservation. Drop
+    // Signed terminal eligibility loss invalidates an unconsumed reservation. Drop
     // synchronize hints while pending; receiver reconciles once on activation.
-    if (r.pending && hint.kind === 'closed' && hint.pr === r.pending.pr &&
+    if (r.pending && (hint.kind === 'closed' || hint.kind === 'base-retarget') &&
+        hint.pr === r.pending.pr &&
         hint.at >= Math.floor(r.pending.iat / 1000) * 1000) {
       await write(ctx, advance(r));
       await ctx.storage.sync();
@@ -188,7 +189,7 @@ export async function relayFetch(ctx, env, request, { now = Date.now, makeUpgrad
         // terminal state before the outgoing message/close sequence.
         await ctx.storage.sync();
         ws.send(JSON.stringify({ v: 1, kind: 'revoke', generation: r.generation,
-          pr: r.active.pr, reason: result.kind === 'capacity' ? 'capacity' : 'closed' }));
+          pr: r.active.pr, reason: result.kind === 'capacity' ? 'capacity' : result.reason }));
       } finally {
         // Unlike best-effort cleanup, do not hide a terminal close exception.
         // serialized() returns 503 and attempts cleanup; the generation is

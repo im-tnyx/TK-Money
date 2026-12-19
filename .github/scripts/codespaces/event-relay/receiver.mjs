@@ -7,7 +7,7 @@ const SHA = /^[a-f0-9]{40}$/;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const SUCCESS = new Set(['unchanged', 'updated', 'refreshed']);
 const INCOMPLETE = new Set(['retry', 'superseded']);
-const TERMINAL = new Set(['closed', 'capacity', 'stop']);
+const TERMINAL = new Set(['closed', 'base-retarget', 'capacity', 'stop']);
 const TUPLE = ['generation', 'pr', 'branch', 'head', 'base', 'mergeBase', 'codespace', 'codespaceId'];
 const deny = () => { throw Error('EVENT_RECEIVER_INPUT_DENIED'); };
 const deferred = () => {
@@ -28,8 +28,8 @@ function requireCallbacks(options) {
       !(options.signal instanceof AbortSignal)) deny();
 }
 
-// Only canonical, bounded server messages are accepted. SHA is a dedup
-// identifier, never a fetch/checkout target. Unknown/mis-scoped frames close
+// Only canonical, bounded server messages are accepted. SHA is a hint,
+// never a fetch/checkout target. Unknown/mis-scoped frames close
 // the receiver rather than authorizing another PR or protocol operation.
 export function parseReceiverHint(raw, target) {
   if (typeof raw !== 'string' || raw.length > 512 || Buffer.byteLength(raw) > 512) return null;
@@ -146,9 +146,13 @@ export function bindEventReceiver(socket, target, options) {
     const hint = parseReceiverHint(event.data, selected);
     if (!hint) { end('protocol-error'); return; }
     if (hint.kind === 'revoke') { end(hint.reason); return; }
-    if (seen.has(hint.head)) return;
-    if (seen.size >= MAX_HINTS) { end('capacity'); return; }
-    seen.add(hint.head);
+    // Repeated SHA may be a legitimate rollback or a duplicate delivery.
+    // Both must consult current PR metadata; the controller makes unchanged
+    // state idempotent. Bound only the distinct-SHA history.
+    if (!seen.has(hint.head)) {
+      if (seen.size >= MAX_HINTS) { end('capacity'); return; }
+      seen.add(hint.head);
+    }
     // One bounded pending bit, not a queue of source mutations.
     queued = true;
     schedule();
