@@ -77,6 +77,19 @@ export function validateEventRunnerEnv(env) {
   }
 }
 
+export const posixQuote = value => `'${String(value).replaceAll("'", "'\\''")}'`;
+
+// Require observed Available state (never Shutdown) before reservation or SSH.
+// This closes the observed-state wake gate; an inherent provider race remains
+// if Stop finishes between the final metadata check and OpenSSH connect.
+export function requireAvailableCodespace(metadata, name, id) {
+  requireDedicatedPreviewCodespace(metadata, name, id);
+  if (metadata.state !== 'Available') {
+    throw Error('ACTIVE_CODESPACE_NOT_AVAILABLE');
+  }
+  return metadata;
+}
+
 export async function activatePreviewEvent({
   env,
   program,
@@ -87,12 +100,12 @@ export async function activatePreviewEvent({
       encoding: 'utf8', timeout: 20_000, maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
       env: ghChildEnv(env),
     }));
-    requireDedicatedPreviewCodespace(metadata, name, id);
+    requireAvailableCodespace(metadata, name, id);
     return metadata;
   },
   runSsh = (name, id, framedInput) => runGh('gh', [
     'codespace', 'ssh', '--codespace', name, '--',
-    '/usr/bin/python3', '-I', '-S', '-c', SSH_DEMUX, name, id,
+    '/usr/bin/python3', '-I', '-S', '-c', posixQuote(SSH_DEMUX), name, id,
   ], {
     input: framedInput, encoding: 'utf8', timeout: 90_000, maxBuffer: 1024 * 1024,
     stdio: ['pipe', 'pipe', 'pipe'],

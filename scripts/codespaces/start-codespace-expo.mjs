@@ -701,7 +701,7 @@ export function signalMetroGroup(pid, group, name) {
 // A private, unlinked file supplies stdin without a pipe/early-exit race.
 // Once admitted, settle the helper even if Stop arrives; the caller then
 // finishes bounded read-only group/port inspection before its final fence.
-export async function signalEventMetroGroup(pid, group, name, checkpoint) {
+export async function signalEventMetroGroup(pid, group, name, checkpoint, useRestricted = streamed) {
   if (name !== 'SIGTERM' || typeof checkpoint !== 'function') throw Error('ACTIVE_EVENT_INPUT_DENIED');
   await checkpoint();
   const dir = mkdtempSync(join(tmpdir(), 'tk-metro-pidfd-'));
@@ -712,7 +712,10 @@ export async function signalEventMetroGroup(pid, group, name, checkpoint) {
     fd = openSync(input, constants.O_RDONLY | constants.O_NOFOLLOW);
     rmSync(input);
     let admitted = false;
-    await runSettledPreviewCommand('/usr/bin/python3', ['-I', '-c', PIDFD_SIGNAL, String(pid), name], {
+    const file = useRestricted ? RESTRICTED_LAUNCHER : '/usr/bin/python3';
+    const args = useRestricted ? ['signal', String(pid), name]
+      : ['-I', '-c', PIDFD_SIGNAL, String(pid), name];
+    await runSettledPreviewCommand(file, args, {
       stdinFd: fd, capture: false, timeout: 5000,
       checkpoint: async () => {
         if (!admitted) { await checkpoint(); admitted = true; }

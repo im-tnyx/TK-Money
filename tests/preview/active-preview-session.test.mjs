@@ -12,7 +12,7 @@ import {
   createMetadataReader, createScopedMetadataReader, requireScopedMetadataToken, takeLocalMetadataToken, activeDiagnostic, requireManualDisarmContext,
   readPendingRefresh, recoverInterruptedRefresh, beginPendingRefresh, finishPendingRefresh, retargetPendingRefresh,
   prepareSource, prepareEventSource, refreshRetryDelay, requireIdleGit, createEventCycleCallbacks, createEventReceiverBinding,
-  parseEventActivationPayload, activateEventSession, runEventDaemon, settlePriorEventController,
+  parseEventActivationPayload, activateEventSession, runEventDaemon, settlePriorEventController, sendControllerPidfdTerm,
 } from '../../.github/scripts/codespaces/active-preview-session.mjs';
 import { buildActivePreviewProgram } from '../../.github/scripts/codespaces/build-active-preview-program.mjs';
 import { openActiveEventLifecycle, openControllerEventLifecycle, openTrustedEventLifecycle } from '../../.github/scripts/codespaces/event-relay/lifecycle.mjs';
@@ -20,7 +20,7 @@ import { createManualIssuer } from '../../.github/scripts/codespaces/event-relay
 import { base64url } from '../../.github/scripts/codespaces/event-relay/protocol.mjs';
 import { createHash, webcrypto } from 'node:crypto';
 import { createServer } from 'node:http';
-import { activatePreviewEvent, buildFramedActivationInput, ghChildEnv, SSH_DEMUX } from '../../.github/scripts/codespaces/activate-pr-preview-event.mjs';
+import { activatePreviewEvent, buildFramedActivationInput, ghChildEnv, posixQuote, requireAvailableCodespace, SSH_DEMUX } from '../../.github/scripts/codespaces/activate-pr-preview-event.mjs';
 import { requireSourceDiff } from '../../.github/scripts/codespaces/verify-preview-source-tree.mjs';
 import { ACTIVE_REFRESH_PENDING_FILE, installLockedDependencies,
   requireCompleteDependencies, requireNoInterruptedRefresh, withStartupLock } from '../../scripts/codespaces/start-codespace-expo.mjs';
@@ -1759,4 +1759,112 @@ test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isol
     assert.match(disarm.stdout, /ACTIVE_SESSION_DISARMED/);
     assert.equal(existsSync(`/proc/${session2.workerPid}`), false);
     assert.equal(existsSync(join(state, 'active-preview.json')), false);
+  });
+
+test('No-Wake state gate, remote shell SSH_DEMUX quoting, and controller pidfd reuse protection',
+  { skip: process.platform !== 'linux' }, async (t) => {
+    const { publicKey, privateKey } = await webcrypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']);
+    const pub = base64url(new Uint8Array(await webcrypto.subtle.exportKey('raw', publicKey)));
+    const pkcs8 = await webcrypto.subtle.exportKey('pkcs8', privateKey);
+    const pem = '-----BEGIN PRIVATE KEY-----\n' +
+      Buffer.from(pkcs8).toString('base64').match(/.{1,64}/g).join('\n') +
+      '\n-----END PRIVATE KEY-----\n';
+    const baseMeta = {
+      name: session.name, id: Number(session.id), display_name: 'TK Money PR Preview Only',
+      repository: { full_name: 'im-tnyx/TK-Money' }, owner: { login: 'im-tnyx' },
+    };
+    assert.doesNotThrow(() => requireAvailableCodespace({ ...baseMeta, state: 'Available' }, session.name, session.id));
+    for (const badState of ['Shutdown', 'ShuttingDown', 'Starting', '', null, undefined, 123]) {
+      assert.throws(() => requireAvailableCodespace({ ...baseMeta, state: badState }, session.name, session.id),
+        /ACTIVE_CODESPACE_NOT_AVAILABLE/);
+    }
+    const env = {
+      GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_REF: 'refs/heads/main',
+      GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
+      GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx',
+      GITHUB_WORKFLOW_REF: 'im-tnyx/TK-Money/.github/workflows/expo-pr-preview.yml@refs/heads/main',
+      GITHUB_SHA: head, PREVIEW_OPERATION: 'codespaces_live',
+      GH_TOKEN: 'cs_runner_only', RELAY_ORIGIN: 'https://relay.invalid',
+      ADMISSION_PUBLIC_KEY: pub, RELAY_ADMISSION_PRIVATE_KEY: pem,
+      PREVIEW_METADATA_TOKEN: 'ghs_' + 't'.repeat(36),
+      CODESPACE_NAME: session.name, CODESPACE_ID: session.id,
+      PR_NUMBER: String(session.pr), TARGET_SHA: head, PR_BASE_SHA: base,
+      MERGE_BASE: base, TARGET_PLATFORM: 'all',
+    };
+    const capturedPr = { number: session.pr, state: 'open', head: { sha: head, ref: session.branch }, base: { sha: base } };
+
+    // Initial Shutdown state prevents relay reservation and SSH activation.
+    let relayCalls = 0, sshCalls = 0;
+    await assert.rejects(activatePreviewEvent({
+      env, program: 'console.log(1);', capturedPr,
+      request: async () => { relayCalls++; throw Error('must not call relay'); },
+      runGh: (_bin, args) => {
+        if (args[0] === 'api') return JSON.stringify({ ...baseMeta, state: 'Shutdown' });
+        sshCalls++; throw Error('must not call ssh');
+      },
+    }), /ACTIVE_CODESPACE_NOT_AVAILABLE/);
+    assert.equal(relayCalls, 0);
+    assert.equal(sshCalls, 0);
+
+    // Transition Available -> Shutdown between reservation and pre-SSH fences relay and skips SSH.
+    let apiCount = 0, fenced = false;
+    await assert.rejects(activatePreviewEvent({
+      env, program: 'console.log(1);', capturedPr,
+      request: async (_url, opts) => {
+        relayCalls++;
+        if (relayCalls === 1) return new Response(JSON.stringify({ revision: 0, state: 'idle' }), { status: 200 });
+        if (relayCalls === 2) {
+          const ctl = JSON.parse(Buffer.from(opts.headers.authorization.split('.')[1], 'base64url').toString('utf8'));
+          return new Response(JSON.stringify({
+            revision: 1, highWater: ctl.admission.iat, generation: ctl.admission.generation, state: 'reserved',
+          }), { status: 200 });
+        }
+        if (relayCalls === 3) return new Response(JSON.stringify({ revision: 1, state: 'reserved' }), { status: 200 });
+        fenced = true;
+        return new Response(JSON.stringify({ revision: 2, state: 'idle' }), { status: 200 });
+      },
+      runGh: (_bin, args) => {
+        if (args[0] === 'api') {
+          apiCount++;
+          return JSON.stringify({ ...baseMeta, state: apiCount === 1 ? 'Available' : 'Shutdown' });
+        }
+        sshCalls++; throw Error('must not call ssh');
+      },
+    }), /ACTIVE_CODESPACE_NOT_AVAILABLE/);
+    assert.equal(fenced, true);
+    assert.equal(sshCalls, 0);
+
+    // Remote shell execution of exact OpenSSH-joined argv with posixQuote(SSH_DEMUX).
+    assert.equal(posixQuote("a'b\nc"), "'a'\\''b\nc'");
+    const remoteArgs = ['/usr/bin/python3', '-I', '-S', '-c', posixQuote(SSH_DEMUX), session.name, session.id];
+    const shellCmd = remoteArgs.join(' ');
+    const framed = buildFramedActivationInput(
+      'import { readFileSync } from "node:fs"; console.log(JSON.stringify({ argv: process.argv.slice(2), sec: JSON.parse(readFileSync(3, "utf8")) }));',
+      JSON.stringify({ sentinel: 'ok-from-fd3' }),
+    );
+    const shRes = spawnSync('/bin/sh', ['-c', shellCmd], { input: framed, encoding: 'utf8', timeout: 10000 });
+    assert.equal(shRes.status, 0, shRes.stderr);
+    const parsedOut = JSON.parse(shRes.stdout.trim());
+    assert.deepEqual(parsedOut.argv, ['activate-event', session.name, session.id]);
+    assert.deepEqual(parsedOut.sec, { sentinel: 'ok-from-fd3' });
+
+    // Controller pidfd refuses PID with mismatched start ticks and signals verified session leader.
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+      detached: true, stdio: 'ignore',
+    });
+    t.after(() => { try { process.kill(child.pid, 'SIGKILL'); } catch { /* already exited */ } });
+    await new Promise(r => setTimeout(r, 80));
+    const statText = readFileSync(`/proc/${child.pid}/stat`, 'utf8');
+    const actualTicks = statText.slice(statText.lastIndexOf(')') + 1).trim().split(/\s+/)[19];
+    assert.equal(sendControllerPidfdTerm(child.pid, '999999999999'), 'identity-changed');
+    assert.equal(existsSync(`/proc/${child.pid}`), true);
+    assert.equal(sendControllerPidfdTerm(child.pid, actualTicks), 'signaled');
+    let exited = false;
+    for (let i = 0; i < 40; i++) {
+      try { process.kill(child.pid, 0); } catch { exited = true; break; }
+      await new Promise(r => setTimeout(r, 50));
+    }
+    assert.equal(exited, true);
+    // Already-exited PID returns cleanly without throwing.
+    assert.equal(sendControllerPidfdTerm(child.pid, actualTicks), 'signaled');
   });

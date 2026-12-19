@@ -24,6 +24,17 @@ def positive(value):
     return number
 
 
+def start_ticks(value):
+    if not isinstance(value, str) or not value.isascii() or not value.isdecimal():
+        deny()
+    if len(value) > 1 and value[0] == "0":
+        deny()
+    number = int(value)
+    if number < 1 or number > 18_446_744_073_709_551_615:
+        deny()
+    return number
+
+
 def actual_uid(pid):
     with open(f"/proc/{pid}/status", encoding="ascii") as stream:
         for line in stream:
@@ -59,7 +70,7 @@ def main():
             if type(pid) is not int or not 1 < pid <= 2_147_483_647 or pid in seen:
                 deny()
             seen.add(pid)
-            expected_ticks = positive(ticks)
+            expected_ticks = start_ticks(ticks)
             try:
                 handle = os.pidfd_open(pid)
             except ProcessLookupError:

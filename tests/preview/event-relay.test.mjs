@@ -5,7 +5,7 @@ import { AUDIENCE, REPO, REPO_ID, MAX_BODY, MAX_HINTS, base64url, canonicalClaim
   verifyAdmission, verifyWebhook, parseHint, nextHint } from '../../.github/scripts/codespaces/event-relay/protocol.mjs';
 import { relayFetch, entryFetch, socketEnded } from '../../.github/scripts/codespaces/event-relay/relay.mjs';
 import { createManualIssuer } from '../../.github/scripts/codespaces/event-relay/issuer.mjs';
-import { fenceRelayStop, reserveRelayAdmission } from '../../.github/scripts/codespaces/event-relay/control-client.mjs';
+import { fenceRelayStop, postRelayControl, reserveRelayAdmission } from '../../.github/scripts/codespaces/event-relay/control-client.mjs';
 
 const now = Date.parse('2026-12-10T12:00:00Z');
 const first = '11111111-1111-4111-8111-111111111111';
@@ -476,4 +476,67 @@ test('relay control client reserves and fences merged PR webhook revocation clea
     request: async (url, opts) => f.fetch(new Request(url, opts)),
   });
   assert.deepEqual(stopResult, { fenced: true, revision: 3, state: 'idle' });
+});
+
+test('postRelayControl enforces streaming MAX_RESPONSE limit, timeout, and malformed JSON', async () => {
+  const encUtf8 = new TextEncoder();
+  const makeChunked = (chunks, contentLength) => {
+    let pulled = 0, cancelled = false;
+    const body = new ReadableStream({
+      pull(controller) {
+        if (pulled >= chunks.length) { controller.close(); return; }
+        controller.enqueue(encUtf8.encode(chunks[pulled++]));
+      },
+      cancel() { cancelled = true; },
+    }, { highWaterMark: 0 });
+    const headers = contentLength !== undefined ? { 'content-length': contentLength } : {};
+    return { response: new Response(body, { status: 200, headers }), state: () => ({ pulled, cancelled }) };
+  };
+
+  // Oversized chunked response without Content-Length stops reading and cancels stream.
+  const chunked = makeChunked(['a'.repeat(3000), 'b'.repeat(2000), 'c'.repeat(5000)]);
+  await assert.rejects(postRelayControl('https://relay.invalid', 'Bearer tok', {
+    request: async () => chunked.response,
+  }), /RELAY_RESPONSE_TOO_LARGE/);
+  assert.equal(chunked.state().cancelled, true);
+  assert.equal(chunked.state().pulled, 2);
+
+  // Oversized and malformed declared Content-Length cancel body immediately before reading.
+  for (const badLen of ['4097', 'not-a-number', '-5']) {
+    const declared = makeChunked(['small'], badLen);
+    await assert.rejects(postRelayControl('https://relay.invalid', 'Bearer tok', {
+      request: async () => declared.response,
+    }), /RELAY_RESPONSE_TOO_LARGE/);
+    assert.equal(declared.state().cancelled, true);
+    assert.equal(declared.state().pulled, 0);
+  }
+
+  // Stalled stream aborts cleanly on timeoutMs.
+  let stalledCancelled = false;
+  const stalled = new Response(new ReadableStream({
+    pull() { return new Promise(() => {}); },
+    cancel() { stalledCancelled = true; },
+  }), { status: 200 });
+  await assert.rejects(postRelayControl('https://relay.invalid', 'Bearer tok', {
+    timeoutMs: 80,
+    request: async () => stalled,
+  }), /RELAY_TIMEOUT/);
+  assert.equal(stalledCancelled, true);
+
+  // Malformed JSON fails closed.
+  await assert.rejects(postRelayControl('https://relay.invalid', 'Bearer tok', {
+    request: async () => new Response('{not-json', { status: 200 }),
+  }), /RELAY_RESPONSE_INVALID/);
+
+  // fenceRelayStop absorbs oversized response so unconditional Codespace Stop can proceed.
+  const oversized = makeChunked(['x'.repeat(5000)]);
+  const fenced = await fenceRelayStop({
+    relayOrigin: 'https://relay.invalid',
+    privateKey,
+    dispatch: { ...dispatch, PREVIEW_OPERATION: 'codespaces_stop' },
+    now: () => now,
+    request: async () => oversized.response,
+  });
+  assert.deepEqual(fenced, { fenced: false, reason: 'RELAY_UNAVAILABLE' });
+  assert.equal(oversized.state().cancelled, true);
 });

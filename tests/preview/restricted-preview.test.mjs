@@ -631,3 +631,41 @@ test('persistent Metro subreaper retains cross-UID custody and reaps orphaned de
       rmSync(base, { recursive: true, force: true });
     }
   });
+
+test('signal-owned-metro validates 64-bit start ticks separately from PID bounds', () => {
+  const script = [
+    'import importlib.util, sys',
+    `spec = importlib.util.spec_from_file_location("sig", ${JSON.stringify(join(source, 'signal-owned-metro.py'))})`,
+    'mod = importlib.util.module_from_spec(spec)',
+    'spec.loader.exec_module(mod)',
+    'for ok in ("1", "2147483648", "9007199254740993", "18446744073709551615"):',
+    '    assert mod.start_ticks(ok) == int(ok), ok',
+    'for bad in ("", "0", "-1", "0123", "1.5", "18446744073709551616", "abc", 123):',
+    '    try:',
+    '        mod.start_ticks(bad)',
+    '        raise AssertionError(f"accepted bad tick {bad!r}")',
+    '    except SystemExit as e:',
+    '        assert e.code == 3',
+    'for bad_pid in ("0", "2147483648", "-5", "abc"):',
+    '    try:',
+    '        mod.positive(bad_pid)',
+    '        raise AssertionError(f"accepted bad pid {bad_pid!r}")',
+    '    except SystemExit as e:',
+    '        assert e.code == 3',
+    'print("TICKS_OK")',
+  ].join('\n');
+  const res = spawnSync('/usr/bin/python3', ['-I', '-S', '-c', script], { encoding: 'utf8' });
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(res.stdout.trim(), 'TICKS_OK');
+});
+
+test('streamed event Metro TERM and cross-UID command custody route through restricted launcher', () => {
+  const starter = readFileSync(join(source, 'start-codespace-expo.mjs'), 'utf8');
+  assert.match(starter, /export async function signalEventMetroGroup\(pid, group, name, checkpoint, useRestricted = streamed\)/);
+  assert.match(starter, /const file = useRestricted \? RESTRICTED_LAUNCHER : '\/usr\/bin\/python3'/);
+  assert.match(starter, /const args = useRestricted \? \['signal', String\(pid\), name\]/);
+  const preflight = readFileSync(resolve(source, '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs'), 'utf8');
+  assert.match(preflight, /except PermissionError:/);
+  assert.match(preflight, /\[RESTRICTED_LAUNCHER, "signal", str\(child_pid\), "SIGTERM"\]/);
+  assert.match(preflight, /input=json\.dumps\(\[\[child_pid, child_ticks\]\]\)\.encode\("ascii"\)/);
+});

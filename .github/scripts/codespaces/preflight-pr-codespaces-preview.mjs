@@ -210,6 +210,9 @@ requested = False
 delivered = False
 signal_failed = False
 pidfd = None
+child_pid = None
+child_ticks = None
+RESTRICTED_LAUNCHER = "/usr/local/libexec/tk-money-preview/restricted-preview"
 
 def request_term(*_):
     global requested, delivered, signal_failed
@@ -220,6 +223,26 @@ def request_term(*_):
             signal.pidfd_send_signal(pidfd, signal.SIGTERM)
         except ProcessLookupError:
             pass
+        except PermissionError:
+            # Streamed commands drop UID to tkpreview inside restricted-preview.
+            # Route cross-UID SIGTERM through the root-installed identity-verified helper.
+            if (child_pid is not None and isinstance(child_ticks, str) and
+                child_ticks.isascii() and child_ticks.isdecimal() and
+                os.path.exists(RESTRICTED_LAUNCHER)):
+                try:
+                    res = subprocess.run(
+                        [RESTRICTED_LAUNCHER, "signal", str(child_pid), "SIGTERM"],
+                        input=json.dumps([[child_pid, child_ticks]]).encode("ascii"),
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        env={"PATH": "/usr/bin:/bin", "HOME": "/nonexistent"},
+                        timeout=5, check=False,
+                    )
+                    if res.returncode != 0:
+                        signal_failed = True
+                except (OSError, subprocess.SubprocessError):
+                    signal_failed = True
+            else:
+                signal_failed = True
         except OSError:
             signal_failed = True
 
@@ -247,10 +270,18 @@ except OSError:
     sys.exit(0)
 del env
 # Only the direct child gets a TERM. Do not signal adopted descendants.
+child_pid = child.pid
 try:
     pidfd = os.pidfd_open(child.pid)
 except OSError:
     signal_failed = True
+try:
+    with open(f"/proc/{child.pid}/stat", encoding="ascii") as stat_stream:
+        fields = stat_stream.read().rsplit(")", 1)[1].split()
+        if len(fields) > 19:
+            child_ticks = fields[19]
+except OSError:
+    pass
 if requested:
     request_term()
 # Hold custody until all children (including reparented descendants) are

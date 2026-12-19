@@ -1015,10 +1015,56 @@ export async function parseEventActivationPayload(raw, expectedName, expectedId,
   return { admission, relayOrigin, publicKey, metadataToken, expected: Object.freeze({ ...expected }) };
 }
 
+// Open pidfd BEFORE validating /proc/<pid> identity so a recycled numeric PID
+// can never receive SIGTERM through the stale process identifier.
+const CONTROLLER_PIDFD_TERM = [
+  'import os, signal, sys',
+  'pid, expected_ticks = int(sys.argv[1]), sys.argv[2]',
+  'try:',
+  '    fd = os.pidfd_open(pid)',
+  'except ProcessLookupError:',
+  '    sys.exit(0)',
+  'try:',
+  '    try:',
+  '        if os.lstat(f"/proc/{pid}").st_uid != os.getuid():',
+  '            sys.exit(3)',
+  '        with open(f"/proc/{pid}/stat", encoding="ascii") as stream:',
+  '            raw = stream.read()',
+  '    except FileNotFoundError:',
+  '        sys.exit(0)',
+  '    fields = raw.rsplit(")", 1)[1].split()',
+  '    if len(fields) <= 19:',
+  '        sys.exit(3)',
+  '    if fields[0] in ("Z", "X"):',
+  '        sys.exit(0)',
+  '    if fields[19] != expected_ticks or int(fields[2]) != pid or int(fields[3]) != pid:',
+  '        sys.exit(3)',
+  '    try:',
+  '        signal.pidfd_send_signal(fd, signal.SIGTERM)',
+  '    except ProcessLookupError:',
+  '        sys.exit(0)',
+  'finally:',
+  '    os.close(fd)',
+].join('\n');
+
+export function sendControllerPidfdTerm(pid, expectedTicks) {
+  try {
+    execFileSync('/usr/bin/python3', ['-I', '-S', '-c', CONTROLLER_PIDFD_TERM, String(pid), expectedTicks], {
+      env: { PATH: '/usr/bin:/bin', HOME: '/nonexistent' },
+      stdio: ['ignore', 'ignore', 'ignore'],
+      timeout: 5000,
+    });
+    return 'signaled';
+  } catch (error) {
+    if (error?.status === 3) return 'identity-changed';
+    deny('ACTIVE_WORKER_STOP_FAILED');
+  }
+}
+
 export async function settlePriorEventController(session, {
   readStat = processStat,
   readOwner = pid => lstatSync('/proc/' + pid).uid,
-  signalProcess = (pid, sig) => process.kill(pid, sig),
+  signalProcess,
   pause = wait,
   boot = bootIdentity,
   timeoutMs = 5000,
@@ -1033,13 +1079,18 @@ export async function settlePriorEventController(session, {
   const initial = readStat(session.workerPid);
   if (!initial || ['Z', 'X'].includes(initial.state) ||
       initial.startTicks !== session.workerTicks ||
-      initial.group !== session.workerPid || initial.session !== session.workerPid) {
+      initial.group !== session.workerPid || session.workerPid !== initial.session) {
     return false;
   }
-  try { signalProcess(session.workerPid, 'SIGTERM'); }
-  catch (error) {
-    if (error?.code === 'ESRCH') return true;
-    deny('ACTIVE_WORKER_STOP_FAILED');
+  if (typeof signalProcess === 'function') {
+    try { signalProcess(session.workerPid, 'SIGTERM'); }
+    catch (error) {
+      if (error?.code === 'ESRCH') return true;
+      deny('ACTIVE_WORKER_STOP_FAILED');
+    }
+  } else {
+    const outcome = sendControllerPidfdTerm(session.workerPid, session.workerTicks);
+    if (outcome === 'identity-changed') return false;
   }
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {

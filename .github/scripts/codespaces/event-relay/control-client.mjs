@@ -29,6 +29,55 @@ export async function importPrivateEd25519Key(pem) {
   return webcrypto.subtle.importKey('pkcs8', der, 'Ed25519', false, ['sign']);
 }
 
+async function readBoundedText(response, limit, signal) {
+  const declared = response.headers?.get?.('content-length');
+  if (declared !== null && declared !== undefined) {
+    if (!/^\d+$/.test(declared) || Number(declared) > limit) {
+      try { await response.body?.cancel?.(); } catch { /* ignore */ }
+      throw Error('RELAY_RESPONSE_TOO_LARGE');
+    }
+  }
+  if (!response.body || typeof response.body.getReader !== 'function') {
+    const text = await response.text();
+    if (Buffer.byteLength(text, 'utf8') > limit) throw Error('RELAY_RESPONSE_TOO_LARGE');
+    return text;
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  let onAbort, didAbort = false;
+  const aborted = signal
+    ? new Promise((_resolve, reject) => {
+        onAbort = () => {
+          didAbort = true;
+          reject(Error('RELAY_TIMEOUT'));
+          reader.cancel().catch(() => {});
+        };
+        if (signal.aborted) onAbort();
+        else signal.addEventListener('abort', onAbort, { once: true });
+      })
+    : null;
+  try {
+    while (true) {
+      if (didAbort || signal?.aborted) throw Error('RELAY_TIMEOUT');
+      const next = aborted ? await Promise.race([reader.read(), aborted]) : await reader.read();
+      if (didAbort || signal?.aborted) throw Error('RELAY_TIMEOUT');
+      if (next.done) break;
+      const chunk = next.value instanceof Uint8Array ? next.value : Buffer.from(next.value);
+      total += chunk.byteLength;
+      if (total > limit) {
+        try { await reader.cancel(); } catch { /* ignore */ }
+        throw Error('RELAY_RESPONSE_TOO_LARGE');
+      }
+      chunks.push(chunk);
+    }
+  } finally {
+    if (signal && onAbort) signal.removeEventListener('abort', onAbort);
+    try { reader.releaseLock(); } catch { /* ignore */ }
+  }
+  return Buffer.concat(chunks, total).toString('utf8');
+}
+
 export async function postRelayControl(origin, authorization, {
   request = fetch,
   timeoutMs = 10_000,
@@ -47,8 +96,7 @@ export async function postRelayControl(origin, authorization, {
     },
   });
   if (response.redirected) throw Error('RELAY_REDIRECT_DENIED');
-  const text = await response.text();
-  if (Buffer.byteLength(text) > MAX_RESPONSE) throw Error('RELAY_RESPONSE_TOO_LARGE');
+  const text = await readBoundedText(response, MAX_RESPONSE, signal);
   let body = null;
   if (text) {
     try { body = JSON.parse(text); }
