@@ -132,27 +132,31 @@ static void cleanup_stale_attestations(int dir) {
   while ((entry = readdir(entries))) {
     if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
     if (++count > 256) deny("attestation cleanup bound exceeded");
+    const char *name = entry->d_name;
+    bool staged = !strncmp(name, ".tmp-", 5);
+    const char *rest = staged ? name + 5 : name;
     unsigned long pid;
     char expected[32], suffix;
-    if (sscanf(entry->d_name, "%lu-%31[0-9].json%c", &pid, expected, &suffix) != 2 ||
+    if (sscanf(rest, "%lu-%31[0-9].json%c", &pid, expected, &suffix) != 2 ||
         pid < 2 || pid > 2147483647UL) deny("attestation filename unsafe");
-    char canonical[96];
-    if (snprintf(canonical, sizeof(canonical), "%lu-%s.json", pid, expected) >= (int)sizeof(canonical) ||
-        strcmp(canonical, entry->d_name)) deny("attestation filename unsafe");
+    char canonical[112];
+    if (snprintf(canonical, sizeof(canonical), "%s%lu-%s.json",
+                 staged ? ".tmp-" : "", pid, expected) >= (int)sizeof(canonical) ||
+        strcmp(canonical, name)) deny("attestation filename unsafe");
     struct stat st;
-    if (fstatat(dir, entry->d_name, &st, AT_SYMLINK_NOFOLLOW) ||
+    if (fstatat(dir, name, &st, AT_SYMLINK_NOFOLLOW) ||
         !S_ISREG(st.st_mode) || st.st_uid != 0 || (st.st_mode & 0022))
       deny("attestation entry unsafe");
     char actual[32], state;
     bool alive = proc_ticks((pid_t)pid, actual, sizeof(actual), &state);
     if (alive && state != 'Z' && state != 'X' && !strcmp(actual, expected)) continue;
-    if (unlinkat(dir, entry->d_name, 0)) deny("attestation cleanup failed");
+    if (unlinkat(dir, name, 0)) deny("attestation cleanup failed");
   }
   closedir(entries);
 }
 
 static void attest_metro(const char *port, uid_t uid) {
-  char boot[64], ticks[32], filename[96], record[384], state;
+  char boot[64], ticks[32], filename[96], stage[112], record[384], state;
   if (!proc_ticks(getpid(), ticks, sizeof(ticks), &state) || state == 'Z' || state == 'X')
     deny("process identity invalid");
   int fd = open("/proc/sys/kernel/random/boot_id", O_RDONLY | O_CLOEXEC);
@@ -170,31 +174,66 @@ static void attest_metro(const char *port, uid_t uid) {
   if (fstat(dir, &st) || st.st_uid != 0 || (st.st_mode & 0022))
     deny("attestation directory unsafe");
   cleanup_stale_attestations(dir);
-  if (snprintf(filename, sizeof(filename), "%ld-%s.json", (long)getpid(), ticks) >= (int)sizeof(filename))
+  if (snprintf(filename, sizeof(filename), "%ld-%s.json", (long)getpid(), ticks) >= (int)sizeof(filename) ||
+      snprintf(stage, sizeof(stage), ".tmp-%s", filename) >= (int)sizeof(stage))
     deny("attestation filename invalid");
   if (snprintf(record, sizeof(record),
       "{\"pid\":%ld,\"startTicks\":\"%s\",\"bootId\":\"%s\",\"uid\":%lu,\"port\":%s,\"root\":\"%s\"}\n",
       (long)getpid(), ticks, boot, (unsigned long)uid, port, PREVIEW_ROOT) >= (int)sizeof(record))
     deny("attestation record invalid");
-  fd = openat(dir, filename, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
+  errno = 0;
+  if (!fstatat(dir, filename, &st, AT_SYMLINK_NOFOLLOW) || errno != ENOENT)
+    deny("attestation collision");
+  fd = openat(dir, stage, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
   if (fd < 0) deny("attestation collision");
   size_t length = strlen(record);
-  if (write(fd, record, length) != (ssize_t)length || fchmod(fd, 0644) || fsync(fd))
+  if (write(fd, record, length) != (ssize_t)length || fchmod(fd, 0644) || fsync(fd)) {
+    close(fd);
+    unlinkat(dir, stage, 0);
     deny("attestation write failed");
-  close(fd);
+  }
+  if (close(fd)) {
+    unlinkat(dir, stage, 0);
+    deny("attestation write failed");
+  }
+  if (renameat2(dir, stage, dir, filename, RENAME_NOREPLACE)) {
+    int err = errno;
+    unlinkat(dir, stage, 0);
+    deny(err == EEXIST ? "attestation collision" : "attestation publish failed");
+  }
   if (fsync(dir)) deny("attestation sync failed");
   close(dir);
 }
 #endif
 
 #ifndef TK_PREVIEW_FIXTURE
-static bool name_ok(const char *text) {
+static bool alnum_char(char c) {
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+}
+static bool ident_char(char c) {
+  return alnum_char(c) || c == '-' || c == '_';
+}
+static bool owner_ok(const char *text) {
   size_t len = strlen(text);
-  if (!len || len > 64) return false;
+  if (!len || len > 100 || !alnum_char(text[0])) return false;
+  for (size_t i = 1; i < len; i++) {
+    if (!ident_char(text[i])) return false;
+  }
+  return true;
+}
+static bool slug_ok(const char *text) {
+  size_t len = strlen(text);
+  if (!len || len > 100) return false;
   for (size_t i = 0; i < len; i++) {
-    char c = text[i];
-    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-          (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.')) return false;
+    if (!ident_char(text[i])) return false;
+  }
+  return true;
+}
+static bool digits_ok(const char *text) {
+  size_t len = strlen(text);
+  if (!len || len > 10 || (len > 1 && text[0] == '0')) return false;
+  for (size_t i = 0; i < len; i++) {
+    if (text[i] < '0' || text[i] > '9') return false;
   }
   return true;
 }
@@ -246,7 +285,7 @@ int main(int argc, char **argv) {
     deny("trusted controller identity required");
   if (clearenv()) deny("inherited environment reset failed");
   if (argc >= 2 && !strcmp(argv[1], "signal")) {
-    if (argc != 4 || !name_ok(argv[2]) ||
+    if (argc != 4 || !digits_ok(argv[2]) ||
         (strcmp(argv[3], "SIGTERM") && strcmp(argv[3], "SIGKILL")))
       deny("signal input denied");
     // The fixed root-owned helper acquires every pidfd and rechecks all
@@ -260,7 +299,7 @@ int main(int argc, char **argv) {
     execve(command[0], command, environ);
     deny("signal helper unavailable");
   }
-  if (argc < 5 || argc > 6 || !name_ok(argv[2]) || !name_ok(argv[3]) ||
+  if (argc < 5 || argc > 6 || !owner_ok(argv[2]) || !slug_ok(argv[3]) ||
       !uuid_ok(argv[4])) deny("preview arguments invalid");
   bool install = !strcmp(argv[1], "install");
   bool whoami = !strcmp(argv[1], "whoami");
