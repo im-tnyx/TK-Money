@@ -21,6 +21,7 @@ PROJECT = "00000000-0000-4000-8000-000000000001"
 ARGS = ["fixture-owner", "fixture-app", PROJECT]
 NODE = pwd.getpwnam("node")
 WORKER = pwd.getpwnam("tkpreview")
+PHASE = "prepare"
 
 
 def require(condition, category):
@@ -62,10 +63,12 @@ def ticks(pid):
     return Path("/proc/%d/stat" % pid).read_text(encoding="ascii").rsplit(")", 1)[1].split()[19]
 
 
-def await_file(path, limit=5):
+def await_file(path, category, limit=5, process=None):
     deadline = time.monotonic() + limit
     while not path.exists():
-        require(time.monotonic() < deadline, "FIXTURE_READY_TIMEOUT")
+        if process is not None:
+            require(process.poll() is None, category + "_PROCESS_EXITED")
+        require(time.monotonic() < deadline, category + "_TIMEOUT")
         time.sleep(0.02)
 
 
@@ -96,9 +99,15 @@ def prepare_runtime():
     provider = Path("/run/provider-env-sentinel")
     provider.write_text("synthetic-provider-only\n", encoding="ascii")
     provider.chmod(0o644)
-    controller = Path("/run/tk-money-preview/controller-sentinel")
+    # /run/tk-money-preview is the launcher's attestation-only namespace.
+    # Any unrelated filename there makes its fail-closed cleanup reject Metro.
+    controller_dir = Path("/run/tk-money-controller")
+    controller_dir.mkdir(mode=0o700)
+    controller = controller_dir / "controller-sentinel"
     controller.write_text("synthetic-controller-only\n", encoding="ascii")
     controller.chmod(0o600)
+    require(not list(Path("/run/tk-money-preview").iterdir()),
+            "ATTESTATION_NAMESPACE_CONTAMINATED")
     (CHECKOUT / "expo-symlink").symlink_to(secret)
     (CHECKOUT / "runtime-symlink").symlink_to(runtime_secret)
     expo_bin = CHECKOUT / "node_modules/.bin"
@@ -114,7 +123,7 @@ def prepare_runtime():
 def install_boundary():
     # The trusted node controller can see neither root state nor the worker's
     # private session by ordinary DAC, before the launcher applies Landlock.
-    for private in ("/run/tk-money-preview/controller-sentinel",
+    for private in ("/run/tk-money-controller/controller-sentinel",
                     "/home/tkpreview/.expo/auth-sentinel"):
         probe = run_node(["/usr/bin/python3", "-I", "-S", "-c",
                           "import pathlib,sys;pathlib.Path(sys.argv[1]).read_bytes()", private])
@@ -150,11 +159,13 @@ def launch_metro(port):
                                env={"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/home/node"},
                                preexec_fn=drop_node, start_new_session=True)
     try:
-        await_file(RUNTIME / ("metro-ready-%d" % port))
+        await_file(RUNTIME / ("metro-ready-%d" % port),
+                   "METRO_%d_READY" % port, process=process)
         require(process.poll() is None, "METRO_EXITED_EARLY")
         return process
     except BaseException:
-        process.kill()
+        if process.poll() is None:
+            process.kill()
         process.wait(timeout=5)
         raise
 
@@ -173,7 +184,7 @@ def process_and_signal_boundary():
     try:
         stamp = ticks(process.pid)
         record = Path("/run/tk-money-preview/%d-%s.json" % (process.pid, stamp))
-        await_file(record)
+        await_file(record, "METRO_ATTESTATION")
         detail = json.loads(record.read_text(encoding="ascii"))
         boot_id = Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
         require(record.stat().st_uid == 0 and (record.stat().st_mode & 0o022) == 0 and
@@ -191,7 +202,7 @@ def process_and_signal_boundary():
         require(signal_node(process.pid, [[process.pid, stamp]]).returncode == 0,
                 "VALID_PIDFD_SIGNAL_DENIED")
         process.wait(timeout=5)
-        await_file(RUNTIME / "metro-term-8081")
+        await_file(RUNTIME / "metro-term-8081", "METRO_PIDFD_TERM")
         print("PASS root attestation and cross-UID pidfd identity/signal boundary")
     finally:
         if wrong_session.poll() is None:
@@ -213,14 +224,14 @@ def event_custody():
     try:
         node_event("signal", process.pid, ticks(process.pid))
         process.wait(timeout=5)
-        await_file(RUNTIME / "metro-term-8081")
+        await_file(RUNTIME / "metro-term-8081", "METRO_STREAMED_TERM")
     finally:
         if process.poll() is None:
             process.kill()
             process.wait(timeout=5)
     (RUNTIME / "metro-term-8081").unlink(missing_ok=True)
     node_event("timeout")
-    await_file(RUNTIME / "metro-term-8081")
+    await_file(RUNTIME / "metro-term-8081", "COMMAND_CUSTODY_TERM")
     node_event("descendant")
     print("PASS streamed unlinked-FD TERM and COMMAND_CUSTODY settlement/lock")
 
@@ -300,10 +311,15 @@ def ssh_boundary():
 
 
 def main():
+    global PHASE
     prepare_runtime()
+    PHASE = "install"
     install_boundary()
+    PHASE = "pidfd"
     process_and_signal_boundary()
+    PHASE = "custody"
     event_custody()
+    PHASE = "ssh"
     ssh_boundary()
     print("PASS hosted production-mode security fixture")
 
@@ -312,5 +328,8 @@ if __name__ == "__main__":
     try:
         main()
     except (RuntimeError, OSError, subprocess.SubprocessError, AssertionError) as error:
-        print(str(error), file=sys.stderr)
+        # Only fixed fixture categories and exception classes leave the
+        # disposable container. Never print command output or input bytes.
+        category = str(error) if isinstance(error, RuntimeError) else type(error).__name__
+        print("FIXTURE_PHASE:" + PHASE + " " + category, file=sys.stderr)
         raise SystemExit(1)

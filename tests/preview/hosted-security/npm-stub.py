@@ -45,7 +45,7 @@ if sys.argv[1:] == ["ci", "--no-audit", "--no-fund"]:
         raise SystemExit("INSTALL_HOME_FAILED")
     for path in (EXPO, RUNTIME + "/runtime-sentinel", ROOT + "/checkout/expo-symlink",
                  ROOT + "/checkout/runtime-symlink", "/run/provider-env-sentinel",
-                 "/run/tk-money-preview/controller-sentinel"):
+                 "/run/tk-money-controller/controller-sentinel"):
         probe_denied(path)
     for path in ("/home/tkpreview/.expo/escape", RUNTIME + "/escape", "/etc/tk-preview-escape"):
         probe_write_denied(path)
