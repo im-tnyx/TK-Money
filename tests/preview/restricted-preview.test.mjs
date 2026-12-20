@@ -683,7 +683,11 @@ test('production installer source policy uses dedicated scratch HOME outside Exp
   assert.match(launcher, /#define SCRATCH "\/var\/lib\/tk-money-preview\/runtime"/);
   assert.doesNotMatch(launcher, /#define INSTALL_SCRATCH "\/var\/lib\/tk-money-preview\/runtime\//);
   assert.match(launcher, /const char \*scratch = install \? INSTALL_SCRATCH : SCRATCH;/);
-  assert.match(launcher, /const char \*home = install \? INSTALL_SCRATCH : worker->pw_dir;/);
+  assert.match(launcher, /const char \*home = install \? INSTALL_SCRATCH : EXPO_RUNTIME_HOME;/);
+  assert.match(launcher, /if \(!install\) expo_token = read_expo_token\(\);/);
+  assert.match(launcher, /if \(!install\) \{[\s\S]*?setenv\("EXPO_NO_DOTENV", "1", 1\)[\s\S]*?setenv\("EXPO_TOKEN", expo_token, 1\)/);
+  assert.match(launcher, /#define EXPO_TOKEN_DIR "\/etc\/tk-money-preview"/);
+  assert.match(launcher, /O_RDONLY \| O_NOFOLLOW \| O_NONBLOCK \| O_CLOEXEC/);
   assert.match(launcher, /confine\(PREVIEW_ROOT, scratch, home, worker->pw_dir, false, install\);/);
   assert.match(launcher, /environment\(scratch, home, argv\[2\], argv\[3\], argv\[4\]\);/);
   assert.match(launcher, /confine\(PREVIEW_ROOT, scratch, home, worker->pw_dir, false, install\);[\s\S]*?drop\(uid, gid\);[\s\S]*?close_fds\(\);[\s\S]*?if \(install\)/);

@@ -52,13 +52,15 @@ def drop_worker():
     os.setuid(WORKER.pw_uid)
 
 
-def run_node(args, *, input_bytes=None, timeout=15, pass_fds=()):
+def run_node(args, *, input_bytes=None, timeout=15, pass_fds=(), extra_env=None):
+    environment = {"PATH": "/usr/local/bin:/usr/bin:/bin",
+                   "HOME": "/home/node", "LANG": "C.UTF-8",
+                   "EXPO_OWNER": ARGS[0], "EXPO_SLUG": ARGS[1],
+                   "EAS_PROJECT_ID": PROJECT}
+    environment.update(extra_env or {})
     return execute(args, input_bytes=input_bytes, timeout=timeout, check=False,
                    preexec_fn=drop_node, pass_fds=pass_fds,
-                   cwd=CHECKOUT, env={"PATH": "/usr/local/bin:/usr/bin:/bin",
-                                     "HOME": "/home/node", "LANG": "C.UTF-8",
-                                     "EXPO_OWNER": ARGS[0], "EXPO_SLUG": ARGS[1],
-                                     "EAS_PROJECT_ID": PROJECT})
+                   cwd=CHECKOUT, env=environment)
 
 
 def ticks(pid):
@@ -104,6 +106,9 @@ def prepare_runtime():
     secret.write_text("synthetic-session-only\n", encoding="ascii")
     os.chown(secret, WORKER.pw_uid, WORKER.pw_gid)
     secret.chmod(0o600)
+    token = Path("/etc/tk-money-preview/expo-token")
+    token.write_text("synthetic-expo-token-0000000000000001", encoding="ascii")
+    token.chmod(0o600)
     runtime_secret = RUNTIME / "runtime-sentinel"
     runtime_secret.write_text("synthetic-runtime-only\n", encoding="ascii")
     os.chown(runtime_secret, WORKER.pw_uid, WORKER.pw_gid)
@@ -127,10 +132,74 @@ def prepare_runtime():
     expo_bin.mkdir(parents=True)
     fake_expo = expo_bin / "expo"
     fake_expo.write_text("#!/usr/bin/python3\n"
-                         "from pathlib import Path\n"
-                         "assert Path('/home/tkpreview/.expo/auth-sentinel').read_text() == 'synthetic-session-only\\n'\n"
+                         "import os,sys\n"
+                         "assert os.environ.get('EXPO_TOKEN') == 'synthetic-expo-token-0000000000000001'\n"
+                         "assert os.environ['EXPO_TOKEN'] not in ' '.join(sys.argv)\n"
+                         "assert os.environ.get('HOME') == '/var/lib/tk-money-preview/runtime/expo-home'\n"
+                         "assert os.environ.get('EXPO_NO_DOTENV') == '1'\n"
                          "print('fixture-owner')\n", encoding="ascii")
     fake_expo.chmod(0o755)
+
+
+def token_boundary():
+    token = Path("/etc/tk-money-preview/expo-token")
+    valid = token.read_bytes()
+    assert len(valid) >= 32
+    def denied():
+        require(run_node([LAUNCHER, "whoami", *ARGS]).returncode != 0,
+                "UNSAFE_EXPO_TOKEN_ACCEPTED")
+    token.unlink()
+    denied()
+    # An old interactive session must not rescue a missing token.
+    old_session = Path("/home/tkpreview/.expo/state.json")
+    old_session.write_text('{"auth":{"sessionSecret":"synthetic-only"}}', encoding="ascii")
+    os.chown(old_session, WORKER.pw_uid, WORKER.pw_gid)
+    old_session.chmod(0o600)
+    denied()
+    for payload in (b"short", b"x" * 4097, b"x" * 31 + b"\n"):
+        token.write_bytes(payload)
+        token.chmod(0o600)
+        denied()
+    token.write_bytes(valid)
+    token.chmod(0o644)
+    denied()
+    token.chmod(0o000)
+    denied()
+    token.chmod(0o600)
+    os.chown(token, WORKER.pw_uid, WORKER.pw_gid)
+    denied()
+    os.chown(token, 0, 0)
+    token.parent.chmod(0o755)
+    denied()
+    token.parent.chmod(0o700)
+    os.chown(token.parent, WORKER.pw_uid, WORKER.pw_gid)
+    denied()
+    os.chown(token.parent, 0, 0)
+    alias = token.with_name("expo-token-alias")
+    os.link(token, alias)
+    denied()
+    alias.unlink()
+    token.unlink()
+    token.symlink_to(old_session)
+    denied()
+    token.unlink()
+    # Atomic replacement makes new launches use the new token. The synthetic
+    # auth stub rejects the old value; rotation must settle old Metro first.
+    replacement = token.with_name(".expo-token-next")
+    replacement.write_text("synthetic-expo-token-0000000000000002", encoding="ascii")
+    replacement.chmod(0o600)
+    os.replace(replacement, token)
+    denied()
+    replacement.write_bytes(valid)
+    replacement.chmod(0o600)
+    os.replace(replacement, token)
+    require(run_node([LAUNCHER, "whoami", *ARGS]).returncode == 0,
+            "EXPO_TOKEN_RECOVERY_FAILED")
+    require(run_node([LAUNCHER, "whoami", *ARGS], extra_env={
+        "EXPO_TOKEN": "forged-inherited-token-0000000000000001",
+        "__UNSAFE_EXPO_HOME_DIRECTORY": "/home/tkpreview/.expo",
+    }).returncode == 0, "INHERITED_EXPO_AUTH_OVERRIDE")
+    print("PASS root-owned token denial, rotation and token-only recovery")
 
 
 def install_boundary():
@@ -332,6 +401,7 @@ def ssh_boundary():
 def main():
     global PHASE
     prepare_runtime()
+    token_boundary()
     PHASE = "install"
     install_boundary()
     assert_attestation_namespace(empty=True)
