@@ -19,7 +19,7 @@ module=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 module.verify_manifest(sys.stdin.read())`;
 function check(xml) {
-  return spawnSync('python3', ['-c', code, script], { input: xml, encoding: 'utf8', timeout: 5000 });
+  return spawnSync('python3', ['-B', '-c', code, script], { input: xml, encoding: 'utf8', timeout: 5000 });
 }
 const secureCode = `import importlib.util,json,sys
 spec=importlib.util.spec_from_file_location('verifier',sys.argv[1])
@@ -27,7 +27,7 @@ module=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 module.verify_securestore_xml(*json.load(sys.stdin))`;
 function checkSecure(backup, transfer) {
-  return spawnSync('python3', ['-c', secureCode, script],
+  return spawnSync('python3', ['-B', '-c', secureCode, script],
     { input: JSON.stringify([backup, transfer]), encoding: 'utf8', timeout: 5000 });
 }
 
