@@ -5,23 +5,24 @@ import { resolveV10RuntimeAdmission } from '../../src/platform/accounts/v10-runt
 import { getNativeV10DevelopmentOwner } from '../../src/platform/accounts/native-v10-account-candidate';
 import { getAccountStorageStartup } from '../../src/platform/accounts/account-storage-startup';
 import { openGoogleDriveAcceptance } from '../../src/platform/backup/native-google-acceptance';
-import type { V2Credential } from '../../src/data/backup/v2-container';
+import { PrivateCredentialHost, confirmRecoveryCode, readExternalCredential } from './credential-host';
 
 const MARKER = 'TK_DBR07C_PRIVATE_RUNNER_V1';
-const APK = 'feb8953f2be407637a87919bf6ba49a223cf18c95fc019a0b8ac0157a5c40dcd';
+const APK = '3251ba31d21932476a3cad80860200bc1bd637f93b872d641b7917d2418d42b8';
 type Request = { syntheticData: true; providerAcceptanceAuthorized: true; verifiedApkSha256: string;
   androidBackupExclusionVerified: true; installation: 'confirmed-new-synthetic' | 'reinstall-or-new-device' | 'unknown' };
-type ExternalCredential = Extract<V2Credential, { kind: 'password' | 'recovery-code' }>;
 function windowAdmission() {
   if (!__DEV__ || process.env.EXPO_PUBLIC_TANIK_DBR07C_PRIVATE !== '1' || Platform.OS !== 'android' ||
       Constants.executionEnvironment === 'storeClient' || AppState.currentState !== 'active') throw Error('DBR07C_UNAVAILABLE');
 }
 export function registerPrivateAcceptance() {
   if (!__DEV__ || process.env.EXPO_PUBLIC_TANIK_DBR07C_PRIVATE !== '1' || Platform.OS !== 'android' || Constants.executionEnvironment === 'storeClient') return;
-  const target = globalThis as typeof globalThis & { __TK_DBR07C_PRIVATE__?: unknown };
+  const target = globalThis as typeof globalThis & { __TK_DBR07C_PRIVATE__?: unknown; __TK_DBR07C_PRIVATE_HOST__?: unknown };
   // Full reload required. Never replace an existing session during Fast Refresh.
   if (Object.hasOwn(target, '__TK_DBR07C_PRIVATE__')) throw Error('DBR07C_RELOAD_REQUIRED');
   let opened = false;
+  Object.defineProperty(target, '__TK_DBR07C_PRIVATE_HOST__', { configurable: false, enumerable: false,
+    writable: false, value: PrivateCredentialHost });
   Object.defineProperty(target, '__TK_DBR07C_PRIVATE__', { configurable: false, enumerable: false, writable: false,
     value: Object.freeze({ marker: MARKER, async open(request: Request) {
       windowAdmission();
@@ -56,15 +57,26 @@ export function registerPrivateAcceptance() {
         return Object.freeze({
           connect: () => step(async () => ({ verified: !!await controller.connect(true) })),
           inventory: () => step(async () => ({ count: (await controller.inventory()).length })),
-          enrollOff: (confirmPrivately: (code: string) => Promise<string>) => step(async () => {
-            const began = performance.now();
-            const value = await controller.enroll('off', confirmPrivately);
-            return { ready: value.custody === 'ready', elapsedMs: performance.now() - began };
-          }),
+          enrollOff: (...arguments_: unknown[]) => {
+            if (arguments_.length) throw Error('DBR07C_CREDENTIAL_INPUT_DENIED');
+            return step(async () => {
+              const began = performance.now();
+              const value = await controller.enroll('off', confirmRecoveryCode);
+              return { ready: value.custody === 'ready', elapsedMs: performance.now() - began };
+            });
+          },
           manual: () => step(() => controller.manual()),
           reconcile: () => step(async () => { await controller.reconcile(); return { invoked: true }; }),
-          localPayloadDigest: (artifactId: string, credential: ExternalCredential) => step(() => controller.localPayloadDigest(artifactId, credential)),
-          recover: (remoteId: string, credential: ExternalCredential, digest: string) => step(() => controller.recover(remoteId, credential, digest)),
+          localPayloadDigest: (artifactId: string, ...arguments_: unknown[]) => {
+            if (arguments_.length) throw Error('DBR07C_CREDENTIAL_INPUT_DENIED');
+            return step(async () => { const credential = await readExternalCredential(); windowAdmission();
+              return controller.localPayloadDigest(artifactId, credential); });
+          },
+          recover: (remoteId: string, digest: string, ...arguments_: unknown[]) => {
+            if (arguments_.length) throw Error('DBR07C_CREDENTIAL_INPUT_DENIED');
+            return step(async () => { const credential = await readExternalCredential(); windowAdmission();
+              return controller.recover(remoteId, credential, digest); });
+          },
           assertLostCustodyRefusesEnrollment: () => step(() => controller.assertLostCustodyRefusesEnrollment()),
           close: () => step(async () => { closed = true; await controller.close(); return { closed: true }; }),
         });

@@ -13,25 +13,155 @@ test('Metro route requires both flags, Android and explicit dev=true', () => {
 });
 const code = ts.transpileModule(fs.readFileSync(__dirname+'/runner.ts','utf8'), {compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function harness(options={}) {
-  let opened=0;
+  let opened=0, prompts=0, controllerCalls=0;
+  let state=options.background?'background':'active';
   const facts={version:1,development:true,applicationId:'com.tanik',platform:'android',nativeClientId:'335172208695-7n63krdhf85vrqlml9pogkt03naea6l1.apps.googleusercontent.com',audience:'335172208695-0uvkeflqk4g8rc9mrfsi41vdrt5rj45q.apps.googleusercontent.com'};
   const context={ exports:{}, __DEV__:options.dev!==false, process:{env:{EXPO_PUBLIC_TANIK_DBR07C_PRIVATE:options.optOut?'0':'1'}}, performance,
     require(name) {
       if(name==='expo-constants') return {__esModule:true,default:{executionEnvironment:options.go?'storeClient':'bare'}};
-      if(name==='react-native') return {Platform:{OS:'android'},AppState:{currentState:options.background?'background':'active'}};
+      if(name==='react-native') return {Platform:{OS:'android'},AppState:{get currentState(){return state;}}};
       if(name==='expo-modules-core') return {requireNativeModule:()=>({facts:()=>options.badFacts?null:facts})};
+      if(name==='./credential-host') return {
+        PrivateCredentialHost:()=>null,
+        confirmRecoveryCode:async()=>{prompts++;return 'synthetic-confirmation';},
+        readExternalCredential:async()=>{prompts++;return options.waitForCredential?options.waitForCredential:{kind:'recovery-code',code:'synthetic-external'};},
+      };
       if(name.endsWith('v10-runtime-admission')) return {resolveV10RuntimeAdmission:()=>options.denied?null:{kind:'development'}};
       if(name.endsWith('native-v10-account-candidate')) return {getNativeV10DevelopmentOwner:()=>({backupUnavailableReason:()=>null})};
       if(name.endsWith('account-storage-startup')) return {getAccountStorageStartup:()=>({getSnapshot:()=>options.notReady?'running':'settled'})};
-      if(name.endsWith('native-google-acceptance')) return {openGoogleDriveAcceptance:async()=>{opened++;if(options.secretError)throw Error('SECRET_FIXTURE_MUST_NOT_ESCAPE');return {inventory:async()=>[{private:'fixture'}],close:async()=>{}};}};
+      if(name.endsWith('native-google-acceptance')) return {openGoogleDriveAcceptance:async()=>{opened++;if(options.secretError)throw Error('SECRET_FIXTURE_MUST_NOT_ESCAPE');return {
+        inventory:async()=>[{private:'fixture'}],close:async()=>{},
+        enroll:async(_mode,confirm)=>{controllerCalls++;await confirm('synthetic-issued-code');return {custody:'ready'};},
+        localPayloadDigest:async(_id,credential)=>{controllerCalls++;return credential.kind;},
+        recover:async(_id,credential)=>{controllerCalls++;return {verified:credential.kind==='recovery-code'};},
+      };}};
       throw Error('Unexpected import '+name);
     }};
   vm.runInNewContext(code,context);context.exports.registerPrivateAcceptance();
-  return {api:context.__TK_DBR07C_PRIVATE__, opened:()=>opened};
+  return {api:context.__TK_DBR07C_PRIVATE__, host:context.__TK_DBR07C_PRIVATE_HOST__, opened:()=>opened, prompts:()=>prompts,
+    controllerCalls:()=>controllerCalls, setState:next=>{state=next;}};
 }
-const request={syntheticData:true,providerAcceptanceAuthorized:true,verifiedApkSha256:'feb8953f2be407637a87919bf6ba49a223cf18c95fc019a0b8ac0157a5c40dcd',androidBackupExclusionVerified:true,installation:'unknown'};
-test('production, Expo Go, and no opt-in do not register or open',()=>{for(const o of [{dev:false},{go:true},{optOut:true}]){const h=harness(o);assert.equal(h.api,undefined);assert.equal(h.opened(),0);}});
-test('registration is inert; wrong provenance cannot open',async()=>{const h=harness();assert.equal(h.opened(),0);await assert.rejects(h.api.open({...request,verifiedApkSha256:'wrong'}),/ADMISSION_DENIED/);assert.equal(h.opened(),0);});
+const request={syntheticData:true,providerAcceptanceAuthorized:true,verifiedApkSha256:'3251ba31d21932476a3cad80860200bc1bd637f93b872d641b7917d2418d42b8',androidBackupExclusionVerified:true,installation:'unknown'};
+test('production, Expo Go, and no opt-in do not register or open',()=>{for(const o of [{dev:false},{go:true},{optOut:true}]){const h=harness(o);assert.equal(h.api,undefined);assert.equal(h.host,undefined);assert.equal(h.opened(),0);}});
+test('registration is inert; stale and wrong APK digests cannot open',async()=>{const h=harness();assert.equal(h.opened(),0);for(const digest of ['feb8953f2be407637a87919bf6ba49a223cf18c95fc019a0b8ac0157a5c40dcd','0'.repeat(64),'wrong']) await assert.rejects(h.api.open({...request,verifiedApkSha256:digest}),/ADMISSION_DENIED/);assert.equal(h.opened(),0);});
 test('background, unissued admission, bad binary and unready owner refuse controller invocation',async()=>{for(const o of [{background:true},{denied:true},{badFacts:true},{notReady:true}]){const h=harness(o);await assert.rejects(h.api.open(request),/DBR07C_/);assert.equal(h.opened(),0);}});
 test('raw dependency errors are redacted',async()=>{const h=harness({secretError:true});await assert.rejects(h.api.open(request),e=>e.message==='DBR07C_OPEN_UNVERIFIED');});
 test('inventory diagnostic strips provider records; closed session refuses further operations',async()=>{const h=harness();const session=await h.api.open(request);assert.equal((await session.inventory()).count,1);assert.deepEqual(Object.keys(await session.inventory()),['count']);await session.close();await assert.rejects(session.inventory(),/SESSION_UNAVAILABLE/);});
+test('global API refuses raw callbacks and credential arguments before a prompt',async()=>{
+  const h=harness(), session=await h.api.open(request);
+  for(const invoke of [()=>session.enrollOff(()=>{}),()=>session.localPayloadDigest('id',{kind:'password',password:'synthetic'}),
+    ()=>session.recover('remote','digest',{kind:'recovery-code',code:'synthetic'})])
+    assert.throws(invoke,e=>e.message==='DBR07C_CREDENTIAL_INPUT_DENIED');
+  assert.equal(h.prompts(),0);assert.equal(h.controllerCalls(),0);
+  assert.equal((await session.enrollOff()).ready,true);
+  assert.equal(await session.localPayloadDigest('id'),'recovery-code');
+  assert.equal((await session.recover('remote','digest')).verified,true);
+  assert.equal(h.prompts(),3);
+});
+test('pending private input blocks concurrent operations; background result is redacted',async()=>{
+  let release;const held=new Promise(resolve=>{release=resolve;});
+  const h=harness({waitForCredential:held}), session=await h.api.open(request);
+  const first=session.localPayloadDigest('id');
+  await assert.rejects(session.recover('remote','digest'),/DBR07C_SESSION_UNAVAILABLE/);
+  h.setState('background');release({kind:'recovery-code',code:'synthetic'});
+  await assert.rejects(first,e=>e.message==='DBR07C_OPERATION_UNVERIFIED');
+  assert.equal(h.controllerCalls(),0);
+});
+
+const promptCode=ts.transpileModule(fs.readFileSync(__dirname+'/credential-host.tsx','utf8'),
+  {compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+function promptHarness(options={}) {
+  let cleanup, effectMounted=false, state='active', change, nextTimer=0, logCount=0;
+  const alerts=[],timers=new Map();
+  const context={exports:{},__DEV__:options.dev!==false,process:{env:{EXPO_PUBLIC_TANIK_DBR07C_PRIVATE:options.optOut?'0':'1'}},
+    __TK_DBR07C_PRIVATE__:options.noMarker?undefined:{marker:options.badMarker?'unissued':'TK_DBR07C_PRIVATE_RUNNER_V1'},
+    setTimeout(fn){const id=++nextTimer;timers.set(id,fn);return id;},clearTimeout(id){timers.delete(id);},
+    console:{log(){logCount++;},warn(){logCount++;},error(){logCount++;}},
+    require(name) {
+      if(name==='react')return {useEffect(fn){if(!effectMounted){cleanup=fn();effectMounted=true;}},useSyncExternalStore(_subscribe,snapshot){return snapshot();}};
+      if(name==='react/jsx-runtime')return {jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};
+      if(name==='expo-constants')return {__esModule:true,default:{executionEnvironment:options.go?'storeClient':'bare'}};
+      if(name==='react-native')return {
+        Alert:{alert(title,message,buttons){alerts.push({title,message,buttons});}},
+        AppState:{get currentState(){return state;},addEventListener(_event,callback){change=callback;return {remove(){change=undefined;}};}},
+        Platform:{OS:options.platform||'android'},Modal:'Modal',View:'View',Text:'Text',TextInput:'TextInput',Pressable:'Pressable'};
+      throw Error('Unexpected import '+name);
+    }};
+  vm.runInNewContext(promptCode,context);
+  function host(){return context.exports.PrivateCredentialHost();}
+  if(!options.unmounted)host();
+  return {api:context.exports,host,alerts,logs:()=>logCount,unmount:()=>cleanup?.(),
+    background:()=>{state='background';change?.('background');},expire:()=>{for(const fn of timers.values())fn();},
+    pendingTimers:()=>timers.size,timerCallbacks:()=>[...timers.values()]};
+}
+function findNode(tree,type) {
+  if(!tree||typeof tree!=='object')return null;
+  if(tree.type===type)return tree;
+  const children=tree.props?.children;
+  for(const child of Array.isArray(children)?children:[children]){const found=findNode(child,type);if(found)return found;}
+  return null;
+}
+const syntheticCode='TKR1-'+Array(9).fill('ABCDEF01').join('-');
+test('private confirmation is one-shot and never enters React state or a diagnostic',async()=>{
+  const h=promptHarness(),promise=h.api.confirmRecoveryCode(syntheticCode);
+  assert.equal(h.alerts.length,1);assert.equal(h.alerts[0].message,syntheticCode);
+  assert.throws(()=>h.api.readExternalCredential(),/DBR07C_CREDENTIAL_UNAVAILABLE/);
+  h.alerts[0].buttons[1].onPress();
+  const input=findNode(h.host(),'TextInput');
+  assert.ok(input);assert.equal(input.props.secureTextEntry,true);assert.equal(input.props.value,undefined);
+  assert.equal(input.props.autoComplete,'off');assert.equal(input.props.importantForAutofill,'no');
+  input.props.onSubmitEditing({nativeEvent:{text:syntheticCode}});
+  assert.equal(await promise,syntheticCode);assert.equal(h.host(),null);assert.equal(h.pendingTimers(),0);assert.equal(h.logs(),0);
+});
+test('prompt cancel, background, timeout and unmount reject stale callbacks',async()=>{
+  for(const action of ['cancel','background','timeout','unmount']){
+    const h=promptHarness(),promise=h.api.confirmRecoveryCode(syntheticCode);
+    const recorded=h.alerts[0].buttons[1].onPress;
+    if(action==='cancel')h.alerts[0].buttons[0].onPress();
+    if(action==='background')h.background();
+    if(action==='timeout')h.expire();
+    if(action==='unmount')h.unmount();
+    await assert.rejects(promise,e=>e.message==='DBR07C_CREDENTIAL_UNAVAILABLE');
+    recorded();assert.equal(h.host(),null);assert.equal(h.pendingTimers(),0);assert.equal(h.logs(),0);
+  }
+});
+test('external credential selection is transient and invalid text is redacted',async()=>{
+  const h=promptHarness(),first=h.api.readExternalCredential();
+  h.alerts[0].buttons[1].onPress();
+  findNode(h.host(),'TextInput').props.onSubmitEditing({nativeEvent:{text:'SYNTHETIC_CANARY_INVALID'}});
+  await assert.rejects(first,e=>e.message==='DBR07C_CREDENTIAL_UNAVAILABLE');
+  const second=h.api.readExternalCredential();h.alerts[1].buttons[1].onPress();
+  findNode(h.host(),'TextInput').props.onSubmitEditing({nativeEvent:{text:syntheticCode}});
+  const result=await second;assert.equal(result.kind,'recovery-code');assert.equal(result.code,syntheticCode);
+  assert.equal(h.host(),null);assert.equal(h.logs(),0);
+});
+test('password input is one-shot and an unissued code never reaches the device alert',async()=>{
+  const h=promptHarness();
+  assert.throws(()=>h.api.confirmRecoveryCode('invalid'),/DBR07C_CREDENTIAL_UNAVAILABLE/);
+  assert.equal(h.alerts.length,0);
+  const pending=h.api.readExternalCredential();h.alerts[0].buttons[2].onPress();
+  const input=findNode(h.host(),'TextInput');assert.equal(input.props.autoCapitalize,'none');
+  input.props.onSubmitEditing({nativeEvent:{text:'synthetic-password-only'}});
+  const result=await pending;assert.equal(result.kind,'password');assert.equal(result.password,'synthetic-password-only');
+  assert.equal(h.host(),null);assert.equal(h.logs(),0);
+});
+test('stale native buttons, input events and timer cannot consume a later prompt',async()=>{
+  const h=promptHarness(),first=h.api.readExternalCredential();
+  const oldButton=h.alerts[0].buttons[1].onPress,oldTimer=h.timerCallbacks()[0];oldButton();
+  const oldInput=findNode(h.host(),'TextInput').props.onSubmitEditing;
+  findNode(h.host(),'Modal').props.onRequestClose();
+  await assert.rejects(first,/DBR07C_CREDENTIAL_UNAVAILABLE/);
+  const second=h.api.readExternalCredential();
+  oldButton();oldTimer();oldInput({nativeEvent:{text:syntheticCode}});
+  assert.equal(h.pendingTimers(),1);assert.equal(h.host(),null);
+  h.alerts[1].buttons[1].onPress();
+  findNode(h.host(),'TextInput').props.onSubmitEditing({nativeEvent:{text:syntheticCode}});
+  assert.equal((await second).kind,'recovery-code');assert.equal(h.logs(),0);
+});
+test('unauthorized prompt admission never displays a code',()=>{
+  for(const options of [{dev:false},{optOut:true},{go:true},{platform:'ios'},{noMarker:true},{badMarker:true},{unmounted:true}]){
+    const h=promptHarness(options);
+    assert.throws(()=>h.api.confirmRecoveryCode(syntheticCode),/DBR07C_CREDENTIAL_UNAVAILABLE/);
+    assert.equal(h.alerts.length,0);
+  }
+});
