@@ -1,3 +1,5 @@
+import expoProject from '../../config/expo-project.cjs';
+const { resolveExpoProject } = expoProject;
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -12,6 +14,20 @@ const project = () => ({
   "androidPackage": "com.tanik",
   "iosBundleIdentifier": "com.tanik"
 });
+function withProductionExpoIdentity(run) {
+  const keys = { EXPO_OWNER: project().owner, EXPO_SLUG: project().slug,
+    EAS_PROJECT_ID: project().projectId };
+  const before = Object.fromEntries(Object.keys(keys).map(key => [key, process.env[key]]));
+  try {
+    Object.assign(process.env, keys);
+    return run();
+  } finally {
+    for (const key of Object.keys(keys)) {
+      if (before[key] === undefined) delete process.env[key];
+      else process.env[key] = before[key];
+    }
+  }
+}
 function fixture(){
   return {name:'Tanik',slug:'tanik',owner:'tnyx-23',version:'0.1.0',
     platforms:['ios','android'],userInterfaceStyle:'automatic',
@@ -91,9 +107,9 @@ test("ephemeral signing only admits fresh install or measured same-certificate u
   assert.throws(()=>signingDecision({installedCertificate:null,candidateCertificate:'unknown'}));
 });
 
-test('actual repository Expo Go and native config stay unchanged after QA projection', () => {
+test('actual repository Expo Go and native config stay unchanged after QA projection', () => withProductionExpoIdentity(() => {
   const app = JSON.parse(readFileSync(new URL('../../app.json', import.meta.url), 'utf8')).expo;
-  const actualProject = JSON.parse(readFileSync(new URL('../../config/expo-project.json', import.meta.url), 'utf8'));
+  const actualProject = { ...JSON.parse(readFileSync(new URL('../../config/expo-project.json', import.meta.url), 'utf8')), ...resolveExpoProject() };
   const resolveConfig = require('../../app.config.js');
   const before = process.env.TANIK_EXPO_GO_PREVIEW;
   try {
@@ -124,4 +140,4 @@ test('actual repository Expo Go and native config stay unchanged after QA projec
     if (before === undefined) delete process.env.TANIK_EXPO_GO_PREVIEW;
     else process.env.TANIK_EXPO_GO_PREVIEW = before;
   }
-});
+}));

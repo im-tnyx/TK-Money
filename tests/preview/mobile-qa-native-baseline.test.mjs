@@ -56,7 +56,7 @@ for (const [version, baseline] of Object.entries(NATIVE_BASELINES)) {
 }
 
 test('unknown, missing and prototype-named Expo versions never select a baseline', () => {
-  for (const version of ['58.1.1', '58.1.4', '59.0.0', '58.1.3-beta.1', 'toString', '__proto__', null, 58]) {
+  for (const version of ['58.1.1', '58.1.5', '59.0.0', '58.1.3-beta.1', 'toString', '__proto__', null, 58]) {
     const { lock } = fixture(NATIVE_BASELINES['58.1.2']); lock.packages['node_modules/expo'].version = version;
     assert.throws(() => selectNativeBaseline(lock), /Unsupported locked native baseline: expo/);
   }

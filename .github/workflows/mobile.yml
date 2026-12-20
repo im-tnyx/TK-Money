@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+env:
+  EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+  EXPO_SLUG: ${{ vars.EXPO_SLUG }}
+  EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+
 jobs:
   validate:
     name: TypeScript and mobile bundles

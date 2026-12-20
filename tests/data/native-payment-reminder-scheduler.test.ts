@@ -113,7 +113,7 @@ test('locked SDK release and local module entry points are explicit; no runtime 
   const requireFromRoot = createRequire(join(root, 'package.json'));
   const packagePath = requireFromRoot.resolve('expo-notifications/package.json');
   const installed = JSON.parse(readFileSync(packagePath, 'utf8'));
-  assert.equal(installed.version, '58.1.11', 'Review the internal local module boundary before upgrading Expo Notifications');
+  assert.equal(installed.version, '58.1.12', 'Review the internal local module boundary before upgrading Expo Notifications');
   assert.equal(lock.packages['node_modules/expo-notifications'].version, installed.version);
   const source = readFileSync(join(root, 'src/platform/reminders/native-payment-reminder-scheduler.ts'), 'utf8');
   const imports = [...source.matchAll(/import\('([^']+)'\)/g)].map(match => match[1]);
