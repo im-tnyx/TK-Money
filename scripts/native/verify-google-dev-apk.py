@@ -54,9 +54,16 @@ def verify_manifest(document, resource_table=''):
             continue
         match = re.fullmatch(r'@ref/(0x[0-9a-fA-F]{8})', reference or '')
         require(match is not None, 'SecureStore manifest resource reference mismatch')
-        entries = re.findall(r'^\s*resource\s+' + re.escape(match.group(1)) +
-                             r'\s+xml/([^\s]+)', resource_table, re.M)
-        require(entries == [expected], 'SecureStore manifest resource reference mismatch')
+        lines = resource_table.splitlines()
+        positions = [index for index, line in enumerate(lines) if re.fullmatch(
+            r'\s*resource\s+' + re.escape(match.group(1)) + r'\s+xml/' + expected, line)]
+        require(len(positions) == 1, 'SecureStore manifest resource reference mismatch')
+        start = positions[0] + 1
+        end = next((index for index in range(start, len(lines))
+                    if re.match(r'\s*resource\s+', lines[index])), len(lines))
+        values = [line.strip() for line in lines[start:end] if line.strip()]
+        require(values == ['() (file) res/xml/' + expected + '.xml type=XML'],
+                'SecureStore qualified resource configuration rejected')
     entries = list(application.findall('meta-data'))
     for name, value in (
         ('com.tanik.backup.GOOGLE_CLIENT', ANDROID_CLIENT),
@@ -128,13 +135,20 @@ def verify(apk, sdk, debug_graph, release_graph, source, expected_head, expected
         require(archive.testzip() is None, 'APK ZIP CRC failure')
     run(str(bt / 'zipalign'), '-c', '-P', '16', '4', str(apk))
     debug_text, release_text = debug_graph.read_text(), release_graph.read_text()
-    require('BUILD SUCCESSFUL' in debug_text and 'BUILD SUCCESSFUL' in release_text, 'dependency graph incomplete')
-    for dep in GOOGLE_DEBUG_DEPS:
-        require(dep in debug_text and dep not in release_text, 'Release Google SDK isolation failed')
+    verify_google_dependency_isolation(debug_text, release_text)
     return {'sourceHead': expected_head, 'sourceTree': expected_tree, 'lockSha256': expected_lock,
             'apkSha256': hashlib.sha256(apk.read_bytes()).hexdigest(), 'apkBytes': apk.stat().st_size,
             'certificateSha1': sha1, 'certificateSha256': sha256cert, 'abis': sorted(abis),
             'dedicatedSigning': dedicated, 'physicalAcceptance': False}
+
+
+def verify_google_dependency_isolation(debug_text, release_text):
+    require('BUILD SUCCESSFUL' in debug_text and 'BUILD SUCCESSFUL' in release_text,
+            'dependency graph incomplete')
+    for dep in GOOGLE_DEBUG_DEPS:
+        coordinate = dep.rsplit(':', 1)[0]
+        require(dep in debug_text and not re.search(re.escape(coordinate) + r':[^\s:]+', release_text),
+                'Release Google SDK isolation failed')
 
 
 def main():

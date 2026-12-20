@@ -564,9 +564,7 @@ jobs:
           LOCK_DIGEST: ${{ steps.workspace.outputs.lock_digest }}
         run: |
           set -euo pipefail
-          output="$RUNNER_TEMP/tanik-google-dev-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          bash scripts/native/build-google-dev-apk.sh "$QA_WORKSPACE" "$SOURCE_SHA" "$SOURCE_TREE" "$LOCK_DIGEST" "$output"
-          printf 'directory=%s\n' "$output" >> "$GITHUB_OUTPUT"
+          bash scripts/native/run-isolated-google-dev-build.sh "$QA_WORKSPACE" "$SOURCE_SHA" "$SOURCE_TREE" "$LOCK_DIGEST"
         id: build
       - name: Encrypt input before any Actions artifact upload
         id: encrypt

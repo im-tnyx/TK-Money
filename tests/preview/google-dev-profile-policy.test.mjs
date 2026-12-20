@@ -77,3 +77,15 @@ test('development APK is built without secrets and only ciphertext reaches publi
     assert.match(uploads[0][1], /\.cms/);
   }
 });
+
+test('selected PR build cannot write trusted transport or run with Actions credentials', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml', import.meta.url), 'utf8');
+  const prepare = workflow.split(/^  google_prepare:/m)[1]?.split(/^  google_sign:/m)[0];
+  const launcher = readFileSync(new URL('../../scripts/native/run-isolated-google-dev-build.sh', import.meta.url), 'utf8');
+  assert.match(prepare, /bash scripts\/native\/run-isolated-google-dev-build[.]sh/);
+  assert.match(launcher, /sudo chown -R root:root "\$trusted"/);
+  assert.match(launcher, /sudo chmod -R a-w "\$trusted"/);
+  assert.match(launcher, /sudo -u "\$build_user" env -i/);
+  assert.match(launcher, /sudo pkill -KILL -u "\$build_user"/);
+  assert.doesNotMatch(launcher.split('env -i')[1].split('bash "\$trusted')[0], /GH_TOKEN|GITHUB_TOKEN|GITHUB_OUTPUT|secrets[.]/);
+});
