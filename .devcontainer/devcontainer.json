@@ -5,7 +5,8 @@
     "context": ".."
   },
   "features": {
-    "ghcr.io/devcontainers/features/sshd:1.1.0": {}
+    "ghcr.io/devcontainers/features/sshd:1.1.0": {},
+    "./features/preview-ssh-guard": {}
   },
   "postCreateCommand": "true",
   "postStartCommand": "true",

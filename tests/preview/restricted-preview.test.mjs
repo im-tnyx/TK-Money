@@ -677,12 +677,19 @@ test('streamed event Metro TERM and cross-UID command custody route through rest
 test('production installer source policy uses dedicated scratch HOME outside Expo auth HOME', () => {
   const launcher = readFileSync(join(source, 'restricted-preview.c'), 'utf8');
   const dockerfile = readFileSync(resolve(source, '../../.devcontainer/Dockerfile'), 'utf8');
-  assert.match(launcher, /#define INSTALL_SCRATCH "\/var\/lib\/tk-money-preview\/runtime\/install"/);
+  const startup = readFileSync(join(source, 'start-codespace-expo.mjs'), 'utf8');
+  const commandAdapter = readFileSync(resolve(source, '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs'), 'utf8');
+  assert.match(launcher, /#define INSTALL_SCRATCH "\/var\/lib\/tk-money-preview\/install-runtime"/);
+  assert.match(launcher, /#define SCRATCH "\/var\/lib\/tk-money-preview\/runtime"/);
+  assert.doesNotMatch(launcher, /#define INSTALL_SCRATCH "\/var\/lib\/tk-money-preview\/runtime\//);
   assert.match(launcher, /const char \*scratch = install \? INSTALL_SCRATCH : SCRATCH;/);
   assert.match(launcher, /const char \*home = install \? INSTALL_SCRATCH : worker->pw_dir;/);
   assert.match(launcher, /confine\(PREVIEW_ROOT, scratch, home, worker->pw_dir, false, install\);/);
   assert.match(launcher, /environment\(scratch, home, argv\[2\], argv\[3\], argv\[4\]\);/);
-  assert.match(dockerfile, /install -d -o tkpreview -g tkpreview -m 0700 \/var\/lib\/tk-money-preview\/runtime\/install/);
+  assert.match(launcher, /confine\(PREVIEW_ROOT, scratch, home, worker->pw_dir, false, install\);[\s\S]*?drop\(uid, gid\);[\s\S]*?close_fds\(\);[\s\S]*?if \(install\)/);
+  assert.match(dockerfile, /install -d -o tkpreview -g tkpreview -m 0700 \/var\/lib\/tk-money-preview\/install-runtime/);
+  assert.match(startup, /stdio: streamed \? \['ignore', 'inherit', 'inherit'\] : 'inherit'/);
+  assert.match(commandAdapter, /stdio: \[stdinFd \?\? 'ignore', capture \? 'pipe' : 'ignore'/);
 });
 
 test('real cross-UID signal-owned-metro helper terminates verified nobody session leader and rejects wrong ticks',

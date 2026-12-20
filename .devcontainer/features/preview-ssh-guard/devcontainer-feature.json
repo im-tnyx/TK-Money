@@ -1,0 +1,6 @@
+{
+  "id": "preview-ssh-guard",
+  "version": "1.0.0",
+  "name": "TK Money preview SSH startup guard",
+  "installsAfter": ["ghcr.io/devcontainers/features/sshd"]
+}

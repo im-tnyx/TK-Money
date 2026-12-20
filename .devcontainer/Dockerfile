@@ -3,7 +3,7 @@ FROM mcr.microsoft.com/devcontainers/javascript-node:24-bookworm
 # Codespaces can create LFS hooks even for a repository with no LFS files.
 # Install the matching tool from Debian before the workspace lifecycle starts.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git-lfs gcc \
+    && apt-get install -y --no-install-recommends git-lfs gcc python3 \
     && git lfs version \
     && rm -rf /var/lib/apt/lists/*
 
@@ -26,11 +26,9 @@ RUN useradd --system --user-group --create-home --home-dir /home/tkpreview \
     && chown root:root /usr/local/libexec/tk-money-preview/* \
     && chmod 0755 /usr/local/libexec/tk-money-preview/trusted-ssh-shell \
     && chmod 4755 /usr/local/libexec/tk-money-preview/restricted-preview \
-    && install -d -o root -g root -m 0755 /etc/ssh/sshd_config.d \
+    && install -d -o root -g root -m 0755 /usr/local/share/tk-money-preview \
     && install -o root -g root -m 0644 /tmp/tk-preview-build/ssh-pre-shell.conf \
-      /etc/ssh/sshd_config.d/00-tk-money-preview.conf \
-    && ! grep -Eq '^[[:space:]]*Match[[:space:]]+' /etc/ssh/sshd_config \
-    && printf '\nMatch User node\n    PermitUserRC no\n' >> /etc/ssh/sshd_config \
+      /usr/local/share/tk-money-preview/ssh-pre-shell.conf \
     && install -o root -g root -m 0755 /tmp/tk-preview-build/signal-owned-metro.py \
       /usr/local/libexec/tk-money-preview/signal-owned-metro.py \
     && usermod --shell /usr/local/libexec/tk-money-preview/trusted-ssh-shell node \
@@ -41,7 +39,7 @@ RUN useradd --system --user-group --create-home --home-dir /home/tkpreview \
     && install -d -o node -g tkpreview -m 3770 /var/lib/tk-money-preview/checkout \
     && chmod 3770 /var/lib/tk-money-preview/checkout \
     && install -d -o tkpreview -g tkpreview -m 0711 /var/lib/tk-money-preview/runtime \
-    && install -d -o tkpreview -g tkpreview -m 0700 /var/lib/tk-money-preview/runtime/install \
+    && install -d -o tkpreview -g tkpreview -m 0700 /var/lib/tk-money-preview/install-runtime \
     && install -d -o tkpreview -g tkpreview -m 0700 /var/lib/tk-money-preview/runtime/expo-project \
     && chmod 0700 /home/tkpreview \
     && rm -rf /tmp/tk-preview-build

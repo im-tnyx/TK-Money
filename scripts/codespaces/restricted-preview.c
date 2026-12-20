@@ -23,7 +23,7 @@
 #endif
 #define PREVIEW_ROOT "/var/lib/tk-money-preview/checkout"
 #define SCRATCH "/var/lib/tk-money-preview/runtime"
-#define INSTALL_SCRATCH "/var/lib/tk-money-preview/runtime/install"
+#define INSTALL_SCRATCH "/var/lib/tk-money-preview/install-runtime"
 #ifndef TK_PREVIEW_ATTEST_DIR
 #define TK_PREVIEW_ATTEST_DIR "/run/tk-money-preview"
 #endif
