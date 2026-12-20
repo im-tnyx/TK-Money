@@ -674,6 +674,17 @@ test('streamed event Metro TERM and cross-UID command custody route through rest
   assert.equal(sigHandler.includes('subprocess.run'), false, 'signal handler must stay async-signal-safe');
 });
 
+test('production installer source policy uses dedicated scratch HOME outside Expo auth HOME', () => {
+  const launcher = readFileSync(join(source, 'restricted-preview.c'), 'utf8');
+  const dockerfile = readFileSync(resolve(source, '../../.devcontainer/Dockerfile'), 'utf8');
+  assert.match(launcher, /#define INSTALL_SCRATCH "\/var\/lib\/tk-money-preview\/runtime\/install"/);
+  assert.match(launcher, /const char \*scratch = install \? INSTALL_SCRATCH : SCRATCH;/);
+  assert.match(launcher, /const char \*home = install \? INSTALL_SCRATCH : worker->pw_dir;/);
+  assert.match(launcher, /confine\(PREVIEW_ROOT, scratch, home, worker->pw_dir, false, install\);/);
+  assert.match(launcher, /environment\(scratch, home, argv\[2\], argv\[3\], argv\[4\]\);/);
+  assert.match(dockerfile, /install -d -o tkpreview -g tkpreview -m 0700 \/var\/lib\/tk-money-preview\/runtime\/install/);
+});
+
 test('real cross-UID signal-owned-metro helper terminates verified nobody session leader and rejects wrong ticks',
   { skip: process.platform !== 'linux' || process.env.TK_PREVIEW_SYNTHETIC !== '1' }, async () => {
     const code = 'import os, time; os.setsid(); print(os.getpid(), flush=True); time.sleep(30)';

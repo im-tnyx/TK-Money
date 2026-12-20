@@ -23,6 +23,7 @@
 #endif
 #define PREVIEW_ROOT "/var/lib/tk-money-preview/checkout"
 #define SCRATCH "/var/lib/tk-money-preview/runtime"
+#define INSTALL_SCRATCH "/var/lib/tk-money-preview/runtime/install"
 #ifndef TK_PREVIEW_ATTEST_DIR
 #define TK_PREVIEW_ATTEST_DIR "/run/tk-money-preview"
 #endif
@@ -315,9 +316,13 @@ int main(int argc, char **argv) {
   gid_t gid = worker->pw_gid;
   if (chdir(PREVIEW_ROOT)) deny("managed checkout unavailable");
   if (metro) attest_metro(argv[5], uid);
-  confine(PREVIEW_ROOT, SCRATCH, worker->pw_dir, worker->pw_dir, false, install);
+  // npm lifecycle scripts are untrusted. They need the managed checkout and
+  // scratch cache, never the Expo session in tkpreview's runtime HOME.
+  const char *scratch = install ? INSTALL_SCRATCH : SCRATCH;
+  const char *home = install ? INSTALL_SCRATCH : worker->pw_dir;
+  confine(PREVIEW_ROOT, scratch, home, worker->pw_dir, false, install);
   drop(uid, gid);
-  environment(SCRATCH, worker->pw_dir, argv[2], argv[3], argv[4]);
+  environment(scratch, home, argv[2], argv[3], argv[4]);
   close_fds();
   if (install) {
     char *const command[] = { "/usr/local/bin/npm", "ci", "--no-audit", "--no-fund", NULL };

@@ -16,6 +16,13 @@ const branch = s => typeof s === 'string' && s.length <= 200 &&
   /^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/.test(s) && s !== 'main' &&
   !s.includes('..') && !s.includes('//') && !s.endsWith('/') &&
   s.split('/').every(p => !p.startsWith('.') && !p.endsWith('.') && !p.endsWith('.lock'));
+// A terminal destination is a Git branch, not an eligible preview source.
+// Git allows characters such as + and @ here that Live source admission denies.
+const destinationBase = s => typeof s === 'string' && s !== 'main' && s !== '@' &&
+  s.length > 0 && !s.startsWith('-') && !s.startsWith('/') && !s.endsWith('/') &&
+  !s.endsWith('.') && !s.includes('..') && !s.includes('//') && !s.includes('@{') &&
+  !/[\x00-\x20\x7f~^:?*\[\\]/u.test(s) &&
+  s.split('/').every(p => p && !p.startsWith('.') && !p.endsWith('.lock'));
 const repo = r => r?.id === REPO_ID && r.full_name === REPO;
 const timestamp = s => typeof s === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(s)
   ? Date.parse(s) : NaN;
@@ -140,7 +147,7 @@ export function parseHint(raw) {
     // main cannot reactivate a consumed admission.
     if (body.action === 'edited' && p.state === 'open' && p.merged === false &&
         p.user?.login === 'im-tnyx' && repo(p.base?.repo) && repo(p.head?.repo) &&
-        p.base.ref !== 'main' && branch(p.base.ref) && branch(p.head?.ref) &&
+        destinationBase(p.base.ref) && branch(p.head?.ref) &&
         sha(p.head?.sha) && body.changes?.base?.ref?.from === 'main') {
       const at = timestamp(p.updated_at);
       if (!Number.isFinite(at)) return null;

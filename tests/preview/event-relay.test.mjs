@@ -109,7 +109,8 @@ test('relay ticket requires real Ed25519 signature, exact claims, lifetime and r
   const bad = await webcrypto.subtle.generateKey('Ed25519', true, ['sign','verify']);
   for (const t of [await ticket({}, bad.privateKey), await ticket({ exp: now }),
     await ticket({ iat: now + 1, exp: now + 1000 }), await ticket({ exp: now + 60_000 }),
-    await ticket({ repo: 1 }), await ticket({ branch: 'main' }), await ticket({ generation: 'bad' })]) {
+    await ticket({ repo: 1 }), await ticket({ branch: 'main' }),
+    await ticket({ branch: 'release+qa' }), await ticket({ generation: 'bad' })]) {
     assert.equal(await verifyAdmission(t, pub, now), null);
   }
   const valid = await ticket();
@@ -208,6 +209,37 @@ test('signed base retarget is terminal; unrelated, malformed and unsigned edits 
   assert.equal((await f.fetch(webhook(retarget(31, 'release', 'main')))).status, 204);
   assert.equal((await inspect(f)).revision, revision);
   assert.equal((await f.fetch(connect(t))).status, 409);
+});
+
+test('signed retarget to valid Git bases outside source grammar revokes active and pending generations', async () => {
+  for (const base of ['release+qa', 'feature@team', 'release=qa', 'release;qa', 'feature🪙']) {
+    for (const active of [false, true]) {
+      const f = fixture(), admission = await prepare(f);
+      if (active) await f.fetch(connect(admission));
+      assert.equal((await f.fetch(webhook(retarget(31, 'main', base)))).status, 204);
+      assert.equal((await inspect(f)).state, 'idle');
+      assert.equal((await f.fetch(connect(admission))).status, 409);
+      if (active) {
+        assert.deepEqual(f.sockets[0].sent.at(-1), { v: 1, kind: 'revoke',
+          generation: first, pr: 31, reason: 'base-retarget' });
+        assert.equal(f.sockets[0].readyState, 3);
+      }
+      const revision = (await inspect(f)).revision;
+      for (const stale of [event(), retarget(31, base, 'main')])
+        assert.equal((await f.fetch(webhook(stale))).status, 204);
+      assert.equal((await inspect(f)).revision, revision);
+    }
+  }
+});
+
+test('malformed destination bases and unrelated signed edits cannot revoke', async () => {
+  const f = fixture(), admission = await prepare(f);
+  await f.fetch(connect(admission));
+  for (const base of ['', 'main', '@', '-release', 'release..qa', 'release//qa',
+    'release@{qa', 'release.lock', 'release space', 'release~qa', 'release\\qa', null, 42])
+    assert.equal((await f.fetch(webhook(retarget(31, 'main', base)))).status, 204);
+  assert.equal((await f.fetch(webhook(retarget(99, 'main', 'release+qa')))).status, 204);
+  assert.equal(f.sockets[0].readyState, 1);
 });
 
 test('retarget and close fence pending reservation; stale events cannot undo Stop', async () => {

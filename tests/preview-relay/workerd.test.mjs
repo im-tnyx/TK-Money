@@ -228,7 +228,7 @@ test('workerd: signed base retarget durably revokes selected generation and bloc
     assert.equal(await webhook(mf, retarget(), {
       'x-hub-signature-256': 'sha256=' + '0'.repeat(64) }), 403);
     const terminal = waitEvent(ws, 'message'), closed = waitEvent(ws, 'close');
-    assert.equal(await webhook(mf, retarget()), 204);
+    assert.equal(await webhook(mf, retarget(31, 'main', 'release+qa')), 204);
     assert.deepEqual(JSON.parse((await terminal).data), { v: 1, kind: 'revoke',
       generation: admission.claims.generation, pr: 31, reason: 'base-retarget' });
     const peer = await closed;
