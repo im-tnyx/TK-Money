@@ -1,3 +1,5 @@
+import expoProject from '../../../config/expo-project.cjs';
+const { resolveExpoProject } = expoProject;
 import { spawnSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -5,7 +7,6 @@ import { pathToFileURL } from 'node:url';
 
 const sha = /^[0-9a-f]{40}$/u;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
-const dashboard = 'https://expo.dev/accounts/tnyx-23/projects/tanik/updates';
 
 export function draftBranch(number) {
   if (!/^[1-9][0-9]*$/u.test(number)) throw Error('Draft OTA requires a positive integer PR number.');
@@ -157,6 +158,8 @@ export function readySummary(updates, number, head, platform, expectedRuntimes) 
 }
 
 function otaSummary(updates, number, head, platform, expectedRuntimes, draft) {
+  const { owner, slug } = resolveExpoProject();
+  const dashboard = `https://expo.dev/accounts/${owner}/projects/${slug}/updates`;
   const isolatedBranch = draftBranch(number); // validate the PR number for both modes
   const branch = draft ? isolatedBranch : 'tk-preview';
   const required = nativePlatforms(platform);

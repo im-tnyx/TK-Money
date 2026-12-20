@@ -28,7 +28,7 @@ export function validateTree(raw) {
     const m=/^(100644|100755) blob ([0-9a-f]{40})\t([^\x00-\x1f\x7f]+)$/.exec(entry);
     if(!m)throw Error('Only regular tracked files are admitted; no symlinks or submodules.');
     const path=m[3],parts=path.split('/');
-    if(parts.some(p=>!p||p==='.'||p==='..'||p.includes('\\')||/^(?:\.git|\.gitattributes|\.gitmodules|\.npmrc|\.env(?:\..*)?|node_modules)$/i.test(p))||
+    if(parts.some(p=>!p||p==='.'||p==='..'||p.includes('\\')||(/^(?:\.git|\.gitattributes|\.gitmodules|\.npmrc|\.env(?:\..*)?|node_modules)$/i.test(p)&&path!=='.env.example'))||
       /^(?:android|ios)(?:\/|$)/i.test(path)||seen.has(path))throw Error('Unsupported tracked path in QA source.');
     seen.add(path);
   }

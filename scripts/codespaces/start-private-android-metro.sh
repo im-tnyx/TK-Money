@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Owner-run only; ordinary Expo Go postStart remains on its existing ports.
+# Owner-run only. The trusted Expo Go lifecycle remains manual on its existing ports.
 set -euo pipefail
 test "$(node -v)" = v24.22.3
 export EXPO_NO_DOTENV=1

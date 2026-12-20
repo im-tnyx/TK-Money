@@ -33,12 +33,15 @@ test('devcontainer provisions Git LFS at build time without changing the preview
   assert.equal(config.image, undefined);
   assert.equal(config.build.dockerfile, 'Dockerfile');
   assert.equal(config.remoteUser, 'node');
-  assert.equal(config.postCreateCommand, 'npm ci --no-audit --no-fund');
-  assert.equal(config.postStartCommand, 'node scripts/codespaces/start-codespace-expo.mjs --start');
+  assert.equal(config.postCreateCommand, 'true');
+  assert.equal(config.postStartCommand, 'true');
+  assert.equal(config.build.context, '..');
   const dockerfile = read('.devcontainer/Dockerfile');
   assert.match(dockerfile, /^FROM mcr\.microsoft\.com\/devcontainers\/javascript-node:24-bookworm@sha256:3c8ce4987c62687416c86d803e2bef2a193ed25b370ed4378992c3b154dd65d5$/m);
   assert.match(dockerfile, /apt-get install -y --no-install-recommends [^\n]*\bgit-lfs\b/);
   assert.match(dockerfile, /git lfs version/);
+  assert.match(dockerfile, /trusted-ssh-shell/);
+  assert.match(dockerfile, /restricted-preview/);
 });
 
 test('manual dispatch forces sync and owned restart; no automatic PR wake', () => {
@@ -101,10 +104,17 @@ test('only production jobs exist and all preview operations remain strictly main
   assert.deepEqual(live.concurrency, { group: 'tk-money-codespaces-pr-preview', 'cancel-in-progress': false });
   assert.doesNotMatch(raw, /TK_MONEY_CANDIDATE_LIVE_SHA|CANDIDATE_CODESPACES_TOKEN|tk-money-codespaces-candidate|candidate_validation|prepare-candidate-validation|run-candidate-metro-ci|fix\/codespaces-preview-reliability|tk-money-preview-candidate-/);
   const credentialSteps = live.steps.filter(step => step.env?.GH_TOKEN?.includes('secrets'));
-  assert.equal(credentialSteps.length, 4);
+  assert.equal(credentialSteps.length, 6);
   for (const step of credentialSteps) {
     assert.equal(step.env.GH_TOKEN, '${{ secrets.CODESPACES_TOKEN }}');
   }
+  const eventStep = live.steps.find(step => step.name === 'Activate automatic PR commit refresh (when relay enabled)');
+  assert.ok(eventStep);
+  assert.equal(eventStep.if, "steps.pr.outputs.approved == 'true' && vars.TK_MONEY_PREVIEW_RELAY_ENABLED == 'true'");
+  assert.match(eventStep.run, /activate-pr-preview-event\.mjs/);
+  const syncStep = live.steps.find(step => step.name === 'Sync exact PR source and bring up Expo Go tunnel');
+  assert.equal(syncStep.env.TK_MONEY_PREVIEW_RELAY_ENABLED, '${{ vars.TK_MONEY_PREVIEW_RELAY_ENABLED }}');
+  assert.match(syncStep.run, /--manual-supervised/);
   const revalidate = live.steps.find(step => step.id === 'pr');
   assert.equal(revalidate.run, 'node .github/scripts/codespaces/authorize-codespaces-preview.mjs --revalidate');
   assert.doesNotMatch(JSON.stringify(live.steps), /prepare-candidate-validation/);
@@ -161,4 +171,68 @@ test('stop accepts only an exact dedicated identity and confirms terminal shutdo
   await assert.rejects(stopDedicatedPreview(name, id, () => ({ ...metadata, state: 'Starting' })), /STOP_STATE_UNSUPPORTED/);
   await assert.rejects(stopDedicatedPreview(name, id, (method) => method === 'GET' ? { ...metadata, state: 'Available' } : null,
     async () => {}, 2), /STOP_TIMEOUT/);
+});
+
+test('relay stop fence never blocks unconditional Codespace shutdown on outage or rejection', async () => {
+  const { generateKeyPairSync, webcrypto } = await import('node:crypto');
+  const { fenceRelayStopForShutdown } = await import('../../.github/scripts/codespaces/stop-dedicated-preview.mjs');
+  const { privateKey } = await webcrypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']);
+  const pkcs8 = await webcrypto.subtle.exportKey('pkcs8', privateKey);
+  const { privateKey: nodeKey } = generateKeyPairSync('ed25519', {
+    privateKeyEncoding: undefined,
+  }).privateKey ? {} : {};
+  void nodeKey;
+  const pem = '-----BEGIN PRIVATE KEY-----\n' +
+    Buffer.from(pkcs8).toString('base64').match(/.{1,64}/g).join('\n') +
+    '\n-----END PRIVATE KEY-----\n';
+  const env = {
+    GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_REF: 'refs/heads/main',
+    GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_ACTOR: 'im-tnyx',
+    TRIGGERING_ACTOR: 'im-tnyx', GITHUB_RUN_ATTEMPT: '1',
+    GITHUB_WORKFLOW_REF: 'im-tnyx/TK-Money/.github/workflows/expo-pr-preview.yml@refs/heads/main',
+    GITHUB_SHA: 'a'.repeat(40), PREVIEW_OPERATION: 'codespaces_stop',
+    RELAY_ORIGIN: 'https://relay.invalid', RELAY_ADMISSION_PRIVATE_KEY: pem,
+  };
+  const logs = [];
+  assert.deepEqual(await fenceRelayStopForShutdown({ ...env, RELAY_ORIGIN: '', RELAY_ADMISSION_PRIVATE_KEY: '' },
+    { log: m => logs.push(m) }), { skipped: true });
+  assert.equal((await fenceRelayStopForShutdown({ ...env, RELAY_ORIGIN: 'https://relay.invalid' },
+    { log: m => logs.push(m), request: async () => { throw Error('relay down'); } })).fenced, false);
+  assert.equal((await fenceRelayStopForShutdown(env,
+    { log: m => logs.push(m), request: async () => new Response(null, { status: 503 }) })).fenced, false);
+  let calls = 0;
+  const ok = await fenceRelayStopForShutdown(env, {
+    log: m => logs.push(m),
+    request: async () => (++calls === 1
+      ? new Response(JSON.stringify({ revision: 3, state: 'active' }), { status: 200 })
+      : new Response(JSON.stringify({ revision: 4, state: 'idle' }), { status: 200 })),
+  });
+  assert.deepEqual(ok, { fenced: true, revision: 4, state: 'idle' });
+  assert.match(logs.join('\n'), /RELAY_STOP_UNAVAILABLE/);
+  assert.match(logs.join('\n'), /RELAY_STOP_FENCED/);
+
+  const { createStopCodespacesApi } = await import('../../.github/scripts/codespaces/stop-dedicated-preview.mjs');
+  let capturedStopEnv;
+  const stopApi = createStopCodespacesApi({
+    GH_TOKEN: 'sentinel-gh-stop',
+    PATH: '/usr/bin',
+    HOME: '/home/runner',
+    LANG: 'C.UTF-8',
+    LC_ALL: 'C.UTF-8',
+    TMPDIR: '/tmp',
+    RUNNER_TEMP: '/tmp/runner',
+    RELAY_ADMISSION_PRIVATE_KEY: 'SENTINEL_PRIVATE_KEY',
+    PREVIEW_METADATA_TOKEN: 'SENTINEL_META_TOKEN',
+    PR_READ_TOKEN: 'SENTINEL_PR_TOKEN',
+    EXPO_TOKEN: 'SENTINEL_EXPO_TOKEN',
+    HTTP_PROXY: 'http://proxy.invalid:8080',
+  }, (_bin, _args, opts) => {
+    capturedStopEnv = opts.env;
+    return JSON.stringify({ state: 'Shutdown' });
+  });
+  assert.deepEqual(stopApi('GET', '/user/codespaces/fixture'), { state: 'Shutdown' });
+  assert.deepEqual(capturedStopEnv, {
+    GH_TOKEN: 'sentinel-gh-stop', PATH: '/usr/bin', HOME: '/home/runner',
+    LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', TMPDIR: '/tmp', RUNNER_TEMP: '/tmp/runner',
+  });
 });

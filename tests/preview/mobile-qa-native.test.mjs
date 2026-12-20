@@ -1,3 +1,5 @@
+import expoProject from '../../config/expo-project.cjs';
+const { resolveExpoProject } = expoProject;
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync, mkdtempSync, writeFileSync, rmSync, realpathSync, symlinkSync, copyFileSync } from 'node:fs';
@@ -10,6 +12,23 @@ import { fileURLToPath } from 'node:url';
 import { verifyInstalledNativeBaseline } from '../../scripts/native/mobile-qa-native-baseline.mjs';
 import { createMobileQaConfig } from '../../scripts/native/mobile-qa-identity.mjs';
 import { GRADLE, pinGradleWrapper, patchMainApplication, patchAppGradle, verifyNativeManifest, backupRules, verifyDevelopmentBundle, verifyResolvedConfig, planGradleWrapperRepair, downloadPinnedGradleWrapper, QA_LOCAL_NETWORK_PATH, QA_LOCAL_NETWORK_SOURCE, patchQaLocalNetworkRequest, verifyQaLocalNetworkRequest, blockQaLocalNetwork, verifyQaLocalNetworkManifest } from '../../scripts/native/prepare-mobile-qa-native.mjs';
+
+const productionProject = { owner: 'tnyx-23', slug: 'tanik',
+  projectId: '2c9820da-ab05-4bd0-9cf5-f6c646667cc5' };
+function withProductionExpoIdentity(run) {
+  const keys = { EXPO_OWNER: productionProject.owner, EXPO_SLUG: productionProject.slug,
+    EAS_PROJECT_ID: productionProject.projectId };
+  const before = Object.fromEntries(Object.keys(keys).map(key => [key, process.env[key]]));
+  try {
+    Object.assign(process.env, keys);
+    return run();
+  } finally {
+    for (const key of Object.keys(keys)) {
+      if (before[key] === undefined) delete process.env[key];
+      else process.env[key] = before[key];
+    }
+  }
+}
 
 const templateProps="distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-9.4.1-bin.zip\nnetworkTimeout=10000\nvalidateDistributionUrl=true\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n";
 const hostText="package com.tanik\nclass MainApplication { val host = ExpoReactHostFactory.getDefaultReactHost(\n context = applicationContext,\n packageList = packages\n) }\n";
@@ -66,8 +85,10 @@ function configFixture(t) {
   const root=mkdtempSync(join(realpathSync(tmpdir()),'tanik-qa-config-'));
   t.after(()=>rmSync(root,{recursive:true,force:true}));
   const app=JSON.parse(readFileSync(join(repoRoot,'app.json'),'utf8')).expo;
-  const project=JSON.parse(readFileSync(join(repoRoot,'config/expo-project.json'),'utf8'));
-  const qa=createMobileQaConfig(require('../../app.config.js')({config:app}),project);
+  const qa=withProductionExpoIdentity(()=>{
+    const project={...JSON.parse(readFileSync(join(repoRoot,'config/expo-project.json'),'utf8')),...resolveExpoProject()};
+    return createMobileQaConfig(require('../../app.config.js')({config:app}),project);
+  });
   const write=(exp)=>writeFileSync(join(root,'app.json'),JSON.stringify({expo:exp},null,2)+'\n');
   write(qa);
   return {root,qa,write};
