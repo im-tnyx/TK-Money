@@ -37,15 +37,17 @@ with open("/proc/self/status", encoding="ascii") as status:
     lines = dict(line.strip().split(":", 1) for line in status if ":" in line)
 if lines.get("NoNewPrivs", "").strip() != "1" or int(lines.get("CapEff", "0").strip(), 16) != 0:
     raise SystemExit("WORKER_PRIVILEGE_FAILED")
-if any(key in os.environ for key in ("GITHUB_TOKEN", "CODESPACES_TOKEN", "EXPO_TOKEN")):
+if any(key in os.environ for key in ("GITHUB_TOKEN", "CODESPACES_TOKEN")):
     raise SystemExit("CREDENTIAL_ENV_FAILED")
 
 if sys.argv[1:] == ["ci", "--no-audit", "--no-fund"]:
+    if "EXPO_TOKEN" in os.environ:
+        raise SystemExit("INSTALL_TOKEN_EXPOSED")
     if os.environ.get("HOME") != INSTALL or os.environ.get("TMPDIR") != INSTALL:
         raise SystemExit("INSTALL_HOME_FAILED")
     for path in (EXPO, RUNTIME + "/runtime-sentinel", ROOT + "/checkout/expo-symlink",
                  ROOT + "/checkout/runtime-symlink", "/run/provider-env-sentinel",
-                 "/run/tk-money-preview/controller-sentinel"):
+                 "/run/tk-money-controller/controller-sentinel", "/etc/tk-money-preview/expo-token"):
         probe_denied(path)
     for path in ("/home/tkpreview/.expo/escape", RUNTIME + "/escape", "/etc/tk-preview-escape"):
         probe_write_denied(path)
@@ -57,7 +59,11 @@ if sys.argv[1:] == ["ci", "--no-audit", "--no-fund"]:
 
 if sys.argv[1:3] == ["run", "mobile"] and sys.argv[3:5] == ["--", "--port"]:
     port = sys.argv[5]
-    if os.environ.get("HOME") != "/home/tkpreview":
+    if os.environ.get("EXPO_TOKEN", "") in " ".join(sys.argv):
+        raise SystemExit("METRO_TOKEN_ARG_LEAK")
+    if os.environ.get("HOME") != RUNTIME + "/expo-home" or \
+       os.environ.get("EXPO_TOKEN") != "synthetic-expo-token-0000000000000001" or \
+       os.environ.get("EXPO_NO_DOTENV") != "1":
         raise SystemExit("METRO_HOME_FAILED")
     if port == "8082":
         # The direct child exits on TERM, while an adopted descendant outlives

@@ -72,5 +72,7 @@ RUN useradd --system --user-group --create-home --home-dir /home/tkpreview \
     && install -d -o tkpreview -g tkpreview -m 0711 /var/lib/tk-money-preview/runtime \
     && install -d -o tkpreview -g tkpreview -m 0700 /var/lib/tk-money-preview/install-runtime \
     && install -d -o tkpreview -g tkpreview -m 0700 /var/lib/tk-money-preview/runtime/expo-project \
+    && install -d -o tkpreview -g tkpreview -m 0700 /var/lib/tk-money-preview/runtime/expo-home \
+    && install -d -o root -g root -m 0700 /etc/tk-money-preview \
     && chmod 0700 /home/tkpreview \
     && rm -rf /tmp/tk-preview-build

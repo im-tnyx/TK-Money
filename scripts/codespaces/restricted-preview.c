@@ -24,6 +24,9 @@
 #define PREVIEW_ROOT "/var/lib/tk-money-preview/checkout"
 #define SCRATCH "/var/lib/tk-money-preview/runtime"
 #define INSTALL_SCRATCH "/var/lib/tk-money-preview/install-runtime"
+#define EXPO_TOKEN_DIR "/etc/tk-money-preview"
+#define EXPO_TOKEN_FILE "expo-token"
+#define EXPO_RUNTIME_HOME "/var/lib/tk-money-preview/runtime/expo-home"
 #ifndef TK_PREVIEW_ATTEST_DIR
 #define TK_PREVIEW_ATTEST_DIR "/run/tk-money-preview"
 #endif
@@ -97,6 +100,49 @@ static void environment(const char *scratch, const char *home, const char *owner
 static void close_fds(void) {
   if (syscall(SYS_close_range, 3U, ~0U, 0U)) deny("descriptor closure failed");
 }
+
+#ifndef TK_PREVIEW_FIXTURE
+// The parent and file are provisioned by a trusted root operator. Open the
+// fixed basename relative to a verified directory; never follow a link.
+static char *read_expo_token(void) {
+  struct stat ancestor, parent, before, after, current;
+  if (lstat("/etc", &ancestor) || !S_ISDIR(ancestor.st_mode) ||
+      ancestor.st_uid != 0 || ancestor.st_gid != 0 || (ancestor.st_mode & 0022))
+    deny("Expo token directory unsafe");
+  int dir = open(EXPO_TOKEN_DIR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  if (dir < 0 || fstat(dir, &parent) || parent.st_uid != 0 || parent.st_gid != 0 ||
+      (parent.st_mode & 0777) != 0700) deny("Expo token directory unsafe");
+  int fd = openat(dir, EXPO_TOKEN_FILE, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+  if (fd < 0 || fstat(fd, &before) || !S_ISREG(before.st_mode) ||
+      before.st_uid != 0 || before.st_gid != 0 || (before.st_mode & 0777) != 0600 ||
+      before.st_nlink != 1 || before.st_size < 32 || before.st_size > 4096)
+    deny("Expo token unavailable");
+  char *value = calloc((size_t)before.st_size + 1, 1);
+  if (!value) deny("Expo token unavailable");
+  size_t length = 0;
+  while (length < (size_t)before.st_size) {
+    ssize_t count = read(fd, value + length, (size_t)before.st_size - length);
+    if (count <= 0) deny("Expo token unavailable");
+    length += (size_t)count;
+  }
+  char extra;
+  if (read(fd, &extra, 1) != 0 || fstat(fd, &after) ||
+      fstatat(dir, EXPO_TOKEN_FILE, &current, AT_SYMLINK_NOFOLLOW) ||
+      before.st_dev != after.st_dev || before.st_ino != after.st_ino ||
+      before.st_size != after.st_size || before.st_mtim.tv_sec != after.st_mtim.tv_sec ||
+      before.st_mtim.tv_nsec != after.st_mtim.tv_nsec ||
+      before.st_dev != current.st_dev || before.st_ino != current.st_ino)
+    deny("Expo token changed");
+  close(fd);
+  close(dir);
+  for (size_t i = 0; i < length; i++) {
+    unsigned char c = (unsigned char)value[i];
+    if (c < 0x21 || c > 0x7e || c == '\'' || c == '"' || c == '`' || c == '\\')
+      deny("Expo token malformed");
+  }
+  return value;
+}
+#endif
 
 #ifndef TK_PREVIEW_FIXTURE
 static bool uuid_ok(const char *text);
@@ -314,15 +360,23 @@ int main(int argc, char **argv) {
   if (!worker || !worker->pw_uid || !worker->pw_gid) deny("preview UID unavailable");
   uid_t uid = worker->pw_uid;
   gid_t gid = worker->pw_gid;
+  char *expo_token = NULL;
+  if (!install) expo_token = read_expo_token();
   if (chdir(PREVIEW_ROOT)) deny("managed checkout unavailable");
   if (metro) attest_metro(argv[5], uid);
   // npm lifecycle scripts are untrusted. They need the managed checkout and
   // scratch cache, never the Expo session in tkpreview's runtime HOME.
   const char *scratch = install ? INSTALL_SCRATCH : SCRATCH;
-  const char *home = install ? INSTALL_SCRATCH : worker->pw_dir;
+  const char *home = install ? INSTALL_SCRATCH : EXPO_RUNTIME_HOME;
   confine(PREVIEW_ROOT, scratch, home, worker->pw_dir, false, install);
   drop(uid, gid);
   environment(scratch, home, argv[2], argv[3], argv[4]);
+  if (!install) {
+    if (setenv("EXPO_NO_DOTENV", "1", 1) || setenv("EXPO_TOKEN", expo_token, 1))
+      deny("Expo token unavailable");
+    memset(expo_token, 0, strlen(expo_token));
+    free(expo_token);
+  }
   close_fds();
   if (install) {
     char *const command[] = { "/usr/local/bin/npm", "ci", "--no-audit", "--no-fund", NULL };
