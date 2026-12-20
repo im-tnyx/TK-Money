@@ -26,6 +26,10 @@ const skipReason = expectedPr
   ? false
   : 'Hosted PR #26 Expo mobile checks (validate) job only; local execution skipped explicitly';
 
+test('fixture rejects attestation contamination between setup and Metro phases', () => {
+  run('python3', ['-B', '-I', '-S', 'tests/preview/hosted-security/namespace-regression.py']);
+});
+
 test('hosted production launcher, cross-UID custody and loopback SSH sentinel',
   { skip: skipReason, timeout: 420_000 }, () => {
     assert.equal(process.env.GITHUB_JOB, 'validate');

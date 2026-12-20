@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import pwd
+import re
 import signal
 import socket
 import subprocess
@@ -22,6 +23,7 @@ ARGS = ["fixture-owner", "fixture-app", PROJECT]
 NODE = pwd.getpwnam("node")
 WORKER = pwd.getpwnam("tkpreview")
 PHASE = "prepare"
+DIAGNOSTIC = re.compile(r"[A-Z][A-Z0-9_]{0,79}\Z", re.ASCII)
 
 
 def require(condition, category):
@@ -72,6 +74,18 @@ def await_file(path, category, limit=5, process=None):
         time.sleep(0.02)
 
 
+def assert_attestation_namespace(empty=False, directory="/run/tk-money-preview", expected_uid=0):
+    entries = list(Path(directory).iterdir())
+    if empty:
+        require(not entries, "ATTESTATION_NAMESPACE_CONTAMINATED")
+    for entry in entries:
+        require(re.fullmatch(r"(?:\.tmp-)?[1-9][0-9]*-[1-9][0-9]*\.json", entry.name) is not None,
+                "ATTESTATION_NAMESPACE_CONTAMINATED")
+        item = entry.lstat()
+        require(item.st_uid == expected_uid and item.st_mode & 0o022 == 0 and entry.is_file(),
+                "ATTESTATION_NAMESPACE_CONTAMINATED")
+
+
 def prepare_runtime():
     require(os.geteuid() == 0, "FIXTURE_ROOT_REQUIRED")
     require(not any(key in os.environ for key in
@@ -106,8 +120,7 @@ def prepare_runtime():
     controller = controller_dir / "controller-sentinel"
     controller.write_text("synthetic-controller-only\n", encoding="ascii")
     controller.chmod(0o600)
-    require(not list(Path("/run/tk-money-preview").iterdir()),
-            "ATTESTATION_NAMESPACE_CONTAMINATED")
+    assert_attestation_namespace(empty=True)
     (CHECKOUT / "expo-symlink").symlink_to(secret)
     (CHECKOUT / "runtime-symlink").symlink_to(runtime_secret)
     expo_bin = CHECKOUT / "node_modules/.bin"
@@ -128,8 +141,11 @@ def install_boundary():
         probe = run_node(["/usr/bin/python3", "-I", "-S", "-c",
                           "import pathlib,sys;pathlib.Path(sys.argv[1]).read_bytes()", private])
         require(probe.returncode != 0, "CONTROLLER_PRIVATE_FILE_READABLE")
-    sentinel = Path("/run/tk-money-preview/fd-sentinel")
+    sentinel = Path("/run/tk-money-controller/fd-sentinel")
     sentinel.write_text("synthetic-fd-only\n", encoding="ascii")
+    sentinel.chmod(0o600)
+    require(sentinel.stat().st_uid == 0 and sentinel.stat().st_gid == 0 and
+            sentinel.stat().st_mode & 0o777 == 0o600, "FD_SENTINEL_UNSAFE")
     fd = os.open(sentinel, os.O_RDONLY)
     os.dup2(fd, 9, inheritable=True)
     if fd != 9:
@@ -176,6 +192,7 @@ def signal_node(group, members):
 
 
 def process_and_signal_boundary():
+    assert_attestation_namespace(empty=True)
     process = launch_metro(8081)
     wrong_session = subprocess.Popen(["/usr/bin/python3", "-I", "-S", "-c",
                                       "import time;time.sleep(10)"],
@@ -220,6 +237,7 @@ def node_event(mode, *parts):
 
 
 def event_custody():
+    assert_attestation_namespace()
     process = launch_metro(8081)
     try:
         node_event("signal", process.pid, ticks(process.pid))
@@ -237,6 +255,7 @@ def event_custody():
 
 
 def ssh_boundary():
+    assert_attestation_namespace()
     fixture = Path("/run/tk-money-ssh-fixture")
     included = fixture / "included"
     included.mkdir(parents=True, mode=0o700)
@@ -315,6 +334,7 @@ def main():
     prepare_runtime()
     PHASE = "install"
     install_boundary()
+    assert_attestation_namespace(empty=True)
     PHASE = "pidfd"
     process_and_signal_boundary()
     PHASE = "custody"
@@ -331,5 +351,7 @@ if __name__ == "__main__":
         # Only fixed fixture categories and exception classes leave the
         # disposable container. Never print command output or input bytes.
         category = str(error) if isinstance(error, RuntimeError) else type(error).__name__
+        if DIAGNOSTIC.fullmatch(category) is None:
+            category = "FIXTURE_ERROR"
         print("FIXTURE_PHASE:" + PHASE + " " + category, file=sys.stderr)
         raise SystemExit(1)
