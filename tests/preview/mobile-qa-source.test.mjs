@@ -220,11 +220,12 @@ test('workflow is manual, read-only, main-orchestrated and QA build pipeline', (
   assert.match(workflow, /expected_sha:\n        description: Optional exact 40-character HEAD SHA \(blank uses current main or latest PR HEAD\)\n        required: false\n        type: string\n        default: ''/);
   const admission=workflow.split('\n  prepare:\n')[0];
   const preparation=workflow.slice(admission.length);
-  assert.equal((admission.match(/QA_EXPECTED_SHA: \$\{\{ inputs\.expected_sha \}\}/g)||[]).length,1);
+  assert.equal((admission.match(/QA_EXPECTED_SHA: \$\{\{ inputs\.expected_sha \}\}/g)||[]).length,2);
+  assert.match(admission,/Admit exact manual build profile/);
   assert.doesNotMatch(preparation,/QA_EXPECTED_SHA: \$\{\{ inputs\.expected_sha \}\}/);
   assert.equal((preparation.match(/QA_EXPECTED_SHA: \$\{\{ needs\.admit\.outputs\.head \}\}/g)||[]).length,2);
   assert.ok(workflow.indexOf('Require fresh owner dispatch') < workflow.indexOf('actions/checkout@'));
-  assert.equal((workflow.match(/GH_TOKEN:/g) || []).length, 3);
+  assert.equal((workflow.match(/GH_TOKEN:/g) || []).length, 4);
   assert.match(workflow, /npm ci --ignore-scripts/);
   assert.match(workflow, /needs: admit/);
 });

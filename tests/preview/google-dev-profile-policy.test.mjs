@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { requireBuildProfile, requireDedicatedCertificate, DEVELOPMENT_CERTIFICATE } from '../../scripts/native/google-dev-profile-policy.mjs';
+
+const head = 'a'.repeat(40), base = 'b'.repeat(40), tree = 'c'.repeat(40);
+const env = Object.freeze({ QA_BUILD_PROFILE: 'google-backup-dev', QA_EXPECTED_SHA: head,
+  GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF: 'refs/heads/main', GITHUB_ACTOR: 'im-tnyx',
+  GITHUB_TRIGGERING_ACTOR: 'im-tnyx', GITHUB_RUN_ATTEMPT: '1', GITHUB_REPOSITORY: 'im-tnyx/TK-Money' });
+const selected = Object.freeze({ source: 'pr', platform: 'android', mode: 'build', signing: 'ephemeral',
+  prNumber: '47', head, base });
+const pr = { number: 47, state: 'open', head: { ref: 'feat/data-backup-local', sha: head,
+  repo: { full_name: 'im-tnyx/TK-Money', owner: { id: 271889561 } } }, base: { ref: 'main', sha: base } };
+const api = path => path === 'pulls/47' ? pr : { sha: head, tree: { sha: tree } };
+
+test('default standard QA profile preserves existing input combinations without metadata calls', () => {
+  assert.deepEqual(requireBuildProfile({ QA_BUILD_PROFILE: 'standard-qa' }, {}, () => { throw Error('unexpected'); }),
+    { profile: 'standard-qa', tree: '' });
+});
+test('development profile binds exact owner PR source and Git tree', () => {
+  assert.deepEqual(requireBuildProfile(env, selected, api), { profile: 'google-backup-dev', tree });
+});
+test('unsupported profiles and combinations fail closed', () => {
+  for (const profile of ['', 'release', 'Google-Backup-Dev'])
+    assert.throws(() => requireBuildProfile({ ...env, QA_BUILD_PROFILE: profile }, selected, api));
+  for (const patch of [{ source: 'main' }, { platform: 'ios' }, { mode: 'release' },
+    { signing: 'persistent-test' }, { prNumber: '48' }, { head: 'd'.repeat(40) }])
+    assert.throws(() => requireBuildProfile(env, { ...selected, ...patch }, api));
+});
+test('stale SHA, fork, branch and altered tree fail closed', () => {
+  assert.throws(() => requireBuildProfile({ ...env, QA_EXPECTED_SHA: base }, selected, api));
+  for (const altered of [
+    { ...pr, head: { ...pr.head, ref: 'other' } },
+    { ...pr, head: { ...pr.head, repo: { ...pr.head.repo, full_name: 'attacker/fork' } } },
+    { ...pr, head: { ...pr.head, sha: base } },
+  ]) assert.throws(() => requireBuildProfile(env, selected, path => path === 'pulls/47' ? altered : api(path)));
+  assert.throws(() => requireBuildProfile(env, selected,
+    path => path === 'pulls/47' ? pr : { sha: head, tree: { sha: 'invalid' } }));
+});
+test('unauthorized actor, ref, event and replay fail closed', () => {
+  for (const patch of [{ GITHUB_ACTOR: 'other' }, { GITHUB_TRIGGERING_ACTOR: 'other' },
+    { GITHUB_REF: 'refs/heads/feat/data-backup-local' }, { GITHUB_EVENT_NAME: 'push' },
+    { GITHUB_RUN_ATTEMPT: '2' }])
+    assert.throws(() => requireBuildProfile({ ...env, ...patch }, selected, api));
+});
+test('dedicated certificate check rejects altered certificate bytes and extra signers', () => {
+  const report = `Verified using v2 scheme (APK Signature Scheme v2): true\nV2 Signer: certificate SHA-1 digest: ${DEVELOPMENT_CERTIFICATE.sha1}\nV2 Signer: certificate SHA-256 digest: ${DEVELOPMENT_CERTIFICATE.sha256}\n`;
+  assert.deepEqual(requireDedicatedCertificate(report), DEVELOPMENT_CERTIFICATE);
+  assert.throws(() => requireDedicatedCertificate(report.replace(DEVELOPMENT_CERTIFICATE.sha1, 'f'.repeat(40))));
+  assert.throws(() => requireDedicatedCertificate(report.replace(DEVELOPMENT_CERTIFICATE.sha256, 'f'.repeat(64))));
+  assert.throws(() => requireDedicatedCertificate(report + `V2 Signer: certificate SHA-256 digest: ${DEVELOPMENT_CERTIFICATE.sha256}\n`));
+  assert.throws(() => requireDedicatedCertificate(report.replace('): true', '): false')));
+});
+test('existing workflow remains manual with standard QA default and gated legacy jobs', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /options: \[standard-qa, google-backup-dev\]/);
+  assert.match(workflow, /default: standard-qa/);
+  assert.match(workflow, /needs\.admit\.outputs\.profile == 'standard-qa'/);
+  assert.doesNotMatch(workflow, /^\s{2}(?:push|pull_request|schedule):/m);
+});
+test('development APK is built without secrets and only ciphertext reaches public artifacts', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml', import.meta.url), 'utf8');
+  const prepare = workflow.split(/^  google_prepare:/m)[1]?.split(/^  google_sign:/m)[0];
+  const sign = workflow.split(/^  google_sign:/m)[1];
+  assert.ok(prepare && sign);
+  assert.doesNotMatch(prepare, /\$\{\{ secrets\./);
+  assert.match(sign, /environment: mobile-development-signing/);
+  assert.match(sign, /TANIK_DEV_SIGNING_ENABLED/);
+  assert.match(sign, /ref: \$\{\{ github\.sha \}\}/);
+  assert.match(sign, /needs\.google_prepare\.outputs\.artifact_id/);
+  assert.match(sign, /--dedicated/);
+  for (const section of [prepare, sign]) {
+    const uploads = [...section.matchAll(/uses: actions\/upload-artifact@[^\n]+[\s\S]*?path: \|([\s\S]*?)if-no-files-found:/g)];
+    assert.equal(uploads.length, 1);
+    assert.doesNotMatch(uploads[0][1], /\/Tanik-debug\.apk\s|\/tanik-google-final\.apk\s/);
+    assert.match(uploads[0][1], /\.cms/);
+  }
+});

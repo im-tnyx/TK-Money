@@ -1,12 +1,21 @@
 {
   "version": "2.0.0",
-  "inputs": [{ "id": "prNumber", "type": "promptString", "description": "Open TK-Money PR number" }],
+  "inputs": [
+    { "id": "prNumber", "type": "promptString", "description": "Open TK-Money PR number" },
+    { "id": "approvedHead", "type": "promptString", "description": "Approved exact source HEAD (40 hex)" },
+    { "id": "approvedTree", "type": "promptString", "description": "Approved exact Git tree (40 hex)" },
+    { "id": "candidateDirectory", "type": "promptString", "description": "Private candidate artifact directory" }
+  ],
   "tasks": [
     { "label": "Pull Latest PR", "type": "process", "command": "node", "args": ["scripts/codespaces/pull-latest-pr.mjs", "${input:prNumber}"], "problemMatcher": [] },
     { "label": "Start Expo Runner", "type": "process", "command": "node", "args": ["scripts/codespaces/start-codespace-expo.mjs", "--start"], "problemMatcher": [] },
     { "label": "Restart Expo Runner", "type": "process", "command": "node", "args": ["scripts/codespaces/start-codespace-expo.mjs", "--restart"], "problemMatcher": [] },
     { "label": "Expo Runner Status", "type": "process", "command": "node", "args": ["scripts/codespaces/start-codespace-expo.mjs", "--status"], "problemMatcher": [] },
-    { "label": "Stop Expo Runner", "type": "process", "command": "node", "args": ["scripts/codespaces/start-codespace-expo.mjs", "--stop"], "problemMatcher": [] }
+    { "label": "Stop Expo Runner", "type": "process", "command": "node", "args": ["scripts/codespaces/start-codespace-expo.mjs", "--stop"], "problemMatcher": [] },
+    { "label": "Install Android SDK packages (manual)", "type": "process", "command": "bash", "args": ["scripts/codespaces/install-android-sdk.sh"], "problemMatcher": [] },
+    { "label": "Build Google Backup Android candidate (manual)", "type": "process", "command": "bash", "args": ["scripts/codespaces/build-android-manual.sh", "build", "${input:approvedHead}", "${input:approvedTree}"], "problemMatcher": [] },
+    { "label": "Verify Google Backup Android candidate (manual)", "type": "process", "command": "bash", "args": ["scripts/codespaces/build-android-manual.sh", "verify", "${input:candidateDirectory}"], "problemMatcher": [] },
+    { "label": "Start private Android Metro (manual)", "type": "process", "command": "bash", "args": ["scripts/codespaces/start-private-android-metro.sh"], "problemMatcher": [] }
   ],
   "options": { "cwd": "${workspaceFolder}" },
   "presentation": { "reveal": "always", "panel": "dedicated", "focus": true }
