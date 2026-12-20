@@ -38,11 +38,27 @@ test('Google manifest verification binds each exact public value to one metadata
     valid.replace(audience, 'wrong.apps.googleusercontent.com'),
     valid.replace('android:debuggable="true"', 'android:debuggable="false"'),
     valid.replace('android:fullBackupContent=', 'android:otherBackup='),
+    valid.replace('@xml/secure_store_backup_rules', '@xml/unrelated_backup_rules'),
+    valid.replace('@xml/secure_store_data_extraction_rules', '@xml/unrelated_transfer_rules'),
     valid.replace('package="com.tanik"', 'package="other.app"'),
     valid.replace('</application>', `<meta-data android:name="com.tanik.backup.GOOGLE_CLIENT" android:value="${client}" /></application>`),
     valid.replace(client, 'wrong.apps.googleusercontent.com').replace('</application>',
       `<meta-data android:name="unrelated" android:value="${client}" /></application>`),
   ]) assert.notEqual(check(invalid).status, 0);
+});
+
+test('compiled manifest references resolve to the exact packaged SecureStore resources', () => {
+  const compiled = valid.replace('@xml/secure_store_backup_rules', '@ref/0x7f140006')
+    .replace('@xml/secure_store_data_extraction_rules', '@ref/0x7f140007');
+  const resources = '    resource 0x7f140006 xml/secure_store_backup_rules\n' +
+    '    resource 0x7f140007 xml/secure_store_data_extraction_rules\n';
+  const withTable = `import importlib.util,sys\nspec=importlib.util.spec_from_file_location('verifier',sys.argv[1])\nmodule=importlib.util.module_from_spec(spec)\nspec.loader.exec_module(module)\nmodule.verify_manifest(sys.stdin.readline(),sys.stdin.read())`;
+  const checkCompiled = (xml, table) => spawnSync('python3', ['-B', '-c', withTable, script],
+    { input: xml.replace(/\n/g, '') + '\n' + table, encoding: 'utf8', timeout: 5000 });
+  assert.equal(checkCompiled(compiled, resources).status, 0);
+  assert.notEqual(checkCompiled(compiled, resources.replace('xml/secure_store_backup_rules', 'xml/unrelated_backup_rules')).status, 0);
+  assert.notEqual(checkCompiled(compiled, resources.replace('xml/secure_store_data_extraction_rules', 'xml/unrelated_transfer_rules')).status, 0);
+  assert.notEqual(checkCompiled(compiled.replace('0x7f140006', '0x7f140008'), resources).status, 0);
 });
 
 test('SecureStore exclusion must occur in full backup, cloud backup and device transfer separately', () => {

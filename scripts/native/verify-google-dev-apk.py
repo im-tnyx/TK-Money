@@ -38,15 +38,25 @@ def fingerprint(report, algorithm):
     return matches[0]
 
 
-def verify_manifest(document):
+def verify_manifest(document, resource_table=''):
     root = ElementTree.fromstring(document)
     application = root.find('application')
     require(root.tag == 'manifest' and application is not None, 'Android manifest structure invalid')
     android = '{http://schemas.android.com/apk/res/android}'
     require(root.get('package') == 'com.tanik', 'Android package identity mismatch')
     require(application.get(android + 'debuggable') == 'true', 'Debug manifest required')
-    require(application.get(android + 'fullBackupContent') and application.get(android + 'dataExtractionRules'),
-            'backup resource references missing')
+    for attribute, expected in (
+        ('fullBackupContent', 'secure_store_backup_rules'),
+        ('dataExtractionRules', 'secure_store_data_extraction_rules'),
+    ):
+        reference = application.get(android + attribute)
+        if reference == '@xml/' + expected:
+            continue
+        match = re.fullmatch(r'@ref/(0x[0-9a-fA-F]{8})', reference or '')
+        require(match is not None, 'SecureStore manifest resource reference mismatch')
+        entries = re.findall(r'^\s*resource\s+' + re.escape(match.group(1)) +
+                             r'\s+xml/([^\s]+)', resource_table, re.M)
+        require(entries == [expected], 'SecureStore manifest resource reference mismatch')
     entries = list(application.findall('meta-data'))
     for name, value in (
         ('com.tanik.backup.GOOGLE_CLIENT', ANDROID_CLIENT),
@@ -99,7 +109,8 @@ def verify(apk, sdk, debug_graph, release_graph, source, expected_head, expected
     badging = run(str(bt / 'aapt2'), 'dump', 'badging', str(apk))
     require("package: name='com.tanik'" in badging and 'application-debuggable' in badging, 'package or Debug identity mismatch')
     manifest = run(str(analyzer), 'manifest', 'print', str(apk))
-    verify_manifest(manifest)
+    resources = run(str(bt / 'aapt2'), 'dump', 'resources', str(apk))
+    verify_manifest(manifest, resources)
     registration = run(str(analyzer), 'dex', 'code', '--class', 'expo.modules.ExpoModulesPackageList', str(apk))
     require('TanikBackupGoogleModule' in registration, 'native Google module not registered')
     backup = run(str(analyzer), 'resources', 'xml', '--file', 'res/xml/secure_store_backup_rules.xml', str(apk))
