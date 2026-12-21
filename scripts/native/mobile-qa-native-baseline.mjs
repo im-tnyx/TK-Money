@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
-// Trusted policy data: exact main 933575c and reviewed PR40 bc648bb locks.
+// Trusted policy data: exact main 933575c, reviewed PR40 bc648bb, and
+// the PR26 Expo 58.1.4 lock. Keep each tuple exact.
 // Never obtain compatibility decisions from the selected app's scripts.
 const COMMON = {
   "node_modules/react-native": {
