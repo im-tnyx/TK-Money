@@ -588,3 +588,8 @@ export function createGuardedAccountCheckpointDatabase(open: () => Promise<Sqlit
 export function verifyPaymentRemindersV11Schema(session: ReadSession): Promise<void> {
   return verifySchema(session, 11);
 }
+
+/** Trusted backup descriptor; returns copies, never reads archive-supplied SQL. */
+export function paymentReminderBackupSchema(): readonly SchemaRow[] {
+  return [...expectedSchema(11).values()].map(row => ({ ...row })).sort((a, b) => a.name.localeCompare(b.name));
+}

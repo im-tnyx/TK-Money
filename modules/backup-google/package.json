@@ -1,0 +1,7 @@
+{
+  "name": "tanik-backup-google-candidate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Explicit development-only native Google backup capability",
+  "license": "UNLICENSED"
+}

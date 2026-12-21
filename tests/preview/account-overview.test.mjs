@@ -108,7 +108,10 @@ test('native refresh owns progressive indication and returns immediately after r
   const hook = read('src/features/accounts/use-integrated-account-overview.ts');
   const screen = read('src/features/accounts/account-screen.tsx');
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
-  assert.match(scaffold, /refreshControl=\{props.scroll.refresh \? <RefreshControl \{\.\.\.props.scroll.refresh\}\s*progressViewOffset=\{topBar.height \+ insets.top\} tintColor=\{colors.accent\}\s*colors=\{\[colors.accent\]\} progressBackgroundColor=\{colors.surface\} \/> : undefined\}/);
+  assert.match(scaffold, /const refresh = props.profile === 'settings' \? props.refresh : props.profile === 'tab' \? props.scroll\?\.refresh : undefined;/);
+  assert.match(scaffold, /const refreshControl = refresh \? <RefreshControl \{\.\.\.refresh\}\s*progressViewOffset=\{topBar.height \+ insets.top\} tintColor=\{colors.accent\}\s*colors=\{\[colors.accent\]\} progressBackgroundColor=\{colors.surface\} \/> : undefined;/);
+  const tabBranch = scaffold.split("props.profile === 'tab' && props.scroll ? (")[1].split(") : props.profile === 'tab' ? (")[0];
+  assert.match(tabBranch, /refreshControl=\{refreshControl\}/);
   assert.equal((scaffold.match(/<RefreshControl\b/g) ?? []).length, 1);
   assert.match(scaffold, /alwaysBounceVertical=\{!!props.scroll.refresh\}/);
   assert.doesNotMatch(hook, /setTimeout\(|clearTimeout\(|Date.now\(|Animated\.|MIN_PULL_PRESENTATION_MS|refreshClearance/);

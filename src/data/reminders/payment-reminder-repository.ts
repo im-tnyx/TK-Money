@@ -97,3 +97,11 @@ export function createPaymentReminderRepository(database: Database, verifyTarget
     },
   });
 }
+
+/** Read-only verification for the same-owner backup snapshot. Does not normalize stored bytes. */
+export async function verifyReminderRecordsForBackup(session: ReadSession, verify: VerifyReminderTarget): Promise<void> {
+  for (const row of await session.all<{ account_id: string }>('SELECT account_id FROM payment_reminder_preferences', [])) {
+    await requireTarget(session, row.account_id, verify);
+    await readStored(session, row.account_id);
+  }
+}

@@ -330,42 +330,33 @@ const REVIEWED = {
   }
 };
 
-// The 58.1.4 native template has the same 60 members as 58.1.3; only its
-// package.json changes (template 58.0.39 -> 58.0.40, Expo ~58.1.4).
-// Pin the new archive bytes and every changed package tuple explicitly.
-REVIEWED['58.1.4'] = {
-  direct: { ...REVIEWED['58.1.3'].direct, expo: '~58.1.4', 'expo-router': '~58.1.1' },
-  packages: { ...REVIEWED['58.1.3'].packages,
-    'node_modules/@expo/metro-config': {
-      version: '58.0.28', resolved: 'https://registry.npmjs.org/@expo/metro-config/-/metro-config-58.0.28.tgz',
-      integrity: 'sha512-Ge8bMF3E0whyX3m7xZ5m25ttM2VR0joGrbeQgVD7C+cQPZkNSHz7bu85Hk0SNWcVNSLu0Xs2OUxQrHGjND4BkA=='
-    },
-    'node_modules/babel-preset-expo': {
-      version: '58.0.31', resolved: 'https://registry.npmjs.org/babel-preset-expo/-/babel-preset-expo-58.0.31.tgz',
-      integrity: 'sha512-4xcK1Byef61xORm1dpEWQeK4OyVUEO5eu56Rl2BfZe/lE5R2D7GSQCpH6J5icWvdfWP0o19Yrs3Mg9qmTjjtJg=='
-    },
-    'node_modules/expo': {
-      version: '58.1.4', resolved: 'https://registry.npmjs.org/expo/-/expo-58.1.4.tgz',
-      integrity: 'sha512-I0Ou4jhkz/8w/wrhFnJgyHLSjiAXOrkGnE8d37FuOKLl2BgZXjLYBOxD3h2XEwGvFgaasUeJXdKGS3vjyuMACQ=='
-    },
-    'node_modules/expo-modules-core': {
-      version: '58.2.3', resolved: 'https://registry.npmjs.org/expo-modules-core/-/expo-modules-core-58.2.3.tgz',
-      integrity: 'sha512-RJj5y/2KRWsJyW0wrNOpk1lTiiEvPs6TvyR9M5kocODpvW415H9pH2plH0ceTXxMQtRurQoAFxIQEvRngF1k5g=='
-    },
-    'node_modules/expo-router': {
-      version: '58.1.1', resolved: 'https://registry.npmjs.org/expo-router/-/expo-router-58.1.1.tgz',
-      integrity: 'sha512-qYfvk1XHFqcMFcSXg7WrAKTowuJAhjptG7PfTdda+Xn5HbzF0UWocCOrDXhxyi+wg4aVhZFpFzolwwblS7Czeg=='
-    },
-    'node_modules/expo/node_modules/@expo/cli': {
-      version: '58.1.26', resolved: 'https://registry.npmjs.org/@expo/cli/-/cli-58.1.26.tgz',
-      integrity: 'sha512-RjJS4DdZyaZUYOuukWvIYM4eJxZoRwjpBk+L7yGex70VBuOeaCMKz4aGaUF5VcNKi9X8ePksRMcMbt7HmolkQg=='
-    },
-    'node_modules/expo/node_modules/@expo/cli/node_modules/@expo/router-server': {
-      version: '58.0.28', resolved: 'https://registry.npmjs.org/@expo/router-server/-/router-server-58.0.28.tgz',
-      integrity: 'sha512-KdXO7HE7LGKeiMgssfI//WnbfqVaPkQtREt+5oI5JodlhG74gvqPZ7Jv22LAJkBndLVK+mdQnf2ebDtusLZirg=='
-    }
+// Exact SDK 58.1.4 patch tuple, reviewed against the locked registry tarballs.
+// Reuse only unchanged 58.1.3 pins; changed packages are restated below.
+REVIEWED["58.1.4"] = {
+  direct: {
+    ...REVIEWED["58.1.3"].direct,
+    expo: "~58.1.4",
+    "expo-blur": "~58.0.7",
+    "expo-notifications": "~58.1.12",
+    "expo-router": "~58.1.1",
+    "expo-updates": "~58.0.24",
   },
-  templateSha256: 'ae6ee819dd6d59016ff37668b2f393603691959b5063184e76a82883a84e0d56'
+  packages: {
+    ...REVIEWED["58.1.3"].packages,
+    "node_modules/@expo/metro-config": {"version":"58.0.28","resolved":"https://registry.npmjs.org/@expo/metro-config/-/metro-config-58.0.28.tgz","integrity":"sha512-Ge8bMF3E0whyX3m7xZ5m25ttM2VR0joGrbeQgVD7C+cQPZkNSHz7bu85Hk0SNWcVNSLu0Xs2OUxQrHGjND4BkA=="},
+    "node_modules/babel-preset-expo": {"version":"58.0.31","resolved":"https://registry.npmjs.org/babel-preset-expo/-/babel-preset-expo-58.0.31.tgz","integrity":"sha512-4xcK1Byef61xORm1dpEWQeK4OyVUEO5eu56Rl2BfZe/lE5R2D7GSQCpH6J5icWvdfWP0o19Yrs3Mg9qmTjjtJg=="},
+    "node_modules/expo": {"version":"58.1.4","resolved":"https://registry.npmjs.org/expo/-/expo-58.1.4.tgz","integrity":"sha512-I0Ou4jhkz/8w/wrhFnJgyHLSjiAXOrkGnE8d37FuOKLl2BgZXjLYBOxD3h2XEwGvFgaasUeJXdKGS3vjyuMACQ=="},
+    "node_modules/expo-blur": {"version":"58.0.7","resolved":"https://registry.npmjs.org/expo-blur/-/expo-blur-58.0.7.tgz","integrity":"sha512-QOgYIEPS5s9csY3//E2Q1TQWiFvjfRyGRqTh70Gy/niPP2SFs9NJX2czS+5aNXLSwUvJ4MA22D4SJPVPcC5kJg=="},
+    "node_modules/expo-modules-core": {"version":"58.2.3","resolved":"https://registry.npmjs.org/expo-modules-core/-/expo-modules-core-58.2.3.tgz","integrity":"sha512-RJj5y/2KRWsJyW0wrNOpk1lTiiEvPs6TvyR9M5kocODpvW415H9pH2plH0ceTXxMQtRurQoAFxIQEvRngF1k5g=="},
+    "node_modules/expo-notifications": {"version":"58.1.12","resolved":"https://registry.npmjs.org/expo-notifications/-/expo-notifications-58.1.12.tgz","integrity":"sha512-RGl31pNb7C1mBzXc8XXx4jb5RDU7b6VfL3cO8Uc1aIQ7AyxE3F0K6F19fZWmXsyZEkZiPDiUbtY1Lw/lRp2Kxg=="},
+    "node_modules/expo-router": {"version":"58.1.1","resolved":"https://registry.npmjs.org/expo-router/-/expo-router-58.1.1.tgz","integrity":"sha512-qYfvk1XHFqcMFcSXg7WrAKTowuJAhjptG7PfTdda+Xn5HbzF0UWocCOrDXhxyi+wg4aVhZFpFzolwwblS7Czeg=="},
+    "node_modules/expo-server": {"version":"58.1.2","resolved":"https://registry.npmjs.org/expo-server/-/expo-server-58.1.2.tgz","integrity":"sha512-scpiqNAaRtWYfLIgRPECPg5qsclbLZrdGyVCZH7yFZPZBA1jEwxswyOqo6cNUlr0kfjL/4RpENldrvxYqvrJIg=="},
+    "node_modules/expo-updates": {"version":"58.0.24","resolved":"https://registry.npmjs.org/expo-updates/-/expo-updates-58.0.24.tgz","integrity":"sha512-7ii//10yE6GGwsr9V2pRS17wQyYiHJq7UoLh6+gbwbWqMSz/r+y8eq31MjZfYoB/n1cO0zkRR+kGKOshMc8vLw=="},
+    "node_modules/@react-native/asset-utils": {"version":"0.88.2","resolved":"https://registry.npmjs.org/@react-native/asset-utils/-/asset-utils-0.88.2.tgz","integrity":"sha512-pgCxATgFs5rR7f61ZluwEIW4WDc3qH9HlFqY9NxBO02SgoO9pfhMG/RmDu3TlVLprsfXGLb5hStbd2VEnnARCg=="},
+    "node_modules/expo/node_modules/@expo/cli": {"version":"58.1.26","resolved":"https://registry.npmjs.org/@expo/cli/-/cli-58.1.26.tgz","integrity":"sha512-RjJS4DdZyaZUYOuukWvIYM4eJxZoRwjpBk+L7yGex70VBuOeaCMKz4aGaUF5VcNKi9X8ePksRMcMbt7HmolkQg=="},
+    "node_modules/expo/node_modules/@expo/cli/node_modules/@expo/router-server": {"version":"58.0.28","resolved":"https://registry.npmjs.org/@expo/router-server/-/router-server-58.0.28.tgz","integrity":"sha512-KdXO7HE7LGKeiMgssfI//WnbfqVaPkQtREt+5oI5JodlhG74gvqPZ7Jv22LAJkBndLVK+mdQnf2ebDtusLZirg=="},
+  },
+  templateSha256: "ae6ee819dd6d59016ff37668b2f393603691959b5063184e76a82883a84e0d56",
 };
 
 export const EXPO_HOST_FACTORY_PATH = 'node_modules/expo/android/src/main/java/expo/modules/ExpoReactHostFactory.kt';

@@ -36,6 +36,7 @@ const requiredFiles = Object.freeze([
   "cash-process-recovery.test.ts",
   "cash-runtime.test.ts",
   "cash-save-controller.test.ts",
+  "cloud-backup-coordinator.test.ts",
   "credit-card-journal.test.ts",
   "credit-card-migrations.test.ts",
   "credit-card-opening-editor.test.ts",
@@ -48,6 +49,11 @@ const requiredFiles = Object.freeze([
   "investment-migrations.test.ts",
   "isolated-account-upgrade-orchestrator.test.ts",
   "loan-migrations.test.ts",
+  "local-backup.test.ts",
+  "data-management.test.ts",
+  "final-data-backup.test.ts",
+  "maintenance-coordinator.test.ts",
+  "native-backup-file-adapter.test.ts",
   "native-database.test.ts",
   "native-payment-reminder-scheduler.test.ts",
   "native-v10-account-navigation.test.ts",
@@ -78,9 +84,19 @@ const requiredFiles = Object.freeze([
   "sqlite-smoke.test.ts",
   "sqlite.test.ts",
   "synthetic-accounts-owner.test.ts",
-  "v10-runtime-admission.test.ts"
+  "v10-runtime-admission.test.ts",
+  "v2-backup-contract.test.ts",
+  "v2-recovery.test.ts",
+  "protected-backup-custody.test.ts",
+  "durable-cloud-journal.test.ts",
+  "backup-hardening.test.ts",
+  "google-drive-authorization.test.ts",
+  "google-drive-provider.test.ts",
+  "native-google-sdk.test.ts",
+  "native-backup-restart.test.ts",
+  "v2-native-artifacts.test.ts"
 ]);
-const expectedCases = 1027; // 1014 D1 baseline + 4 native deadlines + 2 V11 isolation + 6 editor admission + 1 retained owner
+const expectedCases = 1219; // DBR.07B: twelve native-binding and three retained-custody restart regressions preserve prior 1204 cases.
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {

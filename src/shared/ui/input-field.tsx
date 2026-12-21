@@ -16,7 +16,7 @@ export type InputFieldKeyboardControl = {
   onBlur: (input: EditorInputHandle) => void;
   onSubmit: () => void;
 };
-export type InputFieldProps = Pick<TextInputProps, 'keyboardType' | 'maxLength' | 'autoCapitalize' | 'autoCorrect' | 'multiline'> & {
+export type InputFieldProps = Pick<TextInputProps, 'keyboardType' | 'maxLength' | 'autoCapitalize' | 'autoCorrect' | 'multiline' | 'secureTextEntry'> & {
   accessibilityLabel: string;
   accessibilityHint?: string;
   value: string;
@@ -28,13 +28,15 @@ export type InputFieldProps = Pick<TextInputProps, 'keyboardType' | 'maxLength' 
   textRole?: InputFieldTextRole;
   grow?: boolean;
   keyboardControl?: InputFieldKeyboardControl;
+  onFocus?: () => void;
+  onBlur?: () => void;
 };
 
 /** Controlled native input; feature controllers own drafts, validation and admission. */
 export function InputField({
   accessibilityLabel, accessibilityHint, value, onChangeText, disabled = false, placeholder,
   variant = 'plain', padding = 'none', textRole = 'body', grow = false,
-  keyboardType, maxLength, autoCapitalize, autoCorrect, multiline, keyboardControl,
+  keyboardType, maxLength, autoCapitalize, autoCorrect, multiline, secureTextEntry, keyboardControl, onFocus, onBlur,
 }: InputFieldProps) {
   const { colors, fontStyle, financialFontStyle } = useAppTheme();
   const numeric = textRole === 'amount' || textRole === 'display-amount';
@@ -52,17 +54,20 @@ export function InputField({
   return <TextInput
     ref={editor || keyboardControl ? attachInput : undefined}
     onPressIn={keyboardControl ? () => { if (!disabled && nativeInput.current) keyboardControl.beforeFocus(nativeInput.current); } : undefined}
-    onFocus={editor || keyboardControl ? () => {
-      if (!disabled && nativeInput.current) {
+    onFocus={editor || keyboardControl || onFocus ? () => {
+      if (disabled) return;
+      if (nativeInput.current) {
         if (editor) editor.focus(nativeInput.current);
         keyboardControl?.onFocus(nativeInput.current);
       }
+      onFocus?.();
     } : undefined}
-    onBlur={editor || keyboardControl ? () => {
+    onBlur={editor || keyboardControl || onBlur ? () => {
       if (nativeInput.current) {
         if (editor) editor.blur(nativeInput.current);
         keyboardControl?.onBlur(nativeInput.current);
       }
+      onBlur?.();
     } : undefined}
     showSoftInputOnFocus={keyboardControl ? false : undefined}
     submitBehavior={keyboardControl ? 'submit' : undefined}
@@ -78,7 +83,7 @@ export function InputField({
     }}
     placeholder={placeholder} placeholderTextColor={colors.textSecondary}
     keyboardType={keyboardType} maxLength={maxLength}
-    autoCapitalize={autoCapitalize} autoCorrect={autoCorrect} multiline={multiline}
+    secureTextEntry={secureTextEntry} autoCapitalize={autoCapitalize} autoCorrect={autoCorrect} multiline={multiline}
     style={[
       styles[variant], inputTokens.padding[padding], grow && styles.grow,
       numeric ? typographyTokens.financialAmount : typographyTokens.body,

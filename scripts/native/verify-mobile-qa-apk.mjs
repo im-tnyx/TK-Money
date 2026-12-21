@@ -61,7 +61,7 @@ export function resourcePath(table,ref,name){
   return file[1];
 }
 
-// Expo Updates 58.0.24 packages this exact public root CA, not a signing key.
+// Expo Updates 58.0.24 packages the same reviewed public root CA, not a signing key.
 // Pin the original reviewed upstream PEM bytes, not just a filename or a
 // generic X.509 type. This must not enable OTA or admit any other PEM.
 export const EXPO_ROOT_CERTIFICATE=Object.freeze({
