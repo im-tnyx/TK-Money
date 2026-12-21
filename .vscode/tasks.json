@@ -12,8 +12,7 @@
     { "label": "Restart Expo Runner", "type": "process", "command": "node", "args": ["scripts/codespaces/start-codespace-expo.mjs", "--restart"], "problemMatcher": [] },
     { "label": "Expo Runner Status", "type": "process", "command": "node", "args": ["scripts/codespaces/start-codespace-expo.mjs", "--status"], "problemMatcher": [] },
     { "label": "Stop Expo Runner", "type": "process", "command": "node", "args": ["scripts/codespaces/start-codespace-expo.mjs", "--stop"], "problemMatcher": [] },
-    { "label": "Install Android SDK packages (manual)", "type": "process", "command": "bash", "args": ["scripts/codespaces/install-android-sdk.sh"], "problemMatcher": [] },
-    { "label": "Start private Android Metro (manual)", "type": "process", "command": "bash", "args": ["scripts/codespaces/start-private-android-metro.sh"], "problemMatcher": [] }
+    { "label": "Install Android SDK packages (manual)", "type": "process", "command": "bash", "args": ["scripts/codespaces/install-android-sdk.sh"], "problemMatcher": [] }
   ],
   "options": { "cwd": "${workspaceFolder}" },
   "presentation": { "reveal": "always", "panel": "dedicated", "focus": true }

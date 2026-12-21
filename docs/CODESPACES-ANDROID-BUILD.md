@@ -21,12 +21,12 @@ No Codespaces candidate APK is admitted yet. Never provision the retained PKCS12
 
 After the isolated Codespaces build host and signing handoff are separately approved and validated, use the VS Code remote Explorer **Download** action for the APK and `build-info.json`, or owner-authenticated `gh codespace cp` from a trusted computer. Compare the downloaded APK SHA-256 to `build-info.json` and run Android SDK `apksigner verify --verbose --print-certs` and `aapt2 dump badging`. Keep plaintext APKs off public artifact services.
 
-For a later verified dedicated-signed APK, manually start **Start private Android Metro (manual)**. In VS Code Ports, forward **8086** with **Private** visibility to the owner's computer. A phone connected to that computer by USB may use an owner-run `adb reverse tcp:8086 tcp:8086` and an explicit Dev Client URL `exp://127.0.0.1:8086`. Codespaces does not gain USB access to the phone. Verify the forwarded URL and device transport before attempting controller invocation. Never install over an application containing real data. Physical connectivity, OAuth, backup and recovery remain NOT_RUN until performed and independently verified.
+The private Android Metro task is also disabled until a trusted separate-UID launcher is reviewed and tested. Expo config from selected PR source must not run with the ambient Codespaces identity or its credentials. A future approved port 8086 route must remain **Private**; the owner's USB-connected phone would still need an explicit owner-run ADB or authorized connection. Codespaces does not gain USB access to the phone. Never install over an application containing real data. Physical connectivity, OAuth, backup and recovery remain NOT_RUN until performed and independently verified.
 
 ## Troubleshooting
 
 - `sdkmanager` license failure: review/accept licenses manually; rerun only the install task.
 - Disk preflight failure: inspect `df -h`, Gradle/npm cache sizes and disposable build scratch. Preserve private artifacts and evidence before removing exact obsolete scratch paths.
 - Wrong Node/JDK/SDK version: rebuild the devcontainer from the pinned Dockerfile; do not bypass the version gate.
-- Metro conflict: inspect port 8086 and existing managed Expo Go ports separately. Stop only the owner-started private Metro process.
+- Metro conflict: inspect existing managed Expo Go ports separately. Private Android Metro is disabled pending isolation.
 - Signature mismatch: stop; do not replace the dedicated signing identity or alter Google OAuth mapping to match a disposable candidate.

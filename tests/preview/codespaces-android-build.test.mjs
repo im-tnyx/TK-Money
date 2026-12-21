@@ -33,13 +33,14 @@ test('Codespaces selected-source APK build is fail-closed until an isolated host
   const metro = read('scripts/codespaces/start-private-android-metro.sh');
   const tasks = JSON.parse(read('.vscode/tasks.json'));
   assert.equal(tasks.tasks.some(task => /Build Google Backup Android candidate|Verify Google Backup Android candidate/.test(task.label)), false);
+  assert.equal(tasks.tasks.some(task => /private Android Metro/.test(task.label)), false);
   assert.match(build, /isolated build host required/);
   for (const action of ['build', 'verify']) {
     assert.notEqual(spawnSync('bash', [new URL('../../scripts/codespaces/build-android-manual.sh', import.meta.url).pathname, action]).status, 0);
   }
   assert.doesNotMatch(build + metro, /ANDROID_DEV_KEYSTORE|ANDROID_KEYSTORE|KEY_PASSWORD|--ks-pass|secrets[.]/);
-  assert.match(metro, /TANIK_DBR07C_PRIVATE=1/);
-  assert.match(metro, /--port 8086/);
+  assert.match(metro, /isolated launcher required/);
+  assert.notEqual(spawnSync('bash', [new URL('../../scripts/codespaces/start-private-android-metro.sh', import.meta.url).pathname]).status, 0);
 });
 
 test('Google build receives only public Expo identity variables from workflow configuration', () => {
