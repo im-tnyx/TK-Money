@@ -8,7 +8,7 @@ import { openGoogleDriveAcceptance } from '../../src/platform/backup/native-goog
 import { PrivateCredentialHost, confirmRecoveryCode, readExternalCredential } from './credential-host';
 
 const MARKER = 'TK_DBR07C_PRIVATE_RUNNER_V1';
-const APK = '3251ba31d21932476a3cad80860200bc1bd637f93b872d641b7917d2418d42b8';
+const APK = '7b1e59809e5cc638ddc91fb3da7996be5689092cd5c27603889f90fd66bb85be';
 type Request = { syntheticData: true; providerAcceptanceAuthorized: true; verifiedApkSha256: string;
   androidBackupExclusionVerified: true; installation: 'confirmed-new-synthetic' | 'reinstall-or-new-device' | 'unknown' };
 function windowAdmission() {
