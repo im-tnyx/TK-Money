@@ -72,13 +72,15 @@ const promptCode=ts.transpileModule(fs.readFileSync(__dirname+'/credential-host.
   {compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 function promptHarness(options={}) {
   let cleanup, effectMounted=false, state='active', change, nextTimer=0, logCount=0;
-  const alerts=[],timers=new Map();
+  const alerts=[],timers=new Map(),guards=new Map();
   const context={exports:{},__DEV__:options.dev!==false,process:{env:{EXPO_PUBLIC_TANIK_DBR07C_PRIVATE:options.optOut?'0':'1'}},
     __TK_DBR07C_PRIVATE__:options.noMarker?undefined:{marker:options.badMarker?'unissued':'TK_DBR07C_PRIVATE_RUNNER_V1'},
     setTimeout(fn){const id=++nextTimer;timers.set(id,fn);return id;},clearTimeout(id){timers.delete(id);},
+    setInterval(fn){const id=++nextTimer;guards.set(id,fn);return id;},clearInterval(id){guards.delete(id);},
     console:{log(){logCount++;},warn(){logCount++;},error(){logCount++;}},
     require(name) {
-      if(name==='react')return {useEffect(fn){if(!effectMounted){cleanup=fn();effectMounted=true;}},useSyncExternalStore(_subscribe,snapshot){return snapshot();}};
+      if(name==='react')return {useEffect(fn){if(!effectMounted){cleanup=fn();effectMounted=true;}},
+        useCallback(fn){return fn;},useSyncExternalStore(_subscribe,snapshot){return snapshot();}};
       if(name==='react/jsx-runtime')return {jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};
       if(name==='expo-constants')return {__esModule:true,default:{executionEnvironment:options.go?'storeClient':'bare'}};
       if(name==='react-native')return {
@@ -92,7 +94,8 @@ function promptHarness(options={}) {
   if(!options.unmounted)host();
   return {api:context.exports,host,alerts,logs:()=>logCount,unmount:()=>cleanup?.(),
     background:()=>{state='background';change?.('background');},expire:()=>{for(const fn of timers.values())fn();},
-    pendingTimers:()=>timers.size,timerCallbacks:()=>[...timers.values()]};
+    invalidate:()=>{context.__TK_DBR07C_PRIVATE__={marker:'revoked'};},checkGuard:()=>{for(const fn of guards.values())fn();},
+    pendingTimers:()=>timers.size,pendingGuards:()=>guards.size,timerCallbacks:()=>[...timers.values()]};
 }
 function findNode(tree,type) {
   if(!tree||typeof tree!=='object')return null;
@@ -102,28 +105,53 @@ function findNode(tree,type) {
   return null;
 }
 const syntheticCode='TKR1-'+Array(9).fill('ABCDEF01').join('-');
+function noticeView(h) {
+  const tree=h.host(),input=findNode(tree,'TextInput');
+  assert.ok(input);assert.equal(input.props.editable,false);
+  const native={text:'',setNativeProps(value){this.text=value.text;}};
+  input.props.ref(native);
+  assert.equal(JSON.stringify(tree).includes(syntheticCode),false);
+  const buttons=[];
+  function visit(node){if(!node||typeof node!=='object')return;if(node.type==='Pressable')buttons.push(node.props.onPress);
+    const children=node.props?.children;for(const child of Array.isArray(children)?children:[children])visit(child);}
+  visit(tree);
+  return {native,recorded:buttons[0],cancel:buttons[1],staleRef:input.props.ref};
+}
 test('private confirmation is one-shot and never enters React state or a diagnostic',async()=>{
   const h=promptHarness(),promise=h.api.confirmRecoveryCode(syntheticCode);
-  assert.equal(h.alerts.length,1);assert.equal(h.alerts[0].message,syntheticCode);
+  assert.equal(h.alerts.length,0);
+  const notice=noticeView(h);assert.equal(notice.native.text,syntheticCode);
   assert.throws(()=>h.api.readExternalCredential(),/DBR07C_CREDENTIAL_UNAVAILABLE/);
-  h.alerts[0].buttons[1].onPress();
+  notice.recorded();assert.equal(notice.native.text,'');
   const input=findNode(h.host(),'TextInput');
   assert.ok(input);assert.equal(input.props.secureTextEntry,true);assert.equal(input.props.value,undefined);
   assert.equal(input.props.autoComplete,'off');assert.equal(input.props.importantForAutofill,'no');
   input.props.onSubmitEditing({nativeEvent:{text:syntheticCode}});
-  assert.equal(await promise,syntheticCode);assert.equal(h.host(),null);assert.equal(h.pendingTimers(),0);assert.equal(h.logs(),0);
+  assert.equal(await promise,syntheticCode);assert.equal(h.host(),null);assert.equal(h.pendingTimers(),0);
+  assert.equal(h.pendingGuards(),0);assert.equal(h.logs(),0);
 });
-test('prompt cancel, background, timeout and unmount reject stale callbacks',async()=>{
-  for(const action of ['cancel','background','timeout','unmount']){
+test('visible recovery code clears on cancel, background, timeout, unmount and ownership loss',async()=>{
+  for(const action of ['cancel','background','timeout','unmount','ownership']){
     const h=promptHarness(),promise=h.api.confirmRecoveryCode(syntheticCode);
-    const recorded=h.alerts[0].buttons[1].onPress;
-    if(action==='cancel')h.alerts[0].buttons[0].onPress();
+    const notice=noticeView(h);assert.equal(notice.native.text,syntheticCode);
+    if(action==='cancel')notice.cancel();
     if(action==='background')h.background();
     if(action==='timeout')h.expire();
     if(action==='unmount')h.unmount();
+    if(action==='ownership'){h.invalidate();h.checkGuard();}
     await assert.rejects(promise,e=>e.message==='DBR07C_CREDENTIAL_UNAVAILABLE');
-    recorded();assert.equal(h.host(),null);assert.equal(h.pendingTimers(),0);assert.equal(h.logs(),0);
+    assert.equal(notice.native.text,'');assert.equal(h.host(),null);
+    notice.recorded();notice.staleRef(null);
+    assert.equal(h.pendingTimers(),0);assert.equal(h.pendingGuards(),0);assert.equal(h.logs(),0);
   }
+});
+test('late native notice mount and stale session ref never present a recovery code',async()=>{
+  const h=promptHarness(),first=h.api.confirmRecoveryCode(syntheticCode);
+  const late=findNode(h.host(),'TextInput').props.ref;
+  h.background();await assert.rejects(first,/DBR07C_CREDENTIAL_UNAVAILABLE/);
+  const native={text:'',setNativeProps(value){this.text=value.text;}};
+  late(native);assert.equal(native.text,'');assert.equal(h.host(),null);
+  assert.equal(h.pendingTimers(),0);assert.equal(h.pendingGuards(),0);
 });
 test('external credential selection is transient and invalid text is redacted',async()=>{
   const h=promptHarness(),first=h.api.readExternalCredential();
