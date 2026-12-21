@@ -50,13 +50,13 @@ def verify_manifest(document, resource_table=''):
         ('dataExtractionRules', 'secure_store_data_extraction_rules'),
     ):
         reference = application.get(android + attribute)
-        if reference == '@xml/' + expected:
-            continue
+        symbolic = reference == '@xml/' + expected
         match = re.fullmatch(r'@ref/(0x[0-9a-fA-F]{8})', reference or '')
-        require(match is not None, 'SecureStore manifest resource reference mismatch')
+        require(symbolic or match is not None, 'SecureStore manifest resource reference mismatch')
         lines = resource_table.splitlines()
         positions = [index for index, line in enumerate(lines) if re.fullmatch(
-            r'\s*resource\s+' + re.escape(match.group(1)) + r'\s+xml/' + expected, line)]
+            r'\s*resource\s+' + (r'0x[0-9a-fA-F]{8}' if symbolic else re.escape(match.group(1))) +
+            r'\s+xml/' + expected, line)]
         require(len(positions) == 1, 'SecureStore manifest resource reference mismatch')
         start = positions[0] + 1
         end = next((index for index in range(start, len(lines))
@@ -147,7 +147,7 @@ def verify_google_dependency_isolation(debug_text, release_text):
             'dependency graph incomplete')
     for dep in GOOGLE_DEBUG_DEPS:
         coordinate = dep.rsplit(':', 1)[0]
-        require(dep in debug_text and not re.search(re.escape(coordinate) + r':[^\s:]+', release_text),
+        require(dep in debug_text and not re.search(re.escape(coordinate) + r'(?=[:\s]|$)', release_text),
                 'Release Google SDK isolation failed')
 
 

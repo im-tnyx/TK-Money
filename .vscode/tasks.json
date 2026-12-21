@@ -13,8 +13,6 @@
     { "label": "Expo Runner Status", "type": "process", "command": "node", "args": ["scripts/codespaces/start-codespace-expo.mjs", "--status"], "problemMatcher": [] },
     { "label": "Stop Expo Runner", "type": "process", "command": "node", "args": ["scripts/codespaces/start-codespace-expo.mjs", "--stop"], "problemMatcher": [] },
     { "label": "Install Android SDK packages (manual)", "type": "process", "command": "bash", "args": ["scripts/codespaces/install-android-sdk.sh"], "problemMatcher": [] },
-    { "label": "Build Google Backup Android candidate (manual)", "type": "process", "command": "bash", "args": ["scripts/codespaces/build-android-manual.sh", "build", "${input:approvedHead}", "${input:approvedTree}"], "problemMatcher": [] },
-    { "label": "Verify Google Backup Android candidate (manual)", "type": "process", "command": "bash", "args": ["scripts/codespaces/build-android-manual.sh", "verify", "${input:candidateDirectory}"], "problemMatcher": [] },
     { "label": "Start private Android Metro (manual)", "type": "process", "command": "bash", "args": ["scripts/codespaces/start-private-android-metro.sh"], "problemMatcher": [] }
   ],
   "options": { "cwd": "${workspaceFolder}" },

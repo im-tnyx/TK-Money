@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
@@ -27,12 +28,15 @@ test('Android Codespace retains the trusted manual startup boundary and keeps na
   }
 });
 
-test('Codespaces build cannot load a persistent signing key and reuses shared verifier', () => {
+test('Codespaces selected-source APK build is fail-closed until an isolated host exists', () => {
   const build = read('scripts/codespaces/build-android-manual.sh');
   const metro = read('scripts/codespaces/start-private-android-metro.sh');
-  assert.match(build, /build-google-dev-apk[.]sh/);
-  assert.match(build, /verify-google-dev-apk[.]py/);
-  assert.match(build, /free_bytes >= 10000000000/);
+  const tasks = JSON.parse(read('.vscode/tasks.json'));
+  assert.equal(tasks.tasks.some(task => /Build Google Backup Android candidate|Verify Google Backup Android candidate/.test(task.label)), false);
+  assert.match(build, /isolated build host required/);
+  for (const action of ['build', 'verify']) {
+    assert.notEqual(spawnSync('bash', [new URL('../../scripts/codespaces/build-android-manual.sh', import.meta.url).pathname, action]).status, 0);
+  }
   assert.doesNotMatch(build + metro, /ANDROID_DEV_KEYSTORE|ANDROID_KEYSTORE|KEY_PASSWORD|--ks-pass|secrets[.]/);
   assert.match(metro, /TANIK_DBR07C_PRIVATE=1/);
   assert.match(metro, /--port 8086/);

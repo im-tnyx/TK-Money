@@ -17,6 +17,9 @@ runner_temp=$(realpath -e "${RUNNER_TEMP:?runner temp}")
 build_user=tanik_pr_build
 sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin "$build_user"
 scratch=$(mktemp -d "$runner_temp/tanik-google-isolated.XXXXXXXX")
+isolated_source="$scratch/tanik-mobile-qa-$head"
+mv -- "$source_dir" "$isolated_source"
+source_dir=$isolated_source
 output="$scratch/tanik-google-dev-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 mkdir -m 700 "$scratch/home" "$scratch/tmp"
 runner_uid=$(id -u)
@@ -34,6 +37,7 @@ sudo -u "$build_user" test ! -w "$(dirname "$trusted")"
 sudo -u "$build_user" test ! -w "$trusted/scripts/native/google-dev-transport.py"
 sudo -u "$build_user" test ! -w "$trusted/scripts/native/verify-google-dev-apk.py"
 sudo -u "$build_user" test ! -w "$trusted/.github/workflows/mobile-qa-build.yml"
+bash "$trusted/scripts/native/build-google-dev-apk.sh" --check-paths "$source_dir" "$output" "$scratch"
 
 status=0
 sudo -u "$build_user" env -i \

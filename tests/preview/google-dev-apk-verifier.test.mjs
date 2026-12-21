@@ -13,13 +13,18 @@ const valid = `<?xml version="1.0"?><manifest xmlns:android="${android}" package
     <meta-data android:name="com.tanik.backup.GOOGLE_AUDIENCE" android:value="${audience}" />
     <meta-data android:name="com.tanik.backup.GOOGLE_DEVELOPMENT" android:value="true" />
   </application></manifest>`;
+const resources = '    resource 0x7f140006 xml/secure_store_backup_rules\n' +
+  '      () (file) res/xml/secure_store_backup_rules.xml type=XML\n' +
+  '    resource 0x7f140007 xml/secure_store_data_extraction_rules\n' +
+  '      () (file) res/xml/secure_store_data_extraction_rules.xml type=XML\n';
 const code = `import importlib.util,sys
 spec=importlib.util.spec_from_file_location('verifier',sys.argv[1])
 module=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
-module.verify_manifest(sys.stdin.read())`;
-function check(xml) {
-  return spawnSync('python3', ['-B', '-c', code, script], { input: xml, encoding: 'utf8', timeout: 5000 });
+module.verify_manifest(sys.stdin.readline(),sys.stdin.read())`;
+function check(xml, table = resources) {
+  return spawnSync('python3', ['-B', '-c', code, script],
+    { input: xml.replace(/\n/g, '') + '\n' + table, encoding: 'utf8', timeout: 5000 });
 }
 const secureCode = `import importlib.util,json,sys
 spec=importlib.util.spec_from_file_location('verifier',sys.argv[1])
@@ -50,13 +55,7 @@ test('Google manifest verification binds each exact public value to one metadata
 test('compiled manifest references resolve to the exact packaged SecureStore resources', () => {
   const compiled = valid.replace('@xml/secure_store_backup_rules', '@ref/0x7f140006')
     .replace('@xml/secure_store_data_extraction_rules', '@ref/0x7f140007');
-  const resources = '    resource 0x7f140006 xml/secure_store_backup_rules\n' +
-    '      () (file) res/xml/secure_store_backup_rules.xml type=XML\n' +
-    '    resource 0x7f140007 xml/secure_store_data_extraction_rules\n' +
-    '      () (file) res/xml/secure_store_data_extraction_rules.xml type=XML\n';
-  const withTable = `import importlib.util,sys\nspec=importlib.util.spec_from_file_location('verifier',sys.argv[1])\nmodule=importlib.util.module_from_spec(spec)\nspec.loader.exec_module(module)\nmodule.verify_manifest(sys.stdin.readline(),sys.stdin.read())`;
-  const checkCompiled = (xml, table) => spawnSync('python3', ['-B', '-c', withTable, script],
-    { input: xml.replace(/\n/g, '') + '\n' + table, encoding: 'utf8', timeout: 5000 });
+  const checkCompiled = check;
   assert.equal(checkCompiled(compiled, resources).status, 0);
   assert.notEqual(checkCompiled(compiled, resources.replace('xml/secure_store_backup_rules', 'xml/unrelated_backup_rules')).status, 0);
   assert.notEqual(checkCompiled(compiled, resources.replace('xml/secure_store_data_extraction_rules', 'xml/unrelated_transfer_rules')).status, 0);
@@ -65,6 +64,8 @@ test('compiled manifest references resolve to the exact packaged SecureStore res
     '      (v31) (file) res/xml-v31/secure_store_backup_rules.xml type=XML\n    resource 0x7f140007')).status, 0);
   assert.notEqual(checkCompiled(compiled, resources.replace('res/xml/secure_store_data_extraction_rules.xml type=XML',
     'res/xml-v31/secure_store_data_extraction_rules.xml type=XML')).status, 0);
+  assert.notEqual(check(valid, resources.replace('    resource 0x7f140007',
+    '      (v31) (file) res/xml-v31/secure_store_backup_rules.xml type=XML\n    resource 0x7f140007')).status, 0);
 });
 
 test('Release Google SDK isolation rejects a prohibited coordinate at another version', () => {
@@ -78,6 +79,7 @@ test('Release Google SDK isolation rejects a prohibited coordinate at another ve
     { encoding: 'utf8', timeout: 5000 });
   assert.equal(checkGraphs('BUILD SUCCESSFUL\n').status, 0);
   assert.notEqual(checkGraphs('BUILD SUCCESSFUL\ncom.google.android.gms:play-services-auth:22.0.1\n').status, 0);
+  assert.notEqual(checkGraphs('BUILD SUCCESSFUL\ncom.google.android.gms:play-services-auth -> 22.0.1\n').status, 0);
 });
 
 test('SecureStore exclusion must occur in full backup, cloud backup and device transfer separately', () => {

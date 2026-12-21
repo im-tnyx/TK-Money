@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { requireBuildProfile, requireDedicatedCertificate, DEVELOPMENT_CERTIFICATE } from '../../scripts/native/google-dev-profile-policy.mjs';
 
 const head = 'a'.repeat(40), base = 'b'.repeat(40), tree = 'c'.repeat(40);
@@ -87,5 +88,17 @@ test('selected PR build cannot write trusted transport or run with Actions crede
   assert.match(launcher, /sudo chmod -R a-w "\$trusted"/);
   assert.match(launcher, /sudo -u "\$build_user" env -i/);
   assert.match(launcher, /sudo pkill -KILL -u "\$build_user"/);
+  assert.match(launcher, /mv -- "\$source_dir" "\$isolated_source"/);
+  assert.match(launcher, /--check-paths "\$source_dir" "\$output" "\$scratch"/);
   assert.doesNotMatch(launcher.split('env -i')[1].split('bash "\$trusted')[0], /GH_TOKEN|GITHUB_TOKEN|GITHUB_OUTPUT|secrets[.]/);
+});
+
+test('isolated launcher and builder require one matching temp root', () => {
+  const builder = new URL('../../scripts/native/build-google-dev-apk.sh', import.meta.url).pathname;
+  const root = '/tmp/tanik-google-isolated.fixture';
+  const run = (source, output) => spawnSync('bash', [builder, '--check-paths', source, output, root],
+    { encoding: 'utf8', timeout: 5000 });
+  assert.equal(run(root + '/tanik-mobile-qa-head', root + '/tanik-google-dev-run').status, 0);
+  assert.notEqual(run('/tmp/tanik-mobile-qa-head', root + '/tanik-google-dev-run').status, 0);
+  assert.notEqual(run(root + '/tanik-mobile-qa-head', '/tmp/tanik-google-dev-run').status, 0);
 });

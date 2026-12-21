@@ -2,14 +2,23 @@
 # Trusted orchestration, unprivileged runner. Never receives a persistent key.
 set -euo pipefail
 
+validate_paths() {
+  local source=${1:?workspace} target=${2:?output} temp=${3:?temp root}
+  [[ "$source" == "$temp"/tanik-mobile-qa-* ]]
+  [[ "$target" == "$temp"/tanik-google-dev-* ]]
+}
+if [[ ${1:-} == --check-paths ]]; then
+  test "$#" = 4
+  validate_paths "$2" "$3" "$4"
+  exit 0
+fi
 workspace=${1:?workspace}
 head=${2:?head}
 tree=${3:?tree}
 lock=${4:?lock digest}
 output=${5:?private output directory}
 sdk=${ANDROID_HOME:?Android SDK}
-[[ "$workspace" == "$RUNNER_TEMP"/tanik-mobile-qa-* ]]
-[[ "$output" == "$RUNNER_TEMP"/tanik-google-dev-* ]]
+validate_paths "$workspace" "$output" "$RUNNER_TEMP"
 test "$(git -C "$workspace" rev-parse HEAD)" = "$head"
 test "$(git -C "$workspace" rev-parse HEAD^{tree})" = "$tree"
 test "$(sha256sum "$workspace/package-lock.json" | cut -d ' ' -f1)" = "$lock"
