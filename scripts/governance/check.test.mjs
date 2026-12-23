@@ -605,3 +605,28 @@ test('IR45 malformed and unsafe destinations remain unchanged for validation', (
   }
   assert.ok(codes(docFixture('[bad](%zz)')).includes('INVALID_LINK'));
 });
+test('IR45-05 matches complete code-span delimiter runs', () => {
+  const source = '``literal ``` text`` [bad](missing.md) `';
+  const r = docFixture('# Current task\n[guide](core/workflow.md)\n' + source, '.ai/current.md');
+  assert.equal(r.links, 2);
+  assert.deepEqual(codes(r), ['BROKEN_LINK']);
+  for (const body of ['`` [hidden](missing.md) `` [shown](missing.md)',
+    '`literal `` text` [shown](missing.md)', '`` [hidden](missing.md) ``` [still hidden](missing.md) ``']) {
+    const result = docFixture('# Current task\n[guide](core/workflow.md)\n' + body, '.ai/current.md');
+    assert.equal(result.issues.filter(i => i.code === 'BROKEN_LINK').length, body.includes('[still hidden]') ? 0 : 1);
+  }
+});
+test('IR45-06 retains encoded delimiter identity and valid Markdown syntax', () => {
+  const marker = '<!-- placement-aware-task-template -->\n';
+  const destination = '.ai/tasks/active/new.md';
+  for (const encoded of ['%29', '%28', '%2A', '%2529']) {
+    const input = marker + '[bad](../core/workflow.md' + encoded + 'missing.md)';
+    const output = placeTaskTemplate(input, destination);
+    assert.match(output, new RegExp(encoded + 'missing\\.md\\)$', 'i'));
+    assert.equal((output.match(/\[bad\]\(/g) ?? []).length, 1);
+  }
+  assert.equal(placeTaskTemplate(marker + '[x](<../core/a%29b.md?q=1#part> "title")', destination),
+    marker + '[x](<../../core/a%29b.md?q=1#part> "title")');
+  assert.equal(placeTaskTemplate(marker + '[x](../core/a%2529b.md)', destination),
+    marker + '[x](../../core/a%2529b.md)');
+});

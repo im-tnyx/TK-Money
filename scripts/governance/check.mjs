@@ -163,7 +163,24 @@ function supportedLinks(source) {
   for (let lineNumber = 0; lineNumber < original.length; lineNumber++) {
     const line = original[lineNumber];
     let mask = (visible[lineNumber] ?? '').padEnd(line.length, ' ');
-    mask = mask.replace(/(`+)([\s\S]*?)\1/g, match => ' '.repeat(match.length));
+    // A code span closes only at a complete run of exactly the opening length.
+    for (let i = 0; i < mask.length;) {
+      if (mask[i] !== '`') { i++; continue; }
+      let end = i + 1;
+      while (mask[end] === '`') end++;
+      const width = end - i;
+      let close = end;
+      while (close < mask.length) {
+        if (mask[close] !== '`') { close++; continue; }
+        let after = close + 1;
+        while (mask[after] === '`') after++;
+        if (after - close === width) break;
+        close = after;
+      }
+      if (close === mask.length) { i = end; continue; }
+      mask = mask.slice(0, i) + ' '.repeat(close + width - i) + mask.slice(close + width);
+      i = close + width;
+    }
     const pattern = /!?\[[^\[\]\n]*\]\(\s*(?:<([^<>\n]*)>|([^\s()<>]+))(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?[ \t]*\)/g;
     for (const match of mask.matchAll(pattern)) {
       const prefix = mask.slice(0, match.index);
@@ -201,7 +218,8 @@ export function placeTaskTemplate(source, destination) {
       const resolved = posix.normalize(posix.join(posix.dirname(TEMPLATE), part)).replace(/\/$/, '');
       if (resolved !== '.' && !validPath(resolved)) continue;
       const relative = posix.relative(posix.dirname(destination), resolved) || '.';
-      const path = relative.split('/').map(segment => encodeURIComponent(segment)).join('/');
+      const path = relative.split('/').map(segment => encodeURIComponent(segment)
+        .replace(/[!'()*]/g, character => '%' + character.charCodeAt(0).toString(16).toUpperCase())).join('/');
       edits.push({ ...link, replacement: path + (directory && !path.endsWith('/') ? '/' : '') + suffix });
     } catch { /* Leave unsafe input visible for validation, without normalization. */ }
   }

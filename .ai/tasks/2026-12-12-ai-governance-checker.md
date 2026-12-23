@@ -1,6 +1,14 @@
 # Automated governance checker
 
-## Independent review finding remediation checkpoint
+## IR45 final bounded correctness candidate
+
+Owner supplied two remaining P2 independent review findings at initial HEAD `1bf0e9b98afb2605592ae56102a1a7e0dfe5a87d` and base `ae0bb9f0a66c153737cf3e728445cc3ecb626e13`. Local clean branch and matching live remote verified. Original independent report and sixteen-assertion harness were unavailable here. The fourteen-assertion reconstructed harness from the earlier session is available and passed; it is not the original review artifact. Current implementer Codex self-reviewed this slice. Formal independent re-review remains pending.
+
+IR45-05 reproduced `links: 0` for a rendered broken link after a longer backtick run. Complete delimiter-run matching now masks only spans closed by an exactly equal run. IR45-06 reproduced `%29` becoming a raw closing parenthesis during template relocation. Path-segment encoding now preserves delimiter identity and valid Markdown syntax. Two new fixtures include direct examples and boundaries; 98/98 passed, preserving all prior 96. No Snapshot v2 change. The candidate changes only checker, fixtures, README and this brief. Cumulative six-file scope unchanged, protected template/SSH archive correction untouched. See the exact candidate commit after local publication preparation. No Windows acceptance claimed; historical symlink EPERM remains open.
+
+Final committed docs, copy simulations, generated-copy checks, deterministic results, source preservation, scope and whitespace are recorded in the review package at `/workspace/outputs/IR45-final-correctness-candidate.md` after the local commit. Hosted results belong only to a published HEAD. The new owner specification explicitly requires applicable action-specific authorization before remote publication, so this candidate is prepared locally and awaits that decision. Draft PR45 remains at the prior published HEAD. Protected-template integrity and inherited mobile compatibility remain blockers. Phase7.2/7.3 actual acceptance NOT_RUN; Project sync PENDING_SYNC. Next action is owner authorization for the verified non-force publication and return of the published revision to the original independent reviewer.
+
+## Prior independent review finding remediation checkpoint
 
 Assignment GOV45-IR, owner-authorized bounded continuation from ce2569c1f09ccc8df30ce6dd9422d86eebea9474, base ae0bb9f0a66c153737cf3e728445cc3ecb626e13. Codex implementation/self-review, original independent findings supplied by owner, no formal approval inferred. Startup clean, single worktree, live refs match. Other open PR scopes remain separate, no competing writer observed. Historical unpublished workspace UNKNOWN. Prior Codex documentation reconciliation preserved.
 
