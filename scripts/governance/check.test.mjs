@@ -471,6 +471,14 @@ test('Stage 3 read-only observations cannot imply a write', () => {
     lastSuccessfulAt: null, latestAttemptAt: null, latestAttemptResult: null, readBackAt: null };
   assert.deepEqual(checkProjectReconciliations([r]), []);
 });
+test('Stage 3 pending sync can mean no write attempted', () => {
+  const r = projectRecord(); r.sync.state = 'PENDING'; r.sync.observed.Status = 'Blocked';
+  r.sync.pendingFields = ['Status']; r.sync.lastSuccessfulAt = null;
+  r.sync.latestAttemptAt = null; r.sync.latestAttemptResult = null; r.sync.readBackAt = null;
+  assert.deepEqual(checkProjectReconciliations([r]), []);
+  r.sync.state = 'FAILED';
+  assert.ok(codes({ issues: checkProjectReconciliations([r]) }).includes('INVALID_PROJECT_ATTEMPT'));
+});
 test('Stage 3 rejects known unsafe public receipt forms', () => {
   projectFinding(r => { r.publicReceipt = 'Item PVTI_lAHOEDS0mc4BuGYZzhUQDrk'; }, 'UNSAFE_PUBLIC_RECEIPT');
   projectFinding(r => { r.publicReceipt = 'Bearer secret'; }, 'UNSAFE_PUBLIC_RECEIPT');

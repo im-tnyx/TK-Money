@@ -350,7 +350,11 @@ export function checkProjectReconciliations(records) {
     if (time(s.latestAttemptAt) && time(s.lastSuccessfulAt) && Date.parse(s.lastSuccessfulAt) > Date.parse(s.latestAttemptAt) && s.state !== 'SYNCED') add('INVALID_PROJECT_SYNC_TIME', at);
     if (s.state === 'READ_ONLY') {
       if (s.latestAttemptAt !== null || s.latestAttemptResult !== null || keys.length || s.readBackAt !== null) add('INVALID_READ_ONLY_SYNC', at);
-    } else if (!time(s.latestAttemptAt) || !['SUCCESS', 'FAILED', 'UNKNOWN'].includes(s.latestAttemptResult)) add('INVALID_PROJECT_ATTEMPT', at);
+    } else if (s.state === 'PENDING' && s.latestAttemptAt === null && s.latestAttemptResult === null) {
+      if (s.readBackAt !== null) add('INVALID_PROJECT_ATTEMPT', at);
+    } else if (!time(s.latestAttemptAt) || !['SUCCESS', 'FAILED', 'UNKNOWN'].includes(s.latestAttemptResult) ||
+        (s.state === 'FAILED' && s.latestAttemptResult !== 'FAILED') ||
+        (s.state === 'PENDING' && s.latestAttemptResult === 'FAILED')) add('INVALID_PROJECT_ATTEMPT', at);
     if (time(s.readBackAt) && time(s.latestAttemptAt) && Date.parse(s.readBackAt) < Date.parse(s.latestAttemptAt)) add('STALE_PROJECT_READBACK', at);
     if (s.state === 'SYNCED' && (pending.length || d.matches.length !== 1 || d.creationPlanned || !d.activeComplete || !d.archivedComplete ||
         s.latestAttemptResult !== 'SUCCESS' || !time(s.readBackAt) || !time(s.lastSuccessfulAt) ||
