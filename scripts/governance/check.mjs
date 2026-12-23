@@ -280,11 +280,35 @@ export function checkProjectReconciliations(records) {
     Backlog: ['Backlog', 'Ready', 'Blocked'], Ready: ['Ready', 'In Progress', 'Backlog', 'Blocked'],
     'In Progress': ['In Progress', 'In Review', 'Ready', 'Blocked'],
     'In Review': ['In Review', 'In Progress', 'Blocked', 'Done'],
-    Blocked: STATUSES, Done: ['Done', 'Blocked', 'Backlog'],
+    Blocked: ['Blocked', 'Backlog', 'Ready', 'In Progress', 'In Review'], Done: ['Done', 'Backlog'],
   };
   const time = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value) && !Number.isNaN(Date.parse(value));
   const publicUrl = value => typeof value === 'string' && /^https:\/\/github\.com\/im-tnyx\/TK-Money\/(?:issues|pull)\/[1-9]\d*$/.test(value);
-  const safeReceipt = value => text(value) && !/(?:PVT(?:I|F|SSF|IF)?_[A-Za-z0-9]+|github_pat_|gh[pousr]_[A-Za-z0-9]+|Bearer\s+\S+|https?:\/\/[^\s]*\/projects\/\d+\/(?:views|items)\/|[?&](?:id|item|view|token)=)/i.test(value);
+  const onlyKeys = (value, keys) => Object.keys(value).every(key => keys.includes(key));
+  // Public strings have a deliberately small grammar. Encoded or ambiguous
+  // representations are unsupported; semantic privacy review remains external.
+  const safeReceipt = value => text(value) && value.length <= 240 &&
+    /^[A-Za-z0-9 .,:;#()/+\-]+$/.test(value) &&
+    !/(?:PVT(?:I|F|SSF|IF)?_[A-Za-z0-9]+|github_pat_|gh[pousr]_[A-Za-z0-9]+|Bearer\s+\S+|https?:\/\/[^\s]*\/projects\/\d+\/(?:views|items)\/)/i.test(value);
+  const safeAlias = value => typeof value === 'string' &&
+    /^(?:PR|Issue|Task) [#A-Za-z0-9-]{1,40} tracking item$/.test(value);
+  const publicShape = r => onlyKeys(r, ['taskId', 'resource', 'discovery', 'lifecycle', 'fields', 'sync',
+    'publicReceipt', 'externalVerification', 'previousRisk', 'ownerRiskDecision']) &&
+    onlyKeys(r.resource, ['kind', 'key']) &&
+    onlyKeys(r.discovery, ['activeComplete', 'archivedComplete', 'creationPlanned', 'matches']) &&
+    r.discovery.matches.every(m => object(m) && onlyKeys(m, ['resourceKey', 'itemAlias', 'archived']) && safeAlias(m.itemAlias)) &&
+    onlyKeys(r.fields, ['risk', 'approval', 'evidence']) &&
+    onlyKeys(r.sync, ['state', 'desired', 'observed', 'pendingFields', 'pendingReason',
+      'lastSuccessfulAt', 'latestAttemptAt', 'latestAttemptResult', 'readBackAt']) &&
+    onlyKeys(r.lifecycle, ['from', 'to', 'previousStatus', 'blockerResolved', 'blockerReason',
+      'responsibleOwner', 'nextAction', 'scopeApproved', 'prerequisitesChecked',
+      'acceptanceDefined', 'implementationStarted', 'reviewHead', 'reviewableCandidate',
+      'ownerDecision', 'approvedHead', 'operationalVerified', 'hostedVerified',
+      'implementationComplete', 'technicalAccepted', 'securityAccepted', 'acceptanceComplete',
+      'outstandingAcceptance', 'operationalRequired', 'merged', 'ownerMergeAuthorized',
+      'mergeRequired', 'postMergeVerified', 'technicalReview', 'terminalEvidence',
+      'reopened', 'scopeReassessed', 'ownershipReassessed']) &&
+    Object.values(r.lifecycle).every(value => !object(value) && !Array.isArray(value));
   for (const [i, r] of records.entries()) {
     const at = `projectReconciliations[${i}]`;
     if (!object(r) || !text(r.taskId) || !object(r.resource) || !['issue', 'pr', 'draft'].includes(r.resource.kind) ||
@@ -301,13 +325,16 @@ export function checkProjectReconciliations(records) {
     if (seen.has(r.taskId) || seen.has(r.resource.key)) add('DUPLICATE_PROJECT_RECORD', at);
     seen.add(r.taskId); seen.add(r.resource.key);
     const d = r.discovery, l = r.lifecycle, f = r.fields, s = r.sync;
+    if (!safeReceipt(r.publicReceipt) || !publicShape(r)) add('UNSAFE_PUBLIC_RECEIPT', at);
     if (!d.activeComplete || !d.archivedComplete) add('INCOMPLETE_PROJECT_DISCOVERY', at);
     if (d.matches.some(m => !object(m) || m.resourceKey !== r.resource.key || !text(m.itemAlias) || typeof m.archived !== 'boolean') ||
         d.matches.length > 1 || (d.matches.length && d.creationPlanned) ||
         (d.creationPlanned && (!d.activeComplete || !d.archivedComplete))) add('UNSAFE_PROJECT_CREATION', at);
     if (!allowed[l.from].includes(l.to)) add('INVALID_PROJECT_LIFECYCLE', at);
+    if (l.from === 'Done' && l.to === 'Backlog' &&
+        (l.reopened !== true || l.scopeReassessed !== true || l.ownershipReassessed !== true)) add('INVALID_PROJECT_REOPEN', at);
     if (l.from === 'Blocked' && l.to !== 'Blocked' &&
-        (l.blockerResolved !== true || !STATUSES.includes(l.previousStatus) || l.previousStatus === 'Blocked' ||
+        (l.blockerResolved !== true || !STATUSES.includes(l.previousStatus) || ['Blocked', 'Done'].includes(l.previousStatus) ||
          (l.to !== l.previousStatus && l.to !== 'Backlog'))) add('BLOCKED_OVERWRITE', at);
     if (l.to === 'Blocked' && (!text(l.blockerReason) || !text(l.responsibleOwner) || !text(l.nextAction))) add('MISSING_PROJECT_BLOCKER', at);
     if (l.to === 'Ready' && (l.scopeApproved !== true || l.prerequisitesChecked !== true || l.acceptanceDefined !== true)) add('MISSING_PROJECT_PREREQUISITES', at);
@@ -341,6 +368,10 @@ export function checkProjectReconciliations(records) {
         keys.some(k => k === 'Risk' && !RISKS.includes(s.desired[k])) ||
         keys.some(k => k === 'Approval' && !APPROVALS.includes(s.desired[k])) ||
         keys.some(k => k === 'Evidence' && !EVIDENCE.includes(s.desired[k]))) add('INVALID_PROJECT_FIELD_DELTA', at);
+    for (const [key, value] of Object.entries(s.observed)) {
+      const options = { Status: STATUSES, Risk: RISKS, Approval: APPROVALS, Evidence: EVIDENCE }[key];
+      if (!options?.includes(value)) add('INVALID_PROJECT_OBSERVED_FIELD', at);
+    }
     const pending = keys.filter(k => s.observed[k] !== s.desired[k]).sort();
     if (new Set(s.pendingFields).size !== s.pendingFields.length ||
         JSON.stringify([...s.pendingFields].sort()) !== JSON.stringify(pending)) add('INVALID_PROJECT_PENDING_FIELDS', at);
@@ -355,12 +386,21 @@ export function checkProjectReconciliations(records) {
     } else if (!time(s.latestAttemptAt) || !['SUCCESS', 'FAILED', 'UNKNOWN'].includes(s.latestAttemptResult) ||
         (s.state === 'FAILED' && s.latestAttemptResult !== 'FAILED') ||
         (s.state === 'PENDING' && s.latestAttemptResult === 'FAILED')) add('INVALID_PROJECT_ATTEMPT', at);
+    const pendingReasons = ['SCHEMA_UNAVAILABLE', 'ACCESS_UNAVAILABLE', 'DISCOVERY_INCOMPLETE', 'READBACK_UNAVAILABLE', 'CONFLICT'];
+    if (s.pendingReason !== undefined && (s.state !== 'PENDING' || !pendingReasons.includes(s.pendingReason) ||
+        (s.pendingReason === 'DISCOVERY_INCOMPLETE' && d.activeComplete && d.archivedComplete) ||
+        (s.pendingReason === 'READBACK_UNAVAILABLE' && time(s.readBackAt)))) add('UNJUSTIFIED_PROJECT_PENDING', at);
+    if (s.state === 'PENDING' && !pending.length && !pendingReasons.includes(s.pendingReason)) add('UNJUSTIFIED_PROJECT_PENDING', at);
+    if (s.state === 'FAILED' && !pending.length) add('UNJUSTIFIED_PROJECT_PENDING', at);
     if (time(s.readBackAt) && time(s.latestAttemptAt) && Date.parse(s.readBackAt) < Date.parse(s.latestAttemptAt)) add('STALE_PROJECT_READBACK', at);
     if (s.state === 'SYNCED' && (pending.length || d.matches.length !== 1 || d.creationPlanned || !d.activeComplete || !d.archivedComplete ||
+        !STATUSES.includes(s.observed.Status) || s.observed.Status !== l.to ||
+        Object.entries(s.observed).some(([key, value]) =>
+          ({ Risk: f.risk, Approval: f.approval, Evidence: f.evidence })[key] !== undefined &&
+          ({ Risk: f.risk, Approval: f.approval, Evidence: f.evidence })[key] !== value) ||
         s.latestAttemptResult !== 'SUCCESS' || !time(s.readBackAt) || !time(s.lastSuccessfulAt) ||
         s.lastSuccessfulAt !== s.readBackAt || Date.parse(s.readBackAt) < Date.parse(s.latestAttemptAt))) add('UNVERIFIED_PROJECT_SYNC', at);
     if (s.state !== 'SYNCED' && l.to === 'Done') add('PROJECT_SYNC_PENDING_COMPLETION', at);
-    if (!safeReceipt(r.publicReceipt)) add('UNSAFE_PUBLIC_RECEIPT', at);
   }
   return issues;
 }

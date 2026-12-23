@@ -458,7 +458,10 @@ test('Stage 3 retry is idempotent against current observed fields', () => {
   r.sync.lastSuccessfulAt = '2026-12-22T10:00:00Z';
   r.sync.observed.Risk = 'High'; r.sync.pendingFields = ['Risk'];
   assert.deepEqual(checkProjectReconciliations([r]), []);
+  // A matching value after an ambiguous attempt remains pending only while
+  // the current read-back itself is unavailable, not by assertion alone.
   r.sync.observed.Risk = 'Medium'; r.sync.pendingFields = [];
+  r.sync.readBackAt = null; r.sync.pendingReason = 'READBACK_UNAVAILABLE';
   assert.deepEqual(checkProjectReconciliations([r]), []);
 });
 test('Stage 3 rejects stale read-back and invalid attempt chronology', () => {
@@ -496,6 +499,65 @@ test('Stage 3 supplied receipt must agree with the current assignment and transi
 test('Stage 3 checks intended fields against classifications and status', () => {
   projectFinding(r => { r.sync.desired.Risk = 'Low'; }, 'INVALID_PROJECT_FIELD_DELTA');
   projectFinding(r => { r.sync.observed.Risk = 'Low'; }, 'INVALID_PROJECT_PENDING_FIELDS');
+});
+
+test('IR3-F1 rejects SYNCED without consistent current Status read-back', () => {
+  projectFinding(r => { r.sync.desired = {}; r.sync.observed = { Status: 'Backlog' }; }, 'UNVERIFIED_PROJECT_SYNC');
+  projectFinding(r => { r.sync.desired = {}; r.sync.observed = {}; }, 'UNVERIFIED_PROJECT_SYNC');
+  projectFinding(r => { r.sync.desired = {}; r.sync.observed = { Status: 'In Review', Risk: 'High' }; }, 'UNVERIFIED_PROJECT_SYNC');
+  const r = projectRecord(); r.sync.desired = {}; r.sync.observed = { Status: 'In Review' };
+  assert.deepEqual(checkProjectReconciliations([r]), []);
+});
+test('IR3-F2 rejects encoded receipts, unsafe aliases and extra nested fields', () => {
+  projectFinding(r => { r.publicReceipt = 'PVTI%5Fsynthetic123'; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.publicReceipt = 'Z2hwX3N5bnRoZXRpYw=='; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.discovery.matches[0].itemAlias = 'PVTI_synthetic123'; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.metadata = { credential: 'ghp_synthetic123' }; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.discovery.matches[0].extra = { internal: 'synthetic' }; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.publicReceipt = 'PR 45 %50%56%54%49 tracking item'; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.publicReceipt = 'PR 45 \\u0050VTI tracking item'; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.publicReceipt = 'A'.repeat(241); }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.lifecycle.ownerDecision = { hidden: 'synthetic' }; }, 'UNSAFE_PUBLIC_RECEIPT');
+  const privateLike = projectRecord(); privateLike.publicReceipt = 'PVTI%5Fsynthetic123';
+  assert.equal(JSON.stringify(checkProjectReconciliations([privateLike])).includes('synthetic123'), false);
+  assert.deepEqual(checkProjectReconciliations([projectRecord()]), []);
+});
+test('IR3-F3 requires actual pending work or a typed unresolved condition', () => {
+  projectFinding(r => { r.sync = { state: 'PENDING', desired: {}, observed: {}, pendingFields: [],
+    lastSuccessfulAt: null, latestAttemptAt: null, latestAttemptResult: null, readBackAt: null }; }, 'UNJUSTIFIED_PROJECT_PENDING');
+  const r = projectRecord(); r.sync = { state: 'PENDING', desired: {}, observed: {}, pendingFields: [],
+    pendingReason: 'SCHEMA_UNAVAILABLE', lastSuccessfulAt: null, latestAttemptAt: null,
+    latestAttemptResult: null, readBackAt: null };
+  assert.deepEqual(checkProjectReconciliations([r]), []);
+  r.sync.pendingReason = 'anything';
+  assert.ok(codes({ issues: checkProjectReconciliations([r]) }).includes('UNJUSTIFIED_PROJECT_PENDING'));
+  r.sync.pendingReason = 'DISCOVERY_INCOMPLETE';
+  assert.ok(codes({ issues: checkProjectReconciliations([r]) }).includes('UNJUSTIFIED_PROJECT_PENDING'));
+});
+test('IR3-F4 enforces terminal Done and complete six-state transition matrix', () => {
+  const allowed = {
+    Backlog: ['Backlog', 'Ready', 'Blocked'], Ready: ['Ready', 'In Progress', 'Backlog', 'Blocked'],
+    'In Progress': ['In Progress', 'In Review', 'Ready', 'Blocked'],
+    'In Review': ['In Review', 'In Progress', 'Blocked', 'Done'],
+    Blocked: ['Blocked', 'Backlog', 'Ready', 'In Progress', 'In Review'], Done: ['Done', 'Backlog'],
+  };
+  for (const from of Object.keys(allowed)) for (const to of Object.keys(allowed)) {
+    const r = projectRecord(); r.lifecycle.from = from; r.lifecycle.to = to;
+    const found = codes({ issues: checkProjectReconciliations([r]) });
+    assert.equal(found.includes('INVALID_PROJECT_LIFECYCLE'), !allowed[from].includes(to), `${from} -> ${to}`);
+  }
+  projectFinding(r => { r.lifecycle.from = 'Done'; r.lifecycle.to = 'Backlog'; }, 'INVALID_PROJECT_REOPEN');
+  const r = projectRecord(); r.lifecycle = { from: 'Done', to: 'Backlog', reopened: true,
+    scopeReassessed: true, ownershipReassessed: true }; r.sync.desired.Status = 'Backlog'; r.sync.observed.Status = 'Backlog';
+  assert.deepEqual(checkProjectReconciliations([r]), []);
+});
+test('IR3-F5 rejects malformed observed classifications', () => {
+  for (const value of [null, '', 17, { nested: 'Done' }, ['Done'], 'Unknown']) {
+    projectFinding(r => { r.sync.desired = {}; r.sync.observed.Status = value; }, 'INVALID_PROJECT_OBSERVED_FIELD');
+  }
+  for (const key of ['Risk', 'Approval', 'Evidence']) {
+    projectFinding(r => { r.sync.observed[key] = { nested: 'synthetic' }; }, 'INVALID_PROJECT_OBSERVED_FIELD');
+  }
 });
 
 function docFixture(content, path = '.ai/sample.md') {
