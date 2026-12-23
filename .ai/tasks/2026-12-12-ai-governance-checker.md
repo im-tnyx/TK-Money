@@ -1,5 +1,34 @@
 # Automated governance checker
 
+## Active checkpoint for Draft PR #45
+
+| Field | Evidence |
+| --- | --- |
+| Task / assignment | AI-GOV-CHECKER / GOV45-HARDEN, owner-coordinated, Codex implementation and self-review |
+| Approval | Owner's PR #45 hardening request supersedes the earlier hold for this slice only. Existing Draft, sync, bounded implementation, non-force push and PR documentation only. |
+| Previous work | ChatGPT GOV6-R3 delivered Snapshot v2 through #44, then ChatGPT synchronized #45 at `57de1c17a296125cec21df10b4ce49962d8873db`. Prior assignment inactive. Historical unpublished workspace UNKNOWN. |
+| Initial refs | ci/ai-governance-validation at that HEAD. Live main `ae0bb9f0a66c153737cf3e728445cc3ecb626e13`. Initial PR metadata still showed older base `328586169dee2ea37a8a074dfae9861e7c614ba3`. Five ahead, one behind, empty three-dot diff against live main. |
+| Sync / assignment baseline | `faf48295fe4cdded33a37ca4efec6646a9e9bf74` preserves both parents, exact main tree. Clean isolated checkout, no other local worktree or observed competing open PR on these paths. No cross-workspace lock. |
+| Last implementation | Codex `947158540b92be65c6e6a2cf9bd4d9752483642e`. Only this canonical brief follows the implementation. Verify final SHA, current base, publication and hosted checks in [Draft #45](https://github.com/im-tnyx/TK-Money/pull/45) and live refs after push. |
+| Project #3 | 2026-12-23 04:54 UTC, 19 items, exact standalone PR absent, status unknown. PENDING_SYNC for membership and In Progress to review reconciliation by owner. No Project write authorized. |
+| Local / remote | Local main baseline fetched. Publication read-back PENDING_SYNC at preparation. Keep Draft, no merge, settings, workflow, guard, shared policy, mobile or backup changes. |
+
+### Scope and acceptance
+
+Codex extended only scripts/governance/check.mjs, check.test.mjs and README.md in that directory plus this brief. Verify mandatory committed documents, structural prompts, routing links, nested placement and deterministic findings without changing Snapshot v2, CLI exit codes or live authority. Existing scope, ancestry, reservations, stale evidence, transition and required-check checks remain supplemental. The workflow still runs unprivileged fixtures and a focused scan. No live sync, startup gate or automatic approval.
+
+Compared [Tnyx main](https://github.com/im-tnyx/Tnyx/tree/8d775806d392fbc4d098f3d41c0119fbed423940) and its Python inventory, virtual copy, engineering lifecycle and thin client instructions. Adopted inventory and copy checks with TK-specific headings, tables and links, plus compact readiness and completion guidance. Retained Node, anchors, actual committed diffs and mandatory Project tracking. Tnyx Project use is optional. Repeated review language and stale router holds need coordinated policy work. No duplicate registry or client adapters.
+
+Live default-branch rules in both repositories require squash PRs, strict App 5032971 attribution and integrity, thread resolution and force/deletion protection. TK allows other methods at repo level, lacks ruleset signature enforcement and stale dismissal, and has admin-role PR-only integrity bypass. Tnyx restricts repo methods to squash, requires signatures and stale dismissal and lists no bypass. Both use trusted base code. Tnyx separates scanning from publication and disables checkout credential persistence. Assess signer support, bot compatibility, reviewer capacity, isolated credentials and protected-file maintenance before separately authorizing changes. Only the human owner may use TK's documented eligible integrity exception. Admin access does not establish technical separation.
+
+### Validation and next action
+
+Linux Node 24.22.3, Git 2.56.1. Original governance 60/60, expanded 72/72 on implementation source, unchanged attribution 501/501 and integrity 48/48. Full committed implementation scan 81 docs, 696 links, 98 anchors, FAIL solely on inherited .ai/tasks/2026-12-06-codespaces-ssh-login-context.md line 941 targeting an archived file. Nested raw template simulation exposes seven links needing rebasing. Owner coordination required for unrelated brief or protected template edits. [Main mobile job](https://github.com/im-tnyx/TK-Money/actions/runs/50634810893/job/156241526036) failed preparing Projects-card preview, publish skipped. No app or device acceptance inferred.
+
+Handoff REVIEW pending exact published results, independent technical review and owner disposition of inherited findings. Required failures or unavailable required evidence block delivery. Phase 7.2 actual transfer acceptance and 7.3 parallel operation remain NOT_RUN. Access separation unverified. Verify expected remote HEAD, publish only by fast-forward, then reconcile exact checks and review on #45. No merge permission.
+
+## Historical delivery record for PR #36
+
 | Field | Value |
 | --- | --- |
 | Task / historical implementation assignment | AI-GOV-CHECKER / GOV6-R3 |
@@ -12,7 +41,7 @@
 | Checkpoint publication sync | Original implementation delivered in #44; #36 relocation receipt verified at `7fd1619ed7c032eae82ffca2e2160b12f0d8137e`; follow the current canonical #36 brief and live PR for this documentation correction |
 | Project / local sync | PENDING_SYNC: direct Project read-back and full repo checkout unavailable; isolated Git fixtures only |
 
-## Current checkpoint — checker delivered; future automation on hold
+## Historical checkpoint — checker delivered; future automation on hold
 
 The original five-path #45 checker scope (source, fixtures, README, read-only fixture workflow, existing task brief) was delivered through [PR #44](https://github.com/im-tnyx/TK-Money/pull/44) in signed main squash `ef9cc789bc49069760f47baac423a28107658209`; all five original source path contents were verified identical on that main revision before this documentation reconciliation. Main [60/60 checker fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/49023219598/job/150789548481) PASS. No duplicate implementation is needed. Snapshot v2 remains supplemental, not a required merge gate, startup gate or proof of real concurrent ownership.
 
