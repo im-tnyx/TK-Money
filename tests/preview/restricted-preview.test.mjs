@@ -654,7 +654,7 @@ test('signal-owned-metro validates 64-bit start ticks separately from PID bounds
     '        assert e.code == 3',
     'print("TICKS_OK")',
   ].join('\n');
-  const res = spawnSync('/usr/bin/python3', ['-I', '-S', '-c', script], { encoding: 'utf8' });
+  const res = spawnSync('/usr/bin/python3', ['-B', '-I', '-S', '-c', script], { encoding: 'utf8' });
   assert.equal(res.status, 0, res.stderr);
   assert.equal(res.stdout.trim(), 'TICKS_OK');
 });
@@ -713,7 +713,7 @@ test('real cross-UID signal-owned-metro helper terminates verified nobody sessio
       const stat = processStat(pid);
       assert.ok(stat && stat.group === pid && stat.session === pid);
       const runHelper = (targetTicks) => spawnSync('/usr/bin/sudo', ['-n', '--',
-        '/usr/bin/python3', '-I', '-S', '-c', [
+        '/usr/bin/python3', '-B', '-I', '-S', '-c', [
           'import importlib.util, pwd, sys',
           `spec = importlib.util.spec_from_file_location("sig", ${JSON.stringify(join(source, 'signal-owned-metro.py'))})`,
           'mod = importlib.util.module_from_spec(spec)',
