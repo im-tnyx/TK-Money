@@ -1,6 +1,18 @@
 # Automated governance checker
 
-## Documentation reconciliation and acceptance checkpoint
+## Independent review finding remediation checkpoint
+
+Assignment GOV45-IR, owner-authorized bounded continuation from ce2569c1f09ccc8df30ce6dd9422d86eebea9474, base ae0bb9f0a66c153737cf3e728445cc3ecb626e13. Codex implementation/self-review, original independent findings supplied by owner, no formal approval inferred. Startup clean, single worktree, live refs match. Other open PR scopes remain separate, no competing writer observed. Historical unpublished workspace UNKNOWN. Prior Codex documentation reconciliation preserved.
+
+Original outputs/PR45-independent-review.md, adversarial-results.json, adversarial-review.mjs and fixtures-linux.log were unavailable. Reconstructed fourteen owner-reported adversarial assertions independently in workspace outputs/ir45-reconstructed.mjs, baseline5 PASS/9 FAIL, corrected14 PASS. These are reconstructed assertions, not original reviewer artifact execution.
+
+IR45-01 P2 corrected by original-offset destination edits after rendered-content extraction, preserving CRLF, literals, comments, escapes, unsupported constructs, labels and non-target bytes. IR45-02 P2 corrected by one shared extractor for validation and transformation, including angle targets/titles/images, encoded paths, queries/fragments, local references and directory semantics. Unsafe destinations remain unchanged for normal failure reporting. IR45-03 P2 corrected by recognizing valid opening fences before parsing info-strings as comments, with post-fence authority and broken-target tests for backticks and tildes, comments containing fences and invalid backtick info. IR45-04 P3 corrected by marking SSH/raw nested findings historical and documenting current commands, grammar and limitations. Fix commit SHA is recorded after publication in PR45 receipt.
+
+Linux Node24.22.3/Git2.56.1:96/96 governance tests PASS, preserving81 and adding15. Reconstructed14/14 PASS. Full/focused committed scans, both simulations, actual generated copies and modern task checks, determinism, whitespace, exact paths and Snapshot v2 byte comparison recorded in the exact-revision PR receipt after commit. Windows not tested; historical symlink EPERM remains explicit. Only checker, tests, README and canonical brief changed in this slice. Protected template and SSH correction preserved unchanged, cumulative scope six files.
+
+Project read-back19 items, PR45 absent, PENDING_SYNC, no mutations. Phase7.2/7.3 actual operational acceptance NOT_RUN. Independent re-review by original reviewer pending. App attribution and protected-template integrity results must remain separate, inherited mobile Expo compatibility remains outside scope. Keep Draft, no merge or bypass. Next action is return published revision and evidence package to original reviewer through owner handoff. No external reviewer message is sent without a destination/authorization.
+
+## Prior documentation reconciliation checkpoint
 
 Owner authorizes GOV45-DOCS, continuing existing Draft #45 from b45039445085e0c3753096896c6407d53a2db47d, base ae0bb9f0a66c153737cf3e728445cc3ecb626e13. Codex resumes its previous remediation, implementation/self-review only. Scope expands by the SSH login brief and protected template only. Startup clean, one local worktree, live refs match. Other open PRs31/47/48 show no edits to those paths. Owner assigns this bounded writer; no lock or cross-workspace certainty claimed. Historical unpublished workspace UNKNOWN.
 

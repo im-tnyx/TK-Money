@@ -30,7 +30,7 @@ node scripts/governance/check.mjs --docs-only --path .ai/tasks/TEMPLATE.md --tem
 node scripts/governance/check.mjs --docs-only --path .ai/tasks/TEMPLATE.md --template-at .ai/tasks/active/new.md
 ```
 
-The second command exposes links needing an extra parent segment in a nested copy. Adjust the copied brief and check its committed path. The simulation writes nothing. Existing and archived documents are scanned at their actual paths. The scanner handles single-line inline relative links and images, angle destinations, percent decoding, query removal, Git directories, Markdown heading fragments and simple HTML anchors. It rejects root escapes, absolute paths, invalid encoding, symlink and gitlink targets. Fences, inline code examples and external URLs are excluded. Review reference links, HTML comments, nested Markdown, setext headings, non-Markdown fragments and external destinations manually.
+Both commands are expected to PASS for the current placement-aware template. The nested simulation rebases destinations before checking them. The simulation writes nothing. Existing and archived documents are scanned at their actual paths. The scanner handles single-line inline relative links and images, angle destinations, percent decoding, query removal, Git directories, Markdown heading fragments and simple HTML anchors. It rejects root escapes, absolute paths, invalid encoding, symlink and gitlink targets. Fences, inline code examples and external URLs are excluded. Review reference links, nested Markdown, setext headings, non-Markdown fragments and external destinations manually. Comments are excluded from rendered-link extraction.
 
 - Ready requires verified owner scope, prerequisites, assigned paths and testable criteria. Start from [root instructions](../../AGENTS.md), [workflow](../../.ai/core/workflow.md), live refs and one canonical brief. Record previous and current contributions, expected HEAD, next action and unknown workspace evidence.
 - Test the affected boundaries. For checker changes run fixtures and committed documentation checks. Review net paths and evidence before publication. Record implementer self-review separately from independent review and GitHub approval.
@@ -151,7 +151,7 @@ The [fixture workflow](../../.github/workflows/governance-fixtures.yml) runs can
 
 ## Review remediation and coverage
 
-Structural checks ignore HTML comments across lines, fenced and indented examples and raw pre/script/style/textarea blocks. Finding line numbers retain original source positions. This limited scanner supports top-level ATX headings, pipe tables and inline links. It does not implement CommonMark container parsing, reference links, arbitrary HTML visibility/CSS, multiline inline-code spans or escaped Markdown punctuation. Keep governance contracts in supported top-level prose. Unsupported constructs require manual review and must not be relied on as evidence.
+Structural checks ignore HTML comments across lines, fenced and indented examples and raw pre/script/style/textarea blocks. Finding line numbers retain original source positions. This limited scanner supports top-level ATX headings, pipe tables and inline links. It does not implement CommonMark container parsing, reference links, arbitrary HTML visibility/CSS, multiline inline-code spans or general escaped Markdown punctuation beyond detecting escaped link openers. Keep governance contracts in supported top-level prose. Unsupported constructs require manual review and must not be relied on as evidence.
 
 CONTRACTS is the single code-owned inventory for required paths, headings and authority destinations. Deliberate restructuring requires a reviewed update to the inventory, inbound destinations and fixtures in the same change. Do not derive mandatory paths from files that happen to exist, which would conceal deletions. Template prompts remain code-owned alongside that inventory.
 
@@ -159,9 +159,11 @@ Use repeatable --task paths to inspect actual modern task records explicitly, fo
 
 The current workflow runs fixtures and a focused two-document smoke scan. A focused PASS leaves the full inventory unverified. Recommended future CI rollout, requiring separate workflow authorization, is to publish the full scan JSON and exit result as a supplemental read-only signal first, retain all inherited findings, obtain scoped corrections from each writer, then make full-inventory success an acceptance criterion only after a clean baseline is verified. Never hide findings with exclusions or translate findings into success.
 
-The inherited SSH link at .ai/tasks/2026-12-06-codespaces-ssh-login-context.md line 941 should target ../archive/2026/2026-12-06-codespaces-ssh-context.md. Its archived destination is committed and records delivered work with runtime acceptance still open. The minimal proposal is that one destination edit under its responsible Codespaces scope. No edit is made here.
+### Historical documentation findings
 
-The seven failures in a raw .ai/tasks/active/ template copy are repeated links to workflow (four), review (two), and completion (one). For a copied brief at that depth, change ../core/workflow.md to ../../core/workflow.md and ../../.github/ to ../../../.github/. A future protected-template proposal could use repository-root absolute GitHub links or document depth-specific copy adjustments. This PR retains the protected template and reports all seven findings.
+Earlier scans found the SSH login-context brief pointing at a relocated diagnostic task. The owner-authorized correction now targets ../archive/2026/2026-12-06-codespaces-ssh-context.md. Its archive retains delivered-work evidence and open runtime acceptance.
+
+Earlier raw nested template copies produced seven policy link failures, four workflow, two review and one completion. Placement-aware copying now rebases those destinations and the usage link. Raw nested copying remains unsupported. The current commands below pass at both supported depths.
 
 ## Placement-aware task copies
 
@@ -176,3 +178,13 @@ node scripts/governance/check.mjs --docs-only --template-at .ai/tasks/active/new
 ```
 
 Same-depth output retains original links. Nested output rebases the four workflow, two review and one completion destination plus the usage link. Raw nested copying is unsupported. No external-link substitution or link-validation exemption is used. The previously proposed SSH archive correction is now applied under owner authorization. The template is a protected path and requires the existing independent review and human-owner integrity exception procedure if applicable. This does not authorize merge or bypass.
+
+## Supported inline links and source preservation
+
+Validation and transformation share one extractor. It recognizes single-line inline links and images with simple labels, ordinary non-whitespace destinations or angle destinations, optional single-quoted or double-quoted titles, and whitespace around the destination/title. Nested labels, balanced parentheses in destinations, reference links, multiline constructs and arbitrary HTML remain unsupported and unchanged by the transformer.
+
+The extractor exposes original destination offsets and syntax metadata. Targeted replacements preserve every byte outside transformed destinations, including CRLF, labels, angle delimiters, titles and surrounding whitespace. Fenced/indented examples, single-line code spans, HTML comments, pre/script/style/textarea blocks and escaped link openers are excluded. Relative path changes preserve query and fragment suffixes and trailing directory semantics. Encoded paths are decoded for safety and encoded for the resulting relative destination. Fragment-only and query-only local references remain unchanged, as do external URLs and unsafe destinations. Unsafe supported targets still fail validation.
+
+Fence recognition follows the supported top-level portion of [CommonMark 0.31.2 fenced code](https://spec.commonmark.org/0.31.2/#fenced-code-blocks). Up to three leading spaces, at least three matching backticks or tildes, and a closing run at least as long are supported. Backtick info-strings cannot contain backticks. Fence info-strings and contents cannot enter comment state. Fences inside comments remain comment content. Container/list nesting and tab-expanded indentation require manual review.
+
+Independent reviewer artifacts were unavailable in this workspace. The implementation agent reconstructed fourteen assertions from the reported defects, reproducing five PASS and nine FAIL before correction and fourteen PASS afterward. These are reconstructed reproductions, not a claim to have executed the original unavailable harness. Linux evidence does not establish Windows compatibility. The historical Windows symlink EPERM limitation remains separate.

@@ -99,6 +99,9 @@ function prose(source) {
       if (!new RegExp('</' + rawStart[1] + '\\s*>', 'i').test(line)) raw = rawStart[1];
       return '';
     }
+    // CommonMark 0.31.2 fences take precedence over prose/comment parsing.
+    const opening = !comment && /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (opening && !(opening[1][0] === '`' && opening[2].includes('`'))) { fence = opening[1]; return ''; }
     // Preserve line numbers and columns while removing comments across lines.
     let visible = '', offset = 0;
     while (offset < line.length) {
@@ -151,16 +154,59 @@ function headings(source) {
   return result;
 }
 const TEMPLATE = '.ai/tasks/TEMPLATE.md';
+// Shared, source-offset extraction for the supported single-line inline grammar.
+// Masking keeps UTF-16 offsets identical to source, including CRLF and code spans.
+function supportedLinks(source) {
+  const original = source.split(/\r?\n/), visible = prose(source);
+  const result = [];
+  let offset = 0;
+  for (let lineNumber = 0; lineNumber < original.length; lineNumber++) {
+    const line = original[lineNumber];
+    let mask = (visible[lineNumber] ?? '').padEnd(line.length, ' ');
+    mask = mask.replace(/(`+)([\s\S]*?)\1/g, match => ' '.repeat(match.length));
+    const pattern = /!?\[[^\[\]\n]*\]\(\s*(?:<([^<>\n]*)>|([^\s()<>]+))(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?[ \t]*\)/g;
+    for (const match of mask.matchAll(pattern)) {
+      const prefix = mask.slice(0, match.index);
+      if ((/\\+$/.exec(prefix)?.[0].length ?? 0) % 2) continue;
+      const target = match[1] ?? match[2];
+      const angle = match[1] !== undefined;
+      const opening = match[0].indexOf('](') + 2;
+      const leading = /^\s*/.exec(match[0].slice(opening))[0].length;
+      const start = offset + match.index + opening + leading + (angle ? 1 : 0);
+      result.push({ target, start, end: start + target.length, angle,
+        image: match[0].startsWith('!'), line: lineNumber + 1 });
+    }
+    offset += line.length + (source.slice(offset + line.length, offset + line.length + 2) === '\r\n' ? 2 : 1);
+  }
+  return result;
+}
+function localTarget(raw) {
+  const hash = raw.indexOf('#'), query = raw.indexOf('?');
+  const stop = Math.min(...[hash, query, raw.length].filter(n => n >= 0));
+  const part = decodeURIComponent(raw.slice(0, stop));
+  const fragment = hash < 0 ? '' : decodeURIComponent(raw.slice(hash + 1));
+  if (part.startsWith('/') || /[\\\x00-\x1f\x7f]/.test(part)) throw new Error('Invalid target');
+  return { part, fragment, suffix: raw.slice(stop), directory: part.endsWith('/') || /(?:^|\/)\.\.?$/.test(part) };
+}
+const externalTarget = raw => /^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith('//');
 export function placeTaskTemplate(source, destination) {
   if (!validPath(destination) || !destination.startsWith('.ai/tasks/') || !destination.endsWith('.md') || destination === TEMPLATE) throw new Error('Invalid task destination');
-  if (!source.includes('<!-- placement-aware-task-template -->')) return source;
-  return source.replace(/(\[[^\]]*\]\()([^\s()]+)(\))/g, (all, before, target, after) => {
-    if (/^[a-z][a-z0-9+.-]*:|^[/#]/i.test(target)) return all;
-    const split = target.search(/[?#]/);
-    const path = split < 0 ? target : target.slice(0, split);
-    const suffix = split < 0 ? '' : target.slice(split);
-    return before + posix.relative(posix.dirname(destination), posix.join(posix.dirname(TEMPLATE), path)) + suffix + after;
-  });
+  if (!source.includes('<!-- placement-aware-task-template -->') || posix.dirname(destination) === posix.dirname(TEMPLATE)) return source;
+  const edits = [];
+  for (const link of supportedLinks(source)) {
+    if (externalTarget(link.target)) continue;
+    try {
+      const { part, suffix, directory } = localTarget(link.target);
+      if (!part) continue;
+      const resolved = posix.normalize(posix.join(posix.dirname(TEMPLATE), part)).replace(/\/$/, '');
+      if (resolved !== '.' && !validPath(resolved)) continue;
+      const relative = posix.relative(posix.dirname(destination), resolved) || '.';
+      const path = relative.split('/').map(segment => encodeURIComponent(segment)).join('/');
+      edits.push({ ...link, replacement: path + (directory && !path.endsWith('/') ? '/' : '') + suffix });
+    } catch { /* Leave unsafe input visible for validation, without normalization. */ }
+  }
+  for (const edit of edits.reverse()) source = source.slice(0, edit.start) + edit.replacement + source.slice(edit.end);
+  return source;
 }
 const WORKFLOW = '.ai/core/workflow.md';
 const CONTRACTS = new Map(Object.entries({
@@ -301,23 +347,16 @@ export function checkDocs(git, ref, requested = [], templateAt, tasks = []) {
   function scan(path, lines, copy = false) {
     const routes = new Set();
     const localAnchors = copy ? headings(lines.join('\n')) : null;
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].replace(/(`+)(.*?)\1/g, '');
-      for (const m of line.matchAll(/!?\[[^\]]*\]\(\s*(?:<([^<>]+)>|([^\s()]+))(?:\s+["'][^"']*["'])?\s*\)/g)) {
-        const prefix = line.slice(0, m.index);
-        if ((/\\+$/.exec(prefix)?.[0].length ?? 0) % 2) continue;
-        const raw = m[1] ?? m[2];
-        if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith('//')) continue;
+    for (const link of supportedLinks(lines.join('\n'))) {
+        const raw = link.target;
+        if (externalTarget(raw)) continue;
         links++;
-        const finding = (code, target) => issues.push({ code, path, line: i + 1, target, ...(copy ? { source: TEMPLATE } : {}) });
+        const finding = (code, target) => issues.push({ code, path, line: link.line, target, ...(copy ? { source: TEMPLATE } : {}) });
         let target, fragment, directory;
         try {
-          const hash = raw.indexOf('#');
-          const part = decodeURIComponent((hash < 0 ? raw : raw.slice(0, hash)).split('?')[0]);
-          directory = part.endsWith('/') || /(?:^|\/)\.\.?$/.test(part);
-          fragment = hash < 0 ? '' : decodeURIComponent(raw.slice(hash + 1));
-          if (part.startsWith('/') || /[\\\x00-\x1f\x7f]/.test(part)) throw new Error('Invalid target');
-          target = part ? posix.normalize(posix.join(posix.dirname(path), part)).replace(/\/$/, '') : path;
+          const local = localTarget(raw);
+          ({ fragment, directory } = local);
+          target = local.part ? posix.normalize(posix.join(posix.dirname(path), local.part)).replace(/\/$/, '') : path;
           if (target !== '.' && !validPath(target)) throw new Error('Invalid target');
         } catch { finding('INVALID_LINK'); continue; }
         if (copy && target === path) {
@@ -330,13 +369,12 @@ export function checkDocs(git, ref, requested = [], templateAt, tasks = []) {
         }
         const entry = target === '.' ? { type: 'tree' } : tree.get(target);
         if (!entry || (directory && entry.type !== 'tree') || (entry.type !== 'tree' && !regular(entry))) { finding('BROKEN_LINK', target); continue; }
-        if (!m[0].startsWith('!')) routes.add(target);
+        if (!link.image) routes.add(target);
         if (fragment && regular(entry) && target.endsWith('.md')) {
           if (!anchors.has(target)) anchors.set(target, headings(git.read(ref, target)));
           checkedAnchors++;
           if (!anchors.get(target).has(fragment)) finding('BROKEN_ANCHOR', `${target}#${fragment}`);
         }
-      }
     }
     return routes;
   }

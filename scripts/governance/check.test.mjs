@@ -556,3 +556,52 @@ test('placement-aware copies preserve policy links at both supported depths', ()
     assert.match(content, /workflow\.md#transfer-acceptance-evidence/);
   }
 });
+
+const irMarker = '<!-- placement-aware-task-template -->\n';
+const irTransform = value => placeTaskTemplate(irMarker + value, '.ai/tasks/active/new.md').slice(irMarker.length);
+for (const [name, input, expected] of [
+  ['fenced literal', '```md\n[x](../core/workflow.md)\n```', '```md\n[x](../core/workflow.md)\n```'],
+  ['inline literal', '`[x](../core/workflow.md)`', '`[x](../core/workflow.md)`'],
+  ['comment literal', '<!-- [x](../core/workflow.md) -->', '<!-- [x](../core/workflow.md) -->'],
+  ['escaped literal', '\\[x](../core/workflow.md)', '\\[x](../core/workflow.md)'],
+  ['angle', '[x](<../core/workflow.md>)', '[x](<../../core/workflow.md>)'],
+  ['title', '[x](../core/workflow.md "Guide")', '[x](../../core/workflow.md "Guide")'],
+  ['query only', '[x](?view=1#handoff)', '[x](?view=1#handoff)'],
+  ['plain', '[x](../core/workflow.md)', '[x](../../core/workflow.md)'],
+  ['external', '[x](https://example.invalid/a)', '[x](https://example.invalid/a)'],
+  ['fragment', '[x](#handoff)', '[x](#handoff)'],
+]) test('IR45 shared extraction ' + name, () => assert.equal(irTransform(input), expected));
+test('IR45 valid fence info comments cannot consume following authority or broken links', () => {
+  for (const delimiter of ['```', '~~~~']) {
+    const prefix = '# Current task\n' + delimiter + 'md <!--\n<!--\n' + delimiter + '\n';
+    assert.deepEqual(docFixture(prefix + '[guide](core/workflow.md)', '.ai/current.md').issues, []);
+    assert.ok(codes(docFixture(prefix + '[guide](core/workflow.md) [bad](missing.md)', '.ai/current.md')).includes('BROKEN_LINK'));
+  }
+});
+test('IR45 fences inside comments remain comments and invalid backtick info is prose', () => {
+  assert.deepEqual(codes(docFixture('# Current task\n<!--\n```md\n-->\n[guide](core/workflow.md)', '.ai/current.md')), []);
+  assert.ok(codes(docFixture('# Current task\n```a` <!--\n[guide](core/workflow.md)', '.ai/current.md')).includes('MISSING_AUTHORITY_LINK'));
+});
+test('IR45 exact CRLF and literal preservation around targeted destination edits', () => {
+  const source = '  [ Label ]( <../core/workflow.md#merge-authorization>  \'title\' )\r\n' +
+    '`[code](../literal.md)`\r\n    [indent](../literal.md)\r\n<pre>\r\n[raw](../literal.md)\r\n</pre>\r\n' +
+    '<!-- [comment](../literal.md) -->\r\n\\[escape](../literal.md)\r\n[ref][id]\r\n';
+  const expected = source.replace('../core/workflow.md', '../../core/workflow.md');
+  assert.deepEqual(Buffer.from(irTransform(source)), Buffer.from(expected));
+});
+test('IR45 single and double titles, images, encoded paths and directory semantics', () => {
+  for (const title of ['"one"', "'two'"]) {
+    assert.equal(irTransform('![label](../space%20name.md?q=1#anchor ' + title + ')'),
+      '![label](../../space%20name.md?q=1#anchor ' + title + ')');
+  }
+  assert.equal(irTransform('[dir](../core/)'), '[dir](../../core/)');
+  assert.ok(codes(docFixture('[bad](tasks/a.md/)')).includes('BROKEN_LINK'));
+  assert.deepEqual(docFixture('[ok](<../docs/space name.md#same> "Title")').issues, []);
+  assert.deepEqual(docFixture('# Same\n[ok](?view=1#same)', 'docs/space name.md').issues, []);
+});
+test('IR45 malformed and unsafe destinations remain unchanged for validation', () => {
+  for (const value of ['[bad](<../core/workflow.md)', '[bad](../../../../outside)', '[bad](../%zz)', '[bad](../a%5Cb)', '[ref][id]', '[nested [label]](../core/workflow.md)']) {
+    assert.equal(irTransform(value), value);
+  }
+  assert.ok(codes(docFixture('[bad](%zz)')).includes('INVALID_LINK'));
+});
