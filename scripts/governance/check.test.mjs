@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSyn
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { placeTaskTemplate, audit, checkDocs, checkSnapshot, gitReader } from './check.mjs';
+import { placeTaskTemplate, audit, checkDocs, checkSnapshot, checkProjectReconciliations, gitReader } from './check.mjs';
 
 const cli = fileURLToPath(new URL('./check.mjs', import.meta.url));
 const A = 'a'.repeat(40), B = 'b'.repeat(40), D = 'd'.repeat(40);
@@ -23,6 +23,24 @@ const cliRun = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd: d
 const transition = (to, evidence = {}, extra = {}) => ({ taskId: 'task-a', from: 'In Progress', to,
   projectSync: 'PENDING_SYNC', applied: false, evidence: { source: 'synthetic receipt', disposition: 'open', ...evidence }, ...extra });
 const ready = { scopeApproved: true, prerequisitesChecked: true, acceptanceDefined: true, implementationStarted: true };
+
+const projectRecord = () => ({
+  taskId: 'task-a', resource: { kind: 'pr', key: 'https://github.com/im-tnyx/TK-Money/pull/45' },
+  discovery: { activeComplete: true, archivedComplete: true, creationPlanned: false,
+    matches: [{ resourceKey: 'https://github.com/im-tnyx/TK-Money/pull/45', itemAlias: 'PR 45 tracking item', archived: false }] },
+  lifecycle: { from: 'In Review', to: 'In Review', reviewHead: A, reviewableCandidate: true },
+  fields: { risk: 'Medium', approval: 'Pending', evidence: 'Local verified' },
+  sync: { state: 'SYNCED', desired: { Status: 'In Review', Risk: 'Medium' },
+    observed: { Status: 'In Review', Risk: 'Medium' }, pendingFields: [],
+    latestAttemptAt: '2026-12-23T10:00:00Z', latestAttemptResult: 'SUCCESS',
+    readBackAt: '2026-12-23T10:01:00Z', lastSuccessfulAt: '2026-12-23T10:01:00Z' },
+  publicReceipt: 'PR 45 tracking item; fields compared after read-back',
+  externalVerification: 'REPORTED',
+});
+const projectFinding = (change, code) => {
+  const record = projectRecord(); change(record);
+  assert.ok(codes({ issues: checkProjectReconciliations([record]) }).includes(code), code);
+};
 
 function putGovernance() {
   put('AGENTS.md', `## Start or resume a task
@@ -367,6 +385,110 @@ test('Done requires terminal or delivered merge evidence', () => {
   assert.deepEqual(mutated(s => { s.transitions.push(transition('Done', { ...complete, mergeRequired: false, terminalEvidence: 'synthetic terminal receipt' }, { taskId: 'finished' })); }).issues, []);
 });
 test('claimed applied Project transition requires verified read-back', () => finding(s => { s.transitions.push(transition('Backlog', {}, { applied: true })); }, 'UNVERIFIED_PROJECT_WRITE'));
+
+test('Stage 3 optional receipt preserves ordinary Snapshot v2', () => {
+  assert.deepEqual(checkProjectReconciliations([projectRecord()]), []);
+  assert.deepEqual(mutated(s => { const r = projectRecord(); r.lifecycle.reviewHead = headA; s.projectReconciliations = [r]; }).issues, []);
+});
+test('Stage 3 rejects duplicate canonical resources', () => {
+  const a = projectRecord(), b = projectRecord(); b.taskId = 'task-b';
+  assert.ok(codes({ issues: checkProjectReconciliations([a, b]) }).includes('DUPLICATE_PROJECT_RECORD'));
+});
+test('Stage 3 accepts only canonical resources in this repository', () => {
+  projectFinding(r => { r.resource.key = 'https://github.com/im-tnyx/Other/pull/45'; }, 'INVALID_PROJECT_RECORD');
+  projectFinding(r => { r.resource.kind = 'issue'; }, 'INVALID_PROJECT_RECORD');
+});
+test('Stage 3 rejects incomplete active or archived discovery', () => {
+  projectFinding(r => { r.discovery.activeComplete = false; }, 'INCOMPLETE_PROJECT_DISCOVERY');
+  projectFinding(r => { r.discovery.archivedComplete = false; }, 'INCOMPLETE_PROJECT_DISCOVERY');
+});
+test('Stage 3 prevents archived recreation and ambiguous matches', () => {
+  projectFinding(r => { r.discovery.matches[0].archived = true; r.discovery.creationPlanned = true; }, 'UNSAFE_PROJECT_CREATION');
+  projectFinding(r => { r.discovery.matches.push({ ...r.discovery.matches[0], itemAlias: 'duplicate' }); }, 'UNSAFE_PROJECT_CREATION');
+  projectFinding(r => { r.discovery.matches = []; }, 'UNVERIFIED_PROJECT_SYNC');
+});
+test('Stage 3 validates lifecycle and preserves Blocked', () => {
+  projectFinding(r => { r.lifecycle.from = 'Backlog'; r.lifecycle.to = 'Done'; }, 'INVALID_PROJECT_LIFECYCLE');
+  projectFinding(r => { r.lifecycle.from = 'Blocked'; r.lifecycle.to = 'In Review'; }, 'BLOCKED_OVERWRITE');
+  const r = projectRecord(); r.lifecycle = { from: 'Blocked', to: 'In Review', blockerResolved: true,
+    previousStatus: 'In Review', reviewHead: A, reviewableCandidate: true };
+  assert.deepEqual(checkProjectReconciliations([r]), []);
+});
+test('Stage 3 requires lifecycle prerequisites and blocker ownership', () => {
+  projectFinding(r => { r.lifecycle.to = 'Blocked'; }, 'MISSING_PROJECT_BLOCKER');
+  projectFinding(r => { r.lifecycle.to = 'Ready'; }, 'MISSING_PROJECT_PREREQUISITES');
+  projectFinding(r => { r.lifecycle.to = 'In Progress'; }, 'MISSING_PROJECT_IMPLEMENTATION');
+  projectFinding(r => { r.lifecycle.reviewHead = undefined; }, 'MISSING_PROJECT_REVIEW');
+});
+test('Stage 3 rejects unsupported approval and evidence classifications', () => {
+  projectFinding(r => { r.fields.approval = 'Approved'; }, 'UNSUPPORTED_PROJECT_APPROVAL');
+  projectFinding(r => { r.fields.evidence = 'Operational verified'; }, 'UNSUPPORTED_PROJECT_EVIDENCE');
+  projectFinding(r => { r.fields.approval = 'Rejected'; }, 'INVALID_PROJECT_FIELDS');
+});
+test('Stage 3 rejects unsupported external verification and risk downgrade', () => {
+  projectFinding(r => { r.externalVerification = 'AUTHENTICATED'; }, 'UNSUPPORTED_EXTERNAL_VERIFICATION');
+  projectFinding(r => { r.previousRisk = 'Critical'; r.fields.risk = 'Low'; }, 'UNAUTHORIZED_RISK_DOWNGRADE');
+});
+test('Stage 3 does not treat incomplete acceptance as Done', () => {
+  projectFinding(r => { r.lifecycle.to = 'Done'; }, 'PREMATURE_PROJECT_DONE');
+  projectFinding(r => { r.lifecycle.to = 'Done'; r.sync.state = 'PENDING'; }, 'PROJECT_SYNC_PENDING_COMPLETION');
+});
+test('Stage 3 accepts evidenced non-merge completion without post-merge claims', () => {
+  const r = projectRecord();
+  Object.assign(r.lifecycle, { to: 'Done', implementationComplete: true, technicalAccepted: true,
+    technicalReview: 'independent exact-head review receipt', securityAccepted: true,
+    acceptanceComplete: true, outstandingAcceptance: false, operationalRequired: false,
+    mergeRequired: false, terminalEvidence: 'authorized terminal receipt' });
+  r.fields.approval = 'Not required'; r.sync.desired.Status = 'Done'; r.sync.observed.Status = 'Done';
+  assert.deepEqual(checkProjectReconciliations([r]), []);
+});
+test('Stage 3 partial write records exactly remaining fields', () => {
+  projectFinding(r => { r.sync.observed.Risk = 'High'; }, 'INVALID_PROJECT_PENDING_FIELDS');
+  const r = projectRecord(); r.sync.state = 'FAILED'; r.sync.latestAttemptResult = 'FAILED';
+  r.sync.observed.Risk = 'High'; r.sync.pendingFields = ['Risk']; r.sync.readBackAt = '2026-12-23T10:01:00Z';
+  r.sync.lastSuccessfulAt = '2026-12-22T10:00:00Z';
+  assert.deepEqual(checkProjectReconciliations([r]), []);
+});
+test('Stage 3 ambiguous or failed attempt cannot claim verified sync', () => {
+  projectFinding(r => { r.sync.latestAttemptResult = 'UNKNOWN'; }, 'UNVERIFIED_PROJECT_SYNC');
+  projectFinding(r => { r.sync.latestAttemptResult = 'FAILED'; }, 'UNVERIFIED_PROJECT_SYNC');
+});
+test('Stage 3 retry is idempotent against current observed fields', () => {
+  const r = projectRecord(); r.sync.state = 'PENDING'; r.sync.latestAttemptResult = 'UNKNOWN';
+  r.sync.lastSuccessfulAt = '2026-12-22T10:00:00Z';
+  r.sync.observed.Risk = 'High'; r.sync.pendingFields = ['Risk'];
+  assert.deepEqual(checkProjectReconciliations([r]), []);
+  r.sync.observed.Risk = 'Medium'; r.sync.pendingFields = [];
+  assert.deepEqual(checkProjectReconciliations([r]), []);
+});
+test('Stage 3 rejects stale read-back and invalid attempt chronology', () => {
+  projectFinding(r => { r.sync.readBackAt = '2026-12-23T09:59:00Z'; }, 'STALE_PROJECT_READBACK');
+  projectFinding(r => { r.sync.state = 'FAILED'; r.sync.latestAttemptAt = '2026-12-23T09:00:00Z'; }, 'INVALID_PROJECT_SYNC_TIME');
+});
+test('Stage 3 read-only observations cannot imply a write', () => {
+  projectFinding(r => { r.sync.state = 'READ_ONLY'; }, 'INVALID_READ_ONLY_SYNC');
+  const r = projectRecord(); r.sync = { state: 'READ_ONLY', desired: {}, observed: {}, pendingFields: [],
+    lastSuccessfulAt: null, latestAttemptAt: null, latestAttemptResult: null, readBackAt: null };
+  assert.deepEqual(checkProjectReconciliations([r]), []);
+});
+test('Stage 3 rejects known unsafe public receipt forms', () => {
+  projectFinding(r => { r.publicReceipt = 'Item PVTI_lAHOEDS0mc4BuGYZzhUQDrk'; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.publicReceipt = 'Bearer secret'; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.publicReceipt = 'https://github.com/users/im-tnyx/projects/3/views/4'; }, 'UNSAFE_PUBLIC_RECEIPT');
+});
+test('Stage 3 supplied receipt cannot invent an assignment', () => {
+  finding(s => { const r = projectRecord(); r.taskId = 'absent-task'; s.projectReconciliations = [r]; }, 'PROJECT_TASK_NOT_IN_INVENTORY');
+});
+test('Stage 3 supplied receipt must agree with the current assignment and transition', () => {
+  finding(s => { s.projectReconciliations = [projectRecord()]; }, 'STALE_PROJECT_REVIEW_HEAD');
+  finding(s => { const r = projectRecord(); r.lifecycle.reviewHead = headA; s.projectReconciliations = [r];
+    s.transitions.push(transition('Blocked', { blockerReason: 'fixture', responsibleOwner: 'owner', nextAction: 'recheck' }));
+  }, 'PROJECT_TRANSITION_MISMATCH');
+});
+test('Stage 3 checks intended fields against classifications and status', () => {
+  projectFinding(r => { r.sync.desired.Risk = 'Low'; }, 'INVALID_PROJECT_FIELD_DELTA');
+  projectFinding(r => { r.sync.observed.Risk = 'Low'; }, 'INVALID_PROJECT_PENDING_FIELDS');
+});
 
 function docFixture(content, path = '.ai/sample.md') {
   const tree = new Map(git.tree(main));

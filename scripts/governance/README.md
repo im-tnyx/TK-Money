@@ -38,7 +38,7 @@ Both commands are expected to PASS for the current placement-aware template. The
 
 ## Assignment snapshot (version 2)
 
-Snapshot v2 is for assignment/publication coordination, not routine agent startup or repository context discovery. An authorized incoming agent may reconstruct context and prepare/test a candidate in an isolated workspace without claiming active remote writer ownership. Keep historical UNKNOWN evidence explicit; the existing Blocked/BLOCKED writer-state checks and required-check mapping are unchanged. Record previous/current agent work and contribution history in the existing task brief, not in a new registry or snapshot schema.
+Snapshot v2 is for assignment/publication coordination, not routine agent startup or repository context discovery. An authorized incoming agent may reconstruct context and prepare/test a candidate in an isolated workspace without claiming active remote writer ownership. Keep historical UNKNOWN evidence explicit; the existing Blocked/BLOCKED writer-state checks and required-check mapping are unchanged. Record previous/current agent work and contribution history in the existing task brief, not in a new registry. The optional Stage 3 receipt below does not replace those fields.
 
 The coordinator supplies a temporary, redacted version 2 JSON snapshot, collected from approved task briefs, exact Git refs, current rules/check evidence, writer assignments, shared-file reservations and canonical Project evidence. Version 1 is deliberately rejected with INVALID_SNAPSHOT: it lacks the approved baseline, delivery scope and ownership evidence needed for actual diff validation. Reconstruct those fields from verified evidence; do not just change the version number. No persisted second registry or package dependency is introduced. Do not commit secrets, credentials or private data. Verify repository identity and fetch/observe the appropriate origin refs separately before running. The checker compares against local refs/remotes/origin/main and refs/remotes/origin/<branch>; those refs are not proof of current remote state. Missing observations, conflicting evidence or incomplete inventory must remain explicit.
 
@@ -140,6 +140,37 @@ The transitions array contains at most one current proposed or observed transiti
 | Applied transition | VERIFIED Project sync read-back assertion; actual board read must be performed separately |
 
 Use PENDING_SYNC when Project access or verification is unavailable. This checker validates the consistency of supplied fields; it does not make a transition, infer a canonical item or prove a real merge or acceptance.
+
+## Optional Stage 3 Project reconciliation receipt
+
+Snapshot **version 2 remains version 2**. Existing snapshots and transition checks are unchanged. A coordinator may add `projectReconciliations`, an optional array of **temporary, redacted assertions** for current tasks in `assignments`. It is not a task registry, live Project client, write plan executor or historical migration requirement. Omitting it does not claim that Project #3 was audited. Each row must use an existing `taskId`; duplicate tasks or canonical resources are findings. The checker compares its supplied fields only and labels external verification `REPORTED` because it cannot authenticate the source.
+
+```json
+{
+  "taskId": "example-task",
+  "resource": { "kind": "pr", "key": "https://github.com/im-tnyx/TK-Money/pull/45" },
+  "discovery": { "activeComplete": true, "archivedComplete": true, "creationPlanned": false,
+    "matches": [{ "resourceKey": "https://github.com/im-tnyx/TK-Money/pull/45", "itemAlias": "PR 45 tracking item", "archived": false }] },
+  "lifecycle": { "from": "In Review", "to": "Blocked", "blockerReason": "required evidence pending",
+    "responsibleOwner": "scope owner", "nextAction": "review exact check receipt" },
+  "fields": { "risk": "Medium", "approval": "Pending", "evidence": "Local verified" },
+  "sync": { "state": "PENDING", "desired": { "Status": "Blocked" }, "observed": { "Status": "In Review" },
+    "pendingFields": ["Status"], "lastSuccessfulAt": null, "latestAttemptAt": "2026-12-23T10:00:00Z",
+    "latestAttemptResult": "UNKNOWN", "readBackAt": null },
+  "externalVerification": "REPORTED",
+  "publicReceipt": "PR 45 tracking item; latest attempt unverified, Status pending"
+}
+```
+
+This example is synthetic and must not be pasted as an actual Project receipt. `resource.kind` is issue, pr or draft; Issue/PR keys are canonical public `im-tnyx/TK-Money` GitHub URLs of the matching type, while a draft key is a stable non-path task ID. Enumerate all active and archived pages externally before setting both discovery flags true. Matches are redacted aliases, never raw private node IDs. An archived match prevents creation. Zero matches permits a separately authorized creation only after complete discovery; this checker never creates anything. Ambiguous matches fail. Actual inventory completeness and canonical identity must be verified through authenticated read-only access.
+
+The six `lifecycle` statuses match [Project policy](../../.github/PROJECTS.md#stage-3-lifecycle-and-completion-contract). A Blocked exit needs `blockerResolved: true`, `previousStatus` and a return to that status or Backlog. Ready requires `scopeApproved`, `prerequisitesChecked`, `acceptanceDefined`; In Progress requires `scopeApproved`, `implementationStarted`; In Review requires `reviewableCandidate` and full `reviewHead` matching the assignment head. Blocked requires blocker reason, responsible owner and next action. For Approved, supply `ownerDecision` and full `approvedHead` equal to `reviewHead`; this remains an unauthenticated assertion. `previousRisk` High/Critical can be lowered only with a nonempty `ownerRiskDecision` assertion. Hosted/Operational verified require corresponding `hostedVerified`/`operationalVerified` assertions. Rejected approval cannot accompany a progressing state.
+
+Done additionally requires `implementationComplete`, `technicalAccepted`, `securityAccepted`, `acceptanceComplete`, `outstandingAcceptance: false`, and completed applicable post-merge/operational gates. For merge-required work add `mergeRequired: true`, `merged: true`, `ownerMergeAuthorized: true`, `postMergeVerified: true`; for non-merge work set `mergeRequired: false` and verify terminal evidence externally. Approved or Not required approval and evidence beyond Not run/Incomplete are necessary classifications, never sufficient proof. The prior `transitions` checks continue to apply independently; do not put contradictory statements in the two arrays.
+
+`sync.desired`/`observed` contain only Status, Risk, Approval or Evidence classifications. `pendingFields` must equal the field names whose observed values differ from desired; recompute from a fresh read before retry so a partially applied write is not replayed. `SYNCED` needs a SUCCESS attempt, no pending fields, complete discovery and a read-back at or after the attempt, with `lastSuccessfulAt` equal to that read-back time. FAILED/PENDING retain an earlier last success and show the current attempt result and remaining fields. READ_ONLY requires no attempted write or desired fields; it does not certify sync. UTC timestamps use ISO 8601 `Z`. The checker checks chronology and consistency, not the actual API response or read-back. No status may be claimed Done while its required sync is pending.
+
+The public receipt check rejects several recognizable node IDs, tokens and deep Project links; it cannot recognize every private fact. Inspect the entire receipt and surrounding PR/task content semantically before publication. Never put raw API output, credential values, private draft bodies, sensitive metadata or operational evidence locations into the temporary snapshot or public files. A SHA or hash does not substitute for approval or evidence authenticity. A local PASS does not attest actual Project state, full external discovery, owner approval, field-level read-back, writer exclusivity or operational acceptance. An authenticated reader and the owner must verify those boundaries separately.
 
 ## Results and trust boundary
 

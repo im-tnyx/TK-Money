@@ -5,6 +5,9 @@ import { fileURLToPath } from 'node:url';
 
 const SHA = /^[0-9a-f]{40}$/;
 const STATUSES = ['Backlog', 'Ready', 'In Progress', 'In Review', 'Blocked', 'Done'];
+const RISKS = ['Unassessed', 'Low', 'Medium', 'High', 'Critical'];
+const APPROVALS = ['Not required', 'Pending', 'Approved', 'Rejected'];
+const EVIDENCE = ['Not run', 'Local verified', 'Hosted verified', 'Operational verified', 'Incomplete'];
 const RESULTS = ['PASS', 'FAIL', 'PENDING', 'UNAVAILABLE', 'NOT_RUN', 'SKIPPED', 'N/A'];
 const text = v => typeof v === 'string' && v.trim().length > 0;
 const sha = v => typeof v === 'string' && SHA.test(v);
@@ -266,6 +269,97 @@ const fields = ['Task phase', 'Objective', 'Task / assignment ID', 'Planning / r
   'Approval evidence', 'Branch / base SHA / observed HEAD', 'Last commit agent / SHA', 'PR / canonical tracker',
   'Checkpoint publication sync', 'PR creation decision', 'Project status / metadata', 'Project sync'];
 const normalize = s => s.trim().replace(/\s+/g, ' ').toLowerCase();
+
+// Optional Snapshot v2 assertions. These check a redacted coordinator receipt,
+// never GitHub's Project, an owner decision, or the completeness of a live query.
+export function checkProjectReconciliations(records) {
+  const issues = [], add = (code, at) => issues.push({ code, at });
+  if (!Array.isArray(records)) return [{ code: 'INVALID_PROJECT_RECONCILIATIONS', at: 'projectReconciliations' }];
+  const seen = new Set();
+  const allowed = {
+    Backlog: ['Backlog', 'Ready', 'Blocked'], Ready: ['Ready', 'In Progress', 'Backlog', 'Blocked'],
+    'In Progress': ['In Progress', 'In Review', 'Ready', 'Blocked'],
+    'In Review': ['In Review', 'In Progress', 'Blocked', 'Done'],
+    Blocked: STATUSES, Done: ['Done', 'Blocked', 'Backlog'],
+  };
+  const time = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value) && !Number.isNaN(Date.parse(value));
+  const publicUrl = value => typeof value === 'string' && /^https:\/\/github\.com\/im-tnyx\/TK-Money\/(?:issues|pull)\/[1-9]\d*$/.test(value);
+  const safeReceipt = value => text(value) && !/(?:PVT(?:I|F|SSF|IF)?_[A-Za-z0-9]+|github_pat_|gh[pousr]_[A-Za-z0-9]+|Bearer\s+\S+|https?:\/\/[^\s]*\/projects\/\d+\/(?:views|items)\/|[?&](?:id|item|view|token)=)/i.test(value);
+  for (const [i, r] of records.entries()) {
+    const at = `projectReconciliations[${i}]`;
+    if (!object(r) || !text(r.taskId) || !object(r.resource) || !['issue', 'pr', 'draft'].includes(r.resource.kind) ||
+        !(r.resource.kind === 'draft' ? text(r.resource.key) && !r.resource.key.includes('/') :
+          publicUrl(r.resource.key) && r.resource.key.includes(r.resource.kind === 'issue' ? '/issues/' : '/pull/')) ||
+        !object(r.discovery) || typeof r.discovery.activeComplete !== 'boolean' || typeof r.discovery.archivedComplete !== 'boolean' ||
+        !Array.isArray(r.discovery.matches) || typeof r.discovery.creationPlanned !== 'boolean' ||
+        !object(r.lifecycle) || !STATUSES.includes(r.lifecycle.from) || !STATUSES.includes(r.lifecycle.to) ||
+        !object(r.fields) || !RISKS.includes(r.fields.risk) || !APPROVALS.includes(r.fields.approval) ||
+        !EVIDENCE.includes(r.fields.evidence) || !object(r.sync) ||
+        !['READ_ONLY', 'PENDING', 'FAILED', 'SYNCED'].includes(r.sync.state) ||
+        !object(r.sync.desired) || !object(r.sync.observed) || !Array.isArray(r.sync.pendingFields) ||
+        !text(r.publicReceipt)) { add('INVALID_PROJECT_RECORD', at); continue; }
+    if (seen.has(r.taskId) || seen.has(r.resource.key)) add('DUPLICATE_PROJECT_RECORD', at);
+    seen.add(r.taskId); seen.add(r.resource.key);
+    const d = r.discovery, l = r.lifecycle, f = r.fields, s = r.sync;
+    if (!d.activeComplete || !d.archivedComplete) add('INCOMPLETE_PROJECT_DISCOVERY', at);
+    if (d.matches.some(m => !object(m) || m.resourceKey !== r.resource.key || !text(m.itemAlias) || typeof m.archived !== 'boolean') ||
+        d.matches.length > 1 || (d.matches.length && d.creationPlanned) ||
+        (d.creationPlanned && (!d.activeComplete || !d.archivedComplete))) add('UNSAFE_PROJECT_CREATION', at);
+    if (!allowed[l.from].includes(l.to)) add('INVALID_PROJECT_LIFECYCLE', at);
+    if (l.from === 'Blocked' && l.to !== 'Blocked' &&
+        (l.blockerResolved !== true || !STATUSES.includes(l.previousStatus) || l.previousStatus === 'Blocked' ||
+         (l.to !== l.previousStatus && l.to !== 'Backlog'))) add('BLOCKED_OVERWRITE', at);
+    if (l.to === 'Blocked' && (!text(l.blockerReason) || !text(l.responsibleOwner) || !text(l.nextAction))) add('MISSING_PROJECT_BLOCKER', at);
+    if (l.to === 'Ready' && (l.scopeApproved !== true || l.prerequisitesChecked !== true || l.acceptanceDefined !== true)) add('MISSING_PROJECT_PREREQUISITES', at);
+    if (l.to === 'In Progress' && (l.scopeApproved !== true || l.implementationStarted !== true)) add('MISSING_PROJECT_IMPLEMENTATION', at);
+    if (l.to === 'In Review' && (!sha(l.reviewHead) || l.reviewableCandidate !== true)) add('MISSING_PROJECT_REVIEW', at);
+    if (f.approval === 'Approved' && (!text(l.ownerDecision) || !sha(l.approvedHead) || l.approvedHead !== l.reviewHead)) add('UNSUPPORTED_PROJECT_APPROVAL', at);
+    if (f.approval === 'Rejected' && !['Blocked', 'Backlog'].includes(l.to)) add('INVALID_PROJECT_FIELDS', at);
+    if (f.evidence === 'Operational verified' && l.operationalVerified !== true) add('UNSUPPORTED_PROJECT_EVIDENCE', at);
+    if (f.evidence === 'Hosted verified' && l.hostedVerified !== true) add('UNSUPPORTED_PROJECT_EVIDENCE', at);
+    if (RISKS.includes(r.previousRisk) && ['High', 'Critical'].includes(r.previousRisk) &&
+        RISKS.indexOf(f.risk) < RISKS.indexOf(r.previousRisk) && !text(r.ownerRiskDecision)) add('UNAUTHORIZED_RISK_DOWNGRADE', at);
+    if (r.externalVerification !== 'REPORTED') add('UNSUPPORTED_EXTERNAL_VERIFICATION', at);
+    if (l.to === 'Done' && (l.implementationComplete !== true || l.technicalAccepted !== true ||
+        l.securityAccepted !== true || l.acceptanceComplete !== true || l.outstandingAcceptance !== false ||
+        (l.mergeRequired === true && l.postMergeVerified !== true) || (l.operationalRequired === true && l.operationalVerified !== true) ||
+        !['Approved', 'Not required'].includes(f.approval) || ['Not run', 'Incomplete'].includes(f.evidence) ||
+        !sha(l.reviewHead) || !text(l.technicalReview) ||
+        (l.mergeRequired === false && !text(l.terminalEvidence)) ||
+        (l.mergeRequired !== false && (l.mergeRequired !== true || l.merged !== true || l.ownerMergeAuthorized !== true)))) {
+      add('PREMATURE_PROJECT_DONE', at);
+    }
+    const keys = Object.keys(s.desired);
+    if (keys.some(k => !['Status', 'Risk', 'Approval', 'Evidence'].includes(k)) ||
+        Object.keys(s.observed).some(k => !['Status', 'Risk', 'Approval', 'Evidence'].includes(k)) ||
+        (s.desired.Status !== undefined && s.desired.Status !== l.to) ||
+        (s.desired.Risk !== undefined && s.desired.Risk !== f.risk) ||
+        (s.desired.Approval !== undefined && s.desired.Approval !== f.approval) ||
+        (s.desired.Evidence !== undefined && s.desired.Evidence !== f.evidence) ||
+        (l.to === 'Done' && s.desired.Status !== 'Done') ||
+        keys.some(k => k === 'Status' && !STATUSES.includes(s.desired[k])) ||
+        keys.some(k => k === 'Risk' && !RISKS.includes(s.desired[k])) ||
+        keys.some(k => k === 'Approval' && !APPROVALS.includes(s.desired[k])) ||
+        keys.some(k => k === 'Evidence' && !EVIDENCE.includes(s.desired[k]))) add('INVALID_PROJECT_FIELD_DELTA', at);
+    const pending = keys.filter(k => s.observed[k] !== s.desired[k]).sort();
+    if (new Set(s.pendingFields).size !== s.pendingFields.length ||
+        JSON.stringify([...s.pendingFields].sort()) !== JSON.stringify(pending)) add('INVALID_PROJECT_PENDING_FIELDS', at);
+    if (s.lastSuccessfulAt !== null && !time(s.lastSuccessfulAt)) add('INVALID_PROJECT_SYNC_TIME', at);
+    if (s.latestAttemptAt !== null && !time(s.latestAttemptAt)) add('INVALID_PROJECT_SYNC_TIME', at);
+    if (s.readBackAt !== null && !time(s.readBackAt)) add('INVALID_PROJECT_SYNC_TIME', at);
+    if (time(s.latestAttemptAt) && time(s.lastSuccessfulAt) && Date.parse(s.lastSuccessfulAt) > Date.parse(s.latestAttemptAt) && s.state !== 'SYNCED') add('INVALID_PROJECT_SYNC_TIME', at);
+    if (s.state === 'READ_ONLY') {
+      if (s.latestAttemptAt !== null || s.latestAttemptResult !== null || keys.length || s.readBackAt !== null) add('INVALID_READ_ONLY_SYNC', at);
+    } else if (!time(s.latestAttemptAt) || !['SUCCESS', 'FAILED', 'UNKNOWN'].includes(s.latestAttemptResult)) add('INVALID_PROJECT_ATTEMPT', at);
+    if (time(s.readBackAt) && time(s.latestAttemptAt) && Date.parse(s.readBackAt) < Date.parse(s.latestAttemptAt)) add('STALE_PROJECT_READBACK', at);
+    if (s.state === 'SYNCED' && (pending.length || d.matches.length !== 1 || d.creationPlanned || !d.activeComplete || !d.archivedComplete ||
+        s.latestAttemptResult !== 'SUCCESS' || !time(s.readBackAt) || !time(s.lastSuccessfulAt) ||
+        s.lastSuccessfulAt !== s.readBackAt || Date.parse(s.readBackAt) < Date.parse(s.latestAttemptAt))) add('UNVERIFIED_PROJECT_SYNC', at);
+    if (s.state !== 'SYNCED' && l.to === 'Done') add('PROJECT_SYNC_PENDING_COMPLETION', at);
+    if (!safeReceipt(r.publicReceipt)) add('UNSAFE_PUBLIC_RECEIPT', at);
+  }
+  return issues;
+}
 
 function checkStructure(path, lines, issues) {
   const report = (code, expected) => issues.push({ code, path, expected });
@@ -537,6 +631,20 @@ export function checkSnapshot(git, snapshot) {
   for (const r of reservations) {
     if (!writers.some(w => w.assignmentId === r.assignmentId && w.paths.some(p => overlaps(p, r.path)))) {
       add('ORPHAN_SHARED_RESERVATION', r.at, r.path);
+    }
+  }
+  if (snapshot.projectReconciliations !== undefined) {
+    issues.push(...checkProjectReconciliations(snapshot.projectReconciliations));
+    if (Array.isArray(snapshot.projectReconciliations)) {
+      for (const [i, r] of snapshot.projectReconciliations.entries()) {
+        if (object(r) && !tasks.has(r.taskId)) add('PROJECT_TASK_NOT_IN_INVENTORY', `projectReconciliations[${i}]`);
+        const a = tasks.get(r?.taskId);
+        if (a && r?.lifecycle?.reviewHead && r.lifecycle.reviewHead !== a.head) add('STALE_PROJECT_REVIEW_HEAD', `projectReconciliations[${i}]`);
+        const t = snapshot.transitions.find(t => t?.taskId === r?.taskId);
+        if (t && (t.from !== r.lifecycle?.from || t.to !== r.lifecycle?.to ||
+            (t.applied && r.sync?.state !== 'SYNCED') ||
+            (t.projectSync === 'VERIFIED' && r.sync?.state !== 'SYNCED'))) add('PROJECT_TRANSITION_MISMATCH', `projectReconciliations[${i}]`);
+      }
     }
   }
   const transitions = new Set();
