@@ -1,11 +1,11 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, chmodSync, renameSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync, chmodSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { audit, checkDocs, checkSnapshot, gitReader } from './check.mjs';
+import { placeTaskTemplate, audit, checkDocs, checkSnapshot, gitReader } from './check.mjs';
 
 const cli = fileURLToPath(new URL('./check.mjs', import.meta.url));
 const A = 'a'.repeat(40), B = 'b'.repeat(40), D = 'd'.repeat(40);
@@ -531,4 +531,28 @@ test('explicit current task validation leaves historical records compatible', ()
 });
 test('escaped Markdown links cannot satisfy authority', () => {
   assert.deepEqual(codes(docFixture('# Current task\n\\[guide](core/workflow.md)', '.ai/current.md')), ['MISSING_AUTHORITY_LINK']);
+});
+
+test('inline code comment markers do not hide following rendered authority', () => {
+  for (const sample of ['`<!--`', '``<!--``', '`-->`']) {
+    assert.deepEqual(docFixture('# Current task\n' + sample + '\n[guide](core/workflow.md)', '.ai/current.md').issues, []);
+  }
+});
+test('raw and indented code comment markers cannot leak into subsequent prose', () => {
+  for (const sample of ['<pre>\n<!--\n</pre>', '<script>\n<!--\n</script>', '    <!--']) {
+    assert.deepEqual(docFixture('# Current task\n' + sample + '\n[guide](core/workflow.md)', '.ai/current.md').issues, []);
+  }
+});
+test('placement-aware copies preserve policy links at both supported depths', () => {
+  const source = readFileSync(new URL('../../.ai/tasks/TEMPLATE.md', import.meta.url), 'utf8');
+  for (const destination of ['.ai/tasks/new.md', '.ai/tasks/active/new.md']) {
+    const content = placeTaskTemplate(source, destination);
+    const tree = new Map(git.tree(main)); tree.set(destination, tree.get(template));
+    const reader = { ...git, tree: () => tree, read: (ref, p) => p === destination ? content : git.read(ref, p) +
+      (p === '.ai/core/workflow.md' ? '\n### Untrusted input and authority boundary' :
+        p === 'scripts/governance/README.md' ? '\n## Placement-aware task copies' : '') };
+    assert.deepEqual(checkDocs(reader, main, [destination], undefined, [destination]).issues, []);
+    assert.equal(placeTaskTemplate(source, '.ai/tasks/new.md'), source);
+    assert.match(content, /workflow\.md#transfer-acceptance-evidence/);
+  }
 });

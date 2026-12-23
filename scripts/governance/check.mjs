@@ -89,9 +89,30 @@ function prose(source) {
       if (end && end[1][0] === fence[0] && end[1].length >= fence.length) fence = undefined;
       return '';
     }
+    if (raw) {
+      if (new RegExp('</' + raw + '\\s*>', 'i').test(line)) raw = undefined;
+      return '';
+    }
+    if (!comment && /^(?: {4}|\t)/.test(line)) return '';
+    const rawStart = !comment && /^ {0,3}<(pre|script|style|textarea)(?:\s|>)/i.exec(line);
+    if (rawStart) {
+      if (!new RegExp('</' + rawStart[1] + '\\s*>', 'i').test(line)) raw = rawStart[1];
+      return '';
+    }
     // Preserve line numbers and columns while removing comments across lines.
     let visible = '', offset = 0;
     while (offset < line.length) {
+      if (!comment && line[offset] === '`') {
+        const run = /^`+/.exec(line.slice(offset))[0];
+        let close = line.indexOf(run, offset + run.length);
+        while (close >= 0 && (line[close - 1] === '`' || line[close + run.length] === '`')) close = line.indexOf(run, close + run.length);
+        if (close >= 0) {
+          visible += line.slice(offset, close + run.length);
+          offset = close + run.length;
+          continue;
+        }
+      }
+      if (!comment && !line.startsWith('<!--', offset)) { visible += line[offset++]; continue; }
       const token = line.indexOf(comment ? '-->' : '<!--', offset);
       if (token < 0) { visible += comment ? ' '.repeat(line.length - offset) : line.slice(offset); break; }
       const end = token + (comment ? 3 : 4);
@@ -130,6 +151,17 @@ function headings(source) {
   return result;
 }
 const TEMPLATE = '.ai/tasks/TEMPLATE.md';
+export function placeTaskTemplate(source, destination) {
+  if (!validPath(destination) || !destination.startsWith('.ai/tasks/') || !destination.endsWith('.md') || destination === TEMPLATE) throw new Error('Invalid task destination');
+  if (!source.includes('<!-- placement-aware-task-template -->')) return source;
+  return source.replace(/(\[[^\]]*\]\()([^\s()]+)(\))/g, (all, before, target, after) => {
+    if (/^[a-z][a-z0-9+.-]*:|^[/#]/i.test(target)) return all;
+    const split = target.search(/[?#]/);
+    const path = split < 0 ? target : target.slice(0, split);
+    const suffix = split < 0 ? '' : target.slice(split);
+    return before + posix.relative(posix.dirname(destination), posix.join(posix.dirname(TEMPLATE), path)) + suffix + after;
+  });
+}
 const WORKFLOW = '.ai/core/workflow.md';
 const CONTRACTS = new Map(Object.entries({
   'AGENTS.md': ['## Start or resume a task', '## Git and publication'],
@@ -261,7 +293,7 @@ export function checkDocs(git, ref, requested = [], templateAt, tasks = []) {
       if (unsafeParent || !validPath(copy) || !copy.startsWith('.ai/tasks/') || !copy.endsWith('.md') || copy === TEMPLATE ||
           (tree.has(copy) && !regular(tree.get(copy)))) {
         issues.push({ code: 'INVALID_TASK_LOCATION', path: copy });
-      } else scan(copy, lines, true);
+      } else scan(copy, prose(placeTaskTemplate(git.read(ref, path), copy)), true);
     }
   }
   return { docs: paths.length, links, anchors: checkedAnchors, issues };

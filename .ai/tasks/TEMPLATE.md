@@ -1,5 +1,9 @@
 # Task title
 
+<!-- placement-aware-task-template -->
+
+Create task copies with placeTaskTemplate as documented in [governance usage](../../scripts/governance/README.md#placement-aware-task-copies). It adjusts the seven policy links for the destination. Raw copying is supported only at the same depth.
+
 Maintain a current checkpoint, not a transcript. Use [task routing and handoff](../core/workflow.md); move detailed historical evidence to a receipt or immutable link without losing any open gates.
 
 | Field | Value |

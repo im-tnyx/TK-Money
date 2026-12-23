@@ -1,6 +1,16 @@
 # Automated governance checker
 
-## Final review remediation checkpoint
+## Documentation reconciliation and acceptance checkpoint
+
+Owner authorizes GOV45-DOCS, continuing existing Draft #45 from b45039445085e0c3753096896c6407d53a2db47d, base ae0bb9f0a66c153737cf3e728445cc3ecb626e13. Codex resumes its previous remediation, implementation/self-review only. Scope expands by the SSH login brief and protected template only. Startup clean, one local worktree, live refs match. Other open PRs31/47/48 show no edits to those paths. Owner assigns this bounded writer; no lock or cross-workspace certainty claimed. Historical unpublished workspace UNKNOWN.
+
+Fixed two confirmed scanner state regressions, comment openers inside inline code and raw HTML blocks hiding later rendered prose, including indented example state. All78 prior tests preserved, three new tests give81. Corrected SSH line941 to committed canonical archive with no fragment. Added placement-aware copying via exported read-only placeTaskTemplate and explicit template marker. Both copy simulations transform supported relative links and validate resolved Git targets/anchors. Same-depth links unchanged, nested links rebased, raw-copy historical fixtures preserved. README includes exact copy command and unsupported syntax. Modern copied records checked in regression coverage. Snapshot v2 function unchanged.
+
+Validation on Linux Node24.22.3/Git2.56.1:81/81 fixtures PASS; focused/full committed scans and both destination simulations verified in PR receipt after commit, with zero genuine broken links targeted. Actual copied records, not synthetic operational execution, validate modern structure. Whitespace/scope/determinism and attribution/integrity range scans recorded separately. Template is explicitly protected by integrity matcher. Expected App integrity FAIL must remain visible; no guard modification or bypass. Independent review, attribution success, runner evidence and all other prerequisites precede any eligible human-owner-only exception, no merge authorization.
+
+Project3 contains19 items and no PR45 item. Issue16 is closed, Done and scoped to completed PR17 Project-policy delivery, so it is not this task's canonical tracker. Recommend standalone PR45 membership, status Blocked for protected integrity and inherited mobile failure pending independent review/owner disposition. No duplicate item or write. PENDING_SYNC. Phase7.2/7.3 actual operational acceptance NOT_RUN. Mobile Expo compatibility remains separately owned and unchanged. Next action is independent review of full published diff and disposition of security/mobile gates. Preserve Draft.
+
+## Prior review remediation checkpoint
 
 Owner-authorized continuation in existing Draft #45, assignment GOV45-REMEDIATE, Codex implementation and self-review. Initial HEAD 0fe7a1e08246e4bb96238491c8e497c5e80b4169, base ae0bb9f0a66c153737cf3e728445cc3ecb626e13, live refs unchanged at startup. Clean worktree, one local worktree, no competing open PR on the four paths observed. Historical unpublished workspace UNKNOWN. Previous Codex work delivered the 72-test hardening. Current contribution corrects hidden Markdown evidence and centralizes structural routes in the existing inventory, adds explicit modern task selection and documents full-scan rollout and scoped proposals. No Snapshot v2 function changes.
 

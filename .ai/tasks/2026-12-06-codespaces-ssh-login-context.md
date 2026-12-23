@@ -938,7 +938,7 @@ Project #3 last verified via owner-connected Development Board browser tab on 20
 ## Required context
 
 - [AGENTS.md](../../AGENTS.md), [Project guide](../../.github/PROJECTS.md), [review guide](../../.github/REVIEW_GUIDE.md), [attribution guard](../../docs/commit-attribution-guard.md), [preview runbook](../../docs/EXPO-PREVIEW.md).
-- [Prior diagnostic task](2026-12-06-codespaces-ssh-context.md) and [Issue #7](https://github.com/im-tnyx/TK-Money/issues/7) actual diagnostic and owner terminal evidence. Main pointer remains historical; do not overwrite shared pointer.
+- [Prior diagnostic task](../archive/2026/2026-12-06-codespaces-ssh-context.md) and [Issue #7](https://github.com/im-tnyx/TK-Money/issues/7) actual diagnostic and owner terminal evidence. Main pointer remains historical; do not overwrite shared pointer.
 - Trusted main `acdfa77d974f0cf9126f1eb931db1072cb840eaf`, owner-squashed PR #25: 744/744 main tests/fixtures, both platform exports and main Projects-card publication PASS. Preserve Currency Draft PR #22 at `c6e23bcdeed677726f89651e37f433050d63cbe4` (788/788 exact-head tests, both genuine App guards PASS).
 
 ## Verified production and owner-side evidence

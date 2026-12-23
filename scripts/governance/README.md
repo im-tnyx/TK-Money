@@ -162,3 +162,17 @@ The current workflow runs fixtures and a focused two-document smoke scan. A focu
 The inherited SSH link at .ai/tasks/2026-12-06-codespaces-ssh-login-context.md line 941 should target ../archive/2026/2026-12-06-codespaces-ssh-context.md. Its archived destination is committed and records delivered work with runtime acceptance still open. The minimal proposal is that one destination edit under its responsible Codespaces scope. No edit is made here.
 
 The seven failures in a raw .ai/tasks/active/ template copy are repeated links to workflow (four), review (two), and completion (one). For a copied brief at that depth, change ../core/workflow.md to ../../core/workflow.md and ../../.github/ to ../../../.github/. A future protected-template proposal could use repository-root absolute GitHub links or document depth-specific copy adjustments. This PR retains the protected template and reports all seven findings.
+
+## Placement-aware task copies
+
+The template now opts into placement-aware copying with an explicit marker. Use placeTaskTemplate from check.mjs to create a copy, passing its intended repository-relative destination. The function adjusts supported inline relative destinations from the template directory to the destination directory and preserves fragments. It does not write files. The --template-at simulation uses exactly this transformation before validating every resolved link and anchor against committed objects. Unmarked historical templates still simulate raw copying.
+
+For example, run this from the repository root and redirect the output to the approved new brief path. Fill in the prompts, then commit and validate the actual task record with --task.
+
+```bash
+node --input-type=module -e 'import {readFileSync} from "node:fs"; import {placeTaskTemplate} from "./scripts/governance/check.mjs"; process.stdout.write(placeTaskTemplate(readFileSync(".ai/tasks/TEMPLATE.md","utf8"), ".ai/tasks/active/example.md"));'
+node scripts/governance/check.mjs --docs-only --template-at .ai/tasks/new.md
+node scripts/governance/check.mjs --docs-only --template-at .ai/tasks/active/new.md
+```
+
+Same-depth output retains original links. Nested output rebases the four workflow, two review and one completion destination plus the usage link. Raw nested copying is unsupported. No external-link substitution or link-validation exemption is used. The previously proposed SSH archive correction is now applied under owner authorization. The template is a protected path and requires the existing independent review and human-owner integrity exception procedure if applicable. This does not authorize merge or bypass.
