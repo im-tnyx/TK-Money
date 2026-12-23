@@ -66,13 +66,15 @@ export function requireSourceDiff(diff, tree) {
   requireTree(tree);
 }
 
+// Same sanitized options for synchronous/manual and asynchronous/event reads.
+function sourceReadEnvironment() {
+  return { HOME: process.env.HOME, PATH: process.env.PATH,
+    LANG: 'C', LC_ALL: 'C', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_NO_REPLACE_OBJECTS: '1', GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' };
+}
 function gitRead(root, args) {
   try {
-    // Ignore ambient Git config overrides, credentials, replacement objects
-    // and external diff drivers. Only read immutable local objects.
-    const env = { HOME: process.env.HOME, PATH: process.env.PATH,
-      LANG: 'C', LC_ALL: 'C', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
-      GIT_NO_REPLACE_OBJECTS: '1', GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' };
+    const env = sourceReadEnvironment();
     const output = execFileSync('git', ['--no-replace-objects', ...args], {
       cwd: root, env, timeout: 30_000, maxBuffer: 16 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -81,27 +83,42 @@ function gitRead(root, args) {
   } catch { deny('ACTIVE_SOURCE_GIT_FAILED'); }
 }
 
-export function checkLiveSourceTree(root, base, head, mergeBase, previousHead) {
+function* liveSourceChecks(root, base, head, mergeBase, previousHead) {
   const commits = [base, head, mergeBase, ...(previousHead === undefined ? [] : [previousHead])];
   if (typeof root !== 'string' || !root || !commits.every(value => typeof value === 'string' && SHA.test(value))) {
     deny('ACTIVE_SOURCE_TUPLE_DENIED');
   }
   for (const sha of new Set(commits)) {
-    if (gitRead(root, ['rev-parse', '--verify', sha + '^{commit}']) !== sha + '\n') deny('ACTIVE_SOURCE_TUPLE_DENIED');
+    if ((yield ['rev-parse', '--verify', sha + '^{commit}']) !== sha + '\n') deny('ACTIVE_SOURCE_TUPLE_DENIED');
   }
-  if (gitRead(root, ['merge-base', '--all', base, head]) !== mergeBase + '\n') {
+  if ((yield ['merge-base', '--all', base, head]) !== mergeBase + '\n') {
     deny('ACTIVE_SOURCE_MERGE_BASE_DENIED');
   }
-  const diff = (before, after) => gitRead(root, ['diff', '--no-ext-diff', '--no-textconv',
+  const diff = (before, after) => ['diff', '--no-ext-diff', '--no-textconv',
     '--no-renames', '--no-relative', '--ignore-submodules=none', '--name-only', '-z',
-    before, after, '--']);
+    before, after, '--'];
   // PR-relative policy, actual current-main tree policy, and when refreshing
   // the actual previous checkout. A stale PR cannot roll protected files back.
-  requireDiff(diff(mergeBase, head), true);
-  requireDiff(diff(base, head));
-  if (previousHead !== undefined) requireDiff(diff(previousHead, head));
-  requireTree(gitRead(root, ['ls-tree', '-r', '-z', '--full-tree', base]));
-  requireTree(gitRead(root, ['ls-tree', '-r', '-z', '--full-tree', head]));
+  requireDiff(yield diff(mergeBase, head), true);
+  requireDiff(yield diff(base, head));
+  if (previousHead !== undefined) requireDiff(yield diff(previousHead, head));
+  requireTree(yield ['ls-tree', '-r', '-z', '--full-tree', base]);
+  requireTree(yield ['ls-tree', '-r', '-z', '--full-tree', head]);
+}
+
+export function checkLiveSourceTree(root, base, head, mergeBase, previousHead) {
+  const checks = liveSourceChecks(root, base, head, mergeBase, previousHead);
+  for (let step = checks.next(); !step.done; step = checks.next(gitRead(root, step.value))) {}
+}
+
+export async function checkLiveSourceTreeAsync(root, base, head, mergeBase, previousHead, runGit) {
+  if (typeof runGit !== 'function') deny('ACTIVE_SOURCE_TUPLE_DENIED');
+  const checks = liveSourceChecks(root, base, head, mergeBase, previousHead);
+  for (let step = checks.next(); !step.done;) {
+    const result = await runGit(root, ['--no-replace-objects', ...step.value],
+      { env: sourceReadEnvironment(), timeout: 30_000 });
+    step = checks.next(result);
+  }
 }
 
 // File CLI and the trusted SSH stdin wrapper invoke this explicitly.

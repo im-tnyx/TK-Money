@@ -9,6 +9,22 @@ const configure = require('../../app.config.js');
 const { getRuntimeVersionAsync } = require('@expo/config-plugins/build/utils/Updates');
 const head = 'a'.repeat(40);
 const fresh = 'expo-go-preview-11111111-1111-1111-1111-111111111111';
+const productionIdentity = { EXPO_OWNER: 'tnyx-23', EXPO_SLUG: 'tanik',
+  EAS_PROJECT_ID: '2c9820da-ab05-4bd0-9cf5-f6c646667cc5' };
+async function withProductionIdentity(run) {
+  const before = Object.fromEntries(Object.keys(productionIdentity).map(key => [key, process.env[key]]));
+  try {
+    Object.assign(process.env, productionIdentity);
+    return await run();
+  } finally {
+    for (const key of Object.keys(productionIdentity)) {
+      if (before[key] === undefined) delete process.env[key];
+      else process.env[key] = before[key];
+    }
+  }
+}
+const productionTest = (name, run) => test(name, { concurrency: false },
+  () => withProductionIdentity(run));
 const update = platform => ({ platform, id: platform === 'ios'
   ? '22222222-2222-2222-2222-222222222222' : '33333333-3333-3333-3333-333333333333',
   group: '44444444-4444-4444-4444-444444444444', runtime: { version: 'exposdk:58.0.0' },
@@ -41,7 +57,7 @@ test('card post-check requires the first branch and the latest selected SDK-runt
   assert.throws(() => verifyCardLaunch([{ name: fresh, updates: [update('ios')] }], fresh, 'all', '58.0.0'), /compatible android/);
 });
 
-test('publisher repairs exact observed order once, keeps SDK mode subprocess-local and verifies both platforms', () => {
+productionTest('publisher repairs exact observed order once, keeps SDK mode subprocess-local and verifies both platforms', () => {
   const calls = [];
   let lists = 0;
   const previous = process.env.TANIK_EXPO_GO_PREVIEW;
@@ -65,7 +81,7 @@ test('publisher repairs exact observed order once, keeps SDK mode subprocess-loc
   assert.equal(process.env.TANIK_EXPO_GO_PREVIEW, previous);
 });
 
-test('malformed inventory, failed publication and post-check races stop without an automatic retry', () => {
+productionTest('malformed inventory, failed publication and post-check races stop without an automatic retry', () => {
   for (const failure of ['inventory', 'publish', 'postcheck']) {
     let writes = 0;
     assert.throws(() => publishPreview({ platform: 'all' }, {
@@ -81,7 +97,7 @@ test('malformed inventory, failed publication and post-check races stop without 
   }
 });
 
-test('a card already aligned to clean main skips duplicate publication and returns safe evidence', () => {
+productionTest('a card already aligned to clean main skips duplicate publication and returns safe evidence', () => {
   let sourceChecks = 0;
   const report = publishPreview({ platform: 'all', expectedHead: head }, {
     verifySource: expected => { assert.equal(expected, head); sourceChecks++; return head; },
@@ -102,7 +118,7 @@ test('a card already aligned to clean main skips duplicate publication and retur
   assert.throws(() => verifyCardLaunch(branches, fresh, 'ios', '58.0.0', head), /compatible ios/);
 });
 
-test('main moving before or during publication stops stale success without retrying', () => {
+productionTest('main moving before or during publication stops stale success without retrying', () => {
   for (const failureAt of [1, 2, 3]) {
     let checks = 0, writes = 0, lists = 0;
     assert.throws(() => publishPreview({ platform: 'all' }, {
@@ -116,7 +132,7 @@ test('main moving before or during publication stops stale success without retry
   }
 });
 
-test('Expo Go publication uses an SDK runtime while normal EAS config retains fingerprints', async () => {
+productionTest('Expo Go publication uses an SDK runtime while normal EAS config retains fingerprints', async () => {
   const previous = process.env.TANIK_EXPO_GO_PREVIEW;
   try {
     delete process.env.TANIK_EXPO_GO_PREVIEW;
@@ -138,7 +154,7 @@ test('Expo Go publication uses an SDK runtime while normal EAS config retains fi
 test('Expo Go publication dry check resolves the real config without publishing', () => {
   const output = execFileSync(process.execPath, ['scripts/expo-go/publish-preview.mjs', '--check'], {
     cwd: new URL('../..', import.meta.url), encoding: 'utf8',
-    env: { ...process.env, EXPO_OFFLINE: '1', CI: '' },
+    env: { ...process.env, ...productionIdentity, EXPO_OFFLINE: '1', CI: '' },
   });
   assert.match(output, /@tnyx-23\/tanik, SDK 58\.0\.0, branch expo-go-preview/);
   assert.match(output, /Expo Go all preview/);

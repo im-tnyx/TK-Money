@@ -1,3 +1,5 @@
+import expoProject from '../../config/expo-project.cjs';
+const { resolveExpoProject } = expoProject;
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -6,7 +8,6 @@ import { verifyOtaBundle } from '../../.github/scripts/eas/verify-eas-preview.mj
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const sha = /^[0-9a-f]{40}$/;
-const projectId = '2c9820da-ab05-4bd0-9cf5-f6c646667cc5';
 
 export function verifyMainSource(expectedHead, execute = execFileSync, context = process.env) {
   const env = { ...context, GIT_TERMINAL_PROMPT: '0' };
@@ -43,6 +44,7 @@ export function verifyMainSource(expectedHead, execute = execFileSync, context =
 }
 
 export function recordPreparedCard(dir, head, sdkVersion, execute = execFileSync) {
+  const { owner, slug, projectId } = resolveExpoProject();
   const actual = execute('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', timeout: 30_000 }).trim();
   const dirty = execute('git', ['status', '--porcelain=v1', '--untracked-files=normal'],
     { cwd: root, encoding: 'utf8', timeout: 30_000 }).trim();
@@ -51,13 +53,14 @@ export function recordPreparedCard(dir, head, sdkVersion, execute = execFileSync
   }
   verifyOtaBundle(dir, 'all');
   writeFileSync(join(dir, 'source.json'), JSON.stringify({ head, sdkVersion,
-    runtimeVersion: `exposdk:${sdkVersion}`, projectId }) + '\n');
+    runtimeVersion: `exposdk:${sdkVersion}`, owner, slug, projectId }) + '\n');
 }
 
 export function requirePreparedCard(dir, head, sdkVersion) {
+  const { owner, slug, projectId } = resolveExpoProject();
   verifyOtaBundle(dir, 'all');
   const source = JSON.parse(readFileSync(join(dir, 'source.json'), 'utf8'));
-  if (source.head !== head || source.sdkVersion !== sdkVersion || source.projectId !== projectId ||
+  if (source.owner !== owner || source.slug !== slug || source.head !== head || source.sdkVersion !== sdkVersion || source.projectId !== projectId ||
       source.runtimeVersion !== `exposdk:${sdkVersion}`) {
     throw Error('Prepared card artifact differs from the selected main source or SDK.');
   }
