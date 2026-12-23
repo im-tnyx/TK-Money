@@ -1,6 +1,18 @@
 # Automated governance checker
 
-## Active checkpoint for Draft PR #45
+## Final review remediation checkpoint
+
+Owner-authorized continuation in existing Draft #45, assignment GOV45-REMEDIATE, Codex implementation and self-review. Initial HEAD 0fe7a1e08246e4bb96238491c8e497c5e80b4169, base ae0bb9f0a66c153737cf3e728445cc3ecb626e13, live refs unchanged at startup. Clean worktree, one local worktree, no competing open PR on the four paths observed. Historical unpublished workspace UNKNOWN. Previous Codex work delivered the 72-test hardening. Current contribution corrects hidden Markdown evidence and centralizes structural routes in the existing inventory, adds explicit modern task selection and documents full-scan rollout and scoped proposals. No Snapshot v2 function changes.
+
+Confirmed defects were HTML comments supplying headings/links/fields, indented and raw HTML code supplying links, and escaped links supplying authority. Six regression cases extend 72 to 78. Modern --task checks are explicit and structural, require the existing template fields and sections and leave archived and historical layouts compatible. Placeholder/authenticity/operational evidence remains a human/live-evidence responsibility.
+
+Minimal proposals are recorded in scripts/governance/README.md. SSH line 941 canonical destination is ../archive/2026/2026-12-06-codespaces-ssh-context.md. Seven nested placement failures comprise four workflow, two review and one completion link. Affected brief, protected template and shared policy were not edited. Full scan remains FAIL with the inherited link, focused smoke PASS. No workflow change. Full CI strategy is supplemental full JSON reporting followed by authorized writer corrections before adopting a clean-baseline criterion.
+
+Inherited mobile compatibility failure on initial HEAD is https://github.com/im-tnyx/TK-Money/actions/runs/51251736506/job/158312538476 . Packages expo/linking/router/splash-screen/sqlite/updates remain unchanged at 58.1.4/58.0.17/58.1.1/58.0.15/58.0.19/58.0.24 with requested patch ranges recorded by CI. Responsible scope is mobile dependency maintenance, outside #45. Final hosted results and exact published SHA belong in the PR receipt after publication. Local tests use Node24.22.3/Git2.56.1, 78/78 PASS, focused and full scans separately recorded there, deterministic output and whitespace checked.
+
+Only the canonical brief and the three scripts/governance files are authorized. Project read-back still 19 items with no exact #45 item, membership/status PENDING_SYNC, no write. Independent review pending, self-review only. Actual Phase7.2/7.3 operational acceptance NOT_RUN. Keep Draft, no merge. Next safe action is independent review of the published revision and owner coordination for the retained documentation findings.
+
+## Prior hardening checkpoint for Draft PR #45
 
 | Field | Evidence |
 | --- | --- |

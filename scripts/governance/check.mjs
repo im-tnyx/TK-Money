@@ -82,15 +82,35 @@ export function gitReader(cwd = process.cwd()) {
 
 // A deliberately limited inline Markdown scanner, not a full Markdown parser.
 function prose(source) {
-  let fence;
+  let fence, comment = false, raw;
   return source.split(/\r?\n/).map(line => {
-    const m = /^ {0,3}(`{3,}|~{3,})/.exec(line);
-    if (m) {
-      if (!fence) fence = m[1];
-      else if (m[1][0] === fence[0] && m[1].length >= fence.length && /^\s*$/.test(line.slice(m.index + m[0].length))) fence = undefined;
+    if (fence) {
+      const end = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
+      if (end && end[1][0] === fence[0] && end[1].length >= fence.length) fence = undefined;
       return '';
     }
-    return fence ? '' : line;
+    // Preserve line numbers and columns while removing comments across lines.
+    let visible = '', offset = 0;
+    while (offset < line.length) {
+      const token = line.indexOf(comment ? '-->' : '<!--', offset);
+      if (token < 0) { visible += comment ? ' '.repeat(line.length - offset) : line.slice(offset); break; }
+      const end = token + (comment ? 3 : 4);
+      visible += (comment ? ' '.repeat(token - offset) : line.slice(offset, token)) + ' '.repeat(end - token);
+      comment = !comment; offset = end;
+    }
+    if (raw) {
+      if (new RegExp('</' + raw + '\\s*>', 'i').test(visible)) raw = undefined;
+      return '';
+    }
+    const html = /^ {0,3}<(pre|script|style|textarea)(?:\s|>)/i.exec(visible);
+    if (html) {
+      if (!new RegExp('</' + html[1] + '\\s*>', 'i').test(visible)) raw = html[1];
+      return '';
+    }
+    if (/^(?: {4}|\t)/.test(visible)) return '';
+    const start = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(visible);
+    if (start && !(start[1][0] === '`' && start[2].includes('`'))) { fence = start[1]; return ''; }
+    return visible;
   });
 }
 function headings(source) {
@@ -131,13 +151,19 @@ const CONTRACTS = new Map(Object.entries({
   'src/features/AGENTS.md': ['# Feature implementation instructions'],
   'src/shared/AGENTS.md': ['# Shared UI and preference instructions'],
 }));
-const ROUTES = new Map([
+// One code-owned inventory. Moving a required file requires a reviewed path,
+// heading and inbound route update here plus corresponding regression fixtures.
+for (const [path, headings] of CONTRACTS) CONTRACTS.set(path, { headings, targets: [] });
+for (const [path, targets] of [
   ['AGENTS.md', ['.ai/README.md', '.ai/current.md', WORKFLOW, TEMPLATE, 'SECURITY.md']],
   ['.ai/README.md', ['AGENTS.md', '.ai/current.md', WORKFLOW, TEMPLATE]],
   [WORKFLOW, ['AGENTS.md', TEMPLATE]],
   ['.ai/current.md', [WORKFLOW]],
   [TEMPLATE, [WORKFLOW, '.github/REVIEW_GUIDE.md', '.github/POST-MERGE-SYNC.md']],
-]);
+]) {
+  CONTRACTS.set(path, { headings: CONTRACTS.get(path).headings, targets });
+}
+
 const fields = ['Task phase', 'Objective', 'Task / assignment ID', 'Planning / review agent',
   'Current implementation agent / coordinator', 'Previous agent / handoff state', 'Previous agent work',
   'Current agent work', 'Pending work / next action', 'Context / Development / Publication / Security',
@@ -149,7 +175,7 @@ function checkStructure(path, lines, issues) {
   const report = (code, expected) => issues.push({ code, path, expected });
   const titles = new Set(lines.filter(l => /^ {0,3}#{1,6}\s/.test(l))
     .map(l => normalize(l.replace(/\s+#+\s*$/, ''))));
-  for (const title of CONTRACTS.get(path) ?? []) {
+  for (const title of CONTRACTS.get(path)?.headings ?? []) {
     if (!titles.has(normalize(title))) report('MISSING_HEADING', title);
   }
   if (path !== TEMPLATE) return;
@@ -195,10 +221,11 @@ function checkStructure(path, lines, issues) {
 
 const governanceDoc = p => p.endsWith('.md') && (p === 'AGENTS.md' || p.endsWith('/AGENTS.md') ||
   p.startsWith('.ai/') || p.startsWith('.github/'));
-export function checkDocs(git, ref, requested = [], templateAt) {
+export function checkDocs(git, ref, requested = [], templateAt, tasks = []) {
   const tree = git.tree(ref), issues = [], anchors = new Map();
   const paths = [...new Set(requested.length ? requested : [...CONTRACTS.keys(), ...[...tree.keys()].filter(governanceDoc)])].sort();
   if (templateAt && !paths.includes(TEMPLATE)) paths.push(TEMPLATE);
+  for (const task of tasks) if (!paths.includes(task)) paths.push(task);
   let links = 0, checkedAnchors = 0;
   for (const path of paths) {
     if (!validPath(path) || !path.endsWith('.md') || !regular(tree.get(path))) {
@@ -207,8 +234,21 @@ export function checkDocs(git, ref, requested = [], templateAt) {
     const lines = prose(git.read(ref, path));
     if (!lines.some(text)) issues.push({ code: 'EMPTY_DOC', path });
     checkStructure(path, lines, issues);
+    if (tasks.includes(path)) {
+      if (!path.startsWith('.ai/tasks/') || path === TEMPLATE) issues.push({ code: 'INVALID_ACTIVE_TASK', path });
+      for (const title of ['## Scope and decisions', '## Current checkpoint', '## Validation and review', '## Handoff']) {
+        if (!lines.some(line => normalize(line) === normalize(title))) issues.push({ code: 'MISSING_TASK_SECTION', path, expected: title });
+      }
+      // Modern records use the existing template's metadata prompts. This mode
+      // checks presence only, never authenticity, freshness or authorization.
+      for (const field of fields) {
+        const rows = lines.filter(line => /^ {0,3}\|/.test(line)).map(line => line.trim().slice(1, -1).split(/(?<!\\)\|/));
+        const matches = rows.filter(row => normalize(row[0]) === normalize(field));
+        if (matches.length !== 1 || !text(matches[0][1])) issues.push({ code: 'INVALID_TASK_FIELD', path, expected: field });
+      }
+    }
     const routes = scan(path, lines);
-    for (const target of ROUTES.get(path) ?? []) {
+    for (const target of CONTRACTS.get(path)?.targets ?? []) {
       if (!routes.has(target)) issues.push({ code: 'MISSING_AUTHORITY_LINK', path, target });
     }
     if (path === TEMPLATE) {
@@ -232,6 +272,8 @@ export function checkDocs(git, ref, requested = [], templateAt) {
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].replace(/(`+)(.*?)\1/g, '');
       for (const m of line.matchAll(/!?\[[^\]]*\]\(\s*(?:<([^<>]+)>|([^\s()]+))(?:\s+["'][^"']*["'])?\s*\)/g)) {
+        const prefix = line.slice(0, m.index);
+        if ((/\\+$/.exec(prefix)?.[0].length ?? 0) % 2) continue;
         const raw = m[1] ?? m[2];
         if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith('//')) continue;
         links++;
@@ -445,9 +487,9 @@ export function checkSnapshot(git, snapshot) {
   return { assignments: snapshot.assignments.length, transitions: snapshot.transitions.length, incomplete: !snapshot.inventoryComplete, issues };
 }
 
-export function audit(git, { ref = 'HEAD', paths = [], templateAt, docsOnly = false, snapshot } = {}) {
+export function audit(git, { ref = 'HEAD', paths = [], templateAt, tasks = [], docsOnly = false, snapshot } = {}) {
   const commit = git.resolve(ref);
-  const docs = checkDocs(git, commit, paths, templateAt);
+  const docs = checkDocs(git, commit, paths, templateAt, tasks);
   const evidence = docsOnly ? null : checkSnapshot(git, snapshot);
   const issues = [...docs.issues, ...list(evidence?.issues)];
   const status = issues.length ? 'FAIL' : evidence?.incomplete ? 'INCOMPLETE' : 'PASS';
@@ -463,10 +505,10 @@ export function audit(git, { ref = 'HEAD', paths = [], templateAt, docsOnly = fa
 
 function cli() {
   try {
-    const args = process.argv.slice(2), options = { paths: [] };
+    const args = process.argv.slice(2), options = { paths: [], tasks: [] };
     if (args.length === 1 && ['-h', '--help'].includes(args[0])) {
       console.log(`Usage: node scripts/governance/check.mjs (--docs-only | --snapshot FILE)
-  [--ref HEAD_OR_FULL_SHA] [--path MARKDOWN ...] [--template-at TASK_PATH]
+  [--ref HEAD_OR_FULL_SHA] [--path MARKDOWN ...] [--template-at TASK_PATH] [--task CURRENT_TASK_PATH ...]
 Default: committed inventory. Repeat --path for a focused scan.
 Example: node scripts/governance/check.mjs --docs-only --template-at .ai/tasks/example.md
 Exit 0 consistent, 1 findings, 2 incomplete inventory or unavailable input/Git evidence.`);
@@ -479,6 +521,7 @@ Exit 0 consistent, 1 findings, 2 incomplete inventory or unavailable input/Git e
       else if (flag === '--snapshot' && !input && args[0] && !args[0].startsWith('--')) input = args.shift();
       else if (flag === '--ref' && !options.ref && args[0] && !args[0].startsWith('--')) options.ref = args.shift();
       else if (flag === '--template-at' && !options.templateAt && args[0] && !args[0].startsWith('--')) options.templateAt = args.shift();
+      else if (flag === '--task' && args[0] && !args[0].startsWith('--')) options.tasks.push(args.shift());
       else if (flag === '--path' && args[0] && !args[0].startsWith('--')) options.paths.push(args.shift());
       else throw new Error('Invalid arguments');
     }

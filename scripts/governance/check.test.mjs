@@ -498,3 +498,37 @@ test('empty nested instructions and image-only authority are findings', () => {
   assert.deepEqual(codes(docFixture('  ', 'other/AGENTS.md')), ['EMPTY_DOC']);
   assert.deepEqual(codes(docFixture('# Current task\n![guide](core/workflow.md)', '.ai/current.md')), ['MISSING_AUTHORITY_LINK']);
 });
+
+test('comments cannot supply mandatory headings, links or template fields', () => {
+  assert.ok(codes(docFixture('<!--\n# Current task\n[x](core/workflow.md)\n-->\nVisible', '.ai/current.md')).includes('MISSING_HEADING'));
+  assert.deepEqual(codes(docFixture('# Current task\n<!-- [x](core/workflow.md) -->', '.ai/current.md')), ['MISSING_AUTHORITY_LINK']);
+  assert.ok(codes(editTemplate('| Approval evidence | Owner instruction |', '<!-- | Approval evidence | Owner instruction | -->')).includes('INVALID_TEMPLATE_FIELD'));
+});
+test('indented examples and raw HTML code cannot supply authority', () => {
+  for (const body of ['    [x](core/workflow.md)', '\t[x](core/workflow.md)', '<pre>\n[x](core/workflow.md)\n</pre>',
+    '<script>\n[x](core/workflow.md)\n</script>']) {
+    assert.deepEqual(codes(docFixture('# Current task\n' + body, '.ai/current.md')), ['MISSING_AUTHORITY_LINK']);
+  }
+});
+test('comment and code state preserve real links and finding line numbers', () => {
+  const r = docFixture('<!-- [hidden](missing)\n-->\n    [example](missing)\n[bad](missing)\n[good](tasks/a.md)');
+  assert.deepEqual(codes(r), ['BROKEN_LINK']);
+  assert.equal(r.issues[0].line, 4);
+  assert.equal(r.links, 2);
+});
+test('commented headings do not create target anchors', () => {
+  assert.ok(codes(docFixture('<!--\n## Hidden\n-->\n[x](#hidden)')).includes('BROKEN_ANCHOR'));
+});
+test('explicit current task validation leaves historical records compatible', () => {
+  const path = '.ai/tasks/a.md';
+  assert.deepEqual(checkDocs(git, main, [path]).issues, []);
+  const r = checkDocs(git, main, [path], undefined, [path]);
+  assert.ok(codes(r).includes('MISSING_TASK_SECTION'));
+  assert.ok(codes(r).includes('INVALID_TASK_FIELD'));
+  const tree = new Map(git.tree(main)); tree.set('.ai/tasks/modern.md', tree.get(template));
+  const modern = { ...git, tree: () => tree, read: (ref, p) => git.read(ref, p === '.ai/tasks/modern.md' ? template : p) };
+  assert.deepEqual(checkDocs(modern, main, ['.ai/tasks/modern.md'], undefined, ['.ai/tasks/modern.md']).issues, []);
+});
+test('escaped Markdown links cannot satisfy authority', () => {
+  assert.deepEqual(codes(docFixture('# Current task\n\\[guide](core/workflow.md)', '.ai/current.md')), ['MISSING_AUTHORITY_LINK']);
+});
