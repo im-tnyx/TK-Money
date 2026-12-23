@@ -24,13 +24,72 @@ const transition = (to, evidence = {}, extra = {}) => ({ taskId: 'task-a', from:
   projectSync: 'PENDING_SYNC', applied: false, evidence: { source: 'synthetic receipt', disposition: 'open', ...evidence }, ...extra });
 const ready = { scopeApproved: true, prerequisitesChecked: true, acceptanceDefined: true, implementationStarted: true };
 
+function putGovernance() {
+  put('AGENTS.md', `## Start or resume a task
+## Git and publication
+[context](.ai/README.md) [router](.ai/current.md) [workflow](.ai/core/workflow.md)
+[task](.ai/tasks/TEMPLATE.md) [security](SECURITY.md)`);
+  put('.ai/current.md', '# Current task\n[workflow](core/workflow.md) [A](tasks/a.md#task-a) [B](tasks/b.md)\n');
+  put('.ai/README.md', '# TK Money AI context\n[root](../AGENTS.md) [router](current.md) [guide](core/workflow.md) [template](tasks/TEMPLATE.md)');
+  put('.ai/core/workflow.md', `### Startup discovery and checkpoint sync
+### Transfer acceptance evidence
+### Status and required-check mapping
+## Merge authorization
+[root](../../AGENTS.md) [template](../tasks/TEMPLATE.md)`);
+  put('README.md', '## Project vision');
+  put('SECURITY.md', '## Report a vulnerability');
+  put('.ai/core/finance.md', '# Finance rules');
+  put('.github/REVIEW_GUIDE.md', '## Pre-PR owner confirmation\n## Pre-merge owner confirmation');
+  put('.github/PROJECTS.md', '## Status mapping\n## Tracking and checkpoints');
+  put('.github/POST-MERGE-SYNC.md', '## Non-merge completion');
+  put('.github/PULL_REQUEST_TEMPLATE.md', '## Purpose and scope\n## Validation\n## Review and merge');
+  put('docs/commit-attribution-guard.md', '## Changes to protected files');
+  put('scripts/governance/README.md', '## Assignment snapshot (version 2)\n## Results and trust boundary');
+  put('src/data/AGENTS.md', '# Data boundary instructions');
+  put('src/features/AGENTS.md', '# Feature implementation instructions');
+  put('src/shared/AGENTS.md', '# Shared UI and preference instructions');
+  put('.ai/tasks/TEMPLATE.md', `# Brief
+[workflow](../core/workflow.md) [review](../../.github/REVIEW_GUIDE.md) [delivery](../../.github/POST-MERGE-SYNC.md)
+| Field | Value |
+| --- | --- |
+| Task phase | Blocked / Ready |
+| Objective | Outcome |
+| Task / assignment ID | Identifiers |
+| Planning / review agent | Reviewer |
+| Current implementation agent / coordinator | Owner |
+| Previous agent / handoff state | Released |
+| Previous agent work | Prior |
+| Current agent work | Prepared |
+| Pending work / next action | Review |
+| Context / Development / Publication / Security | State |
+| Approval evidence | Owner instruction |
+| Branch / base SHA / observed HEAD | Exact revisions |
+| Last commit agent / SHA | Revision |
+| PR / canonical tracker | URL |
+| Checkpoint publication sync | Status |
+| PR creation decision | Existing |
+| Project status / metadata | Status |
+| Project sync | PENDING_SYNC |
+## Required context
+## Scope and decisions
+- Acceptance criteria
+## Current checkpoint
+| Agent / session | Contribution / completed work | State | Commit / evidence |
+| --- | --- | --- | --- |
+| Agent | Work | State | Evidence |
+## Validation and review
+| Criterion / check | Actual outcome | Tested SHA / environment | Evidence or gap |
+| --- | --- | --- | --- |
+| Check | Outcome | SHA | Evidence |
+## Handoff`);
+}
+
 before(() => {
   dir = mkdtempSync(join(tmpdir(), 'governance-fixture-'));
   run('init', '-q', '-b', 'main'); run('config', 'user.name', 'Fixture Runner');
   run('config', 'user.email', 'fixture@example.invalid'); run('config', 'commit.gpgsign', 'false');
-  put('.ai/current.md', '# Current\n[A](tasks/a.md#task-a) [B](tasks/b.md)\n');
+  putGovernance();
   put('.ai/tasks/a.md', '# Task A\n'); put('.ai/tasks/b.md', '# Task B\n');
-  put('AGENTS.md', '# Rules\n[Router](.ai/current.md)\n');
   put('docs/space name.md', '# Same\n## Same\n<a id="custom"></a>\n');
   put('src/[id].ts', '// fixture\n');
   put('src/a/item.txt', 'a0\n'); put('src/ab/item.txt', 'ab0\n');
@@ -60,8 +119,8 @@ after(() => { if (dir) rmSync(dir, { recursive: true, force: true }); });
 
 test('clean local objects and complete supplied snapshot', () => {
   const r = audit(git, { ref: main, snapshot: baseSnapshot });
-  assert.equal(r.status, 'PASS'); assert.equal(r.assignments, 2); assert.equal(r.docs, 4);
-  assert.equal(r.links, 3); assert.equal(r.anchors, 1); assert.deepEqual(r.issues, []);
+  assert.equal(r.status, 'PASS'); assert.equal(r.assignments, 2); assert.equal(r.docs, 19);
+  assert.equal(r.links, 20); assert.equal(r.anchors, 1); assert.deepEqual(r.issues, []);
 });
 test('docs-only explicitly omits snapshot validation', () => {
   const r = audit(git, { ref: main, docsOnly: true }); assert.equal(r.status, 'PASS'); assert.equal(r.assignments, null);
@@ -309,7 +368,7 @@ test('Done requires terminal or delivered merge evidence', () => {
 });
 test('claimed applied Project transition requires verified read-back', () => finding(s => { s.transitions.push(transition('Backlog', {}, { applied: true })); }, 'UNVERIFIED_PROJECT_WRITE'));
 
-function docFixture(content, path = '.ai/current.md') {
+function docFixture(content, path = '.ai/sample.md') {
   const tree = new Map(git.tree(main));
   tree.set(path, { mode: '100644', type: 'blob', sha: D });
   return checkDocs({ tree: () => tree, read: (ref, p) => p === path ? content : git.read(main, p) }, main, [path]);
@@ -360,4 +419,82 @@ test('CLI findings return exit 1; missing mode or invalid ref returns exit 2', (
 test('CLI partial inventory returns exit 2, with no claim of full verification', () => {
   const path = join(dir, 'incomplete.json'); writeFileSync(path, JSON.stringify({ ...baseSnapshot, inventoryComplete: false }));
   const r = cliRun('--snapshot', path); assert.equal(r.status, 2); assert.equal(JSON.parse(r.stdout).status, 'INCOMPLETE');
+});
+
+const template = '.ai/tasks/TEMPLATE.md';
+const editTemplate = (pattern, value) => docFixture(git.read(main, template).replace(pattern, value), template);
+test('default inventory detects missing, symlinked and unsupported contracts', () => {
+  const tree = new Map(git.tree(main));
+  tree.delete('.github/PROJECTS.md');
+  tree.set('src/data/AGENTS.md', tree.get('docs/symbolic.md'));
+  tree.set('other/AGENTS.md', { type: 'commit', mode: '160000', sha: A });
+  const r = checkDocs({ ...git, tree: () => tree }, main);
+  assert.deepEqual(r.issues.map(i => i.path), ['.github/PROJECTS.md', 'other/AGENTS.md', 'src/data/AGENTS.md']);
+});
+test('fenced headings and links cannot substitute for authority routes', () => {
+  const r = docFixture('~~~\n# Current task\n[x](core/workflow.md)\n~~~\n[x](tasks/a.md)', '.ai/current.md');
+  assert.deepEqual(codes(r), ['MISSING_HEADING', 'MISSING_AUTHORITY_LINK']);
+});
+test('template requires distinct, populated metadata rows', () => {
+  for (const [pattern, value] of [['Approval evidence', 'Other'], ['Prior', ' '], ['Objective', 'Task phase'],
+    ['Branch / base SHA / observed HEAD', 'Branch'], ['Task / assignment ID', 'ID']]) {
+    assert.ok(codes(editTemplate(pattern, value)).includes('INVALID_TEMPLATE_FIELD'));
+  }
+});
+test('template requires contribution and validation tables in their sections', () => {
+  for (const header of ['Agent / session', 'Tested SHA / environment']) {
+    assert.ok(codes(editTemplate(header, 'Other')).includes('MISSING_TABLE'));
+  }
+  assert.ok(codes(editTemplate('| Check | Outcome', '| Check | ')).includes('INVALID_TEMPLATE_ROW'));
+});
+test('template requires lifecycle, scope and handoff markers', () => {
+  assert.deepEqual(codes(editTemplate('Blocked', 'Waiting')), ['MISSING_BLOCKED_PHASE']);
+  assert.deepEqual(codes(editTemplate('- Acceptance criteria', 'Example')), ['MISSING_ACCEPTANCE']);
+  assert.deepEqual(codes(editTemplate('## Handoff', '### Handoff')), ['MISSING_HEADING']);
+});
+test('template copies resolve from the intended task location without writing', () => {
+  const runAt = path => JSON.parse(cliRun('--docs-only', '--path', template, '--template-at', path).stdout);
+  assert.equal(runAt('.ai/tasks/new.md').status, 'PASS');
+  const r = runAt('.ai/tasks/active/new.md');
+  assert.equal(r.status, 'FAIL');
+  assert.equal(r.issues[0].target, '.ai/tasks/core/workflow.md');
+  assert.equal(r.issues[0].source, template);
+  for (const path of [template, '../a.md', '.ai/tasks/../a.md', 'docs/example.md']) {
+    assert.deepEqual(codes(runAt(path)), ['INVALID_TASK_LOCATION']);
+  }
+});
+test('encoded traversal, backslashes, file as directory and query fragments', () => {
+  const r = docFixture('[a](%2e%2e/%2E%2E/README.md) [b](tasks%5Ca.md) [c](tasks/a.md/) [d](tasks/a.md?x=1#task%2Da)');
+  assert.deepEqual(codes(r), ['INVALID_LINK', 'INVALID_LINK', 'BROKEN_LINK']);
+  assert.equal(r.anchors, 1);
+});
+test('additional nested policy links and relocated records are checked', () => {
+  assert.deepEqual(codes(docFixture('[old](../../.ai/tasks/archived.md)', 'src/new/AGENTS.md')), ['BROKEN_LINK']);
+});
+test('consistent snapshot reports blocked and unavailable separately from audit findings', () => {
+  const snapshot = structuredClone(baseSnapshot);
+  const a = snapshot.assignments[0];
+  a.outcome = 'BLOCKED'; a.state = 'Blocked'; a.checks[0].result = 'UNAVAILABLE';
+  const r = audit(git, { snapshot, ref: main });
+  assert.equal(r.status, 'PASS');
+  assert.deepEqual(r.blockedAssignments, [0]);
+  assert.deepEqual(r.unavailableChecks, ['assignments[0].checks[0]']);
+});
+test('help and deterministic focused output', () => {
+  assert.match(cliRun('--help').stdout, /--template-at/);
+  const args = ['--docs-only', '--path', template];
+  assert.equal(cliRun(...args).stdout, cliRun(...args).stdout);
+});
+test('task copy rejects an existing non-directory parent and validates local anchors', () => {
+  const tree = new Map(git.tree(main));
+  tree.set('.ai/tasks/redirect', tree.get('docs/symbolic.md'));
+  const r = checkDocs({ ...git, tree: () => tree }, main, [template], '.ai/tasks/redirect/task.md');
+  assert.deepEqual(codes(r), ['INVALID_TASK_LOCATION']);
+  const linked = editTemplate('## Handoff', '## Handoff\n[steps](#handoff)');
+  assert.equal(linked.anchors, 2);
+  assert.deepEqual(linked.issues, []);
+});
+test('empty nested instructions and image-only authority are findings', () => {
+  assert.deepEqual(codes(docFixture('  ', 'other/AGENTS.md')), ['EMPTY_DOC']);
+  assert.deepEqual(codes(docFixture('# Current task\n![guide](core/workflow.md)', '.ai/current.md')), ['MISSING_AUTHORITY_LINK']);
 });

@@ -109,35 +109,154 @@ function headings(source) {
   }
   return result;
 }
+const TEMPLATE = '.ai/tasks/TEMPLATE.md';
+const WORKFLOW = '.ai/core/workflow.md';
+const CONTRACTS = new Map(Object.entries({
+  'AGENTS.md': ['## Start or resume a task', '## Git and publication'],
+  'README.md': ['## Project vision'],
+  'SECURITY.md': ['## Report a vulnerability'],
+  '.ai/README.md': ['# TK Money AI context'],
+  '.ai/current.md': ['# Current task'],
+  '.ai/core/finance.md': ['# Finance rules'],
+  [WORKFLOW]: ['### Startup discovery and checkpoint sync', '### Transfer acceptance evidence',
+    '### Status and required-check mapping', '## Merge authorization'],
+  [TEMPLATE]: ['## Required context', '## Scope and decisions', '## Current checkpoint', '## Validation and review', '## Handoff'],
+  '.github/REVIEW_GUIDE.md': ['## Pre-PR owner confirmation', '## Pre-merge owner confirmation'],
+  '.github/PROJECTS.md': ['## Status mapping', '## Tracking and checkpoints'],
+  '.github/POST-MERGE-SYNC.md': ['## Non-merge completion'],
+  '.github/PULL_REQUEST_TEMPLATE.md': ['## Purpose and scope', '## Validation', '## Review and merge'],
+  'docs/commit-attribution-guard.md': ['## Changes to protected files'],
+  'scripts/governance/README.md': ['## Assignment snapshot (version 2)', '## Results and trust boundary'],
+  'src/data/AGENTS.md': ['# Data boundary instructions'],
+  'src/features/AGENTS.md': ['# Feature implementation instructions'],
+  'src/shared/AGENTS.md': ['# Shared UI and preference instructions'],
+}));
+const ROUTES = new Map([
+  ['AGENTS.md', ['.ai/README.md', '.ai/current.md', WORKFLOW, TEMPLATE, 'SECURITY.md']],
+  ['.ai/README.md', ['AGENTS.md', '.ai/current.md', WORKFLOW, TEMPLATE]],
+  [WORKFLOW, ['AGENTS.md', TEMPLATE]],
+  ['.ai/current.md', [WORKFLOW]],
+  [TEMPLATE, [WORKFLOW, '.github/REVIEW_GUIDE.md', '.github/POST-MERGE-SYNC.md']],
+]);
+const fields = ['Task phase', 'Objective', 'Task / assignment ID', 'Planning / review agent',
+  'Current implementation agent / coordinator', 'Previous agent / handoff state', 'Previous agent work',
+  'Current agent work', 'Pending work / next action', 'Context / Development / Publication / Security',
+  'Approval evidence', 'Branch / base SHA / observed HEAD', 'Last commit agent / SHA', 'PR / canonical tracker',
+  'Checkpoint publication sync', 'PR creation decision', 'Project status / metadata', 'Project sync'];
+const normalize = s => s.trim().replace(/\s+/g, ' ').toLowerCase();
+
+function checkStructure(path, lines, issues) {
+  const report = (code, expected) => issues.push({ code, path, expected });
+  const titles = new Set(lines.filter(l => /^ {0,3}#{1,6}\s/.test(l))
+    .map(l => normalize(l.replace(/\s+#+\s*$/, ''))));
+  for (const title of CONTRACTS.get(path) ?? []) {
+    if (!titles.has(normalize(title))) report('MISSING_HEADING', title);
+  }
+  if (path !== TEMPLATE) return;
+  const tables = [
+    ['', 'Field|Value'],
+    ['## Current checkpoint', 'Agent / session|Contribution / completed work|State|Commit / evidence'],
+    ['## Validation and review', 'Criterion / check|Actual outcome|Tested SHA / environment|Evidence or gap'],
+  ];
+  const cells = line => /^ {0,3}\|.*\|\s*$/.test(line)
+    ? line.trim().slice(1, -1).split(/(?<!\\)\|/).map(normalize) : [];
+  let section = '', rows = [], acceptance = false;
+  const found = new Set();
+  for (let i = 0; i < lines.length; i++) {
+    if (/^ {0,3}##\s/.test(lines[i])) section = normalize(lines[i].replace(/\s+#+\s*$/, ''));
+    if (section === '## scope and decisions' && /^ {0,3}- .*\bacceptance criteria\b/i.test(lines[i])) acceptance = true;
+    const header = cells(lines[i]);
+    if (!header.length) continue;
+    const contract = tables.find(([title, labels]) => normalize(title) === section && normalize(labels) === header.join('|'));
+    if (!contract) continue;
+    const rule = cells(lines[i + 1] ?? '');
+    if (rule.length !== header.length || !rule.every(cell => /^:?-{3,}:?$/.test(cell))) continue;
+    const data = [];
+    for (let j = i + 2; j < lines.length; j++) {
+      const row = cells(lines[j]);
+      if (!row.length) break;
+      data.push(row);
+    }
+    if (!data.length || data.some(row => row.length !== header.length || !row.every(text))) {
+      report('INVALID_TEMPLATE_ROW', contract[1]);
+    }
+    if (found.has(contract)) report('DUPLICATE_TABLE', contract[1]);
+    found.add(contract);
+    if (!section) rows = data;
+  }
+  for (const table of tables) if (!found.has(table)) report('MISSING_TABLE', table[1]);
+  for (const field of fields) {
+    const matches = rows.filter(row => row[0] === normalize(field));
+    if (matches.length !== 1 || !matches[0][1]) report('INVALID_TEMPLATE_FIELD', field);
+    if (field === 'Task phase' && !/\bblocked\b/.test(matches[0]?.[1] ?? '')) report('MISSING_BLOCKED_PHASE', field);
+  }
+  if (!acceptance) report('MISSING_ACCEPTANCE', 'Acceptance criteria');
+}
+
 const governanceDoc = p => p.endsWith('.md') && (p === 'AGENTS.md' || p.endsWith('/AGENTS.md') ||
   p.startsWith('.ai/') || p.startsWith('.github/'));
-export function checkDocs(git, ref, requested = []) {
+export function checkDocs(git, ref, requested = [], templateAt) {
   const tree = git.tree(ref), issues = [], anchors = new Map();
-  const paths = [...new Set(requested.length ? requested : ['AGENTS.md', '.ai/current.md', ...[...tree.keys()].filter(governanceDoc)])].sort();
+  const paths = [...new Set(requested.length ? requested : [...CONTRACTS.keys(), ...[...tree.keys()].filter(governanceDoc)])].sort();
+  if (templateAt && !paths.includes(TEMPLATE)) paths.push(TEMPLATE);
   let links = 0, checkedAnchors = 0;
   for (const path of paths) {
     if (!validPath(path) || !path.endsWith('.md') || !regular(tree.get(path))) {
-      issues.push({ code: 'MISSING_DOC', path }); continue;
+      issues.push({ code: 'MISSING_DOC', path, expected: 'regular committed Markdown blob' }); continue;
     }
     const lines = prose(git.read(ref, path));
+    if (!lines.some(text)) issues.push({ code: 'EMPTY_DOC', path });
+    checkStructure(path, lines, issues);
+    const routes = scan(path, lines);
+    for (const target of ROUTES.get(path) ?? []) {
+      if (!routes.has(target)) issues.push({ code: 'MISSING_AUTHORITY_LINK', path, target });
+    }
+    if (path === TEMPLATE) {
+      const copy = templateAt ?? '.ai/tasks/example.md';
+      const parents = copy.split('/').slice(0, -1);
+      const unsafeParent = parents.some((_, i) => {
+        const entry = tree.get(parents.slice(0, i + 1).join('/'));
+        return entry && entry.type !== 'tree';
+      });
+      if (unsafeParent || !validPath(copy) || !copy.startsWith('.ai/tasks/') || !copy.endsWith('.md') || copy === TEMPLATE ||
+          (tree.has(copy) && !regular(tree.get(copy)))) {
+        issues.push({ code: 'INVALID_TASK_LOCATION', path: copy });
+      } else scan(copy, lines, true);
+    }
+  }
+  return { docs: paths.length, links, anchors: checkedAnchors, issues };
+
+  function scan(path, lines, copy = false) {
+    const routes = new Set();
+    const localAnchors = copy ? headings(lines.join('\n')) : null;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].replace(/(`+)(.*?)\1/g, '');
       for (const m of line.matchAll(/!?\[[^\]]*\]\(\s*(?:<([^<>]+)>|([^\s()]+))(?:\s+["'][^"']*["'])?\s*\)/g)) {
         const raw = m[1] ?? m[2];
         if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith('//')) continue;
         links++;
-        const finding = (code, target) => issues.push({ code, path, line: i + 1, target });
-        let target, fragment;
+        const finding = (code, target) => issues.push({ code, path, line: i + 1, target, ...(copy ? { source: TEMPLATE } : {}) });
+        let target, fragment, directory;
         try {
           const hash = raw.indexOf('#');
-          const part = decodeURIComponent(hash < 0 ? raw : raw.slice(0, hash));
+          const part = decodeURIComponent((hash < 0 ? raw : raw.slice(0, hash)).split('?')[0]);
+          directory = part.endsWith('/') || /(?:^|\/)\.\.?$/.test(part);
           fragment = hash < 0 ? '' : decodeURIComponent(raw.slice(hash + 1));
           if (part.startsWith('/') || /[\\\x00-\x1f\x7f]/.test(part)) throw new Error('Invalid target');
           target = part ? posix.normalize(posix.join(posix.dirname(path), part)).replace(/\/$/, '') : path;
           if (target !== '.' && !validPath(target)) throw new Error('Invalid target');
         } catch { finding('INVALID_LINK'); continue; }
+        if (copy && target === path) {
+          if (directory) finding('BROKEN_LINK', target);
+          else if (fragment) {
+            checkedAnchors++;
+            if (!localAnchors.has(fragment)) finding('BROKEN_ANCHOR', target + '#' + fragment);
+          }
+          continue;
+        }
         const entry = target === '.' ? { type: 'tree' } : tree.get(target);
-        if (!entry || (entry.type !== 'tree' && !regular(entry))) { finding('BROKEN_LINK', target); continue; }
+        if (!entry || (directory && entry.type !== 'tree') || (entry.type !== 'tree' && !regular(entry))) { finding('BROKEN_LINK', target); continue; }
+        if (!m[0].startsWith('!')) routes.add(target);
         if (fragment && regular(entry) && target.endsWith('.md')) {
           if (!anchors.has(target)) anchors.set(target, headings(git.read(ref, target)));
           checkedAnchors++;
@@ -145,8 +264,8 @@ export function checkDocs(git, ref, requested = []) {
         }
       }
     }
+    return routes;
   }
-  return { docs: paths.length, links, anchors: checkedAnchors, issues };
 }
 
 // Snapshot assertions are supplied by the coordinator, never inferred from prose.
@@ -326,14 +445,18 @@ export function checkSnapshot(git, snapshot) {
   return { assignments: snapshot.assignments.length, transitions: snapshot.transitions.length, incomplete: !snapshot.inventoryComplete, issues };
 }
 
-export function audit(git, { ref = 'HEAD', paths = [], docsOnly = false, snapshot } = {}) {
+export function audit(git, { ref = 'HEAD', paths = [], templateAt, docsOnly = false, snapshot } = {}) {
   const commit = git.resolve(ref);
-  const docs = checkDocs(git, commit, paths);
+  const docs = checkDocs(git, commit, paths, templateAt);
   const evidence = docsOnly ? null : checkSnapshot(git, snapshot);
   const issues = [...docs.issues, ...list(evidence?.issues)];
   const status = issues.length ? 'FAIL' : evidence?.incomplete ? 'INCOMPLETE' : 'PASS';
   return { mode: docsOnly ? 'docs-only' : 'snapshot', ref: commit, status,
     coverage: 'Local Git objects, net committed path diffs and supplied assertions only; no live authority, inventory, exclusive lock or Project verification',
+    selection: paths.length ? 'focused' : 'inventory',
+    blockedAssignments: list(snapshot?.assignments).flatMap((a, i) => a?.outcome === 'BLOCKED' ? [i] : []),
+    unavailableChecks: list(snapshot?.assignments).flatMap((a, i) => list(a?.checks).flatMap((c, j) =>
+      c?.result === 'UNAVAILABLE' ? [`assignments[${i}].checks[${j}]`] : [])),
     docs: docs.docs, links: docs.links, anchors: docs.anchors, assignments: evidence?.assignments ?? null,
     transitions: evidence?.transitions ?? null, issues };
 }
@@ -341,12 +464,21 @@ export function audit(git, { ref = 'HEAD', paths = [], docsOnly = false, snapsho
 function cli() {
   try {
     const args = process.argv.slice(2), options = { paths: [] };
+    if (args.length === 1 && ['-h', '--help'].includes(args[0])) {
+      console.log(`Usage: node scripts/governance/check.mjs (--docs-only | --snapshot FILE)
+  [--ref HEAD_OR_FULL_SHA] [--path MARKDOWN ...] [--template-at TASK_PATH]
+Default: committed inventory. Repeat --path for a focused scan.
+Example: node scripts/governance/check.mjs --docs-only --template-at .ai/tasks/example.md
+Exit 0 consistent, 1 findings, 2 incomplete inventory or unavailable input/Git evidence.`);
+      return 0;
+    }
     let input;
     while (args.length) {
       const flag = args.shift();
       if (flag === '--docs-only' && !options.docsOnly) options.docsOnly = true;
       else if (flag === '--snapshot' && !input && args[0] && !args[0].startsWith('--')) input = args.shift();
       else if (flag === '--ref' && !options.ref && args[0] && !args[0].startsWith('--')) options.ref = args.shift();
+      else if (flag === '--template-at' && !options.templateAt && args[0] && !args[0].startsWith('--')) options.templateAt = args.shift();
       else if (flag === '--path' && args[0] && !args[0].startsWith('--')) options.paths.push(args.shift());
       else throw new Error('Invalid arguments');
     }

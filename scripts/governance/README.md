@@ -15,9 +15,26 @@ node scripts/governance/check.mjs --docs-only --ref HEAD --path .ai/current.md
 node scripts/governance/check.mjs --snapshot /path/to/local-snapshot.json --ref HEAD
 ```
 
-Choose exactly one mode. `--ref` accepts HEAD or a full 40-character lowercase commit SHA. Repeat `--path` to replace the default documentation selection with explicit Markdown paths. By default, inspect tracked Markdown under .ai/ and .github/, root and nested AGENTS.md; root AGENTS.md and .ai/current.md must exist.
+Choose one mode. Use `--help` for usage. The default inventory includes all tracked Markdown under .ai/ and .github/, every AGENTS.md and 17 mandatory paths listed in CONTRACTS in check.mjs. These cover root policy, product and security documents, the three scoped instruction files, AI context/router/core/template, review, Project, completion, PR template, guard and checker guides. Deletion of a mandatory path fails even when no link references it. Selected documents must be nonempty regular Git blobs. The scanner checks key ATX headings by level and normalized title and checks canonical relative links between entry points. These structural checks cannot resolve conflicting policy prose.
 
-Docs-only mode checks supported single-line inline relative links and image targets against the exact Git tree, and simple Markdown heading/explicit HTML anchors. Relative path escape, missing regular files/directories and symlink targets are reported. Fenced and inline code examples and external URLs are excluded. This is a limited scanner, not a complete CommonMark/GitHub parser: reference-style links, nested or complex link syntax, setext headings and external/pinned URL destinations are not exhaustively checked. Inspect unsupported constructs manually. A docs-only PASS does not include ownership, lifecycle or validation coverage.
+Repeat `--path` for a focused selection. Applicable contracts still run on selected files. `--ref` accepts HEAD or a full lowercase commit SHA. A focused PASS leaves unselected documentation unverified.
+
+### Task placement and continuity
+
+The template check requires its 18 metadata rows, nonempty values, a Blocked phase, an acceptance criteria bullet under scope, and the contribution and validation tables in their respective sections. Use pipe tables with outer pipes, at least three separator dashes and escaped literal pipes. The check verifies the prompts. Verify actual IDs, approval, exact revisions, contributions and test results from the assignment and live evidence. Historical briefs retain their own layout.
+
+The checker resolves a virtual copy at .ai/tasks/example.md by default. Test the intended destination before copying, including a deeper location when applicable.
+
+```bash
+node scripts/governance/check.mjs --docs-only --path .ai/tasks/TEMPLATE.md --template-at .ai/tasks/new.md
+node scripts/governance/check.mjs --docs-only --path .ai/tasks/TEMPLATE.md --template-at .ai/tasks/active/new.md
+```
+
+The second command exposes links needing an extra parent segment in a nested copy. Adjust the copied brief and check its committed path. The simulation writes nothing. Existing and archived documents are scanned at their actual paths. The scanner handles single-line inline relative links and images, angle destinations, percent decoding, query removal, Git directories, Markdown heading fragments and simple HTML anchors. It rejects root escapes, absolute paths, invalid encoding, symlink and gitlink targets. Fences, inline code examples and external URLs are excluded. Review reference links, HTML comments, nested Markdown, setext headings, non-Markdown fragments and external destinations manually.
+
+- Ready requires verified owner scope, prerequisites, assigned paths and testable criteria. Start from [root instructions](../../AGENTS.md), [workflow](../../.ai/core/workflow.md), live refs and one canonical brief. Record previous and current contributions, expected HEAD, next action and unknown workspace evidence.
+- Test the affected boundaries. For checker changes run fixtures and committed documentation checks. Review net paths and evidence before publication. Record implementer self-review separately from independent review and GitHub approval.
+- For a blocker record the affected operation, reason, responsible owner and next safe step. Done requires verified acceptance, applicable delivery or terminal evidence and authorized reconciliation under the [completion guide](../../.github/POST-MERGE-SYNC.md). No automatic transitions.
 
 ## Assignment snapshot (version 2)
 
@@ -125,6 +142,8 @@ The transitions array contains at most one current proposed or observed transiti
 Use PENDING_SYNC when Project access or verification is unavailable. This checker validates the consistency of supplied fields; it does not make a transition, infer a canonical item or prove a real merge or acceptance.
 
 ## Results and trust boundary
+
+The selection field distinguishes inventory and focused scans. Zero-based blockedAssignments and unavailableChecks identify supplied BLOCKED outcomes and UNAVAILABLE check rows even on a consistent audit. An INCOMPLETE report cannot establish coverage. For MISSING_DOC inspect the path and Git mode. For MISSING_HEADING, MISSING_AUTHORITY_LINK or INVALID_TEMPLATE_FIELD inspect the expected section, target or row. For BROKEN_LINK and BROKEN_ANCHOR check the source line and resolved target, including the simulated destination when source is the template.
 
 JSON output identifies the mode, exact inspected commit, coverage, counts and stable finding codes. Exit 0 = PASS for the explicitly selected checks and supplied evidence; exit 1 = findings; exit 2 = incomplete inventory without findings or unusable input/Git evidence. A missing input mode is not a successful full audit. Snapshot PASS means internally consistent supplied evidence and local Git facts, not permission to act, a complete live security audit or a task-level PASS. Never use this output as an automatic merge, bypass, issue closure, Project write or production activation decision.
 
