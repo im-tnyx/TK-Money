@@ -97,7 +97,7 @@ TK-Money/
 └── tsconfig.json
 ```
 
-The shared theme follows the Tio-Money separation of physical values, semantic tokens, mode resolution, and provider state. Add `shared/i18n/`, reusable assets, and component tokens when their first feature needs them. Expo Router owns navigation in `src/app/`; finance currency rules belong in `src/domain/money/`. Add new device adapters in `src/platform/` when the corresponding capability is implemented.
+The shared theme separates physical values, semantic tokens, mode resolution, and provider state. Add `shared/i18n/`, reusable assets, and component tokens when their first feature needs them. Expo Router owns navigation in `src/app/`; finance currency rules belong in `src/domain/money/`. Add new device adapters in `src/platform/` when the corresponding capability is implemented.
 
 The current foundation has no finance persistence implementation. Build the next slices when their contracts are approved and tested:
 

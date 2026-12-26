@@ -10,7 +10,7 @@ import {
 } from '../../scripts/codespaces/start-codespace-expo.mjs';
 
 test('compatible consecutive UI revisions preserve the managed process and tunnel decision', (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'tio-metro-runtime-'));
+  const root = mkdtempSync(join(tmpdir(), 'tk-money-metro-runtime-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
   const write = (file, value) => writeFileSync(join(root, file), value);
