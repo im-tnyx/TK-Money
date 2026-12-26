@@ -7,36 +7,31 @@ import { requireBuildProfile, requireDedicatedCertificate, DEVELOPMENT_CERTIFICA
 const head = 'a'.repeat(40), base = 'b'.repeat(40), tree = 'c'.repeat(40);
 const env = Object.freeze({ QA_BUILD_PROFILE: 'google-backup-dev', QA_EXPECTED_SHA: head,
   GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF: 'refs/heads/main', GITHUB_ACTOR: 'im-tnyx',
-  GITHUB_TRIGGERING_ACTOR: 'im-tnyx', GITHUB_RUN_ATTEMPT: '1', GITHUB_REPOSITORY: 'im-tnyx/TK-Money' });
-const selected = Object.freeze({ source: 'pr', platform: 'android', mode: 'build', signing: 'ephemeral',
-  prNumber: '47', head, base });
-const pr = { number: 47, state: 'open', head: { ref: 'feat/data-backup-local', sha: head,
-  repo: { full_name: 'im-tnyx/TK-Money', owner: { id: 271889561 } } }, base: { ref: 'main', sha: base } };
-const api = path => path === 'pulls/47' ? pr : { sha: head, tree: { sha: tree } };
+  GITHUB_TRIGGERING_ACTOR: 'im-tnyx', GITHUB_RUN_ATTEMPT: '1', GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_SHA: head });
+const selected = Object.freeze({ source: 'main', platform: 'android', mode: 'build', signing: 'ephemeral',
+  prNumber: '', head, base: head });
+const api = path => path === 'git/commits/' + head ? { sha: head, tree: { sha: tree } } : null;
 
 test('default standard QA profile preserves existing input combinations without metadata calls', () => {
   assert.deepEqual(requireBuildProfile({ QA_BUILD_PROFILE: 'standard-qa' }, {}, () => { throw Error('unexpected'); }),
     { profile: 'standard-qa', tree: '' });
 });
-test('development profile binds exact owner PR source and Git tree', () => {
+test('development profile requires exact trusted main source and Git tree', () => {
   assert.deepEqual(requireBuildProfile(env, selected, api), { profile: 'google-backup-dev', tree });
 });
 test('unsupported profiles and combinations fail closed', () => {
   for (const profile of ['', 'release', 'Google-Backup-Dev'])
     assert.throws(() => requireBuildProfile({ ...env, QA_BUILD_PROFILE: profile }, selected, api));
-  for (const patch of [{ source: 'main' }, { platform: 'ios' }, { mode: 'release' },
-    { signing: 'persistent-test' }, { prNumber: '48' }, { head: 'd'.repeat(40) }])
+  for (const patch of [{ source: 'pr', prNumber: '47', base }, { platform: 'ios' }, { mode: 'release' },
+    { signing: 'persistent-test' }, { prNumber: '47' }, { head: 'd'.repeat(40) }, {base}])
     assert.throws(() => requireBuildProfile(env, { ...selected, ...patch }, api));
 });
-test('stale SHA, fork, branch and altered tree fail closed', () => {
+test('stale SHA, PR source and altered tree fail closed', () => {
   assert.throws(() => requireBuildProfile({ ...env, QA_EXPECTED_SHA: base }, selected, api));
-  for (const altered of [
-    { ...pr, head: { ...pr.head, ref: 'other' } },
-    { ...pr, head: { ...pr.head, repo: { ...pr.head.repo, full_name: 'attacker/fork' } } },
-    { ...pr, head: { ...pr.head, sha: base } },
-  ]) assert.throws(() => requireBuildProfile(env, selected, path => path === 'pulls/47' ? altered : api(path)));
+  assert.throws(() => requireBuildProfile({ ...env, GITHUB_SHA: base }, selected, api));
+  assert.throws(() => requireBuildProfile(env, { ...selected, source: 'pr', prNumber: '47' }, api));
   assert.throws(() => requireBuildProfile(env, selected,
-    path => path === 'pulls/47' ? pr : { sha: head, tree: { sha: 'invalid' } }));
+    () => ({ sha: head, tree: { sha: 'invalid' } })));
 });
 test('unauthorized actor, ref, event and replay fail closed', () => {
   for (const patch of [{ GITHUB_ACTOR: 'other' }, { GITHUB_TRIGGERING_ACTOR: 'other' },

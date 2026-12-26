@@ -95,7 +95,8 @@ def verify_securestore_xml(backup_document, transfer_document):
         excluded(sections[0])
 
 
-def verify(apk, sdk, debug_graph, release_graph, source, expected_head, expected_tree, expected_lock, dedicated):
+def verify(apk, sdk, debug_graph, release_graph, source, expected_head, expected_tree, expected_lock, dedicated,
+           independently_attested_release=False):
     require(apk.is_file() and apk.stat().st_size > 0, 'APK missing')
     require(re.fullmatch(r'[0-9a-f]{40}', expected_head) and re.fullmatch(r'[0-9a-f]{40}', expected_tree), 'exact source required')
     require(re.fullmatch(r'[0-9a-f]{64}', expected_lock), 'exact lock required')
@@ -134,8 +135,12 @@ def verify(apk, sdk, debug_graph, release_graph, source, expected_head, expected
                 'SecureStore XML not packaged')
         require(archive.testzip() is None, 'APK ZIP CRC failure')
     run(str(bt / 'zipalign'), '-c', '-P', '16', '4', str(apk))
-    debug_text, release_text = debug_graph.read_text(), release_graph.read_text()
-    verify_google_dependency_isolation(debug_text, release_text)
+    debug_text = debug_graph.read_text()
+    if independently_attested_release:
+        verify_google_debug_dependencies(debug_text)
+    else:
+        require(release_graph is not None, 'Release graph required without independent attestation')
+        verify_google_dependency_isolation(debug_text, release_graph.read_text())
     return {'sourceHead': expected_head, 'sourceTree': expected_tree, 'lockSha256': expected_lock,
             'apkSha256': hashlib.sha256(apk.read_bytes()).hexdigest(), 'apkBytes': apk.stat().st_size,
             'certificateSha1': sha1, 'certificateSha256': sha256cert, 'abis': sorted(abis),
@@ -143,12 +148,17 @@ def verify(apk, sdk, debug_graph, release_graph, source, expected_head, expected
 
 
 def verify_google_dependency_isolation(debug_text, release_text):
-    require('BUILD SUCCESSFUL' in debug_text and 'BUILD SUCCESSFUL' in release_text,
-            'dependency graph incomplete')
+    verify_google_debug_dependencies(debug_text)
+    require('BUILD SUCCESSFUL' in release_text, 'dependency graph incomplete')
     for dep in GOOGLE_DEBUG_DEPS:
         coordinate = dep.rsplit(':', 1)[0]
-        require(dep in debug_text and not re.search(re.escape(coordinate) + r'(?=[:\s]|$)', release_text),
+        require(not re.search(re.escape(coordinate) + r'(?=[:\s]|$)', release_text),
                 'Release Google SDK isolation failed')
+
+
+def verify_google_debug_dependencies(debug_text):
+    require('BUILD SUCCESSFUL' in debug_text and all(dep in debug_text for dep in GOOGLE_DEBUG_DEPS),
+            'Debug Google SDK dependency graph incomplete')
 
 
 def main():
@@ -156,7 +166,8 @@ def main():
     parser.add_argument('--apk', type=Path, required=True)
     parser.add_argument('--sdk', type=Path, required=True)
     parser.add_argument('--debug-graph', type=Path, required=True)
-    parser.add_argument('--release-graph', type=Path, required=True)
+    parser.add_argument('--release-graph', type=Path)
+    parser.add_argument('--independently-attested-release', action='store_true')
     parser.add_argument('--source', type=Path)
     parser.add_argument('--head', required=True)
     parser.add_argument('--tree', required=True)
@@ -166,7 +177,8 @@ def main():
     args = parser.parse_args()
     try:
         receipt = verify(args.apk, args.sdk, args.debug_graph, args.release_graph,
-                         args.source, args.head, args.tree, args.lock, args.dedicated)
+                         args.source, args.head, args.tree, args.lock, args.dedicated,
+                         args.independently_attested_release)
         args.output.write_text(json.dumps(receipt, sort_keys=True, indent=2) + '\n')
         print('Google development APK static verification passed.')
     except (ValueError, OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired,

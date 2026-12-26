@@ -505,7 +505,7 @@ jobs:
   google_prepare:
     name: Prepare encrypted four-ABI Google development APK without signing secrets
     needs: admit
-    if: ${{ needs.admit.outputs.profile == 'google-backup-dev' && needs.admit.outputs.source == 'pr' && needs.admit.outputs.signing == 'ephemeral' }}
+    if: ${{ needs.admit.outputs.profile == 'google-backup-dev' && needs.admit.outputs.source == 'main' && needs.admit.outputs.signing == 'ephemeral' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     permissions:
@@ -515,6 +515,7 @@ jobs:
       artifact_id: ${{ steps.input_upload.outputs.artifact-id }}
       cipher_sha256: ${{ steps.encrypt.outputs.cipher_sha256 }}
       lock_digest: ${{ steps.workspace.outputs.lock_digest }}
+      apk_sha256: ${{ steps.build.outputs.apk_sha256 }}
     env:
       CI: 'true'
       EXPO_NO_DOTENV: '1'
@@ -535,7 +536,7 @@ jobs:
           package-manager-cache: false
       - name: Prepare pinned Android toolchain
         run: bash scripts/native/prepare-mobile-qa-toolchain.sh
-      - name: Revalidate and check out exact PR source without credentials
+      - name: Revalidate and check out exact admitted source without credentials
         id: workspace
         env:
           GH_TOKEN: ${{ github.token }}
@@ -600,10 +601,79 @@ jobs:
           include-hidden-files: false
           archive: true
 
+  google_release_attest:
+    name: Independently attest credential-free Google Release graph
+    needs: [admit, google_prepare]
+    if: ${{ needs.admit.outputs.profile == 'google-backup-dev' && needs.admit.outputs.source == 'main' && needs.admit.outputs.signing == 'ephemeral' && needs.google_prepare.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      verified: ${{ steps.measure.outputs.verified }}
+      report: ${{ steps.measure.outputs.report }}
+      report_sha256: ${{ steps.measure.outputs.report_sha256 }}
+      lock_digest: ${{ steps.workspace.outputs.lock_digest }}
+    env:
+      CI: 'true'
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+      TANIK_GOOGLE_DEV_JDK21: '1'
+    steps:
+      - name: Check out trusted main orchestration only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify trusted checkout
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Set up pinned Node and npm
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Prepare pinned Android toolchain
+        run: bash scripts/native/prepare-mobile-qa-toolchain.sh
+      - name: Revalidate and check out exact admitted source without credentials
+        id: workspace
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QA_SOURCE: ${{ inputs.source }}
+          QA_PLATFORM: ${{ inputs.platform }}
+          QA_MODE: ${{ inputs.mode }}
+          QA_SIGNING: ${{ inputs.signing }}
+          QA_PR_NUMBER: ${{ inputs.pr_number }}
+          QA_EXPECTED_SHA: ${{ needs.admit.outputs.head }}
+          ADMITTED_SOURCE: ${{ needs.admit.outputs.source }}
+          ADMITTED_PLATFORM: ${{ needs.admit.outputs.platform }}
+          ADMITTED_MODE: ${{ needs.admit.outputs.mode }}
+          ADMITTED_SIGNING: ${{ needs.admit.outputs.signing }}
+          ADMITTED_HEAD: ${{ needs.admit.outputs.head }}
+          ADMITTED_BASE: ${{ needs.admit.outputs.base }}
+          ADMITTED_PR_NUMBER: ${{ needs.admit.outputs.pr_number }}
+        run: node scripts/native/prepare-mobile-qa-workspace.mjs
+      - name: Derive independent Release graph outside protected signer
+        id: measure
+        env:
+          EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+          EXPO_SLUG: ${{ vars.EXPO_SLUG }}
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+          QA_WORKSPACE: ${{ steps.workspace.outputs.workspace }}
+          SOURCE_SHA: ${{ needs.admit.outputs.head }}
+          SOURCE_TREE: ${{ needs.admit.outputs.tree }}
+          LOCK_DIGEST: ${{ steps.workspace.outputs.lock_digest }}
+          CANDIDATE_SHA256: ${{ needs.google_prepare.outputs.apk_sha256 }}
+        run: |
+          set -euo pipefail
+          test "$(git -C "$QA_WORKSPACE" rev-parse HEAD^{tree})" = "$SOURCE_TREE"
+          bash scripts/native/run-isolated-google-release-attestation.sh \
+            "$QA_WORKSPACE" "$SOURCE_SHA" "$SOURCE_TREE" "$LOCK_DIGEST" "$CANDIDATE_SHA256"
+
   google_sign:
     name: Protected dedicated development signer and encrypted owner delivery
-    needs: [admit, google_prepare]
-    if: ${{ needs.admit.outputs.profile == 'google-backup-dev' && needs.google_prepare.result == 'success' }}
+    needs: [admit, google_prepare, google_release_attest]
+    if: ${{ needs.admit.outputs.profile == 'google-backup-dev' && needs.admit.outputs.source == 'main' && needs.google_prepare.result == 'success' && needs.google_release_attest.result == 'success' && needs.google_release_attest.outputs.verified == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: mobile-development-signing
@@ -663,6 +733,26 @@ jobs:
             throw Error('Protected development signing admission changed.');
           }
           JS
+      - name: Require independent exact-context Release attestation before key access
+        env:
+          ATTESTED: ${{ needs.google_release_attest.outputs.verified }}
+          ATTESTATION: ${{ needs.google_release_attest.outputs.report }}
+          ATTESTATION_SHA256: ${{ needs.google_release_attest.outputs.report_sha256 }}
+          SOURCE_SHA: ${{ needs.admit.outputs.head }}
+          SOURCE_TREE: ${{ needs.admit.outputs.tree }}
+          BUILD_LOCK: ${{ needs.google_prepare.outputs.lock_digest }}
+          ATTESTED_LOCK: ${{ needs.google_release_attest.outputs.lock_digest }}
+          CANDIDATE_SHA256: ${{ needs.google_prepare.outputs.apk_sha256 }}
+        run: |
+          set -euo pipefail
+          test "$ATTESTED" = true
+          test "$BUILD_LOCK" = "$ATTESTED_LOCK"
+          python3 scripts/native/release-graph-attestation.py verify \
+            --encoded "$ATTESTATION" --digest "$ATTESTATION_SHA256" \
+            --head "$SOURCE_SHA" --tree "$SOURCE_TREE" --lock "$BUILD_LOCK" --artifact "$CANDIDATE_SHA256" \
+            --orchestration "$GITHUB_SHA" --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
+            --toolchain node24.22.3-npm11.19.1-jdk21-android37-gradle9.4.1 \
+            --context google-backup-dev:android:build:main:ephemeral
       - name: Download exact encrypted input from this run
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
@@ -691,12 +781,14 @@ jobs:
           SOURCE_SHA: ${{ needs.admit.outputs.head }}
           SOURCE_TREE: ${{ needs.admit.outputs.tree }}
           LOCK_DIGEST: ${{ needs.google_prepare.outputs.lock_digest }}
+          CANDIDATE_SHA256: ${{ needs.google_prepare.outputs.apk_sha256 }}
         run: |
           set -euo pipefail
           plain="$RUNNER_TEMP/tanik-google-plain"
+          test "$(sha256sum "$plain/Tanik-debug.apk" | cut -d ' ' -f1)" = "$CANDIDATE_SHA256"
           python3 scripts/native/verify-google-dev-apk.py \
             --apk "$plain/Tanik-debug.apk" --sdk "$ANDROID_HOME" \
-            --debug-graph "$plain/debug-dependencies.log" --release-graph "$plain/release-dependencies.log" \
+            --debug-graph "$plain/debug-dependencies.log" --independently-attested-release \
             --head "$SOURCE_SHA" --tree "$SOURCE_TREE" --lock "$LOCK_DIGEST" \
             --output "$RUNNER_TEMP/tanik-google-preverify.json"
           python3 - "$plain/build-info.json" "$RUNNER_TEMP/tanik-google-preverify.json" <<'PY'
@@ -721,7 +813,7 @@ jobs:
           python3 scripts/native/verify-google-dev-apk.py \
             --apk "$RUNNER_TEMP/tanik-google-final.apk" --sdk "$ANDROID_HOME" \
             --debug-graph "$RUNNER_TEMP/tanik-google-plain/debug-dependencies.log" \
-            --release-graph "$RUNNER_TEMP/tanik-google-plain/release-dependencies.log" \
+            --independently-attested-release \
             --head "$SOURCE_SHA" --tree "$SOURCE_TREE" --lock "$LOCK_DIGEST" --dedicated \
             --output "$RUNNER_TEMP/tanik-google-final-info.json"
       - name: Encrypt verified final APK for owner before upload

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Trusted-main launcher: selected PR code has a separate UID and no access to
+# Trusted-main launcher: selected build code has a separate UID and no access to
 # modify orchestration, encryption, or Actions upload controls.
 set -euo pipefail
 
@@ -47,13 +47,13 @@ sudo -u "$build_user" env -i \
   EXPO_OWNER="${EXPO_OWNER:-}" EXPO_SLUG="${EXPO_SLUG:-}" EAS_PROJECT_ID="${EAS_PROJECT_ID:-}" \
   bash "$trusted/scripts/native/build-google-dev-apk.sh" "$source_dir" "$head" "$tree" "$lock" "$output" || status=$?
 
-# Kill all remaining PR-owned processes before the trusted identity can read
+# Kill all remaining build-owned processes before the trusted identity can read
 # build output. This also closes any inherited file descriptors to that output.
 sudo pkill -KILL -u "$build_user" 2>/dev/null || true
 if (( status != 0 )); then
-  echo 'Isolated PR build failed; refusing artifact encryption.' >&2
+  echo 'Isolated build failed; refusing artifact encryption.' >&2
   exit "$status"
 fi
 sudo chown -R "$runner_uid:$runner_gid" "$scratch"
 test -f "$output/Tanik-debug.apk"
-printf 'directory=%s\n' "$output" >> "$GITHUB_OUTPUT"
+printf 'directory=%s\napk_sha256=%s\n' "$output" "$(sha256sum "$output/Tanik-debug.apk" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
