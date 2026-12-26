@@ -2,6 +2,22 @@
 # Trusted-main, no-secret measurement on a fresh runner. Build UID cannot write the receipt.
 set -euo pipefail
 
+verify_isolated_source() {
+  local trusted_git=$1 isolated_source=$2 head=$3 tree=$4 lock=$5
+  # Use runner-owned Git metadata, never the build UID's mutable .git/config.
+  test -d "$isolated_source" && test ! -L "$isolated_source"
+  test "$(realpath -e "$isolated_source")" = "$isolated_source"
+  test "$(git --git-dir="$trusted_git" --work-tree="$isolated_source" rev-parse HEAD)" = "$head"
+  test "$(git --git-dir="$trusted_git" --work-tree="$isolated_source" rev-parse HEAD^{tree})" = "$tree"
+  test "$(sha256sum "$isolated_source/package-lock.json" | cut -d ' ' -f1)" = "$lock"
+  test -z "$(git --git-dir="$trusted_git" --work-tree="$isolated_source" status --porcelain=v1 --untracked-files=no)"
+}
+
+if [[ ${1:-} == --verify-isolated-source ]]; then
+  verify_isolated_source "${2:?trusted git dir}" "${3:?isolated source}" "${4:?head}" "${5:?tree}" "${6:?lock}"
+  exit
+fi
+
 if [[ ${1:-} == --child ]]; then
   source_dir=${2:?source}; head=${3:?head}; tree=${4:?tree}; lock=${5:?lock}
   test "$(git -C "$source_dir" rev-parse HEAD)" = "$head"
@@ -44,6 +60,7 @@ fi
 source_dir=$(realpath -e "${1:?source}")
 head=${2:?head}; tree=${3:?tree}; lock=${4:?lock}; artifact=${5:?candidate digest}
 trusted=$(realpath -e "${GITHUB_WORKSPACE:?trusted checkout}")
+trusted_git=$(realpath -e "$(git -C "$trusted" rev-parse --absolute-git-dir)")
 runner_temp=$(realpath -e "${RUNNER_TEMP:?runner temp}")
 [[ "$source_dir" == "$runner_temp"/tanik-mobile-qa-* ]]
 [[ "$source_dir" != "$trusted" ]]
@@ -60,18 +77,28 @@ scratch=$(mktemp -d "$runner_temp/tanik-release-isolated.XXXXXXXX")
 isolated_source="$scratch/tanik-mobile-qa-$head"
 mv -- "$source_dir" "$isolated_source"
 mkdir -m 700 "$scratch/home" "$scratch/tmp"
-sudo chown -R root:root "$trusted"
-sudo chmod -R a-w "$trusted"
-sudo chown -R "$build_user:$build_user" "$scratch"
+chmod 711 "$scratch" # Runner owns this parent; the build UID cannot replace its source path.
+sudo chown "$build_user:$build_user" "$scratch/home" "$scratch/tmp"
+sudo chown -R "$build_user:$build_user" "$isolated_source"
+sudo -u "$build_user" test ! -w "$trusted"
+sudo -u "$build_user" test ! -w "$trusted_git"
 sudo -u "$build_user" test ! -w "$trusted/scripts/native/release-graph-attestation.py"
+sudo -u "$build_user" test -r "$trusted/scripts/native/run-isolated-google-release-attestation.sh"
 sudo -u "$build_user" test ! -w "$GITHUB_OUTPUT"
 graph=$(mktemp "$runner_temp/tanik-release-graph.XXXXXXXX")
 chmod 600 "$graph"
+cleanup_measurement() {
+  sudo pkill -KILL -u "$build_user" 2>/dev/null || true
+  rm -f -- "$graph"
+}
+trap cleanup_measurement EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 status=0
 sudo -u "$build_user" env -i \
   PATH="$PATH" HOME="$scratch/home" TMPDIR="$scratch/tmp" USER="$build_user" LOGNAME="$build_user" \
   CI=true JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_HOME" \
-  RUNNER_TEMP="$scratch" EXPO_OWNER="${EXPO_OWNER:-}" EXPO_SLUG="${EXPO_SLUG:-}" \
+  RUNNER_TEMP="$scratch/tmp" EXPO_OWNER="${EXPO_OWNER:-}" EXPO_SLUG="${EXPO_SLUG:-}" \
   EAS_PROJECT_ID="${EAS_PROJECT_ID:-}" \
   bash "$trusted/scripts/native/run-isolated-google-release-attestation.sh" --child \
     "$isolated_source" "$head" "$tree" "$lock" > "$graph" || status=$?
@@ -80,13 +107,9 @@ if (( status != 0 )); then
   echo 'Independent Release graph measurement failed.' >&2
   exit "$status"
 fi
-test "$(git -C "$isolated_source" rev-parse HEAD)" = "$head"
-test "$(git -C "$isolated_source" rev-parse HEAD^{tree})" = "$tree"
-test "$(sha256sum "$isolated_source/package-lock.json" | cut -d ' ' -f1)" = "$lock"
-test -z "$(git -C "$isolated_source" status --porcelain=v1 --untracked-files=no)"
+verify_isolated_source "$trusted_git" "$isolated_source" "$head" "$tree" "$lock"
 python3 "$trusted/scripts/native/release-graph-attestation.py" create \
   --graph "$graph" --output "$GITHUB_OUTPUT" --head "$head" --tree "$tree" --lock "$lock" \
   --artifact "$artifact" --orchestration "$GITHUB_SHA" --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
   --toolchain node24.22.3-npm11.19.1-jdk21-android37-gradle9.4.1 \
   --context google-backup-dev:android:build:main:ephemeral
-rm -f "$graph"

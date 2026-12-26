@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -14,6 +14,7 @@ const expected = ['--head', head, '--tree', tree, '--lock', lock, '--artifact', 
   '--context', 'google-backup-dev:android:build:main:ephemeral'];
 const clean = 'releaseRuntimeClasspath - Runtime classpath of compilation release.\n+--- project :expo\nBUILD SUCCESSFUL in 7s\n';
 const python = (...args) => spawnSync('python3', ['-B', script, ...args], { encoding: 'utf8', timeout: 5000 });
+const launcherPath = new URL('../../scripts/native/run-isolated-google-release-attestation.sh', import.meta.url).pathname;
 
 function create(graph = clean) {
   const dir = mkdtempSync(join(tmpdir(), 'tanik-attest-'));
@@ -98,12 +99,53 @@ test('untrusted PR clean stdout cannot issue a trusted-main attestation', () => 
 });
 
 test('untrusted UID cannot write trusted orchestration, evidence or Actions output', () => {
-  const launcher = readFileSync(new URL('../../scripts/native/run-isolated-google-release-attestation.sh', import.meta.url), 'utf8');
-  assert.match(launcher, /sudo chown -R root:root "\$trusted"/);
+  const launcher = readFileSync(launcherPath, 'utf8');
+  assert.doesNotMatch(launcher, /sudo chown -R root:root "\$trusted"|sudo chmod -R a-w "\$trusted"/);
+  assert.match(launcher, /chmod 711 "\$scratch"/);
+  assert.match(launcher, /sudo chown -R "\$build_user:\$build_user" "\$isolated_source"/);
+  assert.match(launcher, /sudo -u "\$build_user" test ! -w "\$trusted_git"/);
   assert.match(launcher, /sudo -u "\$build_user" test ! -w "\$GITHUB_OUTPUT"/);
   assert.match(launcher, /sudo -u "\$build_user" env -i/);
+  assert.match(launcher, /RUNNER_TEMP="\$scratch\/tmp"/);
   assert.match(launcher, /> "\$graph"/);
   assert.match(launcher, /sudo pkill -KILL -u "\$build_user"/);
+  assert.match(launcher, /trap cleanup_measurement EXIT/);
+  assert.match(launcher, /verify_isolated_source "\$trusted_git" "\$isolated_source"/);
   assert.match(launcher, /test "\$head" = "\$GITHUB_SHA"/);
   assert.doesNotMatch(launcher.split('env -i')[1].split('bash "\$trusted')[0], /GH_TOKEN|GITHUB_TOKEN|GITHUB_OUTPUT|secrets[.]/);
+});
+
+test('runner-owned Git metadata verifies isolated source despite foreign checkout ownership', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tanik-attest-owner-'));
+  const source = join(dir, 'source'), trusted = join(dir, 'trusted');
+  const git = (...args) => spawnSync('git', args, { cwd: source, encoding: 'utf8' });
+  try {
+    mkdirSync(source); mkdirSync(trusted);
+    assert.equal(git('init', '-q', '-b', 'main').status, 0);
+    assert.equal(git('config', 'user.name', 'Synthetic Fixture').status, 0);
+    assert.equal(git('config', 'user.email', 'fixture@example.invalid').status, 0);
+    writeFileSync(join(source, 'package-lock.json'), '{}\n');
+    writeFileSync(join(source, 'tracked.txt'), 'trusted\n');
+    assert.equal(git('add', '.').status, 0);
+    assert.equal(git('-c', 'commit.gpgsign=false', 'commit', '-qm', 'fixture').status, 0);
+    const head = git('rev-parse', 'HEAD').stdout.trim();
+    const tree = git('rev-parse', 'HEAD^{tree}').stdout.trim();
+    const lock = createHash('sha256').update('{}\n').digest('hex');
+    cpSync(join(source, '.git'), join(trusted, '.git'), { recursive: true });
+    const args = ['--verify-isolated-source', join(trusted, '.git'), source, head, tree, lock];
+    const run = (...a) => spawnSync('bash', [launcherPath, ...a], { encoding: 'utf8' });
+    const foreign = spawnSync('git', ['-C', source, 'rev-parse', 'HEAD'],
+      { encoding: 'utf8', env: { ...process.env, GIT_TEST_ASSUME_DIFFERENT_OWNER: '1' } });
+    assert.equal(foreign.status, 128);
+    assert.match(foreign.stderr, /dubious ownership/);
+    assert.equal(run(...args).status, 0);
+    assert.notEqual(run(...args.slice(0, 3), 'f'.repeat(40), tree, lock).status, 0);
+    assert.notEqual(run(...args.slice(0, 4), 'f'.repeat(40), lock).status, 0);
+    assert.notEqual(run(...args.slice(0, 5), 'f'.repeat(64)).status, 0);
+    writeFileSync(join(source, 'tracked.txt'), 'mutated\n');
+    assert.notEqual(run(...args).status, 0, 'tracked source mutation must fail');
+    writeFileSync(join(source, 'tracked.txt'), 'trusted\n');
+    const moved = join(dir, 'moved'); renameSync(source, moved); symlinkSync(moved, source);
+    assert.notEqual(run(...args).status, 0, 'source path substitution must fail');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
