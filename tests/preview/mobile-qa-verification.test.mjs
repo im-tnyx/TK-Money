@@ -179,6 +179,7 @@ test('actual locked Expo public CA is the only byte-pinned sensitive entry excep
   assert.doesNotThrow(()=>verifySensitiveEntries(['AndroidManifest.xml',policy.path],options));
   assert.throws(()=>verifySensitiveEntries([policy.path]));
   assert.throws(()=>verifySensitiveEntries([policy.path],{...options,expoUpdatesVersion:'58.0.23'}));
+  assert.throws(()=>verifySensitiveEntries([policy.path],{...options,expoUpdatesVersion:'58.0.24'}));
   const changed=Buffer.from(bytes);changed[100]^=1;
   for(const bad of [changed,Buffer.concat([bytes,Buffer.from('extra')]),Buffer.from('-----BEGIN PRIVATE KEY-----')]){
     assert.throws(()=>verifySensitiveEntries([policy.path],{...options,readEntry:()=>bad}),/Unexpected Expo root certificate/);

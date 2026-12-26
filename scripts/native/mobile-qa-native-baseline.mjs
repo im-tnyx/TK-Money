@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 // Trusted policy data: exact main 933575c, reviewed PR40 bc648bb, and
-// the PR26 Expo 58.1.4 lock. Keep each tuple exact.
+// the PR26 Expo 58.1.4 lock and reviewed Expo 58.1.5 patch tuple. Keep each tuple exact.
 // Never obtain compatibility decisions from the selected app's scripts.
 const COMMON = {
   "node_modules/react-native": {
@@ -368,6 +368,165 @@ REVIEWED['58.1.4'] = {
   templateSha256: 'ae6ee819dd6d59016ff37668b2f393603691959b5063184e76a82883a84e0d56'
 };
 
+// Expo 58.1.5 official template 58.0.41; same 60 members and unchanged native host factory.
+// Removed nested Metro records are hoisted; absentPaths prevents mixed layouts.
+const packages5815 = { ...REVIEWED['58.1.4'].packages };
+for (const path of [
+  "node_modules/@expo/metro/node_modules/metro",
+  "node_modules/@expo/metro/node_modules/metro-babel-transformer",
+  "node_modules/@expo/metro/node_modules/metro-cache-key",
+  "node_modules/@expo/metro/node_modules/metro-file-map",
+  "node_modules/@expo/metro/node_modules/metro-minify-terser",
+  "node_modules/@expo/metro/node_modules/metro-transform-plugins",
+  "node_modules/@expo/metro/node_modules/metro-transform-worker",
+  "node_modules/expo-modules-core"
+]) delete packages5815[path];
+Object.assign(packages5815, {
+  "node_modules/@expo/config": {
+    "version": "58.0.14",
+    "resolved": "https://registry.npmjs.org/@expo/config/-/config-58.0.14.tgz",
+    "integrity": "sha512-obHJsFEAtP7YrYejG5Q+YoGHymLuUGUGqMitjVtYhPHVB+L4l9+qYxCaHfm7ZfXEBY+BE4OLDEIU6pWSwYITJg=="
+  },
+  "node_modules/@expo/config-plugins": {
+    "version": "58.0.15",
+    "resolved": "https://registry.npmjs.org/@expo/config-plugins/-/config-plugins-58.0.15.tgz",
+    "integrity": "sha512-la0F9EAxsew/JssBVYqZyryYkBNHl7V40NBlOrL8oKFVTN6KnF5vlcY46Rg9jZyXWk+fc423hI1xJFN9nZpKwg=="
+  },
+  "node_modules/@expo/local-build-cache-provider": {
+    "version": "58.0.14",
+    "resolved": "https://registry.npmjs.org/@expo/local-build-cache-provider/-/local-build-cache-provider-58.0.14.tgz",
+    "integrity": "sha512-blree60hf1B0MW7pNtOBuKVozJP05DdyD8snzVC4FbxYj1G6XMGayGhEoYq/KziK5t7EdR2KO8dtvCOD+PGX8A=="
+  },
+  "node_modules/@expo/metro-config": {
+    "version": "58.0.29",
+    "resolved": "https://registry.npmjs.org/@expo/metro-config/-/metro-config-58.0.29.tgz",
+    "integrity": "sha512-M3Za4KePkkvGl8wIk8xXMYzEG8o6lQ6b4qO7x8infNBTQAZ93UEM8jFS1akJykQsuHbXQaiEnCgx4Ogvz2ZWuw=="
+  },
+  "node_modules/@expo/plist": {
+    "version": "0.10.3",
+    "resolved": "https://registry.npmjs.org/@expo/plist/-/plist-0.10.3.tgz",
+    "integrity": "sha512-gzjViMC/vfSt4UCyATZ1pyGziEFRofN51Ra0I/UwI7FL08dLtfqiW67e1UF1G11jP6B+j45KIgw9hU56xAMTpQ=="
+  },
+  "node_modules/@expo/prebuild-config": {
+    "version": "58.0.22",
+    "resolved": "https://registry.npmjs.org/@expo/prebuild-config/-/prebuild-config-58.0.22.tgz",
+    "integrity": "sha512-RwmC2LiX4os2stj/VqwVMgE7XixjrBYJk1hANQsjtkQsy2eFccqMgKaUlQ1vrYU5mOdT31y8C/jvmOtsbU8A1w=="
+  },
+  "node_modules/babel-preset-expo": {
+    "version": "58.0.32",
+    "resolved": "https://registry.npmjs.org/babel-preset-expo/-/babel-preset-expo-58.0.32.tgz",
+    "integrity": "sha512-3UL7Ycth5Z4r6JcpMFRPZwr6Q6yRaZPQ6NZDO6kkc0YiZoJ7y7lGMnmQ2s+Fno5w6aG42sqJdIAOKe6lbBFSIQ=="
+  },
+  "node_modules/expo": {
+    "version": "58.1.5",
+    "resolved": "https://registry.npmjs.org/expo/-/expo-58.1.5.tgz",
+    "integrity": "sha512-vYxFVvTqlrVqWT2scyO9j2WHxRDIJoJ223puF88Q3CbhSoblrUHBrn9VYGT6vd5hjDvdN4OLCqk+HZvA3OrT9g=="
+  },
+  "node_modules/expo-linking": {
+    "version": "58.0.18",
+    "resolved": "https://registry.npmjs.org/expo-linking/-/expo-linking-58.0.18.tgz",
+    "integrity": "sha512-dx0Ddm8DrpMw4iQ1LgCyJeHZdtTr6Gk2XUEerU0cTg9uSZB7Qr1qiiY/qSNIP2xn7YHfINkrTGM+CO+2LWVqOQ=="
+  },
+  "node_modules/expo-modules-autolinking": {
+    "version": "58.1.1",
+    "resolved": "https://registry.npmjs.org/expo-modules-autolinking/-/expo-modules-autolinking-58.1.1.tgz",
+    "integrity": "sha512-umoAZ5GlzkJvGYzbbyJjjkGmCknvsOiqgIue24wVjvdfxS1TdaTP5u9cMG/8zP6w/jShqz/MZvY9L2F+Bundqw=="
+  },
+  "node_modules/expo-router": {
+    "version": "58.1.2",
+    "resolved": "https://registry.npmjs.org/expo-router/-/expo-router-58.1.2.tgz",
+    "integrity": "sha512-ck8O32DJ1h4z3CZSGxw5R4kmP4HlEZUqbKXyxIhzby5se+OpDo6tIkwuy0y2TJH8r7u0F01rwB1zYQx0HqXaRw=="
+  },
+  "node_modules/expo-splash-screen": {
+    "version": "58.0.16",
+    "resolved": "https://registry.npmjs.org/expo-splash-screen/-/expo-splash-screen-58.0.16.tgz",
+    "integrity": "sha512-CJhjQ9Qlu3PwV7E0T4ehrvKnSNLsIeMe2vZFd/NkqiEZuRd6l5tFjhxG83kccsqOLVToQPk8txpyBidHTHYCXg=="
+  },
+  "node_modules/expo-sqlite": {
+    "version": "58.0.20",
+    "resolved": "https://registry.npmjs.org/expo-sqlite/-/expo-sqlite-58.0.20.tgz",
+    "integrity": "sha512-78ERmsx81Ckxk+RWbjQp/01u0zdeFMZwwvOjDzcRZL3qp4kksD5cYMUzxk1czZZtiPo7e8NEfrl7weLNpwqvLQ=="
+  },
+  "node_modules/expo-updates": {
+    "version": "58.0.25",
+    "resolved": "https://registry.npmjs.org/expo-updates/-/expo-updates-58.0.25.tgz",
+    "integrity": "sha512-ug2uv17Gs9M0a+GzS0VjYRIiO6Zx71Ectcs2n/bahar2/cIgONlQYG7RdqbVy1F4qMtgYy+BXjYDecjBlYAyTQ=="
+  },
+  "node_modules/expo/node_modules/@expo/cli": {
+    "version": "58.1.27",
+    "resolved": "https://registry.npmjs.org/@expo/cli/-/cli-58.1.27.tgz",
+    "integrity": "sha512-toeA/NxUA4BoWAHNY8+DshOSxmMNHEMpCUqA3c1TLYwmBqgeN5AKnCSzIRSRshqfAOQ+FrCgCFJ4R+Jq1WrmeA=="
+  },
+  "node_modules/expo/node_modules/expo-modules-core": {
+    "version": "58.2.4",
+    "resolved": "https://registry.npmjs.org/expo-modules-core/-/expo-modules-core-58.2.4.tgz",
+    "integrity": "sha512-0KVWlRpXLfG0qIfKfVGsSDjfFJPh9HpynSlqufip2U6m8EkJSYy7W8R0w6x7eBfI7ePLPkpyrTXH3+3J3Un7fA=="
+  },
+  "node_modules/metro": {
+    "version": "0.88.2",
+    "resolved": "https://registry.npmjs.org/metro/-/metro-0.88.2.tgz",
+    "integrity": "sha512-50zgYtEdV4R9XSn5zbfM/BWrbtQLcpj6Bhp73duORlgJzHX3LDkNwQylFPV2XopZXzBOsT046vkcoPP9dJcEAA=="
+  },
+  "node_modules/metro-babel-transformer": {
+    "version": "0.88.2",
+    "resolved": "https://registry.npmjs.org/metro-babel-transformer/-/metro-babel-transformer-0.88.2.tgz",
+    "integrity": "sha512-Q5S8vRsdwpR35oAkcjxE2NZxXrYIBJPSKq7uptPn/YdG7iKD+QmN5rglFHr7dtGuRBEEimWya3uSuyULd+3nDg=="
+  },
+  "node_modules/metro-cache-key": {
+    "version": "0.88.2",
+    "resolved": "https://registry.npmjs.org/metro-cache-key/-/metro-cache-key-0.88.2.tgz",
+    "integrity": "sha512-rqFt47fvKPVFUDqxB+8vZV7nuqzLSTJWl56iJ9QMCENszWl2f5ff7jmnxH4hOXb88Zff1N+jnCaD71MiX1gM8Q=="
+  },
+  "node_modules/metro-file-map": {
+    "version": "0.88.2",
+    "resolved": "https://registry.npmjs.org/metro-file-map/-/metro-file-map-0.88.2.tgz",
+    "integrity": "sha512-0xE0q8zfhq7XBAOCLLLD1TQe+OSkpelbehUf/8n4oqKkPwaCuWNJ4NAgbAqgndOLFZEHZwxZlHSY0ngqJ+ztrw=="
+  },
+  "node_modules/metro-minify-terser": {
+    "version": "0.88.2",
+    "resolved": "https://registry.npmjs.org/metro-minify-terser/-/metro-minify-terser-0.88.2.tgz",
+    "integrity": "sha512-kEg8oDKeIUBbnctNpzcnr4PhkIdQE/McTDGZpnjQ622GkacSKjcYmYkfhymNCklciv38ov/f2nqndZrqvf61cg=="
+  },
+  "node_modules/metro-transform-plugins": {
+    "version": "0.88.2",
+    "resolved": "https://registry.npmjs.org/metro-transform-plugins/-/metro-transform-plugins-0.88.2.tgz",
+    "integrity": "sha512-kSqMCcHZUMnZezb9vmM0Foyaok25/ORgjgcDbxqLRbGNG2GHMB5oislVKk7KPXqVL9qp4TZv0/hr8aaw0t+5Pg=="
+  },
+  "node_modules/metro-transform-worker": {
+    "version": "0.88.2",
+    "resolved": "https://registry.npmjs.org/metro-transform-worker/-/metro-transform-worker-0.88.2.tgz",
+    "integrity": "sha512-JCa1rvoNMxIImuphXCEDX4gMD9H++AqrMg6lE+S5zRWZ4c1yyzmi5rEyahi1OBwHfNqerpP958+uAgqphnrLFg=="
+  },
+  "node_modules/react-native-gesture-handler": {
+    "version": "3.5.1",
+    "resolved": "https://registry.npmjs.org/react-native-gesture-handler/-/react-native-gesture-handler-3.5.1.tgz",
+    "integrity": "sha512-2zkQx6LSoYX8Bvw/TM+E5VoCjrH6i7xaaZoK8lASinZy57JbGFf6UYNjwt/57crefvGoqwX5oXIZiHeZ4QlAqg=="
+  },
+  "node_modules/react-native-reanimated": {
+    "version": "4.8.1",
+    "resolved": "https://registry.npmjs.org/react-native-reanimated/-/react-native-reanimated-4.8.1.tgz",
+    "integrity": "sha512-QIyIixleMgdbM7+ZuEUlh6YPmfkszFxJ5TN14jXVNoqI6U5tgdH2AirTldnaMvYO/DUTLoySSL7FYxuFAPqElA=="
+  },
+  "node_modules/react-native-worklets": {
+    "version": "0.14.2",
+    "resolved": "https://registry.npmjs.org/react-native-worklets/-/react-native-worklets-0.14.2.tgz",
+    "integrity": "sha512-BQql/FhHiL0SsbwGd9y2lU0uk5ijDiGWcyIxSCAjVgWigRY5vHIPe5QHDN6BYiS4uu9rEk8BJahVUDBZrW4Bsw=="
+  }
+});
+REVIEWED['58.1.5'] = {
+  direct: { ...REVIEWED['58.1.4'].direct,
+    "expo": "~58.1.5",
+    "expo-linking": "~58.0.18",
+    "expo-router": "~58.1.2",
+    "expo-splash-screen": "~58.0.16",
+    "expo-sqlite": "~58.0.20",
+    "expo-updates": "~58.0.25",
+  },
+  packages: packages5815,
+  absentPaths: ["node_modules/@expo/metro/node_modules/metro","node_modules/@expo/metro/node_modules/metro-babel-transformer","node_modules/@expo/metro/node_modules/metro-cache-key","node_modules/@expo/metro/node_modules/metro-file-map","node_modules/@expo/metro/node_modules/metro-minify-terser","node_modules/@expo/metro/node_modules/metro-transform-plugins","node_modules/@expo/metro/node_modules/metro-transform-worker","node_modules/expo-modules-core"],
+  templateSha256: '0b7fdf04360bd8308ce8c5247e02c52b3cf34d1dd3366262a6a1be4920a84217'
+};
+
 export const EXPO_HOST_FACTORY_PATH = 'node_modules/expo/android/src/main/java/expo/modules/ExpoReactHostFactory.kt';
 export const EXPO_HOST_FACTORY_SHA256 = '559ff74e536599c5a863822bb543766097b9faab01cf6fa876cbcefb426d5430';
 function freeze(value) {
@@ -390,6 +549,8 @@ export function selectNativeBaseline(lock) {
     if (!actual || ['version', 'resolved', 'integrity'].some(key => actual[key] !== expected[key]))
       throw Error('Unsupported locked native baseline: ' + path);
   }
+  for (const path of baseline.absentPaths ?? [])
+    if (Object.hasOwn(lock.packages, path)) throw Error('Unsupported mixed native baseline: ' + path);
   return baseline;
 }
 
