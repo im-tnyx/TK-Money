@@ -17,18 +17,22 @@ check() {
   fi
 }
 
-# Use the hosted runner's JDK 17 and existing SDK license acceptance.
+# Keep QA on JDK 17; the reviewed Google development build opts into JDK 21.
 node_version=$(node -v) || fail 'Read Node version' "$?"
 npm_version=$(npm -v) || fail 'Read npm version' "$?"
 check "Node v24.22.3 (actual: $node_version)" test "$node_version" = 'v24.22.3'
 check "npm 11.19.1 (actual: $npm_version)" test "$npm_version" = '11.19.1'
-export JAVA_HOME="${JAVA_HOME_17_X64:?JDK 17 unavailable}"
+case "${TANIK_GOOGLE_DEV_JDK21:-0}" in
+  0) export JAVA_HOME="${JAVA_HOME_17_X64:?JDK 17 unavailable}"; jdk_major=17 ;;
+  1) export JAVA_HOME="${JAVA_HOME_21_X64:?JDK 21 unavailable}"; jdk_major=21 ;;
+  *) fail 'Unsupported Google development JDK selector' ;;
+esac
 export PATH="$JAVA_HOME/bin:$PATH"
 export ANDROID_HOME="${ANDROID_HOME:?Android SDK unavailable}"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 java_version=$(java -version 2>&1) || fail 'Read JDK version' "$?"
 java_banner=${java_version%%$'\n'*}
-check "JDK 17 (actual: $java_banner)" grep -Eq '^openjdk version "17[.]' <<< "$java_version"
+check "JDK $jdk_major (actual: $java_banner)" grep -Eq "^openjdk version \"$jdk_major[.]" <<< "$java_version"
 sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 check 'SDK manager executable' test -x "$sdk"
 check 'APK analyzer executable' test -x "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"

@@ -36,6 +36,11 @@
       "label": "Expo Go tunnel",
       "onAutoForward": "ignore",
       "visibility": "private"
+    },
+    "8086": {
+      "label": "Private Android development Metro",
+      "onAutoForward": "ignore",
+      "visibility": "private"
     }
   }
 }
