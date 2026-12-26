@@ -336,7 +336,7 @@ test('manual startup retries a cleaned transient failure once and preserves term
 });
 
 test('symlink, malformed PID record and records using unsupported ports fail closed', { skip: process.platform !== 'linux' }, () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tio-record-'));
+  const dir = mkdtempSync(join(tmpdir(), 'tk-money-record-'));
   try {
     const path = join(dir, 'metro.json');
     assert.equal(readManagedRecord(path), null);
@@ -353,7 +353,7 @@ test('symlink, malformed PID record and records using unsupported ports fail clo
 });
 
 test('concurrent lifecycle runs serialize, including after a stale legacy lock', { skip: process.platform !== 'linux' }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tio-lock-'));
+  const dir = mkdtempSync(join(tmpdir(), 'tk-money-lock-'));
   const marker = join(dir, 'startup.lock');
   writeFileSync(marker, '2147483647', { mode: 0o600 });
   const earlier = new Date(Date.now() - 10_000);
@@ -376,7 +376,7 @@ test('concurrent lifecycle runs serialize, including after a stale legacy lock',
 });
 
 test('stale-record cleanup refuses replaced records, occupied ports and reused PIDs', { skip: process.platform !== 'linux' }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tio-stale-record-'));
+  const dir = mkdtempSync(join(tmpdir(), 'tk-money-stale-record-'));
   const path = join(dir, 'metro.json');
   const stale = { ...record, pid: 2147483647 };
   const saved = JSON.stringify(stale);
@@ -411,7 +411,7 @@ test('manual recovery and a simultaneous push share the lock, then the push reus
   const workflow = readFileSync(new URL('../../.github/workflows/expo-pr-preview.yml', import.meta.url), 'utf8');
   assert.match(workflow, /concurrency:\s+group: tk-money-codespaces-pr-preview\s+cancel-in-progress: false/);
   assert.match(workflow, /cancel-in-progress: false/);
-  const dir = mkdtempSync(join(tmpdir(), 'tio-manual-push-'));
+  const dir = mkdtempSync(join(tmpdir(), 'tk-money-manual-push-'));
   const path = join(dir, 'metro.json');
   writeFileSync(path, JSON.stringify({ ...record, pid: 2147483647 }), { mode: 0o600 });
   const events = [];
