@@ -15,13 +15,30 @@ node scripts/governance/check.mjs --docs-only --ref HEAD --path .ai/current.md
 node scripts/governance/check.mjs --snapshot /path/to/local-snapshot.json --ref HEAD
 ```
 
-Choose exactly one mode. `--ref` accepts HEAD or a full 40-character lowercase commit SHA. Repeat `--path` to replace the default documentation selection with explicit Markdown paths. By default, inspect tracked Markdown under .ai/ and .github/, root and nested AGENTS.md; root AGENTS.md and .ai/current.md must exist.
+Choose one mode. Use `--help` for usage. The default inventory includes all tracked Markdown under .ai/ and .github/, every AGENTS.md and 17 mandatory paths listed in CONTRACTS in check.mjs. These cover root policy, product and security documents, the three scoped instruction files, AI context/router/core/template, review, Project, completion, PR template, guard and checker guides. Deletion of a mandatory path fails even when no link references it. Selected documents must be nonempty regular Git blobs. The scanner checks key ATX headings by level and normalized title and checks canonical relative links between entry points. These structural checks cannot resolve conflicting policy prose.
 
-Docs-only mode checks supported single-line inline relative links and image targets against the exact Git tree, and simple Markdown heading/explicit HTML anchors. Relative path escape, missing regular files/directories and symlink targets are reported. Fenced and inline code examples and external URLs are excluded. This is a limited scanner, not a complete CommonMark/GitHub parser: reference-style links, nested or complex link syntax, setext headings and external/pinned URL destinations are not exhaustively checked. Inspect unsupported constructs manually. A docs-only PASS does not include ownership, lifecycle or validation coverage.
+Repeat `--path` for a focused selection. Applicable contracts still run on selected files. `--ref` accepts HEAD or a full lowercase commit SHA. A focused PASS leaves unselected documentation unverified.
+
+### Task placement and continuity
+
+The template check requires its 18 metadata rows, nonempty values, a Blocked phase, an acceptance criteria bullet under scope, and the contribution and validation tables in their respective sections. Use pipe tables with outer pipes, at least three separator dashes and escaped literal pipes. The check verifies the prompts. Verify actual IDs, approval, exact revisions, contributions and test results from the assignment and live evidence. Historical briefs retain their own layout.
+
+The checker resolves a virtual copy at .ai/tasks/example.md by default. Test the intended destination before copying, including a deeper location when applicable.
+
+```bash
+node scripts/governance/check.mjs --docs-only --path .ai/tasks/TEMPLATE.md --template-at .ai/tasks/new.md
+node scripts/governance/check.mjs --docs-only --path .ai/tasks/TEMPLATE.md --template-at .ai/tasks/active/new.md
+```
+
+Both commands are expected to PASS for the current placement-aware template. The nested simulation rebases destinations before checking them. The simulation writes nothing. Existing and archived documents are scanned at their actual paths. The scanner handles single-line inline relative links and images, angle destinations, percent decoding, query removal, Git directories, Markdown heading fragments and simple HTML anchors. It rejects root escapes, absolute paths, invalid encoding, symlink and gitlink targets. Fences, inline code examples and external URLs are excluded. Review reference links, nested Markdown, setext headings, non-Markdown fragments and external destinations manually. Comments are excluded from rendered-link extraction.
+
+- Ready requires verified owner scope, prerequisites, assigned paths and testable criteria. Start from [root instructions](../../AGENTS.md), [workflow](../../.ai/core/workflow.md), live refs and one canonical brief. Record previous and current contributions, expected HEAD, next action and unknown workspace evidence.
+- Test the affected boundaries. For checker changes run fixtures and committed documentation checks. Review net paths and evidence before publication. Record implementer self-review separately from independent review and GitHub approval.
+- For a blocker record the affected operation, reason, responsible owner and next safe step. Done requires verified acceptance, applicable delivery or terminal evidence and authorized reconciliation under the [completion guide](../../.github/POST-MERGE-SYNC.md). No automatic transitions.
 
 ## Assignment snapshot (version 2)
 
-Snapshot v2 is for assignment/publication coordination, not routine agent startup or repository context discovery. An authorized incoming agent may reconstruct context and prepare/test a candidate in an isolated workspace without claiming active remote writer ownership. Keep historical UNKNOWN evidence explicit; the existing Blocked/BLOCKED writer-state checks and required-check mapping are unchanged. Record previous/current agent work and contribution history in the existing task brief, not in a new registry or snapshot schema.
+Snapshot v2 is for assignment/publication coordination, not routine agent startup or repository context discovery. An authorized incoming agent may reconstruct context and prepare/test a candidate in an isolated workspace without claiming active remote writer ownership. Keep historical UNKNOWN evidence explicit; the existing Blocked/BLOCKED writer-state checks and required-check mapping are unchanged. Record previous/current agent work and contribution history in the existing task brief, not in a new registry. The optional Stage 3 receipt below does not replace those fields.
 
 The coordinator supplies a temporary, redacted version 2 JSON snapshot, collected from approved task briefs, exact Git refs, current rules/check evidence, writer assignments, shared-file reservations and canonical Project evidence. Version 1 is deliberately rejected with INVALID_SNAPSHOT: it lacks the approved baseline, delivery scope and ownership evidence needed for actual diff validation. Reconstruct those fields from verified evidence; do not just change the version number. No persisted second registry or package dependency is introduced. Do not commit secrets, credentials or private data. Verify repository identity and fetch/observe the appropriate origin refs separately before running. The checker compares against local refs/remotes/origin/main and refs/remotes/origin/<branch>; those refs are not proof of current remote state. Missing observations, conflicting evidence or incomplete inventory must remain explicit.
 
@@ -124,8 +141,83 @@ The transitions array contains at most one current proposed or observed transiti
 
 Use PENDING_SYNC when Project access or verification is unavailable. This checker validates the consistency of supplied fields; it does not make a transition, infer a canonical item or prove a real merge or acceptance.
 
+## Optional Stage 3 Project reconciliation receipt
+
+Snapshot **version 2 remains version 2**. Existing snapshots and transition checks are unchanged. A coordinator may add `projectReconciliations`, an optional array of **temporary, redacted assertions** for current tasks in `assignments`. It is not a task registry, live Project client, write plan executor or historical migration requirement. Omitting it does not claim that Project #3 was audited. Each row must use an existing `taskId`; duplicate tasks or canonical resources are findings. The checker compares its supplied fields only and labels external verification `REPORTED` because it cannot authenticate the source.
+
+```json
+{
+  "taskId": "example-task",
+  "resource": { "kind": "pr", "key": "https://github.com/im-tnyx/TK-Money/pull/45" },
+  "discovery": { "activeComplete": true, "archivedComplete": true, "creationPlanned": false,
+    "matches": [{ "resourceKey": "https://github.com/im-tnyx/TK-Money/pull/45", "itemAlias": "PR 45 tracking item", "archived": false }] },
+  "lifecycle": { "from": "In Review", "to": "Blocked", "blockerReason": "required evidence pending",
+    "responsibleOwner": "scope owner", "nextAction": "review exact check receipt" },
+  "fields": { "risk": "Medium", "approval": "Pending", "evidence": "Local verified" },
+  "sync": { "state": "PENDING", "desired": { "Status": "Blocked" }, "observed": { "Status": "In Review" },
+    "pendingFields": ["Status"], "lastSuccessfulAt": null, "latestAttemptAt": "2026-12-23T10:00:00Z",
+    "latestAttemptResult": "UNKNOWN", "readBackAt": null },
+  "externalVerification": "REPORTED",
+  "publicReceipt": "PR 45 tracking item; latest attempt unverified, Status pending"
+}
+```
+
+This example is synthetic and must not be pasted as an actual Project receipt. `resource.kind` is issue, pr or draft; Issue/PR keys are canonical public `im-tnyx/TK-Money` GitHub URLs of the matching type, while a draft key is a stable non-path task ID. Enumerate all active and archived pages externally before setting both discovery flags true. Matches are redacted aliases, never raw private node IDs. An archived match prevents creation. Zero matches permits a separately authorized creation only after complete discovery; this checker never creates anything. Ambiguous matches fail. Actual inventory completeness and canonical identity must be verified through authenticated read-only access.
+
+The six `lifecycle` statuses match [Project policy](../../.github/PROJECTS.md#stage-3-lifecycle-and-completion-contract). A Blocked exit needs `blockerResolved: true`, a nonterminal `previousStatus` and a return to that status or Backlog. Done cannot transition directly to Blocked; reopening Done to Backlog requires `reopened`, `scopeReassessed` and `ownershipReassessed` true. Ready requires `scopeApproved`, `prerequisitesChecked`, `acceptanceDefined`; In Progress requires `scopeApproved`, `implementationStarted`; In Review requires `reviewableCandidate` and full `reviewHead` matching the assignment head. Blocked requires blocker reason, responsible owner and next action. For Approved, supply `ownerDecision` and full `approvedHead` equal to `reviewHead`; this remains an unauthenticated assertion. `previousRisk` High/Critical can be lowered only with a nonempty `ownerRiskDecision` assertion. Hosted/Operational verified require corresponding `hostedVerified`/`operationalVerified` assertions. Rejected approval cannot accompany a progressing state.
+
+Done additionally requires `implementationComplete`, `technicalAccepted`, `securityAccepted`, `acceptanceComplete`, `outstandingAcceptance: false`, and completed applicable post-merge/operational gates. For merge-required work add `mergeRequired: true`, `merged: true`, `ownerMergeAuthorized: true`, `postMergeVerified: true`; for non-merge work set `mergeRequired: false` and verify terminal evidence externally. Approved or Not required approval and evidence beyond Not run/Incomplete are necessary classifications, never sufficient proof. The prior `transitions` checks continue to apply independently; do not put contradictory statements in the two arrays.
+
+`sync.desired`/`observed` contain only Status, Risk, Approval or Evidence classifications. Every present value must have that field's allowed scalar classification; a missing observed key differs from a valid value. `pendingFields` must equal the field names whose observed values differ from desired; recompute from a fresh read before retry so a partially applied write is not replayed. `SYNCED` needs a SUCCESS attempt, no pending fields, complete discovery, a typed observed Status matching `lifecycle.to`, and a read-back at or after the attempt, with `lastSuccessfulAt` equal to that read-back time. Risk/Approval/Evidence read-back is required when in `desired`; otherwise those fields may be omitted until deployed. A no-op reconciliation may be SYNCED after actual current Status read-back. FAILED requires a FAILED attempt and outstanding fields. PENDING may have a SUCCESS or UNKNOWN attempt awaiting verification, or null attempt time/result if no write was authorized or attempted; it must name outstanding fields or a supported `pendingReason`: `SCHEMA_UNAVAILABLE`, `ACCESS_UNAVAILABLE`, `DISCOVERY_INCOMPLETE`, `READBACK_UNAVAILABLE`, or `CONFLICT`. A claimed read-back contradicts `READBACK_UNAVAILABLE`; complete discovery contradicts `DISCOVERY_INCOMPLETE`. Retain any earlier last success. READ_ONLY requires no attempted write or desired fields; it does not certify sync. UTC timestamps use ISO 8601 `Z`. The checker checks chronology and consistency, not the actual API response or read-back. No status may be claimed Done while its required sync is pending.
+
+The public receipt check accepts a short ASCII summary with letters, digits, spaces and limited punctuation; percent escapes, base64 padding, backslashes, control characters, nested or unrecognized record keys are unsupported. Match aliases use `PR`, `Issue` or `Task` plus a short public identifier and `tracking item`. This narrow grammar blocks the reproduced encoded-identifier, unsafe-alias and nested-metadata cases without pretending to decode arbitrary formats. It cannot recognize every private fact or unpadded encoding. Inspect the entire receipt and surrounding PR/task content semantically before publication. Never put raw API output, credential values, private draft bodies, sensitive metadata or operational evidence locations into the temporary snapshot or public files. A SHA or hash does not substitute for approval or evidence authenticity. A local PASS does not attest actual Project state, full external discovery, owner approval, field-level read-back, writer exclusivity or operational acceptance. An authenticated reader and the owner must verify those boundaries separately. Finding diagnostics include only code and record location, not receipt contents.
+
 ## Results and trust boundary
+
+The selection field distinguishes inventory and focused scans. Zero-based blockedAssignments and unavailableChecks identify supplied BLOCKED outcomes and UNAVAILABLE check rows even on a consistent audit. An INCOMPLETE report cannot establish coverage. For MISSING_DOC inspect the path and Git mode. For MISSING_HEADING, MISSING_AUTHORITY_LINK or INVALID_TEMPLATE_FIELD inspect the expected section, target or row. For BROKEN_LINK and BROKEN_ANCHOR check the source line and resolved target, including the simulated destination when source is the template.
 
 JSON output identifies the mode, exact inspected commit, coverage, counts and stable finding codes. Exit 0 = PASS for the explicitly selected checks and supplied evidence; exit 1 = findings; exit 2 = incomplete inventory without findings or unusable input/Git evidence. A missing input mode is not a successful full audit. Snapshot PASS means internally consistent supplied evidence and local Git facts, not permission to act, a complete live security audit or a task-level PASS. Never use this output as an automatic merge, bypass, issue closure, Project write or production activation decision.
 
 The [fixture workflow](../../.github/workflows/governance-fixtures.yml) runs candidate tests and a focused documentation smoke check with read-only repository permissions, no persisted checkout credentials and no privileged environment. It is a supplemental signal, not a trusted required check. No new Project automation, scheduler, App, secret, dependency or ruleset is introduced. Any future trusted enforcement, protection of this checker, automatic evidence collector or Project write integration needs separate owner approval and its own trust-boundary review.
+
+## Review remediation and coverage
+
+Structural checks ignore HTML comments across lines, fenced and indented examples and raw pre/script/style/textarea blocks. Finding line numbers retain original source positions. This limited scanner supports top-level ATX headings, pipe tables and inline links. It does not implement CommonMark container parsing, reference links, arbitrary HTML visibility/CSS, multiline inline-code spans or general escaped Markdown punctuation beyond detecting escaped link openers. Keep governance contracts in supported top-level prose. Unsupported constructs require manual review and must not be relied on as evidence.
+
+CONTRACTS is the single code-owned inventory for required paths, headings and authority destinations. Deliberate restructuring requires a reviewed update to the inventory, inbound destinations and fixtures in the same change. Do not derive mandatory paths from files that happen to exist, which would conceal deletions. Template prompts remain code-owned alongside that inventory.
+
+Use repeatable --task paths to inspect actual modern task records explicitly, for example --docs-only --task .ai/tasks/new.md. This checks the existing template metadata labels, populated values and scope/checkpoint/validation/handoff sections. It does not prove the values are current, non-placeholder, authentic or operationally accepted. Select records from the verified current assignment. Historical and archived records continue receiving link validation without a template retrofit. Snapshot v2 remains the mechanism for revision, scope, lifecycle and coordination assertions.
+
+The current workflow runs fixtures and a focused two-document smoke scan. A focused PASS leaves the full inventory unverified. Recommended future CI rollout, requiring separate workflow authorization, is to publish the full scan JSON and exit result as a supplemental read-only signal first, retain all inherited findings, obtain scoped corrections from each writer, then make full-inventory success an acceptance criterion only after a clean baseline is verified. Never hide findings with exclusions or translate findings into success.
+
+### Historical documentation findings
+
+Earlier scans found the SSH login-context brief pointing at a relocated diagnostic task. The owner-authorized correction now targets ../archive/2026/2026-12-06-codespaces-ssh-context.md. Its archive retains delivered-work evidence and open runtime acceptance.
+
+Earlier raw nested template copies produced seven policy link failures, four workflow, two review and one completion. Placement-aware copying now rebases those destinations and the usage link. Raw nested copying remains unsupported. The current commands below pass at both supported depths.
+
+## Placement-aware task copies
+
+The template now opts into placement-aware copying with an explicit marker. Use placeTaskTemplate from check.mjs to create a copy, passing its intended repository-relative destination. The function adjusts supported inline relative destinations from the template directory to the destination directory and preserves fragments. It does not write files. The --template-at simulation uses exactly this transformation before validating every resolved link and anchor against committed objects. Unmarked historical templates still simulate raw copying.
+
+For example, run this from the repository root and redirect the output to the approved new brief path. Fill in the prompts, then commit and validate the actual task record with --task.
+
+```bash
+node --input-type=module -e 'import {readFileSync} from "node:fs"; import {placeTaskTemplate} from "./scripts/governance/check.mjs"; process.stdout.write(placeTaskTemplate(readFileSync(".ai/tasks/TEMPLATE.md","utf8"), ".ai/tasks/active/example.md"));'
+node scripts/governance/check.mjs --docs-only --template-at .ai/tasks/new.md
+node scripts/governance/check.mjs --docs-only --template-at .ai/tasks/active/new.md
+```
+
+Same-depth output retains original links. Nested output rebases the four workflow, two review and one completion destination plus the usage link. Raw nested copying is unsupported. No external-link substitution or link-validation exemption is used. The previously proposed SSH archive correction is now applied under owner authorization. The template is a protected path and requires the existing independent review and human-owner integrity exception procedure if applicable. This does not authorize merge or bypass.
+
+## Supported inline links and source preservation
+
+Validation and transformation share one extractor. It recognizes single-line inline links and images with simple labels, ordinary non-whitespace destinations or angle destinations, optional single-quoted or double-quoted titles, and whitespace around the destination/title. Nested labels, balanced parentheses in destinations, reference links, multiline constructs and arbitrary HTML remain unsupported and unchanged by the transformer.
+
+The extractor exposes original destination offsets and syntax metadata. Targeted replacements preserve every byte outside transformed destinations, including CRLF, labels, angle delimiters, titles and surrounding whitespace. Fenced/indented examples, single-line code spans, HTML comments, pre/script/style/textarea blocks and escaped link openers are excluded. Relative path changes preserve query and fragment suffixes and trailing directory semantics. Encoded paths are decoded for safety and encoded for the resulting relative destination. Fragment-only and query-only local references remain unchanged, as do external URLs and unsafe destinations. Unsafe supported targets still fail validation.
+
+Fence recognition follows the supported top-level portion of [CommonMark 0.31.2 fenced code](https://spec.commonmark.org/0.31.2/#fenced-code-blocks). Up to three leading spaces, at least three matching backticks or tildes, and a closing run at least as long are supported. Backtick info-strings cannot contain backticks. Fence info-strings and contents cannot enter comment state. Fences inside comments remain comment content. Container/list nesting and tab-expanded indentation require manual review.
+
+Independent reviewer artifacts were unavailable in this workspace. The implementation agent reconstructed fourteen assertions from the reported defects, reproducing five PASS and nine FAIL before correction and fourteen PASS afterward. These are reconstructed reproductions, not a claim to have executed the original unavailable harness. Linux evidence does not establish Windows compatibility. The historical Windows symlink EPERM limitation remains separate.
+
+The supported single-line code-span masker compares complete backtick runs and closes a span only with an equal-length run, as described by [CommonMark code spans](https://spec.commonmark.org/0.31.2/#code-spans). A longer run cannot consume a later rendered link. During placement, path segments encode Markdown delimiters such as parentheses, so a decoded `%29` stays a destination character after relocation. Query, fragment, angle and title syntax is preserved. This correction was verified on Linux; Windows behavior remains untested.

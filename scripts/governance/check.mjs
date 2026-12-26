@@ -5,6 +5,9 @@ import { fileURLToPath } from 'node:url';
 
 const SHA = /^[0-9a-f]{40}$/;
 const STATUSES = ['Backlog', 'Ready', 'In Progress', 'In Review', 'Blocked', 'Done'];
+const RISKS = ['Unassessed', 'Low', 'Medium', 'High', 'Critical'];
+const APPROVALS = ['Not required', 'Pending', 'Approved', 'Rejected'];
+const EVIDENCE = ['Not run', 'Local verified', 'Hosted verified', 'Operational verified', 'Incomplete'];
 const RESULTS = ['PASS', 'FAIL', 'PENDING', 'UNAVAILABLE', 'NOT_RUN', 'SKIPPED', 'N/A'];
 const text = v => typeof v === 'string' && v.trim().length > 0;
 const sha = v => typeof v === 'string' && SHA.test(v);
@@ -82,15 +85,59 @@ export function gitReader(cwd = process.cwd()) {
 
 // A deliberately limited inline Markdown scanner, not a full Markdown parser.
 function prose(source) {
-  let fence;
+  let fence, comment = false, raw;
   return source.split(/\r?\n/).map(line => {
-    const m = /^ {0,3}(`{3,}|~{3,})/.exec(line);
-    if (m) {
-      if (!fence) fence = m[1];
-      else if (m[1][0] === fence[0] && m[1].length >= fence.length && /^\s*$/.test(line.slice(m.index + m[0].length))) fence = undefined;
+    if (fence) {
+      const end = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
+      if (end && end[1][0] === fence[0] && end[1].length >= fence.length) fence = undefined;
       return '';
     }
-    return fence ? '' : line;
+    if (raw) {
+      if (new RegExp('</' + raw + '\\s*>', 'i').test(line)) raw = undefined;
+      return '';
+    }
+    if (!comment && /^(?: {4}|\t)/.test(line)) return '';
+    const rawStart = !comment && /^ {0,3}<(pre|script|style|textarea)(?:\s|>)/i.exec(line);
+    if (rawStart) {
+      if (!new RegExp('</' + rawStart[1] + '\\s*>', 'i').test(line)) raw = rawStart[1];
+      return '';
+    }
+    // CommonMark 0.31.2 fences take precedence over prose/comment parsing.
+    const opening = !comment && /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (opening && !(opening[1][0] === '`' && opening[2].includes('`'))) { fence = opening[1]; return ''; }
+    // Preserve line numbers and columns while removing comments across lines.
+    let visible = '', offset = 0;
+    while (offset < line.length) {
+      if (!comment && line[offset] === '`') {
+        const run = /^`+/.exec(line.slice(offset))[0];
+        let close = line.indexOf(run, offset + run.length);
+        while (close >= 0 && (line[close - 1] === '`' || line[close + run.length] === '`')) close = line.indexOf(run, close + run.length);
+        if (close >= 0) {
+          visible += line.slice(offset, close + run.length);
+          offset = close + run.length;
+          continue;
+        }
+      }
+      if (!comment && !line.startsWith('<!--', offset)) { visible += line[offset++]; continue; }
+      const token = line.indexOf(comment ? '-->' : '<!--', offset);
+      if (token < 0) { visible += comment ? ' '.repeat(line.length - offset) : line.slice(offset); break; }
+      const end = token + (comment ? 3 : 4);
+      visible += (comment ? ' '.repeat(token - offset) : line.slice(offset, token)) + ' '.repeat(end - token);
+      comment = !comment; offset = end;
+    }
+    if (raw) {
+      if (new RegExp('</' + raw + '\\s*>', 'i').test(visible)) raw = undefined;
+      return '';
+    }
+    const html = /^ {0,3}<(pre|script|style|textarea)(?:\s|>)/i.exec(visible);
+    if (html) {
+      if (!new RegExp('</' + html[1] + '\\s*>', 'i').test(visible)) raw = html[1];
+      return '';
+    }
+    if (/^(?: {4}|\t)/.test(visible)) return '';
+    const start = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(visible);
+    if (start && !(start[1][0] === '`' && start[2].includes('`'))) { fence = start[1]; return ''; }
+    return visible;
   });
 }
 function headings(source) {
@@ -109,44 +156,384 @@ function headings(source) {
   }
   return result;
 }
+const TEMPLATE = '.ai/tasks/TEMPLATE.md';
+// Shared, source-offset extraction for the supported single-line inline grammar.
+// Masking keeps UTF-16 offsets identical to source, including CRLF and code spans.
+function supportedLinks(source) {
+  const original = source.split(/\r?\n/), visible = prose(source);
+  const result = [];
+  let offset = 0;
+  for (let lineNumber = 0; lineNumber < original.length; lineNumber++) {
+    const line = original[lineNumber];
+    let mask = (visible[lineNumber] ?? '').padEnd(line.length, ' ');
+    // A code span closes only at a complete run of exactly the opening length.
+    for (let i = 0; i < mask.length;) {
+      if (mask[i] !== '`') { i++; continue; }
+      let end = i + 1;
+      while (mask[end] === '`') end++;
+      const width = end - i;
+      let close = end;
+      while (close < mask.length) {
+        if (mask[close] !== '`') { close++; continue; }
+        let after = close + 1;
+        while (mask[after] === '`') after++;
+        if (after - close === width) break;
+        close = after;
+      }
+      if (close === mask.length) { i = end; continue; }
+      mask = mask.slice(0, i) + ' '.repeat(close + width - i) + mask.slice(close + width);
+      i = close + width;
+    }
+    const pattern = /!?\[[^\[\]\n]*\]\(\s*(?:<([^<>\n]*)>|([^\s()<>]+))(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?[ \t]*\)/g;
+    for (const match of mask.matchAll(pattern)) {
+      const prefix = mask.slice(0, match.index);
+      if ((/\\+$/.exec(prefix)?.[0].length ?? 0) % 2) continue;
+      const target = match[1] ?? match[2];
+      const angle = match[1] !== undefined;
+      const opening = match[0].indexOf('](') + 2;
+      const leading = /^\s*/.exec(match[0].slice(opening))[0].length;
+      const start = offset + match.index + opening + leading + (angle ? 1 : 0);
+      result.push({ target, start, end: start + target.length, angle,
+        image: match[0].startsWith('!'), line: lineNumber + 1 });
+    }
+    offset += line.length + (source.slice(offset + line.length, offset + line.length + 2) === '\r\n' ? 2 : 1);
+  }
+  return result;
+}
+function localTarget(raw) {
+  const hash = raw.indexOf('#'), query = raw.indexOf('?');
+  const stop = Math.min(...[hash, query, raw.length].filter(n => n >= 0));
+  const part = decodeURIComponent(raw.slice(0, stop));
+  const fragment = hash < 0 ? '' : decodeURIComponent(raw.slice(hash + 1));
+  if (part.startsWith('/') || /[\\\x00-\x1f\x7f]/.test(part)) throw new Error('Invalid target');
+  return { part, fragment, suffix: raw.slice(stop), directory: part.endsWith('/') || /(?:^|\/)\.\.?$/.test(part) };
+}
+const externalTarget = raw => /^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith('//');
+export function placeTaskTemplate(source, destination) {
+  if (!validPath(destination) || !destination.startsWith('.ai/tasks/') || !destination.endsWith('.md') || destination === TEMPLATE) throw new Error('Invalid task destination');
+  if (!source.includes('<!-- placement-aware-task-template -->') || posix.dirname(destination) === posix.dirname(TEMPLATE)) return source;
+  const edits = [];
+  for (const link of supportedLinks(source)) {
+    if (externalTarget(link.target)) continue;
+    try {
+      const { part, suffix, directory } = localTarget(link.target);
+      if (!part) continue;
+      const resolved = posix.normalize(posix.join(posix.dirname(TEMPLATE), part)).replace(/\/$/, '');
+      if (resolved !== '.' && !validPath(resolved)) continue;
+      const relative = posix.relative(posix.dirname(destination), resolved) || '.';
+      const path = relative.split('/').map(segment => encodeURIComponent(segment)
+        .replace(/[!'()*]/g, character => '%' + character.charCodeAt(0).toString(16).toUpperCase())).join('/');
+      edits.push({ ...link, replacement: path + (directory && !path.endsWith('/') ? '/' : '') + suffix });
+    } catch { /* Leave unsafe input visible for validation, without normalization. */ }
+  }
+  for (const edit of edits.reverse()) source = source.slice(0, edit.start) + edit.replacement + source.slice(edit.end);
+  return source;
+}
+const WORKFLOW = '.ai/core/workflow.md';
+const CONTRACTS = new Map(Object.entries({
+  'AGENTS.md': ['## Start or resume a task', '## Git and publication'],
+  'README.md': ['## Project vision'],
+  'SECURITY.md': ['## Report a vulnerability'],
+  '.ai/README.md': ['# TK Money AI context'],
+  '.ai/current.md': ['# Current task'],
+  '.ai/core/finance.md': ['# Finance rules'],
+  [WORKFLOW]: ['### Startup discovery and checkpoint sync', '### Transfer acceptance evidence',
+    '### Status and required-check mapping', '## Merge authorization'],
+  [TEMPLATE]: ['## Required context', '## Scope and decisions', '## Current checkpoint', '## Validation and review', '## Handoff'],
+  '.github/REVIEW_GUIDE.md': ['## Pre-PR owner confirmation', '## Pre-merge owner confirmation'],
+  '.github/PROJECTS.md': ['## Status mapping', '## Tracking and checkpoints'],
+  '.github/POST-MERGE-SYNC.md': ['## Non-merge completion'],
+  '.github/PULL_REQUEST_TEMPLATE.md': ['## Purpose and scope', '## Validation', '## Review and merge'],
+  'docs/commit-attribution-guard.md': ['## Changes to protected files'],
+  'scripts/governance/README.md': ['## Assignment snapshot (version 2)', '## Results and trust boundary'],
+  'src/data/AGENTS.md': ['# Data boundary instructions'],
+  'src/features/AGENTS.md': ['# Feature implementation instructions'],
+  'src/shared/AGENTS.md': ['# Shared UI and preference instructions'],
+}));
+// One code-owned inventory. Moving a required file requires a reviewed path,
+// heading and inbound route update here plus corresponding regression fixtures.
+for (const [path, headings] of CONTRACTS) CONTRACTS.set(path, { headings, targets: [] });
+for (const [path, targets] of [
+  ['AGENTS.md', ['.ai/README.md', '.ai/current.md', WORKFLOW, TEMPLATE, 'SECURITY.md']],
+  ['.ai/README.md', ['AGENTS.md', '.ai/current.md', WORKFLOW, TEMPLATE]],
+  [WORKFLOW, ['AGENTS.md', TEMPLATE]],
+  ['.ai/current.md', [WORKFLOW]],
+  [TEMPLATE, [WORKFLOW, '.github/REVIEW_GUIDE.md', '.github/POST-MERGE-SYNC.md']],
+]) {
+  CONTRACTS.set(path, { headings: CONTRACTS.get(path).headings, targets });
+}
+
+const fields = ['Task phase', 'Objective', 'Task / assignment ID', 'Planning / review agent',
+  'Current implementation agent / coordinator', 'Previous agent / handoff state', 'Previous agent work',
+  'Current agent work', 'Pending work / next action', 'Context / Development / Publication / Security',
+  'Approval evidence', 'Branch / base SHA / observed HEAD', 'Last commit agent / SHA', 'PR / canonical tracker',
+  'Checkpoint publication sync', 'PR creation decision', 'Project status / metadata', 'Project sync'];
+const normalize = s => s.trim().replace(/\s+/g, ' ').toLowerCase();
+
+// Optional Snapshot v2 assertions. These check a redacted coordinator receipt,
+// never GitHub's Project, an owner decision, or the completeness of a live query.
+export function checkProjectReconciliations(records) {
+  const issues = [], add = (code, at) => issues.push({ code, at });
+  if (!Array.isArray(records)) return [{ code: 'INVALID_PROJECT_RECONCILIATIONS', at: 'projectReconciliations' }];
+  const seen = new Set();
+  const allowed = {
+    Backlog: ['Backlog', 'Ready', 'Blocked'], Ready: ['Ready', 'In Progress', 'Backlog', 'Blocked'],
+    'In Progress': ['In Progress', 'In Review', 'Ready', 'Blocked'],
+    'In Review': ['In Review', 'In Progress', 'Blocked', 'Done'],
+    Blocked: ['Blocked', 'Backlog', 'Ready', 'In Progress', 'In Review'], Done: ['Done', 'Backlog'],
+  };
+  const time = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value) && !Number.isNaN(Date.parse(value));
+  const publicUrl = value => typeof value === 'string' && /^https:\/\/github\.com\/im-tnyx\/TK-Money\/(?:issues|pull)\/[1-9]\d*$/.test(value);
+  const onlyKeys = (value, keys) => Object.keys(value).every(key => keys.includes(key));
+  // Public strings have a deliberately small grammar. Encoded or ambiguous
+  // representations are unsupported; semantic privacy review remains external.
+  const safeReceipt = value => text(value) && value.length <= 240 &&
+    /^[A-Za-z0-9 .,:;#()/+\-]+$/.test(value) &&
+    !/(?:PVT(?:I|F|SSF|IF)?_[A-Za-z0-9]+|github_pat_|gh[pousr]_[A-Za-z0-9]+|Bearer\s+\S+|https?:\/\/[^\s]*\/projects\/\d+\/(?:views|items)\/)/i.test(value);
+  const safeAlias = value => typeof value === 'string' &&
+    /^(?:PR|Issue|Task) [#A-Za-z0-9-]{1,40} tracking item$/.test(value);
+  const publicShape = r => onlyKeys(r, ['taskId', 'resource', 'discovery', 'lifecycle', 'fields', 'sync',
+    'publicReceipt', 'externalVerification', 'previousRisk', 'ownerRiskDecision']) &&
+    onlyKeys(r.resource, ['kind', 'key']) &&
+    onlyKeys(r.discovery, ['activeComplete', 'archivedComplete', 'creationPlanned', 'matches']) &&
+    r.discovery.matches.every(m => object(m) && onlyKeys(m, ['resourceKey', 'itemAlias', 'archived']) && safeAlias(m.itemAlias)) &&
+    onlyKeys(r.fields, ['risk', 'approval', 'evidence']) &&
+    onlyKeys(r.sync, ['state', 'desired', 'observed', 'pendingFields', 'pendingReason',
+      'lastSuccessfulAt', 'latestAttemptAt', 'latestAttemptResult', 'readBackAt']) &&
+    onlyKeys(r.lifecycle, ['from', 'to', 'previousStatus', 'blockerResolved', 'blockerReason',
+      'responsibleOwner', 'nextAction', 'scopeApproved', 'prerequisitesChecked',
+      'acceptanceDefined', 'implementationStarted', 'reviewHead', 'reviewableCandidate',
+      'ownerDecision', 'approvedHead', 'operationalVerified', 'hostedVerified',
+      'implementationComplete', 'technicalAccepted', 'securityAccepted', 'acceptanceComplete',
+      'outstandingAcceptance', 'operationalRequired', 'merged', 'ownerMergeAuthorized',
+      'mergeRequired', 'postMergeVerified', 'technicalReview', 'terminalEvidence',
+      'reopened', 'scopeReassessed', 'ownershipReassessed']) &&
+    Object.values(r.lifecycle).every(value => !object(value) && !Array.isArray(value));
+  for (const [i, r] of records.entries()) {
+    const at = `projectReconciliations[${i}]`;
+    if (!object(r) || !text(r.taskId) || !object(r.resource) || !['issue', 'pr', 'draft'].includes(r.resource.kind) ||
+        !(r.resource.kind === 'draft' ? text(r.resource.key) && !r.resource.key.includes('/') :
+          publicUrl(r.resource.key) && r.resource.key.includes(r.resource.kind === 'issue' ? '/issues/' : '/pull/')) ||
+        !object(r.discovery) || typeof r.discovery.activeComplete !== 'boolean' || typeof r.discovery.archivedComplete !== 'boolean' ||
+        !Array.isArray(r.discovery.matches) || typeof r.discovery.creationPlanned !== 'boolean' ||
+        !object(r.lifecycle) || !STATUSES.includes(r.lifecycle.from) || !STATUSES.includes(r.lifecycle.to) ||
+        !object(r.fields) || !RISKS.includes(r.fields.risk) || !APPROVALS.includes(r.fields.approval) ||
+        !EVIDENCE.includes(r.fields.evidence) || !object(r.sync) ||
+        !['READ_ONLY', 'PENDING', 'FAILED', 'SYNCED'].includes(r.sync.state) ||
+        !object(r.sync.desired) || !object(r.sync.observed) || !Array.isArray(r.sync.pendingFields) ||
+        !text(r.publicReceipt)) { add('INVALID_PROJECT_RECORD', at); continue; }
+    if (seen.has(r.taskId) || seen.has(r.resource.key)) add('DUPLICATE_PROJECT_RECORD', at);
+    seen.add(r.taskId); seen.add(r.resource.key);
+    const d = r.discovery, l = r.lifecycle, f = r.fields, s = r.sync;
+    if (!safeReceipt(r.publicReceipt) || !publicShape(r)) add('UNSAFE_PUBLIC_RECEIPT', at);
+    if (!d.activeComplete || !d.archivedComplete) add('INCOMPLETE_PROJECT_DISCOVERY', at);
+    if (d.matches.some(m => !object(m) || m.resourceKey !== r.resource.key || !text(m.itemAlias) || typeof m.archived !== 'boolean') ||
+        d.matches.length > 1 || (d.matches.length && d.creationPlanned) ||
+        (d.creationPlanned && (!d.activeComplete || !d.archivedComplete))) add('UNSAFE_PROJECT_CREATION', at);
+    if (!allowed[l.from].includes(l.to)) add('INVALID_PROJECT_LIFECYCLE', at);
+    if (l.from === 'Done' && l.to === 'Backlog' &&
+        (l.reopened !== true || l.scopeReassessed !== true || l.ownershipReassessed !== true)) add('INVALID_PROJECT_REOPEN', at);
+    if (l.from === 'Blocked' && l.to !== 'Blocked' &&
+        (l.blockerResolved !== true || !STATUSES.includes(l.previousStatus) || ['Blocked', 'Done'].includes(l.previousStatus) ||
+         (l.to !== l.previousStatus && l.to !== 'Backlog'))) add('BLOCKED_OVERWRITE', at);
+    if (l.to === 'Blocked' && (!text(l.blockerReason) || !text(l.responsibleOwner) || !text(l.nextAction))) add('MISSING_PROJECT_BLOCKER', at);
+    if (l.to === 'Ready' && (l.scopeApproved !== true || l.prerequisitesChecked !== true || l.acceptanceDefined !== true)) add('MISSING_PROJECT_PREREQUISITES', at);
+    if (l.to === 'In Progress' && (l.scopeApproved !== true || l.implementationStarted !== true)) add('MISSING_PROJECT_IMPLEMENTATION', at);
+    if (l.to === 'In Review' && (!sha(l.reviewHead) || l.reviewableCandidate !== true)) add('MISSING_PROJECT_REVIEW', at);
+    if (f.approval === 'Approved' && (!text(l.ownerDecision) || !sha(l.approvedHead) || l.approvedHead !== l.reviewHead)) add('UNSUPPORTED_PROJECT_APPROVAL', at);
+    if (f.approval === 'Rejected' && !['Blocked', 'Backlog'].includes(l.to)) add('INVALID_PROJECT_FIELDS', at);
+    if (f.evidence === 'Operational verified' && l.operationalVerified !== true) add('UNSUPPORTED_PROJECT_EVIDENCE', at);
+    if (f.evidence === 'Hosted verified' && l.hostedVerified !== true) add('UNSUPPORTED_PROJECT_EVIDENCE', at);
+    if (RISKS.includes(r.previousRisk) && ['High', 'Critical'].includes(r.previousRisk) &&
+        RISKS.indexOf(f.risk) < RISKS.indexOf(r.previousRisk) && !text(r.ownerRiskDecision)) add('UNAUTHORIZED_RISK_DOWNGRADE', at);
+    if (r.externalVerification !== 'REPORTED') add('UNSUPPORTED_EXTERNAL_VERIFICATION', at);
+    if (l.to === 'Done' && (l.implementationComplete !== true || l.technicalAccepted !== true ||
+        l.securityAccepted !== true || l.acceptanceComplete !== true || l.outstandingAcceptance !== false ||
+        (l.mergeRequired === true && l.postMergeVerified !== true) || (l.operationalRequired === true && l.operationalVerified !== true) ||
+        !['Approved', 'Not required'].includes(f.approval) || ['Not run', 'Incomplete'].includes(f.evidence) ||
+        !sha(l.reviewHead) || !text(l.technicalReview) ||
+        (l.mergeRequired === false && !text(l.terminalEvidence)) ||
+        (l.mergeRequired !== false && (l.mergeRequired !== true || l.merged !== true || l.ownerMergeAuthorized !== true)))) {
+      add('PREMATURE_PROJECT_DONE', at);
+    }
+    const keys = Object.keys(s.desired);
+    if (keys.some(k => !['Status', 'Risk', 'Approval', 'Evidence'].includes(k)) ||
+        Object.keys(s.observed).some(k => !['Status', 'Risk', 'Approval', 'Evidence'].includes(k)) ||
+        (s.desired.Status !== undefined && s.desired.Status !== l.to) ||
+        (s.desired.Risk !== undefined && s.desired.Risk !== f.risk) ||
+        (s.desired.Approval !== undefined && s.desired.Approval !== f.approval) ||
+        (s.desired.Evidence !== undefined && s.desired.Evidence !== f.evidence) ||
+        (l.to === 'Done' && s.desired.Status !== 'Done') ||
+        keys.some(k => k === 'Status' && !STATUSES.includes(s.desired[k])) ||
+        keys.some(k => k === 'Risk' && !RISKS.includes(s.desired[k])) ||
+        keys.some(k => k === 'Approval' && !APPROVALS.includes(s.desired[k])) ||
+        keys.some(k => k === 'Evidence' && !EVIDENCE.includes(s.desired[k]))) add('INVALID_PROJECT_FIELD_DELTA', at);
+    for (const [key, value] of Object.entries(s.observed)) {
+      const options = { Status: STATUSES, Risk: RISKS, Approval: APPROVALS, Evidence: EVIDENCE }[key];
+      if (!options?.includes(value)) add('INVALID_PROJECT_OBSERVED_FIELD', at);
+    }
+    const pending = keys.filter(k => s.observed[k] !== s.desired[k]).sort();
+    if (new Set(s.pendingFields).size !== s.pendingFields.length ||
+        JSON.stringify([...s.pendingFields].sort()) !== JSON.stringify(pending)) add('INVALID_PROJECT_PENDING_FIELDS', at);
+    if (s.lastSuccessfulAt !== null && !time(s.lastSuccessfulAt)) add('INVALID_PROJECT_SYNC_TIME', at);
+    if (s.latestAttemptAt !== null && !time(s.latestAttemptAt)) add('INVALID_PROJECT_SYNC_TIME', at);
+    if (s.readBackAt !== null && !time(s.readBackAt)) add('INVALID_PROJECT_SYNC_TIME', at);
+    if (time(s.latestAttemptAt) && time(s.lastSuccessfulAt) && Date.parse(s.lastSuccessfulAt) > Date.parse(s.latestAttemptAt) && s.state !== 'SYNCED') add('INVALID_PROJECT_SYNC_TIME', at);
+    if (s.state === 'READ_ONLY') {
+      if (s.latestAttemptAt !== null || s.latestAttemptResult !== null || keys.length || s.readBackAt !== null) add('INVALID_READ_ONLY_SYNC', at);
+    } else if (s.state === 'PENDING' && s.latestAttemptAt === null && s.latestAttemptResult === null) {
+      if (s.readBackAt !== null) add('INVALID_PROJECT_ATTEMPT', at);
+    } else if (!time(s.latestAttemptAt) || !['SUCCESS', 'FAILED', 'UNKNOWN'].includes(s.latestAttemptResult) ||
+        (s.state === 'FAILED' && s.latestAttemptResult !== 'FAILED') ||
+        (s.state === 'PENDING' && s.latestAttemptResult === 'FAILED')) add('INVALID_PROJECT_ATTEMPT', at);
+    const pendingReasons = ['SCHEMA_UNAVAILABLE', 'ACCESS_UNAVAILABLE', 'DISCOVERY_INCOMPLETE', 'READBACK_UNAVAILABLE', 'CONFLICT'];
+    if (s.pendingReason !== undefined && (s.state !== 'PENDING' || !pendingReasons.includes(s.pendingReason) ||
+        (s.pendingReason === 'DISCOVERY_INCOMPLETE' && d.activeComplete && d.archivedComplete) ||
+        (s.pendingReason === 'READBACK_UNAVAILABLE' && time(s.readBackAt)))) add('UNJUSTIFIED_PROJECT_PENDING', at);
+    if (s.state === 'PENDING' && !pending.length && !pendingReasons.includes(s.pendingReason)) add('UNJUSTIFIED_PROJECT_PENDING', at);
+    if (s.state === 'FAILED' && !pending.length) add('UNJUSTIFIED_PROJECT_PENDING', at);
+    if (time(s.readBackAt) && time(s.latestAttemptAt) && Date.parse(s.readBackAt) < Date.parse(s.latestAttemptAt)) add('STALE_PROJECT_READBACK', at);
+    if (s.state === 'SYNCED' && (pending.length || d.matches.length !== 1 || d.creationPlanned || !d.activeComplete || !d.archivedComplete ||
+        !STATUSES.includes(s.observed.Status) || s.observed.Status !== l.to ||
+        Object.entries(s.observed).some(([key, value]) =>
+          ({ Risk: f.risk, Approval: f.approval, Evidence: f.evidence })[key] !== undefined &&
+          ({ Risk: f.risk, Approval: f.approval, Evidence: f.evidence })[key] !== value) ||
+        s.latestAttemptResult !== 'SUCCESS' || !time(s.readBackAt) || !time(s.lastSuccessfulAt) ||
+        s.lastSuccessfulAt !== s.readBackAt || Date.parse(s.readBackAt) < Date.parse(s.latestAttemptAt))) add('UNVERIFIED_PROJECT_SYNC', at);
+    if (s.state !== 'SYNCED' && l.to === 'Done') add('PROJECT_SYNC_PENDING_COMPLETION', at);
+  }
+  return issues;
+}
+
+function checkStructure(path, lines, issues) {
+  const report = (code, expected) => issues.push({ code, path, expected });
+  const titles = new Set(lines.filter(l => /^ {0,3}#{1,6}\s/.test(l))
+    .map(l => normalize(l.replace(/\s+#+\s*$/, ''))));
+  for (const title of CONTRACTS.get(path)?.headings ?? []) {
+    if (!titles.has(normalize(title))) report('MISSING_HEADING', title);
+  }
+  if (path !== TEMPLATE) return;
+  const tables = [
+    ['', 'Field|Value'],
+    ['## Current checkpoint', 'Agent / session|Contribution / completed work|State|Commit / evidence'],
+    ['## Validation and review', 'Criterion / check|Actual outcome|Tested SHA / environment|Evidence or gap'],
+  ];
+  const cells = line => /^ {0,3}\|.*\|\s*$/.test(line)
+    ? line.trim().slice(1, -1).split(/(?<!\\)\|/).map(normalize) : [];
+  let section = '', rows = [], acceptance = false;
+  const found = new Set();
+  for (let i = 0; i < lines.length; i++) {
+    if (/^ {0,3}##\s/.test(lines[i])) section = normalize(lines[i].replace(/\s+#+\s*$/, ''));
+    if (section === '## scope and decisions' && /^ {0,3}- .*\bacceptance criteria\b/i.test(lines[i])) acceptance = true;
+    const header = cells(lines[i]);
+    if (!header.length) continue;
+    const contract = tables.find(([title, labels]) => normalize(title) === section && normalize(labels) === header.join('|'));
+    if (!contract) continue;
+    const rule = cells(lines[i + 1] ?? '');
+    if (rule.length !== header.length || !rule.every(cell => /^:?-{3,}:?$/.test(cell))) continue;
+    const data = [];
+    for (let j = i + 2; j < lines.length; j++) {
+      const row = cells(lines[j]);
+      if (!row.length) break;
+      data.push(row);
+    }
+    if (!data.length || data.some(row => row.length !== header.length || !row.every(text))) {
+      report('INVALID_TEMPLATE_ROW', contract[1]);
+    }
+    if (found.has(contract)) report('DUPLICATE_TABLE', contract[1]);
+    found.add(contract);
+    if (!section) rows = data;
+  }
+  for (const table of tables) if (!found.has(table)) report('MISSING_TABLE', table[1]);
+  for (const field of fields) {
+    const matches = rows.filter(row => row[0] === normalize(field));
+    if (matches.length !== 1 || !matches[0][1]) report('INVALID_TEMPLATE_FIELD', field);
+    if (field === 'Task phase' && !/\bblocked\b/.test(matches[0]?.[1] ?? '')) report('MISSING_BLOCKED_PHASE', field);
+  }
+  if (!acceptance) report('MISSING_ACCEPTANCE', 'Acceptance criteria');
+}
+
 const governanceDoc = p => p.endsWith('.md') && (p === 'AGENTS.md' || p.endsWith('/AGENTS.md') ||
   p.startsWith('.ai/') || p.startsWith('.github/'));
-export function checkDocs(git, ref, requested = []) {
+export function checkDocs(git, ref, requested = [], templateAt, tasks = []) {
   const tree = git.tree(ref), issues = [], anchors = new Map();
-  const paths = [...new Set(requested.length ? requested : ['AGENTS.md', '.ai/current.md', ...[...tree.keys()].filter(governanceDoc)])].sort();
+  const paths = [...new Set(requested.length ? requested : [...CONTRACTS.keys(), ...[...tree.keys()].filter(governanceDoc)])].sort();
+  if (templateAt && !paths.includes(TEMPLATE)) paths.push(TEMPLATE);
+  for (const task of tasks) if (!paths.includes(task)) paths.push(task);
   let links = 0, checkedAnchors = 0;
   for (const path of paths) {
     if (!validPath(path) || !path.endsWith('.md') || !regular(tree.get(path))) {
-      issues.push({ code: 'MISSING_DOC', path }); continue;
+      issues.push({ code: 'MISSING_DOC', path, expected: 'regular committed Markdown blob' }); continue;
     }
     const lines = prose(git.read(ref, path));
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].replace(/(`+)(.*?)\1/g, '');
-      for (const m of line.matchAll(/!?\[[^\]]*\]\(\s*(?:<([^<>]+)>|([^\s()]+))(?:\s+["'][^"']*["'])?\s*\)/g)) {
-        const raw = m[1] ?? m[2];
-        if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith('//')) continue;
+    if (!lines.some(text)) issues.push({ code: 'EMPTY_DOC', path });
+    checkStructure(path, lines, issues);
+    if (tasks.includes(path)) {
+      if (!path.startsWith('.ai/tasks/') || path === TEMPLATE) issues.push({ code: 'INVALID_ACTIVE_TASK', path });
+      for (const title of ['## Scope and decisions', '## Current checkpoint', '## Validation and review', '## Handoff']) {
+        if (!lines.some(line => normalize(line) === normalize(title))) issues.push({ code: 'MISSING_TASK_SECTION', path, expected: title });
+      }
+      // Modern records use the existing template's metadata prompts. This mode
+      // checks presence only, never authenticity, freshness or authorization.
+      for (const field of fields) {
+        const rows = lines.filter(line => /^ {0,3}\|/.test(line)).map(line => line.trim().slice(1, -1).split(/(?<!\\)\|/));
+        const matches = rows.filter(row => normalize(row[0]) === normalize(field));
+        if (matches.length !== 1 || !text(matches[0][1])) issues.push({ code: 'INVALID_TASK_FIELD', path, expected: field });
+      }
+    }
+    const routes = scan(path, lines);
+    for (const target of CONTRACTS.get(path)?.targets ?? []) {
+      if (!routes.has(target)) issues.push({ code: 'MISSING_AUTHORITY_LINK', path, target });
+    }
+    if (path === TEMPLATE) {
+      const copy = templateAt ?? '.ai/tasks/example.md';
+      const parents = copy.split('/').slice(0, -1);
+      const unsafeParent = parents.some((_, i) => {
+        const entry = tree.get(parents.slice(0, i + 1).join('/'));
+        return entry && entry.type !== 'tree';
+      });
+      if (unsafeParent || !validPath(copy) || !copy.startsWith('.ai/tasks/') || !copy.endsWith('.md') || copy === TEMPLATE ||
+          (tree.has(copy) && !regular(tree.get(copy)))) {
+        issues.push({ code: 'INVALID_TASK_LOCATION', path: copy });
+      } else scan(copy, prose(placeTaskTemplate(git.read(ref, path), copy)), true);
+    }
+  }
+  return { docs: paths.length, links, anchors: checkedAnchors, issues };
+
+  function scan(path, lines, copy = false) {
+    const routes = new Set();
+    const localAnchors = copy ? headings(lines.join('\n')) : null;
+    for (const link of supportedLinks(lines.join('\n'))) {
+        const raw = link.target;
+        if (externalTarget(raw)) continue;
         links++;
-        const finding = (code, target) => issues.push({ code, path, line: i + 1, target });
-        let target, fragment;
+        const finding = (code, target) => issues.push({ code, path, line: link.line, target, ...(copy ? { source: TEMPLATE } : {}) });
+        let target, fragment, directory;
         try {
-          const hash = raw.indexOf('#');
-          const part = decodeURIComponent(hash < 0 ? raw : raw.slice(0, hash));
-          fragment = hash < 0 ? '' : decodeURIComponent(raw.slice(hash + 1));
-          if (part.startsWith('/') || /[\\\x00-\x1f\x7f]/.test(part)) throw new Error('Invalid target');
-          target = part ? posix.normalize(posix.join(posix.dirname(path), part)).replace(/\/$/, '') : path;
+          const local = localTarget(raw);
+          ({ fragment, directory } = local);
+          target = local.part ? posix.normalize(posix.join(posix.dirname(path), local.part)).replace(/\/$/, '') : path;
           if (target !== '.' && !validPath(target)) throw new Error('Invalid target');
         } catch { finding('INVALID_LINK'); continue; }
+        if (copy && target === path) {
+          if (directory) finding('BROKEN_LINK', target);
+          else if (fragment) {
+            checkedAnchors++;
+            if (!localAnchors.has(fragment)) finding('BROKEN_ANCHOR', target + '#' + fragment);
+          }
+          continue;
+        }
         const entry = target === '.' ? { type: 'tree' } : tree.get(target);
-        if (!entry || (entry.type !== 'tree' && !regular(entry))) { finding('BROKEN_LINK', target); continue; }
+        if (!entry || (directory && entry.type !== 'tree') || (entry.type !== 'tree' && !regular(entry))) { finding('BROKEN_LINK', target); continue; }
+        if (!link.image) routes.add(target);
         if (fragment && regular(entry) && target.endsWith('.md')) {
           if (!anchors.has(target)) anchors.set(target, headings(git.read(ref, target)));
           checkedAnchors++;
           if (!anchors.get(target).has(fragment)) finding('BROKEN_ANCHOR', `${target}#${fragment}`);
         }
-      }
     }
+    return routes;
   }
-  return { docs: paths.length, links, anchors: checkedAnchors, issues };
 }
 
 // Snapshot assertions are supplied by the coordinator, never inferred from prose.
@@ -290,6 +677,20 @@ export function checkSnapshot(git, snapshot) {
       add('ORPHAN_SHARED_RESERVATION', r.at, r.path);
     }
   }
+  if (snapshot.projectReconciliations !== undefined) {
+    issues.push(...checkProjectReconciliations(snapshot.projectReconciliations));
+    if (Array.isArray(snapshot.projectReconciliations)) {
+      for (const [i, r] of snapshot.projectReconciliations.entries()) {
+        if (object(r) && !tasks.has(r.taskId)) add('PROJECT_TASK_NOT_IN_INVENTORY', `projectReconciliations[${i}]`);
+        const a = tasks.get(r?.taskId);
+        if (a && r?.lifecycle?.reviewHead && r.lifecycle.reviewHead !== a.head) add('STALE_PROJECT_REVIEW_HEAD', `projectReconciliations[${i}]`);
+        const t = snapshot.transitions.find(t => t?.taskId === r?.taskId);
+        if (t && (t.from !== r.lifecycle?.from || t.to !== r.lifecycle?.to ||
+            (t.applied && r.sync?.state !== 'SYNCED') ||
+            (t.projectSync === 'VERIFIED' && r.sync?.state !== 'SYNCED'))) add('PROJECT_TRANSITION_MISMATCH', `projectReconciliations[${i}]`);
+      }
+    }
+  }
   const transitions = new Set();
   for (const [i, t] of snapshot.transitions.entries()) {
     const at = `transitions[${i}]`;
@@ -326,27 +727,41 @@ export function checkSnapshot(git, snapshot) {
   return { assignments: snapshot.assignments.length, transitions: snapshot.transitions.length, incomplete: !snapshot.inventoryComplete, issues };
 }
 
-export function audit(git, { ref = 'HEAD', paths = [], docsOnly = false, snapshot } = {}) {
+export function audit(git, { ref = 'HEAD', paths = [], templateAt, tasks = [], docsOnly = false, snapshot } = {}) {
   const commit = git.resolve(ref);
-  const docs = checkDocs(git, commit, paths);
+  const docs = checkDocs(git, commit, paths, templateAt, tasks);
   const evidence = docsOnly ? null : checkSnapshot(git, snapshot);
   const issues = [...docs.issues, ...list(evidence?.issues)];
   const status = issues.length ? 'FAIL' : evidence?.incomplete ? 'INCOMPLETE' : 'PASS';
   return { mode: docsOnly ? 'docs-only' : 'snapshot', ref: commit, status,
     coverage: 'Local Git objects, net committed path diffs and supplied assertions only; no live authority, inventory, exclusive lock or Project verification',
+    selection: paths.length ? 'focused' : 'inventory',
+    blockedAssignments: list(snapshot?.assignments).flatMap((a, i) => a?.outcome === 'BLOCKED' ? [i] : []),
+    unavailableChecks: list(snapshot?.assignments).flatMap((a, i) => list(a?.checks).flatMap((c, j) =>
+      c?.result === 'UNAVAILABLE' ? [`assignments[${i}].checks[${j}]`] : [])),
     docs: docs.docs, links: docs.links, anchors: docs.anchors, assignments: evidence?.assignments ?? null,
     transitions: evidence?.transitions ?? null, issues };
 }
 
 function cli() {
   try {
-    const args = process.argv.slice(2), options = { paths: [] };
+    const args = process.argv.slice(2), options = { paths: [], tasks: [] };
+    if (args.length === 1 && ['-h', '--help'].includes(args[0])) {
+      console.log(`Usage: node scripts/governance/check.mjs (--docs-only | --snapshot FILE)
+  [--ref HEAD_OR_FULL_SHA] [--path MARKDOWN ...] [--template-at TASK_PATH] [--task CURRENT_TASK_PATH ...]
+Default: committed inventory. Repeat --path for a focused scan.
+Example: node scripts/governance/check.mjs --docs-only --template-at .ai/tasks/example.md
+Exit 0 consistent, 1 findings, 2 incomplete inventory or unavailable input/Git evidence.`);
+      return 0;
+    }
     let input;
     while (args.length) {
       const flag = args.shift();
       if (flag === '--docs-only' && !options.docsOnly) options.docsOnly = true;
       else if (flag === '--snapshot' && !input && args[0] && !args[0].startsWith('--')) input = args.shift();
       else if (flag === '--ref' && !options.ref && args[0] && !args[0].startsWith('--')) options.ref = args.shift();
+      else if (flag === '--template-at' && !options.templateAt && args[0] && !args[0].startsWith('--')) options.templateAt = args.shift();
+      else if (flag === '--task' && args[0] && !args[0].startsWith('--')) options.tasks.push(args.shift());
       else if (flag === '--path' && args[0] && !args[0].startsWith('--')) options.paths.push(args.shift());
       else throw new Error('Invalid arguments');
     }
