@@ -5,7 +5,7 @@
 | Repository / delivery | `im-tnyx/TK-Money`, [PR #49](https://github.com/im-tnyx/TK-Money/pull/49), `fix/main-expo-card-source-cleanliness` → `main` |
 | State at this correction | Ready for Review, open, unmerged; reviewed predecessor HEAD `e165239ce520a8a279cbd843f31ba91069e1ff46`, tree `bf69c1122272ca261aa8f7a618900df1306d90e7`, base `ae0bb9f0a66c153737cf3e728445cc3ecb626e13` |
 | Attribution | Three published predecessor commits (`6639ed3`, `d210f40`, `e165239`) have Author and Committer `TnyX <271889561+im-tnyx@users.noreply.github.com>`. GitHub reports them unsigned; do not call them Verified. |
-| Current authorization | Reconcile this brief and PR title/description, read-only advisory and cross-UID checks, one focused documentation commit and normal push. No merge, Project mutation, APK build or Expo publication. |
+| Current authorization | Correct this brief's cumulative file count, assess inherited advisories from existing JSON, make one focused documentation commit and normal push, and observe automatic CI. No merge, Project mutation, dependency edit, APK build or Expo publication. |
 | Tracker | [Issue #7](https://github.com/im-tnyx/TK-Money/issues/7) open; Project #3 item `PVTI_lAHOEDS0mc4BuGYZzhNcJc0` Blocked. Main Projects-card publication and owner device verification remain open. |
 
 Follow [repository instructions](../../AGENTS.md), [task workflow](../core/workflow.md), [review guide](../../.github/REVIEW_GUIDE.md), [Expo preview architecture](../../docs/EXPO-PREVIEW.md), and the [main mobile workflow](../../.github/workflows/mobile.yml). This brief records current delivery and historical scope changes. Live refs, checks and reviews remain authoritative.
@@ -18,7 +18,7 @@ The owner subsequently authorized **Stage 2B** patch alignment in this existing 
 
 The owner then authorized repository-specific reference cleanup in the same PR. Commit `e165239` corrected ten tracked documentation, script and test files. It removed obsolete unrelated project names from current instructions while retaining legitimate external dependencies, mandatory licensing and attribution, factual historical provenance, negative security fixtures and active infrastructure references. It did not change package resolution, Expo identity, application identifiers, OAuth or signing identity.
 
-The current owner instruction authorizes **this brief only** as a fourth focused commit, plus an accurate PR title and description. It does not authorize another source, test, dependency or workflow change. The resulting commit SHA must be recorded in PR metadata and external evidence after creation; it cannot be embedded in its own committed brief. The final PR will contain four commits and 21 changed files if this scoped delivery succeeds.
+The preceding owner instruction authorized **this brief only** as the fourth focused commit, plus an accurate PR title and description. Live readback after that commit confirmed four commits and **20** cumulative changed files because this brief was already in the Stage 2A diff. The current owner instruction authorizes only this count correction as a fifth focused documentation commit. It does not authorize a source, test, dependency or workflow change. The resulting commit SHA belongs in PR metadata and external evidence after creation; it cannot be embedded in its own committed brief. If this correction succeeds, the PR will contain five commits and 20 cumulative changed files.
 
 ## Verification and open gates
 
@@ -34,4 +34,4 @@ The current owner instruction authorizes **this brief only** as a fourth focused
 
 ## Handoff
 
-Verify final PR HEAD/tree, commit attribution, lockfile byte identity, hosted checks and formal review rules after the documentation push. Update PR metadata with the actual four-commit/21-file scope and remaining gates. Request independent Antigravity re-review through an authorized mechanism if available. Keep PR #49 open and unmerged; seek separate exact-head owner merge authorization only after mandatory technical, security and governance gates are satisfied.
+Verify final PR HEAD/tree, commit attribution, lockfile byte identity, hosted checks and formal review rules after the documentation push. Update PR metadata with the actual five-commit/20-file scope and remaining gates. Prepare the independent Antigravity re-review handoff. Keep PR #49 open and unmerged; seek separate exact-head owner merge authorization only after mandatory technical, security and governance gates are satisfied.
