@@ -4,13 +4,15 @@ set -euo pipefail
 
 verify_isolated_source() {
   local trusted_git=$1 isolated_source=$2 head=$3 tree=$4 lock=$5
+  local actual_head actual_tree actual_lock status
   # Use runner-owned Git metadata, never the build UID's mutable .git/config.
   test -d "$isolated_source" && test ! -L "$isolated_source"
   test "$(realpath -e "$isolated_source")" = "$isolated_source"
-  test "$(git --git-dir="$trusted_git" --work-tree="$isolated_source" rev-parse HEAD)" = "$head"
-  test "$(git --git-dir="$trusted_git" --work-tree="$isolated_source" rev-parse HEAD^{tree})" = "$tree"
-  test "$(sha256sum "$isolated_source/package-lock.json" | cut -d ' ' -f1)" = "$lock"
-  test -z "$(git --git-dir="$trusted_git" --work-tree="$isolated_source" status --porcelain=v1 --untracked-files=no)"
+  actual_head=$(git --git-dir="$trusted_git" --work-tree="$isolated_source" rev-parse HEAD) || return 1
+  actual_tree=$(git --git-dir="$trusted_git" --work-tree="$isolated_source" rev-parse HEAD^{tree}) || return 1
+  actual_lock=$(sha256sum "$isolated_source/package-lock.json" | cut -d ' ' -f1) || return 1
+  status=$(git --git-dir="$trusted_git" --work-tree="$isolated_source" status --porcelain=v1 --untracked-files=no) || return 1
+  test "$actual_head" = "$head" && test "$actual_tree" = "$tree" && test "$actual_lock" = "$lock" && test -z "$status"
 }
 
 if [[ ${1:-} == --verify-isolated-source ]]; then
@@ -61,6 +63,9 @@ source_dir=$(realpath -e "${1:?source}")
 head=${2:?head}; tree=${3:?tree}; lock=${4:?lock}; artifact=${5:?candidate digest}
 trusted=$(realpath -e "${GITHUB_WORKSPACE:?trusted checkout}")
 trusted_git=$(realpath -e "$(git -C "$trusted" rev-parse --absolute-git-dir)")
+runner_uid=$(id -u); runner_gid=$(id -g)
+test "$(stat -c '%u:%g' "$trusted")" = "$runner_uid:$runner_gid"
+test "$(stat -c '%u:%g' "$trusted_git")" = "$runner_uid:$runner_gid"
 runner_temp=$(realpath -e "${RUNNER_TEMP:?runner temp}")
 [[ "$source_dir" == "$runner_temp"/tanik-mobile-qa-* ]]
 [[ "$source_dir" != "$trusted" ]]
@@ -103,10 +108,22 @@ sudo -u "$build_user" env -i \
   bash "$trusted/scripts/native/run-isolated-google-release-attestation.sh" --child \
     "$isolated_source" "$head" "$tree" "$lock" > "$graph" || status=$?
 sudo pkill -KILL -u "$build_user" 2>/dev/null || true
+remaining=0
+sudo pgrep -u "$build_user" >/dev/null || remaining=$?
+if (( remaining != 1 )); then
+  echo 'Isolated Release measurement did not stop.' >&2
+  exit 1
+fi
 if (( status != 0 )); then
   echo 'Independent Release graph measurement failed.' >&2
   exit "$status"
 fi
+# Only the isolated checkout root changes owner. Its runner-owned parent cannot
+# be replaced by the build UID; unreadable or mutated children fail verification.
+test ! -L "$isolated_source"
+sudo chown -h -- "$runner_uid:$runner_gid" "$isolated_source"
+chmod 700 -- "$isolated_source"
+test "$(stat -c '%u:%g' "$isolated_source")" = "$runner_uid:$runner_gid"
 verify_isolated_source "$trusted_git" "$isolated_source" "$head" "$tree" "$lock"
 python3 "$trusted/scripts/native/release-graph-attestation.py" create \
   --graph "$graph" --output "$GITHUB_OUTPUT" --head "$head" --tree "$tree" --lock "$lock" \

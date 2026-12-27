@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -109,6 +109,13 @@ test('untrusted UID cannot write trusted orchestration, evidence or Actions outp
   assert.match(launcher, /RUNNER_TEMP="\$scratch\/tmp"/);
   assert.match(launcher, /> "\$graph"/);
   assert.match(launcher, /sudo pkill -KILL -u "\$build_user"/);
+  assert.match(launcher, /sudo pgrep -u "\$build_user"/);
+  assert.match(launcher, /if \(\( remaining != 1 \)\)/);
+  assert.match(launcher, /sudo chown -h -- "\$runner_uid:\$runner_gid" "\$isolated_source"/);
+  assert.match(launcher, /chmod 700 -- "\$isolated_source"/);
+  assert.ok(launcher.indexOf('sudo pgrep -u "$build_user"') < launcher.indexOf('sudo chown -h -- "$runner_uid:$runner_gid" "$isolated_source"'));
+  assert.ok(launcher.indexOf('sudo chown -h -- "$runner_uid:$runner_gid" "$isolated_source"') < launcher.indexOf('verify_isolated_source "$trusted_git" "$isolated_source"'));
+  assert.doesNotMatch(launcher, /sudo chown -R "\$runner_uid:\$runner_gid"|chmod -R|safe[.]directory=\*/);
   assert.match(launcher, /trap cleanup_measurement EXIT/);
   assert.match(launcher, /verify_isolated_source "\$trusted_git" "\$isolated_source"/);
   assert.match(launcher, /test "\$head" = "\$GITHUB_SHA"/);
@@ -138,6 +145,14 @@ test('runner-owned Git metadata verifies isolated source despite foreign checkou
       { encoding: 'utf8', env: { ...process.env, GIT_TEST_ASSUME_DIFFERENT_OWNER: '1' } });
     assert.equal(foreign.status, 128);
     assert.match(foreign.stderr, /dubious ownership/);
+    assert.equal(run(...args).status, 0);
+    chmodSync(source, 0o000);
+    assert.notEqual(run(...args).status, 0, 'kernel traversal denial must reject verification');
+    chmodSync(source, 0o700);
+    assert.equal(run(...args).status, 0, 'access restoration permits trusted verification');
+    chmodSync(join(source, 'package-lock.json'), 0o000);
+    assert.notEqual(run(...args).status, 0, 'unreadable lockfile must fail closed');
+    chmodSync(join(source, 'package-lock.json'), 0o600);
     assert.equal(run(...args).status, 0);
     assert.notEqual(run(...args.slice(0, 3), 'f'.repeat(40), tree, lock).status, 0);
     assert.notEqual(run(...args.slice(0, 4), 'f'.repeat(40), lock).status, 0);
