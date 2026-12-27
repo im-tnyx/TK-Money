@@ -1527,7 +1527,7 @@ test('runner event activation enforces scoped metadata token, frames stdio secur
 });
 
 test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isolation, lock interruption and disarm',
-  { skip: process.platform !== 'linux', timeout: 30000 }, async (t) => {
+  { skip: process.platform !== 'linux', timeout: 120000 }, async (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'tk-real-detached-'));
     const project = join(dir, 'project');
     const home = join(dir, 'home');
@@ -1667,12 +1667,34 @@ test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isol
           env: { PATH: process.env.PATH, HOME: home, LANG: 'C.UTF-8', TMPDIR: tmpdir() },
           stdio: ['pipe', 'pipe', 'pipe'],
         });
-        let stdout = '', stderr = '';
-        const timer = setTimeout(() => { child.kill('SIGKILL'); reject(Error('SSH_DEMUX timeout')); }, 15000);
-        child.stdout.on('data', d => { stdout += d.toString('utf8'); });
+        let stdout = '', stderr = '', activated = false, settled = false;
+        const activation = `ACTIVE_EVENT_ACTIVATED: generation=${gen} pr=22`;
+        const fail = reason => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          child.kill('SIGKILL');
+          reject(Error(reason));
+        };
+        // The daemon allows 45 seconds to establish receiver readiness. Wait for
+        // its explicit activation result, then separately bound SSH child exit.
+        let timer = setTimeout(() => fail('SSH_DEMUX readiness timeout'), 50000);
+        child.stdout.on('data', d => {
+          stdout += d.toString('utf8');
+          if (!activated && stdout.includes(activation)) {
+            activated = true;
+            clearTimeout(timer);
+            timer = setTimeout(() => fail('SSH_DEMUX exit timeout'), 5000);
+          }
+        });
         child.stderr.on('data', d => { stderr += d.toString('utf8'); });
-        child.once('error', e => { clearTimeout(timer); reject(e); });
-        child.once('close', status => { clearTimeout(timer); resolve({ status, stdout, stderr }); });
+        child.once('error', e => { if (!settled) { settled = true; clearTimeout(timer); reject(e); } });
+        child.once('close', status => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve({ status, stdout, stderr });
+        });
         child.stdin.end(framed);
       });
       assert.equal(res.status, 0, res.stderr.slice(-800));
