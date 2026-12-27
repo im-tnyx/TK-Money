@@ -1,63 +1,37 @@
-# Stage 2A — Main Expo card source cleanliness
+# PR #49 — Expo preview, SDK patches and repository references
 
-| Field | Value |
+| Field | Verified checkpoint |
 | --- | --- |
-| Task phase | Ready for review locally; Draft PR and hosted checks pending |
-| Objective | Prevent the preview security test from making a clean main checkout dirty before Expo Go Projects-card preparation |
-| Task / assignment ID | Stage 2A main Expo card recovery |
-| Planning / review agent | Codex root, self-review only; independent review pending |
-| Current implementation agent / coordinator | Codex root writes the two authorized paths; repository owner coordinates delivery |
-| Previous agent / handoff state | Codex root in the prior Stage 2A session prepared the uncommitted one-file candidate; owner directed continuation and bounded publication |
-| Previous agent work | Reproduced Python bytecode contamination and validated the two `-B` additions in the supported isolated environment |
-| Current agent work | Preserve that candidate, add this brief, validate and publish one Draft maintenance PR |
-| Pending work / next action | Run exact-scope checks, publish the verified candidate, then inspect exact-head hosted checks |
-| Context / Development / Publication / Security | Context verified; development local; publication NOT_RUN; no protected path changed |
-| Approval evidence | Owner's Stage 2A decoupling decision in this conversation authorizes these two paths, one new maintenance branch and one Draft PR; no merge or EAS deployment |
-| Branch / base SHA / observed HEAD | `fix/main-expo-card-source-cleanliness` from main `ae0bb9f0a66c153737cf3e728445cc3ecb626e13`; expected prior remote branch absent |
-| Last commit agent / SHA | No Stage 2A commit yet; main base `ae0bb9f0a66c153737cf3e728445cc3ecb626e13` |
-| PR / canonical tracker | New Draft PR pending; [Issue #7](https://github.com/im-tnyx/TK-Money/issues/7) remains open; Project #3 item `PVTI_lAHOEDS0mc4BuGYZzhNcJc0` |
-| Checkpoint publication sync | PENDING_SYNC until published head/base and PR body are read back |
-| PR creation decision | Owner expressly approved one focused Stage 2A Draft PR from this branch to `main`; existing #45 governance and #47 backup PRs have separate scope |
-| Project status / metadata | Issue #7 observed Blocked; other fields not changed or inferred |
-| Project sync | PENDING_SYNC for this handoff; Project writes are outside this authorization, intended status remains Blocked |
+| Repository / delivery | `im-tnyx/TK-Money`, [PR #49](https://github.com/im-tnyx/TK-Money/pull/49), `fix/main-expo-card-source-cleanliness` → `main` |
+| State at this correction | Ready for Review, open, unmerged; reviewed predecessor HEAD `e165239ce520a8a279cbd843f31ba91069e1ff46`, tree `bf69c1122272ca261aa8f7a618900df1306d90e7`, base `ae0bb9f0a66c153737cf3e728445cc3ecb626e13` |
+| Attribution | Three published predecessor commits (`6639ed3`, `d210f40`, `e165239`) have Author and Committer `TnyX <271889561+im-tnyx@users.noreply.github.com>`. GitHub reports them unsigned; do not call them Verified. |
+| Current authorization | Reconcile this brief and PR title/description, read-only advisory and cross-UID checks, one focused documentation commit and normal push. No merge, Project mutation, APK build or Expo publication. |
+| Tracker | [Issue #7](https://github.com/im-tnyx/TK-Money/issues/7) open; Project #3 item `PVTI_lAHOEDS0mc4BuGYZzhNcJc0` Blocked. Main Projects-card publication and owner device verification remain open. |
 
-## Required context
+Follow [repository instructions](../../AGENTS.md), [task workflow](../core/workflow.md), [review guide](../../.github/REVIEW_GUIDE.md), [Expo preview architecture](../../docs/EXPO-PREVIEW.md), and the [main mobile workflow](../../.github/workflows/mobile.yml). This brief records current delivery and historical scope changes. Live refs, checks and reviews remain authoritative.
 
-Follow [repository instructions](../../AGENTS.md), [task workflow](../core/workflow.md), [review guide](../../.github/REVIEW_GUIDE.md), [Expo preview architecture](../../docs/EXPO-PREVIEW.md), and the existing [main mobile workflow](../../.github/workflows/mobile.yml). Main `ae0bb9f` is the source baseline. [Last successful main card run](https://github.com/im-tnyx/TK-Money/actions/runs/49027286002) preceded [the failing main run](https://github.com/im-tnyx/TK-Money/actions/runs/50634810893); the latter passed exports, then failed the clean-source guard before its publisher could run.
+## Historical authorization and delivered scope
 
-## Scope and decisions
+The original **Stage 2A** authorization was limited to this brief and `tests/preview/restricted-preview.test.mjs`. A preview security test generated `signal-owned-metro.*.pyc` in the source checkout, causing the clean-source guard to reject Expo Go Projects-card preparation after successful exports. Commit `6639ed3` added `-B` to **both** Python subprocesses importing `signal-owned-metro.py`; existing `-I -S` isolation, process checks and clean-source guard were retained. At that stage Expo patch alignment was deferred and the PR was Draft. Those limits describe that historical phase, not the later delivery scope.
 
-- Authorized changed paths: `tests/preview/restricted-preview.test.mjs` and this brief only. The test imports `signal-owned-metro.py` through Python; both importing subprocesses use `-B` to prevent writes to `scripts/codespaces/__pycache__`. Existing assertions, `-I -S`, subprocess environment and [prepared-card source validation](../../scripts/expo-go/main-source.mjs) remain intact.
-- Stage 2B is **DEFERRED_PENDING_WRITER_COORDINATION** because PR #47's writer is unavailable. Do not change `package.json`, `package-lock.json`, PR #47, Expo dependencies, workflows, app code or EAS settings. The six-package Expo compatibility failure remains separately owned and visible.
-- PR #45 remains open/Draft at accepted governance HEAD `9092cd026f756d17094d21d7b25a92c46f0c0e6d`; its Stages 3–5 await separate authorization. No PR #45 change, merge, bypass, additional PR or Project mutation is in scope.
-- The current Stage 2A owner instruction approves this single Draft PR. Neither Issue #7 nor Project Blocked status authorizes delivery or merge. Main card restoration requires later successful main publication and device verification.
+The owner subsequently authorized **Stage 2B** patch alignment in this existing PR. Commit `d210f40` updated six direct declarations: `expo ~58.1.5`, `expo-linking ~58.0.18`, `expo-router ~58.1.2`, `expo-splash-screen ~58.0.16`, `expo-sqlite ~58.0.20`, `expo-updates ~58.0.25`. The reviewed lockfile delta was 34 added, 19 removed and 34 modified package records (87 affected records, not unique packages). The same commit aligned the native QA version baseline and its direct tests. The trusted Expo Updates public certificate bytes and SHA-256 `901e7b0da287ca154fc09d982d37769b09ee291255b239265b5b0a8b75165baa` were preserved. An APK built against an older graph is not evidence for this graph.
 
-## Current checkpoint
+The owner then authorized repository-specific reference cleanup in the same PR. Commit `e165239` corrected ten tracked documentation, script and test files. It removed obsolete unrelated project names from current instructions while retaining legitimate external dependencies, mandatory licensing and attribution, factual historical provenance, negative security fixtures and active infrastructure references. It did not change package resolution, Expo identity, application identifiers, OAuth or signing identity.
 
-Before the fix, the start-ticks test created untracked `signal-owned-metro.*.pyc`, and `recordPreparedCard` rejected the otherwise matching main SHA and SDK `58.0.0`. The clean isolated source passed the guard. Two repeated focused runs after the fix created no bytecode. The full restricted-preview file passed twice in the repository's isolated `node` Docker environment: 5 PASS, 0 FAIL, 9 existing synthetic opt-in SKIP. Main-card guard tests passed 4/4. A direct card check against an uncommitted worktree must still reject its dirty source; source cleanliness is preserved.
+The current owner instruction authorizes **this brief only** as a fourth focused commit, plus an accurate PR title and description. It does not authorize another source, test, dependency or workflow change. The resulting commit SHA must be recorded in PR metadata and external evidence after creation; it cannot be embedded in its own committed brief. The final PR will contain four commits and 21 changed files if this scoped delivery succeeds.
 
-| Agent / session | Contribution | State | Evidence |
-| --- | --- | --- | --- |
-| Codex root, prior Stage 2A session | Reproduction, two-line candidate and isolated validation | Prepared | Local candidate at base `ae0bb9f`; no commit or hosted result |
-| Codex root, current session | Branch, brief, scope verification and publication | In progress | This task brief; exact published SHA pending |
+## Verification and open gates
 
-## Validation and review
-
-| Criterion / check | Outcome | Revision / environment | Evidence or gap |
-| --- | --- | --- | --- |
-| Original bytecode/guard failure | PASS reproduction | Main `ae0bb9f`, isolated checkout | Untracked Python bytecode caused `main-source.mjs:52` rejection |
-| Repeated corrected start-ticks test | PASS twice | One-file candidate, Cloud host | No new `.pyc` |
-| Full restricted-preview file | PASS twice, 9 existing opt-in SKIP each | One-file candidate, canonical Docker image as UID 1000 `node` | 5 executed PASS, 0 FAIL; opt-in cross-UID suite not claimed |
-| Main-card guard tests | PASS 4/4 | One-file candidate, Cloud host | Exact SHA, clean checkout, current remote and artifact checks retained |
-| TypeScript | PASS | Two-file candidate, Cloud host | `npm run typecheck`; installed locked dependencies reused for this unchanged app source |
-| Expo compatibility | FAIL inherited | [PR #45 hosted check](https://github.com/im-tnyx/TK-Money/actions/runs/51303079435/job/158482796440) | Six dependency patches remain Stage 2B |
-| Exact two-file scope, whitespace and new brief links | PASS | Current candidate, Cloud host | Only this brief and the test changed; `git diff --check` and relative-link resolution passed |
-| Attribution/integrity fixtures | PASS | Current candidate, Cloud host | Attribution fixtures 501/501 PASS; integrity fixtures 48/48 PASS |
-| New PR hosted checks, App attribution/integrity | NOT_RUN | Published head pending | Reverify exact head and App `5032971` |
-| Expo Go card main publication and device launch | NOT_RUN | Post-merge main/device | No operational acceptance claimed |
-
-Technical review is self-review only. Independent review, formal GitHub approval and owner merge authorization are pending and distinct. A Draft PR is a review handoff, not delivery acceptance.
+| Area | Evidence at predecessor `e165239` | Remaining gate |
+| --- | --- | --- |
+| Hosted mobile and Preview | [Mobile run](https://github.com/im-tnyx/TK-Money/actions/runs/51987451893/job/160737701402) passed TypeScript, Expo compatibility, tests and Android/iOS exports | Recheck automatic checks on final HEAD. Main-only Projects-card publication was not run. |
+| Governance and attribution | [Governance](https://github.com/im-tnyx/TK-Money/actions/runs/51987451906/job/160737701778), [attribution fixtures](https://github.com/im-tnyx/TK-Money/actions/runs/51987451907/job/160737702298), [App attribution](https://github.com/im-tnyx/TK-Money/runs/160738041064), [App integrity](https://github.com/im-tnyx/TK-Money/runs/160738048190) passed | Recheck final HEAD, App identity and live rulesets; no bypass. |
+| Review | Prior independent Code and Security reviews addressed the preceding cleanup; owner reported Antigravity F-01/SEC-01 documentation findings | Independent Antigravity finding-level re-review on final HEAD is pending. Implementer verification is self-review. |
+| npm advisories | Fresh base/PR lockfile comparison is recorded in separate SEC-02 evidence; no dependency edit is authorized | Inherited advisories need separate security disposition; no audit fix or unsupported downgrade. |
+| Cross-UID test | The second helper retains `-B -I -S`; normal preview tests do not prove the opt-in case | Execute only in an existing authorized isolated environment or report NOT_RUN. |
+| Native compatibility | Version-pinned QA verifier rejects older `expo-updates` graph; certificate trust remains fixed | Retained APK is historical evidence. Updated-graph binary/device acceptance is NOT_RUN. |
+| Operational Issue #7 | Issue open and Project #3 item Blocked | Main Projects-card publication and owner Android/iOS device verification remain separate gates. Do not change Issue or Project status. |
 
 ## Handoff
 
-Expected publication is a normal non-force push of one bounded Stage 2A commit from main `ae0bb9f` followed by one Draft PR referencing Issue #7 without closing it. Recheck live refs, exact cumulative diff, PR head/base and hosted checks after publication. Keep Issue #7 Blocked; Project synchronization is PENDING_SYNC because no Project write is authorized. The next action is exact-scope local validation, then Draft PR publication if it passes.
+Verify final PR HEAD/tree, commit attribution, lockfile byte identity, hosted checks and formal review rules after the documentation push. Update PR metadata with the actual four-commit/21-file scope and remaining gates. Request independent Antigravity re-review through an authorized mechanism if available. Keep PR #49 open and unmerged; seek separate exact-head owner merge authorization only after mandatory technical, security and governance gates are satisfied.
