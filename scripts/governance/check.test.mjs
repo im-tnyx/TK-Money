@@ -522,6 +522,46 @@ test('IR3-F2 rejects encoded receipts, unsafe aliases and extra nested fields', 
   assert.equal(JSON.stringify(checkProjectReconciliations([privateLike])).includes('synthetic123'), false);
   assert.deepEqual(checkProjectReconciliations([projectRecord()]), []);
 });
+test('F2 P3 rejects unsafe identifiers and mismatched public aliases', () => {
+  projectFinding(r => { r.taskId = 'PVTI_private'; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.discovery.matches[0].itemAlias = 'PR ghp-synthetic tracking item'; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.discovery.matches[0].itemAlias = 'PR 46 tracking item'; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.discovery.matches[0].resourceKey = 'PVTI_private'; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => {
+    r.resource = { kind: 'draft', key: 'github_pat_private' };
+    r.discovery.matches = [{ resourceKey: r.resource.key, itemAlias: 'Task task-a tracking item', archived: false }];
+  }, 'UNSAFE_PUBLIC_RECEIPT');
+});
+test('F2 P3 validates each optional public narrative and lifecycle scalar', () => {
+  for (const key of ['blockerReason', 'nextAction', 'ownerDecision', 'technicalReview', 'terminalEvidence']) {
+    projectFinding(r => { r.lifecycle[key] = 'Bearer synthetic'; }, 'UNSAFE_PUBLIC_RECEIPT');
+  }
+  projectFinding(r => { r.lifecycle.responsibleOwner = 'ghp_synthetic'; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.lifecycle.responsibleOwner = 'Bearer synthetic'; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.ownerRiskDecision = { private: 'synthetic' }; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.lifecycle.ownerDecision = 'https://other.example/review/1'; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.previousRisk = 'ghp_synthetic'; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.lifecycle.securityAccepted = 'ghp_synthetic'; }, 'UNSAFE_PUBLIC_RECEIPT');
+  projectFinding(r => { r.lifecycle.approvedHead = 'ghp_synthetic'; }, 'UNSAFE_PUBLIC_RECEIPT');
+});
+test('F2 P3 retains legitimate public identifiers and evidence', () => {
+  const pr = projectRecord();
+  pr.discovery.matches[0].itemAlias = 'PR #45 tracking item';
+  pr.lifecycle.technicalReview = 'https://github.com/im-tnyx/TK-Money/pull/45#issuecomment-123';
+  assert.deepEqual(checkProjectReconciliations([pr]), []);
+
+  const issue = projectRecord();
+  issue.resource = { kind: 'issue', key: 'https://github.com/im-tnyx/TK-Money/issues/7' };
+  issue.discovery.matches = [{ resourceKey: issue.resource.key, itemAlias: 'Issue 7 tracking item', archived: false }];
+  assert.deepEqual(checkProjectReconciliations([issue]), []);
+
+  const draft = projectRecord();
+  draft.resource = { kind: 'draft', key: 'task-a' };
+  draft.discovery.matches = [{ resourceKey: 'task-a', itemAlias: 'Task task-a tracking item', archived: false }];
+  draft.lifecycle.responsibleOwner = '@im-tnyx';
+  draft.lifecycle.nextAction = 'review exact check receipt';
+  assert.deepEqual(checkProjectReconciliations([draft]), []);
+});
 test('IR3-F3 requires actual pending work or a typed unresolved condition', () => {
   projectFinding(r => { r.sync = { state: 'PENDING', desired: {}, observed: {}, pendingFields: [],
     lastSuccessfulAt: null, latestAttemptAt: null, latestAttemptResult: null, readBackAt: null }; }, 'UNJUSTIFIED_PROJECT_PENDING');

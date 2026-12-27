@@ -285,21 +285,58 @@ export function checkProjectReconciliations(records) {
   const time = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value) && !Number.isNaN(Date.parse(value));
   const publicUrl = value => typeof value === 'string' && /^https:\/\/github\.com\/im-tnyx\/TK-Money\/(?:issues|pull)\/[1-9]\d*$/.test(value);
   const onlyKeys = (value, keys) => Object.keys(value).every(key => keys.includes(key));
-  // Public strings have a deliberately small grammar. Encoded or ambiguous
-  // representations are unsupported; semantic privacy review remains external.
-  const safeReceipt = value => text(value) && value.length <= 240 &&
+  // These are public assertions, not proof of semantic privacy or API provenance.
+  // Validate each free-text field before it can enter a public coordinator receipt.
+  const publicText = (value, limit) => text(value) && value.length <= limit &&
     /^[A-Za-z0-9 .,:;#()/+\-]+$/.test(value) &&
+    !/https?:\/\//i.test(value) &&
     !/(?:PVT(?:I|F|SSF|IF)?_[A-Za-z0-9]+|github_pat_|gh[pousr]_[A-Za-z0-9]+|Bearer\s+\S+|https?:\/\/[^\s]*\/projects\/\d+\/(?:views|items)\/)/i.test(value);
-  const safeAlias = value => typeof value === 'string' &&
-    /^(?:PR|Issue|Task) [#A-Za-z0-9-]{1,40} tracking item$/.test(value);
+  const safeReceipt = value => publicText(value, 240);
+  const safeNarrative = value => publicText(value, 160);
+  const publicEvidenceUrl = value => typeof value === 'string' &&
+    /^https:\/\/github\.com\/im-tnyx\/TK-Money\/(?:issues|pull)\/[1-9]\d*(?:#(?:issuecomment-\d+|discussion_r\d+))?$/.test(value);
+  const safeEvidence = value => publicText(value, 200) || publicEvidenceUrl(value);
+  const safeTaskId = value => typeof value === 'string' && value.length <= 64 &&
+    /^[A-Za-z][A-Za-z0-9]*(?:[.\-][A-Za-z0-9]+)*$/.test(value) &&
+    !/^(?:PVT|gh[pousr](?:[.\-]|$)|github[.\-]pat)/i.test(value);
+  const safeOwner = value => typeof value === 'string' && value.length <= 64 &&
+    /^(?:@[A-Za-z0-9-]{1,39}|[A-Za-z][A-Za-z0-9-]*(?: [A-Za-z][A-Za-z0-9-]*){0,4})$/.test(value) &&
+    !/^(?:PVT|gh[pousr](?:[.\-]|$)|github[.\-]pat|Bearer\s)/i.test(value);
+  const safeAlias = (value, resource) => {
+    if (typeof value !== 'string') return false;
+    if (resource.kind === 'draft') return value === `Task ${resource.key} tracking item`;
+    const number = resource.key.match(/\/(\d+)$/)?.[1];
+    const label = resource.kind === 'pr' ? 'PR' : 'Issue';
+    return Boolean(number && (value === `${label} ${number} tracking item` ||
+      value === `${label} #${number} tracking item`));
+  };
+  const optional = (value, key, valid) => !Object.hasOwn(value, key) || valid(value[key]);
+  const lifecyclePublic = l =>
+    ['blockerReason', 'nextAction'].every(key => optional(l, key, safeNarrative)) &&
+    ['ownerDecision', 'technicalReview', 'terminalEvidence'].every(key => optional(l, key, safeEvidence)) &&
+    optional(l, 'responsibleOwner', safeOwner) &&
+    ['reviewHead', 'approvedHead'].every(key => optional(l, key, sha)) &&
+    optional(l, 'previousStatus', value => STATUSES.includes(value)) &&
+    ['blockerResolved', 'scopeApproved', 'prerequisitesChecked', 'acceptanceDefined',
+      'implementationStarted', 'reviewableCandidate', 'operationalVerified', 'hostedVerified',
+      'implementationComplete', 'technicalAccepted', 'securityAccepted', 'acceptanceComplete',
+      'outstandingAcceptance', 'operationalRequired', 'merged', 'ownerMergeAuthorized',
+      'mergeRequired', 'postMergeVerified', 'reopened', 'scopeReassessed',
+      'ownershipReassessed'].every(key => optional(l, key, value => typeof value === 'boolean'));
   const publicShape = r => onlyKeys(r, ['taskId', 'resource', 'discovery', 'lifecycle', 'fields', 'sync',
     'publicReceipt', 'externalVerification', 'previousRisk', 'ownerRiskDecision']) &&
+    safeTaskId(r.taskId) &&
+    (r.resource.kind !== 'draft' || (safeTaskId(r.resource.key) && r.resource.key === r.taskId)) &&
+    optional(r, 'previousRisk', value => RISKS.includes(value)) &&
+    optional(r, 'ownerRiskDecision', safeEvidence) &&
     onlyKeys(r.resource, ['kind', 'key']) &&
     onlyKeys(r.discovery, ['activeComplete', 'archivedComplete', 'creationPlanned', 'matches']) &&
-    r.discovery.matches.every(m => object(m) && onlyKeys(m, ['resourceKey', 'itemAlias', 'archived']) && safeAlias(m.itemAlias)) &&
+    r.discovery.matches.every(m => object(m) && onlyKeys(m, ['resourceKey', 'itemAlias', 'archived']) &&
+      m.resourceKey === r.resource.key && safeAlias(m.itemAlias, r.resource)) &&
     onlyKeys(r.fields, ['risk', 'approval', 'evidence']) &&
     onlyKeys(r.sync, ['state', 'desired', 'observed', 'pendingFields', 'pendingReason',
       'lastSuccessfulAt', 'latestAttemptAt', 'latestAttemptResult', 'readBackAt']) &&
+    r.sync.pendingFields.every(key => ['Status', 'Risk', 'Approval', 'Evidence'].includes(key)) &&
     onlyKeys(r.lifecycle, ['from', 'to', 'previousStatus', 'blockerResolved', 'blockerReason',
       'responsibleOwner', 'nextAction', 'scopeApproved', 'prerequisitesChecked',
       'acceptanceDefined', 'implementationStarted', 'reviewHead', 'reviewableCandidate',
@@ -308,7 +345,7 @@ export function checkProjectReconciliations(records) {
       'outstandingAcceptance', 'operationalRequired', 'merged', 'ownerMergeAuthorized',
       'mergeRequired', 'postMergeVerified', 'technicalReview', 'terminalEvidence',
       'reopened', 'scopeReassessed', 'ownershipReassessed']) &&
-    Object.values(r.lifecycle).every(value => !object(value) && !Array.isArray(value));
+    lifecyclePublic(r.lifecycle);
   for (const [i, r] of records.entries()) {
     const at = `projectReconciliations[${i}]`;
     if (!object(r) || !text(r.taskId) || !object(r.resource) || !['issue', 'pr', 'draft'].includes(r.resource.kind) ||
