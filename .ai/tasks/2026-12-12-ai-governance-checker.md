@@ -1,5 +1,22 @@
 # Automated governance checker
 
+## Shared-admin residual-risk disposition — local documentation checkpoint
+
+At published PR #45 HEAD `f8346ba19cef1f408bca774377785acf261c68cd` (tree `e989d755cc6c9889fdc12d072773ab954506c05b`, main `fc057b00b7ee638b3457c45a22cb064e0805e111`), the authenticated shared GitHub connection is `im-tnyx` with observed repository `admin` permission. Agent and human-owner access are **not technically separated**. Ruleset `28285552` has no bypass actors; integrity ruleset `28328823` lists `RepositoryRole` actor ID `5` with `pull_request` bypass mode. Existing instruction-based governance still applies: administrative capability alone grants the Agent no execution authorization.
+
+The owner explicitly accepted this scoped residual risk in [PR #45 comment 8118112352](https://github.com/im-tnyx/TK-Money/pull/45#issuecomment-8118112352), authored as `im-tnyx` (owner ID `271889561`) at `2026-12-27T10:30:16Z`. An authorized Agent connection recorded the owner-supplied statement; the Agent did not independently accept the risk. The decision covers only the published revision above and these eight conditions:
+
+1. Existing attribution and integrity enforcement remain active.
+2. Administrative permission grants no additional Agent execution authority.
+3. The Agent does not execute an integrity bypass, ruleset change, permission change or merge.
+4. Final integrity disposition and squash merge remain human-owner-only actions requiring separate authorization.
+5. A change to HEAD, tree, main, applicable security policy or access boundaries requires revalidation.
+6. A new blocking security finding requires reassessment before relying on this disposition.
+7. The disposition ends when PR #45 is merged or abandoned.
+8. It is not blanket approval for another PR or future revision.
+
+This one-file local documentation correction is **not** part of the independently accepted `f8346ba1` revision and is not published. Any future published HEAD requires exact-revision revalidation and renewed owner disposition; no future SHA is presumed. Historical exact-HEAD receipts at `f8346ba1` include runner run `52092914428` / job `161075663754`, App `5032971` attribution check `161076071231` **SUCCESS**, and integrity check `161076078380` **FAILURE**. The owner-supplied independent review classified the protected `.ai/tasks/TEMPLATE.md` change (blob `e3e56e314d26714d1e4f2a2042c4823d50fdb688`) **SAFE_AND_SCOPED**; Codex could not read the newer runner log and does not independently verify its failure reason. Human-owner integrity disposition is **PENDING** and merge authorization is **NOT_GRANTED**. Project #3 remains Blocked; Phase 7.2, Phase 7.3 and Windows runtime acceptance are **NOT_RUN**; historical SSH_DEMUX root cause is **PARTIALLY_ESTABLISHED**.
+
 ## CB45-01–03 local correction — current uncommitted checkpoint
 
 Owner-authorized local candidate starts from PR #45 HEAD `531e5d8c56b0196a9a8ed9fb4ea34aa3f4a93c90`, tree `56c6c0b788dc8b3e583bd3d1589cce609ad28144`, and main `fc057b00b7ee638b3457c45a22cb064e0805e111`. The three Codex Bot P2 comments at this HEAD identified rejection of evidenced direct Project lifecycle jumps, Project Done receipts inconsistent with assignment acceptance when no transition row exists, and comment delimiters inside supported quoted link titles hiding rendered links. Synthetic probes reproduced all three before correction. This local candidate allows forward jumps only with omitted-stage evidence, cross-checks Project Done against the matching assignment independently of transitions, and retains quoted link-title text in the shared Markdown scanner. Blocked/Done restrictions, Snapshot v2, prior F1–F5 and IR45-01–06 behavior remain within the regression scope. The active Live Preview direction in the PR #26 brief now states the TK-Money contract without depending on another repository; this brief retains the pinned historical Governance comparison below while describing the adopted behavior as repository-local.
