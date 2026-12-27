@@ -84,6 +84,7 @@ export function gitReader(cwd = process.cwd()) {
 }
 
 // A deliberately limited inline Markdown scanner, not a full Markdown parser.
+const INLINE_LINK = /!?\[[^\[\]\n]*\]\(\s*(?:<([^<>\n]*)>|([^\s()<>]+))(?:[ \t]+(?<title>"[^"\n]*"|'[^'\n]*'))?[ \t]*\)/dg;
 function prose(source) {
   let fence, comment = false, raw;
   return source.split(/\r?\n/).map(line => {
@@ -105,6 +106,11 @@ function prose(source) {
     // CommonMark 0.31.2 fences take precedence over prose/comment parsing.
     const opening = !comment && /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
     if (opening && !(opening[1][0] === '`' && opening[2].includes('`'))) { fence = opening[1]; return ''; }
+    // A comment opener inside a supported quoted link title is rendered title text.
+    // Escaped links do not establish a title boundary.
+    const titles = [...line.matchAll(INLINE_LINK)].filter(match =>
+      (/\\+$/.exec(line.slice(0, match.index))?.[0].length ?? 0) % 2 === 0 && match.indices.groups.title)
+      .map(match => match.indices.groups.title);
     // Preserve line numbers and columns while removing comments across lines.
     let visible = '', offset = 0;
     while (offset < line.length) {
@@ -118,7 +124,8 @@ function prose(source) {
           continue;
         }
       }
-      if (!comment && !line.startsWith('<!--', offset)) { visible += line[offset++]; continue; }
+      if (!comment && (!line.startsWith('<!--', offset) ||
+          titles.some(([start, end]) => start <= offset && offset < end))) { visible += line[offset++]; continue; }
       const token = line.indexOf(comment ? '-->' : '<!--', offset);
       if (token < 0) { visible += comment ? ' '.repeat(line.length - offset) : line.slice(offset); break; }
       const end = token + (comment ? 3 : 4);
@@ -184,8 +191,7 @@ function supportedLinks(source) {
       mask = mask.slice(0, i) + ' '.repeat(close + width - i) + mask.slice(close + width);
       i = close + width;
     }
-    const pattern = /!?\[[^\[\]\n]*\]\(\s*(?:<([^<>\n]*)>|([^\s()<>]+))(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?[ \t]*\)/g;
-    for (const match of mask.matchAll(pattern)) {
+    for (const match of mask.matchAll(INLINE_LINK)) {
       const prefix = mask.slice(0, match.index);
       if ((/\\+$/.exec(prefix)?.[0].length ?? 0) % 2) continue;
       const target = match[1] ?? match[2];
@@ -277,8 +283,9 @@ export function checkProjectReconciliations(records) {
   if (!Array.isArray(records)) return [{ code: 'INVALID_PROJECT_RECONCILIATIONS', at: 'projectReconciliations' }];
   const seen = new Set();
   const allowed = {
-    Backlog: ['Backlog', 'Ready', 'Blocked'], Ready: ['Ready', 'In Progress', 'Backlog', 'Blocked'],
-    'In Progress': ['In Progress', 'In Review', 'Ready', 'Blocked'],
+    Backlog: ['Backlog', 'Ready', 'In Progress', 'In Review', 'Done', 'Blocked'],
+    Ready: ['Ready', 'In Progress', 'In Review', 'Done', 'Backlog', 'Blocked'],
+    'In Progress': ['In Progress', 'In Review', 'Done', 'Ready', 'Blocked'],
     'In Review': ['In Review', 'In Progress', 'Blocked', 'Done'],
     Blocked: ['Blocked', 'Backlog', 'Ready', 'In Progress', 'In Review'], Done: ['Done', 'Backlog'],
   };
@@ -377,6 +384,13 @@ export function checkProjectReconciliations(records) {
     if (l.to === 'Ready' && (l.scopeApproved !== true || l.prerequisitesChecked !== true || l.acceptanceDefined !== true)) add('MISSING_PROJECT_PREREQUISITES', at);
     if (l.to === 'In Progress' && (l.scopeApproved !== true || l.implementationStarted !== true)) add('MISSING_PROJECT_IMPLEMENTATION', at);
     if (l.to === 'In Review' && (!sha(l.reviewHead) || l.reviewableCandidate !== true)) add('MISSING_PROJECT_REVIEW', at);
+    // Direct forward jumps must carry the evidence of every omitted stage.
+    if (l.from === 'Backlog' && ['In Progress', 'In Review', 'Done'].includes(l.to) &&
+        (l.scopeApproved !== true || l.prerequisitesChecked !== true || l.acceptanceDefined !== true)) add('MISSING_PROJECT_PREREQUISITES', at);
+    if (['Backlog', 'Ready'].includes(l.from) && ['In Review', 'Done'].includes(l.to) &&
+        (l.scopeApproved !== true || l.implementationStarted !== true)) add('MISSING_PROJECT_IMPLEMENTATION', at);
+    if (['Backlog', 'Ready', 'In Progress'].includes(l.from) && l.to === 'Done' &&
+        (!sha(l.reviewHead) || l.reviewableCandidate !== true)) add('MISSING_PROJECT_REVIEW', at);
     if (f.approval === 'Approved' && (!text(l.ownerDecision) || !sha(l.approvedHead) || l.approvedHead !== l.reviewHead)) add('UNSUPPORTED_PROJECT_APPROVAL', at);
     if (f.approval === 'Rejected' && !['Blocked', 'Backlog'].includes(l.to)) add('INVALID_PROJECT_FIELDS', at);
     if (f.evidence === 'Operational verified' && l.operationalVerified !== true) add('UNSUPPORTED_PROJECT_EVIDENCE', at);
@@ -721,6 +735,12 @@ export function checkSnapshot(git, snapshot) {
         if (object(r) && !tasks.has(r.taskId)) add('PROJECT_TASK_NOT_IN_INVENTORY', `projectReconciliations[${i}]`);
         const a = tasks.get(r?.taskId);
         if (a && r?.lifecycle?.reviewHead && r.lifecycle.reviewHead !== a.head) add('STALE_PROJECT_REVIEW_HEAD', `projectReconciliations[${i}]`);
+        if (a && r?.lifecycle?.to === 'Done' && (a.state !== 'Active' || a.outcome !== 'PASS' ||
+            a.acceptanceVerified !== true || a.base !== main || !Array.isArray(a.requiredChecks) ||
+            !Array.isArray(a.checks) || a.requiredChecks.some(name =>
+              !a.checks.some(check => check?.name === name && check.result === 'PASS')))) {
+          add('PREMATURE_PROJECT_DONE', `projectReconciliations[${i}]`);
+        }
         const t = snapshot.transitions.find(t => t?.taskId === r?.taskId);
         if (t && (t.from !== r.lifecycle?.from || t.to !== r.lifecycle?.to ||
             (t.applied && r.sync?.state !== 'SYNCED') ||

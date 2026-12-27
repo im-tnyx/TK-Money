@@ -408,11 +408,40 @@ test('Stage 3 prevents archived recreation and ambiguous matches', () => {
   projectFinding(r => { r.discovery.matches = []; }, 'UNVERIFIED_PROJECT_SYNC');
 });
 test('Stage 3 validates lifecycle and preserves Blocked', () => {
-  projectFinding(r => { r.lifecycle.from = 'Backlog'; r.lifecycle.to = 'Done'; }, 'INVALID_PROJECT_LIFECYCLE');
+  projectFinding(r => { r.lifecycle.from = 'Backlog'; r.lifecycle.to = 'Done'; }, 'MISSING_PROJECT_PREREQUISITES');
   projectFinding(r => { r.lifecycle.from = 'Blocked'; r.lifecycle.to = 'In Review'; }, 'BLOCKED_OVERWRITE');
   const r = projectRecord(); r.lifecycle = { from: 'Blocked', to: 'In Review', blockerResolved: true,
     previousStatus: 'In Review', reviewHead: A, reviewableCandidate: true };
   assert.deepEqual(checkProjectReconciliations([r]), []);
+});
+test('CB45-01 permits direct forward jumps only with omitted prerequisites', () => {
+  const direct = (from, to, evidence) => {
+    const r = projectRecord();
+    r.lifecycle = { from, to, ...evidence };
+    r.sync.desired.Status = to; r.sync.observed.Status = to;
+    return checkProjectReconciliations([r]).map(issue => issue.code);
+  };
+  const scope = { scopeApproved: true, prerequisitesChecked: true, acceptanceDefined: true };
+  const implementation = { ...scope, implementationStarted: true };
+  const review = { ...implementation, reviewHead: A, reviewableCandidate: true };
+  assert.deepEqual(direct('Backlog', 'In Progress', implementation), []);
+  assert.deepEqual(direct('Ready', 'In Review', review), []);
+  const complete = projectRecord();
+  Object.assign(complete.lifecycle, { ...review, from: 'Backlog', to: 'Done',
+    implementationComplete: true, technicalAccepted: true,
+    technicalReview: 'independent exact-head review receipt', securityAccepted: true,
+    acceptanceComplete: true, outstandingAcceptance: false, operationalRequired: false,
+    mergeRequired: false, terminalEvidence: 'authorized terminal receipt' });
+  complete.fields.approval = 'Not required';
+  complete.sync.desired.Status = 'Done'; complete.sync.observed.Status = 'Done';
+  assert.deepEqual(checkProjectReconciliations([complete]), []);
+  complete.lifecycle.acceptanceDefined = false;
+  assert.ok(checkProjectReconciliations([complete]).some(issue => issue.code === 'MISSING_PROJECT_PREREQUISITES'));
+  assert.ok(direct('Backlog', 'In Progress', { ...implementation, prerequisitesChecked: false }).includes('MISSING_PROJECT_PREREQUISITES'));
+  assert.ok(direct('Ready', 'In Review', { ...review, implementationStarted: false }).includes('MISSING_PROJECT_IMPLEMENTATION'));
+  assert.ok(direct('In Progress', 'Done', implementation).includes('MISSING_PROJECT_REVIEW'));
+  assert.ok(direct('Blocked', 'Done', review).includes('INVALID_PROJECT_LIFECYCLE'));
+  assert.ok(direct('Done', 'Blocked', review).includes('INVALID_PROJECT_LIFECYCLE'));
 });
 test('Stage 3 requires lifecycle prerequisites and blocker ownership', () => {
   projectFinding(r => { r.lifecycle.to = 'Blocked'; }, 'MISSING_PROJECT_BLOCKER');
@@ -441,6 +470,21 @@ test('Stage 3 accepts evidenced non-merge completion without post-merge claims',
     mergeRequired: false, terminalEvidence: 'authorized terminal receipt' });
   r.fields.approval = 'Not required'; r.sync.desired.Status = 'Done'; r.sync.observed.Status = 'Done';
   assert.deepEqual(checkProjectReconciliations([r]), []);
+});
+test('CB45-02 Project Done cannot contradict assignment acceptance without a transition', () => {
+  const r = projectRecord();
+  Object.assign(r.lifecycle, { to: 'Done', implementationComplete: true, technicalAccepted: true,
+    technicalReview: 'independent exact-head review receipt', securityAccepted: true,
+    acceptanceComplete: true, outstandingAcceptance: false, operationalRequired: false,
+    mergeRequired: false, terminalEvidence: 'authorized terminal receipt', reviewHead: headA });
+  r.fields.approval = 'Not required'; r.sync.desired.Status = 'Done'; r.sync.observed.Status = 'Done';
+  const report = change => mutated(s => { s.projectReconciliations = [r]; change(s.assignments[0]); });
+  assert.ok(codes(report(a => { a.state = 'Blocked'; a.outcome = 'BLOCKED';
+    a.checks[0].result = 'FAIL'; })).includes('PREMATURE_PROJECT_DONE'));
+  assert.ok(codes(report(a => { a.outcome = 'PASS'; a.acceptanceVerified = false; })).includes('PREMATURE_PROJECT_DONE'));
+  assert.ok(codes(report(a => { a.outcome = 'PASS'; a.acceptanceVerified = true;
+    a.checks[0].result = 'FAIL'; })).includes('PREMATURE_PROJECT_DONE'));
+  assert.deepEqual(report(a => { a.outcome = 'PASS'; a.acceptanceVerified = true; }).issues, []);
 });
 test('Stage 3 partial write records exactly remaining fields', () => {
   projectFinding(r => { r.sync.observed.Risk = 'High'; }, 'INVALID_PROJECT_PENDING_FIELDS');
@@ -576,8 +620,9 @@ test('IR3-F3 requires actual pending work or a typed unresolved condition', () =
 });
 test('IR3-F4 enforces terminal Done and complete six-state transition matrix', () => {
   const allowed = {
-    Backlog: ['Backlog', 'Ready', 'Blocked'], Ready: ['Ready', 'In Progress', 'Backlog', 'Blocked'],
-    'In Progress': ['In Progress', 'In Review', 'Ready', 'Blocked'],
+    Backlog: ['Backlog', 'Ready', 'In Progress', 'In Review', 'Done', 'Blocked'],
+    Ready: ['Ready', 'In Progress', 'In Review', 'Done', 'Backlog', 'Blocked'],
+    'In Progress': ['In Progress', 'In Review', 'Done', 'Ready', 'Blocked'],
     'In Review': ['In Review', 'In Progress', 'Blocked', 'Done'],
     Blocked: ['Blocked', 'Backlog', 'Ready', 'In Progress', 'In Review'], Done: ['Done', 'Backlog'],
   };
@@ -798,11 +843,30 @@ for (const [name, input, expected] of [
   ['escaped literal', '\\[x](../core/workflow.md)', '\\[x](../core/workflow.md)'],
   ['angle', '[x](<../core/workflow.md>)', '[x](<../../core/workflow.md>)'],
   ['title', '[x](../core/workflow.md "Guide")', '[x](../../core/workflow.md "Guide")'],
+  ['comment opener in quoted title', '[x](../core/workflow.md "<!--")\n[y](../core/workflow.md)',
+    '[x](../../core/workflow.md "<!--")\n[y](../../core/workflow.md)'],
   ['query only', '[x](?view=1#handoff)', '[x](?view=1#handoff)'],
   ['plain', '[x](../core/workflow.md)', '[x](../../core/workflow.md)'],
   ['external', '[x](https://example.invalid/a)', '[x](https://example.invalid/a)'],
   ['fragment', '[x](#handoff)', '[x](#handoff)'],
 ]) test('IR45 shared extraction ' + name, () => assert.equal(irTransform(input), expected));
+test('CB45-03 quoted link titles cannot hide subsequent rendered links', () => {
+  for (const title of ['"<!--"', "'<!--'"]) {
+    const result = docFixture(`[guide](core/workflow.md ${title})\n[bad](missing.md)`);
+    assert.equal(result.links, 2);
+    assert.deepEqual(codes(result), ['BROKEN_LINK']);
+    assert.equal(result.issues[0].line, 2);
+  }
+  const hidden = docFixture('<!-- [hidden](core/workflow.md "<!--")\n[bad](missing.md)');
+  assert.equal(hidden.links, 0);
+  assert.deepEqual(codes(hidden), ['EMPTY_DOC']);
+  const realComment = docFixture('[guide](core/workflow.md "<!--") <!--\n[hidden](missing.md)');
+  assert.equal(realComment.links, 1);
+  assert.deepEqual(realComment.issues, []);
+  const escaped = docFixture('\\[guide](core/workflow.md "<!--")\n[hidden](missing.md)');
+  assert.equal(escaped.links, 0);
+  assert.deepEqual(escaped.issues, []);
+});
 test('IR45 valid fence info comments cannot consume following authority or broken links', () => {
   for (const delimiter of ['```', '~~~~']) {
     const prefix = '# Current task\n' + delimiter + 'md <!--\n<!--\n' + delimiter + '\n';
