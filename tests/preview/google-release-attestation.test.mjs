@@ -141,10 +141,27 @@ test('runner-owned Git metadata verifies isolated source despite foreign checkou
     cpSync(join(source, '.git'), join(trusted, '.git'), { recursive: true });
     const args = ['--verify-isolated-source', join(trusted, '.git'), source, head, tree, lock];
     const run = (...a) => spawnSync('bash', [launcherPath, ...a], { encoding: 'utf8' });
-    const foreign = spawnSync('git', ['-C', source, 'rev-parse', 'HEAD'],
-      { encoding: 'utf8', env: { ...process.env, GIT_TEST_ASSUME_DIFFERENT_OWNER: '1' } });
-    assert.equal(foreign.status, 128);
-    assert.match(foreign.stderr, /dubious ownership/);
+    const gitHome = join(dir, 'git-home');
+    mkdirSync(gitHome);
+    const unsafeGlobal = join(dir, 'unsafe-global.gitconfig');
+    writeFileSync(unsafeGlobal, '[safe]\n\tdirectory = *\n');
+    // Git's ownership probe must not inherit Actions or host safe.directory settings.
+    const foreignEnv = inherited => ({
+      PATH: inherited.PATH, HOME: gitHome, GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_GLOBAL: '/dev/null', GIT_TEST_ASSUME_DIFFERENT_OWNER: '1',
+    });
+    for (const inherited of [process.env,
+      { ...process.env, GIT_CONFIG_GLOBAL: unsafeGlobal },
+      { ...process.env, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'safe.directory', GIT_CONFIG_VALUE_0: '*' }]) {
+      const foreign = spawnSync('git', ['-C', source, 'rev-parse', 'HEAD'],
+        { encoding: 'utf8', env: foreignEnv(inherited) });
+      assert.equal(foreign.status, 128);
+      assert.match(foreign.stderr, /dubious ownership/);
+    }
+    const explicitlyTrusted = spawnSync('git', ['-c', `safe.directory=${source}`, '-C', source, 'rev-parse', 'HEAD'],
+      { encoding: 'utf8', env: foreignEnv(process.env) });
+    assert.equal(explicitlyTrusted.status, 0);
+    assert.equal(explicitlyTrusted.stdout.trim(), head);
     assert.equal(run(...args).status, 0);
     chmodSync(source, 0o000);
     assert.notEqual(run(...args).status, 0, 'kernel traversal denial must reject verification');
