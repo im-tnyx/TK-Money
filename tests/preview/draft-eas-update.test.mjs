@@ -33,7 +33,7 @@ test('final selection rejects invalid numbers, closed or ready PRs, forks, wrong
     { ...pr, state: 'closed' }, { ...pr, draft: false }, { ...pr, number: 24 },
     { ...pr, user: { login: 'someone-else' } },
     { ...pr, head: { ...pr.head, ref: 'main' } },
-    { ...pr, head: { ...pr.head, repo: { full_name: 'fork/Tio-Money' } } },
+    { ...pr, head: { ...pr.head, repo: { full_name: 'fork/unrelated-repo' } } },
     { ...pr, head: { ...pr.head, sha: base } },
     { ...pr, base: { ...pr.base, sha: head } },
     { ...pr, base: { ...pr.base, ref: 'other' } },
