@@ -136,7 +136,7 @@ test('both live and EAS immutable selection accept label-free owner snapshots', 
 test('automated preview requires dedicated name, immutable ID, display label, repository and owner', () => {
   const good = { name: 'dedicated-preview-abc', id: 123, display_name: 'TK Money PR Preview Only', repository: repo, owner: { login: 'im-tnyx' } };
   assert.equal(requireDedicatedPreviewCodespace(good, good.name, '123'), good.name);
-  for (const edit of [p => p.id++, p => p.display_name = 'Editing', p => p.owner.login = 'other', p => p.repository = { full_name: 'im-tnyx/Tio-Money' }]) {
+  for (const edit of [p => p.id++, p => p.display_name = 'Editing', p => p.owner.login = 'other', p => p.repository = { full_name: 'im-tnyx/unrelated-repo' }]) {
     const p = structuredClone(good); edit(p); assert.throws(() => requireDedicatedPreviewCodespace(p, good.name, '123'));
   }
 });
