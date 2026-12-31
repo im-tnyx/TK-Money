@@ -19,6 +19,7 @@ import { withVerifiedInitialMainCurrency } from '../../data/preferences/currency
 import { isIssuedV10RuntimeAdmission, type V10RuntimeAdmission } from './v10-runtime-admission';
 import { openNativeFreshEnrollment } from './native-installation-identity';
 import { createMaintenanceIntentStore } from '../../data/maintenance/intent-store';
+import { isTerminalMaintenance, isUnattemptedReset, type MaintenanceIntent } from '../../data/maintenance/coordinator';
 import { claimSelectedNativeNotificationMaintenance } from '../reminders/native-maintenance-notifications';
 import { completeResetStatusEligible, unknownBackupStatus, type BackupLifecycleStatus } from '../../data/maintenance/backup-lifecycle-status';
 import { readNativeBackupLifecycleStatus } from '../backup/native-lifecycle-status';
@@ -27,6 +28,18 @@ import { readNativeBackupLifecycleStatus } from '../backup/native-lifecycle-stat
 // Their versioned reserved capability is separate from the active fresh-file
 // development owner below. Retiring V3 still requires a full process restart.
 export const retireNativeV3ForRestart = retireSyntheticV3ForRestart;
+
+async function verifiedResetInventory(admission?: V10RuntimeAdmission) {
+  if (!admission || admission.kind !== 'development' || admission.scopeKey !== null) throw new Error('Dedicated Reset runtime required');
+  const [{ applicationId }, { default: Constants }] = await Promise.all([import('expo-application'), import('expo-constants')]);
+  if (applicationId !== 'com.tanik' || Constants.executionEnvironment === 'storeClient') throw new Error('Dedicated application identity unavailable');
+  const notifications = openVerifiedLocalExpoReminderApi(admission.platform, admission);
+  return async () => {
+    const rows = await notifications.getAllScheduledNotificationsAsync();
+    return Array.isArray(rows) && rows.length === 0;
+  };
+}
+
 export function getNativeV10AccountCandidate() {
   if (typeof __DEV__ === 'undefined' || !__DEV__) throw new Error('Synthetic storage is development only');
   return getOrCreateSyntheticComposition('v10', () => {
@@ -54,17 +67,22 @@ export function getNativeV10DevelopmentOwner(admission?: V10RuntimeAdmission) {
     }, undefined, openNativeFreshEnrollment, async databaseId => {
       const { default: AsyncStorage } = await import('@react-native-async-storage/async-storage');
       return createMaintenanceIntentStore(AsyncStorage, databaseId).loadIntent();
+    }, async intent => {
+      const [{ default: storage }, inventoryEmpty] = await Promise.all([
+        import('@react-native-async-storage/async-storage'), verifiedResetInventory(admission)]);
+      const preference = await claimNativeMaintenancePreferences(storage);
+      try {
+        if (!await inventoryEmpty()) throw new Error('Notification inventory uncertain');
+        await createMaintenanceIntentStore(storage, intent.scope).saveIntent({ ...intent, phase: 'abandoned' }, intent);
+      } finally { preference.releaseVerified(); }
     });
     const reset = createSelectedContentsReset(candidate, async () => {
-      if (!admission || admission.kind !== 'development' || admission.scopeKey !== null) throw new Error('Dedicated Reset runtime required');
-      const [{ applicationId }, { default: Constants }, { default: storage }, crypto] = await Promise.all([
-        import('expo-application'), import('expo-constants'), import('@react-native-async-storage/async-storage'), import('expo-crypto')]);
-      if (applicationId !== 'com.tanik' || Constants.executionEnvironment === 'storeClient') throw new Error('Dedicated application identity unavailable');
-      const notifications = openVerifiedLocalExpoReminderApi(admission.platform, admission);
+      const [inventoryEmpty, { default: storage }, crypto] = await Promise.all([
+        verifiedResetInventory(admission), import('@react-native-async-storage/async-storage'), import('expo-crypto')]);
       return {
         storage, now: () => new Date().toISOString(),
         async random() { return Array.from(await crypto.getRandomBytesAsync(16), x => x.toString(16).padStart(2, '0')).join(''); },
-        async inventoryEmpty() { const rows = await notifications.getAllScheduledNotificationsAsync(); return Array.isArray(rows) && rows.length === 0; },
+        inventoryEmpty,
         readPreferences: async () => storage.multiGet([...BACKUP_PREFERENCE_KEYS]),
         readBackupStatus: readNativeBackupLifecycleStatus,
         claimPreferences: () => claimNativeMaintenancePreferences(storage),
@@ -105,30 +123,55 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
   let retainedClaim: Awaited<ReturnType<typeof owner.claimMaintenance>> | Awaited<ReturnType<typeof owner.claimCommittedRecovery>> | undefined;
   const status = Object.freeze({ provider: 'unknown', backupObligations: 'unknown', recoveryObligations: 'unknown', pendingBackup: 'unknown', automaticBackup: 'unknown' });
   let synchronizeLive: (() => Promise<void>) | undefined;
+  let synchronizedOperation: string | undefined;
+  let retryKind: ResetHoldBinding['kind'] | undefined;
   let nativeStatus: BackupLifecycleStatus = unknownBackupStatus();
-  async function execute(hold?: object, recovering = false) {
+  async function execute(hold?: object, recovering = false, expectedKind?: ResetHoldBinding['kind']) {
     if (busy || (!recovering && !binding)) return false;
     if (!recovering && !reserveResetHold(hold, binding!)) return false;
+    const issued = binding;
     busy = true;
     const liveSynchronization = synchronizeLive;
     let target: Awaited<ReturnType<Awaited<ReturnType<typeof load>>['targetScratch']>> | undefined;
+    let releaseUnstarted: (() => Promise<void>) | undefined;
     try {
       const native = await load();
       if (!await native.inventoryEmpty()) return false;
       const state = owner.getSnapshot();
       const recoveringStartup = state.status === 'maintenance-recovery';
+      if (recovering && !recoveringStartup && !retainedClaim) return false;
       const identity = recoveringStartup ? null : retainedClaim ? await retainedClaim.read(readV13Identity) : await owner.inspectMaintenanceIdentity();
       const databaseId = recoveringStartup ? state.databaseId : identity?.databaseId;
       if (!databaseId) return false;
       const store = createMaintenanceIntentStore(native.storage, databaseId);
       const pending = await store.loadIntent();
-      if (recovering && (!pending || !['reset-financial', 'reset-app'].includes(pending.kind) || pending.databaseAttempted !== true)) return false;
-      if (!recovering && (!identity || !binding || binding.databaseId !== identity.databaseId || binding.generation !== identity.generation ||
-          (pending && pending.phase !== 'complete'))) return false;
-      const operationId = recovering ? pending!.id : binding!.operationId;
+      if (recovering && (!pending || pending.kind === 'restore' || pending.databaseAttempted !== true)) return false;
+      if (expectedKind && pending?.kind !== expectedKind) return false;
+      if (recovering && pending && pending.kind !== 'restore') retryKind = pending.kind;
+      if (!recovering && (!identity || !issued || binding !== issued || issued.databaseId !== identity.databaseId || issued.generation !== identity.generation ||
+          (pending && !isTerminalMaintenance(pending)))) return false;
+      const operationId = recovering ? pending!.id : issued!.operationId;
       const at = recovering ? pending!.createdAt : native.now();
       const claim = retainedClaim ?? (recoveringStartup ? await owner.claimCommittedRecovery() : await owner.claimMaintenance());
       retainedClaim = claim;
+      const cancelUnstarted = 'cancelUnstarted' in claim ? claim.cancelUnstarted : undefined;
+      if (!recovering && typeof cancelUnstarted === 'function') {
+        releaseUnstarted = async () => {
+          const observed = await store.loadIntent();
+          const unchanged = JSON.stringify(observed) === JSON.stringify(pending);
+          if (!unchanged && (!observed || observed.id !== operationId || !isUnattemptedReset(observed))) return;
+          await cancelUnstarted(unchanged ? null : observed, async () => {
+            if (JSON.stringify(await store.loadIntent()) !== JSON.stringify(observed)) throw new Error('Maintenance intent changed');
+            if (!unchanged && observed && observed.phase !== 'abandoned') {
+              if (!await native.inventoryEmpty()) throw new Error('Notification inventory uncertain');
+              await store.saveIntent({ ...observed, phase: 'abandoned' }, observed);
+            }
+          });
+          heldPreference?.releaseVerified();
+          retainedClaim = undefined;
+          heldPreference = undefined;
+        };
+      }
       const preference = heldPreference ?? await native.claimPreferences();
       heldPreference = preference;
       const actual = await claim.read(readV13Identity);
@@ -138,7 +181,8 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
       if (generation === undefined) throw new Error('Recovery receipt unavailable');
       target = await native.targetScratch(operationId);
       const current = () => claim.isCurrent() && preference.isCurrent();
-      const complete = (recovering ? pending!.kind : binding!.kind) === 'reset-app';
+      const complete = (recovering ? pending!.kind : issued!.kind) === 'reset-app';
+      if (complete && !liveSynchronization) throw new Error('Live preference owner unavailable');
       const eligible = async () => !!native.readBackupStatus && completeResetStatusEligible(await native.readBackupStatus(actual));
       if (complete && !await eligible()) throw new Error('Backup obligations unavailable');
       const options = {
@@ -156,11 +200,17 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
             const intent = await store.loadIntent();
             if (!intent || !await native.inventoryEmpty() || JSON.stringify(await preference.read()) !== JSON.stringify(intent.preferences)) throw new Error('Completion unavailable');
             // Refresh mounted subscribers while the existing preference fence is held.
-            if (intent.kind === 'reset-app') await liveSynchronization?.();
+            if (intent.kind === 'reset-app' && synchronizedOperation !== operationId) {
+              if (!liveSynchronization || synchronizeLive !== liveSynchronization) throw new Error('Live preference owner unavailable');
+              await liveSynchronization();
+              if (synchronizeLive !== liveSynchronization) throw new Error('Live preference owner changed');
+              synchronizedOperation = operationId;
+            }
             await claim.release(intent);
             await owner.releaseMaintenanceRuntime();
             preference.releaseVerified();
             retainedClaim = undefined; heldPreference = undefined;
+            retryKind = undefined;
           },
         },
       } satisfies Parameters<typeof createIsolatedOwnerBoundContentsReset>[0];
@@ -176,11 +226,27 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
         connectionState: async () => await eligible() ? 'disconnected' : 'unknown',
         async disconnectLocal() { throw new Error('Connected providers require verified disconnection'); },
       } }) : await createIsolatedOwnerBoundContentsReset(options);
-      await target.dispose(); target = undefined;
-      try { return recovering ? await engine.resume() : await engine.start({ id: operationId, hold }); }
+      try {
+        await target.dispose(); target = undefined;
+        const ok = recovering ? await engine.resume() : await engine.start({ id: operationId, hold });
+        if (!ok) {
+          const observed = await store.loadIntent();
+          if (observed?.id === operationId && observed.databaseAttempted === true) {
+            retryKind = complete ? 'reset-app' : 'reset-financial';
+          }
+        }
+        return ok;
+      }
       finally { await engine.close(); }
     } catch { return false; }
-    finally { binding = null; busy = false; try { await target?.dispose(); } catch { /* no success inferred from cleanup failure */ } }
+    finally {
+      try { await target?.dispose(); } catch { /* Dispose only operation scratch. */ }
+      if (retainedClaim && releaseUnstarted) {
+        try { await releaseUnstarted(); } catch { /* Keep quarantine on uncertainty. */ }
+      }
+      binding = null;
+      busy = false;
+    }
   }
   return Object.freeze({
     bindLiveSynchronization(work: () => Promise<void>) {
@@ -189,22 +255,26 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
       return () => { if (synchronizeLive === work) synchronizeLive = undefined; };
     },
     getBinding: () => binding,
+    getRetryKind: () => retryKind,
     getStatus: () => status,
     getNativeStatus: () => ({ ...nativeStatus }),
     invalidate() { epoch++; binding = null; },
     async prepare(kind: 'reset-financial' | 'reset-app') {
       const stamp = ++epoch; binding = null;
       if (busy) return false;
+      if (kind === 'reset-app') nativeStatus = unknownBackupStatus();
       try {
         const native = await load(), identity = await owner.inspectMaintenanceIdentity();
         if (!identity || !await native.inventoryEmpty()) return false;
         if (kind === 'reset-app') {
-          nativeStatus = native.readBackupStatus ? await native.readBackupStatus(identity) : unknownBackupStatus();
+          const observed = native.readBackupStatus ? await native.readBackupStatus(identity) : unknownBackupStatus();
+          if (epoch !== stamp || busy) return false;
+          nativeStatus = observed;
           if (!completeResetStatusEligible(nativeStatus)) return false;
         }
         const store = createMaintenanceIntentStore(native.storage, identity.databaseId);
         const pending = await store.loadIntent();
-        if (pending && pending.phase !== 'complete') return false;
+        if (pending && !isTerminalMaintenance(pending)) return false;
         const operationId = await native.random(), uiSession = await native.random();
         if (epoch !== stamp || busy) return false;
         binding = Object.freeze({ operationId, uiSession, kind, databaseId: identity.databaseId, generation: identity.generation });
@@ -212,6 +282,6 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
       } catch { return false; }
     },
     execute: (hold: object) => execute(hold),
-    resume: () => execute(undefined, true),
+    resume: (kind?: ResetHoldBinding['kind']) => execute(undefined, true, kind),
   });
 }

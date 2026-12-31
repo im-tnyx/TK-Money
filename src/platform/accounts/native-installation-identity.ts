@@ -35,49 +35,67 @@ export function createInstallationIdentity(port: InstallationIdentityStore) {
 }
 
 export type FreshEnrollment = Readonly<{ installationId: string; databaseId: string }>;
+type EnrollmentRecord = FreshEnrollment & Readonly<{ genesisPending?: true }>;
 export type FreshEnrollmentPort = Readonly<{
   read(key: string): Promise<string | null>;
   write(key: string, value: string): Promise<void>;
   random(size: number): Promise<Uint8Array>;
 }>;
-function parseEnrollment(raw: string): FreshEnrollment {
+function parseEnrollment(raw: string): EnrollmentRecord {
   const value: unknown = JSON.parse(raw);
+  const fields = value && typeof value === 'object' ? Object.keys(value).sort().join(',') : '';
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
-      Object.keys(value).sort().join(',') !== 'databaseId,installationId' ||
+      (fields !== 'databaseId,installationId' &&
+        (fields !== 'databaseId,genesisPending,installationId' || (value as EnrollmentRecord).genesisPending !== true)) ||
       !valid((value as FreshEnrollment).installationId) || !valid((value as FreshEnrollment).databaseId)) {
     throw new Error('Fresh enrollment unavailable');
   }
-  return value as FreshEnrollment;
+  return value as EnrollmentRecord;
 }
 /** A retained marker is written before the installation ID, so interruption
  * can complete the same enrollment. Only the selected owner's empty V0 probe
  * may authorize a new marker; existing nonempty files require this marker. */
 export function createFreshEnrollment(port: FreshEnrollmentPort) {
-  async function readMarker(): Promise<FreshEnrollment | null> {
+  async function readRecord(): Promise<EnrollmentRecord | null> {
     const raw = await port.read(ENROLLMENT_KEY);
     return raw === null ? null : parseEnrollment(raw);
   }
+  const identityOf = ({ installationId, databaseId }: FreshEnrollment): FreshEnrollment => ({ installationId, databaseId });
+  async function readMarker(): Promise<FreshEnrollment | null> {
+    const record = await readRecord();
+    return record && identityOf(record);
+  }
   return Object.freeze({
     readMarker,
-    async prepareFresh(verifiedEmptyV0: boolean): Promise<FreshEnrollment> {
-      const retained = await readMarker();
+    async prepareFresh(verifiedEmptyV0: boolean, initialize?: (identity: FreshEnrollment) => Promise<void>): Promise<FreshEnrollment> {
+      const retained = await readRecord();
+      async function complete(record: EnrollmentRecord) {
+        const identity = identityOf(record);
+        if (record.genesisPending && verifiedEmptyV0 && initialize) {
+          await initialize(identity);
+          await port.write(ENROLLMENT_KEY, JSON.stringify(identity));
+          if (JSON.stringify(await readRecord()) !== JSON.stringify(identity)) throw new Error('Genesis enrollment readback unavailable');
+        }
+        return identity;
+      }
       if (retained) {
         const installed = await port.read(KEY);
         if (installed === null) {
           await port.write(KEY, retained.installationId);
           if (await port.read(KEY) !== retained.installationId) throw new Error('Installation readback unavailable');
         } else if (installed !== retained.installationId) throw new Error('Installation identity conflict');
-        return retained;
+        return complete(retained);
       }
       if (!verifiedEmptyV0 || await port.read(KEY) !== null) throw new Error('Fresh enrollment unavailable');
       const installation = await port.random(16), database = await port.random(16);
       if (installation.length !== 16 || database.length !== 16) throw new Error('Identity random unavailable');
-      const value = { installationId: hex(installation), databaseId: hex(database) };
+      const value: EnrollmentRecord = { installationId: hex(installation), databaseId: hex(database),
+        ...(initialize ? { genesisPending: true as const } : {}) };
       await port.write(ENROLLMENT_KEY, JSON.stringify(value));
-      if (JSON.stringify(await readMarker()) !== JSON.stringify(value)) throw new Error('Enrollment readback unavailable');
+      if (JSON.stringify(await readRecord()) !== JSON.stringify(value)) throw new Error('Enrollment readback unavailable');
       await port.write(KEY, value.installationId);
       if (await port.read(KEY) !== value.installationId) throw new Error('Installation readback unavailable');
-      return value;
+      return complete(value);
     },
     async verify(expected: FreshEnrollment): Promise<boolean> {
       const marker = await readMarker();
@@ -121,15 +139,8 @@ export async function openNativeFreshEnrollment() {
   });
 }
 
-/** Same selected startup composition; retained enrollment never reissues genesis. */
+/** A fresh V0 marker carries the original enrollment through a genesis interruption. */
 export function withBackupGenesis(enrollment: ReturnType<typeof createFreshEnrollment>,
     initialize: (identity: FreshEnrollment) => Promise<void>) {
-  return Object.freeze({ ...enrollment, async prepareFresh(verifiedEmptyV0: boolean) {
-    const isNew = verifiedEmptyV0 && await enrollment.readMarker() === null;
-    const identity = await enrollment.prepareFresh(verifiedEmptyV0);
-    if (isNew) {
-      await initialize(identity);
-    }
-    return identity;
-  } });
+  return Object.freeze({ ...enrollment, prepareFresh: (verifiedEmptyV0: boolean) => enrollment.prepareFresh(verifiedEmptyV0, initialize) });
 }

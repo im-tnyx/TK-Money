@@ -42,7 +42,7 @@ function cancel(expected?: Pending) {
 }
 /** A module-private, one-shot owner lease. The global DevTools marker is not owner admission. */
 export function claimPrivateCredentialOwner(check: () => boolean,
-    subscribeOwner: (listener: () => void) => () => void) {
+    subscribeOwner: (listener: () => void) => () => void, onRevoke?: () => void) {
   if (claimed) throw unavailable();
   claimed = true;
   const current = { check, valid: true };
@@ -62,7 +62,7 @@ export function claimPrivateCredentialOwner(check: () => boolean,
     revokeCurrent = null;
     try { unsubscribe?.(); } catch { /* The notice must still close. */ }
     unsubscribe = undefined;
-    cancel();
+    try { cancel(); } finally { onRevoke?.(); }
   }
   revokeCurrent = revoke;
   try {

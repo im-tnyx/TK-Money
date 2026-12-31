@@ -8,6 +8,7 @@ type InventoryPorts = {
   directory(...parts: (string | InventoryDirectory)[]): InventoryDirectory;
   document: InventoryDirectory;
   databaseDirectory: string;
+  /** Evidence about custody on this installation only. A remote OAuth grant is not observed. */
   credentials(): string | undefined;
 };
 /** Android SQLite supplies an absolute path, whereas FileSystem requires a URI. */
@@ -33,7 +34,8 @@ export async function readBackupOwnerInventory(ports: InventoryPorts): Promise<B
     const databases = ports.directory(sqliteInventoryUri(ports.databaseDirectory));
     if (databases.exists && databases.list().some(entry => /^tk-money-backup-/.test(entry.name))) retained = true;
     const keys = await storage.getAllKeys();
-    if (keys.some(key => /backup|custody|recovery|provider|cloud/i.test(key) &&
+    if (new Set(keys).size !== keys.length || keys.some(key => typeof key !== 'string' || key.length === 0)) return unknownBackupStatus();
+    if (keys.some(key => /backup|custody|recovery|provider|cloud|oauth|credential|token|enroll/i.test(key) &&
       !['backup-lifecycle-provenance-v1', AUTOMATIC_BACKUP_KEY].includes(key))) retained = true;
     parseAutomaticSettings(await storage.getItem(AUTOMATIC_BACKUP_KEY));
     const present = credentials === 'VERIFIED_PRESENT' || retained;

@@ -20,12 +20,16 @@ test('installed Android SQLite and FileSystem contracts reproduce raw path rejec
 for (const path of ['https://example.test/SQLite', 'file://remote/SQLite', '/a/../SQLite', '/a/Other', 'file:///a/SQLite?x=1']) {
   test('invalid inventory scope rejected: ' + path, () => assert.throws(() => sqliteInventoryUri(path)));
 }
-for (const mode of ['fresh', 'retained', 'unknown', 'interrupted'] as const) {
+for (const mode of ['fresh', 'retained', 'unknown', 'interrupted', 'lost-write-response', 'old-marker'] as const) {
   test('selected fresh V13 startup with actual inventory composition: ' + mode, () => fixture(async path => {
     const values = new Map<string, string>(), secure = new Map<string, string>();
-    let fail = mode === 'interrupted', inventoryCalls = 0;
+    let fail = mode === 'interrupted' || mode === 'lost-write-response', inventoryCalls = 0;
     const storage = { getAllKeys: async () => [...values.keys()], getItem: async (key: string) => values.get(key) ?? null,
-      async setItem(key: string, value: string) { if (fail) throw Error('synthetic persistence interruption'); values.set(key, value); } };
+      async setItem(key: string, value: string) {
+        if (fail && mode === 'interrupted') throw Error('synthetic persistence interruption');
+        values.set(key, value);
+        if (fail) throw Error('synthetic lost persistence response');
+      } };
     const inventory = () => readBackupOwnerInventory({ storage, document: { exists: true, list: () => [] }, databaseDirectory: raw,
       credentials: () => mode === 'unknown' ? 'UNKNOWN' : 'VERIFIED_ABSENT',
       directory(...parts) {
@@ -44,12 +48,16 @@ for (const mode of ['fresh', 'retained', 'unknown', 'interrupted'] as const) {
       () => new Date('2026-12-13T00:00:00.000Z'), async () => wrapped, async () => null);
     let owner = compose();
     try {
-      assert.equal(await owner.initialize(), mode !== 'interrupted');
+      if (mode === 'old-marker') await enrollment.prepareFresh(true);
+      assert.equal(await owner.initialize(), !fail);
+      const before = await enrollment.readMarker();
       fail = false; await owner.close(); owner = compose();
       assert.equal(await owner.initialize(), true);
       const identity = (await owner.inspectMaintenanceIdentity())!;
-      assert.equal(completeResetStatusEligible(await lifecycle().status(identity)), mode === 'fresh');
-      assert.equal(genesisCalls, 1); // restart never promotes an interrupted or old enrollment.
+      assert.deepEqual({ installationId: identity.installationId, databaseId: identity.databaseId }, before);
+      assert.equal(completeResetStatusEligible(await lifecycle().status(identity)),
+        mode === 'fresh' || mode === 'interrupted' || mode === 'lost-write-response');
+      assert.equal(genesisCalls, mode === 'old-marker' ? 0 : mode === 'interrupted' || mode === 'lost-write-response' ? 2 : 1);
       assert.ok(inventoryCalls > 0 || mode === 'unknown');
       assert.equal(identity.generation, 0);
     } finally { await owner.close(); }

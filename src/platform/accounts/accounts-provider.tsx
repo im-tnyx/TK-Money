@@ -1,6 +1,6 @@
 import { getNativeDataManagement } from '../backup/native-data-management';
 import { getLocalBackupSession } from '../backup/native-local-backup';
-import { createContext, useContext, useEffect, useSyncExternalStore, type PropsWithChildren } from 'react';
+import { createContext, useContext, useEffect, useRef, useSyncExternalStore, type PropsWithChildren } from 'react';
 import { AppState, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { createIntegratedAccountScreenAdapter } from '../../features/accounts/integrated-account-screen-adapter';
@@ -8,6 +8,10 @@ import { getAccountStorageStartup } from './account-storage-startup';
 import { getNativeV10DevelopmentOwner } from './native-v10-account-candidate';
 import { resolveV10RuntimeAdmission } from './v10-runtime-admission';
 import { preferenceAdmission } from '../../data/preferences/preference-admission';
+import { reloadAccountGroupsAfterMaintenance } from '../../features/accounts/use-account-groups';
+import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
+import { useAppTheme } from '../../shared/theme/theme-provider';
+import { useHapticFeedback } from '../haptic-feedback';
 
 // Production remains blocked. Select only the new-file V10 owner; selection
 // is inert and does not initialize storage. An incompatible retained owner
@@ -46,9 +50,21 @@ const preferenceStartup = selection.status === 'selected' ? preferenceAdmission.
 const AccountsContext = createContext<V10AccountsSelection | null>(null);
 
 export function AccountsProvider({ children }: PropsWithChildren) {
+  const { reloadAfterMaintenance: reloadTheme } = useAppTheme();
+  const { reloadAfterMaintenance: reloadCurrency } = useCurrencyPreferences();
+  const { reloadAfterMaintenance: reloadHaptics } = useHapticFeedback();
+  const reloadPreferences = useRef({ reloadTheme, reloadCurrency, reloadHaptics });
+  reloadPreferences.current = { reloadTheme, reloadCurrency, reloadHaptics };
   useEffect(() => {
     if (selection.status !== 'selected') return;
     const selected = selection;
+    const unbindSynchronization = selected.reset.bindLiveSynchronization(async () => {
+      const { reloadTheme, reloadCurrency, reloadHaptics } = reloadPreferences.current;
+      const outcomes = await Promise.allSettled([
+        reloadTheme(), reloadCurrency(), reloadHaptics(), reloadAccountGroupsAfterMaintenance(),
+      ]);
+      if (outcomes.some(result => result.status === 'rejected')) throw new Error('Preference synchronization incomplete');
+    });
     const reconcile = () => { void selected.reconcileReminders().catch(() => {}); };
     const recover = () => { void selected.resumeReset().then(ok => {
       if (ok && selected.financialReady()) { try { preferenceStartup?.releaseVerified(); reconcile(); } catch { /* retain startup quarantine */ } }
@@ -66,7 +82,7 @@ export function AccountsProvider({ children }: PropsWithChildren) {
     const listener = AppState.addEventListener('change', state => {
       if (state === 'active') void selected.reconcileReminders().catch(() => {});
     });
-    return () => { listener.remove(); unsubscribe(); };
+    return () => { listener.remove(); unsubscribe(); unbindSynchronization(); };
     // Cleanup never closes process-owned storage or cancels in-flight SQLite.
   }, []);
   return <AccountsContext.Provider value={selection}>{children}</AccountsContext.Provider>;

@@ -6,7 +6,7 @@ import type { DatabaseSnapshot } from '../../data/backup/snapshot';
 import { createSharedV11ReminderOwner, createSharedV12ReminderOwner, createSharedV13ReminderOwner } from '../../data/accounts/shared-v11-reminder-owner';
 import { migrateOwnedV12Identity } from '../../data/sqlite/maintenance-identity-v13';
 import type { FreshEnrollment, createFreshEnrollment } from './native-installation-identity';
-import { validateMaintenanceIntent, type MaintenanceIntent } from '../../data/maintenance/coordinator';
+import { isUnattemptedReset, validateMaintenanceIntent, type MaintenanceIntent } from '../../data/maintenance/coordinator';
 import { createPaymentReminderService, type ReminderPreferencePort, type ReminderSchedulingPort } from '../../features/accounts/application/payment-reminder-service';
 import { createCashJournal } from '../../data/accounts/cash-journal';
 import { createCashRepository } from '../../data/accounts/cash-repository';
@@ -69,6 +69,7 @@ type RecoveryOwner = Readonly<{
   importCash?: (command: CashCreateCommand) => Promise<void>;
   createRuntime?: (clock: () => Date) => Runtime;
   admitCompletedMaintenance?: ReturnType<typeof createSharedV13ReminderOwner>['admitCompletedMaintenance'];
+  admitUnattemptedMaintenance?: ReturnType<typeof createSharedV13ReminderOwner>['admitUnattemptedMaintenance'];
   claimCommittedRecovery?: ReturnType<typeof createSharedV13ReminderOwner>['claimCommittedRecovery'];
   inspectMaintenanceIdentity?: ReturnType<typeof createSharedV13ReminderOwner>['inspectMaintenanceIdentity'];
   claimMaintenance?: ReturnType<typeof createSharedV13ReminderOwner>['claimMaintenance'];
@@ -170,7 +171,8 @@ function exactOwner(version: StoredVersion, open: Open, enrollment?: FreshEnroll
       requireUpgrade(enrollment);
       const j = createSharedV13ReminderOwner(open, enrollment, recoveryIntent);
       return Object.freeze({ ...bind(j, j, j.inspect, j.bankLifecycle), reminders: j.reminders, captureBackup: j.captureBackup, importCash: j.importCash,
-        admitCompletedMaintenance: j.admitCompletedMaintenance, claimCommittedRecovery: j.claimCommittedRecovery, inspectMaintenanceIdentity: j.inspectMaintenanceIdentity, claimMaintenance: j.claimMaintenance, inspectMaintenanceRecovery: j.inspectMaintenanceRecovery,
+        admitCompletedMaintenance: j.admitCompletedMaintenance, admitUnattemptedMaintenance: j.admitUnattemptedMaintenance,
+        claimCommittedRecovery: j.claimCommittedRecovery, inspectMaintenanceIdentity: j.inspectMaintenanceIdentity, claimMaintenance: j.claimMaintenance, inspectMaintenanceRecovery: j.inspectMaintenanceRecovery,
         createRuntime: (clock: () => Date) => createSharedV10AccountRuntime(j, clock) });
     }
     case 10: {
@@ -216,17 +218,19 @@ export function createV10DevelopmentAccountComposition(open: Open, withCurrency:
 
 /** Live additive V11 owner; V10 financial semantics and fresh Cash bootstrap
  * are retained, then idle V10 migrates atomically before runtime selection. */
-export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-reset-part1-v8' as const;
+export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-reset-part1-v9' as const;
 export function createV11DevelopmentAccountComposition(open: Open, withCurrency: VerifiedCurrencyAdmission,
     scheduler: ReminderSchedulerFactory, clock: () => Date = () => new Date(),
     enrollment?: () => Promise<ReturnType<typeof createFreshEnrollment>>,
-    pendingIntent?: (databaseId: string) => Promise<MaintenanceIntent | null>) {
-  return Object.freeze({ ...createUpgradeOwner(open, clock, true, withCurrency, scheduler, enrollment, pendingIntent), startupPolicy: V11_REMINDER_STARTUP_POLICY });
+    pendingIntent?: (databaseId: string) => Promise<MaintenanceIntent | null>,
+    recordAbandonment?: (intent: MaintenanceIntent) => Promise<void>) {
+  return Object.freeze({ ...createUpgradeOwner(open, clock, true, withCurrency, scheduler, enrollment, pendingIntent, recordAbandonment), startupPolicy: V11_REMINDER_STARTUP_POLICY });
 }
 
 function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = false, withCurrency?: VerifiedCurrencyAdmission,
     reminderScheduler?: ReminderSchedulerFactory, enrollmentFactory?: () => Promise<ReturnType<typeof createFreshEnrollment>>,
-    pendingIntent?: (databaseId: string) => Promise<MaintenanceIntent | null>) {
+    pendingIntent?: (databaseId: string) => Promise<MaintenanceIntent | null>,
+    recordAbandonment?: (intent: MaintenanceIntent) => Promise<void>) {
   let snapshot: IntegratedV10Snapshot = Object.freeze({ status: 'idle', version: null });
   let backupBusy = false, maintenanceBusy = false;
   let reminderBusy = false, reminderService: ReminderService | null = null;
@@ -459,11 +463,17 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
         // Existing committed receipt is necessary for restricted read-only
         // recovery admission. No startup intent authorizes a fresh mutation.
         validateMaintenanceIntent(intent);
-        requireUpgrade(intent.scope === fresh.databaseId && intent.databaseAttempted === true);
+        requireUpgrade(intent.scope === fresh.databaseId &&
+          (intent.databaseAttempted === true || isUnattemptedReset(intent)));
         publish({ status: 'validating', version: 13 });
         const current = exactOwner(13, permit(), fresh, intent);
         owner = current;
         await current.initialize();
+        if (isUnattemptedReset(intent)) {
+          requireUpgrade(current.admitUnattemptedMaintenance && clock);
+          await current.admitUnattemptedMaintenance(recordAbandonment);
+          return installRuntime(current, clock, 13);
+        }
         if (intent.phase === 'complete') {
           requireUpgrade(current.admitCompletedMaintenance && clock);
           await current.admitCompletedMaintenance();
@@ -528,7 +538,8 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
     async claimCommittedRecovery() {
       if (working || terminal || maintenanceBusy || snapshot.status !== 'maintenance-recovery' || !owner?.claimCommittedRecovery) throw new Error('Recovery unavailable');
       maintenanceBusy = true;
-      return owner.claimCommittedRecovery();
+      try { return await owner.claimCommittedRecovery(); }
+      catch (error) { maintenanceBusy = false; throw error; }
     },
     async releaseMaintenanceRuntime() {
       if (!maintenanceBusy || !owner || !clock || working || terminal) throw new Error('Maintenance release unavailable');
@@ -561,8 +572,14 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
           state.recovery || state.bankRecovery || state.management.status === 'pending' ||
           state.bankManagement?.status === 'pending') throw new Error('Maintenance admission unavailable');
       maintenanceBusy = true;
-      // An uncertain claim stays quarantined; never restore ordinary admission.
-      return owner.claimMaintenance();
+      // Unverified financial or receipt observations retain quarantine.
+      const claim = await owner.claimMaintenance();
+      return Object.freeze({ ...claim,
+        async cancelUnstarted(...args: Parameters<typeof claim.cancelUnstarted>) {
+          await claim.cancelUnstarted(...args);
+          maintenanceBusy = false;
+        },
+      });
     },
     async importCashRecords(records: FinancialRecord[], preferences: PreferenceSnapshot, expectedFingerprint: string) {
       const reason = backupUnavailableReason(); if (reason || !owner?.importCash) throw Error('Import admission unavailable');

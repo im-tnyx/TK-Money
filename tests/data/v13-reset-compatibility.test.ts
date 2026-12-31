@@ -15,7 +15,7 @@ import { defaultCurrencyPreferences } from '../../src/shared/currency/currency-p
 import { createFreshEnrollment } from '../../src/platform/accounts/native-installation-identity';
 import { createV11DevelopmentAccountComposition } from '../../src/platform/accounts/isolated-account-upgrade-orchestrator';
 import { getIntegratedAccountStatus } from '../../src/features/accounts/account-recovery-presentation';
-import { driver, fixture, seedSix, schema } from '../fixtures/data-backup-financial';
+import { bank, cash, driver, fixture, seedSix, schema } from '../fixtures/data-backup-financial';
 
 test('claimed V13 Contents Reset retains identity, records one receipt and advances generation', () =>
   fixture(async path => {
@@ -27,9 +27,19 @@ test('claimed V13 Contents Reset retains identity, records one receipt and advan
     const scheduler = () => ({ async reconcile(accountId: string) {
       return { status: 'retry-required' as const, accountId, reason: 'observation' as const, scheduled: 0, cancelled: 0 };
     }, async requestPermission() { return { status: 'retry-required' as const }; } });
-    const selected = () => createV11DevelopmentAccountComposition(async () => driver(path), work => work('INR'),
+    let snapshotQueries = 0;
+    const selected = (abandon?: (intent: MaintenanceIntent) => Promise<void>) => createV11DevelopmentAccountComposition(async () => {
+      const db = driver(path);
+      return { ...db, first: (sql, args) => {
+        if (sql.startsWith('SELECT COUNT(*) n, COALESCE(SUM(')) {
+          snapshotQueries++;
+          throw new Error('Synthetic database exceeds local backup limit');
+        }
+        return db.first(sql, args);
+      } };
+    }, work => work('INR'),
       scheduler, () => new Date('2026-12-01T00:00:00.000Z'), async () => enrollment,
-      async () => intentStore.loadIntent());
+      async () => intentStore.loadIntent(), abandon);
     const initial = createV11DevelopmentAccountComposition(async () => driver(path), work => work('INR'),
       scheduler, () => new Date('2026-12-01T00:00:00.000Z'), async () => enrollment, async () => null);
     try { assert.equal(await initial.initialize(), true); } finally { await initial.close(); }
@@ -97,6 +107,69 @@ test('claimed V13 Contents Reset retains identity, records one receipt and advan
       assert.equal(await recovering.inspectMaintenanceRecovery(state), null);
     } finally { await recovering.close(); }
     const originalIntent = (await intentStore.loadIntent())!;
+    const bankCreate = bank();
+    for (const phase of ['prepared', 'committed'] as const) {
+      const ordinary = createSharedV13ReminderOwner(async () => driver(path), identity, originalIntent);
+      const createCash = cash();
+      const command = { ...createCash, accountId: 'cash-' + phase, operationKey: 'create:cash-' + phase,
+        opening: { ...createCash.opening!, eventId: 'event:cash-' + phase, entryId: 'entry:cash-' + phase,
+          operationKey: 'opening:cash-' + phase } };
+      try {
+        await ordinary.initialize();
+        await ordinary.admitCompletedMaintenance();
+        assert.equal((await ordinary.stage(command)).status, 'prepared');
+        if (phase === 'committed') assert.equal((await ordinary.commit(command)).status, 'committed');
+      } finally { await ordinary.close(); }
+      const afterCash = selected();
+      try {
+        assert.equal(await afterCash.initialize(), true);
+        const state = afterCash.getSnapshot();
+        if (state.status !== 'runtime') assert.fail('Cash recovery runtime unavailable');
+        assert.equal(state.value.recovery?.status, phase);
+        if (phase === 'prepared') assert.equal(await state.runtime.recover('resume', state.value.recovery!), true);
+        assert.equal(await state.runtime.recover('acknowledge', state.runtime.getSnapshot().recovery!), true);
+        assert.equal(state.runtime.getSnapshot().rows?.some(row => row.account.id === command.accountId), true);
+      } finally { await afterCash.close(); }
+
+      const bankOwner = createSharedV13ReminderOwner(async () => driver(path), identity, originalIntent);
+      const rename = { kind: 'bank.rename' as const, accountId: bankCreate.accountId, expectedRevision: phase === 'prepared' ? 0 : 1,
+        operationKey: 'rename:' + phase, name: 'Bank ' + phase };
+      try {
+        await bankOwner.initialize();
+        await bankOwner.admitCompletedMaintenance();
+        if (phase === 'prepared') {
+          assert.equal((await bankOwner.stage(bankCreate)).status, 'prepared');
+          assert.equal((await bankOwner.commit(bankCreate)).status, 'committed');
+          await bankOwner.list(); await bankOwner.acknowledge(bankCreate);
+        }
+        assert.equal((await bankOwner.bankLifecycle.stage(rename)).status, 'prepared');
+        if (phase === 'committed') assert.equal((await bankOwner.bankLifecycle.commit(rename)).status, 'committed');
+      } finally { await bankOwner.close(); }
+      const afterBank = selected();
+      try {
+        assert.equal(await afterBank.initialize(), true);
+        const state = afterBank.getSnapshot();
+        if (state.status !== 'runtime') assert.fail('Bank recovery runtime unavailable');
+        assert.equal(state.value.bankRecovery?.status, phase);
+        if (phase === 'prepared') assert.equal(await state.runtime.recoverBank('resume', state.value.bankRecovery!), true);
+        assert.equal(await state.runtime.recoverBank('acknowledge', state.runtime.getSnapshot().bankRecovery!), true);
+        assert.equal(state.runtime.getSnapshot().rows?.some(row => row.account.name === rename.name), true);
+      } finally { await afterBank.close(); }
+    }
+    assert.equal(snapshotQueries, 0);
+    const repeat = { ...originalIntent, id: 'b'.repeat(32), phase: 'database' as const, databaseAttempted: false };
+    await intentStore.saveIntent(repeat, originalIntent);
+    const abandoned = selected(async pending => {
+      assert.deepEqual(pending, repeat);
+      await intentStore.saveIntent({ ...pending, phase: 'abandoned' }, pending);
+    });
+    try {
+      assert.equal(await abandoned.initialize(), true);
+      assert.equal((await abandoned.inspectMaintenanceIdentity())?.lastOperationId, originalIntent.id);
+    } finally { await abandoned.close(); }
+    const abandonedRecord = (await intentStore.loadIntent())!;
+    assert.equal(abandonedRecord.phase, 'abandoned');
+    await intentStore.saveIntent(originalIntent, abandonedRecord);
     const inconsistentPhase = { ...originalIntent, phase: 'database' as const };
     await intentStore.saveIntent(inconsistentPhase, originalIntent);
     const stalePhase = selected();
@@ -113,7 +186,7 @@ test('claimed V13 Contents Reset retains identity, records one receipt and advan
       assert.equal(schema(path).version, 13);
       const actual = await readV13Identity(connection);
       assert.deepEqual(actual, { ...identity, generation: 1, lastOperationId: binding.operationId });
-      assert.equal((await connection.all('SELECT * FROM accounts', [])).length, 1);
+      assert.equal((await connection.all('SELECT * FROM accounts', [])).length, 4);
       const receipts = await connection.all<{ operationId: string; generation: number }>('SELECT operationId,generation FROM reset_operation_receipts', []);
       assert.deepEqual(receipts.map(row => ({ ...row })), [{ operationId: binding.operationId, generation: 0 }]);
     } finally { await connection.close(); }

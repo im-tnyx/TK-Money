@@ -1,5 +1,13 @@
 # Data & Backup delivery — existing Draft PR #47
 
+## Owner-authorized independent review remediation
+
+- Starting Draft PR47 head `ce36c182e1aaea9e0c8445cbf351eef4f1c2afa8`, tree `15c5aed069adbc4e732eb6a9c03d9ee26b85c80d`, base `5dabb5085189374e79cdfdfde949f7e8d7b48c5f`. Codex is the coordinating implementation owner. The owner's remediation authorization covers the specified Part 1 defects and normal Draft publication after verification.
+- Completed historical Reset admission keeps the schema, identity, journal and receipt checks. A historical backup snapshot no longer blocks later Cash and Bank journal recovery. Verified pre-write Reset abandonment keeps the receipt anchor and existing generation. A durable attempt with unknown outcome remains quarantined.
+- Fresh genesis can resume from the existing identity-bound enrollment marker on the empty V0 path. Local custody inventory treats unreadable or unfamiliar native metadata as unknown. It cannot verify remote OAuth grants.
+- The root AccountsProvider owns preference refresh during Complete Reset recovery. A private controller is disposed once after lease loss and in-flight settlement. Android private consent is guarded pending a supported continuation contract.
+- The source changes require independent Code/Security re-review and fresh native validation. The prior owner-signed APK stays evidence for its accepted source. Dependency decisions are unchanged. The full Antigravity report is needed for disposition of findings omitted from the owner brief. Backup Part 2, PR48 and PR31 remain HOLD. Canonical Project status sync remains pending with no Project mutations.
+
 ## Owner-authorized compatible security remediation — 2026-12-31 UTC
 
 Existing Draft PR47 / feat/data-backup-local; Codex root remains coordinator/writer. Owner explicitly authorized supported compatible security dependency remediation, minimal corrections, fresh tests and normal commit/push. No exception, unsupported override, APK, Ready or merge authorization.

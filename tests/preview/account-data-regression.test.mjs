@@ -115,7 +115,7 @@ const requiredFiles = Object.freeze([
   "backup-owner-lifecycle.test.ts",
   "native-backup-genesis.test.ts"
 ]);
-const expectedCases = 1407; // Reviewed 102-file inventory, including lifecycle/genesis coverage; every case must pass.
+const expectedCases = 1414; // Reviewed 102-file inventory, including Reset and genesis interruption cases; every case must pass.
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {

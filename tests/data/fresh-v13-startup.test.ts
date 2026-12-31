@@ -5,6 +5,7 @@ import { createV11DevelopmentAccountComposition } from '../../src/platform/accou
 import { createFreshEnrollment } from '../../src/platform/accounts/native-installation-identity';
 import { readV13Identity } from '../../src/data/sqlite/maintenance-identity-v13';
 import type { MaintenanceIntent } from '../../src/data/maintenance/coordinator';
+import { createMaintenanceIntentStore } from '../../src/data/maintenance/intent-store';
 import { BACKUP_PREFERENCE_KEYS } from '../../src/data/backup/preference-keys';
 import { defaultCurrencyPreferences } from '../../src/shared/currency/currency-preference';
 import { driver, fixture, rows, schema, seedSix } from '../fixtures/data-backup-financial';
@@ -177,7 +178,7 @@ import { createSelectedContentsReset } from '../../src/platform/accounts/native-
 import { createResetTargetScratch } from '../../src/platform/backup/native-data-management';
 import { createResetHold } from '../../src/data/maintenance/reset-hold';
 
-for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted', 'duplicate', 'complete', 'interrupted-complete', 'stale-complete', 'live-sync-failure'] as const) {
+for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted', 'duplicate', 'complete', 'interrupted-complete', 'stale-complete', 'live-sync-failure', 'scratch-failure', 'expired-hold', 'before-attempt', 'attempt-response-lost', 'commit-response-lost'] as const) {
   test('selected product Contents Reset lifecycle: ' + mode, () => fixture(async path => {
     const values = new Map<string, string>();
     const enrollment = createFreshEnrollment({ read: async key => values.get(key) ?? null,
@@ -186,9 +187,22 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
     const stored = new Map<string, string>();
     const storage = { getItem: async (key: string) => stored.get(key) ?? null,
       async setItem(key: string, value: string) { stored.set(key, value); } };
-    const compose = () => createV11DevelopmentAccountComposition(async () => driver(path), work => work('INR'),
+    let blockAbandonment = false, lostCommitResponse = false, writtenReceipt = false;
+    const compose = () => createV11DevelopmentAccountComposition(async () => driver(path, {
+      afterRun(sql) { if (/INSERT INTO reset_operation_receipts/i.test(sql)) writtenReceipt = true; },
+      afterExec(sql) {
+        if (mode === 'commit-response-lost' && writtenReceipt && sql === 'COMMIT' && !lostCommitResponse) {
+          lostCommitResponse = true;
+          throw new Error('Synthetic lost response after commit');
+        }
+      },
+    }), work => work('INR'),
       scheduler, () => new Date('2026-12-13T00:00:00.000Z'), async () => enrollment,
-      async databaseId => (await import('../../src/data/maintenance/intent-store')).createMaintenanceIntentStore(storage, databaseId).loadIntent());
+      async databaseId => createMaintenanceIntentStore(storage, databaseId).loadIntent(),
+      async intent => {
+        if (blockAbandonment) throw new Error('Synthetic notification verification unavailable');
+        await createMaintenanceIntentStore(storage, intent.scope).saveIntent({ ...intent, phase: 'abandoned' }, intent);
+      });
     let selected = compose();
     let prefs = BACKUP_PREFERENCE_KEYS.map((key, i) => [key, i === 0 ? JSON.stringify(defaultCurrencyPreferences()) : null] as const);
     if (mode === 'complete' || mode === 'interrupted-complete') {
@@ -196,23 +210,27 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
         i === 1 ? 'dark' : i === 2 ? 'glass' : i === 3 ? 'blue' : i === 4 ? 'nunito' : i === 5 ? 'off' :
         JSON.stringify({ version: 1, nextId: 2, groups: [{ id: 'custom-1', name: 'Synthetic' }] })] as const);
     }
-    let staleStatus = false;
-    let random = 0, inventoryCalls = 0, prefHeld = false, disposed = 0, interruption = mode === 'interrupted' || mode === 'interrupted-complete';
+    let staleStatus = false, now = 0, waitForStatus: Promise<void> | undefined;
+    let random = 0, inventoryCalls = 0, prefHeld = false, disposed = 0, interruption = mode === 'interrupted' || mode === 'interrupted-complete' || mode === 'commit-response-lost';
     const lifecycle = createBackupOwnerLifecycle(storage, async () => ({ provider: staleStatus ? 'UNKNOWN' : 'VERIFIED_ABSENT',
       backupObligations: 'VERIFIED_ABSENT', recoveryObligations: 'VERIFIED_ABSENT', pendingBackup: 'VERIFIED_ABSENT', automaticBackup: 'VERIFIED_ABSENT' }));
     const native = async () => {
       if (mode === 'unknown-native') throw new Error('Synthetic native capability unavailable');
       return { storage, now: () => '2026-12-13T00:00:00.000Z', random: async () => (++random).toString(16).padStart(32, '0'),
-        async readBackupStatus(identity: { installationId: string; databaseId: string }) { if (completeMode) return lifecycle.status(identity); return { provider: mode === 'success' ? 'VERIFIED_PRESENT' as const : 'UNKNOWN' as const,
+        async readBackupStatus(identity: { installationId: string; databaseId: string }) {
+          if (completeMode) { await waitForStatus; return lifecycle.status(identity); }
+          return { provider: mode === 'success' ? 'VERIFIED_PRESENT' as const : 'UNKNOWN' as const,
           backupObligations: 'UNKNOWN' as const, recoveryObligations: 'UNKNOWN' as const,
           pendingBackup: 'UNKNOWN' as const, automaticBackup: 'UNKNOWN' as const }; },
-        async inventoryEmpty() { inventoryCalls++; return mode !== 'notifications'; }, readPreferences: async () => prefs,
+        async inventoryEmpty() { inventoryCalls++; return mode !== 'notifications' && !blockAbandonment; }, readPreferences: async () => prefs,
         async claimPreferences() {
           if (prefHeld) throw new Error('Duplicate preference claim'); prefHeld = true;
+          if (mode === 'expired-hold') now += 16_000;
           return { read: async () => prefs, set: async (key: string, value: string) => { prefs = prefs.map(([k,v]) => [k, k === key ? value : v] as const); }, remove: async (key: string) => { prefs = prefs.map(([k,v]) => [k, k === key ? null : v] as const); }, isCurrent: () => prefHeld,
             releaseVerified() { prefHeld = false; } };
         },
         scratch: async () => driver(':memory:'), async targetScratch() {
+          if (mode === 'scratch-failure') throw new Error('Synthetic scratch initialization failure');
           const scope = createResetTargetScratch(driver(':memory:'));
           return { open: scope.open, async dispose() { await scope.dispose(); disposed++; } };
         },
@@ -224,11 +242,25 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
       let reset = createSelectedContentsReset(selected, native);
       const priorBinding = reset.bindLiveSynchronization(async () => { throw new Error('Unfocused binding used'); }); priorBinding();
       let syncCalls = 0;
-      if (completeMode) reset.bindLiveSynchronization(async () => {
+      const synchronize = async () => {
         syncCalls++; assert.equal(prefHeld, true);
         assert.equal(JSON.parse(prefs[0][1]!).mainCode, 'INR');
         if (mode === 'live-sync-failure' && syncCalls === 1) throw new Error('Synthetic live synchronization failure');
-      });
+      };
+      if (completeMode) {
+        reset.bindLiveSynchronization(synchronize);
+        assert.throws(() => reset.bindLiveSynchronization(synchronize), /already bound/);
+      }
+      if (mode === 'stale-complete') {
+        let release!: () => void;
+        waitForStatus = new Promise<void>(resolve => { release = resolve; });
+        const old = reset.prepare('reset-app');
+        assert.equal(await reset.prepare('reset-financial'), true);
+        release(); waitForStatus = undefined;
+        assert.equal(await old, false);
+        assert.equal(reset.getNativeStatus().provider, 'UNKNOWN');
+        assert.equal(reset.getBinding()?.kind, 'reset-financial');
+      }
       if (!completeMode) {
         assert.equal(await reset.prepare('reset-app'), false);
         assert.equal(reset.getStatus().provider, 'unknown');
@@ -237,13 +269,23 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
       if (mode === 'notifications' || mode === 'unknown-native') { assert.equal(ready, false); return; }
       assert.equal(ready, true);
       const binding = reset.getBinding()!;
-      let now = 0, tick: (() => void) | undefined, task: Promise<boolean> | undefined;
+      let tick: (() => void) | undefined, task: Promise<boolean> | undefined;
       const hold = createResetHold({ now: () => now, binding: reset.getBinding, active: () => true, soft() {},
         schedule(callback) { tick = callback; return () => { tick = undefined; }; },
         confirmed(value) {
-          if (interruption) {
+          if (mode === 'interrupted' || mode === 'interrupted-complete') {
             const original = storage.setItem;
-            storage.setItem = async (key, raw) => { if (JSON.parse(raw).phase === 'generation') throw new Error('Synthetic interrupted reconcile'); await original(key, raw); };
+            const interruptedPhase = mode === 'interrupted-complete' ? 'preferences' : 'generation';
+            storage.setItem = async (key, raw) => { if (JSON.parse(raw).phase === interruptedPhase) throw new Error('Synthetic interrupted reconcile'); await original(key, raw); };
+          }
+          if (mode === 'before-attempt' || mode === 'attempt-response-lost') {
+            const save = storage.setItem;
+            storage.setItem = async (key, raw) => {
+              if (JSON.parse(raw).databaseAttempted !== true) return save(key, raw);
+              if (mode === 'attempt-response-lost') await save(key, raw);
+              blockAbandonment = true;
+              throw new Error('Synthetic interrupted attempt persistence');
+            };
           }
           if (mode === 'stale-complete') staleStatus = true;
           task = reset.execute(value);
@@ -251,8 +293,31 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
         } });
       assert.equal(hold.arm(), true); assert.equal(hold.press(1), true);
       for (let i = 0; i < 313; i++) { now += i === 312 ? 8 : 16; tick?.(); }
-      if (mode === 'stale-complete') {
+      if (mode === 'before-attempt' || mode === 'attempt-response-lost') {
         assert.equal(await task, false);
+        assert.equal(prefHeld, true);
+        const store = createMaintenanceIntentStore(storage, binding.databaseId);
+        assert.equal((await store.loadIntent())?.databaseAttempted, mode === 'attempt-response-lost');
+        const before = rows(path);
+        for (const canVerify of [false, true, true]) {
+          await selected.close();
+          selected = compose(); blockAbandonment = !canVerify;
+          const shouldOpen: boolean = canVerify && mode === 'before-attempt';
+          assert.equal(await selected.initialize(), shouldOpen);
+          if (shouldOpen) {
+            assert.equal((await selected.inspectMaintenanceIdentity())?.generation, 0);
+            assert.equal((await store.loadIntent())?.phase, 'abandoned');
+          }
+        }
+        assert.deepEqual(rows(path), before);
+        assert.equal(writtenReceipt, false);
+        return;
+      }
+      if (mode === 'stale-complete' || mode === 'scratch-failure' || mode === 'expired-hold') {
+        assert.equal(await task, false);
+        assert.equal(prefHeld, false);
+        assert.equal((await selected.inspectMaintenanceIdentity())?.generation, 0);
+        assert.equal(await reset.prepare('reset-financial'), true);
         const check = driver(path);
         try { assert.equal((await check.all('SELECT * FROM reset_operation_receipts', [])).length, 0); } finally { await check.close(); }
         return;
@@ -263,11 +328,14 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
         const check = driver(path);
         let receipts;
         try { receipts = await check.all('SELECT * FROM reset_operation_receipts', []); assert.equal(receipts.length, 1); } finally { await check.close(); }
-        assert.equal(await reset.resume(), true);
+        assert.equal(reset.getRetryKind(), 'reset-app');
+        assert.equal(await reset.resume('reset-financial'), false);
+        assert.equal(await reset.resume('reset-app'), true);
         const after = driver(path);
         try { assert.deepEqual(await after.all('SELECT * FROM reset_operation_receipts', []), receipts); } finally { await after.close(); }
         assert.equal(syncCalls, 2);
       } else assert.equal(await task, !interruption);
+      if (mode === 'commit-response-lost') assert.equal(lostCommitResponse, true);
       assert.equal(disposed, mode === 'live-sync-failure' ? 2 : 1);
       if (interruption) {
         await selected.close(); prefHeld = false; interruption = false;
@@ -275,6 +343,11 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
         selected = compose(); assert.equal(await selected.initialize(), true);
         assert.equal(selected.getSnapshot().status, 'maintenance-recovery');
         reset = createSelectedContentsReset(selected, native);
+        if (completeMode) {
+          assert.equal(JSON.parse(prefs[0][1]!).mainCode, 'USD');
+          assert.equal(syncCalls, 0);
+          reset.bindLiveSynchronization(synchronize);
+        }
         assert.equal(await reset.resume(), true);
       }
       assert.equal(selected.getSnapshot().status, 'runtime');
@@ -283,6 +356,7 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
       assert.equal(identity?.lastOperationId, binding.operationId);
       assert.equal(prefHeld, false);
       if (completeMode) {
+        assert.equal(syncCalls, mode === 'live-sync-failure' ? 2 : 1);
         assert.equal(JSON.parse(prefs[0][1]!).mainCode, 'INR');
         assert.deepEqual(prefs.slice(1).map(row => row[1]), ['system', 'solid', 'green', 'system', 'on', JSON.stringify({ version: 1, nextId: 1, groups: [] })]);
       }
@@ -291,6 +365,8 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
       selected = compose();
       assert.equal(await selected.initialize(), true);
       assert.equal(selected.getSnapshot().status, 'runtime');
+      assert.equal((await selected.inspectMaintenanceIdentity())?.generation, 1);
+      assert.equal(await createSelectedContentsReset(selected, native).resume(), false);
       assert.equal((await selected.inspectMaintenanceIdentity())?.generation, 1);
       const db = driver(path);
       try {

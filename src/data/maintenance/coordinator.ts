@@ -4,7 +4,7 @@ import type { PreferenceSnapshot } from '../backup/preference-keys';
 import { consumeResetHold, resetHoldReady, type ResetHoldBinding } from './reset-hold';
 
 export const MAINTENANCE_PHASES = ['intent', 'notifications', 'database', 'preferences', 'reconcile', 'generation', 'verify', 'complete'] as const;
-type Phase = typeof MAINTENANCE_PHASES[number];
+type Phase = typeof MAINTENANCE_PHASES[number] | 'abandoned';
 export type MaintenanceIntent = Readonly<{ version: 1; id: string; scope: string; kind: MaintenanceKind; phase: Phase;
   createdAt: string; sourceDigest: string; targetDigest: string; artifactId: string | null; preferences: PreferenceSnapshot;
   databaseAttempted?: boolean }>;
@@ -15,12 +15,22 @@ export function validateMaintenanceIntent(value: unknown): asserts value is Main
       'artifactId,createdAt,databaseAttempted,id,kind,phase,preferences,scope,sourceDigest,targetDigest,version']
       .includes(Object.keys(x).sort().join(',')) || (x.databaseAttempted !== undefined && typeof x.databaseAttempted !== 'boolean') || x.version !== 1 ||
       !/^[a-f0-9]{32}$/.test(x.id) || typeof x.scope !== 'string' || !x.scope || x.scope.length > 1024 ||
-      !['restore', 'reset-financial', 'reset-app'].includes(x.kind) || !MAINTENANCE_PHASES.includes(x.phase) ||
+      !['restore', 'reset-financial', 'reset-app'].includes(x.kind) || (x.phase !== 'abandoned' && !MAINTENANCE_PHASES.includes(x.phase)) ||
       typeof x.createdAt !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(x.createdAt) || !Number.isFinite(Date.parse(x.createdAt)) || new Date(x.createdAt).toISOString() !== x.createdAt ||
       !/^[a-f0-9]{64}$/.test(x.sourceDigest) || !/^[a-f0-9]{64}$/.test(x.targetDigest) ||
       (x.artifactId !== null && !/^[a-f0-9]{32}$/.test(x.artifactId)) || (x.kind === 'restore' && x.artifactId === null)) throw new Error('Maintenance intent unavailable');
   verifyPreferenceSnapshot(x.preferences);
   if (JSON.stringify(x).length > 65536) throw new Error('Maintenance intent too large');
+  if (x.phase === 'abandoned' && !isUnattemptedReset(x)) throw new Error('Invalid abandoned maintenance');
+}
+/** Only the selected Reset path has observation-only notification preparation. */
+export function isUnattemptedReset(intent: MaintenanceIntent): boolean {
+  return (intent.kind === 'reset-financial' || intent.kind === 'reset-app') &&
+    intent.artifactId === null && intent.databaseAttempted === false &&
+    (intent.phase === 'intent' || intent.phase === 'notifications' || intent.phase === 'database' || intent.phase === 'abandoned');
+}
+export function isTerminalMaintenance(intent: MaintenanceIntent): boolean {
+  return intent.phase === 'complete' || intent.phase === 'abandoned';
 }
 type Receipt = Readonly<{ status: 'missing' | 'unknown' }> | Readonly<{ status: 'committed'; operationId: string; targetDigest: string }>;
 export type MaintenancePorts = Readonly<{
@@ -64,6 +74,7 @@ export function createMaintenanceCoordinator(ports: MaintenancePorts) {
     if (JSON.stringify(await readIntent()) !== JSON.stringify(next)) throw new Error('Maintenance intent readback uncertain');
   }
   async function drive(initial: MaintenanceIntent, payload: BackupPayload): Promise<void> {
+    if (initial.phase === 'abandoned') throw new Error('Maintenance was abandoned');
     validateBackupPayload(payload);
     if (financialDigest(payload) !== initial.targetDigest || JSON.stringify(payload.preferences) !== JSON.stringify(initial.preferences)) throw new Error('Maintenance target changed');
     requireCurrent(); let intent = initial;
@@ -138,7 +149,7 @@ export function createMaintenanceCoordinator(ports: MaintenancePorts) {
               !consumeResetHold(request.hold, expected)) throw new Error('Reset hold confirmation unavailable');
         }
         const previous = await readIntent();
-        if (previous && previous.phase !== 'complete') throw new Error('Resume the pending maintenance operation');
+        if (previous && !isTerminalMaintenance(previous)) throw new Error('Resume the pending maintenance operation');
         if (previous?.id === request.id) throw new Error('Operation identity already used');
         const sourceDigest = await ports.currentDigest();
         let artifactId = request.artifactId;

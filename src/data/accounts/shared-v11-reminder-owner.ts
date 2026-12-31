@@ -12,7 +12,7 @@ import { createPaymentReminderRepository, verifyReminderRecordsForBackup } from 
 import { createV10HistoryReminderTargetVerifier } from '../reminders/shared-account-reminder-target';
 import { inspectMaintenanceReceiptContinuity, maintenanceReceipt, validateMaintenanceReceipt,
   type MaintenanceReceipt } from '../maintenance/atomic-receipt';
-import { financialDigest, validateMaintenanceIntent, type MaintenanceIntent } from '../maintenance/coordinator';
+import { financialDigest, isUnattemptedReset, validateMaintenanceIntent, type MaintenanceIntent } from '../maintenance/coordinator';
 import { makeBackupPayload } from '../backup/container';
 import { validateAccount } from '../../domain/accounts/account';
 
@@ -45,6 +45,28 @@ function createSharedReminderOwner(open: () => Promise<SqliteDriver>, version: 1
   const verify = version === 13 ? verifyMaintenanceV13Schema : v12 ? verifyMaintenanceV12Schema : verifyPaymentRemindersV11Schema;
   const scope = <S extends ReadSession, T>(session: S, work: (session: S) => Promise<T>) =>
     withPaymentReminderSession(session, verify, work, version);
+  async function verifyUnattempted(session: ReadSession, intent: MaintenanceIntent) {
+    validateMaintenanceIntent(intent);
+    if (!expected || !isUnattemptedReset(intent) || intent.scope !== expected.databaseId) {
+      throw new SqliteFoundationError('migration-pending');
+    }
+    const identity = await readV13Identity(session);
+    if (identity.installationId !== expected.installationId || identity.databaseId !== expected.databaseId) {
+      throw new SqliteFoundationError('unsupported-schema');
+    }
+    const receipts = await session.all<MaintenanceReceipt>(
+      'SELECT version,status,operationId,scope,kind,databaseId,generation,createdAt,sourceDigest,targetDigest,artifactId FROM reset_operation_receipts ORDER BY generation,operationId', []);
+    for (const [index, receipt] of receipts.entries()) {
+      validateMaintenanceReceipt(receipt);
+      if (receipt.databaseId !== identity.databaseId || receipt.scope !== intent.scope ||
+          receipt.generation !== index || receipt.operationId === intent.id) {
+        throw new SqliteFoundationError('migration-pending');
+      }
+    }
+    if (receipts.length !== identity.generation || (receipts.at(-1)?.operationId ?? null) !== identity.lastOperationId) {
+      throw new SqliteFoundationError('migration-pending');
+    }
+  }
   async function inspectRecovery(session: ReadSession, intent = recoveryIntent, completedAdmission = false) {
     if (version !== 13 || !expected || !intent) throw new SqliteFoundationError('migration-pending');
     validateMaintenanceIntent(intent);
@@ -76,9 +98,11 @@ function createSharedReminderOwner(open: () => Promise<SqliteDriver>, version: 1
     if ((intent.phase === 'verify' || intent.phase === 'complete') && !advanced) {
       throw new SqliteFoundationError('migration-pending');
     }
-    const database = await captureV11Snapshot(session);
-    if (!completedAdmission && financialDigest(makeBackupPayload(database, intent.preferences, intent.createdAt)) !== receipt.targetDigest) {
-      throw new SqliteFoundationError('migration-pending');
+    if (!completedAdmission) {
+      const database = await captureV11Snapshot(session);
+      if (financialDigest(makeBackupPayload(database, intent.preferences, intent.createdAt)) !== receipt.targetDigest) {
+        throw new SqliteFoundationError('migration-pending');
+      }
     }
     return Object.freeze({ operationId: receipt.operationId, databaseId: identity.databaseId,
       generation: identity.generation, phase: intent.phase, advanced });
@@ -91,7 +115,8 @@ function createSharedReminderOwner(open: () => Promise<SqliteDriver>, version: 1
         if (identity.installationId !== expected.installationId || identity.databaseId !== expected.databaseId) {
           throw new SqliteFoundationError('unsupported-schema');
         }
-        if (recoveryIntent) await inspectRecovery(session, recoveryIntent, recoveryIntent.phase === 'complete');
+        if (recoveryIntent && isUnattemptedReset(recoveryIntent)) await verifyUnattempted(session, recoveryIntent);
+        else if (recoveryIntent) await inspectRecovery(session, recoveryIntent, recoveryIntent.phase === 'complete');
         else if (identity.generation !== 0 || identity.lastOperationId !== null ||
             await session.first('SELECT 1 FROM reset_operation_receipts LIMIT 1', [])) throw new SqliteFoundationError('migration-pending');
         return scope(session, async scoped => { await inspectSharedV10AccountJournalInSession(scoped); });
@@ -121,7 +146,8 @@ function createSharedReminderOwner(open: () => Promise<SqliteDriver>, version: 1
         if (identity.installationId !== expected.installationId || identity.databaseId !== expected.databaseId) {
           throw new SqliteFoundationError('unsupported-schema');
         }
-        if (recoveryIntent) await inspectRecovery(scoped, recoveryIntent, recoveryIntent.phase === 'complete');
+        if (recoveryIntent && isUnattemptedReset(recoveryIntent)) await verifyUnattempted(scoped, recoveryIntent);
+        else if (recoveryIntent) await inspectRecovery(scoped, recoveryIntent, recoveryIntent.phase === 'complete');
       }
     }); },
   });
@@ -153,6 +179,17 @@ function createSharedReminderOwner(open: () => Promise<SqliteDriver>, version: 1
       if (!initialized || !maintenanceToken || recoveryIntent?.phase !== 'complete' || recoveryClaimed) throw new Error('Completed admission unavailable');
       const verified = await raw.snapshot(session => scope(session, scoped => inspectRecovery(scoped, recoveryIntent, true)));
       if (!verified.advanced) throw new Error('Completed generation unavailable');
+      maintenanceToken = null;
+    },
+    async admitUnattemptedMaintenance(recordAbandonment?: (intent: MaintenanceIntent) => Promise<void>) {
+      if (!initialized || !maintenanceToken || !recoveryIntent || !isUnattemptedReset(recoveryIntent) || recoveryClaimed) {
+        throw new Error('Unattempted admission unavailable');
+      }
+      await raw.snapshot(session => scope(session, scoped => verifyUnattempted(scoped, recoveryIntent)));
+      if (recoveryIntent.phase !== 'abandoned') {
+        if (!recordAbandonment) throw new Error('Abandonment verification unavailable');
+        await recordAbandonment(recoveryIntent);
+      }
       maintenanceToken = null;
     },
     async inspectMaintenanceIdentity() {
@@ -210,6 +247,7 @@ function createSharedReminderOwner(open: () => Promise<SqliteDriver>, version: 1
         }
         await inspectMaintenanceReceiptContinuity(scoped);
       }));
+      let writeStarted = false;
       const current = () => maintenanceToken === token;
       const requireCurrent = () => { if (!current()) throw new Error('Stale maintenance owner'); };
       return Object.freeze({
@@ -218,11 +256,12 @@ function createSharedReminderOwner(open: () => Promise<SqliteDriver>, version: 1
           requireCurrent(); return raw.snapshot(session => scope(session, work));
         },
         write: <T>(work: (session: WriteSession) => Promise<T>) => {
-          requireCurrent(); return raw.write(session => scope(session, work));
+          requireCurrent(); writeStarted = true; return raw.write(session => scope(session, work));
         },
         async advance(intent: MaintenanceIntent) {
           requireCurrent();
           if (intent.phase !== 'generation') throw new Error('Maintenance phase mismatch');
+          writeStarted = true;
           await raw.write(session => scope(session, async scoped => {
             await inspectRecovery(scoped, intent);
             const receipt = await scoped.first<MaintenanceReceipt>('SELECT version,status,operationId,scope,kind,databaseId,generation,createdAt,sourceDigest,targetDigest,artifactId FROM reset_operation_receipts WHERE operationId=?', [intent.id]);
@@ -230,6 +269,14 @@ function createSharedReminderOwner(open: () => Promise<SqliteDriver>, version: 1
             const identity = await readV13Identity(scoped);
             await advanceV13Generation(scoped, { ...identity, generation: receipt.generation }, receipt);
           }));
+        },
+        async cancelUnstarted(intent: MaintenanceIntent | null, recordAbandonment: () => Promise<void>) {
+          requireCurrent();
+          if (writeStarted) throw new Error('Maintenance write already attempted');
+          if (intent) await raw.snapshot(session => scope(session, scoped => verifyUnattempted(scoped, intent)));
+          await recordAbandonment();
+          requireCurrent();
+          maintenanceToken = null;
         },
         async release(intent: MaintenanceIntent) {
           requireCurrent();

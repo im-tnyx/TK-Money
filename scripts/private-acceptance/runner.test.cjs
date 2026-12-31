@@ -13,10 +13,11 @@ test('Metro route requires both flags, Android and explicit dev=true', () => {
 });
 const code = ts.transpileModule(fs.readFileSync(__dirname+'/runner.ts','utf8'), {compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function harness(options={}) {
-  let opened=0, prompts=0, controllerCalls=0;
+  let opened=0, prompts=0, controllerCalls=0, closes=0, connects=0;
   let state=options.background?'background':'active';
   let ownerReady=true;
   const ownerListeners=new Set(), diagnostics=[], reached=[];
+  let revokeLease=()=>{};
   let diagnosticAttempts=0;
   const facts={version:1,development:true,applicationId:'com.tanik',platform:'android',nativeClientId:'335172208695-7n63krdhf85vrqlml9pogkt03naea6l1.apps.googleusercontent.com',audience:'335172208695-0uvkeflqk4g8rc9mrfsi41vdrt5rj45q.apps.googleusercontent.com'};
   const context={ exports:{}, __DEV__:options.dev!==false, process:{env:{EXPO_PUBLIC_TANIK_DBR07C_PRIVATE:options.optOut?'0':'1'}}, performance,
@@ -27,13 +28,14 @@ function harness(options={}) {
       if(name==='expo') return {requireNativeModule:()=>({facts:()=>{reached.push('native_facts');if(options.nativeFactsThrows)throw Error('SYNTHETIC_SECRET_MUST_NOT_ESCAPE');return options.badFacts?null:facts;}})};
       if(name==='./credential-host') return {
         PrivateCredentialHost:()=>null,
-        claimPrivateCredentialOwner:(check,subscribe)=>{reached.push('lease_claim');if(options.leaseThrows)throw Error('SYNTHETIC_SECRET_MUST_NOT_ESCAPE');let valid=true;
-          const stop=subscribe(()=>{if(!ownerReady)valid=false;});
+        claimPrivateCredentialOwner:(check,subscribe,onRevoke)=>{reached.push('lease_claim');if(options.leaseThrows)throw Error('SYNTHETIC_SECRET_MUST_NOT_ESCAPE');let valid=true;
+          const stop=subscribe(()=>{if(!ownerReady)revokeLease();});
+          revokeLease=()=>{if(valid){valid=false;stop();onRevoke?.();}};
           return {active:()=>{
           if(!valid)return false;
-          if(!ownerReady||!check()){valid=false;stop();return false;}
+          if(!ownerReady||!check()){revokeLease();return false;}
           return true;
-        },revoke:()=>{valid=false;stop();}};},
+        },revoke:revokeLease};},
         confirmRecoveryCode:async()=>{prompts++;return 'synthetic-confirmation';},
         readExternalCredential:async()=>{prompts++;return options.waitForCredential?options.waitForCredential:{kind:'recovery-code',code:'synthetic-external'};},
       };
@@ -46,7 +48,8 @@ function harness(options={}) {
       if(name.endsWith('native-google-acceptance')) return {openGoogleDriveAcceptance:async input=>{reached.push('controller_open');opened++;
         for(const event of options.controllerEvents??[])input.privateDiagnostic(...event);
         if(options.secretError)throw Error('SECRET_FIXTURE_MUST_NOT_ESCAPE');return {
-        inventory:async()=>[{private:'fixture'}],close:async()=>{},
+        inventory:async()=>{if(options.waitForInventory)await options.waitForInventory;return [{private:'fixture'}];},
+        close:async()=>{closes++;},connect:async()=>{connects++;},
         enroll:async(_mode,confirm)=>{controllerCalls++;await confirm('synthetic-issued-code');return {custody:'ready'};},
         localPayloadDigest:async(_id,credential)=>{controllerCalls++;return credential.kind;},
         recover:async(_id,credential)=>{controllerCalls++;return {verified:credential.kind==='recovery-code'};},
@@ -56,7 +59,8 @@ function harness(options={}) {
   vm.runInNewContext(code,context);context.exports.registerPrivateAcceptance();
   return {api:context.__TK_DBR07C_PRIVATE__, host:context.__TK_DBR07C_PRIVATE_HOST__, opened:()=>opened, prompts:()=>prompts,
     diagnostics:()=>diagnostics,diagnosticAttempts:()=>diagnosticAttempts,reached:()=>reached,
-    controllerCalls:()=>controllerCalls, setState:next=>{state=next;},setOwnerReady:next=>{
+    controllerCalls:()=>controllerCalls, closes:()=>closes, connects:()=>connects,
+    setState:next=>{state=next;if(next!=='active')revokeLease();},setOwnerReady:next=>{
       ownerReady=next;for(const listener of ownerListeners)listener();}};
 }
 const request={syntheticData:true,providerAcceptanceAuthorized:true,verifiedApkSha256:'7b1e59809e5cc638ddc91fb3da7996be5689092cd5c27603889f90fd66bb85be',androidBackupExclusionVerified:true,installation:'unknown'};
@@ -158,6 +162,34 @@ test('precheck rejection emits no diagnostic and logging failure preserves one-s
   assert.equal(failed.diagnosticAttempts(),1);
 });
 test('inventory diagnostic strips provider records; closed session refuses further operations',async()=>{const h=harness();const session=await h.api.open(request);assert.equal((await session.inventory()).count,1);assert.deepEqual(Object.keys(await session.inventory()),['count']);await session.close();await assert.rejects(session.inventory(),/SESSION_UNAVAILABLE/);});
+test('owner loss waits for in-flight work and disposes owned controller exactly once',async()=>{
+  let release;
+  const waitForInventory=new Promise(resolve=>{release=resolve;});
+  const h=harness({waitForInventory}),session=await h.api.open(request);
+  const rejected=assert.rejects(session.inventory(),/OPERATION_UNVERIFIED/);
+  h.setOwnerReady(false);
+  const closed=session.close(),duplicate=session.close();
+  assert.equal(h.closes(),0);
+  await assert.rejects(session.inventory(),/SESSION_UNAVAILABLE/);
+  release();await rejected;await Promise.all([closed,duplicate]);
+  h.setOwnerReady(true);
+  await assert.rejects(session.inventory(),/SESSION_UNAVAILABLE/);
+  assert.equal(h.closes(),1);
+});
+test('admission failure after controller creation disposes it once',async()=>{
+  const h=harness({leaseThrows:true});
+  await assert.rejects(h.api.open(request),/OPEN_UNVERIFIED/);
+  assert.equal(h.closes(),1);
+});
+test('Android consent remains blocked and foreground return cannot restore a revoked session',async()=>{
+  const h=harness(),session=await h.api.open(request);
+  await assert.rejects(session.connect(),/PRIVATE_CONSENT_UNAVAILABLE/);
+  h.setState('inactive');h.setState('active');
+  await assert.rejects(session.connect(),/SESSION_UNAVAILABLE/);
+  await session.close();
+  assert.equal(h.closes(),1);
+  assert.equal(h.connects(),0);
+});
 test('global API refuses raw callbacks and credential arguments before a prompt',async()=>{
   const h=harness(), session=await h.api.open(request);
   for(const invoke of [()=>session.enrollOff(()=>{}),()=>session.localPayloadDigest('id',{kind:'password',password:'synthetic'}),

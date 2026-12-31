@@ -7,9 +7,6 @@ import { useFocusEffect, useNavigation } from 'expo-router';
 import { useV10AccountsSelection } from '../../platform/accounts/accounts-provider';
 import { maintenanceDisclosure, type ManagementState } from '../../data/maintenance/management-session';
 import { useHapticFeedback } from '../../platform/haptic-feedback';
-import { reloadAccountGroupsAfterMaintenance } from '../accounts/use-account-groups';
-import { useAppTheme } from '../../shared/theme/theme-provider';
-import { useCurrencyPreferences } from '../../shared/currency/currency-provider';
 import { initialPasswordVisibility, reducePasswordVisibility } from './backup-password-visibility';
 import { nativeMaintenanceUnavailable } from '../../data/maintenance/availability';
 import type { RecordFileFormat } from '../../data/records/formats';
@@ -24,11 +21,8 @@ export function useDataManagement(backupBusy: boolean) {
   const canRunDeferred = session?.executionAvailable === true;
   const state = useSyncExternalStore(session?.subscribe ?? noSubscribe, session?.getSnapshot ?? idle, session?.getSnapshot ?? idle);
   const [dialog, setDialog] = useState<Dialog>(null), [artifactId, setArtifactId] = useState<string | null>(null);
-  const { tap, soft, reloadAfterMaintenance: reloadHaptics } = useHapticFeedback();
-  const { reloadAfterMaintenance: reloadTheme } = useAppTheme();
-  const { reloadAfterMaintenance: reloadCurrency } = useCurrencyPreferences();
+  const { tap, soft } = useHapticFeedback();
   const reset = selected.status === 'selected' ? selected.reset : null;
-  const synchronizationPending = useRef(false);
   const [resetFailed, setResetFailed] = useState(false);
   const [resetEligible, setResetEligible] = useState(false), [resetExecuting, setResetExecuting] = useState(false), [resetCompleted, setResetCompleted] = useState(false);
   const resetRef = useRef(reset), executeRef = useRef<(token: object) => void>(() => {}); resetRef.current = reset;
@@ -49,7 +43,7 @@ export function useDataManagement(backupBusy: boolean) {
   }), [hold]);
   const holdState = useSyncExternalStore(hold.subscribe, hold.getSnapshot, hold.getSnapshot);
   const resetState = {
-    stage: holdState.phase === 'confirm' ? 'confirm' as const : resetCompleted ? 'complete' as const : 'countdown' as const,
+    stage: resetCompleted ? 'complete' as const : holdState.phase === 'confirm' ? 'confirm' as const : 'countdown' as const,
     seconds: holdState.seconds,
   };
   const resetDialog = resetOperationForDialog(dialog) !== null;
@@ -92,21 +86,12 @@ export function useDataManagement(backupBusy: boolean) {
   }, [dialog, restoreFlow.stage, restoreFlow.complete, navigation, session, clear, backupBusy]);
   const admitted = () => focused.current && navigation.isFocused() && !!session && !backupBusy && !state.busy && !session.getSnapshot().busy && !submitted.current && !resetExecuting;
   holdReadiness.current = () => resetDialog && admitted() && AppState.currentState === 'active';
-  const synchronize = async () => {
-    synchronizationPending.current = true;
-    // Drain every reader before releasing the write barrier, including failures.
-    const outcomes = await Promise.allSettled([reloadTheme(), reloadCurrency(), reloadHaptics(), reloadAccountGroupsAfterMaintenance()]);
-    if (outcomes.some(result => result.status === 'rejected')) throw new Error('Preference synchronization incomplete');
-    synchronizationPending.current = false;
-  };
-  const synchronizeRef = useRef(synchronize); synchronizeRef.current = synchronize;
-  useFocusEffect(useCallback(() => reset?.bindLiveSynchronization(() => synchronizeRef.current()), [reset]));
   const open = (kind: Exclude<Dialog, null>) => { if (admitted() && dialog === null) {
     tap(); session?.clearPreview(); setTyped(''); setResetDetails(false); setResetCompleted(false); setResetFailed(false); setResetEligible(false); setDialog(kind);
     const operation = resetOperationForDialog(kind), issued = generation.current;
-    if (synchronizationPending.current) {
+    if (operation && reset?.getRetryKind() === operation) {
       submitted.current = true; setResetExecuting(true);
-      void reset?.resume().then(ok => { if (generation.current === issued && focused.current) { setResetCompleted(ok); setResetFailed(!ok); } })
+      void reset.resume(operation).then(ok => { if (generation.current === issued && focused.current) { setResetCompleted(ok); setResetFailed(!ok); } })
         .catch(() => { if (generation.current === issued && focused.current) setResetFailed(true); })
         .finally(() => { submitted.current = false; setResetExecuting(false); });
       return;
@@ -116,11 +101,10 @@ export function useDataManagement(backupBusy: boolean) {
   executeRef.current = token => {
     if (!reset || !resetEligible || !admitted()) return;
     submitted.current = true; setResetExecuting(true); const issued = generation.current;
-    void reset.execute(token).then(async ok => {
-      if (ok && dialog === 'reset-app') { synchronizationPending.current = true; await synchronize(); }
+    void reset.execute(token).then(ok => {
       if (generation.current === issued && focused.current) { setResetCompleted(ok); setResetFailed(!ok); }
     }).catch(() => { if (generation.current === issued && focused.current) { setResetCompleted(false); setResetFailed(true); } })
-      .finally(() => { submitted.current = false; setResetExecuting(false); setResetEligible(false); });
+      .finally(() => { hold.invalidate(); submitted.current = false; setResetExecuting(false); setResetEligible(false); });
   };
   const restorePasswordRequired = requiresRestorePassword(restoreFlow);
   const passwordActive = (dialog === 'copy' || (dialog === 'restore' && restorePasswordRequired)) && !state.busy && !backupBusy && !copyConfirmed && !state.preview;

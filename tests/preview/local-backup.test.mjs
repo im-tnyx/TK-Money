@@ -588,7 +588,7 @@ test('confirmed import fingerprint is checked before the first financial command
   const session = read('src/data/maintenance/management-session.ts');
   assert.match(owner, /if \(plan.fingerprint !== expectedFingerprint\) throw new ImportPlanChangedError\(\);\s*for \(const command of plan.commands\)/);
   assert.match(session, /ports.importRecords\(records, fingerprint\)/);
-  assert.match(owner, /atomic-default-cash-v1-v11-reset-part1-v8/);
+  assert.match(owner, /atomic-default-cash-v1-v11-reset-part1-v9/);
 });
 
 test('Part 1 product UI gates deferred file execution independently from Reset eligibility', () => {
@@ -607,6 +607,10 @@ test('Part 1 product UI gates deferred file execution independently from Reset e
   assert.match(read('src/platform/backup/native-local-backup.ts'), /const unavailableReason = \(\) => 'Backup execution is inactive during Part 1.'/);
   assert.match(read('src/features/settings/use-data-backup.ts'), /const canBackUpNow = false/);
   assert.match(read('src/data/automatic-backup/policy.ts'), /p.enabled !== false/);
+  const root = read('src/platform/accounts/accounts-provider.tsx');
+  assert.match(root, /selected\.reset\.bindLiveSynchronization\([\s\S]*?reloadAccountGroupsAfterMaintenance\(\)[\s\S]*?selected\.startup\.start\(/);
+  assert.doesNotMatch(hook, /bindLiveSynchronization/);
+  assert.match(hook, /resetCompleted \? 'complete'[\s\S]*?holdState.phase === 'confirm'/);
 });
 
 test('Reset execution replaces the hold responder and instruction with one busy status', () => {

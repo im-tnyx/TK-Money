@@ -129,6 +129,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
           themePreference.read(), themePreference.readSurfaceStyle(), themePreference.readAccentColor(), themePreference.readFont()]);
         updateMode(savedMode); updateSurfaceStyle(savedSurface); updateAccentColor(savedAccent);
         await fontLoader.current?.reloadAfterMaintenance(savedFont);
+        setReady(true);
       },
       mode,
       accentColor,

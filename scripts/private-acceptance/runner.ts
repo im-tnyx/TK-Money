@@ -77,6 +77,8 @@ export function registerPrivateAcceptance() {
           !['confirmed-new-synthetic', 'reinstall-or-new-device', 'unknown'].includes(request.installation)) throw Error('DBR07C_ADMISSION_DENIED');
       opened = true;
       let stage: 'native_facts' | 'runtime_admission' | 'owner_acquire' | 'startup_snapshot' | 'controller_open' | 'lease_claim' = 'native_facts';
+      let dispose: (() => Promise<void>) | undefined;
+      let revoke: (() => void) | undefined;
       try {
         const facts = requireNativeModule<{ facts(): unknown }>('TanikBackupGoogle').facts() as Record<string, unknown> | null;
         if (!facts || facts.version !== 1 || facts.development !== true || facts.applicationId !== 'com.tanik' ||
@@ -102,24 +104,49 @@ export function registerPrivateAcceptance() {
             try { console.warn(`DBR07C_CONTROLLER_STAGE=${stage}:${outcome}`); }
             catch { /* Diagnostic output cannot change admission. */ }
           } });
+        let closing = false;
+        let inFlight: Promise<void> | undefined;
+        let disposal: Promise<void> | undefined;
+        const disposeController = () => {
+          closing = true;
+          return disposal ??= (inFlight ?? Promise.resolve()).then(() => controller.close());
+        };
+        dispose = disposeController;
         stage = 'lease_claim';
         const lease = claimPrivateCredentialOwner(() =>
           startup.getSnapshot() === 'settled' && !owner.backupUnavailableReason(), listener => {
             const stopOwner = owner.subscribe(listener);
-            const stopStartup = startup.subscribe(listener);
-            return () => { stopOwner(); stopStartup(); };
-          });
-        let busy = false, closed = false;
+            try {
+              const stopStartup = startup.subscribe(listener);
+              return () => { try { stopOwner(); } finally { stopStartup(); } };
+            } catch (error) { stopOwner(); throw error; }
+          }, () => { void disposeController().catch(() => {}); });
+        revoke = lease.revoke;
+        windowAdmission();
+        if (!lease.active()) throw Error('DBR07C_SESSION_UNAVAILABLE');
         async function step<T>(work: () => Promise<T>): Promise<T> {
           windowAdmission();
-          if (busy || closed || !lease.active()) throw Error('DBR07C_SESSION_UNAVAILABLE');
-          busy = true;
-          try { const value = await work(); windowAdmission(); if (!closed && !lease.active()) throw Error('DBR07C_SESSION_UNAVAILABLE'); return value; }
-          catch { if (!lease.active()) lease.revoke(); throw Error('DBR07C_OPERATION_UNVERIFIED'); }
-          finally { busy = false; }
+          if (inFlight || closing || !lease.active()) throw Error('DBR07C_SESSION_UNAVAILABLE');
+          let settle!: () => void;
+          inFlight = new Promise<void>(resolve => { settle = resolve; });
+          try {
+            const value = await work();
+            windowAdmission();
+            if (closing || !lease.active()) throw Error('DBR07C_SESSION_UNAVAILABLE');
+            return value;
+          } catch {
+            lease.revoke();
+            void disposeController().catch(() => {});
+            throw Error('DBR07C_OPERATION_UNVERIFIED');
+          } finally { inFlight = undefined; settle(); }
         }
         return Object.freeze({
-          connect: () => step(async () => ({ verified: !!await controller.connect(true) })),
+          async connect() {
+            windowAdmission();
+            if (closing || !lease.active()) throw Error('DBR07C_SESSION_UNAVAILABLE');
+            // External Android consent can pause the host and revoke its one-shot lease.
+            throw Error('DBR07C_PRIVATE_CONSENT_UNAVAILABLE');
+          },
           inventory: () => step(async () => ({ count: (await controller.inventory()).length })),
           enrollOff: (...arguments_: unknown[]) => {
             if (arguments_.length) throw Error('DBR07C_CREDENTIAL_INPUT_DENIED');
@@ -148,9 +175,15 @@ export function registerPrivateAcceptance() {
               return controller.recover(remoteId, credential, digest); });
           },
           assertLostCustodyRefusesEnrollment: () => step(() => controller.assertLostCustodyRefusesEnrollment()),
-          close: () => step(async () => { closed = true; lease.revoke(); await controller.close(); return { closed: true }; }),
+          async close() {
+            lease.revoke();
+            try { await disposeController(); } catch { throw Error('DBR07C_CLOSE_UNVERIFIED'); }
+            return { closed: true };
+          },
         });
       } catch {
+        revoke?.();
+        try { await dispose?.(); } catch { /* Preserve bounded diagnostics. */ }
         try { console.warn(`DBR07C_OPEN_STAGE=${stage}`); } catch { /* Diagnostic output cannot change admission. */ }
         throw Error('DBR07C_OPEN_UNVERIFIED');
       }
