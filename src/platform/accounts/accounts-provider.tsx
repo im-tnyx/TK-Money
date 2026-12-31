@@ -68,11 +68,12 @@ export function AccountsProvider({ children }: PropsWithChildren) {
     let mounted = true;
     const reconcile = () => { void selected.reconcileReminders().catch(() => {}); };
     const releaseStartup = () => {
-      if (!selected.financialReady()) return;
+      if (!mounted || !selected.financialReady()) return false;
       try {
         preferenceStartup?.releaseVerified();
-        if (mounted) reconcile();
-      } catch { /* retain fence */ }
+        reconcile();
+        return true;
+      } catch { return false; /* retain fence */ }
     };
     const unbindSynchronization = selected.reset.bindLiveSynchronization(synchronize, releaseStartup);
     if (!unbindSynchronization) return;

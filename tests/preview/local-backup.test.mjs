@@ -589,7 +589,7 @@ test('confirmed import fingerprint is checked before the first financial command
   const session = read('src/data/maintenance/management-session.ts');
   assert.match(owner, /if \(plan.fingerprint !== expectedFingerprint\) throw new ImportPlanChangedError\(\);\s*for \(const command of plan.commands\)/);
   assert.match(session, /ports.importRecords\(records, fingerprint\)/);
-  assert.match(owner, /atomic-default-cash-v1-v11-reset-part1-v9/);
+  assert.match(owner, /atomic-default-cash-v1-v11-reset-part1-v10/);
 });
 
 test('Part 1 product UI gates deferred file execution independently from Reset eligibility', () => {

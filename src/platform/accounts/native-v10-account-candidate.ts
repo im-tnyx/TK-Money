@@ -122,12 +122,75 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
   let heldPreference: Awaited<ReturnType<typeof claimNativeMaintenancePreferences>> | undefined;
   let retainedClaim: Awaited<ReturnType<typeof owner.claimMaintenance>> | Awaited<ReturnType<typeof owner.claimCommittedRecovery>> | undefined;
   const status = Object.freeze({ provider: 'unknown', backupObligations: 'unknown', recoveryObligations: 'unknown', pendingBackup: 'unknown', automaticBackup: 'unknown' });
-  let synchronization: { work: () => Promise<void>; settled?: () => void } | undefined;
-  let synchronizedOperation: { operationId: string; registration: NonNullable<typeof synchronization> } | undefined;
+  let synchronization: { work: () => Promise<void>; settled?: () => boolean | void } | undefined;
+  // Durable completion can outlive a mounted root. Keep released financial
+  // capabilities separate from the remaining process-owned admission settlement.
+  let settlement: {
+    operationId: string; kind: ResetHoldBinding['kind'];
+    claim: NonNullable<typeof retainedClaim>; preference: NonNullable<typeof heldPreference>;
+    claimState: 'held' | 'released' | 'uncertain'; runtimeReleased: boolean;
+    intent: Parameters<NonNullable<typeof retainedClaim>['release']>[0];
+  } | undefined;
+  let continuationRequested = false;
+  async function finishSettlement(): Promise<boolean> {
+    const pending = settlement;
+    if (!pending || pending.claimState === 'uncertain') return false;
+    try {
+      if (pending.claimState === 'held') {
+        try { await pending.claim.release(pending.intent); }
+        catch (error) {
+          // A lost release response is not permission to reuse a released claim.
+          if (!pending.claim.isCurrent()) pending.claimState = 'uncertain';
+          throw error;
+        }
+        pending.claimState = 'released';
+      }
+      if (!pending.runtimeReleased) {
+        await owner.releaseMaintenanceRuntime();
+        pending.runtimeReleased = true;
+      }
+      // Every async release has settled. Refresh only the current registration;
+      // replacement during refresh requires its own refresh before admission.
+      while (true) {
+        const registration = synchronization;
+        if (!registration) return false;
+        if (pending.kind === 'reset-app') await registration.work();
+        if (synchronization !== registration) continue;
+        pending.preference.releaseVerified(() => {
+          if (synchronization !== registration || registration.settled?.() === false ||
+              synchronization !== registration) return false;
+          owner.settleMaintenanceRuntime();
+          return true;
+        });
+        // No await separates current-root verification and both fence releases.
+        retainedClaim = undefined; heldPreference = undefined;
+        retryKind = undefined; settlement = undefined;
+        return true;
+      }
+    } catch { return false; }
+  }
+  function requestContinuation() {
+    if (!settlement || !synchronization) return;
+    if (busy) { continuationRequested = true; return; }
+    void execute(undefined, true, settlement.kind);
+  }
   let retryKind: ResetHoldBinding['kind'] | undefined;
   let nativeStatus: BackupLifecycleStatus = unknownBackupStatus();
   async function execute(hold?: object, recovering = false, expectedKind?: ResetHoldBinding['kind']) {
-    if (busy || (!recovering && !binding)) return false;
+    if (busy) {
+      if (recovering && settlement && (!expectedKind || expectedKind === settlement.kind)) continuationRequested = true;
+      return false;
+    }
+    if (settlement) {
+      if (!recovering || (expectedKind && expectedKind !== settlement.kind)) return false;
+      busy = true;
+      try { return await finishSettlement(); }
+      finally {
+        busy = false;
+        if (continuationRequested) { continuationRequested = false; requestContinuation(); }
+      }
+    }
+    if (!recovering && !binding) return false;
     if (!recovering && !reserveResetHold(hold, binding!)) return false;
     const issued = binding;
     busy = true;
@@ -201,23 +264,10 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
           async releaseVerified() {
             const intent = await store.loadIntent();
             if (!intent || !await native.inventoryEmpty() || JSON.stringify(await preference.read()) !== JSON.stringify(intent.preferences)) throw new Error('Completion unavailable');
-            // Refresh mounted subscribers while the existing preference fence is held.
-            if (intent.kind === 'reset-app' &&
-                (synchronizedOperation?.operationId !== operationId || synchronizedOperation.registration !== registration)) {
-              if (!registration || !live()) throw new Error('Live preference owner unavailable');
-              await registration.work();
-              if (!live()) throw new Error('Live preference owner changed');
-              synchronizedOperation = { operationId, registration };
-            }
-            if (intent.kind === 'reset-app' && !live()) throw new Error('Live preference owner changed');
-            await claim.release(intent);
-            await owner.releaseMaintenanceRuntime();
-            preference.releaseVerified();
-            retainedClaim = undefined; heldPreference = undefined;
-            retryKind = undefined;
-            if (synchronization === registration) {
-              try { registration?.settled?.(); } catch { /* Completion remains verified. */ }
-            }
+            settlement = { operationId, kind: intent.kind as ResetHoldBinding['kind'],
+              claim, preference, claimState: 'held', runtimeReleased: false, intent };
+            retryKind = settlement.kind;
+            if (!await finishSettlement()) throw new Error('Admission settlement pending');
           },
         },
       } satisfies Parameters<typeof createIsolatedOwnerBoundContentsReset>[0];
@@ -248,18 +298,20 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
     } catch { return false; }
     finally {
       try { await target?.dispose(); } catch { /* Dispose only operation scratch. */ }
-      if (retainedClaim && releaseUnstarted) {
+      if (retainedClaim && releaseUnstarted && !settlement) {
         try { await releaseUnstarted(); } catch { /* Keep quarantine on uncertainty. */ }
       }
       binding = null;
       busy = false;
+      if (continuationRequested) { continuationRequested = false; requestContinuation(); }
     }
   }
   return Object.freeze({
-    bindLiveSynchronization(work: () => Promise<void>, settled?: () => void) {
+    bindLiveSynchronization(work: () => Promise<void>, settled?: () => boolean | void) {
       if (synchronization) return null;
       const registration = { work, settled };
       synchronization = registration;
+      requestContinuation();
       return () => { if (synchronization === registration) synchronization = undefined; };
     },
     getBinding: () => binding,
@@ -269,7 +321,7 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
     invalidate() { epoch++; binding = null; },
     async prepare(kind: 'reset-financial' | 'reset-app') {
       const stamp = ++epoch; binding = null;
-      if (busy) return false;
+      if (busy || settlement) return false;
       if (kind === 'reset-app') nativeStatus = unknownBackupStatus();
       try {
         const native = await load(), identity = await owner.inspectMaintenanceIdentity();

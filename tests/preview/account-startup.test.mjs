@@ -12,7 +12,7 @@ test('application lifecycle starts storage once; both splashes share bounded roo
   assert.match(provider, /selected.startup.subscribe\(onStartup\);\s*onStartup\(\);\s*void selected.startup.start\(\);/);
   assert.match(provider, /if \(!mounted \|\| selected.startup.getSnapshot\(\) !== 'settled'\) return;/);
   assert.match(provider, /else void selected.resumeReset\(\).then\(ok => \{ if \(ok\) releaseStartup\(\); \}\)/);
-  assert.match(provider, /const releaseStartup = \(\) => \{\s*if \(!selected.financialReady\(\)\) return;\s*try \{\s*preferenceStartup\?\.releaseVerified\(\);/);
+  assert.match(provider, /const releaseStartup = \(\) => \{\s*if \(!mounted \|\| !selected.financialReady\(\)\) return false;\s*try \{\s*preferenceStartup\?\.releaseVerified\(\);\s*reconcile\(\);\s*return true;\s*\} catch \{ return false;/);
   assert.doesNotMatch(provider, /useFocusEffect|\.close\(|\.initialize\(/);
   assert.match(layout, /appStartupReady\(isReady, fontLoadStatus !== 'loading',\s*currency.isReady \|\| currency.hasReadError, accountsReady, startupElapsed\)/);
   assert.match(layout, /setTimeout\(\(\) => setStartupElapsed\(true\), 12000\)/);

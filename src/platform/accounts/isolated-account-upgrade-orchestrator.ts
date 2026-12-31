@@ -218,7 +218,7 @@ export function createV10DevelopmentAccountComposition(open: Open, withCurrency:
 
 /** Live additive V11 owner; V10 financial semantics and fresh Cash bootstrap
  * are retained, then idle V10 migrates atomically before runtime selection. */
-export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-reset-part1-v9' as const;
+export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-reset-part1-v10' as const;
 export function createV11DevelopmentAccountComposition(open: Open, withCurrency: VerifiedCurrencyAdmission,
     scheduler: ReminderSchedulerFactory, clock: () => Date = () => new Date(),
     enrollment?: () => Promise<ReturnType<typeof createFreshEnrollment>>,
@@ -232,7 +232,7 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
     pendingIntent?: (databaseId: string) => Promise<MaintenanceIntent | null>,
     recordAbandonment?: (intent: MaintenanceIntent) => Promise<void>) {
   let snapshot: IntegratedV10Snapshot = Object.freeze({ status: 'idle', version: null });
-  let backupBusy = false, maintenanceBusy = false;
+  let backupBusy = false, maintenanceBusy = false, maintenanceRuntimePrepared = false;
   let reminderBusy = false, reminderService: ReminderService | null = null;
   let working = false, terminal = false, ownsCapability = false, connected = false;
   let owner: RecoveryOwner | undefined;
@@ -547,8 +547,15 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
       unsubscribeRuntime?.(); unsubscribeRuntime = undefined;
       if (runtime && !runtime.close()) throw new Error('Runtime retirement unavailable');
       runtime = undefined; reminderService = null;
+      maintenanceRuntimePrepared = false;
       await installRuntime(owner, clock, 13);
-      maintenanceBusy = false;
+      maintenanceRuntimePrepared = true;
+    },
+    settleMaintenanceRuntime() {
+      if (!maintenanceBusy || !maintenanceRuntimePrepared || terminal || working || snapshot.status !== 'runtime') {
+        throw new Error('Maintenance settlement unavailable');
+      }
+      maintenanceBusy = false; maintenanceRuntimePrepared = false;
     },
     async inspectMaintenanceRecovery(expected: IntegratedV10Snapshot) {
       if (working || terminal || snapshot !== expected || expected.status !== 'maintenance-recovery' ||

@@ -229,7 +229,7 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
           if (mode === 'expired-hold') now += 16_000;
           if (mode === 'navigation-interrupted') blurRoute?.();
           return { read: async () => prefs, set: async (key: string, value: string) => { prefs = prefs.map(([k,v]) => [k, k === key ? value : v] as const); }, remove: async (key: string) => { prefs = prefs.map(([k,v]) => [k, k === key ? null : v] as const); }, isCurrent: () => prefHeld,
-            releaseVerified() { prefHeld = false; } };
+            releaseVerified(settle?: () => boolean | void) { prefHeld = false; try { if (settle?.() === false) throw new Error('Synthetic settlement incomplete'); } catch (error) { prefHeld = true; throw error; } } };
         },
         scratch: async () => driver(':memory:'), async targetScratch() {
           if (mode === 'scratch-failure') throw new Error('Synthetic scratch initialization failure');
@@ -281,6 +281,7 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
         assert.equal(reset.getBinding()?.kind, 'reset-financial');
       }
       if (!completeMode) {
+        reset.bindLiveSynchronization(async () => {});
         assert.equal(await reset.prepare('reset-app'), false);
         assert.equal(reset.getStatus().provider, 'unknown');
       }
@@ -342,31 +343,36 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
         try { assert.equal((await check.all('SELECT * FROM reset_operation_receipts', [])).length, 0); } finally { await check.close(); }
         return;
       }
-      if (mode === 'live-sync-failure' || mode === 'registration-replaced' || mode === 'release-interrupted') {
+      if (mode === 'live-sync-failure' || mode === 'release-interrupted') {
         assert.equal(await task, false);
         assert.equal(prefHeld, true);
         const check = driver(path);
         let receipts;
         try { receipts = await check.all('SELECT * FROM reset_operation_receipts', []); assert.equal(receipts.length, 1); } finally { await check.close(); }
         assert.equal(reset.getRetryKind(), 'reset-app');
+        let replacementSettled: Promise<void> | undefined;
         if (mode === 'release-interrupted') {
           unbind();
-          unbind = reset.bindLiveSynchronization(synchronize)!;
+          replacementSettled = new Promise<void>(resolve => {
+            unbind = reset.bindLiveSynchronization(synchronize, resolve)!;
+          });
         }
         assert.equal(await reset.resume('reset-financial'), false);
-        assert.equal(await reset.resume('reset-app'), true);
+        if (replacementSettled) await replacementSettled;
+        else assert.equal(await reset.resume('reset-app'), true);
         const after = driver(path);
         try { assert.deepEqual(await after.all('SELECT * FROM reset_operation_receipts', []), receipts); } finally { await after.close(); }
-        assert.equal(syncCalls, 2);
+        assert.equal(syncCalls, mode === 'release-interrupted' ? 1 : 2);
       } else assert.equal(await task, !interruption);
       if (mode === 'commit-response-lost') assert.equal(lostCommitResponse, true);
-      assert.equal(disposed, mode === 'live-sync-failure' || mode === 'registration-replaced' || mode === 'release-interrupted' ? 2 : 1);
+      assert.equal(disposed, 1);
       if (interruption) {
         await selected.close(); prefHeld = false; interruption = false;
         storage.setItem = async (key, raw) => { stored.set(key, raw); };
         selected = compose(); assert.equal(await selected.initialize(), true);
         assert.equal(selected.getSnapshot().status, 'maintenance-recovery');
         reset = createSelectedContentsReset(selected, native);
+        if (!completeMode) reset.bindLiveSynchronization(async () => {});
         if (completeMode) {
           assert.equal(JSON.parse(prefs[0][1]!).mainCode, 'USD');
           assert.equal(syncCalls, 0);
@@ -380,7 +386,7 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
       assert.equal(identity?.lastOperationId, binding.operationId);
       assert.equal(prefHeld, false);
       if (completeMode) {
-        assert.equal(syncCalls, mode === 'live-sync-failure' || mode === 'registration-replaced' || mode === 'release-interrupted' ? 2 : 1);
+        assert.equal(syncCalls, mode === 'live-sync-failure' || mode === 'registration-replaced' ? 2 : 1);
         assert.equal(JSON.parse(prefs[0][1]!).mainCode, 'INR');
         assert.deepEqual(prefs.slice(1).map(row => row[1]), ['system', 'solid', 'green', 'system', 'on', JSON.stringify({ version: 1, nextId: 1, groups: [] })]);
       }

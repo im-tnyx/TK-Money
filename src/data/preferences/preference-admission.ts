@@ -40,7 +40,12 @@ export function createPreferenceAdmission() {
       return Object.freeze({
         isCurrent: () => maintenance === token,
         async run<T>(work: () => Promise<T>): Promise<T> { requireCurrent(); const value = await work(); requireCurrent(); return value; },
-        releaseVerified() { requireCurrent(); maintenance = null; },
+        releaseVerified(settle?: () => boolean | void) {
+          requireCurrent(); maintenance = null;
+          try {
+            if (settle?.() === false) throw new Error('Preference settlement incomplete');
+          } catch (error) { maintenance = token; throw error; }
+        },
       });
     },
   });
