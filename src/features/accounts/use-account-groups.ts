@@ -12,6 +12,8 @@ import { ACCOUNT_GROUPS } from './account-setup-session';
 // Shared across route remounts; no reads or writes until the catalogue is opened.
 const customController = createCustomGroupController(customAccountGroupStore, ACCOUNT_GROUPS.map(({ label }) => label));
 
+export const reloadAccountGroupsAfterMaintenance = () => customController.reloadAfterMaintenance();
+
 type Editor = Readonly<{
   key: number;
   kind: 'add' | 'rename' | 'delete';

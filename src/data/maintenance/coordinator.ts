@@ -1,15 +1,19 @@
 import { backupDigest, validateBackupPayload, type BackupPayload } from '../backup/container';
 import { verifyPreferenceSnapshot, type MaintenanceKind } from './preference-policy';
 import type { PreferenceSnapshot } from '../backup/preference-keys';
+import { consumeResetHold, resetHoldReady, type ResetHoldBinding } from './reset-hold';
 
 export const MAINTENANCE_PHASES = ['intent', 'notifications', 'database', 'preferences', 'reconcile', 'generation', 'verify', 'complete'] as const;
 type Phase = typeof MAINTENANCE_PHASES[number];
 export type MaintenanceIntent = Readonly<{ version: 1; id: string; scope: string; kind: MaintenanceKind; phase: Phase;
-  createdAt: string; sourceDigest: string; targetDigest: string; artifactId: string | null; preferences: PreferenceSnapshot }>;
+  createdAt: string; sourceDigest: string; targetDigest: string; artifactId: string | null; preferences: PreferenceSnapshot;
+  databaseAttempted?: boolean }>;
 export const financialDigest = (payload: BackupPayload) => backupDigest(JSON.stringify({ tables: payload.database.tables, preferences: payload.preferences }));
 export function validateMaintenanceIntent(value: unknown): asserts value is MaintenanceIntent {
   const x = value as MaintenanceIntent;
-  if (!x || Object.keys(x).sort().join(',') !== 'artifactId,createdAt,id,kind,phase,preferences,scope,sourceDigest,targetDigest,version' || x.version !== 1 ||
+  if (!x || !['artifactId,createdAt,id,kind,phase,preferences,scope,sourceDigest,targetDigest,version',
+      'artifactId,createdAt,databaseAttempted,id,kind,phase,preferences,scope,sourceDigest,targetDigest,version']
+      .includes(Object.keys(x).sort().join(',')) || (x.databaseAttempted !== undefined && typeof x.databaseAttempted !== 'boolean') || x.version !== 1 ||
       !/^[a-f0-9]{32}$/.test(x.id) || typeof x.scope !== 'string' || !x.scope || x.scope.length > 1024 ||
       !['restore', 'reset-financial', 'reset-app'].includes(x.kind) || !MAINTENANCE_PHASES.includes(x.phase) ||
       typeof x.createdAt !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(x.createdAt) || !Number.isFinite(Date.parse(x.createdAt)) || new Date(x.createdAt).toISOString() !== x.createdAt ||
@@ -25,6 +29,7 @@ export type MaintenancePorts = Readonly<{
   claimExclusive(): Promise<void>; // Must block financial/reminder/preference admission, including on restart.
   releaseVerified(): Promise<void>;
   isCurrent(): boolean; // Lease/generation checked independently of UI and retained callbacks.
+  resetHoldBinding?(): ResetHoldBinding | null; // Authoritative isolated session binding, not UI assertions.
   loadIntent(): Promise<MaintenanceIntent | null>;
   saveIntent(intent: MaintenanceIntent, expected: MaintenanceIntent | null): Promise<void>; // Durable compare-and-set; no reset owns this store.
   currentDigest(): Promise<string>;
@@ -75,10 +80,15 @@ export function createMaintenanceCoordinator(ports: MaintenancePorts) {
       requireCurrent(); const before = await ports.receipt(intent.id);
       if (before.status === 'unknown') throw new Error('Financial commit uncertain');
       if (before.status === 'missing') {
+        // A persisted attempt with missing evidence is ambiguous, including after
+        // a lost COMMIT response. Older intents lack this marker and fail closed.
+        if (intent.databaseAttempted !== false) throw new Error('Financial attempt outcome unknown');
         if (await ports.currentDigest() !== intent.sourceDigest) throw new Error('Financial source changed');
         if (intent.kind !== 'restore' && intent.artifactId !== null) {
           if (!ports.verifyRecoveryBackup || await ports.verifyRecoveryBackup(intent.artifactId) !== intent.sourceDigest) throw new Error('Recovery backup not restorable');
         }
+        await persist({ ...intent, databaseAttempted: true }, intent);
+        intent = { ...intent, databaseAttempted: true };
         requireCurrent(); await ports.applyOnce(intent, payload); // One attempt; lost response stops, resume inspects receipt.
       }
       const receipt = await ports.receipt(intent.id);
@@ -91,16 +101,42 @@ export function createMaintenanceCoordinator(ports: MaintenancePorts) {
       await next('generation');
     }
     if (intent.phase === 'generation') { requireCurrent(); await ports.replaceAndVerifyGeneration(intent.id); await next('verify'); }
-    if (intent.phase === 'verify') { requireCurrent(); await ports.verifyComplete(intent, payload); await next('complete'); }
+    if (intent.phase === 'verify') {
+      requireCurrent(); await ports.verifyComplete(intent, payload);
+      const receipt = await ports.receipt(intent.id);
+      if (receipt.status !== 'committed' || receipt.operationId !== intent.id || receipt.targetDigest !== intent.targetDigest) {
+        throw new Error('Financial receipt unverifiable');
+      }
+      await next('complete');
+    }
     // A previously completed durable record still needs independent verification.
-    if (intent.phase === 'complete') { requireCurrent(); await ports.verifyComplete(intent, payload); await ports.releaseVerified(); held = false; }
+    if (intent.phase === 'complete') {
+      requireCurrent(); await ports.verifyComplete(intent, payload);
+      const receipt = await ports.receipt(intent.id);
+      if (receipt.status !== 'committed' || receipt.operationId !== intent.id || receipt.targetDigest !== intent.targetDigest) {
+        throw new Error('Financial receipt unverifiable');
+      }
+      await ports.releaseVerified(); held = false;
+    }
   }
   return Object.freeze({
-    async start(request: { id: string; kind: MaintenanceKind; typed: string; createdAt: string; artifactId: string | null; backupFirst?: boolean }, payload: BackupPayload) {
-      if (running || request.typed !== (request.kind === 'restore' ? 'RESTORE' : 'RESET')) return false;
+    async start(request: { id: string; kind: MaintenanceKind; typed?: string; hold?: unknown; createdAt: string; artifactId: string | null; backupFirst?: boolean }, payload: BackupPayload) {
+      const holdPath = request.kind !== 'restore';
+      if (holdPath && !ports.resetHoldBinding) return false;
+      if (holdPath) {
+        const expected = ports.resetHoldBinding!();
+        if (!expected || expected.kind !== request.kind || expected.operationId !== request.id ||
+            !resetHoldReady(request.hold, expected)) return false;
+      }
+      if (running || (!holdPath && request.typed !== (request.kind === 'restore' ? 'RESTORE' : 'RESET'))) return false;
       running = true;
       try {
         validateBackupPayload(payload); await claim();
+        if (holdPath) {
+          const expected = ports.resetHoldBinding!();
+          if (!expected || expected.kind !== request.kind || expected.operationId !== request.id ||
+              !consumeResetHold(request.hold, expected)) throw new Error('Reset hold confirmation unavailable');
+        }
         const previous = await readIntent();
         if (previous && previous.phase !== 'complete') throw new Error('Resume the pending maintenance operation');
         if (previous?.id === request.id) throw new Error('Operation identity already used');
@@ -114,7 +150,7 @@ export function createMaintenanceCoordinator(ports: MaintenancePorts) {
         }
         const intent: MaintenanceIntent = { version: 1, id: request.id, scope: ports.scope, kind: request.kind, phase: 'intent',
           createdAt: request.createdAt, sourceDigest, targetDigest: financialDigest(payload), artifactId,
-          preferences: payload.preferences.map(([key, value]) => [key, value] as const) };
+          preferences: payload.preferences.map(([key, value]) => [key, value] as const), databaseAttempted: false };
         await persist(intent, previous); await drive(intent, payload); return true;
       } catch { return false; } // Admission remains held; never claim success or blindly retry.
       finally { running = false; }

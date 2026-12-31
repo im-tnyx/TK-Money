@@ -7,6 +7,7 @@ import { createIntegratedAccountScreenAdapter } from '../../features/accounts/in
 import { getAccountStorageStartup } from './account-storage-startup';
 import { getNativeV10DevelopmentOwner } from './native-v10-account-candidate';
 import { resolveV10RuntimeAdmission } from './v10-runtime-admission';
+import { preferenceAdmission } from '../../data/preferences/preference-admission';
 
 // Production remains blocked. Select only the new-file V10 owner; selection
 // is inert and does not initialize storage. An incompatible retained owner
@@ -14,7 +15,7 @@ import { resolveV10RuntimeAdmission } from './v10-runtime-admission';
 type Adapter = ReturnType<typeof createIntegratedAccountScreenAdapter>;
 export type V10AccountsSelection =
   Readonly<{ status: 'blocked' | 'restart-required'; adapter: null }> |
-  Readonly<{ status: 'selected'; management: ReturnType<typeof getNativeDataManagement>; backup: ReturnType<typeof getLocalBackupSession>; adapter: Adapter; startup: ReturnType<typeof getAccountStorageStartup>; getReminders: ReturnType<typeof getNativeV10DevelopmentOwner>['getReminders']; reconcileReminders: () => Promise<void> }>;
+  Readonly<{ status: 'selected'; reset: ReturnType<typeof getNativeV10DevelopmentOwner>['reset']; resumeReset: () => Promise<boolean>; management: ReturnType<typeof getNativeDataManagement>; backup: ReturnType<typeof getLocalBackupSession>; adapter: Adapter; startup: ReturnType<typeof getAccountStorageStartup>; financialReady: () => boolean; getReminders: ReturnType<typeof getNativeV10DevelopmentOwner>['getReminders']; reconcileReminders: () => Promise<void> }>;
 
 function selectV10Development(): V10AccountsSelection {
   const config = Constants.expoConfig;
@@ -30,14 +31,18 @@ function selectV10Development(): V10AccountsSelection {
   }
   try {
     const owner = getNativeV10DevelopmentOwner(admission);
-    return Object.freeze({ status: 'selected', management: getNativeDataManagement(owner, admission), backup: getLocalBackupSession(owner, admission), adapter: createIntegratedAccountScreenAdapter(owner, { automaticStartup: true }),
-      startup: getAccountStorageStartup(owner), getReminders: owner.getReminders, reconcileReminders: owner.reconcileReminders });
+    return Object.freeze({ status: 'selected', reset: owner.reset, resumeReset: owner.reset.resume, management: getNativeDataManagement(owner, admission), backup: getLocalBackupSession(owner, admission), adapter: createIntegratedAccountScreenAdapter(owner, { automaticStartup: true }),
+      startup: getAccountStorageStartup(owner), financialReady: () => owner.getSnapshot().status === 'runtime',
+      getReminders: owner.getReminders, reconcileReminders: owner.reconcileReminders });
   } catch {
     return Object.freeze({ status: 'restart-required', adapter: null });
   }
 }
 
 const selection = selectV10Development();
+// Selection is inert. Fence a selected owner's preferences before any provider
+// effect can persist values; blocked/nonselected modes issue no maintenance gate.
+const preferenceStartup = selection.status === 'selected' ? preferenceAdmission.beginStartup() : null;
 const AccountsContext = createContext<V10AccountsSelection | null>(null);
 
 export function AccountsProvider({ children }: PropsWithChildren) {
@@ -45,11 +50,19 @@ export function AccountsProvider({ children }: PropsWithChildren) {
     if (selection.status !== 'selected') return;
     const selected = selection;
     const reconcile = () => { void selected.reconcileReminders().catch(() => {}); };
+    const recover = () => { void selected.resumeReset().then(ok => {
+      if (ok && selected.financialReady()) { try { preferenceStartup?.releaseVerified(); reconcile(); } catch { /* retain startup quarantine */ } }
+    }).catch(() => false); };
     const unsubscribe = selected.startup.subscribe(() => {
-      if (selected.startup.getSnapshot() === 'settled') reconcile();
+      if (selected.startup.getSnapshot() === 'settled' && !selected.financialReady()) recover();
+      if (selected.startup.getSnapshot() === 'settled' && selected.financialReady()) {
+        try { preferenceStartup?.releaseVerified(); reconcile(); } catch { /* keep preference writes quarantined */ }
+      }
     });
-    if (selected.startup.getSnapshot() === 'settled') reconcile();
-    void selected.startup.start();
+    if (selected.startup.getSnapshot() === 'settled' && selected.financialReady()) {
+      try { preferenceStartup?.releaseVerified(); reconcile(); } catch { /* retain fence */ }
+    }
+    void selected.startup.start().then(() => { if (!selected.financialReady()) recover(); });
     const listener = AppState.addEventListener('change', state => {
       if (state === 'active') void selected.reconcileReminders().catch(() => {});
     });

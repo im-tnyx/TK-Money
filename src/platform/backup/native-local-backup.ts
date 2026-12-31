@@ -10,15 +10,15 @@ type Owner = Readonly<{
   backupUnavailableReason(): string | null;
   subscribe(listener: () => void): () => void;
 }>;
-const key = Symbol.for('tk-money.local-backup.sessions-v2');
+const key = Symbol.for('tk-money.local-backup.sessions-part1-v3');
 const runtime = globalThis as typeof globalThis & { [key]?: WeakMap<Owner, ReturnType<typeof createBackupSession>> };
 if (!runtime[key]) Object.defineProperty(runtime, key, { value: new WeakMap(), configurable: false, writable: false });
 /** Same canonical owner across remounts/Fast Refresh; no native import on construction. */
 export function getLocalBackupSession(owner: Owner, admission: V10RuntimeAdmission) {
   const existing = runtime[key]!.get(owner);
   if (existing) return existing;
-  const unavailableReason = () => !isIssuedV10RuntimeAdmission(admission)
-    ? 'Backup admission invalid. Fully restart the app.' : owner.backupUnavailableReason();
+  // No Backup creation, provider connection or key enrollment in Part 1.
+  const unavailableReason = () => 'Backup execution is inactive during Part 1.';
   const random = async (size: number) => {
     const { getRandomBytesAsync } = await import('expo-crypto');
     // Async native implementation has no Math.random development fallback.

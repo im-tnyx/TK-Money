@@ -13,8 +13,8 @@ import { createDataManagementSession } from '../../data/maintenance/management-s
 import { openLocalBackupFiles } from './local-backup-files';
 import { isIssuedV10RuntimeAdmission, type V10RuntimeAdmission } from '../accounts/v10-runtime-admission';
 type Owner = Readonly<{ captureBackup<T>(work: (capture: () => Promise<DatabaseSnapshot>) => Promise<T>): Promise<T>; backupUnavailableReason(): string | null; importCashRecords(records: FinancialRecord[], preferences: PreferenceSnapshot, expectedFingerprint: string): Promise<{ created: number; duplicates: number }> }>;
-const key = Symbol.for('tk-money.data-management.sessions-v2');
-const registry = globalThis as typeof globalThis & { [key]?: WeakMap<Owner, ReturnType<typeof createDataManagementSession>> };
+const key = Symbol.for('tk-money.data-management.sessions-part1-v3');
+const registry = globalThis as typeof globalThis & { [key]?: WeakMap<Owner, ReturnType<typeof restrictPartOneManagement>> };
 if (!registry[key]) Object.defineProperty(registry, key, { value: new WeakMap(), writable: false, configurable: false });
 /** Fixed memory-only scratch connection, NOT a second opener for the active DB.
  * The pinned SDK explicitly special-cases :memory: before path resolution. */
@@ -30,7 +30,7 @@ export function getNativeDataManagement(owner: Owner, admission: V10RuntimeAdmis
   const existing = registry[key]!.get(owner); if (existing) return existing;
   const unavailableReason = () => !isIssuedV10RuntimeAdmission(admission) ? 'Fully restart for valid storage admission.' : owner.backupUnavailableReason();
   const external = new Map<string, Uint8Array>();
-  const session = createDataManagementSession({
+  const session = restrictPartOneManagement(createDataManagementSession({
     async pickBackup() {
       if (unavailableReason()) throw Error('Selection unavailable');
       const file = await pickPortableFile(); if (!file.name.endsWith('.tkmoneybackup')) throw Error('Unsupported backup');
@@ -52,6 +52,51 @@ export function getNativeDataManagement(owner: Owner, admission: V10RuntimeAdmis
     validateImage: payload => validateRestoreImage(payload, openMemoryValidation),
     capture: () => owner.captureBackup(capture => withBackupPreferences(async preferences => makeBackupPayload(await capture(), preferences, new Date().toISOString()))),
     async exportFile() { throw Error('Use verified portable file capability'); },
-  });
+  }));
   registry[key]!.set(owner, session); return session;
+}
+
+/** A single private memory DB retained across fresh-V10 and V11 validation.
+ * Logical close relinquishes each borrower; dispose closes the native resource.
+ * The active financial opener is never accepted here. */
+export async function openResetTargetScratch(operationId: string) {
+  if (!/^[a-f0-9]{32}$/.test(operationId)) throw new Error('Invalid scratch operation');
+  return createResetTargetScratch(await openMemoryValidation());
+}
+export function createResetTargetScratch(driver: SqliteDriver) {
+  let borrowed = false, disposed = false;
+  return Object.freeze({
+    async open(): Promise<SqliteDriver> {
+      if (borrowed || disposed) throw new Error('Scratch unavailable');
+      borrowed = true;
+      const current = () => { if (!borrowed || disposed) throw new Error('Stale scratch'); };
+      let closed = false;
+      const check = () => { if (closed) throw new Error('Closed scratch'); current(); };
+      return Object.freeze<SqliteDriver>({
+        exec: sql => { check(); return driver.exec(sql); },
+        first: (sql, params) => { check(); return driver.first(sql, params); },
+        all: (sql, params) => { check(); return driver.all(sql, params); },
+        run: (sql, params) => { check(); return driver.run(sql, params); },
+        async close() { if (!closed) { closed = true; borrowed = false; } },
+      });
+    },
+    async dispose() {
+      if (disposed) return;
+      if (borrowed) throw new Error('Scratch borrower still active');
+      disposed = true;
+      await driver.close();
+    },
+  });
+}
+
+/** Selected Part 1 boundary. Pure preview engines retain their synthetic tests;
+ * the product session cannot invoke a deferred capability, even via stale UI. */
+export function restrictPartOneManagement(session: ReturnType<typeof createDataManagementSession>): ReturnType<typeof createDataManagementSession> & { executionAvailable: boolean } {
+  const blocked = async () => false;
+  const noSelection = async () => null;
+  return Object.freeze({ ...session, executionAvailable: false as boolean,
+    inspectLocalBackups: async () => {}, pickBackup: noSelection, inspectRestore: noSelection,
+    copyBackup: blocked, saveImportSample: blocked, prepareImport: blocked,
+    confirmImport: blocked, previewRestore: blocked, exportRecords: blocked,
+  });
 }

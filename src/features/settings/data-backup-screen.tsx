@@ -36,13 +36,13 @@ export function DataBackupScreen(props: Props) {
     <Text accessibilityRole="header" style={[styles.heading, fontStyle('700'), { color: colors.textSecondary }]}>Reset</Text>
     <Card>
       <SelectionRow label="Reset contents only" tone="destructive" onPress={props.management.openFinancialReset} disabled={!props.management.canOpen || props.visible}
-        accessibilityHint="Execution unavailable. Opens reset information."
+        accessibilityHint="Opens reset information and checks availability."
         leading={<MaterialSymbol name="ink_eraser" size={iconTokens.settingsRow} color={colors.destructive} />} />
       <SelectionRow label="Complete reset" tone="destructive" onPress={props.management.openAppReset} disabled={!props.management.canOpen || props.visible} separator
         accessibilityHint="Execution unavailable. Opens reset information."
         leading={<MaterialSymbol name="delete" weight={200} size={iconTokens.settingsRow} color={colors.destructive} />} />
     </Card>
-    <Text style={[styles.body, fontStyle('400'), { color: colors.textSecondary }]}>Restore replacement and reset remain unavailable.</Text>
+    <Text style={[styles.body, fontStyle('400'), { color: colors.textSecondary }]}>Restore remains unavailable. Reset requires verified device safety checks.</Text>
   </SettingsScaffold>;
 }
 const styles = StyleSheet.create({

@@ -40,6 +40,7 @@ class TanikBackupGoogleModule : Module() {
   }
   override fun definition() = ModuleDefinition {
     Name("TanikBackupGoogle")
+    Function("backupCredentialPresence") { BackupPresence.inspect(context()) }
     Function("facts") { GoogleSession.facts(context()) }
     Function("epoch") { GoogleSession.generation.get().toDouble() }
     Function("cancelAttempt") { nonce: String -> GoogleSession.cancelAttempt(nonce) }

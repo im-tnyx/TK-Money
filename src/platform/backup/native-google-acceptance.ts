@@ -10,15 +10,37 @@ export async function openGoogleDriveAcceptance(input: Omit<Parameters<typeof op
   providerAcceptanceAuthorized: true;
   installation: 'confirmed-new-synthetic' | 'reinstall-or-new-device' | 'unknown';
 }) {
-  if (input.providerAcceptanceAuthorized !== true || input.syntheticData !== true) throw new Error('Native provider acceptance not authorized');
+  const diagnostic = (stage: string, outcome: 'reached' | 'completed' | 'rejected' | 'exception') => {
+    try { input.privateDiagnostic?.(stage, outcome); } catch { /* Diagnostics cannot affect admission. */ }
+  };
+  diagnostic('controller_request', 'reached');
+  if (input.providerAcceptanceAuthorized !== true || input.syntheticData !== true) {
+    diagnostic('controller_request', 'rejected');
+    throw new Error('Native provider acceptance not authorized');
+  }
+  diagnostic('controller_request', 'completed');
   let google: Awaited<ReturnType<Awaited<ReturnType<typeof openNativeBackupCandidate>>['createNativeGoogleDrive']>> | undefined;
-  const candidate = await openNativeBackupCandidate({ ...input, genesis: { installation: input.installation,
-    remoteInventory: async () => google ? google.remoteEnrollmentEvidence() : { inventory: 'unavailable', isCurrent: () => false } } });
+  diagnostic('candidate_open', 'reached');
+  let candidate: Awaited<ReturnType<typeof openNativeBackupCandidate>>;
+  try { candidate = await openNativeBackupCandidate({ ...input, genesis: { installation: input.installation,
+    remoteInventory: async () => google ? google.remoteEnrollmentEvidence() : { inventory: 'unavailable', isCurrent: () => false } } }); }
+  catch (error) { diagnostic('candidate_open', 'exception'); throw error; }
+  diagnostic('candidate_open', 'completed');
+  diagnostic('native_google_open', 'reached');
   try { google = await candidate.createNativeGoogleDrive(); }
-  catch (error) { await candidate.close(); throw error; }
+  catch (error) {
+    diagnostic('native_google_open', 'exception');
+    diagnostic('candidate_cleanup', 'reached');
+    try { await candidate.close(); diagnostic('candidate_cleanup', 'completed'); }
+    catch (closeError) { diagnostic('candidate_cleanup', 'exception'); throw closeError; }
+    throw error;
+  }
+  diagnostic('native_google_open', 'completed');
   const binding = google;
   async function account() { const value = await binding.authorization.admit(); if (!value) throw new Error('Verified native account unavailable'); return value; }
-  return Object.freeze({
+  diagnostic('controller_interface', 'reached');
+  try {
+  const controller = Object.freeze({
     connect: (explicitConsent: boolean) => binding.authorization.connect(explicitConsent),
     async inventory() { return binding.provider.listInventory(await account()); },
     async enroll(mode: 'off' | 'on', confirmPrivately: (code: string) => Promise<string>, password?: string) {
@@ -64,4 +86,7 @@ export async function openGoogleDriveAcceptance(input: Omit<Parameters<typeof op
     async disconnect(revoke = false) { return binding.authorization.disconnect(revoke); },
     async close() { binding.close(); await candidate.close(); },
   });
+  diagnostic('controller_interface', 'completed');
+  return controller;
+  } catch (error) { diagnostic('controller_interface', 'exception'); throw error; }
 }

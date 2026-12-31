@@ -3,7 +3,10 @@ import type { FinancialRecord } from '../../data/records/mapping';
 import type { PreferenceSnapshot } from '../../data/backup/preference-keys';
 import type { CashCreateCommand } from '../../domain/accounts/cash/create-command';
 import type { DatabaseSnapshot } from '../../data/backup/snapshot';
-import { createSharedV11ReminderOwner } from '../../data/accounts/shared-v11-reminder-owner';
+import { createSharedV11ReminderOwner, createSharedV12ReminderOwner, createSharedV13ReminderOwner } from '../../data/accounts/shared-v11-reminder-owner';
+import { migrateOwnedV12Identity } from '../../data/sqlite/maintenance-identity-v13';
+import type { FreshEnrollment, createFreshEnrollment } from './native-installation-identity';
+import { validateMaintenanceIntent, type MaintenanceIntent } from '../../data/maintenance/coordinator';
 import { createPaymentReminderService, type ReminderPreferencePort, type ReminderSchedulingPort } from '../../features/accounts/application/payment-reminder-service';
 import { createCashJournal } from '../../data/accounts/cash-journal';
 import { createCashRepository } from '../../data/accounts/cash-repository';
@@ -23,8 +26,8 @@ import type { CurrencyCode } from '../../shared/currency/currency-catalog';
 type ReminderService = ReturnType<typeof createPaymentReminderService>;
 export type ReminderSchedulerFactory = (repository: ReminderPreferencePort) => ReminderSchedulingPort;
 
-type StoredVersion = Exclude<AccountUpgradeSourceVersion, 0> | 10 | 11;
-type Version = AccountUpgradeSourceVersion | 10 | 11;
+type StoredVersion = Exclude<AccountUpgradeSourceVersion, 0> | 10 | 11 | 12 | 13;
+type Version = AccountUpgradeSourceVersion | 10 | 11 | 12 | 13;
 type CreateState = Exclude<CreateJournalState<SharedV10CreateCommand>, { status: 'empty' }>;
 type BankState = Exclude<BankLifecycleJournalState, { status: 'empty' }>;
 type Pending = Readonly<{ lane: 'create'; state: CreateState }> | Readonly<{ lane: 'bank-lifecycle'; state: BankState }>;
@@ -32,8 +35,10 @@ type RecoveryAction = 'inspect' | 'resume' | 'cancel' | 'acknowledge';
 export type UpgradeSnapshot =
   Readonly<{ status: 'idle' | 'probing' | 'closed'; version: null }> |
   Readonly<{ status: 'validating'; version: StoredVersion }> |
-  Readonly<{ status: 'migrating'; version: AccountUpgradeSourceVersion | 10; target: number }> |
+  Readonly<{ status: 'migrating'; version: AccountUpgradeSourceVersion | 10 | 11 | 12; target: number }> |
   Readonly<{ status: 'recovery'; version: StoredVersion; pending: Pending; busy: boolean }> |
+  Readonly<{ status: 'maintenance-recovery'; version: 13; operationId: string; databaseId: string;
+    phase: MaintenanceIntent['phase']; generation: number; advanced: boolean }> |
   Readonly<{ status: 'continue-required'; version: Version }> |
   Readonly<{ status: 'ready'; version: 10; rows: readonly SharedV10AccountRow[] }> |
   Readonly<{ status: 'inspection-required' | 'blocked' | 'terminal'; version: Version | null }>;
@@ -63,6 +68,11 @@ type RecoveryOwner = Readonly<{
   captureBackup?: () => Promise<DatabaseSnapshot>;
   importCash?: (command: CashCreateCommand) => Promise<void>;
   createRuntime?: (clock: () => Date) => Runtime;
+  admitCompletedMaintenance?: ReturnType<typeof createSharedV13ReminderOwner>['admitCompletedMaintenance'];
+  claimCommittedRecovery?: ReturnType<typeof createSharedV13ReminderOwner>['claimCommittedRecovery'];
+  inspectMaintenanceIdentity?: ReturnType<typeof createSharedV13ReminderOwner>['inspectMaintenanceIdentity'];
+  claimMaintenance?: ReturnType<typeof createSharedV13ReminderOwner>['claimMaintenance'];
+  inspectMaintenanceRecovery?: ReturnType<typeof createSharedV13ReminderOwner>['inspectMaintenanceRecovery'];
 }>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 function requireUpgrade(value: unknown): asserts value {
@@ -125,7 +135,8 @@ function bind<C extends SharedV10CreateCommand>(lifetime: Pick<RecoveryOwner, 'i
     },
   });
 }
-function exactOwner(version: StoredVersion, open: Open): RecoveryOwner {
+function exactOwner(version: StoredVersion, open: Open, enrollment?: FreshEnrollment | null,
+    recoveryIntent?: MaintenanceIntent): RecoveryOwner {
   if (version === 2) {
     const database = createGuardedLegacyRecoveryDatabase(open), journal = createCashJournal(database);
     return bind(database, { ...journal, list: async () => (await createCashRepository(database).list()).map(row =>
@@ -148,6 +159,18 @@ function exactOwner(version: StoredVersion, open: Open): RecoveryOwner {
     case 11: {
       const j = createSharedV11ReminderOwner(open);
       return Object.freeze({ ...bind(j, j, j.inspect, j.bankLifecycle), reminders: j.reminders, captureBackup: j.captureBackup, importCash: j.importCash,
+        createRuntime: (clock: () => Date) => createSharedV10AccountRuntime(j, clock) });
+    }
+    case 12: {
+      const j = createSharedV12ReminderOwner(open);
+      return Object.freeze({ ...bind(j, j, j.inspect, j.bankLifecycle), reminders: j.reminders, captureBackup: j.captureBackup, importCash: j.importCash,
+        createRuntime: (clock: () => Date) => createSharedV10AccountRuntime(j, clock) });
+    }
+    case 13: {
+      requireUpgrade(enrollment);
+      const j = createSharedV13ReminderOwner(open, enrollment, recoveryIntent);
+      return Object.freeze({ ...bind(j, j, j.inspect, j.bankLifecycle), reminders: j.reminders, captureBackup: j.captureBackup, importCash: j.importCash,
+        admitCompletedMaintenance: j.admitCompletedMaintenance, claimCommittedRecovery: j.claimCommittedRecovery, inspectMaintenanceIdentity: j.inspectMaintenanceIdentity, claimMaintenance: j.claimMaintenance, inspectMaintenanceRecovery: j.inspectMaintenanceRecovery,
         createRuntime: (clock: () => Date) => createSharedV10AccountRuntime(j, clock) });
     }
     case 10: {
@@ -193,19 +216,23 @@ export function createV10DevelopmentAccountComposition(open: Open, withCurrency:
 
 /** Live additive V11 owner; V10 financial semantics and fresh Cash bootstrap
  * are retained, then idle V10 migrates atomically before runtime selection. */
-export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-record-import-v6' as const;
+export const V11_REMINDER_STARTUP_POLICY = 'atomic-default-cash-v1-v11-reset-part1-v8' as const;
 export function createV11DevelopmentAccountComposition(open: Open, withCurrency: VerifiedCurrencyAdmission,
-    scheduler: ReminderSchedulerFactory, clock: () => Date = () => new Date()) {
-  return Object.freeze({ ...createUpgradeOwner(open, clock, true, withCurrency, scheduler), startupPolicy: V11_REMINDER_STARTUP_POLICY });
+    scheduler: ReminderSchedulerFactory, clock: () => Date = () => new Date(),
+    enrollment?: () => Promise<ReturnType<typeof createFreshEnrollment>>,
+    pendingIntent?: (databaseId: string) => Promise<MaintenanceIntent | null>) {
+  return Object.freeze({ ...createUpgradeOwner(open, clock, true, withCurrency, scheduler, enrollment, pendingIntent), startupPolicy: V11_REMINDER_STARTUP_POLICY });
 }
 
 function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = false, withCurrency?: VerifiedCurrencyAdmission,
-    reminderScheduler?: ReminderSchedulerFactory) {
+    reminderScheduler?: ReminderSchedulerFactory, enrollmentFactory?: () => Promise<ReturnType<typeof createFreshEnrollment>>,
+    pendingIntent?: (databaseId: string) => Promise<MaintenanceIntent | null>) {
   let snapshot: IntegratedV10Snapshot = Object.freeze({ status: 'idle', version: null });
-  let backupBusy = false;
+  let backupBusy = false, maintenanceBusy = false;
   let reminderBusy = false, reminderService: ReminderService | null = null;
   let working = false, terminal = false, ownsCapability = false, connected = false;
   let owner: RecoveryOwner | undefined;
+  let activeOwnerVersion: StoredVersion | null = null;
   let runtime: Runtime | undefined, unsubscribeRuntime: (() => void) | undefined;
   let reads = 0;
   let revoke: (() => void) | undefined;
@@ -254,6 +281,7 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
     }
     const current = owner;
     owner = undefined;
+    activeOwnerVersion = null;
     retire();
     if (current) await current.close();
     requireUpgrade(!connected);
@@ -268,7 +296,7 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
       try {
         const actual = (await driver.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version;
         requireUpgrade(actual === 0 || actual === 2 || actual === 3 || actual === 4 || actual === 5 ||
-          actual === 6 || actual === 7 || actual === 8 || actual === 9 || actual === 10 || (reminderScheduler && actual === 11));
+          actual === 6 || actual === 7 || actual === 8 || actual === 9 || actual === 10 || (reminderScheduler && (actual === 11 || actual === 12 || (enrollmentFactory && actual === 13))));
         if (actual === 0) requireUpgrade(await driver.first("SELECT name FROM sqlite_schema WHERE substr(name,1,7) <> 'sqlite_' LIMIT 1", []) === null);
         await driver.exec('COMMIT');
         return actual;
@@ -292,14 +320,15 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
     if (version === 10) { publish({ status: 'ready', version, rows: await current.list() }); return true; }
     return false;
   }
-  async function installRuntime(current: RecoveryOwner, runtimeClock: () => Date): Promise<boolean> {
+  async function installRuntime(current: RecoveryOwner, runtimeClock: () => Date, version: StoredVersion): Promise<boolean> {
     requireUpgrade(current.createRuntime && !runtime);
     const next = current.createRuntime(runtimeClock);
     runtime = next;
     requireUpgrade(await next.initialize());
     requireUpgrade(!terminal && !next.getSnapshot().busy);
     const live = () => !terminal && runtime === next && snapshot.status === 'runtime';
-    const financialAccess = () => live() && !reminderBusy && !backupBusy;
+    activeOwnerVersion = version;
+    const financialAccess = () => live() && !reminderBusy && !backupBusy && !maintenanceBusy;
     if (current.reminders && reminderScheduler) {
       let scheduler: ReminderSchedulingPort;
       try { scheduler = reminderScheduler(current.reminders); }
@@ -353,7 +382,17 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
   async function advance(migrate: boolean): Promise<boolean> {
     publish({ status: 'probing', version: null });
     let version = await probe();
-    if (developmentOnly) requireUpgrade(version === 0 || version === 10 || (reminderScheduler && version === 11));
+    if (developmentOnly) requireUpgrade(version === 0 || version === 10 || (reminderScheduler && (version === 11 || version === 12 || (enrollmentFactory && version === 13))));
+    const enrollment = enrollmentFactory ? await enrollmentFactory() : null;
+    let fresh: FreshEnrollment | null = null;
+    if (enrollment) {
+      const marker = await enrollment.readMarker();
+      if (version === 0) fresh = await enrollment.prepareFresh(true);
+      else if (marker) {
+        requireUpgrade(await enrollment.verify(marker));
+        fresh = marker;
+      } else requireUpgrade(version !== 13);
+    }
     if (developmentOnly && version === 0) {
       requireUpgrade(withCurrency && clock);
       await withCurrency(async currency => {
@@ -375,7 +414,7 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
       await prior.initialize();
       // Keep explicit V10 recovery accessible. Migrate on a later cold start
       // only after both lanes have been acknowledged or canceled.
-      if (await prior.observe()) return installRuntime(prior, clock!);
+      if (await prior.observe()) return installRuntime(prior, clock!, 10);
       await closeOwner();
       const upgraded = createSharedV11ReminderOwner(permit());
       try {
@@ -385,18 +424,69 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
       version = await probe();
       requireUpgrade(version === 11);
     }
+    if (developmentOnly && reminderScheduler && version === 11) {
+      const prior = exactOwner(11, permit());
+      owner = prior;
+      await prior.initialize();
+      // Keep V11 recovery accessible; migrate after both lanes become idle
+      // on a later cold start, as with the V10-to-V11 boundary.
+      if (await prior.observe()) return installRuntime(prior, clock!, 11);
+      await closeOwner();
+      const upgraded = createSharedV12ReminderOwner(permit());
+      try {
+        publish({ status: 'migrating', version: 11, target: 12 });
+        await upgraded.initialize();
+      } finally { retire(); await upgraded.close(); }
+      version = await probe();
+      requireUpgrade(version === 12);
+    }
+    if (developmentOnly && reminderScheduler && version === 12 && fresh) {
+      const prior = exactOwner(12, permit());
+      owner = prior;
+      await prior.initialize();
+      if (await prior.observe()) return installRuntime(prior, clock!, 12);
+      await closeOwner();
+      publish({ status: 'migrating', version: 12, target: 13 });
+      try { await migrateOwnedV12Identity(await permit()(), fresh); }
+      finally { retire(); }
+      version = await probe();
+      requireUpgrade(version === 13);
+    }
+    if (version === 13) {
+      requireUpgrade(fresh && pendingIntent);
+      const intent = await pendingIntent(fresh.databaseId);
+      if (intent) {
+        // Existing committed receipt is necessary for restricted read-only
+        // recovery admission. No startup intent authorizes a fresh mutation.
+        validateMaintenanceIntent(intent);
+        requireUpgrade(intent.scope === fresh.databaseId && intent.databaseAttempted === true);
+        publish({ status: 'validating', version: 13 });
+        const current = exactOwner(13, permit(), fresh, intent);
+        owner = current;
+        await current.initialize();
+        if (intent.phase === 'complete') {
+          requireUpgrade(current.admitCompletedMaintenance && clock);
+          await current.admitCompletedMaintenance();
+          return installRuntime(current, clock, 13);
+        }
+        requireUpgrade(current.inspectMaintenanceRecovery);
+        const verified = await current.inspectMaintenanceRecovery();
+        publish({ status: 'maintenance-recovery', version: 13, ...verified });
+        return true;
+      }
+    }
     for (;;) {
       if (version !== 0) {
         publish({ status: 'validating', version });
-        const current = exactOwner(version, permit());
+        const current = exactOwner(version, permit(), fresh);
         owner = current;
         await current.initialize();
-        if ((version === 10 || version === 11) && clock) return installRuntime(current, clock);
+        if ((version === 10 || version === 11 || version === 12 || version === 13) && clock) return installRuntime(current, clock, version);
         if (await observe(version, current)) return true;
         await closeOwner();
       }
       // A successful V10 observation always returns above.
-      requireUpgrade(version !== 10 && version !== 11);
+      requireUpgrade(version !== 10 && version !== 11 && version !== 12 && version !== 13);
       if (!migrate) { publish({ status: 'continue-required', version }); return true; }
       await checkpoint(version);
       const expected = version === 0 || version === 2 ? 3 : version + 1;
@@ -423,7 +513,7 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
   }
   function backupUnavailableReason(): string | null {
     const state = runtime?.getSnapshot();
-    if (backupBusy || reminderBusy || working || terminal || !ownsCapability || !owner?.captureBackup ||
+    if (backupBusy || reminderBusy || maintenanceBusy || working || terminal || !ownsCapability || !owner?.captureBackup ||
         snapshot.status !== 'runtime' || !state || state.status !== 'ready' || state.busy || state.editor ||
         state.recovery || state.bankRecovery || reads || state.management.status === 'pending' ||
         state.bankManagement?.status === 'pending') return 'Account storage unavailable or busy. Close editors, resolve Account recovery, then retry Storage information.';
@@ -431,6 +521,49 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
   }
   return Object.freeze({
     backupUnavailableReason,
+    async inspectMaintenanceIdentity() {
+      if (backupUnavailableReason() || activeOwnerVersion !== 13 || !owner?.inspectMaintenanceIdentity) return null;
+      try { return await owner.inspectMaintenanceIdentity(); } catch { return null; }
+    },
+    async claimCommittedRecovery() {
+      if (working || terminal || maintenanceBusy || snapshot.status !== 'maintenance-recovery' || !owner?.claimCommittedRecovery) throw new Error('Recovery unavailable');
+      maintenanceBusy = true;
+      return owner.claimCommittedRecovery();
+    },
+    async releaseMaintenanceRuntime() {
+      if (!maintenanceBusy || !owner || !clock || working || terminal) throw new Error('Maintenance release unavailable');
+      // Retire every old closure before publishing a fresh projection.
+      unsubscribeRuntime?.(); unsubscribeRuntime = undefined;
+      if (runtime && !runtime.close()) throw new Error('Runtime retirement unavailable');
+      runtime = undefined; reminderService = null;
+      await installRuntime(owner, clock, 13);
+      maintenanceBusy = false;
+    },
+    async inspectMaintenanceRecovery(expected: IntegratedV10Snapshot) {
+      if (working || terminal || snapshot !== expected || expected.status !== 'maintenance-recovery' ||
+          !owner?.inspectMaintenanceRecovery) return null;
+      working = true;
+      try {
+        const value = await owner.inspectMaintenanceRecovery();
+        if (snapshot !== expected || value.operationId !== expected.operationId ||
+            value.databaseId !== expected.databaseId || value.generation !== expected.generation ||
+            value.phase !== expected.phase || value.advanced !== expected.advanced) return null;
+        return value;
+      } catch { return null; } finally { working = false; }
+    },
+    /** Selected V13 owner only. Claim fences runtime and reminder scheduling
+     * before draining its serialized database queue. No release is issued here. */
+    async claimMaintenance() {
+      const state = runtime?.getSnapshot();
+      if (maintenanceBusy || backupBusy || reminderBusy || working || terminal || reads ||
+          !ownsCapability || activeOwnerVersion !== 13 || snapshot.status !== 'runtime' ||
+          !owner?.claimMaintenance || !state || state.status !== 'ready' || state.busy || state.editor ||
+          state.recovery || state.bankRecovery || state.management.status === 'pending' ||
+          state.bankManagement?.status === 'pending') throw new Error('Maintenance admission unavailable');
+      maintenanceBusy = true;
+      // An uncertain claim stays quarantined; never restore ordinary admission.
+      return owner.claimMaintenance();
+    },
     async importCashRecords(records: FinancialRecord[], preferences: PreferenceSnapshot, expectedFingerprint: string) {
       const reason = backupUnavailableReason(); if (reason || !owner?.importCash) throw Error('Import admission unavailable');
       backupBusy = true; let attempted = false; const current = owner, importing = owner.importCash;
@@ -452,7 +585,7 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
       finally { backupBusy = false; }
     },
     async reconcileReminders(): Promise<void> {
-      if (!reminderService || snapshot.status !== 'runtime' || !snapshot.value.rows) return;
+      if (maintenanceBusy || !reminderService || snapshot.status !== 'runtime' || !snapshot.value.rows) return;
       const ids = snapshot.value.rows.filter(row => row.account.type === 'credit-card' && row.account.status === 'active').map(row => row.account.id);
       for (const id of ids) {
         try {
@@ -461,7 +594,7 @@ function createUpgradeOwner(open: Open, clock?: () => Date, developmentOnly = fa
         } catch { return; } // A busy owner or unsupported native capability never blocks Account startup.
       }
     },
-    getReminders: (): ReminderService | null => snapshot.status === 'runtime' && !terminal ? reminderService : null,
+    getReminders: (): ReminderService | null => snapshot.status === 'runtime' && !terminal && !maintenanceBusy ? reminderService : null,
     getSnapshot: () => snapshot,
     subscribe(listener: () => void): () => void { listeners.add(listener); return () => { listeners.delete(listener); }; },
     initialize(): Promise<boolean> {

@@ -15,6 +15,9 @@ const listeners = new Set<() => void>();
 let pending: Pending | null = null;
 let mounted = false;
 let notice: { owner: Pending; code: string; input: TextInputInstance | null } | null = null;
+let lease: { check: () => boolean; valid: boolean } | null = null;
+let revokeCurrent: (() => void) | null = null;
+let claimed = false;
 const unavailable = () => Error('DBR07C_CREDENTIAL_UNAVAILABLE');
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const snapshot = () => pending?.phase ?? 'idle';
@@ -37,11 +40,50 @@ function cancel(expected?: Pending) {
   emit();
   current.reject(unavailable());
 }
+/** A module-private, one-shot owner lease. The global DevTools marker is not owner admission. */
+export function claimPrivateCredentialOwner(check: () => boolean,
+    subscribeOwner: (listener: () => void) => () => void) {
+  if (claimed) throw unavailable();
+  claimed = true;
+  const current = { check, valid: true };
+  lease = current;
+  let unsubscribe: (() => void) | undefined;
+  function active() {
+    if (lease !== current || !current.valid) return false;
+    let authorized = false;
+    try { authorized = current.check() === true; } catch { /* Fail closed. */ }
+    if (!authorized) revoke();
+    return authorized;
+  }
+  function revoke() {
+    if (lease !== current) return;
+    current.valid = false;
+    lease = null;
+    revokeCurrent = null;
+    try { unsubscribe?.(); } catch { /* The notice must still close. */ }
+    unsubscribe = undefined;
+    cancel();
+  }
+  revokeCurrent = revoke;
+  try {
+    const stop = subscribeOwner(() => { if (!active()) revoke(); });
+    if (lease !== current) { stop(); throw unavailable(); }
+    unsubscribe = stop;
+  }
+  catch { revoke(); throw unavailable(); }
+  return Object.freeze({ active, revoke });
+}
+function invalidateLease() { revokeCurrent?.(); cancel(); }
 function admitted() {
-  return __DEV__ && process.env.EXPO_PUBLIC_TANIK_DBR07C_PRIVATE === '1' && Platform.OS === 'android' &&
+  const runtime = __DEV__ && process.env.EXPO_PUBLIC_TANIK_DBR07C_PRIVATE === '1' && Platform.OS === 'android' &&
     Constants.executionEnvironment !== 'storeClient' &&
     (globalThis as typeof globalThis & { __TK_DBR07C_PRIVATE__?: { marker?: string } })
       .__TK_DBR07C_PRIVATE__?.marker === 'TK_DBR07C_PRIVATE_RUNNER_V1' && mounted && AppState.currentState === 'active';
+  const current = lease;
+  if (!runtime || !current?.valid) return false;
+  try { if (current.check() === true) return true; } catch { /* Fail closed. */ }
+  invalidateLease();
+  return false;
 }
 function begin(phase: 'notice' | 'choose', code?: string): Promise<Result> {
   if (!admitted() || pending) throw unavailable();
@@ -118,8 +160,10 @@ export function PrivateCredentialHost() {
   useEffect(() => {
     if (mounted) throw unavailable();
     mounted = true;
-    const listener = AppState.addEventListener('change', state => { if (state !== 'active') cancel(); });
-    return () => { mounted = false; listener.remove(); cancel(); };
+    const listener = AppState.addEventListener('change', state => { if (state !== 'active') {
+      invalidateLease();
+    } });
+    return () => { mounted = false; listener.remove(); invalidateLease(); };
   }, []);
   if (phase === 'notice') return <Modal visible animationType="none" onRequestClose={() => { if (current) cancel(current); }}>
     <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#101820' }}>

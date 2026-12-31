@@ -11,7 +11,7 @@ function routeKeys(directory, root = directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const current = path.join(directory, entry.name);
     if (entry.isDirectory()) return routeKeys(current, root);
-    return /\.[jt]sx?$/.test(entry.name) ? [`./${path.relative(root, current)}`] : [];
+    return /\.[jt]sx?$/.test(entry.name) ? [`./${path.relative(root, current).split(path.sep).join('/')}`] : [];
   });
 }
 

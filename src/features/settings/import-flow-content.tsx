@@ -42,7 +42,7 @@ export function ImportFlowContent({ management: m }: Props) {
       <SelectionRow label="Duplicates to skip" value={String(m.state.importPreview.duplicates)} separator showChevron={false} />
     </Card>
     <Text style={caption}>Import adds supported accounts; it never replaces existing accounts.</Text>
-    <Card><SelectionRow label="Choose another file" onPress={m.backImport} disabled={!m.canOpen}
+    <Card><SelectionRow label="Choose another file" onPress={m.backImport} disabled={!m.canRunDeferred}
       leading={<MaterialSymbol name="download_file" size={iconTokens.settingsRow} color={colors.textPrimary} />} /></Card>
   </>;
 
@@ -54,13 +54,13 @@ export function ImportFlowContent({ management: m }: Props) {
       <Text style={caption}>CSV, JSON and compatible TK Money v2 Excel (.xlsx) files are accepted. Ordinary transaction history is not supported yet.</Text>
       <Pressable accessibilityRole="link" accessibilityLabel="Download sample CSV"
         accessibilityHint="Save a synthetic INR example file to a folder of your choice"
-        accessibilityState={{ disabled: !m.canOpen }} disabled={!m.canOpen} onPress={m.downloadImportSample}
-        style={({ pressed }) => [styles.sampleLink, (pressed || !m.canOpen) && styles.dim]}>
+        accessibilityState={{ disabled: !m.canRunDeferred }} disabled={!m.canRunDeferred} onPress={m.downloadImportSample}
+        style={({ pressed }) => [styles.sampleLink, (pressed || !m.canRunDeferred) && styles.dim]}>
         <Text style={[heading, styles.underline]}>Download a sample CSV file.</Text>
       </Pressable>
       {m.importSampleSaved && <Text accessibilityLiveRegion="polite" style={caption}>Sample CSV saved. No personal financial data exported.</Text>}
       <Button label={m.importRequirements ? 'Hide details' : 'See more details'} accessibilityLabel={m.importRequirements ? 'Hide file format & requirements' : 'See more details: File format & requirements'}
-        variant="outline" tone="neutral" width="full" onPress={m.toggleImportRequirements} disabled={!m.canOpen} />
+        variant="outline" tone="neutral" width="full" onPress={m.toggleImportRequirements} disabled={!m.canRunDeferred} />
       {m.importRequirements && <Card>
         <View style={styles.requirements}>
           <Text style={heading}>File format & requirements</Text>

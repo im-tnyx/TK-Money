@@ -25,6 +25,8 @@ export const themeColors = {
     creditUtilisationOnTrack: accentPalette.green.light.accent,
     creditUtilisationUtilised: '#8A5300',
     destructive: palette.redStrong,
+    destructivePressed: palette.redPressed,
+    destructiveSurface: surfacePalette.redLightTint,
     onDestructive: palette.white,
   },
   dark: {
@@ -48,6 +50,8 @@ export const themeColors = {
     creditUtilisationOnTrack: accentPalette.green.dark.accent,
     creditUtilisationUtilised: '#FFCA72',
     destructive: palette.redBright,
+    destructivePressed: palette.redPressed,
+    destructiveSurface: surfacePalette.redDarkTint,
     onDestructive: palette.white,
   },
 } as const;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
 import { fixture, driver, seedSix, at } from '../fixtures/data-backup-financial';
-import { createSharedV11ReminderOwner } from '../../src/data/accounts/shared-v11-reminder-owner';
+import { createSharedV11ReminderOwner, createSharedV12ReminderOwner } from '../../src/data/accounts/shared-v11-reminder-owner';
 import { createV11DevelopmentAccountComposition } from '../../src/platform/accounts/isolated-account-upgrade-orchestrator';
 import { publicFinancialRecords, RECORD_FORMAT, RECORD_FIELDS } from '../../src/data/records/mapping';
 import { encodeRecords, parseRecords } from '../../src/data/records/formats';
@@ -72,7 +72,9 @@ test('unsupported import semantics or invalid later records never post any accou
   await target.initialize();
   const bad = cash.map(r => ({ ...r, account_id: 'new-' + r.account_id, record_id: 'new-' + r.record_id, name: r.record_type === 'account' ? 'x'.repeat(31) : r.name }));
   await assert.rejects(target.importCashRecords(bad, prefs, 'invalid')); await target.close();
-  const verified = await capture(path + '.invalid'); assert.equal(verified.database.accountCount, 1);
+  const verified = createSharedV12ReminderOwner(async () => driver(path + '.invalid'));
+  try { await verified.initialize(); assert.equal((await verified.captureBackup()).accountCount, 1); }
+  finally { await verified.close(); }
 }));
 
 test('automatic settings default Off, reject unsupported activation/unknown fields, persist only nonsecret options with readback', async () => {
@@ -175,7 +177,7 @@ test('lost import commit response preserves the original committed journal/recei
   const target = createV11DevelopmentAccountComposition(async () => driver(path + '.lost', { afterExec(sql) { if (sql !== 'COMMIT' || injected) return;
     const read = new DatabaseSync(path + '.lost'); try { if (read.prepare("SELECT name FROM sqlite_schema WHERE name='pending_account_create'").get() && read.prepare("SELECT 1 FROM pending_account_create WHERE phase='committed'").get()) { injected = true; throw Error('lost import commit response'); } } finally { read.close(); } } }), work => work('INR'), syntheticScheduler, () => new Date(at));
   await target.initialize(); await assert.rejects(target.importCashRecords(records, prefs, await fingerprintFor(target, records))); assert.equal(injected, true);
-  const reopened = createSharedV11ReminderOwner(async () => driver(path + '.lost')); try { const observed = await reopened.inspect(); assert.equal(observed.create.status, 'committed'); assert.equal((await reopened.list()).length, 2); } finally { await reopened.close(); }
+  const reopened = createSharedV12ReminderOwner(async () => driver(path + '.lost')); try { await reopened.initialize(); const observed = await reopened.inspect(); assert.equal(observed.create.status, 'committed'); assert.equal((await reopened.list()).length, 2); } finally { await reopened.close(); }
 }));
 
 test('malformed XLSX XML rejection stays bounded for repeated tag starts without a closing bracket', () => fixture(async path => {

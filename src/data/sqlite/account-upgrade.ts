@@ -1,5 +1,9 @@
 import { PAYMENT_REMINDER_MIGRATIONS } from './payment-reminder-migrations';
-import { isPaymentReminderSession } from './payment-reminder-session';
+import { paymentReminderSessionVersion, withPaymentReminderSession } from './payment-reminder-session';
+import { ISOLATED_RECEIPT_MIGRATIONS, MAINTENANCE_RECEIPT_SQL, MAINTENANCE_IDENTITY_V13_SQL } from './maintenance-receipt-migrations';
+import { inspectSharedV10AccountJournalInSession } from '../accounts/shared-v6-account-journal';
+import { verifyReminderRecordsForBackup } from '../reminders/payment-reminder-repository';
+import { createV10HistoryReminderTargetVerifier } from '../reminders/shared-account-reminder-target';
 import { verifyCashHistory } from '../accounts/cash-storage-evidence';
 import { writeCashCreateInSession } from '../accounts/cash-repository';
 import { prepareCashCreate } from '../../domain/accounts/cash/create-command';
@@ -63,8 +67,15 @@ function expectedSchema(version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11): Map<s
   return expected;
 }
 
-async function verifySchema(session: ReadSession, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11): Promise<void> {
-  const expected = expectedSchema(version);
+async function verifySchema(session: ReadSession, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13): Promise<void> {
+  const expected = expectedSchema(version === 12 || version === 13 ? 11 : version);
+  if (version >= 12) {
+    expected.set('reset_operation_receipts', {
+      name: 'reset_operation_receipts', type: 'table', sql: MAINTENANCE_RECEIPT_SQL.slice(0, -1),
+    });
+  }
+  if (version === 13) expected.set('maintenance_identity', { name: 'maintenance_identity', type: 'table',
+    sql: MAINTENANCE_IDENTITY_V13_SQL.slice(0, -1) });
   const rows = await session.all<SchemaRow>("SELECT name,type,sql FROM sqlite_schema WHERE substr(name,1,7) <> 'sqlite_'", []);
   requireConsistent(rows.length === expected.size);
   for (const row of rows) {
@@ -405,7 +416,7 @@ export function createGuardedLoanFixtureDatabase(open: () => Promise<SqliteDrive
 /** Exact schema only. A future V10 owner must separately verify full
  * Investment history and both pending lanes in its serialized operation. */
 export function verifyInvestmentV10Schema(session: ReadSession): Promise<void> {
-  return verifySchema(session, isPaymentReminderSession(session) ? 11 : 10);
+  return verifySchema(session, paymentReminderSessionVersion(session) ?? 10);
 }
 
 async function readReadyInvestmentFoundation(session: ReadSession) {
@@ -592,4 +603,69 @@ export function verifyPaymentRemindersV11Schema(session: ReadSession): Promise<v
 /** Trusted backup descriptor; returns copies, never reads archive-supplied SQL. */
 export function paymentReminderBackupSchema(): readonly SchemaRow[] {
   return [...expectedSchema(11).values()].map(row => ({ ...row })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// The only variable identifiers below come from the canonical V11 DDL after
+// exact verification. Compare storage classes and bytes, including embedded NULs.
+// This in-memory comparison is deliberately limited to small disposable fixtures.
+async function fixtureRows(session: ReadSession): Promise<string> {
+  const image = [];
+  for (const table of expectedSchema(11).values()) {
+    if (table.type !== 'table') continue;
+    const columns = await session.all<{ name: string }>('PRAGMA main.table_info(' + table.name + ')', []);
+    requireConsistent(columns.length > 0);
+    const cells = columns.map(({ name }, i) => {
+      requireConsistent(/^[a-z_][a-z0-9_]*$/.test(name));
+      return 'typeof("' + name + '") t' + i + ',hex("' + name + '") v' + i;
+    });
+    image.push(await session.all('SELECT rowid,' + cells.join(',') + ' FROM main.' + table.name + ' ORDER BY rowid', []));
+  }
+  return JSON.stringify(image);
+}
+
+async function requireFixtureChecks(session: ReadSession): Promise<void> {
+  requireConsistent((await session.first<{ foreign_keys: number }>('PRAGMA foreign_keys', []))?.foreign_keys === 1);
+  requireConsistent((await session.first<{ ignore_check_constraints: number }>('PRAGMA ignore_check_constraints', []))?.ignore_check_constraints === 0);
+  requireConsistent(await session.first('SELECT 1 FROM sqlite_temp_schema LIMIT 1', []) === null);
+}
+
+/** Exact physical V12 only. Never use this to admit V12 to a V11 reader. */
+export async function verifyMaintenanceV12Schema(session: ReadSession): Promise<void> {
+  await requireFixtureChecks(session);
+  await verifySchema(session, 12);
+}
+
+export async function verifyMaintenanceV13Schema(session: ReadSession): Promise<void> {
+  await requireFixtureChecks(session);
+  await verifySchema(session, 13);
+}
+
+/** Takes ownership of one exclusively held disposable fixture. No path, opener,
+ * reusable manager or retries. Resolve uncertain outcomes on an independent handle. */
+export async function migrateDisposableV11ToV12(fixture: Readonly<{
+  kind: 'disposable-synthetic'; maintenance: 'idle'; driver: SqliteDriver;
+}>): Promise<void> {
+  requireConsistent(fixture.kind === 'disposable-synthetic' && fixture.maintenance === 'idle');
+  let before: string | undefined;
+  const db = createSqliteDatabase(async () => fixture.driver, ISOLATED_RECEIPT_MIGRATIONS, {
+    async beforeMigrations(session, version) {
+      requireConsistent(version === 11);
+      await requireFixtureChecks(session);
+      await withPaymentReminderSession(session, verifyPaymentRemindersV11Schema, async scoped => {
+        const pending = await inspectSharedV10AccountJournalInSession(scoped);
+        if (pending.create.status !== 'empty' || pending.bankLifecycle.status !== 'empty') {
+          throw new SqliteFoundationError('migration-pending');
+        }
+        await verifyReminderRecordsForBackup(scoped, createV10HistoryReminderTargetVerifier(verifyPaymentRemindersV11Schema));
+      });
+      before = await fixtureRows(session);
+    },
+    async afterMigrations(session, version) {
+      requireConsistent(version === 12);
+      await verifyMaintenanceV12Schema(session);
+      requireConsistent(await session.first('SELECT 1 FROM reset_operation_receipts LIMIT 1', []) === null);
+      requireConsistent(before === await fixtureRows(session));
+    },
+  });
+  try { await db.initialize(); } finally { await db.close(); }
 }

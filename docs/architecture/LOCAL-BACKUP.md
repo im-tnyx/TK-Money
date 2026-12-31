@@ -1,5 +1,138 @@
 # Private local backup v1
 
+## PR47 Part 1 finalization and canonical Part 2 handoff
+
+This section is the current Part 1 boundary. The chronological sections below
+retain prior design/evidence, including historical statements that Reset or
+native compilation was unavailable; those statements do not override this
+checkpoint. Implementation is not authorization to activate a deferred feature.
+
+**Frozen Reset checkpoint:** Contents Reset and Complete Reset passed final
+dedicated Android acceptance on owner-signed APK SHA-256
+`541C20BFF44CF024AD90270F9033073CFF501D9CB87F684D6E9C58B64616D710`.
+Existing financial/identity/receipt/generation and five-second Hold/processing UI
+are frozen. Acceptance covers fresh eligible development V13 installations and
+supported synthetic Cash/preferences, not production, legacy, iOS or the full
+Transaction/Ledger domain. Account rename/archive and fresh Cash provisioning
+remain governed by the existing owner; ordinary restart does not recreate Cash.
+
+### Supported Reset runtimes
+
+Contents Reset and Complete Reset run on eligible installations of a supported
+dedicated native app build. Both require the selected V13 financial owner,
+bound installation and database identities, scoped notification ownership and
+maintenance admission. Complete Reset also requires authoritative Backup Owner
+evidence for provider and recovery obligations. Dedicated Android QA covers
+these paths. Native iOS acceptance remains open.
+
+Standard Expo Go keeps both operations guarded. Its SDK preview cannot supply
+the app-specific credential-presence capability or establish project-scoped
+notification ownership. Unknown inventory remains unknown. For native Reset
+development, use a compatible dedicated Development Build with those capabilities.
+The existing automatic Expo Go Projects card publication from main continues
+to deliver the SDK preview. Backup Part 2 execution remains inactive.
+
+### Reusable infrastructure and current limits
+
+| Foundation | Actual source entry points | Part 1 status / boundary |
+| --- | --- | --- |
+| Portable image / validation | `src/data/backup/snapshot.ts`, `container.ts`, `columns.json`, `preference-snapshot.ts` | Implemented bounded V11 portable contract; operational V12/V13 capture verifies its actual schema and projects portable V11. Identity/maintenance metadata is a separate local contract, not transplanted portable identity. |
+| Local encrypted v1 artifacts | `container.ts`, `artifacts.ts`, `session.ts`; `src/platform/backup/native-backup-file-adapter.ts`, `local-backup-files.ts` | Implemented/testable password-based encrypted codec and incomplete/final/readback lifecycle. Product creation inactive; uncertain finalization does not issue success or blind retry. |
+| v2 encryption / custody / recovery | `src/data/backup/v2-{contract,container,artifacts,recovery}.ts`, `protected-custody.ts`, `enrollment-history.ts`; native protected-store/keys/history adapters | Implemented isolated candidate foundations with device/recovery/password recipients, protected generation manifests and independent recovery enrollment. Production enrollment UX, key custody/reinstall/lock and cross-device acceptance remain incomplete. v1 compatibility retained. |
+| Restore preparation | `src/data/maintenance/financial-image.ts`, `management-session.ts`, `coordinator.ts`, `atomic-receipt.ts` | Bounded inspect/decrypt/image validation and synthetic preparation/recovery foundations implemented. Native product Restore replacement/activation remains unissued. Do not reuse Reset authorization as Restore admission. |
+| Import / Export | `src/data/records/{formats,mapping,import-plan,import-sample}.ts`, `src/data/backup/financial-export.ts`, `src/platform/backup/portable-files.ts` | Implemented bounded formats, preview/fingerprint and portable file foundations. Import mapping supports active Cash zero/opening records, not general transaction history; unsupported semantics reject. Product execution inactive. Export is plaintext sensitive data, not an encrypted recovery backup. |
+| Backup Owner lifecycle / inventory | `src/data/backup/owner-lifecycle.ts`, `src/data/maintenance/backup-lifecycle-status.ts`, `src/platform/backup/native-lifecycle-status.ts`, `src/platform/accounts/native-installation-identity.ts`, Android `BackupPresence.kt` | Implemented installation-bound fresh genesis, durable invalidation/readback, current owned metadata inventory and tri-state absence/presence/unknown. Verified fresh Android no-obligation installations support Complete Reset. Existing/retained/unknown state is not silently enrolled. Connected obligations/disconnection and iOS presence observation remain guarded. |
+| Durable cloud operation foundations | `src/data/backup/cloud-coordinator.ts`, `durable-cloud-journal.ts`; native-backup-metadata/enrollment-history | Implemented isolated CAS/journal/fencing and uncertain-outcome reconciliation. Provider/custody genesis is distinct from financial fresh enrollment; retain recovery evidence and refuse unknown states. Not a product background scheduler or universal rollback defense. |
+| Google Drive native foundation | `google-drive-{authorization,provider,candidate}.ts`, `google-identity-verifier.ts`; `src/platform/backup/native-{backup-candidate,google-development,google-sdk}.ts`, `modules/backup-google` | Implemented private development candidate/native bindings, compiled in Android QA. Product account connection/upload remains inactive. SDK/account/scope/refresh/recovery and owner certificate-dependent configuration require separate native acceptance. Existing private diagnostic utility remains fail-closed; it is not a product activation route. |
+| iCloud | Generic cloud provider/journal contracts, `src/data/automatic-backup/policy.ts` prerequisites | Partial foundation only: no concrete selected iCloud provider, entitlement/container/account/background implementation. Android has no iCloud execution control; do not infer iOS acceptance. |
+| Automatic Backup | `src/data/automatic-backup/{policy,protocol}.ts`, `src/features/settings/use-automatic-backup.ts` | Implemented Off-only persisted configuration, due/retention planning and synthetic protocol. No selected native scheduling/key/provider issuer; no On activation or live task registration. |
+
+### Execution guards and ownership
+
+The selected AccountsProvider retains the single financial owner. Presentation
+does not supply capabilities. `restrictPartOneManagement` in
+`src/platform/backup/native-data-management.ts` returns `executionAvailable=false`
+and rejects file selection, copy, import preparation/commit, Restore inspection/
+preview and Export before underlying effects. The selected owner's
+`importCashRecords` also rejects. `native-local-backup.ts` refuses creation before
+native setup/capture. `use-data-backup.ts` exposes `startBackup: () => false`;
+`use-data-management.ts` independently checks `canRunDeferred` in handlers.
+Automatic settings parse only `enabled:false` and the controller forces Off.
+Disabled provider choices issue no product provider capability. Informational
+navigation and frequency preferences are not execution activation.
+
+The native Reset composition remains separate: verified bound identity,
+notification readiness, one-shot hold, operation receipt, preference/financial
+maintenance claim, generation reconciliation and authoritative completion.
+Complete Reset additionally requires verified no-obligation lifecycle inventory;
+unknown/connected state remains protected. Candidate backup opening and directory
+creation durably invalidate prior absence before effects using existing
+maintenance admission. Part 2 must preserve this write-before-effect boundary.
+
+### Part 2 implementation order and activation checklist
+
+Part 2 is **HOLD** until the owner-approved PR47 → PR48 → PR31 → Transaction
+functionality sequence is complete; this document changes no PR scope or HOLD.
+Do not infer detailed PR48/PR31 completion from this local checkpoint. No Part 2
+implementation or native/cloud execution is authorized by this handoff.
+
+1. Reconcile actual Financial Domain/Transaction/Ledger contracts and supported
+   account/archived/evidence semantics before expanding portable snapshots or
+   imports. Reuse V11 portable compatibility; changing portable or operational
+   schemas needs its own approved design/migration, never a silent widening.
+2. Complete reviewed recovery/enrollment UX and native key-custody requirements:
+   independent external recovery confirmation, lost-key/invalidation/reinstall
+   refusal, locked-device/background policy, measured KDF/memory and v1 recovery.
+   Preserve retained backups and immutable maintenance history. No recovery
+   success from a local key copy or a new identifier alone.
+3. Extend the existing Backup Owner, not a parallel owner: authoritative status
+   for existing/connected obligations, lifecycle invalidation across every new
+   entry point, serialized foreground/background admission, and operation-bound
+   recovery. Current local fresh-absence proof is not remote account inventory.
+4. Bind the existing Google candidate to separately approved product enrollment,
+   actual signing/OAuth identity, scopes, account change, expiry/refresh and
+   protected token lifecycle. Implement iCloud separately with Apple team,
+   capabilities, container/entitlements and native account/availability evidence.
+5. Connect one existing coordinator to manual/scheduled work only after durable
+   cross-runtime claim/CAS, OS callback registration, due/Off/maintenance gates
+   and read-only reconciliation of uncertain effects pass. Never reconnect and
+   blindly resend or treat a saved frequency as active scheduling.
+6. Issue operation-specific Restore/Import/Export capabilities only after owner
+   admission, full image/semantic validation, supported mapping and native file
+   privacy/cancellation/duplicate handling. Encrypted Backup creation and plaintext
+   Export have different consent and recovery contracts. Preserve product guards
+   until each feature is independently approved and verified.
+7. Accept exact signed candidates on disposable Android and iOS: interruption at
+   every durable boundary, process death/restart, native files/backup exclusion,
+   notification ownership, lock/invalidation, provider-account changes, uncertain
+   uploads, replacement/Restore rollback and independent cross-device recovery.
+   Synthetic PASS and compiled SDK code do not substitute for these checks.
+
+Required regression gates, independent review, owner activation and final merge
+approval remain separate. Historical Windows Data failures and Theme failure
+must remain visible rather than being skipped or relabeled as acceptance.
+
+## Isolated Reset hold confirmation
+
+The owner-approved Stage F.1 Reset path uses one continuously held control for
+five seconds inside the existing BottomSheet. The initial footer only arms it.
+Early release, additional pointers, pointer exit, lifecycle invalidation, stale
+binding or uncertain timer contact cancels the hold. The animation cannot grant
+admission. Soft haptics use the existing preference-gated provider.
+
+Opaque hold evidence binds operation ID, reset-financial/reset-app kind, UI
+session, database identity and generation. It expires and is consumed once at
+the existing coordinator admission boundary. Reset no longer accepts typed RESET
+as authorization. Restore retains its typed RESTORE policy. Restart recovery
+uses durable intent and receipts, never replayed gesture evidence.
+
+Production shows a truthful hold preview and issues no destructive confirmation
+evidence. Only isolated composition binds the hold to the synthetic Reset
+engines. Native owner identity, gesture/accessibility/haptic acceptance and
+crash durability remain separate gates. A screen-reader activation cannot
+instantaneously confirm deletion. No new schema or durable confirmation store
+is introduced.
+
 Initial backup delivery boundary (historical; expanded module status below supersedes feature exclusions): owner-approved initial Data & Backup slice. More → Settings section → Data & Backup is a sibling immediately below App settings. Restore, portable copies/sharing, Export and both resets remain unavailable. Comprehensive D1.6 is owner-deferred, not passed; focused physical backup acceptance remains a merge decision gate.
 
 ## Ownership and consistency

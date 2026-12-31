@@ -8,7 +8,13 @@ export function createOwnedNotificationCleanup(scope: string, port: {
   cancel(id: string): Promise<void>;
 }) {
   let busy = false, uncertain = false;
-  return Object.freeze({ async cleanup(): Promise<'verified-clean' | 'uncertain'> {
+  return Object.freeze({ async verifyClean(): Promise<'verified' | 'uncertain'> {
+    if (busy || uncertain) return 'uncertain';
+    try {
+      const after = await port.inventory();
+      return after.status === 'verified' && after.scope === scope && after.owned.length === 0 ? 'verified' : 'uncertain';
+    } catch { return 'uncertain'; }
+  }, async cleanup(): Promise<'verified-clean' | 'uncertain'> {
     if (busy || uncertain) return 'uncertain'; busy = true;
     try {
       const inventory = await port.inventory();

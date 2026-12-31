@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
 import { ACCOUNT_CLOSE_FAILURE_DIRECTORY, ACCOUNT_CLOSE_FAILURE_NAME, ACCOUNT_CLOSE_FAILURE_RECEIPT_NAME,
@@ -16,6 +16,8 @@ const busy = () => Object.assign(new Error('Error code 5: unable to close due to
 function fixture(t: TestContext, mode: 'busy' | 'generic' | 'success' | 'witness-close' | 'inspect-close' = 'busy') {
   const root = mkdtempSync(join(tmpdir(), 'account-close-failure-test-'));
   const directory = join(root, ACCOUNT_CLOSE_FAILURE_DIRECTORY);
+  // Model the Android path contract separately from the host SQLite file location.
+  const nativeDirectory = "/synthetic/" + basename(root) + "/" + ACCOUNT_CLOSE_FAILURE_DIRECTORY;
   const connections = new Set<DatabaseSync>();
   const opens: string[] = [];
   const closes: string[] = [];
@@ -24,21 +26,21 @@ function fixture(t: TestContext, mode: 'busy' | 'generic' | 'success' | 'witness
   function disposeHostHandles() { for (const db of connections) { db.close(); connections.delete(db); } }
   t.after(() => { disposeHostHandles(); rmSync(root, { recursive: true, force: true }); });
   const deps: CloseFailureDependencies = {
-    reserveFresh: async () => { mkdirSync(directory); return directory; },
+    reserveFresh: async () => { mkdirSync(directory); return nativeDirectory; },
     locateExisting: async () => {
       for (const name of [ACCOUNT_CLOSE_FAILURE_NAME, ACCOUNT_CLOSE_FAILURE_RECEIPT_NAME]) assert.ok(existsSync(join(directory, name)));
-      return directory;
+      return nativeDirectory;
     },
     open: async (name, settings, path) => {
-      assert.equal(path, directory);
+      assert.equal(path, nativeDirectory);
       const faultTarget = name === ACCOUNT_CLOSE_FAILURE_NAME && settings.finalizeUnusedStatementsBeforeClosing === false;
       assert.deepEqual(settings, faultTarget ? { useNewConnection: true, enableChangeListener: false, finalizeUnusedStatementsBeforeClosing: false } :
         { useNewConnection: true, enableChangeListener: false });
-      const db = new DatabaseSync(join(path, name));
+      const db = new DatabaseSync(join(directory, name));
       opens.push(name); connections.add(db);
       const call = () => { if (faultTarget) targetCalls++; };
       return {
-        databasePath: join(path, name),
+        databasePath: nativeDirectory + '/' + name,
         execAsync: async sql => { call(); db.exec(sql); },
         getFirstAsync: async <T>(sql: string, params: (string | number | null)[]) => { call(); return (db.prepare(sql).get(...params) ?? null) as T | null; },
         getAllAsync: async <T>(sql: string, params: (string | number | null)[]) => { call(); return db.prepare(sql).all(...params) as T[]; },

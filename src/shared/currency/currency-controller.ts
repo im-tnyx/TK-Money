@@ -20,12 +20,26 @@ export type CurrencyStore = {
 export function createCurrencyController(store: CurrencyStore) {
   let state: CurrencyState = { preferences: defaultCurrencyPreferences(), isReady: false,
     isSaving: false, hasReadError: false, hasSaveError: false, recovered: false };
+  let epoch = 0;
   let reading = false;
   let writing = false;
   const listeners = new Set<() => void>();
   function update(patch: Partial<CurrencyState>) {
     state = { ...state, ...patch };
     listeners.forEach((listener) => listener());
+  }
+  async function reload(required: boolean) {
+    if (writing) throw new Error('Preference write still pending');
+    const stamp = ++epoch;
+    reading = true;
+    update({ isReady: false, hasReadError: false });
+    try {
+      const parsed = parseCurrencyPreferences(await store.read());
+        if (stamp === epoch) update({ ...parsed, isReady: true });
+    } catch (error) {
+      if (stamp === epoch) update({ hasReadError: true, isReady: false });
+      if (required) throw error;
+    } finally { if (stamp === epoch) reading = false; }
   }
   return {
     getSnapshot: () => state,
@@ -35,15 +49,9 @@ export function createCurrencyController(store: CurrencyStore) {
     },
     async hydrate() {
       if (reading || writing || state.isReady) return;
-      reading = true;
-      update({ hasReadError: false });
-      try {
-        const parsed = parseCurrencyPreferences(await store.read());
-        update({ ...parsed, isReady: true });
-      } catch {
-        update({ hasReadError: true, isReady: false });
-      } finally { reading = false; }
+      await reload(false);
     },
+    reloadAfterMaintenance: () => reload(true),
     async commit(action: CurrencyAction, expected: CurrencyPreferences): Promise<boolean> {
       if (!state.isReady || reading || writing || expected !== state.preferences) return false;
       const next = applyCurrencyAction(state.preferences, action);

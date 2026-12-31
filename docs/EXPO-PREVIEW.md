@@ -44,6 +44,10 @@ Failed startup cleans up only the verified managed process and record. If Metro 
 
 ## Expo Go iPhone Projects card
 
+The published SDK preview keeps Contents Reset and Complete Reset guarded.
+Use an eligible dedicated native build to exercise these operations. See the
+[supported Reset runtimes](architecture/LOCAL-BACKUP.md#supported-reset-runtimes).
+
 Expo Go's iPhone [project row](https://github.com/expo/expo/blob/main/apps/expo-go/ios/Client/SwiftUI/Rows/ProjectRow.swift) dims the project name when its returned branches have no iOS updates. The [Home tap handler](https://github.com/expo/expo/blob/main/apps/expo-go/ios/Client/SwiftUI/Views/ProjectsSection.swift) returns without launching in that state. A Metro session is independent of this published-update inventory.
 
 After this setup merges, the Projects card follows successful `main` pushes automatically as described below. For an explicit retry/repair, use a clean checkout at the **latest remote main commit** in an authenticated Codespace:

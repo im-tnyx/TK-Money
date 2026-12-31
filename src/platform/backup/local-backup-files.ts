@@ -24,6 +24,7 @@ export async function openLocalBackupFiles(admission: V10RuntimeAdmission, optio
   for (const method of ['create', 'write', 'move', 'text'] as const) {
     if (typeof capabilityFile[method] !== 'function') throw new Error('Native backup file capability unavailable');
   }
+  if (options.createDirectory !== false) await (await import('./native-lifecycle-status')).invalidateNativeBackupLifecycle();
   if (options.createDirectory !== false) directory.create({ idempotent: true });
   return createNativeBackupFileAdapter({
     file: name => new File(directory, name),

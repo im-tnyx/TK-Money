@@ -39,6 +39,7 @@ type ThemeContextValue = {
   setSurfaceStyle: (style: SurfaceStyle) => Promise<void>;
   setAccentColor: (color: AccentColor) => Promise<void>;
   setFont: (font: AppFont) => Promise<void>;
+  reloadAfterMaintenance: () => Promise<void>;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -59,6 +60,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   const [isReady, setReady] = useState(false);
   const [isSaving, setSaving] = useState(false);
   const writePending = useRef(false);
+  const hydrationEpoch = useRef(0);
   const persistPreference = useCallback(async (write: () => Promise<void>) => {
     if (writePending.current) return false;
     writePending.current = true;
@@ -88,13 +90,14 @@ export function ThemeProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     let mounted = true;
+    const stamp = hydrationEpoch.current;
     void withStartupTimeout(Promise.allSettled([
       themePreference.read(),
       themePreference.readSurfaceStyle(),
       themePreference.readAccentColor(),
       themePreference.readFont(),
     ])).then((saved) => {
-      if (!mounted) return;
+      if (!mounted || stamp !== hydrationEpoch.current) return;
       let savedFontChoice: AppFont = 'system';
       if (saved) {
         const [savedMode, savedSurfaceStyle, savedAccentColor, savedFont] = saved;
@@ -119,6 +122,14 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     }
 
     return {
+      reloadAfterMaintenance: async () => {
+        hydrationEpoch.current++;
+        if (writePending.current) throw new Error('Theme write still pending');
+        const [savedMode, savedSurface, savedAccent, savedFont] = await Promise.all([
+          themePreference.read(), themePreference.readSurfaceStyle(), themePreference.readAccentColor(), themePreference.readFont()]);
+        updateMode(savedMode); updateSurfaceStyle(savedSurface); updateAccentColor(savedAccent);
+        await fontLoader.current?.reloadAfterMaintenance(savedFont);
+      },
       mode,
       accentColor,
       requestedFont,

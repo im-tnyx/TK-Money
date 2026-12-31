@@ -1,5 +1,26 @@
 # Data & Backup delivery — existing Draft PR #47
 
+## Owner-authorized PR47 review-only synchronization — 2026-12-31 UTC
+
+This checkpoint supersedes the historical delivery status below for the current Part 1 candidate.
+
+| Field | Current checkpoint |
+| --- | --- |
+| Scope / owner | Existing Draft PR47, feat/data-backup-local. Codex root is coordinator/writer. Repository owner explicitly authorized normal commit/push and read-only CI observation. No merge, exception, Ready for Review, dependency or runtime change authorization. |
+| Starting revision | e335f76e606d726f7223d1ce6dc41d1c529e05b6, tree 2da4f11265d57872093c44ba698add34a8a18c45. Latest fetched main 5dabb5085189374e79cdfdfde949f7e8d7b48c5f is two commits ahead of the merge base. |
+| Runtime freeze | Both Reset variants and immediate preference synchronization passed dedicated owner-signed Android acceptance. Signed artifact SHA-256 9F0A6878975B1EDCE6991454400D59D2D303EF718F2E82FA8B7EF105252FCFE8. All 480 recorded runtime build inputs remain unchanged. No new APK or native acceptance in this synchronization. |
+| Product boundary | PR47 Data Management Infrastructure and Reset Part 1. Backup/Restore/Import/Export/Automatic Backup execution inactive. Standard Expo Go Reset guarded. Projects Card workflow unchanged. PR48/PR31 HOLD. |
+| Verification | Default parallel Preview 753 PASS/0 FAIL/25 conditional SKIP, serial same. Data 1407/1407, Domain 291/291, Theme 346/346, Security 26/26. Focused synthetic legacy coverage 248/248. Conditional node/UID1000 case separately passed. Native iOS and unrestricted legacy acceptance NOT_RUN. Final staging removed three mixed CR bytes from two test files only; their focused tests freshly passed 28/28. |
+| Confirmed fixture correction | The hard-interruption fixture assumed port 8084 was free while parallel self-healing fixtures legitimately occupied it. Its unchanged assertions now share the existing fixed-port test group. Production custody checks unchanged. Controlled occupied-port refusal retained. |
+| Security | Local recovery-notice and actual-owner-close regressions retained. Three historical Codex threads require independent finding-level review. Current audit has four high/five moderate package records, no verified applicable exception. Prior revision/PR dispositions do not transfer. |
+| Integration blocker | Main has package/lock conflicts and six Expo patch differences. This review-only push does not integrate main or reopen runtime. Resolve the explicit dependency/freeze decision before conflict reconciliation. |
+| Publication / reviews | Prepared for existing-branch sync. Record exact published SHA/tree/base and hosted checks by readback. Independent Code and Security Review must assess that exact candidate. No self-approval or review-thread closure. |
+| Project tracking | PENDING_SYNC. No GitHub Project mutation authorized. Preserve existing card metadata and unrelated tasks. |
+| Next action | Observe exact synchronized revision, reconcile hosted conditional requirements, obtain independent security/advisory disposition and an explicit main-divergence decision. Stop before merge authorization. |
+
+Private machine evidence, financial fixtures, APKs, signing identities and caches remain outside this repository. See the existing [architecture](../../docs/architecture/LOCAL-BACKUP.md) and [Expo runtime boundary](../../docs/EXPO-PREVIEW.md). Historical receipts below apply only to their recorded revisions.
+
+
 ## DBR.07B native Google integration assignment (2026-12-14 UTC)
 
 Owner uploaded “DBR.07B: Native Google SDK Integration & Physical Acceptance Preparation”, explicitly authorizing scoped native dependency evaluation/development-only binding, minimal SecureStore configuration, executable synthetic native/provider/recovery harness, validation and final stable checkpoint reviews. Same existing Draft PR #47 / feat/data-backup-local; starting HEAD 1b7cf552f5f26d65c6af0e0f1946166f23649a57 / tree d2e4125e1d6c02adbdcd51f7663bd5db29c212d1, main/base 328586169dee2ea37a8a074dfae9861e7c614ba3, 74 commits/138 files. Live PR/head/base/Draft verified; original five P2 threads resolved, prior exact-head CI/App guards and independent Code/Security completed clean. Tracked tree clean; retained work/ scratch preserved. Codex root current session remains sole coordinator/writer, previous implementation Codex root prior checkpoint; Git author/committer im-tnyx. No concurrent delegation, new branch/PR, merge, force push or production/UI/native-build/publication activation. Existing current.md router is historical; preserve it.

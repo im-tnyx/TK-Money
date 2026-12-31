@@ -127,6 +127,22 @@ export function createFontLoadManager(
     }
   }
 
+  async function reloadAfterMaintenance(font: AppFont) {
+    if (committing) throw new Error('Font write still pending');
+    const stamp = ++generation;
+    hydrated = true;
+    startupPending = false;
+    publish({ ...state, requestedFont: font, persistedFont: font, fontLoadStatus: 'loading', failure: null });
+    try {
+      await waitForLoad(font);
+      if (stamp !== generation) throw new Error('Font synchronization superseded');
+      publish({ ...state, resolvedFont: font, fontLoadStatus: 'ready', failure: null });
+    } catch (error) {
+      if (stamp === generation) publish({ ...state, fontLoadStatus: 'error', failure: 'load' });
+      throw error;
+    }
+  }
+
   async function select(font: AppFont) {
     // A real user action can supersede an unfinished startup request on a direct route.
     startupPending = false;
@@ -141,6 +157,7 @@ export function createFontLoadManager(
 
   return {
     hydrate,
+    reloadAfterMaintenance,
     select,
     preload,
     retry: async () => { if (state.fontLoadStatus === 'error') await select(state.requestedFont); },

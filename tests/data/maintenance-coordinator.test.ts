@@ -4,7 +4,8 @@ import columns from '../../src/data/backup/columns.json';
 import { makeBackupPayload } from '../../src/data/backup/container';
 import { paymentReminderBackupSchema } from '../../src/data/sqlite/account-upgrade';
 import { BACKUP_PREFERENCE_KEYS } from '../../src/data/backup/preference-keys';
-import { createMaintenanceCoordinator, financialDigest, validateMaintenanceIntent, MAINTENANCE_PHASES, type MaintenanceIntent, type MaintenancePorts } from '../../src/data/maintenance/coordinator';
+import { financialDigest, validateMaintenanceIntent, MAINTENANCE_PHASES, type MaintenanceIntent, type MaintenancePorts } from '../../src/data/maintenance/coordinator';
+import { createMaintenanceCoordinator } from '../fixtures/reset-confirmation';
 import { createMaintenanceIntentStore } from '../../src/data/maintenance/intent-store';
 import { createOwnedNotificationCleanup } from '../../src/data/maintenance/owned-notifications';
 const target = makeBackupPayload({ schemaVersion: 11, schema: paymentReminderBackupSchema(), accountCount: 0, databaseBytes: 0,
@@ -130,4 +131,52 @@ test('Back up & reset cannot delete until encrypted backup and full restoration 
     assert.equal(backups, 1); assert.equal(f.counters().applied, verified ? 1 : 0);
     if (verified) { assert.equal(rechecks, 2); assert.equal((await f.store.loadIntent())?.artifactId, 'c'.repeat(32)); }
   }
+});
+
+test('durable database attempt marker blocks a missing receipt after ambiguous dispatch', async () => {
+  const f = fixture();
+  const ports = { ...f.ports, async applyOnce() { throw Error('uncertain dispatch'); } };
+  assert.equal(await createMaintenanceCoordinator(ports).start(request, target), false);
+  assert.equal((await f.store.loadIntent())?.databaseAttempted, true);
+  assert.equal((await f.store.loadIntent())?.phase, 'database');
+  assert.equal(await createMaintenanceCoordinator(ports).resume(target), false);
+  assert.equal(f.counters().applied, 0);
+  assert.equal(f.counters().released, 0);
+  const saved = await f.store.loadIntent();
+  assert.throws(() => validateMaintenanceIntent({ ...saved, databaseAttempted: 'yes' }));
+});
+
+test('legacy database intent without attempt evidence cannot repeat mutation', async () => {
+  const f = fixture();
+  f.interrupt('database', true);
+  assert.equal(await createMaintenanceCoordinator(f.ports).start(request, target), false);
+  const previous = (await f.store.loadIntent())!;
+  const { databaseAttempted: _unused, ...legacy } = previous;
+  await f.store.saveIntent(legacy, previous);
+  assert.equal(await createMaintenanceCoordinator(f.ports).resume(target), false);
+  assert.equal(f.counters().applied, 0);
+});
+
+test('final verification requires receipt again before admission release', async () => {
+  const f = fixture(); let reads = 0;
+  const ports = { ...f.ports, async receipt(id: string) {
+    reads++;
+    return reads >= 3 ? { status: 'unknown' as const } : f.ports.receipt(id);
+  } };
+  assert.equal(await createMaintenanceCoordinator(ports).start(request, target), false);
+  assert.equal(f.counters().released, 0);
+  assert.equal((await f.store.loadIntent())?.phase, 'verify');
+});
+
+test('owned notification reconciliation needs independently clean verified inventory', async () => {
+  let owned = [{ id: 'owned', scope: 'scope', owner: 'tk-money-payment-reminder-v1' as const }];
+  const unrelated = ['foreign'];
+  const cleanup = createOwnedNotificationCleanup('scope', {
+    async inventory() { return { status: 'verified' as const, scope: 'scope', owned: [...owned] }; },
+    async cancel(id) { assert.equal(id, 'owned'); owned = []; },
+  });
+  assert.equal(await cleanup.verifyClean(), 'uncertain');
+  assert.equal(await cleanup.cleanup(), 'verified-clean');
+  assert.equal(await cleanup.verifyClean(), 'verified');
+  assert.deepEqual(unrelated, ['foreign']);
 });

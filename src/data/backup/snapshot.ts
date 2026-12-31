@@ -1,5 +1,5 @@
 import type { ReadSession } from '../sqlite/database';
-import { paymentReminderBackupSchema, verifyPaymentRemindersV11Schema } from '../sqlite/account-upgrade';
+import { paymentReminderBackupSchema, verifyMaintenanceV12Schema, verifyMaintenanceV13Schema, verifyPaymentRemindersV11Schema } from '../sqlite/account-upgrade';
 import { inspectSharedV10AccountJournalInSession } from '../accounts/shared-v6-account-journal';
 import { withPaymentReminderSession } from '../sqlite/payment-reminder-session';
 import { verifyReminderRecordsForBackup } from '../reminders/payment-reminder-repository';
@@ -13,9 +13,12 @@ export type DatabaseSnapshot = Readonly<{ schemaVersion: 11; schema: ReturnType<
   tables: readonly BackupTable[]; accountCount: number; databaseBytes: number }>;
 const quote = (name: string) => '"' + name.replace(/"/g, '""') + '"';
 
-/** Only invoked by the V11 owner's read transaction. No alternate connection. */
+/** The portable image stays V11 even when the operational owner is V12. */
 export async function captureV11Snapshot(session: ReadSession): Promise<DatabaseSnapshot> {
-  return withPaymentReminderSession(session, verifyPaymentRemindersV11Schema, async scoped => {
+  const version = (await session.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version;
+  if (version !== 11 && version !== 12 && version !== 13) throw new Error('Unsupported backup source schema');
+  const verify = version === 13 ? verifyMaintenanceV13Schema : version === 12 ? verifyMaintenanceV12Schema : verifyPaymentRemindersV11Schema;
+  return withPaymentReminderSession(session, verify, async scoped => {
     const pending = await inspectSharedV10AccountJournalInSession(scoped);
     if (pending.create.status !== 'empty' || pending.bankLifecycle.status !== 'empty') throw new Error('Resolve financial recovery before backup');
     const schema = paymentReminderBackupSchema(), tables: BackupTable[] = [];
@@ -38,11 +41,11 @@ export async function captureV11Snapshot(session: ReadSession): Promise<Database
       })) });
     }
     // Validate every stored reminder with the existing repository's canonical/evidence rules.
-    await verifyReminderRecordsForBackup(scoped, createV10HistoryReminderTargetVerifier(verifyPaymentRemindersV11Schema));
+    await verifyReminderRecordsForBackup(scoped, createV10HistoryReminderTargetVerifier(verify));
     const pages = await scoped.first<{ page_count: number }>('PRAGMA page_count', []);
     const page = await scoped.first<{ page_size: number }>('PRAGMA page_size', []);
     const databaseBytes = (pages?.page_count ?? NaN) * (page?.page_size ?? NaN);
     if (!Number.isSafeInteger(databaseBytes) || databaseBytes < 0) throw new Error('Database size unavailable');
     return { schemaVersion: 11, schema, tables, accountCount: tables.find(t => t.name === 'accounts')!.rows.length, databaseBytes };
-  });
+  }, version);
 }

@@ -10,14 +10,14 @@ test('Data & Backup preserves sibling navigation and explicit native maintenance
   for (const label of ['Backup', 'Restore', 'Export data', 'Import data', 'Storage information', 'Reset contents only', 'Complete reset']) {
     assert.ok(screen.includes('label="' + label + '"'));
   }
-  assert.match(screen, /Restore replacement and reset remain unavailable/);
+  assert.match(screen, /Restore remains unavailable\. Reset requires verified device safety checks/);
   assert.match(screen, /Execution unavailable/);
   const sheet = read('src/features/settings/data-management-sheet.tsx');
   assert.doesNotMatch(sheet, /Type RESTORE|Type RESET/);
   assert.doesNotMatch(sheet, /Back up & reset|Reset without backup/);
   assert.match(sheet, /unencrypted, sensitive financial records/);
   const management = read('src/features/settings/use-data-management.ts');
-  assert.match(management, /canExecute: false, canBackUpReset: false/);
+  assert.match(management, /canExecute: resetEligible, canBackUpReset: false/);
   const nativeManagement = read('src/platform/backup/native-data-management.ts');
   assert.match(nativeManagement, /openDatabaseAsync\(':memory:'/);
   assert.match(read('src/platform/backup/portable-files.ts'), /Directory.pickDirectoryAsync\(\)/);
@@ -298,7 +298,7 @@ test('Backup sheets use existing selector, editor, password and dismissal contra
   assert.match(manager, /useReducer\(reducePasswordVisibility, initialPasswordVisibility\)/);
   assert.match(manager, /showPassword: passwordActive && passwordVisibility.active === 'password' && passwordVisibility.revealed/);
   assert.match(manager, /dispatchPasswordVisibility\(\{ type: 'reset' \}\); generation.current\+\+/);
-  assert.match(manager, /canExecute: false, canBackUpReset: false/);
+  assert.match(manager, /canExecute: resetEligible, canBackUpReset: false/);
   assert.match(hook, /useHapticFeedback\(\)/);
   assert.match(manager, /useHapticFeedback\(\)/);
   assert.doesNotMatch(hook, /session\.create\(/);
@@ -355,36 +355,39 @@ test('Reset rows use selected light eraser and optical-20 delete without changin
   const icons = read('src/shared/ui/material-symbol.tsx');
   const assets = read('src/shared/assets/material-symbols/README.md');
   const management = read('src/features/settings/use-data-management.ts');
-  assert.match(screen, /label="Reset contents only" tone="destructive" onPress=\{props.management.openFinancialReset\} disabled=\{!props.management.canOpen \|\| props.visible\}\s+accessibilityHint="Execution unavailable. Opens reset information."\s+leading=\{<MaterialSymbol name="ink_eraser" size=\{iconTokens.settingsRow\} color=\{colors.destructive\}/);
+  assert.match(screen, /label="Reset contents only" tone="destructive" onPress=\{props.management.openFinancialReset\} disabled=\{!props.management.canOpen \|\| props.visible\}\s+accessibilityHint="Opens reset information and checks availability."\s+leading=\{<MaterialSymbol name="ink_eraser" size=\{iconTokens.settingsRow\} color=\{colors.destructive\}/);
   assert.match(screen, /label="Complete reset" tone="destructive" onPress=\{props.management.openAppReset\} disabled=\{!props.management.canOpen \|\| props.visible\} separator\s+accessibilityHint="Execution unavailable. Opens reset information."\s+leading=\{<MaterialSymbol name="delete" weight=\{200\} size=\{iconTokens.settingsRow\} color=\{colors.destructive\}/);
   assert.match(icons, /ink_eraser: \{\s*weight: 200, viewBox: '0 -960 960 960'/);
   assert.match(icons, /const lightSymbols = \{[\s\S]*?delete: \{\s*weight: 200, viewBox: '0 -960 960 960'/);
   assert.match(assets, /61c00ac1d17064fea865d34195fe7b5380b0d2a9/);
   assert.match(assets, /89a8684c01638d95d9c269720460237d83ec94e9/);
-  assert.match(management, /canExecute: false, canBackUpReset: false/);
+  assert.match(management, /canExecute: resetEligible, canBackUpReset: false/);
 });
 
 
-test('Reset preview reuses one shared sheet and never admits native deletion', () => {
+test('Reset reuses one shared sheet and admits only a verified selected operation', () => {
   const sheet = read('src/features/settings/data-management-sheet.tsx');
   const content = read('src/features/settings/reset-preview-content.tsx');
   const hook = read('src/features/settings/use-data-management.ts');
   const timer = read('src/features/settings/reset-preview.ts');
   assert.equal((sheet.match(/<BottomSheet\b/g) ?? []).length, 1);
   assert.match(sheet, /m.resetDialog \? <ResetPreviewContent/);
-  assert.match(sheet, /m.resetDialog \? <Button label=\{resetLabel\}/);
+  assert.match(sheet, /<Button label=\{resetLabel\}/);
   assert.match(sheet, /onPress=\{m.resetState.stage === 'confirm' \? m.startResetPreview : m.pressDismiss\}/);
   assert.match(sheet, /m.resetState.stage === 'countdown' \? 'outline' : 'filled'/);
   assert.doesNotMatch(sheet, /Type RESET|Back up & reset|Reset without backup/);
-  assert.match(content, /No data deleted/);
-  assert.match(content, /UI preview only/);
+  assert.match(content, /Your financial data was reset/);
+  assert.match(content, /Reset is unavailable for the current installation state/);
+  assert.match(hook, /binding: \(\) => resetRef.current\?\.getBinding\(\)/);
+  assert.match(hook, /setResetCompleted\(ok\)/);
+  assert.doesNotMatch(hook, /previewOnly: true/);
   assert.match(content, /<MaterialSymbol name="delete" weight=\{200\}/);
   assert.match(content, /<MaterialSymbol name="ink_eraser"/);
   assert.doesNotMatch(content, /useState|useEffect|setTimeout|<BottomSheet/);
   assert.match(hook, /AppState.addEventListener\('change', next =>/);
   assert.match(hook, /if \(next !== 'active'\) resetPreview.cancel\(\)/);
-  assert.match(hook, /generation.current\+\+; resetPreview.cancel\(\)/);
-  assert.match(hook, /canExecute: false, canBackUpReset: false/);
+  assert.match(hook, /generation.current\+\+;[\s\S]*?resetPreview.cancel\(\)/);
+  assert.match(hook, /canExecute: resetEligible, canBackUpReset: false/);
   assert.match(timer, /RESET_PREVIEW_SECONDS = 5/);
   assert.doesNotMatch(timer, /AsyncStorage|sqlite|session\.|fetch\(/);
 });
@@ -408,7 +411,7 @@ test('restore uses three stages, full backup, real authentication and disabled c
   assert.match(hook, /session.previewRestore\(artifactId, pass, restoreFlow.candidate.digest\)/);
   assert.match(hook, /verified.preview\?\.artifactId === artifactId && verified.preview.digest === restoreFlow.candidate\?\.digest && !verified.busy\) dispatchRestore\(\{ type: 'verified' \}\)/);
   assert.doesNotMatch(hook, /restoreAccounts|selectedIds|toggleRestoreAccount|toggleRestoreSettings/);
-  assert.match(hook, /canExecute: false, canBackUpReset: false/);
+  assert.match(hook, /canExecute: resetEligible, canBackUpReset: false/);
   assert.match(session, /await ports.validateImage\(payload\); admit\(\);\s*if \(issued !== generation\) return false;\s*const preview: RestorePreview/);
   assert.doesNotMatch(session, /projectRestoreAccounts|restoreAccounts/);
   assert.doesNotMatch(content, /useState|useEffect|setTimeout|<BottomSheet/);
@@ -585,5 +588,38 @@ test('confirmed import fingerprint is checked before the first financial command
   const session = read('src/data/maintenance/management-session.ts');
   assert.match(owner, /if \(plan.fingerprint !== expectedFingerprint\) throw new ImportPlanChangedError\(\);\s*for \(const command of plan.commands\)/);
   assert.match(session, /ports.importRecords\(records, fingerprint\)/);
-  assert.match(owner, /atomic-default-cash-v1-v11-record-import-v6/);
+  assert.match(owner, /atomic-default-cash-v1-v11-reset-part1-v8/);
+});
+
+test('Part 1 product UI gates deferred file execution independently from Reset eligibility', () => {
+  const hook = read('src/features/settings/use-data-management.ts');
+  const sheet = read('src/features/settings/data-management-sheet.tsx');
+  const native = read('src/platform/backup/native-data-management.ts');
+  assert.match(hook, /const canRunDeferred = session\?\.executionAvailable === true/);
+  for (const action of ['exportRecords', 'confirmImport', 'authenticate', 'copyBackup', 'pickImportFile', 'pickBackup']) {
+    const body = hook.slice(hook.indexOf('    ' + action + ':'), hook.indexOf('    },', hook.indexOf('    ' + action + ':')));
+    assert.match(body, /if \(!canRunDeferred \|\| !admitted\(\)/);
+  }
+  assert.match(sheet, /label="Choose folder & export"[\s\S]*?disabled=\{!m.canRunDeferred\}/);
+  assert.match(sheet, /label="Select File"[\s\S]*?disabled=\{!m.canRunDeferred\}/);
+  assert.match(native, /restrictPartOneManagement\(createDataManagementSession/);
+  assert.match(native, /executionAvailable: false as boolean/);
+  assert.match(read('src/platform/backup/native-local-backup.ts'), /const unavailableReason = \(\) => 'Backup execution is inactive during Part 1.'/);
+  assert.match(read('src/features/settings/use-data-backup.ts'), /const canBackUpNow = false/);
+  assert.match(read('src/data/automatic-backup/policy.ts'), /p.enabled !== false/);
+});
+
+test('Reset execution replaces the hold responder and instruction with one busy status', () => {
+  const content = read('src/features/settings/reset-preview-content.tsx');
+  const sheet = read('src/features/settings/data-management-sheet.tsx');
+  const start = content.indexOf('if (processing) return');
+  const end = content.indexOf("if (state.stage === 'countdown')");
+  assert.ok(start >= 0 && start < end);
+  const processing = content.slice(start, end);
+  assert.match(processing, /Resetting data/);
+  assert.match(processing, /accessibilityState=\{\{ busy: true \}\}/);
+  assert.doesNotMatch(processing, /onResponder|hold\?\.|Pressable|Hold/);
+  assert.match(sheet, /processing=\{m.resetExecuting\}/);
+  assert.match(sheet, /m.resetDialog \? m.resetExecuting \? undefined : <View/);
+  assert.match(sheet, /m.state.busy && !m.resetExecuting/);
 });

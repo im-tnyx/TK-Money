@@ -11,21 +11,40 @@ import type { RemoteEnrollmentEvidence } from '../../data/backup/enrollment-hist
 /** Explicit native/synthetic assembly. The same provider performs pre-enrollment discovery and later coordinator work. */
 export async function openNativeGoogleDriveDevelopment(input: {
   admission: BackupDevelopmentAdmission; assertWindow(): void;
+  privateDiagnostic?: (stage: string, outcome: 'reached' | 'completed' | 'rejected' | 'exception') => void;
   createAuthorization(options: Parameters<typeof createGoogleDriveAuthorization>[2]): ReturnType<typeof createGoogleDriveAuthorization>;
   createCloud(authorization: ReturnType<typeof createGoogleDriveAuthorization>, http: DriveHttp,
     provider: (journal: CloudJournal) => ReturnType<typeof createGoogleDriveProvider>): Promise<ReturnType<typeof createGoogleDriveBackupCandidate>>;
 }) {
-  const binding = await loadNativeGoogleSdkBinding(input.admission, input.assertWindow);
-  if (!binding) throw new Error('Native Google development configuration/capability unavailable');
+  const diagnostic = (stage: string, outcome: 'reached' | 'completed' | 'rejected' | 'exception') => {
+    try { input.privateDiagnostic?.(stage, outcome); } catch { /* Diagnostics cannot affect admission. */ }
+  };
+  diagnostic('google_sdk_binding', 'reached');
+  let binding: Awaited<ReturnType<typeof loadNativeGoogleSdkBinding>>;
+  try { binding = await loadNativeGoogleSdkBinding(input.admission, input.assertWindow, diagnostic); }
+  catch (error) { diagnostic('google_sdk_binding', 'exception'); throw error; }
+  if (!binding) {
+    diagnostic('google_sdk_binding', 'rejected');
+    throw new Error('Native Google development configuration/capability unavailable');
+  }
+  diagnostic('google_sdk_binding', 'completed');
+  let stage = 'google_crypto_import';
   try {
+    diagnostic(stage, 'reached');
     const { getRandomBytesAsync } = await import('expo-crypto');
+    diagnostic(stage, 'completed');
+    stage = 'google_authorization'; diagnostic(stage, 'reached');
     const authorization = input.createAuthorization({ client: binding.client, native: binding.native,
       random: getRandomBytesAsync, now: Date.now,
       verifyIdentity: createGoogleIdentityVerifier({ subtle: null, now: Date.now, keys: binding.keys, verifyNative: binding.verifySignature }),
       verifyDrive: token => verifyGoogleDriveAccess(binding.http, token) });
+    diagnostic(stage, 'completed');
     let journal: CloudJournal | null = null, cloud: Promise<ReturnType<typeof createGoogleDriveBackupCandidate>> | undefined;
+    stage = 'google_provider'; diagnostic(stage, 'reached');
     const provider = createGoogleDriveProvider(input.admission, { http: binding.http, credentials: authorization, pending: async () => journal ? journal.pending() : null });
-    return Object.freeze({ authorization, provider,
+    diagnostic(stage, 'completed');
+    stage = 'google_interface'; diagnostic(stage, 'reached');
+    const controller = Object.freeze({ authorization, provider,
       async remoteEnrollmentEvidence(): Promise<RemoteEnrollmentEvidence> {
         const account = await authorization.admit(); if (!account) return { inventory: 'unavailable' as const, isCurrent: () => false };
         const items = await provider.listInventory(account), snapshot = authorization.getSnapshot();
@@ -43,5 +62,7 @@ export async function openNativeGoogleDriveDevelopment(input: {
       },
       close() { authorization.invalidate(); binding.close(); },
     });
-  } catch { binding.close(); throw new Error('Native Google development assembly unavailable'); }
+    diagnostic(stage, 'completed');
+    return controller;
+  } catch { diagnostic(stage, 'exception'); binding.close(); throw new Error('Native Google development assembly unavailable'); }
 }

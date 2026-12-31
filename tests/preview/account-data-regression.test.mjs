@@ -26,6 +26,8 @@ const requiredFiles = Object.freeze([
   "account-upgrade.test.ts",
   "accounts-journal-root.test.ts",
   "accounts-root.test.ts",
+  "atomic-maintenance-receipt.test.ts",
+  "sqlite-maintenance-receipt.test.ts",
   "bank-lifecycle-journal.test.ts",
   "bank-lifecycle-migrations.test.ts",
   "bank-lifecycle-repository.test.ts",
@@ -52,12 +54,24 @@ const requiredFiles = Object.freeze([
   "local-backup.test.ts",
   "data-management.test.ts",
   "final-data-backup.test.ts",
+  "fresh-v13-startup.test.ts",
   "maintenance-coordinator.test.ts",
+  "maintenance-isolation.test.ts",
+  "maintenance-identity-v13.test.ts",
+  "contents-reset.test.ts",
+  "complete-reset.test.ts",
+  "reset-ui-integration.test.ts",
+  "reset-hold.test.ts",
   "native-backup-file-adapter.test.ts",
+  "native-installation-identity.test.ts",
+  "native-maintenance-notifications.test.ts",
+  "native-maintenance-preferences.test.ts",
   "native-database.test.ts",
   "native-payment-reminder-scheduler.test.ts",
   "native-v10-account-navigation.test.ts",
   "outstanding-card-migrations.test.ts",
+  "owned-v12-maintenance.test.ts",
+  "owned-v12-reset-integration.test.ts",
   "payment-reminder-editor-admission.test.ts",
   "payment-reminder-repository.test.ts",
   "payment-reminder-scheduler.test.ts",
@@ -69,6 +83,7 @@ const requiredFiles = Object.freeze([
   "shared-v10-account-runtime.test.ts",
   "shared-v10-investment-journal.test.ts",
   "shared-v11-reminders.test.ts",
+  "shared-v12-owner.test.ts",
   "shared-v4-account-journal.test.ts",
   "shared-v6-account-journal.test.ts",
   "shared-v6-account-runtime.test.ts",
@@ -94,9 +109,13 @@ const requiredFiles = Object.freeze([
   "google-drive-provider.test.ts",
   "native-google-sdk.test.ts",
   "native-backup-restart.test.ts",
-  "v2-native-artifacts.test.ts"
+  "v2-native-artifacts.test.ts",
+  "v13-reset-compatibility.test.ts",
+  "backup-lifecycle-status.test.ts",
+  "backup-owner-lifecycle.test.ts",
+  "native-backup-genesis.test.ts"
 ]);
-const expectedCases = 1219; // DBR.07B: twelve native-binding and three retained-custody restart regressions preserve prior 1204 cases.
+const expectedCases = 1407; // Reviewed 102-file inventory, including lifecycle/genesis coverage; every case must pass.
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {

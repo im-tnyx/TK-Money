@@ -28,15 +28,35 @@ const base64 = (bytes: Uint8Array) => { let raw = ''; for (const b of bytes) raw
 /** Uses actual native bounded I/O and RSA rather than relying on unverified Hermes fetch/WebCrypto support. */
 export function createNativeGoogleSdkBinding(admission: BackupDevelopmentAdmission, sdk: NativeGoogleSdk, input: {
   platform: 'android' | 'ios'; assertWindow(): void; waitForForeground?(): Promise<void>;
+  privateDiagnostic?: (stage: string, outcome: 'reached' | 'completed' | 'rejected' | 'exception') => void;
 }) {
-  requireBackupDevelopment(admission);
-  const initial = sdk.facts();
+  const diagnostic = (stage: string, outcome: 'reached' | 'completed' | 'rejected' | 'exception') => {
+    try { input.privateDiagnostic?.(stage, outcome); } catch { /* Diagnostics cannot affect admission. */ }
+  };
+  diagnostic('sdk_binding_admission', 'reached');
+  try { requireBackupDevelopment(admission); diagnostic('sdk_binding_admission', 'completed'); }
+  catch (error) { diagnostic('sdk_binding_admission', 'exception'); throw error; }
+  diagnostic('sdk_native_facts', 'reached');
+  let initial: NativeGoogleFacts | null;
+  try { initial = sdk.facts(); }
+  catch (error) { diagnostic('sdk_native_facts', 'exception'); throw error; }
   if (!initial || initial.version !== 1 || initial.development !== true || initial.platform !== input.platform ||
     initial.applicationId !== (input.platform === 'android' ? projectIdentity.androidPackage : projectIdentity.iosBundleIdentifier) ||
-    !clientId(initial.audience) || !clientId(initial.nativeClientId)) fail();
+    !clientId(initial.audience) || !clientId(initial.nativeClientId)) {
+    diagnostic('sdk_native_facts', 'rejected'); fail();
+  }
   const facts = Object.freeze({ ...initial });
-  if (!['epoch', 'cancelAttempt', 'currentAccount', 'authenticate', 'authorize', 'signOut', 'revokeAccess', 'invalidate', 'request', 'cancel', 'verifyRSA'].every(key => typeof sdk[key as keyof NativeGoogleSdk] === 'function')) fail();
-  let closed = false, serial = 0, sequence = 0, interactive = 0, observedEpoch = sdk.epoch(), challenge: string | null = null;
+  diagnostic('sdk_native_facts', 'completed');
+  diagnostic('sdk_native_methods', 'reached');
+  if (!['epoch', 'cancelAttempt', 'currentAccount', 'authenticate', 'authorize', 'signOut', 'revokeAccess', 'invalidate', 'request', 'cancel', 'verifyRSA'].every(key => typeof sdk[key as keyof NativeGoogleSdk] === 'function')) {
+    diagnostic('sdk_native_methods', 'rejected'); fail();
+  }
+  diagnostic('sdk_native_methods', 'completed');
+  diagnostic('sdk_initial_epoch', 'reached');
+  let observedEpoch: number;
+  try { observedEpoch = sdk.epoch(); diagnostic('sdk_initial_epoch', 'completed'); }
+  catch (error) { diagnostic('sdk_initial_epoch', 'exception'); throw error; }
+  let closed = false, serial = 0, sequence = 0, interactive = 0, challenge: string | null = null;
   const pending = new Set<string>();
   function check(allowNewEpoch = false) {
     requireBackupDevelopment(admission); input.assertWindow();
@@ -118,15 +138,40 @@ export function createNativeGoogleSdkBinding(admission: BackupDevelopmentAdmissi
 }
 
 /** No native module resolution in Expo Go, production, or app startup. Explicit admitted synthetic harness only. */
-export async function loadNativeGoogleSdkBinding(admission: BackupDevelopmentAdmission, assertWindow: () => void) {
-  requireBackupDevelopment(admission);
-  const { Platform, AppState } = await import('react-native');
-  const { default: Constants } = await import('expo-constants');
-  if (!__DEV__ || Constants.executionEnvironment === 'storeClient' || !['android', 'ios'].includes(Platform.OS)) return null;
+export async function loadNativeGoogleSdkBinding(admission: BackupDevelopmentAdmission, assertWindow: () => void,
+    privateDiagnostic?: (stage: string, outcome: 'reached' | 'completed' | 'rejected' | 'exception') => void) {
+  const diagnostic = (stage: string, outcome: 'reached' | 'completed' | 'rejected' | 'exception') => {
+    try { privateDiagnostic?.(stage, outcome); } catch { /* Diagnostics cannot affect admission. */ }
+  };
+  diagnostic('sdk_admission', 'reached');
+  try { requireBackupDevelopment(admission); diagnostic('sdk_admission', 'completed'); }
+  catch (error) { diagnostic('sdk_admission', 'exception'); throw error; }
+  diagnostic('sdk_runtime_imports', 'reached');
+  let Platform: typeof import('react-native').Platform;
+  let AppState: typeof import('react-native').AppState;
+  let Constants: typeof import('expo-constants').default;
   try {
+    ({ Platform, AppState } = await import('react-native'));
+    ({ default: Constants } = await import('expo-constants'));
+  } catch (error) { diagnostic('sdk_runtime_imports', 'exception'); throw error; }
+  diagnostic('sdk_runtime_imports', 'completed');
+  diagnostic('sdk_platform_gate', 'reached');
+  if (!__DEV__ || Constants.executionEnvironment === 'storeClient' || !['android', 'ios'].includes(Platform.OS)) {
+    diagnostic('sdk_platform_gate', 'rejected'); return null;
+  }
+  diagnostic('sdk_platform_gate', 'completed');
+  let stage = 'sdk_module_import';
+  try {
+    diagnostic(stage, 'reached');
     const { requireOptionalNativeModule } = await import('expo-modules-core');
-    const sdk = requireOptionalNativeModule<NativeGoogleSdk>('TanikBackupGoogle'); if (!sdk) return null;
+    diagnostic(stage, 'completed');
+    stage = 'sdk_module_resolve'; diagnostic(stage, 'reached');
+    const sdk = requireOptionalNativeModule<NativeGoogleSdk>('TanikBackupGoogle');
+    if (!sdk) { diagnostic(stage, 'rejected'); return null; }
+    diagnostic(stage, 'completed');
+    stage = 'sdk_capability_binding'; diagnostic(stage, 'reached');
     const binding = createNativeGoogleSdkBinding(admission, sdk, { platform: Platform.OS as 'android' | 'ios', assertWindow,
+      privateDiagnostic: diagnostic,
       async waitForForeground() {
         if (AppState.currentState === 'active') return;
         await new Promise<void>((resolve, reject) => {
@@ -134,7 +179,10 @@ export async function loadNativeGoogleSdkBinding(admission: BackupDevelopmentAdm
           const listener = AppState.addEventListener('change', state => { if (state === 'active') { clearTimeout(timeout); listener.remove(); resolve(); } });
         });
       } });
+    diagnostic(stage, 'completed');
+    stage = 'sdk_appstate_subscription'; diagnostic(stage, 'reached');
     const listener = AppState.addEventListener('change', state => { if (state !== 'active') binding.suspend(); });
+    diagnostic(stage, 'completed');
     return Object.freeze({ ...binding, close() { listener.remove(); binding.close(); } });
-  } catch { return null; }
+  } catch { diagnostic(stage, 'exception'); return null; }
 }
