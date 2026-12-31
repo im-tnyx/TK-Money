@@ -1,3 +1,4 @@
+import { acceptanceContext, bindAcceptance, ACCEPTANCE_ARTIFACT_KEYS } from '../../scripts/native/qa-acceptance-scope.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -29,7 +30,8 @@ function runFixture(){return {repository:'im-tnyx/TK-Money',source:'pr',platform
 
 function compileFixture(){
   const run=runFixture(),actual={apkSha256:'e'.repeat(64),apkBytes:1000,bundleSha256:'f'.repeat(64),bundleBytes:200,signedGradleSha256:'a'.repeat(64)};
-  const common={sourceSha:run.sourceSha,applicationId:PKG,label:'Tanik',mode:'embedded-development-synthetic-only',deviceAccepted:false,bundleSha256:actual.bundleSha256};
+  const acceptance=bindAcceptance(acceptanceContext(),run.sourceSha,{...Object.fromEntries(ACCEPTANCE_ARTIFACT_KEYS.map(k=>[k,'1'.repeat(64)])),bundleBytes:actual.bundleBytes});
+  const common={acceptance,sourceSha:run.sourceSha,applicationId:PKG,label:'Tanik',mode:'embedded-development-synthetic-only',deviceAccepted:false,bundleSha256:actual.bundleSha256};
   return {run,actual,prep:{...common,apkBuilt:false,bundleBytes:actual.bundleBytes},build:{...common,abi:'arm64-v8a,x86_64',variant:'debug',signingMode:'ephemeral-debug',apkName:'app-debug.apk',apkBuilt:true,fullIntegrityAccepted:false,versionCode:1,versionName:'0.1.0',certificateSha256:'b'.repeat(64),apkSha256:actual.apkSha256,apkBytes:actual.apkBytes,signedGradleSha256:actual.signedGradleSha256}};
 }
 const children=(node,name)=>node.children.filter(x=>x.tag===name);

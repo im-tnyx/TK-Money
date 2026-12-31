@@ -1,3 +1,4 @@
+import { acceptanceContext, bindAcceptance, ACCEPTANCE_ARTIFACT_KEYS } from '../../scripts/native/qa-acceptance-scope.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
@@ -14,6 +15,8 @@ function fixture(){
     prepared:{templateSha256:'2'.repeat(64),manifestSha256:'3'.repeat(64),hostSha256:'4'.repeat(64),appGradleSha256:'6'.repeat(64),signedGradleSha256:'7'.repeat(64)},nativeLibraries:['arm64-v8a','x86_64'].flatMap(abi=>['libreactnative.so','libhermesvm.so'].map(name=>'lib/'+abi+'/'+name)).map((name,i)=>({name,sha256:'5'.repeat(64),bytes:100,loadSegments:i+2,minLoadAlignment:i===0?16384:32768})),
     manifest:{allowBackup:false,otaEnabled:false,schemes:['tanik'],legacyBackupResource:'res/Qb.xml',extractionResource:'res/Qc.xml'},checks:Object.fromEntries(CHECKS.map(k=>[k,true])),dataMode:'synthetic-only',fullIntegrityAccepted:true,deviceAccepted:false};
   const compile={sourceSha:context.sourceSha,applicationId:PKG,label:'Tanik',mode:'embedded-development-synthetic-only',abi:apk.abi,variant:apk.variant,signingMode:apk.signingMode,apkName:apk.name,apkBuilt:true,fullIntegrityAccepted:false,deviceAccepted:false,versionCode:apk.versionCode,versionName:apk.versionName,certificateSha256:apk.certificateSha256,apkSha256:apk.sha256,apkBytes:apk.bytes,bundleSha256:apk.bundleSha256,signedGradleSha256:'7'.repeat(64)};
+  report.acceptance=bindAcceptance(acceptanceContext(),context.sourceSha,{...Object.fromEntries(ACCEPTANCE_ARTIFACT_KEYS.map(k=>[k,'1'.repeat(64)])),bundleBytes:200});
+  compile.acceptance=report.acceptance;
   return {context,report,compile,measured:{sha256:apk.sha256,bytes:apk.bytes}};
 }
 
@@ -22,7 +25,8 @@ test("artifact name binds full source SHA, run ID and attempt",function(){const 
 test('intermediate and persistent test artifact names are distinct, bound and main-only',()=>{
   const x=fixture(),c={...x.context,source:'main',sourceSha:x.context.baseSha,prNumber:''};
   const report={...x.report,source:{...x.report.source,kind:'main',prNumber:null,sha:c.sourceSha}};
-  const compile={...x.compile,sourceSha:c.sourceSha};
+  report.acceptance=bindAcceptance(acceptanceContext(),c.sourceSha,x.report.acceptance.artifacts);
+  const compile={...x.compile,sourceSha:c.sourceSha,acceptance:report.acceptance};
   const info=publicBuildInfo(report,compile,c,x.measured,'signing-input');
   assert.equal(info.artifact.name,'Tanik-Android-Signing-Input-'+c.sourceSha+'-run-123-attempt-1');
   assert.equal(info.artifact.role,'signing-input');assert.equal(info.artifact.retentionDays,1);
@@ -57,7 +61,11 @@ test('filesystem staging copies only three files and detects alteration or extra
     checkStagedFiles(stage,info);assert.throws(()=>stageFiles(input,stage,info));
     writeFileSync(join(stage,'unexpected.txt'),'extra');assert.throws(()=>checkStagedFiles(stage,info));
     rmSync(join(stage,'unexpected.txt'));writeFileSync(join(stage,'Tanik-debug.apk'),'altered');assert.throws(()=>checkStagedFiles(stage,info));
-    const linked=join(root,'linked.apk'),empty=join(root,'empty');mkdirSync(empty);symlinkSync(input,linked);
+    let linked=join(root,'linked.apk'); const empty=join(root,'empty');mkdirSync(empty);
+    if(process.platform==='win32'){
+      const target=join(root,'alias-target'),alias=join(root,'alias');mkdirSync(target);
+      writeFileSync(join(target,'fixture.apk'),readFileSync(input));symlinkSync(target,alias,'junction');linked=join(alias,'fixture.apk');
+    }else symlinkSync(input,linked);
     assert.throws(()=>stageFiles(linked,empty,info));assert.deepEqual(readdirSync(empty),[]);
   }finally{rmSync(root,{recursive:true,force:true});}
 });
