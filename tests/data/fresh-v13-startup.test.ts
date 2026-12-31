@@ -178,12 +178,12 @@ import { createSelectedContentsReset } from '../../src/platform/accounts/native-
 import { createResetTargetScratch } from '../../src/platform/backup/native-data-management';
 import { createResetHold } from '../../src/data/maintenance/reset-hold';
 
-for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted', 'duplicate', 'complete', 'interrupted-complete', 'stale-complete', 'live-sync-failure', 'scratch-failure', 'expired-hold', 'navigation-interrupted', 'before-attempt', 'attempt-response-lost', 'commit-response-lost'] as const) {
+for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted', 'duplicate', 'complete', 'interrupted-complete', 'stale-complete', 'live-sync-failure', 'registration-replaced', 'release-interrupted', 'scratch-failure', 'expired-hold', 'navigation-interrupted', 'before-attempt', 'attempt-response-lost', 'commit-response-lost'] as const) {
   test('selected product Contents Reset lifecycle: ' + mode, () => fixture(async path => {
     const values = new Map<string, string>();
     const enrollment = createFreshEnrollment({ read: async key => values.get(key) ?? null,
       async write(key, value) { values.set(key, value); }, async random(size) { return new Uint8Array(size).fill(values.size + 1); } });
-    const completeMode = mode === 'complete' || mode === 'interrupted-complete' || mode === 'stale-complete' || mode === 'live-sync-failure';
+    const completeMode = mode === 'complete' || mode === 'interrupted-complete' || mode === 'stale-complete' || mode === 'live-sync-failure' || mode === 'registration-replaced' || mode === 'release-interrupted';
     const stored = new Map<string, string>();
     const storage = { getItem: async (key: string) => stored.get(key) ?? null,
       async setItem(key: string, value: string) { stored.set(key, value); } };
@@ -241,19 +241,33 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
     try {
       assert.equal(await selected.initialize(), true);
       if (completeMode) assert.equal(await lifecycle.initializeFresh((await selected.inspectMaintenanceIdentity())!, true), true);
-      let reset = createSelectedContentsReset(selected, native);
+      let failRelease = mode === 'release-interrupted';
+      const selectedOwner = { ...selected, async claimMaintenance() {
+        const claim = await selected.claimMaintenance();
+        return { ...claim, async release(intent: Parameters<typeof claim.release>[0]) {
+          if (failRelease) { failRelease = false; throw new Error('Synthetic release interruption'); }
+          return claim.release(intent);
+        } };
+      } };
+      let reset = createSelectedContentsReset(selectedOwner, native);
       const priorBinding = reset.bindLiveSynchronization(async () => { throw new Error('Unfocused binding used'); }); priorBinding!();
       let syncCalls = 0;
+      let unbind = () => {};
       const synchronize = async () => {
         syncCalls++; assert.equal(prefHeld, true);
         assert.equal(JSON.parse(prefs[0][1]!).mainCode, 'INR');
         if (mode === 'live-sync-failure' && syncCalls === 1) throw new Error('Synthetic live synchronization failure');
+        if (mode === 'registration-replaced' && syncCalls === 1) {
+          unbind();
+          unbind = reset.bindLiveSynchronization(synchronize)!;
+        }
       };
       if (completeMode) {
         const cleanup = reset.bindLiveSynchronization(synchronize)!;
         assert.equal(reset.bindLiveSynchronization(synchronize), null);
         cleanup();
-        assert.ok(reset.bindLiveSynchronization(synchronize));
+        unbind = reset.bindLiveSynchronization(synchronize)!;
+        assert.ok(unbind);
         cleanup(); // StrictMode setup/cleanup/setup must not revoke the replacement.
       }
       if (mode === 'stale-complete') {
@@ -328,13 +342,17 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
         try { assert.equal((await check.all('SELECT * FROM reset_operation_receipts', [])).length, 0); } finally { await check.close(); }
         return;
       }
-      if (mode === 'live-sync-failure') {
+      if (mode === 'live-sync-failure' || mode === 'registration-replaced' || mode === 'release-interrupted') {
         assert.equal(await task, false);
         assert.equal(prefHeld, true);
         const check = driver(path);
         let receipts;
         try { receipts = await check.all('SELECT * FROM reset_operation_receipts', []); assert.equal(receipts.length, 1); } finally { await check.close(); }
         assert.equal(reset.getRetryKind(), 'reset-app');
+        if (mode === 'release-interrupted') {
+          unbind();
+          unbind = reset.bindLiveSynchronization(synchronize)!;
+        }
         assert.equal(await reset.resume('reset-financial'), false);
         assert.equal(await reset.resume('reset-app'), true);
         const after = driver(path);
@@ -342,7 +360,7 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
         assert.equal(syncCalls, 2);
       } else assert.equal(await task, !interruption);
       if (mode === 'commit-response-lost') assert.equal(lostCommitResponse, true);
-      assert.equal(disposed, mode === 'live-sync-failure' ? 2 : 1);
+      assert.equal(disposed, mode === 'live-sync-failure' || mode === 'registration-replaced' || mode === 'release-interrupted' ? 2 : 1);
       if (interruption) {
         await selected.close(); prefHeld = false; interruption = false;
         storage.setItem = async (key, raw) => { stored.set(key, raw); };
@@ -362,7 +380,7 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
       assert.equal(identity?.lastOperationId, binding.operationId);
       assert.equal(prefHeld, false);
       if (completeMode) {
-        assert.equal(syncCalls, mode === 'live-sync-failure' ? 2 : 1);
+        assert.equal(syncCalls, mode === 'live-sync-failure' || mode === 'registration-replaced' || mode === 'release-interrupted' ? 2 : 1);
         assert.equal(JSON.parse(prefs[0][1]!).mainCode, 'INR');
         assert.deepEqual(prefs.slice(1).map(row => row[1]), ['system', 'solid', 'green', 'system', 'on', JSON.stringify({ version: 1, nextId: 1, groups: [] })]);
       }

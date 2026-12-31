@@ -84,6 +84,9 @@ internal object BackupPresence {
       while (parser.nextToken() != XmlPullParser.END_DOCUMENT) {
         if (parser.eventType == XmlPullParser.DOCDECL || parser.eventType == XmlPullParser.ENTITY_REF &&
           parser.text == null) return Presence.UNKNOWN
+        if ((parser.eventType == XmlPullParser.TEXT || parser.eventType == XmlPullParser.CDSECT ||
+            parser.eventType == XmlPullParser.ENTITY_REF) &&
+            parser.depth != 2 && !parser.text.isNullOrBlank()) return Presence.UNKNOWN
         if (parser.eventType == XmlPullParser.END_TAG && parser.depth == 1) rootClosed = true
         if (parser.eventType != XmlPullParser.START_TAG) continue
         if (parser.depth == 1 && !rootSeen && parser.name == "map") {

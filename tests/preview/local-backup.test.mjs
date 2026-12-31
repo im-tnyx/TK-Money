@@ -609,7 +609,7 @@ test('Part 1 product UI gates deferred file execution independently from Reset e
   assert.match(read('src/features/settings/use-data-backup.ts'), /const canBackUpNow = false/);
   assert.match(read('src/data/automatic-backup/policy.ts'), /p.enabled !== false/);
   const root = read('src/platform/accounts/accounts-provider.tsx');
-  assert.match(root, /reloadAccountGroupsAfterMaintenance\(\)[\s\S]*?selected\.reset\.bindLiveSynchronization\(synchronize\)[\s\S]*?selected\.startup\.start\(/);
+  assert.match(root, /reloadAccountGroupsAfterMaintenance\(\)[\s\S]*?selected\.reset\.bindLiveSynchronization\(synchronize, releaseStartup\)[\s\S]*?selected\.startup\.start\(/);
   assert.match(hook, /openCopy: \(filename: string\) => \{\s*if \(!canRunDeferred \|\| !admitted\(\)/);
   assert.doesNotMatch(hook, /bindLiveSynchronization/);
   assert.match(hook, /resetCompleted \? 'complete'[\s\S]*?holdState.phase === 'confirm'/);

@@ -65,8 +65,6 @@ export function AccountsProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (selection.status !== 'selected') return;
     const selected = selection;
-    const unbindSynchronization = selected.reset.bindLiveSynchronization(synchronize);
-    if (!unbindSynchronization) return;
     let mounted = true;
     const reconcile = () => { void selected.reconcileReminders().catch(() => {}); };
     const releaseStartup = () => {
@@ -76,6 +74,8 @@ export function AccountsProvider({ children }: PropsWithChildren) {
         if (mounted) reconcile();
       } catch { /* retain fence */ }
     };
+    const unbindSynchronization = selected.reset.bindLiveSynchronization(synchronize, releaseStartup);
+    if (!unbindSynchronization) return;
     const onStartup = () => {
       if (!mounted || selected.startup.getSnapshot() !== 'settled') return;
       if (selected.financialReady()) releaseStartup();

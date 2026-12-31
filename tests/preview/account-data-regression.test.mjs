@@ -115,7 +115,7 @@ const requiredFiles = Object.freeze([
   "backup-owner-lifecycle.test.ts",
   "native-backup-genesis.test.ts"
 ]);
-const expectedCases = 1418; // Reviewed 102-file inventory, including recovery and receipt compatibility cases; every case must pass.
+const expectedCases = 1420; // Reviewed 102-file inventory, including recovery and receipt compatibility cases; every case must pass.
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {
