@@ -93,7 +93,7 @@ export function metroChildEnvironment(parentEnv = process.env) {
 export function validWhoami(result, expectedOwner = resolveExpoProject().owner) {
   if (result.status !== 0 || result.error || typeof expectedOwner !== 'string') return false;
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/.test(expectedOwner)) return false;
-  // Exact-account equality is required: do not connect TK Money under Tio-TNYX.
+  // Exact-account equality is required: do not connect TK Money under another Expo account.
   return String(result.stdout || '').trim() === expectedOwner;
 }
 

@@ -46,7 +46,7 @@ export async function readBackupOwnerInventory(ports: InventoryPorts): Promise<B
 async function inventory(): Promise<BackupLifecycleObservation> {
   try {
     const [{ default: storage }, { Directory, Paths }, { defaultDatabaseDirectory }, { requireOptionalNativeModule }] = await Promise.all([
-      import('@react-native-async-storage/async-storage'), import('expo-file-system'), import('expo-sqlite'), import('expo-modules-core')]);
+      import('@react-native-async-storage/async-storage'), import('expo-file-system'), import('expo-sqlite'), import('expo')]);
     const native = requireOptionalNativeModule<{ backupCredentialPresence?(): string }>('TanikBackupGoogle');
     return readBackupOwnerInventory({ storage, document: Paths.document, databaseDirectory: defaultDatabaseDirectory,
       directory: (...parts) => new Directory(...parts as ConstructorParameters<typeof Directory>),

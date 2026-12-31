@@ -70,6 +70,7 @@ function candidateHarness(failAt) {
     '../../data/backup/google-drive-candidate': { createGoogleDriveBackupCandidate() {} },
     '../../data/backup/google-drive-authorization': { createGoogleDriveAuthorization() {} },
     './native-enrollment-history': { async openNativeEnrollmentHistory() { fail('history'); return {}; } },
+    './native-lifecycle-status': { async invalidateNativeBackupLifecycle() { calls.push('lifecycle-invalidation'); } },
     '../../data/backup/development-admission': { admitBackupDevelopment() { fail('admission'); return {}; },
       requireBackupDevelopment() {} },
     '../../data/backup/protected-custody': { CustodyError: class extends Error {},
@@ -119,6 +120,8 @@ test('real candidate initialization reports reached and completed stages in orde
   assert.equal(completed[4], 'candidate_runtime_imports');
   assert.equal(reached[0], 'candidate_runtime_imports');
   assert.equal(reached.at(-1), 'candidate_interface');
+  assert.ok(h.calls.indexOf('lifecycle-invalidation') > h.calls.indexOf('constants-default'));
+  assert.ok(h.calls.indexOf('lifecycle-invalidation') < h.calls.indexOf('directory'));
   await candidate.close();
 });
 test('original candidate import and export substages preserve exact successful order', async () => {
@@ -269,7 +272,7 @@ function sdkHarness(options = {}) {
     'react-native': { Platform: { OS: 'android' }, AppState: { currentState: 'active',
       addEventListener() { if (options.subscriptionThrows) throw Error(sentinel); return { remove() {} }; } } },
     'expo-constants': { __esModule: true, default: { executionEnvironment: options.go ? 'storeClient' : 'bare' } },
-    'expo-modules-core': { requireOptionalNativeModule() { return options.noModule ? null : sdk; } },
+    'expo': { requireOptionalNativeModule() { return options.noModule ? null : sdk; } },
   };
   const api = load('src/platform/backup/native-google-sdk.ts', modules);
   const diagnostic = (stage, outcome) => { events.push(`${stage}:${outcome}`); };

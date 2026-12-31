@@ -24,7 +24,7 @@ function harness(options={}) {
     require(name) {
       if(name==='expo-constants') return {__esModule:true,default:{executionEnvironment:options.go?'storeClient':'bare'}};
       if(name==='react-native') return {Platform:{OS:'android'},AppState:{get currentState(){return state;}}};
-      if(name==='expo-modules-core') return {requireNativeModule:()=>({facts:()=>{reached.push('native_facts');if(options.nativeFactsThrows)throw Error('SYNTHETIC_SECRET_MUST_NOT_ESCAPE');return options.badFacts?null:facts;}})};
+      if(name==='expo') return {requireNativeModule:()=>({facts:()=>{reached.push('native_facts');if(options.nativeFactsThrows)throw Error('SYNTHETIC_SECRET_MUST_NOT_ESCAPE');return options.badFacts?null:facts;}})};
       if(name==='./credential-host') return {
         PrivateCredentialHost:()=>null,
         claimPrivateCredentialOwner:(check,subscribe)=>{reached.push('lease_claim');if(options.leaseThrows)throw Error('SYNTHETIC_SECRET_MUST_NOT_ESCAPE');let valid=true;

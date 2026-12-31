@@ -45,6 +45,11 @@ for (const [version, baseline] of Object.entries(NATIVE_BASELINES)) {
       else delete lock.packages[path];
       assert.throws(() => selectNativeBaseline(lock), /Unsupported locked native baseline/, path);
     }
+    for (const path of baseline.absentPaths ?? []) {
+      const { lock } = fixture(baseline);
+      lock.packages[path] = { ...NATIVE_BASELINES['58.1.4'].packages[path] };
+      assert.throws(() => selectNativeBaseline(lock), /Unsupported mixed native baseline/, path);
+    }
   });
   test('installed packages and exact native host bytes are rechecked independently: ' + version, () => {
     const { lock } = fixture(baseline);
@@ -58,7 +63,7 @@ for (const [version, baseline] of Object.entries(NATIVE_BASELINES)) {
 }
 
 test('unknown, missing and prototype-named Expo versions never select a baseline', () => {
-  for (const version of ['58.1.1', '58.1.5', '59.0.0', '58.1.3-beta.1', '58.1.4-beta.1', 'toString', '__proto__', null, 58]) {
+  for (const version of ['58.1.1', '58.1.6', '59.0.0', '58.1.3-beta.1', '58.1.4-beta.1', 'toString', '__proto__', null, 58]) {
     const { lock } = fixture(NATIVE_BASELINES['58.1.2']); lock.packages['node_modules/expo'].version = version;
     assert.throws(() => selectNativeBaseline(lock), /Unsupported locked native baseline: expo/);
   }

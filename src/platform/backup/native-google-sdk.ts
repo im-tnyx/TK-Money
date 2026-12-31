@@ -163,7 +163,7 @@ export async function loadNativeGoogleSdkBinding(admission: BackupDevelopmentAdm
   let stage = 'sdk_module_import';
   try {
     diagnostic(stage, 'reached');
-    const { requireOptionalNativeModule } = await import('expo-modules-core');
+    const { requireOptionalNativeModule } = await import('expo');
     diagnostic(stage, 'completed');
     stage = 'sdk_module_resolve'; diagnostic(stage, 'reached');
     const sdk = requireOptionalNativeModule<NativeGoogleSdk>('TanikBackupGoogle');

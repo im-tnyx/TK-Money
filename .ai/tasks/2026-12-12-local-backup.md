@@ -1,5 +1,21 @@
 # Data & Backup delivery — existing Draft PR #47
 
+## Owner-authorized current-main integration — 2026-12-31 UTC
+
+Existing Draft PR47 / feat/data-backup-local. Codex root remains coordinator/writer. The owner explicitly authorized normal main integration and six main-approved Expo patch updates; no unrelated dependency remediation, exception, APK, Ready or merge authorization.
+
+- Start: db740cba19f75eba422d64a50106227e7f13b6d1, tree c29eeef8b1b55f5f3b6cddec7cf6ceef17d7cfc8. Verified main: 5dabb5085189374e79cdfdfde949f7e8d7b48c5f.
+- Preserve main governance/source-cleanliness changes and PR47 Backup/Reset/security boundaries. Resolve package/lock, native verifier and native-baseline fixture conflicts without discarding either side.
+- Keep Expo58.1.5, linking58.0.18, router58.1.2, splash58.0.16, sqlite58.0.20 and updates58.0.25 with the main-reviewed transitive graph. Retain PR-specific dependencies; npm lock reconciliation must introduce no unrelated resolution.
+- Confirmed compatibility correction: the new main lock nests expo-modules-core under Expo. Three root imports use the installed public expo native-module re-exports instead; matching synthetic mocks follow the same supported entrypoint. The existing controller fixture also supplies the already-required lifecycle invalidation port and asserts its ordering. No live private workflow or guard bypass.
+- Accepted owner-signed APK 9F0A6878975B1EDCE6991454400D59D2D303EF718F2E82FA8B7EF105252FCFE8 remains historical for its original graph; it is not the integrated runtime artifact. No build/signing in this task. Native Android revalidation and iOS NOT_RUN remain explicit.
+- Fresh validation: clean Linux locked install and Expo check PASS; Data1407, Theme346, Domain291, Private Security26 (all private synthetic48), UI35, focused legacy248 and governance131 PASS. Default-parallel and serial Preview each756 PASS/0 FAIL/25 unchanged conditional SKIP. Attribution501/integrity48 fixture assertions, TypeScript, both SDK-preview exports and read-only publisher check PASS. UID1000 supplemental1/1 PASS. First failed environment runs retained; exact Git context and init/reaping fixed without assertion changes. Hosted exact-head checks remain pending publication/readback.
+- Fresh audit retains four high/five moderate package records; no exception or additional remediation approval. Independent exact-head Code/Security Review and three historical thread dispositions remain open.
+- Project canonical PR47 item readback: one exact match, observed Blocked; writes0/PENDING_SYNC. PR48/PR31 HOLD; Backup Part2 inactive; Projects Card main-only publication preserved.
+- Next: complete fresh gates, publish only the existing Draft branch through normal integration commit/push, observe App5032971 and hosted CI, record exact source/runtime impact and remaining review gates.
+
+The checkpoint below is HISTORICAL for the pre-integration candidate.
+
 ## Owner-authorized PR47 review-only synchronization — 2026-12-31 UTC
 
 This checkpoint supersedes the historical delivery status below for the current Part 1 candidate.

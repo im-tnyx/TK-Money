@@ -42,7 +42,7 @@ function harness(options = {}) {
       }
       if (name === './credential-host') return { PrivateCredentialHost() {},
         claimPrivateCredentialOwner() { forbiddenCalls++; throw Error('OWNER_LEASE_CALLED'); } };
-      if (name === 'expo-modules-core') return { requireNativeModule() { forbiddenCalls++; throw Error('NATIVE_CALLED'); } };
+      if (name === 'expo') return { requireNativeModule() { forbiddenCalls++; throw Error('NATIVE_CALLED'); } };
       if (name.endsWith('native-google-acceptance')) return { openGoogleDriveAcceptance() {
         forbiddenCalls++; throw Error('CONTROLLER_CALLED'); } };
       if (name.includes('v10-') || name.includes('account-storage-startup')) return new Proxy({}, {
@@ -126,7 +126,7 @@ test('concurrent call cannot overlap and probe does not consume open guard', asy
   assert.equal(await first, pass);
   assert.equal(h.counts().forbiddenCalls, 0);
   // Probe never reached the native facts or controller paths owned by open().
-  assert.equal(h.modules.filter(x => x === 'expo-modules-core').length, 1);
+  assert.equal(h.modules.filter(x => x === 'expo').length, 1);
 });
 test('logger failure cannot alter operation result or leak synthetic errors', async () => {
   const h = harness({ loggerThrows: true });

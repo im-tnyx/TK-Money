@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { AppState, Platform } from 'react-native';
-import { requireNativeModule } from 'expo-modules-core';
+import { requireNativeModule } from 'expo';
 import { resolveV10RuntimeAdmission } from '../../src/platform/accounts/v10-runtime-admission';
 import { getNativeV10DevelopmentOwner } from '../../src/platform/accounts/native-v10-account-candidate';
 import { getAccountStorageStartup } from '../../src/platform/accounts/account-storage-startup';
