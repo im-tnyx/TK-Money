@@ -1,6 +1,23 @@
 # Data & Backup delivery — existing Draft PR #47
 
-## Owner-authorized current-main integration — 2026-12-31 UTC
+## Owner-authorized compatible security remediation — 2026-12-31 UTC
+
+Existing Draft PR47 / feat/data-backup-local; Codex root remains coordinator/writer. Owner explicitly authorized supported compatible security dependency remediation, minimal corrections, fresh tests and normal commit/push. No exception, unsupported override, APK, Ready or merge authorization.
+
+- Baseline HEAD321064b61647915e63fc571bbe94ec8b288f2d88 / tree372dc2412f7ce3e3328c66fbff6e98cbf411099b; current-main/base5dabb5085189374e79cdfdfde949f7e8d7b48c5f, ancestry retained.
+- Minimum patched graph: node-forge1.4.4 to1.5.0; ws7.5.14 to7.5.16; nested Expo ws8.23.3 to8.23.4. Only three lock nodes changed; no root manifest, override, app source or native tuple change. Registry tarball/SRI and parent ranges verified; npm reconciliation added no unrelated resolution. Clean locked Linux installation and full installed graph valid.
+- Authoritative GitHub metadata revalidated all44 original unique advisory IDs across9 package records. Fresh audit is now7 records (2 high/5 moderate),11 unique IDs;33 resolved, no new ID. node-forge/ws records closed.
+- Remaining fingerprint/minimatch and SVG/css-select/css-what/domutils chains have no verified compatible parent fix. Current fingerprint0.22.0 retains minimatch ^10.2.6; current/latest SVG15.16.x retains css-select ^5.1.0, whose parser/helper ranges exclude known fixes. No forced major replacement/downgrade or risk exception.
+- Fresh source-level gates: Data1407, Theme346, Domain291, Security26 (all private synthetic48), UI35, focused legacy248, governance131 PASS; attribution501/integrity48 fixture assertions PASS; TypeScript/Expo compatibility PASS. Parallel and serial Preview each756 PASS/0 FAIL/25 unchanged conditional SKIP. Both SDK-preview exports and read-only publisher check PASS. Exported Hermes bytes differ from prior exported artifacts; byte-identical payload is not claimed.
+- Nine previously unexecuted opt-in restricted cases now PASS in the disposable synthetic fixture (full restricted file13 PASS/1 UID skip). Separate UID1000 run1/1 PASS. PR26-specific hosted launcher case remains NOT_RUN/NOT_WAIVED; no fake hosted identity. New exact-head hosted results must be read back after push.
+- Accepted owner-signed APK9F0A6878975B1EDCE6991454400D59D2D303EF718F2E82FA8B7EF105252FCFE8 preserved for its original graph only. New graph Android/iOS native acceptance NOT_RUN. No APK preparation/signing in this task; final dependency freeze remains review-only while risk disposition is open.
+- Three historical security finding corrections and actual-owner-close tests preserved; independent exact-head Code/Security Review and thread disposition required. No self-approval or thread writes.
+- Canonical Project item observed Blocked; writes0/PENDING_SYNC. Backup Part2 inactive, standard Expo Go Reset guarded, Projects Card workflow unchanged. PR48/PR31 HOLD.
+- Next: normal existing-branch publication, exact-head hosted CI/App5032971 observation, final independent review/risk handoff. Stop before final APK preparation or merge authorization.
+
+The checkpoints below are HISTORICAL for their recorded candidates.
+
+## Historical — Owner-authorized current-main integration — 2026-12-31 UTC
 
 Existing Draft PR47 / feat/data-backup-local. Codex root remains coordinator/writer. The owner explicitly authorized normal main integration and six main-approved Expo patch updates; no unrelated dependency remediation, exception, APK, Ready or merge authorization.
 
