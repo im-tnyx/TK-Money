@@ -2,7 +2,7 @@ import { createSqliteDatabase, SqliteFoundationError, type ReadSession, type Sql
 import { verifyMaintenanceV12Schema, verifyMaintenanceV13Schema } from '../sqlite/account-upgrade';
 import { readV13Identity } from '../sqlite/maintenance-identity-v13';
 import { ISOLATED_RECEIPT_MIGRATIONS } from '../sqlite/maintenance-receipt-migrations';
-import { maintenanceReceipt, reconcileIsolatedMaintenanceReceipt, runIsolatedMaintenanceTransaction,
+import { maintenanceReceipt, reconcileIsolatedMaintenanceReceipt, runIsolatedMaintenanceTransaction, sameMaintenanceReceipt,
   validateMaintenanceReceipt, type IsolatedMaintenancePort, type MaintenanceDatabaseIdentity,
   type MaintenanceReceipt, type MaintenanceTransactionResult } from './atomic-receipt';
 import type { MaintenanceIntent } from './coordinator';
@@ -127,7 +127,7 @@ function receiptOperations(database: ReceiptDatabase, options: ReceiptOperations
             const saved = await session.first<MaintenanceReceipt>('SELECT ' + columns +
               ' FROM reset_operation_receipts WHERE operationId=?', [expected.operationId]);
             validateMaintenanceReceipt(saved);
-            if (JSON.stringify(saved) !== JSON.stringify(expected)) return false;
+            if (!sameMaintenanceReceipt(saved, expected)) return false;
             const current = await options.observe(session);
             return current.databaseId === expected.databaseId && current.generation === expected.generation &&
               current.sourceDigest === expected.targetDigest && await options.verifyPost(session, intent);

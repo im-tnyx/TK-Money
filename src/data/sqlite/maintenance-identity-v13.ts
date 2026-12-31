@@ -1,6 +1,6 @@
 import { verifyMaintenanceV12Schema, verifyMaintenanceV13Schema } from './account-upgrade';
 import { SqliteFoundationError, type ReadSession, type SqliteDriver, type WriteSession } from './database';
-import { validateMaintenanceReceipt, type MaintenanceReceipt } from '../maintenance/atomic-receipt';
+import { sameMaintenanceReceipt, validateMaintenanceReceipt, type MaintenanceReceipt } from '../maintenance/atomic-receipt';
 import { MAINTENANCE_IDENTITY_V13_SQL } from './maintenance-receipt-migrations';
 
 const id = (value: string) => /^[a-f0-9]{32}$/.test(value);
@@ -34,9 +34,11 @@ export async function readV13Identity(session: ReadSession): Promise<V13Identity
 export async function migrateOwnedV12Identity(driver: SqliteDriver,
     identity: Readonly<{ installationId: string; databaseId: string }>): Promise<void> {
   if (!id(identity.installationId) || !id(identity.databaseId)) throw new SqliteFoundationError('unsupported-schema');
-  await driver.exec('PRAGMA foreign_keys = ON');
-  await driver.exec('BEGIN IMMEDIATE');
+  let began = false, committed = false;
   try {
+    await driver.exec('PRAGMA foreign_keys = ON');
+    await driver.exec('BEGIN IMMEDIATE');
+    began = true;
     await verifyMaintenanceV12Schema(driver);
     if ((await driver.first<{ user_version: number }>('PRAGMA user_version', []))?.user_version !== 12) {
       throw new SqliteFoundationError('unsupported-schema');
@@ -49,10 +51,16 @@ export async function migrateOwnedV12Identity(driver: SqliteDriver,
     if (actual.installationId !== identity.installationId || actual.databaseId !== identity.databaseId ||
         actual.generation !== 0 || actual.lastOperationId !== null) throw new Error('Identity readback unavailable');
     await driver.exec('COMMIT');
+    committed = true;
   } catch (error) {
-    try { await driver.exec('ROLLBACK'); } catch { throw new SqliteFoundationError('rollback'); }
+    if (began) {
+      try { await driver.exec('ROLLBACK'); } catch { throw new SqliteFoundationError('rollback'); }
+    }
     throw error;
-  } finally { await driver.close(); }
+  } finally {
+    try { await driver.close(); }
+    catch { if (committed) throw new SqliteFoundationError('unusable'); }
+  }
 }
 
 /** Must run in the existing owner's write transaction after receipt and
@@ -68,7 +76,7 @@ export async function advanceV13Generation(session: WriteSession, expected: V13I
       'SELECT version,status,operationId,scope,kind,databaseId,generation,createdAt,sourceDigest,targetDigest,artifactId FROM reset_operation_receipts WHERE operationId=?',
       [receipt.operationId]);
     validateMaintenanceReceipt(saved);
-    if (JSON.stringify(saved) !== JSON.stringify(receipt)) throw new Error('Maintenance receipt mismatch');
+    if (!sameMaintenanceReceipt(saved, receipt)) throw new Error('Maintenance receipt mismatch');
     return current;
   }
   if (current.generation !== expected.generation || receipt.generation !== expected.generation ||
@@ -77,7 +85,7 @@ export async function advanceV13Generation(session: WriteSession, expected: V13I
     'SELECT version,status,operationId,scope,kind,databaseId,generation,createdAt,sourceDigest,targetDigest,artifactId FROM reset_operation_receipts WHERE operationId=?',
     [receipt.operationId]);
   validateMaintenanceReceipt(stored);
-  if (JSON.stringify(stored) !== JSON.stringify(receipt)) throw new Error('Maintenance receipt mismatch');
+  if (!sameMaintenanceReceipt(stored, receipt)) throw new Error('Maintenance receipt mismatch');
   if ((await session.run('UPDATE maintenance_identity SET generation=?,lastOperationId=? WHERE singleton=1 AND generation=? AND lastOperationId IS ?',
     [current.generation + 1, receipt.operationId, current.generation, current.lastOperationId])).changes !== 1) {
     throw new Error('Generation update unavailable');

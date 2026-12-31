@@ -178,7 +178,7 @@ import { createSelectedContentsReset } from '../../src/platform/accounts/native-
 import { createResetTargetScratch } from '../../src/platform/backup/native-data-management';
 import { createResetHold } from '../../src/data/maintenance/reset-hold';
 
-for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted', 'duplicate', 'complete', 'interrupted-complete', 'stale-complete', 'live-sync-failure', 'scratch-failure', 'expired-hold', 'before-attempt', 'attempt-response-lost', 'commit-response-lost'] as const) {
+for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted', 'duplicate', 'complete', 'interrupted-complete', 'stale-complete', 'live-sync-failure', 'scratch-failure', 'expired-hold', 'navigation-interrupted', 'before-attempt', 'attempt-response-lost', 'commit-response-lost'] as const) {
   test('selected product Contents Reset lifecycle: ' + mode, () => fixture(async path => {
     const values = new Map<string, string>();
     const enrollment = createFreshEnrollment({ read: async key => values.get(key) ?? null,
@@ -211,6 +211,7 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
         JSON.stringify({ version: 1, nextId: 2, groups: [{ id: 'custom-1', name: 'Synthetic' }] })] as const);
     }
     let staleStatus = false, now = 0, waitForStatus: Promise<void> | undefined;
+    let blurRoute: (() => void) | undefined;
     let random = 0, inventoryCalls = 0, prefHeld = false, disposed = 0, interruption = mode === 'interrupted' || mode === 'interrupted-complete' || mode === 'commit-response-lost';
     const lifecycle = createBackupOwnerLifecycle(storage, async () => ({ provider: staleStatus ? 'UNKNOWN' : 'VERIFIED_ABSENT',
       backupObligations: 'VERIFIED_ABSENT', recoveryObligations: 'VERIFIED_ABSENT', pendingBackup: 'VERIFIED_ABSENT', automaticBackup: 'VERIFIED_ABSENT' }));
@@ -226,6 +227,7 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
         async claimPreferences() {
           if (prefHeld) throw new Error('Duplicate preference claim'); prefHeld = true;
           if (mode === 'expired-hold') now += 16_000;
+          if (mode === 'navigation-interrupted') blurRoute?.();
           return { read: async () => prefs, set: async (key: string, value: string) => { prefs = prefs.map(([k,v]) => [k, k === key ? value : v] as const); }, remove: async (key: string) => { prefs = prefs.map(([k,v]) => [k, k === key ? null : v] as const); }, isCurrent: () => prefHeld,
             releaseVerified() { prefHeld = false; } };
         },
@@ -240,7 +242,7 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
       assert.equal(await selected.initialize(), true);
       if (completeMode) assert.equal(await lifecycle.initializeFresh((await selected.inspectMaintenanceIdentity())!, true), true);
       let reset = createSelectedContentsReset(selected, native);
-      const priorBinding = reset.bindLiveSynchronization(async () => { throw new Error('Unfocused binding used'); }); priorBinding();
+      const priorBinding = reset.bindLiveSynchronization(async () => { throw new Error('Unfocused binding used'); }); priorBinding!();
       let syncCalls = 0;
       const synchronize = async () => {
         syncCalls++; assert.equal(prefHeld, true);
@@ -248,8 +250,11 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
         if (mode === 'live-sync-failure' && syncCalls === 1) throw new Error('Synthetic live synchronization failure');
       };
       if (completeMode) {
-        reset.bindLiveSynchronization(synchronize);
-        assert.throws(() => reset.bindLiveSynchronization(synchronize), /already bound/);
+        const cleanup = reset.bindLiveSynchronization(synchronize)!;
+        assert.equal(reset.bindLiveSynchronization(synchronize), null);
+        cleanup();
+        assert.ok(reset.bindLiveSynchronization(synchronize));
+        cleanup(); // StrictMode setup/cleanup/setup must not revoke the replacement.
       }
       if (mode === 'stale-complete') {
         let release!: () => void;
@@ -291,6 +296,7 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
           task = reset.execute(value);
           if (mode === 'duplicate') void reset.execute(value).then(result => assert.equal(result, false));
         } });
+      blurRoute = () => { reset.invalidate(); hold.invalidate(); };
       assert.equal(hold.arm(), true); assert.equal(hold.press(1), true);
       for (let i = 0; i < 313; i++) { now += i === 312 ? 8 : 16; tick?.(); }
       if (mode === 'before-attempt' || mode === 'attempt-response-lost') {
@@ -313,7 +319,7 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
         assert.equal(writtenReceipt, false);
         return;
       }
-      if (mode === 'stale-complete' || mode === 'scratch-failure' || mode === 'expired-hold') {
+      if (mode === 'stale-complete' || mode === 'scratch-failure' || mode === 'expired-hold' || mode === 'navigation-interrupted') {
         assert.equal(await task, false);
         assert.equal(prefHeld, false);
         assert.equal((await selected.inspectMaintenanceIdentity())?.generation, 0);

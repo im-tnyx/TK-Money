@@ -1,6 +1,6 @@
 import { getNativeDataManagement } from '../backup/native-data-management';
 import { getLocalBackupSession } from '../backup/native-local-backup';
-import { createContext, useContext, useEffect, useRef, useSyncExternalStore, type PropsWithChildren } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore, type PropsWithChildren } from 'react';
 import { AppState, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { createIntegratedAccountScreenAdapter } from '../../features/accounts/integrated-account-screen-adapter';
@@ -55,36 +55,41 @@ export function AccountsProvider({ children }: PropsWithChildren) {
   const { reloadAfterMaintenance: reloadHaptics } = useHapticFeedback();
   const reloadPreferences = useRef({ reloadTheme, reloadCurrency, reloadHaptics });
   reloadPreferences.current = { reloadTheme, reloadCurrency, reloadHaptics };
+  const synchronize = useCallback(async () => {
+    const { reloadTheme, reloadCurrency, reloadHaptics } = reloadPreferences.current;
+    const outcomes = await Promise.allSettled([
+      reloadTheme(), reloadCurrency(), reloadHaptics(), reloadAccountGroupsAfterMaintenance(),
+    ]);
+    if (outcomes.some(result => result.status === 'rejected')) throw new Error('Preference synchronization incomplete');
+  }, []);
   useEffect(() => {
     if (selection.status !== 'selected') return;
     const selected = selection;
-    const unbindSynchronization = selected.reset.bindLiveSynchronization(async () => {
-      const { reloadTheme, reloadCurrency, reloadHaptics } = reloadPreferences.current;
-      const outcomes = await Promise.allSettled([
-        reloadTheme(), reloadCurrency(), reloadHaptics(), reloadAccountGroupsAfterMaintenance(),
-      ]);
-      if (outcomes.some(result => result.status === 'rejected')) throw new Error('Preference synchronization incomplete');
-    });
+    const unbindSynchronization = selected.reset.bindLiveSynchronization(synchronize);
+    if (!unbindSynchronization) return;
+    let mounted = true;
     const reconcile = () => { void selected.reconcileReminders().catch(() => {}); };
-    const recover = () => { void selected.resumeReset().then(ok => {
-      if (ok && selected.financialReady()) { try { preferenceStartup?.releaseVerified(); reconcile(); } catch { /* retain startup quarantine */ } }
-    }).catch(() => false); };
-    const unsubscribe = selected.startup.subscribe(() => {
-      if (selected.startup.getSnapshot() === 'settled' && !selected.financialReady()) recover();
-      if (selected.startup.getSnapshot() === 'settled' && selected.financialReady()) {
-        try { preferenceStartup?.releaseVerified(); reconcile(); } catch { /* keep preference writes quarantined */ }
-      }
-    });
-    if (selected.startup.getSnapshot() === 'settled' && selected.financialReady()) {
-      try { preferenceStartup?.releaseVerified(); reconcile(); } catch { /* retain fence */ }
-    }
-    void selected.startup.start().then(() => { if (!selected.financialReady()) recover(); });
+    const releaseStartup = () => {
+      if (!selected.financialReady()) return;
+      try {
+        preferenceStartup?.releaseVerified();
+        if (mounted) reconcile();
+      } catch { /* retain fence */ }
+    };
+    const onStartup = () => {
+      if (!mounted || selected.startup.getSnapshot() !== 'settled') return;
+      if (selected.financialReady()) releaseStartup();
+      else void selected.resumeReset().then(ok => { if (ok) releaseStartup(); }).catch(() => {});
+    };
+    const unsubscribe = selected.startup.subscribe(onStartup);
+    onStartup();
+    void selected.startup.start();
     const listener = AppState.addEventListener('change', state => {
       if (state === 'active') void selected.reconcileReminders().catch(() => {});
     });
-    return () => { listener.remove(); unsubscribe(); unbindSynchronization(); };
+    return () => { mounted = false; listener.remove(); unsubscribe(); unbindSynchronization(); };
     // Cleanup never closes process-owned storage or cancels in-flight SQLite.
-  }, []);
+  }, [synchronize]);
   return <AccountsContext.Provider value={selection}>{children}</AccountsContext.Provider>;
 }
 

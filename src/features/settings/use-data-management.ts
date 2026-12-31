@@ -190,7 +190,7 @@ export function useDataManagement(backupBusy: boolean) {
       void session.pickBackup().then(id => { if (id) return inspectSelectedBackup(id, 'file', issued); }).finally(() => { submitted.current = false; });
     },
     openCopy: (filename: string) => {
-      if (!admitted() || dialog !== null || !/^[a-f0-9]{32}\.tkmoneybackup$/.test(filename)) return false;
+      if (!canRunDeferred || !admitted() || dialog !== null || !/^[a-f0-9]{32}\.tkmoneybackup$/.test(filename)) return false;
       tap(); clear(); session?.clearPreview(); setArtifactId(filename.slice(0, 32)); setDialog('copy'); return true;
     },
     copyBackup: () => {

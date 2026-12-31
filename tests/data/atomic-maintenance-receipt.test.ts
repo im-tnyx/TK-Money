@@ -79,6 +79,19 @@ test('exact V11 synthetic SQLite schema and user_version contain no maintenance 
   } finally { await db.close(); }
 });
 
+test('standalone Restore rechecks all receipt fields independent of property order', async () => {
+  const f = fixture();
+  const restore = { ...intent, kind: 'restore' as const, artifactId: 'd'.repeat(32) };
+  assert.equal(await runIsolatedMaintenanceTransaction(f.port, restore, identity), 'committed');
+  const { artifactId, ...fields } = maintenanceReceipt(restore, identity);
+  f.corrupt({ artifactId, ...fields });
+  assert.equal(await reconcileIsolatedMaintenanceReceipt(f.port, maintenanceReceipt(restore, identity)), 'committed');
+  assert.equal(await runIsolatedMaintenanceTransaction(f.port, restore, identity), 'already-committed');
+  f.corrupt({ artifactId: 'e'.repeat(32), ...fields });
+  assert.equal(await reconcileIsolatedMaintenanceReceipt(f.port, maintenanceReceipt(restore, identity)), 'conflict');
+  assert.equal(f.snapshot().mutations, 1);
+});
+
 test('synthetic transaction commits one mutation and exact bound nonsecret receipt', async () => {
   const f = fixture();
   assert.equal(await runIsolatedMaintenanceTransaction(f.port, intent, identity), 'committed');

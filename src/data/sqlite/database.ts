@@ -26,8 +26,8 @@ export type SqliteErrorCode = 'initialization' | 'invalid-migrations' | 'unsuppo
 
 /** No native SQL, parameters or financial records in infrastructure error messages. */
 export class SqliteFoundationError extends Error {
-  constructor(readonly code: SqliteErrorCode) {
-    super(`SQLite foundation: ${code}`);
+  constructor(readonly code: SqliteErrorCode, cause?: SqliteFoundationError) {
+    super(`SQLite foundation: ${code}`, cause ? { cause } : undefined);
     this.name = 'SqliteFoundationError';
   }
 }
@@ -148,9 +148,10 @@ function createDatabase(open: () => Promise<SqliteDriver>, migrations: readonly 
       return driver;
     } catch (error) {
       if (error instanceof SqliteFoundationError && error.code === 'rollback') unusable = true;
-      await discard(driver);
-      if (error instanceof SqliteFoundationError) throw error;
-      throw new SqliteFoundationError('initialization');
+      const failure = error instanceof SqliteFoundationError ? error : new SqliteFoundationError('initialization');
+      try { await discard(driver); }
+      catch { throw new SqliteFoundationError('unusable', failure); }
+      throw failure;
     }
   }
   return Object.freeze({
@@ -167,7 +168,11 @@ function createDatabase(open: () => Promise<SqliteDriver>, migrations: readonly 
         return result;
       } catch (error) {
         try { await driver.exec('ROLLBACK'); }
-        catch { unusable = true; await discard(driver); throw new SqliteFoundationError('rollback'); }
+        catch {
+          unusable = true;
+          try { await discard(driver); } catch { /* Preserve the uncertain rollback outcome. */ }
+          throw new SqliteFoundationError('rollback');
+        }
         throw error;
       }
     }),
@@ -177,7 +182,7 @@ function createDatabase(open: () => Promise<SqliteDriver>, migrations: readonly 
       catch (error) {
         if (error instanceof SqliteFoundationError && error.code === 'rollback') {
           unusable = true;
-          await discard(driver);
+          try { await discard(driver); } catch { /* Preserve the uncertain rollback outcome. */ }
         }
         throw error;
       }

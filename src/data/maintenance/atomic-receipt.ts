@@ -60,7 +60,8 @@ export async function inspectMaintenanceReceiptContinuity(session: Pick<WriteSes
   return previous ? 'consistent' : 'empty';
 }
 
-function matches(a: MaintenanceReceipt, b: MaintenanceReceipt): boolean {
+/** Both inputs must already have passed the strict receipt codec. */
+export function sameMaintenanceReceipt(a: MaintenanceReceipt, b: MaintenanceReceipt): boolean {
   return a.operationId === b.operationId && a.scope === b.scope && a.kind === b.kind &&
     a.databaseId === b.databaseId && a.generation === b.generation && a.createdAt === b.createdAt &&
     a.sourceDigest === b.sourceDigest && a.targetDigest === b.targetDigest && a.artifactId === b.artifactId;
@@ -94,7 +95,7 @@ export async function runIsolatedMaintenanceTransaction(port: IsolatedMaintenanc
       const prior = await port.receipt(session, intent.id);
       if (prior !== null) {
         try { validateMaintenanceReceipt(prior); } catch { refused = true; throw new Error('Receipt unreadable'); }
-        if (!matches(prior, expected)) { refused = true; throw new Error('Operation identity conflict'); }
+        if (!sameMaintenanceReceipt(prior, expected)) { refused = true; throw new Error('Operation identity conflict'); }
         return 'already-committed' as const;
       }
       if (current.sourceDigest !== expected.sourceDigest) {
@@ -104,7 +105,7 @@ export async function runIsolatedMaintenanceTransaction(port: IsolatedMaintenanc
       await port.persistReceipt(session, expected);
       const saved = await port.receipt(session, intent.id);
       try { validateMaintenanceReceipt(saved); } catch { throw new Error('Receipt write unverified'); }
-      if (!matches(saved, expected)) throw new Error('Receipt write mismatch');
+      if (!sameMaintenanceReceipt(saved, expected)) throw new Error('Receipt write mismatch');
       return 'committed' as const;
     });
     return result;
@@ -129,6 +130,6 @@ export async function reconcileIsolatedMaintenanceReceipt(port: Pick<IsolatedMai
     if (current.databaseId !== expected.databaseId || current.generation !== expected.generation) return 'conflict';
     if (found === null) return 'unknown';
     validateMaintenanceReceipt(found);
-    return matches(found, expected) ? 'committed' : 'conflict';
+    return sameMaintenanceReceipt(found, expected) ? 'committed' : 'conflict';
   } catch { return 'unknown'; }
 }

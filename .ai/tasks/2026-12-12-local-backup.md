@@ -1,5 +1,11 @@
 # Data & Backup delivery — existing Draft PR #47
 
+## Antigravity residual finding disposition
+
+- Review baseline `f6d6c05eef9aeb2da6d2e2e4fc0c59d2f806691a`, tree `cb35a4aeeb6cd0649303d2e58d78a5e0140e3bfe`, main `5dabb5085189374e79cdfdfde949f7e8d7b48c5f`. Owner supplied the reconstructed finding inventory and authorized confirmed Part 1 corrections and verified Draft publication. Codex remains coordinating implementation owner.
+- Residual fixes cover theme hydration and preference write ordering, single root registration and startup cleanup, management visibility, deferred copy admission, receipt field order, SQLite cleanup error priority, nested reminder scope and backup-presence XML validation. The published P1 recovery and private session disposal logic remains in scope for regression.
+- Independent finding review, native verification and eleven unresolved inherited advisories remain gates. No Project write authority for this task. Canonical Project item observed Blocked, sync pending. Backup Part 2, PR48 and PR31 remain HOLD.
+
 ## Owner-authorized independent review remediation
 
 - Starting Draft PR47 head `ce36c182e1aaea9e0c8445cbf351eef4f1c2afa8`, tree `15c5aed069adbc4e732eb6a9c03d9ee26b85c80d`, base `5dabb5085189374e79cdfdfde949f7e8d7b48c5f`. Codex is the coordinating implementation owner. The owner's remediation authorization covers the specified Part 1 defects and normal Draft publication after verification.

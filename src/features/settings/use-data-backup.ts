@@ -82,7 +82,8 @@ export function useDataBackup(screen: 'menu' | 'manage') {
       : management.state.verifiedArtifacts?.[file.id.slice(0, 32)]?.createdAt) : undefined;
     const status = !finalized ? 'Incomplete' : createdAt ? 'Previously verified' : 'Not rechecked';
     return { id: file.id, title: createdAt ? new Date(createdAt).toLocaleString() : file.id,
-      subtitle: humanBytes(file.bytes) + ' · Local Storage · ' + status, canCopy: finalized && management.canOpen && !controlsBusy };
+      subtitle: humanBytes(file.bytes) + ' · Local Storage · ' + status,
+      canCopy: finalized && management.canRunDeferred && management.canOpen && !controlsBusy };
   }) : [];
   const inventorySummary = inventoryReady ? String(managedFiles.length) + ' local backup files · ' + humanBytes(state.history.reduce((sum, file) => sum + file.bytes, 0)) + (state.busy ? ' · Refreshing' : '') : state.busy ? 'Checking backup files…' : 'Backup inventory unavailable';
   return {
@@ -113,7 +114,7 @@ export function useDataBackup(screen: 'menu' | 'manage') {
     },
     openManageBackup: () => openDestination(() => router.push('/(tabs)/more/automatic-backup')),
     openStorage: () => openDestination(() => router.push('/(tabs)/more/storage-information')),
-    state, automatic, management, visible: false, reduceMotion: useReduceMotion(),
+    state, automatic, management, visible: management.visible, reduceMotion: useReduceMotion(),
     canBackUpNow,
     cloudBackupBusy: false,
     backupSummaryIcon: 'cloud' as const,

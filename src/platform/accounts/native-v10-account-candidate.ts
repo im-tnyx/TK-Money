@@ -122,7 +122,7 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
   let heldPreference: Awaited<ReturnType<typeof claimNativeMaintenancePreferences>> | undefined;
   let retainedClaim: Awaited<ReturnType<typeof owner.claimMaintenance>> | Awaited<ReturnType<typeof owner.claimCommittedRecovery>> | undefined;
   const status = Object.freeze({ provider: 'unknown', backupObligations: 'unknown', recoveryObligations: 'unknown', pendingBackup: 'unknown', automaticBackup: 'unknown' });
-  let synchronizeLive: (() => Promise<void>) | undefined;
+  let synchronization: { work: () => Promise<void> } | undefined;
   let synchronizedOperation: string | undefined;
   let retryKind: ResetHoldBinding['kind'] | undefined;
   let nativeStatus: BackupLifecycleStatus = unknownBackupStatus();
@@ -131,7 +131,6 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
     if (!recovering && !reserveResetHold(hold, binding!)) return false;
     const issued = binding;
     busy = true;
-    const liveSynchronization = synchronizeLive;
     let target: Awaited<ReturnType<Awaited<ReturnType<typeof load>>['targetScratch']>> | undefined;
     let releaseUnstarted: (() => Promise<void>) | undefined;
     try {
@@ -182,6 +181,8 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
       target = await native.targetScratch(operationId);
       const current = () => claim.isCurrent() && preference.isCurrent();
       const complete = (recovering ? pending!.kind : issued!.kind) === 'reset-app';
+      const liveSynchronization = synchronization?.work;
+      const live = () => !!liveSynchronization && synchronization?.work === liveSynchronization;
       if (complete && !liveSynchronization) throw new Error('Live preference owner unavailable');
       const eligible = async () => !!native.readBackupStatus && completeResetStatusEligible(await native.readBackupStatus(actual));
       if (complete && !await eligible()) throw new Error('Backup obligations unavailable');
@@ -190,7 +191,8 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
         readPreferences: preference.read, identity: { databaseId, generation }, at,
         holdBinding: () => binding,
         ports: {
-          scope: databaseId, prerequisites: async () => current() && await native.inventoryEmpty() && (!complete || await eligible()) ? [] : ['Native eligibility unavailable'],
+          scope: databaseId, prerequisites: async () => current() && await native.inventoryEmpty() &&
+            (!complete || await eligible() && live()) ? [] : ['Native eligibility unavailable'],
           async claimExclusive() { if (!current()) throw new Error('Maintenance claim unavailable'); }, isCurrent: current,
           loadIntent: store.loadIntent, saveIntent: store.saveIntent,
           async cleanupNotifications() { return await native.inventoryEmpty() ? 'verified-clean' : 'uncertain'; },
@@ -201,9 +203,9 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
             if (!intent || !await native.inventoryEmpty() || JSON.stringify(await preference.read()) !== JSON.stringify(intent.preferences)) throw new Error('Completion unavailable');
             // Refresh mounted subscribers while the existing preference fence is held.
             if (intent.kind === 'reset-app' && synchronizedOperation !== operationId) {
-              if (!liveSynchronization || synchronizeLive !== liveSynchronization) throw new Error('Live preference owner unavailable');
+              if (!liveSynchronization || !live()) throw new Error('Live preference owner unavailable');
               await liveSynchronization();
-              if (synchronizeLive !== liveSynchronization) throw new Error('Live preference owner changed');
+              if (!live()) throw new Error('Live preference owner changed');
               synchronizedOperation = operationId;
             }
             await claim.release(intent);
@@ -250,9 +252,10 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
   }
   return Object.freeze({
     bindLiveSynchronization(work: () => Promise<void>) {
-      if (synchronizeLive) throw new Error('Live synchronization already bound');
-      synchronizeLive = work;
-      return () => { if (synchronizeLive === work) synchronizeLive = undefined; };
+      if (synchronization) return null;
+      const registration = { work };
+      synchronization = registration;
+      return () => { if (synchronization === registration) synchronization = undefined; };
     },
     getBinding: () => binding,
     getRetryKind: () => retryKind,

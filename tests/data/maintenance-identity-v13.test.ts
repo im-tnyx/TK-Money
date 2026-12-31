@@ -44,10 +44,14 @@ test('V13 generation advances once only after matching durable receipt', () =>
       const initial = await readV13Identity(connection);
       await assert.rejects(advanceV13Generation(connection, initial, { ...receipt, operationId: 'f'.repeat(32) }));
       await connection.exec('BEGIN IMMEDIATE');
-      const advanced = await advanceV13Generation(connection, initial, receipt);
+      const { artifactId, ...fields } = receipt;
+      const reordered = { artifactId, ...fields };
+      assert.equal(Object.keys(reordered)[0], 'artifactId');
+      const advanced = await advanceV13Generation(connection, initial, reordered);
       await connection.exec('COMMIT');
       assert.equal(advanced.generation, 1);
-      assert.equal((await advanceV13Generation(connection, initial, receipt)).generation, 1);
+      assert.equal((await advanceV13Generation(connection, initial, reordered)).generation, 1);
+      await assert.rejects(advanceV13Generation(connection, initial, { ...reordered, targetDigest: 'f'.repeat(64) }));
       await assert.rejects(advanceV13Generation(connection, advanced, receipt));
     } finally { await connection.close(); }
     const reopened = driver(path);

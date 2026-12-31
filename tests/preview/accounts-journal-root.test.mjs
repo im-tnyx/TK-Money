@@ -17,7 +17,8 @@ test('production stays blocked and only the fresh V10 development owner is selec
   assert.match(provider, /const selection = selectV10Development\(\)/);
   assert.doesNotMatch(provider.slice(provider.indexOf('function selectV10Development'), provider.indexOf('const selection =')), /\.start\(|\.initialize\(/);
   assert.match(provider, /useEffect\(\(\) => \{\s*if \(selection.status !== 'selected'\) return;/);
-  assert.match(provider, /void selected.startup.start\(\).then\(\(\) => \{ if \(!selected.financialReady\(\)\) recover\(\); \}\);/);
+  assert.match(provider, /if \(selected.financialReady\(\)\) releaseStartup\(\);\s*else void selected.resumeReset\(\)/);
+  assert.match(provider, /selected.startup.subscribe\(onStartup\);\s*onStartup\(\);\s*void selected.startup.start\(\);/);
   assert.match(provider, /const preferenceStartup = selection.status === 'selected' \? preferenceAdmission.beginStartup\(\) : null/);
   assert.doesNotMatch(provider, /getNativeSyntheticAccountsOwner\(|getNativeV10AccountCandidate\(/);
   assert.doesNotMatch(provider, /\.initialize\(\)|\.close\(\)/);

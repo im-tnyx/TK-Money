@@ -10,7 +10,7 @@ import { withPaymentReminderSession } from '../sqlite/payment-reminder-session';
 import { createSharedV10AccountJournal, inspectSharedV10AccountJournalInSession } from './shared-v6-account-journal';
 import { createPaymentReminderRepository, verifyReminderRecordsForBackup } from '../reminders/payment-reminder-repository';
 import { createV10HistoryReminderTargetVerifier } from '../reminders/shared-account-reminder-target';
-import { inspectMaintenanceReceiptContinuity, maintenanceReceipt, validateMaintenanceReceipt,
+import { inspectMaintenanceReceiptContinuity, maintenanceReceipt, sameMaintenanceReceipt, validateMaintenanceReceipt,
   type MaintenanceReceipt } from '../maintenance/atomic-receipt';
 import { financialDigest, isUnattemptedReset, validateMaintenanceIntent, type MaintenanceIntent } from '../maintenance/coordinator';
 import { makeBackupPayload } from '../backup/container';
@@ -86,7 +86,7 @@ function createSharedReminderOwner(open: () => Promise<SqliteDriver>, version: 1
     validateMaintenanceReceipt(receipt);
     const bound = maintenanceReceipt(intent, { databaseId: expected.databaseId,
       generation: receipt.generation, sourceDigest: intent.sourceDigest });
-    if (JSON.stringify(receipt) !== JSON.stringify(bound)) throw new SqliteFoundationError('migration-pending');
+    if (!sameMaintenanceReceipt(receipt, bound)) throw new SqliteFoundationError('migration-pending');
     const advanced = identity.generation === receipt.generation + 1 && identity.lastOperationId === receipt.operationId;
     const unadvanced = identity.generation === receipt.generation &&
       (receipt.generation === 0 ? identity.lastOperationId === null :

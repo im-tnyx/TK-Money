@@ -75,11 +75,22 @@ internal object BackupPresence {
     val keys = mutableSetOf<String>()
     return file.inputStream().use { input ->
       val parser = Xml.newPullParser()
+      if (parser.getFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL)) {
+        parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
+      }
       parser.setInput(input, "UTF-8")
-      if (parser.nextTag() != XmlPullParser.START_TAG || parser.name != "map") return Presence.UNKNOWN
-      while (parser.next() != XmlPullParser.END_DOCUMENT) {
+      var rootSeen = false
+      var rootClosed = false
+      while (parser.nextToken() != XmlPullParser.END_DOCUMENT) {
+        if (parser.eventType == XmlPullParser.DOCDECL || parser.eventType == XmlPullParser.ENTITY_REF &&
+          parser.text == null) return Presence.UNKNOWN
+        if (parser.eventType == XmlPullParser.END_TAG && parser.depth == 1) rootClosed = true
         if (parser.eventType != XmlPullParser.START_TAG) continue
-        if (parser.depth != 2) return Presence.UNKNOWN
+        if (parser.depth == 1 && !rootSeen && parser.name == "map") {
+          rootSeen = true
+          continue
+        }
+        if (!rootSeen || rootClosed || parser.depth != 2) return Presence.UNKNOWN
         val name = parser.getAttributeValue(null, "name") ?: return Presence.UNKNOWN
         if (!keys.add(name)) return Presence.UNKNOWN
         if (name !in identityKeys) {
@@ -88,8 +99,9 @@ internal object BackupPresence {
           }
           return Presence.UNKNOWN
         }
+        if (parser.name != "string") return Presence.UNKNOWN
       }
-      Presence.VERIFIED_ABSENT
+      if (rootClosed) Presence.VERIFIED_ABSENT else Presence.UNKNOWN
     }
   }
 }
