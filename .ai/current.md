@@ -2,6 +2,10 @@
 
 Routing only; not authority or live state. Follow [startup discovery](core/workflow.md#startup-discovery-and-checkpoint-sync); verify existing task/branch, refs, ownership and checks before trusting any router.
 
+## PR48 · 2027-01-01 UTC
+
+[Manual Android builds and scoped Reset](tasks/active/pr48-manual-mobile-build-environments.md) is the assigned checkpoint for [PR #48](https://github.com/im-tnyx/TK-Money/pull/48) on `infra/manual-mobile-build-environments`. Verify the live refs and outstanding gates. No main merge authorized. The older coordination entries below are historical context for this assignment.
+
 ## Current coordination checkpoint (2026-12-13 IST)
 
 | Field | Value |
