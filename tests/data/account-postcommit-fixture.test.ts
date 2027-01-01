@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
@@ -14,24 +14,26 @@ import { createAccountPostCommitSession, POSTCOMMIT_ASSERTIONS, type PostCommitD
 function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'account-postcommit-test-'));
   const directory = join(root, ACCOUNT_POSTCOMMIT_DIRECTORY);
+  // Model the Android path contract separately from the host SQLite file location.
+  const nativeDirectory = "/synthetic/" + basename(root) + "/" + ACCOUNT_POSTCOMMIT_DIRECTORY;
   const connections = new Set<DatabaseSync>();
   let opens = 0;
   let closes = 0;
   t.after(() => { for (const db of connections) db.close(); rmSync(root, { recursive: true, force: true }); });
   const deps: PostCommitDependencies = {
-    reserveFresh: async () => { mkdirSync(directory); return directory; },
+    reserveFresh: async () => { mkdirSync(directory); return nativeDirectory; },
     locateExisting: async () => {
       for (const name of [ACCOUNT_POSTCOMMIT_NAME, ACCOUNT_POSTCOMMIT_RECEIPT_NAME]) assert.equal(existsSync(join(directory, name)), true);
-      return directory;
+      return nativeDirectory;
     },
     open: async (name, settings, path) => {
       assert.deepEqual(settings, { useNewConnection: true, enableChangeListener: false });
-      assert.equal(path, directory);
+      assert.equal(path, nativeDirectory);
       assert.ok(name === ACCOUNT_POSTCOMMIT_NAME || name === ACCOUNT_POSTCOMMIT_RECEIPT_NAME);
-      const db = new DatabaseSync(join(path, name));
+      const db = new DatabaseSync(join(directory, name));
       connections.add(db); opens++;
       return {
-        databasePath: join(path, name),
+        databasePath: nativeDirectory + '/' + name,
         execAsync: async sql => { db.exec(sql); },
         getAllAsync: async <T>(sql: string) => db.prepare(sql).all() as T[],
         isInTransactionAsync: async () => db.isTransaction,
@@ -116,16 +118,18 @@ test('external host process kill after native COMMIT preserves exact once-only o
   const script = `
     const { DatabaseSync } = require('node:sqlite');
     const { mkdirSync } = require('node:fs');
-    const { join } = require('node:path');
+    const { basename, join } = require('node:path');
     const { createAccountPostCommitSession } = require(process.argv[1]);
     const directory = process.argv[2];
+    const nativeDirectory = "/synthetic/" + basename(require("node:path").dirname(directory)) + "/" + basename(directory);
     (async () => {
       const session = createAccountPostCommitSession({
-        reserveFresh: async () => { mkdirSync(directory); return directory; },
+        reserveFresh: async () => { mkdirSync(directory); return nativeDirectory; },
         locateExisting: async () => { throw Error('not an inspect process'); },
         open: async (name, options, path) => {
-          const db = new DatabaseSync(join(path, name));
-          return { databasePath: join(path, name), execAsync: async sql => db.exec(sql),
+          if (path !== nativeDirectory) throw Error("Unexpected logical path");
+          const db = new DatabaseSync(join(directory, name));
+          return { databasePath: nativeDirectory + '/' + name, execAsync: async sql => db.exec(sql),
             getAllAsync: async sql => db.prepare(sql).all(), isInTransactionAsync: async () => db.isTransaction,
             closeAsync: async () => db.close() };
         },

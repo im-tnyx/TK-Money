@@ -1,0 +1,127 @@
+{
+  "account_create_operations": [
+    "operation_key",
+    "payload_version",
+    "canonical_payload",
+    "result_account_id"
+  ],
+  "accounts": [
+    "id",
+    "name",
+    "type",
+    "currency",
+    "status"
+  ],
+  "bank_create_evidence": [
+    "operation_key",
+    "command_json"
+  ],
+  "bank_lifecycle_operations": [
+    "operation_key",
+    "account_id",
+    "owner_type",
+    "sequence",
+    "payload_version",
+    "command_kind",
+    "command_json",
+    "expected_revision",
+    "result_revision",
+    "outcome"
+  ],
+  "bank_mode_identities": [
+    "mode_id",
+    "account_id",
+    "owner_type"
+  ],
+  "bank_payment_modes": [
+    "mode_id",
+    "account_id",
+    "owner_type",
+    "kind",
+    "nickname",
+    "position"
+  ],
+  "credit_card_create_evidence": [
+    "operation_key",
+    "command_json"
+  ],
+  "credit_card_metadata": [
+    "account_id",
+    "owner_type",
+    "currency",
+    "credit_limit_minor",
+    "available_limit_minor",
+    "observed_at",
+    "observation_source",
+    "billing_day",
+    "due_day"
+  ],
+  "credit_card_outstanding_create_evidence": [
+    "operation_key",
+    "command_json"
+  ],
+  "credit_card_outstanding_metadata": [
+    "account_id",
+    "owner_type",
+    "currency",
+    "credit_limit_minor",
+    "billing_day",
+    "due_day"
+  ],
+  "investment_create_evidence": [
+    "operation_key",
+    "command_json"
+  ],
+  "ledger_entries": [
+    "id",
+    "event_id",
+    "account_id",
+    "currency",
+    "minor_units"
+  ],
+  "ledger_events": [
+    "id",
+    "kind",
+    "effective_date",
+    "recorded_at",
+    "operation_key",
+    "original_event_id",
+    "replacement_event_id",
+    "replaces_event_id"
+  ],
+  "loan_create_evidence": [
+    "operation_key",
+    "command_json"
+  ],
+  "payment_reminder_preferences": [
+    "account_id",
+    "revision",
+    "command_json"
+  ],
+  "pending_account_create": [
+    "slot_id",
+    "journal_version",
+    "account_kind",
+    "operation_key",
+    "command_json",
+    "payload_version",
+    "canonical_payload",
+    "phase",
+    "result_account_id"
+  ],
+  "pending_bank_lifecycle": [
+    "slot_id",
+    "journal_version",
+    "payload_version",
+    "operation_key",
+    "account_id",
+    "owner_type",
+    "command_json",
+    "phase",
+    "result_operation_key"
+  ],
+  "wallet_create_evidence": [
+    "operation_key",
+    "command_json"
+  ]
+}

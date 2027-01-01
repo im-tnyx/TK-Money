@@ -26,8 +26,8 @@ export type SqliteErrorCode = 'initialization' | 'invalid-migrations' | 'unsuppo
 
 /** No native SQL, parameters or financial records in infrastructure error messages. */
 export class SqliteFoundationError extends Error {
-  constructor(readonly code: SqliteErrorCode) {
-    super(`SQLite foundation: ${code}`);
+  constructor(readonly code: SqliteErrorCode, cause?: SqliteFoundationError) {
+    super(`SQLite foundation: ${code}`, cause ? { cause } : undefined);
     this.name = 'SqliteFoundationError';
   }
 }
@@ -148,22 +148,41 @@ function createDatabase(open: () => Promise<SqliteDriver>, migrations: readonly 
       return driver;
     } catch (error) {
       if (error instanceof SqliteFoundationError && error.code === 'rollback') unusable = true;
-      await discard(driver);
-      if (error instanceof SqliteFoundationError) throw error;
-      throw new SqliteFoundationError('initialization');
+      const failure = error instanceof SqliteFoundationError ? error : new SqliteFoundationError('initialization');
+      try { await discard(driver); }
+      catch { throw new SqliteFoundationError('unusable', failure); }
+      throw failure;
     }
   }
   return Object.freeze({
     initialize: () => enqueue(async () => { await ready(); }),
     read: <T>(work: (session: ReadSession) => Promise<T>) => enqueue(async () => scoped(await ready(),
       ({ first, all }) => work(Object.freeze({ first, all })))),
+    /** Consistent multi-query read on the same queue/connection; no write session escapes. */
+    snapshot: <T>(work: (session: ReadSession) => Promise<T>) => enqueue(async () => {
+      const driver = await ready();
+      await driver.exec('BEGIN');
+      try {
+        const result = await scoped(driver, ({ first, all }) => work(Object.freeze({ first, all })));
+        await driver.exec('COMMIT');
+        return result;
+      } catch (error) {
+        try { await driver.exec('ROLLBACK'); }
+        catch {
+          unusable = true;
+          try { await discard(driver); } catch { /* Preserve the uncertain rollback outcome. */ }
+          throw new SqliteFoundationError('rollback');
+        }
+        throw error;
+      }
+    }),
     write: <T>(work: (session: WriteSession) => Promise<T>) => enqueue(async () => {
       const driver = await ready();
       try { return await atomic(driver, () => scoped(driver, work)); }
       catch (error) {
         if (error instanceof SqliteFoundationError && error.code === 'rollback') {
           unusable = true;
-          await discard(driver);
+          try { await discard(driver); } catch { /* Preserve the uncertain rollback outcome. */ }
         }
         throw error;
       }

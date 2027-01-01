@@ -1,3 +1,7 @@
+import { verifyAcceptanceProjection } from './prepare-mobile-qa-native.mjs';
+import { acceptanceContext, validateAcceptance } from './qa-acceptance-scope.mjs';
+import { isDeepStrictEqual } from 'node:util';
+import { createRequire } from 'node:module';
 import { verifyInstalledNativeBaseline } from './mobile-qa-native-baseline.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash, X509Certificate } from 'node:crypto';
@@ -149,7 +153,9 @@ export function verifyRun(run){
   return run;
 }
 
-export function verifyCompileEvidence(build,prep,run,actual){
+export function verifyCompileEvidence(build,prep,run,actual,expectedAcceptance){
+  validateAcceptance(prep?.acceptance,acceptanceContext(expectedAcceptance),run.sourceSha);
+  if(!isDeepStrictEqual(build?.acceptance,prep.acceptance))throw Error('Compile acceptance scope mismatch.');
   if(build?.sourceSha!==run.sourceSha||prep?.sourceSha!==run.sourceSha||build.applicationId!==PKG||prep.applicationId!==PKG||build.label!==QA_IDENTITY.name||prep.label!==QA_IDENTITY.name||
     build.mode!=='embedded-development-synthetic-only'||prep.mode!==build.mode||build.abi!==QA_ABI||build.variant!=='debug'||build.signingMode!=='ephemeral-debug'||build.apkName!=='app-debug.apk'||build.apkBuilt!==true||build.fullIntegrityAccepted!==false||build.deviceAccepted!==false||
     prep.apkBuilt!==false||prep.deviceAccepted!==false||!Number.isSafeInteger(build.versionCode)||build.versionCode<1||!/^\d+\.\d+\.\d+$/.test(build.versionName)||!DIGEST.test(build.certificateSha256))throw Error('Invalid compile evidence.');
@@ -171,7 +177,8 @@ function run(cwd,command,args,binary=false){
   try{return execFileSync(command,args,{cwd,encoding:binary?undefined:'utf8',timeout:120000,maxBuffer:128*1024*1024,stdio:['ignore','pipe','pipe']});}
   catch{throw Error('APK verification subprocess failed: '+command.split('/').pop());}
 }
-export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
+export function verifyMobileQa({workspace,runnerTemp,orchestration,context,acceptance}){
+  const selectedAcceptance=acceptanceContext(acceptance,process.env.TANIK_QA_ACCEPTANCE_SCOPE);
   const info=verifyRun(context);
   const root=realpathSync(workspace),temp=realpathSync(runnerTemp),trusted=realpathSync(orchestration);
   if(root!==workspace||!root.startsWith(temp+sep+'tanik-mobile-qa-')||root.slice(temp.length+1).includes(sep)||root===trusted||root.startsWith(trusted+sep)||trusted.startsWith(root+sep))throw Error('Expected disposable QA workspace.');
@@ -188,12 +195,16 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
   // reconstruct the original Gradle bytes independently of preparation claims.
   const native=measurePreparedNativeFiles(nativeFiles,{signedGradle:true});
   const appGradleSha256=native.appGradleSha256;
-  verifyPreparation(prep,info.sourceSha,native);
+  verifyPreparation(prep,info.sourceSha,native,selectedAcceptance);
+  const {parseString}=createRequire(join(root,'package.json'))('xml2js');
+  let projection,parseError; parseString(readFileSync(nativeFiles.manifestSha256,'utf8'),{async:false},(error,value)=>{parseError=error;projection=value;});
+  if(parseError)throw Error('Invalid prepared manifest XML.');
+  verifyAcceptanceProjection(projection,selectedAcceptance);
   const wrapper=readFileSync(nativeFiles.wrapperPropertiesSha256,'utf8');
   if(prep.gradleDistributionSha256!==GRADLE.distributionSha256||pinGradleWrapper(wrapper,native.gradleWrapperJarSha256)!==wrapper)throw Error('Gradle wrapper pin changed.');
   verifyDevelopmentBundle(readFileSync(bundle,'utf8'));
   const actual={apkSha256:sha(apk),apkBytes:lstatSync(apk).size,bundleSha256:sha(bundle),bundleBytes:lstatSync(bundle).size,signedGradleSha256:sha(regular(root,'android/app/build.gradle'))};
-  verifyCompileEvidence(build,prep,info,actual);
+  verifyCompileEvidence(build,prep,info,actual,selectedAcceptance);
   const version=verifyOutputMetadata(json(regular(root,output+'output-metadata.json')),readdirSync(join(root,output)).filter(x=>x.endsWith('.apk')),config.version);
   if(version.versionCode!==build.versionCode||version.versionName!==build.versionName)throw Error('APK output version mismatch.');
   const sdk=realpathSync(process.env.ANDROID_HOME),tools=join(sdk,'build-tools/37.0.0'),analyzer=join(sdk,'cmdline-tools/latest/bin/apkanalyzer');
@@ -234,7 +245,7 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context}){
     verifyBackupRules(decodeApkXml(run(root,analyzer,['resources','xml','--file','/'+path,apk])),kind);
   }
   if(sha(apk)!==actual.apkSha256)throw Error('APK changed during verification.');
-  const report={schemaVersion:2,repository:info.repository,platform:info.platform,buildMode:info.mode,source:{kind:info.source,prNumber:info.prNumber||null,sha:info.sourceSha,baseSha:info.baseSha,orchestrationSha:info.orchestrationSha,manifestSha256:info.manifestDigest,lockSha256:info.lockDigest},
+  const report={acceptance:prep.acceptance,schemaVersion:2,repository:info.repository,platform:info.platform,buildMode:info.mode,source:{kind:info.source,prNumber:info.prNumber||null,sha:info.sourceSha,baseSha:info.baseSha,orchestrationSha:info.orchestrationSha,manifestSha256:info.manifestDigest,lockSha256:info.lockDigest},
     run:{id:info.runId,number:info.runNumber,attempt:info.attempt},toolchain:{node:process.version,npm:run(root,'npm',['--version']).trim(),java:run(root,join(process.env.JAVA_HOME,'bin/java'),['--version']).trim().split('\n')[0],androidPlatform:'android-37.0',buildTools:'37.0.0',ndk:'27.1.12297006',cmake:'3.22.1',gradle:'9.4.1',gradleDistributionSha256:GRADLE.distributionSha256,gradleWrapperJarSha256:native.gradleWrapperJarSha256},
     apk:{name:'app-debug.apk',package:PKG,label:QA_IDENTITY.name,variant:'debug',abi:QA_ABI,...version,sha256:actual.apkSha256,bytes:actual.apkBytes,certificateSha256:build.certificateSha256,signingMode:'ephemeral-debug',bundleSha256:actual.bundleSha256,bundleBytes:actual.bundleBytes},
     manifest:{...manifest,legacyBackupResource:legacyPath,extractionResource:extractionPath,otaEnabled:false,allowBackup:false},nativeLibraries,

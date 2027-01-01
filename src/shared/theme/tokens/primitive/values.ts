@@ -29,6 +29,7 @@ export const size = {
   dp50: 50,
   dp56: 56,
   dp62: 62,
+  dp64: 64,
   dp88: 88,
   dp999: 999,
 } as const;

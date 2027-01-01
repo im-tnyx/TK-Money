@@ -39,7 +39,9 @@ test('actual root provider mounts once, blocks production and selects only inert
   assert.match(provider, /const selection = selectV10Development\(\)/);
   assert.doesNotMatch(provider.slice(provider.indexOf('function selectV10Development'), provider.indexOf('const selection =')), /\.start\(|\.initialize\(/);
   assert.match(provider, /useEffect\(\(\) => \{\s*if \(selection.status !== 'selected'\) return;/);
-  assert.match(provider, /void selected.startup.start\(\);/);
+  assert.match(provider, /selected.startup.subscribe\(onStartup\);\s*onStartup\(\);\s*void selected.startup.start\(\);/);
+  assert.match(provider, /if \(selected.financialReady\(\)\) releaseStartup\(\);\s*else void selected.resumeReset\(\)/);
+  assert.match(provider, /selected.resumeReset\(\).then\(ok/);
   assert.match(provider, /<AccountsContext.Provider value=\{selection\}>/);
   assert.doesNotMatch(provider, /getNativeSyntheticAccountsOwner\(|getNativeV10AccountCandidate\(/);
   assert.doesNotMatch(provider, /\.initialize\(|\.close\(|\bopenSyntheticAccountsConnection\(/);

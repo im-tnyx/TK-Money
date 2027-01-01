@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+import { acceptanceContext, verifyMeasuredAcceptance } from './qa-acceptance-scope.mjs';
 import { verifyInstalledNativeBaseline } from './mobile-qa-native-baseline.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes, X509Certificate } from 'node:crypto';
@@ -5,7 +7,7 @@ import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { QA_IDENTITY, QA_NATIVE_HOST_PATH, validateMobileQaConfig, QA_ABIS, QA_ABI, verifyRequiredNativeLibraries } from './mobile-qa-identity.mjs';
-import { GRADLE, pinGradleWrapper, verifyDevelopmentBundle, QA_LOCAL_NETWORK_PATH, verifyQaLocalNetworkRequest } from './prepare-mobile-qa-native.mjs';
+import { GRADLE, pinGradleWrapper, verifyDevelopmentBundle, QA_LOCAL_NETWORK_PATH, verifyQaLocalNetworkRequest, verifyAcceptanceProjection } from './prepare-mobile-qa-native.mjs';
 import { decodeApkXml, verifyManifest } from './mobile-qa-manifest-policy.mjs';
 
 export const ABI = QA_ABI;
@@ -140,13 +142,14 @@ export function verifyApkEntries(entries){
   verifyRequiredNativeLibraries(libraries);
 }
 
-export function verifyPreparation(e,sourceSha,actual){
+export function verifyPreparation(e,sourceSha,actual,expectedAcceptance){
   const keys=['appConfigSha256','appGradleSha256','wrapperPropertiesSha256','gradleWrapperJarSha256','bundleSha256','manifestSha256','hostSha256','legacyBackupSha256','extractionBackupSha256','templateSha256','localNetworkPolicySha256'];
   if(!/^[a-f0-9]{40}$/.test(sourceSha)||e?.sourceSha!==sourceSha||
     e.applicationId!==QA_IDENTITY.androidPackage||e.label!==QA_IDENTITY.name||e.mode!==MODE||
     e.apkBuilt!==false||e.deviceAccepted!==false||!Number.isSafeInteger(e.bundleBytes)||e.bundleBytes<100||
     actual.bundleBytes!==e.bundleBytes)throw Error('Invalid prepared QA source evidence.');
   for(const key of keys)if(!DIGEST.test(e[key])||e[key]!==actual[key])throw Error('Prepared native digest mismatch: '+key);
+  verifyMeasuredAcceptance(e.acceptance,acceptanceContext(expectedAcceptance),sourceSha,actual);
 }
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -311,7 +314,8 @@ function checkSource(root,sourceSha,manifestDigest,lockDigest){
   if(JSON.stringify(changed)!==JSON.stringify(['app.config.js','app.json']))throw Error('Unexpected tracked scratch changes.');
 }
 
-export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,runnerTemp,orchestration}){
+export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,runnerTemp,orchestration,acceptance}){
+  const selectedAcceptance=acceptanceContext(acceptance,process.env.TANIK_QA_ACCEPTANCE_SCOPE);
   const root=realpathSync(workspace),temp=realpathSync(runnerTemp),trusted=realpathSync(orchestration);
   if(root!==workspace||!root.startsWith(temp+sep+'tanik-mobile-qa-')||root.slice(temp.length+1).includes(sep)||
     root===trusted||root.startsWith(trusted+sep)||trusted.startsWith(root+sep)||existsSync(join(root,'ios')))throw Error('Expected prepared disposable Android workspace.');
@@ -332,7 +336,11 @@ export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,r
   const jar=nativeFiles.gradleWrapperJarSha256;
   const evidence=json(regular(root,'android/tanik-qa-native-evidence.json'));
   const actual=measurePreparedNativeFiles(nativeFiles);
-  verifyPreparation(evidence,sourceSha,actual);
+  verifyPreparation(evidence,sourceSha,actual,selectedAcceptance);
+  const {parseString}=createRequire(join(root,'package.json'))('xml2js');
+  let projection,parseError; parseString(readFileSync(nativeFiles.manifestSha256,'utf8'),{async:false},(error,value)=>{parseError=error;projection=value;});
+  if(parseError)throw Error('Invalid prepared manifest XML.');
+  verifyAcceptanceProjection(projection,selectedAcceptance);
   if(evidence.gradleDistributionSha256!==GRADLE.distributionSha256||
     pinGradleWrapper(readFileSync(wrapper,'utf8'),actual.gradleWrapperJarSha256)!==readFileSync(wrapper,'utf8'))throw Error('Gradle wrapper pin changed.');
   verifyDevelopmentBundle(readFileSync(bundle,'utf8'));
@@ -399,7 +407,7 @@ export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,r
     verifyApkEntries(run(android,'unzip',['-Z1',apk],{capture:true}));
     const embedded=run(android,'unzip',['-p',apk,'assets/index.android.bundle'],{capture:true,binary:true});
     if(embedded.length!==evidence.bundleBytes||digest(embedded)!==evidence.bundleSha256)throw Error('Packaged JS differs from the prepared bundle.');
-    result={sourceSha,applicationId:QA_IDENTITY.androidPackage,label:QA_IDENTITY.name,mode:MODE,
+    result={acceptance:evidence.acceptance,sourceSha,applicationId:QA_IDENTITY.androidPackage,label:QA_IDENTITY.name,mode:MODE,
       abi:ABI,variant:'debug',...version,certificateSha256:certSha256,signingMode:'ephemeral-debug',
       apkName:APK_NAME,apkSha256:sha(apk),apkBytes:lstatSync(apk).size,bundleSha256:evidence.bundleSha256,
       signedGradleSha256:sha(appGradle),apkBuilt:true,fullIntegrityAccepted:false,deviceAccepted:false};

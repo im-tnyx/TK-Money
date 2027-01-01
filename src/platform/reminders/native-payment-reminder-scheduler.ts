@@ -65,6 +65,28 @@ const loadLocalExpoNotificationSdk: LoadLocalExpoNotificationSdk = async () => {
   };
 };
 
+/** Same verified local SDK boundary for maintenance inventory. No import or
+ * native effect until the caller explicitly requests an observation. */
+export function openLocalExpoReminderApi(): ExpoReminderApi {
+  return createLocalExpoReminderApi(loadLocalExpoNotificationSdk);
+}
+
+/** Selected maintenance uses the same native capability gate as scheduling. */
+export function openVerifiedLocalExpoReminderApi(platform: 'android' | 'ios', admission?: V10RuntimeAdmission): ExpoReminderApi {
+  const dev = typeof __DEV__ !== 'undefined' && __DEV__;
+  if ((!dev && (!isIssuedV10RuntimeAdmission(admission) || admission.kind !== 'expo-go-preview')) ||
+      (admission && (!isIssuedV10RuntimeAdmission(admission) || admission.platform !== platform))) {
+    throw new Error('Synthetic notifications are development only');
+  }
+  return createLocalExpoReminderApi(async () => {
+    const { Platform } = await import('react-native');
+    if (Platform.OS !== platform) throw new Error('Unexpected notification platform');
+    const { requireOptionalNativeModule } = await import('expo');
+    assertLocalNotificationCapabilities(platform, requireOptionalNativeModule);
+    return loadLocalExpoNotificationSdk();
+  });
+}
+
 /** Lazily bind one module set, including during concurrent observations.
  * An import rejection is not a successful permission or empty inventory.
  * Only a subsequent explicit operation may retry loading the module set. */
@@ -134,13 +156,7 @@ export function createSyntheticNativePaymentReminderScheduler(platform: 'android
       (admission && (!isIssuedV10RuntimeAdmission(admission) || admission.platform !== platform))) {
     throw new Error('Synthetic notifications are development only');
   }
-  const api = createLocalExpoReminderApi(async () => {
-    const { Platform } = await import('react-native');
-    if (Platform.OS !== platform) throw new Error('Unexpected notification platform');
-    const { requireOptionalNativeModule } = await import('expo');
-    assertLocalNotificationCapabilities(platform, requireOptionalNativeModule);
-    return loadLocalExpoNotificationSdk();
-  });
+  const api = openVerifiedLocalExpoReminderApi(platform, admission);
   return createPaymentReminderScheduler(createExpoPaymentReminderPort(api, platform, readContext, readNow), devicePendingBudget);
 }
 

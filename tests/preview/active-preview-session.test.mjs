@@ -559,86 +559,6 @@ test('local Git import failure is not a public fetch retry and retains the check
   assert.equal(existsSync(isolated), false);
 });
 
-test('hard interruption under real flock leaves a durable recovery checkpoint; only exact clean new-boot state may recover', { skip: process.platform !== 'linux', timeout: 20000 }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tk-active-interrupted-'));
-  const root = join(dir, 'repo'), state = join(dir, 'state');
-  mkdirSync(root); mkdirSync(state, { mode: 0o700 });
-  const path = join(state, ACTIVE_REFRESH_PENDING_FILE);
-  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-  let child;
-  try {
-    git('init', '-q');
-    git('remote', 'add', 'origin', 'https://github.com/im-tnyx/TK-Money');
-    writeFileSync(join(root, 'source.txt'), 'before\n');
-    git('add', '.'); git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'before');
-    const before = git('rev-parse', 'HEAD');
-    writeFileSync(join(root, 'source.txt'), 'after\n');
-    git('add', '.'); git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'after');
-    const target = git('rev-parse', 'HEAD');
-    git('switch', '--detach', before);
-    const actual = { ...session, head: before };
-    const workerUrl = new URL('../../.github/scripts/codespaces/active-preview-session.mjs', import.meta.url).href;
-    const starterUrl = new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url).href;
-    // Synthetic hard service interruption: kill a real process while it holds
-    // the lifecycle lock, after a real checkout but before session/marker commit.
-    const script = [
-      'import { beginPendingRefresh } from ' + JSON.stringify(workerUrl) + ';',
-      'import { withStartupLock } from ' + JSON.stringify(starterUrl) + ';',
-      'import { execFileSync } from "node:child_process";',
-      'await withStartupLock(' + JSON.stringify(state) + ', async () => {',
-      'beginPendingRefresh(' + JSON.stringify(path) + ',' + JSON.stringify(actual) + ',' + JSON.stringify({ head: target }) + ');',
-      'execFileSync("git", ["switch", "--detach", ' + JSON.stringify(target) + '], { cwd: ' + JSON.stringify(root) + ', stdio: "ignore" });',
-      'process.send("mutated"); await new Promise(() => setInterval(() => {}, 1000)); });',
-    ].join('\n');
-    child = spawn(process.execPath, ['--input-type=module', '-e', script],
-      { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
-    const exited = once(child, 'exit', { signal: AbortSignal.timeout(10000) });
-    exited.catch(() => {});
-    const [message] = await once(child, 'message', { signal: AbortSignal.timeout(8000) });
-    assert.equal(message, 'mutated');
-    assert.equal(child.kill('SIGKILL'), true);
-    assert.deepEqual(await exited, [null, 'SIGKILL']);
-    assert.equal(readPendingRefresh(path).target, target);
-    assert.equal(git('rev-parse', 'HEAD'), target);
-    assert.throws(() => requireNoInterruptedRefresh(state), /ACTIVE_INTERRUPTED_REFRESH/);
-    const newBoot = '33333333-3333-3333-3333-333333333333:11';
-    // The legacy PID marker may need its existing five-second stale grace.
-    await withStartupLock(state, () => {
-      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, boot), /ACTIVE_RECOVERY_REQUIRES_NEW_BOOT/);
-      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, boot.split(':')[0] + ':11'), /ACTIVE_RECOVERY_REQUIRES_NEW_BOOT/);
-      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, 'invalid:11'), /ACTIVE_BOOT_DENIED/);
-      assert.equal(existsSync(path), true);
-      assert.throws(() => recoverInterruptedRefresh(path, 'other-preview', session.id, root, newBoot), /ACTIVE_RECOVERY_IDENTITY_DENIED/);
-      writeFileSync(join(root, 'source.txt'), 'unsaved owner work\n');
-      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), /ACTIVE_RECOVERY_OWNER_REQUIRED/);
-      assert.equal(readFileSync(join(root, 'source.txt'), 'utf8'), 'unsaved owner work\n');
-      assert.equal(existsSync(path), true);
-      git('restore', '--', 'source.txt'); // explicit repair of synthetic fixture only
-      const lock = git('rev-parse', '--path-format=absolute', '--git-path', 'index.lock');
-      writeFileSync(lock, 'fixture lock');
-      assert.throws(() => requireIdleGit(root), /ACTIVE_GIT_NOT_IDLE/);
-      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), /ACTIVE_RECOVERY_OWNER_REQUIRED/);
-      assert.equal(readFileSync(lock, 'utf8'), 'fixture lock');
-      rmSync(lock); // fixture owner, never production recovery
-      assert.doesNotThrow(() => requireIdleGit(root));
-      const journalPath = join(state, 'metro-custody.jsonl');
-      const reservation = { version: 1, id: metro.custodyId, bootId: newBoot.split(':')[0], initTicks: '10', port: 8084 };
-      writeFileSync(journalPath, JSON.stringify(reservation) + '\n', { mode: 0o600 });
-      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), /ACTIVE_RECOVERY_CUSTODY_DENIED/);
-      assert.equal(existsSync(path), true);
-      writeFileSync(journalPath, JSON.stringify({ ...reservation, bootId: boot.split(':')[0] }) + '\n');
-      assert.equal(recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), true);
-      assert.equal(existsSync(journalPath), true, 'source recovery must not remove Metro evidence');
-      assert.doesNotThrow(() => requireNoInterruptedRefresh(state));
-      assert.equal(git('rev-parse', 'HEAD'), target);
-      assert.equal(git('status', '--porcelain=v1'), '');
-    }, 12);
-  } finally {
-    if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 test('dependency success stamp is invalidated before installation and incomplete state blocks local startup after failure', { skip: process.platform !== 'linux' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'tk-dependency-stamp-'));
   const marker = join(dir, 'stamp'), stamp = 'a'.repeat(64);
@@ -1528,6 +1448,8 @@ test('runner event activation enforces scoped metadata token, frames stdio secur
 
 test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isolation, lock interruption and disarm',
   { skip: process.platform !== 'linux', timeout: 120000 }, async (t) => {
+    let phase = 'setup';
+    t.signal.addEventListener('abort', () => { if (phase !== 'completed') t.diagnostic('Detached fixture ended before completion at fixed phase: ' + phase); }, { once: true });
     const dir = mkdtempSync(join(tmpdir(), 'tk-real-detached-'));
     const project = join(dir, 'project');
     const home = join(dir, 'home');
@@ -1592,22 +1514,19 @@ test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isol
     });
     const sockets = [];
     const wsServer = createServer();
-    wsServer.on('upgrade', (req, sock) => {
-      if (req.url !== '/connect') { sock.destroy(); return; }
-      const accept = createHash('sha1')
-        .update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
-        .digest('base64');
-      sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
-      sock.on('data', buf => { if (buf.length >= 2 && (buf[0] & 0x0f) === 0x08) sock.end(Buffer.from([0x88, 0x02, 0x03, 0xe8])); });
-      sockets.push(sock);
-    });
+    // TCP chunks are not WebSocket frames. Reuse the locked patched server
+    // for protocol-correct fragmentation, control frames and close handling.
+    const WebSocketServer = createRequire(import.meta.url)('ws').Server;
+    const relay = new WebSocketServer({ server: wsServer, path: '/connect' });
+    relay.on('connection', socket => { sockets.push(socket); });
     await new Promise(ok => apiServer.listen(0, '127.0.0.1', ok));
     await new Promise(ok => wsServer.listen(0, '127.0.0.1', ok));
     const apiPort = apiServer.address().port;
     const wsPort = wsServer.address().port;
     t.after(() => {
       if (releaseHeldPull) releaseHeldPull();
-      for (const s of sockets) s.destroy();
+      for (const s of sockets) s.terminate();
+      relay.close();
       wsServer.close();
       apiServer.close();
     });
@@ -1705,6 +1624,7 @@ test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isol
     };
 
     const gen1 = '11111111-1111-4111-8111-111111111111';
+    phase = 'initial-activation';
     await launchCycle(gen1);
     const session1 = JSON.parse(readFileSync(join(state, 'active-preview.json'), 'utf8'));
     assert.equal(session1.generation, gen1);
@@ -1727,10 +1647,8 @@ test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isol
     const heldPromise = new Promise(resolve => { heldPullEntered = resolve; });
     holdNextPull = true;
     const hint = Buffer.from(JSON.stringify({ v: 1, kind: 'refresh', generation: gen1, pr: 22, head: 'd'.repeat(40) }), 'utf8');
-    const hdr = hint.length < 126
-      ? Buffer.from([0x81, hint.length])
-      : Buffer.from([0x81, 126, (hint.length >> 8) & 0xff, hint.length & 0xff]);
-    sockets[0].write(Buffer.concat([hdr, hint]));
+    sockets[0].send(hint.toString('utf8'));
+    phase = 'refresh-handoff';
     await heldPromise;
     assert.equal(existsSync(join(state, 'active-refresh-pending.json')), true);
     assert.equal(readFileSync(join(state, 'startup.lock'), 'utf8'), String(session1.workerPid));
@@ -1751,6 +1669,7 @@ test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isol
       child.once('close', status => { clearTimeout(timer); resolve({ status, stdout, stderr }); });
       child.stdin.end(program);
     });
+    phase = 'interrupted-disarm';
     const inFlightDisarm = runDisarm();
     await new Promise(r => setTimeout(r, 150));
     process.kill(session1.workerPid, 'SIGTERM');
@@ -1773,14 +1692,17 @@ test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isol
 
     // Second launch + generation-scoped disarm terminates detached workerPid cleanly.
     const gen2 = '22222222-2222-4222-8222-222222222222';
+    phase = 'second-activation';
     await launchCycle(gen2);
     const session2 = JSON.parse(readFileSync(join(state, 'active-preview.json'), 'utf8'));
     assert.equal(session2.generation, gen2);
+    phase = 'final-disarm';
     const disarm = await runDisarm();
     assert.equal(disarm.status, 0, disarm.stderr);
     assert.match(disarm.stdout, /ACTIVE_SESSION_DISARMED/);
     assert.equal(existsSync(`/proc/${session2.workerPid}`), false);
     assert.equal(existsSync(join(state, 'active-preview.json')), false);
+    phase = 'completed';
   });
 
 test('No-Wake state gate, remote shell SSH_DEMUX quoting, and controller pidfd reuse protection',

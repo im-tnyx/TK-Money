@@ -1,0 +1,19 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.tanik.backup'
+version = '0.1.0'
+
+android { namespace 'com.tanik.backup.google' }
+
+dependencies {
+  debugImplementation 'androidx.credentials:credentials:1.6.0'
+  debugImplementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
+  debugImplementation 'com.google.android.libraries.identity.googleid:googleid:1.2.0'
+  debugImplementation 'com.google.android.gms:play-services-auth:22.0.0'
+  // Same coroutines version as the installed ExpoModulesCore 58.2.2; no Nitro/C++ runtime.
+  debugImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+  debugImplementation 'com.squareup.okhttp3:okhttp:4.12.0'
+}

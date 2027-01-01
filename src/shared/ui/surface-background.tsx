@@ -9,9 +9,11 @@ import { useBackdropTarget } from './backdrop-target';
 type SurfaceBackgroundProps = {
   variant?: SurfaceVariant;
   borderEdge?: 'top' | 'bottom';
+  /** Docked card surfaces retain top rounding but fill the bottom safe area. */
+  cardCorners?: 'all' | 'top';
 };
 
-export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackgroundProps) {
+export function SurfaceBackground({ variant = 'card', borderEdge, cardCorners = 'all' }: SurfaceBackgroundProps) {
   const { colors, isDark, resolvedSurfaceStyle, glassEffect } = useAppTheme();
   const { target } = useBackdropTarget();
   // Only native in-window bars sample the registered Android scene.
@@ -22,7 +24,7 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
   const backgroundColor = colors[material.fillRole];
 
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip, card && styles.card]}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip, card && (cardCorners === 'top' ? styles.topCard : styles.card)]}>
       {material.nativeBlur && (
         <BlurView
           blurTarget={Platform.OS === 'android' ? contentTarget ?? undefined : undefined}
@@ -47,6 +49,7 @@ export function SurfaceBackground({ variant = 'card', borderEdge }: SurfaceBackg
 const styles = StyleSheet.create({
   clip: { overflow: 'hidden' },
   card: { borderRadius: surfaceShape.cornerRadius },
+  topCard: { borderTopLeftRadius: surfaceShape.cornerRadius, borderTopRightRadius: surfaceShape.cornerRadius },
   border: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
   top: { top: 0 },
   bottom: { bottom: 0 },

@@ -1,3 +1,4 @@
+import { acceptanceContext, bindAcceptance, ACCEPTANCE_ARTIFACT_KEYS } from '../../scripts/native/qa-acceptance-scope.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
@@ -42,6 +43,7 @@ function withLayout(fn){
     const evidence={sourceSha:SOURCE,applicationId:'com.tanik',label:'Tanik',mode:'embedded-development-synthetic-only',
       apkBuilt:false,deviceAccepted:false,bundleBytes:Buffer.byteLength(contents.bundleSha256),
       ...Object.fromEntries(Object.entries(contents).map(([key,value])=>[key,digest(value)]))};
+    evidence.acceptance=bindAcceptance(acceptanceContext(),SOURCE,evidence);
     fn(root,evidence,host);
   }finally{rmSync(root,{recursive:true,force:true});}
 }
@@ -79,7 +81,10 @@ test('canonical Kotlin host symlink is rejected by shared regular-file collector
     const old=join(root,LEGACY),canonical=join(root,CANONICAL);
     mkdirSync(dirname(old),{recursive:true});
     renameSync(canonical,old);
-    symlinkSync(old,canonical,'file');
+    if(process.platform==='win32'){
+      const target=join(root,'alias-target');mkdirSync(target);writeFileSync(join(target,'MainApplication.kt'),readFileSync(old));
+      rmSync(dirname(canonical),{recursive:true,force:true});symlinkSync(target,dirname(canonical),'junction');
+    }else symlinkSync(old,canonical,'file');
     assert.throws(()=>collectPreparedNativeFiles(root),/Expected a regular scratch file/);
   });
 });

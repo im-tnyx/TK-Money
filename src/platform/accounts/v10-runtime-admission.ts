@@ -24,7 +24,7 @@ export function resolveV10RuntimeAdmission(facts: RuntimeFacts): V10RuntimeAdmis
   if (facts.platform !== 'android' && facts.platform !== 'ios') return null;
   if (facts.dev === true) {
     if (!['bare', 'standalone', 'storeClient'].includes(String(facts.executionEnvironment))) return null;
-    const admission = Object.freeze({ kind: 'development' as const, platform: facts.platform, scopeKey: null });
+    const admission = Object.freeze({ kind: 'development' as const, platform: facts.platform, scopeKey: validScopeKey(facts.scopeKey) ? facts.scopeKey : null });
     issued.add(admission);
     return admission;
   }

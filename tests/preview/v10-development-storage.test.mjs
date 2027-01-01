@@ -28,7 +28,10 @@ test('V10 development uses a fixed separate reserved filename and the existing e
   const orchestrator = read('src/platform/accounts/isolated-account-upgrade-orchestrator.ts');
   assert.match(orchestrator, /V10_DEFAULT_CASH_STARTUP_POLICY = 'atomic-default-cash-v1-or-exact-v10'/);
   assert.match(orchestrator, /startupPolicy: V10_DEFAULT_CASH_STARTUP_POLICY/);
-  assert.match(fresh, /createReservedSyntheticConnectionOpener\(candidate, 'v10-development', admission\)/);
+  assert.match(fresh, /const reset = createSelectedContentsReset\(candidate,/);
+  assert.match(fresh, /const selected = Object.freeze\(\{ \.\.\.candidate, reset,/);
+  assert.match(fresh, /async importCashRecords\(\): Promise<\{ created: number; duplicates: number \}> \{ throw new Error\('Import execution is inactive during Part 1'\); \}/);
+  assert.match(fresh, /createReservedSyntheticConnectionOpener\(selected, 'v10-development', admission\);\s*return selected;/);
   assert.doesNotMatch(fresh, /\.initialize\(|getNativeV10AccountCandidate\(|getNativeSyntheticAccountsOwner\(/);
   assert.doesNotMatch(provider, /createNativeAccountsOwner|createNativeSqliteDatabase|useAccountsRoot|useSyntheticAccountsRoot|blockedLegacy/);
   assert.match(provider, /createIntegratedAccountScreenAdapter\(owner, \{ automaticStartup: true \}\)/);

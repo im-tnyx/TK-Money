@@ -13,3 +13,7 @@ export function playHapticTap(
     // Device haptics must never block the original interaction.
   }
 }
+
+export function playHapticSoft(impact: () => Promise<unknown>) {
+  try { void impact().catch(() => {}); } catch { /* Best effort, existing preference gate owns admission. */ }
+}

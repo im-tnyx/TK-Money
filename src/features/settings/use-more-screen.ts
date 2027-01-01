@@ -34,6 +34,7 @@ export function useMoreScreen() {
         router.push('/(tabs)/more/manage-accounts');
       }, tap);
     },
+    onOpenDataBackup: () => { navigationGate.current.open(() => router.push('/(tabs)/more/data-backup'), tap); },
     onOpenSettings: () => { navigationGate.current.open(() => router.push('/(tabs)/more/settings'), tap); },
     onOpenMainCurrency: () => { navigationGate.current.open(() => router.push('/(tabs)/more/currency-main'), tap); },
     onOpenSubCurrency: () => { navigationGate.current.open(() => router.push('/(tabs)/more/currency-sub'), tap); },

@@ -97,6 +97,7 @@ export type CustomGroupState = Readonly<{
 export function createCustomGroupController(store: CustomGroupStore, builtInNames: readonly string[]) {
   const reserved = [...builtInNames];
   let state: CustomGroupState = { preferences: defaultCustomGroups(), isReady: false, isSaving: false, hasReadError: false };
+  let epoch = 0;
   let reading = false;
   let writing = false;
   const listeners = new Set<() => void>();
@@ -104,23 +105,30 @@ export function createCustomGroupController(store: CustomGroupStore, builtInName
     state = { ...state, ...patch };
     listeners.forEach((listener) => listener());
   }
+  async function reload(required: boolean) {
+    if (writing) throw new Error('Preference write still pending');
+    const stamp = ++epoch;
+    reading = true;
+    update({ isReady: false, hasReadError: false });
+    try {
+      const preferences = parseCustomGroups(await store.read(), reserved);
+        if (stamp === epoch) update({ preferences, isReady: true });
+    } catch (error) {
+      if (stamp === epoch) update({ isReady: false, hasReadError: true });
+      if (required) throw error;
+    } finally { if (stamp === epoch) reading = false; }
+  }
   return {
     getSnapshot: () => state,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    async hydrate(): Promise<void> {
+    async hydrate() {
       if (reading || writing || state.isReady) return;
-      reading = true;
-      update({ hasReadError: false });
-      try {
-        const preferences = parseCustomGroups(await store.read(), reserved);
-        update({ preferences, isReady: true });
-      } catch {
-        update({ isReady: false, hasReadError: true });
-      } finally { reading = false; }
+      await reload(false);
     },
+    reloadAfterMaintenance: () => reload(true),
     async commit(action: CustomGroupAction, expected: CustomGroupPreferences): Promise<CustomGroupResult> {
       if (!state.isReady || reading || writing || state.preferences !== expected) return 'stale';
       const result = applyCustomGroupAction(state.preferences, action, reserved);

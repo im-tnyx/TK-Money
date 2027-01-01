@@ -1,3 +1,4 @@
+import { acceptanceContext, bindAcceptance } from './qa-acceptance-scope.mjs';
 import expoProject from '../../config/expo-project.cjs';
 const { resolveExpoProject } = expoProject;
 import { execFileSync } from 'node:child_process';
@@ -170,6 +171,72 @@ export function verifyNativeManifest(xml,patched=false){
   return app;
 }
 
+
+export const RESET_ONLY_PERMISSIONS = Object.freeze([
+  "android.permission.USE_BIOMETRIC",
+  "android.permission.USE_FINGERPRINT",
+  "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE",
+  "com.sec.android.provider.badge.permission.READ",
+  "com.sec.android.provider.badge.permission.WRITE",
+  "com.htc.launcher.permission.READ_SETTINGS",
+  "com.htc.launcher.permission.UPDATE_SHORTCUT",
+  "com.sonyericsson.home.permission.BROADCAST_BADGE",
+  "com.sonymobile.home.permission.PROVIDER_INSERT_BADGE",
+  "com.anddoes.launcher.permission.UPDATE_COUNT",
+  "com.majeur.launcher.permission.UPDATE_BADGE",
+  "com.huawei.android.launcher.permission.CHANGE_BADGE",
+  "com.huawei.android.launcher.permission.READ_SETTINGS",
+  "com.huawei.android.launcher.permission.WRITE_SETTINGS",
+  "android.permission.READ_APP_BADGE",
+  "com.oppo.launcher.permission.READ_SETTINGS",
+  "com.oppo.launcher.permission.WRITE_SETTINGS",
+  "me.everything.badger.permission.BADGE_COUNT_READ",
+  "me.everything.badger.permission.BADGE_COUNT_WRITE"
+]);
+export const RESET_ONLY_SERVICE = 'com.google.android.gms.auth.api.signin.RevocationBoundService';
+function resetProjectionParts(xml) {
+  const m=xml?.manifest, app=m?.application?.[0];
+  if (!m || !app || !Array.isArray(m.application) || m.application.length!==1) throw Error('Malformed QA manifest.');
+  if(Object.keys(m).some(k=>k.startsWith('uses-permission')&&k!=='uses-permission'&&!/^uses-permission-sdk-\d+$/.test(k)))throw Error('Unsupported QA permission declaration form.');
+  for (const tag of Object.keys(m).filter(k=>k==='uses-permission'||/^uses-permission-sdk-\d+$/.test(k))) {
+    if (!Array.isArray(m[tag]) || m[tag].some(x=>!x || typeof x!=='object' || !x.$ || typeof x.$!=='object' || Array.isArray(x.$)||typeof x.$['android:name']!=='string'||!x.$['android:name'].trim()||x.$['android:name']!==x.$['android:name'].trim())) throw Error('Malformed QA permission declarations.');
+    if (tag!=='uses-permission' && m[tag].some(x=>RESET_ONLY_PERMISSIONS.includes(x.$['android:name']))) throw Error('SDK-specific deferred permission requires review.');
+  }
+  if (app.service!==undefined && (!Array.isArray(app.service) || app.service.some(x=>!x||typeof x!=='object'||!x.$||typeof x.$!=='object'||Array.isArray(x.$)||typeof x.$['android:name']!=='string'||!x.$['android:name'].trim()||x.$['android:name']!==x.$['android:name'].trim()))) throw Error('Malformed QA service declarations.');
+  return {m,app,permissions:m['uses-permission']??[],services:app.service??[]};
+}
+const removal = name => ({$:{'android:name':name,'tools:node':'remove'}});
+function isRemoval(node,name) { return isDeepStrictEqual(node,removal(name)); }
+export function verifyResetOnlyQaDeferredSurfaces(xml) {
+  const {permissions,services}=resetProjectionParts(xml);
+  for (const name of RESET_ONLY_PERMISSIONS) {
+    const found=permissions.filter(x=>x.$['android:name']===name);
+    if (found.length!==1||!isRemoval(found[0],name)) throw Error('Missing or conflicting deferred permission removal.');
+  }
+  const found=services.filter(x=>x.$['android:name']===RESET_ONLY_SERVICE);
+  if (found.length!==1||!isRemoval(found[0],RESET_ONLY_SERVICE)) throw Error('Missing or conflicting deferred service removal.');
+}
+export function verifyAcceptanceProjection(xml, context) {
+  const c=acceptanceContext(context);
+  if (c.scope==='pr47-reset-only') return verifyResetOnlyQaDeferredSurfaces(xml);
+  const {permissions,services}=resetProjectionParts(xml);
+  if (permissions.some(x=>RESET_ONLY_PERMISSIONS.includes(x.$['android:name'])&&x.$['tools:node']==='remove') || services.some(x=>x.$['android:name']===RESET_ONLY_SERVICE&&x.$['tools:node']==='remove')) throw Error('Reset-only projection in standard QA.');
+}
+export function blockResetOnlyQaDeferredSurfaces(xml, scope) {
+  if (scope!=='pr47-reset-only') throw Error('Explicit Reset-only QA scope required.');
+  const {m,app,permissions,services}=resetProjectionParts(xml);
+  verifyNativeManifest(xml,true);
+  for (const name of RESET_ONLY_PERMISSIONS) {
+    const found=permissions.filter(x=>x.$['android:name']===name);
+    if (found.length>1||found.some(x=>!isRemoval(x,name)&&!isDeepStrictEqual(x,{$:{'android:name':name}}))) throw Error('Unreviewed deferred permission declaration.');
+  }
+  const found=services.filter(x=>x.$['android:name']===RESET_ONLY_SERVICE);
+  if (found.length>1||found.some(x=>!isRemoval(x,RESET_ONLY_SERVICE))) throw Error('Unexpected app-owned deferred service declaration.');
+  m['uses-permission']=[...permissions.filter(x=>!RESET_ONLY_PERMISSIONS.includes(x.$['android:name'])),...RESET_ONLY_PERMISSIONS.map(removal)];
+  app.service=[...services.filter(x=>x.$['android:name']!==RESET_ONLY_SERVICE),removal(RESET_ONLY_SERVICE)];
+  verifyResetOnlyQaDeferredSurfaces(xml);
+}
+
 export function backupRules(){
   const excludes=DOMAINS.map(domain=>'    <exclude domain="'+domain+'" path="." />').join('\n');
   return {
@@ -238,7 +305,8 @@ export function verifyResolvedConfig(root, req, expected) {
   console.log('QA Expo config and reviewed plugin projection verified.');
 }
 
-export async function prepareNative({workspace,sourceSha,manifestDigest,lockDigest,runnerTemp,orchestration}) {
+export async function prepareNative({workspace,sourceSha,manifestDigest,lockDigest,runnerTemp,orchestration,acceptance}) {
+  const selectedAcceptance=acceptanceContext(acceptance,process.env.TANIK_QA_ACCEPTANCE_SCOPE);
   if(!/^[a-f0-9]{40}$/.test(sourceSha)||!digestPattern.test(manifestDigest)||!digestPattern.test(lockDigest))throw Error('Exact source and dependency digests required.');
   const root=realpathSync(workspace),temp=realpathSync(runnerTemp),trusted=realpathSync(orchestration);
   if(root!==workspace||!root.startsWith(temp+sep+'tanik-mobile-qa-')||root.slice(temp.length+1).includes(sep)||
@@ -312,8 +380,13 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
   const rules=backupRules();
   writeFileSync(join(resXml,'tanik_qa_backup_rules.xml'),rules.legacy,{flag:'wx'});
   writeFileSync(join(resXml,'tanik_qa_data_extraction_rules.xml'),rules.extraction,{flag:'wx'});
+  if (process.env.TANIK_QA_ACCEPTANCE_SCOPE !== undefined) {
+    blockResetOnlyQaDeferredSurfaces(xml, process.env.TANIK_QA_ACCEPTANCE_SCOPE);
+  }
   await AndroidConfig.Manifest.writeAndroidManifestAsync(manifestPath,xml);
-  verifyNativeManifest(await AndroidConfig.Manifest.readAndroidManifestAsync(manifestPath),true);
+  const readback=await AndroidConfig.Manifest.readAndroidManifestAsync(manifestPath);
+  verifyNativeManifest(readback,true);
+  verifyAcceptanceProjection(readback,selectedAcceptance);
   const strings=readFileSync(regular(join(main,'res/values/strings.xml'),root),'utf8');
   if(!/<string\s+name="app_name"[^>]*>Tanik<\/string>/.test(strings))throw Error('Generated QA application label mismatch.');
   // Preserve the real Expo Router entry and existing __DEV__ gates.
@@ -332,6 +405,7 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
     localNetworkPolicySha256:sha256(localNetworkPolicy),
     legacyBackupSha256:sha256(join(resXml,'tanik_qa_backup_rules.xml')),extractionBackupSha256:sha256(join(resXml,'tanik_qa_data_extraction_rules.xml')),
     apkBuilt:false,deviceAccepted:false};
+  evidence.acceptance=bindAcceptance(selectedAcceptance,sourceSha,evidence);
   writeFileSync(join(android,'tanik-qa-native-evidence.json'),JSON.stringify(evidence,null,2)+'\n',{flag:'wx'});
   console.log('QA Metro local-network permission removal and startup request suppression prepared.');
   console.log('QA scratch Android project and development JS prepared; no APK compiled or signed.');

@@ -9,9 +9,10 @@ type HapticFeedbackDependencies = {
   read: () => Promise<boolean>;
   write: (enabled: boolean) => Promise<void>;
   playTap: () => void;
+  playSoft?: () => void;
 };
 
-export function createHapticFeedbackController({ read, write, playTap }: HapticFeedbackDependencies) {
+export function createHapticFeedbackController({ read, write, playTap, playSoft }: HapticFeedbackDependencies) {
   let state: HapticFeedbackState = {
     enabled: true, isReady: false, isSaving: false, hasReadError: false,
   };
@@ -45,6 +46,11 @@ export function createHapticFeedbackController({ read, write, playTap }: HapticF
     },
     tap() {
       if (state.isReady && !state.hasReadError && state.enabled) playTap();
+    },
+    soft() {
+      if (state.isReady && !state.hasReadError && state.enabled) {
+        try { playSoft?.(); } catch { /* Presentation never controls admission. */ }
+      }
     },
     async setEnabled(next: boolean) {
       if (!state.isReady || state.hasReadError || readPending || writePending || next === state.enabled) return;
