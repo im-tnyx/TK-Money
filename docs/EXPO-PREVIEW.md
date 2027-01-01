@@ -44,9 +44,22 @@ Failed startup cleans up only the verified managed process and record. If Metro 
 
 ## Expo Go iPhone Projects card
 
-The published SDK preview keeps Contents Reset and Complete Reset guarded.
-Use an eligible dedicated native build to exercise these operations. See the
-[supported Reset runtimes](architecture/LOCAL-BACKUP.md#supported-reset-runtimes).
+PR48 adds guarded **Contents Reset** for a verified SDK 58 experience with a
+matching native host, scoped SQLite file, bound installation, empty notification
+inventory and preview identity. Use a continuous five-second Hold on disposable
+synthetic data only. **Complete Reset stays unavailable in standard Expo Go**.
+Only an eligible dedicated native build can supply the required Backup Owner
+evidence. See [supported Reset runtimes](architecture/LOCAL-BACKUP.md#supported-reset-runtimes).
+
+For pre-merge testing, keep the existing public project settings. Use ordinary
+Live Preview for Fast Refresh. To exercise the card's marker locally, set
+`TANIK_EXPO_GO_PREVIEW=1` for that Metro process. An unmarked session has no
+Reset permit. For a local non-development Metro comparison use
+`EXPO_NO_METRO_LAZY=1 TANIK_EXPO_GO_PREVIEW=1 npx --no-install expo start --go --localhost --no-dev --minify`
+with a private device connection. Without eager loading the SDK 58 client can
+stop before startup while resolving additional JavaScript. This check does
+not publish a card or prove an iPhone launch. Never copy an experience's
+database or preferences between Metro and the Projects card.
 
 Expo Go's iPhone [project row](https://github.com/expo/expo/blob/main/apps/expo-go/ios/Client/SwiftUI/Rows/ProjectRow.swift) dims the project name when its returned branches have no iOS updates. The [Home tap handler](https://github.com/expo/expo/blob/main/apps/expo-go/ios/Client/SwiftUI/Views/ProjectsSection.swift) returns without launching in that state. A Metro session is independent of this published-update inventory.
 

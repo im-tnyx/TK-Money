@@ -1,32 +1,38 @@
-# Android development preparation in GitHub Codespaces
+# Manual Android development in a Codespace
 
-This development container extends the existing Expo Go Codespace. It does not start an Android build, sign an APK, or expose a private runner at startup. All Android tasks are manual. No real financial data or production Restore/Reset may be used.
+For an ordinary installable QA build, use the [standard QA guide](MOBILE-QA-BUILD.md). The Codespace tasks here prepare and verify an **unsigned**, Metro-dependent Google development APK. They never generate a persistent key, install an APK, publish an artifact or start Backup. The [protected Google workflow](GOOGLE-DEV-MANUAL-BUILD.md) accepts only its own hosted input. It cannot consume a Codespace file.
 
-## Owner preflight
+## Before starting
 
-In GitHub **Settings → Codespaces**, check that the repository may create Codespaces, the available machine sizes, remaining included compute/storage quota, spending limit, and automatic stop timeout. Choose a machine with **8 vCPU, 32 GB RAM and 64 GB storage** for first native acceptance if offered; the build script refuses less than 10,000,000,000 writable bytes free. Capacity and prices vary by account. Do not create a billable Codespace until separately approved.
+1. Obtain approval for billable compute. Check available machine sizes, storage, spending limit and stop timeout. For first acceptance prefer 8 vCPUs, 32 GB RAM and 64 GB storage if available. The script checks for at least 10,000,000,000 free bytes before a build. Allow additional room for SDK packages, fresh caches, source and intermediate APKs.
+2. After delivery, create or rebuild **from reviewed main**. Record the live 40-character commit and its tree. Compare the independent approved values with the following output in a clean checkout. If main moves, repeat review and rebuild the image if its inputs changed.
 
-Create a Codespace for the reviewed `feat/data-backup-local` branch only after approval. Confirm the expected HEAD and tree with `git rev-parse HEAD` and `git rev-parse HEAD^{tree}`. The container pins Node 24.22.3, npm 11.19.1, Temurin JDK 21.0.9, Android command-line tools 19.0, and downloads exact SDK platform 37.0, build-tools 37.0.0/36.0.0, NDK 27.1.12297006 and CMake 3.22.1 in a manual step. Gradle 9.4.1 is the generated, verified project wrapper. npm and Gradle caches live under `/home/node`; monitor storage as caches grow.
+   ```sh
+   git ls-remote --refs https://github.com/im-tnyx/TK-Money.git refs/heads/main
+   git rev-parse HEAD 'HEAD^{tree}'
+   git status --porcelain=v1 --untracked-files=all
+   ```
+3. Review image provenance and the public Expo identity inputs `EXPO_OWNER`, `EXPO_SLUG` and `EAS_PROJECT_ID`. Use the existing account, slug and project. Keep private keys, tokens, signing and financial data out of this environment. Do not run a task from an unreviewed workspace. After switching to a PR for Live Preview, use a separate reviewed main workspace for Android.
+4. The worker must have a separately reviewed noninteractive launch mapping from `node` to the image-installed host as the non-login `tkandroid` user only. The image grants no new sudo privilege. A stock environment without this mapping stops before executing app tooling. Do not grant general sudo, change file ownership, run as root or fall back to the ambient user. Hosted Codespaces acceptance and provisioning remain pending.
 
-The combined container preserves PR #26’s trusted SSH startup boundary: postCreate and postStart are intentionally disabled (both `true`). Do not re-enable automatic dependency installation or Expo startup. Follow the reviewed manual Live and Stop procedure in [EXPO-PREVIEW.md](EXPO-PREVIEW.md). Existing Expo Go ports 8081–8085 remain private. The separate Android Metro port 8086 stays private and is never automatically forwarded.
+Both lifecycle hooks stay inert. The [manual Expo Go Live and Stop route](EXPO-PREVIEW.md) and its SSH guard retain ports 8081–8085. Port 8086 is private with auto-forwarding ignored.
 
-## Manual SDK task and build blocker
+## Install the SDK once per approved container
 
-1. Open **Terminal → Run Task → Install Android SDK packages (manual)**. If licenses have not yet been accepted, review and accept them explicitly with `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses`, then rerun the task. No command accepts licenses silently.
-2. The Google Backup Android build and verification tasks are temporarily absent. The former manual script now rejects both actions. Selected PR Expo/Gradle code would otherwise run as the ambient `node` user, with access to its credentials and a writable verifier. A root-installed trusted host, separate build UID/HOME, restricted source snapshot, and independent verifier are required before these tasks can be restored. This requires a separate reviewed implementation and actual Codespace acceptance; do not run a copied older script manually.
+The amd64 image pins the base images, Temurin 21.0.9, Node 24.22.3, npm 11.19.1 and Android command-line tools 19.0. The build verifies downloaded archives. Review Android licenses explicitly with `"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses` as the operator if necessary. Never pipe an automatic answer.
 
-No Codespaces candidate APK is admitted yet. Never provision the retained PKCS12 or its passwords in a Codespace while PR native code runs. A separate trusted owner-controlled signing boundary and independently verified final certificate are required before INFRA.02 build acceptance. The proposed GitHub protected signer accepts only its own trusted hosted build. Existing Expo/EAS and production signing credentials remain untouched.
+Run **Terminal → Run Task → Install Android SDK packages (manual)**. This uses the image copy with a clean environment. It requests stable platform-tools, platform `android-37.0`, build-tools 37.0.0 and 36.0.0, NDK 27.1.12297006 and CMake 3.22.1. Platform-tools is a moving stable SDK package. Record its actual revision on the acceptance run. The operator manages the SDK. The worker must have read and execute access without write access. Stop on missing packages, a changed image or a failed ownership check.
 
-## Private download and device connectivity
+## Build and verify
 
-After the isolated Codespaces build host and signing handoff are separately approved and validated, use the VS Code remote Explorer **Download** action for the APK and `build-info.json`, or owner-authenticated `gh codespace cp` from a trusted computer. Compare the downloaded APK SHA-256 to `build-info.json` and run Android SDK `apksigner verify --verbose --print-certs` and `aapt2 dump badging`. Keep plaintext APKs off public artifact services.
+1. Choose **Build unsigned Google development Android APK (manual)**. Enter the exact approved main commit and tree. The operator and the isolated worker independently fetch the fixed public repository without credential helpers. They check the live main ref, tree, regular files, lock, app identity and exact copies of the image orchestration scripts. A stale approval or PR checkout cannot select the build source.
+2. The worker uses private, disposable HOME, npm, Android and Gradle directories, a clean process environment and no new privileges. The installation disables dependency lifecycle scripts. The build checks SDK 58 and the template, pins the Gradle 9.4.1 wrapper and distribution, removes template signing, disables Android backup, compiles both Google module variants and assembles four debug ABIs. No server starts during the build.
+3. The isolated worker ends its child processes before handing off a bounded archive. The operator remeasures the APK, graphs and source from a different checkout and checks main again. Only success prints an SHA-256 and a private `/tmp/tanik-android-ready-…/candidate` path. Preserve the four files together. They are `Tanik-debug.apk`, `build-info.json`, `debug-dependencies.log` and `release-dependencies.log`.
+4. Choose **Verify unsigned Google development Android APK (manual)** with the same approved values and the exact printed directory. Compare the repeated digest. Reject unexpected files, missing or linked inputs and any mismatch. A new main requires fresh approval. Treat the worker graphs as local inspection evidence only. The separate hosted Release attestation remains mandatory for protected signing.
+5. For an authorized private download, transfer only the verified APK and build information to a trusted workstation. Compare `sha256sum Tanik-debug.apk` with the measured digest and inspect the package with SDK `aapt2 dump badging`. Expect an unsigned file. It cannot be installed as delivered. Keep the private directory until evidence has been secured, then retire only this disposable output using the owner's retention procedure.
 
-The private Android Metro task is also disabled until a trusted separate-UID launcher is reviewed and tested. Expo config from selected PR source must not run with the ambient Codespaces identity or its credentials. A future approved port 8086 route must remain **Private**; the owner's USB-connected phone would still need an explicit owner-run ADB or authorized connection. Codespaces does not gain USB access to the phone. Never install over an application containing real data. Physical connectivity, OAuth, backup and recovery remain NOT_RUN until performed and independently verified.
+## Private Metro and troubleshooting
 
-## Troubleshooting
+Choose **Start private Android Metro on loopback (manual)** with the same current main and tree. It fetches a fresh snapshot and prepares the same development configuration. The task stays in the foreground for up to two hours. It uses `--dev-client --localhost --offline --port 8086`. A worker lock excludes a concurrent build or second Metro. Stop the task before changing revisions. Use only an owner-approved private connection to a separately authorized development installation. A Codespace has no direct USB connection to an owner's phone. Never forward a public port or use a public tunnel.
 
-- `sdkmanager` license failure: review/accept licenses manually; rerun only the install task.
-- Disk preflight failure: inspect `df -h`, Gradle/npm cache sizes and disposable build scratch. Preserve private artifacts and evidence before removing exact obsolete scratch paths.
-- Wrong Node/JDK/SDK version: rebuild the devcontainer from the pinned Dockerfile; do not bypass the version gate.
-- Metro conflict: inspect existing managed Expo Go ports separately. Private Android Metro is disabled pending isolation.
-- Signature mismatch: stop; do not replace the dedicated signing identity or alter Google OAuth mapping to match a disposable candidate.
+If the generic refusal appears, check the reviewed image, public identity, latest main, SDK ownership and package versions, available scratch space, separate UID mapping and port availability. Build output is intentionally kept away from the task console. Preserve known artifacts and identify the exact failed scratch location before any cleanup. Keep historical test devices and data intact. Actual private Codespace execution, device connectivity, Google OAuth, Drive and recovery require separate evidence.
