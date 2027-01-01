@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
-import { acceptanceContext, verifyMeasuredAcceptance } from './qa-acceptance-scope.mjs';
+import { acceptanceContext, verifyMeasuredAcceptance, ACCEPTANCE_ARTIFACT_KEYS } from './qa-acceptance-scope.mjs';
+import { verifyStandardMergerReport, QA_DEBUG_REPORT } from './prepare-mobile-qa-native.mjs';
 import { verifyInstalledNativeBaseline } from './mobile-qa-native-baseline.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes, X509Certificate } from 'node:crypto';
@@ -7,7 +8,7 @@ import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { QA_IDENTITY, QA_NATIVE_HOST_PATH, validateMobileQaConfig, QA_ABIS, QA_ABI, verifyRequiredNativeLibraries } from './mobile-qa-identity.mjs';
-import { GRADLE, pinGradleWrapper, verifyDevelopmentBundle, QA_LOCAL_NETWORK_PATH, verifyQaLocalNetworkRequest, verifyAcceptanceProjection } from './prepare-mobile-qa-native.mjs';
+import { GRADLE, pinGradleWrapper, verifyDevelopmentBundle, QA_LOCAL_NETWORK_PATH, verifyQaLocalNetworkRequest, verifyAcceptanceProjection, verifyQaDebugManifest } from './prepare-mobile-qa-native.mjs';
 import { decodeApkXml, verifyManifest } from './mobile-qa-manifest-policy.mjs';
 
 export const ABI = QA_ABI;
@@ -16,6 +17,20 @@ const MODE = 'embedded-development-synthetic-only';
 const DIGEST = /^[a-f0-9]{64}$/;
 const TEMPLATE_SIGNING = "    signingConfigs {\n        debug {\n            storeFile file('debug.keystore')\n            storePassword 'android'\n            keyAlias 'androiddebugkey'\n            keyPassword 'android'\n        }\n    }";
 const QA_SIGNING = "    signingConfigs {\n        debug {\n            storeFile file(System.getenv('TANIK_QA_KEYSTORE'))\n            storeType 'JKS'\n            storePassword System.getenv('TANIK_QA_KEY_PASSWORD')\n            keyAlias 'tanikqa'\n            keyPassword System.getenv('TANIK_QA_KEY_PASSWORD')\n        }\n    }";
+
+/** Scratch only. Never let an unsigned development build fall back to the
+ * Expo template key or to a user's default debug keystore. */
+export function removeTemplateSigning(text) {
+  const reference = /^([ \t]*)signingConfig signingConfigs\.debug[ \t]*$/gm;
+  if (text.split(TEMPLATE_SIGNING).length !== 2 || text.match(reference)?.length !== 2 ||
+      !/buildTypes\s*\{\s*debug\s*\{\s*signingConfig signingConfigs\.debug\s*\}/.test(text)) {
+    throw Error('Unexpected native signing template.');
+  }
+  const unsigned = text.replace(TEMPLATE_SIGNING, '').replace(reference, '$1signingConfig null');
+  if (/signingConfigs|storeFile|keyAlias|\.keystore|\.jks|\.p12/.test(unsigned) ||
+      unsigned.match(/\bsigningConfig\b/g)?.length !== 2) throw Error('Unexpected signing settings.');
+  return unsigned;
+}
 
 export function patchQaSigning(text){
   if(typeof text!=='string'||text.split(TEMPLATE_SIGNING).length!==2||
@@ -143,7 +158,7 @@ export function verifyApkEntries(entries){
 }
 
 export function verifyPreparation(e,sourceSha,actual,expectedAcceptance){
-  const keys=['appConfigSha256','appGradleSha256','wrapperPropertiesSha256','gradleWrapperJarSha256','bundleSha256','manifestSha256','hostSha256','legacyBackupSha256','extractionBackupSha256','templateSha256','localNetworkPolicySha256'];
+  const keys=ACCEPTANCE_ARTIFACT_KEYS;
   if(!/^[a-f0-9]{40}$/.test(sourceSha)||e?.sourceSha!==sourceSha||
     e.applicationId!==QA_IDENTITY.androidPackage||e.label!==QA_IDENTITY.name||e.mode!==MODE||
     e.apkBuilt!==false||e.deviceAccepted!==false||!Number.isSafeInteger(e.bundleBytes)||e.bundleBytes<100||
@@ -170,6 +185,7 @@ export function collectPreparedNativeFiles(root){
     gradleWrapperJarSha256:'android/gradle/wrapper/gradle-wrapper.jar',
     bundleSha256:'android/app/src/main/assets/index.android.bundle',
     manifestSha256:'android/app/src/main/AndroidManifest.xml',
+      debugManifestSha256:'android/app/src/debug/AndroidManifest.xml',
     hostSha256:QA_NATIVE_HOST_PATH,
     legacyBackupSha256:'android/app/src/main/res/xml/tanik_qa_backup_rules.xml',
     extractionBackupSha256:'android/app/src/main/res/xml/tanik_qa_data_extraction_rules.xml',
@@ -341,6 +357,7 @@ export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,r
   let projection,parseError; parseString(readFileSync(nativeFiles.manifestSha256,'utf8'),{async:false},(error,value)=>{parseError=error;projection=value;});
   if(parseError)throw Error('Invalid prepared manifest XML.');
   verifyAcceptanceProjection(projection,selectedAcceptance);
+  verifyQaDebugManifest(readFileSync(nativeFiles.debugManifestSha256,'utf8'),selectedAcceptance);
   if(evidence.gradleDistributionSha256!==GRADLE.distributionSha256||
     pinGradleWrapper(readFileSync(wrapper,'utf8'),actual.gradleWrapperJarSha256)!==readFileSync(wrapper,'utf8'))throw Error('Gradle wrapper pin changed.');
   verifyDevelopmentBundle(readFileSync(bundle,'utf8'));
@@ -384,6 +401,9 @@ export function compileMobileQa({workspace,sourceSha,manifestDigest,lockDigest,r
     if(lock.packages['node_modules/expo-notifications']&&!notifications)throw Error('Unreviewed notifications baseline.');
     const packagedManifest=regular(root,'android/app/build/intermediates/packaged_manifests/debug/processDebugManifestForPackage/AndroidManifest.xml');
     verifyManifest(decodeApkXml(readFileSync(packagedManifest,'utf8')),notifications);
+    if (selectedAcceptance.scope === 'standard') {
+      verifyStandardMergerReport(readFileSync(regular(root,QA_DEBUG_REPORT),'utf8'),root);
+    }
     console.log('Packaged debug manifest policy PASS before APK assembly.');
     // Invoke the same verified wrapper and run-private Gradle state.
     // No release compilation, cached key or production credential.

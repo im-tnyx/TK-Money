@@ -3,6 +3,8 @@ import { getLocalBackupSession } from '../backup/native-local-backup';
 import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore, type PropsWithChildren } from 'react';
 import { AppState, Platform } from 'react-native';
 import Constants from 'expo-constants';
+import { isRunningInExpoGo, requireOptionalNativeModule } from 'expo';
+import { applicationId, nativeApplicationVersion } from 'expo-application';
 import { createIntegratedAccountScreenAdapter } from '../../features/accounts/integrated-account-screen-adapter';
 import { getAccountStorageStartup } from './account-storage-startup';
 import { getNativeV10DevelopmentOwner } from './native-v10-account-candidate';
@@ -23,7 +25,13 @@ export type V10AccountsSelection =
 
 function selectV10Development(): V10AccountsSelection {
   const config = Constants.expoConfig;
+  const go = isRunningInExpoGo();
+  if (!go && (Constants.executionEnvironment === 'storeClient' || applicationId?.toLowerCase() === 'host.exp.exponent')) {
+    return Object.freeze({ status: 'blocked', adapter: null });
+  }
   const admission = resolveV10RuntimeAdmission({
+    expoGoHost: go ? { applicationId, nativeApplicationVersion,
+      expoVersion: requireOptionalNativeModule<{ expoVersion?: string }>('ExpoGo')?.expoVersion } : undefined,
     platform: Platform.OS, dev: typeof __DEV__ === 'boolean' ? __DEV__ : undefined,
     executionEnvironment: Constants.executionEnvironment, appOwnership: Constants.appOwnership,
     expoVersion: Constants.expoVersion, manifestRuntimeVersion: Constants.manifest2?.runtimeVersion,

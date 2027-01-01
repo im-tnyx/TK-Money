@@ -22,6 +22,7 @@ import { createHash, webcrypto } from 'node:crypto';
 import { createServer } from 'node:http';
 import { activatePreviewEvent, buildFramedActivationInput, ghChildEnv, posixQuote, requireAvailableCodespace, SSH_DEMUX } from '../../.github/scripts/codespaces/activate-pr-preview-event.mjs';
 import { requireSourceDiff } from '../../.github/scripts/codespaces/verify-preview-source-tree.mjs';
+import { listeners } from '../../.github/scripts/codespaces/preflight-pr-codespaces-preview.mjs';
 import { ACTIVE_REFRESH_PENDING_FILE, installLockedDependencies,
   requireCompleteDependencies, requireNoInterruptedRefresh, withStartupLock } from '../../scripts/codespaces/start-codespace-expo.mjs';
 
@@ -1447,7 +1448,7 @@ test('runner event activation enforces scoped metadata token, frames stdio secur
 });
 
 test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isolation, lock interruption and disarm',
-  { skip: process.platform !== 'linux', timeout: 30000 }, async (t) => {
+  { skip: process.platform !== 'linux', timeout: 120000 }, async (t) => {
     let phase = 'setup';
     t.signal.addEventListener('abort', () => { if (phase !== 'completed') t.diagnostic('Detached fixture ended before completion at fixed phase: ' + phase); }, { once: true });
     const dir = mkdtempSync(join(tmpdir(), 'tk-real-detached-'));
@@ -1481,14 +1482,18 @@ test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isol
       .update(execFileSync('git', ['show', `${headSha}:package-lock.json`], { cwd: project })).digest('hex');
     writeFileSync(join(state, 'preview-dependency-manifests.sha256'), depStamp + '\n', { mode: 0o600 });
     const custodyId = '77777777-7777-4777-8777-777777777777';
+    // self-healing.test.mjs binds 8084 in a parallel process. The real
+    // recovery guard must still reject an occupied port in this fixture.
+    const metroPort = [8082, 8083, 8081, 8085, 8084].find(port => !listeners(port).size);
+    assert.ok(metroPort, 'detached fixture needs a free candidate Metro port');
     const metroBoot = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim();
     const metroStat = readFileSync('/proc/' + process.pid + '/stat', 'utf8');
     const metroTicks = metroStat.slice(metroStat.lastIndexOf(')') + 1).trim().split(/\s+/)[19];
     writeFileSync(join(state, 'metro.json'), JSON.stringify({
-      pid: 999997, startTicks: metroTicks, bootId: metroBoot, port: 8084, custodyId,
+      pid: 999997, startTicks: metroTicks, bootId: metroBoot, port: metroPort, custodyId,
     }), { mode: 0o600 });
     writeFileSync(join(state, 'metro-custody.jsonl'),
-      JSON.stringify({ version: 1, id: custodyId, bootId: metroBoot, initTicks: '10', port: 8084 }) + '\n' +
+      JSON.stringify({ version: 1, id: custodyId, bootId: metroBoot, initTicks: '10', port: metroPort }) + '\n' +
       JSON.stringify({ version: 1, kind: 'launch', id: custodyId, supervisorPid: 999998, supervisorTicks: '10', pid: 999997, startTicks: metroTicks }) + '\n' +
       JSON.stringify({ version: 1, kind: 'settled', id: custodyId, supervisorPid: 999998, supervisorTicks: '10', pid: 999997, startTicks: metroTicks, adopted: false, status: 0 }) + '\n',
       { mode: 0o600 });
@@ -1555,7 +1560,7 @@ test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isol
       .replace("url.protocol = 'wss:';", "url.protocol = url.protocol === 'http:' ? 'ws:' : 'wss:';")
       .replace('try { requireRuntimeBoundary(); }', 'try { /* synthetic boundary fixture */ }')
       .replace('return requireSupervisedPreviewListenerNow(snapshot.record);',
-        `return { pid: 999997, startTicks: ${JSON.stringify(metroTicks)}, bootId: ${JSON.stringify(metroBoot)}, port: 8084, custodyId: ${JSON.stringify(custodyId)} };`)
+        `return { pid: 999997, startTicks: ${JSON.stringify(metroTicks)}, bootId: ${JSON.stringify(metroBoot)}, port: ${metroPort}, custodyId: ${JSON.stringify(custodyId)} };`)
       .replace('function requireEventMetroFence(candidate) {',
         'function requireEventMetroFence(candidate) {\n  return true;')
       .replace('if (event) await requirePreviewListener(session.metro, event.checkpoint);\n  else await requirePreviewListener(session.metro);', '');
@@ -1586,12 +1591,34 @@ test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isol
           env: { PATH: process.env.PATH, HOME: home, LANG: 'C.UTF-8', TMPDIR: tmpdir() },
           stdio: ['pipe', 'pipe', 'pipe'],
         });
-        let stdout = '', stderr = '';
-        const timer = setTimeout(() => { child.kill('SIGKILL'); reject(Error('SSH_DEMUX timeout')); }, 15000);
-        child.stdout.on('data', d => { stdout += d.toString('utf8'); });
+        let stdout = '', stderr = '', activated = false, settled = false;
+        const activation = `ACTIVE_EVENT_ACTIVATED: generation=${gen} pr=22`;
+        const fail = reason => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          child.kill('SIGKILL');
+          reject(Error(reason));
+        };
+        // The daemon allows 45 seconds to establish receiver readiness. Wait for
+        // its explicit activation result, then separately bound SSH child exit.
+        let timer = setTimeout(() => fail('SSH_DEMUX readiness timeout'), 50000);
+        child.stdout.on('data', d => {
+          stdout += d.toString('utf8');
+          if (!activated && stdout.includes(activation)) {
+            activated = true;
+            clearTimeout(timer);
+            timer = setTimeout(() => fail('SSH_DEMUX exit timeout'), 5000);
+          }
+        });
         child.stderr.on('data', d => { stderr += d.toString('utf8'); });
-        child.once('error', e => { clearTimeout(timer); reject(e); });
-        child.once('close', status => { clearTimeout(timer); resolve({ status, stdout, stderr }); });
+        child.once('error', e => { if (!settled) { settled = true; clearTimeout(timer); reject(e); } });
+        child.once('close', status => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve({ status, stdout, stderr });
+        });
         child.stdin.end(framed);
       });
       assert.equal(res.status, 0, res.stderr.slice(-800));
@@ -1664,8 +1691,19 @@ test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isol
     const pendingPath = join(state, 'active-refresh-pending.json');
     assert.throws(() => recoverInterruptedRefresh(pendingPath, 'fixture-preview', '42', project),
       /ACTIVE_RECOVERY_REQUIRES_NEW_BOOT/);
-    assert.equal(recoverInterruptedRefresh(pendingPath, 'fixture-preview', '42', project,
-      '99999999-9999-4999-8999-999999999999:1'), true);
+    const recoverAfterBoot = () => recoverInterruptedRefresh(pendingPath, 'fixture-preview', '42', project,
+      '99999999-9999-4999-8999-999999999999:1');
+    const beforeRecovery = readFileSync(pendingPath);
+    const occupied = createServer();
+    occupied.listen(metroPort, '127.0.0.1');
+    await once(occupied, 'listening');
+    try {
+      assert.throws(recoverAfterBoot, /ACTIVE_RECOVERY_CUSTODY_DENIED/);
+      assert.deepEqual(readFileSync(pendingPath), beforeRecovery);
+    } finally {
+      await new Promise(resolve => occupied.close(resolve));
+    }
+    assert.equal(recoverAfterBoot(), true);
     assert.equal(existsSync(pendingPath), false);
 
     // Second launch + generation-scoped disarm terminates detached workerPid cleanly.

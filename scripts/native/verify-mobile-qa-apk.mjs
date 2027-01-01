@@ -1,4 +1,4 @@
-import { verifyAcceptanceProjection } from './prepare-mobile-qa-native.mjs';
+import { verifyAcceptanceProjection, verifyQaDebugManifest, verifyStandardMergerReport, QA_DEBUG_REPORT } from './prepare-mobile-qa-native.mjs';
 import { acceptanceContext, validateAcceptance } from './qa-acceptance-scope.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { createRequire } from 'node:module';
@@ -200,6 +200,10 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context,accep
   let projection,parseError; parseString(readFileSync(nativeFiles.manifestSha256,'utf8'),{async:false},(error,value)=>{parseError=error;projection=value;});
   if(parseError)throw Error('Invalid prepared manifest XML.');
   verifyAcceptanceProjection(projection,selectedAcceptance);
+  verifyQaDebugManifest(readFileSync(nativeFiles.debugManifestSha256,'utf8'),selectedAcceptance);
+  if (selectedAcceptance.scope === 'standard') {
+    verifyStandardMergerReport(readFileSync(regular(root,QA_DEBUG_REPORT),'utf8'),root);
+  }
   const wrapper=readFileSync(nativeFiles.wrapperPropertiesSha256,'utf8');
   if(prep.gradleDistributionSha256!==GRADLE.distributionSha256||pinGradleWrapper(wrapper,native.gradleWrapperJarSha256)!==wrapper)throw Error('Gradle wrapper pin changed.');
   verifyDevelopmentBundle(readFileSync(bundle,'utf8'));

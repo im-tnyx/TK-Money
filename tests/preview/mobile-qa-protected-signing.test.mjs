@@ -45,7 +45,9 @@ test('phase credential boundaries exclude keys from inspection and tokens from s
 test('workflow keeps keys in one main-only protected step and final upload follows verification',()=>{
   const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8');
   const parts=workflow.split('\n  sign:\n');
-  assert.equal(parts.length,2);const [build,sign]=parts;
+  assert.equal(parts.length,2);const [build,remaining]=parts;
+  const sign=remaining.split('\n  google_prepare:\n')[0];
+  assert.ok(remaining.includes('\n  google_prepare:\n'));
   assert.doesNotMatch(build,/secrets\.|environment:|MOBILE_SIGNING_ENABLED/);
   assert.match(sign,/needs: \[admit, prepare\]/);
   for(const condition of ["inputs.signing == 'persistent-test'","needs.admit.outputs.signing == 'persistent-test'",

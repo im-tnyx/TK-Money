@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { join } from 'node:path';
+import { verifyStandardMergerReport } from '../../scripts/native/prepare-mobile-qa-native.mjs';
 import { acceptanceContext, bindAcceptance, validateAcceptance, verifyMeasuredAcceptance, ACCEPTANCE_ARTIFACT_KEYS } from '../../scripts/native/qa-acceptance-scope.mjs';
-import { blockResetOnlyQaDeferredSurfaces, verifyResetOnlyQaDeferredSurfaces, verifyAcceptanceProjection, blockQaLocalNetwork } from '../../scripts/native/prepare-mobile-qa-native.mjs';
+import { blockResetOnlyQaDeferredSurfaces, qaDebugManifest, verifyQaDebugManifest, verifyResetOnlyQaDeferredSurfaces, verifyAcceptanceProjection, blockQaLocalNetwork } from '../../scripts/native/prepare-mobile-qa-native.mjs';
 import { verifyPreparation } from '../../scripts/native/compile-mobile-qa-apk.mjs';
 import { verifyCompileEvidence } from '../../scripts/native/verify-mobile-qa-apk.mjs';
 import { publicBuildInfo } from '../../scripts/native/stage-mobile-qa-artifact.mjs';
@@ -31,7 +33,65 @@ const LOCAL={route:'local',scope:'pr47-reset-only'},SHA='a'.repeat(40);
 function measured(){return {...Object.fromEntries(ACCEPTANCE_ARTIFACT_KEYS.map(k=>[k,'b'.repeat(64)])),bundleBytes:200};}
 function fixture(){const x={manifest:{$:{package:'com.tanik'},'uses-permission':[{$:{'android:name':'android.permission.INTERNET'}}],application:[{$:{'android:name':'.MainApplication','android:label':'@string/app_name','android:allowBackup':'false','android:debuggable':'true','android:fullBackupContent':'@xml/tanik_qa_backup_rules','android:dataExtractionRules':'@xml/tanik_qa_data_extraction_rules'},'meta-data':[{$:{'android:name':'expo.modules.updates.ENABLED','android:value':'false'}},{$:{'android:name':'expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH','android:value':'NEVER'}}],activity:[{$:{'android:name':'.MainActivity','android:exported':'true'},'intent-filter':[{action:[{$:{'android:name':'android.intent.action.MAIN'}}],category:[{$:{'android:name':'android.intent.category.LAUNCHER'}}]},{data:[{$:{'android:scheme':'tanik'}}]}]}],service:[{$:{'android:name':'local.Private','android:exported':'false'}}]}]}};blockQaLocalNetwork(x);return x;}
 function tree(tag,value){return {tag,attrs:value.$??{},children:Object.entries(value).filter(([k])=>k!=='$'&&k!=='_').flatMap(([k,a])=>a.filter(n=>n.$?.['tools:node']!=='remove').map(n=>tree(k,n)))};}
-test('scope default is standard hosted and does not mutate manifest',()=>{assert.deepEqual(acceptanceContext(),{route:'hosted',scope:'standard'});const x=fixture(),before=structuredClone(x);verifyAcceptanceProjection(x,acceptanceContext());assert.deepEqual(x,before);});
+const DEBUG_TEMPLATE=`<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+
+    <application android:usesCleartextTraffic="true" tools:targetApi="28" tools:ignore="GoogleAppIndexingWarning" tools:replace="android:usesCleartextTraffic" />
+</manifest>
+`;
+test('scope default is standard hosted and does not mutate the main manifest',()=>{
+  assert.deepEqual(acceptanceContext(),{route:'hosted',scope:'standard'});
+  const x=fixture(),before=structuredClone(x);
+  verifyAcceptanceProjection(x,acceptanceContext());
+  assert.deepEqual(x,before);
+});
+test('pinned Debug overlay excludes only SDK 58 contributors in standard QA and never relabels Reset-only',()=>{
+  const overlay=qaDebugManifest(DEBUG_TEMPLATE,acceptanceContext());
+  verifyQaDebugManifest(overlay,{route:'local',scope:'standard'});
+  assert.deepEqual([...overlay.matchAll(/<uses-permission android:name="([^"]+)" tools:node="remove"/g)].map(m=>m[1]),NAMES);
+  assert.ok(overlay.includes('<service android:name="'+SERVICE+'" tools:node="remove"/>'));
+  assert.equal(qaDebugManifest(DEBUG_TEMPLATE,LOCAL),DEBUG_TEMPLATE);
+  verifyQaDebugManifest(DEBUG_TEMPLATE,LOCAL);
+  assert.throws(()=>verifyQaDebugManifest(overlay,LOCAL));
+  assert.throws(()=>verifyQaDebugManifest(DEBUG_TEMPLATE,acceptanceContext()));
+  for(const text of [overlay.replace(NAMES[0],'other'),overlay.replace(SERVICE,'other'),
+    overlay.replace('remove','replace'),overlay.replace('usesCleartextTraffic','other'),
+    overlay.replace('tools:node','tools:selector="other" tools:node')]){
+    assert.throws(()=>verifyQaDebugManifest(text,acceptanceContext()));
+  }
+  assert.throws(()=>qaDebugManifest(DEBUG_TEMPLATE+' ',acceptanceContext()));
+});
+test('standard SDK merger report must bind every removal to one measured contributor',()=>{
+  const root=join('synthetic','qa');
+  const overlay=join(root,'android/app/src/debug/AndroidManifest.xml');
+  const dependencies=['androidx.biometric:biometric:1.1.0','androidx.biometric:biometric:1.1.0',
+    'com.android.installreferrer:installreferrer:2.2',...Array(16).fill('me.leolin:ShortcutBadger:1.1.22'),
+    'com.google.android.gms:play-services-auth:22.0.0'];
+  const report=[...NAMES,SERVICE].map((name,i)=>[
+    (name===SERVICE?'service#':'uses-permission#')+name,'ADDED from '+overlay+':12:1-34',
+    'REJECTED from ['+dependencies[i]+'] /cache/AndroidManifest.xml:1','\ttools:node',
+  ].join('\n')).join('\n');
+  verifyStandardMergerReport(report,root);
+  for(const changed of [report.replace('22.0.0','22.0.1'),report.replace(overlay,'other'),
+    report.replace('REJECTED','MERGED'),report.replace(NAMES[5],'unused'),report+'\n'+report,
+    report.replace('\ttools:node','REJECTED from [unexpected]\n\ttools:node')]){
+    assert.throws(()=>verifyStandardMergerReport(changed,root));
+  }
+});
+test('standard main rejects app-owned deferred declarations and Reset-only projections',()=>{
+  for(const edit of [
+    x=>x.manifest['uses-permission'].push({$:{'android:name':NAMES[0]}}),
+    x=>x.manifest.application[0].service.push({$:{'android:name':SERVICE}}),
+    x=>x.manifest['uses-permission-sdk-23']=[{$:{'android:name':NAMES[0]}}],
+    x=>blockResetOnlyQaDeferredSurfaces(x,LOCAL.scope),
+  ]) {
+    const x=fixture();edit(x);const before=structuredClone(x);
+    assert.throws(()=>verifyAcceptanceProjection(x,acceptanceContext()));
+    assert.deepEqual(x,before);
+  }
+});
 for(const scope of ['',null,'all','pr47-reset-only ','STANDARD',[],{},false])test('reject malformed scope '+JSON.stringify(scope),()=>{assert.throws(()=>acceptanceContext({route:'local',scope}));});
 test('scope requires local explicit selection and rejects conflicts and extra fields',()=>{assert.throws(()=>acceptanceContext(undefined,'pr47-reset-only'));assert.throws(()=>acceptanceContext(LOCAL,''));assert.throws(()=>acceptanceContext(LOCAL,'standard'));assert.throws(()=>acceptanceContext({...LOCAL,extra:true}));assert.deepEqual(acceptanceContext(LOCAL,'pr47-reset-only'),LOCAL);});
 test('projection has exact 19 targets, exact service, idempotency and unrelated preservation',()=>{const x=fixture(),privateBefore=structuredClone(x.manifest.application[0].service[0]);blockResetOnlyQaDeferredSurfaces(x,LOCAL.scope);const targets=x.manifest['uses-permission'].filter(n=>NAMES.includes(n.$['android:name']));assert.deepEqual(targets.map(n=>n.$['android:name']).sort(),[...NAMES].sort());for(const n of targets)assert.deepEqual(n,{$:{'android:name':n.$['android:name'],'tools:node':'remove'}});assert.deepEqual(x.manifest.application[0].service[0],privateBefore);assert.deepEqual(x.manifest.application[0].service[1],{$:{'android:name':SERVICE,'tools:node':'remove'}});const first=structuredClone(x);blockResetOnlyQaDeferredSurfaces(x,LOCAL.scope);assert.deepEqual(x,first);verifyResetOnlyQaDeferredSurfaces(x);assert.throws(()=>verifyAcceptanceProjection(x,acceptanceContext()));});

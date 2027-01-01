@@ -1,12 +1,38 @@
 {
   "version": "2.0.0",
-  "inputs": [{ "id": "prNumber", "type": "promptString", "description": "Open TK-Money PR number" }],
+  "inputs": [
+    { "id": "prNumber", "type": "promptString", "description": "Open TK-Money PR number" },
+    { "id": "approvedHead", "type": "promptString", "description": "Approved current main HEAD (40 lowercase hex)" },
+    { "id": "approvedTree", "type": "promptString", "description": "Approved current main Git tree (40 lowercase hex)" },
+    { "id": "candidateDirectory", "type": "promptString", "description": "Private candidate artifact directory" }
+  ],
   "tasks": [
     { "label": "Pull Latest PR", "type": "process", "command": "node", "args": ["scripts/codespaces/pull-latest-pr.mjs", "${input:prNumber}"], "problemMatcher": [] },
     { "label": "Start Expo Runner", "type": "process", "command": "node", "args": ["scripts/codespaces/start-codespace-expo.mjs", "--start"], "problemMatcher": [] },
     { "label": "Restart Expo Runner", "type": "process", "command": "node", "args": ["scripts/codespaces/start-codespace-expo.mjs", "--restart"], "problemMatcher": [] },
     { "label": "Expo Runner Status", "type": "process", "command": "node", "args": ["scripts/codespaces/start-codespace-expo.mjs", "--status"], "problemMatcher": [] },
-    { "label": "Stop Expo Runner", "type": "process", "command": "node", "args": ["scripts/codespaces/start-codespace-expo.mjs", "--stop"], "problemMatcher": [] }
+    { "label": "Stop Expo Runner", "type": "process", "command": "node", "args": ["scripts/codespaces/start-codespace-expo.mjs", "--stop"], "problemMatcher": [] },
+    {
+      "label": "Install Android SDK packages (manual)", "type": "process", "command": "/usr/bin/env",
+      "args": ["-i", "HOME=/home/node", "LANG=C.UTF-8", "JAVA_HOME=/opt/tanik-jdk", "ANDROID_HOME=/opt/android-sdk",
+        "PATH=/opt/tanik-android/bin:/opt/tanik-jdk/bin:/usr/bin:/bin", "/opt/tanik-android/scripts/codespaces/install-android-sdk.sh"],
+      "options": { "cwd": "/opt/tanik-android" }, "problemMatcher": []
+    },
+    {
+      "label": "Build unsigned Google development Android APK (manual)",
+      "type": "process", "command": "/opt/tanik-android/scripts/codespaces/android-host.py",
+      "args": ["build", "${input:approvedHead}", "${input:approvedTree}"], "problemMatcher": []
+    },
+    {
+      "label": "Verify unsigned Google development Android APK (manual)",
+      "type": "process", "command": "/opt/tanik-android/scripts/codespaces/android-host.py",
+      "args": ["verify", "${input:approvedHead}", "${input:approvedTree}", "${input:candidateDirectory}"], "problemMatcher": []
+    },
+    {
+      "label": "Start private Android Metro on loopback (manual)",
+      "type": "process", "command": "/opt/tanik-android/scripts/codespaces/android-host.py",
+      "args": ["metro", "${input:approvedHead}", "${input:approvedTree}"], "problemMatcher": []
+    }
   ],
   "options": { "cwd": "${workspaceFolder}" },
   "presentation": { "reveal": "always", "panel": "dedicated", "focus": true }

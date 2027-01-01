@@ -34,6 +34,7 @@ function fixture(t) {
     'exit 0',
   ].join('\n'));
   file(join(sdk, 'platforms/android-37.0/android.jar'), 'synthetic');
+  executable(join(sdk, 'platform-tools/adb'));
   for (const version of ['37.0.0', '36.0.0']) {
     for (const tool of ['apksigner', 'aapt', 'aapt2', 'zipalign']) executable(join(sdk, 'build-tools', version, tool));
   }
@@ -66,6 +67,22 @@ test('Android toolchain preflight preserves all exact package pins and publishes
   assert.match(readFileSync(f.env.GITHUB_STEP_SUMMARY, 'utf8'), /Android toolchain preflight/);
 });
 
+test('Google development explicitly selects JDK 21 while QA default remains JDK 17', linux, t => {
+  const f = fixture(t);
+  f.executable(join(f.bin, 'java'), 'printf \'openjdk version "21.0.9"\\nJDK fixture\\n\' >&2');
+  const result = f.run({ TANIK_GOOGLE_DEV_JDK21: '1', JAVA_HOME_21_X64: f.env.JAVA_HOME_17_X64 });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(readFileSync(f.env.GITHUB_STEP_SUMMARY, 'utf8'), /JDK: openjdk version "21\.0\.9"/);
+});
+
+test('Google JDK selector and version mismatch fail closed', linux, t => {
+  const unsupported = fixture(t);
+  unsupported.failed(unsupported.run({ TANIK_GOOGLE_DEV_JDK21: '2' }), 'Unsupported Google development JDK selector');
+  const wrong = fixture(t);
+  wrong.failed(wrong.run({ TANIK_GOOGLE_DEV_JDK21: '1', JAVA_HOME_21_X64: wrong.env.JAVA_HOME_17_X64 }),
+    'JDK 21 (actual: openjdk version "17.0.21")');
+});
+
 test('SDK install failure identifies exact package and preserves status without continuing', linux, t => {
   const f = fixture(t);
   f.failed(f.run({ MOCK_FAIL_PACKAGE: packages[3] }), 'Install SDK package ' + packages[3], 23);
@@ -82,6 +99,13 @@ test('missing build-tools executable identifies its pinned version and name', li
   const f = fixture(t);
   rmSync(join(f.sdk, 'build-tools/36.0.0/aapt2'));
   f.failed(f.run(), 'Build tools 36.0.0/aapt2 executable');
+});
+
+test('missing platform-tools requires a verified install before isolated Gradle', linux, t => {
+  const f = fixture(t);
+  rmSync(join(f.sdk, 'platform-tools/adb'));
+  f.failed(f.run(), 'SDK platform-tools provisioned before isolated build');
+  assert.deepEqual(readFileSync(f.env.MOCK_INSTALL_LOG, 'utf8').trim().split('\n'), [...packages,'platform-tools']);
 });
 
 test('wrong NDK revision fails closed with the package verification diagnostic', linux, t => {

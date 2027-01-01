@@ -37,8 +37,8 @@ test('devcontainer provisions Git LFS at build time without changing the preview
   assert.equal(config.postStartCommand, 'true');
   assert.equal(config.build.context, '..');
   const dockerfile = read('.devcontainer/Dockerfile');
-  assert.match(dockerfile, /^FROM mcr\.microsoft\.com\/devcontainers\/javascript-node:24-bookworm$/m);
-  assert.match(dockerfile, /apt-get install -y --no-install-recommends git-lfs/);
+  assert.match(dockerfile, /^FROM mcr\.microsoft\.com\/devcontainers\/javascript-node:24-bookworm@sha256:3c8ce4987c62687416c86d803e2bef2a193ed25b370ed4378992c3b154dd65d5$/m);
+  assert.match(dockerfile, /apt-get install -y --no-install-recommends [^\n]*\bgit-lfs\b/);
   assert.match(dockerfile, /git lfs version/);
   assert.match(dockerfile, /trusted-ssh-shell/);
   assert.match(dockerfile, /restricted-preview/);

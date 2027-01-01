@@ -19,6 +19,7 @@ const PATHS={
   gradleWrapperJarSha256:'android/gradle/wrapper/gradle-wrapper.jar',
   bundleSha256:'android/app/src/main/assets/index.android.bundle',
   manifestSha256:'android/app/src/main/AndroidManifest.xml',hostSha256:CANONICAL,
+  debugManifestSha256:'android/app/src/debug/AndroidManifest.xml',
   legacyBackupSha256:'android/app/src/main/res/xml/tanik_qa_backup_rules.xml',
   extractionBackupSha256:'android/app/src/main/res/xml/tanik_qa_data_extraction_rules.xml',
   templateSha256:'node_modules/expo/template.tgz',

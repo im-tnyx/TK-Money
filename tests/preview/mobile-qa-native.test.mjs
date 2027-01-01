@@ -52,6 +52,22 @@ test("manifest permits canonical scheme and dynamic authority, requires backup r
 
 test("manifest rejects production schemes, OTA, shared UID, backup and provider drift", function(){for(const edit of [m=>{m.$['android:sharedUserId']='other';},m=>{m.application[0].$['android:allowBackup']='true';},m=>{m.application[0]['meta-data'][0].$['android:value']='true';},m=>{m.application[0]['meta-data'].push({$:{'android:name':'expo.modules.updates.EXPO_UPDATE_URL','android:value':'https://u.expo.dev/other'}});},m=>{m.application[0].activity[0]['intent-filter'][0].data[0].$['android:scheme']='tanik-qa';},m=>{m.application[0].provider[0].$['android:authorities']='com.tanik.tio.provider';},m=>{m.application[0].provider[0].$['android:authorities']='com.tanik.tio.qa.provider';},m=>{m.application[0].provider[0].$['android:authorities']='${applicationId}.tio.provider';},m=>{m.application[0].provider[0].$['android:authorities']='${applicationId}.tio.qa.provider';},m=>{m.application[0].$['android:dataExtractionRules']='@xml/other';}]){const xml=manifestFixture();edit(xml.manifest);assert.throws(()=>verifyNativeManifest(xml));}});
 
+test('SDK 58 SecureStore backup references are accepted only as a complete prebuild pair', () => {
+  const xml=manifestFixture(),attrs=xml.manifest.application[0].$;
+  attrs['android:fullBackupContent']='@xml/secure_store_backup_rules';
+  assert.throws(()=>verifyNativeManifest(xml));
+  attrs['android:dataExtractionRules']='@xml/secure_store_data_extraction_rules';
+  assert.equal(verifyNativeManifest(xml).$,attrs);
+  assert.throws(()=>verifyNativeManifest(xml,true));
+  attrs['android:backupAgent']='custom';
+  assert.throws(()=>verifyNativeManifest(xml));
+  delete attrs['android:backupAgent'];
+  delete attrs['android:fullBackupContent'];
+  assert.throws(()=>verifyNativeManifest(xml));
+  attrs['android:fullBackupContent']='@xml/other';
+  assert.throws(()=>verifyNativeManifest(xml));
+});
+
 test('generated manifest accepts a literal canonical authority but rejects former QA package', () => {
   const valid=manifestFixture();
   valid.manifest.$.package='com.tanik';

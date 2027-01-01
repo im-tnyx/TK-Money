@@ -232,6 +232,25 @@ test('EAS CLI lock requires exact version and registry sha512 integrity for ever
   assert.throws(() => requireLockedEasCli(manifest, copy), /EAS_CLI_LOCK_VERSION_DENIED/);
 });
 
+test('publisher transitive security updates use declared parent ranges without minimatch overrides', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../../.github/preview-eas-cli/package.json', import.meta.url)));
+  const { packages } = JSON.parse(readFileSync(new URL('../../.github/preview-eas-cli/package-lock.json', import.meta.url)));
+  const semver = createRequire(import.meta.url)('semver');
+  for (const name of ['glob', '@oclif/core']) {
+    const parent = packages['node_modules/'+name];
+    const child = packages['node_modules/'+name+'/node_modules/minimatch'];
+    assert.equal(manifest.overrides[name+'@'+parent.version]?.minimatch, undefined);
+    assert.ok(semver.satisfies(child.version,parent.dependencies.minimatch),name);
+    if(name==='glob') assert.ok(semver.gte(child.version,'11.0.25'));
+  }
+  for (const [name,minimum] of [['cross-spawn','7.1.1'],['js-yaml','3.15.3'],['@isaacs/nonrecursive-glob-match','1.1.11']]) {
+    const version=packages['node_modules/'+name].version;
+    assert.ok(semver.gte(version,minimum),name);
+    const parents=Object.values(packages).filter(parent=>parent.dependencies?.[name]);
+    assert.ok(parents.length>0 && parents.every(parent=>semver.satisfies(version,parent.dependencies[name])),name);
+  }
+});
+
 test('reusable publisher explicitly resolves only the named protected Environment secret', () => {
   const { load } = createRequire(import.meta.url)('js-yaml');
   const caller = load(readFileSync(new URL('../../.github/workflows/expo-pr-preview.yml', import.meta.url), 'utf8'));

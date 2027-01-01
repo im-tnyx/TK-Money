@@ -141,11 +141,15 @@ export function verifyNativeManifest(xml,patched=false){
   const m=xml?.manifest,app=m?.application?.[0],a=app?.$;
   if(m?.application?.length!==1||!a||m.$?.['android:sharedUserId']!==undefined||
     (m.$?.package!==undefined&&m.$.package!==QA_IDENTITY.androidPackage)||
-    a['android:allowBackup']!=='false'||a['android:label']!=='@string/app_name'||
+    a['android:allowBackup']!=='false'||a['android:backupAgent']!==undefined||a['android:label']!=='@string/app_name'||
     !['.MainApplication',QA_IDENTITY.androidPackage+'.MainApplication'].includes(a['android:name']))throw Error('Unexpected QA manifest identity or backup policy.');
   const allowedBackup={'android:fullBackupContent':'@xml/tanik_qa_backup_rules','android:dataExtractionRules':'@xml/tanik_qa_data_extraction_rules'};
+  // Locked SecureStore can contribute both library references during prebuild.
+  // Accept only that exact pair for replacement by QA's all-domain exclusions.
+  const secureStore=a['android:fullBackupContent']==='@xml/secure_store_backup_rules'&&
+    a['android:dataExtractionRules']==='@xml/secure_store_data_extraction_rules';
   for(const [key,value] of Object.entries(allowedBackup)){
-    if(patched?a[key]!==value:a[key]!==undefined)throw Error('Conflicting or missing QA backup rules.');
+    if(patched?a[key]!==value:!secureStore&&a[key]!==undefined)throw Error('Conflicting or missing QA backup rules.');
   }
   if(patched)verifyQaLocalNetworkManifest(xml);
   const values=new Map();
@@ -216,11 +220,58 @@ export function verifyResetOnlyQaDeferredSurfaces(xml) {
   const found=services.filter(x=>x.$['android:name']===RESET_ONLY_SERVICE);
   if (found.length!==1||!isRemoval(found[0],RESET_ONLY_SERVICE)) throw Error('Missing or conflicting deferred service removal.');
 }
+// The Expo SDK 58 Debug overlay is fixed by the reviewed template. Keep the
+// standard policy here, separate from the local-only Reset projection in main.
+const DEBUG_TEMPLATE = 'fb1795032c764d975376e1612ab7022058eca2268a45efbe731a47a5d3ac0f60';
+const debugPermissions = RESET_ONLY_PERMISSIONS.map(name =>
+  '    <uses-permission android:name="'+name+'" tools:node="remove"/>\n').join('');
+const debugService = '>\n        <service android:name="'+RESET_ONLY_SERVICE+'" tools:node="remove"/>\n    </application>';
+function requireDebugTemplate(text) {
+  if (createHash('sha256').update(text).digest('hex') !== DEBUG_TEMPLATE) {
+    throw Error('Unreviewed Expo Debug overlay.');
+  }
+}
+export function qaDebugManifest(template, context) {
+  requireDebugTemplate(template);
+  if (acceptanceContext(context).scope !== 'standard') return template;
+  return template.replace('    <application ',debugPermissions+'    <application ')
+    .replace(' />\n</manifest>',debugService+'\n</manifest>');
+}
+export function verifyQaDebugManifest(text, context) {
+  const template = text.replace(debugPermissions,'').replace(debugService,' />');
+  if (text !== qaDebugManifest(template,context)) throw Error('Debug overlay does not match acceptance scope.');
+}
+// AGP leaves empty declarations when using a selector with tools:node="remove".
+// Require its actual merge provenance as well as checking the final manifest.
+export const QA_DEBUG_REPORT = 'android/app/build/outputs/logs/manifest-merger-debug-report.txt';
+export function verifyStandardMergerReport(report, root) {
+  const lines = report.split(/\r?\n/);
+  const overlay = 'ADDED from '+join(root,'android/app/src/debug/AndroidManifest.xml')+':';
+  for (const name of [...RESET_ONLY_PERMISSIONS,RESET_ONLY_SERVICE]) {
+    const service = name === RESET_ONLY_SERVICE;
+    const label = (service ? 'service#' : 'uses-permission#')+name;
+    let contributor;
+    if (service) contributor = 'com.google.android.gms:play-services-auth:22.0.0';
+    else if (['android.permission.USE_BIOMETRIC','android.permission.USE_FINGERPRINT'].includes(name)) {
+      contributor = 'androidx.biometric:biometric:1.1.0';
+    } else if (name === 'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE') {
+      contributor = 'com.android.installreferrer:installreferrer:2.2';
+    } else contributor = 'me.leolin:ShortcutBadger:1.1.22';
+    const i = lines.indexOf(label);
+    if (i < 0 || i !== lines.lastIndexOf(label) || !lines[i+1]?.startsWith(overlay) ||
+        !lines[i+2]?.startsWith('REJECTED from ['+contributor+'] ') || lines[i+3] !== '\ttools:node') {
+      throw Error('Missing or unexpected manifest contributor for '+name);
+    }
+  }
+}
 export function verifyAcceptanceProjection(xml, context) {
   const c=acceptanceContext(context);
   if (c.scope==='pr47-reset-only') return verifyResetOnlyQaDeferredSurfaces(xml);
   const {permissions,services}=resetProjectionParts(xml);
-  if (permissions.some(x=>RESET_ONLY_PERMISSIONS.includes(x.$['android:name'])&&x.$['tools:node']==='remove') || services.some(x=>x.$['android:name']===RESET_ONLY_SERVICE&&x.$['tools:node']==='remove')) throw Error('Reset-only projection in standard QA.');
+  if (permissions.some(x=>RESET_ONLY_PERMISSIONS.includes(x.$['android:name'])) ||
+      services.some(x=>x.$['android:name']===RESET_ONLY_SERVICE)) {
+    throw Error('Unexpected app-owned deferred surface in standard QA.');
+  }
 }
 export function blockResetOnlyQaDeferredSurfaces(xml, scope) {
   if (scope!=='pr47-reset-only') throw Error('Explicit Reset-only QA scope required.');
@@ -380,9 +431,13 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
   const rules=backupRules();
   writeFileSync(join(resXml,'tanik_qa_backup_rules.xml'),rules.legacy,{flag:'wx'});
   writeFileSync(join(resXml,'tanik_qa_data_extraction_rules.xml'),rules.extraction,{flag:'wx'});
-  if (process.env.TANIK_QA_ACCEPTANCE_SCOPE !== undefined) {
+  if (selectedAcceptance.scope === 'pr47-reset-only') {
     blockResetOnlyQaDeferredSurfaces(xml, process.env.TANIK_QA_ACCEPTANCE_SCOPE);
   }
+  const debugPath=regular(join(android,'app/src/debug/AndroidManifest.xml'),root);
+  const overlay=qaDebugManifest(readFileSync(debugPath,'utf8'),selectedAcceptance);
+  writeFileSync(debugPath,overlay);
+  verifyQaDebugManifest(readFileSync(debugPath,'utf8'),selectedAcceptance);
   await AndroidConfig.Manifest.writeAndroidManifestAsync(manifestPath,xml);
   const readback=await AndroidConfig.Manifest.readAndroidManifestAsync(manifestPath);
   verifyNativeManifest(readback,true);
@@ -402,7 +457,7 @@ export async function prepareNative({workspace,sourceSha,manifestDigest,lockDige
     templateSha256:templateSha,gradleWrapperJarSha256:jarSha,gradleDistributionSha256:GRADLE.distributionSha256,
     bundleSha256:sha256(bundle),bundleBytes:lstatSync(bundle).size,manifestSha256:sha256(manifestPath),hostSha256:sha256(host),
     appConfigSha256:sha256(appPath),appGradleSha256:sha256(gradle),wrapperPropertiesSha256:sha256(wrapper),
-    localNetworkPolicySha256:sha256(localNetworkPolicy),
+    debugManifestSha256:sha256(debugPath),localNetworkPolicySha256:sha256(localNetworkPolicy),
     legacyBackupSha256:sha256(join(resXml,'tanik_qa_backup_rules.xml')),extractionBackupSha256:sha256(join(resXml,'tanik_qa_data_extraction_rules.xml')),
     apkBuilt:false,deviceAccepted:false};
   evidence.acceptance=bindAcceptance(selectedAcceptance,sourceSha,evidence);

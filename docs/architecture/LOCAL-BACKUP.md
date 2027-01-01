@@ -25,12 +25,49 @@ maintenance admission. Complete Reset also requires authoritative Backup Owner
 evidence for provider and recovery obligations. Dedicated Android QA covers
 these paths. Native iOS acceptance remains open.
 
-Standard Expo Go keeps both operations guarded. Its SDK preview cannot supply
-the app-specific credential-presence capability or establish project-scoped
-notification ownership. Unknown inventory remains unknown. For native Reset
-development, use a compatible dedicated Development Build with those capabilities.
-The existing automatic Expo Go Projects card publication from main continues
-to deliver the SDK preview. Backup Part 2 execution remains inactive.
+**PR48 scoped Contents Reset.** On the reviewed SDK 58 Expo Go clients, the
+existing owner can run Contents Reset only after the checks below. Changing a
+manifest, project identifier or button state cannot establish ownership. The
+main-only Projects card publication route and the five-second Hold are unchanged.
+Use only disposable synthetic data. A development server and the published
+Projects card can have different experience scopes. Never move data between them.
+
+1. Require the native ExpoGo module, matching host application and version,
+   platform, SDK runtime, project metadata and preview marker. Android 58.0.7
+   can report bare/null through Constants even inside Go. That combination alone
+   grants no preview capability. iOS 58.0.9 needs independent device acceptance.
+2. Match the native document directory and scope with the approved host sandbox.
+   Android's observed SQLite default is host-wide. Pass the scoped document URI
+   to the [SDK SQLite opener](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/)
+   and verify the main file via SQLite and FileSystem before the schema probe.
+   On iOS require the existing default to match the scoped document path. Keep
+   the one reserved filename and process lease. Never inspect, copy or clear a
+   host-wide database. A missing scoped file with retained enrollment, installation
+   or maintenance evidence stops startup. No implicit migration or fallback.
+3. Verify scoped SecureStore enrollment against both V13 identities, read the
+   scoped preference and maintenance stores, and require an actual empty native
+   schedule inventory. No notification cancellation is permitted by this route.
+   Android filters scheduled requests by experience. iOS can return a broader
+   inventory, so even another experience's schedule can block admission.
+4. Recheck ownership at the exclusive claim, recovery and settlement boundaries.
+   The same maintenance coordinator, atomic receipt, generation and verified
+   preference image apply. A committed operation resumes from evidence. An
+   uncertain attempt without a receipt stays quarantined. The existing seven
+   settings, including custom group labels and Main Currency, survive Contents
+   Reset. The only new account is canonical zero-balance Cash in Main Currency.
+
+**Complete Reset stays unavailable in standard Expo Go.** It lacks the
+app-specific TanikBackupGoogle credential-presence observation. A missing module,
+empty preference store or fresh financial marker cannot certify Backup Owner
+genesis or absence of recovery obligations. Use an eligible dedicated
+`com.tanik` Development Build. Never retrofit lifecycle provenance onto an
+existing V13 file. Backup Part 2 remains inactive.
+
+Source references for the reviewed client versions include the Android
+[scoped context](https://github.com/expo/expo/blob/30c74e524f4140179b6069461aed443c40dd0609/apps/expo-go/android/expoview/src/main/java/host/exp/exponent/utils/ScopedContext.kt),
+the iOS [app manager](https://github.com/expo/expo/blob/30c74e524f4140179b6069461aed443c40dd0609/apps/expo-go/ios/Exponent/Kernel/ReactAppManager/EXReactAppManager.mm)
+and the SDK 58 [SecureStore](https://docs.expo.dev/versions/v58.0.0/sdk/securestore/)
+and [local notification](https://docs.expo.dev/versions/v58.0.0/sdk/notifications/) contracts.
 
 ### Reusable infrastructure and current limits
 

@@ -117,7 +117,17 @@ const requiredFiles = Object.freeze([
   "native-backup-genesis.test.ts",
   "native-framework-genesis-boundary.test.ts"
 ]);
-const expectedCases = 1437; // Reviewed 104-file inventory, including native framework genesis, recovery and receipt compatibility cases; every case must pass.
+// Keep all 1,437 delivered cases in the same 104 files. The six new PR48
+// checks must each pass exactly once, in addition to the aggregate TAP gate.
+const scopedCases = Object.freeze([
+  'selected product Contents Reset lifecycle: expo-contents',
+  'selected product Contents Reset lifecycle: expo-owner-lost',
+  'selected product Contents Reset lifecycle: expo-recovery',
+  'only the verified GO host and an issued reviewed preview can request the Contents capability',
+  'Android Go passes the native scoped URI to SQLite and verifies the canonical main file',
+  'iOS Go never changes the existing SQLite default to a different experience',
+]);
+const expectedCases = 1437 + scopedCases.length;
 const totalKeys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 
 function verifyInventory(actual, expected = requiredFiles) {
@@ -155,6 +165,10 @@ test('Account Data: execute the full owned TypeScript data suite', { timeout: 33
     cwd: root, env, encoding: 'utf8', timeout: 300_000, killSignal: 'SIGKILL', maxBuffer: 16 * 1024 * 1024,
   });
   const totals = verifyResult(result);
+  const passed = [...result.stdout.matchAll(/^ok \d+ - (.+)$/gm)].map(match => match[1]);
+  for (const name of scopedCases) {
+    assert.equal(passed.filter(value => value === name).length, 1, 'Missing or duplicate scoped Reset case: ' + name);
+  }
   console.log('Account Data suite: files=' + files.length + ' ' + totalKeys.map(key => key + '=' + totals[key]).join(' '));
 });
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isExpoGoScopedDatabaseDirectory, isIssuedV10RuntimeAdmission, resolveV10RuntimeAdmission,
+import { expoGoDatabaseLocation, verifyDatabaseList } from '../../src/platform/accounts/expo-go-storage';
+import { isExpoGoContentsCandidate, isScopedExpoGoOwner, isExpoGoScopedDatabaseDirectory, isIssuedV10RuntimeAdmission, resolveV10RuntimeAdmission,
   V10_EXPO_GO_PREVIEW_MARKER } from '../../src/platform/accounts/v10-runtime-admission';
 
 const preview = {
@@ -84,4 +85,59 @@ test('Android scope encoding follows Java URLEncoder and malformed Unicode fails
     "/data/ExponentExperienceData/@owner/a!~*'()/SQLite"), true);
   assert.equal(resolveV10RuntimeAdmission({ ...preview, scopeKey: '\ud800' }), null);
   assert.equal(isExpoGoScopedDatabaseDirectory('android', '\ud800', '/data/SQLite'), false);
+});
+
+const host = { applicationId: 'host.exp.exponent', nativeApplicationVersion: '58.0.7', expoVersion: '58.0.7' };
+const go = { ...preview, expoGoHost: host, executionEnvironment: 'bare', appOwnership: null, expoVersion: undefined };
+
+test('only the verified GO host and an issued reviewed preview can request the Contents capability', () => {
+  const plain = resolveV10RuntimeAdmission(preview)!;
+  assert.equal(isExpoGoContentsCandidate(plain), false);
+  for (const dev of [true, false]) {
+    const permit = resolveV10RuntimeAdmission({ ...go, dev })!;
+    assert.equal(isScopedExpoGoOwner(permit), true);
+    assert.equal(isExpoGoContentsCandidate(permit), true);
+    assert.equal(isExpoGoContentsCandidate({ ...permit }), false);
+    for (const change of [{ owner: 'other' }, { slug: 'other' }, { projectId: 'other' },
+        { manifestRuntimeVersion: 'exposdk:57.0.0' }, { previewMarker: undefined }]) {
+      const other = resolveV10RuntimeAdmission({ ...go, ...change, dev });
+      assert.equal(isExpoGoContentsCandidate(other ?? undefined), false);
+      if (!dev) assert.equal(other, null);
+    }
+  }
+  for (const changes of [{ applicationId: 'com.tanik' }, { expoVersion: undefined },
+    { nativeApplicationVersion: '58.0.8' }, { expoVersion: '58.0.8' }]) {
+    assert.equal(resolveV10RuntimeAdmission({ ...go, expoGoHost: { ...host, ...changes } }), null);
+  }
+  assert.equal(resolveV10RuntimeAdmission({ ...go, platform: 'ios' }), null);
+  assert.equal(resolveV10RuntimeAdmission({ ...go, appOwnership: 'standalone' }), null);
+  assert.equal(resolveV10RuntimeAdmission({ ...go, scopeKey: null }), null);
+});
+
+test('Android Go passes the native scoped URI to SQLite and verifies the canonical main file', () => {
+  const permit = resolveV10RuntimeAdmission(go)!;
+  const root = '/data/data/host.exp.exponent/files';
+  const doc = 'file:///data/user/0/host.exp.exponent/files/ExperienceData/%2540tnyx-23%252Ftanik/';
+  const path = root + '/ExperienceData/%40tnyx-23%2Ftanik/SQLite';
+  assert.deepEqual(expoGoDatabaseLocation(permit, doc, root + '/SQLite'), { directory: doc + 'SQLite', path });
+  assert.throws(() => expoGoDatabaseLocation({ ...permit }, doc, root + '/SQLite'));
+  for (const value of [doc.replace('tanik', 'other'), doc.replace('user/0', 'user/1'),
+    doc.replace('host.exp.exponent', 'other'), doc.replace('%252F', '%2F'), doc + '?q',
+    doc + '#frag', doc + '../', doc.replace('files', 'files/./'), 'file://' + root + '/', 'https://other']) {
+    assert.throws(() => expoGoDatabaseLocation(permit, value, root + '/SQLite'), value);
+  }
+  assert.throws(() => expoGoDatabaseLocation(permit, doc, path.replace('tanik', 'other')));
+  const file = path + '/test.db';
+  verifyDatabaseList([{ name: 'main', file }], file);
+  for (const rows of [[], [{ name: 'temp', file }], [{ name: 'main', file: file + '2' }],
+    [{ name: 'main', file }, { name: 'extra', file }]]) assert.throws(() => verifyDatabaseList(rows, file));
+});
+
+test('iOS Go never changes the existing SQLite default to a different experience', () => {
+  const permit = resolveV10RuntimeAdmission({ ...preview, platform: 'ios', expoVersion: '58.0.9',
+    expoGoHost: { applicationId: 'host.exp.Exponent', nativeApplicationVersion: '58.0.9', expoVersion: '58.0.9' } })!;
+  const document = '/var/mobile/Containers/Data/Application/ABC/Documents/ExponentExperienceData/@tnyx-23/tanik';
+  const path = document + '/SQLite';
+  assert.deepEqual(expoGoDatabaseLocation(permit, 'file://' + document, path), { path, directory: path });
+  assert.throws(() => expoGoDatabaseLocation(permit, 'file://' + document, path.replace('/tanik/', '/other/')));
 });
