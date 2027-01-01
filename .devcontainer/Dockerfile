@@ -21,9 +21,17 @@ RUN apt-get update \
 RUN test "$TARGETARCH" = amd64 \
     && curl -fsSL https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-x64.tar.xz -o /tmp/tanik-node.tar.xz \
     && echo '4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb  /tmp/tanik-node.tar.xz' | sha256sum -c - \
+    && install -d -o root -g root -m 0755 /opt/tanik-android/bin /opt/tanik-android/npm \
+    && tar -xJf /tmp/tanik-node.tar.xz --no-same-owner -C /opt/tanik-android/bin --strip-components=2 node-v24.22.3-linux-x64/bin/node \
     && tar -xJf /tmp/tanik-node.tar.xz -C /usr/local --strip-components=1 \
     && rm /tmp/tanik-node.tar.xz \
-    && npm install --global npm@11.19.1 --no-audit --no-fund \
+    && curl -fsSL https://registry.npmjs.org/npm/-/npm-11.19.1.tgz -o /tmp/tanik-npm.tgz \
+    && echo 'cedb312b1b7f92421a02cfb68b4194e88f8346651dacd6acc5364a25ef5309d4a32b19616a1ff8aff865e7280c0fa5c0835a99f5cd93368991e2a80ec9da75d2  /tmp/tanik-npm.tgz' | sha512sum -c - \
+    && tar -xzf /tmp/tanik-npm.tgz --no-same-owner -C /opt/tanik-android/npm --strip-components=1 \
+    && ln -s ../npm/bin/npm-cli.js /opt/tanik-android/bin/npm \
+    && npm install --global /tmp/tanik-npm.tgz --ignore-scripts --offline --no-audit --no-fund \
+    && rm /tmp/tanik-npm.tgz \
+    && test "$(PATH=/opt/tanik-android/bin:/usr/bin:/bin npm -v)" = 11.19.1 \
     && test "$(node -v)" = v24.22.3 \
     && test "$(npm -v)" = 11.19.1 \
     && test -x "$JAVA_HOME/bin/keytool"
@@ -37,6 +45,24 @@ RUN mkdir -p "$ANDROID_HOME/cmdline-tools" \
     && grep -Eq '^Pkg[.]Revision=19[.]0$' "$ANDROID_HOME/cmdline-tools/latest/source.properties" \
     && mkdir -p /home/node/.gradle /home/node/.npm \
     && chown -R node:node "$ANDROID_HOME" /home/node/.gradle /home/node/.npm
+
+# Non-login Android worker. No sudo grant, setuid launcher, service or build at startup.
+COPY scripts/native/build-google-dev-apk.sh scripts/native/prepare-google-dev-source.sh \
+    scripts/native/prepare-google-dev-native.mjs scripts/native/prepare-mobile-qa-native.mjs \
+    scripts/native/prepare-mobile-qa-workspace.mjs scripts/native/mobile-qa-native-baseline.mjs \
+    scripts/native/compile-mobile-qa-apk.mjs scripts/native/select-mobile-qa-source.mjs \
+    scripts/native/mobile-qa-manifest-policy.mjs scripts/native/mobile-qa-identity.mjs \
+    scripts/native/qa-acceptance-scope.mjs scripts/native/verify-google-dev-apk.py \
+    scripts/native/google-dev-transport.py /opt/tanik-android/scripts/native/
+COPY scripts/codespaces/android-host.py scripts/codespaces/android-main.mjs \
+    scripts/codespaces/install-android-sdk.sh /opt/tanik-android/scripts/codespaces/
+COPY config/expo-project.json config/expo-project.cjs /opt/tanik-android/config/
+COPY app.config.js /opt/tanik-android/
+RUN useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin tkandroid \
+    && chown -R root:root /opt/tanik-android \
+    && chmod -R go-w /opt/tanik-android \
+    && chmod 0755 /opt/tanik-android/scripts/codespaces/android-host.py \
+        /opt/tanik-android/scripts/codespaces/install-android-sdk.sh
 
 # Build trusted entrypoints into the image before any selected PR is admitted.
 COPY scripts/codespaces/trusted-ssh-shell.c /tmp/tk-preview-build/trusted-ssh-shell.c

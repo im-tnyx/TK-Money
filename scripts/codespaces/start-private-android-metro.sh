@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Selected PR Expo config cannot run with the Codespaces identity or credentials.
-# Restore only behind a reviewed root-installed separate-UID host.
+# Only the image-installed worker may run Expo config. No public tunnel.
 set -euo pipefail
-printf 'Private Android Metro blocked: isolated launcher required.\n' >&2
-exit 1
+test "$#" = 2
+exec /opt/tanik-android/scripts/codespaces/android-host.py metro "$1" "$2"

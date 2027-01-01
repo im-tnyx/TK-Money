@@ -9,12 +9,13 @@ test "${JAVA_HOME:?}" = /opt/tanik-jdk
 test "$(id -un)" = node
 test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 
-for package in 'platforms;android-37.0' 'build-tools;37.0.0' 'build-tools;36.0.0' \
+for package in 'platform-tools' 'platforms;android-37.0' 'build-tools;37.0.0' 'build-tools;36.0.0' \
   'ndk;27.1.12297006' 'cmake;3.22.1'; do
   "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --channel=0 --install "$package" </dev/null
 done
 
 test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
+test -x "$ANDROID_HOME/platform-tools/adb"
 for tool in apksigner aapt2 zipalign; do test -x "$ANDROID_HOME/build-tools/37.0.0/$tool"; done
 grep -Eq '^Pkg[.]Revision[[:space:]]*=[[:space:]]*27[.]1[.]12297006[[:space:]]*$' \
   "$ANDROID_HOME/ndk/27.1.12297006/source.properties"
