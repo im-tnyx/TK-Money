@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, chownSync, cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -128,12 +128,15 @@ test('runner-owned Git metadata verifies isolated source despite foreign checkou
   const source = join(dir, 'source'), trusted = join(dir, 'trusted');
   const git = (...args) => spawnSync('git', args, { cwd: source, encoding: 'utf8' });
   try {
-    mkdirSync(source); mkdirSync(trusted);
+    mkdirSync(source, { mode: 0o700 }); mkdirSync(trusted);
     assert.equal(git('init', '-q', '-b', 'main').status, 0);
     assert.equal(git('config', 'user.name', 'Synthetic Fixture').status, 0);
     assert.equal(git('config', 'user.email', 'fixture@example.invalid').status, 0);
     writeFileSync(join(source, 'package-lock.json'), '{}\n');
     writeFileSync(join(source, 'tracked.txt'), 'trusted\n');
+    mkdirSync(join(source, 'sub'));
+    const nested = join(source, 'sub', 'nested.txt');
+    writeFileSync(nested, 'nested\n');
     assert.equal(git('add', '.').status, 0);
     assert.equal(git('-c', 'commit.gpgsign=false', 'commit', '-qm', 'fixture').status, 0);
     const head = git('rev-parse', 'HEAD').stdout.trim();
@@ -163,7 +166,11 @@ test('runner-owned Git metadata verifies isolated source despite foreign checkou
       { encoding: 'utf8', env: foreignEnv(process.env) });
     assert.equal(explicitlyTrusted.status, 0);
     assert.equal(explicitlyTrusted.stdout.trim(), head);
+    const trustedIndex = readFileSync(join(trusted, '.git', 'index'));
     assert.equal(run(...args).status, 0);
+    assert.deepEqual(readFileSync(join(trusted, '.git', 'index')), trustedIndex);
+    chmodSync(source, 0o755);
+    assert.equal(run(...args).status, 1, 'a handoff with a public root is incomplete');
     chmodSync(source, 0o000);
     assert.notEqual(run(...args).status, 0, 'kernel traversal denial must reject verification');
     chmodSync(source, 0o700);
@@ -178,7 +185,86 @@ test('runner-owned Git metadata verifies isolated source despite foreign checkou
     writeFileSync(join(source, 'tracked.txt'), 'mutated\n');
     assert.notEqual(run(...args).status, 0, 'tracked source mutation must fail');
     writeFileSync(join(source, 'tracked.txt'), 'trusted\n');
+    chmodSync(join(source, 'sub'), 0o000);
+    assert.equal(run(...args).status, 1, 'untraversable tracked directory must fail');
+    chmodSync(join(source, 'sub'), 0o700);
+    chmodSync(nested, 0o000);
+    assert.equal(run(...args).status, 1, 'unreadable child must fail');
+    chmodSync(nested, 0o600);
+    rmSync(nested);
+    assert.equal(run(...args).status, 1, 'missing child must fail');
+    writeFileSync(nested, 'nested\n');
+    assert.equal(run(...args).status, 0, 'restored children must verify');
+
+    // Simulate a Git diagnostic independently of kernel permissions and Git version.
+    const bin = join(dir, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'git'), `#!/bin/bash
+export PATH="\${PATH#*:}"
+if [[ "$3" == "$FIXTURE_COMMAND" ]]; then
+  [[ "$FIXTURE_FAILURE" == exit ]] && exit 17
+  printf 'synthetic diagnostic\\n' >&2
+fi
+exec git "$@"
+`, { mode: 0o700 });
+    for (const command of ['rev-parse', 'read-tree', 'status', 'diff-index']) {
+      for (const failure of ['exit', 'diagnostic']) {
+        const result = spawnSync('bash', [launcherPath, ...args], { encoding: 'utf8',
+          env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, FIXTURE_COMMAND: command, FIXTURE_FAILURE: failure } });
+        assert.equal(result.status, 1, `${command} ${failure} must reject`);
+        assert.equal(result.stdout, '');
+      }
+    }
+    assert.deepEqual(readFileSync(join(trusted, '.git', 'index')), trustedIndex);
     const moved = join(dir, 'moved'); renameSync(source, moved); symlinkSync(moved, source);
     assert.notEqual(run(...args).status, 0, 'source path substitution must fail');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+// Opt in only in a disposable Linux container. Drop privileges for every Git,
+// worker and verifier process. No sudo, host accounts or credentials are needed.
+test('two non-root UIDs must hand back a readable, unchanged tracked tree',
+  { skip: process.env.TANIK_TEST_TWO_UIDS !== '1' }, () => {
+    assert.equal(process.platform, 'linux');
+    assert.equal(process.getuid(), 0, 'the fixture needs uid switching inside its container');
+    const runner = 1001, worker = 999;
+    const dir = mkdtempSync(join(tmpdir(), 'tanik-two-uids-'));
+    const source = join(dir, 'source'), sub = join(source, 'sub');
+    const as = (uid, command, args, expectedStatus = 0) => {
+      const result = spawnSync(command, args, { cwd: dir, uid, gid: uid, encoding: 'utf8', timeout: 5000,
+        env: { PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' } });
+      assert.equal(result.status, expectedStatus, result.stderr || command);
+      return result.stdout.trim();
+    };
+    try {
+      chownSync(dir, runner, runner);
+      chmodSync(dir, 0o711);
+      const git = (...args) => as(runner, 'git', ['-C', 'trusted', ...args]);
+      as(runner, 'bash', ['-ec',
+        'mkdir -p trusted/sub; echo "{}" > trusted/package-lock.json; echo original > trusted/sub/nested.txt']);
+      git('init', '-q', '-b', 'main');
+      git('add', '.');
+      git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'fixture');
+      as(runner, 'git', ['clone', '-q', '--no-hardlinks', 'trusted', 'source']);
+      const args = [launcherPath, '--verify-isolated-source', join(dir, 'trusted', '.git'), source,
+        git('rev-parse', 'HEAD'), git('rev-parse', 'HEAD^{tree}'), createHash('sha256').update('{}\n').digest('hex')];
+      const verify = status => assert.equal(as(runner, 'bash', args, status), '');
+      chmodSync(source, 0o700);
+      for (const path of [sub, join(sub, 'nested.txt'), join(source, 'package-lock.json')]) {
+        chownSync(path, worker, worker);
+      }
+      for (const [change, restoredStatus] of [
+        ['echo original > sub/nested.txt', 0],
+        ['echo modified > sub/nested.txt', 1],
+        ['rm sub/nested.txt', 1],
+      ]) {
+        chownSync(source, worker, worker);
+        as(worker, 'bash', ['-ec', `cd source; chmod 755 sub; ${change}; chmod 700 sub`]);
+        verify(1); // Parent cannot verify before reclaiming the checkout root.
+        chownSync(source, runner, runner);
+        verify(1); // Reclaiming just the root must not hide an unreadable child.
+        chmodSync(sub, 0o755);
+        verify(restoredStatus);
+      }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });

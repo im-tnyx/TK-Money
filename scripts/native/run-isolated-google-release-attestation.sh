@@ -2,19 +2,34 @@
 # Trusted-main, no-secret measurement on a fresh runner. Build UID cannot write the receipt.
 set -euo pipefail
 
-verify_isolated_source() {
+verify_isolated_source() (
   local trusted_git=$1 isolated_source=$2 head=$3 tree=$4 lock=$5
-  local actual_head actual_tree actual_lock status
-  # Use runner-owned Git metadata, never the build UID's mutable .git/config.
-  test -d "$isolated_source" && test ! -L "$isolated_source" || return 1
-  test -f "$isolated_source/package-lock.json" && test ! -L "$isolated_source/package-lock.json" || return 1
-  test "$(realpath -e "$isolated_source")" = "$isolated_source" || return 1
-  actual_head=$(git --git-dir="$trusted_git" --work-tree="$isolated_source" rev-parse HEAD) || return 1
-  actual_tree=$(git --git-dir="$trusted_git" --work-tree="$isolated_source" rev-parse 'HEAD^{tree}') || return 1
-  actual_lock=$(sha256sum "$isolated_source/package-lock.json" | cut -d ' ' -f1) || return 1
-  status=$(git --git-dir="$trusted_git" --work-tree="$isolated_source" status --porcelain=v1 --untracked-files=no) || return 1
-  test "$actual_head" = "$head" && test "$actual_tree" = "$tree" && test "$actual_lock" = "$lock" && test -z "$status"
-}
+  local check actual_head actual_tree actual_lock canonical mode
+  local -a repo=(git --git-dir="$trusted_git" --work-tree="$isolated_source")
+  # Only the checkout root is handed back. Never trust the worker's .git/config.
+  [[ -d "$trusted_git" && ! -L "$trusted_git" && -O "$trusted_git" && -G "$trusted_git" ]] || return 1
+  [[ -d "$isolated_source" && ! -L "$isolated_source" && -O "$isolated_source" && -G "$isolated_source" ]] || return 1
+  [[ -f "$isolated_source/package-lock.json" && ! -L "$isolated_source/package-lock.json" ]] || return 1
+
+  # Start without cached file stats and keep the orchestration index untouched.
+  check=$(mktemp -d) || return 1
+  trap 'rm -f -- "$check/index" "$check/index.lock" "$check/log"; rmdir -- "$check"' EXIT
+  export GIT_INDEX_FILE="$check/index" GIT_OPTIONAL_LOCKS=1
+  {
+    canonical=$(realpath -e -- "$isolated_source") || return 1
+    mode=$(stat -c %a -- "$isolated_source") || return 1
+    [[ "$canonical" == "$isolated_source" && "$mode" == 700 ]] || return 1
+    actual_head=$("${repo[@]}" rev-parse HEAD) || return 1
+    actual_tree=$("${repo[@]}" rev-parse 'HEAD^{tree}') || return 1
+    actual_lock=$(sha256sum < "$isolated_source/package-lock.json") || return 1
+    [[ "$actual_head" == "$head" && "$actual_tree" == "$tree" && "$actual_lock" == "$lock  -" ]] || return 1
+    "${repo[@]}" read-tree "$tree" || return 1
+    # Git can exit zero while reporting an unreadable tracked path on stderr.
+    "${repo[@]}" status --porcelain=v1 --untracked-files=no || return 1
+    "${repo[@]}" diff-index --quiet HEAD -- || return 1
+  } > "$check/log" 2>&1 || return 1
+  [[ -f "$check/log" && ! -s "$check/log" ]]
+)
 
 if [[ ${1:-} == --verify-isolated-source ]]; then
   verify_isolated_source "${2:?trusted git dir}" "${3:?isolated source}" "${4:?head}" "${5:?tree}" "${6:?lock}"
