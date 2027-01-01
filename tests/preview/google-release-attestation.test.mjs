@@ -53,7 +53,8 @@ test('trusted job binds a credential-free graph to exact source, lock, toolchain
 
 test('independent measurement rejects missing, partial and prohibited Release graphs at any version', () => {
   for (const graph of ['', 'BUILD SUCCESSFUL\n', 'releaseRuntimeClasspath\n',
-    'releaseRuntimeClasspath\nBUILD FAILED\n',
+    'releaseRuntimeClasspath\nBUILD FAILED\n', 'releaseRuntimeClasspath\nBUILD SUCCESSFUL\n',
+    clean + 'some:other:2 FAILED\n', clean + clean, clean + 'some:other:3 (n)\n',
     ...['androidx.credentials:credentials', 'androidx.credentials:credentials-play-services-auth',
       'com.google.android.libraries.identity.googleid:googleid', 'com.google.android.gms:play-services-auth']
       .flatMap(coordinate => [`${clean}${coordinate}:99.0.0\n`, `${clean}${coordinate} -> 99.0.0\n`,
@@ -84,7 +85,7 @@ test('protected signer depends on independent no-secret job and checks receipt b
 });
 
 test('untrusted PR clean stdout cannot issue a trusted-main attestation', () => {
-  const forged = create('releaseRuntimeClasspath\nBUILD SUCCESSFUL\n');
+  const forged = create(clean.replace('7s', '1s'));
   const prohibited = create(clean + 'com.google.android.gms:play-services-auth:99.0.0\n');
   try {
     // Main is trusted by the admission gate; the parser alone is not a trust proof.

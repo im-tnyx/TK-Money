@@ -29,7 +29,10 @@ def require(condition):
 
 
 def validate_graph(graph):
-    require('releaseRuntimeClasspath' in graph and re.search(r'(?m)^BUILD SUCCESSFUL(?: in .*)?$', graph))
+    require(len(re.findall(r'(?m)^releaseRuntimeClasspath - .+$', graph)) == 1 and
+            len(re.findall(r'(?m)^BUILD SUCCESSFUL(?: in .*)?$', graph)) == 1 and
+            re.search(r'(?m)^\+--- project :expo(?:\s|$)', graph) and
+            not re.search(r'(?m)\bFAILED\b|\(n\)\s*$', graph))
     for coordinate in PROHIBITED:
         # Matches versioned, substituted, unresolved and versionless Gradle coordinates.
         require(not re.search(r'(?<![\w.:-])' + re.escape(coordinate) + r'(?=[:\s]|$)', graph))
@@ -38,7 +41,8 @@ def validate_graph(graph):
 def receipt(graph, head, tree, lock, artifact, orchestration, run, attempt, toolchain, context):
     for value in (head, tree, orchestration):
         require(HEX40.fullmatch(value))
-    require(HEX64.fullmatch(lock) and HEX64.fullmatch(artifact) and head == orchestration and run.isdecimal() and attempt == '1')
+    require(HEX64.fullmatch(lock) and HEX64.fullmatch(artifact) and head == orchestration and
+            re.fullmatch(r'[1-9][0-9]*', run) and attempt == '1')
     require(toolchain == 'node24.22.3-npm11.19.1-jdk21-android37-gradle9.4.1')
     require(context == 'google-backup-dev:android:build:main:ephemeral')
     validate_graph(graph.decode('utf-8', 'strict'))
@@ -62,13 +66,15 @@ def unique_object(pairs):
 
 
 def verify(encoded, digest, expected):
-    require(HEX64.fullmatch(digest) and re.fullmatch(r'[A-Za-z0-9+/]+={0,2}', encoded))
+    require(HEX64.fullmatch(digest) and len(encoded) <= 5464 and re.fullmatch(r'[A-Za-z0-9+/]+={0,2}', encoded))
     raw = base64.b64decode(encoded, validate=True)
     require(hashlib.sha256(raw).hexdigest() == digest and len(raw) < 4096)
     report = json.loads(raw, object_pairs_hook=unique_object)
     require(type(report) is dict and set(report) == KEYS and report['verified'] is True)
     require(report['policy'] == POLICY and report['repository'] == REPOSITORY and report['workflow'] == WORKFLOW)
-    require(HEX64.fullmatch(report['graphSha256']))
+    require(HEX64.fullmatch(report['graphSha256']) and HEX64.fullmatch(report['lock']) and
+            HEX64.fullmatch(report['artifact']) and HEX40.fullmatch(report['head']) and
+            HEX40.fullmatch(report['tree']) and re.fullmatch(r'[1-9][0-9]*', report['run']))
     for key, value in expected.items():
         require(report[key] == value)
     require(report['head'] == report['orchestration'] and report['attempt'] == '1' and

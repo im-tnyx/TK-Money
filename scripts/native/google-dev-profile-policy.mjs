@@ -13,7 +13,12 @@ export const DEVELOPMENT_CERTIFICATE = Object.freeze({
 export function requireDedicatedCertificate(report) {
   const sha1 = [...report.matchAll(/^V2 Signer: certificate SHA-1 digest: ([0-9a-f]{40})$/gm)];
   const sha256 = [...report.matchAll(/^V2 Signer: certificate SHA-256 digest: ([0-9a-f]{64})$/gm)];
-  if (!report.includes('Verified using v2 scheme (APK Signature Scheme v2): true') ||
+  const verified = [...report.matchAll(/^Verified using (v[\d.]+) scheme .*: true$/gm)];
+  if (verified.length !== 1 || verified[0][1] !== 'v2' ||
+      !report.includes('Verified using v2 scheme (APK Signature Scheme v2): true') ||
+      !report.includes('Verified using v1 scheme (JAR signing): false') ||
+      !report.includes('Verified using v3 scheme (APK Signature Scheme v3): false') ||
+      [...report.matchAll(/^Number of signers: (\d+)$/gm)].map(m => m[1]).join(',') !== '1' ||
       sha1.length !== 1 || sha256.length !== 1 ||
       sha1[0][1] !== DEVELOPMENT_CERTIFICATE.sha1 ||
       sha256[0][1] !== DEVELOPMENT_CERTIFICATE.sha256) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -24,6 +24,21 @@ test('only four bounded input entries can be packed and extracted', () => withFi
   assert.equal(command('pack', input, archive).status, 0);
   assert.equal(command('unpack', archive, output).status, 0);
   assert.equal(readdirSync(output).length, 4);
+  assert.notEqual(command('unpack', archive, output).status, 0);
+  assert.notEqual(command('pack', input, archive).status, 0);
+  assert.equal(readFileSync(join(output,'Tanik-debug.apk'),'utf8'), 'synthetic-only');
+  const extra = join(root,'other.apk');
+  linkSync(join(input,'Tanik-debug.apk'),extra);
+  assert.notEqual(command('pack', input, join(root,'linked.zip')).status, 0);
+  rmSync(extra);
+  const alias=join(root,'alias');
+  symlinkSync(input,alias,'dir');
+  assert.notEqual(command('pack', alias, join(root,'alias.zip')).status, 0);
+  const corrupt=join(root,'corrupt.zip');
+  writeFileSync(corrupt,'synthetic invalid archive');
+  const partial=join(root,'partial');
+  assert.notEqual(command('unpack',corrupt,partial).status,0);
+  assert.equal(existsSync(partial),false);
   writeFileSync(join(input, 'unexpected-secret'), 'synthetic-only');
   assert.notEqual(command('pack', input, join(root, 'denied.zip')).status, 0);
 }));
@@ -40,6 +55,8 @@ test('recipient certificate fingerprint is pinned; wrong recipient is denied', (
   writeFileSync(input, 'synthetic-only');
   assert.equal(command('encrypt', input, encrypted, env).status, 0);
   assert.equal(command('decrypt', encrypted, recovered, env).status, 0);
+  assert.notEqual(command('decrypt', encrypted, recovered, env).status, 0);
+  assert.notEqual(command('encrypt', input, encrypted, env).status, 0);
   assert.equal(readFileSync(recovered, 'utf8'), 'synthetic-only');
   assert.notEqual(command('encrypt', input, join(root, 'denied.cms'),
     { ...env, TANIK_TRANSPORT_CERT_SHA256: 'f'.repeat(64) }).status, 0);
@@ -48,6 +65,8 @@ test('recipient certificate fingerprint is pinned; wrong recipient is denied', (
     '-subj', '/CN=synthetic-wrong-recipient', '-keyout', wrongKey, '-out', wrongCert], { stdio: 'ignore', timeout: 10000 });
   assert.notEqual(command('decrypt', encrypted, join(root, 'wrong-output.txt'),
     { ...env, TANIK_TRANSPORT_PRIVATE_KEY_PEM: readFileSync(wrongKey, 'utf8') }).status, 0);
+  assert.equal(existsSync(join(root,'wrong-output.txt')),false);
+  assert.deepEqual(readdirSync(root).filter(name=>name.startsWith('tanik-google-transport-')),[]);
   const altered = Buffer.from(readFileSync(encrypted));
   altered[Math.floor(altered.length / 2)] ^= 1;
   writeFileSync(join(root, 'tampered.cms'), altered);

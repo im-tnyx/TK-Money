@@ -15,13 +15,28 @@ def payload(apk):
         names = archive.namelist()
         if len(names) != len(set(names)):
             raise ValueError('duplicate APK entry')
-        return {name: hashlib.sha256(archive.read(name)).digest() for name in names
-                if not name.startswith('META-INF/')}
+        entries = {}
+        for name in names:
+            digest = hashlib.sha256()
+            with archive.open(name) as stream:
+                while block := stream.read(1024 * 1024):
+                    digest.update(block)
+            entries[name] = digest.digest()
+        return entries
 
 
 def sign(source, output, sdk):
-    if not source.is_file() or output.exists() or source.resolve() == output.resolve():
+    os.umask(0o077)
+    if (source.is_symlink() or not source.is_file() or source.stat().st_nlink != 1 or
+            os.path.lexists(output) or source.resolve() == output.resolve()):
         raise ValueError('invalid signing input')
+    with source.open('rb') as stream:
+        digest = hashlib.sha256()
+        while block := stream.read(1024 * 1024):
+            digest.update(block)
+    if digest.hexdigest() != os.environ['CANDIDATE_SHA256']:
+        raise ValueError('APK changed after admission')
+    before = payload(source)
     encoded = os.environ['ANDROID_DEV_KEYSTORE_BASE64']
     password = os.environ['ANDROID_DEV_KEYSTORE_PASSWORD']
     key_password = os.environ['ANDROID_DEV_KEY_PASSWORD']
@@ -30,27 +45,28 @@ def sign(source, output, sdk):
     key_bytes = base64.b64decode(encoded, validate=True)
     if not 1000 <= len(key_bytes) <= 65536:
         raise ValueError('invalid signing key size')
-    before = payload(source)
-    with tempfile.TemporaryDirectory(prefix='tanik-dev-sign-') as directory:
+    with tempfile.TemporaryDirectory(prefix='tanik-dev-sign-', dir=output.parent) as directory:
+        staged = Path(directory) / 'signed.apk'
         keyfile = Path(directory) / 'development.p12'
         keyfile.write_bytes(key_bytes)
         keyfile.chmod(0o600)
         del key_bytes
         tool = sdk / 'build-tools' / '37.0.0' / 'apksigner'
-        env = dict(os.environ)
-        env.pop('ANDROID_DEV_KEYSTORE_BASE64', None)
+        env = {'PATH': '/usr/bin:/bin', 'JAVA_HOME': os.environ['JAVA_HOME'],
+               'HOME': directory, 'ANDROID_DEV_KEYSTORE_PASSWORD': password,
+               'ANDROID_DEV_KEY_PASSWORD': key_password}
         subprocess.run([str(tool), 'sign', '--ks', str(keyfile), '--ks-type', 'PKCS12',
                         '--ks-key-alias', 'tanik-dbr07c-development',
                         '--ks-pass', 'env:ANDROID_DEV_KEYSTORE_PASSWORD',
                         '--key-pass', 'env:ANDROID_DEV_KEY_PASSWORD',
                         '--v1-signing-enabled', 'false', '--v2-signing-enabled', 'true',
                         '--v3-signing-enabled', 'false', '--v4-signing-enabled', 'false',
-                        '--out', str(output), str(source)], env=env, check=True,
+                        '--out', str(staged), str(source)], env=env, check=True,
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, timeout=180)
-    if before != payload(output):
-        output.unlink(missing_ok=True)
-        raise ValueError('APK payload changed during signing')
+        if before != payload(staged):
+            raise ValueError('APK payload changed during signing')
+        os.link(staged, output)
 
 
 if __name__ == '__main__':
