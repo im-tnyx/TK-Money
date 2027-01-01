@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-export const ACCEPTANCE_ARTIFACT_KEYS = Object.freeze(['appConfigSha256','appGradleSha256','wrapperPropertiesSha256','gradleWrapperJarSha256','bundleSha256','manifestSha256','hostSha256','legacyBackupSha256','extractionBackupSha256','templateSha256','localNetworkPolicySha256']);
+export const ACCEPTANCE_ARTIFACT_KEYS = Object.freeze(['appConfigSha256','appGradleSha256','wrapperPropertiesSha256','gradleWrapperJarSha256','bundleSha256','manifestSha256','debugManifestSha256','hostSha256','legacyBackupSha256','extractionBackupSha256','templateSha256','localNetworkPolicySha256']);
 export function acceptanceContext(input, environmentScope) {
   const c = input === undefined ? {route:'hosted',scope:'standard'} : input;
   if (!c || typeof c !== 'object' || Array.isArray(c) || Object.keys(c).sort().join(',') !== 'route,scope' ||

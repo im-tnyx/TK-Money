@@ -17,7 +17,7 @@ const signerPem="-----BEGIN CERTIFICATE-----\nMIIDMzCCAhugAwIBAgIUZAMob058xMNOal
 const cert="704dc342a89691638e9d8059b58ca210ca4cdb4cf06296dcbe3431a72b3c9687";
 const goodCert="Number of signers: 1\nSigner #1 certificate SHA-256 digest: "+cert+"\n"+signerPem;
 const entries="AndroidManifest.xml\nclasses.dex\nassets/index.android.bundle\nlib/arm64-v8a/libreactnative.so\nlib/arm64-v8a/libhermesvm.so\nlib/x86_64/libreactnative.so\nlib/x86_64/libhermesvm.so\n";
-const digestKeys=["appConfigSha256","appGradleSha256","wrapperPropertiesSha256","gradleWrapperJarSha256","bundleSha256","manifestSha256","hostSha256","legacyBackupSha256","extractionBackupSha256","templateSha256","localNetworkPolicySha256"];
+const digestKeys=["appConfigSha256","appGradleSha256","wrapperPropertiesSha256","gradleWrapperJarSha256","bundleSha256","manifestSha256","debugManifestSha256","hostSha256","legacyBackupSha256","extractionBackupSha256","templateSha256","localNetworkPolicySha256"];
 function metadataFixture(){return {artifactType:{type:'APK'},applicationId:'com.tanik',variantName:'debug',elements:[{outputFile:'app-debug.apk',type:'SINGLE',filters:[],versionName:'0.1.0',versionCode:1}]};}
 const expectedAcceptance = acceptanceContext({route:'hosted',scope:'standard'});
 function preparedFixture(){

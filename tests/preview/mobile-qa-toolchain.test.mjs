@@ -34,6 +34,7 @@ function fixture(t) {
     'exit 0',
   ].join('\n'));
   file(join(sdk, 'platforms/android-37.0/android.jar'), 'synthetic');
+  executable(join(sdk, 'platform-tools/adb'));
   for (const version of ['37.0.0', '36.0.0']) {
     for (const tool of ['apksigner', 'aapt', 'aapt2', 'zipalign']) executable(join(sdk, 'build-tools', version, tool));
   }
@@ -98,6 +99,13 @@ test('missing build-tools executable identifies its pinned version and name', li
   const f = fixture(t);
   rmSync(join(f.sdk, 'build-tools/36.0.0/aapt2'));
   f.failed(f.run(), 'Build tools 36.0.0/aapt2 executable');
+});
+
+test('missing platform-tools requires a verified install before isolated Gradle', linux, t => {
+  const f = fixture(t);
+  rmSync(join(f.sdk, 'platform-tools/adb'));
+  f.failed(f.run(), 'SDK platform-tools provisioned before isolated build');
+  assert.deepEqual(readFileSync(f.env.MOCK_INSTALL_LOG, 'utf8').trim().split('\n'), [...packages,'platform-tools']);
 });
 
 test('wrong NDK revision fails closed with the package verification diagnostic', linux, t => {

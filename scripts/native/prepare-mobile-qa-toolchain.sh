@@ -47,6 +47,10 @@ for package in 'platforms;android-37.0' 'build-tools;37.0.0' 'build-tools;36.0.0
   check "Install SDK package $package" "$sdk" --sdk_root="$ANDROID_HOME" --channel=0 --install "$package" </dev/null
 done
 check 'Android platform android-37.0 android.jar exists and is nonempty' test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
+if [[ ! -x "$ANDROID_HOME/platform-tools/adb" ]]; then
+  check 'Install missing platform-tools' "$sdk" --sdk_root="$ANDROID_HOME" --channel=0 --install platform-tools </dev/null
+fi
+check 'SDK platform-tools provisioned before isolated build' test -x "$ANDROID_HOME/platform-tools/adb"
 for version in 37.0.0 36.0.0; do
   for tool in apksigner aapt aapt2 zipalign; do
     check "Build tools $version/$tool executable" test -x "$ANDROID_HOME/build-tools/$version/$tool"
