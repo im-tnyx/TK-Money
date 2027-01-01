@@ -13,7 +13,7 @@ For an ordinary installable QA build, use the [standard QA guide](MOBILE-QA-BUIL
    git status --porcelain=v1 --untracked-files=all
    ```
 3. Review image provenance and the public Expo identity inputs `EXPO_OWNER`, `EXPO_SLUG` and `EAS_PROJECT_ID`. Use the existing account, slug and project. Keep private keys, tokens, signing and financial data out of this environment. Do not run a task from an unreviewed workspace. After switching to a PR for Live Preview, use a separate reviewed main workspace for Android.
-4. The worker must have a separately reviewed noninteractive launch mapping from `node` to the image-installed host as the non-login `tkandroid` user only. The image grants no new sudo privilege. A stock environment without this mapping stops before executing app tooling. Do not grant general sudo, change file ownership, run as root or fall back to the ambient user. Hosted Codespaces acceptance and provisioning remain pending.
+4. The worker must have a separately reviewed noninteractive launch mapping from `node` to the image-installed host as the non-login `tkandroid` user only. The image grants no new sudo privilege. A stock environment without this mapping stops before executing app tooling. The worker refuses to run if it can read or traverse the operator or preview user's home directory. Keep any separately mounted workspace free of private files. Do not grant general sudo, change file ownership, run as root or fall back to the ambient user. Hosted Codespaces acceptance and provisioning remain pending.
 
 Both lifecycle hooks stay inert. The [manual Expo Go Live and Stop route](EXPO-PREVIEW.md) and its SSH guard retain ports 8081–8085. Port 8086 is private with auto-forwarding ignored.
 

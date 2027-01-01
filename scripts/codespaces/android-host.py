@@ -130,6 +130,9 @@ def worker(action, head, tree, identity, temp, env):
     user = pwd.getpwnam('tkandroid')
     require(os.getuid() == user.pw_uid != 0 and os.getgid() == user.pw_gid)
     require(set(os.getgroups()) <= {user.pw_gid} and user.pw_shell == '/usr/sbin/nologin')
+    for account in ('node', 'tkpreview'):
+        home = Path(pwd.getpwnam(account).pw_dir)
+        require(home.is_dir() and not os.access(home, os.R_OK) and not os.access(home, os.X_OK))
     # No shared dependency state, reusable login, writable tools or concurrent workers.
     for path in (SDK, SDK/'build-tools/37.0.0/aapt2', SDK/'platforms/android-37.0/android.jar',
                  SDK/'platform-tools/adb', SDK/'ndk/27.1.12297006', SDK/'cmake/3.22.1/bin/cmake',

@@ -64,6 +64,9 @@ test('manual Android tasks use an image-installed host without granting new priv
   }
   assert.ok(build.includes(entry) && metro.includes(entry));
   assert.match(dockerfile,/--shell \/usr\/sbin\/nologin tkandroid/);
+  assert.match(dockerfile,/chmod 0700 \/home\/node/);
+  assert.match(host,/for account in \('node', 'tkpreview'\)/);
+  assert.match(host,/not os\.access\(home, os\.R_OK\) and not os\.access\(home, os\.X_OK\)/);
   assert.match(dockerfile,/sha512sum -c/);
   assert.doesNotMatch(dockerfile,/NOPASSWD|sudoers.d\/tkandroid|chmod [46][0-9]{3} .*android/);
   assert.doesNotMatch(host+metro+build,/ANDROID_DEV_KEYSTORE|ANDROID_KEYSTORE|KEY_PASSWORD|--ks-pass|secrets[.]|--tunnel|--lan/);

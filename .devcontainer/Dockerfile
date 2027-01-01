@@ -59,6 +59,7 @@ COPY scripts/codespaces/android-host.py scripts/codespaces/android-main.mjs \
 COPY config/expo-project.json config/expo-project.cjs /opt/tanik-android/config/
 COPY app.config.js /opt/tanik-android/
 RUN useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin tkandroid \
+    && chmod 0700 /home/node \
     && chown -R root:root /opt/tanik-android \
     && chmod -R go-w /opt/tanik-android \
     && chmod 0755 /opt/tanik-android/scripts/codespaces/android-host.py \
