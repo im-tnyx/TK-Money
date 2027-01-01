@@ -10,14 +10,15 @@ import { BACKUP_PREFERENCE_KEYS } from '../../data/backup/preference-keys';
 import { openVerifiedLocalExpoReminderApi } from '../reminders/native-payment-reminder-scheduler';
 import { createSyntheticNativePaymentReminderScheduler } from '../reminders/native-payment-reminder-scheduler';
 import { createDeviceReminderContextReader, readDeviceReminderNow } from '../reminders/device-reminder-context';
-import { createReservedSyntheticConnectionOpener, getOrCreateSyntheticComposition,
+import { createReservedSyntheticConnectionOpener, getOrCreateSyntheticComposition, verifySelectedExpoGoFile,
   retireSyntheticV3ForRestart } from '../../data/sqlite/native-database';
 import type { SqliteDriver } from '../../data/sqlite/database';
 import { createIsolatedV10AccountComposition,
   createV11DevelopmentAccountComposition, V11_REMINDER_STARTUP_POLICY } from './isolated-account-upgrade-orchestrator';
 import { withVerifiedInitialMainCurrency } from '../../data/preferences/currency-preference';
-import { isIssuedV10RuntimeAdmission, type V10RuntimeAdmission } from './v10-runtime-admission';
-import { openNativeFreshEnrollment } from './native-installation-identity';
+import { isExpoGoContentsCandidate, isIssuedV10RuntimeAdmission, isScopedExpoGoOwner,
+  type V10RuntimeAdmission } from './v10-runtime-admission';
+import { openNativeFreshEnrollment, type FreshEnrollment } from './native-installation-identity';
 import { createMaintenanceIntentStore } from '../../data/maintenance/intent-store';
 import { isTerminalMaintenance, isUnattemptedReset, type MaintenanceIntent } from '../../data/maintenance/coordinator';
 import { claimSelectedNativeNotificationMaintenance } from '../reminders/native-maintenance-notifications';
@@ -30,14 +31,31 @@ import { readNativeBackupLifecycleStatus } from '../backup/native-lifecycle-stat
 export const retireNativeV3ForRestart = retireSyntheticV3ForRestart;
 
 async function verifiedResetInventory(admission?: V10RuntimeAdmission) {
-  if (!admission || admission.kind !== 'development' || admission.scopeKey !== null) throw new Error('Dedicated Reset runtime required');
-  const [{ applicationId }, { default: Constants }] = await Promise.all([import('expo-application'), import('expo-constants')]);
-  if (applicationId !== 'com.tanik' || Constants.executionEnvironment === 'storeClient') throw new Error('Dedicated application identity unavailable');
+  if (!isIssuedV10RuntimeAdmission(admission)) throw new Error('Reset admission unavailable');
+  if (isScopedExpoGoOwner(admission)) {
+    if (!isExpoGoContentsCandidate(admission) || !await verifySelectedExpoGoFile(admission)) {
+      throw new Error('Scoped Reset owner unavailable');
+    }
+  } else {
+    if (admission.kind !== 'development' || admission.scopeKey !== null) throw new Error('Dedicated Reset runtime required');
+    const [{ applicationId }, { default: Constants }] = await Promise.all([import('expo-application'), import('expo-constants')]);
+    if (applicationId !== 'com.tanik' || Constants.executionEnvironment === 'storeClient') throw new Error('Dedicated application identity unavailable');
+  }
   const notifications = openVerifiedLocalExpoReminderApi(admission.platform, admission);
   return async () => {
     const rows = await notifications.getAllScheduledNotificationsAsync();
     return Array.isArray(rows) && rows.length === 0;
   };
+}
+
+/** Read only. A public manifest, a missing marker or a matching database ID
+ * alone can never authorize cleanup of the selected file. */
+async function verifyExpoGoEnrollment(admission: V10RuntimeAdmission, expected: Pick<FreshEnrollment, 'databaseId'> & Partial<FreshEnrollment>) {
+  if (!isExpoGoContentsCandidate(admission) || !await verifySelectedExpoGoFile(admission)) return false;
+  const enrollment = await openNativeFreshEnrollment();
+  const marker = await enrollment.readMarker();
+  return !!marker && expected.databaseId === marker.databaseId &&
+    (expected.installationId === undefined || expected.installationId === marker.installationId) && await enrollment.verify(marker);
 }
 
 export function getNativeV10AccountCandidate() {
@@ -72,6 +90,8 @@ export function getNativeV10DevelopmentOwner(admission?: V10RuntimeAdmission) {
         import('@react-native-async-storage/async-storage'), verifiedResetInventory(admission)]);
       const preference = await claimNativeMaintenancePreferences(storage);
       try {
+        if (isScopedExpoGoOwner(admission) && (intent.kind !== 'reset-financial' ||
+            !await verifyExpoGoEnrollment(admission, { databaseId: intent.scope }))) throw new Error('Reset owner unavailable');
         if (!await inventoryEmpty()) throw new Error('Notification inventory uncertain');
         await createMaintenanceIntentStore(storage, intent.scope).saveIntent({ ...intent, phase: 'abandoned' }, intent);
       } finally { preference.releaseVerified(); }
@@ -84,7 +104,9 @@ export function getNativeV10DevelopmentOwner(admission?: V10RuntimeAdmission) {
         async random() { return Array.from(await crypto.getRandomBytesAsync(16), x => x.toString(16).padStart(2, '0')).join(''); },
         inventoryEmpty,
         readPreferences: async () => storage.multiGet([...BACKUP_PREFERENCE_KEYS]),
-        readBackupStatus: readNativeBackupLifecycleStatus,
+        ...(isScopedExpoGoOwner(admission)
+          ? { verifyContentsOwner: (identity: FreshEnrollment) => verifyExpoGoEnrollment(admission, identity) }
+          : { readBackupStatus: readNativeBackupLifecycleStatus }),
         claimPreferences: () => claimNativeMaintenancePreferences(storage),
         scratch: openMemoryValidation, targetScratch: openResetTargetScratch,
       };
@@ -112,6 +134,8 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
       storage: { getItem(key: string): Promise<string | null>; setItem(key: string, value: string): Promise<void> };
       now(): string; random(): Promise<string>; inventoryEmpty(): Promise<boolean>;
       readPreferences(): Promise<PreferenceSnapshot>;
+      /** When present, this runtime supports Contents Reset only. */
+      verifyContentsOwner?(identity: FreshEnrollment): Promise<boolean>;
       readBackupStatus?(identity: { installationId: string; databaseId: string }): Promise<BackupLifecycleStatus>;
       claimPreferences(): Promise<Awaited<ReturnType<typeof claimNativeMaintenancePreferences>>>;
       scratch(): Promise<SqliteDriver>;
@@ -208,6 +232,8 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
       const store = createMaintenanceIntentStore(native.storage, databaseId);
       const pending = await store.loadIntent();
       if (recovering && (!pending || pending.kind === 'restore' || pending.databaseAttempted !== true)) return false;
+      if (native.verifyContentsOwner && (recovering ? pending?.kind : issued?.kind) !== 'reset-financial') return false;
+      if (native.verifyContentsOwner && identity && !await native.verifyContentsOwner(identity)) return false;
       if (expectedKind && pending?.kind !== expectedKind) return false;
       if (recovering && pending && pending.kind !== 'restore') retryKind = pending.kind;
       if (!recovering && (!identity || !issued || binding !== issued || issued.databaseId !== identity.databaseId || issued.generation !== identity.generation ||
@@ -225,6 +251,8 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
           await cancelUnstarted(unchanged ? null : observed, async () => {
             if (JSON.stringify(await store.loadIntent()) !== JSON.stringify(observed)) throw new Error('Maintenance intent changed');
             if (!unchanged && observed && observed.phase !== 'abandoned') {
+              if (native.verifyContentsOwner && (observed.kind !== 'reset-financial' ||
+                  !identity || !await native.verifyContentsOwner(identity))) throw new Error('Reset owner unavailable');
               if (!await native.inventoryEmpty()) throw new Error('Notification inventory uncertain');
               await store.saveIntent({ ...observed, phase: 'abandoned' }, observed);
             }
@@ -237,6 +265,9 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
       const preference = heldPreference ?? await native.claimPreferences();
       heldPreference = preference;
       const actual = await claim.read(readV13Identity);
+      const inventoryEmpty = async () => (!native.verifyContentsOwner ||
+        (actual.databaseId === databaseId && await native.verifyContentsOwner(actual))) && await native.inventoryEmpty();
+      if (native.verifyContentsOwner && !await inventoryEmpty()) throw new Error('Reset owner changed');
       const receipt = recovering ? await claim.read(session => session.first<MaintenanceReceipt>(
         'SELECT version,status,operationId,scope,kind,databaseId,generation,createdAt,sourceDigest,targetDigest,artifactId FROM reset_operation_receipts WHERE operationId=?', [operationId])) : null;
       const generation = recovering ? receipt?.generation : actual.generation;
@@ -254,16 +285,16 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
         readPreferences: preference.read, identity: { databaseId, generation }, at,
         holdBinding: () => binding,
         ports: {
-          scope: databaseId, prerequisites: async () => current() && await native.inventoryEmpty() &&
+          scope: databaseId, prerequisites: async () => current() && await inventoryEmpty() &&
             (!complete || await eligible() && live()) ? [] : ['Native eligibility unavailable'],
           async claimExclusive() { if (!current()) throw new Error('Maintenance claim unavailable'); }, isCurrent: current,
           loadIntent: store.loadIntent, saveIntent: store.saveIntent,
-          async cleanupNotifications() { return await native.inventoryEmpty() ? 'verified-clean' : 'uncertain'; },
-          async reconcileNotifications() { return await native.inventoryEmpty() ? 'verified' : 'uncertain'; },
+          async cleanupNotifications() { return await inventoryEmpty() ? 'verified-clean' : 'uncertain'; },
+          async reconcileNotifications() { return await inventoryEmpty() ? 'verified' : 'uncertain'; },
           async replaceAndVerifyGeneration() { const intent = await store.loadIntent(); if (!intent) throw new Error('Intent unavailable'); await claim.advance(intent); },
           async releaseVerified() {
             const intent = await store.loadIntent();
-            if (!intent || !await native.inventoryEmpty() || JSON.stringify(await preference.read()) !== JSON.stringify(intent.preferences)) throw new Error('Completion unavailable');
+            if (!intent || !await inventoryEmpty() || JSON.stringify(await preference.read()) !== JSON.stringify(intent.preferences)) throw new Error('Completion unavailable');
             settlement = { operationId, kind: intent.kind as ResetHoldBinding['kind'],
               claim, preference, claimState: 'held', runtimeReleased: false, intent };
             retryKind = settlement.kind;
@@ -326,6 +357,7 @@ export function createSelectedContentsReset(owner: ReturnType<typeof createV11De
       try {
         const native = await load(), identity = await owner.inspectMaintenanceIdentity();
         if (!identity || !await native.inventoryEmpty()) return false;
+        if (native.verifyContentsOwner && (kind !== 'reset-financial' || !await native.verifyContentsOwner(identity))) return false;
         if (kind === 'reset-app') {
           const observed = native.readBackupStatus ? await native.readBackupStatus(identity) : unknownBackupStatus();
           if (epoch !== stamp || busy) return false;

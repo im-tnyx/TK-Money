@@ -178,11 +178,12 @@ import { createSelectedContentsReset } from '../../src/platform/accounts/native-
 import { createResetTargetScratch } from '../../src/platform/backup/native-data-management';
 import { createResetHold } from '../../src/data/maintenance/reset-hold';
 
-for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted', 'duplicate', 'complete', 'interrupted-complete', 'stale-complete', 'live-sync-failure', 'registration-replaced', 'release-interrupted', 'scratch-failure', 'expired-hold', 'navigation-interrupted', 'before-attempt', 'attempt-response-lost', 'commit-response-lost'] as const) {
+for (const mode of ['expo-contents', 'expo-owner-lost', 'expo-recovery', 'success', 'notifications', 'unknown-native', 'interrupted', 'duplicate', 'complete', 'interrupted-complete', 'stale-complete', 'live-sync-failure', 'registration-replaced', 'release-interrupted', 'scratch-failure', 'expired-hold', 'navigation-interrupted', 'before-attempt', 'attempt-response-lost', 'commit-response-lost'] as const) {
   test('selected product Contents Reset lifecycle: ' + mode, () => fixture(async path => {
     const values = new Map<string, string>();
     const enrollment = createFreshEnrollment({ read: async key => values.get(key) ?? null,
       async write(key, value) { values.set(key, value); }, async random(size) { return new Uint8Array(size).fill(values.size + 1); } });
+    const scoped = mode.startsWith('expo-');
     const completeMode = mode === 'complete' || mode === 'interrupted-complete' || mode === 'stale-complete' || mode === 'live-sync-failure' || mode === 'registration-replaced' || mode === 'release-interrupted';
     const stored = new Map<string, string>();
     const storage = { getItem: async (key: string) => stored.get(key) ?? null,
@@ -205,20 +206,27 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
       });
     let selected = compose();
     let prefs = BACKUP_PREFERENCE_KEYS.map((key, i) => [key, i === 0 ? JSON.stringify(defaultCurrencyPreferences()) : null] as const);
-    if (mode === 'complete' || mode === 'interrupted-complete') {
+    if (scoped || mode === 'complete' || mode === 'interrupted-complete') {
       prefs = prefs.map(([key,value], i) => [key, i === 0 ? JSON.stringify({ ...defaultCurrencyPreferences(), mainCode: 'USD' }) :
         i === 1 ? 'dark' : i === 2 ? 'glass' : i === 3 ? 'blue' : i === 4 ? 'nunito' : i === 5 ? 'off' :
         JSON.stringify({ version: 1, nextId: 2, groups: [{ id: 'custom-1', name: 'Synthetic' }] })] as const);
     }
+    const originalPreferences = structuredClone(prefs);
+    let checks = 0;
     let staleStatus = false, now = 0, waitForStatus: Promise<void> | undefined;
     let blurRoute: (() => void) | undefined;
-    let random = 0, inventoryCalls = 0, prefHeld = false, disposed = 0, interruption = mode === 'interrupted' || mode === 'interrupted-complete' || mode === 'commit-response-lost';
+    let random = 0, inventoryCalls = 0, prefHeld = false, disposed = 0, interruption = mode === 'expo-recovery' || mode === 'interrupted' || mode === 'interrupted-complete' || mode === 'commit-response-lost';
     const lifecycle = createBackupOwnerLifecycle(storage, async () => ({ provider: staleStatus ? 'UNKNOWN' : 'VERIFIED_ABSENT',
       backupObligations: 'VERIFIED_ABSENT', recoveryObligations: 'VERIFIED_ABSENT', pendingBackup: 'VERIFIED_ABSENT', automaticBackup: 'VERIFIED_ABSENT' }));
     const native = async () => {
       if (mode === 'unknown-native') throw new Error('Synthetic native capability unavailable');
       return { storage, now: () => '2026-12-13T00:00:00.000Z', random: async () => (++random).toString(16).padStart(32, '0'),
+        verifyContentsOwner: scoped ? async (identity: { installationId: string; databaseId: string }) => {
+          checks++;
+          return !(mode === 'expo-owner-lost' && prefHeld) && await enrollment.verify(identity);
+        } : undefined,
         async readBackupStatus(identity: { installationId: string; databaseId: string }) {
+          assert.equal(scoped, false, 'a scoped operation must never enter dedicated Complete admission');
           if (completeMode) { await waitForStatus; return lifecycle.status(identity); }
           return { provider: mode === 'success' ? 'VERIFIED_PRESENT' as const : 'UNKNOWN' as const,
           backupObligations: 'UNKNOWN' as const, recoveryObligations: 'UNKNOWN' as const,
@@ -293,7 +301,7 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
       const hold = createResetHold({ now: () => now, binding: reset.getBinding, active: () => true, soft() {},
         schedule(callback) { tick = callback; return () => { tick = undefined; }; },
         confirmed(value) {
-          if (mode === 'interrupted' || mode === 'interrupted-complete') {
+          if (mode === 'expo-recovery' || mode === 'interrupted' || mode === 'interrupted-complete') {
             const original = storage.setItem;
             const interruptedPhase = mode === 'interrupted-complete' ? 'preferences' : 'generation';
             storage.setItem = async (key, raw) => { if (JSON.parse(raw).phase === interruptedPhase) throw new Error('Synthetic interrupted reconcile'); await original(key, raw); };
@@ -334,7 +342,7 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
         assert.equal(writtenReceipt, false);
         return;
       }
-      if (mode === 'stale-complete' || mode === 'scratch-failure' || mode === 'expired-hold' || mode === 'navigation-interrupted') {
+      if (mode === 'expo-owner-lost' || mode === 'stale-complete' || mode === 'scratch-failure' || mode === 'expired-hold' || mode === 'navigation-interrupted') {
         assert.equal(await task, false);
         assert.equal(prefHeld, false);
         assert.equal((await selected.inspectMaintenanceIdentity())?.generation, 0);
@@ -378,6 +386,7 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
           assert.equal(syncCalls, 0);
           reset.bindLiveSynchronization(synchronize);
         }
+        if (scoped) assert.equal(await reset.resume('reset-app'), false);
         assert.equal(await reset.resume(), true);
       }
       assert.equal(selected.getSnapshot().status, 'runtime');
@@ -389,6 +398,11 @@ for (const mode of ['success', 'notifications', 'unknown-native', 'interrupted',
         assert.equal(syncCalls, mode === 'live-sync-failure' || mode === 'registration-replaced' ? 2 : 1);
         assert.equal(JSON.parse(prefs[0][1]!).mainCode, 'INR');
         assert.deepEqual(prefs.slice(1).map(row => row[1]), ['system', 'solid', 'green', 'system', 'on', JSON.stringify({ version: 1, nextId: 1, groups: [] })]);
+      }
+      if (scoped) {
+        assert.deepEqual(prefs, originalPreferences);
+        assert.equal(await enrollment.verify(identity!), true);
+        assert.ok(checks >= 6);
       }
       assert.ok(inventoryCalls >= 4);
       await selected.close();

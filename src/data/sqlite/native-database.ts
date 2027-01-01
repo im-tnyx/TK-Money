@@ -1,8 +1,10 @@
 import { CASH_JOURNAL_MIGRATIONS } from './cash-journal-migrations';
 import { createSqliteDatabase, SqliteFoundationError, type SqliteDriver } from './database';
 import { createExpoSqliteOpener, type ExpoSqliteLocation, type ExpoSqliteOpen } from './expo-driver';
-import { isExpoGoScopedDatabaseDirectory, isIssuedV10RuntimeAdmission,
+import { isExpoGoScopedDatabaseDirectory, isIssuedV10RuntimeAdmission, isScopedExpoGoOwner,
   type V10RuntimeAdmission } from '../../platform/accounts/v10-runtime-admission';
+import { readExpoGoLocation, verifyDatabaseList } from '../../platform/accounts/expo-go-storage';
+import { assertNoRetainedExpoGoInstallation } from '../../platform/accounts/native-installation-identity';
 
 /** Actual package binding. The locked SDK declaration must satisfy our adapter contract. */
 const openNativeDatabase: ExpoSqliteOpen = async (name, options, directory) => {
@@ -198,9 +200,32 @@ async function openReservedSyntheticRaw(): Promise<SqliteDriver> {
   return createExpoSqliteOpener(openNativeDatabase, { name: SYNTHETIC_CASH_DATABASE_NAME, directory: defaultDatabaseDirectory })();
 }
 
+const openedExpoGoFiles = new WeakMap<V10RuntimeAdmission, string>();
+
+export async function verifySelectedExpoGoFile(admission: V10RuntimeAdmission) {
+  const name = SYNTHETIC_V10_DEVELOPMENT_DATABASE_NAME;
+  const { path, file, preview } = await readExpoGoLocation(admission, name);
+  return preview && openedExpoGoFiles.get(admission) === path + '/' + name && file.exists && file.size > 0;
+}
+
 /** Fixed independent filename, same private SDK directory and canonical runtime lease.
  * No retained-file read, copy, reset, fallback or production location is selected. */
 async function openV10DevelopmentSyntheticRaw(admission?: V10RuntimeAdmission): Promise<SqliteDriver> {
+  if (isScopedExpoGoOwner(admission)) {
+    const name = SYNTHETIC_V10_DEVELOPMENT_DATABASE_NAME;
+    const { directory, path, file } = await readExpoGoLocation(admission, name);
+    const expected = path + '/' + name;
+    const previous = openedExpoGoFiles.get(admission);
+    if (previous && (expected !== previous || !file.exists)) throw new SqliteFoundationError('unusable');
+    if (!file.exists) await assertNoRetainedExpoGoInstallation();
+    const driver = await createExpoSqliteOpener(openNativeDatabase, { name, directory })();
+    try {
+      verifyDatabaseList(await driver.all('PRAGMA database_list', []), expected);
+      if (!file.exists) throw new SqliteFoundationError('unusable');
+      openedExpoGoFiles.set(admission, expected);
+      return driver;
+    } catch (error) { await driver.close(); throw error; }
+  }
   const { defaultDatabaseDirectory } = await import('expo-sqlite');
   if (typeof defaultDatabaseDirectory !== 'string' || !defaultDatabaseDirectory.trim()) throw new Error('Synthetic directory unavailable');
   if (admission?.kind === 'expo-go-preview' && (!admission.scopeKey ||

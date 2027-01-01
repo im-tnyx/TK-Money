@@ -119,17 +119,32 @@ export async function openNativeInstallationIdentity() {
   });
 }
 
-export async function openNativeFreshEnrollment() {
+async function nativeEnrollmentPort(): Promise<FreshEnrollmentPort> {
   const sdk = await import('expo-secure-store');
   const crypto = await import('expo-crypto');
   const options = { keychainService: KEY, keychainAccessible: sdk.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
     requireAuthentication: false } as const;
   if (!await sdk.isAvailableAsync()) throw new Error('Installation storage unavailable');
-  const enrollment = createFreshEnrollment({
+  return {
     read: key => sdk.getItemAsync(key, options),
     write: (key, value) => sdk.setItemAsync(key, value, options),
     random: size => crypto.getRandomBytesAsync(size),
-  });
+  };
+}
+
+/** Never switch an enrolled experience to a newly created file. An unavailable
+ * native store or a retained maintenance intent also blocks first creation. */
+export async function assertNoRetainedExpoGoInstallation() {
+  const port = await nativeEnrollmentPort();
+  const { default: storage } = await import('@react-native-async-storage/async-storage');
+  if (await port.read(KEY) !== null || await port.read(ENROLLMENT_KEY) !== null ||
+      (await storage.getAllKeys()).some(key => key.startsWith('data-maintenance-intent-v1:'))) {
+    throw new Error('Retained installation requires its original database');
+  }
+}
+
+export async function openNativeFreshEnrollment() {
+  const enrollment = createFreshEnrollment(await nativeEnrollmentPort());
   return withBackupGenesis(enrollment, async identity => {
     const { openNativeBackupOwnerLifecycle } = await import('../backup/native-lifecycle-status');
     const { preferenceAdmission } = await import('../../data/preferences/preference-admission');
